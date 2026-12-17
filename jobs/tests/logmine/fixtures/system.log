@@ -1,0 +1,210 @@
+<30>1 2026-03-01T08:00:00Z node2 netd 2612 - - link eth1 down after 191 seconds
+<38>1 2026-03-01T08:00:37Z node5 kernel 3890 - - disk /data/srv/var/app/report.csv usage at 87 percent
+<38>1 2026-03-01T08:01:14Z node4 kernel 706 - - Out of memory: killed process 26591 score 103
+<34>1 2026-03-01T08:01:51Z node1 sshd 4911 - - Failed password for alice from 10.243.118.216 port 30403 ssh2
+<38>1 2026-03-01T08:02:28Z node2 sshd 1330 - - Accepted publickey for bob from 10.25.97.154 port 64788
+<30>1 2026-03-01T08:03:05Z node6 kernel 9867 - - disk /logs/data/app/tmp/report.csv usage at 80 percent
+<30>1 2026-03-01T08:03:42Z node1 kernel 6140 - - Out of memory: killed process 20414 score 359
+<38>1 2026-03-01T08:04:19Z node6 kernel 3433 - - disk /var/data/report.csv usage at 81 percent
+<30>1 2026-03-01T08:04:56Z node5 netd 5215 - - DHCPACK on 10.5.167.105 to lease time 49333
+<30>1 2026-03-01T08:05:33Z node4 sshd 1761 - - Failed password for dana from 10.16.253.141 port 32711 ssh2
+<30>1 2026-03-01T08:06:10Z node6 netd 2781 - - DHCPACK on 10.202.79.164 to lease time 70592
+<34>1 2026-03-01T08:06:47Z node6 netd 5139 - - link eth2 down after 420 seconds
+<38>1 2026-03-01T08:07:24Z node5 netd 5952 - - link eth0 down after 320 seconds
+<34>1 2026-03-01T08:08:01Z node6 netd 3330 - - link eth3 down after 19 seconds
+<30>1 2026-03-01T08:08:38Z node4 netd 2665 - - link eth3 down after 209 seconds
+<30>1 2026-03-01T08:09:15Z node4 netd 9566 - - link eth0 down after 841 seconds
+<38>1 2026-03-01T08:09:52Z node2 kernel 6599 - - disk /logs/data/data/a.bin usage at 81 percent
+<34>1 2026-03-01T08:10:29Z node2 sshd 8638 - - Failed password for june from 10.189.87.38 port 23826 ssh2
+<30>1 2026-03-01T08:11:06Z node3 sshd 2175 - - Accepted publickey for bob from 10.55.196.126 port 50409
+<38>1 2026-03-01T08:11:43Z node6 netd 6455 - - DHCPACK on 10.22.247.81 to lease time 7595
+<38>1 2026-03-01T08:12:20Z node2 sshd 7848 - - Failed password for june from 10.82.113.159 port 27532 ssh2
+<38>1 2026-03-01T08:12:57Z node2 sshd 6384 - - Accepted publickey for june from 10.111.21.103 port 62532
+<38>1 2026-03-01T08:13:34Z node6 kernel 724 - - disk /data/data/index.db usage at 81 percent
+<30>1 2026-03-01T08:14:11Z node4 kernel 9922 - - Out of memory: killed process 27566 score 332
+<34>1 2026-03-01T08:14:48Z node3 netd 9645 - - link eth2 down after 665 seconds
+<34>1 2026-03-01T08:15:25Z node2 sshd 482 - - Accepted publickey for goran from 10.199.188.115 port 34026
+<38>1 2026-03-01T08:16:02Z node4 sshd 3042 - - Failed password for june from 10.250.238.61 port 30306 ssh2
+<30>1 2026-03-01T08:16:39Z node3 netd 7154 - - DHCPACK on 10.242.204.28 to lease time 9397
+<38>1 2026-03-01T08:17:16Z node2 kernel 1447 - - disk /logs/app/a.bin usage at 81 percent
+<38>1 2026-03-01T08:17:53Z node5 kernel 1410 - - Out of memory: killed process 10380 score 797
+<30>1 2026-03-01T08:18:30Z node5 sshd 1895 - - Failed password for ivan from 10.193.69.7 port 57192 ssh2
+<30>1 2026-03-01T08:19:07Z node6 sshd 3722 - - Accepted publickey for chen from 10.251.147.245 port 54173
+<38>1 2026-03-01T08:19:44Z node3 sshd 7577 - - Failed password for farah from 10.129.81.83 port 59779 ssh2
+<38>1 2026-03-01T08:20:21Z node5 sshd 3989 - - Accepted publickey for emil from 10.245.106.152 port 18251
+<38>1 2026-03-01T08:20:58Z node3 kernel 5471 - - disk /var/data/data/blob usage at 85 percent
+<34>1 2026-03-01T08:21:35Z node1 netd 8795 - - link eth1 down after 812 seconds
+<38>1 2026-03-01T08:22:12Z node4 sshd 6186 - - Failed password for farah from 10.231.53.65 port 36131 ssh2
+<30>1 2026-03-01T08:22:49Z node4 kernel 3869 - - disk /srv/tmp/data/report.csv usage at 90 percent
+<34>1 2026-03-01T08:23:26Z node3 sshd 9698 - - Accepted publickey for june from 10.24.151.210 port 34847
+<38>1 2026-03-01T08:24:03Z node1 kernel 653 - - Out of memory: killed process 29451 score 321
+<34>1 2026-03-01T08:24:40Z node1 sshd 2263 - - Accepted publickey for chen from 10.148.221.107 port 34622
+<38>1 2026-03-01T08:25:17Z node1 netd 465 - - link eth1 down after 628 seconds
+<34>1 2026-03-01T08:25:54Z node5 sshd 3774 - - Failed password for alice from 10.181.155.28 port 35305 ssh2
+<30>1 2026-03-01T08:26:31Z node2 netd 6100 - - link eth2 down after 604 seconds
+<30>1 2026-03-01T08:27:08Z node1 cron 4090 - - job backup-8 finished with status 1
+<30>1 2026-03-01T08:27:45Z node1 kernel 2470 - - Out of memory: killed process 4992 score 462
+<30>1 2026-03-01T08:28:22Z node1 netd 9313 - - DHCPACK on 10.138.205.208 to lease time 35234
+<30>1 2026-03-01T08:28:59Z node1 kernel 820 - - disk /cache/tmp/app/tmp/blob usage at 87 percent
+<30>1 2026-03-01T08:29:36Z node1 sshd 1818 - - Failed password for ivan from 10.12.207.48 port 16599 ssh2
+<38>1 2026-03-01T08:30:13Z node5 sshd 8405 - - Failed password for june from 10.100.72.106 port 14099 ssh2
+<38>1 2026-03-01T08:30:50Z node2 kernel 8432 - - Out of memory: killed process 21122 score 426
+<38>1 2026-03-01T08:31:27Z node5 kernel 204 - - disk /srv/cache/a.bin usage at 95 percent
+<34>1 2026-03-01T08:32:04Z node1 netd 7513 - - link eth3 down after 764 seconds
+<30>1 2026-03-01T08:32:41Z node1 sshd 5597 - - Accepted publickey for dana from 10.53.133.60 port 43230
+<34>1 2026-03-01T08:33:18Z node6 kernel 960 - - Out of memory: killed process 22877 score 966
+<38>1 2026-03-01T08:33:55Z node2 kernel 1499 - - disk /tmp/cache/app/cache/report.csv usage at 89 percent
+<34>1 2026-03-01T08:34:32Z node2 cron 3422 - - job backup-1 finished with status 1
+<30>1 2026-03-01T08:35:09Z node4 sshd 8887 - - Accepted publickey for farah from 10.98.199.85 port 40426
+<38>1 2026-03-01T08:35:46Z node6 netd 204 - - link eth3 down after 860 seconds
+<38>1 2026-03-01T08:36:23Z node3 netd 3572 - - DHCPACK on 10.13.223.245 to lease time 31248
+<30>1 2026-03-01T08:37:00Z node2 netd 639 - - link eth0 down after 579 seconds
+<38>1 2026-03-01T08:37:37Z node1 sshd 605 - - Failed password for bob from 10.54.82.89 port 10319 ssh2
+<30>1 2026-03-01T08:38:14Z node5 sshd 6054 - - Failed password for chen from 10.21.34.189 port 4083 ssh2
+<30>1 2026-03-01T08:38:51Z node2 sshd 1934 - - Accepted publickey for ivan from 10.33.196.28 port 17183
+<30>1 2026-03-01T08:39:28Z node1 sshd 3458 - - Failed password for alice from 10.44.147.123 port 7569 ssh2
+<34>1 2026-03-01T08:40:05Z node3 kernel 893 - - disk /srv/app/srv/a.bin usage at 91 percent
+<34>1 2026-03-01T08:40:42Z node5 kernel 8353 - - Out of memory: killed process 24998 score 377
+<38>1 2026-03-01T08:41:19Z node1 netd 6865 - - link eth2 down after 634 seconds
+<30>1 2026-03-01T08:41:56Z node5 sshd 9374 - - Failed password for goran from 10.50.177.121 port 47204 ssh2
+<38>1 2026-03-01T08:42:33Z node2 sshd 4824 - - Accepted publickey for bob from 10.147.87.112 port 1109
+<30>1 2026-03-01T08:43:10Z node4 netd 3123 - - DHCPACK on 10.27.2.90 to lease time 64933
+<38>1 2026-03-01T08:43:47Z node3 netd 9570 - - link eth2 down after 852 seconds
+<30>1 2026-03-01T08:44:24Z node6 sshd 1425 - - Accepted publickey for emil from 10.109.118.128 port 11889
+<34>1 2026-03-01T08:45:01Z node3 netd 1658 - - link eth0 down after 644 seconds
+<30>1 2026-03-01T08:45:38Z node4 netd 512 - - link eth3 down after 764 seconds
+<38>1 2026-03-01T08:46:15Z node2 kernel 6314 - - disk /srv/srv/blob usage at 97 percent
+<34>1 2026-03-01T08:46:52Z node2 kernel 8808 - - Out of memory: killed process 7753 score 967
+<38>1 2026-03-01T08:47:29Z node3 cron 8648 - - job backup-1 finished with status 2
+<38>1 2026-03-01T08:48:06Z node3 sshd 9589 - - Accepted publickey for hana from 10.165.86.119 port 29781
+<38>1 2026-03-01T08:48:43Z node2 sshd 8418 - - Accepted publickey for chen from 10.171.236.165 port 59031
+<30>1 2026-03-01T08:49:20Z node6 sshd 5450 - - Accepted publickey for emil from 10.154.79.186 port 11246
+<30>1 2026-03-01T08:49:57Z node2 cron 5475 - - job backup-9 finished with status 2
+<30>1 2026-03-01T08:50:34Z node2 sshd 6395 - - Accepted publickey for emil from 10.52.84.247 port 44140
+<30>1 2026-03-01T08:51:11Z node1 sshd 1850 - - Accepted publickey for chen from 10.154.152.112 port 18969
+<34>1 2026-03-01T08:51:48Z node4 kernel 3744 - - disk /app/app/a.bin usage at 80 percent
+<30>1 2026-03-01T08:52:25Z node2 cron 4314 - - job backup-5 finished with status 3
+<38>1 2026-03-01T08:53:02Z node2 cron 7145 - - job backup-7 finished with status 0
+<38>1 2026-03-01T08:53:39Z node6 kernel 7000 - - Out of memory: killed process 18908 score 602
+<38>1 2026-03-01T08:54:16Z node1 netd 7536 - - DHCPACK on 10.117.117.174 to lease time 24390
+<38>1 2026-03-01T08:54:53Z node6 netd 1703 - - link eth2 down after 267 seconds
+<34>1 2026-03-01T08:55:30Z node6 netd 2663 - - link eth1 down after 802 seconds
+<38>1 2026-03-01T08:56:07Z node6 kernel 3099 - - disk /app/app/var/blob usage at 96 percent
+<30>1 2026-03-01T08:56:44Z node4 kernel 8125 - - Out of memory: killed process 10849 score 797
+<30>1 2026-03-01T08:57:21Z node5 sshd 5805 - - Failed password for alice from 10.128.111.42 port 47961 ssh2
+<38>1 2026-03-01T08:57:58Z node1 sshd 6160 - - Failed password for june from 10.233.104.184 port 32201 ssh2
+<38>1 2026-03-01T08:58:35Z node4 cron 3542 - - job backup-6 finished with status 3
+<38>1 2026-03-01T08:59:12Z node1 kernel 5924 - - Out of memory: killed process 6122 score 402
+<34>1 2026-03-01T08:59:49Z node4 kernel 6648 - - Out of memory: killed process 1955 score 259
+<38>1 2026-03-01T09:00:26Z node6 sshd 5869 - - Failed password for alice from 10.38.214.235 port 28584 ssh2
+<30>1 2026-03-01T09:01:03Z node3 cron 6661 - - job backup-5 finished with status 0
+<34>1 2026-03-01T09:01:40Z node2 cron 2795 - - job backup-4 finished with status 3
+<38>1 2026-03-01T09:02:17Z node2 sshd 2496 - - Accepted publickey for bob from 10.98.240.165 port 37858
+<34>1 2026-03-01T09:02:54Z node5 kernel 2150 - - disk /cache/logs/logs/logs/blob usage at 94 percent
+<34>1 2026-03-01T09:03:31Z node6 netd 6262 - - DHCPACK on 10.240.181.201 to lease time 30806
+<38>1 2026-03-01T09:04:08Z node2 kernel 7990 - - Out of memory: killed process 8408 score 437
+<34>1 2026-03-01T09:04:45Z node4 sshd 8044 - - Failed password for emil from 10.183.125.168 port 20804 ssh2
+<34>1 2026-03-01T09:05:22Z node2 netd 5067 - - link eth0 down after 676 seconds
+<34>1 2026-03-01T09:05:59Z node2 netd 8794 - - DHCPACK on 10.197.29.22 to lease time 74601
+<30>1 2026-03-01T09:06:36Z node1 netd 4900 - - DHCPACK on 10.176.7.169 to lease time 2104
+<34>1 2026-03-01T09:07:13Z node3 kernel 2601 - - disk /var/tmp/data/logs/index.db usage at 85 percent
+<38>1 2026-03-01T09:07:50Z node6 sshd 4966 - - Accepted publickey for goran from 10.85.46.172 port 60114
+<34>1 2026-03-01T09:08:27Z node6 sshd 2016 - - Accepted publickey for hana from 10.109.40.190 port 56027
+<34>1 2026-03-01T09:09:04Z node2 cron 2382 - - job backup-2 finished with status 2
+<30>1 2026-03-01T09:09:41Z node4 netd 7752 - - link eth3 down after 571 seconds
+<38>1 2026-03-01T09:10:18Z node6 sshd 208 - - Accepted publickey for hana from 10.126.255.43 port 36383
+<34>1 2026-03-01T09:10:55Z node3 sshd 7076 - - Accepted publickey for farah from 10.239.254.171 port 20476
+<38>1 2026-03-01T09:11:32Z node3 netd 567 - - link eth0 down after 185 seconds
+<38>1 2026-03-01T09:12:09Z node4 sshd 8040 - - Failed password for june from 10.23.169.208 port 7182 ssh2
+<38>1 2026-03-01T09:12:46Z node2 netd 5647 - - DHCPACK on 10.73.17.55 to lease time 55072
+<38>1 2026-03-01T09:13:23Z node2 sshd 4755 - - Failed password for farah from 10.174.242.200 port 35465 ssh2
+<34>1 2026-03-01T09:14:00Z node5 netd 963 - - link eth2 down after 433 seconds
+<34>1 2026-03-01T09:14:37Z node3 netd 8353 - - DHCPACK on 10.148.149.91 to lease time 65314
+<30>1 2026-03-01T09:15:14Z node3 kernel 5002 - - disk /srv/data/cache/app/a.bin usage at 90 percent
+<38>1 2026-03-01T09:15:51Z node4 sshd 9035 - - Accepted publickey for june from 10.44.20.103 port 48385
+<34>1 2026-03-01T09:16:28Z node1 cron 201 - - job backup-1 finished with status 3
+<38>1 2026-03-01T09:17:05Z node5 sshd 6261 - - Failed password for dana from 10.243.30.202 port 33847 ssh2
+<30>1 2026-03-01T09:17:42Z node1 cron 7601 - - job backup-3 finished with status 0
+<30>1 2026-03-01T09:18:19Z node6 kernel 3070 - - Out of memory: killed process 25091 score 179
+<38>1 2026-03-01T09:18:56Z node1 netd 6143 - - DHCPACK on 10.18.215.199 to lease time 13786
+<34>1 2026-03-01T09:19:33Z node2 netd 7010 - - DHCPACK on 10.71.158.144 to lease time 34416
+<38>1 2026-03-01T09:20:10Z node1 sshd 8255 - - Failed password for farah from 10.10.220.145 port 43082 ssh2
+<30>1 2026-03-01T09:20:47Z node4 cron 9526 - - job backup-9 finished with status 0
+<30>1 2026-03-01T09:21:24Z node1 kernel 6442 - - Out of memory: killed process 13359 score 458
+<34>1 2026-03-01T09:22:01Z node5 cron 1771 - - job backup-3 finished with status 3
+<34>1 2026-03-01T09:22:38Z node1 sshd 252 - - Failed password for hana from 10.108.77.161 port 2041 ssh2
+<30>1 2026-03-01T09:23:15Z node2 kernel 2088 - - Out of memory: killed process 22033 score 125
+<30>1 2026-03-01T09:23:52Z node4 sshd 3170 - - Accepted publickey for hana from 10.9.141.185 port 38313
+<38>1 2026-03-01T09:24:29Z node6 sshd 8260 - - Failed password for farah from 10.74.43.76 port 42221 ssh2
+<38>1 2026-03-01T09:25:06Z node1 netd 286 - - link eth2 down after 54 seconds
+<38>1 2026-03-01T09:25:43Z node5 sshd 2819 - - Failed password for alice from 10.40.199.80 port 21503 ssh2
+<38>1 2026-03-01T09:26:20Z node6 netd 7288 - - DHCPACK on 10.249.30.81 to lease time 48777
+<30>1 2026-03-01T09:26:57Z node3 netd 2787 - - link eth1 down after 149 seconds
+<34>1 2026-03-01T09:27:34Z node4 kernel 7517 - - Out of memory: killed process 26374 score 428
+<38>1 2026-03-01T09:28:11Z node1 kernel 2575 - - disk /srv/srv/srv/var/report.csv usage at 99 percent
+<30>1 2026-03-01T09:28:48Z node4 cron 6446 - - job backup-5 finished with status 3
+<30>1 2026-03-01T09:29:25Z node4 kernel 4741 - - Out of memory: killed process 12427 score 617
+<34>1 2026-03-01T09:30:02Z node3 kernel 7022 - - Out of memory: killed process 155 score 330
+<38>1 2026-03-01T09:30:39Z node2 sshd 4586 - - Accepted publickey for june from 10.21.147.214 port 10242
+<38>1 2026-03-01T09:31:16Z node5 netd 8042 - - DHCPACK on 10.255.177.137 to lease time 11749
+<34>1 2026-03-01T09:31:53Z node5 netd 1043 - - DHCPACK on 10.195.102.202 to lease time 31275
+<38>1 2026-03-01T09:32:30Z node2 kernel 4273 - - Out of memory: killed process 13059 score 477
+<34>1 2026-03-01T09:33:07Z node5 cron 1536 - - job backup-1 finished with status 3
+<30>1 2026-03-01T09:33:44Z node4 cron 9596 - - job backup-6 finished with status 0
+<34>1 2026-03-01T09:34:21Z node5 cron 9755 - - job backup-5 finished with status 2
+<38>1 2026-03-01T09:34:58Z node3 sshd 6044 - - Accepted publickey for dana from 10.108.98.24 port 12865
+<38>1 2026-03-01T09:35:35Z node2 cron 4135 - - job backup-6 finished with status 3
+<34>1 2026-03-01T09:36:12Z node1 sshd 2658 - - Failed password for hana from 10.191.54.96 port 42491 ssh2
+<30>1 2026-03-01T09:36:49Z node2 kernel 9364 - - disk /var/srv/srv/tmp/a.bin usage at 83 percent
+<34>1 2026-03-01T09:37:26Z node4 netd 1691 - - link eth1 down after 268 seconds
+<30>1 2026-03-01T09:38:03Z node3 netd 3393 - - link eth1 down after 261 seconds
+<38>1 2026-03-01T09:38:40Z node3 sshd 7608 - - Accepted publickey for goran from 10.42.14.14 port 3305
+<38>1 2026-03-01T09:39:17Z node6 netd 6610 - - link eth0 down after 884 seconds
+<38>1 2026-03-01T09:39:54Z node1 sshd 8398 - - Failed password for bob from 10.131.163.145 port 16307 ssh2
+<30>1 2026-03-01T09:40:31Z node3 netd 3952 - - link eth1 down after 460 seconds
+<30>1 2026-03-01T09:41:08Z node3 kernel 5867 - - Out of memory: killed process 7365 score 177
+<38>1 2026-03-01T09:41:45Z node6 sshd 8020 - - Failed password for ivan from 10.14.24.67 port 52559 ssh2
+<30>1 2026-03-01T09:42:22Z node6 sshd 4995 - - Failed password for bob from 10.74.162.194 port 1402 ssh2
+<34>1 2026-03-01T09:42:59Z node3 cron 6189 - - job backup-8 finished with status 0
+<34>1 2026-03-01T09:43:36Z node2 kernel 2445 - - disk /var/srv/app/blob usage at 85 percent
+<34>1 2026-03-01T09:44:13Z node6 kernel 3296 - - Out of memory: killed process 29334 score 13
+<30>1 2026-03-01T09:44:50Z node5 netd 6212 - - DHCPACK on 10.18.80.238 to lease time 29508
+<34>1 2026-03-01T09:45:27Z node1 kernel 6409 - - Out of memory: killed process 4679 score 797
+<34>1 2026-03-01T09:46:04Z node2 netd 7923 - - DHCPACK on 10.11.38.116 to lease time 45135
+<30>1 2026-03-01T09:46:41Z node2 sshd 7495 - - Failed password for farah from 10.73.169.57 port 49262 ssh2
+<30>1 2026-03-01T09:47:18Z node3 cron 6952 - - job backup-3 finished with status 3
+<30>1 2026-03-01T09:47:55Z node3 netd 9455 - - link eth1 down after 160 seconds
+<34>1 2026-03-01T09:48:32Z node4 netd 1889 - - DHCPACK on 10.151.171.206 to lease time 22593
+<38>1 2026-03-01T09:49:09Z node4 kernel 4789 - - disk /app/var/data/a.bin usage at 86 percent
+<30>1 2026-03-01T09:49:46Z node2 sshd 1698 - - Failed password for emil from 10.103.186.111 port 18163 ssh2
+<30>1 2026-03-01T09:50:23Z node1 netd 4909 - - link eth2 down after 426 seconds
+<34>1 2026-03-01T09:51:00Z node1 sshd 8727 - - Accepted publickey for alice from 10.226.174.131 port 10208
+<30>1 2026-03-01T09:51:37Z node3 kernel 9460 - - disk /srv/app/a.bin usage at 93 percent
+<30>1 2026-03-01T09:52:14Z node5 sshd 1398 - - Accepted publickey for chen from 10.92.117.183 port 12533
+<30>1 2026-03-01T09:52:51Z node2 netd 2345 - - DHCPACK on 10.44.253.195 to lease time 36499
+<30>1 2026-03-01T09:53:28Z node1 cron 1176 - - job backup-4 finished with status 2
+<34>1 2026-03-01T09:54:05Z node6 kernel 1007 - - Out of memory: killed process 24109 score 533
+<34>1 2026-03-01T09:54:42Z node6 cron 8177 - - job backup-6 finished with status 2
+<38>1 2026-03-01T09:55:19Z node3 sshd 4168 - - Failed password for alice from 10.209.244.35 port 58172 ssh2
+<34>1 2026-03-01T09:55:56Z node5 sshd 9846 - - Accepted publickey for june from 10.187.18.42 port 47047
+<38>1 2026-03-01T09:56:33Z node1 netd 2078 - - DHCPACK on 10.2.182.134 to lease time 59027
+<38>1 2026-03-01T09:57:10Z node1 kernel 4876 - - disk /data/logs/logs/logs/report.csv usage at 92 percent
+<30>1 2026-03-01T09:57:47Z node5 netd 8903 - - DHCPACK on 10.55.253.115 to lease time 67881
+<30>1 2026-03-01T09:58:24Z node2 sshd 1782 - - Accepted publickey for alice from 10.124.45.58 port 41595
+<38>1 2026-03-01T09:59:01Z node6 kernel 3296 - - disk /tmp/logs/var/a.bin usage at 83 percent
+<30>1 2026-03-01T09:59:38Z node6 kernel 7377 - - disk /logs/tmp/blob usage at 96 percent
+<30>1 2026-03-01T10:00:15Z node4 sshd 8187 - - Failed password for farah from 10.48.91.12 port 18916 ssh2
+<30>1 2026-03-01T10:00:52Z node1 cron 2091 - - job backup-9 finished with status 2
+<38>1 2026-03-01T10:01:29Z node2 netd 3819 - - link eth1 down after 555 seconds
+<30>1 2026-03-01T10:02:06Z node6 sshd 6469 - - Accepted publickey for june from 10.236.203.43 port 63164
+<38>1 2026-03-01T10:02:43Z node5 kernel 693 - - Out of memory: killed process 13878 score 612
+<34>1 2026-03-01T10:03:20Z node3 netd 6665 - - link eth0 down after 796 seconds
+<38>1 2026-03-01T10:03:57Z node1 sshd 5422 - - Accepted publickey for farah from 10.223.164.209 port 27277
+<30>1 2026-03-01T10:04:34Z node4 cron 289 - - job backup-3 finished with status 2
+<34>1 2026-03-01T10:05:11Z node2 kernel 8370 - - disk /tmp/data/a.bin usage at 90 percent
+<30>1 2026-03-01T10:05:48Z node4 kernel 6605 - - Out of memory: killed process 782 score 231
+<30>1 2026-03-01T10:06:25Z node6 netd 4454 - - DHCPACK on 10.232.23.208 to lease time 5877
+<38>1 2026-03-01T10:07:02Z node5 kernel 686 - - Out of memory: killed process 20529 score 280
+<30>1 2026-03-01T10:07:39Z node5 cron 323 - - job backup-2 finished with status 2
+<34>1 2026-03-01T10:08:16Z node1 netd 5103 - - link eth1 down after 41 seconds
+<34>1 2026-03-01T10:08:53Z node5 kernel 8846 - - disk /data/var/var/tmp/report.csv usage at 82 percent

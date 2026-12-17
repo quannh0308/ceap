@@ -1,0 +1,210 @@
+2026-03-01 08:00:00,400 WARN Served block blk_57669 to /10.63.67.227
+2026-03-01 08:00:37,349 INFO GC pause 296 ms heap 1222 MB
+2026-03-01 08:01:14,683 INFO Connection reset by peer 10.147.232.157 after 45 retries
+2026-03-01 08:01:51,475 WARN Connection reset by peer 10.197.103.141 after 46 retries
+2026-03-01 08:02:28,589 WARN GC pause 311 ms heap 2610 MB
+2026-03-01 08:03:05,131 INFO Starting worker thread pool size 21
+2026-03-01 08:03:42,699 WARN Deleting block blk_29044 file /tmp/tmp/blob
+2026-03-01 08:04:19,999 INFO Receiving block blk_46223 src: /10.83.122.83:37504 dest: /10.166.251.70:19689
+2026-03-01 08:04:56,720 WARN Deleting block blk_7459 file /data/tmp/a.bin
+2026-03-01 08:05:33,163 WARN Verification succeeded for blk_86209
+2026-03-01 08:06:10,462 INFO Starting worker thread pool size 30
+2026-03-01 08:06:47,856 INFO GC pause 231 ms heap 2875 MB
+2026-03-01 08:07:24,784 WARN Verification succeeded for blk_44174
+2026-03-01 08:08:01,959 INFO Served block blk_88519 to /10.103.141.211
+2026-03-01 08:08:38,825 INFO Connection reset by peer 10.243.137.201 after 41 retries
+2026-03-01 08:09:15,104 WARN Verification succeeded for blk_13548
+2026-03-01 08:09:52,699 INFO Starting worker thread pool size 37
+2026-03-01 08:10:29,685 INFO Verification succeeded for blk_52101
+2026-03-01 08:11:06,993 INFO Verification succeeded for blk_36610
+2026-03-01 08:11:43,809 WARN Verification succeeded for blk_59282
+2026-03-01 08:12:20,763 WARN Deleting block blk_94774 file /srv/srv/app/blob
+2026-03-01 08:12:57,546 WARN Receiving block blk_97751 src: /10.255.194.114:20686 dest: /10.94.155.206:10526
+2026-03-01 08:13:34,941 WARN GC pause 238 ms heap 460 MB
+2026-03-01 08:14:11,110 INFO Deleting block blk_79703 file /srv/data/blob
+2026-03-01 08:14:48,629 WARN Receiving block blk_33627 src: /10.254.153.236:36180 dest: /10.159.223.133:55135
+2026-03-01 08:15:25,466 INFO Verification succeeded for blk_60850
+2026-03-01 08:16:02,563 INFO GC pause 693 ms heap 1538 MB
+2026-03-01 08:16:39,483 WARN Connection reset by peer 10.34.117.26 after 27 retries
+2026-03-01 08:17:16,598 WARN Connection reset by peer 10.78.96.247 after 27 retries
+2026-03-01 08:17:53,701 WARN Verification succeeded for blk_81869
+2026-03-01 08:18:30,475 INFO Connection reset by peer 10.47.87.93 after 21 retries
+2026-03-01 08:19:07,624 INFO Starting worker thread pool size 21
+2026-03-01 08:19:44,935 INFO Receiving block blk_85974 src: /10.150.175.211:62325 dest: /10.215.80.135:20024
+2026-03-01 08:20:21,286 INFO GC pause 193 ms heap 1788 MB
+2026-03-01 08:20:58,751 INFO Connection reset by peer 10.54.180.146 after 41 retries
+2026-03-01 08:21:35,414 INFO Connection reset by peer 10.210.5.202 after 1 retries
+2026-03-01 08:22:12,301 INFO Deleting block blk_52110 file /tmp/var/a.bin
+2026-03-01 08:22:49,680 WARN Verification succeeded for blk_72516
+2026-03-01 08:23:26,644 INFO Starting worker thread pool size 43
+2026-03-01 08:24:03,716 INFO GC pause 204 ms heap 1783 MB
+2026-03-01 08:24:40,177 INFO Served block blk_20549 to /10.54.14.26
+2026-03-01 08:25:17,578 WARN GC pause 503 ms heap 3471 MB
+2026-03-01 08:25:54,163 INFO Starting worker thread pool size 53
+2026-03-01 08:26:31,462 WARN Connection reset by peer 10.165.73.184 after 16 retries
+2026-03-01 08:27:08,696 INFO Served block blk_4312 to /10.136.50.220
+2026-03-01 08:27:45,325 WARN Deleting block blk_25121 file /tmp/app/var/a.bin
+2026-03-01 08:28:22,550 INFO GC pause 783 ms heap 279 MB
+2026-03-01 08:28:59,328 INFO GC pause 245 ms heap 1121 MB
+2026-03-01 08:29:36,987 WARN Served block blk_76939 to /10.88.161.2
+2026-03-01 08:30:13,791 INFO Deleting block blk_54838 file /srv/app/var/data/blob
+2026-03-01 08:30:50,508 WARN Verification succeeded for blk_40522
+2026-03-01 08:31:27,397 WARN Receiving block blk_31902 src: /10.44.88.44:24511 dest: /10.194.95.2:64695
+2026-03-01 08:32:04,443 WARN GC pause 372 ms heap 570 MB
+2026-03-01 08:32:41,667 INFO Deleting block blk_52848 file /var/var/app/logs/report.csv
+2026-03-01 08:33:18,578 WARN Verification succeeded for blk_25061
+2026-03-01 08:33:55,449 INFO Deleting block blk_31087 file /var/srv/cache/a.bin
+2026-03-01 08:34:32,376 INFO Served block blk_92520 to /10.66.47.51
+2026-03-01 08:35:09,956 INFO GC pause 454 ms heap 2013 MB
+2026-03-01 08:35:46,514 WARN Served block blk_48224 to /10.180.110.185
+2026-03-01 08:36:23,616 INFO Connection reset by peer 10.106.152.244 after 31 retries
+2026-03-01 08:37:00,550 WARN Served block blk_59336 to /10.67.133.153
+2026-03-01 08:37:37,722 INFO GC pause 253 ms heap 1755 MB
+2026-03-01 08:38:14,972 WARN Served block blk_98394 to /10.62.46.139
+2026-03-01 08:38:51,681 INFO Connection reset by peer 10.197.14.169 after 46 retries
+2026-03-01 08:39:28,894 INFO Deleting block blk_1967 file /cache/var/cache/index.db
+2026-03-01 08:40:05,297 INFO Deleting block blk_24683 file /var/var/tmp/srv/report.csv
+2026-03-01 08:40:42,229 WARN Connection reset by peer 10.159.45.58 after 19 retries
+2026-03-01 08:41:19,383 INFO Deleting block blk_46649 file /logs/app/logs/index.db
+2026-03-01 08:41:56,460 INFO Receiving block blk_48049 src: /10.179.211.7:44216 dest: /10.236.127.217:27272
+2026-03-01 08:42:33,723 INFO Served block blk_38205 to /10.58.138.234
+2026-03-01 08:43:10,265 WARN Connection reset by peer 10.20.207.11 after 39 retries
+2026-03-01 08:43:47,856 INFO Served block blk_99217 to /10.155.79.98
+2026-03-01 08:44:24,753 INFO GC pause 319 ms heap 2678 MB
+2026-03-01 08:45:01,609 WARN GC pause 234 ms heap 2435 MB
+2026-03-01 08:45:38,800 WARN Verification succeeded for blk_87836
+2026-03-01 08:46:15,138 WARN Receiving block blk_14664 src: /10.146.21.225:57001 dest: /10.24.125.175:8310
+2026-03-01 08:46:52,861 WARN Served block blk_45307 to /10.44.213.178
+2026-03-01 08:47:29,457 WARN Connection reset by peer 10.113.143.135 after 6 retries
+2026-03-01 08:48:06,808 WARN Verification succeeded for blk_44604
+2026-03-01 08:48:43,815 INFO GC pause 56 ms heap 2871 MB
+2026-03-01 08:49:20,624 INFO Verification succeeded for blk_88228
+2026-03-01 08:49:57,293 INFO Verification succeeded for blk_99867
+2026-03-01 08:50:34,899 INFO Connection reset by peer 10.133.89.140 after 11 retries
+2026-03-01 08:51:11,160 INFO GC pause 267 ms heap 1122 MB
+2026-03-01 08:51:48,240 INFO Deleting block blk_45513 file /var/data/cache/report.csv
+2026-03-01 08:52:25,347 INFO Connection reset by peer 10.249.247.61 after 46 retries
+2026-03-01 08:53:02,236 WARN GC pause 709 ms heap 1922 MB
+2026-03-01 08:53:39,245 INFO Connection reset by peer 10.153.68.227 after 46 retries
+2026-03-01 08:54:16,793 INFO Deleting block blk_82497 file /tmp/app/index.db
+2026-03-01 08:54:53,884 WARN GC pause 473 ms heap 3538 MB
+2026-03-01 08:55:30,217 WARN Starting worker thread pool size 15
+2026-03-01 08:56:07,818 WARN Receiving block blk_47249 src: /10.249.105.12:4977 dest: /10.143.155.51:8271
+2026-03-01 08:56:44,265 WARN Verification succeeded for blk_14810
+2026-03-01 08:57:21,682 WARN Verification succeeded for blk_61429
+2026-03-01 08:57:58,185 WARN Deleting block blk_22033 file /var/var/var/app/blob
+2026-03-01 08:58:35,544 WARN Connection reset by peer 10.135.55.166 after 32 retries
+2026-03-01 08:59:12,193 WARN Served block blk_71182 to /10.164.4.92
+2026-03-01 08:59:49,865 INFO Connection reset by peer 10.128.125.21 after 9 retries
+2026-03-01 09:00:26,950 WARN Receiving block blk_51810 src: /10.74.151.95:13196 dest: /10.86.52.201:48134
+2026-03-01 09:01:03,945 WARN Connection reset by peer 10.167.194.48 after 42 retries
+2026-03-01 09:01:40,345 INFO Deleting block blk_30177 file /data/tmp/srv/report.csv
+2026-03-01 09:02:17,261 WARN Receiving block blk_14056 src: /10.206.25.242:15208 dest: /10.253.216.128:48915
+2026-03-01 09:02:54,182 INFO GC pause 596 ms heap 2666 MB
+2026-03-01 09:03:31,752 WARN Connection reset by peer 10.116.83.36 after 29 retries
+2026-03-01 09:04:08,725 WARN Receiving block blk_5236 src: /10.225.245.49:15328 dest: /10.190.1.9:56128
+2026-03-01 09:04:45,827 WARN Served block blk_37128 to /10.36.28.132
+2026-03-01 09:05:22,842 INFO Deleting block blk_8221 file /var/cache/logs/index.db
+2026-03-01 09:05:59,104 WARN Verification succeeded for blk_38764
+2026-03-01 09:06:36,791 WARN Starting worker thread pool size 38
+2026-03-01 09:07:13,187 WARN GC pause 201 ms heap 2020 MB
+2026-03-01 09:07:50,647 INFO GC pause 472 ms heap 1854 MB
+2026-03-01 09:08:27,734 INFO Verification succeeded for blk_79833
+2026-03-01 09:09:04,161 WARN Starting worker thread pool size 53
+2026-03-01 09:09:41,678 WARN GC pause 675 ms heap 1316 MB
+2026-03-01 09:10:18,643 INFO Deleting block blk_63011 file /cache/data/srv/logs/report.csv
+2026-03-01 09:10:55,327 WARN Starting worker thread pool size 14
+2026-03-01 09:11:32,480 WARN Connection reset by peer 10.43.75.170 after 38 retries
+2026-03-01 09:12:09,367 INFO Deleting block blk_69466 file /tmp/app/blob
+2026-03-01 09:12:46,982 WARN Served block blk_23659 to /10.103.57.57
+2026-03-01 09:13:23,357 WARN Connection reset by peer 10.48.96.136 after 43 retries
+2026-03-01 09:14:00,686 INFO Served block blk_72617 to /10.234.115.139
+2026-03-01 09:14:37,919 WARN Connection reset by peer 10.41.208.174 after 5 retries
+2026-03-01 09:15:14,950 WARN Served block blk_65947 to /10.58.52.118
+2026-03-01 09:15:51,676 WARN GC pause 176 ms heap 884 MB
+2026-03-01 09:16:28,240 WARN Starting worker thread pool size 7
+2026-03-01 09:17:05,158 WARN Starting worker thread pool size 41
+2026-03-01 09:17:42,818 INFO Served block blk_6190 to /10.190.21.4
+2026-03-01 09:18:19,223 INFO Verification succeeded for blk_39313
+2026-03-01 09:18:56,736 INFO Verification succeeded for blk_11496
+2026-03-01 09:19:33,845 WARN GC pause 118 ms heap 3858 MB
+2026-03-01 09:20:10,361 INFO Served block blk_48102 to /10.174.5.212
+2026-03-01 09:20:47,936 WARN Served block blk_48892 to /10.182.250.12
+2026-03-01 09:21:24,810 WARN Receiving block blk_46628 src: /10.167.57.9:61668 dest: /10.124.130.91:13682
+2026-03-01 09:22:01,364 INFO Receiving block blk_76202 src: /10.225.58.203:2397 dest: /10.249.56.19:53498
+2026-03-01 09:22:38,247 WARN Served block blk_72647 to /10.148.194.215
+2026-03-01 09:23:15,927 WARN GC pause 707 ms heap 3218 MB
+2026-03-01 09:23:52,125 WARN Verification succeeded for blk_1809
+2026-03-01 09:24:29,957 INFO Served block blk_63855 to /10.247.16.205
+2026-03-01 09:25:06,725 INFO Receiving block blk_23893 src: /10.200.243.248:11397 dest: /10.229.201.59:58238
+2026-03-01 09:25:43,316 INFO Deleting block blk_43159 file /data/srv/data/tmp/a.bin
+2026-03-01 09:26:20,844 WARN Starting worker thread pool size 25
+2026-03-01 09:26:57,443 WARN Deleting block blk_75635 file /app/srv/srv/a.bin
+2026-03-01 09:27:34,746 INFO Deleting block blk_29704 file /data/app/a.bin
+2026-03-01 09:28:11,165 WARN Connection reset by peer 10.73.139.99 after 18 retries
+2026-03-01 09:28:48,674 INFO Deleting block blk_74575 file /tmp/tmp/data/cache/a.bin
+2026-03-01 09:29:25,892 WARN Starting worker thread pool size 14
+2026-03-01 09:30:02,912 INFO Connection reset by peer 10.50.185.203 after 19 retries
+2026-03-01 09:30:39,244 INFO Starting worker thread pool size 52
+2026-03-01 09:31:16,458 WARN Deleting block blk_44762 file /srv/tmp/logs/cache/index.db
+2026-03-01 09:31:53,615 WARN Deleting block blk_7924 file /srv/cache/srv/logs/blob
+2026-03-01 09:32:30,310 INFO Served block blk_30778 to /10.178.77.35
+2026-03-01 09:33:07,564 WARN Starting worker thread pool size 44
+2026-03-01 09:33:44,682 WARN Verification succeeded for blk_51915
+2026-03-01 09:34:21,837 WARN Served block blk_76913 to /10.33.73.78
+2026-03-01 09:34:58,697 INFO Deleting block blk_95245 file /tmp/cache/srv/var/index.db
+2026-03-01 09:35:35,694 WARN GC pause 184 ms heap 1346 MB
+2026-03-01 09:36:12,893 WARN Verification succeeded for blk_46790
+2026-03-01 09:36:49,382 WARN Connection reset by peer 10.34.248.82 after 12 retries
+2026-03-01 09:37:26,268 WARN GC pause 24 ms heap 3206 MB
+2026-03-01 09:38:03,509 WARN Served block blk_92327 to /10.10.111.13
+2026-03-01 09:38:40,347 INFO Served block blk_79024 to /10.144.50.51
+2026-03-01 09:39:17,928 WARN Served block blk_78778 to /10.24.40.19
+2026-03-01 09:39:54,649 INFO Connection reset by peer 10.69.2.49 after 18 retries
+2026-03-01 09:40:31,434 INFO Connection reset by peer 10.165.14.55 after 21 retries
+2026-03-01 09:41:08,919 WARN Connection reset by peer 10.248.207.157 after 44 retries
+2026-03-01 09:41:45,741 WARN Served block blk_7530 to /10.212.23.23
+2026-03-01 09:42:22,712 WARN Starting worker thread pool size 33
+2026-03-01 09:42:59,157 WARN Deleting block blk_60736 file /var/srv/report.csv
+2026-03-01 09:43:36,954 WARN GC pause 728 ms heap 3066 MB
+2026-03-01 09:44:13,246 INFO Served block blk_12249 to /10.9.79.54
+2026-03-01 09:44:50,773 WARN Deleting block blk_47413 file /srv/tmp/cache/index.db
+2026-03-01 09:45:27,132 WARN Served block blk_97136 to /10.132.244.196
+2026-03-01 09:46:04,642 WARN Connection reset by peer 10.232.142.93 after 34 retries
+2026-03-01 09:46:41,771 WARN Served block blk_33151 to /10.4.243.26
+2026-03-01 09:47:18,192 INFO Served block blk_82432 to /10.116.205.194
+2026-03-01 09:47:55,161 INFO GC pause 138 ms heap 600 MB
+2026-03-01 09:48:32,365 WARN GC pause 797 ms heap 844 MB
+2026-03-01 09:49:09,976 INFO Connection reset by peer 10.76.90.223 after 48 retries
+2026-03-01 09:49:46,896 INFO GC pause 30 ms heap 1536 MB
+2026-03-01 09:50:23,318 WARN Verification succeeded for blk_65397
+2026-03-01 09:51:00,571 INFO Starting worker thread pool size 26
+2026-03-01 09:51:37,167 WARN Deleting block blk_3470 file /cache/cache/a.bin
+2026-03-01 09:52:14,485 WARN Connection reset by peer 10.179.30.59 after 37 retries
+2026-03-01 09:52:51,742 INFO Verification succeeded for blk_86121
+2026-03-01 09:53:28,433 WARN Receiving block blk_33021 src: /10.10.134.182:29453 dest: /10.123.118.91:14341
+2026-03-01 09:54:05,321 INFO Connection reset by peer 10.142.152.226 after 32 retries
+2026-03-01 09:54:42,869 INFO Verification succeeded for blk_35033
+2026-03-01 09:55:19,389 INFO Starting worker thread pool size 21
+2026-03-01 09:55:56,799 WARN Deleting block blk_516 file /logs/data/data/report.csv
+2026-03-01 09:56:33,853 WARN Served block blk_75921 to /10.26.107.218
+2026-03-01 09:57:10,255 INFO Receiving block blk_57551 src: /10.93.222.222:10185 dest: /10.152.12.207:8335
+2026-03-01 09:57:47,869 INFO Served block blk_39677 to /10.77.180.25
+2026-03-01 09:58:24,506 INFO Verification succeeded for blk_89492
+2026-03-01 09:59:01,757 WARN Verification succeeded for blk_44505
+2026-03-01 09:59:38,138 INFO Deleting block blk_4315 file /data/data/logs/cache/a.bin
+2026-03-01 10:00:15,688 WARN GC pause 610 ms heap 1048 MB
+2026-03-01 10:00:52,166 INFO Connection reset by peer 10.53.10.13 after 21 retries
+2026-03-01 10:01:29,658 INFO Receiving block blk_63879 src: /10.69.219.1:12753 dest: /10.114.75.163:49403
+2026-03-01 10:02:06,608 INFO GC pause 363 ms heap 3538 MB
+2026-03-01 10:02:43,820 INFO Deleting block blk_28199 file /cache/var/report.csv
+2026-03-01 10:03:20,669 WARN Receiving block blk_34688 src: /10.137.35.248:3854 dest: /10.100.24.105:52765
+2026-03-01 10:03:57,657 WARN Deleting block blk_1389 file /cache/var/cache/blob
+2026-03-01 10:04:34,520 WARN GC pause 339 ms heap 2927 MB
+2026-03-01 10:05:11,425 WARN Verification succeeded for blk_55308
+2026-03-01 10:05:48,496 WARN Verification succeeded for blk_19823
+2026-03-01 10:06:25,750 INFO Verification succeeded for blk_18751
+2026-03-01 10:07:02,346 INFO Served block blk_79670 to /10.130.193.254
+2026-03-01 10:07:39,902 INFO Connection reset by peer 10.59.44.216 after 40 retries
+2026-03-01 10:08:16,432 WARN Connection reset by peer 10.25.207.178 after 36 retries
+2026-03-01 10:08:53,566 INFO GC pause 685 ms heap 1392 MB

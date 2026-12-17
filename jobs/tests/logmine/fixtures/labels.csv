@@ -1,0 +1,631 @@
+file,line,template
+app.jsonl,1,json:payment ok
+app.jsonl,2,json:payment ok
+app.jsonl,3,json:order created
+app.jsonl,4,json:payment ok
+app.jsonl,5,json:request
+app.jsonl,6,json:request
+app.jsonl,7,json:queue
+app.jsonl,8,json:order created
+app.jsonl,9,json:login
+app.jsonl,10,json:order created
+app.jsonl,11,json:cache miss
+app.jsonl,12,json:cache miss
+app.jsonl,13,json:login
+app.jsonl,14,json:login
+app.jsonl,15,json:order created
+app.jsonl,16,json:payment ok
+app.jsonl,17,json:request
+app.jsonl,18,json:request
+app.jsonl,19,json:cache miss
+app.jsonl,20,json:login
+app.jsonl,21,json:payment fail
+app.jsonl,22,json:order created
+app.jsonl,23,json:payment ok
+app.jsonl,24,json:queue
+app.jsonl,25,json:request
+app.jsonl,26,json:payment fail
+app.jsonl,27,json:cache miss
+app.jsonl,28,json:queue
+app.jsonl,29,json:order created
+app.jsonl,30,json:payment ok
+app.jsonl,31,json:payment fail
+app.jsonl,32,json:queue
+app.jsonl,33,json:order created
+app.jsonl,34,json:cache miss
+app.jsonl,35,json:order created
+app.jsonl,36,json:request
+app.jsonl,37,json:payment ok
+app.jsonl,38,json:request
+app.jsonl,39,json:cache miss
+app.jsonl,40,json:payment fail
+app.jsonl,41,json:login
+app.jsonl,42,json:queue
+app.jsonl,43,json:order created
+app.jsonl,44,json:payment fail
+app.jsonl,45,json:payment ok
+app.jsonl,46,json:request
+app.jsonl,47,json:payment ok
+app.jsonl,48,json:order created
+app.jsonl,49,json:payment fail
+app.jsonl,50,json:order created
+app.jsonl,51,json:payment ok
+app.jsonl,52,json:login
+app.jsonl,53,json:queue
+app.jsonl,54,json:login
+app.jsonl,55,json:order created
+app.jsonl,56,json:queue
+app.jsonl,57,json:request
+app.jsonl,58,json:payment ok
+app.jsonl,59,json:payment fail
+app.jsonl,60,json:queue
+app.jsonl,61,json:request
+app.jsonl,62,json:payment fail
+app.jsonl,63,json:order created
+app.jsonl,64,json:request
+app.jsonl,65,json:order created
+app.jsonl,66,json:payment fail
+app.jsonl,67,json:request
+app.jsonl,68,json:order created
+app.jsonl,69,json:login
+app.jsonl,70,json:request
+app.jsonl,71,json:cache miss
+app.jsonl,72,json:payment ok
+app.jsonl,73,json:payment ok
+app.jsonl,74,json:cache miss
+app.jsonl,75,json:login
+app.jsonl,76,json:queue
+app.jsonl,77,json:queue
+app.jsonl,78,json:order created
+app.jsonl,79,json:payment ok
+app.jsonl,80,json:payment ok
+app.jsonl,81,json:cache miss
+app.jsonl,82,json:cache miss
+app.jsonl,83,json:request
+app.jsonl,84,json:queue
+app.jsonl,85,json:order created
+app.jsonl,86,json:login
+app.jsonl,87,json:order created
+app.jsonl,88,json:order created
+app.jsonl,89,json:request
+app.jsonl,90,json:cache miss
+app.jsonl,91,json:payment fail
+app.jsonl,92,json:payment ok
+app.jsonl,93,json:payment ok
+app.jsonl,94,json:login
+app.jsonl,95,json:cache miss
+app.jsonl,96,json:request
+app.jsonl,97,json:payment ok
+app.jsonl,98,json:login
+app.jsonl,99,json:payment ok
+app.jsonl,100,json:login
+app.jsonl,101,json:order created
+app.jsonl,102,json:cache miss
+app.jsonl,103,json:login
+app.jsonl,104,json:login
+app.jsonl,105,json:request
+app.jsonl,106,json:payment fail
+app.jsonl,107,json:payment ok
+app.jsonl,108,json:request
+app.jsonl,109,json:order created
+app.jsonl,110,json:order created
+app.jsonl,111,json:login
+app.jsonl,112,json:cache miss
+app.jsonl,113,json:order created
+app.jsonl,114,json:queue
+app.jsonl,115,json:request
+app.jsonl,116,json:cache miss
+app.jsonl,117,json:cache miss
+app.jsonl,118,json:login
+app.jsonl,119,json:order created
+app.jsonl,120,json:order created
+app.jsonl,121,json:payment ok
+app.jsonl,122,json:payment fail
+app.jsonl,123,json:order created
+app.jsonl,124,json:request
+app.jsonl,125,json:login
+app.jsonl,126,json:login
+app.jsonl,127,json:cache miss
+app.jsonl,128,json:order created
+app.jsonl,129,json:cache miss
+app.jsonl,130,json:cache miss
+app.jsonl,131,json:request
+app.jsonl,132,json:payment ok
+app.jsonl,133,json:login
+app.jsonl,134,json:payment ok
+app.jsonl,135,json:cache miss
+app.jsonl,136,json:cache miss
+app.jsonl,137,json:cache miss
+app.jsonl,138,json:request
+app.jsonl,139,json:payment fail
+app.jsonl,140,json:queue
+app.jsonl,141,json:queue
+app.jsonl,142,json:payment ok
+app.jsonl,143,json:payment ok
+app.jsonl,144,json:payment fail
+app.jsonl,145,json:queue
+app.jsonl,146,json:order created
+app.jsonl,147,json:payment fail
+app.jsonl,148,json:order created
+app.jsonl,149,json:login
+app.jsonl,150,json:cache miss
+app.jsonl,151,json:cache miss
+app.jsonl,152,json:cache miss
+app.jsonl,153,json:request
+app.jsonl,154,json:queue
+app.jsonl,155,json:order created
+app.jsonl,156,json:login
+app.jsonl,157,json:cache miss
+app.jsonl,158,json:cache miss
+app.jsonl,159,json:request
+app.jsonl,160,json:cache miss
+app.jsonl,161,json:queue
+app.jsonl,162,json:cache miss
+app.jsonl,163,json:queue
+app.jsonl,164,json:payment fail
+app.jsonl,165,json:cache miss
+app.jsonl,166,json:login
+app.jsonl,167,json:login
+app.jsonl,168,json:cache miss
+app.jsonl,169,json:order created
+app.jsonl,170,json:payment ok
+app.jsonl,171,json:payment fail
+app.jsonl,172,json:login
+app.jsonl,173,json:request
+app.jsonl,174,json:login
+app.jsonl,175,json:queue
+app.jsonl,176,json:login
+app.jsonl,177,json:payment ok
+app.jsonl,178,json:request
+app.jsonl,179,json:payment fail
+app.jsonl,180,json:payment fail
+app.jsonl,181,json:cache miss
+app.jsonl,182,json:login
+app.jsonl,183,json:order created
+app.jsonl,184,json:payment ok
+app.jsonl,185,json:order created
+app.jsonl,186,json:cache miss
+app.jsonl,187,json:payment fail
+app.jsonl,188,json:login
+app.jsonl,189,json:queue
+app.jsonl,190,json:payment fail
+app.jsonl,191,json:payment ok
+app.jsonl,192,json:cache miss
+app.jsonl,193,json:cache miss
+app.jsonl,194,json:request
+app.jsonl,195,json:login
+app.jsonl,196,json:queue
+app.jsonl,197,json:payment fail
+app.jsonl,198,json:login
+app.jsonl,199,json:payment fail
+app.jsonl,200,json:cache miss
+app.jsonl,201,json:cache miss
+app.jsonl,202,json:payment ok
+app.jsonl,203,json:queue
+app.jsonl,204,json:payment fail
+app.jsonl,205,json:cache miss
+app.jsonl,206,json:login
+app.jsonl,207,json:order created
+app.jsonl,208,json:login
+app.jsonl,209,json:login
+app.jsonl,210,json:payment fail
+system.log,1,sys:link
+system.log,2,sys:disk
+system.log,3,sys:oom
+system.log,4,sys:sshd fail
+system.log,5,sys:sshd ok
+system.log,6,sys:disk
+system.log,7,sys:oom
+system.log,8,sys:disk
+system.log,9,sys:dhcp
+system.log,10,sys:sshd fail
+system.log,11,sys:dhcp
+system.log,12,sys:link
+system.log,13,sys:link
+system.log,14,sys:link
+system.log,15,sys:link
+system.log,16,sys:link
+system.log,17,sys:disk
+system.log,18,sys:sshd fail
+system.log,19,sys:sshd ok
+system.log,20,sys:dhcp
+system.log,21,sys:sshd fail
+system.log,22,sys:sshd ok
+system.log,23,sys:disk
+system.log,24,sys:oom
+system.log,25,sys:link
+system.log,26,sys:sshd ok
+system.log,27,sys:sshd fail
+system.log,28,sys:dhcp
+system.log,29,sys:disk
+system.log,30,sys:oom
+system.log,31,sys:sshd fail
+system.log,32,sys:sshd ok
+system.log,33,sys:sshd fail
+system.log,34,sys:sshd ok
+system.log,35,sys:disk
+system.log,36,sys:link
+system.log,37,sys:sshd fail
+system.log,38,sys:disk
+system.log,39,sys:sshd ok
+system.log,40,sys:oom
+system.log,41,sys:sshd ok
+system.log,42,sys:link
+system.log,43,sys:sshd fail
+system.log,44,sys:link
+system.log,45,sys:cron
+system.log,46,sys:oom
+system.log,47,sys:dhcp
+system.log,48,sys:disk
+system.log,49,sys:sshd fail
+system.log,50,sys:sshd fail
+system.log,51,sys:oom
+system.log,52,sys:disk
+system.log,53,sys:link
+system.log,54,sys:sshd ok
+system.log,55,sys:oom
+system.log,56,sys:disk
+system.log,57,sys:cron
+system.log,58,sys:sshd ok
+system.log,59,sys:link
+system.log,60,sys:dhcp
+system.log,61,sys:link
+system.log,62,sys:sshd fail
+system.log,63,sys:sshd fail
+system.log,64,sys:sshd ok
+system.log,65,sys:sshd fail
+system.log,66,sys:disk
+system.log,67,sys:oom
+system.log,68,sys:link
+system.log,69,sys:sshd fail
+system.log,70,sys:sshd ok
+system.log,71,sys:dhcp
+system.log,72,sys:link
+system.log,73,sys:sshd ok
+system.log,74,sys:link
+system.log,75,sys:link
+system.log,76,sys:disk
+system.log,77,sys:oom
+system.log,78,sys:cron
+system.log,79,sys:sshd ok
+system.log,80,sys:sshd ok
+system.log,81,sys:sshd ok
+system.log,82,sys:cron
+system.log,83,sys:sshd ok
+system.log,84,sys:sshd ok
+system.log,85,sys:disk
+system.log,86,sys:cron
+system.log,87,sys:cron
+system.log,88,sys:oom
+system.log,89,sys:dhcp
+system.log,90,sys:link
+system.log,91,sys:link
+system.log,92,sys:disk
+system.log,93,sys:oom
+system.log,94,sys:sshd fail
+system.log,95,sys:sshd fail
+system.log,96,sys:cron
+system.log,97,sys:oom
+system.log,98,sys:oom
+system.log,99,sys:sshd fail
+system.log,100,sys:cron
+system.log,101,sys:cron
+system.log,102,sys:sshd ok
+system.log,103,sys:disk
+system.log,104,sys:dhcp
+system.log,105,sys:oom
+system.log,106,sys:sshd fail
+system.log,107,sys:link
+system.log,108,sys:dhcp
+system.log,109,sys:dhcp
+system.log,110,sys:disk
+system.log,111,sys:sshd ok
+system.log,112,sys:sshd ok
+system.log,113,sys:cron
+system.log,114,sys:link
+system.log,115,sys:sshd ok
+system.log,116,sys:sshd ok
+system.log,117,sys:link
+system.log,118,sys:sshd fail
+system.log,119,sys:dhcp
+system.log,120,sys:sshd fail
+system.log,121,sys:link
+system.log,122,sys:dhcp
+system.log,123,sys:disk
+system.log,124,sys:sshd ok
+system.log,125,sys:cron
+system.log,126,sys:sshd fail
+system.log,127,sys:cron
+system.log,128,sys:oom
+system.log,129,sys:dhcp
+system.log,130,sys:dhcp
+system.log,131,sys:sshd fail
+system.log,132,sys:cron
+system.log,133,sys:oom
+system.log,134,sys:cron
+system.log,135,sys:sshd fail
+system.log,136,sys:oom
+system.log,137,sys:sshd ok
+system.log,138,sys:sshd fail
+system.log,139,sys:link
+system.log,140,sys:sshd fail
+system.log,141,sys:dhcp
+system.log,142,sys:link
+system.log,143,sys:oom
+system.log,144,sys:disk
+system.log,145,sys:cron
+system.log,146,sys:oom
+system.log,147,sys:oom
+system.log,148,sys:sshd ok
+system.log,149,sys:dhcp
+system.log,150,sys:dhcp
+system.log,151,sys:oom
+system.log,152,sys:cron
+system.log,153,sys:cron
+system.log,154,sys:cron
+system.log,155,sys:sshd ok
+system.log,156,sys:cron
+system.log,157,sys:sshd fail
+system.log,158,sys:disk
+system.log,159,sys:link
+system.log,160,sys:link
+system.log,161,sys:sshd ok
+system.log,162,sys:link
+system.log,163,sys:sshd fail
+system.log,164,sys:link
+system.log,165,sys:oom
+system.log,166,sys:sshd fail
+system.log,167,sys:sshd fail
+system.log,168,sys:cron
+system.log,169,sys:disk
+system.log,170,sys:oom
+system.log,171,sys:dhcp
+system.log,172,sys:oom
+system.log,173,sys:dhcp
+system.log,174,sys:sshd fail
+system.log,175,sys:cron
+system.log,176,sys:link
+system.log,177,sys:dhcp
+system.log,178,sys:disk
+system.log,179,sys:sshd fail
+system.log,180,sys:link
+system.log,181,sys:sshd ok
+system.log,182,sys:disk
+system.log,183,sys:sshd ok
+system.log,184,sys:dhcp
+system.log,185,sys:cron
+system.log,186,sys:oom
+system.log,187,sys:cron
+system.log,188,sys:sshd fail
+system.log,189,sys:sshd ok
+system.log,190,sys:dhcp
+system.log,191,sys:disk
+system.log,192,sys:dhcp
+system.log,193,sys:sshd ok
+system.log,194,sys:disk
+system.log,195,sys:disk
+system.log,196,sys:sshd fail
+system.log,197,sys:cron
+system.log,198,sys:link
+system.log,199,sys:sshd ok
+system.log,200,sys:oom
+system.log,201,sys:link
+system.log,202,sys:sshd ok
+system.log,203,sys:cron
+system.log,204,sys:disk
+system.log,205,sys:oom
+system.log,206,sys:dhcp
+system.log,207,sys:oom
+system.log,208,sys:cron
+system.log,209,sys:link
+system.log,210,sys:disk
+plain.log,1,plain:served
+plain.log,2,plain:gc
+plain.log,3,plain:conn
+plain.log,4,plain:conn
+plain.log,5,plain:gc
+plain.log,6,plain:start
+plain.log,7,plain:deleting
+plain.log,8,plain:recv
+plain.log,9,plain:deleting
+plain.log,10,plain:verify
+plain.log,11,plain:start
+plain.log,12,plain:gc
+plain.log,13,plain:verify
+plain.log,14,plain:served
+plain.log,15,plain:conn
+plain.log,16,plain:verify
+plain.log,17,plain:start
+plain.log,18,plain:verify
+plain.log,19,plain:verify
+plain.log,20,plain:verify
+plain.log,21,plain:deleting
+plain.log,22,plain:recv
+plain.log,23,plain:gc
+plain.log,24,plain:deleting
+plain.log,25,plain:recv
+plain.log,26,plain:verify
+plain.log,27,plain:gc
+plain.log,28,plain:conn
+plain.log,29,plain:conn
+plain.log,30,plain:verify
+plain.log,31,plain:conn
+plain.log,32,plain:start
+plain.log,33,plain:recv
+plain.log,34,plain:gc
+plain.log,35,plain:conn
+plain.log,36,plain:conn
+plain.log,37,plain:deleting
+plain.log,38,plain:verify
+plain.log,39,plain:start
+plain.log,40,plain:gc
+plain.log,41,plain:served
+plain.log,42,plain:gc
+plain.log,43,plain:start
+plain.log,44,plain:conn
+plain.log,45,plain:served
+plain.log,46,plain:deleting
+plain.log,47,plain:gc
+plain.log,48,plain:gc
+plain.log,49,plain:served
+plain.log,50,plain:deleting
+plain.log,51,plain:verify
+plain.log,52,plain:recv
+plain.log,53,plain:gc
+plain.log,54,plain:deleting
+plain.log,55,plain:verify
+plain.log,56,plain:deleting
+plain.log,57,plain:served
+plain.log,58,plain:gc
+plain.log,59,plain:served
+plain.log,60,plain:conn
+plain.log,61,plain:served
+plain.log,62,plain:gc
+plain.log,63,plain:served
+plain.log,64,plain:conn
+plain.log,65,plain:deleting
+plain.log,66,plain:deleting
+plain.log,67,plain:conn
+plain.log,68,plain:deleting
+plain.log,69,plain:recv
+plain.log,70,plain:served
+plain.log,71,plain:conn
+plain.log,72,plain:served
+plain.log,73,plain:gc
+plain.log,74,plain:gc
+plain.log,75,plain:verify
+plain.log,76,plain:recv
+plain.log,77,plain:served
+plain.log,78,plain:conn
+plain.log,79,plain:verify
+plain.log,80,plain:gc
+plain.log,81,plain:verify
+plain.log,82,plain:verify
+plain.log,83,plain:conn
+plain.log,84,plain:gc
+plain.log,85,plain:deleting
+plain.log,86,plain:conn
+plain.log,87,plain:gc
+plain.log,88,plain:conn
+plain.log,89,plain:deleting
+plain.log,90,plain:gc
+plain.log,91,plain:start
+plain.log,92,plain:recv
+plain.log,93,plain:verify
+plain.log,94,plain:verify
+plain.log,95,plain:deleting
+plain.log,96,plain:conn
+plain.log,97,plain:served
+plain.log,98,plain:conn
+plain.log,99,plain:recv
+plain.log,100,plain:conn
+plain.log,101,plain:deleting
+plain.log,102,plain:recv
+plain.log,103,plain:gc
+plain.log,104,plain:conn
+plain.log,105,plain:recv
+plain.log,106,plain:served
+plain.log,107,plain:deleting
+plain.log,108,plain:verify
+plain.log,109,plain:start
+plain.log,110,plain:gc
+plain.log,111,plain:gc
+plain.log,112,plain:verify
+plain.log,113,plain:start
+plain.log,114,plain:gc
+plain.log,115,plain:deleting
+plain.log,116,plain:start
+plain.log,117,plain:conn
+plain.log,118,plain:deleting
+plain.log,119,plain:served
+plain.log,120,plain:conn
+plain.log,121,plain:served
+plain.log,122,plain:conn
+plain.log,123,plain:served
+plain.log,124,plain:gc
+plain.log,125,plain:start
+plain.log,126,plain:start
+plain.log,127,plain:served
+plain.log,128,plain:verify
+plain.log,129,plain:verify
+plain.log,130,plain:gc
+plain.log,131,plain:served
+plain.log,132,plain:served
+plain.log,133,plain:recv
+plain.log,134,plain:recv
+plain.log,135,plain:served
+plain.log,136,plain:gc
+plain.log,137,plain:verify
+plain.log,138,plain:served
+plain.log,139,plain:recv
+plain.log,140,plain:deleting
+plain.log,141,plain:start
+plain.log,142,plain:deleting
+plain.log,143,plain:deleting
+plain.log,144,plain:conn
+plain.log,145,plain:deleting
+plain.log,146,plain:start
+plain.log,147,plain:conn
+plain.log,148,plain:start
+plain.log,149,plain:deleting
+plain.log,150,plain:deleting
+plain.log,151,plain:served
+plain.log,152,plain:start
+plain.log,153,plain:verify
+plain.log,154,plain:served
+plain.log,155,plain:deleting
+plain.log,156,plain:gc
+plain.log,157,plain:verify
+plain.log,158,plain:conn
+plain.log,159,plain:gc
+plain.log,160,plain:served
+plain.log,161,plain:served
+plain.log,162,plain:served
+plain.log,163,plain:conn
+plain.log,164,plain:conn
+plain.log,165,plain:conn
+plain.log,166,plain:served
+plain.log,167,plain:start
+plain.log,168,plain:deleting
+plain.log,169,plain:gc
+plain.log,170,plain:served
+plain.log,171,plain:deleting
+plain.log,172,plain:served
+plain.log,173,plain:conn
+plain.log,174,plain:served
+plain.log,175,plain:served
+plain.log,176,plain:gc
+plain.log,177,plain:gc
+plain.log,178,plain:conn
+plain.log,179,plain:gc
+plain.log,180,plain:verify
+plain.log,181,plain:start
+plain.log,182,plain:deleting
+plain.log,183,plain:conn
+plain.log,184,plain:verify
+plain.log,185,plain:recv
+plain.log,186,plain:conn
+plain.log,187,plain:verify
+plain.log,188,plain:start
+plain.log,189,plain:deleting
+plain.log,190,plain:served
+plain.log,191,plain:recv
+plain.log,192,plain:served
+plain.log,193,plain:verify
+plain.log,194,plain:verify
+plain.log,195,plain:deleting
+plain.log,196,plain:gc
+plain.log,197,plain:conn
+plain.log,198,plain:recv
+plain.log,199,plain:gc
+plain.log,200,plain:deleting
+plain.log,201,plain:recv
+plain.log,202,plain:deleting
+plain.log,203,plain:gc
+plain.log,204,plain:verify
+plain.log,205,plain:verify
+plain.log,206,plain:verify
+plain.log,207,plain:served
+plain.log,208,plain:conn
+plain.log,209,plain:conn
+plain.log,210,plain:gc

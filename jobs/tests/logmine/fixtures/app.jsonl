@@ -1,0 +1,210 @@
+{"time": "2026-03-01T08:00:00Z", "level": "info", "host": "web1", "message": "payment authorised in 409 ms"}
+{"time": "2026-03-01T08:00:37Z", "level": "info", "host": "web1", "message": "payment authorised in 553 ms"}
+{"time": "2026-03-01T08:01:14Z", "level": "info", "host": "web4", "message": "order 66511 created for dana total 39.21"}
+{"time": "2026-03-01T08:01:51Z", "level": "info", "host": "web4", "message": "payment authorised in 97 ms"}
+{"time": "2026-03-01T08:02:28Z", "level": "info", "host": "web2", "message": "GET /api/v2/items returned 500 in 64 ms"}
+{"time": "2026-03-01T08:03:05Z", "level": "info", "host": "web4", "message": "GET /api/v2/items returned 200 in 296 ms"}
+{"time": "2026-03-01T08:03:42Z", "level": "info", "host": "web2", "message": "queue depth 1811 above limit 105"}
+{"time": "2026-03-01T08:04:19Z", "level": "info", "host": "web3", "message": "order 18908 created for ivan total 121.83"}
+{"time": "2026-03-01T08:04:56Z", "level": "info", "host": "web1", "message": "user chen signed in from 10.52.96.96"}
+{"time": "2026-03-01T08:05:33Z", "level": "info", "host": "web4", "message": "order 73973 created for alice total 634.36"}
+{"time": "2026-03-01T08:06:10Z", "level": "info", "host": "web4", "message": "cache miss for key 506bc6f87718a1"}
+{"time": "2026-03-01T08:06:47Z", "level": "info", "host": "web2", "message": "cache miss for key 4cbd5c90a958a1"}
+{"time": "2026-03-01T08:07:24Z", "level": "info", "host": "web4", "message": "user dana signed in from 10.41.153.135"}
+{"time": "2026-03-01T08:08:01Z", "level": "info", "host": "web4", "message": "user hana signed in from 10.147.37.31"}
+{"time": "2026-03-01T08:08:38Z", "level": "info", "host": "web4", "message": "order 44834 created for chen total 956.72"}
+{"time": "2026-03-01T08:09:15Z", "level": "info", "host": "web1", "message": "payment authorised in 689 ms"}
+{"time": "2026-03-01T08:09:52Z", "level": "info", "host": "web3", "message": "GET /api/v2/items returned 404 in 175 ms"}
+{"time": "2026-03-01T08:10:29Z", "level": "info", "host": "web1", "message": "GET /api/v2/items returned 404 in 36 ms"}
+{"time": "2026-03-01T08:11:06Z", "level": "info", "host": "web1", "message": "cache miss for key aa05b2715945a1"}
+{"time": "2026-03-01T08:11:43Z", "level": "info", "host": "web4", "message": "user emil signed in from 10.228.145.184"}
+{"time": "2026-03-01T08:12:20Z", "level": "error", "host": "web3", "message": "payment declined code 111 card ending 8564"}
+{"time": "2026-03-01T08:12:57Z", "level": "info", "host": "web3", "message": "order 15348 created for hana total 61.37"}
+{"time": "2026-03-01T08:13:34Z", "level": "info", "host": "web4", "message": "payment authorised in 258 ms"}
+{"time": "2026-03-01T08:14:11Z", "level": "info", "host": "web2", "message": "queue depth 4067 above limit 110"}
+{"time": "2026-03-01T08:14:48Z", "level": "info", "host": "web4", "message": "GET /api/v2/items returned 404 in 71 ms"}
+{"time": "2026-03-01T08:15:25Z", "level": "error", "host": "web3", "message": "payment declined code 461 card ending 7804"}
+{"time": "2026-03-01T08:16:02Z", "level": "info", "host": "web2", "message": "cache miss for key 3b12f52ddf5da1"}
+{"time": "2026-03-01T08:16:39Z", "level": "info", "host": "web2", "message": "queue depth 1239 above limit 129"}
+{"time": "2026-03-01T08:17:16Z", "level": "info", "host": "web1", "message": "order 77218 created for chen total 270.46"}
+{"time": "2026-03-01T08:17:53Z", "level": "info", "host": "web3", "message": "payment authorised in 552 ms"}
+{"time": "2026-03-01T08:18:30Z", "level": "error", "host": "web1", "message": "payment declined code 587 card ending 3056"}
+{"time": "2026-03-01T08:19:07Z", "level": "info", "host": "web4", "message": "queue depth 4581 above limit 150"}
+{"time": "2026-03-01T08:19:44Z", "level": "info", "host": "web1", "message": "order 63115 created for goran total 64.34"}
+{"time": "2026-03-01T08:20:21Z", "level": "info", "host": "web3", "message": "cache miss for key 1c24298cb3a5a1"}
+{"time": "2026-03-01T08:20:58Z", "level": "info", "host": "web1", "message": "order 31 created for june total 155.78"}
+{"time": "2026-03-01T08:21:35Z", "level": "info", "host": "web2", "message": "GET /api/v2/items returned 200 in 37 ms"}
+{"time": "2026-03-01T08:22:12Z", "level": "info", "host": "web3", "message": "payment authorised in 654 ms"}
+{"time": "2026-03-01T08:22:49Z", "level": "info", "host": "web1", "message": "GET /api/v2/items returned 404 in 243 ms"}
+{"time": "2026-03-01T08:23:26Z", "level": "info", "host": "web4", "message": "cache miss for key fe3b7cf20724a1"}
+{"time": "2026-03-01T08:24:03Z", "level": "error", "host": "web1", "message": "payment declined code 143 card ending 3361"}
+{"time": "2026-03-01T08:24:40Z", "level": "info", "host": "web1", "message": "user emil signed in from 10.245.82.133"}
+{"time": "2026-03-01T08:25:17Z", "level": "info", "host": "web2", "message": "queue depth 4327 above limit 146"}
+{"time": "2026-03-01T08:25:54Z", "level": "info", "host": "web1", "message": "order 99372 created for ivan total 306.92"}
+{"time": "2026-03-01T08:26:31Z", "level": "error", "host": "web2", "message": "payment declined code 365 card ending 7008"}
+{"time": "2026-03-01T08:27:08Z", "level": "info", "host": "web3", "message": "payment authorised in 550 ms"}
+{"time": "2026-03-01T08:27:45Z", "level": "info", "host": "web4", "message": "GET /api/v2/items returned 200 in 123 ms"}
+{"time": "2026-03-01T08:28:22Z", "level": "info", "host": "web4", "message": "payment authorised in 209 ms"}
+{"time": "2026-03-01T08:28:59Z", "level": "info", "host": "web2", "message": "order 3662 created for emil total 484.43"}
+{"time": "2026-03-01T08:29:36Z", "level": "error", "host": "web3", "message": "payment declined code 328 card ending 6726"}
+{"time": "2026-03-01T08:30:13Z", "level": "info", "host": "web3", "message": "order 13390 created for dana total 482.35"}
+{"time": "2026-03-01T08:30:50Z", "level": "info", "host": "web1", "message": "payment authorised in 644 ms"}
+{"time": "2026-03-01T08:31:27Z", "level": "info", "host": "web4", "message": "user farah signed in from 10.43.61.233"}
+{"time": "2026-03-01T08:32:04Z", "level": "info", "host": "web2", "message": "queue depth 1632 above limit 161"}
+{"time": "2026-03-01T08:32:41Z", "level": "info", "host": "web4", "message": "user farah signed in from 10.44.202.119"}
+{"time": "2026-03-01T08:33:18Z", "level": "info", "host": "web1", "message": "order 95001 created for chen total 175.26"}
+{"time": "2026-03-01T08:33:55Z", "level": "info", "host": "web2", "message": "queue depth 3812 above limit 183"}
+{"time": "2026-03-01T08:34:32Z", "level": "info", "host": "web3", "message": "GET /api/v2/items returned 404 in 337 ms"}
+{"time": "2026-03-01T08:35:09Z", "level": "info", "host": "web2", "message": "payment authorised in 566 ms"}
+{"time": "2026-03-01T08:35:46Z", "level": "error", "host": "web2", "message": "payment declined code 509 card ending 2683"}
+{"time": "2026-03-01T08:36:23Z", "level": "info", "host": "web1", "message": "queue depth 1595 above limit 127"}
+{"time": "2026-03-01T08:37:00Z", "level": "info", "host": "web2", "message": "GET /api/v2/items returned 404 in 257 ms"}
+{"time": "2026-03-01T08:37:37Z", "level": "error", "host": "web4", "message": "payment declined code 232 card ending 9918"}
+{"time": "2026-03-01T08:38:14Z", "level": "info", "host": "web4", "message": "order 96984 created for farah total 920.68"}
+{"time": "2026-03-01T08:38:51Z", "level": "info", "host": "web2", "message": "GET /api/v2/items returned 200 in 273 ms"}
+{"time": "2026-03-01T08:39:28Z", "level": "info", "host": "web2", "message": "order 57689 created for chen total 624.10"}
+{"time": "2026-03-01T08:40:05Z", "level": "error", "host": "web1", "message": "payment declined code 342 card ending 2971"}
+{"time": "2026-03-01T08:40:42Z", "level": "info", "host": "web4", "message": "GET /api/v2/items returned 500 in 285 ms"}
+{"time": "2026-03-01T08:41:19Z", "level": "info", "host": "web3", "message": "order 73440 created for alice total 255.34"}
+{"time": "2026-03-01T08:41:56Z", "level": "info", "host": "web1", "message": "user bob signed in from 10.231.14.195"}
+{"time": "2026-03-01T08:42:33Z", "level": "info", "host": "web2", "message": "GET /api/v2/items returned 500 in 311 ms"}
+{"time": "2026-03-01T08:43:10Z", "level": "info", "host": "web4", "message": "cache miss for key 88858216858fa1"}
+{"time": "2026-03-01T08:43:47Z", "level": "info", "host": "web3", "message": "payment authorised in 720 ms"}
+{"time": "2026-03-01T08:44:24Z", "level": "info", "host": "web4", "message": "payment authorised in 865 ms"}
+{"time": "2026-03-01T08:45:01Z", "level": "info", "host": "web4", "message": "cache miss for key 64711f229dd0a1"}
+{"time": "2026-03-01T08:45:38Z", "level": "info", "host": "web3", "message": "user dana signed in from 10.219.37.55"}
+{"time": "2026-03-01T08:46:15Z", "level": "info", "host": "web3", "message": "queue depth 1265 above limit 191"}
+{"time": "2026-03-01T08:46:52Z", "level": "info", "host": "web2", "message": "queue depth 1124 above limit 159"}
+{"time": "2026-03-01T08:47:29Z", "level": "info", "host": "web2", "message": "order 52201 created for hana total 167.95"}
+{"time": "2026-03-01T08:48:06Z", "level": "info", "host": "web4", "message": "payment authorised in 446 ms"}
+{"time": "2026-03-01T08:48:43Z", "level": "info", "host": "web3", "message": "payment authorised in 370 ms"}
+{"time": "2026-03-01T08:49:20Z", "level": "info", "host": "web3", "message": "cache miss for key 04fc5daf106da1"}
+{"time": "2026-03-01T08:49:57Z", "level": "info", "host": "web4", "message": "cache miss for key 04a1b401ba85a1"}
+{"time": "2026-03-01T08:50:34Z", "level": "info", "host": "web1", "message": "GET /api/v2/items returned 404 in 263 ms"}
+{"time": "2026-03-01T08:51:11Z", "level": "info", "host": "web1", "message": "queue depth 1872 above limit 113"}
+{"time": "2026-03-01T08:51:48Z", "level": "info", "host": "web4", "message": "order 5189 created for chen total 277.26"}
+{"time": "2026-03-01T08:52:25Z", "level": "info", "host": "web4", "message": "user emil signed in from 10.207.76.138"}
+{"time": "2026-03-01T08:53:02Z", "level": "info", "host": "web2", "message": "order 36578 created for alice total 819.98"}
+{"time": "2026-03-01T08:53:39Z", "level": "info", "host": "web3", "message": "order 35249 created for alice total 650.21"}
+{"time": "2026-03-01T08:54:16Z", "level": "info", "host": "web3", "message": "GET /api/v2/items returned 200 in 35 ms"}
+{"time": "2026-03-01T08:54:53Z", "level": "info", "host": "web4", "message": "cache miss for key 56d202f4b342a1"}
+{"time": "2026-03-01T08:55:30Z", "level": "error", "host": "web1", "message": "payment declined code 418 card ending 3117"}
+{"time": "2026-03-01T08:56:07Z", "level": "info", "host": "web2", "message": "payment authorised in 117 ms"}
+{"time": "2026-03-01T08:56:44Z", "level": "info", "host": "web2", "message": "payment authorised in 190 ms"}
+{"time": "2026-03-01T08:57:21Z", "level": "info", "host": "web2", "message": "user emil signed in from 10.105.148.115"}
+{"time": "2026-03-01T08:57:58Z", "level": "info", "host": "web3", "message": "cache miss for key 04a6cdbde747a1"}
+{"time": "2026-03-01T08:58:35Z", "level": "info", "host": "web2", "message": "GET /api/v2/items returned 200 in 376 ms"}
+{"time": "2026-03-01T08:59:12Z", "level": "info", "host": "web1", "message": "payment authorised in 462 ms"}
+{"time": "2026-03-01T08:59:49Z", "level": "info", "host": "web3", "message": "user goran signed in from 10.253.201.249"}
+{"time": "2026-03-01T09:00:26Z", "level": "info", "host": "web2", "message": "payment authorised in 355 ms"}
+{"time": "2026-03-01T09:01:03Z", "level": "info", "host": "web1", "message": "user chen signed in from 10.207.177.252"}
+{"time": "2026-03-01T09:01:40Z", "level": "info", "host": "web1", "message": "order 9270 created for emil total 442.30"}
+{"time": "2026-03-01T09:02:17Z", "level": "info", "host": "web3", "message": "cache miss for key 6181d75d6769a1"}
+{"time": "2026-03-01T09:02:54Z", "level": "info", "host": "web2", "message": "user emil signed in from 10.23.235.48"}
+{"time": "2026-03-01T09:03:31Z", "level": "info", "host": "web3", "message": "user alice signed in from 10.134.186.247"}
+{"time": "2026-03-01T09:04:08Z", "level": "info", "host": "web1", "message": "GET /api/v2/items returned 404 in 126 ms"}
+{"time": "2026-03-01T09:04:45Z", "level": "error", "host": "web2", "message": "payment declined code 211 card ending 6842"}
+{"time": "2026-03-01T09:05:22Z", "level": "info", "host": "web1", "message": "payment authorised in 395 ms"}
+{"time": "2026-03-01T09:05:59Z", "level": "info", "host": "web2", "message": "GET /api/v2/items returned 500 in 103 ms"}
+{"time": "2026-03-01T09:06:36Z", "level": "info", "host": "web2", "message": "order 11909 created for emil total 837.21"}
+{"time": "2026-03-01T09:07:13Z", "level": "info", "host": "web2", "message": "order 51640 created for alice total 307.48"}
+{"time": "2026-03-01T09:07:50Z", "level": "info", "host": "web3", "message": "user ivan signed in from 10.79.199.196"}
+{"time": "2026-03-01T09:08:27Z", "level": "info", "host": "web2", "message": "cache miss for key 48bf26433798a1"}
+{"time": "2026-03-01T09:09:04Z", "level": "info", "host": "web2", "message": "order 93718 created for ivan total 643.64"}
+{"time": "2026-03-01T09:09:41Z", "level": "info", "host": "web1", "message": "queue depth 4131 above limit 172"}
+{"time": "2026-03-01T09:10:18Z", "level": "info", "host": "web2", "message": "GET /api/v2/items returned 500 in 350 ms"}
+{"time": "2026-03-01T09:10:55Z", "level": "info", "host": "web3", "message": "cache miss for key 22120ab77988a1"}
+{"time": "2026-03-01T09:11:32Z", "level": "info", "host": "web1", "message": "cache miss for key 738ed5f860c3a1"}
+{"time": "2026-03-01T09:12:09Z", "level": "info", "host": "web1", "message": "user ivan signed in from 10.125.250.68"}
+{"time": "2026-03-01T09:12:46Z", "level": "info", "host": "web1", "message": "order 98077 created for ivan total 920.78"}
+{"time": "2026-03-01T09:13:23Z", "level": "info", "host": "web3", "message": "order 97745 created for hana total 259.19"}
+{"time": "2026-03-01T09:14:00Z", "level": "info", "host": "web2", "message": "payment authorised in 779 ms"}
+{"time": "2026-03-01T09:14:37Z", "level": "error", "host": "web4", "message": "payment declined code 432 card ending 8542"}
+{"time": "2026-03-01T09:15:14Z", "level": "info", "host": "web2", "message": "order 62785 created for emil total 786.15"}
+{"time": "2026-03-01T09:15:51Z", "level": "info", "host": "web3", "message": "GET /api/v2/items returned 200 in 170 ms"}
+{"time": "2026-03-01T09:16:28Z", "level": "info", "host": "web1", "message": "user emil signed in from 10.68.6.124"}
+{"time": "2026-03-01T09:17:05Z", "level": "info", "host": "web3", "message": "user bob signed in from 10.111.250.75"}
+{"time": "2026-03-01T09:17:42Z", "level": "info", "host": "web2", "message": "cache miss for key 1e56c4653cdea1"}
+{"time": "2026-03-01T09:18:19Z", "level": "info", "host": "web1", "message": "order 61990 created for alice total 297.68"}
+{"time": "2026-03-01T09:18:56Z", "level": "info", "host": "web4", "message": "cache miss for key 44c6fe749e67a1"}
+{"time": "2026-03-01T09:19:33Z", "level": "info", "host": "web2", "message": "cache miss for key ee37f21201e4a1"}
+{"time": "2026-03-01T09:20:10Z", "level": "info", "host": "web3", "message": "GET /api/v2/items returned 200 in 73 ms"}
+{"time": "2026-03-01T09:20:47Z", "level": "info", "host": "web3", "message": "payment authorised in 622 ms"}
+{"time": "2026-03-01T09:21:24Z", "level": "info", "host": "web4", "message": "user farah signed in from 10.118.254.230"}
+{"time": "2026-03-01T09:22:01Z", "level": "info", "host": "web4", "message": "payment authorised in 8 ms"}
+{"time": "2026-03-01T09:22:38Z", "level": "info", "host": "web2", "message": "cache miss for key ba284d4ca9c7a1"}
+{"time": "2026-03-01T09:23:15Z", "level": "info", "host": "web3", "message": "cache miss for key 1ef350ea7da7a1"}
+{"time": "2026-03-01T09:23:52Z", "level": "info", "host": "web4", "message": "cache miss for key 5699c0301b21a1"}
+{"time": "2026-03-01T09:24:29Z", "level": "info", "host": "web1", "message": "GET /api/v2/items returned 200 in 366 ms"}
+{"time": "2026-03-01T09:25:06Z", "level": "error", "host": "web1", "message": "payment declined code 229 card ending 7098"}
+{"time": "2026-03-01T09:25:43Z", "level": "info", "host": "web3", "message": "queue depth 4826 above limit 109"}
+{"time": "2026-03-01T09:26:20Z", "level": "info", "host": "web3", "message": "queue depth 2254 above limit 106"}
+{"time": "2026-03-01T09:26:57Z", "level": "info", "host": "web3", "message": "payment authorised in 859 ms"}
+{"time": "2026-03-01T09:27:34Z", "level": "info", "host": "web3", "message": "payment authorised in 260 ms"}
+{"time": "2026-03-01T09:28:11Z", "level": "error", "host": "web4", "message": "payment declined code 197 card ending 7116"}
+{"time": "2026-03-01T09:28:48Z", "level": "info", "host": "web2", "message": "queue depth 3277 above limit 170"}
+{"time": "2026-03-01T09:29:25Z", "level": "info", "host": "web2", "message": "order 95991 created for goran total 462.88"}
+{"time": "2026-03-01T09:30:02Z", "level": "error", "host": "web2", "message": "payment declined code 348 card ending 1802"}
+{"time": "2026-03-01T09:30:39Z", "level": "info", "host": "web3", "message": "order 54378 created for farah total 289.48"}
+{"time": "2026-03-01T09:31:16Z", "level": "info", "host": "web4", "message": "user emil signed in from 10.207.122.78"}
+{"time": "2026-03-01T09:31:53Z", "level": "info", "host": "web2", "message": "cache miss for key 2ad61ea77228a1"}
+{"time": "2026-03-01T09:32:30Z", "level": "info", "host": "web4", "message": "cache miss for key e7ec8027a2a2a1"}
+{"time": "2026-03-01T09:33:07Z", "level": "info", "host": "web4", "message": "cache miss for key 5534e8009d90a1"}
+{"time": "2026-03-01T09:33:44Z", "level": "info", "host": "web1", "message": "GET /api/v2/items returned 200 in 125 ms"}
+{"time": "2026-03-01T09:34:21Z", "level": "info", "host": "web3", "message": "queue depth 4553 above limit 111"}
+{"time": "2026-03-01T09:34:58Z", "level": "info", "host": "web4", "message": "order 33864 created for june total 207.12"}
+{"time": "2026-03-01T09:35:35Z", "level": "info", "host": "web3", "message": "user ivan signed in from 10.107.192.70"}
+{"time": "2026-03-01T09:36:12Z", "level": "info", "host": "web3", "message": "cache miss for key 9304470b4fada1"}
+{"time": "2026-03-01T09:36:49Z", "level": "info", "host": "web2", "message": "cache miss for key 877b80de8b3ea1"}
+{"time": "2026-03-01T09:37:26Z", "level": "info", "host": "web4", "message": "GET /api/v2/items returned 200 in 197 ms"}
+{"time": "2026-03-01T09:38:03Z", "level": "info", "host": "web1", "message": "cache miss for key 4fe0f435a573a1"}
+{"time": "2026-03-01T09:38:40Z", "level": "info", "host": "web4", "message": "queue depth 3483 above limit 190"}
+{"time": "2026-03-01T09:39:17Z", "level": "info", "host": "web4", "message": "cache miss for key 12b9000bb5f9a1"}
+{"time": "2026-03-01T09:39:54Z", "level": "info", "host": "web4", "message": "queue depth 4324 above limit 159"}
+{"time": "2026-03-01T09:40:31Z", "level": "error", "host": "web2", "message": "payment declined code 155 card ending 4666"}
+{"time": "2026-03-01T09:41:08Z", "level": "info", "host": "web1", "message": "cache miss for key ae9cf8cd9ec3a1"}
+{"time": "2026-03-01T09:41:45Z", "level": "info", "host": "web2", "message": "user hana signed in from 10.43.20.1"}
+{"time": "2026-03-01T09:42:22Z", "level": "info", "host": "web3", "message": "user alice signed in from 10.155.65.161"}
+{"time": "2026-03-01T09:42:59Z", "level": "info", "host": "web1", "message": "cache miss for key c38bb2d643a2a1"}
+{"time": "2026-03-01T09:43:36Z", "level": "info", "host": "web2", "message": "order 39368 created for ivan total 967.84"}
+{"time": "2026-03-01T09:44:13Z", "level": "info", "host": "web1", "message": "payment authorised in 814 ms"}
+{"time": "2026-03-01T09:44:50Z", "level": "error", "host": "web3", "message": "payment declined code 254 card ending 8547"}
+{"time": "2026-03-01T09:45:27Z", "level": "info", "host": "web2", "message": "user dana signed in from 10.243.120.141"}
+{"time": "2026-03-01T09:46:04Z", "level": "info", "host": "web3", "message": "GET /api/v2/items returned 404 in 361 ms"}
+{"time": "2026-03-01T09:46:41Z", "level": "info", "host": "web3", "message": "user dana signed in from 10.255.215.21"}
+{"time": "2026-03-01T09:47:18Z", "level": "info", "host": "web2", "message": "queue depth 3476 above limit 147"}
+{"time": "2026-03-01T09:47:55Z", "level": "info", "host": "web4", "message": "user farah signed in from 10.215.185.175"}
+{"time": "2026-03-01T09:48:32Z", "level": "info", "host": "web3", "message": "payment authorised in 821 ms"}
+{"time": "2026-03-01T09:49:09Z", "level": "info", "host": "web4", "message": "GET /api/v2/items returned 200 in 106 ms"}
+{"time": "2026-03-01T09:49:46Z", "level": "error", "host": "web2", "message": "payment declined code 492 card ending 4177"}
+{"time": "2026-03-01T09:50:23Z", "level": "error", "host": "web1", "message": "payment declined code 489 card ending 5832"}
+{"time": "2026-03-01T09:51:00Z", "level": "info", "host": "web2", "message": "cache miss for key 2ff39c2f6723a1"}
+{"time": "2026-03-01T09:51:37Z", "level": "info", "host": "web2", "message": "user alice signed in from 10.74.201.14"}
+{"time": "2026-03-01T09:52:14Z", "level": "info", "host": "web1", "message": "order 78136 created for chen total 426.16"}
+{"time": "2026-03-01T09:52:51Z", "level": "info", "host": "web3", "message": "payment authorised in 465 ms"}
+{"time": "2026-03-01T09:53:28Z", "level": "info", "host": "web4", "message": "order 21710 created for farah total 196.33"}
+{"time": "2026-03-01T09:54:05Z", "level": "info", "host": "web4", "message": "cache miss for key b9b2aa181345a1"}
+{"time": "2026-03-01T09:54:42Z", "level": "error", "host": "web1", "message": "payment declined code 326 card ending 3773"}
+{"time": "2026-03-01T09:55:19Z", "level": "info", "host": "web1", "message": "user emil signed in from 10.41.179.108"}
+{"time": "2026-03-01T09:55:56Z", "level": "info", "host": "web3", "message": "queue depth 1699 above limit 148"}
+{"time": "2026-03-01T09:56:33Z", "level": "error", "host": "web1", "message": "payment declined code 520 card ending 8085"}
+{"time": "2026-03-01T09:57:10Z", "level": "info", "host": "web2", "message": "payment authorised in 489 ms"}
+{"time": "2026-03-01T09:57:47Z", "level": "info", "host": "web3", "message": "cache miss for key 52c4316a2a12a1"}
+{"time": "2026-03-01T09:58:24Z", "level": "info", "host": "web4", "message": "cache miss for key a1b407c0909ca1"}
+{"time": "2026-03-01T09:59:01Z", "level": "info", "host": "web4", "message": "GET /api/v2/items returned 500 in 393 ms"}
+{"time": "2026-03-01T09:59:38Z", "level": "info", "host": "web1", "message": "user alice signed in from 10.237.32.206"}
+{"time": "2026-03-01T10:00:15Z", "level": "info", "host": "web3", "message": "queue depth 514 above limit 177"}
+{"time": "2026-03-01T10:00:52Z", "level": "error", "host": "web3", "message": "payment declined code 590 card ending 1714"}
+{"time": "2026-03-01T10:01:29Z", "level": "info", "host": "web1", "message": "user farah signed in from 10.141.152.1"}
+{"time": "2026-03-01T10:02:06Z", "level": "error", "host": "web4", "message": "payment declined code 219 card ending 2757"}
+{"time": "2026-03-01T10:02:43Z", "level": "info", "host": "web4", "message": "cache miss for key c6bff4337bd1a1"}
+{"time": "2026-03-01T10:03:20Z", "level": "info", "host": "web2", "message": "cache miss for key 7e54d096bfd6a1"}
+{"time": "2026-03-01T10:03:57Z", "level": "info", "host": "web3", "message": "payment authorised in 13 ms"}
+{"time": "2026-03-01T10:04:34Z", "level": "info", "host": "web2", "message": "queue depth 1239 above limit 177"}
+{"time": "2026-03-01T10:05:11Z", "level": "error", "host": "web1", "message": "payment declined code 335 card ending 6928"}
+{"time": "2026-03-01T10:05:48Z", "level": "info", "host": "web2", "message": "cache miss for key 28f1c0bd1d84a1"}
+{"time": "2026-03-01T10:06:25Z", "level": "info", "host": "web4", "message": "user alice signed in from 10.246.166.42"}
+{"time": "2026-03-01T10:07:02Z", "level": "info", "host": "web1", "message": "order 34720 created for june total 87.36"}
+{"time": "2026-03-01T10:07:39Z", "level": "info", "host": "web4", "message": "user hana signed in from 10.88.119.35"}
+{"time": "2026-03-01T10:08:16Z", "level": "info", "host": "web3", "message": "user dana signed in from 10.62.150.76"}
+{"time": "2026-03-01T10:08:53Z", "level": "error", "host": "web2", "message": "payment declined code 230 card ending 5265"}
