@@ -2237,6 +2237,14 @@ type DataHome struct {
 	// LeftOut Linked tables left out of the family above its cap of 20 tables, weakest links first out
 	LeftOut *[]string `json:"leftOut,omitempty"`
 
+	// NotCollected Columns filled in at most 1 in 100,000 rows; they leave the issue list and completeness
+	NotCollected *[]struct {
+		Column  string `json:"column"`
+		Dataset string `json:"dataset"`
+		Filled  int64  `json:"filled"`
+		Rows    int64  `json:"rows"`
+	} `json:"notCollected,omitempty"`
+
 	// Notes At most 2 short facts from the mined questions, every number from a query
 	Notes *[]string `json:"notes,omitempty"`
 
@@ -2246,6 +2254,9 @@ type DataHome struct {
 	// Pages Which family pages apply, from the column roles
 	Pages   *FamilyPages   `json:"pages,omitempty"`
 	Quality QualitySummary `json:"quality"`
+
+	// Readings Columns whose emptiness may mean "none"; a confirmed one is not a gap
+	Readings *[]EmptyReading `json:"readings,omitempty"`
 
 	// Sentence Example: An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items).
 	Sentence string `json:"sentence"`
@@ -2718,6 +2729,20 @@ type Driver struct {
 
 	// Weight Share of the model's total gain from this feature, 0 to 1
 	Weight float64 `json:"weight"`
+}
+
+// EmptyReading A column whose emptiness may mean "none", with the evidence and the person's answer
+type EmptyReading struct {
+	Column  string `json:"column"`
+	Dataset string `json:"dataset"`
+	Empty   int64  `json:"empty"`
+
+	// Named True when the column's name backs the reading
+	Named *bool `json:"named,omitempty"`
+
+	// Reason Example: stolen at is filled only where kind is "stolen card" (981 rows)
+	Reason string `json:"reason"`
+	State  string `json:"state"`
 }
 
 // Enforce defines model for Enforce.
@@ -4504,6 +4529,15 @@ type QuietHours struct {
 	To int `json:"to"`
 }
 
+// ReadingChoice defines model for ReadingChoice.
+type ReadingChoice struct {
+	Column  string `json:"column"`
+	Dataset string `json:"dataset"`
+
+	// Meaning none confirms that empty means none; gap keeps the empty cells as a gap
+	Meaning string `json:"meaning"`
+}
+
 // Readout defines model for Readout.
 type Readout struct {
 	Arms struct {
@@ -5881,6 +5915,9 @@ type PresignUploadPartsJSONRequestBody = UploadPartsRequest
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
 
+// SetEmptyReadingJSONRequestBody defines body for SetEmptyReading for application/json ContentType.
+type SetEmptyReadingJSONRequestBody = ReadingChoice
+
 // CreateMemoJSONRequestBody defines body for CreateMemo for application/json ContentType.
 type CreateMemoJSONRequestBody = MemoInput
 
@@ -6489,6 +6526,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /families/{id}/pipeline (the `GetPipeline` operationId).
 	GetPipeline(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetEmptyReadingWithBody Confirm or reject that an empty column means "none" rather than a gap
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
+	SetEmptyReadingWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetEmptyReading Confirm or reject that an empty column means "none" rather than a gap
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
+	SetEmptyReading(ctx context.Context, id DatasetId, body SetEmptyReadingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHealth Check that the stage is up and the token works
 	//
@@ -8327,6 +8378,40 @@ func (c *Client) SetFamilyPacks(ctx context.Context, id DatasetId, body SetFamil
 // Corresponds with GET /families/{id}/pipeline (the `GetPipeline` operationId).
 func (c *Client) GetPipeline(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPipelineRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetEmptyReadingWithBody Confirm or reject that an empty column means "none" rather than a gap
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
+func (c *Client) SetEmptyReadingWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetEmptyReadingRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetEmptyReading Confirm or reject that an empty column means "none" rather than a gap
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
+func (c *Client) SetEmptyReading(ctx context.Context, id DatasetId, body SetEmptyReadingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetEmptyReadingRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12473,6 +12558,53 @@ func NewGetPipelineRequest(server string, id DatasetId) (*http.Request, error) {
 	return req, nil
 }
 
+// NewSetEmptyReadingRequest calls the generic SetEmptyReading builder with application/json body
+func NewSetEmptyReadingRequest(server string, id DatasetId, body SetEmptyReadingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetEmptyReadingRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetEmptyReadingRequestWithBody constructs an http.Request for the SetEmptyReading method, with any body, and a specified content type
+func NewSetEmptyReadingRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/readings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetHealthRequest constructs an http.Request for the GetHealth method
 func NewGetHealthRequest(server string) (*http.Request, error) {
 	var err error
@@ -16430,6 +16562,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /families/{id}/pipeline (the `GetPipeline` operationId).
 	GetPipelineWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetPipelineResponse, error)
+
+	// SetEmptyReadingWithBodyWithResponse Confirm or reject that an empty column means "none" rather than a gap
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
+	SetEmptyReadingWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetEmptyReadingResponse, error)
+
+	// SetEmptyReadingWithResponse Confirm or reject that an empty column means "none" rather than a gap
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
+	SetEmptyReadingWithResponse(ctx context.Context, id DatasetId, body SetEmptyReadingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEmptyReadingResponse, error)
 
 	// GetHealthWithResponse Check that the stage is up and the token works
 	//
@@ -20787,6 +20933,72 @@ func (r GetPipelineResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetPipelineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetEmptyReadingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Readings []EmptyReading `json:"readings"`
+	}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetEmptyReadingResponse) GetJSON200() *struct {
+	Readings []EmptyReading `json:"readings"`
+} {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetEmptyReadingResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetEmptyReadingResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetEmptyReadingResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SetEmptyReadingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetEmptyReadingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetEmptyReadingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetEmptyReadingResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -26799,6 +27011,32 @@ func (c *ClientWithResponses) GetPipelineWithResponse(ctx context.Context, id Da
 	return ParseGetPipelineResponse(rsp)
 }
 
+// SetEmptyReadingWithBodyWithResponse Confirm or reject that an empty column means "none" rather than a gap
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
+func (c *ClientWithResponses) SetEmptyReadingWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetEmptyReadingResponse, error) {
+	rsp, err := c.SetEmptyReadingWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetEmptyReadingResponse(rsp)
+}
+
+// SetEmptyReadingWithResponse Confirm or reject that an empty column means "none" rather than a gap
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
+func (c *ClientWithResponses) SetEmptyReadingWithResponse(ctx context.Context, id DatasetId, body SetEmptyReadingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEmptyReadingResponse, error) {
+	rsp, err := c.SetEmptyReading(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetEmptyReadingResponse(rsp)
+}
+
 // GetHealthWithResponse Check that the stage is up and the token works
 //
 // Returns a wrapper object for the known response body format(s).
@@ -30968,6 +31206,55 @@ func ParseGetPipelineResponse(rsp *http.Response) (*GetPipelineResponse, error) 
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetEmptyReadingResponse parses an HTTP response from a SetEmptyReadingWithResponse call
+func ParseSetEmptyReadingResponse(rsp *http.Response) (*SetEmptyReadingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetEmptyReadingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Readings []EmptyReading `json:"readings"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

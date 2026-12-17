@@ -84,7 +84,7 @@ func columnSpan(m Member) (from, to string, ok bool) {
 func countFilled(f Family, m Member) (filled, cells int64) {
 	for i := range m.Columns {
 		c := &m.Columns[i]
-		if f.hasRole(m.Dataset, c.Name) && m.Rows > 0 && !notCollected(*c) {
+		if f.hasRole(m.Dataset, c.Name) && m.Rows > 0 && !notCollected(*c) && !f.meansNone(&m, c) {
 			filled, cells = filled+m.Rows-c.NullCount, cells+m.Rows
 		}
 	}
@@ -109,4 +109,23 @@ func Percent(share float64) string {
 		return "99.9%"
 	}
 	return strconv.FormatFloat(100*share, 'f', 1, 64) + "%"
+}
+
+// Absent is a column filled in at most 1 in 100,000 rows: not collected in this data, so not a gap.
+type Absent struct {
+	Dataset, Column string
+	Filled, Rows    int64
+}
+
+func FindAbsent(f Family) []Absent {
+	var out []Absent
+	for i := range f.Members {
+		m := &f.Members[i]
+		for j := range m.Columns {
+			if c := &m.Columns[j]; notCollected(*c) {
+				out = append(out, Absent{Dataset: m.Dataset, Column: c.Name, Filled: c.RowCount - c.NullCount, Rows: c.RowCount})
+			}
+		}
+	}
+	return out
 }

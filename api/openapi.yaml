@@ -934,6 +934,39 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /families/{id}/readings:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    put:
+      operationId: setEmptyReading
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Confirm or reject that an empty column means "none" rather than a gap
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ReadingChoice"
+      responses:
+        "200":
+          description: The family's readings after the answer
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [readings]
+                properties:
+                  readings:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/EmptyReading"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /families/{id}/pipeline:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -6633,6 +6666,45 @@ components:
           type: array
           description: Linked tables left out of the family above its cap of 20 tables, weakest links first out
           items: { type: string }
+        readings:
+          type: array
+          description: Columns whose emptiness may mean "none"; a confirmed one is not a gap
+          items:
+            $ref: "#/components/schemas/EmptyReading"
+        notCollected:
+          type: array
+          description: Columns filled in at most 1 in 100,000 rows; they leave the issue list and completeness
+          items:
+            type: object
+            required: [dataset, column, filled, rows]
+            properties:
+              dataset: { type: string }
+              column: { type: string }
+              filled: { type: integer, format: int64 }
+              rows: { type: integer, format: int64 }
+    ReadingChoice:
+      type: object
+      required: [dataset, column, meaning]
+      properties:
+        dataset: { type: string, maxLength: 128 }
+        column: { type: string, maxLength: 256 }
+        meaning:
+          type: string
+          pattern: "^(none|gap)$"
+          description: none confirms that empty means none; gap keeps the empty cells as a gap
+    EmptyReading:
+      type: object
+      description: A column whose emptiness may mean "none", with the evidence and the person's answer
+      required: [dataset, column, reason, state, empty]
+      properties:
+        dataset: { type: string }
+        column: { type: string }
+        reason: { type: string, example: 'stolen at is filled only where kind is "stolen card" (981 rows)' }
+        state:
+          type: string
+          pattern: "^(proposed|confirmed|rejected)$"
+        empty: { type: integer, format: int64 }
+        named: { type: boolean, description: True when the column's name backs the reading, so it is not a gap until rejected }
     FamilyNumbers:
       type: object
       description: The family's counts that every page reads; the total is the sum of the tables

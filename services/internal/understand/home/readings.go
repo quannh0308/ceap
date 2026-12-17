@@ -1,0 +1,149 @@
+package home
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"regexp"
+	"strings"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+)
+
+const (
+	ReadingProposed  = "proposed"
+	ReadingConfirmed = "confirmed"
+	ReadingRejected  = "rejected"
+
+	MeaningNone = "none"
+	MeaningGap  = "gap"
+
+	// MinAgreement is how closely the counts of an empty column and one value of another column must match.
+	MinAgreement = 0.999
+	// MaxCategoryValues is the most distinct values a column may have to back a reading.
+	MaxCategoryValues = 50
+)
+
+var problemName = regexp.MustCompile(`^(errors?|warnings?|flags|problems|issues)$`)
+
+// Reading is a column whose emptiness may mean "none" rather than a gap, with the evidence and the person's answer.
+type Reading struct {
+	Dataset, Column, Reason, State string
+	Empty                          int64
+	// Named is true when the column's own name backs the reading, such as errors or warnings.
+	Named bool
+}
+
+func ReadingsKey(main string) string { return "READINGS#" + main }
+
+const readingsSK = "LATEST"
+
+func readingKey(dataset, column string) string { return dataset + ":" + column }
+
+// ReadChoices reads the person's answers to the family's empty-means-none readings.
+func ReadChoices(ctx context.Context, b BlobStore, main string) (map[string]string, error) {
+	out := map[string]string{}
+	if b == nil {
+		return out, nil
+	}
+	_, err := readBlob(ctx, b, ReadingsKey(main), readingsSK, &out)
+	return out, err
+}
+
+// WriteChoice keeps one answer: MeaningNone confirms the reading, MeaningGap rejects it.
+func WriteChoice(ctx context.Context, b BlobStore, main, dataset, column, meaning string, at time.Time) error {
+	if meaning != MeaningNone && meaning != MeaningGap {
+		return fmt.Errorf("meaning %q: want %s or %s", meaning, MeaningNone, MeaningGap)
+	}
+	all, err := ReadChoices(ctx, b, main)
+	if err != nil {
+		return err
+	}
+	all[readingKey(dataset, column)] = meaning
+	body, err := json.Marshal(all)
+	if err != nil {
+		return err
+	}
+	return b.PutBlob(ctx, ReadingsKey(main), readingsSK, body, at)
+}
+
+// FindReadings lists the family's columns whose emptiness reads as "none".
+func FindReadings(f Family) []Reading {
+	var out []Reading
+	for i := range f.Members {
+		m := &f.Members[i]
+		for j := range m.Columns {
+			if r, ok := f.readingOf(m, &m.Columns[j]); ok {
+				out = append(out, r)
+			}
+		}
+	}
+	return out
+}
+
+// meansNone says whether a column's empty cells are not a gap: a confirmed reading, or a proposed one its name backs;
+// a reading from another column's counts stays a gap until the person confirms it.
+func (f Family) meansNone(m *Member, c *dataset.ColumnProfile) bool {
+	r, ok := f.readingOf(m, c)
+	return ok && (r.State == ReadingConfirmed || (r.State == ReadingProposed && r.Named))
+}
+
+func (f Family) readingOf(m *Member, c *dataset.ColumnProfile) (Reading, bool) {
+	empty := c.NullCount + emptyStrings(c)
+	if empty == 0 || m.Rows == 0 || notCollected(*c) {
+		return Reading{}, false
+	}
+	reason, named := fmt.Sprintf("%s lists problems, so an empty value means there were none", words(c.Name)), true
+	if !problemName.MatchString(plain(c.Name)) {
+		reason, named = agreeingValue(m, c, empty), false
+	}
+	if reason == "" {
+		return Reading{}, false
+	}
+	r := Reading{Dataset: m.Dataset, Column: c.Name, Reason: reason, State: ReadingProposed, Empty: empty, Named: named}
+	switch f.Readings[readingKey(m.Dataset, c.Name)] {
+	case MeaningNone:
+		r.State = ReadingConfirmed
+	case MeaningGap:
+		r.State = ReadingRejected
+	}
+	return r, true
+}
+
+func emptyStrings(c *dataset.ColumnProfile) int64 {
+	for _, v := range c.TopValues {
+		if strings.TrimSpace(v.Value) == "" {
+			return v.Count
+		}
+	}
+	return 0
+}
+
+// agreeingValue finds a value of a category column held by the same number of rows that fill the column, or that
+// leave it empty. shortcut: equal counts are evidence, not proof; a row-level check needs a gated query.
+func agreeingValue(m *Member, c *dataset.ColumnProfile, empty int64) string {
+	filled := m.Rows - empty
+	for i := range m.Columns {
+		o := &m.Columns[i]
+		if o.Name == c.Name || o.DistinctCount > MaxCategoryValues {
+			continue
+		}
+		for _, v := range o.TopValues {
+			value := strings.TrimSpace(v.Value)
+			switch {
+			case value == "":
+			case agrees(v.Count, filled):
+				return fmt.Sprintf("%s is filled only where %s is %q (%s rows)", words(c.Name), words(o.Name), value, formatCount(v.Count))
+			case agrees(v.Count, empty):
+				return fmt.Sprintf("%s is empty where %s is %q (%s rows)", words(c.Name), words(o.Name), value, formatCount(v.Count))
+			}
+		}
+	}
+	return ""
+}
+
+func agrees(a, b int64) bool {
+	return b > 0 && math.Min(float64(a), float64(b))/math.Max(float64(a), float64(b)) >= MinAgreement
+}

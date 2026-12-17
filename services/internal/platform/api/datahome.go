@@ -67,6 +67,10 @@ func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, busine
 	if errors.Is(err, business.ErrNoReadyVersion) {
 		return home.Family{}, business.Stored{}, fmt.Errorf("data home of %s: %w", id, dataset.ErrNotFound)
 	}
+	if err != nil {
+		return home.Family{}, business.Stored{}, err
+	}
+	f.Readings, err = home.ReadChoices(ctx, s.deps.Home.Blobs, f.ID)
 	return f, stored, err
 }
 
@@ -218,6 +222,8 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	out.StandsOut, out.Answers = convertStandsOut(h.StandsOut), convertAnswers(h.Answers)
 	out.Pages = &gen.FamilyPages{Products: h.Pages.Products, Customers: h.Pages.Customers}
 	out.Numbers = convertNumbers(h.Numbers)
+	readings := convertReadings(home.FindReadings(f))
+	out.Readings, out.NotCollected = &readings, convertNotCollected(home.FindAbsent(f))
 	if len(f.Group.LeftOut) > 0 {
 		out.LeftOut = &f.Group.LeftOut
 	}

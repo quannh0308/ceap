@@ -477,3 +477,15 @@ func TestEveryTableOfAFamilyOpensTheMainTablesHome(t *testing.T) {
 		t.Fatalf("numbers %v timing %v", numbers, body["timing"])
 	}
 }
+
+func TestAReadingNeedsAProposalBeforeAnAnswer(t *testing.T) {
+	h := newHomeFixture()
+	code, _ := serve(t, h.deps, http.MethodPut, "/families/shop_orders/readings", `{"dataset":"shop_orders","column":"nope","meaning":"none"}`)
+	if code != http.StatusBadRequest {
+		t.Fatalf("status %d", code)
+	}
+	code, body := serve(t, h.deps, http.MethodGet, "/datasets/shop_orders/home", "")
+	if code != http.StatusOK || body["readings"] == nil {
+		t.Fatalf("status %d readings %v", code, body["readings"])
+	}
+}

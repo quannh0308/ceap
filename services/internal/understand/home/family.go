@@ -51,6 +51,8 @@ type Family struct {
 	Group   business.Group
 	// Nouns and Kinds hold each table's row noun and table kind by dataset id.
 	Nouns, Kinds map[string]string
+	// Readings are the person's answers to empty-means-none readings, by dataset:column.
+	Readings map[string]string
 }
 
 // Shop names the columns of a store-shaped family; empty names mean the family lacks them.

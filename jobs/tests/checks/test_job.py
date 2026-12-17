@@ -19,7 +19,14 @@ from ceap_jobs.checks.job import (
     run,
     run_checks,
 )
-from ceap_jobs.checks.plan import ColumnFacts, Roles, find_outlier_days, plan_checks
+from ceap_jobs.checks.plan import (
+    ColumnFacts,
+    Roles,
+    find_code_columns,
+    find_dominant_shapes,
+    find_outlier_days,
+    plan_checks,
+)
 from ceap_jobs.ingest.job import main as ingest_main
 from ceap_jobs.profile import job as profile_job
 from ceap_jobs.profile.job import run as profile_run
@@ -354,3 +361,11 @@ def test_a_big_version_plans_on_the_sample_and_counts_every_row(
         'SELECT count_if("quantity" < 0) AS failing FROM "s3tablescatalog/ceap-dev-tables".'
         '"ceap"."ds_retail_checks" WHERE _dataset_version = 1'
     )
+
+
+def test_pattern_skips_city_names_and_reads_letter_runs_as_one_shape(spark: SparkSession) -> None:
+    codes = [(f"AB{n:03d}", "x") for n in range(110)] + [("ABCD123", "y")]
+    facts = [ColumnFacts("merchant_city", "string", 160, 7.0)]
+    assert find_code_columns(facts, Roles()) == []
+    shapes = find_dominant_shapes(spark.createDataFrame(codes, "code string, note string"), ["code"])
+    assert shapes["code"] == ["A999"]

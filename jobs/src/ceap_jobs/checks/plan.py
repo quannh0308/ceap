@@ -22,6 +22,7 @@ AMOUNT_WORDS = (
 )
 CODE_MIN_DISTINCT = 100
 CODE_MAX_LENGTH = 12
+NATURAL_WORDS = ("city", "state", "name", "street", "address", "country", "region", "town")
 SHAPE_MIN_SHARE = 0.05
 UNIQUE_SHARE = 0.99
 MAD_LIMIT = 3.0
@@ -61,7 +62,7 @@ def quote(name: str) -> Column:
 
 def find_shape(col: Column) -> Column:
     digits = sf.regexp_replace(col.cast("string"), "[0-9]", "9")
-    return sf.regexp_replace(digits, "[A-Za-z]", "A")
+    return sf.regexp_replace(digits, "[A-Za-z]+", "A")
 
 
 def is_amount(facts: ColumnFacts) -> bool:
@@ -69,8 +70,14 @@ def is_amount(facts: ColumnFacts) -> bool:
     return facts.data_type.startswith(NUMERIC_TYPES) and any(w in name for w in AMOUNT_WORDS)
 
 
+def is_natural_words(name: str) -> bool:
+    return any(w in name.lower() for w in NATURAL_WORDS)
+
+
 def is_code(facts: ColumnFacts, roles: Roles) -> bool:
     if not facts.data_type.startswith(STRING_TYPES) or facts.name in roles.personal:
+        return False
+    if is_natural_words(facts.name):
         return False
     return facts.distinct >= CODE_MIN_DISTINCT and 0 < facts.mean_length <= CODE_MAX_LENGTH
 

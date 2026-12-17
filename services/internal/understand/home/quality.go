@@ -96,7 +96,7 @@ func findEmpty(f Family, m Member) []Issue {
 	var out []Issue
 	for i := range m.Columns {
 		c := &m.Columns[i]
-		if c.NullCount == 0 || m.Rows == 0 || !f.hasRole(m.Dataset, c.Name) || notCollected(*c) {
+		if c.NullCount == 0 || m.Rows == 0 || !f.hasRole(m.Dataset, c.Name) || notCollected(*c) || f.meansNone(&m, c) {
 			continue
 		}
 		issue := Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + labelColumn(m.Role, c.Name), Dataset: m.Dataset, Column: c.Name,

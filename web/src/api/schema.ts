@@ -608,6 +608,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/readings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Confirm or reject that an empty column means "none" rather than a gap */
+        put: operations["setEmptyReading"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{id}/pipeline": {
         parameters: {
             query?: never;
@@ -3976,6 +3995,35 @@ export interface components {
             timing?: components["schemas"]["LoadTiming"];
             /** @description Linked tables left out of the family above its cap of 20 tables, weakest links first out */
             leftOut?: string[];
+            /** @description Columns whose emptiness may mean "none"; a confirmed one is not a gap */
+            readings?: components["schemas"]["EmptyReading"][];
+            /** @description Columns filled in at most 1 in 100,000 rows; they leave the issue list and completeness */
+            notCollected?: {
+                dataset: string;
+                column: string;
+                /** Format: int64 */
+                filled: number;
+                /** Format: int64 */
+                rows: number;
+            }[];
+        };
+        ReadingChoice: {
+            dataset: string;
+            column: string;
+            /** @description none confirms that empty means none; gap keeps the empty cells as a gap */
+            meaning: string;
+        };
+        /** @description A column whose emptiness may mean "none", with the evidence and the person's answer */
+        EmptyReading: {
+            dataset: string;
+            column: string;
+            /** @example stolen at is filled only where kind is "stolen card" (981 rows) */
+            reason: string;
+            state: string;
+            /** Format: int64 */
+            empty: number;
+            /** @description True when the column's name backs the reading */
+            named?: boolean;
         };
         /** @description The family's counts that every page reads; the total is the sum of the tables */
         FamilyNumbers: {
@@ -6673,6 +6721,37 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    setEmptyReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReadingChoice"];
+            };
+        };
+        responses: {
+            /** @description The family's readings after the answer */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        readings: components["schemas"]["EmptyReading"][];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getPipeline: {

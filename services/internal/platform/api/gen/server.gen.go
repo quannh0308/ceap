@@ -2240,6 +2240,14 @@ type DataHome struct {
 	// LeftOut Linked tables left out of the family above its cap of 20 tables, weakest links first out
 	LeftOut *[]string `json:"leftOut,omitempty"`
 
+	// NotCollected Columns filled in at most 1 in 100,000 rows; they leave the issue list and completeness
+	NotCollected *[]struct {
+		Column  string `json:"column"`
+		Dataset string `json:"dataset"`
+		Filled  int64  `json:"filled"`
+		Rows    int64  `json:"rows"`
+	} `json:"notCollected,omitempty"`
+
 	// Notes At most 2 short facts from the mined questions, every number from a query
 	Notes *[]string `json:"notes,omitempty"`
 
@@ -2249,6 +2257,9 @@ type DataHome struct {
 	// Pages Which family pages apply, from the column roles
 	Pages   *FamilyPages   `json:"pages,omitempty"`
 	Quality QualitySummary `json:"quality"`
+
+	// Readings Columns whose emptiness may mean "none"; a confirmed one is not a gap
+	Readings *[]EmptyReading `json:"readings,omitempty"`
 
 	// Sentence Example: An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items).
 	Sentence string `json:"sentence"`
@@ -2721,6 +2732,20 @@ type Driver struct {
 
 	// Weight Share of the model's total gain from this feature, 0 to 1
 	Weight float64 `json:"weight"`
+}
+
+// EmptyReading A column whose emptiness may mean "none", with the evidence and the person's answer
+type EmptyReading struct {
+	Column  string `json:"column"`
+	Dataset string `json:"dataset"`
+	Empty   int64  `json:"empty"`
+
+	// Named True when the column's name backs the reading
+	Named *bool `json:"named,omitempty"`
+
+	// Reason Example: stolen at is filled only where kind is "stolen card" (981 rows)
+	Reason string `json:"reason"`
+	State  string `json:"state"`
 }
 
 // Enforce defines model for Enforce.
@@ -4507,6 +4532,15 @@ type QuietHours struct {
 	To int `json:"to"`
 }
 
+// ReadingChoice defines model for ReadingChoice.
+type ReadingChoice struct {
+	Column  string `json:"column"`
+	Dataset string `json:"dataset"`
+
+	// Meaning none confirms that empty means none; gap keeps the empty cells as a gap
+	Meaning string `json:"meaning"`
+}
+
 // Readout defines model for Readout.
 type Readout struct {
 	Arms struct {
@@ -5884,6 +5918,9 @@ type PresignUploadPartsJSONRequestBody = UploadPartsRequest
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
 
+// SetEmptyReadingJSONRequestBody defines body for SetEmptyReading for application/json ContentType.
+type SetEmptyReadingJSONRequestBody = ReadingChoice
+
 // CreateMemoJSONRequestBody defines body for CreateMemo for application/json ContentType.
 type CreateMemoJSONRequestBody = MemoInput
 
@@ -6138,6 +6175,9 @@ type ServerInterface interface {
 	// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
 	// (GET /families/{id}/pipeline)
 	GetPipeline(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// SetEmptyReading Confirm or reject that an empty column means "none" rather than a gap
+	// (PUT /families/{id}/readings)
+	SetEmptyReading(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -8032,6 +8072,32 @@ func (siw *ServerInterfaceWrapper) GetPipeline(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPipeline(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetEmptyReading operation middleware
+func (siw *ServerInterfaceWrapper) SetEmptyReading(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetEmptyReading(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10399,6 +10465,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/packs", wrapper.ListPacks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/packs", wrapper.GetFamilyPacks)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/packs", wrapper.SetFamilyPacks)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/readings", wrapper.SetEmptyReading)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/pipeline", wrapper.GetPipeline)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pins/{id}/rerun", wrapper.RerunPin)
@@ -14460,6 +14527,73 @@ func (response GetPipeline502JSONResponse) VisitGetPipelineResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmptyReadingRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *SetEmptyReadingJSONRequestBody
+}
+
+type SetEmptyReadingResponseObject interface {
+	VisitSetEmptyReadingResponse(w http.ResponseWriter) error
+}
+
+type SetEmptyReading200JSONResponse struct {
+	Readings []EmptyReading `json:"readings"`
+}
+
+func (response SetEmptyReading200JSONResponse) VisitSetEmptyReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmptyReading400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetEmptyReading400JSONResponse) VisitSetEmptyReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmptyReading401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetEmptyReading401JSONResponse) VisitSetEmptyReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetEmptyReading404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SetEmptyReading404JSONResponse) VisitSetEmptyReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -20043,6 +20177,9 @@ type StrictServerInterface interface {
 	// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
 	// (GET /families/{id}/pipeline)
 	GetPipeline(ctx context.Context, request GetPipelineRequestObject) (GetPipelineResponseObject, error)
+	// SetEmptyReading Confirm or reject that an empty column means "none" rather than a gap
+	// (PUT /families/{id}/readings)
+	SetEmptyReading(ctx context.Context, request SetEmptyReadingRequestObject) (SetEmptyReadingResponseObject, error)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -21910,6 +22047,39 @@ func (sh *strictHandler) GetPipeline(w http.ResponseWriter, r *http.Request, id 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPipelineResponseObject); ok {
 		if err := validResponse.VisitGetPipelineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetEmptyReading operation middleware
+func (sh *strictHandler) SetEmptyReading(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request SetEmptyReadingRequestObject
+
+	request.Id = id
+
+	var body SetEmptyReadingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetEmptyReading(ctx, request.(SetEmptyReadingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetEmptyReading")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetEmptyReadingResponseObject); ok {
+		if err := validResponse.VisitSetEmptyReadingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -10,6 +10,7 @@ import { ActionStart } from './ActionStart';
 import { useActions, useDataHome, type DataHome, type QualityIssue, type SuggestedAction } from './homeQueries';
 import { describeFix, describeIssueShare, lacksContact } from './homeWords';
 import { SeverityChip } from './Summary';
+import { meansNone, Readings } from './Readings';
 
 function IssueRow({ id, issue, action, noContact }: { id: string; issue: QualityIssue; action?: SuggestedAction; noContact: boolean }) {
   return (
@@ -60,8 +61,8 @@ function Issues({ id }: { id: string }) {
   );
 }
 
-export function listOtherFixes(issues: QualityIssue[], findings: Finding[][], tables: string[]): { dataset: string; finding: Finding }[] {
-  const covered = new Set(issues.filter((i) => i.actionId).map((i) => `${i.dataset}:${i.column ?? ''}`));
+export function listOtherFixes(issues: QualityIssue[], findings: Finding[][], tables: string[], none: string[] = []): { dataset: string; finding: Finding }[] {
+  const covered = new Set([...issues.filter((i) => i.actionId).map((i) => `${i.dataset}:${i.column ?? ''}`), ...none]);
   return findings.flatMap((list, n) => list
     .filter((f) => (f.fit?.template || f.fit?.goal) && !covered.has(`${tables[n]}:${f.column}`))
     .map((f) => ({ dataset: tables[n], finding: f })));
@@ -75,8 +76,8 @@ function useFamilyFindings(tables: string[]): Finding[][] {
   return results.map((r) => r.data?.findings ?? []);
 }
 
-function OtherFixes({ issues, tables }: { issues: QualityIssue[]; tables: string[] }) {
-  const fixes = listOtherFixes(issues, useFamilyFindings(tables), tables);
+function OtherFixes({ issues, tables, none }: { issues: QualityIssue[]; tables: string[]; none: string[] }) {
+  const fixes = listOtherFixes(issues, useFamilyFindings(tables), tables, none);
   if (fixes.length === 0) return null;
   return (
     <Card title="More fixes CEAP can run">
@@ -99,7 +100,13 @@ function OtherFixes({ issues, tables }: { issues: QualityIssue[]; tables: string
 function FamilyFixes({ id }: { id: string }) {
   const home = useDataHome(id);
   if (!home.data) return null;
-  return <OtherFixes issues={home.data.quality.issues} tables={home.data.family.tables.map((t) => t.dataset)} />;
+  const none = (home.data.readings ?? []).filter(meansNone).map((r) => `${r.dataset}:${r.column}`);
+  return (
+    <>
+      <Readings home={home.data} />
+      <OtherFixes issues={home.data.quality.issues} tables={home.data.family.tables.map((t) => t.dataset)} none={none} />
+    </>
+  );
 }
 
 export function Quality() {
