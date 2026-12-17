@@ -55,6 +55,13 @@ test('with logs.flex the log job runs as Flex and its gates price it so', () => 
   expect([run.GateLogs.Arguments.Payload.executionClass, run.GateSecond.Arguments.Payload.executionClass]).toEqual(['FLEX', 'FLEX']);
 });
 
+test('a rerun of an older run keeps the dataset run count', () => {
+  expect(states.RecordRun.Arguments.ConditionExpression).toBe('attribute_exists(pk) AND (attribute_not_exists(runs) OR runs < :r)');
+  expect(states.RecordRun.Catch[0]).toEqual(expect.objectContaining({ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'EndRun' }));
+  expect([states.RecordRun.Next, states.EndRun.Next]).toEqual(['EndRun', 'PickAttention']);
+  expect(states.EndRun.Arguments.UpdateExpression).toBe('SET updatedAt = :t REMOVE runNow');
+});
+
 test('a run with no new files ends before any copy or Glue state', () => {
   expect(states.PickNoFiles.Choices[0]).toEqual({ Condition: '{% $listing.objects = 0 %}', Next: 'NoNewFiles' });
   expect(states.NoNewFiles.Type).toBe('Succeed');

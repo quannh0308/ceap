@@ -351,7 +351,11 @@ function ingestStates(config: StageConfig, table: dynamodb.ITableV2, landing: s3
       Next: 'Commit',
     },
     Commit: invoke(logwork, "{% {'op': 'logcommit', 'dataset': $id, 'run': $run} %}", 'RecordRun', { commit: '{% $states.result.Payload.commit %}' }),
-    RecordRun: updateVersion(table, 'SET runs = :r, updatedAt = :t REMOVE runNow', { ':r': { N: '{% $string($run) %}' }, ':t': { S: NOW } }, 'PickAttention', { Catch: failTo('RecordFailure') }),
+    RecordRun: updateVersion(table, 'SET runs = :r', { ':r': { N: '{% $string($run) %}' } }, 'EndRun', {
+      Arguments: { ConditionExpression: 'attribute_exists(pk) AND (attribute_not_exists(runs) OR runs < :r)' },
+      Catch: [{ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'EndRun', Output: '{% $states.input %}' }, ...failTo('RecordFailure')],
+    }),
+    EndRun: updateVersion(table, 'SET updatedAt = :t REMOVE runNow', { ':t': { S: NOW } }, 'PickAttention', { Catch: failTo('RecordFailure') }),
     PickAttention: { Type: 'Choice', Choices: [{ Condition: "{% $exists($commit.attention) and $commit.attention != '' %}", Next: 'RecordAttention' }], Default: 'Committed' },
     RecordAttention: updateVersion(table, 'SET skipped = list_append(if_not_exists(skipped, :none), :one)', {
       ':none': { L: [] }, ':one': { L: [{ M: { step: { S: 'event types' }, reason: { S: '{% $commit.attention %}' } } }] },
