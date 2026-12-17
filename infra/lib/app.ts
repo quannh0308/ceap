@@ -22,6 +22,7 @@ export const DEFAULT_WORKER_ASSET = path.join(__dirname, '..', '..', 'services',
 export const DEFAULT_COPIER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'copier');
 export const DEFAULT_GATE_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'gate');
 export const DEFAULT_HEAVY_QUERY_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'heavy-query');
+export const DEFAULT_UPLOAD_PROOF_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'upload-proof');
 export const DEFAULT_INSTALLER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'installer');
 
 function loadCode(app: App, key: string, fallback: string): lambda.Code {
@@ -41,6 +42,7 @@ function loadCodes(app: App) {
     copierCode: loadCode(app, 'copierAsset', DEFAULT_COPIER_ASSET),
     gateCode: loadCode(app, 'gateAsset', DEFAULT_GATE_ASSET),
     heavyQueryCode: loadCode(app, 'heavyQueryAsset', DEFAULT_HEAVY_QUERY_ASSET),
+    uploadProofCode: loadCode(app, 'uploadProofAsset', DEFAULT_UPLOAD_PROOF_ASSET),
   };
 }
 

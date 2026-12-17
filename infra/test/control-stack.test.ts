@@ -75,7 +75,7 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
 
 test('every log group keeps logs for 30 days', () => {
   const groups = template.findResources('AWS::Logs::LogGroup');
-  expect(Object.keys(groups)).toHaveLength(21);
+  expect(Object.keys(groups)).toHaveLength(22);
   for (const group of Object.values(groups)) {
     expect(group.Properties.RetentionInDays).toBe(30);
   }
@@ -200,6 +200,14 @@ test('the API role runs uploads in parts on uploads/ only, and the stage key cov
   for (const route of ['GET /datasets/{id}/upload', 'DELETE /datasets/{id}/upload', 'POST /datasets/{id}/upload/parts', 'POST /datasets/{id}/upload/complete']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: route });
   }
+});
+
+test('a non-prod stage has the upload proof client, with no AWS right but its logs and traces', () => {
+  template.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-upload-proof', MemorySize: 2048, Timeout: 900 });
+  const role = Object.entries(template.findResources('AWS::IAM::Policy')).filter(([id]) => id.startsWith('UploadProofRole'));
+  expect(role).toHaveLength(1);
+  const actions = role[0][1].Properties.PolicyDocument.Statement.flatMap((s: { Action: string | string[] }) => [s.Action].flat());
+  expect(actions.sort()).toEqual(['logs:CreateLogStream', 'logs:PutLogEvents', 'xray:PutTelemetryRecords', 'xray:PutTraceSegments']);
 });
 
 test('GET /answer, POST /results and the non-prod test webhook skip the JWT', () => {

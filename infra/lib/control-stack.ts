@@ -26,6 +26,7 @@ import { checksMachineArn } from './checks-workflow';
 import { copierName, copierRoleArn, importMachineArn } from './import-workflow';
 import { GateFunction } from './gate-state';
 import { HeavyQuery } from './heavy-query';
+import { UploadProof } from './upload-proof';
 import { brainJobName, busName, checksJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
@@ -204,6 +205,7 @@ export interface ControlStackProps extends StackProps {
   copierCode: lambda.Code;
   gateCode: lambda.Code;
   heavyQueryCode: lambda.Code;
+  uploadProofCode: lambda.Code;
   installerCode: lambda.Code;
   appsAsset: string;
   apps: LambdaApp[];
@@ -554,6 +556,7 @@ export class ControlStack extends Stack {
   private createGates(props: ControlStackProps, removalPolicy: RemovalPolicy): lambda.Function {
     const base = { ...props, table: this.table, removalPolicy };
     new HeavyQuery(this, 'HeavyQuery', { ...base, code: props.heavyQueryCode });
+    if (props.config.stage !== 'prod') new UploadProof(this, 'UploadProof', { config: props.config, code: props.uploadProofCode, removalPolicy });
     return new GateFunction(this, 'Gate', { ...base, code: props.gateCode }).fn;
   }
 
