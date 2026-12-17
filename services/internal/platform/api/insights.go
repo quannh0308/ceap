@@ -38,13 +38,7 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 	if d.ChecksSkipped != "" {
 		out.ChecksSkipped = &d.ChecksSkipped
 	}
-	if len(d.Skipped) > 0 {
-		steps := make([]gen.SkippedStep, len(d.Skipped))
-		for i, sk := range d.Skipped {
-			steps[i] = gen.SkippedStep{Step: sk.Step, Reason: sk.Reason}
-		}
-		out.Skipped = &steps
-	}
+	out.Skipped = convertSkipped(d.Skipped)
 	hide, err := hidesPersonal(ctx, d.ID)
 	if err != nil {
 		return nil, err
@@ -228,4 +222,15 @@ func convertTiers(f check.Finding) *gen.ValueTiers {
 		out.Tiers = append(out.Tiers, item)
 	}
 	return out
+}
+
+func convertSkipped(skipped []dataset.Skip) *[]gen.SkippedStep {
+	if len(skipped) == 0 {
+		return nil
+	}
+	steps := make([]gen.SkippedStep, len(skipped))
+	for i, sk := range skipped {
+		steps[i] = gen.SkippedStep{Step: sk.Step, Reason: sk.Reason}
+	}
+	return &steps
 }
