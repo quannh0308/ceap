@@ -106,14 +106,26 @@ type Dataset struct {
 	Costs         []StepCost
 	Refusal       *Refusal
 	Multipart     *MultipartUpload
+	Expected      *Expected
+	FlowStartedAt time.Time
+}
+
+// Expected is the sizing estimate of a version's steps, written when its rows are counted.
+type Expected struct {
+	Rows                                    int64
+	IngestMinutes, ProfileMinutes           float64
+	IngestTimeoutMinutes, ProfileTimeoutMin int
 }
 
 // StepCost is what the budget gate held for one heavy step of a version, and what the step really cost.
 type StepCost struct {
-	Step      string
-	Estimate  float64
-	Actual    float64
-	HasActual bool
+	Step                           string
+	Estimate                       float64
+	Actual                         float64
+	HasActual                      bool
+	DPUSeconds                     float64
+	ReservedAt, StartedAt, EndedAt time.Time
+	RunSeconds, Attempt, Runs      int
 }
 
 // Refusal is a heavy step the budget gate stopped before it started.

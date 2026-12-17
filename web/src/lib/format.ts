@@ -23,8 +23,18 @@ export function compact(n: number): string {
 }
 
 export function percent(share: number): string {
-  const value = Math.round(share * 1000) / 10;
+  if (share > 0 && share < 0.001) return 'under 0.1%';
+  const value = share < 1 ? Math.min(99.9, Math.round(share * 1000) / 10) : Math.round(share * 1000) / 10;
   return `${Number.isInteger(value) ? value.toFixed(0) : value.toFixed(1)}%`;
+}
+
+/** duration writes seconds as "56 s", "29 min" or "1 h 53 min". */
+export function duration(seconds: number): string {
+  if (seconds < 60) return `${Math.round(seconds)} s`;
+  const minutes = Math.round(seconds / 60);
+  if (minutes < 60) return `${minutes} min`;
+  const h = Math.floor(minutes / 60);
+  return minutes % 60 === 0 ? `${h} h` : `${h} h ${minutes % 60} min`;
 }
 
 export function points(share: number): string {

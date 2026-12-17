@@ -76,6 +76,9 @@ func findNoun(t business.Table, role string, shop bool, ids []string) string {
 	return "row"
 }
 
+// TableNoun names one row of a table of a family with these table ids, without shop roles.
+func TableNoun(t business.Table, ids []string) string { return findNoun(t, "", false, ids) }
+
 func nameWord(id string, ids []string) string {
 	if len(ids) < 2 {
 		return ""

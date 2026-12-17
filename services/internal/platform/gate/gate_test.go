@@ -22,7 +22,7 @@ type costs struct {
 	fail      error
 }
 
-func (c *costs) RecordEstimate(_ context.Context, pk, sk, step, _ string, usd float64) error {
+func (c *costs) RecordEstimate(_ context.Context, pk, sk, step, _ string, usd float64, _ time.Time) error {
 	if c.fail != nil {
 		return c.fail
 	}
@@ -30,8 +30,8 @@ func (c *costs) RecordEstimate(_ context.Context, pk, sk, step, _ string, usd fl
 	return nil
 }
 
-func (c *costs) RecordActual(_ context.Context, pk, sk, step string, usd, _ float64) error {
-	c.actuals[pk+sk+step] = usd
+func (c *costs) RecordActual(_ context.Context, pk, sk, step string, a gate.Actual) error {
+	c.actuals[pk+sk+step] = a.USD
 	return nil
 }
 

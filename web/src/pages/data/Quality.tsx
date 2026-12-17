@@ -2,20 +2,19 @@ import { useQueries } from '@tanstack/react-query';
 import { useParams } from 'react-router-dom';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
-import { readableName } from '../../lib/words';
-import { count, percent } from '../../lib/format';
+import { percent } from '../../lib/format';
 import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { DatasetChecks } from '../DatasetChecks';
-import { describeShare, FitChips, FixButton, type Finding } from '../DatasetStory';
+import { FitChips, FixButton, type Finding } from '../DatasetStory';
 import { ActionStart } from './ActionStart';
-import { useActions, useDataHome, type QualityIssue, type SuggestedAction } from './homeQueries';
-import { describeFix, lacksContact } from './homeWords';
+import { useActions, useDataHome, type DataHome, type QualityIssue, type SuggestedAction } from './homeQueries';
+import { describeFix, describeIssueShare, lacksContact } from './homeWords';
 import { SeverityChip } from './Summary';
 
 function IssueRow({ id, issue, action, noContact }: { id: string; issue: QualityIssue; action?: SuggestedAction; noContact: boolean }) {
   return (
     <li className="quality-issue">
-      <div className="issue-row"><strong>{issue.label}{issue.severity && <>{' '}<SeverityChip severity={issue.severity} /></>}</strong><span className="muted">{count(issue.count)} {issue.unit}, {percent(issue.share)}</span></div>
+      <div className="issue-row"><strong>{issue.label}{issue.severity && <>{' '}<SeverityChip severity={issue.severity} /></>}</strong><span className="muted">{describeIssueShare(issue)}</span></div>
       <div className="meter" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.round(issue.share * 100))}%` }} /></div>
       <div className="issue-row">
         <span className="issue-fix">Fix: {describeFix(issue.fixBy, noContact)}</span>
@@ -23,6 +22,23 @@ function IssueRow({ id, issue, action, noContact }: { id: string; issue: Quality
       </div>
     </li>
   );
+}
+
+type TableNumbers = NonNullable<DataHome['numbers']>['tables'][number];
+
+/** TableCompleteness lists each table's own share of values filled beside the family value. */
+function TableCompleteness({ tables }: { tables: TableNumbers[] }) {
+  const shown = tables.filter((t) => (t.cells ?? 0) > 0);
+  if (shown.length < 2) return null;
+  return (
+    <ul className="value-list" aria-label="Values filled per table">
+      {shown.map((t) => <li key={t.dataset}><span>{t.dataset}</span><span className="muted">{percent((t.filled ?? 0) / (t.cells ?? 1))} of values filled</span></li>)}
+    </ul>
+  );
+}
+
+function describeOpen(total: number | undefined, shown: number): string {
+  return total && total > shown ? `${total} issues open; the ${shown} that matter most are below. ` : '';
 }
 
 function Issues({ id }: { id: string }) {
@@ -33,7 +49,8 @@ function Issues({ id }: { id: string }) {
   const { completeness, issues } = home.data.quality;
   return (
     <Card title="Issues" variant="elevated">
-      <p className="muted">{percent(completeness)} of records complete. {home.data.quality.total && home.data.quality.total > issues.length ? `${home.data.quality.total} issues open; the ${issues.length} that matter most are below. ` : ''}Ranked by how much each gap matters, then by size.</p>
+      <p className="muted">{percent(completeness)} of values filled. {describeOpen(home.data.quality.total, issues.length)}Ranked by how much each gap matters, then by size.</p>
+      <TableCompleteness tables={home.data.numbers?.tables ?? []} />
       {issues.length === 0 ? <p>No issues found.</p> : (
         <ul className="issue-list">
           {issues.map((i) => <IssueRow key={i.id} id={id} issue={i} action={actions.find((a) => a.id === i.actionId)} noContact={lacksContact(actions)} />)}
@@ -68,7 +85,7 @@ function OtherFixes({ issues, tables }: { issues: QualityIssue[]; tables: string
         {fixes.map(({ dataset, finding }) => (
           <li key={`${dataset}:${finding.checkId}`} className="health-row">
             <p className="health-sentence">{finding.sentence ?? finding.explain}</p>
-            <p className="muted">{readableName(dataset)}, {describeShare(finding.share).toLowerCase()}</p>
+            <p className="muted">{percent(finding.share)} of {dataset}</p>
             <FitChips finding={finding} />
             {finding.fit && <p className="muted">{finding.fit.reason}</p>}
             <FixButton datasetId={dataset} finding={finding} />

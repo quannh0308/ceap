@@ -11,6 +11,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
 
+	"github.com/quannh0308/ceap/services/internal/platform/gate"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
 	"github.com/quannh0308/ceap/services/internal/platform/org/orgtest"
 )
@@ -77,8 +78,8 @@ func TestScoresStartOncePerProgramWithItsUnit(t *testing.T) {
 
 type actuals map[string]float64
 
-func (a actuals) RecordActual(_ context.Context, pk, sk, step string, usd, _ float64) error {
-	a[pk+sk+step] = usd
+func (a actuals) RecordActual(_ context.Context, pk, sk, step string, got gate.Actual) error {
+	a[pk+sk+step] = got.USD
 	return nil
 }
 

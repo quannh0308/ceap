@@ -122,6 +122,18 @@ test('the ingest state machine is JSONata with logs and tracing', () => {
   expect(definition.QueryLanguage).toBe('JSONata');
 });
 
+test('the workflow keeps the flow start and the sizing estimate on the version item', () => {
+  type Update = { UpdateExpression: string; ExpressionAttributeValues: Record<string, { S?: string; M?: Record<string, unknown> }> };
+  const ingesting = definition.States.MarkIngesting.Arguments as Update;
+  expect(ingesting.UpdateExpression).toContain('flowStartedAt = if_not_exists(flowStartedAt, :fs)');
+  expect(ingesting.ExpressionAttributeValues[':fs'].S).toContain('$states.context.Execution.StartTime');
+  const sizing = definition.States.RecordSizing.Arguments as Update;
+  expect(sizing.UpdateExpression).toBe('SET expected = :e');
+  expect(Object.keys(sizing.ExpressionAttributeValues[':e'].M ?? {}).sort()).toEqual(
+    ['ingestMinutes', 'ingestTimeoutMinutes', 'profileMinutes', 'profileTimeoutMinutes', 'rows'],
+  );
+});
+
 test('the workflow walks INGESTING, PROFILING and READY in order', () => {
   const order: string[] = [];
   for (let name: string | undefined = 'ParseUpload'; name; name = definition.States[name].Next ?? definition.States[name].Default) {
@@ -132,6 +144,7 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
     'ReadOwnerUnit',
     'MarkIngesting',
     'SizeInput',
+    'RecordSizing',
     'CheckCeiling',
     'GateIngest',
     'RunIngest',

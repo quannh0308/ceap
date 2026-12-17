@@ -1,6 +1,8 @@
 package business
 
 import (
+	"time"
+
 	"cmp"
 	"context"
 	"fmt"
@@ -20,8 +22,9 @@ type Result struct {
 	WordingError string
 	Roles        []RoleTag
 	Links        []FoundLink
-	Packs        []string `json:",omitempty"`
-	LeftOut      []string `json:",omitempty"`
+	Packs        []string  `json:",omitempty"`
+	LeftOut      []string  `json:",omitempty"`
+	StartedAt    time.Time `json:",omitzero"`
 }
 
 type Read struct {

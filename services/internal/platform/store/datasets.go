@@ -41,6 +41,9 @@ type datasetItem struct {
 	Skipped     string              `dynamodbav:"checksSkipped,omitempty"`
 	Steps       []dataset.Skip      `dynamodbav:"skipped,omitempty"`
 	Costs       map[string]costItem `dynamodbav:"costs,omitempty"`
+	RunCount    map[string]int      `dynamodbav:"runcount,omitempty"`
+	Expected    *expectedItem       `dynamodbav:"expected,omitempty"`
+	FlowStarted string              `dynamodbav:"flowStartedAt,omitempty"`
 	Refusal     *refusalItem        `dynamodbav:"refusal,omitempty"`
 	Upload      *uploadItem         `dynamodbav:"upload,omitempty"`
 	Format      string              `dynamodbav:"format"`
@@ -152,7 +155,8 @@ func convertItem(id string, item datasetItem) (dataset.Dataset, error) {
 		ID: id, Version: version, Kind: dataset.Kind(item.Kind), Runs: item.Runs, RunRows: item.RunRows, Format: dataset.Format(item.Format), FileName: item.FileName,
 		Status: dataset.Status(item.Status), Table: item.Table, RowCount: item.RowCount,
 		ColumnCount: item.ColumnCount, Reason: item.Reason, ChecksSkipped: item.Skipped, Skipped: item.Steps, CreatedAt: created, UpdatedAt: updated, Schema: schema,
-		Costs: convertCosts(item.Costs), Refusal: convertRefusal(item.Refusal), Multipart: item.Upload.convert(),
+		Costs: convertCosts(item.Costs, item.RunCount), Refusal: convertRefusal(item.Refusal), Multipart: item.Upload.convert(),
+		Expected: item.Expected.convert(), FlowStartedAt: parseStamp(item.FlowStarted),
 	}, nil
 }
 
@@ -192,8 +196,35 @@ func (s *Datasets) ListDatasetVersions(ctx context.Context, id string) ([]datase
 }
 
 type costItem struct {
-	Estimate float64  `dynamodbav:"estimateUsd"`
-	Actual   *float64 `dynamodbav:"actualUsd,omitempty"`
+	Estimate   float64  `dynamodbav:"estimateUsd"`
+	Actual     *float64 `dynamodbav:"actualUsd,omitempty"`
+	DPUSeconds float64  `dynamodbav:"dpuSeconds,omitempty"`
+	ReservedAt string   `dynamodbav:"reservedAt,omitempty"`
+	StartedAt  string   `dynamodbav:"startedAt,omitempty"`
+	EndedAt    string   `dynamodbav:"endedAt,omitempty"`
+	RunSeconds int      `dynamodbav:"runSeconds,omitempty"`
+	Attempt    int      `dynamodbav:"attempt,omitempty"`
+}
+
+type expectedItem struct {
+	Rows           int64   `dynamodbav:"rows"`
+	IngestMinutes  float64 `dynamodbav:"ingestMinutes"`
+	ProfileMinutes float64 `dynamodbav:"profileMinutes"`
+	IngestTimeout  int     `dynamodbav:"ingestTimeoutMinutes"`
+	ProfileTimeout int     `dynamodbav:"profileTimeoutMinutes"`
+}
+
+func (e *expectedItem) convert() *dataset.Expected {
+	if e == nil {
+		return nil
+	}
+	return &dataset.Expected{Rows: e.Rows, IngestMinutes: e.IngestMinutes, ProfileMinutes: e.ProfileMinutes,
+		IngestTimeoutMinutes: e.IngestTimeout, ProfileTimeoutMin: e.ProfileTimeout}
+}
+
+func parseStamp(s string) time.Time {
+	t, _ := time.Parse(time.RFC3339Nano, s)
+	return t
 }
 
 type refusalItem struct {
@@ -206,13 +237,15 @@ type refusalItem struct {
 	Message  string  `dynamodbav:"message"`
 }
 
-func convertCosts(items map[string]costItem) []dataset.StepCost {
+func convertCosts(items map[string]costItem, runs map[string]int) []dataset.StepCost {
 	if len(items) == 0 {
 		return nil
 	}
 	out := make([]dataset.StepCost, 0, len(items))
 	for step, c := range items {
-		out = append(out, dataset.StepCost{Step: step, Estimate: c.Estimate, Actual: aws.ToFloat64(c.Actual), HasActual: c.Actual != nil})
+		out = append(out, dataset.StepCost{Step: step, Estimate: c.Estimate, Actual: aws.ToFloat64(c.Actual), HasActual: c.Actual != nil,
+			DPUSeconds: c.DPUSeconds, ReservedAt: parseStamp(c.ReservedAt), StartedAt: parseStamp(c.StartedAt), EndedAt: parseStamp(c.EndedAt),
+			RunSeconds: c.RunSeconds, Attempt: c.Attempt, Runs: runs[step]})
 	}
 	slices.SortFunc(out, func(a, b dataset.StepCost) int { return strings.Compare(a.Step, b.Step) })
 	return out

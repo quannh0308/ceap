@@ -128,7 +128,7 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 	if st == nil {
 		st = discardQuestions{}
 	}
-	stored, err := business.MineAndStore(ctx, src, s.deps.Readouts.Queries, all, st, id, s.deps.Now().UTC())
+	stored, err := business.MineAndStore(ctx, src, s.deps.Readouts.Queries, all, st, id, s.deps.Now)
 	if err != nil {
 		return business.Stored{}, err
 	}

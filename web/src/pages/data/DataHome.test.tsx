@@ -132,7 +132,7 @@ test('quality lists issues with who fixes each, then the checks', async () => {
   renderApp('/data/olist_orders/quality');
   const issues = await screen.findByRole('region', { name: 'Issues' });
   const email = within(issues).getByText('No customer email').closest('li') as HTMLElement;
-  expect(email).toHaveTextContent('99,441 customers, 100%');
+  expect(email).toHaveTextContent('99,441 customers in olist_customers (100%)');
   expect(email).toHaveTextContent('Fix: Data owner');
   expect(await within(email).findByRole('button', { name: 'Send data request' })).toBeInTheDocument();
   expect(within(issues).getByText('Review before delivery').closest('li')).toHaveTextContent('Fix: CEAP');

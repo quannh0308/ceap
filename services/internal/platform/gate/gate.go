@@ -62,10 +62,18 @@ type BudgetRefused struct {
 
 func (e *BudgetRefused) Error() string { return e.Message }
 
+// Actual is what one step really took: its cost and, when known, its start, end, run time and attempt.
+type Actual struct {
+	USD, DPUSeconds    float64
+	StartedAt, EndedAt time.Time
+	RunSeconds         int
+	Attempt            int
+}
+
 // Costs writes what a gate decided on the step's item.
 type Costs interface {
-	RecordEstimate(ctx context.Context, pk, sk, step, reservation string, usd float64) error
-	RecordActual(ctx context.Context, pk, sk, step string, usd, dpuSeconds float64) error
+	RecordEstimate(ctx context.Context, pk, sk, step, reservation string, usd float64, at time.Time) error
+	RecordActual(ctx context.Context, pk, sk, step string, a Actual) error
 	RecordRefusal(ctx context.Context, pk, sk string, r BudgetRefused, at time.Time) error
 }
 
@@ -114,7 +122,7 @@ func (g Gate) reserve(ctx context.Context, r Request) (Response, error) {
 		return Response{}, fmt.Errorf("check the budget of %s: %w", r.Step, err)
 	}
 	if r.Record != nil {
-		if err := g.Costs.RecordEstimate(ctx, r.Record.PK, r.Record.SK, r.Step, id, usd); err != nil {
+		if err := g.Costs.RecordEstimate(ctx, r.Record.PK, r.Record.SK, r.Step, id, usd, g.Now().UTC()); err != nil {
 			return Response{}, errors.Join(err, g.Limits.Release(ctx, id))
 		}
 	}
@@ -137,5 +145,5 @@ func (g Gate) recordActual(ctx context.Context, r Request) error {
 	if r.Record == nil || r.Step == "" {
 		return nil
 	}
-	return g.Costs.RecordActual(ctx, r.Record.PK, r.Record.SK, r.Step, r.Cost, 0)
+	return g.Costs.RecordActual(ctx, r.Record.PK, r.Record.SK, r.Step, Actual{USD: r.Cost, EndedAt: g.Now().UTC()})
 }

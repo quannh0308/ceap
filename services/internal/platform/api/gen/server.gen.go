@@ -2133,9 +2133,14 @@ type ContactSource struct {
 type ContentRow struct {
 	Dataset string `json:"dataset"`
 
-	// Label Example: Order lines (product, price)
+	// Label Example: fin_trans, transactions
 	Label string `json:"label"`
-	Rows  int64  `json:"rows"`
+
+	// Noun The word for one row of the table
+	//
+	// Example: transaction
+	Noun *string `json:"noun,omitempty"`
+	Rows int64   `json:"rows"`
 }
 
 // DataAnswer defines model for DataAnswer.
@@ -2232,18 +2237,27 @@ type DataHome struct {
 	Headline []Headline `json:"headline"`
 	Id       string     `json:"id"`
 
+	// LeftOut Linked tables left out of the family above its cap of 20 tables, weakest links first out
+	LeftOut *[]string `json:"leftOut,omitempty"`
+
 	// Notes At most 2 short facts from the mined questions, every number from a query
 	Notes *[]string `json:"notes,omitempty"`
+
+	// Numbers The family's counts that every page reads; the total is the sum of the tables
+	Numbers *FamilyNumbers `json:"numbers,omitempty"`
 
 	// Pages Which family pages apply, from the column roles
 	Pages   *FamilyPages   `json:"pages,omitempty"`
 	Quality QualitySummary `json:"quality"`
 
-	// Sentence Example: An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.
+	// Sentence Example: An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items).
 	Sentence string `json:"sentence"`
 
 	// StandsOut The top mined facts, flag facts first
 	StandsOut *[]StandOut `json:"standsOut,omitempty"`
+
+	// Timing How long the main table's first and latest load took, per step, and every table's load times
+	Timing *LoadTiming `json:"timing,omitempty"`
 }
 
 // DataNeed defines model for DataNeed.
@@ -2777,6 +2791,31 @@ type ExecutorConfigRequest struct {
 	Route *RouteConfigRequest `json:"route,omitempty"`
 }
 
+// FamilyNumbers The family's counts that every page reads; the total is the sum of the tables
+type FamilyNumbers struct {
+	// From The first date of the family's time columns
+	From *string `json:"from,omitempty"`
+
+	// FromBy The table that sets the first date
+	FromBy  *string `json:"fromBy,omitempty"`
+	Largest *string `json:"largest,omitempty"`
+	Rows    int64   `json:"rows"`
+	Tables  []struct {
+		Cells   *int64  `json:"cells,omitempty"`
+		Dataset string  `json:"dataset"`
+		Filled  *int64  `json:"filled,omitempty"`
+		From    *string `json:"from,omitempty"`
+		Kind    *string `json:"kind,omitempty"`
+
+		// Noun Example: transaction
+		Noun string  `json:"noun"`
+		Rows int64   `json:"rows"`
+		To   *string `json:"to,omitempty"`
+	} `json:"tables"`
+	To   *string `json:"to,omitempty"`
+	ToBy *string `json:"toBy,omitempty"`
+}
+
 // FamilyPacks defines model for FamilyPacks.
 type FamilyPacks struct {
 	Confirmed   bool       `json:"confirmed"`
@@ -3053,6 +3092,9 @@ type HappenedAfter struct {
 
 // Headline defines model for Headline.
 type Headline struct {
+	// Dataset The table the value counts; empty for a family total
+	Dataset *string `json:"dataset,omitempty"`
+
 	// Label Example: orders
 	Label string `json:"label"`
 
@@ -3341,6 +3383,38 @@ type LiveCheck struct {
 
 // LiveCheckDecision defines model for LiveCheck.Decision.
 type LiveCheckDecision string
+
+// LoadTime defines model for LoadTime.
+type LoadTime struct {
+	CostUsd float64 `json:"costUsd"`
+	Dataset string  `json:"dataset"`
+
+	// Recorded False for versions loaded before CEAP kept load times
+	Recorded bool       `json:"recorded"`
+	Rows     int64      `json:"rows"`
+	Running  bool       `json:"running"`
+	Steps    []StepTime `json:"steps"`
+	Version  int        `json:"version"`
+
+	// WaitSeconds Wall time the steps do not cover
+	WaitSeconds int64 `json:"waitSeconds"`
+
+	// WallSeconds Wall time from the start of the import or upload to the end of the last step
+	WallSeconds int64 `json:"wallSeconds"`
+}
+
+// LoadTiming How long the main table's first and latest load took, per step, and every table's load times
+type LoadTiming struct {
+	First  *LoadTime `json:"first,omitempty"`
+	Latest *LoadTime `json:"latest,omitempty"`
+	Tables []struct {
+		Dataset       string `json:"dataset"`
+		FirstSeconds  int64  `json:"firstSeconds"`
+		FirstVersion  int    `json:"firstVersion"`
+		LatestSeconds int64  `json:"latestSeconds"`
+		LatestVersion int    `json:"latestVersion"`
+	} `json:"tables"`
+}
 
 // LossStats defines model for LossStats.
 type LossStats struct {
@@ -4400,6 +4474,9 @@ type QualityIssue struct {
 	// Label Example: No delivery date
 	Label string `json:"label"`
 
+	// Of The rows of the named table the count is of
+	Of *int64 `json:"of,omitempty"`
+
 	// Severity How much the gap matters - key dates, contacts and ids are high, optional free text is low
 	Severity *string `json:"severity,omitempty"`
 	Share    float64 `json:"share"`
@@ -5196,6 +5273,32 @@ type StepCost struct {
 	Step        string  `json:"step"`
 }
 
+// StepTime defines model for StepTime.
+type StepTime struct {
+	CostUsd     *float64 `json:"costUsd,omitempty"`
+	EstimateUsd *float64 `json:"estimateUsd,omitempty"`
+
+	// ExpectedSeconds The sizing estimate before the step ran
+	ExpectedSeconds *int64 `json:"expectedSeconds,omitempty"`
+
+	// Reason Why the step failed or was skipped
+	Reason *string `json:"reason,omitempty"`
+	Rows   *int64  `json:"rows,omitempty"`
+
+	// Runs How often the step was reserved on this version
+	Runs    *int  `json:"runs,omitempty"`
+	Seconds int64 `json:"seconds"`
+
+	// Source The record the time comes from
+	Source         *string `json:"source,omitempty"`
+	State          string  `json:"state"`
+	Step           string  `json:"step"`
+	TimeoutSeconds *int64  `json:"timeoutSeconds,omitempty"`
+
+	// WaitedSeconds Time the step waited for a free Glue slot
+	WaitedSeconds *int64 `json:"waitedSeconds,omitempty"`
+}
+
 // SuggestedAction defines model for SuggestedAction.
 type SuggestedAction struct {
 	// Ask What a campaign asks customers to contribute
@@ -5211,6 +5314,9 @@ type SuggestedAction struct {
 	// Chance Mean predicted chance of the outcome over the records the action reaches
 	Chance *float64 `json:"chance,omitempty"`
 	Count  int64    `json:"count"`
+
+	// Dataset The table the count is of or the action writes
+	Dataset *string `json:"dataset,omitempty"`
 
 	// Decider Whether the champion model or the calibrated rule set chance
 	Decider *string   `json:"decider,omitempty"`

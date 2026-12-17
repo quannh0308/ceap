@@ -54,18 +54,18 @@ func TestMineAndStoreWritesTheMinedResult(t *testing.T) {
 	s := Sources{Versions: versions, Profiles: fakeProfiles{"orders": g.Tables[0].Columns}}
 	st := &memoryStore{items: map[string]Stored{}}
 	now := time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC)
-	got, err := MineAndStore(context.Background(), s, fakeRunner{rows: map[string][]readout.Row{}}, nil, st, "orders", now)
+	got, err := MineAndStore(context.Background(), s, fakeRunner{rows: map[string][]readout.Row{}}, nil, st, "orders", func() time.Time { return now })
 	if err != nil || st.items["orders"].MinedAt != now || len(got.Result.Reads) != 1 {
 		t.Fatalf("got %+v, err %v", got, err)
 	}
 	st.err = errors.New("down")
-	if _, err := MineAndStore(context.Background(), s, fakeRunner{}, nil, st, "orders", now); err == nil {
+	if _, err := MineAndStore(context.Background(), s, fakeRunner{}, nil, st, "orders", func() time.Time { return now }); err == nil {
 		t.Fatal("want store error")
 	}
-	if _, err := MineAndStore(context.Background(), s, fakeRunner{}, nil, st, "missing", now); !errors.Is(err, ErrNoReadyVersion) {
+	if _, err := MineAndStore(context.Background(), s, fakeRunner{}, nil, st, "missing", func() time.Time { return now }); !errors.Is(err, ErrNoReadyVersion) {
 		t.Fatalf("err = %v", err)
 	}
-	if _, err := MineAndStore(context.Background(), s, fakeRunner{err: errors.New("athena")}, []dataset.Dataset{}, st, "orders", now); err == nil {
+	if _, err := MineAndStore(context.Background(), s, fakeRunner{err: errors.New("athena")}, []dataset.Dataset{}, st, "orders", func() time.Time { return now }); err == nil {
 		t.Fatal("want query error")
 	}
 }

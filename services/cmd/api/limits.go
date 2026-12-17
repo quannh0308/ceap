@@ -13,6 +13,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
 
+	"github.com/quannh0308/ceap/services/internal/platform/gate"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
 )
 
@@ -32,7 +33,7 @@ type glueClient interface {
 
 // stepCosts writes a settled run's actual cost on the item its gate named in the run's arguments.
 type stepCosts interface {
-	RecordActual(ctx context.Context, pk, sk, step string, usd, dpuSeconds float64) error
+	RecordActual(ctx context.Context, pk, sk, step string, a gate.Actual) error
 }
 
 // limitedGlue starts a Glue job only when every unit on its path is under its Glue budget, and holds the run's
@@ -125,7 +126,8 @@ func (l *limitedGlue) Settle(ctx context.Context, job, runID string) error {
 	if l.costs == nil || pk == "" || step == "" {
 		return nil
 	}
-	return l.costs.RecordActual(ctx, pk, sk, step, usd, seconds)
+	return l.costs.RecordActual(ctx, pk, sk, step, gate.Actual{USD: usd, DPUSeconds: seconds, StartedAt: aws.ToTime(run.StartedOn),
+		EndedAt: aws.ToTime(run.CompletedOn), RunSeconds: int(run.ExecutionTime), Attempt: int(run.Attempt)})
 }
 
 // StartScores starts the daily score job once per ranked program, each with the program's unit.

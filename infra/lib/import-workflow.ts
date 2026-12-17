@@ -257,6 +257,7 @@ function copyMap(config: StageConfig, landing: s3.IBucket, copier: string, file:
 }
 
 const NOW = '{% $states.context.State.EnteredTime %}';
+const FLOW_START = '{% $states.context.Execution.StartTime %}';
 const failTo = (next: string) => [{ ErrorEquals: ['States.ALL'], Next: next, Output: '{% $states.errorOutput %}' }];
 
 function listStates(table: dynamodb.ITableV2, copier: string): Record<string, State> {
@@ -306,11 +307,11 @@ function gateCopyStates(table: dynamodb.ITableV2, gate: string): Record<string, 
 
 function copyStates(config: StageConfig, table: dynamodb.ITableV2, landing: s3.IBucket, fns: { copier: string; gate: string; verify: string }): Record<string, State> {
   const { copier, gate, verify } = fns;
-  const copying = { ':s': { S: 'COPYING' }, ':t': { S: NOW }, ':e': { S: 'ESTIMATED' } };
+  const copying = { ':s': { S: 'COPYING' }, ':t': { S: NOW }, ':e': { S: 'ESTIMATED' }, ':fs': { S: FLOW_START } };
   const uri = `'s3://${landing.bucketName}/imports/' & $id & '/' & $string($version) & '/data/'`;
   return {
     MarkCopying: {
-      ...updateItem(table, { key: VERSION_KEY, update: 'SET #s = :s, updatedAt = :t', names: STATUS, values: copying, condition: '#s = :e' }, 'ReadOwnerUnit'),
+      ...updateItem(table, { key: VERSION_KEY, update: 'SET #s = :s, updatedAt = :t, flowStartedAt = if_not_exists(flowStartedAt, :fs)', names: STATUS, values: copying, condition: '#s = :e' }, 'ReadOwnerUnit'),
       Catch: [{ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'NotEstimated' }, ...failTo('RecordFailure')],
     },
     NotEstimated: { Type: 'Fail', Error: 'NotEstimated' },

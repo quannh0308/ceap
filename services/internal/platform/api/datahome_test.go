@@ -472,4 +472,8 @@ func TestEveryTableOfAFamilyOpensTheMainTablesHome(t *testing.T) {
 	if code != http.StatusOK || body["id"] != "shop_orders" || len(body["family"].(map[string]any)["tables"].([]any)) != 5 {
 		t.Fatalf("status %d id %v", code, body["id"])
 	}
+	numbers := body["numbers"].(map[string]any)
+	if numbers["rows"] != 4390.0 || len(numbers["tables"].([]any)) != 5 || body["timing"] == nil {
+		t.Fatalf("numbers %v timing %v", numbers, body["timing"])
+	}
 }

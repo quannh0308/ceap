@@ -28,6 +28,14 @@ const READY_COUNTS = {
   columnCount: { N: '{% $string($summary.columnCount) %}' },
 };
 const NOW = '{% $states.context.State.EnteredTime %}';
+export const FLOW_START = '{% $states.context.Execution.StartTime %}';
+const EXPECTED = {
+  rows: { N: '{% $string($size.rows) %}' },
+  ingestMinutes: { N: '{% $string($exists($size.ingest.hours) ? $round($size.ingest.hours * 60, 1) : 0) %}' },
+  profileMinutes: { N: '{% $string($exists($size.profile.hours) ? $round($size.profile.hours * 60, 1) : 0) %}' },
+  ingestTimeoutMinutes: { N: '{% $string($size.ingestMinutes) %}' },
+  profileTimeoutMinutes: { N: '{% $string($size.profileMinutes) %}' },
+};
 const VERSION_RECORD = { pk: "'DATASET#' & $id", sk: "'VERSION#' & $formatNumber($version, '000000')" };
 export const FAILURE_REASON = [
   "{% ($cause := $exists($states.input.Cause) ? $string($states.input.Cause) : '';",
@@ -120,7 +128,7 @@ export class IngestWorkflow extends Construct {
     failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: "{% $exists($states.input.Error) ? $states.input.Error : 'the ingest failed; the version item names why' %}" }));
     const catchInto = <T extends sfn.TaskStateBase | sfn.CustomState>(task: T): T =>
       task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' }) as T;
-    const ingesting = this.markStatus(props, 'MarkIngesting', 'INGESTING', {}, '#s IN (:pending, :copying)');
+    const ingesting = this.markStatus(props, 'MarkIngesting', 'INGESTING', {}, '#s IN (:pending, :copying)', true);
     ingesting.addCatch(sfn.Fail.jsonata(this, 'NotPending', { error: 'NotPending' }), {
       errors: ['DynamoDb.ConditionalCheckFailedException'],
     });
@@ -136,6 +144,7 @@ export class IngestWorkflow extends Construct {
     refuse.next(failed);
     owner.next(ingesting)
       .next(catchInto(this.sizeInput(props)))
+      .next(catchInto(this.recordSizing(props)))
       .next(sfn.Choice.jsonata(this, 'CheckCeiling')
         .when(sfn.Condition.jsonata(`{% $size.ingestMinutes + $size.profileMinutes > ${props.config.ingest.maxHours * 60} %}`), refuse)
         .otherwise(sized));
@@ -166,6 +175,24 @@ export class IngestWorkflow extends Construct {
       payload: sfn.TaskInput.fromObject({ op: 'size', prefix: `{% ${prefix} %}`, format: '{% $format %}' }),
       taskTimeout: sfn.Timeout.duration(Duration.seconds(900)),
       assign: { size: '{% $states.result.Payload.sizing %}' },
+      outputs: '{% $states.input %}',
+    });
+  }
+
+  // recordSizing keeps the sizing estimate on the version item, so the Summary shows the expected time next to the measured one.
+  private recordSizing(props: IngestWorkflowProps): tasks.CallAwsService {
+    return tasks.CallAwsService.jsonata(this, 'RecordSizing', {
+      service: 'dynamodb',
+      action: 'updateItem',
+      iamResources: [props.table.tableArn],
+      iamAction: 'dynamodb:UpdateItem',
+      parameters: {
+        TableName: props.table.tableName,
+        Key: ITEM_KEY,
+        UpdateExpression: 'SET expected = :e',
+        ConditionExpression: 'attribute_exists(pk)',
+        ExpressionAttributeValues: { ':e': { M: EXPECTED } },
+      },
       outputs: '{% $states.input %}',
     });
   }
@@ -327,9 +354,14 @@ export class IngestWorkflow extends Construct {
     status: string,
     extra: Record<string, unknown>,
     condition?: string,
+    flowStart?: boolean,
   ): sfn.TaskStateBase {
     const values: Record<string, unknown> = { ':s': { S: status }, ':t': { S: NOW } };
     let update = 'SET #s = :s, updatedAt = :t';
+    if (flowStart) {
+      values[':fs'] = { S: FLOW_START };
+      update += ', flowStartedAt = if_not_exists(flowStartedAt, :fs)';
+    }
     for (const [name, value] of Object.entries(extra)) {
       values[`:${name}`] = typeof value === 'string' ? { S: value } : value;
       update += `, ${name} = :${name}`;

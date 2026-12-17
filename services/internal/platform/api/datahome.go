@@ -208,15 +208,22 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	out := gen.DataHome{Id: f.ID, Sentence: h.Sentence, Family: convertFamily(f), Headline: []gen.Headline{}, Contains: []gen.ContentRow{},
 		Quality: gen.QualitySummary{Completeness: h.Completeness, Issues: convertIssues(h.Issues)}, Actions: convertActions(h.Actions)}
 	for _, hl := range h.Headline {
-		out.Headline = append(out.Headline, gen.Headline{Label: hl.Label, Value: hl.Value, Unit: optional(hl.Unit), Note: optional(hl.Note)})
+		out.Headline = append(out.Headline, gen.Headline{Label: hl.Label, Value: hl.Value, Unit: optional(hl.Unit), Note: optional(hl.Note), Dataset: optional(hl.Dataset)})
 	}
 	for _, c := range h.Contains {
-		out.Contains = append(out.Contains, gen.ContentRow{Label: c.Label, Dataset: c.Dataset, Rows: c.Rows})
+		out.Contains = append(out.Contains, gen.ContentRow{Label: c.Label, Dataset: c.Dataset, Rows: c.Rows, Noun: optional(c.Noun)})
 	}
 	notes := append([]string{}, h.Notes...)
 	out.Notes = &notes
 	out.StandsOut, out.Answers = convertStandsOut(h.StandsOut), convertAnswers(h.Answers)
 	out.Pages = &gen.FamilyPages{Products: h.Pages.Products, Customers: h.Pages.Customers}
+	out.Numbers = convertNumbers(h.Numbers)
+	if len(f.Group.LeftOut) > 0 {
+		out.LeftOut = &f.Group.LeftOut
+	}
+	if out.Timing, err = s.readTiming(ctx, f, stored); err != nil {
+		return nil, err
+	}
 	if err := s.pinHome(ctx, x, &out); err != nil {
 		return nil, err
 	}
@@ -277,7 +284,7 @@ func convertIssues(issues []home.Issue) []gen.QualityIssue {
 	out := make([]gen.QualityIssue, 0, len(issues))
 	for i := range issues {
 		is := &issues[i]
-		out = append(out, gen.QualityIssue{Id: is.ID, Label: is.Label, Dataset: is.Dataset, Column: optional(is.Column), Count: is.Count,
+		out = append(out, gen.QualityIssue{Id: is.ID, Label: is.Label, Dataset: is.Dataset, Column: optional(is.Column), Count: is.Count, Of: nonZero(is.Of),
 			Unit: is.Unit, Share: is.Share, FixBy: is.FixBy, ActionId: optional(is.ActionID), Severity: optional(is.Severity)})
 	}
 	return out
@@ -293,7 +300,7 @@ func convertActions(all []home.Action) []gen.SuggestedAction {
 
 func convertAction(a home.Action) gen.SuggestedAction {
 	out := gen.SuggestedAction{Id: a.ID, Kind: a.Kind, By: a.By, Title: a.Title, Why: a.Why, Count: a.Count, Unit: a.Unit, Rank: a.Rank, State: a.State,
-		Evidence: optional(a.Evidence), Blocked: optional(a.Blocked), Cadence: optional(a.Cadence), Ask: optional(a.Ask),
+		Evidence: optional(a.Evidence), Blocked: optional(a.Blocked), Dataset: optional(a.Dataset), Cadence: optional(a.Cadence), Ask: optional(a.Ask),
 		ProgramId: optional(a.ProgramID), NeedId: optional(a.NeedID), Link: optional(a.Link), Note: optional(a.Note)}
 	if a.Holdout > 0 {
 		out.Holdout = &a.Holdout

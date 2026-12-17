@@ -6589,7 +6589,7 @@ components:
         id: { type: string }
         sentence:
           type: string
-          example: "An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables."
+          example: "An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items)."
         family:
           $ref: "#/components/schemas/DataFamily"
         headline:
@@ -6625,6 +6625,100 @@ components:
             $ref: "#/components/schemas/DataAnswer"
         pages:
           $ref: "#/components/schemas/FamilyPages"
+        numbers:
+          $ref: "#/components/schemas/FamilyNumbers"
+        timing:
+          $ref: "#/components/schemas/LoadTiming"
+        leftOut:
+          type: array
+          description: Linked tables left out of the family above its cap of 20 tables, weakest links first out
+          items: { type: string }
+    FamilyNumbers:
+      type: object
+      description: The family's counts that every page reads; the total is the sum of the tables
+      required: [rows, tables]
+      properties:
+        rows: { type: integer, format: int64 }
+        largest: { type: string }
+        from: { type: string, description: The first date of the family's time columns, YYYY-MM-DD }
+        to: { type: string }
+        fromBy: { type: string, description: The table that sets the first date }
+        toBy: { type: string }
+        tables:
+          type: array
+          items:
+            type: object
+            required: [dataset, noun, rows]
+            properties:
+              dataset: { type: string }
+              noun: { type: string, example: transaction }
+              kind:
+                type: string
+                pattern: "^(entity|event|link|reference)$"
+              rows: { type: integer, format: int64 }
+              filled: { type: integer, format: int64 }
+              cells: { type: integer, format: int64 }
+              from: { type: string }
+              to: { type: string }
+    LoadTiming:
+      type: object
+      description: How long the main table's first and latest load took, per step, and every table's load times
+      required: [tables]
+      properties:
+        first:
+          $ref: "#/components/schemas/LoadTime"
+        latest:
+          $ref: "#/components/schemas/LoadTime"
+        tables:
+          type: array
+          items:
+            type: object
+            required: [dataset, firstVersion, latestVersion, firstSeconds, latestSeconds]
+            properties:
+              dataset: { type: string }
+              firstVersion: { type: integer }
+              latestVersion: { type: integer }
+              firstSeconds: { type: integer, format: int64 }
+              latestSeconds: { type: integer, format: int64 }
+    LoadTime:
+      type: object
+      required: [dataset, version, rows, wallSeconds, waitSeconds, costUsd, recorded, running, steps]
+      properties:
+        dataset: { type: string }
+        version: { type: integer }
+        rows: { type: integer, format: int64 }
+        wallSeconds: { type: integer, format: int64, description: Wall time from the start of the import or upload to the end of the last step }
+        waitSeconds: { type: integer, format: int64, description: Wall time the steps do not cover, waiting and start-up }
+        costUsd: { type: number, format: double }
+        recorded: { type: boolean, description: False for versions loaded before CEAP kept load times }
+        running: { type: boolean }
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/StepTime"
+    StepTime:
+      type: object
+      required: [step, state, seconds]
+      properties:
+        step:
+          type: string
+          pattern: "^(copy|ingest|profile|checks|anomaly|mining)$"
+        state:
+          type: string
+          pattern: "^(done|running|failed|skipped|not_started|not_recorded)$"
+        source:
+          type: string
+          pattern: "^(glue_job_run|state_times|mining_record)$"
+          description: The record the time comes from
+        reason: { type: string, description: Why the step failed or was skipped }
+        seconds: { type: integer, format: int64 }
+        expectedSeconds: { type: integer, format: int64, description: The sizing estimate before the step ran }
+        timeoutSeconds: { type: integer, format: int64 }
+        waitedSeconds: { type: integer, format: int64, description: Time the step waited for a free Glue slot }
+        rows: { type: integer, format: int64 }
+        costUsd: { type: number, format: double }
+        estimateUsd: { type: number, format: double }
+        runs: { type: integer, description: How often the step was reserved on this version }
     DataFamily:
       type: object
       description: The main dataset and the tables linked to it by program joins or confirmed links
@@ -6656,12 +6750,14 @@ components:
           pattern: "^(count|share|money)$"
         note: { type: string, example: "162 with no review" }
         pin: { type: string, description: The id of the pin behind the value }
+        dataset: { type: string, description: The table the value counts; empty for a family total }
     ContentRow:
       type: object
       required: [label, dataset, rows]
       properties:
-        label: { type: string, example: "Order lines (product, price)" }
+        label: { type: string, example: "fin_trans, transactions" }
         dataset: { type: string }
+        noun: { type: string, description: The word for one row of the table, example: transaction }
         rows: { type: integer, format: int64 }
     QualitySummary:
       type: object
@@ -6687,6 +6783,7 @@ components:
         dataset: { type: string }
         column: { type: string }
         count: { type: integer, format: int64 }
+        of: { type: integer, format: int64, description: The rows of the named table the count is of }
         unit: { type: string, example: orders }
         share: { type: number, format: double }
         fixBy:
@@ -6718,6 +6815,7 @@ components:
         evidencePin: { type: string, description: The id of the pin behind the count }
         count: { type: integer, format: int64 }
         unit: { type: string, example: people }
+        dataset: { type: string, description: The table the count is of or the action writes }
         rank: { type: integer }
         state:
           type: string

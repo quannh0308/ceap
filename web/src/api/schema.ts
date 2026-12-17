@@ -3958,7 +3958,7 @@ export interface components {
         };
         DataHome: {
             id: string;
-            /** @example An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables. */
+            /** @example An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items). */
             sentence: string;
             family: components["schemas"]["DataFamily"];
             headline: components["schemas"]["Headline"][];
@@ -3972,6 +3972,102 @@ export interface components {
             /** @description The outcome templates of the active packs, each in the state the data allows */
             answers?: components["schemas"]["DataAnswer"][];
             pages?: components["schemas"]["FamilyPages"];
+            numbers?: components["schemas"]["FamilyNumbers"];
+            timing?: components["schemas"]["LoadTiming"];
+            /** @description Linked tables left out of the family above its cap of 20 tables, weakest links first out */
+            leftOut?: string[];
+        };
+        /** @description The family's counts that every page reads; the total is the sum of the tables */
+        FamilyNumbers: {
+            /** Format: int64 */
+            rows: number;
+            largest?: string;
+            /** @description The first date of the family's time columns */
+            from?: string;
+            to?: string;
+            /** @description The table that sets the first date */
+            fromBy?: string;
+            toBy?: string;
+            tables: {
+                dataset: string;
+                /** @example transaction */
+                noun: string;
+                kind?: string;
+                /** Format: int64 */
+                rows: number;
+                /** Format: int64 */
+                filled?: number;
+                /** Format: int64 */
+                cells?: number;
+                from?: string;
+                to?: string;
+            }[];
+        };
+        /** @description How long the main table's first and latest load took, per step, and every table's load times */
+        LoadTiming: {
+            first?: components["schemas"]["LoadTime"];
+            latest?: components["schemas"]["LoadTime"];
+            tables: {
+                dataset: string;
+                firstVersion: number;
+                latestVersion: number;
+                /** Format: int64 */
+                firstSeconds: number;
+                /** Format: int64 */
+                latestSeconds: number;
+            }[];
+        };
+        LoadTime: {
+            dataset: string;
+            version: number;
+            /** Format: int64 */
+            rows: number;
+            /**
+             * Format: int64
+             * @description Wall time from the start of the import or upload to the end of the last step
+             */
+            wallSeconds: number;
+            /**
+             * Format: int64
+             * @description Wall time the steps do not cover
+             */
+            waitSeconds: number;
+            /** Format: double */
+            costUsd: number;
+            /** @description False for versions loaded before CEAP kept load times */
+            recorded: boolean;
+            running: boolean;
+            steps: components["schemas"]["StepTime"][];
+        };
+        StepTime: {
+            step: string;
+            state: string;
+            /** @description The record the time comes from */
+            source?: string;
+            /** @description Why the step failed or was skipped */
+            reason?: string;
+            /** Format: int64 */
+            seconds: number;
+            /**
+             * Format: int64
+             * @description The sizing estimate before the step ran
+             */
+            expectedSeconds?: number;
+            /** Format: int64 */
+            timeoutSeconds?: number;
+            /**
+             * Format: int64
+             * @description Time the step waited for a free Glue slot
+             */
+            waitedSeconds?: number;
+            /** Format: int64 */
+            rows?: number;
+            /** Format: double */
+            costUsd?: number;
+            /** Format: double */
+            estimateUsd?: number;
+            /** @description How often the step was reserved on this version */
+            runs?: number;
         };
         /** @description The main dataset and the tables linked to it by program joins or confirmed links */
         DataFamily: {
@@ -3997,11 +4093,18 @@ export interface components {
             note?: string;
             /** @description The id of the pin behind the value */
             pin?: string;
+            /** @description The table the value counts; empty for a family total */
+            dataset?: string;
         };
         ContentRow: {
-            /** @example Order lines (product, price) */
+            /** @example fin_trans, transactions */
             label: string;
             dataset: string;
+            /**
+             * @description The word for one row of the table
+             * @example transaction
+             */
+            noun?: string;
             /** Format: int64 */
             rows: number;
         };
@@ -4025,6 +4128,11 @@ export interface components {
             column?: string;
             /** Format: int64 */
             count: number;
+            /**
+             * Format: int64
+             * @description The rows of the named table the count is of
+             */
+            of?: number;
             /** @example orders */
             unit: string;
             /** Format: double */
@@ -4053,6 +4161,8 @@ export interface components {
             count: number;
             /** @example people */
             unit: string;
+            /** @description The table the count is of or the action writes */
+            dataset?: string;
             rank: number;
             state: string;
             /** @description Why the action cannot run yet, for example no contact column */

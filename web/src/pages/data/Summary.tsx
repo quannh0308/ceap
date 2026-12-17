@@ -6,13 +6,14 @@ import { Chip } from '../../ui/Chip';
 import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ActionStart } from './ActionStart';
 import { useBrain, useDataHome, type DataHome } from './homeQueries';
-import { describeFix, lacksContact, SEVERITY, WHO } from './homeWords';
+import { describeFix, describeIssueShare, lacksContact, SEVERITY, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { describeExpected, describeLearned, findModel } from './brainWords';
 import { useProposals, type GoalProposal } from './briefQueries';
 import { PROPOSAL_STATES } from './proposalWords';
 import { CanAnswer, StandsOut } from './CanAnswer';
 import { PackCard } from './PackCard';
+import { LoadTimes } from './LoadTimes';
 
 type Headline = DataHome['headline'][number];
 
@@ -33,6 +34,10 @@ function Headlines({ items }: { items: Headline[] }) {
   );
 }
 
+function LeftOut({ tables }: { tables?: string[] }) {
+  return tables && tables.length > 0 ? <p className="muted">Left out above 20 tables: {tables.join(', ')}.</p> : null;
+}
+
 function Contents({ home }: { home: DataHome }) {
   return (
     <Card title="What it contains">
@@ -40,6 +45,7 @@ function Contents({ home }: { home: DataHome }) {
         {home.contains.map((c) => <li key={c.dataset}><span>{c.label}</span><span className="muted">{count(c.rows)}</span></li>)}
       </ul>
       {(home.notes ?? []).length > 0 && <ul className="plain-list notes">{(home.notes ?? []).slice(0, 2).map((n) => <li key={n}>{n}</li>)}</ul>}
+      <LeftOut tables={home.leftOut} />
       {home.pages?.products !== false && <LinkButton to={`/data/${home.id}/products`} variant="outlined">See products</LinkButton>}
     </Card>
   );
@@ -57,13 +63,13 @@ function Quality({ home }: { home: DataHome }) {
   const title = <>Data quality {total > 0 && <Chip tone="warning">{total} {total === 1 ? 'issue' : 'issues'}</Chip>}</>;
   return (
     <Card title={title} label="Data quality">
-      <p className="muted">{percent(home.quality.completeness)} of records complete.{total > issues.length ? ` The ${issues.length} largest of ${total} issues:` : ''}</p>
+      <p className="muted">{percent(home.quality.completeness)} of values filled.{total > issues.length ? ` The ${issues.length} largest of ${total} issues:` : ''}</p>
       <ul className="issue-list">
         {issues.map((i) => (
           <li key={i.id}>
             <div className="issue-row"><span>{i.label}{i.severity && <>{' '}<SeverityChip severity={i.severity} /></>}</span><span className="issue-fix">Fix: {describeFix(i.fixBy, noContact)}</span></div>
             <div className="meter" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.round(i.share * 100))}%` }} /></div>
-            <span className="muted issue-count">{count(i.count)} {i.unit}</span>
+            <span className="muted issue-count">{describeIssueShare(i)}</span>
           </li>
         ))}
       </ul>
@@ -138,6 +144,7 @@ export function Summary() {
     <div className="data-page summary">
       <PageHeader title={home.data.family.name} subtitle={home.data.sentence} />
       <Headlines items={home.data.headline} />
+      <LoadTimes timing={home.data.timing} />
       <TopProposal id={id} />
       <div className="summary-cards">
         <Contents home={home.data} />

@@ -10,7 +10,11 @@ test('percent shows at most one decimal', () => {
   expect(percent(0.15)).toBe('15%');
   expect(percent(0.0625)).toBe('6.3%');
   expect(percent(0)).toBe('0%');
-  fc.assert(fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (s) => /^\d+(\.\d)?%$/.test(percent(s))));
+  expect(percent(0.00093)).toBe('under 0.1%');
+  expect(percent(0.99996)).toBe('99.9%');
+  expect(percent(1)).toBe('100%');
+  fc.assert(fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (s) => /^(under 0\.1|\d+(\.\d)?)%$/.test(percent(s))));
+  fc.assert(fc.property(fc.double({ min: 0, max: 1, noNaN: true }), (s) => s >= 1 || percent(s) !== '100%'));
 });
 
 test('points and money read like words', () => {

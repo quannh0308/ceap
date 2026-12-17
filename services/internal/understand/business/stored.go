@@ -47,7 +47,8 @@ type QuestionWorder interface {
 	WordQuestions(ctx context.Context, g Group, facts []Fact) error
 }
 
-func MineAndStore(ctx context.Context, src Sources, q readout.QueryRunner, all []dataset.Dataset, st Store, id string, now time.Time) (Stored, error) {
+func MineAndStore(ctx context.Context, src Sources, q readout.QueryRunner, all []dataset.Dataset, st Store, id string, clock func() time.Time) (Stored, error) {
+	started := clock().UTC()
 	g, err := LoadGroup(ctx, src, id)
 	if err != nil {
 		return Stored{}, err
@@ -62,7 +63,7 @@ func MineAndStore(ctx context.Context, src Sources, q readout.QueryRunner, all [
 	if err != nil {
 		return Stored{}, err
 	}
-	r.Links, r.LeftOut = g.Found, g.LeftOut
+	r.Links, r.LeftOut, r.StartedAt = g.Found, g.LeftOut, started
 	if r.Roles, err = tagRoles(ctx, src.Roles, g); err != nil && r.WordingError == "" {
 		r.WordingError = err.Error()
 	}
@@ -71,7 +72,7 @@ func MineAndStore(ctx context.Context, src Sources, q readout.QueryRunner, all [
 			r.WordingError = err.Error()
 		}
 	}
-	s := Stored{Dataset: id, Result: r, MinedAt: now}
+	s := Stored{Dataset: id, Result: r, MinedAt: clock().UTC()}
 	if err := st.WriteQuestions(ctx, s); err != nil {
 		return Stored{}, fmt.Errorf("store questions of %s: %w", id, err)
 	}

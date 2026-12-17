@@ -4,8 +4,11 @@ import (
 	"context"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
 // probeTimeout is how long one round of overlap probes may hold its reservation.
@@ -29,6 +32,26 @@ func (s *Server) familyMain(ctx context.Context, id string) (string, error) {
 		return p.Main, nil
 	}
 	return id, nil
+}
+
+// tableNoun is the row noun the data home gives a table, read from the tables of its family's mining result.
+func (s *Server) tableNoun(ctx context.Context, d dataset.Dataset) string {
+	main, err := s.familyMain(ctx, d.ID)
+	if err != nil {
+		return d.Schema.RowNoun
+	}
+	stored, _, err := s.readStored(ctx, main)
+	if err != nil {
+		return d.Schema.RowNoun
+	}
+	ids := []string{main}
+	for _, r := range stored.Result.Reads {
+		if r.Dataset != main {
+			ids = append(ids, r.Dataset)
+		}
+	}
+	t := business.Table{Dataset: d.ID, Key: d.Schema.EntityKey, Notes: &business.Notes{RowNoun: d.Schema.RowNoun}}
+	return home.TableNoun(t, ids)
 }
 
 // probeGate reserves a family's link probes on the unit that owns its main table.

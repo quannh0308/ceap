@@ -1,6 +1,6 @@
-import { count } from '../../lib/format';
+import { count, percent } from '../../lib/format';
 import type { Tone } from '../../ui/Chip';
-import type { SuggestedAction } from './homeQueries';
+import type { DataHome, SuggestedAction } from './homeQueries';
 
 export const WHO: Record<string, string> = { customers: 'Ask customers', source: 'Ask the data owner', ceap: 'CEAP does it' };
 
@@ -11,6 +11,14 @@ export const SEVERITY: Record<string, { label: string; tone: Tone; hint: string 
   medium: { label: 'Medium', tone: 'warning', hint: 'Useful details that make the data better' },
   low: { label: 'Low', tone: 'neutral', hint: 'Optional text people often leave out' },
 };
+
+type Issue = DataHome['quality']['issues'][number];
+
+/** describeIssueShare names the table and the denominator of an issue: "782,812 of 1,056,320 transactions in fin_trans (74.1%)". */
+export function describeIssueShare(i: Issue): string {
+  const of = i.of ? ` of ${count(i.of)}` : '';
+  return `${count(i.count)}${of} ${i.unit} in ${i.dataset} (${percent(i.share)})`;
+}
 
 export function lacksContact(actions: SuggestedAction[]): boolean {
   return actions.some((a) => a.id === 'request-contact' && a.state !== 'done');
