@@ -6,6 +6,7 @@ import pytest
 from hypothesis import HealthCheck, assume, given, settings
 from hypothesis import strategies as hs
 from pyspark.sql import SparkSession
+from pyspark.sql import functions as sf
 
 from ceap_jobs.anomaly.job import CHECK_ID, NOTHING_TO_LEARN, build_item, run, scan
 from ceap_jobs.anomaly.model import (
@@ -56,7 +57,9 @@ def test_run_writes_one_learned_finding_without_personal_values(
     assert again.failing == outcome.failing and again.examples == outcome.examples
 
 
-def test_run_skips_a_version_above_the_row_cap(spark: SparkSession, retail: list[str]) -> None:
+def test_a_version_above_the_row_cap_reads_its_thinned_sample(
+    spark: SparkSession, retail: list[str]
+) -> None:
     db = FakeDb({("DATASET#retail_anomaly", "VERSION#000002"): RETAIL_ROLES})
     db.items[(PK, CHECK_ID)] = {"failing": {"N": "4"}}
     spark.sql("SELECT 1").collect()
@@ -74,10 +77,23 @@ def test_run_skips_a_version_above_the_row_cap(spark: SparkSession, retail: list
             "csv",
         ]
     )
-    run([*retail, "--dataset_version", "2", "--row_cap", "100"], db, spark)
+    outcome = run([*retail, "--dataset_version", "2", "--row_cap", "100"], db, spark)
     item = db.items[("FINDING#retail_anomaly#000002", CHECK_ID)]
-    assert "3,000 rows" in item["note"]["S"] and item["failing"]["N"] == "0"
+    assert "read a sample of" in item["note"]["S"]
+    assert 50 <= outcome.rows <= 150
     assert item["previous"]["N"] == "4"
+
+
+def test_a_table_with_no_sample_skips_a_version_above_the_row_cap(spark: SparkSession) -> None:
+    rows = [(str(i), float(i)) for i in range(300)]
+    df = spark.createDataFrame(rows, "code string, amount double")
+    df = df.withColumn("_dataset_version", sf.lit(1)).withColumn("_ingest_day", sf.current_date())
+    df.writeTo("local.ceap.ds_nosample").using("iceberg").create()
+    db = FakeDb()
+    base = ["--dataset_id", "nosample", "--catalog", "local", "--state_table", "t"]
+    run([*base, "--dataset_version", "1", "--row_cap", "100"], db, spark)
+    item = db.items[("FINDING#nosample#000001", CHECK_ID)]
+    assert "300 rows" in item["note"]["S"] and item["failing"]["N"] == "0"
 
 
 def test_scan_without_features_says_so(spark: SparkSession) -> None:

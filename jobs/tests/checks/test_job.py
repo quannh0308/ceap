@@ -21,6 +21,7 @@ from ceap_jobs.checks.job import (
 )
 from ceap_jobs.checks.plan import ColumnFacts, Roles, find_outlier_days, plan_checks
 from ceap_jobs.ingest.job import main as ingest_main
+from ceap_jobs.profile import job as profile_job
 from ceap_jobs.profile.job import run as profile_run
 from tests.ingest.test_job import FIXTURES
 
@@ -333,3 +334,23 @@ def test_build_proposed_skips_unknown_columns_and_kinds() -> None:
         build_proposed(check_item("x", "bad", "price", "price > 1", "accepted"), ["price"]) is None
     )
     assert build_proposed({"sk": {"S": "x"}, "kind": {"S": "rule"}}, ["price"]) is None
+
+
+def test_a_big_version_plans_on_the_sample_and_counts_every_row(
+    spark: SparkSession, retail: list[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(profile_job, "EXACT_ROWS", 0)
+    monkeypatch.setattr(profile_job, "EXACT_BYTES", 0)
+    db = FakeDb({("DATASET#retail_checks", "VERSION#000001"): RETAIL_ROLES})
+    argv = [*retail, "--dataset_version", "1", "--state_table", "t"]
+    argv += ["--catalog_id", "123456789012:s3tablescatalog/ceap-dev-tables"]
+    outcomes = run(argv, db, spark)
+    by_id = {o.check.check_id: o for o in outcomes}
+    for check_id, want in direct_counts(spark).items():
+        assert by_id[check_id].failing == want, check_id
+        assert by_id[check_id].rows == 3000
+    pin = db.items[("FINDING#retail_checks#000001", "non_negative:quantity")]["pinSql"]["S"]
+    assert pin == (
+        'SELECT count_if("quantity" < 0) AS failing FROM "s3tablescatalog/ceap-dev-tables".'
+        '"ceap"."ds_retail_checks" WHERE _dataset_version = 1'
+    )

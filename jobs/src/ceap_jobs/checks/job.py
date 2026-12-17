@@ -2,7 +2,7 @@ import argparse
 import json
 import operator
 import re
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from functools import reduce
 from typing import Any, Protocol
@@ -23,6 +23,8 @@ from ceap_jobs.checks.plan import (
 from ceap_jobs.checks.predict import measure_fillable
 from ceap_jobs.checks.tiers import Tiers, find_value_tiers
 from ceap_jobs.names import check_dataset_id
+from ceap_jobs.profile.job import SAMPLE_SUFFIX, is_exact, read_metadata
+from ceap_jobs.profile.job import WEIGHT as SAMPLE_WEIGHT
 from ceap_jobs.session import Catalog, build_session
 
 NAMESPACE = "ceap"
@@ -40,6 +42,7 @@ class Outcome:
     examples: list[dict[str, str]]
     newest: str | None = None
     fillable: float | None = None
+    pin_sql: str | None = None
 
 
 @dataclass(frozen=True)
@@ -177,12 +180,14 @@ def run_checks(
     roles: Roles,
     previous: dict[str, Previous],
     proposed: list[Check] | None = None,
+    full: DataFrame | None = None,
 ) -> list[Outcome]:
     shapes = find_dominant_shapes(df, find_code_columns(facts, roles))
-    rows_hint = int(df.count())
+    rows_hint = int((full or df).count())
     checks = split_explained(plan_checks(facts, roles, rows_hint, shapes) + list(proposed or []))
     flagged = flag_duplicates(df, roles, checks)
-    rows, failing, newest = count_failing(flagged, checks, roles)
+    counted = flag_duplicates(full, roles, checks) if full is not None else flagged
+    rows, failing, newest = count_failing(counted, checks, roles)
     outcomes = []
     for c in checks:
         if c.kind == "fresh":
@@ -222,6 +227,8 @@ def build_item(
         item["newest"] = {"S": o.newest}
     if o.fillable is not None:
         item["fillable"] = {"N": f"{o.fillable:.4f}"}
+    if o.pin_sql:
+        item["pinSql"] = {"S": o.pin_sql}
     return item
 
 
@@ -278,6 +285,30 @@ def build_tier_item(dataset_id: str, version: int, tiers: Tiers) -> dict[str, An
     }
 
 
+def athena_table(catalog_id: str | None, dataset_id: str) -> str:
+    catalog = (catalog_id or "").partition(":")[2]
+    name = f'"{NAMESPACE}"."ds_{dataset_id}"'
+    return f'"{catalog}".{name}' if catalog else name
+
+
+def build_pin(check: Check, table: str, version: int) -> str | None:
+    col = '"' + check.column.replace('"', '""') + '"'
+    where = f"_dataset_version = {int(version)}"
+    if check.kind == "not_empty":
+        test = f"{col} IS NULL OR trim(CAST({col} AS varchar)) = ''"
+        return f"SELECT count_if({test}) AS failing FROM {table} WHERE {where}"
+    if check.kind == "non_negative":
+        return f"SELECT count_if({col} < 0) AS failing FROM {table} WHERE {where}"
+    if check.kind == "unique_key":
+        dups = f"SELECT {col} FROM {table} WHERE {where} GROUP BY {col} HAVING count(*) > 1"
+        return f"SELECT count(*) AS failing FROM {table} WHERE {where} AND {col} IN ({dups})"
+    return None
+
+
+def add_pins(outcomes: list[Outcome], table: str, version: int) -> list[Outcome]:
+    return [replace(o, pin_sql=build_pin(o.check, table, version)) for o in outcomes]
+
+
 def read_list(value: dict[str, Any] | None) -> list[str]:
     return [str(v.get("S", "")) for v in (value or {}).get("L", [])]
 
@@ -316,6 +347,15 @@ def build_facts(name: str, kind: str, row: dict[str, Any]) -> ColumnFacts:
     )
 
 
+def read_sample(spark: SparkSession, source: str, version: int) -> DataFrame | None:
+    names = [n for n in spark.table(source).columns if not n.startswith("_")]
+    meta = read_metadata(spark, source, version, names)
+    if meta is None or is_exact(spark, source, meta):
+        return None
+    sample = spark.table(source + SAMPLE_SUFFIX).where(sf.col("_dataset_version") == version)
+    return sample.drop(SAMPLE_WEIGHT)
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-checks")
     parser.add_argument("--dataset_id", type=check_dataset_id, required=True)
@@ -334,14 +374,16 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> l
         "ceap-checks", Catalog(args.catalog, args.catalog_id, args.warehouse)
     )
     ds, version, table = args.dataset_id, args.dataset_version, args.state_table
-    df = spark.table(f"{args.catalog}.{NAMESPACE}.ds_{ds}").where(
-        sf.col("_dataset_version") == version
-    )
-    facts = read_facts(spark, f"{args.catalog}.{NAMESPACE}.profiles", df, ds, version)
+    source = f"{args.catalog}.{NAMESPACE}.ds_{ds}"
+    full = spark.table(source).where(sf.col("_dataset_version") == version)
+    df = read_sample(spark, source, version) or full
+    facts = read_facts(spark, f"{args.catalog}.{NAMESPACE}.profiles", full, ds, version)
     roles = read_roles(db, table, ds, version)
     previous = read_findings(db, table, ds, version - 1) if version > 1 else {}
-    columns = [n for n in df.columns if not n.startswith("_")]
-    outcomes = run_checks(df, facts, roles, previous, read_accepted(db, table, ds, columns))
+    columns = [n for n in full.columns if not n.startswith("_")]
+    accepted = read_accepted(db, table, ds, columns)
+    outcomes = run_checks(df, facts, roles, previous, accepted, full if df is not full else None)
+    outcomes = add_pins(outcomes, athena_table(args.catalog_id, ds), version)
     write_findings(db, table, ds, version, outcomes, previous)
     tiers = find_value_tiers(df, facts, roles)
     if tiers:

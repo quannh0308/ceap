@@ -27,6 +27,7 @@ type Finding struct {
 	Fillable *float64
 	Tiers    map[string]int64
 	Joined   string
+	PinSQL   string
 }
 
 type FindingReader interface {

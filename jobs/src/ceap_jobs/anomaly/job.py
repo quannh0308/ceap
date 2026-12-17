@@ -1,6 +1,6 @@
 import argparse
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
@@ -19,6 +19,8 @@ from ceap_jobs.anomaly.model import (
     score_frame,
 )
 from ceap_jobs.names import check_dataset_id
+from ceap_jobs.profile.job import SAMPLE_SUFFIX, read_metadata
+from ceap_jobs.profile.job import WEIGHT as SAMPLE_WEIGHT
 from ceap_jobs.session import Catalog, build_session
 
 NAMESPACE = "ceap"
@@ -176,6 +178,31 @@ def build_item(dataset_id: str, version: int, o: Outcome, previous: int | None) 
     return item
 
 
+def read_thinned_sample(
+    spark: SparkSession, source: str, version: int, row_cap: int
+) -> DataFrame | None:
+    names = [n for n in spark.table(source).columns if not n.startswith("_")]
+    meta = read_metadata(spark, source, version, names)
+    if (
+        meta is None
+        or meta.rows <= row_cap
+        or not spark.catalog.tableExists(source + SAMPLE_SUFFIX)
+    ):
+        return None
+    sample = spark.table(source + SAMPLE_SUFFIX).where(sf.col("_dataset_version") == version)
+    sample = sample.drop(SAMPLE_WEIGHT)
+    rows = int(sample.count())
+    if rows <= row_cap:
+        return sample
+    keep = sf.pmod(sf.xxhash64(*[sf.col(f"`{n}`") for n in names]), sf.lit(2**31))
+    return sample.where(keep < sf.lit(row_cap / rows * 2**31))
+
+
+def describe_thinned(rows: int, note: str) -> str:
+    read = f"The learned scan read a sample of {rows:,} rows; its counts are of that sample."
+    return f"{read} {note}" if note else read
+
+
 def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-anomaly")
     parser.add_argument("--dataset_id", type=check_dataset_id, required=True)
@@ -195,10 +222,13 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> O
         "ceap-anomaly", Catalog(args.catalog, args.catalog_id, args.warehouse)
     )
     ds, version, table = args.dataset_id, args.dataset_version, args.state_table
-    df = spark.table(f"{args.catalog}.{NAMESPACE}.ds_{ds}").where(
-        sf.col("_dataset_version") == version
-    )
-    outcome = scan(spark, df, read_roles(db, table, ds, version), args.row_cap)
+    source = f"{args.catalog}.{NAMESPACE}.ds_{ds}"
+    df = spark.table(source).where(sf.col("_dataset_version") == version)
+    sample = read_thinned_sample(spark, source, version, args.row_cap)
+    roles = read_roles(db, table, ds, version)
+    outcome = scan(spark, df if sample is None else sample, roles, args.row_cap)
+    if sample is not None:
+        outcome = replace(outcome, note=describe_thinned(outcome.rows, outcome.note))
     item = build_item(ds, version, outcome, read_previous(db, table, ds, version))
     db.put_item(TableName=table, Item=item)
     return outcome

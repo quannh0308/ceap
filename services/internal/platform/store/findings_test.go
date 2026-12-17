@@ -21,6 +21,7 @@ func TestListFindingsDecodesTheItems(t *testing.T) {
 		"rows": &types.AttributeValueMemberN{Value: "10"}, "share": &types.AttributeValueMemberN{Value: "0.4"},
 		"examples": &types.AttributeValueMemberS{Value: `[{"invoice":"1"}]`}, "previous": &types.AttributeValueMemberN{Value: "3"},
 		"fillable": &types.AttributeValueMemberN{Value: "0.92"}, "joined": &types.AttributeValueMemberS{Value: "customers"},
+		"pinSql": &types.AttributeValueMemberS{Value: "SELECT 1"},
 	}}}
 	got, err := NewFindings(db, "t").ListFindings(context.Background(), "retail", 2)
 	if err != nil {
@@ -28,7 +29,7 @@ func TestListFindingsDecodesTheItems(t *testing.T) {
 	}
 	want := []check.Finding{{
 		CheckID: "not_empty:description", Kind: "not_empty", Column: "description", Source: "built_in", Failing: 4, Rows: 10,
-		Share: 0.4, Examples: []map[string]string{{"invoice": "1"}}, Previous: &prev, Fillable: &fill, Joined: "customers",
+		Share: 0.4, Examples: []map[string]string{{"invoice": "1"}}, Previous: &prev, Fillable: &fill, Joined: "customers", PinSQL: "SELECT 1",
 	}}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatal(diff)
