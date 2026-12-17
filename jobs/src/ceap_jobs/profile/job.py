@@ -190,15 +190,20 @@ def build_histograms(
         return {}
     values = [sf.col(f"`{n}`").cast("double") for n in names]
     framed = df.select(*[v.alias(f"v{i}") for i, v in enumerate(values)], *weight_column(weight))
-    edges = framed.approxQuantile([f"v{i}" for i in range(len(names))], list(CLIP), 0.001)
+    found_edges = framed.approxQuantile([f"v{i}" for i in range(len(names))], list(CLIP), 0.001)
+    kept = [
+        (i, n, e) for i, (n, e) in enumerate(zip(names, found_edges, strict=True)) if len(e) == 2
+    ]
+    if not kept:
+        return {}
     w = sf.col(weight) if weight else sf.lit(1.0)
     cells = [
         sf.struct(sf.lit(i).alias("i"), bucket_of(sf.col(f"v{i}"), *e).alias("k"), w.alias("w"))
-        for i, e in enumerate(edges)
+        for i, _, e in kept
     ]
     found = count_cells(framed, cells, weight)
     out = {}
-    for i, (name, (low, high)) in enumerate(zip(names, edges, strict=True)):
+    for i, name, (low, high) in kept:
         out[name] = {
             "low": low,
             "high": high,

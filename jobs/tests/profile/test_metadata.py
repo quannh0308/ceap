@@ -59,3 +59,13 @@ def test_a_big_version_reads_top_values_from_the_sample(
         assert got.histogram == p.histogram
         assert got.estimate_note is not None
         assert "3,000 row sample" in got.estimate_note
+
+
+def test_a_numeric_column_empty_in_the_sample_gets_no_histogram(spark: SparkSession) -> None:
+    sample = spark.createDataFrame([(1.0, None), (2.0, None)], "fare double, fee double")
+    full = profile_columns(
+        spark.createDataFrame([(1.0, 0.5), (2.0, None)], "fare double, fee double")
+    )
+    by_name = {p.column_name: p for p in job.add_charts(sample, full)}
+    assert by_name["fare"].histogram is not None
+    assert by_name["fee"].histogram is None
