@@ -216,8 +216,9 @@ linked to it) on one Summary page:
   the data owner, or turns on status columns, a row per record with its
   next action.
 
-On the real Olist data, the Summary shows 99,441 orders, 32,951 products
-(162 with no review) and 96,096 people, 95.0% complete. The top action, a
+On the real Olist data, the Summary shows 443,707 rows in 5 tables
+(99,441 orders, 112,650 order lines), 32,951 products (162 with no
+review) and 96,096 people, 95.0% of values filled. The top action, a
 questions campaign for 93,358 people, waits for a contact column. See
 [real data](docs/12-real-data.md) for the numbers and the
 [GUI guide](docs/06-gui-guide.md#a-data-home) for how to start an action.

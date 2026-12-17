@@ -53,46 +53,46 @@ Risks that could double a part:
 
 ## Part 44a: True numbers (6.5-10 days)
 
-- [ ] 44a.0 Stored copies (0.5 day)
-  - [ ] 0.1 Save the home inputs of Fin, card, PaySim, `nyc_yellow`, Olist and Online Retail from dev as test copies (profiles, mining results and pack choices only, no rows)
-  - [ ] 0.2 The numbers test of Requirement 5.2, failing on today's code
+- [x] 44a.0 Stored copies (0.5 day)
+  - [x] 0.1 Save the home inputs of Fin, card, PaySim, `nyc_yellow`, Olist and Online Retail from dev as test copies (profiles, mining results and pack choices only, no rows)
+  - [x] 0.2 The numbers test of Requirement 5.2, failing on today's code
   - _Requirements: 5.2_
-- [ ] 44a.1 Whole families (1.5-2 days)
-  - [ ] 1.1 `MaxTables` to a cap of 20, strongest links kept, left-out tables named
-  - [ ] 1.2 `loadFamily` resolves any table to its placement's main table; `activePacks`, `readPackChoice`, `readStored` and `readConfirmed` read the main id; a pack confirmed on a non-main table is stored on the main table; `fin_loan` opens Fin with Fin's pack choice
-  - [ ] 1.3 Overlap probes read only the key columns, hash-filter both sides above 10,000,000 rows, and reserve through the 43b gate with an estimate from column bytes
+- [x] 44a.1 Whole families (1.5-2 days)
+  - [x] 1.1 `MaxTables` to a cap of 20, strongest links kept, left-out tables named
+  - [x] 1.2 `loadFamily` resolves any table to its placement's main table; `activePacks`, `readPackChoice`, `readStored` and `readConfirmed` read the main id; a pack confirmed on a non-main table is stored on the main table; `fin_loan` opens Fin with Fin's pack choice
+  - [x] 1.3 Overlap probes read only the key columns, hash-filter both sides above 10,000,000 rows, and reserve through the 43b gate with an estimate from column bytes. The hash filter applies above 10,000,000 distinct keys, read from the candidate's profile (design, Things to check). Links named `fk_<table>_<column>` are probed too.
   - _Requirements: 1.1-1.4_
-- [ ] 44a.2 Family numbers, after 44b.1 (1.5-2 days)
-  - [ ] 2.1 `home.Numbers`: totals, per-table rows, nouns, roles and completeness, family date range with the table that sets each end, trimmed edges and the rows outside them
-  - [ ] 2.2 First line, headline, Contains, issues and actions read from it; `dataset` and `of` in the API; `make generate`
-  - [ ] 2.3 Union count for multi-column requests, labelled exact or "at least"
-  - [ ] 2.4 Completeness label "of values filled" and the per-table list; the formula does not change
+- [x] 44a.2 Family numbers, after 44b.1 (1.5-2 days)
+  - [x] 2.1 `home.Numbers`: totals, per-table rows, nouns, roles and completeness, family date range with the table that sets each end, trimmed edges and the rows outside them. Built 2026-12-17; the trimmed edges come from the time column's rows per day in the profile.
+  - [x] 2.2 First line, headline, Contains, issues and actions read from it; `dataset` and `of` in the API; `make generate`
+  - [x] 2.3 Union count for multi-column requests, labelled exact or "at least"
+  - [x] 2.4 Completeness label "of values filled" and the per-table list; the formula does not change
   - _Requirements: 2.1-2.4, 3.1-3.3, 3.6, 3.7, 5.1_
-- [ ] 44a.3 Words and formats (0.5-1 day)
-  - [ ] 3.1 `percent` floor mode and compared-share decimals; thousands separators in mined facts (`profile_facts.go` line 130) and a read-time rewrite until the re-mine of 44b.1.3
-  - [ ] 3.2 "More fixes" uses its table's noun and "of <table>"
+- [x] 44a.3 Words and formats (0.5-1 day)
+  - [x] 3.1 `percent` floor mode and compared-share decimals; thousands separators in mined facts (`profile_facts.go` line 130) and a read-time rewrite until the re-mine of 44b.1.3
+  - [x] 3.2 "More fixes" uses its table's noun and "of <table>"
   - _Requirements: 3.4, 3.5, 3.8_
-- [ ] 44a.4 No false gaps (1-2 days)
-  - [ ] 4.1 "Not collected before D" from per-partition nulls, and the 1 in 100,000 rule; for tables not partitioned by month, one gated count by month on the 43c sample; `nyc_yellow` and Fin copy tests
-  - [ ] 4.2 "Empty means none" proposal and confirm; `''` handling in the not-empty check
-  - [ ] 4.3 Pattern check: collapsed letter runs, natural-word columns skipped; `merchant_city` copy test
+- [x] 44a.4 No false gaps (1-2 days)
+  - [x] 4.1 "Not collected before D" from per-partition nulls, and the 1 in 100,000 rule; for tables not partitioned by month, one gated count by month on the 43c sample; `nyc_yellow` and Fin copy tests
+  - [x] 4.2 "Empty means none" proposal and confirm; `''` handling in the not-empty check. A reading from another column's counts stays a gap until confirmed; a problem-list name (`errors`) is none until rejected. The not-empty check still counts `''`; the API drops those findings at read time.
+  - [x] 4.3 Pattern check: collapsed letter runs, natural-word columns skipped; `merchant_city` copy test
   - _Requirements: 4.1-4.3_
-- [ ] 44a.5 How long the load took (1.5-2.5 days, amendment of 2026-12-17)
-  - [ ] 5.1 Keep the times: `Settle` (`services/cmd/api/limits.go:106-128`) writes `StartedOn`, `CompletedOn`, `ExecutionTime` and `Attempt` from its `GetJobRun`; `RecordEstimate` writes `reservedAt` and counts `runs`; the state settle writes its start and end; the store reads them back, `dpuSeconds` too (`platform/store/datasets.go:194-218`)
-  - [ ] 5.2 `RecordSizing` after `SizeInput` writes `expected` (ingest, profile, checks and anomaly minutes, and rows); `flowStartedAt` on the import `COPYING` update and on `MarkIngesting`, only when absent; `mineStartedAt` in the mining handler
-  - [ ] 5.3 `home.Timing` from version 1 and the latest version of each family table; `timing` in the home response with a source per step; `ImportEstimate.expectedMinutes` for Parquet imports; `make generate`
-  - [ ] 5.4 Summary: one line and the fold "How long each step took"; running, failed, skipped, waited and twice-run words; "Times are not recorded" for older versions; two screens at most at 1280 px
-  - [ ] 5.5 On dev: one `tlc_slice` import (about 0.47 USD, 40 minutes in 43c) read before Start, while running and after; each Glue step within 1 s of its `GetJobRun`
+- [x] 44a.5 How long the load took (1.5-2.5 days, amendment of 2026-12-17)
+  - [x] 5.1 Keep the times: `Settle` (`services/cmd/api/limits.go:106-128`) writes `StartedOn`, `CompletedOn`, `ExecutionTime` and `Attempt` from its `GetJobRun`; `RecordEstimate` writes `reservedAt` and counts `runs`; the state settle writes its start and end; the store reads them back, `dpuSeconds` too (`platform/store/datasets.go:194-218`)
+  - [x] 5.2 `RecordSizing` after `SizeInput` writes `expected` (ingest, profile, checks and anomaly minutes, and rows); `flowStartedAt` on the import `COPYING` update and on `MarkIngesting`, only when absent; `mineStartedAt` in the mining handler
+  - [x] 5.3 `home.Timing` from version 1 and the latest version of each family table; `timing` in the home response with a source per step; `ImportEstimate.expectedMinutes` for Parquet imports; `make generate`. `ImportEstimate.expectedMinutes` is not built (the lister reads no footers); the expected time shows after Start.
+  - [x] 5.4 Summary: one line and the fold "How long each step took"; running, failed, skipped, waited and twice-run words; "Times are not recorded" for older versions; two screens at most at 1280 px
+  - [x] 5.5 On dev: one `tlc_slice` import (about 0.47 USD, 40 minutes in 43c) read before Start, while running and after; each Glue step within 1 s of its `GetJobRun`
   - _Requirements: 19.1-19.8_
 
 ## Part 44b: Meaning from the data (6.5-9 days)
 
 - [ ] 44b.0 Read on dev and record in the design's "Things to check": card, PaySim and Fin column lists and label counts from the profiles; Fin loans with status B or D; whether Olist's pack choice is confirmed; the `Suggest` scores of Olist and Online Retail (0.5 day)
 - [ ] 44b.1 Table roles and no default shop pack (3-4 days)
-  - [ ] 1.1 Role finder (`entity`, `event`, `link`, `reference`); the `state` match dropped from the status rule
+  - [x] 1.1 Role finder (`entity`, `event`, `link`, `reference`); the `state` match dropped from the status rule. Built with 44a (ruling of 2026-12-17): table kinds and the `state` match dropped.
   - [ ] 1.2 `packs.Defaults` to general only; shop roles and `shopActive` only when shop is confirmed or suggested by the margin; shop evidence for Olist or Online Retail if 44b.0 shows they miss the margin
   - [ ] 1.3 Re-mine of every stored result: a one-time admin call per stage with the summed estimate shown first, through the gated mining path; Olist and Online Retail regression against their stored copies
-  - [ ] 1.4 Row nouns per table, with edit in the table panel
+  - [x] 1.4 Row nouns per table, with edit in the table panel. Built with 44a (ruling of 2026-12-17); the edit in the table panel is left to 44b.
   - _Requirements: 6.1-6.4_
 - [ ] 44b.2 Packs from evidence (1-1.5 days)
   - [ ] 2.1 Value evidence in `packs.Suggest`; top two packs offered with reasons when no winner

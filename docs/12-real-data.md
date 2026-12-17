@@ -254,7 +254,9 @@ Olist family (`GET /datasets/olist_orders_full/home`, `/products`,
 
 **Summary.** 99,441 orders from Sep 2016 to Oct 2018, 32,951 products
 (162 with no review), 96,096 people (2,997 repeat buyers) and 95.0% of
-records complete.
+records complete. Since milestone 44a the first line counts the whole
+family: 443,707 rows in 5 tables, Oct 2016 to Aug 2018, with 430 rows
+dated outside these months.
 
 **Products.** 32,951 rows. The filters count 162 with no review, 177
 with a low score, 16,489 with at most 1 photo and 611 incomplete. The
@@ -650,6 +652,38 @@ dev on 2026-12-15 and 2026-12-16, these parts ran on their own:
   `airport_fee` are empty before 2017, as the TLC columns started later.
 - **Time and cost:** 72 minutes from the import start to the checks, about
   1.8 USD (doc 10, section 7).
+
+## True numbers on four families (milestone 44a)
+
+Every number on the data home now names its table and its denominator,
+and the family total adds up its tables. Read on dev on 2026-12-17 from
+`GET /datasets/{id}/home` at commit 96bc528.
+
+| Family | First line | Before 44a |
+|---|---|---|
+| Fin, 8 tables | 1,079,680 rows in 8 tables, Jan 1993 to Dec 1998. Most are transactions (1,056,320 in fin_trans) | 4,500 rows from Jan 1993 to Dec 1997, in 6 linked tables |
+| Card, 2 tables | 24,952,800 rows in 2 tables, Jan 1991 to Mar 2020. Most are transactions (24,937,300 in card_history) | 15,500 rows; `card_history` read as 24,937,300 orders |
+| PaySim | 6,362,620 transactions | 6,362,620 rows, in 1 table |
+| `nyc_yellow` | 962,681,221 taxi rides, Jan 2011 to Dec 2016 | the same count, with "No congestion surcharge 962,681,191 rows (100.0%)" as a gap |
+
+- **Whole families.** A family holds up to 20 tables. Fin reached 8 after
+  discovery learned links named `fk_<table>_<column>`: `fin_loan` links
+  through `fk_account_account_id` to `fin_account.pk`, and `fin_district`
+  through `fin_account.fk_district_district_id`. Opening `fin_loan`
+  shows the Fin family and Fin's pack choice.
+- **Denominators.** "No bank" reads "782,812 of 1,056,320 transactions in
+  fin_trans (74.1%)". "6 of 6,471 standing orders in fin_order" reads
+  "under 0.1%", not 0.1%. The three-column request says "at least 782,812",
+  because only the per-column counts are known.
+- **Not a gap.** `congestion_surcharge` (30 of 962,681,221 rows filled) and
+  `airport_fee` (1 row) are "not collected in this data". `errors` in
+  `card_history` lists problems, so its 24,466,074 empty values mean none.
+  `stolen_at` is filled only where `kind` is "stolen card" (981 rows); CEAP
+  proposes "empty means none" and a person confirms it.
+- **Load times.** The Summary keeps the time of each step. On `tlc_slice`
+  v2 (99,435,446 rows): copy 24 s, load 369 s against an estimate of 1,188
+  s, profile 327 s against 1,026 s, checks 135 s, anomaly scan 136 s and
+  mining 13 s, about 0.41 USD. Each Glue time equals its `GetJobRun`.
 
 ## HDFS v1 logs (milestone 39c1)
 
