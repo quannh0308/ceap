@@ -744,6 +744,12 @@ second pass, unpack, copy, ingest, profile and checks; the anomaly steps of
 runs 2 to 9 settled after it was read and are left out (about 0.05 USD each,
 estimate). The dev ledger holds the full spend.
 
+- **Rerun of run 5:** from 20:08Z to 20:56Z. The log job matched all
+  111,756,290 lines with the saved state (762 s, 13,615 DPU-seconds, Flex).
+  The append ingest replaced only `_run = 5`: the table still holds
+  1,005,806,610 rows, 111,756,290 of them in run 5. The rerun first set the
+  run count to 5; that bug is fixed (a rerun of an older run keeps the
+  count), and the dev item was set back to 9.
 - **Ids:** run 1 left 660 lines (0.0006%) as `other`. Run 2 matched all but
   those 660 before mining, mined them in 0.008 s and added 7 event types.
   From run 3 on nothing was mined. The table holds 46 template ids: 38 from
