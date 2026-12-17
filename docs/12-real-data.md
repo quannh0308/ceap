@@ -698,6 +698,65 @@ dev on 2026-12-15 and 2026-12-16, these parts ran on their own:
   one executor. The first checks had no key and skipped this step. The data
   files were the same 5 files both times, with no delete files.
 
+## About a billion log lines (milestone 39c2)
+
+On dev on 2026-12-17, 9 log runs took 1,005,806,610 HDFS lines into one
+append dataset, `hdfs_1b`, version 1: exactly 90 times 11,175,629 rows. Run
+1 learned 38 event types. Runs 3 to 9 matched every line with the saved
+state before any mining, and every id of run 1 is in run 9. The 9 runs took
+from 12:00Z to 20:07Z and cost 20.26 USD of Glue, all log jobs in Glue Flex.
+
+- **Data:** HDFS v1 (above) repeated 90 times. The `logs-repeat` job read
+  the zip that the 39c1 URL import had landed, cut `HDFS.log` into 12 parts,
+  and wrote copy k with every date moved by k days, 10 copies per batch, as
+  `.gz` files in the dev proof bucket. One batch is 120 files, 111,756,290
+  lines and 15,779,829,060 bytes uncompressed; it took about 3 minutes and
+  about 0.04 USD on 5 Flex workers. Nothing came to the host.
+- **How it went in:** one `s3` source with target `logs` on the proof
+  prefix. Before run b the repeat job wrote batch b, and an import started
+  run b. Each run listed only the new 120 files.
+- **What this proves:** throughput, the bookmark and the incremental path.
+  Every copy has the same template mix, so it does not prove grouping
+  accuracy; the next section covers that.
+- **Sizing from the slice:** run 1, the 10% slice, ran on 4 Flex workers at
+  the 39c1 rate and measured 8,800 lines per worker-second. For runs 2 to 9
+  the dev stage set `logs.linesPerWorkerSecond` 8,800, `logs.targetMinutes`
+  10, `glue.targetHours` 0.25 and `glue.maxWorkers` 20, so the log job got 20
+  workers and the ingest, profile and checks got more workers too. The dev
+  Data jobs limit went from 20 to 60 USD for the proof, by the owner's
+  ruling.
+
+| Run | Matched before mining | Lines mined | Mining (s) | Log job workers | Log job (s) | Log job DPU-s | Run (min) | Glue actual (USD) | Rows after |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 0 (0.0000%) | 999,970 | 5.068 | 4 Flex | 3,169 | 12,371 | 96 | 1.53 | 111,756,290 |
+| 2 | 111,755,630 (99.9994%) | 660 | 0.008 | 20 Flex | 794 | 14,503 | 40 | 1.73 | 223,512,580 |
+| 3 | 111,756,290 (100.0000%) | 0 | 0.000 | 20 Flex | 820 | 15,083 | 38 | 1.82 | 335,268,870 |
+| 4 | 111,756,290 (100.0000%) | 0 | 0.000 | 20 Flex | 896 | 15,624 | 47 | 2.29 | 447,025,160 |
+| 5 | 111,756,290 (100.0000%) | 0 | 0.000 | 20 Flex | 798 | 14,066 | 48 | 2.38 | 558,781,450 |
+| 6 | 111,756,290 (100.0000%) | 0 | 0.000 | 20 Flex | 778 | 13,918 | 49 | 2.55 | 670,537,740 |
+| 7 | 111,756,290 (100.0000%) | 0 | 0.000 | 20 Flex | 842 | 15,298 | 52 | 2.79 | 782,294,030 |
+| 8 | 111,756,290 (100.0000%) | 0 | 0.000 | 20 Flex | 848 | 15,123 | 59 | 2.83 | 894,050,320 |
+| 9 | 111,756,290 (100.0000%) | 0 | 0.000 | 20 Flex | 795 | 14,158 | 53 | 2.36 | 1,005,806,610 |
+
+Every run read 120 new files: 111,756,290 lines and 15,779,829,060 bytes.
+"Glue actual" is the settled cost on the version item for the log job,
+second pass, unpack, copy, ingest, profile and checks; the anomaly steps of
+runs 2 to 9 settled after it was read and are left out (about 0.05 USD each,
+estimate). The dev ledger holds the full spend.
+
+- **Ids:** run 1 left 660 lines (0.0006%) as `other`. Run 2 matched all but
+  those 660 before mining, mined them in 0.008 s and added 7 event types.
+  From run 3 on nothing was mined. The table holds 46 template ids: 38 from
+  run 1, `other` and the 7 from run 2. Runs 2 to 9 each use the same 45.
+- **Time:** the log job ran 778 to 896 s on 20 Flex workers. The run time
+  grew from 38 to 59 minutes, because the profile, checks and anomaly steps
+  read the whole table, which grows by 112 million rows a run. Step
+  Functions saw the end of a Glue run up to about 5 minutes late.
+- **Cost:** in runs 2 to 9 the log job took 13,918 to 15,624 DPU-seconds a
+  run in Flex at 0.29 USD per DPU hour, 1.12 to 1.26 USD; run 1 on 4 workers
+  took 12,371 (1.00 USD). Ingest took 2,140 to 2,504 DPU-seconds a run. The
+  checks grew from 437 to 4,310 and the profile from 571 to 2,702.
+
 ## Grouping accuracy (milestone 39c2)
 
 - **CI fixture:** `jobs/tests/logmine/fixtures/` holds 630 labelled lines

@@ -61,23 +61,23 @@ Risks that could double a part:
 
 ## Part 39c2: Accuracy, telco pack and the billion-line proof (4-6.5 days)
 
-- [ ] 1. Grouping accuracy (0.5-1 day)
-  - [ ] 1.1 Read the published Drain scores from the paper; record them in `docs/12-real-data.md`
-  - [ ] 1.2 Repo-owned labelled fixture, 600 or more lines; CI accuracy at 0.95 or more
-  - [ ] 1.3 `make log-bench`: download at run time, commit nothing, print scores
+- [x] 1. Grouping accuracy (0.5-1 day)
+  - [x] 1.1 Read the published Drain scores from the paper; record them in `docs/12-real-data.md`
+  - [x] 1.2 Repo-owned labelled fixture, 600 or more lines; CI accuracy at 0.95 or more
+  - [x] 1.3 `make log-bench`: download at run time, commit nothing, print scores
   - _Requirements: 7.1-7.3_
 
 - [ ] 2. Billion-line proof (2-3 days)
-  - [ ] 2.1 `logs_repeat.py` on dev: 90 shifted copies in 9 batches into the proof bucket, parts of about 128 MB uncompressed
+  - [x] 2.1 `logs_repeat.py` on dev: 90 shifted copies in 9 batches into the proof bucket, parts of about 128 MB uncompressed
   - [ ] 2.2 9 runs, one batch each; stable ids; all runs in version 1, about 1 billion rows; a rerun of one run; per-run numbers; delete the proof data after
   - _Requirements: 9.1-9.5_
 
 - [ ] 3. Telco pack (1-1.5 days)
-  - [ ] 3.1 `packs/telco/pack.yaml`; unknown kinds read as `other`
-  - [ ] 3.2 Dated telco fixture with syslog network events
+  - [x] 3.1 `packs/telco/pack.yaml`; unknown kinds read as `other`
+  - [x] 3.2 Dated telco fixture with syslog network events
   - [ ] 3.3 Churn on subscribers through the 39b entity path; network complaint; IBM churn refused
   - _Requirements: 8.1-8.4_
 
-- [ ] 4. Docs (0.5-1 day)
-  - [ ] 4.1 Docs 02, 05, 08, 12, 15, README; sources pinned with attribution; `make check` green
+- [x] 4. Docs (0.5-1 day)
+  - [x] 4.1 Docs 02, 05, 08, 12, 15, README; sources pinned with attribution; `make check` green
   - _Requirements: 10.2, 10.3_

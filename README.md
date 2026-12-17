@@ -41,7 +41,7 @@ services/cmd    api                     REST API Lambda
 
 jobs/src/ceap_jobs  ingest         file to Iceberg tables
                     profile        column profiles
-                    logmine        log lines to event types (drain3)
+                    logmine        log lines to event types (drain3), accuracy, the proof repeat
                     personal       personal values split and hashed
                     checks         built-in data checks, findings
                     anomaly        unusual rows scan
@@ -225,6 +225,15 @@ rows, against 1.1% over all 5,000 rows), shows what the
 data can answer (fraud: can learn, through the Fraud check app; dormant
 accounts: cannot test fairly, because each account has 1 transaction) and
 hides the product pages. See [company data](docs/15-company-data.md).
+
+**Log files at scale.** Name an S3 prefix or a URL of log files, and each
+run reads only the new files, groups their lines into event types and adds
+the rows to one dataset. On dev, 9 runs of HDFS v1 repeated with shifted
+dates added 1,005,806,610 rows. Run 1 learned 38 event types, run 2 added 7
+from the 660 lines run 1 left unmatched, and runs 3 to 9 matched every line
+before mining and kept each id. The telco pack reads
+subscribers, cells and network events, and refuses churn on a table that
+says who left but never when. See [real data](docs/12-real-data.md).
 
 **How CEAP read your data.** Each family has a Pipeline page: the eight
 steps of loop 1, from problem framing to a decision policy, and the five of
