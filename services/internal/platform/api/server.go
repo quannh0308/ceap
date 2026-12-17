@@ -357,7 +357,8 @@ func convertDataset(d dataset.Dataset) gen.Dataset {
 	}
 	if len(d.Costs) > 0 {
 		costs := make([]gen.StepCost, 0, len(d.Costs))
-		for _, c := range d.Costs {
+		for i := range d.Costs {
+			c := &d.Costs[i]
 			step := gen.StepCost{Step: c.Step, EstimateUsd: c.Estimate}
 			if c.HasActual {
 				step.ActualUsd = &c.Actual

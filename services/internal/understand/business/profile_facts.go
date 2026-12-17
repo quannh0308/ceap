@@ -178,7 +178,7 @@ func separate(text string) string {
 
 // comparedPercents writes two shares with as many decimals as it takes them to differ, at most 3.
 // A share above 0 never shows as 0: past 3 decimals it reads "under 0.001%".
-func comparedPercents(a, b float64) (string, string) {
+func comparedPercents(a, b float64) (first, second string) {
 	for digits := 1; digits <= 3; digits++ {
 		x, y := sharePlaces(a, digits), sharePlaces(b, digits)
 		if x != y && !hidesShare(a, x) && !hidesShare(b, y) {
