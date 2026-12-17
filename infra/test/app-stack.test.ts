@@ -130,10 +130,11 @@ describe('the control stack', () => {
   });
 });
 
-test('the repository ships slack-ask, github-route, csv-url-connector and rag-enrich as Lambda apps', () => {
+test('the repository ships slack-ask, github-route, csv-url-connector, log-connector and rag-enrich as Lambda apps', () => {
   expect(listLambdaApps()).toEqual([
     { id: 'csv-url-connector', hosts: ['raw.githubusercontent.com'], connector: true },
     { id: 'github-route', hosts: ['api.github.com'], connector: false },
+    { id: 'log-connector', hosts: [], connector: true },
     {
       id: 'rag-enrich', hosts: [], connector: true, vectors: true,
       models: ['amazon.titan-embed-text-v2:0', 'amazon.nova-lite-v1:0'],

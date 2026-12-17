@@ -6,6 +6,8 @@ import { DEFAULT_BEDROCK_MODEL_ID, DEFAULT_BUDGET_USD, DEFAULT_GLUE, loadStageCo
 
 const base = { account: '123456789012', region: 'eu-west-1', alarmEmail: 'ops@example.com' };
 
+const LOGS = { overlapMinutes: 30, archiveMaxBytes: 1_000_000, linesPerWorkerSecond: 40_000 };
+
 describe('validateStage', () => {
   test.each(['dev', 'd1', 'abcdefg1'])('accepts %s', (stage) => {
     expect(validateStage(stage)).toBe(stage);
@@ -25,18 +27,18 @@ describe('parseStageConfig', () => {
     expect(config.anomalyRowCap).toBe(10_000_000);
     expect(config.run).toEqual({ maxBatchConcurrency: 10, batchSize: 500 });
     expect([config.glue, config.ingest]).toEqual([DEFAULT_GLUE, { maxHours: 12 }]);
+    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 }, logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 20_000 }, limits: { dataJobsUsd: 20 }, athena: { heavyCutoffBytes: 200 * 1024 ** 3 }, upload: { maxBytes: 2 ** 40 }, openBuckets: [], sourceAccounts: [] }));
   });
 
   test('reads every field', () => {
     const model = 'anthropic.claude-3-5-haiku-20241022-v1:0';
     const run = { maxBatchConcurrency: 4, batchSize: 100 };
     const [glue, ingest] = [{ maxWorkers: 20, rowsPerWorker: 1_000_000, parquetRowsPerWorkerSecond: 130_000, csvRowsPerWorkerSecond: 5_000, tableRowsPerWorkerSecond: 60_000, targetHours: 1 }, { maxHours: 6 }];
-    const imports = { maxObjects: 50, copyConcurrency: 2 };
+    const imports = { maxObjects: 50, copyConcurrency: 2, maxObjectsLogs: 1000 };
     const openBuckets = [{ bucket: 'noaa-ghcn-pds', region: 'us-east-1' }];
     const sourceAccounts = ['111122223333'];
-    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5, run, glue, ingest, imports, openBuckets, sourceAccounts, limits: { dataJobsUsd: 30 }, athena: { heavyCutoffBytes: 50_000_000 }, upload: { maxBytes: 2 ** 41 } });
-    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5, run, glue, ingest, imports, openBuckets, sourceAccounts, limits: { dataJobsUsd: 30 }, athena: { heavyCutoffBytes: 50_000_000 }, upload: { maxBytes: 2 ** 41 } });
-    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8 }, limits: { dataJobsUsd: 20 }, athena: { heavyCutoffBytes: 200 * 1024 ** 3 }, upload: { maxBytes: 2 ** 40 }, openBuckets: [], sourceAccounts: [] }));
+    const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5, run, glue, ingest, imports, logs: LOGS, openBuckets, sourceAccounts, limits: { dataJobsUsd: 30 }, athena: { heavyCutoffBytes: 50_000_000 }, upload: { maxBytes: 2 ** 41 } });
+    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5, run, glue, ingest, imports, logs: LOGS, openBuckets, sourceAccounts, limits: { dataJobsUsd: 30 }, athena: { heavyCutoffBytes: 50_000_000 }, upload: { maxBytes: 2 ** 41 } });
   });
 
   test.each([
@@ -91,4 +93,8 @@ test.each([
   ['upload.maxBytes', { ...base, upload: { maxBytes: 2 ** 46 } }],
 ])('rejects a bad %s', (key, raw) => {
   expect(() => parseStageConfig('dev', raw)).toThrow(key);
+});
+
+test('parseStageConfig rejects a bad logs setting', () => {
+  expect(() => parseStageConfig('dev', { ...base, logs: { overlapMinutes: 0 } })).toThrow('logs.overlapMinutes');
 });

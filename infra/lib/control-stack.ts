@@ -28,6 +28,7 @@ import { GateFunction } from './gate-state';
 import { HeavyQuery } from './heavy-query';
 import { UploadProof } from './upload-proof';
 import { brainJobName, busName, checksJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
+import { grantLogRuns } from './logs-workflow';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
 import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
@@ -297,6 +298,7 @@ export class ControlStack extends Stack {
 
   private grantWorkerQueries(props: ControlStackProps): void {
     const worker = this.work.worker;
+    grantLogRuns(worker, props.config, this.table);
     worker.addEnvironment('CEAP_ATHENA_WORKGROUP', props.workgroup);
     worker.addEnvironment('CEAP_TABLE_CATALOG', props.tableCatalog);
     buildQueryStatements({ ...props, table: this.table }).forEach((st) => worker.addToRolePolicy(st));

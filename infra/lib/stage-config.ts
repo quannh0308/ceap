@@ -21,7 +21,8 @@ export interface StageConfig {
   run: { maxBatchConcurrency: number; batchSize: number };
   glue: GlueConfig;
   ingest: { maxHours: number };
-  imports: { maxObjects: number; copyConcurrency: number };
+  imports: { maxObjects: number; copyConcurrency: number; maxObjectsLogs: number };
+  logs: LogsConfig;
   limits: { dataJobsUsd: number };
   athena: { heavyCutoffBytes: number };
   upload: { maxBytes: number };
@@ -39,6 +40,13 @@ export interface GlueConfig {
   targetHours: number;
 }
 
+/** LogsConfig bounds the log runs: the overlap a late file may arrive in, the archive cap and the job rate in lines. */
+export interface LogsConfig {
+  overlapMinutes: number;
+  archiveMaxBytes: number;
+  linesPerWorkerSecond: number;
+}
+
 export interface OpenBucket {
   bucket: string;
   region: string;
@@ -54,7 +62,8 @@ export const DEFAULT_GLUE: GlueConfig = {
   targetHours: 2,
 };
 export const DEFAULT_INGEST_MAX_HOURS = 12;
-export const DEFAULT_IMPORTS = { maxObjects: 100_000, copyConcurrency: 8 };
+export const DEFAULT_IMPORTS = { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 };
+export const DEFAULT_LOGS: LogsConfig = { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 20_000 };
 const BUCKET_RULE = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const REGION_RULE = /^[a-z]{2}(-[a-z]+)+-\d$/;
 
@@ -163,6 +172,14 @@ function readRowCap(raw: Record<string, unknown>): number {
   return value;
 }
 
+function readLogs(raw: Record<string, unknown>): LogsConfig {
+  return {
+    overlapMinutes: readCount(raw, 'logs', 'overlapMinutes', DEFAULT_LOGS.overlapMinutes),
+    archiveMaxBytes: readCount(raw, 'logs', 'archiveMaxBytes', DEFAULT_LOGS.archiveMaxBytes),
+    linesPerWorkerSecond: readCount(raw, 'logs', 'linesPerWorkerSecond', DEFAULT_LOGS.linesPerWorkerSecond),
+  };
+}
+
 export function parseStageConfig(stage: string, raw: Record<string, unknown>): StageConfig {
   return {
     stage: validateStage(stage),
@@ -190,7 +207,9 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
     imports: {
       maxObjects: readCount(raw, 'imports', 'maxObjects', DEFAULT_IMPORTS.maxObjects),
       copyConcurrency: readCount(raw, 'imports', 'copyConcurrency', DEFAULT_IMPORTS.copyConcurrency),
+      maxObjectsLogs: readCount(raw, 'imports', 'maxObjectsLogs', DEFAULT_IMPORTS.maxObjectsLogs),
     },
+    logs: readLogs(raw),
     limits: { dataJobsUsd: readDataJobsUsd(raw, readBudget(raw)) },
     athena: { heavyCutoffBytes: readHeavyCutoff(raw) },
     upload: { maxBytes: readUploadMax(raw) },

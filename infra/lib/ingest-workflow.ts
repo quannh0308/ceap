@@ -13,6 +13,7 @@ import { UNIT_ARG, readOwnerUnit } from './owner-unit';
 import { anomalyJobName } from './anomaly-job';
 import { ChecksWorkflow, recordChecksSkipped } from './checks-workflow';
 import { ImportWorkflow } from './import-workflow';
+import { LogsWorkflow, buildCopierLogStatements, logsEnvironment } from './logs-workflow';
 import { NAMESPACE } from './data-stack';
 import { SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName, verifyName } from './ingest-jobs';
 import { grantGlueRuns, sizedRun, tableMinutes, tableWorkers } from './glue-run';
@@ -44,6 +45,8 @@ export const GLUE_BUSY_RETRY: sfn.RetryProps = {
   maxDelay: Duration.minutes(5),
   jitterStrategy: sfn.JitterType.FULL,
 };
+export const LOG_PARAM_COLUMNS = 'param_1,param_2,param_3,param_4,param_5,param_6,param_7,param_8,param_types';
+const NO_RUN = { run: 'none', skipDetect: 'none' };
 export const SCHEMA_FAILURE_REASON = "{% 'the schema proposal failed: ' & $states.input.Error %}";
 
 export interface IngestWorkflowProps {
@@ -68,6 +71,7 @@ export class IngestWorkflow extends Construct {
   readonly rule: events.Rule;
   readonly checks: ChecksWorkflow;
   readonly imports: ImportWorkflow;
+  readonly logs: LogsWorkflow;
 
   constructor(scope: Construct, id: string, props: IngestWorkflowProps) {
     super(scope, id);
@@ -103,6 +107,9 @@ export class IngestWorkflow extends Construct {
     });
     this.checks = new ChecksWorkflow(this, 'Checks', props);
     this.imports = new ImportWorkflow(this, 'Import', props);
+    this.logs = new LogsWorkflow(this, 'LogRuns', { ...props, copier: this.imports.copier });
+    Object.entries(logsEnvironment(config, props)).forEach(([k, v]) => this.imports.copier.addEnvironment(k, v));
+    buildCopierLogStatements(config).forEach((st) => this.imports.copier.addToRolePolicy(st));
   }
 
   private buildDefinition(props: IngestWorkflowProps): sfn.IChainable {
@@ -121,6 +128,7 @@ export class IngestWorkflow extends Construct {
     propose.next(checks);
     const owner = readOwnerUnit(this, 'ReadOwnerUnit', props.table.tableName, props.table.tableArn, "'DATASET#' & $id");
     const pick = sfn.Choice.jsonata(this, 'PickInput')
+      .when(sfn.Condition.jsonata('{% $exists($states.input.logs) %}'), this.parseLogs().next(owner))
       .when(sfn.Condition.jsonata('{% $exists($states.input.import) %}'), this.parseImport().next(owner))
       .otherwise(this.parseUpload().next(owner));
     const sized = catchInto(this.gateJob(props, 'Ingest', props.ingestJobName, 'ingest', '$size.ingest.workers', '$size.ingestMinutes'));
@@ -273,6 +281,21 @@ export class IngestWorkflow extends Construct {
     return propose.addCatch(record, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
   }
 
+  // parseLogs reads one log run: its event rows add run r to version 1, and ingest skips personal detection on the
+  // typed parameters, which the log job already hashed.
+  private parseLogs(): sfn.Pass {
+    return sfn.Pass.jsonata(this, 'ParseLogs', {
+      assign: {
+        id: '{% $states.input.logs.id %}',
+        version: '{% $number($states.input.logs.version) %}',
+        sourceUri: '{% $states.input.logs.sourceUri %}',
+        manifestUri: '{% $states.input.logs.manifestUri %}',
+        run: '{% $string($states.input.logs.run) %}',
+        skipDetect: LOG_PARAM_COLUMNS,
+      },
+    });
+  }
+
   private parseImport(): sfn.Pass {
     return sfn.Pass.jsonata(this, 'ParseImport', {
       assign: {
@@ -280,6 +303,7 @@ export class IngestWorkflow extends Construct {
         version: '{% $number($states.input.import.version) %}',
         sourceUri: '{% $states.input.import.sourceUri %}',
         manifestUri: "{% $replace($states.input.import.sourceUri, /data\\/$/, '_manifest.json') %}",
+        ...NO_RUN,
       },
     });
   }
@@ -292,6 +316,7 @@ export class IngestWorkflow extends Construct {
         version: `{% $number($split(${key}, '/')[2]) %}`,
         sourceUri: `{% 's3://' & $states.input.detail.bucket.name & '/' & ${key} %}`,
         manifestUri: 'none',
+        ...NO_RUN,
       },
     });
   }
@@ -339,6 +364,8 @@ export class IngestWorkflow extends Construct {
       '--source_uri': '{% $sourceUri %}',
       '--format': '{% $format %}',
       '--unit': UNIT_ARG,
+      '--run': '{% $run %}',
+      '--skip_detect': '{% $skipDetect %}',
       ...extra,
     } });
     run.addRetry(GLUE_BUSY_RETRY);

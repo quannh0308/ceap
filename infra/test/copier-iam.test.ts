@@ -59,10 +59,14 @@ test('the copier uses the stage key only for the landing bucket', () => {
   expect(decrypt?.Condition).toEqual({ StringLike: { 'kms:ViaService': 's3.*.amazonaws.com' } });
 });
 
-test('the copier has no rights on tables, the personal bucket, the state table or secrets', () => {
+test('the copier has no rights on tables, the personal bucket or secrets, and reads only the log ledger of the state table', () => {
   const all = statements.flatMap(actions);
-  for (const banned of ['s3tables:', 'dynamodb:', 'secretsmanager:', 'glue:', 'athena:']) {
+  for (const banned of ['s3tables:', 'secretsmanager:', 'glue:', 'athena:']) {
     expect(all.filter((a) => a.startsWith(banned))).toEqual([]);
   }
+  const state = statements.filter((s) => actions(s).some((a) => a.startsWith('dynamodb:')));
+  expect(state).toHaveLength(1);
+  expect(actions(state[0]).sort()).toEqual(['dynamodb:GetItem', 'dynamodb:Query']);
+  expect(state[0].Condition).toEqual({ 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['LOGBM#*', 'LOGFILE#*'] } });
   expect(text(statements)).not.toContain('personal');
 });

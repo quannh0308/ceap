@@ -16,6 +16,10 @@ export const GLUE_TIMEOUT_MINUTES = 30;
 export const GAPS_TIMEOUT_MINUTES = 25;
 export const BRAIN_TIMEOUT_MINUTES = 40;
 export const BRAIN_MODULES = 'xgboost==2.1.3';
+export const LOG_MODULES = 'drain3==0.9.11';
+export const LOGWORK_PREFIX = 'logwork/';
+export const LOGSTATE_PREFIX = 'logstate/';
+export const LOGS_TIMEOUT_MINUTES = 120;
 export const MONITOR_TIMEOUT_MINUTES = 30;
 export const UPLOADS_PREFIX = 'uploads/';
 export const IMPORTS_PREFIX = 'imports/';
@@ -60,6 +64,7 @@ export class IngestJobs extends Construct {
   readonly checksJobName: string;
   readonly brainJobName: string;
   readonly monitorJobName: string;
+  readonly logsJobName: string;
   readonly securityConfiguration: string;
 
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
@@ -68,6 +73,7 @@ export class IngestJobs extends Construct {
     this.role = this.createRole(props, 'Role', `ceap-${config.stage}-glue-${config.region}`, []);
     this.ingestRole = this.createRole(props, 'IngestRole', ingestRoleName(config), props.personal.statements);
     allowVerify(this.ingestRole, config);
+    allowLogs(this.ingestRole, props);
     const security = (this.securityConfiguration = this.createSecurityConfiguration(props));
     const library = new assets.Asset(this, 'Library', { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'] });
     [this.role, this.ingestRole].forEach((role) => library.grantRead(role));
@@ -81,6 +87,8 @@ export class IngestJobs extends Construct {
     };
     this.ingestJobName = this.createJob(config, 'ingest', { ...args, ...props.personal.args }, security, GLUE_TIMEOUT_MINUTES, this.ingestRole).ref;
     this.profileJobName = this.createJob(config, 'profile', args, security).ref;
+    const logArgs = { ...args, ...props.personal.args, '--additional-python-modules': LOG_MODULES };
+    this.logsJobName = this.createJob(config, 'logs', logArgs, security, LOGS_TIMEOUT_MINUTES, this.ingestRole).ref;
     this.probeRole = this.createProbeJob(props, args, security, library);
     const gapsArgs = { ...args, '--state_table': stateTableName(config), '--bus_name': busName(config), '--additional-python-modules': PROGRAM_MODULES };
     this.gapsJobName = this.createJob(config, 'gaps', gapsArgs, security, GAPS_TIMEOUT_MINUTES).ref;
@@ -229,6 +237,33 @@ function allowVerify(role: iam.Role, config: StageConfig): void {
   const logs = `arn:aws:logs:${config.region}:${config.account}:log-group:/aws/lambda/${verifyName(config)}:*`;
   role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:CreateLogStream', 'logs:PutLogEvents'], resources: [logs] }));
   role.addToPolicy(new iam.PolicyStatement({ actions: ['xray:PutTraceSegments', 'xray:PutTelemetryRecords'], resources: ['*'] }));
+}
+
+export function logworkName(config: StageConfig): string {
+  return `ceap-${config.stage}-logwork`;
+}
+
+export function logsJobName(config: StageConfig): string {
+  return `ceap-${config.stage}-logs`;
+}
+
+/** allowLogs lets the ingest role, the only reader of raw lines, run the log job and the unpack and commit steps. */
+function allowLogs(role: iam.Role, props: IngestJobsProps): void {
+  const { config, landing } = props;
+  role.addToPolicy(new iam.PolicyStatement({
+    actions: ['s3:GetObject', 's3:PutObject', 's3:DeleteObject'],
+    resources: [landing.arnForObjects(`${LOGWORK_PREFIX}*`), landing.arnForObjects(`${LOGSTATE_PREFIX}*`)],
+  }));
+  role.addToPolicy(new iam.PolicyStatement({
+    actions: ['s3:ListBucket'], resources: [landing.bucketArn], conditions: { StringLike: { 's3:prefix': [`${LOGWORK_PREFIX}*`, `${LOGSTATE_PREFIX}*`] } },
+  }));
+  const table = `arn:aws:dynamodb:${config.region}:${config.account}:table/${stateTableName(config)}`;
+  role.addToPolicy(new iam.PolicyStatement({
+    actions: ['dynamodb:GetItem', 'dynamodb:Query', 'dynamodb:UpdateItem', 'dynamodb:BatchWriteItem'],
+    resources: [table], conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['LOGBM#*', 'LOGFILE#*', 'LOGTPL#*'] } },
+  }));
+  const logs = `arn:aws:logs:${config.region}:${config.account}:log-group:/aws/lambda/${logworkName(config)}:*`;
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:CreateLogStream', 'logs:PutLogEvents'], resources: [logs] }));
 }
 
 export function probeRoleName(config: StageConfig): string {
