@@ -9,7 +9,7 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { ROOT_UNIT, UNIT_ARG } from './owner-unit';
-import { GAPS_TIMEOUT_MINUTES } from './ingest-jobs';
+import { grantGlueRuns, sizedRun, tableMinutes } from './glue-run';
 import { StageConfig } from './stage-config';
 import { gateState, gatedArgs } from './gate-state';
 
@@ -81,11 +81,12 @@ export class RunWorkflow extends Construct {
       stateMachineName: `ceap-${config.stage}-run`,
       queryLanguage: sfn.QueryLanguage.JSONATA,
       definitionBody: sfn.DefinitionBody.fromChainable(this.buildDefinition(props)),
-      timeout: Duration.seconds(RUN_TIMEOUT_SECONDS),
+      timeout: Duration.hours(Math.max(config.ingest.maxHours, RUN_TIMEOUT_SECONDS / 3600)),
       tracingEnabled: true,
       logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
     });
     props.key.grantEncryptDecrypt(this.stateMachine);
+    grantGlueRuns(this.stateMachine.role, config, [props.gapsJobName]);
     Validations.of(this.stateMachine.node.findChild('DistributedMapPolicy')).acknowledge({
       id: 'AwsSolutions-IAM5', reason: 'The distributed map starts and stops child executions of this state machine only.',
     });
@@ -97,8 +98,8 @@ export class RunWorkflow extends Construct {
 
   private buildDefinition(props: RunWorkflowProps): sfn.IChainable {
     const failed = this.recordFailure(props);
-    const catchInto = (task: sfn.TaskStateBase): sfn.TaskStateBase =>
-      task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    const catchInto = <T extends sfn.TaskStateBase | sfn.CustomState>(task: T): T =>
+      task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' }) as T;
     const complete = catchInto(this.updateRun(props, 'Complete', 'succeeded'));
     const done = new sfn.Succeed(this, 'Done');
     const refresh = this.refreshHome(props, done);
@@ -122,7 +123,7 @@ export class RunWorkflow extends Construct {
       .when(sfn.Condition.jsonata("{% $mode = 'live' %}"), arbitrate)
       .otherwise(unknownMode);
     return this.readRun()
-      .next(catchInto(gateState(this, 'Gaps', props.gate, { step: 'gaps', job: props.gapsJobName, workers: glueWorkersExpression(props.config), timeoutMinutes: GAPS_TIMEOUT_MINUTES, record: RUN_RECORD })))
+      .next(catchInto(gateState(this, 'Gaps', props.gate, { step: 'gaps', job: props.gapsJobName, workers: glueWorkersExpression(props.config), timeoutMinutes: `{% ${tableMinutes(props.config, '$datasetRows')} %}`, record: RUN_RECORD })))
       .next(catchInto(this.runGapJob(props)))
       .next(catchInto(this.invokeChoose(props)))
       .next(byMode);
@@ -145,13 +146,13 @@ export class RunWorkflow extends Construct {
     });
   }
 
-  private runGapJob(props: RunWorkflowProps): tasks.GlueStartJobRun {
-    return tasks.GlueStartJobRun.jsonata(this, 'GapJob', {
-      glueJobName: props.gapsJobName,
-      integrationPattern: sfn.IntegrationPattern.RUN_JOB,
-      workerConfiguration: { workerTypeV2: tasks.WorkerTypeV2.G_1X, numberOfWorkers: glueWorkersExpression(props.config) as unknown as number },
-      taskTimeout: sfn.Timeout.duration(Duration.minutes(GAPS_TIMEOUT_MINUTES)),
-      arguments: sfn.TaskInput.fromObject({
+  private runGapJob(props: RunWorkflowProps): sfn.CustomState {
+    const workers = glueWorkersExpression(props.config).replace(/^\{% /, '').replace(/ %\}$/, '');
+    return sizedRun(this, 'GapJob', {
+      job: props.gapsJobName,
+      workers,
+      minutes: tableMinutes(props.config, '$datasetRows'),
+      args: {
         '--run_id': '{% $runId %}',
         '--program': '{% $programId %}',
         '--version': '{% $string($programVersion) %}',
@@ -161,7 +162,7 @@ export class RunWorkflow extends Construct {
         '--joins': '{% $string($joins) %}',
         '--unit': UNIT_ARG,
         ...gatedArgs('gaps', RUN_RECORD),
-      }),
+      },
       assign: {
         glue: '{% {"executionTime": $states.result.ExecutionTime, "workers": $states.result.NumberOfWorkers, "dpuSeconds": $states.result.DPUSeconds} %}',
       },

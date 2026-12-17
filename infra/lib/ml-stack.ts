@@ -7,6 +7,7 @@ import { Construct } from 'constructs';
 import { MlSchedules } from './ml-schedules';
 import { StageConfig } from './stage-config';
 import { buildTrainStates } from './train-states';
+import { grantGlueRuns } from './glue-run';
 
 export const TRAIN_TIMEOUT_SECONDS = 3 * 3600;
 
@@ -54,6 +55,7 @@ export class MlStack extends Stack {
       logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
     });
     this.grantWorkflow(props);
+    grantGlueRuns(this.stateMachine.role, config, [props.featuresJobName, props.trainJobName]);
     new MlSchedules(this, 'Schedules', { config, stateMachine: this.stateMachine, scoreJobName: props.scoreJobName, programs: props.programs });
   }
 

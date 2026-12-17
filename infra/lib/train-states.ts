@@ -1,10 +1,10 @@
-import { Duration } from 'aws-cdk-lib';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { UNIT_ARG, readOwnerUnit } from './owner-unit';
-import { GLUE_WORKERS, busName, stateTableName } from './ingest-jobs';
+import { busName, stateTableName } from './ingest-jobs';
+import { sizedRun, tableMinutes, tableWorkers } from './glue-run';
 import { gateArn, gateState, gatedArgs } from './gate-state';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import type { MlStackProps } from './ml-stack';
@@ -35,7 +35,7 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
     },
   });
   const champion = readChampion(scope, props);
-  const train = gatedGlue(scope, props, 'Train', props.trainJobName, {
+  const train = gatedGlue(scope, props, 'Train', props.trainJobName, '$manifest.rows', {
     '--prefix': '{% $prefix %}', '--k': '{% $string($spec.budgetPerDay) %}', '--min_gain_at_budget': '{% $string($spec.minGainAtBudget) %}',
     '--model_key': `{% ${modelKey('booster.json')} %}`, '--trees_key': `{% ${modelKey('trees.json')} %}`,
     '--hyperparameters': `{% $string(${HYPER_EXPR}) %}`, '--unit': UNIT_ARG,
@@ -49,6 +49,7 @@ export function buildTrainStates(scope: Construct, props: TrainStateProps): sfn.
   champion
     .next(readOwnerUnit(scope, 'ReadOwnerUnit', stateTableName(props.config), tableArn(props), "'PROGRAM#' & $spec.program"))
     .next(nextVersion(scope, props))
+    .next(readDatasetRows(scope, props))
     .next(own)
     .next(features)
     .next(readManifest(scope, props))
@@ -71,7 +72,7 @@ function readChampion(scope: Construct, props: TrainStateProps): tasks.CallAwsSe
 }
 
 function ownThenFeatures(scope: Construct, props: TrainStateProps): { own: tasks.CallAwsService; features: sfn.Chain } {
-  const features = gatedGlue(scope, props, 'Features', props.featuresJobName, {
+  const features = gatedGlue(scope, props, 'Features', props.featuresJobName, '$datasetRows', {
     '--program': '{% $spec.program %}', '--dataset': '{% $spec.dataset %}', '--features_sql': '{% $spec.featuresSql %}', '--label': '{% $spec.label %}',
     '--run_day': '{% $day %}', '--unit': UNIT_ARG,
   });
@@ -108,21 +109,32 @@ function nextVersion(scope: Construct, props: TrainStateProps): tasks.CallAwsSer
   });
 }
 
-const TRAIN_GLUE_MINUTES = 30;
+// readDatasetRows reads the rows of the dataset's newest version, so the features run is sized like every job that reads a dataset.
+function readDatasetRows(scope: Construct, props: TrainStateProps): tasks.CallAwsService {
+  return tasks.CallAwsService.jsonata(scope, 'ReadDatasetRows', {
+    service: 'dynamodb',
+    action: 'query',
+    parameters: {
+      TableName: stateTableName(props.config),
+      KeyConditionExpression: 'pk = :pk AND begins_with(sk, :v)',
+      ExpressionAttributeValues: { ':pk': { S: "{% 'DATASET#' & $spec.dataset %}" }, ':v': { S: 'VERSION#' } },
+      ScanIndexForward: false,
+      Limit: 1,
+    },
+    iamResources: [tableArn(props)],
+    iamAction: 'dynamodb:Query',
+    assign: { datasetRows: '{% $exists($states.result.Items[0].rowCount) ? $number($states.result.Items[0].rowCount.N) : 0 %}' },
+  });
+}
 
-// gatedGlue reserves the run's largest cost on the program's unit, then runs the job with that reservation.
-function gatedGlue(scope: Construct, props: TrainStateProps, id: string, jobName: string, args: Record<string, string>, assign?: Record<string, string>): sfn.Chain {
+// gatedGlue reserves the run's largest cost on the program's unit, then runs the job sized from the rows it reads.
+function gatedGlue(scope: Construct, props: TrainStateProps, id: string, jobName: string, rows: string, args: Record<string, string>, assign?: Record<string, string>): sfn.Chain {
   const gate = lambda.Function.fromFunctionArn(scope, `${id}GateFunction`, gateArn(props.config));
   const step = id.toLowerCase();
-  const job = tasks.GlueStartJobRun.jsonata(scope, id, {
-    glueJobName: jobName,
-    integrationPattern: sfn.IntegrationPattern.RUN_JOB,
-    workerConfiguration: { workerTypeV2: tasks.WorkerTypeV2.G_1X, numberOfWorkers: GLUE_WORKERS },
-    taskTimeout: sfn.Timeout.duration(Duration.minutes(TRAIN_GLUE_MINUTES)),
-    arguments: sfn.TaskInput.fromObject({ ...args, ...gatedArgs(step) }),
-    assign,
-  });
-  return sfn.Chain.start(gateState(scope, id, gate, { step, job: jobName, workers: GLUE_WORKERS, timeoutMinutes: TRAIN_GLUE_MINUTES })).next(job);
+  const rowsOrZero = `($exists(${rows}) ? ${rows} : 0)`;
+  const [workers, minutes] = [tableWorkers(props.config, rowsOrZero), tableMinutes(props.config, rowsOrZero)];
+  const job = sizedRun(scope, id, { job: jobName, workers, minutes, args: { ...args, ...gatedArgs(step) }, assign });
+  return sfn.Chain.start(gateState(scope, id, gate, { step, job: jobName, workers: `{% ${workers} %}`, timeoutMinutes: `{% ${minutes} %}` })).next(job);
 }
 
 function readMetrics(scope: Construct, props: TrainStateProps): tasks.CallAwsService {

@@ -2,6 +2,7 @@ import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import jsonata from 'jsonata';
 import { ERROR_CODE, ERROR_MESSAGE, FAILED_BATCHES, glueWorkersExpression } from '../lib/run-workflow';
+import { tableMinutes } from '../lib/glue-run';
 import { buildStacks, expectNagClean, newCheckedApp, testConfig } from './helpers';
 
 const control = Template.fromStack(buildStacks(new App()).control);
@@ -39,7 +40,7 @@ test('the run state machine is JSONata with a 3,600 second timeout, logs and tra
     TracingConfiguration: { Enabled: true },
     LoggingConfiguration: Match.objectLike({ Level: 'ALL' }),
   });
-  expect(definition.TimeoutSeconds).toBe(3600);
+  expect(definition.TimeoutSeconds).toBe(12 * 3600);
   expect(definition.QueryLanguage).toBe('JSONata');
 });
 
@@ -122,11 +123,12 @@ test('a failure sets failed, emits RunCompleted and ends in Fail', () => {
   expect(states.Complete.Arguments?.UpdateExpression).toBe('SET #s = :s, finishedAt = :t');
 });
 
-test('the task timeouts end before the run timeout so a slow run is recorded', () => {
-  expect(states.GapJob.Arguments?.Timeout).toBe(25);
+test('the task timeouts end before the run timeout so a slow run is recorded, up to a billion rows', async () => {
+  expect(states.GapJob.Arguments?.Timeout).toBe(`{% ${tableMinutes(testConfig, '$datasetRows')} %}`);
   const inner = states.Execute.ItemProcessor?.States.ExecuteBatch.TimeoutSeconds ?? 0;
   expect([states.Choose.TimeoutSeconds, states.Arbitrate.TimeoutSeconds, inner]).toEqual([240, 240, 240]);
-  const total = 25 * 60 + (states.Choose.TimeoutSeconds ?? 0) + (states.Arbitrate.TimeoutSeconds ?? 0) + inner;
+  const gapMinutes = await jsonata(tableMinutes(testConfig, '$rows')).evaluate({}, { rows: 1_000_000_000 }) as number;
+  const total = gapMinutes * 60 + 600 + (states.Choose.TimeoutSeconds ?? 0) + (states.Arbitrate.TimeoutSeconds ?? 0) + inner;
   expect(total).toBeLessThan(definition.TimeoutSeconds);
 });
 

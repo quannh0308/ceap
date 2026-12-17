@@ -14,6 +14,7 @@ export interface SizedRunProps {
   /** JSONata expression (without braces) for the run's Timeout in minutes. */
   minutes: string;
   args: Record<string, string>;
+  assign?: Record<string, string>;
 }
 
 /**
@@ -33,6 +34,7 @@ export function sizedRun(scope: Construct, id: string, props: SizedRunProps): sf
         Timeout: `{% ${props.minutes} %}`,
       },
       TimeoutSeconds: `{% ${props.minutes} * 60 + ${STATE_SLACK_SECONDS} %}`,
+      ...(props.assign ? { Assign: props.assign } : {}),
     },
   });
 }

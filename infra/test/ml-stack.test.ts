@@ -41,6 +41,13 @@ test('the workflow reads the champion, runs the features and train jobs and writ
   expect(definition).toContain('/trees.json');
 });
 
+test('the features job is sized from the newest dataset version and the train job from the feature rows', () => {
+  const definition = readDefinition();
+  expect(definition).toContain('\\"ReadDatasetRows\\"');
+  expect(definition).toContain('$ceil(($exists($datasetRows) ? $datasetRows : 0) /');
+  expect(definition).toContain('$ceil(($exists($manifest.rows) ? $manifest.rows : 0) /');
+});
+
 test('a training can run as of a given day, and defaults to the day it starts', () => {
   const definition = readDefinition();
   expect(definition).toContain('$exists($states.input.run_day) ? $states.input.run_day : $substring($states.context.Execution.StartTime, 0, 10)');
