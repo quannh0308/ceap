@@ -38,7 +38,7 @@ Ordered by which limit a growing customer hits first.
 | Email sends | SES sandbox, the default for a new account: 200 per day, 1 per second | asks by email stop early | production access and a sending rate limit per channel (milestone 19) |
 | Outside APIs (Slack, GitHub, Bedrock) | their quotas | 429s and bans | token buckets per channel (milestone 19) |
 | API throttle | 50 rps, burst 100 (MCP 10 rps, burst 20) | many agents or GUI users at once | raise per stage in config; per-caller usage plans |
-| Glue workers | 2 G.1X workers (`GLUE_WORKERS`) | a 10 million row run takes longer | workers from the dataset size, with a cap per stage |
+| Glue workers | sized from rows since milestone 43c: `clamp(ceil(rows / (rate x 2 h)), 2, glue.maxWorkers)`, with a Glue timeout of twice the estimate | a run above `ingest.maxHours` (12) is refused before it starts | raise `glue.maxWorkers`; the account allows 1,000 task DPUs |
 | Connector runs, off the API path since milestone 20 | a 10-minute app call on the worker Lambda, 2 reserved slots; the 1,067,371-row file reached READY 6 min 17 s after the run started on dev (10 s to fetch and upload) | a source that takes longer than 10 minutes to fetch, or more than 2 runs at once wait in the queue | a connector that uploads in parts, or a Step Functions run per connector run |
 | Athena | concurrent query quota per account | many readouts at once wait | readouts cached per window; 503 with Retry-After already in the API |
 | Lambda concurrency | account quota, shared by all functions; a new account starts at 10, and the k6 test hit it (24 throttles at 50 requests per second) | one busy function can starve others | ask for a quota of 1,000 before real traffic; then reserved concurrency for the API and the worker |
@@ -140,6 +140,37 @@ live run with Auto-fill. The run passed in 31 minutes
   the masked check blocked Auto-fill (accuracy 0 on 1,000 masked rows)
   and the live run executed no actions. The batch executor is proven by
   its property tests and the smaller runs, not by this run.
+
+### Big ingest, 2026-12-17 (milestone 43c.0)
+
+Seven TLC yellow months (2012-01 to 2012-07) came in as one URL source of 7
+files and one import, with no byte on the host. The verify Lambda counted
+99,435,446 rows from the Parquet footers, and the table holds exactly that.
+Times are Glue `ExecutionTime`, which includes about a minute of start-up;
+cost is DPU seconds at 0.44 USD per DPU-hour.
+
+| Step | Workers | Time | DPU-s | Cost | Detail |
+|---|---|---|---|---|---|
+| Copy (URL, 14 ranged parts) | Lambda | 25 s | | 0.0081 USD (estimate 0.0081) | 1,275,430,511 bytes |
+| Ingest, as sized by the workflow | 2 | 641 s | 1,283 | 0.16 USD (held 0.67) | 77,600 rows per worker-second; one schema group; year partitions (a month would hold 182 MB, under 256 MB); sample of 998,894 rows |
+| Ingest, distribution `none` | 10 | 337 s | 3,375 | 0.41 USD | 29,500 rows per worker-second; 7 files of 157-195 MB |
+| Ingest, distribution `hash` | 10 | 361 s | 3,619 | 0.44 USD | the same 7 files; 7% slower, so `none` stays the default for month and year partitions |
+| Profile (exact: the table is 1,215 MB) | 2 | 927 s | 1,855 | 0.23 USD | exact top values over all rows |
+| Checks | 2 | 153 s | 307 | 0.04 USD | |
+| Anomaly (on the sample) | 2 | 141 s | 283 | 0.03 USD | |
+| Whole flow, import to READY | | 40 min | | about 0.47 USD | |
+
+A CSV slice, NOAA GHCN `2023.csv` (1,376,382,647 bytes) by open S3 import:
+the sample of the first MB estimated 37,992,786 rows (0.8% under the
+38,294,489 in the table); the ingest ran 2,447 s on 2 workers, 7,825 rows
+per worker-second (0.60 USD). Its `DATE` column is a number, so the table
+has no time partition.
+
+Ten workers do not scale linearly on 100 million rows: about 100 s of each
+run (start-up, one schema read per file, the sample) does not shrink with
+workers. The stage defaults are the slower measured rates:
+`glue.parquetRowsPerWorkerSecond` 30,000 and `glue.csvRowsPerWorkerSecond`
+7,700.
 
 ### Game days
 

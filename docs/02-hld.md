@@ -180,6 +180,41 @@ The examples are invented, to show how the entities relate.
   the open uploads and marks the version `FAILED`.
 - **Lifecycle.** Landing copies under `imports/` expire after 7 days, and old
   versions after 1 day, so the versioned bucket keeps no bytes.
+- **Many URLs.** A URL source lists up to 1,000 https files (`urls`), for
+  example one TLC month each. They land under their own names in one version.
+
+### Big ingest and profiling (milestone 43c)
+
+- **Size first.** Before the ingest, the verify Lambda (it runs as the ingest
+  role, the one role that reads landed bytes) counts the rows: Parquet footer
+  row counts, or for CSV the bytes over the row size of the first MB of up to
+  10 files. The estimate gives the workers and a Glue `Timeout` of twice the
+  estimated hours, at least 30 minutes. The ingest and run machines stop at
+  `ingest.maxHours` (12); an estimate above it is refused with both numbers.
+- **Schema groups.** Ingest reads the import's `_manifest.json`. Files with
+  the same schema (Parquet footer or CSV header) are one group; each group's
+  names are normalised alone, so `Airport_fee` and `airport_fee` meet. The
+  widest type wins (int, bigint, double, else string); timestamps without a
+  zone stay `timestamp_ntz`. The groups go to
+  `ingest/<id>/<version>/schemas.json`.
+- **Partitions.** A new table is partitioned by `_dataset_version`, then by
+  the finest of day, month or year of a time column (one that parses for 99%
+  of sample rows) whose partitions hold 256 MB or more, judged between the 0.1
+  and 99.9 percentiles; else by `_ingest_day`. Tables from before 43 keep
+  their partitions and the exact profile.
+- **Sample table.** `ds_<id>__sample` holds `min(N, max(1M, min(N/100, 20M)))`
+  rows, at least 10,000 from each time partition, picked by a hash of the
+  dataset, the version and the row (file and row index for Parquet, all values
+  for CSV), with `_sample_weight`. Personal columns are found on it.
+- **Profile.** A version over 20 million rows and 1 GiB reads rows and nulls
+  from Iceberg metadata, distinct counts, min and max from one pass, and top
+  values and charts from the weighted sample; the Columns card says so, with
+  the sample size and error. Smaller versions keep the exact profile.
+- **Checks and anomaly.** On a big version the checks plan on the sample and
+  count every row; each count finding stores the SQL that counts it again
+  (`pinSql`). The anomaly scan reads the sample thinned to `anomalyRowCap`.
+  A step that fails or times out is listed in the version's `skipped` list,
+  and Data health never says the checks passed.
 
 ### Know your data
 

@@ -128,7 +128,8 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 | Store | Entity | Location and key |
 |---|---|---|
 | S3 landing bucket | raw upload | `landing/<dataset>/<upload-id>/<file>` |
-| Iceberg | Dataset rows | `ds_<dataset>`, partitioned by ingest day |
+| Iceberg | Dataset rows | `ds_<dataset>`, partitioned by version and a time grain (tables from before milestone 43: by ingest day) |
+| Iceberg | Sample of each version | `ds_<dataset>__sample`, with `_sample_weight` (milestone 43c) |
 | Iceberg | Column profile | `profiles` (dataset, version, column) |
 | DynamoDB `ceap-<stage>-state` | Dataset record, confirmed roles | `DATASET#<id>` / `VERSION#<n>` |
 | DynamoDB | Program, with its action options | `PROGRAM#<id>` / `VERSION#<n>` |

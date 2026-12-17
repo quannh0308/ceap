@@ -369,7 +369,12 @@ what it needs, the top three gaps with their exact counts (for example
 checks, never from the language model. **Data health** follows: the three
 findings with the most rows, each with its count, share, the check that
 found it (built-in, proposed or learned) and the change since the last
-version, and a folded bar chart of all findings by rows affected. The
+version, and a folded bar chart of all findings by rows affected. When a
+step did not run (a budget refusal, a timeout, a failure), Data health
+lists each step with its reason in place of the findings and says that
+nothing here calls the version healthy. On a version over 20 million rows
+and 1 GiB, the Columns card says that top values and charts come from the
+sample, with its size and error (milestone 43c). The
 page fits in two screens at 1280 px: a line at the end links to every
 issue on **Quality**, where each finding has its cheapest fix and "Fix it
 with a program", and to **Columns and checks**, which holds what the data
