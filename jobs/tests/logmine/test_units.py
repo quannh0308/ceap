@@ -113,6 +113,13 @@ def test_thresholds_pick_more_than_the_take_so_the_cap_step_trims_to_it() -> Non
 
 
 def test_syslog_structured_data_becomes_fields_and_its_event_the_event() -> None:
-    line = '<11>1 2025-03-02T10:00:00Z bts-c07 netmon 77 - [net cell="C07" event="CALL_DROP"] dropped'
+    line = (
+        '<11>1 2025-03-02T10:00:00Z bts-c07 netmon 77 - [net cell="C07" event="CALL_DROP"] dropped'
+    )
     p = parse_line(line, "syslog5424", 2025)
-    assert (p.event, p.fields, p.content, p.level) == ("CALL_DROP", {"cell": "C07"}, "dropped", "ERROR")
+    assert (p.event, p.fields, p.content, p.level) == (
+        "CALL_DROP",
+        {"cell": "C07"},
+        "dropped",
+        "ERROR",
+    )
