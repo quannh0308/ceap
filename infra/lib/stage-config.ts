@@ -49,7 +49,7 @@ export const DEFAULT_GLUE: GlueConfig = {
   rowsPerWorker: 2_000_000,
   parquetRowsPerWorkerSecond: 30_000,
   csvRowsPerWorkerSecond: 7_700,
-  tableRowsPerWorkerSecond: 25_000,
+  tableRowsPerWorkerSecond: 50_000,
   targetHours: 2,
 };
 export const DEFAULT_INGEST_MAX_HOURS = 12;

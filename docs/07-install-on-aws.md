@@ -104,7 +104,7 @@ Edit `infra/stages/dev.json`:
 | `removal` | `destroy` to delete data with the stacks, `retain` to keep it | `retain` |
 | `bedrockModelId` | an on-demand Bedrock model | `amazon.nova-lite-v1:0` |
 | `anomalyRowCap` | the most rows the learned scan (`anomaly-watch`) reads; a bigger version is scanned on its sample, thinned to this many rows | `10000000` |
-| `glue.parquetRowsPerWorkerSecond`, `glue.csvRowsPerWorkerSecond`, `glue.tableRowsPerWorkerSecond` | the rates CEAP sizes ingest (Parquet or CSV input) and every job that reads a table with; measured on dev in milestone 43c | `30000`, `7700`, `25000` |
+| `glue.parquetRowsPerWorkerSecond`, `glue.csvRowsPerWorkerSecond`, `glue.tableRowsPerWorkerSecond` | the rates CEAP sizes ingest (Parquet or CSV input) and every job that reads a table with; measured on dev in milestone 43c | `30000`, `7700`, `50000` |
 | `glue.targetHours`, `glue.maxWorkers` | the hours a run aims at, and the most G.1X workers one run gets | `2`, `10` |
 | `ingest.maxHours` | the ceiling of the ingest and run state machines; a bigger estimate is refused before it starts | `12` |
 | `openBuckets` | open data buckets imports may copy from, each `{"bucket", "region"}` | `[]` |
