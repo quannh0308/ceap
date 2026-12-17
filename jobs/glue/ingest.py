@@ -4,4 +4,4 @@ import boto3
 
 from ceap_jobs.ingest.job import main
 
-main(sys.argv[1:], boto3.client("secretsmanager"))
+main(sys.argv[1:], boto3.client("secretsmanager"), boto3.client("s3"))

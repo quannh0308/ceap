@@ -1,14 +1,37 @@
 import argparse
-import csv
+import json
 import operator
 import re
+from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import UTC, date, datetime
 from functools import reduce
-from typing import Literal
+from typing import Any, Protocol
 
+from pyspark import StorageLevel
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
+from ceap_jobs.ingest.sample import (
+    ROW_ID,
+    TimeRule,
+    choose_time_rule,
+    identify_rows,
+    take_stratified,
+    take_uniform,
+    truncate,
+)
+from ceap_jobs.ingest.union import (
+    Group,
+    IngestError,
+    Manifest,
+    SourceFormat,
+    group_files,
+    pick_types,
+    read_manifest,
+    schemas_report,
+    union_frames,
+)
 from ceap_jobs.names import check_dataset_id
 from ceap_jobs.personal.split import (
     SecretReader,
@@ -21,36 +44,86 @@ from ceap_jobs.personal.split import (
 )
 from ceap_jobs.session import Catalog, build_session
 
-SourceFormat = Literal["csv", "parquet"]
 TYPE_ORDER = ["bigint", "double", "timestamp", "boolean"]
 NAMESPACE = "ceap"
 REPLACEMENT_CHAR = "\ufffd"
 MULTILINE_MAX_BYTES = 512 * 1024 * 1024
-NUMBER = re.compile(r"^[+-]?(\d+\.?\d*|\.\d+)([eE][+-]?\d+)?$")
+SOURCE_FILE = "_source_file"
+METRICS_COLUMNS = 1000
+TARGET_FILE_BYTES = 512 * 1024 * 1024
+__all__ = ["IngestError", "main"]
 
 
-class IngestError(Exception):
-    pass
+class ObjectStore(Protocol):
+    def get_object(self, **kwargs: Any) -> Any: ...
+    def put_object(self, **kwargs: Any) -> Any: ...
 
 
-def read_header(spark: SparkSession, uri: str) -> list[str]:
-    first = spark.read.text(uri).first()
-    if first is None or not str(first[0]).strip():
-        raise IngestError("no header row: the file is empty")
-    names = next(csv.reader([str(first[0])]))
-    if any(not name.strip() or NUMBER.match(name.strip()) for name in names):
-        raise IngestError("no header row: the first line has empty or numeric column names")
-    return names
+def split_uri(uri: str) -> tuple[str, str]:
+    bucket, _, key = uri.removeprefix("s3://").partition("/")
+    return bucket, key
+
+
+def read_object(s3: ObjectStore | None, uri: str) -> str:
+    if s3 is None:
+        raise IngestError("no S3 client to read " + uri)
+    bucket, key = split_uri(uri)
+    return str(s3.get_object(Bucket=bucket, Key=key)["Body"].read().decode())
+
+
+def write_object(s3: ObjectStore, uri: str, body: str) -> None:
+    bucket, key = split_uri(uri)
+    s3.put_object(Bucket=bucket, Key=key, Body=body.encode(), ContentType="application/json")
+
+
+def resolve_input(args: argparse.Namespace, read_text: Callable[[str], str]) -> Manifest:
+    if args.manifest_uri:
+        return read_manifest(read_text, args.manifest_uri)
+    if not args.source_uri or not args.format:
+        raise IngestError("ingest needs --manifest_uri, or --source_uri with --format")
+    return Manifest([args.source_uri], args.format)
+
+
+def read_group(
+    spark: SparkSession, g: Group, fmt: SourceFormat, args: argparse.Namespace
+) -> DataFrame:
+    if fmt == "parquet":
+        df = spark.read.parquet(*g.files)
+        g.columns = list(df.columns)
+        names = normalize_column_names(g.columns)
+        out = df.select(
+            *[sf.col(f"`{raw}`").alias(n) for raw, n in zip(g.columns, names, strict=True)],
+            sf.col("_metadata.file_path").alias(SOURCE_FILE),
+            sf.col("_metadata.row_index").alias("_row_index"),
+        )
+        identity = [sf.col(SOURCE_FILE), sf.col("_row_index")]
+        out = identify_rows(out, args.dataset_id, args.dataset_version, identity)
+        return out.drop("_row_index")
+    g.columns = json.loads(g.schema)
+    names = normalize_column_names(g.columns)
+    reader = spark.read.option("header", "true").option("encoding", "UTF-8").option("escape", '"')
+    if sum(measure_bytes(spark, f) for f in g.files) <= MULTILINE_MAX_BYTES:
+        reader = reader.option("multiLine", "true")
+    raw = reader.csv(g.files)
+    out = raw.select("*", sf.col("_metadata.file_path").alias(SOURCE_FILE)).toDF(
+        *names, SOURCE_FILE
+    )
+    values = [sf.col(f"`{n}`") for n in names]
+    return identify_rows(out, args.dataset_id, args.dataset_version, values)
 
 
 def read_source(spark: SparkSession, uri: str, fmt: SourceFormat) -> DataFrame:
-    if fmt == "parquet":
-        return spark.read.parquet(uri)
-    names = read_header(spark, uri)
-    reader = spark.read.option("header", "true").option("encoding", "UTF-8").option("escape", '"')
-    if measure_bytes(spark, uri) <= MULTILINE_MAX_BYTES:
-        reader = reader.option("multiLine", "true")
-    return reader.csv(uri).toDF(*names)
+    args = argparse.Namespace(dataset_id="source", dataset_version=1)
+    df, _ = read_files(spark, Manifest([uri], fmt), args)
+    return df.drop(ROW_ID, SOURCE_FILE)
+
+
+def read_files(
+    spark: SparkSession, m: Manifest, args: argparse.Namespace
+) -> tuple[DataFrame, list[Group]]:
+    groups = group_files(spark, m.files, m.format)
+    frames = [read_group(spark, g, m.format, args) for g in groups]
+    return union_frames(frames, pick_types(frames)), groups
 
 
 def measure_bytes(spark: SparkSession, uri: str) -> int:
@@ -85,18 +158,22 @@ def convert_to_snake_case(raw: str) -> str:
     return f"c_{text}" if text[0].isdigit() else text
 
 
+def data_columns(df: DataFrame) -> list[str]:
+    return [n for n in df.columns if not n.startswith("_")]
+
+
 def infer_column_types(df: DataFrame) -> dict[str, str]:
     checks: list[Column] = []
-    for name in df.columns:
+    for name in data_columns(df):
         value = sf.trim(sf.col(f"`{name}`"))
         present = value.isNotNull() & (value != "")
         checks.append(sf.sum(present.cast("long")).alias(f"{name}|present"))
         for kind in TYPE_ORDER:
             failed = present & sf.expr(f"try_cast(trim(`{name}`) AS {kind})").isNull()
             checks.append(sf.sum(failed.cast("long")).alias(f"{name}|{kind}"))
-    counts = df.agg(*checks).first() if df.columns else None
+    counts = df.agg(*checks).first() if checks else None
     stats = counts.asDict() if counts else {}
-    return {name: pick_type(name, stats) for name in df.columns}
+    return {name: pick_type(name, stats) for name in data_columns(df)}
 
 
 def pick_type(name: str, stats: dict[str, int | None]) -> str:
@@ -111,6 +188,9 @@ def pick_type(name: str, stats: dict[str, int | None]) -> str:
 def apply_column_types(df: DataFrame, types: dict[str, str]) -> DataFrame:
     columns = []
     for name in df.columns:
+        if name not in types:
+            columns.append(sf.col(f"`{name}`"))
+            continue
         value = sf.trim(sf.col(f"`{name}`"))
         empty = value.isNull() | (value == "")
         typed = sf.when(empty, sf.lit(None)).otherwise(
@@ -132,29 +212,73 @@ def check_encoding(df: DataFrame) -> None:
 
 
 def add_ingest_columns(
-    df: DataFrame, version: int, ingest_day: date, source_file: str
+    df: DataFrame, version: int, ingest_day: date, source_file: str | None = None
 ) -> DataFrame:
-    return df.select(
-        "*",
+    added = [
         sf.lit(ingest_day).cast("date").alias("_ingest_day"),
         sf.lit(version).cast("int").alias("_dataset_version"),
-        sf.lit(source_file).alias("_source_file"),
-    )
+    ]
+    if source_file is not None:
+        added.append(sf.lit(source_file).alias(SOURCE_FILE))
+    return df.select("*", *added)
 
 
-def write_dataset(df: DataFrame, table: str, version: int) -> int:
+NO_TIME = TimeRule(None, None, "")
+
+
+def partition_columns(rule: TimeRule) -> list[Column]:
+    if rule.column is None or rule.grain is None:
+        return [sf.col("_dataset_version"), sf.col("_ingest_day")]
+    transform = {"day": sf.days, "month": sf.months, "year": sf.years}[rule.grain]
+    return [sf.col("_dataset_version"), transform(sf.col(f"`{rule.column}`"))]
+
+
+def table_properties(rule: TimeRule, distribution: str | None) -> dict[str, str]:
+    mode = distribution or ("hash" if rule.grain == "day" else "none")
+    return {
+        "write.spark.accept-any-schema": "true",
+        "write.metadata.metrics.max-inferred-column-defaults": str(METRICS_COLUMNS),
+        "write.target-file-size-bytes": str(TARGET_FILE_BYTES),
+        "write.distribution-mode": mode,
+        "write.spark.fanout.enabled": "true" if mode == "none" else "false",
+    }
+
+
+def create_table(df: DataFrame, table: str, rule: TimeRule, distribution: str | None) -> None:
+    writer = df.limit(0).writeTo(table).using("iceberg").partitionedBy(*partition_columns(rule))
+    for key, value in table_properties(rule, distribution).items():
+        writer = writer.tableProperty(key, value)
+    writer.create()
+
+
+def write_dataset(
+    df: DataFrame,
+    table: str,
+    version: int,
+    rule: TimeRule = NO_TIME,
+    distribution: str | None = None,
+) -> int:
     spark = df.sparkSession
     if not spark.catalog.tableExists(table):
+        create_table(df, table, rule, distribution)
+    spark.sql(f"DELETE FROM {table} WHERE _dataset_version = {int(version)}")
+    df.writeTo(table).option("mergeSchema", "true").append()
+    return spark.table(table).where(sf.col("_dataset_version") == version).count()
+
+
+def write_sample(sample: DataFrame, table: str, version: int) -> int:
+    spark = sample.sparkSession
+    if not spark.catalog.tableExists(table):
         (
-            df.limit(0)
+            sample.limit(0)
             .writeTo(table)
             .using("iceberg")
-            .partitionedBy(sf.col("_ingest_day"))
+            .partitionedBy(sf.col("_dataset_version"))
             .tableProperty("write.spark.accept-any-schema", "true")
             .create()
         )
     spark.sql(f"DELETE FROM {table} WHERE _dataset_version = {int(version)}")
-    df.writeTo(table).option("mergeSchema", "true").append()
+    sample.writeTo(table).option("mergeSchema", "true").append()
     return spark.table(table).where(sf.col("_dataset_version") == version).count()
 
 
@@ -162,8 +286,11 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-ingest")
     parser.add_argument("--dataset_id", type=check_dataset_id, required=True)
     parser.add_argument("--dataset_version", type=int, required=True)
-    parser.add_argument("--source_uri", required=True)
-    parser.add_argument("--format", choices=["csv", "parquet"], required=True)
+    parser.add_argument("--source_uri")
+    parser.add_argument("--manifest_uri")
+    parser.add_argument("--format", choices=["csv", "parquet"])
+    parser.add_argument("--schemas_uri")
+    parser.add_argument("--distribution_mode", choices=["none", "hash"])
     parser.add_argument("--catalog", default="s3tablescatalog")
     parser.add_argument("--catalog_id")
     parser.add_argument("--warehouse")
@@ -171,43 +298,93 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--personal_catalog_id")
     parser.add_argument("--personal_key_name")
     args, _ = parser.parse_known_args(argv)
+    if args.manifest_uri in ("", "none"):
+        args.manifest_uri = None
     return args
 
 
 def split_personal(
-    df: DataFrame, args: argparse.Namespace, secrets: SecretReader | None
-) -> DataFrame:
+    df: DataFrame, sample: DataFrame, args: argparse.Namespace, secrets: SecretReader | None
+) -> tuple[DataFrame, DataFrame]:
     if not args.personal_key_name:
-        return df
+        return df, sample
     if secrets is None:
         raise IngestError("no Secrets Manager client for the personal key")
-    found = find_personal(df)
+    found = find_personal(sample)
     table = f"{args.catalog}.{NAMESPACE}.personal_columns"
     write_findings(df, found, args.dataset_id, args.dataset_version, table)
     if not found:
-        return df
+        return df, sample
     key = read_key(secrets, args.personal_key_name)
     values = collect_values(df, found, key, args.dataset_version)
     target = f"{args.personal_catalog}.{NAMESPACE}.ds_{args.dataset_id}"
     write_values(values, target, args.dataset_version)
-    return replace_with_hashes(df, found, key)
+    return replace_with_hashes(df, found, key), replace_with_hashes(sample, found, key)
 
 
-def main(argv: list[str], secrets: SecretReader | None = None) -> int:
+@dataclass
+class Report:
+    groups: list[Group]
+    rows: int = 0
+    bytes: int = 0
+    sample_rows: int = 0
+    rule: TimeRule | None = None
+
+    def to_json(self) -> str:
+        rule = self.rule or TimeRule(None, None, "")
+        body = {
+            "groups": schemas_report(self.groups),
+            "rows": self.rows,
+            "bytes": self.bytes,
+            "sampleRows": self.sample_rows,
+            "partition": {"column": rule.column, "grain": rule.grain, "reason": rule.reason},
+        }
+        return json.dumps(body)
+
+
+def type_csv(df: DataFrame, uniform: DataFrame) -> tuple[DataFrame, DataFrame]:
+    check_encoding(df)
+    types = infer_column_types(df)
+    return apply_column_types(df, types), apply_column_types(uniform, types)
+
+
+def ingest(
+    spark: SparkSession, m: Manifest, args: argparse.Namespace, secrets: SecretReader | None
+) -> Report:
+    df, groups = read_files(spark, m, args)
+    df = df.persist(StorageLevel.MEMORY_AND_DISK)
+    report = Report(groups, rows=int(df.count()))
+    if report.rows == 0:
+        raise IngestError("the file has no data rows")
+    report.bytes = sum(measure_bytes(spark, f) for f in m.files)
+    uniform = take_uniform(df, report.rows)
+    df, uniform = split_personal(df, uniform, args, secrets)
+    if m.format == "csv":
+        df, uniform = type_csv(df, uniform)
+    report.rule = choose_time_rule(uniform, report.bytes)
+    column, grain = report.rule.column, report.rule.grain
+    stratum = truncate(sf.col(f"`{column}`"), grain) if column and grain else sf.lit("")
+    sample = take_stratified(df, stratum, report.rows)
+    today = datetime.now(UTC).date()
+    table = f"{args.catalog}.{NAMESPACE}.ds_{args.dataset_id}"
+    full = add_ingest_columns(df.drop(ROW_ID), args.dataset_version, today)
+    version, mode = args.dataset_version, args.distribution_mode
+    report.rows = write_dataset(full, table, version, report.rule, mode)
+
+    picked = add_ingest_columns(sample.drop(ROW_ID), version, today)
+    report.sample_rows = write_sample(picked, f"{table}__sample", version)
+    df.unpersist()
+    return report
+
+
+def main(
+    argv: list[str], secrets: SecretReader | None = None, s3: ObjectStore | None = None
+) -> int:
     args = parse_args(argv)
     catalog = Catalog(args.catalog, args.catalog_id, args.warehouse)
     personal = Catalog(args.personal_catalog, args.personal_catalog_id, args.warehouse)
     spark = build_session("ceap-ingest", catalog, personal)
-    df = read_source(spark, args.source_uri, args.format)
-    df = df.toDF(*normalize_column_names(df.columns))
-    if args.format == "csv":
-        check_encoding(df)
-    df = split_personal(df, args, secrets)
-    if args.format == "csv":
-        df = apply_column_types(df, infer_column_types(df))
-    if df.limit(1).count() == 0:
-        raise IngestError("the file has no data rows")
-    today = datetime.now(UTC).date()
-    df = add_ingest_columns(df, args.dataset_version, today, args.source_uri)
-    table = f"{args.catalog}.{NAMESPACE}.ds_{args.dataset_id}"
-    return write_dataset(df, table, args.dataset_version)
+    report = ingest(spark, resolve_input(args, lambda uri: read_object(s3, uri)), args, secrets)
+    if args.schemas_uri and s3 is not None:
+        write_object(s3, args.schemas_uri, report.to_json())
+    return report.rows

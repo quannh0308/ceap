@@ -104,7 +104,7 @@ def test_read_source_reads_large_files_by_line(
 def test_read_source_reads_parquet(spark: SparkSession, tmp_path: Path) -> None:
     out = str(tmp_path / "p")
     spark.createDataFrame([(1, "a")], ["Id", "Name"]).write.parquet(out)
-    assert read_source(spark, out, "parquet").columns == ["Id", "Name"]
+    assert read_source(spark, out, "parquet").columns == ["id", "name"]
 
 
 def test_add_ingest_columns(spark: SparkSession) -> None:
