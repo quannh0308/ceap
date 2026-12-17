@@ -76,9 +76,21 @@ type Skip struct {
 	Reason string `dynamodbav:"reason" json:"reason"`
 }
 
+// Kind is how a dataset grows: a snapshot (the empty kind) makes a new version per load, an append dataset adds
+// runs to version 1.
+type Kind string
+
+const (
+	KindSnapshot Kind = "snapshot"
+	KindAppend   Kind = "append"
+)
+
 type Dataset struct {
 	ID            string
 	Version       int
+	Kind          Kind
+	Runs          int
+	RunRows       int64
 	Format        Format
 	FileName      string
 	Status        Status

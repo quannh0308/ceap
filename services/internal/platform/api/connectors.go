@@ -5,6 +5,8 @@ import (
 	"fmt"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/ingest/source"
+	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/app"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
@@ -98,7 +100,37 @@ func (s *Server) buildConnectorLink(ctx context.Context, req gen.EnableConnector
 	if err := app.CheckScheduleName(link.ScheduleName); err != nil {
 		return app.ConnectorLink{}, err
 	}
-	return link, app.CheckConnectorConfig(&entry.Manifest, link.Config)
+	if err := app.CheckConnectorConfig(&entry.Manifest, link.Config); err != nil {
+		return app.ConnectorLink{}, err
+	}
+	if connector.Kind == app.ConnectorLogs {
+		return link, s.checkLogSource(ctx, req.DatasetId, link.Config["source"])
+	}
+	return link, nil
+}
+
+// checkLogSource lets a logs connector name only a logs source that passed its access check, on the dataset's unit.
+func (s *Server) checkLogSource(ctx context.Context, datasetID, sourceID string) error {
+	if s.deps.Imports.Store == nil {
+		return fmt.Errorf("logs source %s: %w", sourceID, ErrRuntimeNotSupported)
+	}
+	src, err := s.deps.Imports.Store.GetSource(ctx, sourceID)
+	if err != nil {
+		return &dataset.FieldError{Field: "config.source", Reason: "names no source: " + err.Error()}
+	}
+	switch {
+	case src.Target != source.TargetLogs:
+		return &dataset.FieldError{Field: "config.source", Reason: "source " + sourceID + " has target " + string(src.Target) + "; a log connector needs target logs"}
+	case src.Check == nil || !src.Check.OK:
+		return &dataset.FieldError{Field: "config.source", Reason: "source " + sourceID + " has not passed its access check; run the check first"}
+	}
+	if s.deps.Access == nil || src.Unit == "" {
+		return nil
+	}
+	if unit, err := s.deps.Access.OwnerUnit(ctx, access.Object{Kind: "dataset", ID: datasetID}); err == nil && unit != "" && unit != src.Unit {
+		return &dataset.FieldError{Field: "config.source", Reason: "source " + sourceID + " is on unit " + src.Unit + ", not the dataset's unit " + unit}
+	}
+	return nil
 }
 
 func (s *Server) DisableConnector(ctx context.Context, req gen.DisableConnectorRequestObject) (gen.DisableConnectorResponseObject, error) {

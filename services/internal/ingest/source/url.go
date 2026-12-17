@@ -119,11 +119,15 @@ func HeadURL(ctx context.Context, client *http.Client, raw string) (Remote, erro
 
 // PlanURL splits a ranged file into parts of 128 MiB or more, or plans one streamed copy when the server takes no ranges.
 func PlanURL(r Remote, dataset string, version int) (Plan, error) {
+	return planURLWith(r, dataset, version, func(name string) bool { return DetectFormat(name) != "" })
+}
+
+func planURLWith(r Remote, dataset string, version int, accepts func(string) bool) (Plan, error) {
 	if r.Length > URLMaxBytes {
 		return Plan{}, fmt.Errorf("%w: %d bytes, the limit is %d", ErrURLTooLarge, r.Length, URLMaxBytes)
 	}
 	name := path.Base(mustPath(r.URL))
-	if DetectFormat(name) == "" {
+	if !accepts(name) {
 		return Plan{}, fmt.Errorf("%w: %s", ErrNoObjects, name)
 	}
 	dest := DataPrefix(dataset, version) + name

@@ -193,7 +193,7 @@ func (c Copier) listAll(ctx context.Context, s Source) ([]Object, error) {
 			return nil, fmt.Errorf("list %s/%s: %w", s.Bucket, s.Prefix, err)
 		}
 		for _, o := range page.Contents {
-			out = append(out, Object{Key: aws.ToString(o.Key), Size: aws.ToInt64(o.Size), ETag: aws.ToString(o.ETag)})
+			out = append(out, Object{Key: aws.ToString(o.Key), Size: aws.ToInt64(o.Size), ETag: aws.ToString(o.ETag), LastModified: aws.ToTime(o.LastModified)})
 		}
 		if len(out) > c.MaxObjects*4 {
 			return nil, fmt.Errorf("%w: more than %d keys under the prefix", ErrTooMany, c.MaxObjects*4)

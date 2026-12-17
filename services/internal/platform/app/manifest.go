@@ -26,6 +26,7 @@ const (
 	RuntimeLambda      = "lambda"
 	RuntimeExternal    = "external"
 	ConnectorIndex     = "index"
+	ConnectorLogs      = "logs"
 	VectorsOwn         = "own"
 	maxSummary         = 200
 	maxCostPerCallUSD  = 1
@@ -290,7 +291,7 @@ func checkProvides(c *checker, p *Provides) {
 		c.require(idPattern.MatchString(cn.Name), at+".name", "must match "+idPattern.String())
 		c.require(schedulePattern.MatchString(cn.Schedule), at+".schedule", "must be a rate(...) or cron(...) expression")
 		c.require(cn.Runtime == RuntimeLambda, at+".runtime", "must be lambda")
-		c.require(cn.Kind == "" || cn.Kind == ConnectorIndex, at+".kind", "must be empty or index")
+		c.require(cn.Kind == "" || cn.Kind == ConnectorIndex || cn.Kind == ConnectorLogs, at+".kind", "must be empty, index or logs")
 	}
 }
 

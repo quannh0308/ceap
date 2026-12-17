@@ -24,6 +24,7 @@ const (
 	StatusFilled    = "filled"
 	StatusFailed    = "failed"
 	StatusBusy      = "in_progress"
+	StatusHandoff   = "handoff"
 	TargetLambda    = "lambda"
 	TargetHTTPS     = "https"
 	channelPrefix   = "app:"
@@ -34,7 +35,7 @@ var (
 	ErrBadReply     = errors.New("the app reply does not match the channel contract")
 	ErrGaveUp       = errors.New("the app did not answer after all retries")
 	refPattern      = regexp.MustCompile(`^app:([a-z][a-z0-9-]{2,39})/([a-z][a-z0-9-]{2,39})$`)
-	replyStatuses   = []string{StatusSent, StatusFilled, StatusFailed, StatusBusy}
+	replyStatuses   = []string{StatusSent, StatusFilled, StatusFailed, StatusBusy, StatusHandoff}
 	backoffSchedule = []time.Duration{time.Second, 4 * time.Second, 16 * time.Second}
 )
 

@@ -155,7 +155,7 @@ func validateURLs(s Source) error {
 	}
 	names := map[string]bool{}
 	for _, raw := range s.FileURLs() {
-		if err := validateURL(raw); err != nil {
+		if err := validateURL(raw, s.Target); err != nil {
 			return err
 		}
 		name := path.Base(mustPath(raw))
@@ -167,12 +167,15 @@ func validateURLs(s Source) error {
 	return nil
 }
 
-func validateURL(raw string) error {
+func validateURL(raw string, target Target) error {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme != "https" || u.Host == "" || u.User != nil {
 		return &FieldError{Field: "url", Reason: "must be an https URL with a host and no user name"}
 	}
-	if DetectFormat(u.Path) == "" {
+	if target == TargetLogs && !IsLogFile(u.Path) {
+		return &FieldError{Field: "url", Reason: "must name a log file: text, .jsonl, .gz, .zip or .tar.gz"}
+	}
+	if target != TargetLogs && DetectFormat(u.Path) == "" {
 		return &FieldError{Field: "url", Reason: "must name a .csv, .csv.gz or .parquet file"}
 	}
 	return nil

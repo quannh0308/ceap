@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"time"
 )
 
 const (
@@ -28,6 +29,9 @@ type Object struct {
 	Size      int64  `json:"size"`
 	ETag      string `json:"etag"`
 	VersionID string `json:"versionId,omitempty"`
+
+	LastModified time.Time `json:"lastModified,omitzero"`
+	Ranges       bool      `json:"ranges,omitempty"`
 }
 
 // Item is one copy step: a whole object, or one byte range of a large object.

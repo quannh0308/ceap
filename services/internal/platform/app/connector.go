@@ -16,6 +16,7 @@ const (
 	ConnectorFileName = "connector.csv"
 	RunUploaded       = "uploaded"
 	RunFailed         = "failed"
+	RunHandoff        = "handoff"
 )
 
 var (
@@ -82,7 +83,14 @@ type Indexer interface {
 	IndexSource(ctx context.Context, link *ConnectorLink, run ConnectorRun) ConnectorRun
 }
 
+// LogStarter starts the platform log run for a logs connector's handoff; the app itself reads no file.
+type LogStarter interface {
+	Handles(appID, name string) bool
+	Start(ctx context.Context, datasetID, sourceID, timeField string, now time.Time) (int, error)
+}
+
 type ConnectorDeps struct {
+	Logs       LogStarter
 	Indexer    Indexer
 	Connectors ConnectorStore
 	Datasets   dataset.Repository
@@ -104,9 +112,12 @@ func TriggerConnector(ctx context.Context, deps ConnectorDeps, appID, datasetID 
 	if err := deps.Connectors.TakeConnectorLock(ctx, datasetID, run.RunID, now); err != nil {
 		return ConnectorRun{}, fmt.Errorf("trigger connector %s for %s: %w", appID, datasetID, err)
 	}
-	if deps.Indexer != nil && deps.Indexer.Handles(link.AppID, link.Name) {
+	switch {
+	case deps.Logs != nil && deps.Logs.Handles(link.AppID, link.Name):
+		run = handOff(ctx, deps, &link, run, now)
+	case deps.Indexer != nil && deps.Indexer.Handles(link.AppID, link.Name):
 		run = deps.Indexer.IndexSource(ctx, &link, run)
-	} else {
+	default:
 		run = fetchVersion(ctx, deps, &link, run, now)
 	}
 	err = deps.Connectors.RecordConnectorRun(ctx, run)
@@ -140,28 +151,12 @@ func fetchVersion(ctx context.Context, deps ConnectorDeps, link *ConnectorLink, 
 }
 
 func callConnector(ctx context.Context, deps ConnectorDeps, link *ConnectorLink, run *ConnectorRun, upload dataset.Upload) string {
-	key, err := deps.Keys.GetSecret(ctx, SigningKeyName(deps.Stage, link.AppID))
-	if err != nil {
-		return "read signing key: " + err.Error()
-	}
-	body, err := json.Marshal(ConnectorRequest{
+	reply, reason := callApp(ctx, deps, link, ConnectorRequest{
 		Contract: Contract, RunID: run.RunID, DatasetID: link.DatasetID, Version: run.Version,
 		Upload: UploadTarget{URL: upload.URL, Fields: upload.Fields}, MaxBytes: dataset.MaxUploadBytes, Config: link.Config,
 	})
-	if err != nil {
-		return "encode connector request: " + err.Error()
-	}
-	timeout := deps.Timeout
-	if timeout <= 0 {
-		timeout = ConnectorTimeout
-	}
-	callCtx, cancel := context.WithTimeout(ctx, timeout)
-	defer cancel()
-	call := SignedCall{Body: body, Signature: SignBody(key, body), Key: IdempotencyKey(run.RunID, 1)}
-	raw, err := deps.Invoker.InvokeApp(callCtx, link.Target, call)
-	reply, err := checkReply(raw, err)
-	if err != nil {
-		return wrapCall(err, run.RunID).Error()
+	if reason != "" {
+		return reason
 	}
 	if reply.Status != StatusSent {
 		return readReplyReason(reply)
@@ -177,4 +172,57 @@ func readReplyReason(reply ChannelReply) string {
 		return body.Error
 	}
 	return "the connector replied " + reply.Status
+}
+
+// handOff asks a logs connector for its source and starts the platform log run on it; the reply names the source
+// only, and it must be the one chosen at install.
+func handOff(ctx context.Context, deps ConnectorDeps, link *ConnectorLink, run ConnectorRun, now time.Time) ConnectorRun {
+	run.Status = RunFailed
+	reply, reason := callApp(ctx, deps, link, ConnectorRequest{Contract: Contract, RunID: run.RunID, DatasetID: link.DatasetID, Config: link.Config})
+	if reason != "" {
+		run.Reason = reason
+		return run
+	}
+	var body struct {
+		Source string `json:"source"`
+	}
+	switch {
+	case reply.Status != StatusHandoff:
+		run.Reason = readReplyReason(reply)
+	case json.Unmarshal(reply.Result, &body) != nil || body.Source == "":
+		run.Reason = "the logs connector replied handoff without a source"
+	case body.Source != link.Config["source"]:
+		run.Reason = "the logs connector named source " + body.Source + ", not the source " + link.Config["source"] + " chosen at install"
+	default:
+		n, err := deps.Logs.Start(ctx, link.DatasetID, body.Source, link.Config["time_field"], now)
+		if err != nil {
+			run.Reason = "start the log run: " + err.Error()
+			return run
+		}
+		run.Status, run.Version, run.Reason = RunHandoff, 1, fmt.Sprintf("log run %d of %s started", n, body.Source)
+	}
+	return run
+}
+
+func callApp(ctx context.Context, deps ConnectorDeps, link *ConnectorLink, req ConnectorRequest) (reply ChannelReply, reason string) {
+	key, err := deps.Keys.GetSecret(ctx, SigningKeyName(deps.Stage, link.AppID))
+	if err != nil {
+		return ChannelReply{}, "read signing key: " + err.Error()
+	}
+	body, err := json.Marshal(req)
+	if err != nil {
+		return ChannelReply{}, "encode connector request: " + err.Error()
+	}
+	timeout := deps.Timeout
+	if timeout <= 0 {
+		timeout = ConnectorTimeout
+	}
+	callCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	raw, err := deps.Invoker.InvokeApp(callCtx, link.Target, SignedCall{Body: body, Signature: SignBody(key, body), Key: IdempotencyKey(req.RunID, 1)})
+	reply, err = checkReply(raw, err)
+	if err != nil {
+		return ChannelReply{}, wrapCall(err, req.RunID).Error()
+	}
+	return reply, ""
 }

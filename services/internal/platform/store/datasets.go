@@ -34,6 +34,9 @@ type datasetItem struct {
 	GSI1PK      string              `dynamodbav:"gsi1pk,omitempty"`
 	GSI1SK      string              `dynamodbav:"gsi1sk,omitempty"`
 	Status      string              `dynamodbav:"status"`
+	Kind        string              `dynamodbav:"kind,omitempty"`
+	Runs        int                 `dynamodbav:"runs,omitempty"`
+	RunRows     int64               `dynamodbav:"runRows,omitempty"`
 	Reason      string              `dynamodbav:"reason,omitempty"`
 	Skipped     string              `dynamodbav:"checksSkipped,omitempty"`
 	Steps       []dataset.Skip      `dynamodbav:"skipped,omitempty"`
@@ -105,7 +108,7 @@ func (s *Datasets) GetLatestDataset(ctx context.Context, id string) (dataset.Dat
 func (s *Datasets) PutDatasetVersion(ctx context.Context, d dataset.Dataset) error {
 	av, err := attributevalue.MarshalMap(datasetItem{
 		PK: DatasetKey(d.ID), SK: VersionKey(d.Version), GSI1PK: DatasetCatalogKey, GSI1SK: catalogSortKey(d.ID, d.Version),
-		Status: string(d.Status), Reason: d.Reason,
+		Status: string(d.Status), Reason: d.Reason, Kind: string(d.Kind),
 		Format: string(d.Format), FileName: d.FileName, Table: d.Table, RowCount: d.RowCount,
 		ColumnCount: d.ColumnCount, CreatedAt: d.CreatedAt.UTC().Format(time.RFC3339),
 		UpdatedAt: d.UpdatedAt.UTC().Format(time.RFC3339), Upload: convertUpload(d.Multipart),
@@ -146,7 +149,7 @@ func convertItem(id string, item datasetItem) (dataset.Dataset, error) {
 		return dataset.Dataset{}, fmt.Errorf("decode dataset %s: %w", id, err)
 	}
 	return dataset.Dataset{
-		ID: id, Version: version, Format: dataset.Format(item.Format), FileName: item.FileName,
+		ID: id, Version: version, Kind: dataset.Kind(item.Kind), Runs: item.Runs, RunRows: item.RunRows, Format: dataset.Format(item.Format), FileName: item.FileName,
 		Status: dataset.Status(item.Status), Table: item.Table, RowCount: item.RowCount,
 		ColumnCount: item.ColumnCount, Reason: item.Reason, ChecksSkipped: item.Skipped, Skipped: item.Steps, CreatedAt: created, UpdatedAt: updated, Schema: schema,
 		Costs: convertCosts(item.Costs), Refusal: convertRefusal(item.Refusal), Multipart: item.Upload.convert(),

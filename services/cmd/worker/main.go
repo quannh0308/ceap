@@ -72,5 +72,12 @@ func main() {
 	if cfg.Workgroup != "" && cfg.TableCatalog != "" {
 		deps.Connector.Indexer = buildIndexer(awsCfg, cfg, datasets, deps.Connector)
 	}
+	catalog, err := app.LoadCatalog(apps.Catalog)
+	if err != nil {
+		log.Fatalf("start worker: %v", err)
+	}
+	if runner := buildLogRunner(awsCfg, db, cfg.TableName, os.Getenv("CEAP_LOGRUN_STATE_MACHINE"), datasets, catalog); runner != nil {
+		deps.Connector.Logs = runner
+	}
 	lambda.Start(handleRecords(deps, cfg.WorkerMode == modeDeadLetter, nowUTC))
 }

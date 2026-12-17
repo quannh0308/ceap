@@ -27,7 +27,7 @@ func (emptyS3) GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Option
 }
 
 func TestHandlerRoutesEachOp(t *testing.T) {
-	h := newHandler(source.Copier{S3: emptyS3{}, Landing: "l", MaxObjects: 5, ListBudget: time.Minute, Now: time.Now}, emptyS3{}, source.Rates{})
+	h := newHandler(source.Copier{S3: emptyS3{}, Landing: "l", MaxObjects: 5, ListBudget: time.Minute, Now: time.Now}, emptyS3{}, source.Rates{}, logs{})
 	ctx := context.Background()
 	if got, err := h(ctx, event{Op: "check", Source: source.Source{Bucket: "b"}}); err != nil || got.Check == nil || got.Check.OK {
 		t.Fatalf("check %+v %v", got, err)

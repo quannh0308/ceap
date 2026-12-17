@@ -77,6 +77,8 @@ type ConnectorHandler struct {
 	Stage   string
 	AppID   string
 	Fetch   Fetch
+	// Handoff marks a connector that names a source and uploads nothing, so its request has no upload target.
+	Handoff bool
 }
 
 func (h ConnectorHandler) HandleEvent(ctx context.Context, ev app.LambdaEvent) (app.ChannelReply, error) {
@@ -85,7 +87,7 @@ func (h ConnectorHandler) HandleEvent(ctx context.Context, ev app.LambdaEvent) (
 		return SettleSignature(err)
 	}
 	var req app.ConnectorRequest
-	if err := json.Unmarshal([]byte(ev.Body), &req); err != nil || req.RunID == "" || req.Upload.URL == "" || !app.AcceptsContract(req.Contract) {
+	if err := json.Unmarshal([]byte(ev.Body), &req); err != nil || req.RunID == "" || (req.Upload.URL == "" && !h.Handoff) || !app.AcceptsContract(req.Contract) {
 		return FailReply(fmt.Errorf("decode connector request: %w", app.ErrBadReply)), nil
 	}
 	return h.Fetch(ctx, req)

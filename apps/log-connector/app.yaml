@@ -1,0 +1,19 @@
+app: log-connector
+version: 1.0.0
+publisher: ceap
+summary: Name one S3 prefix or URL of log files. CEAP copies the new files each day, groups the lines into event types and adds them to one dataset. The app reads and writes no file.
+contract: 1
+provides:
+  connectors:
+    - name: daily
+      kind: logs
+      schedule: rate(1 day)
+      runtime: lambda
+      handler: handler.zip
+config:
+  - key: source
+    required: true
+  - key: format
+  - key: time_field
+permissions:
+  - secrets: own
