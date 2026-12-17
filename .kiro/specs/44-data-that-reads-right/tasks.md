@@ -2,8 +2,8 @@
 
 Effort is in focused agent days, as in `docs/04-implementation-plan.md`.
 All sizes are estimates. Owner review and calendar waits are not
-counted. Total: 39-50.5 days in four parts (44a 5-7.5, 44b 6.5-9, 44c
-19.5-23, 44d 8-11). Each part ships alone and has its own row in the
+counted. Total: 41-53 days in four parts (44a 5-7.5, 44b 6.5-9, 44c
+21.5-25.5, 44d 8-11). Each part ships alone and has its own row in the
 plan. Every task writes its tests first: the test is in the same
 commit, and it failed before the code was written.
 
@@ -99,7 +99,7 @@ Risks that could double a part:
   - [ ] 4.2 Brain lists only supported outcomes; card copy test shows no shop word
   - _Requirements: 9.1-9.4_
 
-## Part 44c: Learn any outcome (19.5-23 days)
+## Part 44c: Learn any outcome (21.5-25.5 days)
 
 - [ ] 44c.0 Gates on dev, with a throwaway script (1.5-2 days)
   - [ ] 0.1 History window pass on a 10% slice of `card_history` and of `nyc_yellow`: time, workers, cost; distinct counts in 30 and 90-day frames (`approx_count_distinct` or daily sets), with the choice recorded
@@ -131,6 +131,13 @@ Risks that could double a part:
   - [ ] 5.2 Full test window scored for model and rule; `pr_auc` and `recall_at_budget` from 10,000 bins; multinomial bootstrap on bins; calibration error against a fifth of the base rate and Brier skill score; the rare-outcome rule; accuracy never a gate
   - [ ] 5.3 Suspected leakage: single-feature AUC above 0.98 on the train window, left out and listed
   - _Requirements: 12.1, 12.8, 12.9_
+- [ ] 44c.11 Capped first model on settle (2-2.5 days; after 44c.5, before 44c.6)
+  - [ ] 11.1 Test first: on a settled version with the positive bar met and auto-train on, one `brainlearn` run in `mode: first` per outcome and version (conditional put on `FIRST#`); none with the bar unmet or the switch off
+  - [ ] 11.2 Plan sizing under a 0.50 USD cap through the 43b check (sample down to 5x negatives, 1 search setting, never the test window); a refusal records the reason, estimate and cap
+  - [ ] 11.3 Record: `trees.json` under `models/<outcome>/first-<version>/`, judge numbers and settled cost as a `FIRST#` item; no `CHAMPION` move, score table, status columns or program before Accept (test)
+  - [ ] 11.4 Proposal card shows measured PR-AUC, recall at budget, model vs rules with bounds, class balance and cost, or the refusal with counts; Accept on a pass promotes without retraining
+  - [ ] 11.5 Team setting `auto_train_first_model` (default on) in Settings > Limits
+  - _Requirements: 10.7-10.12, 12.1_
 - [ ] 44c.6 Outcome score job (1.5-2 days)
   - [ ] 6.1 `score/outcome.py`: broadcast `trees.json`, pandas UDF over the feature table, population filter, alert flag at the budget
   - [ ] 6.2 Sizing from rows with the 44c.0.3 rate; `ceap-<stage>-outcomescore` as a `gatedGlue` step, started on each new version or append run
@@ -145,7 +152,7 @@ Risks that could double a part:
   - [ ] 9.1 "Hold risky payments with the Fraud check app" only when the payment table fits the app's PaySim schema; else a program on the rows with the alert flag; no change to the app
   - _Requirements: 14.1-14.3_
 - [ ] 44c.10 Proof and docs (2-2.5 days)
-  - [ ] 10.1 Card fraud from the suggested action; PaySim fraud against `isFlaggedFraud`, with Fraud check holds unchanged; Fin loan default refused with counts
+  - [ ] 10.1 Card fraud from the capped first model, its numbers and cost on the card before Accept, then Accept; PaySim fraud against `isFlaggedFraud`, with Fraud check holds unchanged; Fin loan default refused with counts
   - [ ] 10.2 Second card version: the newest two months as an append run on AWS (S3 to S3, under 1 USD estimate), scored with no person action, drift shown
   - [ ] 10.3 `nyc_yellow` tip outcome on `payment_type = 1` with `tip_amount` and `total_amount` as leakage: sample train, full test judge, score all card-paid trips; time and cost in doc 10
   - [ ] 10.4 Docs 12, 13; `make check` green

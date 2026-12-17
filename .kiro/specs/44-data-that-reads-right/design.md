@@ -602,6 +602,71 @@ workers (to measure in 44c.0.3). The program score job
 columns, outcome models are left out of them in 44 and the model card
 says so.
 
+### Capped first model on settle
+
+A proposal that says "a model may help" is a promise. A proposal that
+says "a model found 61% of fraud in the top 0.5%, the rules found 34%,
+for 0.31 USD" is a measurement (numbers here are invented). 44c makes
+the first run automatic and cheap, and keeps every effect behind
+Accept.
+
+| | A. Capped first model on settle, effects after Accept (preferred) | B. Train only on Accept (the spec before this change) | C. Train and score on settle, Accept only for actions |
+|---|---|---|---|
+| Pros | the card shows measured numbers; a person decides on evidence; cost is bounded per version; nothing acts without a person | no spend without a person; simplest | numbers and scores ready at once |
+| Cons | a small spend on outcomes nobody accepts; one more trigger and one Settings switch | the card shows a promise; a person accepts blind, then waits for the run | scoring at 1B rows costs 5-15 USD with no person; score tables nobody asked for |
+| Effort (days) | 2-2.5 on top of A in "Choice of learning path" | 0 | 2.5-3 |
+| Cost per settled version (estimate) | at most 0.50 USD per outcome (hard cap) | 0 until Accept | 0.50 USD plus the score run |
+
+Verdict: A.
+
+How it runs:
+
+1. **Trigger.** When a version settles (ingest, checks and mining
+   done), the mining step writes the label outcomes it found. For each
+   one whose gated count (Requirement 10.2) meets 500 train positives,
+   500 train negatives and 100 test positives, and whose team has
+   auto-train on, it starts `ceap-<stage>-brainlearn` with
+   `mode: first` and a cap of 0.50 USD. One run per outcome and version
+   (a conditional put on `FIRST#<outcome>#<version>` in the brain state
+   table); later versions do not start another before Accept.
+2. **Cap.** The plan Lambda sizes the run from the rows and asks the
+   43b check to reserve it with `cap_usd = 0.50`. The check refuses
+   when the estimate is over the cap or the unit's limit, and the run
+   ends with the reason and the estimate. Sizing for the cap shrinks
+   the sample first (fewer negatives, down to 5 times the positives),
+   then the search (1 setting instead of 8), never the test window.
+3. **Run.** The same steps as the baseline run: features over all rows,
+   the weighted sample of the train and calibration windows, XGBoost
+   on the sample, isotonic calibration, the judge on the full test
+   window against the rules baseline, the suspected leakage report.
+4. **Record.** The model's `trees.json` goes to
+   `s3://<bucket>/models/<outcome>/first-<version>/` and the judge
+   numbers and the settled cost to the brain state table as a
+   `FIRST#` item. It does not move the `CHAMPION` pointer, write a
+   score table, write status columns or start a program.
+5. **Card.** The proposal card reads the `FIRST#` item and shows
+   PR-AUC and recall at the alert budget for model and rules with the
+   bounds, the gate result, the class balance and the cost. A refusal
+   shows its reason with the counts or the estimate against the cap.
+6. **Accept.** Accept makes a passed first model the champion (no
+   retrain), or starts the gated baseline run when the first run was
+   refused by the cap or failed the gate on a small sample. From then
+   on the pipeline below runs.
+7. **Off switch.** A team setting `auto_train_first_model` (default
+   on) in Settings > Limits. Off means the card shows the counts and
+   the estimate only, as before.
+
+No SageMaker or other managed training or hosting service: milestone
+42 removed it. The model is `trees.json` in S3, trained in Glue by
+`jobs/src/ceap_jobs/learn.py`, scored in batch by the Glue outcome
+score job and online by the Go scorer, which already reads
+`trees.json`.
+
+Cost (estimate): the capped first model on `card_history` at 24.9M
+rows fits the cap with a sample of every positive and 5 times as many
+negatives; `nyc_yellow` at 962M rows may not, and then the card says
+"over the 0.50 USD cap: estimate X USD" and waits for Accept.
+
 ### From suggested action to a running pipeline
 
 The card fraud case, step by step:
@@ -609,12 +674,15 @@ The card fraud case, step by step:
 1. Mining finds `is_fraud` (2 values, 105,740 of 24,937,300 are 1, a
    fraud name). The Summary shows the suggested action "Learn which
    transactions are fraud" with a proposal (37).
-2. The proposal card runs one gated count by window on `card_history`:
-   positives and negatives in the train, calibration and test windows,
-   the cut dates, the leakage list, the gate, and the 43b estimate of
-   the baseline run. Accept is disabled with the reason when train has
-   under 500 positives or 500 negatives, or test under 100 positives.
-3. Accept starts `ceap-<stage>-brainlearn`, through the 43b gate:
+2. The settled version runs one gated count by window on
+   `card_history`: positives and negatives in the train, calibration
+   and test windows, the cut dates, the leakage list, the gate, and the
+   43b estimate of the baseline run. Accept is disabled with the reason
+   when train has under 500 positives or 500 negatives, or test under
+   100 positives.
+3. With the bar met and auto-train on, CEAP starts
+   `ceap-<stage>-brainlearn` in `mode: first`, through the 43b gate
+   with the 0.50 USD cap:
    - features: the history window pass over all 24,937,300 payments;
    - rules baseline: the rank average of the amount over the card's
      own 90-day mean, the merchant code's fraud rate in the train
@@ -629,12 +697,13 @@ The card fraud case, step by step:
    and computes PR-AUC, recall at the top 0.5% of test rows, the
    calibration error, the Brier skill score and their bootstrap bounds
    from bins.
-5. A pass makes the model the champion. A fail shows the numbers and
-   the rules stay the decision. On card data the next action is a
+5. The card shows the measured numbers. Nothing scores yet. A
+   person's Accept on a pass makes the model the champion. A fail shows
+   the numbers and the rules stay the decision. On card data the next action is a
    program on the payments with the alert flag (batch). "Hold risky
    payments with the Fraud check app" is not offered: the card payments
    do not fit the app's PaySim payment schema.
-6. After the pass, each new version (or append run) of `card_history`
+6. After Accept, each new version (or append run) of `card_history`
    starts `ceap-<stage>-outcomescore`, sized and gated. The drift step
    runs on each scored version. The weekly learn (36) and a drift flag
    start a challenger; it replaces the champion only by the same gate on
@@ -851,6 +920,7 @@ under 50 USD.
 | Bin error of PR-AUC from 10,000 bins | under 0.001 | to measure in 44c.0.4 |
 | 40c slices and 40d memos on outcome models | may read shop columns | to check in 44c.0.5 |
 | Glue egress on dev, a private subnet with no NAT | none exists | to build in 44d.4 |
+| Capped first model fits 0.50 USD on `card_history` | yes, with a 5x negative sample (estimate) | to measure in 44c.11 from the 44c.0 rates |
 | `$files` per-partition nulls for `nyc_yellow` | monthly partitions | to check; other tables use the sample count by month |
 
 ## Files
@@ -862,6 +932,7 @@ New: `services/internal/understand/home/numbers.go`,
 `jobs/src/ceap_jobs/brain/generic.py`,
 `jobs/src/ceap_jobs/score/outcome.py`,
 `jobs/src/ceap_jobs/monitor/outcome_drift.py`,
+`services/internal/models/brain/first.go`,
 `infra/lib/brain-states.ts`, `infra/lib/slot-states.ts`,
 `infra/lib/slot-role.ts`, `apps/features-sql/`,
 `apps/fraud-check-features/`, tests.
@@ -890,6 +961,10 @@ Not changed: `apps/fraud-check/`, `infra/lib/ml-schedules.ts`,
   role and noun tables per family; shop words absent on non-shop
   copies; Olist and Online Retail output equal to their stored copies
   with general as the only default pack.
+- Go: the capped first model writes only a `FIRST#` item; before
+  Accept no score table, status column, program or `CHAMPION` move;
+  one run per outcome and version; the off switch; refusal reasons
+  with counts.
 - Python: the leak test of Requirement 11.6 (future row, same-time row,
   keys, ids, raw times); the sample weights give the same positive rate
   within 1% of the full fixture; the test window is never sampled; the
@@ -898,7 +973,8 @@ Not changed: `apps/fraud-check/`, `infra/lib/ml-schedules.ts`,
   features on a small card fixture; population and `match: none`
   labels.
 - Infra: the brain learn workflow is gated and sized and the brain job
-  has no fixed worker count; the slot role denials; the slot job has a
+  has no fixed worker count; the first-model trigger passes a 0.50 USD
+  cap to the gate; the slot role denials; the slot job has a
   no-egress connection.
 - Web: `percent` floor cases; Contents and issue rows name tables.
 - Each task writes its test first; tests use fixtures of at most a few

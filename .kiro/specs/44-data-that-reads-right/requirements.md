@@ -46,10 +46,15 @@ Milestone 44, **Data that reads right**, fixes these in four parts:
   default pack. A label column such as `is_fraud` becomes a suggested
   action. Shop words apply only to shop data.
 - **44c, Learn any outcome.** A person (or a proposal) names an outcome
-  and an entity. CEAP builds features over all rows, trains on a
-  sample, calibrates, judges on the full test window against a rule,
-  scores every entity in Glue in batch, and shows the model card. Brain
-  learn moves into a gated, sized workflow. It works at 1 billion rows.
+  and an entity. When a dataset settles with a label column that has
+  enough positives, CEAP trains a capped first model by itself (at most
+  0.50 USD), so the proposal shows measured numbers, not a promise.
+  CEAP builds features over all rows, trains on a sample, calibrates,
+  judges on the full test window against a rule, and shows the model
+  card. Nothing scores or acts until a person accepts. After Accept it
+  scores every entity in Glue in batch, watches drift and relearns.
+  Brain learn moves into a gated, sized workflow. It works at 1 billion
+  rows.
 - **44d, Stage slots.** Each model stage ships a working default. An app
   may replace the feature stage or the model stage through a fixed
   contract, under a locked-down role, and the same gates judge it. The
@@ -110,6 +115,11 @@ data leakage, rule baseline, holdout, champion model).
 - **Alert budget:** the share of rows a team can review, such as the
   top 0.5% of transactions by score. Recall at the budget is the share
   of positives inside it.
+- **Settled version:** a data version whose ingest, checks and mining
+  have finished, so its label columns and counts are known.
+- **Capped first model:** the baseline run (Requirement 12.1) that CEAP
+  starts by itself on a settled version, under a hard cost cap. It is
+  measured, never used: it scores nothing and starts nothing.
 - **Model card:** the page section that says what a model predicts, on
   which data, how well against the rule, how it was made and its limits.
 
@@ -286,8 +296,9 @@ data leakage, rule baseline, holdout, champion model).
 #### Requirement 10: A suggested action, accepted by a person
 
 1. A label outcome SHALL appear as a suggested action and a proposal
-   (37), such as "Learn which transactions are fraud". Nothing SHALL
-   train before a person accepts it.
+   (37), such as "Learn which transactions are fraud". The only
+   training before a person accepts it SHALL be the capped first model
+   of Requirement 10.7.
 2. The card SHALL show, before Accept: the positive count and the class
    balance in the train, calibration and test windows (for example
    "105,740 fraud, 24,831,560 not fraud, 0.42%"), the split dates, the
@@ -318,6 +329,37 @@ data leakage, rule baseline, holdout, champion model).
    SHALL not return 400 on a family with an accepted label outcome.
 6. A pack outcome that the pack marks `learn: {via: refused}` SHALL be
    shown with its refusal reason and its counts, and SHALL not train.
+7. When a version settles and CEAP finds a label column with at least
+   500 positives in the train window and 100 in the test window (and
+   500 negatives in train, Requirement 12.6), CEAP SHALL start a capped
+   first model by itself: the baseline run of Requirement 12.1, with
+   the sampled train and calibration windows, the full later test
+   window, the rules baseline, the leakage list of Requirement 8.4 and
+   the gate of Requirement 12.8. It SHALL go through the 43b cost check
+   with a hard cap of 0.50 USD. It SHALL run once per outcome and
+   version, not again on later versions until Accept.
+8. After the capped first model ends, the proposal card SHALL show
+   measured numbers instead of a promise: PR-AUC and recall at the
+   alert budget (or AUC and top-10% gain for common outcomes) for the
+   model and for the rules, the gap with its 95% bounds, whether the
+   gate passed, the class balance per window, and the run's settled
+   cost and time.
+9. Before a person clicks Accept, the capped first model SHALL not
+   score any version, write a score table or status columns, start a
+   program or an action, or become a champion. After Accept the
+   pipeline of Requirement 13 SHALL run: the champion scores each new
+   version, drift is computed, and relearn follows the schedule.
+10. When the 43b check refuses the capped run (its estimate is over
+    0.50 USD or the unit's limit) or the positive bar of 10.7 is not
+    met, the card SHALL say why with the counts (estimate and cap, or
+    positives and negatives per window), and Accept SHALL stay open
+    for the gated run of 12.1 when only the cap refused it.
+11. A team SHALL be able to turn auto-train off in Settings. It SHALL
+    be on by default. When it is off, the card SHALL show the counts
+    and the estimate only, as in 10.2.
+12. The model SHALL be a `trees.json` file in S3, trained in Glue
+    (Requirement 12.5) and scored by Glue in batch and by the Go
+    scorer. No managed training or hosting service SHALL be used.
 
 #### Requirement 11: Default features
 
@@ -351,8 +393,11 @@ data leakage, rule baseline, holdout, champion model).
 
 #### Requirement 12: Baseline first, then train and judge at any size
 
-1. Accept SHALL run a cheap baseline first, in one gated run: a rules
-   baseline and a model on a stratified sample. For card payments the
+1. The first run of an outcome SHALL be a cheap baseline, in one gated
+   run: a rules baseline and a model on a stratified sample. It runs
+   by itself on a settled version as the capped first model
+   (Requirement 10.7), or on Accept when auto-train is off or the cap
+   refused it. For card payments the
    rules SHALL use the amount against the card's own history, the
    merchant code's fraud rate in the train window, and the number of
    distinct merchants on the card in the last 24 hours. When the family
@@ -408,7 +453,7 @@ data leakage, rule baseline, holdout, champion model).
    rows and goes through the 43b gate. `MaxLearnUSD`, the fixed 2
    workers and the fixed 40-minute timeout SHALL be removed. Shop
    outcomes SHALL keep their results on Olist and Online Retail.
-2. After a pass, the champion SHALL score every new data version in
+2. After a pass and a person's Accept, the champion SHALL score every new data version in
    Glue (each append run for `append` datasets), in a new outcome score
    job sized from rows and gated by 43b, and write
    `ceap.ds_<id>__score_<outcome>` with the key, chance, band, the alert
@@ -447,7 +492,9 @@ data leakage, rule baseline, holdout, champion model).
    as leakage, train on at most 5,000,000 sampled trips, score every
    card-paid trip in Glue, and record time and cost per step.
 2. On the card family CEAP SHALL learn `is_fraud` from the suggested
-   action: card numbers shown before Accept, the baseline run, the gate
+   action: the capped first model run by itself on the settled
+   version, its measured numbers and cost (at most 0.50 USD) shown
+   before Accept, no score table before Accept, the gate
    result on PR-AUC and recall at 0.5% on the full test window, with
    the leakage list of Requirement 8.4 left out.
 3. On Fin CEAP SHALL show the loan default outcome with the bank pack's
