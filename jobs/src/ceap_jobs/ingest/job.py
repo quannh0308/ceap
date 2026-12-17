@@ -262,7 +262,11 @@ def write_dataset(
     if not spark.catalog.tableExists(table):
         create_table(df, table, rule, distribution)
     spark.sql(f"DELETE FROM {table} WHERE _dataset_version = {int(version)}")
-    df.writeTo(table).option("mergeSchema", "true").append()
+    writer = df.writeTo(table).option("mergeSchema", "true")
+    if distribution:
+        writer = writer.option("distribution-mode", distribution)
+        writer = writer.option("fanout-enabled", str(distribution == "none").lower())
+    writer.append()
     return spark.table(table).where(sf.col("_dataset_version") == version).count()
 
 

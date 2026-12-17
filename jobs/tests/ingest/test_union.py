@@ -6,7 +6,8 @@ from typing import Any
 import pytest
 from pyspark.sql import SparkSession
 
-from ceap_jobs.ingest.job import main
+from ceap_jobs.ingest.job import main, table_properties
+from ceap_jobs.ingest.sample import TimeRule
 from ceap_jobs.ingest.union import IngestError, read_manifest, widen
 
 T = "tpep_pickup_datetime timestamp_ntz"
@@ -70,6 +71,7 @@ def test_main_unions_tlc_schema_groups_by_name(spark: SparkSession, tmp_path: Pa
     store = Store({"s3://l/m.json": json.dumps({"format": "parquet", "files": files})})
     argv = ["--dataset_id", "trips", "--dataset_version", "1", "--manifest_uri", "s3://l/m.json"]
     argv += ["--catalog", "local", "--schemas_uri", "s3://a/ingest/trips/1/schemas.json"]
+    argv += ["--distribution_mode", "hash"]
     assert main(argv, s3=store) == 3
     table = spark.table("local.ceap.ds_trips")
     types = dict(table.dtypes)
@@ -103,3 +105,13 @@ def test_main_reads_csv_groups_with_their_own_headers(spark: SparkSession, tmp_p
     ]
     with pytest.raises(IngestError, match="needs --manifest_uri"):
         main(["--dataset_id", "nofiles", "--dataset_version", "1"])
+
+
+def test_files_are_512_mb_and_a_year_or_month_table_writes_with_no_shuffle() -> None:
+    year = table_properties(TimeRule("t", "year", ""), None)
+    assert year["write.distribution-mode"] == "none"
+    assert year["write.spark.fanout.enabled"] == "true"
+    assert year["write.target-file-size-bytes"] == str(512 * 1024 * 1024)
+    assert year["write.metadata.metrics.max-inferred-column-defaults"] == "1000"
+    assert table_properties(TimeRule("t", "day", ""), None)["write.distribution-mode"] == "hash"
+    assert table_properties(TimeRule("t", "day", ""), "none")["write.distribution-mode"] == "none"
