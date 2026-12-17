@@ -117,7 +117,9 @@ func SuggestActions(x Facts) []Action {
 	if a, ok := watchAction(x); ok {
 		out = append(out, a)
 	}
-	out = append(out, Action{ID: ActionStatus, Kind: KindStatus, By: ByCEAP, Title: "Write status columns on every record",
+	main := x.Family.member(x.Family.ID)
+	out = append(out, Action{ID: ActionStatus, Kind: KindStatus, By: ByCEAP,
+		Title: fmt.Sprintf("Write status columns on every %s (%s in %s)", x.Family.Noun(main.Dataset), formatCount(main.Rows), main.Dataset),
 		Why:   statusWhy(x.Family),
 		Count: mainRows(x.Family), Unit: mainUnit(x.Family), Dataset: x.Family.ID, Link: "/data/" + x.Family.ID + "/details/adds"})
 	for i := range out {
@@ -251,14 +253,7 @@ func pickSource(all []Action, fallback int) int {
 
 func mainRows(f Family) int64 { return f.Table(f.ID).Rows }
 
-func mainUnit(f Family) string {
-	for _, m := range f.Members {
-		if m.Dataset == f.ID {
-			return unitOf(m.Role)
-		}
-	}
-	return "rows"
-}
+func mainUnit(f Family) string { return Plural(f.Noun(f.ID)) }
 
 func campaign(id, title, ask, cadence string) Action {
 	return Action{ID: id, Kind: KindCampaign, By: ByCustomers, Title: title, Ask: ask, Cadence: cadence, Holdout: MinHoldout, Unit: "people"}
@@ -362,7 +357,8 @@ func requestActions(x Facts) []Action {
 	var out []Action
 	for _, r := range GroupRequests(x.Family, x.Issues) {
 		top := r.Columns[0]
-		a := Action{ID: RequestAction(r.Dataset), Kind: KindDataRequest, By: BySource, Count: requestCount(x, r), Unit: r.Unit,
+		count, exact := requestCount(x, r)
+		a := Action{ID: RequestAction(r.Dataset), Kind: KindDataRequest, By: BySource, Count: count, Unit: r.Unit,
 			Dataset: r.Dataset, Column: top.Column, NeedID: "measured:" + top.Column, Link: "/data/" + r.Dataset + "/details/columns"}
 		var names, evidence []string
 		for i := range r.Columns {
@@ -371,37 +367,38 @@ func requestActions(x Facts) []Action {
 			names = append(names, labelColumn(r.Role, c.Column))
 			evidence = append(evidence, fmt.Sprintf("%#q %s empty", c.Column, formatCount(c.Count)))
 		}
-		a.Title, a.Why = describeRequest(r, names, a.Count)
+		a.Title, a.Why = describeRequest(r, names, a.Count, exact)
 		a.Evidence = fmt.Sprintf("profile of %s version %d: %s", r.Dataset, x.Family.Table(r.Dataset).Version, strings.Join(evidence, ", "))
 		out = append(out, a)
 	}
 	return out
 }
 
-func requestCount(x Facts, r SourceRequest) int64 {
+// requestCount is how many rows miss at least one of the columns: exact from the rollup or for one column, else the largest column as a lower bound.
+func requestCount(x Facts, r SourceRequest) (n int64, exact bool) {
 	if x.Rollup != nil && x.Rollup.EmptyRecords != nil {
 		if n, ok := x.Rollup.EmptyRecords[r.Dataset]; ok {
-			return n
+			return n, true
 		}
 	}
-	return r.Columns[0].Count
+	return r.Columns[0].Count, len(r.Columns) == 1
 }
 
-func describeRequest(r SourceRequest, names []string, count int64) (title, why string) {
-	share := 0.0
+func describeRequest(r SourceRequest, names []string, count int64, exact bool) (title, why string) {
+	share := ""
 	if r.Rows > 0 {
-		share = 100 * float64(count) / float64(r.Rows)
+		share = " (" + Percent(float64(count)/float64(r.Rows)) + ")"
 	}
+	in := fmt.Sprintf("%s of %s %s in %s%s", formatCount(count), formatCount(r.Rows), r.Unit, r.Dataset, share)
 	if len(names) == 1 {
-		return "Ask the source owner to fill " + names[0], fmt.Sprintf("%s %s (%.1f%%) have no %s.", formatCount(count), r.Unit, share, names[0])
-	}
-	noun := strings.TrimSuffix(unitOf(r.Role), "s")
-	if r.Role == RoleLines || r.Role == RoleOther || r.Role == "" {
-		noun = "source"
+		return "Ask the source owner to fill " + names[0], fmt.Sprintf("%s have no %s.", in, names[0])
 	}
 	list := strings.Join(names[:len(names)-1], ", ") + " or " + names[len(names)-1]
-	return fmt.Sprintf("Ask the source owner to fill %d %s columns", len(names), noun),
-		fmt.Sprintf("%s %s (%.1f%%) miss %s.", formatCount(count), r.Unit, share, list)
+	if !exact {
+		in = "At least " + in
+	}
+	return fmt.Sprintf("Ask the source owner to fill %d columns of %s", len(names), r.Dataset),
+		fmt.Sprintf("%s miss %s.", in, list)
 }
 
 func resolveState(x Facts, a *Action) {

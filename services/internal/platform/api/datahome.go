@@ -37,6 +37,10 @@ func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, busine
 	if err := dataset.ValidateDatasetID(id); err != nil {
 		return home.Family{}, business.Stored{}, err
 	}
+	id, err := s.familyMain(ctx, id)
+	if err != nil {
+		return home.Family{}, business.Stored{}, err
+	}
 	stored, _, err := s.readStored(ctx, id)
 	if err != nil {
 		return home.Family{}, business.Stored{}, err

@@ -97,10 +97,10 @@ func TestSuggestActionsRanksAndBlocksWithoutContact(t *testing.T) {
 		t.Fatal("an empty segment gets no action")
 	}
 	req, ok := FindAction(all, "request-olist_orders_full")
-	if !ok || req.By != BySource || req.NeedID != "measured:order_delivered_customer_date" || req.Count != 2965 || req.Title != "Ask the source owner to fill 2 order columns" {
+	if !ok || req.By != BySource || req.NeedID != "measured:order_delivered_customer_date" || req.Count != 2965 || req.Title != "Ask the source owner to fill 2 columns of olist_orders_full" {
 		t.Fatalf("request %+v", req)
 	}
-	if req.Why != "2,965 orders (3.0%) miss delivered customer date or delivered carrier date." || !strings.Contains(req.Evidence, "`order_delivered_carrier_date` 1,783 empty") {
+	if req.Why != "At least 2,965 of 99,441 orders in olist_orders_full (3.0%) miss delivered customer date or delivered carrier date." || !strings.Contains(req.Evidence, "`order_delivered_carrier_date` 1,783 empty") {
 		t.Fatalf("request %+v", req)
 	}
 	assertRanked(t, all)
@@ -161,10 +161,10 @@ func TestSuggestActionsWithoutRollupUsesTheTargetingFact(t *testing.T) {
 
 func TestBuildHomeShowsOneScreen(t *testing.T) {
 	h := BuildHome(olistFacts())
-	if h.Sentence != "An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables." {
+	if h.Sentence != "An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items)." {
 		t.Fatalf("sentence %q", h.Sentence)
 	}
-	if len(h.Headline) != 4 || h.Headline[0].Value != 99441 || h.Headline[1].Note != "162 with no review" || h.Headline[2].Value != 96096 || h.Headline[3].Unit != "share" {
+	if len(h.Headline) != 4 || h.Headline[0].Value != 443707 || h.Headline[1].Note != "162 with no review" || h.Headline[2].Value != 96096 || h.Headline[3].Unit != "share" {
 		t.Fatalf("headline %+v", h.Headline)
 	}
 	if len(h.Notes) != 1 || h.Notes[0] != "Only 3.1% of people bought more than once, so most sales come from first-time buyers." {
@@ -176,14 +176,14 @@ func TestBuildHomeShowsOneScreen(t *testing.T) {
 	if len(h.Issues) != MaxIssues || len(h.Actions) != TopActions || len(h.Contains) != 5 {
 		t.Fatalf("home %+v", h)
 	}
-	if h.Contains[1].Label != "Order lines (product id, price)" || h.Contains[2].Label != "Products (category name, photos qty)" {
+	if h.Contains[1].Label != "olist_order_items, order lines" || h.Contains[2].Label != "olist_products, products" {
 		t.Fatalf("contains %+v", h.Contains)
 	}
 	if h.Completeness <= 0.9 || h.Completeness >= 1 {
 		t.Fatalf("completeness %f", h.Completeness)
 	}
 	one := BuildHome(Facts{Family: BuildFamily(paysimGroup(), nil)})
-	if one.Sentence != "A dataset: 1,000 rows, in 1 table." || len(one.Headline) != 2 || one.Completeness != 1 {
+	if one.Sentence != "A dataset: 1,000 rows." || len(one.Headline) != 2 || one.Completeness != 1 {
 		t.Fatalf("paysim %+v", one)
 	}
 }

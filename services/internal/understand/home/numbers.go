@@ -1,0 +1,112 @@
+package home
+
+import (
+	"cmp"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+)
+
+// TableNumbers are the counts of one table that every page reads.
+type TableNumbers struct {
+	Dataset, Noun, Role string
+	Rows                int64
+	Filled, Cells       int64
+	From, To            string
+}
+
+// Numbers are the family's counts, built once per read: the total is the sum of the tables.
+type Numbers struct {
+	Rows     int64
+	Tables   []TableNumbers
+	Largest  string
+	From, To string
+	FromBy   string
+	ToBy     string
+	Trimmed  int64
+}
+
+func FamilyNumbers(f Family) Numbers {
+	var n Numbers
+	for i := range f.Members {
+		m := &f.Members[i]
+		t := TableNumbers{Dataset: m.Dataset, Noun: f.Noun(m.Dataset), Role: f.Kinds[m.Dataset], Rows: m.Rows}
+		t.Filled, t.Cells = countFilled(f, *m)
+		if from, to, ok := columnSpan(*m); ok {
+			t.From, t.To = from, to
+		}
+		n.Rows += m.Rows
+		n.Tables = append(n.Tables, t)
+		if t.From != "" && (n.From == "" || t.From < n.From) {
+			n.From, n.FromBy = t.From, t.Dataset
+		}
+		if t.To != "" && t.To > n.To {
+			n.To, n.ToBy = t.To, t.Dataset
+		}
+	}
+	if len(n.Tables) > 0 {
+		n.Largest = slices.MaxFunc(n.Tables, func(a, b TableNumbers) int { return cmp.Compare(a.Rows, b.Rows) }).Dataset
+	}
+	return n
+}
+
+func (n Numbers) Table(id string) TableNumbers {
+	i := slices.IndexFunc(n.Tables, func(t TableNumbers) bool { return t.Dataset == id })
+	if i < 0 {
+		return TableNumbers{}
+	}
+	return n.Tables[i]
+}
+
+// Span is the family date range as months, such as "Jan 1993" to "Dec 1998".
+func (n Numbers) Span() (from, to string, ok bool) {
+	a, errA := time.Parse(time.DateOnly, n.From)
+	b, errB := time.Parse(time.DateOnly, n.To)
+	if errA != nil || errB != nil {
+		return "", "", false
+	}
+	return a.Format("Jan 2006"), b.Format("Jan 2006"), true
+}
+
+func columnSpan(m Member) (from, to string, ok bool) {
+	c, found := m.Column(m.Time)
+	if !found || c.Min == nil || c.Max == nil {
+		return "", "", false
+	}
+	from, to = firstDate(*c.Min), firstDate(*c.Max)
+	_, errA := time.Parse(time.DateOnly, from)
+	_, errB := time.Parse(time.DateOnly, to)
+	return from, to, errA == nil && errB == nil
+}
+
+func countFilled(f Family, m Member) (filled, cells int64) {
+	for i := range m.Columns {
+		c := &m.Columns[i]
+		if f.hasRole(m.Dataset, c.Name) && m.Rows > 0 && !notCollected(*c) {
+			filled, cells = filled+m.Rows-c.NullCount, cells+m.Rows
+		}
+	}
+	return filled, cells
+}
+
+// MaxCollectedShare is the filled share at or under which a column counts as not collected: at most 1 in 100,000 rows.
+const MaxCollectedShare = 1e-5
+
+func notCollected(c dataset.ColumnProfile) bool {
+	return c.RowCount > 0 && float64(c.RowCount-c.NullCount) <= MaxCollectedShare*float64(c.RowCount)
+}
+
+// Percent writes a share with one decimal: a share under 0.1% reads "under 0.1%" and a share under 1 never reads 100.0%.
+func Percent(share float64) string {
+	switch {
+	case share <= 0:
+		return "0%"
+	case share < 0.001:
+		return "under 0.1%"
+	case share < 1 && share >= 0.9995:
+		return "99.9%"
+	}
+	return strconv.FormatFloat(100*share, 'f', 1, 64) + "%"
+}

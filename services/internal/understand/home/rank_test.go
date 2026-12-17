@@ -40,10 +40,10 @@ func TestRequestsMergePerTableAndDropTinyGaps(t *testing.T) {
 	x.Rollup.EmptyRecords = map[string]int64{"olist_products": 611}
 	all := SuggestActions(x)
 	req, ok := FindAction(all, "request-olist_products")
-	if !ok || req.Count != 611 || req.Title != "Ask the source owner to fill 4 product columns" || len(req.Columns) != 4 {
+	if !ok || req.Count != 611 || req.Title != "Ask the source owner to fill 4 columns of olist_products" || len(req.Columns) != 4 {
 		t.Fatalf("products request %+v", req)
 	}
-	if req.Why != "611 products (1.9%) miss category name, photos qty, name len or description len." {
+	if req.Why != "611 of 32,951 products in olist_products (1.9%) miss category name, photos qty, name len or description len." {
 		t.Fatalf("why %q", req.Why)
 	}
 	if slices.Contains(req.Columns, "product_weight_g") {
@@ -181,12 +181,12 @@ func TestBlockedCampaignSaysATestRunStillWorks(t *testing.T) {
 func TestHeadlineUsesTheProductsProfileWhileTheRollupBuilds(t *testing.T) {
 	x := olistFacts()
 	x.Rollup = &Rollup{Status: StateBuilding}
-	h := buildHeadline(x)
+	h := buildHeadline(x, FamilyNumbers(x.Family))
 	if len(h) != 4 || h[1].Label != "products" || h[1].Value != 32951 || h[1].Note != "review counts are being built" {
 		t.Fatalf("headline %+v", h)
 	}
 	x.Rollup = olistRollup()
-	if h := buildHeadline(x); h[1].Note != "162 with no review" || h[2].Note != "99,441 customer ids; one person can have several" {
+	if h := buildHeadline(x, FamilyNumbers(x.Family)); h[1].Note != "162 with no review" || h[2].Note != "99,441 customer ids; one person can have several" {
 		t.Fatalf("headline %+v", h)
 	}
 }

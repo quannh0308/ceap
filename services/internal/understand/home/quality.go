@@ -34,7 +34,7 @@ var (
 // Issue is one quality problem of the family with who can fix it.
 type Issue struct {
 	ID, Label, Dataset, Column string
-	Count                      int64
+	Count, Of                  int64
 	Unit                       string
 	Share                      float64
 	FixBy                      string
@@ -42,15 +42,7 @@ type Issue struct {
 	Severity                   string
 }
 
-func unitOf(role string) string {
-	switch role {
-	case RoleOrders, RoleProducts, RoleCustomers, RoleReviews:
-		return role
-	case RoleLines:
-		return "order lines"
-	}
-	return "rows"
-}
+func unitOf(f Family, m Member) string { return Plural(f.Noun(m.Dataset)) }
 
 func (f Family) hasRole(dataset, column string) bool {
 	for _, t := range f.Tags {
@@ -65,7 +57,7 @@ func FindIssues(f Family, r *Rollup, findings map[string][]check.Finding) []Issu
 	var out []Issue
 	for _, m := range f.Members {
 		out = append(out, findEmpty(f, m)...)
-		out = append(out, convertFindings(m, findings[m.Dataset])...)
+		out = append(out, convertFindings(f, m, findings[m.Dataset])...)
 	}
 	if r != nil && r.Status != "" && r.Rows > 0 {
 		out = append(out, rollupIssues(*r)...)
@@ -104,11 +96,11 @@ func findEmpty(f Family, m Member) []Issue {
 	var out []Issue
 	for i := range m.Columns {
 		c := &m.Columns[i]
-		if c.NullCount == 0 || m.Rows == 0 || !f.hasRole(m.Dataset, c.Name) {
+		if c.NullCount == 0 || m.Rows == 0 || !f.hasRole(m.Dataset, c.Name) || notCollected(*c) {
 			continue
 		}
 		issue := Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + labelColumn(m.Role, c.Name), Dataset: m.Dataset, Column: c.Name,
-			Count: c.NullCount, Unit: unitOf(m.Role), Share: float64(c.NullCount) / float64(m.Rows), FixBy: FixSource, Severity: rateSeverity(f, m, c.Name)}
+			Count: c.NullCount, Of: m.Rows, Unit: unitOf(f, m), Share: float64(c.NullCount) / float64(m.Rows), FixBy: FixSource, Severity: rateSeverity(f, m, c.Name)}
 		switch {
 		case customerFilled.MatchString(plain(c.Name)):
 			issue.FixBy = FixCustomers
@@ -120,7 +112,7 @@ func findEmpty(f Family, m Member) []Issue {
 	return out
 }
 
-func convertFindings(m Member, findings []check.Finding) []Issue {
+func convertFindings(f Family, m Member, findings []check.Finding) []Issue {
 	var out []Issue
 	for i := range findings {
 		fd := &findings[i]
@@ -129,7 +121,7 @@ func convertFindings(m Member, findings []check.Finding) []Issue {
 			continue
 		}
 		out = append(out, Issue{ID: "check:" + m.Dataset + ":" + fd.CheckID, Label: label, Dataset: m.Dataset, Column: fd.Column,
-			Count: fd.Failing, Unit: unitOf(m.Role), Share: fd.Share, FixBy: FixCEAP, ActionID: ActionStatus, Severity: SeverityMedium})
+			Count: fd.Failing, Of: m.Rows, Unit: unitOf(f, m), Share: fd.Share, FixBy: FixCEAP, ActionID: ActionStatus, Severity: SeverityMedium})
 	}
 	return out
 }
@@ -137,11 +129,11 @@ func convertFindings(m Member, findings []check.Finding) []Issue {
 func rollupIssues(r Rollup) []Issue {
 	var out []Issue
 	if n := r.Filters["no_review"]; n > 0 {
-		out = append(out, Issue{ID: "rollup:no_review", Label: "No review", Dataset: r.Table, Count: n, Unit: RoleProducts,
+		out = append(out, Issue{ID: "rollup:no_review", Label: "No review", Dataset: r.Table, Count: n, Of: r.Rows, Unit: RoleProducts,
 			Share: float64(n) / float64(r.Rows), FixBy: FixCustomers, ActionID: ActionReviews, Severity: SeverityMedium})
 	}
 	if n := r.Filters["few_photos"]; n > 0 {
-		out = append(out, Issue{ID: "rollup:few_photos", Label: "1 photo or none", Dataset: r.Table, Count: n, Unit: RoleProducts,
+		out = append(out, Issue{ID: "rollup:few_photos", Label: "1 photo or none", Dataset: r.Table, Count: n, Of: r.Rows, Unit: RoleProducts,
 			Share: float64(n) / float64(r.Rows), FixBy: FixSource, Severity: SeverityMedium})
 	}
 	return out
@@ -150,12 +142,8 @@ func rollupIssues(r Rollup) []Issue {
 func Completeness(f Family) float64 {
 	var filled, cells int64
 	for _, m := range f.Members {
-		for i := range m.Columns {
-			c := &m.Columns[i]
-			if f.hasRole(m.Dataset, c.Name) && m.Rows > 0 {
-				filled, cells = filled+m.Rows-c.NullCount, cells+m.Rows
-			}
-		}
+		fl, c := countFilled(f, m)
+		filled, cells = filled+fl, cells+c
 	}
 	if cells == 0 {
 		return 1

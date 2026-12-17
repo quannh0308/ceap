@@ -100,11 +100,11 @@ func TestBankLineOneIsWrittenFromThePack(t *testing.T) {
 		dataset.ColumnProfile{Name: "is_fraud", Type: "bigint", Mean: ptr(0.0114)})
 	g.Tables[0].Columns[1].DistinctCount = 5000
 	g.Packs = active
-	if got := describeFamily(BuildFamily(g, nil)); got != "Payments: 5,000 transactions from 5,000 sender accounts, 57 marked as fraud (1.1%)." {
+	if got := describeOf(BuildFamily(g, nil)); got != "Payments: 5,000 transactions from 5,000 sender accounts, 57 marked as fraud (1.1%)." {
 		t.Fatal(got)
 	}
 	g.Packs = nil
-	if got := describeFamily(BuildFamily(g, nil)); got != "A dataset: 5,000 rows, in 1 table." {
+	if got := describeOf(BuildFamily(g, nil)); got != "A dataset: 5,000 rows." {
 		t.Fatal(got)
 	}
 }
@@ -154,3 +154,5 @@ func TestAPersonalPhoneKindIsAContactAndBankStatusColumnsSayFraudRisk(t *testing
 		t.Fatal(got)
 	}
 }
+
+func describeOf(f Family) string { return describeFamily(f, FamilyNumbers(f)) }

@@ -32,7 +32,7 @@ func LoadFamily(ctx context.Context, src business.Sources, id string, mined busi
 		}
 		g.Tables = append(g.Tables, t)
 	}
-	g.Links = business.FindLinks(g.Tables)
+	g.Links, g.LeftOut = business.FindLinks(g.Tables), mined.LeftOut
 	tags := mined.Roles
 	if len(tags) == 0 {
 		for _, t := range g.Tables {

@@ -122,7 +122,8 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 		return business.Stored{}, err
 	}
 	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Worder: s.deps.Worder,
-		Models: s.deps.Models.Registry, Roles: s.deps.Roles, Confirmed: confirmed, Packs: active, Admit: admitIn(reach)}
+		Models: s.deps.Models.Registry, Roles: s.deps.Roles, Confirmed: confirmed, Packs: active, Admit: admitIn(reach),
+		Probes: s.probeGate(ctx, id)}
 	st := s.deps.Questions
 	if st == nil {
 		st = discardQuestions{}

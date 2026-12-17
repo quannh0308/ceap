@@ -25,7 +25,7 @@ const (
 var (
 	personName   = regexp.MustCompile(`customer|person|user|nameorig|buyer|client`)
 	itemName     = regexp.MustCompile(`product|item|stock|sku|article`)
-	statusName   = regexp.MustCompile(`status|state`)
+	statusName   = regexp.MustCompile(`status`)
 	amountName   = regexp.MustCompile(`amount|value|price|total|payment|spend|revenue`)
 	quantityName = regexp.MustCompile(`quantity|qty|units`)
 	photoName    = regexp.MustCompile(`photo|image|picture`)
@@ -49,6 +49,8 @@ type Family struct {
 	Tags    []business.RoleTag
 	Shop    Shop
 	Group   business.Group
+	// Nouns and Kinds hold each table's row noun and table kind by dataset id.
+	Nouns, Kinds map[string]string
 }
 
 // Shop names the columns of a store-shaped family; empty names mean the family lacks them.
@@ -80,28 +82,34 @@ func named(re *regexp.Regexp) func(c dataset.ColumnProfile) bool {
 }
 
 func BuildFamily(g business.Group, tags []business.RoleTag) Family {
-	f := Family{ID: g.Main, Name: nameFamily(g), Tags: tags, Group: g}
+	f := Family{ID: g.Main, Name: nameFamily(g), Tags: tags, Group: g, Nouns: map[string]string{}, Kinds: map[string]string{}}
 	f.Shop = findShop(g)
+	ids := make([]string, 0, len(g.Tables))
 	for _, t := range g.Tables {
-		f.Members = append(f.Members, Member{Table: t, Role: classifyTable(t, f.Shop)})
+		ids = append(ids, t.Dataset)
+	}
+	for _, t := range g.Tables {
+		role, shop := classifyTable(t, f.Shop)
+		f.Members = append(f.Members, Member{Table: t, Role: role})
+		f.Kinds[t.Dataset], f.Nouns[t.Dataset] = findKind(t, g.Links), findNoun(t, role, shop, ids)
 	}
 	return f
 }
 
-func classifyTable(t business.Table, s Shop) string {
+func classifyTable(t business.Table, s Shop) (role string, shop bool) {
 	switch t.Dataset {
 	case s.Orders:
-		return RoleOrders
+		return RoleOrders, true
 	case s.Lines:
-		return RoleLines
+		return RoleLines, true
 	case s.Products:
-		return RoleProducts
+		return RoleProducts, true
 	case s.People:
-		return RoleCustomers
+		return RoleCustomers, true
 	case s.Reviews:
-		return RoleReviews
+		return RoleReviews, true
 	}
-	return classifyByColumns(t)
+	return classifyByColumns(t), false
 }
 
 func classifyByColumns(t business.Table) string {
@@ -222,3 +230,6 @@ func (f Family) Versions() map[string]int {
 	}
 	return out
 }
+
+// Noun is the row noun of one table of the family, "row" when the table is not in it.
+func (f Family) Noun(id string) string { return cmp.Or(f.Nouns[id], "row") }

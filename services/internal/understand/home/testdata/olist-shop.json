@@ -216,57 +216,66 @@
   "campaign-reviews"
  ],
  "Home": {
-  "Sentence": "An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.",
+  "Sentence": "An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items).",
   "Headline": [
    {
-    "Label": "orders",
-    "Value": 99441,
+    "Label": "rows in 5 tables",
+    "Value": 443707,
     "Unit": "count",
-    "Note": "Sep 2016 to Oct 2018"
+    "Note": "most are order lines (112,650 in olist_order_items); Sep 2016 to Oct 2018",
+    "Dataset": ""
    },
    {
     "Label": "products",
     "Value": 32951,
     "Unit": "count",
-    "Note": "162 with no review"
+    "Note": "162 with no review",
+    "Dataset": ""
    },
    {
     "Label": "people",
     "Value": 96096,
     "Unit": "count",
-    "Note": "99,441 customer ids; one person can have several"
+    "Note": "99,441 customer ids; one person can have several",
+    "Dataset": ""
    },
    {
     "Label": "complete",
     "Value": 0.9972278607427364,
     "Unit": "share",
-    "Note": ""
+    "Note": "",
+    "Dataset": ""
    }
   ],
   "Contains": [
    {
-    "Label": "Orders (status, purchase timestamp)",
+    "Label": "olist_orders_full, orders",
     "Dataset": "olist_orders_full",
+    "Noun": "order",
     "Rows": 99441
    },
    {
-    "Label": "Order lines (product id, price)",
+    "Label": "olist_order_items, order lines",
     "Dataset": "olist_order_items",
+    "Noun": "order line",
     "Rows": 112650
    },
    {
-    "Label": "Products (category name, photos qty)",
+    "Label": "olist_products, products",
     "Dataset": "olist_products",
+    "Noun": "product",
     "Rows": 32951
    },
    {
-    "Label": "Reviews (score)",
+    "Label": "olist_order_reviews, reviews",
     "Dataset": "olist_order_reviews",
+    "Noun": "review",
     "Rows": 99224
    },
    {
-    "Label": "Customers (state)",
+    "Label": "olist_customers, customers",
     "Dataset": "olist_customers",
+    "Noun": "customer",
     "Rows": 99441
    }
   ],
@@ -281,6 +290,7 @@
     "Dataset": "olist_orders_full",
     "Column": "order_delivered_customer_date",
     "Count": 2965,
+    "Of": 99441,
     "Unit": "orders",
     "Share": 0.02981667521444877,
     "FixBy": "source",
@@ -293,6 +303,7 @@
     "Dataset": "olist_orders_full",
     "Column": "order_delivered_carrier_date",
     "Count": 1783,
+    "Of": 99441,
     "Unit": "orders",
     "Share": 0.017930229985619613,
     "FixBy": "source",
@@ -305,6 +316,7 @@
     "Dataset": "rollup_olist_orders_full_product",
     "Column": "",
     "Count": 16489,
+    "Of": 32951,
     "Unit": "products",
     "Share": 0.5004096992504021,
     "FixBy": "source",
@@ -317,6 +329,7 @@
     "Dataset": "olist_order_reviews",
     "Column": "",
     "Count": 814,
+    "Of": 99224,
     "Unit": "reviews",
     "Share": 0.008,
     "FixBy": "ceap",
@@ -329,6 +342,7 @@
     "Dataset": "olist_products",
     "Column": "product_category_name",
     "Count": 610,
+    "Of": 32951,
     "Unit": "products",
     "Share": 0.018512336499651,
     "FixBy": "source",
@@ -409,7 +423,7 @@
     "ID": "status-columns",
     "Kind": "status_columns",
     "By": "ceap",
-    "Title": "Write status columns on every record",
+    "Title": "Write status columns on every order (99,441 in olist_orders_full)",
     "Why": "CEAP can write quality flags, segment and next step next to each of the 99,441 orders.",
     "Evidence": "",
     "Count": 99441,
@@ -514,6 +528,67 @@
   "Pages": {
    "Products": true,
    "Customers": true
+  },
+  "Numbers": {
+   "Rows": 443707,
+   "Tables": [
+    {
+     "Dataset": "olist_orders_full",
+     "Noun": "order",
+     "Role": "entity",
+     "Rows": 99441,
+     "Filled": 691339,
+     "Cells": 696087,
+     "From": "2016-09-04",
+     "To": "2018-10-17"
+    },
+    {
+     "Dataset": "olist_order_items",
+     "Noun": "order line",
+     "Role": "event",
+     "Rows": 112650,
+     "Filled": 563250,
+     "Cells": 563250,
+     "From": "2016-09-04",
+     "To": "2018-10-17"
+    },
+    {
+     "Dataset": "olist_products",
+     "Noun": "product",
+     "Role": "entity",
+     "Rows": 32951,
+     "Filled": 97633,
+     "Cells": 98853,
+     "From": "",
+     "To": ""
+    },
+    {
+     "Dataset": "olist_order_reviews",
+     "Noun": "review",
+     "Role": "event",
+     "Rows": 99224,
+     "Filled": 396896,
+     "Cells": 396896,
+     "From": "2016-09-04",
+     "To": "2018-10-17"
+    },
+    {
+     "Dataset": "olist_customers",
+     "Noun": "customer",
+     "Role": "entity",
+     "Rows": 99441,
+     "Filled": 397764,
+     "Cells": 397764,
+     "From": "",
+     "To": ""
+    }
+   ],
+   "Largest": "olist_order_items",
+   "From": "2016-09-04",
+   "To": "2018-10-17",
+   "FromBy": "olist_orders_full",
+   "ToBy": "olist_orders_full",
+   "Trimmed": 0
   }
  }
 }

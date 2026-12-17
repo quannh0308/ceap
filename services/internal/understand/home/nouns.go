@@ -1,0 +1,145 @@
+package home
+
+import (
+	"slices"
+	"strings"
+	"unicode"
+
+	"github.com/quannh0308/ceap/services/internal/understand/business"
+)
+
+const (
+	KindEntity    = "entity"
+	KindEvent     = "event"
+	KindLink      = "link"
+	KindReference = "reference"
+
+	MaxReferenceRows = 1000
+)
+
+var (
+	shopNouns   = map[string]string{RoleOrders: "order", RoleLines: "order line", RoleProducts: "product", RoleCustomers: "customer", RoleReviews: "review"}
+	tableWords  = map[string]string{"trans": "transaction", "txn": "transaction", "txns": "transaction", "disp": "account link", "order": "payment order"}
+	vagueWords  = []string{"full", "history", "data", "raw", "all", "table", "main", "clean", "new", "old", "copy", "sample", "slice"}
+	vagueNouns  = []string{"record", "records", "event", "events", "row", "rows", "entry", "entries", "data", "display", "occurrence", "step", "item"}
+	vagueTwoWay = " or "
+)
+
+// findKind says what a table holds from its keys, time column and links, before any pack.
+func findKind(t business.Table, links []business.Link) string {
+	linkedTo, linksOut := 0, 0
+	for _, l := range links {
+		if l.To == t.Dataset {
+			linkedTo++
+		}
+		if l.From == t.Dataset {
+			linksOut++
+		}
+	}
+	unique := len(t.Key) == 1 && keyDistinct(t) >= t.Rows
+	switch {
+	case t.Rows <= MaxReferenceRows && linkedTo > 0 && linksOut == 0:
+		return KindReference
+	case unique && linkedTo > 0:
+		return KindEntity
+	case linksOut >= 2 && len(t.Columns) <= linksOut+2:
+		return KindLink
+	case t.Time != "":
+		return KindEvent
+	}
+	return KindEntity
+}
+
+func keyDistinct(t business.Table) int64 {
+	if c, ok := t.Column(t.Key[0]); ok {
+		return c.DistinctCount
+	}
+	return 0
+}
+
+// findNoun names one row of a table: a shop role with shop evidence, a word of the table's own name, the confirmed row noun, the key, else "row".
+func findNoun(t business.Table, role string, shop bool, ids []string) string {
+	if n := shopNouns[role]; shop && n != "" {
+		return n
+	}
+	if n := nameWord(t.Dataset, ids); n != "" {
+		return n
+	}
+	if t.Notes != nil {
+		if n := cleanNoun(t.Notes.RowNoun); n != "" {
+			return n
+		}
+	}
+	if len(t.Key) == 1 && strings.HasSuffix(t.Key[0], "_id") {
+		return strings.ReplaceAll(strings.TrimSuffix(t.Key[0], "_id"), "_", " ")
+	}
+	return "row"
+}
+
+func nameWord(id string, ids []string) string {
+	if len(ids) < 2 {
+		return ""
+	}
+	prefix := commonPrefix(ids)
+	prefix = prefix[:strings.LastIndex(prefix, "_")+1]
+	rest := strings.TrimPrefix(id, prefix)
+	if rest == id || rest == "" || strings.Contains(rest, "_") {
+		return ""
+	}
+	if w, ok := tableWords[rest]; ok {
+		return w
+	}
+	if len(rest) < 3 || slices.Contains(vagueWords, rest) || strings.ContainsFunc(rest, func(r rune) bool { return !unicode.IsLetter(r) }) {
+		return ""
+	}
+	return singular(rest)
+}
+
+func cleanNoun(s string) string {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" || strings.Contains(s, vagueTwoWay) {
+		return ""
+	}
+	words := strings.Fields(s)
+	for len(words) > 0 && slices.Contains(vagueNouns, words[len(words)-1]) {
+		words = words[:len(words)-1]
+	}
+	if len(words) == 0 || len(words) > 2 {
+		return ""
+	}
+	return strings.Join(words, " ")
+}
+
+func singular(w string) string {
+	switch {
+	case strings.HasSuffix(w, "ies") && len(w) > 4:
+		return w[:len(w)-3] + "y"
+	case strings.HasSuffix(w, "sses"), strings.HasSuffix(w, "ches"), strings.HasSuffix(w, "shes"), strings.HasSuffix(w, "xes"):
+		return w[:len(w)-2]
+	case strings.HasSuffix(w, "s") && !strings.HasSuffix(w, "ss"):
+		return w[:len(w)-1]
+	}
+	return w
+}
+
+// Plural is the noun for many rows, such as "transactions" or "taxi rides".
+func Plural(noun string) string {
+	if noun == "" {
+		return "rows"
+	}
+	switch {
+	case strings.HasSuffix(noun, "y") && !strings.ContainsAny(noun[len(noun)-2:len(noun)-1], "aeiou"):
+		return noun[:len(noun)-1] + "ies"
+	case strings.HasSuffix(noun, "s"), strings.HasSuffix(noun, "x"), strings.HasSuffix(noun, "ch"), strings.HasSuffix(noun, "sh"):
+		return noun + "es"
+	}
+	return noun + "s"
+}
+
+// CountOf writes a count with its noun, such as "1 transaction" or "6,471 payment orders".
+func CountOf(n int64, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return formatCount(n) + " " + Plural(noun)
+}

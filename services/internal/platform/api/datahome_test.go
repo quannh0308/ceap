@@ -204,7 +204,7 @@ func TestGetDataHomeBuildsTheSummaryAndStartsTheRollup(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("status %d body %v", code, body)
 	}
-	if body["sentence"] != "An online store: 1,000 orders from Sep 2016 to Oct 2018, in 5 linked tables." || len(h.jobs.jobs) != 1 || h.jobs.jobs[0] != "ceap-dev-rollup" {
+	if body["sentence"] != "An online store: 4,390 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (1,100 in shop_items)." || len(h.jobs.jobs) != 1 || h.jobs.jobs[0] != "ceap-dev-rollup" {
 		t.Fatalf("body %v jobs %v", body["sentence"], h.jobs.jobs)
 	}
 	family := body["family"].(map[string]any)
@@ -458,5 +458,18 @@ func TestStartDatasetActionTurnsStatusOnAndLeavesSegmentsToTheWizard(t *testing.
 	code, out = serve(t, h.deps, http.MethodPost, "/datasets/shop_orders/actions/segment-at_risk/start", `{}`)
 	if code != http.StatusOK || out["kind"] != "program" || !strings.Contains(out["link"].(string), "template=customer-value") {
 		t.Fatalf("segment status %d body %v", code, out)
+	}
+}
+
+func TestEveryTableOfAFamilyOpensTheMainTablesHome(t *testing.T) {
+	h := newHomeFixture()
+	var tables []dataset.Dataset
+	for _, id := range []string{"shop_orders", "shop_items", "shop_reviews", "shop_customers", "shop_products"} {
+		tables = append(tables, dataset.Dataset{ID: id, Version: 1, Status: dataset.StatusReady})
+	}
+	h.deps.Catalog = &fakeCatalog{datasets: tables}
+	code, body := serve(t, h.deps, http.MethodGet, "/datasets/shop_items/home", "")
+	if code != http.StatusOK || body["id"] != "shop_orders" || len(body["family"].(map[string]any)["tables"].([]any)) != 5 {
+		t.Fatalf("status %d id %v", code, body["id"])
 	}
 }

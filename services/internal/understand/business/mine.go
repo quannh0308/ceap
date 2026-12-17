@@ -21,6 +21,7 @@ type Result struct {
 	Roles        []RoleTag
 	Links        []FoundLink
 	Packs        []string `json:",omitempty"`
+	LeftOut      []string `json:",omitempty"`
 }
 
 type Read struct {

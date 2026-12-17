@@ -29,6 +29,7 @@ type Notes struct {
 	Meaning  map[string]string
 	PII      []string
 	Personal map[string]string
+	RowNoun  string
 }
 
 type Link struct {
@@ -37,12 +38,13 @@ type Link struct {
 }
 
 type Group struct {
-	Main   string
-	Tables []Table
-	Links  []Link
-	Model  *Model
-	Found  []FoundLink
-	Packs  []packs.Pack
+	Main    string
+	Tables  []Table
+	Links   []Link
+	Model   *Model
+	Found   []FoundLink
+	Packs   []packs.Pack
+	LeftOut []string
 }
 
 type Versions interface {
@@ -59,6 +61,7 @@ type Sources struct {
 	Confirmed []string
 	Packs     []packs.Pack
 	Admit     Admit
+	Probes    ProbeGate
 }
 
 // Admit says whether a family may take a dataset joined on a column; an empty column is a join named by a program,
@@ -118,7 +121,7 @@ func LoadTable(ctx context.Context, s Sources, id string) (Table, error) {
 		return Table{}, fmt.Errorf("load table %s: %w", id, err)
 	}
 	return Table{Dataset: id, Version: d.Version, Rows: d.RowCount, Key: d.Schema.EntityKey, Time: d.Schema.TimeColumn,
-		Columns: cols, Notes: &Notes{About: d.Schema.Summary, Meaning: d.Schema.Meanings, PII: d.Schema.PIIColumns, Personal: personalKinds(d.Schema)}}, nil
+		Columns: cols, Notes: &Notes{About: d.Schema.Summary, Meaning: d.Schema.Meanings, PII: d.Schema.PIIColumns, Personal: personalKinds(d.Schema), RowNoun: d.Schema.RowNoun}}, nil
 }
 
 func LoadGroup(ctx context.Context, s Sources, id string) (Group, error) {

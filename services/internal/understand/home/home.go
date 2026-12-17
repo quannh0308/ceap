@@ -1,10 +1,10 @@
 package home
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"strings"
-	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
@@ -18,15 +18,16 @@ const (
 )
 
 type Headline struct {
-	Label string
-	Value float64
-	Unit  string
-	Note  string
+	Label   string
+	Value   float64
+	Unit    string
+	Note    string
+	Dataset string
 }
 
 type Content struct {
-	Label, Dataset string
-	Rows           int64
+	Label, Dataset, Noun string
+	Rows                 int64
 }
 
 // Home is the summary of a family on one screen.
@@ -41,21 +42,18 @@ type Home struct {
 	StandsOut    []business.Fact
 	Answers      []packs.Answer
 	Pages        Pages
-}
-
-var roleLabels = map[string]string{
-	RoleOrders: "Orders", RoleLines: "Order lines", RoleProducts: "Products", RoleCustomers: "Customers",
-	RoleReviews: "Reviews", RoleEvents: "Events", RoleOther: "Records",
+	Numbers      Numbers
 }
 
 func BuildHome(x Facts) Home {
 	f := x.Family
-	h := Home{Sentence: describeFamily(f), Completeness: Completeness(f), Issues: x.Issues, Headline: buildHeadline(x)}
+	n := FamilyNumbers(f)
+	h := Home{Sentence: describeFamily(f, n), Completeness: Completeness(f), Issues: x.Issues, Headline: buildHeadline(x, n), Numbers: n}
 	if len(h.Issues) > MaxIssues {
 		h.Issues = h.Issues[:MaxIssues]
 	}
-	for _, m := range f.Members {
-		h.Contains = append(h.Contains, Content{Label: describeMember(f, m), Dataset: m.Dataset, Rows: m.Rows})
+	for _, t := range n.Tables {
+		h.Contains = append(h.Contains, Content{Label: t.Dataset + ", " + Plural(t.Noun), Dataset: t.Dataset, Rows: t.Rows, Noun: t.Noun})
 	}
 	h.Notes = buildNotes(x)
 	h.StandsOut, h.Answers, h.Pages = pickStandsOut(x.Questions), x.Answers, FindPages(f)
@@ -64,48 +62,33 @@ func BuildHome(x Facts) Home {
 	return h
 }
 
-func describeFamily(f Family) string {
-	if line, ok := describePackFamily(f); ok {
+func describeFamily(f Family, n Numbers) string {
+	if line, ok := describePackFamily(f); ok && len(f.Members) == 1 {
 		return line
 	}
-	main := f.Table(f.ID)
 	kind := "A dataset"
 	if f.Shop.HasItems() {
 		kind = "An online store"
 	}
-	tables := fmt.Sprintf("in %d linked tables", len(f.Members))
-	if len(f.Members) == 1 {
-		tables = "in 1 table"
-	}
 	span := ""
-	if from, to, ok := timeSpan(f); ok {
-		span = fmt.Sprintf(" from %s to %s", from, to)
+	if from, to, ok := n.Span(); ok {
+		span = fmt.Sprintf(", %s to %s", from, to)
 	}
-	return fmt.Sprintf("%s: %s %s%s, %s.", kind, formatCount(main.Rows), mainUnit(f), span, tables)
+	if len(n.Tables) == 1 {
+		return fmt.Sprintf("%s: %s%s.", kind, CountOf(n.Rows, n.Tables[0].Noun), span)
+	}
+	return fmt.Sprintf("%s: %s rows in %d tables%s. %s.", kind, formatCount(n.Rows), len(n.Tables), span, describeLargest(n))
 }
 
-func timeSpan(f Family) (from, to string, ok bool) {
-	main := f.Table(f.ID)
-	c, found := main.Column(main.Time)
-	if !found || c.Min == nil || c.Max == nil {
-		return "", "", false
-	}
-	a, errA := time.Parse("2006-01-02", firstDate(*c.Min))
-	b, errB := time.Parse("2006-01-02", firstDate(*c.Max))
-	if errA != nil || errB != nil {
-		return "", "", false
-	}
-	return a.Format("Jan 2006"), b.Format("Jan 2006"), true
+func describeLargest(n Numbers) string {
+	t := n.Table(n.Largest)
+	return fmt.Sprintf("Most are %s (%s in %s)", Plural(t.Noun), formatCount(t.Rows), t.Dataset)
 }
 
-// SpanDates is the first and last date of the main table's time column, as YYYY-MM-DD.
+// SpanDates is the first and last date of the family's event tables, as YYYY-MM-DD.
 func SpanDates(f Family) (from, to string, ok bool) {
-	main := f.Table(f.ID)
-	c, found := main.Column(main.Time)
-	if !found || c.Min == nil || c.Max == nil {
-		return "", "", false
-	}
-	return firstDate(*c.Min), firstDate(*c.Max), true
+	n := FamilyNumbers(f)
+	return n.From, n.To, n.From != "" && n.To != ""
 }
 
 func firstDate(s string) string {
@@ -115,42 +98,17 @@ func firstDate(s string) string {
 	return s
 }
 
-func describeMember(f Family, m Member) string {
-	s := f.Shop
-	var parts []string
-	switch m.Role {
-	case RoleOrders:
-		parts = []string{s.Status, s.OrderedAt}
-	case RoleLines:
-		parts = []string{s.Item, s.Amount}
-	case RoleProducts:
-		parts = []string{s.Category, s.Photos}
-	case RoleCustomers:
-		parts = []string{s.Region}
-	case RoleReviews:
-		parts = []string{s.Score}
-	}
-	var named []string
-	for _, p := range parts {
-		if p != "" && m.Dataset != "" {
-			if _, ok := m.Column(p); ok {
-				named = append(named, labelColumn(m.Role, p))
-			}
-		}
-	}
-	label := roleLabels[m.Role]
-	if len(named) > 0 {
-		label += " (" + strings.Join(named, ", ") + ")"
-	}
-	return label
-}
-
-func buildHeadline(x Facts) []Headline {
+func buildHeadline(x Facts, n Numbers) []Headline {
 	f := x.Family
-	out := []Headline{{Label: mainUnit(f), Value: float64(mainRows(f)), Unit: "count"}}
-	if from, to, ok := timeSpan(f); ok {
-		out[0].Note = from + " to " + to
+	first := Headline{Label: Plural(cmp.Or(n.Table(f.ID).Noun, "row")), Value: float64(n.Rows), Unit: "count", Dataset: f.ID}
+	if len(n.Tables) > 1 {
+		first.Label, first.Dataset = fmt.Sprintf("rows in %d tables", len(n.Tables)), ""
+		first.Note = strings.ToLower(describeLargest(n)[:1]) + describeLargest(n)[1:]
 	}
+	if from, to, ok := n.Span(); ok {
+		first.Note = strings.TrimPrefix(first.Note+"; "+from+" to "+to, "; ")
+	}
+	out := []Headline{first}
 	if p, ok := productsHeadline(x); ok {
 		out = append(out, p)
 	}
@@ -219,10 +177,14 @@ func judgeRelation(fact business.Fact) (string, bool) {
 		score, hi.Label, hi.Value, from, to, lo.Value, lo.Label), true
 }
 
-// DescribeSpan says what the main table counts and the time it covers, such as "99,441 orders, Sep 2016 to Oct 2018".
+// DescribeSpan says what the family counts and the time it covers, such as "443,707 rows in 5 tables, Sep 2016 to Oct 2018".
 func DescribeSpan(f Family) string {
-	out := formatCount(mainRows(f)) + " " + mainUnit(f)
-	if from, to, ok := timeSpan(f); ok {
+	n := FamilyNumbers(f)
+	out := fmt.Sprintf("%s rows in %d tables", formatCount(n.Rows), len(n.Tables))
+	if len(n.Tables) == 1 {
+		out = CountOf(n.Rows, n.Tables[0].Noun)
+	}
+	if from, to, ok := n.Span(); ok {
 		out += ", " + from + " to " + to
 	}
 	return out

@@ -58,10 +58,14 @@ func (s *Server) SetFamilyPacks(ctx context.Context, req gen.SetFamilyPacksReque
 	if !slices.Contains(choice.Packs, "general@1.0.0") {
 		choice.Packs = append([]string{"general@1.0.0"}, choice.Packs...)
 	}
-	if err := s.deps.PackChoices.PutPacks(ctx, req.Id, choice); err != nil {
+	main, err := s.familyMain(ctx, req.Id)
+	if err != nil {
 		return nil, err
 	}
-	if err := s.startMining(ctx, req.Id); err != nil {
+	if err := s.deps.PackChoices.PutPacks(ctx, main, choice); err != nil {
+		return nil, err
+	}
+	if err := s.startMining(ctx, main); err != nil {
 		return nil, err
 	}
 	out, err := s.readFamilyPacks(ctx, req.Id)
@@ -73,11 +77,11 @@ func (s *Server) readFamilyPacks(ctx context.Context, id string) (gen.FamilyPack
 	if err != nil {
 		return gen.FamilyPacks{}, err
 	}
-	choice, ok, err := s.readPackChoice(ctx, id)
+	choice, ok, err := s.readPackChoice(ctx, f.ID)
 	if err != nil {
 		return gen.FamilyPacks{}, err
 	}
-	out := gen.FamilyPacks{Id: id, Packs: activeIDs(choice, ok), Confirmed: ok}
+	out := gen.FamilyPacks{Id: f.ID, Packs: activeIDs(choice, ok), Confirmed: ok}
 	if ok {
 		out.ConfirmedBy, out.ConfirmedAt = optional(choice.ConfirmedBy), &choice.ConfirmedAt
 	}
