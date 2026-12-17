@@ -2,6 +2,7 @@ import gzip
 import json
 from pathlib import Path
 
+import pytest
 from pyspark.sql import SparkSession
 
 from ceap_jobs.logmine import job
@@ -34,13 +35,13 @@ def settings(tmp: Path, run: int) -> Settings:
     return Settings("logs_demo", run, staging, str(tmp / "state" / "drain3.state"), KEY, 2026)
 
 
-def read_events(spark: SparkSession, staging: str) -> list[dict[str, object]]:
-    rows = spark.read.parquet(staging + "events/").unionByName(
-        spark.read.parquet(staging + "events_other/")
-    )
+def read_events(
+    spark: SparkSession, staging: str, data: dict[str, bytes]
+) -> list[dict[str, object]]:
+    dirs = json.loads(data[staging + "events.json"])["files"]
+    rows = spark.read.parquet(*dirs).collect()
     return sorted(
-        (r.asDict() for r in rows.collect()),
-        key=lambda r: json.dumps(r, default=str, sort_keys=True),
+        (r.asDict() for r in rows), key=lambda r: json.dumps(r, default=str, sort_keys=True)
     )
 
 
@@ -56,7 +57,7 @@ def test_first_run_learns_templates_and_writes_typed_hashed_rows(
     assert report.first_matched == 0
     assert report.templates == 3
     assert report.other_lines == 0
-    rows = read_events(spark, s.staging)
+    rows = read_events(spark, s.staging, data)
     assert len(rows) == 630
     block = next(r for r in rows if r["param_types"] == "NUM,IP,NUM")
     assert block["source"] == "HDFS.log"
@@ -75,12 +76,12 @@ def test_a_rerun_gives_the_same_ids_and_rows_and_a_later_run_keeps_ids(
     s1 = settings(tmp_path, 1)
     s1.formats = job.detect_formats(spark, files)
     first_pass(spark, files, s1, store)
-    rows1 = read_events(spark, s1.staging)
+    rows1 = read_events(spark, s1.staging, data)
     again = settings(tmp_path, 1)
     again.staging = str(tmp_path / "rerun") + "/"
     again.formats = s1.formats
     first_pass(spark, files, again, store)
-    assert read_events(spark, again.staging) == rows1
+    assert read_events(spark, again.staging, data) == rows1
     data[s1.state_uri] = data[s1.staging + "drain3.state"]
     data[str(tmp_path / "state" / "columns.json")] = data[s1.staging + "columns.json"]
     later = [write_hdfs(tmp_path / "b.log.gz", 500, 100)]
@@ -90,18 +91,25 @@ def test_a_rerun_gives_the_same_ids_and_rows_and_a_later_run_keeps_ids(
     assert report.first_matched == report.lines
     assert report.sample_lines == 0
     ids1 = {r["template_id"] for r in rows1}
-    assert {r["template_id"] for r in read_events(spark, s2.staging)} <= ids1
+    assert {r["template_id"] for r in read_events(spark, s2.staging, data)} <= ids1
 
 
-def test_second_pass_mines_the_stored_other_lines(spark: SparkSession, tmp_path: Path) -> None:
+def test_second_pass_mines_the_stored_other_lines(
+    spark: SparkSession, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
     files = [write_hdfs(tmp_path / "c.log.gz", 0, 50)]
     store, data = memory_store()
     s = settings(tmp_path, 1)
     s.formats = job.detect_formats(spark, files)
-    first_pass(spark, files, s, store)
+    monkeypatch.setattr(job, "RUN_CAP", 2)
+    first = first_pass(spark, files, s, store)
+    assert first.sample_lines == 2
+    assert json.loads(first.to_json())["secondPass"] is True
     report = second_pass(spark, s, store)
-    assert report.lines == 0
-    assert json.loads(data[s.staging + "templates.json"])["other"]["count"] == 0
+    assert report.lines == first.other_lines
+    assert report.other_lines == 0
+    assert json.loads(data[s.staging + "templates.json"]).get("other", {"count": 0})["count"] == 0
+    assert len(read_events(spark, s.staging, data)) == first.lines
 
 
 def test_json_lines_keep_top_keys_and_extra(spark: SparkSession, tmp_path: Path) -> None:
@@ -121,12 +129,12 @@ def test_json_lines_keep_top_keys_and_extra(spark: SparkSession, tmp_path: Path)
         )
         + "\n"
     )
-    store, _ = memory_store()
+    store, data = memory_store()
     s = settings(tmp_path, 1)
     s.formats = job.detect_formats(spark, [str(path)])
     assert s.formats == {str(path): "jsonl"}
     first_pass(spark, [str(path)], s, store)
-    rows = read_events(spark, s.staging)
+    rows = read_events(spark, s.staging, data)
     assert {r["event_type"] for r in rows} == {"pay"}
     assert str(rows[0]["j_user"]).startswith("u")
 

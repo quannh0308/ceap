@@ -117,7 +117,7 @@ export class IngestWorkflow extends Construct {
     const anomaly = this.runGlueStep(props, anomalyJobName(props.config), 'RunAnomaly', 'AnomalyFailed', 'the anomaly check', this.mineQuestions(props, this.refreshHome(props, ready)));
     const checks = this.runGlueStep(props, checksJobName(props.config), 'RunChecks', 'ChecksFailed', 'the checks', anomaly);
     const failed = this.markStatus(props, 'RecordFailure', 'FAILED', { reason: FAILURE_REASON });
-    failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: '{% $states.input.Error %}' }));
+    failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: "{% $exists($states.input.Error) ? $states.input.Error : 'the ingest failed; the version item names why' %}" }));
     const catchInto = <T extends sfn.TaskStateBase | sfn.CustomState>(task: T): T =>
       task.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' }) as T;
     const ingesting = this.markStatus(props, 'MarkIngesting', 'INGESTING', {}, '#s IN (:pending, :copying)');

@@ -63,7 +63,7 @@ export const DEFAULT_GLUE: GlueConfig = {
 };
 export const DEFAULT_INGEST_MAX_HOURS = 12;
 export const DEFAULT_IMPORTS = { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 };
-export const DEFAULT_LOGS: LogsConfig = { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 20_000 };
+export const DEFAULT_LOGS: LogsConfig = { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500 };
 const BUCKET_RULE = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const REGION_RULE = /^[a-z]{2}(-[a-z]+)+-\d$/;
 

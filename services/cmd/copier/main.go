@@ -138,7 +138,7 @@ func readInt(getenv func(string) string, name string, fallback int64) int64 {
 
 func readLogs(getenv func(string) string, client *s3.Client, db *dynamodb.Client, rates source.Rates) logs {
 	landing, account := getenv("CEAP_LANDING_BUCKET"), getenv("CEAP_ACCOUNT")
-	lineRate := estimate.Rates{RowsPerWorkerSecond: float64(readInt(getenv, "CEAP_LOGS_LINES_PER_WORKER_SECOND", 20_000)), TargetHours: rates.TargetHours, MaxWorkers: rates.MaxWorkers}
+	lineRate := estimate.Rates{RowsPerWorkerSecond: float64(readInt(getenv, "CEAP_LOGS_LINES_PER_WORKER_SECOND", 4_500)), TargetHours: rates.TargetHours, MaxWorkers: rates.MaxWorkers}
 	return logs{
 		store:      logrun.Store{Client: db, Table: getenv("CEAP_TABLE_NAME"), Sleep: time.Sleep},
 		unpack:     logrun.Unpacker{S3: client, Landing: landing, Account: account, TempDir: os.TempDir(), ArchiveMax: readInt(getenv, "CEAP_LOGS_ARCHIVE_MAX_BYTES", logrun.DefaultArchiveMax), PartBytes: logrun.PartBytes, Rate: lineRate},

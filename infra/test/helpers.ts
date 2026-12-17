@@ -27,7 +27,7 @@ export const testConfig: StageConfig = {
   glue: { ...DEFAULT_GLUE },
   ingest: { maxHours: 12 },
   imports: { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 },
-  logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 20_000 },
+  logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500 },
   limits: { dataJobsUsd: 20 },
   athena: { heavyCutoffBytes: 200 * 1024 ** 3 },
   upload: { maxBytes: 2 ** 40 },

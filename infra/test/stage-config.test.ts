@@ -27,7 +27,7 @@ describe('parseStageConfig', () => {
     expect(config.anomalyRowCap).toBe(10_000_000);
     expect(config.run).toEqual({ maxBatchConcurrency: 10, batchSize: 500 });
     expect([config.glue, config.ingest]).toEqual([DEFAULT_GLUE, { maxHours: 12 }]);
-    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 }, logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 20_000 }, limits: { dataJobsUsd: 20 }, athena: { heavyCutoffBytes: 200 * 1024 ** 3 }, upload: { maxBytes: 2 ** 40 }, openBuckets: [], sourceAccounts: [] }));
+    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 }, logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500 }, limits: { dataJobsUsd: 20 }, athena: { heavyCutoffBytes: 200 * 1024 ** 3 }, upload: { maxBytes: 2 ** 40 }, openBuckets: [], sourceAccounts: [] }));
   });
 
   test('reads every field', () => {

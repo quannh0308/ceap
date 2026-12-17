@@ -338,10 +338,10 @@ function ingestStates(config: StageConfig, table: dynamodb.ITableV2, landing: s3
       Resource: 'arn:aws:states:::states:startExecution.sync:2',
       Arguments: {
         StateMachineArn: ingestMachineArn(config),
-        Input: `{% {'logs': {'id': $id, 'version': 1, 'run': $run, 'sourceUri': ${staging} & 'events', 'manifestUri': ${staging} & 'events.json'}} %}`,
+        Input: `{% {'logs': {'id': $id, 'version': 1, 'run': $run, 'sourceUri': ${staging} & 'events/', 'manifestUri': ${staging} & 'events.json'}} %}`,
       },
       Output: '{% $states.input %}',
-      Catch: failTo('RecordFailure'),
+      Catch: failTo('KeepIngestReason'),
       Next: 'Commit',
     },
     Commit: invoke(logwork, "{% {'op': 'logcommit', 'dataset': $id, 'run': $run} %}", 'RecordRun', { commit: '{% $states.result.Payload.commit %}' }),
@@ -361,6 +361,10 @@ function failStates(table: dynamodb.ITableV2): Record<string, State> {
       ...updateVersion(table, 'SET #s = :s, reason = :why, updatedAt = :t REMOVE runNow', {
         ':s': { S: status }, ':why': { S: RUN_FAILURE_REASON }, ':t': { S: NOW },
       }, 'RunFailed'),
+      Catch: [{ ErrorEquals: ['States.ALL'], Next: 'RunFailed' }],
+    },
+    KeepIngestReason: {
+      ...updateVersion(table, 'SET #s = :s, updatedAt = :t REMOVE runNow', { ':s': { S: status }, ':t': { S: NOW } }, 'RunFailed'),
       Catch: [{ ErrorEquals: ['States.ALL'], Next: 'RunFailed' }],
     },
     RunFailed: { Type: 'Fail', Error: 'LogRunFailed' },

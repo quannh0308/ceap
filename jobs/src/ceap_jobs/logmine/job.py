@@ -9,7 +9,6 @@ from datetime import UTC, datetime
 from functools import partial
 from typing import Any
 
-from pyspark import StorageLevel
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as sf
 from pyspark.sql import types as st
@@ -23,6 +22,8 @@ from ceap_jobs.names import check_dataset_id
 
 TOP_KEYS = 20
 OTHER_SHARE = 0.05
+MATCHED_BUCKET = "matched"
+OTHER_BUCKET = "other"
 DATE_PART = re.compile(r"(\d{4}[-_/]?\d{2}[-_/]?\d{2}(T?\d{2,6})?|\.part-\d+|\.gz$)")
 
 LINE_SCHEMA = st.StructType(
@@ -151,11 +152,13 @@ def parse_partition(
         )
 
 
-def rematch_partition(rows: Iterable[Any], state: bytes) -> Iterator[tuple[Any, ...]]:
+def finish_partition(
+    rows: Iterable[Any], state: bytes, texts: dict[str, str], keys: list[str]
+) -> Iterator[tuple[Any, ...]]:
     miner = load_miner(state)
     for r in rows:
-        cluster = miner.match(r["masked"], "fallback")
-        yield (*r[:-1], template_id(cluster))
+        tid = r["template_id"] or template_id(miner.match(r["masked"], "fallback"))
+        yield (*build_event(r, tid, texts, keys), OTHER_BUCKET if tid == OTHER else MATCHED_BUCKET)
 
 
 def count_strata(df: DataFrame) -> dict[tuple[str, str], int]:
@@ -209,9 +212,10 @@ def match_lines(
     return spark.createDataFrame(rdd, LINE_SCHEMA)
 
 
-def rematch(df: DataFrame, state: bytes) -> DataFrame:
-    rdd = df.rdd.mapPartitions(lambda rows: rematch_partition(rows, state))
-    return df.sparkSession.createDataFrame(rdd, LINE_SCHEMA)
+def finish_events(df: DataFrame, state: bytes, texts: dict[str, str], keys: list[str]) -> DataFrame:
+    rdd = df.rdd.mapPartitions(lambda rows: finish_partition(rows, state, texts, keys))
+    schema = event_schema(keys).add(st.StructField("_bucket", st.StringType(), False))
+    return df.sparkSession.createDataFrame(rdd, schema)
 
 
 def pick_keys(df: DataFrame) -> list[str]:
@@ -242,8 +246,7 @@ def event_schema(keys: list[str]) -> st.StructType:
     return st.StructType(base + params + tail + extra)
 
 
-def build_event(r: Any, texts: dict[str, str], keys: list[str]) -> tuple[Any, ...]:
-    tid = r["template_id"] or OTHER
+def build_event(r: Any, tid: str, texts: dict[str, str], keys: list[str]) -> tuple[Any, ...]:
     template = texts.get(tid, "")
     params = (
         extract_params(template, r["masked"], [(k, v) for k, v in r["values"]]) if template else []
@@ -257,11 +260,6 @@ def build_event(r: Any, texts: dict[str, str], keys: list[str]) -> tuple[Any, ..
     return (*head, *padded, types, json.dumps(fields, sort_keys=True) if fields else None, *known)
 
 
-def to_events(df: DataFrame, texts: dict[str, str], keys: list[str]) -> DataFrame:
-    rdd = df.rdd.map(lambda r: build_event(r, texts, keys))
-    return df.sparkSession.createDataFrame(rdd, event_schema(keys))
-
-
 def read_keys(store: Store, s: Settings, df: DataFrame) -> list[str]:
     raw = store.read(s.state_uri.rsplit("/", 1)[0] + "/columns.json")
     if raw is not None:
@@ -273,65 +271,99 @@ def first_pass(spark: SparkSession, files: list[str], s: Settings, store: Store)
     report = Report(formats=s.formats)
     state = store.read(s.state_uri)
     started = time.monotonic()
-    lines = match_lines(spark, files, s, state).persist(StorageLevel.MEMORY_AND_DISK)
+    match_lines(spark, files, s, state).write.mode("overwrite").parquet(s.staging + "parsed/")
+    lines = spark.read.parquet(s.staging + "parsed/")
     report.lines = lines.count()
     unmatched = lines.where(sf.col("template_id").isNull())
     report.first_matched = report.lines - unmatched.count()
     miner = load_miner(state)
     before = len(templates(miner))
+    picked = time.monotonic()
     sample = pick_sample(unmatched, s, RUN_CAP)
     report.sample_lines, report.strata = len(sample), len(count_strata(unmatched))
     report.mine_seconds = mine(miner, sample)
+    mined = time.monotonic() - picked
     new_state = dump_state(miner)
-    done = lines.where(sf.col("template_id").isNotNull()).unionByName(rematch(unmatched, new_state))
-    done = done.persist(StorageLevel.MEMORY_AND_DISK)
     texts = templates(miner)
     report.templates, report.new_templates = len(texts), len(texts) - before
     keys = read_keys(store, s, lines)
-    write_outputs(done, texts, keys, s, store, new_state)
-    report.other_lines = done.where(sf.col("template_id") == OTHER).count()
-    report.match_seconds = time.monotonic() - started - report.mine_seconds
-    lines.unpersist()
-    done.unpersist()
+    events = finish_events(lines, new_state, texts, keys)
+    events.write.mode("overwrite").partitionBy("_bucket").parquet(s.staging + "events/")
+    dirs = event_dirs(spark, s, second=False)
+    counts = count_templates(spark, dirs)
+    report.other_lines = counts.get(OTHER, 0)
+    write_outputs(counts, texts, keys, s, store, new_state)
+    write_events_manifest(store, s, dirs)
+    report.match_seconds = time.monotonic() - started - mined
     return report
 
 
+def count_templates(spark: SparkSession, uris: list[str]) -> dict[str, int]:
+    out: dict[str, int] = {}
+    for uri in uris:
+        for r in spark.read.parquet(uri).groupBy("template_id").count().collect():
+            out[str(r["template_id"])] = out.get(str(r["template_id"]), 0) + int(r["count"])
+    return out
+
+
 def write_outputs(
-    done: DataFrame, texts: dict[str, str], keys: list[str], s: Settings, store: Store, state: bytes
+    counts: dict[str, int],
+    texts: dict[str, str],
+    keys: list[str],
+    s: Settings,
+    store: Store,
+    state: bytes,
 ) -> None:
-    matched = done.where(sf.col("template_id") != OTHER)
-    other = done.where(sf.col("template_id") == OTHER)
-    to_events(matched, texts, keys).write.mode("overwrite").parquet(s.staging + "events/")
-    to_events(other, texts, keys).write.mode("overwrite").parquet(s.staging + "events_other/")
-    other.write.mode("overwrite").parquet(s.staging + "other/")
     store.write(s.staging + "drain3.state", state)
     store.write(s.staging + "columns.json", json.dumps({"keys": keys}).encode())
-    counts = {
-        str(r["template_id"]): int(r["count"])
-        for r in done.groupBy("template_id").count().collect()
-    }
     body = {
         t: {"text": texts.get(t, OTHER), "count": counts.get(t, 0)}
         for t in sorted(set(texts) | set(counts))
     }
     store.write(s.staging + "templates.json", json.dumps(body, sort_keys=True).encode())
-    write_events_manifest(store, s, counts.get(OTHER, 0) > 0)
 
 
-def write_events_manifest(store: Store, s: Settings, has_other: bool) -> None:
-    files = [s.staging + "events/"] + ([s.staging + "events_other/"] if has_other else [])
-    body = {"files": files, "format": "parquet"}
-    store.write(s.staging + "events.json", json.dumps(body).encode())
+def event_dirs(spark: SparkSession, s: Settings, second: bool) -> list[str]:
+    dirs = [s.staging + f"events/_bucket={MATCHED_BUCKET}/"]
+    dirs.append(s.staging + ("events/second/" if second else f"events/_bucket={OTHER_BUCKET}/"))
+    jvm = spark.sparkContext._jvm
+    conf = spark.sparkContext._jsc.hadoopConfiguration()
+    if jvm is None:
+        return dirs
+    keep = []
+    for d in dirs:
+        path = jvm.org.apache.hadoop.fs.Path(d)
+        if path.getFileSystem(conf).exists(path):
+            keep.append(d)
+    return keep
+
+
+def write_events_manifest(store: Store, s: Settings, dirs: list[str]) -> None:
+    store.write(
+        s.staging + "events.json", json.dumps({"files": dirs, "format": "parquet"}).encode()
+    )
+
+
+def rematch_partition(rows: Iterable[Any], state: bytes) -> Iterator[tuple[Any, ...]]:
+    miner = load_miner(state)
+    for r in rows:
+        yield (*r[:-1], template_id(miner.match(r["masked"], "fallback")))
+
+
+def store_other(spark: SparkSession, s: Settings, state: bytes) -> DataFrame:
+    unmatched = spark.read.parquet(s.staging + "parsed/").where(sf.col("template_id").isNull())
+    rdd = unmatched.rdd.mapPartitions(lambda rows: rematch_partition(rows, state))
+    other = spark.createDataFrame(rdd, LINE_SCHEMA).where(sf.col("template_id") == OTHER)
+    other.withColumn("template_id", sf.lit(None).cast("string")).write.mode("overwrite").parquet(
+        s.staging + "other/"
+    )
+    return spark.read.parquet(s.staging + "other/")
 
 
 def second_pass(spark: SparkSession, s: Settings, store: Store) -> Report:
-    state = store.read(s.staging + "drain3.state")
+    state = store.read(s.staging + "drain3.state") or b""
     keys = json.loads(store.read(s.staging + "columns.json") or b'{"keys": []}')["keys"]
-    other = (
-        spark.read.schema(LINE_SCHEMA)
-        .parquet(s.staging + "other/")
-        .persist(StorageLevel.MEMORY_AND_DISK)
-    )
+    other = store_other(spark, s, state)
     report = Report(lines=other.count())
     miner = load_miner(state)
     before = len(templates(miner))
@@ -339,26 +371,15 @@ def second_pass(spark: SparkSession, s: Settings, store: Store) -> Report:
     report.sample_lines, report.strata = len(sample), len(count_strata(other))
     report.mine_seconds = mine(miner, sample)
     new_state = dump_state(miner)
-    done = rematch(other, new_state).persist(StorageLevel.MEMORY_AND_DISK)
     texts = templates(miner)
     report.templates, report.new_templates = len(texts), len(texts) - before
-    report.other_lines = done.where(sf.col("template_id") == OTHER).count()
-    to_events(done, texts, keys).write.mode("overwrite").parquet(s.staging + "events_other/")
-    store.write(s.staging + "drain3.state", new_state)
-    old = json.loads(store.read(s.staging + "templates.json") or b"{}")
-    counts = {
-        str(r["template_id"]): int(r["count"])
-        for r in done.groupBy("template_id").count().collect()
-    }
-    for t, text in texts.items():
-        entry = old.setdefault(t, {"text": text, "count": 0})
-        entry["text"] = text
-        entry["count"] = entry["count"] + counts.get(t, 0)
-    old[OTHER] = {"text": OTHER, "count": counts.get(OTHER, 0)}
-    store.write(s.staging + "templates.json", json.dumps(old, sort_keys=True).encode())
-    write_events_manifest(store, s, report.lines > 0)
-    other.unpersist()
-    done.unpersist()
+    second = finish_events(other, new_state, texts, keys).drop("_bucket")
+    second.write.mode("overwrite").parquet(s.staging + "events/second/")
+    dirs = event_dirs(spark, s, second=True)
+    counts = count_templates(spark, dirs)
+    report.other_lines = counts.get(OTHER, 0)
+    write_outputs(counts, texts, keys, s, store, new_state)
+    write_events_manifest(store, s, dirs)
     return report
 
 
