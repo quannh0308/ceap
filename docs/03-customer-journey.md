@@ -9,7 +9,7 @@ after a person approves it. The same 8 stages work from the REST API or an AI
 agent, and the GUI covers them on its Home, Data, Programs and Apps pages
 (see the [GUI guide](06-gui-guide.md)); some stages always need a person.
 
-![Onboarding journey](figures/fig6_journey.png)
+<picture><source media="(max-width: 700px)" srcset="figures/journey-narrow.svg"><img src="figures/journey.svg" alt="Onboarding: the same 8 stages from the GUI, the API or an agent"></picture>
 
 ## 1. The customer
 

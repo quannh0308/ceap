@@ -10,7 +10,9 @@ code. Everything is in one GitHub repo and one CDK app.
 
 ## 1. Architecture
 
-![Architecture](figures/fig2_arch.png)
+<picture><source media="(max-width: 700px)" srcset="figures/architecture-front-narrow.svg"><img src="figures/architecture-front.svg" alt="Architecture 1 of 2: how people and agents reach CEAP"></picture>
+
+<picture><source media="(max-width: 700px)" srcset="figures/architecture-data-narrow.svg"><img src="figures/architecture-data.svg" alt="Architecture 2 of 2: how data gets in, is checked and is queried"></picture>
 
 - **Control plane (Go):** program catalog, action chooser, arbiter, run
   workflow (Step Functions), result API, and the executors.
@@ -873,7 +875,7 @@ CEAP keeps one tree of **org units** per deployment. The root is the
 
 ## 5. Model training
 
-![Model training](figures/fig4_training.png)
+<picture><source media="(max-width: 700px)" srcset="figures/models-narrow.svg"><img src="figures/models.svg" alt="How CEAP learns and scores: one training path in Glue"></picture>
 
 | Part | Design |
 |---|---|
@@ -934,7 +936,7 @@ tree models only.
 
 ## 6. API and MCP
 
-![API and MCP](figures/fig3_api_mcp.png)
+<picture><source media="(max-width: 700px)" srcset="figures/api-mcp-narrow.svg"><img src="figures/api-mcp.svg" alt="API and MCP: two doors to the same service"></picture>
 
 - **The REST API is the contract.** It covers uploads, programs, runs,
   approvals, answers and webhooks. OpenAPI 3.1 is the source, and the Go
@@ -1022,8 +1024,6 @@ ceap/
   load tests and game days that prove them.
 
 ## 10. Plan
-
-![Milestones](figures/fig5_timeline.png)
 
 **Total: about 78-104 focused days**, tests included, in 27 milestones with
 3 gates. The milestones, their dependencies and the test plan are in doc 04,

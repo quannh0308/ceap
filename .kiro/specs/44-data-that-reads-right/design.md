@@ -604,11 +604,8 @@ says so.
 
 ### Capped first model on settle
 
-A proposal that says "a model may help" is a promise. A proposal that
-says "a model found 61% of fraud in the top 0.5%, the rules found 34%,
-for 0.31 USD" is a measurement (numbers here are invented). 44c makes
-the first run automatic and cheap, and keeps every effect behind
-Accept.
+CEAP trains a cheap first model by itself, so a person decides on
+measured numbers. Every effect waits for Accept.
 
 | | A. Capped first model on settle, effects after Accept (preferred) | B. Train only on Accept (the spec before this change) | C. Train and score on settle, Accept only for actions |
 |---|---|---|---|
@@ -619,53 +616,42 @@ Accept.
 
 Verdict: A.
 
+The planned flow is drawn in [Planned in milestone 44c](../../../docs/figures/outcome-44-planned.svg).
+
 How it runs:
 
-1. **Trigger.** When a version settles (ingest, checks and mining
-   done), the mining step writes the label outcomes it found. For each
-   one whose gated count (Requirement 10.2) meets 500 train positives,
-   500 train negatives and 100 test positives, and whose team has
-   auto-train on, it starts `ceap-<stage>-brainlearn` with
-   `mode: first` and a cap of 0.50 USD. One run per outcome and version
-   (a conditional put on `FIRST#<outcome>#<version>` in the brain state
-   table); later versions do not start another before Accept.
-2. **Cap.** The plan Lambda sizes the run from the rows and asks the
-   43b check to reserve it with `cap_usd = 0.50`. The check refuses
-   when the estimate is over the cap or the unit's limit, and the run
-   ends with the reason and the estimate. Sizing for the cap shrinks
-   the sample first (fewer negatives, down to 5 times the positives),
-   then the search (1 setting instead of 8), never the test window.
-3. **Run.** The same steps as the baseline run: features over all rows,
-   the weighted sample of the train and calibration windows, XGBoost
-   on the sample, isotonic calibration, the judge on the full test
-   window against the rules baseline, the suspected leakage report.
-4. **Record.** The model's `trees.json` goes to
-   `s3://<bucket>/models/<outcome>/first-<version>/` and the judge
-   numbers and the settled cost to the brain state table as a
-   `FIRST#` item. It does not move the `CHAMPION` pointer, write a
-   score table, write status columns or start a program.
-5. **Card.** The proposal card reads the `FIRST#` item and shows
-   PR-AUC and recall at the alert budget for model and rules with the
-   bounds, the gate result, the class balance and the cost. A refusal
-   shows its reason with the counts or the estimate against the cap.
-6. **Accept.** Accept makes a passed first model the champion (no
-   retrain), or starts the gated baseline run when the first run was
-   refused by the cap or failed the gate on a small sample. From then
-   on the pipeline below runs.
-7. **Off switch.** A team setting `auto_train_first_model` (default
-   on) in Settings > Limits. Off means the card shows the counts and
-   the estimate only, as before.
+1. **Trigger.** A version settles when ingest, checks and mining end.
+   For each label outcome that meets the positive bar, mining starts
+   `ceap-<stage>-brainlearn` with `mode: first` and a 0.50 USD cap. A
+   conditional put on `FIRST#<outcome>#<version>` in the brain state
+   table allows one run per outcome and version.
+2. **Cap.** The plan Lambda sizes the run and asks the 43b check to
+   reserve it with `cap_usd = 0.50`. To fit the cap it first shrinks the
+   negative sample to 5 times the positives. Then it cuts the search to 1
+   setting. It never samples the test window. A refusal ends the run
+   with the reason and the estimate.
+3. **Run.** The steps of the baseline run: features over all rows, the
+   weighted sample, XGBoost in Glue, isotonic calibration, the judge on
+   the full test window against the rules, the suspected leakage report.
+4. **Record.** `trees.json` goes to
+   `s3://<bucket>/models/<outcome>/first-<version>/`. The judge numbers
+   and the settled cost go to a `FIRST#` item. Nothing else is written.
+5. **Card.** The proposal card reads the `FIRST#` item. It shows the
+   numbers of Requirement 10.8, or the refusal with its counts.
+6. **Accept.** On a pass, Accept makes the first model the champion with
+   no retrain. After a cap refusal, Accept starts the gated baseline run.
+   From then on the pipeline below runs.
+7. **Off switch.** The team setting `auto_train_first_model` in
+   Settings > Limits is on by default. Off, the card shows the counts
+   and the estimate only.
 
-No SageMaker or other managed training or hosting service: milestone
-42 removed it. The model is `trees.json` in S3, trained in Glue by
-`jobs/src/ceap_jobs/learn.py`, scored in batch by the Glue outcome
-score job and online by the Go scorer, which already reads
-`trees.json`.
+No SageMaker. Milestone 42 removed it. The model is `trees.json` in S3.
+`jobs/src/ceap_jobs/learn.py` trains it in Glue. The Glue outcome score
+job scores it in batch. The Go scorer reads the same file.
 
-Cost (estimate): the capped first model on `card_history` at 24.9M
-rows fits the cap with a sample of every positive and 5 times as many
-negatives; `nyc_yellow` at 962M rows may not, and then the card says
-"over the 0.50 USD cap: estimate X USD" and waits for Accept.
+Cost (estimate): `card_history` (24.9M rows) fits the cap with a 5x
+negative sample. `nyc_yellow` (962M rows) may not. Its card then shows
+the estimate against the cap and waits for Accept.
 
 ### From suggested action to a running pipeline
 

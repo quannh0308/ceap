@@ -9,7 +9,7 @@ computed and never stored, such as a Proposal or a Readout. Section 3 says
 where each stored one lives. The shared names are fixed in
 `.kiro/steering/structure.md`.
 
-![CEAP entities](figures/fig7_entities.png)
+The diagram in section 4, Relationships, shows how the entities link.
 
 ## 1. Logic entities
 

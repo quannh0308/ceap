@@ -10,7 +10,7 @@ outside the core, as its own Lambda or behind a signed HTTPS endpoint, so an
 app can never skip the arbiter's budgets, the approval step or the holdout
 (control group).
 
-![App Store](figures/fig8_appstore.png)
+<picture><source media="(max-width: 700px)" srcset="figures/appstore-narrow.svg"><img src="figures/appstore.svg" alt="App Store: install once, act only through the core"></picture>
 
 ## 1. What is the problem?
 

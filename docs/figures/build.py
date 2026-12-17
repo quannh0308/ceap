@@ -1,289 +1,465 @@
+"""Build the repo's architecture and flow diagrams as SVG with the official AWS Architecture Icons.
+
+Run: python3 docs/figures/build.py
+The icon package is downloaded from AWS on first run, checked against its SHA-256 and cached outside
+the repo (AWS_ICONS_DIR, default ~/.cache/ceap-aws-icons). The repo keeps only the built diagrams.
+Each diagram is built twice: a wide copy for desktop and a narrow copy (two cards a line) for phones.
+"""
+import hashlib
+import html
 import os
-import sys
+import re
+import urllib.request
+import zipfile
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from cards import arrow, card, group, legend, render, row, stack
+OUT = os.path.dirname(os.path.abspath(__file__))
+PACKAGE_URL = ("https://d1.awsstatic.com/onedam/marketing-channels/website/public/shared/"
+               "architecture-icon-release/Icon-package_07312026.5846e92413caa21490223536cc97f1269e44fa92.zip")
+PACKAGE_SHA256 = "d2d166c453526471749d520e0db022c459abef759d2946cf2dd1d1c992dc6526"
+CACHE = os.environ.get("AWS_ICONS_DIR", os.path.expanduser("~/.cache/ceap-aws-icons"))
 
-STEPS = [
-    ("Find gaps", "what is missing or wrong, and where", "search", "grey"),
-    ("Eligibility", "opt-outs, cooldowns, rules", "shield", "purple"),
-    ("Choose action", "best value minus cost, per gap", "chart", "blue"),
-    ("Arbitrate", "budgets: people, cost, load", "gate", "orange"),
-    ("Execute", "ask, fill, enrich, fix, hold, route", "upload", "teal"),
-    ("Capture", "answers, filled values, results", "doc", "amber"),
-    ("Measure", "did the gap close? vs holdout", "check", "green"),
-]
+SVC = "Architecture-Service-Icons_07312026/"
+RES = "Resource-Icons_07312026/"
+GEN = RES + "Res_General-Icons/Res_48_Light/Res_"
+ICONS = {
+    "apigw": SVC + "Arch_Networking-Content-Delivery/48/Arch_Amazon-API-Gateway_48.svg",
+    "athena": SVC + "Arch_Analytics/48/Arch_Amazon-Athena_48.svg",
+    "bedrock": SVC + "Arch_Artificial-Intelligence/48/Arch_Amazon-Bedrock_48.svg",
+    "cloudfront": SVC + "Arch_Networking-Content-Delivery/48/Arch_Amazon-CloudFront_48.svg",
+    "cognito": SVC + "Arch_Security-Identity/48/Arch_Amazon-Cognito_48.svg",
+    "ddb": SVC + "Arch_Databases/48/Arch_Amazon-DynamoDB_48.svg",
+    "eventbridge": SVC + "Arch_Application-Integration/48/Arch_Amazon-EventBridge_48.svg",
+    "firehose": SVC + "Arch_Analytics/48/Arch_Amazon-Data-Firehose_48.svg",
+    "glue": SVC + "Arch_Analytics/48/Arch_AWS-Glue_48.svg",
+    "kms": SVC + "Arch_Security-Identity/48/Arch_AWS-Key-Management-Service_48.svg",
+    "lambda": SVC + "Arch_Compute/48/Arch_AWS-Lambda_48.svg",
+    "s3": SVC + "Arch_Storage/48/Arch_Amazon-Simple-Storage-Service_48.svg",
+    "ses": SVC + "Arch_Business-Applications/48/Arch_Amazon-Simple-Email-Service_48.svg",
+    "sfn": SVC + "Arch_Application-Integration/48/Arch_AWS-Step-Functions_48.svg",
+    "sns": SVC + "Arch_Application-Integration/48/Arch_Amazon-Simple-Notification-Service_48.svg",
+    "sqs": SVC + "Arch_Application-Integration/48/Arch_Amazon-Simple-Queue-Service_48.svg",
+    "s3tables": RES + "Res_Storage/Res_Amazon-Simple-Storage-Service_S3-Tables_48.svg",
+    "scheduler": RES + "Res_Application-Integration/Res_Amazon-EventBridge_Scheduler_48.svg",
+    "rule": RES + "Res_Application-Integration/Res_Amazon-EventBridge_Rule_48.svg",
+    "users": GEN + "Users_48_Light.svg",
+    "user": GEN + "Authenticated-User_48_Light.svg",
+    "client": GEN + "Client_48_Light.svg",
+    "internet": GEN + "Internet_48_Light.svg",
+    "app": GEN + "Generic-Application_48_Light.svg",
+    "search": GEN + "Magnifying-Glass_48_Light.svg",
+    "shield": GEN + "Shield_48_Light.svg",
+    "metrics": GEN + "Metrics_48_Light.svg",
+    "gear": GEN + "Gear_48_Light.svg",
+    "doc": GEN + "Document_48_Light.svg",
+    "chat": GEN + "Chat_48_Light.svg",
+    "code": GEN + "Source-Code_48_Light.svg",
+    "git": GEN + "Git-Repository_48_Light.svg",
+}
+
+W, ICON, GAP, PAD, LANE_GAP = 226, 40, 56, 28, 30
+SUB_WRAP, TITLE_WRAP = 32, 18
+INK, MUTED, LINE, PLAN = "#0f172a", "#475569", "#94a3b8", "#b45309"
+BADGES = {"GATE": ("#fef3c7", "#a16207"), "PERSON": ("#dbeafe", "#1d4ed8"), "AI": ("#ede9fe", "#6d28d9")}
+FONT = "font-family=\"Helvetica, Arial, sans-serif\""
 
 
-def loop():
-    head = []
-    for i, (t, s, _, c) in enumerate(STEPS):
-        head.append(card(t, s, num=i + 1, color=c, badge="AI" if i == 2 else None))
-        if i < len(STEPS) - 1:
-            head.append(arrow())
-    programs = [
-        ("Catalog fill", "blue", ["rows with no description", "product still sold", "auto-fill, else ask",
-                                  "fills first, asks capped", "lookup by stock code", "filled value, confidence",
-                                  "accuracy on masked rows"]),
-        ("Review request", "teal", ["orders with no rating", "no ask in 30 days", "ask only",
-                                    "max 1 ask a day", "email", "rating, answer time", "answers per 1,000 asks"]),
-        ("Fraud check", "red", ["risky transactions", "account reachable", "hold, then ask",
-                                "fraud checks first", "hold + push", "confirm or deny", "loss vs holdout"]),
-        ("Data fix", "orange", ["late or broken partitions", "owner on record", "fix, else route",
-                                "max 2 reruns at once", "rerun job, issue", "partition healthy", "time to fix"]),
-    ]
-    rows = [row("The flow", *head)]
-    for name, color, cells in programs:
-        parts = []
-        for i, txt in enumerate(cells):
-            parts.append(card(txt, "", glyph=STEPS[i][2], color=color))
-            if i < len(cells) - 1:
-                parts.append(arrow())
-        rows.append(row(name, *parts))
-    body = "".join(rows) + legend([("AI", "models score the options; an LLM drafts specs and wording; code decides"),
-                                   (None, "Each program is one YAML spec on the same 7 steps")])
-    render("fig1_flow", "One flow: find a gap, pick the cheapest action that closes it", body)
+def package():
+    """Return the open icon package, downloading and checking it on first use."""
+    path = os.path.join(CACHE, "icons.zip")
+    if not os.path.exists(path):
+        os.makedirs(CACHE, exist_ok=True)
+        urllib.request.urlretrieve(PACKAGE_URL, path)
+    digest = hashlib.sha256(open(path, "rb").read()).hexdigest()
+    if digest != PACKAGE_SHA256:
+        raise SystemExit(f"icon package checksum {digest} does not match {PACKAGE_SHA256}")
+    return zipfile.ZipFile(path)
 
 
-def architecture():
-    body = (
-        row("Control",
-            group("People", "grey", stack(card("Web GUI", "React, TypeScript", icon="client"),
-                                          card("CLI", "Go binary", glyph="doc", color="grey"))),
-            arrow("HTTPS"),
-            group("Edge", "blue", stack(card("REST API", "API Gateway + Go Lambda", icon="apigw"),
-                                        card("Cognito", "sign-in, tokens", icon="cognito"))),
-            arrow(),
-            group("Control plane (Go)", "purple",
-                  stack(card("Program catalog", "YAML specs, versions", glyph="doc", color="purple"),
-                        card("Arbiter", "budgets across programs", glyph="gate", color="orange")),
-                  arrow(),
-                  card("Run workflow", "Step Functions, daily or on event", icon="sfn"))) +
-        row("Agents",
-            group("AI agents", "grey", card("Any MCP client", "Kiro, Claude, others", glyph="robot", color="grey")),
-            arrow("MCP"),
-            group("Edge", "blue", card("MCP server", "Go Lambda, same service code", glyph="robot", color="purple")),
-            "<div class='gap'></div>",
-            group("Stores", "teal",
-                  card("Lake", "S3 Tables, Iceberg", icon="s3"), arrow(),
-                  card("State", "DynamoDB: actions, budgets, models", icon="ddb"), arrow(),
-                  card("Bedrock", "specs, wording, auto-fill", icon="bedrock"))) +
-        row("Data",
-            group("Ingest", "grey", stack(card("S3 landing", "file upload", icon="s3"),
-                                          card("Firehose", "result and trigger events", icon="firehose"))),
-            arrow(),
-            group("Data plane (Python, SQL)", "blue",
-                  card("Glue Spark jobs", "gaps, features, scores", icon="glue"), arrow(),
-                  card("Athena", "profiles, metrics, readouts", icon="athena"))) +
-        row("Act",
-            group("Execute (one executor per action kind)", "green",
-                  stack(card("Ask", "SES email, SNS push", glyph="upload", color="green"),
-                        card("Hold", "flag on the record", glyph="shield", color="red")),
-                  "<div class='gap'></div>",
-                  stack(card("Auto-fill, enrich", "lookup, model, Bedrock, outside API", icon="bedrock"),
-                        card("Fix", "rerun a Glue job", icon="glue")),
-                  "<div class='gap'></div>",
-                  card("Route", "webhook, GitHub, MCP tools", glyph="plug", color="green")),
-            arrow("results"),
-            group("Capture", "amber", card("Result API", "back to Firehose", glyph="doc", color="amber"))) +
-        legend([(None, "Executors are alternatives: the chosen action kind picks one. Go runs the control plane; Python and SQL run the data plane.")]))
-    render("fig2_arch", "Architecture: Go control plane, Python data plane, one AWS account", body)
+def icon_body(pkg, key):
+    """The icon's inner SVG with ids and titles dropped, so it can repeat in one file unchanged."""
+    text = pkg.read(ICONS[key]).decode()
+    view = re.search(r'viewBox="([^"]+)"', text).group(1)
+    inner = re.sub(r"^.*?<svg[^>]*>|</svg>\s*$", "", text, flags=re.S)
+    inner = re.sub(r"<title>.*?</title>", "", inner, flags=re.S)
+    inner = re.sub(r'\s(id|xmlns:xlink)="[^"]*"', "", inner)
+    return view, inner
+
+
+def wrap(text, width):
+    words, lines, line = text.split(), [], ""
+    for w in words:
+        if line and len(line) + 1 + len(w) > width:
+            lines.append(line)
+            line = w
+        else:
+            line = f"{line} {w}".strip()
+    return lines + ([line] if line else [])
+
+
+def card(icon, title, sub="", badge=None, planned=False, notes=()):
+    return {"icon": icon, "title": title, "sub": sub, "badge": badge, "planned": planned, "notes": list(notes)}
+
+
+def lane(name, *cards, planned=False, labels=()):
+    """A left-to-right flow. labels[i] names the arrow after card i."""
+    return {"name": name, "cards": list(cards), "planned": planned, "labels": list(labels)}
+
+
+def card_height(c):
+    t = len(wrap(c["title"], TITLE_WRAP))
+    s = len(wrap(c["sub"], SUB_WRAP))
+    n = sum(len(wrap(x, SUB_WRAP)) for x in c["notes"])
+    return 14 + max(ICON, t * 17) + (8 + s * 15 if s else 0) + (6 + n * 14 if n else 0) + 12
+
+
+class Svg:
+    def __init__(self, pkg):
+        self.pkg, self.parts, self.used = pkg, [], {}
+
+    def text(self, x, y, s, size=12, weight="normal", color=INK, anchor="start"):
+        self.parts.append(f'<text x="{x}" y="{y}" font-size="{size}" font-weight="{weight}" fill="{color}" '
+                          f'text-anchor="{anchor}" {FONT}>{html.escape(s)}</text>')
+
+    def icon(self, key, x, y):
+        if key not in self.used:
+            self.used[key] = icon_body(self.pkg, key)
+        view, _ = self.used[key]
+        self.parts.append(f'<use href="#i-{key}" x="{x}" y="{y}" width="{ICON}" height="{ICON}"/>')
+
+    def defs(self):
+        out = []
+        for key, (view, inner) in self.used.items():
+            out.append(f'<symbol id="i-{key}" viewBox="{view}">{inner}</symbol>')
+        return "<defs>" + "".join(out) + "</defs>"
+
+    def card(self, c, x, y, h):
+        dash = ' stroke-dasharray="6 4"' if c["planned"] else ""
+        stroke = PLAN if c["planned"] else "#cbd5e1"
+        self.parts.append(f'<rect x="{x}" y="{y}" width="{W}" height="{h}" rx="10" fill="#ffffff" '
+                          f'stroke="{stroke}" stroke-width="1.4"{dash}/>')
+        self.icon(c["icon"], x + 12, y + 12)
+        ty = y + 12 + 14
+        for line in wrap(c["title"], TITLE_WRAP):
+            self.text(x + 12 + ICON + 10, ty, line, size=13.5, weight="bold")
+            ty += 17
+        sy = y + 14 + max(ICON, len(wrap(c["title"], TITLE_WRAP)) * 17) + 20
+        for line in wrap(c["sub"], SUB_WRAP):
+            self.text(x + 12, sy, line, size=12, color=MUTED)
+            sy += 15
+        if c["notes"]:
+            sy += 4
+            for note in c["notes"]:
+                for line in wrap(note, SUB_WRAP):
+                    self.text(x + 12, sy, line, size=11.5, color=INK)
+                    sy += 14
+        badge = c["badge"]
+        if badge:
+            bg, fg = BADGES[badge]
+            bw = 9 + len(badge) * 7
+            self.parts.append(f'<rect x="{x + W - bw - 10}" y="{y - 9}" width="{bw}" height="18" rx="9" '
+                              f'fill="{bg}" stroke="{fg}" stroke-width="1"/>')
+            self.text(x + W - bw / 2 - 10, y + 4, badge, size=10, weight="bold", color=fg, anchor="middle")
+
+    def arrow(self, points, planned=False, label=None, label_at=None):
+        color = PLAN if planned else LINE
+        dash = ' stroke-dasharray="6 4"' if planned else ""
+        d = "M" + " L".join(f"{px},{py}" for px, py in points)
+        self.parts.append(f'<path d="{d}" fill="none" stroke="{color}" stroke-width="1.8"{dash} '
+                          f'marker-end="url(#{"ap" if planned else "a"})"/>')
+        if label and label_at:
+            lines = wrap(label, 10)
+            for i, line in enumerate(lines):
+                self.text(label_at[0], label_at[1] - 6 - (len(lines) - 1 - i) * 13, line,
+                          size=11, color=MUTED, anchor="middle")
+
+
+def render(pkg, name, title, lanes, legend, per_line):
+    svg = Svg(pkg)
+    width = PAD * 2 + per_line * W + (per_line - 1) * GAP + 24
+    y = PAD + 20
+    for line in wrap(title, int((width - 2 * PAD) / 9.5)):
+        svg.text(PAD, y, line, size=17, weight="bold")
+        y += 22
+    y += 4
+    for ln in lanes:
+        y += 8
+        svg.text(PAD, y, ln["name"].upper(), size=11.5, weight="bold", color=PLAN if ln["planned"] else MUTED)
+        y += 22
+        cards = ln["cards"]
+        chunks = [cards[i:i + per_line] for i in range(0, len(cards), per_line)]
+        prev = None
+        index = 0
+        for chunk in chunks:
+            h = max(card_height(c) for c in chunk)
+            x = PAD + 12
+            for c in chunk:
+                planned = ln["planned"] or c["planned"]
+                label = ln["labels"][index - 1] if 0 < index <= len(ln["labels"]) else None
+                if prev:
+                    px, py, ph, pplanned = prev
+                    mid_y = y + h / 2
+                    if py == y:
+                        svg.arrow([(px + W, py + min(ph, h) / 2), (x - 4, py + min(ph, h) / 2)],
+                                  planned or pplanned, label, ((px + W + x) / 2, py + min(ph, h) / 2))
+                    else:
+                        turn = py + ph + LANE_GAP / 2 + 2
+                        svg.arrow([(px + W / 2, py + ph), (px + W / 2, turn), (x + W / 2, turn), (x + W / 2, y - 12)],
+                                  planned or pplanned, label, (x + W / 2 + 60, turn + 4))
+                svg.card(dict(c, planned=planned), x, y, h)
+                prev = (x, y, h, planned)
+                x += W + GAP
+                index += 1
+            y += h + LANE_GAP
+        y += 6
+    y += 4
+    for key, text in legend:
+        if key in BADGES:
+            bg, fg = BADGES[key]
+            bw = 9 + len(key) * 7
+            svg.parts.append(f'<rect x="{PAD}" y="{y - 13}" width="{bw}" height="18" rx="9" fill="{bg}" '
+                             f'stroke="{fg}" stroke-width="1"/>')
+            svg.text(PAD + bw / 2, y, key, size=10, weight="bold", color=fg, anchor="middle")
+            tx = PAD + bw + 8
+        elif key == "dashed":
+            svg.parts.append(f'<path d="M{PAD},{y - 4} L{PAD + 40},{y - 4}" stroke="{PLAN}" stroke-width="1.8" '
+                             f'stroke-dasharray="6 4"/>')
+            tx = PAD + 48
+        else:
+            tx = PAD
+        for i, line in enumerate(wrap(text, 2 * SUB_WRAP if per_line > 2 else SUB_WRAP + 8)):
+            svg.text(tx, y + i * 15, line, size=12, color=MUTED)
+        y += 15 * len(wrap(text, 2 * SUB_WRAP if per_line > 2 else SUB_WRAP + 8)) + 8
+    height = y + PAD
+    markers = (f'<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+               f'<path d="M0,0 L10,5 L0,10 z" fill="{LINE}"/></marker>'
+               f'<marker id="ap" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">'
+               f'<path d="M0,0 L10,5 L0,10 z" fill="{PLAN}"/></marker>')
+    body = "".join(svg.parts)
+    doc = (f'<svg xmlns="http://www.w3.org/2000/svg" width="{width}" height="{height:.0f}" '
+           f'viewBox="0 0 {width} {height:.0f}" role="img" aria-label="{html.escape(title)}">'
+           f'<title>{html.escape(title)}</title>{svg.defs().replace("</defs>", markers + "</defs>")}'
+           f'<rect width="100%" height="100%" fill="#ffffff"/>{body}</svg>\n')
+    path = os.path.join(OUT, name + ".svg")
+    open(path, "w").write(doc)
+    print(path, width, f"{height:.0f}")
+
+
+BUILT = [("dashed", "Planned, not built yet. Solid cards and arrows are built.")]
+
+
+def flow():
+    return ("The flow: find a gap, pick the cheapest action that closes it", [
+        lane("Every program, every run",
+             card("search", "1 Find gaps", "What is missing or wrong, and where."),
+             card("shield", "2 Eligibility", "Remove gaps that must not be acted on."),
+             card("metrics", "3 Choose action", "Best value minus cost, per gap.", badge="AI"),
+             card("gear", "4 Arbitrate", "Budgets across programs: asks, spend, reruns."),
+             card("app", "5 Execute", "Ask, auto-fill, enrich, fix, hold or route."),
+             card("doc", "6 Capture", "Answers, filled values and job results."),
+             card("user", "7 Measure", "Did the gap close? Compare with the control group.")),
+    ], [("AI", "A model scores the options. Code decides."),
+        (None, "Each program is one YAML spec on these 7 steps.")])
+
+
+def architecture_front():
+    return ("Architecture 1 of 2: how people and agents reach CEAP", [
+        lane("People",
+             card("users", "Web GUI and CLI", "React GUI, Go command line tool."),
+             card("cloudfront", "CloudFront", "Serves the web app."),
+             card("cognito", "Cognito", "Sign-in and tokens."),
+             card("apigw", "API Gateway", "HTTP API, OpenAPI 3.1 contract."),
+             card("lambda", "api Lambda", "One Go service layer for every caller."),
+             card("ddb", "DynamoDB state", "Datasets, runs, models, budgets, audit log."),
+             labels=["HTTPS"]),
+        lane("AI agents",
+             card("client", "MCP client", "Kiro, Claude or any MCP client."),
+             card("lambda", "mcp Lambda", "Tools from tagged OpenAPI operations. Same service layer."),
+             card("bedrock", "Bedrock", "Stories, roles, program drafts. No personal values.", badge="AI"),
+             labels=["MCP"]),
+        lane("A program run",
+             card("scheduler", "EventBridge Scheduler", "Daily, or on a new version."),
+             card("sfn", "Run workflow", "ceap-<stage>-run"),
+             card("glue", "Gap job", "Glue Spark: the program's gap SQL."),
+             card("lambda", "Chooser and arbiter", "Best action per gap within budgets. Holdout kept."),
+             card("user", "First run approval", "A person approves each new program version.", badge="PERSON"),
+             card("lambda", "executor Lambda", "One executor per action kind."),
+             card("ses", "SES, SNS and apps", "Email, push, Slack, GitHub, webhooks."),
+             card("firehose", "Data Firehose", "Results come back as events.")),
+        lane("Long work",
+             card("sqs", "Work queue", "SQS, with a dead-letter queue."),
+             card("lambda", "worker Lambda", "Long pulls and loads, off the API path.")),
+    ], [("AI", "An LLM proposes. A person or code decides."),
+        ("PERSON", "A person must do this step."),
+        (None, "Architecture 2 of 2 shows the data plane. No always-on endpoints or clusters.")])
+
+
+def architecture_data():
+    return ("Architecture 2 of 2: how data gets in, is checked and is queried", [
+        lane("Upload",
+             card("users", "GUI or CLI upload", "One file. Over 1 GiB goes up in parts."),
+             card("lambda", "api Lambda", "Presigned URLs, parts, resume and abort."),
+             card("s3", "Landing bucket", "ceap-<stage>-landing-<account>")),
+        lane("Import from S3 or a URL",
+             card("internet", "Your S3 bucket or a URL", "Your bucket, AWS Open Data, or a public https URL."),
+             card("sfn", "Import workflow", "ceap-<stage>-import"),
+             card("lambda", "Cost check", "Refuses a copy over the team budget.", badge="GATE"),
+             card("lambda", "copier Lambda", "Server-side copy. No byte through the API."),
+             card("lambda", "verify Lambda", "Checks the SHA-256 of each file."),
+             card("s3", "Landing bucket", "imports/ prefix")),
+        lane("Ingest",
+             card("rule", "EventBridge rule", "A new file in the landing bucket."),
+             card("sfn", "Ingest workflow", "ceap-<stage>-ingest"),
+             card("lambda", "Cost check", "Sizes workers from the rows, then reserves.", badge="GATE"),
+             card("glue", "Ingest and profile", "Glue Spark: file to Iceberg, column profiles."),
+             card("s3tables", "S3 Tables", "Iceberg tables in ceap-<stage>-tables."),
+             card("lambda", "proposer Lambda", "Story and roles from the profile.", badge="AI")),
+        lane("Personal values",
+             card("glue", "Personal split", "Names, phones and ids leave the shared tables."),
+             card("s3tables", "Personal bucket", "ceap-<stage>-personal. Shared tables keep hashes."),
+             card("kms", "Own KMS key", "Only the loading job writes. Only the send step reads.")),
+        lane("Checks",
+             card("sfn", "Checks workflow", "Waits when Glue is busy. Says why a check did not run."),
+             card("glue", "Checks and anomaly", "Built-in checks, unusual rows scan."),
+             card("ddb", "Findings", "Each finding with the cheapest fix.")),
+        lane("Logs",
+             card("sfn", "Log run workflow", "ceap-<stage>-logrun"),
+             card("glue", "Log mining", "Lines to event types."),
+             card("sfn", "Ingest workflow", "Events load like any file.")),
+        lane("Query",
+             card("lambda", "api Lambda", "Pages, checks and pins."),
+             card("athena", "Athena workgroups", "ceap-<stage>: at most 100 rows. Heavy: gated. Personal."),
+             card("s3tables", "S3 Tables", "Iceberg tables.")),
+        lane("Cost",
+             card("rule", "Glue state change", "An EventBridge rule on each job end."),
+             card("lambda", "Settle Lambda", "Real cost from the job's DPU seconds."),
+             card("ddb", "Team budget", "Units, limits and use per team.")),
+    ], [("GATE", "The cost check runs before every Glue job, copy and heavy query."),
+        ("AI", "An LLM proposes. A person confirms.")])
+
+
+def models():
+    return ("How CEAP learns and scores: one training path in Glue", [
+        lane("Train a program model",
+             card("scheduler", "EventBridge Scheduler", "Weekly, or on demand."),
+             card("sfn", "Train workflow", "ceap-<stage>-train"),
+             card("lambda", "Cost check", "Reserves the run's cost.", badge="GATE"),
+             card("glue", "Features", "Glue Spark, point in time."),
+             card("glue", "Train", "XGBoost in Glue. Writes booster.json and trees.json."),
+             card("s3", "Model files", "models/<model>/<version>/trees.json"),
+             card("lambda", "Judge", "Beats the champion at the same budget? Calibration at most 0.05.", badge="GATE",
+                  notes=["Fails: the version is rejected."]),
+             card("ddb", "Promote", "Moves the champion pointer.")),
+        lane("Score",
+             card("s3", "trees.json", "The champion's model file."),
+             card("glue", "Batch score job", "Glue Spark, each run."),
+             card("lambda", "Go scorer Lambda", "Online scores in shadow. Model file in memory.")),
+        lane("Brain and health",
+             card("glue", "Brain job", "Learns shop outcomes. Uses the rule unless a model beats it."),
+             card("sfn", "Monitor workflow", "After each new version."),
+             card("glue", "Monitor job", "Drift and model health."),
+             card("glue", "Remedy job", "The fix ladder: rule, recalibrate, threshold, retrain.")),
+    ], [("GATE", "Nothing moves on unless it passes."),
+        (None, "No SageMaker: milestone 42 removed it.")])
+
+
+def outcome_planned():
+    return ("Planned in milestone 44c: a capped first model, then a person decides", [
+        lane("A new version settles",
+             card("s3tables", "New data version", "Ingest, checks and mining finished."),
+             card("glue", "Label column found", "For example is_fraud: 105,740 of 24,937,300 payments."),
+             card("athena", "Count per window", "At least 500 train and 100 test positives.", badge="GATE",
+                  notes=["Not met: the card shows the counts."]),
+             planned=True),
+        lane("Capped first model, by itself",
+             card("sfn", "Brain learn workflow", "ceap-<stage>-brainlearn, first mode."),
+             card("lambda", "Cost check", "Hard cap 0.50 USD.", badge="GATE",
+                  notes=["Over the cap: the card shows the estimate."]),
+             card("glue", "Features and sample", "Samples train and calibration windows only."),
+             card("glue", "Train and judge", "XGBoost in Glue. Full test window against the rules."),
+             card("s3", "trees.json", "models/<outcome>/first-<version>/"),
+             planned=True),
+        lane("A person decides",
+             card("client", "Proposal card", "PR-AUC, recall at the budget, model vs rules, class balance, cost."),
+             card("user", "Accept", "Nothing scores or acts before this.", badge="PERSON"),
+             card("ddb", "Champion", "A passed first model becomes the champion."),
+             planned=True),
+        lane("After Accept",
+             card("glue", "Score each version", "Glue batch score, sized and gated."),
+             card("glue", "Drift", "Model health on each scored version."),
+             card("sfn", "Relearn", "Weekly or on drift. Same gate on the newest test window."),
+             planned=True),
+    ], BUILT + [("GATE", "Refused runs show why, with the counts."),
+                ("PERSON", "A person must do this step."),
+                (None, "A team can turn auto-train off in Settings.")])
 
 
 def api_mcp():
-    svc = lambda sub: card("Service layer (Go)", sub, glyph="server", color="purple")
-    body = (
-        row("People, code",
-            group("Callers", "grey", stack(card("Web GUI", "", icon="client"), card("Scripts, CI", "", glyph="doc", color="grey"))),
-            arrow("JSON over HTTPS"),
-            group("REST API", "blue", card("OpenAPI 3.1", "server code generated with oapi-codegen", icon="apigw")),
-            arrow("calls"),
-            svc("one code path for every face")) +
-        row("AI agents",
-            group("Callers", "grey", card("MCP client", "Kiro, Claude", glyph="robot", color="grey")),
-            arrow("MCP, Streamable HTTP"),
-            group("MCP server", "purple", card("Tools + resources", "from tagged OpenAPI operations", glyph="robot", color="purple")),
-            arrow("calls"),
-            svc("same checks, same audit log")) +
-        row("Platform as client",
-            group("Inside CEAP", "teal", card("Execute step", "a route or fix action", glyph="upload", color="teal")),
-            arrow("MCP client"),
-            group("Other MCP servers", "green", card("GitHub, Slack, Jira", "no custom connector code", glyph="plug", color="green")),
-            arrow("result"),
-            card("Capture", "written as a result", glyph="doc", color="amber")) +
-        legend([(None, "API = contract for programs. MCP = thin adapter for agents. Neither has logic of its own.")]))
-    render("fig3_api_mcp", "API and MCP: two doors to the same service", body)
+    return ("API and MCP: two doors to the same service", [
+        lane("People and code",
+             card("client", "GUI, scripts, CI", "JSON over HTTPS."),
+             card("apigw", "REST API", "OpenAPI 3.1. Server code from oapi-codegen."),
+             card("lambda", "Service layer", "One Go code path for every caller.")),
+        lane("AI agents",
+             card("client", "MCP client", "Streamable HTTP or stdio."),
+             card("lambda", "MCP server", "Tools from tagged OpenAPI operations."),
+             card("lambda", "Service layer", "Same checks, same audit log.")),
+        lane("CEAP as a client",
+             card("lambda", "Execute step", "A route or fix action."),
+             card("git", "Other MCP servers", "GitHub, Slack. No custom connector code."),
+             card("firehose", "Capture", "Written back as a result.")),
+    ], [(None, "The API is the contract. MCP is a thin adapter with no logic of its own.")])
 
-
-def training():
-    body = (
-        row("Train",
-            group("Trigger", "grey", card("EventBridge Scheduler", "weekly, or on demand", icon="sched")),
-            arrow(),
-            group("Step Functions workflow", "purple",
-                  card("Features", "Glue Spark, point in time", icon="glue"), arrow(),
-                  card("Train and judge", "Glue job, XGBoost, vs champion at a fixed action budget", icon="glue"), arrow("wins"),
-                  card("Register", "S3 model file, DynamoDB record", icon="ddb"))) +
-        row("Score",
-            group("Batch", "blue", card("Glue scoring job", "daily gaps", icon="glue")),
-            "<div class='gap'></div>",
-            group("Online, fraud only", "red", card("Go scorer Lambda", "model file in memory, no endpoint", icon="lambda")),
-            "<div class='gap'></div>",
-            group("Experiments", "grey", card("Notebook toolkit", "tuning, comparison, promotion", glyph="search", color="grey"))) +
-        legend([(None, "Both scorers read the registered model file")]))
-    render("fig4_training", "Model training, generic per program", body)
-
-
-def timeline():
-    rows_def = [
-        ("Core loop", [
-            ("1 Deploy an empty CEAP", "repo, CI, base stacks, sign-in", "2-3 days", None),
-            ("2 Bring your data", "upload, Iceberg, profiles", "2-3 days", None),
-            ("3 Understand the data", "keys, time, PII, LLM notes", "2 days", None),
-            ("4 Describe a goal", "program YAML, draft from words", "2 days", None),
-            ("5 See the gaps", "gap SQL, dry run, preview", "3 days", None),
-            ("6 Fill gaps automatically", "Auto-fill, masked accuracy", "2-3 days", None),
-            ("7 Ask the right person", "Ask, budgets, results", "3-4 days", None),
-            ("8 Prove it worked", "holdout, readouts", "2-3 days", None),
-            ("Gate A", "catalog fill and review request show a readout", "", "GATE"),
-        ]),
-        ("Expand", [
-            ("9 Let agents help", "read-only MCP tools", "1-2 days", None),
-            ("10 Learn from results", "training workflow, model", "3-4 days", None),
-            ("Gate B", "model beats rule at the same budget", "", "GATE"),
-            ("11 Stop fraud while checking", "Hold, fraud program, scorer", "3 days", None),
-            ("12 Fix broken data", "Fix, Route, MCP client", "2-3 days", None),
-            ("13 Run it from the GUI", "full GUI, MCP write tools", "3-4 days", None),
-        ]),
-        ("Apps and GUI", [
-            ("14 Apps as packages", "catalog, declarative apps", "3-4 days", None),
-            ("15 Apps that act", "Slack, GitHub, app stacks", "4-5 days", None),
-            ("16 Apps that bring data", "CSV connector, schedules", "2-3 days", None),
-            ("17 The App Store page", "install, enable, uninstall", "3-4 days", None),
-            ("18 A GUI people understand", "Material 3, program page", "5-7 days", None),
-        ]),
-        ("Reliable", [
-            ("19 One side effect per action", "idempotency keys, rate limits", "3-4 days", None),
-            ("20 Long work off the API path", "SQS, worker, dead letters", "2-3 days", None),
-            ("21 One trace and safe installs", "X-Ray, contract tests, saga", "3-4 days", None),
-            ("26 Proven under load", "10M rows, SLOs, game days", "3-4 days", None),
-        ]),
-        ("AI actions", [
-            ("22 Grounded Enrich", "RAG with citations", "4-5 days", None),
-            ("23 One evaluation harness", "models, prompts, fill methods", "3-4 days", None),
-            ("Gate C", "grounded beats exact match", "", "GATE"),
-            ("24 An operations agent", "proposes, never acts", "4-6 days", None),
-            ("25 Online scoring", "shadow, drift watch", "3-4 days", None),
-        ]),
-    ]
-    body = ""
-    for label, ms in rows_def:
-        parts = []
-        for i, (t, s, e, b) in enumerate(ms):
-            parts.append(card(t, s, glyph="gate" if b else "check", color="amber" if b else "blue",
-                              badge=b, load=("none", e) if e else None))
-            if i < len(ms) - 1:
-                parts.append(arrow())
-        body += row(label, *parts)
-    body += legend([("GATE", "go on only if this passes"),
-                    (None, "Effort = focused build days with AI help, tests included. Total about 72-96 days.")])
-    render("fig5_timeline", "Implementation plan: 26 milestones, 3 gates", body)
 
 def journey():
-    stages = [
-        ("Deploy", "one cdk deploy, admin user", "server", "grey", "about 20 min"),
-        ("Connect data", "upload a file or link S3", "plug", "grey", "about 2 min"),
-        ("Confirm meaning", "keys, time, PII columns", "search", "purple", "about 5 min"),
-        ("Set a goal", "template or plain words", "doc", "blue", "about 5 min"),
-        ("Preview", "gaps, actions, cost; nothing runs", "chart", "blue", "about 1 min"),
-        ("Connect actions", "email, webhook, MCP tool, budgets", "upload", "teal", "about 15 min"),
-        ("Approve", "first run by hand", "check", "amber", "1 click"),
-        ("Results", "closed gaps, accuracy, uplift", "gate", "green", "hours to days"),
-    ]
-    head = []
-    for i, (t, s, _, c, e) in enumerate(stages):
-        head.append(card(t, s, num=i + 1, color=c, badge="AI" if i in (2, 3) else None, load=("none", e)))
-        if i < len(stages) - 1:
-            head.append(arrow())
-    paths = [
-        ("API, CLI", "blue", ["cdk deploy", "POST /datasets", "PATCH /datasets/{id}/schema", "POST /programs",
-                              "POST /programs/{id}/preview", "PUT /programs/{id}/actions", "POST /runs/{id}/approve",
-                              "GET /programs/{id}/readout"]),
-        ("AI agent (MCP)", "purple", ["not by an agent", "not by an agent", "explain_dataset", "draft_program",
-                                      "preview_actions", "not by an agent", "needs a person's token", "get_readout"]),
-    ]
-    rows = [row("GUI", *head)]
-    for name, color, cells in paths:
-        parts = []
-        for i, txt in enumerate(cells):
-            human = txt.startswith("not ") or txt.startswith("needs ")
-            title, sub = (txt.split(" ", 1) + [""])[:2] if txt.split(" ", 1)[0] in ("GET", "POST", "PUT", "PATCH") else (txt, "")
-            parts.append(card(title, sub, glyph="shield" if human else stages[i][2], color="grey" if human else color))
-            if i < len(cells) - 1:
-                parts.append(arrow())
-        rows.append(row(name, *parts))
-    body = "".join(rows) + legend([("AI", "an LLM proposes, the person confirms"),
-                                   (None, "Times are targets on the sample data. Grey cards: a person must do this step.")])
-    render("fig6_journey", "Onboarding journey: the same 8 stages from the GUI, the API or an agent", body)
-
-
-def entities():
-    body = (
-        row("Define",
-            group("Data", "grey", card("Dataset", "a source, versioned", icon="s3"), arrow(),
-                  card("Column profile", "stats and confirmed roles", glyph="search", color="grey")),
-            arrow("feeds"),
-            group("Intent", "blue", card("Program", "YAML spec, versioned", glyph="doc", color="blue"), arrow(),
-                  stack(card("Action option", "a kind the program allows", glyph="upload", color="blue"),
-                        card("Budget", "caps per day", glyph="gate", color="orange")))) +
-        row("Run",
-            group("Run (a flow, 7 stages)", "purple",
-                  stack(card("Run", "one execution of a program", icon="sfn"),
-                        card("Approval", "a person says yes before execute", glyph="check", color="amber")), arrow(),
-                  card("Gap", "one missing thing on a subject", glyph="search", color="purple"), arrow(),
-                  card("Proposal", "an option scored for a gap", glyph="chart", color="purple"), arrow(),
-                  card("Action", "the chosen proposal, or held out", glyph="upload", color="teal"))) +
-        row("Learn",
-            group("Results", "green", card("Result", "answer, filled value, job status", glyph="doc", color="amber"), arrow(),
-                  card("Outcome", "success metric per gap", glyph="check", color="green"), arrow(),
-                  card("Readout", "uplift vs holdout", glyph="chart", color="green")),
-            arrow("trains"),
-            group("Models", "red", card("Model version", "scores proposals once promoted", glyph="chart", color="red"))) +
-        legend([(None, "Some entities are computed, not stored (Proposal scores, Readout). The doc lists where each one lives.")]))
-    render("fig7_entities", "CEAP entities: define, run, learn", body)
+    return ("Onboarding: the same 8 stages from the GUI, the API or an agent", [
+        lane("Stages",
+             card("gear", "1 Deploy", "One cdk deploy, an admin user. About 20 min.", badge="PERSON"),
+             card("s3", "2 Connect data", "Upload, S3 or URL import. About 2 min.",
+                  notes=["API: POST /datasets", "Agent: none, a person does it"]),
+             card("search", "3 Confirm meaning", "Keys, time, personal columns. About 5 min.", badge="AI",
+                  notes=["API: PATCH /datasets/{id}/schema", "Agent: explain_dataset"]),
+             card("doc", "4 Set a goal", "A template or plain words. About 5 min.", badge="AI",
+                  notes=["API: POST /programs", "Agent: draft_program"]),
+             card("metrics", "5 Preview", "Gaps, actions, cost. Nothing runs. About 1 min.",
+                  notes=["API: POST /programs/{id}/preview", "Agent: preview_actions"]),
+             card("app", "6 Connect actions", "Email, webhook, MCP tool, budgets. About 15 min.",
+                  notes=["API: PUT /programs/{id}/actions", "Agent: none, a person does it"]),
+             card("user", "7 Approve", "The first run, by hand. 1 click.", badge="PERSON",
+                  notes=["API: POST /runs/{id}/approve", "Agent: needs a person's token"]),
+             card("chat", "8 Results", "Closed gaps, accuracy, uplift.",
+                  notes=["API: GET /programs/{id}/readout", "Agent: get_readout"])),
+    ], [("AI", "An LLM proposes. The person confirms."),
+        ("PERSON", "A person must do this step."),
+        (None, "Times are targets on the sample data, not measurements.")])
 
 
 def appstore():
-    body = (
-        row("Install",
-            group("Catalog", "grey", stack(card("App folder", "app.yaml + assets", glyph="doc", color="grey"),
-                                           card("Later: S3 index", "signed apps", icon="s3"))),
-            arrow("install"),
-            group("Control plane", "purple",
-                  card("App registry", "validate, permissions, secrets", icon="ddb"), arrow(),
-                  card("Enable per program", "program spec names app:&lt;id&gt;", glyph="check", color="purple")),
-            arrow("deploy"),
-            group("Per-app stack", "teal", card("ceap-&lt;stage&gt;-app-&lt;id&gt;", "own role, own secrets", icon="lambda"))) +
-        row("Run",
-            group("Core decides", "purple",
-                  card("Chooser", "picks kind and channel", glyph="chart", color="purple"), arrow(),
-                  card("Arbiter", "budgets, holdout", glyph="gate", color="orange"), arrow(),
-                  card("Approval", "a person says yes", glyph="check", color="amber")),
-            arrow("signed call"),
-            group("App acts", "teal", stack(card("Lambda app", "e.g. slack-ask", icon="lambda"),
-                                            card("External app", "HTTPS + HMAC", glyph="plug", color="teal"))),
-            arrow("result"),
-            group("Capture", "amber", card("POST /results", "answers, fills, statuses", glyph="doc", color="amber"))) +
-        legend([(None, "Apps extend the six action kinds. The core keeps budgets, approval and the holdout.")]))
-    render("fig8_appstore", "App Store: install once, act only through the core", body)
+    return ("App Store: install once, act only through the core", [
+        lane("Install",
+             card("doc", "App folder", "app.yaml and its assets."),
+             card("ddb", "App registry", "Validates permissions and secrets."),
+             card("code", "Enable per program", "The program spec names app:<id>."),
+             card("lambda", "Per-app stack", "ceap-<stage>-app-<id>, own role and secrets."),
+             labels=["install", "", "deploy"]),
+        lane("Run",
+             card("metrics", "Chooser", "Picks the kind and the channel."),
+             card("gear", "Arbiter", "Budgets and holdout."),
+             card("user", "Approval", "A person approves the first run.", badge="PERSON"),
+             card("app", "The app acts", "A Lambda app, or an outside app over HTTPS with HMAC."),
+             card("apigw", "POST /results", "Answers, fills and statuses."),
+             labels=["", "", "signed call", "result"]),
+    ], [(None, "Apps extend the six action kinds. The core keeps budgets, approval and the holdout.")])
 
+
+DIAGRAMS = {
+    "flow": flow, "architecture-front": architecture_front, "architecture-data": architecture_data,
+    "models": models, "outcome-44-planned": outcome_planned, "api-mcp": api_mcp, "journey": journey,
+    "appstore": appstore,
+}
 
 if __name__ == "__main__":
-    loop()
-    architecture()
-    api_mcp()
-    training()
-    timeline()
-    journey()
-    entities()
-    appstore()
+    pkg = package()
+    for name, build in DIAGRAMS.items():
+        title, lanes, legend = build()
+        render(pkg, name, title, lanes, legend, per_line=4)
+        render(pkg, name + "-narrow", title, lanes, legend, per_line=2)

@@ -64,6 +64,14 @@ infra/lib (CDK stacks) · web/src (React GUI) · apps/ (app manifests)
 Each model follows one [lifecycle](docs/13-how-ceap-learns.md#the-model-lifecycle).
 The state of every milestone is in the
 [implementation plan](docs/04-implementation-plan.md).
+
+### Architecture
+
+People and agents reach one Go service layer. Data flows into Iceberg tables through gated Glue jobs.
+
+<picture><source media="(max-width: 700px)" srcset="docs/figures/architecture-front-narrow.svg"><img src="docs/figures/architecture-front.svg" alt="Architecture 1 of 2: how people and agents reach CEAP"></picture>
+
+<picture><source media="(max-width: 700px)" srcset="docs/figures/architecture-data-narrow.svg"><img src="docs/figures/architecture-data.svg" alt="Architecture 2 of 2: how data gets in, is checked and is queried"></picture>
 <!-- map:end -->
 
 ### Measured on real runs
@@ -132,7 +140,7 @@ rating, a payment nobody has confirmed, a partition that never arrived.
 
 Every gap goes through the same seven steps.
 
-![One flow, many programs](docs/figures/fig1_flow.png)
+<picture><source media="(max-width: 700px)" srcset="docs/figures/flow-narrow.svg"><img src="docs/figures/flow.svg" alt="The flow: find a gap, pick the cheapest action that closes it"></picture>
 
 1. **Find gaps**: what is missing or wrong, and where.
 2. **Eligibility**: remove gaps that must not be acted on.
@@ -287,6 +295,15 @@ in Propose mode a better model waits for you, in Auto mode it becomes the
 champion, and Roll back brings the old one back. See [how CEAP
 learns](docs/13-how-ceap-learns.md).
 
+<picture><source media="(max-width: 700px)" srcset="docs/figures/models-narrow.svg"><img src="docs/figures/models.svg" alt="How CEAP learns and scores: one training path in Glue"></picture>
+
+**Planned in milestone 44c.** When a new version holds a label column with
+enough positives, CEAP trains a capped first model by itself, for at most
+0.50 USD. The card shows measured numbers. Nothing scores or acts until a
+person clicks Accept.
+
+<picture><source media="(max-width: 700px)" srcset="docs/figures/outcome-44-planned-narrow.svg"><img src="docs/figures/outcome-44-planned.svg" alt="Planned in milestone 44c: a capped first model, then a person decides"></picture>
+
 ## First programs, on free public data
 
 | Program | Dataset | Actions | Success metric |
@@ -301,7 +318,7 @@ small seeded synthetic fixtures.
 
 ## Architecture
 
-![Architecture](docs/figures/fig2_arch.png)
+The two architecture pictures are at the top of this page, under "Architecture".
 
 - **Control plane (Go):** REST API, MCP server, program catalog, action
   chooser, arbiter, executors and the online scorer, all on Lambda, with Step
@@ -334,8 +351,6 @@ small seeded synthetic fixtures.
 | Build and CI | AWS CDK, GitHub Actions, uv, npm workspaces, mise |
 
 ## Roadmap
-
-![Milestones](docs/figures/fig5_timeline.png)
 
 Each milestone is a feature with its own Kiro spec in
 [.kiro/specs](.kiro/specs). The

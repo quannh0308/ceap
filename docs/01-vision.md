@@ -28,7 +28,7 @@ Teams close them in ad hoc ways, and three things go wrong:
 
 One flow with seven steps (figure 1). A program spec fills in each step.
 
-![One flow, many programs](figures/fig1_flow.png)
+<picture><source media="(max-width: 700px)" srcset="figures/flow-narrow.svg"><img src="figures/flow.svg" alt="The flow: find a gap, pick the cheapest action that closes it"></picture>
 
 1. **Find gaps.** A Glue job finds what is missing or wrong, and where.
 2. **Eligibility.** Opt-outs, cooldowns and program rules remove gaps that

@@ -46,10 +46,9 @@ Milestone 44, **Data that reads right**, fixes these in four parts:
   default pack. A label column such as `is_fraud` becomes a suggested
   action. Shop words apply only to shop data.
 - **44c, Learn any outcome.** A person (or a proposal) names an outcome
-  and an entity. When a dataset settles with a label column that has
-  enough positives, CEAP trains a capped first model by itself (at most
-  0.50 USD), so the proposal shows measured numbers, not a promise.
-  CEAP builds features over all rows, trains on a sample, calibrates,
+  and an entity. When a new version holds a label column with enough
+  positives, CEAP trains a capped first model by itself, for at most
+  0.50 USD. The proposal then shows measured numbers. CEAP builds features over all rows, trains on a sample, calibrates,
   judges on the full test window against a rule, and shows the model
   card. Nothing scores or acts until a person accepts. After Accept it
   scores every entity in Glue in batch, watches drift and relearns.
@@ -329,37 +328,26 @@ data leakage, rule baseline, holdout, champion model).
    SHALL not return 400 on a family with an accepted label outcome.
 6. A pack outcome that the pack marks `learn: {via: refused}` SHALL be
    shown with its refusal reason and its counts, and SHALL not train.
-7. When a version settles and CEAP finds a label column with at least
-   500 positives in the train window and 100 in the test window (and
-   500 negatives in train, Requirement 12.6), CEAP SHALL start a capped
-   first model by itself: the baseline run of Requirement 12.1, with
-   the sampled train and calibration windows, the full later test
-   window, the rules baseline, the leakage list of Requirement 8.4 and
-   the gate of Requirement 12.8. It SHALL go through the 43b cost check
-   with a hard cap of 0.50 USD. It SHALL run once per outcome and
-   version, not again on later versions until Accept.
-8. After the capped first model ends, the proposal card SHALL show
-   measured numbers instead of a promise: PR-AUC and recall at the
-   alert budget (or AUC and top-10% gain for common outcomes) for the
-   model and for the rules, the gap with its 95% bounds, whether the
-   gate passed, the class balance per window, and the run's settled
-   cost and time.
-9. Before a person clicks Accept, the capped first model SHALL not
-   score any version, write a score table or status columns, start a
-   program or an action, or become a champion. After Accept the
-   pipeline of Requirement 13 SHALL run: the champion scores each new
-   version, drift is computed, and relearn follows the schedule.
-10. When the 43b check refuses the capped run (its estimate is over
-    0.50 USD or the unit's limit) or the positive bar of 10.7 is not
-    met, the card SHALL say why with the counts (estimate and cap, or
-    positives and negatives per window), and Accept SHALL stay open
-    for the gated run of 12.1 when only the cap refused it.
-11. A team SHALL be able to turn auto-train off in Settings. It SHALL
-    be on by default. When it is off, the card SHALL show the counts
-    and the estimate only, as in 10.2.
-12. The model SHALL be a `trees.json` file in S3, trained in Glue
-    (Requirement 12.5) and scored by Glue in batch and by the Go
-    scorer. No managed training or hosting service SHALL be used.
+7. When a version settles with a label column that meets Requirement
+   12.6, CEAP SHALL start a capped first model by itself. It is the
+   baseline run of Requirement 12.1. It SHALL use the same windows,
+   rules baseline, leakage list (Requirement 8.4) and gate (Requirement
+   12.8). The 43b cost check SHALL refuse it above 0.50 USD. It SHALL
+   run once per outcome and version.
+8. The proposal card SHALL then show measured numbers: PR-AUC and recall
+   at the alert budget for model and rules, the gap with its 95% bounds,
+   the gate result, the class balance per window, the cost and the time.
+9. Before Accept, the first model SHALL not score, write a score table
+   or status columns, start a program or an action, or become a
+   champion. After Accept, the pipeline of Requirement 13 SHALL run.
+10. When the cap or the positive bar refuses the run, the card SHALL say
+    why, with the estimate and the cap, or the counts per window. When
+    only the cap refused it, Accept SHALL start the gated run of 12.1.
+11. A team SHALL be able to turn auto-train off in Settings. It SHALL be
+    on by default.
+12. The model SHALL be a `trees.json` file in S3. Glue SHALL train it
+    and score it in batch. The Go scorer SHALL read the same file. No
+    managed training or hosting service SHALL be used.
 
 #### Requirement 11: Default features
 

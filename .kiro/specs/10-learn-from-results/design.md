@@ -1,5 +1,7 @@
 # Design Document: Learn from results
 
+> SageMaker was retired in milestone 42. Program models now train in the Glue train job. The current picture is [How CEAP learns and scores](../../../docs/figures/models.svg).
+
 ## Overview
 
 This milestone adds generic model training and creates the
