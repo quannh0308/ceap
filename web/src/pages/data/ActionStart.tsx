@@ -74,6 +74,9 @@ export function ActionStart({ datasetId, action, primary, body }: ActionStartPro
   const { run, pending } = useRunAction(datasetId, action, request);
   if (action.state === 'running' || action.state === 'done') return <StartedState action={action} />;
   if (action.state === 'blocked') return <BlockedStart action={action} label={startLabel(action, request.cadence)} />;
+  if (action.kind === 'outcome') {
+    return <div className="action-start"><LinkButton to={action.link ?? `/data/${datasetId}/brain`} variant={primary ? 'filled' : 'tonal'} icon="info">See the outcome</LinkButton></div>;
+  }
   if (action.kind === 'program' && action.link) {
     return <div className="action-start"><LinkButton to={action.link} variant={primary ? 'filled' : 'tonal'} icon="add">{startLabel(action, request.cadence)}</LinkButton></div>;
   }

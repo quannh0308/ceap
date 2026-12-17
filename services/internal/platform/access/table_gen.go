@@ -120,6 +120,7 @@ var Rows = map[string]Row{
 	"PutUnitLimits":           {Operation: "putUnitLimits", Right: "administer", Object: "unit:path.id"},
 	"PutUnitMember":           {Operation: "putUnitMember", Right: "administer", Object: "unit:path.id"},
 	"RegisterSource":          {Operation: "registerSource", Right: "approve", Object: "source:body.id"},
+	"RemineFamilies":          {Operation: "remineFamilies", Right: "administer", Object: "org"},
 	"RequestDataNeed":         {Operation: "requestDataNeed", Right: "analyse", Object: "dataset:path.id"},
 	"RerunPin":                {Operation: "rerunPin", Right: "analyse", Object: "pin:path.id"},
 	"ReviewDataNeed":          {Operation: "reviewDataNeed", Right: "approve", Object: "dataset:path.id"},

@@ -128,7 +128,7 @@ func (s *Server) refreshRollup(ctx context.Context, f home.Family) (*home.Rollup
 }
 
 func (s *Server) readCustomers(ctx context.Context, f home.Family) (*home.Customers, error) {
-	if s.deps.Home.Blobs == nil {
+	if s.deps.Home.Blobs == nil || !f.ShopActive() {
 		return nil, nil
 	}
 	var c home.Customers
@@ -323,7 +323,32 @@ func convertAction(a home.Action) gen.SuggestedAction {
 	if !a.Since.IsZero() {
 		out.Since = &a.Since
 	}
+	if a.Label != nil {
+		out.Label = convertLabel(*a.Label, a.Entity)
+	}
 	return out
+}
+
+func convertLabel(l business.Label, entity string) *gen.LabelColumn {
+	learnable := l.Learnable()
+	out := gen.LabelColumn{Dataset: l.Dataset, Column: l.Column, Positive: optional(l.Positive), Positives: l.Positives, Rows: l.Rows, Share: l.Share(),
+		Entity: entity, Rule: optional(l.Rule), Learnable: &learnable, Others: append([]string{}, l.Others...)}
+	if !learnable {
+		out.Reason = optional(fmt.Sprintf("%d positives, under %d", l.Positives, business.MinLabelPositives))
+	}
+	out.Leakage = make([]struct {
+		Column  string `json:"column"`
+		Dataset string `json:"dataset"`
+		Reason  string `json:"reason"`
+	}, 0, len(l.Leakage))
+	for _, k := range l.Leakage {
+		out.Leakage = append(out.Leakage, struct {
+			Column  string `json:"column"`
+			Dataset string `json:"dataset"`
+			Reason  string `json:"reason"`
+		}{k.Column, k.Dataset, k.Reason})
+	}
+	return &out
 }
 
 func (s *Server) GetDatasetCustomers(ctx context.Context, req gen.GetDatasetCustomersRequestObject) (gen.GetDatasetCustomersResponseObject, error) {

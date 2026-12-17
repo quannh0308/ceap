@@ -59,6 +59,9 @@ type Action struct {
 	ExpectedValue, Chance              *float64
 	Model, OutcomeUnit, Decider, Note  string
 	Drivers                            []PredictionDriver
+	// Label is the label column an outcome action learns, and Entity the noun of one of its rows.
+	Label  *business.Label `json:",omitempty"`
+	Entity string          `json:",omitempty"`
 }
 
 // Facts are what the action rules read; nil parts mean CEAP has not measured them yet.
@@ -129,6 +132,7 @@ func SuggestActions(x Facts) []Action {
 	if a, ok := fraudAction(x); ok {
 		out = slices.Insert(out, 0, a)
 	}
+	out = slices.Insert(out, 0, labelActions(x)...)
 	out = putTopFirst(out)
 	for i := range out {
 		out[i].Rank = i + 1
@@ -447,21 +451,7 @@ func requestState(needs map[string]string, a *Action) string {
 // statusWhy names what the status columns hold; a bank family gets no customer segment, and its risk comes from Fraud check.
 func statusWhy(f Family) string {
 	if slices.ContainsFunc(f.Group.Packs, func(p packs.Pack) bool { return p.Name == "bank" }) {
-		return fmt.Sprintf("CEAP can write quality flags, the fraud risk from the Fraud check app and the next step next to each of the %s %s.", formatCount(mainRows(f)), packNoun(f))
+		return fmt.Sprintf("CEAP can write quality flags, the fraud risk from the Fraud check app and the next step next to each of the %s %s.", formatCount(mainRows(f)), Plural(f.Noun(f.ID)))
 	}
 	return fmt.Sprintf("CEAP can write quality flags, segment and next step next to each of the %s %s.", formatCount(mainRows(f)), mainUnit(f))
-}
-
-func packNoun(f Family) string {
-	main := f.Table(f.ID)
-	names := make([]string, 0, len(main.Columns))
-	for i := range main.Columns {
-		names = append(names, main.Columns[i].Name)
-	}
-	for ip := range f.Group.Packs {
-		if noun := f.Group.Packs[ip].Noun(names); noun != "" {
-			return noun + "s"
-		}
-	}
-	return mainUnit(f)
 }

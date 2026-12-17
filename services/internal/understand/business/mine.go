@@ -30,6 +30,8 @@ type Result struct {
 	LeftOut      []string    `json:",omitempty"`
 	StartedAt    time.Time   `json:",omitzero"`
 	Collected    []Collected `json:",omitempty"`
+	// Labels are the columns that read as outcomes, one per table at most, found on the profiles.
+	Labels []Label `json:",omitempty"`
 	// TooLarge counts the probes the stage's per-query scan limit stopped; the other facts still count.
 	TooLarge int `json:",omitempty"`
 }
@@ -41,6 +43,18 @@ type Read struct {
 
 func Probes(g Group) []Probe {
 	return slices.Concat(OrderProbes(g), RepeatProbes(g), LagProbes(g), RateProbes(g), RFMProbes(g), TargetProbes(g))
+}
+
+// MineUSD estimates what one mining run of the group costs in Athena: each probe scans a few columns of every table, at least
+// the billed minimum, and each table's count by month bills twice the minimum.
+func MineUSD(g Group) float64 {
+	var rows int64
+	for _, t := range g.Tables {
+		rows += t.Rows
+	}
+	perProbe := max(float64(rows*ProbeKeyBytes*3), AthenaMinBytes)
+	bytes := float64(len(Probes(g)))*perProbe + float64(len(g.Tables))*2*AthenaMinBytes
+	return bytes / 1e12 * AthenaUSDPerTB
 }
 
 func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
@@ -71,7 +85,8 @@ func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
 		facts = append(facts, PatternFacts(g)...)
 	}
 	ApplyWords(g, facts)
-	return Result{Questions: PickQuestions(facts, FlagColumns(g)...), Reads: g.reads(), Probes: len(probes), Packs: packIDs(g.Packs), TooLarge: skipped}, nil
+	return Result{Questions: PickQuestions(facts, AsksForReviews(g), FlagColumns(g)...), Reads: g.reads(), Probes: len(probes), Packs: packIDs(g.Packs),
+		TooLarge: skipped, Labels: FindLabels(g)}, nil
 }
 
 func packIDs(active []packs.Pack) []string {
@@ -124,7 +139,8 @@ func (g Group) reads() []Read {
 
 const MaxPerKind = 2
 
-func PickQuestions(facts []Fact, flags ...string) []Fact {
+// PickQuestions keeps the best facts, at most MaxPerKind of a kind first; reviews says whether "Ask for reviews after delivery" can be a next step.
+func PickQuestions(facts []Fact, reviews bool, flags ...string) []Fact {
 	sortFacts(facts, flags)
 	kinds := map[string]int{}
 	var out, rest []Fact
@@ -140,7 +156,7 @@ func PickQuestions(facts []Fact, flags ...string) []Fact {
 	out = append(out, rest...)
 	out = out[:min(MaxQuestions, len(out))]
 	for i := range out {
-		out[i].Next = PlanNext(&out[i])
+		out[i].Next = PlanNext(&out[i], reviews)
 	}
 	return out
 }

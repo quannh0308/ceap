@@ -331,6 +331,12 @@ func TestDataGoalsComeFromOutcomesAndFactsRankedByValue(t *testing.T) {
 	if len(got) != 2 || got[0].ID != "catch-is-fraud" || got[0].Outcome.State != OutcomeCannotLearn {
 		t.Fatalf("paysim goals = %+v", got)
 	}
+	ps.Labels = []business.Label{{Dataset: "paysim", Column: "is_fraud", Positive: "1", Positives: 57, Rows: 5000, Rule: "is_flagged_fraud"}}
+	labeled := DataGoals(ps, brain.PlanOutcomes(ps), facts, nil)
+	if labeled[0].ID != "learn-is-fraud" || labeled[0].Outcome.Positives != 57 || !strings.Contains(strings.Join(labeled[0].Assumptions, " "), "is_flagged_fraud is the source's own rule flag") ||
+		slices.ContainsFunc(labeled, func(g Goal) bool { return g.ID == "catch-is-fraud" || g.ID == "catch-is-flagged-fraud" }) {
+		t.Fatalf("label goals = %+v", labeled)
+	}
 	retail := home.Family{ID: "online_retail"}
 	seg := DataGoals(retail, brain.PlanOutcomes(retail), []business.Fact{{Kind: "segment", Question: "Which of the 340 customer id values are champions?"}}, nil)
 	if len(seg) != 1 || seg[0].Act != ActWinBack {

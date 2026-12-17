@@ -608,6 +608,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/remine": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first */
+        post: operations["remineFamilies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{id}/readings": {
         parameters: {
             query?: never;
@@ -3929,13 +3946,33 @@ export interface components {
         };
         FamilyPacks: {
             id: string;
-            /** @description The active packs; a family with no confirmed choice reads general and shop */
+            /** @description The active packs; a family with no confirmed choice reads general and the pack its data suggests */
             packs: string[];
             confirmed: boolean;
             confirmedBy?: string;
             /** Format: date-time */
             confirmedAt?: string;
             suggestion?: components["schemas"]["PackSuggestion"];
+            /** @description When no pack wins by the margin, the top two packs with their reasons; the family reads general meanwhile */
+            offers?: components["schemas"]["PackSuggestion"][];
+        };
+        FamilyRemine: {
+            dryRun: boolean;
+            families: components["schemas"]["RemineFamily"][];
+            /** Format: double */
+            totalUsd: number;
+            /** @description How many families started mining */
+            started: number;
+        };
+        RemineFamily: {
+            id: string;
+            /** @description The packs the stored result was mined with */
+            mined: string[];
+            /** @description The packs the family reads now */
+            active: string[];
+            tables: number;
+            /** Format: double */
+            estimateUsd: number;
         };
         PackSuggestion: {
             /** @example bank@1.0.0 */
@@ -4203,6 +4240,49 @@ export interface components {
             /** @description How much the gap matters - key dates, contacts and ids are high, optional free text is low */
             severity?: string;
         };
+        /** @description A column that reads as an outcome, with its counts, the rule flag that is its baseline, the columns that give it away and the other candidates */
+        LabelColumn: {
+            /** @example card_history */
+            dataset: string;
+            /** @example is_fraud */
+            column: string;
+            /**
+             * @description The value that marks a positive row
+             * @example 1
+             */
+            positive?: string;
+            /**
+             * Format: int64
+             * @example 105740
+             */
+            positives: number;
+            /**
+             * Format: int64
+             * @example 24937300
+             */
+            rows: number;
+            /**
+             * Format: double
+             * @example 0.00424
+             */
+            share: number;
+            /** @example card payment */
+            entity: string;
+            /** @description A source rule flag offered as the outcome's rule baseline */
+            rule?: string;
+            /** @description false when the label has too few positives to learn yet */
+            learnable?: boolean;
+            /** @description Why the label cannot be learned yet */
+            reason?: string;
+            /** @description Columns refused as features because they give the label away */
+            leakage: {
+                dataset: string;
+                column: string;
+                reason: string;
+            }[];
+            /** @description Other label candidates in the table, for a person to choose */
+            others: string[];
+        };
         SuggestedAction: {
             /** @example campaign-reviews */
             id: string;
@@ -4227,6 +4307,7 @@ export interface components {
             state: string;
             /** @description Why the action cannot run yet, for example no contact column */
             blocked?: string;
+            label?: components["schemas"]["LabelColumn"];
             /** @description One line on how a running action runs, for example a campaign that runs as a test until a contact column exists */
             note?: string;
             cadence?: string;
@@ -6733,6 +6814,35 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    remineFamilies: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description true lists the stale families and the summed estimate without mining */
+                    dryRun: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The stale families, their estimate and whether mining started */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyRemine"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     setEmptyReading: {

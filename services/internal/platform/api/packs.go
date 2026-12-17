@@ -12,6 +12,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
 
@@ -29,6 +30,12 @@ func (s *Server) ListPacks(context.Context, gen.ListPacksRequestObject) (gen.Lis
 		return nil, err
 	}
 	out := gen.PackList{Packs: []gen.RolePack{}}
+	latest := map[string]packs.Pack{}
+	for name := range packs.Latest(all) {
+		p := packs.Latest(all)[name]
+		latest[p.ID()] = p
+	}
+	all = latest
 	for _, id := range sortedIDs(all) {
 		out.Packs = append(out.Packs, convertPack(all[id]))
 	}
@@ -81,16 +88,20 @@ func (s *Server) readFamilyPacks(ctx context.Context, id string) (gen.FamilyPack
 	if err != nil {
 		return gen.FamilyPacks{}, err
 	}
-	out := gen.FamilyPacks{Id: f.ID, Packs: activeIDs(choice, ok), Confirmed: ok}
-	if ok {
-		out.ConfirmedBy, out.ConfirmedAt = optional(choice.ConfirmedBy), &choice.ConfirmedAt
-	}
-	all, err := loadPacks()
+	active, sug, err := s.choosePacks(ctx, f.ID)
 	if err != nil {
 		return gen.FamilyPacks{}, err
 	}
-	if sug, found := packs.Suggest(all, familyColumns(f.Group)); found {
+	offers := []gen.PackSuggestion{}
+	out := gen.FamilyPacks{Id: f.ID, Packs: packIDs(active), Confirmed: ok, Offers: &offers}
+	if ok {
+		out.ConfirmedBy, out.ConfirmedAt = optional(choice.ConfirmedBy), &choice.ConfirmedAt
+	}
+	if sug.Pack != "" {
 		out.Suggestion = &gen.PackSuggestion{Pack: sug.Pack, Reason: sug.Reason}
+	}
+	for _, o := range sug.Offers {
+		offers = append(offers, gen.PackSuggestion{Pack: o.Pack, Reason: o.Reason})
 	}
 	return out, nil
 }
@@ -102,29 +113,63 @@ func (s *Server) readPackChoice(ctx context.Context, id string) (store.PackChoic
 	return s.deps.PackChoices.GetPacks(ctx, id)
 }
 
-// activePacks resolves the packs a family reads; a family with no choice reads the defaults.
+// activePacks resolves the packs a family reads; a family with no choice reads general and the pack its evidence suggests.
 func (s *Server) activePacks(ctx context.Context, id string) ([]packs.Pack, error) {
+	active, _, err := s.choosePacks(ctx, id)
+	return active, err
+}
+
+func (s *Server) choosePacks(ctx context.Context, id string) ([]packs.Pack, packs.Suggestion, error) {
 	choice, ok, err := s.readPackChoice(ctx, id)
 	if err != nil {
-		return nil, err
+		return nil, packs.Suggestion{}, err
 	}
 	all, err := loadPacks()
 	if err != nil {
-		return nil, err
+		return nil, packs.Suggestion{}, err
 	}
-	return packs.Resolve(all, activeIDs(choice, ok))
+	var confirmed []string
+	if ok {
+		confirmed = choice.Packs
+	}
+	if s.deps.DatasetVersions == nil || s.deps.Profiles == nil {
+		active, err := packs.Resolve(all, packs.Choose(all, confirmed, nil))
+		return active, packs.Suggestion{}, err
+	}
+	src, err := s.groupSources(ctx, id)
+	if err != nil {
+		return nil, packs.Suggestion{}, err
+	}
+	stored, _, err := s.readStored(ctx, id)
+	if err != nil {
+		return nil, packs.Suggestion{}, err
+	}
+	return home.ChoosePacks(ctx, src, id, stored.Result, all, confirmed)
 }
 
-func activeIDs(c store.PackChoice, ok bool) []string {
-	if !ok || len(c.Packs) == 0 {
-		return slices.Clone(packs.Defaults)
+// groupSources are the stores that place a family's tables, before any pack is chosen.
+func (s *Server) groupSources(ctx context.Context, id string) (business.Sources, error) {
+	reach, err := s.familyReach(ctx, id)
+	if err != nil {
+		return business.Sources{}, err
 	}
-	return slices.Clone(c.Packs)
+	programs, _, err := s.readCatalog(ctx, reach)
+	if err != nil {
+		return business.Sources{}, err
+	}
+	confirmed, err := s.readConfirmed(ctx, id)
+	if err != nil {
+		return business.Sources{}, err
+	}
+	return business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Confirmed: confirmed, Admit: admitIn(reach)}, nil
 }
+
+// legacyDefaults are the packs a result with no packs recorded was mined with: general and shop were the defaults until 44b.
+var legacyDefaults = []string{"general@1.0.0", "shop@1.0.0"}
 
 func samePacks(mined, active []string) bool {
 	if len(mined) == 0 {
-		mined = packs.Defaults
+		mined = legacyDefaults
 	}
 	return slices.Equal(mined, active)
 }
@@ -133,16 +178,6 @@ func packIDs(active []packs.Pack) []string {
 	out := make([]string, 0, len(active))
 	for i := range active {
 		out = append(out, active[i].ID())
-	}
-	return out
-}
-
-func familyColumns(g business.Group) []string {
-	var out []string
-	for _, t := range g.Tables {
-		for i := range t.Columns {
-			out = append(out, t.Columns[i].Name)
-		}
 	}
 	return out
 }

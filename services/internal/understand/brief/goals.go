@@ -87,12 +87,12 @@ func DataGoals(f home.Family, p brain.Plan, facts []business.Fact, actions []hom
 			out = append(out, g)
 		}
 	}
-	if !slices.ContainsFunc(out, func(g Goal) bool { return g.Act == ActWinBack }) {
+	if f.ShopActive() && !slices.ContainsFunc(out, func(g Goal) bool { return g.Act == ActWinBack }) {
 		if g, ok := segmentGoal(f, facts); ok {
 			out = append(out, g)
 		}
 	}
-	out = append(out, flagGoals(f, facts)...)
+	out = append(slices.Concat(labelGoals(f), out), flagGoals(f, facts)...)
 	if g, ok := fillGoal(actions); ok {
 		out = append(out, g)
 	}
@@ -146,11 +146,35 @@ func segmentGoal(f home.Family, facts []business.Fact) (Goal, bool) {
 		Assumptions: []string{"Customers who bought recently and often are worth keeping.", "Each customer id names one person."}}, true
 }
 
+// labelGoals turn each label column into a goal with its counts and the facts behind it; nothing learns until a person accepts it.
+func labelGoals(f home.Family) []Goal {
+	var out []Goal
+	for i := range f.Labels {
+		l := f.Labels[i]
+		o := Outcome{Name: "label-" + l.Dataset + "-" + l.Column, Label: home.LabelTitle(f, l), State: OutcomeCannotLearn,
+			Reason: "a label outcome is learned after a person accepts it", Examples: l.Rows, Positives: l.Positives, Basis: "profile"}
+		if !l.Learnable() {
+			o.Reason = fmt.Sprintf("%d positives, under %d, so it cannot be learned yet", l.Positives, business.MinLabelPositives)
+		}
+		g := Goal{ID: "learn-" + Slug(l.Column), Title: home.LabelTitle(f, l), Source: SourceData, Act: ActWatch, Outcome: o,
+			Facts: []string{home.DescribeLabel(f, l) + "."}, Columns: []string{l.Column},
+			Assumptions: []string{fmt.Sprintf("%s = %s marks a row worth catching.", l.Column, l.Positive)}}
+		if l.Rule != "" {
+			g.Assumptions = append(g.Assumptions, l.Rule+" is the source's own rule flag, the baseline a model must beat.")
+		}
+		for _, k := range l.Leakage {
+			g.Assumptions = append(g.Assumptions, fmt.Sprintf("%s.%s is left out of the features: %s.", k.Dataset, k.Column, k.Reason))
+		}
+		out = append(out, g)
+	}
+	return out
+}
+
 func flagGoals(f home.Family, facts []business.Fact) []Goal {
 	var out []Goal
 	for i := range facts {
 		x := &facts[i]
-		if x.Kind != "relation" || len(x.Columns) == 0 || !isFlag(f, x.Dataset, x.Columns[0]) {
+		if x.Kind != "relation" || len(x.Columns) == 0 || !isFlag(f, x.Dataset, x.Columns[0]) || isLabel(f, x.Columns[0]) {
 			continue
 		}
 		col := x.Columns[0]
@@ -164,6 +188,10 @@ func flagGoals(f home.Family, facts []business.Fact) []Goal {
 			Facts: []string{factText(x)}, Columns: []string{col}, Assumptions: []string{fmt.Sprintf("%s = 1 marks a row worth catching.", col)}})
 	}
 	return out
+}
+
+func isLabel(f home.Family, col string) bool {
+	return slices.ContainsFunc(f.Labels, func(l business.Label) bool { return l.Column == col || l.Rule == col })
 }
 
 func isFlag(f home.Family, table, col string) bool {

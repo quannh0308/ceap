@@ -91,7 +91,7 @@ func TestTargetNextIsAValidProgram(t *testing.T) {
 		t.Fatalf("rules = %v", rules)
 	}
 	f := targetFacts(r, "SQL", [][]string{{"p1", "u1", "7", "2018-08-01", "1", "5", "4", "3", "1"}})
-	if PlanNext(&f[0]).Spec == "" || !strings.Contains(f[0].Next.Gaps, "{{dataset:lines}}") {
+	if PlanNext(&f[0], true).Spec == "" || !strings.Contains(f[0].Next.Gaps, "{{dataset:lines}}") {
 		t.Fatalf("next = %+v", f[0].Next)
 	}
 }

@@ -1,0 +1,109 @@
+pack: bank
+version: 1.1.0
+summary: Retail bank clients, accounts, transactions, cards, card payments and loans.
+family: Bank data
+roles:
+  - name: client
+    kind: person
+    describe: id of a bank client
+    names: [client, nameorig, khachhang]
+  - name: account
+    kind: entity
+    describe: id of a bank account
+    names: [accountid, account$, namedest]
+  - name: card
+    kind: entity
+    describe: id of a payment card
+    names: [cardid, ^card$, cardnumber]
+  - name: card_index
+    kind: other
+    describe: number of one card among the cards of its holder
+    names: [cardindex]
+  - name: merchant_id
+    kind: key
+    describe: id of the merchant a card payment went to
+    names: [merchantid, ^merchant$]
+  - name: mcc
+    kind: category
+    describe: merchant category code of a card payment
+    names: [^mcc$, merchantcategory]
+  - name: use_chip
+    kind: category
+    describe: how the card was used, such as a swipe, chip or online payment
+    names: [usechip, entrymode]
+  - name: merchant_city
+    kind: category
+    describe: city of the merchant a card payment went to
+    names: [merchantcity]
+  - name: loan
+    kind: entity
+    describe: id of a loan
+    names: [loanid]
+  - name: transaction_id
+    kind: key
+    describe: id of one transaction
+    names: [txnid, transactionid, transid]
+  - name: balance
+    kind: amount
+    describe: account balance before or after a transaction, in money
+    names: [balance, oldbalance, newbalance, sodu]
+    values: { type: number }
+  - name: amount
+    kind: amount
+    describe: money moved by one transaction
+    names: [amount]
+    values: { type: number }
+  - name: transaction_type
+    kind: category
+    describe: kind of transaction, such as a transfer or a cash withdrawal
+    names: [^type$, txntype, transactiontype, operation]
+  - name: branch
+    kind: category
+    describe: bank branch that holds the account
+    names: [branch]
+  - name: fraud_flag
+    kind: flag
+    describe: 1 when the transaction was fraud
+    names: [isfraud, fraud]
+    values: { set: ["0", "1"] }
+  - name: transaction_time
+    kind: time
+    describe: date and time of a transaction
+    names: [txntime, txndate, transactiontime, transactiondate, ^step$]
+  - name: citizen_id
+    kind: other
+    describe: national citizen id of a client
+    personal: citizen_id
+    names: [cccd, cmnd, citizenid, nationalid]
+  - name: birth_date_code
+    kind: other
+    describe: birth date code of a client
+    personal: birth_code
+    names: [birthnumber, birthcode]
+tables:
+  - name: clients
+    noun: client
+    needs: [client]
+  - name: accounts
+    noun: account
+    needs: [account]
+  - name: transactions
+    noun: transaction
+    needs: [transaction_time, amount]
+  - name: cards
+    noun: card
+    needs: [card]
+  - name: card_payments
+    noun: card payment
+    needs: [card, amount, merchant_id]
+  - name: loans
+    noun: loan
+    needs: [loan]
+words:
+  type: { CASH_OUT: cash withdrawal, CASH_IN: cash deposit, TRANSFER: transfer, PAYMENT: payment, DEBIT: debit }
+signals: [account, balance, loan, card, iban, transaction, txn, fraud, step, branch, client, cccd]
+outcomes:
+  - outcomes/fraud.yaml
+  - outcomes/dormant-account.yaml
+  - outcomes/cross-sell.yaml
+  - outcomes/loan-default.yaml

@@ -17,7 +17,7 @@ const (
 	fraudTemplate = "fraud"
 )
 
-// Pages says which family pages apply: Products needs an item column and Customers a person column.
+// Pages says which family pages apply: both are shop pages, so Products needs the shop pack and an item column, Customers the shop pack and a person column.
 type Pages struct {
 	Products, Customers bool
 }
@@ -32,7 +32,8 @@ func FindPages(f Family) Pages {
 	has := func(role string) bool {
 		return slices.ContainsFunc(tags, func(t business.RoleTag) bool { return t.Role == role })
 	}
-	return Pages{Products: has("item"), Customers: has("person")}
+	shop := f.ShopActive()
+	return Pages{Products: shop && has("item"), Customers: shop && has("person")}
 }
 
 // Answers states each outcome template of the active packs on the family's tables.

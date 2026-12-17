@@ -25,7 +25,8 @@ func ReadKind(kind string) string {
 	return "other"
 }
 
-var Defaults = []string{"general@1.0.0", "shop@1.0.0"}
+// Defaults are the packs every family reads; a domain or shop pack comes from a confirmed choice or the suggestion.
+var Defaults = []string{"general@1.0.0"}
 
 var ErrInvalid = errors.New("invalid pack")
 
@@ -72,6 +73,7 @@ type Pack struct {
 	Name         string                       `yaml:"pack"`
 	Version      string                       `yaml:"version"`
 	Summary      string                       `yaml:"summary"`
+	Family       string                       `yaml:"family"`
 	Roles        []Role                       `yaml:"roles"`
 	Tables       []TableRole                  `yaml:"tables"`
 	Words        map[string]map[string]string `yaml:"words"`

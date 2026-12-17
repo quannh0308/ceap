@@ -53,7 +53,7 @@ func TestRFMFactsCountEverySegment(t *testing.T) {
 	if got := p.Facts([][]string{{"dormant", "600", "3"}}); got != nil {
 		t.Fatalf("nobody comes back, yet segments: %+v", got)
 	}
-	if n := PlanNext(&facts[0]); n.Template != "customer-value" {
+	if n := PlanNext(&facts[0], true); n.Template != "customer-value" {
 		t.Fatalf("next %+v", n)
 	}
 }

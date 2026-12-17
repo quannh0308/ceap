@@ -2857,7 +2857,10 @@ type FamilyPacks struct {
 	ConfirmedBy *string    `json:"confirmedBy,omitempty"`
 	Id          string     `json:"id"`
 
-	// Packs The active packs; a family with no confirmed choice reads general and shop
+	// Offers When no pack wins by the margin, the top two packs with their reasons; the family reads general meanwhile
+	Offers *[]PackSuggestion `json:"offers,omitempty"`
+
+	// Packs The active packs; a family with no confirmed choice reads general and the pack its data suggests
 	Packs      []string        `json:"packs"`
 	Suggestion *PackSuggestion `json:"suggestion,omitempty"`
 }
@@ -2874,6 +2877,16 @@ type FamilyRef struct {
 
 	// Name Example: Olist
 	Name string `json:"name"`
+}
+
+// FamilyRemine defines model for FamilyRemine.
+type FamilyRemine struct {
+	DryRun   bool           `json:"dryRun"`
+	Families []RemineFamily `json:"families"`
+
+	// Started How many families started mining
+	Started  int     `json:"started"`
+	TotalUsd float64 `json:"totalUsd"`
 }
 
 // FeatureDrift defines model for FeatureDrift.
@@ -3313,6 +3326,51 @@ type KindStats struct {
 	Executed       int      `json:"executed"`
 	Kind           string   `json:"kind"`
 	SuccessRate    float64  `json:"successRate"`
+}
+
+// LabelColumn A column that reads as an outcome, with its counts, the rule flag that is its baseline, the columns that give it away and the other candidates
+type LabelColumn struct {
+	// Column Example: is_fraud
+	Column string `json:"column"`
+
+	// Dataset Example: card_history
+	Dataset string `json:"dataset"`
+
+	// Entity Example: card payment
+	Entity string `json:"entity"`
+
+	// Leakage Columns refused as features because they give the label away
+	Leakage []struct {
+		Column  string `json:"column"`
+		Dataset string `json:"dataset"`
+		Reason  string `json:"reason"`
+	} `json:"leakage"`
+
+	// Learnable false when the label has too few positives to learn yet
+	Learnable *bool `json:"learnable,omitempty"`
+
+	// Others Other label candidates in the table, for a person to choose
+	Others []string `json:"others"`
+
+	// Positive The value that marks a positive row
+	//
+	// Example: 1
+	Positive *string `json:"positive,omitempty"`
+
+	// Positives Example: 105740
+	Positives int64 `json:"positives"`
+
+	// Reason Why the label cannot be learned yet
+	Reason *string `json:"reason,omitempty"`
+
+	// Rows Example: 24937300
+	Rows int64 `json:"rows"`
+
+	// Rule A source rule flag offered as the outcome's rule baseline
+	Rule *string `json:"rule,omitempty"`
+
+	// Share Example: 0.00424
+	Share float64 `json:"share"`
 }
 
 // LabelDelay defines model for LabelDelay.
@@ -4765,6 +4823,18 @@ type RemedyRung struct {
 	Who string `json:"who"`
 }
 
+// RemineFamily defines model for RemineFamily.
+type RemineFamily struct {
+	// Active The packs the family reads now
+	Active      []string `json:"active"`
+	EstimateUsd float64  `json:"estimateUsd"`
+	Id          string   `json:"id"`
+
+	// Mined The packs the stored result was mined with
+	Mined  []string `json:"mined"`
+	Tables int      `json:"tables"`
+}
+
 // Report defines model for Report.
 type Report struct {
 	Blocks  []ReportBlock `json:"blocks"`
@@ -5379,6 +5449,9 @@ type SuggestedAction struct {
 	Id   string `json:"id"`
 	Kind string `json:"kind"`
 
+	// Label A column that reads as an outcome, with its counts, the rule flag that is its baseline, the columns that give it away and the other candidates
+	Label *LabelColumn `json:"label,omitempty"`
+
 	// Link The page the started action lives on
 	Link *string `json:"link,omitempty"`
 
@@ -5779,6 +5852,12 @@ type GetUploadParams struct {
 	Version UploadVersion `form:"version" json:"version"`
 }
 
+// RemineFamiliesJSONBody defines body for RemineFamilies for application/json ContentType.
+type RemineFamiliesJSONBody struct {
+	// DryRun true lists the stale families and the summed estimate without mining
+	DryRun bool `json:"dryRun"`
+}
+
 // GetLineageParams defines parameters for GetLineage.
 type GetLineageParams struct {
 	// Model The model ref, name@family
@@ -5923,6 +6002,9 @@ type CompleteUploadJSONRequestBody = UploadComplete
 
 // PresignUploadPartsJSONRequestBody defines body for PresignUploadParts for application/json ContentType.
 type PresignUploadPartsJSONRequestBody = UploadPartsRequest
+
+// RemineFamiliesJSONRequestBody defines body for RemineFamilies for application/json ContentType.
+type RemineFamiliesJSONRequestBody RemineFamiliesJSONBody
 
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
@@ -6175,6 +6257,9 @@ type ServerInterface interface {
 	// PresignUploadParts Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
 	// (POST /datasets/{id}/upload/parts)
 	PresignUploadParts(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+	// (POST /families/remine)
+	RemineFamilies(w http.ResponseWriter, r *http.Request)
 	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
 	// (GET /families/{id}/packs)
 	GetFamilyPacks(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -8003,6 +8088,20 @@ func (siw *ServerInterfaceWrapper) PresignUploadParts(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.PresignUploadParts(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RemineFamilies operation middleware
+func (siw *ServerInterfaceWrapper) RemineFamilies(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RemineFamilies(w, r)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10474,6 +10573,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/packs", wrapper.ListPacks)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/packs", wrapper.GetFamilyPacks)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/packs", wrapper.SetFamilyPacks)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/remine", wrapper.RemineFamilies)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/readings", wrapper.SetEmptyReading)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/pipeline", wrapper.GetPipeline)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
@@ -14301,6 +14401,56 @@ func (response PresignUploadParts409JSONResponse) VisitPresignUploadPartsRespons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemineFamiliesRequestObject struct {
+	Body *RemineFamiliesJSONRequestBody
+}
+
+type RemineFamiliesResponseObject interface {
+	VisitRemineFamiliesResponse(w http.ResponseWriter) error
+}
+
+type RemineFamilies200JSONResponse FamilyRemine
+
+func (response RemineFamilies200JSONResponse) VisitRemineFamiliesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemineFamilies401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RemineFamilies401JSONResponse) VisitRemineFamiliesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RemineFamilies403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response RemineFamilies403JSONResponse) VisitRemineFamiliesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -20177,6 +20327,9 @@ type StrictServerInterface interface {
 	// PresignUploadParts Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
 	// (POST /datasets/{id}/upload/parts)
 	PresignUploadParts(ctx context.Context, request PresignUploadPartsRequestObject) (PresignUploadPartsResponseObject, error)
+	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+	// (POST /families/remine)
+	RemineFamilies(ctx context.Context, request RemineFamiliesRequestObject) (RemineFamiliesResponseObject, error)
 	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
 	// (GET /families/{id}/packs)
 	GetFamilyPacks(ctx context.Context, request GetFamilyPacksRequestObject) (GetFamilyPacksResponseObject, error)
@@ -21971,6 +22124,37 @@ func (sh *strictHandler) PresignUploadParts(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(PresignUploadPartsResponseObject); ok {
 		if err := validResponse.VisitPresignUploadPartsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RemineFamilies operation middleware
+func (sh *strictHandler) RemineFamilies(w http.ResponseWriter, r *http.Request) {
+	var request RemineFamiliesRequestObject
+
+	var body RemineFamiliesJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RemineFamilies(ctx, request.(RemineFamiliesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RemineFamilies")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RemineFamiliesResponseObject); ok {
+		if err := validResponse.VisitRemineFamiliesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

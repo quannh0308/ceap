@@ -170,7 +170,7 @@ func TestPickQuestionsKeepsVariety(t *testing.T) {
 		facts = append(facts, Fact{Kind: "contradiction", Score: float64(10 + i)})
 	}
 	facts = append(facts, Fact{Kind: "skew", Score: 1})
-	got := PickQuestions(facts)
+	got := PickQuestions(facts, true)
 	if len(got) != 7 || got[2].Kind != "skew" {
 		t.Fatalf("got %+v", got)
 	}
@@ -269,11 +269,14 @@ func TestPlanNextGivesEveryKindAnAction(t *testing.T) {
 		{Fact{Kind: "outlier", Dataset: "pay"}, NextCheck, "Review the checks of pay"},
 	}
 	for _, c := range cases {
-		n := PlanNext(&c.f)
+		n := PlanNext(&c.f, true)
 		got := n.Rule + n.Template + n.Goal
 		if n.Kind != c.kind || (got != c.want && n.Label != c.want) {
 			t.Errorf("%s: got %+v", c.f.Kind, n)
 		}
+	}
+	if n := PlanNext(&Fact{Kind: "relation", Action: "explain", Question: "q"}, false); n.Template == "review-request" || n.Goal != "Act on the rows where q" {
+		t.Errorf("no review table: got %+v", n)
 	}
 }
 

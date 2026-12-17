@@ -71,11 +71,13 @@ func copySources(t *testing.T, c storedCopy, main string) business.Sources {
 	if err != nil {
 		t.Fatal(err)
 	}
-	active, err := cpacks.Resolve(all, c[main].Packs)
+	src := business.Sources{Versions: c, Profiles: c, Confirmed: c[main].Confirmed}
+	active, _, err := ChoosePacks(context.Background(), src, main, c.result(main), all, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
-	return business.Sources{Versions: c, Profiles: c, Confirmed: c[main].Confirmed, Packs: active}
+	src.Packs = active
+	return src
 }
 
 func copyFacts(t *testing.T, family string) Facts {

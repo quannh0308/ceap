@@ -154,13 +154,27 @@ func PlanOutcomes(f home.Family) Plan {
 			p.Outcomes = append(p.Outcomes, o)
 		}
 	}
-	p.Outcomes = append(p.Outcomes, packOutcomes(f)...)
+	p.Outcomes = slices.Concat(p.Outcomes, labelOutcomes(f), packOutcomes(f))
 	return p
 }
 
-func shopActive(f home.Family) bool {
-	g := f.Group.Packs
-	return len(g) == 0 || slices.ContainsFunc(g, func(p packs.Pack) bool { return p.Name == "shop" })
+func shopActive(f home.Family) bool { return f.ShopActive() }
+
+// ViaLabel marks an outcome read from a label column: it is offered as a suggested action, and nothing learns it until a person accepts.
+const ViaLabel = "label"
+
+func labelOutcomes(f home.Family) []Outcome {
+	out := make([]Outcome, 0, len(f.Labels))
+	for i := range f.Labels {
+		l := f.Labels[i]
+		reason := home.DescribeLabel(f, l) + "; accept the suggested action to learn it"
+		if !l.Learnable() {
+			reason = home.DescribeLabel(f, l) + fmt.Sprintf("; under %d positives, so it cannot be learned yet", business.MinLabelPositives)
+		}
+		out = append(out, Outcome{Name: "label-" + l.Dataset + "-" + l.Column, Label: home.LabelTitle(f, l), Entity: f.Noun(l.Dataset), Rule: l.Rule,
+			Pack: &PackOutcome{Via: ViaLabel, Reason: reason}})
+	}
+	return out
 }
 
 func packOutcomes(f home.Family) []Outcome {
@@ -175,8 +189,7 @@ func packOutcomes(f home.Family) []Outcome {
 		case packs.StateRefused:
 			o.Pack = &PackOutcome{Via: packs.ViaRefused, Reason: a.Reason}
 		default:
-			o.Missing = a.Missing
-			o.Pack = &PackOutcome{Reason: a.Reason}
+			continue
 		}
 		out = append(out, o)
 	}

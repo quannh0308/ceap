@@ -159,6 +159,9 @@ func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
 	case p != nil && p.Via == packs.ViaRefused:
 		m.State, m.Reason = "refused", optionalText(p.Reason)
 		return m
+	case p != nil && p.Via == brain.ViaLabel:
+		m.State, m.Reason = "suggested", optionalText(p.Reason)
+		return m
 	case p != nil && p.Via == packs.ViaApp:
 		m.State, m.Reason = "by_app", optionalText("learned by the "+packs.AppTitle(p.App)+" app: "+p.Reason)
 		return m

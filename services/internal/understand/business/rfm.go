@@ -1,12 +1,14 @@
 package business
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"regexp"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
 
 var (
@@ -15,6 +17,17 @@ var (
 )
 
 var RFMSegments = []string{"champions", "loyal", "new", "at risk", "dormant"}
+
+// rfmWords are the words a family that is not a shop reads for the shop's segments.
+var rfmWords = map[string]string{"champions": "most active", "loyal": "regular", "new": "new", "at risk": "slowing", "dormant": "inactive"}
+
+// SegmentWord is the word the family's packs use for a segment: the shop keeps "champions" and "loyal", other data reads "most active" and "regular".
+func SegmentWord(active []packs.Pack, segment string) string {
+	if shopActive(active) {
+		return segment
+	}
+	return cmp.Or(rfmWords[segment], segment)
+}
 
 const RFMCase = `CASE WHEN r >= 4 AND f >= 4 AND m >= 4 THEN 'champions' WHEN r >= 4 AND f <= 2 THEN 'new' ` +
 	`WHEN r >= 3 AND f >= 3 THEN 'loyal' WHEN r <= 2 AND f >= 3 THEN 'at risk' WHEN r <= 2 THEN 'dormant' ELSE 'others' END`
@@ -56,20 +69,20 @@ func RFMProbes(g Group) []Probe {
 		if !ok {
 			continue
 		}
-		out = append(out, rfmProbe(t, person, at, amount))
+		out = append(out, rfmProbe(t, person, at, amount, g.Packs))
 	}
 	return out
 }
 
-func rfmProbe(t Table, person, at, amount string) Probe {
+func rfmProbe(t Table, person, at, amount string, active []packs.Pack) Probe {
 	sql := fmt.Sprintf(`SELECT segment, count(*), max(repeaters) FROM (SELECT %s segment, repeaters FROM (SELECT ntile(5) OVER (ORDER BY last) r, `+
 		`ntile(5) OVER (ORDER BY n) f, ntile(5) OVER (ORDER BY spend) m, count_if(n >= 2) OVER () repeaters FROM (SELECT %s p, max(%s) last, `+
 		`count(*) n, sum(try_cast(%s AS double)) spend FROM %s WHERE %s IS NOT NULL GROUP BY 1))) GROUP BY 1 ORDER BY 2 DESC`,
 		RFMCase, Quote(person), timeValue(t, at), Quote(amount), Pin(t), Quote(person))
-	return Probe{SQL: sql, Facts: func(rows [][]string) []Fact { return rfmFacts(t, person, sql, rows) }}
+	return Probe{SQL: sql, Facts: func(rows [][]string) []Fact { return rfmFacts(t, person, sql, rows, active) }}
 }
 
-func rfmFacts(t Table, person, sql string, rows [][]string) []Fact {
+func rfmFacts(t Table, person, sql string, rows [][]string, active []packs.Pack) []Fact {
 	counts := map[string]int64{}
 	var total, repeaters int64
 	for _, r := range rows {
@@ -82,14 +95,15 @@ func rfmFacts(t Table, person, sql string, rows [][]string) []Fact {
 		return nil
 	}
 	var bars []Bar
-	var parts []string
+	var parts, names []string
 	for _, s := range RFMSegments {
-		bars = append(bars, Bar{Label: s, Value: float64(counts[s])})
-		parts = append(parts, fmt.Sprintf("%s %s", count(counts[s]), s))
+		w := SegmentWord(active, s)
+		bars = append(bars, Bar{Label: w, Value: float64(counts[s])})
+		parts, names = append(parts, fmt.Sprintf("%s %s", count(counts[s]), w)), append(names, w)
 	}
 	return []Fact{{
 		Kind: "segment", Dataset: t.Dataset, Columns: []string{person},
-		Question: fmt.Sprintf("Which of the %s %s values are champions, loyal, new, at risk or dormant?", count(total), words(person)),
+		Question: fmt.Sprintf("Which of the %s %s values are %s or %s?", count(total), words(person), strings.Join(names[:len(names)-1], ", "), names[len(names)-1]),
 		Finding:  fmt.Sprintf("By recency, frequency and spend in fifths: %s (%s in no segment).", strings.Join(parts, ", "), count(counts["others"])),
 		Score:    1 + math.Log10(float64(total)), Support: total, SQL: sql, Chart: bars, Action: "segment",
 	}}

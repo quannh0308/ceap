@@ -56,7 +56,8 @@ func TestPacksSuggestConfirmAndAnswer(t *testing.T) {
 	}
 	_, body = serve(t, deps, http.MethodGet, "/families/paysim/packs", "")
 	sug := body["suggestion"].(map[string]any)
-	if body["confirmed"] != false || sug["pack"] != "bank@1.0.0" || sug["reason"] != "11 of 11 columns match the bank pack" {
+	if body["confirmed"] != false || sug["pack"] != "bank@1.1.0" || !strings.HasPrefix(sug["reason"].(string), "11 of 11 columns match the bank pack, and isFraud") ||
+		fmt.Sprint(body["packs"]) != "[general@1.0.0 bank@1.1.0]" {
 		t.Fatalf("before confirm %v", body)
 	}
 	if code, _ := serve(t, deps, http.MethodPut, "/families/paysim/packs", `{"packs":["nope@1.0.0"]}`); code != http.StatusBadRequest {
@@ -94,7 +95,7 @@ func TestBrainListsOnlyThePackOutcomesOnABankFamily(t *testing.T) {
 	for _, m := range body["models"].([]any) {
 		states[m.(map[string]any)["name"].(string)] = m.(map[string]any)["state"].(string)
 	}
-	if len(states) != 4 || states["fraud"] != "by_app" || states["dormant-account"] != "refused" || states["low-score-risk"] != "" {
+	if len(states) != 2 || states["fraud"] != "by_app" || states["dormant-account"] != "refused" || states["low-score-risk"] != "" || states["loan-default"] != "" {
 		t.Fatalf("models %v", states)
 	}
 	fraud := body["models"].([]any)[0].(map[string]any)

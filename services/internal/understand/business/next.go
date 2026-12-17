@@ -2,7 +2,11 @@ package business
 
 import (
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
 
 const (
@@ -21,7 +25,29 @@ type Next struct {
 	Gaps     string
 }
 
-func PlanNext(f *Fact) Next {
+// AsksForReviews says whether the family can ask for reviews after delivery: the shop pack is active and it has a review table and a delivery time.
+func AsksForReviews(g Group) bool {
+	if !shopActive(g.Packs) {
+		return false
+	}
+	reviews, delivered := false, false
+	for _, t := range g.Tables {
+		for i := range t.Columns {
+			c := &t.Columns[i]
+			reviews = reviews || IsScore(*c) && reviewName.MatchString(plain(t.Dataset+c.Name))
+			delivered = delivered || IsTime(*c) && deliverAt.MatchString(plain(c.Name))
+		}
+	}
+	return reviews && delivered
+}
+
+var reviewName = regexp.MustCompile(`review|score|rating|star`)
+
+func shopActive(active []packs.Pack) bool {
+	return len(active) == 0 || slices.ContainsFunc(active, func(p packs.Pack) bool { return p.Name == "shop" })
+}
+
+func PlanNext(f *Fact, reviews bool) Next {
 	cols := strings.Join(f.Columns, ", ")
 	switch f.Kind {
 	case "contradiction":
@@ -37,7 +63,7 @@ func PlanNext(f *Fact) Next {
 	case "repeat":
 		return Next{Kind: NextProgram, Label: "Start a program for the repeat " + words(cols), Template: "customer-value"}
 	case "relation":
-		if f.Action == "explain" {
+		if f.Action == "explain" && reviews {
 			return Next{Kind: NextProgram, Label: "Ask for reviews after delivery", Template: "review-request"}
 		}
 		return Next{Kind: NextProgram, Label: "Start a program from this", Goal: "Act on the rows where " + f.Question}

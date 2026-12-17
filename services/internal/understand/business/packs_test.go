@@ -67,14 +67,14 @@ func TestFlagFactsRankAboveConcentrationFacts(t *testing.T) {
 		{Kind: "relation", Finding: "fraud is higher for CASH_OUT", Score: 2, Columns: []string{"is_fraud", "type"}},
 		{Kind: "skew", Finding: "amount is skewed", Score: 5, Columns: []string{"amount"}},
 	}
-	got := PickQuestions(facts, flags...)
+	got := PickQuestions(facts, true, flags...)
 	if got[0].Kind != "skew" || got[1].Kind != "relation" || got[2].Kind != "concentration" {
 		t.Fatalf("order = %v %v %v", got[0].Kind, got[1].Kind, got[2].Kind)
 	}
 	plain := PickQuestions([]Fact{
 		{Kind: "concentration", Score: 4, Columns: []string{"type"}},
 		{Kind: "relation", Score: 2, Columns: []string{"is_fraud", "type"}},
-	})
+	}, true)
 	if plain[0].Kind != "concentration" {
 		t.Fatalf("without flags the order must not change: %v", plain[0].Kind)
 	}

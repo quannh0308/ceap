@@ -66,10 +66,7 @@ func describeFamily(f Family, n Numbers) string {
 	if line, ok := describePackFamily(f); ok && len(f.Members) == 1 {
 		return line
 	}
-	kind := "A dataset"
-	if f.Shop.HasItems() {
-		kind = "An online store"
-	}
+	kind := familyKind(f)
 	span := ""
 	if from, to, ok := n.Span(); ok {
 		span = fmt.Sprintf(", %s to %s", from, to)
@@ -82,6 +79,19 @@ func describeFamily(f Family, n Numbers) string {
 		out += fmt.Sprintf(" About %s rows are dated outside this range and left out of it.", formatCount(n.Trimmed))
 	}
 	return out
+}
+
+// familyKind is the first words of line 1: the shop's, an active domain pack's own word, else "A dataset".
+func familyKind(f Family) string {
+	if f.Shop.HasItems() {
+		return "An online store"
+	}
+	for ip := range f.Group.Packs {
+		if p := &f.Group.Packs[ip]; p.Domain() && p.Family != "" {
+			return p.Family
+		}
+	}
+	return "A dataset"
 }
 
 func describeLargest(n Numbers) string {
@@ -152,6 +162,9 @@ func describePeople(f Family, c Customers) string {
 func buildNotes(x Facts) []string {
 	var out []string
 	for i := range x.Questions {
+		if !x.Family.ShopActive() {
+			break
+		}
 		if n, ok := judgeRelation(x.Family, x.Questions[i]); ok {
 			out = append(out, n)
 			break

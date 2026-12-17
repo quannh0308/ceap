@@ -7,7 +7,7 @@ import { useSnackbar } from '../../ui/Snackbar';
 import { Card, describeProblem } from '../../ui/Surfaces';
 import { describePack } from './canAnswerWords';
 
-const DEFAULT_PACKS = new Set(['general@1.0.0', 'shop@1.0.0']);
+const QUIET_PACKS = new Set(['general', 'shop']);
 
 const REFRESHED = ['data-home', 'data-actions', 'data-brain', 'family-packs', 'data-products', 'data-customers'];
 
@@ -25,24 +25,39 @@ function useConfirmPack(id: string) {
   });
 }
 
+function packName(id: string): string {
+  return id.split('@')[0];
+}
+
+function OfferCard({ offers, run, pending }: { offers: { pack: string; reason: string }[]; run: (pack: string) => void; pending: boolean }) {
+  return (
+    <Card title="How CEAP reads this data" label="Role pack">
+      <p>No pack fits this data clearly, so CEAP reads it with the general pack. The closest packs:</p>
+      <ul>{offers.map((o) => <li key={o.pack}>{describePack(o.pack)}: {o.reason}.</li>)}</ul>
+      {offers.map((o) => <Button key={o.pack} variant="tonal" icon="check" disabled={pending} onClick={() => run(o.pack)}>Use the {describePack(o.pack)} pack</Button>)}
+    </Card>
+  );
+}
+
 export function PackCard({ id }: { id: string }) {
   const packs = useFamilyPacks(id).data;
   const confirm = useConfirmPack(id);
   const notify = useSnackbar();
-  const suggestion = packs?.suggestion;
-  if (!packs || !suggestion || DEFAULT_PACKS.has(suggestion.pack)) return null;
-  const active = packs.confirmed && packs.packs.includes(suggestion.pack);
-  const name = describePack(suggestion.pack);
-  const run = () => confirm.mutate(suggestion.pack, {
-    onSuccess: () => notify(`${name} pack confirmed. CEAP reads the roles and questions again.`),
+  const run = (pack: string) => confirm.mutate(pack, {
+    onSuccess: () => notify(`${describePack(pack)} pack confirmed. CEAP reads the roles and questions again.`),
     onError: (e) => notify(`Could not confirm: ${describeProblem(e)}`),
   });
+  const suggestion = packs?.suggestion;
+  if (packs && !suggestion && !packs.confirmed && packs.offers?.length) return <OfferCard offers={packs.offers} run={run} pending={confirm.isPending} />;
+  if (!packs || !suggestion || QUIET_PACKS.has(packName(suggestion.pack))) return null;
+  const inUse = packs.packs.includes(suggestion.pack);
+  const name = describePack(suggestion.pack);
   return (
     <Card title="How CEAP reads this data" label="Role pack">
-      {active
-        ? <p>CEAP reads this data with the {name} pack: {suggestion.reason}. <Link to={`/data/${id}/brain`}>See the outcomes the {name} pack adds</Link>.</p>
-        : <p>This looks like {name} data: {suggestion.reason}. Confirm the pack so CEAP uses its words and outcomes.</p>}
-      {!active && <Button variant="filled" icon="check" disabled={confirm.isPending} onClick={run}>Use the {name} pack</Button>}
+      {inUse && packs.confirmed && <p>CEAP reads this data with the {name} pack: {suggestion.reason}. <Link to={`/data/${id}/brain`}>See the outcomes the {name} pack adds</Link>.</p>}
+      {inUse && !packs.confirmed && <p>CEAP reads this data with the {name} pack, from the data itself: {suggestion.reason}. Confirm it to keep it.</p>}
+      {!inUse && <p>This looks like {name} data: {suggestion.reason}. Use the pack so CEAP uses its words and outcomes.</p>}
+      {!packs.confirmed && <Button variant="filled" icon="check" disabled={confirm.isPending} onClick={() => run(suggestion.pack)}>{inUse ? `Confirm the ${name} pack` : `Use the ${name} pack`}</Button>}
     </Card>
   );
 }

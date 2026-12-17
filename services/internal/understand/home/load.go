@@ -5,12 +5,57 @@ import (
 	"errors"
 
 	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
 
+// ChoosePacks is the packs a family reads: the confirmed choice, else general and the pack its tables' evidence suggests, with the suggestion.
+func ChoosePacks(ctx context.Context, src business.Sources, id string, mined business.Result, all map[string]packs.Pack, confirmed []string) ([]packs.Pack, packs.Suggestion, error) {
+	src.Packs = nil
+	g, err := loadTables(ctx, src, id, mined)
+	if err != nil && !errors.Is(err, business.ErrNoReadyVersion) {
+		return nil, packs.Suggestion{}, err
+	}
+	evidence := FamilyEvidence(g)
+	sug, _ := packs.Suggest(all, evidence)
+	active, err := packs.Resolve(all, packs.Choose(all, confirmed, evidence))
+	return active, sug, err
+}
+
+// FamilyEvidence is every column of the group as pack suggestion reads it.
+func FamilyEvidence(g business.Group) []packs.Evidence {
+	var out []packs.Evidence
+	for _, t := range g.Tables {
+		for i := range t.Columns {
+			out = append(out, packs.Evidence{Name: t.Columns[i].Name, TwoValued: t.Columns[i].DistinctCount == 2})
+		}
+	}
+	return out
+}
+
 func LoadFamily(ctx context.Context, src business.Sources, id string, mined business.Result) (Family, error) {
-	g, err := business.LoadGroup(ctx, src, id)
+	g, err := loadTables(ctx, src, id, mined)
 	if err != nil {
 		return Family{}, err
+	}
+	tags := mined.Roles
+	if len(tags) == 0 {
+		for _, t := range g.Tables {
+			tags = append(tags, business.RuleRoles(t, g.Packs...)...)
+		}
+	}
+	f := BuildFamily(g, tags)
+	f.Collected, f.Labels = mined.Collected, mined.Labels
+	if f.Labels == nil {
+		f.Labels = business.FindLabels(g)
+	}
+	return f, nil
+}
+
+// loadTables is the family's group: the discovered tables and the tables its mining result read.
+func loadTables(ctx context.Context, src business.Sources, id string, mined business.Result) (business.Group, error) {
+	g, err := business.LoadGroup(ctx, src, id)
+	if err != nil {
+		return business.Group{}, err
 	}
 	for _, r := range mined.Reads {
 		if g.Table(r.Dataset).Dataset != "" {
@@ -18,7 +63,7 @@ func LoadFamily(ctx context.Context, src business.Sources, id string, mined busi
 		}
 		ok, err := src.Admits(ctx, r.Dataset, "")
 		if err != nil {
-			return Family{}, err
+			return business.Group{}, err
 		}
 		if !ok {
 			continue
@@ -28,18 +73,10 @@ func LoadFamily(ctx context.Context, src business.Sources, id string, mined busi
 			continue
 		}
 		if err != nil {
-			return Family{}, err
+			return business.Group{}, err
 		}
 		g.Tables = append(g.Tables, t)
 	}
 	g.Links, g.LeftOut = business.FindLinks(g.Tables), mined.LeftOut
-	tags := mined.Roles
-	if len(tags) == 0 {
-		for _, t := range g.Tables {
-			tags = append(tags, business.RuleRoles(t, g.Packs...)...)
-		}
-	}
-	f := BuildFamily(g, tags)
-	f.Collected = mined.Collected
-	return f, nil
+	return g, nil
 }

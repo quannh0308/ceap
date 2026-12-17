@@ -934,6 +934,32 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /families/remine:
+    post:
+      operationId: remineFamilies
+      x-ceap-right: administer
+      x-ceap-object: org
+      summary: Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dryRun]
+              properties:
+                dryRun: { type: boolean, description: "true lists the stale families and the summed estimate without mining" }
+      responses:
+        "200":
+          description: The stale families, their estimate and whether mining started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyRemine"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
   /families/{id}/readings:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -6563,13 +6589,38 @@ components:
         id: { type: string }
         packs:
           type: array
-          description: The active packs; a family with no confirmed choice reads general and shop
-          items: { type: string, example: "bank@1.0.0" }
+          description: The active packs; a family with no confirmed choice reads general and the pack its data suggests
+          items: { type: string, example: "bank@1.1.0" }
         confirmed: { type: boolean }
         confirmedBy: { type: string }
         confirmedAt: { type: string, format: date-time }
         suggestion:
           $ref: "#/components/schemas/PackSuggestion"
+        offers:
+          type: array
+          description: When no pack wins by the margin, the top two packs with their reasons; the family reads general meanwhile
+          items:
+            $ref: "#/components/schemas/PackSuggestion"
+    FamilyRemine:
+      type: object
+      required: [dryRun, families, totalUsd, started]
+      properties:
+        dryRun: { type: boolean }
+        families:
+          type: array
+          items:
+            $ref: "#/components/schemas/RemineFamily"
+        totalUsd: { type: number, format: double }
+        started: { type: integer, description: How many families started mining }
+    RemineFamily:
+      type: object
+      required: [id, mined, active, tables, estimateUsd]
+      properties:
+        id: { type: string }
+        mined: { type: array, items: { type: string }, description: The packs the stored result was mined with }
+        active: { type: array, items: { type: string }, description: The packs the family reads now }
+        tables: { type: integer }
+        estimateUsd: { type: number, format: double }
     PackSuggestion:
       type: object
       required: [pack, reason]
@@ -6870,6 +6921,35 @@ components:
           type: string
           pattern: "^(high|medium|low)$"
           description: How much the gap matters - key dates, contacts and ids are high, optional free text is low
+    LabelColumn:
+      type: object
+      description: A column that reads as an outcome, with its counts, the rule flag that is its baseline, the columns that give it away and the other candidates
+      required: [dataset, column, positives, rows, share, entity, leakage, others]
+      properties:
+        dataset: { type: string, example: card_history }
+        column: { type: string, example: is_fraud }
+        positive: { type: string, example: "1", description: The value that marks a positive row }
+        positives: { type: integer, format: int64, example: 105740 }
+        rows: { type: integer, format: int64, example: 24937300 }
+        share: { type: number, format: double, example: 0.00424 }
+        entity: { type: string, example: card payment }
+        rule: { type: string, description: A source rule flag offered as the outcome's rule baseline, such as isFlaggedFraud }
+        learnable: { type: boolean, description: false when the label has too few positives to learn yet }
+        reason: { type: string, description: Why the label cannot be learned yet }
+        leakage:
+          type: array
+          description: Columns refused as features because they give the label away
+          items:
+            type: object
+            required: [dataset, column, reason]
+            properties:
+              dataset: { type: string }
+              column: { type: string }
+              reason: { type: string }
+        others:
+          type: array
+          description: Other label candidates in the table, for a person to choose
+          items: { type: string }
     SuggestedAction:
       type: object
       required: [id, kind, by, title, why, count, unit, rank, state]
@@ -6877,7 +6957,7 @@ components:
         id: { type: string, example: "campaign-reviews" }
         kind:
           type: string
-          pattern: "^(campaign|data_request|status_columns|check|program)$"
+          pattern: "^(campaign|data_request|status_columns|check|program|outcome)$"
         by:
           type: string
           pattern: "^(customers|source|ceap)$"
@@ -6898,6 +6978,8 @@ components:
         blocked:
           type: string
           description: Why the action cannot run yet, for example no contact column
+        label:
+          $ref: "#/components/schemas/LabelColumn"
         note:
           type: string
           description: One line on how a running action runs, for example a campaign that runs as a test until a contact column exists
@@ -7359,7 +7441,7 @@ components:
           example: bad reviews
         state:
           type: string
-          pattern: "^(champion|rejected|training|no_labels|failed_checks|by_app|refused)$"
+          pattern: "^(champion|rejected|training|no_labels|failed_checks|by_app|refused|suggested)$"
         reason: { type: string }
         version: { type: integer }
         trainedAt: { type: string, format: date-time }

@@ -123,6 +123,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/packs', apigw.HttpMethod.GET],
   ['/families/{id}/packs', apigw.HttpMethod.GET],
   ['/families/{id}/packs', apigw.HttpMethod.PUT],
+  ['/families/remine', apigw.HttpMethod.POST],
   ['/families/{id}/readings', apigw.HttpMethod.PUT],
   ['/families/{id}/pipeline', apigw.HttpMethod.GET],
   ['/pins/{id}', apigw.HttpMethod.GET],

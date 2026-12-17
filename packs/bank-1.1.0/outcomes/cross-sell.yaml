@@ -1,0 +1,7 @@
+name: cross-sell
+entity: account
+label: The account gets a first card within 365 days after the cutoff date
+needs: [accounts.account, cards.card]
+labelTime: cutoff date plus 365 days
+learn: { via: accounts, milestone: 39b }
+rule: Transactions in the last 90 days, most first

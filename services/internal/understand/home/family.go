@@ -10,6 +10,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
 
 const (
@@ -55,6 +56,8 @@ type Family struct {
 	Readings map[string]string
 	// Collected are the columns not collected before a date, from the mining result's count by month.
 	Collected []business.Collected
+	// Labels are the columns that read as outcomes, from the mining result, else found on the profiles.
+	Labels []business.Label
 }
 
 // Shop names the columns of a store-shaped family; empty names mean the family lacks them.
@@ -87,20 +90,61 @@ func named(re *regexp.Regexp) func(c dataset.ColumnProfile) bool {
 
 func BuildFamily(g business.Group, tags []business.RoleTag) Family {
 	f := Family{ID: g.Main, Name: nameFamily(g), Tags: tags, Group: g, Nouns: map[string]string{}, Kinds: map[string]string{}}
-	f.Shop = findShop(g)
+	shopOn := ShopActive(g.Packs)
+	if shopOn {
+		f.Shop = findShop(g)
+	}
 	ids := make([]string, 0, len(g.Tables))
 	for _, t := range g.Tables {
 		ids = append(ids, t.Dataset)
 	}
 	for _, t := range g.Tables {
-		role, shop := classifyTable(t, f.Shop)
+		role, shop := classifyTable(t, f.Shop, shopOn)
 		f.Members = append(f.Members, Member{Table: t, Role: role})
 		f.Kinds[t.Dataset], f.Nouns[t.Dataset] = findKind(t, g.Links), findNoun(t, role, shop, ids)
+		if !shop {
+			if n := domainNoun(g.Packs, t, ids); n != "" {
+				f.Nouns[t.Dataset] = n
+			}
+		}
 	}
 	return f
 }
 
-func classifyTable(t business.Table, s Shop) (role string, shop bool) {
+// ShopActive says whether the shop pack is one of the active packs; a group built with no packs at all reads as before packs existed.
+func ShopActive(active []packs.Pack) bool {
+	return len(active) == 0 || slices.ContainsFunc(active, func(p packs.Pack) bool { return p.Name == "shop" })
+}
+
+// ShopActive says whether the family reads the shop pack, so shop roles, words and goals apply.
+func (f Family) ShopActive() bool { return ShopActive(f.Group.Packs) }
+
+// domainNoun names a row by a domain pack's table role when the table's own name gives no word.
+func domainNoun(active []packs.Pack, t business.Table, ids []string) string {
+	if nameWord(t.Dataset, ids) != "" {
+		return ""
+	}
+	names := make([]string, 0, len(t.Columns))
+	for i := range t.Columns {
+		names = append(names, t.Columns[i].Name)
+	}
+	for ip := range active {
+		if p := &active[ip]; p.Domain() {
+			if n := p.Noun(names); n != "" {
+				return n
+			}
+		}
+	}
+	return ""
+}
+
+func classifyTable(t business.Table, s Shop, shopOn bool) (role string, shop bool) {
+	if !shopOn {
+		if t.Time != "" {
+			return RoleEvents, false
+		}
+		return RoleOther, false
+	}
 	switch t.Dataset {
 	case s.Orders:
 		return RoleOrders, true

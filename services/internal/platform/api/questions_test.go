@@ -72,7 +72,9 @@ func readyOrders(v int) listedVersions {
 
 func TestListDatasetQuestionsServesStoredOrStartsMining(t *testing.T) {
 	stored := business.Stored{Dataset: "orders", MinedAt: time.Unix(9, 0).UTC(), Result: business.Result{Reads: []business.Read{{Dataset: "orders", Version: 2}},
-		Questions: []business.Fact{{Kind: "repeat"}}}}
+		Questions: []business.Fact{{Kind: "repeat"}}, Packs: []string{"general@1.0.0"}}}
+	legacy := stored
+	legacy.Result.Packs = nil
 	cases := []struct {
 		name    string
 		version int
@@ -83,6 +85,7 @@ func TestListDatasetQuestionsServesStoredOrStartsMining(t *testing.T) {
 		{"current", 2, map[string]business.Stored{"orders": stored}, gen.Ready, 0},
 		{"stale", 3, map[string]business.Stored{"orders": stored}, gen.Mining, 1},
 		{"never mined", 2, map[string]business.Stored{}, gen.Mining, 1},
+		{"mined with the old default shop pack", 2, map[string]business.Stored{"orders": legacy}, gen.Mining, 1},
 	}
 	for _, c := range cases {
 		miner := &recordingMiner{}

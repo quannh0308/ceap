@@ -1180,6 +1180,16 @@ func (g *Guard) RegisterSource(ctx context.Context, req gen.RegisterSourceReques
 	return resp, err
 }
 
+func (g *Guard) RemineFamilies(ctx context.Context, req gen.RemineFamiliesRequestObject) (gen.RemineFamiliesResponseObject, error) {
+	c, err := g.check(ctx, "RemineFamilies",
+		Ref{Kind: "org", Right: "administer"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.RemineFamilies(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) RequestDataNeed(ctx context.Context, req gen.RequestDataNeedRequestObject) (gen.RequestDataNeedResponseObject, error) {
 	c, err := g.check(ctx, "RequestDataNeed",
 		Ref{Kind: "dataset", Right: "analyse", ID: string(req.Id), Field: "id"})

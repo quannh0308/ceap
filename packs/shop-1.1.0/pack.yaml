@@ -1,0 +1,54 @@
+pack: shop
+version: 1.1.0
+summary: Online shops with orders, order lines, products, customers and reviews.
+roles:
+  - name: product
+    kind: item
+    describe: product, item or stock code
+    names: [product, item, stock, sku, article]
+  - name: stars
+    kind: score
+    describe: rating or score in stars
+    names: [score, rating, star]
+  - name: order_state
+    kind: status
+    describe: status or state of an order
+    names: [status, state]
+  - name: buyer
+    kind: person
+    describe: customer, user or person id
+    names: [customer, person, user, buyer, client]
+  - name: price
+    kind: amount
+    describe: money amount, price, total paid
+    names: [price, total, payment, spend, revenue, freight]
+  - name: review_text
+    kind: text
+    describe: free text comment, description or message written by people
+    names: [comment, review, description, message]
+  - name: order_time
+    kind: time
+    describe: date and time of an event
+    names: [date, time, timestamp]
+  - name: category
+    kind: category
+    describe: category, type, class or group label
+    names: [categor, country, city]
+  - name: flag
+    kind: flag
+    describe: yes or no flag of an order or a product
+tables:
+  - name: orders
+    noun: order
+    needs: [order_time]
+  - name: lines
+    noun: order line
+    needs: [product]
+  - name: products
+    noun: product
+  - name: customers
+    noun: customer
+  - name: reviews
+    noun: review
+    needs: [stars]
+signals: [order, product, item, review, price, seller, customer, stock, invoice, quantity, delivery, freight, description, country]

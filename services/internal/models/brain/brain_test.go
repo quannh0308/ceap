@@ -10,9 +10,11 @@ import (
 
 	"pgregory.net/rapid"
 
+	cpacks "github.com/quannh0308/ceap/packs"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
+	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
 
 func ptr[T any](v T) *T { return &v }
@@ -285,5 +287,39 @@ func TestAStoredModelWithTheOldKeyReadsGainAtTop(t *testing.T) {
 	out, _ := json.Marshal(old)
 	if !strings.Contains(string(out), `"gainAtTop":0.2`) || strings.Contains(string(out), "liftAtTop") {
 		t.Fatalf("written %s", out)
+	}
+}
+
+func TestACardFamilyListsItsLabelAndNoShopOutcome(t *testing.T) {
+	all, err := packs.Load(cpacks.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, err := packs.Resolve(all, []string{"general@1.0.0", "bank@1.1.0"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	hist := business.Table{Dataset: "card_history", Version: 1, Rows: 24_937_300, Time: "timestamp",
+		Columns: []dataset.ColumnProfile{col("card", "bigint"), num("amount"), col("merchant_id", "bigint"), col("timestamp", "timestamp")}}
+	g := business.Group{Main: "card_history", Tables: []business.Table{hist}, Packs: active}
+	f := home.BuildFamily(g, nil)
+	f.Labels = []business.Label{{Dataset: "card_history", Column: "is_fraud", Positive: "1", Positives: 105_740, Rows: 24_937_300}}
+	p := PlanOutcomes(f)
+	names := map[string]Outcome{}
+	for _, o := range p.Outcomes {
+		names[o.Name] = o
+	}
+	label := names["label-card_history-is_fraud"]
+	if label.Pack == nil || label.Pack.Via != ViaLabel || label.Label != "Learn which card payments are fraud" ||
+		!strings.HasPrefix(label.Pack.Reason, "is_fraud marks 105,740 of 24,937,300 card payments (0.42%)") {
+		t.Fatalf("label outcome = %+v", label)
+	}
+	for _, name := range []string{LowScore, ReviewText, Repurchase, "loan-default", "cross-sell"} {
+		if _, ok := names[name]; ok {
+			t.Errorf("%s is listed on a card family", name)
+		}
+	}
+	if len(p.Supported()) != 0 {
+		t.Errorf("nothing learns before a person accepts: %v", p.Supported())
 	}
 }
