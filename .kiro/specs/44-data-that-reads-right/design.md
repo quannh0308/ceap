@@ -1046,9 +1046,10 @@ under 50 USD.
 | 40c slices and 40d memos on outcome models | may read shop columns | to check in 44c.0.5 |
 | Glue egress on dev, a private subnet with no NAT | none exists | to build in 44d.4 |
 | Capped first model fits 0.50 USD on `card_history` | yes, with a 5x negative sample (estimate) | to measure in 44c.11 from the 44c.0 rates |
-| `$files` per-partition nulls for `nyc_yellow` | monthly partitions | to check; other tables use the sample count by month |
-| The import list Lambda can read Parquet footers on the source objects | the copier reads them; the lister may only list | to check in 44a.5; without it the import estimate shows no time, and the time appears after Start |
-| Glue `GetJobRun` `StartedOn` includes the start-up time | yes; `ExecutionTime` is the billed run | to check on the 44a.5 proof run against the state entry time |
+| `$files` per-partition nulls for `nyc_yellow` | monthly partitions | answered in 44a.4: the profile keeps no per-partition nulls, so every table uses the one gated count by month on its 43c sample at mining (`business/collected.go`); a table under 50,000,000 rows with no sample is counted in full |
+| The import list Lambda can read Parquet footers on the source objects | the copier reads them; the lister may only list | not built in 44a.5: `ImportEstimate.expectedMinutes` is left out, and the expected time shows a few seconds after Start, from `RecordSizing` (3 s on 99,435,446 rows) |
+| Glue `GetJobRun` `StartedOn` includes the start-up time | yes; `ExecutionTime` is the billed run | answered on the 44a.5 proof (`tlc_slice` v2, 2026-12-17): `CompletedOn - StartedOn` is 379 s for ingest against `ExecutionTime` 369 s, and 273 s against 122 s for checks, so start-up sits inside `StartedOn`; the page counts `ExecutionTime` as the step and the rest as waiting and start-up |
+| Overlap probe hash filter | both sides filtered above 10,000,000 rows (Requirement 1.4) | changed in 44a.1 to above 10,000,000 distinct keys, read from the candidate's profile: on `card_history` (24,937,300 rows, 6,143 cards) a 1 in 100 key sample left about 61 cards and moved the overlap under 0.5, so the card family lost its link |
 | How close the estimate is | Parquet load 26% and profile 18% of the estimate on `nyc_yellow`; a wide CSV load 1.7 times its estimate in 43d | shown as measured; the rates are not tuned in 44a |
 
 ## Files

@@ -115,6 +115,10 @@ func TestACountByMonthFindsWhenAColumnStartedToBeCollected(t *testing.T) {
 	if len(got) != 1 || got[0].Column != "surcharge" || got[0].Since != "2015-01-01" || got[0].RowsBefore != 400 {
 		t.Fatalf("collected %+v", got)
 	}
+	sparse := []readout.Row{{"1997-03-01 00:00:00.000", "10", "0", "1"}, {"1997-04-01 00:00:00.000", "90", "6", "1"}}
+	if got := readCollected(tb, cols, sparse); len(got) != 0 {
+		t.Fatalf("a column filled in 6 of 90 rows after its first value is sparse, not collected since: %+v", got)
+	}
 	gate := &countingGate{}
 	q := fixedRunner(rows)
 	found, err := FindCollected(context.Background(), q, gate, Group{Tables: []Table{tb}})

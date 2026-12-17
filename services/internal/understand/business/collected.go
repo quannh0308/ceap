@@ -3,6 +3,7 @@ package business
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
@@ -15,6 +16,10 @@ const (
 	MaxCollectedColumns = 20
 	// MaxFullScanRows is the largest table counted by month in full when it has no 43c sample.
 	MaxFullScanRows = 50_000_000
+	// MinBeforeShare is the least share of rows dated before the start, and MinFilledAfter the least filled share
+	// after it, for a column to read as not collected before a date; a sparse column fails the second.
+	MinBeforeShare = 0.01
+	MinFilledAfter = 0.5
 )
 
 // Collected is a column that is empty in every month before Since and filled after: not collected before Since.
@@ -114,17 +119,20 @@ func readCollected(t Table, cols []string, rows []readout.Row) []Collected {
 	}
 	var out []Collected
 	for j, col := range cols {
-		var before int64
-		for i, m := range months {
-			if m[j+1] == 0 {
+		i := slices.IndexFunc(months, func(m []int64) bool { return m[j+1] > 0 })
+		if i <= 0 {
+			continue
+		}
+		var before, after, filled int64
+		for k, m := range months {
+			if k < i {
 				before += m[0]
-				continue
+			} else {
+				after, filled = after+m[0], filled+m[j+1]
 			}
-			if i > 0 && total > 0 {
-				scaled := before * t.Rows / total
-				out = append(out, Collected{Dataset: t.Dataset, Column: col, Since: firstDay(rows[i][0]), RowsBefore: scaled})
-			}
-			break
+		}
+		if float64(before) >= MinBeforeShare*float64(total) && float64(filled) >= MinFilledAfter*float64(after) {
+			out = append(out, Collected{Dataset: t.Dataset, Column: col, Since: firstDay(rows[i][0]), RowsBefore: before * t.Rows / total})
 		}
 	}
 	return out
