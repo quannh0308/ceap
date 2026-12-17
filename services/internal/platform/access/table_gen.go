@@ -131,6 +131,7 @@ var Rows = map[string]Row{
 	"Search":                  {Operation: "search", Right: "read", Object: "list"},
 	"SetDataOwner":            {Operation: "setDataOwner", Right: "administer", Object: "dataset:path.id"},
 	"SetDatasetStatusColumns": {Operation: "setDatasetStatusColumns", Right: "build", Object: "dataset:path.id"},
+	"SetEmptyReading":         {Operation: "setEmptyReading", Right: "build", Object: "family:path.id"},
 	"SetFamilyPacks":          {Operation: "setFamilyPacks", Right: "build", Object: "family:path.id"},
 	"StartBrainLearning":      {Operation: "startBrainLearning", Right: "build", Object: "dataset:path.id"},
 	"StartDatasetAction":      {Operation: "startDatasetAction", Right: "approve", Object: "dataset:path.id"},

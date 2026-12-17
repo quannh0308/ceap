@@ -1290,6 +1290,16 @@ func (g *Guard) SetDatasetStatusColumns(ctx context.Context, req gen.SetDatasetS
 	return resp, err
 }
 
+func (g *Guard) SetEmptyReading(ctx context.Context, req gen.SetEmptyReadingRequestObject) (gen.SetEmptyReadingResponseObject, error) {
+	c, err := g.check(ctx, "SetEmptyReading",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.SetEmptyReading(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) SetFamilyPacks(ctx context.Context, req gen.SetFamilyPacksRequestObject) (gen.SetFamilyPacksResponseObject, error) {
 	c, err := g.check(ctx, "SetFamilyPacks",
 		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
