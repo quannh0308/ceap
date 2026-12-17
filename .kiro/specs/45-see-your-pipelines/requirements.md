@@ -34,8 +34,8 @@ The flows replace the "Model health" loop on the tab. Each piece of work
 appears once.
 
 Spec only. Milestone 45 depends on 40a (Pipeline tab), 41c (jobs by
-unit), 43b (cost per step) and 44c (the `brainlearn` and `outcomescore`
-workflows). The build starts after 44c ships. Its `log_run` binding
+unit), 43b (cost per step), 44a.5 (step times on the version item) and
+44c (the `brainlearn` and `outcomescore` workflows). The build starts after 44c ships. Its `log_run` binding
 lands after milestone 39c ends.
 
 ## Glossary
@@ -116,8 +116,9 @@ in my words.
    "Score new orders", "Hold back 10% as control", "Send the ask".
 2. Each flow SHALL show its trigger in words: "Every Monday 09:00 UTC",
    "When new data lands", "When you press Learn".
-3. Each flow SHALL show its last run (time and result), its next run, and
-   its cost per run and per month in USD.
+3. Each flow SHALL show its last run (time, result and duration), its
+   typical duration, its next run, and its cost per run and per month in
+   USD (Requirement 10, Run times).
 4. The holdout step SHALL show the program's own holdout share.
 5. Each step that needs a person SHALL say what it needs and link to the
    page where the person acts.
@@ -191,6 +192,10 @@ broke.
 5. The flows SHALL link to Actions, Proposals and What CEAP learned for
    decisions and numbers. They SHALL NOT repeat their buttons, model
    metrics or proposal text.
+6. The "When new data lands" flow SHALL link to the Summary's "How long
+   each step took" (spec 44, Requirement 19, How long the load took) for
+   one version's steps, rows, cost and estimate. The flow SHALL NOT
+   repeat that per-version list.
 
 ## Requirement 8: Cost and limits
 
@@ -215,3 +220,33 @@ broke.
 3. A program that joins a dataset in another unit SHALL name that
    dataset only when the caller can read it.
 4. The MCP role SHALL get none of the new AWS reads.
+
+## Requirement 10: Run times
+
+Added on 2026-12-17 at the owner's request ("how long does it take to
+run the initial job?"). Spec 44, Requirement 19, How long the load took,
+covers one version on the Summary. This requirement covers every flow
+over time.
+
+**User story:** As a data owner, I want to see how long each flow and
+step usually takes, so that I can tell a slow run from a normal one.
+
+1. Each live flow SHALL show its last run's duration and its typical
+   duration: the median of its last 10 finished runs that succeeded.
+2. With fewer than 3 such runs, the flow SHALL show the last duration
+   only and say "too few runs for a typical time".
+3. A running flow SHALL show "running for N minutes" and its typical
+   duration. WHEN a run passes twice its typical duration, THEN the row
+   SHALL say "slower than usual".
+4. A campaign run's duration SHALL count from its approval to its end.
+   The wait for approval SHALL show apart, as "waited N hours for
+   approval".
+5. Each step bound to a Glue job SHALL show its typical duration from
+   the same 10 runs. Other steps SHALL show the last run's time only.
+6. Each duration SHALL name its source in the engineer view: Step
+   Functions execution `startDate` and `stopDate`, Glue job run
+   `StartedOn` and `CompletedOn`, the campaign run record, or the
+   version item that spec 44 writes.
+7. A proposed flow SHALL show the expected duration of its first run,
+   labelled "estimate", when CEAP has a sizing estimate for it, and no
+   duration otherwise.

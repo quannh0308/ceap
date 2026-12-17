@@ -2,9 +2,10 @@
 
 Effort is in focused agent days, as in `docs/04-implementation-plan.md`.
 All sizes are estimates. Owner review and calendar waits are not
-counted. Total: 41-53 days in four parts (44a 5-7.5, 44b 6.5-9, 44c
-21.5-25.5, 44d 8-11). Each part ships alone and has its own row in the
-plan. Every task writes its tests first: the test is in the same
+counted. Total: 42.5-55.5 days in four parts (44a 6.5-10, 44b 6.5-9,
+44c 21.5-25.5, 44d 8-11). The amendment of 2026-12-17, How long the
+load took (44a.5), adds 1.5-2.5 days to 44a. Each part ships alone
+and has its own row in the plan. Every task writes its tests first: the test is in the same
 commit, and it failed before the code was written.
 
 Build order:
@@ -14,8 +15,8 @@ Build order:
    `home/quality.go`, `home/family.go`, `brain/plan.go`,
    `platform/api/datahome.go`, `packs/suggest.go`, the OpenAPI file and
    `make generate`). Order: 44a.0, 44a.1, 44b.0, 44b.1, 44a.2, 44a.3,
-   44a.4, 44b.2, 44b.3, 44b.4. 44a.2 needs the roles and nouns of
-   44b.1.
+   44a.4, 44a.5, 44b.2, 44b.3, 44b.4. 44a.2 needs the roles and nouns of
+   44b.1. 44a.5 edits `infra/lib/ingest-workflow.ts` before 44c does.
 2. 44c after 44b, in its own worktree. 44c.0 measures with a throwaway
    script; 44c.3 then writes `generic.py` from the measured method.
    44c sizes its own outcome score job and does not wait for the 43c
@@ -50,7 +51,7 @@ Risks that could double a part:
   dataset; Olist or Online Retail may not reach the shop margin and need
   shop evidence work.
 
-## Part 44a: True numbers (5-7.5 days)
+## Part 44a: True numbers (6.5-10 days)
 
 - [ ] 44a.0 Stored copies (0.5 day)
   - [ ] 0.1 Save the home inputs of Fin, card, PaySim, `nyc_yellow`, Olist and Online Retail from dev as test copies (profiles, mining results and pack choices only, no rows)
@@ -76,6 +77,13 @@ Risks that could double a part:
   - [ ] 4.2 "Empty means none" proposal and confirm; `''` handling in the not-empty check
   - [ ] 4.3 Pattern check: collapsed letter runs, natural-word columns skipped; `merchant_city` copy test
   - _Requirements: 4.1-4.3_
+- [ ] 44a.5 How long the load took (1.5-2.5 days, amendment of 2026-12-17)
+  - [ ] 5.1 Keep the times: `Settle` (`services/cmd/api/limits.go:106-128`) writes `StartedOn`, `CompletedOn`, `ExecutionTime` and `Attempt` from its `GetJobRun`; `RecordEstimate` writes `reservedAt` and counts `runs`; the state settle writes its start and end; the store reads them back, `dpuSeconds` too (`platform/store/datasets.go:194-218`)
+  - [ ] 5.2 `RecordSizing` after `SizeInput` writes `expected` (ingest, profile, checks and anomaly minutes, and rows); `flowStartedAt` on the import `COPYING` update and on `MarkIngesting`, only when absent; `mineStartedAt` in the mining handler
+  - [ ] 5.3 `home.Timing` from version 1 and the latest version of each family table; `timing` in the home response with a source per step; `ImportEstimate.expectedMinutes` for Parquet imports; `make generate`
+  - [ ] 5.4 Summary: one line and the fold "How long each step took"; running, failed, skipped, waited and twice-run words; "Times are not recorded" for older versions; two screens at most at 1280 px
+  - [ ] 5.5 On dev: one `tlc_slice` import (about 0.47 USD, 40 minutes in 43c) read before Start, while running and after; each Glue step within 1 s of its `GetJobRun`
+  - _Requirements: 19.1-19.8_
 
 ## Part 44b: Meaning from the data (6.5-9 days)
 

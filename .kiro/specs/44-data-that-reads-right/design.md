@@ -239,6 +239,141 @@ mining result. 44a.3 changes the format, and the one re-mine of 44b.1
 page rewrites bare numbers of 4 or more digits in fact text at read
 time.
 
+### How long the load took
+
+Requirement 19, How long the load took. Verdict: CEAP already reads
+every number it needs at the moment a step ends, and then drops the
+times. 44a.5 keeps them on the version item, next to the costs, and the
+Summary reads them. No new store and no AWS read at page time.
+
+**What the code keeps today:**
+
+- The gate writes `costs.<step>` on the version item with `estimateUsd`
+  and the reservation (`platform/store/costs.go:46-54`). At the end it
+  adds `actualUsd` and `dpuSeconds` (`costs.go:56-59`). The read drops
+  `dpuSeconds` (`platform/store/datasets.go:194-197`). No time is kept.
+- A Glue step settles from its event. `Settle` calls `GetJobRun`
+  (`services/cmd/api/limits.go:106-128`). That call already returns
+  `StartedOn`, `CompletedOn`, `ExecutionTime` and `Attempt`. CEAP keeps
+  only `DPUSeconds`.
+- A copy or a size step settles at the end of its state with its
+  estimate (`infra/lib/gate-state.ts:124-131`, `gate/gate.go:136-141`).
+- `SizeInput` returns `Sizing` with `Ingest.Hours` and `Profile.Hours`
+  (`ingest/source/size.go:29-38`, 82-84). The workflow keeps it only in
+  the state variable `$size` (`infra/lib/ingest-workflow.ts:168`). Each
+  timeout is twice the estimate, at least 30 minutes (`size.go:49-52`).
+  The estimate is not stored.
+- Each status write sets only `updatedAt` (`ingest-workflow.ts:331-332`),
+  so a later status wipes the time of the one before.
+- `MarkReady` runs before the checks and the anomaly scan
+  (`ingest-workflow.ts:151-152`; the checks and anomaly states follow,
+  117-118). READY is not the end of the first load.
+- Mining is an async Lambda call (`ingest-workflow.ts:236`). Its record
+  holds only `minedAt` (`platform/store/questions.go:25`).
+- Ingest, profile, checks and anomaly retry on
+  `Glue.ConcurrentRunsExceededException` up to 6 times, at most 5
+  minutes apart (`ingest-workflow.ts:40-47`, 179, 371). The Glue jobs
+  have `maxRetries: 0` (`infra/lib/ingest-jobs.ts:129`,
+  `infra/lib/anomaly-job.ts:60`).
+- A skipped checks or anomaly step adds `{step, reason}` to `skipped`
+  (`infra/lib/checks-workflow.ts:49-65`, `ingest/dataset/dataset.go:102`).
+
+**The measured case.** `nyc_yellow` v2, 962,681,221 rows on dev
+(`docs/10-scale-and-availability.md:182-197`): copy 56 s, size 3 s,
+ingest 1,759 s, profile 1,226 s, checks 304 s, anomaly 240 s. The steps
+add up to 3,588 s (59.8 minutes). The wall time was 4,305 s, 72 minutes
+(03:48:09Z to 04:59:54Z). The other 717 s are Glue start-up, the `.sync`
+poll lag of up to 5 minutes per run (`docs/10`, line 194) and short
+states. The estimate held 113 minutes each for ingest and profile
+(timeouts of 226 minutes on 5 and 3 workers). The stage rates give that
+number: 962,681,221 rows over 5 workers at 30,000 rows per worker-second
+is 107 minutes, plus 6 minutes of start. So the load took 26% of its
+estimate, and the profile 18%. The estimate is not an upper bound: a
+wide 6 GiB CSV in 43d loaded in 4,080 s against an estimate of 41
+minutes, 1.7 times the estimate (68 of its 82-minute timeout,
+`docs/10`, lines 215-221). The page shows the estimate, the measured
+time and the timeout, and claims no bound.
+
+**Kept on the version item:**
+
+| Field | Written by | Source |
+|---|---|---|
+| `costs.<step>.reservedAt`, `runs` | gate reserve (`costs.go` `RecordEstimate`); `runs` counts reserves of the same step on the version | gate clock |
+| `costs.<step>.startedAt`, `endedAt`, `runSeconds`, `attempt` | `Settle` (`limits.go:106`), from the `GetJobRun` it already makes | Glue `StartedOn`, `CompletedOn`, `ExecutionTime`, `Attempt` |
+| `costs.<step>.startedAt`, `endedAt` for copy and size | the state settle (`gate.go:136`) | reservation time and settle time |
+| `expected.<step>` minutes and `expected.rows` | a new state `RecordSizing` after `SizeInput` | `Sizing`: `Ingest.Hours`, `Profile.Hours`; checks and anomaly from the same table rate on the counted rows |
+| `flowStartedAt` | the import `COPYING` update (`import-workflow.ts:309`), or `MarkIngesting` for an upload, with `if_not_exists` | `$states.context.Execution.StartTime` |
+| `mineStartedAt` | the mining handler, at start | handler clock; `minedAt` stays the end |
+
+Versions loaded before 44a.5 have none of these fields. Their Summary
+says "Times are not recorded for this version" and shows the costs only.
+
+**Read.** `home.Timing` is built once per read from version 1 and the
+latest version of each family table: one `GetItem` each, at most 20
+tables. The home response gains `timing`:
+
+```json
+{
+  "first": {
+    "dataset": "nyc_yellow", "version": 1, "rows": 962681221,
+    "wallSeconds": 4305, "waitSeconds": 717, "costUsd": 1.81,
+    "steps": [
+      { "step": "ingest", "state": "done", "seconds": 1759, "expectedSeconds": 6780,
+        "rows": 962681221, "costUsd": 1.08, "estimateUsd": 4.14, "waitedSeconds": 0,
+        "runs": 1, "source": "glue_job_run" }
+    ]
+  },
+  "latest": null,
+  "tables": [{ "dataset": "nyc_yellow", "firstSeconds": 4305, "latestSeconds": 4305 }]
+}
+```
+
+The values follow the measured case; the version is shown as 1 to match
+a first load. `state` is `done`, `running`, `failed`, `skipped` or
+`not_started`. `source` is `glue_job_run`, `state_times` or
+`mining_record`. For a running step, `seconds` is the time since
+`startedAt`, or since `reservedAt` before Glue starts the run.
+
+**Words.** One line under the headline: "First load: 72 minutes for
+962,681,221 rows, about 1.81 USD. The estimate for load and profile was
+3 h 46 min." A second line when a later version exists: "Latest
+version (v3): 8 minutes." The fold "How long each step took" lists one
+row per step:
+
+```text
+Import (copy)          56 s     12.5 GB                   0.08 USD
+Load                   29 min   962,681,221 rows          1.08 USD   estimate 1 h 53 min
+Profile                20 min   962,681,221 rows          0.45 USD   estimate 1 h 53 min
+Checks                 5 min    28 checks                 0.11 USD
+Anomaly scan           4 min    10,000,000 sampled rows   0.09 USD
+Mining                 not recorded
+Waiting and start-up   12 min
+```
+
+- Running: "Profile: running for 14 minutes (estimate 1 h 53 min)".
+  Past the estimate: "taking longer than the estimate; it stops at 3 h
+  46 min", the run's timeout.
+- Failed: the version's `reason`, for example "Profile failed after 20
+  minutes: ...".
+- Skipped: the `skipped` reason, as Data health shows it.
+- Waited: when `startedAt` is more than 60 s after `reservedAt`, "waited
+  4 minutes for a free Glue slot".
+- Ran more than once: when `runs` is above 1, "ran 2 times; the latest
+  took 5 minutes".
+
+**Before the start.** An upload shows the estimate a few seconds after
+it starts: `SizeInput` took 3 s on 962,681,221 rows. An import estimate
+(`ImportEstimate`, `api/openapi.yaml:4129-4143`) gains `expectedMinutes`
+for Parquet sources, from the same footer count run on the listed
+source objects. A CSV import says "The time shows a few seconds after
+Start, once CEAP counts the rows", because the CSV count reads the
+landed bytes.
+
+The Summary stays one or two screens tall at 1280 px (42 Requirement
+5.1, a short dataset page): one line, with the fold closed by default.
+Spec 45 shows the same flow's typical time on the Pipeline tab and links
+here for one version's steps. This page does not show other flows.
+
 ## Part 44b: Meaning from the data
 
 ### No default shop pack
@@ -857,7 +992,11 @@ All on dev 945304529654, from AWS. The host makes API calls only.
    Summaries read with `GET /datasets/{id}/home`; the stored-copy test
    of Requirement 5.2 passes; the Fin page reads "1,079,680 rows in 8
    tables, Jan 1993 to Dec 1998"; opening `fin_loan` shows the same
-   family and pack choice.
+   family and pack choice. For Requirement 19, How long the load took:
+   one new import of the 7-month `tlc_slice` (40 minutes and about 0.47
+   USD in 43c) shows its expected time before Start, the running step
+   while it loads, then each step's measured time next to the estimate.
+   Each Glue step's time matches its `GetJobRun` within 1 s.
 2. 44b: after the re-mine, the card family shows the fraud outcome
    proposal, a bank pack suggestion, no "orders", "reviews",
    "champions"; PaySim shows the fraud proposal with `isFlaggedFraud`
@@ -908,10 +1047,14 @@ under 50 USD.
 | Glue egress on dev, a private subnet with no NAT | none exists | to build in 44d.4 |
 | Capped first model fits 0.50 USD on `card_history` | yes, with a 5x negative sample (estimate) | to measure in 44c.11 from the 44c.0 rates |
 | `$files` per-partition nulls for `nyc_yellow` | monthly partitions | to check; other tables use the sample count by month |
+| The import list Lambda can read Parquet footers on the source objects | the copier reads them; the lister may only list | to check in 44a.5; without it the import estimate shows no time, and the time appears after Start |
+| Glue `GetJobRun` `StartedOn` includes the start-up time | yes; `ExecutionTime` is the billed run | to check on the 44a.5 proof run against the state entry time |
+| How close the estimate is | Parquet load 26% and profile 18% of the estimate on `nyc_yellow`; a wide CSV load 1.7 times its estimate in 43d | shown as measured; the rates are not tuned in 44a |
 
 ## Files
 
 New: `services/internal/understand/home/numbers.go`,
+`services/internal/understand/home/timing.go`,
 `services/internal/understand/home/roles.go`,
 `services/internal/understand/packs/labels.go`,
 `services/internal/models/brain/spec.go`,
@@ -928,7 +1071,11 @@ Changed: `home/home.go`, `home/quality.go`, `home/actions.go`,
 `business/rfm.go`, `business/profile_facts.go`, `brief/goals.go`,
 `packs/pack.go`, `packs/suggest.go`, `packs/bank/pack.yaml`,
 `packs/shop/pack.yaml`, `brain/plan.go`, `models/brain/state.go`,
-`platform/api/datahome.go`, `platform/api/packs.go`,
+`platform/api/datahome.go`, and for 44a.5 `services/cmd/api/limits.go`,
+`platform/gate/gate.go`, `platform/store/costs.go`,
+`platform/store/datasets.go`, `ingest/dataset/dataset.go`,
+`ingest/source/estimate.go`, `infra/lib/ingest-workflow.ts`,
+`infra/lib/import-workflow.ts`, `platform/api/packs.go`,
 `platform/api/brain.go`, `jobs/src/ceap_jobs/checks/plan.py`,
 `jobs/src/ceap_jobs/learn.py`, `jobs/src/ceap_jobs/brain/job.py`,
 `jobs/src/ceap_jobs/brain/examples.py`,
@@ -963,5 +1110,11 @@ Not changed: `apps/fraud-check/`, `infra/lib/ml-schedules.ts`,
   cap to the gate; the slot role denials; the slot job has a
   no-egress connection.
 - Web: `percent` floor cases; Contents and issue rows name tables.
+- Go and web for Requirement 19: the timing of a done, running,
+  failed, skipped, waited and twice-run step; a version with no
+  recorded times; wall time against the sum of the steps; the Summary
+  at 1280 px stays at most two screens with the fold closed.
+- Infra: `RecordSizing` writes `expected` once; `flowStartedAt` is
+  written only when absent.
 - Each task writes its test first; tests use fixtures of at most a few
   MB.

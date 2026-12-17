@@ -70,7 +70,7 @@ change two of them:
 |---|---|---|---|
 | Pros | plain words per dataset; covers schedules, rules, Glue jobs and Lambda steps; proposed flows use the same templates; two-way binding test stops drift; reuses the loop 2 card readers | no templates to keep; the drawing always matches the definition | no drawing code |
 | Cons | 12 templates to keep, guarded by a test; one new endpoint | shared machines draw the same graph for every dataset; state names such as `ByMode` are AWS words; misses Glue-only and Lambda-only flows; no proposed flows; needs a graph layout library | the console refuses to load in a frame and needs an AWS sign-in; no customer view; no proposed flows |
-| Effort (days) | 17-21.5 (estimate) | 11-13 plus a word map per state, which becomes option A | 1 for links only; embedding is not possible |
+| Effort (days) | 18-23 (estimate) | 11-13 plus a word map per state, which becomes option A | 1 for links only; embedding is not possible |
 | Cost | AWS read calls are free; about 0 USD a month | the same | 0 |
 
 Verdict: A. Option C becomes the console link in the engineer view
@@ -257,7 +257,8 @@ guard checks it like `/families/{id}/pipeline` (`api/openapi.yaml:937-945`).
       "state": "live",
       "title": "Weekly review campaign",
       "triggers": [{ "words": "Every Monday 09:00 UTC", "enabled": true }],
-      "lastRun": { "runId": "01JF...", "at": "2026-12-15T09:00:04Z", "result": "succeeded", "words": "Sent 412 asks, held back 46" },
+      "lastRun": { "runId": "01JF...", "at": "2026-12-15T09:00:04Z", "result": "succeeded", "words": "Sent 412 asks, held back 46", "seconds": 540, "waitedSeconds": 1260 },
+      "typical": { "seconds": 510, "runs": 10, "source": "run_record" },
       "nextRun": "2026-12-22T09:00:00Z",
       "cost": { "perRunUsd": 0.04, "perMonthUsd": 0.17, "source": "gate", "estimate": false },
       "drift": false,
@@ -284,8 +285,16 @@ Proposals") and a link. `cost.source` is `gate`, `job_run` or
 `engineer` is present only when the caller holds `administer` on the
 dataset's owning unit. The handler checks it on the server.
 
-`RunSummary` gains `costUsd`, the sum of the run's step costs, so one
-list call gives 30 days of cost.
+A step bound to a Glue job adds `typicalSeconds`. `typical` is absent
+when fewer than 3 runs succeeded. `typical.source` is `execution`,
+`job_run`, `run_record` or `version_item` (see "Run times").
+
+`RunSummary` gains `costUsd`, the sum of the run's step costs, and
+`durationSeconds`, from `ApprovedAt` (or `StartedAt` for a dry run) to
+`FinishedAt`. One list call then gives 30 days of cost and time. The run
+record already holds the three times (`platform/store/runs.go:34`);
+`RunSummary` sends only `startedAt` today (`platform/api/lists.go:136`,
+`api/openapi.yaml:3916-3928`).
 
 ## Data reach
 
@@ -372,6 +381,37 @@ A Go map turns error codes into plain words and a next action:
   runs, the expected runs per month (from the schedule) times the
   estimate, labelled "estimate".
 
+## Run times
+
+Requirement 10, Run times. Verdict: the reads 45 already makes carry
+the times, so run times add no new AWS call kind. The only new read is
+one DynamoDB query of the dataset's version items.
+
+| Flow | Last and typical duration from | Per-step typical from |
+|---|---|---|
+| When new data lands (ingest, imports, log runs) | the version items that spec 44 44a.5 writes: `flowStartedAt` to the last step's `endedAt`; `ListDatasetVersions` (`platform/store/datasets.go:159`), newest 10 | the same items, `costs.<step>.startedAt` and `endedAt` |
+| Campaign | the run record, `ApprovedAt` to `FinishedAt` (`store/runs.go:34`); the wait is `ApprovedAt` minus `StartedAt` | the gaps Glue job, from `GetJobRuns` |
+| Other Step Functions flows (checks, monitor gate, `brainlearn`, `outcomescore`) | `ListExecutions` `startDate` and `stopDate`, the same 10 executions the flow reads | `GetJobRuns` of the bound Glue job |
+| Glue-only flows (status columns, the health check job, relearn before `brainlearn`, daily score) | `GetJobRuns` `StartedOn` and `CompletedOn`, kept to the dataset by its `--dataset_id` argument | the same run |
+
+- Typical is the median of the last 10 runs that succeeded, so a run
+  that failed early does not pull it down. With fewer than 3, there is
+  no typical.
+- A step that is not a Glue job shows only the last run's time, from
+  the `StateEntered` and `StateExited` events of the one
+  `GetExecutionHistory` read that live state already makes. Ten history
+  reads per flow would add about 100 calls to the about 20 that a read
+  of 10 flows makes (see "AWS reads and grants").
+- Running: now minus the start. "Slower than usual" when that passes
+  twice the typical time.
+- Proposed flows: the first run's estimate from the same sizing the
+  cost estimate uses, labelled "estimate".
+
+Spec 44 shows one version of one dataset: each step's time, rows, cost
+and estimate, and the first load. This page shows how each flow
+behaves over its runs. The new data row links to the Summary fold "How
+long each step took" and repeats none of its columns.
+
 ## Web
 
 ### Pipeline tab
@@ -398,7 +438,8 @@ turns the grid into one column with arrows pointing down. It uses the
 flow area's width, because the data-home menu takes width at that size.
 No graph library and no canvas.
 
-The row header shows the triggers, last run, next run and cost. Each
+The row header shows the triggers, last run with its duration, the
+typical duration, next run and cost. Each
 step card shows its name, its state chip (text and shape: check, ring,
 cross, clock, dash, slash for skipped) and, when it needs a person, one
 line and one link.
@@ -433,10 +474,10 @@ icons.
 ```text
 Pipeline                                        [Customer view | Engineer view]
 
-When you upload a file, an import runs, or a log run lands · last 2026-12-16 14:02, done · 0.21 USD a run
+When you upload a file, an import runs, or a log run lands · last 2026-12-16 14:02, done in 9 min · typical 8 min · 0.21 USD a run · See times per step
  [Read the new file ✓] → [Load the new version ✓] → [Profile the columns ✓] → [Check the data ✓] → [Find questions to ask ✓] → [Mark it ready ✓]
 
-Check models on each new version · last 2026-12-16 14:20, done · 0.03 USD a run, measured from the job run
+Check models on each new version · last 2026-12-16 14:20, done in 3 min · too few runs for a typical time · 0.03 USD a run, measured from the job run
  [Wait for the data to settle ✓] → [Check drift per model ✓] → [Score with a challenger ✓] → [Find where the error comes from –] → [Run the automatic repairs ✓]
 
 Every Monday 03:00 UTC: relearn · next 2026-12-21 · last result: kept the model
@@ -460,6 +501,7 @@ columns" share one action id, so they draw once. Values are invented.
 
 | Page | Keeps | The flows show |
 |---|---|---|
+| Summary (spec 44, How long the load took) | one version's time per step, with rows, cost and the estimate; the first and the latest load | the new data flow's last and typical time, with a link "See times per step" |
 | Actions | Turn on and Start buttons, cadence choice | the flow an action starts, with a link "Turn on in Actions" |
 | Proposals | the proposal text, evidence, Accept and Reject | the steps a proposal would run, with a link "Accept in Proposals" |
 | What CEAP learned | model metrics, model card, drift numbers | "Learn from new results" and "Compare with the champion bar" with a result in words and a link |
@@ -479,6 +521,14 @@ cold-start card that point at the same link target count once.
   return the failure `cause`. 45.2 proves it on one failed dev run.
 - The Step Functions quotas for `GetExecutionHistory` and
   `ListExecutions` are not checked for this account. 45.2 reads them.
+- Spec 44 44a.5 must ship before 45 reads step times from the version
+  items. Versions loaded before it have no times; the new data flow
+  then shows the execution's `startDate` and `stopDate` only.
+- `GetJobRuns` returns at most 200 runs per page. A job that runs for
+  many datasets may need more pages to find 10 of one dataset. 45.3
+  measures the pages on dev.
+- `RecordSizing`, the ingest state that 44a.5 adds, needs a binding or
+  a place on the hidden list.
 - The holdout chooser is per gap. Confirm that "Hold back 10%" reads
   right when eligibility excludes rows first.
 
@@ -490,7 +540,9 @@ cold-start card that point at the same link target count once.
   engineer fields with and without `administer`; executions of another
   unit and another dataset dropped; cost from the gate, from
   `DPUSeconds` and the estimate with 0, 1 and 30 runs; the failure word
-  map and its fallback.
+  map and its fallback; the typical time with 0, 2, 3 and 10 runs, with
+  failed runs left out; a campaign wait apart from its duration;
+  "slower than usual" at twice the typical time.
 - Infra: `flows.test.ts`, both directions; the grants; the MCP role has
   no new read.
 - Web: Vitest for each state, the toggle shown only with engineer
@@ -512,7 +564,12 @@ cold-start card that point at the same link target count once.
 - `services/cmd/api/checks.go`: execution name
 - `services/internal/ingest/source/imports.go`,
   `services/internal/ingest/logrun/start.go`: store the execution name
-- `api/openapi.yaml`: `/families/{id}/flows`, `Flows`, `RunSummary.costUsd`
+- `api/openapi.yaml`: `/families/{id}/flows`, `Flows`,
+  `RunSummary.costUsd`, `RunSummary.durationSeconds`
+- `services/internal/platform/api/lists.go`: `durationSeconds` on
+  `RunSummary`
+- `services/internal/models/pipeline/flows_times.go` (new): durations
+  and the median
 - `infra/lib/api-access.ts`: read grants
 - `infra/lib/ingest-workflow.ts`: first state writes the execution id
 - `infra/lib/monitor-job.ts`: `MarkReady` payload adds the execution id

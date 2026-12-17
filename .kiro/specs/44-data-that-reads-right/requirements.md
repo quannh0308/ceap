@@ -40,7 +40,8 @@ Milestone 44, **Data that reads right**, fixes these in four parts:
 - **44a, True numbers.** Every number names its table and its
   denominator. Family totals add up the tables. A family holds all its
   linked tables, the same family and the same pack choice whichever
-  table is opened.
+  table is opened. The Summary says how long the first and the latest
+  load took, per step, next to the estimate.
 - **44b, Meaning from the data.** A family's roles, labels, outcomes,
   proposals and next steps follow what the data is. Shop is no longer a
   default pack. A label column such as `is_fraud` becomes a suggested
@@ -207,6 +208,43 @@ data leakage, rule baseline, holdout, champion model).
    share's numerator is at most its denominator, that the family total
    equals the sum of the tables, and that no fact cites a date outside
    the range.
+
+#### Requirement 19: How long the load took
+
+Added on 2026-12-17 at the owner's request ("it should also mention how
+long does it take to run the initial job?"). The number 19 keeps the
+numbers of Requirements 6 to 18 as they are.
+
+**User story:** As a data owner, I want to see how long CEAP took to
+load my data, and how long the next load will take, so that I can plan
+around it.
+
+1. The Summary SHALL show how long the first version of the main table
+   took, end to end, from the start of the import or upload to the end
+   of the last step. It SHALL show the time per step: import or upload,
+   load, profile, checks, anomaly scan and mining. Each step SHALL show
+   its rows and its cost beside the time.
+2. The Summary SHALL also show the time of the latest version, when it
+   is not the first.
+3. For a family with more than one table, a fold SHALL list each
+   table's first and latest load time.
+4. A step that runs SHALL show "running for N minutes". A step that
+   failed SHALL say so and name the reason. A step that was skipped
+   SHALL say why, as Data health does today. A step that waited for a
+   free Glue slot or ran more than once SHALL say so.
+5. Before a load starts, CEAP SHALL show the expected time from the 43c
+   sizing estimate. After each step ends, CEAP SHALL show the measured
+   time next to the estimate.
+6. End to end SHALL be wall time. The steps SHALL not be expected to
+   add up to it. The rest SHALL show as "waiting and start-up".
+7. Each duration SHALL come from a named record: the Glue job run
+   (`StartedOn`, `CompletedOn`, `ExecutionTime`), the Step Functions
+   state entry time, or the mining record. The API SHALL name the
+   source of each step.
+8. The Summary SHALL stay one or two screens tall at 1280 px (milestone
+   42, Requirement 5.1 of `42-clear-and-easy-to-use`, a short dataset
+   page).
+   The times SHALL take one line, with the per-step list in a fold.
 
 ### Part 44b: Meaning from the data
 

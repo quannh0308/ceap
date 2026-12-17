@@ -1,6 +1,7 @@
 # Implementation Plan: See your pipelines
 
-Effort is in focused days. Total: 17-21.5 days (estimate).
+Effort is in focused days. Total: 18-23 days (estimate). The amendment
+of 2026-12-17, Run times (Requirement 10), adds 1-1.5 days in 45.3.
 
 Order: the build starts after 44c ships `brainlearn` and `outcomescore`.
 The templates bind to that shape only. The `log_run` binding (45.8)
@@ -43,12 +44,19 @@ failure cause, and failed reasons need a second read path.
     running state, and the failure word map with its fallback.
   - 45.2f On dev: one failed run read without execution data still
     gives the cause; the Step Functions quotas read in Service Quotas.
-- [ ] 45.3 Cost per run and per month (Requirement 8, Cost and limits).
-  1.5-2 days.
+- [ ] 45.3 Cost and time per run (Requirement 8, Cost and limits;
+  Requirement 10, Run times). 2.5-3.5 days.
   - 45.3a `costUsd` on `RunSummary`, from the gate's run record.
   - 45.3b `DPUSeconds` cost for the health check, status columns and the
     relearn without a 43b record, labelled "measured from the job run".
   - 45.3c Per month from 30 days of runs, or the labelled estimate.
+  - 45.3d `durationSeconds` on `RunSummary` from `ApprovedAt` to
+    `FinishedAt`, and the approval wait apart.
+  - 45.3e `flows_times.go`: last and typical duration per flow and per
+    Glue step from the version items (spec 44 44a.5), `ListExecutions`,
+    `GetJobRuns` and the run record; the median of 10 succeeded runs,
+    none under 3; "slower than usual"; the link to the Summary fold. On
+    dev: the `GetJobRuns` pages needed to find 10 runs of one dataset.
 - [ ] 45.4 Proposed flows (Requirement 2, Proposed flows). 2-2.5 days.
   - 45.4a The kind map, the title-only fallback and the dedup by action
     id.
