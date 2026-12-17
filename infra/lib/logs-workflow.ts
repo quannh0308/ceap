@@ -135,6 +135,7 @@ export function logsEnvironment(config: StageConfig, props: { landing: s3.IBucke
     CEAP_LOGS_ARCHIVE_MAX_BYTES: String(config.logs.archiveMaxBytes),
     CEAP_LOGS_MAX_OBJECTS: String(config.imports.maxObjectsLogs),
     CEAP_LOGS_LINES_PER_WORKER_SECOND: String(config.logs.linesPerWorkerSecond),
+    CEAP_LOGS_TARGET_MINUTES: String(config.logs.targetMinutes),
   };
 }
 

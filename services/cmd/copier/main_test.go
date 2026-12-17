@@ -79,3 +79,14 @@ func TestNameErrorMarksAChangedSource(t *testing.T) {
 		t.Fatalf("err %v", err)
 	}
 }
+
+func TestLogRunsAimAtTheirOwnTargetMinutes(t *testing.T) {
+	env := map[string]string{"CEAP_LOGS_TARGET_MINUTES": "15", "CEAP_LOGS_LINES_PER_WORKER_SECOND": "5000"}
+	got := readLogs(func(k string) string { return env[k] }, nil, nil, source.Rates{TargetHours: 2, MaxWorkers: 20})
+	if got.unpack.Rate.TargetHours != 0.25 || got.unpack.Rate.RowsPerWorkerSecond != 5000 || got.unpack.Rate.MaxWorkers != 20 {
+		t.Fatalf("rate %+v", got.unpack.Rate)
+	}
+	if readLogs(func(string) string { return "" }, nil, nil, source.Rates{TargetHours: 2}).unpack.Rate.TargetHours != 2 {
+		t.Fatal("without the setting a log run aims at the Glue target")
+	}
+}

@@ -46,6 +46,7 @@ export interface LogsConfig {
   overlapMinutes: number;
   archiveMaxBytes: number;
   linesPerWorkerSecond: number;
+  targetMinutes: number;
   flex: boolean;
 }
 
@@ -65,7 +66,7 @@ export const DEFAULT_GLUE: GlueConfig = {
 };
 export const DEFAULT_INGEST_MAX_HOURS = 12;
 export const DEFAULT_IMPORTS = { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 };
-export const DEFAULT_LOGS: LogsConfig = { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500, flex: false };
+export const DEFAULT_LOGS: LogsConfig = { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500, targetMinutes: 120, flex: false };
 const BUCKET_RULE = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const REGION_RULE = /^[a-z]{2}(-[a-z]+)+-\d$/;
 
@@ -179,6 +180,7 @@ function readLogs(raw: Record<string, unknown>): LogsConfig {
     overlapMinutes: readCount(raw, 'logs', 'overlapMinutes', DEFAULT_LOGS.overlapMinutes),
     archiveMaxBytes: readCount(raw, 'logs', 'archiveMaxBytes', DEFAULT_LOGS.archiveMaxBytes),
     linesPerWorkerSecond: readCount(raw, 'logs', 'linesPerWorkerSecond', DEFAULT_LOGS.linesPerWorkerSecond),
+    targetMinutes: readCount(raw, 'logs', 'targetMinutes', DEFAULT_LOGS.targetMinutes),
     flex: readFlag(((raw.logs ?? {}) as Record<string, unknown>).flex, 'logs.flex'),
   };
 }

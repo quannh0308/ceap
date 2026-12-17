@@ -6,7 +6,7 @@ import { DEFAULT_BEDROCK_MODEL_ID, DEFAULT_BUDGET_USD, DEFAULT_GLUE, loadStageCo
 
 const base = { account: '123456789012', region: 'eu-west-1', alarmEmail: 'ops@example.com' };
 
-const LOGS = { overlapMinutes: 30, archiveMaxBytes: 1_000_000, linesPerWorkerSecond: 40_000, flex: true };
+const LOGS = { overlapMinutes: 30, archiveMaxBytes: 1_000_000, linesPerWorkerSecond: 40_000, targetMinutes: 20, flex: true };
 
 describe('validateStage', () => {
   test.each(['dev', 'd1', 'abcdefg1'])('accepts %s', (stage) => {
@@ -27,7 +27,7 @@ describe('parseStageConfig', () => {
     expect(config.anomalyRowCap).toBe(10_000_000);
     expect(config.run).toEqual({ maxBatchConcurrency: 10, batchSize: 500 });
     expect([config.glue, config.ingest]).toEqual([DEFAULT_GLUE, { maxHours: 12 }]);
-    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 }, logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500, flex: false }, limits: { dataJobsUsd: 20 }, athena: { heavyCutoffBytes: 200 * 1024 ** 3 }, upload: { maxBytes: 2 ** 40 }, openBuckets: [], sourceAccounts: [], proofBucket: false }));
+    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 }, logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500, targetMinutes: 120, flex: false }, limits: { dataJobsUsd: 20 }, athena: { heavyCutoffBytes: 200 * 1024 ** 3 }, upload: { maxBytes: 2 ** 40 }, openBuckets: [], sourceAccounts: [], proofBucket: false }));
   });
 
   test('reads every field', () => {
