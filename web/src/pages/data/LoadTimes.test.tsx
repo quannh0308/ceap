@@ -11,7 +11,7 @@ const first = { dataset: 'nyc_yellow', version: 1, rows: 962681221, wallSeconds:
 
 test('the load line gives the wall time, rows, cost and the estimate', () => {
   expect(describeLoad('First load', first)).toBe('First load: 1 h 12 min for 962,681,221 rows, about $1.61. The estimate for load and profile was 3 h 46 min.');
-  expect(describeLoad('First load', { ...first, recorded: false })).toBe('First load (v1): times are not recorded for this version.');
+  expect(describeLoad('First load (v1)', { ...first, recorded: false })).toBe('First load (v1): times are not recorded for this version.');
 });
 
 test('each step says how long it took, or why it has no time', () => {
@@ -26,8 +26,17 @@ test('each step says how long it took, or why it has no time', () => {
 test('the summary shows one line and a closed fold with one row per step', () => {
   render(<LoadTimes timing={{ first, tables: [{ dataset: 'nyc_yellow', firstVersion: 1, latestVersion: 1, firstSeconds: 4305, latestSeconds: 4305 }] }} />);
   const section = screen.getByRole('region', { name: 'How long the load took' });
-  expect(section).toHaveTextContent('First load: 1 h 12 min');
+  expect(section).toHaveTextContent('First load (v1): 1 h 12 min');
   expect(section.querySelector('details')?.open).toBe(false);
   expect(section.querySelectorAll('tbody tr')).toHaveLength(5);
   expect(section).toHaveTextContent('Waiting and start-up21 min');
+});
+
+test('a family loaded before times were kept says so in one line, and shows the latest recorded load', () => {
+  const old = { ...first, recorded: false };
+  const { unmount } = render(<LoadTimes timing={{ first: old, latest: { ...old, version: 2 }, tables: [] }} />);
+  expect(screen.getByRole('region', { name: 'How long the load took' })).toHaveTextContent('Load times are not recorded for v1 to v2');
+  unmount();
+  render(<LoadTimes timing={{ first: old, latest: { ...first, version: 2 }, tables: [] }} />);
+  expect(screen.getByText(/How long each step took/)).toHaveTextContent('(v2)');
 });

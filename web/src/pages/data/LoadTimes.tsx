@@ -36,7 +36,7 @@ function loadEstimate(l: Load): number {
 
 /** describeLoad is the one line under the headline: how long the load took, its rows, its cost and the estimate. */
 export function describeLoad(label: string, l: Load): string {
-  if (!l.recorded) return `${label} (v${l.version}): times are not recorded for this version.`;
+  if (!l.recorded) return `${label}: times are not recorded for this version.`;
   const time = l.running ? `running for ${duration(l.wallSeconds)}` : duration(l.wallSeconds);
   const cost = l.costUsd > 0 ? `, about ${money(l.costUsd)}` : '';
   const estimate = loadEstimate(l);
@@ -62,29 +62,47 @@ function StepRows({ load }: { load: Load }) {
   );
 }
 
-export function LoadTimes({ timing }: { timing?: DataHome['timing'] }) {
-  const first = timing?.first;
-  if (!first) return null;
-  const latest = timing.latest;
-  const tables = timing.tables.length > 1 ? timing.tables : [];
+function TableTimes({ tables }: { tables: Timing['tables'] }) {
+  if (tables.length < 2) return null;
   return (
-    <section className="load-times" aria-label="How long the load took">
+    <ul className="plain-list">
+      {tables.map((t) => (
+        <li key={t.dataset}>{t.dataset}: first load {t.firstSeconds ? duration(t.firstSeconds) : 'not recorded'}
+          {t.latestVersion !== t.firstVersion && `, latest (v${t.latestVersion}) ${t.latestSeconds ? duration(t.latestSeconds) : 'not recorded'}`}</li>
+      ))}
+    </ul>
+  );
+}
+
+function NotRecorded({ first, latest }: { first: Load; latest?: Load }) {
+  const versions = latest ? `v${first.version} to v${latest.version}` : `v${first.version}`;
+  return <p className="muted">Load times are not recorded for {versions}; CEAP keeps them for loads from now on.</p>;
+}
+
+function Recorded({ timing, first, shown }: { timing: Timing; first: Load; shown: Load }) {
+  const latest = timing.latest;
+  return (
+    <>
       <p className="muted">
-        {describeLoad('First load', first)}
+        {describeLoad(`First load (v${first.version})`, first)}
         {latest && <> {describeLoad(`Latest version (v${latest.version})`, latest)}</>}
       </p>
       <details className="evidence">
-        <summary>How long each step took</summary>
-        <StepRows load={first} />
-        {tables.length > 0 && (
-          <ul className="plain-list">
-            {tables.map((t) => (
-              <li key={t.dataset}>{t.dataset}: first load {t.firstSeconds ? duration(t.firstSeconds) : 'not recorded'}
-                {t.latestVersion !== t.firstVersion && `, latest (v${t.latestVersion}) ${t.latestSeconds ? duration(t.latestSeconds) : 'not recorded'}`}</li>
-            ))}
-          </ul>
-        )}
+        <summary>How long each step took{shown === first ? '' : ` (v${shown.version})`}</summary>
+        <StepRows load={shown} />
+        <TableTimes tables={timing.tables} />
       </details>
+    </>
+  );
+}
+
+export function LoadTimes({ timing }: { timing?: DataHome['timing'] }) {
+  const first = timing?.first;
+  if (!timing || !first) return null;
+  const shown = first.recorded || !timing.latest?.recorded ? first : timing.latest;
+  return (
+    <section className="load-times" aria-label="How long the load took">
+      {shown.recorded ? <Recorded timing={timing} first={first} shown={shown} /> : <NotRecorded first={first} latest={timing.latest} />}
     </section>
   );
 }

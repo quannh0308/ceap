@@ -119,7 +119,7 @@ func buildHeadline(x Facts, n Numbers) []Headline {
 	if c := x.Customers; c != nil && c.People > 0 {
 		out = append(out, Headline{Label: "people", Value: float64(c.People), Unit: "count", Note: describePeople(f, *c)})
 	}
-	out = append(out, Headline{Label: "complete", Value: Completeness(f), Unit: "share"})
+	out = append(out, Headline{Label: "of values filled", Value: Completeness(f), Unit: "share"})
 	if len(out) > MaxHeadline {
 		out = out[:MaxHeadline]
 	}
@@ -152,7 +152,7 @@ func describePeople(f Family, c Customers) string {
 func buildNotes(x Facts) []string {
 	var out []string
 	for i := range x.Questions {
-		if n, ok := judgeRelation(x.Questions[i]); ok {
+		if n, ok := judgeRelation(x.Family, x.Questions[i]); ok {
 			out = append(out, n)
 			break
 		}
@@ -163,7 +163,7 @@ func buildNotes(x Facts) []string {
 	return out[:min(len(out), MaxNotes)]
 }
 
-func judgeRelation(fact business.Fact) (string, bool) {
+func judgeRelation(f Family, fact business.Fact) (string, bool) {
 	if fact.Kind != "relation" || len(fact.Columns) != 3 || len(fact.Chart) < 2 {
 		return "", false
 	}
@@ -177,8 +177,13 @@ func judgeRelation(fact business.Fact) (string, bool) {
 		}
 	}
 	score, from, to := words(fact.Columns[0]), labelColumn(RoleOrders, fact.Columns[1]), labelColumn(RoleOrders, fact.Columns[2])
-	return fmt.Sprintf("Orders with %s %s took %.1f days from %s to %s, against %.1f days at score %s: slower orders got lower scores in this data.",
-		score, hi.Label, hi.Value, from, to, lo.Value, lo.Label), true
+	table := f.ID
+	if ids := strings.Fields(fact.Dataset); len(ids) > 0 && f.Nouns[ids[0]] != "" {
+		table = ids[0]
+	}
+	rows := Plural(f.Noun(table))
+	return fmt.Sprintf("%s with %s %s took %.1f days from %s to %s, against %.1f days at %s %s: slower %s got a lower %s in this data.",
+		strings.ToUpper(rows[:1])+rows[1:], score, hi.Label, hi.Value, from, to, lo.Value, score, lo.Label, rows, score), true
 }
 
 // DescribeSpan says what the family counts and the time it covers, such as "443,707 rows in 5 tables, Sep 2016 to Oct 2018".

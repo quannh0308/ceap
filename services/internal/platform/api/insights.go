@@ -5,11 +5,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/story"
 )
 
@@ -24,7 +26,7 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 	if err != nil {
 		return nil, err
 	}
-	failing := check.SelectFailing(all)
+	failing := s.dropNoneMeaning(ctx, d.ID, check.SelectFailing(all))
 	c := s.buildFitContext(ctx, d, failing)
 	told, err := s.buildStory(ctx, d, failing, c)
 	if err != nil {
@@ -51,6 +53,18 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 		out.Story.Needs = append(check.DescribeTiers(t, c.Templates), out.Story.Needs...)
 	}
 	return gen.GetDatasetInsights200JSONResponse(out), nil
+}
+
+// dropNoneMeaning leaves out the not-empty findings of columns whose emptiness means none: a column that lists
+// problems, or one a person confirmed on the family's main table.
+func (s *Server) dropNoneMeaning(ctx context.Context, id string, failing []check.Finding) []check.Finding {
+	choices := map[string]string{}
+	if main, err := s.familyMain(ctx, id); err == nil {
+		choices, _ = home.ReadChoices(ctx, s.deps.Home.Blobs, main)
+	}
+	return slices.DeleteFunc(failing, func(f check.Finding) bool {
+		return f.Kind == "not_empty" && (home.ListsProblems(f.Column) || choices[id+":"+f.Column] == home.MeaningNone)
+	})
 }
 
 func (s *Server) RunDatasetChecks(ctx context.Context, req gen.RunDatasetChecksRequestObject) (gen.RunDatasetChecksResponseObject, error) {

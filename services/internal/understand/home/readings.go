@@ -69,6 +69,9 @@ func WriteChoice(ctx context.Context, b BlobStore, main, table, column, meaning 
 	return b.PutBlob(ctx, ReadingsKey(main), readingsSK, body, at)
 }
 
+// ListsProblems says whether a column's name reads as a list of problems, such as errors or warnings.
+func ListsProblems(column string) bool { return problemName.MatchString(plain(column)) }
+
 // FindReadings lists the family's columns whose emptiness reads as "none".
 func FindReadings(f Family) []Reading {
 	var out []Reading
@@ -96,7 +99,7 @@ func (f Family) readingOf(m *Member, c *dataset.ColumnProfile) (Reading, bool) {
 		return Reading{}, false
 	}
 	reason, named := fmt.Sprintf("%s lists problems, so an empty value means there were none", words(c.Name)), true
-	if !problemName.MatchString(plain(c.Name)) {
+	if !ListsProblems(c.Name) {
 		reason, named = agreeingValue(m, c, empty), false
 	}
 	if reason == "" {

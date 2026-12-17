@@ -3932,3 +3932,37 @@ table.stack th {
     display: none;
   }
 }
+
+.load-times p {
+  margin: 0 0 var(--space-1, 4px);
+}
+
+.load-steps {
+  border-collapse: collapse;
+  margin: var(--space-2, 8px) 0;
+  font-size: 0.875rem;
+}
+
+.load-steps th,
+.load-steps td {
+  padding: 2px 16px 2px 0;
+  text-align: left;
+  font-weight: normal;
+  vertical-align: top;
+}
+
+.load-steps th {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.load-steps td.num {
+  text-align: right;
+  white-space: nowrap;
+}
+
+@media (max-width: 600px) {
+  .load-steps td.muted {
+    display: none;
+  }
+}

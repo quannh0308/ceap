@@ -216,3 +216,12 @@ func TestGetDatasetInsightsShowsValueTiersAndTheirNeeds(t *testing.T) {
 		t.Fatalf("needs %v", needs)
 	}
 }
+
+func TestAColumnThatListsProblemsIsNotAnEmptyFinding(t *testing.T) {
+	deps := schemaDeps(proposedRetail(), "sub-1")
+	deps.Findings = fakeFindings{list: append(retailFindings(), check.Finding{CheckID: "not_empty:errors", Kind: "not_empty", Column: "errors", Failing: 9, Rows: 10, Share: 0.9})}
+	code, body := serve(t, deps, http.MethodGet, "/datasets/online_retail/insights", "")
+	if code != http.StatusOK || len(body["findings"].([]any)) != 2 {
+		t.Fatalf("%d %v", code, body["findings"])
+	}
+}
