@@ -8,6 +8,7 @@ from pyspark.sql import Column, DataFrame, SparkSession, Window
 from pyspark.sql import functions as sf
 from pyspark.sql import types as st
 
+from ceap_jobs.ingest.runs import SKETCH_SUFFIX, distinct_from_sketches
 from ceap_jobs.names import check_dataset_id
 from ceap_jobs.session import Catalog, build_session
 
@@ -78,15 +79,19 @@ class ObjectWriter(Protocol):
 
 
 def profile_columns(
-    df: DataFrame, top_from: DataFrame | None = None, weight: str | None = None
+    df: DataFrame,
+    top_from: DataFrame | None = None,
+    weight: str | None = None,
+    distinct: dict[str, int] | None = None,
 ) -> list[ColumnProfile]:
     kinds = [(name, kind) for name, kind in df.dtypes if not name.startswith("_")]
     aggs = [sf.count(sf.lit(1)).alias("rows")]
     for n, (name, kind) in enumerate(kinds):
         col = sf.col(f"`{name}`")
+        known = None if distinct is None else sf.lit(distinct.get(name, 0))
         aggs += [
             sf.count(col).alias(f"nn{n}"),
-            sf.approx_count_distinct(col, rsd=0.01).alias(f"d{n}"),
+            (sf.approx_count_distinct(col, rsd=0.01) if known is None else known).alias(f"d{n}"),
             sf.min(col).cast("string").alias(f"min{n}"),
             sf.max(col).cast("string").alias(f"max{n}"),
             (sf.avg(col) if kind.startswith(NUMERIC_TYPES) else sf.lit(None)).alias(f"mean{n}"),
@@ -357,13 +362,20 @@ def profile_version(
     df = spark.table(source).where(sf.col("_dataset_version") == version)
     names = [n for n in df.columns if not n.startswith("_")]
     meta = read_metadata(spark, source, version, names)
+    sketched = read_sketches(spark, source)
     if meta is None or is_exact(spark, source, meta):
-        return add_charts(df, profile_columns(df)), df
+        return add_charts(df, profile_columns(df, distinct=sketched)), df
     sample = spark.table(source + SAMPLE_SUFFIX).where(sf.col("_dataset_version") == version)
     sample = sample.persist()
     note = describe_sample(int(sample.count()))
-    profiles = apply_metadata(profile_columns(df, sample, WEIGHT), meta, note)
+    profiles = apply_metadata(profile_columns(df, sample, WEIGHT, sketched), meta, note)
     return add_charts(sample, profiles, WEIGHT), df
+
+
+def read_sketches(spark: SparkSession, source: str) -> dict[str, int] | None:
+    if not spark.catalog.tableExists(source + SKETCH_SUFFIX):
+        return None
+    return distinct_from_sketches(spark, source)
 
 
 def main(argv: list[str]) -> tuple[int, int]:

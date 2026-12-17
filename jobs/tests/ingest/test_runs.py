@@ -5,6 +5,7 @@ from pyspark.sql import functions as sf
 
 from ceap_jobs.ingest.job import add_ingest_columns, parse_args, write_dataset, write_sample
 from ceap_jobs.ingest.runs import distinct_from_sketches, thin_samples, thin_shares, write_sketches
+from ceap_jobs.profile.job import profile_version
 
 DAY = date(2026, 12, 17)
 
@@ -78,3 +79,15 @@ def test_parse_args_reads_run_and_skip_detect() -> None:
     assert (args.run, args.skip_detect) == (3, ["param_1", "param_types"])
     plain = parse_args(["--dataset_id", "logs_a", "--dataset_version", "1"])
     assert (plain.run, plain.skip_detect) == (None, [])
+
+
+def test_the_profile_reads_distinct_counts_from_the_run_sketches(spark: SparkSession) -> None:
+    table = "local.ceap.ds_sketched"
+    for run, start in ((1, 0), (2, 2000)):
+        rows = run_rows(spark, start, 3000, run)
+        write_dataset(rows, table, 1, run=run)
+        write_sketches(rows, table, run)
+    spark.sql(f"UPDATE {table}__sketch SET sketch = NULL WHERE column_name = 'g'")
+    profiles = {p.column_name: p for p in profile_version(spark, table, 1)[0]}
+    assert abs(profiles["k"].distinct_count - 5000) / 5000 < 0.03
+    assert profiles["g"].distinct_count == 0 and profiles["k"].row_count == 6000
