@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -17,8 +18,9 @@ import (
 const (
 	MaxTables  = 20
 	MinOverlap = 0.5
-	// HashFilterRows is the side size above which both sides of a probe keep only keys with the same hash bucket.
-	HashFilterRows = 10_000_000
+	// HashFilterKeys is the distinct key count above which both sides of a probe keep only keys of the same hash
+	// bucket, 1 in 100; below it the sample of keys would be too small to judge the overlap.
+	HashFilterKeys = 10_000_000
 	// ProbeKeyBytes is the scan estimate of one key value; Athena reads only the key column.
 	ProbeKeyBytes = 16
 	// AthenaMinBytes is the least Athena bills for one query, and AthenaUSDPerTB its price.
@@ -33,7 +35,11 @@ type Candidate struct {
 	Table  Table
 	Column string
 	Child  string
+	// Parent and ParentColumn name the other side of a fk_<table>_<column> link, whose two columns differ.
+	Parent, ParentColumn string
 }
+
+var fkName = regexp.MustCompile(`^fk_([a-z0-9]+)_([a-z0-9_]+)$`)
 
 func isTestData(id string) bool {
 	return strings.HasPrefix(id, "smoke_") || strings.HasPrefix(id, "smoke-")
@@ -67,6 +73,9 @@ func FindCandidates(g Group, all []dataset.Dataset) []Candidate {
 func matchKey(g Group, d dataset.Dataset) (Candidate, bool) {
 	t := Table{Dataset: d.ID, Version: d.Version, Key: d.Schema.EntityKey}
 	cols := columnsOf(d)
+	if c, ok := matchForeignKey(g, t, cols); ok {
+		return c, true
+	}
 	for _, gt := range g.Tables {
 		if len(t.Key) == 1 {
 			if _, ok := gt.Column(t.Key[0]); ok {
@@ -80,26 +89,95 @@ func matchKey(g Group, d dataset.Dataset) (Candidate, bool) {
 	return Candidate{}, false
 }
 
-func OverlapSQL(g Group, c Candidate) string {
-	child, parent := g.Table(c.Child), c.Table
-	if c.Child == c.Table.Dataset {
+// matchForeignKey links a table through a column named fk_<table>_<column>, in either direction; the parent side
+// is that column, else pk, else the parent's one key column.
+func matchForeignKey(g Group, t Table, cols []string) (Candidate, bool) {
+	for _, gt := range g.Tables {
+		if c, ok := referredBy(gt, t, cols); ok {
+			return c, true
+		}
+		if c, ok := refersToGroup(gt, t, cols); ok {
+			return c, true
+		}
+	}
+	return Candidate{}, false
+}
+
+// referredBy is a group table whose fk column points at the candidate.
+func referredBy(gt, t Table, cols []string) (Candidate, bool) {
+	has := func(n string) bool { return slices.Contains(cols, n) }
+	for i := range gt.Columns {
+		want, ok := refersTo(gt.Columns[i].Name, t.Dataset)
+		if p := parentColumn(want, has, t.Key); ok && p != "" {
+			return Candidate{Table: t, Column: gt.Columns[i].Name, Child: gt.Dataset, Parent: t.Dataset, ParentColumn: p}, true
+		}
+	}
+	return Candidate{}, false
+}
+
+// refersToGroup is a candidate fk column that points at a group table.
+func refersToGroup(gt, t Table, cols []string) (Candidate, bool) {
+	has := func(n string) bool { _, ok := gt.Column(n); return ok }
+	for _, c := range cols {
+		want, ok := refersTo(c, gt.Dataset)
+		if p := parentColumn(want, has, gt.Key); ok && p != "" {
+			return Candidate{Table: t, Column: c, Child: t.Dataset, Parent: gt.Dataset, ParentColumn: p}, true
+		}
+	}
+	return Candidate{}, false
+}
+
+func refersTo(col, id string) (string, bool) {
+	m := fkName.FindStringSubmatch(col)
+	if len(m) < 3 || (id != m[1] && !strings.HasSuffix(id, "_"+m[1])) {
+		return "", false
+	}
+	return m[2], true
+}
+
+func parentColumn(want string, has func(string) bool, key []string) string {
+	switch {
+	case has(want):
+		return want
+	case has("pk"):
+		return "pk"
+	case len(key) == 1:
+		return key[0]
+	}
+	return ""
+}
+
+// sides are the child and parent tables of a probe and the column each side reads.
+func sides(g Group, c Candidate) (child, parent Table, childCol, parentCol string) {
+	child, parent = g.Table(c.Child), c.Table
+	switch {
+	case c.Parent != "" && c.Child == c.Table.Dataset:
+		child, parent = c.Table, g.Table(c.Parent)
+	case c.Child == c.Table.Dataset:
 		child, parent = c.Table, g.Table(otherHolder(g, c.Column))
 	}
-	k := Quote(c.Column)
+	return child, parent, c.Column, cmp.Or(c.ParentColumn, c.Column)
+}
+
+func OverlapSQL(g Group, c Candidate) string {
+	child, parent, childCol, parentCol := sides(g, c)
+	big := max(keysOf(child, childCol), keysOf(parent, parentCol)) > HashFilterKeys
+	return fmt.Sprintf(`SELECT count(*), count_if(p.k IS NOT NULL) FROM (%s) c LEFT JOIN (%s) p ON p.k = c.k`,
+		distinctKeys(child, childCol, big), distinctKeys(parent, parentCol, big))
+}
+
+func distinctKeys(t Table, col string, hashed bool) string {
+	k := Quote(col)
 	where := ""
-	if max(child.Rows, parent.Rows) > HashFilterRows {
+	if hashed {
 		where = fmt.Sprintf(" WHERE abs(from_big_endian_64(xxhash64(to_utf8(CAST(%s AS varchar))))) %% 100 = 0", k)
 	}
-	return fmt.Sprintf(`SELECT count(*), count_if(p.k IS NOT NULL) FROM (SELECT DISTINCT CAST(%s AS varchar) k FROM %s a%s) c LEFT JOIN (SELECT DISTINCT CAST(%s AS varchar) k FROM %s b%s) p ON p.k = c.k`,
-		k, Pin(child), where, k, Pin(parent), where)
+	return fmt.Sprintf("SELECT DISTINCT CAST(%s AS varchar) k FROM %s a%s", k, Pin(t), where)
 }
 
 // ProbeUSD is the Athena estimate of one probe: the two key columns, at least the billed minimum.
 func ProbeUSD(g Group, c Candidate) float64 {
-	child, parent := g.Table(c.Child), c.Table
-	if c.Child == c.Table.Dataset {
-		child, parent = c.Table, g.Table(otherHolder(g, c.Column))
-	}
+	child, parent, _, _ := sides(g, c)
 	bytes := max(float64((child.Rows+parent.Rows)*ProbeKeyBytes), AthenaMinBytes)
 	return bytes / 1e12 * AthenaUSDPerTB
 }
@@ -145,8 +223,8 @@ func Discover(ctx context.Context, q readout.QueryRunner, s Sources, g Group, al
 		if err != nil || len(cands) == 0 {
 			return finishDiscovery(g), err
 		}
-		for i := range cands {
-			cands[i].Table.Rows = rowsOf(all, cands[i].Table.Dataset)
+		if err := profileCandidates(ctx, s, cands); err != nil {
+			return Group{}, err
 		}
 		ids, found, err := probeRound(ctx, q, s.Probes, g, cands)
 		if err != nil {
@@ -172,13 +250,28 @@ func finishDiscovery(g Group) Group {
 	return g
 }
 
-func rowsOf(all []dataset.Dataset, id string) int64 {
-	for i := range all {
-		if all[i].ID == id {
-			return all[i].RowCount
-		}
+// profileCandidates reads each candidate's profile, so a probe knows how many distinct keys each side holds.
+func profileCandidates(ctx context.Context, s Sources, cands []Candidate) error {
+	ids := make([]string, len(cands))
+	for i := range cands {
+		ids[i] = cands[i].Table.Dataset
 	}
-	return 0
+	tables, err := loadTables(ctx, s, ids)
+	if err != nil {
+		return err
+	}
+	for i := range cands {
+		cands[i].Table = tables[i]
+	}
+	return nil
+}
+
+// keysOf is how many distinct values a probe column holds, from its profile, else the table's rows.
+func keysOf(t Table, col string) int64 {
+	if c, ok := t.Column(col); ok && c.DistinctCount > 0 {
+		return c.DistinctCount
+	}
+	return t.Rows
 }
 
 func probeRound(ctx context.Context, q readout.QueryRunner, gate ProbeGate, g Group, cands []Candidate) ([]string, []FoundLink, error) {

@@ -128,3 +128,27 @@ type fixedRunner []readout.Row
 func (f fixedRunner) RunQuery(context.Context, string, []string) ([]readout.Row, error) {
 	return f, nil
 }
+
+func TestAForeignKeyNameLinksTablesWhoseColumnsDiffer(t *testing.T) {
+	account := Table{Dataset: "fin_account", Version: 2, Rows: 4500, Key: []string{"fk_district_district_id"},
+		Columns: []dataset.ColumnProfile{{Name: "pk"}, {Name: "district_id"}, {Name: "fk_district_district_id"}}}
+	g := Group{Main: "fin_account", Tables: []Table{account}}
+	loan := ready("fin_loan", 2, "fk_account_account_id")
+	loan.Schema.Meanings = map[string]string{"pk": "row", "account_id": "account", "fk_account_account_id": "account row"}
+	district := ready("fin_district", 2, "pk")
+	district.Schema.Meanings = map[string]string{"pk": "row", "a2": "name"}
+	got := FindCandidates(g, []dataset.Dataset{loan, district})
+	if len(got) != 2 {
+		t.Fatalf("candidates %+v", got)
+	}
+	if c := got[0]; c.Child != "fin_loan" || c.Parent != "fin_account" || c.Column != "fk_account_account_id" || c.ParentColumn != "pk" {
+		t.Fatalf("loan %+v", c)
+	}
+	if c := got[1]; c.Child != "fin_account" || c.Parent != "fin_district" || c.Column != "fk_district_district_id" || c.ParentColumn != "pk" {
+		t.Fatalf("district %+v", c)
+	}
+	sql := OverlapSQL(g, got[0])
+	if !strings.Contains(sql, `CAST("fk_account_account_id" AS varchar) k FROM (SELECT * FROM "ds_fin_loan"`) || !strings.Contains(sql, `CAST("pk" AS varchar) k FROM (SELECT * FROM "ds_fin_account"`) {
+		t.Fatalf("sql %s", sql)
+	}
+}
