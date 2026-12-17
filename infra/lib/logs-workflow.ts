@@ -177,7 +177,7 @@ function updateVersion(table: dynamodb.ITableV2, update: string, values: Record<
       Key: `{% ${VERSION_KEY} %}`,
       UpdateExpression: update,
       ConditionExpression: 'attribute_exists(pk)',
-      ExpressionAttributeNames: { '#s': 'status' },
+      ...(update.includes('#s') ? { ExpressionAttributeNames: { '#s': 'status' } } : {}),
       ExpressionAttributeValues: values,
       ...((extra.Arguments as State) ?? {}),
     },

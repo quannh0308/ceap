@@ -13,7 +13,7 @@
 ### The flow, and where its code lives
 
 ```text
-1. Data in      services/internal/ingest       dataset records, uploads, S3 and URL imports, personal values split
+1. Data in      services/internal/ingest       dataset records, uploads, S3 and URL imports, log runs, personal values split
 2. Understand   services/internal/understand   story, checks, needs, data home, packs, business questions
 3. Act          services/internal/act          programs, gaps, chooser, arbiter, executors, result capture for Prove
 4. Prove        services/internal/prove        holdout readouts, memos, reports, pins, audit
@@ -31,6 +31,7 @@ services/cmd    api                     REST API Lambda
                 installer               app install steps
                 app-csv-url-connector   app: pull a CSV from a URL
                 app-github-route        app: open an issue for the owner
+                app-log-connector       app: name a source of log files
                 app-rag-enrich          app: fill from matching rows
                 app-slack-ask           app: ask a person in Slack
                 ceap                    command line tool
@@ -40,6 +41,7 @@ services/cmd    api                     REST API Lambda
 
 jobs/src/ceap_jobs  ingest         file to Iceberg tables
                     profile        column profiles
+                    logmine        log lines to event types (drain3)
                     personal       personal values split and hashed
                     checks         built-in data checks, findings
                     anomaly        unusual rows scan

@@ -72,3 +72,13 @@ test('the state machine reads only the plans and the run reports, never the land
   expect(text).toContain('report*.json');
   expect(text).not.toMatch(/logwork\/\*"/);
 });
+
+test('every DynamoDB update names only the attributes its expression uses', () => {
+  for (const state of Object.values(states)) {
+    const args = state.Arguments ?? {};
+    if (state.Resource !== 'arn:aws:states:::dynamodb:updateItem') continue;
+    const text = `${args.UpdateExpression} ${args.ConditionExpression ?? ''}`;
+    for (const name of Object.keys(args.ExpressionAttributeNames ?? {})) expect(text).toContain(name);
+    for (const value of Object.keys(args.ExpressionAttributeValues ?? {})) expect(text).toContain(value);
+  }
+});

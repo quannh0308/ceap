@@ -90,10 +90,10 @@ Risks that could double a part:
   - [x] 0.1 On dev, import about 100 million TLC rows (a 10% slice) and ingest on 10 workers with `persist`; record rows per worker-second for Parquet and a CSV slice; compare distribution mode `none` and `hash`; set the stage defaults
   - _Requirements: 5.3, 8.3, 8.4_
 
-- [ ] 43c.1 Ingest from a manifest (1.3 append mode left: it waits for the dataset `kind` of 39c) (2-2.5 days)
+- [x] 43c.1 Ingest from a manifest (1.3 append mode built with 39c1) (2-2.5 days)
   - [x] 1.1 Test first: schema groups on fixtures that copy the 2011-01 and 2023-01 TLC schemas (column order, `Airport_fee` against `airport_fee`, int against double, `timestamp_ntz` kept); missing columns as null; per-group schemas file
   - [x] 1.2 Workers and `Timeout` on `StartJobRun`; JSONata `TimeoutSeconds` at twice the estimate; the state machine ceiling and the refusal above it; 512 MB target files; `persist` after the read
-  - [ ] 1.3 (built except append mode) Partition spec: `_dataset_version` first, `_run` for `append`, the time rule from sample percentiles with occupied partitions; the metrics property; append mode deletes only its run; old tables keep their path
+  - [x] 1.3 (append mode built with 39c1) Partition spec: `_dataset_version` first, `_run` for `append`, the time rule from sample percentiles with occupied partitions; the metrics property; append mode deletes only its run; old tables keep their path
   - _Requirements: 8.1-8.5, 8.7_
 
 - [x] 43c.2 Sample table (1 day)

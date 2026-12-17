@@ -28,31 +28,31 @@ Risks that could double a part:
 
 ## Part 39c1: Logs at scale (7.5-9.5 days)
 
-- [ ] 0. Contract (0.5 day)
-  - [ ] 0.1 Reply status `handoff` with a source id; kinds `duration` and `count`; `make generate`
+- [x] 0. Contract (0.5 day)
+  - [x] 0.1 Reply status `handoff` with a source id; kinds `duration` and `count`; `make generate`
 
-- [ ] 1. Log connector app (0.5 day)
-  - [ ] 1.1 `logconn.Pull` answers `handoff` with the source; install checks the source's unit, access check and `logs` target
+- [x] 1. Log connector app (0.5 day)
+  - [x] 1.1 `logconn.Pull` answers `handoff` with the source; install checks the source's unit, access check and `logs` target
   - _Requirements: 1.1-1.3_
 
 - [ ] 2. New files and the platform log job (4-4.5 days)
-  - [ ] 2.1 `logrun`: bookmark and ledger; the 43 import with the `LastModified` filter, the overlap setting and the ledger check; file items by `BatchWriteItem`, then the conditional watermark; a crash between the two; tests with more than 100 files and a late file; no Glue on zero files
-  - [ ] 2.2 First listing: S3 Inventory report input and the `logs` object cap
-  - [ ] 2.3 `ceap-<stage>-logrun` state machine with gate states; the unpack Lambda under the ingest role (archive cap, `.gz` parts of about 128 MB uncompressed); the log job under the ingest role; staging prefix under `logwork/`
-  - [ ] 2.4 Format detection; masks file shared with `drain3`; masking on executors
-  - [ ] 2.5 Match on executors, stratified sample, mine on the driver, match again, `other` stored masked under `logwork/<dataset>/<run>/other/`; the second pass as its own step on the stored lines, with estimate and gate; event rows with the fixed column set and `extra`
-  - [ ] 2.6 Measure lines per executor-second and driver mining time on HDFS v1 on dev; set the stage rate in lines
+  - [x] 2.1 `logrun`: bookmark and ledger; the 43 import with the `LastModified` filter, the overlap setting and the ledger check; file items by `BatchWriteItem`, then the conditional watermark; a crash between the two; tests with more than 100 files and a late file; no Glue on zero files
+  - [ ] 2.2 First listing: S3 Inventory report input and the `logs` object cap (built: the cap `imports.maxObjectsLogs`, 5,000,000, and the refusal with the count; left: reading an S3 Inventory report)
+  - [x] 2.3 `ceap-<stage>-logrun` state machine with gate states; the unpack Lambda under the ingest role (archive cap, `.gz` parts of about 128 MB uncompressed); the log job under the ingest role; staging prefix under `logwork/`
+  - [x] 2.4 Format detection; masks file shared with `drain3`; masking on executors
+  - [x] 2.5 Match on executors, stratified sample, mine on the driver, match again, `other` stored masked under `logwork/<dataset>/<run>/other/`; the second pass as its own step on the stored lines, with estimate and gate; event rows with the fixed column set and `extra`
+  - [x] 2.6 Measure lines per executor-second and driver mining time on HDFS v1 on dev; set the stage rate in lines
   - _Requirements: 2.1-2.6, 3.1-3.6, 4.1-4.5_
 
-- [ ] 3. One dataset, many runs (1-1.5 days)
-  - [ ] 3.1 Test first: append ingest deletes only `_run = r`; a rerun leaves the row count the same; per-run HLL sketches give the same distinct count as one pass; confirm counts add across runs; the sample thin step keeps shares by run rows and stays the same for the same runs
-  - [ ] 3.2 The dataset page shows version 1 with its runs and rows
+- [x] 3. One dataset, many runs (1-1.5 days)
+  - [x] 3.1 Test first: append ingest deletes only `_run = r`; a rerun leaves the row count the same; per-run HLL sketches give the same distinct count as one pass; confirm counts add across runs; the sample thin step keeps shares by run rows and stays the same for the same runs
+  - [x] 3.2 The dataset page shows version 1 with its runs and rows
   - _Requirements: 2.8_
 
 - [ ] 4. Stable ids and personal data (1-1.5 days)
-  - [ ] 4.1 Miner state saved and loaded per dataset; `LOGTPL#` texts per version and the merge map; attention item above 20,000 templates
-  - [ ] 4.2 Same input and state give the same ids and rows
-  - [ ] 4.3 Typed parameters; `<IP>` and `<EMAIL>` hashed after the 39a normaliser; ingest `--skip_detect` on the parameter columns; template naming through the guard, the only model input
+  - [x] 4.1 Miner state saved and loaded per dataset; `LOGTPL#` texts per version and the merge map; attention item above 20,000 templates
+  - [x] 4.2 Same input and state give the same ids and rows
+  - [ ] 4.3 Typed parameters; `<IP>` and `<EMAIL>` hashed after the 39a normaliser; ingest `--skip_detect` on the parameter columns; template naming through the guard, the only model input (built: all but the naming; an event type is the template text cut to 80 characters, and no model is called)
   - _Requirements: 5.1-5.2, 6.1-6.3_
 
 - [ ] 5. HDFS v1 proof (0.5-1 day)
