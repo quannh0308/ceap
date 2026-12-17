@@ -17,7 +17,7 @@ func nonZero[T int | int64 | float64](v T) *T {
 }
 
 func convertNumbers(n home.Numbers) *gen.FamilyNumbers {
-	out := &gen.FamilyNumbers{Rows: n.Rows, Largest: optional(n.Largest), From: optional(n.From), To: optional(n.To), FromBy: optional(n.FromBy), ToBy: optional(n.ToBy)}
+	out := &gen.FamilyNumbers{Rows: n.Rows, Trimmed: nonZero(n.Trimmed), Largest: optional(n.Largest), From: optional(n.From), To: optional(n.To), FromBy: optional(n.FromBy), ToBy: optional(n.ToBy)}
 	out.Tables = make([]struct {
 		Cells   *int64  `json:"cells,omitempty"`
 		Dataset string  `json:"dataset"`

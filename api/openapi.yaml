@@ -6718,6 +6718,7 @@ components:
         to: { type: string }
         fromBy: { type: string, description: The table that sets the first date }
         toBy: { type: string }
+        trimmed: { type: integer, format: int64, description: Rows dated outside the range, the 0.1% at each end of each time column }
         tables:
           type: array
           items:

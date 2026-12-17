@@ -4043,6 +4043,11 @@ export interface components {
             /** @description The table that sets the first date */
             fromBy?: string;
             toBy?: string;
+            /**
+             * Format: int64
+             * @description Rows dated outside the range
+             */
+            trimmed?: number;
             tables: {
                 dataset: string;
                 /** @example transaction */

@@ -34,8 +34,9 @@ func FamilyNumbers(f Family) Numbers {
 		m := &f.Members[i]
 		t := TableNumbers{Dataset: m.Dataset, Noun: f.Noun(m.Dataset), Role: f.Kinds[m.Dataset], Rows: m.Rows}
 		t.Filled, t.Cells = countFilled(f, *m)
-		if from, to, ok := columnSpan(*m); ok {
+		if from, to, outside, ok := columnSpan(*m); ok {
 			t.From, t.To = from, to
+			n.Trimmed += outside
 		}
 		n.Rows += m.Rows
 		n.Tables = append(n.Tables, t)
@@ -70,15 +71,44 @@ func (n Numbers) Span() (from, to string, ok bool) {
 	return a.Format("Jan 2006"), b.Format("Jan 2006"), true
 }
 
-func columnSpan(m Member) (from, to string, ok bool) {
+// EdgeShare is the share of rows cut at each end of a time column, the 0.1% and 99.9% points 43c uses.
+const EdgeShare = 0.001
+
+// columnSpan is the date range of a table's time column: the trimmed edges from its rows per day when the profile
+// has them, with the rows dated outside, else its first and last value.
+func columnSpan(m Member) (from, to string, outside int64, ok bool) {
 	c, found := m.Column(m.Time)
 	if !found || c.Min == nil || c.Max == nil {
-		return "", "", false
+		return "", "", 0, false
 	}
 	from, to = firstDate(*c.Min), firstDate(*c.Max)
+	if c.Charts != nil && len(c.Charts.RowsPerDay) > 0 {
+		from, to, outside = trimDays(c.Charts.RowsPerDay, m.Rows)
+	}
 	_, errA := time.Parse(time.DateOnly, from)
 	_, errB := time.Parse(time.DateOnly, to)
-	return from, to, errA == nil && errB == nil
+	return from, to, outside, errA == nil && errB == nil
+}
+
+func trimDays(days []dataset.DayCount, rows int64) (from, to string, outside int64) {
+	var total int64
+	for _, d := range days {
+		total += d.Count
+	}
+	cut := int64(EdgeShare * float64(total))
+	lo, hi, below, above := 0, len(days)-1, int64(0), int64(0)
+	for lo < hi && below+days[lo].Count <= cut {
+		below += days[lo].Count
+		lo++
+	}
+	for hi > lo && above+days[hi].Count <= cut {
+		above += days[hi].Count
+		hi--
+	}
+	if total > 0 {
+		outside = (below + above) * rows / total
+	}
+	return days[lo].Day, days[hi].Day, outside
 }
 
 func countFilled(f Family, m Member) (filled, cells int64) {

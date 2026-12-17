@@ -2845,6 +2845,9 @@ type FamilyNumbers struct {
 	} `json:"tables"`
 	To   *string `json:"to,omitempty"`
 	ToBy *string `json:"toBy,omitempty"`
+
+	// Trimmed Rows dated outside the range
+	Trimmed *int64 `json:"trimmed,omitempty"`
 }
 
 // FamilyPacks defines model for FamilyPacks.

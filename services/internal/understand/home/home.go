@@ -74,10 +74,14 @@ func describeFamily(f Family, n Numbers) string {
 	if from, to, ok := n.Span(); ok {
 		span = fmt.Sprintf(", %s to %s", from, to)
 	}
+	out := fmt.Sprintf("%s: %s rows in %d tables%s. %s.", kind, formatCount(n.Rows), len(n.Tables), span, describeLargest(n))
 	if len(n.Tables) == 1 {
-		return fmt.Sprintf("%s: %s%s.", kind, CountOf(n.Rows, n.Tables[0].Noun), span)
+		out = fmt.Sprintf("%s: %s%s.", kind, CountOf(n.Rows, n.Tables[0].Noun), span)
 	}
-	return fmt.Sprintf("%s: %s rows in %d tables%s. %s.", kind, formatCount(n.Rows), len(n.Tables), span, describeLargest(n))
+	if n.Trimmed > 0 && span != "" {
+		out += fmt.Sprintf(" About %s rows are dated outside this range and left out of it.", formatCount(n.Trimmed))
+	}
+	return out
 }
 
 func describeLargest(n Numbers) string {
