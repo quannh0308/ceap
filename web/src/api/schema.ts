@@ -2640,6 +2640,8 @@ export interface components {
             checksRun: number;
             /** @description Why the checks or the anomaly check did not run on this version, when one did not */
             checksSkipped?: string;
+            /** @description Each step after ingest that did not run on this version, with why; nothing says checks passed when one is here */
+            skipped?: components["schemas"]["SkippedStep"][];
             /** @description The checks that failed on at least one row, most rows affected first */
             findings: components["schemas"]["Finding"][];
             valueTiers?: components["schemas"]["ValueTiers"];
@@ -2698,6 +2700,12 @@ export interface components {
             timeColumn?: string | null;
             personalData: string[];
         };
+        SkippedStep: {
+            /** @example checks */
+            step: string;
+            /** @example the checks did not run: timed out after 30 minutes */
+            reason: string;
+        };
         Finding: {
             /** @example not_empty:description */
             checkId: string;
@@ -2723,6 +2731,8 @@ export interface components {
             previous?: number | null;
             /** @description For a relation finding, the joined dataset that has no matching row */
             joined?: string;
+            /** @description The SQL that counts the failing rows of the whole version again; on a big table it runs as a heavy query */
+            pinSql?: string;
             /** @description The finding as one plain sentence without the trend, for the data health card */
             sentence?: string;
             /** @description For an empty-value finding, the share of a 5% masked sample of filled rows that other rows of the same key fill right, from 0 to 1 */

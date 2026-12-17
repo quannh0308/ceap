@@ -38,6 +38,13 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 	if d.ChecksSkipped != "" {
 		out.ChecksSkipped = &d.ChecksSkipped
 	}
+	if len(d.Skipped) > 0 {
+		steps := make([]gen.SkippedStep, len(d.Skipped))
+		for i, sk := range d.Skipped {
+			steps[i] = gen.SkippedStep{Step: sk.Step, Reason: sk.Reason}
+		}
+		out.Skipped = &steps
+	}
 	hide, err := hidesPersonal(ctx, d.ID)
 	if err != nil {
 		return nil, err
@@ -205,7 +212,7 @@ func convertFindings(list []check.Finding, c check.Context) []gen.Finding {
 			CheckId: f.CheckID, Kind: gen.FindingKind(f.Kind), Column: f.Column, Explain: check.ExplainFinding(*f),
 			Source: gen.FindingSource(source), Failing: f.Failing, Share: float32(f.Share), Examples: examples, Previous: f.Previous,
 			Sentence: &sentence, Fit: convertFit(check.FitFinding(*f, c)), Fillable: convertFillable(f.Fillable),
-			Joined: optionalText(f.Joined),
+			Joined: optionalText(f.Joined), PinSql: optionalText(f.PinSQL),
 		})
 	}
 	return out

@@ -2488,6 +2488,9 @@ type DatasetInsights struct {
 	PersonalHidden *bool        `json:"personalHidden,omitempty"`
 	Roles          DatasetRoles `json:"roles"`
 
+	// Skipped Each step after ingest that did not run on this version, with why; nothing says checks passed when one is here
+	Skipped *[]SkippedStep `json:"skipped,omitempty"`
+
 	// Story The "About this data" story; numbers in needs come from the findings, never from the language model
 	Story DataStory `json:"story"`
 
@@ -2790,6 +2793,9 @@ type Finding struct {
 	// Joined For a relation finding, the joined dataset that has no matching row
 	Joined *string     `json:"joined,omitempty"`
 	Kind   FindingKind `json:"kind"`
+
+	// PinSql The SQL that counts the failing rows of the whole version again; on a big table it runs as a heavy query
+	PinSql *string `json:"pinSql,omitempty"`
 
 	// Previous Failing rows in the previous version, null when there is none
 	Previous *int64 `json:"previous"`
@@ -4977,6 +4983,15 @@ type ShadowRefusals struct {
 	Days       int           `json:"days"`
 	Operations []ShadowCount `json:"operations"`
 	Total      int           `json:"total"`
+}
+
+// SkippedStep defines model for SkippedStep.
+type SkippedStep struct {
+	// Reason Example: the checks did not run: timed out after 30 minutes
+	Reason string `json:"reason"`
+
+	// Step Example: checks
+	Step string `json:"step"`
 }
 
 // Source defines model for Source.

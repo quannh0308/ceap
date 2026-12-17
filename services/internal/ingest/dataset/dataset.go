@@ -70,6 +70,12 @@ func (e *StatusError) Error() string {
 
 func (e *StatusError) Unwrap() error { return e.Err }
 
+// Skip is one step after ingest that did not run on a version, with why.
+type Skip struct {
+	Step   string `dynamodbav:"step" json:"step"`
+	Reason string `dynamodbav:"reason" json:"reason"`
+}
+
 type Dataset struct {
 	ID            string
 	Version       int
@@ -81,6 +87,7 @@ type Dataset struct {
 	ColumnCount   int
 	Reason        string
 	ChecksSkipped string
+	Skipped       []Skip
 	CreatedAt     time.Time
 	UpdatedAt     time.Time
 	Schema        Schema

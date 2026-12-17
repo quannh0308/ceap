@@ -36,6 +36,7 @@ type datasetItem struct {
 	Status      string              `dynamodbav:"status"`
 	Reason      string              `dynamodbav:"reason,omitempty"`
 	Skipped     string              `dynamodbav:"checksSkipped,omitempty"`
+	Steps       []dataset.Skip      `dynamodbav:"skipped,omitempty"`
 	Costs       map[string]costItem `dynamodbav:"costs,omitempty"`
 	Refusal     *refusalItem        `dynamodbav:"refusal,omitempty"`
 	Format      string              `dynamodbav:"format"`
@@ -146,7 +147,7 @@ func convertItem(id string, item datasetItem) (dataset.Dataset, error) {
 	return dataset.Dataset{
 		ID: id, Version: version, Format: dataset.Format(item.Format), FileName: item.FileName,
 		Status: dataset.Status(item.Status), Table: item.Table, RowCount: item.RowCount,
-		ColumnCount: item.ColumnCount, Reason: item.Reason, ChecksSkipped: item.Skipped, CreatedAt: created, UpdatedAt: updated, Schema: schema,
+		ColumnCount: item.ColumnCount, Reason: item.Reason, ChecksSkipped: item.Skipped, Skipped: item.Steps, CreatedAt: created, UpdatedAt: updated, Schema: schema,
 		Costs: convertCosts(item.Costs), Refusal: convertRefusal(item.Refusal),
 	}, nil
 }

@@ -78,11 +78,16 @@ func TestGetDatasetInsightsBeforeTheChecksRan(t *testing.T) {
 func TestGetDatasetInsightsSaysWhyTheChecksDidNotRun(t *testing.T) {
 	d := proposedRetail()
 	d.ChecksSkipped = "the checks did not run: Glue.ConcurrentRunsExceededException"
+	d.Skipped = []dataset.Skip{{Step: "checks", Reason: "the checks did not run: timed out after 30 minutes"}}
 	code, body := serve(t, schemaDeps(d, "sub-1"), http.MethodGet, "/datasets/online_retail/insights", "")
 	if code != http.StatusOK || body["checksSkipped"] != d.ChecksSkipped {
 		t.Fatalf("%d %v", code, body)
 	}
-	d.ChecksSkipped = ""
+	steps, _ := body["skipped"].([]any)
+	if len(steps) != 1 || steps[0].(map[string]any)["reason"] != "the checks did not run: timed out after 30 minutes" {
+		t.Fatalf("skipped %v", body["skipped"])
+	}
+	d.ChecksSkipped, d.Skipped = "", nil
 	if _, body := serve(t, schemaDeps(d, "sub-1"), http.MethodGet, "/datasets/online_retail/insights", ""); body["checksSkipped"] != nil {
 		t.Fatalf("body %v", body)
 	}

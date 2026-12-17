@@ -63,7 +63,18 @@ test('a version whose checks did not run says so and why', async () => {
   server.use(http.get(`${API}/datasets/:id/insights`, () => HttpResponse.json({ ...buildDemoInsights('online_retail', 1), checksSkipped: 'the checks did not run: Glue.ConcurrentRunsExceededException' })));
   renderApp('/data/online_retail/details/tables');
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
-  expect(health).toHaveTextContent('The checks did not run: Glue.ConcurrentRunsExceededException. Nothing here says this version is healthy.');
+  expect(health).toHaveTextContent('The checks did not run: Glue.ConcurrentRunsExceededException.');
+  expect(health).toHaveTextContent('Nothing here says this version is healthy.');
+});
+
+test('each step that did not run is listed with its reason, and checks are not called passed', async () => {
+  const skipped = [{ step: 'checks', reason: 'the checks did not run: timed out after 30 minutes' }, { step: 'anomaly check', reason: 'the anomaly check did not run: timed out after 30 minutes' }];
+  server.use(http.get(`${API}/datasets/:id/insights`, () => HttpResponse.json({ ...buildDemoInsights('online_retail', 1), checksSkipped: skipped[1].reason, skipped })));
+  renderApp('/data/online_retail/details/tables');
+  const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
+  const list = within(health).getByRole('list', { name: 'Steps that did not run' });
+  expect(within(list).getAllByRole('listitem').map((li) => li.textContent)).toEqual(['The checks did not run: timed out after 30 minutes.', 'The anomaly check did not run: timed out after 30 minutes.']);
+  expect(health).not.toHaveTextContent('checks pass');
 });
 
 test('describeTrend says which way the count moved', () => {

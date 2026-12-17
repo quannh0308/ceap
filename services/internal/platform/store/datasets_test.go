@@ -105,8 +105,10 @@ func TestGetLatestReadsStepFunctionsTimestamps(t *testing.T) {
 		"pk": &types.AttributeValueMemberS{Value: "DATASET#d"}, "sk": &types.AttributeValueMemberS{Value: "VERSION#000002"},
 		"status": &types.AttributeValueMemberS{Value: "FAILED"}, "reason": &types.AttributeValueMemberS{Value: "no data rows"},
 		"checksSkipped": &types.AttributeValueMemberS{Value: "the checks did not run: Glue busy"},
-		"createdAt":     &types.AttributeValueMemberS{Value: "2026-12-10T10:00:00Z"},
-		"updatedAt":     &types.AttributeValueMemberS{Value: "2026-12-10T10:03:00.123Z"},
+		"skipped": &types.AttributeValueMemberL{Value: []types.AttributeValue{&types.AttributeValueMemberM{Value: map[string]types.AttributeValue{
+			"step": &types.AttributeValueMemberS{Value: "checks"}, "reason": &types.AttributeValueMemberS{Value: "the checks did not run: Glue busy"}}}}},
+		"createdAt": &types.AttributeValueMemberS{Value: "2026-12-10T10:00:00Z"},
+		"updatedAt": &types.AttributeValueMemberS{Value: "2026-12-10T10:03:00.123Z"},
 	}
 	got, err := NewDatasets(&fakeDynamo{items: []map[string]types.AttributeValue{item}}, "t").GetLatestDataset(context.Background(), "d")
 	if err != nil {
@@ -114,6 +116,9 @@ func TestGetLatestReadsStepFunctionsTimestamps(t *testing.T) {
 	}
 	if got.Version != 2 || got.Status != dataset.StatusFailed || got.Reason != "no data rows" || got.ChecksSkipped != "the checks did not run: Glue busy" {
 		t.Fatalf("got %+v", got)
+	}
+	if len(got.Skipped) != 1 || got.Skipped[0] != (dataset.Skip{Step: "checks", Reason: "the checks did not run: Glue busy"}) {
+		t.Fatalf("skipped %+v", got.Skipped)
 	}
 	if got.Costs != nil || got.Refusal != nil {
 		t.Fatalf("no costs: %+v %+v", got.Costs, got.Refusal)

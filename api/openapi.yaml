@@ -4468,6 +4468,12 @@ components:
         checksSkipped:
           type: string
           description: Why the checks or the anomaly check did not run on this version, when one did not
+        skipped:
+          type: array
+          maxItems: 20
+          description: Each step after ingest that did not run on this version, with why; nothing says checks passed when one is here
+          items:
+            $ref: "#/components/schemas/SkippedStep"
         findings:
           type: array
           description: The checks that failed on at least one row, most rows affected first
@@ -4548,6 +4554,12 @@ components:
         personalData:
           type: array
           items: { type: string }
+    SkippedStep:
+      type: object
+      required: [step, reason]
+      properties:
+        step: { type: string, example: checks }
+        reason: { type: string, example: "the checks did not run: timed out after 30 minutes" }
     Finding:
       type: object
       required: [checkId, kind, column, explain, source, failing, share, examples]
@@ -4582,6 +4594,9 @@ components:
         joined:
           type: string
           description: For a relation finding, the joined dataset that has no matching row
+        pinSql:
+          type: string
+          description: The SQL that counts the failing rows of the whole version again; on a big table it runs as a heavy query
         sentence:
           type: string
           description: The finding as one plain sentence without the trend, for the data health card

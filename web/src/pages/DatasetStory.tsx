@@ -137,9 +137,21 @@ function describeFindings(found: number, run: number): string {
   return `${found} of ${run} checks found rows to look at, most rows first.${top}`;
 }
 
+function capitalize(text: string): string {
+  return text.charAt(0).toUpperCase() + text.slice(1);
+}
+
 export function DataHealth({ insights }: { insights: Insights }) {
   const { findings } = insights;
-  if (insights.checksSkipped) return <Card title="Data health"><p className="muted">{`${insights.checksSkipped.charAt(0).toUpperCase()}${insights.checksSkipped.slice(1)}. Nothing here says this version is healthy.`}</p></Card>;
+  const skipped = insights.skipped?.length ? insights.skipped.map((s) => s.reason) : insights.checksSkipped ? [insights.checksSkipped] : [];
+  if (skipped.length > 0) {
+    return (
+      <Card title="Data health">
+        <ul className="plain-list" aria-label="Steps that did not run">{skipped.map((r) => <li key={r} className="muted">{`${capitalize(r)}.`}</li>)}</ul>
+        <p className="muted">Nothing here says this version is healthy.</p>
+      </Card>
+    );
+  }
   if (insights.checksRun === 0) return <Card title="Data health"><p className="muted">The checks have not run on this version yet.</p></Card>;
   return (
     <Card title="Data health">
@@ -153,7 +165,7 @@ export function DataHealth({ insights }: { insights: Insights }) {
 export function DatasetStory({ id, enabled }: { id: string; enabled: boolean }) {
   const insights = useInsights(id, enabled);
   if (!insights.data) return null;
-  if (insights.data.story.about.length === 0 && insights.data.checksRun === 0 && !insights.data.checksSkipped) return null;
+  if (insights.data.story.about.length === 0 && insights.data.checksRun === 0 && !insights.data.checksSkipped && !insights.data.skipped?.length) return null;
   return (
     <>
       <AboutThisData story={insights.data.story} />
