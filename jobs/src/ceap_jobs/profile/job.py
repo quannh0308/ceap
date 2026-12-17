@@ -146,50 +146,93 @@ def find_top_values(
 def add_charts(
     df: DataFrame, profiles: list[ColumnProfile], weight: str | None = None
 ) -> list[ColumnProfile]:
-    charted = []
-    for p in profiles:
-        if p.data_type.startswith(NUMERIC_TYPES) and p.non_null_count:
-            p = replace(p, histogram=json.dumps(build_histogram(df, p, weight)))
-        elif p.data_type.startswith(TIME_TYPES) and p.non_null_count:
-            days = count_rows_per_day(df, p.column_name, weight)
-            p = replace(p, rows_per_day=json.dumps(days))
-        charted.append(p)
-    return charted
+    numeric = [p.column_name for p in profiles if p.data_type.startswith(NUMERIC_TYPES)]
+    times = [p.column_name for p in profiles if p.data_type.startswith(TIME_TYPES)]
+    present = {p.column_name for p in profiles if p.non_null_count}
+    histograms = build_histograms(df, [n for n in numeric if n in present], weight)
+    days = count_rows_per_day(df, [n for n in times if n in present], weight)
+    return [
+        replace(
+            p,
+            histogram=json.dumps(histograms[p.column_name])
+            if p.column_name in histograms
+            else None,
+            rows_per_day=json.dumps(days[p.column_name]) if p.column_name in days else None,
+        )
+        for p in profiles
+    ]
 
 
-def build_histogram(df: DataFrame, p: ColumnProfile, weight: str | None = None) -> dict[str, Any]:
-    col = sf.col(f"`{p.column_name}`").cast("double")
-    low, high = df.select(col.alias("v")).approxQuantile("v", list(CLIP), 0.001)
+def bucket_of(col: Column, low: float, high: float) -> Column:
     width = (high - low) / BUCKETS
-    index = (
+    return (
         sf.when(col.isNull(), sf.lit(-3))
         .when(col < low, sf.lit(-1))
         .when(col > high, sf.lit(-2))
         .when(sf.lit(width) == 0, sf.lit(0))
         .otherwise(sf.least(sf.floor((col - low) / width).cast("int"), sf.lit(BUCKETS - 1)))
     )
+
+
+def count_cells(
+    df: DataFrame, cells: list[Column], weight: str | None
+) -> dict[tuple[int, Any], int]:
+    stacked = df.select(sf.explode(sf.array(*cells)).alias("cell")).select("cell.*")
+    grouped = stacked.where(sf.col("k").isNotNull()).groupBy("i", "k")
+    rows = grouped.agg(count_of("w" if weight else None).alias("count")).collect()
+    return {(int(r["i"]), r["k"]): int(r["count"]) for r in rows}
+
+
+def build_histograms(
+    df: DataFrame, names: list[str], weight: str | None = None
+) -> dict[str, dict[str, Any]]:
+    if not names:
+        return {}
+    values = [sf.col(f"`{n}`").cast("double") for n in names]
+    framed = df.select(*[v.alias(f"v{i}") for i, v in enumerate(values)], *weight_column(weight))
+    edges = framed.approxQuantile([f"v{i}" for i in range(len(names))], list(CLIP), 0.001)
     w = sf.col(weight) if weight else sf.lit(1.0)
-    buckets = df.select(index.alias("b"), w.alias("w")).groupBy("b")
-    found = {
-        int(r["b"]): int(r["count"])
-        for r in buckets.agg(count_of("w" if weight else None).alias("count")).collect()
-    }
-    return {
-        "low": low,
-        "high": high,
-        "counts": [found.get(n, 0) for n in range(BUCKETS)],
-        "below": found.get(-1, 0),
-        "above": found.get(-2, 0),
-        "empty": found.get(-3, 0),
-    }
+    cells = [
+        sf.struct(sf.lit(i).alias("i"), bucket_of(sf.col(f"v{i}"), *e).alias("k"), w.alias("w"))
+        for i, e in enumerate(edges)
+    ]
+    found = count_cells(framed, cells, weight)
+    out = {}
+    for i, (name, (low, high)) in enumerate(zip(names, edges, strict=True)):
+        out[name] = {
+            "low": low,
+            "high": high,
+            "counts": [found.get((i, n), 0) for n in range(BUCKETS)],
+            "below": found.get((i, -1), 0),
+            "above": found.get((i, -2), 0),
+            "empty": found.get((i, -3), 0),
+        }
+    return out
 
 
-def count_rows_per_day(df: DataFrame, name: str, weight: str | None = None) -> list[dict[str, Any]]:
-    day = sf.to_date(sf.col(f"`{name}`")).cast("string").alias("day")
-    w = (sf.col(weight) if weight else sf.lit(1.0)).alias("w")
-    days = df.select(day, w).where(sf.col("day").isNotNull()).groupBy("day")
-    counts = days.agg(count_of("w" if weight else None).alias("count")).orderBy("day")
-    return [{"day": r["day"], "count": int(r["count"])} for r in counts.collect()]
+def weight_column(weight: str | None) -> list[Column]:
+    return [sf.col(weight)] if weight else []
+
+
+def count_rows_per_day(
+    df: DataFrame, names: list[str], weight: str | None = None
+) -> dict[str, list[dict[str, Any]]]:
+    if not names:
+        return {}
+    w = sf.col(weight) if weight else sf.lit(1.0)
+    cells = [
+        sf.struct(
+            sf.lit(i).alias("i"),
+            sf.to_date(sf.col(f"`{n}`")).cast("string").alias("k"),
+            w.alias("w"),
+        )
+        for i, n in enumerate(names)
+    ]
+    found = count_cells(df, cells, weight)
+    out: dict[str, list[dict[str, Any]]] = {n: [] for n in names}
+    for (i, day), count in sorted(found.items(), key=lambda kv: (kv[0][0], str(kv[0][1]))):
+        out[names[i]].append({"day": day, "count": count})
+    return out
 
 
 def add_chart_columns(spark: SparkSession, table: str) -> None:
