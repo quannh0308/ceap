@@ -12,6 +12,7 @@ from pyspark import StorageLevel
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
+from ceap_jobs.ingest.runs import thin_samples, write_sketches
 from ceap_jobs.ingest.sample import (
     ROW_ID,
     TimeRule,
@@ -212,12 +213,18 @@ def check_encoding(df: DataFrame) -> None:
 
 
 def add_ingest_columns(
-    df: DataFrame, version: int, ingest_day: date, source_file: str | None = None
+    df: DataFrame,
+    version: int,
+    ingest_day: date,
+    source_file: str | None = None,
+    run: int | None = None,
 ) -> DataFrame:
     added = [
         sf.lit(ingest_day).cast("date").alias("_ingest_day"),
         sf.lit(version).cast("int").alias("_dataset_version"),
     ]
+    if run is not None:
+        added.append(sf.lit(run).cast("int").alias("_run"))
     if source_file is not None:
         added.append(sf.lit(source_file).alias(SOURCE_FILE))
     return df.select("*", *added)
@@ -226,11 +233,17 @@ def add_ingest_columns(
 NO_TIME = TimeRule(None, None, "")
 
 
-def partition_columns(rule: TimeRule) -> list[Column]:
+def partition_columns(rule: TimeRule, append: bool = False) -> list[Column]:
+    head = [sf.col("_dataset_version"), *([sf.col("_run")] if append else [])]
     if rule.column is None or rule.grain is None:
-        return [sf.col("_dataset_version"), sf.col("_ingest_day")]
+        return [*head, sf.col("_ingest_day")]
     transform = {"day": sf.days, "month": sf.months, "year": sf.years}[rule.grain]
-    return [sf.col("_dataset_version"), transform(sf.col(f"`{rule.column}`"))]
+    return [*head, transform(sf.col(f"`{rule.column}`"))]
+
+
+def run_filter(version: int, run: int | None) -> str:
+    where = f"_dataset_version = {int(version)}"
+    return where if run is None else f"{where} AND _run = {int(run)}"
 
 
 def table_properties(rule: TimeRule, distribution: str | None) -> dict[str, str]:
@@ -245,7 +258,10 @@ def table_properties(rule: TimeRule, distribution: str | None) -> dict[str, str]
 
 
 def create_table(df: DataFrame, table: str, rule: TimeRule, distribution: str | None) -> None:
-    writer = df.limit(0).writeTo(table).using("iceberg").partitionedBy(*partition_columns(rule))
+    append = "_run" in df.columns
+    writer = (
+        df.limit(0).writeTo(table).using("iceberg").partitionedBy(*partition_columns(rule, append))
+    )
     for key, value in table_properties(rule, distribution).items():
         writer = writer.tableProperty(key, value)
     writer.create()
@@ -257,33 +273,37 @@ def write_dataset(
     version: int,
     rule: TimeRule = NO_TIME,
     distribution: str | None = None,
+    run: int | None = None,
 ) -> int:
     spark = df.sparkSession
     if not spark.catalog.tableExists(table):
         create_table(df, table, rule, distribution)
-    spark.sql(f"DELETE FROM {table} WHERE _dataset_version = {int(version)}")
+    where = run_filter(version, run)
+    spark.sql(f"DELETE FROM {table} WHERE {where}")
     writer = df.writeTo(table).option("mergeSchema", "true")
     if distribution:
         writer = writer.option("distribution-mode", distribution)
         writer = writer.option("fanout-enabled", str(distribution == "none").lower())
     writer.append()
-    return spark.table(table).where(sf.col("_dataset_version") == version).count()
+    return spark.table(table).where(where).count()
 
 
-def write_sample(sample: DataFrame, table: str, version: int) -> int:
+def write_sample(sample: DataFrame, table: str, version: int, run: int | None = None) -> int:
     spark = sample.sparkSession
     if not spark.catalog.tableExists(table):
+        parts = [sf.col("_dataset_version"), *([sf.col("_run")] if run is not None else [])]
         (
             sample.limit(0)
             .writeTo(table)
             .using("iceberg")
-            .partitionedBy(sf.col("_dataset_version"))
+            .partitionedBy(*parts)
             .tableProperty("write.spark.accept-any-schema", "true")
             .create()
         )
-    spark.sql(f"DELETE FROM {table} WHERE _dataset_version = {int(version)}")
+    where = run_filter(version, run)
+    spark.sql(f"DELETE FROM {table} WHERE {where}")
     sample.writeTo(table).option("mergeSchema", "true").append()
-    return spark.table(table).where(sf.col("_dataset_version") == version).count()
+    return spark.table(table).where(where).count()
 
 
 def parse_args(argv: list[str]) -> argparse.Namespace:
@@ -301,9 +321,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--personal_catalog", default="personal")
     parser.add_argument("--personal_catalog_id")
     parser.add_argument("--personal_key_name")
+    parser.add_argument("--run", default="none")
+    parser.add_argument("--skip_detect", default="")
     args, _ = parser.parse_known_args(argv)
     if args.manifest_uri in ("", "none"):
         args.manifest_uri = None
+    args.run = None if args.run in ("", "none") else int(args.run)
+    args.skip_detect = [c for c in str(args.skip_detect).split(",") if c and c != "none"]
     return args
 
 
@@ -314,7 +338,7 @@ def split_personal(
         return df, sample
     if secrets is None:
         raise IngestError("no Secrets Manager client for the personal key")
-    found = find_personal(sample)
+    found = find_personal(sample.drop(*getattr(args, "skip_detect", [])))
     table = f"{args.catalog}.{NAMESPACE}.personal_columns"
     write_findings(df, found, args.dataset_id, args.dataset_version, table)
     if not found:
@@ -371,12 +395,16 @@ def ingest(
     sample = take_stratified(df, stratum, report.rows)
     today = datetime.now(UTC).date()
     table = f"{args.catalog}.{NAMESPACE}.ds_{args.dataset_id}"
-    full = add_ingest_columns(df.drop(ROW_ID), args.dataset_version, today)
+    run = getattr(args, "run", None)
+    full = add_ingest_columns(df.drop(ROW_ID), args.dataset_version, today, run=run)
     version, mode = args.dataset_version, args.distribution_mode
-    report.rows = write_dataset(full, table, version, report.rule, mode)
+    report.rows = write_dataset(full, table, version, report.rule, mode, run)
 
-    picked = add_ingest_columns(sample.drop(ROW_ID), version, today)
-    report.sample_rows = write_sample(picked, f"{table}__sample", version)
+    picked = add_ingest_columns(sample.drop(ROW_ID), version, today, run=run)
+    report.sample_rows = write_sample(picked, f"{table}__sample", version, run)
+    if run is not None:
+        write_sketches(full, table, run)
+        thin_samples(spark, f"{table}__sample", version)
     df.unpersist()
     return report
 
