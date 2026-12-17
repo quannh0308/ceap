@@ -73,12 +73,14 @@ test('the state machine reads only the plans and the run reports, never the land
   expect(text).not.toMatch(/logwork\/\*"/);
 });
 
+function namedButUnused(state: State): string[] {
+  const args = state.Arguments as State;
+  const text = `${args.UpdateExpression} ${args.ConditionExpression}`;
+  return [...Object.keys(args.ExpressionAttributeNames ?? {}), ...Object.keys(args.ExpressionAttributeValues ?? {})].filter((k) => !text.includes(k));
+}
+
 test('every DynamoDB update names only the attributes its expression uses', () => {
-  for (const state of Object.values(states)) {
-    const args = state.Arguments ?? {};
-    if (state.Resource !== 'arn:aws:states:::dynamodb:updateItem') continue;
-    const text = `${args.UpdateExpression} ${args.ConditionExpression ?? ''}`;
-    for (const name of Object.keys(args.ExpressionAttributeNames ?? {})) expect(text).toContain(name);
-    for (const value of Object.keys(args.ExpressionAttributeValues ?? {})) expect(text).toContain(value);
-  }
+  const updates = Object.values(states).filter((s) => s.Resource === 'arn:aws:states:::dynamodb:updateItem');
+  expect(updates.length).toBeGreaterThan(4);
+  expect(updates.flatMap(namedButUnused)).toEqual([]);
 });
