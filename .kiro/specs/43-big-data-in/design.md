@@ -607,9 +607,14 @@ POST /datasets/{id}/upload/complete    {version, parts: [{part, etag, checksum}]
 DELETE /datasets/{id}/upload           {version}
 ```
 
-- The API calls `CreateMultipartUpload` with `ChecksumType=FULL_OBJECT`
-  and `ChecksumAlgorithm=CRC64NVME`, and presigns `UploadPart` with a
-  1-hour expiry and the part's checksum header.
+- The API calls `CreateMultipartUpload` with no checksum settings and
+  presigns `UploadPart` with a 1-hour expiry, signing only the host. S3
+  keeps a `FULL_OBJECT` CRC64NVME of the completed file on its own
+  (checked on dev 2026-12-17), so the client sends no part checksum and
+  `complete` checks part numbers, sizes and ETags. (Built so; the first
+  draft had the client send a CRC64NVME per part.)
+- `GET /datasets/{id}/upload?version=n` lists the parts S3 holds, for a
+  client that resumes; `DELETE` takes the version the same way.
 - Part size: `max(64 MiB, ceil(size / 10,000))` rounded up to 1 MiB; S3
   allows 5 MiB to 5 GiB per part and 10,000 parts (S3 multipart
   limits). The stage cap `upload.maxBytes` defaults to 1 TiB.
@@ -706,6 +711,7 @@ confirmed from an AWS page.
 | `CopyObject` up to 5 GB, larger needs multipart copy | as stated | confirmed | [Copying objects](https://docs.aws.amazon.com/AmazonS3/latest/userguide/copy-object.html) |
 | Multipart into SSE-KMS needs `kms:Decrypt` | granted to copier and API | confirmed (review) | [Multipart permissions](https://docs.aws.amazon.com/AmazonS3/latest/userguide/mpuoverview.html#mpuAndPermissions) |
 | Do not complete from a `ListParts` result | client part list | confirmed (review) | same page |
+| `FULL_OBJECT` CRC64NVME on an upload in parts with no checksum given | S3 default | confirmed on dev 2026-12-17: the 6 GiB upload in 97 parts reads `ChecksumType` `FULL_OBJECT` with a CRC64NVME in `HeadObject` | [Checking object integrity](https://docs.aws.amazon.com/AmazonS3/latest/userguide/checking-object-integrity.html) |
 | `FULL_OBJECT` CRC64NVME | used | confirmed on dev 2026-12-16 for `UploadPartCopy`: a 6 GiB copy in 12 parts of 512 MiB completed with `ChecksumType` `FULL_OBJECT` and one CRC64NVME (81 s, parts in series) | same page |
 | `x-amz-copy-source-if-match` and `x-amz-source-expected-bucket-owner` on `UploadPartCopy` | used | confirmed on dev 2026-12-16: a wrong ETag answers `412 PreconditionFailed`, a wrong owner `403 AccessDenied` | [UploadPartCopy](https://docs.aws.amazon.com/AmazonS3/latest/API/API_UploadPartCopy.html) |
 | Batch Operations Copy: 5 GB per object, no ETag conditions | as stated | confirmed | [Batch Operations Copy](https://docs.aws.amazon.com/AmazonS3/latest/userguide/batch-ops-copy-object.html) |

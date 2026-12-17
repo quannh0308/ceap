@@ -106,7 +106,7 @@ shows one row, its own.
 ## Data
 
 You do: open Data and pick a dataset, or press "Add data". Add data has
-three tabs: Upload (a file up to 1 GB), From S3 (a bucket and prefix) and
+three tabs: Upload (a file of any size; over 1 GB it goes up in parts), From S3 (a bucket and prefix) and
 From a URL (one https file). For S3 and URL, you register the source, press
 "Check access" and, for a company bucket, paste the policy CEAP shows. Then
 "List and estimate" shows the files, the bytes and the cost, and "Start the
@@ -443,8 +443,9 @@ Customer ID is empty on 243,007 rows (22.8%)."
 
 ![Dataset checks](images/gui/dataset-checks.png)
 
-The upload page takes a CSV or Parquet file up to 1 GB with one header
-row, and says what happens next: CEAP loads the file, reads each column
+The upload page takes a CSV or Parquet file with one header row. A file
+over 1 GB goes up in parts, 4 at a time, with "Part n of m uploaded" and a
+"Cancel upload" button that drops the parts. The page says what happens next: CEAP loads the file, reads each column
 and suggests what it means, and you confirm those meanings.
 
 ![Upload](images/gui/upload.png)

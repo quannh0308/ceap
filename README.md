@@ -36,6 +36,7 @@ services/cmd    api                     REST API Lambda
                 ceap                    command line tool
                 orgmove                 one-time move of records into the organization tree
                 auditcopy               one-time copy of old histories into the audit log
+                uploadproof             non-prod test Lambda: a generated large file uploaded in parts
 
 jobs/src/ceap_jobs  ingest         file to Iceberg tables
                     profile        column profiles

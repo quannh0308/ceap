@@ -201,7 +201,26 @@ data jobs limit stopped at `GateIngest` with "the Data jobs budget of
 Fraud has 0.09 USD of 1.00 USD used this month and this job may cost 8.29
 USD"; no Glue run started.
 
-### Game days
+### Upload in parts, 2026-12-17 (milestone 43d)
+
+A test Lambda on dev, `ceap-dev-upload-proof` (2 GB memory, no AWS right
+but its logs), generated a CSV of fixed-width 200-byte rows as it read it
+and sent it through the API with the CLI's part uploader. No data file
+existed on any host.
+
+| Step | Time | Cost | Result |
+|---|---|---|---|
+| Register `upload_big` with a size of 6,442,451,076 bytes | | | upload in parts: 97 parts of 64 MiB |
+| Sign, put 4 parts at a time, complete | 86 s (about 75 MB/s) | under 0.01 USD (Lambda, requests) | S3 object of 6,442,451,076 bytes, `FULL_OBJECT` CRC64NVME, SSE-KMS |
+| Ingest (gate held 1.20 USD) | 4,080 s on 2 workers | 1.00 USD (8,161 DPU-s) | 32,212,255 rows, the generated count |
+| Profile, checks, anomaly | 177 s, 100 s, 207 s on 2 workers | 0.11 USD (968 DPU-s) | READY 79 minutes after the object landed |
+| Register `upload_abort` (2 GiB), put 2 parts, cancel | 3 s | under 0.01 USD | S3 held 2 parts before; after: no open upload and no object under the prefix, version FAILED "the upload was cancelled" |
+
+The ingest ran at 3,950 rows per worker-second on these wide rows, half
+the 7,700 CSV default, so sizing CSV from rows alone underestimates wide
+files: the run took 68 of its 82 minute timeout.
+
+
 
 Each script is `scripts/gameday/<name>.sh dev start|undo`. Every change
 was undone and checked after the probe.

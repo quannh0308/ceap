@@ -183,6 +183,31 @@ The examples are invented, to show how the entities relate.
 - **Many URLs.** A URL source lists up to 1,000 https files (`urls`), for
   example one TLC month each. They land under their own names in one version.
 
+### Upload in parts (milestone 43d)
+
+- **When.** `POST /datasets` with a `size` over 1 GiB opens an S3 multipart
+  upload on `uploads/<id>/<version>/<file>` and answers the upload id, the
+  part size (`max(64 MiB, size / 10,000)`, a whole MiB) and the part count.
+  A file up to 1 GiB keeps the presigned POST. The stage caps the size with
+  `upload.maxBytes` (default 1 TiB).
+- **Parts.** `POST /datasets/{id}/upload/parts` signs `UploadPart` URLs for at
+  most 100 parts, each valid for 1 hour; the bytes go straight to S3.
+  `GET /datasets/{id}/upload` lists the parts S3 holds, so a client that
+  restarts puts only the missing ones.
+- **Complete.** `POST /datasets/{id}/upload/complete` takes the client's list
+  of parts 1 to n, checks it against `ListParts` (each part there, with its
+  planned size and the same ETag), and completes with that list. S3 then
+  keeps a full-object CRC64NVME of the file, and the `Object Created` event
+  starts ingest as for any upload, with the cost gate before each Glue job.
+- **Cancel.** `DELETE /datasets/{id}/upload?version=n` aborts the upload and
+  fails the version; the `uploads` lifecycle rule aborts any upload left
+  open after 2 days.
+- **Clients.** The CLI (`ceap dataset upload`, `--version n` to resume) and
+  the web page put 4 parts at a time, retry a part 5 times with backoff, and
+  sign again when a URL is refused or about to expire. Parts stream from the
+  file, so memory stays flat. The landing bucket's CORS rule lets the web
+  origin post, put and read the `ETag`.
+
 ### Big ingest and profiling (milestone 43c)
 
 - **Size first.** Before the ingest, the verify Lambda (it runs as the ingest

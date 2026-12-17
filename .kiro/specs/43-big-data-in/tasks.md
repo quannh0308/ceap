@@ -119,16 +119,16 @@ Risks that could double a part:
 
 ## Part 43d: Multipart upload (3-5 days)
 
-- [ ] 43d.1 API (1.5-2 days)
-  - [ ] 1.1 Test first: part size rule and the 10,000 part bound for sizes up to the cap; at most 100 URLs per call; `complete` with the client part list, checked against `ListParts`, refuses a missing part, a short part and a wrong ETag; abort
-  - [ ] 1.2 IAM for `AbortMultipartUpload`, `ListMultipartUploadParts` on `uploads/*`, and KMS `Decrypt` and `GenerateDataKey` with the landing-bucket context; CORS exposes `ETag`
+- [x] 43d.1 API (built 2026-12-17; `GET /datasets/{id}/upload` added for resume; `DELETE` takes `version` as a query parameter) (1.5-2 days)
+  - [x] 1.1 Test first: part size rule and the 10,000 part bound for sizes up to the cap; at most 100 URLs per call; `complete` with the client part list, checked against `ListParts`, refuses a missing part, a short part and a wrong ETag; abort
+  - [x] 1.2 IAM for `AbortMultipartUpload`, `ListMultipartUploadParts` on `uploads/*`, and KMS `Decrypt` and `GenerateDataKey` with the landing-bucket context (the API role already holds the stage key without a context condition, for its other reads; not narrowed); CORS exposes `ETag`
   - _Requirements: 12.1-12.3, 12.5, 12.6_
 
-- [ ] 43d.2 CLI and GUI (1-2 days)
-  - [ ] 2.1 Test first: CLI uploads 4 parts at a time, retries, renews expired URLs, keeps its part list and resumes from `ListParts`; memory bound
-  - [ ] 2.2 GUI upload with `File.slice`, progress and cancel
+- [x] 43d.2 CLI and GUI (1-2 days)
+  - [x] 2.1 Test first: CLI uploads 4 parts at a time, retries, renews expired URLs, keeps its part list and resumes from `ListParts` (`--version n`); memory bound (parts stream from the file, at most 4 in flight)
+  - [x] 2.2 GUI upload with `File.slice`, progress and cancel (the page does not resume after a reload; the CLI does)
   - _Requirements: 12.4, 12.7_
 
-- [ ] 43d.3 Proof (0.5-1 day)
-  - [ ] 3.1 A test Lambda on dev uploads a generated 6 GiB CSV in parts to READY; one aborted upload leaves no parts; `make check` green
+- [x] 43d.3 Proof (2026-12-17; numbers in doc 10 section 7, "Upload in parts") (0.5-1 day)
+  - [x] 3.1 A test Lambda on dev (`ceap-dev-upload-proof`) uploads a generated 6 GiB CSV in parts to READY; one aborted upload leaves no parts; `make check` green
   - _Requirements: 13.1, 13.2_
