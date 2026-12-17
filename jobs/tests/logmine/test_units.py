@@ -105,3 +105,8 @@ def test_a_generalised_template_keeps_its_id_through_the_saved_state() -> None:
     )
     assert templates(again) == {"t1": "open file <PATH> for <*>"}
     assert template_id(again.match("nothing like it", "fallback")) == "other"
+
+
+def test_thresholds_pick_more_than_the_take_so_the_cap_step_trims_to_it() -> None:
+    thr = thresholds({("a", "d"): 1_000_000}, 1000)[("a", "d")]
+    assert thr == HASH_RANGE * 1216 // 1_000_000

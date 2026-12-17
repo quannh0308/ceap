@@ -6,7 +6,7 @@ import { DEFAULT_BEDROCK_MODEL_ID, DEFAULT_BUDGET_USD, DEFAULT_GLUE, loadStageCo
 
 const base = { account: '123456789012', region: 'eu-west-1', alarmEmail: 'ops@example.com' };
 
-const LOGS = { overlapMinutes: 30, archiveMaxBytes: 1_000_000, linesPerWorkerSecond: 40_000 };
+const LOGS = { overlapMinutes: 30, archiveMaxBytes: 1_000_000, linesPerWorkerSecond: 40_000, flex: true };
 
 describe('validateStage', () => {
   test.each(['dev', 'd1', 'abcdefg1'])('accepts %s', (stage) => {
@@ -27,7 +27,7 @@ describe('parseStageConfig', () => {
     expect(config.anomalyRowCap).toBe(10_000_000);
     expect(config.run).toEqual({ maxBatchConcurrency: 10, batchSize: 500 });
     expect([config.glue, config.ingest]).toEqual([DEFAULT_GLUE, { maxHours: 12 }]);
-    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 }, logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500 }, limits: { dataJobsUsd: 20 }, athena: { heavyCutoffBytes: 200 * 1024 ** 3 }, upload: { maxBytes: 2 ** 40 }, openBuckets: [], sourceAccounts: [] }));
+    expect(parseStageConfig('dev', base)).toEqual(expect.objectContaining({ imports: { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 }, logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500, flex: false }, limits: { dataJobsUsd: 20 }, athena: { heavyCutoffBytes: 200 * 1024 ** 3 }, upload: { maxBytes: 2 ** 40 }, openBuckets: [], sourceAccounts: [], proofBucket: false }));
   });
 
   test('reads every field', () => {
@@ -38,7 +38,15 @@ describe('parseStageConfig', () => {
     const openBuckets = [{ bucket: 'noaa-ghcn-pds', region: 'us-east-1' }];
     const sourceAccounts = ['111122223333'];
     const config = parseStageConfig('dev', { ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, anomalyRowCap: 5, run, glue, ingest, imports, logs: LOGS, openBuckets, sourceAccounts, limits: { dataJobsUsd: 30 }, athena: { heavyCutoffBytes: 50_000_000 }, upload: { maxBytes: 2 ** 41 } });
-    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5, run, glue, ingest, imports, logs: LOGS, openBuckets, sourceAccounts, limits: { dataJobsUsd: 30 }, athena: { heavyCutoffBytes: 50_000_000 }, upload: { maxBytes: 2 ** 41 } });
+    expect(config).toEqual({ stage: 'dev', ...base, monthlyBudgetUsd: 50, removal: 'destroy', bedrockModelId: model, proposerModelId: model, anomalyRowCap: 5, run, glue, ingest, imports, logs: LOGS, openBuckets, sourceAccounts, proofBucket: false, limits: { dataJobsUsd: 30 }, athena: { heavyCutoffBytes: 50_000_000 }, upload: { maxBytes: 2 ** 41 } });
+  });
+
+  test('a proof bucket reads as an open bucket of the stage', () => {
+    const config = parseStageConfig('dev', { ...base, proofBucket: true });
+    expect(config.proofBucket).toBe(true);
+    expect(config.openBuckets).toEqual([{ bucket: 'ceap-dev-proof-123456789012', region: 'eu-west-1' }]);
+    expect(() => parseStageConfig('dev', { ...base, proofBucket: 'yes' })).toThrow('proofBucket must be true or false');
+    expect(() => parseStageConfig('dev', { ...base, logs: { flex: 1 } })).toThrow('logs.flex must be true or false');
   });
 
   test.each([

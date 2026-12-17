@@ -117,7 +117,7 @@ func (l *limitedGlue) Settle(ctx context.Context, job, runID string) error {
 	if seconds == 0 {
 		seconds = float64(run.ExecutionTime) * aws.ToFloat64(run.MaxCapacity)
 	}
-	usd := seconds / 3600 * org.USDPerDPUHour
+	usd := seconds / 3600 * org.DPUHourUSD(string(run.ExecutionClass))
 	if err := l.limits.Settle(ctx, id, usd); err != nil {
 		return err
 	}

@@ -21,6 +21,6 @@ def allocate(unmatched: dict[tuple[str, str], int], cap: int) -> dict[tuple[str,
 def thresholds(unmatched: dict[tuple[str, str], int], cap: int) -> dict[tuple[str, str], int]:
     out = {}
     for stratum, take in allocate(unmatched, cap).items():
-        n = unmatched[stratum]
-        out[stratum] = HASH_RANGE if take >= n else max(1, HASH_RANGE * take // n)
+        n, want = unmatched[stratum], take + take // 5 + 16
+        out[stratum] = HASH_RANGE if want >= n else max(1, HASH_RANGE * want // n)
     return out

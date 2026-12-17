@@ -69,6 +69,7 @@ export interface GateInput {
   job?: string;
   workers?: number | string;
   workerType?: string;
+  executionClass?: 'FLEX';
   timeoutMinutes: number | string;
   usd?: string;
   record?: { pk: string; sk: string };
@@ -81,6 +82,7 @@ function gatePayload(input: GateInput): Record<string, unknown> {
     step: input.step,
     ...(input.job ? { job: input.job } : {}),
     ...(input.workers !== undefined ? { workers: input.workers, workerType: input.workerType ?? 'G.1X' } : {}),
+    ...(input.executionClass ? { executionClass: input.executionClass } : {}),
     timeoutMinutes: input.timeoutMinutes,
     ...(input.usd ? { usd: input.usd } : {}),
     ...(input.record ? { record: { pk: `{% ${input.record.pk} %}`, sk: `{% ${input.record.sk} %}` } } : {}),

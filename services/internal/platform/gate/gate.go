@@ -34,6 +34,7 @@ type Request struct {
 	Job            string  `json:"job"`
 	Step           string  `json:"step"`
 	WorkerType     string  `json:"workerType"`
+	ExecutionClass string  `json:"executionClass"`
 	Workers        int     `json:"workers"`
 	TimeoutMinutes int     `json:"timeoutMinutes"`
 	USD            float64 `json:"usd"`
@@ -95,7 +96,8 @@ func Amount(r Request) float64 {
 	if r.USD > 0 {
 		return r.USD
 	}
-	return org.GlueRunUSD(r.WorkerType, r.Workers, time.Duration(r.TimeoutMinutes)*time.Minute)
+	usd := org.GlueRunUSD(r.WorkerType, r.Workers, time.Duration(r.TimeoutMinutes)*time.Minute)
+	return usd * org.DPUHourUSD(r.ExecutionClass) / org.USDPerDPUHour
 }
 
 func (g Gate) reserve(ctx context.Context, r Request) (Response, error) {

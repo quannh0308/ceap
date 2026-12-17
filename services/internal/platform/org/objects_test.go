@@ -350,6 +350,9 @@ func TestGlueRunUSDCountsWorkersDPUAndTimeout(t *testing.T) {
 	if got := org.GlueRunUSD("", 1, time.Hour); got != 0.44 {
 		t.Fatalf("unknown type counts 1 DPU: %v", got)
 	}
+	if org.DPUHourUSD("FLEX") != 0.29 || org.DPUHourUSD("STANDARD") != 0.44 || org.DPUHourUSD("") != 0.44 {
+		t.Fatal("Flex is 0.29 per DPU hour, any other class 0.44")
+	}
 }
 
 func TestASecondSendOfAnOpenRequestAddsNoItem(t *testing.T) {

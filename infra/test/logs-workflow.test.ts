@@ -45,6 +45,16 @@ test('a gate state comes right before every Glue run, the copy and the unpack st
   }
 });
 
+test('with logs.flex the log job runs as Flex and its gates price it so', () => {
+  const flex = { ...testConfig, logs: { ...testConfig.logs, flex: true } };
+  const run = buildLogsDefinition(flex, { table: {} as dynamodb.ITableV2, landing: { bucketName: 'l' } as s3.IBucket }, { copier: 'c', logwork: 'w', gate: 'g' }).States as Record<string, State>;
+  for (const name of ['RunLogs', 'RunSecond']) {
+    expect(run[name].Arguments.ExecutionClass).toBe('FLEX');
+    expect(states[name].Arguments.ExecutionClass).toBeUndefined();
+  }
+  expect([run.GateLogs.Arguments.Payload.executionClass, run.GateSecond.Arguments.Payload.executionClass]).toEqual(['FLEX', 'FLEX']);
+});
+
 test('a run with no new files ends before any copy or Glue state', () => {
   expect(states.PickNoFiles.Choices[0]).toEqual({ Condition: '{% $listing.objects = 0 %}', Next: 'NoNewFiles' });
   expect(states.NoNewFiles.Type).toBe('Succeed');

@@ -28,6 +28,7 @@ export interface StageConfig {
   upload: { maxBytes: number };
   openBuckets: OpenBucket[];
   sourceAccounts: string[];
+  proofBucket: boolean;
 }
 
 /** GlueConfig sizes Glue runs: rows per worker-second for each read (estimates until measured), the hours a run aims at, the worker cap. */
@@ -45,6 +46,7 @@ export interface LogsConfig {
   overlapMinutes: number;
   archiveMaxBytes: number;
   linesPerWorkerSecond: number;
+  flex: boolean;
 }
 
 export interface OpenBucket {
@@ -63,7 +65,7 @@ export const DEFAULT_GLUE: GlueConfig = {
 };
 export const DEFAULT_INGEST_MAX_HOURS = 12;
 export const DEFAULT_IMPORTS = { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 };
-export const DEFAULT_LOGS: LogsConfig = { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500 };
+export const DEFAULT_LOGS: LogsConfig = { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500, flex: false };
 const BUCKET_RULE = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
 const REGION_RULE = /^[a-z]{2}(-[a-z]+)+-\d$/;
 
@@ -177,7 +179,20 @@ function readLogs(raw: Record<string, unknown>): LogsConfig {
     overlapMinutes: readCount(raw, 'logs', 'overlapMinutes', DEFAULT_LOGS.overlapMinutes),
     archiveMaxBytes: readCount(raw, 'logs', 'archiveMaxBytes', DEFAULT_LOGS.archiveMaxBytes),
     linesPerWorkerSecond: readCount(raw, 'logs', 'linesPerWorkerSecond', DEFAULT_LOGS.linesPerWorkerSecond),
+    flex: readFlag(((raw.logs ?? {}) as Record<string, unknown>).flex, 'logs.flex'),
   };
+}
+
+function readFlag(value: unknown, name: string): boolean {
+  if (value !== undefined && typeof value !== 'boolean') {
+    throw new Error(`stage config ${name} must be true or false`);
+  }
+  return value === true;
+}
+
+/** proofBucketName is the dev bucket the billion-line proof writes to; it reads as an open bucket. */
+export function proofBucketName(stage: string, account: string): string {
+  return `ceap-${stage}-proof-${account}`;
 }
 
 export function parseStageConfig(stage: string, raw: Record<string, unknown>): StageConfig {
@@ -213,9 +228,17 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
     limits: { dataJobsUsd: readDataJobsUsd(raw, readBudget(raw)) },
     athena: { heavyCutoffBytes: readHeavyCutoff(raw) },
     upload: { maxBytes: readUploadMax(raw) },
-    openBuckets: readOpenBuckets(raw),
+    openBuckets: [...readOpenBuckets(raw), ...readProofBucket(stage, raw)],
     sourceAccounts: readAccounts(raw),
+    proofBucket: readFlag(raw.proofBucket, 'proofBucket'),
   };
+}
+
+function readProofBucket(stage: string, raw: Record<string, unknown>): OpenBucket[] {
+  if (!readFlag(raw.proofBucket, 'proofBucket')) {
+    return [];
+  }
+  return [{ bucket: proofBucketName(stage, String(raw.account)), region: String(raw.region) }];
 }
 
 export function loadStageConfig(app: App): StageConfig {

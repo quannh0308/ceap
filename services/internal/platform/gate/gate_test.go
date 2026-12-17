@@ -92,6 +92,14 @@ func TestARunUnderItsLimitReservesItsOwnWorkersAndTimeout(t *testing.T) {
 	}
 }
 
+func TestAFlexRunReservesAtTheFlexPrice(t *testing.T) {
+	req := ingest
+	req.Workers, req.TimeoutMinutes, req.ExecutionClass = 10, 120, "FLEX"
+	if got := gate.Amount(req); got < 5.7999 || got > 5.8001 {
+		t.Fatalf("10 Flex workers for 2 hours = %v, want 5.80", got)
+	}
+}
+
 func TestACopyReservesItsEstimateAndTheStageLimitHoldsWithNoUnitLimit(t *testing.T) {
 	g, _, _ := setUp(t, 1)
 	copyStep := gate.Request{Unit: "u_care", Step: "the copy", USD: 1.5, TimeoutMinutes: 120}

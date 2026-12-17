@@ -17,7 +17,8 @@ import (
 
 type fakeGlue struct {
 	fakeGlueStarter
-	runs map[string]map[string]string
+	runs  map[string]map[string]string
+	class gluetypes.ExecutionClass
 }
 
 func (f *fakeGlue) GetJob(context.Context, *glue.GetJobInput, ...func(*glue.Options)) (*glue.GetJobOutput, error) {
@@ -25,7 +26,7 @@ func (f *fakeGlue) GetJob(context.Context, *glue.GetJobInput, ...func(*glue.Opti
 }
 
 func (f *fakeGlue) GetJobRun(_ context.Context, in *glue.GetJobRunInput, _ ...func(*glue.Options)) (*glue.GetJobRunOutput, error) {
-	return &glue.GetJobRunOutput{JobRun: &gluetypes.JobRun{Arguments: f.runs[aws.ToString(in.RunId)], DPUSeconds: aws.Float64(360)}}, nil
+	return &glue.GetJobRunOutput{JobRun: &gluetypes.JobRun{Arguments: f.runs[aws.ToString(in.RunId)], DPUSeconds: aws.Float64(360), ExecutionClass: f.class}}, nil
 }
 
 func (f *fakeGlue) StartJobRun(ctx context.Context, in *glue.StartJobRunInput, opts ...func(*glue.Options)) (*glue.StartJobRunOutput, error) {
@@ -99,6 +100,10 @@ func TestAStartReservesFromTheRunsOwnWorkersAndTimeout(t *testing.T) {
 	}
 	if err := l.Settle(context.Background(), "ceap-dev-gaps", "jr_x"); err != nil || a["PROGRAM#pRUN#1gaps"] < 0.0439 || a["PROGRAM#pRUN#1gaps"] > 0.0441 {
 		t.Fatalf("actual %+v %v", a, err)
+	}
+	f.class = gluetypes.ExecutionClassFlex
+	if err := l.Settle(context.Background(), "ceap-dev-gaps", "jr_x"); err != nil || a["PROGRAM#pRUN#1gaps"] < 0.0289 || a["PROGRAM#pRUN#1gaps"] > 0.0291 {
+		t.Fatalf("a Flex run settles at 0.29 per DPU hour: %+v %v", a, err)
 	}
 	if got := org.ReadStageGlueUSD(func(string) string { return "20" }); got != 20 || org.ReadStageGlueUSD(func(string) string { return "x" }) != 0 {
 		t.Fatalf("stage limit %v", got)

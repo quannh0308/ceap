@@ -27,7 +27,7 @@ WEB_URL = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name 
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: org-move org-models audit-index demo-record load-run data fixtures setup check test-files test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
+.PHONY: log-bench org-move org-models audit-index demo-record load-run data fixtures setup check test-files test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
 
 setup:
 	mise install
@@ -139,6 +139,9 @@ test-web:
 	cd web && $(RUN) npx eslint .
 	cd web && $(RUN) npx tsc --noEmit
 	cd web && $(RUN) npx vitest run --coverage
+
+log-bench:
+	cd jobs && $(RUN) uv run python -m ceap_jobs.logmine.bench ../$(RAW_DIR)/loghub
 
 test-make:
 	./scripts/test-make.sh

@@ -235,6 +235,7 @@ function glueRun(config: StageConfig, landing: string, mode: string, workers: st
       WorkerType: 'G.1X',
       NumberOfWorkers: `{% ${workers} %}`,
       Timeout: `{% ${minutes} %}`,
+      ...(config.logs.flex ? { ExecutionClass: 'FLEX' } : {}),
     },
     TimeoutSeconds: `{% ${minutes} * 60 + ${STATE_SLACK_SECONDS} %}`,
     Retry: [{ ErrorEquals: ['Glue.ConcurrentRunsExceededException'], IntervalSeconds: 30, BackoffRate: 2, MaxAttempts: 6, JitterStrategy: 'FULL' }],
@@ -315,17 +316,18 @@ function copyStates(config: StageConfig, landing: s3.IBucket, fns: { copier: str
 
 function jobStates(config: StageConfig, table: dynamodb.ITableV2, landing: s3.IBucket, fns: { logwork: string; gate: string }): Record<string, State> {
   const rate = config.logs.linesPerWorkerSecond;
+  const flex = config.logs.flex ? { executionClass: 'FLEX' as const } : {};
   const secondMinutes = `$max([${MIN_RUN_MINUTES}, $ceil(($min([$report.other_lines, ${SECOND_PASS_LINES}]) / (2 * ${rate} * 3600) + 0.1) * 120)])`;
   const skip = "{% 'the second mining pass of run ' & $string($run) & ' did not run: ' & $string($round($report.otherShare * 100, 1)) & '% of its lines matched no event type. ' & ($contains($string($states.input.Cause), 'errorMessage') ? $string($parse($states.input.Cause).errorMessage) : $string($states.input.Error)) %}";
   return {
     GateUnpack: gateJson(fns.gate, { step: 'unpack', timeoutMinutes: 15, usd: UNPACK_USD, record: RECORD }, 'Unpack', 'RecordFailure'),
     Unpack: invoke(fns.logwork, "{% {'op': 'unpack', 'dataset': $id, 'run': $run} %}", 'SettleUnpack', { input: '{% $states.result.Payload.input %}' }),
     SettleUnpack: settleJson(fns.gate, 'unpack', UNPACK_USD, 'GateLogs', RECORD),
-    GateLogs: gateJson(fns.gate, { step: 'logs', job: logsJobName(config), workers: '{% $input.estimate.workers %}', timeoutMinutes: '{% $input.minutes %}', record: RECORD }, 'RunLogs', 'RecordFailure'),
+    GateLogs: gateJson(fns.gate, { step: 'logs', job: logsJobName(config), workers: '{% $input.estimate.workers %}', ...flex, timeoutMinutes: '{% $input.minutes %}', record: RECORD }, 'RunLogs', 'RecordFailure'),
     RunLogs: glueRun(config, landing.bucketName, 'first', '$input.estimate.workers', '$input.minutes', 'ReadReport'),
     ReadReport: readReport(landing.bucketName, 'report.json', 'PickSecond'),
     PickSecond: { Type: 'Choice', Choices: [{ Condition: '{% $report.secondPass = true %}', Next: 'GateSecond' }], Default: 'StartIngest' },
-    GateSecond: gateJson(fns.gate, { step: 'logs-second', job: logsJobName(config), workers: 2, timeoutMinutes: `{% ${secondMinutes} %}`, record: RECORD }, 'RunSecond', 'RecordSecondSkipped'),
+    GateSecond: gateJson(fns.gate, { step: 'logs-second', job: logsJobName(config), workers: 2, ...flex, timeoutMinutes: `{% ${secondMinutes} %}`, record: RECORD }, 'RunSecond', 'RecordSecondSkipped'),
     RunSecond: glueRun(config, landing.bucketName, 'second', '2', secondMinutes, 'StartIngest'),
     RecordSecondSkipped: updateVersion(table, 'SET skipped = list_append(if_not_exists(skipped, :none), :one)', {
       ':none': { L: [] }, ':one': { L: [{ M: { step: { S: 'logs second pass' }, reason: { S: skip } } }] },

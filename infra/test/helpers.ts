@@ -27,12 +27,13 @@ export const testConfig: StageConfig = {
   glue: { ...DEFAULT_GLUE },
   ingest: { maxHours: 12 },
   imports: { maxObjects: 100_000, copyConcurrency: 8, maxObjectsLogs: 5_000_000 },
-  logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500 },
+  logs: { overlapMinutes: 60, archiveMaxBytes: 2 * 1024 ** 3, linesPerWorkerSecond: 4_500, flex: false },
   limits: { dataJobsUsd: 20 },
   athena: { heavyCutoffBytes: 200 * 1024 ** 3 },
   upload: { maxBytes: 2 ** 40 },
   openBuckets: [{ bucket: 'noaa-ghcn-pds', region: 'us-east-1' }],
   sourceAccounts: ['111122223333'],
+  proofBucket: false,
 };
 
 export const TEST_APPS = [{ id: 'slack-ask', hosts: ['slack.com'] }, { id: 'github-route', hosts: ['api.github.com'] }];
@@ -81,8 +82,7 @@ function buildTestMl(app: App, foundation: FoundationStack, data: DataStack): Ml
   });
 }
 
-export function buildStacks(app: App): Stacks {
-  const config = testConfig;
+export function buildStacks(app: App, config: StageConfig = testConfig): Stacks {
   const web = new WebStack(app, 'ceap-test-web', { env, config, distDir: fakeApiAsset() });
   const foundation = new FoundationStack(app, 'ceap-test-foundation', { env, config, webUrl: web.url });
   const data = new DataStack(app, 'ceap-test-data', {

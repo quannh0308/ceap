@@ -1,12 +1,12 @@
 import * as path from 'path';
-import { Validations } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Validations } from 'aws-cdk-lib';
 import * as glue from 'aws-cdk-lib/aws-glue';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import { Construct } from 'constructs';
-import { StageConfig } from './stage-config';
+import { proofBucketName, StageConfig } from './stage-config';
 
 export const JOBS_DIR = path.join(__dirname, '..', '..', 'jobs');
 export const GLUE_VERSION = '5.0';
@@ -20,6 +20,8 @@ export const LOG_MODULES = 'drain3==0.9.11';
 export const LOGWORK_PREFIX = 'logwork/';
 export const LOGSTATE_PREFIX = 'logstate/';
 export const LOGS_TIMEOUT_MINUTES = 120;
+export const REPEAT_TIMEOUT_MINUTES = 60;
+export const PROOF_DAYS = 7;
 export const MONITOR_TIMEOUT_MINUTES = 30;
 export const UPLOADS_PREFIX = 'uploads/';
 export const IMPORTS_PREFIX = 'imports/';
@@ -106,6 +108,25 @@ export class IngestJobs extends Construct {
     this.scoreJobName = this.createJob(config, 'score', { ...scoreArgs, '--bus_name': busName(config) }, security).ref;
     const taxiArgs = { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY), '--state_table': stateTableName(config) };
     this.taxiLoadJobName = this.createJob(config, 'taxi-load', taxiArgs, security).ref;
+    if (config.proofBucket) {
+      this.createProof(config, args, security);
+    }
+  }
+
+  // createProof is the dev bucket and the job that write repeated public logs for the billion-line proof.
+  private createProof(config: StageConfig, args: Record<string, string>, security: string): void {
+    const bucket = new s3.Bucket(this, 'ProofBucket', {
+      bucketName: proofBucketName(config.stage, config.account),
+      encryption: s3.BucketEncryption.S3_MANAGED,
+      blockPublicAccess: s3.BlockPublicAccess.BLOCK_ALL,
+      enforceSSL: true,
+      lifecycleRules: [{ expiration: Duration.days(PROOF_DAYS), abortIncompleteMultipartUploadAfter: Duration.days(1) }],
+      removalPolicy: RemovalPolicy.DESTROY,
+      autoDeleteObjects: true,
+    });
+    bucket.grantReadWrite(this.role);
+    Validations.of(bucket).acknowledge({ id: 'AwsSolutions-S1', reason: 'The proof bucket holds copies of public logs for 7 days; it needs no access log.' });
+    this.createJob(config, 'logs-repeat', { ...args, '--bucket': proofBucketName(config.stage, config.account) }, security, REPEAT_TIMEOUT_MINUTES);
   }
 
   private createProbeJob(props: IngestJobsProps, args: Record<string, string>, security: string, library: assets.Asset): iam.Role {

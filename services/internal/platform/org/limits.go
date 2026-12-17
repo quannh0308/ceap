@@ -13,6 +13,8 @@ const (
 	KindAI          = "ai"
 	KindGlue        = "glue"
 	USDPerDPUHour   = 0.44
+	USDPerFlexHour  = 0.29
+	ClassFlex       = "FLEX"
 	MonthLayout     = "2006-01"
 	ReasonQuiet     = "quiet_hours"
 	ReasonPerson30d = "asks_per_person_30d"
@@ -28,6 +30,14 @@ func GlueRunUSD(workerType string, workers int, timeout time.Duration) float64 {
 		dpu = 1
 	}
 	return float64(workers) * dpu * timeout.Hours() * USDPerDPUHour
+}
+
+// DPUHourUSD is the Glue price of one DPU hour in an execution class: Flex runs cost less.
+func DPUHourUSD(class string) float64 {
+	if class == ClassFlex {
+		return USDPerFlexHour
+	}
+	return USDPerDPUHour
 }
 
 var ErrOverLimit = errors.New("limit reached")

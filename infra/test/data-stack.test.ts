@@ -1,7 +1,7 @@
 import { App } from 'aws-cdk-lib';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { SCAN_LIMIT_BYTES } from '../lib/data-stack';
-import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
+import { buildStacks, expectNagClean, newCheckedApp, testConfig } from './helpers';
 
 const template = Template.fromStack(buildStacks(new App()).data);
 
@@ -41,6 +41,21 @@ test('exports the table bucket and workgroup', () => {
 test('passes cdk-nag AwsSolutions', () => {
   const app = newCheckedApp();
   buildStacks(app);
+  expectNagClean(app);
+});
+
+test('only a stage with proofBucket gets the 7-day proof bucket and the repeat job, and nag still passes', () => {
+  expect(Object.keys(template.findResources('AWS::Glue::Job', { Properties: { Name: 'ceap-test-logs-repeat' } }))).toHaveLength(0);
+  const app = newCheckedApp();
+  const proof = Template.fromStack(buildStacks(app, { ...testConfig, proofBucket: true }).data);
+  proof.hasResourceProperties('AWS::S3::Bucket', {
+    BucketName: `ceap-test-proof-${testConfig.account}`,
+    LifecycleConfiguration: { Rules: Match.arrayWith([Match.objectLike({ ExpirationInDays: 7, Status: 'Enabled' })]) },
+  });
+  proof.hasResourceProperties('AWS::Glue::Job', {
+    Name: 'ceap-test-logs-repeat',
+    DefaultArguments: Match.objectLike({ '--bucket': `ceap-test-proof-${testConfig.account}` }),
+  });
   expectNagClean(app);
 });
 
