@@ -16,6 +16,7 @@ const (
 	ViaApp      = "app"
 	ViaAccounts = "accounts"
 	ViaRefused  = "refused"
+	ViaEvents   = "events"
 
 	OneEventShare = 0.95
 )
@@ -92,14 +93,21 @@ func judge(p *Pack, o *Outcome, tables []TableFacts) Answer {
 		a.Reason = fmt.Sprintf("the %s column labels every %s", a.Flag, o.Entity)
 	case ViaAccounts:
 		a.State, a.Missing = StateMissing, "the account outcome path"
-		a.Reason = fmt.Sprintf("learned on accounts in milestone %s", o.Learn.Milestone)
+		a.Reason = fmt.Sprintf("learned on %ss in milestone %s", o.Entity, o.Learn.Milestone)
 		a.Next = "Planned for milestone " + o.Learn.Milestone
+	case ViaEvents:
+		a.State = StateCanLearn
+		a.Reason = fmt.Sprintf("the event rows name a %s and an event type, and the complaints have a time", o.Entity)
+		a.Next = "Describe a goal on " + o.Entity + "s to learn it"
 	}
 	return a
 }
 
 func refuse(o *Outcome, t TableFacts) string {
 	if o.Learn.Via == ViaRefused {
+		return o.Refused
+	}
+	if _, dated := t.column(o.Dated); o.Dated != "" && !dated {
 		return o.Refused
 	}
 	if o.Name != "dormant-account" || t.Rows == 0 {

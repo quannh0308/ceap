@@ -18,6 +18,7 @@ PID = re.compile(r"^\d+\s+")
 JSON_MESSAGE = ("message", "msg", "log")
 JSON_TIME = ("time", "timestamp", "@timestamp", "ts")
 JSON_EVENT = ("event", "type")
+SD_PARAM = re.compile(r'([\w.-]+)="((?:[^"\\]|\\.)*)"')
 SYSLOG_SEVERITY = ("EMERG", "ALERT", "CRIT", "ERROR", "WARN", "NOTICE", "INFO", "DEBUG")
 
 
@@ -102,12 +103,15 @@ def parse_5424(line: str) -> Parsed | None:
     if not m:
         return None
     pri, ts, host, app = int(m.group(1)), m.group(2), m.group(3), m.group(4)
+    fields = dict(SD_PARAM.findall(m.group(7)))
     return Parsed(
         content=m.group(8),
         time=None if ts == "-" else parse_iso(ts),
         host=None if host == "-" else host,
         level=SYSLOG_SEVERITY[pri % 8],
         app=None if app == "-" else app,
+        event=next((fields.pop(k) for k in JSON_EVENT if k in fields), None),
+        fields=fields,
     )
 
 

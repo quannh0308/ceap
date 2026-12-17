@@ -1,0 +1,9 @@
+name: churn
+entity: subscriber
+label: The subscriber leaves within 90 days after the cutoff date
+needs: [subscribers.subscriber, subscribers.churn_flag]
+dated: churn_date
+labelTime: cutoff date plus 90 days
+learn: { via: accounts, milestone: 39b }
+refused: Churn is a snapshot with no date, so no example has a label time after its features. A fair test needs the day each subscriber left.
+rule: Months as a subscriber, fewest first

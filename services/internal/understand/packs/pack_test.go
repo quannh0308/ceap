@@ -13,13 +13,16 @@ import (
 )
 
 var released = map[string]string{
-	"bank/outcomes/cross-sell.yaml":      "6d0a1e87116d7376162425a5bbb020bde507e4f297e4b12220ce30a8bfb1819b",
-	"bank/outcomes/dormant-account.yaml": "63efea9e8af79910ebc4e4c712cf155728bc4e521e169f5c3c933b4245c85242",
-	"bank/outcomes/fraud.yaml":           "0a4406e433b7ca03a8f197c45628142e86bc1592cec362c7591a087bf2307f98",
-	"bank/outcomes/loan-default.yaml":    "2ad47e6e15c571d6b5c8472ed2fb178bfd8b581d4439db2f4d4373e9d37a8cf1",
-	"bank/pack.yaml":                     "a233887c257d3b52f4f41948394c410e57565d655887fa323fe4baa3e67e6612",
-	"general/pack.yaml":                  "f2c6112bc9856d43b38fa08d8417ac09eba72ae4510a42b203fdcc0fcec6c2a5",
-	"shop/pack.yaml":                     "dbf1887e3bdfa131359d0e63d26c0cb80932b818ff5dc91c6dab6a810e0861bb",
+	"bank/outcomes/cross-sell.yaml":         "6d0a1e87116d7376162425a5bbb020bde507e4f297e4b12220ce30a8bfb1819b",
+	"bank/outcomes/dormant-account.yaml":    "63efea9e8af79910ebc4e4c712cf155728bc4e521e169f5c3c933b4245c85242",
+	"bank/outcomes/fraud.yaml":              "0a4406e433b7ca03a8f197c45628142e86bc1592cec362c7591a087bf2307f98",
+	"bank/outcomes/loan-default.yaml":       "2ad47e6e15c571d6b5c8472ed2fb178bfd8b581d4439db2f4d4373e9d37a8cf1",
+	"bank/pack.yaml":                        "a233887c257d3b52f4f41948394c410e57565d655887fa323fe4baa3e67e6612",
+	"general/pack.yaml":                     "f2c6112bc9856d43b38fa08d8417ac09eba72ae4510a42b203fdcc0fcec6c2a5",
+	"telco/outcomes/churn.yaml":             "57976c6de9d1bf894e574133684e6afbc27d18a3f1ad00b984da9295f1f7f781",
+	"telco/outcomes/network-complaint.yaml": "bcca2bc0e1a7c15d68c836a83152b4531586666124ab3b055221aacd34c951db",
+	"telco/pack.yaml":                       "d0ae04f25fb6c06fcf390b5c0113230b0dd342f711f5affccb5077a432a641b6",
+	"shop/pack.yaml":                        "dbf1887e3bdfa131359d0e63d26c0cb80932b818ff5dc91c6dab6a810e0861bb",
 }
 
 func loadAll(t *testing.T) map[string]Pack {

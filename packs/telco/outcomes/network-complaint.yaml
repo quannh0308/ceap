@@ -1,0 +1,7 @@
+name: network-complaint
+entity: cell
+label: A subscriber complains within 7 days of the cell's error events
+needs: [network_events.cell, network_events.event_type, complaints.cell, complaints.complaint_time]
+labelTime: error event time plus 7 days
+learn: { via: events }
+rule: Error events in the last 7 days, most first

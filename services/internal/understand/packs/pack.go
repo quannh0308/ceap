@@ -12,7 +12,18 @@ import (
 	"go.yaml.in/yaml/v4"
 )
 
-var Kinds = []string{"text", "amount", "time", "category", "person", "item", "score", "status", "flag", "key", "other", "entity"}
+var readKinds = []string{"text", "amount", "time", "category", "person", "item", "score", "status", "flag", "key", "other", "entity"}
+
+// Kinds are the kinds a pack role may name: the ones every reader knows, then the telco kinds only packs know.
+var Kinds = append(slices.Clone(readKinds), "duration", "count")
+
+// ReadKind is the kind the role tags carry: a kind the readers do not know reads as other.
+func ReadKind(kind string) string {
+	if slices.Contains(readKinds, kind) {
+		return kind
+	}
+	return "other"
+}
 
 var Defaults = []string{"general@1.0.0", "shop@1.0.0"}
 
@@ -50,6 +61,7 @@ type Outcome struct {
 	Entity    string   `yaml:"entity"`
 	Label     string   `yaml:"label"`
 	Needs     []string `yaml:"needs"`
+	Dated     string   `yaml:"dated"`
 	LabelTime string   `yaml:"labelTime"`
 	Learn     Learn    `yaml:"learn"`
 	Refused   string   `yaml:"refused"`
@@ -169,6 +181,9 @@ func compileRole(r *Role) error {
 }
 
 func checkNeeds(p *Pack, o *Outcome) error {
+	if _, ok := p.Role(o.Dated); o.Dated != "" && !ok {
+		return fmt.Errorf("%s outcome %s is dated by %s, which the pack does not define: %w", p.ID(), o.Name, o.Dated, ErrInvalid)
+	}
 	for _, need := range o.Needs {
 		table, role, _ := strings.Cut(need, ".")
 		_, hasRole := p.Role(role)

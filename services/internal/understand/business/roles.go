@@ -131,7 +131,7 @@ func MatchPackRole(t Table, c dataset.ColumnProfile, active []packs.Pack) (RoleT
 		for ir := range p.Roles {
 			if r := &p.Roles[ir]; r.Matches(name) {
 				reason := fmt.Sprintf("the column name matches the %s pack role %s", p.Name, r.Name)
-				return RoleTag{Dataset: t.Dataset, Column: c.Name, Role: r.Kind, Confidence: PackRoleConfidence, Source: "pack",
+				return RoleTag{Dataset: t.Dataset, Column: c.Name, Role: packs.ReadKind(r.Kind), Confidence: PackRoleConfidence, Source: "pack",
 					Pack: p.ID(), PackRole: r.Name, Reason: reason}, true
 			}
 		}

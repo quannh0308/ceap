@@ -6,6 +6,7 @@ from ceap_jobs.data.bank import write_bank
 from ceap_jobs.data.fixtures import generate_fixtures
 from ceap_jobs.data.online_retail import CSV_NAME, convert_online_retail, download_online_retail
 from ceap_jobs.data.synthetic import DEFAULT_GAP_SHARE, DEFAULT_ROWS, write_synthetic
+from ceap_jobs.data.telco import write_telco
 
 
 def main(argv: list[str]) -> None:
@@ -17,6 +18,9 @@ def main(argv: list[str]) -> None:
     bank = commands.add_parser("bank", help="write the seeded synthetic bank tables")
     bank.add_argument("out_dir", type=Path)
     bank.add_argument("--seed", type=int, default=42)
+    telco = commands.add_parser("telco", help="write the seeded dated telco tables and network log")
+    telco.add_argument("out_dir", type=Path)
+    telco.add_argument("--seed", type=int, default=42)
     retail = commands.add_parser("online-retail", help="download UCI Online Retail II as one CSV")
     retail.add_argument("out_dir", type=Path)
     synthetic = commands.add_parser("synthetic", help="write a catalog dataset of a chosen size")
@@ -31,6 +35,10 @@ def main(argv: list[str]) -> None:
         return
     if args.command == "bank":
         for path in write_bank(args.out_dir, args.seed):
+            print(path)
+        return
+    if args.command == "telco":
+        for path in write_telco(args.out_dir, args.seed):
             print(path)
         return
     if args.command == "fixtures":

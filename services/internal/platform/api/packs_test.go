@@ -51,7 +51,7 @@ func newPaysimFixture() (Deps, *memPacks) {
 func TestPacksSuggestConfirmAndAnswer(t *testing.T) {
 	deps, choices := newPaysimFixture()
 	code, body := serve(t, deps, http.MethodGet, "/packs", "")
-	if code != http.StatusOK || len(body["packs"].([]any)) != 3 {
+	if code != http.StatusOK || len(body["packs"].([]any)) != 4 {
 		t.Fatalf("packs %d %v", code, body)
 	}
 	_, body = serve(t, deps, http.MethodGet, "/families/paysim/packs", "")

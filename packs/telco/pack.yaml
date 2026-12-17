@@ -1,0 +1,77 @@
+pack: telco
+version: 1.0.0
+summary: Mobile network subscribers, plans, sessions, cells and network events.
+roles:
+  - name: subscriber
+    kind: person
+    describe: id of a subscriber
+    names: [customerid, subscriber, msisdn]
+  - name: plan
+    kind: category
+    describe: the plan or contract a subscriber is on
+    names: [^plan, contract, tariff]
+  - name: cell
+    kind: category
+    describe: id of a radio cell
+    names: [cell]
+  - name: session
+    kind: key
+    describe: id of one call or data session
+    names: [sessionid]
+  - name: call_duration
+    kind: duration
+    describe: length of a call or session, in seconds
+    names: [duration, callseconds]
+    values: { type: number }
+  - name: event_type
+    kind: category
+    describe: kind of network event, such as a dropped call or a link down
+    names: [eventtype]
+  - name: device
+    kind: entity
+    describe: id of a handset or modem
+    names: [deviceid, imei]
+  - name: data_volume
+    kind: count
+    describe: data used in one session, in megabytes
+    names: [datamb, datavolume]
+    values: { type: number }
+  - name: churn_flag
+    kind: flag
+    describe: Yes or 1 when the subscriber left
+    names: [^churn$, ^churned$]
+  - name: churn_date
+    kind: time
+    describe: the day the subscriber left
+    names: [churndate, churnedat]
+  - name: complaint_time
+    kind: time
+    describe: when a subscriber complained about the network
+    names: [complainttime, complaintdate]
+  - name: session_time
+    kind: time
+    describe: when a session started
+    names: [starttime, sessiontime]
+tables:
+  - name: subscribers
+    noun: subscriber
+    needs: [subscriber]
+  - name: plans
+    noun: plan
+    needs: [plan]
+  - name: sessions
+    noun: session
+    needs: [session]
+  - name: cells
+    noun: cell
+    needs: [cell]
+  - name: network_events
+    noun: network event
+    needs: [cell, event_type]
+  - name: complaints
+    noun: complaint
+    needs: [complaint_time]
+signals: [subscriber, msisdn, imei, cell, churn, tariff, roaming]
+outcomes:
+  - outcomes/churn.yaml
+  - outcomes/network-complaint.yaml
