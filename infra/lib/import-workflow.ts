@@ -138,6 +138,7 @@ export class ImportWorkflow extends Construct {
       memorySize: 1024,
       timeout: Duration.seconds(900),
       logGroup,
+      tracing: lambda.Tracing.ACTIVE,
       environment: { CEAP_LANDING_BUCKET: props.landing.bucketName, CEAP_ACCOUNT: props.config.account },
     });
   }

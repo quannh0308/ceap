@@ -228,6 +228,7 @@ function allowVerify(role: iam.Role, config: StageConfig): void {
   role.assumeRolePolicy?.addStatements(new iam.PolicyStatement({ actions: ['sts:AssumeRole'], principals: [new iam.ServicePrincipal('lambda.amazonaws.com')] }));
   const logs = `arn:aws:logs:${config.region}:${config.account}:log-group:/aws/lambda/${verifyName(config)}:*`;
   role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:CreateLogStream', 'logs:PutLogEvents'], resources: [logs] }));
+  role.addToPolicy(new iam.PolicyStatement({ actions: ['xray:PutTraceSegments', 'xray:PutTelemetryRecords'], resources: ['*'] }));
 }
 
 export function probeRoleName(config: StageConfig): string {
