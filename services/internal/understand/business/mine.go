@@ -1,6 +1,7 @@
 package business
 
 import (
+	"strings"
 	"time"
 
 	"cmp"
@@ -15,6 +16,9 @@ import (
 
 const MaxQuestions = 8
 
+// ScanLimitMessage is how Athena says a query passed the workgroup's bytes scanned limit.
+const ScanLimitMessage = "Bytes scanned limit was exceeded"
+
 type Result struct {
 	Questions    []Fact
 	Reads        []Read
@@ -26,6 +30,8 @@ type Result struct {
 	LeftOut      []string    `json:",omitempty"`
 	StartedAt    time.Time   `json:",omitzero"`
 	Collected    []Collected `json:",omitempty"`
+	// TooLarge counts the probes the stage's per-query scan limit stopped; the other facts still count.
+	TooLarge int `json:",omitempty"`
 }
 
 type Read struct {
@@ -50,17 +56,22 @@ func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
 		wg.Go(func() { rows[n], errs[n] = q.RunQuery(ctx, p.SQL, nil) })
 	}
 	wg.Wait()
+	skipped := 0
 	for n, p := range probes {
-		if errs[n] != nil {
+		switch {
+		case errs[n] != nil && strings.Contains(errs[n].Error(), ScanLimitMessage):
+			skipped++
+		case errs[n] != nil:
 			return Result{}, fmt.Errorf("mine facts: %w", errs[n])
+		default:
+			facts = append(facts, p.Facts(toCells(rows[n]))...)
 		}
-		facts = append(facts, p.Facts(toCells(rows[n]))...)
 	}
 	if len(facts) < MinFacts {
 		facts = append(facts, PatternFacts(g)...)
 	}
 	ApplyWords(g, facts)
-	return Result{Questions: PickQuestions(facts, FlagColumns(g)...), Reads: g.reads(), Probes: len(probes), Packs: packIDs(g.Packs)}, nil
+	return Result{Questions: PickQuestions(facts, FlagColumns(g)...), Reads: g.reads(), Probes: len(probes), Packs: packIDs(g.Packs), TooLarge: skipped}, nil
 }
 
 func packIDs(active []packs.Pack) []string {

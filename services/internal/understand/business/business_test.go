@@ -276,3 +276,11 @@ func TestPlanNextGivesEveryKindAnAction(t *testing.T) {
 		}
 	}
 }
+
+func TestMineKeepsTheFactsWhenTheScanLimitStopsSomeProbes(t *testing.T) {
+	q := fakeRunner{err: errors.New("query x CANCELLED: " + ScanLimitMessage)}
+	r, err := Mine(context.Background(), q, shopGroup())
+	if err != nil || r.TooLarge == 0 || r.TooLarge != r.Probes {
+		t.Fatalf("r = %+v, err = %v", r, err)
+	}
+}
