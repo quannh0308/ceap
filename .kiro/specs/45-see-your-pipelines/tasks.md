@@ -1,57 +1,87 @@
 # Implementation Plan: See your pipelines
 
-Effort is in focused days. Total: 12.5-16.5 days (estimate). The risk that
-would double it: ingest, checks and health check executions carry no
-dataset id. If recording the execution id (45.2) collides with other
-milestones' edits to the same three workflows, or the console shows
-other datasets' runs, the binding work spreads over five workflows and
-their tests.
+Effort is in focused days. Total: 17-21.5 days (estimate).
 
-45.1 and 45.5 start in parallel. 45.4 waits for 44c to ship its
-workflows; until then the spec 44 flow shows as proposed.
+Order: the build starts after 44c ships `brainlearn` and `outcomescore`.
+The templates bind to that shape only. The `log_run` binding (45.8)
+lands after milestone 39c ends.
 
-- [ ] 45.1 Flow catalog and binding check (Requirement 1, Live flows come
-  from the real resources). 2.5-3 days.
-  - 45.1a Templates for `campaign`, `new_data`, `health_check`,
-    `status_columns`, `relearn`, `train_score`, `log_run` and `import`,
-    with plain step names.
-  - 45.1b `flows.Read(family)`: programs, family facts, the status
-    columns setting.
+The risk that would double it: 44c or 39c changes `ingest-workflow.ts`,
+`brain-schedule.ts` or `logs-workflow.ts` again after 45.1 binds them.
+Then the bindings, the two-way test and the dev proof run twice. A
+second risk: `GetExecutionHistory` without execution data drops the
+failure cause, and failed reasons need a second read path.
+
+45.1 and 45.5 start in parallel. 45.4 waits for 45.1.
+
+- [ ] 45.1 Templates and the binding check (Requirement 1, Live flows
+  come from the real resources; Requirement 7, One place for each
+  thing). 3.5-4.5 days.
+  - 45.1a The 11 templates in `services/internal/models/pipeline/flows.go`
+    as the design spells them out, with plain step names and hidden
+    states. Program schedules call `gap.ProgramScheduleName`.
+  - 45.1b `ReadFlows(family)`: programs, family facts, the status
+    columns setting. The loop 2 card readers feed the `health_check`
+    and `relearn` steps.
   - 45.1c `testdata/bindings.json` written by a Go test, and
-    `infra/test/flows.test.ts` against the synthesised stacks.
-- [ ] 45.2 Live state readers (Requirement 5, Live state). 3-4 days.
-  - 45.2a Read-only grants in `infra/lib/api-access.ts`.
+    `infra/test/flows.test.ts` against the synthesised stacks, checking
+    both ways.
+- [ ] 45.2 Live state readers and data reach (Requirement 5, Live state;
+  Requirement 9, Data stays inside its reach). 4-5 days.
+  - 45.2a Read-only grants in `infra/lib/api-access.ts`, with execution
+    ARNs, bus rules and the four Glue jobs. The MCP role gets none.
   - 45.2b Readers for Scheduler, EventBridge rules, Step Functions and
-    Glue job runs, with a 30-second cache.
-  - 45.2c A first state in the ingest, checks and monitor workflows that
-    writes the execution id on the dataset version record.
-  - 45.2d The running state, failed reason and next action in plain
-    words.
+    Glue job runs. Parallel calls, a 10-second cache,
+    `includeExecutionData: false`.
+  - 45.2c Execution ids without scans: the checks name in
+    `services/cmd/api/checks.go`; the execution name on import and log
+    run records; the `MarkReady` payload; one first state in the ingest
+    workflow.
+  - 45.2d The reach filter by dataset and 41c unit; the joined-dataset
+    rule; the `administer` check for engineer fields.
+  - 45.2e The approval step from `Run.status`, dry-run skips, the
+    running state, and the failure word map with its fallback.
+  - 45.2f On dev: one failed run read without execution data still
+    gives the cause; the Step Functions quotas read in Service Quotas.
 - [ ] 45.3 Cost per run and per month (Requirement 8, Cost and limits).
-  1-1.5 days.
-  - 45.3a `costs` on `Run`, read from the gate's run record.
-  - 45.3b Per month from 30 days of runs, or the labelled estimate.
-- [ ] 45.4 Proposed flows (Requirement 2, Proposed flows). 1.5-2 days.
-  - 45.4a Templates from open goal proposals and suggested actions, by
-    action kind.
-  - 45.4b `first_model` and `outcome_score` templates for spec 44,
-    proposed until 44c ships, then bound.
-- [ ] 45.5 Customer view (Requirements 3, 6 and 7). 2.5-3 days.
-  - 45.5a `GET /families/{id}/flows` in `api/openapi.yaml`, the handler
-    and the demo fixture `web/src/demo/flows.ts`.
-  - 45.5b `Flows.tsx`: rows, steps, state chips, polling, the live
-    region, the 390 px layout, reduced motion.
-  - 45.5c The Pipeline tab order, the menu count without double counts,
-    links to Actions, Proposals and What CEAP learned.
-- [ ] 45.6 Engineer view (Requirement 4, Engineer view). 1-1.5 days.
-  - 45.6a The toggle and its stored choice.
-  - 45.6b AWS Architecture Icons with the terms file; resource and state
-    names; console links.
+  1.5-2 days.
+  - 45.3a `costUsd` on `RunSummary`, from the gate's run record.
+  - 45.3b `DPUSeconds` cost for the health check, status columns and the
+    relearn without a 43b record, labelled "measured from the job run".
+  - 45.3c Per month from 30 days of runs, or the labelled estimate.
+- [ ] 45.4 Proposed flows (Requirement 2, Proposed flows). 2-2.5 days.
+  - 45.4a The kind map, the title-only fallback and the dedup by action
+    id.
+  - 45.4b At most 3 rows and "N more in Proposals and Actions".
+  - 45.4c The `data_request` life after Accept, and the switch to live
+    for the others.
+- [ ] 45.5 Customer view (Requirements 3, 6 and 7). 3-3.5 days.
+  - 45.5a `GET /families/{id}/flows` in `api/openapi.yaml` with
+    `x-ceap-right: read` and no MCP tool, the handler and the demo
+    fixture `web/src/demo/flows.ts` with placeholder ARNs.
+  - 45.5b `Flows.tsx`: rows, steps, state chips, `aria-hidden` arrows,
+    polling, the combined live region, the 390 px container query,
+    reduced motion.
+  - 45.5c The Pipeline tab order; the Model health section removed; the
+    menu count without double counts; links to Actions, Proposals and
+    What CEAP learned.
+- [ ] 45.6 Engineer view (Requirement 4, Engineer view). 1.5-2 days.
+  - 45.6a The toggle, shown only with engineer fields, and its stored
+    choice.
+  - 45.6b A build-time icon script that follows `docs/figures/build.py`:
+    download, SHA-256 check, cache outside the repo, plain glyph
+    fallback. No icon file in the repo.
+  - 45.6c Resource and state names; the console link built in the web
+    next to `buildTraceUrl`.
 - [ ] 45.7 Proof and docs. 1-1.5 days.
   - 45.7a On dev: Fin, and one shop family with a weekly campaign, one
     run that waits for approval and one failed run.
   - 45.7b `docs/06-gui-guide.md`, `docs/02-hld.md`,
-    `docs/12-real-data.md`; Playwright with axe at 1,200 px and 390 px.
+    `docs/12-real-data.md` with placeholder ARNs; Playwright with axe at
+    1,200 px and 390 px.
+- [ ] 45.8 The `log_run` binding, after 39c ends. 0.5 day.
+  - 45.8a Bind `log_run` to the final `logs-workflow.ts` states and
+    extend the two-way test.
 
 Human time not counted: the owner's look at the dev page, about 0.5 day
 with one fix round.

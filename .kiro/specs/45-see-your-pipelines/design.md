@@ -2,142 +2,271 @@
 
 ## Overview
 
-Verdict: option A, a flow catalog in the Go API that binds each plain
-step to real AWS resources and reads their live state. CEAP draws each
-flow from that answer in plain words. Option A wins because CEAP's state
-machines are shared by all datasets. A raw Step Functions drawing
-(option B) shows one generic machine, not "this dataset's Monday
-campaign". The console graph (option C) cannot be embedded.
+Verdict: option A. The Go package `services/internal/models/pipeline`
+gains flow templates that bind each plain step to real AWS resources
+and read their live state. No new package. The flows replace the
+"Model health" loop on the Pipeline tab, so one piece of work appears
+once.
 
-The catalog holds no copy of a flow. It holds the plain words and the
+Option A wins because CEAP's state machines are shared by all datasets.
+A raw Step Functions drawing (option B) shows one generic machine, not
+"this dataset's Monday campaign". The console graph (option C) cannot be
+embedded.
+
+The templates hold no copy of a flow. They hold the plain words and the
 names of the AWS states behind them. Each read checks those names
-against the live definition, and a unit test checks them against the
+against the live definition. A test checks them both ways against the
 CDK code (Requirement 1, Live flows come from the real resources).
+
+The build starts after 44c ships its `brainlearn` and `outcomescore`
+workflows, so the templates bind to the post-44c shape only. The
+`log_run` binding lands after milestone 39c ends.
 
 ## What CEAP has today
 
 ### Flows that run for a dataset
 
-| Flow (plain words) | Trigger today | Runs in | Code |
+| Flow (plain words) | Trigger | Runs in | Code |
 |---|---|---|---|
-| Weekly or daily campaign (program) | Scheduler `ceap-<stage>-program-<id>`, from the spec's `schedule` | state machine `ceap-<stage>-run`, execution name = run id | `services/internal/act/gap/schedule.go:33-56`, `services/internal/act/gap/sfn.go:33`, `infra/lib/run-workflow.ts:81,126-189` |
-| Campaign cadence | `daily 09:00` or `weekly(MON) 09:00` | (sets the schedule above) | `services/internal/understand/home/start.go:17` |
-| Hold back as control | spec `holdout`, 0.01 to 0.5 | chooser step of the run | `services/internal/act/program/spec.go:33`, `services/internal/act/program/rules.go:17-18` |
-| New data lands | rule `ceap-<stage>-upload` | state machine `ceap-<stage>-ingest`, then `ceap-<stage>-checks` | `infra/lib/ingest-workflow.ts:85,99-100`, `infra/lib/checks-workflow.ts:29-31` |
-| Health check on each new version | rule `ceap-<stage>-dataset-ready` | monitor gate machine, then rule `ceap-<stage>-model-checked` | `infra/lib/monitor-job.ts:57,76-96` |
-| Status columns on each version | after every ingest and program run | Glue job started by the API | `services/internal/platform/api/datahome_status.go:71,137-138` |
-| Monday relearn | rule `ceap-<stage>-brain-weekly`, Monday 03:00 UTC | API Lambda | `infra/lib/brain-schedule.ts:7-19` |
+| Campaign (program) | Scheduler `gap.ProgramScheduleName(stage, program)` | API claims the run; `ceap-<stage>-run` starts only after approval; execution name = run id | `services/internal/act/gap/live.go:30-80`, `schedule.go:34-56`, `sfn.go:33`, `infra/lib/run-workflow.ts:115-130` |
+| Hold back as control | spec `holdout`, 0.01 to 0.5 | `Choose` state of the run | `services/internal/act/program/spec.go:33`, `rules.go:17-18` |
+| New data lands | rule `ceap-<stage>-upload`; import API call; log run API call | `ceap-<stage>-ingest`, which runs `RunChecks` and `RunAnomaly` inline | `infra/lib/ingest-workflow.ts:85,99-118` |
+| Rechecks the API queues | API call, no name today | `ceap-<stage>-checks` | `services/cmd/api/checks.go:64` |
+| Health check on each new version | rule `ceap-<stage>-dataset-ready` | monitor gate (`ReadEvent`, `MarkReady`, `QuietTime`, `CheckCapsAndStart`), which starts the monitor Glue job from the API Lambda; then rule `ceap-<stage>-model-checked` runs the automatic rungs | `infra/lib/monitor-job.ts:45-96` |
+| Status columns | after every ingest and program run, when on | status Glue job via `Jobs.StartJob`, outside the 43b gate | `services/internal/platform/api/datahome_status.go:71-89,137` |
+| Monday relearn | rule `ceap-<stage>-brain-weekly`; after 44c it starts `ceap-<stage>-brainlearn` | brain Glue job | `infra/lib/brain-schedule.ts:7-19`; spec 44 design "brainlearn" (381-400) |
+| First model on settle | dataset settles (44c) | `ceap-<stage>-brainlearn`, `mode: first`, 0.50 USD cap | spec 44 design 582-583, 623-626 |
+| Score each version | each new version (44c) | `ceap-<stage>-outcomescore` | spec 44 design 692-694 |
 | Model train and daily score | Scheduler `ceap-<stage>-train-<program>` Monday 03:00, `ceap-<stage>-score-daily` 02:00 | train machine, API Lambda | `infra/lib/ml-schedules.ts:9-10,29-34` |
-| Log runs | API call | state machine of `logrunMachineName`, execution name starts with the dataset id | `services/internal/ingest/logrun/start.go:105` |
-| Imports | API call | import machine, execution name starts with the dataset id | `services/internal/ingest/source/imports.go:207` |
-| Planned by spec 44 | dataset settles; Accept; each version | `ceap-<stage>-brainlearn`, `ceap-<stage>-outcomescore` | `.kiro/specs/44-data-that-reads-right/design.md` "Capped first model on settle" |
+| Log runs | API call | `logrunMachineName`, name starts with the dataset id | `services/internal/ingest/logrun/start.go:106` |
+| Imports | API call | `importMachineName`, name starts with the dataset id | `services/internal/ingest/source/imports.go:208` |
+
+### What the tab shows today
+
+`web/src/pages/work/Pipeline.tsx:79-86` draws four things. The flows
+change two of them:
+
+| Section | Source | After 45 |
+|---|---|---|
+| How CEAP read your data (8 cards) | `pipeline.Read`, loop 1 | stays, second, in a Fold that opens when a card needs a person |
+| Model health (5 cards: Monitor, Shadow inference, Gap analysis, Remedy ladder, Gate) | `pipeline.Read`, loop 2 (`loop2.go`) | removed as a section; its cards become flow steps (see "Model health becomes two flows") |
+| What CEAP can do | `CapabilityTable` | stays, after the cold-start loop |
+| Where a model comes from | lineage strips | stays, last |
 
 ### What the API exposes, and what is missing
 
 | Need | Exposed today | Missing |
 |---|---|---|
-| Programs of a dataset | `GET /programs` (`api/openapi.yaml:1956`, `ProgramSummary` at 3891), spec YAML in `ProgramVersion` (5325) | nothing |
-| Schedule and next run | schedule text in the spec; `NextRun` in Go (`services/internal/act/program/schedule.go:32`) has no caller; the web has `nextRun` (`web/src/lib/schedule.ts:31`) | the live schedule state (enabled or not) from Scheduler |
-| Runs and their result | `GET /programs/{id}/runs` (2223), `Run` (5660) with status, error, counts | the step that runs now; cost per run; the console link |
-| Step cost | `StepCost` on a dataset version (5151); the run gate writes to `PROGRAM#/RUN#` (`infra/lib/run-workflow.ts:34,164`) | `costs` on `Run` |
-| Proposals | `GET /datasets/{id}/proposals` (1639), `ProposalAction` with kind and cadence (7050) | the steps a proposal would run |
-| Suggested actions | `GET /datasets/{id}/actions` (1415) | the steps an action would run |
+| Programs of a dataset | `GET /programs`, `ProgramSummary` (`api/openapi.yaml:3891`), spec in `ProgramVersion` (5325) | nothing |
+| Schedule and next run | spec text; `NextRun` in Go (`act/program/schedule.go:32`) has no caller | the live schedule state from Scheduler |
+| Runs and their result | `GET /programs/{id}/runs` (2223), `Run` (5660) | the running step; `costUsd` on `RunSummary` (3916) |
+| Step cost | `StepCost` (5151); the run gate writes `PROGRAM#/RUN#` (`run-workflow.ts:34,164`) | cost for flows outside the gate |
+| Proposals and actions | `GET /datasets/{id}/proposals` (1639), `GET /datasets/{id}/actions` (1415); both carry the action id and kind | the steps they would run |
 | AWS reads | the API role may only start machines and list train runs (`infra/lib/api-access.ts:144-145`) | read-only grants (see "AWS reads and grants") |
-| Rule and machine names | only in CDK | a list the API can read (the catalog) |
-
-The current Pipeline tab is `web/src/pages/work/Pipeline.tsx:72-89`. The
-menu count is `countSteps` in `web/src/pages/data/DataHomeLayout.tsx:48-51,66`.
 
 ## Designs compared
 
-| | A. Flow catalog bound to live resources (preferred) | B. Draw from Step Functions definitions | C. Embed the Step Functions console graph |
+| | A. Templates in `models/pipeline`, bound to live resources (preferred) | B. Draw from Step Functions definitions | C. Embed the Step Functions console graph |
 |---|---|---|---|
-| Pros | plain words per dataset; covers schedules, rules, Glue jobs and Lambda steps, not only state machines; proposed flows use the same templates; binding check stops drift | no catalog to keep; the drawing always matches the definition | no drawing code |
-| Cons | a catalog of about 10 templates to keep, guarded by a test; one new endpoint | shared machines draw the same graph for every dataset; state names such as `ByMode` are AWS words; misses Glue-only and Lambda-only flows; no proposed flows; needs a graph layout library | the console refuses to load in a frame and needs an AWS sign-in; no customer view; no proposed flows |
-| Effort (days) | 12.5-16.5 | 10-12 plus a word map per state, which becomes option A | 1 for links only; embedding is not possible |
+| Pros | plain words per dataset; covers schedules, rules, Glue jobs and Lambda steps; proposed flows use the same templates; two-way binding test stops drift; reuses the loop 2 card readers | no templates to keep; the drawing always matches the definition | no drawing code |
+| Cons | 11 templates to keep, guarded by a test; one new endpoint | shared machines draw the same graph for every dataset; state names such as `ByMode` are AWS words; misses Glue-only and Lambda-only flows; no proposed flows; needs a graph layout library | the console refuses to load in a frame and needs an AWS sign-in; no customer view; no proposed flows |
+| Effort (days) | 17-21.5 (estimate) | 11-13 plus a word map per state, which becomes option A | 1 for links only; embedding is not possible |
 | Cost | AWS read calls are free; about 0 USD a month | the same | 0 |
 
 Verdict: A. Option C becomes the console link in the engineer view
 (Requirement 4, Engineer view).
 
-## The flow catalog
+## The flow templates
 
-A new package `services/internal/models/flows` holds one template per
-flow kind: `campaign`, `new_data`, `health_check`, `status_columns`,
-`relearn`, `train_score`, `log_run`, `import`, `first_model` and
-`outcome_score` (the last two from spec 44).
+`services/internal/models/pipeline/flows.go` holds one template per
+kind. A template is Go data: a trigger, steps, and per step a plain name,
+a binding and an optional person act. `flows_read.go` holds `ReadFlows`.
+The existing `Read` keeps loop 1.
 
-A template is Go data:
+Binding kinds: `SFN{machine, states}`, `Glue{job}`, `Rule{name}`,
+`Schedule{name}`, `RunStatus{statuses}` (read from the run record, no
+AWS call) and `Lambda{name}`.
 
-```text
-Template{
-  Kind:    "campaign",
-  Trigger: Schedule{Name: "ceap-{stage}-program-{program}"},
-  Steps: [
-    {Name: "Find customers to ask",      Bind: SFN{"ceap-{stage}-run", ["ReadRun", "Gaps", "GapJob"]}},
-    {Name: "Hold back {holdout} as control", Bind: SFN{"ceap-{stage}-run", ["Choose"]}},
-    {Name: "Keep to the limits",         Bind: SFN{"ceap-{stage}-run", ["Arbitrate"]}},
-    {Name: "Send the ask",               Bind: SFN{"ceap-{stage}-run", ["Execute"]}, Person: "approve" },
-    {Name: "Record results",             Bind: SFN{"ceap-{stage}-run", ["Complete", "Partial", "RefreshHome"]}},
-  ],
-}
-```
+### Every template
 
-The state names come from `infra/lib/run-workflow.ts:104-261`. A step
-with `Person` turns amber when the run waits for that act. For a
-campaign that is the run status `awaiting_approval` (`api/openapi.yaml`,
-`Run.status`).
+All machine, rule and job names use the CDK name helpers or
+`ceap-<stage>-` plus the name shown. State names are from the files
+cited above. The binding test owns the exact spelling.
 
-`flows.Read(family)` builds the flow list:
+**`campaign`**. Trigger: `Schedule{gap.ProgramScheduleName}`.
 
-1. Programs of the family give `campaign` flows, with the schedule and
-   holdout from the spec.
-2. Family facts give `new_data`, `health_check` and `relearn`.
-   `status_columns` is live when its setting is on.
-3. Open goal proposals and suggested actions that are not turned on give
-   proposed flows. The action kind picks the template.
-4. Each live flow reads its trigger, definition and last 10 runs (see
-   "AWS reads and grants").
+| Step | Binding | Person |
+|---|---|---|
+| Approve the run | `RunStatus{awaiting_approval}` | approve, link to the program's run |
+| Find customers to ask | `SFN{run, ReadRun, Gaps, GapJob}` | |
+| Hold back {holdout} as control | `SFN{run, Choose}` | |
+| Keep to the limits | `SFN{run, Arbitrate}`; dry run: skipped | |
+| Send the ask | `SFN{run, Execute, ExecuteBatch, AnyBatchFailed}`; dry run: skipped | |
+| Record results | `SFN{run, Complete, Partial, EmitCompleted, EmitPartial, RefreshHome}` | |
+
+A live run that is not approved stops in the API before any execution
+exists (`live.go:40-48`). Step 1 reads `Run.status`. Steps 2 to 6 show
+"Not started" until `ApproveRun` starts the workflow (`live.go:55-80`).
+In a dry run `ByMode` jumps to `Complete` (`run-workflow.ts:121-124`),
+so steps 4 and 5 show "Skipped in a dry run". Hidden: `ByMode`,
+`UnknownMode`, `BatchFailed`, `Done`, the fail states.
+
+**`new_data`**. Triggers: `Rule{upload}` "When you upload a file",
+"When an import runs", "When a log run lands". One flow, three
+trigger lines.
+
+| Step | Binding |
+|---|---|
+| Read the new file | `SFN{ingest, ReadOwnerUnit, PickInput, ParseUpload, ParseImport, ParseLogs, SizeInput, CheckCeiling}` |
+| Load the new version | `SFN{ingest, RunIngest, ProposeSchema, KeepSnapshots}` |
+| Profile the columns | `SFN{ingest, RunProfile}` |
+| Check the data | `SFN{ingest, RunChecks, RunAnomaly}` |
+| Find questions to ask | `SFN{ingest, MineQuestions}` |
+| Mark it ready | `SFN{ingest, MarkReady, SendDatasetReady, RefreshHome}` |
+| Score each version | `SFN{outcomescore, ...}` (from 44c) |
+
+Each 43b gate state before a job (`Ingest`, `Profile`) binds to the
+same step as its job. Hidden: `RefuseCeiling`, `OverCeiling`,
+`NotPending`, `RecordSchemaFailure`, `IngestFailed`, `Ready`, the
+status marks.
+
+**`recheck`**. Trigger: "When you press Check again" (API call).
+Steps: "Check the data" `SFN{checks, ...}`. Shown only when a checks
+execution of the dataset exists in the last 30 days.
+
+**`health_check`** ("Check models on each new version"). Trigger:
+`Rule{dataset-ready}`.
+
+| Step | Binding | Text and counts from |
+|---|---|---|
+| Wait for the data to settle | `SFN{monitor gate, ReadEvent, MarkReady, QuietTime}` | |
+| Check drift per model | `SFN{monitor gate, CheckCapsAndStart}`, `Glue{monitor job}` | `loop2.go` `monitor` |
+| Score with a challenger | `Glue{monitor job}` | `loop2.go` `shadow` |
+| Find where the error comes from | `Glue{monitor job}` | `loop2.go` `gaps` |
+| Run the automatic repairs | `Rule{model-checked}`, `Lambda{api}` | `loop2.go` `remedy`, waiting rungs |
+
+**`relearn`** ("Every Monday: relearn"). Trigger: `Rule{brain-weekly}`.
+Steps: "Learn from new results" `SFN{brainlearn, ...}`, `Glue{brain
+job}`; "Compare with the champion bar", text and counts from `loop2.go`
+`gate`. A Learn press shows as a second trigger line, "When you press
+Learn".
+
+**`first_model`** (44c). Trigger: "When the data settles". Steps: "Find
+a label", "Learn a first model (at most 0.50 USD)", "Accept it in What
+CEAP learned" (person: accept). Binding: `SFN{brainlearn}` in
+`mode: first`.
+
+**`status_columns`**. Trigger: "After each new version and each campaign
+run". Steps: "Write quality flag, segment, next step" `Glue{status
+job}`; "Update the summary" (`RefreshHome`). Live when the setting is
+on. Proposed when it is off. Never both.
+
+**`train_score`**. Triggers: `Schedule{train-<program>}`,
+`Schedule{score-daily}`. Steps: "Train the program's model", "Score new
+customers".
+
+**`log_run`**. Trigger: API call. Steps: "Copy the log files", "Read
+the log lines", then the `new_data` steps. Bound after 39c ends; until
+then the flow shows its title and "Being rebuilt" with no steps.
+
+**`import`**. Trigger: API call. Steps: "Copy from the source", then the
+`new_data` steps.
+
+**`data_request`** (proposed or one-time). Steps: "Ask the data owner",
+"Wait for the answer" (person: data owner), "Load the new version".
+After Accept it is a live one-time flow. When the new version lands it
+shows "Done" and the work goes on in `new_data`.
+
+**`install_app`** (proposed). Steps: "Install the app", then the app's
+first program as a `campaign` flow once it exists.
+
+### Model health becomes two flows
+
+The 5 loop 2 cards move into `health_check` (Monitor, Shadow inference,
+Gap analysis, Remedy ladder) and `relearn` (Gate). Their reader
+functions in `loop2.go` stay and feed the steps' text, counts and links.
+`Pipeline.Production` is dropped from the response once the web reads
+flows. The step table in `steps.go` keeps its loop 2 rows, because the
+step names and doc links come from there.
+
+### `ReadFlows(family)`
+
+1. Programs of the family give `campaign` and `train_score` flows, with
+   the schedule and holdout from the spec.
+2. Family facts give `new_data`, `health_check`, `relearn`,
+   `first_model` and, when on, `status_columns`.
+3. Open proposal actions and suggested actions give proposed flows.
+   They are keyed by action id, so a pair draws once. The kind map:
+
+   | Action kind (`home/actions.go:24-27`, `predict.go:15`) | Template |
+   |---|---|
+   | `campaign` | `campaign` |
+   | `status_columns` | `status_columns` |
+   | `data_request` | `data_request` |
+   | `program` | `install_app` |
+   | `check`, any other | title only, no steps |
+
+   The response keeps the first 3 by proposal rank and adds
+   `moreProposed: N`.
+4. Each live flow reads its trigger, definition and last 10 runs in
+   parallel (see "AWS reads and grants").
 
 ### Binding check
 
-Each read calls `DescribeStateMachine` once per machine (cached 30
-seconds) and checks that every bound state name exists. A missing name
-sets `drift: true` on the flow and logs the name.
+Each read calls `DescribeStateMachine` once per machine (cached 10
+seconds). A bound name that the definition lacks sets `drift: true` and
+logs the name.
 
-Two tests stop drift before deploy. A Go test writes the catalog's
-bindings to `services/internal/models/flows/testdata/bindings.json` and
-fails when the file is stale. A Jest test in `infra/test/flows.test.ts`
-synthesises the stacks with `Template.fromStack`, as the other infra
-tests do, and fails when a bound state, rule or schedule name is
-missing. An infra change that renames a state fails in the same commit.
+Two tests stop drift before deploy:
+
+- A Go test writes every binding and hidden state to
+  `services/internal/models/pipeline/testdata/bindings.json`. It fails
+  when the file is stale.
+- `infra/test/flows.test.ts` synthesises the stacks with
+  `Template.fromStack`. It fails when a bound state, rule or job name is
+  missing. It also fails when a bound machine has a state that is
+  neither bound nor hidden, so a new gate or approval state cannot go
+  undrawn.
+
+Program schedules are made at run time, not in CDK. The Go test checks
+that the template calls `gap.ProgramScheduleName`.
 
 ## API
 
-One new read-only operation, `GET /families/{id}/flows`, returns
-`Flows`. It goes through the 41b1 guard like every other operation, and
-shows only datasets in the caller's reach.
+One new read-only operation, `GET /families/{id}/flows`, returns `Flows`:
+
+```yaml
+/families/{id}/flows:
+  get:
+    operationId: getFlows
+    x-ceap-right: read
+    x-ceap-object: family:path.id
+```
+
+It has no `x-mcp-tool`, so the MCP server does not list it. The 41b1
+guard checks it like `/families/{id}/pipeline` (`api/openapi.yaml:937-945`).
 
 ```json
 {
   "id": "fin_account",
+  "moreProposed": 0,
   "flows": [
     {
       "id": "campaign:review-weekly",
       "kind": "campaign",
       "state": "live",
       "title": "Weekly review campaign",
-      "trigger": { "words": "Every Monday 09:00 UTC", "enabled": true },
+      "triggers": [{ "words": "Every Monday 09:00 UTC", "enabled": true }],
       "lastRun": { "runId": "01JF...", "at": "2026-12-15T09:00:04Z", "result": "succeeded", "words": "Sent 412 asks, held back 46" },
       "nextRun": "2026-12-22T09:00:00Z",
-      "cost": { "perRunUsd": 0.04, "perMonthUsd": 0.17, "estimate": false },
+      "cost": { "perRunUsd": 0.04, "perMonthUsd": 0.17, "source": "gate", "estimate": false },
       "drift": false,
       "steps": [
         {
           "name": "Hold back 10% as control",
           "state": "done",
           "needs": null,
-          "engineer": { "service": "stepfunctions", "resource": "ceap-dev-run", "states": ["Choose"], "consoleUrl": "https://..." }
+          "engineer": { "service": "stepfunctions", "resource": "ceap-dev-run", "states": ["Choose"], "execution": "arn:aws:states:REGION:ACCOUNT:execution:ceap-dev-run:01JF..." }
         }
       ]
     }
@@ -145,79 +274,134 @@ shows only datasets in the caller's reach.
 }
 ```
 
-Values in the example are invented. Step `state` is one of `done`,
-`running`, `failed`, `waiting_for_you`, `not_run`. A failed step adds
-`reason` and `next` in plain words. A proposed flow has
-`"state": "proposed"`, `decision` ("Accept in Proposals") and a link.
+Values are invented and the ARN is a placeholder. Step `state` is one
+of `done`, `running`, `failed`, `waiting_for_you`, `not_started`,
+`skipped`. A failed step adds `reason` and `next` in plain words. A
+proposed flow has `"state": "proposed"`, `decision` ("Accept in
+Proposals") and a link. `cost.source` is `gate`, `job_run` or
+`estimate`.
 
-`Run` gains `costs` (a list of `StepCost`), read from the gate's run
-record.
+`engineer` is present only when the caller holds `administer` on the
+dataset's owning unit. The handler checks it on the server.
+
+`RunSummary` gains `costUsd`, the sum of the run's step costs, so one
+list call gives 30 days of cost.
+
+## Data reach
+
+All CEAP machines are shared by every unit and dataset. `infra/lib`
+sets `includeExecutionData: true` 7 times on machine logs.
+
+- `GetExecutionHistory` runs with `includeExecutionData: false`. The
+  failure `error` and `cause` still come back in that mode. Task 45.2
+  proves this on dev.
+- The handler keeps only executions of the requested dataset, matched
+  by execution name or by the id on the version record. It then keeps
+  only those whose unit (41c, `UNIT_ARG` on the run) the caller reaches.
+  This happens before any field goes into the response.
+- A program's `joins` (`ProgramSummary`, openapi 3891-3905) can name a
+  dataset in another unit. Its name shows only when the caller can read
+  it. Otherwise the step says "a joined dataset".
+- The MCP role (`buildMcpStatements` in `api-access.ts`) gets none of
+  the new reads.
 
 ## AWS reads and grants
 
-The API role gains read-only actions, scoped to the stage prefix
-`ceap-<stage>-*`:
+The API role gains read-only actions, scoped to `ceap-<stage>-*`:
 
 | Service | Actions | Resource |
 |---|---|---|
-| Step Functions | `DescribeStateMachine`, `ListExecutions`, `DescribeExecution`, `GetExecutionHistory` | stage state machines and their executions |
+| Step Functions | `DescribeStateMachine`, `ListExecutions` | `stateMachine:ceap-<stage>-*` |
+| Step Functions | `DescribeExecution`, `GetExecutionHistory` | `execution:ceap-<stage>-*:*` |
 | EventBridge Scheduler | `GetSchedule` | `schedule/default/ceap-<stage>-*` |
-| EventBridge | `DescribeRule` | stage rules on the default bus and the CEAP bus |
-| Glue | `GetJobRuns` | the status columns job |
+| EventBridge | `DescribeRule` | `rule/ceap-<stage>-*` and `rule/<ceap bus>/ceap-<stage>-*` |
+| Glue | `GetJobRuns` | the status, monitor, brain and score jobs |
 
 The grants go in `infra/lib/api-access.ts`, near line 144.
 
-Finding a dataset's executions:
+Finding a dataset's executions, with no scans:
 
-- campaign runs: the run id from `/programs/{id}/runs` is the execution
-  name (`services/internal/act/gap/sfn.go:33`);
-- imports and log runs: list executions and keep names that start with
-  the dataset id (`imports.go:207`, `logrun/start.go:105`);
-- ingest, checks and health check: their executions do not carry the
-  dataset id in the name. 45.2 records the execution ARN on the dataset
-  version when each machine starts (see "Things to check").
+- campaign runs: the run id is the execution name (`sfn.go:33`);
+- imports and log runs: their records store the execution name at start
+  (`imports.go:208`, `logrun/start.go:106`), then one `DescribeExecution`;
+- checks: `checks.go:64` sets `Name` to `<id>-<version>-<unix>`, as
+  imports do;
+- monitor gate: `MarkReady` already calls the API Lambda
+  (`monitor-job.ts:52`). Its payload adds `$states.context.Execution.Id`,
+  and the API writes it on the version record. No new state;
+- ingest: the upload rule starts it, so CEAP does not pick its name. A
+  first state writes `$states.context.Execution.Id` on the version
+  record. This is the only workflow change.
 
 Live state comes from `GetExecutionHistory` with `reverseOrder` and a
 page of 50 events. The newest `StateEntered` without a matching
-`StateExited` is the running state. A `TaskFailed` or `ExecutionFailed`
-gives the cause, which the existing run error words map to plain text
-(`RunError`, `api/openapi.yaml:5950`).
+`StateExited` is the running state. `TaskFailed` or `ExecutionFailed`
+gives the error code.
+
+Calls per read: about 20 for a family with 10 flows. They run in
+parallel with a limit of 8. The cache is 10 seconds, so a 15-second
+poll gets a fresh answer. The Step Functions quotas for this account are
+not checked. Task 45.2 reads them in Service Quotas before the page
+polls.
+
+## Failure words
+
+`CAUSE_MESSAGE` (`run-workflow.ts:36-40`) passes raw Glue and Lambda
+messages through, for example `Glue.ConcurrentRunsExceededException`.
+A Go map turns error codes into plain words and a next action:
+
+| Error code | Words | Next |
+|---|---|---|
+| `Glue.ConcurrentRunsExceededException` | Another job of this kind was running. | CEAP tries again on the next run. |
+| gate over limit (43b) | Over the {limit} USD monthly limit. | Raise the limit in Settings or wait until {date}. |
+| `States.Timeout` | The step took too long. | Open the run and press Retry. |
+| `RunError` codes (`api/openapi.yaml:5950`) | the existing run words | the existing next action |
+| any other | This step failed. | Ask an engineer to open the engineer view. |
 
 ## Cost
 
-Per run: the sum of `actualUsd` of the run's step costs, or of
-`estimateUsd` while it runs. Lambda-only flows (relearn trigger, status
-columns start) show their Glue or Athena cost, which the 43b gate
-already records.
-
-Per month: the sum of the last 30 days of runs. With fewer than 2 runs,
-the expected runs per month (from the schedule) times the estimate,
-labelled "estimate".
+- Gated flows (campaign, ingest, first model, score): the sum of the
+  run's 43b `actualUsd`, or `estimateUsd` while it runs. Source `gate`.
+- Flows outside the gate (health check, status columns, and the relearn
+  until its brainlearn run carries a 43b record): `DPUSeconds` from Glue
+  `GetJobRuns`, divided by 3,600, times `org.USDPerDPUHour` (0.44,
+  `services/internal/platform/org/limits.go:15`). Source `job_run`,
+  labelled "measured from the job run". The 43b record replaces it when
+  one exists.
+- Per month: the sum of the last 30 days of runs. With fewer than 2
+  runs, the expected runs per month (from the schedule) times the
+  estimate, labelled "estimate".
 
 ## Web
 
 ### Pipeline tab
 
-The tab title becomes "Pipeline". The order on the page:
+The order on the page:
 
 1. **Flows CEAP runs.** One row per live flow, newest activity first.
-2. **Proposed flows.** Dashed rows with the label "Proposed".
-3. **How CEAP read your data.** The 40a cards, as today, in a Fold that
+2. **Proposed flows.** At most 3 dashed rows labelled "Proposed", then
+   "N more in Proposals and Actions" when there are more.
+3. **How CEAP read your data.** The cold-start cards, in a Fold that
    opens when any card needs a person.
+4. **What CEAP can do** and the lineage strips, as today.
 
 The view toggle sits in the page header: a two-button group with
-`aria-pressed`. It stores `ceap.pipelineView` in local storage.
+`aria-pressed`. It shows only when the response holds engineer fields.
+It stores `ceap.pipelineView` in local storage.
 
 ### A flow row
 
 Each flow is a `<section>` with an `<h2>` title and an `<ol>` of steps.
-CSS grid draws steps left to right with CSS arrows between them. At
-`max-width: 390px` the grid becomes one column and the arrows point
-down. No graph library and no canvas.
+CSS grid draws steps left to right with CSS arrows (`aria-hidden`)
+between them. A container query at an inline size of 390 px or less
+turns the grid into one column with arrows pointing down. It uses the
+flow area's width, because the data-home menu takes width at that size.
+No graph library and no canvas.
 
-The row header shows the trigger, last run, next run and cost. Each
+The row header shows the triggers, last run, next run and cost. Each
 step card shows its name, its state chip (text and shape: check, ring,
-cross, clock, dash) and, when it needs a person, one line and one link.
+cross, clock, dash, slash for skipped) and, when it needs a person, one
+line and one link.
 
 - Running: blue edge; a slow pulse only under
   `prefers-reduced-motion: no-preference`.
@@ -225,39 +409,52 @@ cross, clock, dash) and, when it needs a person, one line and one link.
 - Waiting for you: amber edge and "Waiting for you".
 - Proposed: dashed border on the whole row.
 
-A polite live region announces a change once, for example "Weekly review
-campaign: Send the ask is running". The page polls every 15 seconds
+A polite live region announces changes once per poll in one sentence,
+for example "Weekly review campaign: Send the ask is running. When new
+data lands: Check the data failed." The page polls every 15 seconds
 while any flow runs (Requirement 5, Live state).
 
 ### Engineer view
 
 The same cards show the AWS service icon, the resource name, the state
-names and an "Open in AWS console" link per run. The icons are the
-official AWS Architecture Icons SVGs, copied into `web/src/ui/aws-icons/`
-with the AWS terms file. The customer view loads none of them.
+names and an "Open in AWS console" link per run. The web builds the link
+from the execution ARN with a helper next to `buildTraceUrl`
+(`web/src/config.ts:19-23`). The server sends no console URL.
+
+The icons follow `docs/figures/build.py:1-19`. A build script downloads
+the AWS Architecture Icons package, checks its SHA-256, caches it outside
+the repo and writes the 7 SVGs into the web build output. No icon file is
+committed. When the cache is empty and the download fails, each step
+shows a plain glyph and the service name. The customer view loads no
+icons.
 
 ### Fin mockup (customer view, 1,200 px)
 
 ```text
 Pipeline                                        [Customer view | Engineer view]
 
-When new data lands · last 2026-12-16 14:02, done · 0.21 USD a run
- [Load the new version ✓] → [Check the data ✓] → [Write status columns: not on] → [Check models ✓]
+When you upload a file, an import runs, or a log run lands · last 2026-12-16 14:02, done · 0.21 USD a run
+ [Read the new file ✓] → [Load the new version ✓] → [Profile the columns ✓] → [Check the data ✓] → [Find questions to ask ✓] → [Mark it ready ✓]
 
-Every Monday 03:00 UTC · next 2026-12-21 · last result: kept the model
- [Learn from new results ✓] → [Compare with the current model ✓]
+Check models on each new version · last 2026-12-16 14:20, done · 0.03 USD a run, measured from the job run
+ [Wait for the data to settle ✓] → [Check drift per model ✓] → [Score with a challenger ✓] → [Find where the error comes from –] → [Run the automatic repairs ✓]
+
+Every Monday 03:00 UTC: relearn · next 2026-12-21 · last result: kept the model
+ [Learn from new results ✓] → [Compare with the champion bar ✓]
 
 PROPOSED · Fill the empty columns · waits for you: Accept in Proposals
- ┆[Ask the data owner] → [Wait for the answer] → [Load the new version] → [Check the data]┆
+ ┆[Ask the data owner] → [Wait for the answer] → [Load the new version]┆
 
 PROPOSED · Write status columns on every record · Turn on in Actions
- ┆[Each new version] → [Write quality flag, segment, next step] → [Update the summary]┆
+ ┆[Write quality flag, segment, next step] → [Update the summary]┆
 
 ▸ How CEAP read your data (8 steps, 1 needs you)
 ```
 
-The Fin family has no program today, so it has no campaign row. Values
-are invented.
+The Fin family has no program today, so it has no campaign row. Status
+columns are off, so they show only as proposed. "Fill the empty
+columns" and the suggested action "Ask the source owner to fill 3 row
+columns" share one action id, so they draw once. Values are invented.
 
 ## Relation to other pages
 
@@ -265,50 +462,63 @@ are invented.
 |---|---|---|
 | Actions | Turn on and Start buttons, cadence choice | the flow an action starts, with a link "Turn on in Actions" |
 | Proposals | the proposal text, evidence, Accept and Reject | the steps a proposal would run, with a link "Accept in Proposals" |
-| What CEAP learned | model metrics, model card, drift numbers | "Relearn" and "Check models" steps with a result in words and a link |
-| Program page | spec, runs list, readout | the program's flow and last result, with a link to the run |
+| What CEAP learned | model metrics, model card, drift numbers | "Learn from new results" and "Compare with the champion bar" with a result in words and a link |
+| Models, health, gaps and Remedies pages (40b, 40c) | per-model detail | the health check flow's steps, linking there |
+| Program page | spec, runs list, readout, Approve | the program's flow and last result, with a link to the run |
 
-The menu count adds waiting flow steps to `countSteps`. A flow step and
-a 40a card that point at the same proposal count once, keyed by the
-link target.
+The menu count adds waiting flow steps to `countSteps`
+(`web/src/pages/data/DataHomeLayout.tsx:48-51,66`). A flow step and a
+cold-start card that point at the same link target count once.
 
 ## Things to check
 
-- Ingest, checks and monitor executions start from EventBridge rules,
-  so CEAP does not choose their names. 45.2 adds a first state that
-  writes `$$.Execution.Id` to the dataset version record. That touches
-  `infra/lib/ingest-workflow.ts`, `checks-workflow.ts` and
-  `monitor-job.ts`, which other milestones also edit.
-- Step Functions API quotas for `GetExecutionHistory` and
-  `ListExecutions` are not checked for this account. The 30-second
-  cache and one call per flow keep a family with 10 flows to about 20
-  calls a read.
-- The AWS Architecture Icons terms allow use in diagrams. Check that a
-  public repo may hold the SVG files.
+- The ingest first state touches `infra/lib/ingest-workflow.ts`, which
+  44c also edits (settle and mining). The 45 build starts after 44c, so
+  the edit goes on top of the 44c shape.
+- `GetExecutionHistory` with `includeExecutionData: false` must still
+  return the failure `cause`. 45.2 proves it on one failed dev run.
+- The Step Functions quotas for `GetExecutionHistory` and
+  `ListExecutions` are not checked for this account. 45.2 reads them.
 - The holdout chooser is per gap. Confirm that "Hold back 10%" reads
   right when eligibility excludes rows first.
 
 ## Testing
 
-- Go: each template against fake AWS clients (running, failed, waiting,
-  disabled schedule, missing state name); the binding check against the
-  synthesised CDK fixture; cost per month with 0, 1 and 30 runs.
-- Web: Vitest for each state, the toggle and the menu count; Playwright
-  at 1,200 px and 390 px with axe; reduced motion.
-- Dev proof: Fin and one shop family with a weekly campaign, recorded in
-  `docs/12-real-data.md`.
+- Go: each template against fake AWS clients (awaiting approval, dry
+  run, running, failed, waiting, disabled schedule, missing state name);
+  the kind map, the dedup by action id and the 3-row limit; the
+  engineer fields with and without `administer`; executions of another
+  unit and another dataset dropped; cost from the gate, from
+  `DPUSeconds` and the estimate with 0, 1 and 30 runs; the failure word
+  map and its fallback.
+- Infra: `flows.test.ts`, both directions; the grants; the MCP role has
+  no new read.
+- Web: Vitest for each state, the toggle shown only with engineer
+  fields, the menu count, the combined live region; Playwright at
+  1,200 px and 390 px with axe; reduced motion.
+- Dev proof: Fin and one shop family with a weekly campaign, one run
+  that waits for approval and one failed run, recorded in
+  `docs/12-real-data.md` with placeholder ARNs.
 
 ## Files
 
-- `services/internal/models/flows/` (new): templates, read, binding check
-- `services/internal/platform/api/flows.go` (new): handler
-- `api/openapi.yaml`: `/families/{id}/flows`, `Flows`, `Run.costs`
+- `services/internal/models/pipeline/flows.go`, `flows_read.go`,
+  `flows_words.go`, `testdata/bindings.json` (new files in the existing
+  package)
+- `services/internal/models/pipeline/read.go`: drop `Production` once the
+  web reads flows
+- `services/internal/platform/api/flows.go` (new): handler, reach filter,
+  `administer` check
+- `services/cmd/api/checks.go`: execution name
+- `services/internal/ingest/source/imports.go`,
+  `services/internal/ingest/logrun/start.go`: store the execution name
+- `api/openapi.yaml`: `/families/{id}/flows`, `Flows`, `RunSummary.costUsd`
 - `infra/lib/api-access.ts`: read grants
-- `infra/test/flows.test.ts` (new): binding check against the synthesised stacks
-- `infra/lib/ingest-workflow.ts`, `checks-workflow.ts`, `monitor-job.ts`:
-  execution id on the version record
+- `infra/lib/ingest-workflow.ts`: first state writes the execution id
+- `infra/lib/monitor-job.ts`: `MarkReady` payload adds the execution id
+- `infra/test/flows.test.ts` (new): two-way binding check
 - `web/src/pages/work/Pipeline.tsx`, `web/src/pages/work/Flows.tsx`
-  (new), `web/src/pages/work/queries.ts`,
-  `web/src/pages/data/DataHomeLayout.tsx`, `web/src/ui/aws-icons/`
-  (new), `web/src/demo/flows.ts` (new)
-- `docs/06-gui-guide.md`, `docs/02-hld.md`
+  (new), `web/src/pages/work/queries.ts`, `web/src/config.ts`,
+  `web/src/pages/data/DataHomeLayout.tsx`, `web/src/demo/flows.ts` (new,
+  placeholder ARNs), `web/scripts/aws-icons.mjs` (new, build time)
+- `docs/06-gui-guide.md`, `docs/02-hld.md`, `docs/12-real-data.md`
