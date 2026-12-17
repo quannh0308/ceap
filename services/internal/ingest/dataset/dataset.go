@@ -139,6 +139,7 @@ type ColumnProfile struct {
 	TopValues     []TopValue
 	Masked        bool
 	Charts        *Charts
+	EstimateNote  string
 }
 
 type Charts struct {

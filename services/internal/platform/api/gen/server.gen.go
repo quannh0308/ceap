@@ -1998,6 +1998,9 @@ type ClaimCheck struct {
 type ColumnProfile struct {
 	DistinctCount int64 `json:"distinctCount"`
 
+	// EstimateNote Set on a big version, whose top values and charts are estimates from the sample; it names the sample size and the error
+	EstimateNote *string `json:"estimateNote,omitempty"`
+
 	// Histogram For number columns, 20 buckets between the 1st and 99th percentile
 	Histogram *Histogram `json:"histogram"`
 

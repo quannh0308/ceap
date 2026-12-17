@@ -5035,6 +5035,9 @@ components:
         mean:
           type: [number, "null"]
           format: double
+        estimateNote:
+          type: string
+          description: Set on a big version, whose top values and charts are estimates from the sample; it names the sample size and the error
         topValues:
           type: [array, "null"]
           items:

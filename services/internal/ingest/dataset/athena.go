@@ -17,7 +17,7 @@ import (
 
 const profileQuery = `SELECT column_name, data_type, row_count, null_count, non_null_count, distinct_count,
   min_value, max_value, mean, json_format(CAST(top_values AS JSON)) AS top_values,
-  histogram, rows_per_day
+  histogram, rows_per_day, estimate_note
 FROM "%s"."ceap"."profiles"
 WHERE dataset_id = ? AND dataset_version = ?
 ORDER BY ordinal`
@@ -25,7 +25,7 @@ ORDER BY ordinal`
 const (
 	pollInterval = 250 * time.Millisecond
 	maxPolls     = 100
-	profileWidth = 12
+	profileWidth = 13
 	profileTTL   = 10 * time.Minute
 )
 
@@ -146,7 +146,7 @@ func parseProfileRow(row types.Row) (ColumnProfile, error) {
 	column := ColumnProfile{
 		Name: aws.ToString(cell(0)), Type: aws.ToString(cell(1)),
 		RowCount: counts[0], NullCount: counts[1], NonNullCount: counts[2], DistinctCount: counts[3],
-		Min: cell(6), Max: cell(7), Mean: mean, TopValues: values,
+		Min: cell(6), Max: cell(7), Mean: mean, TopValues: values, EstimateNote: aws.ToString(cell(12)),
 	}
 	if err := parseCharts(&column, cell(10), cell(11)); err != nil {
 		return ColumnProfile{}, err

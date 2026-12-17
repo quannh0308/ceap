@@ -73,7 +73,7 @@ func convertColumns(columns []dataset.ColumnProfile) []gen.ColumnProfile {
 		out[i] = gen.ColumnProfile{
 			Name: c.Name, Type: c.Type, RowCount: c.RowCount, NullCount: c.NullCount,
 			NonNullCount: c.NonNullCount, DistinctCount: c.DistinctCount,
-			Min: c.Min, Max: c.Max, Mean: c.Mean, Masked: c.Masked,
+			Min: c.Min, Max: c.Max, Mean: c.Mean, Masked: c.Masked, EstimateNote: optionalText(c.EstimateNote),
 		}
 		if !c.Masked {
 			top := make([]gen.TopValue, len(c.TopValues))

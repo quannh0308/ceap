@@ -158,6 +158,11 @@ function ColumnList({ edit, dataset, columns, names, draft, onChange, meanings }
   return <DataTable caption="Columns" columns={buildColumns(draft, profile, onChange, { personal: dataset.schema.personal ?? [], packMeanings: meanings })} rows={names} rowKey={(c) => c} />;
 }
 
+export function SampleNote({ columns }: { columns: ColumnProfile[] }) {
+  const note = columns.find((c) => c.estimateNote)?.estimateNote;
+  return note ? <p className="muted">{note}</p> : null;
+}
+
 export function DatasetColumns({ dataset, columns }: { dataset: Dataset; columns: ColumnProfile[] }) {
   const confirmed = dataset.schema.status === 'CONFIRMED';
   const [editing, setEditing] = useState(!confirmed);
@@ -171,6 +176,7 @@ export function DatasetColumns({ dataset, columns }: { dataset: Dataset; columns
       {confirmed && !editing && <ConfirmedBanner at={dataset.schema.confirmedAt} onEdit={() => setEditing(true)} />}
       {showEdit && <Banner tone="warning" icon="info">{describeSource(dataset.schema.source)} Check the roles, fix anything wrong, then confirm.</Banner>}
       <GrantNote hidden={dataset.personalHidden} />
+      <SampleNote columns={columns} />
       <ColumnList edit={showEdit} dataset={dataset} columns={columns} names={names} draft={draft} onChange={setDraft} meanings={packMeanings} />
       {showEdit && <ConfirmBar busy={confirm.isPending} error={confirm.error} onConfirm={() => confirm.mutate(draft)} />}
     </Card>

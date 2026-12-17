@@ -3068,6 +3068,8 @@ export interface components {
             max: string | null;
             /** Format: double */
             mean: number | null;
+            /** @description Set on a big version, whose top values and charts are estimates from the sample; it names the sample size and the error */
+            estimateNote?: string;
             topValues: components["schemas"]["TopValue"][] | null;
             /** @description True for a PII column; min, max, mean, topValues and histogram are then null */
             masked: boolean;

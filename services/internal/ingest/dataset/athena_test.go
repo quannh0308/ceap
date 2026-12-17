@@ -58,7 +58,7 @@ func textRow(values ...*string) types.Row {
 func profileRow(name, top string, mean *string, charts ...*string) types.Row {
 	row := textRow(aws.String(name), aws.String("string"), aws.String("3000"), aws.String("61"),
 		aws.String("2939"), aws.String("412"), aws.String("A"), aws.String("Z"), mean, aws.String(top))
-	for len(charts) < 2 {
+	for len(charts) < 3 {
 		charts = append(charts, nil)
 	}
 	return textRow(append(rowValues(row), charts...)...)
@@ -76,7 +76,7 @@ func twoPages() []*athena.GetQueryResultsOutput {
 	header := textRow(aws.String("column_name"))
 	return []*athena.GetQueryResultsOutput{
 		{ResultSet: &types.ResultSet{Rows: []types.Row{header, profileRow("description", `[{"value":"WHITE","count":38}]`, nil, nil, aws.String(`[{"day":"2010-12-01","count":7}]`))}}, NextToken: aws.String("t")},
-		{ResultSet: &types.ResultSet{Rows: []types.Row{profileRow("price", "", aws.String("3.5"), aws.String(`{"low":1,"high":9,"counts":[4,5],"below":1,"above":2,"empty":0}`))}}},
+		{ResultSet: &types.ResultSet{Rows: []types.Row{profileRow("price", "", aws.String("3.5"), aws.String(`{"low":1,"high":9,"counts":[4,5],"below":1,"above":2,"empty":0}`), nil, aws.String("Top values and charts are estimates"))}}},
 	}
 }
 
@@ -99,7 +99,7 @@ func TestAthenaProfileReaderReadsAllPages(t *testing.T) {
 			Charts: &Charts{RowsPerDay: []DayCount{{Day: "2010-12-01", Count: 7}}}},
 		{Name: "price", Type: "string", RowCount: 3000, NullCount: 61, NonNullCount: 2939, DistinctCount: 412,
 			Min: aws.String("A"), Max: aws.String("Z"), Mean: &mean, TopValues: []TopValue{},
-			Charts: &Charts{Histogram: &Histogram{Low: 1, High: 9, Counts: []int64{4, 5}, Below: 1, Above: 2}}},
+			Charts: &Charts{Histogram: &Histogram{Low: 1, High: 9, Counts: []int64{4, 5}, Below: 1, Above: 2}}, EstimateNote: "Top values and charts are estimates"},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("profile mismatch (-want +got):\n%s", diff)
