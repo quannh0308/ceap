@@ -3,13 +3,11 @@ package main
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"strconv"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
-	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
 
 	"github.com/quannh0308/ceap/services/internal/models/brain"
@@ -28,7 +26,8 @@ type executionStarter interface {
 	StartExecution(ctx context.Context, in *sfn.StartExecutionInput, opts ...func(*sfn.Options)) (*sfn.StartExecutionOutput, error)
 }
 
-// glueChecks starts the checks jobs at once, and hands them to the checks workflow when Glue has no free run.
+// glueChecks hands the checks to the checks workflow, which sizes, gates and waits for Glue; with no workflow it starts
+// the jobs at their default size.
 type glueChecks struct {
 	client  glueStarter
 	jobs    []string
@@ -38,6 +37,9 @@ type glueChecks struct {
 }
 
 func (g glueChecks) StartChecks(ctx context.Context, datasetID string, version int) error {
+	if g.queue != nil {
+		return g.queueChecks(ctx, datasetID, version)
+	}
 	unit, err := org.UnitOf(ctx, g.owners, "dataset", datasetID)
 	if err != nil {
 		return err
@@ -47,10 +49,6 @@ func (g glueChecks) StartChecks(ctx context.Context, datasetID string, version i
 			JobName:   aws.String(job),
 			Arguments: map[string]string{"--dataset_id": datasetID, "--dataset_version": strconv.Itoa(version), "--unit": unit},
 		})
-		var busy *gluetypes.ConcurrentRunsExceededException
-		if errors.As(err, &busy) && g.queue != nil {
-			return g.queueChecks(ctx, datasetID, version)
-		}
 		if err != nil {
 			return fmt.Errorf("start %s on %s version %d: %w", job, datasetID, version, err)
 		}

@@ -123,15 +123,15 @@ func (f *fakeExecutions) StartExecution(_ context.Context, in *sfn.StartExecutio
 	return &sfn.StartExecutionOutput{}, f.err
 }
 
-func TestGlueChecksQueuesTheChecksWhenGlueIsBusy(t *testing.T) {
-	busy := errors.Join(&gluetypes.ConcurrentRunsExceededException{Message: aws.String("10 runs")}, nil)
+func TestGlueChecksHandsEveryRunToTheSizedWorkflow(t *testing.T) {
 	queue := &fakeExecutions{}
-	r := glueChecks{client: &fakeGlueStarter{err: busy}, jobs: []string{"ceap-dev-checks"}, owners: retailOwners(), queue: queue, machine: "arn:checks"}
+	starter := &fakeGlueStarter{}
+	r := glueChecks{client: starter, jobs: []string{"ceap-dev-checks"}, owners: retailOwners(), queue: queue, machine: "arn:checks"}
 	if err := r.StartChecks(context.Background(), "tlc_yellow", 2); err != nil {
 		t.Fatal(err)
 	}
-	if aws.ToString(queue.in.StateMachineArn) != "arn:checks" || aws.ToString(queue.in.Input) != `{"id":"tlc_yellow","version":2}` {
-		t.Fatalf("queued %+v", queue.in)
+	if aws.ToString(queue.in.StateMachineArn) != "arn:checks" || aws.ToString(queue.in.Input) != `{"id":"tlc_yellow","version":2}` || starter.in != nil {
+		t.Fatalf("queued %+v, glue %+v", queue.in, starter.in)
 	}
 	queue.err = errors.New("throttled")
 	if err := r.StartChecks(context.Background(), "tlc_yellow", 2); err == nil || !strings.Contains(err.Error(), "queue the checks of tlc_yellow version 2") {
