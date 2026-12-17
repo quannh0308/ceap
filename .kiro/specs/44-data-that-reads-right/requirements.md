@@ -19,48 +19,58 @@ Today three things go wrong on any data that is not a shop.
    4,500-row headline; the 74.1% is of `fin_trans`, which the card does
    not name. "Write status columns on every record" counts the 4,500
    accounts.
-2. **CEAP reads every dataset as a shop.** On the card family
-   (`card_history`, 24,937,300 card payments) the headline says
-   "24,937,300 orders". `is_fraud` is read right as "suspected
-   fraudulent", yet nothing uses it as an outcome. The brain offers only
-   shop models, each "needs an orders table with an order time". The
-   next step of the top questions is "Ask for reviews after delivery".
-   Cards are called "champions" and "loyal". The bank pack is never
-   offered.
+2. **CEAP reads every dataset as a shop.** The shop pack is active on
+   every family by default (`packs.Defaults` holds `general` and
+   `shop`). On the card family (`card_history`, 24,937,300 card
+   payments) the headline says "24,937,300 orders". `is_fraud` is read
+   right as "suspected fraudulent", yet nothing uses it as an outcome.
+   The brain offers only shop models, each "needs an orders table with
+   an order time". The next step of the top questions is "Ask for
+   reviews after delivery". Cards are called "champions" and "loyal".
+   The bank pack is never offered.
 3. **Learn and score refuse non-shop data.** `POST
    /datasets/{id}/brain/learn` returns 400 on bank, card and taxi data
    (scale report of 2026-12-16, break 3), because the brain learns only
-   its three shop outcomes.
+   its three shop outcomes. The brain job also runs outside the 43b
+   gate with its own 2 USD cap and 2 fixed workers, so it cannot learn
+   24.9M rows even when an outcome exists.
 
 Milestone 44, **Data that reads right**, fixes these in four parts:
 
 - **44a, True numbers.** Every number names its table and its
   denominator. Family totals add up the tables. A family holds all its
-  linked tables, the same family whichever table is opened.
+  linked tables, the same family and the same pack choice whichever
+  table is opened.
 - **44b, Meaning from the data.** A family's roles, labels, outcomes,
-  proposals and next steps follow what the data is. A label column such
-  as `is_fraud` becomes a proposed outcome. Shop defaults apply only to
-  shop data.
+  proposals and next steps follow what the data is. Shop is no longer a
+  default pack. A label column such as `is_fraud` becomes a suggested
+  action. Shop words apply only to shop data.
 - **44c, Learn any outcome.** A person (or a proposal) names an outcome
-  and an entity. CEAP builds features, trains on a sample, calibrates,
-  judges against a rule with the existing trust gates, scores every
-  entity in Glue, and shows the model card. It works at 1 billion rows
-  with the 43c sample and sizing.
+  and an entity. CEAP builds features over all rows, trains on a
+  sample, calibrates, judges on the full test window against a rule,
+  scores every entity in Glue in batch, and shows the model card. Brain
+  learn moves into a gated, sized workflow. It works at 1 billion rows.
 - **44d, Stage slots.** Each model stage ships a working default. An app
   may replace the feature stage or the model stage through a fixed
-  contract, and the same gates judge it. The design answers "is it
-  needed" with a verdict.
+  contract, under a locked-down role, and the same gates judge it. The
+  design answers "is it needed" with a verdict.
 
 The proof runs on dev on four families: Fin (8 tables), card
 (`card_history`, `card_episodes`), PaySim (`paysim_full`, 6,362,620
 rows) and `nyc_yellow` (962,681,221 taxi trips) for the billion-row
-proof. Olist is the regression check: its Summary, actions and brain
-stay as they are.
+proof. Olist and Online Retail are the regression checks: their
+Summary, actions and brain stay as they are.
 
-Out of scope: record matching and the data map (39b); online scoring of
-the new models (25 covers the path, wiring comes later); deep learning,
-text or image models; a model marketplace; app code that trains outside
-the stage account.
+Out of scope:
+
+- record matching and the data map (39b);
+- online scoring of the new outcome models: new label outcomes are
+  batch only (score in Glue, actions on scored rows);
+- any change to the Fraud check app's `fraud-risk` model, its training
+  schedule or its online hold path. Folding that model into outcomes is
+  a later step, after online generic features exist;
+- deep learning, text or image models; a model marketplace; slot apps
+  that train outside the stage account.
 
 ## Glossary
 
@@ -82,14 +92,21 @@ data leakage, rule baseline, holdout, champion model).
 - **Label column:** a column whose values mark an outcome, such as
   `is_fraud`, `isFraud`, a loan `status` with a bad value, or a churn
   flag.
+- **Source rule flag:** a two-value column that the source system set
+  at the event time by its own rule, such as PaySim `isFlaggedFraud`.
+  It is not a label and not leakage. It is a rule baseline.
 - **Outcome spec:** the outcome to learn: an entity table and key, a
-  label (a condition on a label column, or an event in a time window
-  after a cutoff), a cutoff, and a horizon.
-- **Entity sample:** a sample of entity keys, with all their rows in
-  every table, taken by a hash of the key.
+  population (the rows the outcome is about), a label (a condition on a
+  label column, or an event that does or does not happen in a time
+  window after a cutoff), a cutoff and a horizon.
+- **Train, calibration and test windows:** three time ranges of one
+  outcome, oldest first. Only the train and calibration windows are
+  ever sampled. The test window is always used in full.
 - **Default stage:** the stage CEAP runs when no app replaces it:
   clean, features, train (with tuning), calibrate and score.
 - **Stage slot:** a stage an app may replace through a fixed contract.
+- **Slot role:** the IAM role a slot app runs under. It is not the
+  shared Glue role.
 - **Alert budget:** the share of rows a team can review, such as the
   top 0.5% of transactions by score. Recall at the budget is the share
   of positives inside it.
@@ -102,12 +119,18 @@ data leakage, rule baseline, holdout, champion model).
 
 #### Requirement 1: The whole family, the same from every table
 
-1. A family SHALL hold every table linked to its main table, with no
-   fixed cap of 6 tables. Above 20 tables, CEAP SHALL keep the 20 with
-   the strongest links and SHALL name the left-out tables on the page.
+1. A family SHALL hold every table linked to its main table, with a cap
+   of 20 tables. Above 20, CEAP SHALL keep the 20 with the strongest
+   links and SHALL name the left-out tables on the page.
 2. Opening any table of a family SHALL show the same family, with the
-   same main table, tables and numbers, as the dataset list shows.
+   same main table, tables, numbers and pack choice, as the dataset
+   list shows. The pack choice, the stored mining result and the
+   confirmed schema SHALL be read from the family's main table.
 3. A table SHALL be in at most one family.
+4. Key overlap probes in discovery SHALL read only the two key columns,
+   SHALL filter both sides by the same key hash when a side has more
+   than 10,000,000 rows, and SHALL go through the 43b gate with an
+   estimate from the profile's column sizes.
 
 #### Requirement 2: Family totals that add up
 
@@ -118,7 +141,10 @@ data leakage, rule baseline, holdout, champion model).
    8 tables; most are transactions (1,056,320 in fin_trans)".
 3. The date range SHALL run from the earliest to the latest value of
    the time columns of all event tables, and SHALL name the table that
-   sets each end when they differ.
+   sets each end when they differ. When 43c trimmed the edges of a time
+   column (such as `nyc_yellow` rows dated 2001 or 2088), the range
+   SHALL use the trimmed edges and SHALL say how many rows fall
+   outside.
 4. No fact on the page SHALL cite a date outside the stated range.
 
 #### Requirement 3: Each number names its table and denominator
@@ -128,9 +154,8 @@ data leakage, rule baseline, holdout, champion model).
    1,056,320". No two rows SHALL show the same label alone.
 2. Each quality issue SHALL name its table and show "N of M <row noun>
    in <table> (P%)".
-3. The family completeness SHALL be the row-weighted mean of the
-   per-table completeness, and the page SHALL show the per-table values
-   on the quality page. The label SHALL say "of filled values", not "of
+3. The quality page SHALL show each table's completeness beside the
+   family value. The label SHALL say "of values filled", not "of
    records", unless it counts whole records.
 4. A share under 0.1% SHALL show as "under 0.1%" and SHALL never round
    up to 0.1%. Shares SHALL show at most one decimal unless that hides a
@@ -153,6 +178,8 @@ data leakage, rule baseline, holdout, champion model).
    and SHALL not lower completeness for that period. The rule SHALL
    also cover a column that is empty in all but a tiny share of rows
    (at most 1 in 100,000), as `congestion_surcharge` in `nyc_yellow`.
+   When a table is not partitioned by month, CEAP SHALL find the date
+   with one gated count by month on the 43c sample.
 2. A column whose emptiness means "none" SHALL not be a gap. CEAP SHALL
    propose this reading when the column is empty in step with a label
    or a flag (for example `stolen_at` is empty where the card was not
@@ -167,20 +194,28 @@ data leakage, rule baseline, holdout, champion model).
 1. The Summary, Quality, Actions, Products and Customers pages SHALL
    read their counts from one family number set built once per read.
 2. A test SHALL check on stored copies of the Fin, card, PaySim,
-   `nyc_yellow` and Olist families that every shown share's numerator
-   is at most its denominator, that the family total equals the sum of
-   the tables, and that no fact cites a date outside the range.
+   `nyc_yellow`, Olist and Online Retail families that every shown
+   share's numerator is at most its denominator, that the family total
+   equals the sum of the tables, and that no fact cites a date outside
+   the range.
 
 ### Part 44b: Meaning from the data
 
-#### Requirement 6: Table roles and row nouns from the data
+#### Requirement 6: Table roles, row nouns and no default shop pack
 
 1. CEAP SHALL give each table a table role (`entity`, `event`, `link`,
    `reference`) from its keys, time column and links, before any pack.
-2. Shop roles SHALL apply only when the shop pack is active (confirmed,
-   or suggested with no other pack within the margin). A table with no
-   shop evidence SHALL never be called orders, products or reviews.
-3. Each table SHALL have its own row noun from the active pack's table
+2. The default active packs SHALL be the general pack only. The shop
+   pack SHALL be active only when a person confirms it, or when
+   `packs.Suggest` suggests it with no other pack within the margin.
+   A table with no shop evidence SHALL never be called orders,
+   products or reviews.
+3. The change of default packs SHALL re-mine every stored mining
+   result once, through the gated mining path, with its cost estimated
+   before it starts. Olist and Online Retail SHALL still get the shop
+   pack through the suggestion, and their Summary, actions and brain
+   models SHALL stay as their stored copies.
+4. Each table SHALL have its own row noun from the active pack's table
    roles, then from the column meanings, then "row". The noun SHALL be
    shown for a person to correct.
 
@@ -188,28 +223,45 @@ data leakage, rule baseline, holdout, champion model).
 
 1. Pack suggestion SHALL score column meanings and value evidence, not
    only column names: a label column with a fraud name, a card number,
-   a merchant code or a balance counts for the bank pack.
+   a merchant code or a balance counts for the bank pack. The shop pack
+   SHALL not claim fraud markers.
 2. When no pack wins by the margin, the page SHALL offer the top two
    packs with their reasons and SHALL use the general pack meanwhile,
    never the shop pack by default.
 
-#### Requirement 8: Label columns become proposed outcomes
+#### Requirement 8: Label columns become suggested outcomes
 
 1. CEAP SHALL find label columns: a two-value column whose meaning is an
    outcome (fraud, default, churn, cancelled, returned, failed), or a
    status column with a value the pack marks as bad.
-2. Each label column SHALL become a suggested action with its entity,
+2. When a table has more than one candidate, CEAP SHALL pick one label
+   per table: a column that matches a pack label role exactly first,
+   then the one whose positive rate is between 0.01% and 50%. A column
+   whose name says it was flagged by a rule (`isFlaggedFraud`) SHALL be
+   a source rule flag, not a label. The other candidates SHALL be
+   listed for a person to choose.
+3. Each label column SHALL become a suggested action with its entity,
    rate, positives and a plain label, such as "Learn which transactions
    are fraud: `is_fraud` marks 105,740 of 24,937,300 payments (0.42%)".
    It SHALL never run as a hidden default (Requirement 10).
-3. Columns that give the label away SHALL be named as leakage and left
-   out of features, at least: columns defined from the label
-   (`scenario`, `scenario_id`, `episode` in `card_history`), copies of
-   the label, columns known only after the label (`compromised_at` and
-   `stolen_at` from `card_episodes`), and columns the pack names. Any
-   other feature whose AUC alone on the label is above 0.98 SHALL be
-   reported as suspected leakage and left out until a person keeps it.
-4. A proposal built on a label column SHALL go through milestone 37's
+4. Columns that give the label away SHALL be named as leakage and left
+   out of features, at least:
+   - columns the label condition reads, and any column that sums or
+     contains them (for the taxi tip outcome: `tip_amount` and
+     `total_amount`);
+   - copies of the label;
+   - columns that a data generator set from the label or its scenario
+     (`scenario`, `scenario_id`, `episode`, `is_probe`, `split`,
+     `origin` in `card_history`), and every column of `card_episodes`
+     that describes the episode (such as `kind`, `compromised_at`,
+     `stolen_at`);
+   - columns known only after the label time, and columns the pack
+     names.
+5. A source rule flag SHALL not be leakage. It SHALL be offered as the
+   rule baseline of its outcome.
+6. Single-column checks for suspected leakage (Requirement 12.9) SHALL
+   run in the 44c baseline job, not at mining time.
+7. A proposal built on a label column SHALL go through milestone 37's
    proposal flow with its outcome, entity and the facts behind it.
 
 #### Requirement 9: Next steps and words that fit the data
@@ -226,8 +278,8 @@ data leakage, rule baseline, holdout, champion model).
    outcomes), never a shop outcome with "needs an orders table" on data
    that has no shop role.
 4. On the card family the page SHALL show the fraud outcome, the bank
-   or a card pack suggestion, and no review, repeat-buyer or shop
-   segment wording.
+   pack suggestion, and no review, repeat-buyer or shop segment
+   wording.
 
 ### Part 44c: Learn any outcome
 
@@ -237,42 +289,65 @@ data leakage, rule baseline, holdout, champion model).
    (37), such as "Learn which transactions are fraud". Nothing SHALL
    train before a person accepts it.
 2. The card SHALL show, before Accept: the positive count and the class
-   balance in the training window and in the test window (for example
+   balance in the train, calibration and test windows (for example
    "105,740 fraud, 24,831,560 not fraud, 0.42%"), the split dates, the
    leakage columns left out, the gate it must pass, and the cost
-   estimate from the 43b check.
+   estimate from the 43b check. The per-window counts SHALL come from
+   one gated count query.
 3. A person, a proposal or a goal SHALL also be able to name an outcome
-   spec directly: entity table and key, label, cutoff rule and horizon.
-   Two label kinds: `column` (a condition on a column of the entity
-   row, for example `is_fraud = 1`) and `event` (a row of an event
-   table that matches a condition in (t, t + horizon] after the cutoff
-   t, for example a loan with `status IN ('B','D')`).
+   spec directly: entity table and key, population, label, cutoff rule
+   and horizon. The population is an optional condition in the 36
+   grammar that limits the rows the outcome is about (for example
+   `payment_type = 1` for card-paid trips). Two label kinds:
+   - `column`: a condition on a column of the entity row, for example
+     `is_fraud = 1`;
+   - `event`: an event table, a condition and a match mode. With
+     `match: any`, the label is positive when a matching row falls in
+     (t, t + horizon] after the cutoff t. With `match: none`, it is
+     positive when no matching row falls in that window (for example no
+     transaction in the 180 days after the cutoff). The horizon SHALL
+     be above 0 days.
 4. CEAP SHALL check the spec before any spend: the columns exist, the
-   condition passes the 36 condition grammar, the horizon fits the data
-   span, the leakage list of Requirement 8.3 is applied, and the
-   positive counts of Requirement 12.6 hold. A failed check SHALL name
-   the reason and the counts.
+   population and label conditions pass the 36 condition grammar, the
+   horizon is above 0 and fits the data span, the leakage list of
+   Requirement 8.4 is applied, and the positive counts of
+   Requirement 12.6 hold. A failed check SHALL name the reason and the
+   counts.
 5. `POST /datasets/{id}/brain/learn` SHALL accept an outcome spec, and
    SHALL learn the family's accepted outcomes when none is given. It
    SHALL not return 400 on a family with an accepted label outcome.
+6. A pack outcome that the pack marks `learn: {via: refused}` SHALL be
+   shown with its refusal reason and its counts, and SHALL not train.
 
 #### Requirement 11: Default features
 
 1. For a `column` outcome, features SHALL be the entity row's own
    columns that are known at the row's time, with categories encoded by
-   frequency, plus the history of the same entity key in the same table
-   before the row's time: count, sum and mean of amounts, distinct
+   frequency, plus the history of the same history key in the same
+   table before the row's time: count, sum and mean of amounts, distinct
    merchants or categories, and days since the last row, over 1, 7, 30
    and 90 days.
-2. For an `event` outcome, features SHALL be built per entity at the
+2. Row features SHALL leave out: the row key, every key and foreign
+   key, every id-like column (a name ending in `id`, `_index` or
+   `_key`, or a number column with one value per row), every `__h` hash
+   column, and every raw time column. Time SHALL enter only as time
+   parts (hour, weekday).
+3. For an `event` outcome, features SHALL be built per entity at the
    cutoff t from every linked event table: counts, sums, means, last
    value, distinct counts of categories, and days since the last event,
    over the same windows, all from rows before t.
-3. No feature SHALL read a row at or after its label time, and no
+4. History windows SHALL be time ranges that end strictly before the
+   row's time, so rows with the same time on the same key never see
+   each other.
+5. History features SHALL be built in one pass over all rows of the
+   pinned version, before any sampling.
+6. No feature SHALL read a row at or after its label time, and no
    feature SHALL come from a column of a linked table whose time is
-   after the row's time. A test SHALL fail when one does.
-4. CEAP SHALL cap features at 200 and SHALL keep the list in the
-   recipe (38).
+   after the row's time. A test SHALL fail when one does, and when a
+   feature is a key, an id or a raw time.
+7. CEAP SHALL cap features at 200 and SHALL keep the list in the
+   recipe (38). The brain job, the recipe, the drivers and the checks
+   SHALL read the feature list from the recipe, not from a fixed list.
 
 #### Requirement 12: Baseline first, then train and judge at any size
 
@@ -280,82 +355,107 @@ data leakage, rule baseline, holdout, champion model).
    baseline and a model on a stratified sample. For card payments the
    rules SHALL use the amount against the card's own history, the
    merchant code's fraud rate in the train window, and the number of
-   distinct merchants on the card in the last 24 hours. For other
+   distinct merchants on the card in the last 24 hours. When the family
+   has a source rule flag, the rule SHALL be that flag. For other
    outcomes the rule SHALL be the label rate by the strongest single
    category, or recency for `event` outcomes.
-2. The stratified sample SHALL hold every positive (up to 1,000,000)
-   and a negative sample capped at 20 times the positives or 5,000,000
-   rows in all, with weights so rates stay right. For `event` outcomes
-   it SHALL sample whole entities.
-3. The split SHALL be by time, never at random: train and calibrate on
-   the older months, test on the later months, with the cut dates shown.
-4. Training SHALL run in Glue on the existing path
-   (`jobs/src/ceap_jobs/learn.py`, XGBoost) and SHALL write the same
-   `trees.json` the scorer reads. No managed training service: milestone
-   42 removed it.
-5. Tuning SHALL be a small search inside the train stage (at most 8
-   settings, picked on the calibration part), not a separate stage, and
-   its cost SHALL be in the estimate.
+2. The split SHALL be by time, never at random: train on the oldest
+   months, calibrate on the next months, test on the newest months,
+   with the cut dates shown.
+3. Only the train and calibration windows SHALL be sampled. The
+   stratified sample SHALL hold every positive of those windows (up to
+   1,000,000) and a negative sample capped at 20 times the positives or
+   5,000,000 rows in all, with weights equal to the inverse sampling
+   rate. For `event` outcomes it SHALL sample whole entities. The 43c
+   sample table SHALL not be used for learning.
+4. The test window SHALL never be downsampled. The judge SHALL score
+   every row of the test window and compute the gate numbers on all of
+   them.
+5. Training SHALL run in Glue on the existing XGBoost path
+   (`jobs/src/ceap_jobs/learn.py`) and SHALL write the same `trees.json`
+   the scorer reads. `train_xgboost` SHALL take numpy or Arrow arrays
+   and a weight vector. When weights are given, it SHALL not also set
+   `scale_pos_weight`. No managed training service: milestone 42
+   removed it.
 6. CEAP SHALL refuse to train when the train window has fewer than 500
-   positives or the test window fewer than 100, and SHALL show both
-   counts. (The fraud-risk parity run of milestone 42 had 6.)
-7. For a rare outcome (positive rate under 5%) the gate SHALL be
+   positives or 500 negatives, or the test window fewer than 100
+   positives, and SHALL show the counts. (The fraud-risk parity run of
+   milestone 42 had 6.)
+7. Tuning SHALL be a small search inside the train stage (at most 8
+   settings, picked on the calibration window), not a separate stage.
+   Its time and cost SHALL be in the run's estimate and its timeout.
+8. For a rare outcome (positive rate under 5%) the gate SHALL be
    PR-AUC and recall at a fixed alert budget (default: the top 0.5% of
-   rows by score), never accuracy. The model SHALL beat the rules
+   test rows by score), never accuracy. The model SHALL beat the rules
    baseline: the lower 95% bootstrap bound of the PR-AUC gap and of the
-   recall gap at the budget above 0. Calibration error SHALL be at most
-   0.05. Other outcomes keep the 36 and 38 gates (AUC gap, top-10%
-   gain, calibration).
-8. When the baseline run passes the gate, the full run MAY train on a
-   larger sample; it goes through the 43b check again with its own
-   estimate.
+   recall gap at the budget above 0. Calibration SHALL be fit on the
+   weighted calibration window. The calibration error SHALL be at most
+   a fifth of the test base rate, and the lower bound of the Brier skill
+   score against the base rate SHALL be above 0. Other outcomes keep
+   the 36 and 38 gates (AUC gap, top-10% gain, calibration at most
+   0.05).
+9. The baseline job SHALL report each feature whose AUC alone on the
+   label is above 0.98 on the train window as suspected leakage, and
+   SHALL leave it out until a person keeps it with a reason.
+10. When the baseline run passes the gate, the full run MAY train on a
+    larger sample; it goes through the 43b check again with its own
+    estimate.
 
-#### Requirement 13: A continuous pipeline, with a model card
+#### Requirement 13: A gated pipeline, batch scoring, with a model card
 
-1. After a pass, the champion SHALL score every new data version in
-   Glue (each append run for `append` datasets), sized from rows as 43c
-   sizes every job, and write `ceap.ds_<id>__score_<outcome>` with the
-   key, chance, band, the alert flag at the budget and the model
-   version.
-2. Model health (40b) SHALL watch drift on every scored version, and
-   slices (40c) and memos (40d) SHALL cover the model with no change to
-   their pages.
-3. The model SHALL relearn on the weekly schedule (36) and when 40b
+1. Brain learn, from the API and from the weekly schedule, SHALL run in
+   a Step Functions workflow that sizes workers and the timeout from the
+   rows and goes through the 43b gate. `MaxLearnUSD`, the fixed 2
+   workers and the fixed 40-minute timeout SHALL be removed. Shop
+   outcomes SHALL keep their results on Olist and Online Retail.
+2. After a pass, the champion SHALL score every new data version in
+   Glue (each append run for `append` datasets), in a new outcome score
+   job sized from rows and gated by 43b, and write
+   `ceap.ds_<id>__score_<outcome>` with the key, chance, band, the alert
+   flag at the budget and the model version. Scoring is batch only.
+3. Model health (40b) SHALL compute drift on every scored version of an
+   outcome model from the score table and the recipe's feature list, in
+   Spark, with no collect of rows to the driver.
+4. The model SHALL relearn on the weekly schedule (36) and when 40b
    flags drift; a challenger replaces the champion only by the same
    gate on the newest test window.
-4. The brain page SHALL show a model card per outcome: what it
-   predicts, entity and rows, the class balance, PR-AUC and recall at
-   the budget (or AUC) against the rule with intervals, calibration, the
-   top 8 drivers, the leakage columns left out and the suspected ones,
-   examples and the sample share, cost and time, and the limits.
+5. The brain page SHALL show a model card per outcome: what it
+   predicts, the population, entity and rows, the class balance, PR-AUC
+   and recall at the budget (or AUC) against the rule with intervals,
+   calibration, the top 8 drivers, the leakage columns left out and the
+   suspected ones, examples and the sample share, cost and time, and the
+   limits.
 
-#### Requirement 14: One fraud path with the Fraud check app
+#### Requirement 14: The Fraud check app stays as it is
 
-1. The Fraud check app SHALL keep its actions (hold, ask the account
-   holder), arbitration, budget and holdout. Its `rank.model` SHALL
-   read the champion of the accepted label outcome, so the app has no
-   training path of its own.
-2. Its `features.sql` SHALL become an optional features app for the
-   features slot (44d), judged against the default features.
-3. When a label outcome passes, the suggested next action SHALL be
-   "Hold risky payments with the Fraud check app", with the alert budget
-   as its hold limit.
+1. The Fraud check app SHALL keep its `fraud-risk` model, its training
+   schedule, its online hold path, its actions (hold, ask the account
+   holder), arbitration, budget and holdout, with no change in 44.
+2. New label outcomes SHALL not feed the app's online check.
+3. After a fraud label outcome passes, CEAP SHALL offer "Hold risky
+   payments with the Fraud check app" only on families whose payment
+   table fits the app's payment schema (the PaySim columns the online
+   check reads). On other families the next action SHALL work on the
+   scored rows in batch, such as starting a program on the payments
+   with the alert flag.
 
-#### Requirement 15: Proof at 1 billion rows
+#### Requirement 15: Proof, including 1 billion rows
 
-1. On `nyc_yellow` (962,681,221 trips) CEAP SHALL learn "the trip paid
-   by card gets a tip of 20% or more of the fare" with a `column`
-   outcome, train on at most 5,000,000 sampled trips, score every trip
-   in Glue, and record time and cost per step.
+1. On `nyc_yellow` (962,681,221 trips) CEAP SHALL learn "the trip gets
+   a tip of 20% or more of the fare" with a `column` outcome on the
+   population `payment_type = 1`, with `tip_amount` and `total_amount`
+   as leakage, train on at most 5,000,000 sampled trips, score every
+   card-paid trip in Glue, and record time and cost per step.
 2. On the card family CEAP SHALL learn `is_fraud` from the suggested
    action: card numbers shown before Accept, the baseline run, the gate
-   result on PR-AUC and recall at 0.5%, with `scenario`, `scenario_id`,
-   `episode`, `is_probe`, `compromised_at` and `stolen_at` left out.
-3. On Fin CEAP SHALL show the loan default outcome (`fin_loan.status`
-   in B or D) on accounts with features from `fin_trans` before the
-   loan date, trained or refused with its counts.
-4. On PaySim CEAP SHALL learn `is_fraud`, and the Fraud check app SHALL
-   rank with that champion.
+   result on PR-AUC and recall at 0.5% on the full test window, with
+   the leakage list of Requirement 8.4 left out.
+3. On Fin CEAP SHALL show the loan default outcome with the bank pack's
+   refusal reason and its counts (loans, loans with status B or D), and
+   SHALL not train it.
+4. On PaySim CEAP SHALL learn `is_fraud` in batch with `isFlaggedFraud`
+   as the rule baseline. The Fraud check app's `fraud-risk` model and
+   holds SHALL work as before.
 5. A second data version of the card family SHALL be scored by the
    pipeline with no person action, and 40b SHALL show its drift.
 
@@ -377,20 +477,35 @@ data leakage, rule baseline, holdout, champion model).
 
 #### Requirement 17: The contract
 
-1. A features app SHALL read the pinned tables of the outcome spec and
-   write one table keyed by the entity key and label time, with numeric
-   or category columns only and no column from at or after the label
-   time. CEAP SHALL run the leak check on its output.
-2. A model app SHALL read the example table and write `trees.json`, or
-   a scores table for the test set and for all entities. It SHALL
-   report AUC, calibration and the examples it used.
-3. CEAP SHALL compute the gate numbers itself from the app's test
+1. A features app SHALL read the slot input of the outcome and write
+   one table keyed by the entity key and label time, with numeric or
+   category columns only.
+2. CEAP SHALL check a features app for leaks in two ways: it SHALL run
+   the app again on the slot input cut at 3 times inside the test
+   window, and SHALL fail the app when a feature of a row before the
+   cut differs from the full run; and it SHALL run the single-feature
+   AUC guard of Requirement 12.9.
+3. A model app SHALL get the train and calibration windows with labels
+   and the test window without labels. It SHALL write `trees.json`, or a
+   scores table for the test window and for all entities. The test
+   labels SHALL stay in CEAP.
+4. CEAP SHALL compute the gate numbers itself from the app's test
    scores, never trust the app's own numbers, and judge the app against
    both the rule baseline and the default stage. An app becomes the
    stage for that outcome only as a champion.
-4. A slot app SHALL run under the job's own role with the 41c unit
-   rights and the 43b gate, and SHALL not reach personal columns other
-   than their `__h` hashes.
+5. A slot app SHALL run under a dedicated slot role, never the shared
+   Glue role. The slot role SHALL:
+   - read only the slot input of its run, in which every personal
+     column is replaced by its `__h` hash;
+   - write only its own output table or its own models prefix;
+   - have no access to the landing bucket (`uploads/`, `imports/`),
+     other units' tables or other models;
+   - run in a Glue connection on a subnet with no internet egress;
+   - go through the 43b gate and the 41c unit rights of its outcome.
+6. A test SHALL prove each denial of Requirement 17.5: an infra test on
+   the role's policy, and a dev run in which the slot role is refused
+   on landing, on another unit's table, on another model and on an
+   outside host.
 
 #### Requirement 18: Proof and docs (each part)
 
@@ -400,5 +515,11 @@ data leakage, rule baseline, holdout, champion model).
    run).
 2. A no-context review of the Fin and card Summaries SHALL find no
    number without a table or denominator, and no shop word.
-3. Olist SHALL keep its Summary, actions and brain models.
-4. `make check` SHALL pass.
+3. Olist and Online Retail SHALL keep their Summary, actions and brain
+   models.
+4. The 44d proof SHALL run on two non-shop champions from 44c: card
+   fraud and PaySim fraud. When card fraud does not pass, the pair
+   SHALL be PaySim fraud and the taxi tip outcome. When one of those two
+   also fails, 44d SHALL not start. The features-slot proof SHALL run on
+   PaySim.
+5. `make check` SHALL pass.
