@@ -56,5 +56,6 @@ test('the train machine writes the model owner once, on the program unit, and go
   expect(args.Item).toContain("'unit': {'S': $unit}");
   expect(own.Next).toBe('GateFeatures');
   expect(own.Catch).toEqual([{ ErrorEquals: ['DynamoDb.ConditionalCheckFailedException'], Next: 'GateFeatures' }]);
-  expect(states.NextVersion.Next).toBe('OwnModel');
+  expect(states.NextVersion.Next).toBe('ReadDatasetRows');
+  expect(states.ReadDatasetRows.Next).toBe('OwnModel');
 });
