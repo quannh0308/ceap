@@ -181,8 +181,9 @@ func convertQuestions(id string, r business.Result) gen.DatasetQuestions {
 			Version int    `json:"version"`
 		}{read.Dataset, read.Version})
 	}
-	for i := range r.Questions {
-		f := &r.Questions[i]
+	questions := business.SeparateCounts(r.Questions)
+	for i := range questions {
+		f := &questions[i]
 		q := gen.DataQuestion{Kind: f.Kind, Dataset: f.Dataset, Columns: f.Columns, Question: f.Question, Finding: f.Finding,
 			Score: f.Score, Support: f.Support, Sql: f.SQL, Action: f.Action}
 		q.Next.Kind, q.Next.Label = gen.DataQuestionNextKind(f.Next.Kind), f.Next.Label

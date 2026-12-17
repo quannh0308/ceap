@@ -81,12 +81,12 @@ func mineConcentration(t Table, c dataset.ColumnProfile) (Fact, bool) {
 		return Fact{}, false
 	}
 	finding := fmt.Sprintf("%s of %s rows have %s %q (%s of %s rows)", percent(share), t.Dataset, words(c.Name), top.Value, count(top.Count), count(c.NonNullCount))
-	if even := percent(1 / float64(c.DistinctCount)); even != "0.0%" {
+	if even := percent(1 / float64(c.DistinctCount)); even != "0.0%" && even != "under 0.1%" {
 		finding += "; an even spread would give " + even
 	}
 	return Fact{
 		Kind: "concentration", Dataset: t.Dataset, Columns: []string{c.Name},
-		Question: fmt.Sprintf("Why does %s %q hold %s of %s rows, when %s has %d values?", words(c.Name), top.Value, percent(share), t.Dataset, words(c.Name), c.DistinctCount),
+		Question: fmt.Sprintf("Why does %s %q hold %s of %s rows, when %s has %s values?", words(c.Name), top.Value, percent(share), t.Dataset, words(c.Name), count(c.DistinctCount)),
 		Finding:  finding + ".",
 		Score:    overEven * share, Support: top.Count, Chart: topBars(c), Action: "explain",
 	}, true
@@ -127,7 +127,7 @@ func mineSpike(t Table, c dataset.ColumnProfile) (Fact, bool) {
 	return Fact{
 		Kind: "spike", Dataset: t.Dataset, Columns: []string{c.Name},
 		Question: fmt.Sprintf("What happened on %s, when %s had %.0fx its usual daily rows?", peak.Day, t.Dataset, ratio),
-		Finding:  fmt.Sprintf("%s has %d rows by %s on %s; the median day has %.0f.", t.Dataset, peak.Count, words(c.Name), peak.Day, median),
+		Finding:  fmt.Sprintf("%s has %s rows by %s on %s; the median day has %s.", t.Dataset, count(peak.Count), words(c.Name), peak.Day, count(int64(median))),
 		Score:    ratio / MinSpike, Support: peak.Count, Action: "explain",
 	}, true
 }
@@ -142,7 +142,64 @@ func topBars(c dataset.ColumnProfile) []Bar {
 
 func words(col string) string { return strings.ReplaceAll(col, "_", " ") }
 
-func percent(x float64) string { return fmt.Sprintf("%.1f%%", 100*x) }
+// percent writes a share with one decimal: under 0.1% never rounds up to 0.1%, and a share under 1 never reads 100.0%.
+func percent(x float64) string {
+	switch {
+	case x > 0 && x < 0.001:
+		return "under 0.1%"
+	case x < 1 && x >= 0.9995:
+		return "99.9%"
+	}
+	return fmt.Sprintf("%.1f%%", 100*x)
+}
+
+var bareCount = regexp.MustCompile(`(^|[\s(])(\d{4,})([\s),;.:]|$)`)
+
+// SeparateCounts adds thousands separators to the bare counts of facts mined before counts had them; years stay as
+// they are. shortcut: a rewrite at read time; the re-mine of 44b.1.3 rewrites the stored text.
+func SeparateCounts(facts []Fact) []Fact {
+	out := slices.Clone(facts)
+	for i := range out {
+		out[i].Finding, out[i].Question = separate(out[i].Finding), separate(out[i].Question)
+	}
+	return out
+}
+
+func separate(text string) string {
+	return bareCount.ReplaceAllStringFunc(text, func(m string) string {
+		g := bareCount.FindStringSubmatch(m)
+		n, err := strconv.ParseInt(g[2], 10, 64)
+		if err != nil || (len(g[2]) == 4 && n >= 1900 && n <= 2100) {
+			return m
+		}
+		return g[1] + count(n) + g[3]
+	})
+}
+
+// comparedPercents writes two shares with as many decimals as it takes them to differ, at most 3.
+// A share above 0 never shows as 0: past 3 decimals it reads "under 0.001%".
+func comparedPercents(a, b float64) (string, string) {
+	for digits := 1; digits <= 3; digits++ {
+		x, y := sharePlaces(a, digits), sharePlaces(b, digits)
+		if x != y && !hidesShare(a, x) && !hidesShare(b, y) {
+			return x, y
+		}
+	}
+	return tinyShare(a), tinyShare(b)
+}
+
+func sharePlaces(x float64, digits int) string { return fmt.Sprintf("%.*f%%", digits, 100*x) }
+
+func hidesShare(x float64, shown string) bool {
+	return x > 0 && strings.Trim(shown, "0.%") == ""
+}
+
+func tinyShare(x float64) string {
+	if s := sharePlaces(x, 3); !hidesShare(x, s) {
+		return s
+	}
+	return "under 0.001%"
+}
 
 func clip(s string) string {
 	if r := []rune(s); len(r) > 60 {

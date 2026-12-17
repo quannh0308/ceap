@@ -90,7 +90,7 @@ func copyFacts(t *testing.T, family string) Facts {
 	for id := range c {
 		findings[id] = c[id].Findings
 	}
-	x := Facts{Family: f, Questions: c.result(main).Questions, Answers: Answers(f)}
+	x := Facts{Family: f, Questions: business.SeparateCounts(c.result(main).Questions), Answers: Answers(f)}
 	x.Issues = FindIssues(f, nil, findings)
 	return x
 }

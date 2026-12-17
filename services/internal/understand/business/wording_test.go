@@ -160,3 +160,19 @@ func TestNumbersInsideIdentifiersAreNotKeptNumbers(t *testing.T) {
 		t.Fatal("a plain number must count")
 	}
 }
+
+func TestFactsSeparateThousandsAndKeepSmallSharesApart(t *testing.T) {
+	got := SeparateCounts([]Fact{{Finding: "fin_trans has 9269 rows by date on 1998-06-30; the median day has 1043.", Question: "Why in 1998, with 12345 rows (x)?"}})
+	if got[0].Finding != "fin_trans has 9,269 rows by date on 1998-06-30; the median day has 1,043." || got[0].Question != "Why in 1998, with 12,345 rows (x)?" {
+		t.Fatalf("got %+v", got[0])
+	}
+	if a, b := comparedPercents(0.000141, 0.0000119); a != "0.014%" || b != "0.001%" {
+		t.Fatalf("compared %s %s", a, b)
+	}
+	if a, b := comparedPercents(0.00003, 0.0000025); a != "0.003%" || b != "under 0.001%" {
+		t.Fatalf("compared %s %s", a, b)
+	}
+	if percent(0.00093) != "under 0.1%" || percent(0.99996) != "99.9%" {
+		t.Fatalf("percent %s %s", percent(0.00093), percent(0.99996))
+	}
+}

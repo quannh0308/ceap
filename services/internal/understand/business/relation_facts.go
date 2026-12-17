@@ -72,8 +72,8 @@ func repeatProbe(t Table, col string) Probe {
 		}
 		return []Fact{{
 			Kind: "repeat", Dataset: t.Dataset, Columns: []string{col},
-			Question: fmt.Sprintf("Who are the %s %s values that appear in more than one %s row, up to %d times?", count(v[1]), words(col), t.Dataset, v[2]),
-			Finding:  fmt.Sprintf("%s of %s %s values (%s) repeat in %s; the most repeated has %d rows.", count(v[1]), count(v[0]), words(col), percent(share), t.Dataset, v[2]),
+			Question: fmt.Sprintf("Who are the %s %s values that appear in more than one %s row, up to %s times?", count(v[1]), words(col), t.Dataset, count(v[2])),
+			Finding:  fmt.Sprintf("%s of %s %s values (%s) repeat in %s; the most repeated has %s rows.", count(v[1]), count(v[0]), words(col), percent(share), t.Dataset, count(v[2])),
 			Score:    1 + math.Log10(float64(v[1])), Support: v[1], SQL: sql, Action: "segment",
 		}}
 	}}
@@ -261,8 +261,9 @@ func rateFinding(t Table, score, cat, value string, n int64, top, all float64) s
 	if !isFlagColumn(t, score) {
 		return fmt.Sprintf("Average %s is %.4f for %s %q (%s rows) against %.4f over all %s rows.", words(score), top, words(cat), value, count(n), all, t.Dataset)
 	}
+	inside, overall := comparedPercents(top, all)
 	return fmt.Sprintf("%s is %.1f times as common for %s %q: %s of %s rows, against %s over all %s rows.",
-		sentenceStart(flagWord(score)), top/all, words(cat), value, percent(top), count(n), percent(all), count(t.Rows))
+		sentenceStart(flagWord(score)), top/all, words(cat), value, inside, count(n), overall, count(t.Rows))
 }
 
 func sentenceStart(s string) string {
