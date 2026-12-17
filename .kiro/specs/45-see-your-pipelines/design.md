@@ -69,7 +69,7 @@ change two of them:
 | | A. Templates in `models/pipeline`, bound to live resources (preferred) | B. Draw from Step Functions definitions | C. Embed the Step Functions console graph |
 |---|---|---|---|
 | Pros | plain words per dataset; covers schedules, rules, Glue jobs and Lambda steps; proposed flows use the same templates; two-way binding test stops drift; reuses the loop 2 card readers | no templates to keep; the drawing always matches the definition | no drawing code |
-| Cons | 11 templates to keep, guarded by a test; one new endpoint | shared machines draw the same graph for every dataset; state names such as `ByMode` are AWS words; misses Glue-only and Lambda-only flows; no proposed flows; needs a graph layout library | the console refuses to load in a frame and needs an AWS sign-in; no customer view; no proposed flows |
+| Cons | 12 templates to keep, guarded by a test; one new endpoint | shared machines draw the same graph for every dataset; state names such as `ByMode` are AWS words; misses Glue-only and Lambda-only flows; no proposed flows; needs a graph layout library | the console refuses to load in a frame and needs an AWS sign-in; no customer view; no proposed flows |
 | Effort (days) | 17-21.5 (estimate) | 11-13 plus a word map per state, which becomes option A | 1 for links only; embedding is not possible |
 | Cost | AWS read calls are free; about 0 USD a month | the same | 0 |
 

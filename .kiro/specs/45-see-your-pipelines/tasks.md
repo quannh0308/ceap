@@ -17,7 +17,7 @@ failure cause, and failed reasons need a second read path.
 - [ ] 45.1 Templates and the binding check (Requirement 1, Live flows
   come from the real resources; Requirement 7, One place for each
   thing). 3.5-4.5 days.
-  - 45.1a The 11 templates in `services/internal/models/pipeline/flows.go`
+  - 45.1a The 12 templates in `services/internal/models/pipeline/flows.go`
     as the design spells them out, with plain step names and hidden
     states. Program schedules call `gap.ProgramScheduleName`.
   - 45.1b `ReadFlows(family)`: programs, family facts, the status
