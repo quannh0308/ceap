@@ -3971,6 +3971,11 @@ components:
           description: bucket-policy reads a company bucket through a statement it adds; open reads a listed open data bucket
         ownerAccount: { type: string, pattern: "^[0-9]{12}$" }
         url: { type: string, maxLength: 2048 }
+        urls:
+          type: array
+          maxItems: 1000
+          description: The https files a url source copies into one version, in place of url; each file keeps its own name
+          items: { type: string, maxLength: 2048 }
         sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
     SourceCheck:
       type: object
@@ -3997,6 +4002,10 @@ components:
         ownerAccount: { type: string }
         region: { type: string }
         url: { type: string }
+        urls:
+          type: array
+          maxItems: 1000
+          items: { type: string }
         sha256: { type: string }
         createdAt: { type: string, format: date-time }
         policy:

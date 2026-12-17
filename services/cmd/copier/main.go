@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -27,12 +28,15 @@ type event struct {
 	Items    []source.Item   `json:"items"`
 	Complete source.Complete `json:"complete"`
 	SHA256   string          `json:"sha256"`
+	Prefix   string          `json:"prefix"`
+	Format   string          `json:"format"`
 }
 
 type result struct {
 	Check   *source.Check   `json:"check,omitempty"`
 	Listing *source.Listing `json:"listing,omitempty"`
 	Aborted int             `json:"aborted"`
+	Sizing  *source.Sizing  `json:"sizing,omitempty"`
 }
 
 var errUnknownOp = errors.New("unknown copier op")
@@ -49,7 +53,7 @@ func nameError(err error) error {
 	return err
 }
 
-func newHandler(c source.Copier, landed source.ObjectReader) func(context.Context, event) (result, error) {
+func newHandler(c source.Copier, landed source.ObjectReader, rates source.Rates) func(context.Context, event) (result, error) {
 	return func(ctx context.Context, e event) (result, error) {
 		switch e.Op {
 		case "check":
@@ -64,6 +68,9 @@ func newHandler(c source.Copier, landed source.ObjectReader) func(context.Contex
 			return result{}, c.CompleteUpload(ctx, e.Complete)
 		case "verify":
 			return result{}, source.VerifySHA256(ctx, landed, c.Landing, e.Dataset, e.Version, e.SHA256)
+		case "size":
+			got, err := source.SizeVersion(ctx, landed, c.Landing, e.Prefix, e.Format, rates)
+			return result{Sizing: &got}, err
 		case "abort":
 			n, err := c.AbortUploads(ctx, e.Dataset, e.Version)
 			return result{Aborted: n}, err
@@ -78,6 +85,16 @@ func readMaxObjects(getenv func(string) string) int {
 		return source.DefaultMax
 	}
 	return n
+}
+
+func readRates(getenv func(string) string) source.Rates {
+	var r source.Rates
+	if raw := getenv("CEAP_GLUE_RATES"); raw != "" {
+		if err := json.Unmarshal([]byte(raw), &r); err != nil {
+			log.Fatalf("start copier: CEAP_GLUE_RATES: %v", err)
+		}
+	}
+	return r
 }
 
 func main() {
@@ -95,5 +112,5 @@ func main() {
 		S3: client, Fetch: fetch, Landing: os.Getenv("CEAP_LANDING_BUCKET"), Account: os.Getenv("CEAP_ACCOUNT"),
 		StageRegion: awsCfg.Region, MaxObjects: readMaxObjects(os.Getenv), ListBudget: 10 * time.Minute, Now: time.Now,
 	}
-	lambda.Start(newHandler(c, client))
+	lambda.Start(newHandler(c, client, readRates(os.Getenv)))
 }

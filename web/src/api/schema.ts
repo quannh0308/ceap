@@ -2321,6 +2321,8 @@ export interface components {
             access?: "bucket-policy" | "open";
             ownerAccount?: string;
             url?: string;
+            /** @description The https files a url source copies into one version, in place of url; each file keeps its own name */
+            urls?: string[];
             sha256?: string;
         };
         SourceCheck: {
@@ -2345,6 +2347,7 @@ export interface components {
             ownerAccount?: string;
             region?: string;
             url?: string;
+            urls?: string[];
             sha256?: string;
             /** Format: date-time */
             createdAt: string;

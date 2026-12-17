@@ -4998,6 +4998,7 @@ type Source struct {
 	Target SourceTarget `json:"target"`
 	Unit   string       `json:"unit"`
 	Url    *string      `json:"url,omitempty"`
+	Urls   *[]string    `json:"urls,omitempty"`
 }
 
 // SourceAccess defines model for Source.Access.
@@ -5037,6 +5038,9 @@ type SourceRegistration struct {
 	// Unit The unit that owns the source; needed only when the person has roles on more than one unit
 	Unit *string `json:"unit,omitempty"`
 	Url  *string `json:"url,omitempty"`
+
+	// Urls The https files a url source copies into one version, in place of url; each file keeps its own name
+	Urls *[]string `json:"urls,omitempty"`
 }
 
 // SourceRegistrationAccess bucket-policy reads a company bucket through a statement it adds; open reads a listed open data bucket

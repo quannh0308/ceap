@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/http"
@@ -241,5 +242,59 @@ func TestCopierRoutesURLItemsAndChecksAURL(t *testing.T) {
 	}
 	if _, err := c.ListSource(context.Background(), Source{Kind: KindURL, URL: srv.URL + "/missing.csv"}, "tlc", 1); err == nil {
 		t.Fatal("want head error")
+	}
+}
+
+func TestListSourcePlansEveryFileOfAURLList(t *testing.T) {
+	srv := newFileServer(`"v1"`, true)
+	defer srv.Close()
+	f := newFake()
+	c := newCopier(f)
+	c.Fetch = &Fetcher{HTTP: srv.Client(), S3: &fakeParts{parts: map[int32][]byte{}}}
+	web := Source{ID: "tlc", Kind: KindURL, URLs: []string{srv.URL + "/a/2015-01.parquet", srv.URL + "/a/2015-02.parquet"}}
+	listing, err := c.ListSource(context.Background(), web, "tlc", 1)
+	if err != nil || listing.Objects != 2 || listing.Format != "parquet" || listing.Completes != 2 {
+		t.Fatalf("listing %+v %v", listing, err)
+	}
+	manifest := f.written["imports/tlc/1/_manifest.json"]
+	for _, want := range []string{`"files":["s3://landing/imports/tlc/1/data/2015-01.parquet","s3://landing/imports/tlc/1/data/2015-02.parquet"]`, `2015-02.parquet","size"`} {
+		if !strings.Contains(manifest, want) {
+			t.Fatalf("manifest %s lacks %s", manifest, want)
+		}
+	}
+	mixed := Source{Kind: KindURL, URLs: []string{srv.URL + "/a.parquet", srv.URL + "/b.csv"}}
+	if _, err := c.ListSource(context.Background(), mixed, "tlc", 1); !errors.Is(err, ErrMixed) {
+		t.Fatalf("mixed %v", err)
+	}
+}
+
+func TestValidateSourceChecksAURLList(t *testing.T) {
+	base := Source{ID: "tlc", Kind: KindURL, Target: TargetIngest}
+	many := make([]string, MaxURLs+1)
+	for i := range many {
+		many[i] = fmt.Sprintf("https://files.example.com/%d.parquet", i)
+	}
+	for _, tc := range []struct {
+		reason string
+		edit   func(*Source)
+	}{
+		{"not both", func(s *Source) {
+			s.URL, s.URLs = "https://x.example.com/a.csv", []string{"https://x.example.com/b.csv"}
+		}},
+		{"at most 1000", func(s *Source) { s.URLs = many }},
+		{"one url only", func(s *Source) { s.URLs, s.SHA256 = []string{"https://x.example.com/b.csv"}, strings.Repeat("0", 64) }},
+		{"named a.csv", func(s *Source) { s.URLs = []string{"https://x.example.com/1/a.csv", "https://x.example.com/2/a.csv"} }},
+		{"https", func(s *Source) { s.URLs = []string{"https://x.example.com/a.csv", "http://x.example.com/b.csv"} }},
+	} {
+		s := base
+		tc.edit(&s)
+		if _, err := ValidateSource(s, Stage{}); err == nil || !strings.Contains(err.Error(), tc.reason) {
+			t.Errorf("%s: %v", tc.reason, err)
+		}
+	}
+	ok := base
+	ok.URLs = many[:3]
+	if _, err := ValidateSource(ok, Stage{}); err != nil {
+		t.Fatal(err)
 	}
 }

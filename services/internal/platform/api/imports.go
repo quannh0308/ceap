@@ -36,6 +36,9 @@ func (s *Server) RegisterSource(ctx context.Context, req gen.RegisterSourceReque
 	b := req.Body
 	in := source.Source{ID: b.Id, Kind: source.Kind(b.Kind), Target: source.Target(b.Target), Bucket: derefText(b.Bucket), Prefix: derefText(b.Prefix),
 		Include: derefText(b.Include), OwnerAccount: derefText(b.OwnerAccount), URL: derefText(b.Url), SHA256: derefText(b.Sha256)}
+	if b.Urls != nil {
+		in.URLs = *b.Urls
+	}
 	if b.Access != nil {
 		in.Access = source.Access(*b.Access)
 	}
@@ -117,6 +120,9 @@ func (s *Server) convertSource(ctx context.Context, d ImportDeps, src source.Sou
 	out := gen.Source{Id: src.ID, Unit: src.Unit, Kind: gen.SourceKind(src.Kind), Target: gen.SourceTarget(src.Target), CreatedAt: src.CreatedAt,
 		Bucket: optional(src.Bucket), Prefix: optional(src.Prefix), Include: optional(src.Include), OwnerAccount: optional(src.OwnerAccount),
 		Region: optional(src.Region), Url: optional(src.URL), Sha256: optional(src.SHA256), Policy: optional(source.BuildPolicy(src, d.Stage.CopierRole))}
+	if len(src.URLs) > 0 {
+		out.Urls = &src.URLs
+	}
 	if src.Access != "" {
 		a := gen.SourceAccess(src.Access)
 		out.Access = &a

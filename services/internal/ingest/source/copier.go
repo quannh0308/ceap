@@ -95,7 +95,7 @@ func (c Copier) CheckAccess(ctx context.Context, s Source) Check {
 }
 
 func (c Copier) checkURL(ctx context.Context, s Source, out Check) Check {
-	r, err := HeadURL(ctx, c.Fetch.HTTP, s.URL)
+	r, err := HeadURL(ctx, c.Fetch.HTTP, s.FileURLs()[0])
 	if err != nil {
 		out.Problems = append(out.Problems, "the copier could not read the URL: "+err.Error())
 		return out
@@ -128,7 +128,8 @@ func (c Copier) ListSource(ctx context.Context, s Source, dataset string, versio
 		return Listing{}, err
 	}
 	itemsKey, doneKey := PlanKeys(dataset, version)
-	writes := map[string]any{ManifestKey(dataset, version): map[string]any{"source": s.ID, "bucket": s.Bucket, "prefix": s.Prefix, "format": format, "objects": kept},
+	writes := map[string]any{ManifestKey(dataset, version): map[string]any{"source": s.ID, "bucket": s.Bucket, "prefix": s.Prefix, "format": format, "objects": kept,
+		"files": plan.LandedFiles(c.Landing)},
 		itemsKey: plan.Items, doneKey: plan.Completes}
 	for key, body := range writes {
 		if err := c.putJSON(ctx, key, body); err != nil {
@@ -142,12 +143,7 @@ func (c Copier) ListSource(ctx context.Context, s Source, dataset string, versio
 
 func (c Copier) planSource(ctx context.Context, s Source, dataset string, version int) ([]Object, string, Plan, error) {
 	if s.Kind == KindURL {
-		r, err := HeadURL(ctx, c.Fetch.HTTP, s.URL)
-		if err != nil {
-			return nil, "", Plan{}, err
-		}
-		plan, err := PlanURL(r, dataset, version)
-		return []Object{{Key: r.URL, Size: r.Length, ETag: r.ETag}}, DetectFormat(path.Base(mustPath(r.URL))), plan, err
+		return c.planURLs(ctx, s.FileURLs(), dataset, version)
 	}
 	objs, err := c.listAll(ctx, s)
 	if err != nil {
@@ -159,6 +155,32 @@ func (c Copier) planSource(ctx context.Context, s Source, dataset string, versio
 	}
 	plan, err := BuildPlan(kept, dataset, version, s.Prefix)
 	return kept, format, plan, err
+}
+
+// planURLs reads each file's size and ETag with one HEAD and plans its copy; all files of one source share a format.
+func (c Copier) planURLs(ctx context.Context, urls []string, dataset string, version int) ([]Object, string, Plan, error) {
+	objs := make([]Object, 0, len(urls))
+	all := Plan{Items: []Item{}, Completes: []Complete{}}
+	format := ""
+	for _, raw := range urls {
+		r, err := HeadURL(ctx, c.Fetch.HTTP, raw)
+		if err != nil {
+			return nil, "", Plan{}, err
+		}
+		f := DetectFormat(path.Base(mustPath(r.URL)))
+		if format != "" && f != format {
+			return nil, "", Plan{}, fmt.Errorf("%w: %s is %s after %s files", ErrMixed, r.URL, f, format)
+		}
+		format = f
+		plan, err := PlanURL(r, dataset, version)
+		if err != nil {
+			return nil, "", Plan{}, err
+		}
+		all.Items = append(all.Items, plan.Items...)
+		all.Completes = append(all.Completes, plan.Completes...)
+		objs = append(objs, Object{Key: r.URL, Size: r.Length, ETag: r.ETag})
+	}
+	return objs, format, all, nil
 }
 
 func (c Copier) listAll(ctx context.Context, s Source) ([]Object, error) {

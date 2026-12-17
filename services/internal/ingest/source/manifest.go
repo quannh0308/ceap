@@ -67,6 +67,19 @@ type Plan struct {
 	Completes []Complete `json:"completes"`
 }
 
+// LandedFiles are the landing URIs the plan writes, one per object, in plan order: the files ingest reads.
+func (p Plan) LandedFiles(landing string) []string {
+	seen := map[string]bool{}
+	out := []string{}
+	for i := range p.Items {
+		if dest := p.Items[i].Dest; !seen[dest] {
+			seen[dest] = true
+			out = append(out, "s3://"+landing+"/"+dest)
+		}
+	}
+	return out
+}
+
 // MatchInclude reports whether the key after the prefix matches the pattern, where * is any text and ? one character.
 func MatchInclude(pattern, rest string) bool {
 	if pattern == "" {

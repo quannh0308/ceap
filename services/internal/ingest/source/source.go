@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/url"
+	"path"
 	"regexp"
 	"slices"
 	"strings"
@@ -60,6 +61,7 @@ type Source struct {
 	OwnerAccount string    `json:"ownerAccount,omitempty"`
 	Region       string    `json:"region,omitempty"`
 	URL          string    `json:"url,omitempty"`
+	URLs         []string  `json:"urls,omitempty"`
 	SHA256       string    `json:"sha256,omitempty"`
 	CreatedAt    time.Time `json:"createdAt"`
 	Check        *Check    `json:"check,omitempty"`
@@ -98,7 +100,7 @@ func ValidateSource(s Source, st Stage) (Source, error) {
 	case KindS3:
 		return validateS3(s, st)
 	case KindURL:
-		return s, validateURL(s.URL)
+		return s, validateURLs(s)
 	}
 	return s, &FieldError{Field: "kind", Reason: "must be s3 or url"}
 }
@@ -129,6 +131,40 @@ func validateS3(s Source, st Stage) (Source, error) {
 	}
 	s.Region = st.Region
 	return s, nil
+}
+
+// MaxURLs bounds the files one URL source lists, so its item and its manifest stay small.
+const MaxURLs = 1000
+
+// FileURLs are the files a URL source copies: its one URL, or its list.
+func (s Source) FileURLs() []string {
+	if len(s.URLs) > 0 {
+		return s.URLs
+	}
+	return []string{s.URL}
+}
+
+func validateURLs(s Source) error {
+	switch {
+	case s.URL != "" && len(s.URLs) > 0:
+		return &FieldError{Field: "urls", Reason: "give url or urls, not both"}
+	case len(s.URLs) > MaxURLs:
+		return &FieldError{Field: "urls", Reason: fmt.Sprintf("lists %d files; at most %d", len(s.URLs), MaxURLs)}
+	case len(s.URLs) > 0 && s.SHA256 != "":
+		return &FieldError{Field: "sha256", Reason: "is taken for one url only"}
+	}
+	names := map[string]bool{}
+	for _, raw := range s.FileURLs() {
+		if err := validateURL(raw); err != nil {
+			return err
+		}
+		name := path.Base(mustPath(raw))
+		if names[name] {
+			return &FieldError{Field: "urls", Reason: "two files are named " + name + "; each file lands under its own name"}
+		}
+		names[name] = true
+	}
+	return nil
 }
 
 func validateURL(raw string) error {

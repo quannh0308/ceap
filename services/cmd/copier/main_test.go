@@ -22,8 +22,12 @@ func (emptyS3) ListMultipartUploads(context.Context, *s3.ListMultipartUploadsInp
 	return &s3.ListMultipartUploadsOutput{}, nil
 }
 
+func (emptyS3) GetObject(context.Context, *s3.GetObjectInput, ...func(*s3.Options)) (*s3.GetObjectOutput, error) {
+	return nil, source.ErrNoObjects
+}
+
 func TestHandlerRoutesEachOp(t *testing.T) {
-	h := newHandler(source.Copier{S3: emptyS3{}, Landing: "l", MaxObjects: 5, ListBudget: time.Minute, Now: time.Now}, nil)
+	h := newHandler(source.Copier{S3: emptyS3{}, Landing: "l", MaxObjects: 5, ListBudget: time.Minute, Now: time.Now}, emptyS3{}, source.Rates{})
 	ctx := context.Background()
 	if got, err := h(ctx, event{Op: "check", Source: source.Source{Bucket: "b"}}); err != nil || got.Check == nil || got.Check.OK {
 		t.Fatalf("check %+v %v", got, err)
@@ -43,8 +47,20 @@ func TestHandlerRoutesEachOp(t *testing.T) {
 	if _, err := h(ctx, event{Op: "verify", Dataset: "d", Version: 1}); err != nil {
 		t.Fatalf("verify with no SHA-256 given: %v", err)
 	}
+	if _, err := h(ctx, event{Op: "size", Prefix: "imports/d/1/data/", Format: "parquet"}); !errors.Is(err, source.ErrNoObjects) {
+		t.Fatalf("size %v", err)
+	}
 	if _, err := h(ctx, event{Op: "read"}); !errors.Is(err, errUnknownOp) {
 		t.Fatalf("unknown %v", err)
+	}
+}
+
+func TestReadRates(t *testing.T) {
+	got := readRates(func(string) string {
+		return `{"parquet":130000,"csv":4900,"table":50000,"targetHours":2,"maxWorkers":10}`
+	})
+	if got.Parquet != 130000 || got.MaxWorkers != 10 || readRates(func(string) string { return "" }) != (source.Rates{}) {
+		t.Fatalf("rates %+v", got)
 	}
 }
 
