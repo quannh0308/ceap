@@ -315,6 +315,13 @@ def write_outputs(
         for t in sorted(set(texts) | set(counts))
     }
     store.write(s.staging + "templates.json", json.dumps(body, sort_keys=True).encode())
+    write_events_manifest(store, s, counts.get(OTHER, 0) > 0)
+
+
+def write_events_manifest(store: Store, s: Settings, has_other: bool) -> None:
+    files = [s.staging + "events/"] + ([s.staging + "events_other/"] if has_other else [])
+    body = {"files": files, "format": "parquet"}
+    store.write(s.staging + "events.json", json.dumps(body).encode())
 
 
 def second_pass(spark: SparkSession, s: Settings, store: Store) -> Report:
@@ -349,6 +356,7 @@ def second_pass(spark: SparkSession, s: Settings, store: Store) -> Report:
         entry["count"] = entry["count"] + counts.get(t, 0)
     old[OTHER] = {"text": OTHER, "count": counts.get(OTHER, 0)}
     store.write(s.staging + "templates.json", json.dumps(old, sort_keys=True).encode())
+    write_events_manifest(store, s, report.lines > 0)
     other.unpersist()
     done.unpersist()
     return report
@@ -403,7 +411,11 @@ def main(argv: list[str], secrets: Any, s3: Any) -> int:
     spark = (
         SparkSession.builder.appName("ceap-logs")
         .config("spark.sql.session.timeZone", "UTC")
+        .config("spark.hadoop.mapreduce.fileoutputcommitter.marksuccessfuljobs", "false")
         .getOrCreate()
+    )
+    spark.sparkContext._jsc.hadoopConfiguration().set(
+        "mapreduce.fileoutputcommitter.marksuccessfuljobs", "false"
     )
     report = run(spark, args, s3_store(s3), key)
     return report.lines
