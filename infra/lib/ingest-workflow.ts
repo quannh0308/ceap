@@ -143,8 +143,7 @@ export class IngestWorkflow extends Construct {
     const refuse = sfn.Pass.jsonata(this, 'RefuseCeiling', { outputs: { Error: 'OverCeiling', Cause: ceilingReason(props.config) } });
     refuse.next(failed);
     owner.next(ingesting)
-      .next(catchInto(this.sizeInput(props)))
-      .next(catchInto(this.recordSizing(props)))
+      .next(catchInto(this.sizeInput(props))).next(catchInto(this.recordSizing(props)))
       .next(sfn.Choice.jsonata(this, 'CheckCeiling')
         .when(sfn.Condition.jsonata(`{% $size.ingestMinutes + $size.profileMinutes > ${props.config.ingest.maxHours * 60} %}`), refuse)
         .otherwise(sized));
