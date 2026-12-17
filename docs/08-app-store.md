@@ -167,6 +167,8 @@ MCP tool installs, enables or uninstalls.
    `handoff` with that source id. It has no S3 right; the platform run
    `ceap-<stage>-logrun` copies the new files and groups the lines. Enabling it
    is refused for a source with another target or a failed access check.
+   In 39c2 the same path carried about 1 billion HDFS lines in 9 runs and
+   the telco network events (see [real data](12-real-data.md)).
 5. `data-insights` and `anomaly-watch` (milestone 27): the two default apps,
    below.
 6. `rag-enrich` (milestone 22): grounded Enrich. Its index connector turns

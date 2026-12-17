@@ -165,6 +165,8 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 | Iceberg | Outcome | `outcomes` |
 | Iceberg | Features and batch scores | `features_<program>`, `scores_<program>` |
 | S3 artifacts bucket | model file | `models/<name>/<version>/model.json` |
+| S3 proof bucket (stages with `proofBucket` only) | repeated public logs for a scale proof, kept 7 days | `ceap-<stage>-proof-<account>`, `hdfs-1b/logs/batch=<b>/copy=<k>/part-<p>.gz`, `telco/network/` |
+| Iceberg | Per-run distinct sketches of an append dataset, read by the profile (39c2) | `ds_<dataset>__sketch` (`_run`, column, HLL sketch) |
 | Secrets Manager | webhook and tool secrets | `ceap/<stage>/<program>/<kind>` |
 | Step Functions | Run execution history | one execution per run, named by run id |
 | EventBridge | stage changes | events on bus `ceap-<stage>`, see structure.md |
