@@ -281,7 +281,10 @@ function entryStates(table: dynamodb.ITableV2): Record<string, State> {
 
 function listStates(table: dynamodb.ITableV2, copier: string): Record<string, State> {
   return {
-    ListLogs: invoke(copier, "{% {'op': 'loglist', 'source': $source, 'dataset': $id, 'run': $run} %}", 'PickNoFiles', { listing: '{% $states.result.Payload.listing %}' }),
+    ListLogs: {
+      ...invoke(copier, "{% {'op': 'loglist', 'source': $source, 'dataset': $id, 'run': $run} %}", 'PickNoFiles', { listing: '{% $states.result.Payload.listing %}' }),
+      Retry: [...LAMBDA_RETRY, { ErrorEquals: ['States.TaskFailed'], IntervalSeconds: 20, BackoffRate: 2, MaxAttempts: 2 }],
+    },
     PickNoFiles: { Type: 'Choice', Choices: [{ Condition: '{% $listing.objects = 0 %}', Next: 'NoNewFiles' }], Default: 'MarkRunning' },
     NoNewFiles: { Type: 'Succeed', Comment: 'A run with no new files ends here and starts no Glue job.' },
     MarkRunning: updateVersion(table, 'SET #s = :s, #f = :f, kind = :k, runNow = :r, updatedAt = :t', {

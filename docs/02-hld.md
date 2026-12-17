@@ -183,6 +183,48 @@ The examples are invented, to show how the entities relate.
 - **Many URLs.** A URL source lists up to 1,000 https files (`urls`), for
   example one TLC month each. They land under their own names in one version.
 
+### Log files (milestone 39c1)
+
+- **Source.** A `logs` source is a 43 source with target `logs`: an S3 prefix
+  or https URLs of text, syslog (RFC 3164 and 5424) or JSON lines files, also
+  in `.gz`, `.zip` and `.tar.gz`. The `log-connector` app names one such
+  source and answers each run with `handoff` and the source id. It lists no
+  file and holds no S3 right. An import of a logs source
+  (`POST /datasets/{id}/imports`) starts the same run.
+- **One dataset, many runs.** A log dataset has kind `append`: one version,
+  version 1, and each run adds its rows with `_run = r`. The append ingest
+  deletes only `_dataset_version = 1 AND _run = r`, so a rerun keeps the row
+  count. Each run also writes one HLL sketch per column; the sample table
+  keeps a share per run in proportion to its rows.
+- **New files only.** The copier lists keys after the watermark less the
+  overlap (`logs.overlapMinutes`, default 60) and drops keys whose ledger item
+  has the same ETag. After the run is READY the logwork Lambda writes one
+  ledger item per file with `BatchWriteItem`, then moves the watermark with a
+  condition on its old value. Ledger items older than the overlap plus one day
+  are deleted. A run with no new files ends before any copy or Glue job.
+- **Run.** `ceap-<stage>-logrun`: list, gate, copy, gate, unpack, gate, the
+  log job `ceap-<stage>-logs`, an optional second mining pass behind its own
+  gate, the append ingest, then the commit. The unpack step
+  (`ceap-<stage>-logwork`, 10 GB disk) cuts `.zip`, `.tar.gz` and `.gz` files
+  over 256 MB into `.gz` parts of about 128 MB uncompressed and counts their
+  lines; archives over `logs.archiveMaxBytes` (default 2 GiB) are refused.
+  The log job, the unpack step and the ingest run as the ingest role, the only
+  reader of raw lines.
+- **Mining.** The job masks numbers, IP addresses, hex ids, UUIDs, paths and
+  emails with typed tokens (`masks.json`), matches each line against the saved
+  `drain3` state on the executors, mines a sample of at most 1,000,000
+  unmatched lines on the driver (stratified by source and day, seeded by
+  dataset and run), and matches again. It writes the masked lines once under
+  `logwork/<id>/<run>/parsed/` (2-day lifecycle) and the event rows under
+  `events/`. When more than 5% of a run's lines match no event type, a second
+  pass mines at most 500,000 of them if the budget gate allows it; otherwise
+  the version lists a skipped step with the share.
+- **Personal data.** Parameters carry their mask type; `<IP>` and `<EMAIL>`
+  values are written as their 39a hash. Ingest skips personal detection on
+  `param_1` to `param_8` and `param_types`. A plain word such as a user name
+  can stay in a template. Event types carry the template text cut to 80
+  characters; no line, parameter or template goes to a model in 39c1.
+
 ### Upload in parts (milestone 43d)
 
 - **When.** `POST /datasets` with a `size` over 1 GiB opens an S3 multipart

@@ -18,7 +18,7 @@ const (
 	StreamMaxBytes   = int64(20) << 30
 	URLMaxBytes      = int64(1) << 40
 	maxRedirects     = 3
-	urlHeadTimeout   = 30 * time.Second
+	urlHeadTimeout   = 90 * time.Second
 	partFetchTimeout = 10 * time.Minute
 )
 
