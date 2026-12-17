@@ -343,3 +343,17 @@ Customer care and scientist of Orders and delivery.
 Two of the 92 `AUDIT#dev` items are short items from before the audit
 trail (sort key `AT#`). The trail does not list them, so they got no
 index item. Evidence lives outside the repository with the run notes.
+
+## Log files (milestone 39c1)
+
+A log line holds personal values in its variable parts. The log job masks
+them with typed tokens before any grouping and writes each `<IP>` and
+`<EMAIL>` parameter as its 39a hash (`ip` and `email` normalisers), so 39b can
+join on hashed IP addresses. Ingest then skips personal detection on
+`param_1` to `param_8` and `param_types`; it still runs on `host`, the JSON
+key columns and `extra`. The masks do not catch a plain word such as a user
+name, so a template can hold one ("Accepted password for alice"). No line,
+parameter or template goes to a model in 39c1; an event type is the template
+text cut to 80 characters. On HDFS v1 the 11,175,629 rows hold no personal
+column finding and every IP parameter is a 64-character hash.
+

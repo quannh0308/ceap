@@ -55,8 +55,8 @@ Risks that could double a part:
   - [ ] 4.3 Typed parameters; `<IP>` and `<EMAIL>` hashed after the 39a normaliser; ingest `--skip_detect` on the parameter columns; template naming through the guard, the only model input (built: all but the naming; an event type is the template text cut to 80 characters, and no model is called)
   - _Requirements: 5.1-5.2, 6.1-6.3_
 
-- [ ] 5. HDFS v1 proof (0.5-1 day)
-  - [ ] 5.1 HDFS v1 by 43 URL import from Zenodo to READY on dev; run time and cost in `docs/12-real-data.md`; `make check` green
+- [x] 5. HDFS v1 proof (0.5-1 day)
+  - [x] 5.1 HDFS v1 by 43 URL import from Zenodo to READY on dev; run time and cost in `docs/12-real-data.md`; `make check` green
   - _Requirements: 2.7, 10.1_
 
 ## Part 39c2: Accuracy, telco pack and the billion-line proof (4-6.5 days)

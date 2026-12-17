@@ -650,3 +650,43 @@ dev on 2026-12-15 and 2026-12-16, these parts ran on their own:
   `airport_fee` are empty before 2017, as the TLC columns started later.
 - **Time and cost:** 72 minutes from the import start to the checks, about
   1.8 USD (doc 10, section 7).
+
+## HDFS v1 logs (milestone 39c1)
+
+- **Data:** Loghub HDFS v1, `HDFS_v1.zip` (186,645,559 bytes) from
+  [Zenodo record 8196385](https://zenodo.org/records/8196385), CC BY 4.0,
+  by the Loghub authors (Zhu et al., "Loghub: A Large Collection of System
+  Log Datasets for AI-driven Log Analytics", ISSRE 2023).
+- **How it got in:** one URL source with target `logs`; an import of it
+  starts a log run. Zenodo answers a HEAD in 1 to 45 s and names no byte
+  ranges there, so the copier streamed the file (a ranged GET does get
+  206). The unpack step cut `HDFS.log` (1,577,982,906 bytes) into 12 `.gz`
+  parts of about 128 MB and skipped the CSV files in the archive. Nothing
+  came to the host.
+- **Size:** 11,175,629 lines, counted by the unpack step, the number
+  Loghub states; 11,175,629 event rows in version 1, `_run = 3`, 16
+  columns, from 2008-11-09 20:35:18 to 2008-11-11 11:16:28 UTC.
+- **Grouping:** the first committed run mined a stratified sample of
+  999,190 lines in about 5 s on the driver into 38 templates; 96 lines (under
+  0.001%) matched none. The largest are "Receiving block", "addStoredBlock",
+  "PacketResponder" and "Received block of size", about 1.7 million lines
+  each. Every IP parameter is a 64-character hash; ingest found no personal
+  column.
+- **Matching speed (task 2.6):** the parse and mask pass ran at about 4,900
+  lines per core-second (12 tasks of about 932,000 lines in 180 to 206 s on
+  one G.1X executor); the spec guessed 10,000. The whole job, both Python
+  passes, ran 1,057 s on 2 workers, 5,290 lines per worker-second. The
+  stage rate `logs.linesPerWorkerSecond` is 4,500.
+- **Learn once, then update:** a rerun of run 3 loaded the saved state and
+  matched 11,175,554 lines (99.9993%) to its template ids before mining; it
+  mined 75 lines in 0.001 s, and the Glue job ran 895 s.
+- **New files only:** a run started while the file was in the ledger
+  listed it, found no new file and ended in 14 s with no copy and no Glue
+  job.
+- **Time and cost:** run 3 took 39 minutes from the import to READY; its
+  log job ran 1,057 s for 0.26 USD and its ingest 212 s. The rerun of run 3
+  cost, from the version's settled costs: log job 0.22, ingest 0.06,
+  profile 0.06, checks 0.24 (976 s; the checks after run 3 ran 126 s, not yet
+  explained), anomaly 0.04 and unpack 0.05 USD. Runs 1 and 2 failed on two
+  bugs found here (the ingest prefix and a slow Zenodo HEAD), fixed before
+  run 3. All runs together cost 1.50 USD of Glue on the dev ledger.

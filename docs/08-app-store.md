@@ -162,6 +162,11 @@ MCP tool installs, enables or uninstalls.
 2. `slack-ask`: Ask through Slack.
 3. `github-route`: Route a gap to a GitHub issue.
 4. `csv-url-connector`: pull a CSV from an HTTPS URL on a schedule.
+   `log-connector` (milestone 39c1) is a connector of kind `logs`: config
+   `source` names a 43 source with target `logs`, and each run answers
+   `handoff` with that source id. It has no S3 right; the platform run
+   `ceap-<stage>-logrun` copies the new files and groups the lines. Enabling it
+   is refused for a source with another target or a failed access check.
 5. `data-insights` and `anomaly-watch` (milestone 27): the two default apps,
    below.
 6. `rag-enrich` (milestone 22): grounded Enrich. Its index connector turns
