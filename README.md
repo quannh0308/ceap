@@ -196,11 +196,17 @@ success: description_present_and_correct
 Open a dataset and CEAP shows its family (the main table and the tables
 linked to it) on one Summary page:
 
-- **What it contains:** each table in plain words, its rows and up to 2
-  facts CEAP found. Products and Customers pages give one row per
-  product and counts per customer group.
-- **How good it is:** the share of complete records and the top issues,
-  each with who can fix it: the data owner, customers or CEAP.
+- **What it contains:** the family total, which adds up its tables, then
+  one row per table with its name, row noun and rows, and up to 2 facts
+  CEAP found. Products and Customers pages give one row per product and
+  counts per customer group.
+- **How good it is:** the share of values filled and the top issues, each
+  naming its table and denominator and who can fix it: the data owner,
+  customers or CEAP. A column that was not collected (filled in at most 1
+  in 100,000 rows, or empty in every month before a date) and a column
+  whose emptiness means "none" (such as `errors`) are not gaps.
+- **How long it took:** the first and the latest load, end to end and per
+  step, with rows, cost and the estimate.
 - **What to do:** the main point. Actions are ranked by expected outcomes
   (treated records × chance) once CEAP has learned the outcome, else by how
   many records they reach. Expected outcomes are not the effect of the

@@ -367,5 +367,6 @@ def test_pattern_skips_city_names_and_reads_letter_runs_as_one_shape(spark: Spar
     codes = [(f"AB{n:03d}", "x") for n in range(110)] + [("ABCD123", "y")]
     facts = [ColumnFacts("merchant_city", "string", 160, 7.0)]
     assert find_code_columns(facts, Roles()) == []
-    shapes = find_dominant_shapes(spark.createDataFrame(codes, "code string, note string"), ["code"])
+    df = spark.createDataFrame(codes, "code string, note string")
+    shapes = find_dominant_shapes(df, ["code"])
     assert shapes["code"] == ["A999"]

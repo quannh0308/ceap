@@ -19,7 +19,7 @@ const (
 
 var (
 	shopNouns   = map[string]string{RoleOrders: "order", RoleLines: "order line", RoleProducts: "product", RoleCustomers: "customer", RoleReviews: "review"}
-	tableWords  = map[string]string{"trans": "transaction", "txn": "transaction", "txns": "transaction", "disp": "account link", "order": "payment order"}
+	tableWords  = map[string]string{"trans": "transaction", "txn": "transaction", "txns": "transaction", "disp": "account link", "order": "standing order"}
 	vagueWords  = []string{"full", "history", "data", "raw", "all", "table", "main", "clean", "new", "old", "copy", "sample", "slice"}
 	vagueNouns  = []string{"record", "records", "event", "events", "row", "rows", "entry", "entries", "data", "display", "occurrence", "step", "item"}
 	vagueTwoWay = " or "
@@ -139,7 +139,7 @@ func Plural(noun string) string {
 	return noun + "s"
 }
 
-// CountOf writes a count with its noun, such as "1 transaction" or "6,471 payment orders".
+// CountOf writes a count with its noun, such as "1 transaction" or "6,471 standing orders".
 func CountOf(n int64, noun string) string {
 	if n == 1 {
 		return "1 " + noun

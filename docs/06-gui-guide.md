@@ -232,8 +232,19 @@ page. Each page has its own address, so you can share a link to it.
   the data says and its numbers. **How CEAP checked** shows the pinned SQL. A
   contradicted statement does not change how CEAP reads the data.
 - **Summary** answers three questions on one screen. The title and one
-  sentence say what the data is. Up to 4 numbers follow, such as orders,
-  products, people and the share of complete records. One line names the
+  sentence say what the data is: the family total of rows, which is the
+  sum of its tables, the date range of their time columns and the largest
+  table ("1,079,680 rows in 8 tables, Jan 1993 to Dec 1998. Most are
+  transactions (1,056,320 in fin_trans)"). Up to 4 numbers follow, such as
+  rows, products, people and the share of values filled. One line says how
+  long the first load took, for how many rows, at what cost, and the
+  estimate for load and profile; a second line gives the latest version.
+  The fold **How long each step took** lists the import, load, profile,
+  checks, anomaly scan and mining with their time, rows, cost and
+  estimate, then the waiting and start-up time. A step that is running,
+  failed, skipped, waited for a free Glue slot or ran twice says so.
+  Versions loaded before CEAP kept these times say "times are not
+  recorded". One line names the
   top proposal with its state, its first action and its expected result,
   and links to all proposals. **What stands out** shows the top 3 facts
   CEAP mined, with fraud and other flag facts first. **What your data can
@@ -245,10 +256,14 @@ page. Each page has its own address, so you can share a link to it.
   its reason ("11 of 11 columns match the bank pack") and a button to
   confirm it. Products and Customers leave the menu, and **See products**
   leaves the Summary, when no table has a product or a person column. Then three cards:
-  **What it contains** lists each table in plain words with its rows and
-  up to 2 facts CEAP found. **Data quality** shows the share of complete
-  records and up to 5 issues, each with its count and who can fix it:
-  the data owner, customers or CEAP. **Suggested actions** shows the top 3
+  **What it contains** lists one row per table: its name, its row noun and
+  its rows ("fin_trans, transactions, 1,056,320"), and up to 2 facts CEAP
+  found. A family holds up to 20 linked tables; tables left out above 20
+  are named. Every table of a family opens the same family. **Data
+  quality** shows the share of values filled and up to 5 issues, each
+  with its table and denominator ("782,812 of 1,056,320 transactions in
+  fin_trans (74.1%)") and who can fix it: the data owner, customers or
+  CEAP. A share under 0.1% reads "under 0.1%". **Suggested actions** shows the top 3
   actions, each with a start button and, once CEAP has learned it, the
   outcomes it expects, for example "About 42 reviews expected".
 - **Products** lists every product: units sold, orders, buyers, revenue,
