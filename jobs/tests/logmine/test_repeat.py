@@ -71,3 +71,9 @@ def test_a_source_of_the_wrong_size_is_refused(tmp_path: Any) -> None:
 
     with pytest.raises(repeat.RepeatError, match="5 bytes"):
         repeat.download(Landed(), "s3://landing/imports/x/HDFS_v1.zip", str(tmp_path / "z"))
+
+
+def test_the_telco_network_log_is_written_on_aws_not_the_host(tmp_path: Any) -> None:
+    s3 = FakeS3()
+    got = repeat.write_telco_log(s3, "b", tmp_path)
+    assert got["lines"] > 50_000 and s3.objects["b/" + repeat.TELCO_KEY].startswith(b"<")

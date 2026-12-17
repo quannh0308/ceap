@@ -8,10 +8,13 @@ import urllib.request
 import zipfile
 from collections.abc import Callable, Iterable, Iterator
 from datetime import date, timedelta
+from pathlib import Path
 from typing import Any
 
 import boto3
 from pyspark.sql import SparkSession
+
+from ceap_jobs.data.telco import write_telco
 
 SOURCE_URL = "https://zenodo.org/records/8196385/files/HDFS_v1.zip?download=1"
 SOURCE_BYTES = 186_645_559
@@ -20,6 +23,7 @@ COPIES_PER_BATCH = 10
 BATCHES = 9
 PART_BYTES = 128 * 1024**2
 PREFIX = "hdfs-1b"
+TELCO_KEY = "telco/network/telco_network.log"
 DOWNLOAD_TIMEOUT = 300
 
 Task = tuple[int, int, str, int]
@@ -162,14 +166,24 @@ def repeat_batch(
 def parse_args(argv: list[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser()
     p.add_argument("--bucket", required=True)
-    p.add_argument("--batch", type=int, required=True)
+    p.add_argument("--batch", type=int, default=0)
+    p.add_argument("--telco", action="store_true")
     p.add_argument("--source", default=SOURCE_URL)
     args, _ = p.parse_known_args(argv)
     return args
 
 
+def write_telco_log(s3: Any, bucket: str, folder: Path) -> dict[str, Any]:
+    log = next(p for p in write_telco(folder) if p.suffix == ".log")
+    body = log.read_bytes()
+    s3.put_object(Bucket=bucket, Key=TELCO_KEY, Body=body)
+    return {"key": TELCO_KEY, "lines": count_lines(body), "bytes": len(body)}
+
+
 def main(argv: list[str], s3: Any) -> dict[str, Any]:
     args = parse_args(argv)
+    if args.telco:
+        return write_telco_log(s3, args.bucket, Path("/tmp/telco"))
     sc = SparkSession.builder.appName("ceap-logs-repeat").getOrCreate().sparkContext
     bucket = args.bucket
 
