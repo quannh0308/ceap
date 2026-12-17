@@ -71,7 +71,7 @@ tables:
   - name: complaints
     noun: complaint
     needs: [complaint_time]
-signals: [subscriber, msisdn, imei, cell, churn, tariff, roaming]
+signals: [subscriber, msisdn, imei, cell, churn, tariff, roaming, tenure, contract, phoneservice, multiplelines, internetservice, streaming]
 outcomes:
   - outcomes/churn.yaml
   - outcomes/network-complaint.yaml

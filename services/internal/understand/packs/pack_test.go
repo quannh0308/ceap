@@ -21,7 +21,7 @@ var released = map[string]string{
 	"general/pack.yaml":                     "f2c6112bc9856d43b38fa08d8417ac09eba72ae4510a42b203fdcc0fcec6c2a5",
 	"telco/outcomes/churn.yaml":             "57976c6de9d1bf894e574133684e6afbc27d18a3f1ad00b984da9295f1f7f781",
 	"telco/outcomes/network-complaint.yaml": "bcca2bc0e1a7c15d68c836a83152b4531586666124ab3b055221aacd34c951db",
-	"telco/pack.yaml":                       "d0ae04f25fb6c06fcf390b5c0113230b0dd342f711f5affccb5077a432a641b6",
+	"telco/pack.yaml":                       "bcfa8a7f08af79e2036edf46933b63fa9f7bd8d1ad39b92e774a92e5af21bf1c",
 	"shop/pack.yaml":                        "dbf1887e3bdfa131359d0e63d26c0cb80932b818ff5dc91c6dab6a810e0861bb",
 }
 
