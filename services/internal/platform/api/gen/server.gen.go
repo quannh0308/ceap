@@ -322,6 +322,7 @@ func (e ColumnRoleSource) Valid() bool {
 // Defines values for ConnectorRunStatus.
 const (
 	ConnectorRunStatusFailed   ConnectorRunStatus = "failed"
+	ConnectorRunStatusHandoff  ConnectorRunStatus = "handoff"
 	ConnectorRunStatusIndexed  ConnectorRunStatus = "indexed"
 	ConnectorRunStatusQueued   ConnectorRunStatus = "queued"
 	ConnectorRunStatusRunning  ConnectorRunStatus = "running"
@@ -332,6 +333,8 @@ const (
 func (e ConnectorRunStatus) Valid() bool {
 	switch e {
 	case ConnectorRunStatusFailed:
+		return true
+	case ConnectorRunStatusHandoff:
 		return true
 	case ConnectorRunStatusIndexed:
 		return true
@@ -448,6 +451,24 @@ func (e DataQuestionNextKind) Valid() bool {
 	case DataQuestionNextKindProgram:
 		return true
 	case DataQuestionNextKindRequest:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for DatasetKind.
+const (
+	Append   DatasetKind = "append"
+	Snapshot DatasetKind = "snapshot"
+)
+
+// Valid indicates whether the value is a known member of the DatasetKind enum.
+func (e DatasetKind) Valid() bool {
+	switch e {
+	case Append:
+		return true
+	case Snapshot:
 		return true
 	default:
 		return false
@@ -2385,6 +2406,9 @@ type Dataset struct {
 	Findings *[]Finding `json:"findings,omitempty"`
 	Id       string     `json:"id"`
 
+	// Kind snapshot makes a new version per load; append adds each run's rows to version 1
+	Kind *DatasetKind `json:"kind,omitempty"`
+
 	// PersonalHidden True when the caller holds the dataset only through a grant, so its personal column findings are left out
 	PersonalHidden *bool   `json:"personalHidden,omitempty"`
 	Reason         *string `json:"reason"`
@@ -2392,11 +2416,17 @@ type Dataset struct {
 	// Refusal A heavy step the budget gate stopped before it started
 	Refusal  *BudgetRefusal `json:"refusal,omitempty"`
 	RowCount int64          `json:"rowCount"`
-	Schema   Schema         `json:"schema"`
-	Status   DatasetStatus  `json:"status"`
-	Table    string         `json:"table"`
-	Version  int            `json:"version"`
+
+	// Runs For an append dataset, the runs committed to version 1
+	Runs    *int          `json:"runs,omitempty"`
+	Schema  Schema        `json:"schema"`
+	Status  DatasetStatus `json:"status"`
+	Table   string        `json:"table"`
+	Version int           `json:"version"`
 }
+
+// DatasetKind snapshot makes a new version per load; append adds each run's rows to version 1
+type DatasetKind string
 
 // DatasetActions defines model for DatasetActions.
 type DatasetActions struct {

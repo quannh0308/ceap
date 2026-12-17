@@ -18,9 +18,8 @@ import (
 const LogVersion = 1
 
 var (
-	ErrNotLogs     = errors.New("the source is not a logs source")
-	ErrNotAppend   = errors.New("the dataset already holds versions that are not a log dataset")
-	ErrSourceCheck = errors.New("the source has not passed its access check")
+	ErrNotLogs   = fmt.Errorf("the source is not a logs source: %w", dataset.ErrInvalid)
+	ErrNotAppend = fmt.Errorf("the dataset already holds versions that are not a log dataset: %w", dataset.ErrVersionTaken)
 )
 
 // RunInput is the log run state machine's input.

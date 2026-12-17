@@ -9,6 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/ingest/logrun"
 	"github.com/quannh0308/ceap/services/internal/ingest/source"
 	"github.com/quannh0308/ceap/services/internal/platform/api"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
@@ -16,12 +17,12 @@ import (
 )
 
 type importEnv struct {
-	machine, copier, copierRole, openBuckets, accounts, region string
+	machine, copier, copierRole, openBuckets, accounts, region, logrun string
 }
 
 func readImportEnv(getenv func(string) string) importEnv {
 	return importEnv{machine: getenv("CEAP_IMPORT_STATE_MACHINE"), copier: getenv("CEAP_COPIER_FUNCTION"), copierRole: getenv("CEAP_COPIER_ROLE_ARN"),
-		openBuckets: getenv("CEAP_OPEN_BUCKETS"), accounts: getenv("CEAP_SOURCE_ACCOUNTS"), region: getenv("AWS_REGION")}
+		openBuckets: getenv("CEAP_OPEN_BUCKETS"), accounts: getenv("CEAP_SOURCE_ACCOUNTS"), region: getenv("AWS_REGION"), logrun: getenv("CEAP_LOGRUN_STATE_MACHINE")}
 }
 
 func buildStage(e importEnv) source.Stage {
@@ -35,11 +36,15 @@ func buildStage(e importEnv) source.Stage {
 	return st
 }
 
-func buildImportDeps(awsCfg aws.Config, e importEnv, sources *store.Sources, datasets dataset.Repository, owners org.OwnerReader) api.ImportDeps {
+func buildImportDeps(awsCfg aws.Config, e importEnv, sources *store.Sources, datasets dataset.Repository, owners org.OwnerReader, ledger logrun.Store) api.ImportDeps {
 	if e.machine == "" || e.copier == "" {
 		return api.ImportDeps{}
 	}
-	return api.ImportDeps{Owners: owners, Deps: source.Deps{
+	var logs api.LogRunStarter
+	if e.logrun != "" {
+		logs = logrun.Starter{Datasets: datasets, Sources: sources, Store: ledger, Machine: logrun.StepFunctions{Client: sfn.NewFromConfig(awsCfg), Arn: e.logrun}}
+	}
+	return api.ImportDeps{Owners: owners, Logs: logs, Deps: source.Deps{
 		Store: sources, Datasets: datasets, Stage: buildStage(e),
 		Checker:  source.LambdaChecker{Client: lambdasvc.NewFromConfig(awsCfg), Function: e.copier},
 		Workflow: source.Machine{Client: sfn.NewFromConfig(awsCfg), Arn: e.machine},

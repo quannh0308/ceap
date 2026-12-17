@@ -6,6 +6,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import { anomalyJobName } from './anomaly-job';
 import { checksMachineArn } from './checks-workflow';
 import { copierName, importMachineArn } from './import-workflow';
+import { logrunMachineArn } from './logs-workflow';
 import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, checksJobName, monitorJobName, rollupJobName, scoreJobName, statusJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
@@ -180,7 +181,7 @@ export function buildTrainArn(config: StageConfig): string {
 /** buildImportApiStatements lets the API queue checks, start imports and run the copier's access check. */
 export function buildImportApiStatements(config: StageConfig): iam.PolicyStatement[] {
   return [
-    new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [checksMachineArn(config), importMachineArn(config)] }),
+    new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [checksMachineArn(config), importMachineArn(config), logrunMachineArn(config)] }),
     new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [buildArn(config, 'lambda', `function:${copierName(config)}`)] }),
   ];
 }

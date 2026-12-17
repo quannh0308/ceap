@@ -146,8 +146,13 @@ function useProfile(id: string, ready: boolean) {
   return useQuery({ queryKey: ['profile', id], queryFn: async () => readData(await api.GET('/datasets/{id}/profile', { params: { path: { id } } })), enabled: ready });
 }
 
+export function runsLine(dataset: Dataset): string {
+  if (dataset.kind !== 'append' || !dataset.runs) return '';
+  return `version ${dataset.version}, run ${dataset.runs} of ${dataset.runs}, `;
+}
+
 function Subtitle({ dataset, updatedAt }: { dataset: Dataset; updatedAt?: string }) {
-  return <>{count(dataset.rowCount)} rows, {count(dataset.columnCount)} columns{updatedAt && <>, updated <RelativeTime iso={updatedAt} /></>}</>;
+  return <>{runsLine(dataset)}{count(dataset.rowCount)} rows, {count(dataset.columnCount)} columns{updatedAt && <>, updated <RelativeTime iso={updatedAt} /></>}</>;
 }
 
 function JumpLinks() {

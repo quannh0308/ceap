@@ -351,6 +351,10 @@ func convertDataset(d dataset.Dataset) gen.Dataset {
 		Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), Table: d.Table,
 		RowCount: d.RowCount, ColumnCount: d.ColumnCount, Reason: reason, Schema: convertSchema(d.Schema),
 	}
+	if d.Kind == dataset.KindAppend {
+		kind, runs := gen.Append, d.Runs
+		out.Kind, out.Runs = &kind, &runs
+	}
 	if len(d.Costs) > 0 {
 		costs := make([]gen.StepCost, 0, len(d.Costs))
 		for _, c := range d.Costs {

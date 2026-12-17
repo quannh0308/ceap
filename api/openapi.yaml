@@ -3749,7 +3749,7 @@ components:
         version:
           type: integer
           description: The dataset version the run created; 0 when it could not create one
-        status: { type: string, enum: [queued, running, uploaded, indexed, failed] }
+        status: { type: string, enum: [queued, running, uploaded, indexed, handoff, failed] }
         reason: { type: string }
         at: { type: string, format: date-time }
         startedAt: { type: string, format: date-time }
@@ -5105,6 +5105,13 @@ components:
           type: string
         version:
           type: integer
+        kind:
+          type: string
+          enum: [snapshot, append]
+          description: snapshot makes a new version per load; append adds each run's rows to version 1
+        runs:
+          type: integer
+          description: For an append dataset, the runs committed to version 1
         status:
           $ref: "#/components/schemas/DatasetStatus"
         table:

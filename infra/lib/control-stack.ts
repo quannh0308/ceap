@@ -28,7 +28,7 @@ import { GateFunction } from './gate-state';
 import { HeavyQuery } from './heavy-query';
 import { UploadProof } from './upload-proof';
 import { brainJobName, busName, checksJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
-import { grantLogRuns } from './logs-workflow';
+import { grantLogRuns, logrunMachineArn } from './logs-workflow';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
 import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
@@ -416,7 +416,7 @@ export class ControlStack extends Stack {
       CEAP_API_FUNCTION_ARN: apiFunctionArn(config),
       CEAP_CHECKS_JOB: checksJobName(config),
       CEAP_CHECKS_STATE_MACHINE: checksMachineArn(config),
-      CEAP_IMPORT_STATE_MACHINE: importMachineArn(config),
+      CEAP_IMPORT_STATE_MACHINE: importMachineArn(config), CEAP_LOGRUN_STATE_MACHINE: logrunMachineArn(config),
       CEAP_COPIER_FUNCTION: copierName(config),
       CEAP_COPIER_ROLE_ARN: copierRoleArn(config),
       CEAP_DATA_JOBS_USD: String(config.limits.dataJobsUsd), CEAP_UPLOAD_MAX_BYTES: String(config.upload.maxBytes),

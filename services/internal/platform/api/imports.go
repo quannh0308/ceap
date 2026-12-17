@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/ingest/source"
@@ -16,6 +17,12 @@ var ErrImportsNotConfigured = errors.New("this stage has no import workflow")
 type ImportDeps struct {
 	source.Deps
 	Owners org.OwnerReader
+	Logs   LogRunStarter
+}
+
+// LogRunStarter starts a log run, the import of a logs source: new files only, into version 1 of an append dataset.
+type LogRunStarter interface {
+	Start(ctx context.Context, datasetID, sourceID, timeField string, now time.Time) (int, error)
 }
 
 func (s *Server) imports() (ImportDeps, error) {
@@ -82,11 +89,25 @@ func (s *Server) CreateImport(ctx context.Context, req gen.CreateImportRequestOb
 	if req.Body == nil {
 		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
 	}
+	if src, err := d.Store.GetSource(ctx, req.Body.Source); err == nil && src.Target == source.TargetLogs && d.Logs != nil {
+		return s.startLogRun(ctx, d, req.Id, src)
+	}
 	im, v, err := source.CreateImport(ctx, d.Deps, req.Id, req.Body.Source, s.deps.Now())
 	if err != nil {
 		return nil, err
 	}
 	return gen.CreateImport202JSONResponse(convertImport(im, v)), nil
+}
+
+func (s *Server) startLogRun(ctx context.Context, d ImportDeps, datasetID string, src source.Source) (gen.CreateImportResponseObject, error) {
+	if _, err := d.Logs.Start(ctx, datasetID, src.ID, "", s.deps.Now()); err != nil {
+		return nil, err
+	}
+	v, err := d.Datasets.GetDatasetVersion(ctx, datasetID, 1)
+	if err != nil {
+		return nil, err
+	}
+	return gen.CreateImport202JSONResponse(convertImport(source.Import{Dataset: datasetID, Version: 1, Source: src.ID}, v)), nil
 }
 
 func (s *Server) GetImport(ctx context.Context, req gen.GetImportRequestObject) (gen.GetImportResponseObject, error) {

@@ -2175,7 +2175,7 @@ export interface components {
             /** @description The dataset version the run created; 0 when it could not create one */
             version: number;
             /** @enum {string} */
-            status: "queued" | "running" | "uploaded" | "indexed" | "failed";
+            status: "queued" | "running" | "uploaded" | "indexed" | "handoff" | "failed";
             reason: string;
             /** Format: date-time */
             at: string;
@@ -3113,6 +3113,13 @@ export interface components {
             personalHidden?: boolean;
             id: string;
             version: number;
+            /**
+             * @description snapshot makes a new version per load; append adds each run's rows to version 1
+             * @enum {string}
+             */
+            kind?: "snapshot" | "append";
+            /** @description For an append dataset, the runs committed to version 1 */
+            runs?: number;
             status: components["schemas"]["DatasetStatus"];
             table: string;
             /** Format: int64 */
