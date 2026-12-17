@@ -152,6 +152,12 @@ func buildConnectorDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Clien
 	return api.ConnectorDeps{Registry: connectors, Schedules: schedules, Run: run, Runs: runs, Queue: queue}
 }
 
+func buildUploads(awsCfg aws.Config, cfg config.Config, datasets *store.Datasets) api.UploadDeps {
+	client := s3.NewFromConfig(awsCfg)
+	parts := dataset.S3Multipart{S3: client, Presign: s3.NewPresignClient(client), Bucket: cfg.LandingBucket}
+	return api.UploadDeps{Parts: parts, Versions: datasets, MaxBytes: cfg.UploadMaxBytes}
+}
+
 func main() {
 	obs.Install(os.Stdout)
 	ctx := context.Background()
@@ -168,7 +174,7 @@ func main() {
 	presigner := dataset.NewS3Presigner(s3.NewPresignClient(s3.NewFromConfig(awsCfg)), cfg.LandingBucket)
 	orgManager, limits, jobs := buildLimits(awsCfg, cfg, db, orgs)
 	deps := api.Deps{
-		Datasets: datasets, Presigner: presigner, Connectors: buildConnectorDeps(awsCfg, cfg, db, datasets, presigner),
+		Datasets: datasets, Presigner: presigner, Uploads: buildUploads(awsCfg, cfg, datasets), Connectors: buildConnectorDeps(awsCfg, cfg, db, datasets, presigner),
 		Profiles: dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),

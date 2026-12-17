@@ -39,6 +39,7 @@ type datasetItem struct {
 	Steps       []dataset.Skip      `dynamodbav:"skipped,omitempty"`
 	Costs       map[string]costItem `dynamodbav:"costs,omitempty"`
 	Refusal     *refusalItem        `dynamodbav:"refusal,omitempty"`
+	Upload      *uploadItem         `dynamodbav:"upload,omitempty"`
 	Format      string              `dynamodbav:"format"`
 	FileName    string              `dynamodbav:"fileName"`
 	Table       string              `dynamodbav:"table"`
@@ -107,7 +108,7 @@ func (s *Datasets) PutDatasetVersion(ctx context.Context, d dataset.Dataset) err
 		Status: string(d.Status), Reason: d.Reason,
 		Format: string(d.Format), FileName: d.FileName, Table: d.Table, RowCount: d.RowCount,
 		ColumnCount: d.ColumnCount, CreatedAt: d.CreatedAt.UTC().Format(time.RFC3339),
-		UpdatedAt: d.UpdatedAt.UTC().Format(time.RFC3339),
+		UpdatedAt: d.UpdatedAt.UTC().Format(time.RFC3339), Upload: convertUpload(d.Multipart),
 	})
 	if err != nil {
 		return fmt.Errorf("encode dataset %s: %w", d.ID, err)
@@ -148,7 +149,7 @@ func convertItem(id string, item datasetItem) (dataset.Dataset, error) {
 		ID: id, Version: version, Format: dataset.Format(item.Format), FileName: item.FileName,
 		Status: dataset.Status(item.Status), Table: item.Table, RowCount: item.RowCount,
 		ColumnCount: item.ColumnCount, Reason: item.Reason, ChecksSkipped: item.Skipped, Skipped: item.Steps, CreatedAt: created, UpdatedAt: updated, Schema: schema,
-		Costs: convertCosts(item.Costs), Refusal: convertRefusal(item.Refusal),
+		Costs: convertCosts(item.Costs), Refusal: convertRefusal(item.Refusal), Multipart: item.Upload.convert(),
 	}, nil
 }
 
@@ -219,4 +220,26 @@ func convertRefusal(r *refusalItem) *dataset.Refusal {
 		return nil
 	}
 	return &dataset.Refusal{Step: r.Step, Unit: r.Unit, UnitName: r.UnitName, Message: r.Message, Limit: r.Limit, Used: r.Used, Estimate: r.Estimate}
+}
+
+type uploadItem struct {
+	ID        string `dynamodbav:"id"`
+	Key       string `dynamodbav:"key"`
+	Size      int64  `dynamodbav:"size"`
+	PartSize  int64  `dynamodbav:"partSize"`
+	PartCount int    `dynamodbav:"partCount"`
+}
+
+func convertUpload(m *dataset.MultipartUpload) *uploadItem {
+	if m == nil {
+		return nil
+	}
+	return &uploadItem{ID: m.ID, Key: m.Key, Size: m.Size, PartSize: m.PartSize, PartCount: m.PartCount}
+}
+
+func (u *uploadItem) convert() *dataset.MultipartUpload {
+	if u == nil {
+		return nil
+	}
+	return &dataset.MultipartUpload{ID: u.ID, Key: u.Key, Size: u.Size, PartSize: u.PartSize, PartCount: u.PartCount}
 }

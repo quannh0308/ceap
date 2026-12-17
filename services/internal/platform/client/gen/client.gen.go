@@ -2579,6 +2579,9 @@ type DatasetRegistration struct {
 	// Id Must match ^[a-z][a-z0-9_]{1,39}$
 	Id string `json:"id"`
 
+	// Size The file size in bytes; a file over 1 GiB is uploaded in parts, up to the stage cap (default 1 TiB)
+	Size *int64 `json:"size,omitempty"`
+
 	// Unit The unit that owns a new dataset; needed only when the person has roles on more than one unit
 	Unit *string `json:"unit,omitempty"`
 }
@@ -2609,10 +2612,13 @@ type DatasetSummary struct {
 
 // DatasetUpload defines model for DatasetUpload.
 type DatasetUpload struct {
-	Id      string        `json:"id"`
-	Status  DatasetStatus `json:"status"`
-	Upload  PresignedPost `json:"upload"`
-	Version int           `json:"version"`
+	Id string `json:"id"`
+
+	// Multipart An upload in parts of a file over 1 GiB; ask for part URLs, put each part, then complete
+	Multipart *MultipartUpload `json:"multipart,omitempty"`
+	Status    DatasetStatus    `json:"status"`
+	Upload    *PresignedPost   `json:"upload,omitempty"`
+	Version   int              `json:"version"`
 }
 
 // DayCount defines model for DayCount.
@@ -3804,6 +3810,15 @@ type ModelVersion struct {
 
 // ModelVersionStatus defines model for ModelVersion.Status.
 type ModelVersionStatus string
+
+// MultipartUpload An upload in parts of a file over 1 GiB; ask for part URLs, put each part, then complete
+type MultipartUpload struct {
+	Key       string `json:"key"`
+	PartCount int    `json:"partCount"`
+	PartSize  int64  `json:"partSize"`
+	Size      int64  `json:"size"`
+	UploadId  string `json:"uploadId"`
+}
 
 // MyUnits defines model for MyUnits.
 type MyUnits struct {
@@ -5380,6 +5395,49 @@ type Uplift struct {
 	Ci95 []float64 `json:"ci95"`
 }
 
+// UploadComplete defines model for UploadComplete.
+type UploadComplete struct {
+	Parts   []UploadedPart `json:"parts"`
+	Version int            `json:"version"`
+}
+
+// UploadPartURL defines model for UploadPartURL.
+type UploadPartURL struct {
+	Part int    `json:"part"`
+	Url  string `json:"url"`
+}
+
+// UploadPartURLs defines model for UploadPartURLs.
+type UploadPartURLs struct {
+	ExpiresAt time.Time       `json:"expiresAt"`
+	Urls      []UploadPartURL `json:"urls"`
+}
+
+// UploadPartsRequest defines model for UploadPartsRequest.
+type UploadPartsRequest struct {
+	PartNumbers []int `json:"partNumbers"`
+	Version     int   `json:"version"`
+}
+
+// UploadState defines model for UploadState.
+type UploadState struct {
+	Id string `json:"id"`
+
+	// Multipart An upload in parts of a file over 1 GiB; ask for part URLs, put each part, then complete
+	Multipart MultipartUpload `json:"multipart"`
+	Parts     []UploadedPart  `json:"parts"`
+	Version   int             `json:"version"`
+}
+
+// UploadedPart defines model for UploadedPart.
+type UploadedPart struct {
+	Etag string `json:"etag"`
+	Part int    `json:"part"`
+
+	// Size Set when S3 lists the part
+	Size *int64 `json:"size,omitempty"`
+}
+
 // ValueArm defines model for ValueArm.
 type ValueArm struct {
 	Mean     float64 `json:"mean"`
@@ -5444,6 +5502,9 @@ type UnitFilter = string
 
 // UnitId defines model for UnitId.
 type UnitId = string
+
+// UploadVersion defines model for UploadVersion.
+type UploadVersion = int
 
 // BadGateway defines model for BadGateway.
 type BadGateway = Error
@@ -5524,6 +5585,16 @@ type ListDatasetProductsParams struct {
 // SetDatasetStatusColumnsJSONBody defines body for SetDatasetStatusColumns for application/json ContentType.
 type SetDatasetStatusColumnsJSONBody struct {
 	Enabled bool `json:"enabled"`
+}
+
+// AbortUploadParams defines parameters for AbortUpload.
+type AbortUploadParams struct {
+	Version UploadVersion `form:"version" json:"version"`
+}
+
+// GetUploadParams defines parameters for GetUpload.
+type GetUploadParams struct {
+	Version UploadVersion `form:"version" json:"version"`
 }
 
 // GetLineageParams defines parameters for GetLineage.
@@ -5664,6 +5735,12 @@ type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 
 // SetDatasetStatusColumnsJSONRequestBody defines body for SetDatasetStatusColumns for application/json ContentType.
 type SetDatasetStatusColumnsJSONRequestBody SetDatasetStatusColumnsJSONBody
+
+// CompleteUploadJSONRequestBody defines body for CompleteUpload for application/json ContentType.
+type CompleteUploadJSONRequestBody = UploadComplete
+
+// PresignUploadPartsJSONRequestBody defines body for PresignUploadParts for application/json ContentType.
+type PresignUploadPartsJSONRequestBody = UploadPartsRequest
 
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
@@ -6214,6 +6291,44 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
 	SetDatasetStatusColumns(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AbortUpload Cancel an upload in parts; S3 drops the parts and the version fails
+	//
+	// Corresponds with DELETE /datasets/{id}/upload (the `AbortUpload` operationId).
+	AbortUpload(ctx context.Context, id DatasetId, params *AbortUploadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUpload Read an upload in parts and the parts S3 holds, so a client that restarts uploads only the missing ones
+	//
+	// Corresponds with GET /datasets/{id}/upload (the `GetUpload` operationId).
+	GetUpload(ctx context.Context, id DatasetId, params *GetUploadParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteUploadWithBody Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datasets/{id}/upload/complete (the `CompleteUpload` operationId).
+	CompleteUploadWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CompleteUpload Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datasets/{id}/upload/complete (the `CompleteUpload` operationId).
+	CompleteUpload(ctx context.Context, id DatasetId, body CompleteUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PresignUploadPartsWithBody Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datasets/{id}/upload/parts (the `PresignUploadParts` operationId).
+	PresignUploadPartsWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PresignUploadParts Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datasets/{id}/upload/parts (the `PresignUploadParts` operationId).
+	PresignUploadParts(ctx context.Context, id DatasetId, body PresignUploadPartsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
 	//
@@ -7914,6 +8029,104 @@ func (c *Client) SetDatasetStatusColumnsWithBody(ctx context.Context, id Dataset
 // Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
 func (c *Client) SetDatasetStatusColumns(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetDatasetStatusColumnsRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AbortUpload Cancel an upload in parts; S3 drops the parts and the version fails
+//
+// Corresponds with DELETE /datasets/{id}/upload (the `AbortUpload` operationId).
+func (c *Client) AbortUpload(ctx context.Context, id DatasetId, params *AbortUploadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAbortUploadRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUpload Read an upload in parts and the parts S3 holds, so a client that restarts uploads only the missing ones
+//
+// Corresponds with GET /datasets/{id}/upload (the `GetUpload` operationId).
+func (c *Client) GetUpload(ctx context.Context, id DatasetId, params *GetUploadParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUploadRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteUploadWithBody Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datasets/{id}/upload/complete (the `CompleteUpload` operationId).
+func (c *Client) CompleteUploadWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteUploadRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CompleteUpload Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datasets/{id}/upload/complete (the `CompleteUpload` operationId).
+func (c *Client) CompleteUpload(ctx context.Context, id DatasetId, body CompleteUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCompleteUploadRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PresignUploadPartsWithBody Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datasets/{id}/upload/parts (the `PresignUploadParts` operationId).
+func (c *Client) PresignUploadPartsWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPresignUploadPartsRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PresignUploadParts Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datasets/{id}/upload/parts (the `PresignUploadParts` operationId).
+func (c *Client) PresignUploadParts(ctx context.Context, id DatasetId, body PresignUploadPartsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPresignUploadPartsRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11792,6 +12005,214 @@ func NewSetDatasetStatusColumnsRequestWithBody(server string, id DatasetId, cont
 	}
 
 	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewAbortUploadRequest constructs an http.Request for the AbortUpload method
+func NewAbortUploadRequest(server string, id DatasetId, params *AbortUploadParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/upload"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodDelete, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetUploadRequest constructs an http.Request for the GetUpload method
+func NewGetUploadRequest(server string, id DatasetId, params *GetUploadParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/upload"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCompleteUploadRequest calls the generic CompleteUpload builder with application/json body
+func NewCompleteUploadRequest(server string, id DatasetId, body CompleteUploadJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCompleteUploadRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewCompleteUploadRequestWithBody constructs an http.Request for the CompleteUpload method, with any body, and a specified content type
+func NewCompleteUploadRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/upload/complete"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPresignUploadPartsRequest calls the generic PresignUploadParts builder with application/json body
+func NewPresignUploadPartsRequest(server string, id DatasetId, body PresignUploadPartsJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPresignUploadPartsRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPresignUploadPartsRequestWithBody constructs an http.Request for the PresignUploadParts method, with any body, and a specified content type
+func NewPresignUploadPartsRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/upload/parts"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
 	if err != nil {
 		return nil, err
 	}
@@ -15804,6 +16225,48 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
 	SetDatasetStatusColumnsWithResponse(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDatasetStatusColumnsResponse, error)
 
+	// AbortUploadWithResponse Cancel an upload in parts; S3 drops the parts and the version fails
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with DELETE /datasets/{id}/upload (the `AbortUpload` operationId).
+	AbortUploadWithResponse(ctx context.Context, id DatasetId, params *AbortUploadParams, reqEditors ...RequestEditorFn) (*AbortUploadResponse, error)
+
+	// GetUploadWithResponse Read an upload in parts and the parts S3 holds, so a client that restarts uploads only the missing ones
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/upload (the `GetUpload` operationId).
+	GetUploadWithResponse(ctx context.Context, id DatasetId, params *GetUploadParams, reqEditors ...RequestEditorFn) (*GetUploadResponse, error)
+
+	// CompleteUploadWithBodyWithResponse Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/upload/complete (the `CompleteUpload` operationId).
+	CompleteUploadWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteUploadResponse, error)
+
+	// CompleteUploadWithResponse Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/upload/complete (the `CompleteUpload` operationId).
+	CompleteUploadWithResponse(ctx context.Context, id DatasetId, body CompleteUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteUploadResponse, error)
+
+	// PresignUploadPartsWithBodyWithResponse Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/upload/parts (the `PresignUploadParts` operationId).
+	PresignUploadPartsWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PresignUploadPartsResponse, error)
+
+	// PresignUploadPartsWithResponse Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/upload/parts (the `PresignUploadParts` operationId).
+	PresignUploadPartsWithResponse(ctx context.Context, id DatasetId, body PresignUploadPartsJSONRequestBody, reqEditors ...RequestEditorFn) (*PresignUploadPartsResponse, error)
+
 	// GetFamilyPacksWithResponse Read the active packs of a family and the pack CEAP suggests
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -19726,6 +20189,261 @@ func (r SetDatasetStatusColumnsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetDatasetStatusColumnsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AbortUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AbortUploadResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AbortUploadResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AbortUploadResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r AbortUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AbortUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AbortUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AbortUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UploadState
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUploadResponse) GetJSON200() *UploadState {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetUploadResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetUploadResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r GetUploadResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CompleteUploadResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *DatasetUpload
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r CompleteUploadResponse) GetJSON202() *DatasetUpload {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CompleteUploadResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CompleteUploadResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CompleteUploadResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CompleteUploadResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r CompleteUploadResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CompleteUploadResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CompleteUploadResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CompleteUploadResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PresignUploadPartsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *UploadPartURLs
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PresignUploadPartsResponse) GetJSON200() *UploadPartURLs {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PresignUploadPartsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PresignUploadPartsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PresignUploadPartsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PresignUploadPartsResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PresignUploadPartsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PresignUploadPartsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PresignUploadPartsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PresignUploadPartsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -25815,6 +26533,84 @@ func (c *ClientWithResponses) SetDatasetStatusColumnsWithResponse(ctx context.Co
 	return ParseSetDatasetStatusColumnsResponse(rsp)
 }
 
+// AbortUploadWithResponse Cancel an upload in parts; S3 drops the parts and the version fails
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with DELETE /datasets/{id}/upload (the `AbortUpload` operationId).
+func (c *ClientWithResponses) AbortUploadWithResponse(ctx context.Context, id DatasetId, params *AbortUploadParams, reqEditors ...RequestEditorFn) (*AbortUploadResponse, error) {
+	rsp, err := c.AbortUpload(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAbortUploadResponse(rsp)
+}
+
+// GetUploadWithResponse Read an upload in parts and the parts S3 holds, so a client that restarts uploads only the missing ones
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/upload (the `GetUpload` operationId).
+func (c *ClientWithResponses) GetUploadWithResponse(ctx context.Context, id DatasetId, params *GetUploadParams, reqEditors ...RequestEditorFn) (*GetUploadResponse, error) {
+	rsp, err := c.GetUpload(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUploadResponse(rsp)
+}
+
+// CompleteUploadWithBodyWithResponse Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/upload/complete (the `CompleteUpload` operationId).
+func (c *ClientWithResponses) CompleteUploadWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CompleteUploadResponse, error) {
+	rsp, err := c.CompleteUploadWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteUploadResponse(rsp)
+}
+
+// CompleteUploadWithResponse Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/upload/complete (the `CompleteUpload` operationId).
+func (c *ClientWithResponses) CompleteUploadWithResponse(ctx context.Context, id DatasetId, body CompleteUploadJSONRequestBody, reqEditors ...RequestEditorFn) (*CompleteUploadResponse, error) {
+	rsp, err := c.CompleteUpload(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCompleteUploadResponse(rsp)
+}
+
+// PresignUploadPartsWithBodyWithResponse Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/upload/parts (the `PresignUploadParts` operationId).
+func (c *ClientWithResponses) PresignUploadPartsWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PresignUploadPartsResponse, error) {
+	rsp, err := c.PresignUploadPartsWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePresignUploadPartsResponse(rsp)
+}
+
+// PresignUploadPartsWithResponse Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/upload/parts (the `PresignUploadParts` operationId).
+func (c *ClientWithResponses) PresignUploadPartsWithResponse(ctx context.Context, id DatasetId, body PresignUploadPartsJSONRequestBody, reqEditors ...RequestEditorFn) (*PresignUploadPartsResponse, error) {
+	rsp, err := c.PresignUploadParts(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePresignUploadPartsResponse(rsp)
+}
+
 // GetFamilyPacksWithResponse Read the active packs of a family and the pack CEAP suggests
 //
 // Returns a wrapper object for the known response body format(s).
@@ -29676,6 +30472,204 @@ func ParseSetDatasetStatusColumnsResponse(rsp *http.Response) (*SetDatasetStatus
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAbortUploadResponse parses an HTTP response from a AbortUploadWithResponse call
+func ParseAbortUploadResponse(rsp *http.Response) (*AbortUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AbortUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUploadResponse parses an HTTP response from a GetUploadWithResponse call
+func ParseGetUploadResponse(rsp *http.Response) (*GetUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UploadState
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCompleteUploadResponse parses an HTTP response from a CompleteUploadWithResponse call
+func ParseCompleteUploadResponse(rsp *http.Response) (*CompleteUploadResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CompleteUploadResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest DatasetUpload
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePresignUploadPartsResponse parses an HTTP response from a PresignUploadPartsWithResponse call
+func ParsePresignUploadPartsResponse(rsp *http.Response) (*PresignUploadPartsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PresignUploadPartsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest UploadPartURLs
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

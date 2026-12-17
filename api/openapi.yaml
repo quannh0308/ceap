@@ -607,6 +607,100 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /datasets/{id}/upload:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/UploadVersion"
+    get:
+      operationId: getUpload
+      x-ceap-right: build
+      x-ceap-object: dataset:path.id
+      summary: Read an upload in parts and the parts S3 holds, so a client that restarts uploads only the missing ones
+      responses:
+        "200":
+          description: The upload and its uploaded parts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadState"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    delete:
+      operationId: abortUpload
+      x-ceap-right: build
+      x-ceap-object: dataset:path.id
+      summary: Cancel an upload in parts; S3 drops the parts and the version fails
+      responses:
+        "204":
+          description: The upload is cancelled
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /datasets/{id}/upload/parts:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: presignUploadParts
+      x-ceap-right: build
+      x-ceap-object: dataset:path.id
+      summary: Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadPartsRequest"
+      responses:
+        "200":
+          description: One URL per part number
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/UploadPartURLs"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+  /datasets/{id}/upload/complete:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: completeUpload
+      x-ceap-right: build
+      x-ceap-object: dataset:path.id
+      summary: Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UploadComplete"
+      responses:
+        "202":
+          description: The upload is complete and ingest starts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetUpload"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /datasets/{id}:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -3422,6 +3516,11 @@ components:
       in: path
       required: true
       schema: { type: integer, minimum: 1 }
+    UploadVersion:
+      name: version
+      in: query
+      required: true
+      schema: { type: integer, minimum: 1 }
     DatasetId:
       name: id
       in: path
@@ -4072,6 +4171,11 @@ components:
           $ref: "#/components/schemas/DatasetFormat"
         fileName:
           type: string
+        size:
+          type: integer
+          format: int64
+          minimum: 1
+          description: The file size in bytes; a file over 1 GiB is uploaded in parts, up to the stage cap (default 1 TiB)
         unit:
           type: string
           maxLength: 40
@@ -4091,7 +4195,7 @@ components:
           format: date-time
     DatasetUpload:
       type: object
-      required: [id, version, status, upload]
+      required: [id, version, status]
       properties:
         id:
           type: string
@@ -4101,6 +4205,80 @@ components:
           $ref: "#/components/schemas/DatasetStatus"
         upload:
           $ref: "#/components/schemas/PresignedPost"
+        multipart:
+          $ref: "#/components/schemas/MultipartUpload"
+    MultipartUpload:
+      type: object
+      description: An upload in parts of a file over 1 GiB; ask for part URLs, put each part, then complete
+      required: [uploadId, key, size, partSize, partCount]
+      properties:
+        uploadId: { type: string }
+        key: { type: string }
+        size: { type: integer, format: int64 }
+        partSize: { type: integer, format: int64 }
+        partCount: { type: integer }
+    UploadPartsRequest:
+      type: object
+      required: [version, partNumbers]
+      properties:
+        version: { type: integer, minimum: 1 }
+        partNumbers:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { type: integer, minimum: 1, maximum: 10000 }
+    UploadPartURLs:
+      type: object
+      required: [urls, expiresAt]
+      properties:
+        urls:
+          type: array
+          maxItems: 100
+          items:
+            $ref: "#/components/schemas/UploadPartURL"
+        expiresAt:
+          type: string
+          format: date-time
+    UploadPartURL:
+      type: object
+      required: [part, url]
+      properties:
+        part: { type: integer }
+        url: { type: string }
+    UploadedPart:
+      type: object
+      required: [part, etag]
+      properties:
+        part: { type: integer, minimum: 1, maximum: 10000 }
+        etag: { type: string }
+        size:
+          type: integer
+          format: int64
+          description: Set when S3 lists the part
+    UploadState:
+      type: object
+      required: [id, version, multipart, parts]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        multipart:
+          $ref: "#/components/schemas/MultipartUpload"
+        parts:
+          type: array
+          maxItems: 10000
+          items:
+            $ref: "#/components/schemas/UploadedPart"
+    UploadComplete:
+      type: object
+      required: [version, parts]
+      properties:
+        version: { type: integer, minimum: 1 }
+        parts:
+          type: array
+          minItems: 1
+          maxItems: 10000
+          items:
+            $ref: "#/components/schemas/UploadedPart"
     SchemaStatus:
       type: string
       enum: [NONE, PROPOSED, NEEDS_INPUT, CONFIRMED]

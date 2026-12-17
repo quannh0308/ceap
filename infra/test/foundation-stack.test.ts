@@ -116,3 +116,12 @@ test('a retain stage keeps the key, buckets and user pool', () => {
   }
   retained.resourceCountIs('Custom::S3AutoDeleteObjects', 0);
 });
+
+test('the landing bucket lets the web page post and put parts and read their ETag', () => {
+  const withWeb = Template.fromStack(new FoundationStack(new App(), 'ceap-test-foundation', { env, config: testConfig, webUrl: 'https://web.example.com' }));
+  withWeb.hasResourceProperties('AWS::S3::Bucket', {
+    BucketName: 'ceap-test-landing-123456789012',
+    CorsConfiguration: { CorsRules: [{ AllowedOrigins: ['https://web.example.com'], AllowedMethods: ['POST', 'PUT'], AllowedHeaders: ['*'], ExposedHeaders: ['ETag'], MaxAge: 3600 }] },
+  });
+  template.hasResourceProperties('AWS::S3::Bucket', { BucketName: 'ceap-test-landing-123456789012', CorsConfiguration: Match.absent() });
+});

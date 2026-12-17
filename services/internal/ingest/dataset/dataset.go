@@ -93,6 +93,7 @@ type Dataset struct {
 	Schema        Schema
 	Costs         []StepCost
 	Refusal       *Refusal
+	Multipart     *MultipartUpload
 }
 
 // StepCost is what the budget gate held for one heavy step of a version, and what the step really cost.
@@ -113,6 +114,7 @@ type Registration struct {
 	ID       string
 	Format   Format
 	FileName string
+	Size     int64
 }
 
 type Upload struct {

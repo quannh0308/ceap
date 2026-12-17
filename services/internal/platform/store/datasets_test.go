@@ -203,3 +203,22 @@ func TestPutDatasetVersionErrors(t *testing.T) {
 		})
 	}
 }
+
+func TestPutThenGetKeepsTheUploadInParts(t *testing.T) {
+	fake := &fakeDynamo{}
+	repo := NewDatasets(fake, "ceap-dev-state")
+	want := sample()
+	want.Status = dataset.StatusPendingUpload
+	want.Multipart = &dataset.MultipartUpload{ID: "up-1", Key: "uploads/online_retail/12/online_retail.csv", Size: 6 << 30, PartSize: 64 << 20, PartCount: 96}
+	if err := repo.PutDatasetVersion(context.Background(), want); err != nil {
+		t.Fatal(err)
+	}
+	fake.items = []map[string]types.AttributeValue{fake.put.Item}
+	got, err := repo.GetLatestDataset(context.Background(), "online_retail")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if diff := cmp.Diff(want, got); diff != "" {
+		t.Fatalf("round trip mismatch (-want +got):\n%s", diff)
+	}
+}

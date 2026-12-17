@@ -189,6 +189,19 @@ test('the API role writes data request files only under handoff/needs/', () => {
   template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: 'PUT /datasets/{id}/owner' });
 });
 
+test('the API role runs uploads in parts on uploads/ only, and the stage key covers the landing bucket', () => {
+  const statements = Object.values(template.findResources('AWS::IAM::Policy')).flatMap((p) => p.Properties.PolicyDocument.Statement);
+  const parts = statements.filter((s: { Action: string | string[]; Resource: unknown }) =>
+    Array.isArray(s.Action) && s.Action.includes('s3:ListMultipartUploadParts') && JSON.stringify(s.Resource).includes('/uploads/*'));
+  expect(parts).toHaveLength(1);
+  expect(parts[0].Action).toEqual(['s3:PutObject', 's3:AbortMultipartUpload', 's3:ListMultipartUploadParts']);
+  const keys = statements.filter((s: { Action: string | string[] }) => Array.isArray(s.Action) && s.Action.includes('kms:GenerateDataKey') && s.Action.includes('kms:Decrypt'));
+  expect(keys.length).toBeGreaterThan(0);
+  for (const route of ['GET /datasets/{id}/upload', 'DELETE /datasets/{id}/upload', 'POST /datasets/{id}/upload/parts', 'POST /datasets/{id}/upload/complete']) {
+    template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: route });
+  }
+});
+
 test('GET /answer, POST /results and the non-prod test webhook skip the JWT', () => {
   for (const key of ['GET /answer', 'POST /results']) {
     template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'NONE' });

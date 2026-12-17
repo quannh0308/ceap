@@ -80,7 +80,7 @@ func uploadFixture(ctx context.Context, t *testing.T, api *client.API, id, path 
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := client.UploadFile(ctx, http.DefaultClient, registered.Upload, reg.FileName, file, info.Size()); err != nil {
+	if err := client.UploadFile(ctx, http.DefaultClient, *registered.Upload, reg.FileName, file, info.Size()); err != nil {
 		t.Fatal(err)
 	}
 	fetch := func(ctx context.Context) (gen.Dataset, error) { return api.FetchDataset(ctx, id) }

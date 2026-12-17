@@ -107,6 +107,7 @@ type Deps struct {
 	Shadow          ShadowCounter
 	Names           NameReader
 	Imports         ImportDeps
+	Uploads         UploadDeps
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
@@ -205,6 +206,10 @@ func (s *Server) PostDatasets(ctx context.Context, req gen.PostDatasetsRequestOb
 		return nil, &dataset.FieldError{Field: "body", Reason: "is required"}
 	}
 	reg := dataset.Registration{ID: req.Body.Id, Format: dataset.Format(req.Body.Format), FileName: req.Body.FileName}
+	if req.Body.Size != nil && *req.Body.Size > dataset.MaxUploadBytes {
+		reg.Size = *req.Body.Size
+		return s.registerMultipart(ctx, reg)
+	}
 	d, upload, err := dataset.RegisterDataset(ctx, s.deps.Datasets, s.deps.Presigner, reg, s.deps.Now())
 	if err != nil {
 		return nil, err
@@ -213,7 +218,7 @@ func (s *Server) PostDatasets(ctx context.Context, req gen.PostDatasetsRequestOb
 		Id:      d.ID,
 		Version: d.Version,
 		Status:  gen.DatasetStatus(d.Status),
-		Upload:  gen.PresignedPost{Url: upload.URL, Fields: upload.Fields, ExpiresAt: upload.ExpiresAt},
+		Upload:  &gen.PresignedPost{Url: upload.URL, Fields: upload.Fields, ExpiresAt: upload.ExpiresAt},
 	}, nil
 }
 

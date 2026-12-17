@@ -10,6 +10,16 @@ import (
 
 var _ gen.StrictServerInterface = (*Guard)(nil)
 
+func (g *Guard) AbortUpload(ctx context.Context, req gen.AbortUploadRequestObject) (gen.AbortUploadResponseObject, error) {
+	c, err := g.check(ctx, "AbortUpload",
+		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.AbortUpload(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) AcceptQuestionDrill(ctx context.Context, req gen.AcceptQuestionDrillRequestObject) (gen.AcceptQuestionDrillResponseObject, error) {
 	c, err := g.check(ctx, "AcceptQuestionDrill",
 		Ref{Kind: "dataset", Right: "analyse", ID: string(req.Id), Field: "id"})
@@ -37,6 +47,16 @@ func (g *Guard) CheckSource(ctx context.Context, req gen.CheckSourceRequestObjec
 		return nil, err
 	}
 	resp, err := g.inner.CheckSource(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) CompleteUpload(ctx context.Context, req gen.CompleteUploadRequestObject) (gen.CompleteUploadResponseObject, error) {
+	c, err := g.check(ctx, "CompleteUpload",
+		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.CompleteUpload(c.ctx, req)
 	return resp, err
 }
 
@@ -586,6 +606,16 @@ func (g *Guard) GetUnitLimits(ctx context.Context, req gen.GetUnitLimitsRequestO
 	return resp, err
 }
 
+func (g *Guard) GetUpload(ctx context.Context, req gen.GetUploadRequestObject) (gen.GetUploadResponseObject, error) {
+	c, err := g.check(ctx, "GetUpload",
+		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetUpload(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) InstallApp(ctx context.Context, req gen.InstallAppRequestObject) (gen.InstallAppResponseObject, error) {
 	c, err := g.check(ctx, "InstallApp",
 		Ref{Kind: "org", Right: "administer"})
@@ -1024,6 +1054,16 @@ func (g *Guard) PostTokens(ctx context.Context, req gen.PostTokensRequestObject)
 		return nil, err
 	}
 	resp, err := g.inner.PostTokens(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) PresignUploadParts(ctx context.Context, req gen.PresignUploadPartsRequestObject) (gen.PresignUploadPartsResponseObject, error) {
+	c, err := g.check(ctx, "PresignUploadParts",
+		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.PresignUploadParts(c.ctx, req)
 	return resp, err
 }
 

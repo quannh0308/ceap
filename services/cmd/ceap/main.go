@@ -22,7 +22,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 )
 
-const usage = "usage: ceap login|health --stage <stage>\n       ceap dataset upload <file> --id <id> --stage <stage>\n" +
+const usage = "usage: ceap login|health --stage <stage>\n       ceap dataset upload <file> --id <id> --stage <stage> [--version <n> to resume]\n" +
 	"       ceap dataset show <id> [--profile] --stage <stage>\n       ceap dataset confirm <id> --stage <stage>\n" +
 	"       ceap program validate <dir>\n       ceap program create <dir> --stage <stage>\n" +
 	"       ceap preview <program> [--day yyyy-mm-dd] --stage <stage>\n" +

@@ -29,6 +29,7 @@ export const testConfig: StageConfig = {
   imports: { maxObjects: 100_000, copyConcurrency: 8 },
   limits: { dataJobsUsd: 20 },
   athena: { heavyCutoffBytes: 200 * 1024 ** 3 },
+  upload: { maxBytes: 2 ** 40 },
   openBuckets: [{ bucket: 'noaa-ghcn-pds', region: 'us-east-1' }],
   sourceAccounts: ['111122223333'],
 };

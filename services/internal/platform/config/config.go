@@ -66,8 +66,9 @@ type Config struct {
 	BrainJob        string
 	MonitorJob      string
 
-	BatchSize    int
-	ChannelShare float64
+	BatchSize      int
+	ChannelShare   float64
+	UploadMaxBytes int64
 
 	TestWebhookStatus int
 }
@@ -133,7 +134,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		RollupJob:  getenv("CEAP_ROLLUP_JOB"),
 		StatusJob:  getenv("CEAP_STATUS_JOB"),
 		BrainJob:   getenv("CEAP_BRAIN_JOB"), MonitorJob: getenv("CEAP_MONITOR_JOB"),
-		TestWebhookStatus: readPositiveInt(getenv("CEAP_TEST_WEBHOOK_STATUS"), 0),
+		TestWebhookStatus: readPositiveInt(getenv("CEAP_TEST_WEBHOOK_STATUS"), 0), UploadMaxBytes: int64(readPositiveInt(getenv("CEAP_UPLOAD_MAX_BYTES"), 0)),
 	}, nil
 }
 

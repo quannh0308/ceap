@@ -396,6 +396,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/upload": {
+        parameters: {
+            query: {
+                version: components["parameters"]["UploadVersion"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read an upload in parts and the parts S3 holds, so a client that restarts uploads only the missing ones */
+        get: operations["getUpload"];
+        put?: never;
+        post?: never;
+        /** Cancel an upload in parts; S3 drops the parts and the version fails */
+        delete: operations["abortUpload"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/upload/parts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign UploadPart URLs for at most 100 parts, each valid for 1 hour */
+        post: operations["presignUploadParts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/upload/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts */
+        post: operations["completeUpload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}": {
         parameters: {
             query?: never;
@@ -2395,6 +2455,11 @@ export interface components {
             id: string;
             format: components["schemas"]["DatasetFormat"];
             fileName: string;
+            /**
+             * Format: int64
+             * @description The file size in bytes; a file over 1 GiB is uploaded in parts, up to the stage cap (default 1 TiB)
+             */
+            size?: number;
             /** @description The unit that owns a new dataset; needed only when the person has roles on more than one unit */
             unit?: string;
         };
@@ -2410,7 +2475,50 @@ export interface components {
             id: string;
             version: number;
             status: components["schemas"]["DatasetStatus"];
-            upload: components["schemas"]["PresignedPost"];
+            upload?: components["schemas"]["PresignedPost"];
+            multipart?: components["schemas"]["MultipartUpload"];
+        };
+        /** @description An upload in parts of a file over 1 GiB; ask for part URLs, put each part, then complete */
+        MultipartUpload: {
+            uploadId: string;
+            key: string;
+            /** Format: int64 */
+            size: number;
+            /** Format: int64 */
+            partSize: number;
+            partCount: number;
+        };
+        UploadPartsRequest: {
+            version: number;
+            partNumbers: number[];
+        };
+        UploadPartURLs: {
+            urls: components["schemas"]["UploadPartURL"][];
+            /** Format: date-time */
+            expiresAt: string;
+        };
+        UploadPartURL: {
+            part: number;
+            url: string;
+        };
+        UploadedPart: {
+            part: number;
+            etag: string;
+            /**
+             * Format: int64
+             * @description Set when S3 lists the part
+             */
+            size?: number;
+        };
+        UploadState: {
+            id: string;
+            version: number;
+            multipart: components["schemas"]["MultipartUpload"];
+            parts: components["schemas"]["UploadedPart"][];
+        };
+        UploadComplete: {
+            version: number;
+            parts: components["schemas"]["UploadedPart"][];
         };
         /** @enum {string} */
         SchemaStatus: "NONE" | "PROPOSED" | "NEEDS_INPUT" | "CONFIRMED";
@@ -5404,6 +5512,7 @@ export interface components {
         PinId: string;
         SourceId: string;
         ImportVersion: number;
+        UploadVersion: number;
         DatasetId: string;
     };
     requestBodies: never;
@@ -6086,6 +6195,118 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["Import"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getUpload: {
+        parameters: {
+            query: {
+                version: components["parameters"]["UploadVersion"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The upload and its uploaded parts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    abortUpload: {
+        parameters: {
+            query: {
+                version: components["parameters"]["UploadVersion"];
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The upload is cancelled */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    presignUploadParts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadPartsRequest"];
+            };
+        };
+        responses: {
+            /** @description One URL per part number */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["UploadPartURLs"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    completeUpload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UploadComplete"];
+            };
+        };
+        responses: {
+            /** @description The upload is complete and ingest starts */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetUpload"];
                 };
             };
             400: components["responses"]["BadRequest"];

@@ -1,7 +1,7 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import fc from 'fast-check';
-import { http, HttpResponse } from 'msw';
+import { delay, http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState, type DemoState } from '../demo/handlers';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { charts } from '../test/echarts';
@@ -146,7 +146,7 @@ test('a dataset still loading, failed or missing says so', async () => {
 test('upload names the dataset from the file and says what happens next', async () => {
   const uploads = stubUploads(204);
   renderApp('/data/new', { config: { pollMs: 10 } });
-  expect(screen.getByText(/CSV or Parquet file up to 1 GB/)).toBeInTheDocument();
+  expect(screen.getByText(/A file over 1 GB goes up in parts/)).toBeInTheDocument();
   expect(screen.getByText(/It reads each column and suggests what it means/)).toBeInTheDocument();
   await userEvent.upload(screen.getByLabelText('File (.csv or .parquet)'), new File(['a,b'], 'Orders 2027.csv', { type: 'text/csv' }));
   expect(screen.getByLabelText(/Name in CEAP/)).toHaveValue('orders_2027');
@@ -166,6 +166,44 @@ test('upload shows a failed load, a failed upload with retry, and a wrong file',
   await userEvent.upload(screen.getAllByLabelText('File (.csv or .parquet)').at(-1) as HTMLElement, new File(['a'], 'x.txt'), { applyAccept: false });
   await userEvent.click(screen.getAllByRole('button', { name: 'Upload' }).at(-1) as HTMLElement);
   expect(await screen.findByText(/Choose a \.csv or \.parquet file/)).toBeInTheDocument();
+});
+
+function serveParts(hang = false) {
+  const multipart = { uploadId: 'up', key: 'uploads/trips/1/trips.csv', size: 3, partSize: 1, partCount: 3 };
+  const done: unknown[] = [];
+  server.use(
+    http.post(`${API}/datasets`, () => HttpResponse.json({ id: 'trips', version: 1, status: 'PENDING_UPLOAD', multipart }, { status: 201 })),
+    http.post(`${API}/datasets/trips/upload/parts`, async ({ request }) => {
+      const { partNumbers } = (await request.json()) as { partNumbers: number[] };
+      return HttpResponse.json({ urls: partNumbers.map((part) => ({ part, url: `https://s3.test/part?n=${part}` })), expiresAt: '2099-01-01T00:00:00Z' });
+    }),
+    http.put('https://s3.test/part', async ({ request }) => {
+      if (hang) await delay('infinite');
+      return new HttpResponse(null, { headers: { ETag: `"e${new URL(request.url).searchParams.get('n')}"` } });
+    }),
+    http.post(`${API}/datasets/trips/upload/complete`, async ({ request }) => { done.push(await request.json()); return HttpResponse.json({ id: 'trips', version: 1, status: 'PENDING_UPLOAD' }, { status: 202 }); }),
+    http.delete(`${API}/datasets/trips/upload`, ({ request }) => { done.push(new URL(request.url).search); return new HttpResponse(null, { status: 204 }); }),
+  );
+  return done;
+}
+
+test('a file over 1 GB goes up in parts and completes', async () => {
+  const done = serveParts();
+  renderApp('/data/new', { config: { pollMs: 10 } });
+  await userEvent.upload(screen.getByLabelText('File (.csv or .parquet)'), new File(['abc'], 'trips.csv'));
+  await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  await screen.findByText(/Uploaded\.|The file is ready/);
+  expect(done).toEqual([{ version: 1, parts: [{ part: 1, etag: '"e1"' }, { part: 2, etag: '"e2"' }, { part: 3, etag: '"e3"' }] }]);
+});
+
+test('an upload in parts shows its progress and can be cancelled', async () => {
+  const done = serveParts(true);
+  renderApp('/data/new');
+  await userEvent.upload(screen.getByLabelText('File (.csv or .parquet)'), new File(['abc'], 'trips.csv'));
+  await userEvent.click(screen.getByRole('button', { name: 'Upload' }));
+  await userEvent.click(await screen.findByRole('button', { name: 'Cancel upload' }));
+  expect(await screen.findByText('The upload is cancelled. Nothing was kept.')).toBeInTheDocument();
+  expect(done).toEqual(['?version=1']);
 });
 
 test('helpers', () => {

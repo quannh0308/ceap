@@ -24,6 +24,7 @@ export interface StageConfig {
   imports: { maxObjects: number; copyConcurrency: number };
   limits: { dataJobsUsd: number };
   athena: { heavyCutoffBytes: number };
+  upload: { maxBytes: number };
   openBuckets: OpenBucket[];
   sourceAccounts: string[];
 }
@@ -142,6 +143,18 @@ function readHeavyCutoff(raw: Record<string, unknown>): number {
   return value;
 }
 
+/** An upload in parts takes files over 1 GiB up to this cap; S3 holds at most 10,000 parts of 5 GiB. */
+export const DEFAULT_UPLOAD_MAX_BYTES = 2 ** 40;
+const MULTIPART_MAX_BYTES = 10_000 * 5 * 2 ** 30;
+
+function readUploadMax(raw: Record<string, unknown>): number {
+  const value = ((raw.upload ?? {}) as Record<string, unknown>).maxBytes ?? DEFAULT_UPLOAD_MAX_BYTES;
+  if (typeof value !== 'number' || !Number.isInteger(value) || value <= 2 ** 30 || value > MULTIPART_MAX_BYTES) {
+    throw new Error('stage config upload.maxBytes must be a whole number over 1 GiB and at most 10,000 parts of 5 GiB');
+  }
+  return value;
+}
+
 function readRowCap(raw: Record<string, unknown>): number {
   const value = raw.anomalyRowCap ?? DEFAULT_ANOMALY_ROW_CAP;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < 1) {
@@ -180,6 +193,7 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
     },
     limits: { dataJobsUsd: readDataJobsUsd(raw, readBudget(raw)) },
     athena: { heavyCutoffBytes: readHeavyCutoff(raw) },
+    upload: { maxBytes: readUploadMax(raw) },
     openBuckets: readOpenBuckets(raw),
     sourceAccounts: readAccounts(raw),
   };

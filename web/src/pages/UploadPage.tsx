@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { useApi, useAppConfig } from '../api/context';
 import { useDataset } from '../api/queries';
@@ -9,6 +9,7 @@ import { Icon } from '../ui/Icon';
 import { Banner, Card, ErrorState, PageHeader } from '../ui/Surfaces';
 import { TabPanel, Tabs, useTab } from '../ui/Tabs';
 import { AddFromS3, AddFromUrl } from './AddFromSource';
+import { cancelUpload } from '../lib/multipart';
 import { registerAndUpload } from './upload';
 
 export function nameFromFile(fileName: string): string {
@@ -33,7 +34,7 @@ function UploadStatus({ id }: { id: string }) {
 
 const ADD_TABS = [{ id: 'upload', label: 'Upload' }, { id: 's3', label: 'From S3' }, { id: 'url', label: 'From a URL' }];
 const SUBTITLES: Record<string, string> = {
-  upload: 'A CSV or Parquet file up to 1 GB, with one header row.',
+  upload: 'A CSV or Parquet file with one header row. A file over 1 GB goes up in parts.',
   s3: 'CSV or Parquet files under an S3 prefix. CEAP copies them inside AWS; nothing passes through your computer.',
   url: 'One CSV or Parquet file at an https address. CEAP fetches it inside AWS.',
 };
@@ -57,11 +58,41 @@ export function UploadPage() {
   );
 }
 
-function UploadFile() {
+type Parts = { version: number; done: number; total: number };
+
+/** useUpload uploads the file and, for an upload in parts, keeps its progress and a cancel that stops the parts and deletes the upload. */
+function useUpload(name: string) {
   const api = useApi();
+  const [parts, setParts] = useState<Parts | null>(null);
+  const stop = useRef<AbortController | null>(null);
+  const upload = useMutation({
+    mutationFn: (f: File) => {
+      stop.current = new AbortController();
+      setParts(null);
+      return registerAndUpload(api, name, f, {
+        signal: stop.current.signal,
+        onStart: (version, inParts) => setParts(inParts ? { version, done: 0, total: 0 } : null),
+        onProgress: (done, total) => setParts((p) => (p ? { ...p, done, total } : p)),
+      });
+    },
+  });
+  const cancel = useMutation({ mutationFn: async (version: number) => { stop.current?.abort(); await cancelUpload(api, name, version); } });
+  return { upload, cancel, parts };
+}
+
+function PartsProgress({ parts, cancel }: { parts: Parts; cancel: ReturnType<typeof useUpload>['cancel'] }) {
+  return (
+    <Banner tone="info" icon="schedule" action={<Button onClick={() => cancel.mutate(parts.version)} disabled={cancel.isPending}>Cancel upload</Button>}>
+      {parts.total ? `Part ${parts.done} of ${parts.total} uploaded.` : 'Starting the upload in parts.'}
+    </Banner>
+  );
+}
+
+function UploadFile() {
   const [file, setFile] = useState<File | null>(null);
   const [name, setName] = useState('');
-  const upload = useMutation({ mutationFn: (f: File) => registerAndUpload(api, name, f) });
+  const state = useUpload(name);
+  const { upload } = state;
   const pick = (f: File | null) => { setFile(f); if (f) setName(nameFromFile(f.name)); };
   const submit = (e: FormEvent) => { e.preventDefault(); if (file) upload.mutate(file); };
   return (
@@ -74,8 +105,15 @@ function UploadFile() {
         </label>
         <Button type="submit" icon="upload" disabled={!file || upload.isPending}>Upload</Button>
       </form>
-      {upload.isError && <ErrorState error={upload.error} onRetry={() => file && upload.mutate(file)} />}
-      {upload.isSuccess && <UploadStatus id={name} />}
+      <UploadOutcome name={name} state={state} retry={() => file && upload.mutate(file)} />
     </Card>
   );
+}
+
+function UploadOutcome({ name, state: { upload, cancel, parts }, retry }: { name: string; state: ReturnType<typeof useUpload>; retry: () => void }) {
+  if (cancel.isSuccess) return <Banner tone="info" icon="info">The upload is cancelled. Nothing was kept.</Banner>;
+  if (cancel.isError) return <ErrorState error={cancel.error} />;
+  if (parts && upload.isPending) return <PartsProgress parts={parts} cancel={cancel} />;
+  if (upload.isError) return <ErrorState error={upload.error} onRetry={retry} />;
+  return upload.isSuccess ? <UploadStatus id={name} /> : null;
 }

@@ -34,7 +34,7 @@ func serveJSON(t *testing.T, status int, body any) (*API, *http.Request) {
 }
 
 func TestRegisterDataset(t *testing.T) {
-	want := gen.DatasetUpload{Id: "retail", Version: 2, Status: gen.PENDINGUPLOAD, Upload: gen.PresignedPost{Url: "https://s3", Fields: map[string]string{"key": "k"}}}
+	want := gen.DatasetUpload{Id: "retail", Version: 2, Status: gen.PENDINGUPLOAD, Upload: &gen.PresignedPost{Url: "https://s3", Fields: map[string]string{"key": "k"}}}
 	api, seen := serveJSON(t, http.StatusCreated, want)
 	got, err := api.RegisterDataset(context.Background(), gen.DatasetRegistration{Id: "retail", Format: gen.Csv, FileName: "r.csv"})
 	if err != nil {

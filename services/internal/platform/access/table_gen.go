@@ -4,9 +4,11 @@ package access
 
 // Rows holds the declared right and object of every operation, keyed by its Go method name.
 var Rows = map[string]Row{
+	"AbortUpload":             {Operation: "abortUpload", Right: "build", Object: "dataset:path.id"},
 	"AcceptQuestionDrill":     {Operation: "acceptQuestionDrill", Right: "analyse", Object: "dataset:path.id"},
 	"AnswerInboxRequest":      {Operation: "answerInboxRequest", Right: "read", Object: "dataset:path.dataset"},
 	"CheckSource":             {Operation: "checkSource", Right: "approve", Object: "source:path.id"},
+	"CompleteUpload":          {Operation: "completeUpload", Right: "build", Object: "dataset:path.id"},
 	"ConfirmDatasetLink":      {Operation: "confirmDatasetLink", Right: "build", Object: "dataset:path.id", Also: "dataset:body.dataset:use"},
 	"CreateImport":            {Operation: "createImport", Right: "build", Object: "dataset:path.id:create", Also: "source:body.source:read"},
 	"CreateMemo":              {Operation: "createMemo", Right: "analyse", Object: "memo:new", Also: "dataset:body.source.family:analyse"},
@@ -61,6 +63,7 @@ var Rows = map[string]Row{
 	"GetSource":               {Operation: "getSource", Right: "read", Object: "source:path.id"},
 	"GetUnit":                 {Operation: "getUnit", Right: "read", Object: "unit:path.id"},
 	"GetUnitLimits":           {Operation: "getUnitLimits", Right: "read", Object: "unit:path.id"},
+	"GetUpload":               {Operation: "getUpload", Right: "build", Object: "dataset:path.id"},
 	"InstallApp":              {Operation: "installApp", Right: "administer", Object: "org"},
 	"ListAlarms":              {Operation: "listAlarms", Right: "read", Object: "org"},
 	"ListApps":                {Operation: "listApps", Right: "read", Object: "signed_in"},
@@ -105,6 +108,7 @@ var Rows = map[string]Row{
 	"PostResults":             {Operation: "postResults", Right: "none", Object: "public"},
 	"PostRunApproval":         {Operation: "postRunApproval", Right: "approve_run", Object: "run:path.id"},
 	"PostTokens":              {Operation: "postTokens", Right: "approve_run", Object: "program:body.programId"},
+	"PresignUploadParts":      {Operation: "presignUploadParts", Right: "build", Object: "dataset:path.id"},
 	"PutAgentSettings":        {Operation: "putAgentSettings", Right: "administer", Object: "org"},
 	"PutAppConfig":            {Operation: "putAppConfig", Right: "administer", Object: "org"},
 	"PutDataBrief":            {Operation: "putDataBrief", Right: "build", Object: "dataset:path.id"},

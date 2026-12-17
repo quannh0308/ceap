@@ -33,6 +33,7 @@ export class FoundationStack extends Stack {
     this.key = this.createKey(config);
     const landing = this.createBucket(config, 'landing', true);
     addLandingLifecycle(landing);
+    if (props.webUrl) addUploadCors(landing, props.webUrl);
     this.landing = landing;
     this.artifacts = this.createBucket(config, 'artifacts', true);
     const pool = this.createUserPool(config);
@@ -204,6 +205,17 @@ export class FoundationStack extends Stack {
     new CfnOutput(this, 'LandingBucket', { key: 'LandingBucket', value: this.landing.bucketName });
     new CfnOutput(this, 'ArtifactsBucket', { key: 'ArtifactsBucket', value: this.artifacts.bucketName });
   }
+}
+
+/** addUploadCors lets the web page post a file and put its parts on presigned URLs, and read each part's ETag. */
+export function addUploadCors(landing: s3.Bucket, webUrl: string): void {
+  landing.addCorsRule({
+    allowedOrigins: [webUrl],
+    allowedMethods: [s3.HttpMethods.POST, s3.HttpMethods.PUT],
+    allowedHeaders: ['*'],
+    exposedHeaders: ['ETag'],
+    maxAge: 3600,
+  });
 }
 
 /** addLandingLifecycle removes import copies after 7 days and old versions after 1, so the versioned bucket keeps no bytes. */

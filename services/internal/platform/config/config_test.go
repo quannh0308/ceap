@@ -82,6 +82,10 @@ func TestLoadConfigReadsEveryVariable(t *testing.T) {
 	if got, _ := LoadConfig(makeGetenv(env)); got.TestWebhookStatus != 500 {
 		t.Fatalf("game day status = %d", got.TestWebhookStatus)
 	}
+	env["CEAP_UPLOAD_MAX_BYTES"] = "2199023255552"
+	if got, _ := LoadConfig(makeGetenv(env)); got.UploadMaxBytes != 2<<40 {
+		t.Fatalf("upload cap = %d", got.UploadMaxBytes)
+	}
 }
 
 func TestLoadConfigNamesTheMissingVariable(t *testing.T) {

@@ -84,8 +84,10 @@ test('the Glue role reads only uploads/ from the landing bucket and writes only 
 
 test('the API role can put only under uploads/ and query only the stage workgroup', () => {
   const statements = collectStatements(control, 'ceap-test-api-eu-west-1');
-  const put = statements.find((s) => s.Action === 's3:PutObject');
-  expect(JSON.stringify(put?.Resource)).toContain('/uploads/*');
+  const landingPuts = statements.filter((s) => [s.Action].flat().includes('s3:PutObject') && JSON.stringify(s.Resource).includes('landingBucket'));
+  expect(landingPuts).toHaveLength(1);
+  expect(JSON.stringify(landingPuts[0].Resource)).toContain('/uploads/*');
+  expect(landingPuts[0].Action).toEqual(['s3:PutObject', 's3:AbortMultipartUpload', 's3:ListMultipartUploadParts']);
   const athena = statements.find((s) => [s.Action].flat().includes('athena:StartQueryExecution'));
   expect(JSON.stringify(athena?.Resource)).toContain('workgroup/ceap-test');
   const dynamo = statements.find((s) => [s.Action].flat().includes('dynamodb:UpdateItem'));

@@ -24,6 +24,7 @@ type datasetFlags struct {
 	format  string
 	profile bool
 	day     string
+	version int
 	args    []string
 }
 
@@ -50,6 +51,7 @@ func parseDatasetFlags(args []string) (datasetFlags, error) {
 	fs.StringVar(&f.format, "format", "", "csv or parquet; default from the file extension")
 	fs.BoolVar(&f.profile, "profile", false, "print the column profile")
 	fs.StringVar(&f.day, "day", "", "run day yyyy-mm-dd; today in UTC by default")
+	fs.IntVar(&f.version, "version", 0, "resume the upload in parts of this version")
 	for len(args) > 0 {
 		if err := fs.Parse(args); err != nil {
 			return f, fmt.Errorf("parse flags: %w", err)
@@ -135,13 +137,7 @@ func uploadDataset(ctx context.Context, api *client.API, f datasetFlags, clock c
 	if err != nil {
 		return fmt.Errorf("stat %s: %w", path, err)
 	}
-	reg := gen.DatasetRegistration{Id: f.id, Format: format, FileName: filepath.Base(path)}
-	registered, err := api.RegisterDataset(ctx, reg)
-	if err != nil {
-		return err
-	}
-	fmt.Fprintf(stderr, "registered %s version %d, uploading %d bytes\n", registered.Id, registered.Version, info.Size())
-	if err := client.UploadFile(ctx, http.DefaultClient, registered.Upload, reg.FileName, file, info.Size()); err != nil {
+	if err := sendFile(ctx, api, f, format, file, info.Size(), clock, stderr); err != nil {
 		return err
 	}
 	fetch := func(ctx context.Context) (gen.Dataset, error) { return api.FetchDataset(ctx, f.id) }
@@ -152,6 +148,29 @@ func uploadDataset(ctx context.Context, api *client.API, f datasetFlags, clock c
 	_ = json.NewEncoder(stdout).Encode(d)
 	if d.Status == gen.FAILED {
 		return fmt.Errorf("dataset %s version %d failed: %s", d.Id, d.Version, readString(d.Reason))
+	}
+	return nil
+}
+
+// sendFile posts a file up to 1 GiB in one request and puts a larger one in parts, which a rerun with --version resumes.
+func sendFile(ctx context.Context, api *client.API, f datasetFlags, format gen.DatasetFormat, file *os.File, size int64, clock client.Clock, stderr io.Writer) error {
+	version := f.version
+	if version == 0 {
+		reg := gen.DatasetRegistration{Id: f.id, Format: format, FileName: filepath.Base(file.Name()), Size: &size}
+		registered, err := api.RegisterDataset(ctx, reg)
+		if err != nil {
+			return err
+		}
+		fmt.Fprintf(stderr, "registered %s version %d, uploading %d bytes\n", registered.Id, registered.Version, size)
+		if registered.Upload != nil {
+			return client.UploadFile(ctx, http.DefaultClient, *registered.Upload, reg.FileName, file, size)
+		}
+		version = registered.Version
+	}
+	u := client.PartUploader{API: api, Doer: http.DefaultClient, Clock: clock, Workers: client.PartWorkers, Tries: client.PartTries,
+		Progress: func(done, total int) { fmt.Fprintf(stderr, "part %d of %d\n", done, total) }}
+	if err := u.Upload(ctx, f.id, version, file); err != nil {
+		return fmt.Errorf("%w; rerun with --version %d to upload only the missing parts", err, version)
 	}
 	return nil
 }

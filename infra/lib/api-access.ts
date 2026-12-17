@@ -145,7 +145,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
     buildKeyStatement(props),
     new iam.PolicyStatement({
-      actions: ['s3:PutObject'],
+      actions: ['s3:PutObject', 's3:AbortMultipartUpload', 's3:ListMultipartUploadParts'],
       resources: [props.landing.arnForObjects(`${UPLOADS_PREFIX}*`)],
     }),
     new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config), buildModelArn(props.config, EMBEDDING_MODEL), buildModelArn(props.config, BRIEF_MODEL)] }),

@@ -2582,6 +2582,9 @@ type DatasetRegistration struct {
 	// Id Must match ^[a-z][a-z0-9_]{1,39}$
 	Id string `json:"id"`
 
+	// Size The file size in bytes; a file over 1 GiB is uploaded in parts, up to the stage cap (default 1 TiB)
+	Size *int64 `json:"size,omitempty"`
+
 	// Unit The unit that owns a new dataset; needed only when the person has roles on more than one unit
 	Unit *string `json:"unit,omitempty"`
 }
@@ -2612,10 +2615,13 @@ type DatasetSummary struct {
 
 // DatasetUpload defines model for DatasetUpload.
 type DatasetUpload struct {
-	Id      string        `json:"id"`
-	Status  DatasetStatus `json:"status"`
-	Upload  PresignedPost `json:"upload"`
-	Version int           `json:"version"`
+	Id string `json:"id"`
+
+	// Multipart An upload in parts of a file over 1 GiB; ask for part URLs, put each part, then complete
+	Multipart *MultipartUpload `json:"multipart,omitempty"`
+	Status    DatasetStatus    `json:"status"`
+	Upload    *PresignedPost   `json:"upload,omitempty"`
+	Version   int              `json:"version"`
 }
 
 // DayCount defines model for DayCount.
@@ -3807,6 +3813,15 @@ type ModelVersion struct {
 
 // ModelVersionStatus defines model for ModelVersion.Status.
 type ModelVersionStatus string
+
+// MultipartUpload An upload in parts of a file over 1 GiB; ask for part URLs, put each part, then complete
+type MultipartUpload struct {
+	Key       string `json:"key"`
+	PartCount int    `json:"partCount"`
+	PartSize  int64  `json:"partSize"`
+	Size      int64  `json:"size"`
+	UploadId  string `json:"uploadId"`
+}
 
 // MyUnits defines model for MyUnits.
 type MyUnits struct {
@@ -5383,6 +5398,49 @@ type Uplift struct {
 	Ci95 []float64 `json:"ci95"`
 }
 
+// UploadComplete defines model for UploadComplete.
+type UploadComplete struct {
+	Parts   []UploadedPart `json:"parts"`
+	Version int            `json:"version"`
+}
+
+// UploadPartURL defines model for UploadPartURL.
+type UploadPartURL struct {
+	Part int    `json:"part"`
+	Url  string `json:"url"`
+}
+
+// UploadPartURLs defines model for UploadPartURLs.
+type UploadPartURLs struct {
+	ExpiresAt time.Time       `json:"expiresAt"`
+	Urls      []UploadPartURL `json:"urls"`
+}
+
+// UploadPartsRequest defines model for UploadPartsRequest.
+type UploadPartsRequest struct {
+	PartNumbers []int `json:"partNumbers"`
+	Version     int   `json:"version"`
+}
+
+// UploadState defines model for UploadState.
+type UploadState struct {
+	Id string `json:"id"`
+
+	// Multipart An upload in parts of a file over 1 GiB; ask for part URLs, put each part, then complete
+	Multipart MultipartUpload `json:"multipart"`
+	Parts     []UploadedPart  `json:"parts"`
+	Version   int             `json:"version"`
+}
+
+// UploadedPart defines model for UploadedPart.
+type UploadedPart struct {
+	Etag string `json:"etag"`
+	Part int    `json:"part"`
+
+	// Size Set when S3 lists the part
+	Size *int64 `json:"size,omitempty"`
+}
+
 // ValueArm defines model for ValueArm.
 type ValueArm struct {
 	Mean     float64 `json:"mean"`
@@ -5447,6 +5505,9 @@ type UnitFilter = string
 
 // UnitId defines model for UnitId.
 type UnitId = string
+
+// UploadVersion defines model for UploadVersion.
+type UploadVersion = int
 
 // BadGateway defines model for BadGateway.
 type BadGateway = Error
@@ -5527,6 +5588,16 @@ type ListDatasetProductsParams struct {
 // SetDatasetStatusColumnsJSONBody defines body for SetDatasetStatusColumns for application/json ContentType.
 type SetDatasetStatusColumnsJSONBody struct {
 	Enabled bool `json:"enabled"`
+}
+
+// AbortUploadParams defines parameters for AbortUpload.
+type AbortUploadParams struct {
+	Version UploadVersion `form:"version" json:"version"`
+}
+
+// GetUploadParams defines parameters for GetUpload.
+type GetUploadParams struct {
+	Version UploadVersion `form:"version" json:"version"`
 }
 
 // GetLineageParams defines parameters for GetLineage.
@@ -5667,6 +5738,12 @@ type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 
 // SetDatasetStatusColumnsJSONRequestBody defines body for SetDatasetStatusColumns for application/json ContentType.
 type SetDatasetStatusColumnsJSONRequestBody SetDatasetStatusColumnsJSONBody
+
+// CompleteUploadJSONRequestBody defines body for CompleteUpload for application/json ContentType.
+type CompleteUploadJSONRequestBody = UploadComplete
+
+// PresignUploadPartsJSONRequestBody defines body for PresignUploadParts for application/json ContentType.
+type PresignUploadPartsJSONRequestBody = UploadPartsRequest
 
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
@@ -5904,6 +5981,18 @@ type ServerInterface interface {
 	// SetDatasetStatusColumns Turn the per-record status columns on or off; on writes them now and after every ingest and program run
 	// (PUT /datasets/{id}/status)
 	SetDatasetStatusColumns(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// AbortUpload Cancel an upload in parts; S3 drops the parts and the version fails
+	// (DELETE /datasets/{id}/upload)
+	AbortUpload(w http.ResponseWriter, r *http.Request, id DatasetId, params AbortUploadParams)
+	// GetUpload Read an upload in parts and the parts S3 holds, so a client that restarts uploads only the missing ones
+	// (GET /datasets/{id}/upload)
+	GetUpload(w http.ResponseWriter, r *http.Request, id DatasetId, params GetUploadParams)
+	// CompleteUpload Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+	// (POST /datasets/{id}/upload/complete)
+	CompleteUpload(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// PresignUploadParts Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+	// (POST /datasets/{id}/upload/parts)
+	PresignUploadParts(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
 	// (GET /families/{id}/packs)
 	GetFamilyPacks(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -7593,6 +7682,142 @@ func (siw *ServerInterfaceWrapper) SetDatasetStatusColumns(w http.ResponseWriter
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetDatasetStatusColumns(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AbortUpload operation middleware
+func (siw *ServerInterfaceWrapper) AbortUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params AbortUploadParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AbortUpload(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUpload operation middleware
+func (siw *ServerInterfaceWrapper) GetUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetUploadParams
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUpload(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CompleteUpload operation middleware
+func (siw *ServerInterfaceWrapper) CompleteUpload(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CompleteUpload(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PresignUploadParts operation middleware
+func (siw *ServerInterfaceWrapper) PresignUploadParts(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PresignUploadParts(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10025,6 +10250,10 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/imports", wrapper.CreateImport)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/imports/{version}", wrapper.GetImport)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/imports/{version}/start", wrapper.StartImport)
+	m.HandleFunc(http.MethodDelete+" "+options.BaseURL+"/datasets/{id}/upload", wrapper.AbortUpload)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/upload", wrapper.GetUpload)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/upload/parts", wrapper.PresignUploadParts)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/upload/complete", wrapper.CompleteUpload)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}", wrapper.GetDataset)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/profile", wrapper.GetDatasetProfile)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/insights", wrapper.GetDatasetInsights)
@@ -13578,6 +13807,288 @@ func (response SetDatasetStatusColumns404JSONResponse) VisitSetDatasetStatusColu
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AbortUploadRequestObject struct {
+	Id     DatasetId `json:"id"`
+	Params AbortUploadParams
+}
+
+type AbortUploadResponseObject interface {
+	VisitAbortUploadResponse(w http.ResponseWriter) error
+}
+
+type AbortUpload204Response struct {
+}
+
+func (response AbortUpload204Response) VisitAbortUploadResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type AbortUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AbortUpload401JSONResponse) VisitAbortUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AbortUpload404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AbortUpload404JSONResponse) VisitAbortUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AbortUpload409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AbortUpload409JSONResponse) VisitAbortUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUploadRequestObject struct {
+	Id     DatasetId `json:"id"`
+	Params GetUploadParams
+}
+
+type GetUploadResponseObject interface {
+	VisitGetUploadResponse(w http.ResponseWriter) error
+}
+
+type GetUpload200JSONResponse UploadState
+
+func (response GetUpload200JSONResponse) VisitGetUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetUpload401JSONResponse) VisitGetUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUpload404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetUpload404JSONResponse) VisitGetUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUpload409JSONResponse struct{ ConflictJSONResponse }
+
+func (response GetUpload409JSONResponse) VisitGetUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteUploadRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *CompleteUploadJSONRequestBody
+}
+
+type CompleteUploadResponseObject interface {
+	VisitCompleteUploadResponse(w http.ResponseWriter) error
+}
+
+type CompleteUpload202JSONResponse DatasetUpload
+
+func (response CompleteUpload202JSONResponse) VisitCompleteUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteUpload400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CompleteUpload400JSONResponse) VisitCompleteUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteUpload401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CompleteUpload401JSONResponse) VisitCompleteUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteUpload404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CompleteUpload404JSONResponse) VisitCompleteUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CompleteUpload409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CompleteUpload409JSONResponse) VisitCompleteUploadResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresignUploadPartsRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *PresignUploadPartsJSONRequestBody
+}
+
+type PresignUploadPartsResponseObject interface {
+	VisitPresignUploadPartsResponse(w http.ResponseWriter) error
+}
+
+type PresignUploadParts200JSONResponse UploadPartURLs
+
+func (response PresignUploadParts200JSONResponse) VisitPresignUploadPartsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresignUploadParts400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PresignUploadParts400JSONResponse) VisitPresignUploadPartsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresignUploadParts401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PresignUploadParts401JSONResponse) VisitPresignUploadPartsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresignUploadParts404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PresignUploadParts404JSONResponse) VisitPresignUploadPartsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PresignUploadParts409JSONResponse struct{ ConflictJSONResponse }
+
+func (response PresignUploadParts409JSONResponse) VisitPresignUploadPartsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -19375,6 +19886,18 @@ type StrictServerInterface interface {
 	// SetDatasetStatusColumns Turn the per-record status columns on or off; on writes them now and after every ingest and program run
 	// (PUT /datasets/{id}/status)
 	SetDatasetStatusColumns(ctx context.Context, request SetDatasetStatusColumnsRequestObject) (SetDatasetStatusColumnsResponseObject, error)
+	// AbortUpload Cancel an upload in parts; S3 drops the parts and the version fails
+	// (DELETE /datasets/{id}/upload)
+	AbortUpload(ctx context.Context, request AbortUploadRequestObject) (AbortUploadResponseObject, error)
+	// GetUpload Read an upload in parts and the parts S3 holds, so a client that restarts uploads only the missing ones
+	// (GET /datasets/{id}/upload)
+	GetUpload(ctx context.Context, request GetUploadRequestObject) (GetUploadResponseObject, error)
+	// CompleteUpload Complete an upload in parts with the client's list of parts 1 to n, checked against the parts S3 holds; ingest starts
+	// (POST /datasets/{id}/upload/complete)
+	CompleteUpload(ctx context.Context, request CompleteUploadRequestObject) (CompleteUploadResponseObject, error)
+	// PresignUploadParts Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
+	// (POST /datasets/{id}/upload/parts)
+	PresignUploadParts(ctx context.Context, request PresignUploadPartsRequestObject) (PresignUploadPartsResponseObject, error)
 	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
 	// (GET /families/{id}/packs)
 	GetFamilyPacks(ctx context.Context, request GetFamilyPacksRequestObject) (GetFamilyPacksResponseObject, error)
@@ -21046,6 +21569,126 @@ func (sh *strictHandler) SetDatasetStatusColumns(w http.ResponseWriter, r *http.
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetDatasetStatusColumnsResponseObject); ok {
 		if err := validResponse.VisitSetDatasetStatusColumnsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AbortUpload operation middleware
+func (sh *strictHandler) AbortUpload(w http.ResponseWriter, r *http.Request, id DatasetId, params AbortUploadParams) {
+	var request AbortUploadRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AbortUpload(ctx, request.(AbortUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AbortUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AbortUploadResponseObject); ok {
+		if err := validResponse.VisitAbortUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUpload operation middleware
+func (sh *strictHandler) GetUpload(w http.ResponseWriter, r *http.Request, id DatasetId, params GetUploadParams) {
+	var request GetUploadRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUpload(ctx, request.(GetUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUploadResponseObject); ok {
+		if err := validResponse.VisitGetUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CompleteUpload operation middleware
+func (sh *strictHandler) CompleteUpload(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request CompleteUploadRequestObject
+
+	request.Id = id
+
+	var body CompleteUploadJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CompleteUpload(ctx, request.(CompleteUploadRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CompleteUpload")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CompleteUploadResponseObject); ok {
+		if err := validResponse.VisitCompleteUploadResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PresignUploadParts operation middleware
+func (sh *strictHandler) PresignUploadParts(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request PresignUploadPartsRequestObject
+
+	request.Id = id
+
+	var body PresignUploadPartsJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PresignUploadParts(ctx, request.(PresignUploadPartsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PresignUploadParts")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PresignUploadPartsResponseObject); ok {
+		if err := validResponse.VisitPresignUploadPartsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
