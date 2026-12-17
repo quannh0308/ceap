@@ -226,6 +226,21 @@ The examples are invented, to show how the entities relate.
   `param_1` to `param_8` and `param_types`. A plain word such as a user name
   can stay in a template. Event types carry the template text cut to 80
   characters; no line, parameter or template goes to a model in 39c1.
+- **Size and price (39c2).** A log run aims at `logs.targetMinutes` (default
+  120): more lines get more workers, up to `glue.maxWorkers`, instead of more
+  hours. With `logs.flex` the log job runs in Glue Flex; the gate reserves and
+  the settle books it at 0.29 USD per DPU hour, not 0.44. The sample step
+  picks 20% more than its take per stratum, then trims to the take, so a
+  stratum is never short.
+- **Syslog structured data (39c2).** An RFC 5424 line's structured data
+  parameters become JSON key columns, and its `event` or `type` parameter
+  becomes the event type.
+- **Proof data (39c2).** A stage with `proofBucket` gets
+  `ceap-<stage>-proof-<account>` (objects expire after 7 days), read as an
+  open bucket, and the `ceap-<stage>-logs-repeat` job. One run of it writes
+  batch b of the billion-line proof: 10 copies of HDFS v1 from the landed
+  zip, copy k with every date moved by k days, as 12 `.gz` parts each. It
+  also writes the telco network log, so no proof file comes from the host.
 
 ### Upload in parts (milestone 43d)
 

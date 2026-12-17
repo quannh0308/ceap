@@ -106,15 +106,15 @@ export class IngestJobs extends Construct {
     const scoreArgs = { ...replayArgs, '--additional-python-modules': `${PROGRAM_MODULES},xgboost==2.1.3` };
     this.trainJobName = this.createJob(config, 'train', { ...scoreArgs, '--code_version': readCodeVersion(this) }, security).ref;
     this.scoreJobName = this.createJob(config, 'score', { ...scoreArgs, '--bus_name': busName(config) }, security).ref;
-    const taxiArgs = { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY), '--state_table': stateTableName(config) };
-    this.taxiLoadJobName = this.createJob(config, 'taxi-load', taxiArgs, security).ref;
-    if (config.proofBucket) {
-      this.createProof(config, args, security);
-    }
+    this.taxiLoadJobName = this.createJob(config, 'taxi-load', { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY), '--state_table': stateTableName(config) }, security).ref;
+    this.createProof(config, args, security);
   }
 
   // createProof is the dev bucket and the job that write repeated public logs for the billion-line proof.
   private createProof(config: StageConfig, args: Record<string, string>, security: string): void {
+    if (!config.proofBucket) {
+      return;
+    }
     const bucket = new s3.Bucket(this, 'ProofBucket', {
       bucketName: proofBucketName(config.stage, config.account),
       encryption: s3.BucketEncryption.S3_MANAGED,

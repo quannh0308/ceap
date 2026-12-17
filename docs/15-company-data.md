@@ -6,9 +6,9 @@ This doc covers how CEAP reads company data that is not a shop. Milestone 39a ad
 
 A **role pack** (pack) is a versioned file of column meanings for one domain. Each **pack role** names a column meaning, such as `balance`, and maps it to one role kind, such as `amount`. Packs live in `packs/<name>/pack.yaml` and are embedded in the services with `go:embed` (`packs/embed.go`).
 
-- CEAP ships three packs: `general@1.0.0`, `shop@1.0.0` and `bank@1.0.0`.
+- CEAP ships four packs: `general@1.0.0`, `shop@1.0.0`, `bank@1.0.0` and, since milestone 39c2, `telco@1.0.0`.
 - A family with no confirmed pack list reads `general` and `shop`. Its tags, facts and actions stay as before. `services/internal/understand/home/packs_test.go` checks Olist against a stored copy.
-- The role kinds are `text`, `amount`, `time`, `category`, `person`, `item`, `score`, `status`, `flag`, `key`, `other` and `entity`. Bank accounts, cards and loans have the kind `entity`, so product readers skip them.
+- The role kinds are `text`, `amount`, `time`, `category`, `person`, `item`, `score`, `status`, `flag`, `key`, `other` and `entity`. Bank accounts, cards and loans have the kind `entity`, so product readers skip them. The telco pack adds `duration` and `count`; column tags carry them as `other` (`packs.ReadKind`), so no shop or bank reader changes.
 - A column tag keeps its role kind in `Role` and gains `Pack`, `PackRole` and `Reason` when a domain pack matched it.
 - `packs.Suggest` suggests a pack when at least 30% of the columns match it and its share is at least 0.15 above the next pack. On the repo's datasets it suggests `shop` for Olist and Online Retail and `bank` for PaySim ("11 of 11 columns match the bank pack").
 - A released pack never changes: a test holds the sha256 of every released file.
@@ -36,6 +36,20 @@ CEAP's own models do not learn fraud; the Fraud check app does. So the fraud tem
 The same link holds on Proposals and Brief. A goal on the fraud flag, from the brief or from the data, says "CEAP's own models do not learn fraud; the Fraud check app does, so act on this goal through that app". Its proposal lists the Fraud check action, and its Brief check reads Confirmed with the label counts (57 positives in 5,000 examples on PaySim). `brief.LinkApps` applies this when a brief is read and again when the brief or the proposals are served, so a brief read before the change shows it too. On data with no orders table, no goal text names an order key. "What CEAP learned" shows label counts for an outcome with no trained version, and no recipe or measures.
 
 With the bank pack, Columns and checks tags `step` as the transaction time and fills a column with no note from the pack role, such as "From the bank pack: id of a bank client". Columns CEAP adds lists the status columns in bank words: no segment, and `risk` is the Fraud check app's fraud risk.
+
+### The telco pack (milestone 39c2)
+
+The telco pack names subscribers (`person`), plans and cells (`category`), sessions (`key`), devices (`entity`), call duration (`duration`), data volume (`count`), event type, churn flag and churn date, complaint time and session time. Its tables are subscribers, plans, sessions, cells, network events (a cell and an event type) and complaints. It brings two templates:
+
+| Template | Needs | Label time | State on the IBM churn table | State on the dated fixture |
+|---|---|---|---|---|
+| churn | a subscriber table with a churn flag, dated by a churn date | cutoff date plus 90 days | Cannot test fairly: "Churn is a snapshot with no date" | Needs more data: learned on subscribers in milestone 39b |
+| network complaint | network events with a cell and an event type, and complaints with a cell and a time | error event time plus 7 days | Needs a network event table | Can learn |
+
+- An outcome can name a `dated` role. When the table lacks it, the template is refused with the pack's reason, not marked missing.
+- Network events come from the log job: an RFC 5424 line's structured data (`[net cell="C07" event="CALL_DROP"]`) becomes JSON key columns (`j_cell`) and the event type.
+- Churn on the dated fixture waits on the 39b entity path, which is not built. 39c2 does not learn it.
+- The telco signals (tenure, contract, phone and internet service, streaming) make CEAP suggest the telco pack for the IBM table.
 
 Until a dataset's columns are confirmed, every page that needs a confirmed version says "CEAP has not read this data yet" with one button, "Confirm what each column means first", which opens Columns and checks.
 

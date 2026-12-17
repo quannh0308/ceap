@@ -686,7 +686,90 @@ dev on 2026-12-15 and 2026-12-16, these parts ran on their own:
 - **Time and cost:** run 3 took 39 minutes from the import to READY; its
   log job ran 1,057 s for 0.26 USD and its ingest 212 s. The rerun of run 3
   cost, from the version's settled costs: log job 0.22, ingest 0.06,
-  profile 0.06, checks 0.24 (976 s; the checks after run 3 ran 126 s, not yet
-  explained), anomaly 0.04 and unpack 0.05 USD. Runs 1 and 2 failed on two
+  profile 0.06, checks 0.24 (976 s against 126 s after run 3), anomaly 0.04 and unpack 0.05 USD. Runs 1 and 2 failed on two
   bugs found here (the ingest prefix and a slow Zenodo HEAD), fixed before
   run 3. All runs together cost 1.50 USD of Glue on the dev ledger.
+- **Why the second checks took 976 s:** between run 3 and its rerun, the
+  version got a proposed entity key, `param_1`. With a key, the checks job
+  measures for each failing not-empty check whether CEAP could fill the gap
+  from other rows of the same key. Nine columns fail that check on HDFS
+  (`host`, `extra` and `param_2` to `param_8`, the template slots a line does
+  not use), and each measure groups all 11,175,629 rows by key and value on
+  one executor. The first checks had no key and skipped this step. The data
+  files were the same 5 files both times, with no delete files.
+
+## Grouping accuracy (milestone 39c2)
+
+- **CI fixture:** `jobs/tests/logmine/fixtures/` holds 630 labelled lines
+  written for this repo: 210 JSON lines, 210 RFC 5424 syslog lines and 210
+  plain lines, from 21 templates. The job's own steps (format detection,
+  masks, `drain3` mining, then matching) put each line in the right group:
+  grouping accuracy 1.000. CI fails under 0.95.
+- **Published scores:** the Drain row of the benchmark in Zhu et al.,
+  "Tools and Benchmarks for Automated Log Parsing" (ICSE-SEIP 2019), as
+  [the logparser Drain benchmark](https://github.com/logpai/logparser/tree/main/logparser/Drain#benchmark)
+  lists it. The paper's PDF table was not read here. Mean over 16 systems:
+  0.865.
+- **Opt-in benchmark:** `make log-bench` downloads the 16 Loghub 2,000-line
+  samples from [loghub](https://github.com/logpai/loghub) commit
+  `dd61d0952749ee7963bde24220d1be5ede023033` into `data/raw/loghub/`
+  (ignored, 6.2 MB) and scores the `Content` column of each. The samples are
+  for research or academic use only, so only the scores are here. Run on
+  2026-12-17:
+
+| System | CEAP | Drain | Difference |
+|---|---|---|---|
+| HDFS | 0.998 | 0.998 | 0.000 |
+| Hadoop | 0.963 | 0.948 | +0.015 |
+| Spark | 0.922 | 0.920 | +0.002 |
+| Zookeeper | 0.967 | 0.967 | 0.000 |
+| BGL | 0.969 | 0.963 | +0.006 |
+| HPC | 0.887 | 0.887 | 0.000 |
+| Thunderbird | 0.944 | 0.955 | -0.011 |
+| Windows | 0.565 | 0.997 | -0.432 |
+| Linux | 0.684 | 0.690 | -0.006 |
+| Android | 0.733 | 0.911 | -0.178 |
+| HealthApp | 0.900 | 0.780 | +0.120 |
+| Apache | 1.000 | 1.000 | 0.000 |
+| Proxifier | 0.000 | 0.526 | -0.526 |
+| OpenSSH | 0.718 | 0.787 | -0.070 |
+| OpenStack | 0.298 | 0.733 | -0.434 |
+| Mac | 0.687 | 0.786 | -0.099 |
+| Mean | 0.765 | 0.865 | -0.101 |
+
+- **Target not met.** The spec asks for each system within 0.02 of Drain
+  and a mean of at least 0.85. CEAP meets the 0.02 bar on 9 of 16 systems
+  and scores 0.765 on average. The published runs tune the similarity, the
+  tree depth and the masks per system; CEAP uses one mask file and one
+  setting for every log. Three causes stand out:
+  - Proxifier lines start with a host and port that change on every line,
+    and the byte counts add words ("403 bytes (1.39 KB) sent"), so each
+    host gets its own group.
+  - OpenStack puts one or two client addresses first ("10.0.0.1,10.0.0.2"),
+    which splits the largest group in two.
+  - Windows and Android groups merge lines that the labels keep apart.
+  Changing the similarity (0.4 to 0.6) or the depth (4 or 5) moved the mean
+  by at most 0.006. A host and port mask moved Proxifier from 0.000 to 0.015
+  and was not kept.
+
+## Telco pack on a dated fixture and the IBM churn table (milestone 39c2)
+
+- **IBM churn table:** IBM Telco Customer Churn, `data/Telco-Customer-Churn.csv`
+  from [IBM/telco-customer-churn-on-icp4d](https://github.com/IBM/telco-customer-churn-on-icp4d)
+  commit `d5371f5d83a446ad5673cbcca3b814b926491f8a` (Apache 2.0), 7,043 rows,
+  imported by a 43 URL source with its sha256 (970,457 bytes). CEAP suggests
+  the telco pack ("9 of 21 columns match the telco pack"). With it confirmed,
+  churn reads "Cannot test fairly": the table says who left, never when.
+  Network complaint needs a network event table.
+- **Dated fixture:** `python -m ceap_jobs.data telco` (seed 42) writes 5,000
+  subscribers (8% with a churn date), 3 plans, 200,000 sessions over 2025, 40
+  cells, 1,273 complaints and 59,572 RFC 5424 network event lines. The CSV
+  tables went in by upload; the log went to the proof bucket from the
+  `logs-repeat` job, on AWS, and in through a `logs` source and the log job
+  (`telco_network`, 59,572 event rows with `j_cell` and `event_type`). With
+  the six tables linked to `telco_subscribers` and the telco pack confirmed,
+  network complaint reads "Can learn" and churn reads "learned on
+  subscribers in milestone 39b".
+- **A finding on the IBM table:** the 39a personal data check hashed
+  `PhoneService` and `SeniorCitizen`, two Yes or No columns, because their
+  names contain "phone" and "citizen". The values are not personal.
