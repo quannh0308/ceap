@@ -122,7 +122,9 @@ func TestGetLatestReadsStepFunctionsTimestamps(t *testing.T) {
 
 func TestADatasetVersionReadsItsStepCostsAndRefusal(t *testing.T) {
 	n := func(v string) types.AttributeValue { return &types.AttributeValueMemberN{Value: v} }
-	m := func(v map[string]types.AttributeValue) types.AttributeValue { return &types.AttributeValueMemberM{Value: v} }
+	m := func(v map[string]types.AttributeValue) types.AttributeValue {
+		return &types.AttributeValueMemberM{Value: v}
+	}
 	item := map[string]types.AttributeValue{
 		"pk": &types.AttributeValueMemberS{Value: "DATASET#d"}, "sk": &types.AttributeValueMemberS{Value: "VERSION#000001"},
 		"status":    &types.AttributeValueMemberS{Value: "FAILED"},

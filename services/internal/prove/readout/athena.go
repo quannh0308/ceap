@@ -58,7 +58,7 @@ func (r *AthenaRunner) runQuery(ctx context.Context, sql string, params []string
 	return rows, id, err
 }
 
-func (r *AthenaRunner) run(ctx context.Context, sql string, params []string) ([]Row, string, int64, error) {
+func (r *AthenaRunner) run(ctx context.Context, sql string, params []string) (rows []Row, queryID string, scanned int64, err error) {
 	runner := athenarun.Runner{Client: r.client, Sleep: r.sleep, Poll: pollEvery, Polls: int(r.wait / pollEvery)}
 	res, err := runner.Run(ctx, athenarun.Query{SQL: sql, Params: params, Workgroup: r.workgroup, Catalog: r.catalog, Database: database})
 	switch {
@@ -67,7 +67,7 @@ func (r *AthenaRunner) run(ctx context.Context, sql string, params []string) ([]
 	case err != nil:
 		return nil, res.ID, 0, fmt.Errorf("readout query %s: %w: %w", res.ID, ErrQueryFailed, err)
 	}
-	rows := make([]Row, 0, len(res.Rows))
+	rows = make([]Row, 0, len(res.Rows))
 	for _, cells := range athenarun.Strings(res.Rows) {
 		rows = append(rows, cells)
 	}
