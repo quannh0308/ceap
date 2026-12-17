@@ -127,6 +127,14 @@ function readModelId(raw: Record<string, unknown>, key = 'bedrockModelId'): stri
   return value;
 }
 
+function readHours(raw: Record<string, unknown>): number {
+  const value = ((raw.glue ?? {}) as Record<string, unknown>).targetHours ?? DEFAULT_GLUE.targetHours;
+  if (typeof value !== 'number' || !(value > 0 && value <= 24)) {
+    throw new Error('stage config glue.targetHours must be a number of hours over 0 and at most 24');
+  }
+  return value;
+}
+
 function readCount(raw: Record<string, unknown>, group: string, key: string, fallback: number): number {
   const section = (raw[group] ?? {}) as Record<string, unknown>;
   const value = section[key] ?? fallback;
@@ -218,7 +226,7 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
       parquetRowsPerWorkerSecond: readCount(raw, 'glue', 'parquetRowsPerWorkerSecond', DEFAULT_GLUE.parquetRowsPerWorkerSecond),
       csvRowsPerWorkerSecond: readCount(raw, 'glue', 'csvRowsPerWorkerSecond', DEFAULT_GLUE.csvRowsPerWorkerSecond),
       tableRowsPerWorkerSecond: readCount(raw, 'glue', 'tableRowsPerWorkerSecond', DEFAULT_GLUE.tableRowsPerWorkerSecond),
-      targetHours: readCount(raw, 'glue', 'targetHours', DEFAULT_GLUE.targetHours),
+      targetHours: readHours(raw),
     },
     ingest: { maxHours: readCount(raw, 'ingest', 'maxHours', DEFAULT_INGEST_MAX_HOURS) },
     imports: {

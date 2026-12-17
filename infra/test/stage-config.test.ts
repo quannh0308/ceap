@@ -18,6 +18,11 @@ describe('validateStage', () => {
   });
 });
 
+test('glue.targetHours takes part of an hour', () => {
+  expect(parseStageConfig('dev', { ...base, glue: { targetHours: 0.25 } }).glue.targetHours).toBe(0.25);
+  expect(() => parseStageConfig('dev', { ...base, glue: { targetHours: 0 } })).toThrow('glue.targetHours');
+});
+
 test('a proof bucket reads as an open bucket of the stage', () => {
   const config = parseStageConfig('dev', { ...base, proofBucket: true });
   expect(config.proofBucket).toBe(true);
