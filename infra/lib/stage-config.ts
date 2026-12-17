@@ -47,8 +47,8 @@ export const DEFAULT_RUN = { maxBatchConcurrency: 10, batchSize: 500 };
 export const DEFAULT_GLUE: GlueConfig = {
   maxWorkers: 10,
   rowsPerWorker: 2_000_000,
-  parquetRowsPerWorkerSecond: 50_000,
-  csvRowsPerWorkerSecond: 4_900,
+  parquetRowsPerWorkerSecond: 30_000,
+  csvRowsPerWorkerSecond: 7_700,
   tableRowsPerWorkerSecond: 25_000,
   targetHours: 2,
 };
