@@ -8,6 +8,12 @@ import type { DataHome } from './homeQueries';
 
 type Reading = NonNullable<DataHome['readings']>[number];
 
+const MONTH = new Intl.DateTimeFormat('en-US', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+function month(isoDay: string): string {
+  return MONTH.format(new Date(`${isoDay.slice(0, 10)}T00:00:00Z`));
+}
+
 const STATE_WORDS: Record<string, string> = {
   confirmed: 'You confirmed it: empty means none, so it is not a gap.',
   rejected: 'You said it is a gap, so it stays in the issue list.',
@@ -48,7 +54,9 @@ export function Readings({ home }: { home: DataHome }) {
       <ul className="plain-list health-list" aria-label="Empty but not a gap">
         {absent.map((a) => (
           <li key={`${a.dataset}:${a.column}`} className="health-row">
-            <p className="health-sentence">{a.dataset}.{a.column}: not collected in this data ({count(a.filled)} of {count(a.rows)} rows have a value).</p>
+            <p className="health-sentence">{a.since
+              ? `${a.dataset}.${a.column}: not collected before ${month(a.since)} (about ${count(a.rowsBefore ?? 0)} rows are dated before it, an estimate from the sample).`
+              : `${a.dataset}.${a.column}: not collected in this data (${count(a.filled)} of ${count(a.rows)} rows have a value).`}</p>
           </li>
         ))}
         {readings.map((r) => <ReadingRow key={`${r.dataset}:${r.column}`} id={home.id} reading={r} />)}

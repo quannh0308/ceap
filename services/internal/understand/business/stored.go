@@ -64,6 +64,9 @@ func MineAndStore(ctx context.Context, src Sources, q readout.QueryRunner, all [
 		return Stored{}, err
 	}
 	r.Links, r.LeftOut, r.StartedAt = g.Found, g.LeftOut, started
+	if r.Collected, err = FindCollected(ctx, q, src.Probes, g); err != nil {
+		return Stored{}, err
+	}
 	if r.Roles, err = tagRoles(ctx, src.Roles, g); err != nil && r.WordingError == "" {
 		r.WordingError = err.Error()
 	}

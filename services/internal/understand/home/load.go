@@ -39,5 +39,7 @@ func LoadFamily(ctx context.Context, src business.Sources, id string, mined busi
 			tags = append(tags, business.RuleRoles(t, g.Packs...)...)
 		}
 	}
-	return BuildFamily(g, tags), nil
+	f := BuildFamily(g, tags)
+	f.Collected = mined.Collected
+	return f, nil
 }

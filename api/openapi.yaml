@@ -6673,7 +6673,7 @@ components:
             $ref: "#/components/schemas/EmptyReading"
         notCollected:
           type: array
-          description: Columns filled in at most 1 in 100,000 rows; they leave the issue list and completeness
+          description: Columns filled in at most 1 in 100,000 rows, or not collected before a date; their empty cells leave the issue list and completeness
           items:
             type: object
             required: [dataset, column, filled, rows]
@@ -6682,6 +6682,8 @@ components:
               column: { type: string }
               filled: { type: integer, format: int64 }
               rows: { type: integer, format: int64 }
+              since: { type: string, description: "Set when the column was not collected before this date, YYYY-MM-DD" }
+              rowsBefore: { type: integer, format: int64, description: The rows dated before since, an estimate from the 43c sample }
     ReadingChoice:
       type: object
       required: [dataset, column, meaning]

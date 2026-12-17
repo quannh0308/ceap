@@ -40,7 +40,7 @@ func ReadingsKey(main string) string { return "READINGS#" + main }
 
 const readingsSK = "LATEST"
 
-func readingKey(dataset, column string) string { return dataset + ":" + column }
+func readingKey(table, column string) string { return table + ":" + column }
 
 // ReadChoices reads the person's answers to the family's empty-means-none readings.
 func ReadChoices(ctx context.Context, b BlobStore, main string) (map[string]string, error) {
@@ -53,7 +53,7 @@ func ReadChoices(ctx context.Context, b BlobStore, main string) (map[string]stri
 }
 
 // WriteChoice keeps one answer: MeaningNone confirms the reading, MeaningGap rejects it.
-func WriteChoice(ctx context.Context, b BlobStore, main, dataset, column, meaning string, at time.Time) error {
+func WriteChoice(ctx context.Context, b BlobStore, main, table, column, meaning string, at time.Time) error {
 	if meaning != MeaningNone && meaning != MeaningGap {
 		return fmt.Errorf("meaning %q: want %s or %s", meaning, MeaningNone, MeaningGap)
 	}
@@ -61,7 +61,7 @@ func WriteChoice(ctx context.Context, b BlobStore, main, dataset, column, meanin
 	if err != nil {
 		return err
 	}
-	all[readingKey(dataset, column)] = meaning
+	all[readingKey(table, column)] = meaning
 	body, err := json.Marshal(all)
 	if err != nil {
 		return err

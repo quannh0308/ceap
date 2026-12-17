@@ -2240,12 +2240,18 @@ type DataHome struct {
 	// LeftOut Linked tables left out of the family above its cap of 20 tables, weakest links first out
 	LeftOut *[]string `json:"leftOut,omitempty"`
 
-	// NotCollected Columns filled in at most 1 in 100,000 rows; they leave the issue list and completeness
+	// NotCollected Columns filled in at most 1 in 100,000 rows, or not collected before a date; their empty cells leave the issue list and completeness
 	NotCollected *[]struct {
 		Column  string `json:"column"`
 		Dataset string `json:"dataset"`
 		Filled  int64  `json:"filled"`
 		Rows    int64  `json:"rows"`
+
+		// RowsBefore The rows dated before since
+		RowsBefore *int64 `json:"rowsBefore,omitempty"`
+
+		// Since Set when the column was not collected before this date, YYYY-MM-DD
+		Since *string `json:"since,omitempty"`
 	} `json:"notCollected,omitempty"`
 
 	// Notes At most 2 short facts from the mined questions, every number from a query

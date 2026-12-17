@@ -44,23 +44,22 @@ func convertReadings(all []home.Reading) []gen.EmptyReading {
 	return out
 }
 
-func convertNotCollected(all []home.Absent) *[]struct {
-	Column  string `json:"column"`
-	Dataset string `json:"dataset"`
-	Filled  int64  `json:"filled"`
-	Rows    int64  `json:"rows"`
-} {
+type notCollectedRow = struct {
+	Column     string  `json:"column"`
+	Dataset    string  `json:"dataset"`
+	Filled     int64   `json:"filled"`
+	Rows       int64   `json:"rows"`
+	RowsBefore *int64  `json:"rowsBefore,omitempty"`
+	Since      *string `json:"since,omitempty"`
+}
+
+func convertNotCollected(all []home.Absent) *[]notCollectedRow {
 	if len(all) == 0 {
 		return nil
 	}
-	out := make([]struct {
-		Column  string `json:"column"`
-		Dataset string `json:"dataset"`
-		Filled  int64  `json:"filled"`
-		Rows    int64  `json:"rows"`
-	}, len(all))
+	out := make([]notCollectedRow, len(all))
 	for i, a := range all {
-		out[i].Column, out[i].Dataset, out[i].Filled, out[i].Rows = a.Column, a.Dataset, a.Filled, a.Rows
+		out[i] = notCollectedRow{Column: a.Column, Dataset: a.Dataset, Filled: a.Filled, Rows: a.Rows, RowsBefore: nonZero(a.RowsBefore), Since: optional(a.Since)}
 	}
 	return &out
 }

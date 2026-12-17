@@ -3997,7 +3997,7 @@ export interface components {
             leftOut?: string[];
             /** @description Columns whose emptiness may mean "none"; a confirmed one is not a gap */
             readings?: components["schemas"]["EmptyReading"][];
-            /** @description Columns filled in at most 1 in 100,000 rows; they leave the issue list and completeness */
+            /** @description Columns filled in at most 1 in 100,000 rows, or not collected before a date; their empty cells leave the issue list and completeness */
             notCollected?: {
                 dataset: string;
                 column: string;
@@ -4005,6 +4005,13 @@ export interface components {
                 filled: number;
                 /** Format: int64 */
                 rows: number;
+                /** @description Set when the column was not collected before this date, YYYY-MM-DD */
+                since?: string;
+                /**
+                 * Format: int64
+                 * @description The rows dated before since
+                 */
+                rowsBefore?: number;
             }[];
         };
         ReadingChoice: {

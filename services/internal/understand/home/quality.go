@@ -99,8 +99,12 @@ func findEmpty(f Family, m Member) []Issue {
 		if c.NullCount == 0 || m.Rows == 0 || !f.hasRole(m.Dataset, c.Name) || notCollected(*c) || f.meansNone(&m, c) {
 			continue
 		}
+		empty := c.NullCount - min(f.rowsBefore(m.Dataset, c.Name), c.NullCount)
+		if float64(empty) <= MinRequestShare*float64(m.Rows) && empty < c.NullCount {
+			continue
+		}
 		issue := Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + labelColumn(m.Role, c.Name), Dataset: m.Dataset, Column: c.Name,
-			Count: c.NullCount, Of: m.Rows, Unit: unitOf(f, m), Share: float64(c.NullCount) / float64(m.Rows), FixBy: FixSource, Severity: rateSeverity(f, m, c.Name)}
+			Count: empty, Of: m.Rows, Unit: unitOf(f, m), Share: float64(empty) / float64(m.Rows), FixBy: FixSource, Severity: rateSeverity(f, m, c.Name)}
 		switch {
 		case customerFilled.MatchString(plain(c.Name)):
 			issue.FixBy = FixCustomers

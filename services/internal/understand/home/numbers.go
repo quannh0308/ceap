@@ -85,7 +85,8 @@ func countFilled(f Family, m Member) (filled, cells int64) {
 	for i := range m.Columns {
 		c := &m.Columns[i]
 		if f.hasRole(m.Dataset, c.Name) && m.Rows > 0 && !notCollected(*c) && !f.meansNone(&m, c) {
-			filled, cells = filled+m.Rows-c.NullCount, cells+m.Rows
+			before := min(f.rowsBefore(m.Dataset, c.Name), c.NullCount)
+			filled, cells = filled+m.Rows-c.NullCount, cells+m.Rows-before
 		}
 	}
 	return filled, cells
@@ -115,6 +116,9 @@ func Percent(share float64) string {
 type Absent struct {
 	Dataset, Column string
 	Filled, Rows    int64
+	// Since is set for a column not collected before a date, with the rows dated before it.
+	Since      string
+	RowsBefore int64
 }
 
 func FindAbsent(f Family) []Absent {
@@ -127,5 +131,18 @@ func FindAbsent(f Family) []Absent {
 			}
 		}
 	}
+	for _, c := range f.Collected {
+		out = append(out, Absent{Dataset: c.Dataset, Column: c.Column, Rows: f.Table(c.Dataset).Rows, Since: c.Since, RowsBefore: c.RowsBefore})
+	}
 	return out
+}
+
+// rowsBefore is how many rows of a table are dated before a column started to be collected.
+func (f Family) rowsBefore(table, column string) int64 {
+	for _, c := range f.Collected {
+		if c.Dataset == table && c.Column == column {
+			return c.RowsBefore
+		}
+	}
+	return 0
 }

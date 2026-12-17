@@ -5,6 +5,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/quannh0308/ceap/services/internal/understand/business"
 )
 
 func hasIssue(issues []Issue, id string) bool {
@@ -72,5 +74,23 @@ func TestChoicesAreKeptPerFamilyMainTable(t *testing.T) {
 	got, err := ReadChoices(ctx, b, "card_episodes")
 	if err != nil || got["card_episodes:stolen_at"] != MeaningNone || len(got) != 1 {
 		t.Fatalf("choices %v %v", got, err)
+	}
+}
+
+func TestAColumnNotCollectedBeforeADateIsAGapOnlyAfterIt(t *testing.T) {
+	x := copyFacts(t, "nyc_yellow")
+	before := Completeness(x.Family)
+	x.Family.Collected = []business.Collected{{Dataset: "nyc_yellow", Column: "improvement_surcharge", Since: "2015-01-01", RowsBefore: 50_000_000}}
+	issues := FindIssues(x.Family, nil, nil)
+	i := slices.IndexFunc(issues, func(i Issue) bool { return i.ID == "empty:nyc_yellow:improvement_surcharge" })
+	if i < 0 || issues[i].Count != 3_750_503 || Completeness(x.Family) <= before {
+		t.Fatalf("issue %+v", issues)
+	}
+	x.Family.Collected[0].RowsBefore = 53_750_000
+	if hasIssue(FindIssues(x.Family, nil, nil), "empty:nyc_yellow:improvement_surcharge") {
+		t.Fatal("a few hundred empty rows after the start are under 0.1%: no gap")
+	}
+	if a := FindAbsent(x.Family); a[len(a)-1].Since != "2015-01-01" {
+		t.Fatalf("absent %+v", a)
 	}
 }

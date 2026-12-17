@@ -53,6 +53,8 @@ type Family struct {
 	Nouns, Kinds map[string]string
 	// Readings are the person's answers to empty-means-none readings, by dataset:column.
 	Readings map[string]string
+	// Collected are the columns not collected before a date, from the mining result's count by month.
+	Collected []business.Collected
 }
 
 // Shop names the columns of a store-shaped family; empty names mean the family lacks them.

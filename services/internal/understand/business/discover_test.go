@@ -98,3 +98,33 @@ func TestOverlapProbesHashFilterBothSidesAboveTenMillionRows(t *testing.T) {
 		t.Fatalf("a small probe costs the Athena minimum, got %v", usd)
 	}
 }
+
+func TestACountByMonthFindsWhenAColumnStartedToBeCollected(t *testing.T) {
+	tb := Table{Dataset: "taxi", Version: 2, Rows: 1000, Time: "pickup", Columns: []dataset.ColumnProfile{
+		{Name: "pickup"}, {Name: "surcharge", NullCount: 400}, {Name: "flag", NullCount: 300}, {Name: "fare"},
+	}}
+	sql, cols := CollectedSQL(tb, sampleOf(tb))
+	if len(cols) != 2 || !strings.Contains(sql, `"ds_taxi__sample" WHERE _dataset_version = 2`) || !strings.Contains(sql, `count("surcharge"), count("flag")`) {
+		t.Fatalf("sql %s cols %v", sql, cols)
+	}
+	rows := []readout.Row{
+		{"2014-11-01 00:00:00.000", "20", "0", "15"}, {"2014-12-01 00:00:00.000", "20", "0", "0"},
+		{"2015-01-01 00:00:00.000", "30", "30", "20"}, {"2015-02-01 00:00:00.000", "30", "29", "30"},
+	}
+	got := readCollected(tb, cols, rows)
+	if len(got) != 1 || got[0].Column != "surcharge" || got[0].Since != "2015-01-01" || got[0].RowsBefore != 400 {
+		t.Fatalf("collected %+v", got)
+	}
+	gate := &countingGate{}
+	q := fixedRunner(rows)
+	found, err := FindCollected(context.Background(), q, gate, Group{Tables: []Table{tb}})
+	if err != nil || len(found) != 1 || len(gate.reserved) != 1 || gate.settled != 1 {
+		t.Fatalf("found %+v err %v gate %+v", found, err, gate)
+	}
+}
+
+type fixedRunner []readout.Row
+
+func (f fixedRunner) RunQuery(context.Context, string, []string) ([]readout.Row, error) {
+	return f, nil
+}

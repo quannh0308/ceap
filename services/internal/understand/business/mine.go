@@ -22,9 +22,10 @@ type Result struct {
 	WordingError string
 	Roles        []RoleTag
 	Links        []FoundLink
-	Packs        []string  `json:",omitempty"`
-	LeftOut      []string  `json:",omitempty"`
-	StartedAt    time.Time `json:",omitzero"`
+	Packs        []string    `json:",omitempty"`
+	LeftOut      []string    `json:",omitempty"`
+	StartedAt    time.Time   `json:",omitzero"`
+	Collected    []Collected `json:",omitempty"`
 }
 
 type Read struct {
