@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"strings"
 	"sync"
 
@@ -56,27 +57,49 @@ type phrased struct {
 	Answer   string `json:"answer"`
 }
 
-// CheckPhrase refuses a phrasing that uses a number outside the answer's numbers or states a cause no test proved.
+// CheckPhrase refuses a phrasing that uses a number outside the answer's numbers, states a cause or a strength no
+// test gave, or drops a reading the template answer says, such as "cannot separate". a holds the template words.
 func CheckPhrase(question, answer string, a Answer) error {
 	if question == "" || answer == "" || len(answer) > maxPhrasedChars {
 		return fmt.Errorf("the phrasing is empty or too long")
 	}
 	for _, t := range []string{question, answer} {
-		if err := Grounded(t, a.Numbers); err != nil {
+		if err := checkText(t, a); err != nil {
 			return err
 		}
-		if err := CheckWording(t, a.Strength == StrengthProven); err != nil {
-			return err
-		}
-		if strings.Contains(strings.ToUpper(t), "SELECT ") {
-			return fmt.Errorf("the phrasing holds SQL")
+	}
+	for _, k := range keepWords {
+		if strings.Contains(strings.ToLower(a.Text), k) && !strings.Contains(strings.ToLower(answer), k) {
+			return fmt.Errorf("the phrasing drops %q", k)
 		}
 	}
 	return nil
 }
 
+func checkText(t string, a Answer) error {
+	if err := Grounded(t, a.Numbers); err != nil {
+		return err
+	}
+	if err := CheckWording(t, a.Strength == StrengthProven); err != nil {
+		return err
+	}
+	if strings.Contains(strings.ToUpper(t), "SELECT ") {
+		return fmt.Errorf("the phrasing holds SQL")
+	}
+	if a.Strength != StrengthProven && overClaim.MatchString(t) {
+		return fmt.Errorf("the phrasing claims a strength no test gave: %q", overClaim.FindString(t))
+	}
+	return nil
+}
+
+// keepWords are readings and labels a phrasing must keep word for word when the template says them.
+var keepWords = []string{"not road speed", "not demand", "goes with", "does not say why", "no change in rides larger than", "cannot separate", "needs a test", "effect unknown"}
+
+var overClaim = regexp.MustCompile(`(?i)\b(significant(ly)?|prove[sn]?|confirm(s|ed)?|clearly)\b`)
+
 // Phrase asks the model to word the top questions in the owner's words; a phrasing that fails the checks keeps the
-// template words. The model sees aggregates only, and no question from a cell under the minimum cell size.
+// template words. A test keeps its template words, and a natural experiment its template question. The model sees
+// aggregates only, and no question from a cell under the minimum cell size.
 func Phrase(ctx context.Context, conv llm.Converser, model string, q *Questions) {
 	if conv == nil || model == "" {
 		return
@@ -84,28 +107,37 @@ func Phrase(ctx context.Context, conv llm.Converser, model string, q *Questions)
 	limit := make(chan struct{}, phraseParallel)
 	var wg sync.WaitGroup
 	for i := range q.Asked[:min(MaxPhrased, len(q.Asked))] {
+		if q.Asked[i].Question.Method == MethodTest {
+			continue
+		}
 		wg.Go(func() {
 			limit <- struct{}{}
 			defer func() { <-limit }()
-			a := &q.Asked[i]
-			reply, err := askModel(ctx, conv, model, phrasePrompt(InputOf(*q, *a)))
-			if err != nil {
-				return
-			}
-			var p phrased
-			start, end := strings.Index(reply, "{"), strings.LastIndex(reply, "}")
-			if start < 0 || end <= start || json.Unmarshal([]byte(reply[start:end+1]), &p) != nil {
-				return
-			}
-			p.Question, p.Answer = llm.CleanText(p.Question, maxPhrasedChars), llm.CleanText(p.Answer, maxPhrasedChars)
-			if CheckPhrase(p.Question, p.Answer, a.Answer) == nil {
-				a.Question.Text, a.Answer.Text, a.Answer.Phrased = p.Question, p.Answer, true
-			}
+			phraseOne(ctx, conv, model, *q, &q.Asked[i])
 		})
 	}
 	wg.Wait()
 	for i := range q.Asked {
 		q.ModelUsed = q.ModelUsed || q.Asked[i].Answer.Phrased
+	}
+}
+
+func phraseOne(ctx context.Context, conv llm.Converser, model string, q Questions, a *Asked) {
+	reply, err := askModel(ctx, conv, model, phrasePrompt(InputOf(q, *a)))
+	if err != nil {
+		return
+	}
+	var p phrased
+	start, end := strings.Index(reply, "{"), strings.LastIndex(reply, "}")
+	if start < 0 || end <= start || json.Unmarshal([]byte(reply[start:end+1]), &p) != nil {
+		return
+	}
+	p.Question, p.Answer = llm.CleanText(p.Question, maxPhrasedChars), llm.CleanText(p.Answer, maxPhrasedChars)
+	if a.Question.Method != MethodAggregate {
+		p.Question = a.Question.Text
+	}
+	if CheckPhrase(p.Question, p.Answer, a.Answer) == nil {
+		a.Question.Text, a.Answer.Text, a.Answer.Phrased = p.Question, p.Answer, true
 	}
 }
 

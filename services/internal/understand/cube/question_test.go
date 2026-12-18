@@ -254,6 +254,8 @@ func TestAPhrasingThatStatesACauseOrANewNumberKeepsTheTemplateWords(t *testing.T
 	for _, reply := range []string{
 		`{"question": "Why are hours slow?", "answer": "Traffic causes slow trips."}`,
 		`{"question": "Which hours are slow?", "answer": "About 77% of rides are slow."}`,
+		`{"question": "Did rides change?", "answer": "Rides fell 3.7%, a significant drop."}`,
+		`{"question": "Did rides change?", "answer": "Rides fell 3.7% against a year earlier."}`,
 	} {
 		qs := askTaxi(t, "")
 		before := qs.Asked[0].Answer.Text
