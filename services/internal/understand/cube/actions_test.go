@@ -57,7 +57,8 @@ func TestTaxiBusinessActionsLeadWithGuidanceAndShowEachLeverOnce(t *testing.T) {
 func checkOncePerLever(t *testing.T, qs Questions, acts []BusinessAction) {
 	t.Helper()
 	seen := map[string]bool{}
-	for i, a := range acts {
+	for i := range acts {
+		a := &acts[i]
 		if seen[a.Lever] || a.Rank != i+1 || a.Goal != "more rides per hour" {
 			t.Fatalf("action %d %+v", i, a)
 		}

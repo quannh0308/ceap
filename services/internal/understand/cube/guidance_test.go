@@ -9,8 +9,7 @@ import (
 )
 
 // syntheticWeeks are n zones over weeks Mondays from 2016-01-04: zone i has 1,000 + 100 i rides per weekday, its speed
-// falls with its volume, and each week adds noise of sd pct percent. lift adds a percent to the treated zones from
-// week lifted on.
+// falls with its volume, and each week adds noise of sd pct percent.
 func syntheticWeeks(n, weeks int, pct float64, seed uint64) weekly {
 	r := rand.New(rand.NewPCG(seed, 7))
 	w := weekly{zones: map[string]map[string]zoneWeek{}, days: map[string]int{}}

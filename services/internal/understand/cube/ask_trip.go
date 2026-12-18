@@ -91,7 +91,8 @@ func (g grammar) trip(ctx context.Context) ([]found, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	out := append(enriched, g.tripByMetric(t)...)
+	enriched = append(enriched, g.tripByMetric(t)...)
+	out := enriched
 	changes, err := g.tripChanges(ctx, t)
 	if err != nil {
 		return nil, nil, err
