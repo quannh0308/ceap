@@ -36,6 +36,8 @@ export interface SlotStatesProps {
   appCode: Record<string, string>;
   landingBucket: string;
   artifactsBucket: string;
+  /** The lake table bucket, which the probe app tries and must be refused. */
+  lakeBucketArn: string;
 }
 
 const RECORD = { pk: "'BRAIN#' & $run.dataset", sk: '$run.record' };
@@ -151,7 +153,8 @@ export class SlotStates extends Construct {
   }
 
   private appArgs(props: SlotStatesProps): Record<string, string> {
-    const probe = `{'landing': '${props.landingBucket}', 'artifacts': '${props.artifactsBucket}', 'ceapTable': 's3tablescatalog.ceap.ds_' & $run.dataset, 'otherTable': 's3tablescatalog.ceap.ds_' & $run.dataset & '__feat_' & $run.name}`;
+    const lake = `${props.config.account}:${TABLE_CATALOG}/ceap-${props.config.stage}-tables`;
+    const probe = `{'landing': '${props.landingBucket}', 'artifacts': '${props.artifactsBucket}', 'lakeCatalog': '${lake}', 'lakeBucket': '${props.lakeBucketArn}', 'dataset': $run.dataset, 'ceapTable': 's3tablescatalog.ceap.ds_' & $run.dataset, 'otherTable': 's3tablescatalog.ceap.ds_' & $run.dataset & '__feat_' & $replace($run.name, '-', '_')}`;
     return {
       '--app': '{% $run.slot.app %}', '--stage': '{% $run.slot.stage %}', '--run': '{% $states.context.Execution.Name %}',
       '--app_code': '{% $lookup($code, $run.slot.app) %}', '--entry': "{% $lookup($lookup($entries, $run.slot.app), $run.slot.stage) %}",

@@ -115,7 +115,7 @@ export class DataStack extends Stack {
     }
     new SlotStates(this, 'SlotStates', {
       config, key, brainJobName: brainJobName(config), slotJobName: slot.jobName, tableBucketArn: slotBucketArn(config),
-      apps: slot.apps, appCode: slot.appCode, landingBucket: props.landing.bucketName, artifactsBucket: artifacts.bucketName,
+      apps: slot.apps, appCode: slot.appCode, landingBucket: props.landing.bucketName, artifactsBucket: artifacts.bucketName, lakeBucketArn: this.tableBucketArn,
     });
   }
 
