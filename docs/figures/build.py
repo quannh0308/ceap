@@ -39,6 +39,8 @@ ICONS = {
     "sns": SVC + "Arch_Application-Integration/48/Arch_Amazon-Simple-Notification-Service_48.svg",
     "sqs": SVC + "Arch_Application-Integration/48/Arch_Amazon-Simple-Queue-Service_48.svg",
     "s3tables": RES + "Res_Storage/Res_Amazon-Simple-Storage-Service_S3-Tables_48.svg",
+    "s3vectors": RES + "Res_Storage/Res_Amazon-Simple-Storage-Service_S3-Vectors_48.svg",
+    "question": GEN + "Question_48_Light.svg",
     "scheduler": RES + "Res_Application-Integration/Res_Amazon-EventBridge_Scheduler_48.svg",
     "rule": RES + "Res_Application-Integration/Res_Amazon-EventBridge_Rule_48.svg",
     "users": GEN + "Users_48_Light.svg",
@@ -288,9 +290,16 @@ def architecture_front():
         lane("Long work",
              card("sqs", "Work queue", "SQS, with a dead-letter queue."),
              card("lambda", "worker Lambda", "Long pulls and loads, off the API path.")),
-    ], [("AI", "An LLM proposes. A person or code decides."),
-        ("PERSON", "A person must do this step."),
-        (None, "Architecture 2 of 2 shows the data plane. No always-on endpoints or clusters.")])
+        lane("Ask in your own words (planned, milestone 47)",
+             card("client", "GUI or MCP client", "One free-text ask. MCP tool ask_ceap."),
+             card("lambda", "api Lambda", "The caller's team reach. Same service layer."),
+             card("s3vectors", "Bedrock knowledge base", "What CEAP understood, on S3 Vectors. No rows."),
+             card("athena", "Athena", "Checked SQL gives every number.", badge="GATE"),
+             planned=True),
+    ], BUILT + [("AI", "An LLM proposes. A person or code decides."),
+                ("PERSON", "A person must do this step."),
+                ("GATE", "The cost check and the leak checks run first."),
+                (None, "Architecture 2 of 2 shows the data plane. No always-on endpoints or clusters.")])
 
 
 def architecture_data():
@@ -353,59 +362,116 @@ def architecture_data():
 
 
 def models():
-    return ("How CEAP learns and scores: one training path in Glue", [
+    return ("How CEAP learns, repairs and scores: one training path in Glue", [
+        lane("A first model, by itself (milestone 44c)",
+             card("s3tables", "New data version", "Ingest, checks and mining finished."),
+             card("search", "Label column found", "For example is_fraud: 105,740 of 24,937,300 card payments."),
+             card("athena", "Count per window", "At least 500 train and 100 test positives.", badge="GATE"),
+             card("sfn", "Brain learn workflow", "ceap-<stage>-brainlearn. Hard cap 0.50 USD.", badge="GATE"),
+             card("glue", "Train and judge", "XGBoost in Glue. PR-AUC and recall at the alert budget, against the rules."),
+             card("client", "Proposal card", "Measured numbers, class balance and cost."),
+             card("user", "Accept", "Nothing scores or acts before this.", badge="PERSON"),
+             card("ddb", "Champion", "Scored on each new version.")),
         lane("Train a program model",
              card("scheduler", "EventBridge Scheduler", "Weekly, or on demand."),
              card("sfn", "Train workflow", "ceap-<stage>-train"),
-             card("lambda", "Cost check", "Reserves the run's cost.", badge="GATE"),
-             card("glue", "Features", "Glue Spark, point in time."),
-             card("glue", "Train", "XGBoost in Glue. Writes booster.json and trees.json."),
-             card("s3", "Model files", "models/<model>/<version>/trees.json"),
-             card("lambda", "Judge", "Beats the champion at the same budget? Calibration at most 0.05.", badge="GATE",
-                  notes=["Fails: the version is rejected."]),
-             card("ddb", "Promote", "Moves the champion pointer.")),
-        lane("Score",
+             card("glue", "Features and train", "Point in time. XGBoost in Glue."),
+             card("lambda", "Judge", "Beats the champion at the same budget? Calibration at most 0.05.", badge="GATE")),
+        lane("Stage slots (milestone 44d)",
+             card("gear", "Default stage", "Features and model stages that ship with CEAP."),
+             card("app", "Slot app", "Replaces one stage, for example features-sql."),
+             card("shield", "Slot role", "No raw personal columns, no egress, no test labels.", badge="GATE"),
+             card("lambda", "Same gates", "Judged against the default. PaySim fraud: PR-AUC 0.994 against 0.953.",
+                  badge="GATE")),
+        lane("Score and watch",
              card("s3", "trees.json", "The champion's model file."),
-             card("glue", "Batch score job", "Glue Spark, each run."),
-             card("lambda", "Go scorer Lambda", "Online scores in shadow. Model file in memory.")),
-        lane("Brain and health",
-             card("glue", "Brain job", "Learns shop outcomes. Uses the rule unless a model beats it."),
-             card("sfn", "Monitor workflow", "After each new version."),
+             card("glue", "Batch score job", "Glue Spark, on each new version."),
              card("glue", "Monitor job", "Drift and model health."),
-             card("glue", "Remedy job", "The fix ladder: rule, recalibrate, threshold, retrain.")),
-    ], [("GATE", "Nothing moves on unless it passes."),
+             card("lambda", "Go scorer Lambda", "Online scores in shadow.")),
+        lane("Repair ladder, cheapest first",
+             card("gear", "Rung 0: the rule decides", "When the rule beats the model.", badge="GATE"),
+             card("metrics", "Rung 1: recalibrate", "A new isotonic map.", badge="GATE"),
+             card("metrics", "Rung 2: retune the threshold", "A new risk cut.", badge="GATE"),
+             card("glue", "Rung 3: retrain", "The Monday relearn, with replay.", badge="GATE"),
+             card("user", "Rungs 4 and 5", "Fix features or a new model.", badge="PERSON")),
+    ], [("GATE", "Nothing moves on unless it passes: counts, a cost cap, or a test on records it did not see."),
+        ("PERSON", "A person must do this step."),
         (None, "No SageMaker: milestone 42 removed it.")])
 
 
-def outcome_planned():
-    return ("Planned in milestone 44c: a capped first model, then a person decides", [
-        lane("A new version settles",
-             card("s3tables", "New data version", "Ingest, checks and mining finished."),
-             card("glue", "Label column found", "For example is_fraud: 105,740 of 24,937,300 payments."),
-             card("athena", "Count per window", "At least 500 train and 100 test positives.", badge="GATE",
-                  notes=["Not met: the card shows the counts."]),
+def insight():
+    return ("From data to a measured action: the data story, questions and guidance", [
+        lane("The data story (milestone 46a)",
+             card("s3tables", "New data version", "Each version, every shape: trips, customers, payments, logs."),
+             card("glue", "Cube step", "One full-data pass, a grain per shape. At most 0.50 USD.", badge="GATE"),
+             card("shield", "Clean rules", "Impossible rows named and left out of every query."),
+             card("doc", "Data story", "At most six statements, each with its number, denominator and SQL.")),
+        lane("Questions (milestone 46b)",
+             card("user", "Goal and role", "Three roles per shape. The owner picks one."),
+             card("question", "Question grammar", "For trips: time by place by money."),
+             card("metrics", "Method ladder", "Aggregate, change test, model, holdout test."),
+             card("search", "Rank", "Value times confidence times actionability."),
+             card("bedrock", "Words", "Cube aggregates only. Every number checked.", badge="AI")),
+        lane("Outside data (milestone 46c)",
+             card("internet", "Outside source", "Weather, taxi zones, for-hire trips.", badge="GATE"),
+             card("athena", "Joined on the cube", "Day, place and base grains. Never the raw rows."),
+             card("doc", "Need check", "A proposal only when a question rises in readiness.")),
+        lane("Business actions (milestone 46d)",
+             card("app", "Action under the goal", "One lever per goal, with the ask check."),
+             card("athena", "Guidance plan", "15 zone pairs that do not touch. A/A power check.", badge="GATE"),
+             card("user", "Approve", "A person approves the first run.", badge="PERSON"),
+             card("sfn", "Route executor", "Sends the zone list to your system."),
+             card("metrics", "Readout", "Reads only new dates. Labelled observed, estimated or proven.")),
+    ], [("AI", "An LLM phrases. Code supplies every number."),
+        ("GATE", "The cost check, the power check or the license check runs first."),
+        ("PERSON", "A person must do this step.")])
+
+
+def ask_planned():
+    return ("Planned in milestone 47: ask CEAP in your own words", [
+        lane("Keep what CEAP understood",
+             card("rule", "Dataset ready", "A new version, a confirmed column or a decision."),
+             card("sfn", "Understanding workflow", "ceap-<stage>-understanding"),
+             card("lambda", "Entry builder", "Meanings, keys, stories, findings, answers. Aggregates only.",
+                  badge="GATE"),
+             card("s3vectors", "Knowledge base", "Bedrock, on S3 Vectors. Each entry tagged by version and team."),
              planned=True),
-        lane("Capped first model, by itself",
-             card("sfn", "Brain learn workflow", "ceap-<stage>-brainlearn, first mode."),
-             card("lambda", "Cost check", "Hard cap 0.50 USD.", badge="GATE",
-                  notes=["Over the cap: the card shows the estimate."]),
-             card("glue", "Features and sample", "Samples train and calibration windows only."),
-             card("glue", "Train and judge", "XGBoost in Glue. Full test window against the rules."),
-             card("s3", "trees.json", "models/<outcome>/first-<version>/"),
+        lane("Answer one ask",
+             card("client", "GUI or agent", "One free-text ask. MCP tool ask_ceap."),
+             card("lambda", "api Lambda", "The caller's team reach."),
+             card("s3vectors", "Retrieve", "Filtered by team, dataset and version."),
+             card("bedrock", "Query plan", "A template first, else a plan. No SQL text from the model.",
+                  badge="AI"),
+             card("shield", "SQL check", "No keys or personal columns. At least 20 rows a cell.", badge="GATE"),
+             card("athena", "Athena", "Under the cost check, at most 1 USD an ask.", badge="GATE"),
+             card("chat", "Answer card", "Number, strength label, SQL and data date. Reused when asked before."),
              planned=True),
-        lane("A person decides",
-             card("client", "Proposal card", "PR-AUC, recall at the budget, model vs rules, class balance, cost."),
-             card("user", "Accept", "Nothing scores or acts before this.", badge="PERSON"),
-             card("ddb", "Champion", "A passed first model becomes the champion."),
+    ], BUILT + [("AI", "An LLM proposes. Code checks it."),
+                ("GATE", "Leak checks and the cost check run first."),
+                (None, "120 test asks over six datasets must give 0 confident wrong answers.")])
+
+
+def drawings_planned():
+    return ("Planned in milestone 45: CEAP draws what it understood, in your words", [
+        lane("How each picture is drawn",
+             card("lambda", "Live state", "The API reads what CEAP keeps now. No stored drawing."),
+             card("app", "Drawings app", "Installed by default. Lays out only; reads no rows."),
+             card("client", "Card picture", "Your words in the customer view. AWS icons in the engineer view."),
              planned=True),
-        lane("After Accept",
-             card("glue", "Score each version", "Glue batch score, sized and gated."),
-             card("glue", "Drift", "Model health on each scored version."),
-             card("sfn", "Relearn", "Weekly or on drift. Same gate on the newest test window."),
+        lane("Example: what CEAP understood about NYC taxi",
+             card("doc", "Taxi rides 2011-2016", "962,681,221 rides, a trip table."),
+             card("metrics", "Zone and hour summary", "One pass per version."),
+             card("search", "Tip model (weak)", "Use for ranking only."),
+             card("chat", "Busy-here guidance test", "Waits for you: accept in Actions.", badge="PERSON"),
              planned=True),
-    ], BUILT + [("GATE", "Refused runs show why, with the counts."),
-                ("PERSON", "A person must do this step."),
-                (None, "A team can turn auto-train off in Settings.")])
+        lane("Example: the flows of one family",
+             card("rule", "When new data lands", "Read, load, profile, check, ask, mark ready."),
+             card("glue", "Check models", "Drift, challenger, error sources, repairs."),
+             card("scheduler", "Every Monday", "Learn from new results."),
+             card("user", "Weekly campaign", "Waits for you: approve the run.", badge="PERSON"),
+             planned=True),
+    ], BUILT + [("PERSON", "A person must do this step."),
+                (None, "Example titles from spec 45. The app draws from live data, never by hand.")])
 
 
 def api_mcp():
@@ -468,8 +534,8 @@ def appstore():
 
 DIAGRAMS = {
     "flow": flow, "architecture-front": architecture_front, "architecture-data": architecture_data,
-    "models": models, "outcome-44-planned": outcome_planned, "api-mcp": api_mcp, "journey": journey,
-    "appstore": appstore,
+    "models": models, "insight": insight, "ask-47-planned": ask_planned,
+    "drawings-45-planned": drawings_planned, "api-mcp": api_mcp, "journey": journey, "appstore": appstore,
 }
 
 if __name__ == "__main__":

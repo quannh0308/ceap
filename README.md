@@ -320,12 +320,57 @@ learns](docs/13-how-ceap-learns.md).
 
 <picture><source media="(max-width: 700px)" srcset="docs/figures/models-narrow.svg"><img src="docs/figures/models.svg" alt="How CEAP learns and scores: one training path in Glue"></picture>
 
-**Planned in milestone 44c.** When a new version holds a label column with
-enough positives, CEAP trains a capped first model by itself, for at most
-0.50 USD. The card shows measured numbers. Nothing scores or acts until a
+**A first model, by itself (milestone 44c).** When a new version holds
+a label column with at least 500 train and 100 test positives, CEAP
+trains a capped first model by itself, for at most 0.50 USD. The
+proposal card shows the measured numbers. Nothing scores or acts until a
 person clicks Accept.
 
-<picture><source media="(max-width: 700px)" srcset="docs/figures/outcome-44-planned-narrow.svg"><img src="docs/figures/outcome-44-planned.svg" alt="Planned in milestone 44c: a capped first model, then a person decides"></picture>
+**Stage slots (milestone 44d).** An app can replace the features stage
+or the model stage of one outcome. It runs under a slot role with no raw
+personal columns, no outside network and no test labels, and the same
+gates judge it against the default. On PaySim fraud the `features-sql`
+app reached a PR-AUC of 0.994 against the default's 0.953 and became the
+champion ([plan](docs/04-implementation-plan.md)).
+
+### From a data story to a measured action
+
+Milestone 46 reads the whole dataset once per version into a cube, one
+grain per shape: trips, customers, payments or logs. On dev the cube of
+962,681,221 NYC taxi rides costs about 0.50 USD on Glue Flex. The
+Summary opens with a short data story. For the taxi data: rides fell
+25.9% from 2011 to 2016, and weekday daytime trips move at 10.5-11.6 mph
+against 19-25 mph at night ([spec 46](.kiro/specs/46-insight-you-can-act-on/requirements.md)).
+
+CEAP then asks the questions that matter for the owner's goal and role,
+answers each as far as the data allows, and labels the answer
+*observed*, *estimated from a change* or *proven by test*. Outside data
+(weather, taxi zones, for-hire trips) joins on the cube after a license
+check. A business action such as "busy here now" guidance is measured
+on 15 pairs of zones that do not touch, after an A/A power check.
+
+<picture><source media="(max-width: 700px)" srcset="docs/figures/insight-narrow.svg"><img src="docs/figures/insight.svg" alt="From data to a measured action: the data story, questions and guidance"></picture>
+
+### Planned next
+
+**Ask CEAP in your own words (milestone 47, planned).** A person or an
+agent asks a free-text question, for example "How many rides did
+Manhattan lose from 2015 to 2016?". A Bedrock knowledge base on S3
+Vectors holds what CEAP understood, never the rows. The model writes a
+query plan, code checks it, and Athena runs the SQL under the cost
+check. The answer shows its number, strength label, SQL and data date.
+The test set of 120 asks must give 0 confident wrong answers
+([spec 47](.kiro/specs/47-ask-ceap-in-your-own-words/requirements.md)).
+
+<picture><source media="(max-width: 700px)" srcset="docs/figures/ask-47-planned-narrow.svg"><img src="docs/figures/ask-47-planned.svg" alt="Planned in milestone 47: ask CEAP in your own words"></picture>
+
+**Pictures in your pages (milestone 45, planned).** A drawing app,
+installed by default, draws what CEAP understood about each family and
+the flows it runs, in this card style, from live state. Titles come
+from what the data means, for example "Taxi rides 2011-2016", not from
+table ids ([spec 45](.kiro/specs/45-see-your-pipelines/requirements.md)).
+
+<picture><source media="(max-width: 700px)" srcset="docs/figures/drawings-45-planned-narrow.svg"><img src="docs/figures/drawings-45-planned.svg" alt="Planned in milestone 45: CEAP draws what it understood, in your words"></picture>
 
 ## First programs, on free public data
 

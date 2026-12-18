@@ -340,6 +340,8 @@ flowchart LR
 
 ### Data story and clean data (milestone 46a)
 
+<picture><source media="(max-width: 700px)" srcset="figures/insight-narrow.svg"><img src="figures/insight.svg" alt="From data to a measured action: the data story, questions and guidance"></picture>
+
 The Summary opens with a short story told from one aggregate table per
 dataset, the cube, written once per version by a Glue step in the ingest
 workflow. Code is in `jobs/src/ceap_jobs/cube`,
@@ -1181,9 +1183,27 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   `GET /memos`, and `unit` on `GET /audit`. MCP read tools `list_units`
   and `get_unit`.
 
+### Pictures in your pages (milestone 45, planned)
+
+<picture><source media="(max-width: 700px)" srcset="figures/drawings-45-planned-narrow.svg"><img src="figures/drawings-45-planned.svg" alt="Planned in milestone 45: CEAP draws what it understood, in your words"></picture>
+
+- **The drawings app** is declarative and installed by default. It
+  draws two pictures in the card style of these figures: what CEAP
+  understood about a family (tables and their links, the story and the
+  cube, labels and models, actions and tests), and the flows CEAP runs
+  for it.
+- **From live state.** `GET /families/{id}/understood` and
+  `GET /families/{id}/flows` read what CEAP keeps at request time. No
+  drawing is stored or drawn by hand.
+- **In your words.** Titles come from row nouns, time spans, the cube
+  grain, outcome words and proposal titles, for example "Taxi rides
+  2011-2016" or "Tip model (weak)". A test fails on any table or column
+  id in the customer view. The engineer view adds AWS icons and ids.
+  See `.kiro/specs/45-see-your-pipelines/`, Requirements 11 to 14.
+
 ## 5. Model training
 
-<picture><source media="(max-width: 700px)" srcset="figures/models-narrow.svg"><img src="figures/models.svg" alt="How CEAP learns and scores: one training path in Glue"></picture>
+<picture><source media="(max-width: 700px)" srcset="figures/models-narrow.svg"><img src="figures/models.svg" alt="How CEAP learns, repairs and scores: one training path in Glue"></picture>
 
 | Part | Design |
 |---|---|
@@ -1265,6 +1285,31 @@ tree models only.
   tool calls, 2 minutes, $0.25 a day per stage; off by default.
 - **CEAP is also an MCP client.** A Route or Fix action can call a tool on another MCP
   server, such as GitHub `create_issue`, with no custom connector code.
+
+### Ask in your own words (milestone 47, planned)
+
+<picture><source media="(max-width: 700px)" srcset="figures/ask-47-planned-narrow.svg"><img src="figures/ask-47-planned.svg" alt="Planned in milestone 47: ask CEAP in your own words"></picture>
+
+- **What it does.** A person or an agent asks one free-text question
+  about a family through `POST /families/{id}/ask`, tagged
+  `x-mcp-tool: ask_ceap`, so the MCP server lists it with no extra code.
+- **What the knowledge base holds.** One Bedrock knowledge base per
+  stage, on S3 Vectors, with what CEAP understood: column meanings,
+  keys, personal-data flags, stories, findings and "not collected"
+  notes, questions and answers with their SQL, proposals, decisions,
+  outside sources and model cards. Each entry carries its unit, dataset
+  and data version. It holds aggregates and metadata only, never a raw
+  row or a personal value.
+- **Where the numbers come from.** The model writes a query plan in
+  JSON. Code checks it (no keys, no personal columns, aggregates only,
+  at least 20 rows a cell, at most 100 rows), renders the SQL and runs
+  it in Athena under the cost check, at most 1 USD an ask. The answer
+  shows the number, the strength label, the SQL and the data date. An
+  earlier answer with the same plan on the same version is reused.
+- **Why not Bedrock's own text-to-SQL.** It runs on Amazon Redshift
+  only, not Athena, and it writes SQL over raw tables.
+- **Proof.** 120 test asks over six datasets must give 0 confident
+  wrong answers. See `.kiro/specs/47-ask-ceap-in-your-own-words/`.
 
 ## 7. Tech stack
 

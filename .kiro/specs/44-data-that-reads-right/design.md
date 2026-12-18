@@ -788,7 +788,7 @@ measured numbers. Every effect waits for Accept.
 
 Verdict: A.
 
-The planned flow is drawn in [Planned in milestone 44c](../../../docs/figures/outcome-44-planned.svg).
+The flow, now built, is drawn in the first lane of [How CEAP learns, repairs and scores](../../../docs/figures/models.svg).
 
 How it runs:
 
