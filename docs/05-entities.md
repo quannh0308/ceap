@@ -41,6 +41,10 @@ lifecycle, whether or not it has its own row.
 | **Data need** | data the dataset does not have, or a role column empty on more than 5% of rows; required by a template, measured, or proposed by the language model | id (`template:`, `measured:` or `proposed:<column>`), what, why, unlocks, reach rows, effect, suggested column, status | "customer_id is empty on 243,007 rows (22.8%)", measured |
 | **Data request** | a data need sent to the dataset's owner, with the owner's answer | need, channel (`copy`), status (`open`, `accepted`, `declined`, `delivered`), sent at, rows and unlocks at the time of asking | open since 2026-12-13 |
 | **Fit** | the cheapest action kind that can close a finding, with a reason; computed when read | kind, `label` (display text), reason, template, goal | Auto-fill with `catalog-fill` |
+| **Clean rule** | a plain bound on a column role, stored as data and inlined as a `WHERE` predicate in every query CEAP writes (46a) | name, kind (`error`, `reversal`, `drop`), column, op, value, unless column and codes | "negative fare amount with no reversal code": `fare_amount < 0`, unless `payment_type` is 3 or 4 |
+| **Cube** | one aggregate row per cell of the shape's grain for one dataset version, written by the cube step (46a) | shape (`trip`, `transaction`, `snapshot`, `log`), grain, keys, rows, clean rows, sums, empty and rule counts, digests | trip cell: 2016-01, 19:00, weekday, zone 237 |
+| **Data story** | at most 6 statements told from the cube, each with one number, its denominator, its SQL and a chart; with the rule counts and the field starts (46a) | statements, clean drop per year, rules, starts, repeats, cube time | "Rides fell 25.9% from 2011 (176,887,259) to 2016 (131,131,805)" |
+| **Field start** | empty rows the source explains: not recorded before a month, missing for a run of months, a charge that starts, or not set while another column holds one value (46a) | dataset, column, kind, month, value, rows | "Not set while tenure is 0: all 11 empty rows have tenure 0" |
 
 | **Source** | a place imports copy from: an S3 bucket and prefix, or one https URL; owned by one unit | id, kind (`s3`, `url`), target (`ingest`), bucket, prefix, include, access (`open`, `bucket-policy`), owner account, URL, last check | `noaa`, `noaa-ghcn-pds/csv/by_year/`, `180?.csv`, open |
 | **Import** | one copy of a source into one dataset version, with its estimate | source, version, estimate (files, bytes, USD, inputs), started by | 10 files, 703 KB, under 0.01 USD |
@@ -130,6 +134,9 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 | S3 landing bucket | raw upload | `landing/<dataset>/<upload-id>/<file>` |
 | Iceberg | Dataset rows | `ds_<dataset>`, partitioned by version and a time grain (tables from before milestone 43: by ingest day) |
 | Iceberg | Sample of each version | `ds_<dataset>__sample`, with `_sample_weight` (milestone 43c) |
+| Iceberg | Cube of each version | `ds_<dataset>__cube`, partitioned by version and append partition, one row per cell with its `grain` (milestone 46a) |
+| DynamoDB | Cube state: built, building, failed or skipped, with totals, rule counts and repeats | `CUBE#<dataset>` / `VERSION#<n>` |
+| DynamoDB | Data story told from the cube | `STORY#<dataset>` / `VERSION#<n>` |
 | Iceberg | Column profile | `profiles` (dataset, version, column) |
 | DynamoDB `ceap-<stage>-state` | Dataset record, confirmed roles | `DATASET#<id>` / `VERSION#<n>` |
 | DynamoDB | Program, with its action options | `PROGRAM#<id>` / `VERSION#<n>` |

@@ -305,7 +305,7 @@ type RunReader interface {
 // not say so: a stopped run, a timeout or a crash leaves the state at building otherwise.
 func (s *Server) endCube(ctx context.Context, e GlueEndedEvent) error {
 	runs, ok := s.deps.Glue.(RunReader)
-	if !ok || e.JobName != s.deps.Home.CubeJob || e.State == "SUCCEEDED" || s.deps.Home.Blobs == nil {
+	if !ok || e.JobName != s.deps.Home.CubeJob || s.deps.Home.Blobs == nil {
 		return nil
 	}
 	args, message, err := runs.RunArgs(ctx, e.JobName, e.JobRunID)
@@ -316,6 +316,9 @@ func (s *Server) endCube(ctx context.Context, e GlueEndedEvent) error {
 	if err := json.Unmarshal([]byte(args["--plan"]), &p); err != nil || p.Dataset == "" {
 		return nil
 	}
+	if e.State == "SUCCEEDED" {
+		return s.tellAfterCube(ctx, p.Dataset)
+	}
 	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
 	if err != nil || found && st.Status != cube.StatusBuilding {
 		return err
@@ -325,4 +328,14 @@ func (s *Server) endCube(ctx context.Context, e GlueEndedEvent) error {
 		reason += ": " + message
 	}
 	return cube.MarkFailed(ctx, s.deps.Home.Blobs, p.Dataset, p.Version, reason, s.deps.Now())
+}
+
+// tellAfterCube tells the family's story once its cube is built, so the first reader does not wait for it.
+func (s *Server) tellAfterCube(ctx context.Context, id string) error {
+	f, _, err := s.loadFamily(ctx, id)
+	if err != nil {
+		return nil
+	}
+	_, _, err = s.familyStory(ctx, f)
+	return err
 }

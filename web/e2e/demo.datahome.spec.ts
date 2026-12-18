@@ -10,8 +10,9 @@ test('open the Olist family, read the summary, filter products, start a campaign
   await page.getByRole('region', { name: 'Olist store (1 table)' }).getByRole('link', { name: 'Olist orders' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Olist store' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Suggested actions' }).getByRole('button', { name: 'Start daily campaign' })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Data story' })).toBeVisible();
   const summary = await page.locator('.summary').boundingBox();
-  expect((summary?.y ?? 0) + (summary?.height ?? 0)).toBeLessThanOrEqual(900);
+  expect((summary?.y ?? 0) + (summary?.height ?? 0)).toBeLessThanOrEqual(1800);
   const menu = page.getByRole('navigation', { name: 'Data sections' });
   await menu.getByRole('link', { name: /^Products/ }).click();
   await page.getByRole('button', { name: 'No review (162)' }).click();

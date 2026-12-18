@@ -271,6 +271,7 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> d
     df, snapshot = read_pinned(spark, source, plan.version)
     if plan.partition and plan.partition not in df.columns:
         plan = replace(plan, partition="")
+    spans = part_spans(df, plan) if plan.shape == "log" and plan.partition and plan.time else None
     earlier = cubed_parts(spark, cube, plan)
     if earlier:
         df = df.where(~c(plan.partition).cast("string").isin(*earlier.keys()))
@@ -290,7 +291,7 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> d
         cells = spark.table(cube).where(
             (sf.col("_dataset_version") == plan.version) & (sf.col("grain") == "base")
         )
-        body["repeats"] = find_repeats(cells, part_spans(df, plan) if not earlier else None)
+        body["repeats"] = find_repeats(cells, spans)
     body["seconds"] = round(time.time() - started)
     db.put_item(TableName=args.state_table, Item=state_item(plan, "built", datetime.now(UTC), body))
     return body

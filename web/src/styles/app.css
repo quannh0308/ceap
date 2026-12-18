@@ -3985,9 +3985,14 @@ table.stack th {
 
 .story-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3, 12px); }
 .story-statement { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: var(--space-2, 8px); align-items: start; }
+.story-body { display: grid; grid-template-columns: minmax(0, 1fr) minmax(120px, 240px); gap: 4px 12px; align-items: start; }
+.story-body > p { grid-column: 1; }
+.story-body > .story-chart { grid-column: 2; grid-row: 1 / span 2; }
+.story-body > .story-sql { grid-column: 1; }
+@media (max-width: 600px) { .story-body { grid-template-columns: minmax(0, 1fr); } .story-body > .story-chart { grid-column: 1; grid-row: auto; } }
 .story-number { font-weight: 600; width: 1.75rem; height: 1.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--color-surface-variant, #eef1f5); }
 .story-body p { margin: 0 0 4px; overflow-wrap: anywhere; }
-.story-chart { display: block; width: 100%; max-width: 360px; height: 48px; color: var(--color-primary, #2f5ea8); }
+.story-chart { display: block; width: 100%; max-width: 240px; height: 40px; color: var(--color-primary, #2f5ea8); }
 .story-sql summary { cursor: pointer; font-size: 0.875rem; }
 .story-sql pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; max-width: 100%; }
 .story-sql code { overflow-wrap: anywhere; }

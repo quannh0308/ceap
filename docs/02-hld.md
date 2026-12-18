@@ -338,6 +338,74 @@ flowchart LR
 - **An LLM words, code counts.** The story's "what it needs" numbers come
   from the findings at read time, so they stay true after the next load.
 
+### Data story and clean data (milestone 46a)
+
+The Summary opens with a short story told from one aggregate table per
+dataset, the cube, written once per version by a Glue step in the ingest
+workflow. Code is in `jobs/src/ceap_jobs/cube`,
+`services/internal/understand/clean` and `services/internal/understand/cube`.
+
+```mermaid
+flowchart LR
+  A[anomaly step] --> P[PlanCube<br/>api Lambda: shape,<br/>grain, clean rules]
+  P --> G[GateCube<br/>cost gate]
+  G --> R[RunCube<br/>cube job, ingest role]
+  R --> T[(ds_id__cube<br/>CUBE# item)]
+  T --> S[story API<br/>cube queries]
+  S --> U[Summary, Quality,<br/>Columns]
+  P -. no shape .-> K[CubeSkipped]
+  R -. fails .-> F[CubeFailed:<br/>Story not built]
+```
+
+- **Clean rules are data.** `clean.Rules` names each bound from column
+  roles: a negative distance, duration or money value, a ride over 24
+  hours, and on trips a distance over 100 miles, a fare or tip over 500,
+  and the plausibility rules (under 1 minute, over 3 hours, under 0.1
+  miles, over 80 mph, fare under 2.50). A negative money value with a
+  void, refund or dispute code (taxi `payment_type` 3 or 4) is a reversal,
+  not an error. A balance is signed and has no rule. Each rule renders as
+  an Athena `WHERE` predicate and as a Spark column; there is no view.
+- **One plan, one pass.** `PlanCube` reads the version's profile and
+  returns the plan: the shape, its key columns, the measures, the empty
+  columns, the small columns for empty counts by value and the rules. The
+  job reads the table at the version's snapshot, so a new version during
+  the build does not mix in. No key, masked or personal column is a
+  dimension; a zone id with at most 1,000 values stays coarse.
+- **Grain per shape.** Trips: month × hour × day type × place, with
+  rollups by month, by hour and day type, and by place, day type and
+  hour band. Transactions: day × hour × type × amount band (powers of 10);
+  an hour index with no start date, such as PaySim `step`, gives an hour
+  and a day index and no month. Customer snapshots: tenure band, and each
+  segment column with at most 10 values × tenure band. Logs: day × hour ×
+  level × source × template. Each cell keeps its rows, clean rows,
+  impossible rows, sums, empty counts, rule counts, counts above zero and
+  t-digest centroids (10 per measure, from the quantiles of the cell).
+  Transactions keep their digests on month × type × band, because a
+  digest per day and hour cell cost more than the rest of the cube.
+- **Totals before commit.** The base rows must equal the version's rows,
+  or the job writes nothing and the Summary says "Story not built: counts
+  do not match". An append dataset cubes only its new partitions. A
+  stopped or timed-out run reads "Story not built" from the Glue end
+  event.
+- **The story.** `cube.Tell` reads the cube in a handful of parallel
+  queries and keeps at most 6 statements, ranked by the size of the change
+  over the range, then by the share of rows covered. Rates are ratios of
+  sums; medians and the 99th percentile come from merged digests. The
+  wording check refuses "because", "leads to", "causes" and "drives" in a
+  claim about a metric. The story is kept as `STORY#<id>` and told again
+  when the cube changes.
+- **Repeated logs.** Append partitions with the same rows and counts by
+  level, whose template counts agree on 99.9% of rows, read "The data
+  repeats: N copies of one D-day window", and the story reports no trend.
+- **Field starts.** From the cube's empty counts by month and by value:
+  a column not recorded for a value before a month, a gap of empty months
+  with filled months on both sides, a charge that holds zero before a
+  month, and a column empty only where another holds one value. The rows
+  they explain leave the data requests.
+- **Errors apart from findings.** An outlier fact goes to Quality, never
+  to What stands out. A rate fact compares the group mean with the overall
+  mean over the same filled rows and skips a column not collected.
+
 ### Questions CEAP asks (milestone 33)
 
 CEAP mines the data for notable facts and asks about the strongest ones,

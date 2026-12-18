@@ -16,7 +16,7 @@ const (
 	MaxRuleMonths      = 12
 	MaxExamples        = 5
 	MaxExampleScanRows = 10_000_000
-	ExampleQueries     = 4
+	ExampleQueries     = 8
 )
 
 // RuleCount is one clean rule with how many rows it names, their share, the months they fall in and five examples.
@@ -112,8 +112,8 @@ func AddExamples(ctx context.Context, q readout.QueryRunner, p Plan, visible []s
 }
 
 func readExamples(ctx context.Context, q readout.QueryRunner, p Plan, cols, names []string, rc *RuleCount) {
-	pick := func(table string) [][]string {
-		sqlText := fmt.Sprintf(`SELECT %s FROM %q WHERE _dataset_version = %d AND coalesce(%s, false) LIMIT %d`, strings.Join(cols, ", "), table, p.Version, rc.SQL, MaxExamples)
+	pick := func(table, also string) [][]string {
+		sqlText := fmt.Sprintf(`SELECT %s FROM %q WHERE _dataset_version = %d AND coalesce(%s, false)%s LIMIT %d`, strings.Join(cols, ", "), table, p.Version, rc.SQL, also, MaxExamples)
 		rows, err := q.RunQuery(ctx, sqlText, nil)
 		if err != nil {
 			return nil
@@ -124,9 +124,13 @@ func readExamples(ctx context.Context, q readout.QueryRunner, p Plan, cols, name
 		}
 		return out
 	}
-	rows := pick("ds_" + p.Dataset + "__sample")
-	if len(rows) == 0 && p.Rows <= MaxExampleScanRows {
-		rows = pick("ds_" + p.Dataset)
+	rows := pick("ds_"+p.Dataset+"__sample", "")
+	switch {
+	case len(rows) > 0:
+	case p.Rows <= MaxExampleScanRows:
+		rows = pick("ds_"+p.Dataset, "")
+	case len(rc.Months) > 0 && p.Time != "" && p.TimeKind != TimeIndex:
+		rows = pick("ds_"+p.Dataset, monthFilter(p.Time, rc.Months[0]))
 	}
 	if len(rows) == 0 {
 		rc.ExamplesNote = "No row of this rule is in the version's sample; the count comes from every row."
@@ -145,3 +149,9 @@ func readExamples(ctx context.Context, q readout.QueryRunner, p Plan, cols, name
 
 // Keep is the WHERE predicate that keeps the plan's clean rows, for every query CEAP writes over the table.
 func (p Plan) Keep() string { return clean.Keep(p.Rules, p.Derived()) }
+
+// monthFilter keeps one month of the time column, so an example read scans one month of a large table.
+func monthFilter(column, month string) string {
+	q := `"` + strings.ReplaceAll(column, `"`, `""`) + `"`
+	return fmt.Sprintf(" AND %s >= date_parse(%s, '%%Y-%%m') AND %s < date_add('month', 1, date_parse(%s, '%%Y-%%m'))", q, lit(month), q, lit(month))
+}

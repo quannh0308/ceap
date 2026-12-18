@@ -3,12 +3,14 @@ package cube
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
 )
@@ -68,7 +70,7 @@ type Story struct {
 }
 
 // StoryFormat names the wording of the stories this code tells.
-const StoryFormat = 3
+const StoryFormat = 4
 
 var causeWords = regexp.MustCompile(`(?i)\b(because|leads? to|causes?|caused|drives?|driven)\b`)
 
@@ -97,33 +99,47 @@ func rank(all []Statement) []Statement {
 	return out[:min(len(out), MaxStatements)]
 }
 
-// Tell reads the cube of a built version and tells its story.
+// Tell reads the cube of a built version and tells its story. The statements, the rule counts and the field
+// starts read the cube at the same time, so the story fits in one request.
 func Tell(ctx context.Context, q readout.QueryRunner, p Plan, st State) (Story, error) {
 	s := Story{Dataset: p.Dataset, Version: p.Version, Shape: p.Shape, Rows: st.Rows, CleanRows: st.CleanRows, CubeAt: st.At, Format: StoryFormat}
 	var all []Statement
-	var err error
-	switch p.Shape {
-	case ShapeTrip:
-		all, err = tellTrip(ctx, q, p, &s)
-	case ShapeSnapshot:
-		all, err = tellSnapshot(ctx, q, p)
-	case ShapeTransaction:
-		all, err = tellTransaction(ctx, q, p)
-	case ShapeLog:
-		all, err = tellLog(ctx, q, p, st, &s)
-	}
-	if err != nil {
+	var told, counted, started error
+	var wg sync.WaitGroup
+	wg.Add(3)
+	go func() {
+		defer wg.Done()
+		all, told = tellShape(ctx, q, p, st, &s)
+	}()
+	go func() {
+		defer wg.Done()
+		s.Rules, counted = countRules(ctx, q, p, st)
+	}()
+	go func() {
+		defer wg.Done()
+		s.Starts, started = findStarts(ctx, q, p)
+	}()
+	wg.Wait()
+	if err := errors.Join(told, counted, started); err != nil {
 		return Story{}, err
 	}
 	s.Statements = rank(all)
-	if s.Rules, err = countRules(ctx, q, p, st); err != nil {
-		return Story{}, err
-	}
-	if s.Starts, err = findStarts(ctx, q, p); err != nil {
-		return Story{}, err
-	}
 	s.ShapeLine = ShapeLine(p, "")
 	return s, nil
+}
+
+func tellShape(ctx context.Context, q readout.QueryRunner, p Plan, st State, s *Story) ([]Statement, error) {
+	switch p.Shape {
+	case ShapeTrip:
+		return tellTrip(ctx, q, p, s)
+	case ShapeSnapshot:
+		return tellSnapshot(ctx, q, p)
+	case ShapeTransaction:
+		return tellTransaction(ctx, q, p)
+	case ShapeLog:
+		return tellLog(ctx, q, p, st, s)
+	}
+	return nil, nil
 }
 
 // ShapeLine names the shape in one line, with what one row is and the columns that made the shape.

@@ -319,7 +319,7 @@ def architecture_data():
              card("kms", "Own KMS key", "Only the loading job writes. Only the send step reads.")),
         lane("Checks",
              card("sfn", "Checks workflow", "Waits when Glue is busy. Says why a check did not run."),
-             card("glue", "Checks and anomaly", "Built-in checks, unusual rows scan."),
+             card("glue", "Checks, anomaly, cube", "Built-in checks, unusual rows, the story cube."),
              card("ddb", "Findings", "Each finding with the cheapest fix.")),
         lane("Logs",
              card("sfn", "Log run workflow", "ceap-<stage>-logrun"),

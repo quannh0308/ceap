@@ -57,7 +57,7 @@ func BuildHome(x Facts) Home {
 		h.Contains = append(h.Contains, Content{Label: t.Dataset + ", " + Plural(t.Noun), Dataset: t.Dataset, Rows: t.Rows, Noun: t.Noun})
 	}
 	h.Notes = buildNotes(x)
-	h.StandsOut, h.Outliers = pickStandsOut(x.Questions)
+	h.StandsOut, h.Outliers = pickStandsOut(dropNotCollected(f, x.Questions))
 	h.Answers, h.Pages = x.Answers, FindPages(f)
 	all := SuggestActions(x)
 	h.Actions = all[:min(TopActions, len(all))]
@@ -259,4 +259,20 @@ func senderWord(col string) string {
 		return "sender accounts"
 	}
 	return "clients"
+}
+
+// dropNotCollected leaves out a relation fact about a column the source does not collect: a stored fact mined
+// before the miner skipped such columns compares 30 filled rows with every row.
+func dropNotCollected(f Family, facts []business.Fact) []business.Fact {
+	out := make([]business.Fact, 0, len(facts))
+	for i := range facts {
+		q := &facts[i]
+		if q.Kind == "relation" && len(q.Columns) > 0 {
+			if c, ok := f.Table(q.Dataset).Column(q.Columns[0]); ok && business.NotCollected(c) {
+				continue
+			}
+		}
+		out = append(out, *q)
+	}
+	return out
 }

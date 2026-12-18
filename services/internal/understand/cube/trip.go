@@ -3,9 +3,11 @@ package cube
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
 	"github.com/quannh0308/ceap/services/internal/understand/clean"
@@ -56,20 +58,27 @@ func tripValues(p Plan) []Value {
 }
 
 func tellTrip(ctx context.Context, q readout.QueryRunner, p Plan, s *Story) ([]Statement, error) {
-	month, err := readGrain(ctx, q, p, "month", []string{"month"}, tripValues(p))
-	if err != nil {
-		return nil, err
-	}
-	hours, err := readGrain(ctx, q, p, "hour_day", []string{"hour", "day_type"}, tripValues(p))
-	if err != nil {
-		return nil, err
-	}
-	places, err := readGrain(ctx, q, p, "place_band", []string{"place", "day_type", "extra"}, tripValues(p))
-	if err != nil {
-		return nil, err
-	}
-	digests, dsql, err := readDigests(ctx, q, p, "month")
-	if err != nil {
+	var month, hours, places Cells
+	var digests map[string]Centroids
+	var dsql string
+	errs := make([]error, 4)
+	var wg sync.WaitGroup
+	wg.Add(4)
+	go func() {
+		defer wg.Done()
+		month, errs[0] = readGrain(ctx, q, p, "month", []string{"month"}, tripValues(p))
+	}()
+	go func() {
+		defer wg.Done()
+		hours, errs[1] = readGrain(ctx, q, p, "hour_day", []string{"hour", "day_type"}, tripValues(p))
+	}()
+	go func() {
+		defer wg.Done()
+		places, errs[2] = readGrain(ctx, q, p, "place_band", []string{"place", "day_type", "extra"}, tripValues(p))
+	}()
+	go func() { defer wg.Done(); digests, dsql, errs[3] = readDigests(ctx, q, p, "month") }()
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
 		return nil, err
 	}
 	labels, sums := years(month)

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -20,11 +21,14 @@ type answer struct {
 // fakeCube answers each query with the first answer whose every part the SQL holds.
 type fakeCube struct {
 	answers []answer
+	mu      sync.Mutex
 	ran     []string
 }
 
 func (f *fakeCube) RunQuery(_ context.Context, sql string, _ []string) ([]readout.Row, error) {
+	f.mu.Lock()
 	f.ran = append(f.ran, sql)
+	f.mu.Unlock()
 	for _, a := range f.answers {
 		ok := true
 		for _, part := range a.all {
@@ -289,5 +293,21 @@ func TestAStateSaysWhetherABuildIsStillRunningAndSizesLikeTheIngest(t *testing.T
 	}
 	if w, m := (Sizing{}).Size(5); w != 2 || m != 30 {
 		t.Errorf("no sizing %d %d", w, m)
+	}
+}
+
+func TestARareRuleOnALargeTableReadsItsExamplesFromOneMonth(t *testing.T) {
+	p := tripPlan()
+	p.Rows = 962_681_221
+	q := &fakeCube{answers: []answer{{[]string{"__sample"}, nil}, {[]string{`FROM "ds_taxi"`, "date_parse('2014-03'"}, []readout.Row{{"-7", "1"}}}}}
+	rules := []RuleCount{{Name: "negative fare", SQL: `CAST("fare" AS double) < 0`, Count: 3, Months: []string{"2014-03"}}, {Name: "none", Count: 0}}
+	AddExamples(context.Background(), q, p, []string{"fare", "payment_type"}, rules)
+	if len(rules[0].Examples) != 1 || rules[0].Examples[0]["fare"] != "-7" || rules[1].Examples != nil {
+		t.Fatalf("examples %+v", rules)
+	}
+	rules = []RuleCount{{Name: "negative fare", SQL: "x", Count: 3}}
+	AddExamples(context.Background(), q, p, []string{"fare"}, rules)
+	if rules[0].ExamplesNote == "" {
+		t.Fatal("a rule with no example says why")
 	}
 }

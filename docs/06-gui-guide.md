@@ -45,7 +45,8 @@ Home, Data, Models, Reports and Programs, and stays in the address as
 Each object page names its owning unit, for example
 "Owned by Example Group › Retail › Customer care": under the title of a
 program, model, memo or report, and at the foot of a data home, which
-also names its steward or says "No steward named yet".
+also names its steward or says "No steward named yet". An object with no
+owner unit says "No owner set." instead of the root unit's name.
 
 ## Welcome (signed out)
 
@@ -236,7 +237,21 @@ page. Each page has its own address, so you can share a link to it.
   sum of its tables, the date range of their time columns and the largest
   table ("1,079,680 rows in 8 tables, Jan 1993 to Dec 1998. Most are
   transactions (1,056,320 in fin_trans)"). Up to 4 numbers follow, such as
-  rows, products, people and the share of values filled. One line says how
+  rows, products, people and the share of values filled. **What the data
+  says** opens the page: one line names the shape ("Trip data: one row
+  per taxi ride, with start time (tpep_pickup_datetime), place
+  (pu_location_id) and fare (fare_amount)"), then up to 6 numbered
+  statements, most important first. Each has one number, what it is out
+  of, a small chart over months, hours or places, and **SQL and cube
+  rows**, the query over the cube that gives the number. A rate such as
+  fare per mile is a ratio of sums and says so; rides read "matched
+  rides, not demand" and speeds "taxi trip speed, not road speed". No
+  statement names a cause. One line under the list says how many rows the
+  clean rules leave out, per year. When the cube step did not run or
+  failed, the card says "Story not built: <reason>" with **Build
+  again**, which builds the cube of the same version once. Log data that
+  repeats one window says so ("The data repeats: 9 copies of one
+  10.6-day window") and shows no trend. One line says how
   long the first load took, for how many rows, at what cost, and the
   estimate for load and profile; a second line gives the latest version.
   The fold **How long each step took** lists the import, load, profile,
@@ -247,7 +262,9 @@ page. Each page has its own address, so you can share a link to it.
   recorded". One line names the
   top proposal with its state, its first action and its expected result,
   and links to all proposals. **What stands out** shows the top 3 facts
-  CEAP mined, with fraud and other flag facts first. **What your data can
+  CEAP mined, with fraud and other flag facts first. An outlier, such as
+  a trip distance of 134,619,063 miles, never stands out: it is a data
+  error and shows on Quality. **What your data can
   answer** shows each outcome template of the active packs as **Can
   learn**, **Needs more data** or **Cannot test fairly**, with the reason
   and the next step (for PaySim: "57 of 5,000 transactions are fraud
@@ -284,6 +301,19 @@ page. Each page has its own address, so you can share a link to it.
   contacted. **Value segments** splits people into the RFM segments
   Champions, Loyal, New, At risk and Dormant, each with a start button.
 - **Quality** lists the issues with who can fix them, then the checks.
+  **Clean rules** lists each rule CEAP stores as data, such as "negative
+  fare amount with no reversal code" or "ride over 24 hours", with its
+  kind (impossible value, reversal, or left out of the story), its rows
+  and share, the months most rows fall in and up to five example rows
+  from the version's sample, with personal columns left out. A negative
+  fare with a no-charge or dispute code reads as a reversal, not an
+  error. **Extreme values** lists the outliers the miner found.
+  **Fields that start later** names each column the source did not record
+  for a time ("Not recorded by vendor id 2 before Aug 2014: 303,961,915
+  empty rows", "Missing from the source files for Aug 2014 to Nov 2014",
+  "A charge that starts Jan 2015", "Not set while tenure is 0"). CEAP
+  asks nobody to fill the rows these explain, so no data request counts
+  them. **Columns and checks** shows the same list under the columns.
 - **Actions** lists every action CEAP suggests, ranked by expected outcomes
   when CEAP has learned the outcome, else by the records it reaches. Each card shows who acts (customers, the data owner
   or CEAP), how many records it reaches and its state: Suggested,

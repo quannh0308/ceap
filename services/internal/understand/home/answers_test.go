@@ -3,6 +3,7 @@ package home
 import (
 	"testing"
 
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
@@ -65,5 +66,14 @@ func TestAnOutlierIsQualityAndNeverStandsOut(t *testing.T) {
 		if f.Kind == KindOutlier {
 			t.Fatalf("an outlier stands out: %+v", f)
 		}
+	}
+}
+
+func TestAStoredFactOnANotCollectedColumnIsLeftOut(t *testing.T) {
+	f := Family{Members: []Member{{Table: business.Table{Dataset: "taxi", Rows: 962_681_221, Columns: []dataset.ColumnProfile{
+		{Name: "congestion_surcharge", RowCount: 962_681_221, NullCount: 962_681_191}, {Name: "extra", RowCount: 962_681_221}}}}}}
+	facts := []business.Fact{{Kind: "relation", Dataset: "taxi", Columns: []string{"congestion_surcharge", "store_and_fwd_flag"}}, {Kind: "relation", Dataset: "taxi", Columns: []string{"extra", "vendor_id"}}}
+	if got := dropNotCollected(f, facts); len(got) != 1 || got[0].Columns[0] != "extra" {
+		t.Fatalf("kept %+v", got)
 	}
 }
