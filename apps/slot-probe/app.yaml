@@ -1,0 +1,13 @@
+app: slot-probe
+version: 1.0.0
+publisher: ceap
+summary: A test app for the slot role. It tries each read and write the role must refuse and reports what happened; it builds no features.
+contract: 1
+provides:
+  stages:
+    - stage: features
+      outcomes: [column, event]
+      runtime: glue
+      entry: features/job.py
+      cost: {rowsPerWorkerSecond: 1000000}
+      reports: [rows]

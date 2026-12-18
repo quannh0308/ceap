@@ -57,6 +57,7 @@ type LearnRun struct {
 	CapUSD  float64         `json:"capUsd,omitempty"`
 	Record  string          `json:"record,omitempty"`
 	Steps   map[string]Step `json:"steps"`
+	Slot    *Slot           `json:"slot,omitempty"`
 }
 
 // Runner starts the brainlearn and outcomescore workflows.

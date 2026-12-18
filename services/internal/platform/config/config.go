@@ -66,6 +66,7 @@ type Config struct {
 	BrainJob        string
 	BrainLearn      string
 	OutcomeScore    string
+	SlotRun         string
 	MonitorJob      string
 
 	BatchSize      int
@@ -135,7 +136,7 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		AnomalyJob: getenv("CEAP_ANOMALY_JOB"),
 		RollupJob:  getenv("CEAP_ROLLUP_JOB"),
 		StatusJob:  getenv("CEAP_STATUS_JOB"),
-		BrainJob:   getenv("CEAP_BRAIN_JOB"), BrainLearn: getenv("CEAP_BRAINLEARN_STATE_MACHINE"), OutcomeScore: getenv("CEAP_OUTCOMESCORE_STATE_MACHINE"), MonitorJob: getenv("CEAP_MONITOR_JOB"),
+		BrainJob:   getenv("CEAP_BRAIN_JOB"), BrainLearn: getenv("CEAP_BRAINLEARN_STATE_MACHINE"), OutcomeScore: getenv("CEAP_OUTCOMESCORE_STATE_MACHINE"), SlotRun: getenv("CEAP_SLOTRUN_STATE_MACHINE"), MonitorJob: getenv("CEAP_MONITOR_JOB"),
 		TestWebhookStatus: readPositiveInt(getenv("CEAP_TEST_WEBHOOK_STATUS"), 0), UploadMaxBytes: int64(readPositiveInt(getenv("CEAP_UPLOAD_MAX_BYTES"), 0)),
 	}, nil
 }

@@ -1,0 +1,14 @@
+app: fraud-check-features
+version: 1.0.0
+publisher: ceap
+summary: The Fraud check app's payment features as a features stage, so CEAP can judge them against its default features. The Fraud check app itself is unchanged.
+contract: 1
+costPerRun: About one Glue worker minute per 1,000,000 input rows, four runs for the leak check.
+provides:
+  stages:
+    - stage: features
+      outcomes: [column]
+      runtime: glue
+      entry: features/job.py
+      cost: {rowsPerWorkerSecond: 20000}
+      reports: [rows, columns]

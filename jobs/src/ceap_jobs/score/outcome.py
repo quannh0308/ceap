@@ -58,6 +58,13 @@ def score_outcome(
     champion = body.get("champion")
     if not champion:
         return {"state": "skipped", "reason": "the outcome has no champion"}
+    stage = champion.get("stage") or {}
+    if stage.get("stage") == "features":
+        return {
+            "state": "skipped",
+            "reason": f"the champion's features come from the app {stage.get('app')}; "
+            "scoring a new version runs the app through the slot workflow first, not built in 44",
+        }
     names = champion["features"]
     raw = read_model(s3 or boto3.client("s3"), champion["modelUri"])
     feat = apply_codes(

@@ -134,3 +134,14 @@ type failedFS struct{ err error }
 func (f failedFS) Open(name string) (fs.File, error) {
 	return nil, &fs.PathError{Op: "open", Path: name, Err: f.err}
 }
+
+// StageApps are the apps that may replace that stage for an outcome of that kind, in catalog order.
+func (c Catalog) StageApps(stage, kind string) []Entry {
+	var out []Entry
+	for _, e := range c.entries {
+		if _, ok := e.Manifest.FindStage(stage, kind); ok {
+			out = append(out, e)
+		}
+	}
+	return out
+}

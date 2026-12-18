@@ -25,6 +25,12 @@ const (
 	RuntimeDeclarative = "declarative"
 	RuntimeLambda      = "lambda"
 	RuntimeExternal    = "external"
+	RuntimeGlue        = "glue"
+	StageFeatures      = "features"
+	StageModel         = "model"
+	OutputTrees        = "trees"
+	OutputScores       = "scores"
+	maxRowsPerSecond   = 1_000_000
 	ConnectorIndex     = "index"
 	ConnectorLogs      = "logs"
 	VectorsOwn         = "own"
@@ -40,6 +46,12 @@ var (
 	hostPattern     = regexp.MustCompile(`^([a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$`)
 	modelPattern    = regexp.MustCompile(`^[a-z0-9-]{2,30}\.[a-z0-9.-]{2,80}(:\d+)?$`)
 	codeRuntimes    = []string{RuntimeLambda, RuntimeExternal}
+	entryPattern    = regexp.MustCompile(`^(features|model)/[a-z][a-z0-9_]{0,39}\.py$`)
+	outcomeKinds    = []string{"column", "event"}
+	stageReports    = map[string][]string{
+		StageFeatures: {"rows", "columns"},
+		StageModel:    {"auc", "calibration", "examples"},
+	}
 )
 
 type Manifest struct {
@@ -63,6 +75,23 @@ type Provides struct {
 	Models     []Named     `yaml:"models,omitempty"`
 	Panels     []Named     `yaml:"panels,omitempty"`
 	Checks     []CheckKind `yaml:"checks,omitempty"`
+	Stages     []Stage     `yaml:"stages,omitempty"`
+}
+
+// Stage is a model stage an app may replace for one outcome: its features, or its model with its scorer.
+type Stage struct {
+	Stage    string    `yaml:"stage"`
+	Outcomes []string  `yaml:"outcomes"`
+	Runtime  string    `yaml:"runtime"`
+	Entry    string    `yaml:"entry"`
+	Output   string    `yaml:"output,omitempty"`
+	Cost     StageCost `yaml:"cost"`
+	Reports  []string  `yaml:"reports,omitempty"`
+}
+
+// StageCost sizes a slot run from the rows of its input.
+type StageCost struct {
+	RowsPerWorkerSecond int64 `yaml:"rowsPerWorkerSecond"`
 }
 
 type CheckKind struct {
@@ -122,6 +151,9 @@ type Permission struct {
 }
 
 func (m *Manifest) Runtime() string {
+	if len(m.Provides.Stages) > 0 {
+		return RuntimeGlue
+	}
 	for _, c := range slices.Concat(m.Provides.Channels, m.Provides.Methods) {
 		return c.Runtime
 	}
@@ -179,6 +211,16 @@ func (m *Manifest) Endpoint() string {
 	return ""
 }
 
+// FindStage is the app's stage of that name, for an outcome of that kind.
+func (m *Manifest) FindStage(stage, kind string) (Stage, bool) {
+	for _, st := range m.Provides.Stages {
+		if st.Stage == stage && slices.Contains(st.Outcomes, kind) {
+			return st, true
+		}
+	}
+	return Stage{}, false
+}
+
 func (m *Manifest) TemplateNames() []string {
 	names := make([]string, 0, len(m.Provides.Templates))
 	for _, t := range m.Provides.Templates {
@@ -227,6 +269,7 @@ func ValidateManifest(m *Manifest, files fs.FS) []program.Problem {
 	c.require(m.Contract == Contract, "contract", fmt.Sprintf("must be %d", Contract))
 	checkProvides(c, &m.Provides)
 	checkTemplates(c, m.Provides.Templates, files)
+	checkStages(c, m, files)
 	checkConfig(c, m.Config)
 	checkPermissions(c, m.Permissions)
 	return c.problems
@@ -267,8 +310,8 @@ func (c Catalog) FindCostPerCall(appID, name string) float64 {
 }
 
 func checkProvides(c *checker, p *Provides) {
-	total := len(p.Templates) + len(p.Channels) + len(p.Methods) + len(p.Connectors) + len(p.Models) + len(p.Panels) + len(p.Checks)
-	c.require(total > 0, "provides", "must list at least one template, channel, method, connector, model, panel or check")
+	total := len(p.Templates) + len(p.Channels) + len(p.Methods) + len(p.Connectors) + len(p.Models) + len(p.Panels) + len(p.Checks) + len(p.Stages)
+	c.require(total > 0, "provides", "must list at least one template, channel, method, connector, model, panel, check or stage")
 	for i, k := range p.Checks {
 		kinds := slices.Concat(check.BuiltInKinds, check.LearnedKinds)
 		c.require(slices.Contains(kinds, k.Kind), fmt.Sprintf("provides.checks[%d].kind", i), "must be one of "+strings.Join(kinds, ", "))
@@ -292,6 +335,34 @@ func checkProvides(c *checker, p *Provides) {
 		c.require(schedulePattern.MatchString(cn.Schedule), at+".schedule", "must be a rate(...) or cron(...) expression")
 		c.require(cn.Runtime == RuntimeLambda, at+".runtime", "must be lambda")
 		c.require(cn.Kind == "" || cn.Kind == ConnectorIndex || cn.Kind == ConnectorLogs, at+".kind", "must be empty, index or logs")
+	}
+}
+
+// checkStages keeps a slot app to the features or model stage, run in Glue with no host to reach.
+func checkStages(c *checker, m *Manifest, files fs.FS) {
+	seen := map[string]bool{}
+	for i, st := range m.Provides.Stages {
+		at := fmt.Sprintf("provides.stages[%d]", i)
+		reports, known := stageReports[st.Stage]
+		c.require(known, at+".stage", "must be features or model")
+		c.require(!seen[st.Stage], at+".stage", "must be listed once")
+		seen[st.Stage] = true
+		c.require(len(st.Outcomes) > 0 && !slices.ContainsFunc(st.Outcomes, func(k string) bool { return !slices.Contains(outcomeKinds, k) }), at+".outcomes", "must list column or event")
+		c.require(st.Runtime == RuntimeGlue, at+".runtime", "must be glue")
+		_, err := fs.Stat(files, st.Entry)
+		c.require(entryPattern.MatchString(st.Entry) && strings.HasPrefix(st.Entry, st.Stage+"/") && err == nil, at+".entry", "must be a Python file in the app's "+st.Stage+" folder")
+		if st.Stage == StageModel {
+			c.require(st.Output == OutputTrees || st.Output == OutputScores, at+".output", "must be trees or scores")
+		} else {
+			c.require(st.Output == "", at+".output", "is only for the model stage")
+		}
+		c.require(st.Cost.RowsPerWorkerSecond > 0 && st.Cost.RowsPerWorkerSecond <= maxRowsPerSecond, at+".cost.rowsPerWorkerSecond", fmt.Sprintf("must be from 1 to %d", maxRowsPerSecond))
+		c.require(!slices.ContainsFunc(st.Reports, func(r string) bool { return !slices.Contains(reports, r) }), at+".reports", "must be among "+strings.Join(reports, ", "))
+	}
+	if len(m.Provides.Stages) > 0 {
+		c.require(len(m.Hosts()) == 0, "permissions", "a stage app has no internet access, so it may not name hosts")
+		other := len(m.Provides.Templates) + len(m.Provides.Channels) + len(m.Provides.Methods) + len(m.Provides.Connectors)
+		c.require(other == 0, "provides", "a stage app provides only stages")
 	}
 }
 

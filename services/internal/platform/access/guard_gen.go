@@ -1360,6 +1360,16 @@ func (g *Guard) StartImport(ctx context.Context, req gen.StartImportRequestObjec
 	return resp, err
 }
 
+func (g *Guard) StartSlotRun(ctx context.Context, req gen.StartSlotRunRequestObject) (gen.StartSlotRunResponseObject, error) {
+	c, err := g.check(ctx, "StartSlotRun",
+		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.StartSlotRun(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) UninstallApp(ctx context.Context, req gen.UninstallAppRequestObject) (gen.UninstallAppResponseObject, error) {
 	c, err := g.check(ctx, "UninstallApp",
 		Ref{Kind: "org", Right: "administer"})

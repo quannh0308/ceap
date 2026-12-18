@@ -100,7 +100,7 @@ func (g glueJobs) startPlan(ctx context.Context, job, datasetID string, plan any
 func buildHomeDeps(client glueStarter, queue executionStarter, cfg config.Config, blobs home.BlobStore, owners org.OwnerReader) api.HomeDeps {
 	deps := api.HomeDeps{Blobs: blobs, RollupJob: cfg.RollupJob, StatusJob: cfg.StatusJob, BrainJob: cfg.BrainJob}
 	if cfg.BrainLearn != "" {
-		deps.Learn = learnMachines{queue: queue, learn: cfg.BrainLearn, score: cfg.OutcomeScore}
+		deps.Learn = learnMachines{queue: queue, learn: cfg.BrainLearn, score: cfg.OutcomeScore, slot: cfg.SlotRun}
 	}
 	if cfg.RollupJob != "" || cfg.StatusJob != "" {
 		deps.Jobs = glueJobs{client: client, owners: owners}
@@ -113,8 +113,8 @@ func buildHomeDeps(client glueStarter, queue executionStarter, cfg config.Config
 
 // learnMachines start the gated brainlearn and outcomescore workflows with the run's sized steps.
 type learnMachines struct {
-	queue        executionStarter
-	learn, score string
+	queue              executionStarter
+	learn, score, slot string
 }
 
 func (m learnMachines) StartLearn(ctx context.Context, run brain.LearnRun) error {
@@ -123,6 +123,14 @@ func (m learnMachines) StartLearn(ctx context.Context, run brain.LearnRun) error
 
 func (m learnMachines) StartScore(ctx context.Context, run brain.LearnRun) error {
 	return m.start(ctx, m.score, run)
+}
+
+// StartSlot starts the slot workflow; a stage with no slot machine refuses before any spend.
+func (m learnMachines) StartSlot(ctx context.Context, run brain.LearnRun) error {
+	if m.slot == "" {
+		return &brain.SlotRefusedError{Reason: "this stage has no slot workflow"}
+	}
+	return m.start(ctx, m.slot, run)
 }
 
 func (m learnMachines) start(ctx context.Context, machine string, run brain.LearnRun) error {

@@ -1,0 +1,17 @@
+app: features-sql
+version: 1.0.0
+publisher: ceap
+summary: Builds the features of one outcome from your own SQL over its slot input. CEAP checks them for leaks and judges them against its default features.
+contract: 1
+costPerRun: About one Glue worker minute per 1,000,000 input rows, four runs for the leak check.
+provides:
+  stages:
+    - stage: features
+      outcomes: [column, event]
+      runtime: glue
+      entry: features/job.py
+      cost: {rowsPerWorkerSecond: 20000}
+      reports: [rows, columns]
+config:
+  - key: sql
+    required: true

@@ -1036,6 +1036,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/brain/slots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion */
+        post: operations["startSlotRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/brief": {
         parameters: {
             query?: never;
@@ -2183,6 +2202,8 @@ export interface components {
             connectors: string[];
             models: string[];
             panels: string[];
+            /** @description stage/outcome kinds of each stage slot the app fills, such as features/column,event or model/column; a model stage adds its output, model/column/scores */
+            stages?: string[];
         };
         AppSummary: {
             /** @example catalog-fill */
@@ -2192,7 +2213,7 @@ export interface components {
             publisher: string;
             summary: string;
             /** @enum {string} */
-            runtime: "declarative" | "lambda" | "external";
+            runtime: "declarative" | "lambda" | "external" | "glue";
             provides: components["schemas"]["AppProvides"];
             /** @description The stage installs this app on its own; uninstalling it disables it */
             installedByDefault?: boolean;
@@ -2285,7 +2306,7 @@ export interface components {
             /** Format: date-time */
             installedAt: string;
             /** @enum {string} */
-            runtime?: "declarative" | "lambda" | "external";
+            runtime?: "declarative" | "lambda" | "external" | "glue";
             /** @description The app's plain config values */
             config?: {
                 [key: string]: string;
@@ -4736,6 +4757,70 @@ export interface components {
             bands?: components["schemas"]["RuleBand"][];
             actionIds?: string[];
             card?: components["schemas"]["OutcomeCard"];
+            /** @description Stage apps judged on this outcome, newest app first */
+            slots?: components["schemas"]["SlotResult"][];
+        };
+        SlotRunInput: {
+            /** @description The accepted outcome, such as label-paysim_full-is_fraud */
+            outcome: string;
+            app: string;
+            /** @enum {string} */
+            stage: "features" | "model";
+            config?: {
+                [key: string]: string;
+            };
+        };
+        /** @description One slot run of an app on an outcome, judged by CEAP on the full test window */
+        SlotResult: {
+            app: string;
+            /** @enum {string} */
+            stage: "features" | "model";
+            state: string;
+            reason?: string;
+            /** @description The app became the stage of this outcome: it passed the gate against the rule and beat the champion it was judged against */
+            champion?: boolean;
+            /** Format: double */
+            prAuc?: number;
+            /** Format: double */
+            recall?: number;
+            /** Format: double */
+            auc?: number;
+            /** Format: double */
+            calibration?: number;
+            /** Format: double */
+            rulePrAuc?: number;
+            /**
+             * Format: double
+             * @description The champion's PR-AUC on the same test rows
+             */
+            defaultPrAuc?: number;
+            /** Format: double */
+            defaultAuc?: number;
+            /**
+             * Format: double
+             * @description Lower bound of the app's gap over the champion: PR-AUC for a rare outcome, else AUC
+             */
+            gapLow?: number;
+            /** Format: double */
+            gapHigh?: number;
+            /** @description What the app said about itself; shown beside CEAP's numbers, never used by the gate */
+            appReport?: {
+                [key: string]: unknown;
+            };
+            /** @description The leak check of a features app, its cut times and the first difference it found */
+            leak?: {
+                [key: string]: unknown;
+            };
+            /** Format: int64 */
+            testRows?: number;
+            /** Format: double */
+            estimateUsd?: number;
+            /** Format: double */
+            costUsd?: number;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            judgedAt?: string;
         };
         /** @description An outcome to learn by name, with its label condition, population and leakage; CEAP checks it before any spend */
         OutcomeSpecInput: {
@@ -7764,6 +7849,36 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DataBrain"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    startSlotRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SlotRunInput"];
+            };
+        };
+        responses: {
+            /** @description The slot run started; its card reads running until the judge writes it */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SlotResult"];
                 };
             };
             400: components["responses"]["BadRequest"];

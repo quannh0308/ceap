@@ -1,0 +1,15 @@
+app: logistic-model
+version: 1.0.0
+publisher: ceap
+summary: A weighted logistic regression as the model stage of one outcome. It writes scores; CEAP calibrates them and computes the gate numbers itself.
+contract: 1
+costPerRun: About one Glue worker minute per 1,000,000 example rows.
+provides:
+  stages:
+    - stage: model
+      outcomes: [column]
+      runtime: glue
+      entry: model/job.py
+      output: scores
+      cost: {rowsPerWorkerSecond: 50000}
+      reports: [auc, examples]

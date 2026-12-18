@@ -138,6 +138,7 @@ var Rows = map[string]Row{
 	"StartBrainLearning":      {Operation: "startBrainLearning", Right: "build", Object: "dataset:path.id"},
 	"StartDatasetAction":      {Operation: "startDatasetAction", Right: "approve", Object: "dataset:path.id"},
 	"StartImport":             {Operation: "startImport", Right: "build", Object: "dataset:path.id"},
+	"StartSlotRun":            {Operation: "startSlotRun", Right: "build", Object: "dataset:path.id"},
 	"UninstallApp":            {Operation: "uninstallApp", Right: "administer", Object: "org"},
 	"UpdateMemo":              {Operation: "updateMemo", Right: "analyse", Object: "memo:path.id"},
 	"UpdateReport":            {Operation: "updateReport", Right: "analyse", Object: "report:path.id"},

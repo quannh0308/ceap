@@ -23,6 +23,7 @@ import (
 const (
 	AppDetailRuntimeDeclarative AppDetailRuntime = "declarative"
 	AppDetailRuntimeExternal    AppDetailRuntime = "external"
+	AppDetailRuntimeGlue        AppDetailRuntime = "glue"
 	AppDetailRuntimeLambda      AppDetailRuntime = "lambda"
 )
 
@@ -32,6 +33,8 @@ func (e AppDetailRuntime) Valid() bool {
 	case AppDetailRuntimeDeclarative:
 		return true
 	case AppDetailRuntimeExternal:
+		return true
+	case AppDetailRuntimeGlue:
 		return true
 	case AppDetailRuntimeLambda:
 		return true
@@ -44,6 +47,7 @@ func (e AppDetailRuntime) Valid() bool {
 const (
 	AppInstallRuntimeDeclarative AppInstallRuntime = "declarative"
 	AppInstallRuntimeExternal    AppInstallRuntime = "external"
+	AppInstallRuntimeGlue        AppInstallRuntime = "glue"
 	AppInstallRuntimeLambda      AppInstallRuntime = "lambda"
 )
 
@@ -53,6 +57,8 @@ func (e AppInstallRuntime) Valid() bool {
 	case AppInstallRuntimeDeclarative:
 		return true
 	case AppInstallRuntimeExternal:
+		return true
+	case AppInstallRuntimeGlue:
 		return true
 	case AppInstallRuntimeLambda:
 		return true
@@ -119,6 +125,7 @@ func (e AppPermissionVectors) Valid() bool {
 const (
 	AppSummaryRuntimeDeclarative AppSummaryRuntime = "declarative"
 	AppSummaryRuntimeExternal    AppSummaryRuntime = "external"
+	AppSummaryRuntimeGlue        AppSummaryRuntime = "glue"
 	AppSummaryRuntimeLambda      AppSummaryRuntime = "lambda"
 )
 
@@ -129,6 +136,8 @@ func (e AppSummaryRuntime) Valid() bool {
 		return true
 	case AppSummaryRuntimeExternal:
 		return true
+	case AppSummaryRuntimeGlue:
+		return true
 	case AppSummaryRuntimeLambda:
 		return true
 	default:
@@ -138,16 +147,16 @@ func (e AppSummaryRuntime) Valid() bool {
 
 // Defines values for BudgetLimitKind.
 const (
-	Ai   BudgetLimitKind = "ai"
-	Glue BudgetLimitKind = "glue"
+	BudgetLimitKindAi   BudgetLimitKind = "ai"
+	BudgetLimitKindGlue BudgetLimitKind = "glue"
 )
 
 // Valid indicates whether the value is a known member of the BudgetLimitKind enum.
 func (e BudgetLimitKind) Valid() bool {
 	switch e {
-	case Ai:
+	case BudgetLimitKindAi:
 		return true
-	case Glue:
+	case BudgetLimitKindGlue:
 		return true
 	default:
 		return false
@@ -1276,6 +1285,42 @@ func (e SchemaStatus) Valid() bool {
 	}
 }
 
+// Defines values for SlotResultStage.
+const (
+	SlotResultStageFeatures SlotResultStage = "features"
+	SlotResultStageModel    SlotResultStage = "model"
+)
+
+// Valid indicates whether the value is a known member of the SlotResultStage enum.
+func (e SlotResultStage) Valid() bool {
+	switch e {
+	case SlotResultStageFeatures:
+		return true
+	case SlotResultStageModel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SlotRunInputStage.
+const (
+	SlotRunInputStageFeatures SlotRunInputStage = "features"
+	SlotRunInputStageModel    SlotRunInputStage = "model"
+)
+
+// Valid indicates whether the value is a known member of the SlotRunInputStage enum.
+func (e SlotRunInputStage) Valid() bool {
+	switch e {
+	case SlotRunInputStageFeatures:
+		return true
+	case SlotRunInputStageModel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SourceAccess.
 const (
 	SourceAccessBucketPolicy SourceAccess = "bucket-policy"
@@ -1680,10 +1725,13 @@ type AppProvides struct {
 	Connectors []string `json:"connectors"`
 
 	// Methods kind/name of each method
-	Methods   []string `json:"methods"`
-	Models    []string `json:"models"`
-	Panels    []string `json:"panels"`
-	Templates []string `json:"templates"`
+	Methods []string `json:"methods"`
+	Models  []string `json:"models"`
+	Panels  []string `json:"panels"`
+
+	// Stages stage/outcome kinds of each stage slot the app fills, such as features/column,event or model/column; a model stage adds its output, model/column/scores
+	Stages    *[]string `json:"stages,omitempty"`
+	Templates []string  `json:"templates"`
 }
 
 // AppSummary defines model for AppSummary.
@@ -3459,9 +3507,12 @@ type LearnedModel struct {
 	// RuleLabel The rule the model is judged against, in plain words
 	//
 	// Example: Days from purchase to delivery, longest wait first
-	RuleLabel *string    `json:"ruleLabel,omitempty"`
-	State     string     `json:"state"`
-	TrainedAt *time.Time `json:"trainedAt,omitempty"`
+	RuleLabel *string `json:"ruleLabel,omitempty"`
+
+	// Slots Stage apps judged on this outcome, newest app first
+	Slots     *[]SlotResult `json:"slots,omitempty"`
+	State     string        `json:"state"`
+	TrainedAt *time.Time    `json:"trainedAt,omitempty"`
 
 	// Trust Label checks, calibration and uncertainty of one model version
 	Trust   *ModelTrust `json:"trust,omitempty"`
@@ -5357,6 +5408,57 @@ type SkippedStep struct {
 	Step string `json:"step"`
 }
 
+// SlotResult One slot run of an app on an outcome, judged by CEAP on the full test window
+type SlotResult struct {
+	App string `json:"app"`
+
+	// AppReport What the app said about itself; shown beside CEAP's numbers, never used by the gate
+	AppReport   *map[string]any `json:"appReport,omitempty"`
+	Auc         *float64        `json:"auc,omitempty"`
+	Calibration *float64        `json:"calibration,omitempty"`
+
+	// Champion The app became the stage of this outcome: it passed the gate against the rule and beat the champion it was judged against
+	Champion   *bool    `json:"champion,omitempty"`
+	CostUsd    *float64 `json:"costUsd,omitempty"`
+	DefaultAuc *float64 `json:"defaultAuc,omitempty"`
+
+	// DefaultPrAuc The champion's PR-AUC on the same test rows
+	DefaultPrAuc *float64 `json:"defaultPrAuc,omitempty"`
+	EstimateUsd  *float64 `json:"estimateUsd,omitempty"`
+	GapHigh      *float64 `json:"gapHigh,omitempty"`
+
+	// GapLow Lower bound of the app's gap over the champion: PR-AUC for a rare outcome, else AUC
+	GapLow   *float64   `json:"gapLow,omitempty"`
+	JudgedAt *time.Time `json:"judgedAt,omitempty"`
+
+	// Leak The leak check of a features app, its cut times and the first difference it found
+	Leak      *map[string]any `json:"leak,omitempty"`
+	PrAuc     *float64        `json:"prAuc,omitempty"`
+	Reason    *string         `json:"reason,omitempty"`
+	Recall    *float64        `json:"recall,omitempty"`
+	RulePrAuc *float64        `json:"rulePrAuc,omitempty"`
+	Stage     SlotResultStage `json:"stage"`
+	StartedAt *time.Time      `json:"startedAt,omitempty"`
+	State     string          `json:"state"`
+	TestRows  *int64          `json:"testRows,omitempty"`
+}
+
+// SlotResultStage defines model for SlotResult.Stage.
+type SlotResultStage string
+
+// SlotRunInput defines model for SlotRunInput.
+type SlotRunInput struct {
+	App    string             `json:"app"`
+	Config *map[string]string `json:"config,omitempty"`
+
+	// Outcome The accepted outcome, such as label-paysim_full-is_fraud
+	Outcome string            `json:"outcome"`
+	Stage   SlotRunInputStage `json:"stage"`
+}
+
+// SlotRunInputStage defines model for SlotRunInput.Stage.
+type SlotRunInputStage string
+
 // Source defines model for Source.
 type Source struct {
 	Access       *SourceAccess `json:"access,omitempty"`
@@ -6111,6 +6213,9 @@ type StartDatasetActionJSONRequestBody = StartAction
 // StartBrainLearningJSONRequestBody defines body for StartBrainLearning for application/json ContentType.
 type StartBrainLearningJSONRequestBody = OutcomeSpecInput
 
+// StartSlotRunJSONRequestBody defines body for StartSlotRun for application/json ContentType.
+type StartSlotRunJSONRequestBody = SlotRunInput
+
 // PutDataBriefJSONRequestBody defines body for PutDataBrief for application/json ContentType.
 type PutDataBriefJSONRequestBody = BriefInput
 
@@ -6314,6 +6419,9 @@ type ServerInterface interface {
 	// StartBrainLearning Train every model the family supports and every accepted outcome, or the outcome spec in the body, through the gated learn workflow
 	// (POST /datasets/{id}/brain/learn)
 	StartBrainLearning(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// StartSlotRun Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+	// (POST /datasets/{id}/brain/slots)
+	StartSlotRun(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetDataBrief Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
 	// (GET /datasets/{id}/brief)
 	GetDataBrief(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -7263,6 +7371,32 @@ func (siw *ServerInterfaceWrapper) StartBrainLearning(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StartBrainLearning(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartSlotRun operation middleware
+func (siw *ServerInterfaceWrapper) StartSlotRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartSlotRun(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10781,6 +10915,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/status", wrapper.SetDatasetStatusColumns)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/brain", wrapper.GetDataBrain)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/brain/learn", wrapper.StartBrainLearning)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/brain/slots", wrapper.StartSlotRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/brief", wrapper.GetDataBrief)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/brief", wrapper.PutDataBrief)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/claims", wrapper.ListDataClaims)
@@ -12167,6 +12302,85 @@ func (response StartBrainLearning404JSONResponse) VisitStartBrainLearningRespons
 type StartBrainLearning409JSONResponse struct{ ConflictJSONResponse }
 
 func (response StartBrainLearning409JSONResponse) VisitStartBrainLearningResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSlotRunRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *StartSlotRunJSONRequestBody
+}
+
+type StartSlotRunResponseObject interface {
+	VisitStartSlotRunResponse(w http.ResponseWriter) error
+}
+
+type StartSlotRun202JSONResponse SlotResult
+
+func (response StartSlotRun202JSONResponse) VisitStartSlotRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSlotRun400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartSlotRun400JSONResponse) VisitStartSlotRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSlotRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartSlotRun401JSONResponse) VisitStartSlotRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSlotRun404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartSlotRun404JSONResponse) VisitStartSlotRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartSlotRun409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartSlotRun409JSONResponse) VisitStartSlotRunResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
@@ -20482,6 +20696,9 @@ type StrictServerInterface interface {
 	// StartBrainLearning Train every model the family supports and every accepted outcome, or the outcome spec in the body, through the gated learn workflow
 	// (POST /datasets/{id}/brain/learn)
 	StartBrainLearning(ctx context.Context, request StartBrainLearningRequestObject) (StartBrainLearningResponseObject, error)
+	// StartSlotRun Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+	// (POST /datasets/{id}/brain/slots)
+	StartSlotRun(ctx context.Context, request StartSlotRunRequestObject) (StartSlotRunResponseObject, error)
 	// GetDataBrief Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
 	// (GET /datasets/{id}/brief)
 	GetDataBrief(ctx context.Context, request GetDataBriefRequestObject) (GetDataBriefResponseObject, error)
@@ -21477,6 +21694,39 @@ func (sh *strictHandler) StartBrainLearning(w http.ResponseWriter, r *http.Reque
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StartBrainLearningResponseObject); ok {
 		if err := validResponse.VisitStartBrainLearningResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartSlotRun operation middleware
+func (sh *strictHandler) StartSlotRun(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request StartSlotRunRequestObject
+
+	request.Id = id
+
+	var body StartSlotRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartSlotRun(ctx, request.(StartSlotRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartSlotRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartSlotRunResponseObject); ok {
+		if err := validResponse.VisitStartSlotRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

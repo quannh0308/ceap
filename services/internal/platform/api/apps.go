@@ -7,6 +7,7 @@ import (
 	"maps"
 	"net/http"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
@@ -156,7 +157,7 @@ func (s *Server) startInstall(ctx context.Context, entry *app.Entry, person stri
 }
 
 func (s *Server) deployAppRuntime(ctx context.Context, m *app.Manifest, in *store.Install) (string, error) {
-	if in.Runtime == app.RuntimeDeclarative {
+	if in.Runtime == app.RuntimeDeclarative || in.Runtime == app.RuntimeGlue {
 		return "", nil
 	}
 	if s.deps.AppDeployer == nil {
@@ -246,7 +247,7 @@ func (s *Server) removeAppEverywhere(ctx context.Context, person string, in stor
 }
 
 func (s *Server) removeAppRuntime(ctx context.Context, in store.Install) error {
-	if in.Runtime == "" || in.Runtime == app.RuntimeDeclarative || s.deps.AppDeployer == nil {
+	if in.Runtime == "" || in.Runtime == app.RuntimeDeclarative || in.Runtime == app.RuntimeGlue || s.deps.AppDeployer == nil {
 		return nil
 	}
 	if in.StackName != "" {
@@ -312,6 +313,13 @@ func convertAppSummary(m *app.Manifest, installs map[string]store.Install, disab
 	}
 	for _, n := range m.Provides.Panels {
 		p.Panels = append(p.Panels, n.Name)
+	}
+	if len(m.Provides.Stages) > 0 {
+		stages := make([]string, 0, len(m.Provides.Stages))
+		for _, st := range m.Provides.Stages {
+			stages = append(stages, strings.TrimSuffix(st.Stage+"/"+strings.Join(st.Outcomes, ",")+"/"+st.Output, "/"))
+		}
+		p.Stages = &stages
 	}
 	out := gen.AppSummary{
 		Id: m.App, Version: m.Version, Publisher: m.Publisher, Summary: m.Summary,

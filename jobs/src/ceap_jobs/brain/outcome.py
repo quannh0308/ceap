@@ -451,10 +451,13 @@ def learn(
     train: Trainer,
     load: Loader,
     draws: int,
+    table: str = "",
+    cuts: list[float] | None = None,
 ) -> dict[str, Any]:
+    """Learns one outcome from its feature table; a slot run passes its own table and the cuts."""
     started = time.time()
-    feat = spark.table(feature_table(catalog, spec)).where("in_population")
-    cuts = find_cuts(feat)
+    feat = spark.table(table or feature_table(catalog, spec)).where("in_population")
+    cuts = cuts or find_cuts(feat)
     rows = feat.withColumn("window", window_of(cuts)).cache()
     counts = count_windows(rows)
     out: dict[str, Any] = {
@@ -484,7 +487,11 @@ def learn(
     rule = build_rule(spec, rows.where(sf.col("window") == TRAIN))
     test = apply_rule(rule, rows.where(sf.col("window") == TEST))
     scored = score_rows(
-        test.select("entity_key", "label", "rule", *names), names, raw, calibrator, load
+        test.select("entity_key", "label_time", "label", "rule", *names),
+        names,
+        raw,
+        calibrator,
+        load,
     ).cache()
     judged = judge_cells(build_cells(scored), draws=draws)
     out |= {
@@ -505,6 +512,7 @@ def learn(
     out["reason"] = describe_result(judged)
     out["seconds"] = round(time.time() - started, 1)
     out["_model"] = raw
+    out["_scored"] = scored
     return out
 
 
@@ -529,6 +537,7 @@ def run_prefix(spec: Spec, run: str, mode: str) -> str:
 def save_run(
     s3: Objects, bucket: str, spec: Spec, run: str, result: dict[str, Any]
 ) -> dict[str, Any]:
+    result.pop("_scored", None)
     raw, prefix = result.pop("_model", None), run_prefix(spec, run, result["mode"])
     if raw is not None:
         s3.put_object(Bucket=bucket, Key=f"{prefix}/trees.json", Body=raw)
@@ -677,6 +686,8 @@ def run_learn(
         result["featureStep"] = out.get("features")
         result = save_run(s3, argv_args["bucket"], spec, run, result)
         out["learn"] = record(db, argv_args["state_table"], spec, result, run, stamp)
+    if step in ("slot-input", "slot-judge"):
+        out["slot"] = run_slot(argv_args, db, s3, spark, spec, run, (train, load, draws))
     if step == "score":
         from ceap_jobs.score.outcome import score_outcome
 
@@ -686,17 +697,47 @@ def run_learn(
     return out
 
 
+def run_slot(
+    argv_args: dict[str, Any],
+    db: Items,
+    s3: Objects,
+    spark: SparkSession,
+    spec: Spec,
+    run: str,
+    learner: tuple[Trainer, Loader, int],
+) -> dict[str, Any]:
+    """Writes a slot run's input, or judges its output; the card keeps the cuts between them."""
+    from ceap_jobs.slot.inputs import write_inputs
+    from ceap_jobs.slot.judge import judge_slot
+    from ceap_jobs.slot.names import read_slot, slot_sk
+
+    slot, catalog, table = (
+        read_slot(argv_args["slot"]),
+        argv_args["catalog"],
+        argv_args["state_table"],
+    )
+    if argv_args["step"] == "slot-judge":
+        return judge_slot(
+            spark, catalog, db, table, s3, argv_args["bucket"], spec, slot, run, learner
+        )
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    written = write_inputs(spark, catalog, spec, run, slot["stage"])
+    pk, sk = f"BRAIN#{spec['dataset']}", slot_sk(spec, slot["app"])
+    put_blob(db, table, pk, sk, read_blob(db, table, pk, sk) | written | {"inputAt": stamp}, stamp)
+    return written
+
+
 def parse_args(argv: list[str]) -> dict[str, Any]:
     import argparse
 
     parser = argparse.ArgumentParser(prog="ceap-outcome")
     for name in ("--step", "--spec", "--state_table"):
         parser.add_argument(name, required=True)
-    for name in ("--mode", "--run", "--catalog_id", "--warehouse", "--artifacts_bucket"):
+    for name in ("--mode", "--run", "--catalog_id", "--warehouse", "--artifacts_bucket", "--slot"):
         parser.add_argument(name, default="")
     parser.add_argument("--catalog", default="s3tablescatalog")
     args, _ = parser.parse_known_args(argv)
-    if args.step not in ("features", "learn", "all", "score"):
+    if args.step not in ("features", "learn", "all", "score", "slot-input", "slot-judge"):
         raise ValueError(f"unknown step {args.step!r}")
     return vars(args) | {"bucket": args.artifacts_bucket}
 

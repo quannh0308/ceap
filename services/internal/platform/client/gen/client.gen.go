@@ -20,6 +20,7 @@ import (
 const (
 	AppDetailRuntimeDeclarative AppDetailRuntime = "declarative"
 	AppDetailRuntimeExternal    AppDetailRuntime = "external"
+	AppDetailRuntimeGlue        AppDetailRuntime = "glue"
 	AppDetailRuntimeLambda      AppDetailRuntime = "lambda"
 )
 
@@ -29,6 +30,8 @@ func (e AppDetailRuntime) Valid() bool {
 	case AppDetailRuntimeDeclarative:
 		return true
 	case AppDetailRuntimeExternal:
+		return true
+	case AppDetailRuntimeGlue:
 		return true
 	case AppDetailRuntimeLambda:
 		return true
@@ -41,6 +44,7 @@ func (e AppDetailRuntime) Valid() bool {
 const (
 	AppInstallRuntimeDeclarative AppInstallRuntime = "declarative"
 	AppInstallRuntimeExternal    AppInstallRuntime = "external"
+	AppInstallRuntimeGlue        AppInstallRuntime = "glue"
 	AppInstallRuntimeLambda      AppInstallRuntime = "lambda"
 )
 
@@ -50,6 +54,8 @@ func (e AppInstallRuntime) Valid() bool {
 	case AppInstallRuntimeDeclarative:
 		return true
 	case AppInstallRuntimeExternal:
+		return true
+	case AppInstallRuntimeGlue:
 		return true
 	case AppInstallRuntimeLambda:
 		return true
@@ -116,6 +122,7 @@ func (e AppPermissionVectors) Valid() bool {
 const (
 	AppSummaryRuntimeDeclarative AppSummaryRuntime = "declarative"
 	AppSummaryRuntimeExternal    AppSummaryRuntime = "external"
+	AppSummaryRuntimeGlue        AppSummaryRuntime = "glue"
 	AppSummaryRuntimeLambda      AppSummaryRuntime = "lambda"
 )
 
@@ -126,6 +133,8 @@ func (e AppSummaryRuntime) Valid() bool {
 		return true
 	case AppSummaryRuntimeExternal:
 		return true
+	case AppSummaryRuntimeGlue:
+		return true
 	case AppSummaryRuntimeLambda:
 		return true
 	default:
@@ -135,16 +144,16 @@ func (e AppSummaryRuntime) Valid() bool {
 
 // Defines values for BudgetLimitKind.
 const (
-	Ai   BudgetLimitKind = "ai"
-	Glue BudgetLimitKind = "glue"
+	BudgetLimitKindAi   BudgetLimitKind = "ai"
+	BudgetLimitKindGlue BudgetLimitKind = "glue"
 )
 
 // Valid indicates whether the value is a known member of the BudgetLimitKind enum.
 func (e BudgetLimitKind) Valid() bool {
 	switch e {
-	case Ai:
+	case BudgetLimitKindAi:
 		return true
-	case Glue:
+	case BudgetLimitKindGlue:
 		return true
 	default:
 		return false
@@ -1273,6 +1282,42 @@ func (e SchemaStatus) Valid() bool {
 	}
 }
 
+// Defines values for SlotResultStage.
+const (
+	SlotResultStageFeatures SlotResultStage = "features"
+	SlotResultStageModel    SlotResultStage = "model"
+)
+
+// Valid indicates whether the value is a known member of the SlotResultStage enum.
+func (e SlotResultStage) Valid() bool {
+	switch e {
+	case SlotResultStageFeatures:
+		return true
+	case SlotResultStageModel:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for SlotRunInputStage.
+const (
+	SlotRunInputStageFeatures SlotRunInputStage = "features"
+	SlotRunInputStageModel    SlotRunInputStage = "model"
+)
+
+// Valid indicates whether the value is a known member of the SlotRunInputStage enum.
+func (e SlotRunInputStage) Valid() bool {
+	switch e {
+	case SlotRunInputStageFeatures:
+		return true
+	case SlotRunInputStageModel:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for SourceAccess.
 const (
 	SourceAccessBucketPolicy SourceAccess = "bucket-policy"
@@ -1677,10 +1722,13 @@ type AppProvides struct {
 	Connectors []string `json:"connectors"`
 
 	// Methods kind/name of each method
-	Methods   []string `json:"methods"`
-	Models    []string `json:"models"`
-	Panels    []string `json:"panels"`
-	Templates []string `json:"templates"`
+	Methods []string `json:"methods"`
+	Models  []string `json:"models"`
+	Panels  []string `json:"panels"`
+
+	// Stages stage/outcome kinds of each stage slot the app fills, such as features/column,event or model/column; a model stage adds its output, model/column/scores
+	Stages    *[]string `json:"stages,omitempty"`
+	Templates []string  `json:"templates"`
 }
 
 // AppSummary defines model for AppSummary.
@@ -3456,9 +3504,12 @@ type LearnedModel struct {
 	// RuleLabel The rule the model is judged against, in plain words
 	//
 	// Example: Days from purchase to delivery, longest wait first
-	RuleLabel *string    `json:"ruleLabel,omitempty"`
-	State     string     `json:"state"`
-	TrainedAt *time.Time `json:"trainedAt,omitempty"`
+	RuleLabel *string `json:"ruleLabel,omitempty"`
+
+	// Slots Stage apps judged on this outcome, newest app first
+	Slots     *[]SlotResult `json:"slots,omitempty"`
+	State     string        `json:"state"`
+	TrainedAt *time.Time    `json:"trainedAt,omitempty"`
 
 	// Trust Label checks, calibration and uncertainty of one model version
 	Trust   *ModelTrust `json:"trust,omitempty"`
@@ -5354,6 +5405,57 @@ type SkippedStep struct {
 	Step string `json:"step"`
 }
 
+// SlotResult One slot run of an app on an outcome, judged by CEAP on the full test window
+type SlotResult struct {
+	App string `json:"app"`
+
+	// AppReport What the app said about itself; shown beside CEAP's numbers, never used by the gate
+	AppReport   *map[string]any `json:"appReport,omitempty"`
+	Auc         *float64        `json:"auc,omitempty"`
+	Calibration *float64        `json:"calibration,omitempty"`
+
+	// Champion The app became the stage of this outcome: it passed the gate against the rule and beat the champion it was judged against
+	Champion   *bool    `json:"champion,omitempty"`
+	CostUsd    *float64 `json:"costUsd,omitempty"`
+	DefaultAuc *float64 `json:"defaultAuc,omitempty"`
+
+	// DefaultPrAuc The champion's PR-AUC on the same test rows
+	DefaultPrAuc *float64 `json:"defaultPrAuc,omitempty"`
+	EstimateUsd  *float64 `json:"estimateUsd,omitempty"`
+	GapHigh      *float64 `json:"gapHigh,omitempty"`
+
+	// GapLow Lower bound of the app's gap over the champion: PR-AUC for a rare outcome, else AUC
+	GapLow   *float64   `json:"gapLow,omitempty"`
+	JudgedAt *time.Time `json:"judgedAt,omitempty"`
+
+	// Leak The leak check of a features app, its cut times and the first difference it found
+	Leak      *map[string]any `json:"leak,omitempty"`
+	PrAuc     *float64        `json:"prAuc,omitempty"`
+	Reason    *string         `json:"reason,omitempty"`
+	Recall    *float64        `json:"recall,omitempty"`
+	RulePrAuc *float64        `json:"rulePrAuc,omitempty"`
+	Stage     SlotResultStage `json:"stage"`
+	StartedAt *time.Time      `json:"startedAt,omitempty"`
+	State     string          `json:"state"`
+	TestRows  *int64          `json:"testRows,omitempty"`
+}
+
+// SlotResultStage defines model for SlotResult.Stage.
+type SlotResultStage string
+
+// SlotRunInput defines model for SlotRunInput.
+type SlotRunInput struct {
+	App    string             `json:"app"`
+	Config *map[string]string `json:"config,omitempty"`
+
+	// Outcome The accepted outcome, such as label-paysim_full-is_fraud
+	Outcome string            `json:"outcome"`
+	Stage   SlotRunInputStage `json:"stage"`
+}
+
+// SlotRunInputStage defines model for SlotRunInput.Stage.
+type SlotRunInputStage string
+
 // Source defines model for Source.
 type Source struct {
 	Access       *SourceAccess `json:"access,omitempty"`
@@ -6108,6 +6210,9 @@ type StartDatasetActionJSONRequestBody = StartAction
 // StartBrainLearningJSONRequestBody defines body for StartBrainLearning for application/json ContentType.
 type StartBrainLearningJSONRequestBody = OutcomeSpecInput
 
+// StartSlotRunJSONRequestBody defines body for StartSlotRun for application/json ContentType.
+type StartSlotRunJSONRequestBody = SlotRunInput
+
 // PutDataBriefJSONRequestBody defines body for PutDataBrief for application/json ContentType.
 type PutDataBriefJSONRequestBody = BriefInput
 
@@ -6480,6 +6585,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /datasets/{id}/brain/learn (the `StartBrainLearning` operationId).
 	StartBrainLearning(ctx context.Context, id DatasetId, body StartBrainLearningJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartSlotRunWithBody Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datasets/{id}/brain/slots (the `StartSlotRun` operationId).
+	StartSlotRunWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartSlotRun Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datasets/{id}/brain/slots (the `StartSlotRun` operationId).
+	StartSlotRun(ctx context.Context, id DatasetId, body StartSlotRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDataBrief Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
 	//
@@ -7899,6 +8018,40 @@ func (c *Client) StartBrainLearningWithBody(ctx context.Context, id DatasetId, c
 // Corresponds with POST /datasets/{id}/brain/learn (the `StartBrainLearning` operationId).
 func (c *Client) StartBrainLearning(ctx context.Context, id DatasetId, body StartBrainLearningJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartBrainLearningRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartSlotRunWithBody Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datasets/{id}/brain/slots (the `StartSlotRun` operationId).
+func (c *Client) StartSlotRunWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartSlotRunRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartSlotRun Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datasets/{id}/brain/slots (the `StartSlotRun` operationId).
+func (c *Client) StartSlotRun(ctx context.Context, id DatasetId, body StartSlotRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartSlotRunRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11402,6 +11555,53 @@ func NewStartBrainLearningRequestWithBody(server string, id DatasetId, contentTy
 	}
 
 	operationPath := "/datasets/" + pathParam0 + "/brain/learn"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartSlotRunRequest calls the generic StartSlotRun builder with application/json body
+func NewStartSlotRunRequest(server string, id DatasetId, body StartSlotRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartSlotRunRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewStartSlotRunRequestWithBody constructs an http.Request for the StartSlotRun method, with any body, and a specified content type
+func NewStartSlotRunRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/brain/slots"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -16699,6 +16899,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /datasets/{id}/brain/learn (the `StartBrainLearning` operationId).
 	StartBrainLearningWithResponse(ctx context.Context, id DatasetId, body StartBrainLearningJSONRequestBody, reqEditors ...RequestEditorFn) (*StartBrainLearningResponse, error)
 
+	// StartSlotRunWithBodyWithResponse Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/brain/slots (the `StartSlotRun` operationId).
+	StartSlotRunWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartSlotRunResponse, error)
+
+	// StartSlotRunWithResponse Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/brain/slots (the `StartSlotRun` operationId).
+	StartSlotRunWithResponse(ctx context.Context, id DatasetId, body StartSlotRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartSlotRunResponse, error)
+
 	// GetDataBriefWithResponse Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -19108,6 +19322,75 @@ func (r StartBrainLearningResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StartBrainLearningResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartSlotRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *SlotResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartSlotRunResponse) GetJSON202() *SlotResult {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartSlotRunResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartSlotRunResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartSlotRunResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartSlotRunResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r StartSlotRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartSlotRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartSlotRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartSlotRunResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27021,6 +27304,32 @@ func (c *ClientWithResponses) StartBrainLearningWithResponse(ctx context.Context
 	return ParseStartBrainLearningResponse(rsp)
 }
 
+// StartSlotRunWithBodyWithResponse Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/brain/slots (the `StartSlotRun` operationId).
+func (c *ClientWithResponses) StartSlotRunWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartSlotRunResponse, error) {
+	rsp, err := c.StartSlotRunWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartSlotRunResponse(rsp)
+}
+
+// StartSlotRunWithResponse Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/brain/slots (the `StartSlotRun` operationId).
+func (c *ClientWithResponses) StartSlotRunWithResponse(ctx context.Context, id DatasetId, body StartSlotRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartSlotRunResponse, error) {
+	rsp, err := c.StartSlotRun(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartSlotRunResponse(rsp)
+}
+
 // GetDataBriefWithResponse Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
 //
 // Returns a wrapper object for the known response body format(s).
@@ -30046,6 +30355,60 @@ func ParseStartBrainLearningResponse(rsp *http.Response) (*StartBrainLearningRes
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartSlotRunResponse parses an HTTP response from a StartSlotRunWithResponse call
+func ParseStartSlotRunResponse(rsp *http.Response) (*StartSlotRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartSlotRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest SlotResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
 		var dest BadRequest

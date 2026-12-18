@@ -1667,6 +1667,35 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /datasets/{id}/brain/slots:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: startSlotRun
+      x-ceap-right: build
+      x-ceap-object: dataset:path.id
+      summary: Run an installed stage app in place of the features or model stage of one accepted outcome, under the slot role, and judge it against the rule baseline and the champion
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/SlotRunInput"
+      responses:
+        "202":
+          description: The slot run started; its card reads running until the judge writes it
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SlotResult"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /datasets/{id}/brief:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -3792,6 +3821,10 @@ components:
         connectors: { type: array, items: { type: string } }
         models: { type: array, items: { type: string } }
         panels: { type: array, items: { type: string } }
+        stages:
+          type: array
+          items: { type: string }
+          description: "stage/outcome kinds of each stage slot the app fills, such as features/column,event or model/column; a model stage adds its output, model/column/scores"
     AppSummary:
       type: object
       required: [id, version, publisher, summary, runtime, provides]
@@ -3800,7 +3833,7 @@ components:
         version: { type: string, example: 1.0.0 }
         publisher: { type: string }
         summary: { type: string }
-        runtime: { type: string, enum: [declarative, lambda, external] }
+        runtime: { type: string, enum: [declarative, lambda, external, glue] }
         provides:
           $ref: "#/components/schemas/AppProvides"
         installedByDefault:
@@ -3919,7 +3952,7 @@ components:
         registryVersion: { type: integer }
         installedBy: { type: string }
         installedAt: { type: string, format: date-time }
-        runtime: { type: string, enum: [declarative, lambda, external] }
+        runtime: { type: string, enum: [declarative, lambda, external, glue] }
         config:
           type: object
           description: The app's plain config values
@@ -7536,6 +7569,54 @@ components:
           items: { type: string }
         card:
           $ref: "#/components/schemas/OutcomeCard"
+        slots:
+          type: array
+          description: Stage apps judged on this outcome, newest app first
+          items:
+            $ref: "#/components/schemas/SlotResult"
+    SlotRunInput:
+      type: object
+      required: [outcome, app, stage]
+      properties:
+        outcome: { type: string, pattern: "^[a-z0-9-]{1,80}$", description: "The accepted outcome, such as label-paysim_full-is_fraud" }
+        app: { type: string, pattern: "^[a-z][a-z0-9-]{2,39}$" }
+        stage: { type: string, enum: [features, model] }
+        config:
+          type: object
+          maxProperties: 10
+          additionalProperties: { type: string, maxLength: 8000 }
+    SlotResult:
+      type: object
+      description: One slot run of an app on an outcome, judged by CEAP on the full test window
+      required: [app, stage, state]
+      properties:
+        app: { type: string }
+        stage: { type: string, enum: [features, model] }
+        state: { type: string, pattern: "^(running|passed|failed|refused|error|leaked)$" }
+        reason: { type: string }
+        champion: { type: boolean, description: "The app became the stage of this outcome: it passed the gate against the rule and beat the champion it was judged against" }
+        prAuc: { type: number, format: double }
+        recall: { type: number, format: double }
+        auc: { type: number, format: double }
+        calibration: { type: number, format: double }
+        rulePrAuc: { type: number, format: double }
+        defaultPrAuc: { type: number, format: double, description: "The champion's PR-AUC on the same test rows" }
+        defaultAuc: { type: number, format: double }
+        gapLow: { type: number, format: double, description: "Lower bound of the app's gap over the champion: PR-AUC for a rare outcome, else AUC" }
+        gapHigh: { type: number, format: double }
+        appReport:
+          type: object
+          additionalProperties: true
+          description: What the app said about itself; shown beside CEAP's numbers, never used by the gate
+        leak:
+          type: object
+          additionalProperties: true
+          description: The leak check of a features app, its cut times and the first difference it found
+        testRows: { type: integer, format: int64 }
+        estimateUsd: { type: number, format: double }
+        costUsd: { type: number, format: double }
+        startedAt: { type: string, format: date-time }
+        judgedAt: { type: string, format: date-time }
     OutcomeSpecInput:
       type: object
       description: An outcome to learn by name, with its label condition, population and leakage; CEAP checks it before any spend
