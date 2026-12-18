@@ -49,6 +49,7 @@ type Question struct {
 	Value         float64           `json:"value"`
 	Confidence    float64           `json:"confidence"`
 	Actionability float64           `json:"actionability"`
+	Lever         string            `json:"lever,omitempty"`
 	Why           [3]string         `json:"why"`
 	Score         float64           `json:"score"`
 	Rank          int               `json:"rank"`

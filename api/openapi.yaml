@@ -7022,6 +7022,102 @@ components:
         dataset: { type: string }
         version: { type: integer, description: The dataset version an import loads; its copy starts from the import estimate }
         rows: { type: integer, format: int64 }
+    BusinessAction:
+      type: object
+      description: One thing the owner can do, made from the ranked answers of one lever under one goal
+      required: [id, goal, rank, lever, kind, title, where, effect, who, next, questionId, evidence, saw, score]
+      properties:
+        id: { type: string }
+        goal: { type: string, description: The goal the action serves; a brief goal or the role's goal }
+        rank: { type: integer }
+        lever: { type: string }
+        kind: { type: string, description: "One of: guidance, route, ask, review, plan" }
+        title: { type: string }
+        where: { type: string, description: The hours, places or rows the action is for }
+        effect: { type: string, description: "The expected effect with its strength, or \"Effect unknown, needs a test.\"" }
+        strength: { type: string, description: "observed, estimated_from_change or proven_by_test; empty when the effect is unknown" }
+        who: { type: string }
+        next: { type: string, description: The next rung that would measure the effect }
+        questionId: { type: string }
+        evidence: { type: array, items: { type: string }, description: The ids of the other questions of the same lever }
+        saw: { type: array, items: { type: string }, description: The answers the action rests on }
+        score: { type: number, format: double }
+        ask: { $ref: "#/components/schemas/AskCheck" }
+        guidance: { $ref: "#/components/schemas/GuidancePlan" }
+    AskCheck:
+      type: object
+      required: [mode, text, possible, notPossible]
+      properties:
+        mode: { type: string, description: "ask: a person key and a contact column; route: a key alone; none: no person key" }
+        personKey: { type: string }
+        contact: { type: string }
+        text: { type: string }
+        possible: { type: array, items: { type: string } }
+        notPossible: { type: array, items: { type: string } }
+    GuidancePlan:
+      type: object
+      required: [kind, executor, goal, metric, message, schedule, hours, share, seed, from, to, pairs, power, newData, sql, numbers, text]
+      properties:
+        kind: { type: string, example: guidance }
+        executor: { type: string, example: route }
+        goal: { type: string }
+        metric: { type: string }
+        message: { type: string, description: What the owner's system shows; CEAP sends no rider message }
+        schedule: { type: string }
+        hours: { type: string }
+        share: { type: number, format: double, description: The treated share of each pair }
+        seed: { type: string, description: The seed of the coin that holds out one zone of each pair }
+        from: { type: string, description: First day of the weeks the pairs are matched on }
+        to: { type: string }
+        pairs: { type: array, items: { $ref: "#/components/schemas/GuidancePair" } }
+        power: { $ref: "#/components/schemas/GuidancePower" }
+        conflict: { type: string, description: The warning when the goal makes guidance a bad idea }
+        replay: { $ref: "#/components/schemas/GuidanceRead" }
+        newData: { type: string }
+        sql: { type: string }
+        numbers: { type: object, additionalProperties: { type: number, format: double } }
+        text: { type: string }
+        refused: { type: string, description: Why CEAP refuses the test, from the power check }
+    GuidancePair:
+      type: object
+      required: [treated, held, rides, heldRides, speed, heldSpeed]
+      properties:
+        treated: { type: string }
+        held: { type: string }
+        rides: { type: number, format: double, description: Mean weekday daytime rides per weekday in the matching weeks }
+        heldRides: { type: number, format: double }
+        speed: { type: number, format: double }
+        heldSpeed: { type: number, format: double }
+    GuidancePower:
+      type: object
+      required: [weeks, pairs, sdPct, mdePct, targetPct, duration, needWeeks, passed, text]
+      properties:
+        weeks: { type: integer }
+        pairs: { type: integer }
+        sdPct: { type: number, format: double }
+        mdePct: { type: number, format: double, description: The smallest effect the test can see in its duration at 80% power and 5% two-sided }
+        targetPct: { type: number, format: double }
+        duration: { type: integer }
+        needWeeks: { type: integer, description: The weeks the test needs to see its target; 0 when even 52 weeks are not enough }
+        passed: { type: boolean }
+        text: { type: string }
+    GuidanceRead:
+      type: object
+      required: [label, strength, from, to, weeks, pairs, effectPct, lowPct, highPct, perPair, halfHigh, stopped, text]
+      properties:
+        label: { type: string, description: "\"replay, not a test\" for a past window; never proven by test" }
+        strength: { type: string }
+        from: { type: string }
+        to: { type: string }
+        weeks: { type: integer }
+        pairs: { type: integer }
+        effectPct: { type: number, format: double, description: Mean per-pair difference, in percentage points }
+        lowPct: { type: number, format: double }
+        highPct: { type: number, format: double }
+        perPair: { type: array, items: { type: number, format: double } }
+        halfHigh: { type: number, format: double, description: The 95% upper bound at the half-way read }
+        stopped: { type: boolean }
+        text: { type: string }
     NeedCheck:
       type: object
       required: [source, needed, reason]
@@ -7871,6 +7967,12 @@ components:
         proposals:
           type: array
           items: { $ref: "#/components/schemas/GoalProposal" }
+        business:
+          type: array
+          description: Business actions made from the ranked answers, each under its goal, shown above data requests and status columns
+          items: { $ref: "#/components/schemas/BusinessAction" }
+        businessReason: { type: string, description: Why there are no business actions yet }
+        ask: { $ref: "#/components/schemas/AskCheck" }
     GoalDecisionInput:
       type: object
       required: [decision]

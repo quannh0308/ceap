@@ -59,44 +59,52 @@ func askedKey(p cube.Plan, role string) (pk, sk string) {
 // A stored run of the same cube, role, goals and engine format is read back.
 func (s *Server) familyQuestions(ctx context.Context, f home.Family) (gen.FamilyQuestions, error) {
 	out := gen.FamilyQuestions{Id: f.ID, Status: "none", Roles: []gen.OwnerRole{}, Goals: []string{}, Asked: []gen.AskedQuestion{}, Cannot: []string{}}
+	qs, _, reason, err := s.familyAsked(ctx, f)
+	if err != nil || reason != "" {
+		if reason != "" {
+			out.Reason = &reason
+		}
+		return out, err
+	}
+	return convertAsked(out, qs), nil
+}
+
+// familyAsked is the family's engine run and the plan of its story member, or the reason there is none yet.
+func (s *Server) familyAsked(ctx context.Context, f home.Family) (cube.Questions, cube.Plan, string, error) {
 	story, built, err := s.familyStory(ctx, f)
 	if err != nil {
-		return out, err
+		return cube.Questions{}, cube.Plan{}, "", err
 	}
 	if built == nil {
 		reason := "the data story is not built yet, and the questions read the same cube"
 		if story.Reason != nil {
 			reason += ": " + *story.Reason
 		}
-		out.Reason = &reason
-		return out, nil
+		return cube.Questions{}, cube.Plan{}, reason, nil
 	}
 	p, _, err := s.storyMember(ctx, f)
 	if err != nil {
-		return out, err
+		return cube.Questions{}, cube.Plan{}, "", err
 	}
 	st, _, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
 	if err != nil {
-		return out, err
+		return cube.Questions{}, cube.Plan{}, "", err
 	}
 	picked, err := s.readRole(ctx, f.ID)
 	if err != nil {
-		return out, err
+		return cube.Questions{}, cube.Plan{}, "", err
 	}
 	goals, err := s.briefGoals(ctx, f.ID)
 	if err != nil {
-		return out, err
+		return cube.Questions{}, cube.Plan{}, "", err
 	}
 	role, _ := cube.PickRole(p.Shape, picked)
 	enriched, models, err := s.askInputs(ctx, f)
 	if err != nil {
-		return out, err
+		return cube.Questions{}, cube.Plan{}, "", err
 	}
 	qs, err := s.askedOnce(ctx, f, p, st, picked, role.ID, goals, enriched, models)
-	if err != nil {
-		return out, err
-	}
-	return convertAsked(out, qs), nil
+	return qs, p, "", err
 }
 
 // askInputs are what a run reads besides the cube: the family's outside sources and its passing models.

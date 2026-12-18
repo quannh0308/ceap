@@ -4328,6 +4328,138 @@ export interface components {
             /** Format: int64 */
             rows?: number;
         };
+        /** @description One thing the owner can do, made from the ranked answers of one lever under one goal */
+        BusinessAction: {
+            id: string;
+            /** @description The goal the action serves; a brief goal or the role's goal */
+            goal: string;
+            rank: number;
+            lever: string;
+            /** @description One of: guidance, route, ask, review, plan */
+            kind: string;
+            title: string;
+            /** @description The hours */
+            where: string;
+            /** @description The expected effect with its strength, or "Effect unknown, needs a test." */
+            effect: string;
+            /** @description observed, estimated_from_change or proven_by_test; empty when the effect is unknown */
+            strength?: string;
+            who: string;
+            /** @description The next rung that would measure the effect */
+            next: string;
+            questionId: string;
+            /** @description The ids of the other questions of the same lever */
+            evidence: string[];
+            /** @description The answers the action rests on */
+            saw: string[];
+            /** Format: double */
+            score: number;
+            ask?: components["schemas"]["AskCheck"];
+            guidance?: components["schemas"]["GuidancePlan"];
+        };
+        AskCheck: {
+            /** @description ask: a person key and a contact column; route: a key alone; none: no person key */
+            mode: string;
+            personKey?: string;
+            contact?: string;
+            text: string;
+            possible: string[];
+            notPossible: string[];
+        };
+        GuidancePlan: {
+            /** @example guidance */
+            kind: string;
+            /** @example route */
+            executor: string;
+            goal: string;
+            metric: string;
+            /** @description What the owner's system shows; CEAP sends no rider message */
+            message: string;
+            schedule: string;
+            hours: string;
+            /**
+             * Format: double
+             * @description The treated share of each pair
+             */
+            share: number;
+            /** @description The seed of the coin that holds out one zone of each pair */
+            seed: string;
+            /** @description First day of the weeks the pairs are matched on */
+            from: string;
+            to: string;
+            pairs: components["schemas"]["GuidancePair"][];
+            power: components["schemas"]["GuidancePower"];
+            /** @description The warning when the goal makes guidance a bad idea */
+            conflict?: string;
+            replay?: components["schemas"]["GuidanceRead"];
+            newData: string;
+            sql: string;
+            numbers: {
+                [key: string]: number;
+            };
+            text: string;
+            /** @description Why CEAP refuses the test */
+            refused?: string;
+        };
+        GuidancePair: {
+            treated: string;
+            held: string;
+            /**
+             * Format: double
+             * @description Mean weekday daytime rides per weekday in the matching weeks
+             */
+            rides: number;
+            /** Format: double */
+            heldRides: number;
+            /** Format: double */
+            speed: number;
+            /** Format: double */
+            heldSpeed: number;
+        };
+        GuidancePower: {
+            weeks: number;
+            pairs: number;
+            /** Format: double */
+            sdPct: number;
+            /**
+             * Format: double
+             * @description The smallest effect the test can see in its duration at 80% power and 5% two-sided
+             */
+            mdePct: number;
+            /** Format: double */
+            targetPct: number;
+            duration: number;
+            /** @description The weeks the test needs to see its target; 0 when even 52 weeks are not enough */
+            needWeeks: number;
+            passed: boolean;
+            text: string;
+        };
+        GuidanceRead: {
+            /** @description "replay, not a test" for a past window; never proven by test */
+            label: string;
+            strength: string;
+            from: string;
+            to: string;
+            weeks: number;
+            pairs: number;
+            /**
+             * Format: double
+             * @description Mean per-pair difference
+             */
+            effectPct: number;
+            /** Format: double */
+            lowPct: number;
+            /** Format: double */
+            highPct: number;
+            perPair: number[];
+            /**
+             * Format: double
+             * @description The 95% upper bound at the half-way read
+             */
+            halfHigh: number;
+            stopped: boolean;
+            text: string;
+        };
         NeedCheck: {
             source: string;
             needed: boolean;
@@ -5049,6 +5181,11 @@ export interface components {
             state: string;
             reason?: string;
             proposals: components["schemas"]["GoalProposal"][];
+            /** @description Business actions made from the ranked answers, each under its goal, shown above data requests and status columns */
+            business?: components["schemas"]["BusinessAction"][];
+            /** @description Why there are no business actions yet */
+            businessReason?: string;
+            ask?: components["schemas"]["AskCheck"];
         };
         GoalDecisionInput: {
             decision: string;

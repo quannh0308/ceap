@@ -106,3 +106,13 @@ func TestFraudHoldoutOfPaymentKeysStaysWithinOnePointOfFivePercent(t *testing.T)
 		}
 	})
 }
+
+func TestAGapThatNamesItsPairArmKeepsIt(t *testing.T) {
+	gaps := []Gap{{GapID: "a", Subject: "161", Field: FieldPairTreated}, {GapID: "b", Subject: "237", Field: FieldPairHeld}}
+	for _, share := range []float64{0.01, 0.5} {
+		treated, holdout := SplitArms("guidance-nyc", share, gaps)
+		if len(treated) != 1 || treated[0].Subject != "161" || len(holdout) != 1 || holdout[0].Subject != "237" {
+			t.Fatalf("share %.2f: treated %+v holdout %+v", share, treated, holdout)
+		}
+	}
+}

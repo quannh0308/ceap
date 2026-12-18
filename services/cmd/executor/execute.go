@@ -101,7 +101,7 @@ func executeKind(ctx context.Context, deps executeDeps, in executeInput) (any, e
 		return executeHolds(ctx, deps, in)
 	case fix.Kind:
 		return executeFixes(ctx, deps, in)
-	case route.Kind:
+	case route.Kind, guidanceKind:
 		return executeRoutes(ctx, deps, in)
 	case handoff.Kind:
 		return executeHandOffs(ctx, deps, in)

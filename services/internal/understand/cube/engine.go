@@ -191,6 +191,7 @@ func score(all []found, role Role, shape string, goals []string, perQuery float6
 		q.Confidence = round(base*s, 3)
 		q.Why[1] = fmt.Sprintf("confidence %.2f: %s, scaled %.2f for %s rows", q.Confidence, rung, s, count(f.support))
 		q.Actionability, q.Why[2] = role.can(shape, f.lever)
+		q.Lever = f.lever
 		q.Why[2] = fmt.Sprintf("actionability %.1f: %s", q.Actionability, q.Why[2])
 		q.Score = round(q.Value*q.Confidence*q.Actionability, 4)
 		q.CostUSD = round(perQuery*float64(max(len(f.a.SQL), 1)), 5)

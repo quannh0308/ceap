@@ -25,7 +25,7 @@ var (
 	datasetPattern  = regexp.MustCompile(dataset.IDRule)
 )
 
-var kindsWithExecutor = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route", "hand_off"}
+var kindsWithExecutor = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route", "hand_off", "guidance"}
 
 func HasExecutor(kind string) bool { return slices.Contains(kindsWithExecutor, kind) }
 
@@ -51,6 +51,7 @@ func ValidateRules(b Bundle) ([]Problem, []Warning) {
 	checkActions(&r, s.Actions)
 	checkArbitration(&r, s.Arbitration)
 	checkSpendCap(&r, s)
+	checkGuidanceHoldout(&r, s)
 	checkSchedule(&r, s)
 	checkExclude(&r, s.Eligibility.Exclude)
 	checkJoins(&r, s)
@@ -144,6 +145,8 @@ func checkAction(r *report, path string, a Action) {
 		checkFix(r, path, a)
 	case "route":
 		checkRoute(r, path, a)
+	case "guidance":
+		checkGuidance(r, path, a)
 	case "hand_off":
 		checkHandOff(r, path, a)
 	case "ask":
@@ -163,6 +166,13 @@ func checkEnrich(r *report, path string, a Action) {
 	checkShare(r, path+".min_confidence", a.MinConfidence)
 	if a.TopK != nil && (*a.TopK < 1 || *a.TopK > MaxTopK) {
 		r.addProblem(path+".top_k", "must be from 1 to %d", MaxTopK)
+	}
+}
+
+// checkGuidanceHoldout holds a guidance program to its matched pairs: one zone of each pair is held out, a 50% share.
+func checkGuidanceHoldout(r *report, s Spec) {
+	if slices.ContainsFunc(s.Actions, func(a Action) bool { return a.Kind == "guidance" }) && s.Holdout != MaxHoldout {
+		r.addProblem("holdout", "must be 0.5 for a guidance program: one zone of each matched pair is held out")
 	}
 }
 
@@ -212,6 +222,17 @@ func checkRoute(r *report, path string, a Action) {
 	}
 	if a.Tool == "" {
 		r.addProblem(path+".tool", "is required when mode is mcp")
+	}
+}
+
+// checkGuidance checks a guidance action: it publishes its zone and hour list through a route, so it needs a route
+// mode, and it names the zones and hours it targets.
+func checkGuidance(r *report, path string, a Action) {
+	checkRoute(r, path, a)
+	for _, k := range []string{"zones", "hours"} {
+		if strings.TrimSpace(a.Arguments[k]) == "" {
+			r.addProblem(path+".arguments."+k, "is required for a guidance action")
+		}
 	}
 }
 

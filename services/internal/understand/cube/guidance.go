@@ -432,7 +432,7 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 	}
 	touching := touchSet(e.Pairs)
 	gd := &Guidance{Kind: "guidance", Executor: "route", Goal: goal, Metric: "rides per weekday hour, " + guidanceHours, Hours: "weekdays " + guidanceHours,
-		Message: "Busy here now: riders are waiting in these zones.", Schedule: "every hour on weekdays, " + guidanceHours, Share: GuidanceShare,
+		Message: "Busy here now: riders are waiting in these zones.", Schedule: "once a day at 06:00 UTC, with the zone list for weekdays " + guidanceHours, Share: GuidanceShare,
 		Seed: fmt.Sprintf("%s/%d", g.p.Dataset, g.p.Version), SQL: sqlText, Numbers: newNumbers(), Conflict: goalConflict(goal)}
 	live := w.weeks[len(w.weeks)-PairWeeks:]
 	gd.From, gd.To = live[0], addDays(live[len(live)-1], 6)

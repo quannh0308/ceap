@@ -16,6 +16,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/brief"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
@@ -184,7 +185,45 @@ func (s *Server) buildProposals(ctx context.Context, id string) (gen.DataProposa
 	for i := range proposals {
 		out.Proposals = append(out.Proposals, convertGoalProposal(&proposals[i]))
 	}
+	if err := s.addBusiness(ctx, x.Family, &out); err != nil {
+		return gen.DataProposals{}, nil, err
+	}
 	return out, proposals, nil
+}
+
+// addBusiness puts on the proposals the business actions the family's ranked answers make, with the ask check. A run
+// that cannot be read leaves the reason, never the proposals.
+func (s *Server) addBusiness(ctx context.Context, f home.Family, out *gen.DataProposals) error {
+	out.Business = &[]gen.BusinessAction{}
+	if s.deps.Home.Blobs == nil {
+		return nil
+	}
+	qs, p, reason, err := s.familyAsked(ctx, f)
+	if err != nil {
+		slog.WarnContext(ctx, "read the questions for business actions failed", "family", f.ID, "error", err)
+		reason = "the questions could not be read: " + err.Error()
+	}
+	if reason != "" {
+		out.BusinessReason = &reason
+		return nil
+	}
+	ask := cube.CheckAsk(f.Table(p.Dataset), p.Shape)
+	return convertJSON(struct {
+		Business []cube.BusinessAction `json:"business"`
+		Ask      cube.AskCheck         `json:"ask"`
+	}{cube.BusinessActions(qs, ask), ask}, out)
+}
+
+// convertJSON copies a value into its generated API type through their shared JSON names.
+func convertJSON(from, to any) error {
+	body, err := json.Marshal(from)
+	if err != nil {
+		return fmt.Errorf("encode %T: %w", from, err)
+	}
+	if err := json.Unmarshal(body, to); err != nil {
+		return fmt.Errorf("decode %T: %w", to, err)
+	}
+	return nil
 }
 
 func (s *Server) readRecords(ctx context.Context, id string, goals []brief.Goal, into map[string]brief.Record) error {

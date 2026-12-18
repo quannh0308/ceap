@@ -24,6 +24,7 @@ const (
 	kindHold         = "hold"
 	kindFix          = "fix"
 	kindRoute        = "route"
+	kindGuidance     = "guidance"
 	kindHandOff      = "hand_off"
 	kindEnrich       = "enrich"
 	valueOfSuccess   = 1.0
@@ -69,7 +70,7 @@ func (c Connected) CheckEnabled(a program.Action) (ok bool, reason string) {
 	switch {
 	case !program.HasExecutor(a.Kind):
 		return false, NoteNoExecutor
-	case a.Kind == kindAutoFill, a.Kind == kindHold, a.Kind == kindFix, a.Kind == kindRoute, a.Kind == kindHandOff, a.Kind == kindEnrich, a.Kind == kindAsk && c.AskChannels[a.Channel]:
+	case a.Kind == kindAutoFill, a.Kind == kindHold, a.Kind == kindFix, a.Kind == kindRoute, a.Kind == kindGuidance, a.Kind == kindHandOff, a.Kind == kindEnrich, a.Kind == kindAsk && c.AskChannels[a.Channel]:
 		return true, ""
 	}
 	return false, ReasonNoChannel
@@ -225,7 +226,7 @@ func buildProposal(g Gap, c Choice, estimates []map[string]Estimate) Proposal {
 		}
 		return p
 	}
-	if c.Chosen.Kind == kindRoute || c.Chosen.Kind == kindHandOff {
+	if c.Chosen.Kind == kindRoute || c.Chosen.Kind == kindGuidance || c.Chosen.Kind == kindHandOff {
 		p.Value = g.Detail
 	}
 	if estimates[c.Index] != nil {

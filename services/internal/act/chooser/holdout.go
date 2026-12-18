@@ -23,9 +23,20 @@ func AssignArm(programID, subject string, share float64) Arm {
 	return ArmTreated
 }
 
+// FieldPairTreated and FieldPairHeld are gap rows that name their arm, such as the two zones of a guidance program's
+// matched pair: they keep that arm, so the pairs stay fixed for the whole test.
+const (
+	FieldPairTreated = "pair_treated"
+	FieldPairHeld    = "pair_held"
+)
+
 func SplitArms(programID string, share float64, gaps []Gap) (treated, holdout []Gap) {
 	for _, g := range gaps {
-		if AssignArm(programID, g.Subject, share) == ArmHoldout {
+		if g.Field == FieldPairTreated {
+			treated = append(treated, g)
+			continue
+		}
+		if g.Field == FieldPairHeld || AssignArm(programID, g.Subject, share) == ArmHoldout {
 			holdout = append(holdout, g)
 			continue
 		}

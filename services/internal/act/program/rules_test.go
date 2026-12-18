@@ -58,7 +58,7 @@ func listRuleCases() []ruleCase {
 		{"choose", func(s *Spec) { s.Choose = "random" }, Problem{"choose", "must be one of best_value_minus_cost"}},
 		{"no actions", func(s *Spec) { s.Actions = nil }, Problem{"actions", "must list at least one action"}},
 		{"duplicate action", func(s *Spec) { s.Actions = append(s.Actions, s.Actions[1]) }, Problem{"actions", "actions[2] repeats the kind and method of actions[1]"}},
-		{"kind", func(s *Spec) { s.Actions[0].Kind = "email" }, Problem{"actions[0].kind", "must be one of ask, auto_fill, enrich, fix, hold, route, hand_off"}},
+		{"kind", func(s *Spec) { s.Actions[0].Kind = "email" }, Problem{"actions[0].kind", "must be one of ask, auto_fill, enrich, fix, hold, route, hand_off, guidance"}},
 		{"method", func(s *Spec) { s.Actions[0].Method = "" }, Problem{"actions[0].method", "must be one of lookup_same_key"}},
 		{"confidence low", func(s *Spec) { s.Actions[0].MinConfidence = &low }, Problem{"actions[0].min_confidence", "must be between 0 and 1"}},
 		{"confidence high", func(s *Spec) { s.Actions[0].MinConfidence = &high }, Problem{"actions[0].min_confidence", "must be between 0 and 1"}},

@@ -29,6 +29,7 @@ const (
 	sharedBudgetPrefix = "BUDGET#shared#person:"
 	KindFix            = "fix"
 	KindRoute          = "route"
+	KindGuidance       = "guidance"
 	KindHandOff        = "hand_off"
 	keyRerunsRunning   = "job_reruns_concurrent"
 	keyRerunsPerDay    = "job_reruns_per_day"
@@ -140,7 +141,7 @@ func budgetKeys(p *Pending) []BudgetKey {
 		return []BudgetKey{holdKey(p.Spec)}
 	case KindFix:
 		return RerunKeys(p.Spec)
-	case KindRoute, KindHandOff:
+	case KindRoute, KindHandOff, KindGuidance:
 		return nil
 	}
 	keys := append([]BudgetKey{}, p.Shares...)
@@ -201,7 +202,7 @@ func markDropped(out []Decision, sent []Pending, actionID string) {
 }
 
 func admitAsk(ctx context.Context, s BudgetStore, day string, a Pending, sent []Pending) (Decision, *Pending, error) {
-	if a.Action.PersonKey == "" && a.Action.Kind != KindHold && a.Action.Kind != KindFix && a.Action.Kind != KindRoute && a.Action.Kind != KindHandOff {
+	if a.Action.PersonKey == "" && a.Action.Kind != KindHold && a.Action.Kind != KindFix && a.Action.Kind != KindRoute && a.Action.Kind != KindHandOff && a.Action.Kind != KindGuidance {
 		return Decision{}, nil, fmt.Errorf("arbitrate action %s: %w", a.Action.ActionID, errNoPersonKey)
 	}
 	if a.Quiet && personChannels[a.Action.Channel] {

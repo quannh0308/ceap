@@ -1,7 +1,7 @@
 package program
 
 var (
-	ActionKinds     = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route", "hand_off"}
+	ActionKinds     = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route", "hand_off", "guidance"}
 	AutoFillMethods = []string{"lookup_same_key"}
 	AskChannels     = []string{"email", "sms", "push", "webhook"}
 	BudgetKeys      = []string{

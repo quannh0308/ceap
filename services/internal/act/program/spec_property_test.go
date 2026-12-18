@@ -34,6 +34,8 @@ func drawAction(t *rapid.T, kind string) Action {
 		a.OnError = rapid.SampledFrom(HoldErrors).Draw(t, "onError")
 	case "fix", "route":
 		drawRerunFields(t, &a)
+	case "guidance":
+		a.Mode, a.Arguments = "webhook", map[string]string{"zones": "161,237", "hours": "weekdays 7:00 to 18:59"}
 	case "enrich":
 		a.Method = "app:rag-enrich/grounded"
 	case "hand_off":
@@ -82,6 +84,9 @@ func drawValidSpec(t *rapid.T) Spec {
 		Arbitration: Arbitration{Priority: rapid.IntRange(0, 100).Draw(t, "priority"), Budget: budget},
 		Holdout:     rapid.Float64Range(0.01, 0.5).Draw(t, "holdout"),
 		Success:     rapid.SampledFrom(SuccessMetrics).Draw(t, "success"),
+	}
+	if slices.Contains(kinds, "guidance") {
+		s.Holdout = MaxHoldout
 	}
 	if s.Success == MetricOutcomeQuery {
 		s.Outcome = &Outcome{SQL: "SELECT subject, true AS succeeded FROM {{dataset}}", WindowDays: rapid.IntRange(0, 90).Draw(t, "window")}

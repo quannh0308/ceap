@@ -1817,6 +1817,18 @@ type AskChannelsRequest struct {
 	Webhook *AskChannelRequest `json:"webhook,omitempty"`
 }
 
+// AskCheck defines model for AskCheck.
+type AskCheck struct {
+	Contact *string `json:"contact,omitempty"`
+
+	// Mode ask: a person key and a contact column; route: a key alone; none: no person key
+	Mode        string   `json:"mode"`
+	NotPossible []string `json:"notPossible"`
+	PersonKey   *string  `json:"personKey,omitempty"`
+	Possible    []string `json:"possible"`
+	Text        string   `json:"text"`
+}
+
 // AskConfig defines model for AskConfig.
 type AskConfig struct {
 	Approvers []string              `json:"approvers"`
@@ -2015,6 +2027,43 @@ type BudgetUse struct {
 	DaysNeeded int     `json:"daysNeeded"`
 	Key        string  `json:"key"`
 	Proposed   int     `json:"proposed"`
+}
+
+// BusinessAction One thing the owner can do, made from the ranked answers of one lever under one goal
+type BusinessAction struct {
+	Ask *AskCheck `json:"ask,omitempty"`
+
+	// Effect The expected effect with its strength, or "Effect unknown, needs a test."
+	Effect string `json:"effect"`
+
+	// Evidence The ids of the other questions of the same lever
+	Evidence []string `json:"evidence"`
+
+	// Goal The goal the action serves; a brief goal or the role's goal
+	Goal     string        `json:"goal"`
+	Guidance *GuidancePlan `json:"guidance,omitempty"`
+	Id       string        `json:"id"`
+
+	// Kind One of: guidance, route, ask, review, plan
+	Kind  string `json:"kind"`
+	Lever string `json:"lever"`
+
+	// Next The next rung that would measure the effect
+	Next       string `json:"next"`
+	QuestionId string `json:"questionId"`
+	Rank       int    `json:"rank"`
+
+	// Saw The answers the action rests on
+	Saw   []string `json:"saw"`
+	Score float64  `json:"score"`
+
+	// Strength observed, estimated_from_change or proven_by_test; empty when the effect is unknown
+	Strength *string `json:"strength,omitempty"`
+	Title    string  `json:"title"`
+
+	// Where The hours
+	Where string `json:"where"`
+	Who   string `json:"who"`
 }
 
 // Candidate defines model for Candidate.
@@ -2491,11 +2540,18 @@ type DataOwnerInputChannel string
 
 // DataProposals defines model for DataProposals.
 type DataProposals struct {
-	Id        string         `json:"id"`
-	Mode      string         `json:"mode"`
-	Proposals []GoalProposal `json:"proposals"`
-	Reason    *string        `json:"reason,omitempty"`
-	State     string         `json:"state"`
+	Ask *AskCheck `json:"ask,omitempty"`
+
+	// Business Business actions made from the ranked answers, each under its goal, shown above data requests and status columns
+	Business *[]BusinessAction `json:"business,omitempty"`
+
+	// BusinessReason Why there are no business actions yet
+	BusinessReason *string        `json:"businessReason,omitempty"`
+	Id             string         `json:"id"`
+	Mode           string         `json:"mode"`
+	Proposals      []GoalProposal `json:"proposals"`
+	Reason         *string        `json:"reason,omitempty"`
+	State          string         `json:"state"`
 }
 
 // DataQuestion defines model for DataQuestion.
@@ -3442,6 +3498,96 @@ type GroupLink struct {
 
 // GroupLinkSource defines model for GroupLink.Source.
 type GroupLinkSource string
+
+// GuidancePair defines model for GuidancePair.
+type GuidancePair struct {
+	Held      string  `json:"held"`
+	HeldRides float64 `json:"heldRides"`
+	HeldSpeed float64 `json:"heldSpeed"`
+
+	// Rides Mean weekday daytime rides per weekday in the matching weeks
+	Rides   float64 `json:"rides"`
+	Speed   float64 `json:"speed"`
+	Treated string  `json:"treated"`
+}
+
+// GuidancePlan defines model for GuidancePlan.
+type GuidancePlan struct {
+	// Conflict The warning when the goal makes guidance a bad idea
+	Conflict *string `json:"conflict,omitempty"`
+
+	// Executor Example: route
+	Executor string `json:"executor"`
+
+	// From First day of the weeks the pairs are matched on
+	From  string `json:"from"`
+	Goal  string `json:"goal"`
+	Hours string `json:"hours"`
+
+	// Kind Example: guidance
+	Kind string `json:"kind"`
+
+	// Message What the owner's system shows; CEAP sends no rider message
+	Message string             `json:"message"`
+	Metric  string             `json:"metric"`
+	NewData string             `json:"newData"`
+	Numbers map[string]float64 `json:"numbers"`
+	Pairs   []GuidancePair     `json:"pairs"`
+	Power   GuidancePower      `json:"power"`
+
+	// Refused Why CEAP refuses the test
+	Refused  *string       `json:"refused,omitempty"`
+	Replay   *GuidanceRead `json:"replay,omitempty"`
+	Schedule string        `json:"schedule"`
+
+	// Seed The seed of the coin that holds out one zone of each pair
+	Seed string `json:"seed"`
+
+	// Share The treated share of each pair
+	Share float64 `json:"share"`
+	Sql   string  `json:"sql"`
+	Text  string  `json:"text"`
+	To    string  `json:"to"`
+}
+
+// GuidancePower defines model for GuidancePower.
+type GuidancePower struct {
+	Duration int `json:"duration"`
+
+	// MdePct The smallest effect the test can see in its duration at 80% power and 5% two-sided
+	MdePct float64 `json:"mdePct"`
+
+	// NeedWeeks The weeks the test needs to see its target; 0 when even 52 weeks are not enough
+	NeedWeeks int     `json:"needWeeks"`
+	Pairs     int     `json:"pairs"`
+	Passed    bool    `json:"passed"`
+	SdPct     float64 `json:"sdPct"`
+	TargetPct float64 `json:"targetPct"`
+	Text      string  `json:"text"`
+	Weeks     int     `json:"weeks"`
+}
+
+// GuidanceRead defines model for GuidanceRead.
+type GuidanceRead struct {
+	// EffectPct Mean per-pair difference
+	EffectPct float64 `json:"effectPct"`
+	From      string  `json:"from"`
+
+	// HalfHigh The 95% upper bound at the half-way read
+	HalfHigh float64 `json:"halfHigh"`
+	HighPct  float64 `json:"highPct"`
+
+	// Label "replay, not a test" for a past window; never proven by test
+	Label    string    `json:"label"`
+	LowPct   float64   `json:"lowPct"`
+	Pairs    int       `json:"pairs"`
+	PerPair  []float64 `json:"perPair"`
+	Stopped  bool      `json:"stopped"`
+	Strength string    `json:"strength"`
+	Text     string    `json:"text"`
+	To       string    `json:"to"`
+	Weeks    int       `json:"weeks"`
+}
 
 // HappenedAfter defines model for HappenedAfter.
 type HappenedAfter struct {
