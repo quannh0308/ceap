@@ -258,7 +258,7 @@ func packColumn(p *packs.Pack, t business.Table, role string) (dataset.ColumnPro
 // figures.
 func clientsText(distinct, rows int64, word string) string {
 	if float64(distinct) >= 0.99*float64(rows) {
-		return fmt.Sprintf(", nearly one of its %s each", word)
+		return fmt.Sprintf(" from nearly as many %s", word)
 	}
 	return fmt.Sprintf(" from about %s %s", formatCount(roundFigures(distinct, 3)), word)
 }
