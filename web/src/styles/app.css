@@ -4092,3 +4092,292 @@ table.stack th {
   gap: 4px;
   justify-items: start;
 }
+
+
+/* Card diagrams (spec 45): the README card style, laid out by the panel width. */
+.card-diagram {
+  container-type: inline-size;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.cd-lane-name {
+  margin: 0 0 var(--space-2);
+  font: var(--md-sys-typescale-title-small);
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.cd-cards {
+  display: grid;
+  grid-template-columns: 226px;
+  column-gap: 56px;
+  row-gap: 36px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cd-card {
+  position: relative;
+  display: grid;
+  gap: var(--space-1);
+  width: 226px;
+  min-height: 84px;
+  box-sizing: border-box;
+  padding: var(--space-3);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-left: 4px solid var(--edge, var(--md-sys-color-outline));
+  border-radius: var(--md-sys-shape-corner-small);
+  background: var(--md-sys-color-surface-container-lowest);
+}
+
+.cd-link {
+  display: flex;
+  gap: var(--space-2);
+  align-items: flex-start;
+  color: inherit;
+  text-decoration: none;
+}
+
+a.cd-link:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+a.cd-link:hover .cd-title {
+  text-decoration: underline;
+}
+
+.cd-icon img,
+.cd-glyph {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  font-size: 20px;
+}
+
+.cd-text {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cd-title {
+  font: var(--md-sys-typescale-title-small);
+  overflow-wrap: anywhere;
+}
+
+.cd-line {
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+  overflow-wrap: anywhere;
+}
+
+.cd-badge {
+  position: absolute;
+  top: -9px;
+  right: 8px;
+  padding: 0 6px;
+  border-radius: 8px;
+  font-size: 0.6875rem;
+  font-weight: 700;
+  line-height: 18px;
+}
+
+.cd-legend .cd-badge {
+  position: static;
+}
+
+.cd-badge-gate { background: #fef3c7; color: #7c4a03; }
+.cd-badge-person { background: #dbeafe; color: #1d4ed8; }
+.cd-badge-ai { background: #ede9fe; color: #6d28d9; }
+
+.cd-dashed {
+  border-style: dashed;
+  border-color: #b45309;
+  border-left-style: dashed;
+}
+
+.cd-chip {
+  justify-self: start;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.cd-state-done { --edge: var(--md-sys-color-success); }
+.cd-state-running { --edge: var(--md-sys-color-primary); }
+.cd-state-failed { --edge: var(--md-sys-color-error); }
+.cd-state-waiting { --edge: var(--md-sys-color-warning); }
+.cd-state-failed .cd-chip { color: var(--md-sys-color-error); }
+.cd-state-waiting .cd-chip { color: var(--md-sys-color-warning); }
+
+@media (prefers-reduced-motion: no-preference) {
+  .cd-state-running {
+    animation: cd-pulse 2.4s ease-in-out infinite;
+  }
+}
+
+@keyframes cd-pulse {
+  50% { box-shadow: 0 0 0 3px var(--md-sys-color-primary-container); }
+}
+
+.cd-card::after {
+  position: absolute;
+  color: var(--md-sys-color-outline);
+  font-size: 18px;
+  line-height: 1;
+  pointer-events: none;
+}
+
+.cd-cards > .cd-card:not(:last-child)::after {
+  content: '↓';
+  left: 50%;
+  bottom: -28px;
+}
+
+@container (min-width: 508px) {
+  .cd-cards { grid-template-columns: repeat(2, 226px); }
+  .cd-cards > .cd-card:nth-child(2n + 1):not(:last-child)::after { content: '→'; left: auto; right: -38px; bottom: auto; top: 30px; }
+  .cd-cards > .cd-card:nth-child(2n):not(:last-child)::after { content: '↙'; left: -38px; right: auto; bottom: -30px; top: auto; }
+}
+
+@container (min-width: 790px) {
+  .cd-cards { grid-template-columns: repeat(3, 226px); }
+  .cd-cards > .cd-card:not(:last-child)::after { content: '→'; left: auto; right: -38px; bottom: auto; top: 30px; }
+  .cd-cards > .cd-card:nth-child(3n):not(:last-child)::after { content: '↙'; left: -38px; right: auto; bottom: -30px; top: auto; }
+}
+
+.cd-plain .cd-cards {
+  display: block;
+  padding-left: var(--space-5);
+  list-style: decimal;
+}
+
+.cd-plain .cd-card {
+  display: list-item;
+  width: auto;
+  min-height: 0;
+  padding: var(--space-1) 0;
+  border: 0;
+  background: none;
+}
+
+.cd-plain .cd-card::after,
+.cd-plain .cd-icon {
+  display: none;
+}
+
+.cd-plain .cd-link {
+  display: inline;
+}
+
+.cd-plain .cd-badge {
+  position: static;
+  margin-right: var(--space-1);
+}
+
+.cd-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.cd-swatch {
+  display: inline-block;
+  width: 18px;
+  height: 12px;
+  border: 1.5px dashed #b45309;
+  border-radius: 3px;
+  vertical-align: middle;
+}
+
+.flows {
+  display: grid;
+  gap: var(--space-5);
+  margin-bottom: var(--space-5);
+}
+
+.flows-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
+  justify-content: space-between;
+}
+
+.flow-row {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium);
+  background: var(--md-sys-color-surface-container-low);
+}
+
+.flow-proposed {
+  border: 1.5px dashed #b45309;
+}
+
+.flow-title {
+  margin: 0;
+  font: var(--md-sys-typescale-title-medium);
+}
+
+.flow-tag {
+  margin-right: var(--space-1);
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #fef3c7;
+  color: #7c4a03;
+  font-size: 0.75rem;
+  font-weight: 700;
+  vertical-align: middle;
+}
+
+.flow-meta,
+.flow-foot,
+.flow-note {
+  margin: 0;
+  font-size: 0.875rem;
+}
+
+.flow-foot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+}
+
+.flow-note[role='note'] {
+  color: var(--md-sys-color-error);
+}
+
+.view-toggle {
+  display: inline-flex;
+  border: 1px solid var(--md-sys-color-outline);
+  border-radius: 20px;
+  overflow: hidden;
+}
+
+.view-toggle button {
+  padding: 6px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--md-sys-color-on-surface);
+  font: var(--md-sys-typescale-title-small);
+  cursor: pointer;
+}
+
+.view-toggle button[aria-pressed='true'] {
+  background: var(--md-sys-color-secondary-container);
+}
+
+.view-toggle button:focus-visible {
+  outline: 2px solid var(--md-sys-color-primary);
+  outline-offset: -2px;
+}

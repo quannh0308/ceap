@@ -13,4 +13,8 @@ export default tseslint.config(
       complexity: ['error', 8],
     },
   },
+  {
+    files: ['scripts/**/*.mjs'],
+    languageOptions: { globals: { process: 'readonly', fetch: 'readonly', Buffer: 'readonly', console: 'readonly' } },
+  },
 );

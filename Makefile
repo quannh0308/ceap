@@ -104,6 +104,7 @@ test-py:
 
 build-web:
 	cd web && $(RUN) npx vite build --logLevel warn
+	$(RUN) node web/scripts/aws-icons.mjs web/dist/aws-icons
 	@if grep -rlE 'demo-secret-shown-once|setupWorker|mockServiceWorker' web/dist >/dev/null; then \
 		echo "web/dist contains the demo mock handlers" >&2; exit 1; fi
 
