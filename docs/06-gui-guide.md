@@ -132,10 +132,12 @@ count; What CEAP learned shows how many models are in use. Under 900 px wide, th
 page. Each page has its own address, so you can share a link to it.
 
 - **Planned.** Milestone 45 adds the default `drawings` app: a picture of
-  what CEAP understood on the Summary, and the flows CEAP runs on the
-  Pipeline tab, both with titles in your words. Milestone 47 adds an
-  **Ask CEAP** box on the Summary. Its answer card shows the number, the
-  strength label, the SQL and the data date.
+  what CEAP understood, in place of the Summary's "What it contains"
+  card, and the flows CEAP runs on the Pipeline tab, both with titles in
+  your words. Milestone 47 adds an **Ask CEAP** box to the Summary's
+  "What your data can answer" card. Its answer card shows how CEAP read
+  the question, the number, the strength label, the SQL and the data
+  date.
 - **Pipeline** ("How CEAP read your data") draws loop 1 as eight cards
   (problem framing, ingest and parse, EDA, clean and resolve, insights,
   label and features, baseline vs model, decision policy) and loop 2 as

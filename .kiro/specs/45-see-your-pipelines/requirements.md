@@ -257,16 +257,20 @@ The owner asked for a drawing app, installed by default, that draws
 pictures in the customer's dataset pages once CEAP understands a
 dataset. The pictures use names from what the data means, for example
 "Taxi rides 2011-2016" -> "Zone and hour summary" -> "Tip model
-(weak)" -> "Busy-here guidance test", not table ids. They use the card
-style of the README figures: an icon card with a title and one plain
-line, grouped in labelled lanes, left to right, with AI and PERSON
-badges.
+(weak)", not table ids. They use the card style of the README figures:
+an icon card with a title and one plain line, grouped in labelled
+lanes, left to right, with AI and PERSON badges.
 
 Requirements 11 to 14 add this. The flows of Requirements 1 to 10 are
 drawn by the same app in the same style. These requirements also
-depend on spec 46: the cube (46a), the business actions and tests
-(46d) and the weak-model label (46, Requirement 11.3). Spec 46 ships
-before 45 builds.
+depend on spec 46: the cube (46a), the stored story and questions
+(46a, 46b), the business actions and tests (46d) and the weak-model
+label (46, Requirement 11.3). Spec 46 ships, with its proof on six
+datasets, before 45.11 builds.
+
+Revised on 2026-12-18 after a no-context review: the picture replaces
+the Summary's "What it contains" card and only links, so that it
+repeats no card of the Summary page.
 
 ## Requirement 11: A drawing app, installed by default
 
@@ -275,11 +279,14 @@ my data without setup, so that I see it on day 1.
 
 1. CEAP SHALL ship a declarative app `drawings` with `default: true`
    and two panels: `understood` and `flows`.
-2. The `understood` panel SHALL show on the Summary page under the
-   data story. The `flows` panel SHALL show on the Pipeline tab as
+2. The `understood` panel SHALL replace the Summary page's "What it
+   contains" card, titled "What CEAP understood". It SHALL keep that
+   card's left-out tables, notes and "See products" link under the
+   picture. The `flows` panel SHALL show on the Pipeline tab as
    Requirement 7, One place for each thing, orders it.
-3. WHEN a team turns the app off, THEN each panel SHALL show the same
-   content as plain ordered lists, with no picture.
+3. WHEN an admin turns the app off for the stage, THEN each panel SHALL
+   show the same content as plain ordered lists, with no picture. The
+   web SHALL read the install state from `GET /apps`.
 4. The app SHALL run no code over the data and SHALL add no AWS
    resource. It SHALL only lay out what the API returns.
 
@@ -289,31 +296,39 @@ my data without setup, so that I see it on day 1.
 understood about a family, so that I can check it at a glance.
 
 1. CEAP SHALL serve `GET /families/{id}/understood`, read-only, with
-   `x-ceap-right: read`, built from live state at request time. CEAP
-   SHALL NOT store a drawn copy.
-2. The picture SHALL hold four lanes, left to right inside each lane:
+   `x-ceap-right: read`, built from records CEAP has already stored.
+   CEAP SHALL NOT store a drawn copy.
+2. The handler SHALL read the stored story and questions blobs
+   directly. It SHALL NOT start the question engine or tell a story,
+   and SHALL run no Athena query. WHEN a blob is missing, THEN its card
+   SHALL say "Not read yet".
+3. The picture SHALL hold four lanes, left to right inside each lane:
    - **Your data**: one card per table, with its row count and role,
      and arrows for the links between tables, labelled with what they
      join on in words;
-   - **What CEAP read**: the story, the cube summary, quality findings
+   - **What CEAP read**: the cube summary, the story, quality findings
      that block an answer, and outside data with its license;
    - **What CEAP can predict**: each label column and each model, with
      its result in words;
-   - **What CEAP can do**: the business actions and tests that use
-     them, each with its state.
-3. A card that waits on a person SHALL carry the PERSON badge and link
-   to the page where the person acts. A card that an LLM proposed and a
-   person has not confirmed SHALL carry the AI badge.
-4. A proposed action or model that is not accepted SHALL draw dashed,
-   labelled "Proposed".
-5. A model with an AUC under 0.65 SHALL show "(weak)" in its title,
+   - **What CEAP proposes**: one count card, for example "3 actions, in
+     Actions", linking to the Actions page.
+4. Each card SHALL link to the page or card that holds its detail. A
+   card SHALL NOT carry a state chip, an action title, a button, a
+   model metric or story text, because the Summary page shows those in
+   its own cards (Requirement 7.5, and spec 46, Requirement 13.3).
+5. A card for a meaning that an LLM proposed and a person has not
+   confirmed SHALL carry the AI badge. A model or outside source that is
+   proposed and not accepted SHALL draw dashed, as the legend says.
+6. A model with an AUC under 0.65 SHALL show "(weak)" in its title,
    from spec 46, Requirement 11.3. A model that does not beat the rule
    SHALL show "rule decides".
-6. The picture SHALL respect reach. A joined dataset of another unit
+7. The picture SHALL respect reach. A joined dataset of another unit
    SHALL draw as one card "A joined dataset" when the caller cannot
    read it.
-7. The response SHALL answer in under 1 second at p95 for a family of
+8. The response SHALL answer in under 1 second at p95 for a family of
    10 tables, with a 10-second cache.
+9. The reader behind this operation SHALL be the one reader of what
+   CEAP understood. Spec 47 builds its knowledge entries from it.
 
 ## Requirement 13: Names from the data's intent
 
@@ -321,15 +336,20 @@ understood about a family, so that I can check it at a glance.
 that I need no table ids to read it.
 
 1. Each card title SHALL come from what CEAP understood:
-   - a table: its row noun and time span, for example "Taxi rides
-     2011-2016" (row noun from `/families/{id}/nouns`);
+   - a table with a calendar time column: its row noun and time span,
+     for example "Taxi rides 2011-2016";
+   - a table with a time index: its row noun and the index span, for
+     example "PaySim transfers, 744 hours";
+   - a snapshot table with no time: its row noun and "one row each",
+     for example "Telco customers, one row each";
    - the cube: its grain in words, for example "Zone and hour summary";
    - a label or model: the outcome in words, for example "Tip model";
-   - an action or test: its proposal title, for example "Busy-here
-     guidance test".
+   - the proposals count card: the count and its page.
+   The row noun SHALL come from the family record (`Family.Noun`).
 2. The customer view SHALL show no table id, column id, AWS service
    name or resource name. A test SHALL fail when a customer-view title
-   or line matches a table id, a column id or `^[a-z0-9_]+$`.
+   or line matches a table id, a column id or `^[a-z0-9_]+$`, or when a
+   time span is empty.
 3. WHEN CEAP has no words for a thing yet, THEN the title SHALL be the
    dataset's display name and the line SHALL say "Not read yet".
 4. A title SHALL be at most 32 characters and a line at most 64.
@@ -346,10 +366,10 @@ like the README figures, so that CEAP reads as one product.
 2. Cards SHALL sit in labelled lanes and draw left to right with arrows.
    An arrow MAY carry a short label.
 3. The layout SHALL use the constants of `docs/figures/build.py`: card
-   width 226 px, gap 56 px, title wrap 18 and line wrap 32 characters,
-   4 cards a line on desktop and 2 under 700 px. Under 390 px it SHALL
-   be one column with arrows down. A test SHALL fail when the web
-   constants and `build.py` differ.
+   width 226 px, gap 56 px, title wrap 18 and line wrap 32 characters.
+   Cards a line SHALL follow the container width: 3 at 790 px or more,
+   2 at 508 px or more, else 1, with arrows down. A test SHALL fail when
+   the web constants and `build.py` differ.
 4. The customer view SHALL use the official AWS Architecture Icons of
    the general resource set (users, document, chart, gear, magnifying
    glass, chat). The engineer view SHALL use the service icons. Both

@@ -1,36 +1,48 @@
 # Implementation Plan: See your pipelines
 
-Effort is in focused days. Total: 26.5-34.5 days (estimate). The
+Effort is in focused days. Total: 27-35.5 days (estimate). The
 amendment of 2026-12-17, Run times (Requirement 10), adds 1-1.5 days in
 45.3. The amendment of 2026-12-18, the drawing app (Requirements 11 to
-14), adds 9.5-12.5 days in 45.9 to 45.13 and the proof, and takes 1 day
-out of 45.5 because the shared renderer draws the flows: 8.5-11.5 days
-net. Before it the
-total was 18-23 days.
+14), adds 10-13.5 days in 45.9 to 45.13 and the proof, and takes 1 day
+out of 45.5 because the shared renderer draws the flows: 9-12.5 days
+net. Before it the total was 18-23 days. The review of 2026-12-18 added
+0.5-1 day: the blob-only reader shared with spec 47, the install state
+read, the time index and snapshot title rules, and the Summary change.
 
 | Part | Days (estimate) |
 |---|---|
 | 45.1 to 45.4 and 45.6 to 45.8, as before | 15-19.5 |
 | 45.5 Customer view, now on the shared renderer | 2-2.5 |
-| 45.9 to 45.13 The drawing app | 9-12 |
+| 45.9 to 45.13 The drawing app | 9.5-13 |
 | Proof of the drawing app, in 45.7 | 0.5 |
-| Total | 26.5-34.5 |
+| Total | 27-35.5 |
 
-Order for the amendment: 45.9 starts with 45.5. 45.11 needs spec 46
-shipped (cube, actions, the weak label). 45.5 uses `CardDiagram` from
-45.9.
+Monthly cost: 0 USD of new resources. The flows and understood reads
+are API Lambda time and AWS read calls, under 1 USD a month (estimate).
 
-Order: the build starts after 44c ships `brainlearn` and `outcomescore`.
-The templates bind to that shape only. The `log_run` binding (45.8)
-lands after milestone 39c ends.
+Order: 44c and 39c are built (`docs/04-implementation-plan.md`, 39c1
+and 39c2 on 2026-12-17, 44c on 2026-12-18). The gate for 45.11 is spec
+46's proof on six datasets, which is still open. No two tasks in one
+round hand work to each other:
+
+| Round | Tasks | Needs |
+|---|---|---|
+| 1 | 45.1, 45.9, 45.12, 45.6b, 45.10a | 44c, 46 shipped |
+| 2 | 45.2, 45.4, 45.8, 45.11 | 45.1; 45.1c for 45.8; 45.12 and the 46 proof for 45.11 |
+| 3 | 45.3, 45.13 | 45.2; 45.6b and 45.11 |
+| 4 | 45.5 | 45.1b, 45.2 and 45.3 for 45.5a; 45.9a for 45.5b |
+| 5 | 45.6a, 45.6c | 45.5a (the engineer fields) |
+| 6 | 45.10b | 45.5, 45.6, 45.11 |
+| 7 | 45.7 | all |
+
+45.9 draws each icon slot by name with the plain glyph fallback of
+45.6b, so it does not wait for the icon files.
 
 The risk that would double it: 44c or 39c changes `ingest-workflow.ts`,
 `brain-schedule.ts` or `logs-workflow.ts` again after 45.1 binds them.
 Then the bindings, the two-way test and the dev proof run twice. A
 second risk: `GetExecutionHistory` without execution data drops the
 failure cause, and failed reasons need a second read path.
-
-45.1 and 45.5 start in parallel. 45.4 waits for 45.1.
 
 - [ ] 45.1 Templates and the binding check (Requirement 1, Live flows
   come from the real resources; Requirement 7, One place for each
@@ -112,28 +124,40 @@ failure cause, and failed reasons need a second read path.
   - 45.9a Lanes, cards, badges, dashed proposed cards, labelled arrows
     and the elbow to the next line, as `docs/figures/build.py` draws
     them.
-  - 45.9b 4, 2 and 1 cards a line by container query; ordered lists;
-    `aria-hidden` icons and arrows; reduced motion; the legend.
-  - 45.9c The constants test against `build.py`; Vitest and axe at
-    1,200, 700 and 390 px.
+  - 45.9b 3, 2 and 1 cards a line by container width (790 px and
+    508 px); ordered lists; `aria-hidden` icons and arrows; reduced
+    motion; the legend.
+  - 45.9c The constants test against lines 61 and 62 of `build.py`;
+    Vitest and axe at container widths 1,000, 790, 789, 508, 507 and
+    390 px.
 - [ ] 45.10 The `drawings` app (Requirement 11, A drawing app, installed
-  by default). 1-1.5 days.
+  by default). 1.25-2 days.
   - 45.10a `apps/drawings/app.yaml`, declarative, `default: true`,
-    panels `understood` and `flows`; the catalog test.
-  - 45.10b The panels on the Summary page and the Pipeline tab; with
-    the app off, the same lists with no grid.
+    `version` and `contract: 1`, panels `understood` and `flows`; the
+    catalog test and `ValidateManifest`.
+  - 45.10b The `understood` panel in place of "What it contains" on the
+    Summary page, keeping its notes, left-out tables and link; the
+    `flows` panel on the Pipeline tab; the install state read from
+    `GET /apps`; with the app off, the same lists with no grid.
 - [ ] 45.11 `GET /families/{id}/understood` (Requirement 12, What CEAP
-  understood, per family). 3-4 days.
+  understood, per family). 3.25-4.25 days.
   - 45.11a The operation in `api/openapi.yaml` with `x-ceap-right:
-    read`, no MCP tool; the handler with parallel reads and a 10-second
-    cache; a demo fixture.
+    read`, no MCP tool; `readUnderstanding` with parallel reads, the
+    stored blobs read by key and never the engine, and a 10-second
+    cache; the test with a fake query runner that fails when called; a
+    demo fixture.
   - 45.11b The four lanes from 44a, 44b, 44c, 46a, 46c and 46d records;
-    PERSON and AI badges; proposed cards; the reach rule for joined
-    datasets.
-- [ ] 45.12 Names from the data's intent (Requirement 13). 1.5-2 days.
-  - 45.12a `names.go` rules for tables, cube, labels, models, actions
-    and outside data; the "Not read yet" fallback; the length limits.
-  - 45.12b The no-id test over the six proof families.
+    link-only cards with no state chip or action title; the one count
+    card in "What CEAP proposes"; AI badges; dashed proposed models and
+    sources; the reach rule for joined datasets with
+    `access.JoinedDataset`.
+- [ ] 45.12 Names from the data's intent (Requirement 13). 1.5-2.25
+  days.
+  - 45.12a `names.go` rules for tables (calendar time, time index,
+    snapshot), cube, labels, models, the proposals count and outside
+    data; the row noun from `Family.Noun`; the "Not read yet" fallback;
+    the length limits.
+  - 45.12b The no-id and empty-span test over the six proof families.
 - [ ] 45.13 Engineer view of the picture (Requirement 13.5). 0.5-1 day.
   - 45.13a Service icons, table ids and join columns behind the
     `administer` check; 6 general resource icons added to the icon

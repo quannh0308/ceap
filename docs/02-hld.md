@@ -1189,12 +1189,15 @@ CEAP keeps one tree of **org units** per deployment. The root is the
 
 - **The drawings app** is declarative and installed by default. It
   draws two pictures in the card style of these figures: what CEAP
-  understood about a family (tables and their links, the story and the
-  cube, labels and models, actions and tests), and the flows CEAP runs
-  for it.
+  understood about a family (tables and their links, the cube and the
+  story, labels and models, and a count of what CEAP proposes), and the
+  flows CEAP runs for it. The first picture replaces the Summary's
+  "What it contains" card. Its cards only link, so it repeats no other
+  card of the Summary.
 - **From live state.** `GET /families/{id}/understood` and
-  `GET /families/{id}/flows` read what CEAP keeps at request time. No
-  drawing is stored or drawn by hand.
+  `GET /families/{id}/flows` read what CEAP keeps at request time. The
+  understood reader reads the stored story and questions and never
+  starts the question engine. No drawing is stored or drawn by hand.
 - **In your words.** Titles come from row nouns, time spans, the cube
   grain, outcome words and proposal titles, for example "Taxi rides
   2011-2016" or "Tip model (weak)". A test fails on any table or column
@@ -1291,25 +1294,34 @@ tree models only.
 <picture><source media="(max-width: 700px)" srcset="figures/ask-47-planned-narrow.svg"><img src="figures/ask-47-planned.svg" alt="Planned in milestone 47: ask CEAP in your own words"></picture>
 
 - **What it does.** A person or an agent asks one free-text question
-  about a family through `POST /families/{id}/ask`, tagged
+  about a family through `POST /families/{id}/asks`, tagged
   `x-mcp-tool: ask_ceap`, so the MCP server lists it with no extra code.
-- **What the knowledge base holds.** One Bedrock knowledge base per
-  stage, on S3 Vectors, with what CEAP understood: column meanings,
-  keys, personal-data flags, stories, findings and "not collected"
-  notes, questions and answers with their SQL, proposals, decisions,
-  outside sources and model cards. Each entry carries its unit, dataset
-  and data version. It holds aggregates and metadata only, never a raw
-  row or a personal value.
-- **Where the numbers come from.** The model writes a query plan in
-  JSON. Code checks it (no keys, no personal columns, aggregates only,
-  at least 20 rows a cell, at most 100 rows), renders the SQL and runs
-  it in Athena under the cost check, at most 1 USD an ask. The answer
-  shows the number, the strength label, the SQL and the data date. An
-  earlier answer with the same plan on the same version is reused.
+  A long run answers "running", and `GET /families/{id}/asks/{askId}`
+  reads it later. A new Athena run needs the `analyse` right; a `read`
+  caller gets earlier answers only.
+- **What the knowledge base holds.** "The knowledge base holds only
+  CEAP's understanding, never raw rows." One Bedrock knowledge base per
+  stage, on S3 Vectors: column meanings, keys, personal-data flags,
+  stories, findings and "not collected" notes, questions and answers
+  with their SQL, proposals, outside sources and model cards. Each
+  entry carries its dataset, the datasets its numbers came from, and
+  its data version. A refresh starts when question mining ends and
+  reads stored records only.
+- **Where the numbers come from.** The model picks a typed query plan:
+  a cube table and one of its grains, cube measures (rows, sums, means,
+  shares, quantiles from digests), and at most one lookup join (zones,
+  weather or holidays). Code checks it (no hidden, key or personal
+  columns, at least 20 rows a group, at most 100 rows), renders the SQL
+  and runs it in Athena under a new `athena` budget kind. Code writes
+  every number phrase; the model writes only the words around them.
+  The answer shows "CEAP read this as: ...", the number, the strength
+  label, the SQL and the data date. An earlier answer with the same
+  plan, version, cube build, clean rules and sources is reused.
 - **Why not Bedrock's own text-to-SQL.** It runs on Amazon Redshift
   only, not Athena, and it writes SQL over raw tables.
-- **Proof.** 120 test asks over six datasets must give 0 confident
-  wrong answers. See `.kiro/specs/47-ask-ceap-in-your-own-words/`.
+- **Proof.** 120 development asks and 60 frozen asks over six datasets,
+  3 phrasings by 3 runs each, must give 0 confident wrong answers. See
+  `.kiro/specs/47-ask-ceap-in-your-own-words/`.
 
 ## 7. Tech stack
 

@@ -553,6 +553,11 @@ places them as two panels. The flows design above keeps its endpoint,
 templates, bindings, live state and costs. Only its drawing code moves
 into the shared renderer.
 
+Revised on 2026-12-18 after a no-context review. The picture replaces
+the Summary's "What it contains" card and its cards only link (option
+(a) of the review). The other option, a separate "Map" tab, was not
+taken: it adds a tab and still needs the same no-repeat rule.
+
 ### How it fits the design above
 
 | Part of 45 | Before the amendment | After |
@@ -561,7 +566,7 @@ into the shared renderer.
 | `Flows.tsx` | its own CSS grid rows and step cards | maps `Flows` to lanes and cards, then calls `CardDiagram` |
 | Engineer view | 7 service icons from a build-time script | the same script also fetches 6 general resource icons |
 | Pipeline tab order | flows first, then cold-start cards | unchanged, now inside the `flows` panel |
-| Summary page | no picture | the `understood` panel under the data story |
+| Summary page | "What it contains": a list of tables with rows, notes, left-out tables, "See products" | "What CEAP understood": the picture, then the same notes, left-out tables and link |
 | New | | `GET /families/{id}/understood`, `CardDiagram`, the `drawings` manifest |
 
 ### Designs compared
@@ -570,7 +575,7 @@ into the shared renderer.
 |---|---|---|---|
 | Pros | one style for README and app; live data; text stays HTML, so screen readers, links and focus work; container queries give the phone layout; no new AWS resource | pixel match with the README; one renderer for docs and app | handles any graph shape and crossing edges |
 | Cons | the layout constants live in two languages, guarded by a test | an SVG service per request; text inside an image is not a link or a focusable control; one picture per width | new dependency; free layouts do not read left to right in lanes; a second style to keep |
-| Effort (days, estimate) | 8.5-11.5 | 10-13 | 9-12 |
+| Effort (days, estimate) | 9.5-13 | 11-14 | 10-13 |
 | Monthly cost | 0 USD; reads only | Lambda time per draw, under 1 USD | 0 USD |
 
 Verdict: A2. B2 makes a picture that people cannot click. C2 breaks
@@ -580,6 +585,8 @@ the lane style the owner asked for.
 
 ```yaml
 app: drawings
+version: 1.0.0
+contract: 1
 default: true
 publisher: ceap
 summary: Draws what CEAP understood about each family and the flows it runs.
@@ -591,23 +598,46 @@ provides:
 ```
 
 It is declarative, like `data-insights` (`docs/08-app-store.md`, the
-default apps). `services/internal/platform/app/catalog_test.go:32`
-lists every app id and gains `drawings:declarative`. With the app off,
-each panel renders its lanes as ordered lists, the same DOM without
-the grid.
+default apps), and passes `ValidateManifest`
+(`services/internal/platform/app/manifest.go:262-271`).
+`services/internal/platform/app/catalog_test.go:32` lists every app id
+and gains `drawings:declarative`. A default app is on for the whole
+stage until an admin uninstalls it, which writes a `disabled` install
+item (`docs/08-app-store.md:181-185`). No web code hides a panel by app
+state today, so 45.10b adds the read: the web takes the install state
+from `GET /apps` (`listApps`). With the app off, each panel renders its
+lanes as ordered lists, the same DOM without the grid.
 
 ### `GET /families/{id}/understood`
 
 The handler reads only records CEAP already keeps, in parallel, with a
-10-second cache:
+10-second cache. It reads the story and questions blobs by their keys
+(`storyKey`, `api/cube.go:127`; `askedKey`, `api/asked.go:54`). It never
+calls `familyStory`, `familyQuestions`, `tellStory` or `askedOnce`,
+because they run Athena when nothing is stored (`api/cube.go:147-165`,
+`api/asked.go:119-145`). A missing blob gives "Not read yet". A test
+passes a fake query runner that fails when it is called.
 
-| Lane | Card | Source |
-|---|---|---|
-| Your data | one per table: row noun, span, rows, role | 44a family tables, `/families/{id}/nouns`, 44b roles, the profile time column |
-| Your data | arrows between tables, label "by account" | 44a links |
-| What CEAP read | story, cube summary, blocking findings, outside data | 46a story and cube grain, checks, 46c sources |
-| What CEAP can predict | label columns; models with result words | 44b.3 labels, 44c champions and model cards |
-| What CEAP can do | business actions and tests with state | 46d proposals and actions, guidance tests |
+The reader is one function, `readUnderstanding(ctx, family)` in
+`services/internal/platform/api/understood.go`, which returns a
+`pipeline.Understanding` value: the tables, links, roles, stored story,
+stored questions, findings, outside sources, labels, models and
+proposals. The lanes builder in `pipeline/understood.go` takes that
+value. Spec 47 builds its knowledge entries from the same value.
+
+| Lane | Card | Links to | Source |
+|---|---|---|---|
+| Your data | one per table: row noun, span, rows, role | the table's details page | 44a family tables, `Family.Noun` (`home/family.go:284`), 44b roles, the profile time column |
+| Your data | arrows between tables, label "by account" | | 44a links |
+| What CEAP read | cube summary; story ("6 statements"); blocking findings ("2 findings block an answer"); outside data with license | the story card, Quality, the source record | 46a cube grain and stored story, checks, 46c sources |
+| What CEAP can predict | label columns; models with result words | What CEAP learned | 44b.3 labels, 44c champions and model cards |
+| What CEAP proposes | one count card: "3 actions, in Actions" | Actions | 46d proposals and actions |
+
+No card carries a state chip, an action title, a button, a metric or
+story text. The Summary page already shows those in StoryCard, Data
+quality, Suggested actions, What CEAP learned and the top proposal
+(`web/src/pages/data/Summary.tsx:44-150`). This keeps Requirement 7.5
+and spec 46 Requirement 13.3.
 
 ```json
 {
@@ -616,14 +646,14 @@ The handler reads only records CEAP already keeps, in parallel, with a
     {
       "name": "Your data",
       "cards": [
-        { "id": "t:nyc_yellow", "icon": "document", "title": "Taxi rides 2011-2016", "line": "962,681,221 rides, a trip table", "badge": null, "state": "built", "link": "/data/nyc_yellow",
+        { "id": "t:nyc_yellow", "icon": "document", "title": "Taxi rides 2011-2016", "line": "962,681,221 rides, a trip table", "badge": null, "dashed": false, "link": "/data/nyc_yellow/details/tables",
           "engineer": { "icon": "s3tables", "names": ["nyc_yellow"] } }
       ]
     },
     {
-      "name": "What CEAP can do",
+      "name": "What CEAP proposes",
       "cards": [
-        { "id": "a:guidance", "icon": "chat", "title": "Busy-here guidance test", "line": "Waits for you: accept in Actions", "badge": "PERSON", "state": "proposed", "link": "/data/nyc_yellow/actions" }
+        { "id": "p:count", "icon": "chat", "title": "3 actions", "line": "In Actions", "badge": null, "dashed": false, "link": "/data/nyc_yellow/actions" }
       ]
     }
   ],
@@ -633,7 +663,6 @@ The handler reads only records CEAP already keeps, in parallel, with a
 
 The row count is spec 46's taxi family; the rest is invented. `engineer`
 is present only with `administer` on the owning unit, as for flows.
-`state` is `built`, `running`, `waiting_for_you` or `proposed`.
 
 ### Names from the data's intent
 
@@ -641,35 +670,52 @@ is present only with `administer` on the owning unit, as for flows.
 
 | Thing | Title rule | Example |
 |---|---|---|
-| table | row noun, plural, capitalised, then first and last year of the time column | Taxi rides 2011-2016 |
+| table with a calendar time | row noun, plural, capitalised, then first and last year of the time column | Taxi rides 2011-2016 |
+| table with a time index (`TimeIndex`, `cube/build.go:65`) | row noun, then the index span in its unit | PaySim transfers, 744 hours |
+| snapshot table, no time | row noun, then "one row each" | Telco customers, one row each |
 | cube | the shape's grain words (trip: zone and hour) + "summary" | Zone and hour summary |
 | label | outcome words + "label" | Fraud label |
 | model | outcome words + "model", then "(weak)" when AUC < 0.65 | Tip model (weak) |
-| action | the proposal title, cut at a word to 32 characters | Busy-here guidance test |
+| proposals | the count + "actions" | 3 actions |
 | outside data | the source name | NYC zones (TLC) |
 
-No rule may fall back to an id. With no words yet, the title is the
-dataset's display name and the line is "Not read yet". A Go test runs
-the rules over the six proof families and fails on any title that
-matches a table id, a column id or `^[a-z0-9_]+$`.
+The row noun comes from the family record (`Family.Noun`), as
+`api/cube.go:191` reads it; `/families/{id}/nouns` is a write-only
+`PUT`. No rule may fall back to an id. With no words yet, the title is
+the dataset's display name and the line is "Not read yet". A Go test
+runs the rules over the six proof families and fails on any title that
+matches a table id, a column id or `^[a-z0-9_]+$`, and on an empty span.
 
 ### `CardDiagram`
 
 `web/src/ui/CardDiagram.tsx` (new) takes lanes, cards and arrows:
 
 - each lane is a `<section>` with an `<h3>` and an `<ol>` of cards;
-- a CSS grid places 4 cards a line, 2 under 700 px and 1 under 390 px,
-  by container query on the panel width;
+- a CSS grid places cards by container query on the panel width: 3 a
+  line at 790 px or more (3 x 226 + 2 x 56), 2 at 508 px or more
+  (2 x 226 + 56), else 1 with arrows down;
 - a card is an `<li>` with the icon (`aria-hidden`), a bold title, one
   line, a badge and a link when it has one;
 - arrows are CSS pseudo elements between cards in a line and an elbow
   to the next line, as `build.py` draws them; `aria-hidden`;
-- a dashed amber outline for `proposed`; the legend under the picture
+- a dashed amber outline for `dashed`; the legend under the picture
   names AI, PERSON, GATE and dashed.
 
-The constants match `docs/figures/build.py`: `W` 226, `GAP` 56,
-`TITLE_WRAP` 18, `SUB_WRAP` 32. `web/src/ui/CardDiagram.test.ts` reads
-that line of `build.py` and fails when the values differ.
+Four cards a line do not fit. The page is at most 1,120 px
+(`web/src/styles/tokens.css:86`), and the data home takes a 208 px menu
+and a gap (`web/src/styles/app.css:1432-1435`), which leaves about
+888 px. Four cards need 4 x 226 + 3 x 56 = 1,072 px.
+
+The constants match `docs/figures/build.py`: `W` 226 and `GAP` 56 on
+line 61, `SUB_WRAP` 32 and `TITLE_WRAP` 18 on line 62.
+`web/src/ui/CardDiagram.test.ts` parses both lines and fails when the
+values differ. The layout test sets the container width (1,000, 790,
+789, 508, 507 and 390 px), not the viewport.
+
+The lane name "What CEAP can do" is already the title of the Pipeline
+tab's capability fold (`web/src/pages/work/Pipeline.tsx:86`) and of a
+Settings card (`web/src/pages/SettingsPage.tsx:36`), so the last lane
+is "What CEAP proposes".
 
 ### Engineer view of the picture
 
@@ -677,6 +723,15 @@ With engineer fields, the toggle of Requirement 4 also swaps the
 `understood` icons to service icons (S3 Tables for tables, Athena for
 the cube, Glue for models, Step Functions for tests) and adds the
 table ids and join columns to each line.
+
+### Shared files with spec 47
+
+45 builds first. Spec 47 edits `api/openapi.yaml`,
+`infra/lib/api-access.ts` and `web/src/pages/data/Summary.tsx` after
+45. 47 changes only the "What your data can answer" card of the Summary,
+not "What CEAP understood". "A joined dataset" is one Go constant,
+`access.JoinedDataset` (new), used by Requirement 12.7 and by spec 47,
+Requirement 3.5.
 
 ## Testing
 
@@ -698,9 +753,12 @@ table ids and join columns to each line.
   that waits for approval and one failed run, recorded in
   `docs/12-real-data.md` with placeholder ARNs.
 - Drawing app (amendment): the name rules on the six proof families
-  with the no-id test; `CardDiagram` at 1,200, 700 and 390 px with axe;
-  the constants test against `build.py`; the app off shows lists; a
-  joined dataset of another unit draws as "A joined dataset".
+  with the no-id and empty-span test; `CardDiagram` at container widths
+  1,000, 790, 789, 508, 507 and 390 px with axe; the constants test
+  against both lines of `build.py`; the understood handler with a fake
+  query runner that fails when called; no card with a state chip or an
+  action title; the app off shows lists; a joined dataset of another
+  unit draws as "A joined dataset".
 
 ## Files
 
@@ -735,4 +793,7 @@ table ids and join columns to each line.
   `api/openapi.yaml` (`/families/{id}/understood`, `Understood`),
   `web/src/ui/CardDiagram.tsx` and its test (new),
   `web/src/pages/data/Understood.tsx` (new), `web/scripts/aws-icons.mjs`
-  (6 more icons), `services/internal/platform/app/catalog_test.go`
+  (6 more icons), `services/internal/platform/app/catalog_test.go`,
+  `web/src/pages/data/Summary.tsx` ("What it contains" becomes the
+  `understood` panel), `web/src/lib/apps.ts` (the install state read),
+  `services/internal/platform/access/` (`JoinedDataset`)
