@@ -58,7 +58,7 @@ export class MlStack extends Stack {
     });
     this.grantWorkflow(props);
     grantGlueRuns(this.stateMachine.role, config, [props.featuresJobName, props.trainJobName]);
-    new BrainStates(this, 'Brain', { config, brainJobName: props.brainJobName, artifactsBucket: props.artifacts.bucketName });
+    new BrainStates(this, 'Brain', { config, brainJobName: props.brainJobName, key: props.key });
     new MlSchedules(this, 'Schedules', { config, stateMachine: this.stateMachine, scoreJobName: props.scoreJobName, programs: props.programs });
   }
 

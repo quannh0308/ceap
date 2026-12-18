@@ -1,4 +1,5 @@
-import { Duration } from 'aws-cdk-lib';
+import { Duration, Validations } from 'aws-cdk-lib';
+import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
@@ -25,7 +26,7 @@ export function outcomeScoreName(config: StageConfig): string {
 export interface BrainStatesProps {
   config: StageConfig;
   brainJobName: string;
-  artifactsBucket: string;
+  key: kms.IKey;
 }
 
 const RECORD = { pk: "'BRAIN#' & $run.dataset", sk: '$run.record' };
@@ -41,6 +42,11 @@ export class BrainStates extends Construct {
     this.score = this.createMachine('Score', outcomeScoreName(props.config), this.buildScore(props));
     for (const m of [this.learn, this.score]) {
       grantGlueRuns(m.role, props.config, [props.brainJobName]);
+      props.key.grantEncryptDecrypt(m);
+      Validations.of(m.role).acknowledge({
+        id: 'AwsSolutions-IAM5',
+        reason: 'The gate Lambda is invoked by version, and X-Ray and log delivery need *.',
+      });
     }
   }
 
