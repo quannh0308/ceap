@@ -71,11 +71,16 @@ test('the slot subnet has no route out: no internet or NAT gateway, endpoints on
   expect(endpoints).toHaveLength(6);
 });
 
-test('the slot workflow gates each Glue step, runs the app with the slot job, and drops the run tables on every path', () => {
+type SlotState = { Resource?: string; Arguments?: Record<string, unknown>; Catch?: { Next: string }[]; Next?: string };
+
+function slotMachine(): { StartAt: string; States: Record<string, SlotState> } {
   const machines = Template.fromStack(stacks.data).findResources('AWS::StepFunctions::StateMachine', { Properties: { StateMachineName: 'ceap-test-slotrun' } });
   const raw = Object.values(machines)[0].Properties.DefinitionString;
-  const def = JSON.parse(typeof raw === 'string' ? raw : (raw['Fn::Join'][1] as unknown[]).map((p) => (typeof p === 'string' ? p : 'REF')).join(''));
-  const states = def.States as Record<string, { Resource?: string; Arguments?: Record<string, unknown>; Catch?: { Next: string }[]; Next?: string }>;
+  return JSON.parse(typeof raw === 'string' ? raw : (raw['Fn::Join'][1] as unknown[]).map((p) => (typeof p === 'string' ? p : 'REF')).join(''));
+}
+
+test('the slot workflow gates each Glue step, runs the app with the slot job, and drops the run tables on every path', () => {
+  const states = slotMachine().States;
   const glue = Object.entries(states).filter(([, s]) => String(s.Resource).includes('glue:startJobRun'));
   expect(glue.map(([n]) => n).sort()).toEqual(['AppRun', 'InputRun', 'JudgeRun']);
   for (const [name, s] of glue) {
@@ -90,6 +95,16 @@ test('the slot workflow gates each Glue step, runs the app with the slot job, an
   expect(states.JudgeRun.Next).toBe('ListRunTables');
   expect(states.SlotFailed.Next).toBe('ListRunTables');
   expect(String(states.ListRunTables.Resource)).toContain('s3tables:listTables');
+});
+
+test('one slot run holds the stage at a time, and a second is refused before any spend', () => {
+  const def = slotMachine();
+  const states = def.States;
+  expect(def.StartAt).toBe('ReadRun');
+  expect(states.ReadRun.Next).toBe('ClaimSlot');
+  expect(JSON.stringify(states.ClaimSlot)).toContain('attribute_not_exists(pk) OR expiresAt < :now');
+  expect(states.ClaimSlot.Catch?.[0].Next).toBe('SlotBusy');
+  expect(states.DropEach.Next).toBe('ReleaseSlot');
 });
 
 test('every stage app in the catalog ships its code to the slot job', () => {

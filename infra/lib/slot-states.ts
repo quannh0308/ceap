@@ -39,6 +39,8 @@ export interface SlotStatesProps {
 }
 
 const RECORD = { pk: "'BRAIN#' & $run.dataset", sk: '$run.record' };
+/** The stage-wide item one running slot run holds; it expires with the workflow's own timeout. */
+export const SLOT_LOCK = { pk: 'SLOTRUN', sk: 'LOCK' };
 
 /**
  * SlotStates is the slot workflow: CEAP writes the slot input, the app runs under the slot role, CEAP checks and
@@ -75,13 +77,69 @@ export class SlotStates extends Construct {
       assign: { run: '{% $states.input %}', rid: `{% ${RUN_ID} %}`, code: `{% ${JSON.stringify(props.appCode)} %}`, entries: `{% ${JSON.stringify(entriesOf(props.apps))} %}` },
     });
     const unit = readOwnerUnit(this, 'SlotUnit', stateTableName(config), tableArn(config), "'DATASET#' & $run.dataset");
+    const claim = this.claimLock(config);
+    const busy = this.recordBusy(config);
+    claim.addCatch(busy, { errors: ['DynamoDB.ConditionalCheckFailedException'], outputs: '{% $states.errorOutput %}' });
     const drop = this.dropInputs(props);
     const failed = this.recordFailure(config, 'SlotFailed').next(drop.start);
     const done = drop.start;
     const judge = this.step(props, 'Judge', 'judge', props.brainJobName, this.brainArgs('slot-judge'), done, failed);
     const app = this.step(props, 'App', 'app', props.slotJobName, this.appArgs(props), judge, failed);
     const input = this.step(props, 'Input', 'input', props.brainJobName, this.brainArgs('slot-input'), app, failed);
-    return read.next(unit).next(input);
+    return read.next(claim).next(unit).next(input);
+  }
+
+  /** claimLock lets one slot run hold the stage at a time, so the slot role only ever sees one run's tables. */
+  private claimLock(config: StageConfig): tasks.CallAwsService {
+    return tasks.CallAwsService.jsonata(this, 'ClaimSlot', {
+      service: 'dynamodb',
+      action: 'putItem',
+      iamResources: [tableArn(config)],
+      iamAction: 'dynamodb:PutItem',
+      parameters: {
+        TableName: stateTableName(config),
+        Item: {
+          pk: { S: SLOT_LOCK.pk }, sk: { S: SLOT_LOCK.sk }, run: { S: '{% $states.context.Execution.Name %}' },
+          expiresAt: { N: `{% $string($floor($millis() / 1000) + ${SLOT_RUN_TIMEOUT_HOURS * 3600}) %}` },
+        },
+        ConditionExpression: 'attribute_not_exists(pk) OR expiresAt < :now',
+        ExpressionAttributeValues: { ':now': { N: '{% $string($floor($millis() / 1000)) %}' } },
+      },
+    });
+  }
+
+  private recordBusy(config: StageConfig): sfn.Chain {
+    const body = "{% $string({'state': 'refused', 'app': $run.slot.app, 'stage': $run.slot.stage, 'reason': 'another slot run holds the stage; one slot run runs at a time'}) %}";
+    const write = tasks.CallAwsService.jsonata(this, 'SlotBusy', {
+      service: 'dynamodb',
+      action: 'updateItem',
+      iamResources: [tableArn(config)],
+      iamAction: 'dynamodb:UpdateItem',
+      parameters: {
+        TableName: stateTableName(config),
+        Key: "{% {'pk': {'S': 'BRAIN#' & $run.dataset}, 'sk': {'S': $run.record}} %}",
+        UpdateExpression: 'SET body = :b',
+        ExpressionAttributeValues: { ':b': { S: body } },
+      },
+    });
+    return sfn.Chain.start(write).next(new sfn.Succeed(this, 'Busy'));
+  }
+
+  private releaseLock(config: StageConfig): tasks.CallAwsService {
+    const release = tasks.CallAwsService.jsonata(this, 'ReleaseSlot', {
+      service: 'dynamodb',
+      action: 'deleteItem',
+      iamResources: [tableArn(config)],
+      iamAction: 'dynamodb:DeleteItem',
+      parameters: {
+        TableName: stateTableName(config),
+        Key: { pk: { S: SLOT_LOCK.pk }, sk: { S: SLOT_LOCK.sk } },
+        ConditionExpression: '#r = :me',
+        ExpressionAttributeNames: { '#r': 'run' },
+        ExpressionAttributeValues: { ':me': { S: '{% $states.context.Execution.Name %}' } },
+      },
+    });
+    return release;
   }
 
   private brainArgs(step: string): Record<string, string> {
@@ -165,7 +223,9 @@ export class SlotStates extends Construct {
       iamAction: 'lambda:InvokeFunction',
       parameters: { FunctionName: apiFunctionArn(config), InvocationType: 'Event', Payload: "{% $string({'refreshHome': $run.dataset}) %}" },
     });
-    list.next(each).next(refresh).next(new sfn.Succeed(this, 'Dropped'));
+    const release = this.releaseLock(config);
+    release.addCatch(refresh, { errors: ['DynamoDB.ConditionalCheckFailedException'] });
+    list.next(each).next(release).next(refresh).next(new sfn.Succeed(this, 'Dropped'));
     return { start: list };
   }
 }
