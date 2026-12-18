@@ -92,19 +92,8 @@ func window(m string, from, to int) []string {
 func FindSteps(s Series) []Change {
 	var out []Change
 	for _, m := range s.Months {
-		before, ok1 := mean(s, window(m, -StepMonths, 0))
-		after, ok2 := mean(s, window(m, 0, StepMonths))
-		if !ok1 || !ok2 || before == 0 || math.Abs(after/before-1) <= StepShare {
-			continue
-		}
-		stays := true
-		for _, x := range window(m, 0, StepMonths) {
-			if math.Abs(s.V[x]/before-1) <= StepShare || (s.V[x] > before) != (after > before) {
-				stays = false
-			}
-		}
 		prev, ok := s.V[shift(m, -1)]
-		if !stays || !ok {
+		if !ok || !steps(s, m) {
 			continue
 		}
 		c := Change{Kind: ChangeStep, Month: m, Before: prev, After: s.V[m]}
@@ -117,6 +106,21 @@ func FindSteps(s Series) []Change {
 		out = append(out, c)
 	}
 	return out
+}
+
+// steps is whether the value steps at m by more than 5% and each of the next 3 months stays past the step.
+func steps(s Series, m string) bool {
+	before, ok1 := mean(s, window(m, -StepMonths, 0))
+	after, ok2 := mean(s, window(m, 0, StepMonths))
+	if !ok1 || !ok2 || before == 0 || math.Abs(after/before-1) <= StepShare {
+		return false
+	}
+	for _, x := range window(m, 0, StepMonths) {
+		if math.Abs(s.V[x]/before-1) <= StepShare || (s.V[x] > before) != (after > before) {
+			return false
+		}
+	}
+	return true
 }
 
 // FindStart finds the month a charge starts: under 1% of rows before it, over half of rows in each of the next 3.

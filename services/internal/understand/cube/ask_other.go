@@ -43,20 +43,43 @@ func rateBy(cells []Cell, label func(Cell) string) (text string, n numbers, shar
 
 func (g grammar) snapshot(ctx context.Context) ([]found, []string, error) {
 	p := g.p
-	tenure, err := g.read(ctx, "base", []string{"band"}, outcomeValues(p))
-	if err != nil {
-		return nil, nil, err
+	var cubes [3]Cells
+	for i, keys := range [][]string{{"band"}, {"kind", "band"}, {"kind", "band", "extra"}} {
+		grain := "segment"
+		if i == 0 {
+			grain = "base"
+		}
+		c, err := g.read(ctx, grain, keys, outcomeValues(p))
+		if err != nil {
+			return nil, nil, err
+		}
+		cubes[i] = c
 	}
-	segments, err := g.read(ctx, "segment", []string{"kind", "band"}, outcomeValues(p))
-	if err != nil {
-		return nil, nil, err
+	tenure, segments, pairs := cubes[0], cubes[1], cubes[2]
+	out, strongest := g.segmentQuestions(segments)
+	if f, ok := g.snapshotTenure(tenure); ok {
+		out = append(out, f)
 	}
-	pairs, err := g.read(ctx, "segment", []string{"kind", "band", "extra"}, outcomeValues(p))
-	if err != nil {
-		return nil, nil, err
+	if f, ok := g.snapshotMoney(tenure); ok {
+		out = append(out, f)
 	}
+	if f, ok := g.snapshotPair(pairs, strongest); ok {
+		out = append(out, f, g.snapshotTest(&f))
+	}
+	cannot := []string{
+		"One snapshot with no time column: CEAP cannot see when a customer left or what changed before.",
+		"No dated change of price or rule: CEAP cannot run a natural experiment on this copy.",
+	}
+	if p.Tenure == "" {
+		cannot = append(cannot, "No tenure column: CEAP cannot say how long customers stayed.")
+	}
+	return out, cannot, nil
+}
+
+// segmentQuestions asks the outcome rate by each segment column, the 6 that spread it most, and names the strongest.
+func (g grammar) segmentQuestions(segments Cells) (out []found, strongest string) {
+	p := g.p
 	outcome := words(p.Outcome)
-	var out []found
 	by := map[string][]Cell{}
 	var kinds []string
 	for _, c := range segments.Rows {
@@ -85,27 +108,10 @@ func (g grammar) snapshot(ctx context.Context) ([]found, []string, error) {
 			Text: fmt.Sprintf("%s rate by %s, highest first: %s. %s goes with %s here; this does not say why.", sentence(outcome), words(k), text, sentence(outcome), words(k))}
 		out = append(out, found{q: q, a: a, lever: ActKeep, support: g.rows, share: spread(by[k]), what: fmt.Sprintf("the %s rate spread across %s, %s", outcome, words(k), pct(spread(by[k])))})
 	}
-	strongest := ""
 	if len(kinds) > 0 {
 		strongest = kinds[0]
 	}
-	if f, ok := g.snapshotTenure(tenure); ok {
-		out = append(out, f)
-	}
-	if f, ok := g.snapshotMoney(tenure); ok {
-		out = append(out, f)
-	}
-	if f, ok := g.snapshotPair(pairs, strongest); ok {
-		out = append(out, f, g.snapshotTest(f))
-	}
-	cannot := []string{
-		"One snapshot with no time column: CEAP cannot see when a customer left or what changed before.",
-		"No dated change of price or rule: CEAP cannot run a natural experiment on this copy.",
-	}
-	if p.Tenure == "" {
-		cannot = append(cannot, "No tenure column: CEAP cannot say how long customers stayed.")
-	}
-	return out, cannot, nil
+	return out, strongest
 }
 
 // spread is how far the outcome rate moves across a segment's values: highest less lowest rate.
@@ -223,7 +229,7 @@ func twoValued(cells []Cell) bool {
 	return len(values) == 2
 }
 
-func (g grammar) snapshotTest(pair found) found {
+func (g grammar) snapshotTest(pair *found) found {
 	p := g.p
 	outcome := words(p.Outcome)
 	seg, value, band := pair.q.Slots["segment"], pair.q.Slots["value"], pair.q.Slots["band_value"]
@@ -248,14 +254,30 @@ func (g grammar) transaction(ctx context.Context) ([]found, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
+	out := g.rateQuestions(types, bands)
+	if f, ok := g.moneyByType(types); ok {
+		out = append(out, f)
+	}
+	cannot := []string{"Personal and key columns are not dimensions: CEAP cannot rank single customers, cards or accounts here."}
+	if p.Outcome == "" {
+		cannot = append(cannot, "No outcome column: CEAP cannot say which transactions went wrong.")
+	}
+	return out, cannot, nil
+}
+
+// rateQuestions asks the outcome rate by type and by amount band.
+func (g grammar) rateQuestions(types, bands Cells) []found {
+	p := g.p
 	var out []found
 	if p.Outcome != "" {
 		outcome := words(p.Outcome)
-		for _, by := range []struct {
+		dims := []struct {
 			id, dim string
 			cells   Cells
 			col     string
-		}{{"type", words(p.Type), types, p.Type}, {"band", words(p.Amount) + " band", bands, p.Amount}} {
+		}{{"type", words(p.Type), types, p.Type}, {"band", words(p.Amount) + " band", bands, p.Amount}}
+		for i := range dims {
+			by := &dims[i]
 			if by.col == "" || len(by.cells.Rows) < 2 {
 				continue
 			}
@@ -271,14 +293,7 @@ func (g grammar) transaction(ctx context.Context) ([]found, []string, error) {
 			out = append(out, found{q: q, a: a, lever: ActBlock, support: g.rows, share: spread(by.cells.Rows) * 10, what: fmt.Sprintf("the %s rate spread across %s", outcome, by.dim)})
 		}
 	}
-	if f, ok := g.moneyByType(types); ok {
-		out = append(out, f)
-	}
-	cannot := []string{"Personal and key columns are not dimensions: CEAP cannot rank single customers, cards or accounts here."}
-	if p.Outcome == "" {
-		cannot = append(cannot, "No outcome column: CEAP cannot say which transactions went wrong.")
-	}
-	return out, cannot, nil
+	return out
 }
 
 func (g grammar) moneyByType(types Cells) (found, bool) {

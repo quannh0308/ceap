@@ -3,6 +3,7 @@ package cube
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -163,12 +164,29 @@ func asked(t *testing.T, qs Questions, id string) Asked {
 	i := slices.IndexFunc(qs.Asked, func(a Asked) bool { return a.Question.ID == id })
 	if i < 0 {
 		var ids []string
-		for _, a := range qs.Asked {
-			ids = append(ids, a.Question.ID)
+		for i := range qs.Asked {
+			ids = append(ids, qs.Asked[i].Question.ID)
 		}
 		t.Fatalf("no question %s in %v", id, ids)
 	}
 	return qs.Asked[i]
+}
+
+func checkAsked(t *testing.T, qs Questions) {
+	t.Helper()
+	for i := range qs.Asked {
+		a := &qs.Asked[i]
+		q := &a.Question
+		if q.Rank != i+1 || (i > 0 && q.Score > qs.Asked[i-1].Question.Score) {
+			t.Errorf("%s is out of rank", q.ID)
+		}
+		if err := errors.Join(Grounded(a.Answer.Text, a.Answer.Numbers), CheckWording(a.Answer.Text, false)); err != nil {
+			t.Errorf("%s: %v in %q", q.ID, err, a.Answer.Text)
+		}
+		if q.Why[0] == "" || q.Why[1] == "" || q.Why[2] == "" || len(a.Answer.SQL) == 0 || a.Answer.Strength == "" || a.Answer.Strength == StrengthProven {
+			t.Errorf("%s lacks a reason, SQL or a strength no test proved: %+v", q.ID, a)
+		}
+	}
 }
 
 func TestTheTaxiEngineAsksRankedQuestionsWhoseEveryNumberIsInTheAnswer(t *testing.T) {
@@ -176,24 +194,11 @@ func TestTheTaxiEngineAsksRankedQuestionsWhoseEveryNumberIsInTheAnswer(t *testin
 	if qs.Role != "operator" || qs.Goals[0] != "more rides per hour" || len(qs.Cannot) < 2 {
 		t.Fatalf("role %s goals %v cannot %v", qs.Role, qs.Goals, qs.Cannot)
 	}
-	for i, a := range qs.Asked {
-		q := a.Question
-		if q.Rank != i+1 || (i > 0 && q.Score > qs.Asked[i-1].Question.Score) {
-			t.Errorf("%s is out of rank", q.ID)
-		}
-		if err := Grounded(a.Answer.Text, a.Answer.Numbers); err != nil {
-			t.Errorf("%s: %v in %q", q.ID, err, a.Answer.Text)
-		}
-		if err := CheckWording(a.Answer.Text, false); err != nil {
-			t.Errorf("%s: %v", q.ID, err)
-		}
-		if q.Why[0] == "" || q.Why[1] == "" || q.Why[2] == "" || len(a.Answer.SQL) == 0 || a.Answer.Strength == "" {
-			t.Errorf("%s lacks a reason, SQL or strength: %+v", q.ID, a)
-		}
-		if a.Answer.Strength == StrengthProven {
-			t.Errorf("%s: no test ran, so nothing is proven", q.ID)
-		}
-	}
+	checkAsked(t, qs)
+}
+
+func TestTheTaxiChangesReadAsTheSpecSays(t *testing.T) {
+	qs := askTaxi(t, "")
 	fare := asked(t, qs, "change_fare_per_mile_2012-09")
 	if !strings.Contains(fare.Answer.Text, "No change in rides larger than 10.2% found") || fare.Answer.Strength != StrengthEstimated {
 		t.Fatalf("fare change: %+v", fare.Answer)
@@ -227,7 +232,7 @@ func TestTheRegulatorRanksTheFeeQuestionHigherThanTheOperator(t *testing.T) {
 
 func TestAnEngineRunStopsAtItsCap(t *testing.T) {
 	m := &meter{q: engineCube(t), cap: 0}
-	if _, err := m.RunQuery(context.Background(), "SELECT 1", nil); err != ErrOverCap {
+	if _, err := m.RunQuery(context.Background(), "SELECT 1", nil); !errors.Is(err, ErrOverCap) {
 		t.Fatalf("err %v", err)
 	}
 }

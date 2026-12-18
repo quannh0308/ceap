@@ -43,8 +43,8 @@ func (s *Server) briefGoals(ctx context.Context, id string) ([]string, error) {
 		return nil, err
 	}
 	var out []string
-	for _, g := range st.Read.Goals {
-		if g.Source == brief.SourceBrief || g.Source == brief.SourceBoth {
+	for i := range st.Read.Goals {
+		if g := &st.Read.Goals[i]; g.Source == brief.SourceBrief || g.Source == brief.SourceBoth {
 			out = append(out, g.Title)
 		}
 	}

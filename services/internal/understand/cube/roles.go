@@ -60,7 +60,7 @@ func Roles(shape string) []Role { return slices.Clone(shapeRoles[shape]) }
 
 // PickRole is the owner's role when it is one the shape offers, else the shape's first role, and whether the owner
 // picked it.
-func PickRole(shape, picked string) (Role, string) {
+func PickRole(shape, picked string) (role Role, pick string) {
 	roles := shapeRoles[shape]
 	if i := slices.IndexFunc(roles, func(r Role) bool { return r.ID == picked }); i >= 0 {
 		return roles[i], RolePicked
@@ -73,7 +73,7 @@ func PickRole(shape, picked string) (Role, string) {
 
 // can is how well a role can act on a lever: 1 when it holds it, 0.3 when another role of the shape must, 0 when
 // nobody can.
-func (r Role) can(shape, lever string) (float64, string) {
+func (r Role) can(shape, lever string) (score float64, why string) {
 	if lever == "" {
 		return 0, "nobody can change this from the data"
 	}
