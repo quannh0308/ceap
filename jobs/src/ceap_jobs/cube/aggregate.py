@@ -30,7 +30,14 @@ ROLLUPS: dict[str, dict[str, tuple[str, ...]]] = {
 }
 # ROW_GRAINS are grains read from the rows, not from the base: the trip base holds no calendar
 # day, and a day cell keeps no hour or place, so enrichment by date (weather) joins on it.
-ROW_GRAINS: dict[str, dict[str, tuple[str, ...]]] = {"trip": {"day": ("_day", "_day_type")}}
+# place_day keeps a calendar day per place and day or night band, for the guidance pairs
+# and their weekly reads.
+ROW_GRAINS: dict[str, dict[str, tuple[str, ...]]] = {
+    "trip": {
+        "day": ("_day", "_day_type"),
+        "place_day": ("_day", "_day_type", "_place", "_extra"),
+    }
+}
 NO_BASE_DIGEST = ("trip", "transaction")
 # DIGEST_ROLLUPS are the rollups whose digests a story reads, per shape.
 # A shape not named here digests every rollup.

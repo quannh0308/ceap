@@ -171,6 +171,10 @@ def test_a_trip_cube_counts_every_row_once_and_names_each_rule(
     assert all(
         d["day_type"] in {"weekday", "weekend"} and d["digests"]["fare_amount"] == [] for d in dates
     )
+    places = cube.where("grain = 'place_day'").collect()
+    assert sum(d["rows"] for d in places) == 400
+    assert len({(d["day"], d["place"], d["extra"]) for d in places}) == len(places)
+    assert {d["day"] for d in places} == {d["day"] for d in dates}
 
 
 def test_a_cube_whose_totals_differ_from_the_version_writes_nothing(
