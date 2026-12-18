@@ -4,6 +4,8 @@ from typing import Any
 from ceap_jobs.brain.generic import NAMESPACE, Spec, safe_name
 
 SLOT_NAMESPACE = "ceap_slot"
+# The slot input lives in its own table bucket: the slot role holds no right on the lake bucket.
+SLOT_CATALOG = "ceapslot"
 CUTS = 3
 FEATURES, MODEL = "features", "model"
 KEYS = ("entity_key", "label_time")
@@ -17,8 +19,8 @@ def run_id(run: str) -> str:
     return rid
 
 
-def slot_table(catalog: str, run: str, part: str) -> str:
-    return f"{catalog}.{SLOT_NAMESPACE}.run_{run_id(run)}_{part}"
+def slot_table(run: str, part: str) -> str:
+    return f"{SLOT_CATALOG}.{SLOT_NAMESPACE}.run_{run_id(run)}_{part}"
 
 
 def input_parts(stage: str) -> list[str]:

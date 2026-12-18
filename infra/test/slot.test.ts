@@ -28,18 +28,20 @@ test('the slot role allows no landing, models or CEAP lake read, and denies each
     expect(text(s.Resource)).not.toMatch(/uploads\/|imports\/|"\/models\/\*"|\/models\/\*"/);
     expect(actions(s)).not.toContain('s3tables:*');
   }
-  const tableAllows = allows.filter((s) => actions(s).some((a) => a.startsWith('s3tables:') && a !== 's3tables:GetTableBucket'));
+  const tableAllows = allows.filter((s) => actions(s).some((a) => a.startsWith('s3tables:')));
   expect(tableAllows.length).toBeGreaterThan(0);
   for (const s of tableAllows) {
-    expect(s.Condition).toEqual({ StringEquals: { 's3tables:namespace': 'ceap_slot' } });
+    expect(text(s.Resource)).toContain('bucket/ceap-test-slot');
+    expect(text(s.Resource)).not.toContain('TableBucket');
   }
   const catalog = allows.find((s) => s.Sid === 'SlotCatalog');
-  expect(text(catalog?.Resource)).toContain('/ceap_slot');
-  expect(text(catalog?.Resource)).not.toMatch(/database\/[^"]*\/\*"/);
+  expect(text(catalog?.Resource)).toContain('s3tablescatalog/ceap-test-slot/ceap_slot');
+  expect(text(catalog?.Resource)).not.toContain('ceap-test-tables');
   const denied = statements.filter((s) => s.Effect === 'Deny').map((s) => s.Sid);
   expect(denied).toEqual(expect.arrayContaining(['DenyLanding', 'DenyModels', 'DenyLakeTables', 'DenyLakeCatalog', 'DenyPersonal']));
   const lake = statements.find((s) => s.Sid === 'DenyLakeTables');
-  expect(lake?.Condition).toEqual({ StringEquals: { 's3tables:namespace': ['ceap'] } });
+  expect(lake?.Condition).toBeUndefined();
+  expect(actions(lake as Statement)).toEqual(['s3tables:*']);
   expect(text(statements.find((s) => s.Sid === 'SlotModels')?.Resource)).toContain('/slot-models/*');
 });
 

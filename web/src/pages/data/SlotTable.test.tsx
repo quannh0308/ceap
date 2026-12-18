@@ -1,0 +1,22 @@
+import { render, screen } from '@testing-library/react';
+import { describeGap, describeLeak, SlotTable, type SlotResult } from './SlotTable';
+
+const SQL: SlotResult = { app: 'features-sql', stage: 'features', state: 'passed', champion: true, prAuc: 0.991, defaultPrAuc: 0.949, rulePrAuc: 0.006, gapLow: 0.031, gapHigh: 0.052, leak: { passed: true, compared: 30000, cuts: [600, 650, 700] }, reason: 'it beat the default' };
+
+test('a judged app reads its result, CEAP numbers, its gap over the default and the leak check', () => {
+  render(<SlotTable slots={[SQL, { app: 'logistic-model', stage: 'model', state: 'failed' }]} />);
+  expect(screen.getByRole('table', { name: /Stage apps judged/ })).toBeTruthy();
+  expect(screen.getByText('Champion')).toBeTruthy();
+  expect(screen.getByText('0.991')).toBeTruthy();
+  expect(screen.getByText('+0.031 to +0.052')).toBeTruthy();
+  expect(screen.getByText('passed: 30,000 rows at 3 cut times')).toBeTruthy();
+  expect(screen.getByText('not needed: CEAP keeps the test labels')).toBeTruthy();
+});
+
+test('missing numbers read as a dash and an empty list renders nothing', () => {
+  expect(describeGap({ app: 'a', stage: 'features', state: 'running' })).toBe('-');
+  expect(describeGap({ app: 'a', stage: 'features', state: 'failed', gapLow: -0.02, gapHigh: 0.01 })).toBe('-0.020 to +0.010');
+  expect(describeLeak({ app: 'a', stage: 'features', state: 'leaked', leak: { passed: false } })).toBe('failed');
+  const { container } = render(<SlotTable slots={[]} />);
+  expect(container.innerHTML).toBe('');
+});

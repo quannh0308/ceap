@@ -8,6 +8,7 @@ import { Banner, Card, describeProblem, PageHeader, Skeleton } from '../../ui/Su
 import { describeArrow, describeBandCaption, describeExpected, describeLabelCount, describeModel, describeRuleUse, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
 import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { OutcomeCardView } from './OutcomeCardView';
+import { SlotTable } from './SlotTable';
 import { NotReady } from './NotReady';
 import { TrustDetails, TrustLine } from '../Trust';
 
@@ -116,6 +117,7 @@ function ModelExtras({ id, model, drivers }: { id: string; model: LearnedModel; 
     <>
       {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}
       {model.card && <OutcomeCardView id={id} model={model} card={model.card} />}
+      {model.slots && <SlotTable slots={model.slots} />}
     </>
   );
 }

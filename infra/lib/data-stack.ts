@@ -11,7 +11,7 @@ import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, READER_TABLE_PERMISSIO
 import { LakeTables } from './lake-tables';
 import { OutcomeSchedules } from './outcome-schedules';
 import { PersonalStore, buildPersonalProbeStatements, buildPersonalStatements, personalBucketName, personalCatalogId, personalKeyName, personalReadRoleArn, personalRunSecretPrefix, personalWorkgroupName } from './personal-grants';
-import { SLOT_NAMESPACE, SlotRole } from './slot-role';
+import { SLOT_NAMESPACE, SlotRole, buildSlotJobStatements, slotBucketArn, slotBucketName } from './slot-role';
 import { SlotStates } from './slot-states';
 import { StageConfig } from './stage-config';
 
@@ -100,19 +100,21 @@ export class DataStack extends Stack {
   // createSlots is the slot namespace, the locked-down slot role and job, and the slot workflow.
   private createSlots(props: DataStackProps, tableBucketName: string): void {
     const { config, key, artifacts } = props;
-    const namespace = new s3tables.CfnNamespace(this, 'SlotNamespace', { namespace: SLOT_NAMESPACE, tableBucketArn: this.tableBucketArn });
     const slot = new SlotRole(this, 'Slot', {
       config, key, landing: props.landing, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName,
       library: this.jobs.library, securityConfiguration: this.jobs.securityConfiguration,
     });
+    for (const s of buildSlotJobStatements(config)) {
+      this.jobs.role.addToPolicy(s);
+    }
     for (const [id, roleArn] of [['SlotRole', slot.role.roleArn], ['SlotJobs', this.jobs.role.roleArn]] as const) {
-      const grant = { config, tableBucketName, database: SLOT_NAMESPACE, roleArn };
+      const grant = { config, tableBucketName: slotBucketName(config), database: SLOT_NAMESPACE, roleArn };
       const db = grantDatabase(this, `${id}DatabaseGrant`, { ...grant, permissions: JOB_DATABASE_PERMISSIONS });
-      db.addResourceDependency(namespace);
+      db.addResourceDependency(slot.namespace);
       grantTables(this, `${id}TablesGrant`, { ...grant, permissions: JOB_TABLE_PERMISSIONS }).addResourceDependency(db);
     }
     new SlotStates(this, 'SlotStates', {
-      config, key, brainJobName: brainJobName(config), slotJobName: slot.jobName, tableBucketArn: this.tableBucketArn,
+      config, key, brainJobName: brainJobName(config), slotJobName: slot.jobName, tableBucketArn: slotBucketArn(config),
       apps: slot.apps, appCode: slot.appCode, landingBucket: props.landing.bucketName, artifactsBucket: artifacts.bucketName,
     });
   }

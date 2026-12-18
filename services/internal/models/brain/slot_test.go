@@ -59,8 +59,8 @@ func TestStartSlotSizesThreeStepsOnTheNewestVersionAndMarksTheCardRunning(t *tes
 		t.Fatalf("run %+v", run)
 	}
 	var spec Spec
-	if json.Unmarshal(run.Spec, &spec) != nil || spec.Label.Version != 3 {
-		t.Fatalf("spec %s", run.Spec)
+	if json.Unmarshal(run.Spec, &spec) != nil || spec.Label.Version != 3 || run.Rows != 6_362_620 {
+		t.Fatalf("spec %s rows %d", run.Spec, run.Rows)
 	}
 	for _, step := range []string{"input", "app", "judge"} {
 		s := run.Steps[step]
@@ -71,6 +71,19 @@ func TestStartSlotSizesThreeStepsOnTheNewestVersionAndMarksTheCardRunning(t *tes
 	card, ok, _ := b.GetBlob(ctx, Key("paysim_full"), run.Record)
 	if !ok || !strings.Contains(string(card), `"state":"running"`) || !strings.Contains(string(card), "estimateUsd") {
 		t.Fatalf("card %s", card)
+	}
+}
+
+func TestStartSlotJudgesOnTheVersionTheChampionLearnedFrom(t *testing.T) {
+	b, r := &fakeBlobs{}, &fakeSlots{}
+	acceptedOutcome(t, b, `{"dataVersion":2,"counts":{"train":{"positives":3175,"negatives":3789646},"calibration":{"positives":780,"negatives":1275496},"test":{"positives":4258,"negatives":1289265}}}`)
+	m := featuresApp()
+	if err := StartSlot(context.Background(), b, r, paysimFamily(), "label-paysim_full-is_fraud", &m, app.StageFeatures, map[string]string{"sql": "x"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	var spec Spec
+	if json.Unmarshal(r.runs[0].Spec, &spec) != nil || spec.Label.Version != 2 || r.runs[0].Rows != 6_362_620 {
+		t.Fatalf("spec %s rows %d", r.runs[0].Spec, r.runs[0].Rows)
 	}
 }
 

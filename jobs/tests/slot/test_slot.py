@@ -75,9 +75,7 @@ def make_rows(n: int, seed: int = 3) -> list[tuple[Any, ...]]:
         fraud = int(kind != "PAYMENT" and rng.random() < 0.4)
         new = 0.0 if fraud and rng.random() < 0.8 else round(old - amount, 2)
         flag = int(fraud and rng.random() < 0.05)
-        rows.append(
-            (i // 10, kind, amount, f"C{i}", old, new, fraud, flag, f"p{i}@x", f"h{i}", 1)
-        )
+        rows.append((i // 10, kind, amount, f"C{i}", old, new, fraud, flag, f"p{i}@x", f"h{i}", 1))
     return rows
 
 
@@ -85,10 +83,8 @@ def make_rows(n: int, seed: int = 3) -> list[tuple[Any, ...]]:
 def pay(spark: SparkSession) -> dict[str, Any]:
     table = f"local.ceap.ds_{TABLE}"
     spark.sql(f"DROP TABLE IF EXISTS {table}")
-    spark.createDataFrame(make_rows(4_000), schema=COLUMNS).writeTo(table).using(
-        "iceberg"
-    ).create()
-    spark.sql("CREATE NAMESPACE IF NOT EXISTS local.ceap_slot")
+    spark.createDataFrame(make_rows(4_000), schema=COLUMNS).writeTo(table).using("iceberg").create()
+    spark.sql("CREATE NAMESPACE IF NOT EXISTS ceapslot.ceap_slot")
     return pay_spec()
 
 
@@ -129,8 +125,8 @@ def run_slot(
     slot = {"app": app, "stage": stage, "config": config or {}}
     if stage == "model":
         slot["output"] = "scores"
-    learner = {"train": train_sklearn, "load": load_sklearn, "draws": 50}
-    outcome.run_learn(args_of(spec, "slot-input", slot, run), db, s3, spark, **learner)
+    learner = (train_sklearn, load_sklearn, 50)
+    outcome.run_learn(args_of(spec, "slot-input", slot, run), db, s3, spark, *learner)
     entry = "model/job.py" if stage == "model" else "features/job.py"
     launch_args = {
         "app": app,
@@ -143,7 +139,7 @@ def run_slot(
         "config": json.dumps(config or {}),
     }
     launcher.launch(spark, s3, launch_args, folder=Path(f"/tmp/ceap-slot-test-{run}"))
-    out = outcome.run_learn(args_of(spec, "slot-judge", slot, run), db, s3, spark, **learner)
+    out = outcome.run_learn(args_of(spec, "slot-judge", slot, run), db, s3, spark, *learner)
     return db, s3, out["slot"]
 
 
@@ -157,12 +153,13 @@ def test_the_features_input_hides_the_label_raw_personal_and_ceap_columns(
     assert rows.columns[:2] == ["entity_key", "label_time"]
     assert "email__h" in rows.columns and "email" not in rows.columns
     assert "is_fraud" not in rows.columns and "is_flagged_fraud" in rows.columns
-    assert rows.first()["entity_key"] == "0|C0"
+    first = rows.first()
+    assert first is not None and first["entity_key"] == "0|C0"
 
 
 def test_names_and_parts() -> None:
     assert run_id("Exec-1:ab") == "exec_1_ab"
-    assert slot_table("c", "R1", "cut2_in") == "c.ceap_slot.run_r1_cut2_in"
+    assert slot_table("R1", "cut2_in") == "ceapslot.ceap_slot.run_r1_cut2_in"
     assert [output_part(p) for p in input_parts("features")] == [
         "feat",
         "cut1_feat",
@@ -178,8 +175,8 @@ def test_the_model_input_keeps_test_labels_in_ceap(
     spark: SparkSession, pay: dict[str, Any]
 ) -> None:
     written = write_inputs(spark, "local", pay, "m0", "model")
-    fit = spark.table(slot_table("local", "m0", "fit"))
-    test = spark.table(slot_table("local", "m0", "test"))
+    fit = spark.table(slot_table("m0", "fit"))
+    test = spark.table(slot_table("m0", "test"))
     assert {"label", "weight", "window"} <= set(fit.columns)
     assert "label" not in test.columns and "window" not in test.columns
     assert {r["window"] for r in fit.select("window").distinct().collect()} == {

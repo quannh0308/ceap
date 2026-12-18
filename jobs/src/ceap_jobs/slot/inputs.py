@@ -80,15 +80,15 @@ def write_features_inputs(
     cuts = find_cuts(base.where("in_population"))
     leak_cuts = pick_leak_cuts(base.where("in_population"), cuts)
     rows = features_input(read_rows(spark, catalog, spec), spec)
-    rows.writeTo(slot_table(catalog, run, "in")).using("iceberg").createOrReplace()
+    rows.writeTo(slot_table(run, "in")).using("iceberg").createOrReplace()
     for i, t in enumerate(leak_cuts, start=1):
         cut = rows.where(sf.col("label_time") < sf.lit(t))
-        cut.writeTo(slot_table(catalog, run, f"cut{i}_in")).using("iceberg").createOrReplace()
+        cut.writeTo(slot_table(run, f"cut{i}_in")).using("iceberg").createOrReplace()
     columns = [c for c in rows.columns if c not in ("entity_key", "label_time")]
     return {
         "cuts": cuts,
         "leakCuts": leak_cuts,
-        "inputRows": spark.table(slot_table(catalog, run, "in")).count(),
+        "inputRows": spark.table(slot_table(run, "in")).count(),
         "inputColumns": columns,
     }
 
@@ -120,9 +120,9 @@ def write_model_inputs(
     keys = ["entity_key", "label_time"]
     sample = weight_sample(draw_sample(rows, counts, mode), counts)
     fit = sample.select(*keys, "window", "label", "weight", *names)
-    fit.writeTo(slot_table(catalog, run, "fit")).using("iceberg").createOrReplace()
+    fit.writeTo(slot_table(run, "fit")).using("iceberg").createOrReplace()
     test = rows.where(sf.col("window") == TEST).select(*keys, *names)
-    test.writeTo(slot_table(catalog, run, "test")).using("iceberg").createOrReplace()
+    test.writeTo(slot_table(run, "test")).using("iceberg").createOrReplace()
     sizes = {r["window"]: int(r["count"]) for r in fit.groupBy("window").count().collect()}
     return {
         "cuts": cuts,
@@ -130,7 +130,7 @@ def write_model_inputs(
         "features": names,
         "counts": counts,
         "sample": {w: sizes.get(w, 0) for w in (TRAIN, CALIBRATION)},
-        "testRows": spark.table(slot_table(catalog, run, "test")).count(),
+        "testRows": spark.table(slot_table(run, "test")).count(),
     }
 
 

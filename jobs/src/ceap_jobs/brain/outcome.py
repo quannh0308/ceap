@@ -733,7 +733,15 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
     parser = argparse.ArgumentParser(prog="ceap-outcome")
     for name in ("--step", "--spec", "--state_table"):
         parser.add_argument(name, required=True)
-    for name in ("--mode", "--run", "--catalog_id", "--warehouse", "--artifacts_bucket", "--slot"):
+    for name in (
+        "--mode",
+        "--run",
+        "--catalog_id",
+        "--warehouse",
+        "--artifacts_bucket",
+        "--slot",
+        "--slot_catalog_id",
+    ):
         parser.add_argument(name, default="")
     parser.add_argument("--catalog", default="s3tablescatalog")
     args, _ = parser.parse_known_args(argv)
@@ -744,11 +752,14 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
 
 def main(argv: list[str], db: Items, s3: Objects) -> dict[str, Any]:
     from ceap_jobs.session import Catalog, build_session
+    from ceap_jobs.slot.names import SLOT_CATALOG
 
     args = parse_args(argv)
+    warehouse = args["warehouse"] or None
     spark = build_session(
         "ceap-outcome",
-        Catalog(args["catalog"], args["catalog_id"] or None, args["warehouse"] or None),
+        Catalog(args["catalog"], args["catalog_id"] or None, warehouse),
+        Catalog(SLOT_CATALOG, args["slot_catalog_id"] or None, warehouse),
     )
     spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
     return run_learn(args, db, s3, spark)

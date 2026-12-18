@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
@@ -85,18 +86,17 @@ func StartSlot(ctx context.Context, b home.BlobStore, r SlotRunner, f home.Famil
 			return &SlotRefusedError{Reason: fmt.Sprintf("the app %s needs the config value %s", m.App, k.Key)}
 		}
 	}
-	t := f.Table(spec.Label.Table)
-	spec.Label.Version = t.Version
+	rows := pinChampionVersion(st, &spec, f.Table(spec.Label.Table))
 	slot := Slot{App: m.App, Stage: stage, Output: s.Output, RowsPerWorkerSecond: s.Cost.RowsPerWorkerSecond, Config: config}
 	if slot.Config == nil {
 		slot.Config = map[string]string{}
 	}
-	run, err := OutcomeRun(f.ID, spec, ModeJudge, t.Rows, championPositives(st, t.Rows))
+	run, err := OutcomeRun(f.ID, spec, ModeJudge, rows, championPositives(st, rows))
 	if err != nil {
 		return err
 	}
 	run.Kind, run.Record, run.Slot = KindSlot, SlotKey(name, m.App), &slot
-	run.Steps = SizeSlot(t.Rows, championPositives(st, t.Rows), spec.FeatureCount(), slot)
+	run.Steps = SizeSlot(rows, championPositives(st, rows), spec.FeatureCount(), slot)
 	body, err := json.Marshal(map[string]any{"state": "running", "app": m.App, "stage": stage, "startedAt": now.UTC().Format(time.RFC3339), "estimateUsd": RunUSD(run.Steps)})
 	if err != nil {
 		return err
@@ -105,6 +105,25 @@ func StartSlot(ctx context.Context, b home.BlobStore, r SlotRunner, f home.Famil
 		return err
 	}
 	return r.StartSlot(ctx, run)
+}
+
+// pinChampionVersion judges the app on the version the champion learned from, so the default it is judged against
+// learns on the same rows; with no recorded version it takes the newest. It returns the rows of that version.
+func pinChampionVersion(st OutcomeState, spec *Spec, t business.Table) int64 {
+	var c struct {
+		DataVersion int                         `json:"dataVersion"`
+		Counts      map[string]map[string]int64 `json:"counts"`
+	}
+	if json.Unmarshal(st.Champion, &c) != nil || c.DataVersion == 0 || len(c.Counts) == 0 {
+		spec.Label.Version = t.Version
+		return t.Rows
+	}
+	spec.Label.Version = c.DataVersion
+	n := int64(0)
+	for _, w := range c.Counts {
+		n += w["positives"] + w["negatives"]
+	}
+	return n
 }
 
 // positivesOf reads the positives from the champion's window counts, or sizes for the largest sample.

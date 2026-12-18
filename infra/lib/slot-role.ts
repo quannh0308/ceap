@@ -7,9 +7,11 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import { Construct } from 'constructs';
 import { APPS_DIR } from './app-stack';
+import { pickRemovalPolicy } from './foundation-stack';
 import { GLUE_VERSION, IMPORTS_PREFIX, JOBS_DIR, MODELS_PREFIX, TABLE_CATALOG, UPLOADS_PREFIX } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
@@ -17,7 +19,7 @@ export const SLOT_NAMESPACE = 'ceap_slot';
 export const SLOT_MODELS_PREFIX = 'slot-models/';
 export const SLOT_TIMEOUT_MINUTES = 120;
 export const SLOT_CIDR = '10.44.0.0/24';
-/** Read and write actions a slot run needs on its own tables; every one is held to the ceap_slot namespace. */
+/** Read and write actions a slot run needs on its own tables, all in the slot table bucket. */
 export const SLOT_TABLE_ACTIONS = [
   's3tables:GetNamespace', 's3tables:ListTables', 's3tables:CreateTable', 's3tables:GetTable', 's3tables:GetTableMetadataLocation',
   's3tables:UpdateTableMetadataLocation', 's3tables:GetTableData', 's3tables:PutTableData', 's3tables:DeleteTable',
@@ -25,6 +27,14 @@ export const SLOT_TABLE_ACTIONS = [
 
 export function slotRoleName(config: StageConfig): string {
   return `ceap-${config.stage}-slot-${config.region}`;
+}
+
+export function slotBucketName(config: StageConfig): string {
+  return `ceap-${config.stage}-slot`;
+}
+
+export function slotBucketArn(config: StageConfig): string {
+  return `arn:aws:s3tables:${config.region}:${config.account}:bucket/${slotBucketName(config)}`;
 }
 
 export function slotJobName(config: StageConfig): string {
@@ -78,11 +88,18 @@ export class SlotRole extends Construct {
   /** The code archive of each stage app, keyed by app id. */
   readonly appCode: Record<string, string> = {};
   readonly apps: StageApp[];
+  readonly namespace: s3tables.CfnNamespace;
 
   constructor(scope: Construct, id: string, props: SlotRoleProps) {
     super(scope, id);
     const { config } = props;
     this.apps = props.apps ?? listStageApps();
+    const bucket = new s3tables.CfnTableBucket(this, 'Tables', {
+      tableBucketName: slotBucketName(config),
+      encryptionConfiguration: { sseAlgorithm: 'aws:kms', kmsKeyArn: props.key.keyArn },
+    });
+    bucket.applyRemovalPolicy(pickRemovalPolicy(config));
+    this.namespace = new s3tables.CfnNamespace(this, 'Namespace', { namespace: SLOT_NAMESPACE, tableBucketArn: bucket.attrTableBucketArn });
     this.vpc = this.createNetwork(config);
     const group = this.createGroup();
     this.connectionName = `ceap-${config.stage}-slot`;
@@ -136,6 +153,7 @@ export class SlotRole extends Construct {
         '--extra-py-files': props.library.s3ObjectUrl,
         '--catalog': TABLE_CATALOG,
         '--catalog_id': `${config.account}:${TABLE_CATALOG}/${props.tableBucketName}`,
+        '--slot_catalog_id': `${config.account}:${TABLE_CATALOG}/${slotBucketName(config)}`,
         '--warehouse': props.artifacts.s3UrlForObject('warehouse/'),
         '--artifacts_bucket': props.artifacts.bucketName,
       },
@@ -182,17 +200,16 @@ export class SlotRole extends Construct {
 export function buildSlotStatements(props: SlotRoleProps, subnetId: string, groupId: string): iam.PolicyStatement[] {
   const { config } = props;
   const arn = (service: string, resource: string) => `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
-  const catalog = `${TABLE_CATALOG}/${props.tableBucketName}`;
-  const tables = [props.tableBucketArn, `${props.tableBucketArn}/table/*`];
-  const inSlot = { StringEquals: { 's3tables:namespace': SLOT_NAMESPACE } };
+  const catalog = `${TABLE_CATALOG}/${slotBucketName(config)}`;
+  const bucket = slotBucketArn(config);
+  const tables = [bucket, `${bucket}/table/*`];
   return [
     new iam.PolicyStatement({
       sid: 'SlotModels',
       actions: ['s3:GetObject', 's3:PutObject'],
       resources: [props.artifacts.arnForObjects(`${SLOT_MODELS_PREFIX}*`)],
     }),
-    new iam.PolicyStatement({ sid: 'SlotTables', actions: SLOT_TABLE_ACTIONS, resources: tables, conditions: inSlot }),
-    new iam.PolicyStatement({ sid: 'SlotBucket', actions: ['s3tables:GetTableBucket'], resources: [props.tableBucketArn] }),
+    new iam.PolicyStatement({ sid: 'SlotTables', actions: [...SLOT_TABLE_ACTIONS, 's3tables:GetTableBucket'], resources: tables }),
     new iam.PolicyStatement({
       sid: 'SlotCatalog',
       actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable', 'glue:GetTables', 'glue:CreateTable', 'glue:UpdateTable', 'glue:DeleteTable'],
@@ -233,24 +250,32 @@ export function buildSlotDenials(props: SlotRoleProps): iam.PolicyStatement[] {
       resources: [props.landing.bucketArn, props.landing.arnForObjects(`${UPLOADS_PREFIX}*`), props.landing.arnForObjects(`${IMPORTS_PREFIX}*`)],
     }),
     new iam.PolicyStatement({ sid: 'DenyModels', effect: iam.Effect.DENY, actions: ['s3:*'], resources: [props.artifacts.arnForObjects(`${MODELS_PREFIX}*`)] }),
-    new iam.PolicyStatement({
-      sid: 'DenyLakeTables',
-      effect: iam.Effect.DENY,
-      actions: ['s3tables:*'],
-      resources: tables,
-      conditions: { StringEquals: { 's3tables:namespace': ['ceap'] } },
-    }),
+    new iam.PolicyStatement({ sid: 'DenyLakeTables', effect: iam.Effect.DENY, actions: ['s3tables:*'], resources: tables }),
     new iam.PolicyStatement({
       sid: 'DenyLakeCatalog',
       effect: iam.Effect.DENY,
       actions: ['glue:*'],
-      resources: [arn('glue', `database/${catalog}/ceap`), arn('glue', `table/${catalog}/ceap/*`), arn('glue', `catalog/${TABLE_CATALOG}/ceap-${config.stage}-personal`), arn('glue', `database/${TABLE_CATALOG}/ceap-${config.stage}-personal/*`), arn('glue', `table/${TABLE_CATALOG}/ceap-${config.stage}-personal/*`)],
+      resources: [arn('glue', `catalog/${catalog}`), arn('glue', `database/${catalog}/*`), arn('glue', `table/${catalog}/*`), arn('glue', `catalog/${TABLE_CATALOG}/ceap-${config.stage}-personal`), arn('glue', `database/${TABLE_CATALOG}/ceap-${config.stage}-personal/*`), arn('glue', `table/${TABLE_CATALOG}/ceap-${config.stage}-personal/*`)],
     }),
     new iam.PolicyStatement({
       sid: 'DenyPersonal',
       effect: iam.Effect.DENY,
       actions: ['s3tables:*', 'secretsmanager:*'],
       resources: [arn('s3tables', `bucket/ceap-${config.stage}-personal`), arn('s3tables', `bucket/ceap-${config.stage}-personal/*`), arn('secretsmanager', `secret:ceap/${config.stage}/*`)],
+    }),
+  ];
+}
+
+/** buildSlotJobStatements let the brain job write the slot input and read the app's output in the slot bucket. */
+export function buildSlotJobStatements(config: StageConfig): iam.PolicyStatement[] {
+  const arn = (service: string, resource: string) => `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
+  const catalog = `${TABLE_CATALOG}/${slotBucketName(config)}`;
+  const bucket = slotBucketArn(config);
+  return [
+    new iam.PolicyStatement({ actions: ['s3tables:*'], resources: [bucket, `${bucket}/table/*`] }),
+    new iam.PolicyStatement({
+      actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable', 'glue:GetTables', 'glue:CreateTable', 'glue:UpdateTable', 'glue:DeleteTable'],
+      resources: [arn('glue', `catalog/${catalog}`), arn('glue', `database/${catalog}/*`), arn('glue', `table/${catalog}/*`)],
     }),
   ];
 }

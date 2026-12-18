@@ -116,14 +116,14 @@ def leak_check(
     spark: SparkSession, catalog: str, run: str, cuts: list[float], sample: int = LEAK_KEYS
 ) -> dict[str, Any]:
     """Fails the app when a row before a cut has other features than in the full run."""
-    full = spark.table(slot_table(catalog, run, "feat"))
+    full = spark.table(slot_table(run, "feat"))
     columns = [c for c in full.columns if c not in KEYS]
     out: dict[str, Any] = {"cuts": cuts, "compared": 0, "passed": True}
     for i, t in enumerate(cuts[:CUTS], start=1):
         before = full.where(sf.col("label_time") < sf.lit(t))
         picked = before.select("entity_key").distinct().orderBy(sf.rand(7)).limit(sample)
         left = before.join(picked, "entity_key")
-        right = spark.table(slot_table(catalog, run, f"cut{i}_feat")).select(
+        right = spark.table(slot_table(run, f"cut{i}_feat")).select(
             *KEYS, *[sf.col(c).alias(f"cut__{c}") for c in columns]
         )
         joined = left.join(right, list(KEYS), "left").collect()
@@ -143,7 +143,7 @@ def leak_check(
 
 def copy_out(spark: SparkSession, catalog: str, spec: Spec, app: str, run: str) -> tuple[str, Spec]:
     """Writes the app's features beside CEAP's labels and rule columns, with its spec."""
-    out = spark.table(slot_table(catalog, run, "feat"))
+    out = spark.table(slot_table(run, "feat"))
     numbers, categories, _ = kinds_of(out)
     base = spark.table(base_table(catalog, spec))
     kept = ["entity_key", "label_time", "label", "in_population"]
@@ -225,7 +225,7 @@ def judge_features(
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     train, load, draws = learner
     problems = check_output(
-        spark.table(slot_table(catalog, run, "feat")), spark.table(slot_table(catalog, run, "in"))
+        spark.table(slot_table(run, "feat")), spark.table(slot_table(run, "in"))
     )
     if problems:
         return {
@@ -287,7 +287,7 @@ def score_model_rows(
         scored = score_rows(held, names, raw, flat, load)
         extra = {"modelUri": f"s3://{bucket}/{prefix}/trees.json", "features": names, "raw": raw}
     else:
-        scores = spark.table(slot_table(catalog, run, "scores"))
+        scores = spark.table(slot_table(run, "scores"))
         kinds = dict(scores.dtypes)
         if kinds.get("entity_key") != "string" or not str(kinds.get("score", "")).startswith(
             NUMBER_TYPES
@@ -297,7 +297,7 @@ def score_model_rows(
                 "the scores table needs entity_key (string), label_time and score (a number)",
                 {},
             )
-        weights = spark.table(slot_table(catalog, run, "fit")).select(*KEYS, "weight")
+        weights = spark.table(slot_table(run, "fit")).select(*KEYS, "weight")
         scored = labelled.join(
             unique_rows(scores.select(*KEYS, sf.col("score").cast("double"))), list(KEYS)
         ).join(weights, list(KEYS), "left")

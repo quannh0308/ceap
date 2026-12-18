@@ -55,16 +55,16 @@ def load_entry(folder: Path, entry: str) -> ModuleType:
 
 
 def run_features(
-    spark: SparkSession, catalog: str, run: str, build: Callable[..., Any], ctx: dict[str, Any]
+    spark: SparkSession, run: str, build: Callable[..., Any], ctx: dict[str, Any]
 ) -> dict[str, Any]:
     out = {}
     for part in input_parts("features"):
         started = time.time()
-        rows = spark.table(slot_table(catalog, run, part))
+        rows = spark.table(slot_table(run, part))
         result = build(spark, rows, ctx)
         if not isinstance(result, DataFrame):
             raise TypeError("a features app must return a Spark DataFrame")
-        target = slot_table(catalog, run, output_part(part))
+        target = slot_table(run, output_part(part))
         result.writeTo(target).using("iceberg").createOrReplace()
         out[part] = {
             "rows": spark.table(target).count(),
@@ -75,13 +75,12 @@ def run_features(
 
 def run_model(
     spark: SparkSession,
-    catalog: str,
     run: str,
     fit_and_score: Callable[..., Any],
     ctx: dict[str, Any],
 ) -> dict[str, Any]:
-    fit = spark.table(slot_table(catalog, run, "fit"))
-    test = spark.table(slot_table(catalog, run, "test"))
+    fit = spark.table(slot_table(run, "fit"))
+    test = spark.table(slot_table(run, "test"))
     ctx["features"] = [c for c in fit.columns if c not in (*KEYS, *LABELS)]
     started = time.time()
     result = fit_and_score(spark, fit, test, ctx)
@@ -90,7 +89,7 @@ def run_model(
         return {"output": "trees", "seconds": round(time.time() - started, 1)}
     if not isinstance(result, DataFrame):
         raise TypeError("a model app must return a scores DataFrame or trees.json bytes")
-    target = slot_table(catalog, run, "scores")
+    target = slot_table(run, "scores")
     result.writeTo(target).using("iceberg").createOrReplace()
     return {
         "output": "scores",
@@ -110,9 +109,9 @@ def launch(
         "report": {},
     }
     if stage == MODEL:
-        runs = run_model(spark, args["catalog"], run, module.fit_and_score, ctx)
+        runs = run_model(spark, run, module.fit_and_score, ctx)
     else:
-        runs = run_features(spark, args["catalog"], run, module.build, ctx)
+        runs = run_features(spark, run, module.build, ctx)
     prefix = models_prefix(app, run)
     bucket = args["artifacts_bucket"]
     if "trees" in ctx:
@@ -133,7 +132,7 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
     parser = argparse.ArgumentParser(prog="ceap-slot")
     for name in ("--app", "--run", "--stage", "--app_code", "--entry", "--artifacts_bucket"):
         parser.add_argument(name, required=True)
-    for name in ("--config", "--probe", "--catalog_id", "--warehouse"):
+    for name in ("--config", "--probe", "--catalog_id", "--slot_catalog_id", "--warehouse"):
         parser.add_argument(name, default="")
     parser.add_argument("--catalog", default="s3tablescatalog")
     args, _ = parser.parse_known_args(argv)
@@ -142,11 +141,14 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
 
 def main(argv: list[str], s3: Objects) -> dict[str, Any]:
     from ceap_jobs.session import Catalog, build_session
+    from ceap_jobs.slot.names import SLOT_CATALOG
 
     args = parse_args(argv)
+    warehouse = args["warehouse"] or None
     spark = build_session(
         "ceap-slot",
-        Catalog(args["catalog"], args["catalog_id"] or None, args["warehouse"] or None),
+        Catalog(SLOT_CATALOG, args["slot_catalog_id"] or None, warehouse),
+        Catalog(args["catalog"], args["catalog_id"] or None, warehouse),
     )
     spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
     return launch(spark, s3, args)

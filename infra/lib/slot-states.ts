@@ -8,10 +8,10 @@ import { Construct } from 'constructs';
 import { MAX_RESULT_SIZE } from './brain-states';
 import { gateArn, gateState, gatedArgs } from './gate-state';
 import { grantGlueRuns, sizedRun } from './glue-run';
-import { stateTableName } from './ingest-jobs';
+import { TABLE_CATALOG, stateTableName } from './ingest-jobs';
 import { UNIT_ARG, readOwnerUnit } from './owner-unit';
 import { apiFunctionArn } from './program-schedules';
-import { SLOT_NAMESPACE, StageApp } from './slot-role';
+import { SLOT_NAMESPACE, StageApp, slotBucketName } from './slot-role';
 import { StageConfig } from './stage-config';
 
 export const SLOT_RUN_TIMEOUT_HOURS = 8;
@@ -46,9 +46,11 @@ const RECORD = { pk: "'BRAIN#' & $run.dataset", sk: '$run.record' };
  */
 export class SlotStates extends Construct {
   readonly machine: sfn.StateMachine;
+  private readonly slotCatalogId: string;
 
   constructor(scope: Construct, id: string, props: SlotStatesProps) {
     super(scope, id);
+    this.slotCatalogId = `${props.config.account}:${TABLE_CATALOG}/${slotBucketName(props.config)}`;
     const name = slotRunName(props.config);
     const logGroup = new logs.LogGroup(this, 'Logs', { logGroupName: `/aws/vendedlogs/states/${name}`, retention: logs.RetentionDays.ONE_MONTH });
     this.machine = new sfn.StateMachine(this, 'Machine', {
@@ -86,6 +88,7 @@ export class SlotStates extends Construct {
     return {
       '--step': step, '--spec': '{% $string($run.spec) %}', '--mode': '{% $run.mode %}', '--run': '{% $states.context.Execution.Name %}',
       '--slot': '{% $string($run.slot) %}', '--conf': `spark.driver.maxResultSize=${MAX_RESULT_SIZE}`,
+      '--slot_catalog_id': this.slotCatalogId,
     };
   }
 
