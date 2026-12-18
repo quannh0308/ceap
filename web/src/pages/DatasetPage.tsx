@@ -40,7 +40,6 @@ function WhatItIs({ dataset }: { dataset: Dataset }) {
   return (
     <Card title="What this data is">
       <p>{describeData(dataset)}</p>
-      <RowNoun table={dataset.id} />
       <div className="chip-row" aria-label="Column roles">
         {entityKey.map((c) => <Chip key={`k-${c}`} tone="primary" title="Each record is about one value of this column">One per {readableName(c)}</Chip>)}
         {timeColumn && <Chip title="The column that dates each record">Dated by {readableName(timeColumn)}</Chip>}
@@ -116,6 +115,7 @@ function Overview({ dataset, columns }: { dataset: Dataset; columns: ColumnProfi
     <>
       <DefaultAppNotes apps={disabled} />
       <StatusBanners dataset={dataset} />
+      {ready && <RowNoun table={dataset.id} />}
       {ready && <ReadyCards dataset={dataset} />}
       {!glanceHere && !hasStory && <WhatItIs dataset={dataset} />}
       {glanceHere && <Fold title="Columns at a glance" open={!ready}><ColumnsAtAGlance dataset={dataset} columns={columns} hidden={disabled.some((a) => a.id === 'data-insights')} /></Fold>}

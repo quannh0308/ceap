@@ -14,7 +14,7 @@ test('a person corrects what one row of a table is called', async () => {
     return HttpResponse.json({ nouns: { olist_orders: 'purchase' } });
   }));
   renderApp('/data/olist_orders/details/tables');
-  const card = await screen.findByRole('region', { name: 'What this data is' });
+  const card = await screen.findByRole('region', { name: 'What one row is' });
   expect(await within(card).findByText('order')).toBeInTheDocument();
   await userEvent.click(within(card).getByRole('button', { name: 'Edit' }));
   const box = within(card).getByRole('textbox', { name: 'One row is one' });

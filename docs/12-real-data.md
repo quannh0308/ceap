@@ -685,6 +685,45 @@ and the family total adds up its tables. Read on dev on 2026-12-17 from
   s, profile 327 s against 1,026 s, checks 135 s, anomaly scan 136 s and
   mining 13 s, about 0.41 USD. Each Glue time equals its `GetJobRun`.
 
+## Meaning from the data (milestone 44b)
+
+The shop pack is no longer a default. Each family reads general and the
+pack its own data suggests. Read on dev on 2026-12-18 from `GET
+/families/{id}/packs`, `/home`, `/questions`, `/brain` and `/proposals`
+after the re-mine.
+
+| Family | Packs it reads | Why | Line 1 |
+|---|---|---|---|
+| Fin, 8 tables | general, bank@1.1.0 | 20 of 63 columns match the bank pack | Bank data: 1,079,680 rows in 8 tables, Jan 1993 to Dec 1998 |
+| Card, 2 tables | general, bank@1.1.0 | 9 of 24 columns match the bank pack, and `is_fraud` reads as its label | Bank data: 24,952,800 rows in 2 tables; most are card payments (24,937,300 in card_history) |
+| PaySim | general, bank@1.1.0 | 11 of 12 columns, and `is_fraud` and `is_flagged_fraud` read as its label columns | Payments: 6,362,620 transactions from 6,362,620 sender accounts, 8,213 marked as fraud (0.1%) |
+| `nyc_yellow` | general | bank and shop tie at 4 of 19 columns, so both are offered and neither is used | A dataset: 962,681,221 taxi rides |
+| Olist, 5 tables | general, shop@1.1.0 | 36 of 36 columns match the shop pack | An online store: 443,707 rows in 5 tables |
+| Online Retail | general, shop@1.1.0 | 8 of 8 columns match the shop pack | A dataset: 3,000 invoices |
+
+- **Label columns.** The card family's first action is "Learn which card
+  payments are fraud: is_fraud marks 105,740 of 24,937,300 card payments
+  (0.42%)". It lists 10 columns as leakage: `scenario_id`, `scenario`,
+  `origin`, `split`, `episode` and `is_probe` in `card_history`, and
+  `episode`, `kind`, `compromised_at` and `stolen_at` in `card_episodes`.
+  PaySim's label is `is_fraud` (8,213 of 6,362,620, 0.13%), with
+  `is_flagged_fraud` (16 rows) as the source's own rule flag. Each label
+  is also a brain outcome in state "Suggested" and a proposal. Nothing
+  learns it until a person accepts it (44c).
+- **No shop words on other data.** Fin, card, PaySim and `nyc_yellow`
+  show no order, product, review, customer, champion or loyal word in
+  their line 1, headline, contents, issues, actions, brain or proposals,
+  and no Products or Customers page. "Ask for reviews after delivery"
+  appears only on Olist, the one family with a review score and a
+  delivery time. Segments on card holders read "339 most active, 453
+  regular, 268 new, 408 slowing, 392 inactive".
+- **Olist and Online Retail** keep the shop pack through the suggestion,
+  the same suggested actions as before and the same brain outcomes.
+- **Re-mine.** `POST /families/remine` with `dryRun: true` listed 8
+  families mined with the old default packs, with an Athena estimate of
+  1.67 USD in all (1.39 USD of it for `nyc_yellow`). The run with
+  `dryRun: false` mined each of them once; the last finished at 00:31Z.
+
 ## HDFS v1 logs (milestone 39c1)
 
 - **Data:** Loghub HDFS v1, `HDFS_v1.zip` (186,645,559 bytes) from

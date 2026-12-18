@@ -232,6 +232,12 @@ rows, against 1.1% over all 5,000 rows), shows what the
 data can answer (fraud: can learn, through the Fraud check app; dormant
 accounts: cannot test fairly, because each account has 1 transaction) and
 hides the product pages. See [company data](docs/15-company-data.md).
+CEAP never reads data as a shop by default: a family reads the pack its
+own columns suggest. On a card payments family of 24,937,300 rows the
+bank pack wins because `is_fraud` reads as its label, and the first
+action is "Learn which card payments are fraud: is_fraud marks 105,740 of
+24,937,300 card payments (0.42%)", with 10 columns that give the label
+away left out ([real data](docs/12-real-data.md#meaning-from-the-data-milestone-44b)).
 
 **Log files at scale.** Name an S3 prefix or a URL of log files, and each
 run reads only the new files, groups their lines into event types and adds
