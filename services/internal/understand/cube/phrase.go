@@ -57,8 +57,8 @@ type phrased struct {
 	Answer   string `json:"answer"`
 }
 
-// CheckPhrase refuses a phrasing that uses a number outside the answer's numbers, states a cause or a strength no
-// test gave, or drops a reading the template answer says, such as "cannot separate". a holds the template words.
+// CheckPhrase refuses a phrasing that uses a number outside the answer's numbers, makes a superlative or comparison
+// the numbers contradict, states a cause or a strength no test gave, or drops a reading the template answer says, such as "cannot separate". a holds the template words.
 func CheckPhrase(question, answer string, a Answer) error {
 	if question == "" || answer == "" || len(answer) > maxPhrasedChars {
 		return fmt.Errorf("the phrasing is empty or too long")
@@ -78,6 +78,9 @@ func CheckPhrase(question, answer string, a Answer) error {
 
 func checkText(t string, a Answer) error {
 	if err := Grounded(t, a.Numbers); err != nil {
+		return err
+	}
+	if err := CheckClaims(t, a.Numbers); err != nil {
 		return err
 	}
 	if err := CheckWording(t, a.Strength == StrengthProven); err != nil {
