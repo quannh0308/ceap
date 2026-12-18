@@ -325,6 +325,20 @@ page. Each page has its own address, so you can share a link to it.
   record (per person for campaigns), what set it (the model, or the
   rule when the rule won) and what moves that chance. Otherwise it says **Ranked by reach
   until CEAP has learned this**.
+  Under the actions, **Questions CEAP asked** (46b) opens with **Your
+  role**: three roles for the data's shape, such as Operator, Regulator and
+  Fleet owner for trips, and the goal they serve. Pick one and CEAP asks
+  again for it. Each question card shows its rank, the method (Aggregate,
+  Natural experiment or Holdout test), the readiness (Ready, Needs a test,
+  Needs enrichment or Cannot answer), the strength of the answer
+  (Observed, Estimated from a change or Proven by test), its cost in USD
+  and the answer. A natural experiment also shows its noise band and what
+  could also explain it; a test shows its unit, size, duration and who can
+  run it. **Why rank N** lists the value, confidence and actionability
+  with their reasons, and **SQL** the cube queries behind every number.
+  **What this data cannot answer** follows, for example "No rider id:
+  CEAP cannot follow a rider across trips". A family whose story is not
+  built shows the questions of milestone 33 instead.
 - **What CEAP learned** shows one card per model. Each card shows what
   the model predicts and its top-10% gain over the simple rule: how many
   more outcomes its top 10% holds than the rule's top 10%. It shows what

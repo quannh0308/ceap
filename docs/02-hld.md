@@ -381,7 +381,11 @@ flowchart LR
   impossible rows, sums, empty counts, rule counts, counts above zero and
   t-digest centroids (10 per measure, from the quantiles of the cell).
   Transactions keep their digests on month × type × band, because a
-  digest per day and hour cell cost more than the rest of the cube.
+  digest per day and hour cell cost more than the rest of the cube. Trips
+  keep digests on the month rollup only, the one the story reads, and the
+  cube runs on Glue Flex (46b). A negative transaction amount with no
+  void or refund code is a likely refund or reversal: kept out of the
+  story, counted apart from impossible values.
 - **Totals before commit.** The base rows must equal the version's rows,
   or the job writes nothing and the Summary says "Story not built: counts
   do not match". An append dataset cubes only its new partitions. A
@@ -405,6 +409,63 @@ flowchart LR
 - **Errors apart from findings.** An outlier fact goes to Quality, never
   to What stands out. A rate fact compares the group mean with the overall
   mean over the same filled rows and skips a column not collected.
+
+### Question engine (milestone 46b)
+
+The question engine asks the questions that matter for the owner's goal
+and role, and answers each from the cube as far as the data allows. Code is
+in `services/internal/understand/cube` (`engine.go`, `roles.go`,
+`ask_trip.go`, `ask_other.go`, `ladder.go`, `phrase.go`) and
+`services/internal/platform/api/asked.go`.
+
+```mermaid
+flowchart LR
+  B[brief goals<br/>or the role's goal] --> E[Engine<br/>grammar per shape]
+  R[ROLE# item<br/>owner role] --> E
+  C[(ds_id__cube)] --> E
+  E --> L[method ladder<br/>aggregate, change test,<br/>holdout test]
+  L --> K[rank<br/>value x confidence<br/>x actionability]
+  K --> P[phrase<br/>aggregates only,<br/>grounding check]
+  P --> A[(ASKED# item)]
+  A --> UI[Actions page<br/>Questions CEAP asked]
+```
+
+- **Roles.** Each shape offers three roles: trip operator, regulator and
+  fleet owner; customer retention lead, pricing lead and finance;
+  transaction risk lead, finance and product owner; log service owner,
+  on-call engineer and capacity planner. Until the owner picks one
+  (`PUT /datasets/{id}/role`), CEAP uses the first. Goals come from the
+  brief; with none, the role's goal serves.
+- **Grammar.** Trips: {weekday hour, zone} × {rides, trip speed, fare
+  per mile, tip share}. Customers: outcome rate by each segment (the 6 that
+  spread it most), by tenure band, money at risk, and the segment and band
+  that hold the most outcomes. Transactions: outcome rate by type and by
+  amount band, money by type. Logs: rows by level. Every question comes
+  from a template with filled slots, and its SQL reads the cube. A cell
+  under 1,000 rows, or 20 events for a rate, is not used. A protected trait
+  (gender, age, partner, dependents) is never a segment.
+- **Method ladder.** An aggregate answer is *observed*. A dated change in a
+  price or rule column (a step of more than 5% that stays for 3 months, or
+  a charge that starts) is tested as a natural experiment: the outcome in
+  the 4 months from the change against the same months a year earlier,
+  with the noise band from the 12 months before. Inside the band it reads
+  "no change larger than X% found"; outside the band, with 75% of the
+  months before moving the same way, it reads "cannot separate"; the label
+  is *estimated from a change*, with its confounders. A charge in force the
+  whole range, and a lever no change in the data tested, read "needs a
+  test" with the unit, size and duration of a holdout test.
+- **Ranking.** Score = value × confidence × actionability, each 0 to 1 with
+  its reason. Value is the share of rows or money the answer covers.
+  Confidence is 0.3 for an aggregate, 0.6 for a change, 1 for a test,
+  scaled by row support. Actionability is 1 when the role holds the lever,
+  0.3 when another role must act, 0 when nobody can.
+- **Phrasing.** The model words the top 20 from the slot, the metric and
+  the aggregate numbers, never rows, and writes no SQL. Every number of
+  the text must be in `Answer.Numbers` as shown, and no claim without a test
+  may state a cause; a phrasing that fails keeps the template words.
+- **Cost.** Each run counts Athena's scanned bytes at 5 USD per TB (10 MB
+  minimum per query) and stops at 1 USD. The run is kept as `ASKED#<id>`
+  and asked again when the cube, the role or the goals change.
 
 ### Questions CEAP asks (milestone 33)
 
