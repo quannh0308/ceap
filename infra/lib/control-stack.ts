@@ -1,3 +1,4 @@
+import { slotRunArn } from './slot-states';
 import { AuditArchive } from './audit-archive';
 import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps, Validations } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
@@ -159,6 +160,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/datasets/{id}/status', apigw.HttpMethod.PUT],
   ['/datasets/{id}/brain', apigw.HttpMethod.GET],
   ['/datasets/{id}/brain/learn', apigw.HttpMethod.POST],
+  ['/datasets/{id}/brain/slots', apigw.HttpMethod.POST],
   ['/datasets/{id}/brief', apigw.HttpMethod.GET],
   ['/datasets/{id}/brief', apigw.HttpMethod.PUT],
   ['/datasets/{id}/claims', apigw.HttpMethod.GET],
@@ -429,7 +431,7 @@ export class ControlStack extends Stack {
       CEAP_ROLLUP_JOB: rollupJobName(config),
       CEAP_STATUS_JOB: statusJobName(config),
       CEAP_BRAIN_JOB: brainJobName(config), CEAP_MONITOR_JOB: monitorJobName(config),
-      CEAP_BRAINLEARN_STATE_MACHINE: brainLearnArn(config), CEAP_OUTCOMESCORE_STATE_MACHINE: outcomeScoreArn(config),
+      CEAP_BRAINLEARN_STATE_MACHINE: brainLearnArn(config), CEAP_OUTCOMESCORE_STATE_MACHINE: outcomeScoreArn(config), CEAP_SLOTRUN_STATE_MACHINE: slotRunArn(config),
     };
   }
 

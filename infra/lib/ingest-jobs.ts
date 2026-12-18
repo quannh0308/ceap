@@ -29,6 +29,8 @@ export const TABLE_CATALOG = 's3tablescatalog';
 export const REPLAY_PREFIX = 'replay/';
 export const FEATURES_PREFIX = 'features/';
 export const MODELS_PREFIX = 'models/';
+/** The judge reads what a slot app wrote; the slot role writes it, see slot-role.ts. */
+export const SLOT_MODELS_READ = 'slot-models/';
 export const TAXI_LANDING_KEY = 'taxi/taxi_trips.csv';
 export const TAXI_DATASET_KEY = 'DATASET#taxi_trips';
 
@@ -67,6 +69,7 @@ export class IngestJobs extends Construct {
   readonly monitorJobName: string;
   readonly logsJobName: string;
   readonly securityConfiguration: string;
+  readonly library: assets.Asset;
 
   constructor(scope: Construct, id: string, props: IngestJobsProps) {
     super(scope, id);
@@ -76,7 +79,7 @@ export class IngestJobs extends Construct {
     allowVerify(this.ingestRole, config);
     allowLogs(this.ingestRole, props);
     const security = (this.securityConfiguration = this.createSecurityConfiguration(props));
-    const library = new assets.Asset(this, 'Library', { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'] });
+    const library = (this.library = new assets.Asset(this, 'Library', { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'] }));
     [this.role, this.ingestRole].forEach((role) => library.grantRead(role));
     const args = {
       '--datalake-formats': 'iceberg',
@@ -203,6 +206,10 @@ export function buildStorageStatements(props: IngestJobsProps): iam.PolicyStatem
     new iam.PolicyStatement({
       actions: ['s3:GetObject', 's3:PutObject'],
       resources: [props.artifacts.arnForObjects(`${FEATURES_PREFIX}*`), props.artifacts.arnForObjects(`${MODELS_PREFIX}*`)],
+    }),
+    new iam.PolicyStatement({
+      actions: ['s3:GetObject'],
+      resources: [props.artifacts.arnForObjects(`${SLOT_MODELS_READ}*`)],
     }),
     new iam.PolicyStatement({
       actions: ['s3tables:*'],

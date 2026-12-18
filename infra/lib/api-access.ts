@@ -1,3 +1,4 @@
+import { slotRunArn } from './slot-states';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -143,7 +144,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
     }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution', 'states:ListExecutions'], resources: [buildTrainArn(props.config)] }),
-    new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [brainLearnArn(props.config), outcomeScoreArn(props.config)] }),
+    new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [brainLearnArn(props.config), outcomeScoreArn(props.config), slotRunArn(props.config)] }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
     buildKeyStatement(props),
     new iam.PolicyStatement({

@@ -6,11 +6,13 @@ import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import { Construct } from 'constructs';
 import { AnomalyJob } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
-import { IngestJobs, PersonalAccess, TABLE_CATALOG } from './ingest-jobs';
+import { IngestJobs, PersonalAccess, TABLE_CATALOG, brainJobName } from './ingest-jobs';
 import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, READER_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
 import { LakeTables } from './lake-tables';
 import { OutcomeSchedules } from './outcome-schedules';
 import { PersonalStore, buildPersonalProbeStatements, buildPersonalStatements, personalBucketName, personalCatalogId, personalKeyName, personalReadRoleArn, personalRunSecretPrefix, personalWorkgroupName } from './personal-grants';
+import { SLOT_NAMESPACE, SlotRole } from './slot-role';
+import { SlotStates } from './slot-states';
 import { StageConfig } from './stage-config';
 
 export const NAMESPACE = 'ceap';
@@ -85,6 +87,7 @@ export class DataStack extends Stack {
     });
     this.anomaly = new AnomalyJob(this, 'AnomalyJob', { config, key, tableBucketArn: this.tableBucketArn, tableBucketName, securityConfiguration: this.jobs.securityConfiguration });
     this.grantJobs(config, tableBucketName, namespace);
+    this.createSlots(props, tableBucketName);
     this.lake = new LakeTables(this, 'Lake', { config, key, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName, namespace });
     new OutcomeSchedules(this, 'OutcomeSchedules', {
       config,
@@ -92,6 +95,26 @@ export class DataStack extends Stack {
     });
     new CfnOutput(this, 'TableBucketArn', { key: 'TableBucketArn', value: this.tableBucketArn });
     new CfnOutput(this, 'AthenaWorkgroup', { key: 'AthenaWorkgroup', value: this.workgroup });
+  }
+
+  // createSlots is the slot namespace, the locked-down slot role and job, and the slot workflow.
+  private createSlots(props: DataStackProps, tableBucketName: string): void {
+    const { config, key, artifacts } = props;
+    const namespace = new s3tables.CfnNamespace(this, 'SlotNamespace', { namespace: SLOT_NAMESPACE, tableBucketArn: this.tableBucketArn });
+    const slot = new SlotRole(this, 'Slot', {
+      config, key, landing: props.landing, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName,
+      library: this.jobs.library, securityConfiguration: this.jobs.securityConfiguration,
+    });
+    for (const [id, roleArn] of [['SlotRole', slot.role.roleArn], ['SlotJobs', this.jobs.role.roleArn]] as const) {
+      const grant = { config, tableBucketName, database: SLOT_NAMESPACE, roleArn };
+      const db = grantDatabase(this, `${id}DatabaseGrant`, { ...grant, permissions: JOB_DATABASE_PERMISSIONS });
+      db.addResourceDependency(namespace);
+      grantTables(this, `${id}TablesGrant`, { ...grant, permissions: JOB_TABLE_PERMISSIONS }).addResourceDependency(db);
+    }
+    new SlotStates(this, 'SlotStates', {
+      config, key, brainJobName: brainJobName(config), slotJobName: slot.jobName, tableBucketArn: this.tableBucketArn,
+      apps: slot.apps, appCode: slot.appCode, landingBucket: props.landing.bucketName, artifactsBucket: artifacts.bucketName,
+    });
   }
 
   private grantJobs(config: StageConfig, tableBucketName: string, namespace: s3tables.CfnNamespace): void {
