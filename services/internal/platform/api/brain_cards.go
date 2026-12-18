@@ -117,6 +117,12 @@ func convertCard(c *brain.OutcomeCard, predicts string) gen.OutcomeCard {
 		suspected = append(suspected, gen.SuspectedFeature{Auc: auc, Feature: name})
 	}
 	out.Suspected = &suspected
+	limits := listLimits(c)
+	out.Limits = &limits
+	return out
+}
+
+func listLimits(c *brain.OutcomeCard) []string {
 	limits := []string{"outcome models are left out of the 40c slices and the 40d memos in 44: both read shop columns"}
 	if slices.ContainsFunc(c.Leakage, func(col string) bool { return slices.Contains(generatorColumns, col) }) {
 		limits = append(limits, syntheticLimit)
@@ -128,8 +134,7 @@ func convertCard(c *brain.OutcomeCard, predicts string) gen.OutcomeCard {
 		limits = append([]string{fmt.Sprintf("the time column is a count, not a date: train before %g, calibration from %g to %g, test from %g",
 			c.Cuts[0], c.Cuts[0], c.Cuts[1], c.Cuts[1])}, limits...)
 	}
-	out.Limits = &limits
-	return out
+	return limits
 }
 
 func fillSample(out *gen.OutcomeCard, c *brain.OutcomeCard) {
