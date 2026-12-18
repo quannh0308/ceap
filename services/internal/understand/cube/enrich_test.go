@@ -245,3 +245,11 @@ func TestAJoinThatFailsLeavesTheQuestionUnansweredAndSaysWhy(t *testing.T) {
 		t.Fatalf("weather %+v", w)
 	}
 }
+
+func TestARunReadBackShowsTheCurrentLoadState(t *testing.T) {
+	qs := Questions{Enrichments: []Proposal{{Source: Source{ID: SourceWeather}, Status: EnrichFailed, Reason: "old"}}}
+	RefreshLoads(&qs, map[string]Enriched{SourceWeather: {Status: EnrichLoaded, Version: 2, Rows: 466034}})
+	if p := qs.Enrichments[0]; p.Status != EnrichLoaded || p.Reason != "" || p.Version != 2 || p.Rows != 466034 {
+		t.Fatalf("%+v", p)
+	}
+}

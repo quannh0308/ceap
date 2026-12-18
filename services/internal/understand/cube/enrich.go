@@ -336,3 +336,13 @@ func overlap(months []string, s *Source) (from, to string, n int) {
 	}
 	return from, to, n
 }
+
+// RefreshLoads puts each source's current load state on a stored run, so a run read back never shows an old reason.
+func RefreshLoads(qs *Questions, enriched map[string]Enriched) {
+	for i := range qs.Enrichments {
+		p := &qs.Enrichments[i]
+		if e, ok := enriched[p.Source.ID]; ok {
+			p.Status, p.Reason, p.Dataset, p.Version, p.Rows = e.Status, e.Reason, e.Dataset, e.Version, e.Rows
+		}
+	}
+}

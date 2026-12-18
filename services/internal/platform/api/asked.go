@@ -116,6 +116,7 @@ func (s *Server) askedOnce(ctx context.Context, f home.Family, p cube.Plan, st c
 		var old cube.Questions
 		if json.Unmarshal(body, &old) == nil && old.CubeAt == st.At && old.Format == cube.EngineFormat && old.Inputs == cube.Fingerprint(enriched, models) &&
 			slices.Equal(old.Goals, goalsOr(goals, old.Goals)) && (picked == "" || old.RolePick == cube.RolePicked) {
+			cube.RefreshLoads(&old, enriched)
 			return old, nil
 		}
 	}
