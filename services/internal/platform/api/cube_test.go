@@ -19,7 +19,9 @@ type fakeCubeRuns struct {
 	settled int
 }
 
-func (f *fakeCubeRuns) StartScores(context.Context, org.OwnerReader, string, []json.RawMessage) error { return nil }
+func (f *fakeCubeRuns) StartScores(context.Context, org.OwnerReader, string, []json.RawMessage) error {
+	return nil
+}
 
 func (f *fakeCubeRuns) Settle(context.Context, string, string) error {
 	f.settled++
