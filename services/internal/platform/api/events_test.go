@@ -12,13 +12,13 @@ import (
 )
 
 type fakeScheduledRuns struct {
-	started, files, mined, refreshed, briefs []string
-	learned, swept                           int
-	gates                                    []MonitorGateEvent
-	checks                                   []RemedyCheckEvent
-	scores                                   []ScoreEvent
-	ended                                    []GlueEndedEvent
-	remines                                  []RemineEvent
+	started, files, mined, refreshed, briefs, asked []string
+	learned, swept                                  int
+	gates                                           []MonitorGateEvent
+	checks                                          []RemedyCheckEvent
+	scores                                          []ScoreEvent
+	ended                                           []GlueEndedEvent
+	remines                                         []RemineEvent
 }
 
 func (f *fakeScheduledRuns) OrgDaily(context.Context) error {
@@ -98,6 +98,11 @@ func TestRouteEventsSendsTheRemedyCheck(t *testing.T) {
 
 func (f *fakeScheduledRuns) ArchiveAudit(_ context.Context, raw json.RawMessage) (bool, error) {
 	return strings.Contains(string(raw), "aws:dynamodb"), nil
+}
+
+func (f *fakeScheduledRuns) AskFamily(_ context.Context, id string) error {
+	f.asked = append(f.asked, id)
+	return nil
 }
 
 func (f *fakeScheduledRuns) ReadBrief(_ context.Context, id string) error {

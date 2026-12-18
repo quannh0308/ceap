@@ -6986,7 +6986,7 @@ components:
       required: [id, status, roles, goals, asked, cannot]
       properties:
         id: { type: string }
-        status: { type: string, description: "One of: ready, none" }
+        status: { type: string, description: "One of: ready, asking, none. asking: the engine runs in the background; read again" }
         reason: { type: string, description: Why there are no questions yet }
         dataset: { type: string }
         version: { type: integer }
@@ -8023,6 +8023,7 @@ components:
           description: Business actions made from the ranked answers, each under its goal, shown above data requests and status columns
           items: { $ref: "#/components/schemas/BusinessAction" }
         businessReason: { type: string, description: Why there are no business actions yet }
+        businessAsking: { type: boolean, description: "The question engine runs in the background; read again for the business actions" }
         ask: { $ref: "#/components/schemas/AskCheck" }
     GoalDecisionInput:
       type: object

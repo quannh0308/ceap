@@ -7,6 +7,7 @@ import { Chip, type Tone } from '../../ui/Chip';
 import { Skeleton } from '../../ui/Surfaces';
 import { EnrichmentProposals } from './EnrichmentProposals';
 import { NotReady } from './NotReady';
+import { ASKING_POLL_MS } from './briefQueries';
 
 export type FamilyQuestions = components['schemas']['FamilyQuestions'];
 export type AskedQuestion = components['schemas']['AskedQuestion'];
@@ -40,6 +41,7 @@ export function useAsked(id: string) {
     queryFn: async () => readData(await api.GET('/datasets/{id}/asked', { params: { path: { id } } })),
     staleTime: 5 * 60 * 1000,
     retry: false,
+    refetchInterval: (query) => (query.state.data?.status === 'asking' ? ASKING_POLL_MS : false),
   });
 }
 
@@ -135,6 +137,7 @@ export function AskedQuestions({ id, fallback }: { id: string; fallback?: ReactN
   if (asked.isPending) return <Skeleton label="Loading the questions" />;
   if (asked.isError) return <NotReady what="The questions" />;
   const data = asked.data;
+  if (data.status === 'asking') return <p role="status" className="muted">{data.reason}</p>;
   if (data.status !== 'ready') return <>{fallback ?? <NotReady what="The questions" reason={data.reason} />}</>;
   return (
     <div className="asked">

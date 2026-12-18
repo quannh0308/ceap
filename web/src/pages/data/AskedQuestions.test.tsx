@@ -60,3 +60,15 @@ test('a proposed source shows its license, overlap and the questions it unlocks,
   await userEvent.click(within(section).getByRole('button', { name: 'Load weather_central_park' }));
   await vi.waitFor(() => expect(loaded).toBe('weather_central_park'));
 });
+
+test('while CEAP asks in the background the page says so, then shows the questions on a later read', async () => {
+  let reads = 0;
+  server.use(http.get(`${API}/datasets/:id/asked`, () => {
+    reads += 1;
+    if (reads === 1) return HttpResponse.json({ id: 'olist_orders', status: 'asking', reason: 'CEAP is asking the questions of this data now.', roles: [], goals: [], asked: [], cannot: [] });
+    return HttpResponse.json(buildDemoQuestions('olist_orders', ''));
+  }));
+  renderApp('/data/olist_orders/actions');
+  expect(await screen.findByText('CEAP is asking the questions of this data now.')).toBeInTheDocument();
+  expect(await screen.findByRole('list', { name: 'Questions CEAP asked' }, { timeout: 8000 })).toBeInTheDocument();
+}, 15_000);

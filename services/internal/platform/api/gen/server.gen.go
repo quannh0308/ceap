@@ -2551,6 +2551,9 @@ type DataProposals struct {
 	// Business Business actions made from the ranked answers, each under its goal, shown above data requests and status columns
 	Business *[]BusinessAction `json:"business,omitempty"`
 
+	// BusinessAsking The question engine runs in the background; read again for the business actions
+	BusinessAsking *bool `json:"businessAsking,omitempty"`
+
 	// BusinessReason Why there are no business actions yet
 	BusinessReason *string        `json:"businessReason,omitempty"`
 	Id             string         `json:"id"`
@@ -3181,7 +3184,7 @@ type FamilyQuestions struct {
 	Roles    []OwnerRole `json:"roles"`
 	Shape    *string     `json:"shape,omitempty"`
 
-	// Status One of: ready, none
+	// Status One of: ready, asking, none. asking: the engine runs in the background; read again
 	Status  string  `json:"status"`
 	Stopped *string `json:"stopped,omitempty"`
 	Version *int    `json:"version,omitempty"`

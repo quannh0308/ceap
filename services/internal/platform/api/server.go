@@ -96,6 +96,7 @@ type Deps struct {
 	Health          HealthDeps
 	Briefs          brief.ClaimReader
 	BriefLater      BriefLater
+	AskLater        AskLater
 	Pins            pin.Store
 	PinObjects      pin.Objects
 	Docs            DocStore

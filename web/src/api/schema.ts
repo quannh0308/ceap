@@ -4269,7 +4269,7 @@ export interface components {
         };
         FamilyQuestions: {
             id: string;
-            /** @description One of: ready, none */
+            /** @description One of: ready, asking, none. asking: the engine runs in the background; read again */
             status: string;
             /** @description Why there are no questions yet */
             reason?: string;
@@ -5227,6 +5227,8 @@ export interface components {
             business?: components["schemas"]["BusinessAction"][];
             /** @description Why there are no business actions yet */
             businessReason?: string;
+            /** @description The question engine runs in the background; read again for the business actions */
+            businessAsking?: boolean;
             ask?: components["schemas"]["AskCheck"];
         };
         GoalDecisionInput: {

@@ -20,6 +20,7 @@ type ScheduledRunner interface {
 	RefreshHome(ctx context.Context, datasetID, programID string) error
 	LearnBrains(ctx context.Context) error
 	ReadBrief(ctx context.Context, datasetID string) error
+	AskFamily(ctx context.Context, familyID string) error
 	ArchiveAudit(ctx context.Context, raw json.RawMessage) (bool, error)
 	MonitorGate(ctx context.Context, e MonitorGateEvent) error
 	RemedyCheck(ctx context.Context, e RemedyCheckEvent) error
@@ -106,6 +107,7 @@ type scheduledEvent struct {
 	RefreshHomeEvent
 	LearnBrainsEvent
 	readBriefEvent
+	askFamilyEvent
 	monitorGateEvent
 	remedyCheckEvent
 	remineFamiliesEvent
@@ -141,6 +143,8 @@ func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunn
 		return true, runs.LearnBrains(ctx)
 	case e.ReadBrief != "":
 		return true, runs.ReadBrief(ctx, e.ReadBrief)
+	case e.AskFamily != "":
+		return true, runs.AskFamily(ctx, e.AskFamily)
 	case e.RemineFamilies != nil:
 		return true, runs.RemineNow(ctx, *e.RemineFamilies)
 	}

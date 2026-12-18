@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -64,6 +65,9 @@ func (s *Server) familyQuestions(ctx context.Context, f home.Family) (gen.Family
 		if reason != "" {
 			out.Reason = &reason
 		}
+		if reason == AskingReason {
+			out.Status = askingStatus
+		}
 		return out, err
 	}
 	return convertAsked(out, qs), nil
@@ -103,8 +107,24 @@ func (s *Server) familyAsked(ctx context.Context, f home.Family) (cube.Questions
 	if err != nil {
 		return cube.Questions{}, cube.Plan{}, "", err
 	}
-	qs, err := s.askedOnce(ctx, f, p, st, picked, role.ID, goals, enriched, models)
-	return qs, p, "", err
+	qs, reason, err := s.askedOrLater(ctx, askInput{f: f, p: p, st: st, picked: picked, role: role.ID, goals: goals, enriched: enriched, models: models})
+	return qs, p, reason, err
+}
+
+// askedOrLater is the stored run, or a run in the background when the stage has one, or a run now.
+func (s *Server) askedOrLater(ctx context.Context, in askInput) (cube.Questions, string, error) {
+	if old, ok, err := s.storedAsked(ctx, in); err != nil || ok {
+		return old, "", err
+	}
+	if s.deps.AskLater != nil && !askingNow(ctx) {
+		reason, err := s.askLater(ctx, in)
+		return cube.Questions{}, reason, err
+	}
+	qs, err := s.askNow(ctx, in)
+	if err != nil && askingNow(ctx) {
+		err = errors.Join(err, s.putAskingMark(ctx, in, err.Error()))
+	}
+	return qs, "", err
 }
 
 // askInputs are what a run reads besides the cube: the family's outside sources and its passing models.
@@ -116,20 +136,37 @@ func (s *Server) askInputs(ctx context.Context, f home.Family) (enriched map[str
 	return enriched, models, err
 }
 
-func (s *Server) askedOnce(ctx context.Context, f home.Family, p cube.Plan, st cube.State, picked, role string, goals []string, enriched map[string]cube.Enriched, models []cube.Model) (cube.Questions, error) {
-	pk, sk := askedKey(p, role)
-	if body, ok, err := s.deps.Home.Blobs.GetBlob(ctx, pk, sk); err != nil {
-		return cube.Questions{}, err
-	} else if ok {
-		var old cube.Questions
-		if json.Unmarshal(body, &old) == nil && old.CubeAt == st.At && old.Format == cube.EngineFormat && old.Inputs == cube.Fingerprint(enriched, models) &&
-			slices.Equal(old.Goals, goalsOr(goals, old.Goals)) && (picked == "" || old.RolePick == cube.RolePicked) {
-			cube.RefreshLoads(&old, enriched)
-			return old, nil
-		}
+type askInput struct {
+	f        home.Family
+	p        cube.Plan
+	st       cube.State
+	picked   string
+	role     string
+	goals    []string
+	enriched map[string]cube.Enriched
+	models   []cube.Model
+}
+
+// storedAsked is the stored run of the same cube, role, goals, outside sources, models and engine format.
+func (s *Server) storedAsked(ctx context.Context, in askInput) (cube.Questions, bool, error) {
+	pk, sk := askedKey(in.p, in.role)
+	body, ok, err := s.deps.Home.Blobs.GetBlob(ctx, pk, sk)
+	if err != nil || !ok {
+		return cube.Questions{}, false, err
 	}
-	qs, err := cube.Engine(ctx, s.deps.Readouts.Queries, cube.Ask{Plan: p, State: st, Role: picked, Goals: goals, Hidden: cube.HiddenColumns(f.Table(p.Dataset)),
-		Enriched: enriched, Models: models})
+	var old cube.Questions
+	if json.Unmarshal(body, &old) != nil || old.CubeAt != in.st.At || old.Format != cube.EngineFormat || old.Inputs != cube.Fingerprint(in.enriched, in.models) ||
+		!slices.Equal(old.Goals, goalsOr(in.goals, old.Goals)) || (in.picked != "" && old.RolePick != cube.RolePicked) {
+		return cube.Questions{}, false, nil
+	}
+	cube.RefreshLoads(&old, in.enriched)
+	return old, true, nil
+}
+
+func (s *Server) askNow(ctx context.Context, in askInput) (cube.Questions, error) {
+	f, p := in.f, in.p
+	qs, err := cube.Engine(ctx, s.deps.Readouts.Queries, cube.Ask{Plan: p, State: in.st, Role: in.picked, Goals: in.goals, Hidden: cube.HiddenColumns(f.Table(p.Dataset)),
+		Enriched: in.enriched, Models: in.models})
 	if err != nil {
 		return cube.Questions{}, fmt.Errorf("ask the questions of %s: %w: %w", f.ID, dataset.ErrQueryFailed, err)
 	}
@@ -139,6 +176,7 @@ func (s *Server) askedOnce(ctx context.Context, f home.Family, p cube.Plan, st c
 	if err != nil {
 		return cube.Questions{}, fmt.Errorf("encode the questions of %s: %w", f.ID, err)
 	}
+	pk, sk := askedKey(p, in.role)
 	if err := s.deps.Home.Blobs.PutBlob(ctx, pk, sk, body, s.deps.Now()); err != nil {
 		slog.WarnContext(ctx, "keep the questions failed", "dataset", p.Dataset, "error", err)
 	}

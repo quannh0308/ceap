@@ -205,6 +205,10 @@ func (s *Server) addBusiness(ctx context.Context, f home.Family, out *gen.DataPr
 	}
 	if reason != "" {
 		out.BusinessReason = &reason
+		if reason == AskingReason {
+			out.BusinessAsking = new(bool)
+			*out.BusinessAsking = true
+		}
 		return nil
 	}
 	ask := cube.CheckAsk(f.Table(p.Dataset), p.Shape)
