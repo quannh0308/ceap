@@ -3,6 +3,7 @@ package api
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -90,19 +91,29 @@ func canAdminister(ctx context.Context, id string) (bool, error) {
 	return d.Allow, nil
 }
 
+// readFlowInput reads the family's facts, its versions and its programs in parallel.
 func (s *Server) readFlowInput(ctx context.Context, id string, engineer bool) (pipeline.FlowInput, error) {
-	pin, err := s.readPipelineInput(ctx, id)
+	main, err := s.familyMain(ctx, id)
 	if err != nil {
 		return pipeline.FlowInput{}, err
 	}
-	in := pipeline.FlowInput{Stage: s.cfg.Stage, Family: pin.Facts.Family, Actions: pin.Actions, StatusOn: pin.Facts.StatusOn,
-		Brain: pin.Brain, Learned: pin.Learned, Accepted: pin.Facts.Accepted, Engineer: engineer, Now: s.deps.Now()}
-	in.Health = pipeline.HealthCards(ctx, &pin)
-	if in.Versions, err = s.readFlowVersions(ctx, in.Family.ID); err != nil {
+	var pin pipeline.Input
+	var versions []dataset.Dataset
+	var programs []pipeline.ProgramFlow
+	errs := make([]error, 3)
+	var wg sync.WaitGroup
+	wg.Add(3)
+	go func() { defer wg.Done(); pin, errs[0] = s.readPipelineInput(ctx, id) }()
+	go func() { defer wg.Done(); versions, errs[1] = s.readFlowVersions(ctx, main) }()
+	go func() { defer wg.Done(); programs, errs[2] = s.readFlowPrograms(ctx, main) }()
+	wg.Wait()
+	if err := errors.Join(errs...); err != nil {
 		return pipeline.FlowInput{}, err
 	}
-	in.Programs, err = s.readFlowPrograms(ctx, in.Family.ID)
-	return in, err
+	in := pipeline.FlowInput{Stage: s.cfg.Stage, Family: pin.Facts.Family, Actions: pin.Actions, StatusOn: pin.Facts.StatusOn, Versions: versions, Programs: programs,
+		Brain: pin.Brain, Learned: pin.Learned, Accepted: pin.Facts.Accepted, Engineer: engineer, Now: s.deps.Now()}
+	in.Health = pipeline.HealthCards(ctx, &pin)
+	return in, nil
 }
 
 func (s *Server) readFlowVersions(ctx context.Context, id string) ([]dataset.Dataset, error) {

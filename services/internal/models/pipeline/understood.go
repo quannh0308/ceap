@@ -139,8 +139,23 @@ func qualityCard(blocking int) DiagramCard {
 	return DiagramCard{ID: "c:quality", Icon: IconSearch, Title: "Data quality", Line: line, Link: "quality", EngineerIcon: "glue"}
 }
 
+// sourceTitle keeps a source title's head before a comma or a bracket, so a long title still fits a card.
+func sourceTitle(title string) string {
+	if i := strings.IndexAny(title, ",("); i > 0 && len(title) > MaxTitle {
+		title = strings.TrimSpace(title[:i])
+	}
+	return Fit(title, MaxTitle)
+}
+
+func licenseLine(license string) string {
+	if strings.HasPrefix(license, "http") {
+		return "Under its owner's terms of use"
+	}
+	return Fit("License: "+license, MaxLine)
+}
+
 func sourceCard(e *cube.Enriched) DiagramCard {
-	return DiagramCard{ID: "s:" + e.Source.ID, Icon: IconUsers, Title: Fit(e.Source.Title, MaxTitle), Line: Fit("License: "+e.Source.License, MaxLine),
+	return DiagramCard{ID: "s:" + e.Source.ID, Icon: IconUsers, Title: sourceTitle(e.Source.Title), Line: licenseLine(e.Source.License),
 		Dashed: e.Status != cube.EnrichLoaded, Link: "#story", EngineerIcon: "s3tables", EngineerNames: []string{e.Source.ID}}
 }
 

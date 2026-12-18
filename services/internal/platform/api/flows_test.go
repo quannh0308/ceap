@@ -119,6 +119,16 @@ func TestGetUnderstoodRunsNoQueryAndShowsNoTableID(t *testing.T) {
 	}
 }
 
+func TestAnOutcomeModelReadsItsAUCAndWhetherTheRuleDecides(t *testing.T) {
+	m := outcomeModel("label-x-churn", map[string]any{"auc": 0.61, "ruleAuc": 0.7})
+	if m.AUC == nil || *m.AUC != 0.61 || m.Decider != "rule" {
+		t.Fatalf("model %+v", m)
+	}
+	if m := outcomeModel("y", map[string]any{}); m.AUC != nil || m.Decider != "" {
+		t.Fatalf("no auc %+v", m)
+	}
+}
+
 func TestARunSummaryCarriesItsCostAndDuration(t *testing.T) {
 	r := store.Run{RunID: "r1", StartedAt: fixedNow, ApprovedAt: fixedNow.Add(time.Hour), FinishedAt: fixedNow.Add(70 * time.Minute), CostUSD: 0.25, HasCost: true}
 	s := summariseRun(&r)

@@ -164,6 +164,13 @@ func TestNoCardCarriesAStateChipOrAnActionTitle(t *testing.T) {
 	}
 }
 
+func TestASourceCardKeepsItsTitleHeadAndSaysItsTermsInWords(t *testing.T) {
+	c := sourceCard(&cube.Enriched{Source: cube.Source{ID: "taxi_zone_shapes", Title: "TLC taxi zone polygons, as a lookup of points", License: "https://example.org/terms"}})
+	if c.Title != "TLC taxi zone polygons" || c.Line != "Under its owner's terms of use" || !c.Dashed {
+		t.Fatalf("card %+v", c)
+	}
+}
+
 func TestNamesFitTheirLimits(t *testing.T) {
 	if got := Fit("A very long title that will not fit in thirty two", 32); utf8.RuneCountInString(got) > 32 || got != "A very long title that will not" {
 		t.Fatalf("fit %q", got)
