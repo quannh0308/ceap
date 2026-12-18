@@ -44,7 +44,8 @@ func buildImportDeps(awsCfg aws.Config, e importEnv, sources *store.Sources, dat
 	if e.logrun != "" {
 		logs = logrun.Starter{Datasets: datasets, Sources: sources, Store: ledger, Machine: logrun.StepFunctions{Client: sfn.NewFromConfig(awsCfg), Arn: e.logrun}}
 	}
-	return api.ImportDeps{Owners: owners, Logs: logs, Deps: source.Deps{
+	claims, _ := owners.(api.OwnerWriter)
+	return api.ImportDeps{Owners: owners, Claims: claims, Logs: logs, Deps: source.Deps{
 		Store: sources, Datasets: datasets, Stage: buildStage(e),
 		Checker:  source.LambdaChecker{Client: lambdasvc.NewFromConfig(awsCfg), Function: e.copier},
 		Workflow: source.Machine{Client: sfn.NewFromConfig(awsCfg), Arn: e.machine},

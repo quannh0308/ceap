@@ -17,7 +17,14 @@ var ErrImportsNotConfigured = errors.New("this stage has no import workflow")
 type ImportDeps struct {
 	source.Deps
 	Owners org.OwnerReader
+	// Claims writes the owner item of a dataset an enrichment load creates, in the family's unit.
+	Claims OwnerWriter
 	Logs   LogRunStarter
+}
+
+// OwnerWriter writes an object's owner item once.
+type OwnerWriter interface {
+	PutOwner(ctx context.Context, o org.Owner) error
 }
 
 // LogRunStarter starts a log run, the import of a logs source: new files only, into version 1 of an append dataset.

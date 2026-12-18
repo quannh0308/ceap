@@ -15,6 +15,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/ingest/source"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -54,7 +55,7 @@ func (s *Server) LoadEnrichment(ctx context.Context, req gen.LoadEnrichmentReque
 	case cube.LoadTable:
 		e, err = s.loadTable(ctx, src)
 	default:
-		e, err = s.startImport(ctx, src)
+		e, err = s.startImport(ctx, f, src)
 	}
 	if err != nil {
 		return nil, err
@@ -114,7 +115,7 @@ func (s *Server) fetchTable(ctx context.Context, url string) ([]byte, error) {
 
 // startImport registers an import source as an ingest source and lists its files; a person starts the copy from the
 // estimate. A dataset that already holds a ready version of this source is taken as loaded.
-func (s *Server) startImport(ctx context.Context, src cube.Source) (cube.Enriched, error) {
+func (s *Server) startImport(ctx context.Context, f home.Family, src cube.Source) (cube.Enriched, error) {
 	d, err := s.imports()
 	if err != nil {
 		return cube.Enriched{}, err
@@ -122,8 +123,8 @@ func (s *Server) startImport(ctx context.Context, src cube.Source) (cube.Enriche
 	e := cube.Enriched{Source: src, Dataset: src.Dataset}
 	if v, err := d.Datasets.GetLatestDataset(ctx, src.Dataset); err == nil {
 		e.Version = v.Version
-		if loaded(&e, v, s.deps.Now()) {
-			return e, nil
+		if loaded(&e, v, s.deps.Now()) || e.Status == cube.EnrichLoading {
+			return e, s.claim(ctx, d, f, src)
 		}
 	} else if !errors.Is(err, dataset.ErrNotFound) {
 		return cube.Enriched{}, err
@@ -143,8 +144,29 @@ func (s *Server) startImport(ctx context.Context, src cube.Source) (cube.Enriche
 	if err != nil {
 		return cube.Enriched{}, err
 	}
+	if err := s.claim(ctx, d, f, src); err != nil {
+		return cube.Enriched{}, err
+	}
 	e.Status, e.Version = cube.EnrichLoading, v.Version
 	return e, nil
+}
+
+// claim puts the source and the dataset it loads in the family's unit, so the people who read the family see them.
+func (s *Server) claim(ctx context.Context, d ImportDeps, f home.Family, src cube.Source) error {
+	if d.Claims == nil || d.Owners == nil {
+		return nil
+	}
+	unit, err := org.UnitOf(ctx, d.Owners, "dataset", f.ID)
+	if err != nil {
+		return err
+	}
+	for _, o := range []org.Owner{{Kind: "source", ID: src.ID}, {Kind: "dataset", ID: src.Dataset}} {
+		o.Unit, o.At = unit, s.deps.Now().UTC()
+		if err := d.Claims.PutOwner(ctx, o); err != nil && !errors.Is(err, org.ErrExists) {
+			return err
+		}
+	}
+	return nil
 }
 
 // loaded reads an import source's dataset version into its load state; it says whether the version is ready.
