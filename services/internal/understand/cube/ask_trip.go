@@ -30,6 +30,8 @@ type grammar struct {
 	notes    *notes
 	// names are the zone names and boroughs by place id, once the zone lookup is loaded.
 	names map[string]zone
+	// goal is the first goal the run serves, which the guidance plan checks for a conflict.
+	goal string
 }
 
 // notes are what a grammar run leaves besides its questions: the data's months, which proposals count their overlap
@@ -104,7 +106,11 @@ func (g grammar) trip(ctx context.Context) ([]found, []string, error) {
 		return nil, nil, err
 	}
 	out = append(out, changes...)
-	out = append(out, g.tripGuidance(t.places))
+	gf, err := g.tripGuidance(ctx, t.places)
+	if err != nil {
+		return nil, nil, err
+	}
+	out = append(out, gf)
 	if namesSQL != "" {
 		for i := range out {
 			if strings.HasPrefix(out[i].q.ID, "place_") {
@@ -515,7 +521,7 @@ func (g grammar) peakFeeOf(ctx context.Context, z string, block []int, hours Cel
 }
 
 // tripGuidance is the guidance test of 46d: a lever the operator holds that no data can answer before it runs.
-func (g grammar) tripGuidance(places Cells) found {
+func (g grammar) tripGuidance(ctx context.Context, places Cells) (found, error) {
 	all, total := groupPlaces(places)
 	var top float64
 	for _, pl := range all[:min(TopPlaces, len(all))] {
@@ -536,7 +542,7 @@ func (g grammar) tripGuidance(places Cells) found {
 	if !ok {
 		f.q.Readiness = NeedsEnrichment
 		f.a.Text += " Matched pairs need the zone neighbour table, so that two zones that touch never land in the same pair."
-		return f
+		return f, nil
 	}
 	far, pairs := notTouching(all[:min(TopPlaces, len(all))], e)
 	n.put("far", float64(far), 0)
@@ -546,7 +552,16 @@ func (g grammar) tripGuidance(places Cells) found {
 	f.q.Test.Size = fmt.Sprintf("pairs from the %d of %d pairs of the %d busiest zones that do not touch, one of each pair treated", far, pairs, TopPlaces)
 	f.a.Text += fmt.Sprintf(" The zone neighbour table holds %s pairs of touching zones among %s zones. Of the %s pairs of the %s busiest zones, %s do not touch, so riders of a treated zone are less likely to cross into its pair.",
 		fmtN(float64(len(e.Pairs)), 0), fmtN(float64(e.Zones), 0), fmtN(float64(pairs), 0), fmtN(TopPlaces, 0), fmtN(float64(far), 0))
-	return f
+	gd, err := g.guidancePlan(ctx, e, g.goal)
+	if err != nil {
+		if errors.Is(err, ErrOverCap) {
+			return f, err
+		}
+		f.a.Limits = append(f.a.Limits, "The guidance plan could not be read from the cube: "+err.Error())
+		return f, nil
+	}
+	f.guidance = gd
+	return f, nil
 }
 
 // tripCannot says plainly what this trip data cannot answer and why.

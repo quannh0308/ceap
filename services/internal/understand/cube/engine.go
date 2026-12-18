@@ -89,6 +89,8 @@ type found struct {
 	what    string
 	auc     float64
 	needs   []need
+	// guidance is the program a guidance test proposes, with its pairs, power check and replay.
+	guidance *Guidance
 }
 
 // Engine asks the questions of a family version and answers them from its cube.
@@ -102,6 +104,9 @@ func Engine(ctx context.Context, q readout.QueryRunner, in Ask) (Questions, erro
 		Roles: Roles(in.Plan.Shape), Goals: goals, CubeAt: in.State.At, Format: EngineFormat}
 	m := &meter{q: q, cap: EngineCapUSD}
 	g := grammar{m: m, p: in.Plan, rows: float64(in.State.Rows), hidden: in.Hidden, enriched: in.Enriched, notes: &notes{}}
+	if len(goals) > 0 {
+		g.goal = goals[0]
+	}
 	var all []found
 	var err error
 	switch in.Plan.Shape {
@@ -125,6 +130,11 @@ func Engine(ctx context.Context, q readout.QueryRunner, in Ask) (Questions, erro
 		return Questions{}, err
 	}
 	out.Asked = score(all, role, in.Plan.Shape, goals, m.spent()/float64(max(m.queries, 1)))
+	for i := range all {
+		if all[i].guidance != nil {
+			out.Guidance = all[i].guidance
+		}
+	}
 	addProposals(&out, all, in, g.notes)
 	return out, nil
 }

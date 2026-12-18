@@ -25,7 +25,7 @@ const (
 	MinQuestionRows   = 1000
 	MinQuestionEvents = 20
 	MaxPhrased        = 20
-	EngineFormat      = 3
+	EngineFormat      = 4
 	EngineCapUSD      = 1.0
 )
 
@@ -112,6 +112,8 @@ type Questions struct {
 	Checks []NeedCheck `json:"checks,omitempty"`
 	// Inputs names the sources and models the run read besides the cube.
 	Inputs string `json:"inputs,omitempty"`
+	// Guidance is the guidance program a trip family's guidance test proposes, once the zone neighbour table is loaded.
+	Guidance *Guidance `json:"guidance,omitempty"`
 }
 
 // NeedCheck is whether a family's data needs one outside source, with the evidence.
