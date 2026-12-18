@@ -343,6 +343,18 @@ The `slot-probe` app was refused on all nine tries: landing `uploads/` and `impo
 
 **Scoring through a features-app champion.** When a features app becomes champion, CEAP keeps the app, its config and its cost rate on the champion. A new version then scores with no person action: the home refresh starts a slot run in score mode, which copies the new version's rows once (no cuts), runs the app under the slot role, checks its output against the same contract as a judged run, copies the app's features beside CEAP's labels and scores them with the champion. The slot tables are dropped as in any slot run. A champion promoted before its config was kept cannot run its app; its score record says so and asks for the app to be judged again.
 
+## Models as a rung of the question engine (milestone 46c)
+
+A model that passed its judge also answers a question on the Actions page:
+which rows it ranks highest for its outcome, its AUC on held-out rows
+against the best one-column rule, and the drivers that go with a high
+score. Drivers that follow from the label definition are left out. The
+answer is *observed*, never a cause. Its confidence is 0.3 times
+(AUC - 0.5) / 0.25, capped at 1, and under AUC 0.65 it says "use it for
+ranking only". The numbers come from the model card, not from a cube
+query. On dev: the taxi tip model, AUC 0.58 against 0.53 on 105,097,379
+held-out rides, and PaySim fraud, AUC 1.00 on synthetic data.
+
 ## Known limits (milestone 38)
 
 - **Training-serving skew in the bad-review rule.** The band "not delivered when reviewed" (59.8% on Olist, `docs/12-real-data.md`) uses the delivery state at the review time. At prediction time an open order has no review, so its review time is unknown. Open orders get this band rate, which comes from reviewed orders that may differ from them. The bad-review features have the same gap (`gate_delivery`).

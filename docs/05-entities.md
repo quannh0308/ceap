@@ -47,6 +47,9 @@ lifecycle, whether or not it has its own row.
 | **Field start** | empty rows the source explains: not recorded before a month, missing for a run of months, a charge that starts, or not set while another column holds one value (46a) | dataset, column, kind, month, value, rows | "Not set while tenure is 0: all 11 empty rows have tenure 0" |
 | **Owner role** | the role an owner holds for a family, one of three the shape offers (46b) | id (`operator`, `regulator`, `fleet_owner`; `retention_lead`, `pricing_lead`, `finance`; `risk_lead`, `finance`, `product`; `service_owner`, `oncall`, `capacity`), the levers it holds, the goal it serves when the brief names none |
 | **Asked question** | one question the engine asked for a goal and role, from a template with filled slots, and its answer from the cube (46b) | template, slots, metric and formula, columns, method (`aggregate`, `natural_experiment`, `model`, `holdout_test`), readiness (`ready`, `needs_enrichment`, `needs_test`, `cannot_answer`), cost in USD, value, confidence and actionability with a reason each, rank; answer strength (`observed`, `estimated_from_change`, `proven_by_test`), SQL, every number in `numbers`, the noise band of a change, its limits and a proposed test |
+| **Enrichment source** | an outside table CEAP may join to a family's cube, with the terms it is used under (46c) | id, title, license (a named license, `public domain` or an https terms link; never empty), terms page, join key, date range, refresh rule, size, load (`import` through the S3 or URL import, `table` read at once), load cost estimate, what it unlocks | `weather_central_park`: GHCN-Daily `USW00094728`, 2011-01-01 to 2016-12-31, public domain, joins on date |
+| **Enrichment proposal** | a source a ranked question needs, when it raises that question's readiness (46c) | source, status (`proposed`, `loading`, `loaded`, `failed`), questions it unlocks with the readiness before and after, months it overlaps the data, dataset and version of the load | "Daily weather, Central Park: 72 months overlap; question 6 from needs enrichment to ready" |
+| **Need check** | whether a family's data needs one known source, with the evidence (46c) | source, needed, reason | "pu_location_id holds a zone id in 72 of 72 months, so no point-to-zone join is needed" |
 
 | **Source** | a place imports copy from: an S3 bucket and prefix, or one https URL; owned by one unit | id, kind (`s3`, `url`), target (`ingest`), bucket, prefix, include, access (`open`, `bucket-policy`), owner account, URL, last check | `noaa`, `noaa-ghcn-pds/csv/by_year/`, `180?.csv`, open |
 | **Import** | one copy of a source into one dataset version, with its estimate | source, version, estimate (files, bytes, USD, inputs), started by | 10 files, 703 KB, under 0.01 USD |
@@ -141,6 +144,8 @@ Every stored entity has one home. Iceberg tables live in namespace `ceap`.
 | DynamoDB | Data story told from the cube | `STORY#<dataset>` / `VERSION#<n>` |
 | DynamoDB | Owner role of a family | `ROLE#<family>` / `LATEST` |
 | DynamoDB | Questions asked of a family version for one role | `ASKED#<dataset>` / `VERSION#<n>#<role>` |
+| DynamoDB | A family's enrichment source, its load state and, for the zone polygons, the pairs of zones that touch | `ENRICH#<family>` / `SOURCE#<id>` |
+| Iceberg | A loaded enrichment source (weather, zone lookup, for-hire trips) | `ds_<source>`, loaded by the import and ingest steps like any dataset |
 | Iceberg | Column profile | `profiles` (dataset, version, column) |
 | DynamoDB `ceap-<stage>-state` | Dataset record, confirmed roles | `DATASET#<id>` / `VERSION#<n>` |
 | DynamoDB | Program, with its action options | `PROGRAM#<id>` / `VERSION#<n>` |

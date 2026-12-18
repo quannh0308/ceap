@@ -373,7 +373,8 @@ flowchart LR
   dimension; a zone id with at most 1,000 values stays coarse.
 - **Grain per shape.** Trips: month × hour × day type × place, with
   rollups by month, by hour and day type, and by place, day type and
-  hour band. Transactions: day × hour × type × amount band (powers of 10);
+  hour band, and a day grain read from the rows (day × day type), which
+  outside data by date joins on (46c). Transactions: day × hour × type × amount band (powers of 10);
   an hour index with no start date, such as PaySim `step`, gives an hour
   and a day index and no month. Customer snapshots: tenure band, and each
   segment column with at most 10 values × tenure band. Logs: day × hour ×
@@ -423,7 +424,7 @@ flowchart LR
   B[brief goals<br/>or the role's goal] --> E[Engine<br/>grammar per shape]
   R[ROLE# item<br/>owner role] --> E
   C[(ds_id__cube)] --> E
-  E --> L[method ladder<br/>aggregate, change test,<br/>holdout test]
+  E --> L[method ladder<br/>aggregate, change test,<br/>model, holdout test]
   L --> K[rank<br/>value x confidence<br/>x actionability]
   K --> P[phrase<br/>aggregates only,<br/>grounding check]
   P --> A[(ASKED# item)]
@@ -466,6 +467,67 @@ flowchart LR
 - **Cost.** Each run counts Athena's scanned bytes at 5 USD per TB (10 MB
   minimum per query) and stops at 1 USD. The run is kept as `ASKED#<id>`
   and asked again when the cube, the role or the goals change.
+
+### Enrichment and the model rung (milestone 46c)
+
+CEAP proposes outside data only when a ranked question needs it and the
+source raises that question's readiness. Code is in
+`services/internal/understand/cube` (`enrich.go`, `ask_enrich.go`,
+`ask_model.go`, `zones.go`) and `services/internal/platform/api/enrich.go`.
+
+```mermaid
+flowchart LR
+  E[Engine<br/>ranked questions] --> N{needs a source<br/>and readiness rises?}
+  N -->|yes| P[proposal<br/>license, key, overlap,<br/>cost, unlocks]
+  P --> L[POST enrichments<br/>license check]
+  L -->|import| I[S3 or URL import<br/>copy, ingest]
+  L -->|table| T[api Lambda reads<br/>the zone polygons]
+  I --> D[(ds_source table)]
+  T --> B[(ENRICH# item<br/>zone pairs)]
+  D --> J[join on the cube<br/>or a small table]
+  B --> J
+  J --> E
+```
+
+- **Source records.** Each source has an id, a title, a license, a terms
+  page, a join key, a date range, a refresh rule, a size, a load cost
+  estimate and what it unlocks. The license must be a named license,
+  "public domain" or an https terms page link. CEAP refuses a source with
+  an empty license field and never keeps its record (`CheckSource`). A
+  family's loaded sources are `ENRICH#<family>` / `SOURCE#<id>` items.
+- **Sources for trips.** Daily weather for Central Park (GHCN-Daily
+  `USW00094728`, 2011-01-01 to 2016-12-31, public domain, from the open
+  bucket `noaa-ghcn-pds`). The TLC zone lookup (265 zones). The TLC zone
+  polygons, read as a table of zones that touch. The TLC for-hire trip
+  records 2015-01 to 2016-12. NYC data is used under the City's terms of
+  use, cited on every card. A point-to-zone lookup is known but is not
+  proposed when the place column holds a zone id in every month.
+- **Proposal rule.** A question names what it needs and the readiness the
+  source gives it. The engine proposes a source only when that readiness
+  is higher (cannot answer, needs enrichment, needs a test, ready), and
+  shows the months the source overlaps the data. A source with no
+  overlapping month is not proposed; the reason goes to "What this data
+  cannot answer".
+- **Loads.** An import source goes through the existing S3 or URL import:
+  a person reads the copy estimate and starts the copy, and the ingest
+  workflow loads it as a dataset. A table source loads at once: the api
+  Lambda reads the TLC zone polygon zip from its fixed URL, reads the
+  `.shp` and `.dbf` files, adds a point every 10 feet along each border
+  and pairs the zones whose points share a 10-foot grid cell.
+- **Joins.** Every join reads the cube or a small table, never the raw
+  trips. The trip cube has a day grain (one row per day and day type), and
+  the weather joins on it by date. The zone lookup joins on the place
+  grain. The for-hire trips are counted by zone over the months both
+  cover and joined on the cube's base grain for the same months.
+- **Need check.** For each known source the engine says whether this data
+  needs it, with the evidence, for example "pu_location_id holds a zone id
+  in 72 of 72 months".
+- **Model rung.** A family's outcome model that passed its judge answers a
+  question of its own: which rows it ranks highest, its AUC on held-out
+  rows against the best one-column rule, and what goes with a high score.
+  Drivers that follow from the label definition are left out. Strength is
+  *observed*; confidence is 0.3 times (AUC - 0.5) / 0.25, capped at 1;
+  under AUC 0.65 the answer says "use it for ranking only".
 
 ### Questions CEAP asks (milestone 33)
 

@@ -978,6 +978,35 @@ The taxi cube now keeps digests on its month rollup only and runs on Glue
 Flex: one build took 308 s and 6,179 DPU-seconds, about 0.50 USD, against
 2.19 USD before.
 
+## Outside data and the model rung on dev (milestone 46c)
+
+On 2026-12-18 the question engine proposed four outside sources for NYC
+Yellow, each because a ranked question needed it. Each was loaded through
+`POST /datasets/nyc_yellow/enrichments/{source}` and joined on the cube.
+The cube was built again for its new day grain: 387 s, 6,361 DPU-seconds on
+Glue Flex, about 0.51 USD.
+
+| Source | Load | Question, before and after | Raw-table check |
+|---|---|---|---|
+| Central Park weather, GHCN-Daily `USW00094728`, public domain | S3 open bucket import, 16.3 MB, 466,034 rows; the join reads 2011-01-01 to 2016-12-31 | "Do rides and trip speed change on rain and snow days?" went from needs enrichment (rank 2, "The data holds no weather") to ready (rank 1): the weather joins on 2,192 days; on the 156 weekdays with 10 mm of rain or more, rides were -0.2% and trip speed -4.2% against the dry weekdays of the same month; on the 39 weekdays with 25 mm of snow or more, rides were -9.8% and trip speed -2.5% (observed) | daily ride counts from `ds_nyc_yellow` equal the cube's day grain on all 2,192 days; the same rule over those counts and the station table gives 156 days at -0.2% and 39 days at -9.8% |
+| TLC zone lookup, City terms of use | URL import, 265 rows | "Which boroughs hold the weekday rides?" went from needs enrichment to ready: Manhattan 90.7%, Queens 5.3%, Unknown 1.9%, Brooklyn 1.8%, N/A 0.2%; slowest by day Manhattan at 10.1 mph. The zone answers name their zones, for example "186 (Penn Station/Madison Sq West, Manhattan) at 8.7 mph" | weekday rides by borough from the raw trips joined to the lookup: Manhattan 624,461,476 of 688,286,527 (90.7%), Queens 36,333,433 (5.3%) |
+| TLC zone polygons, City terms of use | read in the api Lambda from `taxi_zones.zip`: 263 zones, 651 pairs that touch, 16.6 s | the guidance test went from needs enrichment to needs a test: of the 105 pairs of the 15 busiest zones, 77 do not touch | zone 186 touches 68, 90, 100, 164 and 234; zone 1 (Newark airport) touches none |
+| TLC for-hire trips 2015-01 to 2016-12, City terms of use | URL import of 24 files, 778.6 MB, 195,502,615 rows | "What share of pickups in the busiest zones went to for-hire vehicles?" went from needs enrichment to ready: 195,502,615 for-hire and 277,171,036 yellow pickups; 29.2% of for-hire pickups name no zone; zone 237 16.9%, zone 161 24.5%, zone 236 16.8% | the same counts from `ds_fhv_trips` and `ds_nyc_yellow`, for example zone 161: 3,171,897 for-hire and 9,750,036 yellow pickups |
+
+The need check reads "pu_location_id holds a zone id in 72 of 72 months
+(100.0% of rides), so no point-to-zone join is needed", so CEAP proposes
+no point-to-zone lookup. The TLC page, read the same day, lists for-hire
+files from 2015-01 and high-volume app files from 2019-02, so the for-hire
+records overlap 24 of the 72 months. The NYC Open Data export of the zone
+polygons was refused by the copier: its ETag changes between the check
+and the copy. The TLC zip is static and is used instead.
+
+The model rung asks a question of each model that passed its judge. On NYC
+Yellow the taxi tip model ranks card rides by the chance of a tip of 20% of
+the fare or more: AUC 0.58 on 105,097,379 held-out rides against 0.53 for
+the rule, "use it for ranking only". On PaySim the fraud model scores AUC
+1.00 on 1,293,523 held-out transactions against 0.50, on synthetic data.
+
 ## Telco pack on a dated fixture and the IBM churn table (milestone 39c2)
 
 - **IBM churn table:** IBM Telco Customer Churn, `data/Telco-Customer-Churn.csv`

@@ -339,6 +339,20 @@ page. Each page has its own address, so you can share a link to it.
   **What this data cannot answer** follows, for example "No rider id:
   CEAP cannot follow a rider across trips". A family whose story is not
   built shows the questions of milestone 33 instead.
+  A family with an outside model that passed its judge also gets a
+  **Model** question (46c): which rows the model ranks highest, its AUC
+  against the best one-column rule and what goes with a high score.
+  **Outside data CEAP proposes** (46c) lists a source only when a ranked
+  question needs it and the source raises that question's readiness. Each
+  card shows the source, its license and terms page, the join key, the
+  dates it covers, the months it overlaps the data, its size, refresh and
+  load cost, and the questions it unlocks, such as "Question 6: Do rides
+  and trip speed change on rain and snow days? (Needs enrichment to
+  Ready)". **Load** starts it: a table source loads at once, an import
+  source shows its copy estimate and **Start the copy**. A loaded source
+  reads **Loaded and joined**, and its questions are answered.
+  **Does this data need each source?** says, for each known source,
+  whether this data needs it and why.
 - **What CEAP learned** shows one card per model. Each card shows what
   the model predicts and its top-10% gain over the simple rule: how many
   more outcomes its top 10% holds than the rule's top 10%. It shows what

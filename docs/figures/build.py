@@ -330,6 +330,11 @@ def architecture_data():
              card("athena", "Cube queries", "Templates with filled slots. Stops at 1 USD.", badge="GATE"),
              card("bedrock", "Words", "Aggregates only. Every number checked.", badge="AI"),
              card("ddb", "Asked questions", "ASKED# per version and role.")),
+        lane("Outside data",
+             card("internet", "Outside sources", "Weather, TLC zones, for-hire trips. License checked.", badge="GATE"),
+             card("sfn", "Import workflow", "A person starts the copy from its estimate."),
+             card("lambda", "api Lambda", "Reads the zone polygons into pairs that touch."),
+             card("athena", "Joins on the cube", "Day, place and base grains. Never the raw trips.")),
         lane("Query",
              card("lambda", "api Lambda", "Pages, checks and pins."),
              card("athena", "Athena workgroups", "ceap-<stage>: at most 100 rows. Heavy: gated. Personal."),
@@ -338,7 +343,7 @@ def architecture_data():
              card("rule", "Glue state change", "An EventBridge rule on each job end."),
              card("lambda", "Settle Lambda", "Real cost from the job's DPU seconds."),
              card("ddb", "Team budget", "Units, limits and use per team.")),
-    ], [("GATE", "The cost check runs before every Glue job, copy and heavy query."),
+    ], [("GATE", "The cost check runs before every Glue job, copy and heavy query; a source needs a license."),
         ("AI", "An LLM proposes. A person confirms.")])
 
 

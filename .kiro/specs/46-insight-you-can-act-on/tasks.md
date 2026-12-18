@@ -124,8 +124,12 @@ dev".
     full clean rules; the 2015-01 surcharge read "cannot separate"; the
     4-8 pm surcharge read "in force the whole range"; a peak fee read
     "effect unknown, needs a test".
-  - Built 2026-12-18 without the model rung: the engine reads no 44c
-    model yet, so `model` never shows as a method.
+  - Built 2026-12-18 without the model rung; the model rung followed in
+    46c the same day: a family's outcome model that passed its judge asks
+    which rows it ranks highest, with its AUC against the rule, observed,
+    confidence 0.3 times its AUC skill, "use it for ranking only" under
+    AUC 0.65. On dev: the taxi tip model (AUC 0.58) and PaySim fraud
+    (AUC 1.00, synthetic).
 - [x] 46b.4 Ranking with the three scores and their reasons. 0.5-1 day.
 - [x] 46b.5 Phrasing from aggregates only, the grounding check over
   `Answer.Numbers`, the minimum cell size and the scoped cause-word
@@ -135,22 +139,35 @@ dev".
 
 ## 46c Enrichment (Requirement 7). 4.5-7 days
 
-- [ ] 46c.1 Source records with license, key, date range and refresh;
+- [x] 46c.1 Source records with license, key, date range and refresh;
   "public domain" allowed; refuse an empty license. 1-1.5 days.
-- [ ] 46c.2 Loads. 1.5-2.5 days.
+  - Built 2026-12-18: `cube.Source` and `CheckSource` (a named license,
+    "public domain" or an https terms link; never empty), kept per family
+    as `ENRICH#<family>` / `SOURCE#<id>` only after the check.
+- [x] 46c.2 Loads. 1.5-2.5 days.
   - GHCN-Daily `USW00094728`, 2011-01-01 to 2016-12-31 (about 2,192
     days); size it and record its license.
   - Public holidays and events by date.
   - The TLC zone lookup and zone polygons, with a table of which zones
     touch.
-- [ ] 46c.3 Propose only when a ranked question rises in readiness;
+  - Built 2026-12-18 without the holidays and events table. Weather
+    (S3 open bucket import), the zone lookup (URL import) and the
+    for-hire trips (URL import of 24 files) load as datasets; the zone
+    polygons load from the TLC zip in the api Lambda as 651 pairs of
+    touching zones among 263. The NYC Open Data polygon export was refused
+    by the copier: its ETag changes between the check and the copy.
+- [x] 46c.3 Propose only when a ranked question rises in readiness;
   show the overlap months. 0.5-1 day.
-- [ ] 46c.4 Joins on the cube and broadcast joins under 10 million
+- [x] 46c.4 Joins on the cube and broadcast joins under 10 million
   rows; the Glue point-to-zone join for coordinate copies. 1-1.5 days.
   - On dev: weather by date and zone names joined to the taxi cube.
-- [ ] 46c.5 The need check: no point-to-zone proposal for the dev copy;
-  for-hire trips overlap 2015-2016 at most, with the dates checked on
-  the TLC page. 0.5 day.
+  - Built 2026-12-18 with a day grain in the trip cube. The point-to-zone
+    join is not built: the need check finds no copy that needs it.
+- [x] 46c.5 The need check: no point-to-zone proposal for the dev copy;
+  for-hire trips overlap 2015-2016 at most, with the dates checked on the
+  TLC page. 0.5 day.
+  - TLC page read 2026-12-18: for-hire files start 2015-01 (2014-12 gives
+    403), high-volume app files 2019-02.
 
 ## 46d Business actions (Requirements 8, 9, 11). 8-11.5 days
 
