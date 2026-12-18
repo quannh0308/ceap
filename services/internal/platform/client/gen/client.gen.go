@@ -2058,6 +2058,9 @@ type BusinessAction struct {
 	Strength *string `json:"strength,omitempty"`
 	Title    string  `json:"title"`
 
+	// Weak weak, use for ranking only, when the model the action reads scores AUC under 0.65
+	Weak *string `json:"weak,omitempty"`
+
 	// Where The hours
 	Where string `json:"where"`
 	Who   string `json:"who"`
@@ -3843,9 +3846,11 @@ type LabelDelay struct {
 
 // LearnedModel defines model for LearnedModel.
 type LearnedModel struct {
-	ActionIds *[]string   `json:"actionIds,omitempty"`
-	Auc       *float64    `json:"auc,omitempty"`
-	Bands     *[]RuleBand `json:"bands,omitempty"`
+	// Action What a model's scores feed, the business action that reads them or why none does, with its alert budget
+	Action    *ModelAction `json:"action,omitempty"`
+	ActionIds *[]string    `json:"actionIds,omitempty"`
+	Auc       *float64     `json:"auc,omitempty"`
+	Bands     *[]RuleBand  `json:"bands,omitempty"`
 
 	// Calibration Calibration error (ECE, 10 bins) of the chances CEAP uses, after calibration; 0 is perfect
 	Calibration *float64 `json:"calibration,omitempty"`
@@ -4201,6 +4206,19 @@ type Model struct {
 	Name     string         `json:"name"`
 	Program  string         `json:"program"`
 	Versions []ModelVersion `json:"versions"`
+}
+
+// ModelAction What a model's scores feed, the business action that reads them or why none does, with its alert budget
+type ModelAction struct {
+	// Budget The alert count with the budget it came from and the action it feeds
+	Budget  *string `json:"budget,omitempty"`
+	Feeds   *string `json:"feeds,omitempty"`
+	FeedsId *string `json:"feedsId,omitempty"`
+	Model   string  `json:"model"`
+	Text    string  `json:"text"`
+
+	// Weak "weak: use for ranking only" when the model scores AUC under 0.65
+	Weak *string `json:"weak,omitempty"`
 }
 
 // ModelDrift defines model for ModelDrift.

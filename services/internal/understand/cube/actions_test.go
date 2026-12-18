@@ -1,6 +1,7 @@
 package cube
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -66,5 +67,36 @@ func TestAnAnswerThatStillNeedsOutsideDataMakesNoAction(t *testing.T) {
 				t.Fatalf("action %s leads with %s, which needs enrichment", a.ID, id)
 			}
 		}
+	}
+}
+
+func TestATaxiModelFeedsNoActionAndSaysWhyAndThatItIsWeak(t *testing.T) {
+	m := Model{Name: "taxi-tip", Predicts: "a tip of 20% or more", Entity: "taxi ride", AUC: 0.5812, RuleAUC: 0.5346, TestRows: 105_097_379, Examples: 349_407_099}
+	qs := askEnriched(t, nil, []Model{m})
+	ask := CheckAsk(business.Table{}, ShapeTrip)
+	acts := BusinessActions(qs, ask)
+	for _, a := range acts {
+		if a.QuestionID == "model_taxi-tip" || slices.Contains(a.Evidence, "model_taxi-tip") {
+			t.Fatalf("a ride model folds into %+v", a)
+		}
+	}
+	got := ModelActions(qs, acts, ask)["taxi-tip"]
+	if got.Feeds != "" || !strings.HasPrefix(got.Text, "No action uses these scores: this data has no rider id") || got.Weak != WeakLabel {
+		t.Fatalf("taxi model %+v", got)
+	}
+}
+
+func TestAFraudModelLeadsAReviewActionWithinTheAlertBudget(t *testing.T) {
+	model := Asked{Question: Question{ID: "model_fraud", Method: MethodModel, Readiness: ReadyNow, Slots: map[string]string{"model": "fraud"}, Lever: ActReview,
+		Actionability: 1, Score: 0.3, Goal: "catch the risky transactions"}, Answer: Answer{Strength: StrengthObserved, Numbers: map[string]float64{"auc": 0.6}, Text: "The fraud model ranks transactions."}}
+	qs := Questions{Shape: ShapeTransaction, Role: "risk_lead", Roles: Roles(ShapeTransaction), Goals: []string{"catch the risky transactions"}, Asked: []Asked{model}}
+	acts := BusinessActions(qs, AskCheck{Mode: AskRoute})
+	if len(acts) != 1 || acts[0].Kind != KindReview || !strings.Contains(acts[0].Title, "fraud model ranks highest, within the daily alert budget") ||
+		acts[0].Weak != WeakLabel || acts[0].Who != "you, the risk lead" {
+		t.Fatalf("fraud actions %+v", acts)
+	}
+	got := ModelActions(qs, acts, AskCheck{Mode: AskRoute})["fraud"]
+	if got.FeedsID != acts[0].ID || !strings.HasPrefix(got.Text, "Feeds the business action") {
+		t.Fatalf("fraud model %+v", got)
 	}
 }

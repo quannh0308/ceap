@@ -1,0 +1,134 @@
+import type { components } from '../../api/schema';
+import { count } from '../../lib/format';
+import { Chip, type Tone } from '../../ui/Chip';
+import { Fold, Skeleton } from '../../ui/Surfaces';
+import { useProposals } from './briefQueries';
+
+type BusinessAction = components['schemas']['BusinessAction'];
+type AskCheck = components['schemas']['AskCheck'];
+type GuidancePlan = components['schemas']['GuidancePlan'];
+type GuidanceRead = components['schemas']['GuidanceRead'];
+
+export const STRENGTH_WORDS: Record<string, string> = {
+  observed: 'Observed',
+  estimated_from_change: 'Estimated from a change',
+  proven_by_test: 'Proven by test',
+};
+const STRENGTH_TONE: Record<string, Tone> = { observed: 'neutral', estimated_from_change: 'warning', proven_by_test: 'success' };
+const KIND_WORDS: Record<string, string> = {
+  guidance: 'Guidance through Route',
+  route: 'Route to your system',
+  ask: 'Ask with a holdout',
+  review: 'Review queue',
+  plan: 'Plan',
+};
+
+function signed(v: number): string {
+  return `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
+}
+
+/** ReplayBlock shows a past window read as if a test ran on it, under its "replay, not a test" label. */
+export function ReplayBlock({ read }: { read: GuidanceRead }) {
+  return (
+    <div className="replay" aria-label="Replay, not a test">
+      <Chip tone="warning">Replay, not a test</Chip>
+      <p>{read.text}</p>
+      <p>
+        Mean per-pair difference {signed(read.effectPct)} points, 95% interval {signed(read.lowPct)} to {signed(read.highPct)}, over {read.pairs} pairs and{' '}
+        {read.weeks} weeks ({read.from} to {read.to}). Half-way upper bound {signed(read.halfHigh)}: {read.stopped ? 'a test would stop here' : 'a test would go on'}.
+      </p>
+    </div>
+  );
+}
+
+/** GuidanceDetail shows the guidance program: the fixed matched pairs, the power check, the goal check and the replay. */
+export function GuidanceDetail({ plan }: { plan: GuidancePlan }) {
+  const pw = plan.power;
+  return (
+    <div className="guidance">
+      <p>{plan.message} {plan.schedule}. CEAP sends no message to riders; your system gets the zone list.</p>
+      <p className="muted">{plan.newData}</p>
+      {plan.conflict && <p className="warning-text" role="alert">{plan.conflict}</p>}
+      <p>
+        <Chip tone={pw.passed ? 'success' : 'error'}>{pw.passed ? 'Power check passed' : 'Power check refused'}</Chip>{' '}
+        A/A read on the last {pw.weeks} weeks with the same {pw.pairs} pairs: the test can see {pw.mdePct.toFixed(1)}% in {pw.duration} weeks; the target is {pw.targetPct.toFixed(1)}%.
+      </p>
+      {plan.refused && <p className="warning-text">{plan.refused}</p>}
+      <Fold title={`${plan.pairs.length} matched pairs of zones that do not touch`}>
+        <table className="pairs">
+          <caption>Pairs matched on weekday daytime rides per weekday and trip speed, {plan.from} to {plan.to}. One zone of each pair is held out.</caption>
+          <thead><tr><th scope="col">Treated zone</th><th scope="col">Rides a day</th><th scope="col">mph</th><th scope="col">Held-out zone</th><th scope="col">Rides a day</th><th scope="col">mph</th></tr></thead>
+          <tbody>
+            {plan.pairs.map((p) => (
+              <tr key={p.treated}>
+                <td>{p.treated}</td><td>{count(Math.round(p.rides))}</td><td>{p.speed.toFixed(1)}</td>
+                <td>{p.held}</td><td>{count(Math.round(p.heldRides))}</td><td>{p.heldSpeed.toFixed(1)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </Fold>
+      {plan.replay && <ReplayBlock read={plan.replay} />}
+    </div>
+  );
+}
+
+function BusinessCard({ action, total }: { action: BusinessAction; total: number }) {
+  return (
+    <li className={`action-card business${action.rank === 1 ? ' top' : ''}`}>
+      <div className="action-card-head">
+        <span className="who">{action.rank} of {total} · {KIND_WORDS[action.kind] ?? action.kind}</span>
+        {action.strength ? <Chip tone={STRENGTH_TONE[action.strength] ?? 'neutral'}>{STRENGTH_WORDS[action.strength]}</Chip> : <Chip tone="warning">Effect unknown</Chip>}
+      </div>
+      <strong className="action-title">{action.title}</strong>
+      {action.weak && <Chip tone="warning">{action.weak}</Chip>}
+      <dl className="business-facts">
+        <dt>Goal</dt><dd>{action.goal}</dd>
+        <dt>Where</dt><dd>{action.where}</dd>
+        <dt>Expected effect</dt><dd>{action.effect}</dd>
+        <dt>Who can do it</dt><dd>{action.who}</dd>
+        <dt>Next rung</dt><dd>{action.next}</dd>
+      </dl>
+      {action.guidance && <GuidanceDetail plan={action.guidance} />}
+      {action.saw.length > 0 && (
+        <Fold title="What CEAP saw">
+          <ul className="saw">{action.saw.map((s) => <li key={s}>{s}</li>)}</ul>
+        </Fold>
+      )}
+    </li>
+  );
+}
+
+/** AskCard says who CEAP can ask in this data, and what is possible without a person key. */
+export function AskCard({ ask }: { ask: AskCheck }) {
+  return (
+    <section className="ask-check" aria-label="Who CEAP can ask">
+      <h3>Who CEAP can ask</h3>
+      <p>{ask.text}</p>
+      {ask.notPossible.length > 0 && <p className="muted">Not possible: {ask.notPossible.join('; ')}.</p>}
+      <p className="muted">Possible: {ask.possible.join('; ')}.</p>
+    </section>
+  );
+}
+
+function BusinessList({ business, reason }: { business: BusinessAction[]; reason?: string }) {
+  if (business.length === 0) return <p className="muted">No business action yet{reason ? `: ${reason}` : '.'}</p>;
+  return (
+    <ol className="action-cards" aria-label="Business actions">
+      {business.map((a) => <BusinessCard key={a.id} action={a} total={business.length} />)}
+    </ol>
+  );
+}
+
+/** BusinessActions shows the business actions under their goal, above the data requests and status columns. */
+export function BusinessActions({ id }: { id: string }) {
+  const q = useProposals(id);
+  if (q.isPending) return <Skeleton label="Loading business actions" />;
+  return (
+    <section className="business-actions" aria-label="Business actions">
+      <h2 className="action-group-title">Business actions</h2>
+      <BusinessList business={q.data?.business ?? []} reason={q.data?.businessReason} />
+      {q.data?.ask && <AskCard ask={q.data.ask} />}
+    </section>
+  );
+}

@@ -102,7 +102,21 @@ export function buildDemoProposals(state: BriefState, id: string): components['s
     return { ...p, decisions, state: last ? states[last] : 'open' };
   });
   const reason = brief.mode === 'data_only' ? 'no brief yet, so CEAP proposes goals from the data alone and states its assumptions' : undefined;
-  return { id, mode: brief.mode, state: brief.state, reason, proposals };
+  return { id, mode: brief.mode, state: brief.state, reason, proposals, ...demoBusiness(id) };
+}
+
+/** demoBusiness is the business action the demo's order table makes from its ranked answer, with its ask check. */
+function demoBusiness(id: string): Pick<components['schemas']['DataProposals'], 'business' | 'ask' | 'businessReason'> {
+  if (id !== 'olist_orders') return { business: [], businessReason: 'the data story is not built yet, and the questions read the same cube' };
+  return {
+    business: [{
+      id: 'forecast', goal: 'know where the money moves', rank: 1, lever: 'forecast', kind: 'plan', title: 'Plan cash by the type that moves the most money',
+      where: 'the types the answer names', effect: 'Effect unknown, needs a test.', who: 'you, the finance', next: 'holdout test', questionId: 'amount_type',
+      evidence: [], saw: ['Share of payment value by payment type: credit_card 78.3% (76,795 of rows); boleto 17.9% (19,784 of rows).'], score: 0.234,
+    }],
+    ask: { mode: 'route', personKey: 'customer_id', text: 'This data names each customer by customer_id but holds no email or phone. CEAP cannot message them. It can send the list to your system through the Route action, with a holdout.',
+      possible: ['send the list of customers to your system through Route, with a holdout', 'follow one customer across rows'], notPossible: ['send a personal message from CEAP'] },
+  };
 }
 
 function refuseDecision(found: GoalProposal, body: GoalDecisionInput) {

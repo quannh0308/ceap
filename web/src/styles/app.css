@@ -4024,3 +4024,71 @@ table.stack th {
 .enrich-card ul { margin: 0; padding-left: var(--space-4); }
 @media (max-width: 600px) { .enrich-facts { grid-template-columns: minmax(0, 1fr); } .enrich-facts dd { margin-bottom: var(--space-1); } }
 .role-picker legend { font: var(--md-sys-typescale-title-small); margin-bottom: var(--space-2); }
+
+/* 46d business actions: facts as a two-column list, guidance pairs, the replay label and the ask check. */
+.business-actions {
+  display: grid;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+.business-facts {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 4px 12px;
+  margin: 8px 0;
+}
+.business-facts dt {
+  font-weight: 600;
+}
+.business-facts dd {
+  margin: 0;
+}
+.guidance,
+.replay,
+.ask-check {
+  display: grid;
+  gap: 6px;
+  padding: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+}
+.replay {
+  justify-items: start;
+}
+.warning-text {
+  color: var(--md-sys-color-error);
+}
+.pairs {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.pairs th,
+.pairs td {
+  padding: 4px 8px;
+  text-align: right;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+.pairs caption {
+  text-align: left;
+  padding-bottom: 4px;
+}
+.saw {
+  display: grid;
+  gap: 6px;
+  margin: 0;
+  padding-left: 20px;
+}
+@media (max-width: 599px) {
+  .business-facts {
+    grid-template-columns: 1fr;
+  }
+  .pairs {
+    font-size: 0.85rem;
+  }
+}
+.model-action {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}

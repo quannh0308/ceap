@@ -14,6 +14,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
@@ -38,7 +39,47 @@ func (s *Server) GetDataBrain(ctx context.Context, req gen.GetDataBrainRequestOb
 		return nil, err
 	}
 	out, err := s.readBrain(ctx, f, home.SuggestActions(x), stored.MinedAt)
-	return gen.GetDataBrain200JSONResponse(out), err
+	if err != nil {
+		return nil, err
+	}
+	s.addModelActions(ctx, f, &out)
+	return gen.GetDataBrain200JSONResponse(out), nil
+}
+
+// addModelActions says on each model what its scores feed: the business action that reads them, or "no action uses
+// these scores" with the reason, and the alert budget its alert count came from. A run that cannot be read adds
+// nothing.
+func (s *Server) addModelActions(ctx context.Context, f home.Family, out *gen.DataBrain) {
+	if s.deps.Home.Blobs == nil || len(out.Models) == 0 {
+		return
+	}
+	qs, p, reason, err := s.familyAsked(ctx, f)
+	if err != nil || reason != "" {
+		return
+	}
+	ask := cube.CheckAsk(f.Table(p.Dataset), p.Shape)
+	by := cube.ModelActions(qs, cube.BusinessActions(qs, ask), ask)
+	for i := range out.Models {
+		m := &out.Models[i]
+		a, ok := by[m.Name]
+		if !ok {
+			continue
+		}
+		g := gen.ModelAction{Model: a.Model, Text: a.Text, Feeds: optionalText(a.Feeds), FeedsId: optionalText(a.FeedsID), Weak: optionalText(a.Weak)}
+		if c := m.Card; c != nil && c.Scores != nil && c.Scores.Alerts != nil && c.Scores.Scored != nil && *c.Scores.Scored > 0 {
+			g.Budget = optionalText(alertBudget(*c.Scores.Alerts, *c.Scores.Scored, a.Feeds))
+		}
+		m.Action = &g
+	}
+}
+
+// alertBudget says an alert count with the share of scored rows it is, the budget it came from, and what it feeds.
+func alertBudget(alerts, scored int64, feeds string) string {
+	text := fmt.Sprintf("%s alerts: the top %.1f%% of %s scored rows, the alert budget of the scoring run.", home.FormatCount(alerts), 100*float64(alerts)/float64(scored), home.FormatCount(scored))
+	if feeds == "" {
+		return text + " No action reads them."
+	}
+	return text + fmt.Sprintf(" They feed %q.", feeds)
 }
 
 func (s *Server) StartBrainLearning(ctx context.Context, req gen.StartBrainLearningRequestObject) (gen.StartBrainLearningResponseObject, error) {

@@ -7044,6 +7044,7 @@ components:
         score: { type: number, format: double }
         ask: { $ref: "#/components/schemas/AskCheck" }
         guidance: { $ref: "#/components/schemas/GuidancePlan" }
+        weak: { type: string, description: "weak, use for ranking only, when the model the action reads scores AUC under 0.65" }
     AskCheck:
       type: object
       required: [mode, text, possible, notPossible]
@@ -7989,6 +7990,7 @@ components:
       required: [name, outcome, entity, state, examples, positives]
       properties:
         use: { $ref: "#/components/schemas/ModelUse" }
+        action: { $ref: "#/components/schemas/ModelAction" }
         name: { type: string, example: low-score-risk }
         outcome:
           type: string
@@ -8757,6 +8759,17 @@ components:
           pattern: "^(proposed|applied|accepted|rolled_back|capped|failed|mode)$"
         text: { type: string }
         version: { type: integer }
+    ModelAction:
+      type: object
+      description: What a model's scores feed, the business action that reads them or why none does, with its alert budget
+      required: [model, text]
+      properties:
+        model: { type: string }
+        feedsId: { type: string }
+        feeds: { type: string }
+        text: { type: string }
+        weak: { type: string, description: "\"weak: use for ranking only\" when the model scores AUC under 0.65" }
+        budget: { type: string, description: The alert count with the budget it came from and the action it feeds }
     ModelUse:
       type: object
       required: [state, text]

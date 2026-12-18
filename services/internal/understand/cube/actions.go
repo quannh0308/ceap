@@ -124,7 +124,12 @@ type BusinessAction struct {
 	Score      float64   `json:"score"`
 	Ask        *AskCheck `json:"ask,omitempty"`
 	Guidance   *Guidance `json:"guidance,omitempty"`
+	// Weak is "weak: use for ranking only" when the model the action reads scores AUC under WeakAUC.
+	Weak string `json:"weak,omitempty"`
 }
+
+// WeakLabel is what a model under WeakAUC says on its card and in its action.
+const WeakLabel = "weak: use for ranking only"
 
 // BusinessActions turns a run's ranked answers into actions: one per lever the role or another party can pull, led by
 // its best-ranked question, with every other answer of that lever as evidence, so no action shows twice. An answer
@@ -136,6 +141,12 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 		a := &qs.Asked[i]
 		q := &a.Question
 		lever := leverOf(qs.Shape, q)
+		if q.Method == MethodModel {
+			if !modelActs(qs.Shape) {
+				continue
+			}
+			lever = "model_" + q.Slots["model"]
+		}
 		if q.Actionability <= 0 || lever == "" || q.Readiness == NeedsEnrichment || q.Readiness == CannotAnswer {
 			continue
 		}
@@ -178,9 +189,17 @@ func leverOf(_ string, q *Question) string { return q.Lever }
 func leadAction(qs Questions, a *Asked, lever string, ask AskCheck) *BusinessAction {
 	q := &a.Question
 	b := &BusinessAction{ID: lever, Goal: cmp.Or(q.Goal, first(qs.Goals)), Lever: lever, QuestionID: q.ID, Evidence: []string{}, Saw: []string{},
-		Effect: EffectUnknown, Score: q.Score, Who: whoCan(qs, lever), Next: "holdout test"}
+		Effect: EffectUnknown, Score: q.Score, Next: "holdout test"}
 	words := actionWords[qs.Shape+"/"+lever]
+	if q.Method == MethodModel {
+		words = modelWords(qs.Shape, q)
+		b.Lever = q.Lever
+		if auc := a.Answer.Numbers["auc"]; auc > 0 && auc < WeakAUC {
+			b.Weak = WeakLabel
+		}
+	}
 	b.Title, b.Kind, b.Where = words.title, words.kind, cmp.Or(slotWhere(q), words.where)
+	b.Who = whoCan(qs, b.Lever)
 	if q.Method == MethodTest {
 		b.Next = testNext(qs, lever)
 	}
@@ -245,6 +264,66 @@ func slotWhere(q *Question) string {
 }
 
 type actionText struct{ title, kind, where string }
+
+// modelActs is whether a shape's scored rows can be reached: a trip or log row is past and names nobody to act on.
+func modelActs(shape string) bool { return shape == ShapeTransaction || shape == ShapeSnapshot }
+
+func modelWords(shape string, q *Question) actionText {
+	name := q.Slots["model"]
+	if shape == ShapeSnapshot {
+		return actionText{fmt.Sprintf("Reach the customers the %s model ranks highest, with a holdout", name), KindRoute, "the top scores, within the alert budget"}
+	}
+	return actionText{fmt.Sprintf("Review the transactions the %s model ranks highest, within the daily alert budget", name), KindReview, "the top scores, within the alert budget"}
+}
+
+// ModelAction is what one model's scores feed: the business action that reads them, or why none does.
+type ModelAction struct {
+	Model   string `json:"model"`
+	FeedsID string `json:"feedsId,omitempty"`
+	Feeds   string `json:"feeds,omitempty"`
+	Text    string `json:"text"`
+	Weak    string `json:"weak,omitempty"`
+}
+
+// ModelActions links each model the run asked to the action that uses its scores, or says "no action uses these
+// scores" with the reason.
+func ModelActions(qs Questions, acts []BusinessAction, ask AskCheck) map[string]ModelAction {
+	out := map[string]ModelAction{}
+	for i := range qs.Asked {
+		q, a := &qs.Asked[i].Question, &qs.Asked[i].Answer
+		if q.Method != MethodModel {
+			continue
+		}
+		name := q.Slots["model"]
+		m := ModelAction{Model: name}
+		if auc := a.Numbers["auc"]; auc > 0 && auc < WeakAUC {
+			m.Weak = WeakLabel
+		}
+		for j := range acts {
+			if acts[j].QuestionID == q.ID {
+				m.FeedsID, m.Feeds = acts[j].ID, acts[j].Title
+				m.Text = fmt.Sprintf("Feeds the business action %q, %d of %d.", acts[j].Title, acts[j].Rank, len(acts))
+			}
+		}
+		if m.Text == "" {
+			m.Text = "No action uses these scores: " + noModelAction(qs.Shape, ask)
+		}
+		out[name] = m
+	}
+	return out
+}
+
+func noModelAction(shape string, ask AskCheck) string {
+	switch {
+	case shape == ShapeTrip:
+		return "this data has no rider id, so a scored ride reaches nobody, and the business actions here work by zone and hour."
+	case shape == ShapeLog:
+		return "a scored log line is past, and the business actions here work by level and hour."
+	case ask.Mode == AskNone:
+		return "this data has no person key, so no action can reach one scored row."
+	}
+	return "the model's question ranks below the actions CEAP shows, so none reads its scores yet."
+}
 
 var actionWords = map[string]actionText{
 	ShapeTrip + "/" + ActMove:     {"Send \"busy here now\" guidance by zone and hour to your dispatch system", KindGuidance, "the busiest zones in weekday daytime hours"},

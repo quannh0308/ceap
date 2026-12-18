@@ -103,12 +103,24 @@ function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; ac
         <p className="verdict">{describeModel(model)}</p>
         {!trained && <LabelCount model={model} />}
         {model.use && <p className="use-line">{model.use.text}</p>}
+        {model.action && <ModelActionLine action={model.action} />}
         <RuleLines model={model} />
         <UsedBy id={id} model={model} actions={actions} />
         <ModelExtras id={id} model={model} drivers={drivers} />
         {trained && <><Measures model={model} /><TrustDetails recipe={model.recipe} trust={model.trust} /><p><Link to={`/models/${model.name}@${id}/health`}>Model health</Link></p></>}
       </Card>
     </li>
+  );
+}
+
+/** ModelActionLine says what a model's scores feed, or why no action reads them, with its alert budget. */
+function ModelActionLine({ action }: { action: NonNullable<LearnedModel['action']> }) {
+  return (
+    <div className="model-action" aria-label="What these scores feed">
+      {action.weak && <Chip tone="warning">{action.weak}</Chip>}
+      <p>{action.text}</p>
+      {action.budget && <p className="muted">{action.budget}</p>}
+    </div>
   );
 }
 

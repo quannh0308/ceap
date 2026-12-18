@@ -262,3 +262,10 @@ test('an outcome with no trained version shows its label counts, not an empty re
   expect(within(region).queryByText('Recipe')).toBeNull();
   expect(screen.getByRole('region', { name: 'The account gets a first card' })).toHaveTextContent('Needs more data');
 });
+
+test('a champion says what its scores feed, or why no action reads them, with its alert budget', async () => {
+  renderApp('/data/olist_orders/brain');
+  const line = await screen.findByLabelText('What these scores feed');
+  expect(line).toHaveTextContent('No action uses these scores: this data has no person key');
+  expect(line).toHaveTextContent('482 alerts: the top 0.5% of 96,478 scored rows, the alert budget of the scoring run.');
+});

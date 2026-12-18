@@ -4356,6 +4356,8 @@ export interface components {
             score: number;
             ask?: components["schemas"]["AskCheck"];
             guidance?: components["schemas"]["GuidancePlan"];
+            /** @description weak, use for ranking only, when the model the action reads scores AUC under 0.65 */
+            weak?: string;
         };
         AskCheck: {
             /** @description ask: a person key and a contact column; route: a key alone; none: no person key */
@@ -5195,6 +5197,7 @@ export interface components {
         };
         LearnedModel: {
             use?: components["schemas"]["ModelUse"];
+            action?: components["schemas"]["ModelAction"];
             /** @example low-score-risk */
             name: string;
             /**
@@ -5916,6 +5919,17 @@ export interface components {
             action: string;
             text: string;
             version?: number;
+        };
+        /** @description What a model's scores feed, the business action that reads them or why none does, with its alert budget */
+        ModelAction: {
+            model: string;
+            feedsId?: string;
+            feeds?: string;
+            text: string;
+            /** @description "weak: use for ranking only" when the model scores AUC under 0.65 */
+            weak?: string;
+            /** @description The alert count with the budget it came from and the action it feeds */
+            budget?: string;
         };
         ModelUse: {
             state: string;

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -94,5 +95,14 @@ func TestTheHolidayTableLoadsFromTheRulesOfTheLawWithNoFetch(t *testing.T) {
 	all, err := cube.ReadEnriched(context.Background(), blobs, "paysim")
 	if h := all[cube.SourceHolidays]; err != nil || len(h.Holidays) != 59 || h.Rows != 59 || h.SHA256 == "" || h.Source.License != "public domain" {
 		t.Fatalf("kept %+v %v", h, err)
+	}
+}
+
+func TestAnAlertCountSaysItsBudgetAndWhatItFeeds(t *testing.T) {
+	if got := alertBudget(2_632_534, 525_461_703, ""); got != "2,632,534 alerts: the top 0.5% of 525,461,703 scored rows, the alert budget of the scoring run. No action reads them." {
+		t.Fatalf("no action: %q", got)
+	}
+	if got := alertBudget(50, 10_000, "Review"); !strings.HasSuffix(got, `They feed "Review".`) {
+		t.Fatalf("feeds: %q", got)
 	}
 }

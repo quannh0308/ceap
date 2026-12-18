@@ -8,6 +8,7 @@ import { ActionStart, describeOutput, StateChip } from './ActionStart';
 import { useActions, useBrain, useDataHome, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { AllAnswers } from './CanAnswer';
 import { AskedQuestions } from './AskedQuestions';
+import { BusinessActions } from './BusinessActions';
 import { describeReach, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { DriverBars } from './Brain';
@@ -156,7 +157,9 @@ export function Actions() {
   const { id = '' } = useParams();
   return (
     <div className="data-page">
-      <PageHeader title="Actions" subtitle="What to do next. Actions that can start come first, then the ones that wait on a fix." />
+      <PageHeader title="Actions" subtitle="What to do next. Business actions come first, then data requests and status columns." />
+      <BusinessActions id={id} />
+      <h2 className="action-group-title">Data requests and status columns</h2>
       <ActionList id={id} />
       <AnswersFold id={id} />
       <Fold title="Questions CEAP asked" id="asked" open><AskedQuestions id={id} fallback={<DatasetQuestions id={id} />} /></Fold>
