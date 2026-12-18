@@ -15,7 +15,8 @@ function findRolesNaming(text: string): string[] {
     const roles = template.findResources('AWS::IAM::Role');
     const policies = template.findResources('AWS::IAM::Policy');
     for (const policy of Object.values(policies)) {
-      if (!JSON.stringify(policy.Properties.PolicyDocument).includes(text)) continue;
+      const allows = (policy.Properties.PolicyDocument.Statement as { Effect: string }[]).filter((s) => s.Effect === 'Allow');
+      if (!JSON.stringify(allows).includes(text)) continue;
       for (const ref of policy.Properties.Roles as { Ref: string }[]) names.push(roles[ref.Ref]?.Properties.RoleName ?? ref.Ref);
     }
   }
