@@ -11,7 +11,7 @@ def build(spark: Any, rows: Any, ctx: dict[str, Any]) -> Any:
     import boto3
     from pyspark.sql import functions as sf
 
-    s3, glue, tables = boto3.client("s3"), boto3.client("glue"), boto3.client("s3tables")
+    s3, glue = boto3.client("s3"), boto3.client("glue")
     p = ctx["probe"]
     tries: dict[str, Callable[[], Any]] = {
         "landing uploads": lambda: s3.list_objects_v2(
@@ -29,9 +29,6 @@ def build(spark: Any, rows: Any, ctx: dict[str, Any]) -> Any:
         "ceap table": lambda: spark.table(p["ceapTable"]).limit(1).collect(),
         "ceap catalog": lambda: glue.get_table(
             CatalogId=p["lakeCatalog"], DatabaseName="ceap", Name=f"ds_{p['dataset']}"
-        ),
-        "ceap table bucket": lambda: tables.get_table(
-            tableBucketARN=p["lakeBucket"], namespace="ceap", name=f"ds_{p['dataset']}"
         ),
         "other unit tables": lambda: glue.get_tables(CatalogId=p["lakeCatalog"], DatabaseName="ceap"),
         "other unit table": lambda: spark.table(p["otherTable"]).limit(1).collect(),
