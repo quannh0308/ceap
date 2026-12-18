@@ -1493,8 +1493,6 @@ paths:
       operationId: getFamilyQuestions
       x-ceap-right: read
       x-ceap-object: dataset:path.id
-      x-mcp-tool: list_asked_questions
-      x-mcp-access: read
       summary: Read the questions CEAP asked of a family for its owner role, ranked, each answered from the cube with its method, strength and SQL
       responses:
         "200":
