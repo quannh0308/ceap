@@ -29,6 +29,9 @@ ROLLUPS: dict[str, dict[str, tuple[str, ...]]] = {
     "snapshot": {},
 }
 NO_BASE_DIGEST = ("trip", "transaction")
+# DIGEST_ROLLUPS are the rollups whose digests a story reads, per shape.
+# A shape not named here digests every rollup.
+DIGEST_ROLLUPS: dict[str, tuple[str, ...]] = {"trip": ("month",)}
 CENTROID = st.StructType(
     [st.StructField("m", st.DoubleType()), st.StructField("w", st.DoubleType())]
 )
@@ -150,7 +153,8 @@ def set_id(columns: list[str], keys: tuple[str, ...]) -> int:
 
 def rollup_digests(rows: DataFrame, plan: Plan) -> dict[str, DataFrame]:
     """rollup_digests builds each rollup's digests from the rows, in one pass over grouping sets."""
-    sets = ROLLUPS[plan.shape]
+    read = DIGEST_ROLLUPS.get(plan.shape)
+    sets = {g: k for g, k in ROLLUPS[plan.shape].items() if read is None or g in read}
     if not sets or not plan.measures:
         return {}
     columns = ["_part", *dict.fromkeys(k for keys in sets.values() for k in keys)]

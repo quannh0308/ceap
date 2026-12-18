@@ -156,7 +156,8 @@ def test_a_trip_cube_counts_every_row_once_and_names_each_rule(
     every = [(x["m"], x["w"]) for m in months for x in m["digests"]["fare_amount"]]
     assert sorted(fares)[len(fares) // 2] == pytest.approx(13.0)
     assert all(len(m["digests"]["fare_amount"]) == 9 for m in months) and every
-    assert all(r["digests"]["fare_amount"] == [] for r in cube.where("grain = 'base'").collect())
+    unread = cube.where("grain IN ('base', 'hour_day', 'place_band')").collect()
+    assert unread and all(r["digests"]["fare_amount"] == [] for r in unread)
     by = cube.where(
         "grain = 'by_value' AND kind = 'vendor' AND band = '2' AND month = '2014-06'"
     ).first()
