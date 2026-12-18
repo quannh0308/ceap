@@ -156,6 +156,7 @@ def test_a_trip_cube_counts_every_row_once_and_names_each_rule(
     every = [(x["m"], x["w"]) for m in months for x in m["digests"]["fare_amount"]]
     assert sorted(fares)[len(fares) // 2] == pytest.approx(13.0)
     assert all(len(m["digests"]["fare_amount"]) == 9 for m in months) and every
+    assert all(r["digests"]["fare_amount"] == [] for r in cube.where("grain = 'base'").collect())
     by = cube.where(
         "grain = 'by_value' AND kind = 'vendor' AND band = '2' AND month = '2014-06'"
     ).first()
@@ -368,3 +369,34 @@ def test_a_copy_may_name_a_few_rare_lines_with_another_template() -> None:
     assert same_copy(first, later)
     assert not same_copy(first, {"t1": 99_000, "t9": 1_000})
     assert not same_copy(first, {"t1": 99_950})
+
+
+def test_a_likely_refund_is_kept_out_of_the_story_but_is_not_impossible(
+    spark: SparkSession,
+) -> None:
+    from ceap_jobs.cube.frame import add_rules
+
+    plan = read_plan(
+        {
+            "dataset": "card_cube",
+            "version": 1,
+            "rows": 3,
+            "shape": "transaction",
+            "rules": [
+                {
+                    "name": "negative amount, likely a refund or reversal",
+                    "kind": "refund",
+                    "column": "amount",
+                    "op": "<",
+                    "value": 0,
+                }
+            ],
+        }
+    )
+    df = add_rules(spark.createDataFrame([(-5.0,), (12.0,), (30.0,)], ["amount"]), plan)
+    rows = sorted(df.select("amount", "_clean", "_impossible").collect())
+    assert [(r["_clean"], r["_impossible"]) for r in rows] == [
+        (False, False),
+        (True, False),
+        (True, False),
+    ]

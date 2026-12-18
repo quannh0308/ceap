@@ -2087,7 +2087,7 @@ type CleanRule struct {
 	Examples     *[]map[string]string `json:"examples,omitempty"`
 	ExamplesNote *string              `json:"examplesNote,omitempty"`
 
-	// Kind One of: error, reversal, drop
+	// Kind One of: error, reversal, drop, refund
 	Kind string `json:"kind"`
 
 	// Months The months the rows fall in, at most 12, most rows first

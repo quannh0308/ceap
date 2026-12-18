@@ -10,6 +10,7 @@ import { CUBE_PREFIX } from './ingest-jobs';
 import { UNIT_ARG } from './owner-unit';
 import { StageConfig } from './stage-config';
 
+export const CUBE_CLASS = 'FLEX';
 export const CUBE_STATES = ['PlanCube', 'GateCube', 'RunCube', 'CubeFailed', 'CubeSkipped'];
 const VERSION_RECORD = { pk: "'DATASET#' & $id", sk: "'VERSION#' & $formatNumber($version, '000000')" };
 const CAUSE = [
@@ -48,11 +49,11 @@ export function cubeStep(scope: Construct, props: CubeStepProps, next: sfn.IChai
     outputs: '{% $states.input %}',
   });
   plan.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
-  const run = sizedRun(scope, 'RunCube', { job: props.job, workers, minutes,
+  const run = sizedRun(scope, 'RunCube', { job: props.job, workers, minutes, executionClass: `'${CUBE_CLASS}'`,
     args: { '--plan': '{% $string($cubePlan.plan) %}', '--unit': UNIT_ARG, ...gatedArgs('cube', VERSION_RECORD) } });
   run.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
   run.next(next);
-  const gate = gateState(scope, 'Cube', props.gate, { step: 'cube', job: props.job, workers: `{% ${workers} %}`, timeoutMinutes: `{% ${minutes} %}`, record: VERSION_RECORD });
+  const gate = gateState(scope, 'Cube', props.gate, { step: 'cube', job: props.job, workers: `{% ${workers} %}`, executionClass: CUBE_CLASS, timeoutMinutes: `{% ${minutes} %}`, record: VERSION_RECORD });
   gate.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
   gate.next(run);
   plan.next(sfn.Choice.jsonata(scope, 'HasCubePlan')

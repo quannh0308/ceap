@@ -246,6 +246,8 @@ test('the cube step plans in the API, runs gated and records why a story is not 
   expect(s.GateCube.Next).toBe('RunCube');
   expect(s.RunCube.Arguments?.JobName).toBe('ceap-test-cube');
   expect(JSON.stringify(s.RunCube.Arguments)).toContain('$string($cubePlan.plan)');
+  expect(s.RunCube.Arguments?.ExecutionClass).toBe("{% 'FLEX' %}");
+  expect(JSON.stringify(s.GateCube.Arguments)).toContain('FLEX');
   for (const name of ['PlanCube', 'GateCube', 'RunCube']) {
     expect(s[name].Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'CubeFailed' })]);
   }

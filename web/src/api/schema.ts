@@ -4148,7 +4148,7 @@ export interface components {
         CleanRule: {
             /** @example negative fare amount with no reversal code */
             name: string;
-            /** @description One of: error, reversal, drop */
+            /** @description One of: error, reversal, drop, refund */
             kind: string;
             /** @description The WHERE predicate of the rows the rule names */
             sql: string;

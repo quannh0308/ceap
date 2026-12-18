@@ -149,3 +149,17 @@ func TestARuleOnADerivedColumnNeedsItsInputsInThePlan(t *testing.T) {
 		t.Fatal("a duration with a start and an end is readable")
 	}
 }
+
+func TestACardNegativeAmountIsALikelyRefundNotAnImpossibleValue(t *testing.T) {
+	p, _ := BuildPlan(loadTable(t, "card_history"))
+	i := slices.IndexFunc(p.Rules, func(r clean.Rule) bool { return r.Column == p.Amount && r.Op == "<" })
+	if i < 0 {
+		t.Fatalf("no negative amount rule in %v", ruleNames(p))
+	}
+	if r := p.Rules[i]; r.Kind != clean.KindRefund || r.Name != "negative amount, likely a refund or reversal" {
+		t.Fatalf("rule %+v", r)
+	}
+	if slices.ContainsFunc(p.Rules, func(r clean.Rule) bool { return r.Kind == clean.KindError && r.Column == p.Amount && r.Op == "<" }) {
+		t.Error("a card refund is not an impossible value")
+	}
+}

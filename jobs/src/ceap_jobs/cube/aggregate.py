@@ -28,6 +28,7 @@ ROLLUPS: dict[str, dict[str, tuple[str, ...]]] = {
     "log": {"hour_level": ("_day", "_hour", "_kind"), "template": ("_kind", "_band")},
     "snapshot": {},
 }
+NO_BASE_DIGEST = ("trip", "transaction")
 CENTROID = st.StructType(
     [st.StructField("m", st.DoubleType()), st.StructField("w", st.DoubleType())]
 )
@@ -97,12 +98,13 @@ def finish(out: DataFrame, grain: str) -> DataFrame:
 
 
 def build_base(df: DataFrame, plan: Plan) -> DataFrame:
-    """build_base is the shape's base grain; a transaction cell keeps no digest.
+    """build_base is the shape's base grain; a trip or transaction cell keeps no digest.
 
-    A transaction cell is one day, hour, type and band: millions of cells over years of data, so a
-    digest per cell costs more than the rest of the cube. Its rollups carry digests from the rows.
+    A trip cell is one month, hour, day type, place and band, and a transaction cell one day, hour,
+    type and band: millions of cells over years of data, so a digest per cell costs more than the
+    rest of the cube. Their rollups carry digests from the rows.
     """
-    if plan.shape == "transaction":
+    if plan.shape in NO_BASE_DIGEST:
         return group(df, plan, BASE_KEYS[plan.shape], "base", digests=False)
     if plan.shape != "snapshot":
         return group(df, plan, BASE_KEYS[plan.shape], "base")

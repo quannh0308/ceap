@@ -40,6 +40,9 @@ def add_derived(df: DataFrame, plan: Plan) -> DataFrame:
     return df
 
 
+SOFT_KINDS = ("drop", "refund")
+
+
 def compare(r: Rule) -> Column:
     col, value = number(r.column), sf.lit(r.value)
     if r.op == "<":
@@ -64,7 +67,7 @@ def add_rules(df: DataFrame, plan: Plan) -> DataFrame:
         df = df.withColumn(f"_r{i}", rule_hit(r) if readable else sf.lit(False))
     flags = [sf.col(f"_r{i}") for i in range(len(plan.rules))]
     clean = ~reduce(lambda a, b: a | b, flags) if flags else sf.lit(True)
-    hard = [f for f, r in zip(flags, plan.rules, strict=True) if r.kind != "drop"]
+    hard = [f for f, r in zip(flags, plan.rules, strict=True) if r.kind not in SOFT_KINDS]
     impossible = reduce(lambda a, b: a | b, hard) if hard else sf.lit(False)
     df = df.withColumn("_impossible", impossible)
     outcome = text(plan.outcome) == sf.lit(plan.outcome_value) if plan.outcome else sf.lit(False)

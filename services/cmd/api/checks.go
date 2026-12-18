@@ -94,7 +94,8 @@ func (g glueJobs) StartCube(ctx context.Context, job string, plan cube.Plan, wor
 		return err
 	}
 	in := &glue.StartJobRunInput{JobName: aws.String(job), Arguments: map[string]string{"--plan": string(body), "--unit": unit},
-		WorkerType: gluetypes.WorkerTypeG1x, NumberOfWorkers: aws.Int32(int32(workers)), Timeout: aws.Int32(int32(minutes))}
+		WorkerType: gluetypes.WorkerTypeG1x, NumberOfWorkers: aws.Int32(int32(workers)), Timeout: aws.Int32(int32(minutes)),
+		ExecutionClass: gluetypes.ExecutionClassFlex}
 	if _, err := g.client.StartJobRun(ctx, in); err != nil {
 		return fmt.Errorf("start %s on %s: %w", job, plan.Dataset, err)
 	}

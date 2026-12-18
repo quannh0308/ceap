@@ -6845,7 +6845,7 @@ components:
       required: [name, kind, sql, count, share]
       properties:
         name: { type: string, example: "negative fare amount with no reversal code" }
-        kind: { type: string, description: "One of: error, reversal, drop" }
+        kind: { type: string, description: "One of: error, reversal, drop, refund" }
         sql: { type: string, description: The WHERE predicate of the rows the rule names }
         count: { type: integer, format: int64 }
         share: { type: number, format: double }

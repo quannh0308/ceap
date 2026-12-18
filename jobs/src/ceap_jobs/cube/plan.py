@@ -5,7 +5,7 @@ from typing import Any
 from ceap_jobs.names import check_dataset_id
 
 SHAPES = ("trip", "snapshot", "transaction", "log")
-KINDS = ("error", "reversal", "drop")
+KINDS = ("error", "reversal", "drop", "refund")
 OPS = ("<", ">", "<=", ">=")
 DERIVED = ("_duration", "_speed", "_fpm")
 COLUMN = re.compile(r"^[A-Za-z_][A-Za-z0-9_ ]{0,127}$")

@@ -16,6 +16,7 @@ const (
 	KindError    = "error"
 	KindReversal = "reversal"
 	KindDrop     = "drop"
+	KindRefund   = "refund"
 
 	Duration = "_duration"
 	Speed    = "_speed"
@@ -142,7 +143,8 @@ func Rules(c Columns, shape string) []Rule {
 	return out
 }
 
-// moneyRules makes a negative amount an error, or a reversal when the row carries a void, refund or dispute code.
+// moneyRules makes a negative amount an error, or a reversal when the row carries a void, refund or dispute code. A
+// transaction table with no such code reads a negative amount as a likely refund: kept out of the story, not impossible.
 // shortcut: on trips the rules read the fare and the tip only, where the 500 cap is a known bound; other charges
 // such as tolls get a cap when a pack names one.
 func moneyRules(c Columns, shape string) []Rule {
@@ -152,9 +154,12 @@ func moneyRules(c Columns, shape string) []Rule {
 			continue
 		}
 		neg := Rule{Name: "negative " + words(m) + " with no reversal code", Kind: KindError, Column: m, Op: "<", Value: 0}
-		if c.Code == "" {
+		switch {
+		case c.Code == "" && shape == "transaction":
+			neg = Rule{Name: "negative " + words(m) + ", likely a refund or reversal", Kind: KindRefund, Column: m, Op: "<", Value: 0}
+		case c.Code == "":
 			neg.Name = "negative " + words(m)
-		} else {
+		default:
 			neg.Unless, neg.UnlessValues = c.Code, c.CodeValues
 			out = append(out, Rule{Name: "reversal of " + words(m), Kind: KindReversal, Column: m, Op: "<", Value: 0, Unless: c.Code, UnlessValues: c.CodeValues})
 		}

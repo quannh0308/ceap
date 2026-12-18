@@ -10,6 +10,7 @@ const KIND_WORDS: Record<string, string> = {
   error: 'Impossible value',
   reversal: 'Reversal, not an error',
   drop: 'Left out of the story',
+  refund: 'Likely refund or reversal, not an error',
 };
 
 export function monthWords(months: string[] | undefined): string {
