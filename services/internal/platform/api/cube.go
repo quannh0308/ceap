@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"slices"
+	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
@@ -293,4 +294,35 @@ func (s *Server) explainedRows(ctx context.Context, f home.Family) []home.Explai
 		}
 	}
 	return out
+}
+
+// RunReader reads a finished Glue run's arguments and error message.
+type RunReader interface {
+	RunArgs(ctx context.Context, job, runID string) (args map[string]string, message string, err error)
+}
+
+// endCube records a cube run that ended without success as not built, with Glue's reason, when the job itself could
+// not say so: a stopped run, a timeout or a crash leaves the state at building otherwise.
+func (s *Server) endCube(ctx context.Context, e GlueEndedEvent) error {
+	runs, ok := s.deps.Glue.(RunReader)
+	if !ok || e.JobName != s.deps.Home.CubeJob || e.State == "SUCCEEDED" || s.deps.Home.Blobs == nil {
+		return nil
+	}
+	args, message, err := runs.RunArgs(ctx, e.JobName, e.JobRunID)
+	if err != nil {
+		return err
+	}
+	var p cube.Plan
+	if err := json.Unmarshal([]byte(args["--plan"]), &p); err != nil || p.Dataset == "" {
+		return nil
+	}
+	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+	if err != nil || found && st.Status != cube.StatusBuilding {
+		return err
+	}
+	reason := "the cube job ended " + strings.ToLower(e.State)
+	if message != "" {
+		reason += ": " + message
+	}
+	return cube.MarkFailed(ctx, s.deps.Home.Blobs, p.Dataset, p.Version, reason, s.deps.Now())
 }

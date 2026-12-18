@@ -100,3 +100,13 @@ func (z Sizing) Size(rows int64) (workers, minutes int) {
 	hours := float64(rows)/(float64(workers)*z.RowsPerWorkerSecond*3600) + 0.1
 	return workers, max(30, int(math.Ceil(hours*120)))
 }
+
+// MarkFailed records that the cube of a version was not built, and why.
+func MarkFailed(ctx context.Context, b Blobs, id string, version int, reason string, now time.Time) error {
+	pk, sk := stateKey(id, version)
+	body, err := json.Marshal(State{Status: StatusFailed, Reason: reason, Version: version, At: now.UTC().Format(time.RFC3339)})
+	if err != nil {
+		return fmt.Errorf("encode the cube state of %s: %w", id, err)
+	}
+	return b.PutBlob(ctx, pk, sk, body, now)
+}

@@ -22,9 +22,12 @@ const (
 	// MaxWhileShare is the largest share of rows the value may hold for "not set while" to tell anything.
 	MaxWhileShare = 0.5
 	// MinStartShare is the least share of a series' rows a start must explain to be named.
-	MinStartShare = 0.001
+	MinStartShare = 0.01
 	// MaxZeroBefore is the largest share of values above zero a month may hold before a charge starts.
 	MaxZeroBefore = 0.01
+	// MinMonthsAfter and MinAfterShare are how long and how large the recorded part must be for a start to read.
+	MinMonthsAfter = 3
+	MinAfterShare  = 0.1
 )
 
 // Start is a field start or an empty pattern the source explains: rows it covers need no data request.
@@ -142,7 +145,7 @@ func startOf(s series) (Start, bool) {
 		}
 		before += s.empty[i]
 	}
-	if before < MinStartShare*(before+after) {
+	if before < MinStartShare*(before+after) || len(s.months)-first < MinMonthsAfter || after < MinAfterShare*(before+after) {
 		return Start{}, false
 	}
 	return Start{Kind: StartNotRecorded, Month: s.months[first], Rows: int64(before)}, true
@@ -182,18 +185,19 @@ func gapOf(s series) (Start, bool) {
 // values from that month on.
 func chargeStart(s series) (Start, bool) {
 	positive := func(i int) float64 { return s.above[i] / max(s.rows[i]-s.empty[i], 1) }
+	blank := func(i int) bool { return s.empty[i] >= MinEmptyInGap*s.rows[i] }
 	first := -1
-	for i := len(s.months) - 1; i >= 0 && (positive(i) >= MinFilledAfter || s.rows[i] == s.empty[i]); i-- {
+	for i := len(s.months) - 1; i >= 0 && (blank(i) || positive(i) >= MinFilledAfter); i-- {
 		first = i
 	}
-	for first >= 0 && first < len(s.months) && s.rows[first] == s.empty[first] {
+	for first >= 0 && first < len(s.months) && blank(first) {
 		first++
 	}
 	if first <= 0 || first >= len(s.months) {
 		return Start{}, false
 	}
 	for i := range first {
-		if positive(i) > MaxZeroBefore {
+		if !blank(i) && positive(i) > MaxZeroBefore {
 			return Start{}, false
 		}
 	}

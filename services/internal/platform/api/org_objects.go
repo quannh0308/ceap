@@ -405,5 +405,8 @@ func (s *Server) GlueEnded(ctx context.Context, e GlueEndedEvent) error {
 	if s.deps.Glue == nil || e.JobRunID == "" || e.State == "RUNNING" || e.State == "STARTING" || e.State == "STOPPING" {
 		return nil
 	}
+	if err := s.endCube(ctx, e); err != nil {
+		slog.WarnContext(ctx, "record the failed cube run failed", "run", e.JobRunID, "error", err)
+	}
 	return s.deps.Glue.Settle(ctx, e.JobName, e.JobRunID)
 }

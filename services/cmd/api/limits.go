@@ -102,6 +102,15 @@ func (l *limitedGlue) StartJobRun(ctx context.Context, in *glue.StartJobRunInput
 	return out, nil
 }
 
+// RunArgs reads a finished run's arguments and its error message.
+func (l *limitedGlue) RunArgs(ctx context.Context, job, runID string) (args map[string]string, message string, err error) {
+	got, err := l.client.GetJobRun(ctx, &glue.GetJobRunInput{JobName: aws.String(job), RunId: aws.String(runID)})
+	if err != nil {
+		return nil, "", fmt.Errorf("read run %s of %s: %w", runID, job, err)
+	}
+	return got.JobRun.Arguments, aws.ToString(got.JobRun.ErrorMessage), nil
+}
+
 // Settle moves a finished run's real cost to spent, DPU seconds times the Glue price, and writes it on the item the
 // gate named.
 func (l *limitedGlue) Settle(ctx context.Context, job, runID string) error {

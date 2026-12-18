@@ -77,32 +77,68 @@ def empty_when(df: DataFrame, plan: Plan) -> DataFrame | None:
     return finish(out, "when")
 
 
-def find_repeats(cells: DataFrame) -> dict[str, Any] | None:
+MIN_TEMPLATE_MATCH = 0.999
+
+
+def same_copy(a: dict[str, int], b: dict[str, int]) -> bool:
+    """same_copy is two template count vectors that agree on at least 99.9% of their rows.
+
+    Log mining may give a few rare lines a new template id in a later run, so exact equality misses
+    a copy; the row counts and the counts by level must still be equal.
+    """
+    rows = sum(a.values())
+    shared = sum(min(v, b.get(k, 0)) for k, v in a.items())
+    return rows > 0 and rows == sum(b.values()) and shared >= MIN_TEMPLATE_MATCH * rows
+
+
+def find_repeats(cells: DataFrame, exact: dict[str, Any] | None = None) -> dict[str, Any] | None:
     """find_repeats finds append partitions with the same counts by level and template."""
-    key = sf.concat_ws("|", sf.col("kind"), sf.col("band"))
-    by = cells.groupBy("_part", key.alias("k")).agg(sf.sum("rows").alias("n"))
-    sig = by.groupBy("_part").agg(
-        sf.sort_array(sf.collect_list(sf.concat_ws("=", "k", "n"))).alias("s")
-    )
+    levels: dict[str, dict[str, int]] = {}
+    templates: dict[str, dict[str, int]] = {}
+    for r in cells.groupBy("_part", "kind", "band").agg(sf.sum("rows").alias("n")).collect():
+        part, n = str(r["_part"]), int(r["n"])
+        levels.setdefault(part, {})[r["kind"]] = levels.get(part, {}).get(r["kind"], 0) + n
+        templates.setdefault(part, {})[r["band"]] = n + templates.get(part, {}).get(r["band"], 0)
     at = sf.to_timestamp(
         sf.concat_ws(" ", sf.col("day"), sf.format_string("%02d:00", sf.col("hour"))),
         "yyyy-MM-dd HH:mm",
     )
-    span = cells.groupBy("_part").agg(sf.min(at).alias("lo"), sf.max(at).alias("hi"))
-    rows = sig.join(span, "_part").withColumn("h", sf.sha2(sf.concat_ws(";", "s"), 256)).collect()
-    groups: dict[str, list[Any]] = {}
-    for r in rows:
-        groups.setdefault(r["h"], []).append(r)
-    copies = max(groups.values(), key=len, default=[])
-    if len(copies) < 2 or copies[0]["lo"] is None:
-        return None
-    first = min(copies, key=lambda r: r["lo"])
-    days = ((first["hi"] - first["lo"]).total_seconds() + 3600) / 86400
-    return {
-        "copies": len(copies),
-        "days": round(days, 1),
-        "parts": sorted(str(r["_part"]) for r in copies),
+    spans = exact or {
+        str(r["_part"]): r
+        for r in cells.groupBy("_part")
+        .agg(sf.min(at).alias("lo"), sf.max(at).alias("hi"))
+        .collect()
     }
+    groups: list[list[str]] = []
+    for part in sorted(levels):
+        home = next(
+            (
+                g
+                for g in groups
+                if levels[g[0]] == levels[part] and same_copy(templates[g[0]], templates[part])
+            ),
+            None,
+        )
+        if home is None:
+            groups.append([part])
+        else:
+            home.append(part)
+    copies = max(groups, key=len, default=[])
+    first = spans.get(copies[0]) if copies else None
+    if len(copies) < 2 or first is None or first["lo"] is None:
+        return None
+    pad = 0 if exact else 3600
+    days = ((first["hi"] - first["lo"]).total_seconds() + pad) / 86400
+    return {"copies": len(copies), "days": round(days, 1), "parts": copies}
+
+
+def part_spans(df: DataFrame, plan: Plan) -> dict[str, Any]:
+    """part_spans is the first and last time of each append partition, read from its rows."""
+    t = c(plan.time).cast("timestamp")
+    spans = df.groupBy(c(plan.partition).cast("string").alias("p")).agg(
+        sf.min(t).alias("lo"), sf.max(t).alias("hi")
+    )
+    return {str(r["p"]): r for r in spans.collect()}
 
 
 def read_pinned(spark: SparkSession, table: str, version: int) -> tuple[DataFrame, str | None]:
@@ -254,7 +290,7 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> d
         cells = spark.table(cube).where(
             (sf.col("_dataset_version") == plan.version) & (sf.col("grain") == "base")
         )
-        body["repeats"] = find_repeats(cells)
+        body["repeats"] = find_repeats(cells, part_spans(df, plan) if not earlier else None)
     body["seconds"] = round(time.time() - started)
     db.put_item(TableName=args.state_table, Item=state_item(plan, "built", datetime.now(UTC), body))
     return body

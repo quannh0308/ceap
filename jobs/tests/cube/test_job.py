@@ -7,7 +7,7 @@ from pyspark.sql import SparkSession
 from pyspark.sql import functions as sf
 
 from ceap_jobs.cube.digest import GRID, from_quantiles, merge, quantile
-from ceap_jobs.cube.job import CountsDoNotMatchError, run
+from ceap_jobs.cube.job import CountsDoNotMatchError, run, same_copy
 from ceap_jobs.cube.plan import read_plan
 
 
@@ -329,3 +329,11 @@ def test_a_cube_built_before_a_new_measure_gets_its_column(spark: SparkSession, 
     run(args, FakeDb(), spark)
     cube = spark.table("local.ceap.ds_taxi_cube__cube").where("grain = 'month'")
     assert cube.agg(sf.sum("impossible")).first()[0] == 9  # type: ignore[index]
+
+
+def test_a_copy_may_name_a_few_rare_lines_with_another_template() -> None:
+    first = {"t1": 99_950, "other": 50}
+    later = {"t1": 99_950, "t9": 50}
+    assert same_copy(first, later)
+    assert not same_copy(first, {"t1": 99_000, "t9": 1_000})
+    assert not same_copy(first, {"t1": 99_950})
