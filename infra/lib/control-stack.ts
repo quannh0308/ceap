@@ -154,6 +154,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/datasets/{id}/home', apigw.HttpMethod.GET],
   ['/datasets/{id}/story', apigw.HttpMethod.GET],
   ['/datasets/{id}/cube', apigw.HttpMethod.POST],
+  ['/datasets/{id}/asked', apigw.HttpMethod.GET],
+  ['/datasets/{id}/role', apigw.HttpMethod.PUT],
   ['/datasets/{id}/products', apigw.HttpMethod.GET],
   ['/datasets/{id}/customers', apigw.HttpMethod.GET],
   ['/datasets/{id}/actions', apigw.HttpMethod.GET],
