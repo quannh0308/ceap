@@ -28,6 +28,9 @@ ROLLUPS: dict[str, dict[str, tuple[str, ...]]] = {
     "log": {"hour_level": ("_day", "_hour", "_kind"), "template": ("_kind", "_band")},
     "snapshot": {},
 }
+# ROW_GRAINS are grains read from the rows, not from the base: the trip base holds no calendar
+# day, and a day cell keeps no hour or place, so enrichment by date (weather) joins on it.
+ROW_GRAINS: dict[str, dict[str, tuple[str, ...]]] = {"trip": {"day": ("_day", "_day_type")}}
 NO_BASE_DIGEST = ("trip", "transaction")
 # DIGEST_ROLLUPS are the rollups whose digests a story reads, per shape.
 # A shape not named here digests every rollup.
@@ -186,9 +189,10 @@ def rollup_digests(rows: DataFrame, plan: Plan) -> dict[str, DataFrame]:
 def rollups(base: DataFrame, rows: DataFrame, plan: Plan) -> list[DataFrame]:
     cells = base.where(sf.col("grain") == "base")
     digests = rollup_digests(rows, plan)
-    return [
-        roll_up(cells, plan, g, keys, digests.get(g)) for g, keys in ROLLUPS[plan.shape].items()
-    ]
+    out = [roll_up(cells, plan, g, keys, digests.get(g)) for g, keys in ROLLUPS[plan.shape].items()]
+    for grain, keys in ROW_GRAINS.get(plan.shape, {}).items():
+        out.append(group(rows, plan, keys, grain, digests=False))
+    return out
 
 
 def named_map(prefix: str, names: tuple[str, ...], kind: st.DataType, zero: Column) -> Column:
