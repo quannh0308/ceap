@@ -954,6 +954,30 @@ also read from the raw table with an Athena query.
   1,240,477 negative amounts read as errors under the rule; a refund code
   in the source would turn them into reversals.
 
+## Questions CEAP asked on dev (milestone 46b)
+
+On 2026-12-18 the question engine asked its questions of the taxi, telco
+and card cubes on dev. Each run read 3 or 4 cube queries for about 0.0002
+USD. Every number in every answer is in the answer's numbers, from the
+cube SQL the card shows; the key numbers were also read from the raw
+tables in Athena.
+
+| Family, role | Top questions and answers | Raw-table check |
+|---|---|---|
+| NYC Yellow, operator | 1. Did rides change after the fare per mile change in 2012-09? Fare per mile went from 3.50 USD (2012-08) to 4.13 USD (2012-09), +18.1%; rides in the 4 months from 2012-09 were -3.7% against a year earlier, inside the band of -10.2% to +8.4% over the 8 months before: "No change in rides larger than 10.2% found" (estimated from a change). 4. The improvement surcharge starts in 2015-01 (94.4% of rides): rides -9.3%, outside the band of -7.5% to +8.7%, and 11 of the 12 months before moved the same way, so CEAP "cannot separate" it. 9. A peak-hour fee for weekday 16:00 to 19:59: `extra` is above 0 at those hours on weekdays, not at weekends, in 72 of 72 months; "in force the whole range", effect unknown, needs a test; the regulator sets fares, so actionability is 0.3 for an operator | fare per mile 3.4986 and 4.1313 USD on the clean rows; 13,464,997 rides in 2011-01 and every other month as in the cube; the surcharge on 94.4% of 2015-01 rides; in 2016, `extra` above 0 on 95.8% of weekday 16:00 to 19:59 rides and 4.1% of weekend ones |
+| IBM telco churn, retention lead | 1. Churn by tenure band: 47.68% at 1 to 12 months (1,037 of 2,175). 2. By contract: month-to-month 42.71% (1,655 of 3,875), one year 11.27%, two year 2.83%. 8. Month-to-month at tenure 1 to 12 holds 1,024 of 1,869 churners (54.8%). 9. A holdout test of an offer to those customers needs a new version: this copy is one snapshot. 10. Churners hold 139,131 of 456,117 in monthly charges, 68,954 of it at tenure 1 to 12 | the same counts and sums from `ds_ibm_telco_churn` |
+| Card, risk lead | 1. Fraud by `use_chip`: online 2.31% (66,983 of 2,897,650), swipe 0.18%, chip 0.17%. 3. Fraud by amount band. 4. The month with the highest fraud rate. The 1,240,477 negative amounts (5.0%) are a clean rule of their own on Quality: "likely a refund or reversal, not an error" | the same counts from `ds_card_history`; 1,240,477 negative amounts of 24,937,300 |
+
+What each cannot answer is said plainly, for example "No rider id: CEAP
+cannot follow a rider across trips" and "One snapshot with no time column:
+CEAP cannot see when a customer left". Gender, age, partner and dependents
+are never a segment. Screenshots at 1280 and 390 px show the Actions page
+of each family.
+
+The taxi cube now keeps digests on its month rollup only and runs on Glue
+Flex: one build took 308 s and 6,179 DPU-seconds, about 0.50 USD, against
+2.19 USD before.
+
 ## Telco pack on a dated fixture and the IBM churn table (milestone 39c2)
 
 - **IBM churn table:** IBM Telco Customer Churn, `data/Telco-Customer-Churn.csv`

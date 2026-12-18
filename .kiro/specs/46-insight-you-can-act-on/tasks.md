@@ -110,12 +110,12 @@ dev".
 
 ## 46b Question engine (Requirements 5, 6). 8.5-12.5 days
 
-- [ ] 46b.1 Owner role per family on the brief's goals; the three
+- [x] 46b.1 Owner role per family on the brief's goals; the three
   offered roles per shape. 0.5-1 day.
-- [ ] 46b.2 Question grammar per shape; SQL templates and slot filling
+- [x] 46b.2 Question grammar per shape; SQL templates and slot filling
   from the cube; the `Question`, `Answer` and `Band` records; derived
   numbers stored in `Answer.Numbers`. 3-4 days.
-- [ ] 46b.3 Method ladder (Requirement 5.9, 6.3-6.6). 3-4 days.
+- [x] 46b.3 Method ladder (Requirement 5.9, 6.3-6.6). 3-4 days.
   - Aggregate; the change test with year-on-year comparison, the noise
     band and confounders; the model rung; the test rung.
   - The expected effect only from a rung that tested the same lever.
@@ -124,11 +124,13 @@ dev".
     full clean rules; the 2015-01 surcharge read "cannot separate"; the
     4-8 pm surcharge read "in force the whole range"; a peak fee read
     "effect unknown, needs a test".
-- [ ] 46b.4 Ranking with the three scores and their reasons. 0.5-1 day.
-- [ ] 46b.5 Phrasing from aggregates only, the grounding check over
+  - Built 2026-12-18 without the model rung: the engine reads no 44c
+    model yet, so `model` never shows as a method.
+- [x] 46b.4 Ranking with the three scores and their reasons. 0.5-1 day.
+- [x] 46b.5 Phrasing from aggregates only, the grounding check over
   `Answer.Numbers`, the minimum cell size and the scoped cause-word
   check; strength labels on every answer. 1-1.5 days.
-- [ ] 46b.6 Actions page "Questions CEAP asked" shows rank, method,
+- [x] 46b.6 Actions page "Questions CEAP asked" shows rank, method,
   readiness, cost and strength. 0.5-1 day.
 
 ## 46c Enrichment (Requirement 7). 4.5-7 days
