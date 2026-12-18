@@ -1,0 +1,291 @@
+{
+ "dataset": "telco_subscribers",
+ "version": 1,
+ "rows": 5000,
+ "key": [
+  "subscriber_id"
+ ],
+ "time": "signup_date",
+ "pii": [
+  "subscriber_id"
+ ],
+ "columns": [
+  {
+   "name": "subscriber_id",
+   "type": "string",
+   "rowCount": 5000,
+   "nullCount": 0,
+   "nonNullCount": 5000,
+   "distinctCount": 5042,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  },
+  {
+   "name": "plan",
+   "type": "string",
+   "rowCount": 5000,
+   "nullCount": 0,
+   "nonNullCount": 5000,
+   "distinctCount": 3,
+   "min": "P10",
+   "max": "P99",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 1715,
+     "value": "P30"
+    },
+    {
+     "count": 1643,
+     "value": "P10"
+    },
+    {
+     "count": 1642,
+     "value": "P99"
+    }
+   ]
+  },
+  {
+   "name": "signup_date",
+   "type": "timestamp",
+   "rowCount": 5000,
+   "nullCount": 0,
+   "nonNullCount": 5000,
+   "distinctCount": 894,
+   "min": "2022-07-17 00:00:00",
+   "max": "2025-01-01 00:00:00",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 13,
+     "value": "2022-11-24 00:00:00"
+    },
+    {
+     "count": 13,
+     "value": "2024-09-03 00:00:00"
+    },
+    {
+     "count": 12,
+     "value": "2022-10-14 00:00:00"
+    },
+    {
+     "count": 12,
+     "value": "2022-11-23 00:00:00"
+    },
+    {
+     "count": 12,
+     "value": "2022-12-21 00:00:00"
+    },
+    {
+     "count": 12,
+     "value": "2022-12-31 00:00:00"
+    },
+    {
+     "count": 12,
+     "value": "2023-06-22 00:00:00"
+    },
+    {
+     "count": 12,
+     "value": "2024-03-05 00:00:00"
+    },
+    {
+     "count": 12,
+     "value": "2024-04-22 00:00:00"
+    },
+    {
+     "count": 12,
+     "value": "2024-07-02 00:00:00"
+    }
+   ]
+  },
+  {
+   "name": "device_id",
+   "type": "string",
+   "rowCount": 5000,
+   "nullCount": 0,
+   "nonNullCount": 5000,
+   "distinctCount": 5028,
+   "min": "D000099764",
+   "max": "D999918353",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 1,
+     "value": "D000099764"
+    },
+    {
+     "count": 1,
+     "value": "D000228825"
+    },
+    {
+     "count": 1,
+     "value": "D000640074"
+    },
+    {
+     "count": 1,
+     "value": "D000733897"
+    },
+    {
+     "count": 1,
+     "value": "D000774843"
+    },
+    {
+     "count": 1,
+     "value": "D001178290"
+    },
+    {
+     "count": 1,
+     "value": "D001569849"
+    },
+    {
+     "count": 1,
+     "value": "D002416360"
+    },
+    {
+     "count": 1,
+     "value": "D003250098"
+    },
+    {
+     "count": 1,
+     "value": "D003312131"
+    }
+   ]
+  },
+  {
+   "name": "home_cell",
+   "type": "string",
+   "rowCount": 5000,
+   "nullCount": 0,
+   "nonNullCount": 5000,
+   "distinctCount": 40,
+   "min": "C00",
+   "max": "C39",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 145,
+     "value": "C08"
+    },
+    {
+     "count": 145,
+     "value": "C36"
+    },
+    {
+     "count": 142,
+     "value": "C25"
+    },
+    {
+     "count": 139,
+     "value": "C27"
+    },
+    {
+     "count": 138,
+     "value": "C33"
+    },
+    {
+     "count": 136,
+     "value": "C09"
+    },
+    {
+     "count": 136,
+     "value": "C26"
+    },
+    {
+     "count": 135,
+     "value": "C18"
+    },
+    {
+     "count": 135,
+     "value": "C31"
+    },
+    {
+     "count": 135,
+     "value": "C35"
+    }
+   ]
+  },
+  {
+   "name": "churned",
+   "type": "bigint",
+   "rowCount": 5000,
+   "nullCount": 0,
+   "nonNullCount": 5000,
+   "distinctCount": 2,
+   "min": "0",
+   "max": "1",
+   "mean": 0.08,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 4600,
+     "value": "0"
+    },
+    {
+     "count": 400,
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "name": "churn_date",
+   "type": "timestamp",
+   "rowCount": 5000,
+   "nullCount": 4600,
+   "nonNullCount": 400,
+   "distinctCount": 249,
+   "min": "2025-01-03 00:00:00",
+   "max": "2025-12-31 00:00:00",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 5,
+     "value": "2025-08-19 00:00:00"
+    },
+    {
+     "count": 5,
+     "value": "2025-10-13 00:00:00"
+    },
+    {
+     "count": 4,
+     "value": "2025-02-11 00:00:00"
+    },
+    {
+     "count": 4,
+     "value": "2025-02-15 00:00:00"
+    },
+    {
+     "count": 4,
+     "value": "2025-03-15 00:00:00"
+    },
+    {
+     "count": 4,
+     "value": "2025-05-15 00:00:00"
+    },
+    {
+     "count": 4,
+     "value": "2025-06-30 00:00:00"
+    },
+    {
+     "count": 4,
+     "value": "2025-08-02 00:00:00"
+    },
+    {
+     "count": 4,
+     "value": "2025-08-09 00:00:00"
+    },
+    {
+     "count": 4,
+     "value": "2025-09-04 00:00:00"
+    }
+   ]
+  }
+ ]
+}

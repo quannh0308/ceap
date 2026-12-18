@@ -376,6 +376,16 @@ func (g *Guard) GetFamilyPacks(ctx context.Context, req gen.GetFamilyPacksReques
 	return resp, err
 }
 
+func (g *Guard) GetFamilyStory(ctx context.Context, req gen.GetFamilyStoryRequestObject) (gen.GetFamilyStoryResponseObject, error) {
+	c, err := g.check(ctx, "GetFamilyStory",
+		Ref{Kind: "dataset", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetFamilyStory(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetHealth(ctx context.Context, req gen.GetHealthRequestObject) (gen.GetHealthResponseObject, error) {
 	c, err := g.check(ctx, "GetHealth",
 		Ref{Kind: "signed_in", Right: "read"})
@@ -944,6 +954,16 @@ func (g *Guard) PatchDatasetSchema(ctx context.Context, req gen.PatchDatasetSche
 		return nil, err
 	}
 	resp, err := g.inner.PatchDatasetSchema(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) PostDatasetCube(ctx context.Context, req gen.PostDatasetCubeRequestObject) (gen.PostDatasetCubeResponseObject, error) {
+	c, err := g.check(ctx, "PostDatasetCube",
+		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.PostDatasetCube(c.ctx, req)
 	return resp, err
 }
 

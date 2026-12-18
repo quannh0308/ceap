@@ -1,0 +1,680 @@
+{
+ "dataset": "hdfs_1b",
+ "version": 1,
+ "rows": 1005806610,
+ "key": [],
+ "time": "event_time",
+ "pii": [
+  "param_1"
+ ],
+ "columns": [
+  {
+   "name": "event_time",
+   "type": "timestamp",
+   "rowCount": 1005806610,
+   "nullCount": 0,
+   "nonNullCount": 1005806610,
+   "distinctCount": 7544503,
+   "min": "2008-11-09 20:35:18",
+   "max": "2009-02-08 11:16:28",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 7588,
+     "value": "2008-12-01 22:06:38"
+    },
+    {
+     "count": 7305,
+     "value": "2008-12-21 21:01:56"
+    },
+    {
+     "count": 7304,
+     "value": "2008-11-10 22:06:55"
+    },
+    {
+     "count": 7304,
+     "value": "2009-01-06 04:43:19"
+    },
+    {
+     "count": 7195,
+     "value": "2009-02-06 04:43:08"
+    },
+    {
+     "count": 7115,
+     "value": "2009-01-18 06:52:09"
+    },
+    {
+     "count": 7104,
+     "value": "2008-11-12 04:43:49"
+    },
+    {
+     "count": 7104,
+     "value": "2008-12-28 11:04:34"
+    },
+    {
+     "count": 7088,
+     "value": "2008-12-01 06:52:24"
+    },
+    {
+     "count": 7004,
+     "value": "2009-01-21 04:43:06"
+    }
+   ]
+  },
+  {
+   "name": "source",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 0,
+   "nonNullCount": 1005806610,
+   "distinctCount": 1087,
+   "min": "batch=1/copy=00/part-00001",
+   "max": "batch=9/copy=89/part-00012",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 1012510,
+     "value": "batch=8/copy=75/part-00002"
+    },
+    {
+     "count": 1010438,
+     "value": "batch=6/copy=59/part-00002"
+    },
+    {
+     "count": 1003125,
+     "value": "batch=2/copy=18/part-00002"
+    },
+    {
+     "count": 1001839,
+     "value": "batch=4/copy=31/part-00002"
+    },
+    {
+     "count": 1001163,
+     "value": "batch=3/copy=27/part-00002"
+    },
+    {
+     "count": 1001083,
+     "value": "batch=7/copy=62/part-00002"
+    },
+    {
+     "count": 999239,
+     "value": "batch=4/copy=35/part-00002"
+    },
+    {
+     "count": 997976,
+     "value": "batch=7/copy=64/part-00002"
+    },
+    {
+     "count": 997664,
+     "value": "batch=9/copy=89/part-00002"
+    },
+    {
+     "count": 997239,
+     "value": "batch=4/copy=39/part-00002"
+    }
+   ]
+  },
+  {
+   "name": "host",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 1005806610,
+   "nonNullCount": 0,
+   "distinctCount": 0,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": false,
+   "topValues": []
+  },
+  {
+   "name": "level",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 0,
+   "nonNullCount": 1005806610,
+   "distinctCount": 2,
+   "min": "INFO",
+   "max": "WARN",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 973213721,
+     "value": "INFO"
+    },
+    {
+     "count": 32592889,
+     "value": "WARN"
+    }
+   ]
+  },
+  {
+   "name": "event_type",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 0,
+   "nonNullCount": 1005806610,
+   "distinctCount": 37,
+   "min": "dfs.DataBlockScanner: Adding an already existing block blk_<NUM>",
+   "max": "other",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 155057811,
+     "value": "dfs.DataNode$DataXceiver: Receiving block blk_<NUM> src: /<IP>:<NUM> dest: /<IP>"
+    },
+    {
+     "count": 154822993,
+     "value": "dfs.FSNamesystem: BLOCK* NameSystem.addStoredBlock: blockMap updated: <IP>:<NUM>"
+    },
+    {
+     "count": 153659348,
+     "value": "dfs.DataNode$PacketResponder: Received block blk_<NUM> of size <NUM> from /<IP>"
+    },
+    {
+     "count": 153460085,
+     "value": "dfs.DataNode$PacketResponder: PacketResponder <NUM> for block blk_<NUM> <*>"
+    },
+    {
+     "count": 126144512,
+     "value": "dfs.FSDataset: Deleting block blk_<NUM> file <PATH>"
+    },
+    {
+     "count": 125702730,
+     "value": "dfs.FSNamesystem: BLOCK* NameSystem.delete: blk_<NUM> is added to invalidSet of "
+    },
+    {
+     "count": 51722105,
+     "value": "dfs.FSNamesystem: BLOCK* NameSystem.allocateBlock: <PATH> blk_<NUM>"
+    },
+    {
+     "count": 38647367,
+     "value": "dfs.DataNode$DataXceiver: <IP>:<NUM> Served block blk_<NUM> to /<IP>"
+    },
+    {
+     "count": 32004875,
+     "value": "dfs.DataNode$DataXceiver: <IP>:<NUM>:Got exception while serving blk_<NUM> to /<"
+    },
+    {
+     "count": 10854575,
+     "value": "dfs.DataBlockScanner: Verification succeeded for blk_<NUM>"
+    }
+   ]
+  },
+  {
+   "name": "template_id",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 0,
+   "nonNullCount": 1005806610,
+   "distinctCount": 46,
+   "min": "other",
+   "max": "t9",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 155057811,
+     "value": "t2"
+    },
+    {
+     "count": 154822993,
+     "value": "t5"
+    },
+    {
+     "count": 153659348,
+     "value": "t6"
+    },
+    {
+     "count": 153460085,
+     "value": "t1"
+    },
+    {
+     "count": 126144512,
+     "value": "t13"
+    },
+    {
+     "count": 125702730,
+     "value": "t14"
+    },
+    {
+     "count": 51722105,
+     "value": "t4"
+    },
+    {
+     "count": 38647367,
+     "value": "t3"
+    },
+    {
+     "count": 32004875,
+     "value": "t15"
+    },
+    {
+     "count": 10854575,
+     "value": "t7"
+    }
+   ]
+  },
+  {
+   "name": "param_1",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 660,
+   "nonNullCount": 1005805950,
+   "distinctCount": 614205,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  },
+  {
+   "name": "param_2",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 11739170,
+   "nonNullCount": 994067440,
+   "distinctCount": 1967831,
+   "min": "-1000002529962039464",
+   "max": "java.nio.channels.ClosedByInterruptException",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 227369728,
+     "value": "50010"
+    },
+    {
+     "count": 144372127,
+     "value": "67108864"
+    },
+    {
+     "count": 1448352,
+     "value": "70ceb87446c7fe739dde95162d514c28357d3a446987452f87a85a5b02fb87da"
+    },
+    {
+     "count": 1447917,
+     "value": "f39d02f3057f83f47812b0ac3d0c10614d198b1b40034cf39b248406717cd683"
+    },
+    {
+     "count": 1444660,
+     "value": "60ced4c826c96e6a0e0d0f87b883387980ad58939bb74248229fff5a9346f698"
+    },
+    {
+     "count": 1442170,
+     "value": "077b22f35844654601168aaec716013d7ba37a0e96804595a516d64cc00acb30"
+    },
+    {
+     "count": 1438663,
+     "value": "93ef819187aba73354c1bba6b81820e4bed2f2006ed86f517e6c65159d5fdaeb"
+    },
+    {
+     "count": 1438345,
+     "value": "65e3c0669b8e2b9eded76b28cafcfcdc3eb7c7afd2152163d900184d1fb6364c"
+    },
+    {
+     "count": 1437305,
+     "value": "51de8a47332560fd0bfc9d9d10f2b28c29911445d1c217be86bd3a39220e1bd6"
+    },
+    {
+     "count": 1437212,
+     "value": "e39feeb5dcddab9e37d6c5d23e9292e3a85fc15e582e1e55c274365936db7949"
+    }
+   ]
+  },
+  {
+   "name": "param_3",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 189690710,
+   "nonNullCount": 816115900,
+   "distinctCount": 592888,
+   "min": "-1000002529962039464",
+   "max": "write.",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 153456785,
+     "value": "terminating"
+    },
+    {
+     "count": 125902024,
+     "value": "50010"
+    },
+    {
+     "count": 799993,
+     "value": "60ced4c826c96e6a0e0d0f87b883387980ad58939bb74248229fff5a9346f698"
+    },
+    {
+     "count": 798474,
+     "value": "acbf0ffb9926748d286aef8f99121863bd47bd6a7fe65c4274eb216656cb0eab"
+    },
+    {
+     "count": 795558,
+     "value": "ea9c5dd0bd88dbbbc16fa8ec74d65f85e131f92ecba1fbdf07ec8692ae43ddb5"
+    },
+    {
+     "count": 795091,
+     "value": "204bfcd839ffe330cf710371b024048902efc312ad3ba3ec85abb622b9966956"
+    },
+    {
+     "count": 792825,
+     "value": "f39d02f3057f83f47812b0ac3d0c10614d198b1b40034cf39b248406717cd683"
+    },
+    {
+     "count": 791663,
+     "value": "85124ce9fd1202c28d8a0c1aeca22734b547b42d56cdda13823b5c315fdfbdac"
+    },
+    {
+     "count": 790663,
+     "value": "41bb99b042df03e81aa4175b2e265bd064ea51cded3870de6c8c94b6a2cda8ce"
+    },
+    {
+     "count": 789641,
+     "value": "745b866a9df54c1efed4777a6e36eed5d92eed53e227904f7b24fd23ae493148"
+    }
+   ]
+  },
+  {
+   "name": "param_4",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 622542440,
+   "nonNullCount": 383264170,
+   "distinctCount": 27563,
+   "min": "0",
+   "max": "stream",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 145616601,
+     "value": "67108864"
+    },
+    {
+     "count": 1176336,
+     "value": "f90e1341e6cbb33ec7e3c311250be463b33c3013764011c8661f974c4116bae9"
+    },
+    {
+     "count": 1172223,
+     "value": "4bac2a52ded858014dec0e247943a33be8308b0f1bf0ea43bff12126bb746072"
+    },
+    {
+     "count": 1171197,
+     "value": "51de8a47332560fd0bfc9d9d10f2b28c29911445d1c217be86bd3a39220e1bd6"
+    },
+    {
+     "count": 1169069,
+     "value": "65e3c0669b8e2b9eded76b28cafcfcdc3eb7c7afd2152163d900184d1fb6364c"
+    },
+    {
+     "count": 1166576,
+     "value": "544c90dac2274b59500c754d98c1bd695f88edb4ac069e9fbf9b387a21396c12"
+    },
+    {
+     "count": 1164049,
+     "value": "6c18c48ba07fcd51eeaff42e662f1006a2f0ac9a7b41d4fad68abb1b3d2e12c8"
+    },
+    {
+     "count": 1163833,
+     "value": "354722d688284b3e706af60fdd441570aa2a939e0b31faae326447eeb1b68bb8"
+    },
+    {
+     "count": 1162142,
+     "value": "a7d599c22a44173e0913f7eb7a862470e087d12f269e123551ac25b7a359a261"
+    },
+    {
+     "count": 1160800,
+     "value": "204bfcd839ffe330cf710371b024048902efc312ad3ba3ec85abb622b9966956"
+    }
+   ]
+  },
+  {
+   "name": "param_5",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 848172620,
+   "nonNullCount": 157633990,
+   "distinctCount": 73,
+   "min": "020d2d748ee803319c6027e7d52bb4c759e299d5b62d0738b0a4e9776558432e",
+   "max": "to",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 157608848,
+     "value": "50010"
+    },
+    {
+     "count": 8101,
+     "value": "by"
+    },
+    {
+     "count": 600,
+     "value": "f39efeda3e908a60e9b44933f25d3d663ff2d2c63bb5d005a9581850e5baa81f"
+    },
+    {
+     "count": 400,
+     "value": "33683"
+    },
+    {
+     "count": 300,
+     "value": "33680"
+    },
+    {
+     "count": 300,
+     "value": "42428"
+    },
+    {
+     "count": 300,
+     "value": "e95e42be220f0fbf0fc17060ac25aa126be77495716763ca46c5bd540bfd6e21"
+    },
+    {
+     "count": 200,
+     "value": "077b22f35844654601168aaec716013d7ba37a0e96804595a516d64cc00acb30"
+    },
+    {
+     "count": 200,
+     "value": "2874a8b27c5e0af3ab7cdbbbbc5c7c00e4c247c1126707b7be397a9fc29080a9"
+    },
+    {
+     "count": 200,
+     "value": "33148"
+    }
+   ]
+  },
+  {
+   "name": "param_6",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 1005122360,
+   "nonNullCount": 684250,
+   "distinctCount": 1077,
+   "min": "0",
+   "max": "peer",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 539648,
+     "value": "67108864"
+    },
+    {
+     "count": 17303,
+     "value": "91178"
+    },
+    {
+     "count": 8101,
+     "value": "peer"
+    },
+    {
+     "count": 2601,
+     "value": "50010"
+    },
+    {
+     "count": 1700,
+     "value": "f39efeda3e908a60e9b44933f25d3d663ff2d2c63bb5d005a9581850e5baa81f"
+    },
+    {
+     "count": 1400,
+     "value": "e1a7f5e4642cbb3e6f4c668d96c42d7733f8e9bf8f2e8b8eafda853d3da25517"
+    },
+    {
+     "count": 1201,
+     "value": "0"
+    },
+    {
+     "count": 1100,
+     "value": "376419584259fac66f7a1b13b164d4bc4a6ed3613d78d10834cb0d38de85be84"
+    },
+    {
+     "count": 1100,
+     "value": "8780272e32eaf4d044e1df9e220717ee0fbc3dce38e1a9f509593e7483332643"
+    },
+    {
+     "count": 1100,
+     "value": "e95e42be220f0fbf0fc17060ac25aa126be77495716763ca46c5bd540bfd6e21"
+    }
+   ]
+  },
+  {
+   "name": "param_7",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 1005770760,
+   "nonNullCount": 35850,
+   "distinctCount": 34,
+   "min": "106821",
+   "max": "90646",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 32693,
+     "value": "50010"
+    },
+    {
+     "count": 200,
+     "value": "110254"
+    },
+    {
+     "count": 200,
+     "value": "119997"
+    },
+    {
+     "count": 200,
+     "value": "36411"
+    },
+    {
+     "count": 200,
+     "value": "45992"
+    },
+    {
+     "count": 200,
+     "value": "57119"
+    },
+    {
+     "count": 200,
+     "value": "59595"
+    },
+    {
+     "count": 200,
+     "value": "59985"
+    },
+    {
+     "count": 200,
+     "value": "90646"
+    },
+    {
+     "count": 100,
+     "value": "112305"
+    }
+   ]
+  },
+  {
+   "name": "param_8",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 1005806610,
+   "nonNullCount": 0,
+   "distinctCount": 0,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": false,
+   "topValues": []
+  },
+  {
+   "name": "param_types",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 660,
+   "nonNullCount": 1005805950,
+   "distinctCount": 24,
+   "min": "IP,NUM,NUM,IP",
+   "max": "PATH,NUM",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 155057811,
+     "value": "NUM,IP,NUM,IP,NUM"
+    },
+    {
+     "count": 154822993,
+     "value": "IP,NUM,NUM,NUM"
+    },
+    {
+     "count": 153659348,
+     "value": "NUM,NUM,IP"
+    },
+    {
+     "count": 153463285,
+     "value": "NUM,NUM,*"
+    },
+    {
+     "count": 126144512,
+     "value": "NUM,PATH"
+    },
+    {
+     "count": 125702730,
+     "value": "NUM,IP,NUM"
+    },
+    {
+     "count": 70652241,
+     "value": "IP,NUM,NUM,IP"
+    },
+    {
+     "count": 51722105,
+     "value": "PATH,NUM"
+    },
+    {
+     "count": 11794563,
+     "value": "NUM"
+    },
+    {
+     "count": 1864989,
+     "value": "IP,NUM,NUM,IP,NUM"
+    }
+   ]
+  },
+  {
+   "name": "extra",
+   "type": "string",
+   "rowCount": 1005806610,
+   "nullCount": 1005806610,
+   "nonNullCount": 0,
+   "distinctCount": 0,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": false,
+   "topValues": []
+  }
+ ]
+}

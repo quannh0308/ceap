@@ -62,6 +62,8 @@ type Config struct {
 	ChecksMachine   string
 	AnomalyJob      string
 	RollupJob       string
+	CubeJob         string
+	CubeSizing      string
 	StatusJob       string
 	BrainJob        string
 	BrainLearn      string
@@ -134,9 +136,9 @@ func LoadConfig(getenv func(string) string) (Config, error) {
 		WorkQueueURL:    getenv("CEAP_WORK_QUEUE_URL"),
 		ChecksJob:       getenv("CEAP_CHECKS_JOB"), ChecksMachine: getenv("CEAP_CHECKS_STATE_MACHINE"),
 		AnomalyJob: getenv("CEAP_ANOMALY_JOB"),
-		RollupJob:  getenv("CEAP_ROLLUP_JOB"),
-		StatusJob:  getenv("CEAP_STATUS_JOB"),
-		BrainJob:   getenv("CEAP_BRAIN_JOB"), BrainLearn: getenv("CEAP_BRAINLEARN_STATE_MACHINE"), OutcomeScore: getenv("CEAP_OUTCOMESCORE_STATE_MACHINE"), SlotRun: getenv("CEAP_SLOTRUN_STATE_MACHINE"), MonitorJob: getenv("CEAP_MONITOR_JOB"),
+		RollupJob:  getenv("CEAP_ROLLUP_JOB"), CubeJob: getenv("CEAP_CUBE_JOB"), CubeSizing: getenv("CEAP_CUBE_SIZING"),
+		StatusJob: getenv("CEAP_STATUS_JOB"),
+		BrainJob:  getenv("CEAP_BRAIN_JOB"), BrainLearn: getenv("CEAP_BRAINLEARN_STATE_MACHINE"), OutcomeScore: getenv("CEAP_OUTCOMESCORE_STATE_MACHINE"), SlotRun: getenv("CEAP_SLOTRUN_STATE_MACHINE"), MonitorJob: getenv("CEAP_MONITOR_JOB"),
 		TestWebhookStatus: readPositiveInt(getenv("CEAP_TEST_WEBHOOK_STATUS"), 0), UploadMaxBytes: int64(readPositiveInt(getenv("CEAP_UPLOAD_MAX_BYTES"), 0)),
 	}, nil
 }

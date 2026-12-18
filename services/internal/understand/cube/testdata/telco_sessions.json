@@ -1,0 +1,297 @@
+{
+ "dataset": "telco_sessions",
+ "version": 1,
+ "rows": 200000,
+ "key": [
+  "session_id"
+ ],
+ "time": "start_time",
+ "pii": [
+  "subscriber_id"
+ ],
+ "columns": [
+  {
+   "name": "session_id",
+   "type": "string",
+   "rowCount": 200000,
+   "nullCount": 0,
+   "nonNullCount": 200000,
+   "distinctCount": 198397,
+   "min": "X000000",
+   "max": "X199999",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 1,
+     "value": "X000000"
+    },
+    {
+     "count": 1,
+     "value": "X000001"
+    },
+    {
+     "count": 1,
+     "value": "X000002"
+    },
+    {
+     "count": 1,
+     "value": "X000003"
+    },
+    {
+     "count": 1,
+     "value": "X000004"
+    },
+    {
+     "count": 1,
+     "value": "X000005"
+    },
+    {
+     "count": 1,
+     "value": "X000006"
+    },
+    {
+     "count": 1,
+     "value": "X000007"
+    },
+    {
+     "count": 1,
+     "value": "X000008"
+    },
+    {
+     "count": 1,
+     "value": "X000009"
+    }
+   ]
+  },
+  {
+   "name": "subscriber_id",
+   "type": "string",
+   "rowCount": 200000,
+   "nullCount": 0,
+   "nonNullCount": 200000,
+   "distinctCount": 5042,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  },
+  {
+   "name": "cell_id",
+   "type": "string",
+   "rowCount": 200000,
+   "nullCount": 0,
+   "nonNullCount": 200000,
+   "distinctCount": 40,
+   "min": "C00",
+   "max": "C39",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 5632,
+     "value": "C08"
+    },
+    {
+     "count": 5548,
+     "value": "C25"
+    },
+    {
+     "count": 5543,
+     "value": "C36"
+    },
+    {
+     "count": 5482,
+     "value": "C33"
+    },
+    {
+     "count": 5455,
+     "value": "C27"
+    },
+    {
+     "count": 5381,
+     "value": "C26"
+    },
+    {
+     "count": 5367,
+     "value": "C35"
+    },
+    {
+     "count": 5333,
+     "value": "C23"
+    },
+    {
+     "count": 5314,
+     "value": "C31"
+    },
+    {
+     "count": 5280,
+     "value": "C09"
+    }
+   ]
+  },
+  {
+   "name": "start_time",
+   "type": "timestamp",
+   "rowCount": 200000,
+   "nullCount": 0,
+   "nonNullCount": 200000,
+   "distinctCount": 197959,
+   "min": "2025-01-01 00:03:22",
+   "max": "2025-12-31 23:53:20",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 2,
+     "value": "2025-01-01 10:02:48"
+    },
+    {
+     "count": 2,
+     "value": "2025-01-01 18:28:42"
+    },
+    {
+     "count": 2,
+     "value": "2025-01-02 21:23:49"
+    },
+    {
+     "count": 2,
+     "value": "2025-01-03 05:30:46"
+    },
+    {
+     "count": 2,
+     "value": "2025-01-03 14:14:12"
+    },
+    {
+     "count": 2,
+     "value": "2025-01-04 14:18:46"
+    },
+    {
+     "count": 2,
+     "value": "2025-01-04 14:59:18"
+    },
+    {
+     "count": 2,
+     "value": "2025-01-04 22:09:36"
+    },
+    {
+     "count": 2,
+     "value": "2025-01-05 18:07:38"
+    },
+    {
+     "count": 2,
+     "value": "2025-01-05 22:26:59"
+    }
+   ]
+  },
+  {
+   "name": "duration_s",
+   "type": "bigint",
+   "rowCount": 200000,
+   "nullCount": 0,
+   "nonNullCount": 200000,
+   "distinctCount": 3588,
+   "min": "5",
+   "max": "3599",
+   "mean": 1802.67901,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 85,
+     "value": "891"
+    },
+    {
+     "count": 82,
+     "value": "803"
+    },
+    {
+     "count": 81,
+     "value": "1757"
+    },
+    {
+     "count": 78,
+     "value": "1493"
+    },
+    {
+     "count": 77,
+     "value": "1456"
+    },
+    {
+     "count": 77,
+     "value": "1502"
+    },
+    {
+     "count": 77,
+     "value": "2284"
+    },
+    {
+     "count": 77,
+     "value": "2460"
+    },
+    {
+     "count": 77,
+     "value": "2951"
+    },
+    {
+     "count": 76,
+     "value": "3556"
+    }
+   ]
+  },
+  {
+   "name": "data_mb",
+   "type": "double",
+   "rowCount": 200000,
+   "nullCount": 0,
+   "nonNullCount": 200000,
+   "distinctCount": 4985,
+   "min": "0.0",
+   "max": "500.0",
+   "mean": 250.53243550000042,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 62,
+     "value": "285.1"
+    },
+    {
+     "count": 62,
+     "value": "336.8"
+    },
+    {
+     "count": 61,
+     "value": "124.0"
+    },
+    {
+     "count": 61,
+     "value": "13.7"
+    },
+    {
+     "count": 61,
+     "value": "50.2"
+    },
+    {
+     "count": 61,
+     "value": "56.8"
+    },
+    {
+     "count": 61,
+     "value": "84.3"
+    },
+    {
+     "count": 60,
+     "value": "377.9"
+    },
+    {
+     "count": 60,
+     "value": "449.8"
+    },
+    {
+     "count": 60,
+     "value": "466.7"
+    }
+   ]
+  }
+ ]
+}

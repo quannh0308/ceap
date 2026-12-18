@@ -901,6 +901,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/story": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the data story of a family, told from the cube of its largest member with a shape */
+        get: operations["getFamilyStory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/cube": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Build the cube of the dataset's ready version again, once, after the story was not built */
+        post: operations["postDatasetCube"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/products": {
         parameters: {
             query?: never;
@@ -3040,6 +3078,8 @@ export interface components {
             unitPath?: string[];
             steward?: string;
             stewardEmail?: string;
+            /** @description False when the object has no owner unit set; the unit is then the root unit it works under */
+            found?: boolean;
         };
         ObjectMove: {
             unit: string;
@@ -4069,6 +4109,102 @@ export interface components {
             question: string;
             finding: string;
         };
+        CubeBuild: {
+            dataset: string;
+            version: number;
+            /** @description One of: building */
+            status: string;
+            workers?: number;
+            minutes?: number;
+        };
+        StoryPoint: {
+            label: string;
+            /** Format: double */
+            value: number;
+        };
+        StoryStatement: {
+            id: string;
+            /** @example Rides fell 25.9% from 2011 (176,887,259) to 2016 (131,131,805). These are matched rides, not demand. */
+            text: string;
+            /**
+             * Format: double
+             * @description The one number the statement is about
+             */
+            value: number;
+            /** @description One of: count, share, change, mph, usd, usd_per_mile, rate, hours, days */
+            unit: string;
+            /** @description What the number is out of */
+            denominator: string;
+            /** @description The query over the cube that gives the number */
+            sql: string;
+            /** @description The cube rows the query reads */
+            cells: string;
+            chart?: {
+                /** @description One of: line, bar */
+                kind: string;
+                points: components["schemas"]["StoryPoint"][];
+            };
+        };
+        CleanRule: {
+            /** @example negative fare amount with no reversal code */
+            name: string;
+            /** @description One of: error, reversal, drop */
+            kind: string;
+            /** @description The WHERE predicate of the rows the rule names */
+            sql: string;
+            /** Format: int64 */
+            count: number;
+            /** Format: double */
+            share: number;
+            /** @description The months the rows fall in, at most 12, most rows first */
+            months?: string[];
+            examples?: {
+                [key: string]: string;
+            }[];
+            examplesNote?: string;
+        };
+        FieldStart: {
+            dataset: string;
+            column: string;
+            /** @description One of: not_recorded, missing, starts, not_set_while */
+            kind: string;
+            /** @example Not recorded by vendor_id 2 before Aug 2014 */
+            text: string;
+            month?: string;
+            value?: string;
+            /**
+             * Format: int64
+             * @description The empty rows it explains
+             */
+            rows: number;
+        };
+        FamilyStory: {
+            id: string;
+            /** @description The member whose cube tells the story */
+            dataset?: string;
+            version?: number;
+            /** @description One of: built, building, failed, skipped, none */
+            status: string;
+            /** @description Why the story is not built */
+            reason?: string;
+            /** @description One of: trip, snapshot, transaction, log */
+            shape?: string;
+            /** @example Trip data: one row per taxi ride, with pickup time, zone and fare. */
+            shapeLine?: string;
+            /** Format: int64 */
+            rows?: number;
+            /** Format: int64 */
+            cleanRows?: number;
+            statements: components["schemas"]["StoryStatement"][];
+            /** @description How many rows the clean rules drop, per year */
+            cleanDrop?: string;
+            cleanByYear?: components["schemas"]["StoryPoint"][];
+            /** @description Set when the data repeats one window */
+            repeats?: string;
+            rules: components["schemas"]["CleanRule"][];
+            starts: components["schemas"]["FieldStart"][];
+            builtAt?: string;
+        };
         DataHome: {
             id: string;
             /** @example An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items). */
@@ -4080,8 +4216,10 @@ export interface components {
             notes?: string[];
             quality: components["schemas"]["QualitySummary"];
             actions: components["schemas"]["SuggestedAction"][];
-            /** @description The top mined facts, flag facts first */
+            /** @description The top mined facts, flag facts first; never an outlier */
             standsOut?: components["schemas"]["StandOut"][];
+            /** @description Extreme values the miner found; data quality, shown on the Quality tab, never as a finding */
+            outliers?: components["schemas"]["StandOut"][];
             /** @description The outcome templates of the active packs, each in the state the data allows */
             answers?: components["schemas"]["DataAnswer"][];
             pages?: components["schemas"]["FamilyPages"];
@@ -7634,6 +7772,58 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    getFamilyStory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The story, the clean rules and the field starts, or why the story is not built */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyStory"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    postDatasetCube: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cube build started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CubeBuild"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     listDatasetProducts: {

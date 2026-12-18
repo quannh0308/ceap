@@ -15,6 +15,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/prove/pin"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/need"
 )
@@ -23,13 +24,16 @@ const customersSK = "LATEST"
 
 // HomeDeps are the stores and jobs behind the data home pages.
 type HomeDeps struct {
-	Blobs     home.BlobStore
-	Jobs      home.JobStarter
-	RollupJob string
-	StatusJob string
-	Brain     brain.JobStarter
-	BrainJob  string
-	Learn     brain.Runner
+	Blobs      home.BlobStore
+	Jobs       home.JobStarter
+	RollupJob  string
+	StatusJob  string
+	Brain      brain.JobStarter
+	BrainJob   string
+	Learn      brain.Runner
+	Cubes      CubeStarter
+	CubeJob    string
+	CubeSizing cube.Sizing
 }
 
 func customersKey(id string) string { return "CUSTOMERS#" + id }
@@ -234,7 +238,7 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	}
 	notes := append([]string{}, h.Notes...)
 	out.Notes = &notes
-	out.StandsOut, out.Answers = convertStandsOut(h.StandsOut), convertAnswers(h.Answers)
+	out.StandsOut, out.Outliers, out.Answers = convertStandsOut(h.StandsOut), convertStandsOut(h.Outliers), convertAnswers(h.Answers)
 	out.Pages = &gen.FamilyPages{Products: h.Pages.Products, Customers: h.Pages.Customers}
 	out.Numbers = convertNumbers(h.Numbers)
 	readings := convertReadings(home.FindReadings(f))

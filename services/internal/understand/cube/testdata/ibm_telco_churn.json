@@ -1,0 +1,591 @@
+{
+ "dataset": "ibm_telco_churn",
+ "version": 1,
+ "rows": 7043,
+ "key": [
+  "customer_id"
+ ],
+ "time": "",
+ "pii": [
+  "customer_id",
+  "phone_service__h",
+  "senior_citizen__h"
+ ],
+ "columns": [
+  {
+   "name": "customer_id",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 6968,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  },
+  {
+   "name": "gender",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 2,
+   "min": "Female",
+   "max": "Male",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 3555,
+     "value": "Male"
+    },
+    {
+     "count": 3488,
+     "value": "Female"
+    }
+   ]
+  },
+  {
+   "name": "partner",
+   "type": "boolean",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 2,
+   "min": "false",
+   "max": "true",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 3641,
+     "value": "false"
+    },
+    {
+     "count": 3402,
+     "value": "true"
+    }
+   ]
+  },
+  {
+   "name": "dependents",
+   "type": "boolean",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 2,
+   "min": "false",
+   "max": "true",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 4933,
+     "value": "false"
+    },
+    {
+     "count": 2110,
+     "value": "true"
+    }
+   ]
+  },
+  {
+   "name": "tenure",
+   "type": "bigint",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 73,
+   "min": "0",
+   "max": "72",
+   "mean": 32.37114865824223,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 613,
+     "value": "1"
+    },
+    {
+     "count": 362,
+     "value": "72"
+    },
+    {
+     "count": 238,
+     "value": "2"
+    },
+    {
+     "count": 200,
+     "value": "3"
+    },
+    {
+     "count": 176,
+     "value": "4"
+    },
+    {
+     "count": 170,
+     "value": "71"
+    },
+    {
+     "count": 133,
+     "value": "5"
+    },
+    {
+     "count": 131,
+     "value": "7"
+    },
+    {
+     "count": 123,
+     "value": "8"
+    },
+    {
+     "count": 119,
+     "value": "70"
+    }
+   ]
+  },
+  {
+   "name": "multiple_lines",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 3,
+   "min": "No",
+   "max": "Yes",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 3390,
+     "value": "No"
+    },
+    {
+     "count": 2971,
+     "value": "Yes"
+    },
+    {
+     "count": 682,
+     "value": "No phone service"
+    }
+   ]
+  },
+  {
+   "name": "internet_service",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 3,
+   "min": "DSL",
+   "max": "No",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 3096,
+     "value": "Fiber optic"
+    },
+    {
+     "count": 2421,
+     "value": "DSL"
+    },
+    {
+     "count": 1526,
+     "value": "No"
+    }
+   ]
+  },
+  {
+   "name": "online_security",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 3,
+   "min": "No",
+   "max": "Yes",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 3498,
+     "value": "No"
+    },
+    {
+     "count": 2019,
+     "value": "Yes"
+    },
+    {
+     "count": 1526,
+     "value": "No internet service"
+    }
+   ]
+  },
+  {
+   "name": "online_backup",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 3,
+   "min": "No",
+   "max": "Yes",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 3088,
+     "value": "No"
+    },
+    {
+     "count": 2429,
+     "value": "Yes"
+    },
+    {
+     "count": 1526,
+     "value": "No internet service"
+    }
+   ]
+  },
+  {
+   "name": "device_protection",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 3,
+   "min": "No",
+   "max": "Yes",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 3095,
+     "value": "No"
+    },
+    {
+     "count": 2422,
+     "value": "Yes"
+    },
+    {
+     "count": 1526,
+     "value": "No internet service"
+    }
+   ]
+  },
+  {
+   "name": "tech_support",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 3,
+   "min": "No",
+   "max": "Yes",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 3473,
+     "value": "No"
+    },
+    {
+     "count": 2044,
+     "value": "Yes"
+    },
+    {
+     "count": 1526,
+     "value": "No internet service"
+    }
+   ]
+  },
+  {
+   "name": "streaming_tv",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 3,
+   "min": "No",
+   "max": "Yes",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 2810,
+     "value": "No"
+    },
+    {
+     "count": 2707,
+     "value": "Yes"
+    },
+    {
+     "count": 1526,
+     "value": "No internet service"
+    }
+   ]
+  },
+  {
+   "name": "streaming_movies",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 3,
+   "min": "No",
+   "max": "Yes",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 2785,
+     "value": "No"
+    },
+    {
+     "count": 2732,
+     "value": "Yes"
+    },
+    {
+     "count": 1526,
+     "value": "No internet service"
+    }
+   ]
+  },
+  {
+   "name": "contract",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 3,
+   "min": "Month-to-month",
+   "max": "Two year",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 3875,
+     "value": "Month-to-month"
+    },
+    {
+     "count": 1695,
+     "value": "Two year"
+    },
+    {
+     "count": 1473,
+     "value": "One year"
+    }
+   ]
+  },
+  {
+   "name": "paperless_billing",
+   "type": "boolean",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 2,
+   "min": "false",
+   "max": "true",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 4171,
+     "value": "true"
+    },
+    {
+     "count": 2872,
+     "value": "false"
+    }
+   ]
+  },
+  {
+   "name": "payment_method",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 4,
+   "min": "Bank transfer (automatic)",
+   "max": "Mailed check",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 2365,
+     "value": "Electronic check"
+    },
+    {
+     "count": 1612,
+     "value": "Mailed check"
+    },
+    {
+     "count": 1544,
+     "value": "Bank transfer (automatic)"
+    },
+    {
+     "count": 1522,
+     "value": "Credit card (automatic)"
+    }
+   ]
+  },
+  {
+   "name": "monthly_charges",
+   "type": "double",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 1578,
+   "min": "18.25",
+   "max": "118.75",
+   "mean": 64.76169246059922,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 61,
+     "value": "20.05"
+    },
+    {
+     "count": 45,
+     "value": "19.85"
+    },
+    {
+     "count": 44,
+     "value": "19.9"
+    },
+    {
+     "count": 44,
+     "value": "19.95"
+    },
+    {
+     "count": 43,
+     "value": "19.65"
+    },
+    {
+     "count": 43,
+     "value": "19.7"
+    },
+    {
+     "count": 43,
+     "value": "20.0"
+    },
+    {
+     "count": 40,
+     "value": "19.55"
+    },
+    {
+     "count": 40,
+     "value": "20.15"
+    },
+    {
+     "count": 39,
+     "value": "19.75"
+    }
+   ]
+  },
+  {
+   "name": "total_charges",
+   "type": "double",
+   "rowCount": 7043,
+   "nullCount": 11,
+   "nonNullCount": 7032,
+   "distinctCount": 6501,
+   "min": "18.8",
+   "max": "8684.8",
+   "mean": 2283.3004408418697,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 11,
+     "value": "20.2"
+    },
+    {
+     "count": 9,
+     "value": "19.75"
+    },
+    {
+     "count": 8,
+     "value": "19.65"
+    },
+    {
+     "count": 8,
+     "value": "19.9"
+    },
+    {
+     "count": 8,
+     "value": "20.05"
+    },
+    {
+     "count": 7,
+     "value": "19.55"
+    },
+    {
+     "count": 7,
+     "value": "45.3"
+    },
+    {
+     "count": 6,
+     "value": "19.45"
+    },
+    {
+     "count": 6,
+     "value": "20.15"
+    },
+    {
+     "count": 6,
+     "value": "20.25"
+    }
+   ]
+  },
+  {
+   "name": "churn",
+   "type": "boolean",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 2,
+   "min": "false",
+   "max": "true",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 5174,
+     "value": "false"
+    },
+    {
+     "count": 1869,
+     "value": "true"
+    }
+   ]
+  },
+  {
+   "name": "senior_citizen__h",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 2,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  },
+  {
+   "name": "phone_service__h",
+   "type": "string",
+   "rowCount": 7043,
+   "nullCount": 0,
+   "nonNullCount": 7043,
+   "distinctCount": 1,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  }
+ ]
+}

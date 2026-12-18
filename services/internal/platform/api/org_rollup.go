@@ -342,7 +342,7 @@ func (s *Server) GetObjectOwner(ctx context.Context, req gen.GetObjectOwnerReque
 	}
 	out := s.convertOwner(ctx, o)
 	path := s.unitPath(ctx, o.Unit)
-	out.UnitPath = &path
+	out.UnitPath, out.Found = &path, &found
 	if o.Steward != "" {
 		out.StewardEmail = optional(s.personEmail(ctx, o.Steward))
 	}

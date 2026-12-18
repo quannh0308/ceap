@@ -50,3 +50,20 @@ func TestARunningCampaignWithoutContactsRunsAsATest(t *testing.T) {
 		t.Fatalf("action %+v", got)
 	}
 }
+
+func TestAnOutlierIsQualityAndNeverStandsOut(t *testing.T) {
+	facts := []business.Fact{
+		{Kind: "outlier", Finding: "The largest trip distance in nyc_yellow is 134,619,063; the average is 2.92."},
+		{Kind: "skew", Finding: "a"}, {Kind: "outlier", Finding: "The largest tip amount is 3,950,589."}, {Kind: "relation", Finding: "b"},
+		{Kind: "concentration", Finding: "c"}, {Kind: "spike", Finding: "d"},
+	}
+	stands, outliers := pickStandsOut(facts)
+	if len(stands) != MaxStandsOut || len(outliers) != 2 {
+		t.Fatalf("stands %+v outliers %+v", stands, outliers)
+	}
+	for _, f := range stands {
+		if f.Kind == KindOutlier {
+			t.Fatalf("an outlier stands out: %+v", f)
+		}
+	}
+}

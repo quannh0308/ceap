@@ -15,7 +15,8 @@ import { ChecksWorkflow, recordChecksSkipped } from './checks-workflow';
 import { ImportWorkflow } from './import-workflow';
 import { LogsWorkflow, buildCopierLogStatements, logsEnvironment } from './logs-workflow';
 import { NAMESPACE } from './data-stack';
-import { SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName, verifyName } from './ingest-jobs';
+import { SUMMARY_PREFIX, UPLOADS_PREFIX, checksJobName, cubeJobName, verifyName } from './ingest-jobs';
+import { cubeStep } from './cube-step';
 import { grantGlueRuns, sizedRun, tableMinutes, tableWorkers } from './glue-run';
 import { gateState, gatedArgs } from './gate-state';
 import { StageConfig } from './stage-config';
@@ -98,7 +99,7 @@ export class IngestWorkflow extends Construct {
       logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
     });
     props.key.grantEncryptDecrypt(this.stateMachine);
-    grantGlueRuns(this.stateMachine.role, config, [props.ingestJobName, props.profileJobName, checksJobName(config), anomalyJobName(config)]);
+    grantGlueRuns(this.stateMachine.role, config, [props.ingestJobName, props.profileJobName, checksJobName(config), anomalyJobName(config), cubeJobName(config)]);
     Validations.of(this.stateMachine.role).acknowledge({
       id: 'AwsSolutions-IAM5',
       reason:
@@ -121,8 +122,8 @@ export class IngestWorkflow extends Construct {
   }
 
   private buildDefinition(props: IngestWorkflowProps): sfn.IChainable {
-    const ready = new sfn.Succeed(this, 'Ready');
-    const anomaly = this.runGlueStep(props, anomalyJobName(props.config), 'RunAnomaly', 'AnomalyFailed', 'the anomaly check', this.mineQuestions(props, this.refreshHome(props, ready)));
+    const cube = cubeStep(this, { ...props, job: cubeJobName(props.config) }, this.mineQuestions(props, this.refreshHome(props, new sfn.Succeed(this, 'Ready'))));
+    const anomaly = this.runGlueStep(props, anomalyJobName(props.config), 'RunAnomaly', 'AnomalyFailed', 'the anomaly check', cube);
     const checks = this.runGlueStep(props, checksJobName(props.config), 'RunChecks', 'ChecksFailed', 'the checks', anomaly);
     const failed = this.markStatus(props, 'RecordFailure', 'FAILED', { reason: FAILURE_REASON });
     failed.next(sfn.Fail.jsonata(this, 'IngestFailed', { error: 'IngestFailed', cause: "{% $exists($states.input.Error) ? $states.input.Error : 'the ingest failed; the version item names why' %}" }));

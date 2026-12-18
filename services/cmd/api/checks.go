@@ -8,6 +8,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
+	gluetypes "github.com/aws/aws-sdk-go-v2/service/glue/types"
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
 
 	"github.com/quannh0308/ceap/services/internal/models/brain"
@@ -15,6 +16,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
@@ -81,6 +83,24 @@ func (g glueJobs) StartBrain(ctx context.Context, job string, plan brain.Plan) e
 	return g.startPlan(ctx, job, plan.Dataset, plan)
 }
 
+// StartCube starts the cube job on its plan, sized like the ingest workflow sizes it.
+func (g glueJobs) StartCube(ctx context.Context, job string, plan cube.Plan, workers, minutes int) error {
+	body, err := json.Marshal(plan)
+	if err != nil {
+		return fmt.Errorf("encode the cube plan of %s: %w", plan.Dataset, err)
+	}
+	unit, err := org.UnitOf(ctx, g.owners, "dataset", plan.Dataset)
+	if err != nil {
+		return err
+	}
+	in := &glue.StartJobRunInput{JobName: aws.String(job), Arguments: map[string]string{"--plan": string(body), "--unit": unit},
+		WorkerType: gluetypes.WorkerTypeG1x, NumberOfWorkers: aws.Int32(int32(workers)), Timeout: aws.Int32(int32(minutes))}
+	if _, err := g.client.StartJobRun(ctx, in); err != nil {
+		return fmt.Errorf("start %s on %s: %w", job, plan.Dataset, err)
+	}
+	return nil
+}
+
 func (g glueJobs) startPlan(ctx context.Context, job, datasetID string, plan any) error {
 	body, err := json.Marshal(plan)
 	if err != nil {
@@ -107,6 +127,10 @@ func buildHomeDeps(client glueStarter, queue executionStarter, cfg config.Config
 	}
 	if cfg.BrainJob != "" {
 		deps.Brain = glueJobs{client: client, owners: owners}
+	}
+	if cfg.CubeJob != "" {
+		deps.Cubes, deps.CubeJob = glueJobs{client: client, owners: owners}, cfg.CubeJob
+		_ = json.Unmarshal([]byte(cfg.CubeSizing), &deps.CubeSizing)
 	}
 	return deps
 }

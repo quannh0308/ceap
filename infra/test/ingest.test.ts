@@ -160,6 +160,9 @@ test('the workflow walks INGESTING, PROFILING and READY in order', () => {
     'RunChecks',
     'GateAnomaly',
     'RunAnomaly',
+    'PlanCube',
+    'HasCubePlan',
+    'CubeSkipped',
     'MineQuestions',
     'RefreshHome',
     'Ready',
@@ -230,10 +233,29 @@ test('a failed schema proposal and a failed check still end in Ready', () => {
   expect(definition.States.ChecksFailed.Next).toBe('GateAnomaly');
   expect(definition.States.RunChecks.Next).toBe('GateAnomaly');
   expect(definition.States.RunAnomaly.Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'AnomalyFailed' })]);
-  expect(definition.States.AnomalyFailed.Next).toBe('MineQuestions');
-  expect(definition.States.RunAnomaly.Next).toBe('MineQuestions');
+  expect(definition.States.AnomalyFailed.Next).toBe('PlanCube');
+  expect(definition.States.RunAnomaly.Next).toBe('PlanCube');
   expect(definition.States.RunAnomaly.Arguments?.JobName).toBe('ceap-test-anomaly');
   expect(definition.States.RunChecks.Arguments?.JobName).toBe('ceap-test-checks');
+});
+
+test('the cube step plans in the API, runs gated and records why a story is not built, never failing the ingest', () => {
+  const s = definition.States;
+  expect(JSON.stringify(s.PlanCube.Arguments)).toContain('cubePlan');
+  expect(JSON.stringify(s.HasCubePlan)).toContain('"Next":"GateCube"');
+  expect(s.GateCube.Next).toBe('RunCube');
+  expect(s.RunCube.Arguments?.JobName).toBe('ceap-test-cube');
+  expect(JSON.stringify(s.RunCube.Arguments)).toContain('$string($cubePlan.plan)');
+  for (const name of ['PlanCube', 'GateCube', 'RunCube']) {
+    expect(s[name].Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: 'CubeFailed' })]);
+  }
+  expect(s.CubeFailed.Next).toBe('MineQuestions');
+  expect(s.CubeSkipped.Next).toBe('MineQuestions');
+  expect(s.RunCube.Next).toBe('MineQuestions');
+  expect(JSON.stringify(s.CubeFailed.Arguments)).toContain("'CUBE#' & $id");
+  data.hasResourceProperties('AWS::Glue::Job', { Name: 'ceap-test-cube', Role: Match.anyValue() });
+  const job = Object.values(data.findResources('AWS::Glue::Job', { Properties: { Name: 'ceap-test-cube' } }))[0] as { Properties: { Role: unknown } };
+  expect(JSON.stringify(job.Properties.Role)).toContain('IngestRole');
 });
 
 test('the checks job writes only finding items and the API may start only the checks job', () => {
@@ -247,7 +269,7 @@ test('the checks job writes only finding items and the API may start only the ch
     expect.objectContaining({
       Action: ['dynamodb:PutItem', 'dynamodb:DeleteItem', 'dynamodb:BatchWriteItem'],
       Resource: 'arn:aws:dynamodb:eu-west-1:123456789012:table/ceap-test-state',
-      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'DATASET#taxi_trips', 'FEATURES#*', 'AGREEMENT#*', 'DRIFT#*', 'ROLLUP#*', 'STATUS#*', 'BRAIN#*', 'MODEL#*@*', 'HEALTH#*', 'HEALTHSTATE#*', 'GAPS#*', 'REMEDY#*@*'] } },
+      Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['FINDING#*', 'DATASET#taxi_trips', 'FEATURES#*', 'AGREEMENT#*', 'DRIFT#*', 'ROLLUP#*', 'STATUS#*', 'BRAIN#*', 'MODEL#*@*', 'CUBE#*', 'HEALTH#*', 'HEALTHSTATE#*', 'GAPS#*', 'REMEDY#*@*'] } },
     }),
     expect.objectContaining({
       Action: 'dynamodb:PutItem',

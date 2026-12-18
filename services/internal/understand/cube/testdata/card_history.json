@@ -1,0 +1,808 @@
+{
+ "dataset": "card_history",
+ "version": 6,
+ "rows": 276742,
+ "key": [
+  "user",
+  "card"
+ ],
+ "time": "timestamp",
+ "pii": [
+  "user",
+  "merchant_id"
+ ],
+ "columns": [
+  {
+   "name": "row_id",
+   "type": "bigint",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 278804,
+   "min": "5119",
+   "max": "24937299",
+   "mean": 12498058.316309053,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 1,
+     "value": "10000086"
+    },
+    {
+     "count": 1,
+     "value": "10000087"
+    },
+    {
+     "count": 1,
+     "value": "10000088"
+    },
+    {
+     "count": 1,
+     "value": "10000089"
+    },
+    {
+     "count": 1,
+     "value": "10000090"
+    },
+    {
+     "count": 1,
+     "value": "10000091"
+    },
+    {
+     "count": 1,
+     "value": "10000092"
+    },
+    {
+     "count": 1,
+     "value": "10000093"
+    },
+    {
+     "count": 1,
+     "value": "10000094"
+    },
+    {
+     "count": 1,
+     "value": "10000095"
+    }
+   ]
+  },
+  {
+   "name": "user",
+   "type": "bigint",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 1950,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  },
+  {
+   "name": "card_index",
+   "type": "int",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 9,
+   "min": "0",
+   "max": "8",
+   "mean": 1.1603406783213246,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 114822,
+     "value": "0"
+    },
+    {
+     "count": 72400,
+     "value": "1"
+    },
+    {
+     "count": 46118,
+     "value": "2"
+    },
+    {
+     "count": 26043,
+     "value": "3"
+    },
+    {
+     "count": 11018,
+     "value": "4"
+    },
+    {
+     "count": 4329,
+     "value": "5"
+    },
+    {
+     "count": 1534,
+     "value": "6"
+    },
+    {
+     "count": 395,
+     "value": "7"
+    },
+    {
+     "count": 83,
+     "value": "8"
+    }
+   ]
+  },
+  {
+   "name": "card",
+   "type": "bigint",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 5013,
+   "min": "0",
+   "max": "19991",
+   "mean": 10035.24143426007,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 491,
+     "value": "3320"
+    },
+    {
+     "count": 357,
+     "value": "580"
+    },
+    {
+     "count": 353,
+     "value": "390"
+    },
+    {
+     "count": 352,
+     "value": "3960"
+    },
+    {
+     "count": 332,
+     "value": "16710"
+    },
+    {
+     "count": 316,
+     "value": "19741"
+    },
+    {
+     "count": 314,
+     "value": "2450"
+    },
+    {
+     "count": 308,
+     "value": "16520"
+    },
+    {
+     "count": 306,
+     "value": "18880"
+    },
+    {
+     "count": 300,
+     "value": "12810"
+    }
+   ]
+  },
+  {
+   "name": "timestamp",
+   "type": "timestamp_ntz",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 59945,
+   "min": "2020-01-13 00:00:00",
+   "max": "2020-03-13 15:31:00",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 19,
+     "value": "2020-02-07 15:39:00"
+    },
+    {
+     "count": 19,
+     "value": "2020-02-09 12:48:00"
+    },
+    {
+     "count": 19,
+     "value": "2020-02-19 13:27:00"
+    },
+    {
+     "count": 19,
+     "value": "2020-02-22 10:07:00"
+    },
+    {
+     "count": 18,
+     "value": "2020-01-18 13:11:00"
+    },
+    {
+     "count": 18,
+     "value": "2020-02-28 12:31:00"
+    },
+    {
+     "count": 17,
+     "value": "2020-01-13 08:33:00"
+    },
+    {
+     "count": 17,
+     "value": "2020-01-14 08:17:00"
+    },
+    {
+     "count": 17,
+     "value": "2020-01-27 10:06:00"
+    },
+    {
+     "count": 17,
+     "value": "2020-02-01 12:53:00"
+    }
+   ]
+  },
+  {
+   "name": "amount",
+   "type": "double",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 22870,
+   "min": "-499.0",
+   "max": "2226.9",
+   "mean": 42.483335597777184,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 2720,
+     "value": "80.0"
+    },
+    {
+     "count": 2491,
+     "value": "100.0"
+    },
+    {
+     "count": 2154,
+     "value": "60.0"
+    },
+    {
+     "count": 1485,
+     "value": "120.0"
+    },
+    {
+     "count": 1093,
+     "value": "40.0"
+    },
+    {
+     "count": 869,
+     "value": "140.0"
+    },
+    {
+     "count": 642,
+     "value": "20.0"
+    },
+    {
+     "count": 437,
+     "value": "160.0"
+    },
+    {
+     "count": 363,
+     "value": "0.0"
+    },
+    {
+     "count": 272,
+     "value": "79.0"
+    }
+   ]
+  },
+  {
+   "name": "use_chip",
+   "type": "string",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 3,
+   "min": "Chip Transaction",
+   "max": "Swipe Transaction",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 193119,
+     "value": "Chip Transaction"
+    },
+    {
+     "count": 47657,
+     "value": "Swipe Transaction"
+    },
+    {
+     "count": 35966,
+     "value": "Online Transaction"
+    }
+   ]
+  },
+  {
+   "name": "mcc",
+   "type": "int",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 108,
+   "min": "1711",
+   "max": "9402",
+   "mean": 5561.3950611038445,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 32997,
+     "value": "5411"
+    },
+    {
+     "count": 29324,
+     "value": "5499"
+    },
+    {
+     "count": 28585,
+     "value": "5541"
+    },
+    {
+     "count": 21300,
+     "value": "5812"
+    },
+    {
+     "count": 15863,
+     "value": "5912"
+    },
+    {
+     "count": 15389,
+     "value": "4784"
+    },
+    {
+     "count": 12452,
+     "value": "5300"
+    },
+    {
+     "count": 11862,
+     "value": "4829"
+    },
+    {
+     "count": 11785,
+     "value": "4121"
+    },
+    {
+     "count": 10441,
+     "value": "5814"
+    }
+   ]
+  },
+  {
+   "name": "merchant_id",
+   "type": "bigint",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 18349,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  },
+  {
+   "name": "merchant_city",
+   "type": "string",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 5440,
+   "min": " ONLINE",
+   "max": "Zwolle",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 36177,
+     "value": " ONLINE"
+    },
+    {
+     "count": 2540,
+     "value": "Houston"
+    },
+    {
+     "count": 1726,
+     "value": "Los Angeles"
+    },
+    {
+     "count": 1674,
+     "value": "Miami"
+    },
+    {
+     "count": 1574,
+     "value": "Chicago"
+    },
+    {
+     "count": 1533,
+     "value": "Brooklyn"
+    },
+    {
+     "count": 1417,
+     "value": "San Antonio"
+    },
+    {
+     "count": 1362,
+     "value": "Dallas"
+    },
+    {
+     "count": 1326,
+     "value": "Orlando"
+    },
+    {
+     "count": 1255,
+     "value": "San Diego"
+    }
+   ]
+  },
+  {
+   "name": "merchant_state",
+   "type": "string",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 94,
+   "min": "",
+   "max": "WY",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 36177,
+     "value": ""
+    },
+    {
+     "count": 28788,
+     "value": "CA"
+    },
+    {
+     "count": 19537,
+     "value": "TX"
+    },
+    {
+     "count": 15026,
+     "value": "FL"
+    },
+    {
+     "count": 14886,
+     "value": "NY"
+    },
+    {
+     "count": 10140,
+     "value": "OH"
+    },
+    {
+     "count": 9544,
+     "value": "PA"
+    },
+    {
+     "count": 9200,
+     "value": "IL"
+    },
+    {
+     "count": 7773,
+     "value": "NC"
+    },
+    {
+     "count": 7326,
+     "value": "MI"
+    }
+   ]
+  },
+  {
+   "name": "errors",
+   "type": "string",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 19,
+   "min": "",
+   "max": "Technical Glitch,",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 271880,
+     "value": ""
+    },
+    {
+     "count": 2602,
+     "value": "Insufficient Balance,"
+    },
+    {
+     "count": 686,
+     "value": "Bad PIN,"
+    },
+    {
+     "count": 522,
+     "value": "Technical Glitch,"
+    },
+    {
+     "count": 214,
+     "value": "Do Not Honor,"
+    },
+    {
+     "count": 214,
+     "value": "Suspected Fraud,"
+    },
+    {
+     "count": 176,
+     "value": "Bad Card Number,"
+    },
+    {
+     "count": 140,
+     "value": "Bad CVV,"
+    },
+    {
+     "count": 134,
+     "value": "Bad Expiration,"
+    },
+    {
+     "count": 102,
+     "value": "Card Blocked,"
+    }
+   ]
+  },
+  {
+   "name": "is_fraud",
+   "type": "int",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 2,
+   "min": "0",
+   "max": "1",
+   "mean": 0.0020018645525435243,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 276188,
+     "value": "0"
+    },
+    {
+     "count": 554,
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "name": "scenario_id",
+   "type": "int",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 12,
+   "min": "0",
+   "max": "14",
+   "mean": 0.18601441053399917,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 266792,
+     "value": "0"
+    },
+    {
+     "count": 5388,
+     "value": "6"
+    },
+    {
+     "count": 2839,
+     "value": "2"
+    },
+    {
+     "count": 1169,
+     "value": "7"
+    },
+    {
+     "count": 227,
+     "value": "13"
+    },
+    {
+     "count": 67,
+     "value": "3"
+    },
+    {
+     "count": 58,
+     "value": "4"
+    },
+    {
+     "count": 54,
+     "value": "5"
+    },
+    {
+     "count": 51,
+     "value": "14"
+    },
+    {
+     "count": 46,
+     "value": "11"
+    }
+   ]
+  },
+  {
+   "name": "scenario",
+   "type": "string",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 12,
+   "min": "attempt on a blocked card",
+   "max": "stolen card",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 266792,
+     "value": "legit"
+    },
+    {
+     "count": 5388,
+     "value": "legit domestic trip"
+    },
+    {
+     "count": 2839,
+     "value": "legit trip abroad"
+    },
+    {
+     "count": 1169,
+     "value": "legit new subscription"
+    },
+    {
+     "count": 227,
+     "value": "attempt on a blocked card"
+    },
+    {
+     "count": 67,
+     "value": "card-testing burst"
+    },
+    {
+     "count": 58,
+     "value": "stolen card"
+    },
+    {
+     "count": 54,
+     "value": "breached merchant"
+    },
+    {
+     "count": 51,
+     "value": "fraudulent recurring charge"
+    },
+    {
+     "count": 46,
+     "value": "distributed testing: probe"
+    }
+   ]
+  },
+  {
+   "name": "origin",
+   "type": "string",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 5,
+   "min": "added",
+   "max": "ibm_retimed_after_trip",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 266504,
+     "value": "ibm"
+    },
+    {
+     "count": 7165,
+     "value": "added"
+    },
+    {
+     "count": 2903,
+     "value": "ibm_moved_by_trip"
+    },
+    {
+     "count": 116,
+     "value": "ibm_declined_by_bank"
+    },
+    {
+     "count": 54,
+     "value": "ibm_retimed_after_trip"
+    }
+   ]
+  },
+  {
+   "name": "split",
+   "type": "string",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 1,
+   "min": "test",
+   "max": "test",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 276742,
+     "value": "test"
+    }
+   ]
+  },
+  {
+   "name": "episode",
+   "type": "int",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 129,
+   "min": "-1",
+   "max": "15164",
+   "mean": 8.723211511082525,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 276188,
+     "value": "-1"
+    },
+    {
+     "count": 23,
+     "value": "2738"
+    },
+    {
+     "count": 17,
+     "value": "217"
+    },
+    {
+     "count": 16,
+     "value": "1365"
+    },
+    {
+     "count": 16,
+     "value": "2319"
+    },
+    {
+     "count": 16,
+     "value": "465"
+    },
+    {
+     "count": 14,
+     "value": "1843"
+    },
+    {
+     "count": 14,
+     "value": "3578"
+    },
+    {
+     "count": 13,
+     "value": "1622"
+    },
+    {
+     "count": 13,
+     "value": "2220"
+    }
+   ]
+  },
+  {
+   "name": "is_probe",
+   "type": "boolean",
+   "rowCount": 276742,
+   "nullCount": 0,
+   "nonNullCount": 276742,
+   "distinctCount": 2,
+   "min": "false",
+   "max": "true",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 276646,
+     "value": "false"
+    },
+    {
+     "count": 96,
+     "value": "true"
+    }
+   ]
+  }
+ ]
+}

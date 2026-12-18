@@ -2078,6 +2078,26 @@ type ClaimCheck struct {
 	Template string     `json:"template"`
 }
 
+// CleanRule defines model for CleanRule.
+type CleanRule struct {
+	Count        int64                `json:"count"`
+	Examples     *[]map[string]string `json:"examples,omitempty"`
+	ExamplesNote *string              `json:"examplesNote,omitempty"`
+
+	// Kind One of: error, reversal, drop
+	Kind string `json:"kind"`
+
+	// Months The months the rows fall in, at most 12, most rows first
+	Months *[]string `json:"months,omitempty"`
+
+	// Name Example: negative fare amount with no reversal code
+	Name  string  `json:"name"`
+	Share float64 `json:"share"`
+
+	// Sql The WHERE predicate of the rows the rule names
+	Sql string `json:"sql"`
+}
+
 // ColumnProfile defines model for ColumnProfile.
 type ColumnProfile struct {
 	DistinctCount int64 `json:"distinctCount"`
@@ -2206,6 +2226,17 @@ type ContentRow struct {
 	Rows int64   `json:"rows"`
 }
 
+// CubeBuild defines model for CubeBuild.
+type CubeBuild struct {
+	Dataset string `json:"dataset"`
+	Minutes *int   `json:"minutes,omitempty"`
+
+	// Status One of: building
+	Status  string `json:"status"`
+	Version int    `json:"version"`
+	Workers *int   `json:"workers,omitempty"`
+}
+
 // DataAnswer defines model for DataAnswer.
 type DataAnswer struct {
 	// App Example: fraud-check
@@ -2323,6 +2354,9 @@ type DataHome struct {
 	// Numbers The family's counts that every page reads; the total is the sum of the tables
 	Numbers *FamilyNumbers `json:"numbers,omitempty"`
 
+	// Outliers Extreme values the miner found; data quality, shown on the Quality tab, never as a finding
+	Outliers *[]StandOut `json:"outliers,omitempty"`
+
 	// Pages Which family pages apply, from the column roles
 	Pages   *FamilyPages   `json:"pages,omitempty"`
 	Quality QualitySummary `json:"quality"`
@@ -2333,7 +2367,7 @@ type DataHome struct {
 	// Sentence Example: An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items).
 	Sentence string `json:"sentence"`
 
-	// StandsOut The top mined facts, flag facts first
+	// StandsOut The top mined facts, flag facts first; never an outlier
 	StandsOut *[]StandOut `json:"standsOut,omitempty"`
 
 	// Timing How long the main table's first and latest load took, per step, and every table's load times
@@ -2965,6 +2999,40 @@ type FamilyRemine struct {
 // FamilyRemineState running while CEAP checks the families in the background; the families are those of the last finished check
 type FamilyRemineState string
 
+// FamilyStory defines model for FamilyStory.
+type FamilyStory struct {
+	BuiltAt     *string       `json:"builtAt,omitempty"`
+	CleanByYear *[]StoryPoint `json:"cleanByYear,omitempty"`
+
+	// CleanDrop How many rows the clean rules drop, per year
+	CleanDrop *string `json:"cleanDrop,omitempty"`
+	CleanRows *int64  `json:"cleanRows,omitempty"`
+
+	// Dataset The member whose cube tells the story
+	Dataset *string `json:"dataset,omitempty"`
+	Id      string  `json:"id"`
+
+	// Reason Why the story is not built
+	Reason *string `json:"reason,omitempty"`
+
+	// Repeats Set when the data repeats one window
+	Repeats *string     `json:"repeats,omitempty"`
+	Rows    *int64      `json:"rows,omitempty"`
+	Rules   []CleanRule `json:"rules"`
+
+	// Shape One of: trip, snapshot, transaction, log
+	Shape *string `json:"shape,omitempty"`
+
+	// ShapeLine Example: Trip data: one row per taxi ride, with pickup time, zone and fare.
+	ShapeLine  *string          `json:"shapeLine,omitempty"`
+	Starts     []FieldStart     `json:"starts"`
+	Statements []StoryStatement `json:"statements"`
+
+	// Status One of: built, building, failed, skipped, none
+	Status  string `json:"status"`
+	Version *int   `json:"version,omitempty"`
+}
+
 // FeatureDrift defines model for FeatureDrift.
 type FeatureDrift struct {
 	Drifted bool   `json:"drifted"`
@@ -2972,6 +3040,23 @@ type FeatureDrift struct {
 
 	// Psi Population stability index between the training window and the last 7 days
 	Psi float64 `json:"psi"`
+}
+
+// FieldStart defines model for FieldStart.
+type FieldStart struct {
+	Column  string `json:"column"`
+	Dataset string `json:"dataset"`
+
+	// Kind One of: not_recorded, missing, starts, not_set_while
+	Kind  string  `json:"kind"`
+	Month *string `json:"month,omitempty"`
+
+	// Rows The empty rows it explains
+	Rows int64 `json:"rows"`
+
+	// Text Example: Not recorded by vendor_id 2 before Aug 2014
+	Text  string  `json:"text"`
+	Value *string `json:"value,omitempty"`
 }
 
 // Finding defines model for Finding.
@@ -4176,6 +4261,8 @@ type ObjectMove struct {
 
 // ObjectOwner defines model for ObjectOwner.
 type ObjectOwner struct {
+	// Found False when the object has no owner unit set; the unit is then the root unit it works under
+	Found        *bool   `json:"found,omitempty"`
 	Id           string  `json:"id"`
 	Kind         string  `json:"kind"`
 	Steward      *string `json:"steward,omitempty"`
@@ -5644,6 +5731,39 @@ type StepTime struct {
 	WaitedSeconds *int64 `json:"waitedSeconds,omitempty"`
 }
 
+// StoryPoint defines model for StoryPoint.
+type StoryPoint struct {
+	Label string  `json:"label"`
+	Value float64 `json:"value"`
+}
+
+// StoryStatement defines model for StoryStatement.
+type StoryStatement struct {
+	// Cells The cube rows the query reads
+	Cells string `json:"cells"`
+	Chart *struct {
+		// Kind One of: line, bar
+		Kind   string       `json:"kind"`
+		Points []StoryPoint `json:"points"`
+	} `json:"chart,omitempty"`
+
+	// Denominator What the number is out of
+	Denominator string `json:"denominator"`
+	Id          string `json:"id"`
+
+	// Sql The query over the cube that gives the number
+	Sql string `json:"sql"`
+
+	// Text Example: Rides fell 25.9% from 2011 (176,887,259) to 2016 (131,131,805). These are matched rides, not demand.
+	Text string `json:"text"`
+
+	// Unit One of: count, share, change, mph, usd, usd_per_mile, rate, hours, days
+	Unit string `json:"unit"`
+
+	// Value The one number the statement is about
+	Value float64 `json:"value"`
+}
+
 // SuggestedAction defines model for SuggestedAction.
 type SuggestedAction struct {
 	// Ask What a campaign asks customers to contribute
@@ -6651,6 +6771,11 @@ type ClientInterface interface {
 	// Corresponds with GET /datasets/{id}/claims (the `ListDataClaims` operationId).
 	ListDataClaims(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostDatasetCube Build the cube of the dataset's ready version again, once, after the story was not built
+	//
+	// Corresponds with POST /datasets/{id}/cube (the `PostDatasetCube` operationId).
+	PostDatasetCube(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDatasetCustomers Read people counts, repeat and active buyers and value segments for a dataset family
 	//
 	// Corresponds with GET /datasets/{id}/customers (the `GetDatasetCustomers` operationId).
@@ -6841,6 +6966,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
 	SetDatasetStatusColumns(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFamilyStory Read the data story of a family, told from the cube of its largest member with a shape
+	//
+	// Corresponds with GET /datasets/{id}/story (the `GetFamilyStory` operationId).
+	GetFamilyStory(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AbortUpload Cancel an upload in parts; S3 drops the parts and the version fails
 	//
@@ -8183,6 +8313,21 @@ func (c *Client) ListDataClaims(ctx context.Context, id DatasetId, reqEditors ..
 	return c.Client.Do(req)
 }
 
+// PostDatasetCube Build the cube of the dataset's ready version again, once, after the story was not built
+//
+// Corresponds with POST /datasets/{id}/cube (the `PostDatasetCube` operationId).
+func (c *Client) PostDatasetCube(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostDatasetCubeRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDatasetCustomers Read people counts, repeat and active buyers and value segments for a dataset family
 //
 // Corresponds with GET /datasets/{id}/customers (the `GetDatasetCustomers` operationId).
@@ -8674,6 +8819,21 @@ func (c *Client) SetDatasetStatusColumnsWithBody(ctx context.Context, id Dataset
 // Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
 func (c *Client) SetDatasetStatusColumns(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetDatasetStatusColumnsRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFamilyStory Read the data story of a family, told from the cube of its largest member with a shape
+//
+// Corresponds with GET /datasets/{id}/story (the `GetFamilyStory` operationId).
+func (c *Client) GetFamilyStory(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFamilyStoryRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -11832,6 +11992,40 @@ func NewListDataClaimsRequest(server string, id DatasetId) (*http.Request, error
 	return req, nil
 }
 
+// NewPostDatasetCubeRequest constructs an http.Request for the PostDatasetCube method
+func NewPostDatasetCubeRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/cube"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDatasetCustomersRequest constructs an http.Request for the GetDatasetCustomers method
 func NewGetDatasetCustomersRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -12817,6 +13011,40 @@ func NewSetDatasetStatusColumnsRequestWithBody(server string, id DatasetId, cont
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetFamilyStoryRequest constructs an http.Request for the GetFamilyStory method
+func NewGetFamilyStoryRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/story"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -16970,6 +17198,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /datasets/{id}/claims (the `ListDataClaims` operationId).
 	ListDataClaimsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListDataClaimsResponse, error)
 
+	// PostDatasetCubeWithResponse Build the cube of the dataset's ready version again, once, after the story was not built
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/cube (the `PostDatasetCube` operationId).
+	PostDatasetCubeWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*PostDatasetCubeResponse, error)
+
 	// GetDatasetCustomersWithResponse Read people counts, repeat and active buyers and value segments for a dataset family
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -17186,6 +17421,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /datasets/{id}/status (the `SetDatasetStatusColumns` operationId).
 	SetDatasetStatusColumnsWithResponse(ctx context.Context, id DatasetId, body SetDatasetStatusColumnsJSONRequestBody, reqEditors ...RequestEditorFn) (*SetDatasetStatusColumnsResponse, error)
+
+	// GetFamilyStoryWithResponse Read the data story of a family, told from the cube of its largest member with a shape
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/story (the `GetFamilyStory` operationId).
+	GetFamilyStoryWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFamilyStoryResponse, error)
 
 	// AbortUploadWithResponse Cancel an upload in parts; S3 drops the parts and the version fails
 	//
@@ -19736,6 +19978,75 @@ func (r ListDataClaimsResponse) ContentType() string {
 	return ""
 }
 
+type PostDatasetCubeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *CubeBuild
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r PostDatasetCubeResponse) GetJSON202() *CubeBuild {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostDatasetCubeResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostDatasetCubeResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostDatasetCubeResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r PostDatasetCubeResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r PostDatasetCubeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostDatasetCubeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostDatasetCubeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostDatasetCubeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDatasetCustomersResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21262,6 +21573,75 @@ func (r SetDatasetStatusColumnsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetDatasetStatusColumnsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFamilyStoryResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FamilyStory
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFamilyStoryResponse) GetJSON200() *FamilyStory {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetFamilyStoryResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetFamilyStoryResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetFamilyStoryResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetFamilyStoryResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFamilyStoryResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFamilyStoryResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFamilyStoryResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFamilyStoryResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27429,6 +27809,19 @@ func (c *ClientWithResponses) ListDataClaimsWithResponse(ctx context.Context, id
 	return ParseListDataClaimsResponse(rsp)
 }
 
+// PostDatasetCubeWithResponse Build the cube of the dataset's ready version again, once, after the story was not built
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/cube (the `PostDatasetCube` operationId).
+func (c *ClientWithResponses) PostDatasetCubeWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*PostDatasetCubeResponse, error) {
+	rsp, err := c.PostDatasetCube(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostDatasetCubeResponse(rsp)
+}
+
 // GetDatasetCustomersWithResponse Read people counts, repeat and active buyers and value segments for a dataset family
 //
 // Returns a wrapper object for the known response body format(s).
@@ -27830,6 +28223,19 @@ func (c *ClientWithResponses) SetDatasetStatusColumnsWithResponse(ctx context.Co
 		return nil, err
 	}
 	return ParseSetDatasetStatusColumnsResponse(rsp)
+}
+
+// GetFamilyStoryWithResponse Read the data story of a family, told from the cube of its largest member with a shape
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/story (the `GetFamilyStory` operationId).
+func (c *ClientWithResponses) GetFamilyStoryWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFamilyStoryResponse, error) {
+	rsp, err := c.GetFamilyStory(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFamilyStoryResponse(rsp)
 }
 
 // AbortUploadWithResponse Cancel an upload in parts; S3 drops the parts and the version fails
@@ -30707,6 +31113,60 @@ func ParseListDataClaimsResponse(rsp *http.Response) (*ListDataClaimsResponse, e
 	return response, nil
 }
 
+// ParsePostDatasetCubeResponse parses an HTTP response from a PostDatasetCubeWithResponse call
+func ParsePostDatasetCubeResponse(rsp *http.Response) (*PostDatasetCubeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostDatasetCubeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest CubeBuild
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDatasetCustomersResponse parses an HTTP response from a GetDatasetCustomersWithResponse call
 func ParseGetDatasetCustomersResponse(rsp *http.Response) (*GetDatasetCustomersResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -31903,6 +32363,60 @@ func ParseSetDatasetStatusColumnsResponse(rsp *http.Response) (*SetDatasetStatus
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFamilyStoryResponse parses an HTTP response from a GetFamilyStoryWithResponse call
+func ParseGetFamilyStoryResponse(rsp *http.Response) (*GetFamilyStoryResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFamilyStoryResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FamilyStory
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

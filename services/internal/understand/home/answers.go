@@ -11,6 +11,7 @@ import (
 
 const (
 	MaxStandsOut  = 3
+	KindOutlier   = "outlier"
 	SmallSample   = 500
 	ActionFraud   = "install-fraud-check"
 	FraudApp      = "fraud-check"
@@ -70,8 +71,17 @@ func appNote(app string) string {
 	return "CEAP's own models do not learn this outcome; the " + packs.AppTitle(app) + " app does"
 }
 
-func pickStandsOut(questions []business.Fact) []business.Fact {
-	return questions[:min(len(questions), MaxStandsOut)]
+// pickStandsOut keeps the top facts that are findings; an outlier is a data error and goes to Quality.
+func pickStandsOut(questions []business.Fact) (stands, outliers []business.Fact) {
+	for i := range questions {
+		switch {
+		case questions[i].Kind == KindOutlier:
+			outliers = append(outliers, questions[i])
+		case len(stands) < MaxStandsOut:
+			stands = append(stands, questions[i])
+		}
+	}
+	return stands, outliers
 }
 
 func fraudAction(x Facts) (Action, bool) {

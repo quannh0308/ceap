@@ -1,0 +1,318 @@
+import json
+from datetime import datetime, timedelta
+from typing import Any
+
+import pytest
+from pyspark.sql import SparkSession
+from pyspark.sql import functions as sf
+
+from ceap_jobs.cube.digest import GRID, from_quantiles, merge, quantile
+from ceap_jobs.cube.job import CountsDoNotMatchError, run
+from ceap_jobs.cube.plan import read_plan
+
+
+class FakeDb:
+    def __init__(self) -> None:
+        self.items: dict[tuple[str, str], dict[str, Any]] = {}
+
+    def put_item(self, **kwargs: Any) -> None:
+        item = kwargs["Item"]
+        self.items[(item["pk"]["S"], item["sk"]["S"])] = item
+
+    def body(self, pk: str) -> dict[str, Any]:
+        result: dict[str, Any] = json.loads(self.items[(pk, "VERSION#000001")]["body"]["S"])
+        return result
+
+
+TAXI_RULES = [
+    {
+        "name": "negative trip distance",
+        "kind": "error",
+        "column": "trip_distance",
+        "op": "<",
+        "value": 0,
+    },
+    {
+        "name": "negative fare with no reversal code",
+        "kind": "error",
+        "column": "fare_amount",
+        "op": "<",
+        "value": 0,
+        "unless": "payment_type",
+        "unlessValues": ["3", "4"],
+    },
+    {
+        "name": "reversal",
+        "kind": "reversal",
+        "column": "fare_amount",
+        "op": "<",
+        "value": 0,
+        "unless": "payment_type",
+        "unlessValues": ["3", "4"],
+    },
+    {"name": "ride under 1 minute", "kind": "drop", "column": "_duration", "op": "<", "value": 60},
+    {"name": "speed over 80 mph", "kind": "drop", "column": "_speed", "op": ">", "value": 80},
+]
+
+
+def taxi_plan(rows: int) -> dict[str, Any]:
+    return {
+        "dataset": "taxi_cube",
+        "version": 1,
+        "rows": rows,
+        "shape": "trip",
+        "time": "pickup",
+        "end": "dropoff",
+        "place": "zone",
+        "amount": "fare_amount",
+        "distance": "trip_distance",
+        "card": "payment_type",
+        "cardValue": "1",
+        "cashValue": "2",
+        "measures": ["trip_distance", "fare_amount", "_duration", "_fpm"],
+        "empty": ["flag", "surcharge"],
+        "positive": ["surcharge"],
+        "byValue": ["vendor"],
+        "rules": TAXI_RULES,
+    }
+
+
+@pytest.fixture(scope="module")
+def taxi(spark: SparkSession) -> int:
+    start = datetime(2014, 6, 2, 8, 0)
+    rows = []
+    for i in range(400):
+        t = start + timedelta(days=(i % 120), hours=i % 3)
+        vendor = 1 + i % 2
+        flag = None if vendor == 2 and t < datetime(2014, 8, 1) else "N"
+        surcharge = None if datetime(2014, 8, 1) <= t < datetime(2014, 9, 1) else 0.0
+        fare, pay = 10.0 + i % 7, 1 + i % 2
+        if i % 50 == 0:
+            fare, pay = -5.0, 3
+        dist = -1.0 if i == 7 else 2.0
+        dur = 30 if i % 100 == 1 else 600
+        rows.append(
+            (
+                t,
+                t + timedelta(seconds=dur),
+                dist,
+                fare,
+                pay,
+                vendor,
+                flag,
+                surcharge,
+                str(100 + i % 3),
+            )
+        )
+    cols = [
+        "pickup",
+        "dropoff",
+        "trip_distance",
+        "fare_amount",
+        "payment_type",
+        "vendor",
+        "flag",
+        "surcharge",
+        "zone",
+    ]
+    df = spark.createDataFrame(rows, cols).withColumn("_dataset_version", sf.lit(1))
+    df.writeTo("local.ceap.ds_taxi_cube").using("iceberg").createOrReplace()
+    return len(rows)
+
+
+def test_a_trip_cube_counts_every_row_once_and_names_each_rule(
+    spark: SparkSession, taxi: int
+) -> None:
+    db = FakeDb()
+    body = run(
+        ["--plan", json.dumps(taxi_plan(taxi)), "--state_table", "t", "--catalog", "local"],
+        db,
+        spark,
+    )
+    assert body["rows"] == taxi == 400
+    assert body["rules"] == {
+        "negative trip distance": 1,
+        "negative fare with no reversal code": 0,
+        "reversal": 8,
+        "ride under 1 minute": 4,
+        "speed over 80 mph": 4,
+    }
+    assert body["cleanRows"] == 400 - 1 - 8 - 4
+    assert db.items[("CUBE#taxi_cube", "VERSION#000001")]["status"]["S"] == "built"
+    cube = spark.table("local.ceap.ds_taxi_cube__cube")
+    base = cube.where("grain = 'base'").agg(sf.sum("rows")).first()
+    assert base is not None and base[0] == 400
+    months = cube.where("grain = 'month'").orderBy("month").collect()
+    assert [m["month"] for m in months] == ["2014-06", "2014-07", "2014-08", "2014-09"]
+    assert sum(m["rows"] for m in months) == 400
+    assert all(m["card"] + m["cash"] + m["rules"]["reversal"] == m["rows"] for m in months)
+    aug = next(m for m in months if m["month"] == "2014-08")
+    assert aug["empties"]["surcharge"] == aug["rows"]
+    assert all(m["above_zero"]["surcharge"] == 0 for m in months)
+    centroids = [(x["m"], x["w"]) for x in aug["digests"]["_duration"]]
+    assert quantile(centroids, 0.5) == pytest.approx(600)
+    by = cube.where(
+        "grain = 'by_value' AND kind = 'vendor' AND band = '2' AND month = '2014-06'"
+    ).first()
+    assert by is not None and by["empties"]["flag"] == by["rows"]
+    days = cube.where("grain = 'place_band'").select("extra").distinct().collect()
+    assert {r[0] for r in days} == {"day"}
+
+
+def test_a_cube_whose_totals_differ_from_the_version_writes_nothing(
+    spark: SparkSession, taxi: int
+) -> None:
+    db = FakeDb()
+    plan = taxi_plan(taxi + 5) | {"dataset": "taxi_cube"}
+    with pytest.raises(CountsDoNotMatchError, match="counts do not match"):
+        run(["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], db, spark)
+    item = db.items[("CUBE#taxi_cube", "VERSION#000001")]
+    assert item["status"]["S"] == "failed"
+    assert "the cube holds 400 rows, the version 405" in json.loads(item["body"]["S"])["reason"]
+
+
+def test_a_snapshot_cube_finds_a_column_not_set_while_tenure_is_zero(spark: SparkSession) -> None:
+    rows = []
+    for i in range(200):
+        tenure = 0 if i < 11 else 1 + i % 60
+        total = None if tenure == 0 else 20.0 * tenure
+        rows.append(
+            (
+                f"c{i}",
+                ["Month-to-month", "One year", "Two year"][i % 3],
+                tenure,
+                50.0 + i % 30,
+                total,
+                i % 4 == 0,
+            )
+        )
+    df = spark.createDataFrame(
+        rows, ["customer_id", "contract", "tenure", "monthly_charges", "total_charges", "churn"]
+    )
+    df.withColumn("_dataset_version", sf.lit(1)).writeTo("local.ceap.ds_telco_cube").using(
+        "iceberg"
+    ).createOrReplace()
+    plan = {
+        "dataset": "telco_cube",
+        "version": 1,
+        "rows": 200,
+        "shape": "snapshot",
+        "tenure": "tenure",
+        "outcome": "churn",
+        "outcomeValue": "true",
+        "measures": ["monthly_charges"],
+        "empty": ["total_charges"],
+        "segments": ["contract"],
+        "byValue": ["contract"],
+        "when": ["contract", "tenure"],
+    }
+    db = FakeDb()
+    body = run(["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], db, spark)
+    assert body["rows"] == 200
+    cube = spark.table("local.ceap.ds_telco_cube__cube")
+    when = {(r["kind"], r["band"]): r for r in cube.where("grain = 'when'").collect()}
+    assert when[("tenure", "0")]["empties"]["total_charges"] == 11 == when[("tenure", "0")]["rows"]
+    seg = (
+        cube.where("grain = 'segment' AND kind = 'contract'")
+        .groupBy("band")
+        .agg(sf.sum("outcome"))
+        .collect()
+    )
+    assert sum(r[1] for r in seg) == 50
+    tenure = cube.where("grain = 'base'").collect()
+    at_risk = sum(r["outcome_sums"]["monthly_charges"] for r in tenure)
+    assert at_risk == sum(50.0 + i % 30 for i in range(200) if i % 4 == 0)
+    assert "customer_id" not in {r["kind"] for r in cube.collect()}
+
+
+def test_a_log_cube_says_its_runs_repeat(spark: SparkSession) -> None:
+    rows = []
+    for run_id in (1, 2, 3):
+        start = datetime(2008, 11, 9) + timedelta(days=10 * (run_id - 1))
+        for i in range(60):
+            rows.append(
+                (
+                    start + timedelta(hours=i % 20),
+                    "dfs",
+                    "INFO" if i % 5 else "WARN",
+                    f"E{i % 4}",
+                    run_id,
+                )
+            )
+    df = spark.createDataFrame(rows, ["event_time", "source", "level", "template_id", "_run"])
+    df.withColumn("_dataset_version", sf.lit(1)).writeTo("local.ceap.ds_logs_cube").using(
+        "iceberg"
+    ).createOrReplace()
+    plan = {
+        "dataset": "logs_cube",
+        "version": 1,
+        "rows": 180,
+        "shape": "log",
+        "time": "event_time",
+        "level": "level",
+        "source": "source",
+        "template": "template_id",
+        "partition": "_run",
+    }
+    db = FakeDb()
+    body = run(["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], db, spark)
+    assert body["repeats"] == {"copies": 3, "days": 0.8, "parts": ["1", "2", "3"]}
+    again = run(["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], db, spark)
+    assert again["rows"] == 180 and again["parts"] == []
+
+
+def test_a_transaction_cube_with_an_hour_index_has_no_calendar(spark: SparkSession) -> None:
+    rows = [
+        (i % 30, "TRANSFER" if i % 2 else "PAYMENT", float(i * 37 % 5000), i % 9 == 0)
+        for i in range(90)
+    ]
+    df = spark.createDataFrame(rows, ["step", "type", "amount", "is_fraud"])
+    df.withColumn("_dataset_version", sf.lit(1)).writeTo("local.ceap.ds_pay_cube").using(
+        "iceberg"
+    ).createOrReplace()
+    plan = {
+        "dataset": "pay_cube",
+        "version": 1,
+        "rows": 90,
+        "shape": "transaction",
+        "time": "step",
+        "timeKind": "index",
+        "type": "type",
+        "amount": "amount",
+        "outcome": "is_fraud",
+        "outcomeValue": "true",
+        "measures": ["amount"],
+    }
+    run(["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], FakeDb(), spark)
+    cube = spark.table("local.ceap.ds_pay_cube__cube")
+    assert {r["month"] for r in cube.collect()} == {""}
+    assert {r["day"] for r in cube.where("grain = 'day'").collect()} == {"0", "1"}
+    bands = {r["band"] for r in cube.where("grain = 'band'").collect()}
+    assert "0" in bands and "1000.00 to 10000.00" in bands
+
+
+def test_a_plan_refuses_unsafe_names() -> None:
+    base = {"dataset": "x_cube", "version": 1, "rows": 1, "shape": "trip"}
+    with pytest.raises(ValueError, match="not a column name"):
+        read_plan(base | {"place": "a; DROP"})
+    with pytest.raises(ValueError, match="not a cube shape"):
+        read_plan(base | {"shape": "graph"})
+    with pytest.raises(ValueError, match="not a rule"):
+        read_plan(
+            base
+            | {"rules": [{"name": "x", "kind": "error", "column": "a", "op": "!=", "value": 1}]}
+        )
+    with pytest.raises(ValueError, match="not a code"):
+        read_plan(base | {"outcomeValue": "'; --"})
+    with pytest.raises(ValueError, match="calendar or index"):
+        read_plan(base | {"timeKind": "week"})
+
+
+def test_digests_merge_to_the_same_median() -> None:
+    a = from_quantiles([float(v) for v in range(11)], 100)
+    b = from_quantiles([float(v) + 10 for v in range(11)], 100)
+    assert len(a) == len(GRID) - 1 and sum(w for _, w in a) == pytest.approx(100)
+    merged = merge([*a, *b])
+    assert quantile(merged, 0.5) == pytest.approx(10, abs=0.5)
+    assert sum(w for _, w in merged) == pytest.approx(200)
+    assert quantile([], 0.5) is None and merge([]) == [] and from_quantiles(None, 3) == []

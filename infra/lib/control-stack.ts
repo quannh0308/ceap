@@ -28,7 +28,7 @@ import { copierName, copierRoleArn, importMachineArn } from './import-workflow';
 import { GateFunction } from './gate-state';
 import { HeavyQuery } from './heavy-query';
 import { UploadProof } from './upload-proof';
-import { brainJobName, busName, checksJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
+import { brainJobName, busName, checksJobName, cubeJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { grantLogRuns, logrunMachineArn } from './logs-workflow';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
@@ -152,6 +152,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/reports/{id}', apigw.HttpMethod.DELETE],
   ['/audit', apigw.HttpMethod.GET],
   ['/datasets/{id}/home', apigw.HttpMethod.GET],
+  ['/datasets/{id}/story', apigw.HttpMethod.GET],
+  ['/datasets/{id}/cube', apigw.HttpMethod.POST],
   ['/datasets/{id}/products', apigw.HttpMethod.GET],
   ['/datasets/{id}/customers', apigw.HttpMethod.GET],
   ['/datasets/{id}/actions', apigw.HttpMethod.GET],
@@ -398,8 +400,7 @@ export class ControlStack extends Stack {
     const { config } = props;
     return {
       CEAP_STAGE: config.stage,
-      CEAP_TABLE_NAME: this.table.tableName,
-      CEAP_BUS_NAME: this.bus.eventBusName,
+      CEAP_TABLE_NAME: this.table.tableName, CEAP_BUS_NAME: this.bus.eventBusName,
       CEAP_VERSION: props.version,
       CEAP_LANDING_BUCKET: props.landing.bucketName,
       CEAP_ATHENA_WORKGROUP: props.workgroup,
@@ -428,7 +429,8 @@ export class ControlStack extends Stack {
       CEAP_OPEN_BUCKETS: JSON.stringify(config.openBuckets),
       CEAP_SOURCE_ACCOUNTS: config.sourceAccounts.join(','),
       CEAP_ANOMALY_JOB: anomalyJobName(config),
-      CEAP_ROLLUP_JOB: rollupJobName(config),
+      CEAP_ROLLUP_JOB: rollupJobName(config), CEAP_CUBE_JOB: cubeJobName(config),
+      CEAP_CUBE_SIZING: JSON.stringify({ maxWorkers: config.glue.maxWorkers, rowsPerWorkerSecond: config.glue.tableRowsPerWorkerSecond, targetHours: config.glue.targetHours }),
       CEAP_STATUS_JOB: statusJobName(config),
       CEAP_BRAIN_JOB: brainJobName(config), CEAP_MONITOR_JOB: monitorJobName(config),
       CEAP_BRAINLEARN_STATE_MACHINE: brainLearnArn(config), CEAP_OUTCOMESCORE_STATE_MACHINE: outcomeScoreArn(config), CEAP_SLOTRUN_STATE_MACHINE: slotRunArn(config),

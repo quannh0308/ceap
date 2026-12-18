@@ -205,6 +205,11 @@ const (
 	MinRateHits   = 10
 )
 
+// NotCollected is a column filled in at most 1 in 100,000 rows: the source does not collect it, so it is not mined.
+func NotCollected(c dataset.ColumnProfile) bool {
+	return c.RowCount > 0 && float64(c.RowCount-c.NullCount) <= 1e-5*float64(c.RowCount)
+}
+
 func isCategory(t Table, c dataset.ColumnProfile) bool {
 	return c.DistinctCount >= 2 && c.DistinctCount <= 30 && !isKey(t, c.Name) && !c.Masked && !IsScore(c) && !strings.HasSuffix(c.Name, "_id")
 }
@@ -217,7 +222,7 @@ func RateProbes(g Group) []Probe {
 			s := &t.Columns[is]
 			for ic := range t.Columns {
 				c := &t.Columns[ic]
-				if IsScore(*s) && isCategory(t, *c) && n < MaxRateProbes {
+				if IsScore(*s) && !NotCollected(*s) && isCategory(t, *c) && n < MaxRateProbes {
 					out, n = append(out, rateProbe(t, s.Name, c.Name)), n+1
 				}
 			}
@@ -229,7 +234,8 @@ func RateProbes(g Group) []Probe {
 func rateProbe(t Table, score, cat string) Probe {
 	sql := fmt.Sprintf(`SELECT CAST(%s AS varchar), count(*), avg(try_cast(%s AS double)), avg(avg(try_cast(%s AS double))) OVER () FROM %s a GROUP BY 1 HAVING count(*) >= %d ORDER BY 3 DESC`,
 		Quote(cat), Quote(score), Quote(score), Pin(t), MinSupport)
-	sql = strings.Replace(sql, "avg(avg(try_cast("+Quote(score)+" AS double))) OVER ()", "sum(sum(try_cast("+Quote(score)+" AS double))) OVER () / sum(count(*)) OVER ()", 1)
+	sql = strings.Replace(sql, "avg(avg(try_cast("+Quote(score)+" AS double))) OVER ()",
+		"sum(sum(try_cast("+Quote(score)+" AS double))) OVER () / sum(count(try_cast("+Quote(score)+" AS double))) OVER ()", 1)
 	return Probe{SQL: sql, Facts: func(rows [][]string) []Fact { return rateFacts(t, score, cat, sql, rows) }}
 }
 

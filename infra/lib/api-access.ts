@@ -8,7 +8,7 @@ import { anomalyJobName } from './anomaly-job';
 import { checksMachineArn } from './checks-workflow';
 import { copierName, importMachineArn } from './import-workflow';
 import { logrunMachineArn } from './logs-workflow';
-import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, checksJobName, monitorJobName, rollupJobName, scoreJobName, statusJobName } from './ingest-jobs';
+import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, checksJobName, cubeJobName, monitorJobName, rollupJobName, scoreJobName, statusJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
 export interface ApiAccessProps {
@@ -100,7 +100,7 @@ export function buildConnectStatements(props: RunAccessProps): iam.PolicyStateme
     new iam.PolicyStatement({ actions: ['glue:GetJob', 'glue:GetJobRun'], resources: [arn('glue', `job/ceap-${props.config.stage}-*`)] }),
     new iam.PolicyStatement({
       actions: ['glue:StartJobRun'],
-      resources: [checksJobName, anomalyJobName, rollupJobName, statusJobName, brainJobName, monitorJobName, scoreJobName].map((name) => arn('glue', `job/${name(props.config)}`)),
+      resources: [checksJobName, anomalyJobName, rollupJobName, statusJobName, brainJobName, monitorJobName, scoreJobName, cubeJobName].map((name) => arn('glue', `job/${name(props.config)}`)),
     }),
     ...buildSmokeStatements(props),
   ];

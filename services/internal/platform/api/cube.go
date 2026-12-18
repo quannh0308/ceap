@@ -1,0 +1,274 @@
+package api
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"log/slog"
+	"slices"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
+)
+
+const storyPrefix = "STORY#"
+
+// CubeStarter starts the cube job on one plan with its workers and timeout.
+type CubeStarter interface {
+	StartCube(ctx context.Context, job string, plan cube.Plan, workers, minutes int) error
+}
+
+// CubePlanEvent is what the ingest workflow sends to plan the cube of a version.
+type CubePlanEvent struct {
+	ID      string `json:"id"`
+	Version int    `json:"version"`
+}
+
+// CubePlanResult is the plan, or why the version has no cube.
+type CubePlanResult struct {
+	Plan *cube.Plan `json:"plan,omitempty"`
+	Skip string     `json:"skip,omitempty"`
+}
+
+// CubePlanner answers the ingest workflow's cube plan request.
+type CubePlanner interface {
+	PlanCube(ctx context.Context, e CubePlanEvent) (CubePlanResult, error)
+}
+
+type cubePlanEvent struct {
+	CubePlan *CubePlanEvent `json:"cubePlan"`
+}
+
+// routeCubePlan answers a cube plan request with its result; handled is false for any other event.
+func routeCubePlan(ctx context.Context, raw json.RawMessage, runs ScheduledRunner) (result any, handled bool, err error) {
+	var e cubePlanEvent
+	planner, ok := runs.(CubePlanner)
+	if !ok || json.Unmarshal(raw, &e) != nil || e.CubePlan == nil {
+		return nil, false, nil
+	}
+	out, err := planner.PlanCube(ctx, *e.CubePlan)
+	return out, true, err
+}
+
+const noShape = "the columns fit no trip, customer, transaction or log shape, so CEAP tells no story for this table"
+
+func (s *Server) cubeSources() business.Sources {
+	return business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles}
+}
+
+func (s *Server) PlanCube(ctx context.Context, e CubePlanEvent) (CubePlanResult, error) {
+	if err := dataset.ValidateDatasetID(e.ID); err != nil {
+		return CubePlanResult{}, err
+	}
+	t, err := business.LoadVersion(ctx, s.cubeSources(), e.ID, e.Version)
+	if err != nil {
+		return CubePlanResult{}, err
+	}
+	p, ok := cube.BuildPlan(t)
+	if !ok {
+		return CubePlanResult{Skip: noShape}, nil
+	}
+	return CubePlanResult{Plan: &p}, nil
+}
+
+// storyMember is the family member whose cube tells the story: the largest with a shape.
+func (s *Server) storyMember(ctx context.Context, f home.Family) (cube.Plan, bool, error) {
+	members := slices.Clone(f.Members)
+	slices.SortStableFunc(members, func(a, b home.Member) int { return cmp.Compare(b.Rows, a.Rows) })
+	for _, m := range members {
+		t, err := business.LoadVersion(ctx, s.cubeSources(), m.Dataset, m.Version)
+		if errors.Is(err, business.ErrNoReadyVersion) {
+			continue
+		}
+		if err != nil {
+			return cube.Plan{}, false, err
+		}
+		if p, ok := cube.BuildPlan(t); ok {
+			return p, true, nil
+		}
+	}
+	return cube.Plan{}, false, nil
+}
+
+func (s *Server) PostDatasetCube(ctx context.Context, req gen.PostDatasetCubeRequestObject) (gen.PostDatasetCubeResponseObject, error) {
+	f, _, err := s.loadFamily(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	p, ok, err := s.storyMember(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return gen.PostDatasetCube409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: "no_shape", Message: noShape}}, nil
+	}
+	if s.deps.Home.Cubes == nil || s.deps.Home.CubeJob == "" || s.deps.Home.Blobs == nil {
+		return gen.PostDatasetCube409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: "no_cube_job", Message: "this stage has no cube job"}}, nil
+	}
+	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+	if err != nil {
+		return nil, err
+	}
+	if found && st.Running(s.deps.Now()) {
+		return gen.PostDatasetCube409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: "cube_building", Message: "the cube of this version is being built"}}, nil
+	}
+	workers, minutes := s.deps.Home.CubeSizing.Size(p.Rows)
+	if err := cube.MarkBuilding(ctx, s.deps.Home.Blobs, p.Dataset, p.Version, s.deps.Now()); err != nil {
+		return nil, err
+	}
+	if err := s.deps.Home.Cubes.StartCube(ctx, s.deps.Home.CubeJob, p, workers, minutes); err != nil {
+		return nil, err
+	}
+	return gen.PostDatasetCube202JSONResponse{Dataset: p.Dataset, Version: p.Version, Status: cube.StatusBuilding, Workers: &workers, Minutes: &minutes}, nil
+}
+
+func storyKey(id string, version int) (pk, sk string) {
+	return storyPrefix + id, fmt.Sprintf("VERSION#%06d", version)
+}
+
+// readStory reads the story the cube of this version told, built from the cube state it names; ok is false when
+// the cube was built again since.
+func (s *Server) readStory(ctx context.Context, p cube.Plan, st cube.State) (cube.Story, bool, error) {
+	pk, sk := storyKey(p.Dataset, p.Version)
+	body, ok, err := s.deps.Home.Blobs.GetBlob(ctx, pk, sk)
+	if err != nil || !ok {
+		return cube.Story{}, false, err
+	}
+	var out cube.Story
+	if err := json.Unmarshal(body, &out); err != nil {
+		return cube.Story{}, false, fmt.Errorf("decode the story of %s: %w", p.Dataset, err)
+	}
+	return out, out.CubeAt == st.At, nil
+}
+
+// tellStory reads the story of a built cube, telling it again when the cube changed, and keeps it.
+func (s *Server) tellStory(ctx context.Context, f home.Family, p cube.Plan, st cube.State) (cube.Story, error) {
+	if old, ok, err := s.readStory(ctx, p, st); err != nil || ok {
+		return old, err
+	}
+	story, err := cube.Tell(ctx, s.deps.Readouts.Queries, p, st)
+	if err != nil {
+		return cube.Story{}, err
+	}
+	cube.AddExamples(ctx, s.deps.Readouts.Queries, p, visibleColumns(f, p.Dataset), story.Rules)
+	body, err := json.Marshal(story)
+	if err != nil {
+		return cube.Story{}, fmt.Errorf("encode the story of %s: %w", p.Dataset, err)
+	}
+	pk, sk := storyKey(p.Dataset, p.Version)
+	if err := s.deps.Home.Blobs.PutBlob(ctx, pk, sk, body, s.deps.Now()); err != nil {
+		slog.WarnContext(ctx, "keep the story failed", "dataset", p.Dataset, "error", err)
+	}
+	return story, nil
+}
+
+// visibleColumns are the columns of a member its readers may see in an example row: no masked or personal column.
+func visibleColumns(f home.Family, id string) []string {
+	t := f.Table(id)
+	var out []string
+	for i := range t.Columns {
+		c := t.Columns[i]
+		personal := t.Notes != nil && (slices.Contains(t.Notes.PII, c.Name) || t.Notes.Personal[c.Name] != "")
+		if !c.Masked && !personal && len(out) < 12 {
+			out = append(out, c.Name)
+		}
+	}
+	return out
+}
+
+// familyStory is the story of the family: from its story member's cube when built, else the cube state and why.
+func (s *Server) familyStory(ctx context.Context, f home.Family) (gen.FamilyStory, *cube.Story, error) {
+	out := gen.FamilyStory{Id: f.ID, Status: "none", Statements: []gen.StoryStatement{}, Rules: []gen.CleanRule{}, Starts: []gen.FieldStart{}}
+	p, ok, err := s.storyMember(ctx, f)
+	if err != nil || !ok {
+		reason := noShape
+		out.Reason = &reason
+		return out, nil, err
+	}
+	out.Dataset, out.Version, out.Shape = &p.Dataset, &p.Version, &p.Shape
+	line := cube.ShapeLine(p)
+	out.ShapeLine = &line
+	if s.deps.Home.Blobs == nil {
+		return out, nil, nil
+	}
+	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+	if err != nil || !found {
+		reason := "the cube step has not run on this version"
+		out.Reason = &reason
+		return out, nil, err
+	}
+	out.Status = st.Status
+	if st.Status != cube.StatusBuilt {
+		reason := st.Reason
+		if reason == "" && st.Status == cube.StatusBuilding {
+			reason = "the cube is being built"
+		}
+		out.Reason = &reason
+		return out, nil, nil
+	}
+	story, err := s.tellStory(ctx, f, p, st)
+	if err != nil {
+		return out, nil, err
+	}
+	return convertStory(out, story), &story, nil
+}
+
+func (s *Server) GetFamilyStory(ctx context.Context, req gen.GetFamilyStoryRequestObject) (gen.GetFamilyStoryResponseObject, error) {
+	f, _, err := s.loadFamily(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	out, _, err := s.familyStory(ctx, f)
+	if err != nil {
+		return nil, fmt.Errorf("story of %s: %w: %w", f.ID, dataset.ErrQueryFailed, err)
+	}
+	return gen.GetFamilyStory200JSONResponse(out), nil
+}
+
+func convertStory(out gen.FamilyStory, st cube.Story) gen.FamilyStory {
+	out.Rows, out.CleanRows, out.BuiltAt = &st.Rows, &st.CleanRows, &st.CubeAt
+	out.CleanDrop, out.Repeats = optional(st.CleanDrop), optional(st.Repeats)
+	if len(st.CleanByYear) > 0 {
+		pts := convertPoints(st.CleanByYear)
+		out.CleanByYear = &pts
+	}
+	for i := range st.Statements {
+		s := &st.Statements[i]
+		gs := gen.StoryStatement{Id: s.ID, Text: s.Text, Value: s.Value, Unit: s.Unit, Denominator: s.Denominator, Sql: s.SQL, Cells: s.Cells}
+		if s.Chart != "" {
+			gs.Chart = &struct {
+				Kind   string           `json:"kind"`
+				Points []gen.StoryPoint `json:"points"`
+			}{s.Chart, convertPoints(s.Points)}
+		}
+		out.Statements = append(out.Statements, gs)
+	}
+	for i := range st.Rules {
+		r := &st.Rules[i]
+		gr := gen.CleanRule{Name: r.Name, Kind: r.Kind, Sql: r.SQL, Count: r.Count, Share: r.Share, ExamplesNote: optional(r.ExamplesNote)}
+		if len(r.Months) > 0 {
+			gr.Months = &r.Months
+		}
+		if len(r.Examples) > 0 {
+			gr.Examples = &r.Examples
+		}
+		out.Rules = append(out.Rules, gr)
+	}
+	for _, x := range st.Starts {
+		out.Starts = append(out.Starts, gen.FieldStart{Dataset: x.Dataset, Column: x.Column, Kind: x.Kind, Text: x.Text, Month: optional(x.Month), Value: optional(x.Value), Rows: x.Rows})
+	}
+	return out
+}
+
+func convertPoints(points []cube.Point) []gen.StoryPoint {
+	out := make([]gen.StoryPoint, 0, len(points))
+	for _, p := range points {
+		out = append(out, gen.StoryPoint{Label: p.Label, Value: p.Value})
+	}
+	return out
+}

@@ -1,0 +1,215 @@
+{
+ "dataset": "fin_account",
+ "version": 2,
+ "rows": 4500,
+ "key": [
+  "fk_district_district_id"
+ ],
+ "time": "date",
+ "pii": [
+  "district_id"
+ ],
+ "columns": [
+  {
+   "name": "pk",
+   "type": "bigint",
+   "rowCount": 4500,
+   "nullCount": 0,
+   "nonNullCount": 4500,
+   "distinctCount": 4475,
+   "min": "0",
+   "max": "4499",
+   "mean": 2249.5,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 1,
+     "value": "0"
+    },
+    {
+     "count": 1,
+     "value": "1"
+    },
+    {
+     "count": 1,
+     "value": "10"
+    },
+    {
+     "count": 1,
+     "value": "100"
+    },
+    {
+     "count": 1,
+     "value": "1000"
+    },
+    {
+     "count": 1,
+     "value": "1001"
+    },
+    {
+     "count": 1,
+     "value": "1002"
+    },
+    {
+     "count": 1,
+     "value": "1003"
+    },
+    {
+     "count": 1,
+     "value": "1004"
+    },
+    {
+     "count": 1,
+     "value": "1005"
+    }
+   ]
+  },
+  {
+   "name": "district_id",
+   "type": "int",
+   "rowCount": 4500,
+   "nullCount": 0,
+   "nonNullCount": 4500,
+   "distinctCount": 77,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  },
+  {
+   "name": "frequency",
+   "type": "string",
+   "rowCount": 4500,
+   "nullCount": 0,
+   "nonNullCount": 4500,
+   "distinctCount": 3,
+   "min": "POPLATEK MESICNE",
+   "max": "POPLATEK TYDNE",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 4167,
+     "value": "POPLATEK MESICNE"
+    },
+    {
+     "count": 240,
+     "value": "POPLATEK TYDNE"
+    },
+    {
+     "count": 93,
+     "value": "POPLATEK PO OBRATU"
+    }
+   ]
+  },
+  {
+   "name": "date",
+   "type": "timestamp_ntz",
+   "rowCount": 4500,
+   "nullCount": 0,
+   "nonNullCount": 4500,
+   "distinctCount": 1520,
+   "min": "1993-01-01 00:00:00",
+   "max": "1997-12-29 00:00:00",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 13,
+     "value": "1993-02-08 00:00:00"
+    },
+    {
+     "count": 12,
+     "value": "1993-10-08 00:00:00"
+    },
+    {
+     "count": 11,
+     "value": "1996-06-25 00:00:00"
+    },
+    {
+     "count": 11,
+     "value": "1996-11-24 00:00:00"
+    },
+    {
+     "count": 10,
+     "value": "1993-02-27 00:00:00"
+    },
+    {
+     "count": 10,
+     "value": "1993-06-08 00:00:00"
+    },
+    {
+     "count": 10,
+     "value": "1996-07-08 00:00:00"
+    },
+    {
+     "count": 10,
+     "value": "1997-08-08 00:00:00"
+    },
+    {
+     "count": 9,
+     "value": "1993-01-08 00:00:00"
+    },
+    {
+     "count": 9,
+     "value": "1993-03-08 00:00:00"
+    }
+   ]
+  },
+  {
+   "name": "fk_district_district_id",
+   "type": "bigint",
+   "rowCount": 4500,
+   "nullCount": 0,
+   "nonNullCount": 4500,
+   "distinctCount": 77,
+   "min": "0",
+   "max": "76",
+   "mean": 36.31044444444444,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 554,
+     "value": "0"
+    },
+    {
+     "count": 152,
+     "value": "69"
+    },
+    {
+     "count": 135,
+     "value": "73"
+    },
+    {
+     "count": 128,
+     "value": "53"
+    },
+    {
+     "count": 92,
+     "value": "63"
+    },
+    {
+     "count": 88,
+     "value": "71"
+    },
+    {
+     "count": 83,
+     "value": "67"
+    },
+    {
+     "count": 65,
+     "value": "4"
+    },
+    {
+     "count": 59,
+     "value": "45"
+    },
+    {
+     "count": 57,
+     "value": "35"
+    }
+   ]
+  }
+ ]
+}

@@ -19,6 +19,7 @@ export function OwnerLine({ kind, id, label }: { kind: Kind; id: string; label?:
   const owner = useObjectOwner(kind, id);
   if (!owner.data) return null;
   const o = owner.data;
+  if (o.found === false) return <p className="owner-line muted">No owner set.</p>;
   return (
     <p className="owner-line muted">
       {label ? `${label} is owned by ` : 'Owned by '}<strong>{ownerPath(o)}</strong>.{describeSteward(kind, o)}

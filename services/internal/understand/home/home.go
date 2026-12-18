@@ -40,6 +40,7 @@ type Home struct {
 	Issues       []Issue
 	Actions      []Action
 	StandsOut    []business.Fact
+	Outliers     []business.Fact
 	Answers      []packs.Answer
 	Pages        Pages
 	Numbers      Numbers
@@ -56,7 +57,8 @@ func BuildHome(x Facts) Home {
 		h.Contains = append(h.Contains, Content{Label: t.Dataset + ", " + Plural(t.Noun), Dataset: t.Dataset, Rows: t.Rows, Noun: t.Noun})
 	}
 	h.Notes = buildNotes(x)
-	h.StandsOut, h.Answers, h.Pages = pickStandsOut(x.Questions), x.Answers, FindPages(f)
+	h.StandsOut, h.Outliers = pickStandsOut(x.Questions)
+	h.Answers, h.Pages = x.Answers, FindPages(f)
 	all := SuggestActions(x)
 	h.Actions = all[:min(TopActions, len(all))]
 	return h

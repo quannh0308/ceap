@@ -1,0 +1,478 @@
+{
+ "dataset": "paysim_full",
+ "version": 4,
+ "rows": 306921,
+ "key": [
+  "step",
+  "name_orig"
+ ],
+ "time": "step",
+ "pii": [
+  "name_orig",
+  "name_dest"
+ ],
+ "columns": [
+  {
+   "name": "step",
+   "type": "bigint",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 246,
+   "min": "500",
+   "max": "743",
+   "mean": 594.0203374809804,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 18631,
+     "value": "522"
+    },
+    {
+     "count": 9358,
+     "value": "544"
+    },
+    {
+     "count": 9319,
+     "value": "596"
+    },
+    {
+     "count": 8733,
+     "value": "514"
+    },
+    {
+     "count": 8040,
+     "value": "687"
+    },
+    {
+     "count": 8023,
+     "value": "525"
+    },
+    {
+     "count": 7885,
+     "value": "688"
+    },
+    {
+     "count": 7771,
+     "value": "546"
+    },
+    {
+     "count": 6898,
+     "value": "692"
+    },
+    {
+     "count": 6584,
+     "value": "590"
+    }
+   ]
+  },
+  {
+   "name": "type",
+   "type": "string",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 5,
+   "min": "CASH_IN",
+   "max": "TRANSFER",
+   "mean": null,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 107354,
+     "value": "PAYMENT"
+    },
+    {
+     "count": 98399,
+     "value": "CASH_OUT"
+    },
+    {
+     "count": 69863,
+     "value": "CASH_IN"
+    },
+    {
+     "count": 28831,
+     "value": "TRANSFER"
+    },
+    {
+     "count": 2474,
+     "value": "DEBIT"
+    }
+   ]
+  },
+  {
+   "name": "amount",
+   "type": "double",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 305030,
+   "min": "0.0",
+   "max": "1.541593831E7",
+   "mean": 169875.16720068388,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 142,
+     "value": "1.0E7"
+    },
+    {
+     "count": 10,
+     "value": "0.0"
+    },
+    {
+     "count": 4,
+     "value": "2690.37"
+    },
+    {
+     "count": 3,
+     "value": "105903.18"
+    },
+    {
+     "count": 3,
+     "value": "10675.01"
+    },
+    {
+     "count": 3,
+     "value": "10767.27"
+    },
+    {
+     "count": 3,
+     "value": "10902.92"
+    },
+    {
+     "count": 3,
+     "value": "12079.83"
+    },
+    {
+     "count": 3,
+     "value": "12520.67"
+    },
+    {
+     "count": 3,
+     "value": "12562.73"
+    }
+   ]
+  },
+  {
+   "name": "name_orig",
+   "type": "string",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 305384,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  },
+  {
+   "name": "oldbalance_org",
+   "type": "double",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 143137,
+   "min": "0.0",
+   "max": "5.731625505E7",
+   "mean": 662946.3127624366,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 86866,
+     "value": "0.0"
+    },
+    {
+     "count": 66,
+     "value": "184.0"
+    },
+    {
+     "count": 63,
+     "value": "133.0"
+    },
+    {
+     "count": 60,
+     "value": "1.0E7"
+    },
+    {
+     "count": 60,
+     "value": "170.0"
+    },
+    {
+     "count": 59,
+     "value": "190.0"
+    },
+    {
+     "count": 58,
+     "value": "164.0"
+    },
+    {
+     "count": 58,
+     "value": "194.0"
+    },
+    {
+     "count": 57,
+     "value": "154.0"
+    },
+    {
+     "count": 56,
+     "value": "150.0"
+    }
+   ]
+  },
+  {
+   "name": "newbalance_orig",
+   "type": "double",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 139525,
+   "min": "0.0",
+   "max": "4.731625505E7",
+   "mean": 674349.380524562,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 166343,
+     "value": "0.0"
+    },
+    {
+     "count": 3,
+     "value": "1.039904508E7"
+    },
+    {
+     "count": 3,
+     "value": "1.731625505E7"
+    },
+    {
+     "count": 2,
+     "value": "10011.79"
+    },
+    {
+     "count": 2,
+     "value": "10211.86"
+    },
+    {
+     "count": 2,
+     "value": "10230.52"
+    },
+    {
+     "count": 2,
+     "value": "10453.75"
+    },
+    {
+     "count": 2,
+     "value": "10476.29"
+    },
+    {
+     "count": 2,
+     "value": "10562.53"
+    },
+    {
+     "count": 2,
+     "value": "10627.27"
+    }
+   ]
+  },
+  {
+   "name": "name_dest",
+   "type": "string",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 271837,
+   "min": null,
+   "max": null,
+   "mean": null,
+   "masked": true,
+   "topValues": null
+  },
+  {
+   "name": "oldbalance_dest",
+   "type": "double",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 167963,
+   "min": "0.0",
+   "max": "3.2819446492E8",
+   "mean": 1171735.8063055093,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 138238,
+     "value": "0.0"
+    },
+    {
+     "count": 13,
+     "value": "1.0E7"
+    },
+    {
+     "count": 2,
+     "value": "102838.76"
+    },
+    {
+     "count": 2,
+     "value": "109540.91"
+    },
+    {
+     "count": 2,
+     "value": "111438.2"
+    },
+    {
+     "count": 2,
+     "value": "1175041.12"
+    },
+    {
+     "count": 2,
+     "value": "11968.73"
+    },
+    {
+     "count": 2,
+     "value": "130618.34"
+    },
+    {
+     "count": 2,
+     "value": "1328472.86"
+    },
+    {
+     "count": 2,
+     "value": "134579.22"
+    }
+   ]
+  },
+  {
+   "name": "newbalance_dest",
+   "type": "double",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 185055,
+   "min": "0.0",
+   "max": "3.2843169823E8",
+   "mean": 1262098.4586195906,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 122553,
+     "value": "0.0"
+    },
+    {
+     "count": 24,
+     "value": "1.0E7"
+    },
+    {
+     "count": 3,
+     "value": "1.017855352E7"
+    },
+    {
+     "count": 3,
+     "value": "1338832.49"
+    },
+    {
+     "count": 3,
+     "value": "2.235650766E7"
+    },
+    {
+     "count": 3,
+     "value": "5731971.88"
+    },
+    {
+     "count": 3,
+     "value": "85937.9"
+    },
+    {
+     "count": 2,
+     "value": "1.019148362E7"
+    },
+    {
+     "count": 2,
+     "value": "1.027156568E7"
+    },
+    {
+     "count": 2,
+     "value": "1.034520374E7"
+    }
+   ]
+  },
+  {
+   "name": "is_fraud",
+   "type": "bigint",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 2,
+   "min": "0",
+   "max": "1",
+   "mean": 0.008653692644035435,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 304265,
+     "value": "0"
+    },
+    {
+     "count": 2656,
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "name": "is_flagged_fraud",
+   "type": "bigint",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 2,
+   "min": "0",
+   "max": "1",
+   "mean": 3.25816741115792e-05,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 306911,
+     "value": "0"
+    },
+    {
+     "count": 10,
+     "value": "1"
+    }
+   ]
+  },
+  {
+   "name": "bank_id",
+   "type": "bigint",
+   "rowCount": 306921,
+   "nullCount": 0,
+   "nonNullCount": 306921,
+   "distinctCount": 5,
+   "min": "0",
+   "max": "4",
+   "mean": 1.8340843409216052,
+   "masked": false,
+   "topValues": [
+    {
+     "count": 73393,
+     "value": "0"
+    },
+    {
+     "count": 64417,
+     "value": "1"
+    },
+    {
+     "count": 61276,
+     "value": "2"
+    },
+    {
+     "count": 55390,
+     "value": "3"
+    },
+    {
+     "count": 52445,
+     "value": "4"
+    }
+   ]
+  }
+ ]
+}

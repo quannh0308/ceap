@@ -143,12 +143,12 @@ func TestObjectOwnerNamesTheUnitPathAndTheSteward(t *testing.T) {
 		t.Fatal(err)
 	}
 	o := got.(gen.GetObjectOwner200JSONResponse)
-	if o.UnitName != "Customer care" || len(*o.UnitPath) != 3 || (*o.UnitPath)[1] != "Retail" || *o.Steward != "mai" {
+	if o.UnitName != "Customer care" || len(*o.UnitPath) != 3 || (*o.UnitPath)[1] != "Retail" || *o.Steward != "mai" || !*o.Found {
 		t.Fatalf("owner %+v", o)
 	}
 	none, err := f.srv.GetObjectOwner(f.as("linh"), gen.GetObjectOwnerRequestObject{Kind: "report", Id: "old-report"})
-	if err != nil || none.(gen.GetObjectOwner200JSONResponse).Unit != org.RootUnit {
-		t.Fatalf("an object with no owner item belongs to the root: %+v %v", none, err)
+	if err != nil || none.(gen.GetObjectOwner200JSONResponse).Unit != org.RootUnit || *none.(gen.GetObjectOwner200JSONResponse).Found {
+		t.Fatalf("an object with no owner item works under the root and says no owner is set: %+v %v", none, err)
 	}
 }
 

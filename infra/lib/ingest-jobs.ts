@@ -22,6 +22,7 @@ export const LOGS_TIMEOUT_MINUTES = 120;
 export const REPEAT_TIMEOUT_MINUTES = 60;
 export const PROOF_DAYS = 7;
 export const MONITOR_TIMEOUT_MINUTES = 30;
+export const CUBE_PREFIX = 'CUBE#';
 export const UPLOADS_PREFIX = 'uploads/';
 export const IMPORTS_PREFIX = 'imports/';
 export const SUMMARY_PREFIX = 'ingest/';
@@ -68,6 +69,7 @@ export class IngestJobs extends Construct {
   readonly brainJobName: string;
   readonly monitorJobName: string;
   readonly logsJobName: string;
+  readonly cubeJobName: string;
   readonly securityConfiguration: string;
   readonly library: assets.Asset;
 
@@ -99,12 +101,12 @@ export class IngestJobs extends Construct {
     this.outcomesJobName = this.createJob(config, 'outcomes', gapsArgs, security).ref;
     const stateArgs = { ...args, '--state_table': stateTableName(config) };
     [this.checksJobName] = ['checks', 'rollup', 'status'].map((name) => this.createJob(config, name, stateArgs, security).ref);
+    this.cubeJobName = this.createJob(config, 'cube', stateArgs, security, GLUE_TIMEOUT_MINUTES, this.ingestRole).ref;
     const brainArgs = { ...stateArgs, '--additional-python-modules': BRAIN_MODULES, '--code_version': readCodeVersion(this), '--artifacts_bucket': props.artifacts.bucketName };
     this.brainJobName = this.createJob(config, 'brain', brainArgs, security).ref;
     this.monitorJobName = this.createJob(config, 'monitor', { ...brainArgs, '--bus_name': busName(config) }, security, MONITOR_TIMEOUT_MINUTES).ref;
     const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
-    this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;
-    this.featuresJobName = this.createJob(config, 'features', replayArgs, security).ref;
+    [this.replayJobName, this.featuresJobName] = ['replay', 'features'].map((name) => this.createJob(config, name, replayArgs, security).ref);
     const scoreArgs = { ...replayArgs, '--additional-python-modules': `${PROGRAM_MODULES},xgboost==2.1.3` };
     this.trainJobName = this.createJob(config, 'train', { ...scoreArgs, '--code_version': readCodeVersion(this) }, security).ref;
     this.scoreJobName = this.createJob(config, 'score', { ...scoreArgs, '--bus_name': busName(config) }, security).ref;
@@ -321,12 +323,16 @@ export function statusJobName(config: StageConfig): string {
   return `ceap-${config.stage}-status`;
 }
 
-export const HOME_PREFIXES = ['ROLLUP#*', 'STATUS#*', 'BRAIN#*', 'MODEL#*@*'];
+export const HOME_PREFIXES = ['ROLLUP#*', 'STATUS#*', 'BRAIN#*', 'MODEL#*@*', `${CUBE_PREFIX}*`];
 export const HEALTH_PREFIXES = ['HEALTH#*', 'HEALTHSTATE#*', 'GAPS#*', 'REMEDY#*@*'];
 export const MONITOR_COST_PREFIX = 'MONITORCOST#';
 
 export function monitorJobName(config: StageConfig): string {
   return `ceap-${config.stage}-monitor`;
+}
+
+export function cubeJobName(config: StageConfig): string {
+  return `ceap-${config.stage}-cube`;
 }
 
 export function checksJobName(config: StageConfig): string {

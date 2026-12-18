@@ -1440,6 +1440,52 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/story:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getFamilyStory
+      x-ceap-right: read
+      x-ceap-object: dataset:path.id
+      summary: Read the data story of a family, told from the cube of its largest member with a shape
+      responses:
+        "200":
+          description: The story, the clean rules and the field starts, or why the story is not built
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyStory"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/cube:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: postDatasetCube
+      x-ceap-right: build
+      x-ceap-object: dataset:path.id
+      summary: Build the cube of the dataset's ready version again, once, after the story was not built
+      responses:
+        "202":
+          description: The cube build started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/CubeBuild"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /datasets/{id}/products:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -5051,6 +5097,9 @@ components:
           items: { type: string }
         steward: { type: string }
         stewardEmail: { type: string }
+        found:
+          type: boolean
+          description: False when the object has no owner unit set; the unit is then the root unit it works under
     ObjectMove:
       type: object
       required: [unit]
@@ -6754,6 +6803,109 @@ components:
         dataset: { type: string }
         question: { type: string }
         finding: { type: string }
+    CubeBuild:
+      type: object
+      required: [dataset, version, status]
+      properties:
+        dataset: { type: string }
+        version: { type: integer }
+        status: { type: string, description: "One of: building" }
+        workers: { type: integer }
+        minutes: { type: integer }
+    StoryPoint:
+      type: object
+      required: [label, value]
+      properties:
+        label: { type: string }
+        value: { type: number, format: double }
+    StoryStatement:
+      type: object
+      required: [id, text, value, unit, denominator, sql, cells]
+      properties:
+        id: { type: string }
+        text:
+          type: string
+          example: "Rides fell 25.9% from 2011 (176,887,259) to 2016 (131,131,805). These are matched rides, not demand."
+        value: { type: number, format: double, description: The one number the statement is about }
+        unit: { type: string, description: "One of: count, share, change, mph, usd, usd_per_mile, rate, hours, days" }
+        denominator: { type: string, description: What the number is out of, in words }
+        sql: { type: string, description: The query over the cube that gives the number }
+        cells: { type: string, description: The cube rows the query reads, as a WHERE clause on the cube table }
+        chart:
+          type: object
+          required: [kind, points]
+          properties:
+            kind: { type: string, description: "One of: line, bar" }
+            points:
+              type: array
+              items:
+                $ref: "#/components/schemas/StoryPoint"
+    CleanRule:
+      type: object
+      required: [name, kind, sql, count, share]
+      properties:
+        name: { type: string, example: "negative fare amount with no reversal code" }
+        kind: { type: string, description: "One of: error, reversal, drop" }
+        sql: { type: string, description: The WHERE predicate of the rows the rule names }
+        count: { type: integer, format: int64 }
+        share: { type: number, format: double }
+        months:
+          type: array
+          description: The months the rows fall in, at most 12, most rows first
+          items: { type: string }
+        examples:
+          type: array
+          maxItems: 5
+          items:
+            type: object
+            additionalProperties: { type: string }
+        examplesNote: { type: string }
+    FieldStart:
+      type: object
+      required: [dataset, column, kind, text, rows]
+      properties:
+        dataset: { type: string }
+        column: { type: string }
+        kind: { type: string, description: "One of: not_recorded, missing, starts, not_set_while" }
+        text: { type: string, example: "Not recorded by vendor_id 2 before Aug 2014" }
+        month: { type: string }
+        value: { type: string }
+        rows: { type: integer, format: int64, description: The empty rows it explains }
+    FamilyStory:
+      type: object
+      required: [id, status, statements, rules, starts]
+      properties:
+        id: { type: string }
+        dataset: { type: string, description: The member whose cube tells the story }
+        version: { type: integer }
+        status: { type: string, description: "One of: built, building, failed, skipped, none" }
+        reason: { type: string, description: Why the story is not built }
+        shape: { type: string, description: "One of: trip, snapshot, transaction, log" }
+        shapeLine: { type: string, example: "Trip data: one row per taxi ride, with pickup time, zone and fare." }
+        rows: { type: integer, format: int64 }
+        cleanRows: { type: integer, format: int64 }
+        statements:
+          type: array
+          maxItems: 6
+          items:
+            $ref: "#/components/schemas/StoryStatement"
+        cleanDrop:
+          type: string
+          description: How many rows the clean rules drop, per year
+        cleanByYear:
+          type: array
+          items:
+            $ref: "#/components/schemas/StoryPoint"
+        repeats: { type: string, description: Set when the data repeats one window }
+        rules:
+          type: array
+          items:
+            $ref: "#/components/schemas/CleanRule"
+        starts:
+          type: array
+          items:
+            $ref: "#/components/schemas/FieldStart"
+        builtAt: { type: string }
     DataHome:
       type: object
       required: [id, family, sentence, headline, contains, quality, actions]
@@ -6787,7 +6939,12 @@ components:
         standsOut:
           type: array
           maxItems: 3
-          description: The top mined facts, flag facts first
+          description: The top mined facts, flag facts first; never an outlier
+          items:
+            $ref: "#/components/schemas/StandOut"
+        outliers:
+          type: array
+          description: Extreme values the miner found; data quality, shown on the Quality tab, never as a finding
           items:
             $ref: "#/components/schemas/StandOut"
         answers:

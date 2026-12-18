@@ -107,6 +107,25 @@ func PickReady(all []dataset.Dataset) (dataset.Dataset, bool) {
 	return dataset.Dataset{}, false
 }
 
+// LoadVersion loads one version of a table, ready or not, with its profile.
+func LoadVersion(ctx context.Context, s Sources, id string, version int) (Table, error) {
+	all, err := s.Versions.ListDatasetVersions(ctx, id)
+	if err != nil {
+		return Table{}, fmt.Errorf("load table %s: %w", id, err)
+	}
+	i := slices.IndexFunc(all, func(d dataset.Dataset) bool { return d.Version == version })
+	if i < 0 {
+		return Table{}, fmt.Errorf("load table %s version %d: %w", id, version, ErrNoReadyVersion)
+	}
+	d := all[i]
+	cols, err := s.Profiles.ReadProfile(ctx, id, d.Version)
+	if err != nil {
+		return Table{}, fmt.Errorf("load table %s: %w", id, err)
+	}
+	return Table{Dataset: id, Version: d.Version, Rows: d.RowCount, Key: d.Schema.EntityKey, Time: d.Schema.TimeColumn,
+		Columns: cols, Notes: &Notes{About: d.Schema.Summary, Meaning: d.Schema.Meanings, PII: d.Schema.PIIColumns, Personal: personalKinds(d.Schema), RowNoun: d.Schema.RowNoun}}, nil
+}
+
 func LoadTable(ctx context.Context, s Sources, id string) (Table, error) {
 	all, err := s.Versions.ListDatasetVersions(ctx, id)
 	if err != nil {
