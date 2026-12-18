@@ -150,3 +150,13 @@ func TestALabelModelReadsByItsOutcome(t *testing.T) {
 		t.Fatalf("model action %+v", m)
 	}
 }
+
+func TestAReviewActionNamesItsTimeUnitAndAnUnwordedLeverMakesNoAction(t *testing.T) {
+	review := Asked{Question: Question{ID: "rate_time", Lever: ActReview, Actionability: 1, Readiness: ReadyNow, Method: MethodAggregate,
+		Slots: map[string]string{"dimension": "month", "outcome": "fraud"}}, Answer: Answer{Text: "x", Where: "month 1997-02"}}
+	odd := Asked{Question: Question{ID: "odd", Lever: ActPlace, Actionability: 1, Readiness: ReadyNow, Method: MethodAggregate}}
+	acts := BusinessActions(Questions{Shape: ShapeTransaction, Roles: Roles(ShapeTransaction), Asked: []Asked{review, odd}}, AskCheck{Mode: AskRoute})
+	if len(acts) != 1 || acts[0].Title != "Staff reviews for the months with the highest fraud rate" || acts[0].Where != "month 1997-02" {
+		t.Fatalf("actions %+v", acts)
+	}
+}

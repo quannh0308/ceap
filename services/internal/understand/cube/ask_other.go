@@ -275,6 +275,13 @@ func (g grammar) transaction(ctx context.Context) ([]found, []string, error) {
 	if f, ok := g.moneyByType(types); ok {
 		out = append(out, f)
 	}
+	if p.Outcome == "" {
+		more, err := g.volumeQuestions(ctx, bands)
+		if err != nil {
+			return nil, nil, err
+		}
+		out = append(out, more...)
+	}
 	if p.Outcome != "" {
 		f, ok, err := g.rateByTime(ctx)
 		if err != nil {
@@ -414,6 +421,11 @@ func (g grammar) log(ctx context.Context) ([]found, []string, error) {
 		Slots: map[string]string{"dimension": words(p.Level), "metric": "rows"}, Metric: "rows", Formula: "count of rows by " + words(p.Level),
 		Columns: []string{p.Level}, Method: MethodAggregate, Readiness: ReadyNow}
 	a := Answer{Strength: StrengthObserved, SQL: []string{levels.SQL}, Numbers: n, Text: fmt.Sprintf("Log lines by %s: %s.", words(p.Level), strings.Join(parts, "; "))}
-	return []found{{q: q, a: a, lever: ActWatch, support: all, share: 1, what: "every log line"}},
-		[]string{"No request or user id: CEAP cannot follow one request through the log."}, nil
+	out := []found{{q: q, a: a, lever: ActWatch, support: all, share: 1, what: "every log line"}}
+	rare := rarestLevel(levels)
+	more, err := g.rareLevelQuestions(ctx, rare)
+	if err != nil {
+		return nil, nil, err
+	}
+	return append(out, more...), []string{"No request or user id: CEAP cannot follow one request through the log."}, nil
 }

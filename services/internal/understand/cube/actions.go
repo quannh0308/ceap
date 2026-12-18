@@ -159,6 +159,9 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 	out := make([]BusinessAction, 0, len(order))
 	for _, l := range order {
 		b := by[l]
+		if b.Title == "" {
+			continue
+		}
 		b.Where = cmp.Or(b.Where, b.anyWhere)
 		out = append(out, *b)
 	}
@@ -220,6 +223,9 @@ func leadAction(qs Questions, a *Asked, lever string, ask AskCheck) *BusinessAct
 		}
 	}
 	b.Title, b.Kind, b.Where, b.anyWhere = words.title, words.kind, slotWhere(q), words.where
+	if dim := q.Slots["dimension"]; lever == ActReview && q.Method != MethodModel && dim != "" {
+		b.Title = fmt.Sprintf("Staff reviews for the %ss with the highest %s rate", dim, q.Slots["outcome"])
+	}
 	b.Who = whoCan(qs, b.Lever)
 	if q.Method == MethodTest {
 		b.Next = testNext(qs, lever)
@@ -358,4 +364,5 @@ var actionWords = map[string]actionText{
 	ShapeTransaction + "/" + ActReview:   {"Staff reviews for the hours with the highest outcome rate", KindReview, "the hours the answer names"},
 	ShapeTransaction + "/" + ActForecast: {"Plan cash by the type that moves the most money", KindPlan, "the types the answer names"},
 	ShapeLog + "/" + ActFix:              {"Open a fix for the noisiest error level and hour", KindRoute, "the levels the answer names"},
+	ShapeLog + "/" + ActWatch:            {"Watch the share of each log level and alert when the rarest level grows", KindRoute, "every log line, by level"},
 }
