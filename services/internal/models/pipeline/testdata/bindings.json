@@ -1,0 +1,274 @@
+{
+  "machines": {
+    "brainlearn": {
+      "bound": [
+        "FeaturesRun",
+        "FirstRun",
+        "GateFeatures",
+        "GateFirst",
+        "GateLearn",
+        "GateShop",
+        "LearnRefresh",
+        "LearnRun",
+        "LearnUnit",
+        "Learned",
+        "ReadLearnRun",
+        "Route",
+        "ShopRun"
+      ],
+      "hidden": [
+        "FeaturesFailed",
+        "FeaturesFailedRecorded",
+        "FirstFailed",
+        "FirstFailedRecorded",
+        "LearnFailed",
+        "LearnFailedRecorded",
+        "ShopFailed",
+        "ShopFailedRecorded"
+      ]
+    },
+    "checks": {
+      "bound": [
+        "ClearSkipped",
+        "GateAnomaly",
+        "GateChecks",
+        "ReadInput",
+        "ReadOwnerUnit",
+        "ReadRows",
+        "RefreshHome",
+        "RunAnomaly",
+        "RunChecks"
+      ],
+      "hidden": [
+        "Done",
+        "RecordAnomalySkipped",
+        "RecordChecksSkipped"
+      ]
+    },
+    "import": {
+      "bound": [
+        "Complete",
+        "CompleteUpload",
+        "Copy",
+        "CopyBatch",
+        "GateCopy",
+        "ListSource",
+        "MarkCopying",
+        "MarkEstimated",
+        "PickMode",
+        "PickVerify",
+        "ReadCopyEstimate",
+        "ReadInput",
+        "ReadOwnerUnit",
+        "RecordEstimate",
+        "SettleCopy",
+        "StartIngest",
+        "VerifyChecksum"
+      ],
+      "hidden": [
+        "AbortUploads",
+        "Estimated",
+        "ImportFailed",
+        "NotEstimated",
+        "RecordFailure"
+      ]
+    },
+    "ingest": {
+      "bound": [
+        "CheckCeiling",
+        "GateAnomaly",
+        "GateChecks",
+        "GateCube",
+        "GateIngest",
+        "GateProfile",
+        "HasCubePlan",
+        "KeepSnapshots",
+        "MarkIngesting",
+        "MarkProfiling",
+        "MarkReady",
+        "MineQuestions",
+        "ParseImport",
+        "ParseLogs",
+        "ParseUpload",
+        "PickInput",
+        "PlanCube",
+        "ProposeSchema",
+        "ReadOwnerUnit",
+        "ReadSummary",
+        "RecordSizing",
+        "RefreshHome",
+        "RunAnomaly",
+        "RunChecks",
+        "RunCube",
+        "RunIngest",
+        "RunProfile",
+        "SendDatasetReady",
+        "SizeInput"
+      ],
+      "hidden": [
+        "AnomalyFailed",
+        "ChecksFailed",
+        "CubeFailed",
+        "CubeSkipped",
+        "IngestFailed",
+        "NotPending",
+        "Ready",
+        "RecordFailure",
+        "RecordSchemaFailure",
+        "RefuseCeiling"
+      ]
+    },
+    "logrun": {
+      "bound": [
+        "Commit",
+        "Complete",
+        "CompleteUpload",
+        "Copy",
+        "CopyBatch",
+        "EndRun",
+        "GateCopy",
+        "GateLogs",
+        "GateSecond",
+        "GateUnpack",
+        "ListLogs",
+        "MarkRunning",
+        "PickAttention",
+        "PickCopy",
+        "PickNoFiles",
+        "PickRerun",
+        "PickSecond",
+        "ReadInput",
+        "ReadOwnerUnit",
+        "ReadReport",
+        "RecordAttention",
+        "RecordRun",
+        "RunLogs",
+        "RunSecond",
+        "SettleCopy",
+        "SettleUnpack",
+        "StartIngest",
+        "Unpack"
+      ],
+      "hidden": [
+        "AbortUploads",
+        "Busy",
+        "Committed",
+        "KeepIngestReason",
+        "NoNewFiles",
+        "RecordFailure",
+        "RecordSecondSkipped",
+        "RunFailed"
+      ]
+    },
+    "monitor-gate": {
+      "bound": [
+        "CheckCapsAndStart",
+        "MarkReady",
+        "QuietTime",
+        "ReadEvent"
+      ],
+      "hidden": []
+    },
+    "outcomescore": {
+      "bound": [
+        "GateScore",
+        "GateScoreFeatures",
+        "ReadScoreRun",
+        "ScoreFeaturesRun",
+        "ScoreRefresh",
+        "ScoreRun",
+        "ScoreUnit"
+      ],
+      "hidden": [
+        "ScoreFailed",
+        "ScoreFailedRecorded",
+        "ScoreFeaturesFailed",
+        "ScoreFeaturesFailedRecorded",
+        "Scored"
+      ]
+    },
+    "run": {
+      "bound": [
+        "AnyBatchFailed",
+        "Arbitrate",
+        "Choose",
+        "Complete",
+        "EmitCompleted",
+        "EmitPartial",
+        "Execute",
+        "ExecuteBatch",
+        "GapJob",
+        "GateGaps",
+        "Partial",
+        "ReadRun",
+        "RefreshHome"
+      ],
+      "hidden": [
+        "BatchFailed",
+        "ByMode",
+        "Done",
+        "EmitFailed",
+        "RecordFailure",
+        "RunFailed",
+        "UnknownMode"
+      ]
+    },
+    "train": {
+      "bound": [
+        "Checks",
+        "Decide",
+        "EmitPromoted",
+        "Features",
+        "GateFeatures",
+        "GateTrain",
+        "IsKnown",
+        "NextVersion",
+        "OwnModel",
+        "Promote",
+        "ReadChampion",
+        "ReadDatasetRows",
+        "ReadManifest",
+        "ReadMetrics",
+        "ReadModel",
+        "ReadOwnerUnit",
+        "ReadScores",
+        "RecordChecks",
+        "Train"
+      ],
+      "hidden": [
+        "FailedChecks",
+        "Promoted",
+        "Reject",
+        "Rejected",
+        "UnknownModel"
+      ]
+    }
+  },
+  "names": {
+    "eventbridge": [
+      "brain-weekly",
+      "dataset-ready",
+      "model-checked",
+      "upload"
+    ],
+    "glue": [
+      "anomaly",
+      "brain",
+      "checks",
+      "cube",
+      "features",
+      "gaps",
+      "ingest",
+      "logs",
+      "monitor",
+      "profile",
+      "score",
+      "status",
+      "train"
+    ],
+    "scheduler": [
+      "score-daily"
+    ]
+  },
+  "programSchedule": "program-{program}"
+}
