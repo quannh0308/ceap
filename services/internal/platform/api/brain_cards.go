@@ -121,8 +121,12 @@ func convertCard(c *brain.OutcomeCard, predicts string) gen.OutcomeCard {
 	if slices.ContainsFunc(c.Leakage, func(col string) bool { return slices.Contains(generatorColumns, col) }) {
 		limits = append(limits, syntheticLimit)
 	}
-	if len(c.Cuts) == 2 {
+	switch {
+	case isClock(c.Cuts):
 		limits = append([]string{"trained on rows before " + epochDay(c.Cuts[0]) + "; calibrated up to " + epochDay(c.Cuts[1])}, limits...)
+	case len(c.Cuts) == 2:
+		limits = append([]string{fmt.Sprintf("the time column is a count, not a date: train before %g, calibration from %g to %g, test from %g",
+			c.Cuts[0], c.Cuts[0], c.Cuts[1], c.Cuts[1])}, limits...)
 	}
 	out.Limits = &limits
 	return out
@@ -190,7 +194,7 @@ func fillJudge(out *gen.OutcomeCard, j map[string]any) {
 func convertWindows(c *brain.OutcomeCard) *[]gen.OutcomeWindow {
 	out := []gen.OutcomeWindow{}
 	bounds := map[string][2]float64{}
-	if len(c.Cuts) == 2 {
+	if isClock(c.Cuts) {
 		bounds = map[string][2]float64{"train": {0, c.Cuts[0]}, "calibration": {c.Cuts[0], c.Cuts[1]}, "test": {c.Cuts[1], 0}}
 	}
 	for _, w := range []string{"train", "calibration", "test"} {
@@ -209,6 +213,9 @@ func convertWindows(c *brain.OutcomeCard) *[]gen.OutcomeWindow {
 	}
 	return &out
 }
+
+// isClock says whether the cuts are epoch seconds after 1973, so they read as dates; a step count does not.
+func isClock(cuts []float64) bool { return len(cuts) == 2 && cuts[0] > 1e8 }
 
 func epochTime(v float64) *time.Time {
 	t := time.Unix(int64(v), 0).UTC()

@@ -64,7 +64,7 @@ export function describeGate(card: OutcomeCard): string {
   if (card.state === 'running') return 'Running now.';
   if (STOPPED.has(card.state) || card.passed === undefined) return card.reason ?? 'The run did not start.';
   if (card.passed) return `Passed: the model ${gateRule(card)}.`;
-  return `Did not pass: the model had to ${gateRule(card)}. ${(card.failed ?? []).join('; ')}.`;
+  return `Did not pass: the model had to ${gateRule(card)}. It failed on: ${(card.failed ?? []).join('; ')}.`;
 }
 
 export function describeCalibration(card: OutcomeCard): string | undefined {
