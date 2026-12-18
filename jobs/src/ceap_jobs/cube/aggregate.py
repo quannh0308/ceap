@@ -4,7 +4,7 @@ from pyspark.sql import Column, DataFrame
 from pyspark.sql import functions as sf
 from pyspark.sql import types as st
 
-from ceap_jobs.cube.digest import GRID
+from ceap_jobs.cube.digest import GRID, WEIGHTS
 from ceap_jobs.cube.frame import number, text
 from ceap_jobs.cube.plan import Plan
 
@@ -69,10 +69,10 @@ def aggregates(plan: Plan, digests: bool = True) -> list[Column]:
 
 
 def to_centroids(q: str, n: str) -> Column:
-    weights = [GRID[i + 1] - GRID[i] for i in range(len(GRID) - 1)]
     centroids = [
-        sf.struct(((sf.col(q)[i] + sf.col(q)[i + 1]) / 2).alias("m"), (sf.col(n) * w).alias("w"))
-        for i, w in enumerate(weights)
+        sf.struct(sf.col(q)[i].alias("m"), (sf.col(n) * w).alias("w"))
+        for i, w in enumerate(WEIGHTS)
+        if w > 0
     ]
     return sf.when((sf.col(n) > 0) & sf.col(q).isNotNull(), sf.array(*centroids)).otherwise(
         sf.array().cast(DIGEST)

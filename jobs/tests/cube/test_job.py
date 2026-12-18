@@ -155,7 +155,7 @@ def test_a_trip_cube_counts_every_row_once_and_names_each_rule(
     fares = [10.0 + i % 7 for i in range(400) if i % 50 and i % 100 != 1 and i != 7]
     every = [(x["m"], x["w"]) for m in months for x in m["digests"]["fare_amount"]]
     assert sorted(fares)[len(fares) // 2] == pytest.approx(13.0)
-    assert all(len(m["digests"]["fare_amount"]) == 10 for m in months) and every
+    assert all(len(m["digests"]["fare_amount"]) == 9 for m in months) and every
     by = cube.where(
         "grain = 'by_value' AND kind = 'vendor' AND band = '2' AND month = '2014-06'"
     ).first()
@@ -295,7 +295,7 @@ def test_a_transaction_cube_with_an_hour_index_has_no_calendar(spark: SparkSessi
     bands = {r["band"] for r in cube.where("grain = 'band'").collect()}
     assert "0" in bands and "1000.00 to 10000.00" in bands
     types = cube.where("grain = 'type'").collect()
-    assert all(len(r["digests"]["amount"]) == 10 for r in types)
+    assert all(len(r["digests"]["amount"]) == 9 for r in types)
     assert cube.where("grain = 'base'").first()["digests"]["amount"] == []  # type: ignore[index]
     one = cube.where("grain = 'type' AND kind = 'TRANSFER'").first()
     median = quantile([(x["m"], x["w"]) for x in one["digests"]["amount"]], 0.5)  # type: ignore[index]
@@ -343,7 +343,8 @@ def test_a_plan_refuses_unsafe_names() -> None:
 def test_digests_merge_to_the_same_median() -> None:
     a = from_quantiles([float(v) for v in range(11)], 100)
     b = from_quantiles([float(v) + 10 for v in range(11)], 100)
-    assert len(a) == len(GRID) - 1 and sum(w for _, w in a) == pytest.approx(100)
+    assert len(a) == len(GRID) - 2 and sum(w for _, w in a) == pytest.approx(100)
+    assert [quantile(a, p) for p in GRID[1:-1]] == pytest.approx([float(v) for v in range(1, 10)])
     merged = merge([*a, *b])
     assert quantile(merged, 0.5) == pytest.approx(10, abs=0.5)
     assert sum(w for _, w in merged) == pytest.approx(200)

@@ -2,17 +2,30 @@ from collections.abc import Sequence
 
 GRID = (0.0, 0.01, 0.05, 0.1, 0.25, 0.5, 0.75, 0.9, 0.95, 0.99, 1.0)
 
+
+def grid_weights(grid: Sequence[float]) -> list[float]:
+    """grid_weights puts one centroid on each quantile, its cumulative midpoint on that quantile.
+
+    Read alone, the digest returns each grid quantile exactly; the minimum and maximum weigh 0.
+    """
+    out, seen = [], 0.0
+    for p in grid:
+        w = max(0.0, 2 * (p - seen))
+        out.append(w)
+        seen += w
+    return out
+
+
+WEIGHTS = tuple(grid_weights(GRID))
+
 Centroid = tuple[float, float]
 
 
 def from_quantiles(values: Sequence[float] | None, count: float) -> list[Centroid]:
-    """from_quantiles turns quantiles at GRID into one centroid per grid step."""
+    """from_quantiles turns quantiles at GRID into one centroid per quantile with weight."""
     if not values or count <= 0 or len(values) != len(GRID):
         return []
-    return [
-        ((values[i] + values[i + 1]) / 2, count * (GRID[i + 1] - GRID[i]))
-        for i in range(len(GRID) - 1)
-    ]
+    return [(values[i], count * w) for i, w in enumerate(WEIGHTS) if w > 0]
 
 
 def quantile(centroids: Sequence[Centroid], q: float) -> float | None:
