@@ -31,7 +31,9 @@ test('Quality shows each clean rule with its count, months and example rows, and
   const rules = await screen.findByRole('region', { name: 'Clean rules' });
   expect(rules).toHaveTextContent('negative payment value');
   expect(rules).toHaveTextContent('11 rows');
+  await userEvent.click(within(rules).getByText('One example row'));
   expect(within(rules).getByRole('table')).toHaveTextContent('-4.00');
+  expect(within(rules).getAllByRole('columnheader')[0]).toHaveTextContent('payment_value');
   const starts = await screen.findByRole('region', { name: 'Field starts' });
   expect(starts).toHaveTextContent('Not set while order status is canceled');
 });

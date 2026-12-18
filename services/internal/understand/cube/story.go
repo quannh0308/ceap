@@ -70,7 +70,7 @@ type Story struct {
 }
 
 // StoryFormat names the wording of the stories this code tells.
-const StoryFormat = 4
+const StoryFormat = 5
 
 var causeWords = regexp.MustCompile(`(?i)\b(because|leads? to|causes?|caused|drives?|driven)\b`)
 

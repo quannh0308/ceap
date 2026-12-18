@@ -4000,3 +4000,5 @@ table.stack th {
 .outlier-list li { overflow-wrap: anywhere; }
 .start-list li { overflow-wrap: anywhere; }
 .table-scroll { max-width: 100%; overflow-x: auto; }
+.issue-list > li, .quality-issue, .story-sql { min-width: 0; max-width: 100%; }
+.quality-issue .issue-row { flex-wrap: wrap; }

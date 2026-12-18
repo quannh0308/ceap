@@ -171,7 +171,7 @@ func visibleColumns(f home.Family, id string) []string {
 	for i := range t.Columns {
 		c := t.Columns[i]
 		personal := t.Notes != nil && (slices.Contains(t.Notes.PII, c.Name) || t.Notes.Personal[c.Name] != "")
-		if !c.Masked && !personal && len(out) < 12 {
+		if !c.Masked && !personal && !strings.HasPrefix(c.Name, "_") {
 			out = append(out, c.Name)
 		}
 	}

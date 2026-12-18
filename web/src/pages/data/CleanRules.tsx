@@ -17,18 +17,27 @@ export function monthWords(months: string[] | undefined): string {
   return ` Most in ${months.slice(0, 4).join(', ')}${months.length > 4 ? ` and ${months.length - 4} more months` : ''}.`;
 }
 
+/** exampleColumns puts the columns the rule reads first, then the rest, at most 6. */
+export function exampleColumns(rule: Rule, row: Record<string, string>): string[] {
+  const named = [...rule.sql.matchAll(/"([^"]+)"/g)].map((m) => m[1]).filter((c) => c in row);
+  return [...new Set([...named, ...Object.keys(row)])].slice(0, 6);
+}
+
 function Examples({ rule }: { rule: Rule }) {
   const rows = rule.examples ?? [];
   if (rows.length === 0) return rule.examplesNote ? <p className="muted">{rule.examplesNote}</p> : null;
-  const cols = Object.keys(rows[0]).slice(0, 8);
+  const cols = exampleColumns(rule, rows[0]);
   return (
-    <div className="table-scroll">
-      <table className="data-table compact">
-        <caption className="visually-hidden">Example rows of {rule.name}</caption>
-        <thead><tr>{cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
-        <tbody>{rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c}>{r[c]}</td>)}</tr>)}</tbody>
-      </table>
-    </div>
+    <details className="story-sql">
+      <summary>{rows.length === 1 ? 'One example row' : `${rows.length} example rows`}</summary>
+      <div className="table-scroll">
+        <table className="data-table compact">
+          <caption className="visually-hidden">Example rows of {rule.name}</caption>
+          <thead><tr>{cols.map((c) => <th key={c} scope="col">{c}</th>)}</tr></thead>
+          <tbody>{rows.map((r, i) => <tr key={i}>{cols.map((c) => <td key={c}>{r[c]}</td>)}</tr>)}</tbody>
+        </table>
+      </div>
+    </details>
   );
 }
 

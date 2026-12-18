@@ -17,6 +17,7 @@ const (
 	MaxExamples        = 5
 	MaxExampleScanRows = 10_000_000
 	ExampleQueries     = 8
+	MaxExampleColumns  = 8
 )
 
 // RuleCount is one clean rule with how many rows it names, their share, the months they fall in and five examples.
@@ -84,15 +85,11 @@ func countRules(ctx context.Context, q readout.QueryRunner, p Plan, st State) ([
 	return out, nil
 }
 
-// AddExamples reads five rows of each rule with rows, from the version's sample, else from a small table, showing
-// only the columns its readers may see.
+// AddExamples reads five rows of each rule with rows, from the version's sample, else from a small table or from
+// one month of a large one. Each row shows the columns the rule reads first, and only columns its readers may see.
 func AddExamples(ctx context.Context, q readout.QueryRunner, p Plan, visible []string, rules []RuleCount) {
 	if len(visible) == 0 {
 		return
-	}
-	cols := make([]string, 0, len(visible))
-	for _, v := range visible {
-		cols = append(cols, `"`+strings.ReplaceAll(v, `"`, `""`)+`"`)
 	}
 	sem := make(chan struct{}, ExampleQueries)
 	var wg sync.WaitGroup
@@ -100,15 +97,38 @@ func AddExamples(ctx context.Context, q readout.QueryRunner, p Plan, visible []s
 		if rules[i].Count == 0 {
 			continue
 		}
+		names := exampleColumns(p, rules[i].Name, visible)
+		cols := make([]string, 0, len(names))
+		for _, v := range names {
+			cols = append(cols, `"`+strings.ReplaceAll(v, `"`, `""`)+`"`)
+		}
 		wg.Add(1)
 		go func(rc *RuleCount) {
 			defer wg.Done()
 			sem <- struct{}{}
 			defer func() { <-sem }()
-			readExamples(ctx, q, p, cols, visible, rc)
+			readExamples(ctx, q, p, cols, names, rc)
 		}(&rules[i])
 	}
 	wg.Wait()
+}
+
+// exampleColumns are the visible columns a rule's example shows: the ones it reads and the times first.
+func exampleColumns(p Plan, rule string, visible []string) []string {
+	var first []string
+	for _, r := range p.Rules {
+		if r.Name == rule {
+			first = append(first, r.Column, r.Unless)
+		}
+	}
+	first = append(first, p.Time, p.End, p.Distance, p.Amount)
+	var out []string
+	for _, c := range append(first, visible...) {
+		if c != "" && slices.Contains(visible, c) && !slices.Contains(out, c) && len(out) < MaxExampleColumns {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 func readExamples(ctx context.Context, q readout.QueryRunner, p Plan, cols, names []string, rc *RuleCount) {
