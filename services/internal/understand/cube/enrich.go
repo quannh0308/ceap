@@ -65,6 +65,7 @@ type Source struct {
 	URLs    []string `json:"urls,omitempty"`
 	Bucket  string   `json:"bucket,omitempty"`
 	Prefix  string   `json:"prefix,omitempty"`
+	Include string   `json:"include,omitempty"`
 	Dataset string   `json:"dataset,omitempty"`
 	Unlocks string   `json:"unlocks"`
 	CostUSD float64  `json:"costUsd"`
@@ -127,7 +128,7 @@ func Candidates(shape string) []Source {
 	return []Source{
 		{ID: SourceWeather, Title: "Daily weather, Central Park (GHCN-Daily USW00094728)", License: "public domain", Terms: "https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt",
 			Key: "date", From: "2011-01-01", To: "2016-12-31", Refresh: "fixed past range; no refresh", Size: "about 2,192 days, rain and snow per day", Rows: 2192,
-			Shape: "daily", Load: LoadImport, Bucket: "noaa-ghcn-pds", Prefix: "csv/by_station/USW00094728.csv", Dataset: SourceWeather,
+			Shape: "daily", Load: LoadImport, Bucket: "noaa-ghcn-pds", Prefix: "csv/by_station/", Include: "USW00094728.csv", Dataset: SourceWeather,
 			Unlocks: "rides and trip speed on rain and snow days", CostUSD: 0.75},
 		{ID: SourceZones, Title: "TLC taxi zone lookup", License: nycTerms, Terms: tlcPage, Key: "zone id",
 			Refresh: "when TLC changes the zones; checked at each load", Size: "265 zones with name and borough", Rows: 265, Shape: "dimension", Load: LoadImport,

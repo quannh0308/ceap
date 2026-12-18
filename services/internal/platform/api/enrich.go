@@ -132,7 +132,7 @@ func (s *Server) startImport(ctx context.Context, f home.Family, src cube.Source
 	if _, err := d.Store.GetSource(ctx, src.ID); errors.Is(err, source.ErrNotFound) {
 		in := source.Source{ID: src.ID, Kind: source.KindURL, Target: source.TargetIngest, URL: src.URL, URLs: src.URLs}
 		if src.Bucket != "" {
-			in = source.Source{ID: src.ID, Kind: source.KindS3, Target: source.TargetIngest, Bucket: src.Bucket, Prefix: src.Prefix, Access: source.AccessOpen}
+			in = source.Source{ID: src.ID, Kind: source.KindS3, Target: source.TargetIngest, Bucket: src.Bucket, Prefix: src.Prefix, Include: src.Include, Access: source.AccessOpen}
 		}
 		if _, err := source.RegisterSource(ctx, d.Store, d.Stage, in, s.deps.Now()); err != nil {
 			return cube.Enriched{}, err
