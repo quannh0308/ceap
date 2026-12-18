@@ -958,6 +958,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/enrichments/{source}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                source: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Load an outside source a ranked question needs; a table source loads at once, an import source lists its files for a person to start the copy */
+        post: operations["loadEnrichment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/role": {
         parameters: {
             query?: never;
@@ -4251,6 +4271,67 @@ export interface components {
             stopped?: string;
             modelUsed?: boolean;
             askedAt?: string;
+            /** @description The outside sources a ranked question needs, each with the questions it unlocks and its load state */
+            enrichments?: components["schemas"]["EnrichmentProposal"][];
+            /** @description For each known source, whether this data needs it and why */
+            checks?: components["schemas"]["NeedCheck"][];
+        };
+        EnrichmentSource: {
+            id: string;
+            title: string;
+            /** @description A named license, public domain, or a terms page link; CEAP refuses an empty one */
+            license: string;
+            /** @description The page that states the terms or the format */
+            terms?: string;
+            /** @description What the source joins on */
+            key: string;
+            /** @description First day the source covers, YYYY-MM-DD */
+            from?: string;
+            /** @description Last day the source covers, YYYY-MM-DD */
+            to?: string;
+            refresh: string;
+            size: string;
+            /** Format: int64 */
+            rows?: number;
+            /** @description One of: import (through the copy and ingest steps), table (read at once) */
+            load: string;
+            /** @description The dataset an import source loads into */
+            dataset?: string;
+            unlocks: string;
+            /**
+             * Format: double
+             * @description The load cost estimate
+             */
+            costUsd: number;
+        };
+        EnrichmentUnlock: {
+            questionId: string;
+            rank: number;
+            text: string;
+            /** @description The readiness without the source */
+            from: string;
+            /** @description The readiness with it */
+            to: string;
+        };
+        EnrichmentProposal: {
+            source: components["schemas"]["EnrichmentSource"];
+            /** @description One of: proposed, loading, loaded, failed */
+            status: string;
+            reason?: string;
+            unlocks: components["schemas"]["EnrichmentUnlock"][];
+            overlapFrom?: string;
+            overlapTo?: string;
+            overlapMonths: number;
+            dataset?: string;
+            /** @description The dataset version an import loads; its copy starts from the import estimate */
+            version?: number;
+            /** Format: int64 */
+            rows?: number;
+        };
+        NeedCheck: {
+            source: string;
+            needed: boolean;
+            reason: string;
         };
         StoryPoint: {
             label: string;
@@ -7983,6 +8064,34 @@ export interface operations {
             };
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    loadEnrichment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                source: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The source with its load state */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EnrichmentProposal"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
         };

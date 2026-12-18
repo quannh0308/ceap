@@ -1,0 +1,76 @@
+package api
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"io"
+	"net/http"
+	"testing"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/models/brain"
+	"github.com/quannh0308/ceap/services/internal/platform/config"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
+)
+
+type fakeFetch struct {
+	body []byte
+	urls []string
+}
+
+func (f *fakeFetch) Do(req *http.Request) (*http.Response, error) {
+	f.urls = append(f.urls, req.URL.String())
+	return &http.Response{StatusCode: http.StatusOK, Body: io.NopCloser(bytes.NewReader(f.body))}, nil
+}
+
+func TestATableSourceLoadsFromItsFixedURLAndAFileWithNoZonesIsKeptAsFailed(t *testing.T) {
+	deps, blobs, _ := newLabelFixture(t)
+	fetch := &fakeFetch{body: []byte("not a zip")}
+	deps.SourceFetch = fetch
+	code, body := serve(t, deps, http.MethodPost, "/datasets/paysim/enrichments/taxi_zone_neighbours", "")
+	if code != http.StatusAccepted || body["status"] != cube.EnrichFailed || len(fetch.urls) != 1 || fetch.urls[0] != "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zones.zip" {
+		t.Fatalf("load %d %v %v", code, body, fetch.urls)
+	}
+	all, err := cube.ReadEnriched(context.Background(), blobs, "paysim")
+	if err != nil || all[cube.SourceNeighbours].Status != cube.EnrichFailed || all[cube.SourceNeighbours].Source.License == "" {
+		t.Fatalf("kept %+v %v", all, err)
+	}
+	if code, _ := serve(t, deps, http.MethodPost, "/datasets/paysim/enrichments/no_such_source", ""); code != http.StatusNotFound {
+		t.Fatalf("an unknown source answered %d", code)
+	}
+}
+
+func TestOnlyAPassedModelWithAnAUCReachesTheModelRung(t *testing.T) {
+	deps, blobs, _ := newLabelFixture(t)
+	deps.Now = func() time.Time { return fixedNow }
+	s := NewServer(config.Config{Stage: "dev"}, deps)
+	f, _, err := s.loadFamily(context.Background(), "paysim")
+	if err != nil {
+		t.Fatal(err)
+	}
+	card := func(state string, judge map[string]any) {
+		body, _ := json.Marshal(brain.OutcomeCard{State: state, Mode: brain.ModeFirst, TestRows: 1000, Judge: judge,
+			Drivers: []brain.Driver{{Feature: "amount", Label: "Amount", Weight: 0.5}}})
+		blobs.items[brain.Key("paysim")+"/"+brain.FirstKey("label-paysim-isFraud", 1)] = body
+	}
+	card("refused", map[string]any{"auc": 0.6, "passed": false})
+	if ms := mustModels(t, s, f); len(ms) != 0 {
+		t.Fatalf("a refused model %+v", ms)
+	}
+	card("passed", map[string]any{"auc": 0.91, "rule_auc": 0.7, "passed": true})
+	ms := mustModels(t, s, f)
+	if len(ms) != 1 || ms[0].AUC != 0.91 || ms[0].RuleAUC != 0.7 || ms[0].TestRows != 1000 || ms[0].Drivers[0] != "amount" {
+		t.Fatalf("models %+v", ms)
+	}
+}
+
+func mustModels(t *testing.T, s *Server, f home.Family) []cube.Model {
+	t.Helper()
+	ms, err := s.familyModels(context.Background(), f)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return ms
+}

@@ -38,13 +38,15 @@ type ProgramSchedules interface {
 }
 
 type Deps struct {
-	Datasets  dataset.Repository
-	Presigner dataset.Presigner
-	Profiles  dataset.ProfileReader
-	Sampler   story.RowSampler
-	Programs  program.Store
-	Templates fs.FS
-	Drafter   program.Drafter
+	// SourceFetch reads a table enrichment source, such as the zone polygons, from its fixed URL.
+	SourceFetch SourceFetcher
+	Datasets    dataset.Repository
+	Presigner   dataset.Presigner
+	Profiles    dataset.ProfileReader
+	Sampler     story.RowSampler
+	Programs    program.Store
+	Templates   fs.FS
+	Drafter     program.Drafter
 
 	DatasetVersions gap.DatasetVersions
 	Runs            store.RunStore

@@ -2945,6 +2945,69 @@ type EnrichSummary struct {
 	TokensOut int     `json:"tokensOut"`
 }
 
+// EnrichmentProposal defines model for EnrichmentProposal.
+type EnrichmentProposal struct {
+	Dataset       *string          `json:"dataset,omitempty"`
+	OverlapFrom   *string          `json:"overlapFrom,omitempty"`
+	OverlapMonths int              `json:"overlapMonths"`
+	OverlapTo     *string          `json:"overlapTo,omitempty"`
+	Reason        *string          `json:"reason,omitempty"`
+	Rows          *int64           `json:"rows,omitempty"`
+	Source        EnrichmentSource `json:"source"`
+
+	// Status One of: proposed, loading, loaded, failed
+	Status  string             `json:"status"`
+	Unlocks []EnrichmentUnlock `json:"unlocks"`
+
+	// Version The dataset version an import loads; its copy starts from the import estimate
+	Version *int `json:"version,omitempty"`
+}
+
+// EnrichmentSource defines model for EnrichmentSource.
+type EnrichmentSource struct {
+	// CostUsd The load cost estimate
+	CostUsd float64 `json:"costUsd"`
+
+	// Dataset The dataset an import source loads into
+	Dataset *string `json:"dataset,omitempty"`
+
+	// From First day the source covers, YYYY-MM-DD
+	From *string `json:"from,omitempty"`
+	Id   string  `json:"id"`
+
+	// Key What the source joins on
+	Key string `json:"key"`
+
+	// License A named license, public domain, or a terms page link; CEAP refuses an empty one
+	License string `json:"license"`
+
+	// Load One of: import (through the copy and ingest steps), table (read at once)
+	Load    string `json:"load"`
+	Refresh string `json:"refresh"`
+	Rows    *int64 `json:"rows,omitempty"`
+	Size    string `json:"size"`
+
+	// Terms The page that states the terms or the format
+	Terms *string `json:"terms,omitempty"`
+	Title string  `json:"title"`
+
+	// To Last day the source covers, YYYY-MM-DD
+	To      *string `json:"to,omitempty"`
+	Unlocks string  `json:"unlocks"`
+}
+
+// EnrichmentUnlock defines model for EnrichmentUnlock.
+type EnrichmentUnlock struct {
+	// From The readiness without the source
+	From       string `json:"from"`
+	QuestionId string `json:"questionId"`
+	Rank       int    `json:"rank"`
+	Text       string `json:"text"`
+
+	// To The readiness with it
+	To string `json:"to"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Code    string `json:"code"`
@@ -3033,13 +3096,19 @@ type FamilyQuestions struct {
 	AskedAt *string         `json:"askedAt,omitempty"`
 
 	// Cannot What this data cannot answer
-	Cannot    []string `json:"cannot"`
-	CostUsd   *float64 `json:"costUsd,omitempty"`
-	Dataset   *string  `json:"dataset,omitempty"`
-	Goals     []string `json:"goals"`
-	Id        string   `json:"id"`
-	ModelUsed *bool    `json:"modelUsed,omitempty"`
-	Queries   *int     `json:"queries,omitempty"`
+	Cannot []string `json:"cannot"`
+
+	// Checks For each known source, whether this data needs it and why
+	Checks  *[]NeedCheck `json:"checks,omitempty"`
+	CostUsd *float64     `json:"costUsd,omitempty"`
+	Dataset *string      `json:"dataset,omitempty"`
+
+	// Enrichments The outside sources a ranked question needs, each with the questions it unlocks and its load state
+	Enrichments *[]EnrichmentProposal `json:"enrichments,omitempty"`
+	Goals       []string              `json:"goals"`
+	Id          string                `json:"id"`
+	ModelUsed   *bool                 `json:"modelUsed,omitempty"`
+	Queries     *int                  `json:"queries,omitempty"`
 
 	// Reason Why there are no questions yet
 	Reason *string `json:"reason,omitempty"`
@@ -4278,6 +4347,13 @@ type MyUnits struct {
 	Person Person   `json:"person"`
 	Roles  []Member `json:"roles"`
 	Units  []Unit   `json:"units"`
+}
+
+// NeedCheck defines model for NeedCheck.
+type NeedCheck struct {
+	Needed bool   `json:"needed"`
+	Reason string `json:"reason"`
+	Source string `json:"source"`
 }
 
 // NeedEffect defines model for NeedEffect.
@@ -6687,6 +6763,9 @@ type ServerInterface interface {
 	// GetDatasetCustomers Read people counts, repeat and active buyers and value segments for a dataset family
 	// (GET /datasets/{id}/customers)
 	GetDatasetCustomers(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// LoadEnrichment Load an outside source a ranked question needs; a table source loads at once, an import source lists its files for a person to start the copy
+	// (POST /datasets/{id}/enrichments/{source})
+	LoadEnrichment(w http.ResponseWriter, r *http.Request, id DatasetId, source string)
 	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 	// (POST /datasets/{id}/findings/{checkId}/expected)
 	MarkFindingExpected(w http.ResponseWriter, r *http.Request, id DatasetId, checkId string)
@@ -7867,6 +7946,41 @@ func (siw *ServerInterfaceWrapper) GetDatasetCustomers(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetDatasetCustomers(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// LoadEnrichment operation middleware
+func (siw *ServerInterfaceWrapper) LoadEnrichment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "source" -------------
+	var source string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "source", r.PathValue("source"), &source, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "source", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.LoadEnrichment(w, r, id, source)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11267,6 +11381,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/story", wrapper.GetFamilyStory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/cube", wrapper.PostDatasetCube)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/asked", wrapper.GetFamilyQuestions)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/enrichments/{source}", wrapper.LoadEnrichment)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/role", wrapper.PutFamilyRole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/products", wrapper.ListDatasetProducts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/customers", wrapper.GetDatasetCustomers)
@@ -13341,6 +13456,99 @@ func (response GetDatasetCustomers404JSONResponse) VisitGetDatasetCustomersRespo
 type GetDatasetCustomers502JSONResponse struct{ BadGatewayJSONResponse }
 
 func (response GetDatasetCustomers502JSONResponse) VisitGetDatasetCustomersResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadEnrichmentRequestObject struct {
+	Id     DatasetId `json:"id"`
+	Source string    `json:"source"`
+}
+
+type LoadEnrichmentResponseObject interface {
+	VisitLoadEnrichmentResponse(w http.ResponseWriter) error
+}
+
+type LoadEnrichment202JSONResponse EnrichmentProposal
+
+func (response LoadEnrichment202JSONResponse) VisitLoadEnrichmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadEnrichment400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response LoadEnrichment400JSONResponse) VisitLoadEnrichmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadEnrichment401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response LoadEnrichment401JSONResponse) VisitLoadEnrichmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadEnrichment403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response LoadEnrichment403JSONResponse) VisitLoadEnrichmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadEnrichment404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response LoadEnrichment404JSONResponse) VisitLoadEnrichmentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type LoadEnrichment502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response LoadEnrichment502JSONResponse) VisitLoadEnrichmentResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
@@ -21397,6 +21605,9 @@ type StrictServerInterface interface {
 	// GetDatasetCustomers Read people counts, repeat and active buyers and value segments for a dataset family
 	// (GET /datasets/{id}/customers)
 	GetDatasetCustomers(ctx context.Context, request GetDatasetCustomersRequestObject) (GetDatasetCustomersResponseObject, error)
+	// LoadEnrichment Load an outside source a ranked question needs; a table source loads at once, an import source lists its files for a person to start the copy
+	// (POST /datasets/{id}/enrichments/{source})
+	LoadEnrichment(ctx context.Context, request LoadEnrichmentRequestObject) (LoadEnrichmentResponseObject, error)
 	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 	// (POST /datasets/{id}/findings/{checkId}/expected)
 	MarkFindingExpected(ctx context.Context, request MarkFindingExpectedRequestObject) (MarkFindingExpectedResponseObject, error)
@@ -22636,6 +22847,33 @@ func (sh *strictHandler) GetDatasetCustomers(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetDatasetCustomersResponseObject); ok {
 		if err := validResponse.VisitGetDatasetCustomersResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// LoadEnrichment operation middleware
+func (sh *strictHandler) LoadEnrichment(w http.ResponseWriter, r *http.Request, id DatasetId, source string) {
+	var request LoadEnrichmentRequestObject
+
+	request.Id = id
+	request.Source = source
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.LoadEnrichment(ctx, request.(LoadEnrichmentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "LoadEnrichment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(LoadEnrichmentResponseObject); ok {
+		if err := validResponse.VisitLoadEnrichmentResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

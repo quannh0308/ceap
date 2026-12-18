@@ -926,6 +926,16 @@ func (g *Guard) ListUnits(ctx context.Context, req gen.ListUnitsRequestObject) (
 	return resp, err
 }
 
+func (g *Guard) LoadEnrichment(ctx context.Context, req gen.LoadEnrichmentRequestObject) (gen.LoadEnrichmentResponseObject, error) {
+	c, err := g.check(ctx, "LoadEnrichment",
+		Ref{Kind: "dataset", Right: "approve", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.LoadEnrichment(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) MarkFindingExpected(ctx context.Context, req gen.MarkFindingExpectedRequestObject) (gen.MarkFindingExpectedResponseObject, error) {
 	c, err := g.check(ctx, "MarkFindingExpected",
 		Ref{Kind: "dataset", Right: "approve", ID: string(req.Id), Field: "id"})

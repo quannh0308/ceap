@@ -73,6 +73,10 @@ type Ask struct {
 	Goals []string
 	// Hidden are columns no question may use as a dimension: personal or sensitive columns.
 	Hidden []string
+	// Models are the family's passing outcome models, for the model rung.
+	Models []Model
+	// Enriched are the outside sources the family has loaded or started loading, by id.
+	Enriched map[string]Enriched
 }
 
 // found is one question the grammar asked and answered, before it is scored.
@@ -83,6 +87,8 @@ type found struct {
 	support float64
 	share   float64
 	what    string
+	auc     float64
+	needs   []need
 }
 
 // Engine asks the questions of a family version and answers them from its cube.
@@ -95,7 +101,7 @@ func Engine(ctx context.Context, q readout.QueryRunner, in Ask) (Questions, erro
 	out := Questions{Dataset: in.Plan.Dataset, Version: in.Plan.Version, Shape: in.Plan.Shape, Role: role.ID, RolePick: pick,
 		Roles: Roles(in.Plan.Shape), Goals: goals, CubeAt: in.State.At, Format: EngineFormat}
 	m := &meter{q: q, cap: EngineCapUSD}
-	g := grammar{m: m, p: in.Plan, rows: float64(in.State.Rows), hidden: in.Hidden}
+	g := grammar{m: m, p: in.Plan, rows: float64(in.State.Rows), hidden: in.Hidden, enriched: in.Enriched, notes: &notes{}}
 	var all []found
 	var err error
 	switch in.Plan.Shape {
@@ -108,6 +114,9 @@ func Engine(ctx context.Context, q readout.QueryRunner, in Ask) (Questions, erro
 	case ShapeLog:
 		all, out.Cannot, err = g.log(ctx)
 	}
+	if err == nil {
+		all = append(all, g.models(in.Models)...)
+	}
 	out.CostUSD, out.Queries = round(m.spent(), 4), m.queries
 	if errors.Is(err, ErrOverCap) {
 		out.Stopped, err = fmt.Sprintf("stopped at the %s USD cap after %d queries", fmtN(EngineCapUSD, 2), m.queries), nil
@@ -116,7 +125,21 @@ func Engine(ctx context.Context, q readout.QueryRunner, in Ask) (Questions, erro
 		return Questions{}, err
 	}
 	out.Asked = score(all, role, in.Plan.Shape, goals, m.spent()/float64(max(m.queries, 1)))
+	addProposals(&out, all, in, g.notes)
 	return out, nil
+}
+
+// addProposals puts on a run the sources its ranked questions need, the need checks and the inputs it read.
+func addProposals(out *Questions, all []found, in Ask, n *notes) {
+	needs := map[string][]need{}
+	for i := range all {
+		needs[all[i].q.ID] = all[i].needs
+	}
+	var cannot []string
+	out.Enrichments, cannot = propose(out.Asked, needs, in.Enriched, n.months, in.Plan.Shape)
+	out.Cannot = append(out.Cannot, cannot...)
+	out.Checks = n.checks
+	out.Inputs = Fingerprint(in.Enriched, in.Models)
 }
 
 // support scales confidence by how many rows hold the answer: 1 at a million rows or more.
@@ -143,6 +166,11 @@ func score(all []found, role Role, shape string, goals []string, perQuery float6
 		q.Value = round(math.Min(1, math.Max(0, f.share)), 3)
 		q.Why[0] = fmt.Sprintf("value %.2f: covers %s", q.Value, f.what)
 		base := methodConfidence[q.Method]
+		rung := fmt.Sprintf("%s rung %.1f", methodWords(q.Method), base)
+		if q.Method == MethodModel {
+			base = round(base*skill(f.auc), 3)
+			rung = fmt.Sprintf("model rung 0.3 times %.2f for AUC %.2f", skill(f.auc), f.auc)
+		}
 		switch {
 		case f.a.Strength == StrengthProven:
 			base = 1
@@ -151,7 +179,7 @@ func score(all []found, role Role, shape string, goals []string, perQuery float6
 		}
 		s := supportOf(f.support)
 		q.Confidence = round(base*s, 3)
-		q.Why[1] = fmt.Sprintf("confidence %.2f: %s rung %.1f, scaled %.2f for %s rows", q.Confidence, methodWords(q.Method), base, s, count(f.support))
+		q.Why[1] = fmt.Sprintf("confidence %.2f: %s, scaled %.2f for %s rows", q.Confidence, rung, s, count(f.support))
 		q.Actionability, q.Why[2] = role.can(shape, f.lever)
 		q.Why[2] = fmt.Sprintf("actionability %.1f: %s", q.Actionability, q.Why[2])
 		q.Score = round(q.Value*q.Confidence*q.Actionability, 4)

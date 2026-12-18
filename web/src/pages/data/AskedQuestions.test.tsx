@@ -1,6 +1,8 @@
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
+import { buildDemoQuestions } from '../../demo/story';
 import { API, renderApp, server, useMockServer } from '../../test/render';
 import { describeCost } from './AskedQuestions';
 
@@ -31,4 +33,30 @@ test('picking a role asks again for that role', async () => {
 test('a cost reads in USD to four places', () => {
   expect(describeCost(0.00004)).toBe('under 0.0001 USD');
   expect(describeCost(0.0123)).toBe('0.0123 USD');
+});
+
+test('a proposed source shows its license, overlap and the questions it unlocks, and Load starts it', async () => {
+  const proposal = {
+    status: 'proposed', overlapMonths: 72, overlapFrom: '2011-01', overlapTo: '2016-12',
+    unlocks: [{ questionId: 'weather_rides', rank: 4, text: 'Do rides and trip speed change on rain and snow days?', from: 'needs_enrichment', to: 'ready' }],
+    source: { id: 'weather_central_park', title: 'Daily weather, Central Park (GHCN-Daily USW00094728)', license: 'public domain', terms: 'https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt',
+      key: 'date', from: '2011-01-01', to: '2016-12-31', refresh: 'fixed past range; no refresh', size: 'about 2,192 days', load: 'import', dataset: 'weather_central_park', unlocks: 'rides on rain days', costUsd: 0.75 },
+  };
+  let loaded = '';
+  server.use(
+    http.get(`${API}/datasets/:id/asked`, () => HttpResponse.json({ ...buildDemoQuestions('olist_orders', ''), enrichments: [proposal],
+      checks: [{ source: 'point_to_zone', needed: false, reason: 'pu_location_id holds a zone id in 72 of 72 months' }] })),
+    http.post(`${API}/datasets/:id/enrichments/:source`, ({ params }) => {
+      loaded = String(params.source);
+      return HttpResponse.json({ ...proposal, status: 'loading', dataset: 'weather_central_park', version: 1 }, { status: 202 });
+    }),
+  );
+  renderApp('/data/olist_orders/actions');
+  const section = await screen.findByRole('region', { name: 'Outside data CEAP proposes' });
+  expect(section).toHaveTextContent('public domain');
+  expect(section).toHaveTextContent('72 months overlap, 2011-01 to 2016-12');
+  expect(section).toHaveTextContent('Question 4: Do rides and trip speed change on rain and snow days? (Needs enrichment to Ready)');
+  expect(section).toHaveTextContent('point_to_zone: not needed');
+  await userEvent.click(within(section).getByRole('button', { name: 'Load weather_central_park' }));
+  await vi.waitFor(() => expect(loaded).toBe('weather_central_park'));
 });

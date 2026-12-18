@@ -88,24 +88,39 @@ func (s *Server) familyQuestions(ctx context.Context, f home.Family) (gen.Family
 		return out, err
 	}
 	role, _ := cube.PickRole(p.Shape, picked)
-	qs, err := s.askedOnce(ctx, f, p, st, picked, role.ID, goals)
+	enriched, models, err := s.askInputs(ctx, f)
+	if err != nil {
+		return out, err
+	}
+	qs, err := s.askedOnce(ctx, f, p, st, picked, role.ID, goals, enriched, models)
 	if err != nil {
 		return out, err
 	}
 	return convertAsked(out, qs), nil
 }
 
-func (s *Server) askedOnce(ctx context.Context, f home.Family, p cube.Plan, st cube.State, picked, role string, goals []string) (cube.Questions, error) {
+// askInputs are what a run reads besides the cube: the family's outside sources and its passing models.
+func (s *Server) askInputs(ctx context.Context, f home.Family) (enriched map[string]cube.Enriched, models []cube.Model, err error) {
+	if enriched, err = s.familyEnriched(ctx, f); err != nil {
+		return nil, nil, err
+	}
+	models, err = s.familyModels(ctx, f)
+	return enriched, models, err
+}
+
+func (s *Server) askedOnce(ctx context.Context, f home.Family, p cube.Plan, st cube.State, picked, role string, goals []string, enriched map[string]cube.Enriched, models []cube.Model) (cube.Questions, error) {
 	pk, sk := askedKey(p, role)
 	if body, ok, err := s.deps.Home.Blobs.GetBlob(ctx, pk, sk); err != nil {
 		return cube.Questions{}, err
 	} else if ok {
 		var old cube.Questions
-		if json.Unmarshal(body, &old) == nil && old.CubeAt == st.At && old.Format == cube.EngineFormat && slices.Equal(old.Goals, goalsOr(goals, old.Goals)) && (picked == "" || old.RolePick == cube.RolePicked) {
+		if json.Unmarshal(body, &old) == nil && old.CubeAt == st.At && old.Format == cube.EngineFormat && old.Inputs == cube.Fingerprint(enriched, models) &&
+			slices.Equal(old.Goals, goalsOr(goals, old.Goals)) && (picked == "" || old.RolePick == cube.RolePicked) {
 			return old, nil
 		}
 	}
-	qs, err := cube.Engine(ctx, s.deps.Readouts.Queries, cube.Ask{Plan: p, State: st, Role: picked, Goals: goals, Hidden: cube.HiddenColumns(f.Table(p.Dataset))})
+	qs, err := cube.Engine(ctx, s.deps.Readouts.Queries, cube.Ask{Plan: p, State: st, Role: picked, Goals: goals, Hidden: cube.HiddenColumns(f.Table(p.Dataset)),
+		Enriched: enriched, Models: models})
 	if err != nil {
 		return cube.Questions{}, fmt.Errorf("ask the questions of %s: %w: %w", f.ID, dataset.ErrQueryFailed, err)
 	}
@@ -174,28 +189,53 @@ func convertAsked(out gen.FamilyQuestions, qs cube.Questions) gen.FamilyQuestion
 		out.Roles = append(out.Roles, gen.OwnerRole{Id: r.ID, Name: r.Name, Goal: r.Goal})
 	}
 	for i := range qs.Asked {
-		q, a := &qs.Asked[i].Question, &qs.Asked[i].Answer
-		g := gen.AskedQuestion{Id: q.ID, Rank: q.Rank, Goal: optional(q.Goal), Text: q.Text, Template: optional(q.Template), Metric: q.Metric, Formula: q.Formula,
-			Columns: nonNil(q.Columns), Method: q.Method, Readiness: q.Readiness, CostUsd: q.CostUSD, Value: q.Value, Confidence: q.Confidence,
-			Actionability: q.Actionability, Why: q.Why[:], Score: q.Score, Strength: a.Strength, Answer: a.Text, Sql: nonNil(a.SQL), Numbers: a.Numbers, Phrased: a.Phrased}
-		if len(q.Slots) > 0 {
-			g.Slots = &q.Slots
-		}
-		if len(q.Enrichment) > 0 {
-			g.Enrichment = &q.Enrichment
-		}
-		if len(a.Limits) > 0 {
-			g.Limits = &a.Limits
-		}
-		if a.Band != nil {
-			g.Band = &gen.AnswerBand{LowPct: a.Band.LowPct, HighPct: a.Band.HighPct, Months: a.Band.Months}
-		}
-		if q.Test != nil {
-			g.Test = &gen.QuestionTest{Unit: q.Test.Unit, Size: q.Test.Size, Duration: q.Test.Duration, Who: q.Test.Who}
-		}
-		out.Asked = append(out.Asked, g)
+		out.Asked = append(out.Asked, convertQuestion(&qs.Asked[i]))
 	}
+	out.Enrichments, out.Checks = convertEnrichments(qs)
 	return out
+}
+
+func convertQuestion(x *cube.Asked) gen.AskedQuestion {
+	q, a := &x.Question, &x.Answer
+	g := gen.AskedQuestion{Id: q.ID, Rank: q.Rank, Goal: optional(q.Goal), Text: q.Text, Template: optional(q.Template), Metric: q.Metric, Formula: q.Formula,
+		Columns: nonNil(q.Columns), Method: q.Method, Readiness: q.Readiness, CostUsd: q.CostUSD, Value: q.Value, Confidence: q.Confidence,
+		Actionability: q.Actionability, Why: q.Why[:], Score: q.Score, Strength: a.Strength, Answer: a.Text, Sql: nonNil(a.SQL), Numbers: a.Numbers, Phrased: a.Phrased}
+	if len(q.Slots) > 0 {
+		g.Slots = &q.Slots
+	}
+	if len(q.Enrichment) > 0 {
+		g.Enrichment = &q.Enrichment
+	}
+	if len(a.Limits) > 0 {
+		g.Limits = &a.Limits
+	}
+	if a.Band != nil {
+		g.Band = &gen.AnswerBand{LowPct: a.Band.LowPct, HighPct: a.Band.HighPct, Months: a.Band.Months}
+	}
+	if q.Test != nil {
+		g.Test = &gen.QuestionTest{Unit: q.Test.Unit, Size: q.Test.Size, Duration: q.Test.Duration, Who: q.Test.Who}
+	}
+	return g
+}
+
+func convertEnrichments(qs cube.Questions) (*[]gen.EnrichmentProposal, *[]gen.NeedCheck) {
+	var e *[]gen.EnrichmentProposal
+	if len(qs.Enrichments) > 0 {
+		list := make([]gen.EnrichmentProposal, 0, len(qs.Enrichments))
+		for i := range qs.Enrichments {
+			list = append(list, convertEnrichment(qs.Enrichments[i]))
+		}
+		e = &list
+	}
+	var c *[]gen.NeedCheck
+	if len(qs.Checks) > 0 {
+		list := make([]gen.NeedCheck, 0, len(qs.Checks))
+		for _, x := range qs.Checks {
+			list = append(list, gen.NeedCheck{Source: x.Source, Needed: x.Needed, Reason: x.Reason})
+		}
+		c = &list
+	}
+	return e, c
 }
 
 func nonNil(s []string) []string {

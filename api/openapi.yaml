@@ -1509,6 +1509,35 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/enrichments/{source}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - name: source
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[a-z][a-z0-9_]{1,39}$" }
+    post:
+      operationId: loadEnrichment
+      x-ceap-right: approve
+      x-ceap-object: dataset:path.id
+      summary: Load an outside source a ranked question needs; a table source loads at once, an import source lists its files for a person to start the copy
+      responses:
+        "202":
+          description: The source with its load state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/EnrichmentProposal"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
   /datasets/{id}/role:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -6942,6 +6971,64 @@ components:
         stopped: { type: string }
         modelUsed: { type: boolean }
         askedAt: { type: string }
+        enrichments:
+          type: array
+          maxItems: 20
+          description: The outside sources a ranked question needs, each with the questions it unlocks and its load state
+          items: { $ref: "#/components/schemas/EnrichmentProposal" }
+        checks:
+          type: array
+          maxItems: 20
+          description: For each known source, whether this data needs it and why
+          items: { $ref: "#/components/schemas/NeedCheck" }
+    EnrichmentSource:
+      type: object
+      required: [id, title, license, key, refresh, size, load, unlocks, costUsd]
+      properties:
+        id: { type: string }
+        title: { type: string }
+        license: { type: string, description: "A named license, public domain, or a terms page link; CEAP refuses an empty one" }
+        terms: { type: string, description: The page that states the terms or the format }
+        key: { type: string, description: What the source joins on }
+        from: { type: string, description: "First day the source covers, YYYY-MM-DD" }
+        to: { type: string, description: "Last day the source covers, YYYY-MM-DD" }
+        refresh: { type: string }
+        size: { type: string }
+        rows: { type: integer, format: int64 }
+        load: { type: string, description: "One of: import (through the copy and ingest steps), table (read at once)" }
+        dataset: { type: string, description: The dataset an import source loads into }
+        unlocks: { type: string }
+        costUsd: { type: number, format: double, description: The load cost estimate }
+    EnrichmentUnlock:
+      type: object
+      required: [questionId, rank, text, from, to]
+      properties:
+        questionId: { type: string }
+        rank: { type: integer }
+        text: { type: string }
+        from: { type: string, description: The readiness without the source }
+        to: { type: string, description: The readiness with it }
+    EnrichmentProposal:
+      type: object
+      required: [source, status, unlocks, overlapMonths]
+      properties:
+        source: { $ref: "#/components/schemas/EnrichmentSource" }
+        status: { type: string, description: "One of: proposed, loading, loaded, failed" }
+        reason: { type: string }
+        unlocks: { type: array, items: { $ref: "#/components/schemas/EnrichmentUnlock" } }
+        overlapFrom: { type: string }
+        overlapTo: { type: string }
+        overlapMonths: { type: integer }
+        dataset: { type: string }
+        version: { type: integer, description: The dataset version an import loads; its copy starts from the import estimate }
+        rows: { type: integer, format: int64 }
+    NeedCheck:
+      type: object
+      required: [source, needed, reason]
+      properties:
+        source: { type: string }
+        needed: { type: boolean }
+        reason: { type: string }
     StoryPoint:
       type: object
       required: [label, value]

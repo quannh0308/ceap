@@ -8,6 +8,7 @@ import (
 	"io"
 	"log"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"time"
@@ -44,6 +45,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/result"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/ingest/logrun"
+	"github.com/quannh0308/ceap/services/internal/ingest/source"
 	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api"
@@ -178,7 +180,7 @@ func main() {
 		Datasets: datasets, Presigner: presigner, Uploads: buildUploads(awsCfg, cfg, datasets), Connectors: buildConnectorDeps(awsCfg, cfg, db, datasets, presigner),
 		Profiles: dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(),
+		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(), SourceFetch: source.NewSafeClient(net.DefaultResolver, http.DefaultTransport.(*http.Transport).Clone()),
 		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage), NewSigningKey: app.NewSigningKey, AppDeployer: buildAppDeployer(awsCfg), Installer: buildInstaller(awsCfg, cfg.InstallMachine),
 		AppEnables: store.NewEnables(db, cfg.TableName), Audit: store.NewAudit(db, cfg.TableName, cfg.Stage),
 		Drafter: llm.NewBedrockDrafter(guardBedrock(awsCfg, "drafter"), cfg.BedrockModelID), DatasetVersions: datasets,

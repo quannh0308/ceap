@@ -2942,6 +2942,69 @@ type EnrichSummary struct {
 	TokensOut int     `json:"tokensOut"`
 }
 
+// EnrichmentProposal defines model for EnrichmentProposal.
+type EnrichmentProposal struct {
+	Dataset       *string          `json:"dataset,omitempty"`
+	OverlapFrom   *string          `json:"overlapFrom,omitempty"`
+	OverlapMonths int              `json:"overlapMonths"`
+	OverlapTo     *string          `json:"overlapTo,omitempty"`
+	Reason        *string          `json:"reason,omitempty"`
+	Rows          *int64           `json:"rows,omitempty"`
+	Source        EnrichmentSource `json:"source"`
+
+	// Status One of: proposed, loading, loaded, failed
+	Status  string             `json:"status"`
+	Unlocks []EnrichmentUnlock `json:"unlocks"`
+
+	// Version The dataset version an import loads; its copy starts from the import estimate
+	Version *int `json:"version,omitempty"`
+}
+
+// EnrichmentSource defines model for EnrichmentSource.
+type EnrichmentSource struct {
+	// CostUsd The load cost estimate
+	CostUsd float64 `json:"costUsd"`
+
+	// Dataset The dataset an import source loads into
+	Dataset *string `json:"dataset,omitempty"`
+
+	// From First day the source covers, YYYY-MM-DD
+	From *string `json:"from,omitempty"`
+	Id   string  `json:"id"`
+
+	// Key What the source joins on
+	Key string `json:"key"`
+
+	// License A named license, public domain, or a terms page link; CEAP refuses an empty one
+	License string `json:"license"`
+
+	// Load One of: import (through the copy and ingest steps), table (read at once)
+	Load    string `json:"load"`
+	Refresh string `json:"refresh"`
+	Rows    *int64 `json:"rows,omitempty"`
+	Size    string `json:"size"`
+
+	// Terms The page that states the terms or the format
+	Terms *string `json:"terms,omitempty"`
+	Title string  `json:"title"`
+
+	// To Last day the source covers, YYYY-MM-DD
+	To      *string `json:"to,omitempty"`
+	Unlocks string  `json:"unlocks"`
+}
+
+// EnrichmentUnlock defines model for EnrichmentUnlock.
+type EnrichmentUnlock struct {
+	// From The readiness without the source
+	From       string `json:"from"`
+	QuestionId string `json:"questionId"`
+	Rank       int    `json:"rank"`
+	Text       string `json:"text"`
+
+	// To The readiness with it
+	To string `json:"to"`
+}
+
 // Error defines model for Error.
 type Error struct {
 	Code    string `json:"code"`
@@ -3030,13 +3093,19 @@ type FamilyQuestions struct {
 	AskedAt *string         `json:"askedAt,omitempty"`
 
 	// Cannot What this data cannot answer
-	Cannot    []string `json:"cannot"`
-	CostUsd   *float64 `json:"costUsd,omitempty"`
-	Dataset   *string  `json:"dataset,omitempty"`
-	Goals     []string `json:"goals"`
-	Id        string   `json:"id"`
-	ModelUsed *bool    `json:"modelUsed,omitempty"`
-	Queries   *int     `json:"queries,omitempty"`
+	Cannot []string `json:"cannot"`
+
+	// Checks For each known source, whether this data needs it and why
+	Checks  *[]NeedCheck `json:"checks,omitempty"`
+	CostUsd *float64     `json:"costUsd,omitempty"`
+	Dataset *string      `json:"dataset,omitempty"`
+
+	// Enrichments The outside sources a ranked question needs, each with the questions it unlocks and its load state
+	Enrichments *[]EnrichmentProposal `json:"enrichments,omitempty"`
+	Goals       []string              `json:"goals"`
+	Id          string                `json:"id"`
+	ModelUsed   *bool                 `json:"modelUsed,omitempty"`
+	Queries     *int                  `json:"queries,omitempty"`
 
 	// Reason Why there are no questions yet
 	Reason *string `json:"reason,omitempty"`
@@ -4275,6 +4344,13 @@ type MyUnits struct {
 	Person Person   `json:"person"`
 	Roles  []Member `json:"roles"`
 	Units  []Unit   `json:"units"`
+}
+
+// NeedCheck defines model for NeedCheck.
+type NeedCheck struct {
+	Needed bool   `json:"needed"`
+	Reason string `json:"reason"`
+	Source string `json:"source"`
 }
 
 // NeedEffect defines model for NeedEffect.
@@ -6899,6 +6975,11 @@ type ClientInterface interface {
 	// Corresponds with GET /datasets/{id}/customers (the `GetDatasetCustomers` operationId).
 	GetDatasetCustomers(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// LoadEnrichment Load an outside source a ranked question needs; a table source loads at once, an import source lists its files for a person to start the copy
+	//
+	// Corresponds with POST /datasets/{id}/enrichments/{source} (the `LoadEnrichment` operationId).
+	LoadEnrichment(ctx context.Context, id DatasetId, source string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 	//
 	// Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
@@ -8480,6 +8561,21 @@ func (c *Client) PostDatasetCube(ctx context.Context, id DatasetId, reqEditors .
 // Corresponds with GET /datasets/{id}/customers (the `GetDatasetCustomers` operationId).
 func (c *Client) GetDatasetCustomers(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetDatasetCustomersRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// LoadEnrichment Load an outside source a ranked question needs; a table source loads at once, an import source lists its files for a person to start the copy
+//
+// Corresponds with POST /datasets/{id}/enrichments/{source} (the `LoadEnrichment` operationId).
+func (c *Client) LoadEnrichment(ctx context.Context, id DatasetId, source string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewLoadEnrichmentRequest(c.Server, id, source)
 	if err != nil {
 		return nil, err
 	}
@@ -12268,6 +12364,47 @@ func NewGetDatasetCustomersRequest(server string, id DatasetId) (*http.Request, 
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewLoadEnrichmentRequest constructs an http.Request for the LoadEnrichment method
+func NewLoadEnrichmentRequest(server string, id DatasetId, source string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "source", source, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/enrichments/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
 	if err != nil {
 		return nil, err
 	}
@@ -17481,6 +17618,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /datasets/{id}/customers (the `GetDatasetCustomers` operationId).
 	GetDatasetCustomersWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetDatasetCustomersResponse, error)
 
+	// LoadEnrichmentWithResponse Load an outside source a ranked question needs; a table source loads at once, an import source lists its files for a person to start the copy
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/enrichments/{source} (the `LoadEnrichment` operationId).
+	LoadEnrichmentWithResponse(ctx context.Context, id DatasetId, source string, reqEditors ...RequestEditorFn) (*LoadEnrichmentResponse, error)
+
 	// MarkFindingExpectedWithResponse Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -20462,6 +20606,82 @@ func (r GetDatasetCustomersResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetDatasetCustomersResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type LoadEnrichmentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *EnrichmentProposal
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r LoadEnrichmentResponse) GetJSON202() *EnrichmentProposal {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r LoadEnrichmentResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r LoadEnrichmentResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r LoadEnrichmentResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r LoadEnrichmentResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r LoadEnrichmentResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r LoadEnrichmentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r LoadEnrichmentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r LoadEnrichmentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r LoadEnrichmentResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28269,6 +28489,19 @@ func (c *ClientWithResponses) GetDatasetCustomersWithResponse(ctx context.Contex
 	return ParseGetDatasetCustomersResponse(rsp)
 }
 
+// LoadEnrichmentWithResponse Load an outside source a ranked question needs; a table source loads at once, an import source lists its files for a person to start the copy
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/enrichments/{source} (the `LoadEnrichment` operationId).
+func (c *ClientWithResponses) LoadEnrichmentWithResponse(ctx context.Context, id DatasetId, source string, reqEditors ...RequestEditorFn) (*LoadEnrichmentResponse, error) {
+	rsp, err := c.LoadEnrichment(ctx, id, source, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseLoadEnrichmentResponse(rsp)
+}
+
 // MarkFindingExpectedWithResponse Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 //
 // Returns a wrapper object for the known response body format(s).
@@ -31715,6 +31948,67 @@ func ParseGetDatasetCustomersResponse(rsp *http.Response) (*GetDatasetCustomersR
 			return nil, err
 		}
 		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseLoadEnrichmentResponse parses an HTTP response from a LoadEnrichmentWithResponse call
+func ParseLoadEnrichmentResponse(rsp *http.Response) (*LoadEnrichmentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &LoadEnrichmentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest EnrichmentProposal
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
 		var dest NotFound

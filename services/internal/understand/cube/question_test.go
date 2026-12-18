@@ -134,7 +134,12 @@ func engineCube(t *testing.T) *fakeCube {
 	for _, m := range devMonths(t) {
 		base = append(base, readout.Row{m.Month, "40000", "36000"})
 	}
+	var filled []readout.Row
+	for _, m := range devMonths(t) {
+		filled = append(filled, readout.Row{m.Month, "1000", "0"})
+	}
 	return &fakeCube{answers: []answer{
+		{[]string{"sum(IF(place = ''"}, filled},
 		{[]string{"grain = 'base'", "hour IN (16, 17, 18, 19)"}, base},
 		{[]string{"grain = 'month'"}, month},
 		{[]string{"grain = 'hour_day'"}, hours},
@@ -183,7 +188,7 @@ func checkAsked(t *testing.T, qs Questions) {
 		if err := errors.Join(Grounded(a.Answer.Text, a.Answer.Numbers), CheckWording(a.Answer.Text, false)); err != nil {
 			t.Errorf("%s: %v in %q", q.ID, err, a.Answer.Text)
 		}
-		if q.Why[0] == "" || q.Why[1] == "" || q.Why[2] == "" || len(a.Answer.SQL) == 0 || a.Answer.Strength == "" || a.Answer.Strength == StrengthProven {
+		if q.Why[0] == "" || q.Why[1] == "" || q.Why[2] == "" || (len(a.Answer.SQL) == 0 && q.Method != MethodModel && q.Readiness != NeedsEnrichment) || a.Answer.Strength == "" || a.Answer.Strength == StrengthProven {
 			t.Errorf("%s lacks a reason, SQL or a strength no test proved: %+v", q.ID, a)
 		}
 	}

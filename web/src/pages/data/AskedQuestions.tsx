@@ -5,6 +5,7 @@ import { readData } from '../../api/result';
 import type { components } from '../../api/schema';
 import { Chip, type Tone } from '../../ui/Chip';
 import { Skeleton } from '../../ui/Surfaces';
+import { EnrichmentProposals } from './EnrichmentProposals';
 import { NotReady } from './NotReady';
 
 export type FamilyQuestions = components['schemas']['FamilyQuestions'];
@@ -130,6 +131,7 @@ export function AskedQuestions({ id, fallback }: { id: string; fallback?: ReactN
       <ol className="asked-list" aria-label="Questions CEAP asked">
         {data.asked.map((q) => <QuestionCard key={q.id} q={q} />)}
       </ol>
+      <EnrichmentProposals id={id} data={data} />
       {data.cannot.length > 0 && (
         <section aria-label="What this data cannot answer">
           <h3 className="action-group-title">What this data cannot answer</h3>

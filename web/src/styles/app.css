@@ -4018,4 +4018,9 @@ table.stack th {
 .asked-answer { margin: 0; overflow-wrap: anywhere; }
 .asked .chip-row { align-items: center; margin: 0; }
 .role-picker { margin: 0 0 var(--space-3); padding: 0; border: 0; }
+.enrich-facts { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--space-1) var(--space-3); margin: 0; }
+.enrich-facts dt { font-weight: 600; }
+.enrich-facts dd { margin: 0; overflow-wrap: anywhere; }
+.enrich-card ul { margin: 0; padding-left: var(--space-4); }
+@media (max-width: 600px) { .enrich-facts { grid-template-columns: minmax(0, 1fr); } .enrich-facts dd { margin-bottom: var(--space-1); } }
 .role-picker legend { font: var(--md-sys-typescale-title-small); margin-bottom: var(--space-2); }

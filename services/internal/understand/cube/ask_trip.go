@@ -22,10 +22,21 @@ const (
 
 // grammar fills a shape's question templates from its cube.
 type grammar struct {
-	m      *meter
-	p      Plan
-	rows   float64
-	hidden []string
+	m        *meter
+	p        Plan
+	rows     float64
+	hidden   []string
+	enriched map[string]Enriched
+	notes    *notes
+	// names are the zone names and boroughs by place id, once the zone lookup is loaded.
+	names map[string]zone
+}
+
+// notes are what a grammar run leaves besides its questions: the data's months, which proposals count their overlap
+// on, and the need check of each known source.
+type notes struct {
+	months []string
+	checks []NeedCheck
 }
 
 func (g grammar) read(ctx context.Context, grain string, keys []string, values []Value) (Cells, error) {
@@ -69,7 +80,16 @@ func (g grammar) trip(ctx context.Context) ([]found, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	var out []found
+	names, namesSQL, err := g.zoneNames(ctx)
+	if errors.Is(err, ErrOverCap) {
+		return nil, nil, err
+	}
+	g.names = names
+	enriched, err := g.tripEnriched(ctx, t)
+	if err != nil {
+		return nil, nil, err
+	}
+	out := enriched
 	metrics := g.tripMetrics()
 	for i := range metrics {
 		if f, ok := g.tripByHour(t.hours, &metrics[i]); ok {
@@ -85,6 +105,14 @@ func (g grammar) trip(ctx context.Context) ([]found, []string, error) {
 	}
 	out = append(out, changes...)
 	out = append(out, g.tripGuidance(t.places))
+	if namesSQL != "" {
+		for i := range out {
+			if strings.HasPrefix(out[i].q.ID, "place_") {
+				out[i].a.SQL = append(out[i].a.SQL, namesSQL)
+				out[i].q.Enrichment = []string{SourceZones}
+			}
+		}
+	}
 	return out, g.tripCannot(), nil
 }
 
@@ -211,7 +239,7 @@ func (g grammar) tripByPlace(places Cells, m *tripMetric) (found, bool) {
 	parts := make([]string, 0, len(top))
 	for i, pl := range top {
 		n.put(fmt.Sprintf("place_%d", i), mustFloat(pl.id), 0)
-		parts = append(parts, fmt.Sprintf("%s %s at %s", words(g.p.Place), pl.id, m.show(n, fmt.Sprintf("v_%d", i), day(pl))))
+		parts = append(parts, fmt.Sprintf("%s %s%s at %s", words(g.p.Place), pl.id, g.zoneName(n, pl.id), m.show(n, fmt.Sprintf("v_%d", i), day(pl))))
 		share += pl.rides
 	}
 	for k, v := range map[string]float64{"hour_7": 7, "hour_18": 18, "minute_59": 59, "busy": float64(len(busy)), "min_rides": MinPlaceRides} {
@@ -229,6 +257,17 @@ func (g grammar) tripByPlace(places Cells, m *tripMetric) (found, bool) {
 		Columns: append([]string{g.p.Place}, m.columns...), Method: MethodAggregate, Readiness: ReadyNow}
 	a := Answer{Strength: StrengthObserved, SQL: []string{places.SQL}, Numbers: n, Text: text}
 	return found{q: q, a: a, lever: m.lever, support: total, share: share / total, what: pct(share/total) + " of weekday rides in the places it names"}, true
+}
+
+// zoneName is a place's name and borough in brackets, once the zone lookup is loaded.
+func (g grammar) zoneName(n numbers, id string) string {
+	z, ok := g.names[id]
+	if !ok || z.name == "" {
+		return ""
+	}
+	text := fmt.Sprintf(" (%s, %s)", z.name, z.borough)
+	putWords(n, text)
+	return text
 }
 
 // nightOf compares the slowest busy place by day with the same place at night.
@@ -490,7 +529,24 @@ func (g grammar) tripGuidance(places Cells) found {
 	n.put("top", TopPlaces, 0)
 	a := Answer{Strength: StrengthObserved, Numbers: n, SQL: []string{places.SQL}, Limits: []string{testNeedsData},
 		Text: fmt.Sprintf("No guidance ran in this data, so it holds no answer. A test on the %s busiest %s values needs new versions of the data to report.", fmtN(TopPlaces, 0), words(g.p.Place))}
-	return found{q: q, a: a, lever: ActMove, support: total, share: top / max(total, 1), what: fmt.Sprintf("%s of weekday rides in the %d busiest places", pct(top/max(total, 1)), TopPlaces)}
+	f := found{q: q, a: a, lever: ActMove, support: total, share: top / max(total, 1), what: fmt.Sprintf("%s of weekday rides in the %d busiest places", pct(top/max(total, 1)), TopPlaces),
+		needs: []need{{SourceNeighbours, NeedsTest}}}
+	f.q.Enrichment = []string{SourceNeighbours}
+	e, ok := g.ready(SourceNeighbours)
+	if !ok {
+		f.q.Readiness = NeedsEnrichment
+		f.a.Text += " Matched pairs need the zone neighbour table, so that two zones that touch never land in the same pair."
+		return f
+	}
+	far, pairs := notTouching(all[:min(TopPlaces, len(all))], e)
+	n.put("far", float64(far), 0)
+	n.put("pairs", float64(pairs), 0)
+	n.put("touching", float64(len(e.Pairs)), 0)
+	n.put("zones", float64(e.Zones), 0)
+	f.q.Test.Size = fmt.Sprintf("pairs from the %d of %d pairs of the %d busiest zones that do not touch, one of each pair treated", far, pairs, TopPlaces)
+	f.a.Text += fmt.Sprintf(" The zone neighbour table holds %s pairs of touching zones among %s zones. Of the %s pairs of the %s busiest zones, %s do not touch, so riders of a treated zone are less likely to cross into its pair.",
+		fmtN(float64(len(e.Pairs)), 0), fmtN(float64(e.Zones), 0), fmtN(float64(pairs), 0), fmtN(TopPlaces, 0), fmtN(float64(far), 0))
+	return f
 }
 
 // tripCannot says plainly what this trip data cannot answer and why.
@@ -498,7 +554,6 @@ func (g grammar) tripCannot() []string {
 	out := []string{
 		"No rider id: CEAP cannot follow a rider across trips.",
 		"No request data: CEAP cannot see wait times or rides nobody took.",
-		"Lost rides to app ride services need the for-hire trip records (2015 to 2016 only), an enrichment not loaded yet.",
 	}
 	if g.p.End == "" || !slices.ContainsFunc(g.p.Rules, func(r clean.Rule) bool { return r.Column == clean.Speed }) {
 		out = append(out, "No end time: CEAP cannot measure trip speed.")

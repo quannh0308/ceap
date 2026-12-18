@@ -95,6 +95,7 @@ var Rows = map[string]Row{
 	"ListTokens":              {Operation: "listTokens", Right: "read", Object: "self"},
 	"ListUnitMembers":         {Operation: "listUnitMembers", Right: "read", Object: "unit:path.id"},
 	"ListUnits":               {Operation: "listUnits", Right: "read", Object: "list"},
+	"LoadEnrichment":          {Operation: "loadEnrichment", Right: "approve", Object: "dataset:path.id"},
 	"MarkFindingExpected":     {Operation: "markFindingExpected", Right: "approve", Object: "dataset:path.id"},
 	"MoveObject":              {Operation: "moveObject", Right: "administer", Object: "any:path.id"},
 	"MoveUnit":                {Operation: "moveUnit", Right: "administer", Object: "unit:path.id", Also: "unit:body.parent:administer"},

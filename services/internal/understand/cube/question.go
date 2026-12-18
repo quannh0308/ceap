@@ -25,7 +25,7 @@ const (
 	MinQuestionRows   = 1000
 	MinQuestionEvents = 20
 	MaxPhrased        = 20
-	EngineFormat      = 2
+	EngineFormat      = 3
 	EngineCapUSD      = 1.0
 )
 
@@ -106,6 +106,19 @@ type Questions struct {
 	Stopped   string   `json:"stopped,omitempty"`
 	ModelUsed bool     `json:"modelUsed"`
 	AskedAt   string   `json:"askedAt,omitempty"`
+	// Enrichments are the outside sources a ranked question needs, with the questions each one unlocks.
+	Enrichments []Proposal `json:"enrichments,omitempty"`
+	// Checks say for each known source whether this data needs it, and why.
+	Checks []NeedCheck `json:"checks,omitempty"`
+	// Inputs names the sources and models the run read besides the cube.
+	Inputs string `json:"inputs,omitempty"`
+}
+
+// NeedCheck is whether a family's data needs one outside source, with the evidence.
+type NeedCheck struct {
+	Source string `json:"source"`
+	Needed bool   `json:"needed"`
+	Reason string `json:"reason"`
 }
 
 // numbers collects the numbers an answer may say; each is stored as the text shows it.
