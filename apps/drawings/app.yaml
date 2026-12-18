@@ -1,0 +1,11 @@
+app: drawings
+version: 1.0.0
+publisher: ceap
+summary: Draws what CEAP understood about each family and the flows it runs, in your words.
+costPerRun: Free. It reads CEAP's own records; no job runs.
+contract: 1
+default: true
+provides:
+  panels:
+    - name: understood
+    - name: flows

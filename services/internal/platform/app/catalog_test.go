@@ -29,7 +29,7 @@ func TestLoadCatalogReadsTheCommittedApps(t *testing.T) {
 	for _, e := range c.Apps() {
 		ids = append(ids, e.Manifest.App+":"+e.Manifest.Runtime())
 	}
-	if strings.Join(ids, ",") != "anomaly-watch:declarative,catalog-fill:declarative,catalog-fill-grounded:declarative,csv-url-connector:lambda,customer-value:declarative,data-fix:declarative,data-insights:declarative,features-sql:glue,fraud-check:declarative,fraud-check-features:glue,github-route:lambda,log-connector:lambda,logistic-model:glue,rag-enrich:lambda,review-request:declarative,slack-ask:lambda,slot-probe:glue" {
+	if strings.Join(ids, ",") != "anomaly-watch:declarative,catalog-fill:declarative,catalog-fill-grounded:declarative,csv-url-connector:lambda,customer-value:declarative,data-fix:declarative,data-insights:declarative,drawings:declarative,features-sql:glue,fraud-check:declarative,fraud-check-features:glue,github-route:lambda,log-connector:lambda,logistic-model:glue,rag-enrich:lambda,review-request:declarative,slack-ask:lambda,slot-probe:glue" {
 		t.Fatalf("apps = %v", ids)
 	}
 	raw, err := fs.ReadFile(c.TemplateFS(), "review-request/templates/email-subject.txt")
