@@ -126,7 +126,7 @@ func sentence(s string) string {
 func transactionValues(p Plan) []Value {
 	out := []Value{col("rows"), col("outcome")}
 	if p.Amount != "" {
-		out = append(out, mapValue("sums", p.Amount, "s_amount"))
+		out = append(out, mapValue("sums", p.Amount, "s_amount"), mapValue("counts", p.Amount, "n_amount"))
 	}
 	return out
 }
@@ -206,12 +206,12 @@ func txAmount(p Plan, types Cells, digests map[string]Centroids, dsql, grain str
 		return Statement{}
 	}
 	p99, _ := d.Quantile(0.99)
-	var sum, rows float64
+	var sum, clean float64
 	for _, c := range types.Rows {
-		sum, rows = sum+c.N["s_amount"], rows+c.N["rows"]
+		sum, clean = sum+c.N["s_amount"], clean+c.N["n_amount"]
 	}
 	text := fmt.Sprintf("The median %s is %s and the 99th percentile %s; the average is %s.",
-		words(p.Amount), plain(med), plain(p99), plain(sum/max(rows, 1)))
+		words(p.Amount), plain(med), plain(p99), plain(sum/max(clean, 1)))
 	return Statement{ID: "amount", Text: text, Value: round(med, 2), Unit: UnitCount, Denominator: "clean transactions",
 		SQL: dsql, Cells: where(p, grain), Size: 0.55}
 }

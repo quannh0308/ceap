@@ -216,9 +216,9 @@ func TestATransactionStoryWithAnHourIndexHasNoCalendar(t *testing.T) {
 	p := Plan{Dataset: "pay", Version: 4, Rows: 300, Shape: ShapeTransaction, Time: "step", TimeKind: TimeIndex, Type: "type", Amount: "amount", Outcome: "is_fraud", OutcomeValue: "1", Measures: []string{"amount"}}
 	q := &fakeCube{answers: []answer{
 		{[]string{"UNNEST"}, []readout.Row{{"amount", "10", "150"}, {"amount", "1000", "150"}}},
-		{[]string{"grain = 'day'"}, []readout.Row{{"10", "50", "1", "500"}, {"2", "100", "1", "1000"}, {"", "0", "0", "0"}, {"3", "150", "2", "1500"}}},
-		{[]string{"grain = 'type'"}, []readout.Row{{"PAYMENT", "200", "0", "2000"}, {"TRANSFER", "100", "4", "90000"}}},
-		{[]string{"grain = 'band'"}, []readout.Row{{"1000.00 to 10000.00", "200", "0", "0"}, {"0", "100", "0", "0"}}},
+		{[]string{"grain = 'day'"}, []readout.Row{{"10", "50", "1", "500", "50"}, {"2", "100", "1", "1000", "100"}, {"", "0", "0", "0", "0"}, {"3", "150", "2", "1500", "150"}}},
+		{[]string{"grain = 'type'"}, []readout.Row{{"PAYMENT", "200", "0", "2000", "200"}, {"TRANSFER", "100", "4", "90000", "100"}}},
+		{[]string{"grain = 'band'"}, []readout.Row{{"1000.00 to 10000.00", "200", "0", "0", "200"}, {"0", "100", "0", "0", "100"}}},
 	}}
 	story, err := Tell(context.Background(), q, p, State{Status: StatusBuilt, Rows: 300})
 	if err != nil {
@@ -318,5 +318,14 @@ func TestAGrowthOverTenTimesReadsAsTimes(t *testing.T) {
 	}
 	if got := moved(0.25); got != "rose 25.0%" {
 		t.Fatalf("moved %q", got)
+	}
+}
+
+func TestTheAverageAmountDividesTheCleanSumByTheCleanCount(t *testing.T) {
+	d := Centroids{{M: 30, W: 1}, {M: 40, W: 1}}
+	types := Cells{Rows: []Cell{{Key: []string{"Swipe"}, N: map[string]float64{"rows": 100, "s_amount": 4000, "n_amount": 80}}}}
+	got := txAmount(Plan{Amount: "amount"}, types, map[string]Centroids{"amount": d}, "", "total")
+	if !strings.Contains(got.Text, "the average is 50.") {
+		t.Fatalf("amount %q", got.Text)
 	}
 }
