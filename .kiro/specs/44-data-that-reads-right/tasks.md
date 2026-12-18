@@ -92,7 +92,7 @@ Risks that could double a part:
   - [x] 1.1 Role finder (`entity`, `event`, `link`, `reference`); the `state` match dropped from the status rule. Built with 44a (ruling of 2026-12-17): table kinds and the `state` match dropped.
   - [x] 1.2 `packs.Defaults` to general only; shop roles and `shopActive` only when shop is confirmed or suggested by the margin; shop evidence for Olist or Online Retail if 44b.0 shows they miss the margin
   - [x] 1.3 Re-mine of every stored result: a one-time admin call per stage with the summed estimate shown first, through the gated mining path; Olist and Online Retail regression against their stored copies. Built 2026-12-18 as `POST /families/remine` with `dryRun`
-  - [x] 1.4 Row nouns per table, with edit in the table panel. Built with 44a (ruling of 2026-12-17); the edit in the table panel is left to 44b.
+  - [x] 1.4 Row nouns per table, with edit in the table panel. Built with 44a (ruling of 2026-12-17); the edit in the table panel built 2026-12-18 (`PUT /families/{id}/nouns`, the "What one row is" card).
   - _Requirements: 6.1-6.4_
 - [x] 44b.2 Packs from evidence (1-1.5 days)
   - [x] 2.1 Value evidence in `packs.Suggest`; top two packs offered with reasons when no winner
