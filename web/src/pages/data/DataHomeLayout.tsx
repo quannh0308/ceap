@@ -98,7 +98,7 @@ function MenuLink({ id, section }: { id: string; section: Section }) {
   return (
     <NavLink to={section.path ? `/data/${id}/${section.path}` : `/data/${id}`} end className={section.sub ? 'data-menu-link sub' : 'data-menu-link'}>
       <span>{section.label}</span>
-      {section.count && <>{' '}<span className="data-menu-count">{section.count}</span></>}
+      {section.count && <>{' '}<span className={section.count.length > 12 ? 'data-menu-count long' : 'data-menu-count'}>{section.count}</span></>}
     </NavLink>
   );
 }

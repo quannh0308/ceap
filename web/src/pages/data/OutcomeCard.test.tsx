@@ -74,3 +74,10 @@ test('a derived label counts its rows, drops drivers from its own definition and
   expect(bars).toHaveTextContent('A more common store_and_fwd_flag value');
   expect(bars).not.toHaveTextContent('fare_amount');
 });
+
+test('the predicts line names the population once', async () => {
+  const { describePredicts } = await import('./outcomeWords');
+  expect(describePredicts({ state: 'passed', mode: 'full', predicts: 'tip_amount >= 0.2 * fare_amount on the rows where payment_type = 1', population: 'payment_type = 1' }))
+    .toBe('Predicts: tip_amount >= 0.2 * fare_amount on the rows where payment_type = 1. The gated run after Accept.');
+  expect(describePredicts({ state: 'passed', mode: 'full', predicts: 'a tip', population: 'payment_type = 1' })).toBe('Predicts: a tip (rows where payment_type = 1). The gated run after Accept.');
+});

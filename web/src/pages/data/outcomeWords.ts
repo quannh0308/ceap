@@ -122,7 +122,7 @@ export function describePredicts(card: OutcomeCard): string {
     ? `The champion learned on the features of the ${card.championApp} app, which beat CEAP's own features.`
     : card.mode === 'first' ? 'A capped first model CEAP trained by itself.' : 'The gated run after Accept.';
   if (!card.predicts) return who;
-  const rows = card.population ? ` (rows where ${card.population})` : '';
+  const rows = card.population && !card.predicts.includes(card.population) ? ` (rows where ${card.population})` : '';
   return `Predicts: ${card.predicts}${rows}. ${who}`;
 }
 
