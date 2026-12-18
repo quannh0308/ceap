@@ -147,7 +147,7 @@ export class SlotRole extends Construct {
     const vpc = new ec2.Vpc(this, 'Vpc', {
       vpcName: `ceap-${config.stage}-slot`,
       ipAddresses: ec2.IpAddresses.cidr(SLOT_CIDR),
-      maxAzs: 1,
+      availabilityZones: [`${config.region}a`],
       natGateways: 0,
       subnetConfiguration: [{ name: 'slot', subnetType: ec2.SubnetType.PRIVATE_ISOLATED, cidrMask: 25 }],
     });
