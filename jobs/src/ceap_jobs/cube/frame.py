@@ -3,7 +3,7 @@ from functools import reduce
 from pyspark.sql import Column, DataFrame
 from pyspark.sql import functions as sf
 
-from ceap_jobs.cube.plan import Plan, Rule
+from ceap_jobs.cube.plan import DERIVED, Plan, Rule
 
 DAY_HOURS = tuple(range(7, 19))
 NIGHT_HOURS = tuple(range(0, 6))
@@ -34,6 +34,9 @@ def add_derived(df: DataFrame, plan: Plan) -> DataFrame:
     if plan.amount and plan.distance:
         fpm = sf.when(number(plan.distance) >= 0.5, number(plan.amount) / number(plan.distance))
         df = df.withColumn("_fpm", fpm)
+    for name in DERIVED:
+        if name not in df.columns:
+            df = df.withColumn(name, sf.lit(None).cast("double"))
     return df
 
 
@@ -57,7 +60,8 @@ def rule_hit(r: Rule) -> Column:
 
 def add_rules(df: DataFrame, plan: Plan) -> DataFrame:
     for i, r in enumerate(plan.rules):
-        df = df.withColumn(f"_r{i}", rule_hit(r))
+        readable = r.column in df.columns and (not r.unless_column or r.unless_column in df.columns)
+        df = df.withColumn(f"_r{i}", rule_hit(r) if readable else sf.lit(False))
     flags = [sf.col(f"_r{i}") for i in range(len(plan.rules))]
     clean = ~reduce(lambda a, b: a | b, flags) if flags else sf.lit(True)
     hard = [f for f, r in zip(flags, plan.rules, strict=True) if r.kind != "drop"]

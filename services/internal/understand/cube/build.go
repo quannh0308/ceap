@@ -30,6 +30,7 @@ func BuildPlan(t business.Table) (Plan, bool) {
 		planTrip(&p, t, start, end, cols)
 	case ShapeTransaction:
 		planTransaction(&p, t, start, cols)
+		p.End = end
 	case ShapeSnapshot:
 		planSnapshot(&p, t)
 	case ShapeLog:
@@ -40,7 +41,7 @@ func BuildPlan(t business.Table) (Plan, bool) {
 	if t.Rows <= MaxWhenRows {
 		p.When = whenColumns(t)
 	}
-	p.Rules = keepReadable(p.Rules, t)
+	p.Rules = keepReadable(p.Rules, t, p)
 	p.Positive = positiveColumns(t, p)
 	return p, true
 }
@@ -155,11 +156,18 @@ func whenColumns(t business.Table) []string {
 	return out
 }
 
-// keepReadable drops the rules whose columns the cube cannot read.
-func keepReadable(rules []clean.Rule, t business.Table) []clean.Rule {
+// keepReadable drops the rules whose columns the cube cannot read, a derived one included when the plan lacks
+// its inputs.
+func keepReadable(rules []clean.Rule, t business.Table, p Plan) []clean.Rule {
+	derived := map[string]bool{
+		clean.Duration: p.Time != "" && p.End != "",
+		clean.Speed:    p.Time != "" && p.End != "" && p.Distance != "",
+		clean.Fpm:      p.Amount != "" && p.Distance != "",
+	}
 	var out []clean.Rule
 	for _, r := range rules {
-		if _, ok := t.Column(r.Column); ok || strings.HasPrefix(r.Column, "_") {
+		_, ok := t.Column(r.Column)
+		if ok || derived[r.Column] {
 			out = append(out, r)
 		}
 	}

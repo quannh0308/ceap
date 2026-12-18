@@ -303,6 +303,26 @@ def test_a_transaction_cube_with_an_hour_index_has_no_calendar(spark: SparkSessi
     assert median == pytest.approx(transfer[len(transfer) // 2], rel=0.15)
 
 
+def test_a_rule_on_a_column_the_table_lacks_names_no_row(spark: SparkSession, taxi: int) -> None:
+    plan = taxi_plan(taxi) | {
+        "end": "",
+        "rules": [
+            *TAXI_RULES,
+            {
+                "name": "ride over 24 hours",
+                "kind": "error",
+                "column": "_duration",
+                "op": ">",
+                "value": 86400,
+            },
+        ],
+    }
+    body = run(
+        ["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], FakeDb(), spark
+    )
+    assert body["rules"]["ride over 24 hours"] == 0 and body["rows"] == taxi
+
+
 def test_a_plan_refuses_unsafe_names() -> None:
     base = {"dataset": "x_cube", "version": 1, "rows": 1, "shape": "trip"}
     with pytest.raises(ValueError, match="not a column name"):

@@ -136,3 +136,16 @@ func TestEachShapePlansItsOwnKeys(t *testing.T) {
 		t.Errorf("logs %+v", logs)
 	}
 }
+
+func TestARuleOnADerivedColumnNeedsItsInputsInThePlan(t *testing.T) {
+	tb := loadTable(t, "nyc_yellow")
+	p := Plan{Time: "tpep_pickup_datetime"}
+	kept := keepReadable([]clean.Rule{{Name: "ride over 24 hours", Column: clean.Duration}, {Name: "negative fare", Column: "fare_amount"}}, tb, p)
+	if len(kept) != 1 || kept[0].Name != "negative fare" {
+		t.Fatalf("kept %+v", kept)
+	}
+	p.End = "tpep_dropoff_datetime"
+	if kept := keepReadable([]clean.Rule{{Name: "ride over 24 hours", Column: clean.Duration}}, tb, p); len(kept) != 1 {
+		t.Fatal("a duration with a start and an end is readable")
+	}
+}
