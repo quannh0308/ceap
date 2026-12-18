@@ -218,7 +218,7 @@ func FormatCount(n int64) string { return formatCount(n) }
 
 var packKinds = map[string]string{"transaction": "Payments", "client": "Bank clients", "account": "Bank accounts", "card": "Cards", "loan": "Loans"}
 
-// describePackFamily writes line 1 from the active domain pack, such as "Payments: 5,000 transactions from 5,000 sender accounts, 57 marked as fraud (1.1%).".
+// describePackFamily writes line 1 from the active domain pack, such as "Payments: 5,000 transactions from about 1,230 sender accounts, 57 marked as fraud (1.1%).".
 func describePackFamily(f Family) (string, bool) {
 	main := f.Table(f.ID)
 	names := make([]string, 0, len(main.Columns))
@@ -234,7 +234,7 @@ func describePackFamily(f Family) (string, bool) {
 		}
 		out := fmt.Sprintf("%s: %s %ss", kind, formatCount(main.Rows), noun)
 		if c, ok := packColumn(p, main, "client"); ok {
-			out += fmt.Sprintf(" from %s %s", formatCount(min(c.DistinctCount, main.Rows)), senderWord(c.Name))
+			out += clientsText(c.DistinctCount, main.Rows, senderWord(c.Name))
 		}
 		if c, ok := packColumn(p, main, "fraud_flag"); ok && c.Mean != nil {
 			out += fmt.Sprintf(", %s marked as fraud (%.1f%%)", formatCount(int64(math.Round(*c.Mean*float64(main.Rows)))), *c.Mean*100)
@@ -252,6 +252,23 @@ func packColumn(p *packs.Pack, t business.Table, role string) (dataset.ColumnPro
 		}
 	}
 	return dataset.ColumnProfile{}, false
+}
+
+// clientsText words a profile's distinct count, an estimate: near one per row it says so, else it rounds to three
+// figures.
+func clientsText(distinct, rows int64, word string) string {
+	if float64(distinct) >= 0.99*float64(rows) {
+		return fmt.Sprintf(", nearly one of its %s each", word)
+	}
+	return fmt.Sprintf(" from about %s %s", formatCount(roundFigures(distinct, 3)), word)
+}
+
+func roundFigures(n int64, figures int) int64 {
+	if n <= 0 {
+		return n
+	}
+	p := math.Pow(10, math.Floor(math.Log10(float64(n)))-float64(figures-1))
+	return int64(math.Round(float64(n)/p) * p)
 }
 
 func senderWord(col string) string {

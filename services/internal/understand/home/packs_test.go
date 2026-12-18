@@ -100,7 +100,11 @@ func TestBankLineOneIsWrittenFromThePack(t *testing.T) {
 		dataset.ColumnProfile{Name: "is_fraud", Type: "bigint", Mean: ptr(0.0114)})
 	g.Tables[0].Columns[1].DistinctCount = 5000
 	g.Packs = active
-	if got := describeOf(BuildFamily(g, nil)); got != "Payments: 5,000 transactions from 5,000 sender accounts, 57 marked as fraud (1.1%)." {
+	if got := describeOf(BuildFamily(g, nil)); got != "Payments: 5,000 transactions, nearly one of its sender accounts each, 57 marked as fraud (1.1%)." {
+		t.Fatal(got)
+	}
+	g.Tables[0].Columns[1].DistinctCount = 1234
+	if got := describeOf(BuildFamily(g, nil)); got != "Payments: 5,000 transactions from about 1,230 sender accounts, 57 marked as fraud (1.1%)." {
 		t.Fatal(got)
 	}
 	g.Packs = nil
