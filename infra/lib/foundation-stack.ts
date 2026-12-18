@@ -72,6 +72,7 @@ export class FoundationStack extends Stack {
             'kms:EncryptionContext:aws:s3:arn': [
               `arn:aws:s3tables:${config.region}:${config.account}:bucket/ceap-${config.stage}-tables/*`,
               `arn:aws:s3tables:${config.region}:${config.account}:bucket/ceap-${config.stage}-personal/*`,
+              `arn:aws:s3tables:${config.region}:${config.account}:bucket/ceap-${config.stage}-slot/*`,
             ],
           },
         },
