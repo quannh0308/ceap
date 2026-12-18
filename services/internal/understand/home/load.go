@@ -70,6 +70,11 @@ func buildLoaded(g business.Group, mined business.Result) Family {
 	return f
 }
 
+// FamilyGroup is the family's tables with these packs: the discovered tables and the tables its mining result read.
+func FamilyGroup(ctx context.Context, src business.Sources, id string, mined business.Result) (business.Group, error) {
+	return loadTables(ctx, src, id, mined)
+}
+
 // loadTables is the family's group: the discovered tables and the tables its mining result read.
 func loadTables(ctx context.Context, src business.Sources, id string, mined business.Result) (business.Group, error) {
 	g, err := business.LoadGroup(ctx, src, id)

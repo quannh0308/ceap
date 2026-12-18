@@ -608,8 +608,9 @@ server from the actions.
 ### Bank meaning and personal data (milestone 39a)
 
 CEAP reads a family through **role packs**: versioned files of column
-meanings and outcome templates (`packs/`). It ships `general`, `shop` and
-`bank`; a family with no choice reads general and shop. Full rules:
+meanings and outcome templates (`packs/`). It ships `general`, `shop`, `bank` and
+`telco`. Since milestone 44b a family with no choice reads general and
+the pack its own data suggests, never shop by default. Full rules:
 `docs/15-company-data.md`.
 
 - **Suggest and confirm:** `packs.Suggest` names a pack when at least 30%
@@ -622,6 +623,7 @@ meanings and outcome templates (`packs/`). It ships `general`, `shop` and
 - **Summary:** the top 3 mined facts ("What stands out"), "What your data
   can answer", the pack card and a one-line top proposal. Products and
   Customers show only when a table has an `item` or a `person` column.
+  Since 44b both are shop pages and also need the shop pack.
 - **Personal data:** ingest detects personal columns, keeps raw values in
   the personal table bucket `ceap-<stage>-personal`, and writes
   `<column>__h` hashes to the shared lake. Only the ingest role writes the
@@ -719,6 +721,35 @@ score tables. Routes: `GET /models/{name}/gaps`, `GET` and `PUT
 /models/{name}/remedy`, `POST /models/{name}/remedy/{rung}/run`, `POST
 /models/{name}/rollback`. MCP read tool: `get_model_gaps`.
 
+
+### Meaning from the data (milestone 44b)
+
+- **Packs from evidence:** `packs.Choose` gives the confirmed choice, else
+  general and the pack `packs.Suggest` picks. A two-value column whose
+  name matches a pack's label role (`is_fraud` for bank) counts 3, a name
+  match counts 1. With no winner the family reads general and `GET
+  /families/{id}/packs` offers the top two packs with their reasons.
+  Released pack files never change: the card roles and the card payment
+  table are in `bank@1.1.0`, and `shop@1.1.0` no longer calls a flag a
+  fraud marker.
+- **Label columns:** mining finds at most one label per table
+  (`business.FindLabels`): a two-value column whose name reads as an
+  outcome or a pack label role. A column named like a rule flag
+  (`isFlaggedFraud`) is the rule baseline. Generator columns, copies and
+  the columns of a table joined on a generator column are leakage. Each
+  label is a suggested action of kind `outcome`, a brain outcome in state
+  `suggested` and a proposal; nothing learns it until a person accepts it
+  (44c).
+- **Words:** shop roles, the Products and Customers pages, "Ask for
+  reviews after delivery" and the segment words "champions" and "loyal"
+  need the shop pack. Other data reads "most active", "regular", "new",
+  "slowing" and "inactive". A person can correct a table's row noun
+  (`PUT /families/{id}/nouns`).
+- **Re-mine:** a result that recorded no packs was mined with general and
+  shop, so it is stale. `POST /families/remine` (right `administer`)
+  checks every family in the background and stores a report with an
+  Athena estimate per family; `dryRun: false` mines each stale family
+  once through the existing mining path.
 ### Organizations and teams (milestones 41a to 41e)
 
 CEAP keeps one tree of **org units** per deployment. The root is the

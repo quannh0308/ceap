@@ -265,6 +265,9 @@ func missingRoles(p brain.Plan) string {
 		}
 		parts = append(parts, o.Name+" "+reason)
 	}
+	if len(parts) == 0 {
+		return "no label column, and no pack outcome fits this data"
+	}
 	return strings.Join(parts, "; ")
 }
 

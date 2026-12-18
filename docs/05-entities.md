@@ -27,7 +27,7 @@ lifecycle, whether or not it has its own row.
 | **Action option** | one action kind a program allows, with its settings | kind, method, threshold, channel, who | `auto_fill`, `lookup_same_key`, min confidence 0.9 |
 | **Budget** | a daily cap that the arbiter enforces | scope (program or shared), key, cap, used | asks per owner per day: 20, used 7 |
 | **Executor config** | how one action kind reaches the outside world for one program | kind, target, secret reference, status (`ok`, `failing`) | `ask` by webhook, status `ok` |
-| **Role pack** | a versioned file of column meanings (pack roles), value words and outcome templates for one domain; a family reads general and shop until a person confirms another | id (`<name>@<version>`), pack roles (name, kind), tables, words, outcome templates | `bank@1.0.0`, confirmed for `paysim` |
+| **Role pack** | a versioned file of column meanings (pack roles), value words and outcome templates for one domain; a family reads general and the pack its data suggests until a person confirms another, never shop by default | id (`<name>@<version>`), pack roles (name, kind), tables, words, outcome templates | `bank@1.1.0`, suggested for `card_episodes` by `is_fraud` |
 | **Outcome template** | a pack's ready label definition, in one state on the family's data: can learn, needs more data or cannot test fairly | name, label, entity, needed roles, label time, who learns it | fraud: "The transaction is fraud", learned by the Fraud check app |
 | **Personal column** | a column that holds personal data; raw values stay in the personal store, the shared lake holds `<column>__h` | column, kind, reason, normaliser | `so_dien_thoai`, phone, `phone@1` |
 

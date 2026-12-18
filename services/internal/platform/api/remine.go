@@ -171,7 +171,7 @@ func (s *Server) staleFamily(ctx context.Context, id string) (row remineRow, sta
 		return row, false, nil
 	}
 	src.Packs = active
-	g, err := business.LoadGroup(ctx, src, id)
+	g, err := home.FamilyGroup(ctx, src, id, stored.Result)
 	if errors.Is(err, business.ErrNoReadyVersion) {
 		return row, false, nil
 	}
