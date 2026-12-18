@@ -48,7 +48,8 @@ func CheckAsk(t business.Table, shape string) AskCheck {
 	contact := ""
 	for i := range t.Columns {
 		c := t.Columns[i]
-		if contactColumn.MatchString(c.Name) || (t.Notes != nil && contactColumn.MatchString(strings.ReplaceAll(t.Notes.Personal[c.Name], " ", "_"))) {
+		named := contactColumn.MatchString(c.Name) || (t.Notes != nil && contactColumn.MatchString(strings.ReplaceAll(t.Notes.Personal[c.Name], " ", "_")))
+		if named && c.DistinctCount > MaxCoarse {
 			contact = c.Name
 			break
 		}

@@ -24,6 +24,11 @@ func TestTheAskCheckReadsThePersonKeyAndTheContactColumn(t *testing.T) {
 	if ask := CheckAsk(withMail, ShapeSnapshot); ask.Mode != AskPersonal || ask.Contact != "email" || !strings.Contains(ask.Text, "Ask action, with a holdout") {
 		t.Fatalf("with a contact column %+v", ask)
 	}
+	flag := loadTable(t, "ibm_telco_churn")
+	flag.Columns = append(flag.Columns, dataset.ColumnProfile{Name: "phone", Type: "string", DistinctCount: 2})
+	if ask := CheckAsk(flag, ShapeSnapshot); ask.Mode != AskRoute {
+		t.Fatalf("a yes or no column named phone is no contact: %+v", ask)
+	}
 	if ask := CheckAsk(business.Table{}, ShapeLog); ask.Mode != AskNone || strings.Contains(ask.Text, "guidance") {
 		t.Fatalf("an empty table %+v", ask)
 	}
