@@ -5,12 +5,11 @@ const SQL: SlotResult = { app: 'features-sql', stage: 'features', state: 'passed
 
 test('a judged app reads its result, CEAP numbers, its gap over the default and the leak check', () => {
   render(<SlotTable slots={[SQL, { app: 'logistic-model', stage: 'model', state: 'failed' }]} />);
-  expect(screen.getByRole('table', { name: /Stage apps judged/ })).toBeTruthy();
+  expect(screen.getByRole('region', { name: /Stage apps judged/ })).toBeTruthy();
   expect(screen.getByText('Champion')).toBeTruthy();
-  expect(screen.getByText('0.991')).toBeTruthy();
-  expect(screen.getByText('+0.031 to +0.052')).toBeTruthy();
-  expect(screen.getByText('passed: 30,000 rows at 3 cut times')).toBeTruthy();
-  expect(screen.getByText('not needed: CEAP keeps the test labels')).toBeTruthy();
+  expect(screen.getByText(/PR-AUC 0.991, default 0.949, rule 0.006. Gap over the default, 95%: \+0.031 to \+0.052/)).toBeTruthy();
+  expect(screen.getByText(/Leak check: passed: 30,000 rows at 3 cut times/)).toBeTruthy();
+  expect(screen.getByText(/not needed: CEAP keeps the test labels/)).toBeTruthy();
 });
 
 test('missing numbers read as a dash and an empty list renders nothing', () => {

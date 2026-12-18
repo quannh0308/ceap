@@ -36,28 +36,17 @@ export function describeLeak(s: SlotResult): string {
 export function SlotTable({ slots }: { slots: SlotResult[] }) {
   if (slots.length === 0) return null;
   return (
-    <table className="compare-table slot-table">
-      <caption>Stage apps judged on this outcome, on the full test window</caption>
-      <thead>
-        <tr>
-          <th scope="col">App</th><th scope="col">Stage</th><th scope="col">Result</th><th scope="col">PR-AUC</th>
-          <th scope="col">Default</th><th scope="col">Gap over default, 95%</th><th scope="col">Rule</th><th scope="col">Leak check</th>
-        </tr>
-      </thead>
-      <tbody>
+    <section className="slot-list" aria-label="Stage apps judged on this outcome">
+      <span className="who">Stage apps judged on this outcome, on the full test window</span>
+      <ul>
         {slots.map((s) => (
-          <tr key={s.app}>
-            <td>{s.app}</td>
-            <td>{s.stage}</td>
-            <td>{STATES[s.state] ?? s.state}{s.champion && <> <Chip tone="success">Champion</Chip></>}{s.reason && <p className="muted">{s.reason}</p>}</td>
-            <td>{measure(s.prAuc)}</td>
-            <td>{measure(s.defaultPrAuc)}</td>
-            <td>{describeGap(s)}</td>
-            <td>{measure(s.rulePrAuc)}</td>
-            <td>{describeLeak(s)}</td>
-          </tr>
+          <li key={s.app}>
+            <p><strong>{s.app}</strong> <span className="muted">{s.stage} stage</span> {STATES[s.state] ?? s.state}{s.champion && <> <Chip tone="success">Champion</Chip></>}</p>
+            {s.prAuc !== undefined && <p>PR-AUC {measure(s.prAuc)}, default {measure(s.defaultPrAuc)}, rule {measure(s.rulePrAuc)}. Gap over the default, 95%: {describeGap(s)}.</p>}
+            <p className="muted">Leak check: {describeLeak(s)}.{s.reason && <> {s.reason}.</>}</p>
+          </li>
         ))}
-      </tbody>
-    </table>
+      </ul>
+    </section>
   );
 }
