@@ -115,7 +115,9 @@ func checkCompare(s string, at []int, n map[string]float64, more bool) error {
 	return nil
 }
 
-func numberGroup(name string) string { return groupStart.ReplaceAllString(groupEnd.ReplaceAllString(name, ""), "") }
+func numberGroup(name string) string {
+	return groupStart.ReplaceAllString(groupEnd.ReplaceAllString(name, ""), "")
+}
 
 func namesOf(v float64, n map[string]float64) []string {
 	var out []string
