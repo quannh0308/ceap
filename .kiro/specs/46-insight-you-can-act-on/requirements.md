@@ -213,6 +213,9 @@ I can decide.
    actionability, each a number from 0 to 1 with its reason shown.
 5. Every question and answer SQL SHALL come from a template with filled
    slots. The language model SHALL NOT write SQL, filters or groups.
+   Spec 47 makes one scoped exception: for a free ask, the model picks a
+   typed query plan, which code checks and renders (spec 47,
+   Requirement 4.12).
 6. Every number in an answer, including derived numbers such as a
    percentage change, SHALL be stored in `Answer.Numbers`. The model
    text SHALL pass the grounding check against those numbers.
