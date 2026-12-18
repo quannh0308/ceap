@@ -219,7 +219,7 @@ func modelOf(lm *gen.LearnedModel) (cube.Model, bool) {
 	if c == nil || c.Passed == nil || !*c.Passed || c.Auc == nil || c.TestRows == nil {
 		return cube.Model{}, false
 	}
-	m := cube.Model{Name: lm.Name, Predicts: lm.Outcome, Entity: lm.Entity, AUC: *c.Auc, TestRows: *c.TestRows, Examples: lm.Examples, Positives: lm.Positives}
+	m := cube.Model{Name: lm.Name, Predicts: cmpOr(derefText(c.Predicts), lm.Outcome), Entity: lm.Entity, AUC: *c.Auc, TestRows: *c.TestRows, Examples: lm.Examples, Positives: lm.Positives}
 	if c.RuleAuc != nil {
 		m.RuleAUC = *c.RuleAuc
 	}

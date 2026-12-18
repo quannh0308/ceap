@@ -60,10 +60,10 @@ func (g grammar) model(m *Model) (found, bool) {
 		n.put("predicts_"+tok, v, digits)
 	}
 	entity := cmpText(m.Entity, "row")
-	q := Question{ID: "model_" + m.Name, Text: fmt.Sprintf("Which %ss are most likely to have %s?", entity, m.Predicts), Template: "model.rank",
+	q := Question{ID: "model_" + m.Name, Text: fmt.Sprintf("Which %ss does the %s model rank highest for %q?", entity, m.Name, m.Predicts), Template: "model.rank",
 		Slots: map[string]string{"model": m.Name, "outcome": m.Predicts}, Metric: "chance of " + m.Predicts, Formula: "the " + m.Name + " model's score, judged by AUC on held-out rows",
 		Columns: m.Drivers, Method: MethodModel, Readiness: ReadyNow}
-	text := fmt.Sprintf("The %s model ranks %ss by the chance of %s. On %s held-out %ss it scores AUC %s, against %s for the best one-column rule.",
+	text := fmt.Sprintf("The %s model ranks %ss by the chance that %s. On %s held-out %ss it scores AUC %s, against %s for the best one-column rule.",
 		m.Name, entity, m.Predicts, fmtN(n.put("test_rows", float64(m.TestRows), 0), 0), entity, fmtN(n.put("auc", m.AUC, 2), 2), fmtN(n.put("rule_auc", m.RuleAUC, 2), 2))
 	if len(m.Drivers) > 0 {
 		text += fmt.Sprintf(" What goes with a high score: %s.", strings.Join(m.Drivers[:min(maxDrivers, len(m.Drivers))], ", "))

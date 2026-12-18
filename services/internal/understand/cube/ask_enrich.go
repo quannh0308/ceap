@@ -203,8 +203,13 @@ func (g grammar) tripWeather(ctx context.Context, _ tripCubes) (found, bool, err
 		err = joined(&f, err)
 		return f, err == nil, err
 	}
+	days := readDays(toStrings(rows))
+	if len(days) == 0 {
+		joinFailed(&f, errors.New("no day of the cube joined the weather; a cube built before the day grain needs Build again"))
+		return f, true, nil
+	}
 	f.a.SQL, f.q.Readiness = []string{sqlText}, ReadyNow
-	weatherText(&f.a, readDays(toStrings(rows)))
+	weatherText(&f.a, days)
 	return f, true, nil
 }
 
