@@ -56,7 +56,7 @@ func (g grammar) readTrip(ctx context.Context) (tripCubes, error) {
 	wg.Go(func() { t.month, errs[0] = g.read(ctx, "month", []string{"month"}, tripAskValues(g.p)) })
 	wg.Go(func() { t.hours, errs[1] = g.read(ctx, "hour_day", []string{"hour", "day_type"}, tripAskValues(g.p)) })
 	wg.Go(func() {
-		t.places, errs[2] = g.read(ctx, "place_band", []string{"place", "day_type", "extra"}, tripValues(g.p))
+		t.places, errs[2] = g.read(ctx, "place_band", []string{"place", "day_type", "extra"}, tripAskValues(g.p))
 	})
 	wg.Wait()
 	return t, errors.Join(errs...)
@@ -103,7 +103,7 @@ func (g grammar) tripMetrics() []tripMetric {
 	p := g.p
 	out := []tripMetric{
 		{id: "rides", name: "rides", formula: "count of rows", unit: "rides", columns: []string{p.Time}, value: func(c Cell) float64 { return c.N["rows"] },
-			lever: ActPlace, verb: "hold the most"},
+			lever: ActPlace, verb: "hold the most rides"},
 		{id: "speed", name: "trip speed", formula: "sum of " + words(p.Distance) + " over sum of duration, clean rows", unit: "mph", digits: 1,
 			columns: []string{p.Distance, p.Time, p.End}, value: func(c Cell) float64 { return speed(c, p) }, lever: ActMove, verb: "are slowest", low: true},
 		{id: "fare_per_mile", name: "fare per mile", formula: "sum of " + words(p.Amount) + " over sum of " + words(p.Distance) + ", clean rows", unit: "USD per mile", digits: 2,
@@ -198,7 +198,7 @@ func busyPlaces(places Cells, m *tripMetric) (busy []*place, total float64, day 
 }
 
 func (g grammar) tripByPlace(places Cells, m *tripMetric) (found, bool) {
-	if g.p.Place == "" || slices.Contains(g.hidden, g.p.Place) {
+	if g.p.Place == "" {
 		return found{}, false
 	}
 	busy, total, day := busyPlaces(places, m)

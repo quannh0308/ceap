@@ -127,8 +127,8 @@ func engineCube(t *testing.T) *fakeCube {
 	var places []readout.Row
 	for z := range 20 {
 		rides := fmt.Sprint(300_000 - z*1000)
-		places = append(places, readout.Row{fmt.Sprint(100 + z), "weekday", "day", rides, rides, "0", "0", "0", fmt.Sprint(8000 + z*500), "40000", "3600000"},
-			readout.Row{fmt.Sprint(100 + z), "weekday", "night", "5000", "5000", "0", "0", "0", "20000", "40000", "3600000"})
+		places = append(places, readout.Row{fmt.Sprint(100 + z), "weekday", "day", rides, rides, "0", "0", "0", fmt.Sprint(8000 + z*500), "40000", "3600000", "4000", "0", "0"},
+			readout.Row{fmt.Sprint(100 + z), "weekday", "night", "5000", "5000", "0", "0", "0", "20000", "40000", "3600000", "4000", "0", "0"})
 	}
 	var base []readout.Row
 	for _, m := range devMonths(t) {
@@ -217,6 +217,9 @@ func TestTheTaxiChangesReadAsTheSpecSays(t *testing.T) {
 	}
 	if !strings.Contains(fee.Question.Text, "16:00 to 19:59") {
 		t.Fatalf("peak hours: %s", fee.Question.Text)
+	}
+	if slow := asked(t, qs, "place_speed"); !strings.Contains(slow.Answer.Text, "zone 100 at 8.0 mph") || !strings.Contains(slow.Answer.Text, "at night") {
+		t.Fatalf("slowest zones: %s", slow.Answer.Text)
 	}
 }
 
