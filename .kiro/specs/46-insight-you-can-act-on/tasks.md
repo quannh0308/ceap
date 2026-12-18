@@ -38,17 +38,17 @@ Each defect from the owner's screenshots has its own task. The ids
 match the design table "The NYC Yellow pages, checked in code and on
 dev".
 
-- [ ] 46a.4 D1, counts-only Summary: the data story card.
-- [ ] 46a.5 D2, errors as insights: outliers move to Quality.
-- [ ] 46a.6 D3, congestion surcharge fact.
-- [ ] 46a.7 D4, field starts flagged as fills.
-- [ ] 46a.9 D7, "Example Group": "No owner set".
+- [x] 46a.4 D1, counts-only Summary: the data story card.
+- [x] 46a.5 D2, errors as insights: outliers move to Quality.
+- [x] 46a.6 D3, congestion surcharge fact.
+- [x] 46a.7 D4, field starts flagged as fills.
+- [x] 46a.9 D7, "Example Group": "No owner set".
 - [ ] 46d.1 D5, data requests as the only actions.
 - [ ] 46d.5 D6, alerts with no action.
 
 ## 46a Data story and clean data (Requirements 1-4, 10). 15.5-23 days
 
-- [ ] 46a.1 Clean rules as data (Requirement 2.1-2.6). 1.5-2 days.
+- [x] 46a.1 Clean rules as data (Requirement 2.1-2.6). 1.5-2 days.
   - Bounds per column role in `services/internal/understand/clean`,
     each rule stored as data and inlined as `WHERE` predicates. No view.
   - A negative amount with a void, refund or dispute code reads as a
@@ -59,7 +59,7 @@ dev".
   - Tests seeded with the dev counts: 179,819 impossible rows;
     951,396,937 kept; 52,492 taxi reversals in 2016; 2,999 signed Fin
     balances.
-- [ ] 46a.2 Cube Glue step (Requirement 1.1, 1.3-1.5, 1.12). 4-5.5
+- [x] 46a.2 Cube Glue step (Requirement 1.1, 1.3-1.5, 1.12). 4-5.5
   days.
   - The `cube` Glue job and the states `GateCube`, `RunCube`,
     `CubeFailed` after the anomaly check, through `runGlueStep`.
@@ -70,14 +70,14 @@ dev".
   - On dev: the taxi cube totals equal 962,681,221; cost and run time
     measured, and the 0.40 USD per billion rows target confirmed or
     replaced by the measured value.
-- [ ] 46a.3 Grains per shape (Requirement 1.2, 1.6, 1.8). 3-5 days.
+- [x] 46a.3 Grains per shape (Requirement 1.2, 1.6, 1.8). 3-5 days.
   - Trip, customer snapshot, transaction and log grains with their
     rollups, as in the design table "Cube grain per shape".
   - PaySim `step` as hour index and day index, no calendar month.
   - t-digest centroids per cell and the read-time merge.
   - The repeated-data rule. On dev: `ds_hdfs_1b` reads "9 copies of
     one 10.6-day window".
-- [ ] 46a.4 Data story (Requirement 1.7-1.11, 1.13, 6.1, 6.2). 2-3
+- [x] 46a.4 Data story (Requirement 1.7-1.11, 1.13, 6.1, 6.2). 2-3
   days.
   - Story templates for the four shapes; Summary card with up to 6
     statements and charts; SQL links.
@@ -85,11 +85,11 @@ dev".
     rides, not demand" and "taxi trip speed, not road speed".
   - The cause-word check scoped to claims about a metric.
   - Remeasure taxi fare per mile by year as a ratio of sums.
-- [ ] 46a.5 Errors apart from insights (Requirement 2.7). 0.5-1 day.
+- [x] 46a.5 Errors apart from insights (Requirement 2.7). 0.5-1 day.
   - `pickStandsOut` drops outlier facts; Quality shows them.
-- [ ] 46a.6 Congestion surcharge fact (Requirement 2.8). 0.5 day.
+- [x] 46a.6 Congestion surcharge fact (Requirement 2.8). 0.5 day.
   - Same denominator, skip not-collected columns; the 30-row test.
-- [ ] 46a.7 Field starts (Requirement 3). 2-2.5 days.
+- [x] 46a.7 Field starts (Requirement 3). 2-2.5 days.
   - Empty counts by month from the cube; one rollup per column with at
     most 10 values.
   - Per-value start, inner gap, zero-before-start and "not set while"
@@ -98,12 +98,12 @@ dev".
     goes away (303,961,915 vendor 2 rows, 53,750,360 rows in Aug-Nov
     2014); telco's 11 empty `total_charges` rows read "not set while
     tenure is 0".
-- [ ] 46a.8 Shape line (Requirement 4). 0.5 day.
+- [x] 46a.8 Shape line (Requirement 4). 0.5 day.
   - No change to the pack offer; read the fix round's rule.
-- [ ] 46a.9 No owner set (Requirement 10.2). 0.5-1 day.
+- [x] 46a.9 No owner set (Requirement 10.2). 0.5-1 day.
   - The owner API returns `found`; `OwnerLine` shows "No owner set" on
     `found = false`.
-- [ ] 46a.10 Personal data in the cube (Requirement 5.7). 1-2 days.
+- [x] 46a.10 Personal data in the cube (Requirement 5.7). 1-2 days.
   - The cube step is the only reader of personal tables, under the
     ingest role; no key or personal column as a dimension; cell row
     counts kept for the minimum cell size. Tests on card and Fin.
