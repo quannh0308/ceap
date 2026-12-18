@@ -373,7 +373,8 @@ flowchart LR
   dimension; a zone id with at most 1,000 values stays coarse.
 - **Grain per shape.** Trips: month × hour × day type × place, with
   rollups by month, by hour and day type, and by place, day type and
-  hour band, and a day grain read from the rows (day × day type), which
+  hour band, a place by day grain (day × place × day or night band) for
+  the guidance pairs (46d), and a day grain read from the rows (day × day type), which
   outside data by date joins on (46c). Transactions: day × hour × type × amount band (powers of 10);
   an hour index with no start date, such as PaySim `step`, gives an hour
   and a day index and no month. Customer snapshots: tenure band, and each
@@ -528,6 +529,76 @@ flowchart LR
   Drivers that follow from the label definition are left out. Strength is
   *observed*; confidence is 0.3 times (AUC - 0.5) / 0.25, capped at 1;
   under AUC 0.65 the answer says "use it for ranking only".
+
+### Business actions and guidance (milestone 46d)
+
+Ranked answers become business actions under their goal, above the data
+requests. Code is in `services/internal/understand/cube` (`actions.go`,
+`guidance.go`, `holidays.go`, `claims.go`), `services/internal/act/program/guidance.go`
+and `services/internal/platform/api` (`briefs.go`, `guidance.go`, `brain.go`).
+
+```mermaid
+flowchart LR
+  A[(ASKED# run)] --> B[one action per lever<br/>best answer leads,<br/>the rest are evidence]
+  K[ask check<br/>person key, contact] --> B
+  B --> P[GET proposals<br/>business, ask]
+  C[(cube place_day)] --> G[guidance plan<br/>15 pairs that do not touch,<br/>A/A power check, replay]
+  G --> B
+  P --> S[POST guidance<br/>power and goal checks]
+  S --> R[guidance program<br/>route executor,<br/>fixed pair arms]
+```
+
+- **One action per lever.** Each answer with actionability above 0 and
+  readiness ready or needs a test joins the action of its lever. The
+  best-ranked answer leads; the others are its evidence. An action shows
+  what to do, where, the expected effect with its strength or "Effect
+  unknown, needs a test.", who can do it and the next rung. An effect comes
+  only from a natural experiment or a test on the same lever. At most 5
+  actions show, ranked by their lead's score.
+- **Ask check.** A person key (an id column with more than 1,000 values
+  that names a customer, account, user or rider) and a contact column
+  (email, phone or mobile with more than 1,000 values) give Ask with a
+  holdout. A key alone gives Route to the owner's system. No key gives what
+  is not possible and what is: for trips, guidance by zone and hour and a
+  where-to-wait list for drivers.
+- **Guidance plan.** The trip cube's `place_day` grain holds rides,
+  distance and duration per day, place and day or night band. The plan
+  reads weekday daytime rides per weekday by week. Weeks that hold a
+  federal holiday are left out. The 30 busiest zones of the last 20 weeks
+  pair greedily by log rides and trip speed, never two zones that touch. A
+  coin seeded by the dataset and version holds out one zone of each pair.
+- **Power check.** The A/A read takes the last 8 weeks: the first 4 are the
+  base, the last 4 the "after" of a test that sent nothing. The per-pair
+  difference is the treated zone's rides against its base less the
+  held-out zone's. The noise splits into a part between pairs and a weekly
+  part, so the minimum detectable effect at 80% power and 5% two-sided
+  falls with the duration. CEAP refuses a test whose 5% target is below
+  that minimum and says how many weeks it would need.
+- **Test read.** A started test reads only weeks dated inside its window,
+  whatever version brought them, against the 4 weeks before. The effect is
+  the mean per-pair difference with a t interval over pairs. The half-way
+  read stops the program when its upper bound is below zero. A test is
+  *proven by test* only after its stated duration. With no new version the
+  card reads "This test cannot report: no new data".
+- **Replay.** Pairs are picked on January to May of the last full year and
+  June is read as after. It is labelled "replay, not a test" and never
+  *proven by test*.
+- **Program.** `guidance` is a program action kind whose executor is the
+  route kind. Its gaps rows name each zone's arm (`pair_treated`,
+  `pair_held`), and the arbiter keeps that arm, so the pairs stay fixed.
+  The holdout is 0.5. CEAP sends no rider message.
+- **Models.** A transaction or customer model leads its own action, such
+  as a review queue within the alert budget. A trip or log model says
+  "No action uses these scores" with the reason. Each model card gives its
+  alert count with the budget it came from, and "weak: use for ranking
+  only" under AUC 0.65.
+- **Holidays.** `us_holidays` holds the US federal holidays of
+  5 U.S.C. 6103 by the day they are kept, worked out from the law's rules
+  (public domain). A holiday question compares each weekday holiday with
+  the other weekdays of its month, and the weather question leaves the
+  holidays out.
+- **Claim check.** A phrasing whose "largest", "most", "highest", "more
+  than" or "less than" the numbers contradict keeps the template words.
 
 ### Questions CEAP asks (milestone 33)
 

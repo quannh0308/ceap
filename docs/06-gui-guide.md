@@ -351,6 +351,21 @@ page. Each page has its own address, so you can share a link to it.
   Ready)". **Load** starts it: a table source loads at once, an import
   source shows its copy estimate and **Start the copy**. A loaded source
   reads **Loaded and joined**, and its questions are answered.
+  **Business actions** (46d) come first on the Actions page, above **Data
+  requests and status columns**. Each card shows its rank, kind and
+  strength (or **Effect unknown**), what to do, the goal, where, the
+  expected effect, who can do it and the next rung, with **What CEAP saw**
+  folded. A guidance card adds the message and schedule, "A test needs new
+  data", the power check (**Power check passed** or **refused**, with the
+  weeks it would need), the matched pairs, a **Replay, not a test** block
+  and **Start the test**. When the goal conflicts with guidance the card
+  warns and asks for the goal metric. A started test shows its window and
+  "This test cannot report: no new data" until a new version arrives.
+  **Who CEAP can ask** says whether the data has a person key and a
+  contact column, and what is possible without them. On the Brain page each
+  model says what its scores feed, or "No action uses these scores" with
+  the reason, its alert count with the budget, and "weak: use for ranking
+  only" under AUC 0.65.
   **Does this data need each source?** says, for each known source,
   whether this data needs it and why.
 - **What CEAP learned** shows one card per model. Each card shows what

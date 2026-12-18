@@ -88,7 +88,7 @@ export function GuidanceDetail({ plan, id = '', test }: { plan: GuidancePlan; id
   const pw = plan.power;
   return (
     <div className="guidance">
-      <p>{plan.message} {plan.schedule}. CEAP sends no message to riders; your system gets the zone list.</p>
+      <p>Message: {plan.message} Sent {plan.schedule}. CEAP sends no message to riders; your system gets the zone list.</p>
       <p className="muted">{plan.newData}</p>
       {plan.conflict && <p className="warning-text" role="alert">{plan.conflict}</p>}
       <p>

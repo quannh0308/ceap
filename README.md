@@ -14,8 +14,8 @@
 
 ```text
 1. Data in      services/internal/ingest       dataset records, uploads, S3 and URL imports, log runs, personal values split
-2. Understand   services/internal/understand   story, checks, needs, data home, packs, business questions, clean rules, cube story, question engine, enrichment
-3. Act          services/internal/act          programs, gaps, chooser, arbiter, executors, result capture for Prove
+2. Understand   services/internal/understand   story, checks, needs, data home, packs, business questions, clean rules, cube story, question engine, enrichment, business actions, guidance plans
+3. Act          services/internal/act          programs (with the guidance kind), gaps, chooser, arbiter, executors, result capture for Prove
 4. Prove        services/internal/prove        holdout readouts, memos, reports, pins, audit
 5. Model loop   services/internal/models       brain, registry, candidate gate, pipeline cards, health, remedy
    Platform     services/internal/platform     API, MCP, access, store, LLM, apps, org

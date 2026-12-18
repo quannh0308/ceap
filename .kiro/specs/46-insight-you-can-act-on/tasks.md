@@ -43,8 +43,8 @@ dev".
 - [x] 46a.6 D3, congestion surcharge fact.
 - [x] 46a.7 D4, field starts flagged as fills.
 - [x] 46a.9 D7, "Example Group": "No owner set".
-- [ ] 46d.1 D5, data requests as the only actions.
-- [ ] 46d.5 D6, alerts with no action.
+- [x] 46d.1 D5, data requests as the only actions.
+- [x] 46d.5 D6, alerts with no action.
 
 ## 46a Data story and clean data (Requirements 1-4, 10). 15.5-23 days
 
@@ -150,6 +150,12 @@ dev".
   - Public holidays and events by date.
   - The TLC zone lookup and zone polygons, with a table of which zones
     touch.
+  - Holidays built 2026-12-18 (46d round): `us_holidays`, the US federal
+    holidays of 5 U.S.C. 6103 by the day they are kept, worked out in the
+    api Lambda from the rules of the law (public domain, the law's page as
+    terms): 59 days in 2011-2016. 53 of them match the Nager.Date calendar;
+    the other 6 are Columbus Day, which Nager.Date lists by state. Events by
+    date are not loaded: no source with a license CEAP can name was found.
   - Built 2026-12-18 without the holidays and events table. Weather
     (S3 open bucket import), the zone lookup (URL import) and the
     for-hire trips (URL import of 24 files) load as datasets; the zone
@@ -171,14 +177,31 @@ dev".
 
 ## 46d Business actions (Requirements 8, 9, 11). 8-11.5 days
 
-- [ ] 46d.1 Business actions as proposals under the brief's goals,
+- [x] 46d.1 Business actions as proposals under the brief's goals,
   shown as cards above data requests and status columns; no action in
   two places. 1.5-2 days.
-- [ ] 46d.2 The ask check: key and contact means Ask; key and no
+  - Built 2026-12-18: `cube.BusinessActions` makes one action per lever
+    the role or another party pulls, led by its best-ranked answer, with
+    the other answers of that lever as evidence. An answer that still
+    needs outside data makes none. `GET /datasets/{id}/proposals` returns
+    them as `business`, each under its goal (a brief goal or the role's
+    goal). The Actions page shows them first; data requests and status
+    columns follow under their own heading.
+- [x] 46d.2 The ask check: key and contact means Ask; key and no
   contact means Route; no key means what is possible and what is not,
   in plain words. 0.5-1 day.
-- [ ] 46d.3 Guidance program (Requirement 9.1-9.6, 9.8, 9.9). 4-5.5
+  - Built 2026-12-18: `cube.CheckAsk`. A contact column must hold more
+    than 1,000 values, so a yes or no service flag is no contact.
+- [x] 46d.3 Guidance program (Requirement 9.1-9.6, 9.8, 9.9). 4-5.5
   days.
+  - Built 2026-12-18: the trip cube's `place_day` grain; 30 busiest zones
+    paired into 15 pairs that do not touch, matched on weekday daytime
+    rides and trip speed over the last 20 weeks with holiday weeks left
+    out; a seeded coin holds out one zone per pair; the A/A read on the
+    last 8 weeks; the `guidance` kind in programs with the route executor
+    and gaps rows that name each zone's arm; `POST /datasets/{id}/guidance`
+    starts the test after the power and goal checks; a test reads only
+    weeks dated inside its window.
   - The `guidance` kind with the `route` executor.
   - Matched pairs of zones that do not touch, at a 50% share.
   - The A/A power check that refuses an unseeable test.
@@ -186,12 +209,16 @@ dev".
     test window; the 95% interval over pairs.
   - "A test needs new data"; the goal conflict warning; the half-way
     stop.
-- [ ] 46d.4 Replay on dev (Requirement 9.7). 1-1.5 days.
+- [x] 46d.4 Replay on dev (Requirement 9.7). 1-1.5 days.
   - Pairs chosen on 2016-01 to 2016-05, 2016-06 read as "after",
     labelled "replay, not a test". No message sent.
-- [ ] 46d.5 Models end in an action (Requirement 11): the link or "no
+- [x] 46d.5 Models end in an action (Requirement 11): the link or "no
   action uses these scores", the alert budget, and "weak: use for
   ranking only" under AUC 0.65. After the fix round. 1-1.5 days.
+  - Built 2026-12-18: a transaction or customer model leads its own
+    business action; a trip or log model says why no action reads its
+    scores. `GET /datasets/{id}/brain` gives each model its action line and
+    alert budget.
 
 ## Proof
 
