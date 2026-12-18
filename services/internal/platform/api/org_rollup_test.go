@@ -150,6 +150,11 @@ func TestObjectOwnerNamesTheUnitPathAndTheSteward(t *testing.T) {
 	if err != nil || none.(gen.GetObjectOwner200JSONResponse).Unit != org.RootUnit || *none.(gen.GetObjectOwner200JSONResponse).Found {
 		t.Fatalf("an object with no owner item works under the root and says no owner is set: %+v %v", none, err)
 	}
+	f.mem.Owners["dataset|nyc_yellow"] = org.Owner{Kind: "dataset", ID: "nyc_yellow", Unit: org.RootUnit}
+	root, err := f.srv.GetObjectOwner(f.as("linh"), gen.GetObjectOwnerRequestObject{Kind: "dataset", Id: "nyc_yellow"})
+	if err != nil || *root.(gen.GetObjectOwner200JSONResponse).Found {
+		t.Fatalf("an object the root unit holds is owned by no team: %+v %v", root, err)
+	}
 }
 
 func TestMemosGroupByUnitCountsTheMemosWaiting(t *testing.T) {

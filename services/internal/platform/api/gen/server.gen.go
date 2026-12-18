@@ -4264,7 +4264,7 @@ type ObjectMove struct {
 
 // ObjectOwner defines model for ObjectOwner.
 type ObjectOwner struct {
-	// Found False when the object has no owner unit set; the unit is then the root unit it works under
+	// Found False when no unit below the root owns the object, so no team owns it; the unit is then the root unit it works under
 	Found        *bool   `json:"found,omitempty"`
 	Id           string  `json:"id"`
 	Kind         string  `json:"kind"`

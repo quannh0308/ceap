@@ -3078,7 +3078,7 @@ export interface components {
             unitPath?: string[];
             steward?: string;
             stewardEmail?: string;
-            /** @description False when the object has no owner unit set; the unit is then the root unit it works under */
+            /** @description False when no unit below the root owns the object, so no team owns it; the unit is then the root unit it works under */
             found?: boolean;
         };
         ObjectMove: {

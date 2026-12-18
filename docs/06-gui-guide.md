@@ -45,8 +45,9 @@ Home, Data, Models, Reports and Programs, and stays in the address as
 Each object page names its owning unit, for example
 "Owned by Example Group › Retail › Customer care": under the title of a
 program, model, memo or report, and at the foot of a data home, which
-also names its steward or says "No steward named yet". An object with no
-owner unit says "No owner set." instead of the root unit's name.
+also names its steward or says "No steward named yet". An object that no
+unit below the root owns says "No owner set." instead of the root unit's
+name.
 
 ## Welcome (signed out)
 
