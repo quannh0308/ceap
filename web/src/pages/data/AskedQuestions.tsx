@@ -132,13 +132,17 @@ function QuestionCard({ q }: { q: AskedQuestion }) {
 
 /** AskedQuestions lists the questions the question engine asked for the owner's role, ranked, each with its method,
  * readiness, cost, strength, answer and SQL, then what the data cannot answer. */
+function notReady(data: FamilyQuestions, fallback?: ReactNode): ReactNode {
+  if (data.status === 'asking') return <p role="status" className="muted">{data.reason}</p>;
+  return fallback ?? <NotReady what="The questions" reason={data.reason} />;
+}
+
 export function AskedQuestions({ id, fallback }: { id: string; fallback?: ReactNode }) {
   const asked = useAsked(id);
   if (asked.isPending) return <Skeleton label="Loading the questions" />;
   if (asked.isError) return <NotReady what="The questions" />;
   const data = asked.data;
-  if (data.status === 'asking') return <p role="status" className="muted">{data.reason}</p>;
-  if (data.status !== 'ready') return <>{fallback ?? <NotReady what="The questions" reason={data.reason} />}</>;
+  if (data.status !== 'ready') return <>{notReady(data, fallback)}</>;
   return (
     <div className="asked">
       <RolePicker id={id} data={data} />
