@@ -172,6 +172,12 @@ def write_cube(spark: SparkSession, out: DataFrame, cube: str) -> None:
         out.limit(0).writeTo(cube).using("iceberg").partitionedBy(
             sf.col("_dataset_version"), sf.col("_part")
         ).create()
+    have = set(spark.table(cube).columns)
+    for field in out.schema.fields:
+        if field.name not in have:
+            spark.sql(
+                f"ALTER TABLE {cube} ADD COLUMN `{field.name}` {field.dataType.simpleString()}"
+            )
     out.writeTo(cube).overwritePartitions()
 
 

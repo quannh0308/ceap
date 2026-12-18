@@ -89,7 +89,7 @@ type Centroid struct{ M, W float64 }
 
 // digestSQL unnests the centroids of every measure of one grain; merging them is summing weights at a mean.
 func digestSQL(p Plan, grain string) string {
-	return fmt.Sprintf(`SELECT d.k, c.m, sum(c.w) FROM %q CROSS JOIN UNNEST(digests) AS d(k, arr) CROSS JOIN UNNEST(d.arr) AS c(m, w) WHERE %s GROUP BY 1, 2`,
+	return fmt.Sprintf(`SELECT d.k, c.x.m, sum(c.x.w) FROM %q CROSS JOIN UNNEST(digests) AS d(k, arr) CROSS JOIN UNNEST(d.arr) AS c(x) WHERE %s GROUP BY 1, 2`,
 		Table(p.Dataset), where(p, grain))
 }
 

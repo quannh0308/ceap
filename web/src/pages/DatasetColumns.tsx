@@ -1,3 +1,4 @@
+import { FieldStarts } from './data/CleanRules';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useApi } from '../api/context';
@@ -179,6 +180,7 @@ export function DatasetColumns({ dataset, columns }: { dataset: Dataset; columns
       <SampleNote columns={columns} />
       <ColumnList edit={showEdit} dataset={dataset} columns={columns} names={names} draft={draft} onChange={setDraft} meanings={packMeanings} />
       {showEdit && <ConfirmBar busy={confirm.isPending} error={confirm.error} onConfirm={() => confirm.mutate(draft)} />}
+      <FieldStarts id={dataset.id} dataset={dataset.id} />
     </Card>
   );
 }

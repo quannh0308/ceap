@@ -4,7 +4,6 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -77,16 +76,13 @@ func (s *Server) PlanCube(ctx context.Context, e CubePlanEvent) (CubePlanResult,
 }
 
 // storyMember is the family member whose cube tells the story: the largest with a shape.
-func (s *Server) storyMember(ctx context.Context, f home.Family) (cube.Plan, bool, error) {
+func (s *Server) storyMember(_ context.Context, f home.Family) (cube.Plan, bool, error) {
 	members := slices.Clone(f.Members)
 	slices.SortStableFunc(members, func(a, b home.Member) int { return cmp.Compare(b.Rows, a.Rows) })
 	for _, m := range members {
-		t, err := business.LoadVersion(ctx, s.cubeSources(), m.Dataset, m.Version)
-		if errors.Is(err, business.ErrNoReadyVersion) {
+		t := f.Table(m.Dataset)
+		if t.Dataset == "" || t.Version != m.Version {
 			continue
-		}
-		if err != nil {
-			return cube.Plan{}, false, err
 		}
 		if p, ok := cube.BuildPlan(t); ok {
 			return p, true, nil
@@ -191,7 +187,7 @@ func (s *Server) familyStory(ctx context.Context, f home.Family) (gen.FamilyStor
 		return out, nil, err
 	}
 	out.Dataset, out.Version, out.Shape = &p.Dataset, &p.Version, &p.Shape
-	line := cube.ShapeLine(p)
+	line := cube.ShapeLine(p, f.Noun(p.Dataset))
 	out.ShapeLine = &line
 	if s.deps.Home.Blobs == nil {
 		return out, nil, nil
@@ -269,6 +265,32 @@ func convertPoints(points []cube.Point) []gen.StoryPoint {
 	out := make([]gen.StoryPoint, 0, len(points))
 	for _, p := range points {
 		out = append(out, gen.StoryPoint{Label: p.Label, Value: p.Value})
+	}
+	return out
+}
+
+// explainedRows are the empty rows the stored story's field starts explain, so no data request asks for them.
+func (s *Server) explainedRows(ctx context.Context, f home.Family) []home.Explained {
+	if s.deps.Home.Blobs == nil {
+		return nil
+	}
+	p, ok, err := s.storyMember(ctx, f)
+	if err != nil || !ok {
+		return nil
+	}
+	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+	if err != nil || !found || st.Status != cube.StatusBuilt {
+		return nil
+	}
+	story, fresh, err := s.readStory(ctx, p, st)
+	if err != nil || !fresh {
+		return nil
+	}
+	var out []home.Explained
+	for _, x := range story.Starts {
+		if x.Rows > 0 {
+			out = append(out, home.Explained{Dataset: x.Dataset, Column: x.Column, Rows: x.Rows, Why: x.Text, PerValue: x.Value != "" && x.Kind == cube.StartNotRecorded})
+		}
 	}
 	return out
 }

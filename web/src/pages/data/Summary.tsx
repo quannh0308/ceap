@@ -14,6 +14,7 @@ import { PROPOSAL_STATES } from './proposalWords';
 import { CanAnswer, StandsOut } from './CanAnswer';
 import { PackCard } from './PackCard';
 import { LoadTimes } from './LoadTimes';
+import { StoryCard } from './StoryCard';
 
 type Headline = DataHome['headline'][number];
 
@@ -144,6 +145,7 @@ export function Summary() {
     <div className="data-page summary">
       <PageHeader title={home.data.family.name} subtitle={home.data.sentence} />
       <Headlines items={home.data.headline} />
+      <StoryCard id={id} />
       <LoadTimes timing={home.data.timing} />
       <TopProposal id={id} />
       <div className="summary-cards">

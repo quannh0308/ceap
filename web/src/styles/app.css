@@ -3982,3 +3982,16 @@ table.stack th {
 .window-table th, .window-table td, .compare-table th, .compare-table td { text-align: left; padding: 3px 6px; border-bottom: 1px solid var(--md-sys-color-outline-variant); }
 .window-table td:not(:first-child), .compare-table td:not(:first-child) { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .window-table td:nth-child(2) { white-space: normal; text-align: left; }
+
+.story-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-3, 12px); }
+.story-statement { display: grid; grid-template-columns: 2rem minmax(0, 1fr); gap: var(--space-2, 8px); align-items: start; }
+.story-number { font-weight: 600; width: 1.75rem; height: 1.75rem; border-radius: 50%; display: grid; place-items: center; background: var(--color-surface-variant, #eef1f5); }
+.story-body p { margin: 0 0 4px; overflow-wrap: anywhere; }
+.story-chart { display: block; width: 100%; max-width: 360px; height: 48px; color: var(--color-primary, #2f5ea8); }
+.story-sql summary { cursor: pointer; font-size: 0.875rem; }
+.story-sql pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 0.75rem; max-width: 100%; }
+.story-sql code { overflow-wrap: anywhere; }
+.story-not-built { display: grid; gap: 8px; justify-items: start; }
+.outlier-list li { overflow-wrap: anywhere; }
+.start-list li { overflow-wrap: anywhere; }
+.table-scroll { max-width: 100%; overflow-x: auto; }

@@ -167,12 +167,31 @@ func FindAbsent(f Family) []Absent {
 	return out
 }
 
-// rowsBefore is how many rows of a table are dated before a column started to be collected.
+// Explained is empty rows of a column that a field start or an empty pattern of the source explains.
+// PerValue marks a start of one value of a small column; starts of different values cover different rows.
+type Explained struct {
+	Dataset, Column, Why string
+	Rows                 int64
+	PerValue             bool
+}
+
+// rowsBefore is how many empty rows of a column the source explains: dated before the column started to be
+// collected, or covered by a field start the cube found. The larger count wins; they describe the same rows.
 func (f Family) rowsBefore(table, column string) int64 {
+	var before, values int64
 	for _, c := range f.Collected {
 		if c.Dataset == table && c.Column == column {
-			return c.RowsBefore
+			before = c.RowsBefore
 		}
 	}
-	return 0
+	for _, e := range f.Explained {
+		switch {
+		case e.Dataset != table || e.Column != column:
+		case e.PerValue:
+			values += e.Rows
+		default:
+			before = max(before, e.Rows)
+		}
+	}
+	return max(before, values)
 }

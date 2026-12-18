@@ -117,21 +117,27 @@ func Tell(ctx context.Context, q readout.QueryRunner, p Plan, st State) (Story, 
 	if s.Starts, err = findStarts(ctx, q, p); err != nil {
 		return Story{}, err
 	}
-	s.ShapeLine = ShapeLine(p)
+	s.ShapeLine = ShapeLine(p, "")
 	return s, nil
 }
 
-// ShapeLine names the shape in one line, with the columns that made it.
-func ShapeLine(p Plan) string {
+// ShapeLine names the shape in one line, with what one row is and the columns that made the shape.
+func ShapeLine(p Plan, noun string) string {
+	row := func(fallback string) string {
+		if noun == "" || noun == "row" {
+			return fallback
+		}
+		return noun
+	}
 	switch p.Shape {
 	case ShapeTrip:
-		return fmt.Sprintf("Trip data: one row per trip, with %s, %s and %s.", words(p.Time), words(p.Place), words(p.Amount))
+		return fmt.Sprintf("Trip data: one row per %s, with start time (%s), place (%s) and fare (%s).", row("trip"), p.Time, p.Place, p.Amount)
 	case ShapeSnapshot:
-		return fmt.Sprintf("Customer snapshot: one row per customer, with %s and %s.", words(p.Outcome), orWords(p.Tenure, "no tenure"))
+		return fmt.Sprintf("Customer snapshot: one row per %s, with the outcome %s and %s.", row("customer"), p.Outcome, orWords(p.Tenure, "no tenure"))
 	case ShapeTransaction:
-		return fmt.Sprintf("Transactions: one row per transaction, with %s and %s.", words(p.Time), words(p.Amount))
+		return fmt.Sprintf("Transactions: one row per %s, with time (%s) and amount (%s).", row("transaction"), p.Time, p.Amount)
 	case ShapeLog:
-		return fmt.Sprintf("Log data: one row per log line, with %s, %s and %s.", words(p.Time), words(p.Level), words(p.Template))
+		return fmt.Sprintf("Log data: one row per %s, with time (%s), level (%s) and template (%s).", row("log line"), p.Time, p.Level, p.Template)
 	}
 	return ""
 }

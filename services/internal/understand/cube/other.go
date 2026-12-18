@@ -4,7 +4,9 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"math"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
@@ -104,8 +106,8 @@ func moneyAtRisk(p Plan, tenure Cells) (Statement, bool) {
 	if all == 0 {
 		return Statement{}, false
 	}
-	text := fmt.Sprintf("Rows with %s hold %s of %s (%s of %s), from %s of %s rows (%s).",
-		words(p.Outcome), count(risk), words(m), pct(risk/all), count(all), count(outcome), count(rows), pct(outcome/rows))
+	text := fmt.Sprintf("Customers with %s hold %s of the %s in %s (%s); they are %s of %s customers (%s).",
+		words(p.Outcome), count(risk), count(all), words(m), pct(risk/all), count(outcome), count(rows), pct(outcome/rows))
 	return Statement{ID: "money_at_risk", Text: text, Value: round(risk, 2), Unit: UnitUSD, Denominator: "the sum of " + words(m),
 		SQL: tenure.SQL, Cells: tenure.Where, Size: risk/all + 0.2}, true
 }
@@ -159,6 +161,9 @@ func tellTransaction(ctx context.Context, q readout.QueryRunner, p Plan) ([]Stat
 
 func txVolume(p Plan, time Cells, key string) Statement {
 	rows := slices.DeleteFunc(slices.Clone(time.Rows), func(c Cell) bool { return c.Key[0] == "" })
+	if p.TimeKind == TimeIndex {
+		slices.SortFunc(rows, func(a, b Cell) int { return cmp.Compare(number(a.Key[0]), number(b.Key[0])) })
+	}
 	if len(rows) < 2 {
 		return Statement{}
 	}
@@ -217,7 +222,7 @@ func txBands(p Plan, bands Cells) Statement {
 		rows += c.N["rows"]
 	}
 	top := slices.MaxFunc(bands.Rows, func(a, b Cell) int { return cmp.Compare(a.N["rows"], b.N["rows"]) })
-	text := fmt.Sprintf("The most common %s band is %s, with %s of transactions (%s of %s).", words(p.Amount), top.Key[0], pct(top.N["rows"]/rows), count(top.N["rows"]), count(rows))
+	text := fmt.Sprintf("The most common %s band is %s, with %s of transactions (%s of %s).", words(p.Amount), bandWords(top.Key[0]), pct(top.N["rows"]/rows), count(top.N["rows"]), count(rows))
 	return Statement{ID: "bands", Text: text, Value: round(100*top.N["rows"]/rows, 1), Unit: UnitShare, Denominator: "transactions",
 		SQL: bands.SQL, Cells: bands.Where, Chart: ChartBar, Points: linePoints(bands, func(c Cell) float64 { return c.N["rows"] }), Size: 0.4}
 }
@@ -234,15 +239,18 @@ func txOutcome(p Plan, types Cells) Statement {
 		return Statement{}
 	}
 	top := slices.MaxFunc(types.Rows, func(a, b Cell) int { return cmp.Compare(rate(a), rate(b)) })
-	text := fmt.Sprintf("%s holds on %s of %s transactions (%s); it goes with %s %s most, at %s of %s.",
+	text := fmt.Sprintf("%s is set on %s of %s transactions (%s); it goes with %s %s most, at %s of %s.",
 		sentence(words(p.Outcome)), count(hits), count(rows), pct(hits/rows), words(p.Type), top.Key[0], pct(rate(top)), count(top.N["rows"]))
 	return Statement{ID: "outcome", Text: text, Value: round(100*hits/rows, 3), Unit: UnitRate, Denominator: "transactions",
 		SQL: types.SQL, Cells: types.Where, Chart: ChartBar, Points: linePoints(types, rate), Size: 0.9}
 }
 
 func plain(v float64) string {
-	if abs(v) >= 1000 {
+	switch {
+	case abs(v) >= 1000:
 		return count(v)
+	case v == math.Trunc(v):
+		return strconv.FormatFloat(v, 'f', 0, 64)
 	}
 	return fmt.Sprintf("%.2f", v)
 }
@@ -288,4 +296,23 @@ func shareOf(id, name string, cells Cells, size float64) Statement {
 	text := fmt.Sprintf("By %s, %d values: %s, of %s lines.", name, len(sorted), strings.Join(parts, ", "), count(rows))
 	return Statement{ID: id, Text: text, Value: round(100*sorted[0].N["rows"]/rows, 1), Unit: UnitShare, Denominator: "log lines",
 		SQL: cells.SQL, Cells: cells.Where, Chart: ChartBar, Points: linePoints(cells, func(c Cell) float64 { return c.N["rows"] }), Size: size}
+}
+
+func number(s string) float64 {
+	v, _ := strconv.ParseFloat(s, 64)
+	return v
+}
+
+// bandWords writes an amount band such as "100000.00 to 1000000.00" as "100,000 to 1,000,000".
+func bandWords(band string) string {
+	neg := strings.HasPrefix(band, "-")
+	lo, hi, ok := strings.Cut(strings.TrimPrefix(band, "-"), " to ")
+	if !ok {
+		return band
+	}
+	out := plain(number(lo)) + " to " + plain(number(hi))
+	if neg {
+		return "minus " + out
+	}
+	return out
 }

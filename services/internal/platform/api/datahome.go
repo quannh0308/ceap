@@ -74,6 +74,7 @@ func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, busine
 }
 
 func (s *Server) collectFacts(ctx context.Context, f home.Family, stored business.Stored) (home.Facts, error) {
+	f.Explained = s.explainedRows(ctx, f)
 	x := home.Facts{Family: f, Questions: business.SeparateCounts(stored.Result.Questions), Answers: home.Answers(f)}
 	var err error
 	if x.Installed, err = s.listInstalled(ctx); err != nil {

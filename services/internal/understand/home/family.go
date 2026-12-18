@@ -56,6 +56,7 @@ type Family struct {
 	Readings map[string]string
 	// Collected are the columns not collected before a date, from the mining result's count by month.
 	Collected []business.Collected
+	Explained []Explained
 	// Labels are the columns that read as outcomes, from the mining result, else found on the profiles.
 	Labels []business.Label
 }

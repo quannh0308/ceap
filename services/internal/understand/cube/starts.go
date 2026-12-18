@@ -19,6 +19,12 @@ const (
 	MinFilledAfter = 0.5
 	// MaxEmptyInGap is the least empty share of a month inside a gap.
 	MinEmptyInGap = 0.99
+	// MaxWhileShare is the largest share of rows the value may hold for "not set while" to tell anything.
+	MaxWhileShare = 0.5
+	// MinStartShare is the least share of a series' rows a start must explain to be named.
+	MinStartShare = 0.001
+	// MaxZeroBefore is the largest share of values above zero a month may hold before a charge starts.
+	MaxZeroBefore = 0.01
 )
 
 // Start is a field start or an empty pattern the source explains: rows it covers need no data request.
@@ -114,28 +120,29 @@ func overallStarts(p Plan, cells Cells) []Start {
 	return out
 }
 
-// startOf is the first month a column holds values when every month before it is empty and at least half of the
-// rows after it are filled.
+// startOf is the month a column starts to be recorded: every month before it is mostly empty, every month from
+// it on is at least half filled. The rows it explains are all empty rows before it.
 func startOf(s series) (Start, bool) {
+	filled := func(i int) float64 { return (s.rows[i] - s.empty[i]) / max(s.rows[i], 1) }
 	first := -1
-	for i := range s.months {
-		if s.empty[i] < s.rows[i] {
-			first = i
-			break
-		}
+	for i := len(s.months) - 1; i >= 0 && filled(i) >= MinFilledAfter; i-- {
+		first = i
 	}
 	if first <= 0 {
 		return Start{}, false
 	}
-	var before, after, emptyAfter float64
+	var before, after float64
 	for i := range s.months {
-		if i < first {
-			before += s.empty[i]
-		} else {
-			after, emptyAfter = after+s.rows[i], emptyAfter+s.empty[i]
+		if i >= first {
+			after += s.rows[i]
+			continue
 		}
+		if filled(i) >= MinFilledAfter {
+			return Start{}, false
+		}
+		before += s.empty[i]
 	}
-	if after == 0 || (after-emptyAfter)/after < MinFilledAfter {
+	if before < MinStartShare*(before+after) {
 		return Start{}, false
 	}
 	return Start{Kind: StartNotRecorded, Month: s.months[first], Rows: int64(before)}, true
@@ -171,26 +178,26 @@ func gapOf(s series) (Start, bool) {
 		Text: fmt.Sprintf("Missing from the source files for %s: %s empty rows.", span, count(rows))}, true
 }
 
-// chargeStart is a column that holds only zero before a month and positive values after it.
+// chargeStart is a column that holds zero before a month, at most 1% of its values above zero, and mostly positive
+// values from that month on.
 func chargeStart(s series) (Start, bool) {
+	positive := func(i int) float64 { return s.above[i] / max(s.rows[i]-s.empty[i], 1) }
 	first := -1
-	for i := range s.months {
-		if s.above[i] > 0 {
-			first = i
-			break
+	for i := len(s.months) - 1; i >= 0 && (positive(i) >= MinFilledAfter || s.rows[i] == s.empty[i]); i-- {
+		first = i
+	}
+	for first >= 0 && first < len(s.months) && s.rows[first] == s.empty[first] {
+		first++
+	}
+	if first <= 0 || first >= len(s.months) {
+		return Start{}, false
+	}
+	for i := range first {
+		if positive(i) > MaxZeroBefore {
+			return Start{}, false
 		}
 	}
-	if first <= 0 {
-		return Start{}, false
-	}
-	var after, above float64
-	for i := first; i < len(s.months); i++ {
-		after, above = after+s.rows[i]-s.empty[i], above+s.above[i]
-	}
-	if after == 0 || above/after < MinFilledAfter {
-		return Start{}, false
-	}
-	return Start{Kind: StartCharge, Month: s.months[first], Text: fmt.Sprintf("A charge that starts %s: it holds only zero before.", monthName(s.months[first]))}, true
+	return Start{Kind: StartCharge, Month: s.months[first], Text: fmt.Sprintf("A charge that starts %s: it holds zero before.", monthName(s.months[first]))}, true
 }
 
 // valueStarts finds, per value of a small column, a column not recorded for that value before a month.
@@ -256,15 +263,17 @@ func notSetWhile(ctx context.Context, q readout.QueryRunner, p Plan) ([]Start, e
 
 // onlyWhere is the column value that holds every empty row of a column, the one with the fewest rows.
 func onlyWhere(cells Cells, empty string) (Cell, bool) {
-	total := map[string]float64{}
+	total, rows := map[string]float64{}, map[string]float64{}
 	for _, c := range cells.Rows {
 		total[c.Key[0]] += c.N["e_"+empty]
+		rows[c.Key[0]] += c.N["rows"]
 	}
 	var best *Cell
 	for i := range cells.Rows {
 		c := &cells.Rows[i]
 		n := c.N["e_"+empty]
-		holds := c.Key[0] != empty && n > 0 && n == total[c.Key[0]] && c.Key[1] != ""
+		specific := c.N["rows"] <= MaxWhileShare*rows[c.Key[0]]
+		holds := c.Key[0] != empty && n > 0 && n == total[c.Key[0]] && c.Key[1] != "" && specific
 		if holds && (best == nil || c.N["rows"] < best.N["rows"]) {
 			best = c
 		}

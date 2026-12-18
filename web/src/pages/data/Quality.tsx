@@ -11,6 +11,7 @@ import { useActions, useDataHome, type DataHome, type QualityIssue, type Suggest
 import { describeFix, describeIssueShare, lacksContact } from './homeWords';
 import { SeverityChip } from './Summary';
 import { meansNone, Readings } from './Readings';
+import { CleanRules, FieldStarts, Outliers } from './CleanRules';
 
 function IssueRow({ id, issue, action, noContact }: { id: string; issue: QualityIssue; action?: SuggestedAction; noContact: boolean }) {
   return (
@@ -115,6 +116,9 @@ export function Quality() {
     <div className="data-page">
       <PageHeader title="Quality" subtitle="What is missing or wrong, and who can fix it." />
       <Issues id={id} />
+      <CleanRules id={id} />
+      <Outliers id={id} />
+      <FieldStarts id={id} />
       <FamilyFixes id={id} />
       <DatasetChecks id={id} />
     </div>

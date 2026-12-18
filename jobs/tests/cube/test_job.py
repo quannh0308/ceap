@@ -146,6 +146,7 @@ def test_a_trip_cube_counts_every_row_once_and_names_each_rule(
     assert [m["month"] for m in months] == ["2014-06", "2014-07", "2014-08", "2014-09"]
     assert sum(m["rows"] for m in months) == 400
     assert all(m["card"] + m["cash"] + m["rules"]["reversal"] == m["rows"] for m in months)
+    assert sum(m["impossible"] for m in months) == 1 + 8
     aug = next(m for m in months if m["month"] == "2014-08")
     assert aug["empties"]["surcharge"] == aug["rows"]
     assert all(m["above_zero"]["surcharge"] == 0 for m in months)
@@ -219,8 +220,8 @@ def test_a_snapshot_cube_finds_a_column_not_set_while_tenure_is_zero(spark: Spar
         .collect()
     )
     assert sum(r[1] for r in seg) == 50
-    tenure = cube.where("grain = 'base'").collect()
-    at_risk = sum(r["outcome_sums"]["monthly_charges"] for r in tenure)
+    bands = cube.where("grain = 'base'").collect()
+    at_risk = sum(r["outcome_sums"]["monthly_charges"] for r in bands)
     assert at_risk == sum(50.0 + i % 30 for i in range(200) if i % 4 == 0)
     assert "customer_id" not in {r["kind"] for r in cube.collect()}
 
@@ -289,6 +290,9 @@ def test_a_transaction_cube_with_an_hour_index_has_no_calendar(spark: SparkSessi
     assert {r["day"] for r in cube.where("grain = 'day'").collect()} == {"0", "1"}
     bands = {r["band"] for r in cube.where("grain = 'band'").collect()}
     assert "0" in bands and "1000.00 to 10000.00" in bands
+    types = cube.where("grain = 'type'").collect()
+    assert all(len(r["digests"]["amount"]) == 10 for r in types)
+    assert cube.where("grain = 'base'").first()["digests"]["amount"] == []  # type: ignore[index]
 
 
 def test_a_plan_refuses_unsafe_names() -> None:
@@ -316,3 +320,12 @@ def test_digests_merge_to_the_same_median() -> None:
     assert quantile(merged, 0.5) == pytest.approx(10, abs=0.5)
     assert sum(w for _, w in merged) == pytest.approx(200)
     assert quantile([], 0.5) is None and merge([]) == [] and from_quantiles(None, 3) == []
+
+
+def test_a_cube_built_before_a_new_measure_gets_its_column(spark: SparkSession, taxi: int) -> None:
+    args = ["--plan", json.dumps(taxi_plan(taxi)), "--state_table", "t", "--catalog", "local"]
+    run(args, FakeDb(), spark)
+    spark.sql("ALTER TABLE local.ceap.ds_taxi_cube__cube DROP COLUMN impossible")
+    run(args, FakeDb(), spark)
+    cube = spark.table("local.ceap.ds_taxi_cube__cube").where("grain = 'month'")
+    assert cube.agg(sf.sum("impossible")).first()[0] == 9  # type: ignore[index]

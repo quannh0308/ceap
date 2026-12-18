@@ -48,7 +48,7 @@ func years(cells Cells) (labels []string, sums []map[string]float64) {
 }
 
 func tripValues(p Plan) []Value {
-	out := []Value{col("rows"), col("clean_rows"), col("card"), col("cash")}
+	out := []Value{col("rows"), col("clean_rows"), col("card"), col("cash"), col("impossible")}
 	for _, m := range []string{p.Distance, p.Amount, clean.Duration} {
 		out = append(out, mapValue("sums", m, "s_"+m))
 	}
@@ -84,16 +84,20 @@ func cleanDrop(labels []string, sums []map[string]float64) (string, []Point) {
 	if len(labels) == 0 {
 		return "", nil
 	}
-	var rows, dropped float64
+	var rows, dropped, impossible float64
 	var points []Point
 	parts := make([]string, 0, len(labels))
 	for i, y := range labels {
 		d := sums[i]["rows"] - sums[i]["clean_rows"]
-		rows, dropped = rows+sums[i]["rows"], dropped+d
+		rows, dropped, impossible = rows+sums[i]["rows"], dropped+d, impossible+sums[i]["impossible"]
 		points = append(points, Point{y, d})
 		parts = append(parts, fmt.Sprintf("%s in %s", count(d), y))
 	}
-	return fmt.Sprintf("The clean rules leave out %s of %s rows (%s): %s.", count(dropped), count(rows), pct(dropped/rows), strings.Join(parts, ", ")), points
+	text := fmt.Sprintf("The clean rules leave out %s of %s rows (%s): %s.", count(dropped), count(rows), pct(dropped/rows), strings.Join(parts, ", "))
+	if impossible > 0 {
+		text += fmt.Sprintf(" Of them, %s hold an impossible value or a reversal; the rest are very short, very slow or very cheap rides.", count(impossible))
+	}
+	return text, points
 }
 
 func linePoints(cells Cells, value func(Cell) float64) []Point {
