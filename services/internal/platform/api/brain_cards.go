@@ -38,7 +38,7 @@ func (s *Server) outcomeCard(ctx context.Context, f home.Family, name, table, pr
 	if err := s.addCost(ctx, f.ID, sk, &out); err != nil {
 		return nil, "", err
 	}
-	if !accepted && c.State != "passed" && c.State != "running" {
+	if !accepted && c.State == "refused" {
 		out.AcceptBlocked = acceptBlocked(c)
 	}
 	if len(st.Scores) > 0 {
@@ -69,7 +69,7 @@ func (s *Server) addCost(ctx context.Context, id, sk string, out *gen.OutcomeCar
 
 // acceptBlocked is why Accept would not learn: only a positive bar refusal disables it; a cap refusal lets Accept start the gated run.
 func acceptBlocked(c *brain.OutcomeCard) *string {
-	if c.State == "refused" && c.Mode == brain.ModeFirst && c.Counts != nil {
+	if c.State == "refused" && c.Counts != nil {
 		return optionalText(c.Reason)
 	}
 	return nil

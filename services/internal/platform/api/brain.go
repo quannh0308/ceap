@@ -186,11 +186,15 @@ func (s *Server) startFirstModels(ctx context.Context, f home.Family) error {
 		return nil
 	}
 	on, err := s.autoTrainOn(ctx, f.ID)
-	if err != nil || !on {
+	if err != nil {
 		return err
 	}
+	mode := brain.ModeFirst
+	if !on {
+		mode = brain.ModeCount
+	}
 	for i := range f.Labels {
-		if _, err := brain.StartFirst(ctx, claim, s.deps.Home.Learn, f, f.Labels[i], s.deps.Now().UTC()); err != nil {
+		if _, err := brain.StartFirst(ctx, claim, s.deps.Home.Learn, f, f.Labels[i], mode, s.deps.Now().UTC()); err != nil {
 			return err
 		}
 	}

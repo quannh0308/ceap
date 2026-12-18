@@ -341,3 +341,13 @@ def test_a_passed_full_run_becomes_the_champion_and_scores_every_row(
     scored = spark.table(score_table("local", card_spec()))
     assert scored.where(sf.col("alert")).count() == got["alerts"]
     assert (f"HEALTH#label-{TABLE}-is_fraud@{TABLE}", "T#000001") in db.items
+
+
+def test_with_auto_train_off_only_the_window_counts_are_written(
+    spark: SparkSession, card: list[tuple[Any, ...]]
+) -> None:
+    db, s3 = Db(), S3()
+    run_card(spark, db, s3, "count")
+    first = db.body(f"BRAIN#{TABLE}", f"FIRST#label-{TABLE}-is_fraud#1")
+    assert first["state"] == "not_run" and first["mode"] == "count" and not s3.objects
+    assert sum(w["positives"] + w["negatives"] for w in first["counts"].values()) == len(card)

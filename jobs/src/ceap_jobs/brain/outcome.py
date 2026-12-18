@@ -589,7 +589,7 @@ def record(
     champion on a pass.
     """
     pk, card = f"BRAIN#{spec['dataset']}", card_of(result, run, stamp, spec)
-    if result["mode"] == "first":
+    if result["mode"] in ("first", "count"):
         put_blob(
             db,
             table,
@@ -630,6 +630,24 @@ def champion_of(result: dict[str, Any], run: str, stamp: str, spec: Spec) -> dic
     }
 
 
+def count_only(spark: SparkSession, catalog: str, spec: Spec) -> dict[str, Any]:
+    """Counts the windows from the label and time alone, for the card when auto-train is off."""
+    from ceap_jobs.brain.generic import epoch, label_column, population_column, read_rows
+
+    df = read_rows(spark, catalog, spec)
+    t = epoch(df, spec["entity"]["time"])
+    rows = df.select(t.alias("label_time"), label_column(spec), population_column(spec)).where(
+        "in_population"
+    )
+    cuts = find_cuts(rows)
+    counts = count_windows(rows.withColumn("window", window_of(cuts)))
+    refused = check_counts(counts)
+    reason = refused or "counted only: auto-train is off, so nothing learns until a person accepts"
+    state = "refused" if refused else "not_run"
+    out = {"mode": "count", "counts": counts, "cuts": cuts, "leakage": spec.get("leakage", [])}
+    return out | {"state": state, "reason": reason}
+
+
 def run_learn(
     argv_args: dict[str, Any],
     db: Items,
@@ -646,6 +664,10 @@ def run_learn(
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
     run = argv_args.get("run") or stamp.replace(":", "")
     out: dict[str, Any] = {}
+    if mode == "count":
+        counted = count_only(spark, catalog, spec)
+        out["learn"] = record(db, argv_args["state_table"], spec, counted, run, stamp)
+        return out
     if step in ("features", "all"):
         started = time.time()
         table, rows = write_features(spark, catalog, spec)

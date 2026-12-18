@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/models/brain"
+	"github.com/quannh0308/ceap/services/internal/platform/config"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 )
 
@@ -117,4 +119,28 @@ func TestARefusedPackOutcomeShowsItsCounts(t *testing.T) {
 	if m["state"] != "refused" || !strings.Contains(m["reason"].(string), "Counts: 5,000") || m["examples"] != 5000.0 {
 		t.Fatalf("refused %v", m)
 	}
+}
+
+func TestWithAutoTrainOffASettledVersionOnlyCountsItsWindows(t *testing.T) {
+	deps, _, jobs := newLabelFixture(t)
+	q := deps.Questions.(*memQuestions)
+	st := q.items["paysim"]
+	st.Result.Labels[0].Positives = 900
+	q.items["paysim"] = st
+	srv := NewServer(config.Config{}, deps)
+	if err := srv.startFirstModels(context.Background(), mustFamily(t, srv, "paysim")); err != nil {
+		t.Fatal(err)
+	}
+	if len(jobs.runs) != 1 || jobs.runs[0].Mode != brain.ModeFirst || jobs.runs[0].CapUSD != brain.FirstCapUSD {
+		t.Fatalf("auto-train is on by default: %+v", jobs.runs)
+	}
+}
+
+func mustFamily(t *testing.T, s *Server, id string) home.Family {
+	t.Helper()
+	f, _, err := s.loadFamily(context.Background(), id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return f
 }

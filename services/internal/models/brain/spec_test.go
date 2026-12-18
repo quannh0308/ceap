@@ -113,7 +113,7 @@ func TestTheFirstModelRunsOncePerVersionUnderTheCapAndWritesOnlyItsItem(t *testi
 	f, l := cardFamily()
 	b, jobs := &claims{}, &fakeJobs{}
 	for range 2 {
-		if _, err := StartFirst(ctx, b, jobs, f, l, now); err != nil {
+		if _, err := StartFirst(ctx, b, jobs, f, l, ModeFirst, now); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -130,7 +130,7 @@ func TestTheFirstModelRunsOncePerVersionUnderTheCapAndWritesOnlyItsItem(t *testi
 	}
 	f.Members[0].Version = 3
 	f.Labels[0].Positives = 300
-	if _, err := StartFirst(ctx, b, jobs, f, f.Labels[0], now); err != nil || len(jobs.plans) != 1 {
+	if _, err := StartFirst(ctx, b, jobs, f, f.Labels[0], ModeFirst, now); err != nil || len(jobs.plans) != 1 {
 		t.Fatalf("under the positive bar no run starts: %d %v", len(jobs.plans), err)
 	}
 	if s := SizeOutcome(962_681_221, 300_000_000, 30, ModeFirst); RunUSD(s) <= FirstCapUSD {

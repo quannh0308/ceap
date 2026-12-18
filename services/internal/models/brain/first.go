@@ -136,14 +136,14 @@ func MeetsBar(l business.Label) bool {
 	return l.Positives >= MinTrainCount+MinTestPositives && l.Rows-l.Positives >= MinTrainCount
 }
 
-// StartFirst claims FIRST#<outcome>#<version> and starts the capped first model; a second call for the same version does nothing.
-func StartFirst(ctx context.Context, c Claimer, r Runner, f home.Family, l business.Label, now time.Time) (bool, error) {
+// StartFirst claims FIRST#<outcome>#<version> and starts the capped first model, or only its window counts when auto-train is off.
+func StartFirst(ctx context.Context, c Claimer, r Runner, f home.Family, l business.Label, mode string, now time.Time) (bool, error) {
 	spec := LabelSpec(f, l)
 	if reason := spec.Check(f.Table(l.Dataset), 0); reason != "" || !MeetsBar(l) {
 		return false, nil
 	}
 	sk := FirstKey(spec.Name, spec.Label.Version)
-	body, err := json.Marshal(map[string]any{"state": "running", "mode": ModeFirst, "startedAt": now.UTC().Format(time.RFC3339), "capUsd": FirstCapUSD})
+	body, err := json.Marshal(map[string]any{"state": "running", "mode": mode, "startedAt": now.UTC().Format(time.RFC3339), "capUsd": FirstCapUSD})
 	if err != nil {
 		return false, err
 	}
@@ -151,7 +151,7 @@ func StartFirst(ctx context.Context, c Claimer, r Runner, f home.Family, l busin
 	if err != nil || !created {
 		return false, err
 	}
-	run, err := OutcomeRun(f.ID, spec, ModeFirst, f.Table(l.Dataset).Rows, l.Positives)
+	run, err := OutcomeRun(f.ID, spec, mode, f.Table(l.Dataset).Rows, l.Positives)
 	if err != nil {
 		return false, err
 	}
