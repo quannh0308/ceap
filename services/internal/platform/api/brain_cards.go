@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/models/brain"
@@ -12,7 +13,9 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
-const syntheticLimit = "a synthetic dataset: its fraud follows scripted scenarios, so a model may look better than it would on real data"
+const syntheticLimit = "a synthetic dataset: its label follows scripted scenarios (it has scenario columns), so a model may look better than it would on real data"
+
+var generatorColumns = []string{"scenario", "scenario_id", "is_probe", "origin", "episode"}
 
 // outcomeCard reads the card of one label or spec outcome: the accepted run when a person accepted it, else the first model of this version.
 func (s *Server) outcomeCard(ctx context.Context, f home.Family, name, table, predicts string) (*gen.OutcomeCard, string, error) {
@@ -114,7 +117,10 @@ func convertCard(c *brain.OutcomeCard, predicts string) gen.OutcomeCard {
 		suspected = append(suspected, gen.SuspectedFeature{Auc: auc, Feature: name})
 	}
 	out.Suspected = &suspected
-	limits := []string{syntheticLimit, "outcome models are left out of the 40c slices and the 40d memos in 44: both read shop columns"}
+	limits := []string{"outcome models are left out of the 40c slices and the 40d memos in 44: both read shop columns"}
+	if slices.ContainsFunc(c.Leakage, func(col string) bool { return slices.Contains(generatorColumns, col) }) {
+		limits = append(limits, syntheticLimit)
+	}
 	if len(c.Cuts) == 2 {
 		limits = append([]string{"trained on rows before " + epochDay(c.Cuts[0]) + "; calibrated up to " + epochDay(c.Cuts[1])}, limits...)
 	}
