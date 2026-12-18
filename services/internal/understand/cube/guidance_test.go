@@ -124,3 +124,11 @@ func TestAReplayIsNeverProvenByTestAndTheRevenueGoalWarns(t *testing.T) {
 		t.Fatal("goal conflict")
 	}
 }
+
+func TestGuidanceLeavesOutTheWeeksThatHoldAHoliday(t *testing.T) {
+	weeks := []string{"2016-11-14", "2016-11-21", "2016-11-28", "2016-12-19", "2016-12-26"}
+	got := withoutHolidayWeeks(weeks, []Holiday{{"2016-11-24", "Thanksgiving Day"}, {"2016-12-26", "Christmas Day"}})
+	if strings.Join(got, ",") != "2016-11-14,2016-11-28,2016-12-19" {
+		t.Fatalf("weeks %v", got)
+	}
+}

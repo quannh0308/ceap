@@ -431,6 +431,10 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 		return nil, err
 	}
 	w := readWeekly(toStrings(rows), e.Zones)
+	h, held := g.ready(SourceHolidays)
+	if held {
+		w.weeks = withoutHolidayWeeks(w.weeks, h.Holidays)
+	}
 	if len(w.weeks) < PairWeeks {
 		return nil, nil
 	}
@@ -450,6 +454,15 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 	}
 	guidanceWords(gd, len(e.Pairs))
 	return gd, nil
+}
+
+// withoutHolidayWeeks leaves out the weeks that hold a federal holiday: a holiday moves business and home zones by
+// different amounts, which a matched pair would read as noise.
+func withoutHolidayWeeks(weeks []string, h []Holiday) []string {
+	return slices.DeleteFunc(slices.Clone(weeks), func(wk string) bool {
+		end := addDays(wk, 6)
+		return slices.ContainsFunc(h, func(d Holiday) bool { return d.Day >= wk && d.Day <= end })
+	})
 }
 
 func weeksIn(w weekly, from, to string) []string {

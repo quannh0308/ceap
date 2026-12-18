@@ -209,12 +209,13 @@ func (g grammar) tripWeather(ctx context.Context, _ tripCubes) (found, bool, err
 		return f, true, nil
 	}
 	f.a.SQL, f.q.Readiness = []string{sqlText}, ReadyNow
+	joinedDays := len(days)
 	h, held := g.ready(SourceHolidays)
 	if held {
 		days = withoutHolidays(days, h.Holidays)
 		f.q.Enrichment = append(f.q.Enrichment, SourceHolidays)
 	}
-	weatherText(&f.a, days)
+	weatherText(&f.a, days, joinedDays)
 	if held && len(f.a.Limits) > 1 {
 		f.a.Limits[1] = fmt.Sprintf("The same month is held fixed and the %s federal holidays are left out, but a wet day can still differ in other ways, such as a storm warning.",
 			fmtN(numbers(f.a.Numbers).put("holidays", float64(len(h.Holidays)), 0), 0))
@@ -232,12 +233,13 @@ func joined(f *found, err error) error {
 }
 
 // weatherText words the weather answer: rides and trip speed on rain and snow weekdays against dry ones.
-func weatherText(a *Answer, days []dayCell) {
+// joined is the days the weather joins before any holiday is left out.
+func weatherText(a *Answer, days []dayCell, joined int) {
 	n := numbers(a.Numbers)
 	effects := weatherEffects(days)
 	n.put("rain_mm", RainMM, 0)
 	n.put("snow_mm", SnowMM, 0)
-	n.put("joined_days", float64(len(days)), 0)
+	n.put("joined_days", float64(joined), 0)
 	var parts []string
 	for _, c := range []string{"rain", "snow"} {
 		ef, ok := effects[c]
@@ -252,10 +254,14 @@ func weatherText(a *Answer, days []dayCell) {
 			fmtN(n.put(c+"_days", float64(ef.days), 0), 0), what, signed(n.put(c+"_rides", 100*ef.rides, 1)), signed(n.put(c+"_speed", 100*ef.speed, 1))))
 	}
 	if len(parts) == 0 {
-		a.Text = fmt.Sprintf("The weather joins on %s days, but no class has %s weekdays to compare.", fmtN(float64(len(days)), 0), fmtN(n.put("min_days", MinClassDays, 0), 0))
+		a.Text = fmt.Sprintf("The weather joins on %s days, but no class has %s weekdays to compare.", fmtN(float64(joined), 0), fmtN(n.put("min_days", MinClassDays, 0), 0))
 		return
 	}
-	a.Text = fmt.Sprintf("The Central Park weather joins on %s days of the data. %s%s", fmtN(float64(len(days)), 0), strings.Join(parts, " "), tripSpeedLabel)
+	left := ""
+	if out := joined - len(days); out > 0 {
+		left = fmt.Sprintf(" The %s federal holidays among them are left out.", fmtN(n.put("left_out", float64(out), 0), 0))
+	}
+	a.Text = fmt.Sprintf("The Central Park weather joins on %s days of the data.%s %s%s", fmtN(float64(joined), 0), left, strings.Join(parts, " "), tripSpeedLabel)
 	a.Limits = []string{
 		"One station for the whole city: rain in one borough may not fall at Central Park.",
 		"The same month is held fixed, but a wet day can still differ in other ways, such as a holiday or a storm warning.",

@@ -77,7 +77,7 @@ func TestTheHolidayQuestionNeedsTheHolidayTableAndAnswersOnceItIsLoaded(t *testi
 		}
 	}
 	w := asked(t, qs, "weather_rides")
-	if strings.Contains(w.Answer.Text, "of snow") || !strings.Contains(w.Answer.Text, "joins on 37 days") || !strings.Contains(strings.Join(w.Answer.Limits, " "), "5 federal holidays are left out") ||
+	if strings.Contains(w.Answer.Text, "of snow") || !strings.Contains(w.Answer.Text, "joins on 42 days of the data. The 5 federal holidays among them are left out.") || !strings.Contains(strings.Join(w.Answer.Limits, " "), "5 federal holidays are left out") ||
 		!slices.Contains(w.Question.Enrichment, SourceHolidays) {
 		t.Fatalf("weather without the holidays %q %v", w.Answer.Text, w.Answer.Limits)
 	}
