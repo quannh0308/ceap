@@ -19,6 +19,7 @@ const (
 	SourceNeighbours = "taxi_zone_neighbours"
 	SourceForHire    = "fhv_trips"
 	SourcePointZone  = "point_to_zone"
+	SourceHolidays   = "us_holidays"
 
 	LoadImport = "import"
 	LoadTable  = "table"
@@ -33,6 +34,8 @@ const (
 
 	nycTerms = "https://www.nyc.gov/main/terms-of-use"
 	tlcPage  = "https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page"
+	// holidayLaw is the federal holiday law, 5 U.S.C. 6103. A work of the US government is in the public domain.
+	holidayLaw = "https://uscode.house.gov/view.xhtml?req=granuleid:USC-prelim-title5-section6103&num=0&edition=prelim"
 	// MaxDimensionRows is the largest table a join broadcasts; a larger source joins on its own aggregate.
 	MaxDimensionRows = 10_000_000
 )
@@ -141,6 +144,9 @@ func Candidates(shape string) []Source {
 			From: "2015-01-01", To: "2016-12-31", Refresh: "fixed past range; no refresh", Size: "24 monthly files, 778.6 MB", Shape: "trips", Load: LoadImport,
 			URLs: forHireURLs(), Dataset: SourceForHire, Unlocks: "the share of pickups that went to for-hire vehicles", CostUSD: 4,
 			Join: map[string]string{"place": "p_ulocation_id", "time": "pickup_datetime"}},
+		{ID: SourceHolidays, Title: "US federal holidays by the day they are kept (5 U.S.C. 6103)", License: "public domain", Terms: holidayLaw,
+			Key: "date", From: "2011-01-01", To: "2016-12-31", Refresh: "when the law changes; worked out again at each load", Size: "10 or 11 holidays a year",
+			Rows: 59, Shape: "daily", Load: LoadTable, Unlocks: "rides and trip speed on public holidays, and weather days with the holidays left out", CostUSD: 0},
 		{ID: SourcePointZone, Title: "Point to zone lookup for copies with latitude and longitude", License: nycTerms, Terms: tlcPage, Key: "latitude, longitude",
 			Refresh: "with the zone polygons", Size: "263 polygons", Shape: "dimension", Load: LoadTable, URL: "https://d37ci6vzurychx.cloudfront.net/misc/taxi_zones.zip",
 			Unlocks: "zones for rows that hold coordinates", CostUSD: 0.5},
@@ -170,6 +176,7 @@ type Enriched struct {
 	Rows      int64       `json:"rows,omitempty"`
 	SHA256    string      `json:"sha256,omitempty"`
 	Pairs     [][2]string `json:"pairs,omitempty"`
+	Holidays  []Holiday   `json:"holidays,omitempty"`
 	Zones     int         `json:"zones,omitempty"`
 	StartedBy string      `json:"startedBy,omitempty"`
 }

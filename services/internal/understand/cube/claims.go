@@ -16,6 +16,7 @@ var (
 	groupEnd     = regexp.MustCompile(`_\d+$`)
 	groupStart   = regexp.MustCompile(`^(hi|lo|top|low|high)_`)
 	sentenceStop = regexp.MustCompile(`[.;:!?](\s|$)`)
+	claimFall    = regexp.MustCompile(`(?i)^\s+(drop|fall|decline|loss|cut|slowdown)`)
 )
 
 // CheckClaims refuses a text whose superlative or comparison contradicts the numbers map: "the largest" names a
@@ -25,7 +26,7 @@ func CheckClaims(text string, n map[string]float64) error {
 	for _, s := range sentenceStop.Split(text, -1) {
 		s = claimBound.ReplaceAllString(s, "at bound")
 		for _, m := range claimHigh.FindAllStringIndex(s, -1) {
-			if err := checkSuper(s, m, n, true); err != nil {
+			if err := checkSuper(s, m, n, !claimFall.MatchString(s[m[1]:])); err != nil {
 				return err
 			}
 		}

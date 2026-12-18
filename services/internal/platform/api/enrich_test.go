@@ -82,3 +82,17 @@ func TestALoadThatSucceedsAfterAFailureDropsTheOldReason(t *testing.T) {
 		t.Fatalf("%+v", e)
 	}
 }
+
+func TestTheHolidayTableLoadsFromTheRulesOfTheLawWithNoFetch(t *testing.T) {
+	deps, blobs, _ := newLabelFixture(t)
+	fetch := &fakeFetch{}
+	deps.SourceFetch = fetch
+	code, body := serve(t, deps, http.MethodPost, "/datasets/paysim/enrichments/us_holidays", "")
+	if code != http.StatusAccepted || body["status"] != cube.EnrichLoaded || len(fetch.urls) != 0 {
+		t.Fatalf("load %d %v %v", code, body, fetch.urls)
+	}
+	all, err := cube.ReadEnriched(context.Background(), blobs, "paysim")
+	if h := all[cube.SourceHolidays]; err != nil || len(h.Holidays) != 59 || h.Rows != 59 || h.SHA256 == "" || h.Source.License != "public domain" {
+		t.Fatalf("kept %+v %v", h, err)
+	}
+}

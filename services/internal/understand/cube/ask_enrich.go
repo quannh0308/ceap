@@ -59,7 +59,7 @@ func joinFailed(f *found, err error) {
 func (g grammar) tripEnriched(ctx context.Context, t tripCubes) ([]found, error) {
 	g.notes.months = monthKeys(t.month)
 	var out []found
-	for _, ask := range []func(context.Context, tripCubes) (found, bool, error){g.tripWeather, g.tripBorough, g.tripForHire} {
+	for _, ask := range []func(context.Context, tripCubes) (found, bool, error){g.tripWeather, g.tripHoliday, g.tripBorough, g.tripForHire} {
 		f, ok, err := ask(ctx, t)
 		if errors.Is(err, ErrOverCap) {
 			return nil, err
@@ -209,7 +209,16 @@ func (g grammar) tripWeather(ctx context.Context, _ tripCubes) (found, bool, err
 		return f, true, nil
 	}
 	f.a.SQL, f.q.Readiness = []string{sqlText}, ReadyNow
+	h, held := g.ready(SourceHolidays)
+	if held {
+		days = withoutHolidays(days, h.Holidays)
+		f.q.Enrichment = append(f.q.Enrichment, SourceHolidays)
+	}
 	weatherText(&f.a, days)
+	if held && len(f.a.Limits) > 1 {
+		f.a.Limits[1] = fmt.Sprintf("The same month is held fixed and the %s federal holidays are left out, but a wet day can still differ in other ways, such as a storm warning.",
+			fmtN(numbers(f.a.Numbers).put("holidays", float64(len(h.Holidays)), 0), 0))
+	}
 	return f, true, nil
 }
 

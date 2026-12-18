@@ -69,6 +69,9 @@ func (s *Server) LoadEnrichment(ctx context.Context, req gen.LoadEnrichmentReque
 
 // loadTable reads a small source at once: the zone polygons, kept as the table of zones that touch.
 func (s *Server) loadTable(ctx context.Context, src cube.Source) (cube.Enriched, error) {
+	if src.ID == cube.SourceHolidays {
+		return s.loadHolidays(src)
+	}
 	if src.ID != cube.SourceNeighbours {
 		return cube.Enriched{}, &dataset.FieldError{Field: "source", Reason: src.ID + " is not needed for this data and has no loader"}
 	}
@@ -85,6 +88,21 @@ func (s *Server) loadTable(ctx context.Context, src cube.Source) (cube.Enriched,
 	}
 	sum := sha256.Sum256(body)
 	return cube.Enriched{Source: src, Status: cube.EnrichLoaded, Pairs: pairs, Zones: zones, Rows: int64(len(pairs)), SHA256: hex.EncodeToString(sum[:]),
+		LoadedAt: s.deps.Now().UTC().Format(time.RFC3339)}, nil
+}
+
+// loadHolidays works out the federal holidays of the source's date range from the rules of the law it cites.
+func (s *Server) loadHolidays(src cube.Source) (cube.Enriched, error) {
+	days, err := cube.FederalHolidays(src.From, src.To)
+	if err != nil {
+		return cube.Enriched{Source: src, Status: cube.EnrichFailed, Reason: err.Error()}, nil
+	}
+	var b strings.Builder
+	for _, d := range days {
+		b.WriteString(d.Day + " " + d.Name + "\n")
+	}
+	sum := sha256.Sum256([]byte(b.String()))
+	return cube.Enriched{Source: src, Status: cube.EnrichLoaded, Holidays: days, Rows: int64(len(days)), SHA256: hex.EncodeToString(sum[:]),
 		LoadedAt: s.deps.Now().UTC().Format(time.RFC3339)}, nil
 }
 
