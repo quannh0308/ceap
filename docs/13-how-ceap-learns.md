@@ -368,6 +368,20 @@ zone pairs, not by a model: its effect is *proven by test* only after its
 stated duration on rows dated inside its window, and a replay of past data
 is labelled "replay, not a test".
 
+## Questions asked in the background (46.P)
+
+A question run that is not stored for the current cube, role, goals,
+outside data and models starts in the background. The read says
+`asking`, and the page polls until the run is stored. A run that fails
+keeps its reason for 3 minutes, then the next read starts it again. Each
+answer names its own where: the segment, band, type, month or zone it
+ranks first, so a business action never says "the segment the answer
+names". A model learned from a label column reads by its outcome ("the
+fraud model"). The phrasing keeps the template words when a value reads
+right only beside its column name (Yes or No) and for a pair of counts.
+In a score, CEAP's rows and the features app's rows pair only on keys
+that name one row on each side.
+
 ## Known limits (milestone 38)
 
 - **Training-serving skew in the bad-review rule.** The band "not delivered when reviewed" (59.8% on Olist, `docs/12-real-data.md`) uses the delivery state at the review time. At prediction time an open order has no review, so its review time is unknown. Open orders get this band rate, which comes from reviewed orders that may differ from them. The bad-review features have the same gap (`gate_delivery`).

@@ -1047,6 +1047,62 @@ actions under the operator's goal "more rides per hour". The data request
   against the other weekdays of the same month; Christmas Day 2012 fell
   most, -52.7%.
 
+## Proof on six families (46.P)
+
+On 2026-12-18 all six families show a story in their own grain and at
+least 3 questions on dev. Taxi and telco also show the top 5 questions with
+strength labels and one business action each. Every number below was read
+again from the raw table in Athena and matched.
+
+| Family | Story, as the Summary tells it | Questions and business actions |
+|---|---|---|
+| NYC Yellow (`nyc_yellow` v2, trip) | Rides fell 25.9% from 2011 (176,887,259) to 2016 (131,131,805); 19:00 holds 44,594,522 of 688,286,527 weekday rides; the top 15 of 265 zones hold 322,792,943 of them (46.9%) | 17 questions; the top 5 are observed, estimated from a change, observed, observed, observed. Action 1: "Send busy here now guidance by zone and hour to your dispatch system", weekdays 7:00 to 18:59, 15 treated zones, 15 held out |
+| IBM telco churn (v1, snapshot) | Churn 42.7% for month-to-month contracts (1,655 of 3,875); 47.7% at tenure 1-12 (1,037 of 2,175); churners hold 139,131 of 456,117 in monthly charges | 10 questions, all observed; 9 ready and 1 that needs a test. Action 1: "Reach the customers in the highest-rate segment with a retention offer", where: the customers at tenure 1-12, 47.68% (1,037 of 2,175) |
+| Card (`card_history` v8, transaction) | is_fraud on 105,740 of 24,937,300 rows; online 2.3% of 2,897,650; average amount 51.87 on 23,696,823 clean rows | 4 questions; 3 actions, the first on chip usage Online Transaction, 2.31% |
+| Fin (`fin_trans` v2, transaction) | Transactions grew 11.4 times from 1993 (28,205) to 1998 (322,277); VYDAJ holds 634,571 of 1,056,320 rows, PRIJEM 51.6% of the amount | 3 questions: amount band (10,000 to 100,000 holds 70.6% of the amount), type, busiest month (1998-01, 42,940 rows) |
+| PaySim (`paysim_full` v7, transaction by hour index) | is_fraud on 8,213 of 6,362,620 rows; TRANSFER 0.77% (4,097 of 532,909); day 0 is the busiest, 571,039 rows | 5 questions, led by the fraud model; day 2 peaks at 4.53% (306 of 6,749) |
+| HDFS (`hdfs_1b` v1, log) | "The data repeats: 9 copies of one 10.6-day window" (9 x 111,756,290 = 1,005,806,610 lines); INFO 973,155,240, WARN 32,651,370 | 3 questions: lines by level; template t15 holds 32,058,630 WARN lines (98.2% of all WARN); 13:00 has 5,937,930 WARN of 8,440,380 lines (70.4%) |
+
+What the proof found and fixed:
+
+- **First read after a change.** The engine ran inside the request and
+  took over 29 s, so API Gateway returned 503. A stale run now starts in
+  the background; the page reads "CEAP is asking the questions of this data
+  now" and polls every 5 s. The first read now returns 200 in 1 to 16 s.
+- **Where lines.** Telco and card actions said "the segment the answer
+  names". Each answer now carries its own where, for example "the contract
+  Month-to-month customers at tenure 1-12: 1,024 with churn, 54.8% of all
+  with churn".
+- **Model name.** `label-paysim_full-is_fraud` now reads "the fraud model".
+- **Fin and HDFS.** Each had 1 question. A transaction table with no
+  outcome now asks by amount band and by month; a log asks where its rarest
+  level gathers, by hour and by template.
+- **Wording.** A rate by a Yes or No value keeps its template words: the
+  phrasing had read "No online security" as "with online security". The
+  amount band answer shows every band, so no phrasing can call a shown
+  band the smallest. A phrasing that says a fall twice ("drop by -0.7%")
+  keeps the template words. Review titles name their time unit (months,
+  days), and growth past ten times reads as times (1100.2 times, not
+  109916.2%).
+- **Pack line.** PaySim read "6,362,620 transactions from 6,362,620 sender
+  accounts": the profile's distinct count is an estimate (6,392,165)
+  clamped to the rows, and the raw count is 6,353,307. It now reads "from
+  nearly as many sender accounts", and other counts read "about" with 3
+  figures.
+- **Average amount.** The card story divided the clean sum by every row
+  (49.29); it now divides by the clean count (51.87, as the raw table).
+- **Score count.** The PaySim score of the full version counted 6,362,714
+  rows for 6,362,620: 47 keys (`step`, `name_orig`) name 2 rows each, and
+  the features join paired them 4 ways. A key that names two rows now
+  scores neither.
+- **HDFS schema.** `hdfs_1b` waited for a schema confirm, so its data home
+  read 404. It was confirmed with time column `event_time`.
+
+The full card and PaySim data are the current versions again. They were
+written by Athena from the stored full versions (card v2, PaySim v2) into
+a scratch prefix, registered as sources and imported as card v8 and
+PaySim v7 through the normal import, ingest and confirm.
+
 ## Telco pack on a dated fixture and the IBM churn table (milestone 39c2)
 
 - **IBM churn table:** IBM Telco Customer Churn, `data/Telco-Customer-Churn.csv`

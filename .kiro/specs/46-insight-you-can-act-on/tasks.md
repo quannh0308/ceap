@@ -222,10 +222,15 @@ dev".
 
 ## Proof
 
-- [ ] 46.P Proof on dev. 2.5-3.5 days.
+- [x] 46.P Proof on dev. 2.5-3.5 days.
   - Taxi and telco: the Summary story, the top 5 questions with
     strength labels, and one business action each.
   - Card, Fin, PaySim and HDFS: each shows a story in its own grain and
     at least 3 questions; HDFS shows the repeated-data line.
   - Screenshots at 390 and 1280 px for all six families.
   - Docs 12 and 13 updated.
+  - Built 2026-12-18: all six families pass on dev with every shown number
+    checked in Athena. The proof fixed the 503 on the first read (the run
+    now goes to the background), the where lines, the model name, Fin and
+    HDFS with 1 question each, two wrong phrasings, the average amount and
+    a score that counted a shared key twice. Card and PaySim are full again.
