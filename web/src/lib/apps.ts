@@ -25,24 +25,32 @@ const PROVIDE_LABELS: [keyof AppProvides, string, string][] = [
   ['connectors', 'Data connectors', 'Data connector'],
   ['models', 'Models', 'Models'],
   ['panels', 'Panels', 'Panels'],
+  ['stages', 'Model stages it can replace', 'Model stages'],
 ];
 
 function readPart(name: string): string {
   return readableName(name.includes('/') ? name.split('/')[1] : name);
 }
 
+/** readStage reads a stage entry such as features/column,event or model/column/scores. */
+function readStage(entry: string): string {
+  const [stage, kinds = '', output] = entry.split('/');
+  return `${stage} of ${kinds.split(',').join(' or ')} outcomes${output ? `, writes ${output}` : ''}`;
+}
+
 export function describeProvides(p: AppProvides): string[] {
-  return PROVIDE_LABELS.filter(([key]) => p[key].length > 0).map(([key, text]) => `${text}: ${p[key].map(readPart).join(', ')}`);
+  return PROVIDE_LABELS.filter(([key]) => (p[key] ?? []).length > 0).map(([key, text]) => `${text}: ${(p[key] ?? []).map(key === 'stages' ? readStage : readPart).join(', ')}`);
 }
 
 export function listCategories(p: AppProvides): string[] {
-  return PROVIDE_LABELS.filter(([key]) => p[key].length > 0).map(([, , category]) => category);
+  return PROVIDE_LABELS.filter(([key]) => (p[key] ?? []).length > 0).map(([, , category]) => category);
 }
 
 const RUNTIME_LABELS: Record<AppSummary['runtime'], string> = {
   declarative: 'No code of its own',
   lambda: 'Runs its own small function in your cloud account',
   external: 'Calls a service outside your cloud account',
+  glue: 'Runs as a Glue job in your cloud account, with no internet and no access to your raw data',
 };
 
 export function describeRuntime(runtime: AppSummary['runtime']): string {

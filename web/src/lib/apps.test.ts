@@ -23,3 +23,10 @@ test('only installed apps offer templates, and template users are found', () => 
   expect(listInstalledTemplates([{ ...base, id: 'a', installed }, { ...base, id: 'b', provides: { ...provides, templates: ['t2'] } }])).toEqual(['t1']);
   expect(findTemplateUsers(['catalog-fill'], ['catalog-fill', 'catalog-fill-full', 'catalogue', 'review-request'])).toEqual(['catalog-fill', 'catalog-fill-full']);
 });
+
+test('a stage app reads its stages and its Glue runtime', () => {
+  const provides = { templates: [], channels: [], methods: [], connectors: [], models: [], panels: [], stages: ['features/column,event', 'model/column/scores'] };
+  expect(describeProvides(provides)).toEqual(['Model stages it can replace: features of column or event outcomes, model of column outcomes, writes scores']);
+  expect(listCategories(provides)).toEqual(['Model stages']);
+  expect(describeRuntime('glue')).toMatch(/no internet/);
+});

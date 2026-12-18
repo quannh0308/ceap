@@ -18,6 +18,7 @@ interface Manifest {
     channels?: { kind: string; name: string; runtime?: string }[];
     methods?: { kind: string; name: string; runtime?: string }[];
     connectors?: { name: string; runtime?: string }[];
+    stages?: { stage: string; outcomes: string[]; output?: string }[];
   };
   config?: { key: string; secret?: boolean }[];
   permissions?: { secrets?: 'own'; network?: string[] }[];
@@ -26,10 +27,18 @@ interface Manifest {
 const manifests = import.meta.glob('../../../apps/*/app.yaml', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
 
 function readRuntime(m: Manifest): AppDetail['runtime'] {
+  return m.provides?.stages ? 'glue' : readCodeRuntime(m);
+}
+
+function readCodeRuntime(m: Manifest): AppDetail['runtime'] {
   const p = m.provides ?? {};
   const parts = [...(p.channels ?? []), ...(p.methods ?? []), ...(p.connectors ?? [])];
   const runtime = parts.find((c) => c.runtime && c.runtime !== 'declarative')?.runtime;
   return runtime === 'lambda' || runtime === 'external' ? runtime : 'declarative';
+}
+
+function readStages(stages?: { stage: string; outcomes: string[]; output?: string }[]): { stages?: string[] } {
+  return stages ? { stages: stages.map((st) => [st.stage, st.outcomes.join(','), st.output].filter(Boolean).join('/')) } : {};
 }
 
 function buildDetail(raw: string): AppDetail {
@@ -41,6 +50,7 @@ function buildDetail(raw: string): AppDetail {
     provides: {
       templates: (p.templates ?? []).map((t) => t.name), channels: join(p.channels), methods: join(p.methods),
       connectors: (p.connectors ?? []).map((c) => c.name), models: [], panels: [],
+      ...readStages(p.stages),
     },
     config: (m.config ?? []).map((c) => ({ key: c.key, secret: c.secret === true })),
     permissions: m.permissions ?? [],
