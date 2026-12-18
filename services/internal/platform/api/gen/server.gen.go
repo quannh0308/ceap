@@ -652,6 +652,24 @@ func (e EnforceMode) Valid() bool {
 	}
 }
 
+// Defines values for FamilyRemineState.
+const (
+	FamilyRemineStateDone    FamilyRemineState = "done"
+	FamilyRemineStateRunning FamilyRemineState = "running"
+)
+
+// Valid indicates whether the value is a known member of the FamilyRemineState enum.
+func (e FamilyRemineState) Valid() bool {
+	switch e {
+	case FamilyRemineStateDone:
+		return true
+	case FamilyRemineStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingKind.
 const (
 	FindingKindAnomaly     FindingKind = "anomaly"
@@ -2881,13 +2899,21 @@ type FamilyRef struct {
 
 // FamilyRemine defines model for FamilyRemine.
 type FamilyRemine struct {
-	DryRun   bool           `json:"dryRun"`
-	Families []RemineFamily `json:"families"`
+	// CheckedAt When the last check finished
+	CheckedAt *time.Time     `json:"checkedAt,omitempty"`
+	DryRun    bool           `json:"dryRun"`
+	Families  []RemineFamily `json:"families"`
 
 	// Started How many families started mining
-	Started  int     `json:"started"`
-	TotalUsd float64 `json:"totalUsd"`
+	Started int `json:"started"`
+
+	// State running while CEAP checks the families in the background; the families are those of the last finished check
+	State    FamilyRemineState `json:"state"`
+	TotalUsd float64           `json:"totalUsd"`
 }
+
+// FamilyRemineState running while CEAP checks the families in the background; the families are those of the last finished check
+type FamilyRemineState string
 
 // FeatureDrift defines model for FeatureDrift.
 type FeatureDrift struct {
@@ -5858,6 +5884,15 @@ type RemineFamiliesJSONBody struct {
 	DryRun bool `json:"dryRun"`
 }
 
+// SetRowNounJSONBody defines body for SetRowNoun for application/json ContentType.
+type SetRowNounJSONBody struct {
+	// Dataset Example: card_history
+	Dataset string `json:"dataset"`
+
+	// Noun Example: card payment
+	Noun string `json:"noun"`
+}
+
 // GetLineageParams defines parameters for GetLineage.
 type GetLineageParams struct {
 	// Model The model ref, name@family
@@ -6005,6 +6040,9 @@ type PresignUploadPartsJSONRequestBody = UploadPartsRequest
 
 // RemineFamiliesJSONRequestBody defines body for RemineFamilies for application/json ContentType.
 type RemineFamiliesJSONRequestBody RemineFamiliesJSONBody
+
+// SetRowNounJSONRequestBody defines body for SetRowNoun for application/json ContentType.
+type SetRowNounJSONRequestBody SetRowNounJSONBody
 
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
@@ -6257,9 +6295,12 @@ type ServerInterface interface {
 	// PresignUploadParts Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
 	// (POST /datasets/{id}/upload/parts)
 	PresignUploadParts(w http.ResponseWriter, r *http.Request, id DatasetId)
-	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	// (POST /families/remine)
 	RemineFamilies(w http.ResponseWriter, r *http.Request)
+	// SetRowNoun Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+	// (PUT /families/{id}/nouns)
+	SetRowNoun(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
 	// (GET /families/{id}/packs)
 	GetFamilyPacks(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -8102,6 +8143,32 @@ func (siw *ServerInterfaceWrapper) RemineFamilies(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemineFamilies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetRowNoun operation middleware
+func (siw *ServerInterfaceWrapper) SetRowNoun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetRowNoun(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -10574,6 +10641,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/packs", wrapper.GetFamilyPacks)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/packs", wrapper.SetFamilyPacks)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/remine", wrapper.RemineFamilies)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/nouns", wrapper.SetRowNoun)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/readings", wrapper.SetEmptyReading)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/pipeline", wrapper.GetPipeline)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
@@ -14451,6 +14519,73 @@ func (response RemineFamilies403JSONResponse) VisitRemineFamiliesResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRowNounRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *SetRowNounJSONRequestBody
+}
+
+type SetRowNounResponseObject interface {
+	VisitSetRowNounResponse(w http.ResponseWriter) error
+}
+
+type SetRowNoun200JSONResponse struct {
+	Nouns map[string]string `json:"nouns"`
+}
+
+func (response SetRowNoun200JSONResponse) VisitSetRowNounResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRowNoun400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetRowNoun400JSONResponse) VisitSetRowNounResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRowNoun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetRowNoun401JSONResponse) VisitSetRowNounResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetRowNoun404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SetRowNoun404JSONResponse) VisitSetRowNounResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -20327,9 +20462,12 @@ type StrictServerInterface interface {
 	// PresignUploadParts Sign UploadPart URLs for at most 100 parts, each valid for 1 hour
 	// (POST /datasets/{id}/upload/parts)
 	PresignUploadParts(ctx context.Context, request PresignUploadPartsRequestObject) (PresignUploadPartsResponseObject, error)
-	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	// (POST /families/remine)
 	RemineFamilies(ctx context.Context, request RemineFamiliesRequestObject) (RemineFamiliesResponseObject, error)
+	// SetRowNoun Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+	// (PUT /families/{id}/nouns)
+	SetRowNoun(ctx context.Context, request SetRowNounRequestObject) (SetRowNounResponseObject, error)
 	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
 	// (GET /families/{id}/packs)
 	GetFamilyPacks(ctx context.Context, request GetFamilyPacksRequestObject) (GetFamilyPacksResponseObject, error)
@@ -22155,6 +22293,39 @@ func (sh *strictHandler) RemineFamilies(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemineFamiliesResponseObject); ok {
 		if err := validResponse.VisitRemineFamiliesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetRowNoun operation middleware
+func (sh *strictHandler) SetRowNoun(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request SetRowNounRequestObject
+
+	request.Id = id
+
+	var body SetRowNounJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetRowNoun(ctx, request.(SetRowNounRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetRowNoun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetRowNounResponseObject); ok {
+		if err := validResponse.VisitSetRowNounResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

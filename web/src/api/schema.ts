@@ -617,8 +617,27 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first */
+        /** Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result */
         post: operations["remineFamilies"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/nouns": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it */
+        put: operations["setRowNoun"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -3958,6 +3977,16 @@ export interface components {
         };
         FamilyRemine: {
             dryRun: boolean;
+            /**
+             * @description running while CEAP checks the families in the background; the families are those of the last finished check
+             * @enum {string}
+             */
+            state: "running" | "done";
+            /**
+             * Format: date-time
+             * @description When the last check finished
+             */
+            checkedAt?: string;
             families: components["schemas"]["RemineFamily"][];
             /** Format: double */
             totalUsd: number;
@@ -6843,6 +6872,44 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    setRowNoun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @example card_history */
+                    dataset: string;
+                    /** @example card payment */
+                    noun: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The row nouns of the family's tables after the change */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        nouns: {
+                            [key: string]: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     setEmptyReading: {

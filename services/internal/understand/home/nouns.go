@@ -1,8 +1,13 @@
 package home
 
 import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"regexp"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 
 	"github.com/quannh0308/ceap/services/internal/understand/business"
@@ -145,4 +150,48 @@ func CountOf(n int64, noun string) string {
 		return "1 " + noun
 	}
 	return formatCount(n) + " " + Plural(noun)
+}
+
+// NounsKey holds the row nouns a person set for a family's tables.
+func NounsKey(main string) string { return "NOUNS#" + main }
+
+const nounsSK = "LATEST"
+
+var nounText = regexp.MustCompile(`^[a-z][a-z ]{0,39}$`)
+
+// ReadNouns reads the row nouns a person set, by dataset id.
+func ReadNouns(ctx context.Context, b BlobStore, main string) (map[string]string, error) {
+	out := map[string]string{}
+	if b == nil {
+		return out, nil
+	}
+	_, err := readBlob(ctx, b, NounsKey(main), nounsSK, &out)
+	return out, err
+}
+
+// WriteNoun keeps the row noun a person set for one table, in lower case with single spaces.
+func WriteNoun(ctx context.Context, b BlobStore, main, table, noun string, at time.Time) (map[string]string, error) {
+	noun = strings.Join(strings.Fields(strings.ToLower(noun)), " ")
+	if !nounText.MatchString(noun) {
+		return nil, fmt.Errorf("noun %q: want 1 to 40 letters and spaces", noun)
+	}
+	all, err := ReadNouns(ctx, b, main)
+	if err != nil {
+		return nil, err
+	}
+	all[table] = noun
+	body, err := json.Marshal(all)
+	if err != nil {
+		return nil, err
+	}
+	return all, b.PutBlob(ctx, NounsKey(main), nounsSK, body, at)
+}
+
+// SetNouns puts the person's row nouns over the ones CEAP found.
+func (f *Family) SetNouns(nouns map[string]string) {
+	for id, n := range nouns {
+		if _, ok := f.Nouns[id]; ok && n != "" {
+			f.Nouns[id] = n
+		}
+	}
 }

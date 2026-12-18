@@ -500,6 +500,43 @@ in the 44c baseline job (Requirement 12.9), not at mining time.
 - `brief/goals.go` offers shop goals only under the shop pack. Label
   outcomes and pack outcomes come first on other data.
 
+### As built (44b, 2026-12-18)
+
+- **Pack versions.** Released pack files never change, so the bank and
+  shop changes ship as `bank@1.1.0` and `shop@1.1.0` (`packs/bank-1.1.0`,
+  `packs/shop-1.1.0`). The old versions stay loadable for choices that
+  name them. `Suggest` and `GET /packs` read the newest version of each
+  pack only (`packs.Latest`).
+- **One pack choice.** `packs.Choose` gives the confirmed choice, else
+  general and the pack `Suggest` picks. `home.ChoosePacks` reads the
+  family's tables (discovery plus the tables its mining result read)
+  with no pack, so the evidence never depends on the pack it chooses.
+  The API, the copies test and the re-mine all use it.
+- **Stored results.** A result that recorded no packs was mined with the
+  old defaults, general and shop, so `samePacks` reads it that way and
+  every such result is stale after the deploy.
+- **Re-mine.** `POST /families/remine` (right `administer`) lists each
+  family whose stored packs differ from the packs it reads now, with an
+  Athena estimate per family (`business.MineUSD`: each probe scans a few
+  columns of every table, at least the billed minimum, and each table's
+  count by month bills twice the minimum). `dryRun: true` only lists;
+  `dryRun: false` starts the existing mining path once per family.
+- **Label finder.** `business.FindLabels` lives next to mining, not in
+  `packs`, because it reads profiles. Positive counts come from the top
+  values (`1`, `true`, `y`, `yes`), else from the mean of a 0/1 column.
+  A status column with a bad value is not read yet: no pack marks bad
+  values. Leakage at mining time covers generator columns, copies (the
+  same positive count) and every column of a table joined on a
+  generator column except the shared keys. Sums of the label amount and
+  columns known only after the label time need row reads, so they come
+  with the 44c baseline job.
+- **Review step.** `business.AsksForReviews` needs the shop pack, a review
+  score column and a delivery time column. `PickQuestions` takes it, so
+  the next step of a relation fact is "Ask for reviews after delivery"
+  only then.
+- **Shop pages.** Products and Customers apply only under the shop pack;
+  the customers blob is not read on other data.
+
 ## Part 44c: Learn any outcome
 
 ### Choice of learning path
@@ -1034,10 +1071,10 @@ under 50 USD.
 | Item | Value used | Status |
 |---|---|---|
 | `card_history` positives of `is_fraud` | 105,740 of 24,937,300 (0.42%) | read on dev 2026-12-17 (`/profile`); per-window counts from the gated count in 44c.1 |
-| Card and PaySim column lists, leakage columns present | the lists above | not re-read: the review's token returned 401; read in 44b.0 |
-| Fin loan defaults (`status` B or D) | about 76 of 682 loans in the public data | to read in 44b.0; refused either way (bank pack) |
-| Olist and Online Retail reach the shop margin through `Suggest` | yes | to check in 44b.0 |
-| Olist's current pack choice | confirmed or default | to check in 44b.0 |
+| Card and PaySim column lists, leakage columns present | the lists above | read on dev 2026-12-17 (44b.0, `/profile`): `card_history` has 19 columns, all six generator columns present (`scenario_id` 15 values, `scenario` 15, `origin` 5, `split` 3, `episode` 15,496, `is_probe` 20,128 true); `card_episodes` has `episode`, `card`, `kind` (6 values), `compromised_at`, `stolen_at` (14,519 empty of 15,500); `paysim_full` has 12 columns, `is_fraud` 8,213 of 6,362,620 and `is_flagged_fraud` 16 |
+| Fin loan defaults (`status` B or D) | about 76 of 682 loans in the public data | read on dev 2026-12-17 (44b.0): B 31 and D 45, 76 of 682 (A 203, C 403); refused either way (bank pack) |
+| Olist and Online Retail reach the shop margin through `Suggest` | yes | read on dev 2026-12-17 (44b.0): Olist shop 36 of 36 columns (telco 2, bank 0), Online Retail shop 8 of 8 (telco 1); both win by the margin, so no shop evidence work |
+| Olist's current pack choice | confirmed or default | read on dev 2026-12-17 (44b.0): not confirmed, so it read the default packs; after 44b it reads shop through the suggestion |
 | XGBoost on one G.2X driver at 5,000,000 × 200 with weights | fits (4 GB float32) | hard gate in 44c.0.2; fallback `xgboost.spark` |
 | History window pass on 24.9M card rows | one shuffle by card | to measure in 44c.0.1 |
 | Distinct counts in 30 and 90-day frames | `approx_count_distinct` or daily sets | to measure in 44c.0.1 |
@@ -1050,6 +1087,8 @@ under 50 USD.
 | The import list Lambda can read Parquet footers on the source objects | the copier reads them; the lister may only list | not built in 44a.5: `ImportEstimate.expectedMinutes` is left out, and the expected time shows a few seconds after Start, from `RecordSizing` (3 s on 99,435,446 rows) |
 | Glue `GetJobRun` `StartedOn` includes the start-up time | yes; `ExecutionTime` is the billed run | answered on the 44a.5 proof (`tlc_slice` v2, 2026-12-17): `CompletedOn - StartedOn` is 379 s for ingest against `ExecutionTime` 369 s, and 273 s against 122 s for checks, so start-up sits inside `StartedOn`; the page counts `ExecutionTime` as the step and the rest as waiting and start-up |
 | Overlap probe hash filter | both sides filtered above 10,000,000 rows (Requirement 1.4) | changed in 44a.1 to above 10,000,000 distinct keys, read from the candidate's profile: on `card_history` (24,937,300 rows, 6,143 cards) a 1 in 100 key sample left about 61 cards and moved the overlap under 0.5, so the card family lost its link |
+| Card family through `Suggest` before 44b | no winner | read on dev 2026-12-17 (44b.0): bank 5 of 24 columns (0.21), shop 4 of 24 (0.17), so no pack; with the card roles and the label weight bank scores 9 of 24 and `is_fraud` as its label (0.39), shop 0.14 |
+| `nyc_yellow` through `Suggest` | no winner | bank 4 of 19 and shop 4 of 19 (0.21 each): general only, with both offered |
 | How close the estimate is | Parquet load 26% and profile 18% of the estimate on `nyc_yellow`; a wide CSV load 1.7 times its estimate in 43d | shown as measured; the rates are not tuned in 44a |
 
 ## Files

@@ -26,6 +26,7 @@ type ScheduledRunner interface {
 	OrgDaily(ctx context.Context) error
 	StartScores(ctx context.Context, e ScoreEvent) error
 	GlueEnded(ctx context.Context, e GlueEndedEvent) error
+	RemineNow(ctx context.Context, e RemineEvent) error
 }
 
 // ScoreEvent is what the daily score schedule sends: the score job and the ranked programs, one run each.
@@ -70,6 +71,10 @@ type mineQuestionsEvent struct {
 	MineQuestions string `json:"mineQuestions"`
 }
 
+type remineFamiliesEvent struct {
+	RemineFamilies *RemineEvent `json:"remineFamilies"`
+}
+
 type receiptsFileEvent struct {
 	ReceiptsFile string `json:"receiptsFile"`
 }
@@ -90,18 +95,22 @@ func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context
 	}
 }
 
+// scheduledEvent is every event the scheduler, a job or the API sends to this Lambda outside HTTP.
+type scheduledEvent struct {
+	gap.ScheduledRun
+	receiptsFileEvent
+	mineQuestionsEvent
+	RefreshHomeEvent
+	LearnBrainsEvent
+	readBriefEvent
+	monitorGateEvent
+	remedyCheckEvent
+	remineFamiliesEvent
+	orgEvents
+}
+
 func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunner) (bool, error) {
-	var e struct {
-		gap.ScheduledRun
-		receiptsFileEvent
-		mineQuestionsEvent
-		RefreshHomeEvent
-		LearnBrainsEvent
-		readBriefEvent
-		monitorGateEvent
-		remedyCheckEvent
-		orgEvents
-	}
+	var e scheduledEvent
 	if json.Unmarshal(raw, &e) != nil {
 		return false, nil
 	}
@@ -129,6 +138,8 @@ func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunn
 		return true, runs.LearnBrains(ctx)
 	case e.ReadBrief != "":
 		return true, runs.ReadBrief(ctx, e.ReadBrief)
+	case e.RemineFamilies != nil:
+		return true, runs.RemineNow(ctx, *e.RemineFamilies)
 	}
 	return false, nil
 }

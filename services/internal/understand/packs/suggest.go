@@ -57,14 +57,14 @@ func Named(names ...string) []Evidence {
 }
 
 func Suggest(all map[string]Pack, columns []Evidence) (Suggestion, bool) {
+	latest := Latest(all)
 	weight := len(columns)
 	for _, c := range columns {
-		if c.TwoValued {
+		if c.TwoValued && anyLabel(latest, Plain(c.Name)) {
 			weight += LabelWeight - 1
 		}
 	}
 	var scores []Score
-	latest := Latest(all)
 	for name := range latest {
 		p := latest[name]
 		if p.Name == "general" || len(columns) == 0 {
@@ -149,6 +149,15 @@ func compareVersions(a, b string) int {
 		}
 	}
 	return 0
+}
+
+func anyLabel(packs map[string]Pack, plainName string) bool {
+	for name := range packs {
+		if p := packs[name]; p.isLabel(plainName) {
+			return true
+		}
+	}
+	return false
 }
 
 // isLabel says whether a column name matches one of the pack's flag roles, the roles a label column plays.

@@ -12,6 +12,7 @@ import { findFamily, groupFamilies } from './data/families';
 import { useDataHome } from './data/homeQueries';
 import { UsedByPrograms } from './CombinedDatasets';
 import { RelativeTime, ShowMore } from '../ui/Text';
+import { RowNoun } from './RowNoun';
 import { DatasetChecks } from './DatasetChecks';
 import { DatasetCosts } from './DatasetCosts';
 import { describeDistinct } from './ColumnRows';
@@ -39,6 +40,7 @@ function WhatItIs({ dataset }: { dataset: Dataset }) {
   return (
     <Card title="What this data is">
       <p>{describeData(dataset)}</p>
+      <RowNoun table={dataset.id} />
       <div className="chip-row" aria-label="Column roles">
         {entityKey.map((c) => <Chip key={`k-${c}`} tone="primary" title="Each record is about one value of this column">One per {readableName(c)}</Chip>)}
         {timeColumn && <Chip title="The column that dates each record">Dated by {readableName(timeColumn)}</Chip>}

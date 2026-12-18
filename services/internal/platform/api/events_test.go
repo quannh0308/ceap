@@ -18,6 +18,7 @@ type fakeScheduledRuns struct {
 	checks                                   []RemedyCheckEvent
 	scores                                   []ScoreEvent
 	ended                                    []GlueEndedEvent
+	remines                                  []RemineEvent
 }
 
 func (f *fakeScheduledRuns) OrgDaily(context.Context) error {
@@ -33,6 +34,19 @@ func (f *fakeScheduledRuns) StartScores(_ context.Context, e ScoreEvent) error {
 func (f *fakeScheduledRuns) GlueEnded(_ context.Context, e GlueEndedEvent) error {
 	f.ended = append(f.ended, e)
 	return nil
+}
+
+func (f *fakeScheduledRuns) RemineNow(_ context.Context, e RemineEvent) error {
+	f.remines = append(f.remines, e)
+	return nil
+}
+
+func TestRouteEventsSendsTheRemine(t *testing.T) {
+	runs := &fakeScheduledRuns{}
+	route := RouteEvents(nil, runs)
+	if _, err := route(context.Background(), json.RawMessage(`{"remineFamilies":{"dryRun":true}}`)); err != nil || len(runs.remines) != 1 || !runs.remines[0].DryRun {
+		t.Fatalf("remines %v err %v", runs.remines, err)
+	}
 }
 
 func TestRouteEventsSendsTheOrgEvents(t *testing.T) {

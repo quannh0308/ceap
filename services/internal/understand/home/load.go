@@ -37,6 +37,25 @@ func LoadFamily(ctx context.Context, src business.Sources, id string, mined busi
 	if err != nil {
 		return Family{}, err
 	}
+	return buildLoaded(g, mined), nil
+}
+
+// LoadChosenFamily loads the family's tables once, chooses its packs from them and builds the family with those packs.
+func LoadChosenFamily(ctx context.Context, src business.Sources, id string, mined business.Result, all map[string]packs.Pack, confirmed []string) (Family, packs.Suggestion, error) {
+	src.Packs = nil
+	g, err := loadTables(ctx, src, id, mined)
+	if err != nil {
+		return Family{}, packs.Suggestion{}, err
+	}
+	evidence := FamilyEvidence(g)
+	sug, _ := packs.Suggest(all, evidence)
+	if g.Packs, err = packs.Resolve(all, packs.Choose(all, confirmed, evidence)); err != nil {
+		return Family{}, packs.Suggestion{}, err
+	}
+	return buildLoaded(g, mined), sug, nil
+}
+
+func buildLoaded(g business.Group, mined business.Result) Family {
 	tags := mined.Roles
 	if len(tags) == 0 {
 		for _, t := range g.Tables {
@@ -48,7 +67,7 @@ func LoadFamily(ctx context.Context, src business.Sources, id string, mined busi
 	if f.Labels == nil {
 		f.Labels = business.FindLabels(g)
 	}
-	return f, nil
+	return f
 }
 
 // loadTables is the family's group: the discovered tables and the tables its mining result read.

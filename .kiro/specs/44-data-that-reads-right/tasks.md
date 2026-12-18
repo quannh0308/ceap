@@ -87,24 +87,24 @@ Risks that could double a part:
 
 ## Part 44b: Meaning from the data (6.5-9 days)
 
-- [ ] 44b.0 Read on dev and record in the design's "Things to check": card, PaySim and Fin column lists and label counts from the profiles; Fin loans with status B or D; whether Olist's pack choice is confirmed; the `Suggest` scores of Olist and Online Retail (0.5 day)
-- [ ] 44b.1 Table roles and no default shop pack (3-4 days)
+- [x] 44b.0 Read on dev and record in the design's "Things to check": card, PaySim and Fin column lists and label counts from the profiles; Fin loans with status B or D; whether Olist's pack choice is confirmed; the `Suggest` scores of Olist and Online Retail (0.5 day)
+- [x] 44b.1 Table roles and no default shop pack (3-4 days)
   - [x] 1.1 Role finder (`entity`, `event`, `link`, `reference`); the `state` match dropped from the status rule. Built with 44a (ruling of 2026-12-17): table kinds and the `state` match dropped.
-  - [ ] 1.2 `packs.Defaults` to general only; shop roles and `shopActive` only when shop is confirmed or suggested by the margin; shop evidence for Olist or Online Retail if 44b.0 shows they miss the margin
-  - [ ] 1.3 Re-mine of every stored result: a one-time admin call per stage with the summed estimate shown first, through the gated mining path; Olist and Online Retail regression against their stored copies
+  - [x] 1.2 `packs.Defaults` to general only; shop roles and `shopActive` only when shop is confirmed or suggested by the margin; shop evidence for Olist or Online Retail if 44b.0 shows they miss the margin
+  - [x] 1.3 Re-mine of every stored result: a one-time admin call per stage with the summed estimate shown first, through the gated mining path; Olist and Online Retail regression against their stored copies. Built 2026-12-18 as `POST /families/remine` with `dryRun`
   - [x] 1.4 Row nouns per table, with edit in the table panel. Built with 44a (ruling of 2026-12-17); the edit in the table panel is left to 44b.
   - _Requirements: 6.1-6.4_
-- [ ] 44b.2 Packs from evidence (1-1.5 days)
-  - [ ] 2.1 Value evidence in `packs.Suggest`; top two packs offered with reasons when no winner
-  - [ ] 2.2 Card roles and a card payment table role in the bank pack; "fraud marker" out of the shop pack's `flag` role
+- [x] 44b.2 Packs from evidence (1-1.5 days)
+  - [x] 2.1 Value evidence in `packs.Suggest`; top two packs offered with reasons when no winner
+  - [x] 2.2 Card roles and a card payment table role in the bank pack; "fraud marker" out of the shop pack's `flag` role
   - _Requirements: 7.1, 7.2_
-- [ ] 44b.3 Label columns (1-1.5 days)
-  - [ ] 3.1 Label finder at mining time; one label per table by the pick rule; source rule flags (`isFlaggedFraud`) marked as rules; suggested action and proposal input with counts
-  - [ ] 3.2 Leakage list (refused): condition columns and their sums, label copies, generator columns (`scenario`, `scenario_id`, `episode`, `is_probe`, `split`, `origin`), every episode column of `card_episodes`, later columns, pack columns
+- [x] 44b.3 Label columns (1-1.5 days)
+  - [x] 3.1 Label finder at mining time; one label per table by the pick rule; source rule flags (`isFlaggedFraud`) marked as rules; suggested action and proposal input with counts
+  - [x] 3.2 Leakage list (refused): condition columns and their sums, label copies, generator columns (`scenario`, `scenario_id`, `episode`, `is_probe`, `split`, `origin`), every episode column of `card_episodes`, later columns, pack columns. Built 2026-12-18 for generator columns, copies and the episode table; sums of the label amount and later columns need row reads and come with the 44c baseline job (design, As built)
   - _Requirements: 8.1-8.5, 8.7_
-- [ ] 44b.4 Next steps and words (1-1.5 days)
-  - [ ] 4.1 `next.go` review step only with reviews and delivery; RFM words by pack and entity; shop goals only under the shop pack
-  - [ ] 4.2 Brain lists only supported outcomes; card copy test shows no shop word
+- [x] 44b.4 Next steps and words (1-1.5 days)
+  - [x] 4.1 `next.go` review step only with reviews and delivery; RFM words by pack and entity; shop goals only under the shop pack
+  - [x] 4.2 Brain lists only supported outcomes; card copy test shows no shop word
   - _Requirements: 9.1-9.4_
 
 ## Part 44c: Learn any outcome (21.5-25.5 days)

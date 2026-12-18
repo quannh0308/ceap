@@ -939,7 +939,7 @@ paths:
       operationId: remineFamilies
       x-ceap-right: administer
       x-ceap-object: org
-      summary: Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+      summary: Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
       requestBody:
         required: true
         content:
@@ -960,6 +960,42 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "403":
           $ref: "#/components/responses/Forbidden"
+  /families/{id}/nouns:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    put:
+      operationId: setRowNoun
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [dataset, noun]
+              properties:
+                dataset: { type: string, example: card_history }
+                noun: { type: string, minLength: 1, maxLength: 40, pattern: "^[A-Za-z][A-Za-z ]*$", example: card payment }
+      responses:
+        "200":
+          description: The row nouns of the family's tables after the change
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [nouns]
+                properties:
+                  nouns:
+                    type: object
+                    additionalProperties: { type: string }
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /families/{id}/readings:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -6603,9 +6639,14 @@ components:
             $ref: "#/components/schemas/PackSuggestion"
     FamilyRemine:
       type: object
-      required: [dryRun, families, totalUsd, started]
+      required: [dryRun, families, totalUsd, started, state]
       properties:
         dryRun: { type: boolean }
+        state:
+          type: string
+          enum: [running, done]
+          description: running while CEAP checks the families in the background; the families are those of the last finished check
+        checkedAt: { type: string, format: date-time, description: When the last check finished }
         families:
           type: array
           items:

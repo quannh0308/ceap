@@ -1320,6 +1320,16 @@ func (g *Guard) SetFamilyPacks(ctx context.Context, req gen.SetFamilyPacksReques
 	return resp, err
 }
 
+func (g *Guard) SetRowNoun(ctx context.Context, req gen.SetRowNounRequestObject) (gen.SetRowNounResponseObject, error) {
+	c, err := g.check(ctx, "SetRowNoun",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.SetRowNoun(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) StartBrainLearning(ctx context.Context, req gen.StartBrainLearningRequestObject) (gen.StartBrainLearningResponseObject, error) {
 	c, err := g.check(ctx, "StartBrainLearning",
 		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})

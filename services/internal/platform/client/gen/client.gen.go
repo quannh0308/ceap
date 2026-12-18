@@ -649,6 +649,24 @@ func (e EnforceMode) Valid() bool {
 	}
 }
 
+// Defines values for FamilyRemineState.
+const (
+	FamilyRemineStateDone    FamilyRemineState = "done"
+	FamilyRemineStateRunning FamilyRemineState = "running"
+)
+
+// Valid indicates whether the value is a known member of the FamilyRemineState enum.
+func (e FamilyRemineState) Valid() bool {
+	switch e {
+	case FamilyRemineStateDone:
+		return true
+	case FamilyRemineStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingKind.
 const (
 	FindingKindAnomaly     FindingKind = "anomaly"
@@ -2878,13 +2896,21 @@ type FamilyRef struct {
 
 // FamilyRemine defines model for FamilyRemine.
 type FamilyRemine struct {
-	DryRun   bool           `json:"dryRun"`
-	Families []RemineFamily `json:"families"`
+	// CheckedAt When the last check finished
+	CheckedAt *time.Time     `json:"checkedAt,omitempty"`
+	DryRun    bool           `json:"dryRun"`
+	Families  []RemineFamily `json:"families"`
 
 	// Started How many families started mining
-	Started  int     `json:"started"`
-	TotalUsd float64 `json:"totalUsd"`
+	Started int `json:"started"`
+
+	// State running while CEAP checks the families in the background; the families are those of the last finished check
+	State    FamilyRemineState `json:"state"`
+	TotalUsd float64           `json:"totalUsd"`
 }
+
+// FamilyRemineState running while CEAP checks the families in the background; the families are those of the last finished check
+type FamilyRemineState string
 
 // FeatureDrift defines model for FeatureDrift.
 type FeatureDrift struct {
@@ -5855,6 +5881,15 @@ type RemineFamiliesJSONBody struct {
 	DryRun bool `json:"dryRun"`
 }
 
+// SetRowNounJSONBody defines body for SetRowNoun for application/json ContentType.
+type SetRowNounJSONBody struct {
+	// Dataset Example: card_history
+	Dataset string `json:"dataset"`
+
+	// Noun Example: card payment
+	Noun string `json:"noun"`
+}
+
 // GetLineageParams defines parameters for GetLineage.
 type GetLineageParams struct {
 	// Model The model ref, name@family
@@ -6002,6 +6037,9 @@ type PresignUploadPartsJSONRequestBody = UploadPartsRequest
 
 // RemineFamiliesJSONRequestBody defines body for RemineFamilies for application/json ContentType.
 type RemineFamiliesJSONRequestBody RemineFamiliesJSONBody
+
+// SetRowNounJSONRequestBody defines body for SetRowNoun for application/json ContentType.
+type SetRowNounJSONRequestBody SetRowNounJSONBody
 
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
@@ -6594,19 +6632,33 @@ type ClientInterface interface {
 	// Corresponds with POST /datasets/{id}/upload/parts (the `PresignUploadParts` operationId).
 	PresignUploadParts(ctx context.Context, id DatasetId, body PresignUploadPartsJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RemineFamiliesWithBody Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+	// RemineFamiliesWithBody Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	//
 	// Takes any type of body and a specified content type.
 	//
 	// Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 	RemineFamiliesWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	//
 	// Takes a body of the `application/json` content type.
 	//
 	// Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 	RemineFamilies(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetRowNounWithBody Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /families/{id}/nouns (the `SetRowNoun` operationId).
+	SetRowNounWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetRowNoun Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /families/{id}/nouns (the `SetRowNoun` operationId).
+	SetRowNoun(ctx context.Context, id DatasetId, body SetRowNounJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFamilyPacks Read the active packs of a family and the pack CEAP suggests
 	//
@@ -8429,7 +8481,7 @@ func (c *Client) PresignUploadParts(ctx context.Context, id DatasetId, body Pres
 	return c.Client.Do(req)
 }
 
-// RemineFamiliesWithBody Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+// RemineFamiliesWithBody Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 //
 // Takes any type of body and a specified content type.
 //
@@ -8446,13 +8498,47 @@ func (c *Client) RemineFamiliesWithBody(ctx context.Context, contentType string,
 	return c.Client.Do(req)
 }
 
-// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 //
 // Takes a body of the `application/json` content type.
 //
 // Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 func (c *Client) RemineFamilies(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemineFamiliesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetRowNounWithBody Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /families/{id}/nouns (the `SetRowNoun` operationId).
+func (c *Client) SetRowNounWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetRowNounRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetRowNoun Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /families/{id}/nouns (the `SetRowNoun` operationId).
+func (c *Client) SetRowNoun(ctx context.Context, id DatasetId, body SetRowNounJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetRowNounRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12622,6 +12708,53 @@ func NewRemineFamiliesRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewSetRowNounRequest calls the generic SetRowNoun builder with application/json body
+func NewSetRowNounRequest(server string, id DatasetId, body SetRowNounJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetRowNounRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetRowNounRequestWithBody constructs an http.Request for the SetRowNoun method, with any body, and a specified content type
+func NewSetRowNounRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/nouns"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetFamilyPacksRequest constructs an http.Request for the GetFamilyPacks method
 func NewGetFamilyPacksRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -16714,19 +16847,33 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /datasets/{id}/upload/parts (the `PresignUploadParts` operationId).
 	PresignUploadPartsWithResponse(ctx context.Context, id DatasetId, body PresignUploadPartsJSONRequestBody, reqEditors ...RequestEditorFn) (*PresignUploadPartsResponse, error)
 
-	// RemineFamiliesWithBodyWithResponse Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+	// RemineFamiliesWithBodyWithResponse Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 	RemineFamiliesWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RemineFamiliesResponse, error)
 
-	// RemineFamiliesWithResponse Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+	// RemineFamiliesWithResponse Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	//
 	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 	RemineFamiliesWithResponse(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*RemineFamiliesResponse, error)
+
+	// SetRowNounWithBodyWithResponse Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /families/{id}/nouns (the `SetRowNoun` operationId).
+	SetRowNounWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetRowNounResponse, error)
+
+	// SetRowNounWithResponse Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /families/{id}/nouns (the `SetRowNoun` operationId).
+	SetRowNounWithResponse(ctx context.Context, id DatasetId, body SetRowNounJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRowNounResponse, error)
 
 	// GetFamilyPacksWithResponse Read the active packs of a family and the pack CEAP suggests
 	//
@@ -20974,6 +21121,72 @@ func (r RemineFamiliesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RemineFamiliesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetRowNounResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *struct {
+		Nouns map[string]string `json:"nouns"`
+	}
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetRowNounResponse) GetJSON200() *struct {
+	Nouns map[string]string `json:"nouns"`
+} {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetRowNounResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetRowNounResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetRowNounResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r SetRowNounResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetRowNounResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetRowNounResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetRowNounResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27207,7 +27420,7 @@ func (c *ClientWithResponses) PresignUploadPartsWithResponse(ctx context.Context
 	return ParsePresignUploadPartsResponse(rsp)
 }
 
-// RemineFamiliesWithBodyWithResponse Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+// RemineFamiliesWithBodyWithResponse Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
 //
@@ -27220,7 +27433,7 @@ func (c *ClientWithResponses) RemineFamiliesWithBodyWithResponse(ctx context.Con
 	return ParseRemineFamiliesResponse(rsp)
 }
 
-// RemineFamiliesWithResponse Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first
+// RemineFamiliesWithResponse Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 //
 // Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
 //
@@ -27231,6 +27444,32 @@ func (c *ClientWithResponses) RemineFamiliesWithResponse(ctx context.Context, bo
 		return nil, err
 	}
 	return ParseRemineFamiliesResponse(rsp)
+}
+
+// SetRowNounWithBodyWithResponse Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /families/{id}/nouns (the `SetRowNoun` operationId).
+func (c *ClientWithResponses) SetRowNounWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetRowNounResponse, error) {
+	rsp, err := c.SetRowNounWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetRowNounResponse(rsp)
+}
+
+// SetRowNounWithResponse Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /families/{id}/nouns (the `SetRowNoun` operationId).
+func (c *ClientWithResponses) SetRowNounWithResponse(ctx context.Context, id DatasetId, body SetRowNounJSONRequestBody, reqEditors ...RequestEditorFn) (*SetRowNounResponse, error) {
+	rsp, err := c.SetRowNoun(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetRowNounResponse(rsp)
 }
 
 // GetFamilyPacksWithResponse Read the active packs of a family and the pack CEAP suggests
@@ -31358,6 +31597,55 @@ func ParseRemineFamiliesResponse(rsp *http.Response) (*RemineFamiliesResponse, e
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetRowNounResponse parses an HTTP response from a SetRowNounWithResponse call
+func ParseSetRowNounResponse(rsp *http.Response) (*SetRowNounResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetRowNounResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest struct {
+			Nouns map[string]string `json:"nouns"`
+		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

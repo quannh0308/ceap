@@ -119,18 +119,25 @@ func (s *Server) activePacks(ctx context.Context, id string) ([]packs.Pack, erro
 	return active, err
 }
 
-func (s *Server) choosePacks(ctx context.Context, id string) ([]packs.Pack, packs.Suggestion, error) {
+// packChoice is every pack CEAP ships and the packs a person confirmed for the family, nil when none.
+func (s *Server) packChoice(ctx context.Context, id string) (all map[string]packs.Pack, confirmed []string, err error) {
 	choice, ok, err := s.readPackChoice(ctx, id)
 	if err != nil {
-		return nil, packs.Suggestion{}, err
+		return nil, nil, err
 	}
-	all, err := loadPacks()
-	if err != nil {
-		return nil, packs.Suggestion{}, err
+	if all, err = loadPacks(); err != nil {
+		return nil, nil, err
 	}
-	var confirmed []string
 	if ok {
 		confirmed = choice.Packs
+	}
+	return all, confirmed, nil
+}
+
+func (s *Server) choosePacks(ctx context.Context, id string) ([]packs.Pack, packs.Suggestion, error) {
+	all, confirmed, err := s.packChoice(ctx, id)
+	if err != nil {
+		return nil, packs.Suggestion{}, err
 	}
 	if s.deps.DatasetVersions == nil || s.deps.Profiles == nil {
 		active, err := packs.Resolve(all, packs.Choose(all, confirmed, nil))

@@ -21,11 +21,11 @@ export function createHomeState(): HomeState {
 }
 
 const OLIST_TABLES = [
-  { dataset: 'olist_orders', name: 'Orders', rows: 99441, version: 1, role: 'orders', label: 'Orders and their status' },
-  { dataset: 'olist_order_items', name: 'Order lines', rows: 112650, version: 1, role: 'lines', label: 'Order lines (product, price)' },
-  { dataset: 'olist_products', name: 'Products', rows: 32951, version: 1, role: 'products', label: 'Products and categories' },
-  { dataset: 'olist_customers', name: 'Customers', rows: 99441, version: 1, role: 'customers', label: 'Customers and city' },
-  { dataset: 'olist_order_reviews', name: 'Reviews', rows: 99224, version: 1, role: 'reviews', label: 'Reviews and score' },
+  { dataset: 'olist_orders', noun: 'order', name: 'Orders', rows: 99441, version: 1, role: 'orders', label: 'Orders and their status' },
+  { dataset: 'olist_order_items', noun: 'order line', name: 'Order lines', rows: 112650, version: 1, role: 'lines', label: 'Order lines (product, price)' },
+  { dataset: 'olist_products', noun: 'product', name: 'Products', rows: 32951, version: 1, role: 'products', label: 'Products and categories' },
+  { dataset: 'olist_customers', noun: 'customer', name: 'Customers', rows: 99441, version: 1, role: 'customers', label: 'Customers and city' },
+  { dataset: 'olist_order_reviews', noun: 'review', name: 'Reviews', rows: 99224, version: 1, role: 'reviews', label: 'Reviews and score' },
 ];
 
 const REVIEW_SQL = "SELECT count(DISTINCT customer_id) FROM ceap.rollup_olist_orders_product WHERE reviews = 0 AND buyers > 0 -- versions: olist_orders 1, olist_order_items 1";
@@ -50,7 +50,7 @@ function buildOlistHome(actions: SuggestedAction[]): DataHome {
       { label: 'customers', value: 96096, note: '2,997 came back' },
       { label: 'complete', value: 0.97, unit: 'share' },
     ],
-    contains: OLIST_TABLES.map((t) => ({ label: t.label, dataset: t.dataset, rows: t.rows })),
+    contains: OLIST_TABLES.map((t) => ({ label: t.label, dataset: t.dataset, rows: t.rows, noun: t.noun })),
     notes: ['Top category: bed, bath and table (11,115 items).', 'Most customers live in SP (42%).'],
     quality: {
       completeness: 0.97,

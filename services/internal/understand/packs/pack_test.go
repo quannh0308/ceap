@@ -163,6 +163,16 @@ func TestSuggestReadsTheCardFamilyAsBankFromItsFraudLabel(t *testing.T) {
 	}
 }
 
+func TestATwoValueColumnNoPackNamesDoesNotDiluteTheScore(t *testing.T) {
+	all := loadAll(t)
+	cols := Named("account_id", "balance", "loan_id", "amount", "x1", "x2", "x3", "x4", "x5", "x6")
+	cols = append(cols, Evidence{Name: "gender", TwoValued: true})
+	got, ok := Suggest(all, cols)
+	if !ok || got.Scores[0].Share < 4.0/11-1e-9 {
+		t.Fatalf("got %+v %v", got, ok)
+	}
+}
+
 func TestSuggestOffersTheTopTwoWhenNoPackWins(t *testing.T) {
 	all := loadAll(t)
 	got, ok := Suggest(all, taxiColumns)

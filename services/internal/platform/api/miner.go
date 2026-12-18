@@ -30,3 +30,16 @@ func (m LambdaMiner) MineLater(ctx context.Context, datasetID string) error {
 	}
 	return nil
 }
+
+// RemineLater starts the background check of every family's packs, and unless dryRun the mining of the stale ones.
+func (m LambdaMiner) RemineLater(ctx context.Context, dryRun bool) error {
+	body, err := json.Marshal(remineFamiliesEvent{RemineFamilies: &RemineEvent{DryRun: dryRun}})
+	if err != nil {
+		return fmt.Errorf("encode the re-mine event: %w", err)
+	}
+	in := &lambda.InvokeInput{FunctionName: aws.String(m.Function), InvocationType: types.InvocationTypeEvent, Payload: body}
+	if _, err := m.Client.Invoke(ctx, in); err != nil {
+		return fmt.Errorf("start the re-mine: %w", err)
+	}
+	return nil
+}

@@ -45,32 +45,26 @@ func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, busine
 	if err != nil {
 		return home.Family{}, business.Stored{}, err
 	}
-	reach, err := s.familyReach(ctx, id)
+	src, err := s.groupSources(ctx, id)
 	if err != nil {
 		return home.Family{}, business.Stored{}, err
 	}
-	programs, _, err := s.readCatalog(ctx, reach)
+	all, confirmed, err := s.packChoice(ctx, id)
 	if err != nil {
 		return home.Family{}, business.Stored{}, err
 	}
-	confirmed, err := s.readConfirmed(ctx, id)
-	if err != nil {
-		return home.Family{}, business.Stored{}, err
-	}
-	active, err := s.activePacks(ctx, id)
-	if err != nil {
-		return home.Family{}, business.Stored{}, err
-	}
-	src := business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles, Programs: programs, Confirmed: confirmed, Packs: active,
-		Admit: admitIn(reach)}
-	f, err := home.LoadFamily(ctx, src, id, stored.Result)
+	f, _, err := home.LoadChosenFamily(ctx, src, id, stored.Result, all, confirmed)
 	if errors.Is(err, business.ErrNoReadyVersion) {
 		return home.Family{}, business.Stored{}, fmt.Errorf("data home of %s: %w", id, dataset.ErrNotFound)
 	}
 	if err != nil {
 		return home.Family{}, business.Stored{}, err
 	}
-	f.Readings, err = home.ReadChoices(ctx, s.deps.Home.Blobs, f.ID)
+	if f.Readings, err = home.ReadChoices(ctx, s.deps.Home.Blobs, f.ID); err != nil {
+		return home.Family{}, business.Stored{}, err
+	}
+	nouns, err := home.ReadNouns(ctx, s.deps.Home.Blobs, f.ID)
+	f.SetNouns(nouns)
 	return f, stored, err
 }
 

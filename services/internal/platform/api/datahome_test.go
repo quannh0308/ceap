@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"strings"
 	"sync"
@@ -487,5 +488,23 @@ func TestAReadingNeedsAProposalBeforeAnAnswer(t *testing.T) {
 	code, body := serve(t, h.deps, http.MethodGet, "/datasets/shop_orders/home", "")
 	if code != http.StatusOK || body["readings"] == nil {
 		t.Fatalf("status %d readings %v", code, body["readings"])
+	}
+}
+
+func TestAPersonCorrectsARowNounAndTheHomeCountsWithIt(t *testing.T) {
+	h := newHomeFixture()
+	if code, _ := serve(t, h.deps, http.MethodPut, "/families/shop_orders/nouns", `{"dataset":"elsewhere","noun":"thing"}`); code != http.StatusBadRequest {
+		t.Fatalf("a table outside the family: status %d", code)
+	}
+	if code, _ := serve(t, h.deps, http.MethodPut, "/families/shop_orders/nouns", `{"dataset":"shop_items","noun":"x1"}`); code != http.StatusBadRequest {
+		t.Fatalf("a noun with digits: status %d", code)
+	}
+	code, body := serve(t, h.deps, http.MethodPut, "/families/shop_orders/nouns", `{"dataset":"shop_items","noun":"Basket  Line"}`)
+	if code != http.StatusOK || body["nouns"].(map[string]any)["shop_items"] != "basket line" {
+		t.Fatalf("status %d body %v", code, body)
+	}
+	_, page := serve(t, h.deps, http.MethodGet, "/datasets/shop_orders/home", "")
+	if !strings.Contains(fmt.Sprint(page["contains"]), "shop_items, basket lines") {
+		t.Fatalf("contains %v", page["contains"])
 	}
 }
