@@ -1,7 +1,24 @@
 # Implementation Plan: See your pipelines
 
-Effort is in focused days. Total: 18-23 days (estimate). The amendment
-of 2026-12-17, Run times (Requirement 10), adds 1-1.5 days in 45.3.
+Effort is in focused days. Total: 26.5-34.5 days (estimate). The
+amendment of 2026-12-17, Run times (Requirement 10), adds 1-1.5 days in
+45.3. The amendment of 2026-12-18, the drawing app (Requirements 11 to
+14), adds 9.5-12.5 days in 45.9 to 45.13 and the proof, and takes 1 day
+out of 45.5 because the shared renderer draws the flows: 8.5-11.5 days
+net. Before it the
+total was 18-23 days.
+
+| Part | Days (estimate) |
+|---|---|
+| 45.1 to 45.4 and 45.6 to 45.8, as before | 15-19.5 |
+| 45.5 Customer view, now on the shared renderer | 2-2.5 |
+| 45.9 to 45.13 The drawing app | 9-12 |
+| Proof of the drawing app, in 45.7 | 0.5 |
+| Total | 26.5-34.5 |
+
+Order for the amendment: 45.9 starts with 45.5. 45.11 needs spec 46
+shipped (cube, actions, the weak label). 45.5 uses `CardDiagram` from
+45.9.
 
 Order: the build starts after 44c ships `brainlearn` and `outcomescore`.
 The templates bind to that shape only. The `log_run` binding (45.8)
@@ -63,7 +80,8 @@ failure cause, and failed reasons need a second read path.
   - 45.4b At most 3 rows and "N more in Proposals and Actions".
   - 45.4c The `data_request` life after Accept, and the switch to live
     for the others.
-- [ ] 45.5 Customer view (Requirements 3, 6 and 7). 3-3.5 days.
+- [ ] 45.5 Customer view (Requirements 3, 6 and 7). 2-2.5 days (was
+  3-3.5; the grid, arrows and container query move to 45.9).
   - 45.5a `GET /families/{id}/flows` in `api/openapi.yaml` with
     `x-ceap-right: read` and no MCP tool, the handler and the demo
     fixture `web/src/demo/flows.ts` with placeholder ARNs.
@@ -90,6 +108,38 @@ failure cause, and failed reasons need a second read path.
 - [ ] 45.8 The `log_run` binding, after 39c ends. 0.5 day.
   - 45.8a Bind `log_run` to the final `logs-workflow.ts` states and
     extend the two-way test.
+- [ ] 45.9 `CardDiagram` (Requirement 14, One card style). 3-3.5 days.
+  - 45.9a Lanes, cards, badges, dashed proposed cards, labelled arrows
+    and the elbow to the next line, as `docs/figures/build.py` draws
+    them.
+  - 45.9b 4, 2 and 1 cards a line by container query; ordered lists;
+    `aria-hidden` icons and arrows; reduced motion; the legend.
+  - 45.9c The constants test against `build.py`; Vitest and axe at
+    1,200, 700 and 390 px.
+- [ ] 45.10 The `drawings` app (Requirement 11, A drawing app, installed
+  by default). 1-1.5 days.
+  - 45.10a `apps/drawings/app.yaml`, declarative, `default: true`,
+    panels `understood` and `flows`; the catalog test.
+  - 45.10b The panels on the Summary page and the Pipeline tab; with
+    the app off, the same lists with no grid.
+- [ ] 45.11 `GET /families/{id}/understood` (Requirement 12, What CEAP
+  understood, per family). 3-4 days.
+  - 45.11a The operation in `api/openapi.yaml` with `x-ceap-right:
+    read`, no MCP tool; the handler with parallel reads and a 10-second
+    cache; a demo fixture.
+  - 45.11b The four lanes from 44a, 44b, 44c, 46a, 46c and 46d records;
+    PERSON and AI badges; proposed cards; the reach rule for joined
+    datasets.
+- [ ] 45.12 Names from the data's intent (Requirement 13). 1.5-2 days.
+  - 45.12a `names.go` rules for tables, cube, labels, models, actions
+    and outside data; the "Not read yet" fallback; the length limits.
+  - 45.12b The no-id test over the six proof families.
+- [ ] 45.13 Engineer view of the picture (Requirement 13.5). 0.5-1 day.
+  - 45.13a Service icons, table ids and join columns behind the
+    `administer` check; 6 general resource icons added to the icon
+    script.
+- [ ] 45.7c (added to 45.7, 0.5 day) On dev: the understood picture on
+  taxi, telco, card, Fin, PaySim and HDFS logs, at 1,200 px and 390 px.
 
 Human time not counted: the owner's look at the dev page, about 0.5 day
 with one fix round.

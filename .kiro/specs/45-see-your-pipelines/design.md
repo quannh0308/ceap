@@ -22,6 +22,11 @@ The build starts after 44c ships its `brainlearn` and `outcomescore`
 workflows, so the templates bind to the post-44c shape only. The
 `log_run` binding lands after milestone 39c ends.
 
+The amendment of 2026-12-18 adds a default drawing app. It draws the
+flows and a "What CEAP understood" picture per family in the README
+card style, from live state, with names from the data's intent. See
+"Amendment of 2026-12-18: the drawing app".
+
 ## What CEAP has today
 
 ### Flows that run for a dataset
@@ -539,6 +544,140 @@ cold-start card that point at the same link target count once.
 - The holdout chooser is per gap. Confirm that "Hold back 10%" reads
   right when eligibility excludes rows first.
 
+## Amendment of 2026-12-18: the drawing app
+
+Requirements 11 to 14. Verdict: option A2. One React card renderer,
+`CardDiagram`, draws both pictures: the flows of this spec and a new
+"What CEAP understood" picture. A declarative default app, `drawings`,
+places them as two panels. The flows design above keeps its endpoint,
+templates, bindings, live state and costs. Only its drawing code moves
+into the shared renderer.
+
+### How it fits the design above
+
+| Part of 45 | Before the amendment | After |
+|---|---|---|
+| `GET /families/{id}/flows` | flows, steps, state, cost, times | unchanged |
+| `Flows.tsx` | its own CSS grid rows and step cards | maps `Flows` to lanes and cards, then calls `CardDiagram` |
+| Engineer view | 7 service icons from a build-time script | the same script also fetches 6 general resource icons |
+| Pipeline tab order | flows first, then cold-start cards | unchanged, now inside the `flows` panel |
+| Summary page | no picture | the `understood` panel under the data story |
+| New | | `GET /families/{id}/understood`, `CardDiagram`, the `drawings` manifest |
+
+### Designs compared
+
+| | A2. One web renderer in the card style, a default declarative app (preferred) | B2. SVG built on the server with `build.py`'s code, shown as an image | C2. A graph layout library (for example ELK or dagre) |
+|---|---|---|---|
+| Pros | one style for README and app; live data; text stays HTML, so screen readers, links and focus work; container queries give the phone layout; no new AWS resource | pixel match with the README; one renderer for docs and app | handles any graph shape and crossing edges |
+| Cons | the layout constants live in two languages, guarded by a test | an SVG service per request; text inside an image is not a link or a focusable control; one picture per width | new dependency; free layouts do not read left to right in lanes; a second style to keep |
+| Effort (days, estimate) | 8.5-11.5 | 10-13 | 9-12 |
+| Monthly cost | 0 USD; reads only | Lambda time per draw, under 1 USD | 0 USD |
+
+Verdict: A2. B2 makes a picture that people cannot click. C2 breaks
+the lane style the owner asked for.
+
+### The `drawings` app
+
+```yaml
+app: drawings
+default: true
+publisher: ceap
+summary: Draws what CEAP understood about each family and the flows it runs.
+costPerRun: Free. It reads CEAP's own records; no job runs.
+provides:
+  panels:
+    - name: understood
+    - name: flows
+```
+
+It is declarative, like `data-insights` (`docs/08-app-store.md`, the
+default apps). `services/internal/platform/app/catalog_test.go:32`
+lists every app id and gains `drawings:declarative`. With the app off,
+each panel renders its lanes as ordered lists, the same DOM without
+the grid.
+
+### `GET /families/{id}/understood`
+
+The handler reads only records CEAP already keeps, in parallel, with a
+10-second cache:
+
+| Lane | Card | Source |
+|---|---|---|
+| Your data | one per table: row noun, span, rows, role | 44a family tables, `/families/{id}/nouns`, 44b roles, the profile time column |
+| Your data | arrows between tables, label "by account" | 44a links |
+| What CEAP read | story, cube summary, blocking findings, outside data | 46a story and cube grain, checks, 46c sources |
+| What CEAP can predict | label columns; models with result words | 44b.3 labels, 44c champions and model cards |
+| What CEAP can do | business actions and tests with state | 46d proposals and actions, guidance tests |
+
+```json
+{
+  "id": "nyc_yellow",
+  "lanes": [
+    {
+      "name": "Your data",
+      "cards": [
+        { "id": "t:nyc_yellow", "icon": "document", "title": "Taxi rides 2011-2016", "line": "962,681,221 rides, a trip table", "badge": null, "state": "built", "link": "/data/nyc_yellow",
+          "engineer": { "icon": "s3tables", "names": ["nyc_yellow"] } }
+      ]
+    },
+    {
+      "name": "What CEAP can do",
+      "cards": [
+        { "id": "a:guidance", "icon": "chat", "title": "Busy-here guidance test", "line": "Waits for you: accept in Actions", "badge": "PERSON", "state": "proposed", "link": "/data/nyc_yellow/actions" }
+      ]
+    }
+  ],
+  "arrows": [{ "from": "t:nyc_yellow", "to": "c:cube", "label": null }]
+}
+```
+
+The row count is spec 46's taxi family; the rest is invented. `engineer`
+is present only with `administer` on the owning unit, as for flows.
+`state` is `built`, `running`, `waiting_for_you` or `proposed`.
+
+### Names from the data's intent
+
+`services/internal/models/pipeline/names.go` (new) makes each title:
+
+| Thing | Title rule | Example |
+|---|---|---|
+| table | row noun, plural, capitalised, then first and last year of the time column | Taxi rides 2011-2016 |
+| cube | the shape's grain words (trip: zone and hour) + "summary" | Zone and hour summary |
+| label | outcome words + "label" | Fraud label |
+| model | outcome words + "model", then "(weak)" when AUC < 0.65 | Tip model (weak) |
+| action | the proposal title, cut at a word to 32 characters | Busy-here guidance test |
+| outside data | the source name | NYC zones (TLC) |
+
+No rule may fall back to an id. With no words yet, the title is the
+dataset's display name and the line is "Not read yet". A Go test runs
+the rules over the six proof families and fails on any title that
+matches a table id, a column id or `^[a-z0-9_]+$`.
+
+### `CardDiagram`
+
+`web/src/ui/CardDiagram.tsx` (new) takes lanes, cards and arrows:
+
+- each lane is a `<section>` with an `<h3>` and an `<ol>` of cards;
+- a CSS grid places 4 cards a line, 2 under 700 px and 1 under 390 px,
+  by container query on the panel width;
+- a card is an `<li>` with the icon (`aria-hidden`), a bold title, one
+  line, a badge and a link when it has one;
+- arrows are CSS pseudo elements between cards in a line and an elbow
+  to the next line, as `build.py` draws them; `aria-hidden`;
+- a dashed amber outline for `proposed`; the legend under the picture
+  names AI, PERSON, GATE and dashed.
+
+The constants match `docs/figures/build.py`: `W` 226, `GAP` 56,
+`TITLE_WRAP` 18, `SUB_WRAP` 32. `web/src/ui/CardDiagram.test.ts` reads
+that line of `build.py` and fails when the values differ.
+
+### Engineer view of the picture
+
+With engineer fields, the toggle of Requirement 4 also swaps the
+`understood` icons to service icons (S3 Tables for tables, Athena for
+the cube, Glue for models, Step Functions for tests) and adds the
+table ids and join columns to each line.
+
 ## Testing
 
 - Go: each template against fake AWS clients (awaiting approval, dry
@@ -558,6 +697,10 @@ cold-start card that point at the same link target count once.
 - Dev proof: Fin and one shop family with a weekly campaign, one run
   that waits for approval and one failed run, recorded in
   `docs/12-real-data.md` with placeholder ARNs.
+- Drawing app (amendment): the name rules on the six proof families
+  with the no-id test; `CardDiagram` at 1,200, 700 and 390 px with axe;
+  the constants test against `build.py`; the app off shows lists; a
+  joined dataset of another unit draws as "A joined dataset".
 
 ## Files
 
@@ -586,3 +729,10 @@ cold-start card that point at the same link target count once.
   `web/src/pages/data/DataHomeLayout.tsx`, `web/src/demo/flows.ts` (new,
   placeholder ARNs), `web/scripts/aws-icons.mjs` (new, build time)
 - `docs/06-gui-guide.md`, `docs/02-hld.md`, `docs/12-real-data.md`
+- Amendment: `apps/drawings/app.yaml` (new),
+  `services/internal/models/pipeline/understood.go` and `names.go`
+  (new), `services/internal/platform/api/understood.go` (new),
+  `api/openapi.yaml` (`/families/{id}/understood`, `Understood`),
+  `web/src/ui/CardDiagram.tsx` and its test (new),
+  `web/src/pages/data/Understood.tsx` (new), `web/scripts/aws-icons.mjs`
+  (6 more icons), `services/internal/platform/app/catalog_test.go`
