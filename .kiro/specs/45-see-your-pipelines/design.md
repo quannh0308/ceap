@@ -529,6 +529,12 @@ cold-start card that point at the same link target count once.
   measures the pages on dev.
 - `RecordSizing`, the ingest state that 44a.5 adds, needs a binding or
   a place on the hidden list.
+- `GateCube`, `RunCube` and `CubeFailed`, the ingest states that spec
+  46 task 46a.2 adds for the cube step, need a binding or a place on the
+  hidden list. `CubeFailed` means "Story not built", not a failed ingest.
+- `guidance`, the action kind that spec 46 task 46d.3 adds, needs a
+  template in the kind map. It must not fall to "title only, no steps".
+  Its executor is the `route` kind.
 - The holdout chooser is per gap. Confirm that "Hold back 10%" reads
   right when eligibility excludes rows first.
 

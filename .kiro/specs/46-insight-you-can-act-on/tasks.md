@@ -1,17 +1,36 @@
 # Implementation Plan: Insight a data owner can act on
 
-Effort is in focused days. Total: 26.5-38.5 days (estimate). It counts no
-wait for review or for the fix round.
+Effort is in focused days. Total: 39-57.5 days (estimate). It counts no
+wait for review or for the fix round. The first estimate was 26.5-38.5
+days; the review added the cube write path, four shape grains, the
+personal-data rules, the weather and zone loads, the test outcome loop
+and power check, and a proof of its own.
 
-Order: the fix round lands before 46b, because 46b reads model cards
-and the learning strip. 46a starts after 44d ships. 46c and 46d.1
-start after 46b.2. 46d.3 (guidance) needs 46b.3 (the ladder).
+| Part | Days (estimate) |
+|---|---|
+| 46a Data story and clean data | 15.5-23 |
+| 46b Question engine | 8.5-12.5 |
+| 46c Enrichment | 4.5-7 |
+| 46d Business actions | 8-11.5 |
+| 46.P Proof on six families | 2.5-3.5 |
+| Total | 39-57.5 |
 
-The risk that would double it: shape templates that hold on taxi and
-telco but fail on the card, Fin, PaySim or HDFS families, so each shape
-needs its own story and question grammar rework. A second risk: the
-1 GB scan cap per query on tables without time partitions, which moves
-the cube to a Glue step (design, Where the cube is built, A2).
+Order:
+
+- The fix round lands first. It owns the pack offer, the 0% label
+  count, the learning strip, the drivers that follow from the label
+  definition and the "N need you" badge. 46a.8 reads its pack rule as
+  given. 46d.5 edits `api/brain_cards.go` after its `api/brain.go`
+  edits merge. 46 adds nothing to the "N need you" count.
+- 46a starts after 44d ships. 46b starts after the fix round and 46a.3.
+  46c and 46d.1 start after 46b.2. 46d.3 needs 46b.3 (the ladder) and
+  46c.2 (zone polygons).
+- Spec 45 builds after 46. Its design carries the two hand-off lines
+  this spec adds (the cube's ingest states and the `guidance` kind).
+
+The risk that would double it: shape grains that hold on taxi and telco
+but fail on the card, Fin, PaySim or HDFS families, so each shape needs
+its own story and question grammar rework.
 
 ## Defect tasks
 
@@ -19,91 +38,148 @@ Each defect from the owner's screenshots has its own task. The ids
 match the design table "The NYC Yellow pages, checked in code and on
 dev".
 
-- [ ] 46a.2 D1, counts-only Summary: the data story card (below).
-- [ ] 46a.3 D2, errors as insights: outliers move to Quality.
-- [ ] 46a.4 D3, congestion surcharge fact: same denominator, skip not
-  collected columns. Test with the 30-row case. 0.5 day.
-- [ ] 46a.5 D4, field starts flagged as fills.
-- [ ] 46a.7 D7, "Example Group": show "No owner set" when the family
-  has no owner unit. 0.5 day.
+- [ ] 46a.4 D1, counts-only Summary: the data story card.
+- [ ] 46a.5 D2, errors as insights: outliers move to Quality.
+- [ ] 46a.6 D3, congestion surcharge fact.
+- [ ] 46a.7 D4, field starts flagged as fills.
+- [ ] 46a.9 D7, "Example Group": "No owner set".
 - [ ] 46d.1 D5, data requests as the only actions.
-- [ ] 46d.4 D6, alerts with no action.
+- [ ] 46d.5 D6, alerts with no action.
 
-Fixed in the fix round, no task here: the 0% label count, the learning
-strip contradiction, drivers that follow from the label definition,
-the Bank and Shop pack offer on taxi, and the "1 need you" badge.
+## 46a Data story and clean data (Requirements 1-4, 10). 15.5-23 days
 
-## 46a Data story and clean data (Requirements 1-4, 10). 7.5-10.5 days
-
-- [ ] 46a.1 Clean view (Requirement 2.1-2.3). 1.5-2 days.
-  - Bounds per column role in `services/internal/understand/clean`.
-  - One Quality issue per rule with count, share, months and 5 rows.
-  - The view per version; tests seeded with the dev counts (179,819
-    impossible rows; 951,396,937 rows kept by the full rule).
-- [ ] 46a.2 Cube and data story (Requirement 1). 2.5-3.5 days.
-  - The partition splitter and the cube table, under the 1 GB cap.
-  - Story templates for trip, customer, transaction and log shapes.
-  - Summary card with up to 6 statements and charts; SQL links.
-  - On dev: the taxi cube under 0.05 USD; totals equal 962,681,221.
-- [ ] 46a.3 Errors apart from insights (Requirement 2.4). 0.5-1 day.
+- [ ] 46a.1 Clean rules as data (Requirement 2.1-2.6). 1.5-2 days.
+  - Bounds per column role in `services/internal/understand/clean`,
+    each rule stored as data and inlined as `WHERE` predicates. No view.
+  - A negative amount with a void, refund or dispute code reads as a
+    reversal; a balance role allows signed values.
+  - One Quality issue per rule with count, share and months; five
+    example rows from `ds_<id>__sample`, masked by the 39a grants, or
+    from the months the counts found.
+  - Tests seeded with the dev counts: 179,819 impossible rows;
+    951,396,937 kept; 52,492 taxi reversals in 2016; 2,999 signed Fin
+    balances.
+- [ ] 46a.2 Cube Glue step (Requirement 1.1, 1.3-1.5, 1.12). 4-5.5
+  days.
+  - The `cube` Glue job and the states `GateCube`, `RunCube`,
+    `CubeFailed` after the anomaly check, through `runGlueStep`.
+  - Pinned to the version's snapshot; the totals check before commit;
+    "Story not built: <reason>" and `POST /datasets/{id}/cube` for
+    "Build again".
+  - Append datasets cube only new partitions.
+  - On dev: the taxi cube totals equal 962,681,221; cost and run time
+    measured, and the 0.40 USD per billion rows target confirmed or
+    replaced by the measured value.
+- [ ] 46a.3 Grains per shape (Requirement 1.2, 1.6, 1.8). 3-5 days.
+  - Trip, customer snapshot, transaction and log grains with their
+    rollups, as in the design table "Cube grain per shape".
+  - PaySim `step` as hour index and day index, no calendar month.
+  - t-digest centroids per cell and the read-time merge.
+  - The repeated-data rule. On dev: `ds_hdfs_1b` reads "9 copies of
+    one 10.6-day window".
+- [ ] 46a.4 Data story (Requirement 1.7-1.11, 1.13, 6.1, 6.2). 2-3
+  days.
+  - Story templates for the four shapes; Summary card with up to 6
+    statements and charts; SQL links.
+  - Rates as ratios of sums; the clean-rule drop per year; "matched
+    rides, not demand" and "taxi trip speed, not road speed".
+  - The cause-word check scoped to claims about a metric.
+  - Remeasure taxi fare per mile by year as a ratio of sums.
+- [ ] 46a.5 Errors apart from insights (Requirement 2.7). 0.5-1 day.
   - `pickStandsOut` drops outlier facts; Quality shows them.
-- [ ] 46a.4 Congestion surcharge fact (Requirement 2.5). 0.5 day.
-- [ ] 46a.5 Field starts (Requirement 3). 1.5-2 days.
-  - Empty counts by month and by low-cardinality value from the cube.
-  - Per-value start, inner gap and zero-before-start rules.
-  - No data request for rows a start explains. On dev: the taxi
-    request goes away (303,961,915 vendor 2 rows, 53,750,360 rows in
-    Aug-Nov 2014); telco's 11 tenure-0 rows read as new subscribers.
-- [ ] 46a.6 Shape line (Requirement 4). 0.5-1 day.
-- [ ] 46a.7 No owner set. 0.5 day.
+- [ ] 46a.6 Congestion surcharge fact (Requirement 2.8). 0.5 day.
+  - Same denominator, skip not-collected columns; the 30-row test.
+- [ ] 46a.7 Field starts (Requirement 3). 2-2.5 days.
+  - Empty counts by month from the cube; one rollup per column with at
+    most 10 values.
+  - Per-value start, inner gap, zero-before-start and "not set while"
+    rules.
+  - No data request for rows they explain. On dev: the taxi request
+    goes away (303,961,915 vendor 2 rows, 53,750,360 rows in Aug-Nov
+    2014); telco's 11 empty `total_charges` rows read "not set while
+    tenure is 0".
+- [ ] 46a.8 Shape line (Requirement 4). 0.5 day.
+  - No change to the pack offer; read the fix round's rule.
+- [ ] 46a.9 No owner set (Requirement 10.2). 0.5-1 day.
+  - The owner API returns `found`; `OwnerLine` shows "No owner set" on
+    `found = false`.
+- [ ] 46a.10 Personal data in the cube (Requirement 5.7). 1-2 days.
+  - The cube step is the only reader of personal tables, under the
+    ingest role; no key or personal column as a dimension; cell row
+    counts kept for the minimum cell size. Tests on card and Fin.
 
-## 46b Question engine (Requirements 5, 6). 9-13 days
+## 46b Question engine (Requirements 5, 6). 8.5-12.5 days
 
-- [ ] 46b.1 Goal and role per family: API, storage, the three offered
-  roles per shape. 1.5-2 days.
-- [ ] 46b.2 Question grammar per shape and slot filling from the cube;
-  the `Question` and `Answer` records. 3-4 days.
-- [ ] 46b.3 Method ladder: aggregate, the change test for natural
-  experiments with year-on-year comparison and confounders, the model
-  rung, the test rung. 2.5-3.5 days.
-  - On dev: the 2012-09 fare change found (+18% fare per mile); the
-    2015-01 surcharge read "cannot separate"; the 4-8 pm surcharge read
-    "in force the whole range".
+- [ ] 46b.1 Owner role per family on the brief's goals; the three
+  offered roles per shape. 0.5-1 day.
+- [ ] 46b.2 Question grammar per shape; SQL templates and slot filling
+  from the cube; the `Question`, `Answer` and `Band` records; derived
+  numbers stored in `Answer.Numbers`. 3-4 days.
+- [ ] 46b.3 Method ladder (Requirement 5.9, 6.3-6.6). 3-4 days.
+  - Aggregate; the change test with year-on-year comparison, the noise
+    band and confounders; the model rung; the test rung.
+  - The expected effect only from a rung that tested the same lever.
+  - On dev: the 2012-09 fare change found (+18% fare per mile) and read
+    "no change larger than X% found", with X from the band under the
+    full clean rules; the 2015-01 surcharge read "cannot separate"; the
+    4-8 pm surcharge read "in force the whole range"; a peak fee read
+    "effect unknown, needs a test".
 - [ ] 46b.4 Ranking with the three scores and their reasons. 0.5-1 day.
-- [ ] 46b.5 Phrasing with aggregates only, the grounding check and the
-  cause-word check; strength labels on every answer. 1-1.5 days.
+- [ ] 46b.5 Phrasing from aggregates only, the grounding check over
+  `Answer.Numbers`, the minimum cell size and the scoped cause-word
+  check; strength labels on every answer. 1-1.5 days.
 - [ ] 46b.6 Actions page "Questions CEAP asked" shows rank, method,
   readiness, cost and strength. 0.5-1 day.
 
-## 46c Enrichment (Requirement 7). 4-6 days
+## 46c Enrichment (Requirement 7). 4.5-7 days
 
-- [ ] 46c.1 Source records with license, key and refresh; refuse an
-  empty license. 1-1.5 days.
-- [ ] 46c.2 Propose only when a ranked question rises in readiness.
-  0.5-1 day.
-- [ ] 46c.3 Joins on the cube and broadcast joins under 10 million
-  rows; the Glue point-to-zone join for coordinate copies. 2-3 days.
+- [ ] 46c.1 Source records with license, key, date range and refresh;
+  "public domain" allowed; refuse an empty license. 1-1.5 days.
+- [ ] 46c.2 Loads. 1.5-2.5 days.
+  - GHCN-Daily `USW00094728`, 2011-01-01 to 2016-12-31 (about 2,192
+    days); size it and record its license.
+  - Public holidays and events by date.
+  - The TLC zone lookup and zone polygons, with a table of which zones
+    touch.
+- [ ] 46c.3 Propose only when a ranked question rises in readiness;
+  show the overlap months. 0.5-1 day.
+- [ ] 46c.4 Joins on the cube and broadcast joins under 10 million
+  rows; the Glue point-to-zone join for coordinate copies. 1-1.5 days.
   - On dev: weather by date and zone names joined to the taxi cube.
-- [ ] 46c.4 The need check: the dev copy holds zone ids for every year,
-  so no point-to-zone proposal. 0.5 day.
+- [ ] 46c.5 The need check: no point-to-zone proposal for the dev copy;
+  for-hire trips overlap 2015-2016 at most, with the dates checked on
+  the TLC page. 0.5 day.
 
-## 46d Business actions (Requirements 8, 9, 11). 6-9 days
+## 46d Business actions (Requirements 8, 9, 11). 8-11.5 days
 
-- [ ] 46d.1 Action cards from answers, above data requests and status
-  columns. 1.5-2 days.
-- [ ] 46d.2 The ask check: no person key or no contact means what is
-  possible and what is not, in plain words. 0.5-1 day.
-- [ ] 46d.3 Guidance program with paired held-out zones, the 95%
-  report, the goal conflict warning and the half-way stop. 3-4.5 days.
-  - On dev: a dry run on the taxi cube with 20 zone pairs, with no
-    message sent.
-- [ ] 46d.4 Models end in an action: the link or "no action uses these
-  scores", and "weak: use for ranking only" under AUC 0.65. 1-1.5 days.
+- [ ] 46d.1 Business actions as proposals under the brief's goals,
+  shown as cards above data requests and status columns; no action in
+  two places. 1.5-2 days.
+- [ ] 46d.2 The ask check: key and contact means Ask; key and no
+  contact means Route; no key means what is possible and what is not,
+  in plain words. 0.5-1 day.
+- [ ] 46d.3 Guidance program (Requirement 9.1-9.6, 9.8, 9.9). 4-5.5
+  days.
+  - The `guidance` kind with the `route` executor.
+  - Matched pairs of zones that do not touch, at a 50% share.
+  - The A/A power check that refuses an unseeable test.
+  - The outcome read from each new version, by data date inside the
+    test window; the 95% interval over pairs.
+  - "A test needs new data"; the goal conflict warning; the half-way
+    stop.
+- [ ] 46d.4 Replay on dev (Requirement 9.7). 1-1.5 days.
+  - Pairs chosen on 2016-01 to 2016-05, 2016-06 read as "after",
+    labelled "replay, not a test". No message sent.
+- [ ] 46d.5 Models end in an action (Requirement 11): the link or "no
+  action uses these scores", the alert budget, and "weak: use for
+  ranking only" under AUC 0.65. After the fix round. 1-1.5 days.
 
 ## Proof
 
-- [ ] 46.P On dev, taxi and telco: the Summary story, the top 5
-  questions with strength labels, and one business action each, with
-  screenshots at 390 and 1280 px, and docs 12 and 13 updated. Card,
-  Fin, PaySim and HDFS each show a story and at least 3 questions.
-  Included in the part estimates above.
+- [ ] 46.P Proof on dev. 2.5-3.5 days.
+  - Taxi and telco: the Summary story, the top 5 questions with
+    strength labels, and one business action each.
+  - Card, Fin, PaySim and HDFS: each shows a story in its own grain and
+    at least 3 questions; HDFS shows the repeated-data line.
+  - Screenshots at 390 and 1280 px for all six families.
+  - Docs 12 and 13 updated.
