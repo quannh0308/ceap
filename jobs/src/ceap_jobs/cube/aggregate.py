@@ -24,7 +24,7 @@ ROLLUPS: dict[str, dict[str, tuple[str, ...]]] = {
         "hour_day": ("_hour", "_day_type"),
         "place_band": ("_place", "_day_type", "_extra"),
     },
-    "transaction": {"day": ("_month", "_day"), "type": ("_kind",), "band": ("_band",)},
+    "transaction": {"day": ("_month", "_day"), "type": ("_kind",), "band": ("_band",), "total": ()},
     "log": {"hour_level": ("_day", "_hour", "_kind"), "template": ("_kind", "_band")},
     "snapshot": {},
 }

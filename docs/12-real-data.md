@@ -918,6 +918,42 @@ estimate). The dev ledger holds the full spend.
   by at most 0.006. A host and port mask moved Proxifier from 0.000 to 0.015
   and was not kept.
 
+## Data story and clean data on dev (milestone 46a)
+
+Each family now has a cube, built on dev on 2026-12-18 by the cube step,
+and its Summary opens with the story told from it. Every number below was
+also read from the raw table with an Athena query.
+
+| Family | Rows | Cube build | Story, as the Summary tells it |
+|---|---|---|---|
+| NYC Yellow (`nyc_yellow` v2) | 962,681,221 | 20 workers, about 8 to 15 minutes, 1.2 to 1.3 USD a build | Rides fell 25.9% from 2011 (176,887,259) to 2016 (131,131,805); weekday trips move at 10.5 mph at 9:00 against 25.0 mph at 5:00; 19:00 holds 6.5% of weekday rides; card payments went from 43.1% to 65.7%; fare per mile, a ratio of sums, went from 3.60 USD to 4.34 USD |
+| Card (`card_history` v2) | 24,937,300 | 2 workers, under 5 minutes | is_fraud is set on 105,740 transactions (0.4%), most with online transactions (2.3% of 2,897,650); 61.9% of amounts are 10 to 100 |
+| Fin (`fin_trans` v2) | 1,056,320 | 2 workers | transactions rose from 28,205 in 1993 to 322,277 in 1998; VYDAJ holds 60.1% of rows, PRIJEM 51.6% of the amount; no rule on the signed balance |
+| IBM telco churn (v1) | 7,043 | 2 workers | churn is 42.7% for month-to-month contracts (1,655 of 3,875), 11.3% for one year, 2.8% for two years; 47.7% at tenure 1 to 12; churners hold 139,131 of 456,117 in monthly charges (30.5%) |
+| HDFS logs (`hdfs_1b` v1) | 1,005,806,610 | 20 workers, under 5 minutes | "The data repeats: 9 copies of one 10.6-day window", each 111,756,290 lines |
+
+- **Clean rules on taxi.** The rules name 179,819 rows with an impossible
+  value or a reversal, and leave 951,396,858 of 962,681,221 rows clean
+  (98.8%). The negative fare rule splits in two: 110,923 rows with
+  `payment_type` 3 or 4 are reversals, 17,680 have no such code. The
+  clean rules leave out 2,690,659 rows in 2011 and 1,550,964 in 2016.
+- **Field starts end both taxi data requests.** `store_and_fwd_flag` is
+  "not recorded by vendor id 2 before Aug 2014" (303,961,915 of its
+  304,030,531 empty rows), and `improvement_surcharge` is "missing from the
+  source files for Aug 2014 to Nov 2014" (53,750,360 of 53,750,503) and "a
+  charge that starts Jan 2015". The Actions page no longer asks the source
+  owner to fill either column.
+- **Telco total charges.** All 11 empty `total_charges` rows have
+  `tenure = 0`, so the column reads "not set while tenure is 0" and no
+  request asks for them.
+- **Outliers moved to Quality.** "The largest trip distance in nyc_yellow
+  is 134,619,063" and four more extremes show under Extreme values, not in
+  What stands out. The stored "Average congestion surcharge 2.0000 for flag
+  Y" fact is left out: the column holds 30 values in 962,681,221 rows.
+- **Card refunds.** The IBM card data has no refund code, so its
+  1,240,477 negative amounts read as errors under the rule; a refund code
+  in the source would turn them into reversals.
+
 ## Telco pack on a dated fixture and the IBM churn table (milestone 39c2)
 
 - **IBM churn table:** IBM Telco Customer Churn, `data/Telco-Customer-Churn.csv`

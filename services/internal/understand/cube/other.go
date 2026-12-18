@@ -145,12 +145,17 @@ func tellTransaction(ctx context.Context, q readout.QueryRunner, p Plan) ([]Stat
 	if err != nil {
 		return nil, err
 	}
-	digests, dsql, err := readDigests(ctx, q, p, "type")
+	dgrain := "total"
+	digests, dsql, err := readDigests(ctx, q, p, dgrain)
+	if err == nil && len(digests[p.Amount]) == 0 {
+		dgrain = "type"
+		digests, dsql, err = readDigests(ctx, q, p, dgrain)
+	}
 	if err != nil {
 		return nil, err
 	}
 	out := []Statement{}
-	all := []Statement{txVolume(p, time, key), txAmount(p, types, digests, dsql), txTypes(p, types), txBands(p, bands), txOutcome(p, types)}
+	all := []Statement{txVolume(p, time, key), txAmount(p, types, digests, dsql, dgrain), txTypes(p, types), txBands(p, bands), txOutcome(p, types)}
 	for i := range all {
 		if all[i].Text != "" {
 			out = append(out, all[i])
@@ -190,7 +195,7 @@ func txVolume(p Plan, time Cells, key string) Statement {
 	return out
 }
 
-func txAmount(p Plan, types Cells, digests map[string]Centroids, dsql string) Statement {
+func txAmount(p Plan, types Cells, digests map[string]Centroids, dsql, grain string) Statement {
 	d := digests[p.Amount]
 	med, ok := d.Quantile(0.5)
 	if !ok {
@@ -204,7 +209,7 @@ func txAmount(p Plan, types Cells, digests map[string]Centroids, dsql string) St
 	text := fmt.Sprintf("The median %s is %s and the 99th percentile %s; the average is %s.",
 		words(p.Amount), plain(med), plain(p99), plain(sum/max(rows, 1)))
 	return Statement{ID: "amount", Text: text, Value: round(med, 2), Unit: UnitCount, Denominator: "clean transactions",
-		SQL: dsql, Cells: where(p, "type"), Size: 0.55}
+		SQL: dsql, Cells: where(p, grain), Size: 0.55}
 }
 
 func txTypes(p Plan, types Cells) Statement {

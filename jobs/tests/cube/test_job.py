@@ -301,6 +301,8 @@ def test_a_transaction_cube_with_an_hour_index_has_no_calendar(spark: SparkSessi
     median = quantile([(x["m"], x["w"]) for x in one["digests"]["amount"]], 0.5)  # type: ignore[index]
     transfer = sorted(float(i * 37 % 5000) for i in range(90) if i % 2)
     assert median == pytest.approx(transfer[len(transfer) // 2], rel=0.15)
+    total = cube.where("grain = 'total'").collect()
+    assert len(total) == 1 and total[0]["rows"] == 90 and len(total[0]["digests"]["amount"]) == 9
 
 
 def test_a_rule_on_a_column_the_table_lacks_names_no_row(spark: SparkSession, taxi: int) -> None:
