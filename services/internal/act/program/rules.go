@@ -143,9 +143,7 @@ func checkAction(r *report, path string, a Action) {
 		checkHold(r, path, a)
 	case "fix":
 		checkFix(r, path, a)
-	case "route":
-		checkRoute(r, path, a)
-	case "guidance":
+	case "route", "guidance":
 		checkGuidance(r, path, a)
 	case "hand_off":
 		checkHandOff(r, path, a)
@@ -225,10 +223,13 @@ func checkRoute(r *report, path string, a Action) {
 	}
 }
 
-// checkGuidance checks a guidance action: it publishes its zone and hour list through a route, so it needs a route
-// mode, and it names the zones and hours it targets.
+// checkGuidance checks a route or guidance action: a guidance action publishes its zone and hour list through a
+// route, so it needs a route mode, and it names the zones and hours it targets.
 func checkGuidance(r *report, path string, a Action) {
 	checkRoute(r, path, a)
+	if a.Kind != "guidance" {
+		return
+	}
 	for _, k := range []string{"zones", "hours"} {
 		if strings.TrimSpace(a.Arguments[k]) == "" {
 			r.addProblem(path+".arguments."+k, "is required for a guidance action")

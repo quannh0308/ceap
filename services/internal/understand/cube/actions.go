@@ -140,15 +140,8 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 	var order []string
 	for i := range qs.Asked {
 		a := &qs.Asked[i]
-		q := &a.Question
-		lever := leverOf(qs.Shape, q)
-		if q.Method == MethodModel {
-			if !modelActs(qs.Shape) {
-				continue
-			}
-			lever = "model_" + q.Slots["model"]
-		}
-		if q.Actionability <= 0 || lever == "" || q.Readiness == NeedsEnrichment || q.Readiness == CannotAnswer {
+		lever, ok := actionLever(qs.Shape, &a.Question)
+		if !ok {
 			continue
 		}
 		b := by[lever]
@@ -157,20 +150,9 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 			by[lever] = b
 			order = append(order, lever)
 		} else {
-			b.Evidence = append(b.Evidence, q.ID)
+			b.Evidence = append(b.Evidence, a.Question.ID)
 		}
-		if q.Method == MethodTest {
-			b.Next = testNext(qs, lever)
-		}
-		if a.Answer.Text != "" && len(b.Saw) < 4 {
-			b.Saw = append(b.Saw, a.Answer.Text)
-		}
-		if a.Answer.Strength == StrengthEstimated && b.Strength == "" {
-			b.Effect, b.Strength = "Estimated from a change: "+a.Answer.Text, StrengthEstimated
-		}
-		if a.Answer.Strength == StrengthProven && q.Method == MethodTest {
-			b.Effect, b.Strength = "Proven by test: "+a.Answer.Text, StrengthProven
-		}
+		addAnswer(qs, b, a, lever)
 	}
 	out := make([]BusinessAction, 0, len(order))
 	for _, l := range order {
@@ -182,6 +164,37 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 		out[i].Rank = i + 1
 	}
 	return out
+}
+
+// actionLever is the action an answer joins: its lever, or its own model action when the shape's scored rows can be
+// reached. An answer no one can act on, or one that still needs outside data, joins none.
+func actionLever(shape string, q *Question) (string, bool) {
+	lever := leverOf(shape, q)
+	if q.Method == MethodModel {
+		if !modelActs(shape) {
+			return "", false
+		}
+		lever = "model_" + q.Slots["model"]
+	}
+	ok := q.Actionability > 0 && lever != "" && q.Readiness != NeedsEnrichment && q.Readiness != CannotAnswer
+	return lever, ok
+}
+
+// addAnswer adds one answer to its action: what CEAP saw, and an effect only a change or a test on the lever gives.
+func addAnswer(qs Questions, b *BusinessAction, a *Asked, lever string) {
+	q := &a.Question
+	if q.Method == MethodTest {
+		b.Next = testNext(qs, lever)
+	}
+	if a.Answer.Text != "" && len(b.Saw) < 4 {
+		b.Saw = append(b.Saw, a.Answer.Text)
+	}
+	if a.Answer.Strength == StrengthEstimated && b.Strength == "" {
+		b.Effect, b.Strength = "Estimated from a change: "+a.Answer.Text, StrengthEstimated
+	}
+	if a.Answer.Strength == StrengthProven && q.Method == MethodTest {
+		b.Effect, b.Strength = "Proven by test: "+a.Answer.Text, StrengthProven
+	}
 }
 
 // leverOf is the lever a question's answer moves, as the engine scored it.

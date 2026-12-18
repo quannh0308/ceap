@@ -16,7 +16,7 @@ type GuidancePlan struct {
 	Treated, Held                  []string
 }
 
-var zoneID = regexp.MustCompile(`^[0-9]{1,6}$`)
+var zoneID = regexp.MustCompile(`^\d{1,6}$`)
 
 // GuidanceBundle is the program of a guidance plan: one guidance action whose executor is the route kind, gaps rows
 // that name each pair zone's fixed arm, and a 50% holdout that the pairs carry.

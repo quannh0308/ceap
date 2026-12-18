@@ -140,19 +140,25 @@ func readWeekly(rows [][]string, zones int) weekly {
 		w.zones[place][week] = zw
 		w.days[week] = max(w.days[week], zw.days)
 	}
+	w.perWeekday()
+	return w
+}
+
+// perWeekday turns each zone's weekly rides into rides per weekday, so a week with a holiday or at the edge of the
+// data reads like a full one, and keeps the weeks with at least 3 weekdays.
+func (w *weekly) perWeekday() {
 	for wk, d := range w.days {
 		if d >= 3 {
 			w.weeks = append(w.weeks, wk)
 		}
-		for z := range w.zones {
-			if zw, ok := w.zones[z][wk]; ok {
+		for _, weeks := range w.zones {
+			if zw, ok := weeks[wk]; ok {
 				zw.rides /= float64(d)
-				w.zones[z][wk] = zw
+				weeks[wk] = zw
 			}
 		}
 	}
 	slices.Sort(w.weeks)
-	return w
 }
 
 // zoneStats are a zone's mean weekly rides and its trip speed over a run of weeks.
@@ -173,18 +179,7 @@ func (w weekly) zoneStats(zone string, weeks []string) (rides, speed float64) {
 // MatchPairs pairs the busiest zones by pre-period volume and trip speed, never two zones that touch, and holds out
 // one zone of each pair by a coin read from the seed. The pairs stay fixed for the whole test.
 func MatchPairs(w weekly, weeks []string, touching map[[2]string]bool, seed string, n int) []GuidancePair {
-	type zs struct {
-		id           string
-		rides, speed float64
-	}
-	var all []zs
-	for z := range w.zones {
-		if r, s := w.zoneStats(z, weeks); r > 0 && s > 0 {
-			all = append(all, zs{z, r, s})
-		}
-	}
-	slices.SortFunc(all, func(a, b zs) int { return cmp.Or(cmp.Compare(b.rides, a.rides), strings.Compare(a.id, b.id)) })
-	all = all[:min(n, len(all))]
+	all := w.busiest(weeks, n)
 	var lv, sp []float64
 	for _, z := range all {
 		lv, sp = append(lv, math.Log(z.rides)), append(sp, z.speed)
@@ -196,17 +191,7 @@ func MatchPairs(w weekly, weeks []string, touching map[[2]string]bool, seed stri
 		if used[a.id] {
 			continue
 		}
-		best, bestD := -1, math.Inf(1)
-		for j := i + 1; j < len(all); j++ {
-			b := all[j]
-			if used[b.id] || touching[pairKey(a.id, b.id)] {
-				continue
-			}
-			d := math.Hypot((math.Log(a.rides)-math.Log(b.rides))/sdl, (a.speed-b.speed)/sds)
-			if d < bestD {
-				best, bestD = j, d
-			}
-		}
+		best := nearest(all, i, used, touching, sdl, sds)
 		if best < 0 {
 			continue
 		}
@@ -219,6 +204,39 @@ func MatchPairs(w weekly, weeks []string, touching map[[2]string]bool, seed stri
 		out = append(out, p)
 	}
 	return out
+}
+
+// zoneMean is one zone's mean weekday rides and trip speed over the matching weeks.
+type zoneMean struct {
+	id           string
+	rides, speed float64
+}
+
+// busiest are the n zones with the most rides over the weeks, busiest first.
+func (w weekly) busiest(weeks []string, n int) []zoneMean {
+	var all []zoneMean
+	for z := range w.zones {
+		if r, s := w.zoneStats(z, weeks); r > 0 && s > 0 {
+			all = append(all, zoneMean{z, r, s})
+		}
+	}
+	slices.SortFunc(all, func(a, b zoneMean) int { return cmp.Or(cmp.Compare(b.rides, a.rides), strings.Compare(a.id, b.id)) })
+	return all[:min(n, len(all))]
+}
+
+// nearest is the unused zone after i closest to it in log rides and trip speed that does not touch it, or -1.
+func nearest(all []zoneMean, i int, used map[string]bool, touching map[[2]string]bool, sdl, sds float64) int {
+	a, best, bestD := all[i], -1, math.Inf(1)
+	for j := i + 1; j < len(all); j++ {
+		b := all[j]
+		if used[b.id] || touching[pairKey(a.id, b.id)] {
+			continue
+		}
+		if d := math.Hypot((math.Log(a.rides)-math.Log(b.rides))/sdl, (a.speed-b.speed)/sds); d < bestD {
+			best, bestD = j, d
+		}
+	}
+	return best
 }
 
 func pairKey(a, b string) [2]string {
@@ -418,10 +436,7 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 	if len(months) == 0 {
 		return nil, nil
 	}
-	end := addDays(months[len(months)-1]+"-01", 0)
-	if t, err := time.Parse(time.DateOnly, end); err == nil {
-		end = t.AddDate(0, 1, -1).Format(time.DateOnly)
-	}
+	end := monthEnd(months[len(months)-1])
 	from := addDays(end, -7*(PairWeeks+2))
 	pf, pt, af, at, hasReplay := lastYearWindows(months)
 	if hasReplay && pf < from {
@@ -444,13 +459,7 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 	gd := &Guidance{Kind: "guidance", Executor: "route", Goal: goal, Metric: "rides per weekday hour, " + guidanceHours, Hours: "weekdays " + guidanceHours,
 		Message: "Busy here now: riders are waiting in these zones.", Schedule: "once a day at 06:00 UTC, with the zone list for weekdays " + guidanceHours, Share: GuidanceShare,
 		Seed: fmt.Sprintf("%s/%d", g.p.Dataset, g.p.Version), SQL: sqlText, Numbers: newNumbers(), Conflict: goalConflict(goal)}
-	live := w.weeks[len(w.weeks)-PairWeeks:]
-	gd.From, gd.To = live[0], addDays(live[len(live)-1], 6)
-	gd.Pairs = MatchPairs(w, live, touching, gd.Seed, GuidanceZones)
-	aa := live[PairWeeks-PowerWeeks:]
-	half := PowerWeeks / 2
-	gd.Power = PowerCheck(weekDiffs(w, gd.Pairs, aa[:half], aa[half:]), TargetPct, GuidanceWeeks)
-	gd.Power.Weeks = PowerWeeks
+	livePairs(gd, w, touching)
 	gd.DataEnd = end
 	gd.NewData = fmt.Sprintf("%s: the data ends %s, and the test reads only rows dated after its start.", TestNeedsData, end)
 	if hasReplay {
@@ -458,6 +467,26 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 	}
 	guidanceWords(gd, len(e.Pairs))
 	return gd, nil
+}
+
+// monthEnd is the last day of a YYYY-MM month.
+func monthEnd(month string) string {
+	t, err := time.Parse(time.DateOnly, month+"-01")
+	if err != nil {
+		return month
+	}
+	return t.AddDate(0, 1, -1).Format(time.DateOnly)
+}
+
+// livePairs matches the pairs on the last weeks of the data and runs the A/A read on their last 8 weeks.
+func livePairs(gd *Guidance, w weekly, touching map[[2]string]bool) {
+	live := w.weeks[len(w.weeks)-PairWeeks:]
+	gd.From, gd.To = live[0], addDays(live[len(live)-1], 6)
+	gd.Pairs = MatchPairs(w, live, touching, gd.Seed, GuidanceZones)
+	aa := live[PairWeeks-PowerWeeks:]
+	half := PowerWeeks / 2
+	gd.Power = PowerCheck(weekDiffs(w, gd.Pairs, aa[:half], aa[half:]), TargetPct, GuidanceWeeks)
+	gd.Power.Weeks = PowerWeeks
 }
 
 // withoutHolidayWeeks leaves out the weeks that hold a federal holiday: a holiday moves business and home zones by

@@ -130,20 +130,19 @@ func Engine(ctx context.Context, q readout.QueryRunner, in Ask) (Questions, erro
 		return Questions{}, err
 	}
 	out.Asked = score(all, role, in.Plan.Shape, goals, m.spent()/float64(max(m.queries, 1)))
-	for i := range all {
-		if all[i].guidance != nil {
-			out.Guidance = all[i].guidance
-		}
-	}
 	addProposals(&out, all, in, g.notes)
 	return out, nil
 }
 
-// addProposals puts on a run the sources its ranked questions need, the need checks and the inputs it read.
+// addProposals puts on a run the sources its ranked questions need, the need checks, the inputs it read and the
+// guidance plan a guidance test proposes.
 func addProposals(out *Questions, all []found, in Ask, n *notes) {
 	needs := map[string][]need{}
 	for i := range all {
 		needs[all[i].q.ID] = all[i].needs
+		if all[i].guidance != nil {
+			out.Guidance = all[i].guidance
+		}
 	}
 	var cannot []string
 	out.Enrichments, cannot = propose(out.Asked, needs, in.Enriched, n.months, in.Plan.Shape)

@@ -1007,6 +1007,46 @@ the fare or more: AUC 0.58 on 105,097,379 held-out rides against 0.53 for
 the rule, "use it for ranking only". On PaySim the fraud model scores AUC
 1.00 on 1,293,523 held-out transactions against 0.50, on synthetic data.
 
+## Business actions on dev (milestone 46d)
+
+On 2026-12-18 the Actions page of NYC Yellow leads with three business
+actions under the operator's goal "more rides per hour". The data request
+"Write status columns" now sits below them.
+
+| Rank | Action | Who | Expected effect |
+|---|---|---|---|
+| 1 | Send "busy here now" guidance by zone and hour to your dispatch system: weekdays 7:00 to 18:59, 15 treated zones, 15 held out | the operator | Effect unknown, needs a test |
+| 2 | Ask the regulator to test a peak-hour fee | the regulator | Estimated from a change: the 2012-09 fare per mile rise of 18.1% moved rides by no more than the noise band |
+| 3 | Give drivers a where-to-wait list of the zones that hold the weekday rides | the fleet owner | Effect unknown, needs a test |
+
+- **Guidance plan.** The cube's new `place_day` grain holds 1,291,224
+  rows whose rides sum to 962,681,221. The 30 busiest zones of the 20
+  weeks from 2016-07-11 (holiday weeks left out) pair into 15 pairs. None
+  of the 15 is among the 651 pairs of zones that touch. Weekly rides of
+  zones 161 and 237 for 2016-06-06 to 2016-07-03 match the raw trips on
+  all 8 cells.
+- **Power check.** The A/A read on the last 8 weeks gives a minimum
+  detectable effect of 4.2% in 4 weeks, under the 5% target, so the test
+  may start. Before holiday weeks were left out and the base was the weeks
+  right before, the same check refused the test (5.9%, then 9.8%).
+- **Replay, not a test.** Pairs picked on 2016-01 to 2016-05 and 2016-06
+  read as after: mean per-pair difference -0.5 points, 95% interval -4.0 to
+  +3.0, over 15 pairs and 4 weeks. No guidance was sent, so the interval
+  holds 0, as it should.
+- **Ask check.** "This data has no rider id. CEAP cannot message or follow
+  one rider." Telco names each customer by `customer_id` with no contact
+  column, so its actions go through Route.
+- **Models.** The taxi tip model (AUC 0.58) reads "weak: use for ranking
+  only" and "No action uses these scores": its 2,632,534 alerts are the
+  top 0.5% of 525,461,703 scored rides and reach nobody. The PaySim fraud
+  model (AUC 1.00, synthetic) leads the action "Review the transactions
+  the model ranks highest, within the daily alert budget": 1,548 alerts,
+  the top 0.5% of 306,921 scored rows.
+- **Holidays.** The 59 federal holidays of 2011-2016 load from the law's
+  rules. On weekday holidays rides were -22.9% and trip speed +31.7%
+  against the other weekdays of the same month; Christmas Day 2012 fell
+  most, -52.7%.
+
 ## Telco pack on a dated fixture and the IBM churn table (milestone 39c2)
 
 - **IBM churn table:** IBM Telco Customer Churn, `data/Telco-Customer-Churn.csv`

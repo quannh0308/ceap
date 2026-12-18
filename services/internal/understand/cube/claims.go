@@ -1,6 +1,7 @@
 package cube
 
 import (
+	"errors"
 	"fmt"
 	"regexp"
 	"strconv"
@@ -24,29 +25,28 @@ var (
 // is the numbers whose names differ only by an index or a hi/lo prefix, such as amount_0 and amount_1.
 func CheckClaims(text string, n map[string]float64) error {
 	for _, s := range sentenceStop.Split(text, -1) {
-		s = claimBound.ReplaceAllString(s, "at bound")
-		for _, m := range claimHigh.FindAllStringIndex(s, -1) {
-			if err := checkSuper(s, m, n, !claimFall.MatchString(s[m[1]:])); err != nil {
-				return err
-			}
-		}
-		for _, m := range claimLow.FindAllStringIndex(s, -1) {
-			if err := checkSuper(s, m, n, false); err != nil {
-				return err
-			}
-		}
-		for _, m := range claimMore.FindAllStringIndex(s, -1) {
-			if err := checkCompare(s, m, n, true); err != nil {
-				return err
-			}
-		}
-		for _, m := range claimLess.FindAllStringIndex(s, -1) {
-			if err := checkCompare(s, m, n, false); err != nil {
-				return err
-			}
+		if err := checkSentence(claimBound.ReplaceAllString(s, "at bound"), n); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+func checkSentence(s string, n map[string]float64) error {
+	var errs []error
+	for _, m := range claimHigh.FindAllStringIndex(s, -1) {
+		errs = append(errs, checkSuper(s, m, n, !claimFall.MatchString(s[m[1]:])))
+	}
+	for _, m := range claimLow.FindAllStringIndex(s, -1) {
+		errs = append(errs, checkSuper(s, m, n, false))
+	}
+	for _, m := range claimMore.FindAllStringIndex(s, -1) {
+		errs = append(errs, checkCompare(s, m, n, true))
+	}
+	for _, m := range claimLess.FindAllStringIndex(s, -1) {
+		errs = append(errs, checkCompare(s, m, n, false))
+	}
+	return errors.Join(errs...)
 }
 
 type claimNumber struct {

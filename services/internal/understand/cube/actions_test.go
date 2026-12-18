@@ -40,6 +40,22 @@ func TestTaxiBusinessActionsLeadWithGuidanceAndShowEachLeverOnce(t *testing.T) {
 	if len(acts) < 2 {
 		t.Fatalf("actions %+v", acts)
 	}
+	checkOncePerLever(t, qs, acts)
+	g := acts[0]
+	if g.Lever != ActMove || g.Kind != KindGuidance || g.Who != "you, the operator" || g.Effect != EffectUnknown || !strings.Contains(g.Next, "needs new data") ||
+		!strings.Contains(g.QuestionID+" "+strings.Join(g.Evidence, " "), "guidance_test") {
+		t.Fatalf("guidance action %+v", g)
+	}
+	for _, a := range acts {
+		if a.Lever == ActSetPrice && (a.Strength != StrengthEstimated || !strings.HasPrefix(a.Effect, "Estimated from a change") || !strings.HasPrefix(a.Who, "the regulator")) {
+			t.Fatalf("fee action %+v", a)
+		}
+	}
+}
+
+// checkOncePerLever holds that each lever shows once, ranked, under the role's goal, and reads only its own answers.
+func checkOncePerLever(t *testing.T, qs Questions, acts []BusinessAction) {
+	t.Helper()
 	seen := map[string]bool{}
 	for i, a := range acts {
 		if seen[a.Lever] || a.Rank != i+1 || a.Goal != "more rides per hour" {
@@ -50,16 +66,6 @@ func TestTaxiBusinessActionsLeadWithGuidanceAndShowEachLeverOnce(t *testing.T) {
 			if q := asked(t, qs, id).Question; q.Readiness == NeedsEnrichment || q.Lever != a.Lever {
 				t.Fatalf("action %s reads %s, %+v", a.ID, id, q)
 			}
-		}
-	}
-	g := acts[0]
-	if g.Lever != ActMove || g.Kind != KindGuidance || g.Who != "you, the operator" || g.Effect != EffectUnknown || !strings.Contains(g.Next, "needs new data") ||
-		!strings.Contains(g.QuestionID+" "+strings.Join(g.Evidence, " "), "guidance_test") {
-		t.Fatalf("guidance action %+v", g)
-	}
-	for _, a := range acts {
-		if a.Lever == ActSetPrice && (a.Strength != StrengthEstimated || !strings.HasPrefix(a.Effect, "Estimated from a change") || !strings.HasPrefix(a.Who, "the regulator")) {
-			t.Fatalf("fee action %+v", a)
 		}
 	}
 }

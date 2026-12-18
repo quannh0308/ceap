@@ -355,6 +355,19 @@ ranking only". The numbers come from the model card, not from a cube
 query. On dev: the taxi tip model, AUC 0.58 against 0.53 on 105,097,379
 held-out rides, and PaySim fraud, AUC 1.00 on synthetic data.
 
+## Models that end in an action (milestone 46d)
+
+A champion either feeds a business action or says why none reads its
+scores. A transaction or customer model leads its own action, such as a
+review queue within the alert budget. A trip or log model names nobody to
+act on, so it reads "No action uses these scores" with the reason. The
+model card gives its alert count as a share of the scored rows and the
+budget it came from (the top 0.5%). Under AUC 0.65 the card and the action
+read "weak: use for ranking only". A guidance test is measured by matched
+zone pairs, not by a model: its effect is *proven by test* only after its
+stated duration on rows dated inside its window, and a replay of past data
+is labelled "replay, not a test".
+
 ## Known limits (milestone 38)
 
 - **Training-serving skew in the bad-review rule.** The band "not delivered when reviewed" (59.8% on Olist, `docs/12-real-data.md`) uses the delivery state at the review time. At prediction time an open order has no review, so its review time is unknown. Open orders get this band rate, which comes from reviewed orders that may differ from them. The bad-review features have the same gap (`gate_delivery`).

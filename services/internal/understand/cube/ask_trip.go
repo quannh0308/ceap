@@ -91,16 +91,7 @@ func (g grammar) trip(ctx context.Context) ([]found, []string, error) {
 	if err != nil {
 		return nil, nil, err
 	}
-	out := enriched
-	metrics := g.tripMetrics()
-	for i := range metrics {
-		if f, ok := g.tripByHour(t.hours, &metrics[i]); ok {
-			out = append(out, f)
-		}
-		if f, ok := g.tripByPlace(t.places, &metrics[i]); ok {
-			out = append(out, f)
-		}
-	}
+	out := append(enriched, g.tripByMetric(t)...)
 	changes, err := g.tripChanges(ctx, t)
 	if err != nil {
 		return nil, nil, err
@@ -111,15 +102,36 @@ func (g grammar) trip(ctx context.Context) ([]found, []string, error) {
 		return nil, nil, err
 	}
 	out = append(out, gf)
-	if namesSQL != "" {
-		for i := range out {
-			if strings.HasPrefix(out[i].q.ID, "place_") {
-				out[i].a.SQL = append(out[i].a.SQL, namesSQL)
-				out[i].q.Enrichment = []string{SourceZones}
-			}
+	withNames(out, namesSQL)
+	return out, g.tripCannot(), nil
+}
+
+// tripByMetric asks each metric by hour and by place.
+func (g grammar) tripByMetric(t tripCubes) []found {
+	var out []found
+	metrics := g.tripMetrics()
+	for i := range metrics {
+		if f, ok := g.tripByHour(t.hours, &metrics[i]); ok {
+			out = append(out, f)
+		}
+		if f, ok := g.tripByPlace(t.places, &metrics[i]); ok {
+			out = append(out, f)
 		}
 	}
-	return out, g.tripCannot(), nil
+	return out
+}
+
+// withNames marks the place answers with the zone lookup that named their zones.
+func withNames(out []found, namesSQL string) {
+	if namesSQL == "" {
+		return
+	}
+	for i := range out {
+		if strings.HasPrefix(out[i].q.ID, "place_") {
+			out[i].a.SQL = append(out[i].a.SQL, namesSQL)
+			out[i].q.Enrichment = []string{SourceZones}
+		}
+	}
 }
 
 // tripMetric is one metric of the trip grammar: its name, formula, the columns it reads and its value on a cell.
