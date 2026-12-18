@@ -57,7 +57,11 @@ export function buildStoryHandlers(base: string, rowsOf: (id: string) => number 
       if (rowsOf(id) === undefined) return HttpResponse.json({ code: 'not_found', message: 'dataset not found', details: [] }, { status: 404 });
       return HttpResponse.json(buildDemoStory(id, id !== 'paysim' || built.has(id)));
     }),
-    http.get(`${base}/datasets/:id/asked`, ({ params }) => HttpResponse.json(buildDemoQuestions(String(params.id), ''))),
+    http.get(`${base}/datasets/:id/asked`, ({ params }) => {
+      const id = String(params.id);
+      if (id !== 'olist_orders') return HttpResponse.json({ id, status: 'none', reason: 'the data story is not built yet', roles: [], goals: [], asked: [], cannot: [] });
+      return HttpResponse.json(buildDemoQuestions(id, ''));
+    }),
     http.put(`${base}/datasets/:id/role`, async ({ params, request }) => {
       const body = (await request.json()) as { role: string };
       return HttpResponse.json(buildDemoQuestions(String(params.id), body.role));
