@@ -132,3 +132,9 @@ func TestGuidanceLeavesOutTheWeeksThatHoldAHoliday(t *testing.T) {
 		t.Fatalf("weeks %v", got)
 	}
 }
+
+func TestANegativeNumberUnderOneKeepsItsSign(t *testing.T) {
+	if fmtN(-0.7, 1) != "-0.7" || signed(-0.2) != "-0.2%" || fmtN(-1234.5, 1) != "-1,234.5" || signedPts(-0.7) != "-0.7" {
+		t.Fatalf("%s %s %s %s", fmtN(-0.7, 1), signed(-0.2), fmtN(-1234.5, 1), signedPts(-0.7))
+	}
+}

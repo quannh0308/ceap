@@ -243,7 +243,8 @@ func coin(seed, a, b string) bool {
 }
 
 // weekDiffs are the per-pair weekly differences, in percentage points: the treated zone's rides against its own base
-// less the held-out zone's rides against its base.
+// less the held-out zone's rides against its base. The base is the weeks right before the read, so a slow trend that
+// differs between the two zones adds little.
 func weekDiffs(w weekly, pairs []GuidancePair, base, read []string) [][]float64 {
 	out := make([][]float64, len(pairs))
 	for i, p := range pairs {
@@ -260,7 +261,8 @@ func weekDiffs(w weekly, pairs []GuidancePair, base, read []string) [][]float64 
 	return out
 }
 
-// PowerCheck runs the A/A read on the last weeks before the start with the fixed pairs. It splits the noise of a
+// PowerCheck runs the A/A read on the last weeks before the start with the fixed pairs, the first half as the base and
+// the second as the "after" of a test that sent nothing. It splits the noise of a
 // pair's mean difference into a part between pairs and a weekly part, so the smallest effect it can see falls with the
 // duration, and it refuses a test whose target is below that effect.
 func PowerCheck(diffs [][]float64, target float64, duration int) Power {
@@ -445,8 +447,10 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 	live := w.weeks[len(w.weeks)-PairWeeks:]
 	gd.From, gd.To = live[0], addDays(live[len(live)-1], 6)
 	gd.Pairs = MatchPairs(w, live, touching, gd.Seed, GuidanceZones)
-	base, aa := live[:PairWeeks-PowerWeeks], live[PairWeeks-PowerWeeks:]
-	gd.Power = PowerCheck(weekDiffs(w, gd.Pairs, base, aa), TargetPct, GuidanceWeeks)
+	aa := live[PairWeeks-PowerWeeks:]
+	half := PowerWeeks / 2
+	gd.Power = PowerCheck(weekDiffs(w, gd.Pairs, aa[:half], aa[half:]), TargetPct, GuidanceWeeks)
+	gd.Power.Weeks = PowerWeeks
 	gd.DataEnd = end
 	gd.NewData = fmt.Sprintf("%s: the data ends %s, and the test reads only rows dated after its start.", TestNeedsData, end)
 	if hasReplay {
@@ -483,7 +487,7 @@ func replay(w weekly, touching map[[2]string]bool, seed, pf, pt, af, at string) 
 		return nil
 	}
 	pairs := MatchPairs(w, pairWeeks, touching, seed+"/replay", GuidanceZones)
-	r := ReadTest(weekDiffs(w, pairs, pairWeeks, after), ReplayLabel, StrengthObserved)
+	r := ReadTest(weekDiffs(w, pairs, pairWeeks[len(pairWeeks)-GuidanceWeeks:], after), ReplayLabel, StrengthObserved)
 	r.From, r.To = after[0], addDays(after[len(after)-1], 6)
 	r.Text = fmt.Sprintf("Replay, not a test: pairs picked on %s to %s, %s read as after. No guidance was sent, so this shows the pairing and the report, not an effect.",
 		pf[:7], pt[:7], af[:7])
@@ -505,7 +509,7 @@ func ReadGuidanceTest(w weekly, gd Guidance, start string) TestRead {
 			base = append(base, wk)
 		}
 	}
-	base = base[max(0, len(base)-(PairWeeks-PowerWeeks)):]
+	base = base[max(0, len(base)-GuidanceWeeks):]
 	strength := ""
 	if len(inside) >= GuidanceWeeks {
 		strength = StrengthProven
@@ -551,3 +555,4 @@ func signedPts(v float64) string {
 	}
 	return fmtN(v, 1)
 }
+

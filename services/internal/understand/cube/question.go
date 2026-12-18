@@ -138,6 +138,9 @@ func (n numbers) put(name string, v float64, digits int) float64 {
 
 // fmtN writes a number as the answer shows it: digits after the point, a comma every three digits.
 func fmtN(v float64, digits int) string {
+	if v < 0 {
+		return "-" + fmtN(-v, digits)
+	}
 	if digits == 0 {
 		return count(v)
 	}
