@@ -4,7 +4,7 @@ from pyspark.sql import Column, DataFrame
 from pyspark.sql import functions as sf
 from pyspark.sql import types as st
 
-from ceap_jobs.cube.digest import GRID, merge
+from ceap_jobs.cube.digest import GRID
 from ceap_jobs.cube.frame import number, text
 from ceap_jobs.cube.plan import Plan
 
@@ -28,7 +28,6 @@ ROLLUPS: dict[str, dict[str, tuple[str, ...]]] = {
     "log": {"hour_level": ("_day", "_hour", "_kind"), "template": ("_kind", "_band")},
     "snapshot": {},
 }
-DIGEST_KEYS: dict[str, tuple[str, ...]] = {"transaction": ("_month", "_kind", "_band")}
 CENTROID = st.StructType(
     [st.StructField("m", st.DoubleType()), st.StructField("w", st.DoubleType())]
 )
@@ -98,14 +97,13 @@ def finish(out: DataFrame, grain: str) -> DataFrame:
 
 
 def build_base(df: DataFrame, plan: Plan) -> DataFrame:
-    """build_base is the shape's base grain; a transaction keeps its digests on a coarser grain.
+    """build_base is the shape's base grain; a transaction cell keeps no digest.
 
     A transaction cell is one day, hour, type and band: millions of cells over years of data, so a
-    digest per cell costs more than the rest of the cube. Its digests sit on month, type and band.
+    digest per cell costs more than the rest of the cube. Its rollups carry digests from the rows.
     """
-    if plan.shape in DIGEST_KEYS:
-        base = group(df, plan, BASE_KEYS[plan.shape], "base", digests=False)
-        return base.unionByName(group(df, plan, DIGEST_KEYS[plan.shape], "digest"))
+    if plan.shape == "transaction":
+        return group(df, plan, BASE_KEYS[plan.shape], "base", digests=False)
     if plan.shape != "snapshot":
         return group(df, plan, BASE_KEYS[plan.shape], "base")
     parts = [
@@ -126,38 +124,65 @@ def summed(columns: list[str]) -> list[str]:
     return [x for x in columns if x in COUNTS or (x[:1] in SUMMED and x[1:].isdigit())]
 
 
-def merge_cells(cells: list[dict[str, float]]) -> list[dict[str, float]]:
-    return [{"m": m, "w": w} for m, w in merge([(x["m"], x["w"]) for x in cells])]
-
-
-MERGE = sf.udf(merge_cells, DIGEST)
-
-
 def roll_up(
-    base: DataFrame, plan: Plan, grain: str, keys: tuple[str, ...], digests: DataFrame
+    base: DataFrame, plan: Plan, grain: str, keys: tuple[str, ...], digests: DataFrame | None
 ) -> DataFrame:
     on = ["_part", *keys]
     out = base.groupBy(*on).agg(*[sf.sum(x).alias(x) for x in summed(base.columns)])
     for i in range(len(plan.measures)):
-        points = digests.select(*on, sf.explode(f"d{i}").alias("_c"))
-        merged = points.groupBy(*on).agg(MERGE(sf.collect_list("_c")).alias(f"d{i}"))
-        out = out.join(merged, on, "left")
+        if digests is not None:
+            out = out.join(digests.select(*on, f"d{i}"), on, "left")
+        else:
+            out = out.withColumn(f"d{i}", sf.lit(None).cast(DIGEST))
         out = out.withColumn(f"d{i}", sf.coalesce(sf.col(f"d{i}"), sf.array().cast(DIGEST)))
     return finish(out, grain)
 
 
-def rollups(base: DataFrame, plan: Plan) -> list[DataFrame]:
+def set_id(columns: list[str], keys: tuple[str, ...]) -> int:
+    """set_id is Spark's grouping id of one set: a 1 bit for each column the set leaves out."""
+    width = len(columns)
+    return sum(
+        1 << (width - 1 - i) for i, c in enumerate(columns) if c != "_part" and c not in keys
+    )
+
+
+def rollup_digests(rows: DataFrame, plan: Plan) -> dict[str, DataFrame]:
+    """rollup_digests builds each rollup's digests from the rows, in one pass over grouping sets."""
+    sets = ROLLUPS[plan.shape]
+    if not sets or not plan.measures:
+        return {}
+    columns = ["_part", *dict.fromkeys(k for keys in sets.values() for k in keys)]
+    spec = ", ".join("(" + ", ".join(["_part", *keys]) + ")" for keys in sets.values())
+    view = f"cube_rows_{plan.dataset}"
+    rows.select(
+        *columns, "_clean", *[number(m).alias(f"_m{i}") for i, m in enumerate(plan.measures)]
+    ).createOrReplaceTempView(view)
+    sql_aggs = []
+    for i in range(len(plan.measures)):
+        value = f"IF(_clean, _m{i}, NULL)"
+        grid = ", ".join(str(g) for g in GRID)
+        sql_aggs += [
+            f"percentile_approx({value}, array({grid}), {ACCURACY}) AS q{i}",
+            f"CAST(count({value}) AS BIGINT) AS n{i}",
+        ]
+    cols = ", ".join(columns)
+    query = f"SELECT {cols}, grouping_id() AS _g, {', '.join(sql_aggs)} FROM {view}"
+    out = rows.sparkSession.sql(f"{query} GROUP BY GROUPING SETS ({spec})").cache()
+    result = {}
+    for grain, keys in sets.items():
+        one = out.where(sf.col("_g") == set_id(columns, keys))
+        for i in range(len(plan.measures)):
+            one = one.withColumn(f"d{i}", to_centroids(f"q{i}", f"n{i}"))
+        result[grain] = one.select("_part", *keys, *[f"d{i}" for i in range(len(plan.measures))])
+    return result
+
+
+def rollups(base: DataFrame, rows: DataFrame, plan: Plan) -> list[DataFrame]:
     cells = base.where(sf.col("grain") == "base")
-    coarse = DIGEST_KEYS.get(plan.shape)
-    out = []
-    for g, keys in ROLLUPS[plan.shape].items():
-        merged = cells
-        if coarse is not None:
-            merged = base.where(sf.col("grain") == "digest")
-            if not set(keys) <= set(coarse):
-                merged = merged.where(sf.lit(False))
-        out.append(roll_up(cells, plan, g, keys, merged))
-    return out
+    digests = rollup_digests(rows, plan)
+    return [
+        roll_up(cells, plan, g, keys, digests.get(g)) for g, keys in ROLLUPS[plan.shape].items()
+    ]
 
 
 def named_map(prefix: str, names: tuple[str, ...], kind: st.DataType, zero: Column) -> Column:

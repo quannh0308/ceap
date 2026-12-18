@@ -175,7 +175,7 @@ def cubed_parts(spark: SparkSession, cube: str, plan: Plan) -> dict[str, int]:
 def build(df: DataFrame, plan: Plan) -> tuple[DataFrame, Built]:
     rows = prepare(df, plan)
     base = build_base(rows, plan).cache()
-    parts = [base, *rollups(base, plan)]
+    parts = [base, *rollups(base, rows, plan)]
     for extra in (empty_by_value(rows, plan), empty_when(rows, plan)):
         if extra is not None:
             parts.append(extra)

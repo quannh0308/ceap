@@ -152,6 +152,10 @@ def test_a_trip_cube_counts_every_row_once_and_names_each_rule(
     assert all(m["above_zero"]["surcharge"] == 0 for m in months)
     centroids = [(x["m"], x["w"]) for x in aug["digests"]["_duration"]]
     assert quantile(centroids, 0.5) == pytest.approx(600)
+    fares = [10.0 + i % 7 for i in range(400) if i % 50 and i % 100 != 1 and i != 7]
+    every = [(x["m"], x["w"]) for m in months for x in m["digests"]["fare_amount"]]
+    assert sorted(fares)[len(fares) // 2] == pytest.approx(13.0)
+    assert all(len(m["digests"]["fare_amount"]) == 10 for m in months) and every
     by = cube.where(
         "grain = 'by_value' AND kind = 'vendor' AND band = '2' AND month = '2014-06'"
     ).first()
@@ -293,6 +297,10 @@ def test_a_transaction_cube_with_an_hour_index_has_no_calendar(spark: SparkSessi
     types = cube.where("grain = 'type'").collect()
     assert all(len(r["digests"]["amount"]) == 10 for r in types)
     assert cube.where("grain = 'base'").first()["digests"]["amount"] == []  # type: ignore[index]
+    one = cube.where("grain = 'type' AND kind = 'TRANSFER'").first()
+    median = quantile([(x["m"], x["w"]) for x in one["digests"]["amount"]], 0.5)  # type: ignore[index]
+    transfer = sorted(float(i * 37 % 5000) for i in range(90) if i % 2)
+    assert median == pytest.approx(transfer[len(transfer) // 2], rel=0.15)
 
 
 def test_a_plan_refuses_unsafe_names() -> None:
