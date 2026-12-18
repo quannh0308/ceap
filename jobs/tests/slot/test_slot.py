@@ -76,7 +76,7 @@ def make_rows(n: int, seed: int = 3) -> list[tuple[Any, ...]]:
         new = 0.0 if fraud and rng.random() < 0.8 else round(old - amount, 2)
         flag = int(fraud and rng.random() < 0.05)
         rows.append((i // 10, kind, amount, f"C{i}", old, new, fraud, flag, f"p{i}@x", f"h{i}", 1))
-    return rows
+    return [*rows, rows[-1], rows[-2]]
 
 
 @pytest.fixture(scope="module")

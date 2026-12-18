@@ -272,7 +272,7 @@ def score_model_rows(
     """The app's calibrated chances on every test row, with CEAP's kept test labels."""
     base = spark.table(base_table(catalog, spec)).where("in_population")
     rows = apply_codes(base.withColumn("window", window_of(card["cuts"])), card.get("codes") or {})
-    labelled = rows.select(*KEYS, "window", "label")
+    labelled = unique_rows(rows.select(*KEYS, "window", "label"))
     extra: dict[str, Any] = {}
     if slot.get("output") == "trees":
         prefix = models_prefix(slot["app"], run)
@@ -297,7 +297,7 @@ def score_model_rows(
                 "the scores table needs entity_key (string), label_time and score (a number)",
                 {},
             )
-        weights = spark.table(slot_table(run, "fit")).select(*KEYS, "weight")
+        weights = unique_rows(spark.table(slot_table(run, "fit")).select(*KEYS, "weight"))
         scored = labelled.join(
             unique_rows(scores.select(*KEYS, sf.col("score").cast("double"))), list(KEYS)
         ).join(weights, list(KEYS), "left")
