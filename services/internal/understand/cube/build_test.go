@@ -77,6 +77,9 @@ func TestTheTaxiPlanReadsTripsWithTheCleanRules(t *testing.T) {
 	if !slices.Contains(p.ByValue, "vendor_id") || !slices.Contains(p.Empty, "store_and_fwd_flag") || !slices.Contains(p.Empty, "improvement_surcharge") {
 		t.Errorf("starts need the vendor rollup and both empty columns: %v %v", p.ByValue, p.Empty)
 	}
+	if !slices.Contains(p.Positive, "extra") || !slices.Contains(p.Positive, "mta_tax") {
+		t.Errorf("the hour surcharge needs extra and the tax counted above zero: %v", p.Positive)
+	}
 	if len(p.When) != 0 {
 		t.Error("a billion-row table counts no empty-when rollup")
 	}

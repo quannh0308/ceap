@@ -14,6 +14,7 @@ var (
 	cardValue = regexp.MustCompile(`(?i)card|credit`)
 	cashValue = regexp.MustCompile(`(?i)cash`)
 	tipName   = regexp.MustCompile(`(?i)tip`)
+	extraName = regexp.MustCompile(`(?i)extra|tax|surcharge`)
 )
 
 // BuildPlan plans the cube of one table version; ok is false when the table has no shape.
@@ -177,14 +178,15 @@ func keepReadable(rules []clean.Rule, t business.Table, p Plan) []clean.Rule {
 // Table is the cube table name of a dataset.
 func Table(datasetID string) string { return "ds_" + datasetID + TableSuffix }
 
-// positiveColumns are the money and empty number columns outside the measures, counted above zero by month, so a
-// charge that holds only zero before a month reads as a charge that starts then.
+// positiveColumns are the money, extra, tax and empty number columns outside the measures, counted above zero by
+// month, so a charge that holds only zero before a month reads as a charge that starts then, and a charge by hour
+// reads as in force or not at those hours.
 func positiveColumns(t business.Table, p Plan) []string {
 	var out []string
 	for i := range t.Columns {
 		c := t.Columns[i]
 		money := slices.Contains(clean.FindColumns([]dataset.ColumnProfile{c}, "", "").Money, c.Name)
-		if numeric(c) && !hidden(t, c) && !slices.Contains(p.Measures, c.Name) && (money || c.NullCount > 0) && len(out) < MaxPositive {
+		if numeric(c) && !hidden(t, c) && !slices.Contains(p.Measures, c.Name) && (money || extraName.MatchString(c.Name) || c.NullCount > 0) && len(out) < MaxPositive {
 			out = append(out, c.Name)
 		}
 	}
