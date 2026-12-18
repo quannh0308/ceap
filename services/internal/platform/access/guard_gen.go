@@ -396,6 +396,16 @@ func (g *Guard) GetFamilyStory(ctx context.Context, req gen.GetFamilyStoryReques
 	return resp, err
 }
 
+func (g *Guard) GetFlows(ctx context.Context, req gen.GetFlowsRequestObject) (gen.GetFlowsResponseObject, error) {
+	c, err := g.check(ctx, "GetFlows",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetFlows(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetHealth(ctx context.Context, req gen.GetHealthRequestObject) (gen.GetHealthResponseObject, error) {
 	c, err := g.check(ctx, "GetHealth",
 		Ref{Kind: "signed_in", Right: "read"})
@@ -603,6 +613,16 @@ func (g *Guard) GetSource(ctx context.Context, req gen.GetSourceRequestObject) (
 		return nil, err
 	}
 	resp, err := g.inner.GetSource(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetUnderstood(ctx context.Context, req gen.GetUnderstoodRequestObject) (gen.GetUnderstoodResponseObject, error) {
+	c, err := g.check(ctx, "GetUnderstood",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetUnderstood(c.ctx, req)
 	return resp, err
 }
 

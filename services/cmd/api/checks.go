@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strconv"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/glue"
@@ -63,7 +64,8 @@ func (g glueChecks) queueChecks(ctx context.Context, datasetID string, version i
 	if err != nil {
 		return fmt.Errorf("encode the checks input of %s: %w", datasetID, err)
 	}
-	_, err = g.queue.StartExecution(ctx, &sfn.StartExecutionInput{StateMachineArn: aws.String(g.machine), Input: aws.String(string(body))})
+	name := fmt.Sprintf("%s-%d-%d", datasetID, version, time.Now().Unix())
+	_, err = g.queue.StartExecution(ctx, &sfn.StartExecutionInput{StateMachineArn: aws.String(g.machine), Name: aws.String(name[:min(80, len(name))]), Input: aws.String(string(body))})
 	if err != nil {
 		return fmt.Errorf("queue the checks of %s version %d: %w", datasetID, version, err)
 	}

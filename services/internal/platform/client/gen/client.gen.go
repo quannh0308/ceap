@@ -637,6 +637,27 @@ func (e DatasetStatus) Valid() bool {
 	}
 }
 
+// Defines values for DiagramCardBadge.
+const (
+	AI     DiagramCardBadge = "AI"
+	GATE   DiagramCardBadge = "GATE"
+	PERSON DiagramCardBadge = "PERSON"
+)
+
+// Valid indicates whether the value is a known member of the DiagramCardBadge enum.
+func (e DiagramCardBadge) Valid() bool {
+	switch e {
+	case AI:
+		return true
+	case GATE:
+		return true
+	case PERSON:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EnforceMode.
 const (
 	Log EnforceMode = "log"
@@ -736,6 +757,123 @@ func (e FindingSource) Valid() bool {
 	case FindingSourceProposed:
 		return true
 	case FindingSourceRelation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowState.
+const (
+	FlowStateLive     FlowState = "live"
+	FlowStateProposed FlowState = "proposed"
+)
+
+// Valid indicates whether the value is a known member of the FlowState enum.
+func (e FlowState) Valid() bool {
+	switch e {
+	case FlowStateLive:
+		return true
+	case FlowStateProposed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowCostSource.
+const (
+	FlowCostSourceEstimate FlowCostSource = "estimate"
+	FlowCostSourceGate     FlowCostSource = "gate"
+	FlowCostSourceJobRun   FlowCostSource = "job_run"
+)
+
+// Valid indicates whether the value is a known member of the FlowCostSource enum.
+func (e FlowCostSource) Valid() bool {
+	switch e {
+	case FlowCostSourceEstimate:
+		return true
+	case FlowCostSourceGate:
+		return true
+	case FlowCostSourceJobRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowRunSource.
+const (
+	FlowRunSourceExecution   FlowRunSource = "execution"
+	FlowRunSourceJobRun      FlowRunSource = "job_run"
+	FlowRunSourceRunRecord   FlowRunSource = "run_record"
+	FlowRunSourceVersionItem FlowRunSource = "version_item"
+)
+
+// Valid indicates whether the value is a known member of the FlowRunSource enum.
+func (e FlowRunSource) Valid() bool {
+	switch e {
+	case FlowRunSourceExecution:
+		return true
+	case FlowRunSourceJobRun:
+		return true
+	case FlowRunSourceRunRecord:
+		return true
+	case FlowRunSourceVersionItem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowStepState.
+const (
+	FlowStepStateDone          FlowStepState = "done"
+	FlowStepStateFailed        FlowStepState = "failed"
+	FlowStepStateNotStarted    FlowStepState = "not_started"
+	FlowStepStateRunning       FlowStepState = "running"
+	FlowStepStateSkipped       FlowStepState = "skipped"
+	FlowStepStateWaitingForYou FlowStepState = "waiting_for_you"
+)
+
+// Valid indicates whether the value is a known member of the FlowStepState enum.
+func (e FlowStepState) Valid() bool {
+	switch e {
+	case FlowStepStateDone:
+		return true
+	case FlowStepStateFailed:
+		return true
+	case FlowStepStateNotStarted:
+		return true
+	case FlowStepStateRunning:
+		return true
+	case FlowStepStateSkipped:
+		return true
+	case FlowStepStateWaitingForYou:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowTypicalSource.
+const (
+	FlowTypicalSourceExecution   FlowTypicalSource = "execution"
+	FlowTypicalSourceJobRun      FlowTypicalSource = "job_run"
+	FlowTypicalSourceRunRecord   FlowTypicalSource = "run_record"
+	FlowTypicalSourceVersionItem FlowTypicalSource = "version_item"
+)
+
+// Valid indicates whether the value is a known member of the FlowTypicalSource enum.
+func (e FlowTypicalSource) Valid() bool {
+	switch e {
+	case FlowTypicalSourceExecution:
+		return true
+	case FlowTypicalSourceJobRun:
+		return true
+	case FlowTypicalSourceRunRecord:
+		return true
+	case FlowTypicalSourceVersionItem:
 		return true
 	default:
 		return false
@@ -2906,6 +3044,43 @@ type DayCount struct {
 	Day string `json:"day"`
 }
 
+// DiagramArrow defines model for DiagramArrow.
+type DiagramArrow struct {
+	From  string  `json:"from"`
+	Label *string `json:"label,omitempty"`
+	To    string  `json:"to"`
+}
+
+// DiagramCard defines model for DiagramCard.
+type DiagramCard struct {
+	Badge    *DiagramCardBadge `json:"badge,omitempty"`
+	Dashed   bool              `json:"dashed"`
+	Engineer *DiagramEngineer  `json:"engineer,omitempty"`
+
+	// Icon a general resource icon name: users, document, chart, gear, search or chat
+	Icon  string  `json:"icon"`
+	Id    string  `json:"id"`
+	Line  string  `json:"line"`
+	Link  *string `json:"link,omitempty"`
+	Title string  `json:"title"`
+}
+
+// DiagramCardBadge defines model for DiagramCard.Badge.
+type DiagramCardBadge string
+
+// DiagramEngineer defines model for DiagramEngineer.
+type DiagramEngineer struct {
+	// Icon a service icon name
+	Icon  string   `json:"icon"`
+	Names []string `json:"names"`
+}
+
+// DiagramLane defines model for DiagramLane.
+type DiagramLane struct {
+	Cards []DiagramCard `json:"cards"`
+	Name  string        `json:"name"`
+}
+
 // Drift The newest weekly drift check of the champion model's inputs, absent until one has run
 type Drift struct {
 	Features []FeatureDrift `json:"features"`
@@ -3352,6 +3527,123 @@ type FixTime struct {
 	Closed      int      `json:"closed"`
 	MedianHours *float64 `json:"medianHours"`
 	P90Hours    *float64 `json:"p90Hours"`
+}
+
+// Flow defines model for Flow.
+type Flow struct {
+	Cost *FlowCost `json:"cost,omitempty"`
+
+	// Decision what a proposed flow waits for, such as Accept in Proposals
+	Decision *string `json:"decision,omitempty"`
+
+	// Drift a bound state is missing from the live definition
+	Drift bool `json:"drift"`
+
+	// FirstSeconds the expected time of a proposed flow's first run, an estimate
+	FirstSeconds *int64     `json:"firstSeconds,omitempty"`
+	Id           string     `json:"id"`
+	Kind         string     `json:"kind"`
+	LastRun      *FlowRun   `json:"lastRun,omitempty"`
+	Link         *string    `json:"link,omitempty"`
+	NextRun      *time.Time `json:"nextRun,omitempty"`
+	Note         *string    `json:"note,omitempty"`
+	Running      bool       `json:"running"`
+
+	// Slower the running run passed twice its typical time
+	Slower   bool          `json:"slower"`
+	State    FlowState     `json:"state"`
+	Steps    []FlowStep    `json:"steps"`
+	Title    string        `json:"title"`
+	Triggers []FlowTrigger `json:"triggers"`
+	Typical  *FlowTypical  `json:"typical,omitempty"`
+}
+
+// FlowState defines model for Flow.State.
+type FlowState string
+
+// FlowCost defines model for FlowCost.
+type FlowCost struct {
+	Estimate    bool           `json:"estimate"`
+	PerMonthUsd float64        `json:"perMonthUsd"`
+	PerRunUsd   float64        `json:"perRunUsd"`
+	Source      FlowCostSource `json:"source"`
+}
+
+// FlowCostSource defines model for FlowCost.Source.
+type FlowCostSource string
+
+// FlowRun defines model for FlowRun.
+type FlowRun struct {
+	At time.Time `json:"at"`
+
+	// Execution engineer view only: the Step Functions execution or Glue job run
+	Execution      *string       `json:"execution,omitempty"`
+	Result         string        `json:"result"`
+	RunId          string        `json:"runId"`
+	RunningSeconds *int64        `json:"runningSeconds,omitempty"`
+	Seconds        *int64        `json:"seconds,omitempty"`
+	Source         FlowRunSource `json:"source"`
+
+	// WaitedSeconds the wait for approval, apart from the run time
+	WaitedSeconds *int64 `json:"waitedSeconds,omitempty"`
+}
+
+// FlowRunSource defines model for FlowRun.Source.
+type FlowRunSource string
+
+// FlowStep defines model for FlowStep.
+type FlowStep struct {
+	Engineer       *FlowStepEngineer `json:"engineer,omitempty"`
+	LastSeconds    *int64            `json:"lastSeconds,omitempty"`
+	Link           *string           `json:"link,omitempty"`
+	Name           string            `json:"name"`
+	Needs          *string           `json:"needs,omitempty"`
+	Next           *string           `json:"next,omitempty"`
+	Reason         *string           `json:"reason,omitempty"`
+	State          FlowStepState     `json:"state"`
+	Text           *string           `json:"text,omitempty"`
+	TypicalSeconds *int64            `json:"typicalSeconds,omitempty"`
+}
+
+// FlowStepState defines model for FlowStep.State.
+type FlowStepState string
+
+// FlowStepEngineer defines model for FlowStepEngineer.
+type FlowStepEngineer struct {
+	Execution *string  `json:"execution,omitempty"`
+	Resource  string   `json:"resource"`
+	Service   string   `json:"service"`
+	States    []string `json:"states"`
+}
+
+// FlowTrigger defines model for FlowTrigger.
+type FlowTrigger struct {
+	Enabled bool `json:"enabled"`
+
+	// Resource engineer view only
+	Resource *string `json:"resource,omitempty"`
+	Words    string  `json:"words"`
+}
+
+// FlowTypical defines model for FlowTypical.
+type FlowTypical struct {
+	Runs    int               `json:"runs"`
+	Seconds int64             `json:"seconds"`
+	Source  FlowTypicalSource `json:"source"`
+}
+
+// FlowTypicalSource defines model for FlowTypical.Source.
+type FlowTypicalSource string
+
+// Flows defines model for Flows.
+type Flows struct {
+	// Engineer true when the response holds engineer fields: the caller has administer on the owning unit
+	Engineer bool   `json:"engineer"`
+	Flows    []Flow `json:"flows"`
+	Id       string `json:"id"`
+
+	// MoreProposed proposed flows beyond the 3 shown, in Proposals and Actions
+	MoreProposed int `json:"moreProposed"`
 }
 
 // GapRow defines model for GapRow.
@@ -5743,10 +6035,15 @@ type RunReceipts struct {
 
 // RunSummary defines model for RunSummary.
 type RunSummary struct {
-	Mode      string    `json:"mode"`
-	RunId     string    `json:"runId"`
-	StartedAt time.Time `json:"startedAt"`
-	Status    string    `json:"status"`
+	// CostUsd the sum of the run's step costs from the budget gate
+	CostUsd *float64 `json:"costUsd,omitempty"`
+
+	// DurationSeconds from the approval (or the start of a dry run) to the end
+	DurationSeconds *int64    `json:"durationSeconds,omitempty"`
+	Mode            string    `json:"mode"`
+	RunId           string    `json:"runId"`
+	StartedAt       time.Time `json:"startedAt"`
+	Status          string    `json:"status"`
 }
 
 // SampleGap defines model for SampleGap.
@@ -6273,6 +6570,15 @@ type TopValue struct {
 // TrainingStarted defines model for TrainingStarted.
 type TrainingStarted struct {
 	ExecutionId string `json:"executionId"`
+}
+
+// Understood defines model for Understood.
+type Understood struct {
+	Arrows   []DiagramArrow `json:"arrows"`
+	Engineer bool           `json:"engineer"`
+	Id       string         `json:"id"`
+	Lanes    []DiagramLane  `json:"lanes"`
+	Name     string         `json:"name"`
 }
 
 // Unit One node of the tree. A unit outside the caller's reach, above it, has inReach false and no numbers.
@@ -7451,6 +7757,11 @@ type ClientInterface interface {
 	// Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 	RemineFamilies(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
+	//
+	// Corresponds with GET /families/{id}/flows (the `GetFlows` operationId).
+	GetFlows(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetRowNounWithBody Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	//
 	// Takes any type of body and a specified content type.
@@ -7502,6 +7813,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
 	SetEmptyReading(ctx context.Context, id DatasetId, body SetEmptyReadingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetUnderstood Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
+	//
+	// Corresponds with GET /families/{id}/understood (the `GetUnderstood` operationId).
+	GetUnderstood(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHealth Check that the stage is up and the token works
 	//
@@ -9501,6 +9817,21 @@ func (c *Client) RemineFamilies(ctx context.Context, body RemineFamiliesJSONRequ
 	return c.Client.Do(req)
 }
 
+// GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
+//
+// Corresponds with GET /families/{id}/flows (the `GetFlows` operationId).
+func (c *Client) GetFlows(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFlowsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SetRowNounWithBody Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 //
 // Takes any type of body and a specified content type.
@@ -9623,6 +9954,21 @@ func (c *Client) SetEmptyReadingWithBody(ctx context.Context, id DatasetId, cont
 // Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
 func (c *Client) SetEmptyReading(ctx context.Context, id DatasetId, body SetEmptyReadingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetEmptyReadingRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetUnderstood Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
+//
+// Corresponds with GET /families/{id}/understood (the `GetUnderstood` operationId).
+func (c *Client) GetUnderstood(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetUnderstoodRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -13991,6 +14337,40 @@ func NewRemineFamiliesRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewGetFlowsRequest constructs an http.Request for the GetFlows method
+func NewGetFlowsRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/flows"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSetRowNounRequest calls the generic SetRowNoun builder with application/json body
 func NewSetRowNounRequest(server string, id DatasetId, body SetRowNounJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -14196,6 +14576,40 @@ func NewSetEmptyReadingRequestWithBody(server string, id DatasetId, contentType 
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetUnderstoodRequest constructs an http.Request for the GetUnderstood method
+func NewGetUnderstoodRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/understood"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -18221,6 +18635,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 	RemineFamiliesWithResponse(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*RemineFamiliesResponse, error)
 
+	// GetFlowsWithResponse Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/flows (the `GetFlows` operationId).
+	GetFlowsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFlowsResponse, error)
+
 	// SetRowNounWithBodyWithResponse Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -18276,6 +18697,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
 	SetEmptyReadingWithResponse(ctx context.Context, id DatasetId, body SetEmptyReadingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEmptyReadingResponse, error)
+
+	// GetUnderstoodWithResponse Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/understood (the `GetUnderstood` operationId).
+	GetUnderstoodWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetUnderstoodResponse, error)
 
 	// GetHealthWithResponse Check that the stage is up and the token works
 	//
@@ -22984,6 +23412,68 @@ func (r RemineFamiliesResponse) ContentType() string {
 	return ""
 }
 
+type GetFlowsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Flows
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFlowsResponse) GetJSON200() *Flows {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetFlowsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetFlowsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetFlowsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFlowsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFlowsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFlowsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFlowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetRowNounResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -23317,6 +23807,68 @@ func (r SetEmptyReadingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetEmptyReadingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetUnderstoodResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Understood
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetUnderstoodResponse) GetJSON200() *Understood {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetUnderstoodResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetUnderstoodResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetUnderstoodResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetUnderstoodResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetUnderstoodResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetUnderstoodResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetUnderstoodResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29446,6 +29998,19 @@ func (c *ClientWithResponses) RemineFamiliesWithResponse(ctx context.Context, bo
 	return ParseRemineFamiliesResponse(rsp)
 }
 
+// GetFlowsWithResponse Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/flows (the `GetFlows` operationId).
+func (c *ClientWithResponses) GetFlowsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFlowsResponse, error) {
+	rsp, err := c.GetFlows(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFlowsResponse(rsp)
+}
+
 // SetRowNounWithBodyWithResponse Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -29548,6 +30113,19 @@ func (c *ClientWithResponses) SetEmptyReadingWithResponse(ctx context.Context, i
 		return nil, err
 	}
 	return ParseSetEmptyReadingResponse(rsp)
+}
+
+// GetUnderstoodWithResponse Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/understood (the `GetUnderstood` operationId).
+func (c *ClientWithResponses) GetUnderstoodWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetUnderstoodResponse, error) {
+	rsp, err := c.GetUnderstood(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetUnderstoodResponse(rsp)
 }
 
 // GetHealthWithResponse Check that the stage is up and the token works
@@ -33995,6 +34573,53 @@ func ParseRemineFamiliesResponse(rsp *http.Response) (*RemineFamiliesResponse, e
 	return response, nil
 }
 
+// ParseGetFlowsResponse parses an HTTP response from a GetFlowsWithResponse call
+func ParseGetFlowsResponse(rsp *http.Response) (*GetFlowsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFlowsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Flows
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSetRowNounResponse parses an HTTP response from a SetRowNounWithResponse call
 func ParseSetRowNounResponse(rsp *http.Response) (*SetRowNounResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -34224,6 +34849,53 @@ func ParseSetEmptyReadingResponse(rsp *http.Response) (*SetEmptyReadingResponse,
 		var dest struct {
 			Readings []EmptyReading `json:"readings"`
 		}
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetUnderstoodResponse parses an HTTP response from a GetUnderstoodWithResponse call
+func ParseGetUnderstoodResponse(rsp *http.Response) (*GetUnderstoodResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetUnderstoodResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Understood
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

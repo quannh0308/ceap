@@ -3,6 +3,7 @@ package store
 import (
 	"context"
 	"errors"
+	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"testing"
 	"time"
 
@@ -198,5 +199,18 @@ func TestHasApprovedRunPagesUntilAMatch(t *testing.T) {
 	failing := &pagedDynamo{fakeDynamo: fakeDynamo{err: errors.New("boom")}}
 	if _, err := NewRuns(failing, "t").HasApprovedRun(context.Background(), "fraud-check"); err == nil {
 		t.Fatal("want an error")
+	}
+}
+
+func TestARunSumsItsGateCostsActualOverEstimate(t *testing.T) {
+	actual := 0.2
+	raw, err := attributevalue.MarshalMap(runItem{RunID: "r1", StartedAt: "2026-12-18T09:00:00Z",
+		Costs: map[string]costItem{"gaps": {Estimate: 0.5, Actual: &actual}, "send": {Estimate: 0.05}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := convertRunItem(raw)
+	if err != nil || !r.HasCost || r.CostUSD < 0.2499 || r.CostUSD > 0.2501 {
+		t.Fatalf("run %+v %v", r, err)
 	}
 }

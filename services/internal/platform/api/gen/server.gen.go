@@ -640,6 +640,27 @@ func (e DatasetStatus) Valid() bool {
 	}
 }
 
+// Defines values for DiagramCardBadge.
+const (
+	AI     DiagramCardBadge = "AI"
+	GATE   DiagramCardBadge = "GATE"
+	PERSON DiagramCardBadge = "PERSON"
+)
+
+// Valid indicates whether the value is a known member of the DiagramCardBadge enum.
+func (e DiagramCardBadge) Valid() bool {
+	switch e {
+	case AI:
+		return true
+	case GATE:
+		return true
+	case PERSON:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for EnforceMode.
 const (
 	Log EnforceMode = "log"
@@ -739,6 +760,123 @@ func (e FindingSource) Valid() bool {
 	case FindingSourceProposed:
 		return true
 	case FindingSourceRelation:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowState.
+const (
+	FlowStateLive     FlowState = "live"
+	FlowStateProposed FlowState = "proposed"
+)
+
+// Valid indicates whether the value is a known member of the FlowState enum.
+func (e FlowState) Valid() bool {
+	switch e {
+	case FlowStateLive:
+		return true
+	case FlowStateProposed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowCostSource.
+const (
+	FlowCostSourceEstimate FlowCostSource = "estimate"
+	FlowCostSourceGate     FlowCostSource = "gate"
+	FlowCostSourceJobRun   FlowCostSource = "job_run"
+)
+
+// Valid indicates whether the value is a known member of the FlowCostSource enum.
+func (e FlowCostSource) Valid() bool {
+	switch e {
+	case FlowCostSourceEstimate:
+		return true
+	case FlowCostSourceGate:
+		return true
+	case FlowCostSourceJobRun:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowRunSource.
+const (
+	FlowRunSourceExecution   FlowRunSource = "execution"
+	FlowRunSourceJobRun      FlowRunSource = "job_run"
+	FlowRunSourceRunRecord   FlowRunSource = "run_record"
+	FlowRunSourceVersionItem FlowRunSource = "version_item"
+)
+
+// Valid indicates whether the value is a known member of the FlowRunSource enum.
+func (e FlowRunSource) Valid() bool {
+	switch e {
+	case FlowRunSourceExecution:
+		return true
+	case FlowRunSourceJobRun:
+		return true
+	case FlowRunSourceRunRecord:
+		return true
+	case FlowRunSourceVersionItem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowStepState.
+const (
+	FlowStepStateDone          FlowStepState = "done"
+	FlowStepStateFailed        FlowStepState = "failed"
+	FlowStepStateNotStarted    FlowStepState = "not_started"
+	FlowStepStateRunning       FlowStepState = "running"
+	FlowStepStateSkipped       FlowStepState = "skipped"
+	FlowStepStateWaitingForYou FlowStepState = "waiting_for_you"
+)
+
+// Valid indicates whether the value is a known member of the FlowStepState enum.
+func (e FlowStepState) Valid() bool {
+	switch e {
+	case FlowStepStateDone:
+		return true
+	case FlowStepStateFailed:
+		return true
+	case FlowStepStateNotStarted:
+		return true
+	case FlowStepStateRunning:
+		return true
+	case FlowStepStateSkipped:
+		return true
+	case FlowStepStateWaitingForYou:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowTypicalSource.
+const (
+	FlowTypicalSourceExecution   FlowTypicalSource = "execution"
+	FlowTypicalSourceJobRun      FlowTypicalSource = "job_run"
+	FlowTypicalSourceRunRecord   FlowTypicalSource = "run_record"
+	FlowTypicalSourceVersionItem FlowTypicalSource = "version_item"
+)
+
+// Valid indicates whether the value is a known member of the FlowTypicalSource enum.
+func (e FlowTypicalSource) Valid() bool {
+	switch e {
+	case FlowTypicalSourceExecution:
+		return true
+	case FlowTypicalSourceJobRun:
+		return true
+	case FlowTypicalSourceRunRecord:
+		return true
+	case FlowTypicalSourceVersionItem:
 		return true
 	default:
 		return false
@@ -2909,6 +3047,43 @@ type DayCount struct {
 	Day string `json:"day"`
 }
 
+// DiagramArrow defines model for DiagramArrow.
+type DiagramArrow struct {
+	From  string  `json:"from"`
+	Label *string `json:"label,omitempty"`
+	To    string  `json:"to"`
+}
+
+// DiagramCard defines model for DiagramCard.
+type DiagramCard struct {
+	Badge    *DiagramCardBadge `json:"badge,omitempty"`
+	Dashed   bool              `json:"dashed"`
+	Engineer *DiagramEngineer  `json:"engineer,omitempty"`
+
+	// Icon a general resource icon name: users, document, chart, gear, search or chat
+	Icon  string  `json:"icon"`
+	Id    string  `json:"id"`
+	Line  string  `json:"line"`
+	Link  *string `json:"link,omitempty"`
+	Title string  `json:"title"`
+}
+
+// DiagramCardBadge defines model for DiagramCard.Badge.
+type DiagramCardBadge string
+
+// DiagramEngineer defines model for DiagramEngineer.
+type DiagramEngineer struct {
+	// Icon a service icon name
+	Icon  string   `json:"icon"`
+	Names []string `json:"names"`
+}
+
+// DiagramLane defines model for DiagramLane.
+type DiagramLane struct {
+	Cards []DiagramCard `json:"cards"`
+	Name  string        `json:"name"`
+}
+
 // Drift The newest weekly drift check of the champion model's inputs, absent until one has run
 type Drift struct {
 	Features []FeatureDrift `json:"features"`
@@ -3355,6 +3530,123 @@ type FixTime struct {
 	Closed      int      `json:"closed"`
 	MedianHours *float64 `json:"medianHours"`
 	P90Hours    *float64 `json:"p90Hours"`
+}
+
+// Flow defines model for Flow.
+type Flow struct {
+	Cost *FlowCost `json:"cost,omitempty"`
+
+	// Decision what a proposed flow waits for, such as Accept in Proposals
+	Decision *string `json:"decision,omitempty"`
+
+	// Drift a bound state is missing from the live definition
+	Drift bool `json:"drift"`
+
+	// FirstSeconds the expected time of a proposed flow's first run, an estimate
+	FirstSeconds *int64     `json:"firstSeconds,omitempty"`
+	Id           string     `json:"id"`
+	Kind         string     `json:"kind"`
+	LastRun      *FlowRun   `json:"lastRun,omitempty"`
+	Link         *string    `json:"link,omitempty"`
+	NextRun      *time.Time `json:"nextRun,omitempty"`
+	Note         *string    `json:"note,omitempty"`
+	Running      bool       `json:"running"`
+
+	// Slower the running run passed twice its typical time
+	Slower   bool          `json:"slower"`
+	State    FlowState     `json:"state"`
+	Steps    []FlowStep    `json:"steps"`
+	Title    string        `json:"title"`
+	Triggers []FlowTrigger `json:"triggers"`
+	Typical  *FlowTypical  `json:"typical,omitempty"`
+}
+
+// FlowState defines model for Flow.State.
+type FlowState string
+
+// FlowCost defines model for FlowCost.
+type FlowCost struct {
+	Estimate    bool           `json:"estimate"`
+	PerMonthUsd float64        `json:"perMonthUsd"`
+	PerRunUsd   float64        `json:"perRunUsd"`
+	Source      FlowCostSource `json:"source"`
+}
+
+// FlowCostSource defines model for FlowCost.Source.
+type FlowCostSource string
+
+// FlowRun defines model for FlowRun.
+type FlowRun struct {
+	At time.Time `json:"at"`
+
+	// Execution engineer view only: the Step Functions execution or Glue job run
+	Execution      *string       `json:"execution,omitempty"`
+	Result         string        `json:"result"`
+	RunId          string        `json:"runId"`
+	RunningSeconds *int64        `json:"runningSeconds,omitempty"`
+	Seconds        *int64        `json:"seconds,omitempty"`
+	Source         FlowRunSource `json:"source"`
+
+	// WaitedSeconds the wait for approval, apart from the run time
+	WaitedSeconds *int64 `json:"waitedSeconds,omitempty"`
+}
+
+// FlowRunSource defines model for FlowRun.Source.
+type FlowRunSource string
+
+// FlowStep defines model for FlowStep.
+type FlowStep struct {
+	Engineer       *FlowStepEngineer `json:"engineer,omitempty"`
+	LastSeconds    *int64            `json:"lastSeconds,omitempty"`
+	Link           *string           `json:"link,omitempty"`
+	Name           string            `json:"name"`
+	Needs          *string           `json:"needs,omitempty"`
+	Next           *string           `json:"next,omitempty"`
+	Reason         *string           `json:"reason,omitempty"`
+	State          FlowStepState     `json:"state"`
+	Text           *string           `json:"text,omitempty"`
+	TypicalSeconds *int64            `json:"typicalSeconds,omitempty"`
+}
+
+// FlowStepState defines model for FlowStep.State.
+type FlowStepState string
+
+// FlowStepEngineer defines model for FlowStepEngineer.
+type FlowStepEngineer struct {
+	Execution *string  `json:"execution,omitempty"`
+	Resource  string   `json:"resource"`
+	Service   string   `json:"service"`
+	States    []string `json:"states"`
+}
+
+// FlowTrigger defines model for FlowTrigger.
+type FlowTrigger struct {
+	Enabled bool `json:"enabled"`
+
+	// Resource engineer view only
+	Resource *string `json:"resource,omitempty"`
+	Words    string  `json:"words"`
+}
+
+// FlowTypical defines model for FlowTypical.
+type FlowTypical struct {
+	Runs    int               `json:"runs"`
+	Seconds int64             `json:"seconds"`
+	Source  FlowTypicalSource `json:"source"`
+}
+
+// FlowTypicalSource defines model for FlowTypical.Source.
+type FlowTypicalSource string
+
+// Flows defines model for Flows.
+type Flows struct {
+	// Engineer true when the response holds engineer fields: the caller has administer on the owning unit
+	Engineer bool   `json:"engineer"`
+	Flows    []Flow `json:"flows"`
+	Id       string `json:"id"`
+
+	// MoreProposed proposed flows beyond the 3 shown, in Proposals and Actions
+	MoreProposed int `json:"moreProposed"`
 }
 
 // GapRow defines model for GapRow.
@@ -5746,10 +6038,15 @@ type RunReceipts struct {
 
 // RunSummary defines model for RunSummary.
 type RunSummary struct {
-	Mode      string    `json:"mode"`
-	RunId     string    `json:"runId"`
-	StartedAt time.Time `json:"startedAt"`
-	Status    string    `json:"status"`
+	// CostUsd the sum of the run's step costs from the budget gate
+	CostUsd *float64 `json:"costUsd,omitempty"`
+
+	// DurationSeconds from the approval (or the start of a dry run) to the end
+	DurationSeconds *int64    `json:"durationSeconds,omitempty"`
+	Mode            string    `json:"mode"`
+	RunId           string    `json:"runId"`
+	StartedAt       time.Time `json:"startedAt"`
+	Status          string    `json:"status"`
 }
 
 // SampleGap defines model for SampleGap.
@@ -6276,6 +6573,15 @@ type TopValue struct {
 // TrainingStarted defines model for TrainingStarted.
 type TrainingStarted struct {
 	ExecutionId string `json:"executionId"`
+}
+
+// Understood defines model for Understood.
+type Understood struct {
+	Arrows   []DiagramArrow `json:"arrows"`
+	Engineer bool           `json:"engineer"`
+	Id       string         `json:"id"`
+	Lanes    []DiagramLane  `json:"lanes"`
+	Name     string         `json:"name"`
 }
 
 // Unit One node of the tree. A unit outside the caller's reach, above it, has inReach false and no numbers.
@@ -7053,6 +7359,9 @@ type ServerInterface interface {
 	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	// (POST /families/remine)
 	RemineFamilies(w http.ResponseWriter, r *http.Request)
+	// GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
+	// (GET /families/{id}/flows)
+	GetFlows(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// SetRowNoun Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	// (PUT /families/{id}/nouns)
 	SetRowNoun(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -7068,6 +7377,9 @@ type ServerInterface interface {
 	// SetEmptyReading Confirm or reject that an empty column means "none" rather than a gap
 	// (PUT /families/{id}/readings)
 	SetEmptyReading(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetUnderstood Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
+	// (GET /families/{id}/understood)
+	GetUnderstood(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -9098,6 +9410,32 @@ func (siw *ServerInterfaceWrapper) RemineFamilies(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetFlows operation middleware
+func (siw *ServerInterfaceWrapper) GetFlows(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFlows(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetRowNoun operation middleware
 func (siw *ServerInterfaceWrapper) SetRowNoun(w http.ResponseWriter, r *http.Request) {
 
@@ -9219,6 +9557,32 @@ func (siw *ServerInterfaceWrapper) SetEmptyReading(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetEmptyReading(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetUnderstood operation middleware
+func (siw *ServerInterfaceWrapper) GetUnderstood(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetUnderstood(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11589,6 +11953,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/remine", wrapper.RemineFamilies)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/nouns", wrapper.SetRowNoun)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/readings", wrapper.SetEmptyReading)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/flows", wrapper.GetFlows)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/understood", wrapper.GetUnderstood)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/pipeline", wrapper.GetPipeline)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pins/{id}/rerun", wrapper.RerunPin)
@@ -16055,6 +16421,70 @@ func (response RemineFamilies403JSONResponse) VisitRemineFamiliesResponse(w http
 	return err
 }
 
+type GetFlowsRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetFlowsResponseObject interface {
+	VisitGetFlowsResponse(w http.ResponseWriter) error
+}
+
+type GetFlows200JSONResponse Flows
+
+func (response GetFlows200JSONResponse) VisitGetFlowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFlows400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetFlows400JSONResponse) VisitGetFlowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFlows401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetFlows401JSONResponse) VisitGetFlowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFlows404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetFlows404JSONResponse) VisitGetFlowsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetRowNounRequestObject struct {
 	Id   DatasetId `json:"id"`
 	Body *SetRowNounJSONRequestBody
@@ -16413,6 +16843,70 @@ func (response SetEmptyReading401JSONResponse) VisitSetEmptyReadingResponse(w ht
 type SetEmptyReading404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response SetEmptyReading404JSONResponse) VisitSetEmptyReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnderstoodRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetUnderstoodResponseObject interface {
+	VisitGetUnderstoodResponse(w http.ResponseWriter) error
+}
+
+type GetUnderstood200JSONResponse Understood
+
+func (response GetUnderstood200JSONResponse) VisitGetUnderstoodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnderstood400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetUnderstood400JSONResponse) VisitGetUnderstoodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnderstood401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetUnderstood401JSONResponse) VisitGetUnderstoodResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetUnderstood404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetUnderstood404JSONResponse) VisitGetUnderstoodResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -22018,6 +22512,9 @@ type StrictServerInterface interface {
 	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	// (POST /families/remine)
 	RemineFamilies(ctx context.Context, request RemineFamiliesRequestObject) (RemineFamiliesResponseObject, error)
+	// GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
+	// (GET /families/{id}/flows)
+	GetFlows(ctx context.Context, request GetFlowsRequestObject) (GetFlowsResponseObject, error)
 	// SetRowNoun Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	// (PUT /families/{id}/nouns)
 	SetRowNoun(ctx context.Context, request SetRowNounRequestObject) (SetRowNounResponseObject, error)
@@ -22033,6 +22530,9 @@ type StrictServerInterface interface {
 	// SetEmptyReading Confirm or reject that an empty column means "none" rather than a gap
 	// (PUT /families/{id}/readings)
 	SetEmptyReading(ctx context.Context, request SetEmptyReadingRequestObject) (SetEmptyReadingResponseObject, error)
+	// GetUnderstood Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
+	// (GET /families/{id}/understood)
+	GetUnderstood(ctx context.Context, request GetUnderstoodRequestObject) (GetUnderstoodResponseObject, error)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -24070,6 +24570,32 @@ func (sh *strictHandler) RemineFamilies(w http.ResponseWriter, r *http.Request) 
 	}
 }
 
+// GetFlows operation middleware
+func (sh *strictHandler) GetFlows(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetFlowsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFlows(ctx, request.(GetFlowsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFlows")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFlowsResponseObject); ok {
+		if err := validResponse.VisitGetFlowsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SetRowNoun operation middleware
 func (sh *strictHandler) SetRowNoun(w http.ResponseWriter, r *http.Request, id DatasetId) {
 	var request SetRowNounRequestObject
@@ -24214,6 +24740,32 @@ func (sh *strictHandler) SetEmptyReading(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetEmptyReadingResponseObject); ok {
 		if err := validResponse.VisitSetEmptyReadingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetUnderstood operation middleware
+func (sh *strictHandler) GetUnderstood(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetUnderstoodRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetUnderstood(ctx, request.(GetUnderstoodRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetUnderstood")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetUnderstoodResponseObject); ok {
+		if err := validResponse.VisitGetUnderstoodResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

@@ -1029,6 +1029,48 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /families/{id}/flows:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getFlows
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
+      responses:
+        "200":
+          description: The live flows, newest activity first, then at most 3 proposed flows
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Flows"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+  /families/{id}/understood:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getUnderstood
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
+      responses:
+        "200":
+          description: Four lanes of cards and the arrows between them
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Understood"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /families/{id}/pipeline:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -4218,6 +4260,14 @@ components:
         startedAt:
           type: string
           format: date-time
+        costUsd:
+          type: number
+          format: double
+          description: the sum of the run's step costs from the budget gate
+        durationSeconds:
+          type: integer
+          format: int64
+          description: from the approval (or the start of a dry run) to the end
     AlarmList:
       type: object
       required: [items]
@@ -8402,6 +8452,143 @@ components:
         fromLabel:
           type: boolean
           description: The feature is a column the outcome's own condition is defined from, so it does not explain the outcome
+    Flows:
+      type: object
+      required: [id, flows, moreProposed, engineer]
+      properties:
+        id: { type: string }
+        moreProposed: { type: integer, description: "proposed flows beyond the 3 shown, in Proposals and Actions" }
+        engineer: { type: boolean, description: "true when the response holds engineer fields: the caller has administer on the owning unit" }
+        flows:
+          type: array
+          items: { $ref: "#/components/schemas/Flow" }
+    Flow:
+      type: object
+      required: [id, kind, state, title, triggers, steps, drift, running, slower]
+      properties:
+        id: { type: string }
+        kind: { type: string }
+        state: { type: string, enum: [live, proposed] }
+        title: { type: string }
+        triggers:
+          type: array
+          items: { $ref: "#/components/schemas/FlowTrigger" }
+        lastRun: { $ref: "#/components/schemas/FlowRun" }
+        typical: { $ref: "#/components/schemas/FlowTypical" }
+        nextRun: { type: string, format: date-time }
+        cost: { $ref: "#/components/schemas/FlowCost" }
+        drift: { type: boolean, description: "a bound state is missing from the live definition" }
+        note: { type: string }
+        decision: { type: string, description: "what a proposed flow waits for, such as Accept in Proposals" }
+        link: { type: string }
+        running: { type: boolean }
+        slower: { type: boolean, description: "the running run passed twice its typical time" }
+        firstSeconds: { type: integer, format: int64, description: "the expected time of a proposed flow's first run, an estimate" }
+        steps:
+          type: array
+          items: { $ref: "#/components/schemas/FlowStep" }
+    FlowTrigger:
+      type: object
+      required: [words, enabled]
+      properties:
+        words: { type: string }
+        enabled: { type: boolean }
+        resource: { type: string, description: "engineer view only" }
+    FlowRun:
+      type: object
+      required: [runId, at, result, source]
+      properties:
+        runId: { type: string }
+        at: { type: string, format: date-time }
+        result: { type: string }
+        seconds: { type: integer, format: int64 }
+        waitedSeconds: { type: integer, format: int64, description: "the wait for approval, apart from the run time" }
+        runningSeconds: { type: integer, format: int64 }
+        source: { type: string, enum: [execution, job_run, run_record, version_item] }
+        execution: { type: string, description: "engineer view only: the Step Functions execution or Glue job run" }
+    FlowTypical:
+      type: object
+      required: [seconds, runs, source]
+      properties:
+        seconds: { type: integer, format: int64 }
+        runs: { type: integer }
+        source: { type: string, enum: [execution, job_run, run_record, version_item] }
+    FlowCost:
+      type: object
+      required: [perRunUsd, perMonthUsd, source, estimate]
+      properties:
+        perRunUsd: { type: number, format: double }
+        perMonthUsd: { type: number, format: double }
+        source: { type: string, enum: [gate, job_run, estimate] }
+        estimate: { type: boolean }
+    FlowStep:
+      type: object
+      required: [name, state]
+      properties:
+        name: { type: string }
+        state: { type: string, enum: [done, running, failed, waiting_for_you, not_started, skipped] }
+        needs: { type: string }
+        link: { type: string }
+        reason: { type: string }
+        next: { type: string }
+        text: { type: string }
+        typicalSeconds: { type: integer, format: int64 }
+        lastSeconds: { type: integer, format: int64 }
+        engineer: { $ref: "#/components/schemas/FlowStepEngineer" }
+    FlowStepEngineer:
+      type: object
+      required: [service, resource, states]
+      properties:
+        service: { type: string }
+        resource: { type: string }
+        states: { type: array, items: { type: string } }
+        execution: { type: string }
+    Understood:
+      type: object
+      required: [id, name, lanes, arrows, engineer]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        engineer: { type: boolean }
+        lanes:
+          type: array
+          items: { $ref: "#/components/schemas/DiagramLane" }
+        arrows:
+          type: array
+          items: { $ref: "#/components/schemas/DiagramArrow" }
+    DiagramLane:
+      type: object
+      required: [name, cards]
+      properties:
+        name: { type: string }
+        cards:
+          type: array
+          items: { $ref: "#/components/schemas/DiagramCard" }
+    DiagramCard:
+      type: object
+      required: [id, icon, title, line, dashed]
+      properties:
+        id: { type: string }
+        icon: { type: string, description: "a general resource icon name: users, document, chart, gear, search or chat" }
+        title: { type: string, maxLength: 32 }
+        line: { type: string, maxLength: 64 }
+        badge: { type: string, enum: [AI, PERSON, GATE] }
+        dashed: { type: boolean }
+        link: { type: string }
+        engineer: { $ref: "#/components/schemas/DiagramEngineer" }
+    DiagramEngineer:
+      type: object
+      required: [icon, names]
+      properties:
+        icon: { type: string, description: "a service icon name" }
+        names: { type: array, items: { type: string } }
+    DiagramArrow:
+      type: object
+      required: [from, to]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        label: { type: string }
     Pipeline:
       type: object
       required: [id, name, span, coldStart, production]

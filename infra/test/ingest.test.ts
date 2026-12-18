@@ -127,6 +127,8 @@ test('the workflow keeps the flow start and the sizing estimate on the version i
   const ingesting = definition.States.MarkIngesting.Arguments as Update;
   expect(ingesting.UpdateExpression).toContain('flowStartedAt = if_not_exists(flowStartedAt, :fs)');
   expect(ingesting.ExpressionAttributeValues[':fs'].S).toContain('$states.context.Execution.StartTime');
+  expect(ingesting.UpdateExpression).toContain('ingestExecution = :ex');
+  expect(ingesting.ExpressionAttributeValues[':ex'].S).toContain('$states.context.Execution.Id');
   const sizing = definition.States.RecordSizing.Arguments as Update;
   expect(sizing.UpdateExpression).toBe('SET expected = :e');
   expect(Object.keys(sizing.ExpressionAttributeValues[':e'].M ?? {}).sort()).toEqual(

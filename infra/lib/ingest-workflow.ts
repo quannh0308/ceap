@@ -30,6 +30,7 @@ const READY_COUNTS = {
 };
 const NOW = '{% $states.context.State.EnteredTime %}';
 export const FLOW_START = '{% $states.context.Execution.StartTime %}';
+export const INGEST_EXECUTION = '{% $states.context.Execution.Id %}';
 const EXPECTED = {
   rows: { N: '{% $string($size.rows) %}' },
   ingestMinutes: { N: '{% $string($exists($size.ingest.hours) ? $round($size.ingest.hours * 60, 1) : 0) %}' },
@@ -360,7 +361,8 @@ export class IngestWorkflow extends Construct {
     let update = 'SET #s = :s, updatedAt = :t';
     if (flowStart) {
       values[':fs'] = { S: FLOW_START };
-      update += ', flowStartedAt = if_not_exists(flowStartedAt, :fs)';
+      values[':ex'] = { S: INGEST_EXECUTION };
+      update += ', flowStartedAt = if_not_exists(flowStartedAt, :fs), ingestExecution = :ex';
     }
     for (const [name, value] of Object.entries(extra)) {
       values[`:${name}`] = typeof value === 'string' ? { S: value } : value;

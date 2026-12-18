@@ -11,6 +11,7 @@ import (
 	"net"
 	"net/http"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-lambda-go/lambda"
@@ -52,6 +53,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/app"
 	"github.com/quannh0308/ceap/services/internal/platform/app/install"
 	"github.com/quannh0308/ceap/services/internal/platform/appkit/ragenrich"
+	"github.com/quannh0308/ceap/services/internal/platform/awsflows"
 	"github.com/quannh0308/ceap/services/internal/platform/bus"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
@@ -199,9 +201,16 @@ func main() {
 		Worder: buildWorder(awsCfg, cfg), Roles: buildRoleTagger(awsCfg, cfg, store.NewGroups(db, cfg.TableName)), Groups: store.NewGroups(db, cfg.TableName), PackChoices: store.NewPacks(db, cfg.TableName),
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Sender: buildNeedSender(awsCfg, cfg, db), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
 		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Shadow: obs.ShadowRefusals{Client: cloudwatch.NewFromConfig(awsCfg), Stage: cfg.Stage}, Schedules: buildProgramSchedules(awsCfg, cfg), Home: buildHomeDeps(jobs, sfn.NewFromConfig(awsCfg), cfg, store.NewBlobs(db, cfg.TableName), orgs),
-		Pins: store.NewPins(db, cfg.TableName), PinObjects: pinObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket}, Docs: store.NewDocs(db, cfg.TableName), Health: api.HealthDeps{Store: store.NewHealth(db, cfg.TableName), Remedy: store.NewRemedy(db, cfg.TableName), MonitorJob: cfg.MonitorJob},
+		Flows: buildFlowReads(awsCfg, cfg), Pins: store.NewPins(db, cfg.TableName), PinObjects: pinObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket}, Docs: store.NewDocs(db, cfg.TableName), Health: api.HealthDeps{Store: store.NewHealth(db, cfg.TableName), Remedy: store.NewRemedy(db, cfg.TableName), MonitorJob: cfg.MonitorJob},
 		Trail: store.NewAudit(db, cfg.TableName, cfg.Stage), MemoWords: guardBedrock(awsCfg, "memo"), QuestionWords: guardBedrock(awsCfg, "questions"), AuditArchive: buildArchive(awsCfg, cfg), Org: orgManager, Limits: limits, Glue: jobs, Imports: buildImportDeps(awsCfg, readImportEnv(os.Getenv), store.NewSources(db, cfg.TableName), datasets, orgs, logrun.Store{Client: db, Table: cfg.TableName}), Names: &ask.UserPool{Client: cognitoidentityprovider.NewFromConfig(awsCfg), PoolID: cfg.UserPoolID}}
 	startLambda(awsCfg, cfg, deps, orgs)
+}
+
+// buildFlowReads reads the stage's schedules, rules, machines and job runs for the drawn flows, read-only.
+func buildFlowReads(awsCfg aws.Config, cfg config.Config) *awsflows.FlowReads {
+	prefix, _, _ := strings.Cut(cfg.RunMachine, "stateMachine:")
+	return &awsflows.FlowReads{SFN: sfn.NewFromConfig(awsCfg), Scheduler: scheduler.NewFromConfig(awsCfg), Rules: eventbridge.NewFromConfig(awsCfg),
+		Glue: glue.NewFromConfig(awsCfg), StatesPrefix: prefix, Bus: cfg.BusName}
 }
 
 func buildLimits(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, orgs *store.Orgs) (*org.Manager, *org.Limiter, *limitedGlue) {

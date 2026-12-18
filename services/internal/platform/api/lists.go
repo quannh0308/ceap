@@ -133,7 +133,24 @@ func (s *Server) ListProgramRuns(ctx context.Context, req gen.ListProgramRunsReq
 	items := make([]gen.RunSummary, 0, len(runs))
 	for i := range runs {
 		r := &runs[i]
-		items = append(items, gen.RunSummary{RunId: r.RunID, Mode: r.Mode, Status: r.Status, StartedAt: r.StartedAt})
+		items = append(items, summariseRun(r))
 	}
 	return gen.ListProgramRuns200JSONResponse{Items: items}, nil
+}
+
+// summariseRun adds the run's gate cost and its duration, from the approval (or the start of a dry run) to the end.
+func summariseRun(r *store.Run) gen.RunSummary {
+	out := gen.RunSummary{RunId: r.RunID, Mode: r.Mode, Status: r.Status, StartedAt: r.StartedAt}
+	if r.HasCost {
+		out.CostUsd = &r.CostUSD
+	}
+	if !r.FinishedAt.IsZero() {
+		from := r.StartedAt
+		if !r.ApprovedAt.IsZero() {
+			from = r.ApprovedAt
+		}
+		d := int64(r.FinishedAt.Sub(from).Seconds())
+		out.DurationSeconds = &d
+	}
+	return out
 }

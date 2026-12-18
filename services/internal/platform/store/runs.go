@@ -34,6 +34,9 @@ type Run struct {
 	StartedAt, FinishedAt, ApprovedAt                               time.Time
 	Preview                                                         *chooser.Preview
 	Reads                                                           []DatasetRead
+	// CostUSD sums the run's step costs from the budget gate: the actual cost, else the estimate held.
+	CostUSD float64
+	HasCost bool
 }
 
 type DatasetRead struct {
@@ -57,27 +60,28 @@ type RunsAPI interface {
 }
 
 type runItem struct {
-	PK             string           `dynamodbav:"pk"`
-	SK             string           `dynamodbav:"sk"`
-	GSI1PK         string           `dynamodbav:"gsi1pk"`
-	GSI1SK         string           `dynamodbav:"gsi1sk"`
-	RunID          string           `dynamodbav:"runId"`
-	ProgramID      string           `dynamodbav:"programId"`
-	ProgramVersion int              `dynamodbav:"programVersion"`
-	DatasetVersion int              `dynamodbav:"datasetVersion"`
-	DatasetRows    int              `dynamodbav:"datasetRows"`
-	Mode           string           `dynamodbav:"mode"`
-	Status         string           `dynamodbav:"status"`
-	RunDay         string           `dynamodbav:"runDay"`
-	StartedAt      string           `dynamodbav:"startedAt"`
-	FinishedAt     string           `dynamodbav:"finishedAt,omitempty"`
-	ErrorCode      string           `dynamodbav:"errorCode,omitempty"`
-	ErrorMessage   string           `dynamodbav:"errorMessage,omitempty"`
-	ApprovedBy     string           `dynamodbav:"approvedBy,omitempty"`
-	ApprovedAt     string           `dynamodbav:"approvedAt,omitempty"`
-	ApprovedVia    string           `dynamodbav:"approvedVia,omitempty"`
-	Preview        *chooser.Preview `dynamodbav:"preview,omitempty"`
-	Reads          []DatasetRead    `dynamodbav:"reads,omitempty"`
+	PK             string              `dynamodbav:"pk"`
+	SK             string              `dynamodbav:"sk"`
+	GSI1PK         string              `dynamodbav:"gsi1pk"`
+	GSI1SK         string              `dynamodbav:"gsi1sk"`
+	RunID          string              `dynamodbav:"runId"`
+	ProgramID      string              `dynamodbav:"programId"`
+	ProgramVersion int                 `dynamodbav:"programVersion"`
+	DatasetVersion int                 `dynamodbav:"datasetVersion"`
+	DatasetRows    int                 `dynamodbav:"datasetRows"`
+	Mode           string              `dynamodbav:"mode"`
+	Status         string              `dynamodbav:"status"`
+	RunDay         string              `dynamodbav:"runDay"`
+	StartedAt      string              `dynamodbav:"startedAt"`
+	FinishedAt     string              `dynamodbav:"finishedAt,omitempty"`
+	ErrorCode      string              `dynamodbav:"errorCode,omitempty"`
+	ErrorMessage   string              `dynamodbav:"errorMessage,omitempty"`
+	ApprovedBy     string              `dynamodbav:"approvedBy,omitempty"`
+	ApprovedAt     string              `dynamodbav:"approvedAt,omitempty"`
+	ApprovedVia    string              `dynamodbav:"approvedVia,omitempty"`
+	Preview        *chooser.Preview    `dynamodbav:"preview,omitempty"`
+	Reads          []DatasetRead       `dynamodbav:"reads,omitempty"`
+	Costs          map[string]costItem `dynamodbav:"costs,omitempty"`
 }
 
 type Runs struct {
@@ -189,6 +193,13 @@ func convertRunItem(raw map[string]types.AttributeValue) (Run, error) {
 		ErrorCode: item.ErrorCode, ErrorMessage: item.ErrorMessage, ProgramVersion: item.ProgramVersion,
 		DatasetVersion: item.DatasetVersion, DatasetRows: item.DatasetRows, StartedAt: started, Preview: item.Preview,
 		ApprovedBy: item.ApprovedBy, ApprovedVia: item.ApprovedVia, Reads: item.Reads,
+	}
+	for _, c := range item.Costs {
+		r.CostUSD += c.Estimate
+		if c.Actual != nil {
+			r.CostUSD += *c.Actual - c.Estimate
+		}
+		r.HasCost = true
 	}
 	if r.FinishedAt, err = parseOptionalTime(item.FinishedAt); err != nil {
 		return Run{}, fmt.Errorf("decode run %s finishedAt: %w", item.RunID, err)

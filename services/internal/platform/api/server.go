@@ -18,6 +18,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/act/result"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/models/pipeline"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/app"
@@ -112,6 +113,8 @@ type Deps struct {
 	Names           NameReader
 	Imports         ImportDeps
 	Uploads         UploadDeps
+	// Flows reads the schedules, rules, machines and job runs behind the drawn flows, read-only.
+	Flows pipeline.Live
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
@@ -131,6 +134,7 @@ type Server struct {
 	cfg   config.Config
 	deps  Deps
 	names sync.Map
+	flows *flowsCache
 }
 
 // NameReader finds the email of a signed-in person by their user id.
@@ -154,7 +158,7 @@ func NewServer(cfg config.Config, deps Deps) *Server {
 	if deps.IsAppApprover == nil {
 		deps.IsAppApprover = readApproverClaim
 	}
-	return &Server{cfg: cfg, deps: deps}
+	return &Server{cfg: cfg, deps: deps, flows: &flowsCache{items: map[string]cachedFlows{}}}
 }
 
 // Guard builds the server and puts the guard in front of it; every caller that acts for a person takes the result.

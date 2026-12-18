@@ -663,6 +663,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit */
+        get: operations["getFlows"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/understood": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story */
+        get: operations["getUnderstood"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{id}/pipeline": {
         parameters: {
             query?: never;
@@ -2488,6 +2526,16 @@ export interface components {
             status: string;
             /** Format: date-time */
             startedAt: string;
+            /**
+             * Format: double
+             * @description the sum of the run's step costs from the budget gate
+             */
+            costUsd?: number;
+            /**
+             * Format: int64
+             * @description from the approval (or the start of a dry run) to the end
+             */
+            durationSeconds?: number;
         };
         AlarmList: {
             items: components["schemas"]["Alarm"][];
@@ -5621,6 +5669,137 @@ export interface components {
             /** @description The feature is a column the outcome's own condition is defined from, so it does not explain the outcome */
             fromLabel?: boolean;
         };
+        Flows: {
+            id: string;
+            /** @description proposed flows beyond the 3 shown, in Proposals and Actions */
+            moreProposed: number;
+            /** @description true when the response holds engineer fields: the caller has administer on the owning unit */
+            engineer: boolean;
+            flows: components["schemas"]["Flow"][];
+        };
+        Flow: {
+            id: string;
+            kind: string;
+            /** @enum {string} */
+            state: "live" | "proposed";
+            title: string;
+            triggers: components["schemas"]["FlowTrigger"][];
+            lastRun?: components["schemas"]["FlowRun"];
+            typical?: components["schemas"]["FlowTypical"];
+            /** Format: date-time */
+            nextRun?: string;
+            cost?: components["schemas"]["FlowCost"];
+            /** @description a bound state is missing from the live definition */
+            drift: boolean;
+            note?: string;
+            /** @description what a proposed flow waits for, such as Accept in Proposals */
+            decision?: string;
+            link?: string;
+            running: boolean;
+            /** @description the running run passed twice its typical time */
+            slower: boolean;
+            /**
+             * Format: int64
+             * @description the expected time of a proposed flow's first run, an estimate
+             */
+            firstSeconds?: number;
+            steps: components["schemas"]["FlowStep"][];
+        };
+        FlowTrigger: {
+            words: string;
+            enabled: boolean;
+            /** @description engineer view only */
+            resource?: string;
+        };
+        FlowRun: {
+            runId: string;
+            /** Format: date-time */
+            at: string;
+            result: string;
+            /** Format: int64 */
+            seconds?: number;
+            /**
+             * Format: int64
+             * @description the wait for approval, apart from the run time
+             */
+            waitedSeconds?: number;
+            /** Format: int64 */
+            runningSeconds?: number;
+            /** @enum {string} */
+            source: "execution" | "job_run" | "run_record" | "version_item";
+            /** @description engineer view only: the Step Functions execution or Glue job run */
+            execution?: string;
+        };
+        FlowTypical: {
+            /** Format: int64 */
+            seconds: number;
+            runs: number;
+            /** @enum {string} */
+            source: "execution" | "job_run" | "run_record" | "version_item";
+        };
+        FlowCost: {
+            /** Format: double */
+            perRunUsd: number;
+            /** Format: double */
+            perMonthUsd: number;
+            /** @enum {string} */
+            source: "gate" | "job_run" | "estimate";
+            estimate: boolean;
+        };
+        FlowStep: {
+            name: string;
+            /** @enum {string} */
+            state: "done" | "running" | "failed" | "waiting_for_you" | "not_started" | "skipped";
+            needs?: string;
+            link?: string;
+            reason?: string;
+            next?: string;
+            text?: string;
+            /** Format: int64 */
+            typicalSeconds?: number;
+            /** Format: int64 */
+            lastSeconds?: number;
+            engineer?: components["schemas"]["FlowStepEngineer"];
+        };
+        FlowStepEngineer: {
+            service: string;
+            resource: string;
+            states: string[];
+            execution?: string;
+        };
+        Understood: {
+            id: string;
+            name: string;
+            engineer: boolean;
+            lanes: components["schemas"]["DiagramLane"][];
+            arrows: components["schemas"]["DiagramArrow"][];
+        };
+        DiagramLane: {
+            name: string;
+            cards: components["schemas"]["DiagramCard"][];
+        };
+        DiagramCard: {
+            id: string;
+            /** @description a general resource icon name: users, document, chart, gear, search or chat */
+            icon: string;
+            title: string;
+            line: string;
+            /** @enum {string} */
+            badge?: "AI" | "PERSON" | "GATE";
+            dashed: boolean;
+            link?: string;
+            engineer?: components["schemas"]["DiagramEngineer"];
+        };
+        DiagramEngineer: {
+            /** @description a service icon name */
+            icon: string;
+            names: string[];
+        };
+        DiagramArrow: {
+            from: string;
+            to: string;
+            label?: string;
+        };
         Pipeline: {
             id: string;
             name: string;
@@ -7706,6 +7885,56 @@ export interface operations {
                     "application/json": {
                         readings: components["schemas"]["EmptyReading"][];
                     };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getFlows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The live flows, newest activity first, then at most 3 proposed flows */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Flows"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getUnderstood: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Four lanes of cards and the arrows between them */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Understood"];
                 };
             };
             400: components["responses"]["BadRequest"];

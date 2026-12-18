@@ -44,6 +44,7 @@ type datasetItem struct {
 	RunCount    map[string]int      `dynamodbav:"runcount,omitempty"`
 	Expected    *expectedItem       `dynamodbav:"expected,omitempty"`
 	FlowStarted string              `dynamodbav:"flowStartedAt,omitempty"`
+	Execution   string              `dynamodbav:"ingestExecution,omitempty"`
 	Refusal     *refusalItem        `dynamodbav:"refusal,omitempty"`
 	Upload      *uploadItem         `dynamodbav:"upload,omitempty"`
 	Format      string              `dynamodbav:"format"`
@@ -156,7 +157,7 @@ func convertItem(id string, item datasetItem) (dataset.Dataset, error) {
 		Status: dataset.Status(item.Status), Table: item.Table, RowCount: item.RowCount,
 		ColumnCount: item.ColumnCount, Reason: item.Reason, ChecksSkipped: item.Skipped, Skipped: item.Steps, CreatedAt: created, UpdatedAt: updated, Schema: schema,
 		Costs: convertCosts(item.Costs, item.RunCount), Refusal: convertRefusal(item.Refusal), Multipart: item.Upload.convert(),
-		Expected: item.Expected.convert(), FlowStartedAt: parseStamp(item.FlowStarted),
+		Expected: item.Expected.convert(), FlowStartedAt: parseStamp(item.FlowStarted), Execution: item.Execution,
 	}, nil
 }
 

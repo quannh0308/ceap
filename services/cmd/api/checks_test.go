@@ -133,6 +133,9 @@ func TestGlueChecksHandsEveryRunToTheSizedWorkflow(t *testing.T) {
 	if aws.ToString(queue.in.StateMachineArn) != "arn:checks" || aws.ToString(queue.in.Input) != `{"id":"tlc_yellow","version":2}` || starter.in != nil {
 		t.Fatalf("queued %+v, glue %+v", queue.in, starter.in)
 	}
+	if !strings.HasPrefix(aws.ToString(queue.in.Name), "tlc_yellow-2-") {
+		t.Fatalf("execution name %q does not start with the dataset and version", aws.ToString(queue.in.Name))
+	}
 	queue.err = errors.New("throttled")
 	if err := r.StartChecks(context.Background(), "tlc_yellow", 2); err == nil || !strings.Contains(err.Error(), "queue the checks of tlc_yellow version 2") {
 		t.Fatalf("err = %v", err)

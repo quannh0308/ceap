@@ -8,7 +8,7 @@ import { anomalyJobName } from './anomaly-job';
 import { checksMachineArn } from './checks-workflow';
 import { copierName, importMachineArn } from './import-workflow';
 import { logrunMachineArn } from './logs-workflow';
-import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, checksJobName, cubeJobName, monitorJobName, rollupJobName, scoreJobName, statusJobName } from './ingest-jobs';
+import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, busName, checksJobName, cubeJobName, monitorJobName, rollupJobName, scoreJobName, statusJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
 export interface ApiAccessProps {
@@ -154,6 +154,21 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
     new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config), buildModelArn(props.config, EMBEDDING_MODEL), buildModelArn(props.config, BRIEF_MODEL)] }),
     ...buildQueryStatements(props),
     ...buildConnectStatements(props),
+    ...buildFlowReadStatements(props.config),
+  ];
+}
+
+// buildFlowReadStatements lets the API read the stage's machines, schedules, rules and four Glue jobs for the drawn
+// flows. Every action reads; the MCP role gets none of them.
+export function buildFlowReadStatements(config: StageConfig): iam.PolicyStatement[] {
+  const prefix = `ceap-${config.stage}-`;
+  const arn = (service: string, resource: string) => `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
+  return [
+    new iam.PolicyStatement({ actions: ['states:DescribeStateMachine', 'states:ListExecutions'], resources: [arn('states', `stateMachine:${prefix}*`)] }),
+    new iam.PolicyStatement({ actions: ['states:DescribeExecution', 'states:GetExecutionHistory'], resources: [arn('states', `execution:${prefix}*:*`)] }),
+    new iam.PolicyStatement({ actions: ['scheduler:GetSchedule'], resources: [arn('scheduler', `schedule/default/${prefix}*`)] }),
+    new iam.PolicyStatement({ actions: ['events:DescribeRule'], resources: [arn('events', `rule/${prefix}*`), arn('events', `rule/${busName(config)}/${prefix}*`)] }),
+    new iam.PolicyStatement({ actions: ['glue:GetJobRuns'], resources: [statusJobName, monitorJobName, brainJobName, scoreJobName].map((j) => arn('glue', `job/${j(config)}`)) }),
   ];
 }
 

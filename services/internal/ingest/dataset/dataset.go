@@ -108,6 +108,7 @@ type Dataset struct {
 	Multipart     *MultipartUpload
 	Expected      *Expected
 	FlowStartedAt time.Time
+	Execution     string
 }
 
 // Expected is the sizing estimate of a version's steps, written when its rows are counted.
