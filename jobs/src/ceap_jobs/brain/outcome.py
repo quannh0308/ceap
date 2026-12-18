@@ -534,8 +534,6 @@ class Items(Protocol):
 
     def get_item(self, **kwargs: Any) -> Any: ...
 
-    def update_item(self, **kwargs: Any) -> Any: ...
-
     def query(self, **kwargs: Any) -> Any: ...
 
 
@@ -548,16 +546,10 @@ def read_blob(db: Items, table: str, pk: str, sk: str) -> dict[str, Any]:
 
 def put_blob(db: Items, table: str, pk: str, sk: str, body: dict[str, Any], stamp: str) -> None:
     """Sets the body and keeps the item's other attributes, such as the costs the gate wrote."""
-    db.update_item(
-        TableName=table,
-        Key={"pk": {"S": pk}, "sk": {"S": sk}},
-        UpdateExpression="SET body = :b, #at = :t",
-        ExpressionAttributeNames={"#at": "at"},
-        ExpressionAttributeValues={
-            ":b": {"S": json.dumps(body, sort_keys=True, default=float)},
-            ":t": {"S": stamp},
-        },
-    )
+    key = {"pk": {"S": pk}, "sk": {"S": sk}}
+    item = db.get_item(TableName=table, Key=key, ConsistentRead=True).get("Item") or dict(key)
+    item |= {"body": {"S": json.dumps(body, sort_keys=True, default=float)}, "at": {"S": stamp}}
+    db.put_item(TableName=table, Item=item)
 
 
 def outcome_sk(spec: Spec) -> str:

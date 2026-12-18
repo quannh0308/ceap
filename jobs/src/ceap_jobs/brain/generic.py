@@ -125,7 +125,7 @@ def population_column(spec: Spec) -> Column:
 
 
 def build_features(df: DataFrame, spec: Spec) -> DataFrame:
-    """Builds every feature in one window pass over all rows of the pinned version, before sampling."""
+    """Builds every feature in one window pass over all rows of the version, before sampling."""
     entity = spec["entity"]
     base = df.withColumn("_t", epoch(df, entity["time"]))
     extra = [c for c in (spec.get("rule") or {}).get("columns", []) if c]
