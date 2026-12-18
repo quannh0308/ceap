@@ -311,3 +311,12 @@ func TestARareRuleOnALargeTableReadsItsExamplesFromOneMonth(t *testing.T) {
 		t.Fatal("a rule with no example says why")
 	}
 }
+
+func TestAGrowthOverTenTimesReadsAsTimes(t *testing.T) {
+	if got := moved(1099.162); got != "grew 1100.2 times" {
+		t.Fatalf("moved %q", got)
+	}
+	if got := moved(0.25); got != "rose 25.0%" {
+		t.Fatalf("moved %q", got)
+	}
+}

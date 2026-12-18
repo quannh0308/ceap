@@ -70,7 +70,7 @@ type Story struct {
 }
 
 // StoryFormat names the wording of the stories this code tells.
-const StoryFormat = 5
+const StoryFormat = 6
 
 var causeWords = regexp.MustCompile(`(?i)\b(because|leads? to|causes?|caused|drives?|driven)\b`)
 
@@ -198,6 +198,9 @@ func change(from, to float64) float64 {
 func moved(c float64) string {
 	if c < 0 {
 		return "fell " + pct(-c)
+	}
+	if c >= 9 {
+		return "grew " + strconv.FormatFloat(1+c, 'f', 1, 64) + " times"
 	}
 	return "rose " + pct(c)
 }
