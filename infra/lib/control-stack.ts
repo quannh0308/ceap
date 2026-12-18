@@ -428,10 +428,8 @@ export class ControlStack extends Stack {
       CEAP_ANOMALY_JOB: anomalyJobName(config),
       CEAP_ROLLUP_JOB: rollupJobName(config),
       CEAP_STATUS_JOB: statusJobName(config),
-      CEAP_BRAIN_JOB: brainJobName(config),
-      CEAP_BRAINLEARN_STATE_MACHINE: brainLearnArn(config),
-      CEAP_OUTCOMESCORE_STATE_MACHINE: outcomeScoreArn(config),
-      CEAP_MONITOR_JOB: monitorJobName(config),
+      CEAP_BRAIN_JOB: brainJobName(config), CEAP_MONITOR_JOB: monitorJobName(config),
+      CEAP_BRAINLEARN_STATE_MACHINE: brainLearnArn(config), CEAP_OUTCOMESCORE_STATE_MACHINE: outcomeScoreArn(config),
     };
   }
 

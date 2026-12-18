@@ -10,7 +10,8 @@ type Statement = { Action: string | string[]; Resource: unknown; Condition?: unk
 function findPolicy(roleName: RegExp): Statement[] {
   const roles = template.findResources('AWS::IAM::Role', { Properties: { RoleName: Match.stringLikeRegexp(roleName.source) } });
   const [roleId] = Object.keys(roles);
-  return Object.values(template.findResources('AWS::IAM::Policy'))
+  const policies = [...Object.values(template.findResources('AWS::IAM::Policy')), ...Object.values(template.findResources('AWS::IAM::ManagedPolicy'))];
+  return policies
     .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId))
     .flatMap((p) => p.Properties.PolicyDocument.Statement);
 }

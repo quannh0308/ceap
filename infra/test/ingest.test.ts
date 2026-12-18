@@ -204,14 +204,14 @@ test('the rollup and status jobs write only their state items and the API may st
 test('the brain job trains with xgboost, writes only brain state, and the api starts it and relearns weekly', () => {
   data.hasResourceProperties('AWS::Glue::Job', {
     Name: 'ceap-test-brain',
-    Timeout: 40,
+    Timeout: 30,
     DefaultArguments: Match.objectLike({ '--state_table': 'ceap-test-state', '--additional-python-modules': 'xgboost==2.1.3' }),
   });
   expect(JSON.stringify(collectStatements(data, 'ceap-test-glue-eu-west-1'))).toContain('"BRAIN#*","MODEL#*@*"');
   expect(JSON.stringify(control.findResources('AWS::IAM::Policy'))).toContain('job/ceap-test-brain');
   control.hasResourceProperties('AWS::Lambda::Function', {
     FunctionName: 'ceap-test-api',
-    Environment: { Variables: Match.objectLike({ CEAP_BRAIN_JOB: 'ceap-test-brain' }) },
+    Environment: { Variables: Match.objectLike({ CEAP_BRAIN_JOB: 'ceap-test-brain', CEAP_BRAINLEARN_STATE_MACHINE: Match.stringLikeRegexp('ceap-test-brainlearn$') }) },
   });
   control.hasResourceProperties('AWS::Events::Rule', {
     Name: 'ceap-test-brain-weekly',
