@@ -11,6 +11,7 @@ import { grantGlueRuns, sizedRun, tableMinutes, tableWorkers } from './glue-run'
 import { gateState, gatedArgs } from './gate-state';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { UNIT_ARG, readOwnerUnit } from './owner-unit';
+import { apiFunctionArn } from './program-schedules';
 import { StageConfig } from './stage-config';
 
 const VERSION_KEY =
@@ -106,7 +107,16 @@ export class ChecksWorkflow extends Construct {
 
   private buildDefinition(props: ChecksWorkflowProps): sfn.IChainable {
     const done = new sfn.Succeed(this, 'Done');
-    const anomaly = this.runJob(props, anomalyJobName(props.config), 'RunAnomaly', 'RecordAnomalySkipped', 'the anomaly check', done);
+    const refresh = tasks.CallAwsService.jsonata(this, 'RefreshHome', {
+      service: 'lambda',
+      action: 'invoke',
+      iamResources: [apiFunctionArn(props.config)],
+      iamAction: 'lambda:InvokeFunction',
+      parameters: { FunctionName: apiFunctionArn(props.config), InvocationType: 'Event', Payload: "{% $string({'refreshHome': $id}) %}" },
+    });
+    refresh.addCatch(done, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
+    refresh.next(done);
+    const anomaly = this.runJob(props, anomalyJobName(props.config), 'RunAnomaly', 'RecordAnomalySkipped', 'the anomaly check', refresh);
     const checks = this.runJob(props, checksJobName(props.config), 'RunChecks', 'RecordChecksSkipped', 'the checks', anomaly);
     const clear = tasks.CallAwsService.jsonata(this, 'ClearSkipped', {
       service: 'dynamodb',

@@ -20,13 +20,15 @@ function readDefinition(): { States: Record<string, State>; StartAt: string } {
 
 const definition = readDefinition();
 
-test('the checks workflow clears the old note, then runs checks and anomaly', () => {
+test('the checks workflow clears the old note, runs checks and anomaly, then refreshes the home', () => {
   expect(definition.StartAt).toBe('ReadInput');
   expect(definition.States.ReadOwnerUnit.Next).toBe('ReadRows');
   expect(definition.States.ReadRows.Next).toBe('ClearSkipped');
   expect(definition.States.ClearSkipped.Next).toBe('GateChecks');
   expect(definition.States.RunChecks.Next).toBe('GateAnomaly');
-  expect(definition.States.RunAnomaly.Next).toBe('Done');
+  expect(definition.States.RunAnomaly.Next).toBe('RefreshHome');
+  expect(definition.States.RefreshHome.Arguments?.Payload).toContain('refreshHome');
+  expect(definition.States.RefreshHome.Next).toBe('Done');
   expect(definition.States.RunChecks.Arguments?.JobName).toBe('ceap-test-checks');
   expect(definition.States.RunAnomaly.Arguments?.JobName).toBe('ceap-test-anomaly');
 });
@@ -38,7 +40,7 @@ test.each(['RunChecks', 'RunAnomaly'])('%s waits up to about 2 hours while Glue 
 
 test.each([
   ['RunChecks', 'RecordChecksSkipped', 'GateAnomaly'],
-  ['RunAnomaly', 'RecordAnomalySkipped', 'Done'],
+  ['RunAnomaly', 'RecordAnomalySkipped', 'RefreshHome'],
 ])('when %s fails for good, %s writes why and goes on', (name, record, next) => {
   expect(definition.States[name].Catch).toEqual([expect.objectContaining({ ErrorEquals: ['States.ALL'], Next: record })]);
   expect(JSON.stringify(definition.States[record].Arguments)).toContain('SET checksSkipped = :r');
