@@ -319,6 +319,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "list_asked_questions",
+		Operation:   "GetFamilyQuestions",
+		Description: "Read the questions CEAP asked of a family for its owner role, ranked, each answered from the cube with its method, strength and SQL",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetFamilyQuestions(ctx, gen.GetFamilyQuestionsRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetFamilyQuestionsResponse)
+		},
+	},
+	{
 		Name:        "list_audit",
 		Operation:   "ListAudit",
 		Description: "List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted",

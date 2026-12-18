@@ -939,6 +939,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/asked": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the questions CEAP asked of a family for its owner role, ranked, each answered from the cube with its method, strength and SQL */
+        get: operations["getFamilyQuestions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/datasets/{id}/role": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Pick the owner role of a family; CEAP asks its questions again for that role */
+        put: operations["putFamilyRole"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/products": {
         parameters: {
             query?: never;
@@ -4116,6 +4154,103 @@ export interface components {
             status: string;
             workers?: number;
             minutes?: number;
+        };
+        RoleInput: {
+            /** @description One of the roles the family's shape offers */
+            role: string;
+        };
+        OwnerRole: {
+            /** @example operator */
+            id: string;
+            /** @example Operator */
+            name: string;
+            /**
+             * @description The goal CEAP serves for this role when the brief names none
+             * @example more rides per hour
+             */
+            goal: string;
+        };
+        QuestionTest: {
+            unit: string;
+            size: string;
+            duration: string;
+            /** @description Who can run the test */
+            who: string;
+        };
+        AnswerBand: {
+            /** Format: double */
+            lowPct: number;
+            /** Format: double */
+            highPct: number;
+            months: number;
+        };
+        AskedQuestion: {
+            id: string;
+            rank: number;
+            goal?: string;
+            /** @example Which weekday hours are slowest? */
+            text: string;
+            template?: string;
+            slots?: {
+                [key: string]: string;
+            };
+            metric: string;
+            formula: string;
+            columns: string[];
+            enrichment?: string[];
+            /** @description One of: aggregate, natural_experiment, model, holdout_test */
+            method: string;
+            /** @description One of: ready, needs_enrichment, needs_test, cannot_answer */
+            readiness: string;
+            /** Format: double */
+            costUsd: number;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            confidence: number;
+            /** Format: double */
+            actionability: number;
+            /** @description The reason for the value */
+            why: string[];
+            /** Format: double */
+            score: number;
+            test?: components["schemas"]["QuestionTest"];
+            /** @description One of: observed, estimated_from_change, proven_by_test */
+            strength: string;
+            answer: string;
+            sql: string[];
+            /** @description Every number the answer may say */
+            numbers: {
+                [key: string]: number;
+            };
+            band?: components["schemas"]["AnswerBand"];
+            limits?: string[];
+            /** @description True when the model worded it and the words passed the grounding and cause checks */
+            phrased: boolean;
+        };
+        FamilyQuestions: {
+            id: string;
+            /** @description One of: ready, none */
+            status: string;
+            /** @description Why there are no questions yet */
+            reason?: string;
+            dataset?: string;
+            version?: number;
+            shape?: string;
+            role?: string;
+            /** @description picked when the owner chose the role, offered when CEAP uses the shape's first */
+            rolePick?: string;
+            roles: components["schemas"]["OwnerRole"][];
+            goals: string[];
+            asked: components["schemas"]["AskedQuestion"][];
+            /** @description What this data cannot answer */
+            cannot: string[];
+            /** Format: double */
+            costUsd?: number;
+            queries?: number;
+            stopped?: string;
+            modelUsed?: boolean;
+            askedAt?: string;
         };
         StoryPoint: {
             label: string;
@@ -7824,6 +7959,62 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getFamilyQuestions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The ranked questions and answers, or why there are none yet */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyQuestions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+        };
+    };
+    putFamilyRole: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RoleInput"];
+            };
+        };
+        responses: {
+            /** @description The questions for the picked role */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyQuestions"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
         };
     };
     listDatasetProducts: {

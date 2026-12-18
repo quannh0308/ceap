@@ -99,6 +99,7 @@ type Deps struct {
 	Docs            DocStore
 	Trail           audit.Store
 	MemoWords       llm.Converser
+	QuestionWords   llm.Converser
 	AuditArchive    ArchiveObjects
 	Org             *org.Manager
 	Limits          *org.Limiter

@@ -1606,6 +1606,13 @@ type AlarmList struct {
 	Items []Alarm `json:"items"`
 }
 
+// AnswerBand defines model for AnswerBand.
+type AnswerBand struct {
+	HighPct float64 `json:"highPct"`
+	LowPct  float64 `json:"lowPct"`
+	Months  int     `json:"months"`
+}
+
 // AppConfigKey defines model for AppConfigKey.
 type AppConfigKey struct {
 	Key    string `json:"key"`
@@ -1822,6 +1829,50 @@ type AskConfigRequest struct {
 	// Approvers User pool usernames that may approve live runs of the program
 	Approvers *[]string          `json:"approvers,omitempty"`
 	Channels  AskChannelsRequest `json:"channels"`
+}
+
+// AskedQuestion defines model for AskedQuestion.
+type AskedQuestion struct {
+	Actionability float64     `json:"actionability"`
+	Answer        string      `json:"answer"`
+	Band          *AnswerBand `json:"band,omitempty"`
+	Columns       []string    `json:"columns"`
+	Confidence    float64     `json:"confidence"`
+	CostUsd       float64     `json:"costUsd"`
+	Enrichment    *[]string   `json:"enrichment,omitempty"`
+	Formula       string      `json:"formula"`
+	Goal          *string     `json:"goal,omitempty"`
+	Id            string      `json:"id"`
+	Limits        *[]string   `json:"limits,omitempty"`
+
+	// Method One of: aggregate, natural_experiment, model, holdout_test
+	Method string `json:"method"`
+	Metric string `json:"metric"`
+
+	// Numbers Every number the answer may say
+	Numbers map[string]float64 `json:"numbers"`
+
+	// Phrased True when the model worded it and the words passed the grounding and cause checks
+	Phrased bool `json:"phrased"`
+	Rank    int  `json:"rank"`
+
+	// Readiness One of: ready, needs_enrichment, needs_test, cannot_answer
+	Readiness string             `json:"readiness"`
+	Score     float64            `json:"score"`
+	Slots     *map[string]string `json:"slots,omitempty"`
+	Sql       []string           `json:"sql"`
+
+	// Strength One of: observed, estimated_from_change, proven_by_test
+	Strength string        `json:"strength"`
+	Template *string       `json:"template,omitempty"`
+	Test     *QuestionTest `json:"test,omitempty"`
+
+	// Text Example: Which weekday hours are slowest?
+	Text  string  `json:"text"`
+	Value float64 `json:"value"`
+
+	// Why The reason for the value
+	Why []string `json:"why"`
 }
 
 // AtStake defines model for AtStake.
@@ -2974,6 +3025,35 @@ type FamilyPacks struct {
 type FamilyPages struct {
 	Customers bool `json:"customers"`
 	Products  bool `json:"products"`
+}
+
+// FamilyQuestions defines model for FamilyQuestions.
+type FamilyQuestions struct {
+	Asked   []AskedQuestion `json:"asked"`
+	AskedAt *string         `json:"askedAt,omitempty"`
+
+	// Cannot What this data cannot answer
+	Cannot    []string `json:"cannot"`
+	CostUsd   *float64 `json:"costUsd,omitempty"`
+	Dataset   *string  `json:"dataset,omitempty"`
+	Goals     []string `json:"goals"`
+	Id        string   `json:"id"`
+	ModelUsed *bool    `json:"modelUsed,omitempty"`
+	Queries   *int     `json:"queries,omitempty"`
+
+	// Reason Why there are no questions yet
+	Reason *string `json:"reason,omitempty"`
+	Role   *string `json:"role,omitempty"`
+
+	// RolePick picked when the owner chose the role, offered when CEAP uses the shape's first
+	RolePick *string     `json:"rolePick,omitempty"`
+	Roles    []OwnerRole `json:"roles"`
+	Shape    *string     `json:"shape,omitempty"`
+
+	// Status One of: ready, none
+	Status  string  `json:"status"`
+	Stopped *string `json:"stopped,omitempty"`
+	Version *int    `json:"version,omitempty"`
 }
 
 // FamilyRef The family a table belongs to - its main dataset and the name every page shows
@@ -4428,6 +4508,20 @@ type OwnedObject struct {
 	UnitName           string  `json:"unitName"`
 }
 
+// OwnerRole defines model for OwnerRole.
+type OwnerRole struct {
+	// Goal The goal CEAP serves for this role when the brief names none
+	//
+	// Example: more rides per hour
+	Goal string `json:"goal"`
+
+	// Id Example: operator
+	Id string `json:"id"`
+
+	// Name Example: Operator
+	Name string `json:"name"`
+}
+
 // PackConfirmation defines model for PackConfirmation.
 type PackConfirmation struct {
 	Packs []string `json:"packs"`
@@ -4861,6 +4955,16 @@ type QualitySummary struct {
 	TotalPin *string `json:"totalPin,omitempty"`
 }
 
+// QuestionTest defines model for QuestionTest.
+type QuestionTest struct {
+	Duration string `json:"duration"`
+	Size     string `json:"size"`
+	Unit     string `json:"unit"`
+
+	// Who Who can run the test
+	Who string `json:"who"`
+}
+
 // QuietHours defines model for QuietHours.
 type QuietHours struct {
 	// From UTC hour the quiet window starts
@@ -5189,6 +5293,12 @@ type ResultSubmissionScope string
 
 // Role defines model for Role.
 type Role string
+
+// RoleInput defines model for RoleInput.
+type RoleInput struct {
+	// Role One of the roles the family's shape offers
+	Role string `json:"role"`
+}
 
 // RolePack defines model for RolePack.
 type RolePack struct {
@@ -6371,6 +6481,9 @@ type SetDataOwnerJSONRequestBody = DataOwnerInput
 // DecideDataProposalJSONRequestBody defines body for DecideDataProposal for application/json ContentType.
 type DecideDataProposalJSONRequestBody = GoalDecisionInput
 
+// PutFamilyRoleJSONRequestBody defines body for PutFamilyRole for application/json ContentType.
+type PutFamilyRoleJSONRequestBody = RoleInput
+
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 
@@ -6541,6 +6654,9 @@ type ServerInterface interface {
 	// StartDatasetAction Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
 	// (POST /datasets/{id}/actions/{actionId}/start)
 	StartDatasetAction(w http.ResponseWriter, r *http.Request, id DatasetId, actionId string)
+	// GetFamilyQuestions Read the questions CEAP asked of a family for its owner role, ranked, each answered from the cube with its method, strength and SQL
+	// (GET /datasets/{id}/asked)
+	GetFamilyQuestions(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetDataBrain Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
 	// (GET /datasets/{id}/brain)
 	GetDataBrain(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -6625,6 +6741,9 @@ type ServerInterface interface {
 	// AcceptQuestionDrill Accept the proposed drill-down of one stored question and run it on the pinned version
 	// (POST /datasets/{id}/questions/{n}/drill)
 	AcceptQuestionDrill(w http.ResponseWriter, r *http.Request, id DatasetId, n int)
+	// PutFamilyRole Pick the owner role of a family; CEAP asks its questions again for that role
+	// (PUT /datasets/{id}/role)
+	PutFamilyRole(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// PatchDatasetSchema Confirm or correct the schema of the latest ready version
 	// (PATCH /datasets/{id}/schema)
 	PatchDatasetSchema(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -7453,6 +7572,32 @@ func (siw *ServerInterfaceWrapper) StartDatasetAction(w http.ResponseWriter, r *
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.StartDatasetAction(w, r, id, actionId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFamilyQuestions operation middleware
+func (siw *ServerInterfaceWrapper) GetFamilyQuestions(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFamilyQuestions(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -8321,6 +8466,32 @@ func (siw *ServerInterfaceWrapper) AcceptQuestionDrill(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.AcceptQuestionDrill(w, r, id, n)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PutFamilyRole operation middleware
+func (siw *ServerInterfaceWrapper) PutFamilyRole(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PutFamilyRole(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11095,6 +11266,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/home", wrapper.GetDataHome)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/story", wrapper.GetFamilyStory)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/cube", wrapper.PostDatasetCube)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/asked", wrapper.GetFamilyQuestions)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/role", wrapper.PutFamilyRole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/products", wrapper.ListDatasetProducts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/customers", wrapper.GetDatasetCustomers)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/actions", wrapper.ListDatasetActions)
@@ -12354,6 +12527,84 @@ func (response StartDatasetAction409JSONResponse) VisitStartDatasetActionRespons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyQuestionsRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetFamilyQuestionsResponseObject interface {
+	VisitGetFamilyQuestionsResponse(w http.ResponseWriter) error
+}
+
+type GetFamilyQuestions200JSONResponse FamilyQuestions
+
+func (response GetFamilyQuestions200JSONResponse) VisitGetFamilyQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyQuestions400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetFamilyQuestions400JSONResponse) VisitGetFamilyQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyQuestions401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetFamilyQuestions401JSONResponse) VisitGetFamilyQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyQuestions404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetFamilyQuestions404JSONResponse) VisitGetFamilyQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyQuestions502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response GetFamilyQuestions502JSONResponse) VisitGetFamilyQuestionsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -14537,6 +14788,85 @@ func (response AcceptQuestionDrill404JSONResponse) VisitAcceptQuestionDrillRespo
 type AcceptQuestionDrill502JSONResponse struct{ BadGatewayJSONResponse }
 
 func (response AcceptQuestionDrill502JSONResponse) VisitAcceptQuestionDrillResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutFamilyRoleRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *PutFamilyRoleJSONRequestBody
+}
+
+type PutFamilyRoleResponseObject interface {
+	VisitPutFamilyRoleResponse(w http.ResponseWriter) error
+}
+
+type PutFamilyRole200JSONResponse FamilyQuestions
+
+func (response PutFamilyRole200JSONResponse) VisitPutFamilyRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutFamilyRole400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PutFamilyRole400JSONResponse) VisitPutFamilyRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutFamilyRole401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PutFamilyRole401JSONResponse) VisitPutFamilyRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutFamilyRole404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PutFamilyRole404JSONResponse) VisitPutFamilyRoleResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PutFamilyRole502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response PutFamilyRole502JSONResponse) VisitPutFamilyRoleResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
@@ -21034,6 +21364,9 @@ type StrictServerInterface interface {
 	// StartDatasetAction Start a suggested action - a scheduled campaign with a holdout, a data request to the source owner, or status columns
 	// (POST /datasets/{id}/actions/{actionId}/start)
 	StartDatasetAction(ctx context.Context, request StartDatasetActionRequestObject) (StartDatasetActionResponseObject, error)
+	// GetFamilyQuestions Read the questions CEAP asked of a family for its owner role, ranked, each answered from the cube with its method, strength and SQL
+	// (GET /datasets/{id}/asked)
+	GetFamilyQuestions(ctx context.Context, request GetFamilyQuestionsRequestObject) (GetFamilyQuestionsResponseObject, error)
 	// GetDataBrain Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
 	// (GET /datasets/{id}/brain)
 	GetDataBrain(ctx context.Context, request GetDataBrainRequestObject) (GetDataBrainResponseObject, error)
@@ -21118,6 +21451,9 @@ type StrictServerInterface interface {
 	// AcceptQuestionDrill Accept the proposed drill-down of one stored question and run it on the pinned version
 	// (POST /datasets/{id}/questions/{n}/drill)
 	AcceptQuestionDrill(ctx context.Context, request AcceptQuestionDrillRequestObject) (AcceptQuestionDrillResponseObject, error)
+	// PutFamilyRole Pick the owner role of a family; CEAP asks its questions again for that role
+	// (PUT /datasets/{id}/role)
+	PutFamilyRole(ctx context.Context, request PutFamilyRoleRequestObject) (PutFamilyRoleResponseObject, error)
 	// PatchDatasetSchema Confirm or correct the schema of the latest ready version
 	// (PATCH /datasets/{id}/schema)
 	PatchDatasetSchema(ctx context.Context, request PatchDatasetSchemaRequestObject) (PatchDatasetSchemaResponseObject, error)
@@ -21989,6 +22325,32 @@ func (sh *strictHandler) StartDatasetAction(w http.ResponseWriter, r *http.Reque
 	}
 }
 
+// GetFamilyQuestions operation middleware
+func (sh *strictHandler) GetFamilyQuestions(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetFamilyQuestionsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFamilyQuestions(ctx, request.(GetFamilyQuestionsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFamilyQuestions")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFamilyQuestionsResponseObject); ok {
+		if err := validResponse.VisitGetFamilyQuestionsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetDataBrain operation middleware
 func (sh *strictHandler) GetDataBrain(w http.ResponseWriter, r *http.Request, id DatasetId) {
 	var request GetDataBrainRequestObject
@@ -22799,6 +23161,39 @@ func (sh *strictHandler) AcceptQuestionDrill(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(AcceptQuestionDrillResponseObject); ok {
 		if err := validResponse.VisitAcceptQuestionDrillResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PutFamilyRole operation middleware
+func (sh *strictHandler) PutFamilyRole(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request PutFamilyRoleRequestObject
+
+	request.Id = id
+
+	var body PutFamilyRoleJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PutFamilyRole(ctx, request.(PutFamilyRoleRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PutFamilyRole")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PutFamilyRoleResponseObject); ok {
+		if err := validResponse.VisitPutFamilyRoleResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

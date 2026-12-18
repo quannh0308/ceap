@@ -7,6 +7,7 @@ import { DatasetQuestions } from '../DatasetQuestions';
 import { ActionStart, describeOutput, StateChip } from './ActionStart';
 import { useActions, useBrain, useDataHome, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { AllAnswers } from './CanAnswer';
+import { AskedQuestions } from './AskedQuestions';
 import { describeReach, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { DriverBars } from './Brain';
@@ -158,7 +159,7 @@ export function Actions() {
       <PageHeader title="Actions" subtitle="What to do next. Actions that can start come first, then the ones that wait on a fix." />
       <ActionList id={id} />
       <AnswersFold id={id} />
-      <Fold title="Questions CEAP asked about this data"><DatasetQuestions id={id} /></Fold>
+      <Fold title="Questions CEAP asked" id="asked" open><AskedQuestions id={id} fallback={<DatasetQuestions id={id} />} /></Fold>
     </div>
   );
 }

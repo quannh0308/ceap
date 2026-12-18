@@ -376,6 +376,16 @@ func (g *Guard) GetFamilyPacks(ctx context.Context, req gen.GetFamilyPacksReques
 	return resp, err
 }
 
+func (g *Guard) GetFamilyQuestions(ctx context.Context, req gen.GetFamilyQuestionsRequestObject) (gen.GetFamilyQuestionsResponseObject, error) {
+	c, err := g.check(ctx, "GetFamilyQuestions",
+		Ref{Kind: "dataset", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetFamilyQuestions(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetFamilyStory(ctx context.Context, req gen.GetFamilyStoryRequestObject) (gen.GetFamilyStoryResponseObject, error) {
 	c, err := g.check(ctx, "GetFamilyStory",
 		Ref{Kind: "dataset", Right: "read", ID: string(req.Id), Field: "id"})
@@ -1124,6 +1134,16 @@ func (g *Guard) PutEnforce(ctx context.Context, req gen.PutEnforceRequestObject)
 		return nil, err
 	}
 	resp, err := g.inner.PutEnforce(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) PutFamilyRole(ctx context.Context, req gen.PutFamilyRoleRequestObject) (gen.PutFamilyRoleResponseObject, error) {
+	c, err := g.check(ctx, "PutFamilyRole",
+		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.PutFamilyRole(c.ctx, req)
 	return resp, err
 }
 

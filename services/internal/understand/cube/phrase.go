@@ -1,0 +1,130 @@
+package cube
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"sync"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime"
+	"github.com/aws/aws-sdk-go-v2/service/bedrockruntime/types"
+
+	"github.com/quannh0308/ceap/services/internal/platform/llm"
+)
+
+const (
+	maxPhrasedChars = 700
+	phraseTokens    = 400
+	phraseParallel  = 4
+)
+
+// ModelInput is all the model sees of one question: its words, slots and the aggregate numbers of its answer.
+type ModelInput struct {
+	Role     string             `json:"role"`
+	Goal     string             `json:"goal"`
+	Question string             `json:"question"`
+	Metric   string             `json:"metric"`
+	Slots    map[string]string  `json:"slots"`
+	Answer   string             `json:"answer"`
+	Strength string             `json:"strength"`
+	Numbers  map[string]float64 `json:"numbers"`
+}
+
+// InputOf is the model input of one asked question; it holds cube aggregates only, never a row.
+func InputOf(q Questions, a Asked) ModelInput {
+	goal := ""
+	if len(q.Goals) > 0 {
+		goal = q.Goals[0]
+	}
+	return ModelInput{Role: q.Role, Goal: goal, Question: a.Question.Text, Metric: a.Question.Metric, Slots: a.Question.Slots,
+		Answer: a.Answer.Text, Strength: a.Answer.Strength, Numbers: a.Answer.Numbers}
+}
+
+func phrasePrompt(in ModelInput) string {
+	body, _ := json.Marshal(in)
+	return "You rewrite one question and its answer about a dataset in plain words for the data owner, whose role and goal are given. " +
+		"Keep every fact. Use only numbers that appear in the numbers field, written the same way as in the answer. " +
+		"Do not add any cause: say \"goes with\" for a link, never \"causes\", \"because\", \"leads to\" or \"drives\". " +
+		"Do not write SQL, filters or groups. Short sentences, active voice. " +
+		`Answer with JSON only: {"question": "...", "answer": "..."}` + "\n\n" + string(body)
+}
+
+type phrased struct {
+	Question string `json:"question"`
+	Answer   string `json:"answer"`
+}
+
+// CheckPhrase refuses a phrasing that uses a number outside the answer's numbers or states a cause no test proved.
+func CheckPhrase(question, answer string, a Answer) error {
+	if question == "" || answer == "" || len(answer) > maxPhrasedChars {
+		return fmt.Errorf("the phrasing is empty or too long")
+	}
+	for _, t := range []string{question, answer} {
+		if err := Grounded(t, a.Numbers); err != nil {
+			return err
+		}
+		if err := CheckWording(t, a.Strength == StrengthProven); err != nil {
+			return err
+		}
+		if strings.Contains(strings.ToUpper(t), "SELECT ") {
+			return fmt.Errorf("the phrasing holds SQL")
+		}
+	}
+	return nil
+}
+
+// Phrase asks the model to word the top questions in the owner's words; a phrasing that fails the checks keeps the
+// template words. The model sees aggregates only, and no question from a cell under the minimum cell size.
+func Phrase(ctx context.Context, conv llm.Converser, model string, q *Questions) {
+	if conv == nil || model == "" {
+		return
+	}
+	limit := make(chan struct{}, phraseParallel)
+	var wg sync.WaitGroup
+	for i := range q.Asked[:min(MaxPhrased, len(q.Asked))] {
+		wg.Go(func() {
+			limit <- struct{}{}
+			defer func() { <-limit }()
+			a := &q.Asked[i]
+			reply, err := askModel(ctx, conv, model, phrasePrompt(InputOf(*q, *a)))
+			if err != nil {
+				return
+			}
+			var p phrased
+			start, end := strings.Index(reply, "{"), strings.LastIndex(reply, "}")
+			if start < 0 || end <= start || json.Unmarshal([]byte(reply[start:end+1]), &p) != nil {
+				return
+			}
+			p.Question, p.Answer = llm.CleanText(p.Question, maxPhrasedChars), llm.CleanText(p.Answer, maxPhrasedChars)
+			if CheckPhrase(p.Question, p.Answer, a.Answer) == nil {
+				a.Question.Text, a.Answer.Text, a.Answer.Phrased = p.Question, p.Answer, true
+			}
+		})
+	}
+	wg.Wait()
+	for i := range q.Asked {
+		q.ModelUsed = q.ModelUsed || q.Asked[i].Answer.Phrased
+	}
+}
+
+func askModel(ctx context.Context, conv llm.Converser, model, prompt string) (string, error) {
+	out, err := conv.Converse(ctx, &bedrockruntime.ConverseInput{
+		ModelId:         aws.String(model),
+		Messages:        []types.Message{{Role: types.ConversationRoleUser, Content: []types.ContentBlock{&types.ContentBlockMemberText{Value: prompt}}}},
+		InferenceConfig: &types.InferenceConfiguration{MaxTokens: aws.Int32(phraseTokens), Temperature: aws.Float32(0)},
+	})
+	if err != nil {
+		return "", fmt.Errorf("phrase a question with %s: %w", model, err)
+	}
+	msg, ok := out.Output.(*types.ConverseOutputMemberMessage)
+	if !ok || len(msg.Value.Content) == 0 {
+		return "", nil
+	}
+	text, _ := msg.Value.Content[0].(*types.ContentBlockMemberText)
+	if text == nil {
+		return "", nil
+	}
+	return text.Value, nil
+}

@@ -4002,3 +4002,20 @@ table.stack th {
 .table-scroll { max-width: 100%; overflow-x: auto; }
 .issue-list > li, .quality-issue, .story-sql { min-width: 0; max-width: 100%; }
 .quality-issue .issue-row { flex-wrap: wrap; }
+.asked-list { display: grid; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.asked-card {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-large);
+  background: var(--md-sys-color-surface);
+}
+.asked-head { display: flex; gap: var(--space-3); align-items: baseline; }
+.asked-rank { min-width: 1.75rem; font: var(--md-sys-typescale-title-medium); color: var(--md-sys-color-primary); }
+.asked-text { overflow-wrap: anywhere; }
+.asked-answer { margin: 0; overflow-wrap: anywhere; }
+.asked .chip-row { align-items: center; margin: 0; }
+.role-picker { margin: 0 0 var(--space-3); padding: 0; border: 0; }
+.role-picker legend { font: var(--md-sys-typescale-title-small); margin-bottom: var(--space-2); }

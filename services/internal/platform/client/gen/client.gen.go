@@ -1603,6 +1603,13 @@ type AlarmList struct {
 	Items []Alarm `json:"items"`
 }
 
+// AnswerBand defines model for AnswerBand.
+type AnswerBand struct {
+	HighPct float64 `json:"highPct"`
+	LowPct  float64 `json:"lowPct"`
+	Months  int     `json:"months"`
+}
+
 // AppConfigKey defines model for AppConfigKey.
 type AppConfigKey struct {
 	Key    string `json:"key"`
@@ -1819,6 +1826,50 @@ type AskConfigRequest struct {
 	// Approvers User pool usernames that may approve live runs of the program
 	Approvers *[]string          `json:"approvers,omitempty"`
 	Channels  AskChannelsRequest `json:"channels"`
+}
+
+// AskedQuestion defines model for AskedQuestion.
+type AskedQuestion struct {
+	Actionability float64     `json:"actionability"`
+	Answer        string      `json:"answer"`
+	Band          *AnswerBand `json:"band,omitempty"`
+	Columns       []string    `json:"columns"`
+	Confidence    float64     `json:"confidence"`
+	CostUsd       float64     `json:"costUsd"`
+	Enrichment    *[]string   `json:"enrichment,omitempty"`
+	Formula       string      `json:"formula"`
+	Goal          *string     `json:"goal,omitempty"`
+	Id            string      `json:"id"`
+	Limits        *[]string   `json:"limits,omitempty"`
+
+	// Method One of: aggregate, natural_experiment, model, holdout_test
+	Method string `json:"method"`
+	Metric string `json:"metric"`
+
+	// Numbers Every number the answer may say
+	Numbers map[string]float64 `json:"numbers"`
+
+	// Phrased True when the model worded it and the words passed the grounding and cause checks
+	Phrased bool `json:"phrased"`
+	Rank    int  `json:"rank"`
+
+	// Readiness One of: ready, needs_enrichment, needs_test, cannot_answer
+	Readiness string             `json:"readiness"`
+	Score     float64            `json:"score"`
+	Slots     *map[string]string `json:"slots,omitempty"`
+	Sql       []string           `json:"sql"`
+
+	// Strength One of: observed, estimated_from_change, proven_by_test
+	Strength string        `json:"strength"`
+	Template *string       `json:"template,omitempty"`
+	Test     *QuestionTest `json:"test,omitempty"`
+
+	// Text Example: Which weekday hours are slowest?
+	Text  string  `json:"text"`
+	Value float64 `json:"value"`
+
+	// Why The reason for the value
+	Why []string `json:"why"`
 }
 
 // AtStake defines model for AtStake.
@@ -2971,6 +3022,35 @@ type FamilyPacks struct {
 type FamilyPages struct {
 	Customers bool `json:"customers"`
 	Products  bool `json:"products"`
+}
+
+// FamilyQuestions defines model for FamilyQuestions.
+type FamilyQuestions struct {
+	Asked   []AskedQuestion `json:"asked"`
+	AskedAt *string         `json:"askedAt,omitempty"`
+
+	// Cannot What this data cannot answer
+	Cannot    []string `json:"cannot"`
+	CostUsd   *float64 `json:"costUsd,omitempty"`
+	Dataset   *string  `json:"dataset,omitempty"`
+	Goals     []string `json:"goals"`
+	Id        string   `json:"id"`
+	ModelUsed *bool    `json:"modelUsed,omitempty"`
+	Queries   *int     `json:"queries,omitempty"`
+
+	// Reason Why there are no questions yet
+	Reason *string `json:"reason,omitempty"`
+	Role   *string `json:"role,omitempty"`
+
+	// RolePick picked when the owner chose the role, offered when CEAP uses the shape's first
+	RolePick *string     `json:"rolePick,omitempty"`
+	Roles    []OwnerRole `json:"roles"`
+	Shape    *string     `json:"shape,omitempty"`
+
+	// Status One of: ready, none
+	Status  string  `json:"status"`
+	Stopped *string `json:"stopped,omitempty"`
+	Version *int    `json:"version,omitempty"`
 }
 
 // FamilyRef The family a table belongs to - its main dataset and the name every page shows
@@ -4425,6 +4505,20 @@ type OwnedObject struct {
 	UnitName           string  `json:"unitName"`
 }
 
+// OwnerRole defines model for OwnerRole.
+type OwnerRole struct {
+	// Goal The goal CEAP serves for this role when the brief names none
+	//
+	// Example: more rides per hour
+	Goal string `json:"goal"`
+
+	// Id Example: operator
+	Id string `json:"id"`
+
+	// Name Example: Operator
+	Name string `json:"name"`
+}
+
 // PackConfirmation defines model for PackConfirmation.
 type PackConfirmation struct {
 	Packs []string `json:"packs"`
@@ -4858,6 +4952,16 @@ type QualitySummary struct {
 	TotalPin *string `json:"totalPin,omitempty"`
 }
 
+// QuestionTest defines model for QuestionTest.
+type QuestionTest struct {
+	Duration string `json:"duration"`
+	Size     string `json:"size"`
+	Unit     string `json:"unit"`
+
+	// Who Who can run the test
+	Who string `json:"who"`
+}
+
 // QuietHours defines model for QuietHours.
 type QuietHours struct {
 	// From UTC hour the quiet window starts
@@ -5186,6 +5290,12 @@ type ResultSubmissionScope string
 
 // Role defines model for Role.
 type Role string
+
+// RoleInput defines model for RoleInput.
+type RoleInput struct {
+	// Role One of the roles the family's shape offers
+	Role string `json:"role"`
+}
 
 // RolePack defines model for RolePack.
 type RolePack struct {
@@ -6368,6 +6478,9 @@ type SetDataOwnerJSONRequestBody = DataOwnerInput
 // DecideDataProposalJSONRequestBody defines body for DecideDataProposal for application/json ContentType.
 type DecideDataProposalJSONRequestBody = GoalDecisionInput
 
+// PutFamilyRoleJSONRequestBody defines body for PutFamilyRole for application/json ContentType.
+type PutFamilyRoleJSONRequestBody = RoleInput
+
 // PatchDatasetSchemaJSONRequestBody defines body for PatchDatasetSchema for application/json ContentType.
 type PatchDatasetSchemaJSONRequestBody = SchemaConfirmation
 
@@ -6695,6 +6808,11 @@ type ClientInterface interface {
 	// Corresponds with POST /datasets/{id}/actions/{actionId}/start (the `StartDatasetAction` operationId).
 	StartDatasetAction(ctx context.Context, id DatasetId, actionId string, body StartDatasetActionJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetFamilyQuestions Read the questions CEAP asked of a family for its owner role, ranked, each answered from the cube with its method, strength and SQL
+	//
+	// Corresponds with GET /datasets/{id}/asked (the `GetFamilyQuestions` operationId).
+	GetFamilyQuestions(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetDataBrain Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
 	//
 	// Corresponds with GET /datasets/{id}/brain (the `GetDataBrain` operationId).
@@ -6933,6 +7051,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /datasets/{id}/questions/{n}/drill (the `AcceptQuestionDrill` operationId).
 	AcceptQuestionDrill(ctx context.Context, id DatasetId, n int, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutFamilyRoleWithBody Pick the owner role of a family; CEAP asks its questions again for that role
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /datasets/{id}/role (the `PutFamilyRole` operationId).
+	PutFamilyRoleWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PutFamilyRole Pick the owner role of a family; CEAP asks its questions again for that role
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /datasets/{id}/role (the `PutFamilyRole` operationId).
+	PutFamilyRole(ctx context.Context, id DatasetId, body PutFamilyRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// PatchDatasetSchemaWithBody Confirm or correct the schema of the latest ready version
 	//
@@ -8117,6 +8249,21 @@ func (c *Client) StartDatasetAction(ctx context.Context, id DatasetId, actionId 
 	return c.Client.Do(req)
 }
 
+// GetFamilyQuestions Read the questions CEAP asked of a family for its owner role, ranked, each answered from the cube with its method, strength and SQL
+//
+// Corresponds with GET /datasets/{id}/asked (the `GetFamilyQuestions` operationId).
+func (c *Client) GetFamilyQuestions(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFamilyQuestionsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetDataBrain Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
 //
 // Corresponds with GET /datasets/{id}/brain (the `GetDataBrain` operationId).
@@ -8736,6 +8883,40 @@ func (c *Client) ListDatasetQuestions(ctx context.Context, id DatasetId, reqEdit
 // Corresponds with POST /datasets/{id}/questions/{n}/drill (the `AcceptQuestionDrill` operationId).
 func (c *Client) AcceptQuestionDrill(ctx context.Context, id DatasetId, n int, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewAcceptQuestionDrillRequest(c.Server, id, n)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutFamilyRoleWithBody Pick the owner role of a family; CEAP asks its questions again for that role
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /datasets/{id}/role (the `PutFamilyRole` operationId).
+func (c *Client) PutFamilyRoleWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutFamilyRoleRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PutFamilyRole Pick the owner role of a family; CEAP asks its questions again for that role
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /datasets/{id}/role (the `PutFamilyRole` operationId).
+func (c *Client) PutFamilyRole(ctx context.Context, id DatasetId, body PutFamilyRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPutFamilyRoleRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -11661,6 +11842,40 @@ func NewStartDatasetActionRequestWithBody(server string, id DatasetId, actionId 
 	return req, nil
 }
 
+// NewGetFamilyQuestionsRequest constructs an http.Request for the GetFamilyQuestions method
+func NewGetFamilyQuestionsRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/asked"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetDataBrainRequest constructs an http.Request for the GetDataBrain method
 func NewGetDataBrainRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -12883,6 +13098,53 @@ func NewAcceptQuestionDrillRequest(server string, id DatasetId, n int) (*http.Re
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewPutFamilyRoleRequest calls the generic PutFamilyRole builder with application/json body
+func NewPutFamilyRoleRequest(server string, id DatasetId, body PutFamilyRoleJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPutFamilyRoleRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPutFamilyRoleRequestWithBody constructs an http.Request for the PutFamilyRole method, with any body, and a specified content type
+func NewPutFamilyRoleRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/role"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -17114,6 +17376,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /datasets/{id}/actions/{actionId}/start (the `StartDatasetAction` operationId).
 	StartDatasetActionWithResponse(ctx context.Context, id DatasetId, actionId string, body StartDatasetActionJSONRequestBody, reqEditors ...RequestEditorFn) (*StartDatasetActionResponse, error)
 
+	// GetFamilyQuestionsWithResponse Read the questions CEAP asked of a family for its owner role, ranked, each answered from the cube with its method, strength and SQL
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/asked (the `GetFamilyQuestions` operationId).
+	GetFamilyQuestionsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFamilyQuestionsResponse, error)
+
 	// GetDataBrainWithResponse Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -17386,6 +17655,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /datasets/{id}/questions/{n}/drill (the `AcceptQuestionDrill` operationId).
 	AcceptQuestionDrillWithResponse(ctx context.Context, id DatasetId, n int, reqEditors ...RequestEditorFn) (*AcceptQuestionDrillResponse, error)
+
+	// PutFamilyRoleWithBodyWithResponse Pick the owner role of a family; CEAP asks its questions again for that role
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /datasets/{id}/role (the `PutFamilyRole` operationId).
+	PutFamilyRoleWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutFamilyRoleResponse, error)
+
+	// PutFamilyRoleWithResponse Pick the owner role of a family; CEAP asks its questions again for that role
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /datasets/{id}/role (the `PutFamilyRole` operationId).
+	PutFamilyRoleWithResponse(ctx context.Context, id DatasetId, body PutFamilyRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*PutFamilyRoleResponse, error)
 
 	// PatchDatasetSchemaWithBodyWithResponse Confirm or correct the schema of the latest ready version
 	//
@@ -19447,6 +19730,75 @@ func (r StartDatasetActionResponse) ContentType() string {
 	return ""
 }
 
+type GetFamilyQuestionsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FamilyQuestions
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFamilyQuestionsResponse) GetJSON200() *FamilyQuestions {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetFamilyQuestionsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetFamilyQuestionsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetFamilyQuestionsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetFamilyQuestionsResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFamilyQuestionsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFamilyQuestionsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFamilyQuestionsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFamilyQuestionsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetDataBrainResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -21366,6 +21718,75 @@ func (r AcceptQuestionDrillResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r AcceptQuestionDrillResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PutFamilyRoleResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FamilyQuestions
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PutFamilyRoleResponse) GetJSON200() *FamilyQuestions {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PutFamilyRoleResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PutFamilyRoleResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PutFamilyRoleResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r PutFamilyRoleResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r PutFamilyRoleResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PutFamilyRoleResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PutFamilyRoleResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PutFamilyRoleResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -27653,6 +28074,19 @@ func (c *ClientWithResponses) StartDatasetActionWithResponse(ctx context.Context
 	return ParseStartDatasetActionResponse(rsp)
 }
 
+// GetFamilyQuestionsWithResponse Read the questions CEAP asked of a family for its owner role, ranked, each answered from the cube with its method, strength and SQL
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/asked (the `GetFamilyQuestions` operationId).
+func (c *ClientWithResponses) GetFamilyQuestionsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFamilyQuestionsResponse, error) {
+	rsp, err := c.GetFamilyQuestions(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFamilyQuestionsResponse(rsp)
+}
+
 // GetDataBrainWithResponse Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
 //
 // Returns a wrapper object for the known response body format(s).
@@ -28158,6 +28592,32 @@ func (c *ClientWithResponses) AcceptQuestionDrillWithResponse(ctx context.Contex
 		return nil, err
 	}
 	return ParseAcceptQuestionDrillResponse(rsp)
+}
+
+// PutFamilyRoleWithBodyWithResponse Pick the owner role of a family; CEAP asks its questions again for that role
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /datasets/{id}/role (the `PutFamilyRole` operationId).
+func (c *ClientWithResponses) PutFamilyRoleWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PutFamilyRoleResponse, error) {
+	rsp, err := c.PutFamilyRoleWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutFamilyRoleResponse(rsp)
+}
+
+// PutFamilyRoleWithResponse Pick the owner role of a family; CEAP asks its questions again for that role
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /datasets/{id}/role (the `PutFamilyRole` operationId).
+func (c *ClientWithResponses) PutFamilyRoleWithResponse(ctx context.Context, id DatasetId, body PutFamilyRoleJSONRequestBody, reqEditors ...RequestEditorFn) (*PutFamilyRoleResponse, error) {
+	rsp, err := c.PutFamilyRole(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePutFamilyRoleResponse(rsp)
 }
 
 // PatchDatasetSchemaWithBodyWithResponse Confirm or correct the schema of the latest ready version
@@ -30702,6 +31162,60 @@ func ParseStartDatasetActionResponse(rsp *http.Response) (*StartDatasetActionRes
 	return response, nil
 }
 
+// ParseGetFamilyQuestionsResponse parses an HTTP response from a GetFamilyQuestionsWithResponse call
+func ParseGetFamilyQuestionsResponse(rsp *http.Response) (*GetFamilyQuestionsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFamilyQuestionsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FamilyQuestions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetDataBrainResponse parses an HTTP response from a GetDataBrainWithResponse call
 func ParseGetDataBrainResponse(rsp *http.Response) (*GetDataBrainResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -32169,6 +32683,60 @@ func ParseAcceptQuestionDrillResponse(rsp *http.Response) (*AcceptQuestionDrillR
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest DatasetQuestions
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePutFamilyRoleResponse parses an HTTP response from a PutFamilyRoleWithResponse call
+func ParsePutFamilyRoleResponse(rsp *http.Response) (*PutFamilyRoleResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PutFamilyRoleResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FamilyQuestions
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

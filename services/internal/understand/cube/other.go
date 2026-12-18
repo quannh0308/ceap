@@ -12,7 +12,10 @@ import (
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
 )
 
-const MinSegmentRows = 100
+const (
+	MinSegmentRows      = 100
+	MaxSegmentQuestions = 6
+)
 
 func outcomeValues(p Plan) []Value {
 	out := []Value{col("rows"), col("outcome")}

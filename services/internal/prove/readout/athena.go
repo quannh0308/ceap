@@ -44,6 +44,12 @@ func (r *AthenaRunner) RunQuery(ctx context.Context, sql string, params []string
 	return rows, err
 }
 
+// RunQueryScanned runs a query and also says how many bytes Athena scanned for it.
+func (r *AthenaRunner) RunQueryScanned(ctx context.Context, sql string) ([]Row, int64, error) {
+	rows, _, scanned, err := r.run(ctx, sql, nil)
+	return rows, scanned, err
+}
+
 // RunQueryID runs a query and also says which Athena query ran it, for the pin of its result.
 func (r *AthenaRunner) RunQueryID(ctx context.Context, sql string) (rows [][]string, queryID string, err error) {
 	found, id, err := r.runQuery(ctx, sql, nil)

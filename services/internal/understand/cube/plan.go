@@ -111,6 +111,17 @@ func hidden(t business.Table, c dataset.ColumnProfile) bool {
 	return flagged || slices.Contains(t.Key, c.Name) || strings.HasSuffix(low, "_id") || low == "pk" || strings.HasPrefix(low, "fk_")
 }
 
+// HiddenColumns are the columns of a table no question may use as a dimension.
+func HiddenColumns(t business.Table) []string {
+	var out []string
+	for i := range t.Columns {
+		if hidden(t, t.Columns[i]) {
+			out = append(out, t.Columns[i].Name)
+		}
+	}
+	return out
+}
+
 func find(t business.Table, re *regexp.Regexp, ok func(dataset.ColumnProfile) bool) string {
 	for i := range t.Columns {
 		if c := t.Columns[i]; re.MatchString(c.Name) && ok(c) {

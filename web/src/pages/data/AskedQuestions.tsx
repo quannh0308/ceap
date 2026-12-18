@@ -1,0 +1,145 @@
+import type { ReactNode } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useApi } from '../../api/context';
+import { readData } from '../../api/result';
+import type { components } from '../../api/schema';
+import { Chip, type Tone } from '../../ui/Chip';
+import { Skeleton } from '../../ui/Surfaces';
+import { NotReady } from './NotReady';
+
+export type FamilyQuestions = components['schemas']['FamilyQuestions'];
+export type AskedQuestion = components['schemas']['AskedQuestion'];
+
+export const METHOD_WORDS: Record<string, string> = {
+  aggregate: 'Aggregate',
+  natural_experiment: 'Natural experiment',
+  model: 'Model',
+  holdout_test: 'Holdout test',
+};
+
+export const READINESS_WORDS: Record<string, string> = {
+  ready: 'Ready',
+  needs_enrichment: 'Needs enrichment',
+  needs_test: 'Needs a test',
+  cannot_answer: 'Cannot answer',
+};
+
+export const STRENGTH_WORDS: Record<string, string> = {
+  observed: 'Observed',
+  estimated_from_change: 'Estimated from a change',
+  proven_by_test: 'Proven by test',
+};
+
+const READINESS_TONE: Record<string, Tone> = { ready: 'success', needs_test: 'warning', needs_enrichment: 'warning', cannot_answer: 'error' };
+
+export function useAsked(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['asked', id],
+    queryFn: async () => readData(await api.GET('/datasets/{id}/asked', { params: { path: { id } } })),
+    staleTime: 5 * 60 * 1000,
+    retry: false,
+  });
+}
+
+function usePickRole(id: string) {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (role: string) => readData(await api.PUT('/datasets/{id}/role', { params: { path: { id } }, body: { role } })),
+    onSuccess: (data) => client.setQueryData(['asked', id], data),
+  });
+}
+
+/** describeCost writes a question's Athena cost; under a hundredth of a cent reads as under 0.0001 USD. */
+export function describeCost(usd: number): string {
+  if (usd < 0.0001) return 'under 0.0001 USD';
+  return `${usd.toFixed(4)} USD`;
+}
+
+function RolePicker({ id, data }: { id: string; data: FamilyQuestions }) {
+  const pick = usePickRole(id);
+  return (
+    <fieldset className="role-picker">
+      <legend>Your role</legend>
+      <div className="chip-row">
+        {data.roles.map((r) => (
+          <Chip key={r.id} selected={r.id === data.role} onClick={() => pick.mutate(r.id)}>{r.name}</Chip>
+        ))}
+      </div>
+      <p className="muted">
+        {data.rolePick === 'picked' ? 'You picked this role.' : 'CEAP uses the first role until you pick one.'} Goal: {data.goals.join('; ')}.
+        {pick.isPending ? ' Asking again for the new role.' : ''}
+      </p>
+    </fieldset>
+  );
+}
+
+function AnswerDetails({ q }: { q: AskedQuestion }) {
+  const limits = q.limits ?? [];
+  return (
+    <>
+      {q.band && <p className="muted">Noise band before the change: {q.band.lowPct}% to {q.band.highPct}% over {q.band.months} months.</p>}
+      {q.test && <p className="muted">Test: {q.test.unit}; {q.test.size}; {q.test.duration}. {q.test.who}.</p>}
+      {limits.length > 0 && (
+        <details className="story-sql"><summary>What could also explain it</summary><ul>{limits.map((l) => <li key={l}>{l}</li>)}</ul></details>
+      )}
+    </>
+  );
+}
+
+function QuestionCard({ q }: { q: AskedQuestion }) {
+  return (
+    <li className="asked-card">
+      <div className="asked-head">
+        <span className="asked-rank">{q.rank}</span>
+        <strong className="asked-text">{q.text}</strong>
+      </div>
+      <div className="chip-row" aria-label="How CEAP answers it">
+        <Chip title="Method">{METHOD_WORDS[q.method] ?? q.method}</Chip>
+        <Chip tone={READINESS_TONE[q.readiness] ?? 'neutral'} title="Readiness">{READINESS_WORDS[q.readiness] ?? q.readiness}</Chip>
+        <Chip tone="primary" title="Strength of the answer">{STRENGTH_WORDS[q.strength] ?? q.strength}</Chip>
+        <span className="muted">Cost {describeCost(q.costUsd)}</span>
+      </div>
+      <p className="asked-answer">{q.answer}</p>
+      <AnswerDetails q={q} />
+      <details className="story-sql">
+        <summary>Why rank {q.rank}: score {q.score.toFixed(4)}</summary>
+        <ul>{q.why.map((w) => <li key={w}>{w}</li>)}</ul>
+        <p className="muted">Metric: {q.metric}, {q.formula}. Columns: {q.columns.join(', ')}.</p>
+      </details>
+      <details className="story-sql">
+        <summary>SQL</summary>
+        {q.sql.map((s) => <pre key={s}><code>{s}</code></pre>)}
+      </details>
+    </li>
+  );
+}
+
+/** AskedQuestions lists the questions the question engine asked for the owner's role, ranked, each with its method,
+ * readiness, cost, strength, answer and SQL, then what the data cannot answer. */
+export function AskedQuestions({ id, fallback }: { id: string; fallback?: ReactNode }) {
+  const asked = useAsked(id);
+  if (asked.isPending) return <Skeleton label="Loading the questions" />;
+  if (asked.isError) return <NotReady what="The questions" />;
+  const data = asked.data;
+  if (data.status !== 'ready') return <>{fallback ?? <NotReady what="The questions" reason={data.reason} />}</>;
+  return (
+    <div className="asked">
+      <RolePicker id={id} data={data} />
+      <ol className="asked-list" aria-label="Questions CEAP asked">
+        {data.asked.map((q) => <QuestionCard key={q.id} q={q} />)}
+      </ol>
+      {data.cannot.length > 0 && (
+        <section aria-label="What this data cannot answer">
+          <h3 className="action-group-title">What this data cannot answer</h3>
+          <ul>{data.cannot.map((c) => <li key={c}>{c}</li>)}</ul>
+        </section>
+      )}
+      <p className="muted">
+        {data.asked.length} questions from {data.queries} cube queries, {describeCost(data.costUsd ?? 0)} in all.
+        {data.modelUsed ? ' The language model worded some of them from the aggregates only; each passed the number and cause checks.' : ' The words come from the templates.'}
+      </p>
+    </div>
+  );
+}

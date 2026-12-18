@@ -1486,6 +1486,60 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /datasets/{id}/asked:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getFamilyQuestions
+      x-ceap-right: read
+      x-ceap-object: dataset:path.id
+      x-mcp-tool: list_asked_questions
+      x-mcp-access: read
+      summary: Read the questions CEAP asked of a family for its owner role, ranked, each answered from the cube with its method, strength and SQL
+      responses:
+        "200":
+          description: The ranked questions and answers, or why there are none yet
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyQuestions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/role:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    put:
+      operationId: putFamilyRole
+      x-ceap-right: build
+      x-ceap-object: dataset:path.id
+      summary: Pick the owner role of a family; CEAP asks its questions again for that role
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RoleInput"
+      responses:
+        "200":
+          description: The questions for the picked role
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyQuestions"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
   /datasets/{id}/products:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -6812,6 +6866,84 @@ components:
         status: { type: string, description: "One of: building" }
         workers: { type: integer }
         minutes: { type: integer }
+    RoleInput:
+      type: object
+      required: [role]
+      properties:
+        role: { type: string, maxLength: 40, pattern: "^[a-z_]{2,40}$", description: One of the roles the family's shape offers }
+    OwnerRole:
+      type: object
+      required: [id, name, goal]
+      properties:
+        id: { type: string, example: operator }
+        name: { type: string, example: Operator }
+        goal: { type: string, description: The goal CEAP serves for this role when the brief names none, example: more rides per hour }
+    QuestionTest:
+      type: object
+      required: [unit, size, duration, who]
+      properties:
+        unit: { type: string }
+        size: { type: string }
+        duration: { type: string }
+        who: { type: string, description: Who can run the test }
+    AnswerBand:
+      type: object
+      required: [lowPct, highPct, months]
+      properties:
+        lowPct: { type: number, format: double }
+        highPct: { type: number, format: double }
+        months: { type: integer }
+    AskedQuestion:
+      type: object
+      required: [id, rank, text, metric, formula, columns, method, readiness, costUsd, value, confidence, actionability, why, score, strength, answer, sql, numbers, phrased]
+      properties:
+        id: { type: string }
+        rank: { type: integer }
+        goal: { type: string }
+        text: { type: string, example: Which weekday hours are slowest? }
+        template: { type: string }
+        slots: { type: object, additionalProperties: { type: string } }
+        metric: { type: string }
+        formula: { type: string }
+        columns: { type: array, items: { type: string } }
+        enrichment: { type: array, items: { type: string } }
+        method: { type: string, description: "One of: aggregate, natural_experiment, model, holdout_test" }
+        readiness: { type: string, description: "One of: ready, needs_enrichment, needs_test, cannot_answer" }
+        costUsd: { type: number, format: double }
+        value: { type: number, format: double }
+        confidence: { type: number, format: double }
+        actionability: { type: number, format: double }
+        why: { type: array, maxItems: 3, items: { type: string }, description: The reason for the value, the confidence and the actionability }
+        score: { type: number, format: double }
+        test: { $ref: "#/components/schemas/QuestionTest" }
+        strength: { type: string, description: "One of: observed, estimated_from_change, proven_by_test" }
+        answer: { type: string }
+        sql: { type: array, items: { type: string } }
+        numbers: { type: object, additionalProperties: { type: number, format: double }, description: Every number the answer may say }
+        band: { $ref: "#/components/schemas/AnswerBand" }
+        limits: { type: array, items: { type: string } }
+        phrased: { type: boolean, description: True when the model worded it and the words passed the grounding and cause checks }
+    FamilyQuestions:
+      type: object
+      required: [id, status, roles, goals, asked, cannot]
+      properties:
+        id: { type: string }
+        status: { type: string, description: "One of: ready, none" }
+        reason: { type: string, description: Why there are no questions yet }
+        dataset: { type: string }
+        version: { type: integer }
+        shape: { type: string }
+        role: { type: string }
+        rolePick: { type: string, description: "picked when the owner chose the role, offered when CEAP uses the shape's first" }
+        roles: { type: array, items: { $ref: "#/components/schemas/OwnerRole" } }
+        goals: { type: array, items: { type: string } }
+        asked: { type: array, maxItems: 40, items: { $ref: "#/components/schemas/AskedQuestion" } }
+        cannot: { type: array, items: { type: string }, description: What this data cannot answer, and why }
+        costUsd: { type: number, format: double }
+        queries: { type: integer }
+        stopped: { type: string }
+        modelUsed: { type: boolean }
+        askedAt: { type: string }
     StoryPoint:
       type: object
       required: [label, value]

@@ -1,0 +1,206 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"log/slog"
+	"slices"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/understand/brief"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
+)
+
+const (
+	askedPrefix = "ASKED#"
+	rolePrefix  = "ROLE#"
+	roleSK      = "LATEST"
+)
+
+type storedRole struct {
+	Role string `json:"role"`
+}
+
+func (s *Server) readRole(ctx context.Context, id string) (string, error) {
+	body, ok, err := s.deps.Home.Blobs.GetBlob(ctx, rolePrefix+id, roleSK)
+	if err != nil || !ok {
+		return "", err
+	}
+	var r storedRole
+	if err := json.Unmarshal(body, &r); err != nil {
+		return "", fmt.Errorf("decode the role of %s: %w", id, err)
+	}
+	return r.Role, nil
+}
+
+// briefGoals are the titles of the goals the owner's brief names; CEAP's own data goals are not the owner's.
+func (s *Server) briefGoals(ctx context.Context, id string) ([]string, error) {
+	st, err := s.readBriefStore(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, g := range st.Read.Goals {
+		if g.Source == brief.SourceBrief || g.Source == brief.SourceBoth {
+			out = append(out, g.Title)
+		}
+	}
+	return out, nil
+}
+
+func askedKey(p cube.Plan, role string) (pk, sk string) {
+	return askedPrefix + p.Dataset, fmt.Sprintf("VERSION#%06d#%s", p.Version, role)
+}
+
+// familyQuestions asks the family's questions from its story member's cube for its role, or says why it cannot yet.
+// A stored run of the same cube, role, goals and engine format is read back.
+func (s *Server) familyQuestions(ctx context.Context, f home.Family) (gen.FamilyQuestions, error) {
+	out := gen.FamilyQuestions{Id: f.ID, Status: "none", Roles: []gen.OwnerRole{}, Goals: []string{}, Asked: []gen.AskedQuestion{}, Cannot: []string{}}
+	story, built, err := s.familyStory(ctx, f)
+	if err != nil {
+		return out, err
+	}
+	if built == nil {
+		reason := "the data story is not built yet, and the questions read the same cube"
+		if story.Reason != nil {
+			reason += ": " + *story.Reason
+		}
+		out.Reason = &reason
+		return out, nil
+	}
+	p, _, err := s.storyMember(ctx, f)
+	if err != nil {
+		return out, err
+	}
+	st, _, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+	if err != nil {
+		return out, err
+	}
+	picked, err := s.readRole(ctx, f.ID)
+	if err != nil {
+		return out, err
+	}
+	goals, err := s.briefGoals(ctx, f.ID)
+	if err != nil {
+		return out, err
+	}
+	role, _ := cube.PickRole(p.Shape, picked)
+	qs, err := s.askedOnce(ctx, f, p, st, picked, role.ID, goals)
+	if err != nil {
+		return out, err
+	}
+	return convertAsked(out, qs), nil
+}
+
+func (s *Server) askedOnce(ctx context.Context, f home.Family, p cube.Plan, st cube.State, picked, role string, goals []string) (cube.Questions, error) {
+	pk, sk := askedKey(p, role)
+	if body, ok, err := s.deps.Home.Blobs.GetBlob(ctx, pk, sk); err != nil {
+		return cube.Questions{}, err
+	} else if ok {
+		var old cube.Questions
+		if json.Unmarshal(body, &old) == nil && old.CubeAt == st.At && old.Format == cube.EngineFormat && slices.Equal(old.Goals, goalsOr(goals, old.Goals)) && (picked == "" || old.RolePick == cube.RolePicked) {
+			return old, nil
+		}
+	}
+	qs, err := cube.Engine(ctx, s.deps.Readouts.Queries, cube.Ask{Plan: p, State: st, Role: picked, Goals: goals, Hidden: cube.HiddenColumns(f.Table(p.Dataset))})
+	if err != nil {
+		return cube.Questions{}, fmt.Errorf("ask the questions of %s: %w: %w", f.ID, dataset.ErrQueryFailed, err)
+	}
+	cube.Phrase(ctx, s.deps.QuestionWords, MemoModelID, &qs)
+	qs.AskedAt = s.deps.Now().UTC().Format("2006-01-02T15:04:05Z")
+	body, err := json.Marshal(qs)
+	if err != nil {
+		return cube.Questions{}, fmt.Errorf("encode the questions of %s: %w", f.ID, err)
+	}
+	if err := s.deps.Home.Blobs.PutBlob(ctx, pk, sk, body, s.deps.Now()); err != nil {
+		slog.WarnContext(ctx, "keep the questions failed", "dataset", p.Dataset, "error", err)
+	}
+	return qs, nil
+}
+
+// goalsOr is the brief's goals, or the stored ones when the brief names none: the role's default goal.
+func goalsOr(goals, stored []string) []string {
+	if len(goals) == 0 {
+		return stored
+	}
+	return goals
+}
+
+func (s *Server) GetFamilyQuestions(ctx context.Context, req gen.GetFamilyQuestionsRequestObject) (gen.GetFamilyQuestionsResponseObject, error) {
+	f, _, err := s.loadFamily(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	if s.deps.Home.Blobs == nil {
+		return gen.GetFamilyQuestions200JSONResponse(gen.FamilyQuestions{Id: f.ID, Status: "none", Roles: []gen.OwnerRole{}, Goals: []string{}, Asked: []gen.AskedQuestion{}, Cannot: []string{}}), nil
+	}
+	out, err := s.familyQuestions(ctx, f)
+	return gen.GetFamilyQuestions200JSONResponse(out), err
+}
+
+func (s *Server) PutFamilyRole(ctx context.Context, req gen.PutFamilyRoleRequestObject) (gen.PutFamilyRoleResponseObject, error) {
+	f, _, err := s.loadFamily(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	p, ok, err := s.storyMember(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil || !ok || !slices.ContainsFunc(cube.Roles(p.Shape), func(r cube.Role) bool { return r.ID == req.Body.Role }) {
+		return nil, fmt.Errorf("role of %s: %w", f.ID, dataset.ErrInvalid)
+	}
+	if s.deps.Home.Blobs == nil {
+		return nil, ErrBriefStoreMissing
+	}
+	body, _ := json.Marshal(storedRole{Role: req.Body.Role})
+	if err := s.deps.Home.Blobs.PutBlob(ctx, rolePrefix+f.ID, roleSK, body, s.deps.Now()); err != nil {
+		return nil, err
+	}
+	out, err := s.familyQuestions(ctx, f)
+	return gen.PutFamilyRole200JSONResponse(out), err
+}
+
+func convertAsked(out gen.FamilyQuestions, qs cube.Questions) gen.FamilyQuestions {
+	out.Status = "ready"
+	out.Dataset, out.Version, out.Shape, out.Role, out.RolePick = &qs.Dataset, &qs.Version, &qs.Shape, &qs.Role, &qs.RolePick
+	out.Goals, out.Cannot = qs.Goals, qs.Cannot
+	out.CostUsd, out.Queries, out.ModelUsed, out.AskedAt = &qs.CostUSD, &qs.Queries, &qs.ModelUsed, optional(qs.AskedAt)
+	out.Stopped = optional(qs.Stopped)
+	for _, r := range qs.Roles {
+		out.Roles = append(out.Roles, gen.OwnerRole{Id: r.ID, Name: r.Name, Goal: r.Goal})
+	}
+	for i := range qs.Asked {
+		q, a := &qs.Asked[i].Question, &qs.Asked[i].Answer
+		g := gen.AskedQuestion{Id: q.ID, Rank: q.Rank, Goal: optional(q.Goal), Text: q.Text, Template: optional(q.Template), Metric: q.Metric, Formula: q.Formula,
+			Columns: nonNil(q.Columns), Method: q.Method, Readiness: q.Readiness, CostUsd: q.CostUSD, Value: q.Value, Confidence: q.Confidence,
+			Actionability: q.Actionability, Why: q.Why[:], Score: q.Score, Strength: a.Strength, Answer: a.Text, Sql: nonNil(a.SQL), Numbers: a.Numbers, Phrased: a.Phrased}
+		if len(q.Slots) > 0 {
+			g.Slots = &q.Slots
+		}
+		if len(q.Enrichment) > 0 {
+			g.Enrichment = &q.Enrichment
+		}
+		if len(a.Limits) > 0 {
+			g.Limits = &a.Limits
+		}
+		if a.Band != nil {
+			g.Band = &gen.AnswerBand{LowPct: a.Band.LowPct, HighPct: a.Band.HighPct, Months: a.Band.Months}
+		}
+		if q.Test != nil {
+			g.Test = &gen.QuestionTest{Unit: q.Test.Unit, Size: q.Test.Size, Duration: q.Test.Duration, Who: q.Test.Who}
+		}
+		out.Asked = append(out.Asked, g)
+	}
+	return out
+}
+
+func nonNil(s []string) []string {
+	if s == nil {
+		return []string{}
+	}
+	return s
+}
