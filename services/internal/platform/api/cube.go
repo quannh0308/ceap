@@ -140,7 +140,7 @@ func (s *Server) readStory(ctx context.Context, p cube.Plan, st cube.State) (cub
 	if err := json.Unmarshal(body, &out); err != nil {
 		return cube.Story{}, false, fmt.Errorf("decode the story of %s: %w", p.Dataset, err)
 	}
-	return out, out.CubeAt == st.At, nil
+	return out, out.CubeAt == st.At && out.Format == cube.StoryFormat, nil
 }
 
 // tellStory reads the story of a built cube, telling it again when the cube changed, and keeps it.

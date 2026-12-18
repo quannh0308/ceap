@@ -63,7 +63,12 @@ type Story struct {
 	Rules       []RuleCount `json:"rules"`
 	Starts      []Start     `json:"starts"`
 	CubeAt      string      `json:"cubeAt"`
+	// Format is the story's wording version; a story told by older code is told again.
+	Format int `json:"format"`
 }
+
+// StoryFormat names the wording of the stories this code tells.
+const StoryFormat = 3
 
 var causeWords = regexp.MustCompile(`(?i)\b(because|leads? to|causes?|caused|drives?|driven)\b`)
 
@@ -94,7 +99,7 @@ func rank(all []Statement) []Statement {
 
 // Tell reads the cube of a built version and tells its story.
 func Tell(ctx context.Context, q readout.QueryRunner, p Plan, st State) (Story, error) {
-	s := Story{Dataset: p.Dataset, Version: p.Version, Shape: p.Shape, Rows: st.Rows, CleanRows: st.CleanRows, CubeAt: st.At}
+	s := Story{Dataset: p.Dataset, Version: p.Version, Shape: p.Shape, Rows: st.Rows, CleanRows: st.CleanRows, CubeAt: st.At, Format: StoryFormat}
 	var all []Statement
 	var err error
 	switch p.Shape {
