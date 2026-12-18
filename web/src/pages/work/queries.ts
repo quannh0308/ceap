@@ -62,3 +62,19 @@ export const STATE_WORDS: Record<string, string> = {
 export function needsPerson(card: StepCard): boolean {
   return card.state === 'attention' || card.state === 'failed' || card.state === 'blocked';
 }
+
+export type Flows = components['schemas']['Flows'];
+export type Flow = components['schemas']['Flow'];
+export type FlowStep = components['schemas']['FlowStep'];
+
+export const FLOW_POLL_MS = 15_000;
+
+export function useFlows(id: string, enabled = true) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['flows', id],
+    queryFn: async () => readData(await api.GET('/families/{id}/flows', { params: { path: { id } } })),
+    enabled: enabled && id !== '',
+    refetchInterval: (q) => (q.state.data?.flows.some((f) => f.running) ? FLOW_POLL_MS : false),
+  });
+}

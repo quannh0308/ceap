@@ -2,10 +2,12 @@ import { Link, useParams } from 'react-router-dom';
 import { count } from '../../lib/format';
 import { Chip, type Tone } from '../../ui/Chip';
 import { Card, ErrorState, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { useDrawingsOn } from '../data/drawings';
 import { CapabilityTable } from './Capabilities';
+import { FlowsPanel } from './Flows';
 import { LineageStrip } from './Lineage';
 import { PinnedValue } from './SourcePanel';
-import { STATE_WORDS, usePipeline, type StepCard } from './queries';
+import { STATE_WORDS, needsPerson, useFlows, usePipeline, type StepCard } from './queries';
 
 const STATE_TONES: Record<string, Tone> = { done: 'success', attention: 'warning', failed: 'error', blocked: 'error', not_run: 'neutral', routed: 'primary' };
 
@@ -58,31 +60,35 @@ function StepCardView({ id, card }: { id: string; card: StepCard }) {
   );
 }
 
-function Loop({ id, title, note, cards, five }: { id: string; title: string; note?: string; cards: StepCard[]; five?: boolean }) {
+function ColdStart({ id, cards, span }: { id: string; cards: StepCard[]; span: string }) {
+  const waiting = cards.filter(needsPerson).length;
+  const title = `How CEAP read your data (${count(cards.length)} steps${waiting > 0 ? `, ${count(waiting)} ${waiting === 1 ? 'needs' : 'need'} you` : ''})`;
   return (
-    <section aria-label={title} className="loop">
-      <h2 className="loop-title">{title}{note && <span className="muted loop-note"> · {note}</span>}</h2>
-      <ol className={five ? 'step-grid step-grid-five' : 'step-grid'}>{cards.map((c) => <StepCardView key={`${c.loop}-${c.number}`} id={id} card={c} />)}</ol>
-    </section>
+    <Fold title={title} open={waiting > 0}>
+      <p className="muted">{span}. These steps run again when you change the brief, add a table or press Learn again.</p>
+      <div className="chip-row" role="status">
+        {tallyStates(cards).map((t) => <Chip key={t.state} tone={STATE_TONES[t.state]}>{describeTally(t.state, t.n)}</Chip>)}
+      </div>
+      <section aria-label="How CEAP read your data" className="loop">
+        <ol className="step-grid">{cards.map((c) => <StepCardView key={`${c.loop}-${c.number}`} id={id} card={c} />)}</ol>
+      </section>
+    </Fold>
   );
 }
 
 export function PipelinePage() {
   const { id = '' } = useParams();
   const pipeline = usePipeline(id);
+  const flows = useFlows(id);
+  const drawings = useDrawingsOn();
   if (pipeline.isPending) return <Skeleton label="Reading what CEAP did" />;
   if (pipeline.isError) return <ErrorState error={pipeline.error} onRetry={() => void pipeline.refetch()} />;
   const p = pipeline.data;
   return (
     <div className="page pipeline-page">
-      <PageHeader title="How CEAP read your data"
-        subtitle={`The steps from a problem to a decision policy. Each card shows what CEAP did with ${p.name}, with live counts. Its left edge and label show the run state. Click a number to see its source.`} />
-      <div className="chip-row" role="status">
-        {tallyStates(p.coldStart).map((t) => <Chip key={t.state} tone={STATE_TONES[t.state]}>{describeTally(t.state, t.n)}</Chip>)}
-      </div>
-      <Loop id={id} title="How CEAP read your data" note={p.span} cards={p.coldStart} />
-      <p className="muted">These steps run again when you change the brief, add a table or press Learn again.</p>
-      <Loop id={id} title="Model health" cards={p.production} five />
+      <PageHeader title="Pipeline" subtitle={`What CEAP runs for ${p.name}, what it proposes, and how it read the data.`} />
+      {flows.data ? <FlowsPanel id={id} data={flows.data} plain={!drawings} /> : flows.isError ? <ErrorState error={flows.error} onRetry={() => void flows.refetch()} /> : <Skeleton label="Reading the flows" />}
+      <ColdStart id={id} cards={p.coldStart} span={p.span} />
       <Fold title="What CEAP can do"><CapabilityTable /></Fold>
       {(p.lineages ?? (p.lineage ? [p.lineage] : [])).map((l) => <Card key={l.model} title={`Where ${l.model.split('@')[0]} comes from`}><LineageStrip lineage={l} /></Card>)}
     </div>

@@ -102,3 +102,14 @@ export function useSetStatusColumns(id: string) {
     onSuccess: refresh,
   });
 }
+
+export type Understood = components['schemas']['Understood'];
+
+export function useUnderstood(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['understood', id],
+    queryFn: async () => readData(await api.GET('/families/{id}/understood', { params: { path: { id } } })),
+    enabled: id !== '',
+  });
+}

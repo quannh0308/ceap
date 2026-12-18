@@ -10,7 +10,8 @@ import { findFamily, groupFamilies } from './families';
 import { countInUse } from './brainWords';
 import { useBrief, useProposals } from './briefQueries';
 import { countOpen } from './proposalWords';
-import { needsPerson, usePipeline, type Pipeline } from '../work/queries';
+import { listWaiting } from '../work/flowWords';
+import { needsPerson, useFlows, usePipeline, type Flows, type Pipeline } from '../work/queries';
 import { useActions, useBrain, useCustomers, useDataHome, useProducts, type DataHome, type DatasetProducts, type SuggestedAction } from './homeQueries';
 
 interface Section {
@@ -45,8 +46,15 @@ function countIssues(home?: DataHome): string | undefined {
   return issues > 0 ? plural(issues, 'issue') : undefined;
 }
 
-export function countSteps(p?: Pipeline): string | undefined {
-  const waiting = p ? [...p.coldStart, ...p.production].filter(needsPerson) : [];
+export function countSteps(p?: Pipeline, flows?: Flows): string | undefined {
+  const cold = p ? p.coldStart.filter(needsPerson).map((s) => ({ name: s.name, link: s.link ?? undefined })) : [];
+  const seen = new Set<string>();
+  const waiting = [...listWaiting(flows?.flows ?? []), ...cold].filter((s) => {
+    const key = s.link ?? s.name;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
   if (waiting.length === 0) return undefined;
   const names = waiting.map((s) => s.name).join(', ');
   return waiting.length === 1 ? `Waits: ${names}` : `${count(waiting.length)} wait: ${names}`;
@@ -65,7 +73,7 @@ function useSections(id: string): Section[] {
   const brief = useBrief(id).data;
   const home = useDataHome(id).data;
   return hidePages([
-    { path: 'pipeline', label: 'Pipeline', count: countSteps(usePipeline(id).data) },
+    { path: 'pipeline', label: 'Pipeline', count: countSteps(usePipeline(id).data, useFlows(id).data) },
     { path: 'proposals', label: 'Proposals', count: countOpen(useProposals(id).data?.proposals) },
     { path: 'brief', label: 'Brief', count: countBrief(brief) },
     { path: '', label: 'Summary' },

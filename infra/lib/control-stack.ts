@@ -128,6 +128,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/families/{id}/nouns', apigw.HttpMethod.PUT],
   ['/families/{id}/readings', apigw.HttpMethod.PUT],
   ['/families/{id}/pipeline', apigw.HttpMethod.GET],
+  ['/families/{id}/flows', apigw.HttpMethod.GET],
+  ['/families/{id}/understood', apigw.HttpMethod.GET],
   ['/pins/{id}', apigw.HttpMethod.GET],
   ['/pins/{id}/rerun', apigw.HttpMethod.POST],
   ['/lineage', apigw.HttpMethod.GET],

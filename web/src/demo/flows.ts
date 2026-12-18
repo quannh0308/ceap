@@ -1,0 +1,66 @@
+import { http, HttpResponse, type HttpHandler } from 'msw';
+import type { components } from '../api/schema';
+
+type Flows = components['schemas']['Flows'];
+type Understood = components['schemas']['Understood'];
+
+const ARN = 'arn:aws:states:REGION:ACCOUNT:execution:ceap-demo-ingest:EXAMPLE';
+
+export function buildDemoFlows(id: string): Flows {
+  const at = '2026-12-16T14:02:00Z';
+  return {
+    id, moreProposed: 1, engineer: true,
+    flows: [
+      {
+        id: 'new_data', kind: 'new_data', state: 'live', title: 'When new data lands', drift: false, running: false, slower: false, link: `/data/${id}#load-times`,
+        triggers: [{ words: 'When you upload a file', enabled: true, resource: 'ceap-demo-upload' }, { words: 'When an import runs', enabled: true }],
+        lastRun: { runId: 'version 3', at, result: 'succeeded', seconds: 540, source: 'version_item', execution: ARN },
+        typical: { seconds: 480, runs: 3, source: 'version_item' },
+        cost: { perRunUsd: 0.21, perMonthUsd: 0.63, source: 'gate', estimate: false },
+        steps: ['Read the new file', 'Load the new version', 'Profile the columns', 'Check the data', 'Build the summary', 'Find questions to ask', 'Mark it ready'].map((name) => ({
+          name, state: 'done' as const, typicalSeconds: name === 'Load the new version' ? 300 : undefined,
+          engineer: { service: 'stepfunctions', resource: 'ceap-demo-ingest', states: [name.split(' ')[0]] },
+        })),
+      },
+      {
+        id: 'campaign:weekly-review', kind: 'campaign', state: 'live', title: 'Weekly review', drift: false, running: false, slower: false,
+        triggers: [{ words: 'Every Monday 09:00 UTC', enabled: true }], nextRun: '2026-12-21T09:00:00Z',
+        lastRun: { runId: 'run-demo-1', at, result: 'awaiting_approval', source: 'run_record' },
+        steps: [
+          { name: 'Approve the run', state: 'waiting_for_you', needs: 'Approve the run before CEAP sends anything.', link: '/programs/weekly-review' },
+          { name: 'Find customers to ask', state: 'not_started' }, { name: 'Hold back 10% as control', state: 'not_started' },
+          { name: 'Keep to the limits', state: 'not_started' }, { name: 'Send the ask', state: 'not_started' }, { name: 'Record results', state: 'not_started' },
+        ],
+      },
+      {
+        id: 'proposed:status-columns', kind: 'status_columns', state: 'proposed', title: 'Write status columns on every record', drift: false, running: false, slower: false,
+        decision: 'Turn on in Actions', link: 'actions', firstSeconds: 90, triggers: [{ words: 'After each new version and each campaign run', enabled: true }],
+        cost: { perRunUsd: 0.02, perMonthUsd: 0.08, source: 'estimate', estimate: true },
+        steps: [{ name: 'Write quality flag, segment, next step', state: 'not_started' }, { name: 'Update the summary', state: 'not_started' }],
+      },
+    ] as Flows['flows'],
+  };
+}
+
+export function buildDemoUnderstood(id: string, rows: number): Understood {
+  return {
+    id, name: id, engineer: true,
+    lanes: [
+      { name: 'Your data', cards: [{ id: `t:${id}`, icon: 'document', title: 'Orders 2016-2018', line: `${rows.toLocaleString('en-US')} orders, events in time`, dashed: false, link: 'details/tables', engineer: { icon: 's3tables', names: [id] } }] },
+      { name: 'What CEAP read', cards: [
+        { id: 'c:story', icon: 'search', title: 'What the data says', line: '6 statements, 4 questions asked', dashed: false, link: '#story' },
+        { id: 'c:quality', icon: 'search', title: 'Data quality', line: 'No finding blocks an answer', dashed: false, link: 'quality' },
+      ] },
+      { name: 'What CEAP can predict', cards: [{ id: 'm:low-score', icon: 'gear', title: 'Low score model', line: 'Scores each order, proposed', badge: 'GATE', dashed: true, link: 'brain' }] },
+      { name: 'What CEAP proposes', cards: [{ id: 'p:count', icon: 'chat', title: '3 actions', line: 'In Actions', badge: 'PERSON', dashed: false, link: 'actions' }] },
+    ],
+    arrows: [{ from: `t:${id}`, to: 'c:story' }],
+  };
+}
+
+export function buildFlowHandlers(base: string, rowsOf: (id: string) => number | undefined): HttpHandler[] {
+  return [
+    http.get(`${base}/families/:id/flows`, ({ params }) => HttpResponse.json(buildDemoFlows(String(params.id)))),
+    http.get(`${base}/families/:id/understood`, ({ params }) => HttpResponse.json(buildDemoUnderstood(String(params.id), rowsOf(String(params.id)) ?? 0))),
+  ];
+}

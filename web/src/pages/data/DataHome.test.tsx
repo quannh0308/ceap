@@ -29,9 +29,11 @@ test('the summary answers what the data holds, how good it is and what to do', a
   expect(screen.getByText('An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.')).toBeInTheDocument();
   const headlines = within(screen.getByRole('list', { name: 'Headline numbers' })).getAllByRole('listitem');
   expect(headlines.map((h) => h.textContent)).toEqual(['99,441orders', '32,951products, 162 with no review', '96,096customers, 2,997 came back', '97%complete']);
-  const contains = screen.getByRole('region', { name: 'What it contains' });
-  expect(within(contains).getByText('Order lines (product, price)').parentElement).toHaveTextContent('112,650');
-  expect(within(contains).getByText(/Top category: bed, bath and table/)).toBeInTheDocument();
+  const understood = screen.getByRole('region', { name: 'What CEAP understood' });
+  expect(await within(understood).findByRole('link', { name: /Orders 2016-2018/ })).toHaveAttribute('href', '/data/olist_orders/details/tables');
+  expect(within(understood).getByRole('region', { name: 'What CEAP proposes' })).toHaveTextContent('3 actions');
+  expect(within(understood).getByText(/Top category: bed, bath and table/)).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'What it contains' })).toBeNull();
   const quality = screen.getByRole('region', { name: 'Data quality' });
   expect(quality).toHaveTextContent('4 issues');
   expect(quality).toHaveTextContent('The 3 largest of 4 issues:');
@@ -274,5 +276,8 @@ test('the Pipeline badge names the steps that wait on a person', () => {
   expect(countSteps(undefined)).toBeUndefined();
   expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [step('Ingest and parse', 'done')], production: [] })).toBeUndefined();
   expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [step('Confirm meaning', 'attention')], production: [] })).toBe('Waits: Confirm meaning');
-  expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [step('Confirm meaning', 'attention')], production: [step('Score', 'failed')] })).toBe('2 wait: Confirm meaning, Score');
+  const flow = (name: string, link: string) => ({ id: name, kind: 'campaign', state: 'live' as const, title: name, drift: false, running: false, slower: false, triggers: [],
+    steps: [{ name, state: 'waiting_for_you' as const, link }] });
+  const flows = { id: 'a', moreProposed: 0, engineer: false, flows: [flow('Approve the run', '/programs/p'), flow('Approve the run', '/programs/p'), flow('Run the automatic repairs', '/models/m/remedy')] };
+  expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [step('Confirm meaning', 'attention')], production: [step('Score', 'failed')] }, flows)).toBe('3 wait: Approve the run, Run the automatic repairs, Confirm meaning');
 });

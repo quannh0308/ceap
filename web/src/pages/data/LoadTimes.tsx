@@ -101,7 +101,7 @@ export function LoadTimes({ timing }: { timing?: DataHome['timing'] }) {
   if (!timing || !first) return null;
   const shown = first.recorded || !timing.latest?.recorded ? first : timing.latest;
   return (
-    <section className="load-times" aria-label="How long the load took">
+    <section className="load-times" id="load-times" aria-label="How long the load took">
       {shown.recorded ? <Recorded timing={timing} first={first} shown={shown} /> : <NotRecorded first={first} latest={timing.latest} />}
     </section>
   );

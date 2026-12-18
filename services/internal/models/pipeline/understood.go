@@ -108,7 +108,7 @@ func readLane(u *Understanding, p *Picture) DiagramLane {
 		if u.CubeBuilt {
 			line = "Built from " + home.CountOf(u.Plan.Rows, u.Family.Noun(u.Plan.Dataset))
 		}
-		lane.Cards = append(lane.Cards, DiagramCard{ID: "c:cube", Icon: IconChart, Title: CubeTitle(*u.Plan), Line: Fit(line, MaxLine), Link: "",
+		lane.Cards = append(lane.Cards, DiagramCard{ID: "c:cube", Icon: IconChart, Title: CubeTitle(*u.Plan), Line: Fit(line, MaxLine), Link: "#story",
 			EngineerIcon: "athena", EngineerNames: []string{"cube of " + u.Plan.Dataset}})
 		p.Arrows = append(p.Arrows, DiagramArrow{From: "t:" + u.Plan.Dataset, To: "c:cube"})
 	}
@@ -141,7 +141,7 @@ func qualityCard(blocking int) DiagramCard {
 
 func sourceCard(e *cube.Enriched) DiagramCard {
 	return DiagramCard{ID: "s:" + e.Source.ID, Icon: IconUsers, Title: Fit(e.Source.Title, MaxTitle), Line: Fit("License: "+e.Source.License, MaxLine),
-		Dashed: e.Status != cube.EnrichLoaded, Link: "#sources", EngineerIcon: "s3tables", EngineerNames: []string{e.Source.ID}}
+		Dashed: e.Status != cube.EnrichLoaded, Link: "#story", EngineerIcon: "s3tables", EngineerNames: []string{e.Source.ID}}
 }
 
 func predictLane(u *Understanding, p *Picture) DiagramLane {

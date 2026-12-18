@@ -15,6 +15,8 @@ import { CanAnswer, StandsOut } from './CanAnswer';
 import { PackCard } from './PackCard';
 import { LoadTimes } from './LoadTimes';
 import { StoryCard } from './StoryCard';
+import { useDrawingsOn } from './drawings';
+import { UnderstoodPanel } from './Understood';
 
 type Headline = DataHome['headline'][number];
 
@@ -39,17 +41,18 @@ function LeftOut({ tables }: { tables?: string[] }) {
   return tables && tables.length > 0 ? <p className="muted">Left out above 20 tables: {tables.join(', ')}.</p> : null;
 }
 
-function Contents({ home }: { home: DataHome }) {
+function ContentNotes({ home }: { home: DataHome }) {
   return (
-    <Card title="What it contains">
-      <ul className="value-list">
-        {home.contains.map((c) => <li key={c.dataset}><span>{c.label}</span><span className="muted">{count(c.rows)}</span></li>)}
-      </ul>
+    <>
       {(home.notes ?? []).length > 0 && <ul className="plain-list notes">{(home.notes ?? []).slice(0, 2).map((n) => <li key={n}>{n}</li>)}</ul>}
       <LeftOut tables={home.leftOut} />
       {home.pages?.products !== false && <LinkButton to={`/data/${home.id}/products`} variant="outlined">See products</LinkButton>}
-    </Card>
+    </>
   );
+}
+
+function Contents({ home }: { home: DataHome }) {
+  return <UnderstoodPanel id={home.id} plain={!useDrawingsOn()}><ContentNotes home={home} /></UnderstoodPanel>;
 }
 
 export function SeverityChip({ severity }: { severity?: string }) {
@@ -145,11 +148,11 @@ export function Summary() {
     <div className="data-page summary">
       <PageHeader title={home.data.family.name} subtitle={home.data.sentence} />
       <Headlines items={home.data.headline} />
-      <StoryCard id={id} />
+      <div id="story"><StoryCard id={id} /></div>
       <LoadTimes timing={home.data.timing} />
       <TopProposal id={id} />
+      <Contents home={home.data} />
       <div className="summary-cards">
-        <Contents home={home.data} />
         <Quality home={home.data} />
         <Suggested home={home.data} />
       </div>

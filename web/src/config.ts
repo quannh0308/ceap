@@ -21,3 +21,14 @@ export function buildTraceUrl(config: Pick<AppConfig, 'region' | 'runMachineArn'
   const execution = `${config.runMachineArn.replace(':stateMachine:', ':execution:')}:${runId}`;
   return `https://${config.region}.console.aws.amazon.com/states/home?region=${config.region}#/v2/executions/details/${encodeURIComponent(execution)}`;
 }
+
+export function buildConsoleUrl(region: string | undefined, execution: string, job?: string): string | undefined {
+  if (!region || !execution) return undefined;
+  if (execution.startsWith('arn:aws:states:')) {
+    return `https://${region}.console.aws.amazon.com/states/home?region=${region}#/v2/executions/details/${encodeURIComponent(execution)}`;
+  }
+  if (job && execution.startsWith('jr_')) {
+    return `https://${region}.console.aws.amazon.com/gluestudio/home?region=${region}#/job/${encodeURIComponent(job)}/run/${encodeURIComponent(execution)}`;
+  }
+  return undefined;
+}
