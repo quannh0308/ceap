@@ -59,3 +59,18 @@ test('a refused first model disables Accept with its reason', async () => {
   expect(button).toBeDisabled();
   expect(screen.getAllByText(/it needs 500 of each/).length).toBeGreaterThan(0);
 });
+
+test('a derived label counts its rows, drops drivers from its own definition and names the champion app', async () => {
+  const card: OutcomeCard = { ...CARD, mode: 'full', accepted: true, predicts: 'tip_amount >= 0.2 * fare_amount', population: 'payment_type = 1', championApp: 'features-sql',
+    drivers: [{ feature: 'r_fare_amount', label: 'fare_amount', weight: 0.6, direction: 'down', fromLabel: true }, { feature: 'c_store_and_fwd_flag', label: 'x', weight: 0.2, direction: 'up' }] };
+  server.use(http.get(`${API}/datasets/:id/brain`, () => HttpResponse.json({ id: 'olist_orders', state: 'not_set_up', loop: [], models: [
+    { name: 'tip', outcome: 'Tip of 20%', entity: 'taxi ride', state: 'champion', examples: 525461703, positives: 349407099, card }] })));
+  renderApp('/data/olist_orders/brain');
+  const region = await screen.findByRole('region', { name: 'Model card: Tip of 20%' });
+  expect(screen.getByText('Labels in this data: 349,407,099 of 525,461,703 examples on the rows where payment_type = 1 have this outcome (66.5%).')).toBeInTheDocument();
+  expect(within(region).getByText(/learned on the features of the features-sql app/)).toBeInTheDocument();
+  expect(within(region).getByText(/Left out of what moves it: fare_amount\. The outcome is defined from it/)).toBeInTheDocument();
+  const bars = within(region).getByRole('list', { name: 'What moves the model: Tip of 20%' });
+  expect(bars).toHaveTextContent('A more common store_and_fwd_flag value');
+  expect(bars).not.toHaveTextContent('fare_amount');
+});

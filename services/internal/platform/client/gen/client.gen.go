@@ -2796,6 +2796,9 @@ type Driver struct {
 	Direction *string `json:"direction,omitempty"`
 	Feature   string  `json:"feature"`
 
+	// FromLabel The feature is a column the outcome's own condition is defined from, so it does not explain the outcome
+	FromLabel *bool `json:"fromLabel,omitempty"`
+
 	// Label Example: Days from purchase to delivery
 	Label string `json:"label"`
 
@@ -2915,12 +2918,14 @@ type FamilyNumbers struct {
 
 // FamilyPacks defines model for FamilyPacks.
 type FamilyPacks struct {
-	Confirmed   bool       `json:"confirmed"`
-	ConfirmedAt *time.Time `json:"confirmedAt,omitempty"`
-	ConfirmedBy *string    `json:"confirmedBy,omitempty"`
-	Id          string     `json:"id"`
+	// Closest When no pack passes the match bar, the closest pack and its match, so the page can say why CEAP reads the family with the general pack
+	Closest     *PackSuggestion `json:"closest,omitempty"`
+	Confirmed   bool            `json:"confirmed"`
+	ConfirmedAt *time.Time      `json:"confirmedAt,omitempty"`
+	ConfirmedBy *string         `json:"confirmedBy,omitempty"`
+	Id          string          `json:"id"`
 
-	// Offers When no pack wins by the margin, the top two packs with their reasons; the family reads general meanwhile
+	// Offers When no pack wins by the margin, the top two packs that pass the match bar on their own, with their reasons; the family reads general meanwhile
 	Offers *[]PackSuggestion `json:"offers,omitempty"`
 
 	// Packs The active packs; a family with no confirmed choice reads general and the pack its data suggests
@@ -4220,9 +4225,12 @@ type OutcomeCard struct {
 	BrierSkillLow *float64 `json:"brierSkillLow,omitempty"`
 
 	// Budget Share of test rows the alert budget flags
-	Budget      *float64  `json:"budget,omitempty"`
-	Calibration *float64  `json:"calibration,omitempty"`
-	CapUsd      *float64  `json:"capUsd,omitempty"`
+	Budget      *float64 `json:"budget,omitempty"`
+	Calibration *float64 `json:"calibration,omitempty"`
+	CapUsd      *float64 `json:"capUsd,omitempty"`
+
+	// ChampionApp The app whose stage made the champion; its numbers and drivers replace the default run's on the card
+	ChampionApp *string   `json:"championApp,omitempty"`
 	CostUsd     *float64  `json:"costUsd,omitempty"`
 	Drivers     *[]Driver `json:"drivers,omitempty"`
 	EstimateUsd *float64  `json:"estimateUsd,omitempty"`

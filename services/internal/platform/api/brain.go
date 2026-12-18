@@ -264,6 +264,7 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 	}
 	out.Loop = buildLoop(rollup, st, actions)
 	markNoticed(out.Loop, minedAt)
+	markOutcomeModels(out.Loop, out.Models)
 	return out, nil
 }
 
@@ -327,7 +328,7 @@ func (s *Server) specModel(ctx context.Context, f home.Family, name string) (gen
 		return gen.LearnedModel{}, fmt.Errorf("decode the spec of %s: %w", name, err)
 	}
 	t := f.Table(spec.Label.Table)
-	lm := gen.LearnedModel{Name: name, Outcome: describeSpec(name, st.Spec), Entity: f.Noun(t.Dataset), State: "training", Examples: t.Rows}
+	lm := gen.LearnedModel{Name: name, Outcome: describeSpec(name, st.Spec), Entity: f.Noun(t.Dataset), State: "training"}
 	card, state, err := s.outcomeCard(ctx, f, name, t.Dataset, describeSpec(name, st.Spec))
 	if err != nil || card == nil {
 		return lm, err
@@ -336,7 +337,21 @@ func (s *Server) specModel(ctx context.Context, f home.Family, name string) (gen
 		card.Population = &spec.Population
 	}
 	lm.Card, lm.State = card, state
+	lm.Positives, lm.Examples = countWindows(card)
 	return lm, nil
+}
+
+// countWindows is a spec outcome's label count: its label is derived and may hold a row filter, so only the
+// windows the brain counted on the rows it kept say how many examples have the outcome.
+func countWindows(card *gen.OutcomeCard) (positives, examples int64) {
+	if card.Windows == nil {
+		return 0, 0
+	}
+	for _, w := range *card.Windows {
+		positives += w.Positives
+		examples += w.Positives + w.Negatives
+	}
+	return positives, examples
 }
 
 func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
@@ -467,6 +482,38 @@ func buildLoop(r home.Rollup, st brain.State, actions []home.Action) []loopStep 
 		notice, predict, decide,
 		buildActStep(actions),
 		learn,
+	}
+}
+
+// markOutcomeModels lets a label or spec outcome's champion move the loop as the shop brain does: a champion
+// predicts and ranks actions, and a champion that scored a newer version and checked its drift learned again.
+func markOutcomeModels(loop []loopStep, models []gen.LearnedModel) {
+	if len(loop) < 5 {
+		return
+	}
+	for i := range models {
+		m := &models[i]
+		if m.State != "champion" || m.Card == nil {
+			continue
+		}
+		markDone(&loop[1], m.Card.TrainedAt)
+		markDone(&loop[2], m.Card.TrainedAt)
+		if sc := m.Card.Scores; sc != nil && sc.ScoredAt != nil {
+			markDone(&loop[4], sc.ScoredAt)
+			if sc.DataVersion != nil {
+				loop[4].Note = optionalText(fmt.Sprintf("scored version %d and checked its drift; after each ingest and weekly", *sc.DataVersion))
+			}
+		}
+	}
+}
+
+func markDone(step *loopStep, at *time.Time) {
+	if step.State == "running" {
+		return
+	}
+	step.State = "done"
+	if at != nil && (step.At == nil || at.After(*step.At)) {
+		step.At = at
 	}
 }
 

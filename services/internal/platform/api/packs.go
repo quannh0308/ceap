@@ -103,6 +103,9 @@ func (s *Server) readFamilyPacks(ctx context.Context, id string) (gen.FamilyPack
 	for _, o := range sug.Offers {
 		offers = append(offers, gen.PackSuggestion{Pack: o.Pack, Reason: o.Reason})
 	}
+	if sug.Closest != nil && !ok {
+		out.Closest = &gen.PackSuggestion{Pack: sug.Closest.Pack, Reason: sug.Closest.Reason}
+	}
 	return out, nil
 }
 

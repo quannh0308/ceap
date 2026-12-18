@@ -99,7 +99,7 @@ test('describeModel says why the rule won in plain words, never the raw measures
   expect(describeModel({ ...MODEL, state: 'rejected', reason: 'AUC 0.6 vs rule 0.5, gap low 0.010, top-10% gain 20%: calibration error 0.080 > 0.05', gainAtTop: 0.2, outcomeNoun: 'reviews' })).toBe('Not used: finds 20% more reviews than the rule, but it did not meet the promotion bar (calibration error 0.080 > 0.05).');
   expect(hintRisk('model')).toMatch(/set by the champion model$/);
   expect(hintRisk('rule')).toBe('Bad-review rate of similar reviewed orders (rule band), not a calibrated chance');
-  expect(describeModel({ ...MODEL, state: 'no_labels', reason: 'needs a reviews table' })).toBe('needs a reviews table');
+  expect(describeModel({ ...MODEL, state: 'no_labels', reason: 'needs a reviews table' })).toBe('Needs a reviews table.');
   expect(describeRuleUse({ ...lost, decider: 'rule' })).toBe('CEAP uses the simple rule here: Days from purchase to delivery, orders not delivered at review time first.');
   expect(describeRuleUse(MODEL)).toBeUndefined();
   expect(listMeasures({ ...MODEL, decider: 'rule' })).toContainEqual(['Decided by', 'The rule, with band rates']);

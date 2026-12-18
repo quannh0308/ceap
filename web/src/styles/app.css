@@ -1509,7 +1509,9 @@ details > summary {
 .data-menu-count {
   font: var(--md-sys-typescale-label-medium);
   color: var(--md-sys-color-on-surface-variant);
-  white-space: nowrap;
+  max-width: 60%;
+  text-align: right;
+  overflow-wrap: anywhere;
 }
 
 .data-menu-link.active .data-menu-count {

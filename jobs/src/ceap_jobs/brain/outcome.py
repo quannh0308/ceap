@@ -263,7 +263,7 @@ def describe_feature(name: str) -> str:
         word = {"sum": "Sum", "avg": "Mean", "max": "Largest"}[parts[1]]
         return f"{word} of {'_'.join(parts[2:-1])} of the key in the last {parts[-1]}"
     if name.startswith("c_"):
-        return f"Share of train rows with this {name[2:]}"
+        return f"How common the {name[2:]} value is"
     if name.startswith("t_"):
         return {"t_hour": "Hour of the day", "t_weekday": "Day of the week"}[name]
     return name[2:]
@@ -708,20 +708,25 @@ def run_slot(
 ) -> dict[str, Any]:
     """Writes a slot run's input, or judges its output; the card keeps the cuts between them."""
     from ceap_jobs.slot.inputs import write_inputs
-    from ceap_jobs.slot.judge import judge_slot
-    from ceap_jobs.slot.names import read_slot, slot_sk
+    from ceap_jobs.slot.judge import judge_slot, score_slot
+    from ceap_jobs.slot.names import SCORE, read_slot, slot_sk
 
     slot, catalog, table = (
         read_slot(argv_args["slot"]),
         argv_args["catalog"],
         argv_args["state_table"],
     )
+    mode = argv_args.get("mode") or ""
+    if mode == SCORE and argv_args["step"] == "slot-judge":
+        return score_slot(spark, catalog, db, table, s3, spec, slot, run, learner[1])
     if argv_args["step"] == "slot-judge":
         return judge_slot(
             spark, catalog, db, table, s3, argv_args["bucket"], spec, slot, run, learner
         )
+    written = write_inputs(spark, catalog, spec, run, slot["stage"], mode)
+    if mode == SCORE:
+        return written
     stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
-    written = write_inputs(spark, catalog, spec, run, slot["stage"])
     pk, sk = f"BRAIN#{spec['dataset']}", slot_sk(spec, slot["app"])
     put_blob(db, table, pk, sk, read_blob(db, table, pk, sk) | written | {"inputAt": stamp}, stamp)
     return written

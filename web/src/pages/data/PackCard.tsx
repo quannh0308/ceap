@@ -39,6 +39,14 @@ function OfferCard({ offers, run, pending }: { offers: { pack: string; reason: s
   );
 }
 
+function GeneralCard({ closest }: { closest: { pack: string; reason: string } }) {
+  return (
+    <Card title="How CEAP reads this data" label="Role pack">
+      <p>CEAP reads this data with the general pack. No pack matches enough of its columns to offer: the closest is {describePack(closest.pack)}, where {closest.reason}.</p>
+    </Card>
+  );
+}
+
 type FamilyPacks = NonNullable<ReturnType<typeof useFamilyPacks>['data']>;
 
 function SuggestedPack({ id, packs, run, pending }: { id: string; packs: FamilyPacks; run: (pack: string) => void; pending: boolean }) {
@@ -66,8 +74,14 @@ export function PackCard({ id }: { id: string }) {
     onError: (e) => notify(`Could not confirm: ${describeProblem(e)}`),
   });
   if (!packs) return null;
-  const offers = packs.confirmed ? [] : packs.offers ?? [];
-  if (!packs.suggestion && offers.length > 0) return <OfferCard offers={offers} run={run} pending={confirm.isPending} />;
-  if (!packs.suggestion || QUIET_PACKS.has(packName(packs.suggestion.pack))) return null;
+  if (!packs.suggestion) return <NoSuggestion packs={packs} run={run} pending={confirm.isPending} />;
+  if (QUIET_PACKS.has(packName(packs.suggestion.pack))) return null;
   return <SuggestedPack id={id} packs={packs} run={run} pending={confirm.isPending} />;
+}
+
+function NoSuggestion({ packs, run, pending }: { packs: FamilyPacks; run: (pack: string) => void; pending: boolean }) {
+  if (packs.confirmed) return null;
+  const offers = packs.offers ?? [];
+  if (offers.length > 0) return <OfferCard offers={offers} run={run} pending={pending} />;
+  return packs.closest ? <GeneralCard closest={packs.closest} /> : null;
 }

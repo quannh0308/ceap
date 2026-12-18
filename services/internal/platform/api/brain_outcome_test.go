@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/models/brain"
+	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
@@ -143,4 +144,41 @@ func mustFamily(t *testing.T, s *Server, id string) home.Family {
 		t.Fatal(err)
 	}
 	return f
+}
+
+func TestADerivedLabelCountsItsWindowsAndAChampionAppShowsItsOwnDrivers(t *testing.T) {
+	spec := json.RawMessage(`{"name":"tip","label":{"kind":"column","table":"nyc","condition":"tip_amount >= 0.2 * fare_amount"},"population":"payment_type = 1"}`)
+	latest := &brain.OutcomeCard{State: "passed", Mode: brain.ModeFull, Counts: map[string]map[string]int{
+		"train": {"positives": 200, "negatives": 115}, "test": {"positives": 76, "negatives": 28}},
+		Drivers: []brain.Driver{{Feature: "r_fare_amount", Label: "fare_amount", Weight: 0.6}, {Feature: "r_extra", Label: "extra", Weight: 0.2}}}
+	st := brain.OutcomeState{Spec: spec, Latest: latest}
+	c, app := championCard(st, latest)
+	out := convertCard(c, "tip")
+	markLabelDrivers(&out, spec)
+	if app != "" || (*out.Drivers)[0].FromLabel == nil || !*(*out.Drivers)[0].FromLabel || (*out.Drivers)[1].FromLabel != nil {
+		t.Fatalf("label drivers %+v app %q", *out.Drivers, app)
+	}
+	if p, n := countWindows(&out); p != 276 || n != 419 {
+		t.Fatalf("a derived label counts its windows: %d of %d", p, n)
+	}
+	st.Champion = json.RawMessage(`{"run":"r2","drivers":[{"feature":"r_balance_error","label":"balance_error","weight":0.9}],"judge":{"pr_auc":0.994},"stage":{"stage":"features","app":"features-sql"}}`)
+	c, app = championCard(st, latest)
+	out = convertCard(c, "tip")
+	if app != "features-sql" || (*out.Drivers)[0].Feature != "r_balance_error" || *out.PrAuc != 0.994 || latest.Drivers[0].Feature != "r_fare_amount" {
+		t.Fatalf("champion card %+v app %q", out, app)
+	}
+}
+
+func TestAChampionOutcomeMovesTheLearningLoop(t *testing.T) {
+	loop := buildLoop(home.Rollup{}, brain.State{}, nil)
+	trained, scored, v := time.Date(2026, 12, 18, 1, 0, 0, 0, time.UTC), time.Date(2026, 12, 18, 2, 0, 0, 0, time.UTC), 2
+	models := []gen.LearnedModel{{State: "suggested", Card: &gen.OutcomeCard{}},
+		{State: "champion", Card: &gen.OutcomeCard{TrainedAt: &trained, Scores: &gen.OutcomeScores{ScoredAt: &scored, DataVersion: &v}}}}
+	markOutcomeModels(loop, models)
+	if loop[1].State != "done" || !loop[1].At.Equal(trained) || loop[2].State != "done" || loop[3].State != "waiting" {
+		t.Fatalf("predict and rank: %+v", loop)
+	}
+	if loop[4].State != "done" || !loop[4].At.Equal(scored) || !strings.Contains(*loop[4].Note, "version 2") {
+		t.Fatalf("learn again: %+v", loop[4])
+	}
 }

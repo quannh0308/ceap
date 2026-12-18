@@ -1,5 +1,5 @@
 import type { components } from '../../api/schema';
-import { count } from '../../lib/format';
+import { count, sentence } from '../../lib/format';
 import { Chip } from '../../ui/Chip';
 
 export type SlotResult = components['schemas']['SlotResult'];
@@ -24,12 +24,18 @@ export function describeGap(s: SlotResult): string {
   return `${sign(s.gapLow)} to ${sign(s.gapHigh)}`;
 }
 
-export function describeLeak(s: SlotResult): string {
+export function describeLeak(s: SlotResult): string | undefined {
   const leak = s.leak as { passed?: boolean; compared?: number; cuts?: number[] } | undefined;
   if (s.stage === 'model') return 'not needed: CEAP keeps the test labels';
-  if (!leak) return '-';
+  if (!leak) return undefined;
   const cuts = leak.cuts?.length ?? 0;
   return leak.passed ? `passed: ${count(leak.compared ?? 0)} rows at ${cuts} cut times` : 'failed';
+}
+
+/** describeNotes is the leak check when it ran, then the reason, each a sentence. */
+export function describeNotes(s: SlotResult): string {
+  const leak = describeLeak(s);
+  return [leak && `Leak check: ${leak}.`, s.reason && sentence(s.reason)].filter(Boolean).join(' ');
 }
 
 /** SlotTable lists the stage apps judged on one outcome, with CEAP's own numbers beside the default's. */
@@ -43,7 +49,7 @@ export function SlotTable({ slots }: { slots: SlotResult[] }) {
           <li key={s.app}>
             <p><strong>{s.app}</strong> <span className="muted">{s.stage} stage</span> {STATES[s.state] ?? s.state}{s.champion && <> <Chip tone="success">Champion</Chip></>}</p>
             {s.prAuc !== undefined && <p>PR-AUC {measure(s.prAuc)}, default {measure(s.defaultPrAuc)}, rule {measure(s.rulePrAuc)}. Gap over the default, 95%: {describeGap(s)}.</p>}
-            <p className="muted">Leak check: {describeLeak(s)}.{s.reason && <> {s.reason}.</>}</p>
+            <p className="muted">{describeNotes(s)}</p>
           </li>
         ))}
       </ul>

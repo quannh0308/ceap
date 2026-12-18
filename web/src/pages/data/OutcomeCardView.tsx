@@ -3,6 +3,7 @@ import { Button } from '../../ui/Button';
 import { useSnackbar } from '../../ui/Snackbar';
 import { describeProblem } from '../../ui/Surfaces';
 import { DriverBars } from './Brain';
+import { describeLabelDrivers } from './brainWords';
 import { useBrain, useStartAction, type LearnedModel } from './homeQueries';
 import { compareRows, describeCalibration, describeGate, describePredicts, describeScores, describeShare, describeShift, describeSpan, listEvidence, nameAccept, nameWindow, type OutcomeCard } from './outcomeWords';
 
@@ -44,7 +45,8 @@ function Lines({ texts }: { texts: (string | undefined)[] }) {
 }
 
 export function OutcomeCardView({ id, model, card }: { id: string; model: LearnedModel; card: OutcomeCard }) {
-  const drivers = card.drivers ?? [];
+  const all = card.drivers ?? [];
+  const drivers = all.filter((d) => !d.fromLabel);
   return (
     <section className="outcome-card" aria-label={`Model card: ${model.outcome}`}>
       <p>{describePredicts(card)}</p>
@@ -52,7 +54,8 @@ export function OutcomeCardView({ id, model, card }: { id: string; model: Learne
       <WindowTable card={card} />
       <CompareTable card={card} />
       <Lines texts={[card.rule && `Rule: ${card.rule}.`, describeCalibration(card), describeShift(card)]} />
-      {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves the first model: ${model.outcome}`} /></>}
+      {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves the model: ${model.outcome}`} /></>}
+      <Lines texts={[describeLabelDrivers(all)]} />
       <Evidence card={card} />
       <Lines texts={[describeScores(card)]} />
       {model.state === 'suggested' && <AcceptButton id={id} model={model} card={card} />}

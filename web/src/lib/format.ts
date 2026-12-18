@@ -86,3 +86,9 @@ export const formatUsd = money;
 export function formatPercent(share: number): string {
   return `${(share * 100).toFixed(1)}%`;
 }
+
+/** sentence starts a reason with a capital and ends it with one full stop. */
+export function sentence(text: string): string {
+  const t = text.trim().replace(/[.\s]+$/, '');
+  return t ? `${t.charAt(0).toUpperCase()}${t.slice(1)}.` : '';
+}

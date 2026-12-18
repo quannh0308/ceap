@@ -41,6 +41,8 @@ type Suggestion struct {
 	Reason string
 	Scores []Score
 	Offers []Offer
+	// Closest is the best pack below the match bar when none passes it: the family reads general and says so.
+	Closest *Offer
 }
 
 func Plain(name string) string {
@@ -76,6 +78,9 @@ func Suggest(all map[string]Pack, columns []Evidence) (Suggestion, bool) {
 	s := Suggestion{Scores: scores}
 	if len(scores) == 0 || scores[0].Share < MinScore || len(scores) > 1 && scores[0].Share-scores[1].Share < MinMargin {
 		s.Offers = offerTop(all, scores)
+		if len(s.Offers) == 0 && len(scores) > 0 && scores[0].Matched > 0 {
+			s.Closest = &Offer{Pack: scores[0].Pack, Reason: describeScore(all, scores[0])}
+		}
 		return s, false
 	}
 	s.Pack, s.Reason = scores[0].Pack, describeScore(all, scores[0])
@@ -115,7 +120,7 @@ func describeScore(all map[string]Pack, sc Score) string {
 func offerTop(all map[string]Pack, scores []Score) []Offer {
 	var out []Offer
 	for _, sc := range scores {
-		if sc.Matched > 0 && len(out) < MaxOffers {
+		if sc.Matched > 0 && sc.Share >= MinScore && len(out) < MaxOffers {
 			out = append(out, Offer{Pack: sc.Pack, Reason: describeScore(all, sc)})
 		}
 	}

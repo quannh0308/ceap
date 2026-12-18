@@ -45,9 +45,11 @@ function countIssues(home?: DataHome): string | undefined {
   return issues > 0 ? plural(issues, 'issue') : undefined;
 }
 
-function countSteps(p?: Pipeline): string | undefined {
-  const n = p ? [...p.coldStart, ...p.production].filter(needsPerson).length : 0;
-  return n > 0 ? `${count(n)} need you` : undefined;
+export function countSteps(p?: Pipeline): string | undefined {
+  const waiting = p ? [...p.coldStart, ...p.production].filter(needsPerson) : [];
+  if (waiting.length === 0) return undefined;
+  const names = waiting.map((s) => s.name).join(', ');
+  return waiting.length === 1 ? `Waits: ${names}` : `${count(waiting.length)} wait: ${names}`;
 }
 
 function countBrief(brief?: { mode: string; version?: number }): string | undefined {

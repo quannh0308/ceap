@@ -3998,8 +3998,10 @@ export interface components {
             /** Format: date-time */
             confirmedAt?: string;
             suggestion?: components["schemas"]["PackSuggestion"];
-            /** @description When no pack wins by the margin, the top two packs with their reasons; the family reads general meanwhile */
+            /** @description When no pack wins by the margin, the top two packs that pass the match bar on their own, with their reasons; the family reads general meanwhile */
             offers?: components["schemas"]["PackSuggestion"][];
+            /** @description When no pack passes the match bar, the closest pack and its match, so the page can say why CEAP reads the family with the general pack */
+            closest?: components["schemas"]["PackSuggestion"];
         };
         FamilyRemine: {
             dryRun: boolean;
@@ -4853,6 +4855,8 @@ export interface components {
             reason?: string;
             predicts?: string;
             population?: string;
+            /** @description The app whose stage made the champion; its numbers and drivers replace the default run's on the card */
+            championApp?: string;
             windows?: components["schemas"]["OutcomeWindow"][];
             leakage?: string[];
             suspected?: components["schemas"]["SuspectedFeature"][];
@@ -5078,6 +5082,8 @@ export interface components {
             weight: number;
             /** @description Whether higher values raise or lower the predicted chance */
             direction?: string;
+            /** @description The feature is a column the outcome's own condition is defined from, so it does not explain the outcome */
+            fromLabel?: boolean;
         };
         Pipeline: {
             id: string;

@@ -1,5 +1,6 @@
 import { render, screen } from '@testing-library/react';
-import { describeGap, describeLeak, SlotTable, type SlotResult } from './SlotTable';
+import { sentence } from '../../lib/format';
+import { describeGap, describeLeak, describeNotes, SlotTable, type SlotResult } from './SlotTable';
 
 const SQL: SlotResult = { app: 'features-sql', stage: 'features', state: 'passed', champion: true, prAuc: 0.991, defaultPrAuc: 0.949, rulePrAuc: 0.006, gapLow: 0.031, gapHigh: 0.052, leak: { passed: true, compared: 30000, cuts: [600, 650, 700] }, reason: 'it beat the default' };
 
@@ -18,4 +19,12 @@ test('missing numbers read as a dash and an empty list renders nothing', () => {
   expect(describeLeak({ app: 'a', stage: 'features', state: 'leaked', leak: { passed: false } })).toBe('failed');
   const { container } = render(<SlotTable slots={[]} />);
   expect(container.innerHTML).toBe('');
+});
+
+test('a probe with no leak check reads its reason as a sentence, with no dash', () => {
+  const probe: SlotResult = { app: 'slot-probe', stage: 'features', state: 'error', reason: 'the slot run stopped: the app wrote one row.' };
+  expect(describeLeak(probe)).toBeUndefined();
+  expect(describeNotes(probe)).toBe('The slot run stopped: the app wrote one row.');
+  expect(describeNotes(SQL)).toBe('Leak check: passed: 30,000 rows at 3 cut times. It beat the default.');
+  expect(sentence('  ')).toBe('');
 });

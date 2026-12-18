@@ -179,8 +179,20 @@ func TestSuggestOffersTheTopTwoWhenNoPackWins(t *testing.T) {
 	if ok {
 		t.Fatalf("taxi columns must not pick a pack: %+v", got)
 	}
-	if len(got.Offers) == 0 || len(got.Offers) > MaxOffers || got.Offers[0].Reason == "" {
-		t.Fatalf("offers = %+v", got.Offers)
+	if len(got.Offers) != 0 || got.Closest == nil || !strings.Contains(got.Closest.Reason, "columns match the") {
+		t.Fatalf("taxi: no pack passes the bar, so none is offered and the closest is named: %+v %+v", got.Offers, got.Closest)
+	}
+	tied := Named("account_id", "balance", "loan_id", "order_id", "product_id", "price", "x1", "x2", "x3", "x4")
+	got, ok = Suggest(all, tied)
+	for _, o := range got.Offers {
+		for _, sc := range got.Scores {
+			if sc.Pack == o.Pack && sc.Share < MinScore {
+				t.Fatalf("an offer below the bar: %+v", sc)
+			}
+		}
+	}
+	if ok || len(got.Offers) > MaxOffers {
+		t.Fatalf("tied columns: %+v %v", got, ok)
 	}
 }
 

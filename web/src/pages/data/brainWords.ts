@@ -1,4 +1,4 @@
-import { count, percent } from '../../lib/format';
+import { count, percent, sentence } from '../../lib/format';
 import type { Tone } from '../../ui/Chip';
 import type { DataBrain, Driver, LearnedModel, SuggestedAction } from './homeQueries';
 
@@ -43,6 +43,7 @@ export function describeArrow(driver: Driver): { arrow: string; words: string } 
   const arrow = ARROW_SIGNS[dir] ?? ARROW_SIGNS.mixed;
   const likely = LIKELY[dir];
   if (!likely || driver.feature.endsWith('_code')) return { arrow, words: `${driver.label} \u2192 depends on the value` };
+  if (driver.feature.startsWith('c_')) return { arrow, words: `A more common ${driver.feature.slice(2)} value \u2192 ${likely}` };
   return { arrow, words: `More ${driver.label.charAt(0).toLowerCase()}${driver.label.slice(1)} \u2192 ${likely}` };
 }
 
@@ -88,7 +89,7 @@ export function describeRuleUse(model: LearnedModel): string | undefined {
 
 export function describeModel(model: LearnedModel): string {
   if (model.state === 'rejected' || model.state === 'champion') return describeVerdict(model) ?? MODEL_STATES[model.state].text;
-  if (model.reason && REASON_STATES.has(model.state)) return model.reason;
+  if (model.reason && REASON_STATES.has(model.state)) return sentence(model.reason);
   return MODEL_STATES[model.state]?.text ?? model.state;
 }
 
@@ -97,7 +98,16 @@ const ENTITY_NOUNS: Record<string, string> = { order: 'orders', transaction: 'tr
 export function describeLabelCount(model: LearnedModel): string | undefined {
   if (model.examples <= 0) return undefined;
   const noun = ENTITY_NOUNS[model.entity ?? ''] ?? 'examples';
-  return `Labels in this data: ${count(model.positives)} of ${count(model.examples)} ${noun} have this outcome (${percent(model.positives / model.examples)}).`;
+  const rows = model.card?.population ? ` on the rows where ${model.card.population}` : '';
+  return `Labels in this data: ${count(model.positives)} of ${count(model.examples)} ${noun}${rows} have this outcome (${percent(model.positives / model.examples)}).`;
+}
+
+/** describeLabelDrivers names the drivers the outcome is defined from: they follow from the label, so they explain nothing. */
+export function describeLabelDrivers(drivers: Driver[]): string | undefined {
+  const names = drivers.filter((d) => d.fromLabel).map((d) => d.feature.replace(/^[a-z]_/, ''));
+  if (names.length === 0) return undefined;
+  if (names.length === 1) return `Left out of what moves it: ${names[0]}. The outcome is defined from it, so it follows from the label and explains nothing.`;
+  return `Left out of what moves it: ${names.join(', ')}. The outcome is defined from them, so they follow from the label and explain nothing.`;
 }
 
 export function describeBandCaption(model: LearnedModel): string {

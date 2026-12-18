@@ -5,7 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/models/brain"
@@ -33,8 +35,14 @@ func (s *Server) outcomeCard(ctx context.Context, f home.Family, name, table, pr
 	} else {
 		sk = brain.OutcomePrefix + name
 	}
+	app := ""
+	if accepted {
+		c, app = championCard(st, c)
+	}
 	out := convertCard(c, predicts)
 	out.Accepted = &accepted
+	out.ChampionApp = optionalText(app)
+	markLabelDrivers(&out, st.Spec)
 	if err := s.addCost(ctx, f.ID, sk, &out); err != nil {
 		return nil, "", err
 	}
@@ -46,6 +54,49 @@ func (s *Server) outcomeCard(ctx context.Context, f home.Family, name, table, pr
 	}
 	return &out, stateOf(st, c, accepted), nil
 }
+
+// championCard shows a champion an app's stage made with the champion's own numbers and drivers, not the
+// default run's that the person accepted; it returns the app's id.
+func championCard(st brain.OutcomeState, c *brain.OutcomeCard) (card *brain.OutcomeCard, app string) {
+	var champ struct {
+		brain.OutcomeCard
+		Stage *brain.Slot `json:"stage"`
+	}
+	if c == nil || json.Unmarshal(st.Champion, &champ) != nil || champ.Stage == nil || champ.Stage.App == "" {
+		return c, ""
+	}
+	out := *c
+	out.Drivers, out.Judge, out.Features = champ.Drivers, champ.Judge, champ.Features
+	if champ.Rule != "" {
+		out.Rule = champ.Rule
+	}
+	if len(champ.Counts) > 0 {
+		out.Counts, out.Cuts = champ.Counts, champ.Cuts
+	}
+	return &out, champ.Stage.App
+}
+
+// markLabelDrivers flags each driver read from a column the outcome's condition is built from, such as
+// fare_amount for tip_amount >= 0.2 * fare_amount: it follows from the definition, so it explains nothing.
+func markLabelDrivers(out *gen.OutcomeCard, raw json.RawMessage) {
+	var spec brain.Spec
+	if out.Drivers == nil || json.Unmarshal(raw, &spec) != nil || spec.Label.Condition == "" {
+		return
+	}
+	words := map[string]bool{}
+	for _, w := range conditionWord.FindAllString(spec.Label.Condition, -1) {
+		words[w] = true
+	}
+	for i := range *out.Drivers {
+		d := &(*out.Drivers)[i]
+		if _, col, ok := strings.Cut(d.Feature, "_"); ok && words[col] {
+			yes := true
+			d.FromLabel = &yes
+		}
+	}
+}
+
+var conditionWord = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 
 func (s *Server) addCost(ctx context.Context, id, sk string, out *gen.OutcomeCard) error {
 	reader, ok := s.deps.Home.Blobs.(interface {

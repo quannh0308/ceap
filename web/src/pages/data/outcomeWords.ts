@@ -1,5 +1,5 @@
 import type { components } from '../../api/schema';
-import { count, money, percent } from '../../lib/format';
+import { count, money, percent, sentence } from '../../lib/format';
 
 export type OutcomeCard = components['schemas']['OutcomeCard'];
 export type OutcomeWindow = components['schemas']['OutcomeWindow'];
@@ -67,7 +67,7 @@ const STOPPED = new Set(['refused', 'error']);
 
 export function describeGate(card: OutcomeCard): string {
   if (card.state === 'running') return 'Running now.';
-  if (STOPPED.has(card.state) || card.passed === undefined) return card.reason ?? 'The run did not start.';
+  if (STOPPED.has(card.state) || card.passed === undefined) return card.reason ? sentence(card.reason) : 'The run did not start.';
   if (card.passed) return `Passed: the model ${gateRule(card)}.`;
   return `Did not pass: the model had to ${gateRule(card)}. It failed on: ${(card.failed ?? []).join('; ')}.`;
 }
@@ -118,7 +118,9 @@ export function describeScores(card: OutcomeCard): string | undefined {
 }
 
 export function describePredicts(card: OutcomeCard): string {
-  const who = card.mode === 'first' ? 'A capped first model CEAP trained by itself.' : 'The gated run after Accept.';
+  const who = card.championApp
+    ? `The champion learned on the features of the ${card.championApp} app, which beat CEAP's own features.`
+    : card.mode === 'first' ? 'A capped first model CEAP trained by itself.' : 'The gated run after Accept.';
   if (!card.predicts) return who;
   const rows = card.population ? ` (rows where ${card.population})` : '';
   return `Predicts: ${card.predicts}${rows}. ${who}`;

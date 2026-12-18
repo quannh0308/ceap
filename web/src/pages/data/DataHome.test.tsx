@@ -7,7 +7,7 @@ import { API, renderApp, server, useMockServer } from '../../test/render';
 import { rankActions } from './Actions';
 import { findFamily, groupFamilies } from './families';
 import { labelCategory } from './categories';
-import { findMove } from './DataHomeLayout';
+import { countSteps, findMove } from './DataHomeLayout';
 import { describeWritten } from './StatusColumns';
 import { describeFix, lacksContact } from './homeWords';
 import { describeState } from './NotReady';
@@ -267,4 +267,12 @@ test('the questions fold asks to confirm the columns first when the data is not 
   const card = await screen.findByRole('region', { name: 'Questions CEAP asked about this data' });
   expect(await within(card).findByRole('link', { name: 'Confirm what each column means first' })).toHaveAttribute('href', '/data/online_retail/details/columns');
   expect(screen.queryByText(/no version with a confirmed schema/)).not.toBeInTheDocument();
+});
+
+test('the Pipeline badge names the steps that wait on a person', () => {
+  const step = (name: string, state: string) => ({ loop: 1, number: 1, name, does: '', state, text: '', counts: [] });
+  expect(countSteps(undefined)).toBeUndefined();
+  expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [step('Ingest and parse', 'done')], production: [] })).toBeUndefined();
+  expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [step('Confirm meaning', 'attention')], production: [] })).toBe('Waits: Confirm meaning');
+  expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [step('Confirm meaning', 'attention')], production: [step('Score', 'failed')] })).toBe('2 wait: Confirm meaning, Score');
 });

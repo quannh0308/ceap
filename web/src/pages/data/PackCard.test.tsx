@@ -28,3 +28,14 @@ test('a pack the evidence chose is in use and asks to be confirmed', async () =>
   expect(pack).toHaveTextContent('CEAP reads this data with the Bank pack, from the data itself: 11 of 11 columns match the bank pack, and isFraud reads as its label.');
   expect(within(pack).getByRole('button', { name: 'Confirm the Bank pack' })).toBeEnabled();
 });
+
+test('with no pack over the match bar the card says the general pack is used and offers no pack', async () => {
+  server.use(http.get(`${API}/families/:id/packs`, () => HttpResponse.json({
+    id: 'paysim', packs: ['general@1.0.0'], confirmed: false, offers: [],
+    closest: { pack: 'bank@1.1.0', reason: '4 of 19 columns match the bank pack' },
+  })));
+  renderApp('/data/paysim');
+  const pack = await screen.findByRole('region', { name: 'Role pack' });
+  expect(pack).toHaveTextContent('CEAP reads this data with the general pack. No pack matches enough of its columns to offer: the closest is Bank, where 4 of 19 columns match the bank pack.');
+  expect(within(pack).queryByRole('button')).toBeNull();
+});
