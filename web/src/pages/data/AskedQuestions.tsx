@@ -89,6 +89,20 @@ function AnswerDetails({ q }: { q: AskedQuestion }) {
   );
 }
 
+/** SqlDetails lists the cube queries behind an answer; a model answer reads its numbers from the model card instead. */
+function SqlDetails({ q }: { q: AskedQuestion }) {
+  if (q.sql.length === 0) {
+    const from = q.method === 'model' ? 'the model card of its last judged run' : 'no query yet: the question waits for its source';
+    return <p className="muted">Numbers from {from}.</p>;
+  }
+  return (
+    <details className="story-sql">
+      <summary>SQL</summary>
+      {q.sql.map((s) => <pre key={s}><code>{s}</code></pre>)}
+    </details>
+  );
+}
+
 function QuestionCard({ q }: { q: AskedQuestion }) {
   return (
     <li className="asked-card">
@@ -109,10 +123,7 @@ function QuestionCard({ q }: { q: AskedQuestion }) {
         <ul>{q.why.map((w) => <li key={w}>{w}</li>)}</ul>
         <p className="muted">Metric: {q.metric}, {q.formula}. Columns: {q.columns.join(', ')}.</p>
       </details>
-      <details className="story-sql">
-        <summary>SQL</summary>
-        {q.sql.map((s) => <pre key={s}><code>{s}</code></pre>)}
-      </details>
+      <SqlDetails q={q} />
     </li>
   );
 }

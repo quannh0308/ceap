@@ -62,6 +62,11 @@ function CopyStep({ id, p }: { id: string; p: Proposal }) {
   );
 }
 
+/** loadCost writes a load estimate in USD; under a cent reads as under 0.01 USD. */
+export function loadCost(usd: number): string {
+  return usd < 0.01 ? 'under 0.01 USD' : `about ${usd.toFixed(2)} USD`;
+}
+
 function Facts({ p }: { p: Proposal }) {
   const s = p.source;
   const range = s.from && s.to ? `${s.from} to ${s.to}` : 'no dates; the same for every month';
@@ -74,7 +79,7 @@ function Facts({ p }: { p: Proposal }) {
       <dt>Covers</dt><dd>{range}</dd>
       <dt>Size</dt><dd>{s.size}{rows}</dd>
       <dt>Refresh</dt><dd>{s.refresh}</dd>
-      <dt>Cost</dt><dd>about {s.costUsd.toFixed(2)} USD to load (estimate)</dd>
+      <dt>Cost</dt><dd>{loadCost(s.costUsd)} to load (estimate)</dd>
     </dl>
   );
 }
