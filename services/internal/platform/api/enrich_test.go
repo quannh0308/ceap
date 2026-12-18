@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
@@ -73,4 +74,11 @@ func mustModels(t *testing.T, s *Server, f home.Family) []cube.Model {
 		t.Fatal(err)
 	}
 	return ms
+}
+
+func TestALoadThatSucceedsAfterAFailureDropsTheOldReason(t *testing.T) {
+	e := cube.Enriched{Status: cube.EnrichFailed, Reason: "no object under the prefix"}
+	if !loaded(&e, dataset.Dataset{Status: dataset.StatusReady, Version: 2, RowCount: 466034}, fixedNow) || e.Reason != "" || e.Rows != 466034 || e.Version != 2 {
+		t.Fatalf("%+v", e)
+	}
 }

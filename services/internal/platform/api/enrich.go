@@ -173,7 +173,7 @@ func (s *Server) claim(ctx context.Context, d ImportDeps, f home.Family, src cub
 func loaded(e *cube.Enriched, v dataset.Dataset, now time.Time) bool {
 	switch v.Status {
 	case dataset.StatusReady:
-		e.Status, e.Rows, e.Version = cube.EnrichLoaded, v.RowCount, v.Version
+		e.Status, e.Rows, e.Version, e.Reason = cube.EnrichLoaded, v.RowCount, v.Version, ""
 		if e.LoadedAt == "" {
 			e.LoadedAt = now.UTC().Format(time.RFC3339)
 		}
@@ -181,7 +181,7 @@ func loaded(e *cube.Enriched, v dataset.Dataset, now time.Time) bool {
 	case dataset.StatusFailed:
 		e.Status, e.Reason = cube.EnrichFailed, cmpOr(v.Reason, "the import failed")
 	default:
-		e.Status = cube.EnrichLoading
+		e.Status, e.Reason = cube.EnrichLoading, ""
 	}
 	return false
 }
