@@ -1538,6 +1538,37 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/guidance:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: startGuidance
+      x-ceap-right: approve
+      x-ceap-object: dataset:path.id
+      summary: Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/GuidanceStartInput"
+      responses:
+        "202":
+          description: The started test, waiting for new data
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/GuidanceTest"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /datasets/{id}/role:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -7045,6 +7076,24 @@ components:
         ask: { $ref: "#/components/schemas/AskCheck" }
         guidance: { $ref: "#/components/schemas/GuidancePlan" }
         weak: { type: string, description: "weak, use for ranking only, when the model the action reads scores AUC under 0.65" }
+        test: { $ref: "#/components/schemas/GuidanceTest" }
+    GuidanceStartInput:
+      type: object
+      properties:
+        goalMetric: { type: string, pattern: "^(rides|revenue)$", description: The goal metric the owner picks when the goal check warns }
+    GuidanceTest:
+      type: object
+      description: A started guidance test, its window and its read
+      required: [state, start, end, program, read, startedAt]
+      properties:
+        state: { type: string, description: "waiting_for_data, reading, reported or stopped" }
+        start: { type: string, description: First data date the test reads }
+        end: { type: string }
+        goalMetric: { type: string }
+        program: { type: string, description: The guidance program it publishes through Route, as its spec }
+        read: { $ref: "#/components/schemas/GuidanceRead" }
+        startedAt: { type: string }
+        startedBy: { type: string }
     AskCheck:
       type: object
       required: [mode, text, possible, notPossible]
@@ -7075,6 +7124,7 @@ components:
         conflict: { type: string, description: The warning when the goal makes guidance a bad idea }
         replay: { $ref: "#/components/schemas/GuidanceRead" }
         newData: { type: string }
+        dataEnd: { type: string, description: The last data date; a test reads only rows dated after its start }
         sql: { type: string }
         numbers: { type: object, additionalProperties: { type: number, format: double } }
         text: { type: string }

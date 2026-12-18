@@ -208,10 +208,23 @@ func (s *Server) addBusiness(ctx context.Context, f home.Family, out *gen.DataPr
 		return nil
 	}
 	ask := cube.CheckAsk(f.Table(p.Dataset), p.Shape)
-	return convertJSON(struct {
+	if err := convertJSON(struct {
 		Business []cube.BusinessAction `json:"business"`
 		Ask      cube.AskCheck         `json:"ask"`
-	}{cube.BusinessActions(qs, ask), ask}, out)
+	}{cube.BusinessActions(qs, ask), ask}, out); err != nil {
+		return err
+	}
+	t, err := s.readGuidanceTest(ctx, f)
+	if err != nil || t == nil {
+		return err
+	}
+	for i := range *out.Business {
+		if a := &(*out.Business)[i]; a.Guidance != nil {
+			g := convertGuidanceTest(*t, p.Version)
+			a.Test = &g
+		}
+	}
+	return nil
 }
 
 // convertJSON copies a value into its generated API type through their shared JSON names.

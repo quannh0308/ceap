@@ -142,6 +142,7 @@ var Rows = map[string]Row{
 	"SetRowNoun":              {Operation: "setRowNoun", Right: "build", Object: "family:path.id"},
 	"StartBrainLearning":      {Operation: "startBrainLearning", Right: "build", Object: "dataset:path.id"},
 	"StartDatasetAction":      {Operation: "startDatasetAction", Right: "approve", Object: "dataset:path.id"},
+	"StartGuidance":           {Operation: "startGuidance", Right: "approve", Object: "dataset:path.id"},
 	"StartImport":             {Operation: "startImport", Right: "build", Object: "dataset:path.id"},
 	"StartSlotRun":            {Operation: "startSlotRun", Right: "build", Object: "dataset:path.id"},
 	"UninstallApp":            {Operation: "uninstallApp", Right: "administer", Object: "org"},

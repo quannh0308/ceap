@@ -53,6 +53,7 @@ type Guidance struct {
 	Conflict string         `json:"conflict,omitempty"`
 	Replay   *TestRead      `json:"replay,omitempty"`
 	NewData  string         `json:"newData"`
+	DataEnd  string         `json:"dataEnd"`
 	SQL      string         `json:"sql"`
 	Numbers  numbers        `json:"numbers"`
 	Text     string         `json:"text"`
@@ -397,6 +398,9 @@ func lastYearWindows(months []string) (pairFrom, pairTo, afterFrom, afterTo stri
 	return y + "-01-01", y + "-05-31", y + "-06-01", y + "-06-30", true
 }
 
+// TestEnd is the last data date a test started on a day reads: its stated duration in weeks.
+func TestEnd(start string) string { return addDays(start, 7*GuidanceWeeks-1) }
+
 func addDays(day string, n int) string {
 	t, err := time.Parse(time.DateOnly, day)
 	if err != nil {
@@ -439,6 +443,7 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 	gd.Pairs = MatchPairs(w, live, touching, gd.Seed, GuidanceZones)
 	base, aa := live[:PairWeeks-PowerWeeks], live[PairWeeks-PowerWeeks:]
 	gd.Power = PowerCheck(weekDiffs(w, gd.Pairs, base, aa), TargetPct, GuidanceWeeks)
+	gd.DataEnd = end
 	gd.NewData = fmt.Sprintf("%s: the data ends %s, and the test reads only rows dated after its start.", TestNeedsData, end)
 	if hasReplay {
 		gd.Replay = replay(w, touching, gd.Seed, pf, pt, af, at)
@@ -476,7 +481,7 @@ func replay(w weekly, touching map[[2]string]bool, seed, pf, pt, af, at string) 
 // whatever version they came in. With no week inside the window it cannot report; it is proven by test only once the
 // stated duration is read.
 func ReadGuidanceTest(w weekly, gd Guidance, start string) TestRead {
-	end := addDays(start, 7*GuidanceWeeks-1)
+	end := TestEnd(start)
 	inside := weeksIn(w, start, end)
 	if len(inside) == 0 {
 		return TestRead{Label: "test", Strength: "", Text: NoNewData}

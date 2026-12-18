@@ -2059,7 +2059,10 @@ type BusinessAction struct {
 
 	// Strength observed, estimated_from_change or proven_by_test; empty when the effect is unknown
 	Strength *string `json:"strength,omitempty"`
-	Title    string  `json:"title"`
+
+	// Test A started guidance test, its window and its read
+	Test  *GuidanceTest `json:"test,omitempty"`
+	Title string        `json:"title"`
 
 	// Weak weak, use for ranking only, when the model the action reads scores AUC under 0.65
 	Weak *string `json:"weak,omitempty"`
@@ -3519,6 +3522,9 @@ type GuidancePlan struct {
 	// Conflict The warning when the goal makes guidance a bad idea
 	Conflict *string `json:"conflict,omitempty"`
 
+	// DataEnd The last data date; a test reads only rows dated after its start
+	DataEnd *string `json:"dataEnd,omitempty"`
+
 	// Executor Example: route
 	Executor string `json:"executor"`
 
@@ -3590,6 +3596,30 @@ type GuidanceRead struct {
 	Text     string    `json:"text"`
 	To       string    `json:"to"`
 	Weeks    int       `json:"weeks"`
+}
+
+// GuidanceStartInput defines model for GuidanceStartInput.
+type GuidanceStartInput struct {
+	// GoalMetric The goal metric the owner picks when the goal check warns
+	GoalMetric *string `json:"goalMetric,omitempty"`
+}
+
+// GuidanceTest A started guidance test, its window and its read
+type GuidanceTest struct {
+	End        string  `json:"end"`
+	GoalMetric *string `json:"goalMetric,omitempty"`
+
+	// Program The guidance program it publishes through Route
+	Program string       `json:"program"`
+	Read    GuidanceRead `json:"read"`
+
+	// Start First data date the test reads
+	Start     string  `json:"start"`
+	StartedAt string  `json:"startedAt"`
+	StartedBy *string `json:"startedBy,omitempty"`
+
+	// State waiting_for_data, reading, reported or stopped
+	State string `json:"state"`
 }
 
 // HappenedAfter defines model for HappenedAfter.
@@ -6700,6 +6730,9 @@ type PutDataBriefJSONRequestBody = BriefInput
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
 
+// StartGuidanceJSONRequestBody defines body for StartGuidance for application/json ContentType.
+type StartGuidanceJSONRequestBody = GuidanceStartInput
+
 // CreateImportJSONRequestBody defines body for CreateImport for application/json ContentType.
 type CreateImportJSONRequestBody = ImportRequest
 
@@ -6933,6 +6966,9 @@ type ServerInterface interface {
 	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 	// (POST /datasets/{id}/findings/{checkId}/expected)
 	MarkFindingExpected(w http.ResponseWriter, r *http.Request, id DatasetId, checkId string)
+	// StartGuidance Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+	// (POST /datasets/{id}/guidance)
+	StartGuidance(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetDataHome Read what a dataset family contains, how good its data is and the top suggested actions
 	// (GET /datasets/{id}/home)
 	GetDataHome(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -8180,6 +8216,32 @@ func (siw *ServerInterfaceWrapper) MarkFindingExpected(w http.ResponseWriter, r 
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.MarkFindingExpected(w, r, id, checkId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartGuidance operation middleware
+func (siw *ServerInterfaceWrapper) StartGuidance(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartGuidance(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11546,6 +11608,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/cube", wrapper.PostDatasetCube)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/asked", wrapper.GetFamilyQuestions)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/enrichments/{source}", wrapper.LoadEnrichment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/datasets/{id}/guidance", wrapper.StartGuidance)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/datasets/{id}/role", wrapper.PutFamilyRole)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/products", wrapper.ListDatasetProducts)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/datasets/{id}/customers", wrapper.GetDatasetCustomers)
@@ -13813,6 +13876,99 @@ func (response MarkFindingExpected502JSONResponse) VisitMarkFindingExpectedRespo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGuidanceRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *StartGuidanceJSONRequestBody
+}
+
+type StartGuidanceResponseObject interface {
+	VisitStartGuidanceResponse(w http.ResponseWriter) error
+}
+
+type StartGuidance202JSONResponse GuidanceTest
+
+func (response StartGuidance202JSONResponse) VisitStartGuidanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGuidance400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartGuidance400JSONResponse) VisitStartGuidanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGuidance401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartGuidance401JSONResponse) VisitStartGuidanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGuidance403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response StartGuidance403JSONResponse) VisitStartGuidanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGuidance404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartGuidance404JSONResponse) VisitStartGuidanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartGuidance409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartGuidance409JSONResponse) VisitStartGuidanceResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -21775,6 +21931,9 @@ type StrictServerInterface interface {
 	// MarkFindingExpected Mark a finding as expected for future runs and programs on this dataset (approvers group only)
 	// (POST /datasets/{id}/findings/{checkId}/expected)
 	MarkFindingExpected(ctx context.Context, request MarkFindingExpectedRequestObject) (MarkFindingExpectedResponseObject, error)
+	// StartGuidance Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+	// (POST /datasets/{id}/guidance)
+	StartGuidance(ctx context.Context, request StartGuidanceRequestObject) (StartGuidanceResponseObject, error)
 	// GetDataHome Read what a dataset family contains, how good its data is and the top suggested actions
 	// (GET /datasets/{id}/home)
 	GetDataHome(ctx context.Context, request GetDataHomeRequestObject) (GetDataHomeResponseObject, error)
@@ -23065,6 +23224,42 @@ func (sh *strictHandler) MarkFindingExpected(w http.ResponseWriter, r *http.Requ
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(MarkFindingExpectedResponseObject); ok {
 		if err := validResponse.VisitMarkFindingExpectedResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartGuidance operation middleware
+func (sh *strictHandler) StartGuidance(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request StartGuidanceRequestObject
+
+	request.Id = id
+
+	var body StartGuidanceJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartGuidance(ctx, request.(StartGuidanceRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartGuidance")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartGuidanceResponseObject); ok {
+		if err := validResponse.VisitStartGuidanceResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

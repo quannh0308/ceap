@@ -1,5 +1,9 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useApi } from '../../api/context';
+import { readData } from '../../api/result';
 import type { components } from '../../api/schema';
 import { count } from '../../lib/format';
+import { Button } from '../../ui/Button';
 import { Chip, type Tone } from '../../ui/Chip';
 import { Fold, Skeleton } from '../../ui/Surfaces';
 import { useProposals } from './briefQueries';
@@ -8,6 +12,7 @@ type BusinessAction = components['schemas']['BusinessAction'];
 type AskCheck = components['schemas']['AskCheck'];
 type GuidancePlan = components['schemas']['GuidancePlan'];
 type GuidanceRead = components['schemas']['GuidanceRead'];
+type GuidanceTest = components['schemas']['GuidanceTest'];
 
 export const STRENGTH_WORDS: Record<string, string> = {
   observed: 'Observed',
@@ -41,8 +46,45 @@ export function ReplayBlock({ read }: { read: GuidanceRead }) {
   );
 }
 
+function useStartGuidance(id: string) {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (goalMetric?: string) =>
+      readData(await api.POST('/datasets/{id}/guidance', { params: { path: { id } }, body: goalMetric ? { goalMetric } : {} })),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['data-proposals', id] }),
+  });
+}
+
+/** GuidanceStart starts the test once its power check passed; a goal conflict asks for the goal metric first. */
+export function StartedTest({ test }: { test: GuidanceTest }) {
+  return (
+    <p className="guidance-test" aria-label="Started test">
+      <Chip tone="primary">{test.state === 'waiting_for_data' ? 'Started, waiting for new data' : 'Reading'}</Chip>{' '}
+      Window {test.start} to {test.end}. {test.read.text}
+    </p>
+  );
+}
+
+function GuidanceStart({ id, plan, test }: { id: string; plan: GuidancePlan; test?: GuidanceTest }) {
+  const start = useStartGuidance(id);
+  if (test) return <StartedTest test={test} />;
+  if (!plan.power.passed) return null;
+  const metrics = plan.conflict ? ['rides', 'revenue'] : [undefined];
+  return (
+    <div className="guidance-start">
+      {metrics.map((m) => (
+        <Button key={m ?? 'start'} variant="tonal" disabled={start.isPending} onClick={() => start.mutate(m)}>
+          {m ? `Start the test, goal metric ${m}` : 'Start the test'}
+        </Button>
+      ))}
+      {start.isError && <p role="alert">The test did not start: {String(start.error)}</p>}
+    </div>
+  );
+}
+
 /** GuidanceDetail shows the guidance program: the fixed matched pairs, the power check, the goal check and the replay. */
-export function GuidanceDetail({ plan }: { plan: GuidancePlan }) {
+export function GuidanceDetail({ plan, id = '', test }: { plan: GuidancePlan; id?: string; test?: GuidanceTest }) {
   const pw = plan.power;
   return (
     <div className="guidance">
@@ -69,11 +111,12 @@ export function GuidanceDetail({ plan }: { plan: GuidancePlan }) {
         </table>
       </Fold>
       {plan.replay && <ReplayBlock read={plan.replay} />}
+      {id && <GuidanceStart id={id} plan={plan} test={test} />}
     </div>
   );
 }
 
-function BusinessCard({ action, total }: { action: BusinessAction; total: number }) {
+function BusinessCard({ id, action, total }: { id: string; action: BusinessAction; total: number }) {
   return (
     <li className={`action-card business${action.rank === 1 ? ' top' : ''}`}>
       <div className="action-card-head">
@@ -89,7 +132,7 @@ function BusinessCard({ action, total }: { action: BusinessAction; total: number
         <dt>Who can do it</dt><dd>{action.who}</dd>
         <dt>Next rung</dt><dd>{action.next}</dd>
       </dl>
-      {action.guidance && <GuidanceDetail plan={action.guidance} />}
+      {action.guidance && <GuidanceDetail plan={action.guidance} id={id} test={action.test} />}
       {action.saw.length > 0 && (
         <Fold title="What CEAP saw">
           <ul className="saw">{action.saw.map((s) => <li key={s}>{s}</li>)}</ul>
@@ -111,11 +154,11 @@ export function AskCard({ ask }: { ask: AskCheck }) {
   );
 }
 
-function BusinessList({ business, reason }: { business: BusinessAction[]; reason?: string }) {
+function BusinessList({ id, business, reason }: { id: string; business: BusinessAction[]; reason?: string }) {
   if (business.length === 0) return <p className="muted">No business action yet{reason ? `: ${reason}` : '.'}</p>;
   return (
     <ol className="action-cards" aria-label="Business actions">
-      {business.map((a) => <BusinessCard key={a.id} action={a} total={business.length} />)}
+      {business.map((a) => <BusinessCard key={a.id} id={id} action={a} total={business.length} />)}
     </ol>
   );
 }
@@ -127,7 +170,7 @@ export function BusinessActions({ id }: { id: string }) {
   return (
     <section className="business-actions" aria-label="Business actions">
       <h2 className="action-group-title">Business actions</h2>
-      <BusinessList business={q.data?.business ?? []} reason={q.data?.businessReason} />
+      <BusinessList id={id} business={q.data?.business ?? []} reason={q.data?.businessReason} />
       {q.data?.ask && <AskCard ask={q.data.ask} />}
     </section>
   );

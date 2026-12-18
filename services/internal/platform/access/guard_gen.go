@@ -1400,6 +1400,16 @@ func (g *Guard) StartDatasetAction(ctx context.Context, req gen.StartDatasetActi
 	return resp, err
 }
 
+func (g *Guard) StartGuidance(ctx context.Context, req gen.StartGuidanceRequestObject) (gen.StartGuidanceResponseObject, error) {
+	c, err := g.check(ctx, "StartGuidance",
+		Ref{Kind: "dataset", Right: "approve", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.StartGuidance(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) StartImport(ctx context.Context, req gen.StartImportRequestObject) (gen.StartImportResponseObject, error) {
 	c, err := g.check(ctx, "StartImport",
 		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})

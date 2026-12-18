@@ -2056,7 +2056,10 @@ type BusinessAction struct {
 
 	// Strength observed, estimated_from_change or proven_by_test; empty when the effect is unknown
 	Strength *string `json:"strength,omitempty"`
-	Title    string  `json:"title"`
+
+	// Test A started guidance test, its window and its read
+	Test  *GuidanceTest `json:"test,omitempty"`
+	Title string        `json:"title"`
 
 	// Weak weak, use for ranking only, when the model the action reads scores AUC under 0.65
 	Weak *string `json:"weak,omitempty"`
@@ -3516,6 +3519,9 @@ type GuidancePlan struct {
 	// Conflict The warning when the goal makes guidance a bad idea
 	Conflict *string `json:"conflict,omitempty"`
 
+	// DataEnd The last data date; a test reads only rows dated after its start
+	DataEnd *string `json:"dataEnd,omitempty"`
+
 	// Executor Example: route
 	Executor string `json:"executor"`
 
@@ -3587,6 +3593,30 @@ type GuidanceRead struct {
 	Text     string    `json:"text"`
 	To       string    `json:"to"`
 	Weeks    int       `json:"weeks"`
+}
+
+// GuidanceStartInput defines model for GuidanceStartInput.
+type GuidanceStartInput struct {
+	// GoalMetric The goal metric the owner picks when the goal check warns
+	GoalMetric *string `json:"goalMetric,omitempty"`
+}
+
+// GuidanceTest A started guidance test, its window and its read
+type GuidanceTest struct {
+	End        string  `json:"end"`
+	GoalMetric *string `json:"goalMetric,omitempty"`
+
+	// Program The guidance program it publishes through Route
+	Program string       `json:"program"`
+	Read    GuidanceRead `json:"read"`
+
+	// Start First data date the test reads
+	Start     string  `json:"start"`
+	StartedAt string  `json:"startedAt"`
+	StartedBy *string `json:"startedBy,omitempty"`
+
+	// State waiting_for_data, reading, reported or stopped
+	State string `json:"state"`
 }
 
 // HappenedAfter defines model for HappenedAfter.
@@ -6697,6 +6727,9 @@ type PutDataBriefJSONRequestBody = BriefInput
 // ReviewDatasetCheckJSONRequestBody defines body for ReviewDatasetCheck for application/json ContentType.
 type ReviewDatasetCheckJSONRequestBody = CheckReview
 
+// StartGuidanceJSONRequestBody defines body for StartGuidance for application/json ContentType.
+type StartGuidanceJSONRequestBody = GuidanceStartInput
+
 // CreateImportJSONRequestBody defines body for CreateImport for application/json ContentType.
 type CreateImportJSONRequestBody = ImportRequest
 
@@ -7148,6 +7181,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
 	MarkFindingExpected(ctx context.Context, id DatasetId, checkId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartGuidanceWithBody Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /datasets/{id}/guidance (the `StartGuidance` operationId).
+	StartGuidanceWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartGuidance Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /datasets/{id}/guidance (the `StartGuidance` operationId).
+	StartGuidance(ctx context.Context, id DatasetId, body StartGuidanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetDataHome Read what a dataset family contains, how good its data is and the top suggested actions
 	//
@@ -8755,6 +8802,40 @@ func (c *Client) LoadEnrichment(ctx context.Context, id DatasetId, source string
 // Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
 func (c *Client) MarkFindingExpected(ctx context.Context, id DatasetId, checkId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewMarkFindingExpectedRequest(c.Server, id, checkId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartGuidanceWithBody Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /datasets/{id}/guidance (the `StartGuidance` operationId).
+func (c *Client) StartGuidanceWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartGuidanceRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartGuidance Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /datasets/{id}/guidance (the `StartGuidance` operationId).
+func (c *Client) StartGuidance(ctx context.Context, id DatasetId, body StartGuidanceJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartGuidanceRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -12613,6 +12694,53 @@ func NewMarkFindingExpectedRequest(server string, id DatasetId, checkId string) 
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewStartGuidanceRequest calls the generic StartGuidance builder with application/json body
+func NewStartGuidanceRequest(server string, id DatasetId, body StartGuidanceJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartGuidanceRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewStartGuidanceRequestWithBody constructs an http.Request for the StartGuidance method, with any body, and a specified content type
+func NewStartGuidanceRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/guidance"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -17796,6 +17924,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /datasets/{id}/findings/{checkId}/expected (the `MarkFindingExpected` operationId).
 	MarkFindingExpectedWithResponse(ctx context.Context, id DatasetId, checkId string, reqEditors ...RequestEditorFn) (*MarkFindingExpectedResponse, error)
 
+	// StartGuidanceWithBodyWithResponse Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/guidance (the `StartGuidance` operationId).
+	StartGuidanceWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartGuidanceResponse, error)
+
+	// StartGuidanceWithResponse Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /datasets/{id}/guidance (the `StartGuidance` operationId).
+	StartGuidanceWithResponse(ctx context.Context, id DatasetId, body StartGuidanceJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGuidanceResponse, error)
+
 	// GetDataHomeWithResponse Read what a dataset family contains, how good its data is and the top suggested actions
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -20922,6 +21064,82 @@ func (r MarkFindingExpectedResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r MarkFindingExpectedResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartGuidanceResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *GuidanceTest
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartGuidanceResponse) GetJSON202() *GuidanceTest {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartGuidanceResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartGuidanceResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartGuidanceResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartGuidanceResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartGuidanceResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r StartGuidanceResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartGuidanceResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartGuidanceResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartGuidanceResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -28679,6 +28897,32 @@ func (c *ClientWithResponses) MarkFindingExpectedWithResponse(ctx context.Contex
 	return ParseMarkFindingExpectedResponse(rsp)
 }
 
+// StartGuidanceWithBodyWithResponse Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/guidance (the `StartGuidance` operationId).
+func (c *ClientWithResponses) StartGuidanceWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartGuidanceResponse, error) {
+	rsp, err := c.StartGuidanceWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartGuidanceResponse(rsp)
+}
+
+// StartGuidanceWithResponse Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /datasets/{id}/guidance (the `StartGuidance` operationId).
+func (c *ClientWithResponses) StartGuidanceWithResponse(ctx context.Context, id DatasetId, body StartGuidanceJSONRequestBody, reqEditors ...RequestEditorFn) (*StartGuidanceResponse, error) {
+	rsp, err := c.StartGuidance(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartGuidanceResponse(rsp)
+}
+
 // GetDataHomeWithResponse Read what a dataset family contains, how good its data is and the top suggested actions
 //
 // Returns a wrapper object for the known response body format(s).
@@ -32248,6 +32492,67 @@ func ParseMarkFindingExpectedResponse(rsp *http.Response) (*MarkFindingExpectedR
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartGuidanceResponse parses an HTTP response from a StartGuidanceWithResponse call
+func ParseStartGuidanceResponse(rsp *http.Response) (*StartGuidanceResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartGuidanceResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest GuidanceTest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

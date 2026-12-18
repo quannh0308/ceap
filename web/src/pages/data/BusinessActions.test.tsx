@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { components } from '../../api/schema';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { GuidanceDetail } from './BusinessActions';
+import { GuidanceDetail, StartedTest } from './BusinessActions';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
@@ -53,4 +53,11 @@ test('a refused guidance plan says why and how long it would need', () => {
   render(<GuidanceDetail plan={plan(false)} />);
   expect(screen.getByText('Power check refused')).toBeInTheDocument();
   expect(screen.getByText(/It would need 9 weeks/)).toBeInTheDocument();
+});
+
+test('a started guidance test says it waits for new data and cannot report without it', () => {
+  const test = { state: 'waiting_for_data', start: '2017-01-01', end: '2017-01-28', program: 'kind: guidance', startedAt: '2026-12-18T19:00:00Z',
+    read: { label: 'test', strength: '', from: '', to: '', weeks: 0, pairs: 0, effectPct: 0, lowPct: 0, highPct: 0, perPair: [], halfHigh: 0, stopped: false, text: 'This test cannot report: no new data' } };
+  render(<StartedTest test={test} />);
+  expect(screen.getByLabelText('Started test')).toHaveTextContent('Window 2017-01-01 to 2017-01-28. This test cannot report: no new data');
 });

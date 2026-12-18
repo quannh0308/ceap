@@ -978,6 +978,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/guidance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the guidance test CEAP proposes, after its power check and goal check; it reads only rows dated inside its window */
+        post: operations["startGuidance"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/role": {
         parameters: {
             query?: never;
@@ -4358,6 +4377,25 @@ export interface components {
             guidance?: components["schemas"]["GuidancePlan"];
             /** @description weak, use for ranking only, when the model the action reads scores AUC under 0.65 */
             weak?: string;
+            test?: components["schemas"]["GuidanceTest"];
+        };
+        GuidanceStartInput: {
+            /** @description The goal metric the owner picks when the goal check warns */
+            goalMetric?: string;
+        };
+        /** @description A started guidance test, its window and its read */
+        GuidanceTest: {
+            /** @description waiting_for_data, reading, reported or stopped */
+            state: string;
+            /** @description First data date the test reads */
+            start: string;
+            end: string;
+            goalMetric?: string;
+            /** @description The guidance program it publishes through Route */
+            program: string;
+            read: components["schemas"]["GuidanceRead"];
+            startedAt: string;
+            startedBy?: string;
         };
         AskCheck: {
             /** @description ask: a person key and a contact column; route: a key alone; none: no person key */
@@ -4395,6 +4433,8 @@ export interface components {
             conflict?: string;
             replay?: components["schemas"]["GuidanceRead"];
             newData: string;
+            /** @description The last data date; a test reads only rows dated after its start */
+            dataEnd?: string;
             sql: string;
             numbers: {
                 [key: string]: number;
@@ -8245,6 +8285,37 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    startGuidance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["GuidanceStartInput"];
+            };
+        };
+        responses: {
+            /** @description The started test, waiting for new data */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuidanceTest"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     putFamilyRole: {
