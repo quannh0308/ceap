@@ -98,13 +98,16 @@ def gain_at(
 
 
 def calibration_error(c: Cells, pos: NDArray[Any], neg: NDArray[Any]) -> float:
-    """Mean gap between the predicted and the observed rate over 20 equal-count chance bins."""
+    """Gap between the predicted and the observed rate over 20 chance bins, weighted by their rows.
+
+    Tied chances merge quantile edges, so the bins are not equal; weighting by rows keeps a small
+    top bin from counting as much as a twentieth of the test window.
+    """
     n = pos + neg
-    bins = np.bincount(c.chance_bin, weights=n, minlength=CALIBRATION_BINS)
     hits = np.bincount(c.chance_bin, weights=pos, minlength=CALIBRATION_BINS)
     sums = np.bincount(c.chance_bin, weights=c.chance * n, minlength=CALIBRATION_BINS)
-    keep = bins > 0
-    return float(np.mean(np.abs(sums[keep] - hits[keep]) / bins[keep])) if keep.any() else 0.0
+    rows = n.sum()
+    return float(np.abs(sums - hits).sum() / rows) if rows else 0.0
 
 
 def judge_cells(

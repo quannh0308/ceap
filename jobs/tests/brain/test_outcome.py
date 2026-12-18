@@ -351,3 +351,19 @@ def test_with_auto_train_off_only_the_window_counts_are_written(
     first = db.body(f"BRAIN#{TABLE}", f"FIRST#label-{TABLE}-is_fraud#1")
     assert first["state"] == "not_run" and first["mode"] == "count" and not s3.objects
     assert sum(w["positives"] + w["negatives"] for w in first["counts"].values()) == len(card)
+
+
+def test_calibration_error_weights_each_chance_bin_by_its_rows() -> None:
+    from ceap_jobs.trust.bins import Cells, calibration_error
+
+    one = np.asarray([1.0])
+    c = Cells(
+        model=np.asarray([0, 1]),
+        rule=np.asarray([0, 0]),
+        positives=np.asarray([10.0, 5.0]),
+        negatives=np.asarray([9990.0, 5.0]),
+        chance=np.asarray([0.001, 0.4]),
+        chance_sq=one,
+        chance_bin=np.asarray([0, 1]),
+    )
+    assert abs(calibration_error(c, c.positives, c.negatives) - (0 + abs(4 - 5)) / 10010) < 1e-12
