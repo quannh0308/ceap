@@ -14,6 +14,8 @@ import { apiFunctionArn } from './program-schedules';
 import { StageConfig } from './stage-config';
 
 export const BRAIN_LEARN_TIMEOUT_HOURS = 12;
+/** The weighted sample of 5,000,000 rows crosses the driver as about 1 GB of Arrow batches (44c proof on nyc_yellow). */
+export const MAX_RESULT_SIZE = '8g';
 
 export function brainLearnName(config: StageConfig): string {
   return `ceap-${config.stage}-brainlearn`;
@@ -92,7 +94,10 @@ export class BrainStates extends Construct {
   }
 
   private outcomeArgs(step: string): Record<string, string> {
-    return { '--step': step, '--spec': '{% $string($run.spec) %}', '--mode': '{% $run.mode %}', '--run': '{% $states.context.Execution.Name %}' };
+    return {
+      '--step': step, '--spec': '{% $string($run.spec) %}', '--mode': '{% $run.mode %}', '--run': '{% $states.context.Execution.Name %}',
+      '--conf': `spark.driver.maxResultSize=${MAX_RESULT_SIZE}`,
+    };
   }
 
   /** step is one gated Glue run of the brain job, sized by the plan; a refusal or a failure is written on the run's item. */

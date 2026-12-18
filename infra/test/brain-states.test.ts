@@ -52,3 +52,8 @@ test('a failed step keeps the Glue error message, and a refusal the gate sentenc
   const refused = JSON.parse(await jsonata(expr).evaluate({}, { states: { input: { Error: 'BudgetRefused', Cause: JSON.stringify({ errorMessage: 'brain all did not start: over the 0.50 USD cap' }) } }, run, parse: (t: string) => JSON.parse(t) }));
   expect(refused).toMatchObject({ state: 'refused', reason: 'brain all did not start: over the 0.50 USD cap' });
 });
+
+test('an outcome step lets the 5,000,000-row sample reach the driver', () => {
+  const args = (machine('ceap-test-brainlearn').LearnRun.Arguments as { Arguments: Record<string, string> }).Arguments;
+  expect(args['--conf']).toBe('spark.driver.maxResultSize=8g');
+});
