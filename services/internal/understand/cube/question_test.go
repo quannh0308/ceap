@@ -285,3 +285,14 @@ func TestAGroundedPhrasingReplacesTheTemplateWords(t *testing.T) {
 		t.Fatal("the model input holds SQL")
 	}
 }
+
+func TestAYesNoRateAndAPairKeepTheirTemplateWords(t *testing.T) {
+	yesNo := Asked{Question: Question{Template: "customer.segment.rate", Method: MethodAggregate},
+		Answer: Answer{Text: "Churn rate by online security, highest first: No 41.77% (1,461 of 3,498); Yes 14.61% (295 of 2,019)."}}
+	contract := Asked{Question: Question{Template: "customer.segment.rate", Method: MethodAggregate},
+		Answer: Answer{Text: "Churn rate by contract, highest first: Month-to-month 42.71% (1,655 of 3,875); One year 11.27% (166 of 1,473)."}}
+	pair := Asked{Question: Question{Template: "customer.pair.events", Method: MethodAggregate}}
+	if !keepsTemplate(&yesNo) || keepsTemplate(&contract) || !keepsTemplate(&pair) {
+		t.Fatalf("keeps %v %v %v", keepsTemplate(&yesNo), keepsTemplate(&contract), keepsTemplate(&pair))
+	}
+}

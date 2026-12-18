@@ -110,7 +110,7 @@ func Phrase(ctx context.Context, conv llm.Converser, model string, q *Questions)
 	limit := make(chan struct{}, phraseParallel)
 	var wg sync.WaitGroup
 	for i := range q.Asked[:min(MaxPhrased, len(q.Asked))] {
-		if q.Asked[i].Question.Method == MethodTest {
+		if keepsTemplate(&q.Asked[i]) {
 			continue
 		}
 		wg.Go(func() {
@@ -123,6 +123,16 @@ func Phrase(ctx context.Context, conv llm.Converser, model string, q *Questions)
 	for i := range q.Asked {
 		q.ModelUsed = q.ModelUsed || q.Asked[i].Answer.Phrased
 	}
+}
+
+// yesNoPart is a part of an answer that names a bare Yes or No value, which reads right only next to its column name.
+var yesNoPart = regexp.MustCompile(`(?:: |; )(?:Yes|No) \d`)
+
+// keepsTemplate is an answer a phrasing could turn around: a test, a share of a pair whose two counts read alike, or
+// a rate by a Yes or No value that a phrasing can read as "with" or "without".
+func keepsTemplate(a *Asked) bool {
+	q := &a.Question
+	return q.Method == MethodTest || q.Template == "customer.pair.events" || yesNoPart.MatchString(a.Answer.Text)
 }
 
 func phraseOne(ctx context.Context, conv llm.Converser, model string, q Questions, a *Asked) {
