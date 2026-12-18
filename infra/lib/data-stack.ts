@@ -119,6 +119,11 @@ export class DataStack extends Stack {
     });
   }
 
+  /** The slot subnet names its own zone, so synth needs no zone lookup in the stage account. */
+  override get availabilityZones(): string[] {
+    return [`${this.region}a`, `${this.region}b`];
+  }
+
   private grantJobs(config: StageConfig, tableBucketName: string, namespace: s3tables.CfnNamespace): void {
     const jobGrant = { config, tableBucketName, database: NAMESPACE, roleArn: this.jobs.role.roleArn };
     grantDatabase(this, 'JobDatabaseGrant', { ...jobGrant, permissions: JOB_DATABASE_PERMISSIONS }).addResourceDependency(namespace);
