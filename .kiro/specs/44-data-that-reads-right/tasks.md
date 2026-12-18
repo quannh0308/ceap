@@ -159,11 +159,11 @@ Risks that could double a part:
 - [x] 44c.9 Next action after a pass (0.5 day)
   - [x] 9.1 "Hold risky payments with the Fraud check app" only when the payment table fits the app's PaySim schema; else a program on the rows with the alert flag; no change to the app
   - _Requirements: 14.1-14.3_
-- [ ] 44c.10 Proof and docs (2-2.5 days)
-  - [ ] 10.1 Card fraud from the capped first model, its numbers and cost on the card before Accept, then Accept; PaySim fraud against `isFlaggedFraud`, with Fraud check holds unchanged; Fin loan default refused with counts
-  - [ ] 10.2 Second card version: the newest two months as an append run on AWS (S3 to S3, under 1 USD estimate), scored with no person action, drift shown
-  - [ ] 10.3 `nyc_yellow` tip outcome on `payment_type = 1` with `tip_amount` and `total_amount` as leakage: sample train, full test judge, score all card-paid trips; time and cost in doc 10
-  - [ ] 10.4 Docs 12, 13; `make check` green
+- [x] 44c.10 Proof and docs (2-2.5 days)
+  - [x] 10.1 Card fraud from the capped first model, its numbers and cost on the card before Accept, then Accept; PaySim fraud against `isFlaggedFraud`, with Fraud check holds unchanged; Fin loan default refused with counts
+  - [x] 10.2 Second card version: the newest two months as an append run on AWS (S3 to S3, under 1 USD estimate), scored with no person action, drift shown (as built: card version 6 imported, 276,742 rows; Card has no champion, it failed calibration, so the no-person score and drift ran on PaySim version 3, 606,500 rows)
+  - [x] 10.3 `nyc_yellow` tip outcome on `payment_type = 1` with `tip_amount` and `total_amount` as leakage: sample train, full test judge, score all card-paid trips; time and cost in doc 10
+  - [x] 10.4 Docs 12, 13; `make check` green
   - _Requirements: 15.1-15.5, 18.1_
 
 ## Part 44d: Stage slots (8-11 days; after 44c has two non-shop champions)
