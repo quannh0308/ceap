@@ -293,19 +293,7 @@ func (s *Server) listModels(ctx context.Context, f home.Family, p brain.Plan, st
 		}
 		out = append(out, lm)
 	}
-	for i := range out {
-		if out[i].Card == nil {
-			continue
-		}
-		slots, err := s.listSlots(ctx, f, out[i].Name)
-		if err != nil {
-			return nil, err
-		}
-		if len(slots) > 0 {
-			out[i].Slots = &slots
-		}
-	}
-	return out, nil
+	return out, s.addSlots(ctx, f, out)
 }
 
 // addLabelCard puts a label outcome's first model or accepted run on its brain entry.

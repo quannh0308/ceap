@@ -138,9 +138,9 @@ func (f failedFS) Open(name string) (fs.File, error) {
 // StageApps are the apps that may replace that stage for an outcome of that kind, in catalog order.
 func (c Catalog) StageApps(stage, kind string) []Entry {
 	var out []Entry
-	for _, e := range c.entries {
-		if _, ok := e.Manifest.FindStage(stage, kind); ok {
-			out = append(out, e)
+	for i := range c.entries {
+		if _, ok := c.entries[i].Manifest.FindStage(stage, kind); ok {
+			out = append(out, c.entries[i])
 		}
 	}
 	return out

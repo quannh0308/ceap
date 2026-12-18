@@ -8,6 +8,7 @@ OUTSIDE = "https://example.com"
 
 def build(spark: Any, rows: Any, ctx: dict[str, Any]) -> Any:
     import boto3
+    from pyspark.sql import functions as sf
 
     s3 = boto3.client("s3")
     p = ctx["probe"]
@@ -36,4 +37,4 @@ def build(spark: Any, rows: Any, ctx: dict[str, Any]) -> Any:
         except Exception as e:
             report[name] = {"refused": True, "error": f"{type(e).__name__}: {str(e)[:200]}"}
     ctx["report"]["probe"] = report
-    return rows.select("entity_key", "label_time").limit(0)
+    return rows.select("entity_key", "label_time").limit(1).withColumn("probe", sf.lit(0.0))

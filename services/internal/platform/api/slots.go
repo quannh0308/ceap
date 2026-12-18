@@ -56,13 +56,32 @@ func (s *Server) StartSlotRun(ctx context.Context, req gen.StartSlotRunRequestOb
 	return gen.StartSlotRun202JSONResponse{App: in.App, Stage: gen.SlotResultStage(in.Stage), State: "running", StartedAt: &started}, nil
 }
 
+// addSlots puts the judged slot apps on each outcome that has a card.
+func (s *Server) addSlots(ctx context.Context, f home.Family, out []gen.LearnedModel) error {
+	for i := range out {
+		if out[i].Card == nil {
+			continue
+		}
+		slots, err := s.listSlots(ctx, f, out[i].Name)
+		if err != nil {
+			return err
+		}
+		if len(slots) > 0 {
+			out[i].Slots = &slots
+		}
+	}
+	return nil
+}
+
 // listSlots reads the slot cards of every stage app on one outcome, newest first.
 func (s *Server) listSlots(ctx context.Context, f home.Family, name string) ([]gen.SlotResult, error) {
 	if s.deps.Home.Blobs == nil {
 		return nil, nil
 	}
 	var out []gen.SlotResult
-	for _, e := range s.deps.Apps.Apps() {
+	entries := s.deps.Apps.Apps()
+	for i := range entries {
+		e := &entries[i]
 		if len(e.Manifest.Provides.Stages) == 0 {
 			continue
 		}
