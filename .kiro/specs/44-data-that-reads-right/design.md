@@ -1075,12 +1075,12 @@ under 50 USD.
 | Fin loan defaults (`status` B or D) | about 76 of 682 loans in the public data | read on dev 2026-12-17 (44b.0): B 31 and D 45, 76 of 682 (A 203, C 403); refused either way (bank pack) |
 | Olist and Online Retail reach the shop margin through `Suggest` | yes | read on dev 2026-12-17 (44b.0): Olist shop 36 of 36 columns (telco 2, bank 0), Online Retail shop 8 of 8 (telco 1); both win by the margin, so no shop evidence work |
 | Olist's current pack choice | confirmed or default | read on dev 2026-12-17 (44b.0): not confirmed, so it read the default packs; after 44b it reads shop through the suggestion |
-| XGBoost on one G.2X driver at 5,000,000 × 200 with weights | fits (4 GB float32) | hard gate in 44c.0.2; fallback `xgboost.spark` |
-| History window pass on 24.9M card rows | one shuffle by card | to measure in 44c.0.1 |
-| Distinct counts in 30 and 90-day frames | `approx_count_distinct` or daily sets | to measure in 44c.0.1 |
-| pandas UDF scoring rate on `nyc_yellow` | 1-3 hours on 10 workers | to measure in 44c.0.3 on a 10% slice |
-| Bin error of PR-AUC from 10,000 bins | under 0.001 | to measure in 44c.0.4 |
-| 40c slices and 40d memos on outcome models | may read shop columns | to check in 44c.0.5 |
+| XGBoost on one G.2X driver at 5,000,000 × 200 with weights | fits (4 GB float32) | passed in 44c.0.2 (2026-12-18, dev): peak memory 7.39 GB of 32 GB, `QuantileDMatrix` 36.7 s, one fit 716 s at depth 8 and 600 trees, 378 s at depth 6 and 400 trees (`hist`, 8 threads); `xgboost.spark` not needed |
+| History window pass on 24.9M card rows | one shuffle by card | measured in 44c.0.1 on a 10% slice (2,366,320 rows, 4 G.1X): 28.2-28.9 s for all 1, 7, 30 and 90-day frames, about 20,000 rows per worker second; `nyc_yellow` keyed by pickup zone did not end in 1,082 s on 10 G.1X (265 zones, skewed), so `nyc_yellow` runs with no history key |
+| Distinct counts in 30 and 90-day frames | `approx_count_distinct` or daily sets | measured in 44c.0.1: exact `size(array_distinct(collect_list))` took 28.2 s and `approx_count_distinct` 35.7 s on the same slice, so every frame uses the exact count |
+| pandas UDF scoring rate on `nyc_yellow` | 1-3 hours on 10 workers | measured in 44c.0.3: 96,264,421 rows scored in 133 s on 10 G.1X with 600 trees of depth 8 and 13 features, about 72,000 rows per worker second; all 962,681,221 rows would take about 22 minutes on 10 workers (estimate); sizing uses 20,000 rows per worker second to leave room for 200 features |
+| Bin error of PR-AUC from 10,000 bins | under 0.001 | measured in 44c.0.4 on the card slice test window (473,418 rows, 1,735 frauds): equal-count bins give a PR-AUC error of 0.0026, over the bar; bins with half their edges at the positives' quantiles give 0.0000 and a recall error of 0.0005, so the judge uses those |
+| 40c slices and 40d memos on outcome models | may read shop columns | checked in 44c.0.5: 40c slices read the shop feature kinds (`monitor/kinds.py`), and 40d memos read the shop plan's pinned tables (`brainReadsOf`), so outcome models are left out of both in 44 and the model card says so |
 | Glue egress on dev, a private subnet with no NAT | none exists | to build in 44d.4 |
 | Capped first model fits 0.50 USD on `card_history` | yes, with a 5x negative sample (estimate) | to measure in 44c.11 from the 44c.0 rates |
 | `$files` per-partition nulls for `nyc_yellow` | monthly partitions | answered in 44a.4: the profile keeps no per-partition nulls, so every table uses the one gated count by month on its 43c sample at mining (`business/collected.go`); a table under 50,000,000 rows with no sample is counted in full |

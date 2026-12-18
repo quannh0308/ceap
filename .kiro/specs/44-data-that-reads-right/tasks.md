@@ -109,13 +109,13 @@ Risks that could double a part:
 
 ## Part 44c: Learn any outcome (21.5-25.5 days)
 
-- [ ] 44c.0 Gates on dev, with a throwaway script (1.5-2 days)
-  - [ ] 0.1 History window pass on a 10% slice of `card_history` and of `nyc_yellow`: time, workers, cost; distinct counts in 30 and 90-day frames (`approx_count_distinct` or daily sets), with the choice recorded
-  - [ ] 0.2 Hard gate: XGBoost in Glue on one G.2X driver at 5,000,000 × 200 float32 with weights: memory and single-fit time; on failure, record the `xgboost.spark` fallback and its effort
-  - [ ] 0.3 Score rate of the `trees.json` pandas UDF on a 10% slice of `nyc_yellow`
-  - [ ] 0.4 Bin error of PR-AUC and recall from 10,000 bins against the exact values on the card slice
-  - [ ] 0.5 Whether 40c slices and 40d memos read shop columns
-  - [ ] 0.6 Record the answers in the design's "Things to check" table
+- [x] 44c.0 Gates on dev, with a throwaway script (1.5-2 days)
+  - [x] 0.1 History window pass on a 10% slice of `card_history` and of `nyc_yellow`: time, workers, cost; distinct counts in 30 and 90-day frames (`approx_count_distinct` or daily sets), with the choice recorded
+  - [x] 0.2 Hard gate: XGBoost in Glue on one G.2X driver at 5,000,000 × 200 float32 with weights: memory and single-fit time; on failure, record the `xgboost.spark` fallback and its effort
+  - [x] 0.3 Score rate of the `trees.json` pandas UDF on a 10% slice of `nyc_yellow`
+  - [x] 0.4 Bin error of PR-AUC and recall from 10,000 bins against the exact values on the card slice
+  - [x] 0.5 Whether 40c slices and 40d memos read shop columns
+  - [x] 0.6 Record the answers in the design's "Things to check" table
 - [ ] 44c.1 Outcome spec and checks (2-2.5 days)
   - [ ] 1.1 `Outcome.Spec` (`column`, `event` with `match: any|none`, `population`), `Supported()` counts accepted specs; the learn route takes a spec
   - [ ] 1.2 Checks before spend with reasons: columns, grammar, horizon above 0 and within a third of the span, leakage, 500 train positives and negatives, 100 test positives; refused pack outcomes shown with reason and counts (Fin loan default)
