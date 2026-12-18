@@ -12,9 +12,10 @@ func TestATransactionTableWithNoOutcomeAsksByBandAndByMonth(t *testing.T) {
 	bands := Cells{Rows: []Cell{
 		cellOf([]string{"1000.00 to 10000.00"}, map[string]float64{"rows": 500_000, "s_amount": 2_000_000_000}),
 		cellOf([]string{"10000.00 to 100000.00"}, map[string]float64{"rows": 90_000, "s_amount": 3_000_000_000}),
+		cellOf([]string{"0.00 to 100.00"}, map[string]float64{"rows": 200_000, "s_amount": 6_000_000}),
 	}}
 	band, ok := g.moneyByBand(bands)
-	if !ok || band.a.Where != "amount band 10,000 to 100,000, 60.0% of amount" || Grounded(band.a.Text, band.a.Numbers) != nil {
+	if !ok || band.a.Where != "amount band 10,000 to 100,000, 59.9% of amount" || !strings.Contains(band.a.Text, "0 to 100 0.1% of the amount") || Grounded(band.a.Text, band.a.Numbers) != nil {
 		t.Fatalf("band %+v", band.a)
 	}
 	months := Cells{Rows: []Cell{

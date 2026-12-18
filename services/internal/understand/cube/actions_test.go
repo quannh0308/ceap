@@ -160,3 +160,12 @@ func TestAReviewActionNamesItsTimeUnitAndAnUnwordedLeverMakesNoAction(t *testing
 		t.Fatalf("actions %+v", acts)
 	}
 }
+
+func TestAFixActionNamesTheLevelAndWhereItGathers(t *testing.T) {
+	fix := Asked{Question: Question{ID: "level_template", Lever: ActFix, Actionability: 1, Readiness: ReadyNow, Method: MethodAggregate,
+		Slots: map[string]string{"dimension": "template id", "level": "WARN"}}, Answer: Answer{Text: "x", Where: "WARN lines at template id t15"}}
+	acts := BusinessActions(Questions{Shape: ShapeLog, Roles: Roles(ShapeLog), Asked: []Asked{fix}}, AskCheck{})
+	if len(acts) != 1 || acts[0].Title != "Open a fix for the WARN lines that gather at one template id" {
+		t.Fatalf("actions %+v", acts)
+	}
+}

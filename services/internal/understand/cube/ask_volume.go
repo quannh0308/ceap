@@ -47,12 +47,16 @@ func (g grammar) moneyByBand(bands Cells) (found, bool) {
 	}
 	slices.SortStableFunc(kept, func(a, b Cell) int { return cmp.Compare(b.N["s_amount"], a.N["s_amount"]) })
 	n := newNumbers()
-	parts := make([]string, 0, 3)
-	for i, c := range kept[:min(3, len(kept))] {
+	shown := kept[:min(MaxRateParts, len(kept))]
+	parts := make([]string, 0, len(shown)+1)
+	for i, c := range shown {
 		label := bandWords(c.Key[0])
 		putLabel(n, fmt.Sprintf("label_%d", i), label)
 		parts = append(parts, fmt.Sprintf("%s %s of the %s (%s rows)", label, pctN(n, fmt.Sprintf("amount_%d", i), c.N["s_amount"]/all), words(p.Amount),
 			fmtN(n.put(fmt.Sprintf("rows_%d", i), c.N["rows"], 0), 0)))
+	}
+	if more := len(kept) - len(shown); more > 0 {
+		parts = append(parts, fmt.Sprintf("and %s more", fmtN(n.put("more", float64(more), 0), 0)))
 	}
 	top := kept[0]
 	q := Question{ID: "amount_band", Text: fmt.Sprintf("Which %s band moves the most %s?", words(p.Amount), words(p.Amount)), Template: "transaction.amount.band",

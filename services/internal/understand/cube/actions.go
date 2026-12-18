@@ -223,9 +223,7 @@ func leadAction(qs Questions, a *Asked, lever string, ask AskCheck) *BusinessAct
 		}
 	}
 	b.Title, b.Kind, b.Where, b.anyWhere = words.title, words.kind, slotWhere(q), words.where
-	if dim := q.Slots["dimension"]; lever == ActReview && q.Method != MethodModel && dim != "" {
-		b.Title = fmt.Sprintf("Staff reviews for the %ss with the highest %s rate", dim, q.Slots["outcome"])
-	}
+	b.Title = cmp.Or(leadTitle(lever, q), b.Title)
 	b.Who = whoCan(qs, b.Lever)
 	if q.Method == MethodTest {
 		b.Next = testNext(qs, lever)
@@ -281,6 +279,22 @@ func whoCan(qs Questions, lever string) string {
 		}
 	}
 	return "nobody can change this from the data"
+}
+
+// leadTitle is an action title that names what its lead question ranks by, when the shape's title would name another.
+func leadTitle(lever string, q *Question) string {
+	dim := q.Slots["dimension"]
+	switch {
+	case q.Method == MethodModel || dim == "":
+		return ""
+	case lever == ActReview:
+		return fmt.Sprintf("Staff reviews for the %ss with the highest %s rate", dim, q.Slots["outcome"])
+	case lever == ActForecast && q.ID == "amount_band":
+		return "Plan cash by the amount band that moves the most money"
+	case lever == ActFix && q.Slots["level"] != "":
+		return fmt.Sprintf("Open a fix for the %s lines that gather at one %s", q.Slots["level"], dim)
+	}
+	return ""
 }
 
 func slotWhere(q *Question) string {
