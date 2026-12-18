@@ -56,7 +56,7 @@ func SizeSlot(rows, positives int64, features int, s Slot) map[string]Step {
 	appWorkers := clampWorkers(int64(appRows), s.RowsPerWorkerSecond*600, 10)
 	appMinutes := StartMinutes + appRows/float64(int64(appWorkers)*s.RowsPerWorkerSecond)/60
 	judge := learn["learn"]
-	judge.Minutes += int(math.Ceil(2 * 0.2 * float64(rows) / float64(int64(judge.Workers)*2*ScoreRowsPerWorkerSecond) / 60))
+	judge.Minutes = 2*judge.Minutes + int(math.Ceil(2*(StartMinutes+0.2*float64(rows)/float64(int64(judge.Workers)*2*ScoreRowsPerWorkerSecond)/60)))
 	return map[string]Step{
 		"input": {Workers: copyWorkers, WorkerType: WorkerG1X, Minutes: int(math.Ceil(2 * (StartMinutes + copyRows/float64(int64(copyWorkers)*FeatureRowsPerWorkerSecond)/60)))},
 		"app":   {Workers: appWorkers, WorkerType: WorkerG1X, Minutes: int(math.Ceil(2 * appMinutes))},
