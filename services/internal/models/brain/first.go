@@ -359,3 +359,31 @@ func StartScore(ctx context.Context, b home.BlobStore, c Claimer, r Runner, f ho
 	run.Steps, run.Record = SizeScore(t.Rows), ScoreKey(name, t.Version)
 	return r.StartScore(ctx, run)
 }
+
+// DriftKey claims one drift challenger per outcome and scored version.
+func DriftKey(name string, version int) string { return fmt.Sprintf("DRIFT#%s#%d", name, version) }
+
+// RelearnOnDrift starts a challenger once when the champion's last scored version drifted; it replaces the champion only by the gate.
+func RelearnOnDrift(ctx context.Context, b home.BlobStore, c Claimer, r Runner, f home.Family, name string, now time.Time) (bool, error) {
+	st, ok, err := ReadOutcome(ctx, b, f.ID, name)
+	if err != nil || !ok || len(st.Champion) == 0 || len(st.Scores) == 0 {
+		return false, err
+	}
+	var scores struct {
+		DataVersion int `json:"dataVersion"`
+		Drift       struct {
+			Flags []string `json:"flags"`
+		} `json:"drift"`
+	}
+	var spec Spec
+	if json.Unmarshal(st.Scores, &scores) != nil || len(scores.Drift.Flags) == 0 || json.Unmarshal(st.Spec, &spec) != nil {
+		return false, nil
+	}
+	created, err := c.CreateBlob(ctx, Key(f.ID), DriftKey(name, scores.DataVersion), []byte(`{"state":"running"}`), now)
+	if err != nil || !created {
+		return false, err
+	}
+	t := f.Table(spec.Label.Table)
+	spec.Label.Version = t.Version
+	return true, LearnSpec(ctx, b, r, f.ID, spec, t.Rows, t.Rows, now)
+}

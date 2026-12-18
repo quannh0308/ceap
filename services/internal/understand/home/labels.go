@@ -81,3 +81,43 @@ func labelActions(x Facts) []Action {
 	}
 	return out
 }
+
+// fraudCheckFields are the payment columns the Fraud check app's online check reads, as plain names.
+var fraudCheckFields = []string{"amount", "oldbalanceorg", "newbalanceorig", "oldbalancedest", "newbalancedest", "type"}
+
+// alertActions offer the next step on a scored outcome: the Fraud check app when the payments fit its online check, else a program on the flagged rows.
+func alertActions(x Facts) []Action {
+	f := x.Family
+	var out []Action
+	for i := range f.Labels {
+		l := &f.Labels[i]
+		alerts, ok := x.Alerts["label-"+l.Dataset+"-"+l.Column]
+		if !ok || alerts == 0 {
+			continue
+		}
+		unit := Plural(f.Noun(l.Dataset))
+		a := Action{ID: "alerts-" + l.Dataset + "-" + l.Column, Kind: KindProgram, By: ByCEAP, Count: alerts, Unit: unit, Dataset: l.Dataset,
+			State: StateSuggested, Title: fmt.Sprintf("Start a program on the %s %s with the alert flag", formatCount(alerts), unit),
+			Why:  fmt.Sprintf("The %s model passed its gate and scored the newest version in batch. The program works on the flagged rows; nothing holds a payment online.", l.Column),
+			Link: "/programs?dataset=" + f.ID}
+		if fitsFraudCheck(f.Table(l.Dataset)) {
+			a.Title, a.Link = "Hold risky payments with the Fraud check app", "/apps/fraud-check"
+			a.Why = "The payment table has the columns the Fraud check app reads online, so the app can hold risky payments. Its fraud-risk model stays as it is."
+		}
+		out = append(out, a)
+	}
+	return out
+}
+
+func fitsFraudCheck(t business.Table) bool {
+	for _, want := range fraudCheckFields {
+		found := false
+		for i := range t.Columns {
+			found = found || packs.Plain(t.Columns[i].Name) == want
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}

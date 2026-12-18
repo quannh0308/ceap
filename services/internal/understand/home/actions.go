@@ -81,6 +81,8 @@ type Facts struct {
 	Installed   []string
 	// Accepted are the outcome names a person accepted, such as label-card_history-is_fraud.
 	Accepted map[string]bool
+	// Alerts are the rows with the alert flag of each accepted outcome a champion scored.
+	Alerts map[string]int64
 
 	StatusWritten time.Time
 }
@@ -135,6 +137,7 @@ func SuggestActions(x Facts) []Action {
 		out = slices.Insert(out, 0, a)
 	}
 	out = slices.Insert(out, 0, labelActions(x)...)
+	out = slices.Insert(out, 0, alertActions(x)...)
 	out = putTopFirst(out)
 	for i := range out {
 		out[i].Rank = i + 1

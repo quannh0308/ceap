@@ -166,3 +166,29 @@ func TestAcceptPromotesAPassedFirstModelWithoutRetrainingElseStartsTheRun(t *tes
 		t.Fatalf("one score run per version: %+v", jobs.scores)
 	}
 }
+
+func TestADriftedVersionStartsOneChallenger(t *testing.T) {
+	ctx, now := context.Background(), time.Date(2026, 12, 18, 3, 0, 0, 0, time.UTC)
+	f, l := cardFamily()
+	b, jobs := &claims{}, &fakeJobs{}
+	spec, _ := json.Marshal(LabelSpec(f, l))
+	st := OutcomeState{Spec: spec, Champion: json.RawMessage(`{"run":"r1"}`), Scores: json.RawMessage(`{"dataVersion":2,"drift":{"flags":[]}}`)}
+	if err := WriteOutcome(ctx, b, f.ID, "label-card_history-is_fraud", st, now); err != nil {
+		t.Fatal(err)
+	}
+	if started, err := RelearnOnDrift(ctx, b, b, jobs, f, "label-card_history-is_fraud", now); err != nil || started {
+		t.Fatalf("no drift, no challenger: %v %v", started, err)
+	}
+	st.Scores = json.RawMessage(`{"dataVersion":2,"drift":{"flags":["drift:chance"]}}`)
+	if err := WriteOutcome(ctx, b, f.ID, "label-card_history-is_fraud", st, now); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if _, err := RelearnOnDrift(ctx, b, b, jobs, f, "label-card_history-is_fraud", now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(jobs.plans) != 1 || jobs.plans[0].Mode != ModeFull {
+		t.Fatalf("one challenger per drifted version: %+v", jobs.plans)
+	}
+}

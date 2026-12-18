@@ -77,7 +77,7 @@ export class BrainStates extends Construct {
   }
 
   private buildScore(props: BrainStatesProps): sfn.IChainable {
-    const done = new sfn.Succeed(this, 'Scored');
+    const done = this.refreshHome(props.config, 'ScoreRefresh').next(new sfn.Succeed(this, 'Scored'));
     const score = this.step(props, 'Score', 'score', this.outcomeArgs('score'), done);
     const features = this.step(props, 'ScoreFeatures', 'features', this.outcomeArgs('features'), score.start);
     return this.readRun('ReadScoreRun').next(this.ownerUnit(props.config, 'ScoreUnit')).next(features.start);

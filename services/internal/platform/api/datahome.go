@@ -100,7 +100,7 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 		return home.Facts{}, err
 	}
 	x.StatusOn = setting.Enabled
-	if x.Predictions, x.Accepted, err = s.readBrainFacts(ctx, f.ID); err != nil {
+	if x.Predictions, x.Accepted, x.Alerts, err = s.readBrainFacts(ctx, f.ID); err != nil {
 		return home.Facts{}, err
 	}
 	r, ok, err := home.ReadStatusResult(ctx, s.deps.Home.Blobs, f.ID)
@@ -111,17 +111,23 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 }
 
 // readBrainFacts is what the action rules read from the brain: the predictions and the accepted outcomes.
-func (s *Server) readBrainFacts(ctx context.Context, id string) (predictions map[string]home.Prediction, accepted map[string]bool, err error) {
-	predictions, err = s.readPredictions(ctx, id)
-	if err != nil {
-		return nil, nil, err
+func (s *Server) readBrainFacts(ctx context.Context, id string) (predictions map[string]home.Prediction, accepted map[string]bool, alerts map[string]int64, err error) {
+	if predictions, err = s.readPredictions(ctx, id); err != nil {
+		return nil, nil, nil, err
 	}
 	names, err := brain.ListOutcomes(ctx, s.deps.Home.Blobs, id)
-	accepted = map[string]bool{}
+	accepted, alerts = map[string]bool{}, map[string]int64{}
 	for _, n := range names {
 		accepted[n] = true
+		st, _, err := brain.ReadOutcome(ctx, s.deps.Home.Blobs, id, n)
+		if err != nil {
+			return nil, nil, nil, err
+		}
+		if sc := convertScores(st.Scores); sc != nil && sc.Alerts != nil && len(st.Champion) > 0 {
+			alerts[n] = *sc.Alerts
+		}
 	}
-	return predictions, accepted, err
+	return predictions, accepted, alerts, err
 }
 
 func (s *Server) refreshRollup(ctx context.Context, f home.Family) (*home.Rollup, error) {

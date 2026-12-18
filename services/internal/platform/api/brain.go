@@ -217,6 +217,9 @@ func (s *Server) scoreChampions(ctx context.Context, f home.Family) error {
 		if err := brain.StartScore(ctx, s.deps.Home.Blobs, claim, s.deps.Home.Learn, f, name, s.deps.Now().UTC()); err != nil {
 			return err
 		}
+		if _, err := brain.RelearnOnDrift(ctx, s.deps.Home.Blobs, claim, s.deps.Home.Learn, f, name, s.deps.Now().UTC()); err != nil {
+			return err
+		}
 	}
 	return nil
 }
