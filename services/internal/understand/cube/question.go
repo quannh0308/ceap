@@ -25,7 +25,7 @@ const (
 	MinQuestionRows   = 1000
 	MinQuestionEvents = 20
 	MaxPhrased        = 20
-	EngineFormat      = 6
+	EngineFormat      = 7
 	EngineCapUSD      = 1.0
 )
 
@@ -64,6 +64,7 @@ type Answer struct {
 	Numbers    map[string]float64 `json:"numbers"`
 	Band       *Band              `json:"band,omitempty"`
 	Text       string             `json:"text"`
+	Where      string             `json:"where,omitempty"`
 	Limits     []string           `json:"limits,omitempty"`
 	Phrased    bool               `json:"phrased"`
 }

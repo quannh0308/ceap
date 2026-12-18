@@ -347,6 +347,7 @@ func (g grammar) tripBorough(ctx context.Context, _ tripCubes) (found, bool, err
 	}
 	f.q.Readiness, f.a.SQL = ReadyNow, []string{sqlText}
 	boroughText(&f.a, all, total)
+	f.a.Where = fmt.Sprintf("the %s zones, %s of weekday rides", all[0].name, pct(all[0].rides/total))
 	return f, true, nil
 }
 

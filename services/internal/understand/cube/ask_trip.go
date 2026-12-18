@@ -274,7 +274,12 @@ func (g grammar) tripByPlace(places Cells, m *tripMetric) (found, bool) {
 	q := Question{ID: "place_" + m.id, Text: fmt.Sprintf("Which %s values %s?", words(g.p.Place), m.verb), Template: "trip.place.metric",
 		Slots: map[string]string{"dimension": words(g.p.Place), "metric": m.name, "day_type": "weekday"}, Metric: m.name, Formula: m.formula,
 		Columns: append([]string{g.p.Place}, m.columns...), Method: MethodAggregate, Readiness: ReadyNow}
-	a := Answer{Strength: StrengthObserved, SQL: []string{places.SQL}, Numbers: n, Text: text}
+	ids := make([]string, 0, len(top))
+	for _, pl := range top {
+		ids = append(ids, pl.id)
+	}
+	a := Answer{Strength: StrengthObserved, SQL: []string{places.SQL}, Numbers: n, Text: text,
+		Where: fmt.Sprintf("%s %s, %s of weekday rides", words(g.p.Place), strings.Join(ids, ", "), pct(share/total))}
 	return found{q: q, a: a, lever: m.lever, support: total, share: share / total, what: pct(share/total) + " of weekday rides in the places it names"}, true
 }
 

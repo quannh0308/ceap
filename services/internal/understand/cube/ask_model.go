@@ -18,6 +18,7 @@ const (
 // held-out rows and what goes with a high score.
 type Model struct {
 	Name      string   `json:"name"`
+	Title     string   `json:"title,omitempty"`
 	Predicts  string   `json:"predicts"`
 	Entity    string   `json:"entity"`
 	AUC       float64  `json:"auc"`
@@ -59,12 +60,12 @@ func (g grammar) model(m *Model) (found, bool) {
 		}
 		n.put("predicts_"+tok, v, digits)
 	}
-	entity := cmpText(m.Entity, "row")
-	q := Question{ID: "model_" + m.Name, Text: fmt.Sprintf("Which %ss does the %s model rank highest for %q?", entity, m.Name, m.Predicts), Template: "model.rank",
-		Slots: map[string]string{"model": m.Name, "outcome": m.Predicts}, Metric: "chance of " + m.Predicts, Formula: "the " + m.Name + " model's score, judged by AUC on held-out rows",
+	entity, title := cmpText(m.Entity, "row"), ModelTitle(m)
+	q := Question{ID: "model_" + m.Name, Text: fmt.Sprintf("Which %ss does the %s model rank highest for %q?", entity, title, m.Predicts), Template: "model.rank",
+		Slots: map[string]string{"model": m.Name, "title": title, "outcome": m.Predicts}, Metric: "chance of " + m.Predicts, Formula: "the " + title + " model's score, judged by AUC on held-out rows",
 		Columns: m.Drivers, Method: MethodModel, Readiness: ReadyNow}
 	text := fmt.Sprintf("The %s model ranks %ss by the chance that %s. On %s held-out %ss it scores AUC %s, against %s for the best one-column rule.",
-		m.Name, entity, m.Predicts, fmtN(n.put("test_rows", float64(m.TestRows), 0), 0), entity, fmtN(n.put("auc", m.AUC, 2), 2), fmtN(n.put("rule_auc", m.RuleAUC, 2), 2))
+		title, entity, m.Predicts, fmtN(n.put("test_rows", float64(m.TestRows), 0), 0), entity, fmtN(n.put("auc", m.AUC, 2), 2), fmtN(n.put("rule_auc", m.RuleAUC, 2), 2))
 	if len(m.Drivers) > 0 {
 		text += fmt.Sprintf(" What goes with a high score: %s.", strings.Join(m.Drivers[:min(maxDrivers, len(m.Drivers))], ", "))
 	}
@@ -79,6 +80,18 @@ func (g grammar) model(m *Model) (found, bool) {
 	f := found{q: q, a: a, lever: modelLever[g.p.Shape], support: float64(m.TestRows), share: share, auc: m.AUC,
 		what: fmt.Sprintf("%s of rows, the %ss the model scores", pct(math.Min(1, share)), entity)}
 	return f, true
+}
+
+// ModelTitle is a model's plain name: a model CEAP learned from a label column, "label-<dataset>-<column>", reads as
+// the column's outcome, so label-paysim_full-is_fraud reads "fraud".
+func ModelTitle(m *Model) string {
+	if m.Title != "" {
+		return m.Title
+	}
+	if parts := strings.SplitN(m.Name, "-", 3); len(parts) == 3 && parts[0] == "label" {
+		return outcomeWords(parts[2])
+	}
+	return m.Name
 }
 
 func cmpText(s, or string) string {

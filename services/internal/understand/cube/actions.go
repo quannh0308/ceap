@@ -127,6 +127,8 @@ type BusinessAction struct {
 	Guidance   *Guidance `json:"guidance,omitempty"`
 	// Weak is "weak: use for ranking only" when the model the action reads scores AUC under WeakAUC.
 	Weak string `json:"weak,omitempty"`
+
+	anyWhere string
 }
 
 // WeakLabel is what a model under WeakAUC says on its card and in its action.
@@ -156,7 +158,9 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 	}
 	out := make([]BusinessAction, 0, len(order))
 	for _, l := range order {
-		out = append(out, *by[l])
+		b := by[l]
+		b.Where = cmp.Or(b.Where, b.anyWhere)
+		out = append(out, *b)
 	}
 	slices.SortStableFunc(out, func(a, b BusinessAction) int { return cmp.Compare(b.Score, a.Score) })
 	out = out[:min(MaxActions, len(out))]
@@ -186,6 +190,9 @@ func addAnswer(qs Questions, b *BusinessAction, a *Asked, lever string) {
 	if q.Method == MethodTest {
 		b.Next = testNext(qs, lever)
 	}
+	if b.Where == "" {
+		b.Where = cmp.Or(slotWhere(q), a.Answer.Where)
+	}
 	if a.Answer.Text != "" && len(b.Saw) < 4 {
 		b.Saw = append(b.Saw, a.Answer.Text)
 	}
@@ -212,7 +219,7 @@ func leadAction(qs Questions, a *Asked, lever string, ask AskCheck) *BusinessAct
 			b.Weak = WeakLabel
 		}
 	}
-	b.Title, b.Kind, b.Where = words.title, words.kind, cmp.Or(slotWhere(q), words.where)
+	b.Title, b.Kind, b.Where, b.anyWhere = words.title, words.kind, slotWhere(q), words.where
 	b.Who = whoCan(qs, b.Lever)
 	if q.Method == MethodTest {
 		b.Next = testNext(qs, lever)
@@ -283,7 +290,7 @@ type actionText struct{ title, kind, where string }
 func modelActs(shape string) bool { return shape == ShapeTransaction || shape == ShapeSnapshot }
 
 func modelWords(shape string, q *Question) actionText {
-	name := q.Slots["model"]
+	name := cmp.Or(q.Slots["title"], q.Slots["model"])
 	if shape == ShapeSnapshot {
 		return actionText{fmt.Sprintf("Reach the customers the %s model ranks highest, with a holdout", name), KindRoute, "the top scores, within the alert budget"}
 	}
@@ -309,7 +316,7 @@ func ModelActions(qs Questions, acts []BusinessAction, ask AskCheck) map[string]
 			continue
 		}
 		name := q.Slots["model"]
-		m := ModelAction{Model: name}
+		m := ModelAction{Model: cmp.Or(q.Slots["title"], name)}
 		if auc := a.Numbers["auc"]; auc > 0 && auc < WeakAUC {
 			m.Weak = WeakLabel
 		}

@@ -17,7 +17,8 @@ func (g grammar) dimension(col string) bool {
 }
 
 // rateBy is one "which <segment> has the highest <outcome> rate" answer over cells keyed by value.
-func rateBy(cells []Cell, label func(Cell) string) (text string, n numbers, share float64, ok bool) {
+// rateBy is the outcome rate by each kept cell, highest first; top is the highest one, as an action's Where names it.
+func rateBy(cells []Cell, label func(Cell) string) (text, top string, n numbers, share float64, ok bool) {
 	var kept []Cell
 	var events float64
 	for _, c := range cells {
@@ -27,7 +28,7 @@ func rateBy(cells []Cell, label func(Cell) string) (text string, n numbers, shar
 		}
 	}
 	if len(kept) < 2 || events == 0 {
-		return "", nil, 0, false
+		return "", "", nil, 0, false
 	}
 	slices.SortStableFunc(kept, func(a, b Cell) int { return cmp.Or(cmp.Compare(rate(b), rate(a)), strings.Compare(label(a), label(b))) })
 	n = newNumbers()
@@ -43,7 +44,8 @@ func rateBy(cells []Cell, label func(Cell) string) (text string, n numbers, shar
 	if more := len(kept) - len(shown); more > 0 {
 		parts = append(parts, fmt.Sprintf("and %s more", fmtN(n.put("more", float64(more), 0), 0)))
 	}
-	return strings.Join(parts, "; "), n, kept[0].N["outcome"] / events, true
+	top = fmt.Sprintf("%s, %s%% (%s of %s)", label(kept[0]), fmtN(n["rate_0"], 2), fmtN(kept[0].N["outcome"], 0), fmtN(kept[0].N["rows"], 0))
+	return strings.Join(parts, "; "), top, n, kept[0].N["outcome"] / events, true
 }
 
 // putLabel stores the numbers a cell's label shows, such as the ends of an amount band, as the label writes them.
@@ -113,7 +115,7 @@ func (g grammar) segmentQuestions(segments Cells) (out []found, strongest string
 	}
 	slices.SortStableFunc(kinds, func(a, b string) int { return cmp.Or(cmp.Compare(spread(by[b]), spread(by[a])), strings.Compare(a, b)) })
 	for _, k := range kinds[:min(MaxSegmentQuestions, len(kinds))] {
-		text, n, share, ok := rateBy(by[k], func(c Cell) string { return c.Key[1] })
+		text, top, n, share, ok := rateBy(by[k], func(c Cell) string { return c.Key[1] })
 		if !ok {
 			continue
 		}
@@ -124,7 +126,7 @@ func (g grammar) segmentQuestions(segments Cells) (out []found, strongest string
 		q := Question{ID: "segment_" + k, Text: ask, Template: "customer.segment.rate",
 			Slots: map[string]string{"segment": words(k), "outcome": outcome}, Metric: outcome + " rate", Formula: "customers with " + outcome + " over customers, by " + words(k),
 			Columns: []string{k, p.Outcome}, Method: MethodAggregate, Readiness: ReadyNow}
-		a := Answer{Strength: StrengthObserved, SQL: []string{segments.SQL}, Numbers: n,
+		a := Answer{Strength: StrengthObserved, SQL: []string{segments.SQL}, Numbers: n, Where: fmt.Sprintf("the customers with %s %s, the highest %s rate", words(k), top, outcome),
 			Text: fmt.Sprintf("%s rate by %s, highest first: %s. %s goes with %s here; this does not say why.", sentence(outcome), words(k), text, sentence(outcome), words(k))}
 		out = append(out, found{q: q, a: a, lever: ActKeep, support: g.rows, share: share, what: fmt.Sprintf("%s of customers with %s, in the highest-rate %s", pct(share), outcome, words(k))})
 	}
@@ -153,7 +155,7 @@ func (g grammar) snapshotTenure(tenure Cells) (found, bool) {
 	if p.Tenure == "" {
 		return found{}, false
 	}
-	text, n, share, ok := rateBy(tenure.Rows, func(c Cell) string { return words(p.Tenure) + " " + c.Key[0] })
+	text, top, n, share, ok := rateBy(tenure.Rows, func(c Cell) string { return words(p.Tenure) + " " + c.Key[0] })
 	if !ok {
 		return found{}, false
 	}
@@ -161,7 +163,8 @@ func (g grammar) snapshotTenure(tenure Cells) (found, bool) {
 	q := Question{ID: "tenure_rate", Text: fmt.Sprintf("Which %s band has the highest %s rate?", words(p.Tenure), outcome), Template: "customer.tenure.rate",
 		Slots: map[string]string{"segment": words(p.Tenure) + " band", "outcome": outcome}, Metric: outcome + " rate", Formula: "customers with " + outcome + " over customers, by " + words(p.Tenure) + " band",
 		Columns: []string{p.Tenure, p.Outcome}, Method: MethodAggregate, Readiness: ReadyNow}
-	a := Answer{Strength: StrengthObserved, SQL: []string{tenure.SQL}, Numbers: n, Text: fmt.Sprintf("%s rate by %s band, highest first: %s.", sentence(outcome), words(p.Tenure), text)}
+	a := Answer{Strength: StrengthObserved, SQL: []string{tenure.SQL}, Numbers: n, Where: fmt.Sprintf("the customers at %s, the highest %s rate", top, outcome),
+		Text: fmt.Sprintf("%s rate by %s band, highest first: %s.", sentence(outcome), words(p.Tenure), text)}
 	return found{q: q, a: a, lever: ActKeep, support: g.rows, share: share + spread(tenure.Rows), what: "the highest band's customers and the spread across bands"}, true
 }
 
@@ -192,7 +195,8 @@ func (g grammar) snapshotMoney(tenure Cells) (found, bool) {
 	q := Question{ID: "money_at_risk", Text: fmt.Sprintf("How much %s leaves with customers who have %s, and from which %s band?", words(m), outcome, words(p.Tenure)),
 		Template: "customer.money.risk", Slots: map[string]string{"money": words(m), "outcome": outcome, "segment": words(p.Tenure) + " band"}, Metric: "money at risk",
 		Formula: "sum of " + words(m) + " on customers with " + outcome, Columns: []string{m, p.Outcome, p.Tenure}, Method: MethodAggregate, Readiness: ReadyNow}
-	a := Answer{Strength: StrengthObserved, SQL: []string{tenure.SQL}, Numbers: n, Text: text}
+	a := Answer{Strength: StrengthObserved, SQL: []string{tenure.SQL}, Numbers: n, Text: text,
+		Where: fmt.Sprintf("the customers at %s %s, who hold the most %s at risk", words(p.Tenure), top.Key[0], words(m))}
 	return found{q: q, a: a, lever: ActKeep, support: g.rows, share: risk / all, what: fmt.Sprintf("%s of %s", pct(risk/all), words(m))}, true
 }
 
@@ -227,7 +231,9 @@ func (g grammar) snapshotPair(pairs Cells, kind string) (found, bool) {
 		Formula: "customers with " + outcome + " by " + words(best.Key[0]) + " and " + words(p.Tenure) + " band", Columns: []string{best.Key[0], p.Tenure, p.Outcome},
 		Method: MethodAggregate, Readiness: ReadyNow}
 	q.Slots["value"], q.Slots["band_value"] = best.Key[1], best.Key[2]
-	a := Answer{Strength: StrengthObserved, SQL: []string{pairs.SQL}, Numbers: n, Text: text}
+	a := Answer{Strength: StrengthObserved, SQL: []string{pairs.SQL}, Numbers: n, Text: text,
+		Where: fmt.Sprintf("the %s %s customers at %s %s: %s with %s, %s of all with %s", words(best.Key[0]), best.Key[1], words(p.Tenure), best.Key[2],
+			fmtN(best.N["outcome"], 0), outcome, pctN(n, "share", best.N["outcome"]/events), outcome)}
 	return found{q: q, a: a, lever: ActOffer, support: g.rows, share: best.N["outcome"] / events, what: fmt.Sprintf("%s of customers with %s", pct(best.N["outcome"]/events), outcome)}, true
 }
 
@@ -301,14 +307,14 @@ func (g grammar) rateQuestions(types, bands Cells) []found {
 			if by.col == "" || len(by.cells.Rows) < 2 {
 				continue
 			}
-			text, n, share, ok := rateBy(by.cells.Rows, func(c Cell) string { return bandWords(c.Key[0]) })
+			text, top, n, share, ok := rateBy(by.cells.Rows, func(c Cell) string { return bandWords(c.Key[0]) })
 			if !ok {
 				continue
 			}
 			q := Question{ID: "rate_" + by.id, Text: fmt.Sprintf("Which %s has the highest %s rate?", by.dim, outcome), Template: "transaction.rate",
 				Slots: map[string]string{"dimension": by.dim, "outcome": outcome}, Metric: outcome + " rate", Formula: "rows with " + outcome + " over rows, by " + by.dim,
 				Columns: []string{by.col, p.Outcome}, Method: MethodAggregate, Readiness: ReadyNow}
-			a := Answer{Strength: StrengthObserved, SQL: []string{by.cells.SQL}, Numbers: n,
+			a := Answer{Strength: StrengthObserved, SQL: []string{by.cells.SQL}, Numbers: n, Where: fmt.Sprintf("the rows with %s %s, the highest %s rate", by.dim, top, outcome),
 				Text: fmt.Sprintf("%s rate by %s, highest first: %s. %s goes with %s here; this does not say why.", sentence(outcome), by.dim, text, sentence(outcome), by.dim)}
 			out = append(out, found{q: q, a: a, lever: ActBlock, support: g.rows, share: share, what: fmt.Sprintf("%s of %s rows in the highest-rate %s", pct(share), outcome, by.dim)})
 		}
@@ -351,7 +357,8 @@ func (g grammar) rateByTime(ctx context.Context) (found, bool, error) {
 	q := Question{ID: "rate_time", Text: fmt.Sprintf("In which %s is the %s rate highest?", key, outcome), Template: "transaction.rate.time",
 		Slots: map[string]string{"dimension": key, "outcome": outcome}, Metric: outcome + " rate", Formula: "rows with " + outcome + " over rows, by " + key,
 		Columns: []string{p.Time, p.Outcome}, Method: MethodAggregate, Readiness: ReadyNow}
-	a := Answer{Strength: StrengthObserved, SQL: []string{cells.SQL}, Numbers: n, Text: text}
+	a := Answer{Strength: StrengthObserved, SQL: []string{cells.SQL}, Numbers: n, Text: text,
+		Where: fmt.Sprintf("%s %s, the highest %s rate: %s%% (%s of %s)", key, hi.Key[0], outcome, fmtN(n["hi_rate"], 2), fmtN(hi.N["outcome"], 0), fmtN(hi.N["rows"], 0))}
 	share := hi.N["outcome"] / events
 	return found{q: q, a: a, lever: ActReview, support: g.rows, share: share, what: fmt.Sprintf("%s of %s rows in the highest-rate %s", pct(share), outcome, key)}, true, nil
 }
@@ -379,7 +386,8 @@ func (g grammar) moneyByType(types Cells) (found, bool) {
 	q := Question{ID: "amount_type", Text: fmt.Sprintf("Which %s moves the most %s?", words(p.Type), words(p.Amount)), Template: "transaction.amount.type",
 		Slots: map[string]string{"dimension": words(p.Type), "metric": words(p.Amount)}, Metric: "share of " + words(p.Amount), Formula: "sum of " + words(p.Amount) + " by " + words(p.Type) + " over the total",
 		Columns: []string{p.Type, p.Amount}, Method: MethodAggregate, Readiness: ReadyNow}
-	a := Answer{Strength: StrengthObserved, SQL: []string{types.SQL}, Numbers: n, Text: fmt.Sprintf("Share of %s by %s: %s.", words(p.Amount), words(p.Type), strings.Join(parts, "; "))}
+	a := Answer{Strength: StrengthObserved, SQL: []string{types.SQL}, Numbers: n, Text: fmt.Sprintf("Share of %s by %s: %s.", words(p.Amount), words(p.Type), strings.Join(parts, "; ")),
+		Where: fmt.Sprintf("%s %s, %s of %s", words(p.Type), kept[0].Key[0], pct(kept[0].N["s_amount"]/all), words(p.Amount))}
 	return found{q: q, a: a, lever: ActForecast, support: g.rows, share: kept[0].N["s_amount"] / all, what: fmt.Sprintf("%s of %s", pct(kept[0].N["s_amount"]/all), words(p.Amount))}, true
 }
 

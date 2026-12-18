@@ -112,3 +112,41 @@ func TestAFraudModelLeadsAReviewActionWithinTheAlertBudget(t *testing.T) {
 		t.Fatalf("fraud model %+v", got)
 	}
 }
+
+func TestSnapshotAndTransactionActionsNameTheirSegment(t *testing.T) {
+	g := grammar{p: Plan{Tenure: "tenure", Outcome: "churn", Type: "use_chip", Amount: "amount"}, rows: 7032}
+	cell := func(key string, events, rows float64) Cell {
+		return Cell{Key: []string{key}, N: map[string]float64{"outcome": events, "rows": rows, "s_amount": rows}}
+	}
+	tenure, ok := g.snapshotTenure(Cells{Rows: []Cell{cell("13-24", 294, 1024), cell("1-12", 1037, 2175)}})
+	if !ok || tenure.a.Where != "the customers at tenure 1-12, 47.68% (1,037 of 2,175), the highest churn rate" {
+		t.Fatalf("tenure where %q", tenure.a.Where)
+	}
+	keep := Asked{Question: tenure.q, Answer: tenure.a}
+	keep.Question.Lever, keep.Question.Actionability = ActKeep, 1
+	acts := BusinessActions(Questions{Shape: ShapeSnapshot, Roles: Roles(ShapeSnapshot), Asked: []Asked{keep}}, AskCheck{Mode: AskRoute})
+	if len(acts) != 1 || acts[0].Where != tenure.a.Where {
+		t.Fatalf("keep action %+v", acts)
+	}
+	money, ok := g.moneyByType(Cells{Rows: []Cell{cell("Swipe Transaction", 1, 15_000), cell("Online Transaction", 1, 3000)}})
+	if !ok || money.a.Where != "use chip Swipe Transaction, 83.3% of amount" {
+		t.Fatalf("money where %q", money.a.Where)
+	}
+}
+
+func TestALabelModelReadsByItsOutcome(t *testing.T) {
+	g := grammar{p: Plan{Shape: ShapeTransaction}, rows: 306_921}
+	f, ok := g.model(&Model{Name: "label-paysim_full-is_fraud", Predicts: "the transaction is fraud", Entity: "transaction", AUC: 0.99, TestRows: 1000})
+	if !ok || strings.Contains(f.q.Text+f.a.Text, "label-") || !strings.Contains(f.a.Text, "The fraud model ranks transactions") {
+		t.Fatalf("question %q answer %q", f.q.Text, f.a.Text)
+	}
+	f.q.Lever, f.q.Actionability = ActReview, 1
+	qs := Questions{Shape: ShapeTransaction, Roles: Roles(ShapeTransaction), Asked: []Asked{{Question: f.q, Answer: f.a}}}
+	acts := BusinessActions(qs, AskCheck{Mode: AskRoute})
+	if len(acts) != 1 || acts[0].Title != "Review the transactions the fraud model ranks highest, within the daily alert budget" {
+		t.Fatalf("actions %+v", acts)
+	}
+	if m := ModelActions(qs, acts, AskCheck{Mode: AskRoute})["label-paysim_full-is_fraud"]; m.Model != "fraud" || m.FeedsID != acts[0].ID {
+		t.Fatalf("model action %+v", m)
+	}
+}
