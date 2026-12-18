@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -86,8 +87,9 @@ func stateOf(st brain.OutcomeState, c *brain.OutcomeCard, accepted bool) string 
 func convertCard(c *brain.OutcomeCard, predicts string) gen.OutcomeCard {
 	out := gen.OutcomeCard{State: c.State, Mode: cmpText(c.Mode == "", brain.ModeFirst, c.Mode), Reason: optionalText(c.Reason), Predicts: optionalText(predicts),
 		Rule: optionalText(c.Rule), Leakage: &c.Leakage, Windows: convertWindows(c), TrainedAt: parseBuiltAt(c.TrainedAt)}
-	if c.CapUSD > 0 {
-		out.CapUsd = &c.CapUSD
+	if c.CapUSD > 0 || c.Mode == brain.ModeFirst {
+		limit := cmp.Or(c.CapUSD, brain.FirstCapUSD)
+		out.CapUsd = &limit
 	}
 	if c.Estimate > 0 {
 		out.EstimateUsd = &c.Estimate

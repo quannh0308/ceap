@@ -263,7 +263,7 @@ def describe_feature(name: str) -> str:
         word = {"sum": "Sum", "avg": "Mean", "max": "Largest"}[parts[1]]
         return f"{word} of {'_'.join(parts[2:-1])} of the key in the last {parts[-1]}"
     if name.startswith("c_"):
-        return f"How often this {name[2:]} was seen before"
+        return f"Share of train rows with this {name[2:]}"
     if name.startswith("t_"):
         return {"t_hour": "Hour of the day", "t_weekday": "Day of the week"}[name]
     return name[2:]
