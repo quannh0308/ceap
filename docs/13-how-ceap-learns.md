@@ -331,6 +331,18 @@ Since milestone 44d an app may replace one stage of one accepted outcome: its fe
 
 **Judge.** In the same run the default stage learns on the same version, windows and test rows. The app's features (or its scores, calibrated by CEAP on the calibration window) are judged by the same gate against the rule, and the app's test scores against the default's on the same rows. The app becomes the champion when it passes the gate and the lower bound of its gap over the default (PR-AUC for a rare outcome, else AUC) is above 0. What the app reports about itself is shown beside CEAP's numbers and never used. A scores-only model app is judged but never promoted, because CEAP cannot score a new version without it.
 
+**Proof on dev (2026-12-18).** PaySim `is_fraud`, data version 2: 6,362,620 rows, 1,293,535 test rows with a unique key, rule `is_flagged_fraud` at PR-AUC 0.006. Each run took 12 to 17 minutes and 0.14 to 0.31 USD of Glue.
+
+| App | Stage | PR-AUC | Default PR-AUC | Gap over default, 95% | Result |
+|---|---|---|---|---|---|
+| `features-sql` (balance errors and empty-account flags) | features | 0.994 | 0.953 | +0.037 to +0.045 | passed; leak check 30,000 rows at cuts 377, 398 and 479; champion |
+| `fraud-check-features` | features | 0.960 | 0.953 | +0.005 to +0.010 | failed: calibration error 0.00066 is over a fifth of the base rate |
+| `logistic-model` | model | 0.142 | 0.953 | -0.821 to -0.799 | failed the gate and lost to the default |
+
+The `slot-probe` app was refused on all nine tries: landing `uploads/` and `imports/`, a read and a write under `models/`, the lake table and its catalog entry, the other tables of the lake catalog, the outcome's feature table, and `https://example.com` ("Network is unreachable").
+
+**Not built in 44.** A new version of an outcome whose champion came from a features app is not scored: the score step says so. Scoring it needs the app to run on the new version through the slot workflow first.
+
 ## Known limits (milestone 38)
 
 - **Training-serving skew in the bad-review rule.** The band "not delivered when reviewed" (59.8% on Olist, `docs/12-real-data.md`) uses the delivery state at the review time. At prediction time an open order has no review, so its review time is unknown. Open orders get this band rate, which comes from reviewed orders that may differ from them. The bad-review features have the same gap (`gate_delivery`).

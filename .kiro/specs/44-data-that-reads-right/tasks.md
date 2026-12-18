@@ -168,20 +168,20 @@ Risks that could double a part:
 
 ## Part 44d: Stage slots (8-11 days; after 44c has two non-shop champions)
 
-- [ ] 44d.1 Manifest `provides.stages`, validation and the catalog (1-1.5 days)
+- [x] 44d.1 Manifest `provides.stages`, validation and the catalog (1-1.5 days) (as built: `app.Stage`, runtime `glue`, `Catalog.StageApps`, `POST /datasets/{id}/brain/slots`, `SLOT#` cards on the Brain page)
   - _Requirements: 16.1-16.3_
-- [ ] 44d.2 Slot role and slot input (3-3.5 days)
-  - [ ] 2.1 `infra/lib/slot-role.ts`: reads only its run's slot input, writes only its output and `slot-models/<app>/<run>/`, denies landing, `ceap`, `models/*` and other units; 43b and 41c rights
-  - [ ] 2.2 Glue connection on a private subnet with no NAT, VPC endpoints for S3, Glue, S3 Tables and Logs
-  - [ ] 2.3 Slot input copy in `ceap_slot.run_<id>`: personal columns as `__h` only; for the model slot, test labels dropped; dropped at run end; `infra/lib/slot-states.ts`
-  - [ ] 2.4 Denial tests: CDK assertions on the policy and the connection; a dev probe app refused on landing, another unit, another model and an outside host
+- [x] 44d.2 Slot role and slot input (3-3.5 days)
+  - [x] 2.1 `infra/lib/slot-role.ts`: reads only its run's slot input, writes only its output and `slot-models/<app>/<run>/`, denies landing, `ceap`, `models/*` and other units; 43b and 41c rights
+  - [x] 2.2 Glue connection on a private subnet with no NAT, VPC endpoints for S3, Glue, S3 Tables and Logs (as built: also Lake Formation and STS)
+  - [x] 2.3 Slot input copy in `ceap_slot.run_<id>`: personal columns as `__h` only; for the model slot, test labels dropped; dropped at run end; `infra/lib/slot-states.ts` (as built: in its own table bucket `ceap-<stage>-slot`, one slot run at a time by a stage lock)
+  - [x] 2.4 Denial tests: CDK assertions on the policy and the connection; a dev probe app refused on landing, another unit, another model and an outside host
   - _Requirements: 17.5, 17.6_
-- [ ] 44d.3 The features slot (2-2.5 days)
-  - [ ] 3.1 Run the app, copy out after checks, judge against the default
-  - [ ] 3.2 Leak check: 3 cut times in the test window on a 10,000-key entity sample, features before each cut equal to the full run; single-feature AUC guard
+- [x] 44d.3 The features slot (2-2.5 days)
+  - [x] 3.1 Run the app, copy out after checks, judge against the default
+  - [x] 3.2 Leak check: 3 cut times in the test window on a 10,000-key entity sample, features before each cut equal to the full run; single-feature AUC guard (as built: the cut runs read every row before the cut; only the comparison is sampled)
   - _Requirements: 17.1, 17.2, 17.4_
-- [ ] 44d.4 The model slot (1.5-2 days)
-  - [ ] 4.1 Train and calibration windows with labels, test window without; `trees.json` or scores tables; CEAP joins its kept test labels and computes the gate numbers itself
+- [x] 44d.4 The model slot (1.5-2 days)
+  - [x] 4.1 Train and calibration windows with labels, test window without; `trees.json` or scores tables; CEAP joins its kept test labels and computes the gate numbers itself
   - _Requirements: 17.3, 17.4_
-- [ ] 44d.5 Proof on PaySim: `features-sql` app and `fraud-check-features` (a copy of the Fraud check `features.sql`, the app unchanged) on PaySim fraud, judged against the default; docs 13 (0.5-1.5 days)
+- [x] 44d.5 Proof on PaySim: `features-sql` app and `fraud-check-features` (a copy of the Fraud check `features.sql`, the app unchanged) on PaySim fraud, judged against the default; docs 13 (0.5-1.5 days)
   - _Requirements: 18.1-18.5_
