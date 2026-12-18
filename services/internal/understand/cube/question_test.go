@@ -296,3 +296,13 @@ func TestAYesNoRateAndAPairKeepTheirTemplateWords(t *testing.T) {
 		t.Fatalf("keeps %v %v %v", keepsTemplate(&yesNo), keepsTemplate(&contract), keepsTemplate(&pair))
 	}
 }
+
+func TestAPhrasingThatSaysAFallTwiceIsRefused(t *testing.T) {
+	a := Answer{Strength: StrengthObserved, Numbers: map[string]float64{"rides": -0.7}, Text: "Rides -0.7% on rainy weekdays."}
+	if err := CheckPhrase("Do rides change on rainy weekdays?", "On rainy weekdays rides drop by -0.7%.", a); err == nil {
+		t.Fatal("a doubled sign passed")
+	}
+	if err := CheckPhrase("Do rides change on rainy weekdays?", "On rainy weekdays rides change by -0.7%.", a); err != nil {
+		t.Fatalf("a plain change was refused: %v", err)
+	}
+}

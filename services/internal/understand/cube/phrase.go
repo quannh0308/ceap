@@ -92,8 +92,14 @@ func checkText(t string, a Answer) error {
 	if a.Strength != StrengthProven && overClaim.MatchString(t) {
 		return fmt.Errorf("the phrasing claims a strength no test gave: %q", overClaim.FindString(t))
 	}
+	if doubleSign.MatchString(t) {
+		return fmt.Errorf("the phrasing says a fall twice: %q", doubleSign.FindString(t))
+	}
 	return nil
 }
+
+// doubleSign is a fall word before a negative number, such as "drop by -0.7%", which reads as a rise.
+var doubleSign = regexp.MustCompile(`(?i)\b(drop|fall|fell|decline|decrease|shrink)\w*\s+(by\s+)?-\d`)
 
 // keepWords are readings and labels a phrasing must keep word for word when the template says them.
 var keepWords = []string{"not road speed", "not demand", "goes with", "does not say why", "no change in rides larger than", "cannot separate", "needs a test", "effect unknown"}
