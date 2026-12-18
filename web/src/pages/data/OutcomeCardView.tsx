@@ -4,7 +4,7 @@ import { useSnackbar } from '../../ui/Snackbar';
 import { describeProblem } from '../../ui/Surfaces';
 import { DriverBars } from './Brain';
 import { useBrain, useStartAction, type LearnedModel } from './homeQueries';
-import { compareRows, describeCalibration, describeGate, describePredicts, describeScores, describeShare, describeSpan, listEvidence, nameAccept, nameWindow, type OutcomeCard } from './outcomeWords';
+import { compareRows, describeCalibration, describeGate, describePredicts, describeScores, describeShare, describeShift, describeSpan, listEvidence, nameAccept, nameWindow, type OutcomeCard } from './outcomeWords';
 
 function WindowTable({ card }: { card: OutcomeCard }) {
   const windows = card.windows ?? [];
@@ -51,7 +51,7 @@ export function OutcomeCardView({ id, model, card }: { id: string; model: Learne
       <p className={`gate ${card.passed ? 'passed' : ''}`}>{describeGate(card)}</p>
       <WindowTable card={card} />
       <CompareTable card={card} />
-      <Lines texts={[card.rule && `Rule: ${card.rule}.`, describeCalibration(card)]} />
+      <Lines texts={[card.rule && `Rule: ${card.rule}.`, describeCalibration(card), describeShift(card)]} />
       {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves the first model: ${model.outcome}`} /></>}
       <Evidence card={card} />
       <Lines texts={[describeScores(card)]} />

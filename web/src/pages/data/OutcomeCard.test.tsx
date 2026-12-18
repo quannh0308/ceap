@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { compareRows, describeCost, describeGate, describeScores, describeShare, type OutcomeCard } from './outcomeWords';
+import { compareRows, describeCalibration, describeCost, describeGate, describeScores, describeShare, describeShift, type OutcomeCard } from './outcomeWords';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
@@ -25,6 +25,10 @@ test('the card words name the gate, the bounds and the cost', () => {
   expect(describeShare(CARD.windows![0])).toBe('0.42%');
   expect(describeScores({ ...CARD, scores: { scored: 24937300, alerts: 124687, dataVersion: 2, drift: 'healthy' } })).toBe('Scored 24,937,300 rows of version 2; 124,687 carry the alert flag. Drift on this version: healthy.');
   expect(compareRows({ state: 'running', mode: 'first' })).toEqual([]);
+  expect(describeCalibration({ ...CARD, calibration: 0.00218, baseRate: 0.0036545 })).toBe('Calibration error 0.00218 against a base rate of 0.365% and a bar of 0.00073 (a fifth of it).');
+  const shifted = [{ window: 'calibration', positives: 24248, negatives: 4963670 }, { window: 'test', positives: 18227, negatives: 4969312 }];
+  expect(describeShift({ ...CARD, windows: shifted })).toBe('The outcome\'s share moved from 0.486% in the calibration window to 0.365% in the test window, so chances set on the calibration window miss the test window.');
+  expect(describeShift(CARD)).toBeUndefined();
 });
 
 test('a suggested outcome shows its first model card and Accept starts the action', async () => {

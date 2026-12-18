@@ -15,6 +15,11 @@ export function rate(v: number): string {
   return v > 0 && v < 0.01 ? (v * 100).toFixed(2) + '%' : percent(v);
 }
 
+/** fine keeps three decimals, for base rates whose small moves decide calibration. */
+function fine(v: number): string {
+  return (v * 100).toFixed(3) + '%';
+}
+
 export function describeShare(w: OutcomeWindow): string {
   const rows = w.positives + w.negatives;
   return rows > 0 ? rate(w.positives / rows) : '-';
@@ -70,7 +75,22 @@ export function describeGate(card: OutcomeCard): string {
 export function describeCalibration(card: OutcomeCard): string | undefined {
   if (card.calibration === undefined) return undefined;
   const brier = card.brierSkill === undefined ? '' : `, Brier skill ${card.brierSkill.toFixed(3)} (lower bound ${decimal(card.brierSkillLow)})`;
-  return `Calibration error ${card.calibration.toFixed(4)} against a base rate of ${rate(card.baseRate ?? 0)}${brier}.`;
+  const bar = card.rare ? ` and a bar of ${((card.baseRate ?? 0) / 5).toFixed(5)} (a fifth of it)` : ' and a bar of 0.05';
+  return `Calibration error ${card.calibration.toFixed(5)} against a base rate of ${fine(card.baseRate ?? 0)}${bar}${brier}.`;
+}
+
+/** describeShift names a moved base rate between the calibration and test windows, which no
+ * model fit can repair and which shows up as calibration error. */
+export function describeShift(card: OutcomeCard): string | undefined {
+  const share = (name: string) => {
+    const w = (card.windows ?? []).find((x) => x.window === name);
+    const rows = w ? w.positives + w.negatives : 0;
+    return rows > 0 ? w!.positives / rows : undefined;
+  };
+  const cal = share('calibration');
+  const test = share('test');
+  if (cal === undefined || test === undefined || Math.abs(cal - test) < 0.2 * Math.max(cal, test)) return undefined;
+  return `The outcome's share moved from ${fine(cal)} in the calibration window to ${fine(test)} in the test window, so chances set on the calibration window miss the test window.`;
 }
 
 export function describeRun(card: OutcomeCard): string | undefined {
