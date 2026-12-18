@@ -19,27 +19,47 @@ func (g grammar) dimension(col string) bool {
 // rateBy is one "which <segment> has the highest <outcome> rate" answer over cells keyed by value.
 func rateBy(cells []Cell, label func(Cell) string) (text string, n numbers, share float64, ok bool) {
 	var kept []Cell
-	var rows float64
+	var events float64
 	for _, c := range cells {
 		if c.N["rows"] >= MinQuestionEvents && label(c) != "" {
 			kept = append(kept, c)
-			rows += c.N["rows"]
+			events += c.N["outcome"]
 		}
 	}
-	if len(kept) < 2 || rows == 0 {
+	if len(kept) < 2 || events == 0 {
 		return "", nil, 0, false
 	}
 	slices.SortStableFunc(kept, func(a, b Cell) int { return cmp.Or(cmp.Compare(rate(b), rate(a)), strings.Compare(label(a), label(b))) })
 	n = newNumbers()
-	parts := make([]string, 0, len(kept))
-	for i, c := range kept {
+	shown := kept[:min(MaxRateParts, len(kept))]
+	parts := make([]string, 0, len(shown)+1)
+	for i, c := range shown {
 		r := n.put(fmt.Sprintf("rate_%d", i), 100*rate(c), 2)
 		n.put(fmt.Sprintf("events_%d", i), c.N["outcome"], 0)
 		n.put(fmt.Sprintf("rows_%d", i), c.N["rows"], 0)
+		putLabel(n, fmt.Sprintf("label_%d", i), label(c))
 		parts = append(parts, fmt.Sprintf("%s %s%% (%s of %s)", label(c), fmtN(r, 2), fmtN(c.N["outcome"], 0), fmtN(c.N["rows"], 0)))
 	}
-	return strings.Join(parts, "; "), n, kept[0].N["rows"] / rows, true
+	if more := len(kept) - len(shown); more > 0 {
+		parts = append(parts, fmt.Sprintf("and %s more", fmtN(n.put("more", float64(more), 0), 0)))
+	}
+	return strings.Join(parts, "; "), n, kept[0].N["outcome"] / events, true
 }
+
+// putLabel stores the numbers a cell's label shows, such as the ends of an amount band, as the label writes them.
+func putLabel(n numbers, name, label string) {
+	for j, tok := range groundNumber.FindAllString(label, -1) {
+		clean := strings.ReplaceAll(tok, ",", "")
+		digits := 0
+		if _, frac, ok := strings.Cut(clean, "."); ok {
+			digits = len(frac)
+		}
+		n.put(fmt.Sprintf("%s_%d", name, j), mustFloat(clean), digits)
+	}
+}
+
+// outcomeWords names an outcome column in plain words: is_fraud reads "fraud".
+func outcomeWords(col string) string { return strings.TrimPrefix(words(col), "is ") }
 
 func (g grammar) snapshot(ctx context.Context) ([]found, []string, error) {
 	p := g.p
@@ -79,7 +99,7 @@ func (g grammar) snapshot(ctx context.Context) ([]found, []string, error) {
 // segmentQuestions asks the outcome rate by each segment column, the 6 that spread it most, and names the strongest.
 func (g grammar) segmentQuestions(segments Cells) (out []found, strongest string) {
 	p := g.p
-	outcome := words(p.Outcome)
+	outcome := outcomeWords(p.Outcome)
 	by := map[string][]Cell{}
 	var kinds []string
 	for _, c := range segments.Rows {
@@ -93,7 +113,7 @@ func (g grammar) segmentQuestions(segments Cells) (out []found, strongest string
 	}
 	slices.SortStableFunc(kinds, func(a, b string) int { return cmp.Or(cmp.Compare(spread(by[b]), spread(by[a])), strings.Compare(a, b)) })
 	for _, k := range kinds[:min(MaxSegmentQuestions, len(kinds))] {
-		text, n, _, ok := rateBy(by[k], func(c Cell) string { return c.Key[1] })
+		text, n, share, ok := rateBy(by[k], func(c Cell) string { return c.Key[1] })
 		if !ok {
 			continue
 		}
@@ -106,7 +126,7 @@ func (g grammar) segmentQuestions(segments Cells) (out []found, strongest string
 			Columns: []string{k, p.Outcome}, Method: MethodAggregate, Readiness: ReadyNow}
 		a := Answer{Strength: StrengthObserved, SQL: []string{segments.SQL}, Numbers: n,
 			Text: fmt.Sprintf("%s rate by %s, highest first: %s. %s goes with %s here; this does not say why.", sentence(outcome), words(k), text, sentence(outcome), words(k))}
-		out = append(out, found{q: q, a: a, lever: ActKeep, support: g.rows, share: spread(by[k]), what: fmt.Sprintf("the %s rate spread across %s, %s", outcome, words(k), pct(spread(by[k])))})
+		out = append(out, found{q: q, a: a, lever: ActKeep, support: g.rows, share: share, what: fmt.Sprintf("%s of customers with %s, in the highest-rate %s", pct(share), outcome, words(k))})
 	}
 	if len(kinds) > 0 {
 		strongest = kinds[0]
@@ -137,7 +157,7 @@ func (g grammar) snapshotTenure(tenure Cells) (found, bool) {
 	if !ok {
 		return found{}, false
 	}
-	outcome := words(p.Outcome)
+	outcome := outcomeWords(p.Outcome)
 	q := Question{ID: "tenure_rate", Text: fmt.Sprintf("Which %s band has the highest %s rate?", words(p.Tenure), outcome), Template: "customer.tenure.rate",
 		Slots: map[string]string{"segment": words(p.Tenure) + " band", "outcome": outcome}, Metric: outcome + " rate", Formula: "customers with " + outcome + " over customers, by " + words(p.Tenure) + " band",
 		Columns: []string{p.Tenure, p.Outcome}, Method: MethodAggregate, Readiness: ReadyNow}
@@ -163,18 +183,12 @@ func (g grammar) snapshotMoney(tenure Cells) (found, bool) {
 		return found{}, false
 	}
 	n := newNumbers()
-	outcome := words(p.Outcome)
+	outcome := outcomeWords(p.Outcome)
 	text := fmt.Sprintf("Customers with %s hold %s of %s in %s (%s). The most, %s, is in %s %s, where %s of %s customers have %s (%s).",
 		outcome, fmtN(n.put("risk", risk, 0), 0), fmtN(n.put("all", all, 0), 0), words(m), pctN(n, "risk_share", risk/all),
 		fmtN(n.put("top_risk", top.N["o_"+m], 0), 0), words(p.Tenure), top.Key[0], fmtN(n.put("top_events", top.N["outcome"], 0), 0),
 		fmtN(n.put("top_rows", top.N["rows"], 0), 0), outcome, pctN(n, "top_rate", rate(top)))
-	if strings.Contains(top.Key[0], "-") {
-		lo, hi, _ := strings.Cut(top.Key[0], "-")
-		n.put("band_lo", mustFloat(lo), 0)
-		n.put("band_hi", mustFloat(hi), 0)
-	} else {
-		n.put("band", mustFloat(strings.TrimSuffix(top.Key[0], "+")), 0)
-	}
+	putLabel(n, "band", top.Key[0])
 	q := Question{ID: "money_at_risk", Text: fmt.Sprintf("How much %s leaves with customers who have %s, and from which %s band?", words(m), outcome, words(p.Tenure)),
 		Template: "customer.money.risk", Slots: map[string]string{"money": words(m), "outcome": outcome, "segment": words(p.Tenure) + " band"}, Metric: "money at risk",
 		Formula: "sum of " + words(m) + " on customers with " + outcome, Columns: []string{m, p.Outcome, p.Tenure}, Method: MethodAggregate, Readiness: ReadyNow}
@@ -202,12 +216,9 @@ func (g grammar) snapshotPair(pairs Cells, kind string) (found, bool) {
 		return found{}, false
 	}
 	n := newNumbers()
-	outcome := words(p.Outcome)
-	if strings.Contains(best.Key[2], "-") {
-		lo, hi, _ := strings.Cut(best.Key[2], "-")
-		n.put("band_lo", mustFloat(lo), 0)
-		n.put("band_hi", mustFloat(hi), 0)
-	}
+	outcome := outcomeWords(p.Outcome)
+	putLabel(n, "value", best.Key[1])
+	putLabel(n, "band", best.Key[2])
 	text := fmt.Sprintf("%s %s at %s %s holds %s of %s customers with %s (%s); %s of its %s customers have it (%s).",
 		sentence(words(best.Key[0])), best.Key[1], words(p.Tenure), best.Key[2], fmtN(n.put("events", best.N["outcome"], 0), 0), fmtN(n.put("all_events", events, 0), 0), outcome,
 		pctN(n, "share", best.N["outcome"]/events), fmtN(best.N["outcome"], 0), fmtN(n.put("rows", best.N["rows"], 0), 0), pctN(n, "rate", rate(best)))
@@ -231,7 +242,7 @@ func twoValued(cells []Cell) bool {
 
 func (g grammar) snapshotTest(pair *found) found {
 	p := g.p
-	outcome := words(p.Outcome)
+	outcome := outcomeWords(p.Outcome)
 	seg, value, band := pair.q.Slots["segment"], pair.q.Slots["value"], pair.q.Slots["band_value"]
 	q := Question{ID: "offer_test", Text: fmt.Sprintf("Does an offer to %s %s customers at %s %s cut %s?", seg, value, words(p.Tenure), band, outcome),
 		Template: "customer.offer.test", Slots: map[string]string{"segment": seg, "value": value, "band": band, "outcome": outcome}, Metric: outcome + " rate",
@@ -258,6 +269,15 @@ func (g grammar) transaction(ctx context.Context) ([]found, []string, error) {
 	if f, ok := g.moneyByType(types); ok {
 		out = append(out, f)
 	}
+	if p.Outcome != "" {
+		f, ok, err := g.rateByTime(ctx)
+		if err != nil {
+			return nil, nil, err
+		}
+		if ok {
+			out = append(out, f)
+		}
+	}
 	cannot := []string{"Personal and key columns are not dimensions: CEAP cannot rank single customers, cards or accounts here."}
 	if p.Outcome == "" {
 		cannot = append(cannot, "No outcome column: CEAP cannot say which transactions went wrong.")
@@ -270,7 +290,7 @@ func (g grammar) rateQuestions(types, bands Cells) []found {
 	p := g.p
 	var out []found
 	if p.Outcome != "" {
-		outcome := words(p.Outcome)
+		outcome := outcomeWords(p.Outcome)
 		dims := []struct {
 			id, dim string
 			cells   Cells
@@ -281,7 +301,7 @@ func (g grammar) rateQuestions(types, bands Cells) []found {
 			if by.col == "" || len(by.cells.Rows) < 2 {
 				continue
 			}
-			text, n, _, ok := rateBy(by.cells.Rows, func(c Cell) string { return c.Key[0] })
+			text, n, share, ok := rateBy(by.cells.Rows, func(c Cell) string { return bandWords(c.Key[0]) })
 			if !ok {
 				continue
 			}
@@ -290,10 +310,50 @@ func (g grammar) rateQuestions(types, bands Cells) []found {
 				Columns: []string{by.col, p.Outcome}, Method: MethodAggregate, Readiness: ReadyNow}
 			a := Answer{Strength: StrengthObserved, SQL: []string{by.cells.SQL}, Numbers: n,
 				Text: fmt.Sprintf("%s rate by %s, highest first: %s. %s goes with %s here; this does not say why.", sentence(outcome), by.dim, text, sentence(outcome), by.dim)}
-			out = append(out, found{q: q, a: a, lever: ActBlock, support: g.rows, share: spread(by.cells.Rows) * 10, what: fmt.Sprintf("the %s rate spread across %s", outcome, by.dim)})
+			out = append(out, found{q: q, a: a, lever: ActBlock, support: g.rows, share: share, what: fmt.Sprintf("%s of %s rows in the highest-rate %s", pct(share), outcome, by.dim)})
 		}
 	}
 	return out
+}
+
+// rateByTime asks in which time buckets the outcome rate is highest and lowest: months, or days of an hour index.
+func (g grammar) rateByTime(ctx context.Context) (found, bool, error) {
+	p := g.p
+	key := "month"
+	if p.TimeKind == TimeIndex {
+		key = "day"
+	}
+	cells, err := g.read(ctx, "day", []string{key}, transactionValues(p))
+	if err != nil {
+		return found{}, false, err
+	}
+	var kept []Cell
+	var events float64
+	for _, c := range cells.Rows {
+		if c.N["rows"] >= MinQuestionRows && c.Key[0] != "" {
+			kept = append(kept, c)
+			events += c.N["outcome"]
+		}
+	}
+	if len(kept) < 2 || events == 0 {
+		return found{}, false, nil
+	}
+	hi := slices.MaxFunc(kept, func(a, b Cell) int { return cmp.Compare(rate(a), rate(b)) })
+	lo := slices.MinFunc(kept, func(a, b Cell) int { return cmp.Compare(rate(a), rate(b)) })
+	n := newNumbers()
+	putLabel(n, "hi", hi.Key[0])
+	putLabel(n, "lo", lo.Key[0])
+	outcome := outcomeWords(p.Outcome)
+	text := fmt.Sprintf("Of %s %s values with at least %s rows, the %s rate is highest in %s at %s%% (%s of %s) and lowest in %s at %s%% (%s of %s).",
+		fmtN(n.put("buckets", float64(len(kept)), 0), 0), key, fmtN(n.put("min_rows", MinQuestionRows, 0), 0), outcome,
+		hi.Key[0], fmtN(n.put("hi_rate", 100*rate(hi), 2), 2), fmtN(n.put("hi_events", hi.N["outcome"], 0), 0), fmtN(n.put("hi_rows", hi.N["rows"], 0), 0),
+		lo.Key[0], fmtN(n.put("lo_rate", 100*rate(lo), 2), 2), fmtN(n.put("lo_events", lo.N["outcome"], 0), 0), fmtN(n.put("lo_rows", lo.N["rows"], 0), 0))
+	q := Question{ID: "rate_time", Text: fmt.Sprintf("In which %s is the %s rate highest?", key, outcome), Template: "transaction.rate.time",
+		Slots: map[string]string{"dimension": key, "outcome": outcome}, Metric: outcome + " rate", Formula: "rows with " + outcome + " over rows, by " + key,
+		Columns: []string{p.Time, p.Outcome}, Method: MethodAggregate, Readiness: ReadyNow}
+	a := Answer{Strength: StrengthObserved, SQL: []string{cells.SQL}, Numbers: n, Text: text}
+	share := hi.N["outcome"] / events
+	return found{q: q, a: a, lever: ActReview, support: g.rows, share: share, what: fmt.Sprintf("%s of %s rows in the highest-rate %s", pct(share), outcome, key)}, true, nil
 }
 
 func (g grammar) moneyByType(types Cells) (found, bool) {
@@ -313,7 +373,8 @@ func (g grammar) moneyByType(types Cells) (found, bool) {
 	n := newNumbers()
 	parts := make([]string, 0, len(kept))
 	for i, c := range kept[:min(4, len(kept))] {
-		parts = append(parts, fmt.Sprintf("%s %s (%s of rows)", c.Key[0], pctN(n, fmt.Sprintf("amount_%d", i), c.N["s_amount"]/all), fmtN(n.put(fmt.Sprintf("rows_%d", i), c.N["rows"], 0), 0)))
+		putLabel(n, fmt.Sprintf("label_%d", i), c.Key[0])
+		parts = append(parts, fmt.Sprintf("%s %s (%s rows)", c.Key[0], pctN(n, fmt.Sprintf("amount_%d", i), c.N["s_amount"]/all), fmtN(n.put(fmt.Sprintf("rows_%d", i), c.N["rows"], 0), 0)))
 	}
 	q := Question{ID: "amount_type", Text: fmt.Sprintf("Which %s moves the most %s?", words(p.Type), words(p.Amount)), Template: "transaction.amount.type",
 		Slots: map[string]string{"dimension": words(p.Type), "metric": words(p.Amount)}, Metric: "share of " + words(p.Amount), Formula: "sum of " + words(p.Amount) + " by " + words(p.Type) + " over the total",
@@ -338,6 +399,7 @@ func (g grammar) log(ctx context.Context) ([]found, []string, error) {
 	n := newNumbers()
 	parts := make([]string, 0, len(levels.Rows))
 	for i, c := range levels.Rows {
+		putLabel(n, fmt.Sprintf("label_%d", i), c.Key[0])
 		parts = append(parts, fmt.Sprintf("%s %s (%s)", c.Key[0], fmtN(n.put(fmt.Sprintf("rows_%d", i), c.N["rows"], 0), 0), pctN(n, fmt.Sprintf("share_%d", i), c.N["rows"]/all)))
 	}
 	q := Question{ID: "log_levels", Text: fmt.Sprintf("How many log lines are at each %s?", words(p.Level)), Template: "log.level.rows",

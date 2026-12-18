@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"os"
+	"strconv"
 	"testing"
 	"time"
 
@@ -58,6 +59,9 @@ func TestAskOnDev(t *testing.T) {
 	var st State
 	if err := json.Unmarshal([]byte(os.Getenv("CEAP_LIVE_STATE")), &st); err != nil {
 		t.Fatal(err)
+	}
+	if v, err := strconv.Atoi(os.Getenv("CEAP_LIVE_VERSION")); err == nil {
+		p.Version = v
 	}
 	qs, err := Engine(ctx, q, Ask{Plan: p, State: st, Role: os.Getenv("CEAP_LIVE_ROLE"), Hidden: HiddenColumns(tb)})
 	if err != nil {

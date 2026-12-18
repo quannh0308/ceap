@@ -15,6 +15,7 @@ import (
 const (
 	MinSegmentRows      = 100
 	MaxSegmentQuestions = 6
+	MaxRateParts        = 6
 )
 
 func outcomeValues(p Plan) []Value {
