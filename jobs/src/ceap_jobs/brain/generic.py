@@ -100,11 +100,6 @@ def history_columns(spec: Spec) -> list[Column]:
 
 def row_columns(df: DataFrame, spec: Spec) -> list[Column]:
     cols = [quote(c).cast("double").alias(f"r_{safe_name(c)}") for c in spec.get("numbers", [])]
-    for c in spec.get("categories", []):
-        before = (
-            Window.partitionBy(quote(c)).orderBy("_t").rangeBetween(Window.unboundedPreceding, -1)
-        )
-        cols.append(sf.count(sf.lit(1)).over(before).cast("double").alias(f"c_{safe_name(c)}"))
     if is_clock(df, spec["entity"]["time"]):
         t = quote(spec["entity"]["time"]).cast("timestamp")
         cols += [
@@ -128,7 +123,8 @@ def build_features(df: DataFrame, spec: Spec) -> DataFrame:
     """Builds every feature in one window pass over all rows of the version, before sampling."""
     entity = spec["entity"]
     base = df.withColumn("_t", epoch(df, entity["time"]))
-    extra = [c for c in (spec.get("rule") or {}).get("columns", []) if c]
+    rule = [c for c in (spec.get("rule") or {}).get("columns", []) if c]
+    extra = list(dict.fromkeys([*rule, *spec.get("categories", [])]))
     key = sf.concat_ws("|", *[quote(k).cast("string") for k in keys_of(spec)])
     keep = [key.alias("entity_key"), sf.col("_t").alias("label_time")]
     keep += [quote(c).cast("string").alias(f"k_{safe_name(c)}") for c in extra]
@@ -143,6 +139,28 @@ def build_features(df: DataFrame, spec: Spec) -> DataFrame:
 
 def list_features(df: DataFrame) -> list[str]:
     return [c for c in df.columns if c[:2] in ("r_", "c_", "t_", "h_")]
+
+
+def fit_codes(train: DataFrame, spec: Spec) -> dict[str, dict[str, float]]:
+    """Frequency codes of each category, measured on the train window only."""
+    out: dict[str, dict[str, float]] = {}
+    total = max(1, train.count())
+    for c in spec.get("categories", []):
+        k = f"k_{safe_name(c)}"
+        rows = (
+            train.groupBy(k).count().orderBy(sf.desc("count")).limit(MAX_CATEGORY_VALUES).collect()
+        )
+        out[c] = {str(r[k]): r["count"] / total for r in rows}
+    return out
+
+
+def apply_codes(df: DataFrame, codes: dict[str, dict[str, float]]) -> DataFrame:
+    for c, shares in codes.items():
+        pairs = [x for kv in shares.items() for x in (sf.lit(kv[0]), sf.lit(kv[1]))]
+        lookup = sf.create_map(*pairs) if pairs else sf.create_map()
+        code = sf.coalesce(lookup[sf.col(f"k_{safe_name(c)}")], sf.lit(0.0)).cast("double")
+        df = df.withColumn(f"c_{safe_name(c)}", code)
+    return df
 
 
 def rank_features(sample: Any, names: list[str], cap: int = MAX_FEATURES) -> list[str]:

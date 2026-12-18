@@ -3,7 +3,7 @@ from typing import Any
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
-from ceap_jobs.brain.generic import NAMESPACE, Spec, feature_table, safe_name
+from ceap_jobs.brain.generic import NAMESPACE, Spec, apply_codes, feature_table, safe_name
 from ceap_jobs.brain.outcome import Items, Loader, outcome_sk, put_blob, read_blob, score_rows
 from ceap_jobs.monitor.outcome_drift import measure_drift
 from ceap_jobs.trust.bins import BUDGET
@@ -60,7 +60,10 @@ def score_outcome(
         return {"state": "skipped", "reason": "the outcome has no champion"}
     names = champion["features"]
     raw = read_model(s3 or boto3.client("s3"), champion["modelUri"])
-    feat = spark.table(feature_table(catalog, spec)).where("in_population")
+    feat = apply_codes(
+        spark.table(feature_table(catalog, spec)).where("in_population"),
+        champion.get("codes") or {},
+    )
     scored = score_rows(
         feat.select("entity_key", *names), names, raw, champion["calibrator"], load
     ).cache()

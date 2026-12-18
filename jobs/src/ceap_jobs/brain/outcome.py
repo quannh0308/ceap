@@ -11,7 +11,15 @@ from pyspark.ml.feature import Bucketizer
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
-from ceap_jobs.brain.generic import Spec, feature_table, list_features, rank_features, safe_name
+from ceap_jobs.brain.generic import (
+    Spec,
+    apply_codes,
+    feature_table,
+    fit_codes,
+    list_features,
+    rank_features,
+    safe_name,
+)
 from ceap_jobs.trust.bins import BINS, CALIBRATION_BINS, Cells, judge_cells
 from ceap_jobs.trust.stats import score_auc_fast
 
@@ -458,6 +466,8 @@ def learn(
     reason = check_counts(counts)
     if reason:
         return out | {"state": "refused", "reason": reason}
+    out["codes"] = fit_codes(rows.where(sf.col("window") == TRAIN), spec)
+    rows = apply_codes(rows, out["codes"])
     names = list_features(rows)
     pdf = add_weights(
         draw_sample(rows, counts, mode).select(*names, "label", "window").toPandas(), counts
@@ -601,6 +611,7 @@ def champion_of(result: dict[str, Any], run: str, stamp: str, spec: Spec) -> dic
     if "modelUri" not in result:
         return {}
     keep = (
+        "codes",
         "modelUri",
         "features",
         "calibrator",
