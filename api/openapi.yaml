@@ -7550,6 +7550,7 @@ components:
           maxItems: 50
           items: { type: string, maxLength: 128 }
         historyKey: { type: string, maxLength: 128 }
+        ruleColumn: { type: string, maxLength: 128, description: "The category the rules baseline rates the label by, such as pu_location_id" }
     OutcomeWindow:
       type: object
       required: [window, positives, negatives]

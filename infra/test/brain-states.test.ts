@@ -39,3 +39,16 @@ test('the brain job has no 40-minute timeout of its own', () => {
   const brain = Object.values(jobs).find((j) => j.Properties.Name === 'ceap-test-brain');
   expect(brain?.Properties.Timeout).not.toBe(40);
 });
+
+test('a failed step keeps the Glue error message, and a refusal the gate sentence', async () => {
+  const { default: jsonata } = await import('jsonata');
+  const states = machine('ceap-test-brainlearn');
+  const update = (states.FirstFailed.Arguments as { ExpressionAttributeValues: Record<string, { S: string }> }).ExpressionAttributeValues[':b'].S;
+  const expr = update.slice(3, -3);
+  const run = { mode: 'first', capUsd: 0.5, steps: { all: { workers: 3, workerType: 'G.1X', minutes: 28, class: 'FLEX' } } };
+  const failed = JSON.parse(await jsonata(expr).evaluate({}, { states: { input: { Error: 'States.TaskFailed', Cause: JSON.stringify({ ErrorMessage: 'boom in the job' }) } }, run, parse: (t: string) => JSON.parse(t) }));
+  expect(failed).toMatchObject({ state: 'error', reason: 'the brain all step failed: boom in the job' });
+  expect(failed.estimateUsd).toBeCloseTo(0.41, 2);
+  const refused = JSON.parse(await jsonata(expr).evaluate({}, { states: { input: { Error: 'BudgetRefused', Cause: JSON.stringify({ errorMessage: 'brain all did not start: over the 0.50 USD cap' }) } }, run, parse: (t: string) => JSON.parse(t) }));
+  expect(refused).toMatchObject({ state: 'refused', reason: 'brain all did not start: over the 0.50 USD cap' });
+});

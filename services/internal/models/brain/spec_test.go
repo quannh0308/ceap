@@ -83,7 +83,7 @@ func TestChecksRefuseBeforeAnySpend(t *testing.T) {
 			t.Fatalf("want %q, got %q", want, got)
 		}
 	}
-	if _, reason := InputSpec(f, "taxi-tip", "nyc_yellow", "tip > 1", "", nil, ""); !strings.Contains(reason, "not in the family") {
+	if _, reason := InputSpec(f, SpecRequest{Name: "taxi-tip", Table: "nyc_yellow", Condition: "tip > 1"}); !strings.Contains(reason, "not in the family") {
 		t.Fatal(reason)
 	}
 }

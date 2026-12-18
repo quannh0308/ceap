@@ -4234,6 +4234,9 @@ type OutcomeSpecInput struct {
 
 	// Population The rows the outcome is about, such as payment_type = 1
 	Population *string `json:"population,omitempty"`
+
+	// RuleColumn The category the rules baseline rates the label by, such as pu_location_id
+	RuleColumn *string `json:"ruleColumn,omitempty"`
 	Table      string  `json:"table"`
 }
 

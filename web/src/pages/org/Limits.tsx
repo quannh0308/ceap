@@ -81,6 +81,11 @@ function LimitsForm({ limits }: { limits: Limits }) {
   );
 }
 
+function AutoTrainLine({ on, from }: { on: boolean; from?: string }) {
+  const where = from ? ` (set on ${from})` : ' (the default)';
+  return <p>Capped first model (at most 0.50 USD) on each settled version with a label: {on ? 'on' : 'off'}{where}. Nothing scores or acts until a person accepts it.</p>;
+}
+
 function LimitsCard({ unit, admin }: { unit: string; admin: boolean }) {
   const api = useApi();
   const limits = useQuery({ queryKey: ['org', 'limits', unit], queryFn: async () => readData(await api.GET('/org/units/{id}/limits', { params: { path: { id: unit } } })) });
@@ -92,7 +97,7 @@ function LimitsCard({ unit, admin }: { unit: string; admin: boolean }) {
       <DataTable caption={`Budgets of ${l.unitName}`} columns={BUDGET_COLUMNS(unit)} rows={l.budgets} rowKey={(b) => b.kind} />
       <p>Most asks per person in 30 days: {l.asksPerPerson30d ?? 'no rule'}{l.asksFrom && l.asksFrom !== unit ? ` (from ${l.asksFrom})` : ''}. Asks by every unit count toward one person.</p>
       <p>Quiet hours: {quietText(l.quietHours)}{l.quietFrom.length > 0 ? `, set on ${l.quietFrom.join(', ')}` : ''}.</p>
-      <p>Capped first model (at most 0.50 USD) on each settled version with a label: {l.autoTrainFirstModel === false ? 'off' : 'on'}{l.autoTrainFrom ? ` (set on ${l.autoTrainFrom})` : ' (the default)'}. Nothing scores or acts until a person accepts it.</p>
+      <AutoTrainLine on={l.autoTrainFirstModel !== false} from={l.autoTrainFrom} />
       {admin && <LimitsForm key={unit} limits={l} />}
     </>
   );

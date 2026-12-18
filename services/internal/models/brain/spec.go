@@ -97,16 +97,26 @@ type specInput struct {
 }
 
 // InputSpec is an outcome a person or a goal names directly: a condition on a family table, with its population and leakage.
-func InputSpec(f home.Family, name, table, condition, population string, leakage []string, history string) (spec Spec, reason string) {
-	t := f.Table(table)
+func InputSpec(f home.Family, in SpecRequest) (spec Spec, reason string) {
+	t := f.Table(in.Table)
 	if t.Dataset == "" {
-		return Spec{}, fmt.Sprintf("table %s is not in the family of %s", table, f.ID)
+		return Spec{}, fmt.Sprintf("table %s is not in the family of %s", in.Table, f.ID)
 	}
+	history := in.History
 	if history == "" {
 		history = historyKey(f, t)
 	}
-	s := buildSpec(f, t, specInput{name: name, condition: condition, population: population, leakage: leakage, history: history})
+	s := buildSpec(f, t, specInput{name: in.Name, condition: in.Condition, population: in.Population, leakage: in.Leakage, history: history})
+	if in.Rule != "" {
+		s.Rule = SpecRule{Kind: RuleCategory, Columns: []string{in.Rule}}
+	}
 	return s, s.Check(t, 0)
+}
+
+// SpecRequest is an outcome a person names: the table, label condition, population, leakage, history key and rule column.
+type SpecRequest struct {
+	Name, Table, Condition, Population, History, Rule string
+	Leakage                                           []string
 }
 
 func buildSpec(f home.Family, t business.Table, in specInput) Spec {

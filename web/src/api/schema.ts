@@ -4747,6 +4747,8 @@ export interface components {
             population?: string;
             leakage?: string[];
             historyKey?: string;
+            /** @description The category the rules baseline rates the label by, such as pu_location_id */
+            ruleColumn?: string;
         };
         OutcomeWindow: {
             window: string;

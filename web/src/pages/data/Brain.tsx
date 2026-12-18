@@ -6,8 +6,8 @@ import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { describeArrow, describeBandCaption, describeExpected, describeLabelCount, describeModel, describeRuleUse, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
-import { useActions, useBrain, useLearnAgain, useStartAction, type DataBrain, type Driver, type LearnedModel, type SuggestedAction } from './homeQueries';
-import { compareRows, describeCalibration, describeCost, describeGate, describeRun, describeScores, describeShare, describeSpan, nameWindow, type OutcomeCard } from './outcomeWords';
+import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel, type SuggestedAction } from './homeQueries';
+import { OutcomeCardView } from './OutcomeCardView';
 import { NotReady } from './NotReady';
 import { TrustDetails, TrustLine } from '../Trust';
 
@@ -104,69 +104,19 @@ function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; ac
         {model.use && <p className="use-line">{model.use.text}</p>}
         <RuleLines model={model} />
         <UsedBy id={id} model={model} actions={actions} />
-        {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}
-        {model.card && <OutcomeCardView id={id} model={model} card={model.card} />}
+        <ModelExtras id={id} model={model} drivers={drivers} />
         {trained && <><Measures model={model} /><TrustDetails recipe={model.recipe} trust={model.trust} /><p><Link to={`/models/${model.name}@${id}/health`}>Model health</Link></p></>}
       </Card>
     </li>
   );
 }
 
-function OutcomeCardView({ id, model, card }: { id: string; model: LearnedModel; card: OutcomeCard }) {
-  const rows = compareRows(card);
-  const calibration = describeCalibration(card);
-  const drivers = card.drivers ?? [];
+function ModelExtras({ id, model, drivers }: { id: string; model: LearnedModel; drivers: Driver[] }) {
   return (
-    <section className="outcome-card" aria-label={`Model card: ${model.outcome}`}>
-      {card.predicts && <p><strong>Predicts:</strong> {card.predicts}{card.population ? ` (rows where ${card.population})` : ''}. {card.mode === 'first' ? 'A capped first model CEAP trained by itself.' : 'The gated run after Accept.'}</p>}
-      <p className={`gate ${card.passed ? 'passed' : ''}`}>{describeGate(card)}</p>
-      {(card.windows ?? []).length > 0 && (
-        <table className="window-table">
-          <caption>Windows by time</caption>
-          <thead><tr><th scope="col">Window</th><th scope="col">Dates</th><th scope="col">Positives</th><th scope="col">Negatives</th><th scope="col">Rate</th></tr></thead>
-          <tbody>{(card.windows ?? []).map((w) => <tr key={w.window}><td>{nameWindow(w)}</td><td>{describeSpan(w)}</td><td>{count(w.positives)}</td><td>{count(w.negatives)}</td><td>{describeShare(w)}</td></tr>)}</tbody>
-        </table>
-      )}
-      {rows.length > 0 && (
-        <table className="compare-table">
-          <caption>Model against the rule, on the full test window</caption>
-          <thead><tr><th scope="col">Measure</th><th scope="col">Model</th><th scope="col">Rule</th><th scope="col">Gap, 95% bounds</th></tr></thead>
-          <tbody>{rows.map(([k, m, r, g]) => <tr key={k}><td>{k}</td><td>{m}</td><td>{r}</td><td>{g}</td></tr>)}</tbody>
-        </table>
-      )}
-      {card.rule && <p className="muted">Rule: {card.rule}.</p>}
-      {calibration && <p className="muted">{calibration}</p>}
-      {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves the first model: ${model.outcome}`} /></>}
-      <details className="evidence">
-        <summary>Leakage, sample, cost and limits</summary>
-        <ul className="value-list">
-          <li><span>Left out as leakage</span><span>{(card.leakage ?? []).join(', ') || 'none'}</span></li>
-          <li><span>Suspected leakage, left out</span><span>{(card.suspected ?? []).map((x) => `${x.feature} (AUC ${x.auc.toFixed(3)})`).join(', ') || 'none'}</span></li>
-          {describeRun(card) && <li><span>Run</span><span>{describeRun(card)}</span></li>}
-          {describeCost(card) && <li><span>Cost</span><span>{describeCost(card)}</span></li>}
-          {(card.limits ?? []).map((l) => <li key={l}><span>Limit</span><span>{l}</span></li>)}
-        </ul>
-      </details>
-      {describeScores(card) && <p className="muted">{describeScores(card)}</p>}
-      {model.state === 'suggested' && <AcceptButton id={id} model={model} card={card} />}
-    </section>
-  );
-}
-
-function AcceptButton({ id, model, card }: { id: string; model: LearnedModel; card: OutcomeCard }) {
-  const start = useStartAction(id);
-  const brain = useBrain(id);
-  const notify = useSnackbar();
-  const blocked = card.acceptBlocked ?? (card.state === 'running' ? 'The first model is still running.' : undefined);
-  const accept = () => start.mutate({ actionId: model.name.replace(/^label-/, 'learn-'), body: {} }, {
-    onSuccess: () => void brain.refetch(),
-    onError: (e) => notify(`Could not accept: ${describeProblem(e)}`),
-  });
-  return (
-    <p className="accept-line">
-      <Button icon="check" disabled={!!blocked || start.isPending} onClick={accept}>{card.passed ? 'Accept and use this model' : 'Accept and learn'}</Button>
-      {blocked && <span className="muted"> {blocked}</span>}
-    </p>
+    <>
+      {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}
+      {model.card && <OutcomeCardView id={id} model={model} card={model.card} />}
+    </>
   );
 }
 

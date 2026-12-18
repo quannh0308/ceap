@@ -70,7 +70,8 @@ func (s *Server) StartBrainLearning(ctx context.Context, req gen.StartBrainLearn
 }
 
 func (s *Server) learnInput(ctx context.Context, f home.Family, in gen.OutcomeSpecInput) error {
-	spec, reason := brain.InputSpec(f, in.Name, in.Table, in.Condition, derefText(in.Population), derefStrings(in.Leakage), derefText(in.HistoryKey))
+	spec, reason := brain.InputSpec(f, brain.SpecRequest{Name: in.Name, Table: in.Table, Condition: in.Condition, Population: derefText(in.Population),
+		Leakage: derefStrings(in.Leakage), History: derefText(in.HistoryKey), Rule: derefText(in.RuleColumn)})
 	if reason != "" {
 		return &dataset.FieldError{Field: "body", Reason: "CEAP will not learn " + in.Name + ": " + reason}
 	}

@@ -51,15 +51,20 @@ export function compareRows(card: OutcomeCard): [string, string, string, string]
   return [['AUC', decimal(card.auc), decimal(card.ruleAuc), bounds(card.aucGapLow, card.aucGapHigh)]];
 }
 
+function gateRule(card: OutcomeCard): string {
+  const budget = percent(card.budget ?? 0.005);
+  return card.rare
+    ? `beat the rule on PR-AUC and on recall in the top ${budget} of the test window, with both gaps' lower bounds above 0`
+    : 'beat the rule on AUC, with a top-10% gain of at least 10%';
+}
+
+const STOPPED = new Set(['refused', 'error']);
+
 export function describeGate(card: OutcomeCard): string {
   if (card.state === 'running') return 'Running now.';
-  if (card.state === 'refused' || card.state === 'error') return card.reason ?? 'The run did not start.';
-  if (card.passed === undefined) return card.reason ?? '';
-  const rule = card.rare
-    ? `beat the rule on PR-AUC and on recall in the top ${percent(card.budget ?? 0.005)} of the test window, with both gaps' lower bounds above 0`
-    : 'beat the rule on AUC, with a top-10% gain of at least 10%';
-  if (card.passed) return `Passed: the model ${rule}.`;
-  return `Did not pass: the model had to ${rule}. ${(card.failed ?? []).join('; ')}.`;
+  if (STOPPED.has(card.state) || card.passed === undefined) return card.reason ?? 'The run did not start.';
+  if (card.passed) return `Passed: the model ${gateRule(card)}.`;
+  return `Did not pass: the model had to ${gateRule(card)}. ${(card.failed ?? []).join('; ')}.`;
 }
 
 export function describeCalibration(card: OutcomeCard): string | undefined {
@@ -90,4 +95,28 @@ export function describeScores(card: OutcomeCard): string | undefined {
   if (!s?.scored) return undefined;
   const drift = s.drift ? ` Drift on this version: ${s.drift}.` : '';
   return `Scored ${count(s.scored)} rows of version ${s.dataVersion ?? '-'}; ${count(s.alerts ?? 0)} carry the alert flag.${drift}`;
+}
+
+export function describePredicts(card: OutcomeCard): string {
+  const who = card.mode === 'first' ? 'A capped first model CEAP trained by itself.' : 'The gated run after Accept.';
+  if (!card.predicts) return who;
+  const rows = card.population ? ` (rows where ${card.population})` : '';
+  return `Predicts: ${card.predicts}${rows}. ${who}`;
+}
+
+export function nameAccept(card: OutcomeCard): string {
+  return card.passed ? 'Accept and use this model' : 'Accept and learn';
+}
+
+/** listEvidence is the leakage, the run, the cost and the limits of a card, as label and value. */
+export function listEvidence(card: OutcomeCard): [string, string][] {
+  const out: [string, string][] = [
+    ['Left out as leakage', (card.leakage ?? []).join(', ') || 'none'],
+    ['Suspected leakage, left out', (card.suspected ?? []).map((x) => `${x.feature} (AUC ${x.auc.toFixed(3)})`).join(', ') || 'none'],
+  ];
+  const run = describeRun(card);
+  const cost = describeCost(card);
+  if (run) out.push(['Run', run]);
+  if (cost) out.push(['Cost', cost]);
+  return [...out, ...(card.limits ?? []).map((l): [string, string] => ['Limit', l])];
 }

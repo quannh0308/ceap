@@ -118,7 +118,9 @@ export class BrainStates extends Construct {
   /** recordFailure keeps why a step stopped on the run's FIRST# or OUTCOME# item, leaving its costs in place. */
   private recordFailure(config: StageConfig, id: string, step: string): sfn.Chain {
     const refused = "$states.input.Error = 'BudgetRefused'";
-    const body = `{% $string({'state': ${refused} ? 'refused' : 'error', 'mode': $run.mode, 'reason': ${skippedReason(step).slice(3, -3)},`
+    const glue = "($c := $exists($states.input.Cause) ? $string($states.input.Cause) : ''; $contains($c, '\"ErrorMessage\"') ? $substring($string($parse($c).ErrorMessage), 0, 400) : '')";
+    const reason = `(${glue} != '' ? '${step} failed: ' & ${glue} : ${skippedReason(step).slice(3, -3)})`;
+    const body = `{% $string({'state': ${refused} ? 'refused' : 'error', 'mode': $run.mode, 'reason': ${reason},`
       + " 'capUsd': $exists($run.capUsd) ? $run.capUsd : 0, 'estimateUsd': $sum($each($run.steps, function($v) { $v.workers * ($v.workerType = 'G.2X' ? 2 : 1) * $v.minutes / 60 * ($v.class = 'FLEX' ? 0.29 : 0.44) }))}) %}";
     const write = tasks.CallAwsService.jsonata(this, id, {
       service: 'dynamodb',
