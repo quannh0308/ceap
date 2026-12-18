@@ -78,6 +78,7 @@ function buildTestMl(app: App, foundation: FoundationStack, data: DataStack): Ml
     featuresJobName: data.jobs.featuresJobName,
     trainJobName: data.jobs.trainJobName,
     scoreJobName: data.jobs.scoreJobName,
+    brainJobName: data.jobs.brainJobName,
     programs: listRankedPrograms(),
   });
 }

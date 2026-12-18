@@ -137,3 +137,21 @@ func TestBadRequestsAndRelease(t *testing.T) {
 		t.Fatalf("a refusal stays a refusal when its record fails: %v", err)
 	}
 }
+
+func TestARunOverItsOwnCapIsRefusedAndRecordedUnderItReserves(t *testing.T) {
+	g, _, c := setUp(t, 100)
+	first := gate.Request{Unit: "u_root", Step: "first model", WorkerType: "G.1X", Workers: 4, TimeoutMinutes: 20, CapUSD: 0.5,
+		Record: &gate.Record{PK: "BRAIN#card_history", SK: "FIRST#label-card_history-is_fraud#2"}}
+	_, err := g.Handle(context.Background(), first)
+	var refused *gate.BudgetRefused
+	if !errors.As(err, &refused) || refused.Limit != 0.5 || refused.Estimate < 0.58 || len(c.refusals) != 1 {
+		t.Fatalf("4 workers for 20 minutes (0.59 USD) passed the 0.50 USD cap: %v %+v", err, c.refusals)
+	}
+	if !strings.Contains(refused.Message, "over the 0.50 USD cap") {
+		t.Fatalf("message %q", refused.Message)
+	}
+	first.TimeoutMinutes = 15
+	if got, err := g.Handle(context.Background(), first); err != nil || got.Reservation == "" || got.USD > 0.5 {
+		t.Fatalf("a run under the cap was not reserved: %+v %v", got, err)
+	}
+}

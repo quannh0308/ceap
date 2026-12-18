@@ -29,6 +29,7 @@ type HomeDeps struct {
 	StatusJob string
 	Brain     brain.JobStarter
 	BrainJob  string
+	Learn     brain.Runner
 }
 
 func customersKey(id string) string { return "CUSTOMERS#" + id }
@@ -99,7 +100,7 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 		return home.Facts{}, err
 	}
 	x.StatusOn = setting.Enabled
-	if x.Predictions, err = s.readPredictions(ctx, f.ID); err != nil {
+	if x.Predictions, x.Accepted, err = s.readBrainFacts(ctx, f.ID); err != nil {
 		return home.Facts{}, err
 	}
 	r, ok, err := home.ReadStatusResult(ctx, s.deps.Home.Blobs, f.ID)
@@ -107,6 +108,20 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 		x.StatusWritten = *at
 	}
 	return x, err
+}
+
+// readBrainFacts is what the action rules read from the brain: the predictions and the accepted outcomes.
+func (s *Server) readBrainFacts(ctx context.Context, id string) (predictions map[string]home.Prediction, accepted map[string]bool, err error) {
+	predictions, err = s.readPredictions(ctx, id)
+	if err != nil {
+		return nil, nil, err
+	}
+	names, err := brain.ListOutcomes(ctx, s.deps.Home.Blobs, id)
+	accepted = map[string]bool{}
+	for _, n := range names {
+		accepted[n] = true
+	}
+	return predictions, accepted, err
 }
 
 func (s *Server) refreshRollup(ctx context.Context, f home.Family) (*home.Rollup, error) {

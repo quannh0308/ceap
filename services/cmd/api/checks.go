@@ -97,8 +97,11 @@ func (g glueJobs) startPlan(ctx context.Context, job, datasetID string, plan any
 	return nil
 }
 
-func buildHomeDeps(client glueStarter, cfg config.Config, blobs home.BlobStore, owners org.OwnerReader) api.HomeDeps {
+func buildHomeDeps(client glueStarter, queue executionStarter, cfg config.Config, blobs home.BlobStore, owners org.OwnerReader) api.HomeDeps {
 	deps := api.HomeDeps{Blobs: blobs, RollupJob: cfg.RollupJob, StatusJob: cfg.StatusJob, BrainJob: cfg.BrainJob}
+	if cfg.BrainLearn != "" {
+		deps.Learn = learnMachines{queue: queue, learn: cfg.BrainLearn, score: cfg.OutcomeScore}
+	}
 	if cfg.RollupJob != "" || cfg.StatusJob != "" {
 		deps.Jobs = glueJobs{client: client, owners: owners}
 	}
@@ -106,6 +109,31 @@ func buildHomeDeps(client glueStarter, cfg config.Config, blobs home.BlobStore, 
 		deps.Brain = glueJobs{client: client, owners: owners}
 	}
 	return deps
+}
+
+// learnMachines start the gated brainlearn and outcomescore workflows with the run's sized steps.
+type learnMachines struct {
+	queue        executionStarter
+	learn, score string
+}
+
+func (m learnMachines) StartLearn(ctx context.Context, run brain.LearnRun) error {
+	return m.start(ctx, m.learn, run)
+}
+
+func (m learnMachines) StartScore(ctx context.Context, run brain.LearnRun) error {
+	return m.start(ctx, m.score, run)
+}
+
+func (m learnMachines) start(ctx context.Context, machine string, run brain.LearnRun) error {
+	body, err := json.Marshal(run)
+	if err != nil {
+		return fmt.Errorf("encode the learn run of %s: %w", run.Dataset, err)
+	}
+	if _, err := m.queue.StartExecution(ctx, &sfn.StartExecutionInput{StateMachineArn: aws.String(machine), Input: aws.String(string(body))}); err != nil {
+		return fmt.Errorf("start %s on %s: %w", machine, run.Dataset, err)
+	}
+	return nil
 }
 
 func buildChecksRunner(client glueStarter, queue executionStarter, cfg config.Config, owners org.OwnerReader) check.Runner {

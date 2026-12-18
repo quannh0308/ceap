@@ -8,6 +8,8 @@ import (
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/pin"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
@@ -56,6 +58,8 @@ func (s *Server) StartDatasetAction(ctx context.Context, req gen.StartDatasetAct
 		a, err = s.startDataRequest(ctx, a)
 	case home.KindStatus:
 		a, err = s.turnStatusOn(ctx, x, a)
+	case home.KindOutcome:
+		a, err = s.acceptOutcome(ctx, x.Family, a)
 	}
 	if err != nil {
 		return nil, err
@@ -70,6 +74,25 @@ func (s *Server) StartDatasetAction(ctx context.Context, req gen.StartDatasetAct
 		return nil, err
 	}
 	return gen.StartDatasetAction200JSONResponse(convertAction(a)), nil
+}
+
+// acceptOutcome is a person's Accept of a label outcome: the passed first model becomes the champion and scores, else the gated run starts.
+func (s *Server) acceptOutcome(ctx context.Context, f home.Family, a home.Action) (home.Action, error) {
+	if a.Label == nil || a.State == home.StateBlocked {
+		return a, &dataset.FieldError{Field: "actionId", Reason: a.Blocked}
+	}
+	if s.deps.Home.Blobs == nil || s.deps.Home.Learn == nil {
+		return a, ErrBrainJobMissing
+	}
+	if _, err := brain.Accept(ctx, s.deps.Home.Blobs, s.deps.Home.Learn, f, *a.Label, s.deps.Now().UTC()); err != nil {
+		var refused *brain.RefusedError
+		if errors.As(err, &refused) {
+			return a, &dataset.FieldError{Field: "actionId", Reason: refused.Reason}
+		}
+		return a, err
+	}
+	a.State = home.StateRunning
+	return a, s.scoreChampions(ctx, f)
 }
 
 func (s *Server) startCampaign(ctx context.Context, f home.Family, a home.Action, body gen.StartAction) (home.Action, error) {

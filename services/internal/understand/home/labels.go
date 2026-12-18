@@ -22,6 +22,11 @@ func LabelTitle(f Family, l business.Label) string {
 	return fmt.Sprintf("Learn which %s are %s", Plural(f.Noun(l.Dataset)), labelWord(l.Column))
 }
 
+// LabelPredicts says what the label's model predicts, such as "the card payment is fraud".
+func LabelPredicts(f Family, l business.Label) string {
+	return fmt.Sprintf("the %s is %s", f.Noun(l.Dataset), labelWord(l.Column))
+}
+
 func labelWord(column string) string {
 	plain := packs.Plain(column)
 	for _, w := range labelWords {
@@ -64,6 +69,10 @@ func labelActions(x Facts) []Action {
 			parts = append(parts, "Other label columns to choose from: "+strings.Join(l.Others, ", ")+".")
 		}
 		parts = append(parts, "Nothing learns until a person accepts it.")
+		if x.Accepted["label-"+l.Dataset+"-"+l.Column] {
+			a.State = StateRunning
+			parts[len(parts)-1] = "Accepted: CEAP learns it in a gated run and scores each new version."
+		}
 		if !l.Learnable() {
 			a.State, a.Blocked = StateBlocked, fmt.Sprintf("%s positives, under %d, so CEAP cannot learn it yet", formatCount(l.Positives), business.MinLabelPositives)
 		}

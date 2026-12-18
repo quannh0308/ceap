@@ -2,6 +2,7 @@ package store
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -53,4 +54,43 @@ func (s *Blobs) GetBlob(ctx context.Context, pk, sk string) (body []byte, found 
 		return nil, false, fmt.Errorf("decode %s/%s: %w", pk, sk, err)
 	}
 	return []byte(item.Body), true, nil
+}
+
+// CreateBlob writes the document only when the key is absent; it says whether it wrote it.
+func (s *Blobs) CreateBlob(ctx context.Context, pk, sk string, body []byte, at time.Time) (bool, error) {
+	raw, err := attributevalue.MarshalMap(blobItem{PK: pk, SK: sk, Body: string(body), At: at})
+	if err != nil {
+		return false, fmt.Errorf("encode %s/%s: %w", pk, sk, err)
+	}
+	_, err = s.client.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(s.table), Item: raw, ConditionExpression: aws.String("attribute_not_exists(pk)")})
+	var taken *types.ConditionalCheckFailedException
+	if errors.As(err, &taken) {
+		return false, nil
+	}
+	if err != nil {
+		return false, fmt.Errorf("create %s/%s: %w", pk, sk, err)
+	}
+	return true, nil
+}
+
+// BlobCost sums the gated steps' estimates and settled costs kept on the item.
+func (s *Blobs) BlobCost(ctx context.Context, pk, sk string) (estimate, actual float64, err error) {
+	out, err := s.client.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(s.table), ConsistentRead: aws.Bool(true),
+		Key: map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: pk}, "sk": &types.AttributeValueMemberS{Value: sk}}})
+	if err != nil {
+		return 0, 0, fmt.Errorf("get the cost of %s/%s: %w", pk, sk, err)
+	}
+	var item struct {
+		Costs map[string]struct {
+			Estimate float64 `dynamodbav:"estimateUsd"`
+			Actual   float64 `dynamodbav:"actualUsd"`
+		} `dynamodbav:"costs"`
+	}
+	if err := attributevalue.UnmarshalMap(out.Item, &item); err != nil {
+		return 0, 0, fmt.Errorf("decode the cost of %s/%s: %w", pk, sk, err)
+	}
+	for _, c := range item.Costs {
+		estimate, actual = estimate+c.Estimate, actual+c.Actual
+	}
+	return estimate, actual, nil
 }

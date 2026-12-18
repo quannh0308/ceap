@@ -64,6 +64,7 @@ export function buildMlStack(app: App, id: string, foundation: FoundationStack, 
     featuresJobName: data.jobs.featuresJobName,
     trainJobName: data.jobs.trainJobName,
     scoreJobName: data.jobs.scoreJobName,
+    brainJobName: data.jobs.brainJobName,
     programs: listRankedPrograms(),
   });
 }

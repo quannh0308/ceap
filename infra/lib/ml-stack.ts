@@ -8,6 +8,7 @@ import { MlSchedules } from './ml-schedules';
 import { StageConfig } from './stage-config';
 import { buildTrainStates } from './train-states';
 import { grantGlueRuns } from './glue-run';
+import { BrainStates } from './brain-states';
 
 export const TRAIN_TIMEOUT_SECONDS = 3 * 3600;
 
@@ -29,6 +30,7 @@ export interface MlStackProps extends StackProps {
   featuresJobName: string;
   trainJobName: string;
   scoreJobName: string;
+  brainJobName: string;
   programs: RankedProgram[];
 }
 
@@ -56,6 +58,7 @@ export class MlStack extends Stack {
     });
     this.grantWorkflow(props);
     grantGlueRuns(this.stateMachine.role, config, [props.featuresJobName, props.trainJobName]);
+    new BrainStates(this, 'Brain', { config, brainJobName: props.brainJobName, artifactsBucket: props.artifacts.bucketName });
     new MlSchedules(this, 'Schedules', { config, stateMachine: this.stateMachine, scoreJobName: props.scoreJobName, programs: props.programs });
   }
 

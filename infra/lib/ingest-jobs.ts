@@ -14,7 +14,6 @@ export const PROGRAM_MODULES = 'pyyaml==6.0.4';
 export const GLUE_WORKERS = 2;
 export const GLUE_TIMEOUT_MINUTES = 30;
 export const GAPS_TIMEOUT_MINUTES = 25;
-export const BRAIN_TIMEOUT_MINUTES = 40;
 export const BRAIN_MODULES = 'xgboost==2.1.3';
 export const LOG_MODULES = 'drain3==0.9.11';
 export const LOGWORK_PREFIX = 'logwork/';
@@ -98,7 +97,7 @@ export class IngestJobs extends Construct {
     const stateArgs = { ...args, '--state_table': stateTableName(config) };
     [this.checksJobName] = ['checks', 'rollup', 'status'].map((name) => this.createJob(config, name, stateArgs, security).ref);
     const brainArgs = { ...stateArgs, '--additional-python-modules': BRAIN_MODULES, '--code_version': readCodeVersion(this), '--artifacts_bucket': props.artifacts.bucketName };
-    this.brainJobName = this.createJob(config, 'brain', brainArgs, security, BRAIN_TIMEOUT_MINUTES).ref;
+    this.brainJobName = this.createJob(config, 'brain', brainArgs, security).ref;
     this.monitorJobName = this.createJob(config, 'monitor', { ...brainArgs, '--bus_name': busName(config) }, security, MONITOR_TIMEOUT_MINUTES).ref;
     const replayArgs = { ...gapsArgs, '--artifacts_bucket': props.artifacts.bucketName };
     this.replayJobName = this.createJob(config, 'replay', replayArgs, security).ref;

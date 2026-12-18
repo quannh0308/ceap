@@ -257,7 +257,7 @@ func optionalFloat(v *float64) *float32 {
 }
 
 func convertLimitsInput(l org.Limits) gen.LimitsInput {
-	out := gen.LimitsInput{AiUsdMonth: optionalFloat(l.AIUSDMonth), GlueUsdMonth: optionalFloat(l.GlueUSDMonth), AsksPerPerson30d: l.AsksPerPerson30d}
+	out := gen.LimitsInput{AiUsdMonth: optionalFloat(l.AIUSDMonth), GlueUsdMonth: optionalFloat(l.GlueUSDMonth), AsksPerPerson30d: l.AsksPerPerson30d, AutoTrainFirstModel: l.AutoTrainFirst}
 	if q := l.Quiet; q != nil {
 		out.QuietHours = &gen.QuietHours{From: q.From, To: q.To}
 	}
@@ -272,7 +272,7 @@ func readLimitsInput(in gen.LimitsInput) org.Limits {
 		x := float64(*v)
 		return &x
 	}
-	l := org.Limits{AIUSDMonth: f(in.AiUsdMonth), GlueUSDMonth: f(in.GlueUsdMonth), AsksPerPerson30d: in.AsksPerPerson30d}
+	l := org.Limits{AIUSDMonth: f(in.AiUsdMonth), GlueUSDMonth: f(in.GlueUsdMonth), AsksPerPerson30d: in.AsksPerPerson30d, AutoTrainFirst: in.AutoTrainFirstModel}
 	if q := in.QuietHours; q != nil {
 		l.Quiet = &org.Quiet{From: q.From, To: q.To}
 	}
@@ -304,7 +304,12 @@ func (s *Server) readUnitLimits(ctx context.Context, m *org.Manager, unit string
 			out.QuietHours = append(out.QuietHours, h)
 		}
 	}
-	return out, nil
+	on, from, err := m.AutoTrainView(ctx, u.ID)
+	out.AutoTrainFirstModel = &on
+	if from.ID != "" {
+		out.AutoTrainFrom = &from.ID
+	}
+	return out, err
 }
 
 func (s *Server) GetUnitLimits(ctx context.Context, req gen.GetUnitLimitsRequestObject) (gen.GetUnitLimitsResponseObject, error) {

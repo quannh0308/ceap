@@ -79,6 +79,8 @@ type Facts struct {
 	Predictions map[string]Prediction
 	Answers     []packs.Answer
 	Installed   []string
+	// Accepted are the outcome names a person accepted, such as label-card_history-is_fraud.
+	Accepted map[string]bool
 
 	StatusWritten time.Time
 }

@@ -38,6 +38,7 @@ type Request struct {
 	Workers        int     `json:"workers"`
 	TimeoutMinutes int     `json:"timeoutMinutes"`
 	USD            float64 `json:"usd"`
+	CapUSD         float64 `json:"capUsd"`
 	Record         *Record `json:"record"`
 	Reservation    string  `json:"reservation"`
 	Cost           float64 `json:"cost"`
@@ -113,6 +114,9 @@ func (g Gate) reserve(ctx context.Context, r Request) (Response, error) {
 		return Response{}, fmt.Errorf("%w: %s needs a timeout and workers or an estimate", ErrBadRequest, r.Step)
 	}
 	usd := Amount(r)
+	if r.CapUSD > 0 && usd > r.CapUSD {
+		return Response{}, g.refuseCap(ctx, r, usd)
+	}
 	id, err := g.Limits.CheckStart(ctx, r.Unit, org.KindGlue, usd, g.Now().Add(time.Duration(r.TimeoutMinutes)*time.Minute))
 	var limit *org.LimitError
 	if errors.As(err, &limit) {
@@ -137,6 +141,18 @@ func (g Gate) refuse(ctx context.Context, r Request, limit *org.LimitError) erro
 	}
 	if err := g.Costs.RecordRefusal(ctx, r.Record.PK, r.Record.SK, *refused, g.Now()); err != nil {
 		slog.ErrorContext(ctx, "the refusal was not recorded", "step", r.Step, "pk", r.Record.PK, "error", err.Error())
+	}
+	return refused
+}
+
+// refuseCap stops a run whose largest cost passes its own cap, such as the 0.50 USD of a first model.
+func (g Gate) refuseCap(ctx context.Context, r Request, usd float64) error {
+	refused := &BudgetRefused{Unit: r.Unit, Limit: r.CapUSD, Estimate: usd, Step: r.Step,
+		Message: fmt.Sprintf("%s did not start: its largest cost %.2f USD is over the %.2f USD cap of this run", r.Step, usd, r.CapUSD)}
+	if r.Record != nil {
+		if err := g.Costs.RecordRefusal(ctx, r.Record.PK, r.Record.SK, *refused, g.Now()); err != nil {
+			slog.ErrorContext(ctx, "the refusal was not recorded", "step", r.Step, "pk", r.Record.PK, "error", err.Error())
+		}
 	}
 	return refused
 }

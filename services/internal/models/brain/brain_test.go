@@ -133,12 +133,18 @@ func (f *fakeBlobs) GetBlob(_ context.Context, pk, sk string) (body []byte, foun
 }
 
 type fakeJobs struct {
-	plans []Plan
-	err   error
+	plans  []LearnRun
+	scores []LearnRun
+	err    error
 }
 
-func (f *fakeJobs) StartBrain(_ context.Context, _ string, p Plan) error {
-	f.plans = append(f.plans, p)
+func (f *fakeJobs) StartLearn(_ context.Context, r LearnRun) error {
+	f.plans = append(f.plans, r)
+	return f.err
+}
+
+func (f *fakeJobs) StartScore(_ context.Context, r LearnRun) error {
+	f.scores = append(f.scores, r)
 	return f.err
 }
 
@@ -146,32 +152,32 @@ func TestStartAndRefreshLearning(t *testing.T) {
 	ctx, now := context.Background(), time.Date(2026, 12, 15, 9, 0, 0, 0, time.UTC)
 	b, jobs := &fakeBlobs{}, &fakeJobs{}
 	p := PlanOutcomes(olistFamily())
-	s, err := StartLearning(ctx, b, jobs, "ceap-dev-brain", p, 100000, now)
+	s, err := StartLearning(ctx, b, jobs, p, 100000, now)
 	if err != nil || s.Status != StateLearning || s.Estimate != EstimateCost(100000) || len(jobs.plans) != 1 {
 		t.Fatalf("state %+v err %v", s, err)
 	}
-	if _, err := StartLearning(ctx, b, jobs, "j", p, 1, now); err != nil {
+	if _, err := StartLearning(ctx, b, jobs, p, 1, now); err != nil {
 		t.Fatal(err)
 	}
 	ids, err := ReadIndex(ctx, b)
 	if err != nil || len(ids) != 1 || ids[0] != p.Dataset {
 		t.Fatalf("index %v err %v", ids, err)
 	}
-	if _, err := RefreshLearning(ctx, b, jobs, "j", p, 1, now.Add(time.Minute)); err != nil || len(jobs.plans) != 2 {
+	if _, err := RefreshLearning(ctx, b, jobs, p, 1, now.Add(time.Minute)); err != nil || len(jobs.plans) != 2 {
 		t.Fatalf("a recent run must not start again: %d %v", len(jobs.plans), err)
 	}
-	if _, err := RefreshLearning(ctx, b, jobs, "j", p, 1, now.Add(2*time.Hour)); err != nil || len(jobs.plans) != 3 {
+	if _, err := RefreshLearning(ctx, b, jobs, p, 1, now.Add(2*time.Hour)); err != nil || len(jobs.plans) != 3 {
 		t.Fatalf("a stale learning run starts again: %d %v", len(jobs.plans), err)
 	}
 	done := State{Status: StateReady, Versions: p.Versions()}
 	if err := writeState(ctx, b, p.Dataset, done, now); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := RefreshLearning(ctx, b, jobs, "j", p, 1, now); err != nil || len(jobs.plans) != 3 {
+	if _, err := RefreshLearning(ctx, b, jobs, p, 1, now); err != nil || len(jobs.plans) != 3 {
 		t.Fatalf("same versions must not relearn: %d", len(jobs.plans))
 	}
 	p.Reviews.Version = 3
-	if _, err := RefreshLearning(ctx, b, jobs, "j", p, 1, now); err != nil || len(jobs.plans) != 4 {
+	if _, err := RefreshLearning(ctx, b, jobs, p, 1, now); err != nil || len(jobs.plans) != 4 {
 		t.Fatalf("a new version relearns: %d", len(jobs.plans))
 	}
 }
@@ -179,40 +185,42 @@ func TestStartAndRefreshLearning(t *testing.T) {
 func TestStartLearningErrors(t *testing.T) {
 	ctx, now := context.Background(), time.Now()
 	p := PlanOutcomes(olistFamily())
-	if _, err := StartLearning(ctx, &fakeBlobs{}, &fakeJobs{}, "j", p, 1e9, now); err == nil {
-		t.Fatal("over the cap must fail")
+	big := &fakeJobs{}
+	if _, err := StartLearning(ctx, &fakeBlobs{}, big, p, 24_937_300, now); err != nil || big.plans[0].Steps[KindShop].Workers <= 2 {
+		t.Fatalf("a large family is sized from its rows, not refused by a fixed cap: %+v %v", big.plans, err)
 	}
-	if _, err := StartLearning(ctx, &fakeBlobs{}, &fakeJobs{err: errors.New("boom")}, "j", p, 1, now); err == nil {
+	if _, err := StartLearning(ctx, &fakeBlobs{}, &fakeJobs{err: errors.New("boom")}, p, 1, now); err == nil {
 		t.Fatal("job error must surface")
 	}
 	b := &fakeBlobs{items: map[string][]byte{Key(p.Dataset) + "/" + LatestSK: []byte("{")}}
 	if _, _, err := ReadState(ctx, b, p.Dataset); err == nil {
 		t.Fatal("bad state must fail")
 	}
-	if _, err := StartLearning(ctx, b, &fakeJobs{}, "j", p, 1, now); err == nil {
+	if _, err := StartLearning(ctx, b, &fakeJobs{}, p, 1, now); err == nil {
 		t.Fatal("bad state must fail start")
 	}
-	if _, err := RefreshLearning(ctx, b, &fakeJobs{}, "j", p, 1, now); err == nil {
+	if _, err := RefreshLearning(ctx, b, &fakeJobs{}, p, 1, now); err == nil {
 		t.Fatal("bad state must fail refresh")
 	}
 	idx := &fakeBlobs{items: map[string][]byte{IndexPK + "/" + IndexSK: []byte("[")}}
 	if _, err := ReadIndex(ctx, idx); err == nil {
 		t.Fatal("bad index must fail")
 	}
-	if _, err := StartLearning(ctx, &fakeBlobs{err: errors.New("put")}, &fakeJobs{}, "j", p, 1, now); err == nil {
+	if _, err := StartLearning(ctx, &fakeBlobs{err: errors.New("put")}, &fakeJobs{}, p, 1, now); err == nil {
 		t.Fatal("put error must surface")
 	}
 	empty := Plan{Dataset: "x"}
-	if s, err := RefreshLearning(ctx, &fakeBlobs{}, &fakeJobs{}, "j", empty, 1, now); err != nil || s.Status != "" {
+	if s, err := RefreshLearning(ctx, &fakeBlobs{}, &fakeJobs{}, empty, 1, now); err != nil || s.Status != "" {
 		t.Fatalf("no outcomes, no run: %+v %v", s, err)
 	}
 }
 
-func TestEstimateCostStaysUnderCapForOlistSizes(t *testing.T) {
+func TestShopRunsAreSizedFromRows(t *testing.T) {
 	rapid.Check(t, func(t *rapid.T) {
-		rows := rapid.Int64Range(0, 2_000_000).Draw(t, "rows")
-		if c := EstimateCost(rows); c < 0 || c > MaxLearnUSD {
-			t.Fatalf("estimate %v for %d rows", c, rows)
+		rows := rapid.Int64Range(0, 2_000_000_000).Draw(t, "rows")
+		s := SizeShop(rows)[KindShop]
+		if s.Workers < 2 || s.Workers > 10 || s.Minutes < 30 || EstimateCost(rows) < 0 {
+			t.Fatalf("step %+v for %d rows", s, rows)
 		}
 	})
 }

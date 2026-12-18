@@ -22,8 +22,7 @@ const (
 	IndexSK          = "FAMILIES"
 	RelearnAfter     = 90 * time.Minute
 	GlueDPUHourUSD   = 0.44
-	GlueWorkers      = 2
-	MaxLearnUSD      = 2.0
+	ShopRecord       = "LEARNRUN#shop"
 	DeciderModel     = "model"
 	DeciderRule      = "rule"
 )
@@ -120,10 +119,16 @@ type JobStarter interface {
 
 func Key(id string) string { return "BRAIN#" + id }
 
-// EstimateCost is the Glue cost of one learn run: workers at the DPU price for the minutes the examples need.
+// SizeShop sizes the shop brain run from the family's rows: the minutes the examples need, twice over for the timeout.
+func SizeShop(rows int64) map[string]Step {
+	workers := clampWorkers(rows, 2_000_000, 10)
+	minutes := int(math.Ceil(2 * (6 + float64(rows)/50000)))
+	return map[string]Step{KindShop: {Workers: workers, WorkerType: WorkerG1X, Minutes: max(30, minutes)}}
+}
+
+// EstimateCost is the Glue cost of one shop learn run at its expected minutes, half its timeout.
 func EstimateCost(rows int64) float64 {
-	minutes := 6 + float64(rows)/50000
-	return math.Round(GlueWorkers*GlueDPUHourUSD*minutes/60*100) / 100
+	return math.Round(RunUSD(SizeShop(rows))/2*100) / 100
 }
 
 func ReadState(ctx context.Context, b home.BlobStore, id string) (State, bool, error) {
@@ -138,21 +143,23 @@ func ReadState(ctx context.Context, b home.BlobStore, id string) (State, bool, e
 	return s, true, nil
 }
 
-// StartLearning starts the brain job on the plan and stores the learning state, unless the estimate passes the cap.
-func StartLearning(ctx context.Context, b home.BlobStore, jobs JobStarter, job string, p Plan, rows int64, now time.Time) (State, error) {
+// StartLearning starts the gated brainlearn workflow on the shop plan and stores the learning state.
+func StartLearning(ctx context.Context, b home.BlobStore, r Runner, p Plan, rows int64, now time.Time) (State, error) {
 	prev, _, err := ReadState(ctx, b, p.Dataset)
 	if err != nil {
 		return State{}, err
 	}
-	estimate := EstimateCost(rows)
-	if estimate > MaxLearnUSD {
-		return State{}, fmt.Errorf("learn %s: estimate %.2f USD is over the %.2f USD cap", p.Dataset, estimate, MaxLearnUSD)
+	plan, err := json.Marshal(p)
+	if err != nil {
+		return State{}, fmt.Errorf("encode the plan of %s: %w", p.Dataset, err)
 	}
-	if err := jobs.StartBrain(ctx, job, p); err != nil {
+	steps := SizeShop(rows)
+	run := LearnRun{Dataset: p.Dataset, Kind: KindShop, Mode: ModeFull, Plan: plan, Rows: rows, Record: ShopRecord, Steps: steps}
+	if err := r.StartLearn(ctx, run); err != nil {
 		return State{}, err
 	}
 	next := prev
-	next.Status, next.Versions, next.StartedAt, next.Estimate, next.Error = StateLearning, p.Versions(), now, estimate, ""
+	next.Status, next.Versions, next.StartedAt, next.Estimate, next.Error = StateLearning, p.Versions(), now, EstimateCost(rows), ""
 	if err := writeState(ctx, b, p.Dataset, next, now); err != nil {
 		return State{}, err
 	}
@@ -160,7 +167,7 @@ func StartLearning(ctx context.Context, b home.BlobStore, jobs JobStarter, job s
 }
 
 // RefreshLearning starts learning when the stored brain read other table versions and no run started recently.
-func RefreshLearning(ctx context.Context, b home.BlobStore, jobs JobStarter, job string, p Plan, rows int64, now time.Time) (State, error) {
+func RefreshLearning(ctx context.Context, b home.BlobStore, r Runner, p Plan, rows int64, now time.Time) (State, error) {
 	s, _, err := ReadState(ctx, b, p.Dataset)
 	if err != nil {
 		return State{}, err
@@ -171,7 +178,7 @@ func RefreshLearning(ctx context.Context, b home.BlobStore, jobs JobStarter, job
 	if s.Status == StateLearning && now.Sub(s.StartedAt) < RelearnAfter {
 		return s, nil
 	}
-	return StartLearning(ctx, b, jobs, job, p, rows, now)
+	return StartLearning(ctx, b, r, p, rows, now)
 }
 
 // ReadIndex lists the families that learned at least once, for the weekly run.

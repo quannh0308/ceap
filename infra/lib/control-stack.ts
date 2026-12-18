@@ -16,7 +16,7 @@ import { Construct } from 'constructs';
 import { AppTemplates, buildAppApiStatements, buildAppExecutorStatements } from './app-templates';
 import { LambdaApp } from './app-stack';
 import { AskResources, answerKeyName, listPublicRoutes } from './ask-resources';
-import { buildApiStatements, buildImportApiStatements, buildQueryStatements, buildTrainArn, buildModelArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
+import { buildApiStatements, buildImportApiStatements, buildQueryStatements, buildTrainArn, brainLearnArn, outcomeScoreArn, buildModelArn, buildArbiterStatements, buildExecutorStatements, buildMcpStatements, buildProposerStatements } from './api-access';
 import { NAMESPACE } from './data-stack';
 import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
@@ -429,6 +429,8 @@ export class ControlStack extends Stack {
       CEAP_ROLLUP_JOB: rollupJobName(config),
       CEAP_STATUS_JOB: statusJobName(config),
       CEAP_BRAIN_JOB: brainJobName(config),
+      CEAP_BRAINLEARN_STATE_MACHINE: brainLearnArn(config),
+      CEAP_OUTCOMESCORE_STATE_MACHINE: outcomeScoreArn(config),
       CEAP_MONITOR_JOB: monitorJobName(config),
     };
   }

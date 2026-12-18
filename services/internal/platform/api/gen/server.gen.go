@@ -3420,6 +3420,9 @@ type LearnedModel struct {
 	// Calibration Calibration error (ECE, 10 bins) of the chances CEAP uses, after calibration; 0 is perfect
 	Calibration *float64 `json:"calibration,omitempty"`
 
+	// Card The model card of a label or spec outcome, from its capped first model or its gated run
+	Card *OutcomeCard `json:"card,omitempty"`
+
 	// Decider What decides this outcome for actions, the model when it beat the rule baseline, else the rule baseline with its band rates
 	Decider *string   `json:"decider,omitempty"`
 	Drivers *[]Driver `json:"drivers,omitempty"`
@@ -3468,10 +3471,13 @@ type LearnedModel struct {
 
 // LimitsInput defines model for LimitsInput.
 type LimitsInput struct {
-	AiUsdMonth       *float32    `json:"aiUsdMonth,omitempty"`
-	AsksPerPerson30d *int        `json:"asksPerPerson30d,omitempty"`
-	GlueUsdMonth     *float32    `json:"glueUsdMonth,omitempty"`
-	QuietHours       *QuietHours `json:"quietHours,omitempty"`
+	AiUsdMonth       *float32 `json:"aiUsdMonth,omitempty"`
+	AsksPerPerson30d *int     `json:"asksPerPerson30d,omitempty"`
+
+	// AutoTrainFirstModel Train a capped first model (at most 0.50 USD) on each settled version with a label outcome; unset means the unit above decides, on by default
+	AutoTrainFirstModel *bool       `json:"autoTrainFirstModel,omitempty"`
+	GlueUsdMonth        *float32    `json:"glueUsdMonth,omitempty"`
+	QuietHours          *QuietHours `json:"quietHours,omitempty"`
 }
 
 // Lineage defines model for Lineage.
@@ -4153,6 +4159,87 @@ type Org struct {
 	Root    string    `json:"root"`
 }
 
+// OutcomeCard The model card of a label or spec outcome, from its capped first model or its gated run
+type OutcomeCard struct {
+	// AcceptBlocked Why Accept is disabled
+	AcceptBlocked *string  `json:"acceptBlocked,omitempty"`
+	Accepted      *bool    `json:"accepted,omitempty"`
+	Auc           *float64 `json:"auc,omitempty"`
+	AucGapHigh    *float64 `json:"aucGapHigh,omitempty"`
+	AucGapLow     *float64 `json:"aucGapLow,omitempty"`
+	BaseRate      *float64 `json:"baseRate,omitempty"`
+	BrierSkill    *float64 `json:"brierSkill,omitempty"`
+	BrierSkillLow *float64 `json:"brierSkillLow,omitempty"`
+
+	// Budget Share of test rows the alert budget flags
+	Budget      *float64  `json:"budget,omitempty"`
+	Calibration *float64  `json:"calibration,omitempty"`
+	CapUsd      *float64  `json:"capUsd,omitempty"`
+	CostUsd     *float64  `json:"costUsd,omitempty"`
+	Drivers     *[]Driver `json:"drivers,omitempty"`
+	EstimateUsd *float64  `json:"estimateUsd,omitempty"`
+
+	// Examples Sampled train and calibration rows
+	Examples *int64    `json:"examples,omitempty"`
+	Failed   *[]string `json:"failed,omitempty"`
+
+	// Features Features the model read
+	Features      *int      `json:"features,omitempty"`
+	GainAtTop     *float64  `json:"gainAtTop,omitempty"`
+	Leakage       *[]string `json:"leakage,omitempty"`
+	Limits        *[]string `json:"limits,omitempty"`
+	Mode          string    `json:"mode"`
+	Passed        *bool     `json:"passed,omitempty"`
+	Population    *string   `json:"population,omitempty"`
+	PrAuc         *float64  `json:"prAuc,omitempty"`
+	PrAucGapHigh  *float64  `json:"prAucGapHigh,omitempty"`
+	PrAucGapLow   *float64  `json:"prAucGapLow,omitempty"`
+	Predicts      *string   `json:"predicts,omitempty"`
+	Rare          *bool     `json:"rare,omitempty"`
+	Reason        *string   `json:"reason,omitempty"`
+	Recall        *float64  `json:"recall,omitempty"`
+	RecallGapHigh *float64  `json:"recallGapHigh,omitempty"`
+	RecallGapLow  *float64  `json:"recallGapLow,omitempty"`
+	Rule          *string   `json:"rule,omitempty"`
+	RuleAuc       *float64  `json:"ruleAuc,omitempty"`
+	RulePrAuc     *float64  `json:"rulePrAuc,omitempty"`
+	RuleRecall    *float64  `json:"ruleRecall,omitempty"`
+
+	// SampleShare Share of the train and calibration windows that the sample kept
+	SampleShare *float64            `json:"sampleShare,omitempty"`
+	Scores      *OutcomeScores      `json:"scores,omitempty"`
+	Seconds     *float64            `json:"seconds,omitempty"`
+	State       string              `json:"state"`
+	Suspected   *[]SuspectedFeature `json:"suspected,omitempty"`
+	TestRows    *int64              `json:"testRows,omitempty"`
+	TrainedAt   *time.Time          `json:"trainedAt,omitempty"`
+	Windows     *[]OutcomeWindow    `json:"windows,omitempty"`
+}
+
+// OutcomeScores defines model for OutcomeScores.
+type OutcomeScores struct {
+	Alerts      *int64     `json:"alerts,omitempty"`
+	ChancePsi   *float64   `json:"chancePsi,omitempty"`
+	DataVersion *int       `json:"dataVersion,omitempty"`
+	Drift       *string    `json:"drift,omitempty"`
+	Scored      *int64     `json:"scored,omitempty"`
+	ScoredAt    *time.Time `json:"scoredAt,omitempty"`
+	Table       *string    `json:"table,omitempty"`
+}
+
+// OutcomeSpecInput An outcome to learn by name, with its label condition, population and leakage; CEAP checks it before any spend
+type OutcomeSpecInput struct {
+	// Condition The label, in the condition grammar, such as tip_amount >= 0.2 * fare_amount
+	Condition  string    `json:"condition"`
+	HistoryKey *string   `json:"historyKey,omitempty"`
+	Leakage    *[]string `json:"leakage,omitempty"`
+	Name       string    `json:"name"`
+
+	// Population The rows the outcome is about, such as payment_type = 1
+	Population *string `json:"population,omitempty"`
+	Table      string  `json:"table"`
+}
+
 // OutcomeTemplate defines model for OutcomeTemplate.
 type OutcomeTemplate struct {
 	// Entity Example: transaction
@@ -4163,6 +4250,15 @@ type OutcomeTemplate struct {
 
 	// Name Example: fraud
 	Name string `json:"name"`
+}
+
+// OutcomeWindow defines model for OutcomeWindow.
+type OutcomeWindow struct {
+	From      *time.Time `json:"from,omitempty"`
+	Negatives int64      `json:"negatives"`
+	Positives int64      `json:"positives"`
+	To        *time.Time `json:"to,omitempty"`
+	Window    string     `json:"window"`
 }
 
 // OwnedList defines model for OwnedList.
@@ -5509,6 +5605,12 @@ type SuggestedAction struct {
 	Why string `json:"why"`
 }
 
+// SuspectedFeature defines model for SuspectedFeature.
+type SuspectedFeature struct {
+	Auc     float64 `json:"auc"`
+	Feature string  `json:"feature"`
+}
+
 // Token defines model for Token.
 type Token struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -5612,10 +5714,14 @@ type UnitLimits struct {
 	AsksFrom *string `json:"asksFrom,omitempty"`
 
 	// AsksPerPerson30d The strictest rule on the path
-	AsksPerPerson30d *int          `json:"asksPerPerson30d,omitempty"`
-	Budgets          []BudgetLimit `json:"budgets"`
-	Own              LimitsInput   `json:"own"`
-	QuietFrom        []string      `json:"quietFrom"`
+	AsksPerPerson30d *int `json:"asksPerPerson30d,omitempty"`
+
+	// AutoTrainFirstModel The auto-train switch that holds
+	AutoTrainFirstModel *bool         `json:"autoTrainFirstModel,omitempty"`
+	AutoTrainFrom       *string       `json:"autoTrainFrom,omitempty"`
+	Budgets             []BudgetLimit `json:"budgets"`
+	Own                 LimitsInput   `json:"own"`
+	QuietFrom           []string      `json:"quietFrom"`
 
 	// QuietHours Every quiet UTC hour on the path
 	QuietHours []int  `json:"quietHours"`
@@ -5999,6 +6105,9 @@ type PostDatasetsJSONRequestBody = DatasetRegistration
 // StartDatasetActionJSONRequestBody defines body for StartDatasetAction for application/json ContentType.
 type StartDatasetActionJSONRequestBody = StartAction
 
+// StartBrainLearningJSONRequestBody defines body for StartBrainLearning for application/json ContentType.
+type StartBrainLearningJSONRequestBody = OutcomeSpecInput
+
 // PutDataBriefJSONRequestBody defines body for PutDataBrief for application/json ContentType.
 type PutDataBriefJSONRequestBody = BriefInput
 
@@ -6199,7 +6308,7 @@ type ServerInterface interface {
 	// GetDataBrain Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
 	// (GET /datasets/{id}/brain)
 	GetDataBrain(w http.ResponseWriter, r *http.Request, id DatasetId)
-	// StartBrainLearning Build labels from the family's own outcomes and train every model the family supports, then re-rank the actions
+	// StartBrainLearning Train every model the family supports and every accepted outcome, or the outcome spec in the body, through the gated learn workflow
 	// (POST /datasets/{id}/brain/learn)
 	StartBrainLearning(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetDataBrief Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
@@ -11988,7 +12097,8 @@ func (response GetDataBrain404JSONResponse) VisitGetDataBrainResponse(w http.Res
 }
 
 type StartBrainLearningRequestObject struct {
-	Id DatasetId `json:"id"`
+	Id   DatasetId `json:"id"`
+	Body *StartBrainLearningJSONRequestBody
 }
 
 type StartBrainLearningResponseObject interface {
@@ -20366,7 +20476,7 @@ type StrictServerInterface interface {
 	// GetDataBrain Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop
 	// (GET /datasets/{id}/brain)
 	GetDataBrain(ctx context.Context, request GetDataBrainRequestObject) (GetDataBrainResponseObject, error)
-	// StartBrainLearning Build labels from the family's own outcomes and train every model the family supports, then re-rank the actions
+	// StartBrainLearning Train every model the family supports and every accepted outcome, or the outcome spec in the body, through the gated learn workflow
 	// (POST /datasets/{id}/brain/learn)
 	StartBrainLearning(ctx context.Context, request StartBrainLearningRequestObject) (StartBrainLearningResponseObject, error)
 	// GetDataBrief Read the brief a person wrote about a dataset family, its versions and the claims CEAP took from it with their checks
@@ -21340,6 +21450,16 @@ func (sh *strictHandler) StartBrainLearning(w http.ResponseWriter, r *http.Reque
 	var request StartBrainLearningRequestObject
 
 	request.Id = id
+
+	var body StartBrainLearningJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		if !errors.Is(err, io.EOF) {
+			sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+			return
+		}
+	} else {
+		request.Body = &body
+	}
 
 	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		return sh.ssi.StartBrainLearning(ctx, request.(StartBrainLearningRequestObject))

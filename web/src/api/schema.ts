@@ -1028,7 +1028,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Build labels from the family's own outcomes and train every model the family supports, then re-rank the actions */
+        /** Train every model the family supports and every accepted outcome, or the outcome spec in the body, through the gated learn workflow */
         post: operations["startBrainLearning"];
         delete?: never;
         options?: never;
@@ -3110,6 +3110,8 @@ export interface components {
             glueUsdMonth?: number;
             asksPerPerson30d?: number;
             quietHours?: components["schemas"]["QuietHours"];
+            /** @description Train a capped first model (at most 0.50 USD) on each settled version with a label outcome; unset means the unit above decides, on by default */
+            autoTrainFirstModel?: boolean;
         };
         BudgetLimit: {
             /** @enum {string} */
@@ -3127,6 +3129,9 @@ export interface components {
             reserved: number;
         };
         UnitLimits: {
+            /** @description The auto-train switch that holds */
+            autoTrainFirstModel?: boolean;
+            autoTrainFrom?: string;
             unit: string;
             unitName: string;
             budgets: components["schemas"]["BudgetLimit"][];
@@ -4730,6 +4735,131 @@ export interface components {
             ruleExamples?: number;
             bands?: components["schemas"]["RuleBand"][];
             actionIds?: string[];
+            card?: components["schemas"]["OutcomeCard"];
+        };
+        /** @description An outcome to learn by name, with its label condition, population and leakage; CEAP checks it before any spend */
+        OutcomeSpecInput: {
+            name: string;
+            table: string;
+            /** @description The label, in the condition grammar, such as tip_amount >= 0.2 * fare_amount */
+            condition: string;
+            /** @description The rows the outcome is about, such as payment_type = 1 */
+            population?: string;
+            leakage?: string[];
+            historyKey?: string;
+        };
+        OutcomeWindow: {
+            window: string;
+            /** Format: date-time */
+            from?: string;
+            /** Format: date-time */
+            to?: string;
+            /** Format: int64 */
+            positives: number;
+            /** Format: int64 */
+            negatives: number;
+        };
+        /** @description The model card of a label or spec outcome, from its capped first model or its gated run */
+        OutcomeCard: {
+            state: string;
+            mode: string;
+            reason?: string;
+            predicts?: string;
+            population?: string;
+            windows?: components["schemas"]["OutcomeWindow"][];
+            leakage?: string[];
+            suspected?: components["schemas"]["SuspectedFeature"][];
+            rule?: string;
+            rare?: boolean;
+            passed?: boolean;
+            failed?: string[];
+            /**
+             * Format: double
+             * @description Share of test rows the alert budget flags
+             */
+            budget?: number;
+            /** Format: double */
+            baseRate?: number;
+            /** Format: double */
+            prAuc?: number;
+            /** Format: double */
+            rulePrAuc?: number;
+            /** Format: double */
+            prAucGapLow?: number;
+            /** Format: double */
+            prAucGapHigh?: number;
+            /** Format: double */
+            recall?: number;
+            /** Format: double */
+            ruleRecall?: number;
+            /** Format: double */
+            recallGapLow?: number;
+            /** Format: double */
+            recallGapHigh?: number;
+            /** Format: double */
+            auc?: number;
+            /** Format: double */
+            ruleAuc?: number;
+            /** Format: double */
+            aucGapLow?: number;
+            /** Format: double */
+            aucGapHigh?: number;
+            /** Format: double */
+            gainAtTop?: number;
+            /** Format: double */
+            calibration?: number;
+            /** Format: double */
+            brierSkill?: number;
+            /** Format: double */
+            brierSkillLow?: number;
+            drivers?: components["schemas"]["Driver"][];
+            /** @description Features the model read */
+            features?: number;
+            /**
+             * Format: int64
+             * @description Sampled train and calibration rows
+             */
+            examples?: number;
+            /**
+             * Format: double
+             * @description Share of the train and calibration windows that the sample kept
+             */
+            sampleShare?: number;
+            /** Format: int64 */
+            testRows?: number;
+            /** Format: double */
+            seconds?: number;
+            /** Format: double */
+            estimateUsd?: number;
+            /** Format: double */
+            costUsd?: number;
+            /** Format: double */
+            capUsd?: number;
+            /** Format: date-time */
+            trainedAt?: string;
+            accepted?: boolean;
+            /** @description Why Accept is disabled */
+            acceptBlocked?: string;
+            limits?: string[];
+            scores?: components["schemas"]["OutcomeScores"];
+        };
+        SuspectedFeature: {
+            feature: string;
+            /** Format: double */
+            auc: number;
+        };
+        OutcomeScores: {
+            table?: string;
+            /** Format: int64 */
+            scored?: number;
+            /** Format: int64 */
+            alerts?: number;
+            dataVersion?: number;
+            /** Format: date-time */
+            scoredAt?: string;
+            drift?: string;
+            /** Format: double */
+            chancePsi?: number;
         };
         /** @description Everything needed to train the same model version again */
         Recipe: {
@@ -7619,7 +7749,11 @@ export interface operations {
             };
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["OutcomeSpecInput"];
+            };
+        };
         responses: {
             /** @description The models with their new training state */
             200: {

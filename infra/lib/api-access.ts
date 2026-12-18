@@ -143,6 +143,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
     }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution', 'states:ListExecutions'], resources: [buildTrainArn(props.config)] }),
+    new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [brainLearnArn(props.config), outcomeScoreArn(props.config)] }),
     new iam.PolicyStatement({ actions: ['events:PutEvents'], resources: [props.bus.eventBusArn] }),
     buildKeyStatement(props),
     new iam.PolicyStatement({
@@ -172,6 +173,14 @@ export function buildMcpStatements(props: McpAccessProps): iam.PolicyStatement[]
     new iam.PolicyStatement({ actions: ['bedrock:InvokeModel'], resources: [buildModelArn(props.config)] }),
     ...buildQueryStatements(props),
   ];
+}
+
+export function brainLearnArn(config: StageConfig): string {
+  return `arn:aws:states:${config.region}:${config.account}:stateMachine:ceap-${config.stage}-brainlearn`;
+}
+
+export function outcomeScoreArn(config: StageConfig): string {
+  return `arn:aws:states:${config.region}:${config.account}:stateMachine:ceap-${config.stage}-outcomescore`;
 }
 
 export function buildTrainArn(config: StageConfig): string {

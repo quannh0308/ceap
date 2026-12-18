@@ -69,9 +69,11 @@ export interface GateInput {
   job?: string;
   workers?: number | string;
   workerType?: string;
-  executionClass?: 'FLEX';
+  executionClass?: string;
   timeoutMinutes: number | string;
   usd?: string;
+  /** JSONata expression (without braces) for the run's own cap in USD; the gate refuses a larger reservation. */
+  capUsd?: string;
   record?: { pk: string; sk: string };
 }
 
@@ -85,6 +87,7 @@ function gatePayload(input: GateInput): Record<string, unknown> {
     ...(input.executionClass ? { executionClass: input.executionClass } : {}),
     timeoutMinutes: input.timeoutMinutes,
     ...(input.usd ? { usd: input.usd } : {}),
+    ...(input.capUsd ? { capUsd: `{% ${input.capUsd} %}` } : {}),
     ...(input.record ? { record: { pk: `{% ${input.record.pk} %}`, sk: `{% ${input.record.sk} %}` } } : {}),
   };
 }

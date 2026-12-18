@@ -81,10 +81,10 @@ func TestGlueJobsPassesThePlan(t *testing.T) {
 	if err := (glueJobs{client: fake, owners: retailOwners()}).StartJob(context.Background(), "j", plan); err == nil {
 		t.Fatal("want error")
 	}
-	if buildHomeDeps(&fakeGlueStarter{}, config.Config{}, nil, nil).Jobs != nil {
+	if buildHomeDeps(&fakeGlueStarter{}, nil, config.Config{}, nil, nil).Jobs != nil {
 		t.Fatal("no job names, no runner")
 	}
-	if d := buildHomeDeps(&fakeGlueStarter{}, config.Config{RollupJob: "r", StatusJob: "s"}, nil, nil); d.Jobs == nil || d.RollupJob != "r" || d.StatusJob != "s" {
+	if d := buildHomeDeps(&fakeGlueStarter{}, nil, config.Config{RollupJob: "r", StatusJob: "s"}, nil, nil); d.Jobs == nil || d.RollupJob != "r" || d.StatusJob != "s" {
 		t.Fatalf("deps %+v", d)
 	}
 }
@@ -102,7 +102,7 @@ func TestGlueJobsStartsTheBrain(t *testing.T) {
 	if err := (glueJobs{client: fake, owners: retailOwners()}).StartBrain(context.Background(), "j", plan); err == nil {
 		t.Fatal("want error")
 	}
-	if d := buildHomeDeps(&fakeGlueStarter{}, config.Config{BrainJob: "b"}, nil, nil); d.Brain == nil || d.BrainJob != "b" {
+	if d := buildHomeDeps(&fakeGlueStarter{}, nil, config.Config{BrainJob: "b"}, nil, nil); d.Brain == nil || d.BrainJob != "b" {
 		t.Fatalf("deps %+v", d)
 	}
 }

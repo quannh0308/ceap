@@ -136,6 +136,26 @@ func MatchPackRole(t Table, c dataset.ColumnProfile, active []packs.Pack) (RoleT
 			}
 		}
 	}
+	return matchOwnKey(t, c, active)
+}
+
+// matchOwnKey gives a table's own key column the entity role its table name names, such as pk of fin_loan as the loan.
+func matchOwnKey(t Table, c dataset.ColumnProfile, active []packs.Pack) (RoleTag, bool) {
+	if !slices.Contains(t.Key, c.Name) && c.Name != "pk" {
+		return RoleTag{}, false
+	}
+	table := packs.Plain(t.Dataset)
+	for ip := range active {
+		p := &active[ip]
+		for ir := range p.Roles {
+			r := &p.Roles[ir]
+			if p.Domain() && (r.Kind == "entity" || r.Kind == "person") && strings.HasSuffix(table, packs.Plain(r.Name)) {
+				reason := fmt.Sprintf("the table's own key and its name match the %s pack role %s", p.Name, r.Name)
+				return RoleTag{Dataset: t.Dataset, Column: c.Name, Role: packs.ReadKind(r.Kind), Confidence: PackRoleConfidence, Source: "pack",
+					Pack: p.ID(), PackRole: r.Name, Reason: reason}, true
+			}
+		}
+	}
 	return RoleTag{}, false
 }
 

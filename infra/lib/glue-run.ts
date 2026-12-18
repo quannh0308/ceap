@@ -15,6 +15,10 @@ export interface SizedRunProps {
   minutes: string;
   args: Record<string, string>;
   assign?: Record<string, string>;
+  /** JSONata expression (without braces) for the worker type; G.1X when absent. */
+  workerType?: string;
+  /** JSONata expression (without braces) for the execution class, such as FLEX; STANDARD when absent. */
+  executionClass?: string;
 }
 
 /**
@@ -29,7 +33,8 @@ export function sizedRun(scope: Construct, id: string, props: SizedRunProps): sf
       Arguments: {
         JobName: props.job,
         Arguments: props.args,
-        WorkerType: 'G.1X',
+        WorkerType: props.workerType ? `{% ${props.workerType} %}` : 'G.1X',
+        ...(props.executionClass ? { ExecutionClass: `{% ${props.executionClass} %}` } : {}),
         NumberOfWorkers: `{% ${props.workers} %}`,
         Timeout: `{% ${props.minutes} %}`,
       },

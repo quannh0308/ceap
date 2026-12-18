@@ -118,10 +118,10 @@ func (s *Server) ReadBrief(ctx context.Context, id string) error {
 	if err := brief.WriteStored(ctx, s.deps.Home.Blobs, id, st, s.deps.Now()); err != nil {
 		return err
 	}
-	if len(brief.GoalOutcomes(st.Read.Goals)) == 0 || s.deps.Home.Brain == nil || s.deps.Home.BrainJob == "" {
+	if len(brief.GoalOutcomes(st.Read.Goals)) == 0 || s.deps.Home.Learn == nil {
 		return nil
 	}
-	_, err = brain.StartLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, s.brainPlan(f, st), familyRows(f), s.deps.Now().UTC())
+	_, err = brain.StartLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Learn, s.brainPlan(f, st), familyRows(f), s.deps.Now().UTC())
 	if err != nil {
 		slog.WarnContext(ctx, "learning the brief's goals did not start", "dataset", id, "error", err)
 	}

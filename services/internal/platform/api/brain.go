@@ -2,9 +2,11 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strings"
 	"time"
 
@@ -44,17 +46,15 @@ func (s *Server) StartBrainLearning(ctx context.Context, req gen.StartBrainLearn
 	if err != nil {
 		return nil, err
 	}
-	if s.deps.Home.Blobs == nil || s.deps.Home.Brain == nil || s.deps.Home.BrainJob == "" {
+	if s.deps.Home.Blobs == nil || s.deps.Home.Learn == nil {
 		return nil, ErrBrainJobMissing
 	}
-	p, err := s.planFor(ctx, f)
+	if req.Body != nil {
+		err = s.learnInput(ctx, f, *req.Body)
+	} else {
+		err = s.learnFamily(ctx, f, false)
+	}
 	if err != nil {
-		return nil, err
-	}
-	if len(p.Supported()) == 0 {
-		return nil, &dataset.FieldError{Field: "id", Reason: "the family has no outcome to learn: " + missingRoles(p)}
-	}
-	if _, err := brain.StartLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, p, familyRows(f), s.deps.Now().UTC()); err != nil {
 		return nil, err
 	}
 	f, stored, err := s.loadFamily(ctx, req.Id)
@@ -69,9 +69,76 @@ func (s *Server) StartBrainLearning(ctx context.Context, req gen.StartBrainLearn
 	return gen.StartBrainLearning200JSONResponse(out), err
 }
 
+func (s *Server) learnInput(ctx context.Context, f home.Family, in gen.OutcomeSpecInput) error {
+	spec, reason := brain.InputSpec(f, in.Name, in.Table, in.Condition, derefText(in.Population), derefStrings(in.Leakage), derefText(in.HistoryKey))
+	if reason != "" {
+		return &dataset.FieldError{Field: "body", Reason: "CEAP will not learn " + in.Name + ": " + reason}
+	}
+	rows := f.Table(in.Table).Rows
+	return brain.LearnSpec(ctx, s.deps.Home.Blobs, s.deps.Home.Learn, f.ID, spec, rows, positivesOf(f, spec.Name, rows), s.deps.Now().UTC())
+}
+
+// learnFamily starts the shop plan and every accepted outcome; weekly runs add the remedy plan and judge each challenger.
+func (s *Server) learnFamily(ctx context.Context, f home.Family, weekly bool) error {
+	p, err := s.planFor(ctx, f)
+	if err != nil {
+		return err
+	}
+	started, err := s.relearnAccepted(ctx, f)
+	if err != nil || len(p.Supported()) == 0 {
+		if err == nil && started == 0 {
+			err = &dataset.FieldError{Field: "id", Reason: "the family has no outcome to learn: " + missingRoles(p)}
+		}
+		return err
+	}
+	if weekly {
+		if err := s.addRemedy(ctx, &p); err != nil {
+			return err
+		}
+	}
+	_, err = brain.StartLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Learn, p, familyRows(f), s.deps.Now().UTC())
+	return err
+}
+
+// relearnAccepted starts the gated run of every accepted outcome on the newest version of its table.
+func (s *Server) relearnAccepted(ctx context.Context, f home.Family) (int, error) {
+	names, err := brain.ListOutcomes(ctx, s.deps.Home.Blobs, f.ID)
+	if err != nil {
+		return 0, err
+	}
+	started := 0
+	for _, name := range names {
+		st, ok, err := brain.ReadOutcome(ctx, s.deps.Home.Blobs, f.ID, name)
+		if err != nil {
+			return started, err
+		}
+		var spec brain.Spec
+		if !ok || json.Unmarshal(st.Spec, &spec) != nil {
+			continue
+		}
+		t := f.Table(spec.Label.Table)
+		spec.Label.Version = t.Version
+		if err := brain.LearnSpec(ctx, s.deps.Home.Blobs, s.deps.Home.Learn, f.ID, spec, t.Rows, positivesOf(f, name, t.Rows), s.deps.Now().UTC()); err != nil {
+			return started, err
+		}
+		started++
+	}
+	return started, nil
+}
+
+// positivesOf is a label outcome's positive count; a named spec sizes for the largest sample, as its positives are not counted yet.
+func positivesOf(f home.Family, name string, rows int64) int64 {
+	for i := range f.Labels {
+		if l := &f.Labels[i]; "label-"+l.Dataset+"-"+l.Column == name {
+			return l.Positives
+		}
+	}
+	return rows
+}
+
 // LearnBrains relearns every family that learned before; the weekly schedule calls it.
 func (s *Server) LearnBrains(ctx context.Context) error {
-	if s.deps.Home.Blobs == nil || s.deps.Home.Brain == nil {
+	if s.deps.Home.Blobs == nil || s.deps.Home.Learn == nil {
 		return nil
 	}
 	ids, err := brain.ReadIndex(ctx, s.deps.Home.Blobs)
@@ -84,22 +151,16 @@ func (s *Server) LearnBrains(ctx context.Context) error {
 			slog.WarnContext(ctx, "weekly learn skipped a family", "dataset", id, "error", err)
 			continue
 		}
-		p, err := s.planFor(ctx, f)
-		if err != nil {
-			return err
-		}
-		if err := s.addRemedy(ctx, &p); err != nil {
-			return err
-		}
-		if _, err := brain.StartLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, p, familyRows(f), s.deps.Now().UTC()); err != nil {
-			return fmt.Errorf("weekly learn of %s: %w", id, err)
+		if err := s.learnFamily(ctx, f, true); err != nil {
+			slog.WarnContext(ctx, "weekly learn of a family did not start", "dataset", id, "error", err)
 		}
 	}
 	return nil
 }
 
+// refreshBrain runs after each settled version: the shop relearn, a capped first model per label, and the champions' scoring.
 func (s *Server) refreshBrain(ctx context.Context, f home.Family) error {
-	if s.deps.Home.Blobs == nil || s.deps.Home.Brain == nil || s.deps.Home.BrainJob == "" {
+	if s.deps.Home.Blobs == nil || s.deps.Home.Learn == nil {
 		return nil
 	}
 	p, err := s.planFor(ctx, f)
@@ -109,8 +170,55 @@ func (s *Server) refreshBrain(ctx context.Context, f home.Family) error {
 	if err := s.addRemedy(ctx, &p); err != nil {
 		return err
 	}
-	_, err = brain.RefreshLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Brain, s.deps.Home.BrainJob, p, familyRows(f), s.deps.Now().UTC())
-	return err
+	if _, err := brain.RefreshLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Learn, p, familyRows(f), s.deps.Now().UTC()); err != nil {
+		return err
+	}
+	if err := s.startFirstModels(ctx, f); err != nil {
+		return err
+	}
+	return s.scoreChampions(ctx, f)
+}
+
+func (s *Server) startFirstModels(ctx context.Context, f home.Family) error {
+	claim, ok := s.deps.Home.Blobs.(brain.Claimer)
+	if !ok || len(f.Labels) == 0 {
+		return nil
+	}
+	on, err := s.autoTrainOn(ctx, f.ID)
+	if err != nil || !on {
+		return err
+	}
+	for i := range f.Labels {
+		if _, err := brain.StartFirst(ctx, claim, s.deps.Home.Learn, f, f.Labels[i], s.deps.Now().UTC()); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Server) autoTrainOn(ctx context.Context, id string) (bool, error) {
+	if s.deps.Org == nil || s.deps.Org.Records == nil {
+		return true, nil
+	}
+	return s.deps.Org.AutoTrainOf(ctx, "dataset", id)
+}
+
+// scoreChampions starts the gated score of every accepted outcome whose champion has not scored the newest version.
+func (s *Server) scoreChampions(ctx context.Context, f home.Family) error {
+	claim, ok := s.deps.Home.Blobs.(brain.Claimer)
+	if !ok {
+		return nil
+	}
+	names, err := brain.ListOutcomes(ctx, s.deps.Home.Blobs, f.ID)
+	if err != nil {
+		return err
+	}
+	for _, name := range names {
+		if err := brain.StartScore(ctx, s.deps.Home.Blobs, claim, s.deps.Home.Learn, f, name, s.deps.Now().UTC()); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Action, minedAt time.Time) (gen.DataBrain, error) {
@@ -130,8 +238,12 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 			return gen.DataBrain{}, err
 		}
 	}
+	names, err := brain.ListOutcomes(ctx, s.deps.Home.Blobs, f.ID)
+	if err != nil {
+		return gen.DataBrain{}, err
+	}
 	switch {
-	case len(p.Supported()) == 0:
+	case len(p.Supported()) == 0 && len(names) == 0 && len(f.Labels) == 0:
 		out.Reason = optionalText("the family has no outcome to learn: " + missingRoles(p))
 	case st.Status != "":
 		out.State = st.Status
@@ -139,6 +251,17 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 		out.State = brain.StateNotSetUp
 		out.Reason = optionalText(fmt.Sprintf("not learned yet; one run costs about %.2f USD", brain.EstimateCost(familyRows(f))))
 	}
+	if out.Models, err = s.listModels(ctx, f, p, st, actions, names); err != nil {
+		return gen.DataBrain{}, err
+	}
+	out.Loop = buildLoop(rollup, st, actions)
+	markNoticed(out.Loop, minedAt)
+	return out, nil
+}
+
+// listModels is one entry per plan outcome, then one per accepted spec outcome the plan does not name.
+func (s *Server) listModels(ctx context.Context, f home.Family, p brain.Plan, st brain.State, actions []home.Action, names []string) ([]gen.LearnedModel, error) {
+	out, seen := []gen.LearnedModel{}, map[string]bool{}
 	for _, o := range p.Outcomes {
 		lm := countLabels(f, describeModel(o, st))
 		for i := range st.Models {
@@ -146,11 +269,66 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 				lm.Use, lm.ActionIds = useOf(&st.Models[i], actions)
 			}
 		}
-		out.Models = append(out.Models, lm)
+		if err := s.addLabelCard(ctx, f, o, &lm); err != nil {
+			return nil, err
+		}
+		seen[o.Name] = true
+		out = append(out, lm)
 	}
-	out.Loop = buildLoop(rollup, st, actions)
-	markNoticed(out.Loop, minedAt)
+	for _, name := range names {
+		if seen[name] {
+			continue
+		}
+		lm, err := s.specModel(ctx, f, name)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, lm)
+	}
 	return out, nil
+}
+
+// addLabelCard puts a label outcome's first model or accepted run on its brain entry.
+func (s *Server) addLabelCard(ctx context.Context, f home.Family, o brain.Outcome, lm *gen.LearnedModel) error {
+	if s.deps.Home.Blobs == nil || o.Pack == nil || o.Pack.Via != brain.ViaLabel {
+		return nil
+	}
+	for i := range f.Labels {
+		l := f.Labels[i]
+		if "label-"+l.Dataset+"-"+l.Column != o.Name {
+			continue
+		}
+		lm.Positives, lm.Examples = l.Positives, l.Rows
+		card, state, err := s.outcomeCard(ctx, f, o.Name, l.Dataset, home.LabelPredicts(f, l))
+		if err != nil || card == nil {
+			return err
+		}
+		lm.Card, lm.State = card, state
+	}
+	return nil
+}
+
+// specModel is the brain entry of an outcome a person named by spec, such as a tip outcome on card-paid trips.
+func (s *Server) specModel(ctx context.Context, f home.Family, name string) (gen.LearnedModel, error) {
+	st, _, err := brain.ReadOutcome(ctx, s.deps.Home.Blobs, f.ID, name)
+	if err != nil {
+		return gen.LearnedModel{}, err
+	}
+	var spec brain.Spec
+	if err := json.Unmarshal(st.Spec, &spec); err != nil {
+		return gen.LearnedModel{}, fmt.Errorf("decode the spec of %s: %w", name, err)
+	}
+	t := f.Table(spec.Label.Table)
+	lm := gen.LearnedModel{Name: name, Outcome: describeSpec(name, st.Spec), Entity: f.Noun(t.Dataset), State: "training", Examples: t.Rows}
+	card, state, err := s.outcomeCard(ctx, f, name, t.Dataset, describeSpec(name, st.Spec))
+	if err != nil || card == nil {
+		return lm, err
+	}
+	if spec.Population != "" {
+		card.Population = &spec.Population
+	}
+	lm.Card, lm.State = card, state
+	return lm, nil
 }
 
 func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
@@ -185,6 +363,9 @@ func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
 }
 
 func countLabels(f home.Family, m gen.LearnedModel) gen.LearnedModel {
+	if m.State == "refused" {
+		return countRefused(f, m)
+	}
 	if m.State != "by_app" {
 		return m
 	}
@@ -194,6 +375,31 @@ func countLabels(f home.Family, m gen.LearnedModel) gen.LearnedModel {
 		if n, rows, ok := home.CountLabels(f.Table(a.Dataset), a.Flag); ok && a.Name == m.Name {
 			m.Positives, m.Examples = n, rows
 		}
+	}
+	return m
+}
+
+// countRefused adds the counts a refused pack outcome rests on: the rows of its table and each value of its status column.
+func countRefused(f home.Family, m gen.LearnedModel) gen.LearnedModel {
+	answers := home.Answers(f)
+	for i := range answers {
+		a := &answers[i]
+		t := f.Table(a.Dataset)
+		if a.Name != m.Name || t.Rows == 0 {
+			continue
+		}
+		m.Examples = t.Rows
+		text := fmt.Sprintf(" Counts: %s in %s", home.CountOf(t.Rows, f.Noun(t.Dataset)), t.Dataset)
+		if c, ok := t.Column("status"); ok && len(c.TopValues) > 0 && len(c.TopValues) <= 10 {
+			values := slices.Clone(c.TopValues)
+			slices.SortFunc(values, func(x, y dataset.TopValue) int { return strings.Compare(x.Value, y.Value) })
+			parts := make([]string, 0, len(values))
+			for _, v := range values {
+				parts = append(parts, fmt.Sprintf("%s %s", v.Value, home.FormatCount(v.Count)))
+			}
+			text += "; status " + strings.Join(parts, ", ")
+		}
+		m.Reason = optionalText(derefText(m.Reason) + text + ".")
 	}
 	return m
 }

@@ -1645,7 +1645,13 @@ paths:
       operationId: startBrainLearning
       x-ceap-right: build
       x-ceap-object: dataset:path.id
-      summary: Build labels from the family's own outcomes and train every model the family supports, then re-rank the actions
+      summary: Train every model the family supports and every accepted outcome, or the outcome spec in the body, through the gated learn workflow
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/OutcomeSpecInput"
       responses:
         "200":
           description: The models with their new training state
@@ -5122,6 +5128,9 @@ components:
         asksPerPerson30d: { type: integer, minimum: 0 }
         quietHours:
           $ref: "#/components/schemas/QuietHours"
+        autoTrainFirstModel:
+          type: boolean
+          description: Train a capped first model (at most 0.50 USD) on each settled version with a label outcome; unset means the unit above decides, on by default
     BudgetLimit:
       type: object
       required: [kind, spent, reserved]
@@ -5138,6 +5147,8 @@ components:
       type: object
       required: [unit, unitName, budgets, own, quietHours, quietFrom]
       properties:
+        autoTrainFirstModel: { type: boolean, description: The auto-train switch that holds, from this unit or the nearest unit above; on by default }
+        autoTrainFrom: { type: string }
         unit: { type: string }
         unitName: { type: string }
         budgets:
@@ -7523,6 +7534,114 @@ components:
         actionIds:
           type: array
           items: { type: string }
+        card:
+          $ref: "#/components/schemas/OutcomeCard"
+    OutcomeSpecInput:
+      type: object
+      description: An outcome to learn by name, with its label condition, population and leakage; CEAP checks it before any spend
+      required: [name, table, condition]
+      properties:
+        name: { type: string, pattern: "^[a-z0-9-]{1,60}$" }
+        table: { type: string, maxLength: 40 }
+        condition: { type: string, maxLength: 500, description: "The label, in the condition grammar, such as tip_amount >= 0.2 * fare_amount" }
+        population: { type: string, maxLength: 500, description: "The rows the outcome is about, such as payment_type = 1" }
+        leakage:
+          type: array
+          maxItems: 50
+          items: { type: string, maxLength: 128 }
+        historyKey: { type: string, maxLength: 128 }
+    OutcomeWindow:
+      type: object
+      required: [window, positives, negatives]
+      properties:
+        window: { type: string, pattern: "^(train|calibration|test)$" }
+        from: { type: string, format: date-time }
+        to: { type: string, format: date-time }
+        positives: { type: integer, format: int64 }
+        negatives: { type: integer, format: int64 }
+    OutcomeCard:
+      type: object
+      description: The model card of a label or spec outcome, from its capped first model or its gated run
+      required: [state, mode]
+      properties:
+        state:
+          type: string
+          pattern: "^(running|passed|failed|refused|error|not_run)$"
+        mode:
+          type: string
+          pattern: "^(first|full|count)$"
+        reason: { type: string }
+        predicts: { type: string }
+        population: { type: string }
+        windows:
+          type: array
+          maxItems: 3
+          items: { $ref: "#/components/schemas/OutcomeWindow" }
+        leakage:
+          type: array
+          items: { type: string }
+        suspected:
+          type: array
+          items: { $ref: "#/components/schemas/SuspectedFeature" }
+        rule: { type: string }
+        rare: { type: boolean }
+        passed: { type: boolean }
+        failed:
+          type: array
+          items: { type: string }
+        budget: { type: number, format: double, description: Share of test rows the alert budget flags }
+        baseRate: { type: number, format: double }
+        prAuc: { type: number, format: double }
+        rulePrAuc: { type: number, format: double }
+        prAucGapLow: { type: number, format: double }
+        prAucGapHigh: { type: number, format: double }
+        recall: { type: number, format: double }
+        ruleRecall: { type: number, format: double }
+        recallGapLow: { type: number, format: double }
+        recallGapHigh: { type: number, format: double }
+        auc: { type: number, format: double }
+        ruleAuc: { type: number, format: double }
+        aucGapLow: { type: number, format: double }
+        aucGapHigh: { type: number, format: double }
+        gainAtTop: { type: number, format: double }
+        calibration: { type: number, format: double }
+        brierSkill: { type: number, format: double }
+        brierSkillLow: { type: number, format: double }
+        drivers:
+          type: array
+          maxItems: 8
+          items: { $ref: "#/components/schemas/Driver" }
+        features: { type: integer, description: Features the model read }
+        examples: { type: integer, format: int64, description: Sampled train and calibration rows }
+        sampleShare: { type: number, format: double, description: Share of the train and calibration windows that the sample kept }
+        testRows: { type: integer, format: int64 }
+        seconds: { type: number, format: double }
+        estimateUsd: { type: number, format: double }
+        costUsd: { type: number, format: double }
+        capUsd: { type: number, format: double }
+        trainedAt: { type: string, format: date-time }
+        accepted: { type: boolean }
+        acceptBlocked: { type: string, description: Why Accept is disabled }
+        limits:
+          type: array
+          items: { type: string }
+        scores: { $ref: "#/components/schemas/OutcomeScores" }
+    SuspectedFeature:
+      type: object
+      required: [feature, auc]
+      properties:
+        feature: { type: string }
+        auc: { type: number, format: double }
+    OutcomeScores:
+      type: object
+      properties:
+        table: { type: string }
+        scored: { type: integer, format: int64 }
+        alerts: { type: integer, format: int64 }
+        dataVersion: { type: integer }
+        scoredAt: { type: string, format: date-time }
+        drift: { type: string }
+        chancePsi: { type: number, format: double }
     Recipe:
       type: object
       description: Everything needed to train the same model version again

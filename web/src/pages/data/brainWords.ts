@@ -208,7 +208,7 @@ export function nameLearnButton(brain: DataBrain, busy: boolean): string {
 }
 
 export function isLearning(brain?: DataBrain): boolean {
-  return brain?.state === 'learning' || (brain?.models.some((m) => m.state === 'training') ?? false);
+  return brain?.state === 'learning' || (brain?.models.some((m) => m.state === 'training' || m.card?.state === 'running') ?? false);
 }
 
 function describeAuc(model: LearnedModel): string | undefined {

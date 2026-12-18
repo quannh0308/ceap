@@ -82,6 +82,7 @@ type unitItem struct {
 
 	AIUSDMonth       *float64 `dynamodbav:"aiUsdMonth,omitempty"`
 	GlueUSDMonth     *float64 `dynamodbav:"glueUsdMonth,omitempty"`
+	AutoTrainFirst   *bool    `dynamodbav:"autoTrainFirst,omitempty"`
 	AsksPerPerson30d *int     `dynamodbav:"asksPerPerson30d,omitempty"`
 	QuietFrom        *int     `dynamodbav:"quietFrom,omitempty"`
 	QuietTo          *int     `dynamodbav:"quietTo,omitempty"`
@@ -231,7 +232,7 @@ func toUnitItem(u org.Unit) unitItem {
 	it := unitItem{PK: UnitKey(u.ID), SK: metaSK, Org: u.Org, Parent: u.Parent, Path: "/" + strings.Join(u.Path, "/"), Depth: u.Depth(),
 		Name: u.Name, Kind: u.Kind, Rev: u.Rev, GSI1PK: "ORGUNITS#" + u.Org, GSI1SK: u.ID,
 		Channel: ch.Kind, ChannelURL: ch.URL, ChannelSecret: ch.SecretName,
-		AIUSDMonth: l.AIUSDMonth, GlueUSDMonth: l.GlueUSDMonth, AsksPerPerson30d: l.AsksPerPerson30d}
+		AIUSDMonth: l.AIUSDMonth, GlueUSDMonth: l.GlueUSDMonth, AsksPerPerson30d: l.AsksPerPerson30d, AutoTrainFirst: l.AutoTrainFirst}
 	if q := l.Quiet; q != nil {
 		it.QuietFrom, it.QuietTo = &q.From, &q.To
 	}
@@ -252,7 +253,7 @@ func readSettings(it unitItem) *org.Settings {
 }
 
 func readLimits(it unitItem) org.Limits {
-	l := org.Limits{AIUSDMonth: it.AIUSDMonth, GlueUSDMonth: it.GlueUSDMonth, AsksPerPerson30d: it.AsksPerPerson30d}
+	l := org.Limits{AIUSDMonth: it.AIUSDMonth, GlueUSDMonth: it.GlueUSDMonth, AsksPerPerson30d: it.AsksPerPerson30d, AutoTrainFirst: it.AutoTrainFirst}
 	if it.QuietFrom != nil && it.QuietTo != nil {
 		l.Quiet = &org.Quiet{From: *it.QuietFrom, To: *it.QuietTo}
 	}

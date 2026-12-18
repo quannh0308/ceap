@@ -12,17 +12,33 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
-type recordingBrain struct{ plans []brain.Plan }
+type recordingBrain struct {
+	plans  []brain.Plan
+	runs   []brain.LearnRun
+	scores []brain.LearnRun
+}
 
-func (r *recordingBrain) StartBrain(_ context.Context, _ string, p brain.Plan) error {
-	r.plans = append(r.plans, p)
+func (r *recordingBrain) StartLearn(_ context.Context, run brain.LearnRun) error {
+	r.runs = append(r.runs, run)
+	if run.Kind == brain.KindShop {
+		var p brain.Plan
+		if err := json.Unmarshal(run.Plan, &p); err != nil {
+			return err
+		}
+		r.plans = append(r.plans, p)
+	}
+	return nil
+}
+
+func (r *recordingBrain) StartScore(_ context.Context, run brain.LearnRun) error {
+	r.scores = append(r.scores, run)
 	return nil
 }
 
 func newBrainFixture() (homeFixture, *recordingBrain) {
 	h := newHomeFixture()
 	jobs := &recordingBrain{}
-	h.deps.Home.Brain, h.deps.Home.BrainJob = jobs, "ceap-dev-brain"
+	h.deps.Home.Learn, h.deps.Home.BrainJob = jobs, "ceap-dev-brain"
 	return h, jobs
 }
 
@@ -90,7 +106,7 @@ func TestRefreshHomeAndWeeklyLearn(t *testing.T) {
 	if err := srv.LearnBrains(context.Background()); err != nil || len(jobs.plans) != 3 {
 		t.Fatalf("weekly skips unknown families: %d %v", len(jobs.plans), err)
 	}
-	h.deps.Home.Brain = nil
+	h.deps.Home.Learn = nil
 	if err := NewServer(config.Config{}, h.deps).LearnBrains(context.Background()); err != nil {
 		t.Fatal(err)
 	}

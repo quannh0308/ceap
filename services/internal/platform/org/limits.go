@@ -49,6 +49,8 @@ type Limits struct {
 	GlueUSDMonth     *float64
 	AsksPerPerson30d *int
 	Quiet            *Quiet
+	// AutoTrainFirst lets CEAP train a capped first model on each settled version; nil means the parent's value, on at the root.
+	AutoTrainFirst *bool
 }
 
 // Quiet is a window of UTC hours, from From up to To, that wraps past midnight when From is after To.
@@ -150,6 +152,20 @@ func EffectiveBudget(t Tree, unit, kind string) (value float64, from Unit, found
 		}
 	}
 	return 0, Unit{}, false
+}
+
+// EffectiveAutoTrain is the nearest auto-train switch on the path, from the unit up; it is on when no unit sets one.
+func EffectiveAutoTrain(t Tree, unit string) (on bool, from Unit) {
+	path := t.Ancestors(unit)
+	if u, ok := t.Unit(unit); ok {
+		path = append(path, u)
+	}
+	for i := len(path) - 1; i >= 0; i-- {
+		if v := path[i].Limits().AutoTrainFirst; v != nil {
+			return *v, path[i]
+		}
+	}
+	return true, Unit{}
 }
 
 // Contact is the strictest contact rule on a path: the lowest asks per person and every quiet hour of any unit.
@@ -475,4 +491,28 @@ func ReadStageGlueUSD(getenv func(string) string) float64 {
 		return 0
 	}
 	return v
+}
+
+// AutoTrainOf is the auto-train switch that holds for an object's owning unit; it is on when the object has no unit yet.
+func (m *Manager) AutoTrainOf(ctx context.Context, kind, id string) (bool, error) {
+	unit, err := UnitOf(ctx, m.Records, kind, id)
+	if err != nil {
+		return false, err
+	}
+	t, err := m.Resolver.Tree(ctx)
+	if err != nil {
+		return false, err
+	}
+	on, _ := EffectiveAutoTrain(t, unit)
+	return on, nil
+}
+
+// AutoTrainView is the switch that holds on a unit and the unit that sets it, empty when no unit does.
+func (m *Manager) AutoTrainView(ctx context.Context, unitID string) (bool, Unit, error) {
+	t, _, err := m.unitOf(ctx, unitID)
+	if err != nil {
+		return false, Unit{}, err
+	}
+	on, from := EffectiveAutoTrain(t, unitID)
+	return on, from, nil
 }
