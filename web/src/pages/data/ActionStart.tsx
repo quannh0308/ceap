@@ -69,17 +69,24 @@ function BlockedStart({ action, label }: { action: SuggestedAction; label: strin
   );
 }
 
+function linkStart(datasetId: string, action: SuggestedAction, primary: boolean | undefined, cadence: string | undefined) {
+  const variant = primary ? 'filled' : 'tonal';
+  if (action.kind === 'outcome') {
+    return <div className="action-start"><LinkButton to={action.link ?? `/data/${datasetId}/brain`} variant={variant} icon="info">See the outcome</LinkButton></div>;
+  }
+  if (action.kind === 'program' && action.link) {
+    return <div className="action-start"><LinkButton to={action.link} variant={variant} icon="add">{startLabel(action, cadence)}</LinkButton></div>;
+  }
+  return undefined;
+}
+
 export function ActionStart({ datasetId, action, primary, body }: ActionStartProps) {
   const request = buildStartBody(action, body);
   const { run, pending } = useRunAction(datasetId, action, request);
   if (action.state === 'running' || action.state === 'done') return <StartedState action={action} />;
   if (action.state === 'blocked') return <BlockedStart action={action} label={startLabel(action, request.cadence)} />;
-  if (action.kind === 'outcome') {
-    return <div className="action-start"><LinkButton to={action.link ?? `/data/${datasetId}/brain`} variant={primary ? 'filled' : 'tonal'} icon="info">See the outcome</LinkButton></div>;
-  }
-  if (action.kind === 'program' && action.link) {
-    return <div className="action-start"><LinkButton to={action.link} variant={primary ? 'filled' : 'tonal'} icon="add">{startLabel(action, request.cadence)}</LinkButton></div>;
-  }
+  const link = linkStart(datasetId, action, primary, request.cadence);
+  if (link) return link;
   return (
     <div className="action-start">
       <Button variant={primary ? 'filled' : 'tonal'} icon="play" disabled={pending} onClick={run}>

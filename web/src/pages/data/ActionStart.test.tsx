@@ -30,3 +30,16 @@ test('only lists and campaigns say what they produce', () => {
   expect(describeOutput({ ...winBack, kind: 'data_request' })).toBeUndefined();
   expect(describeOutput({ ...winBack, by: 'source' })).toBeUndefined();
 });
+
+test('a label outcome opens what CEAP learned and starts nothing', async () => {
+  const learn: SuggestedAction = {
+    id: 'learn-card_history-is_fraud', kind: 'outcome', by: 'ceap', title: 'Learn which card payments are fraud',
+    why: 'is_fraud marks 105,740 of 24,937,300 card payments (0.42%). Nothing learns until a person accepts it.', count: 105740, unit: 'card payments',
+    rank: 1, state: 'suggested', link: '/data/olist_orders/brain',
+  };
+  server.use(http.get(`${API}/datasets/:id/actions`, () => HttpResponse.json({ id: 'olist_orders', actions: [learn] })));
+  renderApp('/data/olist_orders/actions');
+  const card = within(await screen.findByRole('group', { name: 'Suggested actions' })).getAllByRole('listitem')[0];
+  expect(within(card).getByRole('link', { name: 'See the outcome' })).toHaveAttribute('href', '/data/olist_orders/brain');
+  expect(within(card).queryByRole('button', { name: /start|set up/i })).not.toBeInTheDocument();
+});
