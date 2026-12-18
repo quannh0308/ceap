@@ -341,7 +341,7 @@ Since milestone 44d an app may replace one stage of one accepted outcome: its fe
 
 The `slot-probe` app was refused on all nine tries: landing `uploads/` and `imports/`, a read and a write under `models/`, the lake table and its catalog entry, the other tables of the lake catalog, the outcome's feature table, and `https://example.com` ("Network is unreachable").
 
-**Not built in 44.** A new version of an outcome whose champion came from a features app is not scored: the score step says so. Scoring it needs the app to run on the new version through the slot workflow first.
+**Scoring through a features-app champion.** When a features app becomes champion, CEAP keeps the app, its config and its cost rate on the champion. A new version then scores with no person action: the home refresh starts a slot run in score mode, which copies the new version's rows once (no cuts), runs the app under the slot role, checks its output against the same contract as a judged run, copies the app's features beside CEAP's labels and scores them with the champion. The slot tables are dropped as in any slot run. A champion promoted before its config was kept cannot run its app; its score record says so and asks for the app to be judged again.
 
 ## Known limits (milestone 38)
 

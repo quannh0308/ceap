@@ -17,7 +17,16 @@ from typing import Any, Protocol
 
 from pyspark.sql import DataFrame, SparkSession
 
-from ceap_jobs.slot.names import KEYS, MODEL, input_parts, models_prefix, output_part, slot_table
+from ceap_jobs.slot.names import (
+    FEATURES,
+    KEYS,
+    MODEL,
+    SCORE,
+    input_parts,
+    models_prefix,
+    output_part,
+    slot_table,
+)
 
 APP_DIR = Path("/tmp/ceap-slot-app")
 LABELS = ("label", "weight", "window")
@@ -55,10 +64,14 @@ def load_entry(folder: Path, entry: str) -> ModuleType:
 
 
 def run_features(
-    spark: SparkSession, run: str, build: Callable[..., Any], ctx: dict[str, Any]
+    spark: SparkSession,
+    run: str,
+    build: Callable[..., Any],
+    ctx: dict[str, Any],
+    parts: list[str],
 ) -> dict[str, Any]:
     out = {}
-    for part in input_parts("features"):
+    for part in parts:
         started = time.time()
         rows = spark.table(slot_table(run, part))
         result = build(spark, rows, ctx)
@@ -111,7 +124,8 @@ def launch(
     if stage == MODEL:
         runs = run_model(spark, run, module.fit_and_score, ctx)
     else:
-        runs = run_features(spark, run, module.build, ctx)
+        parts = ["in"] if args.get("mode") == SCORE else input_parts(FEATURES)
+        runs = run_features(spark, run, module.build, ctx, parts)
     prefix = models_prefix(app, run)
     bucket = args["artifacts_bucket"]
     if "trees" in ctx:
@@ -132,7 +146,14 @@ def parse_args(argv: list[str]) -> dict[str, Any]:
     parser = argparse.ArgumentParser(prog="ceap-slot")
     for name in ("--app", "--run", "--stage", "--app_code", "--entry", "--artifacts_bucket"):
         parser.add_argument(name, required=True)
-    for name in ("--config", "--probe", "--catalog_id", "--slot_catalog_id", "--warehouse"):
+    for name in (
+        "--config",
+        "--probe",
+        "--mode",
+        "--catalog_id",
+        "--slot_catalog_id",
+        "--warehouse",
+    ):
         parser.add_argument(name, default="")
     parser.add_argument("--catalog", default="s3tablescatalog")
     args, _ = parser.parse_known_args(argv)

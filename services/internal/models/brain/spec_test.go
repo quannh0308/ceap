@@ -192,3 +192,59 @@ func TestADriftedVersionStartsOneChallenger(t *testing.T) {
 		t.Fatalf("one challenger per drifted version: %+v", jobs.plans)
 	}
 }
+
+type slotJobs struct {
+	fakeJobs
+	slots []LearnRun
+}
+
+func (f *slotJobs) StartSlot(_ context.Context, r LearnRun) error {
+	f.slots = append(f.slots, r)
+	return nil
+}
+
+func TestANewVersionScoresThroughAFeaturesAppChampion(t *testing.T) {
+	ctx, now := context.Background(), time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	f, l := cardFamily()
+	name := "label-card_history-is_fraud"
+	spec, _ := json.Marshal(LabelSpec(f, l))
+	b, jobs := &claims{}, &slotJobs{}
+	champion := `{"run":"r1","stage":{"stage":"features","app":"features-sql","config":{"sql":"SELECT 1"},"rowsPerWorkerSecond":20000}}`
+	if err := WriteOutcome(ctx, b, f.ID, name, OutcomeState{Spec: spec, Champion: json.RawMessage(champion)}, now); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := StartScore(ctx, b, b, jobs, f, name, now); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(jobs.scores) != 0 || len(jobs.slots) != 1 {
+		t.Fatalf("a features-app champion scores through one slot run: %d scores, %d slots", len(jobs.scores), len(jobs.slots))
+	}
+	run := jobs.slots[0]
+	if run.Kind != KindSlot || run.Mode != ModeScore || run.Slot.App != "features-sql" || run.Slot.Config["sql"] != "SELECT 1" {
+		t.Fatalf("slot score run %+v", run)
+	}
+	if run.Record != ScoreKey(name, 2) || run.Steps["input"].Workers < 2 || run.Steps["app"].Minutes < 1 || run.Steps["judge"].Workers < 2 {
+		t.Fatalf("record and steps %+v", run)
+	}
+}
+
+func TestAFeaturesAppChampionWithNoKeptConfigSaysWhyItDidNotScore(t *testing.T) {
+	ctx, now := context.Background(), time.Date(2026, 12, 18, 10, 0, 0, 0, time.UTC)
+	f, l := cardFamily()
+	name := "label-card_history-is_fraud"
+	spec, _ := json.Marshal(LabelSpec(f, l))
+	b, jobs := &claims{}, &slotJobs{}
+	champion := `{"run":"r1","stage":{"stage":"features","app":"features-sql"}}`
+	if err := WriteOutcome(ctx, b, f.ID, name, OutcomeState{Spec: spec, Champion: json.RawMessage(champion)}, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := StartScore(ctx, b, b, jobs, f, name, now); err != nil {
+		t.Fatal(err)
+	}
+	body, _, _ := b.GetBlob(ctx, Key(f.ID), ScoreKey(name, 2))
+	if len(jobs.slots) != 0 || !strings.Contains(string(body), "config was not kept") {
+		t.Fatalf("refused score: %s, %d slots", body, len(jobs.slots))
+	}
+}

@@ -158,7 +158,7 @@ export class SlotStates extends Construct {
     return {
       '--app': '{% $run.slot.app %}', '--stage': '{% $run.slot.stage %}', '--run': '{% $states.context.Execution.Name %}',
       '--app_code': '{% $lookup($code, $run.slot.app) %}', '--entry': "{% $lookup($lookup($entries, $run.slot.app), $run.slot.stage) %}",
-      '--config': '{% $string($run.slot.config) %}', '--probe': `{% $run.slot.app = 'slot-probe' ? $string(${probe}) : '{}' %}`,
+      '--mode': '{% $run.mode %}', '--config': '{% $string($run.slot.config) %}', '--probe': `{% $run.slot.app = 'slot-probe' ? $string(${probe}) : '{}' %}`,
     };
   }
 

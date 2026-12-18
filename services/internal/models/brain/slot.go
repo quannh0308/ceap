@@ -15,6 +15,7 @@ import (
 const (
 	KindSlot   = "slot"
 	ModeJudge  = "judge"
+	ModeScore  = "score"
 	SlotPrefix = "SLOT#"
 	LeakCuts   = 3
 	CutShare   = 0.85
@@ -62,6 +63,49 @@ func SizeSlot(rows, positives int64, features int, s Slot) map[string]Step {
 		"app":   {Workers: appWorkers, WorkerType: WorkerG1X, Minutes: int(math.Ceil(2 * appMinutes))},
 		"judge": judge,
 	}
+}
+
+// SizeSlotScore sizes a slot run that scores one new version through a features-app champion: one copy, one app run, one score.
+func SizeSlotScore(rows int64, s Slot) map[string]Step {
+	perWorker := s.RowsPerWorkerSecond
+	if perWorker <= 0 {
+		perWorker = FeatureRowsPerWorkerSecond
+	}
+	copyWorkers := clampWorkers(rows, FeatureRowsPerWorkerSecond*600, 20)
+	appWorkers := clampWorkers(rows, perWorker*600, 10)
+	score := SizeScore(rows)["score"]
+	score.Minutes *= 2
+	return map[string]Step{
+		"input": {Workers: copyWorkers, WorkerType: WorkerG1X, Minutes: int(math.Ceil(2 * (StartMinutes + 2*float64(rows)/float64(int64(copyWorkers)*FeatureRowsPerWorkerSecond)/60)))},
+		"app":   {Workers: appWorkers, WorkerType: WorkerG1X, Minutes: int(math.Ceil(2 * (StartMinutes + float64(rows)/float64(int64(appWorkers)*perWorker)/60)))},
+		"judge": score,
+	}
+}
+
+// startSlotScore runs the champion's features app on the new version through the slot workflow, then scores it.
+// A champion promoted before its app config was kept cannot run the app, so the score record says why.
+func startSlotScore(ctx context.Context, b home.BlobStore, r Runner, dataset string, spec Spec, rows int64, record string, s Slot, now time.Time) error {
+	slots, ok := r.(SlotRunner)
+	reason := ""
+	switch {
+	case !ok:
+		reason = "this stage has no slot workflow, so the features app " + s.App + " cannot build the new version's features"
+	case s.Config == nil:
+		reason = "the champion's features come from the app " + s.App + ", but its config was not kept; judge the app again so new versions score on their own"
+	}
+	if reason != "" {
+		body, err := json.Marshal(map[string]string{"state": "refused", "reason": reason})
+		if err != nil {
+			return err
+		}
+		return b.PutBlob(ctx, Key(dataset), record, body, now)
+	}
+	run, err := OutcomeRun(dataset, spec, ModeScore, rows, 0)
+	if err != nil {
+		return err
+	}
+	run.Kind, run.Record, run.Slot, run.Steps = KindSlot, record, &s, SizeSlotScore(rows, s)
+	return slots.StartSlot(ctx, run)
 }
 
 // StartSlot starts one slot run of an app on an accepted outcome that has a champion to beat.

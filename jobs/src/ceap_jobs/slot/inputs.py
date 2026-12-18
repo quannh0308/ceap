@@ -33,7 +33,7 @@ from ceap_jobs.brain.outcome import (
     window_of,
 )
 from ceap_jobs.personal.split import HASH_SUFFIX
-from ceap_jobs.slot.names import CUTS, MODEL, base_table, slot_table
+from ceap_jobs.slot.names import CUTS, MODEL, SCORE, base_table, slot_table
 
 CUT_SHARES = (0.25, 0.5, 0.75)
 WORD = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
@@ -71,6 +71,14 @@ def write_base(spark: SparkSession, catalog: str, spec: Spec) -> DataFrame:
         "iceberg"
     ).createOrReplace()
     return spark.table(table)
+
+
+def write_score_input(spark: SparkSession, catalog: str, spec: Spec, run: str) -> dict[str, Any]:
+    """The new version's rows for the champion app, once: a score run has no cuts and no judge."""
+    write_base(spark, catalog, spec)
+    rows = features_input(read_rows(spark, catalog, spec), spec)
+    rows.writeTo(slot_table(run, "in")).using("iceberg").createOrReplace()
+    return {"inputRows": spark.table(slot_table(run, "in")).count()}
 
 
 def write_features_inputs(
@@ -135,8 +143,10 @@ def write_model_inputs(
 
 
 def write_inputs(
-    spark: SparkSession, catalog: str, spec: Spec, run: str, stage: str
+    spark: SparkSession, catalog: str, spec: Spec, run: str, stage: str, mode: str = ""
 ) -> dict[str, Any]:
+    if mode == SCORE:
+        return write_score_input(spark, catalog, spec, run)
     if stage == MODEL:
         return write_model_inputs(spark, catalog, spec, run)
     return write_features_inputs(spark, catalog, spec, run)

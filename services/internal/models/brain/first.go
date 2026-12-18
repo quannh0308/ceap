@@ -9,6 +9,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/platform/app"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -352,6 +353,12 @@ func StartScore(ctx context.Context, b home.BlobStore, c Claimer, r Runner, f ho
 	created, err := c.CreateBlob(ctx, Key(f.ID), ScoreKey(name, t.Version), []byte(`{"state":"running"}`), now)
 	if err != nil || !created {
 		return err
+	}
+	var champ struct {
+		Stage *Slot `json:"stage"`
+	}
+	if json.Unmarshal(st.Champion, &champ) == nil && champ.Stage != nil && champ.Stage.Stage == app.StageFeatures {
+		return startSlotScore(ctx, b, r, f.ID, spec, t.Rows, ScoreKey(name, t.Version), *champ.Stage, now)
 	}
 	run, err := OutcomeRun(f.ID, spec, ModeFull, t.Rows, 0)
 	if err != nil {

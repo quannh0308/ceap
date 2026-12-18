@@ -47,9 +47,10 @@ def score_outcome(
     load: Loader,
     stamp: str,
     s3: Any = None,
+    features: str = "",
 ) -> dict[str, Any]:
     """Scores every population row of the pinned version with the champion and writes the score
-    table and its drift.
+    table and its drift. A features-app champion reads the features its app built on this version.
     """
     import boto3
 
@@ -59,16 +60,16 @@ def score_outcome(
     if not champion:
         return {"state": "skipped", "reason": "the outcome has no champion"}
     stage = champion.get("stage") or {}
-    if stage.get("stage") == "features":
+    if stage.get("stage") == "features" and not features:
         return {
             "state": "skipped",
-            "reason": f"the champion's features come from the app {stage.get('app')}; "
-            "scoring a new version runs the app through the slot workflow first, not built in 44",
+            "reason": f"the champion's features come from the app {stage.get('app')}, "
+            "so its new versions score through the slot workflow",
         }
     names = champion["features"]
     raw = read_model(s3 or boto3.client("s3"), champion["modelUri"])
     feat = apply_codes(
-        spark.table(feature_table(catalog, spec)).where("in_population"),
+        spark.table(features or feature_table(catalog, spec)).where("in_population"),
         champion.get("codes") or {},
     )
     scored = score_rows(

@@ -105,10 +105,12 @@ def pay_spec() -> dict[str, Any]:
     )
 
 
-def args_of(spec: dict[str, Any], step: str, slot: dict[str, Any], run: str) -> dict[str, Any]:
+def args_of(
+    spec: dict[str, Any], step: str, slot: dict[str, Any], run: str, mode: str = "judge"
+) -> dict[str, Any]:
     return {
         "step": step,
-        "mode": "judge",
+        "mode": mode,
         "spec": json.dumps(spec),
         "slot": json.dumps(slot),
         "catalog": "local",
@@ -201,7 +203,44 @@ def test_a_sql_features_app_is_judged_against_the_rule_and_the_default(
     assert "art/slot-models/features-sql/f1/report.json" in s3.objects
     if card["champion"]:
         body = db.body(f"BRAIN#{TABLE}", f"OUTCOME#label-{TABLE}-is_fraud")
-        assert body["champion"]["stage"] == {"stage": "features", "app": "features-sql"}
+        assert body["champion"]["stage"]["app"] == "features-sql"
+
+
+def test_a_new_version_scores_through_a_features_app_champion(
+    spark: SparkSession, pay: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setattr(judge, "verdict", lambda card, vs, promotable: (True, "promoted"))
+    db, s3, card = run_slot(spark, pay, "features-sql", "features", "f4", {"sql": BALANCE_SQL})
+    assert card["champion"]
+    body = db.body(f"BRAIN#{TABLE}", f"OUTCOME#label-{TABLE}-is_fraud")
+    assert body["champion"]["stage"] == {
+        "stage": "features",
+        "app": "features-sql",
+        "config": {"sql": BALANCE_SQL},
+    }
+    slot = body["champion"]["stage"]
+    learner = (train_sklearn, load_sklearn, 50)
+    outcome.run_learn(args_of(pay, "slot-input", slot, "s1", "score"), db, s3, spark, *learner)
+    assert not spark.catalog.tableExists(slot_table("s1", "cut1_in"))
+    launch_args = {
+        "app": "features-sql",
+        "run": "s1",
+        "stage": "features",
+        "mode": "score",
+        "app_code": zip_app(s3, "features-sql"),
+        "entry": "features/job.py",
+        "catalog": "local",
+        "artifacts_bucket": "art",
+        "config": json.dumps(slot["config"]),
+    }
+    report = launcher.launch(spark, s3, launch_args, folder=Path("/tmp/ceap-slot-test-s1"))
+    assert list(report["runs"]) == ["in"]
+    out = outcome.run_learn(
+        args_of(pay, "slot-judge", slot, "s1", "score"), db, s3, spark, *learner
+    )
+    scores = out["slot"]
+    assert scores["scored"] > 0 and scores["dataVersion"] == 1
+    assert db.body(f"BRAIN#{TABLE}", f"OUTCOME#label-{TABLE}-is_fraud")["scores"]["scored"] > 0
 
 
 def test_a_features_app_that_reads_later_rows_fails_the_leak_check(

@@ -437,6 +437,32 @@ def judge_slot(
     return body
 
 
+def score_slot(
+    spark: SparkSession,
+    catalog: str,
+    db: Items,
+    table: str,
+    s3: Objects,
+    spec: Spec,
+    slot: dict[str, Any],
+    run: str,
+    load: Loader,
+) -> dict[str, Any]:
+    """Scores a new version through a features-app champion: the app's output is checked against
+    the same contract as in a judged run, copied beside CEAP's labels, then scored.
+    """
+    from ceap_jobs.score.outcome import score_outcome
+
+    problems = check_output(
+        spark.table(slot_table(run, "feat")), spark.table(slot_table(run, "in"))
+    )
+    if problems:
+        raise ValueError("the app's output breaks the contract: " + "; ".join(problems))
+    features, _ = copy_out(spark, catalog, spec, slot["app"], run)
+    stamp = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+    return score_outcome(spark, catalog, db, table, spec, load, stamp, s3, features)
+
+
 def promote(
     db: Items,
     table: str,
@@ -453,10 +479,9 @@ def promote(
         result = save_run(s3, bucket, spec, run, result | {"mode": "full"})
     pk = f"BRAIN#{spec['dataset']}"
     body = read_blob(db, table, pk, outcome_sk(spec))
-    body["champion"] = champion_of(result, run, stamp, spec) | {
-        "stage": {"stage": slot["stage"], "app": slot["app"]}
-    }
+    kept = {k: slot[k] for k in ("stage", "app", "config", "rowsPerWorkerSecond") if k in slot}
+    body["champion"] = champion_of(result, run, stamp, spec) | {"stage": kept}
     put_blob(db, table, pk, outcome_sk(spec), body, stamp)
 
 
-__all__ = ["MODEL", "judge_slot"]
+__all__ = ["MODEL", "judge_slot", "score_slot"]

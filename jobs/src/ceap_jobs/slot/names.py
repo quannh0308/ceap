@@ -8,6 +8,8 @@ SLOT_NAMESPACE = "ceap_slot"
 SLOT_CATALOG = "ceapslot"
 CUTS = 3
 FEATURES, MODEL = "features", "model"
+# A score run builds a new version's features with the champion app once, with no cuts and no judge.
+SCORE = "score"
 KEYS = ("entity_key", "label_time")
 MODELS_PREFIX = "slot-models"
 
