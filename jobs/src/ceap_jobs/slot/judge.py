@@ -150,7 +150,7 @@ def copy_out(spark: SparkSession, catalog: str, spec: Spec, app: str, run: str) 
     kept += [c for c in base.columns if c.startswith("k_")]
     renamed = [sf.col(c).cast("double").alias(f"r_{safe_name(c)}") for c in numbers]
     renamed += [sf.col(c).alias(f"k_app_{safe_name(c)}") for c in categories]
-    rows = base.select(*kept).join(out.select(*KEYS, *renamed), list(KEYS))
+    rows = pair_rows(base.select(*kept), out.select(*KEYS, *renamed))
     table = app_table(catalog, spec, app)
     rows.writeTo(table).using("iceberg").createOrReplace()
     app_spec = spec | {"categories": [f"app_{safe_name(c)}" for c in categories]}
@@ -160,6 +160,12 @@ def copy_out(spark: SparkSession, catalog: str, spec: Spec, app: str, run: str) 
 def unique_rows(df: DataFrame) -> DataFrame:
     once = df.groupBy(*KEYS).count().where("count = 1").select(*KEYS)
     return df.join(once, list(KEYS))
+
+
+def pair_rows(base: DataFrame, features: DataFrame) -> DataFrame:
+    """Pairs CEAP's rows with the app's features on keys that name one row on each side, so a key
+    two rows share never scores twice."""
+    return unique_rows(base).join(unique_rows(features), list(KEYS))
 
 
 def compare(app: DataFrame, default: DataFrame, draws: int) -> dict[str, Any]:

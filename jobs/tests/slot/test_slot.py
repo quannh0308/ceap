@@ -290,3 +290,16 @@ def test_the_launcher_refuses_an_archive_path_outside_its_folder(tmp_path: Path)
         launcher.unpack(s3, "s3://a/b.zip", tmp_path / "app")
     with pytest.raises(ValueError, match="no entry"):
         launcher.load_entry(tmp_path, "features/missing.py")
+
+
+def test_a_key_two_rows_share_pairs_no_features(spark: SparkSession) -> None:
+    from ceap_jobs.slot.judge import pair_rows
+
+    base = spark.createDataFrame(
+        [("a", 1, 1), ("b", 1, 0), ("b", 1, 1)], ["entity_key", "label_time", "label"]
+    )
+    feats = spark.createDataFrame(
+        [("a", 1, 0.5), ("b", 1, 0.1), ("b", 1, 0.2)], ["entity_key", "label_time", "r_x"]
+    )
+    rows = pair_rows(base, feats).collect()
+    assert [(r.entity_key, r.r_x) for r in rows] == [("a", 0.5)]
