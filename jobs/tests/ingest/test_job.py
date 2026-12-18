@@ -134,6 +134,20 @@ def test_write_dataset_rerun_replaces_only_that_version(spark: SparkSession) -> 
     assert [(r.x, r._dataset_version) for r in rows] == [("a", 1), ("b", 1), ("c", 2)]
 
 
+def test_write_dataset_takes_a_later_version_in_another_column_order(spark: SparkSession) -> None:
+    table = "local.ceap.ds_reorder"
+    day = date(2026, 12, 9)
+    first = add_ingest_columns(spark.createDataFrame([("a",)], ["x"]), 1, day, "f1")
+    assert write_dataset(first, table, 1) == 1
+    later = add_ingest_columns(spark.createDataFrame([("b",)], ["x"]), 2, day, "f2")
+    assert (
+        write_dataset(
+            later.select("x", "_source_file", "_ingest_day", "_dataset_version"), table, 2
+        )
+        == 1
+    )
+
+
 def run_main(source: str, dataset: str, fmt: str = "csv") -> int:
     argv = ["--dataset_id", dataset, "--dataset_version", "1", "--source_uri", source]
     return main([*argv, "--format", fmt, "--catalog", "local", "--JOB_NAME", "x"])

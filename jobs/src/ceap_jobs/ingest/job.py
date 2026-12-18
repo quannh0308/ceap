@@ -278,6 +278,9 @@ def write_dataset(
     spark = df.sparkSession
     if not spark.catalog.tableExists(table):
         create_table(df, table, rule, distribution)
+    else:
+        known = [c for c in spark.table(table).columns if c in df.columns]
+        df = df.select(*known, *[c for c in df.columns if c not in known])
     where = run_filter(version, run)
     spark.sql(f"DELETE FROM {table} WHERE {where}")
     writer = df.writeTo(table).option("mergeSchema", "true")
