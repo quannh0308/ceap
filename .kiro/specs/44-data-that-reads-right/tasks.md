@@ -116,48 +116,48 @@ Risks that could double a part:
   - [x] 0.4 Bin error of PR-AUC and recall from 10,000 bins against the exact values on the card slice
   - [x] 0.5 Whether 40c slices and 40d memos read shop columns
   - [x] 0.6 Record the answers in the design's "Things to check" table
-- [ ] 44c.1 Outcome spec and checks (2-2.5 days)
-  - [ ] 1.1 `Outcome.Spec` (`column`, `event` with `match: any|none`, `population`), `Supported()` counts accepted specs; the learn route takes a spec
-  - [ ] 1.2 Checks before spend with reasons: columns, grammar, horizon above 0 and within a third of the span, leakage, 500 train positives and negatives, 100 test positives; refused pack outcomes shown with reason and counts (Fin loan default)
-  - [ ] 1.3 Proposal card: one gated count by window (train, calibration, test), split dates, leakage, gate, 43b estimate; Accept disabled with a reason
+- [x] 44c.1 Outcome spec and checks (2-2.5 days)
+  - [x] 1.1 `Outcome.Spec` (`column`, `event` with `match: any|none`, `population`), `Supported()` counts accepted specs; the learn route takes a spec
+  - [x] 1.2 Checks before spend with reasons: columns, grammar, horizon above 0 and within a third of the span, leakage, 500 train positives and negatives, 100 test positives; refused pack outcomes shown with reason and counts (Fin loan default)
+  - [x] 1.3 Proposal card: one gated count by window (train, calibration, test), split dates, leakage, gate, 43b estimate; Accept disabled with a reason
   - _Requirements: 10.1-10.6, 12.6_
-- [ ] 44c.2 Brain learn in a gated workflow (1.5-2 days)
-  - [ ] 2.1 `ceap-<stage>-brainlearn` in `infra/lib/brain-states.ts`: plan, 43b gate, `gatedGlue` steps sized from rows, record
-  - [ ] 2.2 `StartLearning` and the weekly rule start it; `MaxLearnUSD`, the fixed 2 workers and the 40-minute brain timeout removed; shop outcomes through it with Olist and Online Retail results unchanged
+- [x] 44c.2 Brain learn in a gated workflow (1.5-2 days)
+  - [x] 2.1 `ceap-<stage>-brainlearn` in `infra/lib/brain-states.ts`: plan, 43b gate, `gatedGlue` steps sized from rows, record
+  - [x] 2.2 `StartLearning` and the weekly rule start it; `MaxLearnUSD`, the fixed 2 workers and the 40-minute brain timeout removed; shop outcomes through it with Olist and Online Retail results unchanged
   - _Requirements: 13.1_
-- [ ] 44c.3 Default features and the recipe list (3.5-4 days)
-  - [ ] 3.1 `brain/generic.py`: row columns without keys, ids, `__h` columns or raw times; time parts; history windows per key as time ranges ending strictly before the row; distinct counts by the 44c.0.1 method; event aggregates at a cutoff; one pass over all rows before sampling; at most 200, list in the recipe
-  - [ ] 3.2 The brain job, recipe, drivers and checks read the feature list from the recipe; the shop list becomes the shop outcomes' stored list
-  - [ ] 3.3 Leak test with a future row and a same-time row; key, id and raw time test; linked-table time test
+- [x] 44c.3 Default features and the recipe list (3.5-4 days)
+  - [x] 3.1 `brain/generic.py`: row columns without keys, ids, `__h` columns or raw times; time parts; history windows per key as time ranges ending strictly before the row; distinct counts by the 44c.0.1 method; event aggregates at a cutoff; one pass over all rows before sampling; at most 200, list in the recipe
+  - [x] 3.2 The brain job, recipe, drivers and checks read the feature list from the recipe; the shop list becomes the shop outcomes' stored list
+  - [x] 3.3 Leak test with a future row and a same-time row; key, id and raw time test; linked-table time test
   - _Requirements: 11.1-11.7_
-- [ ] 44c.4 Sample and training (2-2.5 days)
-  - [ ] 4.1 Train, calibration and test windows by time; stratified sample of the train and calibration windows only, weights by inverse rate; entity sample for `event`; the test window never sampled
-  - [ ] 4.2 `train_xgboost` takes numpy arrays and a weight vector, no `scale_pos_weight` with weights; G.2X train step; search of at most 8 settings with its time in the estimate and timeout; isotonic calibration on the weighted calibration window
+- [x] 44c.4 Sample and training (2-2.5 days)
+  - [x] 4.1 Train, calibration and test windows by time; stratified sample of the train and calibration windows only, weights by inverse rate; entity sample for `event`; the test window never sampled
+  - [x] 4.2 `train_xgboost` takes numpy arrays and a weight vector, no `scale_pos_weight` with weights; G.2X train step; search of at most 8 settings with its time in the estimate and timeout; isotonic calibration on the weighted calibration window
   - _Requirements: 12.2-12.5, 12.7, 12.10_
-- [ ] 44c.5 Judge and baseline (2-2.5 days)
-  - [ ] 5.1 Rules baseline (source rule flag; card rules; strongest category; recency)
-  - [ ] 5.2 Full test window scored for model and rule; `pr_auc` and `recall_at_budget` from 10,000 bins; multinomial bootstrap on bins; calibration error against a fifth of the base rate and Brier skill score; the rare-outcome rule; accuracy never a gate
-  - [ ] 5.3 Suspected leakage: single-feature AUC above 0.98 on the train window, left out and listed
+- [x] 44c.5 Judge and baseline (2-2.5 days)
+  - [x] 5.1 Rules baseline (source rule flag; card rules; strongest category; recency)
+  - [x] 5.2 Full test window scored for model and rule; `pr_auc` and `recall_at_budget` from 10,000 bins; multinomial bootstrap on bins; calibration error against a fifth of the base rate and Brier skill score; the rare-outcome rule; accuracy never a gate
+  - [x] 5.3 Suspected leakage: single-feature AUC above 0.98 on the train window, left out and listed
   - _Requirements: 12.1, 12.8, 12.9_
-- [ ] 44c.11 Capped first model on settle (2-2.5 days; after 44c.5, before 44c.6)
-  - [ ] 11.1 Test first: on a settled version with the positive bar met and auto-train on, one `brainlearn` run in `mode: first` per outcome and version (conditional put on `FIRST#`); none with the bar unmet or the switch off
-  - [ ] 11.2 Plan sizing under a 0.50 USD cap through the 43b check (sample down to 5x negatives, 1 search setting, never the test window); a refusal records the reason, estimate and cap
-  - [ ] 11.3 Record: `trees.json` under `models/<outcome>/first-<version>/`, judge numbers and settled cost as a `FIRST#` item; no `CHAMPION` move, score table, status columns or program before Accept (test)
-  - [ ] 11.4 Proposal card shows measured PR-AUC, recall at budget, model vs rules with bounds, class balance and cost, or the refusal with counts; Accept on a pass promotes without retraining
-  - [ ] 11.5 Team setting `auto_train_first_model` (default on) in Settings > Limits
+- [x] 44c.11 Capped first model on settle (2-2.5 days; after 44c.5, before 44c.6)
+  - [x] 11.1 Test first: on a settled version with the positive bar met and auto-train on, one `brainlearn` run in `mode: first` per outcome and version (conditional put on `FIRST#`); none with the bar unmet or the switch off
+  - [x] 11.2 Plan sizing under a 0.50 USD cap through the 43b check (sample down to 5x negatives, 1 search setting, never the test window); a refusal records the reason, estimate and cap
+  - [x] 11.3 Record: `trees.json` under `models/<outcome>/first-<version>/`, judge numbers and settled cost as a `FIRST#` item; no `CHAMPION` move, score table, status columns or program before Accept (test)
+  - [x] 11.4 Proposal card shows measured PR-AUC, recall at budget, model vs rules with bounds, class balance and cost, or the refusal with counts; Accept on a pass promotes without retraining
+  - [x] 11.5 Team setting `auto_train_first_model` (default on) in Settings > Limits
   - _Requirements: 10.7-10.12, 12.1_
-- [ ] 44c.6 Outcome score job (1.5-2 days)
-  - [ ] 6.1 `score/outcome.py`: broadcast `trees.json`, pandas UDF over the feature table, population filter, alert flag at the budget
-  - [ ] 6.2 Sizing from rows with the 44c.0.3 rate; `ceap-<stage>-outcomescore` as a `gatedGlue` step, started on each new version or append run
+- [x] 44c.6 Outcome score job (1.5-2 days)
+  - [x] 6.1 `score/outcome.py`: broadcast `trees.json`, pandas UDF over the feature table, population filter, alert flag at the budget
+  - [x] 6.2 Sizing from rows with the 44c.0.3 rate; `ceap-<stage>-outcomescore` as a `gatedGlue` step, started on each new version or append run
   - _Requirements: 13.2_
-- [ ] 44c.7 Drift for outcome models (2 days)
-  - [ ] 7.1 `monitor/outcome_drift.py`: PSI of the score and the top 20 recipe features in Spark, no driver collect; the 40b health record
-  - [ ] 7.2 Weekly and drift-triggered challenger by the same gate on the newest test window
+- [x] 44c.7 Drift for outcome models (2 days)
+  - [x] 7.1 `monitor/outcome_drift.py`: PSI of the score and the top 20 recipe features in Spark, no driver collect; the 40b health record
+  - [x] 7.2 Weekly and drift-triggered challenger by the same gate on the newest test window
   - _Requirements: 13.3, 13.4_
-- [ ] 44c.8 Model card on the brain page (1 day)
+- [x] 44c.8 Model card on the brain page (1 day)
   - _Requirements: 13.5_
-- [ ] 44c.9 Next action after a pass (0.5 day)
-  - [ ] 9.1 "Hold risky payments with the Fraud check app" only when the payment table fits the app's PaySim schema; else a program on the rows with the alert flag; no change to the app
+- [x] 44c.9 Next action after a pass (0.5 day)
+  - [x] 9.1 "Hold risky payments with the Fraud check app" only when the payment table fits the app's PaySim schema; else a program on the rows with the alert flag; no change to the app
   - _Requirements: 14.1-14.3_
 - [ ] 44c.10 Proof and docs (2-2.5 days)
   - [ ] 10.1 Card fraud from the capped first model, its numbers and cost on the card before Accept, then Accept; PaySim fraud against `isFlaggedFraud`, with Fraud check holds unchanged; Fin loan default refused with counts

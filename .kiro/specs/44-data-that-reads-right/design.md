@@ -903,6 +903,21 @@ On the brain page, one card per outcome:
   counts left out (if any), and "a synthetic dataset" when the data is
   labelled synthetic in its source.
 
+### As built (44c, 2026-12-18)
+
+- **Plan sizing.** The API sizes each run in Go (`brain.SizeOutcome`, `SizeShop`, `SizeScore`) from the rows and positives with the 44c.0 rates, and passes the sized steps in the workflow input. There is no plan Lambda.
+- **First model as one step.** A first model is one Flex Glue step (`--step all`: features, sample, train, judge). The gate gets `capUsd` and refuses when the step's largest cost (workers for the whole timeout) passes 0.50 USD, so the cap holds on the reservation, not on an estimate. Card reserved 0.41 USD on 3 G.1X Flex workers for 28 minutes.
+- **Window counts.** The run counts its own windows before it trains, and the card shows them. With auto-train off, the settled version runs a count-only step instead, so the card still shows the counts before Accept. There is no separate Athena count.
+- **Frequency codes.** Categories take their share of the train window, joined after the cut dates are known, and the champion keeps the code map for scoring. An expanding count of the value before each row (the first build) grew with time, so the code drifted between windows.
+- **Score bins.** Half the 10,000 edges sit at row quantiles and half at the positives' quantiles (44c.0.4).
+- **Calibration error.** It weights each of the 20 chance bins by its rows. Tied chances merge quantile edges, so the bins are not equal, and an unweighted mean let a small top bin count as a twentieth of the test window.
+- **Suspected leakage.** The single-feature AUC is measured on the weighted train sample, not on every train row.
+- **Rules baseline for a named spec.** A spec may name its rule column (`ruleColumn`), such as `pu_location_id` for the taxi tip. A card family uses the card rules; a family with a source flag uses the flag.
+- **Score job.** The score step is a step of the brain job (`--step score`), after a features step on the new version, and it writes the 40b health record of the version in the same run.
+- **History key.** The label table's link column to another family table, when it repeats on at least two rows on average (`card` on `card_history`). `nyc_yellow` has none: a window keyed by pickup zone did not end in 1,082 s on a 10% slice (44c.0.1).
+- **Party columns.** A number column named as a party (`user`, `card`, `merchant`) is id-like and never a feature.
+- **Own key role.** A table's own key (`pk`) takes the entity role its table name names, so `fin_loan.pk` is the loan and the bank pack's loan default reads as refused with its counts.
+
 ## Part 44d: Stage slots
 
 ### Is it needed?

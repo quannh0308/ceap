@@ -724,6 +724,34 @@ after the re-mine.
   1.67 USD in all (1.39 USD of it for `nyc_yellow`). The run with
   `dryRun: false` mined each of them once; the last finished at 00:31Z.
 
+## Learn any outcome (milestone 44c)
+
+The brain now learns label columns that are not shop outcomes. Read on
+dev on 2026-12-18 from `GET /datasets/{id}/brain` after each gated run.
+Every test number below is on the full, unsampled test window.
+
+| Outcome | Rule | Model | Gate | Cost |
+|---|---|---|---|---|
+| PaySim `is_fraud` (first model, 1,293,523 test rows) | `is_flagged_fraud`: PR-AUC 0.006, recall in the top 0.5% 0.8% | PR-AUC 0.949, recall 96.7%, calibration error 0.00022 on a base rate of 0.329% | passed; accepted, champion with no retrain | 0.027 USD, reserved 0.164 USD, cap 0.50 USD |
+| Card `is_fraud` (full run, 4,987,539 test rows) | rank average of amount against the 90-day mean, mcc fraud rate, distinct merchants in a day: PR-AUC 0.014, recall 4.6% | PR-AUC 0.193 (gap 0.173 to 0.185), recall 24.0% (gap 18.7 to 20.2 pts) | failed on calibration only: error 0.00218 against a bar of 0.00073 | 0.63 USD |
+| `nyc_yellow` tip of at least 20% on `payment_type = 1` (105,105,959 test rows) | label rate by `pu_location_id`: AUC 0.535 | AUC 0.581 (gap 0.046 to 0.047), top-10% gain 16.4%, calibration error 0.031 | passed; champion | 3.61 USD (features and learn) |
+| Fin loan default | | | refused before any spend: "682 loans in fin_loan; status A 203, B 31, C 403, D 45" | 0 |
+
+- **Card is not a champion.** The model beats the rule on both gaps,
+  but its chances are off. The fraud share was 0.486% in the calibration
+  window (24,248 of 4,987,918) and 0.365% in the test window (18,227 of
+  4,987,539). Chances set on the first do not hold on the second, and the
+  card page shows these numbers. 44c builds no correction.
+- **Scoring in Glue.** PaySim scored all 6,362,620 rows of version 2:
+  31,765 carry the alert flag, drift healthy, chance PSI 0. The taxi tip
+  model scored all 525,461,703 card-paid trips of version 2 in two G.1X
+  steps of 20 workers (265 s features, 407 s score); 2,632,534 carry the
+  alert flag. Drift read "watch" (chance PSI 0.038) with a feature flag,
+  which started one challenger through the same gate.
+- **Olist and Online Retail** give the same numbers through the new
+  workflow: low-score-risk 0.721 and 0.665, review-writer 0.5761,
+  repurchase 0.5649, goal 0.6934.
+
 ## HDFS v1 logs (milestone 39c1)
 
 - **Data:** Loghub HDFS v1, `HDFS_v1.zip` (186,645,559 bytes) from

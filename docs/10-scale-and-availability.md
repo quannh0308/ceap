@@ -220,6 +220,24 @@ The ingest ran at 3,950 rows per worker-second on these wide rows, half
 the 7,700 CSV default, so sizing CSV from rows alone underestimates wide
 files: the run took 68 of its 82 minute timeout.
 
+### Learn any outcome, 2026-12-18 (milestone 44c)
+
+Measured on dev with the 44c.0 gate job and the live runs. Glue costs
+0.44 USD per DPU-hour (Flex 0.29 USD).
+
+| Step | Size | Workers | Time | Cost |
+|---|---|---|---|---|
+| One XGBoost fit, depth 8, 600 trees (gate) | 5,000,000 rows, 7.39 GB peak of 32 GB | 1 G.2X driver | 716 s | |
+| Card features, one window pass (gate) | 24,937,300 rows | 4 G.1X | about 28 s | |
+| PaySim first model, one Flex step | 6,362,620 rows | 2 G.1X Flex | 213 s | 0.027 USD |
+| Card full run, features and learn | 24,937,300 rows; sample 1,838,132 | 3 G.1X, then 2 G.2X | 618 s, then 826 s | 0.63 USD |
+| Taxi tip features | 525,461,703 card-paid trips | 20 G.1X | 278 s | 0.68 USD |
+| Taxi tip learn | sample 9,998,457; 105,105,959 test rows | 9 G.2X | 1,333 s | 2.93 USD |
+| Taxi tip score of one version | 525,461,703 trips | 20 G.1X | 265 s features, 407 s score; 15 min 52 s in all | 1.64 USD |
+
+The taxi score was first refused by the stage month limit of 60 USD. It
+ran after the limit was raised to 120 USD.
+
 
 
 Each script is `scripts/gameday/<name>.sh dev start|undo`. Every change
