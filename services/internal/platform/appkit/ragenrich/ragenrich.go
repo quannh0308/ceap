@@ -14,6 +14,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/app"
 	"github.com/quannh0308/ceap/services/internal/platform/appkit"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
+	"github.com/quannh0308/ceap/services/internal/platform/prices"
 )
 
 const (
@@ -29,7 +30,6 @@ const (
 	MaxTopK          = 20
 	maxSourceID      = 512
 	indexConcurrency = 8
-	tokensPer1K      = 1000
 	costScale        = 1e8
 )
 
@@ -37,10 +37,6 @@ var (
 	ErrBadIndex   = errors.New("the index name does not belong to this stage")
 	ErrBadRequest = errors.New("the request does not match the rag-enrich contract")
 	indexPattern  = regexp.MustCompile(`^ceap-[a-z0-9]{2,8}-[a-z0-9][a-z0-9-]{1,50}$`)
-	pricesPer1K   = map[string][2]float64{
-		"amazon.titan-embed-text-v2:0": {0.00002, 0},
-		"amazon.nova-lite-v1:0":        {0.00006, 0.00024},
-	}
 )
 
 type Document struct {
@@ -177,9 +173,11 @@ func decodeGap(req app.ChannelRequest, out any) error {
 }
 
 func CostUSD(model string, in, out int) float64 {
-	p := pricesPer1K[model]
-	usd := float64(in)/tokensPer1K*p[0] + float64(out)/tokensPer1K*p[1]
-	return math.Round(usd*costScale) / costScale
+	p, err := prices.Price(model)
+	if err != nil {
+		return 0
+	}
+	return math.Round(p.USD(in, out)*costScale) / costScale
 }
 
 func runLimited(ctx context.Context, limit, count int, fn func(ctx context.Context, i int) error) error {

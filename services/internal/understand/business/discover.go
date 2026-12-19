@@ -12,6 +12,7 @@ import (
 	"sync"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/platform/prices"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
 )
 
@@ -25,7 +26,7 @@ const (
 	ProbeKeyBytes = 16
 	// AthenaMinBytes is the least Athena bills for one query, and AthenaUSDPerTB its price.
 	AthenaMinBytes = 10_000_000
-	AthenaUSDPerTB = 5.0
+	AthenaUSDPerTB = prices.AthenaTB
 	LinkProgram    = "program"
 	LinkConfirmed  = "confirmed"
 	LinkFound      = "found"

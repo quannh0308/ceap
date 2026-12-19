@@ -9,14 +9,15 @@ import (
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/platform/prices"
 )
 
 const (
 	MaxSampleGaps      = 20
 	ReasonCooldown     = "cooldown"
 	ExcludePrefix      = "exclude:"
-	GlueUSDPerDPUHour  = 0.44
-	AthenaUSDPerTB     = 5.0
+	GlueUSDPerDPUHour  = prices.GlueDPUHour
+	AthenaUSDPerTB     = prices.AthenaTB
 	bytesPerTB         = float64(1 << 40)
 	secondsPerHour     = 3600
 	personBudgetSuffix = "_per_person_per_day"

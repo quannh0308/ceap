@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
-	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -18,6 +17,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/platform/kb"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
+	"github.com/quannh0308/ceap/services/internal/platform/prices"
 )
 
 const (
@@ -25,26 +25,12 @@ const (
 	askCallTimeout = 25 * time.Second
 )
 
-// askPrices are the US dollars per 1,000 input and output tokens of the models a free ask may use.
-var askPrices = map[string][2]float64{
-	"anthropic.claude-haiku-4-5":  {0.001, 0.005},
-	"anthropic.claude-sonnet-4-6": {0.003, 0.015},
-	"amazon.nova-lite":            {0.00006, 0.00024},
-	"amazon.nova-pro":             {0.0008, 0.0032},
-}
-
-func priceOf(model string) [2]float64 {
-	for prefix, p := range askPrices {
-		if strings.Contains(model, prefix) {
-			return p
-		}
+func newBedrockModel(client llm.Converser, model string) (BedrockModel, error) {
+	price, err := prices.Price(model)
+	if err != nil {
+		return BedrockModel{}, err
 	}
-	return [2]float64{0.003, 0.015}
-}
-
-func newBedrockModel(client llm.Converser, model string) BedrockModel {
-	price := priceOf(model)
-	return BedrockModel{Client: client, ModelID: model, InPer1K: price[0], OutPer1K: price[1], MaxTokens: askMaxTokens, CallTimeout: askCallTimeout}
+	return BedrockModel{Client: client, ModelID: model, InPer1K: price.InPer1K, OutPer1K: price.OutPer1K, MaxTokens: askMaxTokens, CallTimeout: askCallTimeout}, nil
 }
 
 type lambdaHeavy struct {
@@ -68,9 +54,19 @@ func NewFreeAskDeps(awsCfg aws.Config, cfg config.Config, getenv func(string) st
 	if words == "" {
 		words = model
 	}
+	ask, err := newBedrockModel(client, model)
+	if err != nil {
+		slog.Error("free ask is off", "error", err)
+		return FreeAskDeps{}
+	}
+	wording, err := newBedrockModel(client, words)
+	if err != nil {
+		slog.Error("free ask is off", "error", err)
+		return FreeAskDeps{}
+	}
 	d := FreeAskDeps{
-		Model:     newBedrockModel(client, model),
-		Words:     newBedrockModel(client, words),
+		Model:     ask,
+		Words:     wording,
 		Athena:    athenarun.Runner{Client: athena.NewFromConfig(awsCfg), Sleep: dataset.SleepContext},
 		Workgroup: cfg.Workgroup, Catalog: cfg.TableCatalog,
 	}

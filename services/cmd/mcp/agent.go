@@ -26,12 +26,8 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/platform/mcp"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/platform/prices"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
-)
-
-const (
-	novaLiteIn  = 0.06
-	novaLiteOut = 0.24
 )
 
 var agentReadTools = []string{"explain_dataset", "explain_action", "explain_app", "get_readout", "list_findings", "list_gaps", "list_apps"}
@@ -55,13 +51,17 @@ func runAgentLambda(ctx context.Context, log *slog.Logger) error {
 	if err != nil {
 		return fmt.Errorf("start agent: %w", err)
 	}
+	price, err := prices.Price(cfg.BedrockModelID)
+	if err != nil {
+		return fmt.Errorf("start agent: %w", err)
+	}
 	db := dynamodb.NewFromConfig(awsCfg)
 	agents := store.NewAgentStore(db, cfg.TableName, cfg.Stage, readFloat(os.Getenv("AGENT_BUDGET_USD"), store.DefaultAgentBudgetUSD))
 	svc := &agent.Service{
 		Agent: &agent.Agent{
 			Model: llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "agent", log), ModelID: cfg.BedrockModelID, Budget: agents, Now: time.Now,
 			Tools:  buildAgentTools(agentGuard(cfg, readOnlyDeps(buildRunDeps(awsCfg, cfg, catalog)), store.NewOrgs(db, cfg.TableName))),
-			Prices: agent.Prices{InputPerMillion: readFloat(os.Getenv("AGENT_PRICE_IN"), novaLiteIn), OutputPerMillion: readFloat(os.Getenv("AGENT_PRICE_OUT"), novaLiteOut)},
+			Prices: agent.Prices{InputPerMillion: readFloat(os.Getenv("AGENT_PRICE_IN"), price.InPerMillion()), OutputPerMillion: readFloat(os.Getenv("AGENT_PRICE_OUT"), price.OutPerMillion())},
 		},
 		Store: agents, Audit: proposalAudit{log: store.NewAudit(db, cfg.TableName, cfg.Stage)},
 	}

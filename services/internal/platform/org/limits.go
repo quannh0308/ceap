@@ -7,6 +7,8 @@ import (
 	"math"
 	"strconv"
 	"time"
+
+	"github.com/quannh0308/ceap/services/internal/platform/prices"
 )
 
 const (
@@ -16,8 +18,8 @@ const (
 	KindWriteup     = "writeup"
 	WriteupModelUSD = 0.05
 	WriteupQueryUSD = 0.05
-	USDPerDPUHour   = 0.44
-	USDPerFlexHour  = 0.29
+	USDPerDPUHour   = prices.GlueDPUHour
+	USDPerFlexHour  = prices.GlueFlexDPUHour
 	ClassFlex       = "FLEX"
 	MonthLayout     = "2006-01"
 	ReasonQuiet     = "quiet_hours"

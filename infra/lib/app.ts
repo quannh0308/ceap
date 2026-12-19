@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { App } from 'aws-cdk-lib';
+import { App, Tags } from 'aws-cdk-lib';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { listLambdaApps } from './app-stack';
 import { ControlStack, WebAccess } from './control-stack';
@@ -10,6 +10,7 @@ import { MlStack } from './ml-stack';
 import { loadStageConfig } from './stage-config';
 import { WebStack } from './web-stack';
 
+export const STAGE_TAG = 'ceap:stage';
 export const DEFAULT_API_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'api');
 export const DEFAULT_MCP_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'mcp');
 export const DEFAULT_PROPOSER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'proposer');
@@ -96,6 +97,7 @@ export function buildApp(app: App): App {
   const config = loadStageConfig(app);
   const env = { account: config.account, region: config.region };
   const prefix = `ceap-${config.stage}`;
+  Tags.of(app).add(STAGE_TAG, config.stage);
   const { web, foundation } = buildEdgeStacks(app, prefix);
   const data = new DataStack(app, `${prefix}-data`, {
     env,

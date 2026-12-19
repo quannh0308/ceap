@@ -1,4 +1,5 @@
 import { App } from 'aws-cdk-lib';
+import { Template } from 'aws-cdk-lib/assertions';
 import { buildApp } from '../lib/app';
 import { fakeApiAsset } from './helpers';
 
@@ -10,4 +11,21 @@ test('the app builds web, foundation, data, control and ml in that order', () =>
   expect(assembly.getStackByName('ceap-example-control').dependencies.map((d) => d.id)).toContain(
     'ceap-example-data',
   );
+});
+
+test('every stack tags its resources with the stage, for the monthly cost check', () => {
+  const app = new App({ context: { stage: 'example', apiAsset: fakeApiAsset(), mcpAsset: fakeApiAsset(), proposerAsset: fakeApiAsset(), arbiterAsset: fakeApiAsset(), executorAsset: fakeApiAsset(), scorerAsset: fakeApiAsset(), appsAsset: fakeApiAsset(), webDist: fakeApiAsset(), version: 'abc1234' } });
+  const assembly = buildApp(app).synth();
+  const data = Template.fromJSON(assembly.getStackByName('ceap-example-data').template);
+  const foundation = Template.fromJSON(assembly.getStackByName('ceap-example-foundation').template);
+  const buckets = foundation.findResources('AWS::S3::Bucket');
+  expect(Object.keys(buckets).length).toBeGreaterThan(0);
+  for (const b of Object.values(buckets)) {
+    expect(b.Properties.Tags).toEqual(expect.arrayContaining([{ Key: 'ceap:stage', Value: 'example' }]));
+  }
+  const tableBuckets = Object.values(data.findResources('AWS::S3Tables::TableBucket'));
+  expect(tableBuckets.length).toBeGreaterThan(0);
+  for (const b of tableBuckets) {
+    expect(b.Properties.Tags).toEqual(expect.arrayContaining([{ Key: 'ceap:stage', Value: 'example' }]));
+  }
 });
