@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/understand/finders"
@@ -16,6 +17,9 @@ const (
 	ReserveUSD = 20
 	RunUSD     = 5
 )
+
+// testData names the probes, slices and fixtures the catch-up never runs, such as cube_taxi_probe and tlc_slice.
+var testData = regexp.MustCompile(`(?i)probe|fixture|_slice$`)
 
 // Event is what starts a catch-up pass: the daily rule, the deploy trigger, or the machine's last state, which names
 // its own execution so the pass does not wait on it.
@@ -94,6 +98,9 @@ func (d Deps) busy(ctx context.Context, self string) (string, error) {
 
 // consider is whether the candidate runs now, or what it waits for.
 func (d Deps) consider(ctx context.Context, c finders.Candidate) (next bool, wait string, err error) {
+	if testData.MatchString(c.Dataset) {
+		return false, "", nil
+	}
 	name := fmt.Sprintf("%s version %d", c.Dataset, c.Version)
 	switch c.Cube {
 	case finders.CubeBuilt:

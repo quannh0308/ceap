@@ -50,6 +50,8 @@ func devCandidates() []finders.Candidate {
 		{Family: "tlc_yellow", Dataset: "tlc_yellow", Version: 2, Cube: finders.CubeBuilt, Loaded: day.Add(-24 * time.Hour)},
 		{Family: "telco", Dataset: "telco_subscribers", Version: 1, Cube: finders.CubeNone, Loaded: day.Add(-time.Hour)},
 		{Family: "card_history", Dataset: "card_history", Version: 8, Cube: finders.CubeBuilt, Loaded: day.Add(-12 * time.Hour)},
+		{Family: "cube_taxi_probe", Dataset: "cube_taxi_probe", Version: 2, Cube: finders.CubeBuilt, Loaded: day},
+		{Family: "tlc_slice", Dataset: "tlc_slice", Version: 2, Cube: finders.CubeBuilt, Loaded: day},
 	}
 }
 
@@ -68,7 +70,7 @@ func TestTheNewestBuiltVersionWithNoRunStartsAlone(t *testing.T) {
 }
 
 func TestNothingStartsWhenEveryVersionRan(t *testing.T) {
-	f := &fakeDeps{cands: devCandidates()[:2], done: map[string]bool{"nyc_yellow": true, "tlc_yellow": true}, left: 60}
+	f := &fakeDeps{cands: append(devCandidates()[:2], devCandidates()[4:]...), done: map[string]bool{"nyc_yellow": true, "tlc_yellow": true}, left: 60}
 	res, err := f.deps().Run(context.Background(), Event{})
 	if err != nil || len(f.started) != 0 || res.Stopped != "every story version has its model run" {
 		t.Fatalf("result %+v, started %+v, err %v", res, f.started, err)
