@@ -1,6 +1,7 @@
 import { HeroStory } from '../components/welcome/HeroStory';
 import { PackStrip, SafeStrip } from '../components/welcome/PackStrip';
 import { ProofTiles } from '../components/welcome/ProofTiles';
+import { useState, type FormEvent } from 'react';
 import '../components/welcome/welcome.css';
 import { story } from '../content/story';
 import { Button } from '../ui/Button';
@@ -8,7 +9,33 @@ import { Logo } from '../ui/Logo';
 
 const demoUrl = 'https://github.com/quannh0308/ceap#try-it';
 
-export function Welcome({ onSignIn, error }: { onSignIn: () => void; error?: string | null }) {
+type PasswordSignIn = (username: string, password: string) => Promise<void>;
+
+interface WelcomeProps {
+  onSignIn: () => void;
+  onPasswordSignIn?: PasswordSignIn;
+  error?: string | null;
+}
+
+function DevSignIn({ onPasswordSignIn }: { onPasswordSignIn: PasswordSignIn }) {
+  const [username, setUsername] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    setBusy(true);
+    void onPasswordSignIn(username, password).finally(() => setBusy(false));
+  };
+  return (
+    <form className="wl-dev-signin" aria-label="Dev sign-in" onSubmit={submit}>
+      <label className="field">User<input name="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
+      <label className="field">Password<input name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
+      <Button type="submit" variant="tonal" disabled={busy}>Sign in with password</Button>
+    </form>
+  );
+}
+
+export function Welcome({ onSignIn, onPasswordSignIn, error }: WelcomeProps) {
   const w = story.welcome;
   return (
     <main className="wl">
@@ -23,6 +50,7 @@ export function Welcome({ onSignIn, error }: { onSignIn: () => void; error?: str
             <a className="btn btn-outlined" href={demoUrl}>Try the demo</a>
           </div>
           <p className="wl-muted wl-note">{w.demoNote}</p>
+          {onPasswordSignIn && <DevSignIn onPasswordSignIn={onPasswordSignIn} />}
         </div>
         <HeroStory hero={w.hero} />
       </section>

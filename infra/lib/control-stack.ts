@@ -29,6 +29,7 @@ import { GateFunction } from './gate-state';
 import { HeavyQuery, heavyQueryName } from './heavy-query';
 import { Understanding, ASK_PROFILE, WORDS_PROFILE, buildAskModelStatements } from './understanding';
 import { UploadProof } from './upload-proof';
+import { DevLogin, hasDevLogin } from './dev-login';
 import { brainJobName, busName, checksJobName, cubeJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { grantLogRuns, logrunMachineArn } from './logs-workflow';
 import { IngestWorkflow } from './ingest-workflow';
@@ -224,6 +225,7 @@ export interface ControlStackProps extends StackProps {
   gateCode: lambda.Code;
   heavyQueryCode: lambda.Code;
   uploadProofCode: lambda.Code;
+  devLoginCode: lambda.Code;
   installerCode: lambda.Code;
   appsAsset: string;
   apps: LambdaApp[];
@@ -518,7 +520,7 @@ export class ControlStack extends Stack {
     const integration = new HttpLambdaIntegration('Mcp', handler);
     const [route] = this.api.addRoutes({ path: '/mcp', methods: [apigw.HttpMethod.ANY], integration });
     const stage = this.httpStage?.node.defaultChild as apigw.CfnStage;
-    stage.routeSettings = { 'ANY /mcp': MCP_THROTTLE };
+    stage.routeSettings = { ...(stage.routeSettings as Record<string, unknown>), 'ANY /mcp': MCP_THROTTLE };
     stage.node.addDependency(route);
   }
 
@@ -696,6 +698,9 @@ export class ControlStack extends Stack {
       for (const route of api.addRoutes({ path, methods: [method], integration, authorizer: new apigw.HttpNoneAuthorizer() })) {
         Validations.of(route).acknowledge({ id: 'AwsSolutions-APIG4', reason: 'An answer carries a signed, expiring token and the non-prod test webhook an HMAC signature; each is the credential.' });
       }
+    }
+    if (hasDevLogin(config) && props.web) {
+      new DevLogin(this, 'DevLogin', { config, code: props.devLoginCode, api, stage: this.httpStage, userPool: props.userPool, webClientId: props.web.clientId, cliClientId: props.userPoolClient.userPoolClientId, removalPolicy: pickRemovalPolicy(config) });
     }
     return api;
   }

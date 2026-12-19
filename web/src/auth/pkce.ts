@@ -97,3 +97,14 @@ async function requestTokens(cfg: AuthConfig, body: URLSearchParams, fetchFn: ty
   const json = (await response.json()) as { id_token: string; access_token: string; refresh_token?: string };
   return { idToken: json.id_token, accessToken: json.access_token, refreshToken: json.refresh_token };
 }
+
+export async function signInWithShortPair(apiUrl: string, username: string, password: string, fetchFn: typeof fetch): Promise<Tokens> {
+  const response = await fetchFn(`${apiUrl.replace(/\/$/, '')}/dev/login`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ username, password }),
+  });
+  if (response.status === 401) throw new Error('Wrong user or password');
+  if (!response.ok) throw new Error(`sign-in ${response.status}`);
+  return (await response.json()) as Tokens;
+}

@@ -195,6 +195,16 @@ go run ./cmd/ceap login --stage dev
 go run ./cmd/ceap health --stage dev
 ```
 
+A stage named `dev` also has a short admin login for people and agents. Its
+user and password are the `short_user` and `short_password` fields of the
+secret `ceap/dev/admin-login`, next to the real admin user and password. The
+welcome page shows a user and password form on dev, and `make login STAGE=dev`
+reads the secret and signs the CLI in with the short pair. Both go through
+`POST /dev/login`, which checks the pair and signs the real admin user in, so
+the tokens carry the admin's rights. The route is throttled to 1 request a
+second and exists on no other stage. Add the two fields to the secret by hand
+before you use it; anyone with the pair can start paid jobs on that stage.
+
 ## 5. Check the install
 
 `make smoke` runs every scenario against your stage, from upload to readout.

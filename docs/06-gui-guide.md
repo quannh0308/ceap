@@ -67,7 +67,8 @@ last step at once. Below it,
 three measured results are drawn as bars, dots and a timeline with their
 sources, the use case packs are tabs, and the safe-by-design facts link
 to their code. "Sign in" opens
-the sign-in page; "Try the demo" opens the README's instructions for the
+the sign-in page; on the dev stage a user and password form below it takes
+the short admin login (see [Install on AWS](07-install-on-aws.md)); "Try the demo" opens the README's instructions for the
 laptop demo, because the deployed site carries no demo data. The words
 come from `web/src/content/story.yaml`, the same file as the README's
 first section. This picture is from the dev stage.

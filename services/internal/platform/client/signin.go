@@ -10,6 +10,8 @@ import (
 	cip "github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider"
 	"github.com/aws/aws-sdk-go-v2/service/cognitoidentityprovider/types"
 	"github.com/aws/smithy-go"
+
+	"github.com/quannh0308/ceap/services/internal/platform/client/gen"
 )
 
 var ErrUnexpectedChallenge = errors.New("unexpected sign-in challenge")
@@ -29,6 +31,26 @@ func SignIn(ctx context.Context, auth Authenticator, p Prompter, clientID string
 	if err != nil {
 		return Tokens{}, fmt.Errorf("sign in: read email: %w", err)
 	}
+	return signInWithEmail(ctx, auth, p, clientID, email)
+}
+
+// SignInAt signs in with an email and password, or on a dev stage with its short user and password.
+func SignInAt(ctx context.Context, auth Authenticator, doer gen.HttpRequestDoer, p Prompter, endpoint Endpoint) (Tokens, error) {
+	name, err := p.ReadLine("Email or dev user")
+	if err != nil {
+		return Tokens{}, fmt.Errorf("sign in: read email: %w", err)
+	}
+	if !IsShortUser(name) {
+		return signInWithEmail(ctx, auth, p, endpoint.ClientID, name)
+	}
+	password, err := p.ReadSecret("Password")
+	if err != nil {
+		return Tokens{}, fmt.Errorf("sign in: read password: %w", err)
+	}
+	return SignInShort(ctx, doer, endpoint.APIURL, name, password)
+}
+
+func signInWithEmail(ctx context.Context, auth Authenticator, p Prompter, clientID, email string) (Tokens, error) {
 	password, err := p.ReadSecret("Password")
 	if err != nil {
 		return Tokens{}, fmt.Errorf("sign in: read password: %w", err)

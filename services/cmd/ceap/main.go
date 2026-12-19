@@ -46,6 +46,9 @@ func (t terminal) ReadLine(label string) (string, error) {
 }
 
 func (t terminal) ReadSecret(label string) (string, error) {
+	if !term.IsTerminal(int(os.Stdin.Fd())) {
+		return t.ReadLine(label)
+	}
 	fmt.Fprintf(t.out, "%s: ", label)
 	secret, err := term.ReadPassword(int(os.Stdin.Fd()))
 	fmt.Fprintln(t.out)
@@ -118,7 +121,7 @@ func login(ctx context.Context, stage string) int {
 		return 1
 	}
 	prompter := terminal{in: bufio.NewReader(os.Stdin), out: os.Stderr}
-	tokens, err := client.SignIn(ctx, cip.NewFromConfig(cfg), prompter, endpoint.ClientID)
+	tokens, err := client.SignInAt(ctx, cip.NewFromConfig(cfg), http.DefaultClient, prompter, endpoint)
 	if err != nil {
 		fmt.Fprintf(os.Stderr, "sign-in failed: %s\n", client.ErrorType(err))
 		return 1

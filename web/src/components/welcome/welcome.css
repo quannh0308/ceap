@@ -50,6 +50,14 @@
   gap: var(--space-2);
 }
 
+.wl-dev-signin {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
 .wl-note {
   font: var(--md-sys-typescale-body-small);
   margin-top: var(--space-2);

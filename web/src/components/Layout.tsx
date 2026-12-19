@@ -16,9 +16,13 @@ import { SourceProvider } from '../pages/work/SourcePanel';
 import { useModels, useMemos } from '../pages/work/docQueries';
 import { useOpenDataProposals } from '../pages/work/HomeViews';
 
+export const DEV_SIGN_IN_STAGE = 'dev';
+
 function SignIn() {
-  const { signIn, error } = useSession();
-  return <Welcome onSignIn={signIn} error={error} />;
+  const config = useAppConfig();
+  const { signIn, signInWithPassword, error } = useSession();
+  const shortPair = config.stage === DEV_SIGN_IN_STAGE && !config.demo;
+  return <Welcome onSignIn={signIn} onPasswordSignIn={shortPair ? signInWithPassword : undefined} error={error} />;
 }
 
 function Account() {

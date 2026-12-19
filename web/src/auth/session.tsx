@@ -1,13 +1,14 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { AppConfig } from '../config';
 import { computeRenewDelay } from './jwt';
-import { browserPkceDeps, buildLogoutUrl, finishPkceSignIn, refreshTokens, revokeToken, startPkceSignIn, type PkceDeps } from './pkce';
+import { browserPkceDeps, buildLogoutUrl, finishPkceSignIn, refreshTokens, revokeToken, signInWithShortPair, startPkceSignIn, type PkceDeps } from './pkce';
 
 export interface Session {
   idToken: string | null;
   error: string | null;
   restoring: boolean;
   signIn(): void;
+  signInWithPassword(username: string, password: string): Promise<void>;
   signOut(): void;
   renew(): Promise<string | null>;
 }
@@ -76,6 +77,12 @@ function useScheduledRenewal(idToken: string | null, renew: () => Promise<string
   }, [idToken, renew]);
 }
 
+async function passwordSignIn(config: AppConfig, deps: PkceDeps, username: string, password: string, setIdToken: SetToken): Promise<void> {
+  const tokens = await signInWithShortPair(config.apiUrl, username, password, deps.fetchFn);
+  if (tokens.refreshToken) deps.persistent.setItem(REFRESH_KEY, tokens.refreshToken);
+  setIdToken(tokens.idToken);
+}
+
 async function endSession(config: AppConfig, deps: PkceDeps): Promise<void> {
   const stored = deps.persistent.getItem(REFRESH_KEY);
   deps.persistent.removeItem(REFRESH_KEY);
@@ -104,6 +111,10 @@ export function SessionProvider({ config, children, deps: given, initialToken = 
       restoring,
       renew,
       signIn: () => void startPkceSignIn(config, deps),
+      signInWithPassword: (username, password) => {
+        setError(null);
+        return passwordSignIn(config, deps, username, password, setIdToken).catch((err: Error) => setError(err.message));
+      },
       signOut: () => {
         setIdToken(null);
         void endSession(config, deps);

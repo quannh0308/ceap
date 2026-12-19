@@ -13,7 +13,7 @@ expect_stage_rejected() {
   fi
 }
 
-for target in deploy destroy admin smoke data load-run org-move org-models; do
+for target in deploy destroy admin login smoke data load-run org-move org-models; do
   for stage in "" "Dev" "1dev" "toolongname" "de-v"; do
     expect_stage_rejected "$target" "$stage"
   done

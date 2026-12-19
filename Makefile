@@ -27,7 +27,7 @@ WEB_URL = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name 
 POOL_ID = $$(aws cloudformation describe-stacks --region $(REGION) --stack-name ceap-$(STAGE)-foundation \
 	--query "Stacks[0].Outputs[?OutputKey=='UserPoolId'].OutputValue" --output text)
 
-.PHONY: log-bench org-move org-models audit-index demo-record load-run data fixtures setup check test-files test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
+.PHONY: login log-bench org-move org-models audit-index demo-record load-run data fixtures setup check test-files test-go test-py test-infra test-make test-web build-web web-demo test-e2e e2e-dev web-screenshots stage-check deploy destroy admin build-lambdas generate smoke mcp-local
 
 setup:
 	mise install
@@ -63,12 +63,19 @@ build-lambdas:
 		-o build/heavy-query/bootstrap ./cmd/heavyquery
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/upload-proof/bootstrap ./cmd/uploadproof
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/dev-login/bootstrap ./cmd/devlogin
 	for id in slack-ask github-route csv-url-connector rag-enrich log-connector; do \
 		(cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 			-o build/app-bin/$$id/bootstrap ./cmd/app-$$id) && \
 		mkdir -p services/build/apps/$$id && rm -f services/build/apps/$$id/handler.zip && \
 		(cd services/build/app-bin/$$id && zip -q -X ../../apps/$$id/handler.zip bootstrap); \
 	done
+
+login: stage-check
+	cd services && $(RUN) go build -trimpath -o build/ceap ./cmd/ceap
+	@aws secretsmanager get-secret-value --region $(REGION) --secret-id ceap/$(STAGE)/admin-login --query SecretString --output text \
+		| jq -r '"\(.short_user // .username)\n\(.short_password // .password)"' | services/build/ceap login --stage $(STAGE)
 
 mcp-local: stage-check
 	cd services && $(RUN) go build -trimpath -o build/ceap-mcp ./cmd/mcp

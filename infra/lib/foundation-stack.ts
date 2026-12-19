@@ -5,6 +5,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
+import { hasDevLogin } from './dev-login';
 import { StageConfig } from './stage-config';
 
 export const APPROVER_GROUP = 'approvers';
@@ -40,7 +41,7 @@ export class FoundationStack extends Stack {
     this.userPool = pool;
     this.userPoolClient = pool.addClient('CliClient', {
       userPoolClientName: `ceap-${config.stage}-cli`,
-      authFlows: { userPassword: true },
+      authFlows: { userPassword: true, adminUserPassword: hasDevLogin(config) },
       generateSecret: false,
       preventUserExistenceErrors: true,
       idTokenValidity: Duration.hours(1),
@@ -159,7 +160,7 @@ export class FoundationStack extends Stack {
       userPoolClientName: `ceap-${config.stage}-web`,
       generateSecret: false,
       preventUserExistenceErrors: true,
-      authFlows: {},
+      authFlows: hasDevLogin(config) ? { adminUserPassword: true } : {},
       oAuth: {
         flows: { authorizationCodeGrant: true },
         scopes: [cognito.OAuthScope.OPENID, cognito.OAuthScope.EMAIL],

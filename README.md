@@ -494,6 +494,7 @@ cp infra/stages/example.json infra/stages/dev.json   then set account, region, a
 make deploy STAGE=dev                       deploy foundation, data and control
 make admin STAGE=dev EMAIL=you@example.com  create the first user
 cd services && go run ./cmd/ceap login --stage dev
+make login STAGE=dev                        dev only: sign in with the short admin login from ceap/dev/admin-login
 cd services && go run ./cmd/ceap health --stage dev
 cd services && go run ./cmd/ceap dataset upload ../fixtures/online_retail.csv --id retail --stage dev
 cd services && go run ./cmd/ceap dataset show retail --profile --stage dev
