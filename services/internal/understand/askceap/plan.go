@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	PlanFormat   = 3
+	PlanFormat   = 4
 	MaxLimit     = 100
 	MaxValues    = 1000
 	MaxTextValue = 200

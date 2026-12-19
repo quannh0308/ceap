@@ -28,7 +28,7 @@ func quote(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"
 // Render writes the SQL of a checked plan. Every SQL filters one version, a cube SQL one grain, and every grouped
 // SQL keeps only groups of at least cube.MinCellRows rows.
 func Render(c *Checked) Query {
-	q := Query{SQL: c.renderSelect(c.Plan.Groups, c.Plan.Order, c.Plan.Limit)}
+	q := Query{SQL: c.renderSelect(c.Plan.Groups, c.Plan.Order, c.readLimit())}
 	if len(c.Plan.Groups) > 0 {
 		q.Total = c.renderSelect(nil, nil, 1)
 		q.Hidden = c.renderHidden()
@@ -37,6 +37,14 @@ func Render(c *Checked) Query {
 		q.Digests = c.renderDigests()
 	}
 	return q
+}
+
+// readLimit is the plan's limit and one row more for a grouped plan, so code can say when more groups exist.
+func (c *Checked) readLimit() int {
+	if len(c.Plan.Groups) == 0 {
+		return c.Plan.Limit
+	}
+	return min(c.Plan.Limit+1, MaxLimit)
 }
 
 func (c *Checked) hasQuantile() bool {

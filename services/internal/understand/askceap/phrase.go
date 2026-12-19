@@ -74,7 +74,7 @@ func (c *Checked) countLike(m Measure) bool {
 func (c *Checked) valuePhrase(m Measure, v float64) string {
 	kind, _ := measureKind(m.Measure)
 	switch {
-	case kind == "share":
+	case kind == "share" || kind == "avg" && c.boolColumn(m.Column):
 		return formatPercent(v * 100)
 	case c.countLike(m):
 		return formatNumber(v, true) + " " + words(m.Name)
@@ -83,6 +83,11 @@ func (c *Checked) valuePhrase(m Measure, v float64) string {
 		return formatNumber(v, false) + " " + u
 	}
 	return formatNumber(v, false)
+}
+
+func (c *Checked) boolColumn(name string) bool {
+	col, ok := c.Table.Column(name)
+	return ok && col.Bool()
 }
 
 func (c *Checked) unitOf(m Measure) string {

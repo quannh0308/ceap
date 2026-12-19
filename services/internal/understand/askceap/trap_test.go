@@ -138,6 +138,25 @@ func TestTrapAShareQuestionNeedsAShareAndAPinnedGroupHasNone(t *testing.T) {
 	}
 }
 
+func TestTrapAPlanThatDropsANamedPlaceIsRefused(t *testing.T) {
+	all := boroughPlan()
+	all.Join, all.Filters = "", all.Filters[1:]
+	c, err := Check(taxiScope(), all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckNamedValues("Manhattan ride growth 2015 to 2016", taxiScope(), &c); err == nil || !strings.Contains(err.Error(), "Manhattan") {
+		t.Fatalf("a dropped borough passed: %v", err)
+	}
+	full, _ := Check(taxiScope(), boroughPlan())
+	if err := CheckNamedValues("manhattan rides on a weekday", taxiScope(), &full); err == nil {
+		t.Fatal("a named day type with no filter passed")
+	}
+	if err := CheckNamedValues("Manhattan rides, 2015 and 2016", taxiScope(), &full); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestTrapAPlanThatDropsANamedYearIsRefusedAndRetried(t *testing.T) {
 	c, _ := Check(taxiScope(), boroughPlan())
 	if err := CheckNamedNumbers("Manhattan rides in 2015 and 2016, top 10", &c); err != nil {

@@ -16,7 +16,7 @@ func (a *Asker) finish(ctx context.Context, c *Call, p *Pending, checked *Checke
 	for _, x := range got {
 		scanned += max(x.scanned, MinScanBytes)
 	}
-	r := Result{Groups: ReadRows(checked, got["main"].rows), Hidden: hiddenCount(got["hidden"].rows)}
+	r := Result{Groups: ReadRows(checked, got["main"].rows), Hidden: hiddenCount(got["hidden"].rows), More: MoreGroups(checked, got["main"].rows)}
 	if t, ok := got["total"]; ok {
 		r.Total = ReadTotal(checked, t.rows)
 	}
@@ -52,8 +52,8 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 	if r.Hidden > 0 {
 		ans.Limits = append(ans.Limits, phrases["hidden_groups"]+".")
 	}
-	if len(checked.Plan.Groups) > 0 && len(r.Groups) >= checked.Plan.Limit {
-		ans.Limits = append(ans.Limits, fmt.Sprintf("Shows the first %d groups only; more groups may exist.", checked.Plan.Limit))
+	if r.More {
+		ans.Limits = append(ans.Limits, fmt.Sprintf("Shows the first %d groups; more groups exist.", checked.Plan.Limit))
 	}
 	if p.Cause {
 		ans.Limits = append(ans.Limits, NotCause)

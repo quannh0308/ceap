@@ -59,6 +59,9 @@ func (a *Asker) askPlan(ctx context.Context, c *Call, id string, p Plan, cause b
 	if err == nil {
 		err = CheckShareAsked(c.Request.Text, &checked)
 	}
+	if err == nil {
+		err = CheckNamedValues(c.Request.Text, c.Scope, &checked)
+	}
 	if err != nil {
 		return Answer{}, err
 	}

@@ -151,6 +151,66 @@ func CheckNamedNumbers(text string, c *Checked) error {
 	return nil
 }
 
+const minNamedValue = 4
+
+// CheckNamedValues refuses a plan that leaves out a known value the question names, such as Manhattan: the plan must
+// filter on it or group by its column, else the answer could be about all the data.
+func CheckNamedValues(text string, s *Scope, c *Checked) error {
+	for _, col := range namedColumns(s, c) {
+		for _, v := range col.values {
+			if len(v) < minNamedValue || !containsWord(text, v) {
+				continue
+			}
+			if !c.usesValue(col.name, v) {
+				return refuse("the question names %s, a value of %s, but the plan neither filters on it nor groups by %s", v, col.name, col.name)
+			}
+		}
+	}
+	return nil
+}
+
+type namedColumn struct {
+	name   string
+	values []string
+}
+
+func namedColumns(s *Scope, c *Checked) []namedColumn {
+	var out []namedColumn
+	for _, col := range c.Table.Columns {
+		if len(col.Values) > 0 && col.Name != "kind" {
+			out = append(out, namedColumn{col.Name, col.Values})
+		}
+	}
+	for i := range s.Lookups {
+		for _, col := range s.Lookups[i].Columns {
+			if len(col.Values) > 0 {
+				out = append(out, namedColumn{s.Lookups[i].Name + "." + col.Name, col.Values})
+			}
+		}
+	}
+	return out
+}
+
+func containsWord(text, v string) bool {
+	re := regexp.MustCompile(`(?i)(^|[^\pL\d_])` + regexp.QuoteMeta(v) + `($|[^\pL\d_])`)
+	return re.MatchString(text)
+}
+
+// usesValue says whether the plan filters on the value, or on its column, or groups by the column.
+func (c *Checked) usesValue(column, v string) bool {
+	for _, g := range c.Plan.Groups {
+		if g == column {
+			return true
+		}
+	}
+	for _, f := range c.Plan.Filters {
+		if strings.Contains(strings.ToLower(fmt.Sprint(f.Value)), strings.ToLower(v)) {
+			return true
+		}
+	}
+	return false
+}
+
 var shareWords = regexp.MustCompile(`(?i)\b(share|percent|percentage|fraction|proportion|rate)\b`)
 
 // CheckShareAsked refuses a plan for a question about a share that computes none: no share measure, no mean of a

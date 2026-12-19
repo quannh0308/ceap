@@ -23,11 +23,19 @@ type Result struct {
 	Total   *Group  `json:"total,omitempty"`
 	Hidden  int     `json:"hidden"`
 	Dropped int     `json:"dropped"`
+	More    bool    `json:"more"`
 }
 
 // ReadRows reads the rows of the answer SQL by position: the groups, the measures, then the row count. A group under
 // cube.MinCellRows rows is dropped here too, before any model sees it.
-func ReadRows(c *Checked, rows [][]string) []Group { return readRows(c, rows, len(c.Plan.Groups)) }
+func ReadRows(c *Checked, rows [][]string) []Group {
+	return readRows(c, rows[:min(len(rows), c.Plan.Limit)], len(c.Plan.Groups))
+}
+
+// MoreGroups says whether the answer SQL returned a group past the plan's limit.
+func MoreGroups(c *Checked, rows [][]string) bool {
+	return len(c.Plan.Groups) > 0 && len(rows) > c.Plan.Limit
+}
 
 // ReadTotal reads the one row of the total SQL, which has no group columns.
 func ReadTotal(c *Checked, rows [][]string) *Group {
