@@ -81,13 +81,13 @@ def test_personal_cards_keep_their_keys_in_the_personal_catalog(spark: SparkSess
     assert shared["judge_name"].iloc[0] == "spike_recall"
 
 
-def test_profiles_alone_are_judged_by_the_label_lift(spark: SparkSession) -> None:
+def test_profiles_alone_are_judged_by_the_label_ratio(spark: SparkSession) -> None:
     load_cards(spark, "local", "fxe")
     argv = ["--dataset_id", "fxe", *COMMON, "--entity_column", "card", "--label_column", "fraud"]
     puts = Puts()
     job.run(argv, puts, spark)
     assert body(puts)["judge"] == {
-        "name": "label_lift",
+        "name": "label_ratio",
         "value": fixtures.CARDS / 2,
         "bar": 1.0,
         "passed": True,

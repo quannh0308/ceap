@@ -122,7 +122,7 @@ class XGBoostScorer:
         self.archive = s3.get_object(Bucket=bucket, Key=key)["Body"].read()
 
     def predict(self, rows: Sequence[Mapping[str, Any]], columns: Sequence[str]) -> list[float]:
-        import xgboost  # type: ignore[import-not-found]
+        import xgboost
 
         booster = xgboost.Booster()
         with (

@@ -1,5 +1,5 @@
 from collections.abc import Callable, Sequence
-from typing import Any
+from typing import Any, cast
 
 import numpy as np
 from numpy.typing import NDArray
@@ -12,7 +12,7 @@ class Booster:
         self.booster, self.names = booster, list(names)
 
     def __call__(self, rows: Matrix) -> Sequence[float]:
-        import xgboost  # type: ignore[import-not-found]
+        import xgboost
 
         matrix = xgboost.DMatrix(rows, feature_names=self.names)
         return [float(v) for v in self.booster.predict(matrix)]
@@ -60,4 +60,5 @@ def train_xgboost(
     settings = {k: v for k, v in params.items() if k not in skip}
     matrix = xgboost.DMatrix(x, label=y, weight=weights, feature_names=list(names))
     booster = xgboost.train(settings, matrix, int(params["num_round"]))
-    return Booster(booster, names), dict(booster.get_score(importance_type="total_gain"))
+    gains = cast(dict[str, float], booster.get_score(importance_type="total_gain"))
+    return Booster(booster, names), gains

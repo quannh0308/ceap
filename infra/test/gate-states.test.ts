@@ -64,12 +64,21 @@ function isGate(m: Machine, name: string): boolean {
   return name.startsWith(GATE_PREFIX) && !!m.States[name].Resource?.includes('lambda:invoke');
 }
 
+// UPFRONT are machines whose one gate Map reserves every Glue run before the first starts, one reservation per run.
+const UPFRONT: Record<string, string[]> = {
+  'ceap-test-understand-with-models': ['BuildProfiles', 'RunForecast', 'RunSegments', 'RunAnomalies', 'RunChanges'],
+};
+
+function upfront(path: string, name: string): boolean {
+  return (UPFRONT[path.split('/')[0]] ?? []).includes(name);
+}
+
 function ungated(m: Machine, path: string): string[] {
   const before = predecessors(m);
   const nested = Object.entries(m.States).flatMap(([name, s]) =>
     [s.ItemProcessor, s.Iterator, ...(s.Branches ?? [])].filter((c): c is Machine => !!c).flatMap((c) => ungated(c, `${path}/${name}`)));
   const open = Object.entries(m.States)
-    .filter(([name, s]) => isHeavy(s) && (m.StartAt === name || !(before[name] ?? []).length || !(before[name] ?? []).every((p) => isGate(m, p))))
+    .filter(([name, s]) => isHeavy(s) && !upfront(path, name) && (m.StartAt === name || !(before[name] ?? []).length || !(before[name] ?? []).every((p) => isGate(m, p))))
     .map(([name]) => `${path}/${name} after ${(before[name] ?? []).join(', ') || 'start'}`);
   return [...nested, ...open];
 }

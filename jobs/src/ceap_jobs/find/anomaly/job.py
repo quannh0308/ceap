@@ -42,7 +42,7 @@ GRAINS = (("place_hour_day", "place", "place"), ("hour_level", "kind", "level"),
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 NOTHING = "No unusual days or entities: this data has no time column and no entity profiles."
 RECALL = "spike_recall"
-LIFT = "label_lift"
+RATIO = "label_ratio"
 
 
 @dataclass(frozen=True)
@@ -181,8 +181,8 @@ def entity_rows(scored: Scored, labels: pd.DataFrame) -> tuple[list[dict[str, An
     summary |= {"flagged": len(scored.flagged), "eligible": scored.eligible, "sparse": 0}
     if shares is not None:
         summary |= {"label_share": shares[0], "overall_share": shares[1]}
-    lift = shares[0] / shares[1] if shares and shares[1] > 0 else None
-    return [*rows, summary], lift
+    ratio = shares[0] / shares[1] if shares and shares[1] > 0 else None
+    return [*rows, summary], ratio
 
 
 def find_entities(spark: SparkSession, run: Run, argv: list[str]) -> Found:
@@ -192,12 +192,12 @@ def find_entities(spark: SparkSession, run: Run, argv: list[str]) -> Found:
     scored = score_entities(profiles.toPandas())
     labels = read_labels(spark, run, argv) if scored else pd.DataFrame()
     rows: list[dict[str, Any]] = []
-    lifts: list[float] = []
+    ratios: list[float] = []
     for s in scored:
-        part, lift = entity_rows(s, labels)
+        part, ratio = entity_rows(s, labels)
         rows += part
-        lifts += [] if lift is None else [lift]
-    judge = Judge.at_least(LIFT, min(lifts), 1.0) if lifts else None
+        ratios += [] if ratio is None else [ratio]
+    judge = Judge.at_least(RATIO, min(ratios), 1.0) if ratios else None
     return Found(rows, judge)
 
 

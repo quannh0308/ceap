@@ -322,7 +322,6 @@ export class ControlStack extends Stack {
     new MonitorGate(this, 'MonitorGate', { config, key: props.key, bus: this.bus, handler, removalPolicy });
     this.createDashboard(config, handler);
     this.slo = new SloAlarms(this, 'Slo', { config, key: props.key, api: this.api, queues: [this.work.queue], deadLetters: [this.work.deadLetters] });
-    [buildAlarmReadStatement(), buildShadowReadStatement()].forEach((st) => handler.addToRolePolicy(st));
     this.addOutputs();
   }
 
@@ -453,6 +452,7 @@ export class ControlStack extends Stack {
     addBrainSchedule(this, props.config, handler);
     addUnderstandSchedule(this, props.config, handler);
     addOrgDailySchedule(this, props.config, handler);
+    [buildAlarmReadStatement(), buildShadowReadStatement()].forEach((st) => handler.addToRolePolicy(st));
   }
 
   private buildApiEnvironment(props: ControlStackProps): Record<string, string> {

@@ -58,7 +58,7 @@ BANDS = (
 
 
 def train_xgboost(x: Values, y: Values, w: Values, types: Sequence[str]) -> Predictor:
-    import xgboost  # type: ignore[import-not-found]
+    import xgboost
 
     data = xgboost.DMatrix(x, label=y, weight=w, feature_types=list(types), enable_categorical=True)
     booster = xgboost.train(PARAMS, data, ROUNDS)

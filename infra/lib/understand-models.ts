@@ -294,13 +294,13 @@ function finderStates(config: StageConfig, table: dynamodb.ITableV2, fns: Unders
     HasIdeas: { Type: 'Choice', Choices: [{ Condition: '{% $exists($analyst.checks) and $count($analyst.checks) > 0 %}', Next: 'CheckHypotheses' }], Default: 'ProposeActions' },
     CheckHypotheses: checkMap(fns),
     GateHypotheses: {
-      ...gateJson(fns.gate, { step: 'hypotheses', job: finderJobName(config, 'hypotheses'), workers: 2, timeoutMinutes: HYPOTHESES_MINUTES, record: RECORD }, 'WriteHypotheses', 'ProposeActions'),
+      ...gateJson(fns.gate, { step: 'hypotheses', job: finderJobName(config, 'hypotheses'), workers: 2, timeoutMinutes: HYPOTHESES_MINUTES, record: RECORD }, 'LoadHypotheses', 'ProposeActions'),
       Assign: { reservations: "{% [{'name': 'hypotheses', 'reservation': $states.result.Payload.reservation}] %}" },
     },
     WriteHypotheses: {
       Type: 'Task', Resource: 'arn:aws:states:::aws-sdk:s3:putObject',
       Arguments: { Bucket: '{% $artifacts %}', Key: `{% '${HYPOTHESES_PREFIX}' & $dataset & '/' & ${V6} & '/' & $runId & '.json' %}`, Body: `{% $string({'judge': ${HYPOTHESES_JUDGE}, 'items': $verdicts, 'costUsd': $analyst.costUsd}) %}` },
-      Output: '{% $states.input %}', Catch: to('ProposeActions'), Next: 'LoadHypotheses',
+      Output: '{% $states.input %}', Catch: to('ProposeActions'), Next: 'GateHypotheses',
     },
     LoadHypotheses: glueRun(config, 'hypotheses', '0', {}, 'ProposeActions', 'ProposeActions'),
     ProposeActions: invoke(fns.actions, `{% {'proposeActions': ${brief}} %}`, 'Refresh', { Catch: to('Refresh') }),
@@ -323,7 +323,7 @@ function checkMap(fns: UnderstandFns): State {
         CheckFailed: { Type: 'Pass', Output: "{% $merge([$states.input, {'verdict': 'cannot_check', 'reason': 'the check did not run'}]) %}", End: true },
       },
     },
-    Assign: { verdicts: '{% $states.result %}' }, Output: '{% $states.input %}', Catch: to('ProposeActions'), Next: 'GateHypotheses',
+    Assign: { verdicts: '{% $states.result %}' }, Output: '{% $states.input %}', Catch: to('ProposeActions'), Next: 'WriteHypotheses',
   };
 }
 

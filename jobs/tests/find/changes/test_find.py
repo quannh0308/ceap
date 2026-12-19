@@ -59,7 +59,7 @@ def test_roles_follow_the_cube_grains_and_sum_keys() -> None:
     assert roles is not None
     assert (roles.shape, roles.measure, roles.total_grain) == ("trip", "rides", "place_hour_day")
     assert [d.name for d in roles.dimensions] == ["place", "hour_band", "day_type", "payment"]
-    assert [(r.name, r.scale) for r in roles.rates] == [("speed", 60.0)]
+    assert [(r.name, r.scale) for r in roles.rates] == [("speed", 3600.0)]
     assert roles_of({"month", "type"}, set(), None) is None
 
 
