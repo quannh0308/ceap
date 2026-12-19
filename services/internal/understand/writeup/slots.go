@@ -21,6 +21,7 @@ const (
 	tokUnit
 	tokJoin
 	tokDirection
+	tokValue
 )
 
 type token struct {
@@ -45,9 +46,25 @@ type slotted struct {
 func tokenize(text string) []token {
 	var out []token
 	for _, ix := range tokenRun.FindAllStringIndex(text, -1) {
-		out = append(out, token{start: ix[0], end: ix[1], kind: kindOf(text[ix[0]:ix[1]]), raw: text[ix[0]:ix[1]]})
+		t := token{start: ix[0], end: ix[1], kind: kindOf(text[ix[0]:ix[1]]), raw: text[ix[0]:ix[1]]}
+		if t.kind == tokOther && valueWord(t.raw, len(out) == 0 || endsSentence(out[len(out)-1])) {
+			t.kind = tokValue
+		}
+		out = append(out, t)
 	}
 	return out
+}
+
+var (
+	capsWord  = regexp.MustCompile(`^[A-Z][A-Z_]+$`)
+	titleWord = regexp.MustCompile(`^[A-Z][a-z]`)
+)
+
+// valueWord is a word that names a value of the data, such as TRANSFER, WARN or Online Transaction: a word in capitals,
+// or a capitalised word inside a sentence.
+func valueWord(raw string, first bool) bool {
+	w := strings.Trim(raw, "()[],;:.!?\"'")
+	return capsWord.MatchString(w) || !first && titleWord.MatchString(w)
 }
 
 func kindOf(raw string) int {
@@ -67,18 +84,21 @@ func kindOf(raw string) int {
 
 // cutSlots turns a code-written text into a template with a placeholder per slot. A slot starts at a number or a
 // direction word and runs over numbers, units, months and joining words while a number or unit follows; a direction
-// word with no number after it is a slot of its own.
+// word with no number after it is a slot of its own, and so is a run of value words.
 func cutSlots(fact, text string) slotted {
 	toks := tokenize(text)
 	var b strings.Builder
 	var slots []Slot
 	at := 0
 	for i := 0; i < len(toks); {
-		if toks[i].kind != tokNumber && toks[i].kind != tokDirection && !monthBeforeNumber(toks, i) {
+		if toks[i].kind != tokNumber && toks[i].kind != tokDirection && toks[i].kind != tokValue && !monthBeforeNumber(toks, i) {
 			i++
 			continue
 		}
 		last := spanEnd(toks, i)
+		if toks[i].kind == tokValue {
+			last = valueEnd(toks, i)
+		}
 		start, end := trimSpan(text, toks[i].start, toks[last].end)
 		name := fmt.Sprintf("%s.s%d", fact, len(slots)+1)
 		slots = append(slots, Slot{Name: name, Phrase: text[start:end]})
@@ -87,6 +107,15 @@ func cutSlots(fact, text string) slotted {
 	}
 	b.WriteString(text[at:])
 	return slotted{Template: b.String(), Slots: slots}
+}
+
+// valueEnd is the last word of a run of value words inside one sentence.
+func valueEnd(toks []token, i int) int {
+	j := i
+	for j+1 < len(toks) && toks[j+1].kind == tokValue && !endsSentence(toks[j]) {
+		j++
+	}
+	return j
 }
 
 func monthBeforeNumber(toks []token, i int) bool {

@@ -61,7 +61,7 @@ func (w *Writer) compose(ctx context.Context, in *Inputs) *Stored {
 	}
 	got, err := l.ask(ctx, req, &c.rec.Usage)
 	if failed := c.apply(got, err); len(failed) > 0 && (err == nil || errors.Is(err, errUnreadable)) {
-		req.Repair = &repair{Reply: got, Failed: failed}
+		req.Repair = &repair{Reply: got, Failed: c.repairNotes(failed)}
 		got, err = l.ask(ctx, req, &c.rec.Usage)
 		c.apply(got, err)
 	}
@@ -181,4 +181,28 @@ func capitalise(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+var checkHelp = map[string]string{CheckPlaceholder: "use every placeholder of each fact once, and only known ones",
+	CheckDigit: "write no digit outside a placeholder", CheckDirection: "write no direction or comparison word outside a placeholder",
+	CheckClaims: "a comparison or superlative contradicts the numbers", CheckKeep: "keep every keep phrase word for word",
+	CheckID: "name no table or column id", CheckCause: "write no cause word", CheckFee: "name no fee, price or surcharge",
+	CheckOneFact: "one fact per item", CheckPlaybook: "say nothing about what other businesses do",
+	CheckGroup: "say nothing about the members of a small group", CheckBudget: "the section is too long: use fewer words",
+	CheckPersonal: "write no personal value", CheckReply: "answer with the JSON asked for", CheckNewWord: "add no word of your own"}
+
+// repairNotes says in words what each failed section did wrong, with the words Bedrock added on its own.
+func (c *composition) repairNotes(failed map[string][]string) map[string][]string {
+	out := map[string][]string{}
+	for sec, checks := range failed {
+		for _, check := range checks {
+			out[sec] = append(out[sec], checkHelp[check])
+		}
+		for _, r := range c.rec.Checks[sec] {
+			if len(r.NewWords) > 0 {
+				out[sec] = append(out[sec], "these words are not in the item's text and not link words: "+strings.Join(r.NewWords, ", "))
+			}
+		}
+	}
+	return out
 }

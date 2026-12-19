@@ -52,6 +52,7 @@ func (c *composition) apply(got reply, err error) map[string][]string {
 		}
 		if err != nil {
 			failed[sec] = []string{CheckReply}
+			c.rec.Checks[sec] = append(c.rec.Checks[sec], Rendered{Text: err.Error(), Failed: failed[sec]})
 			continue
 		}
 		texts, fails := c.check(sec, got[sec])

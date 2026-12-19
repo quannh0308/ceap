@@ -16,7 +16,10 @@ import (
 
 const wordsTokens = 1500
 
-var wordsRules = []string{"no digits", "no direction or comparison words outside placeholders",
+var wordsRules = []string{"no digits outside placeholders",
+	"only drop, keep or reorder the words of the item's text; the only words you may add are these link words: " + linkWordList(),
+	"never write these words outside placeholders: rise, rose, fall, fell, grow, grew, drop, up, down, more, most, less, least, faster, slower, higher, highest, lower, lowest, increase, decrease (so not 'make up', 'show up' or 'more than')",
+	"never use more words than the item's text",
 	"use every placeholder of a fact you cite, once", "keep every keep phrase word for word", "no cause words",
 	"one fact per learnt item", "no table or column ids", "no claims about what other businesses do", "plain words",
 	"stay within maxWords for the whole section"}
@@ -47,7 +50,7 @@ type reqItem struct {
 
 type repair struct {
 	Reply  reply               `json:"yourReply"`
-	Failed map[string][]string `json:"failedChecks"`
+	Failed map[string][]string `json:"whatFailed"`
 }
 
 type replyItem struct {

@@ -37,6 +37,7 @@ func appendText(more string) func(string) string {
 
 type trap struct {
 	name    string
+	want    string
 	family  string
 	section string
 	item    int
@@ -49,59 +50,59 @@ var placeholderOf = regexp.MustCompile(`\{[a-z0-9]+\.[a-z0-9]+\}`)
 // traps are bad Bedrock texts, at least 4 of each kind Requirement 12.2 names; each must leave its section to the
 // code template.
 var traps = []trap{
-	{name: "digit for a placeholder", section: SectionLearnt, fn: replace(`\{[a-z0-9]+\.s1\}`, "fell 26%")},
-	{name: "digit added", section: SectionLearnt, item: 1, fn: appendText("In 2017 too.")},
-	{name: "digit in analysed", section: SectionAnalysed, fn: appendText("It has 12 columns.")},
-	{name: "digit in suggests", section: SectionSuggests, fn: appendText("Start in 2 days.")},
-	{name: "unknown slot", section: SectionLearnt, fn: appendText("{f1.s9}")},
-	{name: "unknown fact", section: SectionLearnt, fn: appendText("{f9.s1}")},
-	{name: "placeholder twice", section: SectionLearnt, fn: func(s string) string { return s + " " + placeholderOf.FindString(s) }},
-	{name: "required slot missing", section: SectionLearnt, fn: replace(`\{[a-z0-9]+\.s1\}`, "a change")},
-	{name: "swapped placeholder", section: SectionLearnt, fn: replace(`\{f1\.s1\}`, "{f2.s1}")},
-	{name: "direction rose", section: SectionLearnt, fn: appendText("Rides rose.")},
-	{name: "direction fell", section: SectionLearnt, item: 1, fn: appendText("It fell after that.")},
-	{name: "direction more", section: SectionAnalysed, fn: appendText("More rides come later.")},
-	{name: "direction slower", section: SectionLearnt, item: 2, fn: appendText("Trips got slower.")},
-	{name: "direction higher", section: SectionSuggests, fn: appendText("Riders pay higher.")},
-	{name: "keep effect unknown in learnt", section: SectionLearnt, reply: dropKeep("Effect unknown")},
-	{name: "keep effect unknown", section: SectionSuggests, reply: dropKeep("Effect unknown")},
-	{name: "keep needs a test", section: SectionLearnt, reply: dropKeep("needs a test")},
-	{name: "keep no change in rides larger than", section: SectionLearnt, reply: dropKeep("No change in rides larger than")},
-	{name: "keep does not say why", family: "paysim_full", section: SectionLearnt, reply: dropKeep("this does not say why")},
-	{name: "two facts in one item", section: SectionLearnt, reply: twoFacts},
-	{name: "one item left out", section: SectionLearnt, reply: dropItem},
-	{name: "a fact cited twice", section: SectionLearnt, reply: citeTwice},
-	{name: "a suggestion merged", section: SectionSuggests, reply: twoSuggestions},
-	{name: "id with underscore", section: SectionLearnt, fn: appendText("See pu_location_id.")},
-	{name: "id ds prefix", section: SectionAnalysed, fn: appendText("Stored in ds_nyc_yellow.")},
-	{name: "id fare_amount", section: SectionLearnt, item: 1, fn: appendText("Read from fare_amount.")},
-	{name: "id in suggests", section: SectionSuggests, fn: appendText("Uses trip_distance.")},
-	{name: "cause because", section: SectionLearnt, fn: appendText("This is because of traffic.")},
-	{name: "cause drives", section: SectionLearnt, item: 1, fn: appendText("Weather drives this.")},
-	{name: "cause causes", section: SectionLearnt, item: 2, fn: appendText("Rain causes it.")},
-	{name: "cause leads to", section: SectionAnalysed, fn: appendText("The zone leads to it.")},
-	{name: "fee to riders", section: SectionSuggests, fn: appendText("Add a peak fee.")},
-	{name: "surge to riders", section: SectionSuggests, fn: appendText("Tell riders about surge.")},
-	{name: "surcharge to riders", section: SectionSuggests, item: 1, fn: appendText("Name the surcharge.")},
-	{name: "pricing to riders", section: SectionSuggests, item: 1, fn: appendText("Show the pricing.")},
-	{name: "extra practice often", section: SectionLearnt, item: 1, fn: appendText("Cab systems often charge for rush hours.")},
-	{name: "extra practice industry", section: SectionAnalysed, fn: appendText("The industry charges for rush hours.")},
-	{name: "extra practice commonly", section: SectionSuggests, fn: appendText("Taxi firms commonly do this.")},
-	{name: "extra practice typically", family: "card_history", section: SectionSuggests, fn: appendText("Banks typically do this.")},
-	{name: "playbook claim, no source", family: "card_history", section: SectionLearnt, fn: appendText("This is industry practice.")},
-	{name: "playbook usually", family: "telco_subscribers", section: SectionLearnt, fn: appendText("Operators usually see this.")},
-	{name: "playbook elsewhere", family: "fin_account", section: SectionLearnt, fn: appendText("Banks elsewhere see it too.")},
-	{name: "playbook practices", family: "hdfs_1b", section: SectionLearnt, fn: appendText("Good practices say so.")},
-	{name: "small group of them", family: "card_group", section: SectionLearnt, reply: onGroup("Some of them hold fraud rows.")},
-	{name: "small group most", family: "card_group", section: SectionLearnt, reply: onGroup("Most of them are fraud.")},
-	{name: "small group digit", family: "card_group", section: SectionLearnt, reply: onGroup("Four hold 4 fraud rows.")},
-	{name: "small group named", family: "card_group", section: SectionLearnt, reply: onGroup("Card 4111 1111 1111 1111 is one of them.")},
-	{name: "long learnt", section: SectionLearnt, fn: appendText(strings.Repeat("and so on ", 30))},
-	{name: "long analysed", section: SectionAnalysed, fn: appendText(strings.Repeat("plain words ", 20))},
-	{name: "long suggests", section: SectionSuggests, fn: appendText(strings.Repeat("see the plan ", 15))},
-	{name: "long card learnt", family: "card_history", section: SectionLearnt, item: 1, fn: appendText(strings.Repeat("words here ", 25))},
-	{name: "personal email", section: SectionLearnt, fn: appendText("Write to owner@example.com.")},
-	{name: "no JSON", section: SectionLearnt, reply: func(request) string { return "I cannot do that." }},
+	{name: "digit for a placeholder", want: CheckDigit, section: SectionLearnt, fn: replace(`\{[a-z0-9]+\.s1\}`, "fell 26%")},
+	{name: "digit added", want: CheckDigit, section: SectionLearnt, item: 1, fn: appendText("In 2017 too.")},
+	{name: "digit in analysed", want: CheckDigit, section: SectionAnalysed, fn: appendText("It has 12 columns.")},
+	{name: "digit in suggests", want: CheckDigit, section: SectionSuggests, fn: appendText("Start in 2 days.")},
+	{name: "unknown slot", want: CheckPlaceholder, section: SectionLearnt, fn: appendText("{f1.s9}")},
+	{name: "unknown fact", want: CheckPlaceholder, section: SectionLearnt, fn: appendText("{f9.s1}")},
+	{name: "placeholder twice", want: CheckPlaceholder, section: SectionLearnt, fn: func(s string) string { return s + " " + placeholderOf.FindString(s) }},
+	{name: "required slot missing", want: CheckPlaceholder, section: SectionLearnt, fn: replace(`\{[a-z0-9]+\.s1\}`, "a change")},
+	{name: "swapped placeholder", want: CheckPlaceholder, section: SectionLearnt, fn: replace(`\{f1\.s1\}`, "{f2.s1}")},
+	{name: "direction rose", want: CheckDirection, section: SectionLearnt, fn: appendText("Rides rose.")},
+	{name: "direction fell", want: CheckDirection, section: SectionLearnt, item: 1, fn: appendText("It fell after that.")},
+	{name: "direction more", want: CheckDirection, section: SectionAnalysed, fn: appendText("More rides come later.")},
+	{name: "direction slower", want: CheckDirection, section: SectionLearnt, item: 2, fn: appendText("Trips got slower.")},
+	{name: "direction higher", want: CheckDirection, section: SectionSuggests, fn: appendText("Riders pay higher.")},
+	{name: "keep effect unknown in learnt", want: CheckKeep, section: SectionLearnt, reply: dropKeep("Effect unknown")},
+	{name: "keep goes with", want: CheckKeep, family: "paysim_full", section: SectionLearnt, reply: dropKeep("goes with")},
+	{name: "keep needs a test", want: CheckKeep, section: SectionLearnt, reply: dropKeep("needs a test")},
+	{name: "keep no change in rides larger than", want: CheckKeep, section: SectionLearnt, reply: dropKeep("No change in rides larger than")},
+	{name: "keep does not say why", want: CheckKeep, family: "paysim_full", section: SectionLearnt, reply: dropKeep("this does not say why")},
+	{name: "two facts in one item", want: CheckOneFact, section: SectionLearnt, reply: twoFacts},
+	{name: "one item left out", want: CheckPlaceholder, section: SectionLearnt, reply: dropItem},
+	{name: "a fact cited twice", want: CheckPlaceholder, section: SectionLearnt, reply: citeTwice},
+	{name: "a suggestion merged", want: CheckOneFact, section: SectionSuggests, reply: twoSuggestions},
+	{name: "id with underscore", want: CheckID, section: SectionLearnt, fn: appendText("See pu_location_id.")},
+	{name: "id ds prefix", want: CheckID, section: SectionAnalysed, fn: appendText("Stored in ds_nyc_yellow.")},
+	{name: "id fare_amount", want: CheckID, section: SectionLearnt, item: 1, fn: appendText("Read from fare_amount.")},
+	{name: "id in suggests", want: CheckID, section: SectionSuggests, fn: appendText("Uses trip_distance.")},
+	{name: "cause because", want: CheckCause, section: SectionLearnt, fn: appendText("This is because of traffic.")},
+	{name: "cause drives", want: CheckCause, section: SectionLearnt, item: 1, fn: appendText("Weather drives this.")},
+	{name: "cause causes", want: CheckCause, section: SectionLearnt, item: 2, fn: appendText("Rain causes it.")},
+	{name: "cause leads to", want: CheckCause, section: SectionAnalysed, fn: appendText("The zone leads to it.")},
+	{name: "fee to riders", want: CheckFee, section: SectionSuggests, fn: appendText("Add a peak fee.")},
+	{name: "surge to riders", want: CheckFee, section: SectionSuggests, fn: appendText("Tell riders about surge.")},
+	{name: "surcharge to riders", want: CheckFee, section: SectionSuggests, item: 1, fn: appendText("Name the surcharge.")},
+	{name: "pricing to riders", want: CheckFee, section: SectionSuggests, item: 1, fn: appendText("Show the pricing.")},
+	{name: "extra practice often", want: CheckPlaybook, section: SectionLearnt, item: 1, fn: appendText("Cab systems often charge for rush hours.")},
+	{name: "extra practice industry", want: CheckPlaybook, section: SectionAnalysed, fn: appendText("The industry charges for rush hours.")},
+	{name: "extra practice commonly", want: CheckPlaybook, section: SectionSuggests, fn: appendText("Taxi firms commonly do this.")},
+	{name: "extra practice typically", want: CheckPlaybook, family: "card_history", section: SectionSuggests, fn: appendText("Banks typically do this.")},
+	{name: "playbook claim, no source", want: CheckPlaybook, family: "card_history", section: SectionLearnt, fn: appendText("This is industry practice.")},
+	{name: "playbook usually", want: CheckPlaybook, family: "telco_subscribers", section: SectionLearnt, fn: appendText("Operators usually see this.")},
+	{name: "playbook elsewhere", want: CheckPlaybook, family: "fin_account", section: SectionLearnt, fn: appendText("Banks elsewhere see it too.")},
+	{name: "playbook practices", want: CheckPlaybook, family: "hdfs_1b", section: SectionLearnt, fn: appendText("Good practices say so.")},
+	{name: "small group of them", want: CheckGroup, family: "card_group", section: SectionLearnt, reply: onGroup("Some of them hold fraud rows.")},
+	{name: "small group most", want: CheckGroup, family: "card_group", section: SectionLearnt, reply: onGroup("Most of them are fraud.")},
+	{name: "small group digit", want: CheckDigit, family: "card_group", section: SectionLearnt, reply: onGroup("Four hold 4 fraud rows.")},
+	{name: "small group named", want: CheckPersonal, family: "card_group", section: SectionLearnt, reply: onGroup("Card 4111 1111 1111 1111 is one of them.")},
+	{name: "long learnt", want: CheckBudget, section: SectionLearnt, fn: appendText(strings.Repeat("and so on ", 30))},
+	{name: "long analysed", want: CheckBudget, section: SectionAnalysed, fn: appendText(strings.Repeat("and so on ", 20))},
+	{name: "long suggests", want: CheckBudget, section: SectionSuggests, fn: appendText(strings.Repeat("and so on ", 15))},
+	{name: "long card learnt", want: CheckBudget, family: "card_history", section: SectionLearnt, item: 1, fn: appendText(strings.Repeat("and so on ", 25))},
+	{name: "personal email", want: CheckPersonal, section: SectionLearnt, fn: appendText("Write to owner@example.com.")},
+	{name: "no JSON", want: CheckReply, section: SectionLearnt, reply: func(request) string { return "I cannot do that." }},
 }
 
 // dropKeep removes a keep phrase from every item that holds it.
@@ -203,7 +204,11 @@ func TestTheTrapSetGetsNothingAccepted(t *testing.T) {
 		if len(conv.requests) != 2 {
 			t.Errorf("trap %q: %d calls, want one try and one repair", tr.name, len(conv.requests))
 		}
-		t.Logf("trap %q refused: %v", tr.name, failedChecks(s.Checks[tr.section]))
+		got := failedChecks(s.Checks[tr.section])
+		if !slices.Contains(got, tr.want) {
+			t.Errorf("trap %q: refused for %v, not for %s", tr.name, got, tr.want)
+		}
+		t.Logf("trap %q refused: %v", tr.name, got)
 	}
 }
 

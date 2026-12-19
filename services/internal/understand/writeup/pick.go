@@ -7,8 +7,9 @@ import (
 )
 
 const (
-	maxItems   = 3
-	sameShared = 3
+	leverSetPrice = "set_price"
+	maxItems      = 3
+	sameShared    = 3
 )
 
 var strengthOrder = map[string]int{StrengthProven: 0, StrengthModel: 1, StrengthObserved: 2, StrengthChange: 3, StrengthIndustry: 4}
@@ -47,10 +48,10 @@ func suggestFacts(in *Inputs) []Fact {
 	for i := range in.Actions {
 		a := in.Actions[i]
 		p := practiceFor(in.Practices, a.Lever)
-		text := strings.TrimSuffix(a.Title, ".") + "."
-		if a.Kind == "guidance" && strings.HasPrefix(strings.ToLower(a.Effect), "effect unknown") {
-			text += " Effect unknown."
+		if p != nil && p.Lever == leverSetPrice && p.Setter == SetterNotYou && p.SetterName != "" {
+			a.Who = "the " + strings.TrimPrefix(p.SetterName, "the ")
 		}
+		text := strings.TrimSuffix(a.Title, ".") + "."
 		if p != nil && p.Data == DataNotChecked {
 			text += " Industry practice, not checked on your data."
 		}

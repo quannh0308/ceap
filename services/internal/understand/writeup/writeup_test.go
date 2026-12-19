@@ -171,7 +171,7 @@ func TestOneRepairThenTheTemplate(t *testing.T) {
 	w, blobs := writerFor(t, "nyc_yellow", conv)
 	composeRead(t, w, "nyc_yellow")
 	s := stored(t, blobs, "nyc_yellow")
-	if len(conv.requests) != 2 || conv.requests[1].Repair == nil || !slices.Contains(conv.requests[1].Repair.Failed[SectionLearnt], CheckDigit) || len(s.Template) != 0 {
+	if len(conv.requests) != 2 || conv.requests[1].Repair == nil || !slices.Contains(conv.requests[1].Repair.Failed[SectionLearnt], checkHelp[CheckDigit]) || len(s.Template) != 0 {
 		t.Fatalf("calls %d, template %v", len(conv.requests), s.Template)
 	}
 	conv = &fakeConverser{replies: []func(request) string{digit, digit}}
@@ -214,6 +214,18 @@ func TestThePracticeShowsItsStateAndSource(t *testing.T) {
 	}
 	if Chip(b.Learnt[i].Practice) != "Already in force · Not yours to set" {
 		t.Fatalf("chip %q", Chip(b.Learnt[i].Practice))
+	}
+}
+
+func TestAPriceSuggestionNamesThePriceSetterWithItsChipAndSource(t *testing.T) {
+	in, _, _, _ := loadFixture(t, "nyc_yellow")
+	facts := suggestFacts(&in)
+	j := slices.IndexFunc(facts, func(f Fact) bool { return f.Action.ID == "set_price" })
+	if j < 0 || facts[j].Practice == nil || facts[j].Source == nil || facts[j].Action.Who != "the NYC Taxi and Limousine Commission" || riderFacing(facts[j].Action) {
+		t.Fatalf("set_price: %+v", facts[j])
+	}
+	if !ownersAction(facts[0].Action) || !ownersAction(facts[1].Action) || ownersAction(facts[j].Action) {
+		t.Fatalf("the owner's own actions rank first: %+v", facts)
 	}
 }
 

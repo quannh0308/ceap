@@ -25,6 +25,7 @@ const (
 	CheckGroup       = "small_group"
 	CheckBudget      = "budget"
 	CheckPersonal    = "personal"
+	CheckNewWord     = "new_word"
 )
 
 var (
@@ -37,9 +38,10 @@ var (
 
 // Rendered is one item after its placeholders are filled, with the checks it failed.
 type Rendered struct {
-	Facts  []string `json:"facts"`
-	Text   string   `json:"text"`
-	Failed []string `json:"failed,omitempty"`
+	Facts    []string `json:"facts"`
+	Text     string   `json:"text"`
+	Failed   []string `json:"failed,omitempty"`
+	NewWords []string `json:"newWords,omitempty"`
 }
 
 // render fills the placeholders of one reply item with the cited facts' slot phrases and checks the text. The digit,
@@ -57,6 +59,9 @@ func render(text string, facts map[string]*Fact, feePolicy bool) Rendered {
 	}
 	if playbookWord.MatchString(words) && !slices.ContainsFunc(factsOf(cited, facts), func(f *Fact) bool { return f.Source != nil }) {
 		failed = append(failed, CheckPlaybook)
+	}
+	if r.NewWords = newWords(words, factsOf(cited, facts)); len(r.NewWords) > 0 {
+		failed = append(failed, CheckNewWord)
 	}
 	if len(cited) != 1 {
 		failed = append(failed, CheckOneFact)
@@ -157,7 +162,7 @@ func factChecks(low string, f *Fact, feePolicy bool) []string {
 }
 
 func riderFacing(a *Action) bool {
-	return a.Riders || (a.Kind == "guidance" || a.Kind == "ask") && a.Lever != "set_price"
+	return a.Riders || (a.Kind == "guidance" || a.Kind == "ask") && a.Lever != leverSetPrice
 }
 
 // withoutKept is a text without its keep-words and the quotes of its sources, so that "effect unknown" or a quoted
