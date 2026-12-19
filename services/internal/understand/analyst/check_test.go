@@ -57,6 +57,16 @@ func TestAPlanWithNoLimitGetsTheLargestOne(t *testing.T) {
 	}
 }
 
+func TestABriefOnlyPlanIsReadFromTheCutOn(t *testing.T) {
+	r := newRunner()
+	k := checker(taxiScope(), r)
+	r.series(t, k.Scope, yearPlan(taxiCube, "month", askceap.Filter{Column: "month", Op: ">=", Value: "2015-07"}),
+		[]string{"2015", "1000", "1000"}, []string{"2016", "880", "880"})
+	if got := checkOne(t, k, planIdea("Rides fell.", ExpectDown, yearPlan(taxiCube, "month"))); got.Verdict != VerdictHeld {
+		t.Fatalf("a brief-only plan should be judged on the months after the cut, got %+v", got)
+	}
+}
+
 func TestVerdictsFromDirectionEffectAndRows(t *testing.T) {
 	cases := []struct {
 		name, expect, verdict string
@@ -85,7 +95,6 @@ func TestVerdictsFromDirectionEffectAndRows(t *testing.T) {
 
 func TestPlansTheCheckerCannotRun(t *testing.T) {
 	cases := map[string]askceap.Plan{
-		"brief only":  yearPlan(taxiCube, "month"),
 		"before cut":  yearPlan(taxiCube, "day", from("day", "2014-01-01")),
 		"refused":     yearPlan("ds_other__cube", "month"),
 		"no time":     {Table: taxiCube, Grain: "place_day", Measures: []askceap.Measure{{Name: "rides", Measure: "rows"}}, Groups: []string{"place"}, Limit: 10},

@@ -21,7 +21,7 @@ func (k *Checker) runPlan(ctx context.Context, c *Check) (Outcome, error) {
 	if plan.Limit == 0 {
 		plan.Limit = askceap.MaxLimit
 	}
-	checked, err := askceap.Check(k.Scope, plan)
+	checked, err := k.checkUnseen(plan)
 	var refusal *askceap.Refusal
 	var clarify *askceap.Clarify
 	if errors.As(err, &refusal) || errors.As(err, &clarify) {
@@ -52,6 +52,24 @@ func (k *Checker) runPlan(ctx context.Context, c *Check) (Outcome, error) {
 	v := all.Change()
 	o.Against = &v
 	return o, nil
+}
+
+// checkUnseen checks the plan; a plan that reads only what the brief held is read from the cut on instead, on the
+// month key when its grain has one, else on the day key; the cut is the first day of a month.
+func (k *Checker) checkUnseen(plan askceap.Plan) (askceap.Checked, error) {
+	if k.Cut == "" || k.novelScope(&plan) {
+		return askceap.Check(k.Scope, plan)
+	}
+	var err error
+	for _, f := range []askceap.Filter{{Column: "month", Op: ">=", Value: k.Cut[:min(7, len(k.Cut))]}, {Column: "day", Op: ">=", Value: k.Cut}} {
+		unseen := plan
+		unseen.Filters = append(slices.Clone(plan.Filters), f)
+		var checked askceap.Checked
+		if checked, err = askceap.Check(k.Scope, unseen); err == nil {
+			return checked, nil
+		}
+	}
+	return askceap.Check(k.Scope, plan)
 }
 
 func isTime(group string) bool {

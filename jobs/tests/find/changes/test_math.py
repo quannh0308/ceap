@@ -5,7 +5,13 @@ from hypothesis import strategies as hs
 from numpy.typing import NDArray
 
 from ceap_jobs.find.changes.find import run_judge, segments
-from ceap_jobs.find.changes.points import change_points, find_points, map_back
+from ceap_jobs.find.changes.points import (
+    MAX_LEAVE_OUT,
+    change_points,
+    find_points,
+    leave_out_positions,
+    map_back,
+)
 from ceap_jobs.find.changes.split import (
     COUNT_TOLERANCE,
     RATE_TOLERANCE,
@@ -117,6 +123,13 @@ def test_a_rate_value_with_no_rows_on_one_side_is_all_mix() -> None:
     assert split is not None
     assert {p.value: p.part for p in split.rate} == {"a": 0.0, "b": 0.0}
     assert holds(split.mix + split.rate, split.after - split.before, 1e-12)
+
+
+def test_a_long_series_leaves_out_a_bounded_spread_and_each_period_near_a_point() -> None:
+    got = leave_out_positions(530, [300])
+    assert len(got) <= MAX_LEAVE_OUT + 4
+    assert {298, 299, 300, 301} <= set(got)
+    assert leave_out_positions(50, [10]) == list(range(50))
 
 
 def test_a_rate_with_no_denominator_has_no_split() -> None:
