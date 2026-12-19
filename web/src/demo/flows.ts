@@ -69,10 +69,28 @@ export function buildDemoFindings(id: string): components['schemas']['ModelFindi
   };
 }
 
+/** buildDemoModelPage is one demo finder page: the group finder passed, every other finder has not run. */
+export function buildDemoModelPage(id: string, finder: components['schemas']['FinderName']): components['schemas']['ModelPage'] {
+  const title = { forecast: 'Forecast', segments: 'Groups', anomalies: 'Unusual days', changes: 'What changed', ideas: 'Ideas tested' }[finder];
+  if (id !== 'olist_orders' || finder !== 'segments') {
+    return { id, finder, title, version: 1, found: [], runs: [], older: [], hidden: finder === 'forecast' ? 'No forecast: the orders end in Oct 2018.' : 'Not run yet on version 1. The models run on their own after each load.' };
+  }
+  return {
+    id, finder, title, version: 1, older: [],
+    judge: { name: 'ari', value: 0.91, bar: 0.8, passed: true },
+    check: 'The check: group stability (the same groups when the data is split) is 0.91; the bar is 0.80. It passed, so the result shows on the Summary.',
+    found: [{ text: 'One-time buyers: 61,200 customers.' }, { text: 'Gift buyers: 21,400 customers.' }, { text: 'Repeat buyers: 13,500 customers.' }],
+    runs: [{ finder, version: 1, runId: 'demo-1', state: 'succeeded', endedAt: '2026-12-19T04:10:00Z', judge: { name: 'ari', value: 0.91, bar: 0.8, passed: true } }],
+  };
+}
+
 export function buildFlowHandlers(base: string, rowsOf: (id: string) => number | undefined): HttpHandler[] {
   return [
     http.get(`${base}/families/:id/flows`, ({ params }) => HttpResponse.json(buildDemoFlows(String(params.id)))),
     http.get(`${base}/families/:id/findings`, ({ params }) => HttpResponse.json(buildDemoFindings(String(params.id)))),
+    http.get(`${base}/families/:id/models/:finder`, ({ params }) =>
+      HttpResponse.json(buildDemoModelPage(String(params.id), String(params.finder) as components['schemas']['FinderName']))),
+    http.get(`${base}/families/:id/hypotheses`, ({ params }) => HttpResponse.json({ id: String(params.id), items: [], novelHeld: 0 })),
     http.get(`${base}/families/:id/understood`, ({ params }) => HttpResponse.json(buildDemoUnderstood(String(params.id), rowsOf(String(params.id)) ?? 0))),
   ];
 }

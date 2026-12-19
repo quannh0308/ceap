@@ -41,3 +41,17 @@ test('the data home picks sections from a list on a phone and never scrolls side
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth), section).toBeLessThanOrEqual(0);
   }
 });
+
+test('the Evidence link of a model finding opens its model page, which says what it found and how CEAP checked it', async ({ page }) => {
+  for (const width of [1280, 390]) {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/data/olist_orders');
+    await page.getByRole('region', { name: 'What the models found' }).getByRole('link', { name: 'Evidence' }).click();
+    await expect(page.getByRole('heading', { level: 1, name: 'Groups' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'What it found' })).toContainText('One-time buyers: 61,200 customers.');
+    await expect(page.getByRole('region', { name: 'How CEAP knows' })).toContainText('the bar is 0.80');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole('navigation', { name: 'Models' }).getByRole('link', { name: 'Forecast' }).click();
+    await expect(page.getByRole('region', { name: 'What it found' })).toContainText('No forecast: the orders end in Oct 2018.');
+  }
+});
