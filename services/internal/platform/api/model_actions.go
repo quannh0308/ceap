@@ -85,6 +85,9 @@ func (s *Server) leadWithModel(ctx context.Context, family string, version int, 
 // acceptCheck says whether a person can accept a plan: a peak push needs the guidance program's power check to pass,
 // and a warning needs at least one card at the code.
 func acceptCheck(a cube.BusinessAction, g *cube.Guidance) (can bool, reason string) {
+	if a.PriceTest != nil {
+		return priceTestCheck(*a.PriceTest, g)
+	}
 	switch {
 	case a.Peak != nil && g == nil:
 		return false, "the matched zone pairs are not built, so the push has no held-out zones"
@@ -101,7 +104,7 @@ func acceptCheck(a cube.BusinessAction, g *cube.Guidance) (can bool, reason stri
 // addAccept says on each model-driven action whether a person can accept it, and who did.
 func (s *Server) addAccept(ctx context.Context, family string, g *cube.Guidance, actions []cube.BusinessAction, out []gen.BusinessAction) error {
 	for i := range out {
-		if i >= len(actions) || (actions[i].Peak == nil && actions[i].Warning == nil) {
+		if i >= len(actions) || (actions[i].Peak == nil && actions[i].Warning == nil && actions[i].PriceTest == nil) {
 			continue
 		}
 		can, why := acceptCheck(actions[i], g)
@@ -161,7 +164,7 @@ func (s *Server) AcceptModelAction(ctx context.Context, req gen.AcceptModelActio
 	}
 	routeSet := s.routeSet(ctx, created.ID)
 	return gen.AcceptModelAction200JSONResponse{PlanId: action.ID, Kind: kind, Program: created.ID, ProgramVersion: created.Version,
-		Sent: false, RouteSet: &routeSet, Text: acceptText(created.ID, routeSet), AcceptedBy: optionalText(cmpOr(readPersonEmail(ctx), person)), AcceptedAt: &now}, nil
+		Sent: false, RouteSet: &routeSet, Text: acceptWords(created, routeSet), AcceptedBy: optionalText(cmpOr(readPersonEmail(ctx), person)), AcceptedAt: &now}, nil
 }
 
 // findPlan finds a plan of the shown version that a person can accept, or the answer that refuses it.
@@ -181,10 +184,16 @@ func (s *Server) findPlan(ctx context.Context, f home.Family, planID string) (p 
 		}
 	}
 	if action == nil {
+		action = priceTestAction(qs, f, p, planID)
+	}
+	if action == nil {
 		return p, nil, gen.AcceptModelAction404JSONResponse{NotFoundJSONResponse: gen.NotFoundJSONResponse{Code: "not_found", Message: errNoPlan.Error()}}, nil
 	}
 	if can, why := acceptCheck(*action, qs.Guidance); !can {
 		return p, nil, conflict("not_acceptable", why), nil
+	}
+	if why, err := s.feeGate(ctx, f.ID, *action); err != nil || why != "" {
+		return p, nil, conflict("not_acceptable", why), err
 	}
 	return p, action, nil, nil
 }
@@ -271,6 +280,14 @@ func (s *Server) planBundle(ctx context.Context, f home.Family, p cube.Plan, a c
 		b, err := program.PeakPushBundle(peakPlan(p, pp))
 		return b, pp.Kind, err
 	}
+	if a.PriceTest != nil {
+		fee, err := s.peakFee(ctx, f.ID)
+		if err != nil {
+			return program.Bundle{}, "", err
+		}
+		b, err := program.PriceTestBundle(priceTestPlan(p, a, s.deps.Actor(ctx), fee != nil))
+		return b, cube.KindPriceTest, err
+	}
 	w := a.Warning
 	pick, err := s.PickFinders(ctx, CubePlanEvent{ID: p.Dataset, Version: p.Version})
 	if err != nil {
@@ -294,4 +311,73 @@ func peakPlan(p cube.Plan, pp *cube.PeakPush) program.PeakPushPlan {
 		out.Slots = append(out.Slots, program.PushSlot{Zone: slot.Zone, Held: slot.Held, At: slot.At.UTC().Format(time.RFC3339), SendAt: slot.SendAt.UTC().Format(time.RFC3339), Text: text})
 	}
 	return out
+}
+
+// priceTestCheck holds a price test to its gates before a person can accept it: matched pairs with a passed power check,
+// past evidence with strength labels and the hours to test.
+func priceTestCheck(c cube.PriceTestCard, g *cube.Guidance) (can bool, reason string) {
+	switch {
+	case g == nil || len(g.Pairs) == 0:
+		return false, "the matched zone pairs are not built, so the price test has no held-out zones"
+	case g.Refused != "":
+		return false, g.Refused
+	case !g.Power.Passed:
+		return false, "the power check did not pass: " + g.Power.Text
+	case len(c.Evidence) == 0:
+		return false, "the price test has no past evidence with a strength label"
+	case len(c.Hours) == 0:
+		return false, "the hours of the price test are not known"
+	}
+	return true, ""
+}
+
+// priceTestAction is the family's price test action with this id, with the matched pairs it tests on; none is nil.
+func priceTestAction(qs cube.Questions, f home.Family, p cube.Plan, planID string) *cube.BusinessAction {
+	list := cube.BusinessActions(qs, cube.CheckAsk(f.Table(p.Dataset), p.Shape))
+	for i := range list {
+		if a := &list[i]; a.PriceTest != nil && a.ID == planID {
+			a.Guidance = qs.Guidance
+			return a
+		}
+	}
+	return nil
+}
+
+// feeGate refuses a price test in route mode while the owner has set no fee policy; a letter needs none.
+func (s *Server) feeGate(ctx context.Context, family string, a cube.BusinessAction) (string, error) {
+	if a.PriceTest == nil || a.PriceTest.Mode != program.PriceTestRoute {
+		return "", nil
+	}
+	fee, err := s.peakFee(ctx, family)
+	if err != nil || fee != nil {
+		return "", err
+	}
+	return program.NoFeePolicy, nil
+}
+
+// priceTestPlan is the program input of an accepted price test: its card, the matched pairs and power check it tests
+// on, and the person who accepted it.
+func priceTestPlan(p cube.Plan, a cube.BusinessAction, by string, fee bool) program.PriceTestPlan {
+	c, g := a.PriceTest, a.Guidance
+	out := program.PriceTestPlan{Dataset: p.Dataset, Place: p.Place, PlanID: a.ID, Mode: c.Mode, Practice: cmpOr(c.Practice, a.Lever), PracticeLever: a.Lever,
+		Setter: c.Setter, Change: c.Change, Hours: c.Hours, Evidence: c.Evidence, AcceptedBy: by, FeePolicy: fee}
+	if g == nil {
+		return out
+	}
+	out.Power = program.PowerCheck{Passed: g.Power.Passed, MDEPct: g.Power.MDEPct, Weeks: g.Power.Duration, Text: g.Power.Text}
+	for _, pair := range g.Pairs {
+		out.Treated, out.Held = append(out.Treated, pair.Treated), append(out.Held, pair.Held)
+	}
+	return out
+}
+
+// acceptWords says what the Accept did; a price test letter also carries the letter, which the owner sends.
+func acceptWords(created program.Version, routeSet bool) string {
+	b, problems := program.ParseBundle([]byte(created.SpecYAML), []byte(created.GapsSQL))
+	if len(problems) == 0 && len(b.Spec.Actions) == 1 && b.Spec.Actions[0].Kind == program.KindPriceTest && b.Spec.Actions[0].Mode == program.PriceTestLetter {
+		if letter, err := program.RenderLetter(b.Spec.Actions[0]); err == nil {
+			return "Accepted. It is now program " + created.ID + ". CEAP sends nothing and runs nothing: send this letter yourself.\n\n" + letter
+		}
+	}
+	return acceptText(created.ID, routeSet)
 }

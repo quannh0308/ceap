@@ -141,7 +141,10 @@ func budgetKeys(p *Pending) []BudgetKey {
 		return []BudgetKey{holdKey(p.Spec)}
 	case KindFix:
 		return RerunKeys(p.Spec)
-	case KindRoute, KindHandOff, KindGuidance:
+	case KindRoute, KindHandOff, KindGuidance, program.KindPriceTest:
+		return nil
+	}
+	if placeAsk(p) {
 		return nil
 	}
 	keys := append([]BudgetKey{}, p.Shares...)
@@ -201,11 +204,24 @@ func markDropped(out []Decision, sent []Pending, actionID string) {
 	}
 }
 
+// noPersonKind is whether an action reaches no single person: a hold, a fix, a route, a hand-off, guidance, a price
+// test, or an ask by place and hour.
+func noPersonKind(p *Pending) bool {
+	switch p.Action.Kind {
+	case KindHold, KindFix, KindRoute, KindHandOff, KindGuidance, program.KindPriceTest:
+		return true
+	}
+	return placeAsk(p)
+}
+
+// placeAsk is whether a pending ask belongs to a program whose ask is by place and hour.
+func placeAsk(p *Pending) bool { return p.Action.Kind == "ask" && program.HasPlaceAsk(p.Spec) }
+
 func admitAsk(ctx context.Context, s BudgetStore, day string, a Pending, sent []Pending) (Decision, *Pending, error) {
-	if a.Action.PersonKey == "" && a.Action.Kind != KindHold && a.Action.Kind != KindFix && a.Action.Kind != KindRoute && a.Action.Kind != KindHandOff && a.Action.Kind != KindGuidance {
+	if a.Action.PersonKey == "" && !noPersonKind(&a) {
 		return Decision{}, nil, fmt.Errorf("arbitrate action %s: %w", a.Action.ActionID, errNoPersonKey)
 	}
-	if a.Quiet && personChannels[a.Action.Channel] {
+	if a.Quiet && personChannels[a.Action.Channel] && !placeAsk(&a) {
 		d, err := deferAction(ctx, s, a.Action, org.ReasonQuiet)
 		return d, nil, err
 	}

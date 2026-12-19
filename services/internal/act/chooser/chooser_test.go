@@ -210,6 +210,8 @@ func TestConnectedEnablesKinds(t *testing.T) {
 		{program.Action{Kind: "route"}, true, ""},
 		{program.Action{Kind: "enrich", Method: "app:rag-enrich/grounded"}, true, ""},
 		{program.Action{Kind: "ticket"}, false, NoteNoExecutor},
+		{program.Action{Kind: "ask", Mode: program.AskModePlaceHour, Channel: "sms"}, true, ""},
+		{program.Action{Kind: "price_test", Mode: program.PriceTestLetter}, true, ""},
 	}
 	for _, c := range cases {
 		ok, reason := allEnabled.CheckEnabled(c.action)
@@ -239,11 +241,16 @@ func TestRouteProposalCarriesTheGapDetail(t *testing.T) {
 	detail := `{"reason":"short","rows":"8","expected_rows":"40"}`
 	g := Gap{GapID: "g", Subject: "2026-01-05", Field: "partition", Detail: detail, Eligible: true}
 	c := Choice{Index: 0, Chosen: Option{Kind: "route", Available: true}}
-	if p := buildProposal(g, c, []map[string]Estimate{nil}); p.Value != detail {
-		t.Fatalf("value %q", p.Value)
+	for _, a := range []program.Action{{Kind: "route"}, {Kind: "ask", Mode: program.AskModePlaceHour}, {Kind: "price_test", Mode: program.PriceTestRoute}} {
+		c.Chosen.Kind = a.Kind
+		if p := buildProposal(g, c, []map[string]Estimate{nil}, []program.Action{a}); p.Value != detail {
+			t.Fatalf("%s value %q", a.Kind, p.Value)
+		}
 	}
-	c.Chosen.Kind = "fix"
-	if p := buildProposal(g, c, []map[string]Estimate{nil}); p.Value != "" {
-		t.Fatalf("fix value %q", p.Value)
+	for _, a := range []program.Action{{Kind: "fix"}, {Kind: "ask", Channel: "email"}} {
+		c.Chosen.Kind = a.Kind
+		if p := buildProposal(g, c, []map[string]Estimate{nil}, []program.Action{a}); p.Value != "" {
+			t.Fatalf("%s value %q", a.Kind, p.Value)
+		}
 	}
 }
