@@ -568,3 +568,15 @@ func notTouching(top []*place, e Enriched) (pairs, all int) {
 	}
 	return pairs, all
 }
+
+// CuratedForHire names the curated answer of yellow pickups against for-hire pickups by year.
+const CuratedForHire = "yellow_vs_fhv"
+
+// ForHireYearsSQL is the for-hire share of all pickups by year in the years both the cube and the loaded for-hire
+// records cover: year, for-hire share, yellow and for-hire pickups.
+func ForHireYearsSQL(p Plan, e Enriched) string {
+	at := joinColumn(e, "time")
+	fh := fmt.Sprintf(`SELECT CAST(year(%s) AS varchar) AS y, count(*) AS n FROM %s WHERE _dataset_version = %d GROUP BY 1`, at, enrichTable(e), e.Version)
+	c := fmt.Sprintf(`SELECT substr(month, 1, 4) AS y, sum("rows") AS yellow FROM %q WHERE %s AND month >= %s GROUP BY 1`, Table(p.Dataset), where(p, "month"), lit(ForHireStart))
+	return fmt.Sprintf(`WITH f AS (%s), c AS (%s) SELECT c.y, CAST(f.n AS double) / (f.n + c.yellow), c.yellow + f.n FROM c JOIN f ON c.y = f.y ORDER BY 1`, fh, c)
+}

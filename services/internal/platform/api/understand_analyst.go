@@ -141,7 +141,8 @@ func (s *Server) RunAnalyst(ctx context.Context, b ModelBrief) (AnalystReply, er
 	if err != nil {
 		return AnalystReply{}, err
 	}
-	in := &analyst.Inputs{Family: b.Family, Dataset: b.Dataset, Version: b.Version, Scope: k.Scope, Shown: s.shownNumbers(ctx, b.Family)}
+	in := &analyst.Inputs{Family: b.Family, Dataset: b.Dataset, Version: b.Version, Scope: k.Scope, Shown: s.shownNumbers(ctx, b.Family),
+		Curated: curatedAnswers{s}.names(ctx, b.Family)}
 	if err := k.Gather(ctx, in); err != nil {
 		slog.InfoContext(ctx, "no analyst brief", "dataset", b.Dataset, "version", b.Version, "error", err)
 		return AnalystReply{Checks: []CheckItem{}, Skip: err.Error()}, nil
@@ -171,7 +172,7 @@ func (s *Server) CheckHypothesis(ctx context.Context, r CheckRequest) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	k.Cut, k.Shown, k.Bands = r.Item.Cut, r.Item.Shown, r.Item.Bands
+	k.Cut, k.Shown, k.Bands, k.Curated = r.Item.Cut, r.Item.Shown, r.Item.Bands, curatedAnswers{s}
 	return k.CheckIdea(ctx, r.Item.ID, r.Item.ModelID, analyst.Idea{Claim: r.Item.Claim, Kind: r.Item.Kind, Checks: r.Item.Checks})
 }
 
