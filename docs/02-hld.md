@@ -1346,6 +1346,33 @@ tree models only.
 - **Proof.** On dev, 130 test asks over six datasets, 3 phrasings by 3 runs (1,170 runs), gave 0 confident wrong answers; 57 of the 918 runs that have a true answer were declined or asked to clarify (6.2%). A free ask took 2.0 s at the median and 3.7 s at p95, and cost about 0.008 USD. The frozen set of 60 asks waits for the owner's
   reviewer. See `.kiro/specs/47-ask-ceap-in-your-own-words/`.
 
+### The written brief (milestone 49, planned)
+
+The Summary opens with CEAP's brief: Analysed, Learnt (3 items), Built,
+Runs on its own, Cost and Suggests (3 actions), at most 220 visible
+words.
+
+- **Composer** (`understand/writeup`): picks facts from the 46a story,
+  the 46b answers, the 48 findings, the models and the practice checks;
+  code writes every number phrase; Bedrock (Haiku 4.5) writes only the
+  linking words with placeholders, and a check refuses digits, ids,
+  cause words and fee words. Stored per family and version.
+- **Live parts**: Built from S3 Tables, the state table, the knowledge
+  index and the flows reader; Runs on its own from the flows reader;
+  Cost from a new cost ledger per family and day (Glue DPU-seconds,
+  Athena bytes, Bedrock tokens, storage), with a monthly Cost Explorer
+  check at stage level.
+- **Domain and playbook**: Bedrock picks a domain from a closed list,
+  code checks its signals; `playbook/<domain>.yaml` holds cited
+  practices whose checks are typed query plans. Each practice shows a
+  state: industry practice, your data agrees, already in force, does
+  not support it, not yours to set.
+- **Actions**: `ask` by place and hour for data with no person key, and
+  `price_test`, which is a letter to the price setter when the owner
+  does not set the price.
+
+See `.kiro/specs/49-the-written-brief/`.
+
 ## 7. Tech stack
 
 | Layer | Choice |

@@ -141,6 +141,12 @@ page. Each page has its own address, so you can share a link to it.
   again**. A question that could mean two things shows up to 3
   readings to pick from. A slow question says it is running and fills
   in by itself. A caller with read rights only gets earlier answers.
+- **CEAP's brief** (milestone 49, planned) will open the Summary: what
+  CEAP analysed, 3 things it learnt, what it built, what runs on its
+  own, what it costs a day and 3 suggested actions, each with a **More**
+  fold that shows "CEAP read this as: ...". A practice from the
+  industry shows its state and source. The menu item **Brief** becomes
+  **Your notes**.
 - **Summary** leads with **What CEAP understood**, drawn by the default
   `drawings` app in the README card style: lanes for your data, what
   CEAP read, what it can predict and what it proposes. Cards only link;

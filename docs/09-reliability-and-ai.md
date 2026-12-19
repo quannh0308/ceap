@@ -213,6 +213,24 @@ against that in five ways:
 
 See `.kiro/specs/47-ask-ceap-in-your-own-words/`.
 
+## 7a. The written brief (milestone 49, planned)
+
+A summary that reads well can still carry a wrong number or a claim
+from the world that the data does not support. Milestone 49 guards
+against both:
+
+- Bedrock writes only linking words with placeholders. Code writes
+  every number and refuses a text with any other digit, an id, a cause
+  word below *proven by test* or a fee word in rider-facing text.
+- Industry practices come from cited files in the repo, reviewed by a
+  person, with a monthly link check. Bedrock cannot add one.
+- Each practice is checked on the data and labelled; "industry
+  practice, not from your data" until a check supports it.
+- Costs come from CEAP's own ledger, labelled estimates, with what is
+  not counted named.
+
+See `.kiro/specs/49-the-written-brief/`.
+
 ## 8. Plan
 
 | # | Effort (days) | Depends on |
@@ -226,6 +244,7 @@ See `.kiro/specs/47-ask-ceap-in-your-own-words/`.
 | 25 | 3-4 | 23 |
 | 34 | 4-5 | 23, 25, 33 |
 | 47 | 27-36 (built 2026-12-19) | 41c, 43b, 44b, 46a, 46b, 45 |
+| 49 | 31-46.5 | 44b, 44c, 45, 46, 47, 48 |
 
 Specs are in `.kiro/specs/19-*` to `.kiro/specs/25-*` and `.kiro/specs/34-*`; milestone 38 is in `.kiro/specs/38-recipe-and-trust`.
 

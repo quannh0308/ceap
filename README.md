@@ -376,6 +376,18 @@ models drive actions such as a peak push through the owner's own app,
 with control zones, waiting for a person's Accept
 ([spec 48](.kiro/specs/48-understanding-with-models/requirements.md)).
 
+**The written brief (milestone 49, planned).** The Summary opens with a
+short text in six parts: what CEAP analysed, what it learnt, what it
+built, what runs on its own, what it costs a day and what it suggests.
+Code picks stored facts and writes every number; Bedrock writes only
+the words between them, and a check refuses any other digit. CEAP names
+the domain, for example "New York city taxi trips", and checks
+practices from a cited playbook against the data. For the taxi data it
+says plainly that the regulator sets the fare, that a rush-hour extra
+is in force in all 72 months, and that the 2012 fare rise came with no
+change in rides larger than 10.2%
+([spec 49](.kiro/specs/49-the-written-brief/requirements.md)).
+
 **Pictures in your pages (milestone 45, built).** The default
 `drawings` app draws two pictures in this card style, from live state.
 The Summary's **What CEAP understood** shows four lanes: your tables,
