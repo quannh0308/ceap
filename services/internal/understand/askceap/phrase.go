@@ -48,12 +48,14 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 
 // measureOf finds the measure a number belongs to: the measure named first in the number's name.
 func (c *Checked) measureOf(name string) (Measure, bool) {
-	for _, m := range c.Plan.Measures {
-		if name == m.Name {
-			return m, true
-		}
+	if m, ok := c.longestMeasure(name); ok {
+		return m, true
 	}
-	name = strings.TrimPrefix(name, "total_")
+	return c.longestMeasure(strings.TrimPrefix(name, "total_"))
+}
+
+// longestMeasure is the measure with the longest name that the number's name starts with.
+func (c *Checked) longestMeasure(name string) (Measure, bool) {
 	best := -1
 	for i, m := range c.Plan.Measures {
 		if (name == m.Name || strings.HasPrefix(name, m.Name+"_")) && (best < 0 || len(m.Name) > len(c.Plan.Measures[best].Name)) {

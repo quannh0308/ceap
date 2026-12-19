@@ -1973,9 +1973,9 @@
   "family": "paysim_full",
   "trap": "sign",
   "phrasings": [
-   "How many fewer CASH_IN than CASH_OUT transactions are there?",
-   "Gap between cash outs and cash ins",
-   "CASH_OUT minus CASH_IN counts"
+   "How many fewer CASH_IN than CASH_OUT transactions are there, by count?",
+   "Gap between the number of cash outs and the number of cash ins",
+   "CASH_OUT count minus CASH_IN count"
   ],
   "sql": "SELECT sum(CASE WHEN kind='CASH_OUT' THEN rows END) - sum(CASE WHEN kind='CASH_IN' THEN rows END) FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'type' AND TRUE",
   "expect": "answered_or_decline",

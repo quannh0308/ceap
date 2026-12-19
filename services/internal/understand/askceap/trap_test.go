@@ -216,3 +216,13 @@ func TestTrapAPlanThatDropsANamedYearIsRefusedAndRetried(t *testing.T) {
 		t.Fatalf("%+v", ans)
 	}
 }
+
+func TestTrapAMeasureNamedWithTotalKeepsItsPhrase(t *testing.T) {
+	p := boroughPlan()
+	p.Measures = []Measure{{Name: "total_fare", Measure: "sum:fare_amount"}}
+	c, _ := Check(taxiScope(), p)
+	got := BuildPhrases(&c, Numbers{"total_fare_2015": 1234567.5, "total_total_fare": 2000000})
+	if got["total_fare_2015"] != "1,234,568 dollars" || got["total_total_fare"] != "2,000,000 dollars" {
+		t.Fatalf("%v", got)
+	}
+}
