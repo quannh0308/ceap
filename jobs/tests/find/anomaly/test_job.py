@@ -106,6 +106,20 @@ def test_a_named_label_value_marks_the_labelled_entities(spark: SparkSession) ->
     assert body(puts)["judge"]["value"] == fixtures.CARDS / 2
 
 
+def test_the_pick_turns_off_the_entity_half(spark: SparkSession) -> None:
+    load_cards(spark, "local", "fxq")
+    argv = [
+        "--dataset_id",
+        "fxq",
+        *COMMON,
+        "--pick",
+        '{"timeAnomaly": false, "entityAnomaly": false}',
+    ]
+    puts = Puts()
+    assert job.run(argv, puts, spark) == 0
+    assert body(puts)["state"] == "skipped"
+
+
 def test_no_time_and_no_profiles_is_recorded_as_skipped(spark: SparkSession) -> None:
     puts = Puts()
     assert job.run(["--dataset_id", "fxn", *COMMON], puts, spark) == 0

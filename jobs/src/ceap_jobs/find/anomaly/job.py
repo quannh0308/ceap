@@ -1,4 +1,5 @@
 import argparse
+import json
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -219,10 +220,19 @@ def choose_judge(days: Found | None, entities: Found) -> Judge:
     return entities.judge or Judge(RECALL, 0.0, RECALL_BAR, False)
 
 
+def halves(argv: list[str]) -> tuple[bool, bool]:
+    parser = argparse.ArgumentParser(prog="ceap-anomalies-pick")
+    parser.add_argument("--pick", default="")
+    raw = parser.parse_known_args(argv)[0].pick
+    pick = json.loads(raw) if raw else {}
+    return bool(pick.get("timeAnomaly", True)), bool(pick.get("entityAnomaly", True))
+
+
 def find(spark: SparkSession, run: Run, argv: list[str], db: StateTable) -> int:
-    series = read_series(spark, run)
+    timed, profiled = halves(argv)
+    series = read_series(spark, run) if timed else None
     days = find_days(series) if series is not None else None
-    entities = find_entities(spark, run, argv)
+    entities = find_entities(spark, run, argv) if profiled else Found([], None)
     rows = (days.rows if days else []) + entities.rows
     if not rows:
         record_run(db, run, None, 0, NOTHING)
