@@ -290,12 +290,11 @@ def architecture_front():
         lane("Long work",
              card("sqs", "Work queue", "SQS, with a dead-letter queue."),
              card("lambda", "worker Lambda", "Long pulls and loads, off the API path.")),
-        lane("Ask in your own words (planned, milestone 47)",
+        lane("Ask in your own words (milestone 47)",
              card("client", "GUI or MCP client", "One free-text ask. MCP tool ask_ceap."),
              card("lambda", "api Lambda", "The caller's team reach. Same service layer."),
              card("s3vectors", "Bedrock knowledge base", "What CEAP understood, on S3 Vectors. No rows."),
-             card("athena", "Athena", "Checked SQL gives every number.", badge="GATE"),
-             planned=True),
+             card("athena", "Athena", "Checked SQL gives every number.", badge="GATE")),
     ], BUILT + [("AI", "An LLM proposes. A person or code decides."),
                 ("PERSON", "A person must do this step."),
                 ("GATE", "The cost check and the leak checks run first."),
@@ -427,28 +426,26 @@ def insight():
         ("PERSON", "A person must do this step.")])
 
 
-def ask_planned():
-    return ("Planned in milestone 47: ask CEAP in your own words", [
+def ask_built():
+    return ("Built in milestone 47: ask CEAP in your own words", [
         lane("Keep what CEAP understood",
-             card("rule", "Dataset ready", "A new version, a confirmed column or a decision."),
-             card("sfn", "Understanding workflow", "ceap-<stage>-understanding"),
-             card("lambda", "Entry builder", "Meanings, keys, stories, findings, answers. Aggregates only.",
+             card("lambda", "Mining ends", "MineQuestions, or a stored question set, starts the refresh."),
+             card("lambda", "Entry builder", "Meanings, keys, stories, findings, answers. Stored records only.",
                   badge="GATE"),
-             card("s3vectors", "Knowledge base", "Bedrock, on S3 Vectors. Each entry tagged by version and team."),
-             planned=True),
+             card("s3vectors", "Knowledge base", "Bedrock, on S3 Vectors. Each entry tagged by version and datasets.")),
         lane("Answer one ask",
              card("client", "GUI or agent", "One free-text ask. MCP tool ask_ceap."),
-             card("lambda", "api Lambda", "The caller's team reach."),
-             card("s3vectors", "Retrieve", "Filtered by team, dataset and version."),
-             card("bedrock", "Query plan", "A template first, else a plan. No SQL text from the model.",
+             card("lambda", "api Lambda", "The caller's reach decides the datasets."),
+             card("s3vectors", "Retrieve", "Filtered on those datasets, then checked again in code."),
+             card("bedrock", "Query plan", "A stored question id or a typed plan. No SQL text from the model.",
                   badge="AI"),
-             card("shield", "SQL check", "No keys or personal columns. At least 20 rows a cell.", badge="GATE"),
-             card("athena", "Athena", "Under the cost check, at most 1 USD an ask.", badge="GATE"),
-             card("chat", "Answer card", "Number, strength label, SQL and data date. Reused when asked before."),
-             planned=True),
+             card("shield", "SQL check", "No keys or personal columns. At least 20 rows a group.", badge="GATE"),
+             card("athena", "Athena", "Under the athena budget kind; base tables through the heavy runner.",
+                  badge="GATE"),
+             card("chat", "Answer card", "How CEAP read it, the numbers code wrote, the strength label and the SQL.")),
     ], BUILT + [("AI", "An LLM proposes. Code checks it."),
                 ("GATE", "Leak checks and the cost check run first."),
-                (None, "120 test asks over six datasets must give 0 confident wrong answers.")])
+                (None, "130 test asks over six datasets, 3 phrasings by 3 runs: 0 confident wrong answers.")])
 
 
 def drawings():
@@ -531,7 +528,7 @@ def appstore():
 
 DIAGRAMS = {
     "flow": flow, "architecture-front": architecture_front, "architecture-data": architecture_data,
-    "models": models, "insight": insight, "ask-47-planned": ask_planned,
+    "models": models, "insight": insight, "ask-47": ask_built,
     "drawings-45": drawings, "api-mcp": api_mcp, "journey": journey, "appstore": appstore,
 }
 
