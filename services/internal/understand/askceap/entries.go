@@ -28,6 +28,7 @@ const (
 	KindProposal      = "proposal"
 	KindOutsideSource = "outside_source"
 	KindModel         = "model"
+	KindPractice      = "practice"
 
 	MaxEntryText = 1500
 	MaxMetaBytes = 1024
@@ -35,9 +36,9 @@ const (
 	topValues    = 5
 )
 
-// Kinds are the 11 entry kinds; there is no decision kind, because the audit trail keeps its own read rule.
+// Kinds are the 12 entry kinds; there is no decision kind, because the audit trail keeps its own read rule.
 var Kinds = []string{KindColumn, KindKey, KindPersonal, KindStory, KindFinding, KindNotCollected, KindQuestion, KindAnswer,
-	KindProposal, KindOutsideSource, KindModel}
+	KindProposal, KindOutsideSource, KindModel, KindPractice}
 
 // Meta is an entry's filterable metadata.
 type Meta struct {

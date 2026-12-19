@@ -162,7 +162,10 @@ func NewServer(cfg config.Config, deps Deps) *Server {
 	if deps.IsAppApprover == nil {
 		deps.IsAppApprover = readApproverClaim
 	}
-	return &Server{cfg: cfg, deps: deps, flows: newFlowsCache()}
+	s := &Server{cfg: cfg, deps: deps, flows: newFlowsCache()}
+	s.wireBuilt()
+	s.wireWriteup()
+	return s
 }
 
 // Guard builds the server and puts the guard in front of it; every caller that acts for a person takes the result.

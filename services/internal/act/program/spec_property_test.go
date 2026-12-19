@@ -38,6 +38,12 @@ func drawAction(t *rapid.T, kind string) Action {
 		a.Mode, a.Arguments = "webhook", map[string]string{"zones": "161,237", "hours": "weekdays 7:00 to 18:59"}
 	case "enrich":
 		a.Method = "app:rag-enrich/grounded"
+	case KindPriceTest:
+		args, err := priceTestArguments(letterTest())
+		if err != nil {
+			t.Fatal(err)
+		}
+		a.Mode, a.Arguments = PriceTestLetter, args
 	case "hand_off":
 		a.To = rapid.SampledFrom(HandOffTargets).Draw(t, "to")
 		a.Format = rapid.SampledFrom(HandOffFormats).Draw(t, "format")

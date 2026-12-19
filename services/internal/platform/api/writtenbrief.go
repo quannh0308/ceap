@@ -5,6 +5,8 @@ import (
 	"log/slog"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/understand/built"
+	"github.com/quannh0308/ceap/services/internal/understand/domain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/writeup"
 )
@@ -15,9 +17,15 @@ type WriteupDeps struct {
 	Briefs   BriefSource
 	Composer writeup.Composer
 	Built    writeup.SnapshotWriter
-	Runs     writeup.SnapshotWriter
-	Domains  writeup.DomainSetter
-	Compose  bool
+	// Snapshots is the built snapshot; the server gives it its family and flows readers and sets Built to it.
+	Snapshots *built.Snapshots
+	Runs      writeup.SnapshotWriter
+	Domains   writeup.DomainSetter
+	Compose   bool
+	// Writer is the composer; the server gives it its readers and sets Briefs, Composer and Domains from it.
+	Writer *writeup.Writer
+	// Domain is the domain step, run before each brief rebuild.
+	Domain *domain.Step
 }
 
 // BriefSource reads the brief of a family's current state in the API's shape; false when none is written yet.
@@ -69,6 +77,9 @@ func (s *Server) refreshWritten(ctx context.Context, f home.Family) {
 	}
 	if err := s.refreshFindings(ctx, f); err != nil {
 		slog.WarnContext(ctx, "reading what the models found failed", "dataset", f.ID, "error", err)
+	}
+	if err := s.runDomainStep(ctx, f); err != nil {
+		slog.WarnContext(ctx, "reading the domain failed", "dataset", f.ID, "error", err)
 	}
 	if err := s.composeBrief(ctx, f.ID); err != nil {
 		slog.WarnContext(ctx, "writing CEAP's brief failed", "dataset", f.ID, "error", err)

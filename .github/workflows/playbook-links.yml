@@ -1,0 +1,26 @@
+name: playbook links
+
+on:
+  schedule:
+    - cron: "0 6 1 * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  refresh:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: jdx/mise-action@v2
+        with:
+          install: true
+      - run: cd services && CEAP_PLAYBOOK_REFRESH=1 go test -count=1 -run 'TestEverySourceAnswersLive' ./internal/playbook/
+      - uses: peter-evans/create-pull-request@v7
+        with:
+          branch: playbook-links
+          title: Playbook sources read again
+          body: The monthly link check read every playbook source again, found each quoted line and stored new copies and read dates.
+          commit-message: playbook sources read again

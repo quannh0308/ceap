@@ -11,7 +11,7 @@ import { STATE_WORDS, needsPerson, useFlows, usePipeline, type StepCard } from '
 const STATE_TONES: Record<string, Tone> = { done: 'success', attention: 'warning', failed: 'error', blocked: 'error', not_run: 'neutral', routed: 'primary' };
 
 const LINK_WORDS: Record<string, string> = {
-  brief: 'Brief', 'details/tables': 'Tables and links', quality: 'Quality', '': 'Summary', brain: 'What CEAP learned', actions: 'Actions', '/models': 'Models',
+  brief: 'Your notes', 'details/tables': 'Tables and links', quality: 'Quality', '': 'Summary', brain: 'What CEAP learned', actions: 'Actions', '/models': 'Models',
 };
 
 function linkWords(link: string): string {

@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/quannh0308/ceap/services/internal/act/program"
 )
 
 const (
@@ -616,8 +618,8 @@ const (
 )
 
 // feeWords are the words a push may hold only when a fee policy covers its zone and hour: CEAP never computes or
-// guesses a fee.
-var feeWords = regexp.MustCompile(`(?i)\b(fees?|price[sd]?|pricing|surcharges?|surge|extra charges?)\b`)
+// guesses a fee. Every rider-facing message of every action uses the same list.
+var feeWords = program.FeeWords
 
 // PeakFee is the owner's peak fee policy: the zones and hours it covers, its amount and the dates it holds.
 type PeakFee struct {

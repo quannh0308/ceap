@@ -147,7 +147,12 @@ func checkAction(r *report, path string, a Action) {
 		checkGuidance(r, path, a)
 	case "hand_off":
 		checkHandOff(r, path, a)
+	case KindPriceTest:
+		r.problems = append(r.problems, CheckPriceTestAction(path, a)...)
 	case "ask":
+		if IsPlaceAsk(a) {
+			r.problems = append(r.problems, CheckPlaceAsk(path, a)...)
+		}
 		if a.Who == "" {
 			r.addProblem(path+".who", "is required for an ask action")
 		}

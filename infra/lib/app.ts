@@ -26,6 +26,7 @@ export const DEFAULT_HEAVY_QUERY_ASSET = path.join(__dirname, '..', '..', 'servi
 export const DEFAULT_UPLOAD_PROOF_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'upload-proof');
 export const DEFAULT_DEV_LOGIN_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'dev-login');
 export const DEFAULT_CATCH_UP_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'catchup');
+export const DEFAULT_COST_CHECK_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'costcheck');
 export const DEFAULT_INSTALLER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'installer');
 
 function loadCode(app: App, key: string, fallback: string): lambda.Code {
@@ -48,6 +49,7 @@ function loadCodes(app: App) {
     catchUpCode: loadCode(app, 'catchUpAsset', DEFAULT_CATCH_UP_ASSET),
     uploadProofCode: loadCode(app, 'uploadProofAsset', DEFAULT_UPLOAD_PROOF_ASSET),
     devLoginCode: loadCode(app, 'devLoginAsset', DEFAULT_DEV_LOGIN_ASSET),
+    costCheckCode: loadCode(app, 'costCheckAsset', DEFAULT_COST_CHECK_ASSET),
   };
 }
 

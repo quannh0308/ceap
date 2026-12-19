@@ -26,9 +26,8 @@ function menu(): HTMLElement {
 test('the summary answers what the data holds, how good it is and what to do', async () => {
   const { container } = renderApp('/data/olist_orders');
   expect(await screen.findByRole('heading', { level: 1, name: 'Olist store' })).toBeInTheDocument();
-  expect(screen.getByText('An online store: 99,441 orders from Sep 2016 to Oct 2018, in 5 linked tables.')).toBeInTheDocument();
-  const headlines = within(screen.getByRole('list', { name: 'Headline numbers' })).getAllByRole('listitem');
-  expect(headlines.map((h) => h.textContent)).toEqual(['99,441orders', '32,951products, 162 with no review', '96,096customers, 2,997 came back', '97%complete']);
+  expect(await screen.findByRole('region', { name: "CEAP's brief" })).toHaveTextContent('CEAP is still reading this data.');
+  expect(screen.queryByRole('list', { name: 'Headline numbers' })).toBeNull();
   const understood = screen.getByRole('region', { name: 'What CEAP understood' });
   expect(await within(understood).findByRole('link', { name: /Orders 2016-2018/ })).toHaveAttribute('href', '/data/olist_orders/details/tables');
   expect(within(understood).getByRole('region', { name: 'What CEAP proposes' })).toHaveTextContent('3 actions');
@@ -38,20 +37,18 @@ test('the summary answers what the data holds, how good it is and what to do', a
   expect(quality).toHaveTextContent('4 issues');
   expect(quality).toHaveTextContent('The 2 largest of 4 issues:');
   expect(within(quality).getByText('No delivery date').closest('li')).toHaveTextContent('No delivery dateFix: Data owner2,965 orders');
-  const suggested = screen.getByRole('region', { name: 'Suggested actions' });
-  expect(within(suggested).getAllByRole('listitem')).toHaveLength(2);
-  expect(within(suggested).getByRole('link', { name: 'See the plan and all actions' })).toHaveAttribute('href', '/data/olist_orders/actions');
+  expect(quality).toHaveTextContent('Ask customers: Review campaign for products with none');
+  expect(screen.queryByRole('region', { name: 'Suggested actions' })).toBeNull();
   await expectNoSeriousIssues(container);
 });
 
 test('starting an action from the summary shows it running and counts it in the menu', async () => {
   renderApp('/data/olist_orders');
-  const suggested = await screen.findByRole('region', { name: 'Suggested actions' });
+  const quality = await screen.findByRole('region', { name: 'Data quality' });
   expect(await within(menu()).findByRole('link', { name: 'Actions 7' })).toBeInTheDocument();
-  await userEvent.click(within(suggested).getByRole('button', { name: 'Start daily campaign' }));
+  await userEvent.click(within(quality).getByRole('button', { name: 'Start daily campaign' }));
   expect(await screen.findByText('Review campaign for products with none: running')).toBeInTheDocument();
-  expect(await within(suggested).findByText('Running')).toBeInTheDocument();
-  expect(within(suggested).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/data/olist_orders/actions');
+  expect(await within(quality).findByText('Running')).toBeInTheDocument();
   expect(await within(menu()).findByRole('link', { name: 'Actions 1 running' })).toBeInTheDocument();
 });
 

@@ -56,8 +56,8 @@ func TestEntriesHoldNoExampleRowPersonalValueOrKeyValue(t *testing.T) {
 			t.Fatalf("no %s entry in %v", k, kinds)
 		}
 	}
-	if slices.Contains(Kinds, "decision") || len(Kinds) != 11 {
-		t.Fatal("the kinds must be the 11 of the spec, with no decision kind")
+	if slices.Contains(Kinds, "decision") || len(Kinds) != 12 || !slices.Contains(Kinds, KindPractice) {
+		t.Fatal("the kinds must be the 12 of the spec with practice, and no decision kind")
 	}
 	_ = refused
 }

@@ -25,7 +25,7 @@ test('a bank family confirms its pack, then the summary answers first and hides 
   expect(within(answers).getByRole('link', { name: 'See them under Actions' })).toHaveAttribute('href', '/data/paysim/actions#can-answer');
   expect(await screen.findByRole('region', { name: 'Role pack' })).toHaveTextContent('CEAP reads this data with the Bank pack');
   expect(within(screen.getByRole('region', { name: 'Role pack' })).getByRole('link', { name: 'See the outcomes the Bank pack adds' })).toHaveAttribute('href', '/data/paysim/brain');
-  expect(within(screen.getByRole('region', { name: 'Suggested actions' })).getByText('Hold risky cash withdrawals: install Fraud check')).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Data quality' })).toHaveTextContent('CEAP can fix this: Hold risky cash withdrawals: install Fraud check');
   await expectNoSeriousIssues(container);
 });
 

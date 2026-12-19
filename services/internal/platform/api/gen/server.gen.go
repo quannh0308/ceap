@@ -2611,9 +2611,12 @@ type BusinessAction struct {
 	Next string `json:"next"`
 
 	// Peak A push to riders before forecast traffic peaks, sent by the owner's own app; CEAP holds no device token
-	Peak       *PeakPushPlan `json:"peak,omitempty"`
-	QuestionId string        `json:"questionId"`
-	Rank       int           `json:"rank"`
+	Peak *PeakPushPlan `json:"peak,omitempty"`
+
+	// PriceTest A price test of a set_price action; it never claims an effect before the test reads it
+	PriceTest  *PriceTestCard `json:"priceTest,omitempty"`
+	QuestionId string         `json:"questionId"`
+	Rank       int            `json:"rank"`
 
 	// Saw The answers the action rests on
 	Saw   []string `json:"saw"`
@@ -6093,6 +6096,34 @@ type PreviewRequest struct {
 
 	// Version The program version; the latest when not set
 	Version *int `json:"version,omitempty"`
+}
+
+// PriceTestCard A price test of a set_price action; it never claims an effect before the test reads it
+type PriceTestCard struct {
+	// Change The change the test tries
+	Change *string `json:"change,omitempty"`
+
+	// Effect Effect unknown until the test reads it.
+	Effect   string              `json:"effect"`
+	Evidence []PriceTestEvidence `json:"evidence"`
+	Hours    *[]int              `json:"hours,omitempty"`
+
+	// Mode route: the owner sets prices and sends the plan to a pricing route under a fee policy; letter: a letter to the price setter, CEAP runs nothing
+	Mode     string  `json:"mode"`
+	Practice *string `json:"practice,omitempty"`
+
+	// Setter Who sets the price; the domain playbook names it
+	Setter string `json:"setter"`
+}
+
+// PriceTestEvidence defines model for PriceTestEvidence.
+type PriceTestEvidence struct {
+	// Id The question the evidence answers
+	Id string `json:"id"`
+
+	// Strength observed, estimated_from_change or proven_by_test
+	Strength string `json:"strength"`
+	Text     string `json:"text"`
 }
 
 // ProductRow defines model for ProductRow.

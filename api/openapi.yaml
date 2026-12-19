@@ -7436,7 +7436,27 @@ components:
         test: { $ref: "#/components/schemas/GuidanceTest" }
         peak: { $ref: "#/components/schemas/PeakPushPlan" }
         warning: { $ref: "#/components/schemas/MerchantWarning" }
+        priceTest: { $ref: "#/components/schemas/PriceTestCard" }
         accept: { $ref: "#/components/schemas/ActionAccept" }
+    PriceTestCard:
+      type: object
+      description: A price test of a set_price action; it never claims an effect before the test reads it
+      required: [mode, setter, evidence, effect]
+      properties:
+        mode: { type: string, description: "route: the owner sets prices and sends the plan to a pricing route under a fee policy; letter: a letter to the price setter, CEAP runs nothing" }
+        setter: { type: string, description: Who sets the price; the domain playbook names it }
+        practice: { type: string }
+        change: { type: string, description: The change the test tries }
+        hours: { type: array, items: { type: integer } }
+        evidence: { type: array, items: { $ref: "#/components/schemas/PriceTestEvidence" } }
+        effect: { type: string, description: "Effect unknown until the test reads it." }
+    PriceTestEvidence:
+      type: object
+      required: [id, text, strength]
+      properties:
+        id: { type: string, description: The question the evidence answers }
+        text: { type: string }
+        strength: { type: string, description: "observed, estimated_from_change or proven_by_test" }
     GuidanceStartInput:
       type: object
       properties:

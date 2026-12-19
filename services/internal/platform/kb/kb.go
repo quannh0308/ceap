@@ -38,6 +38,22 @@ type Client struct {
 	KB          string
 	DataSource  string
 	Now         func() time.Time
+	// Embeds adds the embeddings the knowledge base makes for CEAP to the cost ledger; nil counts nothing.
+	Embeds EmbedEstimator
+}
+
+// EmbeddingModel is the model the knowledge base embeds entries and queries with.
+const EmbeddingModel = "amazon.titan-embed-text-v2:0"
+
+// EmbedEstimator adds an embedding Bedrock makes and does not count, estimated from the text length.
+type EmbedEstimator interface {
+	EstimateEmbed(ctx context.Context, model string, chars int)
+}
+
+func (c *Client) estimate(ctx context.Context, chars int) {
+	if c.Embeds != nil {
+		c.Embeds.EstimateEmbed(ctx, EmbeddingModel, chars)
+	}
 }
 
 func (c *Client) call(ctx context.Context, method, host, path string, in, out any) error {
@@ -109,6 +125,7 @@ type retrieveOut struct {
 func (c *Client) Retrieve(ctx context.Context, text string, datasets []string, n int) ([]askceap.Entry, error) {
 	var in retrieveIn
 	in.Query.Text = text
+	c.estimate(ctx, len(text))
 	in.Config.Vector.N = n
 	in.Config.Vector.Filter = map[string]any{"in": map[string]any{"key": "dataset", "value": datasets}}
 	var out retrieveOut

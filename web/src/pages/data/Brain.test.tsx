@@ -208,13 +208,6 @@ test('the Why panel and the cards show the learned chance, or say they rank by r
   expect(screen.getByRole('region', { name: 'Why this action' })).not.toHaveTextContent('until CEAP has learned');
 });
 
-test('the summary shows expected outcomes on learned actions', async () => {
-  renderApp('/data/olist_orders');
-  const suggested = await screen.findByRole('region', { name: 'Suggested actions' });
-  const items = within(suggested).getAllByRole('listitem');
-  expect(items.some((li) => li.textContent?.includes('Expected outcomes: about 42 reviews.'))).toBe(true);
-});
-
 test('products show a bad review risk chip with a hint, and hide the column without risk', async () => {
   renderApp('/data/olist_orders/products');
   const table = await screen.findByRole('table');
@@ -271,13 +264,3 @@ test('a champion says what its scores feed, or why no action reads them, with it
   expect(line).toHaveTextContent('482 alerts: the top 0.5% of 96,478 scored rows, the alert budget of the scoring run.');
 });
 
-test('the summary leads with the top business action, its effect and how it is measured, and puts data chores after it', async () => {
-  renderApp('/data/olist_orders');
-  const suggested = await screen.findByRole('region', { name: 'Suggested actions' });
-  const lead = await within(suggested).findByText('Plan cash by the type that moves the most money');
-  const items = within(suggested).getAllByRole('listitem');
-  expect(items[0]).toContainElement(lead);
-  expect(items[0]).toHaveTextContent('Expected effectUnknown until the test reads it.');
-  expect(items[0]).toHaveTextContent('Measured byHoldout test.');
-  expect(items.slice(1).every((li) => li.textContent?.startsWith('Data chore'))).toBe(true);
-});

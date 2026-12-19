@@ -4625,7 +4625,29 @@ export interface components {
             test?: components["schemas"]["GuidanceTest"];
             peak?: components["schemas"]["PeakPushPlan"];
             warning?: components["schemas"]["MerchantWarning"];
+            priceTest?: components["schemas"]["PriceTestCard"];
             accept?: components["schemas"]["ActionAccept"];
+        };
+        /** @description A price test of a set_price action; it never claims an effect before the test reads it */
+        PriceTestCard: {
+            /** @description route: the owner sets prices and sends the plan to a pricing route under a fee policy; letter: a letter to the price setter, CEAP runs nothing */
+            mode: string;
+            /** @description Who sets the price; the domain playbook names it */
+            setter: string;
+            practice?: string;
+            /** @description The change the test tries */
+            change?: string;
+            hours?: number[];
+            evidence: components["schemas"]["PriceTestEvidence"][];
+            /** @description Effect unknown until the test reads it. */
+            effect: string;
+        };
+        PriceTestEvidence: {
+            /** @description The question the evidence answers */
+            id: string;
+            text: string;
+            /** @description observed, estimated_from_change or proven_by_test */
+            strength: string;
         };
         GuidanceStartInput: {
             /** @description The goal metric the owner picks when the goal check warns */

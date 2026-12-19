@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"fmt"
-	"github.com/quannh0308/ceap/services/internal/models/candidate"
 	"io"
 	"log"
 	"log/slog"
@@ -47,12 +46,14 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/ingest/logrun"
 	"github.com/quannh0308/ceap/services/internal/ingest/source"
+	"github.com/quannh0308/ceap/services/internal/models/candidate"
 	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api"
 	"github.com/quannh0308/ceap/services/internal/platform/app"
 	"github.com/quannh0308/ceap/services/internal/platform/app/install"
 	"github.com/quannh0308/ceap/services/internal/platform/appkit/ragenrich"
+	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
 	"github.com/quannh0308/ceap/services/internal/platform/awsflows"
 	"github.com/quannh0308/ceap/services/internal/platform/bus"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
@@ -62,6 +63,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/store"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
 	"github.com/quannh0308/ceap/services/internal/understand/brief"
+	"github.com/quannh0308/ceap/services/internal/understand/built"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 )
 
@@ -202,7 +204,7 @@ func main() {
 		CheckStore: store.NewChecks(db, cfg.TableName), Needs: store.NewNeeds(db, cfg.TableName), Sender: buildNeedSender(awsCfg, cfg, db), Agent: store.NewAgentStore(db, cfg.TableName, cfg.Stage, store.DefaultAgentBudgetUSD),
 		Alarms: obs.Alarms{Client: cloudwatch.NewFromConfig(awsCfg), Prefix: "ceap-" + cfg.Stage + "-"}, Shadow: obs.ShadowRefusals{Client: cloudwatch.NewFromConfig(awsCfg), Stage: cfg.Stage}, Schedules: buildProgramSchedules(awsCfg, cfg), Home: buildHomeDeps(jobs, sfn.NewFromConfig(awsCfg), cfg, store.NewBlobs(db, cfg.TableName), orgs),
 		Flows: buildFlowReads(awsCfg, cfg), Pins: store.NewPins(db, cfg.TableName), PinObjects: pinObjects{client: s3.NewFromConfig(awsCfg), bucket: cfg.ArtifactsBucket}, Docs: store.NewDocs(db, cfg.TableName), Health: api.HealthDeps{Store: store.NewHealth(db, cfg.TableName), Remedy: store.NewRemedy(db, cfg.TableName), MonitorJob: cfg.MonitorJob},
-		Trail: store.NewAudit(db, cfg.TableName, cfg.Stage), MemoWords: guardBedrock(awsCfg, "memo"), QuestionWords: guardBedrock(awsCfg, "questions"), AuditArchive: buildArchive(awsCfg, cfg), Org: orgManager, Limits: limits, Glue: jobs, Imports: buildImportDeps(awsCfg, readImportEnv(os.Getenv), store.NewSources(db, cfg.TableName), datasets, orgs, logrun.Store{Client: db, Table: cfg.TableName}), Names: &ask.UserPool{Client: cognitoidentityprovider.NewFromConfig(awsCfg), PoolID: cfg.UserPoolID}, FreeAsk: api.NewFreeAskDeps(awsCfg, cfg, os.Getenv)}
+		Trail: store.NewAudit(db, cfg.TableName, cfg.Stage), MemoWords: guardBedrock(awsCfg, "memo"), QuestionWords: guardBedrock(awsCfg, "questions"), AuditArchive: buildArchive(awsCfg, cfg), Org: orgManager, Limits: limits, Glue: jobs, Imports: buildImportDeps(awsCfg, readImportEnv(os.Getenv), store.NewSources(db, cfg.TableName), datasets, orgs, logrun.Store{Client: db, Table: cfg.TableName}), Names: &ask.UserPool{Client: cognitoidentityprovider.NewFromConfig(awsCfg), PoolID: cfg.UserPoolID}, FreeAsk: api.NewFreeAskDeps(awsCfg, cfg, os.Getenv), Writeup: api.WriteupDeps{Snapshots: buildBuilt(awsCfg, cfg, db, athenaClient, store.NewCatalog(db, cfg.TableName))}}
 	startLambda(awsCfg, cfg, deps, orgs)
 }
 
@@ -216,7 +218,9 @@ func buildFlowReads(awsCfg aws.Config, cfg config.Config) *awsflows.FlowReads {
 func buildLimits(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, orgs *store.Orgs) (*org.Manager, *org.Limiter, *limitedGlue) {
 	m := store.NewOrgManager(db, cfg.TableName, cfg.Stage)
 	limits := &org.Limiter{Resolver: m.Resolver, Budgets: orgs, Now: time.Now, NewID: gap.NewRunID, StageGlueUSD: org.ReadStageGlueUSD(os.Getenv)}
-	return m, limits, newLimitedGlue(glue.NewFromConfig(awsCfg), limits, store.NewCosts(db, cfg.TableName))
+	jobs := newLimitedGlue(glue.NewFromConfig(awsCfg), limits, store.NewCosts(db, cfg.TableName))
+	wireLedger(store.NewCostLedger(db, cfg.TableName), jobs)
+	return m, limits, jobs
 }
 
 func buildReadoutDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, athenaClient *athena.Client) api.ReadoutDeps {
@@ -240,8 +244,22 @@ func startLambda(awsCfg aws.Config, cfg config.Config, deps api.Deps, orgs api.O
 	if deps.Org != nil {
 		deps.Access = access.NewDecider(deps.Org.Resolver, orgs, nil)
 	}
+	runs, cost := buildWriteup(awsCfg, cfg, &deps)
 	proxy := httpadapter.NewV2(api.WithTestWebhook(cfg.Stage, buildTestWebhookDeps(awsCfg, cfg), api.NewHandler(api.StageGuard(cfg, deps, orgs)))).ProxyWithContext
-	lambda.Start(api.RouteEvents(proxy, api.NewServer(cfg, deps)))
+	srv := api.NewServer(cfg, deps)
+	runs.Flows, cost.Members = srv.RunsFlows, srv.FamilyMembers
+	lambda.Start(api.RouteEvents(proxy, srv))
+}
+
+// modelLedger is the cost ledger every Bedrock try of this command adds to; buildLimits sets it before any Bedrock
+// client is built.
+var modelLedger llm.Recorder
+
+// wireLedger sends this command's Glue runs, Athena queries and Bedrock tries to the cost ledger.
+func wireLedger(ledger *store.CostLedger, jobs *limitedGlue) {
+	modelLedger = ledger
+	athenarun.SetScanRecorder(ledger)
+	jobs.ledger = ledger
 }
 
 type actionDetails struct {
@@ -262,7 +280,7 @@ func buildRoleTagger(awsCfg aws.Config, cfg config.Config, cache business.Vector
 }
 
 func guardBedrock(awsCfg aws.Config, caller string) *llm.GuardedClient {
-	return llm.NewGuardedClient(llm.NewMetered(bedrockruntime.NewFromConfig(awsCfg), nil, store.FamilyOf), caller, slog.Default())
+	return llm.NewGuardedClient(llm.NewMetered(bedrockruntime.NewFromConfig(awsCfg), modelLedger, store.FamilyOf), caller, slog.Default())
 }
 
 func buildWorder(awsCfg aws.Config, cfg config.Config) business.Worder {
@@ -314,4 +332,22 @@ func (a archiveObjects) PutArchive(ctx context.Context, key string, body []byte)
 		return fmt.Errorf("put %s: %w", key, err)
 	}
 	return nil
+}
+
+// buildBuilt reads what CEAP built for each family once a day; a stage without its table bucket names writes none.
+func buildBuilt(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client, athenaClient *athena.Client, programs built.ProgramLister) *built.Snapshots {
+	tables, personal := os.Getenv("CEAP_TABLE_BUCKET_ARN"), os.Getenv("CEAP_PERSONAL_TABLE_BUCKET_ARN")
+	if tables == "" || personal == "" {
+		return nil
+	}
+	blobs := store.NewBlobs(db, cfg.TableName)
+	return &built.Snapshots{
+		Tables:      &built.S3Tables{HTTP: http.DefaultClient, Credentials: awsCfg.Credentials, Region: awsCfg.Region, Now: time.Now},
+		TableBucket: tables, PersonalBucket: personal,
+		Sizes:         built.AthenaSizes{Runner: athenarun.Runner{Client: athenaClient, Sleep: dataset.SleepContext, Poll: time.Second, Polls: 300}, Workgroup: cfg.Workgroup, Catalog: cfg.TableCatalog},
+		Landing:       built.S3Prefixes{Client: s3.NewFromConfig(awsCfg), Bucket: cfg.LandingBucket},
+		LandingBucket: cfg.LandingBucket, Blobs: blobs,
+		Counters: append(built.StateCounters(db, cfg.TableName), built.KnowledgeCounter{Blobs: blobs}, built.ProgramCounter{Programs: programs}),
+		Now:      time.Now,
+	}
 }

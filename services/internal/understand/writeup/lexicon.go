@@ -1,14 +1,18 @@
 package writeup
 
-import "regexp"
+import (
+	"regexp"
 
-// shortcut: copies of askceap.causeWords, cube.feeWords, cube.keepWords and cube.doubleSign, which are unexported;
-// patches/A-exports.patch exports them and points these four at the originals.
+	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/understand/askceap"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+)
+
 var (
-	causeWords = regexp.MustCompile(`(?i)\b(cause[sd]?|because|raises?|effects?|affects?|why|reasons?|lead to|leads to|drives?|makes?)\b`)
-	feeWords   = regexp.MustCompile(`(?i)\b(fees?|price[sd]?|pricing|surcharges?|surge|extra charges?)\b`)
-	doubleSign = regexp.MustCompile(`(?i)\b(drop|fall|fell|decline|decrease|shrink)\w*\s+(by\s+)?-\d`)
-	keepWords  = []string{"not road speed", "not demand", "goes with", "does not say why", "no change in rides larger than", "cannot separate", "needs a test", "effect unknown"}
+	causeWords = askceap.CauseWords
+	feeWords   = program.FeeWords
+	doubleSign = cube.DoubleSign
+	keepWords  = cube.KeepWords
 )
 
 // directionWords is the closed list of words that turn a number around; they may stand only inside a slot phrase.

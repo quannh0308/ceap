@@ -60,6 +60,7 @@ func (c *Client) Write(ctx context.Context, entries []askceap.Entry) error {
 		docs := make([]map[string]any, 0, len(page))
 		for i := range page {
 			docs = append(docs, document(&page[i]))
+			c.estimate(ctx, len(page[i].Text))
 		}
 		if err := c.retry(ctx, http.MethodPut, "/datasources/"+c.DataSource+"/documents", map[string]any{"documents": docs}, nil); err != nil {
 			return err

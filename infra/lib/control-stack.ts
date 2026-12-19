@@ -28,6 +28,7 @@ import { copierName, copierRoleArn, importMachineArn } from './import-workflow';
 import { GateFunction } from './gate-state';
 import { HeavyQuery, heavyQueryName } from './heavy-query';
 import { UnderstandModels } from './understand-models';
+import { CostCheck } from './cost-check';
 import { Understanding, ASK_PROFILE, WORDS_PROFILE, buildAskModelStatements } from './understanding';
 import { UploadProof } from './upload-proof';
 import { DevLogin, hasDevLogin } from './dev-login';
@@ -238,6 +239,7 @@ export interface ControlStackProps extends StackProps {
   catchUpCode: lambda.Code;
   uploadProofCode: lambda.Code;
   devLoginCode: lambda.Code;
+  costCheckCode: lambda.Code;
   installerCode: lambda.Code;
   appsAsset: string;
   apps: LambdaApp[];
@@ -414,6 +416,7 @@ export class ControlStack extends Stack {
       apiFunctionArn: api.functionArn, heavyQueryArn: `arn:aws:lambda:${config.region}:${config.account}:function:${heavyQueryName(config)}`,
       analystArn: analyst.functionArn, checkerArn: analyst.functionArn, actionsArn: analyst.functionArn, removalPolicy,
     });
+    new CostCheck(this, 'CostCheck', { config, table: this.table, key: props.key, code: props.costCheckCode, removalPolicy });
   }
 
   private createApiFunction(props: ControlStackProps): lambda.Function {
