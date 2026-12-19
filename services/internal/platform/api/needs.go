@@ -10,6 +10,8 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/need"
 )
 
@@ -135,6 +137,7 @@ func (s *Server) findNeeds(ctx context.Context, id string) (dataset.Dataset, []n
 		return dataset.Dataset{}, nil, err
 	}
 	in := need.Input{Rows: d.RowCount, Unlocks: s.listUnlockers()}
+	shape := ""
 	if s.deps.Profiles != nil {
 		cols, err := s.deps.Profiles.ReadProfile(ctx, d.ID, d.Version)
 		if err != nil {
@@ -147,14 +150,24 @@ func (s *Server) findNeeds(ctx context.Context, id string) (dataset.Dataset, []n
 		for i := range cols {
 			in.Columns = append(in.Columns, need.Column{Name: cols[i].Name, Empty: cols[i].NullCount, Kind: kinds[cols[i].Name]})
 		}
+		shape = cube.Shape(business.Table{Dataset: d.ID, Version: d.Version, Rows: d.RowCount, Columns: cols})
 	}
 	if s.deps.Needs != nil {
 		if in.Stored, in.Requests, err = s.deps.Needs.ListNeeds(ctx, d.ID); err != nil {
 			return dataset.Dataset{}, nil, err
 		}
 	}
-	needs, err := s.wordNeedsForPacks(ctx, d.ID, need.FindNeeds(in))
+	needs, err := s.wordNeedsForPacks(ctx, d.ID, dropContactWithoutPeople(need.FindNeeds(in), shape))
 	return d, needs, err
+}
+
+// dropContactWithoutPeople leaves out the ask for an email or phone column on data whose rows are not people, such as
+// taxi rides or log lines: nobody in it could be asked anything.
+func dropContactWithoutPeople(needs []need.Need, shape string) []need.Need {
+	if shape != cube.ShapeTrip && shape != cube.ShapeLog {
+		return needs
+	}
+	return slices.DeleteFunc(needs, func(n need.Need) bool { return n.ID == need.SourceTemplate+":contact" })
 }
 
 func (s *Server) listUnlockers() []need.Unlocker {

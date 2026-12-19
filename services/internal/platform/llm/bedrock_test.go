@@ -184,3 +184,10 @@ func TestCutAtSentence(t *testing.T) {
 		}
 	}
 }
+
+func TestAZoneIDIsNeverPersonalData(t *testing.T) {
+	out := cleanLabels(SchemaLabels{PIIColumns: []string{"pu_location_id", "DOLocationID", "rider_email"}}, []string{"pu_location_id", "DOLocationID", "rider_email"})
+	if diff := cmp.Diff([]string{"rider_email"}, out.PIIColumns); diff != "" {
+		t.Fatalf("pii (-want +got):\n%s", diff)
+	}
+}

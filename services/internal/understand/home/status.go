@@ -47,11 +47,27 @@ func DescribeStatusColumns(f Family) []StatusColumn {
 			return cols
 		}
 	}
+	if !f.ShopActive() {
+		return slices.Clone(plainStatusColumns)
+	}
 	out := make([]StatusColumn, len(StatusColumns))
 	for i, c := range StatusColumns {
 		out[i] = StatusColumn{c.Name, c.Description}
 	}
 	return out
+}
+
+// plainStatusColumns are the status columns in words for data that is not a shop: no person, order or review.
+var plainStatusColumns = []StatusColumn{
+	{"record_key", "The record's key, the same value as in the source table"},
+	{"quality_flags", "Columns of the record that are empty and should be filled"},
+	{"segment", "The group CEAP sorts the record into, such as its zone or hour band"},
+	{"next_action", "What CEAP would do next: fix the data, wait or nothing"},
+	{"last_asked_at", "When an action last chose this record"},
+	{"campaign", "The action that last chose this record"},
+	{"campaign_state", "The state of that action"},
+	{"risk", "The champion model's score for the record; empty without a champion"},
+	{"written_at", "When CEAP wrote this row"},
 }
 
 type Setting struct {

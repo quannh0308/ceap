@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -202,11 +203,14 @@ func readToolOutput(out *bedrockruntime.ConverseOutput) (SchemaLabels, error) {
 	return SchemaLabels{}, ErrBadOutput
 }
 
+// placeID is a column that names a place by id, such as a taxi zone: a coarse place shared by many rows, never a person.
+var placeID = regexp.MustCompile(`(?i)(location|zone|station|borough)_?id$`)
+
 func cleanLabels(in SchemaLabels, columns []string) SchemaLabels {
 	isKnown := func(name string) bool { return slices.Contains(columns, name) }
 	out := SchemaLabels{
 		EntityKey:  slices.DeleteFunc(slices.Clone(in.EntityKey), func(n string) bool { return !isKnown(n) }),
-		PIIColumns: slices.DeleteFunc(slices.Clone(in.PIIColumns), func(n string) bool { return !isKnown(n) }),
+		PIIColumns: slices.DeleteFunc(slices.Clone(in.PIIColumns), func(n string) bool { return !isKnown(n) || placeID.MatchString(n) }),
 		Meanings:   map[string]string{},
 		Summary:    CleanText(in.Summary, MaxSummaryLength),
 		Story:      Story{About: cleanPoints(in.Story.About), GoodFor: cleanPoints(in.Story.GoodFor), RowNoun: CleanText(in.Story.RowNoun, MaxMeaningLength)},

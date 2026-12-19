@@ -12,6 +12,7 @@ import (
 
 var (
 	statusName = regexp.MustCompile(`status|state`)
+	scoreName  = regexp.MustCompile(`score|rating|star|review|grade|rank`)
 	itemName   = regexp.MustCompile(`product|item|stock|sku|article`)
 	doneValue  = regexp.MustCompile(`(?i)deliver|complet|fulfil`)
 	deliverAt  = regexp.MustCompile(`deliver`)

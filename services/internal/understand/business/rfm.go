@@ -13,7 +13,7 @@ import (
 
 var (
 	personName = regexp.MustCompile(`customer|person|user|nameorig|buyer|client`)
-	amountName = regexp.MustCompile(`amount|value|price|total|payment|spend|revenue`)
+	amountName = regexp.MustCompile(`amount|value|price|total|payment|spend|revenue|surcharge|fee|toll|fare|tip`)
 )
 
 var RFMSegments = []string{"champions", "loyal", "new", "at risk", "dormant"}

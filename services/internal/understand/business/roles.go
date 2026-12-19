@@ -70,7 +70,7 @@ func ruleRole(t Table, c dataset.ColumnProfile) (role string, confidence float64
 		return "key", 1
 	case IsTime(c):
 		return "time", 0.95
-	case IsScore(c):
+	case IsScore(c) && scoreName.MatchString(n):
 		return "score", 0.9
 	case personName.MatchString(n):
 		return "person", 0.85
@@ -78,6 +78,8 @@ func ruleRole(t Table, c dataset.ColumnProfile) (role string, confidence float64
 		return "item", 0.85
 	case statusName.MatchString(n) && c.DistinctCount >= 2 && c.DistinctCount <= 30:
 		return "status", 0.85
+	case strings.HasSuffix(n, "type") && c.DistinctCount <= 50:
+		return "category", 0.7
 	case amountName.MatchString(n) && c.Type != "string":
 		return "amount", 0.9
 	case c.DistinctCount == 2:
