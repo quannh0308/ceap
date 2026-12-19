@@ -157,7 +157,7 @@ func TestGetUnderstoodRunsNoQueryAndShowsNoTableID(t *testing.T) {
 		names = append(names, lane["name"].(string))
 		checkLaneCards(t, lane)
 	}
-	if strings.Join(names, "|") != "Your data|What CEAP read|What CEAP can predict|What CEAP proposes" {
+	if strings.Join(names, "|") != "Your data|What CEAP read|What the models found|What CEAP can predict|What CEAP proposes" {
 		t.Fatalf("lanes %v", names)
 	}
 	first := lanes[0].(map[string]any)["cards"].([]any)[0].(map[string]any)

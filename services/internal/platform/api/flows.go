@@ -125,17 +125,10 @@ func (s *Server) GetFlows(ctx context.Context, req gen.GetFlowsRequestObject) (g
 	if err != nil {
 		return nil, err
 	}
-	key := fmt.Sprintf("%s|%s|%t", s.cfg.Stage, req.Id, engineer)
-	if out, ok := s.flows.read(key, s.deps.Now()); ok {
-		return gen.GetFlows200JSONResponse(out), nil
-	}
-	in, err := s.readFlowInput(ctx, req.Id, engineer)
+	out, err := s.familyFlows(ctx, req.Id, engineer)
 	if err != nil {
 		return nil, err
 	}
-	flows := pipeline.ReadFlows(ctx, s.flowLive(), &in)
-	out := convertFlows(in.Family.ID, flows, engineer)
-	s.flows.keep(key, s.deps.Now(), out)
 	return gen.GetFlows200JSONResponse(out), nil
 }
 

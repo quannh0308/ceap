@@ -62,7 +62,8 @@ func (s *Server) GetPipeline(ctx context.Context, req gen.GetPipelineRequestObje
 	if err != nil {
 		return nil, err
 	}
-	out := gen.Pipeline{Id: p.Family, Name: p.Name, Span: p.Span, ColdStart: convertCards(p.ColdStart), Production: convertCards(p.Production)}
+	runs := s.pipelineRuns(ctx, req.Id)
+	out := gen.Pipeline{Id: p.Family, Name: p.Name, Span: p.Span, ColdStart: convertCards(p.ColdStart, runs), Production: convertCards(p.Production, runs)}
 	if l, ok := pipeline.TraceChampion(p.Family, in.Brain, in.Actions); ok {
 		converted := convertLineage(l)
 		out.Lineage = &converted
@@ -111,7 +112,7 @@ func (s *Server) readBrainState(ctx context.Context, id string) (brain.State, bo
 	return st, ok && (st.LearnedAt != "" || st.Error != "" || st.Status == brain.StateLearning), err
 }
 
-func convertCards(cards []pipeline.Card) []gen.StepCard {
+func convertCards(cards []pipeline.Card, runs map[string]pipeline.FlowTimes) []gen.StepCard {
 	out := make([]gen.StepCard, 0, len(cards))
 	for i := range cards {
 		c := &cards[i]
@@ -120,7 +121,7 @@ func convertCards(cards []pipeline.Card) []gen.StepCard {
 			counts = append(counts, gen.PinnedCount{Label: n.Label, Value: n.Value, Unit: n.Unit, Pin: n.Pin})
 		}
 		out = append(out, gen.StepCard{Loop: c.Loop, Number: c.Number, Name: c.Name, Does: c.Does, State: c.State, Text: c.Text,
-			Next: optional(c.Next), Link: &c.Link, Counts: counts})
+			Next: optional(c.Next), Link: &c.Link, Counts: counts, Runs: convertStepRuns(pipeline.RunsOfStep(c.Step, runs))})
 	}
 	return out
 }
