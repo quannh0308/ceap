@@ -62,6 +62,7 @@ def parse_labels(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-anomalies-labels")
     parser.add_argument("--entity_column", default="")
     parser.add_argument("--label_column", default="")
+    parser.add_argument("--label_value", default="")
     args, _ = parser.parse_known_args(argv)
     return args
 
@@ -158,11 +159,12 @@ def read_labels(spark: SparkSession, run: Run, argv: list[str]) -> pd.DataFrame:
     args = parse_labels(argv)
     if not args.entity_column or not args.label_column:
         return pd.DataFrame(columns=["entity_key", "label"])
-    catalog = run.personal_catalog if run.personal else run.catalog
-    source = spark.table(f"{catalog}.{NAMESPACE}.ds_{run.dataset}").where(
+    source = spark.table(f"{run.catalog}.{NAMESPACE}.ds_{run.dataset}").where(
         sf.col(VERSION) == run.version
     )
-    mark = sf.when(sf.col(f"`{args.label_column}`").cast("double") > 0, 1).otherwise(0)
+    label = sf.col(f"`{args.label_column}`")
+    hit = label.cast("string") == args.label_value if args.label_value else label.cast("double") > 0
+    mark = sf.when(hit, 1).otherwise(0)
     keyed = source.select(
         sf.col(f"`{args.entity_column}`").cast("string").alias("entity_key"), mark.alias("m")
     )

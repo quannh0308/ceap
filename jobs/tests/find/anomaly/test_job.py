@@ -37,7 +37,7 @@ def load_cards(spark: SparkSession, catalog: str, dataset: str) -> None:
             "fraud": labels["label"].astype(int),
         }
     )
-    spark.createDataFrame(source).writeTo(f"{catalog}.ceap.ds_{dataset}").using(
+    spark.createDataFrame(source).writeTo(f"local.ceap.ds_{dataset}").using(
         "iceberg"
     ).createOrReplace()
 
@@ -92,6 +92,18 @@ def test_profiles_alone_are_judged_by_the_label_ratio(spark: SparkSession) -> No
         "bar": 1.0,
         "passed": True,
     }
+
+
+def test_a_named_label_value_marks_the_labelled_entities(spark: SparkSession) -> None:
+    load_cards(spark, "local", "fxy")
+    yes = spark.table("local.ceap.ds_fxy").selectExpr(
+        "_dataset_version", "card", "IF(fraud > 0, 'Yes', 'No') AS fraud"
+    )
+    yes.writeTo("local.ceap.ds_fxy").using("iceberg").createOrReplace()
+    argv = ["--dataset_id", "fxy", *COMMON, "--entity_column", "card", "--label_column", "fraud"]
+    puts = Puts()
+    job.run([*argv, "--label_value", "Yes"], puts, spark)
+    assert body(puts)["judge"]["value"] == fixtures.CARDS / 2
 
 
 def test_no_time_and_no_profiles_is_recorded_as_skipped(spark: SparkSession) -> None:

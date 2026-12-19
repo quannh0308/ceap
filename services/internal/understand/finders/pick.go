@@ -79,6 +79,7 @@ type Picked struct {
 	NotRun        []Skip       `json:"notRun"`
 	CubePlan      cube.Plan    `json:"cubePlan"`
 	Label         string       `json:"label,omitempty"`
+	LabelValue    string       `json:"labelValue,omitempty"`
 	Code          string       `json:"code,omitempty"`
 	ProfilePlan   *ProfilePlan `json:"profilePlan,omitempty"`
 	entities      int64

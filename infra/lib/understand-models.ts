@@ -29,7 +29,8 @@ const HYPOTHESES_MINUTES = 30;
 /** FINDER_ARGS are what a finder reads besides the pick: the change finder the cube plan, the anomaly finder the entity and label. */
 const FINDER_ARGS: Record<string, Record<string, string>> = {
   changes: { '--plan': '{% $string($pick.cubePlan) %}' },
-  anomalies: { '--entity_column': "{% $exists($pick.entity) ? $pick.entity : '' %}", '--label_column': "{% $exists($pick.label) ? $pick.label : '' %}" },
+  anomalies: { '--entity_column': "{% $exists($pick.entity) ? $pick.entity : '' %}", '--label_column': "{% $exists($pick.label) ? $pick.label : '' %}",
+    '--label_value': "{% $exists($pick.labelValue) ? $pick.labelValue : '' %}" },
 };
 const NOVEL_HELD = "$count($verdicts[verdict = 'held' and novel = true])";
 /** HYPOTHESES_JUDGE is the run judge novel_held: at least 3 novel ideas held on data the brief did not hold. */
@@ -41,7 +42,8 @@ const RECORD = { pk: "'DATASET#' & $dataset", sk: `'VERSION#' & ${V6}` };
 const OWNER_KEY = "{'pk': {'S': 'DATASET#' & $dataset}, 'sk': {'S': 'OWNER'}}";
 const LAMBDA_RETRY = [{ ErrorEquals: ['Lambda.TooManyRequestsException', 'Lambda.ServiceException', 'Lambda.SdkClientException'], IntervalSeconds: 5, BackoffRate: 2, MaxAttempts: 3 }];
 const GLUE_RETRY = [{ ErrorEquals: ['Glue.ConcurrentRunsExceededException'], IntervalSeconds: 30, BackoffRate: 2, MaxAttempts: 6, JitterStrategy: 'FULL' }];
-const ERROR_TEXT = "$substring(($exists($states.errorOutput.Cause) ? $string($states.errorOutput.Cause) : $string($states.errorOutput.Error)), 0, 900)";
+const CAUSE = '$string($states.errorOutput.Cause)';
+const ERROR_TEXT = `$substring(($exists($states.errorOutput.Cause) ? ($contains(${CAUSE}, '"ErrorMessage"') ? $string($eval(${CAUSE}).ErrorMessage) : ${CAUSE}) : $string($states.errorOutput.Error)), 0, 900)`;
 const to = (next: string, assign?: Record<string, string>) => [{ ErrorEquals: ['States.ALL'], Next: next, Output: '{% $states.input %}', ...(assign ? { Assign: assign } : {}) }];
 const toFailure = () => to('RecordFailure', { failure: `{% ${ERROR_TEXT} %}` });
 

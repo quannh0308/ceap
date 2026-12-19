@@ -34,7 +34,7 @@ type ProfilePlan struct {
 // addPlans sets what the jobs read besides the pick: the cube plan for the change finder, the label for the entity
 // anomalies, the merchant code column and the profile plan.
 func (p *Picked) addPlans(t business.Table, plan cube.Plan) {
-	p.CubePlan, p.Label, p.Code = plan, plan.Outcome, codeColumn(t, plan)
+	p.CubePlan, p.Label, p.LabelValue, p.Code = plan, plan.Outcome, plan.OutcomeValue, codeColumn(t, plan)
 	if !p.Profiles {
 		return
 	}
