@@ -1852,6 +1852,35 @@ func (e GetRunParamsInclude) Valid() bool {
 	}
 }
 
+// ActionAccept Whether a person can accept a model-driven action, and who did
+type ActionAccept struct {
+	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
+	AcceptedBy *string    `json:"acceptedBy,omitempty"`
+	Can        bool       `json:"can"`
+
+	// Program The program the accepted plan became
+	Program        *string `json:"program,omitempty"`
+	ProgramVersion *int    `json:"programVersion,omitempty"`
+
+	// Reason Why it cannot be accepted
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ActionAccepted defines model for ActionAccepted.
+type ActionAccepted struct {
+	AcceptedAt     *time.Time `json:"acceptedAt,omitempty"`
+	AcceptedBy     *string    `json:"acceptedBy,omitempty"`
+	Kind           string     `json:"kind"`
+	PlanId         string     `json:"planId"`
+	Program        string     `json:"program"`
+	ProgramVersion int        `json:"programVersion"`
+	RouteSet       *bool      `json:"routeSet,omitempty"`
+
+	// Sent Whether anything left CEAP on this Accept; always false
+	Sent bool   `json:"sent"`
+	Text string `json:"text"`
+}
+
 // ActionDetail defines model for ActionDetail.
 type ActionDetail struct {
 	ActionId   string             `json:"actionId"`
@@ -2334,7 +2363,9 @@ type BudgetUse struct {
 
 // BusinessAction One thing the owner can do, made from the ranked answers of one lever under one goal
 type BusinessAction struct {
-	Ask *AskCheck `json:"ask,omitempty"`
+	// Accept Whether a person can accept a model-driven action, and who did
+	Accept *ActionAccept `json:"accept,omitempty"`
+	Ask    *AskCheck     `json:"ask,omitempty"`
 
 	// Effect The expected effect with its strength, or "Effect unknown, needs a test."
 	Effect string `json:"effect"`
@@ -2352,9 +2383,12 @@ type BusinessAction struct {
 	Lever string `json:"lever"`
 
 	// Next The next rung that would measure the effect
-	Next       string `json:"next"`
-	QuestionId string `json:"questionId"`
-	Rank       int    `json:"rank"`
+	Next string `json:"next"`
+
+	// Peak A push to riders before forecast traffic peaks, sent by the owner's own app; CEAP holds no device token
+	Peak       *PeakPushPlan `json:"peak,omitempty"`
+	QuestionId string        `json:"questionId"`
+	Rank       int           `json:"rank"`
 
 	// Saw The answers the action rests on
 	Saw   []string `json:"saw"`
@@ -2366,6 +2400,9 @@ type BusinessAction struct {
 	// Test A started guidance test, its window and its read
 	Test  *GuidanceTest `json:"test,omitempty"`
 	Title string        `json:"title"`
+
+	// Warning A warning to cardholders who paid at a merchant pattern with a high fraud share, sent by the issuer's own system; the page shows a count, never card ids
+	Warning *MerchantWarning `json:"warning,omitempty"`
 
 	// Weak weak, use for ranking only, when the model the action reads scores AUC under 0.65
 	Weak *string `json:"weak,omitempty"`
@@ -4851,6 +4888,33 @@ type MemoUpdate struct {
 	Note     *string `json:"note,omitempty"`
 }
 
+// MerchantWarning A warning to cardholders who paid at a merchant pattern with a high fraud share, sent by the issuer's own system; the page shows a count, never card ids
+type MerchantWarning struct {
+	// Cards Cards seen at the code in the last 30 days of data
+	Cards   int64   `json:"cards"`
+	Fraud   int64   `json:"fraud"`
+	Holdout float64 `json:"holdout"`
+
+	// Kind Example: merchant_warning
+	Kind      string  `json:"kind"`
+	Label     *string `json:"label,omitempty"`
+	Mcc       string  `json:"mcc"`
+	Measure   string  `json:"measure"`
+	Message   string  `json:"message"`
+	Overall   float64 `json:"overall"`
+	PlanId    string  `json:"planId"`
+	Rows      int64   `json:"rows"`
+	Share     float64 `json:"share"`
+	Sql       string  `json:"sql"`
+	State     string  `json:"state"`
+	Synthetic *string `json:"synthetic,omitempty"`
+	Text      string  `json:"text"`
+	Times     float64 `json:"times"`
+
+	// Type The merchant type in words
+	Type string `json:"type"`
+}
+
 // Model defines model for Model.
 type Model struct {
 	Champion *ModelVersion  `json:"champion,omitempty"`
@@ -5052,7 +5116,13 @@ type ModelMetrics struct {
 
 // ModelPage defines model for ModelPage.
 type ModelPage struct {
-	Finder FinderName   `json:"finder"`
+	// Check The finder's check in plain words
+	Check  *string          `json:"check,omitempty"`
+	Finder FinderName       `json:"finder"`
+	Found  *[]ModelPageLine `json:"found,omitempty"`
+
+	// Hidden Why no result shows
+	Hidden *string      `json:"hidden,omitempty"`
 	Id     string       `json:"id"`
 	Judge  *FinderJudge `json:"judge,omitempty"`
 
@@ -5061,11 +5131,24 @@ type ModelPage struct {
 		Flagged float64 `json:"flagged"`
 		Overall float64 `json:"overall"`
 	} `json:"labelShare,omitempty"`
-	Runs []ModelRun `json:"runs"`
-	Skip *string    `json:"skip,omitempty"`
+
+	// Older Older READY versions a person can run the models for
+	Older *[]int     `json:"older,omitempty"`
+	Runs  []ModelRun `json:"runs"`
+	Skip  *string    `json:"skip,omitempty"`
+
+	// Sql The query that read the shown lines
+	Sql *string `json:"sql,omitempty"`
 
 	// Title Example: Forecast
-	Title string `json:"title"`
+	Title   string `json:"title"`
+	Version *int   `json:"version,omitempty"`
+}
+
+// ModelPageLine defines model for ModelPageLine.
+type ModelPageLine struct {
+	// Text One plain sentence with names
+	Text string `json:"text"`
 }
 
 // ModelRemedy defines model for ModelRemedy.
@@ -5521,6 +5604,19 @@ type Payment struct {
 // PaymentType defines model for Payment.Type.
 type PaymentType string
 
+// PeakAudience defines model for PeakAudience.
+type PeakAudience struct {
+	High float64 `json:"high"`
+
+	// Label Example: rides expected, not people reached
+	Label string  `json:"label"`
+	Low   float64 `json:"low"`
+
+	// Reached The devices the owner's route says it reached
+	Reached *int    `json:"reached,omitempty"`
+	Rides   float64 `json:"rides"`
+}
+
 // PeakFeePolicy defines model for PeakFeePolicy.
 type PeakFeePolicy struct {
 	Amount   float64             `json:"amount"`
@@ -5529,6 +5625,64 @@ type PeakFeePolicy struct {
 	Hours    []int               `json:"hours"`
 	To       *openapi_types.Date `json:"to,omitempty"`
 	Zones    []string            `json:"zones"`
+}
+
+// PeakPushPlan A push to riders before forecast traffic peaks, sent by the owner's own app; CEAP holds no device token
+type PeakPushPlan struct {
+	Audience PeakAudience `json:"audience"`
+
+	// Control The zones held out
+	Control   []string `json:"control"`
+	FeePolicy bool     `json:"feePolicy"`
+
+	// Kind Example: peak_push
+	Kind string `json:"kind"`
+
+	// Label Example: replay, not a test
+	Label       *string `json:"label,omitempty"`
+	LeadMinutes int     `json:"leadMinutes"`
+	Measure     string  `json:"measure"`
+	Method      string  `json:"method"`
+	PlanId      string  `json:"planId"`
+
+	// Route Example: webhook
+	Route string     `json:"route"`
+	Slots []PeakSlot `json:"slots"`
+	Sql   string     `json:"sql"`
+
+	// State proposed or accepted
+	State string `json:"state"`
+	Stop  string `json:"stop"`
+	Text  string `json:"text"`
+	Waits string `json:"waits"`
+}
+
+// PeakSlot defines model for PeakSlot.
+type PeakSlot struct {
+	// At The start of the peak hour
+	At time.Time `json:"at"`
+
+	// FeeLine The fee line
+	FeeLine *string `json:"feeLine,omitempty"`
+
+	// Held The paired zone that gets no push
+	Held     string  `json:"held"`
+	HeldName string  `json:"heldName"`
+	High     float64 `json:"high"`
+	Low      float64 `json:"low"`
+	Name     string  `json:"name"`
+
+	// Rides Forecast rides in the zone-hour
+	Rides float64 `json:"rides"`
+
+	// SendAt When the owner's app sends the push
+	SendAt time.Time `json:"sendAt"`
+
+	// Text The fixed push text
+	Text string `json:"text"`
+
+	// Zone The zone id; the page shows the name
+	Zone string `json:"zone"`
 }
 
 // Person defines model for Person.
@@ -8193,6 +8347,11 @@ type ClientInterface interface {
 	// Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 	RemineFamilies(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// AcceptModelAction Accept a model-driven action (a peak push or a merchant warning); it becomes a program whose runs send through the owner's route after a person approves each run, and nothing is sent by the Accept itself
+	//
+	// Corresponds with POST /families/{id}/actions/{planId}/accept (the `AcceptModelAction` operationId).
+	AcceptModelAction(ctx context.Context, id DatasetId, planId string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// AskCeapWithBody Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 	//
 	// Takes any type of body and a specified content type.
@@ -10310,6 +10469,21 @@ func (c *Client) RemineFamiliesWithBody(ctx context.Context, contentType string,
 // Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 func (c *Client) RemineFamilies(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemineFamiliesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptModelAction Accept a model-driven action (a peak push or a merchant warning); it becomes a program whose runs send through the owner's route after a person approves each run, and nothing is sent by the Accept itself
+//
+// Corresponds with POST /families/{id}/actions/{planId}/accept (the `AcceptModelAction` operationId).
+func (c *Client) AcceptModelAction(ctx context.Context, id DatasetId, planId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptModelActionRequest(c.Server, id, planId)
 	if err != nil {
 		return nil, err
 	}
@@ -15017,6 +15191,47 @@ func NewRemineFamiliesRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewAcceptModelActionRequest constructs an http.Request for the AcceptModelAction method
+func NewAcceptModelActionRequest(server string, id DatasetId, planId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "planId", planId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/actions/" + pathParam1 + "/accept"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewAskCeapRequest calls the generic AskCeap builder with application/json body
 func NewAskCeapRequest(server string, id DatasetId, body AskCeapJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -19646,6 +19861,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 	RemineFamiliesWithResponse(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*RemineFamiliesResponse, error)
+
+	// AcceptModelActionWithResponse Accept a model-driven action (a peak push or a merchant warning); it becomes a program whose runs send through the owner's route after a person approves each run, and nothing is sent by the Accept itself
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/actions/{planId}/accept (the `AcceptModelAction` operationId).
+	AcceptModelActionWithResponse(ctx context.Context, id DatasetId, planId string, reqEditors ...RequestEditorFn) (*AcceptModelActionResponse, error)
 
 	// AskCeapWithBodyWithResponse Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 	//
@@ -24495,6 +24717,75 @@ func (r RemineFamiliesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RemineFamiliesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptModelActionResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ActionAccepted
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptModelActionResponse) GetJSON200() *ActionAccepted {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AcceptModelActionResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r AcceptModelActionResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AcceptModelActionResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AcceptModelActionResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptModelActionResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptModelActionResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptModelActionResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptModelActionResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31653,6 +31944,19 @@ func (c *ClientWithResponses) RemineFamiliesWithResponse(ctx context.Context, bo
 	return ParseRemineFamiliesResponse(rsp)
 }
 
+// AcceptModelActionWithResponse Accept a model-driven action (a peak push or a merchant warning); it becomes a program whose runs send through the owner's route after a person approves each run, and nothing is sent by the Accept itself
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/actions/{planId}/accept (the `AcceptModelAction` operationId).
+func (c *ClientWithResponses) AcceptModelActionWithResponse(ctx context.Context, id DatasetId, planId string, reqEditors ...RequestEditorFn) (*AcceptModelActionResponse, error) {
+	rsp, err := c.AcceptModelAction(ctx, id, planId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptModelActionResponse(rsp)
+}
+
 // AskCeapWithBodyWithResponse Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -36365,6 +36669,60 @@ func ParseRemineFamiliesResponse(rsp *http.Response) (*RemineFamiliesResponse, e
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptModelActionResponse parses an HTTP response from a AcceptModelActionWithResponse call
+func ParseAcceptModelActionResponse(rsp *http.Response) (*AcceptModelActionResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptModelActionResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ActionAccepted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
 
 	}
 

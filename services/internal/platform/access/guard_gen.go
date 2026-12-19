@@ -20,6 +20,16 @@ func (g *Guard) AbortUpload(ctx context.Context, req gen.AbortUploadRequestObjec
 	return resp, err
 }
 
+func (g *Guard) AcceptModelAction(ctx context.Context, req gen.AcceptModelActionRequestObject) (gen.AcceptModelActionResponseObject, error) {
+	c, err := g.check(ctx, "AcceptModelAction",
+		Ref{Kind: "family", Right: "approve", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.AcceptModelAction(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) AcceptQuestionDrill(ctx context.Context, req gen.AcceptQuestionDrillRequestObject) (gen.AcceptQuestionDrillResponseObject, error) {
 	c, err := g.check(ctx, "AcceptQuestionDrill",
 		Ref{Kind: "dataset", Right: "analyse", ID: string(req.Id), Field: "id"})

@@ -5,6 +5,7 @@ package access
 // Rows holds the declared right and object of every operation, keyed by its Go method name.
 var Rows = map[string]Row{
 	"AbortUpload":             {Operation: "abortUpload", Right: "build", Object: "dataset:path.id"},
+	"AcceptModelAction":       {Operation: "acceptModelAction", Right: "approve", Object: "family:path.id"},
 	"AcceptQuestionDrill":     {Operation: "acceptQuestionDrill", Right: "analyse", Object: "dataset:path.id"},
 	"AnswerInboxRequest":      {Operation: "answerInboxRequest", Right: "read", Object: "dataset:path.dataset"},
 	"AskCeap":                 {Operation: "askCeap", Right: "read", Object: "family:path.id"},

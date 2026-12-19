@@ -7,6 +7,7 @@ import { Button } from '../../ui/Button';
 import { Chip, type Tone } from '../../ui/Chip';
 import { Fold, Skeleton } from '../../ui/Surfaces';
 import { useProposals } from './briefQueries';
+import { ModelPlan } from './ModelPlans';
 
 type BusinessAction = components['schemas']['BusinessAction'];
 type AskCheck = components['schemas']['AskCheck'];
@@ -138,6 +139,7 @@ function BusinessCard({ id, action, total }: { id: string; action: BusinessActio
         <dt>Next rung</dt><dd>{action.next}</dd>
       </dl>
       {action.guidance && <GuidanceDetail plan={action.guidance} id={id} test={action.test} />}
+      <ModelPlan id={id} action={action} />
       {action.saw.length > 0 && (
         <Fold title="What CEAP saw">
           <ul className="saw">{action.saw.map((s) => <li key={s}>{s}</li>)}</ul>

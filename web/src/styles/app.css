@@ -4433,3 +4433,59 @@ a.cd-link:hover .cd-title {
 }
 
 .data-family td .chip { white-space: nowrap; }
+.model-plan {
+  display: grid;
+  gap: 6px;
+  justify-items: start;
+  padding: 12px;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 12px;
+}
+.peak-slots,
+.model-runs {
+  border-collapse: collapse;
+  width: 100%;
+  font-variant-numeric: tabular-nums;
+}
+.peak-slots th,
+.peak-slots td,
+.model-runs th,
+.model-runs td {
+  padding: 4px 8px;
+  text-align: left;
+  border-bottom: 1px solid var(--md-sys-color-outline-variant);
+}
+.peak-slots caption {
+  text-align: left;
+  padding-bottom: 4px;
+}
+.accept-plan,
+.older-run {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+.model-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+.model-page {
+  display: grid;
+  gap: 16px;
+}
+.model-found,
+.ideas {
+  display: grid;
+  gap: 6px;
+}
+@media (max-width: 599px) {
+  .peak-slots,
+  .model-runs {
+    display: block;
+    overflow-x: auto;
+    font-size: 0.85rem;
+  }
+}

@@ -210,11 +210,7 @@ func (s *Server) athenaRows(ctx context.Context, sqlText string) ([][]string, er
 	if err != nil {
 		return nil, err
 	}
-	rows := athenarun.Strings(res.Rows)
-	if len(rows) > 0 {
-		rows = rows[1:]
-	}
-	return rows, nil
+	return athenarun.Strings(res.Rows), nil
 }
 
 // ProposeActions builds the model-driven proposal of a trip or card family and stores it for a person's Accept.

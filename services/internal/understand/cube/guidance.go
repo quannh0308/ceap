@@ -1145,7 +1145,7 @@ func (pp *PeakPush) Action() BusinessAction {
 	return BusinessAction{ID: pp.PlanID, Lever: ActMove, Kind: KindGuidance, Title: "Warn riders before forecast traffic peaks",
 		Where:  fmt.Sprintf("%d zone-hours in %d zones, %s to %s", len(pp.Slots), len(pp.Control), first.At.Format("Mon 2 Jan 15:04"), last.At.Format("Mon 2 Jan 15:04")),
 		Effect: EffectUnknown, Who: "you, through your app's push route", Next: "holdout test with matched zone pairs",
-		Evidence: []string{pp.Text}, Saw: []string{}}
+		Evidence: []string{pp.Text}, Saw: []string{}, Peak: pp}
 }
 
 // Action is the merchant warning as a Suggested actions line.
@@ -1153,5 +1153,5 @@ func (w *RiskyMerchant) Action() BusinessAction {
 	return BusinessAction{ID: w.PlanID, Lever: ActKeep, Kind: KindRoute, Title: "Warn cardholders who paid at " + w.Type,
 		Where:  fmt.Sprintf("%s cards, half held out", fmtN(float64(w.Cards), 0)),
 		Effect: EffectUnknown, Strength: StrengthObserved, Who: "the card issuer's own system", Next: "holdout test of warned cards against held-out cards",
-		Evidence: []string{w.Text}, Saw: []string{}}
+		Evidence: []string{w.Text}, Saw: []string{}, Warning: w}
 }

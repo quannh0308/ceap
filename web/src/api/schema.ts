@@ -759,6 +759,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/actions/{planId}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                planId: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a model-driven action (a peak push or a merchant warning); it becomes a program whose runs send through the owner's route after a person approves each run, and nothing is sent by the Accept itself */
+        post: operations["acceptModelAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{id}/findings": {
         parameters: {
             query?: never;
@@ -4565,6 +4585,9 @@ export interface components {
             /** @description weak, use for ranking only, when the model the action reads scores AUC under 0.65 */
             weak?: string;
             test?: components["schemas"]["GuidanceTest"];
+            peak?: components["schemas"]["PeakPushPlan"];
+            warning?: components["schemas"]["MerchantWarning"];
+            accept?: components["schemas"]["ActionAccept"];
         };
         GuidanceStartInput: {
             /** @description The goal metric the owner picks when the goal check warns */
@@ -6147,6 +6170,135 @@ export interface components {
         ModelRunRequest: {
             version: number;
         };
+        PeakSlot: {
+            /** @description The zone id; the page shows the name */
+            zone: string;
+            name: string;
+            /**
+             * Format: date-time
+             * @description The start of the peak hour
+             */
+            at: string;
+            /**
+             * Format: date-time
+             * @description When the owner's app sends the push
+             */
+            sendAt: string;
+            /**
+             * Format: double
+             * @description Forecast rides in the zone-hour
+             */
+            rides: number;
+            /** Format: double */
+            low: number;
+            /** Format: double */
+            high: number;
+            /** @description The paired zone that gets no push */
+            held: string;
+            heldName: string;
+            /** @description The fixed push text */
+            text: string;
+            /** @description The fee line */
+            feeLine?: string;
+        };
+        PeakAudience: {
+            /** Format: double */
+            rides: number;
+            /** Format: double */
+            low: number;
+            /** Format: double */
+            high: number;
+            /** @example rides expected, not people reached */
+            label: string;
+            /** @description The devices the owner's route says it reached */
+            reached?: number;
+        };
+        /** @description A push to riders before forecast traffic peaks, sent by the owner's own app; CEAP holds no device token */
+        PeakPushPlan: {
+            /** @example peak_push */
+            kind: string;
+            planId: string;
+            /** @description proposed or accepted */
+            state: string;
+            /** @example replay, not a test */
+            label?: string;
+            /** @example webhook */
+            route: string;
+            leadMinutes: number;
+            slots: components["schemas"]["PeakSlot"][];
+            /** @description The zones held out */
+            control: string[];
+            audience: components["schemas"]["PeakAudience"];
+            method: string;
+            measure: string;
+            waits: string;
+            stop: string;
+            feePolicy: boolean;
+            text: string;
+            sql: string;
+        };
+        /** @description A warning to cardholders who paid at a merchant pattern with a high fraud share, sent by the issuer's own system; the page shows a count, never card ids */
+        MerchantWarning: {
+            /** @example merchant_warning */
+            kind: string;
+            planId: string;
+            state: string;
+            label?: string;
+            mcc: string;
+            /** @description The merchant type in words */
+            type: string;
+            /** Format: int64 */
+            rows: number;
+            /** Format: int64 */
+            fraud: number;
+            /** Format: double */
+            share: number;
+            /** Format: double */
+            overall: number;
+            /** Format: double */
+            times: number;
+            /**
+             * Format: int64
+             * @description Cards seen at the code in the last 30 days of data
+             */
+            cards: number;
+            /** Format: double */
+            holdout: number;
+            message: string;
+            measure: string;
+            text: string;
+            synthetic?: string;
+            sql: string;
+        };
+        /** @description Whether a person can accept a model-driven action, and who did */
+        ActionAccept: {
+            can: boolean;
+            /** @description Why it cannot be accepted */
+            reason?: string;
+            acceptedBy?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+            /** @description The program the accepted plan became */
+            program?: string;
+            programVersion?: number;
+        };
+        ActionAccepted: {
+            planId: string;
+            kind: string;
+            program: string;
+            programVersion: number;
+            /** @description Whether anything left CEAP on this Accept; always false */
+            sent: boolean;
+            routeSet?: boolean;
+            text: string;
+            acceptedBy?: string;
+            /** Format: date-time */
+            acceptedAt?: string;
+        };
+        ModelPageLine: {
+            /** @description One plain sentence with names */
+            text: string;
+        };
         ModelPage: {
             id: string;
             finder: components["schemas"]["FinderName"];
@@ -6161,6 +6313,16 @@ export interface components {
                 overall: number;
             };
             skip?: string;
+            version?: number;
+            found?: components["schemas"]["ModelPageLine"][];
+            /** @description Why no result shows */
+            hidden?: string;
+            /** @description The finder's check in plain words */
+            check?: string;
+            /** @description The query that read the shown lines */
+            sql?: string;
+            /** @description Older READY versions a person can run the models for */
+            older?: number[];
             runs: components["schemas"]["ModelRun"][];
         };
         PeakFeePolicy: {
@@ -8380,6 +8542,33 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    acceptModelAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                planId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The accepted plan and the program it became */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActionAccepted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getModelFindings: {

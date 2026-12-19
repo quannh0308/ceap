@@ -1855,6 +1855,35 @@ func (e GetRunParamsInclude) Valid() bool {
 	}
 }
 
+// ActionAccept Whether a person can accept a model-driven action, and who did
+type ActionAccept struct {
+	AcceptedAt *time.Time `json:"acceptedAt,omitempty"`
+	AcceptedBy *string    `json:"acceptedBy,omitempty"`
+	Can        bool       `json:"can"`
+
+	// Program The program the accepted plan became
+	Program        *string `json:"program,omitempty"`
+	ProgramVersion *int    `json:"programVersion,omitempty"`
+
+	// Reason Why it cannot be accepted
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ActionAccepted defines model for ActionAccepted.
+type ActionAccepted struct {
+	AcceptedAt     *time.Time `json:"acceptedAt,omitempty"`
+	AcceptedBy     *string    `json:"acceptedBy,omitempty"`
+	Kind           string     `json:"kind"`
+	PlanId         string     `json:"planId"`
+	Program        string     `json:"program"`
+	ProgramVersion int        `json:"programVersion"`
+	RouteSet       *bool      `json:"routeSet,omitempty"`
+
+	// Sent Whether anything left CEAP on this Accept; always false
+	Sent bool   `json:"sent"`
+	Text string `json:"text"`
+}
+
 // ActionDetail defines model for ActionDetail.
 type ActionDetail struct {
 	ActionId   string             `json:"actionId"`
@@ -2337,7 +2366,9 @@ type BudgetUse struct {
 
 // BusinessAction One thing the owner can do, made from the ranked answers of one lever under one goal
 type BusinessAction struct {
-	Ask *AskCheck `json:"ask,omitempty"`
+	// Accept Whether a person can accept a model-driven action, and who did
+	Accept *ActionAccept `json:"accept,omitempty"`
+	Ask    *AskCheck     `json:"ask,omitempty"`
 
 	// Effect The expected effect with its strength, or "Effect unknown, needs a test."
 	Effect string `json:"effect"`
@@ -2355,9 +2386,12 @@ type BusinessAction struct {
 	Lever string `json:"lever"`
 
 	// Next The next rung that would measure the effect
-	Next       string `json:"next"`
-	QuestionId string `json:"questionId"`
-	Rank       int    `json:"rank"`
+	Next string `json:"next"`
+
+	// Peak A push to riders before forecast traffic peaks, sent by the owner's own app; CEAP holds no device token
+	Peak       *PeakPushPlan `json:"peak,omitempty"`
+	QuestionId string        `json:"questionId"`
+	Rank       int           `json:"rank"`
 
 	// Saw The answers the action rests on
 	Saw   []string `json:"saw"`
@@ -2369,6 +2403,9 @@ type BusinessAction struct {
 	// Test A started guidance test, its window and its read
 	Test  *GuidanceTest `json:"test,omitempty"`
 	Title string        `json:"title"`
+
+	// Warning A warning to cardholders who paid at a merchant pattern with a high fraud share, sent by the issuer's own system; the page shows a count, never card ids
+	Warning *MerchantWarning `json:"warning,omitempty"`
 
 	// Weak weak, use for ranking only, when the model the action reads scores AUC under 0.65
 	Weak *string `json:"weak,omitempty"`
@@ -4854,6 +4891,33 @@ type MemoUpdate struct {
 	Note     *string `json:"note,omitempty"`
 }
 
+// MerchantWarning A warning to cardholders who paid at a merchant pattern with a high fraud share, sent by the issuer's own system; the page shows a count, never card ids
+type MerchantWarning struct {
+	// Cards Cards seen at the code in the last 30 days of data
+	Cards   int64   `json:"cards"`
+	Fraud   int64   `json:"fraud"`
+	Holdout float64 `json:"holdout"`
+
+	// Kind Example: merchant_warning
+	Kind      string  `json:"kind"`
+	Label     *string `json:"label,omitempty"`
+	Mcc       string  `json:"mcc"`
+	Measure   string  `json:"measure"`
+	Message   string  `json:"message"`
+	Overall   float64 `json:"overall"`
+	PlanId    string  `json:"planId"`
+	Rows      int64   `json:"rows"`
+	Share     float64 `json:"share"`
+	Sql       string  `json:"sql"`
+	State     string  `json:"state"`
+	Synthetic *string `json:"synthetic,omitempty"`
+	Text      string  `json:"text"`
+	Times     float64 `json:"times"`
+
+	// Type The merchant type in words
+	Type string `json:"type"`
+}
+
 // Model defines model for Model.
 type Model struct {
 	Champion *ModelVersion  `json:"champion,omitempty"`
@@ -5055,7 +5119,13 @@ type ModelMetrics struct {
 
 // ModelPage defines model for ModelPage.
 type ModelPage struct {
-	Finder FinderName   `json:"finder"`
+	// Check The finder's check in plain words
+	Check  *string          `json:"check,omitempty"`
+	Finder FinderName       `json:"finder"`
+	Found  *[]ModelPageLine `json:"found,omitempty"`
+
+	// Hidden Why no result shows
+	Hidden *string      `json:"hidden,omitempty"`
 	Id     string       `json:"id"`
 	Judge  *FinderJudge `json:"judge,omitempty"`
 
@@ -5064,11 +5134,24 @@ type ModelPage struct {
 		Flagged float64 `json:"flagged"`
 		Overall float64 `json:"overall"`
 	} `json:"labelShare,omitempty"`
-	Runs []ModelRun `json:"runs"`
-	Skip *string    `json:"skip,omitempty"`
+
+	// Older Older READY versions a person can run the models for
+	Older *[]int     `json:"older,omitempty"`
+	Runs  []ModelRun `json:"runs"`
+	Skip  *string    `json:"skip,omitempty"`
+
+	// Sql The query that read the shown lines
+	Sql *string `json:"sql,omitempty"`
 
 	// Title Example: Forecast
-	Title string `json:"title"`
+	Title   string `json:"title"`
+	Version *int   `json:"version,omitempty"`
+}
+
+// ModelPageLine defines model for ModelPageLine.
+type ModelPageLine struct {
+	// Text One plain sentence with names
+	Text string `json:"text"`
 }
 
 // ModelRemedy defines model for ModelRemedy.
@@ -5524,6 +5607,19 @@ type Payment struct {
 // PaymentType defines model for Payment.Type.
 type PaymentType string
 
+// PeakAudience defines model for PeakAudience.
+type PeakAudience struct {
+	High float64 `json:"high"`
+
+	// Label Example: rides expected, not people reached
+	Label string  `json:"label"`
+	Low   float64 `json:"low"`
+
+	// Reached The devices the owner's route says it reached
+	Reached *int    `json:"reached,omitempty"`
+	Rides   float64 `json:"rides"`
+}
+
 // PeakFeePolicy defines model for PeakFeePolicy.
 type PeakFeePolicy struct {
 	Amount   float64             `json:"amount"`
@@ -5532,6 +5628,64 @@ type PeakFeePolicy struct {
 	Hours    []int               `json:"hours"`
 	To       *openapi_types.Date `json:"to,omitempty"`
 	Zones    []string            `json:"zones"`
+}
+
+// PeakPushPlan A push to riders before forecast traffic peaks, sent by the owner's own app; CEAP holds no device token
+type PeakPushPlan struct {
+	Audience PeakAudience `json:"audience"`
+
+	// Control The zones held out
+	Control   []string `json:"control"`
+	FeePolicy bool     `json:"feePolicy"`
+
+	// Kind Example: peak_push
+	Kind string `json:"kind"`
+
+	// Label Example: replay, not a test
+	Label       *string `json:"label,omitempty"`
+	LeadMinutes int     `json:"leadMinutes"`
+	Measure     string  `json:"measure"`
+	Method      string  `json:"method"`
+	PlanId      string  `json:"planId"`
+
+	// Route Example: webhook
+	Route string     `json:"route"`
+	Slots []PeakSlot `json:"slots"`
+	Sql   string     `json:"sql"`
+
+	// State proposed or accepted
+	State string `json:"state"`
+	Stop  string `json:"stop"`
+	Text  string `json:"text"`
+	Waits string `json:"waits"`
+}
+
+// PeakSlot defines model for PeakSlot.
+type PeakSlot struct {
+	// At The start of the peak hour
+	At time.Time `json:"at"`
+
+	// FeeLine The fee line
+	FeeLine *string `json:"feeLine,omitempty"`
+
+	// Held The paired zone that gets no push
+	Held     string  `json:"held"`
+	HeldName string  `json:"heldName"`
+	High     float64 `json:"high"`
+	Low      float64 `json:"low"`
+	Name     string  `json:"name"`
+
+	// Rides Forecast rides in the zone-hour
+	Rides float64 `json:"rides"`
+
+	// SendAt When the owner's app sends the push
+	SendAt time.Time `json:"sendAt"`
+
+	// Text The fixed push text
+	Text string `json:"text"`
+
+	// Zone The zone id; the page shows the name
+	Zone string `json:"zone"`
 }
 
 // Person defines model for Person.
@@ -7795,6 +7949,9 @@ type ServerInterface interface {
 	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	// (POST /families/remine)
 	RemineFamilies(w http.ResponseWriter, r *http.Request)
+	// AcceptModelAction Accept a model-driven action (a peak push or a merchant warning); it becomes a program whose runs send through the owner's route after a person approves each run, and nothing is sent by the Accept itself
+	// (POST /families/{id}/actions/{planId}/accept)
+	AcceptModelAction(w http.ResponseWriter, r *http.Request, id DatasetId, planId string)
 	// AskCeap Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 	// (POST /families/{id}/asks)
 	AskCeap(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -9861,6 +10018,41 @@ func (siw *ServerInterfaceWrapper) RemineFamilies(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemineFamilies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptModelAction operation middleware
+func (siw *ServerInterfaceWrapper) AcceptModelAction(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "planId" -------------
+	var planId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "planId", r.PathValue("planId"), &planId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "planId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptModelAction(w, r, id, planId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12653,6 +12845,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/asks", wrapper.AskCeap)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/asks/{askId}", wrapper.GetFreeAsk)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/pipeline", wrapper.GetPipeline)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/actions/{planId}/accept", wrapper.AcceptModelAction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/findings", wrapper.GetModelFindings)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/hypotheses", wrapper.GetHypotheses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/models/{finder}", wrapper.GetModelPage)
@@ -17122,6 +17315,85 @@ func (response RemineFamilies403JSONResponse) VisitRemineFamiliesResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptModelActionRequestObject struct {
+	Id     DatasetId `json:"id"`
+	PlanId string    `json:"planId"`
+}
+
+type AcceptModelActionResponseObject interface {
+	VisitAcceptModelActionResponse(w http.ResponseWriter) error
+}
+
+type AcceptModelAction200JSONResponse ActionAccepted
+
+func (response AcceptModelAction200JSONResponse) VisitAcceptModelActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptModelAction401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AcceptModelAction401JSONResponse) VisitAcceptModelActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptModelAction403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response AcceptModelAction403JSONResponse) VisitAcceptModelActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptModelAction404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AcceptModelAction404JSONResponse) VisitAcceptModelActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptModelAction409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AcceptModelAction409JSONResponse) VisitAcceptModelActionResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -23875,6 +24147,9 @@ type StrictServerInterface interface {
 	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	// (POST /families/remine)
 	RemineFamilies(ctx context.Context, request RemineFamiliesRequestObject) (RemineFamiliesResponseObject, error)
+	// AcceptModelAction Accept a model-driven action (a peak push or a merchant warning); it becomes a program whose runs send through the owner's route after a person approves each run, and nothing is sent by the Accept itself
+	// (POST /families/{id}/actions/{planId}/accept)
+	AcceptModelAction(ctx context.Context, request AcceptModelActionRequestObject) (AcceptModelActionResponseObject, error)
 	// AskCeap Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 	// (POST /families/{id}/asks)
 	AskCeap(ctx context.Context, request AskCeapRequestObject) (AskCeapResponseObject, error)
@@ -25950,6 +26225,33 @@ func (sh *strictHandler) RemineFamilies(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemineFamiliesResponseObject); ok {
 		if err := validResponse.VisitRemineFamiliesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AcceptModelAction operation middleware
+func (sh *strictHandler) AcceptModelAction(w http.ResponseWriter, r *http.Request, id DatasetId, planId string) {
+	var request AcceptModelActionRequestObject
+
+	request.Id = id
+	request.PlanId = planId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AcceptModelAction(ctx, request.(AcceptModelActionRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptModelAction")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptModelActionResponseObject); ok {
+		if err := validResponse.VisitAcceptModelActionResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

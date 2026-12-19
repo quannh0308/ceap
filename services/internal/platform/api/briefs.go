@@ -212,10 +212,14 @@ func (s *Server) addBusiness(ctx context.Context, f home.Family, out *gen.DataPr
 		return nil
 	}
 	ask := cube.CheckAsk(f.Table(p.Dataset), p.Shape)
+	list := s.leadWithModel(ctx, f.ID, p.Version, cube.BusinessActions(qs, ask))
 	if err := convertJSON(struct {
 		Business []cube.BusinessAction `json:"business"`
 		Ask      cube.AskCheck         `json:"ask"`
-	}{cube.BusinessActions(qs, ask), ask}, out); err != nil {
+	}{list, ask}, out); err != nil {
+		return err
+	}
+	if err := s.addAccept(ctx, f.ID, qs.Guidance, list, *out.Business); err != nil {
 		return err
 	}
 	t, err := s.readGuidanceTest(ctx, f)

@@ -1156,6 +1156,33 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /families/{id}/actions/{planId}/accept:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - name: planId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^(pp|mw)-[A-Za-z0-9_-]{1,120}$" }
+    post:
+      operationId: acceptModelAction
+      x-ceap-right: approve
+      x-ceap-object: family:path.id
+      summary: Accept a model-driven action (a peak push or a merchant warning); it becomes a program whose runs send through the owner's route after a person approves each run, and nothing is sent by the Accept itself
+      responses:
+        "200":
+          description: The accepted plan and the program it became
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ActionAccepted"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
   /families/{id}/findings:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -7353,6 +7380,9 @@ components:
         guidance: { $ref: "#/components/schemas/GuidancePlan" }
         weak: { type: string, description: "weak, use for ranking only, when the model the action reads scores AUC under 0.65" }
         test: { $ref: "#/components/schemas/GuidanceTest" }
+        peak: { $ref: "#/components/schemas/PeakPushPlan" }
+        warning: { $ref: "#/components/schemas/MerchantWarning" }
+        accept: { $ref: "#/components/schemas/ActionAccept" }
     GuidanceStartInput:
       type: object
       properties:
@@ -9030,6 +9060,103 @@ components:
       required: [version]
       properties:
         version: { type: integer, minimum: 1 }
+    PeakSlot:
+      type: object
+      required: [zone, name, at, sendAt, rides, low, high, held, heldName, text]
+      properties:
+        zone: { type: string, description: The zone id; the page shows the name }
+        name: { type: string }
+        at: { type: string, format: date-time, description: The start of the peak hour }
+        sendAt: { type: string, format: date-time, description: When the owner's app sends the push }
+        rides: { type: number, format: double, description: Forecast rides in the zone-hour }
+        low: { type: number, format: double }
+        high: { type: number, format: double }
+        held: { type: string, description: The paired zone that gets no push }
+        heldName: { type: string }
+        text: { type: string, description: The fixed push text }
+        feeLine: { type: string, description: The fee line, only when the owner's fee policy covers the zone and hour }
+    PeakAudience:
+      type: object
+      required: [rides, low, high, label]
+      properties:
+        rides: { type: number, format: double }
+        low: { type: number, format: double }
+        high: { type: number, format: double }
+        label: { type: string, example: "rides expected, not people reached" }
+        reached: { type: integer, description: The devices the owner's route says it reached, once it sends one back }
+    PeakPushPlan:
+      type: object
+      description: A push to riders before forecast traffic peaks, sent by the owner's own app; CEAP holds no device token
+      required: [kind, planId, state, route, leadMinutes, slots, control, audience, method, measure, waits, stop, feePolicy, text, sql]
+      properties:
+        kind: { type: string, example: peak_push }
+        planId: { type: string }
+        state: { type: string, description: "proposed or accepted" }
+        label: { type: string, example: "replay, not a test" }
+        route: { type: string, example: webhook }
+        leadMinutes: { type: integer }
+        slots: { type: array, items: { $ref: "#/components/schemas/PeakSlot" } }
+        control: { type: array, items: { type: string }, description: The zones held out, as ids }
+        audience: { $ref: "#/components/schemas/PeakAudience" }
+        method: { type: string }
+        measure: { type: string }
+        waits: { type: string }
+        stop: { type: string }
+        feePolicy: { type: boolean }
+        text: { type: string }
+        sql: { type: string }
+    MerchantWarning:
+      type: object
+      description: A warning to cardholders who paid at a merchant pattern with a high fraud share, sent by the issuer's own system; the page shows a count, never card ids
+      required: [kind, planId, state, mcc, type, rows, fraud, share, overall, times, cards, holdout, message, measure, text, sql]
+      properties:
+        kind: { type: string, example: merchant_warning }
+        planId: { type: string }
+        state: { type: string }
+        label: { type: string }
+        mcc: { type: string }
+        type: { type: string, description: The merchant type in words }
+        rows: { type: integer, format: int64 }
+        fraud: { type: integer, format: int64 }
+        share: { type: number, format: double }
+        overall: { type: number, format: double }
+        times: { type: number, format: double }
+        cards: { type: integer, format: int64, description: Cards seen at the code in the last 30 days of data }
+        holdout: { type: number, format: double }
+        message: { type: string }
+        measure: { type: string }
+        text: { type: string }
+        synthetic: { type: string }
+        sql: { type: string }
+    ActionAccept:
+      type: object
+      description: Whether a person can accept a model-driven action, and who did
+      required: [can]
+      properties:
+        can: { type: boolean }
+        reason: { type: string, description: Why it cannot be accepted, such as a failed power check }
+        acceptedBy: { type: string }
+        acceptedAt: { type: string, format: date-time }
+        program: { type: string, description: The program the accepted plan became }
+        programVersion: { type: integer }
+    ActionAccepted:
+      type: object
+      required: [planId, kind, program, programVersion, sent, text]
+      properties:
+        planId: { type: string }
+        kind: { type: string }
+        program: { type: string }
+        programVersion: { type: integer }
+        sent: { type: boolean, description: Whether anything left CEAP on this Accept; always false, a run sends through the route after a person approves it }
+        routeSet: { type: boolean }
+        text: { type: string }
+        acceptedBy: { type: string }
+        acceptedAt: { type: string, format: date-time }
+    ModelPageLine:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, description: One plain sentence with names, not ids; every number comes from the stored model output }
     ModelPage:
       type: object
       required: [id, finder, title, runs]
@@ -9046,6 +9173,18 @@ components:
             flagged: { type: number, format: double }
             overall: { type: number, format: double }
         skip: { type: string }
+        version: { type: integer }
+        found:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/ModelPageLine" }
+        hidden: { type: string, description: Why no result shows, such as a failed check or a skipped run }
+        check: { type: string, description: The finder's check in plain words, its value and its bar }
+        sql: { type: string, description: The query that read the shown lines, for the engineer view }
+        older:
+          type: array
+          items: { type: integer }
+          description: Older READY versions a person can run the models for
         runs:
           type: array
           items: { $ref: "#/components/schemas/ModelRun" }

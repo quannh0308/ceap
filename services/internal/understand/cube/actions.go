@@ -127,6 +127,9 @@ type BusinessAction struct {
 	Guidance   *Guidance `json:"guidance,omitempty"`
 	// Weak is "weak: use for ranking only" when the model the action reads scores AUC under WeakAUC.
 	Weak string `json:"weak,omitempty"`
+	// Peak and Warning are the model-driven plans behind the action; a person's Accept turns one into a program.
+	Peak    *PeakPush      `json:"peak,omitempty"`
+	Warning *RiskyMerchant `json:"warning,omitempty"`
 
 	anyWhere string
 }

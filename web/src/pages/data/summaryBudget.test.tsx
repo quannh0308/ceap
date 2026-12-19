@@ -29,6 +29,15 @@ function words(text: string | null): number {
   return (text ?? '').split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
 }
 
+/** visibleText is the text a reader sees, with the same rules as visibleWords. */
+export function visibleText(el: Element): string {
+  if (hidden(el)) return '';
+  return Array.from(el.childNodes).map((child) => {
+    if (child.nodeType === Node.TEXT_NODE) return child.textContent ?? '';
+    return child.nodeType === Node.ELEMENT_NODE && !folded(el, child as Element) ? ` ${visibleText(child as Element)}` : '';
+  }).join('');
+}
+
 /** visibleWords counts the words a reader sees: closed folds, chart tooltips, hover-only run lines and screen-reader text stay out. */
 export function visibleWords(el: Element): number {
   if (hidden(el)) return 0;
@@ -67,4 +76,37 @@ test('without findings the card is not drawn and the story keeps its places sent
   expect(screen.queryByRole('region', { name: 'What the models found' })).toBeNull();
   console.info(`nyc_yellow Summary: ${words} visible words with no findings`);
   expect(words).toBeLessThanOrEqual(PRE_48_WORDS);
+});
+
+/** LANE_GUI_WORDS is the nyc_yellow Summary's visible word count with 4 findings after the spec 48 GUI lane (2bbbdd62). */
+export const LANE_GUI_WORDS = 475;
+
+const peakAction = {
+  id: 'pp-ab3bfbb2b9e5a8e7', goal: 'Fewer riders caught in forecast traffic peaks', rank: 1, lever: 'move', kind: 'guidance', title: 'Warn riders before forecast traffic peaks',
+  where: '10 zone-hours in 6 zones, Tue 3 Jan 16:00 to Thu 5 Jan 14:00', effect: 'Effect unknown, needs a test.', who: "you, through your app's push route",
+  next: 'holdout test with matched zone pairs', questionId: '', evidence: [], saw: [], score: 0,
+  peak: { kind: 'peak_push', planId: 'pp-ab3bfbb2b9e5a8e7', state: 'proposed', label: 'replay, not a test', route: 'webhook', leadMinutes: 45, slots: [], control: [],
+    audience: { rides: 6000, low: 5000, high: 7000, label: 'rides expected, not people reached' }, method: '', measure: '', waits: '', stop: '', feePolicy: false, text: '', sql: '' },
+  accept: { can: true },
+};
+
+function withPeak(): Routes {
+  const proposals = fixture.routes['/datasets/nyc_yellow/proposals'] as { business: unknown[] };
+  const business = [peakAction, ...proposals.business.map((b, i) => ({ ...(b as object), rank: i + 2 }))];
+  return { ...fixture.routes, '/datasets/nyc_yellow/proposals': { ...proposals, business } };
+}
+
+test('the Summary leads with the model-driven action and stays within the GUI lane word count', async () => {
+  const words = await summaryWords(withPeak());
+  const suggested = screen.getByRole('region', { name: 'Suggested actions' });
+  expect(suggested.querySelector('.business-lead strong')?.textContent).toBe('Warn riders before forecast traffic peaks');
+  console.info(`nyc_yellow Summary: ${words} visible words with the peak push leading, GUI lane ${LANE_GUI_WORDS}`);
+  expect(words).toBeLessThanOrEqual(LANE_GUI_WORDS);
+});
+
+test('the customer view of the Summary names no table id', async () => {
+  await summaryWords(withPeak());
+  const summary = document.body.querySelector('.summary');
+  const text = summary ? visibleText(summary) : '';
+  for (const table of ['nyc_yellow', 'taxi_zones', 'weather_central_park', 'fhv_trips', 'ds_', '__cube']) expect(text).not.toContain(table);
 });
