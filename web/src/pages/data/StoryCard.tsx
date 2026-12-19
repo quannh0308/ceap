@@ -4,7 +4,7 @@ import { readData } from '../../api/result';
 import type { components } from '../../api/schema';
 import { Link } from 'react-router-dom';
 import { Button } from '../../ui/Button';
-import { firstSentence } from './summaryWords';
+import { firstSentence, firstSentences } from './summaryWords';
 import { Card } from '../../ui/Surfaces';
 
 export type FamilyStory = components['schemas']['FamilyStory'];
@@ -69,15 +69,19 @@ function MiniChart({ s }: { s: StoryStatement }) {
   );
 }
 
+/** Statement shows the statement's first sentence; its caveats sit in the fold with the SQL. */
 function Statement({ s, n }: { s: StoryStatement; n: number }) {
+  const first = firstSentences(s.text, 1);
+  const rest = s.text.slice(first.length).trim();
   return (
     <li className="story-statement">
       <span className="story-number" aria-hidden="true">{n}</span>
       <div className="story-body">
-        <p>{s.text}</p>
+        <p>{first}</p>
         <MiniChart s={s} />
         <details className="story-sql">
-          <summary>SQL and cube rows</summary>
+          <summary>{rest ? 'More' : 'SQL and cube rows'}</summary>
+          {rest && <p>{rest}</p>}
           <p className="muted">Out of: {s.denominator}. Cube rows: <code>{s.cells}</code></p>
           <pre>{s.sql}</pre>
         </details>
@@ -100,27 +104,33 @@ function NotBuilt({ id, story }: { id: string; story: FamilyStory }) {
   );
 }
 
-export function StoryCard({ id }: { id: string }) {
-  const story = useStory(id).data;
-  if (!story) return null;
+function BuiltStory({ id, story }: { id: string; story: FamilyStory }) {
+  const more = story.statements.length - SHOWN;
+  return (
+    <>
+      {story.repeats && <p className="story-repeats"><strong>{story.repeats}</strong></p>}
+      <ol className="story-list" title={story.shapeLine}>{story.statements.slice(0, SHOWN).map((s, i) => <Statement key={s.id} s={s} n={i + 1} />)}</ol>
+      {more > 0 && (
+        <details className="story-more">
+          <summary>{more} more {more === 1 ? 'finding' : 'findings'}</summary>
+          <ol className="story-list" start={SHOWN + 1}>{story.statements.slice(SHOWN).map((s, i) => <Statement key={s.id} s={s} n={SHOWN + i + 1} />)}</ol>
+        </details>
+      )}
+      {story.cleanDrop && <p className="muted story-clean">{firstSentence(story.cleanDrop)} <Link to={`/data/${id}/quality`}>See quality</Link></p>}
+    </>
+  );
+}
+
+/** StoryCard tells the story; the statements in hide leave it because another Summary card already says them. */
+export function StoryCard({ id, hide = [] }: { id: string; hide?: string[] }) {
+  const data = useStory(id).data;
+  if (!data) return null;
+  const story = { ...data, statements: data.statements.filter((s) => !hide.includes(s.id)) };
+  const built = story.status === 'built';
   return (
     <Card title="What the data says" label="Data story" variant="elevated">
-      {story.shapeLine && <p className="story-shape muted">{story.shapeLine}</p>}
-      {story.status !== 'built' ? (
-        <NotBuilt id={id} story={story} />
-      ) : (
-        <>
-          {story.repeats && <p className="story-repeats"><strong>{story.repeats}</strong></p>}
-          <ol className="story-list">{story.statements.slice(0, SHOWN).map((s, i) => <Statement key={s.id} s={s} n={i + 1} />)}</ol>
-          {story.statements.length > SHOWN && (
-            <details className="story-more">
-              <summary>{story.statements.length - SHOWN} more {story.statements.length - SHOWN === 1 ? 'finding' : 'findings'}</summary>
-              <ol className="story-list" start={SHOWN + 1}>{story.statements.slice(SHOWN).map((s, i) => <Statement key={s.id} s={s} n={SHOWN + i + 1} />)}</ol>
-            </details>
-          )}
-          {story.cleanDrop && <p className="muted story-clean">{firstSentence(story.cleanDrop)} <Link to={`/data/${id}/quality`}>See quality</Link></p>}
-        </>
-      )}
+      {story.shapeLine && !built && <p className="story-shape muted">{story.shapeLine}</p>}
+      {built ? <BuiltStory id={id} story={story} /> : <NotBuilt id={id} story={story} />}
     </Card>
   );
 }

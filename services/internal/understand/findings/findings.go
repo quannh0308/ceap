@@ -1,0 +1,348 @@
+// Package findings turns the judged outputs of the model finders into the Summary card "What the models found": at
+// most four sentences with names, not ids, each with a chip and a link to its evidence.
+package findings
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+)
+
+const (
+	Forecast  = "forecast"
+	Segments  = "segments"
+	Anomalies = "anomalies"
+	Changes   = "changes"
+	Ideas     = "ideas"
+
+	// MaxItems is the most the card shows.
+	MaxItems = 4
+
+	stateSkipped   = "skipped"
+	stateSucceeded = "succeeded"
+)
+
+// Order is the finder order of the picture lane and the model pages.
+var Order = []string{Forecast, Segments, Anomalies, Changes, Ideas}
+
+// Judge is a finder's own check: its value, its bar and whether it passed.
+type Judge struct {
+	Name   string  `json:"name"`
+	Value  float64 `json:"value"`
+	Bar    float64 `json:"bar"`
+	Passed bool    `json:"passed"`
+}
+
+// Run is one finder run record of a dataset version, as the finder jobs write it under MODELRUN#<dataset>.
+type Run struct {
+	Dataset string `json:"dataset"`
+	Version int    `json:"version"`
+	Finder  string `json:"finder"`
+	RunID   string `json:"runId"`
+	Rows    int64  `json:"rows"`
+	At      string `json:"at"`
+	State   string `json:"state"`
+	Judge   *Judge `json:"judge,omitempty"`
+	Skip    string `json:"skip,omitempty"`
+}
+
+// Passed is whether the run wrote rows its judge passed; only those reach the Summary.
+func (r Run) Passed() bool {
+	return r.State == stateSucceeded && r.Judge != nil && r.Judge.Passed
+}
+
+// Item is one sentence of the card.
+type Item struct {
+	Finder string `json:"finder"`
+	Text   string `json:"text"`
+	Chip   string `json:"chip"`
+	Link   string `json:"link"`
+	Judge  *Judge `json:"judge,omitempty"`
+	// Place is whether the sentence names a place, so the story's places sentence leaves the Summary.
+	Place bool `json:"place,omitempty"`
+}
+
+// Skip is a finder that did not run, with its one-line reason.
+type Skip struct {
+	Finder string `json:"finder"`
+	Reason string `json:"reason"`
+}
+
+// Findings is the card of one dataset version, stored with the home so the Summary reads no finder table.
+type Findings struct {
+	Dataset string `json:"dataset"`
+	Version int    `json:"version"`
+	Items   []Item `json:"items"`
+	Skipped []Skip `json:"skipped"`
+	// Runs is the newest run of each finder, so the picture's finder cards say when they last ran.
+	Runs    []Run  `json:"runs"`
+	BuiltAt string `json:"builtAt"`
+}
+
+// Peak is the top forecast peak.
+type Peak struct {
+	Measure, Series string
+	At              time.Time
+	Value           float64
+	Peaks           int64
+}
+
+// Group is one group of the segments finder.
+type Group struct {
+	Kind, Name string
+	Size       int64
+}
+
+// Unusual is what the anomaly finder flagged: the entity summary and the largest unusual time.
+type Unusual struct {
+	EntityKind         string
+	Flagged, Eligible  int64
+	LabelShare         float64
+	HasLabels          bool
+	TimeFlags          int64
+	Series             string
+	At                 time.Time
+	Value, Expected    float64
+	HasTime, HasEntity bool
+}
+
+// Change is the largest change point and the part that holds most of it.
+type Change struct {
+	Measure, Grain  string
+	At              time.Time
+	Before, After   float64
+	Dimension, Part string
+	PartValue       float64
+	HasPart         bool
+}
+
+// Outputs is what the readers took from the finder tables of one version.
+type Outputs struct {
+	Peak    *Peak
+	Groups  []Group
+	Unusual *Unusual
+	Change  *Change
+	Ideas   []string
+	// Label names the outcome the anomaly label share counts, such as "fraud".
+	Label string
+}
+
+// Build makes the card from the finder runs and their outputs. A finder whose judge failed shows no item; its failure
+// shows on its model page.
+func Build(runs []Run, out Outputs, names cube.ZoneNames) Findings {
+	newest := Newest(runs)
+	f := Findings{Items: []Item{}, Skipped: []Skip{}, Runs: newest}
+	passed := map[string]*Judge{}
+	for _, r := range newest {
+		f.Dataset, f.Version = r.Dataset, r.Version
+		switch {
+		case r.State == stateSkipped:
+			f.Skipped = append(f.Skipped, Skip{Finder: r.Finder, Reason: r.Skip})
+		case r.Passed():
+			passed[r.Finder] = r.Judge
+		}
+	}
+	var ideas []Item
+	for _, text := range out.Ideas {
+		if passed[Ideas] != nil {
+			ideas = append(ideas, Item{Finder: Ideas, Text: text, Chip: "Idea tested, held", Link: link(Ideas), Judge: passed[Ideas]})
+		}
+	}
+	var all []Item
+	if len(ideas) > 0 {
+		all = append(all, ideas[0])
+	}
+	for _, it := range []func(Outputs, cube.ZoneNames) (Item, bool){forecastItem, segmentsItem, anomaliesItem, changesItem} {
+		if item, ok := it(out, names); ok && passed[item.Finder] != nil {
+			item.Judge = passed[item.Finder]
+			if item.Finder == Segments {
+				item.Chip = fmt.Sprintf("Groups, stable %s", strconv.FormatFloat(item.Judge.Value, 'f', 1, 64))
+			}
+			all = append(all, item)
+		}
+	}
+	if len(ideas) > 1 {
+		all = append(all, ideas[1:]...)
+	}
+	f.Items = all[:min(len(all), MaxItems)]
+	return f
+}
+
+// Newest keeps the newest run of each finder, in the lane order.
+func Newest(runs []Run) []Run {
+	by := map[string]Run{}
+	for _, r := range runs {
+		if old, ok := by[r.Finder]; !ok || r.At > old.At {
+			by[r.Finder] = r
+		}
+	}
+	out := []Run{}
+	for _, name := range Order {
+		if r, ok := by[name]; ok {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+func link(finder string) string { return "models/" + finder }
+
+func forecastItem(out Outputs, names cube.ZoneNames) (Item, bool) {
+	p := out.Peak
+	if p == nil || p.At.IsZero() {
+		return Item{}, false
+	}
+	where, place := placeOf(p.Series, names)
+	text := fmt.Sprintf("The forecast's busiest hour ahead: %s on %s at %s, with %s %s expected.", where, p.At.Format("Mon 2 Jan"), p.At.Format("15:04"),
+		number(p.Value), measureWord(p.Measure))
+	return Item{Finder: Forecast, Text: text, Chip: "Forecast, backtest", Link: link(Forecast), Place: place}, true
+}
+
+func segmentsItem(out Outputs, _ cube.ZoneNames) (Item, bool) {
+	if len(out.Groups) < 2 {
+		return Item{}, false
+	}
+	groups := slices.Clone(out.Groups)
+	slices.SortStableFunc(groups, func(a, b Group) int { return int(b.Size - a.Size) })
+	kind := plural(groups[0].Kind)
+	var named []string
+	for _, g := range groups {
+		if g.Name != "" {
+			named = append(named, g.Name)
+		}
+	}
+	text := fmt.Sprintf("%s kinds of %s, the largest with %s.", spell(len(groups)), kind, plural2(groups[0].Size, groups[0].Kind))
+	if len(named) == len(groups) {
+		text = fmt.Sprintf("%s kinds of %s: %s.", spell(len(groups)), kind, joinWords(named))
+	}
+	return Item{Finder: Segments, Text: text, Link: link(Segments)}, true
+}
+
+func anomaliesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
+	u := out.Unusual
+	switch {
+	case u == nil:
+		return Item{}, false
+	case u.HasEntity && u.Flagged > 0:
+		text := fmt.Sprintf("%s of %s look unusual.", number(float64(u.Flagged)), plural2(u.Eligible, u.EntityKind))
+		if u.HasLabels && out.Label != "" {
+			held := int64(math.Round(u.LabelShare * float64(u.Flagged)))
+			text = fmt.Sprintf("%s of %s look unusual; %s of them hold %s rows.", number(float64(u.Flagged)), plural2(u.Eligible, u.EntityKind), number(float64(held)), out.Label)
+		}
+		return Item{Finder: Anomalies, Text: text, Chip: "Unusual " + plural(u.EntityKind), Link: link(Anomalies)}, true
+	case u.HasTime && u.TimeFlags > 0:
+		where, place := placeOf(u.Series, names)
+		text := fmt.Sprintf("%s unusual %s; the largest: %s on %s at %s, %s against %s expected.", number(float64(u.TimeFlags)), map[bool]string{true: "hour", false: "hours"}[u.TimeFlags == 1],
+			where, u.At.Format("2 Jan 2006"), u.At.Format("15:04"), number(u.Value), number(u.Expected))
+		return Item{Finder: Anomalies, Text: text, Chip: "Unusual hours", Link: link(Anomalies), Place: place}, true
+	}
+	return Item{}, false
+}
+
+func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
+	c := out.Change
+	if c == nil || c.Before == 0 || c.At.IsZero() {
+		return Item{}, false
+	}
+	move := (c.After - c.Before) / c.Before
+	verb := "rose"
+	if move < 0 {
+		verb = "fell"
+	}
+	text := fmt.Sprintf("%s %s %s from %s.", sentence(measureWord(c.Measure)), verb, pct(math.Abs(move)), c.At.Format("Jan 2006"))
+	place := false
+	if c.HasPart && c.After != c.Before {
+		share := c.PartValue / (c.After - c.Before)
+		part := c.Part
+		if c.Dimension == "place" {
+			part, place = placeOf(c.Part, names)
+		}
+		text = fmt.Sprintf("%s %s %s from %s; %s holds %s of the change.", sentence(measureWord(c.Measure)), verb, pct(math.Abs(move)), c.At.Format("Jan 2006"), part, pct(share))
+	}
+	return Item{Finder: Changes, Text: text, Chip: "What changed, parts sum", Link: link(Changes), Place: place}, true
+}
+
+// placeOf names a series that starts with a place id by the zone lookup; the id stays in the engineer view.
+func placeOf(series string, names cube.ZoneNames) (string, bool) {
+	head, _, _ := strings.Cut(strings.TrimSpace(series), " ")
+	if z, ok := names[head]; ok && z.Name != "" {
+		return z.Label(), true
+	}
+	if _, err := strconv.Atoi(head); err == nil && head != "" {
+		return "zone " + head, true
+	}
+	return series, false
+}
+
+func measureWord(m string) string {
+	w := strings.ReplaceAll(strings.TrimSpace(m), "_", " ")
+	if w == "" || w == "rows" {
+		return "rows"
+	}
+	return w
+}
+
+func plural(kind string) string {
+	k := strings.ReplaceAll(kind, "_", " ")
+	switch {
+	case k == "":
+		return "rows"
+	case strings.HasSuffix(k, "s"):
+		return k
+	}
+	return k + "s"
+}
+
+func plural2(n int64, kind string) string {
+	if n == 1 {
+		return "1 " + strings.ReplaceAll(kind, "_", " ")
+	}
+	return number(float64(n)) + " " + plural(kind)
+}
+
+func spell(n int) string {
+	if n >= 2 && n <= 9 {
+		return []string{"", "", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine"}[n]
+	}
+	return strconv.Itoa(n)
+}
+
+func joinWords(items []string) string {
+	if len(items) <= 1 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
+}
+
+func sentence(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+func pct(v float64) string { return strconv.FormatFloat(100*v, 'f', 1, 64) + "%" }
+
+// number writes a count with thousands separators, or one decimal for a fraction.
+func number(v float64) string {
+	if v != math.Trunc(v) {
+		return strconv.FormatFloat(v, 'f', 1, 64)
+	}
+	s := strconv.FormatInt(int64(math.Abs(v)), 10)
+	var b strings.Builder
+	if v < 0 {
+		b.WriteByte('-')
+	}
+	for i, c := range s {
+		if i > 0 && (len(s)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(c)
+	}
+	return b.String()
+}

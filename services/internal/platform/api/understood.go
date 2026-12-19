@@ -61,6 +61,13 @@ func (s *Server) readUnderstanding(ctx context.Context, id string) (pipeline.Und
 	if u.Sources, err = s.readSources(ctx, x.Family.ID); err != nil {
 		return u, err
 	}
+	card, ok, err := s.readModelFindings(ctx, x.Family)
+	if err != nil {
+		return u, err
+	}
+	if ok {
+		u.Findings = &card
+	}
 	u.Models, err = s.learnedModels(ctx, x.Family)
 	return u, err
 }

@@ -4411,6 +4411,12 @@ a.cd-link:hover .cd-title {
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.cd-run-hover { display: none; }
+.cd-card:hover > .cd-run-hover, .cd-card:focus-within > .cd-run-hover { display: block; }
+.step-runs { margin: var(--space-1) 0; font-size: 13px; color: var(--md-sys-color-on-surface-variant); }
+#model-findings .finding-item { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-2); align-items: baseline; }
+#model-findings .finding-item + .finding-item { margin-top: var(--space-2); }
+
 .summary .business-facts.compact { margin: var(--space-2) 0; }
 .summary .suggested.chore strong { font-weight: 500; }
 .summary .findings li + li { margin-top: var(--space-2); }
@@ -4423,6 +4429,7 @@ a.cd-link:hover .cd-title {
 .summary .suggested.chore .muted:empty { display: none; }
 @media (min-width: 840px) {
   .summary .summary-cards { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+  .summary .summary-cards.summary-found { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
 }
 
 .data-family td .chip { white-space: nowrap; }

@@ -43,6 +43,7 @@ function StepCardView({ id, card }: { id: string; card: StepCard }) {
         <span className="step-number" aria-hidden="true">{card.number}</span>
         <h3 className="step-name" aria-label={`Step ${card.number}: ${card.name}`}>{card.name}</h3>
       </div>
+      {card.runs && <p className="step-runs">{card.runs.words}</p>}
       <p className="step-does muted">{card.does}</p>
       {(card.state !== 'done' || card.counts.length === 0) && <p className="step-text">{card.text}</p>}
       {card.counts.length > 0 && (

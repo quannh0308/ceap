@@ -36,6 +36,15 @@ export function pinDemo(family: string, label: string, value: number, unit = 'co
   return pin;
 }
 
+const PERSON_STEPS = new Set(['1-0', '1-7', '2-4']);
+
+/** demoRuns says who starts a demo step and when it runs, as the API's StepCard runs words do. */
+function demoRuns(loop: number, n: number): StepCard['runs'] {
+  if (PERSON_STEPS.has(`${loop}-${n}`)) return { starts: 'person', words: 'Runs when a person accepts an action.' };
+  if (loop === 2 || n >= 5) return { starts: 'schedule', flow: 'relearn', words: 'Runs on its own every Monday 03:00 UTC. Not run yet. Next: Mon 21 Dec 03:00 UTC.' };
+  return { starts: 'inside_load', flow: 'new_data', words: 'Runs inside the load, in the flow When new data lands. Last run 18 Dec 22:20 UTC. Next: after the next load.' };
+}
+
 export function buildDemoPipeline(id: string, rows: number) {
   const counted = (label: string, value: number, unit = 'count') => ({ label, value, unit, pin: pinDemo(id, label, value, unit) });
   const texts: Record<string, [string, string, string?, ReturnType<typeof counted>[]?]> = {
@@ -50,7 +59,7 @@ export function buildDemoPipeline(id: string, rows: number) {
   };
   const cards: StepCard[] = STEPS.map(([loop, number, name, does, link]) => {
     const [state, text, next, counts] = texts[`${loop}-${number}`] ?? ['not_run', 'Not run yet.'];
-    return { loop, number, name, does, link, state, text, next, counts: counts ?? [] };
+    return { loop, number, name, does, link, state, text, next, counts: counts ?? [], runs: demoRuns(loop, number) };
   });
   const pipeline = { id, name: id, span: `${rows.toLocaleString('en-US')} rows`, coldStart: cards.filter((c) => c.loop === 1), production: cards.filter((c) => c.loop === 2) };
   return { pipeline };

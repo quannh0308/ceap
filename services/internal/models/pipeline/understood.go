@@ -8,15 +8,16 @@ import (
 	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/findings"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
 const (
 	LaneData     = "Your data"
 	LaneRead     = "What CEAP read"
+	LaneFound    = "What the models found"
 	LanePredict  = "What CEAP can predict"
 	LaneProposes = "What CEAP proposes"
-	LaneOutside  = "Outside data CEAP joined"
 
 	// BrainCron is when the weekly relearn runs, as the brain schedule writes it.
 	BrainCron = "cron(0 3 ? * MON *)"
@@ -50,6 +51,8 @@ type Understanding struct {
 	Blocking  int
 	Sources   []cube.Enriched
 	Models    []brain.Model
+	// Findings is the stored card of what the models found on the shown version; nil before any finder ran.
+	Findings  *findings.Findings
 	Accepted  map[string]bool
 	Proposals int
 	// TopAction is the title of the top-ranked business action, when the questions made one.
@@ -109,17 +112,64 @@ func DrawUnderstanding(u *Understanding, joined string) Picture {
 			p.Arrows = append(p.Arrows, DiagramArrow{From: "t:" + l.From, To: "t:" + l.To, Label: JoinWords(l.Column)})
 		}
 	}
-	read := readLane(u, &p)
-	p.Lanes = append(p.Lanes, data, read)
-	if len(u.Sources) > 0 {
-		outside := DiagramLane{Name: LaneOutside, Unordered: true}
-		for i := range u.Sources {
-			outside.Cards = append(outside.Cards, sourceCard(&u.Sources[i]))
+	for i := range u.Sources {
+		data.Cards = append(data.Cards, sourceCard(&u.Sources[i]))
+		if u.Plan != nil {
+			p.Arrows = append(p.Arrows, DiagramArrow{From: "s:" + u.Sources[i].Source.ID, To: "t:" + u.Plan.Dataset, Label: sourceJoin(&u.Sources[i], u.Plan)})
 		}
-		p.Lanes = append(p.Lanes, outside)
 	}
-	p.Lanes = append(p.Lanes, predictLane(u, &p), proposeLane(u))
+	data.Unordered = len(u.Sources) > 0
+	read := readLane(u, &p)
+	p.Lanes = append(p.Lanes, data, read, foundLane(u), predictLane(u, &p), proposeLane(u))
 	return p
+}
+
+// sourceJoin names what an outside source joins on, in plain words: "joins on pickup zone and day".
+func sourceJoin(e *cube.Enriched, p *cube.Plan) string {
+	var on []string
+	if _, ok := e.Source.Join["place"]; ok {
+		zone := "zone"
+		if c := strings.ToLower(p.Place); strings.HasPrefix(c, "pu") || strings.Contains(c, "pickup") {
+			zone = "pickup zone"
+		}
+		on = append(on, zone)
+	}
+	if _, ok := e.Source.Join["time"]; ok {
+		on = append(on, "day")
+	}
+	if len(on) == 0 {
+		return "joins by key"
+	}
+	return "joins on " + strings.Join(on, " and ")
+}
+
+var finderTitles = map[string]string{findings.Forecast: "Forecast", findings.Segments: "Groups", findings.Anomalies: "Unusual days",
+	findings.Changes: "What changed", findings.Ideas: "Ideas tested"}
+
+// foundLane draws one card per finder: passed, failed its check, or skipped with its reason. Before any finder ran it
+// is one dashed card that says when they run.
+func foundLane(u *Understanding) DiagramLane {
+	lane := DiagramLane{Name: LaneFound}
+	run := func(last string) *DiagramRun {
+		return &DiagramRun{Auto: true, Trigger: "After each load, once the summary is built", Last: last, Next: nextLoad}
+	}
+	if u.Findings == nil || len(u.Findings.Runs) == 0 {
+		lane.Cards = append(lane.Cards, DiagramCard{ID: "f:none", Icon: IconChart, Title: "Models not run yet", Line: "They run after the summary is built", Dashed: true,
+			Link: "pipeline", EngineerIcon: "stepfunctions", EngineerNames: []string{MachineUnderstand}, Run: run("")})
+		return lane
+	}
+	for _, r := range u.Findings.Runs {
+		c := DiagramCard{ID: "f:" + r.Finder, Icon: IconChart, Title: finderTitles[r.Finder], Line: "Passed its check", Link: "models/" + r.Finder,
+			EngineerIcon: "glue", EngineerNames: []string{"find-" + r.Finder + " " + r.RunID}, Run: run(r.At)}
+		switch {
+		case r.Skip != "":
+			c.Dashed, c.Line = true, Fit(r.Skip, MaxLine)
+		case !r.Passed():
+			c.Dashed, c.Line = true, "Did not pass its check; not shown"
+		}
+		lane.Cards = append(lane.Cards, c)
+	}
+	return lane
 }
 
 const (

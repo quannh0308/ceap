@@ -337,7 +337,7 @@ func TestATripStoryNamesItsPlacesOnceTheZoneLookupIsRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	places := statementsByID(t, story)["places"]
-	for _, part := range []string{"The top 15 of 20 zones hold", "The slowest of them, zone 100 (Penn Station), moves"} {
+	for _, part := range []string{"The top 15 of 20 zones hold", "The slowest of them, Penn Station, moves"} {
 		if !strings.Contains(places.Text, part) {
 			t.Errorf("no %q in %q", part, places.Text)
 		}

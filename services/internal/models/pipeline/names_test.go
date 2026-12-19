@@ -196,8 +196,8 @@ func TestTheProposalCardNamesTheTopActionAndOutsideDataIsASet(t *testing.T) {
 		Sources:   []cube.Enriched{{Source: cube.Source{ID: "taxi_zones", Title: "NYC zones", License: "public domain"}, Status: cube.EnrichLoaded}}}
 	pic := DrawUnderstanding(u, "A joined dataset")
 	lanes := lanesByName(pic)
-	if l, ok := lanes[LaneOutside]; !ok || !l.Unordered || l.Cards[0].ID != "s:taxi_zones" {
-		t.Fatalf("outside lane %+v", l)
+	if l := lanes[LaneData]; !l.Unordered || l.Cards[len(l.Cards)-1].ID != "s:taxi_zones" {
+		t.Fatalf("data lane %+v", l)
 	}
 	for _, c := range lanes[LaneRead].Cards {
 		if strings.HasPrefix(c.ID, "s:") {

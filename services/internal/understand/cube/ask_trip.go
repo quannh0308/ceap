@@ -276,27 +276,30 @@ func (g grammar) tripByPlace(places Cells, m *tripMetric) (found, bool) {
 		Columns: append([]string{g.p.Place}, m.columns...), Method: MethodAggregate, Readiness: ReadyNow}
 	ids := make([]string, 0, len(top))
 	for _, pl := range top {
-		ids = append(ids, pl.id)
+		ids = append(ids, g.placeShort(pl.id))
 	}
 	a := Answer{Strength: StrengthObserved, SQL: []string{places.SQL}, Numbers: n, Text: text,
 		Where: fmt.Sprintf("%s %s, %s of weekday rides", g.placesWord(), strings.Join(ids, ", "), pct(share/total))}
 	return found{q: q, a: a, lever: m.lever, support: total, share: share / total, what: pct(share/total) + " of weekday rides in the places it names"}, true
 }
 
-// placeOf names a place: "zone 186 (Penn Station/Madison Sq West, Manhattan)" once the zone lookup is loaded, else
-// its column and id.
+// placeOf names a place: "Penn Station/Madison Sq West (Manhattan)" once the zone lookup is loaded, else its column
+// and id. The id stays in the answer's SQL.
 func (g grammar) placeOf(n numbers, id string) string {
 	z, ok := g.names[id]
 	if !ok || z.name == "" {
 		return words(g.p.Place) + " " + id
 	}
-	text := fmt.Sprintf("zone %s (%s, %s)", id, z.name, z.borough)
+	text := Zone{Name: z.name, Borough: z.borough}.Label()
 	putWords(n, text)
 	return text
 }
 
-// placesWord is the plural of the place column, "zones" once the zone lookup names them.
+// placeShort names a place in a short line: its zone name, else "zone <id>" or its column and id.
 func (g grammar) placeShort(id string) string {
+	if z, ok := g.names[id]; ok && z.name != "" {
+		return z.name
+	}
 	if len(g.names) > 0 {
 		return "zone " + id
 	}
@@ -318,6 +321,7 @@ func (g grammar) nightOf(n numbers, slow *place, m *tripMetric) string {
 		return ""
 	}
 	n.put("hour_5", 5, 0)
+	putWords(n, g.placeShort(slow.id))
 	return fmt.Sprintf(" %s moves at %s at night (0:00 to 5:59).%s", sentence(g.placeShort(slow.id)), m.show(n, "v_night", m.value(slow.night)), tripSpeedLabel)
 }
 

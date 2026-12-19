@@ -11,7 +11,7 @@ beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
 test('the Summary opens with the data story: numbered statements, their SQL and the shape line', async () => {
   renderApp('/data/olist_orders');
   const story = await screen.findByRole('region', { name: 'Data story' });
-  expect(story).toHaveTextContent('Transactions: one row per order');
+  expect(within(story).getAllByRole('list')[0]).toHaveAttribute('title', expect.stringContaining('Transactions: one row per order'));
   const items = within(story).getAllByRole('listitem');
   expect(items[0]).toHaveTextContent('Transactions by month go from 4 in month 2016-09');
   expect(within(items[0]).getByRole('img', { name: /Line over 3 values/ })).toBeInTheDocument();

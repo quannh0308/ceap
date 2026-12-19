@@ -191,3 +191,17 @@ func TestTableRowsAreSQLPinsCountedOncePerVersion(t *testing.T) {
 		t.Fatalf("a second read runs no query, ran %d", len(ran))
 	}
 }
+
+func TestEveryPipelineStepCardSaysWhoStartsItAndWhenItRuns(t *testing.T) {
+	h, _ := newPipelineFixture(t)
+	_, body := serve(t, h.deps, http.MethodGet, "/families/shop_orders/pipeline", "")
+	for _, loop := range []string{"coldStart", "production"} {
+		for _, c := range body[loop].([]any) {
+			card := c.(map[string]any)
+			runs, ok := card["runs"].(map[string]any)
+			if !ok || runs["starts"] == "" || !strings.HasPrefix(runs["words"].(string), "Runs ") {
+				t.Errorf("%s step %v has no run line: %v", loop, card["name"], card["runs"])
+			}
+		}
+	}
+}
