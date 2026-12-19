@@ -117,3 +117,20 @@ func TestTrapAFilterSpelledDifferentlyMatchesOrClarifies(t *testing.T) {
 		t.Fatalf("%+v", ans)
 	}
 }
+
+func TestTrapAPlanThatDropsANamedYearIsRefusedAndRetried(t *testing.T) {
+	c, _ := Check(taxiScope(), boroughPlan())
+	if err := CheckNamedNumbers("Manhattan rides in 2015 and 2016, top 10", &c); err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckNamedNumbers("How many rides in 1996? Use the 2-year view of 2008-11-10.", &c); err == nil || !strings.Contains(err.Error(), "1996") {
+		t.Fatalf("a dropped year passed: %v", err)
+	}
+	noYear := boroughPlan()
+	noYear.Filters = noYear.Filters[:1]
+	r := newRig(planReply(noYear), planReply(boroughPlan()), "{diff_rides}.")
+	ans, _ := r.asker.Ask(context.Background(), call("Manhattan rides in 2015 and 2016"))
+	if ans.State != StateAnswered || !strings.Contains(r.model.prompts[1], "names 2015") {
+		t.Fatalf("%+v", ans)
+	}
+}

@@ -2,6 +2,8 @@ package askceap
 
 import (
 	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 )
 
@@ -122,6 +124,31 @@ func (c *Checked) filterWords(f Filter) string {
 	}
 	op := map[string]string{"=": "is", "!=": "is not", "<": "is under", "<=": "is at most", ">": "is over", ">=": "is at least"}[f.Op]
 	return fmt.Sprintf("%s %s %v", col, op, f.Value)
+}
+
+var askedNumber = regexp.MustCompile(`(^|[^\w.-])(\d+)([^\w-]|$)`)
+
+// CheckNamedNumbers refuses a plan that leaves out a number the question names, such as the year 1996 or the 60 of
+// "over 60 months": each one must be a filter value or the limit, else the answer could be about another year.
+func CheckNamedNumbers(text string, c *Checked) error {
+	literals := map[string]bool{strconv.Itoa(c.Plan.Limit): true}
+	for _, f := range c.Plan.Filters {
+		vals, ok := f.Value.([]any)
+		if !ok {
+			vals = []any{f.Value}
+		}
+		for _, v := range vals {
+			for _, part := range regexp.MustCompile(`\d+`).FindAllString(sqlValue(v), -1) {
+				literals[strings.TrimLeft(part, "0")] = true
+			}
+		}
+	}
+	for _, m := range askedNumber.FindAllStringSubmatch(text, -1) {
+		if n := strings.TrimLeft(m[2], "0"); n != "" && !literals[n] {
+			return refuse("the question names %s, but the plan neither filters on it nor uses it as the limit", m[2])
+		}
+	}
+	return nil
 }
 
 // DefaultText is the answer text code writes when the model's words fail the check: one line per group.

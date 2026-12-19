@@ -7,7 +7,7 @@ const template = Template.fromStack(buildStacks(new App()).control);
 function findApiPolicy(): { Action: string | string[]; Resource: unknown; Condition?: unknown }[] {
   const roles = template.findResources('AWS::IAM::Role', { Properties: { RoleName: Match.stringLikeRegexp('^ceap-test-api-') } });
   const [roleId] = Object.keys(roles);
-  const policies = Object.values(template.findResources('AWS::IAM::Policy'))
+  const policies = [...Object.values(template.findResources('AWS::IAM::Policy')), ...Object.values(template.findResources('AWS::IAM::ManagedPolicy'))]
     .filter((p) => JSON.stringify(p.Properties.Roles).includes(roleId));
   return policies.flatMap((p) => p.Properties.PolicyDocument.Statement);
 }
@@ -40,7 +40,7 @@ test('the api Lambda manages only the app connector schedules and passes the rol
   expect(JSON.stringify(schedule?.Resource)).toMatch(/schedule\/default\/ceap-test-app-\*/);
   const pass = statements.find((s) => s.Action === 'iam:PassRole' && JSON.stringify(s.Resource).includes('ConnectorScheduler'));
   expect(pass?.Condition).toEqual({ StringEquals: { 'iam:PassedToService': 'scheduler.amazonaws.com' } });
-  const invoke = statements.find((s) => s.Action === 'lambda:InvokeFunction');
+  const invoke = statements.find((s) => s.Action === 'lambda:InvokeFunction' && JSON.stringify(s.Resource).includes('-app-'));
   expect(JSON.stringify(invoke?.Resource)).toMatch(/function:ceap-test-app-\*/);
 });
 

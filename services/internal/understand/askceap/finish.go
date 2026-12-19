@@ -52,6 +52,9 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 	if r.Hidden > 0 {
 		ans.Limits = append(ans.Limits, phrases["hidden_groups"]+".")
 	}
+	if len(checked.Plan.Groups) > 0 && len(r.Groups) >= checked.Plan.Limit {
+		ans.Limits = append(ans.Limits, fmt.Sprintf("Shows the first %d groups only; more groups may exist.", checked.Plan.Limit))
+	}
 	if p.Cause {
 		ans.Limits = append(ans.Limits, NotCause)
 		ans.Offer = testOffer(c.Questions)
