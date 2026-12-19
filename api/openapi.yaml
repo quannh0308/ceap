@@ -7411,6 +7411,8 @@ components:
       properties:
         treated: { type: string }
         held: { type: string }
+        treatedName: { type: string, description: The treated zone's name from the zone lookup }
+        heldName: { type: string, description: The held-out zone's name from the zone lookup }
         rides: { type: number, format: double, description: Mean weekday daytime rides per weekday in the matching weeks }
         heldRides: { type: number, format: double }
         speed: { type: number, format: double }

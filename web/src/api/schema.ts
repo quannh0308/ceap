@@ -4633,6 +4633,10 @@ export interface components {
         GuidancePair: {
             treated: string;
             held: string;
+            /** @description The treated zone's name from the zone lookup */
+            treatedName?: string;
+            /** @description The held-out zone's name from the zone lookup */
+            heldName?: string;
             /**
              * Format: double
              * @description Mean weekday daytime rides per weekday in the matching weeks

@@ -28,6 +28,11 @@ const KIND_WORDS: Record<string, string> = {
   plan: 'Plan',
 };
 
+/** zoneWords names a zone by its lookup name with its id, such as "Midtown Center (161)". */
+export function zoneWords(id: string, name?: string): string {
+  return name ? `${name} (${id})` : `zone ${id}`;
+}
+
 function signed(v: number): string {
   return `${v > 0 ? '+' : ''}${v.toFixed(1)}`;
 }
@@ -103,8 +108,8 @@ export function GuidanceDetail({ plan, id = '', test }: { plan: GuidancePlan; id
           <tbody>
             {plan.pairs.map((p) => (
               <tr key={p.treated}>
-                <td>{p.treated}</td><td>{count(Math.round(p.rides))}</td><td>{p.speed.toFixed(1)}</td>
-                <td>{p.held}</td><td>{count(Math.round(p.heldRides))}</td><td>{p.heldSpeed.toFixed(1)}</td>
+                <td>{zoneWords(p.treated, p.treatedName)}</td><td>{count(Math.round(p.rides))}</td><td>{p.speed.toFixed(1)}</td>
+                <td>{zoneWords(p.held, p.heldName)}</td><td>{count(Math.round(p.heldRides))}</td><td>{p.heldSpeed.toFixed(1)}</td>
               </tr>
             ))}
           </tbody>

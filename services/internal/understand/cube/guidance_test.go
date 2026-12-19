@@ -137,3 +137,12 @@ func TestANegativeNumberUnderOneKeepsItsSign(t *testing.T) {
 		t.Fatalf("%s %s %s %s", fmtN(-0.7, 1), signed(-0.2), fmtN(-1234.5, 1), signedPts(-0.7))
 	}
 }
+
+func TestGuidancePairsCarryTheirZoneNames(t *testing.T) {
+	g := grammar{names: map[string]zone{"161": {name: "Midtown Center", borough: "Manhattan"}}}
+	pairs := []GuidancePair{{Treated: "161", Held: "999"}}
+	g.namePairs(pairs)
+	if pairs[0].TreatedName != "Midtown Center" || pairs[0].HeldName != "" {
+		t.Fatalf("pairs %+v", pairs)
+	}
+}

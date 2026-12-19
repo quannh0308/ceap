@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import type { components } from '../../api/schema';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { GuidanceDetail, StartedTest } from './BusinessActions';
+import { GuidanceDetail, StartedTest, zoneWords } from './BusinessActions';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
@@ -60,4 +60,9 @@ test('a started guidance test says it waits for new data and cannot report witho
     read: { label: 'test', strength: '', from: '', to: '', weeks: 0, pairs: 0, effectPct: 0, lowPct: 0, highPct: 0, perPair: [], halfHigh: 0, stopped: false, text: 'This test cannot report: no new data' } };
   render(<StartedTest test={test} />);
   expect(screen.getByLabelText('Started test')).toHaveTextContent('Window 2017-01-01 to 2017-01-28. This test cannot report: no new data');
+});
+
+test('a guidance pair names its zones from the lookup', () => {
+  expect(zoneWords('161', 'Midtown Center')).toBe('Midtown Center (161)');
+  expect(zoneWords('7')).toBe('zone 7');
 });

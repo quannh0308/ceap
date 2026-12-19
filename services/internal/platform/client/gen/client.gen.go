@@ -4086,7 +4086,10 @@ type GroupLinkSource string
 
 // GuidancePair defines model for GuidancePair.
 type GuidancePair struct {
-	Held      string  `json:"held"`
+	Held string `json:"held"`
+
+	// HeldName The held-out zone's name from the zone lookup
+	HeldName  *string `json:"heldName,omitempty"`
 	HeldRides float64 `json:"heldRides"`
 	HeldSpeed float64 `json:"heldSpeed"`
 
@@ -4094,6 +4097,9 @@ type GuidancePair struct {
 	Rides   float64 `json:"rides"`
 	Speed   float64 `json:"speed"`
 	Treated string  `json:"treated"`
+
+	// TreatedName The treated zone's name from the zone lookup
+	TreatedName *string `json:"treatedName,omitempty"`
 }
 
 // GuidancePlan defines model for GuidancePlan.

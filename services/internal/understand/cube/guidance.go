@@ -62,12 +62,14 @@ type Guidance struct {
 
 // GuidancePair is one matched pair of zones that do not touch: one treated, one held out, fixed for the whole test.
 type GuidancePair struct {
-	Treated   string  `json:"treated"`
-	Held      string  `json:"held"`
-	Rides     float64 `json:"rides"`
-	HeldRides float64 `json:"heldRides"`
-	Speed     float64 `json:"speed"`
-	HeldSpeed float64 `json:"heldSpeed"`
+	Treated     string  `json:"treated"`
+	Held        string  `json:"held"`
+	TreatedName string  `json:"treatedName,omitempty"`
+	HeldName    string  `json:"heldName,omitempty"`
+	Rides       float64 `json:"rides"`
+	HeldRides   float64 `json:"heldRides"`
+	Speed       float64 `json:"speed"`
+	HeldSpeed   float64 `json:"heldSpeed"`
 }
 
 // Power is the A/A read with the fixed pairs: the noise of the per-pair difference and the smallest effect the test
@@ -460,6 +462,7 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 		Message: "Busy here now: riders are waiting in these zones.", Schedule: "once a day at 06:00 UTC, with the zone list for weekdays " + guidanceHours, Share: GuidanceShare,
 		Seed: fmt.Sprintf("%s/%d", g.p.Dataset, g.p.Version), SQL: sqlText, Numbers: newNumbers(), Conflict: goalConflict(goal)}
 	livePairs(gd, w, touching)
+	g.namePairs(gd.Pairs)
 	gd.DataEnd = end
 	gd.NewData = fmt.Sprintf("%s: the data ends %s, and the test reads only rows dated after its start.", TestNeedsData, end)
 	if hasReplay {
@@ -467,6 +470,13 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 	}
 	guidanceWords(gd, len(e.Pairs))
 	return gd, nil
+}
+
+// namePairs puts the zone lookup's names on the pairs, so a person reads Midtown Center, not 161.
+func (g grammar) namePairs(pairs []GuidancePair) {
+	for i := range pairs {
+		pairs[i].TreatedName, pairs[i].HeldName = g.names[pairs[i].Treated].name, g.names[pairs[i].Held].name
+	}
 }
 
 // monthEnd is the last day of a YYYY-MM month.
