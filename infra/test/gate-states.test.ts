@@ -66,7 +66,7 @@ function isGate(m: Machine, name: string): boolean {
 
 // UPFRONT are machines whose one gate Map reserves every Glue run before the first starts, one reservation per run.
 const UPFRONT: Record<string, string[]> = {
-  'ceap-test-understand-with-models': ['BuildProfiles', 'RunForecast', 'RunSegments', 'RunAnomalies', 'RunChanges'],
+  'ceap-test-understand-with-models': ['BuildProfiles', 'BuildFamilyProfiles', 'RunForecast', 'RunSegments', 'RunAnomalies', 'RunChanges'],
 };
 
 function upfront(path: string, name: string): boolean {
