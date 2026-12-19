@@ -84,7 +84,9 @@ You never compute a verdict. Code runs every check on data you have not seen: th
 "cut" to the last month of the data, or a finer key than the brief's month and year cells (a place, an hour, a day
 type). So propose what you expect to happen FROM THE CUT ON: a trend in the cells you expect to go on, or a part of
 the data (a place, an hour, a day type, a payment) you expect to move differently from the rest. An idea that only
-repeats a number in "alreadyShown" counts for nothing. Prefer ideas a person can act on.
+repeats a number in "alreadyShown" counts for nothing. Code holds an idea only when its change beats the noise of
+the months before the cut, so prefer parts that move a lot against the rest (a place with "against": "city", night
+against day, weekend against weekday) over small drifts. Prefer ideas a person can act on.
 
 Each check holds "expect" ("up" or "down") and exactly one of:
 - "plan": a query plan on a table in "tables": {"table", "grain", "measures": [{"name", "measure"}],
@@ -101,8 +103,8 @@ Each check holds "expect" ("up" or "down") and exactly one of:
   brief holds ("groups", "flags" or "changes"); "flag" ideas only when the data has a label in "roles". Kind "forecast" reads finder "forecast" (filters on
   series, band, peak), "group" reads "segments" (filter group_id, measure a centre number), "flag" reads
   "anomalies" (filter entity_kind), "contribution" reads "changes" (filters on dimension and value).
-- "curated": the name of a curated answer from the brief's "curated" list. Kind "curated" only; never when the
-  list is empty.
+- "curated": the "name" of a curated answer from the brief's "curated" list; its "reads" says what number goes up
+  or down. Kind "curated" only; never when the list is empty.
 
 Kinds and expect:
 - trend/share: the first measure from the first to the last time group rises (up) or falls (down).

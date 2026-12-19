@@ -14,9 +14,10 @@ import (
 type curatedAnswers struct{ s *Server }
 
 // names are the curated answers this family has; the brief lists them so the analyst names only these.
-func (c curatedAnswers) names(ctx context.Context, family string) []string {
+func (c curatedAnswers) names(ctx context.Context, family string) []analyst.CuratedAnswer {
 	if _, _, ok := c.forHire(ctx, family); ok {
-		return []string{cube.CuratedForHire}
+		return []analyst.CuratedAnswer{{Name: cube.CuratedForHire,
+			Reads: "the for-hire share of yellow and for-hire pickups, first year against last year; up means for-hire took a larger share"}}
 	}
 	return nil
 }

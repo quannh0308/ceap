@@ -76,7 +76,13 @@ type Inputs struct {
 	Changes []Change
 	Entries []string
 	Shown   []Shown
-	Curated []string
+	Curated []CuratedAnswer
+}
+
+// CuratedAnswer is one answer CEAP computes that a curated check may name, with what its number is.
+type CuratedAnswer struct {
+	Name  string `json:"name"`
+	Reads string `json:"reads"`
 }
 
 // Brief is what the analyst reads: only month and year cells before the cut, judged finder outputs as of the cut,
@@ -95,7 +101,7 @@ type Brief struct {
 	Changes []Change          `json:"changes,omitempty"`
 	Entries []string          `json:"entries,omitempty"`
 	Shown   []Shown           `json:"alreadyShown,omitempty"`
-	Curated []string          `json:"curated,omitempty"`
+	Curated []CuratedAnswer   `json:"curated,omitempty"`
 }
 
 // BriefGrain is one cube grain and the columns it keeps; "year" is read from its month or day.

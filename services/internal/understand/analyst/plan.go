@@ -70,28 +70,23 @@ func (k *Checker) checkUnseen(plan askceap.Plan) (askceap.Checked, error) {
 	return askceap.Check(k.Scope, plan)
 }
 
-// timeSeries reads every time group of the plan in time order. A cube plan reads months, not years, because the last
-// year is often partial; one grouped by no time key, such as hours or day types, or whose grain does not keep its
-// filter columns, moves to the first grain that keeps them and a month or day key, and groups by that key.
+// timeSeries reads every time group of the plan in time order, by month when a grain keeps the plan's filters and a
+// month, else by day: the last year is often partial, and a day series is cut at the plan limit. A cube plan grouped
+// by no time key, such as hours or day types, moves the same way.
 func (k *Checker) timeSeries(p askceap.Plan) askceap.Plan {
 	p.Limit, p.Order = askceap.MaxLimit, nil
 	t := k.cubeByName(p.Table)
 	if t == nil {
 		return p
 	}
-	g, named := grainNamed(t.Shape, p.Grain)
-	if len(p.Groups) == 1 && isTime(p.Groups[0]) && named && keepsAll(g, p.Filters) {
-		if p.Groups[0] == askceap.GroupYear && slices.Contains(g.Keys, "month") {
-			p.Groups = []string{"month"}
-		}
-		return p
-	}
 	grains := slices.Clone(askceap.GrainsOf(t.Shape))
 	slices.SortStableFunc(grains, func(a, b askceap.Grain) int { return boolRank(b.Name == p.Grain) - boolRank(a.Name == p.Grain) })
-	for _, g := range grains {
-		if key := seriesKey(g); key != "" && !g.ByKind && keepsAll(g, p.Filters) {
-			p.Grain, p.Groups = g.Name, []string{key}
-			return p
+	for _, key := range []string{"month", "day"} {
+		for _, g := range grains {
+			if slices.Contains(g.Keys, key) && !g.ByKind && keepsAll(g, p.Filters) {
+				p.Grain, p.Groups = g.Name, []string{key}
+				return p
+			}
 		}
 	}
 	return p

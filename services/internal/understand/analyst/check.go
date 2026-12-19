@@ -188,12 +188,13 @@ func (k *Checker) minEffect(measure string) float64 {
 	return DefaultMinEffect
 }
 
-// repeats says whether an outcome's value matches a number the page already shows, by measure, grain and filter.
+// repeats says whether an outcome's value matches a number the page already shows, by measure and filter: the same
+// number read on another grain is still the same number.
 func (k *Checker) repeats(outs []Outcome) bool {
 	for i := range outs {
 		for _, s := range k.Shown {
 			o := &outs[i]
-			if s.Measure == o.Measure && s.Grain == o.Grain && s.Filter == o.Filter && (near(s.Value, o.First) || near(s.Value, o.Last) || near(s.Value, o.Change())) {
+			if s.Measure == o.Measure && s.Filter == o.Filter && (near(s.Value, o.First) || near(s.Value, o.Last) || near(s.Value, o.Change())) {
 				return true
 			}
 		}
