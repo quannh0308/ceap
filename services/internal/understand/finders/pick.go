@@ -11,6 +11,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 )
@@ -157,7 +158,7 @@ func (p *Picked) pickSegments() {
 	case n < MinEntities:
 		p.skip(Segments, fmt.Sprintf("No groups: %d %ss, groups need at least %d.", n, p.EntityKind, MinEntities))
 	case p.Shape != cube.ShapeSnapshot && p.Rows/n < EntityRows:
-		p.skip(Segments, fmt.Sprintf("No groups: about %d rows per %s, groups need %d.", p.Rows/n, p.EntityKind, EntityRows))
+		p.skip(Segments, fmt.Sprintf("No groups: about %s rows per %s, groups need %d.", perEntity(p.Rows, n), p.EntityKind, EntityRows))
 	default:
 		p.Run = append(p.Run, Segments)
 	}
@@ -178,7 +179,7 @@ func (p *Picked) pickAnomalies(timed bool, hours float64) {
 	case p.Entity == "" || p.entities < MinEntities:
 		p.skip(Anomalies, fmt.Sprintf("No unusual entities: the data needs at least %d zones, cards, customers or templates.", MinEntities))
 	case p.Shape != cube.ShapeSnapshot && p.Rows/p.entities < EntityRows:
-		p.skip(Anomalies, fmt.Sprintf("No unusual entities: about %d rows per %s, a profile needs %d.", p.Rows/p.entities, p.EntityKind, EntityRows))
+		p.skip(Anomalies, fmt.Sprintf("No unusual entities: about %s rows per %s, a profile needs %d.", perEntity(p.Rows, p.entities), p.EntityKind, EntityRows))
 	default:
 		p.EntityAnomaly = true
 	}
@@ -207,7 +208,7 @@ func (p *Picked) pickEntity(t business.Table, plan cube.Plan) {
 		return
 	}
 	p.Entity, p.EntityKind, p.entities = col, kind, max(c.DistinctCount, 1)
-	p.Personal = kind == "card" || kind == "customer"
+	p.Personal = kind != "zone" && kind != "template"
 }
 
 func entityColumn(t business.Table, plan cube.Plan) (col, kind string) {
@@ -217,7 +218,8 @@ func entityColumn(t business.Table, plan cube.Plan) (col, kind string) {
 	case cube.ShapeLog:
 		return plan.Template, "template"
 	case cube.ShapeTransaction:
-		return namedEntity(t, plan), "card"
+		col = namedEntity(t, plan)
+		return col, entityKind(col)
 	case cube.ShapeSnapshot:
 		if len(t.Key) > 0 {
 			return t.Key[0], "customer"
@@ -227,12 +229,39 @@ func entityColumn(t business.Table, plan cube.Plan) (col, kind string) {
 	return "", ""
 }
 
+// entityKind names what one entity of a transaction table is, from its column name.
+func entityKind(col string) string {
+	switch c := strings.ToLower(col); {
+	case strings.Contains(c, "card"):
+		return "card"
+	case strings.Contains(c, "account"):
+		return "account"
+	case strings.Contains(c, "orig"):
+		return "sender"
+	}
+	return "customer"
+}
+
+// namedEntity picks the entity column: within one name, an id column wins over a plain one (account_id, the own
+// account, over account, the other side), then the column with the most values, then the shorter name.
 func namedEntity(t business.Table, plan cube.Plan) string {
+	better := func(a dataset.ColumnProfile, best string, most int64) bool {
+		aID, bID := strings.HasSuffix(a.Name, "_id"), strings.HasSuffix(best, "_id")
+		switch {
+		case best == "":
+			return a.DistinctCount > 1
+		case aID != bID:
+			return aID
+		case a.DistinctCount != most:
+			return a.DistinctCount > most
+		}
+		return len(a.Name) < len(best)
+	}
 	for _, re := range entityNames {
 		best, most := "", int64(1)
 		for i := range t.Columns {
 			c := t.Columns[i]
-			if c.Name != plan.Time && c.Name != plan.Outcome && c.Name != plan.Card && re.MatchString(c.Name) && c.DistinctCount > most {
+			if c.Name != plan.Time && c.Name != plan.Outcome && c.Name != plan.Card && re.MatchString(c.Name) && better(c, best, most) {
 				best, most = c.Name, c.DistinctCount
 			}
 		}
@@ -271,6 +300,11 @@ func day(v *string) (time.Time, bool) {
 	}
 	t, err := time.Parse(time.DateOnly, (*v)[:len(time.DateOnly)])
 	return t, err == nil
+}
+
+// perEntity says rows per entity with one decimal; an estimated distinct count above the rows still reads as 1.
+func perEntity(rows, entities int64) string {
+	return strconv.FormatFloat(max(float64(rows)/float64(max(entities, 1)), 1), 'f', 1, 64)
 }
 
 func weeks(n int) string {

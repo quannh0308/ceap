@@ -173,6 +173,7 @@ def test_a_plan_that_reads_a_label_column_is_refused(field: str) -> None:
             "joins": [{"dataset": "s", "key": "id", "measure": "n", "per": "week"}],
         },
         {"kind": "card", "key": "card", "flagValue": "x'; --"},
+        {"kind": "card", "key": "account_id", "noun": "person; DROP"},
     ],
 )
 def test_a_plan_refuses_unsafe_or_incomplete_fields(plan: dict[str, Any]) -> None:
@@ -278,3 +279,8 @@ def test_a_version_with_no_entity_records_a_skip_and_writes_nothing(spark: Spark
     assert run(args("pnone", {"kind": "card", "key": "card", "amount": "amount"}), db, spark) == 0
     assert db.body()["state"] == "skipped" and db.body()["skip"].startswith("No profiles")
     assert not spark.catalog.tableExists("local.ceap.ds_pnone__profiles")
+
+
+def test_a_transaction_plan_names_its_entity_by_the_noun_it_is_given() -> None:
+    assert read_profile_plan({"kind": "card", "key": "account_id", "noun": "account"}).noun == "account"
+    assert read_profile_plan({"kind": "card", "key": "card"}).noun == "card"

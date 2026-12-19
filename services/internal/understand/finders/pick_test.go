@@ -134,7 +134,7 @@ func TestPaySimHourlyStepsAreTooShortForTheTimeModels(t *testing.T) {
 	if p.Weeks != 1 || slices.Contains(p.Run, Forecast) || slices.Contains(p.Run, Changes) {
 		t.Fatalf("steps 500 to 743 are 244 hours, 1 week: %+v", p)
 	}
-	if got := reasons(p, Segments); len(got) != 1 || got[0] != "No groups: about 1 rows per card, groups need 20." {
+	if got := reasons(p, Segments); len(got) != 1 || got[0] != "No groups: about 1.0 rows per sender, groups need 20." {
 		t.Fatalf("segments reasons = %q", got)
 	}
 }
@@ -159,11 +159,11 @@ func TestFewEntitiesOrThinRowsSkipTheGroups(t *testing.T) {
 	}}
 	plan := cube.Plan{Dataset: "rides", Version: 1, Shape: cube.ShapeTrip, Time: "pickup", Place: "zone"}
 	p := Pick(Input{Table: tb, Plan: plan})
-	if got := reasons(p, Segments); len(got) != 1 || got[0] != "No groups: about 12 rows per zone, groups need 20." {
+	if got := reasons(p, Segments); len(got) != 1 || got[0] != "No groups: about 12.5 rows per zone, groups need 20." {
 		t.Fatalf("segments reasons = %q", got)
 	}
 	if got := reasons(p, Anomalies); len(got) != 2 || got[0] != "No unusual days: about 0 rows a day, a series needs 20." ||
-		got[1] != "No unusual entities: about 12 rows per zone, a profile needs 20." {
+		got[1] != "No unusual entities: about 12.5 rows per zone, a profile needs 20." {
 		t.Fatalf("anomaly reasons = %q", got)
 	}
 	tb.Columns[1].DistinctCount = 12
@@ -185,5 +185,16 @@ func TestOneWeekReadsInTheSingular(t *testing.T) {
 	}
 	if p.Dataset != "x" || reasons(p, Segments)[0] != "No groups: this data has no zone, card, customer or template to group." {
 		t.Fatalf("picked %+v", p)
+	}
+}
+
+func TestATransactionTableIsProfiledByItsOwnAccountIdAndNamesIt(t *testing.T) {
+	tb := business.Table{Dataset: "fin_trans", Version: 2, Rows: 1000, Columns: []dataset.ColumnProfile{
+		{Name: "account", Type: "int", DistinctCount: 7665},
+		{Name: "account_id", Type: "int", DistinctCount: 4500},
+		{Name: "fk_account_account_id", Type: "bigint", DistinctCount: 4500},
+	}}
+	if got := namedEntity(tb, cube.Plan{}); got != "account_id" || entityKind(got) != "account" {
+		t.Fatalf("entity %q kind %q", got, entityKind(got))
 	}
 }

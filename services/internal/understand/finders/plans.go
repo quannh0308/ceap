@@ -17,7 +17,9 @@ var (
 // ProfilePlan is the profiles job's --plan: the entity kind and the columns each measure reads. A label column is
 // passed only as a label, never as a measure.
 type ProfilePlan struct {
-	Kind      string   `json:"kind"`
+	Kind string `json:"kind"`
+	// Noun names one entity in the profile rows when it differs from the kind, such as an account of a transaction table.
+	Noun      string   `json:"noun,omitempty"`
 	Key       string   `json:"key,omitempty"`
 	Time      string   `json:"time,omitempty"`
 	Amount    string   `json:"amount,omitempty"`
@@ -66,8 +68,11 @@ func (p *Picked) addPlans(t business.Table, plan cube.Plan) {
 		p.ProfilePlan = &ProfilePlan{Kind: "zone", Distance: plan.Distance, Amount: plan.Amount}
 	case "template":
 		p.ProfilePlan = &ProfilePlan{Kind: "template"}
-	case "card":
+	case "card", "account", "sender":
 		pp := &ProfilePlan{Kind: "card", Key: p.Entity, Amount: plan.Amount, Code: p.Code, Labels: labels}
+		if p.EntityKind != "card" {
+			pp.Noun = p.EntityKind
+		}
 		if plan.TimeKind == cube.TimeCalendar {
 			pp.Time = plan.Time
 		}

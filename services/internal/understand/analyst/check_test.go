@@ -37,7 +37,7 @@ func TestAPlanThatFallsAfterTheCutHolds(t *testing.T) {
 	if got.Verdict != VerdictHeld || !got.Novel || got.Effect > -0.119 || got.MinEffect != DefaultMinEffect {
 		t.Fatalf("want a novel held idea at -12%%, got %+v", got)
 	}
-	if !strings.Contains(got.Text, "went from 1000 for 2015 to 880 for 2016 (-12.0%)") {
+	if !strings.Contains(got.Text, "went from 1,000 for 2015 to 880 for 2016 (-12.0%)") {
 		t.Fatalf("the sentence misses the check's numbers: %q", got.Text)
 	}
 	if !strings.HasPrefix(got.Text, "Weekday rides in zone 237") {
@@ -150,7 +150,7 @@ func TestCauseWordsAndWrongNumbersKeepTheTemplate(t *testing.T) {
 	r.series(t, k.Scope, zonePlan(), []string{"2015", "1000", "1000"}, []string{"2016", "880", "880"})
 	for _, claim := range []string{"Rides fell because for-hire cars grew.", "Rides fell by 30% in zone 237."} {
 		got := checkOne(t, k, planIdea(claim, ExpectDown, zonePlan()))
-		if got.Verdict != VerdictHeld || !strings.HasPrefix(got.Text, "Rides went from 1000") {
+		if got.Verdict != VerdictHeld || !strings.HasPrefix(got.Text, "Rides went from 1,000") {
 			t.Fatalf("%q: want the template sentence only, got %q", claim, got.Text)
 		}
 	}
@@ -222,5 +222,16 @@ func TestTwoPlanCompareJudgesTheDifferenceOfChanges(t *testing.T) {
 	idea.Checks[0].Expect = ExpectDown
 	if got := checkOne(t, k, idea); got.Verdict != VerdictDidNotHold {
 		t.Fatalf("want did not hold, got %+v", got)
+	}
+}
+
+func TestAFindingReadsMeasureNamesAsWordsAndSharesAsPercents(t *testing.T) {
+	if got := measureWords("Avg_fpm"); got != "mean fare per mile" {
+		t.Fatalf("measure words %q", got)
+	}
+	share := Outcome{Measure: "share:fhv", Words: "for-hire share", First: 0.303, Last: 0.502}
+	count := Outcome{Measure: "sum:rows", Words: "ride_count", First: 13342951, Last: 10446697}
+	if shown(&share, share.First) != "30.3%" || shown(&count, count.First) != "13,342,951" || shown(&count, 5.548) != "5.548" {
+		t.Fatalf("shown %q %q %q", shown(&share, share.First), shown(&count, count.First), shown(&count, 5.548))
 	}
 }

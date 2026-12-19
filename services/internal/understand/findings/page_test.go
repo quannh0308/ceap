@@ -35,7 +35,7 @@ func TestTheAnomalyPageShowsZonesByNameAndOtherEntitiesOnlyAsCounts(t *testing.T
 	}
 	p := BuildPage(Anomalies, passedRun(Anomalies), rows, pageZones, "is fraud")
 	text := strings.Join(p.Found, "\n")
-	for _, want := range []string{"104,771 unusual days across 1,296 zone and hour series it watched.", "7 of 6,139 cards look unusual.", "Of the unusual cards, 57.1% hold is fraud rows, against 65.1% of all cards.",
+	for _, want := range []string{"104,771 unusual hours across 1,296 zone and hour series it watched.", "7 of 6,139 cards look unusual.", "Of the unusual cards, 57.1% have fraud rows, against 65.1% of all cards.",
 		"Unusual zone: Battery Park (Manhattan).", "LaGuardia Airport (Queens), Mon 29 Jul 2013 02:00: 772 against 2.9 expected."} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in\n%s", want, text)
@@ -48,12 +48,13 @@ func TestTheAnomalyPageShowsZonesByNameAndOtherEntitiesOnlyAsCounts(t *testing.T
 
 func TestTheChangesPageSaysTheLargestChangesAndTheirPart(t *testing.T) {
 	rows := []readout.Row{
-		{"change", "rides", "week", "2015-06-29", "430537", "378170", "", "", ""},
+		{"change", "rides", "week", "2015-06-29", "430537", "378170", "", "", "", "2014-06-30", "2016-06-27"},
 		{"change", "rides", "month", "2015-07-01", "430247", "377985", "", "", ""},
 		{"count_part", "rides", "week", "2015-06-29", "", "", "place", "162", "-10473"},
 	}
 	p := BuildPage(Changes, passedRun(Changes), rows, pageZones, "")
-	if len(p.Found) != 3 || p.Found[0] != "Rides fell 12.2% from the week of 29 Jun 2015: 430,537 a week before, 378,170 after." ||
+	if len(p.Found) != 3 || p.Found[0] != "Rides fell 12.2% from the week of 29 Jun 2015: 430,537 a day on average before (since the week of 30 Jun 2014), 378,170 a day after (until the week of 27 Jun 2016)." ||
+		p.Found[1] != "Rides fell 12.1% from Jul 2015: 430,247 a day on average before (since the start of the data), 377,985 a day after (until the end of the data)." ||
 		p.Found[2] != "Midtown East (Manhattan) holds 20.0% of the largest change." {
 		t.Fatalf("found %q", p.Found)
 	}
@@ -104,5 +105,14 @@ func TestPageSQLReadsOneRunOfOneVersion(t *testing.T) {
 		if f != Ideas && !strings.Contains(sql, "judge_passed") {
 			t.Fatalf("%s reads rows its judge did not pass: %s", f, sql)
 		}
+	}
+}
+
+func TestAnAtMostCheckAndABaselineOnlyForecastSayWhatTheyMean(t *testing.T) {
+	if got := CheckText(&Judge{Name: "move", Value: 0, Bar: 1, Passed: true}); got != "The check: how far a change point moves when one period is left out is 0 periods; the bar is at most 1 period. It passed, so the result shows on the Summary." {
+		t.Fatalf("move check %q", got)
+	}
+	if got := Hidden(&Run{State: stateSucceeded, Judge: &Judge{Name: "baseline_only", Bar: 0.1}}, 1); !strings.Contains(got, "too short to test a model") {
+		t.Fatalf("baseline only %q", got)
 	}
 }

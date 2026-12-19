@@ -13,6 +13,7 @@ from ceap_jobs.cube.plan import check_column
 from ceap_jobs.names import check_dataset_id
 
 KINDS = {"zone": "trip", "template": "log", "card": "transaction", "customer": "snapshot"}
+NOUNS = ("zone", "template", "card", "account", "sender", "customer")
 FROM_CUBE = ("zone", "template")
 CODE = re.compile(r"^[A-Za-z0-9 _.-]{1,40}$")
 MEASURE = re.compile(r"^[a-z][a-z0-9_]{0,40}$")
@@ -40,6 +41,7 @@ class Join:
 class ProfilePlan:
     kind: str
     key: str = ""
+    noun: str = ""
     time: str = ""
     amount: str = ""
     distance: str = ""
@@ -118,9 +120,13 @@ def read_profile_plan(raw: dict[str, Any]) -> ProfilePlan:
         raise ValueError("the flag value in the profile plan is not a code")
     if kind not in FROM_CUBE and not texts["key"]:
         raise ValueError(f"a {kind} profile needs a key column")
+    noun = str(raw.get("noun", "")) or kind
+    if noun not in NOUNS:
+        raise ValueError(f"noun {noun!r} is not an entity noun")
     fields: dict[str, Any] = {**texts, **lists}
     plan = ProfilePlan(
         kind=kind,
+        noun=noun,
         flag_value=flag_value,
         flag_name=measure_name(flag_name),
         lookups=tuple(read_lookup(x) for x in raw.get("lookups", [])),

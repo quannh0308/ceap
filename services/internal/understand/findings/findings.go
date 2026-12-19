@@ -5,6 +5,7 @@ package findings
 import (
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -198,8 +199,8 @@ func forecastItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 		return Item{}, false
 	}
 	where, place := placeOf(p.Series, names)
-	text := fmt.Sprintf("The forecast's busiest hour ahead: %s on %s at %s, with %s %s expected.", where, p.At.Format("Mon 2 Jan"), p.At.Format("15:04"),
-		number(p.Value), measureWord(p.Measure))
+	text := fmt.Sprintf("The forecast's busiest hour ahead: %s on %s at %s, with %s %s expected.", where, p.At.Format("Mon 2 Jan 2006"), p.At.Format("15:04"),
+		round(p.Value), measureWord(p.Measure))
 	return Item{Finder: Forecast, Text: text, Chip: "Forecast, backtest", Link: link(Forecast), Place: place}, true
 }
 
@@ -218,7 +219,7 @@ func segmentsItem(out Outputs, _ cube.ZoneNames) (Item, bool) {
 	}
 	text := fmt.Sprintf("%s kinds of %s, the largest with %s.", spell(len(groups)), kind, plural2(groups[0].Size, groups[0].Kind))
 	if len(named) == len(groups) {
-		text = fmt.Sprintf("%s kinds of %s: %s.", spell(len(groups)), kind, joinWords(named))
+		text = fmt.Sprintf("%s kinds of %s: %s.", spell(len(groups)), kind, joinNames(named))
 	}
 	return Item{Finder: Segments, Text: text, Link: link(Segments)}, true
 }
@@ -229,10 +230,10 @@ func anomaliesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	case u == nil:
 		return Item{}, false
 	case u.HasEntity && u.Flagged > 0:
-		text := fmt.Sprintf("%s of %s look unusual.", number(float64(u.Flagged)), plural2(u.Eligible, u.EntityKind))
+		text := fmt.Sprintf("%s of %s %s unusual.", number(float64(u.Flagged)), plural2(u.Eligible, u.EntityKind), looks(u.Flagged))
 		if u.HasLabels && out.Label != "" {
 			held := int64(math.Round(u.LabelShare * float64(u.Flagged)))
-			text = fmt.Sprintf("%s of %s look unusual; %s of them hold %s rows.", number(float64(u.Flagged)), plural2(u.Eligible, u.EntityKind), number(float64(held)), out.Label)
+			text = fmt.Sprintf("%s of %s %s unusual; %s of them have %s rows.", number(float64(u.Flagged)), plural2(u.Eligible, u.EntityKind), looks(u.Flagged), number(float64(held)), LabelWord(out.Label))
 		}
 		return Item{Finder: Anomalies, Text: text, Chip: "Unusual " + plural(u.EntityKind), Link: link(Anomalies)}, true
 	case u.HasTime && u.TimeFlags > 0:
@@ -254,7 +255,7 @@ func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	if move < 0 {
 		verb = "fell"
 	}
-	text := fmt.Sprintf("%s %s %s from %s.", sentence(measureWord(c.Measure)), verb, pct(math.Abs(move)), c.At.Format("Jan 2006"))
+	text := fmt.Sprintf("%s %s %s from %s.", sentence(measureWord(c.Measure)), verb, pct(math.Abs(move)), period(c.At, c.Grain))
 	place := false
 	if c.HasPart && c.After != c.Before {
 		share := c.PartValue / (c.After - c.Before)
@@ -262,9 +263,13 @@ func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 		if c.Dimension == "place" {
 			part, place = placeOf(c.Part, names)
 		}
-		text = fmt.Sprintf("%s %s %s from %s; %s holds %s of the change.", sentence(measureWord(c.Measure)), verb, pct(math.Abs(move)), c.At.Format("Jan 2006"), part, pct(share))
+		text = fmt.Sprintf("%s %s %s from %s; %s holds %s of the change.", sentence(measureWord(c.Measure)), verb, pct(math.Abs(move)), period(c.At, c.Grain), part, pct(share))
 	}
-	return Item{Finder: Changes, Text: text, Chip: "What changed, parts sum", Link: link(Changes), Place: place}, true
+	chip := "What changed"
+	if c.HasPart {
+		chip = "What changed, parts sum"
+	}
+	return Item{Finder: Changes, Text: text, Chip: chip, Link: link(Changes), Place: place}, true
 }
 
 // placeOf names a series that starts with a place id by the zone lookup; the id stays in the engineer view.
@@ -276,7 +281,16 @@ func placeOf(series string, names cube.ZoneNames) (string, bool) {
 	if _, err := strconv.Atoi(head); err == nil && head != "" {
 		return "zone " + head, true
 	}
+	if level, _, ok := strings.Cut(strings.TrimSpace(series), " at "); ok && level != "" {
+		return level + " lines", false
+	}
 	return series, false
+}
+
+// LabelWord is how a label column reads in a sentence: "is fraud" reads "fraud".
+func LabelWord(column string) string {
+	w := strings.TrimSpace(strings.ReplaceAll(column, "_", " "))
+	return strings.TrimPrefix(w, "is ")
 }
 
 func measureWord(m string) string {
@@ -319,6 +333,29 @@ func joinWords(items []string) string {
 	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
+// joinNames lists group names that may hold commas themselves, so they part with semicolons.
+func joinNames(names []string) string {
+	out := make([]string, len(names))
+	for i, n := range names {
+		out[i] = GroupName(n)
+		if i > 0 && out[i] != "" {
+			out[i] = strings.ToLower(out[i][:1]) + out[i][1:]
+		}
+	}
+	if len(out) <= 1 {
+		return strings.Join(out, "")
+	}
+	return strings.Join(out[:len(out)-1], "; ") + "; and " + out[len(out)-1]
+}
+
+var hourMeasure = regexp.MustCompile(`\brides (weekday|weekend) h(\d{2})\b`)
+
+// GroupName reads a group's name in plain words: the zone profile measure "rides weekday h06" reads "weekday rides at
+// 06:00".
+func GroupName(name string) string {
+	return hourMeasure.ReplaceAllString(name, "$1 rides at $2:00")
+}
+
 func sentence(s string) string {
 	if s == "" {
 		return s
@@ -345,4 +382,11 @@ func number(v float64) string {
 		b.WriteRune(c)
 	}
 	return b.String()
+}
+
+func looks(n int64) string {
+	if n == 1 {
+		return "looks"
+	}
+	return "look"
 }

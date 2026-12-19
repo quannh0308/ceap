@@ -57,10 +57,15 @@ func Hidden(r *Run, version int) string {
 		return "The last run failed, so no result shows. The Pipeline tab has the error."
 	case r.Judge == nil:
 		return "The run wrote no check, so no result shows."
+	case r.Judge.Name == "baseline_only":
+		return "Not shown on the Summary: the history is too short to test a model, so CEAP forecasts with the same hour last week."
 	case !r.Judge.Passed:
 		side := "under"
 		if r.Judge.Value > r.Judge.Bar {
 			side = "over"
+		}
+		if atMost[r.Judge.Name] {
+			side = "over the most allowed,"
 		}
 		return fmt.Sprintf("Not shown on the Summary: %s is %s, %s the bar of %s.", JudgeWords(r.Judge.Name), JudgeValue(r.Judge.Name, r.Judge.Value), side,
 			JudgeValue(r.Judge.Name, r.Judge.Bar))
@@ -77,16 +82,28 @@ func CheckText(j *Judge) string {
 	if !j.Passed {
 		verdict = "It did not pass, so the result stays off the Summary."
 	}
-	return fmt.Sprintf("The check: %s is %s; the bar is %s. %s", JudgeWords(j.Name), JudgeValue(j.Name, j.Value), JudgeValue(j.Name, j.Bar), verdict)
+	if j.Name == "baseline_only" {
+		return "The check: the history is too short to test a model against \"same as last week\", so CEAP shows that baseline. It stays off the Summary."
+	}
+	bar := "the bar is " + JudgeValue(j.Name, j.Bar)
+	if atMost[j.Name] {
+		bar = "the bar is at most " + JudgeValue(j.Name, j.Bar)
+	}
+	return fmt.Sprintf("The check: %s is %s; %s. %s", JudgeWords(j.Name), JudgeValue(j.Name, j.Value), bar, verdict)
 }
 
 var judgeWords = map[string]string{
-	"wape_gain":    "the gain over \"same as last week\" on past weeks",
-	"ari":          "group stability (the same groups when the data is split)",
-	"spike_recall": "the share of planted spikes it finds",
-	"move":         "the share of the change its parts explain",
-	"novel_held":   "the count of new ideas that held",
+	"wape_gain":     "the gain over \"same as last week\" on past weeks",
+	"ari":           "group stability (the same groups when the data is split)",
+	"spike_recall":  "the share of planted spikes it finds",
+	"move":          "how far a change point moves when one period is left out",
+	"baseline_only": "the model's gain over \"same as last week\"",
+	"label_ratio":   "how often the unusual entities hold the outcome, against all entities",
+	"novel_held":    "the count of new ideas that held",
 }
+
+// atMost are the checks that pass at or under their bar.
+var atMost = map[string]bool{"move": true}
 
 // JudgeWords names a finder's check in plain words.
 func JudgeWords(name string) string {
@@ -99,8 +116,12 @@ func JudgeWords(name string) string {
 // JudgeValue writes a check value: a share as a percent, a count as a whole number, anything else with 2 decimals.
 func JudgeValue(name string, v float64) string {
 	switch name {
-	case "wape_gain", "spike_recall", "move":
+	case "wape_gain", "spike_recall":
 		return pct(v)
+	case "move":
+		return plural2(int64(math.Round(v)), "period")
+	case "label_ratio":
+		return strconv.FormatFloat(v, 'f', 2, 64) + " times"
 	case "novel_held":
 		return number(math.Round(v))
 	}
@@ -119,7 +140,7 @@ func PageSQL(dataset string, version int, finder, runID string) string {
 	case Anomalies:
 		return fmt.Sprintf(`SELECT row_kind, series, at, entity_kind, entity_key, value, expected, flagged, eligible, label_share, overall_share FROM (SELECT row_kind, coalesce(series, '') AS series, coalesce(CAST("at" AS varchar), '') AS at, coalesce(entity_kind, '') AS entity_kind, coalesce(entity_key, '') AS entity_key, value, expected, flagged, eligible, label_share, overall_share, row_number() OVER (PARTITION BY row_kind ORDER BY score DESC NULLS LAST) AS n FROM %s %s AND judge_passed) WHERE row_kind IN ('time_summary', 'entity_summary') OR (row_kind IN ('time', 'entity') AND n <= 5) ORDER BY row_kind DESC, n`, t, where)
 	case Changes:
-		return fmt.Sprintf(`WITH base AS (SELECT row_kind, measure, grain, CAST("at" AS varchar) AS at, before, after, coalesce(dimension, '') AS dimension, coalesce(value, '') AS value, part FROM %s %s AND judge_passed AND row_kind IN ('change', 'count_part')), ranked AS (SELECT *, row_number() OVER (ORDER BY abs(after - before) / nullif(abs(before), 0) DESC NULLS LAST) AS n FROM base WHERE row_kind = 'change') SELECT row_kind, measure, grain, at, before, after, dimension, value, part FROM ranked WHERE n <= 3 UNION ALL (SELECT b.row_kind, b.measure, b.grain, b.at, b.before, b.after, b.dimension, b.value, b.part FROM base b JOIN ranked c ON c.n = 1 AND b.at = c.at AND b.measure = c.measure WHERE b.row_kind = 'count_part' ORDER BY abs(b.part) DESC LIMIT 3)`, t, where)
+		return fmt.Sprintf(`WITH base AS (SELECT row_kind, measure, grain, CAST("at" AS varchar) AS at, before, after, coalesce(dimension, '') AS dimension, coalesce(value, '') AS value, part FROM %s %s AND judge_passed AND row_kind IN ('change', 'count_part')), points AS (SELECT *, coalesce(lag(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS since, coalesce(lead(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS until FROM base WHERE row_kind = 'change'), ranked AS (SELECT *, row_number() OVER (ORDER BY abs(after - before) / nullif(abs(before), 0) DESC NULLS LAST) AS n FROM points) SELECT row_kind, measure, grain, at, before, after, dimension, value, part, since, until FROM ranked WHERE n <= 3 UNION ALL (SELECT b.row_kind, b.measure, b.grain, b.at, b.before, b.after, b.dimension, b.value, b.part, '', '' FROM base b JOIN ranked c ON c.n = 1 AND b.at = c.at AND b.measure = c.measure WHERE b.row_kind = 'count_part' ORDER BY abs(b.part) DESC LIMIT 3)`, t, where)
 	}
 	return fmt.Sprintf(`SELECT verdict, coalesce(text, ''), coalesce(novel, false) FROM %s %s`, t, where)
 }
@@ -176,7 +197,7 @@ func segmentLines(rows []readout.Row) []string {
 		if name == "" {
 			name = "Group " + strconv.Itoa(i+1)
 		}
-		out = append(out, fmt.Sprintf("%s: %s.", name, plural2(int64(readFloat(r[2])), r[0])))
+		out = append(out, fmt.Sprintf("%s: %s.", GroupName(name), plural2(int64(readFloat(r[2])), r[0])))
 	}
 	return out
 }
@@ -194,7 +215,7 @@ func anomalyLines(rows []readout.Row, names cube.ZoneNames, label string) ([]str
 			lines, labels = entitySummary(r, label)
 			summary = append(summary, lines...)
 		case "time_summary":
-			summary = append(summary, fmt.Sprintf("%s unusual days across %s %s.", number(readFloat(r[7])), plural2(int64(readFloat(r[8])), seriesKind(r[1])), "it watched"))
+			summary = append(summary, fmt.Sprintf("%s unusual %s across %s %s.", number(readFloat(r[7])), flagUnit(r[1], int64(readFloat(r[7]))), plural2(int64(readFloat(r[8])), seriesKind(r[1])), "it watched"))
 		case "time":
 			times = append(times, timeLine(r, names)...)
 		case "entity":
@@ -206,13 +227,13 @@ func anomalyLines(rows []readout.Row, names cube.ZoneNames, label string) ([]str
 
 func entitySummary(r readout.Row, label string) ([]string, *Share) {
 	flagged, eligible := int64(readFloat(r[7])), int64(readFloat(r[8]))
-	lines := []string{fmt.Sprintf("%s of %s look unusual.", number(float64(flagged)), plural2(eligible, r[3]))}
+	lines := []string{fmt.Sprintf("%s of %s %s unusual.", number(float64(flagged)), plural2(eligible, r[3]), looks(flagged))}
 	if strings.TrimSpace(r[9]) == "" || strings.TrimSpace(r[10]) == "" {
 		return lines, nil
 	}
 	share := &Share{Flagged: readFloat(r[9]), Overall: readFloat(r[10])}
 	if label != "" {
-		lines = append(lines, fmt.Sprintf("Of the unusual %s, %s hold %s rows, against %s of all %s.", plural(r[3]), pct(share.Flagged), label, pct(share.Overall), plural(r[3])))
+		lines = append(lines, fmt.Sprintf("Of the unusual %s, %s have %s rows, against %s of all %s.", plural(r[3]), pct(share.Flagged), LabelWord(label), pct(share.Overall), plural(r[3])))
 	}
 	return lines, share
 }
@@ -265,8 +286,17 @@ func changeLine(r readout.Row) (line string, move float64) {
 		return "", 0
 	}
 	verb := map[bool]string{true: "rose", false: "fell"}[after > before]
-	return fmt.Sprintf("%s %s %s from %s: %s a %s before, %s after.", sentence(measureWord(r[1])), verb, pct(math.Abs(after-before)/before),
-		period(at, r[2]), round(before), grainWord(r[2]), round(after)), after - before
+	since, until := "the start of the data", "the end of the data"
+	if len(r) >= 11 {
+		if t := readTime(r[9]); !t.IsZero() {
+			since = period(t, r[2])
+		}
+		if t := readTime(r[10]); !t.IsZero() {
+			until = period(t, r[2])
+		}
+	}
+	return fmt.Sprintf("%s %s %s from %s: %s a day on average before (since %s), %s a day after (until %s).", sentence(measureWord(r[1])), verb,
+		pct(math.Abs(after-before)/before), period(at, r[2]), round(before), since, round(after), until), after - before
 }
 
 func partLine(r readout.Row, names cube.ZoneNames, move float64) string {
@@ -349,6 +379,18 @@ func timeGrain(series string, at time.Time) string {
 	return "day"
 }
 
+// flagUnit is what one time flag is: an hour of a zone and hour-of-day series, or a day of a daily series.
+func flagUnit(grain string, n int64) string {
+	unit := "day"
+	if strings.Contains(grain, "hour") {
+		unit = "hour"
+	}
+	if n != 1 {
+		unit += "s"
+	}
+	return unit
+}
+
 // seriesKind names the series the time anomaly watched: a zone and hour-of-day series, or one daily series.
 func seriesKind(grain string) string {
 	switch {
@@ -356,6 +398,8 @@ func seriesKind(grain string) string {
 		return "zone and hour series"
 	case grain == "day":
 		return "daily series"
+	case grain == "hour_level":
+		return "level and hour-of-day series"
 	}
 	return "series"
 }
@@ -368,13 +412,6 @@ func period(at time.Time, grain string) string {
 		return at.Format("2 Jan 2006")
 	}
 	return at.Format("Jan 2006")
-}
-
-func grainWord(grain string) string {
-	if grain == "" {
-		return "period"
-	}
-	return grain
 }
 
 // round writes a number rounded to a whole number when it is 10 or more, else to one decimal.

@@ -75,9 +75,9 @@ func TestTheCardHoldsAtMostFourNamedSentencesFromPassedFinders(t *testing.T) {
 	}
 	want := []string{
 		"After July 2015 weekday evening rides fell 12%.",
-		"The forecast's busiest hour ahead: Upper East Side South (Manhattan) on Tue 24 Nov at 18:00, with 151 rides expected.",
-		"Three kinds of zones: Daytime office, Night life and Airport.",
-		"3 of 120 cards look unusual; 2 of them hold fraud rows.",
+		"The forecast's busiest hour ahead: Upper East Side South (Manhattan) on Tue 24 Nov 2015 at 18:00, with 151 rides expected.",
+		"Three kinds of zones: Daytime office; night life; and airport.",
+		"3 of 120 cards look unusual; 2 of them have fraud rows.",
 	}
 	for i, w := range want {
 		if f.Items[i].Text != w {
@@ -165,4 +165,23 @@ func (m memBlobs) PutBlob(_ context.Context, pk, sk string, body []byte, _ time.
 func (m memBlobs) GetBlob(_ context.Context, pk, sk string) (body []byte, found bool, err error) {
 	b, ok := m[pk+"/"+sk]
 	return b, ok, nil
+}
+
+func TestAGroupNameSaysItsHoursInWordsAndALabelReadsWithoutIs(t *testing.T) {
+	if got := GroupName("High rides weekday h00, high rides weekend h01"); got != "High weekday rides at 00:00, high weekend rides at 01:00" {
+		t.Fatalf("group name %q", got)
+	}
+	if LabelWord("is_fraud") != "fraud" || LabelWord("churned") != "churned" {
+		t.Fatalf("label words %q %q", LabelWord("is_fraud"), LabelWord("churned"))
+	}
+	if where, _ := placeOf("WARN at 0", nil); where != "WARN lines" {
+		t.Fatalf("a level series reads %q", where)
+	}
+}
+
+func TestAChangeWithNoPartsSaysSoInItsChipAndNamesItsWeek(t *testing.T) {
+	it, ok := changesItem(Outputs{Change: &Change{Measure: "rides", Grain: "week", At: time.Date(2015, 5, 18, 0, 0, 0, 0, time.UTC), Before: 433258, After: 410772}}, nil)
+	if !ok || it.Chip != "What changed" || it.Text != "Rides fell 5.2% from the week of 18 May 2015." {
+		t.Fatalf("change item %+v", it)
+	}
 }

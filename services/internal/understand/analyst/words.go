@@ -37,6 +37,10 @@ func addNumbers(n map[string]float64, o *Outcome, c *Check) {
 	}
 	put(round(o.First))
 	put(round(o.Last))
+	if isShare(o) {
+		put(pctNumber(o.First))
+		put(pctNumber(o.Last))
+	}
 	put(pctNumber((o.Last - o.First) / math.Abs(o.First)))
 	if o.Against != nil {
 		put(pctNumber(*o.Against))
@@ -65,7 +69,7 @@ func sentence(r *Result, outs []Outcome) string {
 	parts := make([]string, 0, len(outs))
 	for i := range outs {
 		o := &outs[i]
-		s := fmt.Sprintf("%s went from %s for %s to %s for %s (%s)", o.Words, number(o.First), o.FirstAt, number(o.Last), o.LastAt, signed(o.Last, o.First))
+		s := fmt.Sprintf("%s went from %s for %s to %s for %s (%s)", measureWords(o.Words), shown(o, o.First), o.FirstAt, shown(o, o.Last), o.LastAt, signed(o.Last, o.First))
 		if o.Against != nil {
 			s += fmt.Sprintf(", against %s for %s", pct(*o.Against), cmp.Or(o.AgainstWords, "all places"))
 		}
@@ -78,9 +82,49 @@ func sentence(r *Result, outs []Outcome) string {
 	text += "."
 	a := cube.Answer{Numbers: r.Numbers, Strength: cube.StrengthObserved, Text: text}
 	if !causeWords.MatchString(r.Claim) && cube.CheckPhrase(r.Claim, r.Claim+" "+text, a) == nil {
-		return r.Claim + " " + text
+		return strings.TrimRight(r.Claim, ". ") + ". " + text
 	}
 	return text
+}
+
+var shortWords = strings.NewReplacer("fpm", "fare per mile", "avg", "mean", "cnt", "count", "pct", "share")
+
+// measureWords reads a plan's measure name as words: "Ride_count" reads "ride count", "fpm" reads "fare per mile".
+func measureWords(name string) string {
+	words := strings.Fields(strings.ToLower(strings.ReplaceAll(name, "_", " ")))
+	for i, w := range words {
+		words[i] = shortWords.Replace(w)
+	}
+	return strings.Join(words, " ")
+}
+
+// isShare is whether an outcome is a share between 0 and 1, which reads as a percent.
+func isShare(o *Outcome) bool {
+	return (strings.HasPrefix(o.Measure, "share:") || strings.Contains(strings.ToLower(o.Words), "share")) &&
+		o.First >= 0 && o.First <= 1 && o.Last >= 0 && o.Last <= 1
+}
+
+// shown writes one value of an outcome: a share as a percent, a count with thousands separators.
+func shown(o *Outcome, v float64) string {
+	if isShare(o) {
+		return pct(v)
+	}
+	r := round(v)
+	if math.Abs(r) < 1000 || r != math.Trunc(r) {
+		return number(v)
+	}
+	digits := strconv.FormatInt(int64(math.Abs(r)), 10)
+	var b strings.Builder
+	if r < 0 {
+		b.WriteByte('-')
+	}
+	for i, c := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(c)
+	}
+	return b.String()
 }
 
 func signed(last, first float64) string {

@@ -53,7 +53,7 @@ def build_profiles(spark: SparkSession, run: Run, plan: ProfilePlan) -> DataFram
             body = card_profiles(table, plan)
         else:
             body = customer_profiles(table, plan, lambda d: latest(spark, run, d))
-    return body.withColumn("entity_kind", sf.lit(plan.kind))
+    return body.withColumn("entity_kind", sf.lit(plan.noun or plan.kind))
 
 
 def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> int:

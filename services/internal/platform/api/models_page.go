@@ -21,7 +21,7 @@ const (
 	pageVersions = 10
 	reasonCap    = 300
 	// pageFormat is part of a kept page's key, so a change to the page words reads the run again.
-	pageFormat = 2
+	pageFormat = 3
 )
 
 // modelRuns reads the run records of the shown version and the versions before it, newest version first.
