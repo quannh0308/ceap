@@ -16,6 +16,8 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
 var errCatalog = errors.New("catalog down")
@@ -79,7 +81,8 @@ func TestListRoutesReturnTheirItems(t *testing.T) {
 		path string
 		want []any
 	}{
-		{"/datasets", []any{map[string]any{"id": "online_retail", "version": 2.0, "status": "READY", "rowCount": 3000.0, "updatedAt": "2026-12-09T08:00:00Z", "confirmed": false}}},
+		{"/datasets", []any{map[string]any{"id": "online_retail", "version": 2.0, "status": "READY", "rowCount": 3000.0, "updatedAt": "2026-12-09T08:00:00Z", "confirmed": false,
+			"note": "Waits for a person to confirm what its columns mean."}}},
 		{"/programs", []any{
 			map[string]any{"id": "review-request", "version": 3.0, "dataset": "online_retail", "lastRunStatus": "awaiting_approval"},
 			map[string]any{"id": "catalog-fill", "version": 1.0, "dataset": "catalog"},
@@ -151,6 +154,29 @@ func TestListDatasetsNamesTheFamilyOfLinkedTables(t *testing.T) {
 	for _, it := range body.Items {
 		if diff := cmp.Diff(want[it.ID], it.Family); diff != "" {
 			t.Fatalf("%s family (-want +got):\n%s", it.ID, diff)
+		}
+	}
+}
+
+func TestAListNoteSaysWhatCEAPFoundOrTheNextStep(t *testing.T) {
+	blobs := &memBlobs{items: map[string][]byte{}}
+	story, _ := json.Marshal(cube.Story{Statements: []cube.Statement{{Text: "Rides fell 25.9% from 2011 to 2016. These are matched rides."}}})
+	blobs.items["STORY#trips/VERSION#000002"] = story
+	s := NewServer(config.Config{}, Deps{Home: HomeDeps{Blobs: blobs}})
+	ready := dataset.Schema{Status: dataset.SchemaConfirmed}
+	cases := []struct {
+		d     dataset.Dataset
+		place home.Placement
+		want  string
+	}{
+		{dataset.Dataset{ID: "trips", Version: 2, Status: dataset.StatusReady, RowCount: 9, Schema: ready}, home.Placement{}, "Rides fell 25.9% from 2011 to 2016."},
+		{dataset.Dataset{ID: "abort", Status: dataset.StatusFailed}, home.Placement{}, "The load failed: add the file again."},
+		{dataset.Dataset{ID: "fin_card", Version: 1, Status: dataset.StatusReady, RowCount: 9, Schema: ready}, home.Placement{Main: "fin_account", Name: "Fin"}, "Read with the rest of Fin."},
+		{dataset.Dataset{ID: "new", Version: 1, Status: dataset.StatusReady, RowCount: 9, Schema: ready}, home.Placement{}, "CEAP builds its summary within the hour."},
+	}
+	for _, c := range cases {
+		if got := s.listNote(context.Background(), &c.d, c.place); got != c.want {
+			t.Errorf("%s: %q, want %q", c.d.ID, got, c.want)
 		}
 	}
 }

@@ -33,11 +33,12 @@ func (s *Server) ListDatasets(ctx context.Context, req gen.ListDatasetsRequestOb
 	if err != nil {
 		return nil, fmt.Errorf("list datasets: %w", err)
 	}
+	notes := s.listNotes(ctx, datasets, places)
 	items := make([]gen.DatasetSummary, 0, len(datasets))
 	for i := range datasets {
 		d := &datasets[i]
 		confirmed := !d.Schema.ConfirmedAt.IsZero()
-		item := gen.DatasetSummary{Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), RowCount: d.RowCount, UpdatedAt: d.UpdatedAt.UTC(), Confirmed: &confirmed}
+		item := gen.DatasetSummary{Id: d.ID, Version: d.Version, Status: gen.DatasetStatus(d.Status), RowCount: d.RowCount, UpdatedAt: d.UpdatedAt.UTC(), Confirmed: &confirmed, Note: optional(notes[i])}
 		if p, ok := places[d.ID]; ok {
 			item.Family = &gen.FamilyRef{Id: p.Main, Name: p.Name}
 		}

@@ -3044,8 +3044,11 @@ type DatasetSummary struct {
 	Confirmed *bool `json:"confirmed,omitempty"`
 
 	// Family The family a table belongs to - its main dataset and the name every page shows
-	Family    *FamilyRef    `json:"family,omitempty"`
-	Id        string        `json:"id"`
+	Family *FamilyRef `json:"family,omitempty"`
+	Id     string     `json:"id"`
+
+	// Note What CEAP found in the data, its top story line, or the next step when there is none yet
+	Note      *string       `json:"note,omitempty"`
 	RowCount  int64         `json:"rowCount"`
 	Status    DatasetStatus `json:"status"`
 	UpdatedAt time.Time     `json:"updatedAt"`

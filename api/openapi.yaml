@@ -4253,6 +4253,7 @@ components:
       required: [id, version, status, rowCount, updatedAt]
       properties:
         confirmed: { type: boolean, description: Whether a person confirmed what the columns mean; a data home exists only then }
+        note: { type: string, description: "What CEAP found in the data, its top story line, or the next step when there is none yet" }
         id:
           type: string
         version:

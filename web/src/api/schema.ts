@@ -2528,6 +2528,8 @@ export interface components {
         DatasetSummary: {
             /** @description Whether a person confirmed what the columns mean; a data home exists only then */
             confirmed?: boolean;
+            /** @description What CEAP found in the data, its top story line, or the next step when there is none yet */
+            note?: string;
             id: string;
             version: number;
             status: components["schemas"]["DatasetStatus"];
