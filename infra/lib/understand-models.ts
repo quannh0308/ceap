@@ -26,11 +26,13 @@ export const CHECK_CONCURRENCY = 4;
 export const CATCH_UP_HOUR_UTC = 4;
 export const MACHINE_HOURS = 6;
 const HYPOTHESES_MINUTES = 30;
+/** NONE stands for an unset argument, because Glue drops an argument whose value is empty. */
+export const NONE = '-';
+const orNone = (v: string) => `($exists(${v}) and ${v} != '' ? ${v} : '${NONE}')`;
 /** FINDER_ARGS are what a finder reads besides the pick: the change finder the cube plan, the anomaly finder the entity and label. */
 const FINDER_ARGS: Record<string, Record<string, string>> = {
   changes: { '--plan': '{% $string($pick.cubePlan) %}' },
-  anomalies: { '--entity_column': "{% $exists($pick.entity) ? $pick.entity : '' %}", '--label_column': "{% $exists($pick.label) ? $pick.label : '' %}",
-    '--label_value': "{% $exists($pick.labelValue) ? $pick.labelValue : '' %}" },
+  anomalies: { '--entity_column': `{% ${orNone('$pick.entity')} %}`, '--label_column': `{% ${orNone('$pick.label')} %}`, '--label_value': `{% ${orNone('$pick.labelValue')} %}` },
 };
 const NOVEL_HELD = "$count($verdicts[verdict = 'held' and novel = true])";
 /** HYPOTHESES_JUDGE is the run judge novel_held: at least 3 novel ideas held on data the brief did not hold. */

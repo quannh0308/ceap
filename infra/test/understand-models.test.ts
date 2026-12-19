@@ -121,6 +121,13 @@ test('ideas are checked four at a time and their verdicts loaded through the hyp
   expect(states.LoadHypotheses.Next).toBe('ProposeActions');
 });
 
+test('an unset entity or label reaches the anomaly finder as a dash, because Glue drops empty arguments', async () => {
+  const args = every.RunAnomalies.Arguments.Arguments;
+  expect(await expr(args['--label_column']).evaluate({}, { pick: { entity: 'zone', label: '' } })).toBe('-');
+  expect(await expr(args['--label_value']).evaluate({}, { pick: {} })).toBe('-');
+  expect(await expr(args['--entity_column']).evaluate({}, { pick: { entity: 'card' } })).toBe('card');
+});
+
 test('the hypotheses judge counts novel held ideas against a bar of 3', async () => {
   const verdicts = [{ verdict: 'held', novel: true }, { verdict: 'held', novel: false }, { verdict: 'did_not_hold', novel: true }, { verdict: 'held', novel: true }];
   const body = await expr(states.WriteHypotheses.Arguments.Body).evaluate({}, { verdicts, analyst: { costUsd: 0.05 } });

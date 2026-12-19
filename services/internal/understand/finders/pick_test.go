@@ -162,7 +162,8 @@ func TestFewEntitiesOrThinRowsSkipTheGroups(t *testing.T) {
 	if got := reasons(p, Segments); len(got) != 1 || got[0] != "No groups: about 12 rows per zone, groups need 20." {
 		t.Fatalf("segments reasons = %q", got)
 	}
-	if got := reasons(p, Anomalies); len(got) != 1 || got[0] != "No unusual days: about 0 rows a day, a series needs 20." {
+	if got := reasons(p, Anomalies); len(got) != 2 || got[0] != "No unusual days: about 0 rows a day, a series needs 20." ||
+		got[1] != "No unusual entities: about 12 rows per zone, a profile needs 20." {
 		t.Fatalf("anomaly reasons = %q", got)
 	}
 	tb.Columns[1].DistinctCount = 12

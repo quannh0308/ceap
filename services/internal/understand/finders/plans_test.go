@@ -2,6 +2,7 @@ package finders
 
 import (
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -34,5 +35,15 @@ func TestCustomersNeverProfileTheirLabel(t *testing.T) {
 	}
 	if slices.Contains(pp.Measures, p.Label) || slices.Contains(pp.Measures, pp.Key) {
 		t.Fatalf("measures %v hold the label %q or the key", pp.Measures, p.Label)
+	}
+}
+
+func TestPaySimPayersWithOneRowGetNoEntityAnomaly(t *testing.T) {
+	p := pickDev(t, "paysim_full")
+	if p.EntityAnomaly || p.Profiles {
+		t.Fatalf("one-row payers should not be profiled: %+v", p)
+	}
+	if !slices.ContainsFunc(p.Skips, func(s Skip) bool { return s.Finder == Anomalies && strings.Contains(s.Reason, "rows per") }) {
+		t.Fatalf("skips %+v", p.Skips)
 	}
 }

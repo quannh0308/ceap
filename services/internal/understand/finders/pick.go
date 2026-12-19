@@ -172,10 +172,13 @@ func (p *Picked) pickAnomalies(timed bool, hours float64) {
 	default:
 		p.TimeAnomaly = true
 	}
-	if p.Entity != "" && p.entities >= MinEntities {
-		p.EntityAnomaly = true
-	} else {
+	switch {
+	case p.Entity == "" || p.entities < MinEntities:
 		p.skip(Anomalies, fmt.Sprintf("No unusual entities: the data needs at least %d zones, cards, customers or templates.", MinEntities))
+	case p.Shape != cube.ShapeSnapshot && p.Rows/p.entities < EntityRows:
+		p.skip(Anomalies, fmt.Sprintf("No unusual entities: about %d rows per %s, a profile needs %d.", p.Rows/p.entities, p.EntityKind, EntityRows))
+	default:
+		p.EntityAnomaly = true
 	}
 	if p.TimeAnomaly || p.EntityAnomaly {
 		p.Run = append(p.Run, Anomalies)

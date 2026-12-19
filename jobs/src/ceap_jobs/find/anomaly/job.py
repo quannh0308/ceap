@@ -43,6 +43,7 @@ EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 NOTHING = "No unusual days or entities: this data has no time column and no entity profiles."
 RECALL = "spike_recall"
 RATIO = "label_ratio"
+NONE = "-"
 
 
 @dataclass(frozen=True)
@@ -64,6 +65,9 @@ def parse_labels(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--label_column", default="")
     parser.add_argument("--label_value", default="")
     args, _ = parser.parse_known_args(argv)
+    for name in ("entity_column", "label_column", "label_value"):
+        if getattr(args, name) == NONE:
+            setattr(args, name, "")
     return args
 
 
