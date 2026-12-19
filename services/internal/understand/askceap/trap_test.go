@@ -49,7 +49,7 @@ func TestTrapTheTotalComesFromItsOwnSQLAfterSmallGroupsAreHidden(t *testing.T) {
 		}
 		return [][]string{{"150", "150"}}
 	}
-	ans, _ := r.asker.Ask(context.Background(), call("rides by year"))
+	ans, _ := r.asker.Ask(context.Background(), call("Manhattan rides by year in 2015 and 2016"))
 	if ans.Numbers["total_rides"] != 150 || ans.HiddenGroups != 3 || len(ans.Rows) != 1 || !containsLine(ans.Limits, "3 small groups hidden.") {
 		t.Fatalf("%+v", ans)
 	}
@@ -196,6 +196,19 @@ func TestTrapAChangeBetweenTwoYearsMustGroupByYear(t *testing.T) {
 	}
 	grouped, _ := Check(taxiScope(), boroughPlan())
 	if err := CheckChangeAsked("rides lost from 2015 to 2016", &grouped); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTrapAFilterTheQuestionNeverAskedForIsRefused(t *testing.T) {
+	p := Plan{Table: "ds_nyc_yellow", Measures: []Measure{{Name: "rides", Measure: "count"}}, Limit: 1,
+		Filters: []Filter{{Column: "vendor_id", Op: "in", Value: []any{"CMT", "VTS"}}}}
+	c, err := Check(taxiScope(), p)
+	if err != nil || CheckAskedFilters("How many rides?", &c) == nil || CheckAskedFilters("How many CMT and VTS rides?", &c) != nil {
+		t.Fatalf("%v", err)
+	}
+	full, _ := Check(taxiScope(), boroughPlan())
+	if err := CheckAskedFilters("manhattan rides, 2015 and 2016", &full); err != nil {
 		t.Fatal(err)
 	}
 }

@@ -154,6 +154,24 @@ func CheckNamedNumbers(text string, c *Checked) error {
 
 const minNamedValue = 4
 
+// CheckAgainstQuestion refuses a plan the question's own words contradict: a number or a known value it leaves out,
+// a share or a change it does not compute, or a filter the question never asked for. A plan a person picked or sent
+// again is not checked against the words.
+func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
+	for _, check := range []func() error{
+		func() error { return CheckNamedNumbers(text, c) },
+		func() error { return CheckShareAsked(text, c) },
+		func() error { return CheckNamedValues(text, s, c) },
+		func() error { return CheckChangeAsked(text, c) },
+		func() error { return CheckAskedFilters(text, c) },
+	} {
+		if err := check(); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
 // CheckNamedValues refuses a plan that leaves out a known value the question names, such as Manhattan: the plan must
 // filter on it or group by its column, else the answer could be about all the data.
 func CheckNamedValues(text string, s *Scope, c *Checked) error {
@@ -239,6 +257,65 @@ func uniqueYears(text string) []string {
 		}
 	}
 	return out
+}
+
+var valueWord = regexp.MustCompile(`[\pL]{3,}`)
+
+// CheckAskedFilters refuses a plan that filters on a value the question never names, such as chip and swipe payments
+// for "how many card payments": a text value needs one of its words in the question, and a true/false column its
+// name. A by_value column, a year and a time column are cut from the question's own numbers, so they pass.
+func CheckAskedFilters(text string, c *Checked) error {
+	low := strings.ToLower(text)
+	for _, f := range c.Plan.Filters {
+		if f.Column == "kind" && c.Grain.ByKind || f.Column == GroupYear || f.Column == "month" || f.Column == "day" || f.Column == "hour" {
+			continue
+		}
+		if !c.filterAsked(low, f) {
+			return refuse("the plan filters %s on %v, which the question does not ask for", f.Column, f.Value)
+		}
+	}
+	return nil
+}
+
+func (c *Checked) filterAsked(low string, f Filter) bool {
+	vals, ok := f.Value.([]any)
+	if !ok {
+		vals = []any{f.Value}
+	}
+	for _, v := range vals {
+		switch v.(type) {
+		case float64:
+			continue
+		case bool:
+			if !namesColumn(low, f.Column) {
+				return false
+			}
+			continue
+		}
+		if col, ok := c.Table.Column(f.Column); ok && col.Time || !namesValue(low, fmt.Sprint(v)) {
+			return ok && col.Time
+		}
+	}
+	return true
+}
+
+func namesValue(low, v string) bool {
+	words := valueWord.FindAllString(strings.ToLower(strings.ReplaceAll(v, "_", " ")), -1)
+	for _, w := range words {
+		if strings.Contains(low, w) {
+			return true
+		}
+	}
+	return len(words) == 0
+}
+
+func namesColumn(low, column string) bool {
+	for _, w := range strings.FieldsFunc(strings.ToLower(column), func(r rune) bool { return r == '_' || r == '.' }) {
+		if len(w) >= minNamedValue && w != "flag" && strings.Contains(low, strings.TrimSuffix(w, "s")) {
+			return true
+		}
+	}
+	return false
 }
 
 var shareWords = regexp.MustCompile(`(?i)\b(share|percent|percentage|fraction|proportion|rate)\b`)

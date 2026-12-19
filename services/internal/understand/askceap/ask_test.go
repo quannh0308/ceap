@@ -65,7 +65,7 @@ func TestAReuseAfterAJoinedDatasetLeftReachIsRefused(t *testing.T) {
 
 func TestADigitInTheModelsWordsFallsBackToCodesText(t *testing.T) {
 	r := newRig(planReply(boroughPlan()), "Manhattan lost 8412300 rides.")
-	ans, _ := r.asker.Ask(context.Background(), call("rides lost"))
+	ans, _ := r.asker.Ask(context.Background(), call("Manhattan rides lost from 2015 to 2016"))
 	if strings.Contains(ans.Text, "8412300") || !strings.Contains(ans.Text, "137,900,000 rides") {
 		t.Fatalf("text %q", ans.Text)
 	}
@@ -75,7 +75,7 @@ func TestARefusedPlanGetsOneRetryThenCannotAnswer(t *testing.T) {
 	bad := boroughPlan()
 	bad.Grain = ""
 	r := newRig(planReply(bad), planReply(bad))
-	ans, err := r.asker.Ask(context.Background(), call("rides"))
+	ans, err := r.asker.Ask(context.Background(), call("Manhattan rides in 2015 and 2016"))
 	if err != nil || ans.State != StateCannot || !strings.Contains(ans.Text, "grain") || r.model.calls != 2 {
 		t.Fatalf("%+v %v calls %d", ans, err, r.model.calls)
 	}
