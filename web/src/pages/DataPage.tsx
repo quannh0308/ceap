@@ -1,12 +1,11 @@
-import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useDatasets, useProgramList, type DatasetSummary } from '../api/queries';
 import { count } from '../lib/format';
 import { useUnit } from '../lib/unit';
-import { filterTestData } from '../lib/testData';
+import { splitLeftovers } from '../lib/testData';
 import { readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
-import { Chip, StatusChip } from '../ui/Chip';
+import { StatusChip } from '../ui/Chip';
 import { DataTable, type Column } from '../ui/DataTable';
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { RelativeTime } from '../ui/Text';
@@ -17,6 +16,12 @@ export function groupUsers(programs: { id: string; dataset: string }[]): Map<str
   const users = new Map<string, string[]>();
   for (const p of programs) users.set(p.dataset, [...(users.get(p.dataset) ?? []), p.id]);
   return users;
+}
+
+/** describeFound names the programs that use a dataset, else what CEAP found in it or its next step. */
+export function describeFound(d: DatasetSummary, programs: string[]): string {
+  if (programs.length > 0) return `Used by ${programs.map(readableName).join(', ')}`;
+  return d.note ?? 'CEAP has not read it yet.';
 }
 
 export function linkTable(d: DatasetSummary): string {
@@ -34,7 +39,7 @@ function buildColumns(users: Map<string, string[]>, shared: Map<string, Grant>):
     { key: 'rows', header: 'Rows', numeric: true, render: (d) => count(d.rowCount) },
     { key: 'status', header: 'Status', render: (d) => <StatusChip status={d.status} /> },
     { key: 'updated', header: 'Updated', render: (d) => <RelativeTime iso={d.updatedAt} /> },
-    { key: 'used', header: 'Used by', render: (d) => (users.get(d.id) ?? []).map(readableName).join(', ') || 'No program yet' },
+    { key: 'found', header: 'What CEAP found', render: (d) => describeFound(d, users.get(d.id) ?? []) },
   ];
 }
 
@@ -45,9 +50,10 @@ function DataBody({ items, loaded }: { items: DatasetSummary[]; loaded: boolean 
   if (items.length === 0) return null;
   const list = programs.data?.items ?? [];
   const columns = buildColumns(groupUsers(list), shared);
+  const { real, leftovers } = splitLeftovers(items);
   return (
     <>
-      {groupFamilies(items, list).map((g) => {
+      {groupFamilies(real, list).map((g) => {
         const title = g.main ? `${g.name ?? readableName(g.main)} (${g.members.length} ${g.members.length === 1 ? 'table' : 'tables'})` : 'Other data';
         return (
           <section key={g.main ?? 'other'} className="data-family" aria-label={title}>
@@ -56,20 +62,23 @@ function DataBody({ items, loaded }: { items: DatasetSummary[]; loaded: boolean 
           </section>
         );
       })}
+      {leftovers.length > 0 && (
+        <details className="data-family test-data">
+          <summary className="data-family-title">Test data ({leftovers.length})</summary>
+          <p className="muted">Test and proof loads, and loads that failed or hold no rows.</p>
+          <DataTable caption="Test data" columns={columns} rows={leftovers} rowKey={(d) => d.id} />
+        </details>
+      )}
     </>
   );
 }
 
 export function DataPage() {
   const list = useDatasets(useUnit());
-  const [showTest, setShowTest] = useState(false);
-  const all = list.data?.items ?? [];
-  const items = filterTestData(all, showTest);
-  const hidden = all.length - filterTestData(all, false).length;
+  const items = list.data?.items ?? [];
   return (
     <div className="page">
       <PageHeader title="Data" subtitle="The files CEAP reads. It never changes them; actions go to the places you connect." actions={<LinkButton to="/data/new" icon="upload">Add data</LinkButton>} />
-      {hidden > 0 && <div className="chip-row"><Chip onClick={() => setShowTest(!showTest)} selected={showTest}>Show test data ({hidden})</Chip></div>}
       {list.isPending && <Skeleton />}
       {list.isError && <ErrorState error={list.error} onRetry={() => void list.refetch()} />}
       <DataBody items={items} loaded={list.isSuccess} />

@@ -10,3 +10,15 @@ export function preferRealIds(ids: string[]): string[] {
   const real = ids.filter((id) => !isTestId(id));
   return real.length > 0 ? real : ids;
 }
+
+const LEFTOVER = /^(upload_|gate_|cube_|tlc_)|_(gate|probe|slice)$/;
+
+/** isLeftover is a test or proof load: a smoke id, a scale or gate test copy, or a load that failed or holds no rows. */
+export function isLeftover(d: { id: string; status?: string; rowCount?: number }): boolean {
+  return isTestId(d.id) || LEFTOVER.test(d.id) || d.status === 'FAILED' || d.rowCount === 0;
+}
+
+/** splitLeftovers puts the real data first and the test and proof leftovers apart. */
+export function splitLeftovers<T extends { id: string; status?: string; rowCount?: number }>(items: T[]): { real: T[]; leftovers: T[] } {
+  return { real: items.filter((d) => !isLeftover(d)), leftovers: items.filter(isLeftover) };
+}

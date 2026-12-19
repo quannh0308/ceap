@@ -4399,3 +4399,20 @@ a.cd-link:hover .cd-title {
 .ask-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .ask-sql { white-space: pre-wrap; word-break: break-word; font-size: 0.85em; max-width: 100%; overflow-x: auto; }
 .ask-readings { display: grid; gap: 6px; }
+
+.cd-set .cd-cards > .cd-card::after { content: none !important; }
+
+.cd-run {
+  display: block;
+  margin-top: var(--space-2);
+  padding: 0 var(--space-3) var(--space-2);
+  font-size: 12px;
+  line-height: 1.35;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.summary .business-facts.compact { margin: var(--space-2) 0; }
+.summary .suggested.chore strong { font-weight: 500; }
+.summary .findings li + li { margin-top: var(--space-2); }
+.story-more > summary { cursor: pointer; margin: var(--space-2) 0; }
+.data-family.test-data > summary { cursor: pointer; }

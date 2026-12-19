@@ -43,13 +43,22 @@ test('the data page lists datasets with rows, status, updated and users', async 
   await expectNoSeriousIssues(container);
 });
 
-test('test data hides behind a chip, and an empty list says what to do', async () => {
-  server.use(http.get(`${API}/datasets`, () => HttpResponse.json({ items: [{ id: 'smoke_x', version: 1, status: 'READY', rowCount: 1, updatedAt: '2026-12-10T08:00:00Z' }, { id: 'orders', version: 1, status: 'READY', rowCount: 2, updatedAt: '2026-12-10T08:00:00Z' }] })));
+test('test data and failed loads sit in a closed Test data group, each row says what CEAP found, and an empty list says what to do', async () => {
+  const at = '2026-12-10T08:00:00Z';
+  server.use(http.get(`${API}/datasets`, () => HttpResponse.json({ items: [
+    { id: 'smoke_x', version: 1, status: 'READY', rowCount: 1, updatedAt: at },
+    { id: 'upload_abort', version: 1, status: 'FAILED', rowCount: 0, updatedAt: at, note: 'The load failed: add the file again.' },
+    { id: 'tlc_yellow', version: 2, status: 'READY', rowCount: 9, updatedAt: at },
+    { id: 'orders', version: 1, status: 'READY', rowCount: 2, updatedAt: at, note: 'Orders rose 4% in May.' },
+  ] })));
   renderApp('/data');
-  await screen.findByRole('link', { name: 'Orders' });
-  expect(screen.queryByText('Smoke x')).not.toBeInTheDocument();
-  await userEvent.click(screen.getByRole('button', { name: 'Show test data (1)' }));
-  expect(screen.getByRole('link', { name: 'Smoke x' })).toBeInTheDocument();
+  const orders = await screen.findByRole('link', { name: 'Orders' });
+  expect(orders.closest('tr')).toHaveTextContent('Orders rose 4% in May.');
+  expect(screen.queryByText('No program yet')).not.toBeInTheDocument();
+  const group = screen.getByText('Test data (3)').closest('details');
+  expect(group?.open).toBe(false);
+  expect(within(group as HTMLElement).getByRole('link', { name: 'TLC yellow' })).toBeInTheDocument();
+  expect(within(group as HTMLElement).getByText('The load failed: add the file again.')).toBeInTheDocument();
   server.use(http.get(`${API}/datasets`, () => HttpResponse.json({ items: [] })));
   renderApp('/data');
   expect(await screen.findByText('No data yet')).toBeInTheDocument();

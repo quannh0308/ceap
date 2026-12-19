@@ -2,7 +2,9 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
 import type { components } from '../../api/schema';
+import { Link } from 'react-router-dom';
 import { Button } from '../../ui/Button';
+import { firstSentence } from './summaryWords';
 import { Card } from '../../ui/Surfaces';
 
 export type FamilyStory = components['schemas']['FamilyStory'];
@@ -12,6 +14,7 @@ type Point = components['schemas']['StoryPoint'];
 const WIDTH = 240;
 const HEIGHT = 48;
 const BUILDING_POLL_MS = 30_000;
+export const SHOWN = 3;
 
 export function useStory(id: string) {
   const api = useApi();
@@ -108,8 +111,14 @@ export function StoryCard({ id }: { id: string }) {
       ) : (
         <>
           {story.repeats && <p className="story-repeats"><strong>{story.repeats}</strong></p>}
-          <ol className="story-list">{story.statements.map((s, i) => <Statement key={s.id} s={s} n={i + 1} />)}</ol>
-          {story.cleanDrop && <p className="muted story-clean">{story.cleanDrop}</p>}
+          <ol className="story-list">{story.statements.slice(0, SHOWN).map((s, i) => <Statement key={s.id} s={s} n={i + 1} />)}</ol>
+          {story.statements.length > SHOWN && (
+            <details className="story-more">
+              <summary>{story.statements.length - SHOWN} more {story.statements.length - SHOWN === 1 ? 'finding' : 'findings'}</summary>
+              <ol className="story-list" start={SHOWN + 1}>{story.statements.slice(SHOWN).map((s, i) => <Statement key={s.id} s={s} n={SHOWN + i + 1} />)}</ol>
+            </details>
+          )}
+          {story.cleanDrop && <p className="muted story-clean">{firstSentence(story.cleanDrop)} <Link to={`/data/${id}/quality`}>See quality</Link></p>}
         </>
       )}
     </Card>

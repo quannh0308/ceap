@@ -10,6 +10,8 @@ import { describeFix, describeIssueShare, lacksContact, SEVERITY, WHO } from './
 import { NotReady } from './NotReady';
 import { describeExpected, describeLearned, findModel } from './brainWords';
 import { useProposals, type GoalProposal } from './briefQueries';
+import type { components } from '../../api/schema';
+import { describeEffect, describeMeasure } from './summaryWords';
 import { PROPOSAL_STATES } from './proposalWords';
 import { CanAnswer, StandsOut } from './CanAnswer';
 import { PackCard } from './PackCard';
@@ -19,6 +21,7 @@ import { useDrawingsOn } from './drawings';
 import { UnderstoodPanel } from './Understood';
 
 type Headline = DataHome['headline'][number];
+type BusinessAction = components['schemas']['BusinessAction'];
 
 export function formatHeadline(h: Headline): string {
   return h.unit === 'share' ? percent(h.value) : count(h.value);
@@ -82,16 +85,34 @@ function Quality({ home }: { home: DataHome }) {
   );
 }
 
-function Suggested({ home }: { home: DataHome }) {
+function TopBusiness({ id, action }: { id: string; action: BusinessAction }) {
   return (
-    <Card title="Suggested actions" variant="elevated">
+    <li className="suggested business-lead">
+      <span className="who">Top action · {action.who}</span>
+      <strong>{action.title}</strong>
+      <dl className="business-facts compact">
+        <dt>Expected effect</dt><dd>{describeEffect(action)}</dd>
+        <dt>Measured by</dt><dd>{describeMeasure(action)}</dd>
+      </dl>
+      <LinkButton to={`/data/${id}/actions`} variant="filled">See the plan</LinkButton>
+    </li>
+  );
+}
+
+function Suggested({ home }: { home: DataHome }) {
+  const business = useProposals(home.id).data?.business ?? [];
+  const top = business[0];
+  const chores = home.actions.slice(0, top ? 1 : 2);
+  return (
+    <Card title="Suggested actions" variant="elevated" label="Suggested actions">
       <ol className="suggested-list">
-        {home.actions.slice(0, 2).map((a, i) => (
-          <li key={a.id} className="suggested">
-            <span className="who">{WHO[a.by] ?? a.by}</span>
+        {top && <TopBusiness id={home.id} action={top} />}
+        {chores.map((a, i) => (
+          <li key={a.id} className={top ? 'suggested chore' : 'suggested'}>
+            <span className="who">{top ? 'Data chore · ' : ''}{WHO[a.by] ?? a.by}</span>
             <strong>{a.title}</strong>
-            <span className="muted" title={a.why}>{a.why}{a.expectedValue !== undefined && <>{' '}<span className="expected">{describeExpected(a)}.</span></>}</span>
-            <ActionStart datasetId={home.id} action={a} primary={i === 0} />
+            <span className="muted" title={a.why}>{!top && a.why}{a.expectedValue !== undefined && <>{top ? '' : ' '}<span className="expected">{describeExpected(a)}.</span></>}</span>
+            <ActionStart datasetId={home.id} action={a} primary={!top && i === 0} />
           </li>
         ))}
       </ol>
@@ -148,15 +169,15 @@ export function Summary() {
     <div className="data-page summary">
       <PageHeader title={home.data.family.name} subtitle={home.data.sentence} />
       <Headlines items={home.data.headline} />
+      <div className="summary-cards">
+        <Suggested home={home.data} />
+        <Quality home={home.data} />
+      </div>
       <div id="story"><StoryCard id={id} /></div>
+      <StandsOut home={home.data} />
       <LoadTimes timing={home.data.timing} />
       <TopProposal id={id} />
       <Contents home={home.data} />
-      <div className="summary-cards">
-        <Quality home={home.data} />
-        <Suggested home={home.data} />
-      </div>
-      <StandsOut home={home.data} />
       <CanAnswer home={home.data} />
       <PackCard id={id} />
       <Learned home={home.data} />

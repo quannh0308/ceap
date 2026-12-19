@@ -1,4 +1,7 @@
 import { useState, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
+import type { components } from '../../api/schema';
+import { relative } from '../../lib/format';
 import { CardDiagram, DiagramLegend, type DiagramCardData, type DiagramLaneData } from '../../ui/CardDiagram';
 import { Card, Skeleton } from '../../ui/Surfaces';
 import { ViewToggle, readView } from '../work/Flows';
@@ -6,11 +9,25 @@ import { resolveLink } from '../work/flowWords';
 import { useUnderstood, type Understood } from './homeQueries';
 
 type Lane = Understood['lanes'][number];
+type Run = components['schemas']['DiagramRun'];
+
+/** describeRun says how a card's step runs in plain words: on its own or by a person, its trigger, last and next run. */
+export function describeRun(run: Run, now: number = Date.now()): string {
+  const who = run.auto ? 'Runs on its own' : 'A person starts it';
+  const last = run.last ? `last ${relative(run.last, now)}` : 'not run yet';
+  return `${who}: ${run.trigger.charAt(0).toLowerCase()}${run.trigger.slice(1)}. ${last.charAt(0).toUpperCase()}${last.slice(1)}; next: ${run.next.charAt(0).toLowerCase()}${run.next.slice(1)}.`;
+}
+
+function RunLine({ id, run }: { id: string; run: Run }) {
+  return <span className="cd-run">{describeRun(run)} <Link to={`/data/${id}/pipeline`}>Pipeline</Link></span>;
+}
 
 export function toLanes(id: string, lanes: Lane[], engineer: boolean): DiagramLaneData[] {
   return lanes.map((l) => ({
     name: l.name,
+    unordered: l.unordered,
     cards: l.cards.map((c): DiagramCardData => ({
+      extra: c.run ? <RunLine id={id} run={c.run} /> : undefined,
       id: c.id, title: c.title, badge: c.badge, dashed: c.dashed, link: resolveLink(id, c.link),
       icon: engineer && c.engineer ? c.engineer.icon : c.icon,
       line: engineer && c.engineer ? [c.line, c.engineer.names.join(', ')].filter(Boolean).join(' · ') : c.line,

@@ -32,10 +32,10 @@ test('the summary shows one line and a closed fold with one row per step', () =>
   expect(section).toHaveTextContent('Waiting and start-up21 min');
 });
 
-test('a family loaded before times were kept says so in one line, and shows the latest recorded load', () => {
+test('a family loaded before times were kept shows nothing, and shows the latest recorded load', () => {
   const old = { ...first, recorded: false };
   const { unmount } = render(<LoadTimes timing={{ first: old, latest: { ...old, version: 2 }, tables: [] }} />);
-  expect(screen.getByRole('region', { name: 'How long the load took' })).toHaveTextContent('Load times are not recorded for v1 to v2');
+  expect(screen.queryByRole('region', { name: 'How long the load took' })).not.toBeInTheDocument();
   unmount();
   render(<LoadTimes timing={{ first: old, latest: { ...first, version: 2 }, tables: [] }} />);
   expect(screen.getByText(/How long each step took/)).toHaveTextContent('(v2)');

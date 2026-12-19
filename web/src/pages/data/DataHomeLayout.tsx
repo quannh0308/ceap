@@ -4,6 +4,7 @@ import { sharedWords, useSharedWithMe } from '../../lib/shared';
 import { useDataset, useDatasets, useProgramList } from '../../api/queries';
 import { count } from '../../lib/format';
 import { familyName, readableName } from '../../lib/words';
+import { isLeftover } from '../../lib/testData';
 import { Icon } from '../../ui/Icon';
 import { Banner, ErrorState, Skeleton } from '../../ui/Surfaces';
 import { findFamily, groupFamilies } from './families';
@@ -96,7 +97,7 @@ interface MenuData {
 function useMenuData(id: string): MenuData {
   const items = useDatasets().data?.items ?? [];
   const programs = useProgramList().data?.items ?? [];
-  const groups = groupFamilies(items, programs);
+  const groups = groupFamilies(items.filter((d) => !isLeftover(d) || d.id === id), programs);
   const own = findFamily(groups, id);
   const others = groups.filter((g) => g !== own).flatMap((g) => (g.main ? [{ id: g.main, label: g.name ?? familyName(g.main) }] : g.members.map((d) => ({ id: d.id, label: familyName(d.id) }))));
   return { tables: own?.members.map((m) => m.id) ?? [], others };

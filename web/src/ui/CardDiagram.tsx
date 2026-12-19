@@ -36,6 +36,8 @@ export interface DiagramCardData {
 export interface DiagramLaneData {
   name: string;
   cards: DiagramCardData[];
+  /** unordered draws the lane as a set: no arrows between its cards, since they hold no run order. */
+  unordered?: boolean;
 }
 
 export const BADGE_WORDS: Record<Badge, string> = {
@@ -84,7 +86,7 @@ export function CardDiagram({ lanes, label, plain = false, hideLaneNames = false
   return (
     <div className={plain ? 'card-diagram cd-plain' : 'card-diagram'} aria-label={label} role="group">
       {lanes.map((lane) => (
-        <section key={lane.name} className="cd-lane" aria-label={lane.name}>
+        <section key={lane.name} className={lane.unordered ? 'cd-lane cd-set' : 'cd-lane'} aria-label={lane.name}>
           <h3 className={hideLaneNames ? 'cd-lane-name visually-hidden' : 'cd-lane-name'}>{lane.name}</h3>
           <ol className="cd-cards">{lane.cards.map((c) => <DiagramCard key={c.id} card={c} />)}</ol>
         </section>

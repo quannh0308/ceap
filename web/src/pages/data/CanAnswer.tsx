@@ -4,6 +4,8 @@ import { AskBox } from './AskBox';
 import { Card } from '../../ui/Surfaces';
 import { answerLink, ANSWER_STATES, capitalise, type DataAnswer } from './canAnswerWords';
 import type { DataHome } from './homeQueries';
+import { useAsked } from './AskedQuestions';
+import { pickFindings } from './summaryWords';
 
 function AnswerRow({ answer }: { answer: DataAnswer }) {
   const state = ANSWER_STATES[answer.state] ?? ANSWER_STATES.missing;
@@ -47,11 +49,14 @@ export function AllAnswers({ home }: { home: DataHome }) {
 }
 
 export function StandsOut({ home }: { home: DataHome }) {
-  const facts = home.standsOut ?? [];
-  if (facts.length === 0) return null;
+  const asked = useAsked(home.id).data?.asked;
+  const findings = pickFindings(asked, home.standsOut);
+  if (findings.length === 0) return null;
   return (
     <Card title="What stands out" label="What stands out">
-      <ul className="plain-list">{facts.map((f) => <li key={`${f.dataset}-${f.finding}`}>{f.finding}</li>)}</ul>
+      <ul className="plain-list findings">
+        {findings.map((f) => <li key={f.key}>{f.title && <strong>{f.title}</strong>}{f.title && ' '}{f.text}</li>)}
+      </ul>
       <Link to={`/data/${home.id}/actions`}>All questions, under Actions</Link>
     </Card>
   );

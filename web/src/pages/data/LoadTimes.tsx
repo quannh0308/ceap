@@ -74,11 +74,6 @@ function TableTimes({ tables }: { tables: Timing['tables'] }) {
   );
 }
 
-function NotRecorded({ first, latest }: { first: Load; latest?: Load }) {
-  const versions = latest ? `v${first.version} to v${latest.version}` : `v${first.version}`;
-  return <p className="muted">Load times are not recorded for {versions}; CEAP keeps them for loads from now on.</p>;
-}
-
 function Recorded({ timing, first, shown }: { timing: Timing; first: Load; shown: Load }) {
   const latest = timing.latest;
   return (
@@ -100,9 +95,10 @@ export function LoadTimes({ timing }: { timing?: DataHome['timing'] }) {
   const first = timing?.first;
   if (!timing || !first) return null;
   const shown = first.recorded || !timing.latest?.recorded ? first : timing.latest;
+  if (!shown.recorded) return null;
   return (
     <section className="load-times" id="load-times" aria-label="How long the load took">
-      {shown.recorded ? <Recorded timing={timing} first={first} shown={shown} /> : <NotRecorded first={first} latest={timing.latest} />}
+      <Recorded timing={timing} first={first} shown={shown} />
     </section>
   );
 }
