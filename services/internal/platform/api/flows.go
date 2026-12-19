@@ -22,14 +22,20 @@ import (
 const (
 	flowsCacheFor  = 10 * time.Second
 	factsCacheFor  = 60 * time.Second
+	factsStaleFor  = 10 * time.Minute
 	flowRunsRead   = 30
 	flowVersionsRd = 10
 )
 
 type flowsCache struct {
-	mu    sync.Mutex
-	items map[string]cachedFlows
-	facts map[string]cachedFacts
+	mu         sync.Mutex
+	items      map[string]cachedFlows
+	facts      map[string]cachedFacts
+	refreshing map[string]bool
+}
+
+func newFlowsCache() *flowsCache {
+	return &flowsCache{items: map[string]cachedFlows{}, facts: map[string]cachedFacts{}, refreshing: map[string]bool{}}
 }
 
 type cachedFacts struct {
@@ -37,26 +43,53 @@ type cachedFacts struct {
 	in pipeline.Input
 }
 
-// readFacts keeps a family's facts and model health for 60 seconds: they change with a load or a learn, while the
-// run records, versions and AWS state behind the flows are read every 10 seconds.
+// readFacts keeps a family's facts and model health: they change with a load or a learn, while the run records,
+// versions and AWS state behind the flows are read every 10 seconds. Facts older than 60 seconds are served once more
+// while one refresh runs in the background, because a facts read takes 3 to 10 seconds; facts older than 10 minutes
+// are read again before the answer.
 func (c *flowsCache) readFacts(key string, now time.Time, read func() (pipeline.Input, error)) (pipeline.Input, error) {
 	if c == nil {
 		return read()
 	}
 	c.mu.Lock()
 	hit, ok := c.facts[key]
+	age := now.Sub(hit.at)
+	refresh := ok && age >= factsCacheFor && age < factsStaleFor && !c.refreshing[key]
+	if refresh {
+		c.refreshing[key] = true
+	}
 	c.mu.Unlock()
-	if ok && now.Sub(hit.at) < factsCacheFor {
+	switch {
+	case refresh:
+		go c.refreshFacts(key, now, read)
+		return hit.in, nil
+	case ok && age < factsStaleFor:
 		return hit.in, nil
 	}
 	in, err := read()
 	if err != nil {
 		return in, err
 	}
+	c.keepFacts(key, now, in)
+	return in, nil
+}
+
+func (c *flowsCache) refreshFacts(key string, now time.Time, read func() (pipeline.Input, error)) {
+	in, err := read()
+	c.mu.Lock()
+	delete(c.refreshing, key)
+	c.mu.Unlock()
+	if err != nil {
+		slog.Warn("refresh flow facts failed", "key", key, "error", err)
+		return
+	}
+	c.keepFacts(key, now, in)
+}
+
+func (c *flowsCache) keepFacts(key string, now time.Time, in pipeline.Input) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	c.facts[key] = cachedFacts{at: now, in: in}
-	return in, nil
 }
 
 type cachedFlows struct {
@@ -134,7 +167,7 @@ func (s *Server) readFlowInput(ctx context.Context, id string, engineer bool) (p
 	wg.Add(3)
 	go func() {
 		defer wg.Done()
-		pin, errs[0] = s.flows.readFacts(main+"|"+s.deps.Actor(ctx), s.deps.Now(), func() (pipeline.Input, error) { return s.readPipelineInput(ctx, id) })
+		pin, errs[0] = s.flows.readFacts(main+"|"+s.deps.Actor(ctx), s.deps.Now(), func() (pipeline.Input, error) { return s.readPipelineInput(context.WithoutCancel(ctx), id) })
 	}()
 	go func() { defer wg.Done(); versions, errs[1] = s.readFlowVersions(ctx, main) }()
 	go func() { defer wg.Done(); programs, errs[2] = s.readFlowPrograms(ctx, main) }()

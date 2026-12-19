@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"regexp"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -64,21 +65,46 @@ func TestGetFlowsDrawsTheFamilysFlowsAndCachesFor10Seconds(t *testing.T) {
 	}
 }
 
-func TestFactsAreReadOnceAMinuteWhileFlowsAreReadEvery10Seconds(t *testing.T) {
-	c := &flowsCache{items: map[string]cachedFlows{}, facts: map[string]cachedFacts{}}
+func TestFactsOlderThanAMinuteAreServedWhileOneRefreshRuns(t *testing.T) {
+	c := newFlowsCache()
+	var mu sync.Mutex
 	reads := 0
-	read := func() (pipeline.Input, error) { reads++; return pipeline.Input{}, nil }
-	for _, at := range []time.Duration{0, 30 * time.Second, 59 * time.Second, 61 * time.Second} {
-		if _, err := c.readFacts("shop|me", fixedNow.Add(at), read); err != nil {
-			t.Fatal(err)
+	gate := make(chan struct{})
+	read := func() (pipeline.Input, error) {
+		mu.Lock()
+		reads++
+		n := reads
+		mu.Unlock()
+		if n == 2 {
+			<-gate
+		}
+		return pipeline.Input{Goals: n}, nil
+	}
+	for _, at := range []time.Duration{0, 30 * time.Second, 59 * time.Second, 61 * time.Second, 62 * time.Second} {
+		in, err := c.readFacts("shop|me", fixedNow.Add(at), read)
+		if err != nil || in.Goals != 1 {
+			t.Fatalf("at %v got facts %d %v", at, in.Goals, err)
 		}
 	}
-	if reads != 2 {
-		t.Fatalf("reads %d", reads)
+	close(gate)
+	waitFor(t, func() bool { in, _ := c.readFacts("shop|me", fixedNow.Add(63*time.Second), read); return in.Goals == 2 })
+	if in, _ := c.readFacts("shop|me", fixedNow.Add(20*time.Minute), read); in.Goals != 3 {
+		t.Fatalf("facts older than 10 minutes were served: %d", in.Goals)
 	}
 	if _, ok := c.read("k", fixedNow); ok {
 		t.Fatal("an empty cache hit")
 	}
+}
+
+func waitFor(t *testing.T, ok func() bool) {
+	t.Helper()
+	for range 200 {
+		if ok() {
+			return
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+	t.Fatal("the background refresh did not land")
 }
 
 func TestOnlyAnAdministratorGetsTheEngineerView(t *testing.T) {

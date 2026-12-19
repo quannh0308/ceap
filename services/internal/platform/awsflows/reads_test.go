@@ -185,6 +185,78 @@ func (f *fakeGlue) GetJobRuns(_ context.Context, in *glue.GetJobRunsInput, _ ...
 	}}, nil
 }
 
+type countingSFN struct {
+	fakeSFN
+	reads int
+}
+
+func (c *countingSFN) GetExecutionHistory(ctx context.Context, in *sfn.GetExecutionHistoryInput, o ...func(*sfn.Options)) (*sfn.GetExecutionHistoryOutput, error) {
+	c.reads++
+	return c.fakeSFN.GetExecutionHistory(ctx, in, o...)
+}
+
+func TestAFinishedHistoryIsReadOnceAndARunningOneAgainAfter10Seconds(t *testing.T) {
+	now := t0
+	done := sfntypes.HistoryEvent{Type: sfntypes.HistoryEventTypeExecutionSucceeded, Timestamp: aws.Time(t0.Add(5 * time.Second))}
+	s := &countingSFN{fakeSFN: fakeSFN{history: append([]sfntypes.HistoryEvent{done}, newestFirst(entered("A", t0), exited("A", t0.Add(time.Second)))...)}}
+	f := &FlowReads{SFN: s, Now: func() time.Time { return now }}
+	for range 3 {
+		if _, err := f.ReadProgress(context.Background(), "m", "arn:done"); err != nil {
+			t.Fatal(err)
+		}
+		now = now.Add(time.Hour)
+	}
+	if s.reads != 1 {
+		t.Fatalf("finished history read %d times", s.reads)
+	}
+	s.history = newestFirst(entered("A", t0))
+	for range 2 {
+		_, _ = f.ReadProgress(context.Background(), "m", "arn:running")
+		now = now.Add(11 * time.Second)
+	}
+	if s.reads != 3 {
+		t.Fatalf("running history read %d times, want 2 more", s.reads-1)
+	}
+}
+
+type pagedGlue struct {
+	sizes  []int32
+	newest []gluetypes.JobRun
+	older  []gluetypes.JobRun
+}
+
+func (g *pagedGlue) GetJobRuns(_ context.Context, in *glue.GetJobRunsInput, _ ...func(*glue.Options)) (*glue.GetJobRunsOutput, error) {
+	g.sizes = append(g.sizes, aws.ToInt32(in.MaxResults))
+	if in.NextToken != nil {
+		return &glue.GetJobRunsOutput{JobRuns: g.older}, nil
+	}
+	return &glue.GetJobRunsOutput{JobRuns: g.newest, NextToken: aws.String("p2")}, nil
+}
+
+func jobRun(id string) gluetypes.JobRun { return gluetypes.JobRun{Id: aws.String(id)} }
+
+func TestARefreshReadsTheNewest25AndKeepsTheOlderRuns(t *testing.T) {
+	now := t0
+	g := &pagedGlue{newest: []gluetypes.JobRun{jobRun("b")}, older: []gluetypes.JobRun{jobRun("a")}}
+	f := &FlowReads{Glue: g, Now: func() time.Time { return now }}
+	_, _ = f.ListJobRuns(context.Background(), "j", pipeline.JobMatch{})
+	g.newest = []gluetypes.JobRun{jobRun("c"), jobRun("b")}
+	now = now.Add(31 * time.Second)
+	runs, err := f.ListJobRuns(context.Background(), "j", pipeline.JobMatch{})
+	ids := []string{}
+	for _, r := range runs {
+		ids = append(ids, r.ID)
+	}
+	if err != nil || !slices.Equal(ids, []string{"c", "b", "a"}) || !slices.Equal(g.sizes, []int32{200, 200, 25}) {
+		t.Fatalf("runs %v sizes %v %v", ids, g.sizes, err)
+	}
+	g.newest = []gluetypes.JobRun{jobRun("e"), jobRun("d")}
+	now = now.Add(31 * time.Second)
+	if _, err := f.ListJobRuns(context.Background(), "j", pipeline.JobMatch{}); err != nil || len(g.sizes) != 6 {
+		t.Fatalf("a refresh that misses every held run must read all pages again: %v %v", g.sizes, err)
+	}
+}
+
 func TestJobRunsKeepTheFamilysRunsAcrossPages(t *testing.T) {
 	g := &fakeGlue{}
 	f := &FlowReads{Glue: g}

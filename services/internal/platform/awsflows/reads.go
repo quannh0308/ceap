@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"time"
@@ -29,6 +30,7 @@ const (
 	ruleCacheFor   = time.Minute
 	statesCacheFor = 5 * time.Minute
 	jobPages       = 5
+	jobRefreshSize = 25
 	jobMatchesKept = 20
 	executionsKept = 10
 	historyPage    = 100
@@ -66,6 +68,8 @@ type FlowReads struct {
 
 	mu    sync.Mutex
 	cache map[string]cached
+	final map[string]pipeline.Progress
+	jobs  map[string][]gluetypes.JobRun
 }
 
 type cached struct {
@@ -200,7 +204,15 @@ func (f *FlowReads) ListExecutions(ctx context.Context, machine, prefix string) 
 	return kept, err
 }
 
+// ReadProgress reads an execution's history. A finished execution's history never changes, so it is kept for the
+// life of the reader; a running one is read again after 10 seconds.
 func (f *FlowReads) ReadProgress(ctx context.Context, _, execution string) (pipeline.Progress, error) {
+	f.mu.Lock()
+	p, done := f.final[execution]
+	f.mu.Unlock()
+	if done {
+		return p, nil
+	}
 	return remember(f, "progress "+execution, flowCacheFor, func() (pipeline.Progress, error) {
 		out, err := f.SFN.GetExecutionHistory(ctx, &sfn.GetExecutionHistoryInput{ExecutionArn: aws.String(execution), ReverseOrder: true,
 			MaxResults: historyPage, IncludeExecutionData: aws.Bool(false)})
@@ -211,8 +223,30 @@ func (f *FlowReads) ReadProgress(ctx context.Context, _, execution string) (pipe
 		if err != nil {
 			return pipeline.Progress{}, fmt.Errorf("read history of %s: %w", execution, err)
 		}
-		return readProgress(out.Events), nil
+		p := readProgress(out.Events)
+		if len(out.Events) > 0 && finished(&out.Events[0]) {
+			f.keepFinal(execution, p)
+		}
+		return p, nil
 	})
+}
+
+func (f *FlowReads) keepFinal(execution string, p pipeline.Progress) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.final == nil {
+		f.final = map[string]pipeline.Progress{}
+	}
+	f.final[execution] = p
+}
+
+func finished(e *sfntypes.HistoryEvent) bool {
+	switch e.Type {
+	case sfntypes.HistoryEventTypeExecutionSucceeded, sfntypes.HistoryEventTypeExecutionFailed,
+		sfntypes.HistoryEventTypeExecutionAborted, sfntypes.HistoryEventTypeExecutionTimedOut:
+		return true
+	}
+	return false
 }
 
 // readProgress walks the history newest first. The newest entered state that has not exited runs. A failed task
@@ -272,22 +306,17 @@ func failureCode(e *sfntypes.HistoryEvent) string {
 	return ""
 }
 
+// ListJobRuns reads a job's runs newest first. The first read takes up to 5 pages of 200; a refresh after 30 seconds
+// reads only the newest 25 and keeps the older runs it already holds.
 func (f *FlowReads) ListJobRuns(ctx context.Context, job string, m pipeline.JobMatch) ([]pipeline.JobRun, error) {
 	all, err := remember(f, "jobs "+job, jobsCacheFor, func() ([]gluetypes.JobRun, error) {
-		var runs []gluetypes.JobRun
-		in := &glue.GetJobRunsInput{JobName: aws.String(job), MaxResults: aws.Int32(200)}
-		for range jobPages {
-			out, err := f.Glue.GetJobRuns(ctx, in)
-			if err != nil {
-				return nil, fmt.Errorf("read job runs of %s: %w", job, err)
-			}
-			runs = append(runs, out.JobRuns...)
-			if out.NextToken == nil {
-				break
-			}
-			in.NextToken = out.NextToken
+		f.mu.Lock()
+		held, ok := f.jobs[job]
+		f.mu.Unlock()
+		if ok {
+			return f.refreshJobRuns(ctx, job, held)
 		}
-		return runs, nil
+		return f.readJobRuns(ctx, job)
 	})
 	var kept []pipeline.JobRun
 	for i := range all {
@@ -296,6 +325,60 @@ func (f *FlowReads) ListJobRuns(ctx context.Context, job string, m pipeline.JobM
 		}
 	}
 	return kept, err
+}
+
+func (f *FlowReads) readJobRuns(ctx context.Context, job string) ([]gluetypes.JobRun, error) {
+	var runs []gluetypes.JobRun
+	in := &glue.GetJobRunsInput{JobName: aws.String(job), MaxResults: aws.Int32(200)}
+	for range jobPages {
+		out, err := f.Glue.GetJobRuns(ctx, in)
+		if err != nil {
+			return nil, fmt.Errorf("read job runs of %s: %w", job, err)
+		}
+		runs = append(runs, out.JobRuns...)
+		if out.NextToken == nil {
+			break
+		}
+		in.NextToken = out.NextToken
+	}
+	f.keepJobRuns(job, runs)
+	return runs, nil
+}
+
+// refreshJobRuns puts the newest page in front of the held runs. When the page does not reach a held run, more runs
+// started than one page holds, so it reads all pages again.
+func (f *FlowReads) refreshJobRuns(ctx context.Context, job string, held []gluetypes.JobRun) ([]gluetypes.JobRun, error) {
+	out, err := f.Glue.GetJobRuns(ctx, &glue.GetJobRunsInput{JobName: aws.String(job), MaxResults: aws.Int32(jobRefreshSize)})
+	if err != nil {
+		return nil, fmt.Errorf("refresh job runs of %s: %w", job, err)
+	}
+	fresh := map[string]bool{}
+	for i := range out.JobRuns {
+		fresh[aws.ToString(out.JobRuns[i].Id)] = true
+	}
+	overlap := len(held) == 0 || out.NextToken == nil
+	runs := slices.Clone(out.JobRuns)
+	for i := range held {
+		if fresh[aws.ToString(held[i].Id)] {
+			overlap = true
+			continue
+		}
+		runs = append(runs, held[i])
+	}
+	if !overlap {
+		return f.readJobRuns(ctx, job)
+	}
+	f.keepJobRuns(job, runs[:min(len(runs), jobPages*200)])
+	return runs, nil
+}
+
+func (f *FlowReads) keepJobRuns(job string, runs []gluetypes.JobRun) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.jobs == nil {
+		f.jobs = map[string][]gluetypes.JobRun{}
+	}
+	f.jobs[job] = runs
 }
 
 func convertJobRun(r *gluetypes.JobRun) pipeline.JobRun {
