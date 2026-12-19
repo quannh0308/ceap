@@ -1124,3 +1124,34 @@ PaySim v7 through the normal import, ingest and confirm.
 - **A finding on the IBM table:** the 39a personal data check hashed
   `PhoneService` and `SeniorCitizen`, two Yes or No columns, because their
   names contain "phone" and "citizen". The values are not personal.
+
+
+## Flows and pictures on dev (milestone 45)
+
+On 2026-12-19 dev draws the flows and the "What CEAP understood" picture
+for every proof family from live state. ARNs below are placeholders.
+
+| Family | What CEAP understood | Flows CEAP runs |
+|---|---|---|
+| NYC Yellow | Taxi rides 2011-2016; Zone and hour summary; 6 statements, 17 questions asked; 5 outside sources; Taxi-tip model (weak) | When new data lands; Imports (typical 29 s); proposed status columns at 0.02 USD a run (estimate) |
+| Card | Episodes 1995-2020 and Card payments 1994-2020, linked by card; Type and day summary; Fraud label and Fraud model | First model on settle, last run 21 min, 0.42 USD, waiting for you to accept; When new data lands |
+| PaySim | Transactions, 743 hours; Type and hour summary; Fraud label | First model on settle, typical 4 min, 0.05 USD a run; When new data lands, typical 17 min, 0.18 USD a run |
+| IBM telco churn | Subscribers, one row each; Segment summary; Churn label, marked AI (not confirmed) | Imports; When new data lands; proposed status columns |
+| Fin | 8 tables, such as Accounts 1993-1997 and Transactions 1993-1998; Type and day summary | When new data lands; proposed data request "Ask the source owner to fill 3 columns" |
+| HDFS logs (`hdfs_1b`) | Template and hour summary built from 1,005,806,610 rows; 1 finding blocks an answer | Log runs, typical 48 min; When new data lands, 1.36 USD a run |
+| Olist shop | | 10 flows: a weekly campaign that waits for approval, a dry run with "Keep to the limits" and "Send the ask" skipped, status columns (typical 2 min, 0.02 USD a run), relearn every Monday 03:00 UTC (typical 5 min), the health check with "Run the automatic repairs" waiting for you, and 3 proposed flows with 3 more in Proposals and Actions |
+
+- **Read-only.** A failed log run read with `includeExecutionData` false
+  still gives `DynamoDB.AmazonDynamoDBException` and its cause on the
+  failed task. The history also returns the task `parameters`; CEAP reads
+  only state names, times and error codes. Quotas on this account:
+  `GetExecutionHistory` 20 a second, `ListExecutions` 5 a second,
+  `DescribeStateMachine` 20 a second.
+- **Speed.** A cached read takes 0.2 to 0.3 s. A fresh read of the shop
+  family's 10 flows takes 1.5 to 11.7 s, median 3.7 s, over 12 reads; the
+  taxi family takes 0.8 to 2.8 s, median 2.1 s. Spec 45 asks for under
+  1 s at p95, so fresh reads miss it; see "Not built" in the 45 report.
+- **Engineer view.** The admin sees each step's machine and states, such
+  as `ceap-dev-run: ReadRun, GateGaps, GapJob`, and an AWS console link
+  per run, for example
+  `arn:aws:states:REGION:ACCOUNT:execution:ceap-dev-ingest:EXAMPLE`.
