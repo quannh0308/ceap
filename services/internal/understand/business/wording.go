@@ -269,3 +269,18 @@ func nameRows(f *Fact, codes map[string]string, noun string) {
 	}
 	f.Finding = strings.Replace(f.Finding, m[0], " for "+codes[m[1]]+"s: ", 1)
 }
+
+// rowsWord is what a table's rows are in plain words, such as "taxi rides", so a finding names no table id.
+func rowsWord(t Table) string {
+	if t.Notes == nil || t.Notes.RowNoun == "" || t.Notes.RowNoun == "row" {
+		return "rows"
+	}
+	n := t.Notes.RowNoun
+	switch {
+	case strings.HasSuffix(n, "s"), strings.HasSuffix(n, "x"), strings.HasSuffix(n, "ch"), strings.HasSuffix(n, "sh"):
+		return n + "es"
+	case strings.HasSuffix(n, "y") && len(n) > 1 && !strings.ContainsAny(n[len(n)-2:len(n)-1], "aeiou"):
+		return n[:len(n)-1] + "ies"
+	}
+	return n + "s"
+}

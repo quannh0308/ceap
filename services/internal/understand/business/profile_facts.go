@@ -80,13 +80,13 @@ func mineConcentration(t Table, c dataset.ColumnProfile) (Fact, bool) {
 	if share < MinConcentrate || overEven < MinOverEven || share > 0.95 || isZeroMoney(c, top.Value) {
 		return Fact{}, false
 	}
-	finding := fmt.Sprintf("%s of %s rows have %s %q (%s of %s rows)", percent(share), t.Dataset, words(c.Name), top.Value, count(top.Count), count(c.NonNullCount))
+	finding := fmt.Sprintf("%s of %s have %s %q (%s of %s)", percent(share), rowsWord(t), words(c.Name), top.Value, count(top.Count), count(c.NonNullCount))
 	if even := percent(1 / float64(c.DistinctCount)); even != "0.0%" && even != "under 0.1%" {
 		finding += "; an even spread would give " + even
 	}
 	return Fact{
 		Kind: "concentration", Dataset: t.Dataset, Columns: []string{c.Name},
-		Question: fmt.Sprintf("Why does %s %q hold %s of %s rows, when %s has %s values?", words(c.Name), top.Value, percent(share), t.Dataset, words(c.Name), count(c.DistinctCount)),
+		Question: fmt.Sprintf("Why does %s %q hold %s of %s, when %s has %s values?", words(c.Name), top.Value, percent(share), rowsWord(t), words(c.Name), count(c.DistinctCount)),
 		Finding:  finding + ".",
 		Score:    overEven * share, Support: top.Count, Chart: topBars(c), Action: "explain",
 	}, true
@@ -103,7 +103,7 @@ func mineRepeatedText(t Table, c dataset.ColumnProfile) (Fact, bool) {
 	return Fact{
 		Kind: "repeated_text", Dataset: t.Dataset, Columns: []string{c.Name},
 		Question: fmt.Sprintf("Who wrote the same %s %q %s times?", words(c.Name), clip(top.Value), count(top.Count)),
-		Finding:  fmt.Sprintf("The %s %q appears %s times in %s, though most values are unique.", words(c.Name), clip(top.Value), count(top.Count), t.Dataset),
+		Finding:  fmt.Sprintf("The %s %q appears %s times, though most values are unique.", words(c.Name), clip(top.Value), count(top.Count)),
 		Score:    float64(top.Count) / MinRepeatedText, Support: top.Count, Chart: topBars(c), Action: "check",
 	}, true
 }
@@ -126,8 +126,8 @@ func mineSpike(t Table, c dataset.ColumnProfile) (Fact, bool) {
 	ratio := float64(peak.Count) / median
 	return Fact{
 		Kind: "spike", Dataset: t.Dataset, Columns: []string{c.Name},
-		Question: fmt.Sprintf("What happened on %s, when %s had %.0fx its usual daily rows?", peak.Day, t.Dataset, ratio),
-		Finding:  fmt.Sprintf("%s has %s rows by %s on %s; the median day has %s.", t.Dataset, count(peak.Count), words(c.Name), peak.Day, count(int64(median))),
+		Question: fmt.Sprintf("What happened on %s, when the data had %.0fx its usual daily %s?", peak.Day, ratio, rowsWord(t)),
+		Finding:  fmt.Sprintf("The data has %s %s by %s on %s; the median day has %s.", count(peak.Count), rowsWord(t), words(c.Name), peak.Day, count(int64(median))),
 		Score:    ratio / MinSpike, Support: peak.Count, Action: "explain",
 	}, true
 }
@@ -229,8 +229,8 @@ func mineOutlier(t Table, c dataset.ColumnProfile) (Fact, bool) {
 	ratio := top / *c.Mean
 	return Fact{
 		Kind: "outlier", Dataset: t.Dataset, Columns: []string{c.Name},
-		Question: fmt.Sprintf("Which %s rows have %s up to %s, %.0fx the average of %s?", t.Dataset, words(c.Name), plainNumber(top), ratio, plainNumber(*c.Mean)),
-		Finding:  fmt.Sprintf("The largest %s in %s is %s; the average is %s.", words(c.Name), t.Dataset, plainNumber(top), plainNumber(*c.Mean)),
+		Question: fmt.Sprintf("Which %s have %s up to %s, %.0fx the average of %s?", rowsWord(t), words(c.Name), plainNumber(top), ratio, plainNumber(*c.Mean)),
+		Finding:  fmt.Sprintf("The largest %s is %s; the average is %s.", words(c.Name), plainNumber(top), plainNumber(*c.Mean)),
 		Score:    1 + ratio/1000, Support: c.NonNullCount, Action: "check",
 	}, true
 }

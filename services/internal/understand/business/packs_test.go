@@ -140,8 +140,8 @@ func TestZeroBalancesAreNoFactAndAnEvenSpreadOfZeroIsHidden(t *testing.T) {
 		t.Fatal("a balance that is mostly 0 is not a fact")
 	}
 	city := dataset.ColumnProfile{Name: "city", Type: "string", DistinctCount: 2500, NonNullCount: 100000, TopValues: []dataset.TopValue{{Value: "Hanoi", Count: 30000}}}
-	f, ok := mineConcentration(Table{Dataset: "clients"}, city)
-	if !ok || strings.Contains(f.Finding, "even spread") || f.Finding != `30.0% of clients rows have city "Hanoi" (30,000 of 100,000 rows).` {
+	f, ok := mineConcentration(Table{Dataset: "clients", Notes: &Notes{RowNoun: "client"}}, city)
+	if !ok || strings.Contains(f.Finding, "even spread") || f.Finding != `30.0% of clients have city "Hanoi" (30,000 of 100,000).` {
 		t.Fatalf("%v %q", ok, f.Finding)
 	}
 }
@@ -149,7 +149,7 @@ func TestZeroBalancesAreNoFactAndAnEvenSpreadOfZeroIsHidden(t *testing.T) {
 func TestOutlierFactsWriteNumbersInPlainDigits(t *testing.T) {
 	top, mean := "1.3733576E7", 67148.0
 	f, ok := mineOutlier(Table{Dataset: "paysim"}, dataset.ColumnProfile{Name: "amount", Type: "double", DistinctCount: 4999, NonNullCount: 5000, Max: &top, Mean: &mean})
-	if !ok || f.Finding != "The largest amount in paysim is 13,733,576; the average is 67,148." || !strings.Contains(f.Question, "up to 13,733,576, 205x the average of 67,148") {
+	if !ok || f.Finding != "The largest amount is 13,733,576; the average is 67,148." || strings.Contains(f.Question, "paysim") || !strings.Contains(f.Question, "up to 13,733,576, 205x the average of 67,148") {
 		t.Fatalf("%v %q %q", ok, f.Finding, f.Question)
 	}
 	if plainNumber(4.256) != "4.26" {

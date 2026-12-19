@@ -72,8 +72,8 @@ func repeatProbe(t Table, col string) Probe {
 		}
 		return []Fact{{
 			Kind: "repeat", Dataset: t.Dataset, Columns: []string{col},
-			Question: fmt.Sprintf("Who are the %s %s values that appear in more than one %s row, up to %s times?", count(v[1]), words(col), t.Dataset, count(v[2])),
-			Finding:  fmt.Sprintf("%s of %s %s values (%s) repeat in %s; the most repeated has %s rows.", count(v[1]), count(v[0]), words(col), percent(share), t.Dataset, count(v[2])),
+			Question: fmt.Sprintf("Who are the %s %s values that appear in more than one row, up to %s times?", count(v[1]), words(col), count(v[2])),
+			Finding:  fmt.Sprintf("%s of %s %s values (%s) repeat; the most repeated has %s %s.", count(v[1]), count(v[0]), words(col), percent(share), count(v[2]), rowsWord(t)),
 			Score:    1 + math.Log10(float64(v[1])), Support: v[1], SQL: sql, Action: "segment",
 		}}
 	}}
@@ -193,8 +193,8 @@ func paretoFacts(t Table, col, sql string, rows [][]string) []Fact {
 	top := max(1, v[0]/100)
 	return []Fact{{
 		Kind: "skew", Dataset: t.Dataset, Columns: []string{col},
-		Question: fmt.Sprintf("What makes the top %s of %s %s values hold %s of %s rows?", count(top), count(v[0]), words(col), percent(share), t.Dataset),
-		Finding:  fmt.Sprintf("The top 1%% of %s values (%s of %s) hold %s of %s rows in %s; the largest is %s.", words(col), count(top), count(v[0]), percent(share), count(v[1]), t.Dataset, rows[0][3]),
+		Question: fmt.Sprintf("What makes the top %s of %s %s values hold %s of %s?", count(top), count(v[0]), words(col), percent(share), rowsWord(t)),
+		Finding:  fmt.Sprintf("The top 1%% of %s values (%s of %s) hold %s of %s %s; the largest is %s.", words(col), count(top), count(v[0]), percent(share), count(v[1]), rowsWord(t), rows[0][3]),
 		Score:    share * 10, Support: v[2], SQL: sql, Action: "segment",
 	}}
 }
@@ -265,7 +265,7 @@ func rateFacts(t Table, score, cat, sql string, rows [][]string) []Fact {
 
 func rateFinding(t Table, score, cat, value string, n int64, top, all float64) string {
 	if !isFlagColumn(t, score) {
-		return fmt.Sprintf("Average %s is %.4f for %s %q (%s rows) against %.4f over all %s rows.", words(score), top, words(cat), value, count(n), all, t.Dataset)
+		return fmt.Sprintf("Average %s is %.4f for %s %q (%s %s) against %.4f over all %s.", words(score), top, words(cat), value, count(n), rowsWord(t), all, rowsWord(t))
 	}
 	inside, overall := comparedPercents(top, all)
 	return fmt.Sprintf("%s is %.1f times as common for %s %q: %s of %s rows, against %s over all %s rows.",

@@ -24,7 +24,7 @@ func PatternFacts(g Group) []Fact {
 			top := c.TopValues[0]
 			out = append(out, Fact{
 				Kind: "pattern", Dataset: t.Dataset, Columns: []string{c.Name},
-				Question: fmt.Sprintf("Which %s values come up most in %s, and why?", words(c.Name), t.Dataset),
+				Question: fmt.Sprintf("Which %s values come up most, and why?", words(c.Name)),
 				Finding:  fmt.Sprintf("%q is the most frequent %s, in %s of %s rows.", clip(top.Value), words(c.Name), count(top.Count), count(c.RowCount)),
 				Score:    0.5, Support: top.Count, Chart: topBars(*c), Action: "segment",
 			})
