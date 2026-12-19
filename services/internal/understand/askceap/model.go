@@ -83,6 +83,10 @@ Rules:
 - Measures by example: "how many rides" -> {"name":"rides","measure":"rows"}; "mean fare" -> {"name":"mean_fare","measure":"mean:fare_amount"};
   "share paid by card" -> {"name":"card_share","measure":"share:card/rows"}; "fraud rate" -> {"name":"fraud_rate","measure":"share:outcome/rows"}.
   outcome counts the rows of the label (fraud, churn), card and cash count card and cash payments.
+- "How many X are fraud" counts the label: {"measure":"outcome"} with a filter on X. A rate is a share.
+- The share of one group among all rows: group by the column (no filter on it) and measure rows; code computes each
+  group's share of the total. Never share a measure over itself.
+- limit is never 0: use 1 for one total, else the number of groups to show (at most 100).
 - A table whose shape is "snapshot" (one row per customer) is small: use its base table, not its cube.
   On a base table a rate of a true/false column is {"measure":"avg","column":"<column>"}.
 - Prefer the cube table: it is cheap. Use a base table only for min, max, a column the cube lacks, or a table with no cube.

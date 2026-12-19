@@ -181,7 +181,7 @@ func (s *Server) addFreeAskTables(ctx context.Context, f home.Family, c *askceap
 		if err != nil {
 			return err
 		}
-		hasCube = found && st.Status == cube.StatusBuilt && slices.Contains(c.Allowed, p.Dataset)
+		hasCube = found && st.Status == cube.StatusBuilt && slices.Contains(c.Allowed, p.Dataset) && p.Shape != cube.ShapeSnapshot
 		c.Scope.CubeAt = st.At
 		sum := sha256.Sum256([]byte(clean.Keep(p.Rules, p.Derived())))
 		c.Scope.RuleHash = hex.EncodeToString(sum[:8])

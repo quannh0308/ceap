@@ -123,7 +123,7 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 		return ans, err
 	}
 	slog.InfoContext(ctx, "plan refused", "reason", refused.Reason, "plan", planJSON(r.Plan))
-	retry, err := a.plan(ctx, c, refused.Reason)
+	retry, err := a.plan(ctx, c, refused.Reason+". The refused plan was: "+planJSON(r.Plan))
 	if err != nil {
 		return Answer{}, err
 	}

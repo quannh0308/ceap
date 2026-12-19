@@ -39,7 +39,7 @@ func Check(s *Scope, p Plan) (Checked, error) {
 		return Checked{}, refuse("CEAP may not read table %q for this family", p.Table)
 	}
 	c := Checked{Plan: p, Table: t}
-	c.foldColumns()
+	c.foldColumns(s)
 	if err := c.checkShape(s); err != nil {
 		return Checked{}, err
 	}
@@ -59,11 +59,19 @@ func Check(s *Scope, p Plan) (Checked, error) {
 	return c, nil
 }
 
-// foldColumns moves a cube measure's column into its measure, as in mean with column fare to mean:fare, because the
-// model often writes it that way and both mean the same.
-func (c *Checked) foldColumns() {
+// foldColumns moves a cube measure's column into its measure, as in mean with column fare to mean:fare, and names a
+// lookup column by its join, as in borough to zones.borough, because the model often writes them that way.
+func (c *Checked) foldColumns(s *Scope) {
 	if !c.Table.Cube {
 		return
+	}
+	c.Plan.Groups = slices.Clone(c.Plan.Groups)
+	c.Plan.Filters = slices.Clone(c.Plan.Filters)
+	for i := range c.Plan.Groups {
+		c.Plan.Groups[i] = c.joinName(s, c.Plan.Groups[i])
+	}
+	for i := range c.Plan.Filters {
+		c.Plan.Filters[i].Column = c.joinName(s, c.Plan.Filters[i].Column)
 	}
 	c.Plan.Measures = slices.Clone(c.Plan.Measures)
 	for i := range c.Plan.Measures {
@@ -76,6 +84,86 @@ func (c *Checked) foldColumns() {
 		}
 		m.Column = ""
 	}
+}
+
+func (c *Checked) joinName(s *Scope, name string) string {
+	if _, _, ok := lookupColumn(name); ok || name == GroupYear || c.isKey(name) {
+		return name
+	}
+	l, ok := s.lookup(c.Plan.Join)
+	if !ok {
+		return name
+	}
+	for _, col := range l.Columns {
+		if col.Name == name {
+			return l.Name + "." + name
+		}
+	}
+	return name
+}
+
+func (c *Checked) isKey(name string) bool {
+	for _, g := range GrainsOf(c.Table.Shape) {
+		if slices.Contains(g.Keys, name) {
+			return true
+		}
+	}
+	return false
+}
+
+// repairGrain moves a plan off a named grain that lacks a key it groups or filters on, to the grain with the fewest
+// keys that holds them all. A plan with no grain is still refused: the grain must be named.
+func (c *Checked) repairGrain(s *Scope) {
+	need := c.neededKeys()
+	g, ok := grainOf(c.Table.Shape, c.Plan.Grain)
+	if !ok || coversKeys(g, need, c.Plan.Join, s) {
+		return
+	}
+	best := Grain{}
+	for _, cand := range GrainsOf(c.Table.Shape) {
+		if cand.ByKind != g.ByKind || !coversKeys(cand, need, c.Plan.Join, s) || cand.Digest != g.Digest && c.hasQuantile() {
+			continue
+		}
+		if best.Name == "" || len(cand.Keys) < len(best.Keys) {
+			best = cand
+		}
+	}
+	if best.Name != "" {
+		c.Plan.Grain = best.Name
+	}
+}
+
+func (c *Checked) neededKeys() []string {
+	var need []string
+	for _, name := range append(slices.Clone(c.Plan.Groups), filterColumns(c.Plan.Filters)...) {
+		if _, _, ok := lookupColumn(name); !ok {
+			need = append(need, name)
+		}
+	}
+	return need
+}
+
+func filterColumns(fs []Filter) []string {
+	out := make([]string, 0, len(fs))
+	for _, f := range fs {
+		out = append(out, f.Column)
+	}
+	return out
+}
+
+func coversKeys(g Grain, need []string, join string, s *Scope) bool {
+	for _, k := range need {
+		if k == GroupYear && (slices.Contains(g.Keys, "month") || slices.Contains(g.Keys, "day")) {
+			continue
+		}
+		if !slices.Contains(g.Keys, k) {
+			return false
+		}
+	}
+	if l, ok := s.lookup(join); ok && join != "" {
+		return slices.Contains(g.Keys, l.On)
+	}
+	return true
 }
 
 func (c *Checked) checkShape(s *Scope) error {
@@ -98,6 +186,7 @@ func (c *Checked) checkShape(s *Scope) error {
 	if p.Grain == "" {
 		return refuse("a cube plan must name its grain")
 	}
+	c.repairGrain(s)
 	g, ok := grainOf(c.Table.Shape, p.Grain)
 	if !ok {
 		return refuse("the cube keeps no grain %q", p.Grain)
@@ -162,6 +251,8 @@ func (c *Checked) checkCubeMeasure(m Measure) error {
 		return nil
 	case (kind == "sum" || kind == "mean") && slices.Contains(c.Table.Measures, args[0]):
 		return nil
+	case kind == "share" && args[0] == args[1]:
+		return refuse("share:%s/%s is always one; for the share of a group among all rows, group by its column and measure rows", args[0], args[1])
 	case kind == "share" && c.countMeasure(args[0]) && c.countMeasure(args[1]):
 		return nil
 	case kind == "quantile":

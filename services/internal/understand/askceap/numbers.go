@@ -136,6 +136,7 @@ func BuildNumbers(c *Checked, r *Result) Numbers {
 		for name, v := range r.Total.Values {
 			n["total_"+name] = v
 		}
+		addShares(c, r, n)
 	}
 	addLiterals(c, n)
 	addChanges(c, r, n)
@@ -143,6 +144,21 @@ func BuildNumbers(c *Checked, r *Result) Numbers {
 		n["hidden_groups"] = float64(r.Hidden)
 	}
 	return n
+}
+
+// addShares names each group's share of the total for a count measure, computed from the total's own SQL.
+func addShares(c *Checked, r *Result, n Numbers) {
+	for _, m := range c.Plan.Measures {
+		total, ok := r.Total.Values[m.Name]
+		if !ok || total <= 0 || !c.countLike(m) {
+			continue
+		}
+		for _, g := range r.Groups {
+			if v, ok := g.Values[m.Name]; ok {
+				n["share_"+numberName(m.Name, g.Keys)] = v / total
+			}
+		}
+	}
 }
 
 // addKeyNumbers names the group values that are numbers, such as year 2016 or hour 18, so the model's words can

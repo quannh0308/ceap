@@ -37,6 +37,8 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 		return c.diffPhrase(strings.TrimPrefix(name, "diff_"), v, n)
 	case strings.HasPrefix(name, "pct_"):
 		return changeWords(v)
+	case strings.HasPrefix(name, "share_"):
+		return formatPercent(v*100) + " of the total"
 	}
 	if m, ok := c.measureOf(name); ok {
 		return c.valuePhrase(m, v)

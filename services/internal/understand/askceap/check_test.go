@@ -40,8 +40,8 @@ func refusalCases() []refusalCase {
 		{"no limit", cube(func(p *Plan) { p.Limit = 0 }), "limit"},
 		{"limit over 100", cube(func(p *Plan) { p.Limit = 500 }), "limit"},
 		{"base measure on the cube", cube(func(p *Plan) { p.Measures[0].Measure = "max" }), "not a cube measure"},
-		{"group on a key the grain lacks", cube(func(p *Plan) { p.Groups = []string{"hour"} }), "keeps no"},
-		{"join on a grain without place", cube(func(p *Plan) { p.Grain = "month" }), "to join"},
+		{"group on a key no grain keeps", cube(func(p *Plan) { p.Groups = []string{"band"}; p.Order = nil }), "keeps no"},
+		{"join on a source not loaded", cube(func(p *Plan) { p.Join = "weather" }), "has not loaded"},
 		{"quantile off a digest grain", cube(func(p *Plan) { p.Join = ""; p.Filters = nil; p.Measures[0].Measure = "quantile:fare_amount:0.5" }), "no spread"},
 		{"by_value with no kind", cube(func(p *Plan) { p.Grain = "by_value"; p.Join = ""; p.Filters = nil }), "kind"},
 		{"hidden column", base(func(p *Plan) { p.Groups = []string{"rider_email"} }), "hidden"},
@@ -54,6 +54,16 @@ func refusalCases() []refusalCase {
 		{"cube aggregate on base", base(func(p *Plan) { p.Measures[0].Measure = "rows" }), "not one of"},
 		{"bad op", base(func(p *Plan) { p.Filters = []Filter{{Column: "vendor_id", Op: "like", Value: "C%"}} }), "op"},
 		{"bad name", base(func(p *Plan) { p.Measures[0].Name = "x; drop" }), "plain name"},
+	}
+}
+
+func TestAGrainThatLacksAKeyMovesToTheSmallestGrainThatHoldsIt(t *testing.T) {
+	p := boroughPlan()
+	p.Grain = "month"
+	p.Groups = []string{"year", "borough"}
+	c, err := Check(taxiScope(), p)
+	if err != nil || c.Plan.Grain != "place_day" || c.Plan.Groups[1] != "zones.borough" {
+		t.Fatalf("%v %+v", err, c.Plan)
 	}
 }
 

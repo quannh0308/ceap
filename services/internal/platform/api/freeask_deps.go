@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strings"
 	"time"
 
@@ -26,6 +27,7 @@ const (
 	heavyPrefix   = "HEAVY#"
 	heavySK       = "RESULT"
 	askTimeout    = 5 * time.Minute
+	spendTries    = 4
 )
 
 // FreeAskDeps are what a free ask needs besides the server's own stores: the model, Athena, the heavy query runner
@@ -169,8 +171,18 @@ func (b freeAskBudget) CheckAI(ctx context.Context, unit string, usd float64) er
 	return err
 }
 
+// SpendAI adds a model call's cost; a write that loses a race with another ask's write is tried again, and a spend
+// that still fails is logged so the answer is not lost for it.
 func (b freeAskBudget) SpendAI(ctx context.Context, unit string, usd float64) error {
-	return b.limits.AddSpend(ctx, unit, org.KindAI, usd)
+	var err error
+	for n := range spendTries {
+		if err = b.limits.AddSpend(ctx, unit, org.KindAI, usd); err == nil {
+			return nil
+		}
+		time.Sleep(time.Duration(50*(n+1)) * time.Millisecond)
+	}
+	slog.WarnContext(ctx, "add the ask's AI spend", "unit", unit, "usd", usd, "error", err)
+	return nil
 }
 
 // BedrockModel is a free ask's model: one Converse call at temperature 0 through the personal-value guard, priced
