@@ -1,0 +1,139 @@
+package writeup
+
+import (
+	"slices"
+	"strings"
+	"time"
+)
+
+// analysedFact is the opening sentence as a fact whose slots are the family, its main count, its range, its other
+// tables and the domain line, so Bedrock writes only the words between them.
+func analysedFact(in *Inputs, main Table, listed int) Fact {
+	slots := []Slot{{Name: "a1.name", Phrase: in.Name}, {Name: "a1.main", Phrase: count(main.Rows) + " " + plural(main.Noun, main.Rows)}}
+	tmpl := "CEAP analysed {a1.name}: {a1.main}"
+	if r := familyRange(in.Tables); r != "" {
+		slots = append(slots, Slot{Name: "a1.range", Phrase: r})
+		tmpl += ", {a1.range}"
+	}
+	if others := othersPhrase(in, main, listed); others != "" {
+		slots = append(slots, Slot{Name: "a1.others", Phrase: others})
+		tmpl += ", with {a1.others}"
+	} else {
+		tmpl += ". No other tables"
+	}
+	slots = append(slots, Slot{Name: "a1.domain", Phrase: domainLine(in)})
+	tmpl += ". {a1.domain}"
+	f := Fact{ID: "a1", Key: "family:" + in.Family, Kind: "family", Section: SectionAnalysed, Strength: StrengthObserved, Slots: slots, Template: tmpl}
+	f.Text = fillCode(tmpl, slots)
+	return f
+}
+
+func fillCode(tmpl string, slots []Slot) string {
+	return anyBraces.ReplaceAllStringFunc(tmpl, func(m string) string {
+		if i := slices.IndexFunc(slots, func(s Slot) bool { return "{"+s.Name+"}" == m }); i >= 0 {
+			return slots[i].Phrase
+		}
+		return m
+	})
+}
+
+func familyRange(tables []Table) string {
+	from, to := "", ""
+	for _, t := range tables {
+		if t.From != "" && (from == "" || t.From < from) {
+			from = t.From
+		}
+		if t.To > to {
+			to = t.To
+		}
+	}
+	return monthRange(from, to)
+}
+
+// othersPhrase names the other tables, the largest first and up to listed of them with their rows, then the outside
+// tables the owner accepted.
+func othersPhrase(in *Inputs, main Table, listed int) string {
+	var others []Table
+	for _, t := range in.Tables {
+		if t.Name != main.Name {
+			others = append(others, t)
+		}
+	}
+	slices.SortStableFunc(others, func(a, b Table) int { return compareRows(b, a) })
+	var parts []string
+	if len(others) > 0 {
+		parts = append(parts, tablesPhrase(others, listed))
+	}
+	if len(in.Outside) > 0 {
+		var nouns []string
+		for _, o := range in.Outside[:min(maxOutside, len(in.Outside))] {
+			nouns = append(nouns, o.Noun)
+		}
+		parts = append(parts, count(int64(len(in.Outside)))+" outside "+plural("table", int64(len(in.Outside)))+": "+joinAnd(nouns))
+	}
+	return strings.Join(parts, "; and ")
+}
+
+func tablesPhrase(others []Table, listed int) string {
+	head := count(int64(len(others))) + " more " + plural("table", int64(len(others)))
+	if listed == 0 {
+		return head
+	}
+	var named []string
+	for _, t := range others[:min(listed, len(others))] {
+		named = append(named, plural(t.Noun, t.Rows)+" ("+count(t.Rows)+")")
+	}
+	if rest := len(others) - len(named); rest > 0 {
+		named = append(named, count(int64(rest))+" more")
+	}
+	return head + ": " + joinAnd(named)
+}
+
+// domainLine says what CEAP reads the data as and what that rests on.
+func domainLine(in *Inputs) string {
+	d := in.Domain
+	switch d.State {
+	case DomainPicked, DomainOwner:
+		line := "It reads this as " + d.Title
+		if d.Place != "" {
+			line += " in " + d.Place
+		}
+		return line + fromPhrase(d.From) + ", and you as the " + strings.ReplaceAll(in.Role, "_", " ") + "."
+	case DomainOther:
+		return "CEAP reads this as other data" + fromPhrase(d.From) + ", so it uses no industry practice."
+	}
+	return "CEAP does not recognise this kind of data yet: its columns have no meanings."
+}
+
+func fromPhrase(from []string) string {
+	if len(from) == 0 {
+		return ""
+	}
+	var the []string
+	for _, f := range from {
+		the = append(the, "the "+f)
+	}
+	return " (from " + joinAnd(the) + ")"
+}
+
+// analysedTemplate is the code Analysed text that fits its budget: it names fewer other tables until it fits.
+func analysedTemplate(in *Inputs, main Table) Fact {
+	f := analysedFact(in, main, maxListed)
+	for listed := maxListed - 1; listed >= 0 && analysedWords(f.Text, in.Domain.State) > Budgets[SectionAnalysed]; listed-- {
+		f = analysedFact(in, main, listed)
+	}
+	return f
+}
+
+// versionLine names the main table's version and when the stored sections were written.
+func versionLine(in *Inputs, main Table, written time.Time, current int) string {
+	name := in.Name
+	if main.Name != in.Family || len(in.Tables) > 1 {
+		_, rest, _ := strings.Cut(main.Name, "_")
+		name = in.Name + " " + strings.ReplaceAll(rest, "_", " ")
+	}
+	if current != 0 && current != main.Version {
+		return "Written for " + name + " version " + count(int64(main.Version)) + "; version " + count(int64(current)) + " is being read."
+	}
+	return "Written for " + name + " version " + count(int64(main.Version)) + ", " + written.UTC().Format(writtenClock) + " UTC. Built, Runs and Cost: now."
+}

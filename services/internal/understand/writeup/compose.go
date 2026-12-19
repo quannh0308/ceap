@@ -1,0 +1,209 @@
+package writeup
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/platform/llm"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/platform/prices"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
+)
+
+const charsPerToken = 4
+
+// Writer composes, stores and reads CEAP's brief of a family.
+type Writer struct {
+	Inputs   InputReader
+	Versions VersionReader
+	Built    BuiltReader
+	Runs     RunsReader
+	Cost     CostReader
+	Blobs    Blobs
+	Conv     llm.Converser
+	Model    string
+	Words    LiveWords
+	Now      func() time.Time
+}
+
+// composition is one rebuild: the picked facts by placeholder id and what each section became.
+type composition struct {
+	in    *Inputs
+	main  Table
+	facts map[string]*Fact
+	order map[string][]string
+	rec   *Stored
+	done  map[string]bool
+}
+
+// Compose writes the brief of a family's current state; a Bedrock failure leaves the template brief.
+func (w *Writer) Compose(ctx context.Context, family string) error {
+	ctx = store.WithFamily(ctx, family)
+	in, err := w.Inputs.ReadInputs(ctx, family)
+	if err != nil {
+		return fmt.Errorf("read the facts of %s: %w", family, err)
+	}
+	rec := w.compose(ctx, &in)
+	return saveStored(ctx, w.Blobs, rec)
+}
+
+func (w *Writer) compose(ctx context.Context, in *Inputs) *Stored {
+	c := newComposition(in, w.now())
+	c.pickFacts()
+	l := linker{conv: w.Conv, model: w.Model}
+	req := c.request()
+	if !w.affordable(req) {
+		l.conv = nil
+	}
+	got, err := l.ask(ctx, req, &c.rec.Usage)
+	if failed := c.apply(got, err); len(failed) > 0 && (err == nil || errors.Is(err, errUnreadable)) {
+		req.Repair = &repair{Reply: got, Failed: c.repairNotes(failed)}
+		got, err = l.ask(ctx, req, &c.rec.Usage)
+		c.apply(got, err)
+	}
+	c.useTemplates()
+	c.rec.USD = usageUSD(c.rec.Usage)
+	return c.rec
+}
+
+func (w *Writer) now() time.Time {
+	if w.Now == nil {
+		return time.Now().UTC()
+	}
+	return w.Now().UTC()
+}
+
+// affordable is whether one rebuild's two calls stay inside the writeup model cap, by the request's length.
+func (w *Writer) affordable(req request) bool {
+	body, _ := json.Marshal(req)
+	price, err := prices.Price(w.Model)
+	if err != nil {
+		return false
+	}
+	return 2*price.USD(len(body)/charsPerToken, wordsTokens) <= org.WriteupModelUSD
+}
+
+func usageUSD(u Usage) float64 {
+	p, err := prices.Price(u.Model)
+	if err != nil {
+		return 0
+	}
+	return p.USD(u.In, u.Out)
+}
+
+func newComposition(in *Inputs, now time.Time) *composition {
+	main := MainTable(in.Tables, in.StoryTable)
+	versions := map[string]int{}
+	for _, t := range in.Tables {
+		versions[t.Name] = t.Version
+	}
+	rec := &Stored{Family: in.Family, Name: in.Name, Main: MainRef{Table: main.Name, Version: main.Version}, Versions: versions,
+		State: StateKey(main.Version, versions), WrittenAt: now, Checks: map[string][]Rendered{}}
+	return &composition{in: in, main: main, facts: map[string]*Fact{}, order: map[string][]string{}, rec: rec, done: map[string]bool{}}
+}
+
+// pickFacts checks every candidate's own text, drops the failures, and picks the Learnt and Suggests facts whose code
+// text fits the section budget, so Bedrock and the template cite the same facts.
+func (c *composition) pickFacts() {
+	fits := func(sec string) func([]Fact) bool {
+		return func(fs []Fact) bool { return c.sectionWords(sec, fs, textsOf(fs)) <= Budgets[sec] }
+	}
+	learnt := pickLearnt(nil, c.keep(learntFacts(c.in), "c"), fits(SectionLearnt))
+	learnt = pickLearnt(learnt, c.keep(skipFacts(c.in.Skipped), "k"), fits(SectionLearnt))
+	c.add(SectionLearnt, "f", learnt)
+	var suggests []Fact
+	candidates := c.keep(suggestFacts(c.in), "t")
+	for i := range candidates {
+		if len(suggests) < maxItems && fits(SectionSuggests)(append(slices.Clone(suggests), candidates[i])) {
+			suggests = append(suggests, candidates[i])
+		}
+	}
+	c.add(SectionSuggests, "s", suggests)
+	a := analysedTemplate(c.in, c.main)
+	c.facts[a.ID], c.order[SectionAnalysed] = &a, []string{a.ID}
+}
+
+func textsOf(fs []Fact) []string {
+	out := make([]string, len(fs))
+	for i := range fs {
+		out[i] = fs[i].Text
+	}
+	return out
+}
+
+// keep slots each fact and keeps those whose own code text passes the checks; the rest are stored as dropped.
+func (c *composition) keep(facts []Fact, prefix string) []Fact {
+	var out []Fact
+	for i := range facts {
+		f := slotFact(facts[i], fmt.Sprintf("%s%d", prefix, i+1))
+		r := render(f.Template, map[string]*Fact{f.ID: &f}, c.in.FeePolicy)
+		if len(r.Failed) > 0 {
+			c.rec.Dropped = append(c.rec.Dropped, Dropped{Key: f.Key, Reason: strings.Join(r.Failed, ", ")})
+			continue
+		}
+		out = append(out, f)
+	}
+	return out
+}
+
+func (c *composition) add(section, prefix string, facts []Fact) {
+	for i := range facts {
+		f := slotFact(facts[i], fmt.Sprintf("%s%d", prefix, i+1))
+		c.facts[f.ID] = &f
+		c.order[section] = append(c.order[section], f.ID)
+		c.rec.Facts = append(c.rec.Facts, f)
+	}
+}
+
+// slotFact gives a fact its placeholder id and cuts its text into slots; a suggestion's who-acts is one more slot.
+func slotFact(f Fact, id string) Fact {
+	f.ID = id
+	if f.Base == "" {
+		f.Base = f.Text
+	}
+	s := cutSlots(id, f.Base)
+	f.Template, f.Slots = s.Template, s.Slots
+	if f.Action != nil && f.Action.Who != "" {
+		who := Slot{Name: id + ".who", Phrase: capitalise(f.Action.Who) + "."}
+		f.Slots = append(f.Slots, who)
+		f.Template += " {" + who.Name + "}"
+	}
+	f.Text = fillCode(f.Template, f.Slots)
+	return f
+}
+
+func capitalise(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+var checkHelp = map[string]string{CheckPlaceholder: "use every placeholder of each fact once, and only known ones",
+	CheckDigit: "write no digit outside a placeholder", CheckDirection: "write no direction or comparison word outside a placeholder",
+	CheckClaims: "a comparison or superlative contradicts the numbers", CheckKeep: "keep every keep phrase word for word",
+	CheckID: "name no table or column id", CheckCause: "write no cause word", CheckFee: "name no fee, price or surcharge",
+	CheckOneFact: "one fact per item", CheckPlaybook: "say nothing about what other businesses do",
+	CheckGroup: "say nothing about the members of a small group", CheckBudget: "the section is too long: use fewer words",
+	CheckPersonal: "write no personal value", CheckReply: "answer with the JSON asked for", CheckNewWord: "add no word of your own"}
+
+// repairNotes says in words what each failed section did wrong, with the words Bedrock added on its own.
+func (c *composition) repairNotes(failed map[string][]string) map[string][]string {
+	out := map[string][]string{}
+	for sec, checks := range failed {
+		for _, check := range checks {
+			out[sec] = append(out[sec], checkHelp[check])
+		}
+		for _, r := range c.rec.Checks[sec] {
+			if len(r.NewWords) > 0 {
+				out[sec] = append(out[sec], "these words are not in the item's text and not link words: "+strings.Join(r.NewWords, ", "))
+			}
+		}
+	}
+	return out
+}
