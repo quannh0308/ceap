@@ -41,6 +41,22 @@ ZONE_DAYS = 365
 MAX_DAYS = 3650
 NO_TIME = "No forecast: this data has no time column."
 NO_CALENDAR = "No forecast: the time column counts steps, not calendar days."
+TAIL_SHARE = 0.2
+TAIL_DAYS = 28
+
+
+def complete_end(daily: dict[str, float]) -> str:
+    """complete_end is the last day the data is whole: trailing days under TAIL_SHARE of the
+    median of the TAIL_DAYS before them are a ragged tail, such as late rows after an export,
+    and a forecast judged on them would be judged on missing data."""
+    days = sorted(daily)
+    end = len(days) - 1
+    while end >= TAIL_DAYS:
+        before = sorted(daily[d] for d in days[end - TAIL_DAYS : end])
+        if daily[days[end]] >= TAIL_SHARE * before[len(before) // 2]:
+            break
+        end -= 1
+    return days[max(end, 0)]
 
 
 def grains_of(spark: SparkSession, run: Run) -> set[str]:
@@ -86,7 +102,13 @@ def read_cells(spark: SparkSession, run: Run, grain: str) -> pd.DataFrame | str:
         return NO_TIME
     if not is_calendar_day(str(last[0])):
         return NO_CALENDAR
-    end = date.fromisoformat(str(last[0]))
+    recent = cells.where(sf.col("day") > (date.fromisoformat(str(last[0])) - timedelta(days=90)).isoformat())
+    daily = recent.groupBy("day").agg(sf.sum("rows").alias("rows")).collect()
+    end_day = complete_end({str(r["day"]): float(r["rows"] or 0) for r in daily})
+    if end_day != str(last[0]):
+        print(json.dumps({"ragged_tail": {"from": end_day, "to": str(last[0])}}))
+    cells = cells.where(sf.col("day") <= end_day)
+    end = date.fromisoformat(end_day)
     first = cells.select(sf.map_keys("sums").alias("k")).first()
     keys = [str(k) for k in (first["k"] if first else [])]
     hour = sf.col("hour") if spec.per_day == 24 else sf.lit(0)

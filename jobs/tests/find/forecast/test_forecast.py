@@ -236,3 +236,12 @@ def test_a_step_index_is_not_a_calendar(spark: SparkSession) -> None:
     puts = Puts()
     assert job.run(["--dataset_id", "fxfi", *ARGS], puts, spark, mean_trainer) == 0
     assert job.NO_CALENDAR in puts.items[0]["Item"]["body"]["S"]
+
+
+def test_a_ragged_tail_after_the_last_whole_day_is_left_out() -> None:
+    daily = {f"2020-02-{d:02d}": 6000.0 for d in range(1, 29)}
+    daily |= {"2020-01-31": 5900.0, "2020-02-29": 53.0, "2020-03-01": 35.0, "2020-03-13": 2.0}
+    assert job.complete_end(daily) == "2020-02-28"
+    daily["2020-02-28"] = 1500.0
+    assert job.complete_end(daily) == "2020-02-28"
+    assert job.complete_end({"2020-01-01": 1.0, "2020-01-02": 0.0}) == "2020-01-02"
