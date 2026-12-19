@@ -136,9 +136,12 @@ func (a *Asker) start(ctx context.Context, c *Call, id string, checked *Checked,
 			return Pending{}, refuse("this question reads the whole base table and may cost %.2f USD, over the %.2f USD a free ask may spend", cost, MaxHeavyUSD)
 		}
 	}
-	res, err := a.Budget.Reserve(ctx, c.Scope.Unit, KindAthena, cost)
-	if err != nil {
-		return Pending{}, fmt.Errorf("reserve the query cost: %w", err)
+	res := ""
+	if !heavy {
+		var err error
+		if res, err = a.Budget.Reserve(ctx, c.Scope.Unit, KindAthena, cost); err != nil {
+			return Pending{}, fmt.Errorf("reserve the query cost: %w", err)
+		}
 	}
 	q := Render(checked)
 	p := Pending{AskID: id, State: StateRunning, Plan: &checked.Plan, Heavy: heavy, Reservation: res, Unit: c.Scope.Unit, Cause: cause, StartedAt: a.stamp(), ModelUSD: c.modelUSD}
@@ -152,7 +155,8 @@ func (a *Asker) start(ctx context.Context, c *Call, id string, checked *Checked,
 		if err := athenarun.CheckRowLimit(x.sql, 0); err != nil && x.out != &p.Queries.Digests {
 			return Pending{}, fmt.Errorf("check the row limit: %w", err)
 		}
-		if *x.out, err = a.Runner.Start(ctx, x.sql, heavy); err != nil {
+		var err error
+		if *x.out, err = a.Runner.Start(ctx, Job{SQL: x.sql, Heavy: heavy, Bytes: checked.Table.Bytes, Unit: c.Scope.Unit}); err != nil {
 			return Pending{}, fmt.Errorf("start the query: %w", err)
 		}
 	}

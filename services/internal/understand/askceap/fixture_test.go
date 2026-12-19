@@ -68,11 +68,11 @@ type fakeRunner struct {
 	pending int
 }
 
-func (f *fakeRunner) Start(_ context.Context, sql string, heavy bool) (string, error) {
+func (f *fakeRunner) Start(_ context.Context, j Job) (string, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.started = append(f.started, sql)
-	f.heavy = append(f.heavy, heavy)
+	f.started = append(f.started, j.SQL)
+	f.heavy = append(f.heavy, j.Heavy)
 	return fmt.Sprintf("q%d", len(f.started)), nil
 }
 
