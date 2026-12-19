@@ -23,11 +23,11 @@ export function buildDemoFlows(id: string): Flows {
         })),
       },
       {
-        id: 'campaign:weekly-review', kind: 'campaign', state: 'live', title: 'Weekly review', drift: false, running: false, slower: false,
+        id: 'campaign:catalog-fill', kind: 'campaign', state: 'live', title: 'Weekly review', drift: false, running: false, slower: false,
         triggers: [{ words: 'Every Monday 09:00 UTC', enabled: true }], nextRun: '2026-12-21T09:00:00Z',
         lastRun: { runId: 'run-demo-1', at, result: 'awaiting_approval', source: 'run_record' },
         steps: [
-          { name: 'Approve the run', state: 'waiting_for_you', needs: 'Approve the run before CEAP sends anything.', link: '/programs/weekly-review' },
+          { name: 'Approve the run', state: 'waiting_for_you', needs: 'Approve the run before CEAP sends anything.', link: '/programs/catalog-fill' },
           { name: 'Find customers to ask', state: 'not_started' }, { name: 'Hold back 10% as control', state: 'not_started' },
           { name: 'Keep to the limits', state: 'not_started' }, { name: 'Send the ask', state: 'not_started' }, { name: 'Record results', state: 'not_started' },
         ],

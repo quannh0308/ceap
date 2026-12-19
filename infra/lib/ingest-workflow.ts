@@ -360,8 +360,7 @@ export class IngestWorkflow extends Construct {
     const values: Record<string, unknown> = { ':s': { S: status }, ':t': { S: NOW } };
     let update = 'SET #s = :s, updatedAt = :t';
     if (flowStart) {
-      values[':fs'] = { S: FLOW_START };
-      values[':ex'] = { S: INGEST_EXECUTION };
+      Object.assign(values, { ':fs': { S: FLOW_START }, ':ex': { S: INGEST_EXECUTION } });
       update += ', flowStartedAt = if_not_exists(flowStartedAt, :fs), ingestExecution = :ex';
     }
     for (const [name, value] of Object.entries(extra)) {

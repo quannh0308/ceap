@@ -25,7 +25,7 @@ test('the Pipeline tab draws live flows first, then the proposed ones dashed wit
   const campaign = screen.getByRole('region', { name: 'Weekly review' });
   const first = within(campaign).getAllByRole('listitem')[0];
   expect(first).toHaveTextContent('Waiting for you');
-  expect(within(first).getByRole('link', { name: /Approve the run/ })).toHaveAttribute('href', '/programs/weekly-review');
+  expect(within(first).getByRole('link', { name: /Approve the run/ })).toHaveAttribute('href', '/programs/catalog-fill');
   const proposed = screen.getByRole('region', { name: 'Write status columns on every record' });
   expect(proposed).toHaveClass('flow-proposed');
   expect(within(proposed).getByRole('link', { name: 'Waits for you: Turn on in Actions' })).toHaveAttribute('href', '/data/olist_orders/actions');

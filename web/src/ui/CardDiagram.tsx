@@ -39,9 +39,9 @@ export interface DiagramLaneData {
 }
 
 export const BADGE_WORDS: Record<Badge, string> = {
-  AI: 'CEAP read this with AI; a person has not confirmed it',
-  PERSON: 'A person decides this step',
-  GATE: 'It passed a gate before anything uses it',
+  AI: 'read with AI, not confirmed',
+  PERSON: 'a person decides',
+  GATE: 'passed a gate',
 };
 
 const STATE_SHAPES: Record<DiagramState['tone'], string> = { done: '✓', running: '◌', failed: '✕', waiting: '◷', idle: '–', skipped: '⊘' };
@@ -70,7 +70,7 @@ function DiagramCard({ card }: { card: DiagramCardData }) {
   );
 }
 
-export function DiagramLegend({ dashedWords = 'Proposed or planned: not running yet' }: { dashedWords?: string }) {
+export function DiagramLegend({ dashedWords = 'proposed, not running yet' }: { dashedWords?: string }) {
   return (
     <ul className="cd-legend" aria-label="Legend">
       {(Object.keys(BADGE_WORDS) as Badge[]).map((b) => <li key={b}><span className={`cd-badge cd-badge-${b.toLowerCase()}`}>{b}</span> {BADGE_WORDS[b]}</li>)}

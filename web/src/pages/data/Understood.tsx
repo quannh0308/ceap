@@ -39,20 +39,20 @@ export function UnderstoodPanel({ id, plain, children }: { id: string; plain: bo
   const understood = useUnderstood(id);
   const [view, setView] = useState(readView);
   const data = understood.data;
+  const title = <span className="understood-title">What CEAP understood {data?.engineer && <ViewToggle view={view} onChange={setView} />}</span>;
   return (
-    <Card title="What CEAP understood" label="What CEAP understood">
+    <Card title={title} label="What CEAP understood">
       {understood.isPending && <Skeleton label="Reading what CEAP understood" />}
-      {data && <Picture id={id} data={data} plain={plain} view={view} onView={setView} />}
+      {data && <Picture id={id} data={data} plain={plain} view={view} />}
       {children}
     </Card>
   );
 }
 
-function Picture({ id, data, plain, view, onView }: { id: string; data: Understood; plain: boolean; view: 'customer' | 'engineer'; onView: (v: 'customer' | 'engineer') => void }) {
+function Picture({ id, data, plain, view }: { id: string; data: Understood; plain: boolean; view: 'customer' | 'engineer' }) {
   const engineer = data.engineer && view === 'engineer';
   return (
     <>
-      {data.engineer && <ViewToggle view={view} onChange={onView} />}
       <CardDiagram label={`What CEAP understood about ${data.name}`} lanes={toLanes(id, data.lanes, engineer)} plain={plain} />
       <Joins data={data} />
       {!plain && <DiagramLegend />}

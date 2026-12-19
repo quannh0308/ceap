@@ -4098,11 +4098,11 @@ table.stack th {
 .card-diagram {
   container-type: inline-size;
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
 }
 
 .cd-lane-name {
-  margin: 0 0 var(--space-2);
+  margin: 0 0 var(--space-1);
   font: var(--md-sys-typescale-title-small);
   color: var(--md-sys-color-on-surface-variant);
 }
@@ -4111,7 +4111,7 @@ table.stack th {
   display: grid;
   grid-template-columns: 226px;
   column-gap: 56px;
-  row-gap: 36px;
+  row-gap: 32px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -4122,7 +4122,7 @@ table.stack th {
   display: grid;
   gap: var(--space-1);
   width: 226px;
-  min-height: 84px;
+  min-height: 64px;
   box-sizing: border-box;
   padding: var(--space-3);
   border: 1px solid var(--md-sys-color-outline-variant);
@@ -4380,4 +4380,11 @@ a.cd-link:hover .cd-title {
 .view-toggle button:focus-visible {
   outline: 2px solid var(--md-sys-color-primary);
   outline-offset: -2px;
+}
+
+.understood-title {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  align-items: center;
 }
