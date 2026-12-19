@@ -17,7 +17,7 @@ type Issue = DataHome['quality']['issues'][number];
 /** describeIssueShare names the table and the denominator of an issue: "782,812 of 1,056,320 transactions in fin_trans (74.1%)". */
 export function describeIssueShare(i: Issue): string {
   const of = i.of ? ` of ${count(i.of)}` : '';
-  return `${count(i.count)}${of} ${i.unit} in ${i.dataset} (${percent(i.share)})`;
+  return `${count(i.count)}${of} ${i.unit} (${percent(i.share)})`;
 }
 
 export function lacksContact(actions: SuggestedAction[]): boolean {

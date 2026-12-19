@@ -1,5 +1,5 @@
 import { PinnedValue } from '../work/SourcePanel';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { count, percent } from '../../lib/format';
 import { LinkButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
@@ -9,10 +9,9 @@ import { useBrain, useDataHome, type DataHome } from './homeQueries';
 import { describeFix, describeIssueShare, lacksContact, SEVERITY, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { describeExpected, describeLearned, findModel } from './brainWords';
-import { useProposals, type GoalProposal } from './briefQueries';
+import { useProposals } from './briefQueries';
 import type { components } from '../../api/schema';
 import { describeEffect, describeMeasure } from './summaryWords';
-import { PROPOSAL_STATES } from './proposalWords';
 import { CanAnswer, StandsOut } from './CanAnswer';
 import { PackCard } from './PackCard';
 import { LoadTimes } from './LoadTimes';
@@ -64,7 +63,7 @@ export function SeverityChip({ severity }: { severity?: string }) {
 }
 
 function Quality({ home }: { home: DataHome }) {
-  const issues = home.quality.issues.slice(0, 3);
+  const issues = home.quality.issues.slice(0, 2);
   const total = home.quality.total ?? home.quality.issues.length;
   const noContact = lacksContact(home.actions);
   const title = <>Data quality {total > 0 && <Chip tone="warning">{total} {total === 1 ? 'issue' : 'issues'}</Chip>}</>;
@@ -94,7 +93,7 @@ function TopBusiness({ id, action }: { id: string; action: BusinessAction }) {
         <dt>Expected effect</dt><dd>{describeEffect(action)}</dd>
         <dt>Measured by</dt><dd>{describeMeasure(action)}</dd>
       </dl>
-      <LinkButton to={`/data/${id}/actions`} variant="filled">See the plan</LinkButton>
+      <LinkButton to={`/data/${id}/actions`} variant="filled">See the plan and all actions</LinkButton>
     </li>
   );
 }
@@ -116,7 +115,7 @@ function Suggested({ home }: { home: DataHome }) {
           </li>
         ))}
       </ol>
-      <LinkButton to={`/data/${home.id}/actions`} variant="text">All actions</LinkButton>
+      {!top && <LinkButton to={`/data/${home.id}/actions`} variant="text">All actions</LinkButton>}
     </Card>
   );
 }
@@ -138,28 +137,6 @@ function Learned({ home }: { home: DataHome }) {
   );
 }
 
-export function describeTop(top: GoalProposal): string {
-  const action = top.actions[0];
-  const expected = top.expected.value === undefined ? undefined : `about ${count(top.expected.value)} expected`;
-  return [action && `${count(action.count)} ${action.unit}`, expected].filter(Boolean).join(', ');
-}
-
-function TopProposal({ id }: { id: string }) {
-  const top = useProposals(id).data?.proposals[0];
-  if (!top) return null;
-  const state = PROPOSAL_STATES[top.state] ?? PROPOSAL_STATES.open;
-  const does = describeTop(top);
-  return (
-    <section className="top-proposal" aria-label="Top proposal">
-      <span className="who">Top proposal</span>{' '}
-      <strong>{top.title}</strong>{' '}
-      <Chip tone={state.tone}>{state.label}</Chip>
-      {does && <span className="muted top-proposal-does">{does}.</span>}{' '}
-      <Link to={`/data/${id}/proposals`}>All proposals</Link>
-    </section>
-  );
-}
-
 export function Summary() {
   const { id = '' } = useParams();
   const home = useDataHome(id);
@@ -176,7 +153,6 @@ export function Summary() {
       <div id="story"><StoryCard id={id} /></div>
       <StandsOut home={home.data} />
       <LoadTimes timing={home.data.timing} />
-      <TopProposal id={id} />
       <Contents home={home.data} />
       <CanAnswer home={home.data} />
       <PackCard id={id} />

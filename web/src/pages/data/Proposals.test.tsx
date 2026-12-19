@@ -89,16 +89,13 @@ test('accept, edit and reject are stored on the proposal', async () => {
   expect((await within(bad).findAllByText('Rejected'))[0]).toBeInTheDocument();
 });
 
-test('a failed decision says so, and the summary leads with the top proposal', async () => {
+test('a failed decision says so', async () => {
   server.use(http.post(`${API}/datasets/:id/proposals/:goal/decision`, () => HttpResponse.json({ code: 'conflict', message: 'no store', details: [] }, { status: 409 })));
   renderApp('/data/olist_orders/proposals');
   const reviews = await screen.findByRole('region', { name: 'More reviews on products with none' });
   await userEvent.click(within(reviews).getByRole('button', { name: 'Accept' }));
   await userEvent.click(within(reviews).getByRole('button', { name: 'Yes, accept' }));
   expect(await screen.findByText(/Could not save the decision/)).toBeInTheDocument();
-  renderApp('/data/olist_orders');
-  const top = await screen.findByRole('region', { name: 'Top proposal' });
-  expect(top).toHaveTextContent('More reviews on products with none');
 });
 
 test('pages say when there is nothing to propose or the brief could not be read', async () => {

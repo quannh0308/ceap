@@ -36,11 +36,11 @@ test('the summary answers what the data holds, how good it is and what to do', a
   expect(screen.queryByRole('region', { name: 'What it contains' })).toBeNull();
   const quality = screen.getByRole('region', { name: 'Data quality' });
   expect(quality).toHaveTextContent('4 issues');
-  expect(quality).toHaveTextContent('The 3 largest of 4 issues:');
+  expect(quality).toHaveTextContent('The 2 largest of 4 issues:');
   expect(within(quality).getByText('No delivery date').closest('li')).toHaveTextContent('No delivery dateFix: Data owner2,965 orders');
   const suggested = screen.getByRole('region', { name: 'Suggested actions' });
   expect(within(suggested).getAllByRole('listitem')).toHaveLength(2);
-  expect(within(suggested).getByRole('link', { name: 'All actions' })).toHaveAttribute('href', '/data/olist_orders/actions');
+  expect(within(suggested).getByRole('link', { name: 'See the plan and all actions' })).toHaveAttribute('href', '/data/olist_orders/actions');
   await expectNoSeriousIssues(container);
 });
 
@@ -134,7 +134,8 @@ test('quality lists issues with who fixes each, then the checks', async () => {
   renderApp('/data/olist_orders/quality');
   const issues = await screen.findByRole('region', { name: 'Issues' });
   const email = within(issues).getByText('No customer email').closest('li') as HTMLElement;
-  expect(email).toHaveTextContent('99,441 customers in olist_customers (100%)');
+  expect(email).toHaveTextContent('99,441 customers (100%)');
+  expect(email).not.toHaveTextContent('olist_customers');
   expect(email).toHaveTextContent('Fix: Data owner');
   expect(await within(email).findByRole('button', { name: 'Send data request' })).toBeInTheDocument();
   expect(within(issues).getByText('Review before delivery').closest('li')).toHaveTextContent('Fix: CEAP');

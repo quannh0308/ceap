@@ -4416,3 +4416,11 @@ a.cd-link:hover .cd-title {
 .summary .findings li + li { margin-top: var(--space-2); }
 .story-more > summary { cursor: pointer; margin: var(--space-2) 0; }
 .data-family.test-data > summary { cursor: pointer; }
+.summary .business-facts.compact { grid-template-columns: max-content 1fr; gap: 2px var(--space-2); font-size: 14px; }
+.summary .business-facts.compact dd { margin: 0; }
+.summary .suggested.chore { grid-template-columns: 1fr auto; align-items: center; gap: 2px var(--space-2); }
+.summary .suggested.chore .who, .summary .suggested.chore .muted { grid-column: 1 / -1; }
+.summary .suggested.chore .muted:empty { display: none; }
+@media (min-width: 840px) {
+  .summary .summary-cards { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+}
