@@ -15,6 +15,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 )
 
@@ -143,5 +144,27 @@ func TestAthenaRowsKeepsTheOnlyRowOfAOneRowAnswer(t *testing.T) {
 	rows, err := s.athenaRows(context.Background(), "SELECT 'true'")
 	if err != nil || len(rows) != 1 || rows[0][0] != "true" {
 		t.Fatalf("rows %v %v", rows, err)
+	}
+}
+
+type unitOwners struct{ put []org.Owner }
+
+func (u *unitOwners) GetOwner(_ context.Context, kind, id string) (org.Owner, bool, error) {
+	return org.Owner{Kind: kind, ID: id, Unit: "taxi-team"}, kind == "dataset" && id == "nyc_yellow", nil
+}
+
+func (u *unitOwners) PutOwner(_ context.Context, o org.Owner) error {
+	u.put = append(u.put, o)
+	return nil
+}
+
+func TestAnAcceptedProgramIsOwnedByTheFamilysUnit(t *testing.T) {
+	o := &unitOwners{}
+	s := &Server{deps: Deps{Imports: ImportDeps{Owners: o, Claims: o}, Now: func() time.Time { return fixedNow }}}
+	if err := s.claimProgram(context.Background(), "nyc_yellow", "peak-push-nyc-yellow"); err != nil {
+		t.Fatal(err)
+	}
+	if len(o.put) != 1 || o.put[0].Kind != "program" || o.put[0].ID != "peak-push-nyc-yellow" || o.put[0].Unit != "taxi-team" {
+		t.Fatalf("owners %+v", o.put)
 	}
 }

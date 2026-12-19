@@ -12,6 +12,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -149,6 +150,9 @@ func (s *Server) AcceptModelAction(ctx context.Context, req gen.AcceptModelActio
 	if err != nil {
 		return nil, err
 	}
+	if err := s.claimProgram(ctx, f.ID, created.ID); err != nil {
+		return nil, err
+	}
 	now := s.deps.Now().UTC()
 	if err := s.recordAccept(ctx, f.ID, person, acceptedPlan{PlanID: action.ID, Kind: kind, Program: created.ID, ProgramVersion: created.Version,
 		By: person, At: now.Format(time.RFC3339)}, now); err != nil {
@@ -206,6 +210,23 @@ func (s *Server) publishPlan(ctx context.Context, f home.Family, p cube.Plan, ac
 		return program.Version{}, "", err
 	}
 	return created.Version, kind, s.syncSchedule(ctx, created.Version)
+}
+
+// claimProgram puts the accepted plan's program in the family's unit, so the people who read the family see it.
+func (s *Server) claimProgram(ctx context.Context, family, programID string) error {
+	d := s.deps.Imports
+	if d.Claims == nil || d.Owners == nil {
+		return nil
+	}
+	unit, err := org.UnitOf(ctx, d.Owners, "dataset", family)
+	if err != nil {
+		return err
+	}
+	err = d.Claims.PutOwner(ctx, org.Owner{Kind: "program", ID: programID, Unit: unit, At: s.deps.Now().UTC()})
+	if errors.Is(err, org.ErrExists) {
+		return nil
+	}
+	return err
 }
 
 func (s *Server) recordAccept(ctx context.Context, family, person string, rec acceptedPlan, now time.Time) error {
