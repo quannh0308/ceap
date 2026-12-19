@@ -157,6 +157,12 @@ func timeStep(d dataset.Dataset, step string, mined business.Stored, now time.Ti
 			s.WaitedSeconds = w
 		}
 	}
+	markStep(&s, d, c, begin, now)
+	return s, span{start: cmp.Or(c.ReservedAt, c.StartedAt), end: c.EndedAt}, true
+}
+
+// markStep sets a step's state and seconds from its cost record; a step of a ready version with no end is not recorded, never running.
+func markStep(s *StepTime, d dataset.Dataset, c dataset.StepCost, begin, now time.Time) {
 	switch {
 	case !c.EndedAt.IsZero() || c.HasActual:
 		s.State = StepDone
@@ -173,7 +179,6 @@ func timeStep(d dataset.Dataset, step string, mined business.Stored, now time.Ti
 	default:
 		s.State = StepNotStarted
 	}
-	return s, span{start: cmp.Or(c.ReservedAt, c.StartedAt), end: c.EndedAt}, true
 }
 
 func timeMining(d dataset.Dataset, mined business.Stored) (StepTime, span, bool) {
