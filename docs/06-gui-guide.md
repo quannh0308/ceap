@@ -131,17 +131,34 @@ a **Details** group with **Tables and links**, **Columns and checks** and
 count; What CEAP learned shows how many models are in use. Under 900 px wide, the menu becomes a picker at the top of the
 page. Each page has its own address, so you can share a link to it.
 
-- **Planned.** Milestone 45 adds the default `drawings` app: a picture of
-  what CEAP understood, in place of the Summary's "What it contains"
-  card, and the flows CEAP runs on the Pipeline tab, both with titles in
-  your words. Milestone 47 adds an **Ask CEAP** box to the Summary's
+- **Planned.** Milestone 47 adds an **Ask CEAP** box to the Summary's
   "What your data can answer" card. Its answer card shows how CEAP read
   the question, the number, the strength label, the SQL and the data
   date.
-- **Pipeline** ("How CEAP read your data") draws loop 1 as eight cards
+- **Summary** leads with **What CEAP understood**, drawn by the default
+  `drawings` app in the README card style: lanes for your data, what
+  CEAP read, what it can predict and what it proposes. Cards only link;
+  the state, numbers and buttons stay in the Summary's own cards. A card
+  marked AI is a meaning a person has not confirmed; a dashed card is
+  proposed. With the app turned off in Apps, the same content shows as
+  plain lists. Three cards a line from 790 px of panel width, two from
+  508 px, else one.
+- **Pipeline** leads with **Flows CEAP runs**: one row per flow, such
+  as "When new data lands", "Check models on each new version", "Every
+  Monday: relearn" and each campaign. A row gives the triggers, the
+  last run with its time and result, the typical time, the next run and
+  the cost per run and per month, then the steps left to right with a
+  state: Done, Running, Failed with the reason and next action, Waiting
+  for you with a link, Not started or Skipped in a dry run. The page
+  reads the flows again every 15 seconds while one runs. At most 3
+  proposed flows follow, dashed, each with the decision it waits for.
+  An admin sees a **Customer view / Engineer view** switch: the engineer
+  view shows AWS icons, resource and state names and an **Open in AWS
+  console** link. The menu count names each step that waits for you
+  once. Below, **How CEAP read your data** folds the loop 1 cards
   (problem framing, ingest and parse, EDA, clean and resolve, insights,
-  label and features, baseline vs model, decision policy) and loop 2 as
-  five (monitor, shadow inference, gap analysis, remedy ladder, gate). Each
+  label and features, baseline vs model, decision policy). The old
+  Model health loop is now the steps of the two model flows. Each
   card says what CEAP did, with up to 3 live counts, and what to do next.
   Its left edge and its label show the run state: green Done, amber Needs
   attention, red Failed or Blocked, grey Not run. Click a number to open

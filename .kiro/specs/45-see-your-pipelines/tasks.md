@@ -44,7 +44,7 @@ Then the bindings, the two-way test and the dev proof run twice. A
 second risk: `GetExecutionHistory` without execution data drops the
 failure cause, and failed reasons need a second read path.
 
-- [ ] 45.1 Templates and the binding check (Requirement 1, Live flows
+- [x] 45.1 Templates and the binding check (Requirement 1, Live flows
   come from the real resources; Requirement 7, One place for each
   thing). 3.5-4.5 days.
   - 45.1a The 12 templates in `services/internal/models/pipeline/flows.go`
@@ -56,7 +56,7 @@ failure cause, and failed reasons need a second read path.
   - 45.1c `testdata/bindings.json` written by a Go test, and
     `infra/test/flows.test.ts` against the synthesised stacks, checking
     both ways.
-- [ ] 45.2 Live state readers and data reach (Requirement 5, Live state;
+- [x] 45.2 Live state readers and data reach (Requirement 5, Live state;
   Requirement 9, Data stays inside its reach). 4-5 days.
   - 45.2a Read-only grants in `infra/lib/api-access.ts`, with execution
     ARNs, bus rules and the four Glue jobs. The MCP role gets none.
@@ -73,7 +73,7 @@ failure cause, and failed reasons need a second read path.
     running state, and the failure word map with its fallback.
   - 45.2f On dev: one failed run read without execution data still
     gives the cause; the Step Functions quotas read in Service Quotas.
-- [ ] 45.3 Cost and time per run (Requirement 8, Cost and limits;
+- [x] 45.3 Cost and time per run (Requirement 8, Cost and limits;
   Requirement 10, Run times). 2.5-3.5 days.
   - 45.3a `costUsd` on `RunSummary`, from the gate's run record.
   - 45.3b `DPUSeconds` cost for the health check, status columns and the
@@ -86,13 +86,13 @@ failure cause, and failed reasons need a second read path.
     `GetJobRuns` and the run record; the median of 10 succeeded runs,
     none under 3; "slower than usual"; the link to the Summary fold. On
     dev: the `GetJobRuns` pages needed to find 10 runs of one dataset.
-- [ ] 45.4 Proposed flows (Requirement 2, Proposed flows). 2-2.5 days.
+- [x] 45.4 Proposed flows (Requirement 2, Proposed flows). 2-2.5 days.
   - 45.4a The kind map, the title-only fallback and the dedup by action
     id.
   - 45.4b At most 3 rows and "N more in Proposals and Actions".
   - 45.4c The `data_request` life after Accept, and the switch to live
     for the others.
-- [ ] 45.5 Customer view (Requirements 3, 6 and 7). 2-2.5 days (was
+- [x] 45.5 Customer view (Requirements 3, 6 and 7). 2-2.5 days (was
   3-3.5; the grid, arrows and container query move to 45.9).
   - 45.5a `GET /families/{id}/flows` in `api/openapi.yaml` with
     `x-ceap-right: read` and no MCP tool, the handler and the demo
@@ -103,7 +103,7 @@ failure cause, and failed reasons need a second read path.
   - 45.5c The Pipeline tab order; the Model health section removed; the
     menu count without double counts; links to Actions, Proposals and
     What CEAP learned.
-- [ ] 45.6 Engineer view (Requirement 4, Engineer view). 1.5-2 days.
+- [x] 45.6 Engineer view (Requirement 4, Engineer view). 1.5-2 days.
   - 45.6a The toggle, shown only with engineer fields, and its stored
     choice.
   - 45.6b A build-time icon script that follows `docs/figures/build.py`:
@@ -111,16 +111,16 @@ failure cause, and failed reasons need a second read path.
     fallback. No icon file in the repo.
   - 45.6c Resource and state names; the console link built in the web
     next to `buildTraceUrl`.
-- [ ] 45.7 Proof and docs. 1-1.5 days.
+- [x] 45.7 Proof and docs. 1-1.5 days.
   - 45.7a On dev: Fin, and one shop family with a weekly campaign, one
     run that waits for approval and one failed run.
   - 45.7b `docs/06-gui-guide.md`, `docs/02-hld.md`,
     `docs/12-real-data.md` with placeholder ARNs; Playwright with axe at
     1,200 px and 390 px.
-- [ ] 45.8 The `log_run` binding, after 39c ends. 0.5 day.
+- [x] 45.8 The `log_run` binding, after 39c ends. 0.5 day.
   - 45.8a Bind `log_run` to the final `logs-workflow.ts` states and
     extend the two-way test.
-- [ ] 45.9 `CardDiagram` (Requirement 14, One card style). 3-3.5 days.
+- [x] 45.9 `CardDiagram` (Requirement 14, One card style). 3-3.5 days.
   - 45.9a Lanes, cards, badges, dashed proposed cards, labelled arrows
     and the elbow to the next line, as `docs/figures/build.py` draws
     them.
@@ -130,7 +130,7 @@ failure cause, and failed reasons need a second read path.
   - 45.9c The constants test against lines 61 and 62 of `build.py`;
     Vitest and axe at container widths 1,000, 790, 789, 508, 507 and
     390 px.
-- [ ] 45.10 The `drawings` app (Requirement 11, A drawing app, installed
+- [x] 45.10 The `drawings` app (Requirement 11, A drawing app, installed
   by default). 1.25-2 days.
   - 45.10a `apps/drawings/app.yaml`, declarative, `default: true`,
     `version` and `contract: 1`, panels `understood` and `flows`; the
@@ -139,7 +139,7 @@ failure cause, and failed reasons need a second read path.
     Summary page, keeping its notes, left-out tables and link; the
     `flows` panel on the Pipeline tab; the install state read from
     `GET /apps`; with the app off, the same lists with no grid.
-- [ ] 45.11 `GET /families/{id}/understood` (Requirement 12, What CEAP
+- [x] 45.11 `GET /families/{id}/understood` (Requirement 12, What CEAP
   understood, per family). 3.25-4.25 days.
   - 45.11a The operation in `api/openapi.yaml` with `x-ceap-right:
     read`, no MCP tool; `readUnderstanding` with parallel reads, the
@@ -151,18 +151,18 @@ failure cause, and failed reasons need a second read path.
     card in "What CEAP proposes"; AI badges; dashed proposed models and
     sources; the reach rule for joined datasets with
     `access.JoinedDataset`.
-- [ ] 45.12 Names from the data's intent (Requirement 13). 1.5-2.25
+- [x] 45.12 Names from the data's intent (Requirement 13). 1.5-2.25
   days.
   - 45.12a `names.go` rules for tables (calendar time, time index,
     snapshot), cube, labels, models, the proposals count and outside
     data; the row noun from `Family.Noun`; the "Not read yet" fallback;
     the length limits.
   - 45.12b The no-id and empty-span test over the six proof families.
-- [ ] 45.13 Engineer view of the picture (Requirement 13.5). 0.5-1 day.
+- [x] 45.13 Engineer view of the picture (Requirement 13.5). 0.5-1 day.
   - 45.13a Service icons, table ids and join columns behind the
     `administer` check; 6 general resource icons added to the icon
     script.
-- [ ] 45.7c (added to 45.7, 0.5 day) On dev: the understood picture on
+- [x] 45.7c (added to 45.7, 0.5 day) On dev: the understood picture on
   taxi, telco, card, Fin, PaySim and HDFS logs, at 1,200 px and 390 px.
 
 Human time not counted: the owner's look at the dev page, about 0.5 day

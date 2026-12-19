@@ -1183,9 +1183,9 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   `GET /memos`, and `unit` on `GET /audit`. MCP read tools `list_units`
   and `get_unit`.
 
-### Pictures in your pages (milestone 45, planned)
+### Pictures in your pages (milestone 45, built)
 
-<picture><source media="(max-width: 700px)" srcset="figures/drawings-45-planned-narrow.svg"><img src="figures/drawings-45-planned.svg" alt="Planned in milestone 45: CEAP draws what it understood, in your words"></picture>
+<picture><source media="(max-width: 700px)" srcset="figures/drawings-45-narrow.svg"><img src="figures/drawings-45.svg" alt="Built in milestone 45: CEAP draws what it understood and the flows it runs, in your words"></picture>
 
 - **The drawings app** is declarative and installed by default. It
   draws two pictures in the card style of these figures: what CEAP
@@ -1203,6 +1203,28 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   2011-2016" or "Tip model (weak)". A test fails on any table or column
   id in the customer view. The engineer view adds AWS icons and ids.
   See `.kiro/specs/45-see-your-pipelines/`, Requirements 11 to 14.
+- **Flows bound to the stacks.** `services/internal/models/pipeline/flows.go`
+  holds 12 templates. Each plain step names the machine states, Glue
+  jobs, rules or schedules behind it. `testdata/bindings.json` lists
+  them, and `infra/test/flows.test.ts` checks both ways: every bound
+  name exists in the synthesised stacks, and every state of a bound
+  machine is drawn or on the hidden list. A read checks the bound
+  states against `DescribeStateMachine` and marks a flow "This drawing
+  is out of date" when one is missing.
+- **Read-only AWS reads.** `services/internal/platform/awsflows` reads
+  schedules, rules, executions and Glue job runs with a 10-second
+  cache. Execution history is read with `includeExecutionData` false.
+  On dev the failure `error` and `cause` still come back in that mode,
+  and so do the task `parameters`, which CEAP drops. Only the API role
+  holds these reads; the MCP role holds none. Runs are found by name:
+  campaign runs by run id, imports, log runs and checks by a name that
+  starts with the dataset id, and ingest by the execution id the
+  workflow writes on the version item.
+- **Times and cost.** A flow's typical time is the median of its newest
+  10 succeeded runs, with none under 3. Gated flows take cost from the
+  43b step costs; the health check, status columns and relearn take it
+  from Glue `DPUSeconds` at 0.44 USD a DPU-hour, labelled "measured
+  from the job run".
 
 ## 5. Model training
 

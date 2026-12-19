@@ -364,13 +364,21 @@ The test set of 120 asks must give 0 confident wrong answers
 
 <picture><source media="(max-width: 700px)" srcset="docs/figures/ask-47-planned-narrow.svg"><img src="docs/figures/ask-47-planned.svg" alt="Planned in milestone 47: ask CEAP in your own words"></picture>
 
-**Pictures in your pages (milestone 45, planned).** A drawing app,
-installed by default, draws what CEAP understood about each family and
-the flows it runs, in this card style, from live state. Titles come
-from what the data means, for example "Taxi rides 2011-2016", not from
-table ids ([spec 45](.kiro/specs/45-see-your-pipelines/requirements.md)).
+**Pictures in your pages (milestone 45, built).** The default
+`drawings` app draws two pictures in this card style, from live state.
+The Summary's **What CEAP understood** shows four lanes: your tables,
+what CEAP read, what it can predict and how many actions it proposes.
+Titles come from what the data means, for example "Taxi rides
+2011-2016" and "Taxi-tip model (weak)", never from table ids. The
+Pipeline tab's **Flows CEAP runs** shows each flow with its trigger,
+last and next run, typical time, cost per run and per month, and the
+steps that wait for you, then at most 3 proposed flows, dashed. An
+admin can switch to the engineer view for AWS icons, resource names
+and console links. Each flow is bound to the CDK stacks, and a test
+fails when the two drift
+([spec 45](.kiro/specs/45-see-your-pipelines/requirements.md)).
 
-<picture><source media="(max-width: 700px)" srcset="docs/figures/drawings-45-planned-narrow.svg"><img src="docs/figures/drawings-45-planned.svg" alt="Planned in milestone 45: CEAP draws what it understood, in your words"></picture>
+<picture><source media="(max-width: 700px)" srcset="docs/figures/drawings-45-narrow.svg"><img src="docs/figures/drawings-45.svg" alt="Built in milestone 45: CEAP draws what it understood and the flows it runs, in your words"></picture>
 
 ## First programs, on free public data
 

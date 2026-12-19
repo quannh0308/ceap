@@ -189,7 +189,7 @@ dataset page says which cards are gone and links to the app.
 |---|---|---|
 | `data-insights` | the built-in checks and the column charts | part of the checks job, about $0.02 for a million rows |
 | `anomaly-watch` | the learned scan of unusual rows | about $0.05 for a million rows; skipped above the stage's row cap |
-| `drawings` (planned, milestone 45) | the pictures of what CEAP understood and of the flows it runs | free: it lays out what the API returns and runs no job |
+| `drawings` (milestone 45) | the pictures of what CEAP understood and of the flows it runs | free: it lays out what the API returns and runs no job |
 
 ```yaml
 app: anomaly-watch

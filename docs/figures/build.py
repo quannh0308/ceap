@@ -451,27 +451,24 @@ def ask_planned():
                 (None, "120 test asks over six datasets must give 0 confident wrong answers.")])
 
 
-def drawings_planned():
-    return ("Planned in milestone 45: CEAP draws what it understood, in your words", [
+def drawings():
+    return ("Built in milestone 45: CEAP draws what it understood and the flows it runs, in your words", [
         lane("How each picture is drawn",
              card("lambda", "Live state", "The API reads what CEAP keeps now. No stored drawing."),
              card("app", "Drawings app", "Installed by default. Lays out only; reads no rows."),
-             card("client", "Card picture", "Your words in the customer view. AWS icons in the engineer view."),
-             planned=True),
-        lane("Example: what CEAP understood about NYC taxi",
-             card("doc", "Taxi rides 2011-2016", "962,681,221 rides, a trip table."),
-             card("metrics", "Zone and hour summary", "One pass per version."),
-             card("search", "Tip model (weak)", "Use for ranking only."),
-             card("chat", "Busy-here guidance test", "Waits for you: accept in Actions.", badge="PERSON"),
-             planned=True),
-        lane("Example: the flows of one family",
-             card("rule", "When new data lands", "Read, load, profile, check, ask, mark ready."),
-             card("glue", "Check models", "Drift, challenger, error sources, repairs."),
-             card("scheduler", "Every Monday", "Learn from new results."),
-             card("user", "Weekly campaign", "Waits for you: approve the run.", badge="PERSON"),
-             planned=True),
-    ], BUILT + [("PERSON", "A person must do this step."),
-                (None, "Example titles from spec 45. The app draws from live data, never by hand.")])
+             card("client", "Card picture", "Your words in the customer view. AWS icons in the engineer view.")),
+        lane("What CEAP understood about NYC taxi, as dev shows it",
+             card("doc", "Taxi rides 2011-2016", "962,681,221 taxi rides, events in time."),
+             card("metrics", "Zone and hour summary", "Built from 962,681,221 taxi rides."),
+             card("gear", "Taxi-tip model (weak)", "Scores each taxi ride.", badge="GATE"),
+             card("chat", "1 action", "In Actions.", badge="PERSON")),
+        lane("The flows of the shop family, as dev shows them",
+             card("rule", "When new data lands", "Read, load, profile, check, summary, ask, mark ready."),
+             card("glue", "Check models", "Typical 4 min, 0.08 USD a run."),
+             card("scheduler", "Every Monday: relearn", "Typical 5 min, measured from the job run."),
+             card("user", "Weekly campaign", "Waits for you: approve the run.", badge="PERSON")),
+    ], [("PERSON", "A person must do this step."), ("GATE", "It passed a gate before anything uses it."),
+        (None, "Titles and numbers from dev on 2026-12-19. The app draws from live data, never by hand.")])
 
 
 def api_mcp():
@@ -535,7 +532,7 @@ def appstore():
 DIAGRAMS = {
     "flow": flow, "architecture-front": architecture_front, "architecture-data": architecture_data,
     "models": models, "insight": insight, "ask-47-planned": ask_planned,
-    "drawings-45-planned": drawings_planned, "api-mcp": api_mcp, "journey": journey, "appstore": appstore,
+    "drawings-45": drawings, "api-mcp": api_mcp, "journey": journey, "appstore": appstore,
 }
 
 if __name__ == "__main__":
