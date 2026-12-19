@@ -29,6 +29,7 @@ const (
 type acceptedPlan struct {
 	PlanID         string `json:"planId"`
 	Kind           string `json:"kind"`
+	Email          string `json:"email,omitempty"`
 	Program        string `json:"program"`
 	ProgramVersion int    `json:"programVersion"`
 	By             string `json:"by"`
@@ -111,7 +112,7 @@ func (s *Server) addAccept(ctx context.Context, family string, g *cube.Guidance,
 		}
 		if done != nil {
 			at, _ := time.Parse(time.RFC3339, done.At)
-			acc.AcceptedBy, acc.AcceptedAt, acc.Program, acc.ProgramVersion = optionalText(done.By), &at, optionalText(done.Program), &done.ProgramVersion
+			acc.AcceptedBy, acc.AcceptedAt, acc.Program, acc.ProgramVersion = optionalText(cmpOr(done.Email, done.By)), &at, optionalText(done.Program), &done.ProgramVersion
 			state := "accepted"
 			if p := out[i].Peak; p != nil {
 				p.State = state
@@ -155,12 +156,12 @@ func (s *Server) AcceptModelAction(ctx context.Context, req gen.AcceptModelActio
 	}
 	now := s.deps.Now().UTC()
 	if err := s.recordAccept(ctx, f.ID, person, acceptedPlan{PlanID: action.ID, Kind: kind, Program: created.ID, ProgramVersion: created.Version,
-		By: person, At: now.Format(time.RFC3339)}, now); err != nil {
+		By: person, Email: readPersonEmail(ctx), At: now.Format(time.RFC3339)}, now); err != nil {
 		return nil, err
 	}
 	routeSet := s.routeSet(ctx, created.ID)
 	return gen.AcceptModelAction200JSONResponse{PlanId: action.ID, Kind: kind, Program: created.ID, ProgramVersion: created.Version,
-		Sent: false, RouteSet: &routeSet, Text: acceptText(created.ID, routeSet), AcceptedBy: optionalText(person), AcceptedAt: &now}, nil
+		Sent: false, RouteSet: &routeSet, Text: acceptText(created.ID, routeSet), AcceptedBy: optionalText(cmpOr(readPersonEmail(ctx), person)), AcceptedAt: &now}, nil
 }
 
 // findPlan finds a plan of the shown version that a person can accept, or the answer that refuses it.
