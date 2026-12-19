@@ -86,7 +86,7 @@ export class Understanding extends Construct {
   /** writeStatements let the API write and delete entries for the refresh. */
   writeStatements(): iam.PolicyStatement[] {
     return [new iam.PolicyStatement({
-      actions: ['bedrock:IngestKnowledgeBaseDocuments', 'bedrock:DeleteKnowledgeBaseDocuments', 'bedrock:GetKnowledgeBaseDocuments'],
+      actions: ['bedrock:IngestKnowledgeBaseDocuments', 'bedrock:DeleteKnowledgeBaseDocuments', 'bedrock:GetKnowledgeBaseDocuments', 'bedrock:StartIngestionJob'],
       resources: [this.knowledgeBaseArn],
     })];
   }

@@ -66,18 +66,20 @@ Reply kinds:
 Plan fields:
 - table: a table name from the tables list.
 - grain: REQUIRED on a cube table: one grain from that table's grains. Never on a base table.
-- join: optional, one lookup name (zones, weather, holidays) from the lookups list; only on a cube grain that keeps its "on" key.
+- join: optional, one lookup name from the lookups list, and only on a grain whose "joins" list names it.
 - measures: list of {"name":"<lower_snake noun, e.g. rides or mean_fare>","measure":"...","column":"..."}.
   On a cube table, measure is one of: rows, clean_rows, outcome, card, cash, sum:<m>, mean:<m>, share:<a>/<b>, quantile:<m>:<q>,
   where <m> is one of the table's measures and <a>,<b> are rows, clean_rows, outcome, card, cash or sum:<m>. No column field.
   On a base table, measure is one of count, sum, avg, min, max, approx_percentile:<q> and column names a column.
-- groups: up to 3 columns. Cube: keys of the grain, "year" (on a grain with month or day), or "<join>.<column>".
+- groups: up to 3 columns. Cube: keys of the grain, "year" (on a grain whose "year" is true), or "<join>.<column>".
   Base: a column with few values, or a time cut "hour:<col>", "day:<col>", "month:<col>", "year:<col>".
 - filters: list of {"column":"...","op":"=|!=|in|<|<=|>|>=|between","value":...}; "in" and "between" take a list.
   A grain whose "byKind" is true needs one filter {"column":"kind","op":"=","value":"<column name>"}.
 - order: list of {"column":"<group or measure name>","desc":true|false}.
 - limit: 1 to 100.
 Rules:
+- Pick the grain first: it must keep every key the plan groups or filters on, and its "joins" must name the join.
+  Year filters take text values such as "2015". A whole-data count uses the coarsest grain that keeps the keys.
 - Prefer the cube table: it is cheap. Use a base table only for min, max, a column the cube lacks, or a table with no cube.
 - Count questions ("how many rides") use rows on a cube. Clean rows exclude rows broken by the clean rules.
 - To compare two years or two values, group by that column and filter to those values; code computes the change.
@@ -118,6 +120,8 @@ type promptTable struct {
 type promptGrain struct {
 	Name   string   `json:"name"`
 	Keys   []string `json:"keys"`
+	Year   bool     `json:"year,omitempty"`
+	Joins  []string `json:"joins,omitempty"`
 	ByKind bool     `json:"byKind,omitempty"`
 	Spread bool     `json:"quantiles,omitempty"`
 }
@@ -128,13 +132,40 @@ func promptScope(s *Scope) map[string]any {
 		t := promptTable{Table: s.Tables[i]}
 		t.Columns = visible(t.Columns)
 		if t.Cube {
-			for _, g := range GrainsOf(t.Shape) {
-				t.Grains = append(t.Grains, promptGrain{Name: g.Name, Keys: g.Keys, ByKind: g.ByKind, Spread: g.Digest})
-			}
+			t.Columns = usedKeys(t.Columns, t.Shape)
+			t.Grains = promptGrains(s, t.Shape)
 		}
 		tables = append(tables, t)
 	}
 	return map[string]any{"tables": tables, "lookups": s.Lookups}
+}
+
+func promptGrains(s *Scope, shape string) []promptGrain {
+	var out []promptGrain
+	for _, g := range GrainsOf(shape) {
+		pg := promptGrain{Name: g.Name, Keys: g.Keys, ByKind: g.ByKind, Spread: g.Digest, Year: slices.Contains(g.Keys, "month") || slices.Contains(g.Keys, "day")}
+		for i := range s.Lookups {
+			if slices.Contains(g.Keys, s.Lookups[i].On) {
+				pg.Joins = append(pg.Joins, s.Lookups[i].Name)
+			}
+		}
+		out = append(out, pg)
+	}
+	return out
+}
+
+// usedKeys are the cube key columns that some grain of the shape keeps.
+func usedKeys(cols []Column, shape string) []Column {
+	var out []Column
+	for _, c := range cols {
+		for _, g := range GrainsOf(shape) {
+			if slices.Contains(g.Keys, c.Name) {
+				out = append(out, c)
+				break
+			}
+		}
+	}
+	return out
 }
 
 func visible(cols []Column) []Column {

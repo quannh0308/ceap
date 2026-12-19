@@ -2,8 +2,10 @@ package askceap
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"regexp"
 	"slices"
 	"time"
@@ -94,7 +96,11 @@ func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
 	if err != nil {
 		return Answer{}, err
 	}
-	return a.answerReply(ctx, c, id, reply)
+	ans, err := a.answerReply(ctx, c, id, reply)
+	if ans.CostUSD == 0 {
+		ans.CostUSD = c.modelUSD
+	}
+	return ans, err
 }
 
 func cannot(id, reason string) Answer {
@@ -116,6 +122,7 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 	if !errors.As(err, &refused) {
 		return ans, err
 	}
+	slog.InfoContext(ctx, "plan refused", "reason", refused.Reason, "plan", planJSON(r.Plan))
 	retry, err := a.plan(ctx, c, refused.Reason)
 	if err != nil {
 		return Answer{}, err
@@ -128,6 +135,11 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 		return cannot(id, "CEAP could not build a safe query for this: "+refused.Reason), nil
 	}
 	return ans, err
+}
+
+func planJSON(p *Plan) string {
+	b, _ := json.Marshal(p)
+	return string(b)
 }
 
 func cannotReason(reason string) string {
