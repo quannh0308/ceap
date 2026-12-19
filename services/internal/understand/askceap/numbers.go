@@ -66,10 +66,7 @@ func (c *Checked) readRow(r []string, n int) (Group, bool) {
 		kind, args := measureKind(m.Measure)
 		switch {
 		case kind == KindDerived && c.Table.Cube:
-			d, _ := DerivedOf(args[0])
-			if v, ok := d.Value(number(r, i), number(r, i+1)); ok {
-				g.Values[m.Name] = v
-			}
+			readDerived(g, m.Name, args[0], r, i)
 			i += 2
 		case kind == "quantile" && c.Table.Cube:
 			continue

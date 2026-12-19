@@ -15,17 +15,7 @@ var modelID = regexp.MustCompile(`(?:(?:us|eu|apac|global)\.)?(?:anthropic|amazo
 func TestEveryModelIDInTheCodeHasAPrice(t *testing.T) {
 	ids := map[string]string{}
 	for _, root := range []string{"../../../../infra/lib", "../../../internal", "../../../cmd"} {
-		err := filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
-			if err != nil || d.IsDir() || !(strings.HasSuffix(path, ".ts") || strings.HasSuffix(path, ".go")) || strings.HasSuffix(path, "_test.go") {
-				return err
-			}
-			body, err := os.ReadFile(path)
-			for _, id := range modelID.FindAllString(string(body), -1) {
-				ids[strings.TrimRight(id, ".:-")] = path
-			}
-			return err
-		})
-		if err != nil {
+		if err := filepath.WalkDir(root, collectIDs(ids)); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -36,6 +26,19 @@ func TestEveryModelIDInTheCodeHasAPrice(t *testing.T) {
 		if _, err := Price(id); err != nil {
 			t.Errorf("%s: %v", path, err)
 		}
+	}
+}
+
+func collectIDs(ids map[string]string) fs.WalkDirFunc {
+	return func(path string, d fs.DirEntry, err error) error {
+		if err != nil || d.IsDir() || (!strings.HasSuffix(path, ".ts") && !strings.HasSuffix(path, ".go")) || strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		body, err := os.ReadFile(path)
+		for _, id := range modelID.FindAllString(string(body), -1) {
+			ids[strings.TrimRight(id, ".:-")] = path
+		}
+		return err
 	}
 }
 

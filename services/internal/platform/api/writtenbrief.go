@@ -2,8 +2,10 @@ package api
 
 import (
 	"context"
+	"log/slog"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/writeup"
 )
 
@@ -58,6 +60,19 @@ func (s *Server) writeSnapshots(ctx context.Context, family string) error {
 		}
 	}
 	return nil
+}
+
+// refreshWritten rewrites the story, what the models found and CEAP's brief of a family; a failure leaves the old text.
+func (s *Server) refreshWritten(ctx context.Context, f home.Family) {
+	if _, _, err := s.familyStory(ctx, f); err != nil {
+		slog.WarnContext(ctx, "telling the story failed", "dataset", f.ID, "error", err)
+	}
+	if err := s.refreshFindings(ctx, f); err != nil {
+		slog.WarnContext(ctx, "reading what the models found failed", "dataset", f.ID, "error", err)
+	}
+	if err := s.composeBrief(ctx, f.ID); err != nil {
+		slog.WarnContext(ctx, "writing CEAP's brief failed", "dataset", f.ID, "error", err)
+	}
 }
 
 // composeBrief writes the brief of a family after a refreshHome, only when the switch is on.

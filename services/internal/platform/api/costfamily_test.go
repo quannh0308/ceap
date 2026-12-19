@@ -13,7 +13,7 @@ func TestARequestOnAFamilyRouteNamesItsFamilyForTheLedger(t *testing.T) {
 	var got []string
 	h := withCostFamily(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = append(got, store.FamilyOf(r.Context())) }))
 	for _, p := range []string{"/families/nyc_yellow/written-brief", "/datasets/card_history/asked", "/programs/p1", "/families"} {
-		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, p, nil))
+		h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodGet, p, http.NoBody))
 	}
 	if len(got) != 4 || got[0] != "nyc_yellow" || got[1] != "card_history" || got[2] != "" || got[3] != "" {
 		t.Fatalf("families %q", got)

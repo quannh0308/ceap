@@ -123,6 +123,13 @@ func (c *Checked) derivedOrder(id string) string {
 	return fmt.Sprintf("%g * CAST(%s AS double) / nullif(%s, 0)", d.Scale, cubeSum(top), cubeSum(under))
 }
 
+func readDerived(g Group, name, id string, r []string, i int) {
+	d, _ := DerivedOf(id)
+	if v, ok := d.Value(number(r, i), number(r, i+1)); ok {
+		g.Values[name] = v
+	}
+}
+
 func derivedUnit(id string) string {
 	d, _ := DerivedOf(id)
 	return d.Unit
