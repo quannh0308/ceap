@@ -184,6 +184,22 @@ func (failingRunner) Poll(context.Context, string) (rows [][]string, scanned int
 	return nil, 0, true, errors.New("TYPE_MISMATCH")
 }
 
+func TestTrapAChangeBetweenTwoYearsMustGroupByYear(t *testing.T) {
+	summed := boroughPlan()
+	summed.Groups, summed.Order = nil, nil
+	c, _ := Check(taxiScope(), summed)
+	if CheckChangeAsked("How many rides did Manhattan gain from 2015 to 2016?", &c) == nil {
+		t.Fatal("a sum over both years passed as a change")
+	}
+	if CheckChangeAsked("How many rides in 2015 and 2016 together?", &c) != nil {
+		t.Fatal("a sum with no change word was refused")
+	}
+	grouped, _ := Check(taxiScope(), boroughPlan())
+	if err := CheckChangeAsked("rides lost from 2015 to 2016", &grouped); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestTrapAPlanThatDropsANamedYearIsRefusedAndRetried(t *testing.T) {
 	c, _ := Check(taxiScope(), boroughPlan())
 	if err := CheckNamedNumbers("Manhattan rides in 2015 and 2016, top 10", &c); err != nil {

@@ -3,6 +3,7 @@ package askceap
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -209,6 +210,35 @@ func (c *Checked) usesValue(column, v string) bool {
 		}
 	}
 	return false
+}
+
+var (
+	changeAsked = regexp.MustCompile(`(?i)\b(gain(ed|s)?|los[et]|lost|drop(ped|s)?|grow(th|n|s)?|grew|change[ds]?|difference|versus|vs|compared?|rise|fell|fall)\b`)
+	yearInText  = regexp.MustCompile(`\b(19|20)\d{2}\b`)
+)
+
+// CheckChangeAsked refuses a plan for a change between two named years that does not group by a time column: a
+// range or a sum over both years would answer another question.
+func CheckChangeAsked(text string, c *Checked) error {
+	if !changeAsked.MatchString(text) || len(uniqueYears(text)) < 2 {
+		return nil
+	}
+	for _, g := range c.Plan.Groups {
+		if _, _, cut := timeCut(g); cut || g == GroupYear || g == "month" || g == "day" {
+			return nil
+		}
+	}
+	return refuse("the question asks for a change between two years, but the plan does not group by year; group by year and filter to those years")
+}
+
+func uniqueYears(text string) []string {
+	var out []string
+	for _, y := range yearInText.FindAllString(text, -1) {
+		if !slices.Contains(out, y) {
+			out = append(out, y)
+		}
+	}
+	return out
 }
 
 var shareWords = regexp.MustCompile(`(?i)\b(share|percent|percentage|fraction|proportion|rate)\b`)
