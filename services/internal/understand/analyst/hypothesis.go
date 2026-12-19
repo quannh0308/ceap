@@ -97,6 +97,22 @@ func ParseIdeas(text string) ([]Idea, error) {
 	return r.Hypotheses, nil
 }
 
+// equalByDefault reads a filter with no op as equal to its value, as the model often writes one.
+func equalByDefault(c *Check) {
+	var fs []askceap.Filter
+	switch {
+	case c.Plan != nil:
+		fs = c.Plan.Filters
+	case c.Finder != nil:
+		fs = c.Finder.Filters
+	}
+	for i := range fs {
+		if fs[i].Op == "" {
+			fs[i].Op = "="
+		}
+	}
+}
+
 func (h *Idea) validate() error {
 	h.Claim = strings.TrimSpace(h.Claim)
 	if h.Claim == "" || len(h.Claim) > MaxClaimLen {
@@ -117,6 +133,7 @@ func (h *Idea) validate() error {
 }
 
 func (c *Check) validate(kind string) error {
+	equalByDefault(c)
 	if c.Expect != ExpectUp && c.Expect != ExpectDown {
 		return fmt.Errorf("expect must be %q or %q", ExpectUp, ExpectDown)
 	}

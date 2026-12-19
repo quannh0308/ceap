@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"log/slog"
 	"strconv"
 
 	"github.com/quannh0308/ceap/services/internal/understand/analyst"
@@ -23,6 +24,7 @@ func (c curatedAnswers) names(ctx context.Context, family string) []string {
 func (c curatedAnswers) forHire(ctx context.Context, family string) (cube.Plan, cube.Enriched, bool) {
 	f, _, err := c.s.loadFamily(ctx, family)
 	if err != nil {
+		slog.WarnContext(ctx, "no curated answer: load the family", "family", family, "error", err)
 		return cube.Plan{}, cube.Enriched{}, false
 	}
 	p, ok, err := c.s.storyMember(ctx, f)
@@ -31,9 +33,11 @@ func (c curatedAnswers) forHire(ctx context.Context, family string) (cube.Plan, 
 	}
 	enriched, _, err := c.s.askInputs(ctx, f)
 	if err != nil {
+		slog.WarnContext(ctx, "no curated answer: read the outside sources", "family", family, "error", err)
 		return cube.Plan{}, cube.Enriched{}, false
 	}
 	e, ok := enriched[cube.SourceForHire]
+	slog.InfoContext(ctx, "curated answer", "family", family, "found", ok, "ready", ok && e.Ready())
 	return p, e, ok && e.Ready()
 }
 
@@ -51,6 +55,7 @@ func (c curatedAnswers) ReadCurated(ctx context.Context, family, name string) (a
 		return analyst.Outcome{}, false, err
 	}
 	if len(rows) < 2 {
+		slog.WarnContext(ctx, "no curated answer: fewer than 2 years", "family", family, "rows", len(rows))
 		return analyst.Outcome{}, false, nil
 	}
 	first, last := rows[0], rows[len(rows)-1]

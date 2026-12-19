@@ -71,16 +71,17 @@ func (k *Checker) checkUnseen(plan askceap.Plan) (askceap.Checked, error) {
 }
 
 // timeSeries reads every time group of the plan in time order. A cube plan reads months, not years, because the last
-// year is often partial; one grouped by no time key, such as hours or day types, moves to the first grain that keeps
-// its filter columns and a month or day key, and groups by that key.
+// year is often partial; one grouped by no time key, such as hours or day types, or whose grain does not keep its
+// filter columns, moves to the first grain that keeps them and a month or day key, and groups by that key.
 func (k *Checker) timeSeries(p askceap.Plan) askceap.Plan {
 	p.Limit, p.Order = askceap.MaxLimit, nil
 	t := k.cubeByName(p.Table)
 	if t == nil {
 		return p
 	}
-	if len(p.Groups) == 1 && isTime(p.Groups[0]) {
-		if g, ok := grainNamed(t.Shape, p.Grain); ok && p.Groups[0] == askceap.GroupYear && slices.Contains(g.Keys, "month") {
+	g, named := grainNamed(t.Shape, p.Grain)
+	if len(p.Groups) == 1 && isTime(p.Groups[0]) && named && keepsAll(g, p.Filters) {
+		if p.Groups[0] == askceap.GroupYear && slices.Contains(g.Keys, "month") {
 			p.Groups = []string{"month"}
 		}
 		return p
