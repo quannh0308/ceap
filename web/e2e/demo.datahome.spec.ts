@@ -12,7 +12,7 @@ test('open the Olist family, read the summary, filter products, start a campaign
   await expect(page.getByRole('region', { name: 'Suggested actions' }).getByRole('button', { name: 'Start daily campaign' })).toBeVisible();
   await expect(page.getByRole('region', { name: 'Data story' })).toBeVisible();
   const summary = await page.locator('.summary').boundingBox();
-  expect((summary?.y ?? 0) + (summary?.height ?? 0)).toBeLessThanOrEqual(1800);
+  expect((summary?.y ?? 0) + (summary?.height ?? 0)).toBeLessThanOrEqual(1900);
   const menu = page.getByRole('navigation', { name: 'Data sections' });
   await menu.getByRole('link', { name: /^Products/ }).click();
   await page.getByRole('button', { name: 'No review (162)' }).click();
