@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/personal"
@@ -24,6 +25,23 @@ const (
 	pollEvery      = 500 * time.Millisecond
 	KindAthena     = "athena"
 )
+
+var totalAsked = regexp.MustCompile(`(?i)\b(total|in all|overall|altogether)\b`)
+
+// storedTotal says whether a stored question's answer holds a total among its numbers.
+func storedTotal(qs []StoredQuestion, id string) bool {
+	for _, q := range qs {
+		if q.ID != id {
+			continue
+		}
+		for name := range q.Numbers {
+			if strings.Contains(name, "total") || name == "rows" {
+				return true
+			}
+		}
+	}
+	return false
+}
 
 var causeWords = regexp.MustCompile(`(?i)\b(cause[sd]?|because|raises?|effects?|affects?|why|reasons?|lead to|leads to|drives?|makes?)\b`)
 
@@ -113,6 +131,9 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 	cause := causeWords.MatchString(c.Request.Text)
 	switch r.Kind {
 	case ReplyQuestion:
+		if totalAsked.MatchString(c.Request.Text) && !storedTotal(c.Questions, r.QuestionID) {
+			return a.retryPlan(ctx, c, id, "the stored question gives no total, and this question asks for one; reply with a plan", cause)
+		}
 		return a.answerQuestion(c, id, r.QuestionID, cause), nil
 	case ReplyCannot:
 		return cannot(id, cannotReason(r.Reason)), nil
@@ -125,14 +146,20 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 		return ans, err
 	}
 	slog.InfoContext(ctx, "plan refused", "reason", refused.Reason, "plan", planJSON(r.Plan))
-	retry, err := a.plan(ctx, c, refused.Reason+". The refused plan was: "+planJSON(r.Plan))
+	return a.retryPlan(ctx, c, id, refused.Reason+". The refused plan was: "+planJSON(r.Plan), cause)
+}
+
+// retryPlan asks the model once more with the reason its first reply could not stand, and runs the new plan.
+func (a *Asker) retryPlan(ctx context.Context, c *Call, id, reason string, cause bool) (Answer, error) {
+	retry, err := a.plan(ctx, c, reason)
 	if err != nil {
 		return Answer{}, err
 	}
 	if retry.Kind != ReplyPlan {
 		return a.answerReply(ctx, c, id, Reply{Kind: ReplyCannot, Reason: retry.Reason})
 	}
-	ans, err = a.askPlan(ctx, c, id, *retry.Plan, cause)
+	ans, err := a.askPlan(ctx, c, id, *retry.Plan, cause)
+	var refused *Refusal
 	if errors.As(err, &refused) {
 		return cannot(id, "CEAP could not build a safe query for this: "+refused.Reason), nil
 	}

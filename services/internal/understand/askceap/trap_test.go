@@ -213,6 +213,16 @@ func TestTrapAFilterTheQuestionNeverAskedForIsRefused(t *testing.T) {
 	}
 }
 
+func TestTrapAStoredAnswerWithNoTotalIsNotReusedForATotalQuestion(t *testing.T) {
+	r := newRig(`{"kind":"question","questionId":"levels"}`, planReply(boroughPlan()), "{total_rides}.")
+	c := call("Manhattan rides by year in 2015 and 2016, and the total")
+	c.Questions = []StoredQuestion{{ID: "levels", Text: "Rides by year?", Strength: "observed", Text46: "2015: 1, 2016: 2.", Numbers: map[string]float64{"rows_0": 1}}}
+	ans, _ := r.asker.Ask(context.Background(), c)
+	if ans.QuestionID != "" || ans.Numbers["total_rides"] != 267387700 {
+		t.Fatalf("%+v", ans)
+	}
+}
+
 func TestTrapAPlanThatDropsANamedYearIsRefusedAndRetried(t *testing.T) {
 	c, _ := Check(taxiScope(), boroughPlan())
 	if err := CheckNamedNumbers("Manhattan rides in 2015 and 2016, top 10", &c); err != nil {
