@@ -39,7 +39,7 @@ export class Understanding extends Construct {
       vectorBucketName: name, indexName: 'entries', dataType: 'float32', dimension: ENTRY_DIMENSIONS, distanceMetric: 'cosine',
       metadataConfiguration: { nonFilterableMetadataKeys: ['AMAZON_BEDROCK_TEXT', 'AMAZON_BEDROCK_METADATA'] },
     });
-    index.addDependency(bucket);
+    index.addResourceDependency(bucket);
     index.applyRemovalPolicy(props.removalPolicy);
     const role = this.createRole(props.config, name);
     const kb = new bedrock.CfnKnowledgeBase(this, 'KnowledgeBase', {

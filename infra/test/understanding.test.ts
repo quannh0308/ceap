@@ -8,9 +8,10 @@ type Statement = { Action: string | string[]; Resource: unknown };
 
 function roleStatements(prefix: string): Statement[] {
   const out: Statement[] = [];
-  const policies = template.findResources('AWS::IAM::Policy');
-  for (const [id, p] of Object.entries(policies)) {
-    if (id.startsWith(prefix)) out.push(...(p.Properties.PolicyDocument.Statement as Statement[]));
+  for (const kind of ['AWS::IAM::Policy', 'AWS::IAM::ManagedPolicy']) {
+    for (const [id, p] of Object.entries(template.findResources(kind))) {
+      if (id.startsWith(prefix)) out.push(...(p.Properties.PolicyDocument.Statement as Statement[]));
+    }
   }
   return out;
 }
