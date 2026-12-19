@@ -18,16 +18,25 @@ const (
 	MaxHeavyUSD    = 1.0
 	ModelCheckUSD  = 0.01
 	RetrieveTop    = 12
-	DefaultWait    = 20 * time.Second
+	DefaultWait    = 12 * time.Second
 	pollEvery      = 500 * time.Millisecond
 	KindAthena     = "athena"
 )
 
 var causeWords = regexp.MustCompile(`(?i)\b(cause[sd]?|because|raises?|effects?|affects?|why did|lead to|leads to|drives?)\b`)
 
+// Job is one query to start: a cube query in the default workgroup, or a base-table query through the heavy query
+// runner, which holds the estimate of its bytes on its unit.
+type Job struct {
+	SQL   string
+	Heavy bool
+	Bytes int64
+	Unit  string
+}
+
 // Runner starts Athena queries without waiting and reads them when they are done.
 type Runner interface {
-	Start(ctx context.Context, sql string, heavy bool) (string, error)
+	Start(ctx context.Context, j Job) (string, error)
 	Poll(ctx context.Context, id string) (rows [][]string, scanned int64, done bool, err error)
 }
 

@@ -26,7 +26,8 @@ import { addGlueEndTarget, addOrgDailySchedule } from './org-schedule';
 import { checksMachineArn } from './checks-workflow';
 import { copierName, copierRoleArn, importMachineArn } from './import-workflow';
 import { GateFunction } from './gate-state';
-import { HeavyQuery } from './heavy-query';
+import { HeavyQuery, heavyQueryName } from './heavy-query';
+import { Understanding, ASK_PROFILE, buildAskModelStatements } from './understanding';
 import { UploadProof } from './upload-proof';
 import { brainJobName, busName, checksJobName, cubeJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { grantLogRuns, logrunMachineArn } from './logs-workflow';
@@ -131,6 +132,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/families/{id}/pipeline', apigw.HttpMethod.GET],
   ['/families/{id}/flows', apigw.HttpMethod.GET],
   ['/families/{id}/understood', apigw.HttpMethod.GET],
+  ['/families/{id}/asks', apigw.HttpMethod.POST],
+  ['/families/{id}/asks/{askId}', apigw.HttpMethod.GET],
   ['/pins/{id}', apigw.HttpMethod.GET],
   ['/pins/{id}/rerun', apigw.HttpMethod.POST],
   ['/lineage', apigw.HttpMethod.GET],
@@ -252,6 +255,7 @@ export class ControlStack extends Stack {
   readonly bus: events.IEventBus;
   readonly api: apigw.HttpApi;
   readonly mcp: lambda.Function;
+  readonly understanding: Understanding;
   private httpStage?: apigw.HttpStage;
   private readonly config: StageConfig;
   private readonly tableBucketName: string;
@@ -287,15 +291,17 @@ export class ControlStack extends Stack {
     this.grantWorkerQueries(props);
     const runProps = { ...props, table: this.table, bus: this.bus, arbiter: this.arbiter, executor: this.executor, apiFunctionArn: apiFunctionArn(config), removalPolicy, gate: this.createGates(props, removalPolicy) };
     this.run = new RunWorkflow(this, 'Run', runProps);
+    this.understanding = new Understanding(this, 'Understanding', { config, removalPolicy });
     const handler = this.createApiFunction(props);
+    this.grantFreeAsk(props.config, handler, true);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(buildQueueSendStatement(this.work.queue));
     this.wireApiEvents(props, handler);
     this.install = this.createInstallSaga(props, handler, removalPolicy);
     this.api = this.createHttpApi(props, handler);
     this.mcp = this.createMcpFunction(props);
-    this.agent = this.createAgent(props, removalPolicy);
-    this.scorer = this.createScorer(props);
+    this.grantFreeAsk(props.config, this.mcp, false);
+    [this.agent, this.scorer] = [this.createAgent(props, removalPolicy), this.createScorer(props)];
     this.executor.addEnvironment('CEAP_API_URL', this.api.apiEndpoint);
     addGlueEndTarget(new FixResources(this, 'Fix', { config, executor: this.executor }).rule, handler);
     if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config, this.run.stateMachine.stateMachineArn);
@@ -305,9 +311,14 @@ export class ControlStack extends Stack {
     this.createDashboard(config, handler);
     this.slo = new SloAlarms(this, 'Slo', { config, key: props.key, api: this.api, queues: [this.work.queue], deadLetters: [this.work.deadLetters] });
     [buildAlarmReadStatement(), buildShadowReadStatement()].forEach((st) => handler.addToRolePolicy(st));
+    this.addOutputs();
+  }
+
+  private addOutputs(): void {
     new CfnOutput(this, 'ApiUrl', { key: 'ApiUrl', value: this.api.apiEndpoint });
     new CfnOutput(this, 'StateTableName', { key: 'StateTableName', value: this.table.tableName });
     new CfnOutput(this, 'BusName', { key: 'BusName', value: this.bus.eventBusName });
+    new CfnOutput(this, 'KnowledgeBaseId', { key: 'KnowledgeBaseId', value: this.understanding.knowledgeBaseId });
   }
 
   private grantWorkerQueries(props: ControlStackProps): void {
@@ -394,6 +405,15 @@ export class ControlStack extends Stack {
     });
   }
 
+  // grantFreeAsk lets a function answer free asks: search the knowledge base, call the ask model and start the heavy
+  // query runner. Only the API writes entries.
+  private grantFreeAsk(config: StageConfig, fn: lambda.Function, writes: boolean): void {
+    const statements = [...this.understanding.readStatements(), ...buildAskModelStatements(config),
+      new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [`arn:aws:lambda:${config.region}:${config.account}:function:${heavyQueryName(config)}`] })];
+    if (writes) statements.push(...this.understanding.writeStatements());
+    statements.forEach((st) => fn.addToRolePolicy(st));
+  }
+
   private wireApiEvents(props: ControlStackProps, handler: lambda.Function): void {
     new AuditArchive(this, 'Audit', { config: props.config, key: props.key, table: this.table, handler });
     this.programSchedules.buildApiStatements(props.config).forEach((st) => handler.addToRolePolicy(st));
@@ -413,6 +433,8 @@ export class ControlStack extends Stack {
       CEAP_ATHENA_WORKGROUP: props.workgroup,
       CEAP_TABLE_CATALOG: props.tableCatalog,
       CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
+      CEAP_ASK_MODEL_ID: ASK_PROFILE, CEAP_KB_ID: this.understanding.knowledgeBaseId, CEAP_KB_DATA_SOURCE: this.understanding.dataSourceId,
+      CEAP_HEAVY_QUERY_FUNCTION: heavyQueryName(config),
       CEAP_RUN_STATE_MACHINE: this.run.stateMachine.stateMachineArn,
       CEAP_USER_POOL_ID: props.userPool.userPoolId,
       CEAP_KEY_ID: props.key.keyArn,
@@ -427,11 +449,9 @@ export class ControlStack extends Stack {
       CEAP_CONNECTOR_ROLE_ARN: this.apps.connectorScheduler.roleArn,
       CEAP_PROGRAM_SCHEDULE_ROLE_ARN: this.programSchedules.role.roleArn,
       CEAP_API_FUNCTION_ARN: apiFunctionArn(config),
-      CEAP_CHECKS_JOB: checksJobName(config),
-      CEAP_CHECKS_STATE_MACHINE: checksMachineArn(config),
+      CEAP_CHECKS_JOB: checksJobName(config), CEAP_CHECKS_STATE_MACHINE: checksMachineArn(config),
       CEAP_IMPORT_STATE_MACHINE: importMachineArn(config), CEAP_LOGRUN_STATE_MACHINE: logrunMachineArn(config),
-      CEAP_COPIER_FUNCTION: copierName(config),
-      CEAP_COPIER_ROLE_ARN: copierRoleArn(config),
+      CEAP_COPIER_FUNCTION: copierName(config), CEAP_COPIER_ROLE_ARN: copierRoleArn(config),
       CEAP_DATA_JOBS_USD: String(config.limits.dataJobsUsd), CEAP_UPLOAD_MAX_BYTES: String(config.upload.maxBytes),
       CEAP_OPEN_BUCKETS: JSON.stringify(config.openBuckets),
       CEAP_SOURCE_ACCOUNTS: config.sourceAccounts.join(','),
