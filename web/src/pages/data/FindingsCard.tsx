@@ -28,8 +28,8 @@ export function useModelFindings(id: string) {
 }
 
 /** FindingsCard is the Summary card "What the models found": at most four sentences, each with a chip and its evidence. */
-export function FindingsCard({ id, findings }: { id: string; findings?: ModelFindings }) {
-  const items = (findings?.items ?? []).slice(0, MAX_FINDINGS);
+export function FindingsCard({ id, findings, hide = [] }: { id: string; findings?: ModelFindings; hide?: string[] }) {
+  const items = (findings?.items ?? []).filter((f) => !hide.includes(f.finder)).slice(0, MAX_FINDINGS);
   if (items.length === 0) return null;
   return (
     <Card title="What the models found" label="What the models found" id="model-findings">

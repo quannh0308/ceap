@@ -49,9 +49,9 @@ export function AllAnswers({ home }: { home: DataHome }) {
 }
 
 /** StandsOut shows the top answered questions; max is lower when the models card already holds findings above it. */
-export function StandsOut({ home, max }: { home: DataHome; max?: number }) {
+export function StandsOut({ home, max, hide = [] }: { home: DataHome; max?: number; hide?: string[] }) {
   const asked = useAsked(home.id).data?.asked;
-  const findings = pickFindings(asked, home.standsOut).slice(0, max);
+  const findings = pickFindings(asked, home.standsOut).filter((f) => !hide.includes(f.key)).slice(0, max);
   if (findings.length === 0) return null;
   return (
     <Card title="What stands out" label="What stands out">

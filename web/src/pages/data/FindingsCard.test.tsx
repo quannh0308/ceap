@@ -15,6 +15,14 @@ test('the card shows at most four findings, each with its chip and a link to its
   expect(within(rows[0]).getByRole('link', { name: 'Evidence' })).toHaveAttribute('href', '/data/nyc_yellow/models/segments');
 });
 
+test('a finder the brief already shows leaves the card through hide', () => {
+  const findings: ModelFindings = { id: 'x', items: [item(1), { ...item(2), finder: 'forecast' as const }], skipped: [] };
+  render(<MemoryRouter><FindingsCard id="x" findings={findings} hide={['segments']} /></MemoryRouter>);
+  const rows = within(screen.getByRole('region', { name: 'What the models found' })).getAllByRole('listitem');
+  expect(rows).toHaveLength(1);
+  expect(rows[0]).toHaveTextContent('Finding 2.');
+});
+
 test('no findings draws no card', () => {
   const { container } = render(<MemoryRouter><FindingsCard id="x" findings={{ id: 'x', items: [], skipped: [] }} /></MemoryRouter>);
   expect(container).toBeEmptyDOMElement();

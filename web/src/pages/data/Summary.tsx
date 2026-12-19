@@ -66,8 +66,8 @@ export function SeverityChip({ severity }: { severity?: string }) {
   return s ? <Chip tone={s.tone} title={s.hint}>{s.label}</Chip> : null;
 }
 
-function Quality({ home }: { home: DataHome }) {
-  const issues = home.quality.issues.slice(0, 2);
+function Quality({ home, hide = [] }: { home: DataHome; hide?: string[] }) {
+  const issues = home.quality.issues.filter((i) => !hide.includes(i.id)).slice(0, 2);
   const total = home.quality.total ?? home.quality.issues.length;
   const noContact = lacksContact(home.actions);
   const title = <>Data quality {total > 0 && <Chip tone="warning">{total} {total === 1 ? 'issue' : 'issues'}</Chip>}</>;
