@@ -697,6 +697,33 @@ func (e FamilyRemineState) Valid() bool {
 	}
 }
 
+// Defines values for FinderName.
+const (
+	FinderNameAnomalies FinderName = "anomalies"
+	FinderNameChanges   FinderName = "changes"
+	FinderNameForecast  FinderName = "forecast"
+	FinderNameIdeas     FinderName = "ideas"
+	FinderNameSegments  FinderName = "segments"
+)
+
+// Valid indicates whether the value is a known member of the FinderName enum.
+func (e FinderName) Valid() bool {
+	switch e {
+	case FinderNameAnomalies:
+		return true
+	case FinderNameChanges:
+		return true
+	case FinderNameForecast:
+		return true
+	case FinderNameIdeas:
+		return true
+	case FinderNameSegments:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingKind.
 const (
 	FindingKindAnomaly     FindingKind = "anomaly"
@@ -979,6 +1006,66 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HypothesisKind.
+const (
+	HypothesisKindCompare      HypothesisKind = "compare"
+	HypothesisKindContribution HypothesisKind = "contribution"
+	HypothesisKindCurated      HypothesisKind = "curated"
+	HypothesisKindFlag         HypothesisKind = "flag"
+	HypothesisKindForecast     HypothesisKind = "forecast"
+	HypothesisKindGroup        HypothesisKind = "group"
+	HypothesisKindShare        HypothesisKind = "share"
+	HypothesisKindTrend        HypothesisKind = "trend"
+)
+
+// Valid indicates whether the value is a known member of the HypothesisKind enum.
+func (e HypothesisKind) Valid() bool {
+	switch e {
+	case HypothesisKindCompare:
+		return true
+	case HypothesisKindContribution:
+		return true
+	case HypothesisKindCurated:
+		return true
+	case HypothesisKindFlag:
+		return true
+	case HypothesisKindForecast:
+		return true
+	case HypothesisKindGroup:
+		return true
+	case HypothesisKindShare:
+		return true
+	case HypothesisKindTrend:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HypothesisVerdict.
+const (
+	CannotCheck HypothesisVerdict = "cannot_check"
+	DidNotHold  HypothesisVerdict = "did_not_hold"
+	Held        HypothesisVerdict = "held"
+	Repeat      HypothesisVerdict = "repeat"
+)
+
+// Valid indicates whether the value is a known member of the HypothesisVerdict enum.
+func (e HypothesisVerdict) Valid() bool {
+	switch e {
+	case CannotCheck:
+		return true
+	case DidNotHold:
+		return true
+	case Held:
+		return true
+	case Repeat:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InboxAnswerStatus.
 const (
 	InboxAnswerStatusAccepted InboxAnswerStatus = "accepted"
@@ -1012,6 +1099,33 @@ func (e LiveCheckDecision) Valid() bool {
 	case LiveCheckDecisionRetired:
 		return true
 	case LiveCheckDecisionRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelRunState.
+const (
+	ModelRunStateFailed    ModelRunState = "failed"
+	ModelRunStateRunning   ModelRunState = "running"
+	ModelRunStateSkipped   ModelRunState = "skipped"
+	ModelRunStateStarting  ModelRunState = "starting"
+	ModelRunStateSucceeded ModelRunState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ModelRunState enum.
+func (e ModelRunState) Valid() bool {
+	switch e {
+	case ModelRunStateFailed:
+		return true
+	case ModelRunStateRunning:
+		return true
+	case ModelRunStateSkipped:
+		return true
+	case ModelRunStateStarting:
+		return true
+	case ModelRunStateSucceeded:
 		return true
 	default:
 		return false
@@ -1585,6 +1699,33 @@ func (e SourceRegistrationTarget) Valid() bool {
 	case SourceRegistrationTargetIngest:
 		return true
 	case SourceRegistrationTargetLogs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StepRunsStarts.
+const (
+	StepRunsStartsAfterCube  StepRunsStarts = "after_cube"
+	StepRunsStartsInsideLoad StepRunsStarts = "inside_load"
+	StepRunsStartsNotRun     StepRunsStarts = "not_run"
+	StepRunsStartsPerson     StepRunsStarts = "person"
+	StepRunsStartsSchedule   StepRunsStarts = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the StepRunsStarts enum.
+func (e StepRunsStarts) Valid() bool {
+	switch e {
+	case StepRunsStartsAfterCube:
+		return true
+	case StepRunsStartsInsideLoad:
+		return true
+	case StepRunsStartsNotRun:
+		return true
+	case StepRunsStartsPerson:
+		return true
+	case StepRunsStartsSchedule:
 		return true
 	default:
 		return false
@@ -3499,6 +3640,27 @@ type FieldStart struct {
 	Value *string `json:"value,omitempty"`
 }
 
+// FinderJudge defines model for FinderJudge.
+type FinderJudge struct {
+	Bar float64 `json:"bar"`
+
+	// Name Example: wape_vs_last_week
+	Name   string  `json:"name"`
+	Passed bool    `json:"passed"`
+	Value  float64 `json:"value"`
+}
+
+// FinderName defines model for FinderName.
+type FinderName string
+
+// FinderSkip defines model for FinderSkip.
+type FinderSkip struct {
+	Finder FinderName `json:"finder"`
+
+	// Reason Example: No forecast: this data has no time column.
+	Reason string `json:"reason"`
+}
+
 // Finding defines model for Finding.
 type Finding struct {
 	// CheckId Example: not_empty:description
@@ -4144,6 +4306,39 @@ type HoldConfigRequest struct {
 	Url string `json:"url"`
 }
 
+// Hypotheses defines model for Hypotheses.
+type Hypotheses struct {
+	Id    string       `json:"id"`
+	Items []Hypothesis `json:"items"`
+
+	// NovelHeld Ideas that held and repeat no number the page already shows
+	NovelHeld int  `json:"novelHeld"`
+	Version   *int `json:"version,omitempty"`
+}
+
+// Hypothesis defines model for Hypothesis.
+type Hypothesis struct {
+	// Claim The analyst's claim
+	Claim     string         `json:"claim"`
+	Effect    *float64       `json:"effect,omitempty"`
+	Id        string         `json:"id"`
+	Kind      HypothesisKind `json:"kind"`
+	MinEffect *float64       `json:"minEffect,omitempty"`
+
+	// Reason Why the idea could not be checked or was a repeat
+	Reason *string `json:"reason,omitempty"`
+
+	// Text The finding sentence CEAP wrote from the check's numbers
+	Text    *string           `json:"text,omitempty"`
+	Verdict HypothesisVerdict `json:"verdict"`
+}
+
+// HypothesisKind defines model for Hypothesis.Kind.
+type HypothesisKind string
+
+// HypothesisVerdict defines model for Hypothesis.Verdict.
+type HypothesisVerdict string
+
 // Import defines model for Import.
 type Import struct {
 	Copied     *int64          `json:"copied,omitempty"`
@@ -4686,6 +4881,29 @@ type ModelDrive struct {
 	Title   string  `json:"title"`
 }
 
+// ModelFinding defines model for ModelFinding.
+type ModelFinding struct {
+	// Chip Example: Forecast, backtest
+	Chip   string       `json:"chip"`
+	Finder FinderName   `json:"finder"`
+	Judge  *FinderJudge `json:"judge,omitempty"`
+
+	// Link The evidence or model page
+	Link string `json:"link"`
+
+	// Text One sentence with names
+	Text    string `json:"text"`
+	Version *int   `json:"version,omitempty"`
+}
+
+// ModelFindings defines model for ModelFindings.
+type ModelFindings struct {
+	Id      string         `json:"id"`
+	Items   []ModelFinding `json:"items"`
+	Skipped []FinderSkip   `json:"skipped"`
+	Version *int           `json:"version,omitempty"`
+}
+
 // ModelGaps defines model for ModelGaps.
 type ModelGaps struct {
 	// Champion The champion version now
@@ -4826,6 +5044,24 @@ type ModelMetrics struct {
 	ValueAtBudget float64  `json:"valueAtBudget"`
 }
 
+// ModelPage defines model for ModelPage.
+type ModelPage struct {
+	Finder FinderName   `json:"finder"`
+	Id     string       `json:"id"`
+	Judge  *FinderJudge `json:"judge,omitempty"`
+
+	// LabelShare The label share among flagged entities against the overall share, for anomaly finders where a label exists
+	LabelShare *struct {
+		Flagged float64 `json:"flagged"`
+		Overall float64 `json:"overall"`
+	} `json:"labelShare,omitempty"`
+	Runs []ModelRun `json:"runs"`
+	Skip *string    `json:"skip,omitempty"`
+
+	// Title Example: Forecast
+	Title string `json:"title"`
+}
+
 // ModelRemedy defines model for ModelRemedy.
 type ModelRemedy struct {
 	CanRollBack bool          `json:"canRollBack"`
@@ -4881,6 +5117,27 @@ type ModelRow struct {
 	// Verdict Example: The rule decides: the model is 2.8% better, under the 10% bar.
 	Verdict string `json:"verdict"`
 	Version *int   `json:"version,omitempty"`
+}
+
+// ModelRun defines model for ModelRun.
+type ModelRun struct {
+	CostUsd   *float64      `json:"costUsd,omitempty"`
+	EndedAt   *time.Time    `json:"endedAt,omitempty"`
+	Finder    FinderName    `json:"finder"`
+	Judge     *FinderJudge  `json:"judge,omitempty"`
+	Reason    *string       `json:"reason,omitempty"`
+	RunId     *string       `json:"runId,omitempty"`
+	StartedAt *time.Time    `json:"startedAt,omitempty"`
+	State     ModelRunState `json:"state"`
+	Version   int           `json:"version"`
+}
+
+// ModelRunState defines model for ModelRun.State.
+type ModelRunState string
+
+// ModelRunRequest defines model for ModelRunRequest.
+type ModelRunRequest struct {
+	Version int `json:"version"`
 }
 
 // ModelTrust Label checks, calibration and uncertainty of one model version
@@ -5257,6 +5514,16 @@ type Payment struct {
 
 // PaymentType defines model for Payment.Type.
 type PaymentType string
+
+// PeakFeePolicy defines model for PeakFeePolicy.
+type PeakFeePolicy struct {
+	Amount   float64             `json:"amount"`
+	Currency string              `json:"currency"`
+	From     *openapi_types.Date `json:"from,omitempty"`
+	Hours    []int               `json:"hours"`
+	To       *openapi_types.Date `json:"to,omitempty"`
+	Zones    []string            `json:"zones"`
+}
 
 // Person defines model for Person.
 type Person struct {
@@ -6493,6 +6760,9 @@ type StepCard struct {
 	Next   *string `json:"next,omitempty"`
 	Number int     `json:"number"`
 
+	// Runs Who starts a step and when it runs, in full words
+	Runs *StepRuns `json:"runs,omitempty"`
+
 	// State routed when an app learns the step's outcome or CEAP refused it, so the step is not CEAP's to run
 	State string `json:"state"`
 
@@ -6509,6 +6779,26 @@ type StepCost struct {
 	EstimateUsd float64 `json:"estimateUsd"`
 	Step        string  `json:"step"`
 }
+
+// StepRuns Who starts a step and when it runs, in full words
+type StepRuns struct {
+	// Flow The flow kind the step belongs to, such as new_data or understand_with_models
+	Flow *string    `json:"flow,omitempty"`
+	Last *time.Time `json:"last,omitempty"`
+
+	// Next Example: After the next load
+	Next   *string        `json:"next,omitempty"`
+	Starts StepRunsStarts `json:"starts"`
+
+	// Trigger Example: After each load
+	Trigger *string `json:"trigger,omitempty"`
+
+	// Words Example: Runs on its own after each load. Last run 18 Dec 22:20. Next: after the next load.
+	Words string `json:"words"`
+}
+
+// StepRunsStarts defines model for StepRuns.Starts.
+type StepRunsStarts string
 
 // StepTime defines model for StepTime.
 type StepTime struct {
@@ -6907,6 +7197,9 @@ type DatasetId = string
 // DocId defines model for DocId.
 type DocId = string
 
+// Finder defines model for Finder.
+type Finder = FinderName
+
 // GroupBy defines model for GroupBy.
 type GroupBy string
 
@@ -6954,6 +7247,9 @@ type Gone = Error
 
 // NotFound defines model for NotFound.
 type NotFound = Error
+
+// NotImplemented defines model for NotImplemented.
+type NotImplemented = Error
 
 // ServiceUnavailable defines model for ServiceUnavailable.
 type ServiceUnavailable = Error
@@ -7206,11 +7502,17 @@ type RemineFamiliesJSONRequestBody RemineFamiliesJSONBody
 // AskCeapJSONRequestBody defines body for AskCeap for application/json ContentType.
 type AskCeapJSONRequestBody = FreeAskRequest
 
+// StartModelRunJSONRequestBody defines body for StartModelRun for application/json ContentType.
+type StartModelRunJSONRequestBody = ModelRunRequest
+
 // SetRowNounJSONRequestBody defines body for SetRowNoun for application/json ContentType.
 type SetRowNounJSONRequestBody SetRowNounJSONBody
 
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
+
+// SetPeakFeePolicyJSONRequestBody defines body for SetPeakFeePolicy for application/json ContentType.
+type SetPeakFeePolicyJSONRequestBody = PeakFeePolicy
 
 // SetEmptyReadingJSONRequestBody defines body for SetEmptyReading for application/json ContentType.
 type SetEmptyReadingJSONRequestBody = ReadingChoice
@@ -7904,10 +8206,39 @@ type ClientInterface interface {
 	// Corresponds with GET /families/{id}/asks/{askId} (the `GetFreeAsk` operationId).
 	GetFreeAsk(ctx context.Context, id DatasetId, askId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetModelFindings Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
+	//
+	// Corresponds with GET /families/{id}/findings (the `GetModelFindings` operationId).
+	GetModelFindings(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 	//
 	// Corresponds with GET /families/{id}/flows (the `GetFlows` operationId).
 	GetFlows(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetHypotheses Read the ideas the analyst proposed for the newest version of a family, each with the one verdict code gave it
+	//
+	// Corresponds with GET /families/{id}/hypotheses (the `GetHypotheses` operationId).
+	GetHypotheses(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetModelPage Read one finder of a family, its judge, bar and result, the label share for anomaly finders, why it did not run, and its runs per version
+	//
+	// Corresponds with GET /families/{id}/models/{finder} (the `GetModelPage` operationId).
+	GetModelPage(ctx context.Context, id DatasetId, finder Finder, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartModelRunWithBody Run the models for an older version of a family; the run passes the cost check like any other
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/models/{finder}/runs (the `StartModelRun` operationId).
+	StartModelRunWithBody(ctx context.Context, id DatasetId, finder Finder, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartModelRun Run the models for an older version of a family; the run passes the cost check like any other
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/models/{finder}/runs (the `StartModelRun` operationId).
+	StartModelRun(ctx context.Context, id DatasetId, finder Finder, body StartModelRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetRowNounWithBody Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	//
@@ -7946,6 +8277,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /families/{id}/pipeline (the `GetPipeline` operationId).
 	GetPipeline(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPeakFeePolicy Read the owner's peak fee policy of a family; a push names a fee only when this policy covers its zone and hour
+	//
+	// Corresponds with GET /families/{id}/policies/peak-fee (the `GetPeakFeePolicy` operationId).
+	GetPeakFeePolicy(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetPeakFeePolicyWithBody Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /families/{id}/policies/peak-fee (the `SetPeakFeePolicy` operationId).
+	SetPeakFeePolicyWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetPeakFeePolicy Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /families/{id}/policies/peak-fee (the `SetPeakFeePolicy` operationId).
+	SetPeakFeePolicy(ctx context.Context, id DatasetId, body SetPeakFeePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// SetEmptyReadingWithBody Confirm or reject that an empty column means "none" rather than a gap
 	//
@@ -10013,11 +10363,90 @@ func (c *Client) GetFreeAsk(ctx context.Context, id DatasetId, askId string, req
 	return c.Client.Do(req)
 }
 
+// GetModelFindings Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
+//
+// Corresponds with GET /families/{id}/findings (the `GetModelFindings` operationId).
+func (c *Client) GetModelFindings(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetModelFindingsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 //
 // Corresponds with GET /families/{id}/flows (the `GetFlows` operationId).
 func (c *Client) GetFlows(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFlowsRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetHypotheses Read the ideas the analyst proposed for the newest version of a family, each with the one verdict code gave it
+//
+// Corresponds with GET /families/{id}/hypotheses (the `GetHypotheses` operationId).
+func (c *Client) GetHypotheses(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHypothesesRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetModelPage Read one finder of a family, its judge, bar and result, the label share for anomaly finders, why it did not run, and its runs per version
+//
+// Corresponds with GET /families/{id}/models/{finder} (the `GetModelPage` operationId).
+func (c *Client) GetModelPage(ctx context.Context, id DatasetId, finder Finder, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetModelPageRequest(c.Server, id, finder)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartModelRunWithBody Run the models for an older version of a family; the run passes the cost check like any other
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/models/{finder}/runs (the `StartModelRun` operationId).
+func (c *Client) StartModelRunWithBody(ctx context.Context, id DatasetId, finder Finder, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartModelRunRequestWithBody(c.Server, id, finder, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartModelRun Run the models for an older version of a family; the run passes the cost check like any other
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/models/{finder}/runs (the `StartModelRun` operationId).
+func (c *Client) StartModelRun(ctx context.Context, id DatasetId, finder Finder, body StartModelRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartModelRunRequest(c.Server, id, finder, body)
 	if err != nil {
 		return nil, err
 	}
@@ -10116,6 +10545,55 @@ func (c *Client) SetFamilyPacks(ctx context.Context, id DatasetId, body SetFamil
 // Corresponds with GET /families/{id}/pipeline (the `GetPipeline` operationId).
 func (c *Client) GetPipeline(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetPipelineRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPeakFeePolicy Read the owner's peak fee policy of a family; a push names a fee only when this policy covers its zone and hour
+//
+// Corresponds with GET /families/{id}/policies/peak-fee (the `GetPeakFeePolicy` operationId).
+func (c *Client) GetPeakFeePolicy(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPeakFeePolicyRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetPeakFeePolicyWithBody Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /families/{id}/policies/peak-fee (the `SetPeakFeePolicy` operationId).
+func (c *Client) SetPeakFeePolicyWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetPeakFeePolicyRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetPeakFeePolicy Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /families/{id}/policies/peak-fee (the `SetPeakFeePolicy` operationId).
+func (c *Client) SetPeakFeePolicy(ctx context.Context, id DatasetId, body SetPeakFeePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetPeakFeePolicyRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -14621,6 +15099,40 @@ func NewGetFreeAskRequest(server string, id DatasetId, askId string) (*http.Requ
 	return req, nil
 }
 
+// NewGetModelFindingsRequest constructs an http.Request for the GetModelFindings method
+func NewGetModelFindingsRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/findings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetFlowsRequest constructs an http.Request for the GetFlows method
 func NewGetFlowsRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -14651,6 +15163,135 @@ func NewGetFlowsRequest(server string, id DatasetId) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetHypothesesRequest constructs an http.Request for the GetHypotheses method
+func NewGetHypothesesRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/hypotheses"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetModelPageRequest constructs an http.Request for the GetModelPage method
+func NewGetModelPageRequest(server string, id DatasetId, finder Finder) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "finder", finder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/models/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartModelRunRequest calls the generic StartModelRun builder with application/json body
+func NewStartModelRunRequest(server string, id DatasetId, finder Finder, body StartModelRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartModelRunRequestWithBody(server, id, finder, "application/json", bodyReader)
+}
+
+// NewStartModelRunRequestWithBody constructs an http.Request for the StartModelRun method, with any body, and a specified content type
+func NewStartModelRunRequestWithBody(server string, id DatasetId, finder Finder, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "finder", finder, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/models/" + pathParam1 + "/runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -14813,6 +15454,87 @@ func NewGetPipelineRequest(server string, id DatasetId) (*http.Request, error) {
 	if err != nil {
 		return nil, err
 	}
+
+	return req, nil
+}
+
+// NewGetPeakFeePolicyRequest constructs an http.Request for the GetPeakFeePolicy method
+func NewGetPeakFeePolicyRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/policies/peak-fee"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewSetPeakFeePolicyRequest calls the generic SetPeakFeePolicy builder with application/json body
+func NewSetPeakFeePolicyRequest(server string, id DatasetId, body SetPeakFeePolicyJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetPeakFeePolicyRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetPeakFeePolicyRequestWithBody constructs an http.Request for the SetPeakFeePolicy method, with any body, and a specified content type
+func NewSetPeakFeePolicyRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/policies/peak-fee"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
 
 	return req, nil
 }
@@ -18940,12 +19662,47 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /families/{id}/asks/{askId} (the `GetFreeAsk` operationId).
 	GetFreeAskWithResponse(ctx context.Context, id DatasetId, askId string, reqEditors ...RequestEditorFn) (*GetFreeAskResponse, error)
 
+	// GetModelFindingsWithResponse Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/findings (the `GetModelFindings` operationId).
+	GetModelFindingsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetModelFindingsResponse, error)
+
 	// GetFlowsWithResponse Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
 	// Corresponds with GET /families/{id}/flows (the `GetFlows` operationId).
 	GetFlowsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFlowsResponse, error)
+
+	// GetHypothesesWithResponse Read the ideas the analyst proposed for the newest version of a family, each with the one verdict code gave it
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/hypotheses (the `GetHypotheses` operationId).
+	GetHypothesesWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetHypothesesResponse, error)
+
+	// GetModelPageWithResponse Read one finder of a family, its judge, bar and result, the label share for anomaly finders, why it did not run, and its runs per version
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/models/{finder} (the `GetModelPage` operationId).
+	GetModelPageWithResponse(ctx context.Context, id DatasetId, finder Finder, reqEditors ...RequestEditorFn) (*GetModelPageResponse, error)
+
+	// StartModelRunWithBodyWithResponse Run the models for an older version of a family; the run passes the cost check like any other
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/models/{finder}/runs (the `StartModelRun` operationId).
+	StartModelRunWithBodyWithResponse(ctx context.Context, id DatasetId, finder Finder, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartModelRunResponse, error)
+
+	// StartModelRunWithResponse Run the models for an older version of a family; the run passes the cost check like any other
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/models/{finder}/runs (the `StartModelRun` operationId).
+	StartModelRunWithResponse(ctx context.Context, id DatasetId, finder Finder, body StartModelRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartModelRunResponse, error)
 
 	// SetRowNounWithBodyWithResponse Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	//
@@ -18988,6 +19745,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /families/{id}/pipeline (the `GetPipeline` operationId).
 	GetPipelineWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetPipelineResponse, error)
+
+	// GetPeakFeePolicyWithResponse Read the owner's peak fee policy of a family; a push names a fee only when this policy covers its zone and hour
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/policies/peak-fee (the `GetPeakFeePolicy` operationId).
+	GetPeakFeePolicyWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetPeakFeePolicyResponse, error)
+
+	// SetPeakFeePolicyWithBodyWithResponse Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /families/{id}/policies/peak-fee (the `SetPeakFeePolicy` operationId).
+	SetPeakFeePolicyWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetPeakFeePolicyResponse, error)
+
+	// SetPeakFeePolicyWithResponse Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /families/{id}/policies/peak-fee (the `SetPeakFeePolicy` operationId).
+	SetPeakFeePolicyWithResponse(ctx context.Context, id DatasetId, body SetPeakFeePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPeakFeePolicyResponse, error)
 
 	// SetEmptyReadingWithBodyWithResponse Confirm or reject that an empty column means "none" rather than a gap
 	//
@@ -23855,6 +24633,75 @@ func (r GetFreeAskResponse) ContentType() string {
 	return ""
 }
 
+type GetModelFindingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelFindings
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetModelFindingsResponse) GetJSON200() *ModelFindings {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetModelFindingsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetModelFindingsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetModelFindingsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetModelFindingsResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetModelFindingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetModelFindingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetModelFindingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetModelFindingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetFlowsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -23911,6 +24758,227 @@ func (r GetFlowsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetFlowsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetHypothesesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Hypotheses
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetHypothesesResponse) GetJSON200() *Hypotheses {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetHypothesesResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetHypothesesResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetHypothesesResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetHypothesesResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHypothesesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHypothesesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHypothesesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHypothesesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetModelPageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelPage
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetModelPageResponse) GetJSON200() *ModelPage {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetModelPageResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetModelPageResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetModelPageResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetModelPageResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetModelPageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetModelPageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetModelPageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetModelPageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartModelRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *ModelRun
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartModelRunResponse) GetJSON202() *ModelRun {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartModelRunResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartModelRunResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartModelRunResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartModelRunResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartModelRunResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r StartModelRunResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r StartModelRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartModelRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartModelRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartModelRunResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -24184,6 +25252,144 @@ func (r GetPipelineResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetPipelineResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPeakFeePolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PeakFeePolicy
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPeakFeePolicyResponse) GetJSON200() *PeakFeePolicy {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetPeakFeePolicyResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetPeakFeePolicyResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetPeakFeePolicyResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPeakFeePolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPeakFeePolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPeakFeePolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPeakFeePolicyResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type SetPeakFeePolicyResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PeakFeePolicy
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetPeakFeePolicyResponse) GetJSON200() *PeakFeePolicy {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetPeakFeePolicyResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetPeakFeePolicyResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetPeakFeePolicyResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetPeakFeePolicyResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r SetPeakFeePolicyResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r SetPeakFeePolicyResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetPeakFeePolicyResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetPeakFeePolicyResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetPeakFeePolicyResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -30480,6 +31686,19 @@ func (c *ClientWithResponses) GetFreeAskWithResponse(ctx context.Context, id Dat
 	return ParseGetFreeAskResponse(rsp)
 }
 
+// GetModelFindingsWithResponse Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/findings (the `GetModelFindings` operationId).
+func (c *ClientWithResponses) GetModelFindingsWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetModelFindingsResponse, error) {
+	rsp, err := c.GetModelFindings(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetModelFindingsResponse(rsp)
+}
+
 // GetFlowsWithResponse Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 //
 // Returns a wrapper object for the known response body format(s).
@@ -30491,6 +31710,58 @@ func (c *ClientWithResponses) GetFlowsWithResponse(ctx context.Context, id Datas
 		return nil, err
 	}
 	return ParseGetFlowsResponse(rsp)
+}
+
+// GetHypothesesWithResponse Read the ideas the analyst proposed for the newest version of a family, each with the one verdict code gave it
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/hypotheses (the `GetHypotheses` operationId).
+func (c *ClientWithResponses) GetHypothesesWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetHypothesesResponse, error) {
+	rsp, err := c.GetHypotheses(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHypothesesResponse(rsp)
+}
+
+// GetModelPageWithResponse Read one finder of a family, its judge, bar and result, the label share for anomaly finders, why it did not run, and its runs per version
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/models/{finder} (the `GetModelPage` operationId).
+func (c *ClientWithResponses) GetModelPageWithResponse(ctx context.Context, id DatasetId, finder Finder, reqEditors ...RequestEditorFn) (*GetModelPageResponse, error) {
+	rsp, err := c.GetModelPage(ctx, id, finder, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetModelPageResponse(rsp)
+}
+
+// StartModelRunWithBodyWithResponse Run the models for an older version of a family; the run passes the cost check like any other
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/models/{finder}/runs (the `StartModelRun` operationId).
+func (c *ClientWithResponses) StartModelRunWithBodyWithResponse(ctx context.Context, id DatasetId, finder Finder, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartModelRunResponse, error) {
+	rsp, err := c.StartModelRunWithBody(ctx, id, finder, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartModelRunResponse(rsp)
+}
+
+// StartModelRunWithResponse Run the models for an older version of a family; the run passes the cost check like any other
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/models/{finder}/runs (the `StartModelRun` operationId).
+func (c *ClientWithResponses) StartModelRunWithResponse(ctx context.Context, id DatasetId, finder Finder, body StartModelRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartModelRunResponse, error) {
+	rsp, err := c.StartModelRun(ctx, id, finder, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartModelRunResponse(rsp)
 }
 
 // SetRowNounWithBodyWithResponse Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
@@ -30569,6 +31840,45 @@ func (c *ClientWithResponses) GetPipelineWithResponse(ctx context.Context, id Da
 		return nil, err
 	}
 	return ParseGetPipelineResponse(rsp)
+}
+
+// GetPeakFeePolicyWithResponse Read the owner's peak fee policy of a family; a push names a fee only when this policy covers its zone and hour
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/policies/peak-fee (the `GetPeakFeePolicy` operationId).
+func (c *ClientWithResponses) GetPeakFeePolicyWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetPeakFeePolicyResponse, error) {
+	rsp, err := c.GetPeakFeePolicy(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPeakFeePolicyResponse(rsp)
+}
+
+// SetPeakFeePolicyWithBodyWithResponse Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /families/{id}/policies/peak-fee (the `SetPeakFeePolicy` operationId).
+func (c *ClientWithResponses) SetPeakFeePolicyWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetPeakFeePolicyResponse, error) {
+	rsp, err := c.SetPeakFeePolicyWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetPeakFeePolicyResponse(rsp)
+}
+
+// SetPeakFeePolicyWithResponse Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /families/{id}/policies/peak-fee (the `SetPeakFeePolicy` operationId).
+func (c *ClientWithResponses) SetPeakFeePolicyWithResponse(ctx context.Context, id DatasetId, body SetPeakFeePolicyJSONRequestBody, reqEditors ...RequestEditorFn) (*SetPeakFeePolicyResponse, error) {
+	rsp, err := c.SetPeakFeePolicy(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetPeakFeePolicyResponse(rsp)
 }
 
 // SetEmptyReadingWithBodyWithResponse Confirm or reject that an empty column means "none" rather than a gap
@@ -35163,6 +36473,60 @@ func ParseGetFreeAskResponse(rsp *http.Response) (*GetFreeAskResponse, error) {
 	return response, nil
 }
 
+// ParseGetModelFindingsResponse parses an HTTP response from a GetModelFindingsWithResponse call
+func ParseGetModelFindingsResponse(rsp *http.Response) (*GetModelFindingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetModelFindingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelFindings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetFlowsResponse parses an HTTP response from a GetFlowsWithResponse call
 func ParseGetFlowsResponse(rsp *http.Response) (*GetFlowsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -35204,6 +36568,182 @@ func ParseGetFlowsResponse(rsp *http.Response) (*GetFlowsResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetHypothesesResponse parses an HTTP response from a GetHypothesesWithResponse call
+func ParseGetHypothesesResponse(rsp *http.Response) (*GetHypothesesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHypothesesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Hypotheses
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetModelPageResponse parses an HTTP response from a GetModelPageWithResponse call
+func ParseGetModelPageResponse(rsp *http.Response) (*GetModelPageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetModelPageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelPage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartModelRunResponse parses an HTTP response from a StartModelRunWithResponse call
+func ParseStartModelRunResponse(rsp *http.Response) (*StartModelRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartModelRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest ModelRun
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
 
 	}
 
@@ -35415,6 +36955,114 @@ func ParseGetPipelineResponse(rsp *http.Response) (*GetPipelineResponse, error) 
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPeakFeePolicyResponse parses an HTTP response from a GetPeakFeePolicyWithResponse call
+func ParseGetPeakFeePolicyResponse(rsp *http.Response) (*GetPeakFeePolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPeakFeePolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PeakFeePolicy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseSetPeakFeePolicyResponse parses an HTTP response from a SetPeakFeePolicyWithResponse call
+func ParseSetPeakFeePolicyResponse(rsp *http.Response) (*SetPeakFeePolicyResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetPeakFeePolicyResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PeakFeePolicy
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
 
 	}
 

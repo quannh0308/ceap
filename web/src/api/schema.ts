@@ -759,6 +759,104 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/findings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why */
+        get: operations["getModelFindings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/hypotheses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the ideas the analyst proposed for the newest version of a family, each with the one verdict code gave it */
+        get: operations["getHypotheses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/models/{finder}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                finder: components["parameters"]["Finder"];
+            };
+            cookie?: never;
+        };
+        /** Read one finder of a family, its judge, bar and result, the label share for anomaly finders, why it did not run, and its runs per version */
+        get: operations["getModelPage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/models/{finder}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                finder: components["parameters"]["Finder"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Run the models for an older version of a family; the run passes the cost check like any other */
+        post: operations["startModelRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/policies/peak-fee": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the owner's peak fee policy of a family; a push names a fee only when this policy covers its zone and hour */
+        get: operations["getPeakFeePolicy"];
+        /** Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee */
+        put: operations["setPeakFeePolicy"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pins/{id}": {
         parameters: {
             query?: never;
@@ -5953,6 +6051,124 @@ export interface components {
             /** @description The family page that holds the detail */
             link?: string;
             counts: components["schemas"]["PinnedCount"][];
+            runs?: components["schemas"]["StepRuns"];
+        };
+        /** @description Who starts a step and when it runs, in full words */
+        StepRuns: {
+            /** @enum {string} */
+            starts: "after_cube" | "schedule" | "person" | "inside_load" | "not_run";
+            /** @description The flow kind the step belongs to, such as new_data or understand_with_models */
+            flow?: string;
+            /** @example After each load */
+            trigger?: string;
+            /** Format: date-time */
+            last?: string;
+            /** @example After the next load */
+            next?: string;
+            /** @example Runs on its own after each load. Last run 18 Dec 22:20. Next: after the next load. */
+            words: string;
+        };
+        FinderJudge: {
+            /** @example wape_vs_last_week */
+            name: string;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            bar: number;
+            passed: boolean;
+        };
+        ModelFinding: {
+            finder: components["schemas"]["FinderName"];
+            /** @description One sentence with names */
+            text: string;
+            /** @example Forecast, backtest */
+            chip: string;
+            /** @description The evidence or model page */
+            link: string;
+            version?: number;
+            judge?: components["schemas"]["FinderJudge"];
+        };
+        FinderSkip: {
+            finder: components["schemas"]["FinderName"];
+            /** @example No forecast: this data has no time column. */
+            reason: string;
+        };
+        ModelFindings: {
+            id: string;
+            version?: number;
+            items: components["schemas"]["ModelFinding"][];
+            skipped: components["schemas"]["FinderSkip"][];
+        };
+        /** @enum {string} */
+        FinderName: "forecast" | "segments" | "anomalies" | "changes" | "ideas";
+        Hypothesis: {
+            id: string;
+            /** @description The analyst's claim */
+            claim: string;
+            /** @enum {string} */
+            kind: "compare" | "trend" | "share" | "contribution" | "forecast" | "group" | "flag" | "curated";
+            /** @enum {string} */
+            verdict: "held" | "did_not_hold" | "cannot_check" | "repeat";
+            /** @description The finding sentence CEAP wrote from the check's numbers */
+            text?: string;
+            /** Format: double */
+            effect?: number;
+            /** Format: double */
+            minEffect?: number;
+            /** @description Why the idea could not be checked or was a repeat */
+            reason?: string;
+        };
+        Hypotheses: {
+            id: string;
+            version?: number;
+            /** @description Ideas that held and repeat no number the page already shows */
+            novelHeld: number;
+            items: components["schemas"]["Hypothesis"][];
+        };
+        ModelRun: {
+            finder: components["schemas"]["FinderName"];
+            version: number;
+            runId?: string;
+            /** @enum {string} */
+            state: "starting" | "running" | "succeeded" | "failed" | "skipped";
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            /** Format: double */
+            costUsd?: number;
+            judge?: components["schemas"]["FinderJudge"];
+            reason?: string;
+        };
+        ModelRunRequest: {
+            version: number;
+        };
+        ModelPage: {
+            id: string;
+            finder: components["schemas"]["FinderName"];
+            /** @example Forecast */
+            title: string;
+            judge?: components["schemas"]["FinderJudge"];
+            /** @description The label share among flagged entities against the overall share, for anomaly finders where a label exists */
+            labelShare?: {
+                /** Format: double */
+                flagged: number;
+                /** Format: double */
+                overall: number;
+            };
+            skip?: string;
+            runs: components["schemas"]["ModelRun"][];
+        };
+        PeakFeePolicy: {
+            zones: string[];
+            hours: number[];
+            /** Format: double */
+            amount: number;
+            currency: string;
+            /** Format: date */
+            from?: string;
+            /** Format: date */
+            to?: string;
         };
         PinnedCount: {
             label: string;
@@ -6770,6 +6986,15 @@ export interface components {
         };
     };
     responses: {
+        /** @description The route is in the contract and its handler is not built yet */
+        NotImplemented: {
+            headers: {
+                [name: string]: unknown;
+            };
+            content: {
+                "application/json": components["schemas"]["Error"];
+            };
+        };
         /** @description The spec is valid YAML but names a resource it may not use, such as job_not_allowed */
         Unprocessable: {
             headers: {
@@ -6877,6 +7102,7 @@ export interface components {
         ImportVersion: number;
         UploadVersion: number;
         DatasetId: string;
+        Finder: components["schemas"]["FinderName"];
     };
     requestBodies: never;
     headers: never;
@@ -8150,6 +8376,174 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    getModelFindings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The judged findings and the skipped finders */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelFindings"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getHypotheses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Every stored idea with its verdict and the count of novel ideas that held */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Hypotheses"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getModelPage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                finder: components["parameters"]["Finder"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The finder's page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelPage"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    startModelRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                finder: components["parameters"]["Finder"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ModelRunRequest"];
+            };
+        };
+        responses: {
+            /** @description The run started */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelRun"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getPeakFeePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeakFeePolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    setPeakFeePolicy: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeakFeePolicy"];
+            };
+        };
+        responses: {
+            /** @description The stored policy */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeakFeePolicy"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
         };
     };
     getPin: {

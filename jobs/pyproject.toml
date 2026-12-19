@@ -24,8 +24,10 @@ dev = [
     "pytest>=8.3",
     "pytest-cov>=6.0",
     "ruff>=0.8",
+    "ruptures==1.1.9",
     "scikit-learn==1.5.2",
     "scipy>=1.11,<1.14",
+    "statsmodels==0.14.4",
     "types-openpyxl>=3.1.5.20261204",
     "types-pyyaml>=6.0.12.20261206",
 ]
@@ -66,5 +68,5 @@ testpaths = ["tests"]
 addopts = "--cov=ceap_jobs --cov-report=term --cov-fail-under=80"
 
 [[tool.mypy.overrides]]
-module = ["drain3.*", "jsonpickle.*"]
+module = ["drain3.*", "jsonpickle.*", "pyarrow.*", "ruptures.*", "statsmodels.*"]
 ignore_missing_imports = true

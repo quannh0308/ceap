@@ -700,6 +700,33 @@ func (e FamilyRemineState) Valid() bool {
 	}
 }
 
+// Defines values for FinderName.
+const (
+	FinderNameAnomalies FinderName = "anomalies"
+	FinderNameChanges   FinderName = "changes"
+	FinderNameForecast  FinderName = "forecast"
+	FinderNameIdeas     FinderName = "ideas"
+	FinderNameSegments  FinderName = "segments"
+)
+
+// Valid indicates whether the value is a known member of the FinderName enum.
+func (e FinderName) Valid() bool {
+	switch e {
+	case FinderNameAnomalies:
+		return true
+	case FinderNameChanges:
+		return true
+	case FinderNameForecast:
+		return true
+	case FinderNameIdeas:
+		return true
+	case FinderNameSegments:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingKind.
 const (
 	FindingKindAnomaly     FindingKind = "anomaly"
@@ -982,6 +1009,66 @@ func (e HealthStatus) Valid() bool {
 	}
 }
 
+// Defines values for HypothesisKind.
+const (
+	HypothesisKindCompare      HypothesisKind = "compare"
+	HypothesisKindContribution HypothesisKind = "contribution"
+	HypothesisKindCurated      HypothesisKind = "curated"
+	HypothesisKindFlag         HypothesisKind = "flag"
+	HypothesisKindForecast     HypothesisKind = "forecast"
+	HypothesisKindGroup        HypothesisKind = "group"
+	HypothesisKindShare        HypothesisKind = "share"
+	HypothesisKindTrend        HypothesisKind = "trend"
+)
+
+// Valid indicates whether the value is a known member of the HypothesisKind enum.
+func (e HypothesisKind) Valid() bool {
+	switch e {
+	case HypothesisKindCompare:
+		return true
+	case HypothesisKindContribution:
+		return true
+	case HypothesisKindCurated:
+		return true
+	case HypothesisKindFlag:
+		return true
+	case HypothesisKindForecast:
+		return true
+	case HypothesisKindGroup:
+		return true
+	case HypothesisKindShare:
+		return true
+	case HypothesisKindTrend:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for HypothesisVerdict.
+const (
+	CannotCheck HypothesisVerdict = "cannot_check"
+	DidNotHold  HypothesisVerdict = "did_not_hold"
+	Held        HypothesisVerdict = "held"
+	Repeat      HypothesisVerdict = "repeat"
+)
+
+// Valid indicates whether the value is a known member of the HypothesisVerdict enum.
+func (e HypothesisVerdict) Valid() bool {
+	switch e {
+	case CannotCheck:
+		return true
+	case DidNotHold:
+		return true
+	case Held:
+		return true
+	case Repeat:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for InboxAnswerStatus.
 const (
 	InboxAnswerStatusAccepted InboxAnswerStatus = "accepted"
@@ -1015,6 +1102,33 @@ func (e LiveCheckDecision) Valid() bool {
 	case LiveCheckDecisionRetired:
 		return true
 	case LiveCheckDecisionRunning:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelRunState.
+const (
+	ModelRunStateFailed    ModelRunState = "failed"
+	ModelRunStateRunning   ModelRunState = "running"
+	ModelRunStateSkipped   ModelRunState = "skipped"
+	ModelRunStateStarting  ModelRunState = "starting"
+	ModelRunStateSucceeded ModelRunState = "succeeded"
+)
+
+// Valid indicates whether the value is a known member of the ModelRunState enum.
+func (e ModelRunState) Valid() bool {
+	switch e {
+	case ModelRunStateFailed:
+		return true
+	case ModelRunStateRunning:
+		return true
+	case ModelRunStateSkipped:
+		return true
+	case ModelRunStateStarting:
+		return true
+	case ModelRunStateSucceeded:
 		return true
 	default:
 		return false
@@ -1588,6 +1702,33 @@ func (e SourceRegistrationTarget) Valid() bool {
 	case SourceRegistrationTargetIngest:
 		return true
 	case SourceRegistrationTargetLogs:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for StepRunsStarts.
+const (
+	StepRunsStartsAfterCube  StepRunsStarts = "after_cube"
+	StepRunsStartsInsideLoad StepRunsStarts = "inside_load"
+	StepRunsStartsNotRun     StepRunsStarts = "not_run"
+	StepRunsStartsPerson     StepRunsStarts = "person"
+	StepRunsStartsSchedule   StepRunsStarts = "schedule"
+)
+
+// Valid indicates whether the value is a known member of the StepRunsStarts enum.
+func (e StepRunsStarts) Valid() bool {
+	switch e {
+	case StepRunsStartsAfterCube:
+		return true
+	case StepRunsStartsInsideLoad:
+		return true
+	case StepRunsStartsNotRun:
+		return true
+	case StepRunsStartsPerson:
+		return true
+	case StepRunsStartsSchedule:
 		return true
 	default:
 		return false
@@ -3502,6 +3643,27 @@ type FieldStart struct {
 	Value *string `json:"value,omitempty"`
 }
 
+// FinderJudge defines model for FinderJudge.
+type FinderJudge struct {
+	Bar float64 `json:"bar"`
+
+	// Name Example: wape_vs_last_week
+	Name   string  `json:"name"`
+	Passed bool    `json:"passed"`
+	Value  float64 `json:"value"`
+}
+
+// FinderName defines model for FinderName.
+type FinderName string
+
+// FinderSkip defines model for FinderSkip.
+type FinderSkip struct {
+	Finder FinderName `json:"finder"`
+
+	// Reason Example: No forecast: this data has no time column.
+	Reason string `json:"reason"`
+}
+
 // Finding defines model for Finding.
 type Finding struct {
 	// CheckId Example: not_empty:description
@@ -4147,6 +4309,39 @@ type HoldConfigRequest struct {
 	Url string `json:"url"`
 }
 
+// Hypotheses defines model for Hypotheses.
+type Hypotheses struct {
+	Id    string       `json:"id"`
+	Items []Hypothesis `json:"items"`
+
+	// NovelHeld Ideas that held and repeat no number the page already shows
+	NovelHeld int  `json:"novelHeld"`
+	Version   *int `json:"version,omitempty"`
+}
+
+// Hypothesis defines model for Hypothesis.
+type Hypothesis struct {
+	// Claim The analyst's claim
+	Claim     string         `json:"claim"`
+	Effect    *float64       `json:"effect,omitempty"`
+	Id        string         `json:"id"`
+	Kind      HypothesisKind `json:"kind"`
+	MinEffect *float64       `json:"minEffect,omitempty"`
+
+	// Reason Why the idea could not be checked or was a repeat
+	Reason *string `json:"reason,omitempty"`
+
+	// Text The finding sentence CEAP wrote from the check's numbers
+	Text    *string           `json:"text,omitempty"`
+	Verdict HypothesisVerdict `json:"verdict"`
+}
+
+// HypothesisKind defines model for Hypothesis.Kind.
+type HypothesisKind string
+
+// HypothesisVerdict defines model for Hypothesis.Verdict.
+type HypothesisVerdict string
+
 // Import defines model for Import.
 type Import struct {
 	Copied     *int64          `json:"copied,omitempty"`
@@ -4689,6 +4884,29 @@ type ModelDrive struct {
 	Title   string  `json:"title"`
 }
 
+// ModelFinding defines model for ModelFinding.
+type ModelFinding struct {
+	// Chip Example: Forecast, backtest
+	Chip   string       `json:"chip"`
+	Finder FinderName   `json:"finder"`
+	Judge  *FinderJudge `json:"judge,omitempty"`
+
+	// Link The evidence or model page
+	Link string `json:"link"`
+
+	// Text One sentence with names
+	Text    string `json:"text"`
+	Version *int   `json:"version,omitempty"`
+}
+
+// ModelFindings defines model for ModelFindings.
+type ModelFindings struct {
+	Id      string         `json:"id"`
+	Items   []ModelFinding `json:"items"`
+	Skipped []FinderSkip   `json:"skipped"`
+	Version *int           `json:"version,omitempty"`
+}
+
 // ModelGaps defines model for ModelGaps.
 type ModelGaps struct {
 	// Champion The champion version now
@@ -4829,6 +5047,24 @@ type ModelMetrics struct {
 	ValueAtBudget float64  `json:"valueAtBudget"`
 }
 
+// ModelPage defines model for ModelPage.
+type ModelPage struct {
+	Finder FinderName   `json:"finder"`
+	Id     string       `json:"id"`
+	Judge  *FinderJudge `json:"judge,omitempty"`
+
+	// LabelShare The label share among flagged entities against the overall share, for anomaly finders where a label exists
+	LabelShare *struct {
+		Flagged float64 `json:"flagged"`
+		Overall float64 `json:"overall"`
+	} `json:"labelShare,omitempty"`
+	Runs []ModelRun `json:"runs"`
+	Skip *string    `json:"skip,omitempty"`
+
+	// Title Example: Forecast
+	Title string `json:"title"`
+}
+
 // ModelRemedy defines model for ModelRemedy.
 type ModelRemedy struct {
 	CanRollBack bool          `json:"canRollBack"`
@@ -4884,6 +5120,27 @@ type ModelRow struct {
 	// Verdict Example: The rule decides: the model is 2.8% better, under the 10% bar.
 	Verdict string `json:"verdict"`
 	Version *int   `json:"version,omitempty"`
+}
+
+// ModelRun defines model for ModelRun.
+type ModelRun struct {
+	CostUsd   *float64      `json:"costUsd,omitempty"`
+	EndedAt   *time.Time    `json:"endedAt,omitempty"`
+	Finder    FinderName    `json:"finder"`
+	Judge     *FinderJudge  `json:"judge,omitempty"`
+	Reason    *string       `json:"reason,omitempty"`
+	RunId     *string       `json:"runId,omitempty"`
+	StartedAt *time.Time    `json:"startedAt,omitempty"`
+	State     ModelRunState `json:"state"`
+	Version   int           `json:"version"`
+}
+
+// ModelRunState defines model for ModelRun.State.
+type ModelRunState string
+
+// ModelRunRequest defines model for ModelRunRequest.
+type ModelRunRequest struct {
+	Version int `json:"version"`
 }
 
 // ModelTrust Label checks, calibration and uncertainty of one model version
@@ -5260,6 +5517,16 @@ type Payment struct {
 
 // PaymentType defines model for Payment.Type.
 type PaymentType string
+
+// PeakFeePolicy defines model for PeakFeePolicy.
+type PeakFeePolicy struct {
+	Amount   float64             `json:"amount"`
+	Currency string              `json:"currency"`
+	From     *openapi_types.Date `json:"from,omitempty"`
+	Hours    []int               `json:"hours"`
+	To       *openapi_types.Date `json:"to,omitempty"`
+	Zones    []string            `json:"zones"`
+}
 
 // Person defines model for Person.
 type Person struct {
@@ -6496,6 +6763,9 @@ type StepCard struct {
 	Next   *string `json:"next,omitempty"`
 	Number int     `json:"number"`
 
+	// Runs Who starts a step and when it runs, in full words
+	Runs *StepRuns `json:"runs,omitempty"`
+
 	// State routed when an app learns the step's outcome or CEAP refused it, so the step is not CEAP's to run
 	State string `json:"state"`
 
@@ -6512,6 +6782,26 @@ type StepCost struct {
 	EstimateUsd float64 `json:"estimateUsd"`
 	Step        string  `json:"step"`
 }
+
+// StepRuns Who starts a step and when it runs, in full words
+type StepRuns struct {
+	// Flow The flow kind the step belongs to, such as new_data or understand_with_models
+	Flow *string    `json:"flow,omitempty"`
+	Last *time.Time `json:"last,omitempty"`
+
+	// Next Example: After the next load
+	Next   *string        `json:"next,omitempty"`
+	Starts StepRunsStarts `json:"starts"`
+
+	// Trigger Example: After each load
+	Trigger *string `json:"trigger,omitempty"`
+
+	// Words Example: Runs on its own after each load. Last run 18 Dec 22:20. Next: after the next load.
+	Words string `json:"words"`
+}
+
+// StepRunsStarts defines model for StepRuns.Starts.
+type StepRunsStarts string
 
 // StepTime defines model for StepTime.
 type StepTime struct {
@@ -6910,6 +7200,9 @@ type DatasetId = string
 // DocId defines model for DocId.
 type DocId = string
 
+// Finder defines model for Finder.
+type Finder = FinderName
+
 // GroupBy defines model for GroupBy.
 type GroupBy string
 
@@ -6957,6 +7250,9 @@ type Gone = Error
 
 // NotFound defines model for NotFound.
 type NotFound = Error
+
+// NotImplemented defines model for NotImplemented.
+type NotImplemented = Error
 
 // ServiceUnavailable defines model for ServiceUnavailable.
 type ServiceUnavailable = Error
@@ -7209,11 +7505,17 @@ type RemineFamiliesJSONRequestBody RemineFamiliesJSONBody
 // AskCeapJSONRequestBody defines body for AskCeap for application/json ContentType.
 type AskCeapJSONRequestBody = FreeAskRequest
 
+// StartModelRunJSONRequestBody defines body for StartModelRun for application/json ContentType.
+type StartModelRunJSONRequestBody = ModelRunRequest
+
 // SetRowNounJSONRequestBody defines body for SetRowNoun for application/json ContentType.
 type SetRowNounJSONRequestBody SetRowNounJSONBody
 
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
+
+// SetPeakFeePolicyJSONRequestBody defines body for SetPeakFeePolicy for application/json ContentType.
+type SetPeakFeePolicyJSONRequestBody = PeakFeePolicy
 
 // SetEmptyReadingJSONRequestBody defines body for SetEmptyReading for application/json ContentType.
 type SetEmptyReadingJSONRequestBody = ReadingChoice
@@ -7493,9 +7795,21 @@ type ServerInterface interface {
 	// GetFreeAsk Read a running or finished free ask; a finished query is turned into its answer on this read
 	// (GET /families/{id}/asks/{askId})
 	GetFreeAsk(w http.ResponseWriter, r *http.Request, id DatasetId, askId string)
+	// GetModelFindings Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
+	// (GET /families/{id}/findings)
+	GetModelFindings(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 	// (GET /families/{id}/flows)
 	GetFlows(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetHypotheses Read the ideas the analyst proposed for the newest version of a family, each with the one verdict code gave it
+	// (GET /families/{id}/hypotheses)
+	GetHypotheses(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetModelPage Read one finder of a family, its judge, bar and result, the label share for anomaly finders, why it did not run, and its runs per version
+	// (GET /families/{id}/models/{finder})
+	GetModelPage(w http.ResponseWriter, r *http.Request, id DatasetId, finder Finder)
+	// StartModelRun Run the models for an older version of a family; the run passes the cost check like any other
+	// (POST /families/{id}/models/{finder}/runs)
+	StartModelRun(w http.ResponseWriter, r *http.Request, id DatasetId, finder Finder)
 	// SetRowNoun Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	// (PUT /families/{id}/nouns)
 	SetRowNoun(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -7508,6 +7822,12 @@ type ServerInterface interface {
 	// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
 	// (GET /families/{id}/pipeline)
 	GetPipeline(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetPeakFeePolicy Read the owner's peak fee policy of a family; a push names a fee only when this policy covers its zone and hour
+	// (GET /families/{id}/policies/peak-fee)
+	GetPeakFeePolicy(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// SetPeakFeePolicy Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+	// (PUT /families/{id}/policies/peak-fee)
+	SetPeakFeePolicy(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// SetEmptyReading Confirm or reject that an empty column means "none" rather than a gap
 	// (PUT /families/{id}/readings)
 	SetEmptyReading(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -9605,6 +9925,32 @@ func (siw *ServerInterfaceWrapper) GetFreeAsk(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetModelFindings operation middleware
+func (siw *ServerInterfaceWrapper) GetModelFindings(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetModelFindings(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetFlows operation middleware
 func (siw *ServerInterfaceWrapper) GetFlows(w http.ResponseWriter, r *http.Request) {
 
@@ -9622,6 +9968,102 @@ func (siw *ServerInterfaceWrapper) GetFlows(w http.ResponseWriter, r *http.Reque
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetFlows(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetHypotheses operation middleware
+func (siw *ServerInterfaceWrapper) GetHypotheses(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHypotheses(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetModelPage operation middleware
+func (siw *ServerInterfaceWrapper) GetModelPage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "finder" -------------
+	var finder Finder
+
+	err = runtime.BindStyledParameterWithOptions("simple", "finder", r.PathValue("finder"), &finder, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "finder", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetModelPage(w, r, id, finder)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartModelRun operation middleware
+func (siw *ServerInterfaceWrapper) StartModelRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "finder" -------------
+	var finder Finder
+
+	err = runtime.BindStyledParameterWithOptions("simple", "finder", r.PathValue("finder"), &finder, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "finder", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartModelRun(w, r, id, finder)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -9726,6 +10168,58 @@ func (siw *ServerInterfaceWrapper) GetPipeline(w http.ResponseWriter, r *http.Re
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetPipeline(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPeakFeePolicy operation middleware
+func (siw *ServerInterfaceWrapper) GetPeakFeePolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPeakFeePolicy(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// SetPeakFeePolicy operation middleware
+func (siw *ServerInterfaceWrapper) SetPeakFeePolicy(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetPeakFeePolicy(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12153,6 +12647,12 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/asks", wrapper.AskCeap)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/asks/{askId}", wrapper.GetFreeAsk)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/pipeline", wrapper.GetPipeline)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/findings", wrapper.GetModelFindings)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/hypotheses", wrapper.GetHypotheses)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/models/{finder}", wrapper.GetModelPage)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/models/{finder}/runs", wrapper.StartModelRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/policies/peak-fee", wrapper.GetPeakFeePolicy)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/policies/peak-fee", wrapper.SetPeakFeePolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pins/{id}/rerun", wrapper.RerunPin)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineage", wrapper.GetLineage)
@@ -12270,6 +12770,8 @@ type ForbiddenJSONResponse Error
 type GoneJSONResponse Error
 
 type NotFoundJSONResponse Error
+
+type NotImplementedJSONResponse Error
 
 type ServiceUnavailableJSONResponse Error
 
@@ -16776,6 +17278,84 @@ func (response GetFreeAsk502JSONResponse) VisitGetFreeAskResponse(w http.Respons
 	return err
 }
 
+type GetModelFindingsRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetModelFindingsResponseObject interface {
+	VisitGetModelFindingsResponse(w http.ResponseWriter) error
+}
+
+type GetModelFindings200JSONResponse ModelFindings
+
+func (response GetModelFindings200JSONResponse) VisitGetModelFindingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelFindings400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetModelFindings400JSONResponse) VisitGetModelFindingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelFindings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetModelFindings401JSONResponse) VisitGetModelFindingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelFindings404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetModelFindings404JSONResponse) VisitGetModelFindingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelFindings501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetModelFindings501JSONResponse) VisitGetModelFindingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetFlowsRequestObject struct {
 	Id DatasetId `json:"id"`
 }
@@ -16836,6 +17416,271 @@ func (response GetFlows404JSONResponse) VisitGetFlowsResponse(w http.ResponseWri
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHypothesesRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetHypothesesResponseObject interface {
+	VisitGetHypothesesResponse(w http.ResponseWriter) error
+}
+
+type GetHypotheses200JSONResponse Hypotheses
+
+func (response GetHypotheses200JSONResponse) VisitGetHypothesesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHypotheses400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetHypotheses400JSONResponse) VisitGetHypothesesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHypotheses401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetHypotheses401JSONResponse) VisitGetHypothesesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHypotheses404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetHypotheses404JSONResponse) VisitGetHypothesesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHypotheses501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetHypotheses501JSONResponse) VisitGetHypothesesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelPageRequestObject struct {
+	Id     DatasetId `json:"id"`
+	Finder Finder    `json:"finder"`
+}
+
+type GetModelPageResponseObject interface {
+	VisitGetModelPageResponse(w http.ResponseWriter) error
+}
+
+type GetModelPage200JSONResponse ModelPage
+
+func (response GetModelPage200JSONResponse) VisitGetModelPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelPage400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetModelPage400JSONResponse) VisitGetModelPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelPage401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetModelPage401JSONResponse) VisitGetModelPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelPage404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetModelPage404JSONResponse) VisitGetModelPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetModelPage501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetModelPage501JSONResponse) VisitGetModelPageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartModelRunRequestObject struct {
+	Id     DatasetId `json:"id"`
+	Finder Finder    `json:"finder"`
+	Body   *StartModelRunJSONRequestBody
+}
+
+type StartModelRunResponseObject interface {
+	VisitStartModelRunResponse(w http.ResponseWriter) error
+}
+
+type StartModelRun202JSONResponse ModelRun
+
+func (response StartModelRun202JSONResponse) VisitStartModelRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartModelRun400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartModelRun400JSONResponse) VisitStartModelRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartModelRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartModelRun401JSONResponse) VisitStartModelRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartModelRun403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response StartModelRun403JSONResponse) VisitStartModelRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartModelRun404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartModelRun404JSONResponse) VisitStartModelRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartModelRun409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartModelRun409JSONResponse) VisitStartModelRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartModelRun501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response StartModelRun501JSONResponse) VisitStartModelRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -17138,6 +17983,163 @@ func (response GetPipeline502JSONResponse) VisitGetPipelineResponse(w http.Respo
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPeakFeePolicyRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetPeakFeePolicyResponseObject interface {
+	VisitGetPeakFeePolicyResponse(w http.ResponseWriter) error
+}
+
+type GetPeakFeePolicy200JSONResponse PeakFeePolicy
+
+func (response GetPeakFeePolicy200JSONResponse) VisitGetPeakFeePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPeakFeePolicy401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetPeakFeePolicy401JSONResponse) VisitGetPeakFeePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPeakFeePolicy404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPeakFeePolicy404JSONResponse) VisitGetPeakFeePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPeakFeePolicy501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetPeakFeePolicy501JSONResponse) VisitGetPeakFeePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPeakFeePolicyRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *SetPeakFeePolicyJSONRequestBody
+}
+
+type SetPeakFeePolicyResponseObject interface {
+	VisitSetPeakFeePolicyResponse(w http.ResponseWriter) error
+}
+
+type SetPeakFeePolicy200JSONResponse PeakFeePolicy
+
+func (response SetPeakFeePolicy200JSONResponse) VisitSetPeakFeePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPeakFeePolicy400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetPeakFeePolicy400JSONResponse) VisitSetPeakFeePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPeakFeePolicy401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetPeakFeePolicy401JSONResponse) VisitSetPeakFeePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPeakFeePolicy403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SetPeakFeePolicy403JSONResponse) VisitSetPeakFeePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPeakFeePolicy404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SetPeakFeePolicy404JSONResponse) VisitSetPeakFeePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetPeakFeePolicy501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response SetPeakFeePolicy501JSONResponse) VisitSetPeakFeePolicyResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -22873,9 +23875,21 @@ type StrictServerInterface interface {
 	// GetFreeAsk Read a running or finished free ask; a finished query is turned into its answer on this read
 	// (GET /families/{id}/asks/{askId})
 	GetFreeAsk(ctx context.Context, request GetFreeAskRequestObject) (GetFreeAskResponseObject, error)
+	// GetModelFindings Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
+	// (GET /families/{id}/findings)
+	GetModelFindings(ctx context.Context, request GetModelFindingsRequestObject) (GetModelFindingsResponseObject, error)
 	// GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 	// (GET /families/{id}/flows)
 	GetFlows(ctx context.Context, request GetFlowsRequestObject) (GetFlowsResponseObject, error)
+	// GetHypotheses Read the ideas the analyst proposed for the newest version of a family, each with the one verdict code gave it
+	// (GET /families/{id}/hypotheses)
+	GetHypotheses(ctx context.Context, request GetHypothesesRequestObject) (GetHypothesesResponseObject, error)
+	// GetModelPage Read one finder of a family, its judge, bar and result, the label share for anomaly finders, why it did not run, and its runs per version
+	// (GET /families/{id}/models/{finder})
+	GetModelPage(ctx context.Context, request GetModelPageRequestObject) (GetModelPageResponseObject, error)
+	// StartModelRun Run the models for an older version of a family; the run passes the cost check like any other
+	// (POST /families/{id}/models/{finder}/runs)
+	StartModelRun(ctx context.Context, request StartModelRunRequestObject) (StartModelRunResponseObject, error)
 	// SetRowNoun Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	// (PUT /families/{id}/nouns)
 	SetRowNoun(ctx context.Context, request SetRowNounRequestObject) (SetRowNounResponseObject, error)
@@ -22888,6 +23902,12 @@ type StrictServerInterface interface {
 	// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
 	// (GET /families/{id}/pipeline)
 	GetPipeline(ctx context.Context, request GetPipelineRequestObject) (GetPipelineResponseObject, error)
+	// GetPeakFeePolicy Read the owner's peak fee policy of a family; a push names a fee only when this policy covers its zone and hour
+	// (GET /families/{id}/policies/peak-fee)
+	GetPeakFeePolicy(ctx context.Context, request GetPeakFeePolicyRequestObject) (GetPeakFeePolicyResponseObject, error)
+	// SetPeakFeePolicy Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+	// (PUT /families/{id}/policies/peak-fee)
+	SetPeakFeePolicy(ctx context.Context, request SetPeakFeePolicyRequestObject) (SetPeakFeePolicyResponseObject, error)
 	// SetEmptyReading Confirm or reject that an empty column means "none" rather than a gap
 	// (PUT /families/{id}/readings)
 	SetEmptyReading(ctx context.Context, request SetEmptyReadingRequestObject) (SetEmptyReadingResponseObject, error)
@@ -24991,6 +26011,32 @@ func (sh *strictHandler) GetFreeAsk(w http.ResponseWriter, r *http.Request, id D
 	}
 }
 
+// GetModelFindings operation middleware
+func (sh *strictHandler) GetModelFindings(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetModelFindingsRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetModelFindings(ctx, request.(GetModelFindingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetModelFindings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetModelFindingsResponseObject); ok {
+		if err := validResponse.VisitGetModelFindingsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetFlows operation middleware
 func (sh *strictHandler) GetFlows(w http.ResponseWriter, r *http.Request, id DatasetId) {
 	var request GetFlowsRequestObject
@@ -25010,6 +26056,93 @@ func (sh *strictHandler) GetFlows(w http.ResponseWriter, r *http.Request, id Dat
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetFlowsResponseObject); ok {
 		if err := validResponse.VisitGetFlowsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHypotheses operation middleware
+func (sh *strictHandler) GetHypotheses(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetHypothesesRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHypotheses(ctx, request.(GetHypothesesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHypotheses")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHypothesesResponseObject); ok {
+		if err := validResponse.VisitGetHypothesesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetModelPage operation middleware
+func (sh *strictHandler) GetModelPage(w http.ResponseWriter, r *http.Request, id DatasetId, finder Finder) {
+	var request GetModelPageRequestObject
+
+	request.Id = id
+	request.Finder = finder
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetModelPage(ctx, request.(GetModelPageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetModelPage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetModelPageResponseObject); ok {
+		if err := validResponse.VisitGetModelPageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartModelRun operation middleware
+func (sh *strictHandler) StartModelRun(w http.ResponseWriter, r *http.Request, id DatasetId, finder Finder) {
+	var request StartModelRunRequestObject
+
+	request.Id = id
+	request.Finder = finder
+
+	var body StartModelRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartModelRun(ctx, request.(StartModelRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartModelRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartModelRunResponseObject); ok {
+		if err := validResponse.VisitStartModelRunResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -25128,6 +26261,65 @@ func (sh *strictHandler) GetPipeline(w http.ResponseWriter, r *http.Request, id 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetPipelineResponseObject); ok {
 		if err := validResponse.VisitGetPipelineResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPeakFeePolicy operation middleware
+func (sh *strictHandler) GetPeakFeePolicy(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetPeakFeePolicyRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPeakFeePolicy(ctx, request.(GetPeakFeePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPeakFeePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPeakFeePolicyResponseObject); ok {
+		if err := validResponse.VisitGetPeakFeePolicyResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// SetPeakFeePolicy operation middleware
+func (sh *strictHandler) SetPeakFeePolicy(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request SetPeakFeePolicyRequestObject
+
+	request.Id = id
+
+	var body SetPeakFeePolicyJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetPeakFeePolicy(ctx, request.(SetPeakFeePolicyRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetPeakFeePolicy")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetPeakFeePolicyResponseObject); ok {
+		if err := validResponse.VisitSetPeakFeePolicyResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

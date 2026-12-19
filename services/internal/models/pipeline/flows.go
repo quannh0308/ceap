@@ -26,6 +26,7 @@ const (
 	FlowImport        = "import"
 	FlowDataRequest   = "data_request"
 	FlowInstallApp    = "install_app"
+	FlowUnderstand    = "understand_with_models"
 
 	MachineRun          = "run"
 	MachineIngest       = "ingest"
@@ -36,11 +37,24 @@ const (
 	MachineLogRun       = "logrun"
 	MachineImport       = "import"
 	MachineTrain        = "train"
+	MachineUnderstand   = "understand-with-models"
 
 	PersonApprove = "approve"
 	PersonAccept  = "accept"
 	PersonAnswer  = "answer"
+
+	CardCube     = "cube"
+	CardFinder   = "finder"
+	CardOutcome  = "outcome"
+	CardOutside  = "outside"
+	CardProposal = "proposal"
 )
+
+var CardFlows = map[string]string{
+	CardCube: FlowNewData, CardFinder: FlowUnderstand, CardOutcome: FlowTrainScore, CardOutside: FlowImport,
+}
+
+var UnderstandStates = []string{"PickFinders", "GateFinders", "BuildProfiles", "RunFinders", "Analyst", "CheckHypotheses", "ProposeActions", "Refresh"}
 
 // Bind names the AWS resource behind a plain step: a machine and its states, a Glue job, a rule, a schedule, the
 // run record's status or the API Lambda. Names are the part after "ceap-<stage>-".
@@ -175,6 +189,13 @@ var Templates = []Template{
 			{Name: "Ask the data owner", Binds: []Bind{lambdaAPI()}},
 			{Name: "Wait for the answer", Binds: []Bind{lambdaAPI()}, Person: PersonAnswer},
 			{Name: "Load the new version", Binds: []Bind{sfn(MachineIngest, "RunIngest")}},
+		}},
+	{Kind: FlowUnderstand, Title: "Understand with models", Triggers: []TriggerTemplate{{Words: "After each cube"}, {Words: "Every day 04:00 UTC, for versions not run yet"}},
+		Steps: []StepTemplate{
+			{Name: "Build the profiles", Binds: []Bind{job("profiles")}},
+			{Name: "Run the models", Binds: []Bind{job("find-forecast"), job("find-segments"), job("find-anomalies"), job("find-changes")}},
+			{Name: "Test the analyst's ideas", Binds: []Bind{job("hypotheses")}},
+			{Name: "Propose actions", Binds: []Bind{lambdaAPI()}, Person: PersonAccept},
 		}},
 	{Kind: FlowInstallApp, Title: "Install an app", Triggers: []TriggerTemplate{{Words: "Once, when you install it"}},
 		Steps: []StepTemplate{{Name: "Install the app", Binds: []Bind{lambdaAPI()}, Person: PersonAccept}}},

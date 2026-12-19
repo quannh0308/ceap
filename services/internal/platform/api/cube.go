@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -337,7 +338,7 @@ func (s *Server) endCube(ctx context.Context, e GlueEndedEvent) error {
 		return nil
 	}
 	if e.State == "SUCCEEDED" {
-		return s.tellAfterCube(ctx, p.Dataset)
+		return errors.Join(s.sendCubeReady(ctx, p, e.JobRunID), s.tellAfterCube(ctx, p.Dataset))
 	}
 	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
 	if err != nil || found && st.Status != cube.StatusBuilding {

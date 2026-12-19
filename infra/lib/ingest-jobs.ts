@@ -34,6 +34,21 @@ export const MODELS_PREFIX = 'models/';
 export const SLOT_MODELS_READ = 'slot-models/';
 export const TAXI_LANDING_KEY = 'taxi/taxi_trips.csv';
 export const TAXI_DATASET_KEY = 'DATASET#taxi_trips';
+export const CUBE_READY = 'CubeReady';
+export const MODEL_RUN_PREFIX = 'MODELRUN#';
+export const HYPOTHESES_PREFIX = 'hypotheses/';
+export const STATSMODELS = 'statsmodels==0.14.4';
+export const RUPTURES = 'ruptures==1.1.9';
+export const SKLEARN = 'scikit-learn==1.5.2';
+export const FINDER_MODULES: Record<string, string> = {
+  profiles: '',
+  'find-forecast': BRAIN_MODULES,
+  'find-segments': SKLEARN,
+  'find-anomalies': `${STATSMODELS},${SKLEARN}`,
+  'find-changes': RUPTURES,
+  hypotheses: '',
+};
+export const FINDER_TIMEOUT_MINUTES = 60;
 
 export interface IngestJobsProps {
   config: StageConfig;
@@ -70,6 +85,7 @@ export class IngestJobs extends Construct {
   readonly monitorJobName: string;
   readonly logsJobName: string;
   readonly cubeJobName: string;
+  readonly finderJobNames: Record<string, string>;
   readonly securityConfiguration: string;
   readonly library: assets.Asset;
 
@@ -77,9 +93,7 @@ export class IngestJobs extends Construct {
     super(scope, id);
     const { config } = props;
     this.role = this.createRole(props, 'Role', `ceap-${config.stage}-glue-${config.region}`, []);
-    this.ingestRole = this.createRole(props, 'IngestRole', ingestRoleName(config), props.personal.statements);
-    allowVerify(this.ingestRole, config);
-    allowLogs(this.ingestRole, props);
+    this.ingestRole = this.createIngestRole(props);
     const security = (this.securityConfiguration = this.createSecurityConfiguration(props));
     const library = (this.library = new assets.Asset(this, 'Library', { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'] }));
     [this.role, this.ingestRole].forEach((role) => library.grantRead(role));
@@ -111,7 +125,29 @@ export class IngestJobs extends Construct {
     this.trainJobName = this.createJob(config, 'train', { ...scoreArgs, '--code_version': readCodeVersion(this) }, security).ref;
     this.scoreJobName = this.createJob(config, 'score', { ...scoreArgs, '--bus_name': busName(config) }, security).ref;
     this.taxiLoadJobName = this.createJob(config, 'taxi-load', { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY), '--state_table': stateTableName(config) }, security).ref;
+    this.finderJobNames = this.createFinderJobs(props, { ...stateArgs, ...props.personal.args }, security);
     this.createProof(config, args, security);
+  }
+
+  private createIngestRole(props: IngestJobsProps): iam.Role {
+    const role = this.createRole(props, 'IngestRole', ingestRoleName(props.config), props.personal.statements);
+    allowVerify(role, props.config);
+    allowLogs(role, props);
+    return role;
+  }
+
+  private createFinderJobs(props: IngestJobsProps, args: Record<string, string>, security: string): Record<string, string> {
+    const { config, artifacts } = props;
+    this.ingestRole.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [artifacts.arnForObjects(`${HYPOTHESES_PREFIX}*`)] }));
+    const table = `arn:aws:dynamodb:${config.region}:${config.account}:table/${stateTableName(config)}`;
+    this.ingestRole.addToPolicy(new iam.PolicyStatement({
+      actions: ['dynamodb:PutItem'], resources: [table], conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`${MODEL_RUN_PREFIX}*`] } },
+    }));
+    const base = { ...args, '--code_version': readCodeVersion(this), '--artifacts_bucket': artifacts.bucketName };
+    return Object.fromEntries(Object.entries(FINDER_MODULES).map(([name, modules]) => {
+      const jobArgs = modules ? { ...base, '--additional-python-modules': modules } : base;
+      return [name, this.createJob(config, name, jobArgs, security, FINDER_TIMEOUT_MINUTES, this.ingestRole).ref];
+    }));
   }
 
   // createProof is the dev bucket and the job that write repeated public logs for the billion-line proof.
@@ -329,6 +365,10 @@ export const MONITOR_COST_PREFIX = 'MONITORCOST#';
 
 export function monitorJobName(config: StageConfig): string {
   return `ceap-${config.stage}-monitor`;
+}
+
+export function finderJobName(config: StageConfig, name: string): string {
+  return `ceap-${config.stage}-${name}`;
 }
 
 export function cubeJobName(config: StageConfig): string {

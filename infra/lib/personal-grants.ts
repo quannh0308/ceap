@@ -93,6 +93,8 @@ export function personalReadRoleArn(config: StageConfig): string {
   return `arn:aws:iam::${config.account}:role/${personalReadRoleName(config)}`;
 }
 
+export const PERSONAL_DERIVED_SUFFIXES = ['__profiles', '__find_segments', '__find_anomalies'];
+
 export const PERSONAL_RESULTS_PREFIX = 'athena-personal/';
 
 export function personalWorkgroupName(config: StageConfig): string {
@@ -112,11 +114,12 @@ export function buildTaggedPersonalReadStatements(config: StageConfig, dataKeyAr
   const arn = (resource: string) => `arn:aws:glue:${config.region}:${config.account}:${resource}`;
   const catalog = personalCatalog(config);
   const table = `ds_\${aws:PrincipalTag/${PERSONAL_READ_TAG}}`;
+  const tables = [table, ...PERSONAL_DERIVED_SUFFIXES.map((s) => table + s)];
   return [
     new iam.PolicyStatement({
       actions: PERSONAL_READ_ACTIONS,
       resources: [`${bucketArn}/table/*`],
-      conditions: { StringEquals: { 's3tables:namespace': PERSONAL_NAMESPACE, 's3tables:tableName': table } },
+      conditions: { StringEquals: { 's3tables:namespace': PERSONAL_NAMESPACE, 's3tables:tableName': tables } },
     }),
     new iam.PolicyStatement({ actions: ['s3tables:GetTableBucket', 's3tables:GetNamespace'], resources: [bucketArn] }),
     new iam.PolicyStatement({
@@ -126,7 +129,7 @@ export function buildTaggedPersonalReadStatements(config: StageConfig, dataKeyAr
         arn(`catalog/${TABLE_CATALOG}`),
         arn(`catalog/${catalog}`),
         arn(`database/${catalog}/${PERSONAL_NAMESPACE}`),
-        arn(`table/${catalog}/${PERSONAL_NAMESPACE}/${table}`),
+        ...tables.map((t) => arn(`table/${catalog}/${PERSONAL_NAMESPACE}/${t}`)),
       ],
     }),
     new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey'], resources: [dataKeyArn] }),

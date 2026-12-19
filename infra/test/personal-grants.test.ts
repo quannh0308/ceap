@@ -111,7 +111,10 @@ test('the read role trusts only named roles, only with the tag dataset, and read
   const statements = policy.Properties.PolicyDocument.Statement as { Action: string | string[]; Condition?: Record<string, Record<string, string>> }[];
   const tableReads = statements.filter((st) => [st.Action].flat().some((a) => ['s3tables:GetTable', 's3tables:GetTableData', 's3tables:GetTableMetadataLocation'].includes(a)));
   expect(tableReads).toHaveLength(1);
-  expect(tableReads[0].Condition).toEqual({ StringEquals: { 's3tables:namespace': 'ceap', 's3tables:tableName': 'ds_${aws:PrincipalTag/dataset}' } });
+  const tag = 'ds_${aws:PrincipalTag/dataset}';
+  expect(tableReads[0].Condition).toEqual({
+    StringEquals: { 's3tables:namespace': 'ceap', 's3tables:tableName': [tag, `${tag}__profiles`, `${tag}__find_segments`, `${tag}__find_anomalies`] },
+  });
   expect(JSON.stringify(statements)).not.toMatch(/s3tables:\*|s3tables:Put|Create|Delete|secretsmanager/);
   const results = statements.find((st) => [st.Action].flat().includes('s3:PutObject')) as unknown as { Resource: unknown };
   expect(JSON.stringify(results.Resource)).toContain('/athena-personal/${aws:PrincipalTag/dataset}/*');

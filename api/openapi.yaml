@@ -1156,6 +1156,159 @@ paths:
           $ref: "#/components/responses/NotFound"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /families/{id}/findings:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getModelFindings
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
+      responses:
+        "200":
+          description: The judged findings and the skipped finders
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelFindings"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /families/{id}/hypotheses:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getHypotheses
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read the ideas the analyst proposed for the newest version of a family, each with the one verdict code gave it
+      responses:
+        "200":
+          description: Every stored idea with its verdict and the count of novel ideas that held
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Hypotheses"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /families/{id}/models/{finder}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/Finder"
+    get:
+      operationId: getModelPage
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read one finder of a family, its judge, bar and result, the label share for anomaly finders, why it did not run, and its runs per version
+      responses:
+        "200":
+          description: The finder's page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelPage"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /families/{id}/models/{finder}/runs:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - $ref: "#/components/parameters/Finder"
+    post:
+      operationId: startModelRun
+      x-ceap-right: analyse
+      x-ceap-object: family:path.id
+      summary: Run the models for an older version of a family; the run passes the cost check like any other
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ModelRunRequest"
+      responses:
+        "202":
+          description: The run started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelRun"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /families/{id}/policies/peak-fee:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getPeakFeePolicy
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read the owner's peak fee policy of a family; a push names a fee only when this policy covers its zone and hour
+      responses:
+        "200":
+          description: The policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeakFeePolicy"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+    put:
+      operationId: setPeakFeePolicy
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Set the owner's peak fee policy of a family, its zones, hours and amount; CEAP never computes or guesses a fee
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PeakFeePolicy"
+      responses:
+        "200":
+          description: The stored policy
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeakFeePolicy"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /pins/{id}:
     parameters:
       - $ref: "#/components/parameters/PinId"
@@ -3917,7 +4070,19 @@ components:
       required: true
       schema:
         type: string
+    Finder:
+      name: finder
+      in: path
+      required: true
+      schema:
+        $ref: "#/components/schemas/FinderName"
   responses:
+    NotImplemented:
+      description: The route is in the contract and its handler is not built yet
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
     Unprocessable:
       description: The spec is valid YAML but names a resource it may not use, such as job_not_allowed
       content:
@@ -8762,6 +8927,142 @@ components:
           type: array
           maxItems: 5
           items: { $ref: "#/components/schemas/PinnedCount" }
+        runs: { $ref: "#/components/schemas/StepRuns" }
+    StepRuns:
+      type: object
+      required: [starts, words]
+      description: Who starts a step and when it runs, in full words
+      properties:
+        starts:
+          type: string
+          enum: [after_cube, schedule, person, inside_load, not_run]
+        flow: { type: string, description: "The flow kind the step belongs to, such as new_data or understand_with_models" }
+        trigger: { type: string, example: After each load }
+        last: { type: string, format: date-time }
+        next: { type: string, example: After the next load }
+        words: { type: string, example: "Runs on its own after each load. Last run 18 Dec 22:20. Next: after the next load." }
+    FinderJudge:
+      type: object
+      required: [name, value, bar, passed]
+      properties:
+        name: { type: string, example: wape_vs_last_week }
+        value: { type: number, format: double }
+        bar: { type: number, format: double }
+        passed: { type: boolean }
+    ModelFinding:
+      type: object
+      required: [finder, text, chip, link]
+      properties:
+        finder: { $ref: "#/components/schemas/FinderName" }
+        text: { type: string, description: One sentence with names, not ids; every number comes from a stored check or model output }
+        chip: { type: string, example: "Forecast, backtest" }
+        link: { type: string, description: The evidence or model page, relative to the family }
+        version: { type: integer }
+        judge: { $ref: "#/components/schemas/FinderJudge" }
+    FinderSkip:
+      type: object
+      required: [finder, reason]
+      properties:
+        finder: { $ref: "#/components/schemas/FinderName" }
+        reason: { type: string, example: "No forecast: this data has no time column." }
+    ModelFindings:
+      type: object
+      required: [id, items, skipped]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        items:
+          type: array
+          maxItems: 4
+          items: { $ref: "#/components/schemas/ModelFinding" }
+        skipped:
+          type: array
+          items: { $ref: "#/components/schemas/FinderSkip" }
+    FinderName:
+      type: string
+      enum: [forecast, segments, anomalies, changes, ideas]
+    Hypothesis:
+      type: object
+      required: [id, claim, kind, verdict]
+      properties:
+        id: { type: string }
+        claim: { type: string, description: The analyst's claim, shown only as the idea it tested }
+        kind:
+          type: string
+          enum: [compare, trend, share, contribution, forecast, group, flag, curated]
+        verdict:
+          type: string
+          enum: [held, did_not_hold, cannot_check, repeat]
+        text: { type: string, description: The finding sentence CEAP wrote from the check's numbers }
+        effect: { type: number, format: double }
+        minEffect: { type: number, format: double }
+        reason: { type: string, description: Why the idea could not be checked or was a repeat }
+    Hypotheses:
+      type: object
+      required: [id, items, novelHeld]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        novelHeld: { type: integer, description: Ideas that held and repeat no number the page already shows }
+        items:
+          type: array
+          maxItems: 12
+          items: { $ref: "#/components/schemas/Hypothesis" }
+    ModelRun:
+      type: object
+      required: [finder, version, state]
+      properties:
+        finder: { $ref: "#/components/schemas/FinderName" }
+        version: { type: integer }
+        runId: { type: string }
+        state:
+          type: string
+          enum: [starting, running, succeeded, failed, skipped]
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time }
+        costUsd: { type: number, format: double }
+        judge: { $ref: "#/components/schemas/FinderJudge" }
+        reason: { type: string }
+    ModelRunRequest:
+      type: object
+      required: [version]
+      properties:
+        version: { type: integer, minimum: 1 }
+    ModelPage:
+      type: object
+      required: [id, finder, title, runs]
+      properties:
+        id: { type: string }
+        finder: { $ref: "#/components/schemas/FinderName" }
+        title: { type: string, example: Forecast }
+        judge: { $ref: "#/components/schemas/FinderJudge" }
+        labelShare:
+          type: object
+          required: [flagged, overall]
+          description: The label share among flagged entities against the overall share, for anomaly finders where a label exists
+          properties:
+            flagged: { type: number, format: double }
+            overall: { type: number, format: double }
+        skip: { type: string }
+        runs:
+          type: array
+          items: { $ref: "#/components/schemas/ModelRun" }
+    PeakFeePolicy:
+      type: object
+      required: [zones, hours, amount, currency]
+      properties:
+        zones:
+          type: array
+          minItems: 1
+          items: { type: string }
+        hours:
+          type: array
+          minItems: 1
+          items: { type: integer, minimum: 0, maximum: 23 }
+        amount: { type: number, format: double, minimum: 0 }
+        currency: { type: string, pattern: "^[A-Z]{3}$" }
+        from: { type: string, format: date }
+        to: { type: string, format: date }
     PinnedCount:
       type: object
       required: [label, value, unit, pin]

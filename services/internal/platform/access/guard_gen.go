@@ -436,6 +436,16 @@ func (g *Guard) GetHealth(ctx context.Context, req gen.GetHealthRequestObject) (
 	return resp, err
 }
 
+func (g *Guard) GetHypotheses(ctx context.Context, req gen.GetHypothesesRequestObject) (gen.GetHypothesesResponseObject, error) {
+	c, err := g.check(ctx, "GetHypotheses",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetHypotheses(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetImport(ctx context.Context, req gen.GetImportRequestObject) (gen.GetImportResponseObject, error) {
 	c, err := g.check(ctx, "GetImport",
 		Ref{Kind: "dataset", Right: "read", ID: string(req.Id), Field: "id"})
@@ -496,6 +506,16 @@ func (g *Guard) GetModelDrift(ctx context.Context, req gen.GetModelDriftRequestO
 	return resp, err
 }
 
+func (g *Guard) GetModelFindings(ctx context.Context, req gen.GetModelFindingsRequestObject) (gen.GetModelFindingsResponseObject, error) {
+	c, err := g.check(ctx, "GetModelFindings",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetModelFindings(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetModelGaps(ctx context.Context, req gen.GetModelGapsRequestObject) (gen.GetModelGapsResponseObject, error) {
 	c, err := g.check(ctx, "GetModelGaps",
 		Ref{Kind: "model", Right: "read", ID: string(req.Name), Field: "name"})
@@ -513,6 +533,16 @@ func (g *Guard) GetModelHealth(ctx context.Context, req gen.GetModelHealthReques
 		return nil, err
 	}
 	resp, err := g.inner.GetModelHealth(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetModelPage(ctx context.Context, req gen.GetModelPageRequestObject) (gen.GetModelPageResponseObject, error) {
+	c, err := g.check(ctx, "GetModelPage",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetModelPage(c.ctx, req)
 	return resp, err
 }
 
@@ -543,6 +573,16 @@ func (g *Guard) GetOrgTree(ctx context.Context, req gen.GetOrgTreeRequestObject)
 		return nil, err
 	}
 	resp, err := g.inner.GetOrgTree(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetPeakFeePolicy(ctx context.Context, req gen.GetPeakFeePolicyRequestObject) (gen.GetPeakFeePolicyResponseObject, error) {
+	c, err := g.check(ctx, "GetPeakFeePolicy",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetPeakFeePolicy(c.ctx, req)
 	return resp, err
 }
 
@@ -1410,6 +1450,16 @@ func (g *Guard) SetFamilyPacks(ctx context.Context, req gen.SetFamilyPacksReques
 	return resp, err
 }
 
+func (g *Guard) SetPeakFeePolicy(ctx context.Context, req gen.SetPeakFeePolicyRequestObject) (gen.SetPeakFeePolicyResponseObject, error) {
+	c, err := g.check(ctx, "SetPeakFeePolicy",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.SetPeakFeePolicy(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) SetRowNoun(ctx context.Context, req gen.SetRowNounRequestObject) (gen.SetRowNounResponseObject, error) {
 	c, err := g.check(ctx, "SetRowNoun",
 		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
@@ -1457,6 +1507,16 @@ func (g *Guard) StartImport(ctx context.Context, req gen.StartImportRequestObjec
 		return nil, err
 	}
 	resp, err := g.inner.StartImport(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) StartModelRun(ctx context.Context, req gen.StartModelRunRequestObject) (gen.StartModelRunResponseObject, error) {
+	c, err := g.check(ctx, "StartModelRun",
+		Ref{Kind: "family", Right: "analyse", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.StartModelRun(c.ctx, req)
 	return resp, err
 }
 
