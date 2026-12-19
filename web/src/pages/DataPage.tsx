@@ -5,7 +5,7 @@ import { useUnit } from '../lib/unit';
 import { splitLeftovers } from '../lib/testData';
 import { readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
-import { StatusChip } from '../ui/Chip';
+import { Chip, StatusChip } from '../ui/Chip';
 import { DataTable, type Column } from '../ui/DataTable';
 import { EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { RelativeTime } from '../ui/Text';
@@ -37,7 +37,7 @@ function buildColumns(users: Map<string, string[]>, shared: Map<string, Grant>):
   return [
     { key: 'name', header: 'Name', render: (d) => <NameCell d={d} grant={shared.get(d.id)} /> },
     { key: 'rows', header: 'Rows', numeric: true, render: (d) => count(d.rowCount) },
-    { key: 'status', header: 'Status', render: (d) => <StatusChip status={d.status} /> },
+    { key: 'status', header: 'Status', render: (d) => (d.status === 'READY' && d.confirmed === false ? <Chip tone="warning">Needs your check</Chip> : <StatusChip status={d.status} />) },
     { key: 'updated', header: 'Updated', render: (d) => <RelativeTime iso={d.updatedAt} /> },
     { key: 'found', header: 'What CEAP found', render: (d) => describeFound(d, users.get(d.id) ?? []) },
   ];

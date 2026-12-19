@@ -38,12 +38,11 @@ test('the family menu shows Pipeline first, and the page draws loop 1 as eight c
   await expectNoSeriousIssues(container);
 });
 
-test('no card shows a capability state or a milestone; the What CEAP can do fold does', async () => {
+test('no card shows a capability state or a milestone, and Pipeline leaves the build roadmap to Settings', async () => {
   renderApp('/data/olist_orders/pipeline');
   const loop1 = await screen.findByRole('region', { name: 'How CEAP read your data' });
   expect(loop1).not.toHaveTextContent(/Partly built|Not built yet|milestone/i);
-  fireEvent.click(screen.getByText('What CEAP can do'));
-  expect(await screen.findByRole('row', { name: /Loop 1, 3 Clean and resolve/ })).toHaveTextContent('Partly built');
+  expect(screen.queryByText('What CEAP can do')).not.toBeInTheDocument();
 });
 
 test('a number opens its Source panel, and a sql pin can run again', async () => {

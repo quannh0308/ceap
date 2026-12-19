@@ -7,7 +7,7 @@ import { API, renderApp, server, useMockServer } from '../../test/render';
 import { rankActions } from './Actions';
 import { findFamily, groupFamilies } from './families';
 import { labelCategory } from './categories';
-import { countSteps, findMove } from './DataHomeLayout';
+import { countActions, countSteps, findMove } from './DataHomeLayout';
 import { describeWritten } from './StatusColumns';
 import { describeFix, lacksContact } from './homeWords';
 import { describeState } from './NotReady';
@@ -47,7 +47,7 @@ test('the summary answers what the data holds, how good it is and what to do', a
 test('starting an action from the summary shows it running and counts it in the menu', async () => {
   renderApp('/data/olist_orders');
   const suggested = await screen.findByRole('region', { name: 'Suggested actions' });
-  expect(await within(menu()).findByRole('link', { name: 'Actions 6' })).toBeInTheDocument();
+  expect(await within(menu()).findByRole('link', { name: 'Actions 7' })).toBeInTheDocument();
   await userEvent.click(within(suggested).getByRole('button', { name: 'Start daily campaign' }));
   expect(await screen.findByText('Review campaign for products with none: running')).toBeInTheDocument();
   expect(await within(suggested).findByText('Running')).toBeInTheDocument();
@@ -254,7 +254,7 @@ test('every page of data with unconfirmed columns says to confirm them first, un
   const fail = () => HttpResponse.json({ code: 'not_found', message: 'dataset not found', details: [] }, { status: 404 });
   server.use(http.get(`${API}/datasets/:id/home`, fail), http.get(`${API}/datasets/:id/products`, fail), http.get(`${API}/datasets/:id/actions`, fail),
     http.get(`${API}/datasets/:id/customers`, fail), http.get(`${API}/datasets/:id/status`, fail), http.get(`${API}/datasets/:id/proposals`, fail), http.get(`${API}/datasets/:id/brain`, fail));
-  for (const path of ['', 'products', 'customers', 'actions', 'details/adds', 'proposals', 'brain']) {
+  for (const path of ['', 'products', 'customers', 'actions', 'details/adds', 'proposals', 'brain', 'pipeline', 'brief', 'quality']) {
     const { unmount } = renderApp(`/data/olist_orders${path ? `/${path}` : ''}`);
     expect(await screen.findByRole('link', { name: 'Confirm what each column means first' })).toHaveAttribute('href', '/data/olist_orders/details/columns');
     expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
@@ -280,4 +280,10 @@ test('the Pipeline badge names the steps that wait on a person', () => {
     steps: [{ name, state: 'waiting_for_you' as const, link }] });
   const flows = { id: 'a', moreProposed: 0, engineer: false, flows: [flow('Approve the run', '/programs/p'), flow('Approve the run', '/programs/p'), flow('Run the automatic repairs', '/models/m/remedy')] };
   expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [step('Confirm meaning', 'attention')], production: [step('Score', 'failed')] }, flows)).toBe('3 wait: Approve the run, Run the automatic repairs, Confirm meaning');
+});
+
+test('the Actions badge counts the business actions with the data chores', () => {
+  expect(countActions([], 3)).toBe('3');
+  expect(countActions([{ state: 'suggested' } as never], 3)).toBe('4');
+  expect(countActions([], 0)).toBeUndefined();
 });

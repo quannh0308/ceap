@@ -6,7 +6,9 @@ import { count } from '../../lib/format';
 import { familyName, readableName } from '../../lib/words';
 import { isLeftover } from '../../lib/testData';
 import { Icon } from '../../ui/Icon';
-import { Banner, ErrorState, Skeleton } from '../../ui/Surfaces';
+import { Banner, EmptyState, ErrorState, Skeleton } from '../../ui/Surfaces';
+import { LinkButton } from '../../ui/Button';
+import { CONFIRM_FIRST } from './NotReady';
 import { findFamily, groupFamilies } from './families';
 import { countInUse } from './brainWords';
 import { useBrief, useProposals } from './briefQueries';
@@ -28,11 +30,14 @@ function plural(n: number, word: string): string {
   return `${count(n)} ${n === 1 ? word : `${word}s`}`;
 }
 
-function countActions(actions: SuggestedAction[]): string | undefined {
+export function countActions(actions: SuggestedAction[], business = 0): string | undefined {
   const running = actions.filter((a) => a.state === 'running').length;
   if (running > 0) return `${count(running)} running`;
-  return actions.length > 0 ? count(actions.length) : undefined;
+  const all = actions.length + business;
+  return all > 0 ? count(all) : undefined;
 }
+
+export const MAX_OTHERS = 5;
 
 function readyCount(data: { state: string } | undefined, n: number | undefined): string | undefined {
   return data?.state === 'ready' && n !== undefined ? count(n) : undefined;
@@ -69,6 +74,12 @@ export function hidePages(sections: Section[], pages?: DataHome['pages']): Secti
   return sections.filter((s) => (s.path !== 'products' || pages?.products) && (s.path !== 'customers' || pages?.customers));
 }
 
+function useActionCount(id: string): string | undefined {
+  const chores = useActions(id).data?.actions ?? [];
+  const business = useProposals(id).data?.business ?? [];
+  return countActions(chores, business.length);
+}
+
 function useSections(id: string): Section[] {
   const people = useCustomers(id).data;
   const brief = useBrief(id).data;
@@ -81,7 +92,7 @@ function useSections(id: string): Section[] {
     { path: 'products', label: 'Products', count: countProducts(useProducts(id).data) },
     { path: 'customers', label: 'Customers', count: readyCount(people, people?.people) },
     { path: 'quality', label: 'Quality', count: countIssues(home) },
-    { path: 'actions', label: 'Actions', count: countActions(useActions(id).data?.actions ?? []) },
+    { path: 'actions', label: 'Actions', count: useActionCount(id) },
     { path: 'brain', label: 'What CEAP learned', count: countInUse(useBrain(id).data) },
     { path: 'details/tables', label: 'Tables and links', sub: true },
     { path: 'details/columns', label: 'Columns and checks', sub: true },
@@ -133,7 +144,8 @@ function DataMenu({ id, name, tables, sections }: { id: string; name: string; ta
       {sections.filter((s) => s.sub).map((s) => <MenuLink key={s.path} id={id} section={s} />)}
       <TableLinks id={id} tables={members} />
       {others.length > 0 && <div className="data-menu-group">Other data</div>}
-      {others.map((o) => <Link key={o.id} to={`/data/${o.id}`} className="data-menu-link">{o.label}</Link>)}
+      {others.slice(0, MAX_OTHERS).map((o) => <Link key={o.id} to={`/data/${o.id}`} className="data-menu-link">{o.label}</Link>)}
+      {others.length > MAX_OTHERS && <Link to="/data" className="data-menu-link">All data ({count(others.length + 1)})</Link>}
     </nav>
   );
 }
@@ -156,6 +168,17 @@ function SectionPicker({ id, sections }: { id: string; sections: Section[] }) {
   );
 }
 
+const CONFIRM_TABS = ['', 'details/columns', 'details/tables'];
+
+/** ConfirmFirst stands in for every tab of a dataset whose columns wait for a person's confirm. */
+function ConfirmFirst({ id }: { id: string }) {
+  return (
+    <EmptyState heading="h1" icon="info" title="CEAP has not read this data yet"
+      text="CEAP reads the data only after a person confirms what each column means. Then it builds this page on its own."
+      action={<LinkButton to={`/data/${id}/details/columns`}>{CONFIRM_FIRST}</LinkButton>} />
+  );
+}
+
 function DataHomeOwner({ id, tables }: { id: string; tables: string[] }) {
   const table = new URLSearchParams(useLocation().search).get('table');
   const picked = table && table !== id && tables.includes(table) ? table : undefined;
@@ -174,10 +197,23 @@ function SharedNote({ id }: { id: string }) {
   return <Banner tone="info" icon="info">{sharedWords(grant)}. You can read it and its numbers. Changes and setup belong to {grant.ownerUnitName ?? 'its owner'}.</Banner>;
 }
 
-function DataHomeFrame({ id, family }: { id: string; family?: string }) {
+function DataHomeBody({ id, waits }: { id: string; waits: boolean }) {
+  const homeQuery = useDataHome(id);
+  const shared = useSharedWithMe().has(id);
+  const section = currentSection(id, useLocation().pathname);
+  const gated = waits && homeQuery.isError && !CONFIRM_TABS.includes(section);
+  const tables = homeQuery.data?.family.tables.map((t) => t.dataset) ?? [];
+  return (
+    <>
+      <div className={shared ? 'grant-read-only' : undefined}>{gated ? <ConfirmFirst id={id} /> : <Outlet />}</div>
+      {section === '' && <DataHomeOwner id={id} tables={tables} />}
+    </>
+  );
+}
+
+function DataHomeFrame({ id, family, unconfirmed }: { id: string; family?: string; unconfirmed: boolean }) {
   const home = useDataHome(id).data;
   const sections = useSections(id);
-  const shared = useSharedWithMe().has(id);
   const name = family ?? home?.family.name ?? familyName(id);
   return (
     <div className="data-home">
@@ -186,8 +222,7 @@ function DataHomeFrame({ id, family }: { id: string; family?: string }) {
         <Link to="/data" className="back-link data-back"><Icon name="back" size={18} /> Data</Link>
         <SectionPicker id={id} sections={sections} />
         <SharedNote id={id} />
-        <div className={shared ? 'grant-read-only' : undefined}><Outlet /></div>
-        <DataHomeOwner id={id} tables={home?.family.tables.map((t) => t.dataset) ?? []} />
+        <DataHomeBody id={id} waits={unconfirmed} />
       </div>
     </div>
   );
@@ -212,5 +247,6 @@ export function DataHomeLayout() {
   if (moved) return <Navigate to={moved} replace />;
   if (dataset.isPending) return <div className="page"><Skeleton /></div>;
   if (dataset.isError) return <div className="page"><ErrorState error={dataset.error} onRetry={() => void dataset.refetch()} /></div>;
-  return <DataHomeFrame id={id} family={family?.name} />;
+  const unconfirmed = dataset.data.status === 'READY' && dataset.data.schema.status !== 'CONFIRMED';
+  return <DataHomeFrame id={id} family={family?.name} unconfirmed={unconfirmed} />;
 }

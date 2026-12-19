@@ -3,7 +3,6 @@ import { count } from '../../lib/format';
 import { Chip, type Tone } from '../../ui/Chip';
 import { Card, ErrorState, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { useDrawingsOn } from '../data/drawings';
-import { CapabilityTable } from './Capabilities';
 import { FlowsPanel } from './Flows';
 import { LineageStrip } from './Lineage';
 import { PinnedValue } from './SourcePanel';
@@ -89,7 +88,6 @@ export function PipelinePage() {
       <PageHeader title="Pipeline" subtitle={`What CEAP runs for ${p.name}, what it proposes, and how it read the data.`} />
       {flows.data ? <FlowsPanel id={id} data={flows.data} plain={!drawings} /> : flows.isError ? <ErrorState error={flows.error} onRetry={() => void flows.refetch()} /> : <Skeleton label="Reading the flows" />}
       <ColdStart id={id} cards={p.coldStart} span={p.span} />
-      <Fold title="What CEAP can do"><CapabilityTable /></Fold>
       {(p.lineages ?? (p.lineage ? [p.lineage] : [])).map((l) => <Card key={l.model} title={`Where ${l.model.split('@')[0]} comes from`}><LineageStrip lineage={l} /></Card>)}
     </div>
   );
