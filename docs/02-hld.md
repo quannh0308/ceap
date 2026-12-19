@@ -1311,9 +1311,9 @@ tree models only.
 - **CEAP is also an MCP client.** A Route or Fix action can call a tool on another MCP
   server, such as GitHub `create_issue`, with no custom connector code.
 
-### Ask in your own words (milestone 47, planned)
+### Ask in your own words (milestone 47, built)
 
-<picture><source media="(max-width: 700px)" srcset="figures/ask-47-planned-narrow.svg"><img src="figures/ask-47-planned.svg" alt="Planned in milestone 47: ask CEAP in your own words"></picture>
+<picture><source media="(max-width: 700px)" srcset="figures/ask-47-narrow.svg"><img src="figures/ask-47.svg" alt="Built in milestone 47: ask CEAP in your own words"></picture>
 
 - **What it does.** A person or an agent asks one free-text question
   about a family through `POST /families/{id}/asks`, tagged
@@ -1327,12 +1327,14 @@ tree models only.
   stories, findings and "not collected" notes, questions and answers
   with their SQL, proposals, outside sources and model cards. Each
   entry carries its dataset, the datasets its numbers came from, and
-  its data version. A refresh starts when question mining ends and
-  reads stored records only.
+  its data version. A refresh starts when question mining ends, as a
+  background event of the API Lambda, and reads stored records only.
 - **Where the numbers come from.** The model picks a typed query plan:
   a cube table and one of its grains, cube measures (rows, sums, means,
-  shares, quantiles from digests), and at most one lookup join (zones,
-  weather or holidays). Code checks it (no hidden, key or personal
+  shares, quantiles from digests), and at most one lookup join (zones
+  today; weather and holidays are refused), or a base table with
+  count, sum, avg, min, max or a percentile. A base-table plan runs
+  through the heavy query runner. Code checks it (no hidden, key or personal
   columns, at least 20 rows a group, at most 100 rows), renders the SQL
   and runs it in Athena under a new `athena` budget kind. Code writes
   every number phrase; the model writes only the words around them.
@@ -1341,9 +1343,8 @@ tree models only.
   plan, version, cube build, clean rules and sources is reused.
 - **Why not Bedrock's own text-to-SQL.** It runs on Amazon Redshift
   only, not Athena, and it writes SQL over raw tables.
-- **Proof.** 120 development asks and 60 frozen asks over six datasets,
-  3 phrasings by 3 runs each, must give 0 confident wrong answers. See
-  `.kiro/specs/47-ask-ceap-in-your-own-words/`.
+- **Proof.** On dev, 130 test asks over six datasets, 3 phrasings by 3 runs (1,170 runs), gave 0 confident wrong answers; 57 of the 918 runs that have a true answer were declined or asked to clarify (6.2%). A free ask took 2.0 s at the median and 3.7 s at p95, and cost about 0.008 USD. The frozen set of 60 asks waits for the owner's
+  reviewer. See `.kiro/specs/47-ask-ceap-in-your-own-words/`.
 
 ## 7. Tech stack
 

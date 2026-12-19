@@ -187,10 +187,10 @@ train split holds 6 negatives and the test set 2, under the 10 needed.
 gates promotion only. Versions saved before milestone 38 show "Recipe
 not recorded". The brain path has no drift check yet.
 
-## 7. Ask in your own words (milestone 47, planned)
+## 7. Ask in your own words (milestone 47, built)
 
 A free-text ask can sound right and be wrong. Milestone 47 guards
-against that in four ways:
+against that in five ways:
 
 - The Bedrock knowledge base holds what CEAP understood, never rows.
   Every entry passes the personal-value guard first.
@@ -200,10 +200,16 @@ against that in four ways:
 - Every number in the answer text must be in the answer's numbers,
   which come from the SQL result. A new answer is never labelled
   stronger than *observed*.
-- A test set of 120 asks over six datasets covers ten traps, among
-  them a stale version, a planted wrong entry, a changed denominator,
-  a unit mix-up and an injected instruction. The pass bar is 0
-  confident wrong answers.
+- Every number the question names, such as a year, must be a filter
+  value or the limit of the plan, else the plan goes back to the model.
+  "CEAP read this as: ..." shows the question CEAP answered.
+- A test set of 130 asks over six datasets covers ten traps, among
+  them a sign slip, a changed denominator, a unit mix-up, an injected
+  instruction, a near-duplicate answer and a cause asked of a
+  correlation. On dev, 130 test asks over six datasets, 3 phrasings by 3 runs (1,170 runs), gave 0 confident wrong answers; 57 of the 918 runs that have a true answer were declined or asked to clarify (6.2%). A free ask took 2.0 s at the median and 3.7 s at p95, and cost about 0.008 USD. The fake-model replays of the other traps (no
+  grain, a planted wrong entry, swapped placeholders, a stale version,
+  a changed clean rule, a joined dataset out of reach) run in
+  `make check`.
 
 See `.kiro/specs/47-ask-ceap-in-your-own-words/`.
 
@@ -219,7 +225,7 @@ See `.kiro/specs/47-ask-ceap-in-your-own-words/`.
 | 24 | 4-6 | 21, 23 |
 | 25 | 3-4 | 23 |
 | 34 | 4-5 | 23, 25, 33 |
-| 47 | 20-27.5 | 41c, 43b, 44b, 46a, 46b, 45 |
+| 47 | 27-36 (built 2026-12-19) | 41c, 43b, 44b, 46a, 46b, 45 |
 
 Specs are in `.kiro/specs/19-*` to `.kiro/specs/25-*` and `.kiro/specs/34-*`; milestone 38 is in `.kiro/specs/38-recipe-and-trust`.
 

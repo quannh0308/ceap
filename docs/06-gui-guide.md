@@ -131,10 +131,15 @@ a **Details** group with **Tables and links**, **Columns and checks** and
 count; What CEAP learned shows how many models are in use. Under 900 px wide, the menu becomes a picker at the top of the
 page. Each page has its own address, so you can share a link to it.
 
-- **Planned.** Milestone 47 adds an **Ask CEAP** box to the Summary's
-  "What your data can answer" card. Its answer card shows how CEAP read
-  the question, the number, the strength label, the SQL and the data
-  date.
+- **Ask CEAP in your own words** sits in the Summary's "What your data
+  can answer" card, or as one line when the card has no answers. Type a
+  question and press Ask. The answer card reads in this order: "CEAP
+  read this as: ...", the answer, a strength chip, the data version and
+  date, the cost, "N small groups hidden", "Asked before on <date>"
+  when the answer is reused, any limits, the SQL in a fold, and **Run
+  again**. A question that could mean two things shows up to 3
+  readings to pick from. A slow question says it is running and fills
+  in by itself. A caller with read rights only gets earlier answers.
 - **Summary** leads with **What CEAP understood**, drawn by the default
   `drawings` app in the README card style: lanes for your data, what
   CEAP read, what it can predict and what it proposes. Cards only link;

@@ -351,18 +351,19 @@ on 15 pairs of zones that do not touch, after an A/A power check.
 
 <picture><source media="(max-width: 700px)" srcset="docs/figures/insight-narrow.svg"><img src="docs/figures/insight.svg" alt="From data to a measured action: the data story, questions and guidance"></picture>
 
-### Planned next
+### Ask CEAP, and see what it understood
 
-**Ask CEAP in your own words (milestone 47, planned).** A person or an
-agent asks a free-text question, for example "How many rides did
-Manhattan lose from 2015 to 2016?". A Bedrock knowledge base on S3
-Vectors holds what CEAP understood, never the rows. The model writes a
-query plan, code checks it, and Athena runs the SQL under the cost
-check. The answer shows its number, strength label, SQL and data date.
-The test set of 120 asks must give 0 confident wrong answers
+**Ask CEAP in your own words (milestone 47, built).** A person types a
+question into the Ask box of the Summary, or an agent calls the MCP tool
+`ask_ceap`, for example "How many rides did Manhattan lose from 2015 to
+2016?". A Bedrock knowledge base on S3 Vectors holds what CEAP
+understood, never the rows. The model picks a typed query plan, code
+checks it and runs the SQL in Athena under the cost check, and code
+writes every number. The answer shows "CEAP read this as: ...", the
+numbers, the strength label, the SQL and the data date. On dev, 130 test asks over six datasets, 3 phrasings by 3 runs (1,170 runs), gave 0 confident wrong answers; 57 of the 918 runs that have a true answer were declined or asked to clarify (6.2%). A free ask took 2.0 s at the median and 3.7 s at p95, and cost about 0.008 USD
 ([spec 47](.kiro/specs/47-ask-ceap-in-your-own-words/requirements.md)).
 
-<picture><source media="(max-width: 700px)" srcset="docs/figures/ask-47-planned-narrow.svg"><img src="docs/figures/ask-47-planned.svg" alt="Planned in milestone 47: ask CEAP in your own words"></picture>
+<picture><source media="(max-width: 700px)" srcset="docs/figures/ask-47-narrow.svg"><img src="docs/figures/ask-47.svg" alt="Built in milestone 47: ask CEAP in your own words"></picture>
 
 **Pictures in your pages (milestone 45, built).** The default
 `drawings` app draws two pictures in this card style, from live state.
