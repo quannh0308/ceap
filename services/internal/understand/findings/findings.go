@@ -131,6 +131,8 @@ type Outputs struct {
 	Ideas   []string
 	// Label names the outcome the anomaly label share counts, such as "fraud".
 	Label string
+	// Meanings are the column meanings of the dataset, so a raw code value reads with what its column holds.
+	Meanings map[string]string
 }
 
 // Build makes the card from the finder runs and their outputs. A finder whose judge failed shows no item; its failure
@@ -259,7 +261,7 @@ func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	place := false
 	if c.HasPart && c.After != c.Before {
 		share := c.PartValue / (c.After - c.Before)
-		part := c.Part
+		part := codeValue(c.Dimension, c.Part, out.Meanings)
 		if c.Dimension == "place" {
 			part, place = placeOf(c.Part, names)
 		}
@@ -270,6 +272,34 @@ func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 		chip = "What changed, parts sum"
 	}
 	return Item{Finder: Changes, Text: text, Chip: chip, Link: link(Changes), Place: place}, true
+}
+
+var rawCode = regexp.MustCompile(`^[A-Z0-9_]{2,}$`)
+
+// codeValue reads a raw code value such as VYDAJ with what its column holds: "the type of transaction VYDAJ".
+func codeValue(column, value string, meanings map[string]string) string {
+	if !rawCode.MatchString(value) || column == "" {
+		return value
+	}
+	words := strings.ReplaceAll(column, "_", " ")
+	if m := meaningNoun(meanings[column]); m != "" {
+		words = m
+	}
+	return "the " + words + " " + value
+}
+
+// meaningNoun is the noun phrase that opens a column meaning: "Type of transaction (income, ...)." reads "type of
+// transaction".
+func meaningNoun(meaning string) string {
+	m := strings.TrimSpace(meaning)
+	if i := strings.IndexAny(m, "(,.;:"); i >= 0 {
+		m = strings.TrimSpace(m[:i])
+	}
+	m = strings.TrimPrefix(strings.TrimPrefix(m, "The "), "the ")
+	if m == "" || len(strings.Fields(m)) > 5 {
+		return ""
+	}
+	return strings.ToLower(m[:1]) + m[1:]
 }
 
 // placeOf names a series that starts with a place id by the zone lookup; the id stays in the engineer view.
