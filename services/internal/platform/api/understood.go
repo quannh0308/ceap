@@ -103,13 +103,18 @@ func (s *Server) readStoredCube(ctx context.Context, u *pipeline.Understanding) 
 	if err := readBlobInto(ctx, s, pk, sk, &u.Story); err != nil {
 		return err
 	}
+	return s.readStoredAsked(ctx, u, p)
+}
+
+// readStoredAsked reads the stored questions of the story member, with the top business action they make.
+func (s *Server) readStoredAsked(ctx context.Context, u *pipeline.Understanding, p cube.Plan) error {
 	picked, err := s.readRole(ctx, u.Family.ID)
 	if err != nil {
 		return err
 	}
 	role, _ := cube.PickRole(p.Shape, picked)
 	var qs *cube.Questions
-	pk, sk = askedKey(p, role.ID)
+	pk, sk := askedKey(p, role.ID)
 	if err := readBlobInto(ctx, s, pk, sk, &qs); err != nil {
 		return err
 	}
