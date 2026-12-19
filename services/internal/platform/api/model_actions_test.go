@@ -75,7 +75,7 @@ func TestAnAcceptedPeakPushBecomesAManualProgramThatPassesItsRules(t *testing.T)
 	if problems, _ := program.ValidateRules(b); len(problems) > 0 {
 		t.Fatalf("rules %+v", problems)
 	}
-	if b.Spec.Schedule != program.ScheduleManual || b.Spec.Approve != "every_run" || !strings.Contains(b.Spec.Actions[0].Arguments["plan"], `"control":["236"]`) {
+	if b.Spec.Subject != "pu_location_id" || b.Spec.Schedule != program.ScheduleManual || b.Spec.Approve != "every_run" || !strings.Contains(b.Spec.Actions[0].Arguments["plan"], `"control":["236"]`) {
 		t.Fatalf("spec %+v", b.Spec)
 	}
 	if plan.Slots[0].SendAt != "2017-01-03T17:15:00Z" {
