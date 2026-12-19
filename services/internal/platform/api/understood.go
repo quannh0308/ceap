@@ -117,6 +117,7 @@ func (s *Server) readStoredCube(ctx context.Context, u *pipeline.Understanding) 
 		u.Asked, u.AskedAt = len(qs.Asked), qs.AskedAt
 		if top := cube.BusinessActions(*qs, cube.CheckAsk(u.Family.Table(p.Dataset), p.Shape)); len(top) > 0 {
 			u.TopAction = top[0].Title
+			u.Proposals += len(top)
 		}
 	}
 	return nil

@@ -69,7 +69,7 @@ function Quality({ home }: { home: DataHome }) {
   const title = <>Data quality {total > 0 && <Chip tone="warning">{total} {total === 1 ? 'issue' : 'issues'}</Chip>}</>;
   return (
     <Card title={title} label="Data quality">
-      <p className="muted">{percent(home.quality.completeness)} of values filled.{total > issues.length ? ` The ${issues.length} largest of ${total} issues:` : ''}</p>
+      {total > issues.length && <p className="muted">The {issues.length} largest of {total} issues:</p>}
       <ul className="issue-list">
         {issues.map((i) => (
           <li key={i.id}>
