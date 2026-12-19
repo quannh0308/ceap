@@ -13,6 +13,9 @@ const (
 	KindAI          = "ai"
 	KindGlue        = "glue"
 	KindAthena      = "athena"
+	KindWriteup     = "writeup"
+	WriteupModelUSD = 0.05
+	WriteupQueryUSD = 0.05
 	USDPerDPUHour   = 0.44
 	USDPerFlexHour  = 0.29
 	ClassFlex       = "FLEX"
@@ -123,6 +126,8 @@ func budgetName(kind string) string {
 		return "AI"
 	case KindAthena:
 		return "Athena"
+	case KindWriteup:
+		return "CEAP's brief"
 	}
 	return "Data jobs"
 }

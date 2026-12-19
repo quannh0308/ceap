@@ -17,6 +17,7 @@ const (
 	ActReview   = "review"
 	ActFix      = "fix"
 	ActWatch    = "watch"
+	ActAsk      = "ask"
 	RolePicked  = "picked"
 	RoleOffered = "offered"
 )
@@ -34,19 +35,19 @@ type Role struct {
 
 var shapeRoles = map[string][]Role{
 	ShapeTrip: {
-		{ID: "operator", Name: "Operator", Acts: []string{ActMove, ActWatch}, Goal: "more rides per hour"},
+		{ID: "operator", Name: "Operator", Acts: []string{ActMove, ActWatch, ActAsk}, Goal: "more rides per hour"},
 		{ID: "regulator", Name: "Regulator", Acts: []string{ActSetPrice, ActWatch}, Goal: "fees set for the right hours"},
 		{ID: "fleet_owner", Name: "Fleet owner", Acts: []string{ActPlace, ActWatch}, Goal: "cars where the rides are"},
 	},
 	ShapeSnapshot: {
-		{ID: "retention_lead", Name: "Retention lead", Acts: []string{ActKeep, ActOffer}, Goal: "keep customers"},
+		{ID: "retention_lead", Name: "Retention lead", Acts: []string{ActKeep, ActOffer, ActAsk}, Goal: "keep customers"},
 		{ID: "pricing_lead", Name: "Pricing lead", Acts: []string{ActSetPrice, ActOffer}, Goal: "revenue that stays"},
 		{ID: "finance", Name: "Finance", Acts: []string{ActForecast}, Goal: "know the revenue at risk"},
 	},
 	ShapeTransaction: {
 		{ID: "risk_lead", Name: "Risk lead", Acts: []string{ActBlock, ActReview}, Goal: "catch the risky transactions"},
 		{ID: "finance", Name: "Finance", Acts: []string{ActForecast}, Goal: "know where the money moves"},
-		{ID: "product", Name: "Product owner", Acts: []string{ActSetPrice, ActOffer}, Goal: "more transactions"},
+		{ID: "product", Name: "Product owner", Acts: []string{ActSetPrice, ActOffer, ActAsk}, Goal: "more transactions"},
 	},
 	ShapeLog: {
 		{ID: "service_owner", Name: "Service owner", Acts: []string{ActFix, ActWatch}, Goal: "fewer errors"},

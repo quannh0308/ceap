@@ -25,7 +25,7 @@ var (
 	datasetPattern  = regexp.MustCompile(dataset.IDRule)
 )
 
-var kindsWithExecutor = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route", "hand_off", "guidance"}
+var kindsWithExecutor = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route", "hand_off", "guidance", "price_test"}
 
 func HasExecutor(kind string) bool { return slices.Contains(kindsWithExecutor, kind) }
 

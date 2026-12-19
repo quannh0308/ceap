@@ -1,7 +1,7 @@
 package program
 
 var (
-	ActionKinds     = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route", "hand_off", "guidance"}
+	ActionKinds     = []string{"ask", "auto_fill", "enrich", "fix", "hold", "route", "hand_off", "guidance", "price_test"}
 	AutoFillMethods = []string{"lookup_same_key"}
 	AskChannels     = []string{"email", "sms", "push", "webhook"}
 	BudgetKeys      = []string{
@@ -17,6 +17,8 @@ var (
 	HandOffTargets = []string{"s3", "webhook"}
 	HandOffFormats = []string{"jsonl", "csv"}
 	ApproveModes   = []string{"first_run", "every_run"}
+	AskModes       = []string{AskModePlaceHour}
+	PriceTestModes = []string{PriceTestRoute, PriceTestLetter}
 )
 
 const (
@@ -34,6 +36,10 @@ const (
 	ScheduleManual          = "manual"
 	MetricOutcomeQuery      = "outcome_query"
 	MaxOutcomeDays          = 365
+	KindPriceTest           = "price_test"
+	AskModePlaceHour        = "place_hour"
+	PriceTestRoute          = "route"
+	PriceTestLetter         = "letter"
 )
 
 func CostOf(a Action) float64 {
