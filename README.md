@@ -365,6 +365,17 @@ numbers, the strength label, the SQL and the data date. On dev, 130 test asks ov
 
 <picture><source media="(max-width: 700px)" srcset="docs/figures/ask-47-narrow.svg"><img src="docs/figures/ask-47.svg" alt="Built in milestone 47: ask CEAP in your own words"></picture>
 
+**Understanding with models (milestone 48, planned).** After each load,
+CEAP trains models that need no label in Glue: a zone x hour forecast,
+groups of zones, cards or customers, unusual days and entities, and
+what moved when a measure changed. Each output must beat a baseline or
+pass a stability check before it shows. A Bedrock analyst proposes
+ideas such as "yellow rides fell while for-hire pickups rose", and code
+checks each one with SQL; rejected ideas are kept and counted. The
+models drive actions such as a peak push through the owner's own app,
+with control zones, waiting for a person's Accept
+([spec 48](.kiro/specs/48-understanding-with-models/requirements.md)).
+
 **Pictures in your pages (milestone 45, built).** The default
 `drawings` app draws two pictures in this card style, from live state.
 The Summary's **What CEAP understood** shows four lanes: your tables,
