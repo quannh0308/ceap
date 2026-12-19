@@ -5,10 +5,13 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log"
 	"os"
 	"regexp"
+	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-lambda-go/lambda"
@@ -159,12 +162,31 @@ func start(ctx context.Context, c Clients, machine string, cand finders.Candidat
 	if err != nil {
 		return "", err
 	}
-	name := fmt.Sprintf("catchup-%.40s-v%d-%d", unsafeName.ReplaceAllString(cand.Dataset, "-"), cand.Version, c.Now().Unix())
-	out, err := c.Machine.StartExecution(ctx, &sfn.StartExecutionInput{StateMachineArn: aws.String(machine), Name: aws.String(name), Input: aws.String(string(input))})
+	out, err := c.Machine.StartExecution(ctx, &sfn.StartExecutionInput{StateMachineArn: aws.String(machine), Name: aws.String(runName(cand, c.Now())), Input: aws.String(string(input))})
+	var exists *sfntypes.ExecutionAlreadyExists
+	if errors.As(err, &exists) {
+		return "", nil
+	}
 	if err != nil {
 		return "", fmt.Errorf("start the model run of %s: %w", cand.Dataset, err)
 	}
 	return aws.ToString(out.ExecutionArn), nil
+}
+
+// runName names the run by version and cube build, so two passes that pick the same version at once start one
+// execution: Step Functions returns the running one for the same name and input. A version with no cube time is
+// named by the clock.
+func runName(cand finders.Candidate, now time.Time) string {
+	stamp := strings.Map(func(r rune) rune {
+		if r >= '0' && r <= '9' {
+			return r
+		}
+		return -1
+	}, cand.CubeAt)
+	if stamp == "" {
+		stamp = strconv.FormatInt(now.Unix(), 10)
+	}
+	return fmt.Sprintf("catchup-%.40s-v%d-%.14s", unsafeName.ReplaceAllString(cand.Dataset, "-"), cand.Version, stamp)
 }
 
 func main() {

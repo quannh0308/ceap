@@ -128,6 +128,7 @@ func (f *fakeLambda) Invoke(_ context.Context, in *awslambda.InvokeInput, _ ...f
 type fakeSfn struct {
 	running []string
 	start   *sfn.StartExecutionInput
+	exists  bool
 }
 
 func (f *fakeSfn) ListExecutions(_ context.Context, in *sfn.ListExecutionsInput, _ ...func(*sfn.Options)) (*sfn.ListExecutionsOutput, error) {
@@ -146,6 +147,9 @@ func (f *fakeSfn) ListExecutions(_ context.Context, in *sfn.ListExecutionsInput,
 
 func (f *fakeSfn) StartExecution(_ context.Context, in *sfn.StartExecutionInput, _ ...func(*sfn.Options)) (*sfn.StartExecutionOutput, error) {
 	f.start = in
+	if f.exists {
+		return nil, &sfntypes.ExecutionAlreadyExists{Message: aws.String("exists")}
+	}
 	return &sfn.StartExecutionOutput{ExecutionArn: aws.String("arn:exec/" + aws.ToString(in.Name))}, nil
 }
 
@@ -185,7 +189,7 @@ func TestTheAWSCallsReadAndStartWhatTheyShould(t *testing.T) {
 	if since := asked.ExpressionAttributeValues[":since"].(*types.AttributeValueMemberS).Value; since != "2026-12-19T13:48:47Z" || aws.ToString(asked.FilterExpression) != "#at >= :since" {
 		t.Fatalf("only runs on the current cube count: %s %s", since, aws.ToString(asked.FilterExpression))
 	}
-	if aws.ToString(machines.start.Name) != "catchup-telco_subscribers-v1-1797652800" || res.Started != "arn:exec/catchup-telco_subscribers-v1-1797652800" {
+	if aws.ToString(machines.start.Name) != "catchup-telco_subscribers-v1-20261219134847" || res.Started != "arn:exec/catchup-telco_subscribers-v1-20261219134847" {
 		t.Fatalf("start %+v result %+v", machines.start, res)
 	}
 	var input struct {
@@ -194,6 +198,24 @@ func TestTheAWSCallsReadAndStartWhatTheyShould(t *testing.T) {
 	}
 	if err := json.Unmarshal([]byte(aws.ToString(machines.start.Input)), &input); err != nil || !input.CatchUp || input.Detail.Dataset != "telco_subscribers" || input.Detail.Family != "telco" {
 		t.Fatalf("input %s", aws.ToString(machines.start.Input))
+	}
+}
+
+func TestASecondPassOnTheSameCubeStartsNothing(t *testing.T) {
+	lam := &fakeLambda{body: `[{"family":"t","dataset":"tlc_slice","version":2,"cube":"built","cubeAt":"2026-12-19T19:45:23Z"}]`}
+	query := func(context.Context, *dynamodb.QueryInput, ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
+		return &dynamodb.QueryOutput{}, nil
+	}
+	d := buildDeps(testEnv(), Clients{Lambda: lam, Machine: &fakeSfn{exists: true}, Budgets: fakeBudgets{}, Now: func() time.Time { return day }, Query: query})
+	res, err := d.Run(context.Background(), Event{CatchUp: "daily"})
+	if err != nil || res.Started != "" || !strings.Contains(res.Stopped, "another pass already ran") {
+		t.Fatalf("result %+v %v", res, err)
+	}
+}
+
+func TestARunWithNoCubeTimeIsNamedByTheClock(t *testing.T) {
+	if got := runName(finders.Candidate{Dataset: "tlc.slice", Version: 2}, day); got != "catchup-tlc-slice-v2-1797652800" {
+		t.Fatalf("name %s", got)
 	}
 }
 

@@ -70,6 +70,9 @@ func (d Deps) Run(ctx context.Context, e Event) (Result, error) {
 		}
 		if next {
 			res.Started, err = d.Start(ctx, c)
+			if err == nil && res.Started == "" {
+				res.Stopped = fmt.Sprintf("%s version %d: another pass already ran its model run on this cube", c.Dataset, c.Version)
+			}
 			slog.InfoContext(ctx, "catch-up started the model run", "dataset", c.Dataset, "version", c.Version, "execution", res.Started)
 			return res, err
 		}
