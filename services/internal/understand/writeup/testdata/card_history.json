@@ -1,0 +1,2448 @@
+{
+ "asked": {
+  "asked": [
+   {
+    "actionability": 1,
+    "answer": "The fraud rate by chip usage, highest first: Online Transaction 2.31% (66,983 of 2,897,650); Swipe Transaction 0.18% (27,605 of 15,629,136); Chip Transaction 0.17% (11,152 of 6,410,514). Fraud goes with chip usage here; this does not say why.",
+    "columns": [
+     "use_chip",
+     "is_fraud"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "rows with fraud over rows, by use chip",
+    "goal": "catch the risky transactions",
+    "id": "rate_type",
+    "method": "aggregate",
+    "metric": "fraud rate",
+    "numbers": {
+     "events_0": 66983,
+     "events_1": 27605,
+     "events_2": 11152,
+     "rate_0": 2.31,
+     "rate_1": 0.18,
+     "rate_2": 0.17,
+     "rows_0": 2897650,
+     "rows_1": 15629136,
+     "rows_2": 6410514,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 1,
+    "readiness": "ready",
+    "score": 0.1899,
+    "slots": {
+     "dimension": "use chip",
+     "outcome": "fraud"
+    },
+    "sql": [
+     "SELECT kind, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_card_history__cube\" WHERE _dataset_version = 8 AND grain = 'type' GROUP BY kind ORDER BY kind"
+    ],
+    "strength": "observed",
+    "template": "transaction.rate",
+    "text": "Which type of chip usage has the highest fraud rate?",
+    "value": 0.633,
+    "why": [
+     "value 0.63: covers 63.3% of fraud rows in the highest-rate use chip",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 24,937,300 rows",
+     "actionability 1.0: Risk lead can act on it"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "Swipe transactions move the most amount, accounting for 61.7% of the total. This includes 15,629,136 rows. Chip transactions follow with 24.4%, covering 6,410,514 rows. Online transactions make up 13.9% with 2,897,650 rows.",
+    "columns": [
+     "use_chip",
+     "amount"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "sum of amount by use chip over the total",
+    "goal": "catch the risky transactions",
+    "id": "amount_type",
+    "method": "aggregate",
+    "metric": "share of amount",
+    "numbers": {
+     "amount_0": 61.7,
+     "amount_1": 24.4,
+     "amount_2": 13.9,
+     "rows_0": 15629136,
+     "rows_1": 6410514,
+     "rows_2": 2897650,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 2,
+    "readiness": "ready",
+    "score": 0.0555,
+    "slots": {
+     "dimension": "use chip",
+     "metric": "amount"
+    },
+    "sql": [
+     "SELECT kind, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_card_history__cube\" WHERE _dataset_version = 8 AND grain = 'type' GROUP BY kind ORDER BY kind"
+    ],
+    "strength": "observed",
+    "template": "transaction.amount.type",
+    "text": "Which type of transaction involving a chip moves the largest amount?",
+    "value": 0.617,
+    "why": [
+     "value 0.62: covers 61.7% of amount",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 24,937,300 rows",
+     "actionability 0.3: another party must act: the finance, not the risk lead"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "The amount band with the highest fraud rate is 0, at 12.12% (3,595 out of 29,666). Next is 0.01 to 0.10 at 2.67% (223 out of 8,352). Then 0.10 to 1 at 1.36% (5,848 out of 431,170). Then 1,000 to 10,000 at 1.29% (263 out of 20,410). Then 100 to 1,000 at 1.18% (34,946 out of 2,963,176). Then minus 100 to 1,000 at 1.04% (1,783 out of 171,560). There are 6 more bands. Fraud goes with amount band here; this does not say why.",
+    "columns": [
+     "amount",
+     "is_fraud"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "rows with fraud over rows, by amount band",
+    "goal": "catch the risky transactions",
+    "id": "rate_band",
+    "method": "aggregate",
+    "metric": "fraud rate",
+    "numbers": {
+     "events_0": 3595,
+     "events_1": 223,
+     "events_2": 5848,
+     "events_3": 263,
+     "events_4": 34946,
+     "events_5": 1783,
+     "label_0_0": 0,
+     "label_1_0": 0.01,
+     "label_1_1": 0.1,
+     "label_2_0": 0.1,
+     "label_2_1": 1,
+     "label_3_0": 1000,
+     "label_3_1": 10000,
+     "label_4_0": 100,
+     "label_4_1": 1000,
+     "label_5_0": 100,
+     "label_5_1": 1000,
+     "more": 6,
+     "rate_0": 12.12,
+     "rate_1": 2.67,
+     "rate_2": 1.36,
+     "rate_3": 1.29,
+     "rate_4": 1.18,
+     "rate_5": 1.04,
+     "rows_0": 29666,
+     "rows_1": 8352,
+     "rows_2": 431170,
+     "rows_3": 20410,
+     "rows_4": 2963176,
+     "rows_5": 171560,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 3,
+    "readiness": "ready",
+    "score": 0.0102,
+    "slots": {
+     "dimension": "amount band",
+     "outcome": "fraud"
+    },
+    "sql": [
+     "SELECT band, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_card_history__cube\" WHERE _dataset_version = 8 AND grain = 'band' GROUP BY band ORDER BY band"
+    ],
+    "strength": "observed",
+    "template": "transaction.rate",
+    "text": "Which amount band has the highest fraud rate?",
+    "value": 0.034,
+    "why": [
+     "value 0.03: covers 3.4% of fraud rows in the highest-rate amount band",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 24,937,300 rows",
+     "actionability 1.0: Risk lead can act on it"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "Among 311 months with at least 1,000 rows, the fraud rate peaks in February 1997 at 4.77% (147 out of 3,082). The lowest fraud rate is 0.00% (0 out of 1,184) in April 1994.",
+    "columns": [
+     "timestamp",
+     "is_fraud"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "rows with fraud over rows, by month",
+    "goal": "catch the risky transactions",
+    "id": "rate_time",
+    "method": "aggregate",
+    "metric": "fraud rate",
+    "numbers": {
+     "buckets": 311,
+     "hi_0": 1997,
+     "hi_1": 2,
+     "hi_events": 147,
+     "hi_rate": 4.77,
+     "hi_rows": 3082,
+     "lo_0": 1994,
+     "lo_1": 4,
+     "lo_events": 0,
+     "lo_rate": 0,
+     "lo_rows": 1184,
+     "min_rows": 1000,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 4,
+    "readiness": "ready",
+    "score": 0.0003,
+    "slots": {
+     "dimension": "month",
+     "outcome": "fraud"
+    },
+    "sql": [
+     "SELECT month, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_card_history__cube\" WHERE _dataset_version = 8 AND grain = 'day' GROUP BY month ORDER BY month"
+    ],
+    "strength": "observed",
+    "template": "transaction.rate.time",
+    "text": "In which month does the fraud rate reach its peak?",
+    "value": 0.001,
+    "why": [
+     "value 0.00: covers 0.1% of fraud rows in the highest-rate month",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 24,937,300 rows",
+     "actionability 1.0: Risk lead can act on it"
+    ]
+   }
+  ],
+  "askedAt": "2026-12-19T17:40:35Z",
+  "cannot": [
+   "Personal and key columns are not dimensions: CEAP cannot rank single customers, cards or accounts here."
+  ],
+  "costUsd": 0.0002,
+  "dataset": "card_history",
+  "goals": [
+   "catch the risky transactions"
+  ],
+  "id": "card_history",
+  "modelUsed": true,
+  "queries": 3,
+  "role": "risk_lead",
+  "rolePick": "offered",
+  "roles": [
+   {
+    "goal": "catch the risky transactions",
+    "id": "risk_lead",
+    "name": "Risk lead"
+   },
+   {
+    "goal": "know where the money moves",
+    "id": "finance",
+    "name": "Finance"
+   },
+   {
+    "goal": "more transactions",
+    "id": "product",
+    "name": "Product owner"
+   }
+  ],
+  "shape": "transaction",
+  "status": "ready",
+  "version": 8
+ },
+ "built": {
+  "tables": [
+   {
+    "bytes": 1323059196,
+    "files": 8,
+    "table": "ds_card_history__feat_label_card_history_is_fraud"
+   },
+   {
+    "bytes": 8087,
+    "files": 1,
+    "table": "ds_card_history__find_segments"
+   },
+   {
+    "bytes": 33188307,
+    "files": 2,
+    "table": "ds_card_history__cube"
+   },
+   {
+    "bytes": 186265,
+    "files": 1,
+    "table": "ds_card_episodes"
+   },
+   {
+    "bytes": 523963927,
+    "files": 5,
+    "table": "ds_card_history"
+   },
+   {
+    "bytes": 25483,
+    "files": 1,
+    "table": "ds_card_history__find_anomalies"
+   },
+   {
+    "bytes": 17411647,
+    "files": 2,
+    "table": "ds_card_history__sample"
+   },
+   {
+    "bytes": 6949,
+    "files": 1,
+    "table": "ds_card_history__find_forecast"
+   },
+   {
+    "bytes": 9169,
+    "files": 1,
+    "table": "ds_card_history__hypotheses"
+   },
+   {
+    "bytes": 18718,
+    "files": 1,
+    "table": "ds_card_history__find_changes"
+   },
+   {
+    "bytes": 1323059142,
+    "files": 8,
+    "table": "ds_card_episodes__feat_label_card_history_is_fraud"
+   }
+  ]
+ },
+ "cost": {
+  "glue14d": {
+   "ceap-dev-anomaly": {
+    "dpuSec": 1380,
+    "runs": 7,
+    "usd": 0.169
+   },
+   "ceap-dev-checks": {
+    "dpuSec": 2409,
+    "runs": 7,
+    "usd": 0.294
+   },
+   "ceap-dev-find-anomalies": {
+    "dpuSec": 1754,
+    "runs": 4,
+    "usd": 0.214
+   },
+   "ceap-dev-find-changes": {
+    "dpuSec": 6967,
+    "runs": 4,
+    "usd": 0.852
+   },
+   "ceap-dev-find-forecast": {
+    "dpuSec": 1154,
+    "runs": 4,
+    "usd": 0.141
+   },
+   "ceap-dev-find-segments": {
+    "dpuSec": 985,
+    "runs": 4,
+    "usd": 0.12
+   },
+   "ceap-dev-hypotheses": {
+    "dpuSec": 406,
+    "runs": 2,
+    "usd": 0.05
+   },
+   "ceap-dev-ingest": {
+    "dpuSec": 1806,
+    "runs": 6,
+    "usd": 0.221
+   },
+   "ceap-dev-profile": {
+    "dpuSec": 1548,
+    "runs": 3,
+    "usd": 0.189
+   },
+   "ceap-dev-profiles": {
+    "dpuSec": 821,
+    "runs": 4,
+    "usd": 0.1
+   }
+  },
+  "rate": "standard 0.44 USD a DPU-hour; Flex runs counted at the standard rate"
+ },
+ "family": "card_history",
+ "findings": {
+  "id": "card_history",
+  "items": [
+   {
+    "chip": "Unusual cards",
+    "finder": "anomalies",
+    "judge": {
+     "bar": 0.8,
+     "name": "spike_recall",
+     "passed": true,
+     "value": 0.96
+    },
+    "link": "models/anomalies",
+    "text": "7 of 6,139 cards look unusual; 4 of them hold is fraud rows.",
+    "version": 8
+   },
+   {
+    "chip": "What changed, parts sum",
+    "finder": "changes",
+    "judge": {
+     "bar": 1,
+     "name": "move",
+     "passed": true,
+     "value": 1
+    },
+    "link": "models/changes",
+    "text": "Transactions rose 364.7% from Dec 1999.",
+    "version": 8
+   }
+  ],
+  "skipped": [],
+  "version": 8
+ },
+ "home": {
+  "headline": [
+   {
+    "label": "rows in 2 tables",
+    "note": "most are card payments (24,937,300); Sep 1994 to Feb 2020",
+    "pin": "25c4ea31dc6d2471a342f57ae3a3f97a9ed42b76ee28dc8f956cca7f47a6e31d",
+    "unit": "count",
+    "value": 24952800
+   },
+   {
+    "label": "of values filled",
+    "pin": "25c4ea31dc6d2471a342f57ae3a3f97a9ed42b76ee28dc8f956cca7f47a6e31d",
+    "unit": "share",
+    "value": 0.9999584202263447
+   }
+  ],
+  "numbers": {
+   "from": "1994-09-25",
+   "fromBy": "card_history",
+   "largest": "card_history",
+   "rows": 24952800,
+   "tables": [
+    {
+     "cells": 349122200,
+     "dataset": "card_history",
+     "filled": 349122200,
+     "from": "1994-09-25",
+     "kind": "event",
+     "noun": "card payment",
+     "rows": 24937300,
+     "to": "2020-02-24"
+    },
+    {
+     "cells": 62000,
+     "dataset": "card_episodes",
+     "filled": 47481,
+     "from": "1995-04-14",
+     "kind": "event",
+     "noun": "episode",
+     "rows": 15500,
+     "to": "2020-02-07"
+    }
+   ],
+   "to": "2020-02-24",
+   "toBy": "card_history",
+   "trimmed": 48367
+  },
+  "quality": {
+   "completeness": 0.9999584202263447,
+   "issues": [
+    {
+     "actionId": "request-card_episodes",
+     "column": "stolen_at",
+     "count": 14519,
+     "dataset": "card_episodes",
+     "fixBy": "source",
+     "id": "empty:card_episodes:stolen_at",
+     "label": "No stolen at",
+     "of": 15500,
+     "severity": "high",
+     "share": 0.9367096774193548,
+     "unit": "episodes"
+    },
+    {
+     "actionId": "status-columns",
+     "count": 14,
+     "dataset": "card_episodes",
+     "fixBy": "ceap",
+     "id": "check:card_episodes:anomaly:rows",
+     "label": "Unusual records",
+     "of": 15500,
+     "severity": "medium",
+     "share": 0.000903,
+     "unit": "episodes"
+    }
+   ],
+   "total": 2,
+   "totalPin": "855f955ad59cff0cedefa43067869ed4ed79a9296b4363dcf9ead27003317ea1"
+  },
+  "sentence": "Bank data: 24,952,800 rows in 2 tables, Sep 1994 to Feb 2020. Most are card payments (24,937,300). About 48,367 rows dated outside this range are left out.",
+  "standsOut": [
+   {
+    "dataset": "card_history with card_episodes",
+    "finding": "The days from stolen at to timestamp change with card index: 580.1 at 7 and -983.5 at 4.",
+    "kind": "relation",
+    "question": "Why do rows with card index 7 take 580.1 days from stolen at to timestamp, against -983.5 days for card index 4?"
+   },
+   {
+    "dataset": "card_history with card_episodes",
+    "finding": "The days from compromised at to timestamp change with card index: 675.8 at 4 and -801.2 at 8.",
+    "kind": "relation",
+    "question": "Why do rows with card index 4 take 675.8 days from compromised at to timestamp, against -801.2 days for card index 8?"
+   },
+   {
+    "dataset": "card_episodes",
+    "finding": "card_episodes has 110 rows by compromised at on 2009-02-25; the median day has 1.",
+    "kind": "spike",
+    "question": "What happened on 2009-02-25, when card_episodes had 110 rows?"
+   }
+  ]
+ },
+ "main": {
+  "table": "card_history",
+  "version": 8
+ },
+ "name": "Card",
+ "practices": [],
+ "proposals": {
+  "ask": {
+   "mode": "route",
+   "notPossible": [
+    "send a personal message from CEAP"
+   ],
+   "personKey": "user",
+   "possible": [
+    "send the list of customers to your system through Route, with a holdout",
+    "follow one customer across rows"
+   ],
+   "text": "This data names each customer by user but holds no email or phone. CEAP cannot message them. It can send the list to your system through the Route action, with a holdout."
+  },
+  "business": [
+   {
+    "accept": {
+     "acceptedAt": "2026-12-19T21:14:19Z",
+     "acceptedBy": "admin@example.com",
+     "can": true,
+     "program": "merchant-warning-card-history-5192",
+     "programVersion": 2
+    },
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [
+     "Warn cardholders who paid at book, magazine and newspaper sellers: 39.73% of 31,610 payments there were fraud, 93.7x the overall 0.42%. 65 cards were used there in the last 30 days of data; half are held out at random and get no warning. The issuer's own system sends it."
+    ],
+    "goal": "Less card fraud at risky merchants",
+    "id": "mw-card_history-8-5192",
+    "kind": "route",
+    "lever": "keep",
+    "next": "holdout test of warned cards against held-out cards",
+    "questionId": "",
+    "rank": 1,
+    "saw": [],
+    "score": 0,
+    "strength": "observed",
+    "title": "Warn cardholders who paid at book, magazine and newspaper sellers",
+    "warning": {
+     "cards": 65,
+     "fraud": 12559,
+     "holdout": 0.5,
+     "kind": "merchant_warning",
+     "mcc": "5192",
+     "measure": "CEAP reads fraud rows and disputed rows per card in the next 30 days of new data, warned cards against held-out cards.",
+     "message": "We saw unusual activity at some book, magazine and newspaper sellers. Check your recent payments and tell us if one is not yours.",
+     "overall": 0.42,
+     "planId": "mw-card_history-8-5192",
+     "rows": 31610,
+     "share": 39.73,
+     "sql": "SELECT CAST(\"mcc\" AS varchar), count(*), sum(CAST(\"is_fraud\" AS bigint)) FROM \"ds_card_history\" WHERE _dataset_version = 8 GROUP BY 1 ORDER BY 1",
+     "state": "accepted",
+     "synthetic": "This card data is synthetic with injected fraud: the finding describes the data.",
+     "text": "Warn cardholders who paid at book, magazine and newspaper sellers: 39.73% of 31,610 payments there were fraud, 93.7x the overall 0.42%. 65 cards were used there in the last 30 days of data; half are held out at random and get no warning. The issuer's own system sends it.",
+     "times": 93.7,
+     "type": "book, magazine and newspaper sellers"
+    },
+    "where": "65 cards, half held out",
+    "who": "the card issuer's own system"
+   },
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [
+     "rate_band"
+    ],
+    "goal": "catch the risky transactions",
+    "id": "block",
+    "kind": "review",
+    "lever": "block",
+    "next": "holdout test",
+    "questionId": "rate_type",
+    "rank": 2,
+    "saw": [
+     "The fraud rate by chip usage, highest first: Online Transaction 2.31% (66,983 of 2,897,650); Swipe Transaction 0.18% (27,605 of 15,629,136); Chip Transaction 0.17% (11,152 of 6,410,514). Fraud goes with chip usage here; this does not say why.",
+     "The amount band with the highest fraud rate is 0, at 12.12% (3,595 out of 29,666). Next is 0.01 to 0.10 at 2.67% (223 out of 8,352). Then 0.10 to 1 at 1.36% (5,848 out of 431,170). Then 1,000 to 10,000 at 1.29% (263 out of 20,410). Then 100 to 1,000 at 1.18% (34,946 out of 2,963,176). Then minus 100 to 1,000 at 1.04% (1,783 out of 171,560). There are 6 more bands. Fraud goes with amount band here; this does not say why."
+    ],
+    "score": 0.1899,
+    "title": "Review the riskiest transactions first, within a daily alert budget",
+    "where": "the rows with use chip Online Transaction, 2.31% (66,983 of 2,897,650), the highest fraud rate",
+    "who": "you, the risk lead"
+   },
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [],
+    "goal": "catch the risky transactions",
+    "id": "forecast",
+    "kind": "plan",
+    "lever": "forecast",
+    "next": "holdout test",
+    "questionId": "amount_type",
+    "rank": 3,
+    "saw": [
+     "Swipe transactions move the most amount, accounting for 61.7% of the total. This includes 15,629,136 rows. Chip transactions follow with 24.4%, covering 6,410,514 rows. Online transactions make up 13.9% with 2,897,650 rows."
+    ],
+    "score": 0.0555,
+    "title": "Plan cash by the type that moves the most money",
+    "where": "use chip Swipe Transaction, 61.7% of amount",
+    "who": "the finance; you can ask them"
+   },
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [],
+    "goal": "catch the risky transactions",
+    "id": "review",
+    "kind": "review",
+    "lever": "review",
+    "next": "holdout test",
+    "questionId": "rate_time",
+    "rank": 4,
+    "saw": [
+     "Among 311 months with at least 1,000 rows, the fraud rate peaks in February 1997 at 4.77% (147 out of 3,082). The lowest fraud rate is 0.00% (0 out of 1,184) in April 1994."
+    ],
+    "score": 0.0003,
+    "title": "Staff reviews for the months with the highest fraud rate",
+    "where": "month 1997-02, the highest fraud rate: 4.77% (147 of 3,082)",
+    "who": "you, the risk lead"
+   }
+  ],
+  "id": "card_history",
+  "mode": "data_only",
+  "proposals": [
+   {
+    "accept": {
+     "enabled": true,
+     "text": "Accept starts: Ask the source owner to fill stolen at, 14,519 episodes."
+    },
+    "actions": [
+     {
+      "count": 14519,
+      "id": "request-card_episodes",
+      "kind": "data_request",
+      "state": "suggested",
+      "title": "Ask the source owner to fill stolen at",
+      "unit": "episodes"
+     }
+    ],
+    "assumptions": [
+     "The source owner can fill these columns."
+    ],
+    "decisions": [],
+    "expected": {
+     "decider": "none",
+     "text": "No expected result yet: measured on the quality page, not learned."
+    },
+    "goal": "complete-data",
+    "limits": [],
+    "outcome": {
+     "label": "The empty columns get filled",
+     "name": "complete-data",
+     "reason": "measured on the quality page, not learned",
+     "state": "cannot_learn"
+    },
+    "questions": [],
+    "risks": [
+     "The outcome cannot be learned yet: measured on the quality page, not learned."
+    ],
+    "saw": [
+     {
+      "source": "data",
+      "text": "14,519 of 15,500 episodes in card_episodes (93.7%) have no stolen at."
+     }
+    ],
+    "source": "data",
+    "state": "open",
+    "summary": "Fill the empty columns. CEAP would start: ask the source owner to fill stolen at. No expected result yet: measured on the quality page, not learned.",
+    "title": "Fill the empty columns"
+   },
+   {
+    "accept": {
+     "enabled": false,
+     "text": "Nothing to start yet: a label outcome is learned after a person accepts it."
+    },
+    "actions": [],
+    "assumptions": [
+     "is_fraud = 1 marks a row worth catching.",
+     "card_history.scenario_id is left out of the features: set by the data generator from the label or its scenario.",
+     "card_history.scenario is left out of the features: set by the data generator from the label or its scenario.",
+     "card_history.origin is left out of the features: set by the data generator from the label or its scenario.",
+     "card_history.split is left out of the features: set by the data generator from the label or its scenario.",
+     "card_history.episode is left out of the features: set by the data generator from the label or its scenario.",
+     "card_history.is_probe is left out of the features: set by the data generator from the label or its scenario.",
+     "card_episodes.episode is left out of the features: describes the scripted episode behind the label.",
+     "card_episodes.kind is left out of the features: describes the scripted episode behind the label.",
+     "card_episodes.compromised_at is left out of the features: describes the scripted episode behind the label.",
+     "card_episodes.stolen_at is left out of the features: describes the scripted episode behind the label."
+    ],
+    "decisions": [],
+    "expected": {
+     "decider": "none",
+     "text": "No expected result yet: a label outcome is learned after a person accepts it."
+    },
+    "goal": "learn-is-fraud",
+    "limits": [],
+    "outcome": {
+     "basis": "profile",
+     "examples": 24937300,
+     "label": "Learn which card payments are fraud",
+     "name": "label-card_history-is_fraud",
+     "positives": 105740,
+     "reason": "a label outcome is learned after a person accepts it",
+     "state": "cannot_learn"
+    },
+    "questions": [],
+    "risks": [
+     "The outcome cannot be learned yet: a label outcome is learned after a person accepts it.",
+     "No suggested action serves this goal yet."
+    ],
+    "saw": [
+     {
+      "source": "data",
+      "text": "is_fraud marks 105,740 of 24,937,300 card payments (0.42%)."
+     }
+    ],
+    "source": "data",
+    "state": "open",
+    "summary": "Learn which card payments are fraud. No expected result yet: a label outcome is learned after a person accepts it.",
+    "title": "Learn which card payments are fraud"
+   }
+  ],
+  "reason": "no brief yet, so CEAP proposes goals from the data alone and states its assumptions",
+  "state": "none"
+ },
+ "readAt": "2026-12-19T21:00:00Z",
+ "runs": [
+  {
+   "cost": {
+    "estimate": true,
+    "perMonthUsd": 0,
+    "perRunUsd": 0.3953888888888889,
+    "source": "job_run"
+   },
+   "flow": "first_model",
+   "last": "2026-12-19T18:42:26.179Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "lambda",
+    "stepfunctions"
+   ],
+   "title": "First model on settle",
+   "triggers": [
+    "When the data settles"
+   ]
+  },
+  {
+   "cost": {
+    "estimate": false,
+    "perMonthUsd": 0.40987799999999996,
+    "perRunUsd": 0.215223,
+    "source": "gate"
+   },
+   "flow": "new_data",
+   "last": "2026-12-18T21:25:01.132Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "When new data lands",
+   "triggers": [
+    "When you upload a file",
+    "When an import runs",
+    "When a log run lands"
+   ]
+  },
+  {
+   "cost": null,
+   "flow": "import",
+   "last": "2026-12-18T21:25:01.132Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "Imports",
+   "triggers": [
+    "When an import starts"
+   ]
+  },
+  {
+   "cost": null,
+   "flow": "campaign",
+   "last": null,
+   "lastState": null,
+   "next": null,
+   "services": [
+    "run_status",
+    "stepfunctions"
+   ],
+   "title": "Merchant warning card history 5192",
+   "triggers": [
+    "When you start it"
+   ]
+  }
+ ],
+ "story": {
+  "builtAt": "2026-12-18T21:47:12Z",
+  "cleanRows": 23696823,
+  "dataset": "card_history",
+  "id": "card_history",
+  "rows": 24937300,
+  "rules": [
+   {
+    "count": 1240477,
+    "examples": [
+     {
+      "amount": "-77.0",
+      "card": "9723",
+      "card_index": "3",
+      "mcc": "5499",
+      "merchant_city": "Plano",
+      "row_id": "11956237",
+      "timestamp": "2016-01-20 16:36:00.000000",
+      "use_chip": "Chip Transaction"
+     },
+     {
+      "amount": "-94.0",
+      "card": "9723",
+      "card_index": "3",
+      "mcc": "5541",
+      "merchant_city": "Plano",
+      "row_id": "11956328",
+      "timestamp": "2016-01-27 16:56:00.000000",
+      "use_chip": "Chip Transaction"
+     },
+     {
+      "amount": "-83.0",
+      "card": "9723",
+      "card_index": "3",
+      "mcc": "5499",
+      "merchant_city": "Plano",
+      "row_id": "11956772",
+      "timestamp": "2016-03-12 13:24:00.000000",
+      "use_chip": "Chip Transaction"
+     },
+     {
+      "amount": "-89.0",
+      "card": "9723",
+      "card_index": "3",
+      "mcc": "5499",
+      "merchant_city": "Plano",
+      "row_id": "11956825",
+      "timestamp": "2016-03-17 07:54:00.000000",
+      "use_chip": "Chip Transaction"
+     },
+     {
+      "amount": "-94.0",
+      "card": "9723",
+      "card_index": "3",
+      "mcc": "5499",
+      "merchant_city": "Plano",
+      "row_id": "11956871",
+      "timestamp": "2016-03-22 13:01:00.000000",
+      "use_chip": "Chip Transaction"
+     }
+    ],
+    "kind": "refund",
+    "months": [
+     "2020-01",
+     "2020-02",
+     "2017-08",
+     "2019-08",
+     "2013-07",
+     "2017-07",
+     "2013-08",
+     "2016-07",
+     "2017-10",
+     "2019-03",
+     "2018-08",
+     "2015-07"
+    ],
+    "name": "negative amount, likely a refund or reversal",
+    "share": 0.04974383754456176,
+    "sql": "CAST(\"amount\" AS double) < 0"
+   }
+  ],
+  "shape": "transaction",
+  "shapeLine": "One row per card payment, with its time and amount.",
+  "starts": [],
+  "statements": [
+   {
+    "cells": "_dataset_version = 8 AND grain = 'day'",
+    "chart": {
+     "kind": "line",
+     "points": [
+      {
+       "label": "1991-01",
+       "value": 55
+      },
+      {
+       "label": "1991-02",
+       "value": 48
+      },
+      {
+       "label": "1991-03",
+       "value": 45
+      },
+      {
+       "label": "1991-04",
+       "value": 48
+      },
+      {
+       "label": "1991-05",
+       "value": 45
+      },
+      {
+       "label": "1991-06",
+       "value": 52
+      },
+      {
+       "label": "1991-07",
+       "value": 193
+      },
+      {
+       "label": "1991-08",
+       "value": 164
+      },
+      {
+       "label": "1991-09",
+       "value": 197
+      },
+      {
+       "label": "1991-10",
+       "value": 155
+      },
+      {
+       "label": "1991-11",
+       "value": 179
+      },
+      {
+       "label": "1991-12",
+       "value": 426
+      },
+      {
+       "label": "1992-01",
+       "value": 419
+      },
+      {
+       "label": "1992-02",
+       "value": 370
+      },
+      {
+       "label": "1992-03",
+       "value": 426
+      },
+      {
+       "label": "1992-04",
+       "value": 427
+      },
+      {
+       "label": "1992-05",
+       "value": 442
+      },
+      {
+       "label": "1992-06",
+       "value": 366
+      },
+      {
+       "label": "1992-07",
+       "value": 406
+      },
+      {
+       "label": "1992-08",
+       "value": 415
+      },
+      {
+       "label": "1992-09",
+       "value": 376
+      },
+      {
+       "label": "1992-10",
+       "value": 375
+      },
+      {
+       "label": "1992-11",
+       "value": 519
+      },
+      {
+       "label": "1992-12",
+       "value": 598
+      },
+      {
+       "label": "1993-01",
+       "value": 627
+      },
+      {
+       "label": "1993-02",
+       "value": 555
+      },
+      {
+       "label": "1993-03",
+       "value": 610
+      },
+      {
+       "label": "1993-04",
+       "value": 592
+      },
+      {
+       "label": "1993-05",
+       "value": 691
+      },
+      {
+       "label": "1993-06",
+       "value": 695
+      },
+      {
+       "label": "1993-07",
+       "value": 730
+      },
+      {
+       "label": "1993-08",
+       "value": 779
+      },
+      {
+       "label": "1993-09",
+       "value": 756
+      },
+      {
+       "label": "1993-10",
+       "value": 767
+      },
+      {
+       "label": "1993-11",
+       "value": 784
+      },
+      {
+       "label": "1993-12",
+       "value": 843
+      },
+      {
+       "label": "1994-01",
+       "value": 867
+      },
+      {
+       "label": "1994-02",
+       "value": 737
+      },
+      {
+       "label": "1994-03",
+       "value": 877
+      },
+      {
+       "label": "1994-04",
+       "value": 1184
+      },
+      {
+       "label": "1994-05",
+       "value": 1204
+      },
+      {
+       "label": "1994-06",
+       "value": 1190
+      },
+      {
+       "label": "1994-07",
+       "value": 1217
+      },
+      {
+       "label": "1994-08",
+       "value": 1392
+      },
+      {
+       "label": "1994-09",
+       "value": 1400
+      },
+      {
+       "label": "1994-10",
+       "value": 1364
+      },
+      {
+       "label": "1994-11",
+       "value": 1502
+      },
+      {
+       "label": "1994-12",
+       "value": 1580
+      },
+      {
+       "label": "1995-01",
+       "value": 1657
+      },
+      {
+       "label": "1995-02",
+       "value": 1627
+      },
+      {
+       "label": "1995-03",
+       "value": 1707
+      },
+      {
+       "label": "1995-04",
+       "value": 1771
+      },
+      {
+       "label": "1995-05",
+       "value": 1663
+      },
+      {
+       "label": "1995-06",
+       "value": 1624
+      },
+      {
+       "label": "1995-07",
+       "value": 1757
+      },
+      {
+       "label": "1995-08",
+       "value": 1791
+      },
+      {
+       "label": "1995-09",
+       "value": 1787
+      },
+      {
+       "label": "1995-10",
+       "value": 1793
+      },
+      {
+       "label": "1995-11",
+       "value": 1951
+      },
+      {
+       "label": "1995-12",
+       "value": 2045
+      },
+      {
+       "label": "1996-01",
+       "value": 1960
+      },
+      {
+       "label": "1996-02",
+       "value": 1965
+      },
+      {
+       "label": "1996-03",
+       "value": 2272
+      },
+      {
+       "label": "1996-04",
+       "value": 2135
+      },
+      {
+       "label": "1996-05",
+       "value": 2458
+      },
+      {
+       "label": "1996-06",
+       "value": 2485
+      },
+      {
+       "label": "1996-07",
+       "value": 2591
+      },
+      {
+       "label": "1996-08",
+       "value": 2751
+      },
+      {
+       "label": "1996-09",
+       "value": 2627
+      },
+      {
+       "label": "1996-10",
+       "value": 2985
+      },
+      {
+       "label": "1996-11",
+       "value": 2891
+      },
+      {
+       "label": "1996-12",
+       "value": 3287
+      },
+      {
+       "label": "1997-01",
+       "value": 3326
+      },
+      {
+       "label": "1997-02",
+       "value": 3082
+      },
+      {
+       "label": "1997-03",
+       "value": 3885
+      },
+      {
+       "label": "1997-04",
+       "value": 3774
+      },
+      {
+       "label": "1997-05",
+       "value": 4283
+      },
+      {
+       "label": "1997-06",
+       "value": 4142
+      },
+      {
+       "label": "1997-07",
+       "value": 4482
+      },
+      {
+       "label": "1997-08",
+       "value": 4537
+      },
+      {
+       "label": "1997-09",
+       "value": 4252
+      },
+      {
+       "label": "1997-10",
+       "value": 4708
+      },
+      {
+       "label": "1997-11",
+       "value": 4678
+      },
+      {
+       "label": "1997-12",
+       "value": 5101
+      },
+      {
+       "label": "1998-01",
+       "value": 5331
+      },
+      {
+       "label": "1998-02",
+       "value": 5240
+      },
+      {
+       "label": "1998-03",
+       "value": 5582
+      },
+      {
+       "label": "1998-04",
+       "value": 5715
+      },
+      {
+       "label": "1998-05",
+       "value": 6430
+      },
+      {
+       "label": "1998-06",
+       "value": 6391
+      },
+      {
+       "label": "1998-07",
+       "value": 7283
+      },
+      {
+       "label": "1998-08",
+       "value": 7028
+      },
+      {
+       "label": "1998-09",
+       "value": 7149
+      },
+      {
+       "label": "1998-10",
+       "value": 7798
+      },
+      {
+       "label": "1998-11",
+       "value": 7493
+      },
+      {
+       "label": "1998-12",
+       "value": 7793
+      },
+      {
+       "label": "1999-01",
+       "value": 8300
+      },
+      {
+       "label": "1999-02",
+       "value": 8161
+      },
+      {
+       "label": "1999-03",
+       "value": 8847
+      },
+      {
+       "label": "1999-04",
+       "value": 8931
+      },
+      {
+       "label": "1999-05",
+       "value": 9679
+      },
+      {
+       "label": "1999-06",
+       "value": 9619
+      },
+      {
+       "label": "1999-07",
+       "value": 10094
+      },
+      {
+       "label": "1999-08",
+       "value": 10361
+      },
+      {
+       "label": "1999-09",
+       "value": 10537
+      },
+      {
+       "label": "1999-10",
+       "value": 11350
+      },
+      {
+       "label": "1999-11",
+       "value": 11398
+      },
+      {
+       "label": "1999-12",
+       "value": 12433
+      },
+      {
+       "label": "2000-01",
+       "value": 12826
+      },
+      {
+       "label": "2000-02",
+       "value": 12062
+      },
+      {
+       "label": "2000-03",
+       "value": 14291
+      },
+      {
+       "label": "2000-04",
+       "value": 13736
+      },
+      {
+       "label": "2000-05",
+       "value": 14813
+      },
+      {
+       "label": "2000-06",
+       "value": 15225
+      },
+      {
+       "label": "2000-07",
+       "value": 15689
+      },
+      {
+       "label": "2000-08",
+       "value": 15787
+      },
+      {
+       "label": "2000-09",
+       "value": 15831
+      },
+      {
+       "label": "2000-10",
+       "value": 16381
+      },
+      {
+       "label": "2000-11",
+       "value": 16144
+      },
+      {
+       "label": "2000-12",
+       "value": 16960
+      },
+      {
+       "label": "2001-01",
+       "value": 18192
+      },
+      {
+       "label": "2001-02",
+       "value": 16952
+      },
+      {
+       "label": "2001-03",
+       "value": 19604
+      },
+      {
+       "label": "2001-04",
+       "value": 19909
+      },
+      {
+       "label": "2001-05",
+       "value": 21176
+      },
+      {
+       "label": "2001-06",
+       "value": 21473
+      },
+      {
+       "label": "2001-07",
+       "value": 22786
+      },
+      {
+       "label": "2001-08",
+       "value": 23633
+      },
+      {
+       "label": "2001-09",
+       "value": 22760
+      },
+      {
+       "label": "2001-10",
+       "value": 24331
+      },
+      {
+       "label": "2001-11",
+       "value": 23774
+      },
+      {
+       "label": "2001-12",
+       "value": 25150
+      },
+      {
+       "label": "2002-01",
+       "value": 25676
+      },
+      {
+       "label": "2002-02",
+       "value": 23778
+      },
+      {
+       "label": "2002-03",
+       "value": 27116
+      },
+      {
+       "label": "2002-04",
+       "value": 27117
+      },
+      {
+       "label": "2002-05",
+       "value": 29269
+      },
+      {
+       "label": "2002-06",
+       "value": 29054
+      },
+      {
+       "label": "2002-07",
+       "value": 30611
+      },
+      {
+       "label": "2002-08",
+       "value": 31639
+      },
+      {
+       "label": "2002-09",
+       "value": 30968
+      },
+      {
+       "label": "2002-10",
+       "value": 33108
+      },
+      {
+       "label": "2002-11",
+       "value": 32412
+      },
+      {
+       "label": "2002-12",
+       "value": 34563
+      },
+      {
+       "label": "2003-01",
+       "value": 35136
+      },
+      {
+       "label": "2003-02",
+       "value": 33213
+      },
+      {
+       "label": "2003-03",
+       "value": 37578
+      },
+      {
+       "label": "2003-04",
+       "value": 36767
+      },
+      {
+       "label": "2003-05",
+       "value": 38422
+      },
+      {
+       "label": "2003-06",
+       "value": 38362
+      },
+      {
+       "label": "2003-07",
+       "value": 40643
+      },
+      {
+       "label": "2003-08",
+       "value": 41287
+      },
+      {
+       "label": "2003-09",
+       "value": 40915
+      },
+      {
+       "label": "2003-10",
+       "value": 43448
+      },
+      {
+       "label": "2003-11",
+       "value": 42381
+      },
+      {
+       "label": "2003-12",
+       "value": 44618
+      },
+      {
+       "label": "2004-01",
+       "value": 46233
+      },
+      {
+       "label": "2004-02",
+       "value": 42111
+      },
+      {
+       "label": "2004-03",
+       "value": 47521
+      },
+      {
+       "label": "2004-04",
+       "value": 46699
+      },
+      {
+       "label": "2004-05",
+       "value": 49513
+      },
+      {
+       "label": "2004-06",
+       "value": 49097
+      },
+      {
+       "label": "2004-07",
+       "value": 51753
+      },
+      {
+       "label": "2004-08",
+       "value": 53218
+      },
+      {
+       "label": "2004-09",
+       "value": 52442
+      },
+      {
+       "label": "2004-10",
+       "value": 55643
+      },
+      {
+       "label": "2004-11",
+       "value": 54556
+      },
+      {
+       "label": "2004-12",
+       "value": 57000
+      },
+      {
+       "label": "2005-01",
+       "value": 58505
+      },
+      {
+       "label": "2005-02",
+       "value": 53919
+      },
+      {
+       "label": "2005-03",
+       "value": 60499
+      },
+      {
+       "label": "2005-04",
+       "value": 59767
+      },
+      {
+       "label": "2005-05",
+       "value": 63025
+      },
+      {
+       "label": "2005-06",
+       "value": 61944
+      },
+      {
+       "label": "2005-07",
+       "value": 65348
+      },
+      {
+       "label": "2005-08",
+       "value": 66800
+      },
+      {
+       "label": "2005-09",
+       "value": 64823
+      },
+      {
+       "label": "2005-10",
+       "value": 67671
+      },
+      {
+       "label": "2005-11",
+       "value": 66239
+      },
+      {
+       "label": "2005-12",
+       "value": 70329
+      },
+      {
+       "label": "2006-01",
+       "value": 71857
+      },
+      {
+       "label": "2006-02",
+       "value": 66600
+      },
+      {
+       "label": "2006-03",
+       "value": 74885
+      },
+      {
+       "label": "2006-04",
+       "value": 72386
+      },
+      {
+       "label": "2006-05",
+       "value": 76351
+      },
+      {
+       "label": "2006-06",
+       "value": 75683
+      },
+      {
+       "label": "2006-07",
+       "value": 78890
+      },
+      {
+       "label": "2006-08",
+       "value": 80412
+      },
+      {
+       "label": "2006-09",
+       "value": 79570
+      },
+      {
+       "label": "2006-10",
+       "value": 82250
+      },
+      {
+       "label": "2006-11",
+       "value": 80551
+      },
+      {
+       "label": "2006-12",
+       "value": 83955
+      },
+      {
+       "label": "2007-01",
+       "value": 84705
+      },
+      {
+       "label": "2007-02",
+       "value": 78111
+      },
+      {
+       "label": "2007-03",
+       "value": 87859
+      },
+      {
+       "label": "2007-04",
+       "value": 86171
+      },
+      {
+       "label": "2007-05",
+       "value": 90413
+      },
+      {
+       "label": "2007-06",
+       "value": 89015
+      },
+      {
+       "label": "2007-07",
+       "value": 92992
+      },
+      {
+       "label": "2007-08",
+       "value": 94943
+      },
+      {
+       "label": "2007-09",
+       "value": 91721
+      },
+      {
+       "label": "2007-10",
+       "value": 94514
+      },
+      {
+       "label": "2007-11",
+       "value": 93711
+      },
+      {
+       "label": "2007-12",
+       "value": 98106
+      },
+      {
+       "label": "2008-01",
+       "value": 99841
+      },
+      {
+       "label": "2008-02",
+       "value": 90528
+      },
+      {
+       "label": "2008-03",
+       "value": 101915
+      },
+      {
+       "label": "2008-04",
+       "value": 98849
+      },
+      {
+       "label": "2008-05",
+       "value": 104489
+      },
+      {
+       "label": "2008-06",
+       "value": 101499
+      },
+      {
+       "label": "2008-07",
+       "value": 107100
+      },
+      {
+       "label": "2008-08",
+       "value": 108321
+      },
+      {
+       "label": "2008-09",
+       "value": 104454
+      },
+      {
+       "label": "2008-10",
+       "value": 109493
+      },
+      {
+       "label": "2008-11",
+       "value": 107340
+      },
+      {
+       "label": "2008-12",
+       "value": 111207
+      },
+      {
+       "label": "2009-01",
+       "value": 112448
+      },
+      {
+       "label": "2009-02",
+       "value": 102999
+      },
+      {
+       "label": "2009-03",
+       "value": 114295
+      },
+      {
+       "label": "2009-04",
+       "value": 111193
+      },
+      {
+       "label": "2009-05",
+       "value": 115675
+      },
+      {
+       "label": "2009-06",
+       "value": 113090
+      },
+      {
+       "label": "2009-07",
+       "value": 117904
+      },
+      {
+       "label": "2009-08",
+       "value": 119710
+      },
+      {
+       "label": "2009-09",
+       "value": 115979
+      },
+      {
+       "label": "2009-10",
+       "value": 120972
+      },
+      {
+       "label": "2009-11",
+       "value": 117903
+      },
+      {
+       "label": "2009-12",
+       "value": 122416
+      },
+      {
+       "label": "2010-01",
+       "value": 123682
+      },
+      {
+       "label": "2010-02",
+       "value": 114174
+      },
+      {
+       "label": "2010-03",
+       "value": 126643
+      },
+      {
+       "label": "2010-04",
+       "value": 122605
+      },
+      {
+       "label": "2010-05",
+       "value": 128344
+      },
+      {
+       "label": "2010-06",
+       "value": 125505
+      },
+      {
+       "label": "2010-07",
+       "value": 130127
+      },
+      {
+       "label": "2010-08",
+       "value": 131631
+      },
+      {
+       "label": "2010-09",
+       "value": 127921
+      },
+      {
+       "label": "2010-10",
+       "value": 131552
+      },
+      {
+       "label": "2010-11",
+       "value": 128743
+      },
+      {
+       "label": "2010-12",
+       "value": 134130
+      },
+      {
+       "label": "2011-01",
+       "value": 134039
+      },
+      {
+       "label": "2011-02",
+       "value": 121131
+      },
+      {
+       "label": "2011-03",
+       "value": 135350
+      },
+      {
+       "label": "2011-04",
+       "value": 131683
+      },
+      {
+       "label": "2011-05",
+       "value": 135269
+      },
+      {
+       "label": "2011-06",
+       "value": 132553
+      },
+      {
+       "label": "2011-07",
+       "value": 136482
+      },
+      {
+       "label": "2011-08",
+       "value": 138794
+      },
+      {
+       "label": "2011-09",
+       "value": 133166
+      },
+      {
+       "label": "2011-10",
+       "value": 137708
+      },
+      {
+       "label": "2011-11",
+       "value": 134151
+      },
+      {
+       "label": "2011-12",
+       "value": 138729
+      },
+      {
+       "label": "2012-01",
+       "value": 139332
+      },
+      {
+       "label": "2012-02",
+       "value": 126017
+      },
+      {
+       "label": "2012-03",
+       "value": 140062
+      },
+      {
+       "label": "2012-04",
+       "value": 133978
+      },
+      {
+       "label": "2012-05",
+       "value": 139982
+      },
+      {
+       "label": "2012-06",
+       "value": 136990
+      },
+      {
+       "label": "2012-07",
+       "value": 139651
+      },
+      {
+       "label": "2012-08",
+       "value": 140617
+      },
+      {
+       "label": "2012-09",
+       "value": 136504
+      },
+      {
+       "label": "2012-10",
+       "value": 140917
+      },
+      {
+       "label": "2012-11",
+       "value": 136658
+      },
+      {
+       "label": "2012-12",
+       "value": 140715
+      },
+      {
+       "label": "2013-01",
+       "value": 140579
+      },
+      {
+       "label": "2013-02",
+       "value": 128690
+      },
+      {
+       "label": "2013-03",
+       "value": 143800
+      },
+      {
+       "label": "2013-04",
+       "value": 138337
+      },
+      {
+       "label": "2013-05",
+       "value": 143821
+      },
+      {
+       "label": "2013-06",
+       "value": 139869
+      },
+      {
+       "label": "2013-07",
+       "value": 145007
+      },
+      {
+       "label": "2013-08",
+       "value": 144508
+      },
+      {
+       "label": "2013-09",
+       "value": 139925
+      },
+      {
+       "label": "2013-10",
+       "value": 144413
+      },
+      {
+       "label": "2013-11",
+       "value": 139943
+      },
+      {
+       "label": "2013-12",
+       "value": 145144
+      },
+      {
+       "label": "2014-01",
+       "value": 145108
+      },
+      {
+       "label": "2014-02",
+       "value": 130997
+      },
+      {
+       "label": "2014-03",
+       "value": 145238
+      },
+      {
+       "label": "2014-04",
+       "value": 140133
+      },
+      {
+       "label": "2014-05",
+       "value": 144758
+      },
+      {
+       "label": "2014-06",
+       "value": 141304
+      },
+      {
+       "label": "2014-07",
+       "value": 145186
+      },
+      {
+       "label": "2014-08",
+       "value": 146285
+      },
+      {
+       "label": "2014-09",
+       "value": 141803
+      },
+      {
+       "label": "2014-10",
+       "value": 144943
+      },
+      {
+       "label": "2014-11",
+       "value": 142264
+      },
+      {
+       "label": "2014-12",
+       "value": 147395
+      },
+      {
+       "label": "2015-01",
+       "value": 146635
+      },
+      {
+       "label": "2015-02",
+       "value": 132588
+      },
+      {
+       "label": "2015-03",
+       "value": 147973
+      },
+      {
+       "label": "2015-04",
+       "value": 142554
+      },
+      {
+       "label": "2015-05",
+       "value": 147964
+      },
+      {
+       "label": "2015-06",
+       "value": 144122
+      },
+      {
+       "label": "2015-07",
+       "value": 149313
+      },
+      {
+       "label": "2015-08",
+       "value": 148633
+      },
+      {
+       "label": "2015-09",
+       "value": 143753
+      },
+      {
+       "label": "2015-10",
+       "value": 147875
+      },
+      {
+       "label": "2015-11",
+       "value": 144138
+      },
+      {
+       "label": "2015-12",
+       "value": 149970
+      },
+      {
+       "label": "2016-01",
+       "value": 148626
+      },
+      {
+       "label": "2016-02",
+       "value": 134364
+      },
+      {
+       "label": "2016-03",
+       "value": 148214
+      },
+      {
+       "label": "2016-04",
+       "value": 142434
+      },
+      {
+       "label": "2016-05",
+       "value": 149368
+      },
+      {
+       "label": "2016-06",
+       "value": 144550
+      },
+      {
+       "label": "2016-07",
+       "value": 148523
+      },
+      {
+       "label": "2016-08",
+       "value": 149009
+      },
+      {
+       "label": "2016-09",
+       "value": 143187
+      },
+      {
+       "label": "2016-10",
+       "value": 148742
+      },
+      {
+       "label": "2016-11",
+       "value": 144751
+      },
+      {
+       "label": "2016-12",
+       "value": 148450
+      },
+      {
+       "label": "2017-01",
+       "value": 149332
+      },
+      {
+       "label": "2017-02",
+       "value": 135304
+      },
+      {
+       "label": "2017-03",
+       "value": 149393
+      },
+      {
+       "label": "2017-04",
+       "value": 145328
+      },
+      {
+       "label": "2017-05",
+       "value": 150676
+      },
+      {
+       "label": "2017-06",
+       "value": 146035
+      },
+      {
+       "label": "2017-07",
+       "value": 150756
+      },
+      {
+       "label": "2017-08",
+       "value": 150423
+      },
+      {
+       "label": "2017-09",
+       "value": 145468
+      },
+      {
+       "label": "2017-10",
+       "value": 149711
+      },
+      {
+       "label": "2017-11",
+       "value": 146272
+      },
+      {
+       "label": "2017-12",
+       "value": 150208
+      },
+      {
+       "label": "2018-01",
+       "value": 150061
+      },
+      {
+       "label": "2018-02",
+       "value": 134479
+      },
+      {
+       "label": "2018-03",
+       "value": 150146
+      },
+      {
+       "label": "2018-04",
+       "value": 145285
+      },
+      {
+       "label": "2018-05",
+       "value": 149110
+      },
+      {
+       "label": "2018-06",
+       "value": 145712
+      },
+      {
+       "label": "2018-07",
+       "value": 150517
+      },
+      {
+       "label": "2018-08",
+       "value": 150768
+      },
+      {
+       "label": "2018-09",
+       "value": 145533
+      },
+      {
+       "label": "2018-10",
+       "value": 149537
+      },
+      {
+       "label": "2018-11",
+       "value": 145606
+      },
+      {
+       "label": "2018-12",
+       "value": 150178
+      },
+      {
+       "label": "2019-01",
+       "value": 150283
+      },
+      {
+       "label": "2019-02",
+       "value": 135535
+      },
+      {
+       "label": "2019-03",
+       "value": 150871
+      },
+      {
+       "label": "2019-04",
+       "value": 144866
+      },
+      {
+       "label": "2019-05",
+       "value": 149488
+      },
+      {
+       "label": "2019-06",
+       "value": 146212
+      },
+      {
+       "label": "2019-07",
+       "value": 150120
+      },
+      {
+       "label": "2019-08",
+       "value": 150853
+      },
+      {
+       "label": "2019-09",
+       "value": 145514
+      },
+      {
+       "label": "2019-10",
+       "value": 148681
+      },
+      {
+       "label": "2019-11",
+       "value": 145367
+      },
+      {
+       "label": "2019-12",
+       "value": 150170
+      },
+      {
+       "label": "2020-01",
+       "value": 174947
+      },
+      {
+       "label": "2020-02",
+       "value": 169775
+      },
+      {
+       "label": "2020-03",
+       "value": 105
+      }
+     ]
+    },
+    "denominator": "transactions in 1991",
+    "id": "volume",
+    "sql": "SELECT month, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_card_history__cube\" WHERE _dataset_version = 8 AND grain = 'day' GROUP BY month ORDER BY month",
+    "text": "Transactions grew 1100.2 times from 1991 (1,607) to 2019 (1,767,960), counting years with all 12 months; the busiest month is 2020-01 with 174,947.",
+    "unit": "change",
+    "value": 109916.2
+   },
+   {
+    "cells": "_dataset_version = 8 AND grain = 'type'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "Chip Transaction",
+       "value": 0.0017
+      },
+      {
+       "label": "Online Transaction",
+       "value": 0.0231
+      },
+      {
+       "label": "Swipe Transaction",
+       "value": 0.0018
+      }
+     ]
+    },
+    "denominator": "transactions",
+    "id": "outcome",
+    "sql": "SELECT kind, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_card_history__cube\" WHERE _dataset_version = 8 AND grain = 'type' GROUP BY kind ORDER BY kind",
+    "text": "Is fraud is set on 105,740 of 24,937,300 transactions (0.4%); it goes with use chip Online Transaction most, at 2.3% of 2,897,650.",
+    "unit": "rate",
+    "value": 0.424
+   },
+   {
+    "cells": "_dataset_version = 8 AND grain = 'type'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "Chip Transaction",
+       "value": 6410514
+      },
+      {
+       "label": "Online Transaction",
+       "value": 2897650
+      },
+      {
+       "label": "Swipe Transaction",
+       "value": 15629136
+      }
+     ]
+    },
+    "denominator": "transactions",
+    "id": "types",
+    "sql": "SELECT kind, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_card_history__cube\" WHERE _dataset_version = 8 AND grain = 'type' GROUP BY kind ORDER BY kind",
+    "text": "Use chip Swipe Transaction holds 62.7% of rows (15,629,136 of 24,937,300); use chip Swipe Transaction holds 61.7% of the amount.",
+    "unit": "share",
+    "value": 62.7
+   },
+   {
+    "cells": "_dataset_version = 8 AND grain = 'total'",
+    "denominator": "clean transactions",
+    "id": "amount",
+    "sql": "SELECT d.k, c.x.m, sum(c.x.w) FROM \"ds_card_history__cube\" CROSS JOIN UNNEST(digests) AS d(k, arr) CROSS JOIN UNNEST(d.arr) AS c(x) WHERE _dataset_version = 8 AND grain = 'total' GROUP BY 1, 2",
+    "text": "The median amount is 32.87 and the 99th percentile 329.04; the average is 51.87.",
+    "unit": "count",
+    "value": 32.87
+   },
+   {
+    "cells": "_dataset_version = 8 AND grain = 'band'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "-0.01 to 0.10",
+       "value": 36
+      },
+      {
+       "label": "-0.10 to 1.00",
+       "value": 124
+      },
+      {
+       "label": "-1.00 to 10.00",
+       "value": 129
+      },
+      {
+       "label": "-10.00 to 100.00",
+       "value": 1068628
+      },
+      {
+       "label": "-100.00 to 1000.00",
+       "value": 171560
+      },
+      {
+       "label": "0",
+       "value": 29666
+      },
+      {
+       "label": "0.01 to 0.10",
+       "value": 8352
+      },
+      {
+       "label": "0.10 to 1.00",
+       "value": 431170
+      },
+      {
+       "label": "1.00 to 10.00",
+       "value": 4816041
+      },
+      {
+       "label": "10.00 to 100.00",
+       "value": 15428007
+      },
+      {
+       "label": "100.00 to 1000.00",
+       "value": 2963176
+      },
+      {
+       "label": "1000.00 to 10000.00",
+       "value": 20410
+      },
+      {
+       "label": "10000.00 to 100000.00",
+       "value": 1
+      }
+     ]
+    },
+    "denominator": "transactions",
+    "id": "bands",
+    "sql": "SELECT band, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_card_history__cube\" WHERE _dataset_version = 8 AND grain = 'band' GROUP BY band ORDER BY band",
+    "text": "The most common amount band is 10 to 100, with 61.9% of transactions (15,428,007 of 24,937,300).",
+    "unit": "share",
+    "value": 61.9
+   }
+  ],
+  "status": "built",
+  "version": 8
+ },
+ "tables": [
+  {
+   "dataset": "card_history",
+   "name": "card_history",
+   "role": "events",
+   "rows": 24937300,
+   "version": 8
+  },
+  {
+   "dataset": "card_episodes",
+   "name": "card_episodes",
+   "role": "events",
+   "rows": 15500,
+   "version": 2
+  }
+ ]
+}

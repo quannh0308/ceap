@@ -1,0 +1,78 @@
+{
+  "id": "paysim_full",
+  "main": {
+    "table": "paysim_full",
+    "version": 7
+  },
+  "state": "7.00000000",
+  "writtenAt": "2026-12-19T21:05:00Z",
+  "stale": false,
+  "version": "Written for PaySim Full version 7, 19 Dec 21:05 UTC. Built, Runs and Cost: now.",
+  "analysed": {
+    "text": "CEAP analysed PaySim Full: 6,362,620 mobile money transactions over 31 days, 8,213 marked fraud (0.1%). No other tables. CEAP does not recognise this kind of data yet: its columns have no meanings. Pick a kind",
+    "domain": {
+      "id": "",
+      "state": "not_recognised",
+      "changeable": true,
+      "reason": "the columns have no meanings"
+    }
+  },
+  "learnt": [
+    {
+      "text": "Transfers are fraud 0.77% of the time and cash-outs 0.18%; the other types never.",
+      "strength": "observed"
+    },
+    {
+      "text": "The fraud model scores AUC 1.00 on held-out rows: too good to trust before a leak check.",
+      "strength": "observed"
+    },
+    {
+      "text": "No forecast: 31 days of data, a forecast needs 8 weeks.",
+      "strength": "observed"
+    }
+  ],
+  "built": {
+    "text": "Built 10 tables in S3 Tables (1.4 GB), 1 model finder, 1 fraud model and 33 knowledge entries. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "runs": {
+    "text": "Runs on its own after each new version (Glue, Step Functions) and Mondays at 03:00 UTC (Glue). Next: 21 Dec. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "cost": {
+    "text": "Costs about 0.04 USD a quiet day and 0.12 USD a day over 14 days (estimates; Glue only so far). More",
+    "notCounted": [
+      "Lambda",
+      "Step Functions",
+      "DynamoDB",
+      "CloudWatch",
+      "data transfer"
+    ],
+    "source": "glue_job_runs",
+    "accuracy": {
+      "glue": "rough"
+    }
+  },
+  "suggests": [
+    {
+      "text": "Review the transactions the fraud model ranks highest, within the daily alert budget. You, the risk lead. See the plan",
+      "actionId": "paysim_full-1",
+      "kind": "guidance",
+      "who": ""
+    },
+    {
+      "text": "Staff reviews for the days with the highest fraud rate. You, the risk lead. See the plan",
+      "actionId": "paysim_full-2",
+      "kind": "guidance",
+      "who": ""
+    },
+    {
+      "text": "Plan cash by the type that moves the most money. Your finance team. See the plan",
+      "actionId": "paysim_full-3",
+      "kind": "guidance",
+      "who": ""
+    }
+  ]
+}

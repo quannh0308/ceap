@@ -1,0 +1,820 @@
+{
+ "asked": {
+  "asked": [
+   {
+    "actionability": 1,
+    "answer": "Log lines by level: INFO 973,155,240 (96.8%); WARN 32,651,370 (3.2%).",
+    "columns": [
+     "level"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "count of rows by level",
+    "goal": "fewer errors",
+    "id": "log_levels",
+    "method": "aggregate",
+    "metric": "rows",
+    "numbers": {
+     "rows_0": 973155240,
+     "rows_1": 32651370,
+     "share_0": 96.8,
+     "share_1": 3.2,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 1,
+    "readiness": "ready",
+    "score": 0.3,
+    "slots": {
+     "dimension": "level",
+     "metric": "rows"
+    },
+    "sql": [
+     "SELECT kind, sum(rows) AS \"rows\" FROM \"ds_hdfs_1b__cube\" WHERE _dataset_version = 1 AND grain = 'hour_level' GROUP BY kind ORDER BY kind"
+    ],
+    "strength": "observed",
+    "template": "log.level.rows",
+    "text": "How many log lines are there at each level?",
+    "value": 1,
+    "why": [
+     "value 1.00: covers every log line",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 1,005,806,610 rows",
+     "actionability 1.0: Service owner can act on it"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "Among 35 template id values with at least 1,000 lines, template id t15 has the most WARN lines. It has 32,058,630 WARN lines out of 32,058,630 total lines, which is 100.0%. These WARN lines make up 98.2% of all WARN lines.",
+    "columns": [
+     "level"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "WARN lines over lines, by template id",
+    "goal": "fewer errors",
+    "id": "level_template",
+    "method": "aggregate",
+    "metric": "WARN share",
+    "numbers": {
+     "hits": 32058630,
+     "min_rows": 1000,
+     "of_level": 98.2,
+     "rows": 32058630,
+     "share": 100,
+     "top_0": 15,
+     "values": 35,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 2,
+    "readiness": "ready",
+    "score": 0.2946,
+    "slots": {
+     "dimension": "template id",
+     "level": "WARN"
+    },
+    "sql": [
+     "SELECT band, kind, sum(rows) AS \"rows\" FROM \"ds_hdfs_1b__cube\" WHERE _dataset_version = 1 AND grain = 'template' GROUP BY band, kind ORDER BY band, kind"
+    ],
+    "strength": "observed",
+    "template": "log.level.template",
+    "text": "Which template id has the highest number of WARN lines?",
+    "value": 0.982,
+    "why": [
+     "value 0.98: covers 98.2% of WARN lines",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 32,651,370 rows",
+     "actionability 1.0: Service owner can act on it"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "Out of 24 hours, WARN lines are most frequent at 13:00. There are 5,937,930 WARN lines at this hour, which is 70.4% of the 8,440,380 lines. These lines make up 18.2% of all WARN lines.",
+    "columns": [
+     "level"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "WARN lines over lines, by hour of the day",
+    "goal": "fewer errors",
+    "id": "level_hour",
+    "method": "aggregate",
+    "metric": "WARN share",
+    "numbers": {
+     "hits": 5937930,
+     "min_rows": 1000,
+     "of_level": 18.2,
+     "rows": 8440380,
+     "share": 70.4,
+     "top_0": 13,
+     "values": 24,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 3,
+    "readiness": "ready",
+    "score": 0.0546,
+    "slots": {
+     "dimension": "hour of the day",
+     "level": "WARN"
+    },
+    "sql": [
+     "SELECT hour, kind, sum(rows) AS \"rows\" FROM \"ds_hdfs_1b__cube\" WHERE _dataset_version = 1 AND grain = 'hour_level' GROUP BY hour, kind ORDER BY hour, kind"
+    ],
+    "strength": "observed",
+    "template": "log.level.hour",
+    "text": "At which hour of the day do WARN lines appear most frequently?",
+    "value": 0.182,
+    "why": [
+     "value 0.18: covers 18.2% of WARN lines",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 32,651,370 rows",
+     "actionability 1.0: Service owner can act on it"
+    ]
+   }
+  ],
+  "askedAt": "2026-12-19T17:40:38Z",
+  "cannot": [
+   "No request or user id: CEAP cannot follow one request through the log."
+  ],
+  "costUsd": 0.0002,
+  "dataset": "hdfs_1b",
+  "goals": [
+   "fewer errors"
+  ],
+  "id": "hdfs_1b",
+  "modelUsed": true,
+  "queries": 3,
+  "role": "service_owner",
+  "rolePick": "offered",
+  "roles": [
+   {
+    "goal": "fewer errors",
+    "id": "service_owner",
+    "name": "Service owner"
+   },
+   {
+    "goal": "find the noisy hours",
+    "id": "oncall",
+    "name": "On-call engineer"
+   },
+   {
+    "goal": "know the load by hour",
+    "id": "capacity",
+    "name": "Capacity planner"
+   }
+  ],
+  "shape": "log",
+  "status": "ready",
+  "version": 1
+ },
+ "built": {
+  "tables": [
+   {
+    "bytes": 6229,
+    "files": 1,
+    "table": "ds_hdfs_1b__find_anomalies"
+   },
+   {
+    "bytes": 114115,
+    "files": 9,
+    "table": "ds_hdfs_1b__sketch"
+   },
+   {
+    "bytes": 10515,
+    "files": 1,
+    "table": "ds_hdfs_1b__find_forecast"
+   },
+   {
+    "bytes": 220490823,
+    "files": 9,
+    "table": "ds_hdfs_1b__sample"
+   },
+   {
+    "bytes": 7457,
+    "files": 1,
+    "table": "ds_hdfs_1b__profiles"
+   },
+   {
+    "bytes": 9971,
+    "files": 1,
+    "table": "ds_hdfs_1b__hypotheses"
+   },
+   {
+    "bytes": 12648328938,
+    "files": 460,
+    "table": "ds_hdfs_1b"
+   },
+   {
+    "bytes": 958980,
+    "files": 9,
+    "table": "ds_hdfs_1b__cube"
+   }
+  ]
+ },
+ "cost": {
+  "glue14d": {
+   "ceap-dev-anomaly": {
+    "dpuSec": 30390,
+    "runs": 11,
+    "usd": 3.714
+   },
+   "ceap-dev-checks": {
+    "dpuSec": 25214,
+    "runs": 11,
+    "usd": 3.082
+   },
+   "ceap-dev-find-anomalies": {
+    "dpuSec": 669,
+    "runs": 3,
+    "usd": 0.082
+   },
+   "ceap-dev-find-forecast": {
+    "dpuSec": 743,
+    "runs": 3,
+    "usd": 0.091
+   },
+   "ceap-dev-find-segments": {
+    "dpuSec": 458,
+    "runs": 3,
+    "usd": 0.056
+   },
+   "ceap-dev-hypotheses": {
+    "dpuSec": 200,
+    "runs": 2,
+    "usd": 0.024
+   },
+   "ceap-dev-ingest": {
+    "dpuSec": 22892,
+    "runs": 10,
+    "usd": 2.798
+   },
+   "ceap-dev-logs": {
+    "dpuSec": 143759,
+    "runs": 10,
+    "usd": 17.571
+   },
+   "ceap-dev-profile": {
+    "dpuSec": 18565,
+    "runs": 10,
+    "usd": 2.269
+   },
+   "ceap-dev-profiles": {
+    "dpuSec": 5743,
+    "runs": 3,
+    "usd": 0.702
+   }
+  },
+  "rate": "standard 0.44 USD a DPU-hour; Flex runs counted at the standard rate"
+ },
+ "family": "hdfs_1b",
+ "findings": {
+  "id": "hdfs_1b",
+  "items": [],
+  "skipped": [
+   {
+    "finder": "segments",
+    "reason": "No groups: no split of 46 templates into 3 to 8 groups keeps 20 in each."
+   },
+   {
+    "finder": "changes",
+    "reason": "No change finder: 13 weeks of data, it needs 24."
+   }
+  ],
+  "version": 1
+ },
+ "home": {
+  "headline": [
+   {
+    "dataset": "hdfs_1b",
+    "label": "rows",
+    "note": "Nov 2008 to Feb 2009",
+    "pin": "80a5764d1e2ddd733908e80f58b613f2313a6ec00e7eb2769664aa80f0118f69",
+    "unit": "count",
+    "value": 1005806610
+   },
+   {
+    "label": "of values filled",
+    "pin": "80a5764d1e2ddd733908e80f58b613f2313a6ec00e7eb2769664aa80f0118f69",
+    "unit": "share",
+    "value": 0.7183248561684621
+   }
+  ],
+  "numbers": {
+   "from": "2008-11-10",
+   "fromBy": "hdfs_1b",
+   "largest": "hdfs_1b",
+   "rows": 1005806610,
+   "tables": [
+    {
+     "cells": 13075485930,
+     "dataset": "hdfs_1b",
+     "filled": 9392446550,
+     "from": "2008-11-10",
+     "kind": "event",
+     "noun": "row",
+     "rows": 1005806610,
+     "to": "2009-02-08"
+    }
+   ],
+   "to": "2009-02-08",
+   "toBy": "hdfs_1b",
+   "trimmed": 879378
+  },
+  "quality": {
+   "completeness": 0.7183248561684621,
+   "issues": [
+    {
+     "actionId": "request-hdfs_1b",
+     "column": "param_2",
+     "count": 11739170,
+     "dataset": "hdfs_1b",
+     "fixBy": "source",
+     "id": "empty:hdfs_1b:param_2",
+     "label": "No param 2",
+     "of": 1005806610,
+     "severity": "high",
+     "share": 0.01167139873936601,
+     "unit": "rows"
+    },
+    {
+     "actionId": "request-hdfs_1b",
+     "column": "param_7",
+     "count": 1005770760,
+     "dataset": "hdfs_1b",
+     "fixBy": "source",
+     "id": "empty:hdfs_1b:param_7",
+     "label": "No param 7",
+     "of": 1005806610,
+     "severity": "medium",
+     "share": 0.9999643569652023,
+     "unit": "rows"
+    },
+    {
+     "actionId": "request-hdfs_1b",
+     "column": "param_6",
+     "count": 1005122360,
+     "dataset": "hdfs_1b",
+     "fixBy": "source",
+     "id": "empty:hdfs_1b:param_6",
+     "label": "No param 6",
+     "of": 1005806610,
+     "severity": "medium",
+     "share": 0.999319700235416,
+     "unit": "rows"
+    },
+    {
+     "actionId": "request-hdfs_1b",
+     "column": "param_5",
+     "count": 848172620,
+     "dataset": "hdfs_1b",
+     "fixBy": "source",
+     "id": "empty:hdfs_1b:param_5",
+     "label": "No param 5",
+     "of": 1005806610,
+     "severity": "medium",
+     "share": 0.8432760448850103,
+     "unit": "rows"
+    },
+    {
+     "column": "param_1",
+     "count": 660,
+     "dataset": "hdfs_1b",
+     "fixBy": "source",
+     "id": "empty:hdfs_1b:param_1",
+     "label": "No param 1",
+     "of": 1005806610,
+     "severity": "medium",
+     "share": 6.56189761966269e-07,
+     "unit": "rows"
+    }
+   ],
+   "total": 8,
+   "totalPin": "372d6c4619d559ad00f2142d1e3d650c15e8c1c2217b440acb3de255b570baca"
+  },
+  "sentence": "1,005,806,610 rows, Nov 2008 to Feb 2009. About 879,378 rows dated outside this range are left out.",
+  "standsOut": [
+   {
+    "dataset": "hdfs_1b",
+    "finding": "38.0% of hdfs_1b rows have param 4 \"67108864\" (145,616,601 of 383,264,170 rows).",
+    "kind": "concentration",
+    "question": "Why does param 4 \"67108864\" hold 38.0% of hdfs_1b rows, when param 4 has 27,563 values?"
+   },
+   {
+    "dataset": "hdfs_1b",
+    "finding": "78.9% of hdfs_1b rows have param 6 \"67108864\" (539,648 of 684,250 rows).",
+    "kind": "concentration",
+    "question": "Why does param 6 \"67108864\" hold 78.9% of hdfs_1b rows, when param 6 has 1,077 values?"
+   },
+   {
+    "dataset": "hdfs_1b",
+    "finding": "91.2% of hdfs_1b rows have param 7 \"50010\" (32,693 of 35,850 rows); an even spread would give 2.9%.",
+    "kind": "concentration",
+    "question": "Why does param_7 '50010' account for 91.2% of hdfs_1b rows?"
+   }
+  ]
+ },
+ "main": {
+  "table": "hdfs_1b",
+  "version": 1
+ },
+ "name": "Hdfs 1b",
+ "practices": [],
+ "proposals": {
+  "ask": {
+   "mode": "none",
+   "notPossible": [
+    "follow one user",
+    "send a personal message",
+    "measure one user's change"
+   ],
+   "possible": [
+    "send aggregate lists to your system"
+   ],
+   "text": "This data has no user id. CEAP cannot message or follow one user."
+  },
+  "business": [
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [],
+    "goal": "fewer errors",
+    "id": "watch",
+    "kind": "route",
+    "lever": "watch",
+    "next": "holdout test",
+    "questionId": "log_levels",
+    "rank": 1,
+    "saw": [
+     "Log lines by level: INFO 973,155,240 (96.8%); WARN 32,651,370 (3.2%)."
+    ],
+    "score": 0.3,
+    "title": "Watch the share of each log level and alert when the rarest level grows",
+    "where": "every log line, by level",
+    "who": "you, the service owner"
+   },
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [
+     "level_hour"
+    ],
+    "goal": "fewer errors",
+    "id": "fix",
+    "kind": "route",
+    "lever": "fix",
+    "next": "holdout test",
+    "questionId": "level_template",
+    "rank": 2,
+    "saw": [
+     "Among 35 template id values with at least 1,000 lines, template id t15 has the most WARN lines. It has 32,058,630 WARN lines out of 32,058,630 total lines, which is 100.0%. These WARN lines make up 98.2% of all WARN lines.",
+     "Out of 24 hours, WARN lines are most frequent at 13:00. There are 5,937,930 WARN lines at this hour, which is 70.4% of the 8,440,380 lines. These lines make up 18.2% of all WARN lines."
+    ],
+    "score": 0.2946,
+    "title": "Open a fix for the WARN lines that gather at one template id",
+    "where": "WARN lines at template id t15, 100.0% of its lines",
+    "who": "you, the service owner"
+   }
+  ],
+  "id": "hdfs_1b",
+  "mode": "data_only",
+  "proposals": [
+   {
+    "accept": {
+     "enabled": true,
+     "text": "Accept starts: Ask the source owner to fill 6 columns of hdfs_1b, 11,739,170 rows."
+    },
+    "actions": [
+     {
+      "count": 11739170,
+      "id": "request-hdfs_1b",
+      "kind": "data_request",
+      "state": "suggested",
+      "title": "Ask the source owner to fill 6 columns of hdfs_1b",
+      "unit": "rows"
+     }
+    ],
+    "assumptions": [
+     "The source owner can fill these columns."
+    ],
+    "decisions": [],
+    "expected": {
+     "decider": "none",
+     "text": "No expected result yet: measured on the quality page, not learned."
+    },
+    "goal": "complete-data",
+    "limits": [],
+    "outcome": {
+     "label": "The empty columns get filled",
+     "name": "complete-data",
+     "reason": "measured on the quality page, not learned",
+     "state": "cannot_learn"
+    },
+    "questions": [],
+    "risks": [
+     "The outcome cannot be learned yet: measured on the quality page, not learned."
+    ],
+    "saw": [
+     {
+      "source": "data",
+      "text": "At least 11,739,170 of 1,005,806,610 rows in hdfs_1b (1.2%) miss param 2, param 7, param 6, param 5, param 4 or param 3."
+     }
+    ],
+    "source": "data",
+    "state": "open",
+    "summary": "Fill the empty columns. CEAP would start: ask the source owner to fill 6 columns of hdfs_1b. No expected result yet: measured on the quality page, not learned.",
+    "title": "Fill the empty columns"
+   }
+  ],
+  "reason": "no brief yet, so CEAP proposes goals from the data alone and states its assumptions",
+  "state": "none"
+ },
+ "readAt": "2026-12-19T21:00:00Z",
+ "runs": [
+  {
+   "cost": null,
+   "flow": "log_run",
+   "last": "2026-12-17T20:08:22.23Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "Log runs",
+   "triggers": [
+    "When a log run starts"
+   ]
+  },
+  {
+   "cost": {
+    "estimate": false,
+    "perMonthUsd": 1.360978,
+    "perRunUsd": 1.360978,
+    "source": "gate"
+   },
+   "flow": "new_data",
+   "last": "2026-12-17T12:00:03Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "When new data lands",
+   "triggers": [
+    "When you upload a file",
+    "When an import runs",
+    "When a log run lands"
+   ]
+  }
+ ],
+ "story": {
+  "builtAt": "2026-12-18T13:30:37Z",
+  "cleanRows": 0,
+  "dataset": "hdfs_1b",
+  "id": "hdfs_1b",
+  "repeats": "The data repeats: 9 copies of one 10.6-day window.",
+  "rows": 1005806610,
+  "rules": [],
+  "shape": "log",
+  "shapeLine": "One row per log line, with its time, level and message template.",
+  "starts": [],
+  "statements": [
+   {
+    "cells": "_dataset_version = 1 AND grain = 'base'",
+    "denominator": "append partitions with the same counts by level and template",
+    "id": "repeats",
+    "sql": "SELECT band, sum(rows) AS \"rows\" FROM \"ds_hdfs_1b__cube\" WHERE _dataset_version = 1 AND grain = 'template' GROUP BY band ORDER BY band",
+    "text": "The data repeats: 9 copies of one 10.6-day window. CEAP reports no trend over these copies.",
+    "unit": "count",
+    "value": 9
+   },
+   {
+    "cells": "_dataset_version = 1 AND grain = 'hour_level'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "INFO",
+       "value": 973155240
+      },
+      {
+       "label": "WARN",
+       "value": 32651370
+      }
+     ]
+    },
+    "denominator": "log lines",
+    "id": "levels",
+    "sql": "SELECT kind, sum(rows) AS \"rows\" FROM \"ds_hdfs_1b__cube\" WHERE _dataset_version = 1 AND grain = 'hour_level' GROUP BY kind ORDER BY kind",
+    "text": "By level, 2 values: INFO 96.8% (973,155,240), WARN 3.2% (32,651,370), of 1,005,806,610 lines.",
+    "unit": "share",
+    "value": 96.8
+   },
+   {
+    "cells": "_dataset_version = 1 AND grain = 'template'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "other",
+       "value": 660
+      },
+      {
+       "label": "t1",
+       "value": 153605520
+      },
+      {
+       "label": "t10",
+       "value": 624330
+      },
+      {
+       "label": "t11",
+       "value": 615330
+      },
+      {
+       "label": "t12",
+       "value": 638730
+      },
+      {
+       "label": "t13",
+       "value": 126184230
+      },
+      {
+       "label": "t14",
+       "value": 125655660
+      },
+      {
+       "label": "t15",
+       "value": 32058630
+      },
+      {
+       "label": "t16",
+       "value": 87750
+      },
+      {
+       "label": "t17",
+       "value": 615330
+      },
+      {
+       "label": "t18",
+       "value": 14850
+      },
+      {
+       "label": "t19",
+       "value": 499050
+      },
+      {
+       "label": "t2",
+       "value": 155090880
+      },
+      {
+       "label": "t20",
+       "value": 115920
+      },
+      {
+       "label": "t21",
+       "value": 14850
+      },
+      {
+       "label": "t22",
+       "value": 2610
+      },
+      {
+       "label": "t23",
+       "value": 4960
+      },
+      {
+       "label": "t24",
+       "value": 2970
+      },
+      {
+       "label": "t25",
+       "value": 5850
+      },
+      {
+       "label": "t26",
+       "value": 6750
+      },
+      {
+       "label": "t27",
+       "value": 6030
+      },
+      {
+       "label": "t28",
+       "value": 6830
+      },
+      {
+       "label": "t29",
+       "value": 1980
+      },
+      {
+       "label": "t3",
+       "value": 38585340
+      },
+      {
+       "label": "t30",
+       "value": 360
+      },
+      {
+       "label": "t31",
+       "value": 450
+      },
+      {
+       "label": "t32",
+       "value": 4230
+      },
+      {
+       "label": "t33",
+       "value": 1150
+      },
+      {
+       "label": "t34",
+       "value": 1440
+      },
+      {
+       "label": "t35",
+       "value": 1300
+      },
+      {
+       "label": "t36",
+       "value": 3060
+      },
+      {
+       "label": "t37",
+       "value": 810
+      },
+      {
+       "label": "t38",
+       "value": 1390
+      },
+      {
+       "label": "t39",
+       "value": 560
+      },
+      {
+       "label": "t4",
+       "value": 51755490
+      },
+      {
+       "label": "t40",
+       "value": 480
+      },
+      {
+       "label": "t41",
+       "value": 720
+      },
+      {
+       "label": "t42",
+       "value": 400
+      },
+      {
+       "label": "t43",
+       "value": 400
+      },
+      {
+       "label": "t44",
+       "value": 800
+      },
+      {
+       "label": "t45",
+       "value": 240
+      },
+      {
+       "label": "t5",
+       "value": 154776690
+      },
+      {
+       "label": "t6",
+       "value": 153586260
+      },
+      {
+       "label": "t7",
+       "value": 10803240
+      },
+      {
+       "label": "t8",
+       "value": 131760
+      },
+      {
+       "label": "t9",
+       "value": 290340
+      }
+     ]
+    },
+    "denominator": "log lines",
+    "id": "templates",
+    "sql": "SELECT band, sum(rows) AS \"rows\" FROM \"ds_hdfs_1b__cube\" WHERE _dataset_version = 1 AND grain = 'template' GROUP BY band ORDER BY band",
+    "text": "By template id, 46 values: t2 15.4% (155,090,880), t5 15.4% (154,776,690), t1 15.3% (153,605,520), of 1,005,806,610 lines.",
+    "unit": "share",
+    "value": 15.4
+   }
+  ],
+  "status": "built",
+  "version": 1
+ },
+ "tables": [
+  {
+   "dataset": "hdfs_1b",
+   "name": "hdfs_1b",
+   "role": "events",
+   "rows": 1005806610,
+   "version": 1
+  }
+ ]
+}

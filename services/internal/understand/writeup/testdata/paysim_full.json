@@ -1,0 +1,1049 @@
+{
+ "asked": {
+  "asked": [
+   {
+    "actionability": 1,
+    "answer": "The fraud model ranks transactions by the chance that the transaction is fraud. On 1,293,523 held-out transactions it scores AUC 1.00, against 0.50 for the best one-column rule. What goes with a high score: newbalance_orig, amount, error_balance_orig.",
+    "columns": [
+     "newbalance_orig",
+     "amount",
+     "error_balance_orig",
+     "oldbalance_org",
+     "dest_empty",
+     "how common the app_type value is",
+     "oldbalance_dest",
+     "newbalance_dest"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "the fraud model's score, judged by AUC on held-out rows",
+    "goal": "catch the risky transactions",
+    "id": "model_label-paysim_full-is_fraud",
+    "limits": [
+     "A model shows what goes with the outcome. It does not say what a change would do: that needs a test.",
+     "the time column is a count, not a date: train before 281, calibration from 281 to 355, test from 355"
+    ],
+    "method": "model",
+    "metric": "chance of the transaction is fraud",
+    "numbers": {
+     "auc": 1,
+     "rule_auc": 0.5,
+     "test_rows": 1293523,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 1,
+    "readiness": "ready",
+    "score": 0.3,
+    "slots": {
+     "model": "label-paysim_full-is_fraud",
+     "outcome": "the transaction is fraud",
+     "title": "fraud"
+    },
+    "sql": [],
+    "strength": "observed",
+    "template": "model.rank",
+    "text": "Which transactions does the fraud model rank highest for \"the transaction is fraud\"?",
+    "value": 1,
+    "why": [
+     "value 1.00: covers 100.0% of rows, the transactions the model scores",
+     "confidence 0.30: model rung 0.3 times 1.00 for AUC 1.00, scaled 1.00 for 1,293,523 rows",
+     "actionability 1.0: Risk lead can act on it"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "Fraud rate by type, highest first: TRANSFER 0.77% (4,097 of 532,909); CASH_OUT 0.18% (4,116 of 2,237,500); CASH_IN 0.00% (0 of 1,399,284); DEBIT 0.00% (0 of 41,432); PAYMENT 0.00% (0 of 2,151,495). Fraud goes with type here; this does not say why.",
+    "columns": [
+     "type",
+     "is_fraud"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "rows with fraud over rows, by type",
+    "goal": "catch the risky transactions",
+    "id": "rate_type",
+    "method": "aggregate",
+    "metric": "fraud rate",
+    "numbers": {
+     "events_0": 4097,
+     "events_1": 4116,
+     "events_2": 0,
+     "events_3": 0,
+     "events_4": 0,
+     "rate_0": 0.77,
+     "rate_1": 0.18,
+     "rate_2": 0,
+     "rate_3": 0,
+     "rate_4": 0,
+     "rows_0": 532909,
+     "rows_1": 2237500,
+     "rows_2": 1399284,
+     "rows_3": 41432,
+     "rows_4": 2151495,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 2,
+    "readiness": "ready",
+    "score": 0.1497,
+    "slots": {
+     "dimension": "type",
+     "outcome": "fraud"
+    },
+    "sql": [
+     "SELECT kind, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'type' GROUP BY kind ORDER BY kind"
+    ],
+    "strength": "observed",
+    "template": "transaction.rate",
+    "text": "Which type has the highest fraud rate?",
+    "value": 0.499,
+    "why": [
+     "value 0.50: covers 49.9% of fraud rows in the highest-rate type",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 6,362,620 rows",
+     "actionability 1.0: Risk lead can act on it"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "Share of amount by type: TRANSFER 42.4% (532,909 rows); CASH_OUT 34.5% (2,237,500 rows); CASH_IN 20.7% (1,399,284 rows); PAYMENT 2.5% (2,151,495 rows).",
+    "columns": [
+     "type",
+     "amount"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "sum of amount by type over the total",
+    "goal": "catch the risky transactions",
+    "id": "amount_type",
+    "method": "aggregate",
+    "metric": "share of amount",
+    "numbers": {
+     "amount_0": 42.4,
+     "amount_1": 34.5,
+     "amount_2": 20.7,
+     "amount_3": 2.5,
+     "rows_0": 532909,
+     "rows_1": 2237500,
+     "rows_2": 1399284,
+     "rows_3": 2151495,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 3,
+    "readiness": "ready",
+    "score": 0.0382,
+    "slots": {
+     "dimension": "type",
+     "metric": "amount"
+    },
+    "sql": [
+     "SELECT kind, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'type' GROUP BY kind ORDER BY kind"
+    ],
+    "strength": "observed",
+    "template": "transaction.amount.type",
+    "text": "Which type moves the most amount?",
+    "value": 0.424,
+    "why": [
+     "value 0.42: covers 42.4% of amount",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 6,362,620 rows",
+     "actionability 0.3: another party must act: the finance, not the risk lead"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "Among 30 day values with at least 1,000 rows, the fraud rate peaks on day 2 at 4.53% (306 out of 6,749). It is lowest on day 0 at 0.05% (265 out of 571,039).",
+    "columns": [
+     "step",
+     "is_fraud"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "rows with fraud over rows, by day",
+    "goal": "catch the risky transactions",
+    "id": "rate_time",
+    "method": "aggregate",
+    "metric": "fraud rate",
+    "numbers": {
+     "buckets": 30,
+     "hi_0": 2,
+     "hi_events": 306,
+     "hi_rate": 4.53,
+     "hi_rows": 6749,
+     "lo_0": 0,
+     "lo_events": 265,
+     "lo_rate": 0.05,
+     "lo_rows": 571039,
+     "min_rows": 1000,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 4,
+    "readiness": "ready",
+    "score": 0.0117,
+    "slots": {
+     "dimension": "day",
+     "outcome": "fraud"
+    },
+    "sql": [
+     "SELECT day, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'day' GROUP BY day ORDER BY day"
+    ],
+    "strength": "observed",
+    "template": "transaction.rate.time",
+    "text": "On which day does the fraud rate reach its peak?",
+    "value": 0.039,
+    "why": [
+     "value 0.04: covers 3.9% of fraud rows in the highest-rate day",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 6,362,620 rows",
+     "actionability 1.0: Risk lead can act on it"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "The amount band with the highest fraud rate is 10,000,000 to 100,000,000 at 5.08%. Next is 1,000,000 to 10,000,000 at 1.94%. Then 100,000 to 1,000,000 at 0.14%. After that, 10,000 to 100,000 at 0.06%. Then 100 to 1,000 at 0.03%. And 1,000 to 10,000 at 0.02%. Three more bands follow. Fraud goes with amount band here; this does not say why.",
+    "columns": [
+     "amount",
+     "is_fraud"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "rows with fraud over rows, by amount band",
+    "goal": "catch the risky transactions",
+    "id": "rate_band",
+    "method": "aggregate",
+    "metric": "fraud rate",
+    "numbers": {
+     "events_0": 287,
+     "events_1": 2419,
+     "events_2": 3800,
+     "events_3": 1429,
+     "events_4": 40,
+     "events_5": 220,
+     "label_0_0": 10000000,
+     "label_0_1": 100000000,
+     "label_1_0": 1000000,
+     "label_1_1": 10000000,
+     "label_2_0": 100000,
+     "label_2_1": 1000000,
+     "label_3_0": 10000,
+     "label_3_1": 100000,
+     "label_4_0": 100,
+     "label_4_1": 1000,
+     "label_5_0": 1000,
+     "label_5_1": 10000,
+     "more": 3,
+     "rate_0": 5.08,
+     "rate_1": 1.94,
+     "rate_2": 0.14,
+     "rate_3": 0.06,
+     "rate_4": 0.03,
+     "rate_5": 0.02,
+     "rows_0": 5650,
+     "rows_1": 124976,
+     "rows_2": 2706738,
+     "rows_3": 2239253,
+     "rows_4": 128539,
+     "rows_5": 1143361,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 5,
+    "readiness": "ready",
+    "score": 0.0105,
+    "slots": {
+     "dimension": "amount band",
+     "outcome": "fraud"
+    },
+    "sql": [
+     "SELECT band, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'band' GROUP BY band ORDER BY band"
+    ],
+    "strength": "observed",
+    "template": "transaction.rate",
+    "text": "Which amount band has the highest fraud rate?",
+    "value": 0.035,
+    "why": [
+     "value 0.04: covers 3.5% of fraud rows in the highest-rate amount band",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 6,362,620 rows",
+     "actionability 1.0: Risk lead can act on it"
+    ]
+   }
+  ],
+  "askedAt": "2026-12-19T17:41:00Z",
+  "cannot": [
+   "Personal and key columns are not dimensions: CEAP cannot rank single customers, cards or accounts here."
+  ],
+  "costUsd": 0.0002,
+  "dataset": "paysim_full",
+  "goals": [
+   "catch the risky transactions"
+  ],
+  "id": "paysim_full",
+  "modelUsed": true,
+  "queries": 3,
+  "role": "risk_lead",
+  "rolePick": "picked",
+  "roles": [
+   {
+    "goal": "catch the risky transactions",
+    "id": "risk_lead",
+    "name": "Risk lead"
+   },
+   {
+    "goal": "know where the money moves",
+    "id": "finance",
+    "name": "Finance"
+   },
+   {
+    "goal": "more transactions",
+    "id": "product",
+    "name": "Product owner"
+   }
+  ],
+  "shape": "transaction",
+  "status": "ready",
+  "version": 7
+ },
+ "built": {
+  "tables": [
+   {
+    "bytes": 9356,
+    "files": 1,
+    "table": "ds_paysim_full__hypotheses"
+   },
+   {
+    "bytes": 155889719,
+    "files": 2,
+    "table": "ds_paysim_full__feat_label_paysim_full_is_fraud"
+   },
+   {
+    "bytes": 603528199,
+    "files": 5,
+    "table": "ds_paysim_full"
+   },
+   {
+    "bytes": 92256292,
+    "files": 4,
+    "table": "ds_paysim_full__sample"
+   },
+   {
+    "bytes": 5638,
+    "files": 1,
+    "table": "ds_paysim_full__find_anomalies"
+   },
+   {
+    "bytes": 221060932,
+    "files": 4,
+    "table": "ds_paysim_full__feat_label_paysim_full_is_fraud__features_sql"
+   },
+   {
+    "bytes": 41942408,
+    "files": 1,
+    "table": "ds_paysim_full__score_label_paysim_full_is_fraud"
+   },
+   {
+    "bytes": 168631158,
+    "files": 8,
+    "table": "ds_paysim_full__feat_label_paysim_full_is_fraud__fraud_check_features"
+   },
+   {
+    "bytes": 155889717,
+    "files": 2,
+    "table": "ds_paysim_full__feat_label_paysim_full_is_fraud__slotbase"
+   },
+   {
+    "bytes": 458812,
+    "files": 3,
+    "table": "ds_paysim_full__cube"
+   }
+  ]
+ },
+ "cost": {
+  "glue14d": {
+   "ceap-dev-anomaly": {
+    "dpuSec": 4708,
+    "runs": 12,
+    "usd": 0.575
+   },
+   "ceap-dev-checks": {
+    "dpuSec": 2227,
+    "runs": 12,
+    "usd": 0.272
+   },
+   "ceap-dev-find-anomalies": {
+    "dpuSec": 1291,
+    "runs": 4,
+    "usd": 0.158
+   },
+   "ceap-dev-hypotheses": {
+    "dpuSec": 462,
+    "runs": 3,
+    "usd": 0.056
+   },
+   "ceap-dev-ingest": {
+    "dpuSec": 1979,
+    "runs": 7,
+    "usd": 0.242
+   },
+   "ceap-dev-profile": {
+    "dpuSec": 2049,
+    "runs": 5,
+    "usd": 0.25
+   },
+   "ceap-dev-profiles": {
+    "dpuSec": 664,
+    "runs": 2,
+    "usd": 0.081
+   }
+  },
+  "rate": "standard 0.44 USD a DPU-hour; Flex runs counted at the standard rate"
+ },
+ "family": "paysim_full",
+ "findings": {
+  "id": "paysim_full",
+  "items": [],
+  "skipped": [
+   {
+    "finder": "forecast",
+    "reason": "No forecast: 4 weeks of data, a forecast needs 8."
+   },
+   {
+    "finder": "segments",
+    "reason": "No groups: about 0 rows per card, groups need 20."
+   },
+   {
+    "finder": "changes",
+    "reason": "No change finder: 4 weeks of data, it needs 24."
+   }
+  ],
+  "version": 7
+ },
+ "home": {
+  "headline": [
+   {
+    "dataset": "paysim_full",
+    "label": "transactions",
+    "pin": "684d4364b523713131384f440e8bdb2c4401171a67a3a711a7d6dc59dd52d894",
+    "unit": "count",
+    "value": 6362620
+   },
+   {
+    "label": "of values filled",
+    "pin": "684d4364b523713131384f440e8bdb2c4401171a67a3a711a7d6dc59dd52d894",
+    "unit": "share",
+    "value": 1
+   }
+  ],
+  "numbers": {
+   "largest": "paysim_full",
+   "rows": 6362620,
+   "tables": [
+    {
+     "cells": 69988820,
+     "dataset": "paysim_full",
+     "filled": 69988820,
+     "kind": "event",
+     "noun": "transaction",
+     "rows": 6362620
+    }
+   ]
+  },
+  "quality": {
+   "completeness": 1,
+   "issues": [
+    {
+     "actionId": "status-columns",
+     "count": 6371,
+     "dataset": "paysim_full",
+     "fixBy": "ceap",
+     "id": "check:paysim_full:anomaly:rows",
+     "label": "Unusual records",
+     "of": 6362620,
+     "severity": "medium",
+     "share": 0.001001,
+     "unit": "transactions"
+    }
+   ],
+   "total": 1,
+   "totalPin": "46120055d3ad4ac822dfb671c3341e7bf93c6c3e232ece52600b07790df0a629"
+  },
+  "sentence": "Payments: 6,362,620 transactions from nearly as many sender accounts, 8,213 marked as fraud (0.1%).",
+  "standsOut": [
+   {
+    "dataset": "paysim_full",
+    "finding": "Flagged fraud is 11.9 times as common for transfers: 0.003% of 532,909 rows, against under 0.001% over all 6,362,620 rows.",
+    "kind": "relation",
+    "question": "Why is is flagged fraud 11.9x higher when type is \"transfer\"?"
+   },
+   {
+    "dataset": "paysim_full",
+    "finding": "By recency, frequency and spend in fifths: 137,270 most active, 1,459,968 regular, 1,626,288 new, 2,214,745 slowing, 326,579 inactive (588,457 in no segment).",
+    "kind": "segment",
+    "question": "Which of the 6,353,307 name orig values are most active, regular, new, slowing or inactive?"
+   },
+   {
+    "dataset": "paysim_full",
+    "finding": "Fraud is 6.0 times as common for transfers: 0.8% of 532,909 rows, against 0.1% over all 6,362,620 rows.",
+    "kind": "relation",
+    "question": "Why is is fraud 6.0x higher when type is \"transfer\"?"
+   }
+  ]
+ },
+ "main": {
+  "table": "paysim_full",
+  "version": 7
+ },
+ "name": "PaySim Full",
+ "practices": [],
+ "proposals": {
+  "ask": {
+   "mode": "route",
+   "notPossible": [
+    "send a personal message from CEAP"
+   ],
+   "personKey": "name_orig",
+   "possible": [
+    "send the list of customers to your system through Route, with a holdout",
+    "follow one customer across rows"
+   ],
+   "text": "This data names each customer by name_orig but holds no email or phone. CEAP cannot message them. It can send the list to your system through the Route action, with a holdout."
+  },
+  "business": [
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [],
+    "goal": "catch the risky transactions",
+    "id": "model_label-paysim_full-is_fraud",
+    "kind": "review",
+    "lever": "review",
+    "next": "holdout test of the model's top-ranked rows against a held-out share",
+    "questionId": "model_label-paysim_full-is_fraud",
+    "rank": 1,
+    "saw": [
+     "The fraud model ranks transactions by the chance that the transaction is fraud. On 1,293,523 held-out transactions it scores AUC 1.00, against 0.50 for the best one-column rule. What goes with a high score: newbalance_orig, amount, error_balance_orig."
+    ],
+    "score": 0.3,
+    "title": "Review the transactions the fraud model ranks highest, within the daily alert budget",
+    "where": "the top scores, within the alert budget",
+    "who": "you, the risk lead"
+   },
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [
+     "rate_band"
+    ],
+    "goal": "catch the risky transactions",
+    "id": "block",
+    "kind": "review",
+    "lever": "block",
+    "next": "holdout test",
+    "questionId": "rate_type",
+    "rank": 2,
+    "saw": [
+     "Fraud rate by type, highest first: TRANSFER 0.77% (4,097 of 532,909); CASH_OUT 0.18% (4,116 of 2,237,500); CASH_IN 0.00% (0 of 1,399,284); DEBIT 0.00% (0 of 41,432); PAYMENT 0.00% (0 of 2,151,495). Fraud goes with type here; this does not say why.",
+     "The amount band with the highest fraud rate is 10,000,000 to 100,000,000 at 5.08%. Next is 1,000,000 to 10,000,000 at 1.94%. Then 100,000 to 1,000,000 at 0.14%. After that, 10,000 to 100,000 at 0.06%. Then 100 to 1,000 at 0.03%. And 1,000 to 10,000 at 0.02%. Three more bands follow. Fraud goes with amount band here; this does not say why."
+    ],
+    "score": 0.1497,
+    "title": "Review the riskiest transactions first, within a daily alert budget",
+    "where": "the rows with type TRANSFER, 0.77% (4,097 of 532,909), the highest fraud rate",
+    "who": "you, the risk lead"
+   },
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [],
+    "goal": "catch the risky transactions",
+    "id": "forecast",
+    "kind": "plan",
+    "lever": "forecast",
+    "next": "holdout test",
+    "questionId": "amount_type",
+    "rank": 3,
+    "saw": [
+     "Share of amount by type: TRANSFER 42.4% (532,909 rows); CASH_OUT 34.5% (2,237,500 rows); CASH_IN 20.7% (1,399,284 rows); PAYMENT 2.5% (2,151,495 rows)."
+    ],
+    "score": 0.0382,
+    "title": "Plan cash by the type that moves the most money",
+    "where": "type TRANSFER, 42.4% of amount",
+    "who": "the finance; you can ask them"
+   },
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [],
+    "goal": "catch the risky transactions",
+    "id": "review",
+    "kind": "review",
+    "lever": "review",
+    "next": "holdout test",
+    "questionId": "rate_time",
+    "rank": 4,
+    "saw": [
+     "Among 30 day values with at least 1,000 rows, the fraud rate peaks on day 2 at 4.53% (306 out of 6,749). It is lowest on day 0 at 0.05% (265 out of 571,039)."
+    ],
+    "score": 0.0117,
+    "title": "Staff reviews for the days with the highest fraud rate",
+    "where": "day 2, the highest fraud rate: 4.53% (306 of 6,749)",
+    "who": "you, the risk lead"
+   }
+  ],
+  "id": "paysim_full",
+  "mode": "data_only",
+  "proposals": [
+   {
+    "accept": {
+     "enabled": true,
+     "text": "Accept records your decision and starts nothing. CEAP's own models do not learn fraud; the Fraud check app does, so act on this goal through that app."
+    },
+    "actions": [
+     {
+      "count": 32021,
+      "id": "alerts-paysim_full-is_fraud",
+      "kind": "program",
+      "state": "suggested",
+      "title": "Hold risky payments with the Fraud check app",
+      "unit": "transactions"
+     },
+     {
+      "count": 6362620,
+      "id": "install-fraud-check",
+      "kind": "program",
+      "state": "suggested",
+      "title": "Hold risky payments: install Fraud check",
+      "unit": "transactions"
+     }
+    ],
+    "assumptions": [
+     "is_fraud = 1 marks a row worth catching.",
+     "is_flagged_fraud is the source's own rule flag, the baseline a model must beat."
+    ],
+    "decisions": [],
+    "expected": {
+     "decider": "none",
+     "text": "No expected result from CEAP: Fraud check ranks these records once it is installed."
+    },
+    "goal": "learn-is-fraud",
+    "limits": [],
+    "outcome": {
+     "basis": "profile",
+     "examples": 6362620,
+     "label": "Learn which transactions are fraud",
+     "name": "label-paysim_full-is_fraud",
+     "positives": 8213,
+     "reason": "CEAP's own models do not learn fraud; the Fraud check app does, so act on this goal through that app",
+     "state": "cannot_learn"
+    },
+    "questions": [],
+    "risks": [],
+    "saw": [
+     {
+      "source": "data",
+      "text": "is_fraud marks 8,213 of 6,362,620 transactions (0.13%)."
+     }
+    ],
+    "source": "data",
+    "state": "open",
+    "summary": "Learn which transactions are fraud. CEAP suggests: hold risky payments with the Fraud check app. No expected result from CEAP: Fraud check ranks these records once it is installed.",
+    "title": "Learn which transactions are fraud"
+   }
+  ],
+  "reason": "no brief yet, so CEAP proposes goals from the data alone and states its assumptions",
+  "state": "none"
+ },
+ "readAt": "2026-12-19T21:00:00Z",
+ "runs": [
+  {
+   "cost": {
+    "estimate": false,
+    "perMonthUsd": 0.1368888888888889,
+    "perRunUsd": 0.04901111111111111,
+    "source": "job_run"
+   },
+   "flow": "first_model",
+   "last": "2026-12-18T22:18:24.02Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "lambda",
+    "stepfunctions"
+   ],
+   "title": "First model on settle",
+   "triggers": [
+    "When the data settles"
+   ]
+  },
+  {
+   "cost": {
+    "estimate": false,
+    "perMonthUsd": 0.666711,
+    "perRunUsd": 0.175367,
+    "source": "gate"
+   },
+   "flow": "new_data",
+   "last": "2026-12-18T22:03:31.841Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "When new data lands",
+   "triggers": [
+    "When you upload a file",
+    "When an import runs",
+    "When a log run lands"
+   ]
+  },
+  {
+   "cost": null,
+   "flow": "import",
+   "last": "2026-12-18T22:03:31.841Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "Imports",
+   "triggers": [
+    "When an import starts"
+   ]
+  },
+  {
+   "cost": {
+    "estimate": false,
+    "perMonthUsd": 0.8845222222222223,
+    "perRunUsd": 0.26424444444444445,
+    "source": "job_run"
+   },
+   "flow": "relearn",
+   "last": "2026-12-18T10:39:33.339Z",
+   "lastState": "succeeded",
+   "next": "2026-12-21T03:00:00Z",
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "Every Monday: relearn",
+   "triggers": [
+    "Every Monday 03:00 UTC",
+    "When you press Learn"
+   ]
+  },
+  {
+   "cost": null,
+   "flow": "health_check",
+   "last": null,
+   "lastState": null,
+   "next": null,
+   "services": [
+    "eventbridge",
+    "glue",
+    "stepfunctions"
+   ],
+   "title": "Check models on each new version",
+   "triggers": [
+    "When a new version is ready"
+   ]
+  }
+ ],
+ "story": {
+  "builtAt": "2026-12-18T22:24:15Z",
+  "cleanRows": 6362620,
+  "dataset": "paysim_full",
+  "id": "paysim_full",
+  "rows": 6362620,
+  "rules": [
+   {
+    "count": 0,
+    "kind": "refund",
+    "name": "negative amount, likely a refund or reversal",
+    "share": 0,
+    "sql": "CAST(\"amount\" AS double) < 0"
+   }
+  ],
+  "shape": "transaction",
+  "shapeLine": "One row per transaction, with its time and amount.",
+  "starts": [],
+  "statements": [
+   {
+    "cells": "_dataset_version = 7 AND grain = 'type'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "CASH_IN",
+       "value": 0
+      },
+      {
+       "label": "CASH_OUT",
+       "value": 0.0018
+      },
+      {
+       "label": "DEBIT",
+       "value": 0
+      },
+      {
+       "label": "PAYMENT",
+       "value": 0
+      },
+      {
+       "label": "TRANSFER",
+       "value": 0.0077
+      }
+     ]
+    },
+    "denominator": "transactions",
+    "id": "outcome",
+    "sql": "SELECT kind, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'type' GROUP BY kind ORDER BY kind",
+    "text": "Is fraud is set on 8,213 of 6,362,620 transactions (0.1%); it goes with type TRANSFER most, at 0.8% of 532,909.",
+    "unit": "rate",
+    "value": 0.129
+   },
+   {
+    "cells": "_dataset_version = 7 AND grain = 'day'",
+    "chart": {
+     "kind": "line",
+     "points": [
+      {
+       "label": "0",
+       "value": 571039
+      },
+      {
+       "label": "1",
+       "value": 452761
+      },
+      {
+       "label": "2",
+       "value": 6749
+      },
+      {
+       "label": "3",
+       "value": 21904
+      },
+      {
+       "label": "4",
+       "value": 12995
+      },
+      {
+       "label": "5",
+       "value": 440626
+      },
+      {
+       "label": "6",
+       "value": 420282
+      },
+      {
+       "label": "7",
+       "value": 449147
+      },
+      {
+       "label": "8",
+       "value": 418103
+      },
+      {
+       "label": "9",
+       "value": 392886
+      },
+      {
+       "label": "10",
+       "value": 418006
+      },
+      {
+       "label": "11",
+       "value": 349800
+      },
+      {
+       "label": "12",
+       "value": 429335
+      },
+      {
+       "label": "13",
+       "value": 398210
+      },
+      {
+       "label": "14",
+       "value": 400706
+      },
+      {
+       "label": "15",
+       "value": 375514
+      },
+      {
+       "label": "16",
+       "value": 421098
+      },
+      {
+       "label": "17",
+       "value": 29251
+      },
+      {
+       "label": "18",
+       "value": 11286
+      },
+      {
+       "label": "19",
+       "value": 19739
+      },
+      {
+       "label": "20",
+       "value": 24589
+      },
+      {
+       "label": "21",
+       "value": 52510
+      },
+      {
+       "label": "22",
+       "value": 50432
+      },
+      {
+       "label": "23",
+       "value": 33349
+      },
+      {
+       "label": "24",
+       "value": 58712
+      },
+      {
+       "label": "25",
+       "value": 13893
+      },
+      {
+       "label": "26",
+       "value": 8574
+      },
+      {
+       "label": "27",
+       "value": 14522
+      },
+      {
+       "label": "28",
+       "value": 55037
+      },
+      {
+       "label": "29",
+       "value": 11283
+      },
+      {
+       "label": "30",
+       "value": 282
+      }
+     ]
+    },
+    "denominator": "transactions in day 0",
+    "id": "volume",
+    "sql": "SELECT day, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'day' GROUP BY day ORDER BY day",
+    "text": "Transactions by day index (step / 24) go from 571,039 in day 0 to 282 in day 30; the busiest is day 0 with 571,039.",
+    "unit": "count",
+    "value": 571039
+   },
+   {
+    "cells": "_dataset_version = 7 AND grain = 'total'",
+    "denominator": "clean transactions",
+    "id": "amount",
+    "sql": "SELECT d.k, c.x.m, sum(c.x.w) FROM \"ds_paysim_full__cube\" CROSS JOIN UNNEST(digests) AS d(k, arr) CROSS JOIN UNNEST(d.arr) AS c(x) WHERE _dataset_version = 7 AND grain = 'total' GROUP BY 1, 2",
+    "text": "The median amount is 74,517 and the 99th percentile 1,666,904; the average is 179,862.",
+    "unit": "count",
+    "value": 74516.73
+   },
+   {
+    "cells": "_dataset_version = 7 AND grain = 'band'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "0",
+       "value": 16
+      },
+      {
+       "label": "0.01 to 0.10",
+       "value": 10
+      },
+      {
+       "label": "0.10 to 1.00",
+       "value": 106
+      },
+      {
+       "label": "1.00 to 10.00",
+       "value": 1206
+      },
+      {
+       "label": "10.00 to 100.00",
+       "value": 12765
+      },
+      {
+       "label": "100.00 to 1000.00",
+       "value": 128539
+      },
+      {
+       "label": "1000.00 to 10000.00",
+       "value": 1143361
+      },
+      {
+       "label": "10000.00 to 100000.00",
+       "value": 2239253
+      },
+      {
+       "label": "100000.00 to 1000000.00",
+       "value": 2706738
+      },
+      {
+       "label": "1000000.00 to 10000000.00",
+       "value": 124976
+      },
+      {
+       "label": "10000000.00 to 100000000.00",
+       "value": 5650
+      }
+     ]
+    },
+    "denominator": "transactions",
+    "id": "bands",
+    "sql": "SELECT band, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'band' GROUP BY band ORDER BY band",
+    "text": "The most common amount band is 100,000 to 1,000,000, with 42.5% of transactions (2,706,738 of 6,362,620).",
+    "unit": "share",
+    "value": 42.5
+   },
+   {
+    "cells": "_dataset_version = 7 AND grain = 'type'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "CASH_IN",
+       "value": 1399284
+      },
+      {
+       "label": "CASH_OUT",
+       "value": 2237500
+      },
+      {
+       "label": "DEBIT",
+       "value": 41432
+      },
+      {
+       "label": "PAYMENT",
+       "value": 2151495
+      },
+      {
+       "label": "TRANSFER",
+       "value": 532909
+      }
+     ]
+    },
+    "denominator": "transactions",
+    "id": "types",
+    "sql": "SELECT kind, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'type' GROUP BY kind ORDER BY kind",
+    "text": "Type CASH_OUT holds 35.2% of rows (2,237,500 of 6,362,620); type TRANSFER holds 42.4% of the amount.",
+    "unit": "share",
+    "value": 35.2
+   }
+  ],
+  "status": "built",
+  "version": 7
+ },
+ "tables": [
+  {
+   "dataset": "paysim_full",
+   "name": "paysim_full",
+   "role": "events",
+   "rows": 6362620,
+   "version": 7
+  }
+ ]
+}

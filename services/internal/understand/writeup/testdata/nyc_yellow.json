@@ -1,0 +1,4346 @@
+{
+ "asked": {
+  "asked": [
+   {
+    "actionability": 1,
+    "answer": "The Central Park weather joins on 2,192 days of the data. The 59 federal holidays among them are left out. On the 153 weekdays with 10 mm of rain or more, rides were -0.7% and trip speed -3.8% against the dry weekdays of the same month. On the 37 weekdays with 25 mm of snow or more, rides were -10.6% and trip speed -2.2% against the dry weekdays of the same month. This is taxi trip speed, not road speed.",
+    "columns": [
+     "tpep_pickup_datetime",
+     "trip_distance"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00016,
+    "enrichment": [
+     "weather_central_park",
+     "us_holidays"
+    ],
+    "formula": "rides and trip speed on each rain or snow weekday against the dry weekdays of the same month",
+    "goal": "more rides per hour",
+    "id": "weather_rides",
+    "limits": [
+     "One station for the whole city: rain in one borough may not fall at Central Park.",
+     "The same month is held fixed and the 59 federal holidays are left out, but a wet day can still differ in other ways, such as a storm warning.",
+     "These are matched rides, not demand: more riders may want a cab in the rain than find one."
+    ],
+    "method": "aggregate",
+    "metric": "rides and trip speed",
+    "numbers": {
+     "holidays": 59,
+     "joined_days": 2192,
+     "left_out": 59,
+     "rain_days": 153,
+     "rain_mm": 10,
+     "rain_rides": -0.7,
+     "rain_speed": -3.8,
+     "snow_days": 37,
+     "snow_mm": 25,
+     "snow_rides": -10.6,
+     "snow_speed": -2.2,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 1,
+    "readiness": "ready",
+    "score": 0.3,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "day, weather",
+     "metric": "rides, trip speed"
+    },
+    "sql": [
+     "WITH w AS (SELECT date_format(date_parse(CAST(\"date\" AS varchar), '%Y%m%d'), '%Y-%m-%d') AS day, max(IF(element = 'PRCP', data_value)) / 10.0 AS prcp_mm, coalesce(max(IF(element = 'SNOW', data_value)), 0) AS snow_mm FROM \"ds_weather_central_park\" WHERE _dataset_version = 2 AND id = 'USW00094728' AND element IN ('PRCP', 'SNOW') AND \"date\" BETWEEN 20110101 AND 20161231 AND coalesce(q_flag, '') = '' GROUP BY 1), c AS (SELECT day, day_type, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_d\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s_t\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'day' GROUP BY day, day_type) SELECT c.day, c.day_type, c.\"rows\", c.\"clean_rows\", c.\"s_d\", c.\"s_t\", w.prcp_mm, w.snow_mm FROM c JOIN w ON c.day = w.day ORDER BY c.day"
+    ],
+    "strength": "observed",
+    "template": "trip.weather.day",
+    "text": "Do rides and trip speed change on rain and snow days?",
+    "value": 1,
+    "why": [
+     "value 1.00: covers every weekday ride, by the weather of its day",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 962,681,221 rows",
+     "actionability 1.0: Operator can act on it"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "Fare per mile went from 3.50 USD in 2012-08 to 4.13 USD in 2012-09 (+18.1%). Rides in the 4 months from 2012-09 were -3.7% against the same months a year earlier, inside the noise band, -10.2% to +8.4% over the 8 months before. No change in rides larger than 10.2% found.",
+    "band": {
+     "highPct": 8.4,
+     "lowPct": -10.2,
+     "months": 8
+    },
+    "columns": [
+     "tpep_pickup_datetime",
+     "fare_amount",
+     "trip_distance"
+    ],
+    "confidence": 0.6,
+    "costUsd": 0.00016,
+    "formula": "rides in the 4 months from the change against the same months a year earlier",
+    "goal": "more rides per hour",
+    "id": "change_fare_per_mile_2012-09",
+    "limits": [
+     "The trend in the year before: the band holds it, but a strong trend can hide a change or fake one.",
+     "Fixed vehicle supply: ride counts that hold after a price rise can come from a capped number of cabs, not from riders who do not care about price.",
+     "Other events in the same months that this data does not hold, such as storms, holidays or app ride services."
+    ],
+    "method": "natural_experiment",
+    "metric": "rides",
+    "numbers": {
+     "after": 4.13,
+     "band_high": 8.4,
+     "band_low": -10.2,
+     "band_months": 8,
+     "before": 3.5,
+     "bound": 10.2,
+     "change_month": 9,
+     "change_year": 2012,
+     "post": -3.7,
+     "post_months": 4,
+     "prev_month": 8,
+     "prev_year": 2012,
+     "step": 18.1,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 2,
+    "readiness": "ready",
+    "score": 0.1256,
+    "slots": {
+     "change": "2012-09",
+     "column": "fare per mile",
+     "metric": "rides"
+    },
+    "sql": [
+     "SELECT month, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'month' GROUP BY month ORDER BY month"
+    ],
+    "strength": "estimated_from_change",
+    "template": "trip.change.rides",
+    "text": "Did rides change after the fare per mile change in 2012-09?",
+    "value": 0.698,
+    "why": [
+     "value 0.70: covers 69.8% of rides, those from 2012-09 on",
+     "confidence 0.60: natural experiment rung 0.6, scaled 1.00 for 962,681,221 rows",
+     "actionability 0.3: another party must act: the regulator, not the operator"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "No guidance ran in this data, so it holds no answer. A test on the 15 busiest zones needs new versions of the data to report. The zone neighbour table holds 651 pairs of touching zones among 263 zones. Of the 105 pairs of the 15 busiest zones, 77 do not touch, so riders of a treated zone are less likely to cross into its pair.",
+    "columns": [
+     "pu_location_id",
+     "tpep_pickup_datetime"
+    ],
+    "confidence": 0.2,
+    "costUsd": 0.00016,
+    "enrichment": [
+     "taxi_zone_neighbours"
+    ],
+    "formula": "rides per hour in treated zones against matched held-out zones",
+    "goal": "more rides per hour",
+    "id": "guidance_test",
+    "limits": [
+     "A test needs new data: a dataset that gets no new versions cannot report on it."
+    ],
+    "method": "holdout_test",
+    "metric": "rides per hour",
+    "numbers": {
+     "far": 77,
+     "pairs": 105,
+     "top": 15,
+     "touching": 651,
+     "zero": 0,
+     "zones": 263
+    },
+    "phrased": false,
+    "rank": 3,
+    "readiness": "needs_test",
+    "score": 0.0938,
+    "slots": {
+     "dimension": "zone",
+     "metric": "rides per hour"
+    },
+    "sql": [
+     "SELECT place, day_type, extra, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'place_band' GROUP BY place, day_type, extra ORDER BY place, day_type, extra"
+    ],
+    "strength": "observed",
+    "template": "trip.guidance.test",
+    "test": {
+     "duration": "4 weeks",
+     "size": "pairs from the 77 of 105 pairs of the 15 busiest zones that do not touch, one of each pair treated",
+     "unit": "matched pair of pickup zones",
+     "who": "the operator"
+    },
+    "text": "Does \"busy here now\" guidance raise rides in the zones it treats?",
+    "value": 0.469,
+    "why": [
+     "value 0.47: covers 46.9% of weekday rides in the 15 busiest places",
+     "confidence 0.20: holdout test rung 0.2, scaled 1.00 for 688,286,527 rows",
+     "actionability 1.0: Operator can act on it"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "Weekday rides by pickup borough: Manhattan 90.7%, Queens 5.3%, Unknown 1.9%, Brooklyn 1.8%, N/A 0.2%. By day (7:00 to 18:59) trips are slowest in Manhattan, at 10.1 mph. This is taxi trip speed, not road speed.",
+    "columns": [
+     "pu_location_id",
+     "trip_distance"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00016,
+    "enrichment": [
+     "taxi_zones"
+    ],
+    "formula": "weekday rides and trip speed by the borough of the pickup zone",
+    "goal": "more rides per hour",
+    "id": "borough_rides",
+    "limits": [
+     "These are matched rides, not demand."
+    ],
+    "method": "aggregate",
+    "metric": "rides and trip speed",
+    "numbers": {
+     "hour_18": 18,
+     "hour_7": 7,
+     "minute_59": 59,
+     "name_0.2": 0,
+     "name_1.8": 2,
+     "name_1.9": 2,
+     "name_5.3": 5,
+     "name_90.7": 91,
+     "share_0": 90.7,
+     "share_1": 5.3,
+     "share_2": 1.9,
+     "share_3": 1.8,
+     "share_4": 0.2,
+     "slow_speed": 10.1,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 4,
+    "readiness": "ready",
+    "score": 0.09,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "borough",
+     "metric": "rides, trip speed"
+    },
+    "sql": [
+     "WITH c AS (SELECT place, day_type, extra, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_d\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s_t\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'place_band' GROUP BY place, day_type, extra), z AS (SELECT CAST(CAST(\"location_id\" AS bigint) AS varchar) AS place, max(borough) AS borough FROM \"ds_taxi_zones\" WHERE _dataset_version = 1 GROUP BY 1) SELECT coalesce(z.borough, 'not in the lookup') AS borough, c.extra, sum(c.\"rows\"), sum(c.\"clean_rows\"), sum(c.\"s_d\"), sum(c.\"s_t\") FROM c LEFT JOIN z ON c.place = z.place WHERE c.day_type = 'weekday' GROUP BY 1, 2 ORDER BY 1, 2"
+    ],
+    "strength": "observed",
+    "template": "trip.borough.metric",
+    "text": "Which boroughs hold the weekday rides, and where are trips slowest?",
+    "value": 1,
+    "why": [
+     "value 1.00: covers every weekday ride, by borough",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 962,681,221 rows",
+     "actionability 0.3: another party must act: the fleet owner, not the operator"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "The weekday hours that tip the most: 21:00 at 12.9% of fare, 20:00 at 12.8% of fare, 22:00 at 12.7% of fare. The other end is 3:00 at 9.7% of fare. They hold 18.1% of weekday rides.",
+    "columns": [
+     "tip_amount",
+     "fare_amount"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00016,
+    "formula": "sum of tips over sum of fare amount, clean rows; cash tips are not recorded",
+    "goal": "more rides per hour",
+    "id": "hour_tip_share",
+    "method": "aggregate",
+    "metric": "tip share",
+    "numbers": {
+     "hour_0": 21,
+     "hour_1": 20,
+     "hour_2": 22,
+     "hour_other": 3,
+     "share": 18.1,
+     "v_0": 12.9,
+     "v_1": 12.8,
+     "v_2": 12.7,
+     "v_other": 9.7,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 5,
+    "readiness": "ready",
+    "score": 0.0543,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "hour, day type",
+     "metric": "tip share"
+    },
+    "sql": [
+     "SELECT hour, day_type, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'hour_day' GROUP BY hour, day_type ORDER BY hour, day_type"
+    ],
+    "strength": "observed",
+    "template": "trip.hour.metric",
+    "text": "Which weekday hours tip the most?",
+    "value": 0.181,
+    "why": [
+     "value 0.18: covers 18.1% of weekday rides in the hours it names",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 688,286,527 rows",
+     "actionability 1.0: Operator can act on it"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "The taxi-tip model ranks taxi rides by the chance that tip_amount >= 0.2 * fare_amount on the rows where payment_type = 1. On 105,097,379 held-out taxi rides it scores AUC 0.58, against 0.53 for the best one-column rule. What goes with a high score: share of train rows with this store_and_fwd_flag, extra, tolls_amount.",
+    "columns": [
+     "share of train rows with this store_and_fwd_flag",
+     "extra",
+     "tolls_amount",
+     "trip_distance",
+     "hour of the day",
+     "day of the week",
+     "mta_tax"
+    ],
+    "confidence": 0.097,
+    "costUsd": 0.00016,
+    "formula": "the taxi-tip model's score, judged by AUC on held-out rows",
+    "goal": "more rides per hour",
+    "id": "model_taxi-tip",
+    "limits": [
+     "A model shows what goes with the outcome. It does not say what a change would do: that needs a test.",
+     "Weak: AUC under 0.65, so use it for ranking only.",
+     "trained on rows before 29 Aug 2014; calibrated up to 14 Oct 2015"
+    ],
+    "method": "model",
+    "metric": "chance of tip_amount >= 0.2 * fare_amount on the rows where payment_type = 1",
+    "numbers": {
+     "auc": 0.58,
+     "predicts_0.2": 0.2,
+     "predicts_1": 1,
+     "rule_auc": 0.53,
+     "test_rows": 105097379,
+     "weak_auc": 0.65,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 6,
+    "readiness": "ready",
+    "score": 0.053,
+    "slots": {
+     "model": "taxi-tip",
+     "outcome": "tip_amount >= 0.2 * fare_amount on the rows where payment_type = 1",
+     "title": "taxi-tip"
+    },
+    "sql": [],
+    "strength": "observed",
+    "template": "model.rank",
+    "text": "Which taxi rides does the taxi-tip model rank highest for \"tip_amount >= 0.2 * fare_amount on the rows where payment_type = 1\"?",
+    "value": 0.546,
+    "why": [
+     "value 0.55: covers 54.6% of rows, the taxi rides the model scores",
+     "confidence 0.10: model rung 0.3 times 0.32 for AUC 0.58, scaled 1.00 for 105,097,379 rows",
+     "actionability 1.0: Operator can act on it"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "The improvement surcharge was above 0 on 94.4% of rides in January 2015, compared to 0.0% in the 3 months before. The number of rides in the 4 months from January 2015 was -9.3% compared to the same months a year earlier, outside the noise band, which was -7.5% to +8.7% over the 12 months before. The CEAP cannot separate the start of the improvement surcharge in January 2015 from the change already under way: 11 of the 12 months before moved the same way.",
+    "band": {
+     "highPct": 8.7,
+     "lowPct": -7.5,
+     "months": 12
+    },
+    "columns": [
+     "tpep_pickup_datetime",
+     "improvement_surcharge"
+    ],
+    "confidence": 0.6,
+    "costUsd": 0.00016,
+    "formula": "rides in the 4 months from the change against the same months a year earlier",
+    "goal": "more rides per hour",
+    "id": "change_improvement_surcharge_2015-01",
+    "limits": [
+     "The trend in the year before: the band holds it, but a strong trend can hide a change or fake one.",
+     "Fixed vehicle supply: ride counts that hold after a price rise can come from a capped number of cabs, not from riders who do not care about price.",
+     "Other events in the same months that this data does not hold, such as storms, holidays or app ride services."
+    ],
+    "method": "natural_experiment",
+    "metric": "rides",
+    "numbers": {
+     "after": 94.4,
+     "band_high": 8.7,
+     "band_low": -7.5,
+     "band_months": 12,
+     "before": 0,
+     "change_month": 1,
+     "change_year": 2015,
+     "post": -9.3,
+     "post_months": 4,
+     "same_side": 11,
+     "step_months": 3,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 7,
+    "readiness": "ready",
+    "score": 0.0518,
+    "slots": {
+     "change": "2015-01",
+     "column": "improvement surcharge",
+     "metric": "rides"
+    },
+    "sql": [
+     "SELECT month, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'month' GROUP BY month ORDER BY month"
+    ],
+    "strength": "estimated_from_change",
+    "template": "trip.change.rides",
+    "text": "Did rides change after the start of improvement surcharge in 2015-01?",
+    "value": 0.288,
+    "why": [
+     "value 0.29: covers 28.8% of rides, those from 2015-01 on",
+     "confidence 0.60: natural experiment rung 0.6, scaled 1.00 for 962,681,221 rows",
+     "actionability 0.3: another party must act: the regulator, not the operator"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "The slowest weekday hours for taxi rides are 9:00 at 10.5 mph, 10:00 at 10.8 mph, and 12:00 at 10.8 mph. The fastest is at 5:00 at 25.0 mph. These hours account for 14.8% of weekday rides. This is taxi trip speed, not road speed.",
+    "columns": [
+     "trip_distance",
+     "tpep_pickup_datetime",
+     "tpep_dropoff_datetime"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00016,
+    "formula": "sum of trip distance over sum of duration, clean rows",
+    "goal": "more rides per hour",
+    "id": "hour_speed",
+    "method": "aggregate",
+    "metric": "trip speed",
+    "numbers": {
+     "hour_0": 9,
+     "hour_1": 10,
+     "hour_2": 12,
+     "hour_other": 5,
+     "share": 14.8,
+     "v_0": 10.5,
+     "v_1": 10.8,
+     "v_2": 10.8,
+     "v_other": 25,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 8,
+    "readiness": "ready",
+    "score": 0.0444,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "hour, day type",
+     "metric": "trip speed"
+    },
+    "sql": [
+     "SELECT hour, day_type, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'hour_day' GROUP BY hour, day_type ORDER BY hour, day_type"
+    ],
+    "strength": "observed",
+    "template": "trip.hour.metric",
+    "text": "Which weekday hours have the slowest taxi rides?",
+    "value": 0.148,
+    "why": [
+     "value 0.15: covers 14.8% of weekday rides in the hours it names",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 688,286,527 rows",
+     "actionability 1.0: Operator can act on it"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "Among the 97 zones with at least 100,000 weekday rides, Penn Station/Madison Sq West (Manhattan) at 8.7 mph, Upper East Side South (Manhattan) at 8.9 mph, and Union Sq (Manhattan) at 8.9 mph are the slowest. These zones account for 10.4% of weekday rides. Penn Station/Madison Sq West moves at 18.1 mph at night. This speed is for taxi trips, not road speed.",
+    "columns": [
+     "pu_location_id",
+     "trip_distance",
+     "tpep_pickup_datetime",
+     "tpep_dropoff_datetime"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00032,
+    "enrichment": [
+     "taxi_zones"
+    ],
+    "formula": "sum of trip distance over sum of duration, clean rows",
+    "goal": "more rides per hour",
+    "id": "place_speed",
+    "method": "aggregate",
+    "metric": "trip speed",
+    "numbers": {
+     "busy": 97,
+     "hour_18": 18,
+     "hour_5": 5,
+     "hour_7": 7,
+     "min_rides": 100000,
+     "minute_59": 59,
+     "place_0": 186,
+     "place_1": 237,
+     "place_2": 234,
+     "share": 10.4,
+     "v_0": 8.7,
+     "v_1": 8.9,
+     "v_2": 8.9,
+     "v_night": 18.1,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 9,
+    "readiness": "ready",
+    "score": 0.0312,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "zone",
+     "metric": "trip speed"
+    },
+    "sql": [
+     "SELECT place, day_type, extra, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'place_band' GROUP BY place, day_type, extra ORDER BY place, day_type, extra",
+     "SELECT CAST(CAST(\"location_id\" AS bigint) AS varchar) AS place, max(zone) AS zone, max(borough) AS borough FROM \"ds_taxi_zones\" WHERE _dataset_version = 1 GROUP BY 1"
+    ],
+    "strength": "observed",
+    "template": "trip.place.metric",
+    "text": "Which zones have the slowest rides during weekdays?",
+    "value": 0.104,
+    "why": [
+     "value 0.10: covers 10.4% of weekday rides in the places it names",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 688,286,527 rows",
+     "actionability 1.0: Operator can act on it"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "From January 2015 to December 2016, for-hire records show 195,502,615 pickups and yellow cabs 277,171,036. 29.2% of for-hire pickups have no zone. In the top 3 busiest yellow zones, the for-hire share of pickups was: Upper East Side South (Manhattan) 16.9%, Midtown Center (Manhattan) 24.5%, Upper East Side North (Manhattan) 16.8%.",
+    "columns": [
+     "pu_location_id",
+     "tpep_pickup_datetime"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00016,
+    "enrichment": [
+     "fhv_trips"
+    ],
+    "formula": "for-hire pickups over for-hire and yellow pickups by zone, in the months both cover",
+    "goal": "more rides per hour",
+    "id": "for_hire_share",
+    "limits": [
+     "For-hire records name the base that dispatched the trip, not the app, and before 2017 many name no pickup zone.",
+     "High-volume app trip records start in 2019-02, after this data ends."
+    ],
+    "method": "aggregate",
+    "metric": "for-hire share of pickups",
+    "numbers": {
+     "from_month": 1,
+     "from_year": 2015,
+     "hire": 195502615,
+     "months": 24,
+     "place_0": 237,
+     "place_1": 161,
+     "place_2": 236,
+     "three": 3,
+     "to_month": 12,
+     "to_year": 2016,
+     "unzoned": 29.2,
+     "v_0": 16.9,
+     "v_1": 24.5,
+     "v_2": 16.8,
+     "yellow": 277171036,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 10,
+    "readiness": "ready",
+    "score": 0.03,
+    "slots": {
+     "dimension": "zone",
+     "metric": "for-hire share of pickups"
+    },
+    "sql": [
+     "WITH f AS (SELECT CAST(CAST(\"p_ulocation_id\" AS bigint) AS varchar) AS place, count(*) AS n FROM \"ds_fhv_trips\" WHERE _dataset_version = 1 AND \"pickup_datetime\" >= TIMESTAMP '2015-01-01 00:00:00' AND \"pickup_datetime\" < TIMESTAMP '2017-01-01 00:00:00' GROUP BY 1), c AS (SELECT place, sum(\"rows\") AS yellow FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'base' AND month BETWEEN '2015-01' AND '2016-12' GROUP BY place) SELECT coalesce(c.place, f.place) AS place, coalesce(c.yellow, 0), coalesce(f.n, 0) FROM c FULL JOIN f ON c.place = f.place ORDER BY 2 DESC"
+    ],
+    "strength": "observed",
+    "template": "trip.forhire.share",
+    "text": "What portion of pickups in the busiest zones went to for-hire vehicles instead of yellow cabs?",
+    "value": 0.333,
+    "why": [
+     "value 0.33: covers the 24 months both cover, of 72",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 962,681,221 rows",
+     "actionability 0.3: another party must act: the fleet owner, not the operator"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "The weekday hours that hold the most rides: 19:00 at 44,594,522 rides, 20:00 at 42,563,233 rides, 18:00 at 42,503,668 rides. The other end is 4:00 at 5,047,151 rides. They hold 18.8% of weekday rides. These are matched rides, not demand.",
+    "columns": [
+     "tpep_pickup_datetime"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00016,
+    "formula": "count of rows",
+    "goal": "more rides per hour",
+    "id": "hour_rides",
+    "method": "aggregate",
+    "metric": "rides",
+    "numbers": {
+     "hour_0": 19,
+     "hour_1": 20,
+     "hour_2": 18,
+     "hour_other": 4,
+     "share": 18.8,
+     "v_0": 44594522,
+     "v_1": 42563233,
+     "v_2": 42503668,
+     "v_other": 5047151,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 11,
+    "readiness": "ready",
+    "score": 0.0169,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "hour, day type",
+     "metric": "rides"
+    },
+    "sql": [
+     "SELECT hour, day_type, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'hour_day' GROUP BY hour, day_type ORDER BY hour, day_type"
+    ],
+    "strength": "observed",
+    "template": "trip.hour.metric",
+    "text": "Which weekday hours hold the most rides?",
+    "value": 0.188,
+    "why": [
+     "value 0.19: covers 18.8% of weekday rides in the hours it names",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 688,286,527 rows",
+     "actionability 0.3: another party must act: the fleet owner, not the operator"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "The weekday hours that pay the most per mile: 9:00 at 4.63 USD per mile, 12:00 at 4.55 USD per mile, 10:00 at 4.55 USD per mile. The other end is 5:00 at 3.22 USD per mile. They hold 14.8% of weekday rides.",
+    "columns": [
+     "fare_amount",
+     "trip_distance"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00016,
+    "formula": "sum of fare amount over sum of trip distance, clean rows",
+    "goal": "more rides per hour",
+    "id": "hour_fare_per_mile",
+    "method": "aggregate",
+    "metric": "fare per mile",
+    "numbers": {
+     "hour_0": 9,
+     "hour_1": 12,
+     "hour_2": 10,
+     "hour_other": 5,
+     "share": 14.8,
+     "v_0": 4.63,
+     "v_1": 4.55,
+     "v_2": 4.55,
+     "v_other": 3.22,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 12,
+    "readiness": "ready",
+    "score": 0.0133,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "hour, day type",
+     "metric": "fare per mile"
+    },
+    "sql": [
+     "SELECT hour, day_type, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'hour_day' GROUP BY hour, day_type ORDER BY hour, day_type"
+    ],
+    "strength": "observed",
+    "template": "trip.hour.metric",
+    "text": "Which weekday hours pay the most per mile?",
+    "value": 0.148,
+    "why": [
+     "value 0.15: covers 14.8% of weekday rides in the hours it names",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 688,286,527 rows",
+     "actionability 0.3: another party must act: the regulator, not the operator"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "Extra is above 0 on weekday rides 16:00 to 19:59 and not at the same weekend hours. It is in force in 72 of 72 months. The charge is in force the whole range, so the data holds no change of it to test. Effect unknown, needs a test.",
+    "columns": [
+     "tpep_pickup_datetime",
+     "extra"
+    ],
+    "confidence": 0.2,
+    "costUsd": 0.00032,
+    "formula": "rides by hour in treated and held-out zones",
+    "goal": "more rides per hour",
+    "id": "peak_fee_extra",
+    "limits": [
+     "A test needs new data: a dataset that gets no new versions cannot report on it.",
+     "Fixed vehicle supply: ride counts that hold after a price rise can come from a capped number of cabs, not from riders who do not care about price."
+    ],
+    "method": "holdout_test",
+    "metric": "rides",
+    "numbers": {
+     "from_hour": 16,
+     "in_force": 72,
+     "minute": 59,
+     "months": 72,
+     "to_hour": 19,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 13,
+    "readiness": "needs_test",
+    "score": 0.013,
+    "slots": {
+     "column": "extra",
+     "day_type": "weekday",
+     "hours": "16:00 to 19:59"
+    },
+    "sql": [
+     "SELECT month, sum(rows) AS \"rows\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'base' AND day_type = 'weekday' AND hour IN (16, 17, 18, 19) GROUP BY month ORDER BY month",
+     "SELECT hour, day_type, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'hour_day' GROUP BY hour, day_type ORDER BY hour, day_type"
+    ],
+    "strength": "observed",
+    "template": "trip.fee.test",
+    "test": {
+     "duration": "8 weeks, weekdays 16:00 to 19:59",
+     "size": "half of the busiest zones get the fee, the other half are held out",
+     "unit": "pickup zone and weekday hour",
+     "who": "the regulator sets fares; an operator cannot"
+    },
+    "text": "Would a peak-hour fee move rides out of weekday 16:00 to 19:59?",
+    "value": 0.216,
+    "why": [
+     "value 0.22: covers 21.6% of weekday rides in 16:00 to 19:59",
+     "confidence 0.20: holdout test rung 0.2, scaled 1.00 for 148,853,584 rows",
+     "actionability 0.3: another party must act: the regulator, not the operator"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "The holiday table holds 59 federal holidays in the range, and 59 of them fall on a weekday of the data. On those days rides were -22.9% and trip speed +31.7% against the other weekdays of the same month. The largest drop in rides was -52.7% on Christmas Day (2012-12-25); the smallest change was +8.8% on Veterans Day (2011-11-11). This is taxi trip speed, not road speed.",
+    "columns": [
+     "tpep_pickup_datetime",
+     "trip_distance"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00016,
+    "enrichment": [
+     "us_holidays"
+    ],
+    "formula": "rides and trip speed on each weekday holiday against the other weekdays of the same month",
+    "goal": "more rides per hour",
+    "id": "holiday_rides",
+    "limits": [
+     "Federal holidays only: school breaks, parades and other city events are not in the table.",
+     "These are matched rides, not demand."
+    ],
+    "method": "aggregate",
+    "metric": "rides and trip speed",
+    "numbers": {
+     "hi_rides": 8.8,
+     "holidays": 59,
+     "joined": 59,
+     "lo_rides": -52.7,
+     "name_11": 11,
+     "name_12": 12,
+     "name_2011": 2011,
+     "name_2012": 2012,
+     "name_25": 25,
+     "rides": -22.9,
+     "speed": 31.7,
+     "zero": 0
+    },
+    "phrased": false,
+    "rank": 14,
+    "readiness": "ready",
+    "score": 0.012,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "day, holiday",
+     "metric": "rides, trip speed"
+    },
+    "sql": [
+     "SELECT day, day_type, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_d\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s_t\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'day' GROUP BY day, day_type ORDER BY day"
+    ],
+    "strength": "observed",
+    "template": "trip.holiday.day",
+    "text": "How do rides and trip speed change on weekday public holidays?",
+    "value": 0.04,
+    "why": [
+     "value 0.04: covers the weekday rides on public holidays, about 10 days a year",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 962,681,221 rows",
+     "actionability 1.0: Operator can act on it"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "Among the 97 zones with at least 100,000 weekday rides, the busiest are: Upper East Side South (Manhattan) with 27,456,426 rides, Midtown Center (Manhattan) with 26,034,677 rides, and Midtown East (Manhattan) with 24,549,676 rides. These three zones together account for 11.3% of all weekday rides.",
+    "columns": [
+     "pu_location_id",
+     "tpep_pickup_datetime"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00032,
+    "enrichment": [
+     "taxi_zones"
+    ],
+    "formula": "count of rows",
+    "goal": "more rides per hour",
+    "id": "place_rides",
+    "method": "aggregate",
+    "metric": "rides",
+    "numbers": {
+     "busy": 97,
+     "hour_18": 18,
+     "hour_7": 7,
+     "min_rides": 100000,
+     "minute_59": 59,
+     "place_0": 237,
+     "place_1": 161,
+     "place_2": 162,
+     "share": 11.3,
+     "v_0": 27456426,
+     "v_1": 26034677,
+     "v_2": 24549676,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 15,
+    "readiness": "ready",
+    "score": 0.0102,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "zone",
+     "metric": "rides"
+    },
+    "sql": [
+     "SELECT place, day_type, extra, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'place_band' GROUP BY place, day_type, extra ORDER BY place, day_type, extra",
+     "SELECT CAST(CAST(\"location_id\" AS bigint) AS varchar) AS place, max(zone) AS zone, max(borough) AS borough FROM \"ds_taxi_zones\" WHERE _dataset_version = 1 GROUP BY 1"
+    ],
+    "strength": "observed",
+    "template": "trip.place.metric",
+    "text": "Which zones have the most rides on weekdays?",
+    "value": 0.113,
+    "why": [
+     "value 0.11: covers 11.3% of weekday rides in the places it names",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 688,286,527 rows",
+     "actionability 0.3: another party must act: the fleet owner, not the operator"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "Among the 97 zones with at least 100,000 weekday rides, Upper East Side South (Manhattan) pays the most per mile at 5.38 USD, followed by Union Sq (Manhattan) at 5.24 USD, and Penn Station/Madison Sq West (Manhattan) at 5.21 USD. These zones together account for 10.4% of weekday rides.",
+    "columns": [
+     "pu_location_id",
+     "fare_amount",
+     "trip_distance"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00032,
+    "enrichment": [
+     "taxi_zones"
+    ],
+    "formula": "sum of fare amount over sum of trip distance, clean rows",
+    "goal": "more rides per hour",
+    "id": "place_fare_per_mile",
+    "method": "aggregate",
+    "metric": "fare per mile",
+    "numbers": {
+     "busy": 97,
+     "hour_18": 18,
+     "hour_7": 7,
+     "min_rides": 100000,
+     "minute_59": 59,
+     "place_0": 237,
+     "place_1": 234,
+     "place_2": 186,
+     "share": 10.4,
+     "v_0": 5.38,
+     "v_1": 5.24,
+     "v_2": 5.21,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 16,
+    "readiness": "ready",
+    "score": 0.0094,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "zone",
+     "metric": "fare per mile"
+    },
+    "sql": [
+     "SELECT place, day_type, extra, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'place_band' GROUP BY place, day_type, extra ORDER BY place, day_type, extra",
+     "SELECT CAST(CAST(\"location_id\" AS bigint) AS varchar) AS place, max(zone) AS zone, max(borough) AS borough FROM \"ds_taxi_zones\" WHERE _dataset_version = 1 GROUP BY 1"
+    ],
+    "strength": "observed",
+    "template": "trip.place.metric",
+    "text": "Which zones pay the most per mile?",
+    "value": 0.104,
+    "why": [
+     "value 0.10: covers 10.4% of weekday rides in the places it names",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 688,286,527 rows",
+     "actionability 0.3: another party must act: the regulator, not the operator"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "Among the 97 zones with at least 100,000 weekday rides, LaGuardia Airport (Queens) tips the most at 14.7% of fare, followed by Carroll Gardens (Brooklyn) at 14.0% of fare, and Hudson Sq (Manhattan) at 13.7% of fare. These zones together account for 3.1% of weekday rides.",
+    "columns": [
+     "pu_location_id",
+     "tip_amount",
+     "fare_amount"
+    ],
+    "confidence": 0.3,
+    "costUsd": 0.00032,
+    "enrichment": [
+     "taxi_zones"
+    ],
+    "formula": "sum of tips over sum of fare amount, clean rows; cash tips are not recorded",
+    "goal": "more rides per hour",
+    "id": "place_tip_share",
+    "method": "aggregate",
+    "metric": "tip share",
+    "numbers": {
+     "busy": 97,
+     "hour_18": 18,
+     "hour_7": 7,
+     "min_rides": 100000,
+     "minute_59": 59,
+     "place_0": 138,
+     "place_1": 40,
+     "place_2": 125,
+     "share": 3.1,
+     "v_0": 14.7,
+     "v_1": 14,
+     "v_2": 13.7,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 17,
+    "readiness": "ready",
+    "score": 0.0093,
+    "slots": {
+     "day_type": "weekday",
+     "dimension": "zone",
+     "metric": "tip share"
+    },
+    "sql": [
+     "SELECT place, day_type, extra, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\", sum(coalesce(element_at(sums, 'tip_amount'), 0)) AS \"s_tip\", sum(coalesce(element_at(above_zero, 'extra'), 0)) AS \"z_extra\", sum(coalesce(element_at(above_zero, 'mta_tax'), 0)) AS \"z_mta_tax\", sum(coalesce(element_at(above_zero, 'tolls_amount'), 0)) AS \"z_tolls_amount\", sum(coalesce(element_at(above_zero, 'improvement_surcharge'), 0)) AS \"z_improvement_surcharge\", sum(coalesce(element_at(above_zero, 'total_amount'), 0)) AS \"z_total_amount\", sum(coalesce(element_at(above_zero, 'congestion_surcharge'), 0)) AS \"z_congestion_surcharge\", sum(coalesce(element_at(above_zero, 'airport_fee'), 0)) AS \"z_airport_fee\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'place_band' GROUP BY place, day_type, extra ORDER BY place, day_type, extra",
+     "SELECT CAST(CAST(\"location_id\" AS bigint) AS varchar) AS place, max(zone) AS zone, max(borough) AS borough FROM \"ds_taxi_zones\" WHERE _dataset_version = 1 GROUP BY 1"
+    ],
+    "strength": "observed",
+    "template": "trip.place.metric",
+    "text": "Which zones have the highest tips?",
+    "value": 0.031,
+    "why": [
+     "value 0.03: covers 3.1% of weekday rides in the places it names",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 688,286,527 rows",
+     "actionability 1.0: Operator can act on it"
+    ]
+   }
+  ],
+  "askedAt": "2026-12-19T17:41:10Z",
+  "cannot": [
+   "No rider id: CEAP cannot follow a rider across trips.",
+   "No request data: CEAP cannot see wait times or rides nobody took."
+  ],
+  "checks": [
+   {
+    "needed": false,
+    "reason": "pu_location_id holds a zone id in 72 of 72 months (100.0% of rides), so no point-to-zone join is needed",
+    "source": "point_to_zone"
+   },
+   {
+    "needed": true,
+    "reason": "for-hire records start in 2015-01 and high-volume app records in 2019-02 (TLC page, read 2026-12-18), so they overlap 24 of 72 months, 2015-01 to 2016-12",
+    "source": "fhv_trips"
+   }
+  ],
+  "costUsd": 0.0017,
+  "dataset": "nyc_yellow",
+  "enrichments": [
+   {
+    "dataset": "weather_central_park",
+    "overlapFrom": "2011-01",
+    "overlapMonths": 72,
+    "overlapTo": "2016-12",
+    "rows": 466034,
+    "source": {
+     "costUsd": 0.75,
+     "dataset": "weather_central_park",
+     "from": "2011-01-01",
+     "id": "weather_central_park",
+     "key": "date",
+     "license": "public domain",
+     "load": "import",
+     "refresh": "fixed past range; no refresh",
+     "rows": 2192,
+     "size": "about 2,192 days, rain and snow per day",
+     "terms": "https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt",
+     "title": "Daily weather, Central Park (GHCN-Daily USW00094728)",
+     "to": "2016-12-31",
+     "unlocks": "rides and trip speed on rain and snow days"
+    },
+    "status": "loaded",
+    "unlocks": [
+     {
+      "from": "needs_enrichment",
+      "questionId": "weather_rides",
+      "rank": 1,
+      "text": "Do rides and trip speed change on rain and snow days?",
+      "to": "ready"
+     }
+    ],
+    "version": 2
+   },
+   {
+    "overlapFrom": "2011-01",
+    "overlapMonths": 72,
+    "overlapTo": "2016-12",
+    "rows": 651,
+    "source": {
+     "costUsd": 0.0001,
+     "id": "taxi_zone_neighbours",
+     "key": "zone id pair",
+     "license": "https://www.nyc.gov/main/terms-of-use",
+     "load": "table",
+     "refresh": "when TLC changes the zones; checked at each load",
+     "size": "263 polygons, one row per pair of zones that touch",
+     "terms": "https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page",
+     "title": "TLC taxi zone polygons, as a table of zones that touch",
+     "unlocks": "test pairs of zones that do not touch"
+    },
+    "status": "loaded",
+    "unlocks": [
+     {
+      "from": "needs_enrichment",
+      "questionId": "guidance_test",
+      "rank": 3,
+      "text": "Does \"busy here now\" guidance raise rides in the zones it treats?",
+      "to": "needs_test"
+     }
+    ]
+   },
+   {
+    "dataset": "taxi_zones",
+    "overlapFrom": "2011-01",
+    "overlapMonths": 72,
+    "overlapTo": "2016-12",
+    "rows": 265,
+    "source": {
+     "costUsd": 0.5,
+     "dataset": "taxi_zones",
+     "id": "taxi_zones",
+     "key": "zone id",
+     "license": "https://www.nyc.gov/main/terms-of-use",
+     "load": "import",
+     "refresh": "when TLC changes the zones; checked at each load",
+     "rows": 265,
+     "size": "265 zones with name and borough",
+     "terms": "https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page",
+     "title": "TLC taxi zone lookup",
+     "unlocks": "zone names and borough totals"
+    },
+    "status": "loaded",
+    "unlocks": [
+     {
+      "from": "needs_enrichment",
+      "questionId": "borough_rides",
+      "rank": 4,
+      "text": "Which boroughs hold the weekday rides, and where are trips slowest?",
+      "to": "ready"
+     }
+    ],
+    "version": 1
+   },
+   {
+    "dataset": "fhv_trips",
+    "overlapFrom": "2015-01",
+    "overlapMonths": 24,
+    "overlapTo": "2016-12",
+    "rows": 195502615,
+    "source": {
+     "costUsd": 4,
+     "dataset": "fhv_trips",
+     "from": "2015-01-01",
+     "id": "fhv_trips",
+     "key": "pickup zone id, month",
+     "license": "https://www.nyc.gov/main/terms-of-use",
+     "load": "import",
+     "refresh": "fixed past range; no refresh",
+     "size": "24 monthly files, 778.6 MB",
+     "terms": "https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page",
+     "title": "TLC for-hire vehicle trip records, 2015 to 2016",
+     "to": "2016-12-31",
+     "unlocks": "the share of pickups that went to for-hire vehicles"
+    },
+    "status": "loaded",
+    "unlocks": [
+     {
+      "from": "needs_enrichment",
+      "questionId": "for_hire_share",
+      "rank": 10,
+      "text": "What share of pickups in the busiest zones went to for-hire vehicles instead of yellow cabs?",
+      "to": "ready"
+     }
+    ],
+    "version": 1
+   },
+   {
+    "overlapFrom": "2011-01",
+    "overlapMonths": 72,
+    "overlapTo": "2016-12",
+    "rows": 59,
+    "source": {
+     "costUsd": 0,
+     "from": "2011-01-01",
+     "id": "us_holidays",
+     "key": "date",
+     "license": "public domain",
+     "load": "table",
+     "refresh": "when the law changes; worked out again at each load",
+     "rows": 59,
+     "size": "10 or 11 holidays a year",
+     "terms": "https://uscode.house.gov/view.xhtml?req=granuleid:USC-prelim-title5-section6103&num=0&edition=prelim",
+     "title": "US federal holidays by the day they are kept (5 U.S.C. 6103)",
+     "to": "2016-12-31",
+     "unlocks": "rides and trip speed on public holidays, and weather days with the holidays left out"
+    },
+    "status": "loaded",
+    "unlocks": [
+     {
+      "from": "needs_enrichment",
+      "questionId": "holiday_rides",
+      "rank": 14,
+      "text": "How do rides and trip speed change on weekday public holidays?",
+      "to": "ready"
+     }
+    ]
+   }
+  ],
+  "goals": [
+   "more rides per hour"
+  ],
+  "id": "nyc_yellow",
+  "modelUsed": true,
+  "queries": 11,
+  "role": "operator",
+  "rolePick": "picked",
+  "roles": [
+   {
+    "goal": "more rides per hour",
+    "id": "operator",
+    "name": "Operator"
+   },
+   {
+    "goal": "fees set for the right hours",
+    "id": "regulator",
+    "name": "Regulator"
+   },
+   {
+    "goal": "cars where the rides are",
+    "id": "fleet_owner",
+    "name": "Fleet owner"
+   }
+  ],
+  "shape": "trip",
+  "status": "ready",
+  "version": 2
+ },
+ "built": {
+  "tables": [
+   {
+    "bytes": 194220797,
+    "files": 2,
+    "table": "ds_nyc_yellow__cube"
+   },
+   {
+    "bytes": 111758,
+    "files": 1,
+    "table": "ds_nyc_yellow__profiles"
+   },
+   {
+    "bytes": 3545445343,
+    "files": 7,
+    "table": "ds_nyc_yellow__score_taxi_tip"
+   },
+   {
+    "bytes": 9099633047,
+    "files": 19,
+    "table": "ds_nyc_yellow__feat_taxi_tip"
+   },
+   {
+    "bytes": 24772692672,
+    "files": 144,
+    "table": "ds_nyc_yellow"
+   }
+  ]
+ },
+ "cost": {
+  "glue14d": {
+   "ceap-dev-anomaly": {
+    "dpuSec": 7296,
+    "runs": 4,
+    "usd": 0.892
+   },
+   "ceap-dev-brain": {
+    "dpuSec": 84635,
+    "runs": 9,
+    "usd": 10.344
+   },
+   "ceap-dev-checks": {
+    "dpuSec": 5120,
+    "runs": 4,
+    "usd": 0.626
+   },
+   "ceap-dev-cube": {
+    "dpuSec": 95830,
+    "runs": 9,
+    "usd": 11.713
+   },
+   "ceap-dev-find-anomalies": {
+    "dpuSec": 3458,
+    "runs": 5,
+    "usd": 0.423
+   },
+   "ceap-dev-find-changes": {
+    "dpuSec": 1567,
+    "runs": 5,
+    "usd": 0.192
+   },
+   "ceap-dev-find-forecast": {
+    "dpuSec": 4796,
+    "runs": 5,
+    "usd": 0.586
+   },
+   "ceap-dev-find-segments": {
+    "dpuSec": 1136,
+    "runs": 5,
+    "usd": 0.139
+   },
+   "ceap-dev-hypotheses": {
+    "dpuSec": 685,
+    "runs": 5,
+    "usd": 0.084
+   },
+   "ceap-dev-ingest": {
+    "dpuSec": 17387,
+    "runs": 2,
+    "usd": 2.125
+   },
+   "ceap-dev-profile": {
+    "dpuSec": 7307,
+    "runs": 2,
+    "usd": 0.893
+   },
+   "ceap-dev-profiles": {
+    "dpuSec": 9348,
+    "runs": 6,
+    "usd": 1.143
+   }
+  },
+  "rate": "standard 0.44 USD a DPU-hour; Flex runs counted at the standard rate"
+ },
+ "family": "nyc_yellow",
+ "findings": {
+  "id": "nyc_yellow",
+  "items": [
+   {
+    "chip": "Idea tested, held",
+    "finder": "ideas",
+    "judge": {
+     "bar": 3,
+     "name": "novel_held",
+     "passed": true,
+     "value": 4
+    },
+    "link": "models/ideas",
+    "text": "For-hire vehicles take larger share of combined pickups after March 2015 The for-hire share of pickups went from 0.303 for 2015 to 0.502 for 2016 (+65.8%).",
+    "version": 2
+   },
+   {
+    "chip": "Forecast, backtest",
+    "finder": "forecast",
+    "judge": {
+     "bar": 0.1,
+     "name": "wape_gain",
+     "passed": true,
+     "value": 0.23163369352704954
+    },
+    "link": "models/forecast",
+    "text": "The forecast's busiest hour ahead: Upper East Side North (Manhattan) on Tue 10 Jan at 08:00, with 1003.7 rides expected.",
+    "version": 2
+   },
+   {
+    "chip": "Unusual zones",
+    "finder": "anomalies",
+    "judge": {
+     "bar": 0.8,
+     "name": "spike_recall",
+     "passed": true,
+     "value": 1
+    },
+    "link": "models/anomalies",
+    "text": "1 of 265 zones look unusual.",
+    "version": 2
+   },
+   {
+    "chip": "What changed, parts sum",
+    "finder": "changes",
+    "judge": {
+     "bar": 1,
+     "name": "move",
+     "passed": true,
+     "value": 1
+    },
+    "link": "models/changes",
+    "text": "Rides fell 12.2% from Jun 2015.",
+    "version": 2
+   }
+  ],
+  "skipped": [],
+  "version": 2
+ },
+ "home": {
+  "headline": [
+   {
+    "dataset": "nyc_yellow",
+    "label": "taxi rides",
+    "note": "Jan 2011 to Dec 2016",
+    "pin": "1e0c1d34bd2c1bc7379841556d013999f1f4ce5b80656e78be94a39ed22c31a5",
+    "unit": "count",
+    "value": 962681221
+   },
+   {
+    "label": "of values filled",
+    "pin": "1e0c1d34bd2c1bc7379841556d013999f1f4ce5b80656e78be94a39ed22c31a5",
+    "unit": "share",
+    "value": 0.9999957046748555
+   }
+  ],
+  "numbers": {
+   "from": "2011-01-04",
+   "fromBy": "nyc_yellow",
+   "largest": "nyc_yellow",
+   "rows": 962681221,
+   "tables": [
+    {
+     "cells": 16007868482,
+     "dataset": "nyc_yellow",
+     "filled": 16007799723,
+     "from": "2011-01-04",
+     "kind": "event",
+     "noun": "taxi ride",
+     "rows": 962681221,
+     "to": "2016-12-28"
+    }
+   ],
+   "to": "2016-12-28",
+   "toBy": "nyc_yellow",
+   "trimmed": 1590402
+  },
+  "quality": {
+   "completeness": 0.9999957046748555,
+   "issues": [
+    {
+     "actionId": "status-columns",
+     "count": 9706,
+     "dataset": "nyc_yellow",
+     "fixBy": "ceap",
+     "id": "check:nyc_yellow:anomaly:rows",
+     "label": "Unusual records",
+     "of": 962681221,
+     "severity": "medium",
+     "share": 0.001008,
+     "unit": "taxi rides"
+    }
+   ],
+   "total": 1,
+   "totalPin": "a7eb3ae91c5269fb596e61a8fc93f17497e9d2d2f0fa716a4c9f0b9b253eec6c"
+  },
+  "sentence": "Taxi rides from Jan 2011 to Dec 2016. About 1,590,402 rows dated outside this range are left out.",
+  "standsOut": [
+   {
+    "dataset": "nyc_yellow",
+    "finding": "51.0% of nyc_yellow rows have extra \"0.0\" (491,248,320 of 962,681,221 rows); an even spread would give 0.2%.",
+    "kind": "concentration",
+    "question": "Why does extra \"0.0\" hold 51.0% of nyc_yellow rows, when extra has 530 values?"
+   },
+   {
+    "dataset": "nyc_yellow",
+    "finding": "69.9% of nyc_yellow rows have passenger count \"1\" (672,793,459 of 962,681,221 rows); an even spread would give 2.9%.",
+    "kind": "concentration",
+    "question": "Why does the passenger count of 1 account for 69.9% of all taxi rides?"
+   }
+  ]
+ },
+ "main": {
+  "table": "nyc_yellow",
+  "version": 2
+ },
+ "name": "NYC Yellow",
+ "practices": [
+  {
+   "checks": [
+    {
+     "id": "price_by_hour",
+     "numbers": {
+      "busiest_fare_per_mile": 4.24,
+      "busiest_fare_per_minute": 0.874,
+      "busiest_hour": 19,
+      "busiest_mph": 12.4,
+      "busiest_rides": 44594522,
+      "quietest_fare_per_mile": 3.25,
+      "quietest_fare_per_minute": 1.268,
+      "quietest_hour": 4,
+      "quietest_mph": 23.4,
+      "quietest_rides": 5047151
+     },
+     "result": "says_nothing"
+    },
+    {
+     "id": "peak_charge",
+     "numbers": {
+      "in_force_months": 72,
+      "months": 72
+     },
+     "result": "in_force"
+    },
+    {
+     "id": "past_price_change",
+     "result": "says_nothing"
+    }
+   ],
+   "data": "in_force",
+   "domain": "city_taxi",
+   "practice": "peak_pricing",
+   "setter": "not_you",
+   "setterName": "NYC Taxi and Limousine Commission"
+  }
+ ],
+ "proposals": {
+  "ask": {
+   "mode": "none",
+   "notPossible": [
+    "follow one rider",
+    "send a personal message",
+    "measure one rider's change"
+   ],
+   "possible": [
+    "guidance by zone and hour sent to your system",
+    "a where-to-wait list for drivers"
+   ],
+   "text": "This data has no rider id. CEAP cannot message or follow one rider. It can send guidance by zone and hour to your system, and give drivers a where-to-wait list."
+  },
+  "business": [
+   {
+    "accept": {
+     "acceptedAt": "2026-12-19T20:25:10Z",
+     "acceptedBy": "admin@example.com",
+     "can": true,
+     "program": "peak-push-nyc-yellow",
+     "programVersion": 1
+    },
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [
+     "Replay, not a test: Push a heavy-traffic warning for 10 peak zone-hours from Tue 3 Jan 16:00 to Fri 6 Jan 15:00, each sent 45 minutes before its hour. About 6,034 rides expected (80% bounds summed: 5,059 to 6,856), rides expected, not people reached. 6 zones are held out and get no push. No fee is named: no fee policy is set."
+    ],
+    "goal": "Fewer riders caught in forecast traffic peaks",
+    "id": "pp-ab3bfbb2b9e5a8e7",
+    "kind": "guidance",
+    "lever": "move",
+    "next": "holdout test with matched zone pairs",
+    "peak": {
+     "audience": {
+      "high": 6856,
+      "label": "rides expected, not people reached",
+      "low": 5059,
+      "rides": 6034
+     },
+     "control": [
+      "90",
+      "138",
+      "236",
+      "140",
+      "239",
+      "237"
+     ],
+     "feePolicy": false,
+     "kind": "peak_push",
+     "label": "replay, not a test",
+     "leadMinutes": 45,
+     "measure": "After the window, CEAP reads rides and speed per target and held-out zone-hour from new data versions; the effect is the mean of the pair differences with a 95% interval.",
+     "method": "xgboost",
+     "planId": "pp-ab3bfbb2b9e5a8e7",
+     "route": "webhook",
+     "slots": [
+      {
+       "at": "2017-01-03T16:00:00Z",
+       "held": "90",
+       "heldName": "Flatiron",
+       "high": 427,
+       "low": 300,
+       "name": "Central Park",
+       "rides": 366,
+       "sendAt": "2017-01-03T15:15:00Z",
+       "text": "Heavy traffic expected in Central Park around 16:00. Trips may be slow. Leave earlier or plan another way.",
+       "zone": "43"
+      },
+      {
+       "at": "2017-01-03T17:00:00Z",
+       "held": "138",
+       "heldName": "LaGuardia Airport",
+       "high": 607,
+       "low": 432,
+       "name": "JFK Airport",
+       "rides": 528,
+       "sendAt": "2017-01-03T16:15:00Z",
+       "text": "Heavy traffic expected in JFK Airport around 17:00. Trips may be slow. Leave earlier or plan another way.",
+       "zone": "132"
+      },
+      {
+       "at": "2017-01-03T18:00:00Z",
+       "held": "236",
+       "heldName": "Upper East Side North",
+       "high": 892,
+       "low": 662,
+       "name": "Midtown East",
+       "rides": 797,
+       "sendAt": "2017-01-03T17:15:00Z",
+       "text": "Heavy traffic expected in Midtown East around 18:00. Trips may be slow. Leave earlier or plan another way.",
+       "zone": "162"
+      },
+      {
+       "at": "2017-01-03T18:00:00Z",
+       "held": "140",
+       "heldName": "Lenox Hill East",
+       "high": 530,
+       "low": 382,
+       "name": "Upper West Side North",
+       "rides": 465,
+       "sendAt": "2017-01-03T17:15:00Z",
+       "text": "Heavy traffic expected in Upper West Side North around 18:00. Trips may be slow. Leave earlier or plan another way.",
+       "zone": "238"
+      },
+      {
+       "at": "2017-01-04T15:00:00Z",
+       "held": "90",
+       "heldName": "Flatiron",
+       "high": 539,
+       "low": 412,
+       "name": "Central Park",
+       "rides": 478,
+       "sendAt": "2017-01-04T14:15:00Z",
+       "text": "Heavy traffic expected in Central Park around 15:00. Trips may be slow. Leave earlier or plan another way.",
+       "zone": "43"
+      },
+      {
+       "at": "2017-01-04T18:00:00Z",
+       "held": "236",
+       "heldName": "Upper East Side North",
+       "high": 930,
+       "low": 700,
+       "name": "Midtown East",
+       "rides": 834,
+       "sendAt": "2017-01-04T17:15:00Z",
+       "text": "Heavy traffic expected in Midtown East around 18:00. Trips may be slow. Leave earlier or plan another way.",
+       "zone": "162"
+      },
+      {
+       "at": "2017-01-04T19:00:00Z",
+       "held": "239",
+       "heldName": "Upper West Side South",
+       "high": 903,
+       "low": 678,
+       "name": "Times Sq/Theatre District",
+       "rides": 792,
+       "sendAt": "2017-01-04T18:15:00Z",
+       "text": "Heavy traffic expected in Times Sq/Theatre District around 19:00. Trips may be slow. Leave earlier or plan another way.",
+       "zone": "230"
+      },
+      {
+       "at": "2017-01-05T12:00:00Z",
+       "held": "237",
+       "heldName": "Upper East Side South",
+       "high": 1024,
+       "low": 742,
+       "name": "Midtown Center",
+       "rides": 892,
+       "sendAt": "2017-01-05T11:15:00Z",
+       "text": "Heavy traffic expected in Midtown Center around 12:00. Trips may be slow. Leave earlier or plan another way.",
+       "zone": "161"
+      },
+      {
+       "at": "2017-01-05T14:00:00Z",
+       "held": "90",
+       "heldName": "Flatiron",
+       "high": 524,
+       "low": 398,
+       "name": "Central Park",
+       "rides": 463,
+       "sendAt": "2017-01-05T13:15:00Z",
+       "text": "Heavy traffic expected in Central Park around 14:00. Trips may be slow. Leave earlier or plan another way.",
+       "zone": "43"
+      },
+      {
+       "at": "2017-01-06T15:00:00Z",
+       "held": "90",
+       "heldName": "Flatiron",
+       "high": 480,
+       "low": 353,
+       "name": "Central Park",
+       "rides": 419,
+       "sendAt": "2017-01-06T14:15:00Z",
+       "text": "Heavy traffic expected in Central Park around 15:00. Trips may be slow. Leave earlier or plan another way.",
+       "zone": "43"
+      }
+     ],
+     "sql": "WITH f AS (SELECT * FROM \"ds_nyc_yellow__find_forecast\" WHERE _dataset_version = 2 AND grain = 'place_hour_day' AND band = '1-7' AND run_id = (SELECT max_by(run_id, written_at) FROM \"ds_nyc_yellow__find_forecast\" WHERE _dataset_version = 2)) SELECT series, CAST(at AS varchar), max(CASE WHEN measure = 'rides' THEN value END), max(CASE WHEN measure = 'rides' THEN low END), max(CASE WHEN measure = 'rides' THEN high END), max(CASE WHEN measure = 'speed' THEN value END), bool_or(measure = 'rides' AND peak), CAST(max(origin) AS varchar), max(method), bool_and(judge_passed) FROM f GROUP BY 1, 2 ORDER BY 1, 2",
+     "state": "accepted",
+     "stop": "CEAP stops at the half-way read when the 95% upper bound on rides is below zero.",
+     "text": "Replay, not a test: Push a heavy-traffic warning for 10 peak zone-hours from Tue 3 Jan 16:00 to Fri 6 Jan 15:00, each sent 45 minutes before its hour. About 6,034 rides expected (80% bounds summed: 5,059 to 6,856), rides expected, not people reached. 6 zones are held out and get no push. No fee is named: no fee policy is set.",
+     "waits": "Wait times: not in this data. Your app can send them back."
+    },
+    "questionId": "",
+    "rank": 1,
+    "saw": [],
+    "score": 0,
+    "title": "Warn riders before forecast traffic peaks",
+    "where": "10 zone-hours in 6 zones, Tue 3 Jan 16:00 to Fri 6 Jan 15:00",
+    "who": "you, through your app's push route"
+   },
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [
+     "guidance_test",
+     "hour_tip_share",
+     "hour_speed",
+     "place_speed",
+     "holiday_rides",
+     "place_tip_share"
+    ],
+    "goal": "more rides per hour",
+    "guidance": {
+     "dataEnd": "2016-12-31",
+     "executor": "route",
+     "from": "2016-07-11",
+     "goal": "more rides per hour",
+     "hours": "weekdays 7:00 to 18:59",
+     "kind": "guidance",
+     "message": "Busy here now: riders are waiting in these zones.",
+     "metric": "rides per weekday hour, 7:00 to 18:59",
+     "newData": "A test needs new data: the data ends 2016-12-31, and the test reads only rows dated after its start.",
+     "numbers": {
+      "mde": 4.2,
+      "pair_weeks": 20,
+      "pairs": 15,
+      "power_weeks": 8,
+      "replay_effect": -0.5,
+      "replay_high": 3,
+      "replay_low": -4,
+      "replay_pairs": 15,
+      "target": 5,
+      "touching": 651,
+      "weeks": 4,
+      "zero": 0
+     },
+     "pairs": [
+      {
+       "held": "237",
+       "heldName": "Upper East Side South",
+       "heldRides": 10375.41,
+       "heldSpeed": 7.833331041166557,
+       "rides": 8159.3099999999995,
+       "speed": 9.057589921504315,
+       "treated": "161",
+       "treatedName": "Midtown Center"
+      },
+      {
+       "held": "236",
+       "heldName": "Upper East Side North",
+       "heldRides": 9704.71,
+       "heldSpeed": 8.254811600598579,
+       "rides": 7547.1500000000015,
+       "speed": 9.053255811877548,
+       "treated": "162",
+       "treatedName": "Midtown East"
+      },
+      {
+       "held": "170",
+       "heldName": "Murray Hill",
+       "heldRides": 7417.68,
+       "heldSpeed": 8.777129127771158,
+       "rides": 7460.99,
+       "speed": 7.502242603121411,
+       "treated": "186",
+       "treatedName": "Penn Station/Madison Sq West"
+      },
+      {
+       "held": "234",
+       "heldName": "Union Sq",
+       "heldRides": 6716.88,
+       "heldSpeed": 7.6047471011365815,
+       "rides": 5816.27,
+       "speed": 8.316168768282111,
+       "treated": "142",
+       "treatedName": "Lincoln Square East"
+      },
+      {
+       "held": "138",
+       "heldName": "LaGuardia Airport",
+       "heldRides": 5996.679999999999,
+       "heldSpeed": 14.393664484251595,
+       "rides": 4484.71,
+       "speed": 18.273210848643007,
+       "treated": "132",
+       "treatedName": "JFK Airport"
+      },
+      {
+       "held": "239",
+       "heldName": "Upper West Side South",
+       "heldRides": 5542.44,
+       "heldSpeed": 9.344735751563356,
+       "rides": 5795.5,
+       "speed": 9.675687186047648,
+       "treated": "230",
+       "treatedName": "Times Sq/Theatre District"
+      },
+      {
+       "held": "163",
+       "heldName": "Midtown North",
+       "heldRides": 5624.67,
+       "heldSpeed": 8.647198063528675,
+       "rides": 5298.779999999999,
+       "speed": 8.808472414024148,
+       "treated": "141",
+       "treatedName": "Lenox Hill West"
+      },
+      {
+       "held": "164",
+       "heldName": "Midtown South",
+       "heldRides": 4862.32,
+       "heldSpeed": 8.858282677233078,
+       "rides": 5283.11,
+       "speed": 8.820399301148273,
+       "treated": "48",
+       "treatedName": "Clinton East"
+      },
+      {
+       "held": "107",
+       "heldName": "Gramercy",
+       "heldRides": 4893.710000000001,
+       "heldSpeed": 8.200465393833511,
+       "rides": 4508.7300000000005,
+       "speed": 8.172237419162608,
+       "treated": "68",
+       "treatedName": "East Chelsea"
+      },
+      {
+       "held": "140",
+       "heldName": "Lenox Hill East",
+       "heldRides": 4865.899999999999,
+       "heldSpeed": 9.828215958695653,
+       "rides": 4367.87,
+       "speed": 10.007523951672134,
+       "treated": "238",
+       "treatedName": "Upper West Side North"
+      },
+      {
+       "held": "100",
+       "heldName": "Garment District",
+       "heldRides": 4241.14,
+       "heldSpeed": 8.50097998629534,
+       "rides": 4103.4,
+       "speed": 8.866422245034887,
+       "treated": "229",
+       "treatedName": "Sutton Place/Turtle Bay North"
+      },
+      {
+       "held": "263",
+       "heldName": "Yorkville West",
+       "heldRides": 3611.13,
+       "heldSpeed": 9.6657527328663,
+       "rides": 3783.3599999999997,
+       "speed": 9.737681448891182,
+       "treated": "231",
+       "treatedName": "TriBeCa/Civic Center"
+      },
+      {
+       "held": "90",
+       "heldName": "Flatiron",
+       "heldRides": 3658.15,
+       "heldSpeed": 7.6815814659220685,
+       "rides": 3302.7200000000003,
+       "speed": 8.136623107700014,
+       "treated": "43",
+       "treatedName": "Central Park"
+      },
+      {
+       "held": "79",
+       "heldName": "East Village",
+       "heldRides": 3630.6,
+       "heldSpeed": 8.873468431396198,
+       "rides": 3103.28,
+       "speed": 8.426581593342968,
+       "treated": "246",
+       "treatedName": "West Chelsea/Hudson Yards"
+      },
+      {
+       "held": "262",
+       "heldName": "Yorkville East",
+       "heldRides": 3244.1,
+       "heldSpeed": 10.414592987218647,
+       "rides": 3461.85,
+       "speed": 7.759434448354706,
+       "treated": "113",
+       "treatedName": "Greenwich Village North"
+      }
+     ],
+     "power": {
+      "duration": 4,
+      "mdePct": 4.2,
+      "needWeeks": 4,
+      "pairs": 15,
+      "passed": true,
+      "sdPct": 5.4,
+      "targetPct": 5,
+      "text": "",
+      "weeks": 8
+     },
+     "replay": {
+      "effectPct": -0.5,
+      "from": "2016-06-06",
+      "halfHigh": 1.2,
+      "highPct": 3,
+      "label": "replay, not a test",
+      "lowPct": -4,
+      "pairs": 15,
+      "perPair": [
+       10.85,
+       10.39,
+       -2.17,
+       -6.41,
+       -1.47,
+       -6.19,
+       6.83,
+       -2.64,
+       -7.27,
+       4.95,
+       -7.62,
+       -6.51,
+       -1.13,
+       2.65,
+       -1.68
+      ],
+      "stopped": false,
+      "strength": "observed",
+      "text": "Replay, not a test: pairs picked on 2016-01 to 2016-05, 2016-06 read as after. No guidance was sent, so this shows the pairing and the report, not an effect.",
+      "to": "2016-07-03",
+      "weeks": 4
+     },
+     "schedule": "once a day at 06:00 UTC, with the zone list for weekdays 7:00 to 18:59",
+     "seed": "nyc_yellow/2",
+     "share": 0.5,
+     "sql": "SELECT CAST(date_trunc('week', CAST(day AS date)) AS varchar) AS week, place, sum(\"rows\") AS \"rows\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_d\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s_t\", count(DISTINCT day) AS \"days\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'place_day' AND day_type = 'weekday' AND extra = 'day' AND day BETWEEN '2016-01-01' AND '2016-12-31' GROUP BY 1, 2 ORDER BY 1, 2",
+     "text": "15 pairs of zones that do not touch, matched on weekday rides and trip speed over 20 weeks; one zone of each pair is held out. Power check on the last 8 weeks with the same pairs: the test can see an effect of 4.2% in 4 weeks; the target is 5.0%. Replay, not a test: mean per-pair difference -0.5 points, 95% interval -4.0 to +3.0, over 15 pairs.",
+     "to": "2016-12-25"
+    },
+    "id": "move",
+    "kind": "guidance",
+    "lever": "move",
+    "next": "holdout test with matched zone pairs: a test needs new data",
+    "questionId": "weather_rides",
+    "rank": 2,
+    "saw": [
+     "The Central Park weather joins on 2,192 days of the data. The 59 federal holidays among them are left out. On the 153 weekdays with 10 mm of rain or more, rides were -0.7% and trip speed -3.8% against the dry weekdays of the same month. On the 37 weekdays with 25 mm of snow or more, rides were -10.6% and trip speed -2.2% against the dry weekdays of the same month. This is taxi trip speed, not road speed.",
+     "No guidance ran in this data, so it holds no answer. A test on the 15 busiest zones needs new versions of the data to report. The zone neighbour table holds 651 pairs of touching zones among 263 zones. Of the 105 pairs of the 15 busiest zones, 77 do not touch, so riders of a treated zone are less likely to cross into its pair.",
+     "The weekday hours that tip the most: 21:00 at 12.9% of fare, 20:00 at 12.8% of fare, 22:00 at 12.7% of fare. The other end is 3:00 at 9.7% of fare. They hold 18.1% of weekday rides.",
+     "The slowest weekday hours for taxi rides are 9:00 at 10.5 mph, 10:00 at 10.8 mph, and 12:00 at 10.8 mph. The fastest is at 5:00 at 25.0 mph. These hours account for 14.8% of weekday rides. This is taxi trip speed, not road speed."
+    ],
+    "score": 0.3,
+    "test": {
+     "end": "2017-01-28",
+     "program": "program: guidance-nyc-yellow\ndataset: nyc_yellow\ngaps: gaps.sql\nsubject: pickup zone\neligibility:\n    exclude: []\n    cooldown_days: 0\nactions:\n    - kind: guidance\n      arguments:\n        hours: weekdays 7:00 to 18:59\n        message: 'Busy here now: riders are waiting in these zones.'\n        zones: 161,162,186,142,132,230,141,48,68,238,229,231,43,246,113\n      mode: webhook\nchoose: best_value_minus_cost\narbitration:\n    priority: 50\n    budget: {}\nholdout: 0.5\nsuccess: outcome_query\nschedule: daily 06:00\noutcome:\n    sql: SELECT CAST(CAST(`pu_location_id` AS BIGINT) AS STRING) AS subject, count(*) > 0 AS succeeded FROM {{dataset}} GROUP BY 1\n    window_days: 28\n",
+     "read": {
+      "effectPct": 0,
+      "from": "",
+      "halfHigh": 0,
+      "highPct": 0,
+      "label": "test",
+      "lowPct": 0,
+      "pairs": 0,
+      "perPair": [],
+      "stopped": false,
+      "strength": "",
+      "text": "This test cannot report: no new data",
+      "to": "",
+      "weeks": 0
+     },
+     "start": "2017-01-01",
+     "startedAt": "2026-12-18T19:38:08Z",
+     "startedBy": "64281488-3061-7000-fa2c-fd463a4dfe11",
+     "state": "waiting_for_data"
+    },
+    "title": "Send \"busy here now\" guidance by zone and hour to your dispatch system",
+    "where": "weekdays 7:00 to 18:59, 15 treated zones, 15 held out",
+    "who": "you, the operator"
+   },
+   {
+    "effect": "Estimated from a change: Fare per mile went from 3.50 USD in 2012-08 to 4.13 USD in 2012-09 (+18.1%). Rides in the 4 months from 2012-09 were -3.7% against the same months a year earlier, inside the noise band, -10.2% to +8.4% over the 8 months before. No change in rides larger than 10.2% found.",
+    "evidence": [
+     "change_improvement_surcharge_2015-01",
+     "hour_fare_per_mile",
+     "peak_fee_extra",
+     "place_fare_per_mile"
+    ],
+    "goal": "more rides per hour",
+    "id": "set_price",
+    "kind": "route",
+    "lever": "set_price",
+    "next": "holdout test: a test needs new data",
+    "questionId": "change_fare_per_mile_2012-09",
+    "rank": 3,
+    "saw": [
+     "Fare per mile went from 3.50 USD in 2012-08 to 4.13 USD in 2012-09 (+18.1%). Rides in the 4 months from 2012-09 were -3.7% against the same months a year earlier, inside the noise band, -10.2% to +8.4% over the 8 months before. No change in rides larger than 10.2% found.",
+     "The improvement surcharge was above 0 on 94.4% of rides in January 2015, compared to 0.0% in the 3 months before. The number of rides in the 4 months from January 2015 was -9.3% compared to the same months a year earlier, outside the noise band, which was -7.5% to +8.7% over the 12 months before. The CEAP cannot separate the start of the improvement surcharge in January 2015 from the change already under way: 11 of the 12 months before moved the same way.",
+     "The weekday hours that pay the most per mile: 9:00 at 4.63 USD per mile, 12:00 at 4.55 USD per mile, 10:00 at 4.55 USD per mile. The other end is 5:00 at 3.22 USD per mile. They hold 14.8% of weekday rides.",
+     "Extra is above 0 on weekday rides 16:00 to 19:59 and not at the same weekend hours. It is in force in 72 of 72 months. The charge is in force the whole range, so the data holds no change of it to test. Effect unknown, needs a test."
+    ],
+    "score": 0.1256,
+    "strength": "estimated_from_change",
+    "title": "Ask the regulator to test a peak-hour fee",
+    "where": "weekday 16:00 to 19:59",
+    "who": "the regulator; you can ask them"
+   },
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [
+     "for_hire_share",
+     "hour_rides",
+     "place_rides"
+    ],
+    "goal": "more rides per hour",
+    "id": "place",
+    "kind": "route",
+    "lever": "place",
+    "next": "holdout test",
+    "questionId": "borough_rides",
+    "rank": 4,
+    "saw": [
+     "Weekday rides by pickup borough: Manhattan 90.7%, Queens 5.3%, Unknown 1.9%, Brooklyn 1.8%, N/A 0.2%. By day (7:00 to 18:59) trips are slowest in Manhattan, at 10.1 mph. This is taxi trip speed, not road speed.",
+     "From January 2015 to December 2016, for-hire records show 195,502,615 pickups and yellow cabs 277,171,036. 29.2% of for-hire pickups have no zone. In the top 3 busiest yellow zones, the for-hire share of pickups was: Upper East Side South (Manhattan) 16.9%, Midtown Center (Manhattan) 24.5%, Upper East Side North (Manhattan) 16.8%.",
+     "The weekday hours that hold the most rides: 19:00 at 44,594,522 rides, 20:00 at 42,563,233 rides, 18:00 at 42,503,668 rides. The other end is 4:00 at 5,047,151 rides. They hold 18.8% of weekday rides. These are matched rides, not demand.",
+     "Among the 97 zones with at least 100,000 weekday rides, the busiest are: Upper East Side South (Manhattan) with 27,456,426 rides, Midtown Center (Manhattan) with 26,034,677 rides, and Midtown East (Manhattan) with 24,549,676 rides. These three zones together account for 11.3% of all weekday rides."
+    ],
+    "score": 0.09,
+    "title": "Give drivers a where-to-wait list of the zones that hold the weekday rides",
+    "where": "the Manhattan zones, 90.7% of weekday rides",
+    "who": "the fleet owner; you can ask them"
+   }
+  ],
+  "id": "nyc_yellow",
+  "mode": "data_only",
+  "proposals": [],
+  "reason": "no brief yet, so CEAP proposes goals from the data alone and states its assumptions",
+  "state": "none"
+ },
+ "readAt": "2026-12-19T21:00:00Z",
+ "runs": [
+  {
+   "cost": null,
+   "flow": "recheck",
+   "last": "2026-12-19T14:52:10.29Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "Check again",
+   "triggers": [
+    "When you press Check again"
+   ]
+  },
+  {
+   "cost": {
+    "estimate": false,
+    "perMonthUsd": 10.344277777777778,
+    "perRunUsd": 3.272866666666667,
+    "source": "job_run"
+   },
+   "flow": "relearn",
+   "last": "2026-12-18T05:19:04.604Z",
+   "lastState": "succeeded",
+   "next": "2026-12-21T03:00:00Z",
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "Every Monday: relearn",
+   "triggers": [
+    "Every Monday 03:00 UTC",
+    "When you press Learn"
+   ]
+  },
+  {
+   "cost": null,
+   "flow": "import",
+   "last": "2026-12-17T03:48:09.448Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "Imports",
+   "triggers": [
+    "When an import starts"
+   ]
+  },
+  {
+   "cost": {
+    "estimate": false,
+    "perMonthUsd": 4.157923,
+    "perRunUsd": 2.585512,
+    "source": "gate"
+   },
+   "flow": "new_data",
+   "last": "2026-12-17T03:47:38Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "When new data lands",
+   "triggers": [
+    "When you upload a file",
+    "When an import runs",
+    "When a log run lands"
+   ]
+  },
+  {
+   "cost": null,
+   "flow": "health_check",
+   "last": null,
+   "lastState": null,
+   "next": null,
+   "services": [
+    "eventbridge",
+    "glue",
+    "stepfunctions"
+   ],
+   "title": "Check models on each new version",
+   "triggers": [
+    "When a new version is ready"
+   ]
+  },
+  {
+   "cost": null,
+   "flow": "campaign",
+   "last": null,
+   "lastState": null,
+   "next": null,
+   "services": [
+    "run_status",
+    "stepfunctions"
+   ],
+   "title": "Peak push nyc yellow",
+   "triggers": [
+    "When you start it"
+   ]
+  }
+ ],
+ "story": {
+  "builtAt": "2026-12-19T17:29:16Z",
+  "cleanByYear": [
+   {
+    "label": "2011",
+    "value": 2690659
+   },
+   {
+    "label": "2012",
+    "value": 1719937
+   },
+   {
+    "label": "2013",
+    "value": 1879421
+   },
+   {
+    "label": "2014",
+    "value": 1815867
+   },
+   {
+    "label": "2015",
+    "value": 1627515
+   },
+   {
+    "label": "2016",
+    "value": 1550964
+   }
+  ],
+  "cleanDrop": "The clean rules leave out 11,284,363 of 962,681,221 rows (1.2%): 2,690,659 in 2011, 1,719,937 in 2012, 1,879,421 in 2013, 1,815,867 in 2014, 1,627,515 in 2015, 1,550,964 in 2016. Of them, 179,819 hold an impossible value or a reversal; the rest are very short, very slow or very cheap rides.",
+  "cleanRows": 951396858,
+  "dataset": "nyc_yellow",
+  "id": "nyc_yellow",
+  "rows": 962681221,
+  "rules": [
+   {
+    "count": 44206,
+    "examples": [
+     {
+      "fare_amount": "7.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-14 16:37:55.000000",
+      "tpep_pickup_datetime": "2015-08-14 16:38:18.000000",
+      "trip_distance": "1.3",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "20.0",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-11-01 01:07:00.000000",
+      "tpep_pickup_datetime": "2015-11-01 01:53:32.000000",
+      "trip_distance": "6.6",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "10.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-11-01 01:11:35.000000",
+      "tpep_pickup_datetime": "2015-11-01 01:56:53.000000",
+      "trip_distance": "1.5",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "10.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-11-01 01:04:54.000000",
+      "tpep_pickup_datetime": "2015-11-01 01:55:16.000000",
+      "trip_distance": "2.6",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "11.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-11-01 01:10:26.000000",
+      "tpep_pickup_datetime": "2015-11-01 01:53:23.000000",
+      "trip_distance": "1.3",
+      "vendor_id": "1"
+     }
+    ],
+    "kind": "error",
+    "months": [
+     "2011-03",
+     "2011-02",
+     "2011-04",
+     "2013-12",
+     "2015-11",
+     "2013-06",
+     "2014-11",
+     "2011-05",
+     "2014-06",
+     "2016-11",
+     "2013-11",
+     "2013-08"
+    ],
+    "name": "negative duration",
+    "share": 4.591966586206006e-05,
+    "sql": "CAST(date_diff('second', \"tpep_pickup_datetime\", \"tpep_dropoff_datetime\") AS double) < 0"
+   },
+   {
+    "count": 1200,
+    "examples": [
+     {
+      "fare_amount": "8.5",
+      "passenger_count": "2",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2016-10-21 07:43:57.000000",
+      "tpep_pickup_datetime": "2016-02-13 22:38:10.000000",
+      "trip_distance": "1.8",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "11.0",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2013-05-30 03:21:32.000000",
+      "tpep_pickup_datetime": "2013-05-19 03:08:23.000000",
+      "trip_distance": "2.5",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "11.0",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2014-02-01 03:41:45.000000",
+      "tpep_pickup_datetime": "2014-01-30 21:34:16.000000",
+      "trip_distance": "2.6",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "6.9",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2011-09-26 21:25:08.000000",
+      "tpep_pickup_datetime": "2011-07-18 21:16:07.000000",
+      "trip_distance": "1.4",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "2.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2014-07-23 13:52:56.000000",
+      "tpep_pickup_datetime": "2014-07-16 13:09:56.000000",
+      "trip_distance": "0.3",
+      "vendor_id": "1"
+     }
+    ],
+    "kind": "error",
+    "months": [
+     "2015-03",
+     "2016-02",
+     "2015-02",
+     "2015-01",
+     "2015-07",
+     "2015-04",
+     "2014-11",
+     "2013-05",
+     "2014-10",
+     "2014-01",
+     "2013-06",
+     "2013-03"
+    ],
+    "name": "ride over 24 hours",
+    "share": 1.2465185502979703e-06,
+    "sql": "CAST(date_diff('second', \"tpep_pickup_datetime\", \"tpep_dropoff_datetime\") AS double) > 86400"
+   },
+   {
+    "count": 4,
+    "examples": [
+     {
+      "fare_amount": "2.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-02-05 07:02:29.000000",
+      "tpep_pickup_datetime": "2015-02-05 07:02:26.000000",
+      "trip_distance": "-4.08401244E7",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "0.0",
+      "passenger_count": "3",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-02-07 15:57:03.000000",
+      "tpep_pickup_datetime": "2015-02-07 15:56:13.000000",
+      "trip_distance": "-4.00955322E7",
+      "vendor_id": "1"
+     }
+    ],
+    "kind": "error",
+    "months": [
+     "2015-02",
+     "2014-10",
+     "2015-04"
+    ],
+    "name": "negative trip distance",
+    "share": 4.155061834326568e-09,
+    "sql": "CAST(\"trip_distance\" AS double) < 0"
+   },
+   {
+    "count": 110923,
+    "examples": [
+     {
+      "fare_amount": "-2.5",
+      "passenger_count": "1",
+      "payment_type": "3",
+      "ratecode_id": "1",
+      "tpep_dropoff_datetime": "2015-08-02 13:42:49.000000",
+      "tpep_pickup_datetime": "2015-08-02 13:42:47.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-2.5",
+      "passenger_count": "1",
+      "payment_type": "3",
+      "ratecode_id": "1",
+      "tpep_dropoff_datetime": "2015-08-02 13:11:22.000000",
+      "tpep_pickup_datetime": "2015-08-02 13:11:07.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-6.0",
+      "passenger_count": "1",
+      "payment_type": "4",
+      "ratecode_id": "1",
+      "tpep_dropoff_datetime": "2015-08-06 08:32:49.000000",
+      "tpep_pickup_datetime": "2015-08-05 08:43:42.000000",
+      "trip_distance": "0.71",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-52.0",
+      "passenger_count": "1",
+      "payment_type": "3",
+      "ratecode_id": "2",
+      "tpep_dropoff_datetime": "2015-08-06 07:52:32.000000",
+      "tpep_pickup_datetime": "2015-08-06 07:52:25.000000",
+      "trip_distance": "0.03",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-52.0",
+      "passenger_count": "2",
+      "payment_type": "3",
+      "ratecode_id": "2",
+      "tpep_dropoff_datetime": "2015-08-07 16:49:20.000000",
+      "tpep_pickup_datetime": "2015-08-07 16:45:05.000000",
+      "trip_distance": "0.05",
+      "vendor_id": "2"
+     }
+    ],
+    "kind": "reversal",
+    "months": [
+     "2016-12",
+     "2016-10",
+     "2016-11",
+     "2016-08",
+     "2016-09",
+     "2016-05",
+     "2016-06",
+     "2016-07",
+     "2016-04",
+     "2016-03",
+     "2015-10",
+     "2015-12"
+    ],
+    "name": "reversal of fare amount",
+    "share": 0.00011522298096225147,
+    "sql": "CAST(\"fare_amount\" AS double) < 0 AND CAST(\"payment_type\" AS varchar) IN ('3', '4')"
+   },
+   {
+    "count": 17680,
+    "examples": [
+     {
+      "fare_amount": "-5.5",
+      "passenger_count": "1",
+      "payment_type": "2",
+      "ratecode_id": "1",
+      "tpep_dropoff_datetime": "2015-08-14 08:39:34.000000",
+      "tpep_pickup_datetime": "2015-08-14 08:33:18.000000",
+      "trip_distance": "0.48",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-2.5",
+      "passenger_count": "1",
+      "payment_type": "2",
+      "ratecode_id": "1",
+      "tpep_dropoff_datetime": "2015-08-15 00:51:06.000000",
+      "tpep_pickup_datetime": "2015-08-15 00:50:37.000000",
+      "trip_distance": "0.1",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-2.5",
+      "passenger_count": "1",
+      "payment_type": "2",
+      "ratecode_id": "1",
+      "tpep_dropoff_datetime": "2015-08-18 15:50:42.000000",
+      "tpep_pickup_datetime": "2015-08-18 15:50:39.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-2.5",
+      "passenger_count": "1",
+      "payment_type": "2",
+      "ratecode_id": "1",
+      "tpep_dropoff_datetime": "2015-08-28 11:44:34.000000",
+      "tpep_pickup_datetime": "2015-08-28 11:43:42.000000",
+      "trip_distance": "0.08",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-2.5",
+      "passenger_count": "1",
+      "payment_type": "2",
+      "ratecode_id": "1",
+      "tpep_dropoff_datetime": "2015-08-30 17:05:34.000000",
+      "tpep_pickup_datetime": "2015-08-30 17:04:57.000000",
+      "trip_distance": "0.01",
+      "vendor_id": "2"
+     }
+    ],
+    "kind": "error",
+    "months": [
+     "2013-08",
+     "2014-09",
+     "2014-10",
+     "2014-08",
+     "2015-03",
+     "2014-11",
+     "2015-01",
+     "2014-12",
+     "2015-02",
+     "2015-06",
+     "2015-04",
+     "2015-05"
+    ],
+    "name": "negative fare amount with no reversal code",
+    "share": 1.836537330772343e-05,
+    "sql": "CAST(\"fare_amount\" AS double) < 0 AND (\"payment_type\" IS NULL OR NOT CAST(\"payment_type\" AS varchar) IN ('3', '4'))"
+   },
+   {
+    "count": 989,
+    "examples": [
+     {
+      "fare_amount": "998.0",
+      "passenger_count": "3",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2016-01-07 23:41:17.000000",
+      "tpep_pickup_datetime": "2016-01-07 23:39:42.000000",
+      "trip_distance": "4.5",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "586.5",
+      "passenger_count": "2",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2016-03-21 20:46:57.000000",
+      "tpep_pickup_datetime": "2016-03-21 11:05:18.000000",
+      "trip_distance": "169.1",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "600.0",
+      "passenger_count": "1",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2016-02-28 21:23:26.000000",
+      "tpep_pickup_datetime": "2016-02-28 21:22:12.000000",
+      "trip_distance": "0.8",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "600.0",
+      "passenger_count": "1",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2016-06-17 05:04:07.000000",
+      "tpep_pickup_datetime": "2016-06-17 05:00:20.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "788.88",
+      "passenger_count": "2",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2016-11-03 01:02:20.000000",
+      "tpep_pickup_datetime": "2016-11-03 01:00:21.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "1"
+     }
+    ],
+    "kind": "error",
+    "months": [
+     "2016-02",
+     "2013-08",
+     "2015-03",
+     "2015-09",
+     "2016-06",
+     "2015-12",
+     "2016-09",
+     "2015-05",
+     "2016-01",
+     "2016-12",
+     "2015-01",
+     "2016-10"
+    ],
+    "name": "fare amount over 500",
+    "share": 1.0273390385372438e-06,
+    "sql": "CAST(\"fare_amount\" AS double) > 500"
+   },
+   {
+    "count": 2131,
+    "examples": [
+     {
+      "fare_amount": "-8.3",
+      "passenger_count": "3",
+      "payment_type": "4",
+      "tip_amount": "-1.0",
+      "tpep_dropoff_datetime": "2015-11-08 17:36:10.000000",
+      "tpep_pickup_datetime": "2015-11-08 17:35:53.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-8.5",
+      "passenger_count": "1",
+      "payment_type": "4",
+      "tip_amount": "-1.7",
+      "tpep_dropoff_datetime": "2014-08-07 00:45:54.000000",
+      "tpep_pickup_datetime": "2014-08-07 00:45:49.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-2.5",
+      "passenger_count": "1",
+      "payment_type": "3",
+      "tip_amount": "-0.99",
+      "tpep_dropoff_datetime": "2016-02-22 09:44:47.000000",
+      "tpep_pickup_datetime": "2016-02-22 09:43:56.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-2.5",
+      "passenger_count": "1",
+      "payment_type": "3",
+      "tip_amount": "-0.66",
+      "tpep_dropoff_datetime": "2016-05-06 12:14:15.000000",
+      "tpep_pickup_datetime": "2016-05-06 12:13:02.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "-3.5",
+      "passenger_count": "1",
+      "payment_type": "3",
+      "tip_amount": "-0.86",
+      "tpep_dropoff_datetime": "2016-07-30 07:20:50.000000",
+      "tpep_pickup_datetime": "2016-07-30 07:19:01.000000",
+      "trip_distance": "0.54",
+      "vendor_id": "2"
+     }
+    ],
+    "kind": "reversal",
+    "months": [
+     "2016-01",
+     "2015-08",
+     "2016-04",
+     "2016-02",
+     "2016-03",
+     "2016-11",
+     "2016-10",
+     "2016-06",
+     "2015-04",
+     "2016-08",
+     "2015-03",
+     "2015-11"
+    ],
+    "name": "reversal of tip amount",
+    "share": 2.213609192237479e-06,
+    "sql": "CAST(\"tip_amount\" AS double) < 0 AND CAST(\"payment_type\" AS varchar) IN ('3', '4')"
+   },
+   {
+    "count": 389,
+    "examples": [
+     {
+      "fare_amount": "-10.0",
+      "passenger_count": "1",
+      "payment_type": "1",
+      "tip_amount": "-30.0",
+      "tpep_dropoff_datetime": "2015-10-10 04:38:53.000000",
+      "tpep_pickup_datetime": "2015-10-10 04:38:51.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     }
+    ],
+    "kind": "error",
+    "months": [
+     "2013-08",
+     "2014-11",
+     "2014-12",
+     "2016-04",
+     "2015-04",
+     "2014-09",
+     "2014-10",
+     "2015-01",
+     "2015-03",
+     "2014-08",
+     "2015-02",
+     "2015-08"
+    ],
+    "name": "negative tip amount with no reversal code",
+    "share": 4.040797633882587e-07,
+    "sql": "CAST(\"tip_amount\" AS double) < 0 AND (\"payment_type\" IS NULL OR NOT CAST(\"payment_type\" AS varchar) IN ('3', '4'))"
+   },
+   {
+    "count": 143,
+    "examples": [
+     {
+      "fare_amount": "52.0",
+      "passenger_count": "1",
+      "ratecode_id": "2",
+      "tip_amount": "850.0",
+      "tpep_dropoff_datetime": "2015-01-02 08:04:06.000000",
+      "tpep_pickup_datetime": "2015-01-02 08:01:51.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "26.0",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "tip_amount": "528.55",
+      "tpep_dropoff_datetime": "2015-01-03 17:23:02.000000",
+      "tpep_pickup_datetime": "2015-01-03 14:52:10.000000",
+      "trip_distance": "94.7",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "7.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "tip_amount": "606.57",
+      "tpep_dropoff_datetime": "2015-01-04 03:31:04.000000",
+      "tpep_pickup_datetime": "2015-01-04 03:22:26.000000",
+      "trip_distance": "1.4",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "949.99",
+      "passenger_count": "4",
+      "ratecode_id": "5",
+      "tip_amount": "551.0",
+      "tpep_dropoff_datetime": "2015-01-07 13:02:30.000000",
+      "tpep_pickup_datetime": "2015-01-07 13:00:53.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "52.0",
+      "passenger_count": "1",
+      "ratecode_id": "2",
+      "tip_amount": "750.0",
+      "tpep_dropoff_datetime": "2015-01-09 10:28:53.000000",
+      "tpep_pickup_datetime": "2015-01-09 10:28:45.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "1"
+     }
+    ],
+    "kind": "error",
+    "months": [
+     "2015-01",
+     "2013-08",
+     "2015-04",
+     "2014-09",
+     "2014-12",
+     "2015-10",
+     "2016-01",
+     "2016-08",
+     "2015-08",
+     "2015-09",
+     "2015-12",
+     "2014-08"
+    ],
+    "name": "tip amount over 500",
+    "share": 1.485434605771748e-07,
+    "sql": "CAST(\"tip_amount\" AS double) > 500"
+   },
+   {
+    "count": 5799,
+    "examples": [
+     {
+      "fare_amount": "2.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-24 22:15:54.000000",
+      "tpep_pickup_datetime": "2015-08-24 21:41:49.000000",
+      "trip_distance": "184.0",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "59.0",
+      "passenger_count": "1",
+      "ratecode_id": "2",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-11-09 20:16:32.000000",
+      "tpep_pickup_datetime": "2015-11-09 18:08:31.000000",
+      "trip_distance": "175.7",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "52.0",
+      "passenger_count": "2",
+      "ratecode_id": "2",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-11-11 21:01:19.000000",
+      "tpep_pickup_datetime": "2015-11-11 20:26:55.000000",
+      "trip_distance": "176.9",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "250.0",
+      "passenger_count": "2",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-11-25 19:16:08.000000",
+      "tpep_pickup_datetime": "2015-11-25 13:51:08.000000",
+      "trip_distance": "108.36",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "2.5",
+      "passenger_count": "2",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2016-01-04 16:17:56.000000",
+      "tpep_pickup_datetime": "2016-01-04 15:24:01.000000",
+      "trip_distance": "154.1",
+      "vendor_id": "1"
+     }
+    ],
+    "kind": "error",
+    "months": [
+     "2013-08",
+     "2014-08",
+     "2014-09",
+     "2014-12",
+     "2014-10",
+     "2015-04",
+     "2015-05",
+     "2014-11",
+     "2015-03",
+     "2015-07",
+     "2015-12",
+     "2015-08"
+    ],
+    "name": "trip distance over 100 miles",
+    "share": 6.023800894314942e-06,
+    "sql": "CAST(\"trip_distance\" AS double) > 100"
+   },
+   {
+    "count": 6659676,
+    "examples": [
+     {
+      "fare_amount": "52.0",
+      "passenger_count": "5",
+      "ratecode_id": "2",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 01:18:30.000000",
+      "tpep_pickup_datetime": "2015-08-01 01:18:22.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "2.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 02:22:53.000000",
+      "tpep_pickup_datetime": "2015-08-01 02:22:26.000000",
+      "trip_distance": "0.05",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "22.8",
+      "passenger_count": "1",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 03:57:17.000000",
+      "tpep_pickup_datetime": "2015-08-01 03:57:14.000000",
+      "trip_distance": "0.01",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "2.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 03:14:09.000000",
+      "tpep_pickup_datetime": "2015-08-01 03:14:06.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "3.0",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 05:15:10.000000",
+      "tpep_pickup_datetime": "2015-08-01 05:14:39.000000",
+      "trip_distance": "0.27",
+      "vendor_id": "2"
+     }
+    ],
+    "kind": "drop",
+    "months": [
+     "2014-08",
+     "2014-09",
+     "2014-10",
+     "2014-11",
+     "2015-05",
+     "2014-12",
+     "2015-03",
+     "2013-06",
+     "2013-05",
+     "2015-06",
+     "2015-04",
+     "2015-10"
+    ],
+    "name": "ride under 1 minute",
+    "share": 0.006917841394145155,
+    "sql": "CAST(date_diff('second', \"tpep_pickup_datetime\", \"tpep_dropoff_datetime\") AS double) < 60"
+   },
+   {
+    "count": 429685,
+    "examples": [
+     {
+      "fare_amount": "5.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-02 11:46:44.000000",
+      "tpep_pickup_datetime": "2015-08-01 11:54:52.000000",
+      "trip_distance": "1.01",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "20.5",
+      "passenger_count": "2",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-02 20:08:33.000000",
+      "tpep_pickup_datetime": "2015-08-01 20:39:53.000000",
+      "trip_distance": "5.94",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "9.0",
+      "passenger_count": "2",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-03 17:24:40.000000",
+      "tpep_pickup_datetime": "2015-08-02 17:26:30.000000",
+      "trip_distance": "1.6",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "4.0",
+      "passenger_count": "5",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-03 17:28:34.000000",
+      "tpep_pickup_datetime": "2015-08-02 17:31:35.000000",
+      "trip_distance": "0.54",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "52.0",
+      "passenger_count": "1",
+      "ratecode_id": "2",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-04 00:00:00.000000",
+      "tpep_pickup_datetime": "2015-08-03 07:33:22.000000",
+      "trip_distance": "15.89",
+      "vendor_id": "2"
+     }
+    ],
+    "kind": "drop",
+    "months": [
+     "2015-11",
+     "2016-03",
+     "2016-04",
+     "2015-12",
+     "2016-11",
+     "2016-05",
+     "2016-10",
+     "2015-10",
+     "2016-07",
+     "2016-06",
+     "2016-01",
+     "2016-09"
+    ],
+    "name": "ride over 3 hours",
+    "share": 0.0004463419360706528,
+    "sql": "CAST(date_diff('second', \"tpep_pickup_datetime\", \"tpep_dropoff_datetime\") AS double) > 10800"
+   },
+   {
+    "count": 8391134,
+    "examples": [
+     {
+      "fare_amount": "3.0",
+      "passenger_count": "6",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 00:32:20.000000",
+      "tpep_pickup_datetime": "2015-08-01 00:31:12.000000",
+      "trip_distance": "0.09",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "52.0",
+      "passenger_count": "5",
+      "ratecode_id": "2",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 01:18:30.000000",
+      "tpep_pickup_datetime": "2015-08-01 01:18:22.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "4.3",
+      "passenger_count": "4",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 01:54:54.000000",
+      "tpep_pickup_datetime": "2015-08-01 01:53:54.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "2.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 02:22:53.000000",
+      "tpep_pickup_datetime": "2015-08-01 02:22:26.000000",
+      "trip_distance": "0.05",
+      "vendor_id": "2"
+     },
+     {
+      "fare_amount": "22.8",
+      "passenger_count": "1",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 03:57:17.000000",
+      "tpep_pickup_datetime": "2015-08-01 03:57:14.000000",
+      "trip_distance": "0.01",
+      "vendor_id": "2"
+     }
+    ],
+    "kind": "drop",
+    "months": [
+     "2011-03",
+     "2011-02",
+     "2011-04",
+     "2011-05",
+     "2013-05",
+     "2013-08",
+     "2013-04",
+     "2011-10",
+     "2012-03",
+     "2012-06",
+     "2011-06",
+     "2011-09"
+    ],
+    "name": "trip distance under 0.1 miles",
+    "share": 0.008716420157530007,
+    "sql": "CAST(\"trip_distance\" AS double) < 0.1"
+   },
+   {
+    "count": 882162,
+    "examples": [
+     {
+      "fare_amount": "2.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 06:15:52.000000",
+      "tpep_pickup_datetime": "2015-08-01 06:15:49.000000",
+      "trip_distance": "1.1",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "3.0",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 19:30:38.000000",
+      "tpep_pickup_datetime": "2015-08-01 19:29:08.000000",
+      "trip_distance": "3.1",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "2.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 20:45:38.000000",
+      "tpep_pickup_datetime": "2015-08-01 20:45:27.000000",
+      "trip_distance": "1.0",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "52.0",
+      "passenger_count": "2",
+      "ratecode_id": "2",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-02 16:46:23.000000",
+      "tpep_pickup_datetime": "2015-08-02 16:46:10.000000",
+      "trip_distance": "7.5",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "2.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-02 19:13:53.000000",
+      "tpep_pickup_datetime": "2015-08-02 19:13:48.000000",
+      "trip_distance": "4.1",
+      "vendor_id": "1"
+     }
+    ],
+    "kind": "drop",
+    "months": [
+     "2014-08",
+     "2014-09",
+     "2013-05",
+     "2011-12",
+     "2013-04",
+     "2012-01",
+     "2011-11",
+     "2013-01",
+     "2013-03",
+     "2012-12",
+     "2016-05",
+     "2015-10"
+    ],
+    "name": "speed over 80 mph",
+    "share": 0.0009163594144732984,
+    "sql": "(\"trip_distance\" * 3600.0 / NULLIF(CAST(date_diff('second', \"tpep_pickup_datetime\", \"tpep_dropoff_datetime\") AS double), 0)) > 80"
+   },
+   {
+    "count": 280236,
+    "examples": [
+     {
+      "fare_amount": "0.01",
+      "passenger_count": "2",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-01 17:34:25.000000",
+      "tpep_pickup_datetime": "2015-08-01 17:33:32.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "0.0",
+      "passenger_count": "1",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "Y",
+      "tpep_dropoff_datetime": "2015-08-01 23:21:49.000000",
+      "tpep_pickup_datetime": "2015-08-01 23:21:49.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "0.0",
+      "passenger_count": "1",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-02 00:02:39.000000",
+      "tpep_pickup_datetime": "2015-08-01 23:16:30.000000",
+      "trip_distance": "26.5",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "0.01",
+      "passenger_count": "1",
+      "ratecode_id": "5",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-02 11:14:11.000000",
+      "tpep_pickup_datetime": "2015-08-02 11:13:47.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "1"
+     },
+     {
+      "fare_amount": "-2.5",
+      "passenger_count": "1",
+      "ratecode_id": "1",
+      "store_and_fwd_flag": "N",
+      "tpep_dropoff_datetime": "2015-08-02 13:42:49.000000",
+      "tpep_pickup_datetime": "2015-08-02 13:42:47.000000",
+      "trip_distance": "0.0",
+      "vendor_id": "2"
+     }
+    ],
+    "kind": "drop",
+    "months": [
+     "2016-06",
+     "2014-10",
+     "2016-05",
+     "2016-12",
+     "2015-05",
+     "2015-10",
+     "2015-12",
+     "2014-12",
+     "2014-09",
+     "2016-07",
+     "2016-03",
+     "2016-04"
+    ],
+    "name": "fare amount under 2.50",
+    "share": 0.000291099477051085,
+    "sql": "CAST(\"fare_amount\" AS double) < 2.5"
+   }
+  ],
+  "shape": "trip",
+  "shapeLine": "One row per taxi ride, with its start time, pickup place and fare.",
+  "starts": [
+   {
+    "column": "improvement_surcharge",
+    "dataset": "nyc_yellow",
+    "kind": "missing",
+    "month": "2014-08",
+    "rows": 53750360,
+    "text": "Missing from the source files for Aug 2014 to Nov 2014: 53,750,360 empty rows."
+   },
+   {
+    "column": "improvement_surcharge",
+    "dataset": "nyc_yellow",
+    "kind": "starts",
+    "month": "2015-01",
+    "rows": 0,
+    "text": "A charge that starts Jan 2015: it holds zero before."
+   },
+   {
+    "column": "store_and_fwd_flag",
+    "dataset": "nyc_yellow",
+    "kind": "not_recorded",
+    "month": "2014-08",
+    "rows": 303961915,
+    "text": "Not recorded by vendor id 2 before Aug 2014: 303,961,915 empty rows.",
+    "value": "vendor_id=2"
+   }
+  ],
+  "statements": [
+   {
+    "cells": "_dataset_version = 2 AND grain = 'month'",
+    "chart": {
+     "kind": "line",
+     "points": [
+      {
+       "label": "2011-01",
+       "value": 13464997
+      },
+      {
+       "label": "2011-02",
+       "value": 14202809
+      },
+      {
+       "label": "2011-03",
+       "value": 16066351
+      },
+      {
+       "label": "2011-04",
+       "value": 14718973
+      },
+      {
+       "label": "2011-05",
+       "value": 15554868
+      },
+      {
+       "label": "2011-06",
+       "value": 15097861
+      },
+      {
+       "label": "2011-07",
+       "value": 14742561
+      },
+      {
+       "label": "2011-08",
+       "value": 13262441
+      },
+      {
+       "label": "2011-09",
+       "value": 14626748
+      },
+      {
+       "label": "2011-10",
+       "value": 15697804
+      },
+      {
+       "label": "2011-11",
+       "value": 14525863
+      },
+      {
+       "label": "2011-12",
+       "value": 14925983
+      },
+      {
+       "label": "2012-01",
+       "value": 13058348
+      },
+      {
+       "label": "2012-02",
+       "value": 13361345
+      },
+      {
+       "label": "2012-03",
+       "value": 16146923
+      },
+      {
+       "label": "2012-04",
+       "value": 13427802
+      },
+      {
+       "label": "2012-05",
+       "value": 13965253
+      },
+      {
+       "label": "2012-06",
+       "value": 15096468
+      },
+      {
+       "label": "2012-07",
+       "value": 14379307
+      },
+      {
+       "label": "2012-08",
+       "value": 14381752
+      },
+      {
+       "label": "2012-09",
+       "value": 14546854
+      },
+      {
+       "label": "2012-10",
+       "value": 14522315
+      },
+      {
+       "label": "2012-11",
+       "value": 13776030
+      },
+      {
+       "label": "2012-12",
+       "value": 14696610
+      },
+      {
+       "label": "2013-01",
+       "value": 14776617
+      },
+      {
+       "label": "2013-02",
+       "value": 13990176
+      },
+      {
+       "label": "2013-03",
+       "value": 15749228
+      },
+      {
+       "label": "2013-04",
+       "value": 14652628
+      },
+      {
+       "label": "2013-05",
+       "value": 15285052
+      },
+      {
+       "label": "2013-06",
+       "value": 14385456
+      },
+      {
+       "label": "2013-07",
+       "value": 13823840
+      },
+      {
+       "label": "2013-08",
+       "value": 11681525
+      },
+      {
+       "label": "2013-09",
+       "value": 14107693
+      },
+      {
+       "label": "2013-10",
+       "value": 15004556
+      },
+      {
+       "label": "2013-11",
+       "value": 14388451
+      },
+      {
+       "label": "2013-12",
+       "value": 13971118
+      },
+      {
+       "label": "2014-01",
+       "value": 13782517
+      },
+      {
+       "label": "2014-02",
+       "value": 13063794
+      },
+      {
+       "label": "2014-03",
+       "value": 15428134
+      },
+      {
+       "label": "2014-04",
+       "value": 14618759
+      },
+      {
+       "label": "2014-05",
+       "value": 14774048
+      },
+      {
+       "label": "2014-06",
+       "value": 13813079
+      },
+      {
+       "label": "2014-07",
+       "value": 13104273
+      },
+      {
+       "label": "2014-08",
+       "value": 12698743
+      },
+      {
+       "label": "2014-09",
+       "value": 13424350
+      },
+      {
+       "label": "2014-10",
+       "value": 14317774
+      },
+      {
+       "label": "2014-11",
+       "value": 13309991
+      },
+      {
+       "label": "2014-12",
+       "value": 13112117
+      },
+      {
+       "label": "2015-01",
+       "value": 12741035
+      },
+      {
+       "label": "2015-02",
+       "value": 12442394
+      },
+      {
+       "label": "2015-03",
+       "value": 13342951
+      },
+      {
+       "label": "2015-04",
+       "value": 13063758
+      },
+      {
+       "label": "2015-05",
+       "value": 13157677
+      },
+      {
+       "label": "2015-06",
+       "value": 12324936
+      },
+      {
+       "label": "2015-07",
+       "value": 11559666
+      },
+      {
+       "label": "2015-08",
+       "value": 11123123
+      },
+      {
+       "label": "2015-09",
+       "value": 11218122
+      },
+      {
+       "label": "2015-10",
+       "value": 12307333
+      },
+      {
+       "label": "2015-11",
+       "value": 11305240
+      },
+      {
+       "label": "2015-12",
+       "value": 11452996
+      },
+      {
+       "label": "2016-01",
+       "value": 10905067
+      },
+      {
+       "label": "2016-02",
+       "value": 11375412
+      },
+      {
+       "label": "2016-03",
+       "value": 12203824
+      },
+      {
+       "label": "2016-04",
+       "value": 11927996
+      },
+      {
+       "label": "2016-05",
+       "value": 11832049
+      },
+      {
+       "label": "2016-06",
+       "value": 11131645
+      },
+      {
+       "label": "2016-07",
+       "value": 10294080
+      },
+      {
+       "label": "2016-08",
+       "value": 9942263
+      },
+      {
+       "label": "2016-09",
+       "value": 10116018
+      },
+      {
+       "label": "2016-10",
+       "value": 10854626
+      },
+      {
+       "label": "2016-11",
+       "value": 10102128
+      },
+      {
+       "label": "2016-12",
+       "value": 10446697
+      }
+     ]
+    },
+    "denominator": "rides in 2011",
+    "id": "volume",
+    "sql": "SELECT month, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'month' GROUP BY month ORDER BY month",
+    "text": "Rides fell 25.9% from 2011 (176,887,259) to 2016 (131,131,805). These are matched rides, not demand: the data holds no unmet requests.",
+    "unit": "change",
+    "value": -25.9
+   },
+   {
+    "cells": "_dataset_version = 2 AND grain = 'hour_day'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "0:00",
+       "value": 17.89
+      },
+      {
+       "label": "1:00",
+       "value": 18.71
+      },
+      {
+       "label": "2:00",
+       "value": 19.05
+      },
+      {
+       "label": "3:00",
+       "value": 19.95
+      },
+      {
+       "label": "4:00",
+       "value": 23.38
+      },
+      {
+       "label": "5:00",
+       "value": 25.01
+      },
+      {
+       "label": "6:00",
+       "value": 19.13
+      },
+      {
+       "label": "7:00",
+       "value": 14.01
+      },
+      {
+       "label": "8:00",
+       "value": 11.08
+      },
+      {
+       "label": "9:00",
+       "value": 10.51
+      },
+      {
+       "label": "10:00",
+       "value": 10.83
+      },
+      {
+       "label": "11:00",
+       "value": 10.85
+      },
+      {
+       "label": "12:00",
+       "value": 10.85
+      },
+      {
+       "label": "13:00",
+       "value": 11.45
+      },
+      {
+       "label": "14:00",
+       "value": 11.35
+      },
+      {
+       "label": "15:00",
+       "value": 11.18
+      },
+      {
+       "label": "16:00",
+       "value": 11.61
+      },
+      {
+       "label": "17:00",
+       "value": 11.03
+      },
+      {
+       "label": "18:00",
+       "value": 11.09
+      },
+      {
+       "label": "19:00",
+       "value": 12.36
+      },
+      {
+       "label": "20:00",
+       "value": 13.96
+      },
+      {
+       "label": "21:00",
+       "value": 14.78
+      },
+      {
+       "label": "22:00",
+       "value": 15.12
+      },
+      {
+       "label": "23:00",
+       "value": 15.79
+      }
+     ]
+    },
+    "denominator": "weekday rides at 9:00",
+    "id": "speed_by_hour",
+    "sql": "SELECT hour, day_type, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'hour_day' GROUP BY hour, day_type ORDER BY hour, day_type",
+    "text": "On weekdays, trips move at 10.5 mph at 9:00 against 25.0 mph at 5:00 (sum of distance over sum of duration). This is taxi trip speed, not road speed.",
+    "unit": "mph",
+    "value": 10.5
+   },
+   {
+    "cells": "_dataset_version = 2 AND grain = 'place_band'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "Upper East Side South (Manhattan)",
+       "value": 27456426
+      },
+      {
+       "label": "Midtown Center (Manhattan)",
+       "value": 26034677
+      },
+      {
+       "label": "Midtown East (Manhattan)",
+       "value": 24549676
+      },
+      {
+       "label": "Upper East Side North (Manhattan)",
+       "value": 24238704
+      },
+      {
+       "label": "Murray Hill (Manhattan)",
+       "value": 23122264
+      },
+      {
+       "label": "Times Sq/Theatre District (Manhattan)",
+       "value": 23114594
+      },
+      {
+       "label": "Union Sq (Manhattan)",
+       "value": 23109931
+      },
+      {
+       "label": "Penn Station/Madison Sq West (Manhattan)",
+       "value": 21283882
+      },
+      {
+       "label": "Clinton East (Manhattan)",
+       "value": 21216669
+      },
+      {
+       "label": "Lincoln Square East (Manhattan)",
+       "value": 19415728
+      },
+      {
+       "label": "East Village (Manhattan)",
+       "value": 19135573
+      },
+      {
+       "label": "Midtown North (Manhattan)",
+       "value": 18908103
+      },
+      {
+       "label": "Gramercy (Manhattan)",
+       "value": 17697118
+      },
+      {
+       "label": "East Chelsea (Manhattan)",
+       "value": 17074409
+      },
+      {
+       "label": "Midtown South (Manhattan)",
+       "value": 16435189
+      }
+     ]
+    },
+    "denominator": "weekday rides",
+    "id": "places",
+    "sql": "SELECT place, day_type, extra, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'place_band' GROUP BY place, day_type, extra ORDER BY place, day_type, extra",
+    "text": "The top 15 of 265 zones hold 46.9% of weekday rides (322,792,943 of 688,286,527). The slowest of them, Penn Station/Madison Sq West (Manhattan), moves at 8.7 mph by day (7:00 to 18:59) and 18.1 mph at night (0:00 to 5:59).",
+    "unit": "share",
+    "value": 46.9
+   },
+   {
+    "cells": "_dataset_version = 2 AND grain = 'month'",
+    "chart": {
+     "kind": "line",
+     "points": [
+      {
+       "label": "2011-01",
+       "value": 0.414
+      },
+      {
+       "label": "2011-02",
+       "value": 0.4278
+      },
+      {
+       "label": "2011-03",
+       "value": 0.4265
+      },
+      {
+       "label": "2011-04",
+       "value": 0.4201
+      },
+      {
+       "label": "2011-05",
+       "value": 0.423
+      },
+      {
+       "label": "2011-06",
+       "value": 0.4333
+      },
+      {
+       "label": "2011-07",
+       "value": 0.4321
+      },
+      {
+       "label": "2011-08",
+       "value": 0.4383
+      },
+      {
+       "label": "2011-09",
+       "value": 0.4436
+      },
+      {
+       "label": "2011-10",
+       "value": 0.4459
+      },
+      {
+       "label": "2011-11",
+       "value": 0.4436
+      },
+      {
+       "label": "2011-12",
+       "value": 0.4284
+      },
+      {
+       "label": "2012-01",
+       "value": 0.4673
+      },
+      {
+       "label": "2012-02",
+       "value": 0.4837
+      },
+      {
+       "label": "2012-03",
+       "value": 0.4783
+      },
+      {
+       "label": "2012-04",
+       "value": 0.4702
+      },
+      {
+       "label": "2012-05",
+       "value": 0.4723
+      },
+      {
+       "label": "2012-06",
+       "value": 0.4797
+      },
+      {
+       "label": "2012-07",
+       "value": 0.4775
+      },
+      {
+       "label": "2012-08",
+       "value": 0.4816
+      },
+      {
+       "label": "2012-09",
+       "value": 0.4981
+      },
+      {
+       "label": "2012-10",
+       "value": 0.5029
+      },
+      {
+       "label": "2012-11",
+       "value": 0.4963
+      },
+      {
+       "label": "2012-12",
+       "value": 0.4852
+      },
+      {
+       "label": "2013-01",
+       "value": 0.5241
+      },
+      {
+       "label": "2013-02",
+       "value": 0.5427
+      },
+      {
+       "label": "2013-03",
+       "value": 0.5302
+      },
+      {
+       "label": "2013-04",
+       "value": 0.537
+      },
+      {
+       "label": "2013-05",
+       "value": 0.5342
+      },
+      {
+       "label": "2013-06",
+       "value": 0.5377
+      },
+      {
+       "label": "2013-07",
+       "value": 0.5346
+      },
+      {
+       "label": "2013-08",
+       "value": 0.5358
+      },
+      {
+       "label": "2013-09",
+       "value": 0.5498
+      },
+      {
+       "label": "2013-10",
+       "value": 0.5551
+      },
+      {
+       "label": "2013-11",
+       "value": 0.5548
+      },
+      {
+       "label": "2013-12",
+       "value": 0.5329
+      },
+      {
+       "label": "2014-01",
+       "value": 0.5699
+      },
+      {
+       "label": "2014-02",
+       "value": 0.5877
+      },
+      {
+       "label": "2014-03",
+       "value": 0.5805
+      },
+      {
+       "label": "2014-04",
+       "value": 0.5729
+      },
+      {
+       "label": "2014-05",
+       "value": 0.5709
+      },
+      {
+       "label": "2014-06",
+       "value": 0.5762
+      },
+      {
+       "label": "2014-07",
+       "value": 0.5729
+      },
+      {
+       "label": "2014-08",
+       "value": 0.5703
+      },
+      {
+       "label": "2014-09",
+       "value": 0.5948
+      },
+      {
+       "label": "2014-10",
+       "value": 0.5964
+      },
+      {
+       "label": "2014-11",
+       "value": 0.5945
+      },
+      {
+       "label": "2014-12",
+       "value": 0.5797
+      },
+      {
+       "label": "2015-01",
+       "value": 0.6184
+      },
+      {
+       "label": "2015-02",
+       "value": 0.6415
+      },
+      {
+       "label": "2015-03",
+       "value": 0.6322
+      },
+      {
+       "label": "2015-04",
+       "value": 0.6258
+      },
+      {
+       "label": "2015-05",
+       "value": 0.6199
+      },
+      {
+       "label": "2015-06",
+       "value": 0.6263
+      },
+      {
+       "label": "2015-07",
+       "value": 0.6176
+      },
+      {
+       "label": "2015-08",
+       "value": 0.613
+      },
+      {
+       "label": "2015-09",
+       "value": 0.6249
+      },
+      {
+       "label": "2015-10",
+       "value": 0.6368
+      },
+      {
+       "label": "2015-11",
+       "value": 0.6393
+      },
+      {
+       "label": "2015-12",
+       "value": 0.6262
+      },
+      {
+       "label": "2016-01",
+       "value": 0.6585
+      },
+      {
+       "label": "2016-02",
+       "value": 0.675
+      },
+      {
+       "label": "2016-03",
+       "value": 0.6658
+      },
+      {
+       "label": "2016-04",
+       "value": 0.6687
+      },
+      {
+       "label": "2016-05",
+       "value": 0.6574
+      },
+      {
+       "label": "2016-06",
+       "value": 0.6576
+      },
+      {
+       "label": "2016-07",
+       "value": 0.6438
+      },
+      {
+       "label": "2016-08",
+       "value": 0.6419
+      },
+      {
+       "label": "2016-09",
+       "value": 0.6557
+      },
+      {
+       "label": "2016-10",
+       "value": 0.6569
+      },
+      {
+       "label": "2016-11",
+       "value": 0.6578
+      },
+      {
+       "label": "2016-12",
+       "value": 0.6415
+      }
+     ]
+    },
+    "denominator": "rides in 2016",
+    "id": "payment",
+    "sql": "SELECT month, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'month' GROUP BY month ORDER BY month",
+    "text": "Card payments went from 43.1% of rides in 2011 to 65.7% in 2016; cash went from 56.9% to 33.7%.",
+    "unit": "share",
+    "value": 65.7
+   },
+   {
+    "cells": "_dataset_version = 2 AND grain = 'month'",
+    "chart": {
+     "kind": "line",
+     "points": [
+      {
+       "label": "2011-01",
+       "value": 3.6153
+      },
+      {
+       "label": "2011-02",
+       "value": 3.6262
+      },
+      {
+       "label": "2011-03",
+       "value": 3.5769
+      },
+      {
+       "label": "2011-04",
+       "value": 3.5919
+      },
+      {
+       "label": "2011-05",
+       "value": 3.575
+      },
+      {
+       "label": "2011-06",
+       "value": 3.6007
+      },
+      {
+       "label": "2011-07",
+       "value": 3.5556
+      },
+      {
+       "label": "2011-08",
+       "value": 3.5419
+      },
+      {
+       "label": "2011-09",
+       "value": 3.6251
+      },
+      {
+       "label": "2011-10",
+       "value": 3.6078
+      },
+      {
+       "label": "2011-11",
+       "value": 3.6207
+      },
+      {
+       "label": "2011-12",
+       "value": 3.6281
+      },
+      {
+       "label": "2012-01",
+       "value": 3.5412
+      },
+      {
+       "label": "2012-02",
+       "value": 3.5549
+      },
+      {
+       "label": "2012-03",
+       "value": 3.5354
+      },
+      {
+       "label": "2012-04",
+       "value": 3.5524
+      },
+      {
+       "label": "2012-05",
+       "value": 3.592
+      },
+      {
+       "label": "2012-06",
+       "value": 3.5735
+      },
+      {
+       "label": "2012-07",
+       "value": 3.5282
+      },
+      {
+       "label": "2012-08",
+       "value": 3.4986
+      },
+      {
+       "label": "2012-09",
+       "value": 4.1313
+      },
+      {
+       "label": "2012-10",
+       "value": 4.2156
+      },
+      {
+       "label": "2012-11",
+       "value": 4.2204
+      },
+      {
+       "label": "2012-12",
+       "value": 4.2547
+      },
+      {
+       "label": "2013-01",
+       "value": 4.1623
+      },
+      {
+       "label": "2013-02",
+       "value": 4.2235
+      },
+      {
+       "label": "2013-03",
+       "value": 4.1872
+      },
+      {
+       "label": "2013-04",
+       "value": 4.2387
+      },
+      {
+       "label": "2013-05",
+       "value": 4.2722
+      },
+      {
+       "label": "2013-06",
+       "value": 4.2368
+      },
+      {
+       "label": "2013-07",
+       "value": 4.2023
+      },
+      {
+       "label": "2013-08",
+       "value": 4.1354
+      },
+      {
+       "label": "2013-09",
+       "value": 4.2163
+      },
+      {
+       "label": "2013-10",
+       "value": 4.2399
+      },
+      {
+       "label": "2013-11",
+       "value": 4.2823
+      },
+      {
+       "label": "2013-12",
+       "value": 4.2666
+      },
+      {
+       "label": "2014-01",
+       "value": 4.2481
+      },
+      {
+       "label": "2014-02",
+       "value": 4.2925
+      },
+      {
+       "label": "2014-03",
+       "value": 4.2082
+      },
+      {
+       "label": "2014-04",
+       "value": 4.2529
+      },
+      {
+       "label": "2014-05",
+       "value": 4.2394
+      },
+      {
+       "label": "2014-06",
+       "value": 4.24
+      },
+      {
+       "label": "2014-07",
+       "value": 4.1884
+      },
+      {
+       "label": "2014-08",
+       "value": 4.1404
+      },
+      {
+       "label": "2014-09",
+       "value": 4.2898
+      },
+      {
+       "label": "2014-10",
+       "value": 4.3003
+      },
+      {
+       "label": "2014-11",
+       "value": 4.3372
+      },
+      {
+       "label": "2014-12",
+       "value": 4.3525
+      },
+      {
+       "label": "2015-01",
+       "value": 4.2337
+      },
+      {
+       "label": "2015-02",
+       "value": 4.3566
+      },
+      {
+       "label": "2015-03",
+       "value": 4.3059
+      },
+      {
+       "label": "2015-04",
+       "value": 4.3172
+      },
+      {
+       "label": "2015-05",
+       "value": 4.2888
+      },
+      {
+       "label": "2015-06",
+       "value": 4.3223
+      },
+      {
+       "label": "2015-07",
+       "value": 4.2551
+      },
+      {
+       "label": "2015-08",
+       "value": 4.1803
+      },
+      {
+       "label": "2015-09",
+       "value": 4.2733
+      },
+      {
+       "label": "2015-10",
+       "value": 4.351
+      },
+      {
+       "label": "2015-11",
+       "value": 4.3218
+      },
+      {
+       "label": "2015-12",
+       "value": 4.3608
+      },
+      {
+       "label": "2016-01",
+       "value": 4.2587
+      },
+      {
+       "label": "2016-02",
+       "value": 4.2955
+      },
+      {
+       "label": "2016-03",
+       "value": 4.2721
+      },
+      {
+       "label": "2016-04",
+       "value": 4.341
+      },
+      {
+       "label": "2016-05",
+       "value": 4.3208
+      },
+      {
+       "label": "2016-06",
+       "value": 4.3526
+      },
+      {
+       "label": "2016-07",
+       "value": 4.2848
+      },
+      {
+       "label": "2016-08",
+       "value": 4.2865
+      },
+      {
+       "label": "2016-09",
+       "value": 4.3899
+      },
+      {
+       "label": "2016-10",
+       "value": 4.3839
+      },
+      {
+       "label": "2016-11",
+       "value": 4.4566
+      },
+      {
+       "label": "2016-12",
+       "value": 4.4557
+      }
+     ]
+    },
+    "denominator": "the sum of trip distance in 2016",
+    "id": "fare_per_mile",
+    "sql": "SELECT month, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'month' GROUP BY month ORDER BY month;\nSELECT d.k, c.x.m, sum(c.x.w) FROM \"ds_nyc_yellow__cube\" CROSS JOIN UNNEST(digests) AS d(k, arr) CROSS JOIN UNNEST(d.arr) AS c(x) WHERE _dataset_version = 2 AND grain = 'month' GROUP BY 1, 2",
+    "text": "Fare per mile, the sum of fare amount over the sum of trip distance on clean rows, went from 3.60 USD in 2011 to 4.34 USD in 2016. The median fare is 9.22 USD and the 99th percentile 49.89 USD.",
+    "unit": "usd_per_mile",
+    "value": 4.34
+   },
+   {
+    "cells": "_dataset_version = 2 AND grain = 'hour_day'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "0:00",
+       "value": 21129783
+      },
+      {
+       "label": "1:00",
+       "value": 13167683
+      },
+      {
+       "label": "2:00",
+       "value": 8522568
+      },
+      {
+       "label": "3:00",
+       "value": 5706088
+      },
+      {
+       "label": "4:00",
+       "value": 5047151
+      },
+      {
+       "label": "5:00",
+       "value": 6853225
+      },
+      {
+       "label": "6:00",
+       "value": 17579481
+      },
+      {
+       "label": "7:00",
+       "value": 31119093
+      },
+      {
+       "label": "8:00",
+       "value": 37290339
+      },
+      {
+       "label": "9:00",
+       "value": 35884241
+      },
+      {
+       "label": "10:00",
+       "value": 32339863
+      },
+      {
+       "label": "11:00",
+       "value": 32176721
+      },
+      {
+       "label": "12:00",
+       "value": 33463532
+      },
+      {
+       "label": "13:00",
+       "value": 32984967
+      },
+      {
+       "label": "14:00",
+       "value": 34769324
+      },
+      {
+       "label": "15:00",
+       "value": 32732637
+      },
+      {
+       "label": "16:00",
+       "value": 27540180
+      },
+      {
+       "label": "17:00",
+       "value": 34215214
+      },
+      {
+       "label": "18:00",
+       "value": 42503668
+      },
+      {
+       "label": "19:00",
+       "value": 44594522
+      },
+      {
+       "label": "20:00",
+       "value": 42563233
+      },
+      {
+       "label": "21:00",
+       "value": 41950548
+      },
+      {
+       "label": "22:00",
+       "value": 39883958
+      },
+      {
+       "label": "23:00",
+       "value": 34268508
+      }
+     ]
+    },
+    "denominator": "weekday rides",
+    "id": "busy_hours",
+    "sql": "SELECT hour, day_type, sum(rows) AS \"rows\", sum(clean_rows) AS \"clean_rows\", sum(card) AS \"card\", sum(cash) AS \"cash\", sum(impossible) AS \"impossible\", sum(coalesce(element_at(sums, 'trip_distance'), 0)) AS \"s_trip_distance\", sum(coalesce(element_at(sums, 'fare_amount'), 0)) AS \"s_fare_amount\", sum(coalesce(element_at(sums, '_duration'), 0)) AS \"s__duration\" FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'hour_day' GROUP BY hour, day_type ORDER BY hour, day_type",
+    "text": "19:00 is the busiest weekday hour with 6.5% of weekday rides (44,594,522 of 688,286,527). These are matched rides, not demand.",
+    "unit": "share",
+    "value": 6.48
+   }
+  ],
+  "status": "built",
+  "version": 2
+ },
+ "tables": [
+  {
+   "dataset": "nyc_yellow",
+   "name": "nyc_yellow",
+   "role": "events",
+   "rows": 962681221,
+   "version": 2
+  }
+ ]
+}

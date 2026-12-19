@@ -1,0 +1,1102 @@
+{
+ "asked": {
+  "asked": [
+   {
+    "actionability": 0.3,
+    "answer": "The amount band with the highest share of the total amount is 10,000 to 100,000, accounting for 70.6% of the total amount with 197,347 rows. Next is 1,000 to 10,000 with 28.2% of the total amount and 425,830 rows. Then 100 to 1,000 with 1.1% of the total amount and 213,511 rows. 10 to 100 has 0.1% of the total amount with 216,387 rows. Lastly, 1 to 10 has 0.0% of the total amount with 3,083 rows.",
+    "columns": [
+     "amount"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "sum of amount by band over the total",
+    "goal": "catch the risky transactions",
+    "id": "amount_band",
+    "method": "aggregate",
+    "metric": "share of amount",
+    "numbers": {
+     "amount_0": 70.6,
+     "amount_1": 28.2,
+     "amount_2": 1.1,
+     "amount_3": 0.1,
+     "amount_4": 0,
+     "label_0_0": 10000,
+     "label_0_1": 100000,
+     "label_1_0": 1000,
+     "label_1_1": 10000,
+     "label_2_0": 100,
+     "label_2_1": 1000,
+     "label_3_0": 10,
+     "label_3_1": 100,
+     "label_4_0": 1,
+     "label_4_1": 10,
+     "rows_0": 197347,
+     "rows_1": 425830,
+     "rows_2": 213511,
+     "rows_3": 216387,
+     "rows_4": 3083,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 1,
+    "readiness": "ready",
+    "score": 0.0635,
+    "slots": {
+     "dimension": "amount band",
+     "metric": "amount"
+    },
+    "sql": [
+     "SELECT band, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_fin_trans__cube\" WHERE _dataset_version = 2 AND grain = 'band' GROUP BY band ORDER BY band"
+    ],
+    "strength": "observed",
+    "template": "transaction.amount.band",
+    "text": "Which amount band has the highest share of the total amount?",
+    "value": 0.706,
+    "why": [
+     "value 0.71: covers 70.6% of amount",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 1,056,320 rows",
+     "actionability 0.3: another party must act: the finance, not the risk lead"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "The PRIJEM type has the largest share of the amount at 51.6% with 405,083 rows. The VYDAJ type goes with 45.1% and 634,571 rows. The VYBER type has the smallest share at 3.3% with 16,666 rows.",
+    "columns": [
+     "type",
+     "amount"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "sum of amount by type over the total",
+    "goal": "catch the risky transactions",
+    "id": "amount_type",
+    "method": "aggregate",
+    "metric": "share of amount",
+    "numbers": {
+     "amount_0": 51.6,
+     "amount_1": 45.1,
+     "amount_2": 3.3,
+     "rows_0": 405083,
+     "rows_1": 634571,
+     "rows_2": 16666,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 2,
+    "readiness": "ready",
+    "score": 0.0464,
+    "slots": {
+     "dimension": "type",
+     "metric": "amount"
+    },
+    "sql": [
+     "SELECT kind, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_fin_trans__cube\" WHERE _dataset_version = 2 AND grain = 'type' GROUP BY kind ORDER BY kind"
+    ],
+    "strength": "observed",
+    "template": "transaction.amount.type",
+    "text": "Which type of transaction involves the largest amount?",
+    "value": 0.516,
+    "why": [
+     "value 0.52: covers 51.6% of amount",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 1,056,320 rows",
+     "actionability 0.3: another party must act: the finance, not the risk lead"
+    ]
+   },
+   {
+    "actionability": 0.3,
+    "answer": "Among 68 months with at least 1,000 transactions, the busiest is January 1998 with 42,940 transactions and the quietest is May 1993 with 1,306 transactions. January 1998 moves 192,084,110 in amount.",
+    "columns": [
+     "date"
+    ],
+    "confidence": 0.3,
+    "costUsd": 5e-05,
+    "formula": "count of rows by month",
+    "goal": "catch the risky transactions",
+    "id": "volume_time",
+    "method": "aggregate",
+    "metric": "rows",
+    "numbers": {
+     "buckets": 68,
+     "hi_0": 1998,
+     "hi_1": 1,
+     "hi_amount": 192084110,
+     "hi_rows": 42940,
+     "lo_0": 1993,
+     "lo_1": 5,
+     "lo_rows": 1306,
+     "min_rows": 1000,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 3,
+    "readiness": "ready",
+    "score": 0.027,
+    "slots": {
+     "dimension": "month",
+     "metric": "rows"
+    },
+    "sql": [
+     "SELECT month, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_fin_trans__cube\" WHERE _dataset_version = 2 AND grain = 'day' GROUP BY month ORDER BY month"
+    ],
+    "strength": "observed",
+    "template": "transaction.volume.time",
+    "text": "Which month has the most transactions?",
+    "value": 0.3,
+    "why": [
+     "value 0.30: covers every transaction, by month",
+     "confidence 0.30: aggregate rung 0.3, scaled 1.00 for 1,056,320 rows",
+     "actionability 0.3: another party must act: the finance, not the risk lead"
+    ]
+   }
+  ],
+  "askedAt": "2026-12-19T17:40:55Z",
+  "cannot": [
+   "Personal and key columns are not dimensions: CEAP cannot rank single customers, cards or accounts here.",
+   "No outcome column: CEAP cannot say which transactions went wrong."
+  ],
+  "costUsd": 0.0002,
+  "dataset": "fin_trans",
+  "goals": [
+   "catch the risky transactions"
+  ],
+  "id": "fin_account",
+  "modelUsed": true,
+  "queries": 3,
+  "role": "risk_lead",
+  "rolePick": "offered",
+  "roles": [
+   {
+    "goal": "catch the risky transactions",
+    "id": "risk_lead",
+    "name": "Risk lead"
+   },
+   {
+    "goal": "know where the money moves",
+    "id": "finance",
+    "name": "Finance"
+   },
+   {
+    "goal": "more transactions",
+    "id": "product",
+    "name": "Product owner"
+   }
+  ],
+  "shape": "transaction",
+  "status": "ready",
+  "version": 2
+ },
+ "built": {
+  "tables": [
+   {
+    "bytes": 10430066,
+    "files": 1,
+    "table": "ds_fin_trans"
+   },
+   {
+    "bytes": 377058,
+    "files": 1,
+    "table": "ds_fin_trans__cube"
+   },
+   {
+    "bytes": 101476,
+    "files": 1,
+    "table": "ds_fin_order"
+   },
+   {
+    "bytes": 54151,
+    "files": 1,
+    "table": "ds_fin_disp"
+   },
+   {
+    "bytes": 12599,
+    "files": 1,
+    "table": "ds_fin_card"
+   },
+   {
+    "bytes": 20793,
+    "files": 1,
+    "table": "ds_fin_trans__find_anomalies"
+   },
+   {
+    "bytes": 8818,
+    "files": 1,
+    "table": "ds_fin_district"
+   },
+   {
+    "bytes": 9547,
+    "files": 1,
+    "table": "ds_fin_trans__find_changes"
+   },
+   {
+    "bytes": 7242,
+    "files": 1,
+    "table": "ds_fin_trans__find_forecast"
+   },
+   {
+    "bytes": 15400,
+    "files": 1,
+    "table": "ds_fin_loan"
+   },
+   {
+    "bytes": 198733,
+    "files": 1,
+    "table": "ds_fin_client"
+   },
+   {
+    "bytes": 8965,
+    "files": 1,
+    "table": "ds_fin_trans__hypotheses"
+   },
+   {
+    "bytes": 32190,
+    "files": 1,
+    "table": "ds_fin_account"
+   }
+  ]
+ },
+ "cost": {
+  "glue14d": {
+   "ceap-dev-anomaly": {
+    "dpuSec": 789,
+    "runs": 3,
+    "usd": 0.096
+   },
+   "ceap-dev-checks": {
+    "dpuSec": 472,
+    "runs": 3,
+    "usd": 0.058
+   },
+   "ceap-dev-ingest": {
+    "dpuSec": 689,
+    "runs": 2,
+    "usd": 0.084
+   },
+   "ceap-dev-profile": {
+    "dpuSec": 216,
+    "runs": 1,
+    "usd": 0.026
+   }
+  },
+  "rate": "standard 0.44 USD a DPU-hour; Flex runs counted at the standard rate"
+ },
+ "family": "fin_account",
+ "findings": {
+  "id": "fin_account",
+  "items": [
+   {
+    "chip": "Unusual cards",
+    "finder": "anomalies",
+    "judge": {
+     "bar": 0.8,
+     "name": "spike_recall",
+     "passed": true,
+     "value": 1
+    },
+    "link": "models/anomalies",
+    "text": "8 of 7,665 cards look unusual.",
+    "version": 2
+   },
+   {
+    "chip": "What changed, parts sum",
+    "finder": "changes",
+    "judge": {
+     "bar": 1,
+     "name": "move",
+     "passed": true,
+     "value": 1
+    },
+    "link": "models/changes",
+    "text": "Transactions rose 255.3% from Dec 1993; VYDAJ holds 65.2% of the change.",
+    "version": 2
+   }
+  ],
+  "skipped": [
+   {
+    "finder": "segments",
+    "reason": "No groups: no split of 7665 cards into 3 to 8 groups keeps 20 in each."
+   }
+  ],
+  "version": 2
+ },
+ "home": {
+  "headline": [
+   {
+    "label": "rows in 8 tables",
+    "note": "most are transactions (1,056,320); Jan 1993 to Dec 1998",
+    "pin": "53503a84801ac22d45ed982cecd323b79e0a7dd27a0b8b50c81e6996e9baee95",
+    "unit": "count",
+    "value": 1079680
+   },
+   {
+    "label": "of values filled",
+    "pin": "53503a84801ac22d45ed982cecd323b79e0a7dd27a0b8b50c81e6996e9baee95",
+    "unit": "share",
+    "value": 0.8246202298754812
+   }
+  ],
+  "numbers": {
+   "from": "1993-01-02",
+   "fromBy": "fin_account",
+   "largest": "fin_trans",
+   "rows": 1079680,
+   "tables": [
+    {
+     "cells": 13500,
+     "dataset": "fin_account",
+     "filled": 13500,
+     "from": "1993-01-02",
+     "kind": "link",
+     "noun": "account",
+     "rows": 4500,
+     "to": "1997-12-28"
+    },
+    {
+     "cells": 11431641,
+     "dataset": "fin_trans",
+     "filled": 9410782,
+     "from": "1993-03-31",
+     "kind": "event",
+     "noun": "transaction",
+     "rows": 1056320,
+     "to": "1998-12-31"
+    },
+    {
+     "cells": 32355,
+     "dataset": "fin_order",
+     "filled": 32355,
+     "kind": "entity",
+     "noun": "standing order",
+     "rows": 6471
+    },
+    {
+     "cells": 4774,
+     "dataset": "fin_loan",
+     "filled": 4774,
+     "from": "1993-07-05",
+     "kind": "event",
+     "noun": "loan",
+     "rows": 682,
+     "to": "1998-12-08"
+    },
+    {
+     "cells": 231,
+     "dataset": "fin_district",
+     "filled": 231,
+     "kind": "entity",
+     "noun": "district",
+     "rows": 77
+    },
+    {
+     "cells": 26845,
+     "dataset": "fin_disp",
+     "filled": 26845,
+     "kind": "link",
+     "noun": "account link",
+     "rows": 5369
+    },
+    {
+     "cells": 10738,
+     "dataset": "fin_client",
+     "filled": 10738,
+     "kind": "link",
+     "noun": "client",
+     "rows": 5369
+    },
+    {
+     "cells": 2676,
+     "dataset": "fin_card",
+     "filled": 2676,
+     "from": "1993-11-07",
+     "kind": "link",
+     "noun": "card",
+     "rows": 892,
+     "to": "1998-12-29"
+    }
+   ],
+   "to": "1998-12-31",
+   "toBy": "fin_trans",
+   "trimmed": 1060
+  },
+  "quality": {
+   "completeness": 0.8246202298754812,
+   "issues": [
+    {
+     "actionId": "request-fin_trans",
+     "column": "bank",
+     "count": 782812,
+     "dataset": "fin_trans",
+     "fixBy": "source",
+     "id": "empty:fin_trans:bank",
+     "label": "No bank",
+     "of": 1056320,
+     "severity": "medium",
+     "share": 0.7410746743411087,
+     "unit": "transactions"
+    },
+    {
+     "actionId": "request-fin_trans",
+     "column": "account",
+     "count": 760931,
+     "dataset": "fin_trans",
+     "fixBy": "source",
+     "id": "empty:fin_trans:account",
+     "label": "No account",
+     "of": 1056320,
+     "severity": "medium",
+     "share": 0.7203603074825811,
+     "unit": "transactions"
+    },
+    {
+     "actionId": "request-fin_trans",
+     "column": "k_symbol",
+     "count": 477116,
+     "dataset": "fin_trans",
+     "fixBy": "source",
+     "id": "empty:fin_trans:k_symbol",
+     "label": "No k symbol",
+     "of": 1056320,
+     "severity": "medium",
+     "share": 0.4516775219630415,
+     "unit": "transactions"
+    },
+    {
+     "actionId": "status-columns",
+     "count": 1049,
+     "dataset": "fin_trans",
+     "fixBy": "ceap",
+     "id": "check:fin_trans:anomaly:rows",
+     "label": "Unusual records",
+     "of": 1056320,
+     "severity": "medium",
+     "share": 0.000993,
+     "unit": "transactions"
+    },
+    {
+     "actionId": "status-columns",
+     "count": 6,
+     "dataset": "fin_order",
+     "fixBy": "ceap",
+     "id": "check:fin_order:anomaly:rows",
+     "label": "Unusual records",
+     "of": 6471,
+     "severity": "medium",
+     "share": 0.000927,
+     "unit": "standing orders"
+    }
+   ],
+   "total": 7,
+   "totalPin": "aae76ff32307cce31701e0aab5da05eee093c3a8246434b4b6e8745e829c898e"
+  },
+  "sentence": "Bank data: 1,079,680 rows in 8 tables, Jan 1993 to Dec 1998. Most are transactions (1,056,320). About 1,060 rows dated outside this range are left out.",
+  "standsOut": [
+   {
+    "dataset": "fin_loan with fin_trans",
+    "finding": "The days from date to date change with duration: 1,399.4 at 48 and 1,241.5 at 24.",
+    "kind": "relation",
+    "question": "Why do rows with duration 48 take 1,399.4 days from date to date, against 1,241.5 days for duration 24?"
+   },
+   {
+    "dataset": "fin_trans",
+    "finding": "fin_trans has 9,269 rows by date on 1998-06-30; the median day has 211.",
+    "kind": "spike",
+    "question": "What happened on 1998-06-30, when fin_trans had 44 times its usual daily rows?"
+   },
+   {
+    "dataset": "fin_order",
+    "finding": "1,655 of 3,758 account id values (44.0%) repeat in fin_order; the most repeated has 5 rows.",
+    "kind": "repeat",
+    "question": "Which account IDs appear in more than one fin_order row, up to 5 times?"
+   }
+  ]
+ },
+ "main": {
+  "table": "fin_account",
+  "version": 2
+ },
+ "name": "Fin",
+ "practices": [],
+ "proposals": {
+  "ask": {
+   "mode": "route",
+   "notPossible": [
+    "send a personal message from CEAP"
+   ],
+   "personKey": "account_id",
+   "possible": [
+    "send the list of customers to your system through Route, with a holdout",
+    "follow one customer across rows"
+   ],
+   "text": "This data names each customer by account_id but holds no email or phone. CEAP cannot message them. It can send the list to your system through the Route action, with a holdout."
+  },
+  "business": [
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [
+     "amount_type",
+     "volume_time"
+    ],
+    "goal": "catch the risky transactions",
+    "id": "forecast",
+    "kind": "plan",
+    "lever": "forecast",
+    "next": "holdout test",
+    "questionId": "amount_band",
+    "rank": 1,
+    "saw": [
+     "The amount band with the highest share of the total amount is 10,000 to 100,000, accounting for 70.6% of the total amount with 197,347 rows. Next is 1,000 to 10,000 with 28.2% of the total amount and 425,830 rows. Then 100 to 1,000 with 1.1% of the total amount and 213,511 rows. 10 to 100 has 0.1% of the total amount with 216,387 rows. Lastly, 1 to 10 has 0.0% of the total amount with 3,083 rows.",
+     "The PRIJEM type has the largest share of the amount at 51.6% with 405,083 rows. The VYDAJ type goes with 45.1% and 634,571 rows. The VYBER type has the smallest share at 3.3% with 16,666 rows.",
+     "Among 68 months with at least 1,000 transactions, the busiest is January 1998 with 42,940 transactions and the quietest is May 1993 with 1,306 transactions. January 1998 moves 192,084,110 in amount."
+    ],
+    "score": 0.0635,
+    "title": "Plan cash by the amount band that moves the most money",
+    "where": "amount band 10,000 to 100,000, 70.6% of amount",
+    "who": "the finance; you can ask them"
+   }
+  ],
+  "id": "fin_account",
+  "mode": "data_only",
+  "proposals": [
+   {
+    "accept": {
+     "enabled": true,
+     "text": "Accept starts: Ask the source owner to fill 3 columns of fin_trans, 782,812 transactions."
+    },
+    "actions": [
+     {
+      "count": 782812,
+      "id": "request-fin_trans",
+      "kind": "data_request",
+      "state": "suggested",
+      "title": "Ask the source owner to fill 3 columns of fin_trans",
+      "unit": "transactions"
+     }
+    ],
+    "assumptions": [
+     "The source owner can fill these columns."
+    ],
+    "decisions": [],
+    "expected": {
+     "decider": "none",
+     "text": "No expected result yet: measured on the quality page, not learned."
+    },
+    "goal": "complete-data",
+    "limits": [],
+    "outcome": {
+     "label": "The empty columns get filled",
+     "name": "complete-data",
+     "reason": "measured on the quality page, not learned",
+     "state": "cannot_learn"
+    },
+    "questions": [],
+    "risks": [
+     "The outcome cannot be learned yet: measured on the quality page, not learned."
+    ],
+    "saw": [
+     {
+      "source": "data",
+      "text": "At least 782,812 of 1,056,320 transactions in fin_trans (74.1%) miss bank, account or k symbol."
+     }
+    ],
+    "source": "data",
+    "state": "open",
+    "summary": "Fill the empty columns. CEAP would start: ask the source owner to fill 3 columns of fin_trans. No expected result yet: measured on the quality page, not learned.",
+    "title": "Fill the empty columns"
+   }
+  ],
+  "reason": "no brief yet, so CEAP proposes goals from the data alone and states its assumptions",
+  "state": "none"
+ },
+ "readAt": "2026-12-19T21:00:00Z",
+ "runs": [
+  {
+   "cost": null,
+   "flow": "new_data",
+   "last": "2026-12-16T13:25:01Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "When new data lands",
+   "triggers": [
+    "When you upload a file",
+    "When an import runs",
+    "When a log run lands"
+   ]
+  }
+ ],
+ "story": {
+  "builtAt": "2026-12-18T14:18:28Z",
+  "cleanRows": 1056320,
+  "dataset": "fin_trans",
+  "id": "fin_account",
+  "rows": 1056320,
+  "rules": [
+   {
+    "count": 0,
+    "kind": "refund",
+    "name": "negative amount, likely a refund or reversal",
+    "share": 0,
+    "sql": "CAST(\"amount\" AS double) < 0"
+   }
+  ],
+  "shape": "transaction",
+  "shapeLine": "One row per transaction, with its time and amount.",
+  "starts": [
+   {
+    "column": "k_symbol",
+    "dataset": "fin_trans",
+    "kind": "not_recorded",
+    "month": "1993-10",
+    "rows": 4765,
+    "text": "Not recorded by type PRIJEM before Oct 1993: 4,765 empty rows.",
+    "value": "type=PRIJEM"
+   },
+   {
+    "column": "operation",
+    "dataset": "fin_trans",
+    "kind": "not_set_while",
+    "rows": 183114,
+    "text": "Not set while type is PRIJEM: all 183,114 empty rows have type PRIJEM.",
+    "value": "type=PRIJEM"
+   }
+  ],
+  "statements": [
+   {
+    "cells": "_dataset_version = 2 AND grain = 'day'",
+    "chart": {
+     "kind": "line",
+     "points": [
+      {
+       "label": "1993-01",
+       "value": 177
+      },
+      {
+       "label": "1993-02",
+       "value": 395
+      },
+      {
+       "label": "1993-03",
+       "value": 676
+      },
+      {
+       "label": "1993-04",
+       "value": 913
+      },
+      {
+       "label": "1993-05",
+       "value": 1306
+      },
+      {
+       "label": "1993-06",
+       "value": 1880
+      },
+      {
+       "label": "1993-07",
+       "value": 2399
+      },
+      {
+       "label": "1993-08",
+       "value": 2938
+      },
+      {
+       "label": "1993-09",
+       "value": 3441
+      },
+      {
+       "label": "1993-10",
+       "value": 3989
+      },
+      {
+       "label": "1993-11",
+       "value": 4422
+      },
+      {
+       "label": "1993-12",
+       "value": 5669
+      },
+      {
+       "label": "1994-01",
+       "value": 9139
+      },
+      {
+       "label": "1994-02",
+       "value": 5601
+      },
+      {
+       "label": "1994-03",
+       "value": 6255
+      },
+      {
+       "label": "1994-04",
+       "value": 6549
+      },
+      {
+       "label": "1994-05",
+       "value": 7059
+      },
+      {
+       "label": "1994-06",
+       "value": 7916
+      },
+      {
+       "label": "1994-07",
+       "value": 7398
+      },
+      {
+       "label": "1994-08",
+       "value": 7600
+      },
+      {
+       "label": "1994-09",
+       "value": 7844
+      },
+      {
+       "label": "1994-10",
+       "value": 8197
+      },
+      {
+       "label": "1994-11",
+       "value": 8275
+      },
+      {
+       "label": "1994-12",
+       "value": 9795
+      },
+      {
+       "label": "1995-01",
+       "value": 15493
+      },
+      {
+       "label": "1995-02",
+       "value": 8682
+      },
+      {
+       "label": "1995-03",
+       "value": 9304
+      },
+      {
+       "label": "1995-04",
+       "value": 9519
+      },
+      {
+       "label": "1995-05",
+       "value": 9938
+      },
+      {
+       "label": "1995-06",
+       "value": 10930
+      },
+      {
+       "label": "1995-07",
+       "value": 10431
+      },
+      {
+       "label": "1995-08",
+       "value": 10766
+      },
+      {
+       "label": "1995-09",
+       "value": 11013
+      },
+      {
+       "label": "1995-10",
+       "value": 11431
+      },
+      {
+       "label": "1995-11",
+       "value": 11741
+      },
+      {
+       "label": "1995-12",
+       "value": 13774
+      },
+      {
+       "label": "1996-01",
+       "value": 21405
+      },
+      {
+       "label": "1996-02",
+       "value": 12507
+      },
+      {
+       "label": "1996-03",
+       "value": 13297
+      },
+      {
+       "label": "1996-04",
+       "value": 13754
+      },
+      {
+       "label": "1996-05",
+       "value": 14308
+      },
+      {
+       "label": "1996-06",
+       "value": 15885
+      },
+      {
+       "label": "1996-07",
+       "value": 15500
+      },
+      {
+       "label": "1996-08",
+       "value": 16299
+      },
+      {
+       "label": "1996-09",
+       "value": 16883
+      },
+      {
+       "label": "1996-10",
+       "value": 17538
+      },
+      {
+       "label": "1996-11",
+       "value": 17943
+      },
+      {
+       "label": "1996-12",
+       "value": 21460
+      },
+      {
+       "label": "1997-01",
+       "value": 33060
+      },
+      {
+       "label": "1997-02",
+       "value": 19202
+      },
+      {
+       "label": "1997-03",
+       "value": 20491
+      },
+      {
+       "label": "1997-04",
+       "value": 20922
+      },
+      {
+       "label": "1997-05",
+       "value": 21686
+      },
+      {
+       "label": "1997-06",
+       "value": 23832
+      },
+      {
+       "label": "1997-07",
+       "value": 22481
+      },
+      {
+       "label": "1997-08",
+       "value": 22979
+      },
+      {
+       "label": "1997-09",
+       "value": 23324
+      },
+      {
+       "label": "1997-10",
+       "value": 23995
+      },
+      {
+       "label": "1997-11",
+       "value": 24168
+      },
+      {
+       "label": "1997-12",
+       "value": 28269
+      },
+      {
+       "label": "1998-01",
+       "value": 42940
+      },
+      {
+       "label": "1998-02",
+       "value": 23995
+      },
+      {
+       "label": "1998-03",
+       "value": 25341
+      },
+      {
+       "label": "1998-04",
+       "value": 25297
+      },
+      {
+       "label": "1998-05",
+       "value": 25634
+      },
+      {
+       "label": "1998-06",
+       "value": 27833
+      },
+      {
+       "label": "1998-07",
+       "value": 25582
+      },
+      {
+       "label": "1998-08",
+       "value": 25622
+      },
+      {
+       "label": "1998-09",
+       "value": 25450
+      },
+      {
+       "label": "1998-10",
+       "value": 25689
+      },
+      {
+       "label": "1998-11",
+       "value": 25341
+      },
+      {
+       "label": "1998-12",
+       "value": 23553
+      }
+     ]
+    },
+    "denominator": "transactions in 1993",
+    "id": "volume",
+    "sql": "SELECT month, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_fin_trans__cube\" WHERE _dataset_version = 2 AND grain = 'day' GROUP BY month ORDER BY month",
+    "text": "Transactions grew 11.4 times from 1993 (28,205) to 1998 (322,277), counting years with all 12 months; the busiest month is 1998-01 with 42,940.",
+    "unit": "change",
+    "value": 1042.6
+   },
+   {
+    "cells": "_dataset_version = 2 AND grain = 'type'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "PRIJEM",
+       "value": 405083
+      },
+      {
+       "label": "VYBER",
+       "value": 16666
+      },
+      {
+       "label": "VYDAJ",
+       "value": 634571
+      }
+     ]
+    },
+    "denominator": "transactions",
+    "id": "types",
+    "sql": "SELECT kind, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_fin_trans__cube\" WHERE _dataset_version = 2 AND grain = 'type' GROUP BY kind ORDER BY kind",
+    "text": "Type VYDAJ holds 60.1% of rows (634,571 of 1,056,320); type PRIJEM holds 51.6% of the amount.",
+    "unit": "share",
+    "value": 60.1
+   },
+   {
+    "cells": "_dataset_version = 2 AND grain = 'total'",
+    "denominator": "clean transactions",
+    "id": "amount",
+    "sql": "SELECT d.k, c.x.m, sum(c.x.w) FROM \"ds_fin_trans__cube\" CROSS JOIN UNNEST(digests) AS d(k, arr) CROSS JOIN UNNEST(d.arr) AS c(x) WHERE _dataset_version = 2 AND grain = 'total' GROUP BY 1, 2",
+    "text": "The median amount is 2,100 and the 99th percentile 44,871; the average is 5,924.",
+    "unit": "count",
+    "value": 2100
+   },
+   {
+    "cells": "_dataset_version = 2 AND grain = 'band'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "0",
+       "value": 162
+      },
+      {
+       "label": "1.00 to 10.00",
+       "value": 3083
+      },
+      {
+       "label": "10.00 to 100.00",
+       "value": 216387
+      },
+      {
+       "label": "100.00 to 1000.00",
+       "value": 213511
+      },
+      {
+       "label": "1000.00 to 10000.00",
+       "value": 425830
+      },
+      {
+       "label": "10000.00 to 100000.00",
+       "value": 197347
+      }
+     ]
+    },
+    "denominator": "transactions",
+    "id": "bands",
+    "sql": "SELECT band, sum(rows) AS \"rows\", sum(outcome) AS \"outcome\", sum(coalesce(element_at(sums, 'amount'), 0)) AS \"s_amount\", sum(coalesce(element_at(counts, 'amount'), 0)) AS \"n_amount\" FROM \"ds_fin_trans__cube\" WHERE _dataset_version = 2 AND grain = 'band' GROUP BY band ORDER BY band",
+    "text": "The most common amount band is 1,000 to 10,000, with 40.3% of transactions (425,830 of 1,056,320).",
+    "unit": "share",
+    "value": 40.3
+   }
+  ],
+  "status": "built",
+  "version": 2
+ },
+ "tables": [
+  {
+   "dataset": "fin_account",
+   "name": "fin_account",
+   "role": "events",
+   "rows": 4500,
+   "version": 2
+  },
+  {
+   "dataset": "fin_trans",
+   "name": "fin_trans",
+   "role": "events",
+   "rows": 1056320,
+   "version": 2
+  },
+  {
+   "dataset": "fin_order",
+   "name": "fin_order",
+   "role": "other",
+   "rows": 6471,
+   "version": 2
+  },
+  {
+   "dataset": "fin_loan",
+   "name": "fin_loan",
+   "role": "events",
+   "rows": 682,
+   "version": 2
+  },
+  {
+   "dataset": "fin_district",
+   "name": "fin_district",
+   "role": "other",
+   "rows": 77,
+   "version": 2
+  },
+  {
+   "dataset": "fin_disp",
+   "name": "fin_disp",
+   "role": "other",
+   "rows": 5369,
+   "version": 2
+  },
+  {
+   "dataset": "fin_client",
+   "name": "fin_client",
+   "role": "other",
+   "rows": 5369,
+   "version": 2
+  },
+  {
+   "dataset": "fin_card",
+   "name": "fin_card",
+   "role": "events",
+   "rows": 892,
+   "version": 3
+  }
+ ]
+}

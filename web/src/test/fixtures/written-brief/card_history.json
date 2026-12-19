@@ -1,0 +1,78 @@
+{
+  "id": "card_history",
+  "main": {
+    "table": "card_history",
+    "version": 8
+  },
+  "state": "8.00000000",
+  "writtenAt": "2026-12-19T21:05:00Z",
+  "stale": false,
+  "version": "Written for Card history version 8, 19 Dec 21:05 UTC. Built, Runs and Cost: now.",
+  "analysed": {
+    "text": "CEAP analysed Card: 24,937,300 card payments, Sep 1994 to Feb 2020, with 1 more table: card episodes (15,500). CEAP does not recognise this kind of data yet: its columns have no meanings. Pick a kind",
+    "domain": {
+      "id": "",
+      "state": "not_recognised",
+      "changeable": true,
+      "reason": "the columns have no meanings"
+    }
+  },
+  "learnt": [
+    {
+      "text": "Online payments are fraud 2.31% of the time (66,983 of 2,897,650), against 0.18% for swipes.",
+      "strength": "observed"
+    },
+    {
+      "text": "7 of 6,139 cards look unusual.",
+      "strength": "observed"
+    },
+    {
+      "text": "Payments rose 364.7% from Dec 1999.",
+      "strength": "observed"
+    }
+  ],
+  "built": {
+    "text": "Built 11 tables in S3 Tables (3.2 GB), 4 model finders, 1 fraud model and 22 knowledge entries. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "runs": {
+    "text": "Runs on its own after each new version and when the data settles (Glue, Step Functions). Next: when you load a new version. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "cost": {
+    "text": "Costs under 0.01 USD a quiet day and 0.18 USD a day over 14 days (estimates; Glue only so far). More",
+    "notCounted": [
+      "Lambda",
+      "Step Functions",
+      "DynamoDB",
+      "CloudWatch",
+      "data transfer"
+    ],
+    "source": "glue_job_runs",
+    "accuracy": {
+      "glue": "rough"
+    }
+  },
+  "suggests": [
+    {
+      "text": "Review the riskiest payments first, within a daily alert budget. You, the risk lead. See the plan",
+      "actionId": "card_history-1",
+      "kind": "guidance",
+      "who": ""
+    },
+    {
+      "text": "Warn cardholders who paid at book, magazine and newspaper sellers. The issuer's system. See the plan",
+      "actionId": "card_history-2",
+      "kind": "guidance",
+      "who": ""
+    },
+    {
+      "text": "Staff reviews for the months with the highest fraud rate. You, the risk lead. See the plan",
+      "actionId": "card_history-3",
+      "kind": "guidance",
+      "who": ""
+    }
+  ]
+}

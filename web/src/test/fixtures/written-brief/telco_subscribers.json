@@ -1,0 +1,72 @@
+{
+  "id": "telco_subscribers",
+  "main": {
+    "table": "telco_subscribers",
+    "version": 1
+  },
+  "state": "1.00000000",
+  "writtenAt": "2026-12-19T21:05:00Z",
+  "stale": false,
+  "version": "Written for Telco subscribers version 1, 19 Dec 21:05 UTC. Built, Runs and Cost: now.",
+  "analysed": {
+    "text": "CEAP analysed Telco: 5,000 subscribers, Jul 2022 to Dec 2025, with 5 more tables: sessions (200,000), network log (59,572), complaints (1,273), cells and plans. CEAP does not recognise this kind of data yet: its columns have no meanings. Pick a kind",
+    "domain": {
+      "id": "",
+      "state": "not_recognised",
+      "changeable": true,
+      "reason": "the columns have no meanings"
+    }
+  },
+  "learnt": [
+    {
+      "text": "WARN lines are 33.1% of network log lines, and template t1 holds 98.1% of them.",
+      "strength": "observed"
+    },
+    {
+      "text": "55 hours in the network log look unusual.",
+      "strength": "observed"
+    },
+    {
+      "text": "ERROR lines are 1.3% of network log lines.",
+      "strength": "observed"
+    }
+  ],
+  "built": {
+    "text": "Built 18 tables in S3 Tables (13 MB), 3 model finders and 54 knowledge entries. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "runs": {
+    "text": "Runs on its own after each new version (Glue, Step Functions). Next: when you load a new version. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "cost": {
+    "text": "Costs under 0.01 USD a quiet day and 0.09 USD a day over 14 days (estimates; Glue only so far). More",
+    "notCounted": [
+      "Lambda",
+      "Step Functions",
+      "DynamoDB",
+      "CloudWatch",
+      "data transfer"
+    ],
+    "source": "glue_job_runs",
+    "accuracy": {
+      "glue": "rough"
+    }
+  },
+  "suggests": [
+    {
+      "text": "Open a fix for the WARN lines that gather at one template. You, the service owner. See the plan",
+      "actionId": "telco_subscribers-1",
+      "kind": "guidance",
+      "who": ""
+    },
+    {
+      "text": "Watch the share of each log level and alert when the rarest grows. You, the service owner. See the plan",
+      "actionId": "telco_subscribers-2",
+      "kind": "guidance",
+      "who": ""
+    }
+  ]
+}

@@ -1,0 +1,65 @@
+{
+  "id": "fin_account",
+  "main": {
+    "table": "fin_account",
+    "version": 2
+  },
+  "state": "2.00000000",
+  "writtenAt": "2026-12-19T21:05:00Z",
+  "stale": false,
+  "version": "Written for Fin accounts version 2, 19 Dec 21:05 UTC. Built, Runs and Cost: now.",
+  "analysed": {
+    "text": "CEAP analysed Fin: 4,500 accounts, Jan 1993 to Dec 1998, with 7 more tables: transactions (1,056,320), orders (6,471), clients (5,369) and 4 more. CEAP reads this as other data (from the account and amount columns), so it uses no industry practice. Change",
+    "domain": {
+      "id": "other",
+      "state": "other",
+      "changeable": true
+    }
+  },
+  "learnt": [
+    {
+      "text": "Transactions grew 11.4 times, from 28,205 in 1993 to 322,277 in 1998.",
+      "strength": "observed"
+    },
+    {
+      "text": "The amount band 10,000 to 100,000 holds 70.6% of the amount.",
+      "strength": "observed"
+    },
+    {
+      "text": "The busiest month is January 1998, with 42,940 transactions.",
+      "strength": "observed"
+    }
+  ],
+  "built": {
+    "text": "Built 13 tables in S3 Tables (11 MB), 3 model finders and 65 knowledge entries. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "runs": {
+    "text": "Runs on its own after each new version (Glue, Step Functions). Next: when you load a new version. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "cost": {
+    "text": "Costs under 0.01 USD a quiet day and 0.17 USD a day over 14 days (estimates; Glue only so far). More",
+    "notCounted": [
+      "Lambda",
+      "Step Functions",
+      "DynamoDB",
+      "CloudWatch",
+      "data transfer"
+    ],
+    "source": "glue_job_runs",
+    "accuracy": {
+      "glue": "rough"
+    }
+  },
+  "suggests": [
+    {
+      "text": "Plan cash by the amount band that moves the most money. Your finance team. See the plan",
+      "actionId": "fin_account-1",
+      "kind": "guidance",
+      "who": ""
+    }
+  ]
+}

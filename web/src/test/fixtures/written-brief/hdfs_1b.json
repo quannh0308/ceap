@@ -1,0 +1,72 @@
+{
+  "id": "hdfs_1b",
+  "main": {
+    "table": "hdfs_1b",
+    "version": 1
+  },
+  "state": "1.00000000",
+  "writtenAt": "2026-12-19T21:05:00Z",
+  "stale": false,
+  "version": "Written for Hdfs 1b version 1, 19 Dec 21:05 UTC. Built, Runs and Cost: now.",
+  "analysed": {
+    "text": "CEAP analysed Hdfs 1b: 1,005,806,610 log lines, Nov 2008 to Feb 2009, 9 copies of one 10.6-day window. No other tables. CEAP does not recognise this kind of data yet: its columns have no meanings. Pick a kind",
+    "domain": {
+      "id": "",
+      "state": "not_recognised",
+      "changeable": true,
+      "reason": "the columns have no meanings"
+    }
+  },
+  "learnt": [
+    {
+      "text": "Template t15 holds 98.2% of WARN lines.",
+      "strength": "observed"
+    },
+    {
+      "text": "WARN lines peak at 13:00, at 70.4% of that hour's lines.",
+      "strength": "observed"
+    },
+    {
+      "text": "WARN lines are 3.2% of all lines. The copies show no trend.",
+      "strength": "observed"
+    }
+  ],
+  "built": {
+    "text": "Built 8 tables in S3 Tables (12.9 GB), 2 model finders and 24 knowledge entries. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "runs": {
+    "text": "Runs on its own after each new version and each log run (Glue, Step Functions). Next: when a log run lands. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "cost": {
+    "text": "Costs about 0.07 USD a quiet day and 2.17 USD a day over 14 days (estimates; Glue only so far). More",
+    "notCounted": [
+      "Lambda",
+      "Step Functions",
+      "DynamoDB",
+      "CloudWatch",
+      "data transfer"
+    ],
+    "source": "glue_job_runs",
+    "accuracy": {
+      "glue": "rough"
+    }
+  },
+  "suggests": [
+    {
+      "text": "Open a fix for the WARN lines that gather at template t15. You, the service owner. See the plan",
+      "actionId": "hdfs_1b-1",
+      "kind": "guidance",
+      "who": ""
+    },
+    {
+      "text": "Watch the share of each log level and alert when WARN grows. You, the service owner. See the plan",
+      "actionId": "hdfs_1b-2",
+      "kind": "guidance",
+      "who": ""
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+{
+  "id": "nyc_yellow",
+  "main": {
+    "table": "nyc_yellow",
+    "version": 2
+  },
+  "state": "2.00000000",
+  "writtenAt": "2026-12-19T21:05:00Z",
+  "stale": false,
+  "version": "Written for NYC Yellow version 2, 19 Dec 21:05 UTC. Built, Runs and Cost: now.",
+  "analysed": {
+    "text": "CEAP analysed NYC Yellow: 962,681,221 taxi rides, 2011 to 2016, with 5 outside tables: zones, zone neighbours, weather, holidays and for-hire trips. It reads this as city taxi trips in New York (from the zone names and the fare columns), and you as the operator. Change",
+    "domain": {
+      "id": "city_taxi",
+      "state": "picked",
+      "changeable": true,
+      "title": "city taxi trips",
+      "place": "New York",
+      "from": [
+        "zone names",
+        "fare columns"
+      ]
+    }
+  },
+  "learnt": [
+    {
+      "text": "Weekday trips move at 10.5 mph at 9:00 against 25.0 mph at 5:00. This is taxi trip speed, not road speed.",
+      "strength": "observed"
+    },
+    {
+      "text": "Rides fell 25.9%, from 176,887,259 in 2011 to 131,131,805 in 2016.",
+      "strength": "observed"
+    },
+    {
+      "text": "An extra charge is above 0 on weekday rides 16:00 to 19:59 in 72 of 72 months. Effect unknown, needs a test.",
+      "strength": "observed"
+    }
+  ],
+  "built": {
+    "text": "Built 11 tables in S3 Tables (37.6 GB), 4 model finders, 1 tip model and 87 knowledge entries. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "runs": {
+    "text": "Runs on its own after each new version (Glue, Step Functions, Bedrock), daily at 04:00 UTC and Mondays at 03:00 UTC (Glue). Next: 21 Dec. More",
+    "readAt": "2026-12-19T21:00:00Z",
+    "items": []
+  },
+  "cost": {
+    "text": "Costs about 0.52 USD a quiet day and 2.08 USD a day over 14 days (estimates; Glue only so far). More",
+    "notCounted": [
+      "Lambda",
+      "Step Functions",
+      "DynamoDB",
+      "CloudWatch",
+      "data transfer"
+    ],
+    "source": "glue_job_runs",
+    "accuracy": {
+      "glue": "rough"
+    }
+  },
+  "suggests": [
+    {
+      "text": "Warn riders before forecast peaks through your app, 6 zones held out. Effect unknown. See the plan",
+      "actionId": "nyc_yellow-1",
+      "kind": "guidance",
+      "who": ""
+    },
+    {
+      "text": "Ask riders in busy zones and hours to rate the ride. Needs a contact route. See the plan",
+      "actionId": "nyc_yellow-2",
+      "kind": "ask",
+      "who": "",
+      "mode": "place_hour"
+    },
+    {
+      "text": "Write to the NYC Taxi and Limousine Commission with a rush-hour price test. Already in force \u00b7 Not yours to set \u00b7 Source \u00b7 See the plan",
+      "actionId": "nyc_yellow-3",
+      "kind": "price_test",
+      "who": "NYC Taxi and Limousine Commission",
+      "mode": "letter",
+      "state": {
+        "data": "in_force",
+        "setter": "not_you",
+        "setterName": "NYC Taxi and Limousine Commission"
+      },
+      "source": {
+        "url": "https://www.nyc.gov/site/tlc/passengers/taxi-fare.page",
+        "read": "2026-12-19",
+        "quote": "Plus $2.50 rush hour surcharge from 4pm to 8pm on weekdays, excluding holidays."
+      }
+    }
+  ]
+}

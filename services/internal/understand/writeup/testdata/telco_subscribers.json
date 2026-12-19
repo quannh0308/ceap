@@ -1,0 +1,792 @@
+{
+ "asked": {
+  "asked": [
+   {
+    "actionability": 1,
+    "answer": "Log lines by level: ERROR 796 (1.3%); INFO 39,047 (65.5%); WARN 19,729 (33.1%).",
+    "columns": [
+     "level"
+    ],
+    "confidence": 0.239,
+    "costUsd": 5e-05,
+    "formula": "count of rows by level",
+    "goal": "fewer errors",
+    "id": "log_levels",
+    "method": "aggregate",
+    "metric": "rows",
+    "numbers": {
+     "rows_0": 796,
+     "rows_1": 39047,
+     "rows_2": 19729,
+     "share_0": 1.3,
+     "share_1": 65.5,
+     "share_2": 33.1,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 1,
+    "readiness": "ready",
+    "score": 0.239,
+    "slots": {
+     "dimension": "level",
+     "metric": "rows"
+    },
+    "sql": [
+     "SELECT kind, sum(rows) AS \"rows\" FROM \"ds_telco_network__cube\" WHERE _dataset_version = 1 AND grain = 'hour_level' GROUP BY kind ORDER BY kind"
+    ],
+    "strength": "observed",
+    "template": "log.level.rows",
+    "text": "How many log lines are there at each level?",
+    "value": 1,
+    "why": [
+     "value 1.00: covers every log line",
+     "confidence 0.24: aggregate rung 0.3, scaled 0.80 for 59,572 rows",
+     "actionability 1.0: Service owner can act on it"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "Among 3 template ids with at least 1,000 lines, WARN lines are most frequent at t1. There are 19,353 WARN lines at t1, making up 100% of its lines. These 19,353 lines account for 98.1% of all WARN lines.",
+    "columns": [
+     "level"
+    ],
+    "confidence": 0.215,
+    "costUsd": 5e-05,
+    "formula": "WARN lines over lines, by template id",
+    "goal": "fewer errors",
+    "id": "level_template",
+    "method": "aggregate",
+    "metric": "WARN share",
+    "numbers": {
+     "hits": 19353,
+     "min_rows": 1000,
+     "of_level": 98.1,
+     "rows": 19353,
+     "share": 100,
+     "top_0": 1,
+     "values": 3,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 2,
+    "readiness": "ready",
+    "score": 0.2109,
+    "slots": {
+     "dimension": "template id",
+     "level": "WARN"
+    },
+    "sql": [
+     "SELECT band, kind, sum(rows) AS \"rows\" FROM \"ds_telco_network__cube\" WHERE _dataset_version = 1 AND grain = 'template' GROUP BY band, kind ORDER BY band, kind"
+    ],
+    "strength": "observed",
+    "template": "log.level.template",
+    "text": "At which template id do WARN lines appear most frequently?",
+    "value": 0.981,
+    "why": [
+     "value 0.98: covers 98.1% of WARN lines",
+     "confidence 0.21: aggregate rung 0.3, scaled 0.72 for 19,729 rows",
+     "actionability 1.0: Service owner can act on it"
+    ]
+   },
+   {
+    "actionability": 1,
+    "answer": "Among 24 hour of the day values with at least 1,000 lines, WARN lines are most common at 4:00. There are 907 WARN lines out of 2,587 lines at this hour, making up 35.1%. These WARN lines account for 4.6% of all WARN lines.",
+    "columns": [
+     "level"
+    ],
+    "confidence": 0.215,
+    "costUsd": 5e-05,
+    "formula": "WARN lines over lines, by hour of the day",
+    "goal": "fewer errors",
+    "id": "level_hour",
+    "method": "aggregate",
+    "metric": "WARN share",
+    "numbers": {
+     "hits": 907,
+     "min_rows": 1000,
+     "of_level": 4.6,
+     "rows": 2587,
+     "share": 35.1,
+     "top_0": 4,
+     "values": 24,
+     "zero": 0
+    },
+    "phrased": true,
+    "rank": 3,
+    "readiness": "ready",
+    "score": 0.0099,
+    "slots": {
+     "dimension": "hour of the day",
+     "level": "WARN"
+    },
+    "sql": [
+     "SELECT hour, kind, sum(rows) AS \"rows\" FROM \"ds_telco_network__cube\" WHERE _dataset_version = 1 AND grain = 'hour_level' GROUP BY hour, kind ORDER BY hour, kind"
+    ],
+    "strength": "observed",
+    "template": "log.level.hour",
+    "text": "At which hour of the day do we see the most WARN lines?",
+    "value": 0.046,
+    "why": [
+     "value 0.05: covers 4.6% of WARN lines",
+     "confidence 0.21: aggregate rung 0.3, scaled 0.72 for 19,729 rows",
+     "actionability 1.0: Service owner can act on it"
+    ]
+   }
+  ],
+  "askedAt": "2026-12-19T17:41:06Z",
+  "cannot": [
+   "No request or user id: CEAP cannot follow one request through the log."
+  ],
+  "costUsd": 0.0002,
+  "dataset": "telco_network",
+  "goals": [
+   "fewer errors"
+  ],
+  "id": "telco_subscribers",
+  "modelUsed": true,
+  "queries": 3,
+  "role": "service_owner",
+  "rolePick": "offered",
+  "roles": [
+   {
+    "goal": "fewer errors",
+    "id": "service_owner",
+    "name": "Service owner"
+   },
+   {
+    "goal": "find the noisy hours",
+    "id": "oncall",
+    "name": "On-call engineer"
+   },
+   {
+    "goal": "know the load by hour",
+    "id": "capacity",
+    "name": "Capacity planner"
+   }
+  ],
+  "shape": "log",
+  "status": "ready",
+  "version": 1
+ },
+ "built": {
+  "tables": [
+   {
+    "bytes": 7925,
+    "files": 1,
+    "table": "ds_telco_network__find_anomalies"
+   },
+   {
+    "bytes": 6279,
+    "files": 1,
+    "table": "ds_telco_network__sketch"
+   },
+   {
+    "bytes": 51780,
+    "files": 1,
+    "table": "ds_telco_subscribers__sample"
+   },
+   {
+    "bytes": 530162,
+    "files": 1,
+    "table": "ds_telco_network"
+   },
+   {
+    "bytes": 13649,
+    "files": 1,
+    "table": "ds_telco_complaints__sample"
+   },
+   {
+    "bytes": 135613,
+    "files": 1,
+    "table": "ds_telco_network__cube"
+   },
+   {
+    "bytes": 8982,
+    "files": 1,
+    "table": "ds_telco_network__hypotheses"
+   },
+   {
+    "bytes": 2501484,
+    "files": 1,
+    "table": "ds_telco_sessions__sample"
+   },
+   {
+    "bytes": 26214,
+    "files": 1,
+    "table": "ds_telco_network__find_forecast"
+   },
+   {
+    "bytes": 2323,
+    "files": 1,
+    "table": "ds_telco_plans"
+   },
+   {
+    "bytes": 2648,
+    "files": 1,
+    "table": "ds_telco_plans__sample"
+   },
+   {
+    "bytes": 2809,
+    "files": 1,
+    "table": "ds_telco_cells__sample"
+   },
+   {
+    "bytes": 0,
+    "files": 0,
+    "table": "ds_telco_network__find_changes"
+   },
+   {
+    "bytes": 2484,
+    "files": 1,
+    "table": "ds_telco_cells"
+   },
+   {
+    "bytes": 530658,
+    "files": 1,
+    "table": "ds_telco_network__sample"
+   },
+   {
+    "bytes": 51444,
+    "files": 1,
+    "table": "ds_telco_subscribers"
+   },
+   {
+    "bytes": 2500433,
+    "files": 1,
+    "table": "ds_telco_sessions"
+   },
+   {
+    "bytes": 13314,
+    "files": 1,
+    "table": "ds_telco_complaints"
+   }
+  ]
+ },
+ "cost": {
+  "glue14d": {
+   "ceap-dev-anomaly": {
+    "dpuSec": 831,
+    "runs": 3,
+    "usd": 0.102
+   },
+   "ceap-dev-checks": {
+    "dpuSec": 533,
+    "runs": 3,
+    "usd": 0.065
+   },
+   "ceap-dev-ingest": {
+    "dpuSec": 269,
+    "runs": 1,
+    "usd": 0.033
+   },
+   "ceap-dev-profile": {
+    "dpuSec": 219,
+    "runs": 1,
+    "usd": 0.027
+   },
+   "ceap-dev-profiles": {
+    "dpuSec": 142,
+    "runs": 1,
+    "usd": 0.017
+   }
+  },
+  "rate": "standard 0.44 USD a DPU-hour; Flex runs counted at the standard rate"
+ },
+ "family": "telco_subscribers",
+ "findings": {
+  "id": "telco_subscribers",
+  "items": [
+   {
+    "chip": "Unusual hours",
+    "finder": "anomalies",
+    "judge": {
+     "bar": 0.8,
+     "name": "spike_recall",
+     "passed": true,
+     "value": 1
+    },
+    "link": "models/anomalies",
+    "text": "55 unusual hours; the largest: WARN at 0 on 1 Jan 2025 at 00:00, 13 against 2.5 expected.",
+    "version": 1
+   }
+  ],
+  "skipped": [
+   {
+    "finder": "segments",
+    "reason": "No groups: 6 templates, groups need at least 30."
+   }
+  ],
+  "version": 1
+ },
+ "home": {
+  "headline": [
+   {
+    "label": "rows in 6 tables",
+    "note": "most are sessions (200,000); Jul 2022 to Dec 2025",
+    "pin": "9145d796a48b76ada836fdab7759a7de161e9d6e7d6bb92c6a90040790276586",
+    "unit": "count",
+    "value": 265888
+   },
+   {
+    "label": "of values filled",
+    "pin": "9145d796a48b76ada836fdab7759a7de161e9d6e7d6bb92c6a90040790276586",
+    "unit": "share",
+    "value": 0.9966609612656989
+   }
+  ],
+  "numbers": {
+   "from": "2022-07-18",
+   "fromBy": "telco_subscribers",
+   "largest": "telco_sessions",
+   "rows": 265888,
+   "tables": [
+    {
+     "cells": 35000,
+     "dataset": "telco_subscribers",
+     "filled": 30400,
+     "from": "2022-07-18",
+     "kind": "entity",
+     "noun": "subscriber",
+     "rows": 5000,
+     "to": "2024-12-30"
+    },
+    {
+     "cells": 9,
+     "dataset": "telco_plans",
+     "filled": 9,
+     "kind": "reference",
+     "noun": "plan",
+     "rows": 3
+    },
+    {
+     "cells": 6365,
+     "dataset": "telco_complaints",
+     "filled": 6365,
+     "from": "2025-01-01",
+     "kind": "event",
+     "noun": "complaint",
+     "rows": 1273,
+     "to": "2025-12-30"
+    },
+    {
+     "cells": 800000,
+     "dataset": "telco_sessions",
+     "filled": 800000,
+     "from": "2025-01-01",
+     "kind": "event",
+     "noun": "session",
+     "rows": 200000,
+     "to": "2025-12-31"
+    },
+    {
+     "cells": 536148,
+     "dataset": "telco_network",
+     "filled": 536148,
+     "from": "2025-01-01",
+     "kind": "event",
+     "noun": "network",
+     "rows": 59572,
+     "to": "2025-12-31"
+    },
+    {
+     "cells": 120,
+     "dataset": "telco_cells",
+     "filled": 120,
+     "kind": "reference",
+     "noun": "cell",
+     "rows": 40
+    }
+   ],
+   "to": "2025-12-31",
+   "toBy": "telco_sessions",
+   "trimmed": 10
+  },
+  "quality": {
+   "completeness": 0.9966609612656989,
+   "issues": [
+    {
+     "actionId": "request-telco_subscribers",
+     "column": "churn_date",
+     "count": 4600,
+     "dataset": "telco_subscribers",
+     "fixBy": "source",
+     "id": "empty:telco_subscribers:churn_date",
+     "label": "No churn date",
+     "of": 5000,
+     "severity": "high",
+     "share": 0.92,
+     "unit": "subscribers"
+    },
+    {
+     "actionId": "status-columns",
+     "count": 200,
+     "dataset": "telco_sessions",
+     "fixBy": "ceap",
+     "id": "check:telco_sessions:anomaly:rows",
+     "label": "Unusual records",
+     "of": 200000,
+     "severity": "medium",
+     "share": 0.001,
+     "unit": "sessions"
+    },
+    {
+     "actionId": "status-columns",
+     "count": 60,
+     "dataset": "telco_network",
+     "fixBy": "ceap",
+     "id": "check:telco_network:anomaly:rows",
+     "label": "Unusual records",
+     "of": 59572,
+     "severity": "medium",
+     "share": 0.001007,
+     "unit": "networks"
+    },
+    {
+     "actionId": "status-columns",
+     "count": 1,
+     "dataset": "telco_subscribers",
+     "fixBy": "ceap",
+     "id": "check:telco_subscribers:anomaly:rows",
+     "label": "Unusual records",
+     "of": 5000,
+     "severity": "medium",
+     "share": 0.0002,
+     "unit": "subscribers"
+    },
+    {
+     "actionId": "status-columns",
+     "count": 1,
+     "dataset": "telco_complaints",
+     "fixBy": "ceap",
+     "id": "check:telco_complaints:anomaly:rows",
+     "label": "Unusual records",
+     "of": 1273,
+     "severity": "medium",
+     "share": 0.000786,
+     "unit": "complaints"
+    }
+   ],
+   "total": 5,
+   "totalPin": "d458a5e750e95a8c9ba58b8c7d40f3aa83dd93867d2b690b507f4c2645243129"
+  },
+  "sentence": "265,888 rows in 6 tables, Jul 2022 to Dec 2025. Most are sessions (200,000). About 10 rows dated outside this range are left out.",
+  "standsOut": [
+   {
+    "dataset": "telco_complaints",
+    "finding": "164 of 1,097 subscriber id values (14.9%) repeat in telco_complaints; the most repeated has 5 rows.",
+    "kind": "repeat",
+    "question": "What are the subscriber IDs that appear in more than one telco_complaints row, up to 5 times?"
+   },
+   {
+    "dataset": "telco_subscribers",
+    "finding": "telco_subscribers has 5 rows by churn date on 2025-08-19; the median day has 1.",
+    "kind": "spike",
+    "question": "What happened on 2025-08-19, when telco_subscribers had 5x its usual daily rows?"
+   }
+  ]
+ },
+ "main": {
+  "table": "telco_subscribers",
+  "version": 1
+ },
+ "name": "Telco",
+ "practices": [
+  {
+   "checks": [],
+   "data": "not_checked",
+   "domain": "telecom_subscribers",
+   "practice": "retention_offer",
+   "setter": "you"
+  }
+ ],
+ "proposals": {
+  "ask": {
+   "mode": "none",
+   "notPossible": [
+    "follow one user",
+    "send a personal message",
+    "measure one user's change"
+   ],
+   "possible": [
+    "send aggregate lists to your system"
+   ],
+   "text": "This data has no user id. CEAP cannot message or follow one user."
+  },
+  "business": [
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [],
+    "goal": "fewer errors",
+    "id": "watch",
+    "kind": "route",
+    "lever": "watch",
+    "next": "holdout test",
+    "questionId": "log_levels",
+    "rank": 1,
+    "saw": [
+     "Log lines by level: ERROR 796 (1.3%); INFO 39,047 (65.5%); WARN 19,729 (33.1%)."
+    ],
+    "score": 0.239,
+    "title": "Watch the share of each log level and alert when the rarest level grows",
+    "where": "every log line, by level",
+    "who": "you, the service owner"
+   },
+   {
+    "effect": "Effect unknown, needs a test.",
+    "evidence": [
+     "level_hour"
+    ],
+    "goal": "fewer errors",
+    "id": "fix",
+    "kind": "route",
+    "lever": "fix",
+    "next": "holdout test",
+    "questionId": "level_template",
+    "rank": 2,
+    "saw": [
+     "Among 3 template ids with at least 1,000 lines, WARN lines are most frequent at t1. There are 19,353 WARN lines at t1, making up 100% of its lines. These 19,353 lines account for 98.1% of all WARN lines.",
+     "Among 24 hour of the day values with at least 1,000 lines, WARN lines are most common at 4:00. There are 907 WARN lines out of 2,587 lines at this hour, making up 35.1%. These WARN lines account for 4.6% of all WARN lines."
+    ],
+    "score": 0.2109,
+    "title": "Open a fix for the WARN lines that gather at one template id",
+    "where": "WARN lines at template id t1, 100.0% of its lines",
+    "who": "you, the service owner"
+   }
+  ],
+  "id": "telco_subscribers",
+  "mode": "data_only",
+  "proposals": [
+   {
+    "accept": {
+     "enabled": true,
+     "text": "Accept starts: Ask the source owner to fill churn date, 4,600 subscribers."
+    },
+    "actions": [
+     {
+      "count": 4600,
+      "id": "request-telco_subscribers",
+      "kind": "data_request",
+      "state": "suggested",
+      "title": "Ask the source owner to fill churn date",
+      "unit": "subscribers"
+     }
+    ],
+    "assumptions": [
+     "The source owner can fill these columns."
+    ],
+    "decisions": [],
+    "expected": {
+     "decider": "none",
+     "text": "No expected result yet: measured on the quality page, not learned."
+    },
+    "goal": "complete-data",
+    "limits": [],
+    "outcome": {
+     "label": "The empty columns get filled",
+     "name": "complete-data",
+     "reason": "measured on the quality page, not learned",
+     "state": "cannot_learn"
+    },
+    "questions": [],
+    "risks": [
+     "The outcome cannot be learned yet: measured on the quality page, not learned."
+    ],
+    "saw": [
+     {
+      "source": "data",
+      "text": "4,600 of 5,000 subscribers in telco_subscribers (92.0%) have no churn date."
+     }
+    ],
+    "source": "data",
+    "state": "open",
+    "summary": "Fill the empty columns. CEAP would start: ask the source owner to fill churn date. No expected result yet: measured on the quality page, not learned.",
+    "title": "Fill the empty columns"
+   },
+   {
+    "accept": {
+     "enabled": false,
+     "text": "Nothing to start yet: a label outcome is learned after a person accepts it."
+    },
+    "actions": [],
+    "assumptions": [
+     "churned = 1 marks a row worth catching."
+    ],
+    "decisions": [],
+    "expected": {
+     "decider": "none",
+     "text": "No expected result yet: a label outcome is learned after a person accepts it."
+    },
+    "goal": "learn-churned",
+    "limits": [],
+    "outcome": {
+     "basis": "profile",
+     "examples": 5000,
+     "label": "Learn which subscribers are churned",
+     "name": "label-telco_subscribers-churned",
+     "positives": 400,
+     "reason": "a label outcome is learned after a person accepts it",
+     "state": "cannot_learn"
+    },
+    "questions": [],
+    "risks": [
+     "The outcome cannot be learned yet: a label outcome is learned after a person accepts it.",
+     "No suggested action serves this goal yet."
+    ],
+    "saw": [
+     {
+      "source": "data",
+      "text": "churned marks 400 of 5,000 subscribers (8.0%)."
+     }
+    ],
+    "source": "data",
+    "state": "open",
+    "summary": "Learn which subscribers are churned. No expected result yet: a label outcome is learned after a person accepts it.",
+    "title": "Learn which subscribers are churned"
+   }
+  ],
+  "reason": "no brief yet, so CEAP proposes goals from the data alone and states its assumptions",
+  "state": "none"
+ },
+ "readAt": "2026-12-19T21:00:00Z",
+ "runs": [
+  {
+   "cost": null,
+   "flow": "new_data",
+   "last": "2026-12-17T12:02:21Z",
+   "lastState": "succeeded",
+   "next": null,
+   "services": [
+    "stepfunctions"
+   ],
+   "title": "When new data lands",
+   "triggers": [
+    "When you upload a file",
+    "When an import runs",
+    "When a log run lands"
+   ]
+  }
+ ],
+ "story": {
+  "builtAt": "2026-12-19T13:41:37Z",
+  "cleanRows": 59572,
+  "dataset": "telco_network",
+  "id": "telco_subscribers",
+  "rows": 59572,
+  "rules": [],
+  "shape": "log",
+  "shapeLine": "One row per network, with its time, level and message template.",
+  "starts": [],
+  "statements": [
+   {
+    "cells": "_dataset_version = 1 AND grain = 'hour_level'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "ERROR",
+       "value": 796
+      },
+      {
+       "label": "INFO",
+       "value": 39047
+      },
+      {
+       "label": "WARN",
+       "value": 19729
+      }
+     ]
+    },
+    "denominator": "log lines",
+    "id": "levels",
+    "sql": "SELECT kind, sum(rows) AS \"rows\" FROM \"ds_telco_network__cube\" WHERE _dataset_version = 1 AND grain = 'hour_level' GROUP BY kind ORDER BY kind",
+    "text": "By level, 3 values: INFO 65.5% (39,047), WARN 33.1% (19,729), ERROR 1.3% (796), of 59,572 lines.",
+    "unit": "share",
+    "value": 65.5
+   },
+   {
+    "cells": "_dataset_version = 1 AND grain = 'template'",
+    "chart": {
+     "kind": "bar",
+     "points": [
+      {
+       "label": "t1",
+       "value": 19353
+      },
+      {
+       "label": "t2",
+       "value": 415
+      },
+      {
+       "label": "t3",
+       "value": 381
+      },
+      {
+       "label": "t4",
+       "value": 19501
+      },
+      {
+       "label": "t5",
+       "value": 376
+      },
+      {
+       "label": "t6",
+       "value": 19546
+      }
+     ]
+    },
+    "denominator": "log lines",
+    "id": "templates",
+    "sql": "SELECT band, sum(rows) AS \"rows\" FROM \"ds_telco_network__cube\" WHERE _dataset_version = 1 AND grain = 'template' GROUP BY band ORDER BY band",
+    "text": "By template id, 6 values: t6 32.8% (19,546), t4 32.7% (19,501), t1 32.5% (19,353), of 59,572 lines.",
+    "unit": "share",
+    "value": 32.8
+   }
+  ],
+  "status": "built",
+  "version": 1
+ },
+ "tables": [
+  {
+   "dataset": "telco_subscribers",
+   "name": "telco_subscribers",
+   "role": "events",
+   "rows": 5000,
+   "version": 1
+  },
+  {
+   "dataset": "telco_plans",
+   "name": "telco_plans",
+   "role": "other",
+   "rows": 3,
+   "version": 1
+  },
+  {
+   "dataset": "telco_complaints",
+   "name": "telco_complaints",
+   "role": "events",
+   "rows": 1273,
+   "version": 1
+  },
+  {
+   "dataset": "telco_sessions",
+   "name": "telco_sessions",
+   "role": "events",
+   "rows": 200000,
+   "version": 1
+  },
+  {
+   "dataset": "telco_network",
+   "name": "telco_network",
+   "role": "events",
+   "rows": 59572,
+   "version": 1
+  },
+  {
+   "dataset": "telco_cells",
+   "name": "telco_cells",
+   "role": "other",
+   "rows": 40,
+   "version": 1
+  }
+ ]
+}
