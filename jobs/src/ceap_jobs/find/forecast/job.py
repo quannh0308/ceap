@@ -1,4 +1,6 @@
+import argparse
 import json
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pandas as pd
@@ -36,6 +38,7 @@ from ceap_jobs.find.forecast.panel import (
 )
 
 FINDER = "forecast"
+REPLAY = "forecast_replay"
 ZONE_SHARE = 0.95
 ZONE_DAYS = 365
 MAX_DAYS = 3650
@@ -92,11 +95,24 @@ def pick_zones(cells: DataFrame, end: date) -> list[str]:
     return top_share({str(r["series"]): float(r["rows"]) for r in totals}, ZONE_SHARE)
 
 
-def read_cells(spark: SparkSession, run: Run, grain: str) -> pd.DataFrame | str:
+def replay_origin(argv: list[str]) -> date | None:
+    """replay_origin is the last day a replay knows: the forecast starts the day after, on data
+    that already holds what happened, so the forecast can be read against it."""
+    parser = argparse.ArgumentParser(prog=f"ceap-{REPLAY}")
+    parser.add_argument("--origin", default="")
+    args, _ = parser.parse_known_args(argv)
+    return date.fromisoformat(args.origin) if args.origin not in ("", "-") else None
+
+
+def read_cells(
+    spark: SparkSession, run: Run, grain: str, origin: date | None = None
+) -> pd.DataFrame | str:
     spec = GRAINS[grain]
     cells = read_grain(spark, run, grain)
     if spec.per_day == 24:
         cells = cells.where(sf.col("hour").between(0, 23))
+    if origin is not None:
+        cells = cells.where(sf.col("day") <= origin.isoformat())
     last = cells.agg(sf.max("day")).first()
     if last is None or last[0] is None:
         return NO_TIME
@@ -139,9 +155,12 @@ def run(
     train: Trainer = train_xgboost,
 ) -> int:
     run_, args = parse_run(argv, FINDER)
+    origin = replay_origin(argv)
+    if origin is not None:
+        run_ = replace(run_, finder=REPLAY)
     session = spark or open_session(run_, args)
     grain = pick_grain(grains_of(session, run_))
-    cells = read_cells(session, run_, grain) if grain else NO_TIME
+    cells = read_cells(session, run_, grain, origin) if grain else NO_TIME
     if isinstance(cells, str) or grain is None:
         record_run(db, run_, None, 0, str(cells))
         return 0

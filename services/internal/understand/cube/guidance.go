@@ -720,11 +720,15 @@ func ForecastTable(dataset string) string { return "ds_" + dataset + "__find_for
 // with the rides interval and the peak mark.
 func PeakSQL(dataset string, version int) string {
 	t := ForecastTable(dataset)
+	return peakSQL(t, version, fmt.Sprintf(`(SELECT max_by(run_id, written_at) FROM %q WHERE _dataset_version = %d)`, t, version))
+}
+
+func peakSQL(table string, version int, run string) string {
 	return fmt.Sprintf(`WITH f AS (SELECT * FROM %q WHERE _dataset_version = %d AND grain = 'place_hour_day' AND band = '1-7' `+
-		`AND run_id = (SELECT max_by(run_id, written_at) FROM %q WHERE _dataset_version = %d)) `+
+		`AND run_id = %s) `+
 		`SELECT series, CAST(at AS varchar), max(CASE WHEN measure = 'rides' THEN value END), max(CASE WHEN measure = 'rides' THEN low END), `+
 		`max(CASE WHEN measure = 'rides' THEN high END), max(CASE WHEN measure = 'speed' THEN value END), bool_or(measure = 'rides' AND peak), `+
-		`CAST(max(origin) AS varchar), max(method), bool_and(judge_passed) FROM f GROUP BY 1, 2 ORDER BY 1, 2`, t, version, t, version)
+		`CAST(max(origin) AS varchar), max(method), bool_and(judge_passed) FROM f GROUP BY 1, 2 ORDER BY 1, 2`, table, version, run)
 }
 
 // ReadForecast reads PeakSQL's rows; a row with a bad zone or time is left out.

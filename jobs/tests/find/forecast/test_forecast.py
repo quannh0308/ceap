@@ -1,4 +1,4 @@
-from datetime import date
+from datetime import date, timedelta
 from typing import Any
 
 import numpy as np
@@ -226,6 +226,25 @@ def test_the_job_forecasts_trip_zones_with_peaks(spark: SparkSession) -> None:
     assert rows == len(fixtures.ZONES) * 14 * 24 * 2
     assert table.where("peak").count() > 0
     assert table.where("measure = 'speed' AND value <= 0").count() == 0
+
+
+def test_a_replay_forecasts_from_its_origin_into_its_own_table(spark: SparkSession) -> None:
+    load(spark, "fxfr", "cube_place_hour_day")
+    days = [str(r["day"]) for r in spark.table("local.ceap.ds_fxfr__cube").select("day").collect()]
+    origin = date.fromisoformat(max(days)) - timedelta(days=14)
+    puts = Puts()
+    argv = ["--dataset_id", "fxfr", *ARGS, "--origin", origin.isoformat()]
+    rows = job.run(argv, puts, spark, mean_trainer)
+    table = spark.table(finder_table("local", "fxfr", job.REPLAY))
+    assert rows == table.count() > 0
+    assert {str(r["origin"]) for r in table.select("origin").distinct().collect()} == {
+        f"{origin.isoformat()} 23:00:00"
+    }
+    first = (origin + timedelta(days=1)).isoformat()
+    assert min(str(r["at"]) for r in table.select("at").collect()) == f"{first} 00:00:00"
+    assert not spark.catalog.tableExists(finder_table("local", "fxfr", "forecast"))
+    assert "#forecast_replay#r1" in puts.items[0]["Item"]["sk"]["S"]
+    assert job.replay_origin(["--origin", "-"]) is None
 
 
 def test_a_step_index_is_not_a_calendar(spark: SparkSession) -> None:

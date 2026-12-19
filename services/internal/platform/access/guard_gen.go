@@ -596,6 +596,16 @@ func (g *Guard) GetPeakFeePolicy(ctx context.Context, req gen.GetPeakFeePolicyRe
 	return resp, err
 }
 
+func (g *Guard) GetPeakReplay(ctx context.Context, req gen.GetPeakReplayRequestObject) (gen.GetPeakReplayResponseObject, error) {
+	c, err := g.check(ctx, "GetPeakReplay",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetPeakReplay(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetPin(ctx context.Context, req gen.GetPinRequestObject) (gen.GetPinResponseObject, error) {
 	c, err := g.check(ctx, "GetPin",
 		Ref{Kind: "pin", Right: "read", ID: string(req.Id), Field: "id"})
@@ -1547,6 +1557,16 @@ func (g *Guard) StartModelRun(ctx context.Context, req gen.StartModelRunRequestO
 		return nil, err
 	}
 	resp, err := g.inner.StartModelRun(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) StartPeakReplay(ctx context.Context, req gen.StartPeakReplayRequestObject) (gen.StartPeakReplayResponseObject, error) {
+	c, err := g.check(ctx, "StartPeakReplay",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.StartPeakReplay(c.ctx, req)
 	return resp, err
 }
 

@@ -108,6 +108,7 @@ type Deps struct {
 	Org             *org.Manager
 	Limits          *org.Limiter
 	Glue            GlueLimits
+	PeakReplay      PeakReplayDeps
 	Access          *access.Decider
 	Shadow          ShadowCounter
 	Names           NameReader

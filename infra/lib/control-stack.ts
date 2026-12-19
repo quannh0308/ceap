@@ -31,7 +31,8 @@ import { UnderstandModels } from './understand-models';
 import { Understanding, ASK_PROFILE, WORDS_PROFILE, buildAskModelStatements } from './understanding';
 import { UploadProof } from './upload-proof';
 import { DevLogin, hasDevLogin } from './dev-login';
-import { brainJobName, busName, checksJobName, cubeJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
+import { brainJobName, busName, checksJobName, cubeJobName, finderJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
+import { PushTestTopic } from './push-test-topic';
 import { grantLogRuns, logrunMachineArn } from './logs-workflow';
 import { IngestWorkflow } from './ingest-workflow';
 import { MonitorGate } from './monitor-job';
@@ -144,6 +145,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/families/{id}/models/{finder}/runs', apigw.HttpMethod.POST],
   ['/families/{id}/policies/peak-fee', apigw.HttpMethod.GET],
   ['/families/{id}/policies/peak-fee', apigw.HttpMethod.PUT],
+  ['/families/{id}/peak-replay', apigw.HttpMethod.GET],
+  ['/families/{id}/peak-replay', apigw.HttpMethod.POST],
   ['/families/{id}/written-brief', apigw.HttpMethod.GET],
   ['/families/{id}/domain', apigw.HttpMethod.PUT],
   ['/pins/{id}', apigw.HttpMethod.GET],
@@ -449,6 +452,9 @@ export class ControlStack extends Stack {
 
   private wireApiEvents(props: ControlStackProps, handler: lambda.Function): void {
     new AuditArchive(this, 'Audit', { config: props.config, key: props.key, table: this.table, handler });
+    const pushTest = new PushTestTopic(this, 'PushTest', { config: props.config, key: props.key, removalPolicy: pickRemovalPolicy(props.config) });
+    handler.addToRolePolicy(pushTest.publishStatement());
+    handler.addEnvironment('CEAP_PUSH_TEST_TOPIC', pushTest.topic.topicArn);
     this.programSchedules.buildApiStatements(props.config).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [apiFunctionArn(props.config)] }));
     addReceiptsRule(this, props.config, props.artifacts, handler);
@@ -494,7 +500,7 @@ export class ControlStack extends Stack {
       CEAP_ROLLUP_JOB: rollupJobName(config), CEAP_CUBE_JOB: cubeJobName(config),
       CEAP_CUBE_SIZING: JSON.stringify({ maxWorkers: config.glue.maxWorkers, rowsPerWorkerSecond: config.glue.tableRowsPerWorkerSecond, targetHours: config.glue.targetHours }),
       CEAP_STATUS_JOB: statusJobName(config),
-      CEAP_BRAIN_JOB: brainJobName(config), CEAP_MONITOR_JOB: monitorJobName(config),
+      CEAP_BRAIN_JOB: brainJobName(config), CEAP_MONITOR_JOB: monitorJobName(config), CEAP_FORECAST_JOB: finderJobName(config, 'find-forecast'),
       CEAP_BRAINLEARN_STATE_MACHINE: brainLearnArn(config), CEAP_OUTCOMESCORE_STATE_MACHINE: outcomeScoreArn(config), CEAP_SLOTRUN_STATE_MACHINE: slotRunArn(config),
     };
   }

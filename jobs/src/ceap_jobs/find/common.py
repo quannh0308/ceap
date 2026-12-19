@@ -102,6 +102,8 @@ BODIES: dict[str, Columns] = {
     ),
 }
 
+BODIES["forecast_replay"] = BODIES["forecast"]
+
 PROFILE_COLUMNS: Columns = (
     (VERSION, "int"),
     ("run_id", "string"),

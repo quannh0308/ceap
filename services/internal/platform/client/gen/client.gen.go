@@ -5892,6 +5892,61 @@ type PeakPushPlan struct {
 	Waits string `json:"waits"`
 }
 
+// PeakReplay The peak push of a past window, read against what happened; no push was sent, so it shows the plan and its read, not an effect
+type PeakReplay struct {
+	// AfterSql The query that read what happened
+	AfterSql *string `json:"afterSql,omitempty"`
+
+	// Label Example: replay, not a test
+	Label     string              `json:"label"`
+	MessageId *string             `json:"messageId,omitempty"`
+	Origin    *openapi_types.Date `json:"origin,omitempty"`
+
+	// Plan A push to riders before forecast traffic peaks, sent by the owner's own app; CEAP holds no device token
+	Plan   *PeakPushPlan     `json:"plan,omitempty"`
+	Reason *string           `json:"reason,omitempty"`
+	Rides  *GuidanceRead     `json:"rides,omitempty"`
+	RunId  *string           `json:"runId,omitempty"`
+	SentAt *time.Time        `json:"sentAt,omitempty"`
+	Slots  *[]PeakReplaySlot `json:"slots,omitempty"`
+	Speed  *GuidanceRead     `json:"speed,omitempty"`
+
+	// Sql The query that read the replay forecast
+	Sql       *string    `json:"sql,omitempty"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
+	// State none, forecasting, failed, no_peaks or sent
+	State string  `json:"state"`
+	Text  *string `json:"text,omitempty"`
+
+	// Topic The test topic the plan went to
+	Topic *string `json:"topic,omitempty"`
+}
+
+// PeakReplayRequest defines model for PeakReplayRequest.
+type PeakReplayRequest struct {
+	// Origin The last day the replay forecast may read
+	//
+	// Example: 2016-11-30
+	Origin openapi_types.Date `json:"origin"`
+}
+
+// PeakReplaySlot defines model for PeakReplaySlot.
+type PeakReplaySlot struct {
+	// Actual Rides the data holds for the pushed zone-hour
+	Actual float64   `json:"actual"`
+	At     time.Time `json:"at"`
+
+	// Forecast Forecast rides in the pushed zone-hour
+	Forecast     float64 `json:"forecast"`
+	Held         string  `json:"held"`
+	HeldActual   float64 `json:"heldActual"`
+	HeldForecast float64 `json:"heldForecast"`
+	HeldName     string  `json:"heldName"`
+	Name         string  `json:"name"`
+	Zone         string  `json:"zone"`
+}
+
 // PeakSlot defines model for PeakSlot.
 type PeakSlot struct {
 	// At The start of the peak hour
@@ -7949,6 +8004,9 @@ type SetRowNounJSONRequestBody SetRowNounJSONBody
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
 
+// StartPeakReplayJSONRequestBody defines body for StartPeakReplay for application/json ContentType.
+type StartPeakReplayJSONRequestBody = PeakReplayRequest
+
 // SetPeakFeePolicyJSONRequestBody defines body for SetPeakFeePolicy for application/json ContentType.
 type SetPeakFeePolicyJSONRequestBody = PeakFeePolicy
 
@@ -8729,6 +8787,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
 	SetFamilyPacks(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetPeakReplay Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
+	//
+	// Corresponds with GET /families/{id}/peak-replay (the `GetPeakReplay` operationId).
+	GetPeakReplay(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartPeakReplayWithBody Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/peak-replay (the `StartPeakReplay` operationId).
+	StartPeakReplayWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartPeakReplay Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/peak-replay (the `StartPeakReplay` operationId).
+	StartPeakReplay(ctx context.Context, id DatasetId, body StartPeakReplayJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
 	//
@@ -11041,6 +11118,55 @@ func (c *Client) SetFamilyPacksWithBody(ctx context.Context, id DatasetId, conte
 // Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
 func (c *Client) SetFamilyPacks(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetFamilyPacksRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetPeakReplay Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
+//
+// Corresponds with GET /families/{id}/peak-replay (the `GetPeakReplay` operationId).
+func (c *Client) GetPeakReplay(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetPeakReplayRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartPeakReplayWithBody Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/peak-replay (the `StartPeakReplay` operationId).
+func (c *Client) StartPeakReplayWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartPeakReplayRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartPeakReplay Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/peak-replay (the `StartPeakReplay` operationId).
+func (c *Client) StartPeakReplay(ctx context.Context, id DatasetId, body StartPeakReplayJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartPeakReplayRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -16038,6 +16164,87 @@ func NewSetFamilyPacksRequestWithBody(server string, id DatasetId, contentType s
 	return req, nil
 }
 
+// NewGetPeakReplayRequest constructs an http.Request for the GetPeakReplay method
+func NewGetPeakReplayRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/peak-replay"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewStartPeakReplayRequest calls the generic StartPeakReplay builder with application/json body
+func NewStartPeakReplayRequest(server string, id DatasetId, body StartPeakReplayJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartPeakReplayRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewStartPeakReplayRequestWithBody constructs an http.Request for the StartPeakReplay method, with any body, and a specified content type
+func NewStartPeakReplayRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/peak-replay"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetPipelineRequest constructs an http.Request for the GetPipeline method
 func NewGetPipelineRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -20407,6 +20614,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
 	SetFamilyPacksWithResponse(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*SetFamilyPacksResponse, error)
+
+	// GetPeakReplayWithResponse Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/peak-replay (the `GetPeakReplay` operationId).
+	GetPeakReplayWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetPeakReplayResponse, error)
+
+	// StartPeakReplayWithBodyWithResponse Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/peak-replay (the `StartPeakReplay` operationId).
+	StartPeakReplayWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartPeakReplayResponse, error)
+
+	// StartPeakReplayWithResponse Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/peak-replay (the `StartPeakReplay` operationId).
+	StartPeakReplayWithResponse(ctx context.Context, id DatasetId, body StartPeakReplayJSONRequestBody, reqEditors ...RequestEditorFn) (*StartPeakReplayResponse, error)
 
 	// GetPipelineWithResponse Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
 	//
@@ -26004,6 +26232,151 @@ func (r SetFamilyPacksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetFamilyPacksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetPeakReplayResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *PeakReplay
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetPeakReplayResponse) GetJSON200() *PeakReplay {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetPeakReplayResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetPeakReplayResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetPeakReplayResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetPeakReplayResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetPeakReplayResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetPeakReplayResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetPeakReplayResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartPeakReplayResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON202 the response for an HTTP 202 `application/json` response
+	JSON202 *PeakReplay
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON202 returns the response for an HTTP 202 `application/json` response
+func (r StartPeakReplayResponse) GetJSON202() *PeakReplay {
+	return r.JSON202
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartPeakReplayResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartPeakReplayResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r StartPeakReplayResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartPeakReplayResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartPeakReplayResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r StartPeakReplayResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r StartPeakReplayResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartPeakReplayResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartPeakReplayResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartPeakReplayResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32758,6 +33131,45 @@ func (c *ClientWithResponses) SetFamilyPacksWithResponse(ctx context.Context, id
 	return ParseSetFamilyPacksResponse(rsp)
 }
 
+// GetPeakReplayWithResponse Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/peak-replay (the `GetPeakReplay` operationId).
+func (c *ClientWithResponses) GetPeakReplayWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetPeakReplayResponse, error) {
+	rsp, err := c.GetPeakReplay(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetPeakReplayResponse(rsp)
+}
+
+// StartPeakReplayWithBodyWithResponse Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/peak-replay (the `StartPeakReplay` operationId).
+func (c *ClientWithResponses) StartPeakReplayWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartPeakReplayResponse, error) {
+	rsp, err := c.StartPeakReplayWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartPeakReplayResponse(rsp)
+}
+
+// StartPeakReplayWithResponse Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/peak-replay (the `StartPeakReplay` operationId).
+func (c *ClientWithResponses) StartPeakReplayWithResponse(ctx context.Context, id DatasetId, body StartPeakReplayJSONRequestBody, reqEditors ...RequestEditorFn) (*StartPeakReplayResponse, error) {
+	rsp, err := c.StartPeakReplay(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartPeakReplayResponse(rsp)
+}
+
 // GetPipelineWithResponse Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
 //
 // Returns a wrapper object for the known response body format(s).
@@ -37958,6 +38370,121 @@ func ParseSetFamilyPacksResponse(rsp *http.Response) (*SetFamilyPacksResponse, e
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetPeakReplayResponse parses an HTTP response from a GetPeakReplayWithResponse call
+func ParseGetPeakReplayResponse(rsp *http.Response) (*GetPeakReplayResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetPeakReplayResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest PeakReplay
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartPeakReplayResponse parses an HTTP response from a StartPeakReplayWithResponse call
+func ParseStartPeakReplayResponse(rsp *http.Response) (*StartPeakReplayResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartPeakReplayResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 202:
+		var dest PeakReplay
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON202 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
 
 	}
 
