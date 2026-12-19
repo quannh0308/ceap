@@ -11,7 +11,11 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
-const listNoteReaders = 8
+const (
+	listNoteReaders = 8
+	// storyNote marks a note that is a story line while the notes are built, so the family's main row can share it.
+	storyNote = "\x00story:"
+)
 
 // listNotes says per dataset what CEAP found in it, or the next step: its top story line once told, else why not.
 func (s *Server) listNotes(ctx context.Context, datasets []dataset.Dataset, places map[string]home.Placement) []string {
@@ -28,7 +32,27 @@ func (s *Server) listNotes(ctx context.Context, datasets []dataset.Dataset, plac
 		}(i)
 	}
 	wg.Wait()
+	shareFamilyStory(datasets, places, out)
 	return out
+}
+
+// shareFamilyStory gives a family's main row the story line of the member that tells the family's story.
+func shareFamilyStory(datasets []dataset.Dataset, places map[string]home.Placement, notes []string) {
+	told := map[string]string{}
+	for i := range datasets {
+		if main := places[datasets[i].ID].Main; main != "" && strings.HasPrefix(notes[i], storyNote) {
+			told[main] = strings.TrimPrefix(notes[i], storyNote)
+		}
+	}
+	for i := range datasets {
+		d := &datasets[i]
+		if line, ok := told[d.ID]; ok && places[d.ID].Main == d.ID && !strings.HasPrefix(notes[i], storyNote) {
+			notes[i] = line
+		}
+	}
+	for i := range notes {
+		notes[i] = strings.TrimPrefix(notes[i], storyNote)
+	}
 }
 
 func (s *Server) listNote(ctx context.Context, d *dataset.Dataset, place home.Placement) string {
@@ -43,7 +67,7 @@ func (s *Server) listNote(ctx context.Context, d *dataset.Dataset, place home.Pl
 		return "Waits for a person to confirm what its columns mean."
 	}
 	if line, ok := s.storyLine(ctx, d.ID, d.Version); ok {
-		return line
+		return storyNote + line
 	}
 	if place.Main != "" && place.Main != d.ID {
 		return "Read with the rest of " + place.Name + "."

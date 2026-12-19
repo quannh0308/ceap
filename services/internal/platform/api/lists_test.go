@@ -7,6 +7,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
@@ -175,8 +176,18 @@ func TestAListNoteSaysWhatCEAPFoundOrTheNextStep(t *testing.T) {
 		{dataset.Dataset{ID: "new", Version: 1, Status: dataset.StatusReady, RowCount: 9, Schema: ready}, home.Placement{}, "CEAP builds its summary within the hour."},
 	}
 	for _, c := range cases {
-		if got := s.listNote(context.Background(), &c.d, c.place); got != c.want {
+		if got := strings.TrimPrefix(s.listNote(context.Background(), &c.d, c.place), storyNote); got != c.want {
 			t.Errorf("%s: %q, want %q", c.d.ID, got, c.want)
 		}
+	}
+}
+
+func TestAFamilyMainRowSharesTheStoryOfItsStoryMember(t *testing.T) {
+	sets := []dataset.Dataset{{ID: "fin_account"}, {ID: "fin_trans"}, {ID: "other"}}
+	places := map[string]home.Placement{"fin_account": {Main: "fin_account", Name: "Fin"}, "fin_trans": {Main: "fin_account", Name: "Fin"}}
+	notes := []string{"CEAP builds its summary within the hour.", storyNote + "Transactions grew 11.4 times.", "CEAP builds its summary within the hour."}
+	shareFamilyStory(sets, places, notes)
+	if notes[0] != "Transactions grew 11.4 times." || notes[1] != "Transactions grew 11.4 times." || notes[2] != "CEAP builds its summary within the hour." {
+		t.Fatalf("notes %q", notes)
 	}
 }

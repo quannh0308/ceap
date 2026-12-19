@@ -4424,3 +4424,5 @@ a.cd-link:hover .cd-title {
 @media (min-width: 840px) {
   .summary .summary-cards { grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
 }
+
+.data-family td .chip { white-space: nowrap; }
