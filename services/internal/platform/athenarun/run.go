@@ -6,17 +6,47 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"sync/atomic"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/athena/types"
+
+	"github.com/quannh0308/ceap/services/internal/platform/prices"
 )
 
 var (
 	ErrFailed  = errors.New("query failed")
 	ErrPending = errors.New("query still running")
 )
+
+// ScanRecorder adds a finished query's billed bytes to the cost ledger; the family comes from the context.
+type ScanRecorder interface {
+	RecordScan(ctx context.Context, billed int64)
+}
+
+type recorderBox struct{ r ScanRecorder }
+
+var scans atomic.Pointer[recorderBox]
+
+// SetScanRecorder names the cost ledger every query of this process reports to; each command sets it once at start.
+func SetScanRecorder(r ScanRecorder) {
+	scans.Store(&recorderBox{r: r})
+}
+
+// recordScan reports a query that Athena bills: a succeeded or cancelled one, at least the 10 MB Athena bills.
+func recordScan(ctx context.Context, state types.QueryExecutionState, stats *types.QueryExecutionStatistics) {
+	box := scans.Load()
+	if box == nil || box.r == nil || (state != types.QueryExecutionStateSucceeded && state != types.QueryExecutionStateCancelled) {
+		return
+	}
+	var scanned int64
+	if stats != nil {
+		scanned = aws.ToInt64(stats.DataScannedInBytes)
+	}
+	box.r.RecordScan(ctx, max(scanned, prices.AthenaMinScanBytes))
+}
 
 type API interface {
 	StartQueryExecution(ctx context.Context, in *athena.StartQueryExecutionInput, opts ...func(*athena.Options)) (*athena.StartQueryExecutionOutput, error)
@@ -76,6 +106,7 @@ func (r Runner) wait(ctx context.Context, id string) (int64, error) {
 			return 0, fmt.Errorf("query %s: %w: %w", id, ErrFailed, err)
 		}
 		q := out.QueryExecution
+		recordScan(ctx, q.Status.State, q.Statistics)
 		switch q.Status.State {
 		case types.QueryExecutionStateSucceeded:
 			if q.Statistics == nil {
@@ -140,6 +171,7 @@ func (r Runner) Read(ctx context.Context, id string) (res Result, done bool, err
 		return Result{}, false, fmt.Errorf("query %s: %w: %w", id, ErrFailed, err)
 	}
 	q := out.QueryExecution
+	recordScan(ctx, q.Status.State, q.Statistics)
 	switch q.Status.State {
 	case types.QueryExecutionStateSucceeded:
 	case types.QueryExecutionStateFailed, types.QueryExecutionStateCancelled:

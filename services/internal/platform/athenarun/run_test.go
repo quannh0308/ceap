@@ -122,3 +122,28 @@ func TestStartReturnsAtOnceAndReadFinishesTheQueryLater(t *testing.T) {
 		t.Fatalf("a failed query: %v %v", done, err)
 	}
 }
+
+type scanLog struct{ billed []int64 }
+
+func (s *scanLog) RecordScan(_ context.Context, billed int64) { s.billed = append(s.billed, billed) }
+
+func TestEveryBilledQueryReachesTheLedgerAtLeastTenMB(t *testing.T) {
+	log := &scanLog{}
+	SetScanRecorder(log)
+	defer SetScanRecorder(nil)
+	r := Runner{Sleep: noSleep, Poll: time.Second, Polls: 5}
+	for _, end := range []types.QueryExecutionState{types.QueryExecutionStateSucceeded, types.QueryExecutionStateCancelled, types.QueryExecutionStateFailed} {
+		r.Client = &fake{states: []types.QueryExecutionState{types.QueryExecutionStateRunning, end}}
+		_, _ = r.Run(context.Background(), Query{SQL: "SELECT 1"})
+	}
+	r.Client = &fake{states: []types.QueryExecutionState{types.QueryExecutionStateRunning, types.QueryExecutionStateSucceeded}}
+	if _, done, _ := r.Read(context.Background(), "q1"); done {
+		t.Fatal("a running query is not done")
+	}
+	if _, done, err := r.Read(context.Background(), "q1"); !done || err != nil {
+		t.Fatalf("read %v %v", done, err)
+	}
+	if len(log.billed) != 3 || log.billed[0] != 10<<20 || log.billed[1] != 10<<20 || log.billed[2] != 10<<20 {
+		t.Fatalf("billed %v", log.billed)
+	}
+}
