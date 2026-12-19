@@ -33,6 +33,9 @@ const (
 	BadgeGate   = "GATE"
 
 	deciderRule = "rule"
+
+	modelChampion = "champion"
+	modelTraining = "training"
 )
 
 // Understanding is what CEAP has stored about a family: the one reader of what CEAP understood.
@@ -276,13 +279,18 @@ func modelCard(u *Understanding, m *brain.Model) DiagramCard {
 		}
 	}
 	c := DiagramCard{ID: "m:" + m.Name, Icon: IconGear, Title: ModelTitle(outcome, m.AUC), Line: "Scores each " + u.Family.Noun(u.Family.ID), Link: "brain",
-		Badge: BadgeGate, EngineerIcon: "glue", EngineerNames: []string{m.Name},
+		EngineerIcon: "glue", EngineerNames: []string{m.Name},
 		Run: &DiagramRun{Auto: true, Trigger: CronWords(BrainCron) + ", and after each load", Last: m.TrainedAt, Next: u.nextRelearn()}}
-	if m.Decider == deciderRule {
-		c.Line = "rule decides"
-	}
-	if !u.Accepted[m.Name] {
-		c.Dashed, c.Line = true, Fit(c.Line+", proposed", MaxLine)
+	switch m.State {
+	case modelChampion:
+		c.Badge = BadgeGate
+		if m.Decider == deciderRule {
+			c.Line = "In use; the rule decides"
+		}
+	case modelTraining:
+		c.Dashed, c.Line = true, "Learning now"
+	default:
+		c.Dashed, c.Line = true, "Did not meet the bar; not used"
 	}
 	return c
 }

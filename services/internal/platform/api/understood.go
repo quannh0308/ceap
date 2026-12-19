@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
-	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/models/pipeline"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
@@ -62,45 +61,8 @@ func (s *Server) readUnderstanding(ctx context.Context, id string) (pipeline.Und
 	if u.Sources, err = s.readSources(ctx, x.Family.ID); err != nil {
 		return u, err
 	}
-	st, _, err := brain.ReadState(ctx, s.deps.Home.Blobs, x.Family.ID)
-	if err != nil {
-		return u, err
-	}
-	u.Models = st.Models
-	err = s.readOutcomeModels(ctx, &u)
+	u.Models, err = s.learnedModels(ctx, x.Family)
 	return u, err
-}
-
-// readOutcomeModels adds each learned outcome model, with the AUC its judge kept, that the brain state does not list.
-func (s *Server) readOutcomeModels(ctx context.Context, u *pipeline.Understanding) error {
-	names, err := brain.ListOutcomes(ctx, s.deps.Home.Blobs, u.Family.ID)
-	if err != nil {
-		return err
-	}
-	for _, name := range names {
-		if slices.ContainsFunc(u.Models, func(m brain.Model) bool { return m.Name == name }) {
-			continue
-		}
-		o, ok, err := brain.ReadOutcome(ctx, s.deps.Home.Blobs, u.Family.ID, name)
-		if err != nil {
-			return err
-		}
-		if ok && o.Latest != nil && o.Latest.Judge != nil {
-			u.Models = append(u.Models, outcomeModel(name, o.Latest.Judge))
-		}
-	}
-	return nil
-}
-
-func outcomeModel(name string, judge map[string]any) brain.Model {
-	m := brain.Model{Name: name}
-	if auc, ok := judge["auc"].(float64); ok {
-		m.AUC = &auc
-		if rule, ok := judge["ruleAuc"].(float64); ok && rule >= auc {
-			m.Decider = "rule"
-		}
-	}
-	return m
 }
 
 // readReachOfMembers hides each member of the family that the caller cannot read.

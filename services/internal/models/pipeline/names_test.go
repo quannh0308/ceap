@@ -238,3 +238,16 @@ func checkRunWords(t *testing.T, pic Picture) {
 		}
 	}
 }
+
+func TestOnlyAChampionCarriesTheGateBadge(t *testing.T) {
+	u := &Understanding{Family: sixFamilies()[0].family, Hidden: map[string]bool{}}
+	for state, want := range map[string]string{"champion": BadgeGate, "rejected": "", "training": ""} {
+		c := modelCard(u, &brain.Model{Name: "fraud", State: state})
+		if c.Badge != want || (want == "" && !c.Dashed) {
+			t.Errorf("%s: badge %q dashed %v line %q", state, c.Badge, c.Dashed, c.Line)
+		}
+	}
+	if c := modelCard(u, &brain.Model{Name: "fraud", State: "rejected"}); c.Line != "Did not meet the bar; not used" {
+		t.Errorf("rejected line %q", c.Line)
+	}
+}

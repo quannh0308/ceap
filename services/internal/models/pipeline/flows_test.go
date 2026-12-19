@@ -409,3 +409,26 @@ func TestCronWordsAndNextRuns(t *testing.T) {
 		t.Fatal("words")
 	}
 }
+
+func TestAReadyVersionShowsOnlyTheStepsThatRan(t *testing.T) {
+	in := newDataInput()
+	f := findFlow(t, ReadFlows(context.Background(), newFake(), in), FlowNewData)
+	if s := stepNamed(&f, "Build the summary"); s.State != StepNotStarted || !strings.Contains(s.Text, "hourly check") {
+		t.Fatalf("a cube that never ran reads done: %+v", s)
+	}
+	if s := stepNamed(&f, "Find questions to ask"); s.State != StepNotStarted {
+		t.Fatalf("no mined facts reads done: %+v", s)
+	}
+	in.Cube, in.Mined, in.Learned = "built", true, true
+	in.Scored = ScoreRun{At: flowNow.Add(-time.Hour), Rows: 525461703, Version: 2}
+	f = findFlow(t, ReadFlows(context.Background(), newFake(), in), FlowNewData)
+	score := stepNamed(&f, "Score each version")
+	if stepNamed(&f, "Build the summary").State != StepDoneState || score.State != StepDoneState || !strings.HasPrefix(score.Text, "Scored 525,461,703 rows of version 2 on ") {
+		t.Fatalf("steps %+v", f.Steps)
+	}
+	in.Cube, in.CubeReason = "failed", "Glue ran out of memory"
+	f = findFlow(t, ReadFlows(context.Background(), newFake(), in), FlowNewData)
+	if s := stepNamed(&f, "Build the summary"); s.State != StepFailedState {
+		t.Fatalf("failed cube %+v", s)
+	}
+}

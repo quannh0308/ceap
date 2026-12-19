@@ -77,9 +77,11 @@ func versionResult(s dataset.Status) string {
 func (r *flowReader) markLoad(f *Flow, d dataset.Dataset, lt home.LoadTime) {
 	if d.Status == dataset.StatusReady {
 		markAll(f, StepDoneState)
-		if s := stepNamed(f, "Score each version"); s != nil && !r.in.Learned {
-			s.State, s.Text = StepSkippedInDry, "No model scores this data yet."
+		r.markCube(stepNamed(f, "Build the summary"))
+		if s := stepNamed(f, "Find questions to ask"); s != nil && !r.in.Mined {
+			s.State, s.Text = StepNotStarted, "No facts mined from this version yet."
 		}
+		r.markScore(stepNamed(f, "Score each version"))
 		return
 	}
 	reached := 0
@@ -106,6 +108,40 @@ func (r *flowReader) markLoad(f *Flow, d dataset.Dataset, lt home.LoadTime) {
 	}
 	if d.Status == dataset.StatusFailed && !slices.ContainsFunc(f.Steps, func(s FlowStep) bool { return s.State == StepFailedState }) {
 		failStep(&f.Steps[reached], d.Reason)
+	}
+}
+
+// markCube sets the summary step from the cube's own state, never from the dataset's status.
+func (r *flowReader) markCube(s *FlowStep) {
+	if s == nil {
+		return
+	}
+	switch r.in.Cube {
+	case "built":
+	case "building":
+		s.State = StepRunningState
+	case "failed":
+		failStep(s, r.in.CubeReason)
+	case "skipped":
+		s.State, s.Text = StepSkippedInDry, cmp.Or(r.in.CubeReason, "This data fits no summary shape.")
+	default:
+		s.State, s.Text = StepNotStarted, "Did not run on this version; the hourly check builds it."
+	}
+}
+
+// markScore sets the scoring step from the newest outcome score run of the family.
+func (r *flowReader) markScore(s *FlowStep) {
+	if s == nil {
+		return
+	}
+	sc := r.in.Scored
+	switch {
+	case !sc.At.IsZero():
+		s.State, s.Text = StepDoneState, fmt.Sprintf("Scored %s rows of version %d on %s UTC.", home.FormatCount(sc.Rows), sc.Version, sc.At.UTC().Format("2 Jan 15:04"))
+	case r.in.Learned:
+		s.State, s.Text = StepSkippedInDry, "No score run yet; the next version is scored by its champion."
+	default:
+		s.State, s.Text = StepSkippedInDry, "No model scores this data yet."
 	}
 }
 

@@ -112,6 +112,20 @@ type FlowInput struct {
 	Accepted map[string]bool
 	Engineer bool
 	Now      time.Time
+	// Cube is the summary cube's state on the newest version of the story member: built, building, failed, skipped,
+	// or "" when it never ran; CubeReason says why it did not build.
+	Cube, CubeReason string
+	// Mined is whether CEAP mined facts and questions from the family.
+	Mined bool
+	// Scored is the newest champion score run: when, how many rows and which version.
+	Scored ScoreRun
+}
+
+// ScoreRun is one champion score of a version.
+type ScoreRun struct {
+	At      time.Time
+	Rows    int64
+	Version int
 }
 
 // Flow is one trigger and the steps it starts, with its live state, times and cost.

@@ -84,6 +84,11 @@ func (s *Server) readPipelineInput(ctx context.Context, id string) (pipeline.Inp
 	if in.Brain, in.Learned, err = s.readBrainState(ctx, x.Family.ID); err != nil {
 		return pipeline.Input{}, err
 	}
+	models, err := s.learnedModels(ctx, x.Family)
+	if err != nil {
+		return pipeline.Input{}, err
+	}
+	in.Brain, in.Learned = mergeModels(in.Brain, in.Learned, models)
 	st, err := s.readBriefStore(ctx, x.Family.ID)
 	if err != nil {
 		return pipeline.Input{}, err

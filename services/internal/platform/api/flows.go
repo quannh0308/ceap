@@ -17,6 +17,8 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
 const (
@@ -178,7 +180,55 @@ func (s *Server) readFlowInput(ctx context.Context, id string, engineer bool) (p
 	in := pipeline.FlowInput{Stage: s.cfg.Stage, Family: pin.Facts.Family, Actions: pin.Actions, StatusOn: pin.Facts.StatusOn, Versions: versions, Programs: programs,
 		Brain: pin.Brain, Learned: pin.Learned, Accepted: pin.Facts.Accepted, Engineer: engineer, Now: s.deps.Now()}
 	in.Health = pipeline.HealthCards(ctx, &pin)
+	in.Mined = len(pin.Facts.Questions) > 0
+	in.Cube, in.CubeReason = s.cubeState(ctx, pin.Facts.Family)
+	in.Scored = s.latestScore(ctx, pin.Facts.Family)
 	return in, nil
+}
+
+// latestScore is the newest champion score run of the family's models, as What CEAP learned shows it.
+func (s *Server) latestScore(ctx context.Context, f home.Family) pipeline.ScoreRun {
+	var out pipeline.ScoreRun
+	b, err := s.readBrain(ctx, f, nil, time.Time{})
+	if err != nil {
+		return out
+	}
+	for i := range b.Models {
+		c := b.Models[i].Card
+		if c == nil || c.Scores == nil || c.Scores.ScoredAt == nil {
+			continue
+		}
+		if sc := c.Scores; sc.ScoredAt.After(out.At) {
+			out = pipeline.ScoreRun{At: *sc.ScoredAt, Rows: derefInt64(sc.Scored), Version: derefInt(sc.DataVersion)}
+		}
+	}
+	return out
+}
+
+func derefInt64(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}
+
+// cubeState is the cube state of the family's story member on its newest version, or "" when it never ran.
+func (s *Server) cubeState(ctx context.Context, f home.Family) (status, reason string) {
+	if s.deps.Home.Blobs == nil {
+		return "", ""
+	}
+	p, ok, err := s.storyMember(ctx, f)
+	if err != nil || !ok {
+		return "skipped", noShape
+	}
+	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+	if err != nil || !found {
+		return "", ""
+	}
+	if st.Status == cube.StatusBuilding && !st.Running(s.deps.Now()) {
+		return "failed", "the build stopped before it ended"
+	}
+	return st.Status, st.Reason
 }
 
 func (s *Server) readFlowVersions(ctx context.Context, id string) ([]dataset.Dataset, error) {
