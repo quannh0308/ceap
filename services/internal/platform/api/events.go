@@ -29,6 +29,7 @@ type ScheduledRunner interface {
 	GlueEnded(ctx context.Context, e GlueEndedEvent) error
 	RemineNow(ctx context.Context, e RemineEvent) error
 	RefreshUnderstanding(ctx context.Context, family string) error
+	UnderstandAll(ctx context.Context) error
 }
 
 // ScoreEvent is what the daily score schedule sends: the score job and the ranked programs, one run each.
@@ -113,6 +114,7 @@ type scheduledEvent struct {
 	remedyCheckEvent
 	remineFamiliesEvent
 	refreshEvent
+	understandAllEvent
 	orgEvents
 }
 
@@ -149,6 +151,8 @@ func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunn
 		return true, runs.AskFamily(ctx, e.AskFamily)
 	case e.RemineFamilies != nil:
 		return true, runs.RemineNow(ctx, *e.RemineFamilies)
+	case e.UnderstandAll != "":
+		return true, runs.UnderstandAll(ctx)
 	case e.UnderstandingRefresh != "":
 		return true, runs.RefreshUnderstanding(ctx, e.UnderstandingRefresh)
 	}

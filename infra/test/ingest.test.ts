@@ -223,6 +223,11 @@ test('the brain job trains with xgboost, writes only brain state, and the api st
     ScheduleExpression: 'cron(0 3 ? * MON *)',
     Targets: [Match.objectLike({ Input: '{"learnBrains":"weekly"}' })],
   });
+  control.hasResourceProperties('AWS::Events::Rule', {
+    Name: 'ceap-test-understand-hourly',
+    ScheduleExpression: 'rate(1 hour)',
+    Targets: [Match.objectLike({ Input: '{"understandAll":"hourly"}' })],
+  });
   const briefs = ['GET /datasets/{id}/brief', 'PUT /datasets/{id}/brief', 'GET /datasets/{id}/claims', 'GET /datasets/{id}/proposals', 'POST /datasets/{id}/proposals/{goal}/decision'];
   for (const route of ['GET /datasets/{id}/brain', 'POST /datasets/{id}/brain/learn', ...briefs]) {
     control.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: route });

@@ -14,12 +14,17 @@ import (
 type fakeScheduledRuns struct {
 	started, files, mined, refreshed, briefs, asked []string
 	understood                                      []string
-	learned, swept                                  int
+	learned, swept, sweeps                          int
 	gates                                           []MonitorGateEvent
 	checks                                          []RemedyCheckEvent
 	scores                                          []ScoreEvent
 	ended                                           []GlueEndedEvent
 	remines                                         []RemineEvent
+}
+
+func (f *fakeScheduledRuns) UnderstandAll(context.Context) error {
+	f.sweeps++
+	return nil
 }
 
 func (f *fakeScheduledRuns) OrgDaily(context.Context) error {
@@ -191,5 +196,12 @@ func TestRouteEventsReadsABrief(t *testing.T) {
 	route := RouteEvents(nil, runs)
 	if _, err := route(context.Background(), json.RawMessage(`{"readBrief":"olist"}`)); err != nil || len(runs.briefs) != 1 || runs.briefs[0] != "olist" {
 		t.Fatalf("briefs %v err %v", runs.briefs, err)
+	}
+}
+
+func TestRouteEventsStartsTheHourlyUnderstanding(t *testing.T) {
+	runs := &fakeScheduledRuns{}
+	if _, err := RouteEvents(nil, runs)(context.Background(), json.RawMessage(`{"understandAll":"hourly"}`)); err != nil || runs.sweeps != 1 {
+		t.Fatalf("%v %d", err, runs.sweeps)
 	}
 }

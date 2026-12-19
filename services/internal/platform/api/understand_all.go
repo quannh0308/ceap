@@ -1,0 +1,133 @@
+package api
+
+import (
+	"context"
+	"errors"
+	"log/slog"
+	"slices"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/platform/access"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+)
+
+// Understanding steps the hourly sweep can start for a family.
+const (
+	StepCube      = "cube"
+	StepQuestions = "questions"
+)
+
+type understandAllEvent struct {
+	UnderstandAll string `json:"understandAll"`
+}
+
+// UnderstoodStart is one family the sweep moved on: the step it started.
+type UnderstoodStart struct {
+	Family, Step string
+}
+
+// UnderstandAll is the hourly sweep: every ready family whose story member never got its cube gets one, and every
+// family with a built cube and no current questions gets them asked in the background. A version loaded before the
+// ingest ran these steps catches up here, and a failed or running step is left alone.
+func (s *Server) UnderstandAll(ctx context.Context) error {
+	started, err := s.understandMissing(ctx)
+	for _, x := range started {
+		slog.InfoContext(ctx, "understanding started", "family", x.Family, "step", x.Step)
+	}
+	return err
+}
+
+func (s *Server) understandMissing(ctx context.Context) ([]UnderstoodStart, error) {
+	if s.deps.Catalog == nil || s.deps.Home.Blobs == nil {
+		return nil, nil
+	}
+	mains, err := s.readyFamilies(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var out []UnderstoodStart
+	var errs []error
+	for _, id := range mains {
+		step, err := s.understandFamily(ctx, id)
+		if err != nil {
+			errs = append(errs, err)
+			slog.WarnContext(ctx, "understanding did not start", "family", id, "error", err)
+			continue
+		}
+		if step != "" {
+			out = append(out, UnderstoodStart{Family: id, Step: step})
+		}
+	}
+	return out, errors.Join(errs...)
+}
+
+// readyFamilies are the main tables of the families with a ready, confirmed version.
+func (s *Server) readyFamilies(ctx context.Context) ([]string, error) {
+	reach := access.ReachOf(ctx)
+	datasets, err := s.deps.Catalog.ListDatasets(ctx, reach)
+	if err != nil {
+		return nil, err
+	}
+	places, err := s.placeTables(ctx, reach, datasets)
+	if err != nil {
+		return nil, err
+	}
+	var mains []string
+	for i := range datasets {
+		if d := &datasets[i]; d.Status == dataset.StatusReady && d.Schema.Status == dataset.SchemaConfirmed {
+			mains = append(mains, mainOf(places, d.ID))
+		}
+	}
+	slices.Sort(mains)
+	return slices.Compact(mains), nil
+}
+
+// understandFamily starts the first missing step of one family, or none.
+func (s *Server) understandFamily(ctx context.Context, id string) (string, error) {
+	f, _, err := s.loadFamily(ctx, id)
+	if errors.Is(err, dataset.ErrNotFound) || errors.Is(err, business.ErrNoReadyVersion) {
+		return "", nil
+	}
+	if err != nil {
+		return "", err
+	}
+	p, ok, err := s.storyMember(ctx, f)
+	if err != nil || !ok {
+		return "", err
+	}
+	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+	if err != nil {
+		return "", err
+	}
+	if !found {
+		if !s.hasCubeJob() {
+			return "", nil
+		}
+		_, _, err := s.startCube(ctx, p)
+		return StepCube, err
+	}
+	if st.Status != cube.StatusBuilt || s.deps.AskLater == nil {
+		return "", nil
+	}
+	current, err := s.hasCurrentQuestions(ctx, f.ID, p)
+	if err != nil || current {
+		return "", err
+	}
+	return StepQuestions, s.deps.AskLater.AskFamilyLater(ctx, f.ID)
+}
+
+// hasCurrentQuestions is whether the family's questions for its role were asked by this engine on this cube.
+func (s *Server) hasCurrentQuestions(ctx context.Context, id string, p cube.Plan) (bool, error) {
+	picked, err := s.readRole(ctx, id)
+	if err != nil {
+		return false, err
+	}
+	role, _ := cube.PickRole(p.Shape, picked)
+	var qs *cube.Questions
+	pk, sk := askedKey(p, role.ID)
+	if err := readBlobInto(ctx, s, pk, sk, &qs); err != nil {
+		return false, err
+	}
+	return qs != nil && qs.Format == cube.EngineFormat, nil
+}

@@ -21,7 +21,7 @@ import { buildApiStatements, buildImportApiStatements, buildQueryStatements, bui
 import { NAMESPACE } from './data-stack';
 import { anomalyJobName } from './anomaly-job';
 import { pickRemovalPolicy } from './foundation-stack';
-import { addBrainSchedule } from './brain-schedule';
+import { addBrainSchedule, addUnderstandSchedule } from './brain-schedule';
 import { addGlueEndTarget, addOrgDailySchedule } from './org-schedule';
 import { checksMachineArn } from './checks-workflow';
 import { copierName, copierRoleArn, importMachineArn } from './import-workflow';
@@ -422,6 +422,7 @@ export class ControlStack extends Stack {
     handler.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [apiFunctionArn(props.config)] }));
     addReceiptsRule(this, props.config, props.artifacts, handler);
     addBrainSchedule(this, props.config, handler);
+    addUnderstandSchedule(this, props.config, handler);
     addOrgDailySchedule(this, props.config, handler);
   }
 

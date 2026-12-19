@@ -104,7 +104,7 @@ func (s *Server) PostDatasetCube(ctx context.Context, req gen.PostDatasetCubeReq
 	if !ok {
 		return gen.PostDatasetCube409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: "no_shape", Message: noShape}}, nil
 	}
-	if s.deps.Home.Cubes == nil || s.deps.Home.CubeJob == "" || s.deps.Home.Blobs == nil {
+	if !s.hasCubeJob() {
 		return gen.PostDatasetCube409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: "no_cube_job", Message: "this stage has no cube job"}}, nil
 	}
 	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
@@ -114,14 +114,24 @@ func (s *Server) PostDatasetCube(ctx context.Context, req gen.PostDatasetCubeReq
 	if found && st.Running(s.deps.Now()) {
 		return gen.PostDatasetCube409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: "cube_building", Message: "the cube of this version is being built"}}, nil
 	}
-	workers, minutes := s.deps.Home.CubeSizing.Size(p.Rows)
-	if err := cube.MarkBuilding(ctx, s.deps.Home.Blobs, p.Dataset, p.Version, s.deps.Now()); err != nil {
-		return nil, err
-	}
-	if err := s.deps.Home.Cubes.StartCube(ctx, s.deps.Home.CubeJob, p, workers, minutes); err != nil {
+	workers, minutes, err := s.startCube(ctx, p)
+	if err != nil {
 		return nil, err
 	}
 	return gen.PostDatasetCube202JSONResponse{Dataset: p.Dataset, Version: p.Version, Status: cube.StatusBuilding, Workers: &workers, Minutes: &minutes}, nil
+}
+
+func (s *Server) hasCubeJob() bool {
+	return s.deps.Home.Cubes != nil && s.deps.Home.CubeJob != "" && s.deps.Home.Blobs != nil
+}
+
+// startCube marks the version's cube as building and starts its sized job.
+func (s *Server) startCube(ctx context.Context, p cube.Plan) (workers, minutes int, err error) {
+	workers, minutes = s.deps.Home.CubeSizing.Size(p.Rows)
+	if err := cube.MarkBuilding(ctx, s.deps.Home.Blobs, p.Dataset, p.Version, s.deps.Now()); err != nil {
+		return 0, 0, err
+	}
+	return workers, minutes, s.deps.Home.Cubes.StartCube(ctx, s.deps.Home.CubeJob, p, workers, minutes)
 }
 
 func storyKey(id string, version int) (pk, sk string) {
