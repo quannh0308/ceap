@@ -4244,7 +4244,7 @@ a.cd-link:hover .cd-title {
 
 @container (min-width: 790px) {
   .cd-cards { grid-template-columns: repeat(3, 226px); }
-  .cd-cards > .cd-card:not(:last-child)::after { content: '→'; left: auto; right: -38px; bottom: auto; top: 30px; }
+  .cd-cards > .cd-card:nth-child(n):not(:last-child)::after { content: '→'; left: auto; right: -38px; bottom: auto; top: 30px; }
   .cd-cards > .cd-card:nth-child(3n):not(:last-child)::after { content: '↙'; left: -38px; right: auto; bottom: -30px; top: auto; }
 }
 
