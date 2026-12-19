@@ -118,7 +118,7 @@ func AddQuantiles(c *Checked, groups []Group, rows [][]string) {
 }
 
 // Numbers are every number an answer may say, by name: each result value, each plan literal, and the difference and
-// change between the first and last group when the answer compares groups of one column.
+// change between the first and last group when the answer compares two groups that differ in one key.
 type Numbers map[string]float64
 
 // BuildNumbers names the numbers of a result.
@@ -205,10 +205,20 @@ func literalNumber(v any) (float64, bool) {
 	return 0, false
 }
 
+func differing(a, b []string) int {
+	n := 0
+	for i := range min(len(a), len(b)) {
+		if a[i] != b[i] {
+			n++
+		}
+	}
+	return n
+}
+
 // addChanges names the difference and the percent change from the first to the last group, for an answer that
 // groups by one column and shows two groups.
 func addChanges(c *Checked, r *Result, n Numbers) {
-	if len(c.Plan.Groups) != 1 || len(r.Groups) != 2 {
+	if len(r.Groups) != 2 || differing(r.Groups[0].Keys, r.Groups[1].Keys) != 1 {
 		return
 	}
 	first, last := r.Groups[0], r.Groups[1]

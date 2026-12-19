@@ -3680,11 +3680,11 @@ type Flows struct {
 type FreeAskAnswer struct {
 	AskId        string              `json:"askId"`
 	AskedAt      *string             `json:"askedAt,omitempty"`
-	CostUsd      float32             `json:"costUsd"`
+	CostUsd      float64             `json:"costUsd"`
 	DataDate     *string             `json:"dataDate,omitempty"`
 	HiddenGroups int                 `json:"hiddenGroups"`
 	Limits       *[]string           `json:"limits,omitempty"`
-	Numbers      *map[string]float32 `json:"numbers,omitempty"`
+	Numbers      *map[string]float64 `json:"numbers,omitempty"`
 	Offer        *string             `json:"offer,omitempty"`
 	Phrases      *map[string]string  `json:"phrases,omitempty"`
 
@@ -3692,7 +3692,7 @@ type FreeAskAnswer struct {
 	Plan     *FreeAskPlan `json:"plan,omitempty"`
 	Previous *struct {
 		AskedAt string             `json:"askedAt"`
-		Numbers map[string]float32 `json:"numbers"`
+		Numbers map[string]float64 `json:"numbers"`
 		Version int                `json:"version"`
 	} `json:"previous,omitempty"`
 	QuestionId *string   `json:"questionId,omitempty"`
@@ -3746,8 +3746,8 @@ type FreeAskRequest struct {
 // FreeAskRow defines model for FreeAskRow.
 type FreeAskRow struct {
 	Keys   []string           `json:"keys"`
-	Rows   float32            `json:"rows"`
-	Values map[string]float32 `json:"values"`
+	Rows   float64            `json:"rows"`
+	Values map[string]float64 `json:"values"`
 }
 
 // GapRow defines model for GapRow.

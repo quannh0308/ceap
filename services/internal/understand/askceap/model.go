@@ -192,7 +192,8 @@ type StoredQuestion struct {
 const phraseSystem = `You write one or two short sentences that answer a question from numbers code computed.
 You get the question CEAP answered and a list of placeholders with what each one says.
 Write the sentences with the placeholders in braces, for example "Manhattan had {diff_rides} in {year_2016}."
-Rules: never write a digit; name every number only by its placeholder; never say "cause", "because" or "leads to";
+Rules: never write a digit; name every number only by its placeholder; a placeholder already holds its noun or unit,
+so never repeat the noun or unit right after it (write "{rides_2016}", not "{rides_2016} rides"); never say "cause", "because" or "leads to";
 say "goes with" for a link between two things. Reply with the sentences only.`
 
 // PhrasePrompt is the user text of the phrase call: the read-as line and each placeholder with its phrase.

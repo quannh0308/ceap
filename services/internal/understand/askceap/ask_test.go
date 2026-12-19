@@ -20,7 +20,7 @@ func TestAFreeAskRunsACheckedPlanAndCodeWritesEveryNumber(t *testing.T) {
 	if ans.Text != "Manhattan had 8,412,300 fewer rides (-6.1%) in 2016 than in 2015." {
 		t.Fatalf("text %q", ans.Text)
 	}
-	if ans.ReadAs != "the count of rows of rides, where year is 2015 or 2016 and pickup borough is Manhattan, by year" {
+	if ans.ReadAs != "the count of rows in rides data, where year is 2015 or 2016 and pickup borough is Manhattan, by year" {
 		t.Fatalf("read as %q", ans.ReadAs)
 	}
 	if ans.Numbers["diff_rides"] != -8412300 || ans.Numbers["total_rides"] != 267387700 || ans.Numbers["year_2015"] != 2015 {

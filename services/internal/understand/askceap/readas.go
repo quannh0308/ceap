@@ -9,7 +9,7 @@ import (
 func ReadAs(c *Checked) string {
 	parts := []string{c.measureWords()}
 	if c.Table.Noun != "" {
-		parts[0] += " of " + c.Table.Noun
+		parts[0] += " in " + c.Table.Noun + " data"
 	}
 	if len(c.Plan.Filters) > 0 {
 		var fs []string

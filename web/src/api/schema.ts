@@ -5831,6 +5831,7 @@ export interface components {
             values: {
                 [key: string]: number;
             };
+            /** Format: double */
             rows: number;
         };
         FreeAskAnswer: {
@@ -5851,6 +5852,7 @@ export interface components {
             sql?: string;
             version?: number;
             dataDate?: string;
+            /** Format: double */
             costUsd: number;
             hiddenGroups: number;
             reusedFrom?: {

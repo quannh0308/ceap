@@ -8628,8 +8628,8 @@ components:
       required: [keys, values, rows]
       properties:
         keys: { type: array, items: { type: string } }
-        values: { type: object, additionalProperties: { type: number } }
-        rows: { type: number }
+        values: { type: object, additionalProperties: { type: number, format: double } }
+        rows: { type: number, format: double }
     FreeAskAnswer:
       type: object
       required: [state, askId, costUsd, hiddenGroups]
@@ -8638,13 +8638,13 @@ components:
         askId: { type: string }
         readAs: { type: string, description: "The question CEAP answered, rendered by code from the plan: CEAP read this as ..." }
         text: { type: string, description: The answer; every number phrase in it was written by code }
-        numbers: { type: object, additionalProperties: { type: number } }
+        numbers: { type: object, additionalProperties: { type: number, format: double } }
         phrases: { type: object, additionalProperties: { type: string } }
         strength: { type: string }
         sql: { type: string }
         version: { type: integer }
         dataDate: { type: string }
-        costUsd: { type: number }
+        costUsd: { type: number, format: double }
         hiddenGroups: { type: integer }
         reusedFrom:
           type: object
@@ -8657,7 +8657,7 @@ components:
           required: [version, numbers, askedAt]
           properties:
             version: { type: integer }
-            numbers: { type: object, additionalProperties: { type: number } }
+            numbers: { type: object, additionalProperties: { type: number, format: double } }
             askedAt: { type: string }
         limits: { type: array, items: { type: string } }
         readings: { type: array, items: { $ref: "#/components/schemas/FreeAskReading" } }
