@@ -13,7 +13,7 @@ func TestTheDateRangeTrimsTheEdgesAndCountsTheRowsOutside(t *testing.T) {
 		t.Fatalf("%s %s %d", from, to, outside)
 	}
 	x := copyFacts(t, "olist")
-	if got := describeOf(x.Family); got != "An online store: 443,707 rows in 5 tables, Oct 2016 to Aug 2018. Most are order lines (112,650 in olist_order_items). About 430 rows are dated outside this range and left out of it." {
+	if got := describeOf(x.Family); got != "An online store: 443,707 rows in 5 tables, Oct 2016 to Aug 2018. Most are order lines (112,650). About 430 rows dated outside this range are left out." {
 		t.Fatal(got)
 	}
 }

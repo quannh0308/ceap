@@ -216,13 +216,13 @@
   "campaign-reviews"
  ],
  "Home": {
-  "Sentence": "An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items).",
+  "Sentence": "An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650).",
   "Headline": [
    {
     "Label": "rows in 5 tables",
     "Value": 443707,
     "Unit": "count",
-    "Note": "most are order lines (112,650 in olist_order_items); Sep 2016 to Oct 2018",
+    "Note": "most are order lines (112,650); Sep 2016 to Oct 2018",
     "Dataset": ""
    },
    {

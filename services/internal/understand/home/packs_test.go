@@ -108,7 +108,7 @@ func TestBankLineOneIsWrittenFromThePack(t *testing.T) {
 		t.Fatal(got)
 	}
 	g.Packs = nil
-	if got := describeOf(BuildFamily(g, nil)); got != "A dataset: 5,000 rows." {
+	if got := describeOf(BuildFamily(g, nil)); got != "5,000 rows." {
 		t.Fatal(got)
 	}
 }

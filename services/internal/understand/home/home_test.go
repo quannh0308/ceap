@@ -161,7 +161,7 @@ func TestSuggestActionsWithoutRollupUsesTheTargetingFact(t *testing.T) {
 
 func TestBuildHomeShowsOneScreen(t *testing.T) {
 	h := BuildHome(olistFacts())
-	if h.Sentence != "An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items)." {
+	if h.Sentence != "An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650)." {
 		t.Fatalf("sentence %q", h.Sentence)
 	}
 	if len(h.Headline) != 4 || h.Headline[0].Value != 443707 || h.Headline[1].Note != "162 with no review" || h.Headline[2].Value != 96096 || h.Headline[3].Unit != "share" {
@@ -183,7 +183,7 @@ func TestBuildHomeShowsOneScreen(t *testing.T) {
 		t.Fatalf("completeness %f", h.Completeness)
 	}
 	one := BuildHome(Facts{Family: BuildFamily(paysimGroup(), nil)})
-	if one.Sentence != "A dataset: 1,000 rows." || len(one.Headline) != 2 || one.Completeness != 1 {
+	if one.Sentence != "1,000 rows." || len(one.Headline) != 2 || one.Completeness != 1 {
 		t.Fatalf("paysim %+v", one)
 	}
 }
@@ -230,5 +230,16 @@ func TestCompletenessStaysAShare(t *testing.T) {
 func TestProgramIDFitsTheProgramRule(t *testing.T) {
 	if id := ProgramID("campaign-questions", "a_very_long_dataset_name_here_x"); len(id) > 40 || strings.HasSuffix(id, "-") || strings.Contains(id, "_") {
 		t.Fatalf("id %s", id)
+	}
+}
+
+func TestADataSentenceSaysWhatTheDataIsWithNoTableID(t *testing.T) {
+	n := Numbers{Rows: 962681221, Tables: []TableNumbers{{Dataset: "nyc_yellow", Noun: "taxi ride", Rows: 962681221}}}
+	if got := describeKind("", n, ", Jan 2011 to Dec 2016"); got != "Taxi rides from Jan 2011 to Dec 2016." {
+		t.Errorf("one table %q", got)
+	}
+	n.Tables = append(n.Tables, TableNumbers{Dataset: "zones", Noun: "zone", Rows: 265})
+	if got := describeKind("", n, ""); strings.Contains(got, "A dataset") || strings.Contains(got, "nyc_yellow") {
+		t.Errorf("two tables %q", got)
 	}
 }

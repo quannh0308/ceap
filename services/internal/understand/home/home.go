@@ -73,17 +73,40 @@ func describeFamily(f Family, n Numbers) string {
 	if from, to, ok := n.Span(); ok {
 		span = fmt.Sprintf(", %s to %s", from, to)
 	}
-	out := fmt.Sprintf("%s: %s rows in %d tables%s. %s.", kind, formatCount(n.Rows), len(n.Tables), span, describeLargest(n))
-	if len(n.Tables) == 1 {
-		out = fmt.Sprintf("%s: %s%s.", kind, CountOf(n.Rows, n.Tables[0].Noun), span)
-	}
+	out := describeKind(kind, n, span)
 	if n.Trimmed > 0 && span != "" {
-		out += fmt.Sprintf(" About %s rows are dated outside this range and left out of it.", formatCount(n.Trimmed))
+		out += fmt.Sprintf(" About %s rows dated outside this range are left out.", formatCount(n.Trimmed))
 	}
 	return out
 }
 
-// familyKind is the first words of line 1: the shop's, an active domain pack's own word, else "A dataset".
+// describeKind says what the data is in one short line: the kind and its count, or with no kind its rows by name.
+func describeKind(kind string, n Numbers, span string) string {
+	single := len(n.Tables) == 1
+	switch {
+	case kind != "" && single:
+		return fmt.Sprintf("%s: %s%s.", kind, CountOf(n.Rows, n.Tables[0].Noun), span)
+	case kind != "":
+		return fmt.Sprintf("%s: %s rows in %d tables%s. %s.", kind, formatCount(n.Rows), len(n.Tables), span, describeLargest(n))
+	case single && n.Tables[0].Noun != "" && n.Tables[0].Noun != "row":
+		if span == "" {
+			return capitalise(Plural(n.Tables[0].Noun)) + "."
+		}
+		return capitalise(Plural(n.Tables[0].Noun)) + " from " + strings.TrimPrefix(span, ", ") + "."
+	case single:
+		return CountOf(n.Rows, "row") + span + "."
+	}
+	return fmt.Sprintf("%s rows in %d tables%s. %s.", formatCount(n.Rows), len(n.Tables), span, describeLargest(n))
+}
+
+func capitalise(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// familyKind is the first words of line 1: the shop's or an active domain pack's own word, else none.
 func familyKind(f Family) string {
 	if f.Shop.HasItems() {
 		return "An online store"
@@ -93,12 +116,12 @@ func familyKind(f Family) string {
 			return p.Family
 		}
 	}
-	return "A dataset"
+	return ""
 }
 
 func describeLargest(n Numbers) string {
 	t := n.Table(n.Largest)
-	return fmt.Sprintf("Most are %s (%s in %s)", Plural(t.Noun), formatCount(t.Rows), t.Dataset)
+	return fmt.Sprintf("Most are %s (%s)", Plural(t.Noun), formatCount(t.Rows))
 }
 
 // SpanDates is the first and last date of the family's event tables, as YYYY-MM-DD.

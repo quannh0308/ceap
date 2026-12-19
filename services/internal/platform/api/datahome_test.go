@@ -205,7 +205,7 @@ func TestGetDataHomeBuildsTheSummaryAndStartsTheRollup(t *testing.T) {
 	if code != http.StatusOK {
 		t.Fatalf("status %d body %v", code, body)
 	}
-	if body["sentence"] != "An online store: 4,390 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (1,100 in shop_items)." || len(h.jobs.jobs) != 1 || h.jobs.jobs[0] != "ceap-dev-rollup" {
+	if body["sentence"] != "An online store: 4,390 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (1,100)." || len(h.jobs.jobs) != 1 || h.jobs.jobs[0] != "ceap-dev-rollup" {
 		t.Fatalf("body %v jobs %v", body["sentence"], h.jobs.jobs)
 	}
 	family := body["family"].(map[string]any)
