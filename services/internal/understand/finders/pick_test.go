@@ -72,6 +72,18 @@ func TestTelcoChurnSkipsEveryTimeFinderAndSaysWhy(t *testing.T) {
 	if !slices.Contains(p.Run, Segments) || p.EntityKind != "customer" || !p.Personal || !p.Profiles {
 		t.Fatalf("telco customers should be grouped from a personal profile: %+v", p)
 	}
+	wantNotRun := []Skip{{Finder: Forecast, Reason: want[Forecast]}, {Finder: Changes, Reason: want[Changes]}}
+	if !slices.Equal(p.NotRun, wantNotRun) {
+		t.Fatalf("not run %+v", p.NotRun)
+	}
+}
+
+func TestAFinderWithBothHalvesSkippedGetsOneRecord(t *testing.T) {
+	p := Pick(Input{Table: business.Table{Rows: 10}, Plan: cube.Plan{Dataset: "x", Shape: cube.ShapeSnapshot}})
+	i := slices.IndexFunc(p.NotRun, func(s Skip) bool { return s.Finder == Anomalies })
+	if len(p.NotRun) != 4 || i < 0 || p.NotRun[i].Reason != "No unusual days: this data has no time column. No unusual entities: the data needs at least 30 zones, cards, customers or templates." {
+		t.Fatalf("not run %+v", p.NotRun)
+	}
 }
 
 func TestHdfsGetsTheBaselineOnlyAndNoChangeFinder(t *testing.T) {

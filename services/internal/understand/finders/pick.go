@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/understand/business"
@@ -75,6 +76,7 @@ type Picked struct {
 	Personal      bool     `json:"personal"`
 	Profiles      bool     `json:"profiles"`
 	Skips         []Skip   `json:"skips"`
+	NotRun        []Skip   `json:"notRun"`
 	entities      int64
 }
 
@@ -88,6 +90,7 @@ func Pick(in Input) Picked {
 		for _, f := range All {
 			p.skip(f, "No "+words(f)+": the columns fit no trip, customer, transaction or log shape.")
 		}
+		p.NotRun = notRun(p)
 		return p
 	}
 	hours, timed := history(in.Table, in.Plan)
@@ -98,7 +101,26 @@ func Pick(in Input) Picked {
 	p.pickAnomalies(timed, hours)
 	p.pickChanges(timed)
 	p.Profiles = slices.Contains(p.Run, Segments) || p.EntityAnomaly
+	p.NotRun = notRun(p)
 	return p
+}
+
+// notRun is one skip record per finder that does not run, its reasons joined; the machine stores each as a run record.
+func notRun(p Picked) []Skip {
+	out := []Skip{}
+	for _, f := range All {
+		if slices.Contains(p.Run, f) {
+			continue
+		}
+		var why []string
+		for _, s := range p.Skips {
+			if s.Finder == f {
+				why = append(why, s.Reason)
+			}
+		}
+		out = append(out, Skip{Finder: f, Reason: strings.Join(why, " ")})
+	}
+	return out
 }
 
 func (p *Picked) skip(finder, reason string) {
