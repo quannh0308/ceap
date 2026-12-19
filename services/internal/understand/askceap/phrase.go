@@ -48,6 +48,11 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 
 // measureOf finds the measure a number belongs to: the measure named first in the number's name.
 func (c *Checked) measureOf(name string) (Measure, bool) {
+	for _, m := range c.Plan.Measures {
+		if name == m.Name {
+			return m, true
+		}
+	}
 	name = strings.TrimPrefix(name, "total_")
 	best := -1
 	for i, m := range c.Plan.Measures {

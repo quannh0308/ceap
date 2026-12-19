@@ -28,6 +28,7 @@ const (
 	heavySK       = "RESULT"
 	askTimeout    = 5 * time.Minute
 	spendTries    = 4
+	modelTries    = 3
 )
 
 // FreeAskDeps are what a free ask needs besides the server's own stores: the model, Athena, the heavy query runner
@@ -158,8 +159,17 @@ type freeAskBudget struct {
 	now    func() time.Time
 }
 
+// Reserve holds a run's cost, and tries again when another ask changed the same budget items at the same time.
 func (b freeAskBudget) Reserve(ctx context.Context, unit, kind string, usd float64) (string, error) {
-	return b.limits.CheckStart(ctx, unit, kind, usd, b.now().Add(askTimeout))
+	var err error
+	for n := range spendTries {
+		var id string
+		if id, err = b.limits.CheckStart(ctx, unit, kind, usd, b.now().Add(askTimeout)); !errors.Is(err, org.ErrConflict) {
+			return id, err
+		}
+		time.Sleep(time.Duration(50*(n+1)) * time.Millisecond)
+	}
+	return "", err
 }
 
 func (b freeAskBudget) Settle(ctx context.Context, id string, usd float64) error {
@@ -199,10 +209,17 @@ type BedrockModel struct {
 func (m BedrockModel) Converse(ctx context.Context, system, user string) (text string, costUSD float64, err error) {
 	ctx, cancel := context.WithTimeout(ctx, m.CallTimeout)
 	defer cancel()
-	out, err := m.Client.Converse(ctx, &bedrockruntime.ConverseInput{ModelId: aws.String(m.ModelID),
+	in := &bedrockruntime.ConverseInput{ModelId: aws.String(m.ModelID),
 		System:          []types.SystemContentBlock{&types.SystemContentBlockMemberText{Value: system}},
 		Messages:        []types.Message{{Role: types.ConversationRoleUser, Content: []types.ContentBlock{&types.ContentBlockMemberText{Value: user}}}},
-		InferenceConfig: &types.InferenceConfiguration{Temperature: aws.Float32(0), MaxTokens: aws.Int32(m.MaxTokens)}})
+		InferenceConfig: &types.InferenceConfiguration{Temperature: aws.Float32(0), MaxTokens: aws.Int32(m.MaxTokens)}}
+	var out *bedrockruntime.ConverseOutput
+	for n := range modelTries {
+		if out, err = m.Client.Converse(ctx, in); err == nil || ctx.Err() != nil {
+			break
+		}
+		time.Sleep(time.Duration(400*(n+1)) * time.Millisecond)
+	}
 	if err != nil {
 		return "", 0, fmt.Errorf("converse: %w: %w", llm.ErrUnavailable, err)
 	}

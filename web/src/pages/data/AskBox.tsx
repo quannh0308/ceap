@@ -87,7 +87,7 @@ export function AnswerCard({ answer, onAgain, onPick }: { answer: FreeAskAnswer;
 }
 
 /** AskBox lets a person ask a question about the family in their own words. */
-export function AskBox({ id }: { id: string }) {
+export function AskBox({ id, compact = false }: { id: string; compact?: boolean }) {
   const [text, setText] = useState('');
   const ask = useAsk(id);
   const running = useRunning(id, ask.data);
@@ -101,8 +101,8 @@ export function AskBox({ id }: { id: string }) {
   return (
     <div className="ask-box">
       <form onSubmit={submit} className="ask-form">
-        <label htmlFor={`ask-${id}`}>Ask CEAP in your own words</label>
-        <input id={`ask-${id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder="For example: how many rows in 2016?" />
+        <label htmlFor={`ask-${id}`} className={compact ? 'visually-hidden' : undefined}>Ask CEAP in your own words</label>
+        <input id={`ask-${id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder={compact ? 'Ask CEAP in your own words' : 'For example: how many rows in 2016?'} />
         <Button type="submit" disabled={ask.isPending || !text.trim()}>{ask.isPending ? 'Asking' : 'Ask'}</Button>
       </form>
       {ask.isError && <p role="alert">CEAP could not answer: {String(ask.error)}</p>}
