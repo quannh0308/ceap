@@ -1,0 +1,191 @@
+package analyst
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/understand/askceap"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+)
+
+var timeKeys = []string{askceap.GroupYear, "month", "day"}
+
+// runPlan checks a spec 47 plan as built, refuses one that reads only what the brief held, runs it and reads the
+// first and the last value of its first measure over its one time group.
+func (k *Checker) runPlan(ctx context.Context, c *Check) (Outcome, error) {
+	checked, err := askceap.Check(k.Scope, *c.Plan)
+	var refusal *askceap.Refusal
+	var clarify *askceap.Clarify
+	if errors.As(err, &refusal) || errors.As(err, &clarify) {
+		return Outcome{}, cannotf("the plan is refused: %s", err)
+	}
+	if err != nil {
+		return Outcome{}, fmt.Errorf("check the plan: %w", err)
+	}
+	p := &checked.Plan
+	if len(p.Groups) != 1 || !isTime(p.Groups[0]) || strings.HasPrefix(p.Measures[0].Measure, "quantile:") {
+		return Outcome{}, cannotf("the plan must group by one time key and read a count, sum, mean or share first")
+	}
+	if !k.novelScope(p) {
+		return Outcome{}, cannotf("the plan reads only what the analyst already saw: filter after %s or on a place, hour or day type", k.Cut)
+	}
+	o, err := k.readSeries(ctx, &checked)
+	if err != nil || c.Against != AgainstCity {
+		return o, err
+	}
+	city, err := k.cityPlan(p)
+	if err != nil {
+		return Outcome{}, err
+	}
+	all, err := k.readSeries(ctx, &city)
+	if err != nil {
+		return Outcome{}, err
+	}
+	v := all.Change()
+	o.Against = &v
+	return o, nil
+}
+
+func isTime(group string) bool {
+	if slices.Contains(timeKeys, group) {
+		return true
+	}
+	cut, _, ok := strings.Cut(group, ":")
+	return ok && slices.Contains([]string{"hour", "day", "month", "year"}, cut)
+}
+
+// novelScope says whether a plan reads data the brief did not hold: rows after the cut, or a finer key than month
+// and year, such as a place, an hour or a day type.
+func (k *Checker) novelScope(p *askceap.Plan) bool {
+	for _, f := range p.Filters {
+		if !isTime(f.Column) {
+			return true
+		}
+		if k.Cut != "" && afterCut(f, k.Cut) {
+			return true
+		}
+	}
+	return false
+}
+
+func afterCut(f askceap.Filter, cut string) bool {
+	switch f.Op {
+	case ">=", ">", "=":
+		return keyAfter(fmt.Sprint(f.Value), cut)
+	case "between":
+		if v, ok := f.Value.([]any); ok && len(v) == 2 {
+			return keyAfter(fmt.Sprint(v[0]), cut)
+		}
+	}
+	return false
+}
+
+// keyAfter says whether a time key, as a year, a month or a day, starts on or after the cut day.
+func keyAfter(key, cut string) bool {
+	switch len(key) {
+	case 4:
+		return key+"-01-01" >= cut
+	case 7:
+		return key+"-01" >= cut
+	}
+	return key >= cut
+}
+
+// cityPlan is the plan without its place and zone filters, the same change for all places.
+func (k *Checker) cityPlan(p *askceap.Plan) (askceap.Checked, error) {
+	city := *p
+	city.Filters = slices.DeleteFunc(slices.Clone(p.Filters), func(f askceap.Filter) bool {
+		return f.Column == "place" || strings.HasPrefix(f.Column, askceap.JoinZones+".")
+	})
+	if len(city.Filters) == len(p.Filters) {
+		return askceap.Checked{}, cannotf("against city needs a place or zone filter")
+	}
+	checked, err := askceap.Check(k.Scope, city)
+	if err != nil {
+		return askceap.Checked{}, cannotf("the plan for all places is refused: %s", err)
+	}
+	return checked, nil
+}
+
+// readSeries runs the plan's SQL under the cost check and reads the first and the last time group.
+func (k *Checker) readSeries(ctx context.Context, c *askceap.Checked) (Outcome, error) {
+	rows, err := k.runSQL(ctx, askceap.Render(c).SQL, !c.Table.Cube, c.Table.Bytes)
+	if err != nil {
+		return Outcome{}, err
+	}
+	slices.SortFunc(rows, func(a, b []string) int { return strings.Compare(a[0], b[0]) })
+	if len(rows) < 2 {
+		return Outcome{}, cannotf("the plan found fewer than 2 time groups of %d rows or more", cube.MinCellRows)
+	}
+	first, last := rows[0], rows[len(rows)-1]
+	o := Outcome{Measure: c.Plan.Measures[0].Measure, Grain: c.Grain.Name, Filter: filterKey(c.Plan.Filters), Words: c.Plan.Measures[0].Name,
+		FirstAt: first[0], LastAt: last[0]}
+	share := c.Table.Cube && strings.HasPrefix(o.Measure, "share:")
+	var errs [4]error
+	o.First, o.FirstRows, errs[0], errs[1] = readRow(first, share)
+	o.Last, o.LastRows, errs[2], errs[3] = readRow(last, share)
+	if err := errors.Join(errs[:]...); err != nil {
+		return Outcome{}, cannotf("the plan's result is not a number: %s", err)
+	}
+	return o, nil
+}
+
+// readRow reads one result row: the time key, the first measure (two columns for a cube share) and the row count.
+func readRow(row []string, share bool) (value float64, rows int64, valueErr, rowsErr error) {
+	if len(row) < 3 {
+		return 0, 0, errors.New("the row is too short"), nil
+	}
+	rows, rowsErr = strconv.ParseInt(row[len(row)-1], 10, 64)
+	value, valueErr = strconv.ParseFloat(row[1], 64)
+	if share && valueErr == nil {
+		den, err := strconv.ParseFloat(row[2], 64)
+		if err != nil || den == 0 {
+			return 0, rows, errors.New("the share has no denominator"), rowsErr
+		}
+		value /= den
+	}
+	return value, rows, valueErr, rowsErr
+}
+
+func filterKey(fs []askceap.Filter) string {
+	parts := make([]string, 0, len(fs))
+	for _, f := range fs {
+		parts = append(parts, fmt.Sprintf("%s %s %v", f.Column, f.Op, f.Value))
+	}
+	slices.Sort(parts)
+	return strings.Join(parts, "; ")
+}
+
+// runSQL reserves the cost, starts the query, waits for it and settles what it scanned. A base-table query runs
+// through the heavy runner, which holds its own estimate; one over askceap.MaxHeavyUSD cannot be checked.
+func (k *Checker) runSQL(ctx context.Context, sqlText string, heavy bool, bytes int64) ([][]string, error) {
+	res := ""
+	if heavy {
+		if usd := float64(max(bytes, askceap.MinScanBytes)) / 1e12 * askceap.USDPerTB; usd > askceap.MaxHeavyUSD {
+			return nil, cannotf("the check would cost %.2f USD, over the %.2f USD cost check", usd, askceap.MaxHeavyUSD)
+		}
+	} else {
+		var err error
+		if res, err = k.Budget.Reserve(ctx, k.Scope.Unit, askceap.KindAthena, askceap.CubeReserveUSD); err != nil {
+			return nil, cannotf("the cost check refused the query: %s", err)
+		}
+	}
+	id, err := k.Runner.Start(ctx, askceap.Job{SQL: sqlText, Heavy: heavy, Bytes: bytes, Unit: k.Scope.Unit})
+	if err != nil {
+		return nil, fmt.Errorf("start the query: %w", err)
+	}
+	rows, scanned, err := k.poll(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	if res != "" {
+		if err := k.Budget.Settle(ctx, res, float64(max(scanned, askceap.MinScanBytes))/1e12*askceap.USDPerTB); err != nil {
+			return nil, fmt.Errorf("settle the query cost: %w", err)
+		}
+	}
+	return rows, nil
+}
