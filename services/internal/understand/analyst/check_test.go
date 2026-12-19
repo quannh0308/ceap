@@ -45,6 +45,18 @@ func TestAPlanThatFallsAfterTheCutHolds(t *testing.T) {
 	}
 }
 
+func TestAPlanWithNoLimitGetsTheLargestOne(t *testing.T) {
+	r := newRunner()
+	k := checker(taxiScope(), r)
+	p := zonePlan()
+	p.Limit = askceap.MaxLimit
+	r.series(t, k.Scope, p, []string{"2015", "1000", "1000"}, []string{"2016", "880", "880"})
+	p.Limit = 0
+	if got := checkOne(t, k, planIdea("Weekday rides in zone 237 fell after mid-2015.", ExpectDown, p)); got.Verdict != VerdictHeld {
+		t.Fatalf("a plan with no limit should run, got %+v", got)
+	}
+}
+
 func TestVerdictsFromDirectionEffectAndRows(t *testing.T) {
 	cases := []struct {
 		name, expect, verdict string

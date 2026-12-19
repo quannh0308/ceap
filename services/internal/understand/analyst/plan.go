@@ -17,7 +17,11 @@ var timeKeys = []string{askceap.GroupYear, "month", "day"}
 // runPlan checks a spec 47 plan as built, refuses one that reads only what the brief held, runs it and reads the
 // first and the last value of its first measure over its one time group.
 func (k *Checker) runPlan(ctx context.Context, c *Check) (Outcome, error) {
-	checked, err := askceap.Check(k.Scope, *c.Plan)
+	plan := *c.Plan
+	if plan.Limit == 0 {
+		plan.Limit = askceap.MaxLimit
+	}
+	checked, err := askceap.Check(k.Scope, plan)
 	var refusal *askceap.Refusal
 	var clarify *askceap.Clarify
 	if errors.As(err, &refusal) || errors.As(err, &clarify) {

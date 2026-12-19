@@ -155,6 +155,8 @@ def test_the_hypotheses_job_loads_the_analyst_record(spark: SparkSession) -> Non
         "kind": "trend",
         "checks": [{"plan": {}}],
         "verdict": "repeat",
+        "effect": 0,
+        "min_effect": 0.05,
         "novel": False,
     }
     objects = Objects(
@@ -166,6 +168,7 @@ def test_the_hypotheses_job_loads_the_analyst_record(spark: SparkSession) -> Non
     assert objects.keys == ["hypotheses/fxh/000003/r1.json"]
     row = spark.table(finder_table("local", "fxh", "hypotheses")).collect()[0]
     assert (row["verdict"], json.loads(row["checks"])) == ("repeat", [{"plan": {}}])
+    assert row["effect"] == 0.0
     assert json.loads(puts.items[0]["Item"]["body"]["S"])["judge"]["passed"] is True
 
 

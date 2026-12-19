@@ -55,7 +55,13 @@ def to_row(item: dict[str, Any]) -> tuple[Any, ...]:
         **item,
         "checks": checks if isinstance(checks, str) else json.dumps(checks, sort_keys=True),
     }
-    return tuple(row.get(n) for n, _ in BODIES[FINDER])
+    return tuple(typed(row.get(n), t) for n, t in BODIES[FINDER])
+
+
+def typed(value: Any, kind: str) -> Any:
+    if kind == "double" and isinstance(value, int) and not isinstance(value, bool):
+        return float(value)
+    return value
 
 
 def load(spark: SparkSession, run: Run, doc: dict[str, Any]) -> int:
