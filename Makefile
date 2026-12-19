@@ -75,7 +75,7 @@ build-lambdas:
 login: stage-check
 	cd services && $(RUN) go build -trimpath -o build/ceap ./cmd/ceap
 	@aws secretsmanager get-secret-value --region $(REGION) --secret-id ceap/$(STAGE)/admin-login --query SecretString --output text \
-		| jq -r '"\(.short_user // .username)\n\(.short_password // .password)"' | services/build/ceap login --stage $(STAGE)
+		| jq -r '"\(.short_user // .username)\n\(.short_password // .password)"' | AWS_REGION=$(REGION) services/build/ceap login --stage $(STAGE)
 
 mcp-local: stage-check
 	cd services && $(RUN) go build -trimpath -o build/ceap-mcp ./cmd/mcp
