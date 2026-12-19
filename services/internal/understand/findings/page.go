@@ -156,7 +156,7 @@ func forecastLines(rows []readout.Row, names cube.ZoneNames) []string {
 		if at.IsZero() {
 			continue
 		}
-		line := fmt.Sprintf("%s, %s: %s %s expected (80%% range %s to %s)", whereOf(r[1], names), when(at, r[2]), round(readFloat(r[4])), measureWord(r[0]),
+		line := fmt.Sprintf("%s, %s: %s %s expected (80%% range %s to %s)", whereOf(r[1], names), when(at, r[2]), round(readFloat(r[4])), unitWord(r[0]),
 			round(readFloat(r[5])), round(readFloat(r[6])))
 		if b := strings.TrimSpace(r[7]); b != "" {
 			line += fmt.Sprintf("; the same time last week had %s", round(readFloat(b)))
@@ -194,7 +194,7 @@ func anomalyLines(rows []readout.Row, names cube.ZoneNames, label string) ([]str
 			lines, labels = entitySummary(r, label)
 			summary = append(summary, lines...)
 		case "time_summary":
-			summary = append(summary, fmt.Sprintf("%s of %s %s look unusual.", number(readFloat(r[7])), number(readFloat(r[8])), periods(r[1])))
+			summary = append(summary, fmt.Sprintf("%s unusual days across %s %s.", number(readFloat(r[7])), plural2(int64(readFloat(r[8])), seriesKind(r[1])), "it watched"))
 		case "time":
 			times = append(times, timeLine(r, names)...)
 		case "entity":
@@ -327,6 +327,14 @@ func whereOf(series string, names cube.ZoneNames) string {
 	return sentence(strings.ReplaceAll(where, "_", " "))
 }
 
+// unitWord is how a forecast value reads: speed in mph, anything else by its measure name.
+func unitWord(measure string) string {
+	if measure == "speed" {
+		return "mph"
+	}
+	return measureWord(measure)
+}
+
 func when(at time.Time, grain string) string {
 	if grain == "day" || (at.Hour() == 0 && at.Minute() == 0 && grain != "hour") {
 		return at.Format("Mon 2 Jan 2006")
@@ -341,16 +349,15 @@ func timeGrain(series string, at time.Time) string {
 	return "day"
 }
 
-func periods(series string) string {
+// seriesKind names the series the time anomaly watched: a zone and hour-of-day series, or one daily series.
+func seriesKind(grain string) string {
 	switch {
-	case strings.Contains(series, "place_hour"):
-		return "zone-hours"
-	case series == "day":
-		return "days"
-	case series == "hour":
-		return "hours"
+	case strings.Contains(grain, "place_hour"):
+		return "zone and hour series"
+	case grain == "day":
+		return "daily series"
 	}
-	return "periods"
+	return "series"
 }
 
 func period(at time.Time, grain string) string {

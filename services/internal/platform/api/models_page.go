@@ -20,6 +20,8 @@ const (
 	// pageVersions is how many versions, newest first, the runs list and the older-version list cover.
 	pageVersions = 10
 	reasonCap    = 300
+	// pageFormat is part of a kept page's key, so a change to the page words reads the run again.
+	pageFormat = 2
 )
 
 // modelRuns reads the run records of the shown version and the versions before it, newest version first.
@@ -42,7 +44,7 @@ func (s *Server) modelRuns(ctx context.Context, id string, version int) (map[int
 // readPage reads what the newest run found: from the page kept with the run, or with one bounded query that it then
 // keeps, so a second read runs no query. A run with a hidden result runs no query, except the ideas count.
 func (s *Server) readPage(ctx context.Context, f home.Family, p cube.Plan, finder string, r findings.Run) (findings.Page, error) {
-	pk, sk := modelPagePrefix+p.Dataset, finder+"#"+r.RunID
+	pk, sk := modelPagePrefix+p.Dataset, fmt.Sprintf("%s#%s#F%d", finder, r.RunID, pageFormat)
 	var kept *findings.Page
 	if err := readBlobInto(ctx, s, pk, sk, &kept); err != nil || kept != nil {
 		if kept == nil {

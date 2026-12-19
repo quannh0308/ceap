@@ -1006,7 +1006,7 @@ var stolenWords = regexp.MustCompile(`(?i)\b(stolen|steal|theft|thief|compromise
 
 // merchantTypes names a few merchant category codes (ISO 18245) in plain words; any other code is named by number.
 var merchantTypes = map[string]string{
-	"5045": "computer and software", "5311": "department store", "5411": "grocery", "5541": "fuel station", "5812": "restaurant",
+	"5045": "computer and software", "5192": "book, magazine and newspaper", "5311": "department store", "5411": "grocery", "5541": "fuel station", "5812": "restaurant",
 	"5912": "pharmacy", "4829": "money transfer", "5732": "electronics", "7011": "hotel", "4121": "taxi",
 }
 

@@ -137,6 +137,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/families/{id}/understood', apigw.HttpMethod.GET],
   ['/families/{id}/asks', apigw.HttpMethod.POST],
   ['/families/{id}/asks/{askId}', apigw.HttpMethod.GET],
+  ['/families/{id}/actions/{planId}/accept', apigw.HttpMethod.POST],
   ['/families/{id}/findings', apigw.HttpMethod.GET],
   ['/families/{id}/hypotheses', apigw.HttpMethod.GET],
   ['/families/{id}/models/{finder}', apigw.HttpMethod.GET],

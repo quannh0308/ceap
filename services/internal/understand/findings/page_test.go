@@ -27,7 +27,7 @@ func TestTheForecastPageNamesTheZoneAndItsRange(t *testing.T) {
 
 func TestTheAnomalyPageShowsZonesByNameAndOtherEntitiesOnlyAsCounts(t *testing.T) {
 	rows := []readout.Row{
-		{"time_summary", "place_hour_day", "", "place", "", "", "", "1296", "104771", "", ""},
+		{"time_summary", "place_hour_day", "", "place", "", "", "", "104771", "1296", "", ""},
 		{"entity_summary", "", "", "card", "", "", "", "7", "6139", "0.5714", "0.6509"},
 		{"entity", "", "", "zone", "12", "", "", "", "", "", ""},
 		{"entity", "", "", "card", "4242424242424242", "", "", "", "", "", ""},
@@ -35,7 +35,7 @@ func TestTheAnomalyPageShowsZonesByNameAndOtherEntitiesOnlyAsCounts(t *testing.T
 	}
 	p := BuildPage(Anomalies, passedRun(Anomalies), rows, pageZones, "is fraud")
 	text := strings.Join(p.Found, "\n")
-	for _, want := range []string{"1,296 of 104,771 zone-hours look unusual.", "7 of 6,139 cards look unusual.", "Of the unusual cards, 57.1% hold is fraud rows, against 65.1% of all cards.",
+	for _, want := range []string{"104,771 unusual days across 1,296 zone and hour series it watched.", "7 of 6,139 cards look unusual.", "Of the unusual cards, 57.1% hold is fraud rows, against 65.1% of all cards.",
 		"Unusual zone: Battery Park (Manhattan).", "LaGuardia Airport (Queens), Mon 29 Jul 2013 02:00: 772 against 2.9 expected."} {
 		if !strings.Contains(text, want) {
 			t.Fatalf("missing %q in\n%s", want, text)
