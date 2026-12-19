@@ -251,3 +251,9 @@ func TestACompareOnTwoWindowsCannotBeChecked(t *testing.T) {
 		t.Fatal("a share claim on a row count should not lead the sentence")
 	}
 }
+
+func TestTheCutReadsAsTheFirstMonthTheCheckRead(t *testing.T) {
+	if got := cutWords.ReplaceAllString("Mean amount rises after the cut", "from 1993-01"); got != "Mean amount rises from 1993-01" {
+		t.Fatalf("cut words %q", got)
+	}
+}

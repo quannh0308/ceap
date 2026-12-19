@@ -81,12 +81,15 @@ func sentence(r *Result, outs []Outcome) string {
 		text += "; " + strings.Join(parts[1:], "; ")
 	}
 	text += "."
+	r.Claim = cutWords.ReplaceAllString(r.Claim, "from "+outs[0].FirstAt)
 	a := cube.Answer{Numbers: r.Numbers, Strength: cube.StrengthObserved, Text: text}
 	if !causeWords.MatchString(r.Claim) && !claimsRate(r.Claim, outs) && cube.CheckPhrase(r.Claim, r.Claim+" "+text, a) == nil {
 		return strings.TrimRight(r.Claim, ". ") + ". " + text
 	}
 	return text
 }
+
+var cutWords = regexp.MustCompile(`(?i)\b(after|since|from) the cut\b`)
 
 var rateWords = regexp.MustCompile(`(?i)\b(share|rate|percent|proportion|fraction)\b`)
 
