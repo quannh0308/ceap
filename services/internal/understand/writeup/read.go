@@ -1,0 +1,76 @@
+package writeup
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+var errNoCost = errors.New("no cost reader")
+
+// ReadWrittenBrief reads the newest stored brief of a family and adds Built, Runs and Cost from the snapshots and the
+// ledger. A brief written for an older family state is stale, and its version line says which version is read now.
+func (w *Writer) ReadWrittenBrief(ctx context.Context, family string) (Brief, bool, error) {
+	s, found, err := readStored(ctx, w.Blobs, family, LatestSK)
+	if err != nil || !found {
+		return Brief{}, false, err
+	}
+	now := w.now()
+	b := Brief{ID: family, Main: s.Main, State: s.State, WrittenAt: s.WrittenAt.UTC().Format(time.RFC3339), Analysed: s.Analysed,
+		Learnt: s.Learnt, Suggests: s.Suggests}
+	current, err := w.currentVersion(ctx, &s)
+	if err != nil {
+		return Brief{}, false, err
+	}
+	if current.state != "" && current.state != s.State {
+		reading := true
+		b.Stale, b.Reading = true, &reading
+	}
+	b.Version = storedVersion(&s, current.main)
+	b.Built, b.Runs, b.Cost = w.live(ctx, family, now)
+	return b, true, nil
+}
+
+type currentState struct {
+	state string
+	main  int
+}
+
+func (w *Writer) currentVersion(ctx context.Context, s *Stored) (currentState, error) {
+	if w.Versions == nil {
+		return currentState{}, nil
+	}
+	v, err := w.Versions.ReadVersions(ctx, s.Family)
+	if err != nil {
+		return currentState{}, err
+	}
+	return currentState{state: StateKey(v[s.Main.Table], v), main: v[s.Main.Table]}, nil
+}
+
+func storedVersion(s *Stored, current int) string {
+	in := Inputs{Family: s.Family, Name: s.Name}
+	for t := range s.Versions {
+		in.Tables = append(in.Tables, Table{Name: t})
+	}
+	return versionLine(&in, Table{Name: s.Main.Table, Version: s.Main.Version}, s.WrittenAt, current)
+}
+
+func (w *Writer) live(ctx context.Context, family string, now time.Time) (BuiltPart, RunsPart, CostPart) {
+	var built Built
+	var runs Runs
+	var cost Cost
+	var bf, rf bool
+	var berr, rerr, cerr error
+	if w.Built != nil {
+		built, bf, berr = w.Built.ReadBuilt(ctx, family)
+	}
+	if w.Runs != nil {
+		runs, rf, rerr = w.Runs.ReadRuns(ctx, family)
+	}
+	if w.Cost != nil {
+		cost, cerr = w.Cost.ReadCost(ctx, family, now)
+	} else {
+		cerr = errNoCost
+	}
+	return builtPart(built, bf && berr == nil, now), runsPart(runs, rf && rerr == nil), costPart(cost, cerr)
+}

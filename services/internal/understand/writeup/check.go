@@ -1,0 +1,195 @@
+package writeup
+
+import (
+	"fmt"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/personal"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+)
+
+const (
+	CheckPlaceholder = "placeholder"
+	CheckDigit       = "digit"
+	CheckDirection   = "direction"
+	CheckClaims      = "claims"
+	CheckKeep        = "keep"
+	CheckID          = "id"
+	CheckCause       = "cause"
+	CheckFee         = "fee"
+	CheckOneFact     = "one_fact"
+	CheckPlaybook    = "playbook"
+	CheckGroup       = "small_group"
+	CheckBudget      = "budget"
+	CheckPersonal    = "personal"
+)
+
+var (
+	anyBraces    = regexp.MustCompile(`\{[^{}]*\}`)
+	placeholder  = regexp.MustCompile(`^\{([a-z0-9]+)\.([a-z0-9]+)\}$`)
+	idWord       = regexp.MustCompile(`\b(ds_\w+|\w+_\w+)\b`)
+	playbookWord = regexp.MustCompile(`(?i)\b(industry|practices?|often|commonly|typically|usually|elsewhere)\b`)
+	numberToken  = regexp.MustCompile(`\d[\d,]*(?:\.\d+)?`)
+)
+
+// Rendered is one item after its placeholders are filled, with the checks it failed.
+type Rendered struct {
+	Facts  []string `json:"facts"`
+	Text   string   `json:"text"`
+	Failed []string `json:"failed,omitempty"`
+}
+
+// render fills the placeholders of one reply item with the cited facts' slot phrases and checks the text. The digit,
+// placeholder and direction checks read the reply before it is filled; the rest read the filled text.
+func render(text string, facts map[string]*Fact, feePolicy bool) Rendered {
+	r := Rendered{Text: text}
+	filled, cited, failed := fill(text, facts)
+	r.Text, r.Facts = filled, cited
+	if anyDigitOutside(text) {
+		failed = append(failed, CheckDigit)
+	}
+	words := anyBraces.ReplaceAllString(text, "")
+	if directionWords.MatchString(words) {
+		failed = append(failed, CheckDirection)
+	}
+	if playbookWord.MatchString(words) && !slices.ContainsFunc(factsOf(cited, facts), func(f *Fact) bool { return f.Source != nil }) {
+		failed = append(failed, CheckPlaybook)
+	}
+	if len(cited) != 1 {
+		failed = append(failed, CheckOneFact)
+	}
+	failed = append(failed, checkFilled(filled, factsOf(cited, facts), feePolicy)...)
+	r.Failed = unique(failed)
+	return r
+}
+
+func anyDigitOutside(text string) bool {
+	return hasDigit.MatchString(anyBraces.ReplaceAllString(text, ""))
+}
+
+// fill puts each slot phrase in its placeholder. An unknown or repeated placeholder, or a cited fact whose slot is
+// missing, fails the placeholder check.
+func fill(text string, facts map[string]*Fact) (out string, cited, failed []string) {
+	seen := map[string]bool{}
+	out = anyBraces.ReplaceAllStringFunc(text, func(m string) string {
+		phrase, fact, ok := lookup(m, facts)
+		if !ok || seen[m] {
+			failed = append(failed, CheckPlaceholder)
+			return m
+		}
+		seen[m] = true
+		if !slices.Contains(cited, fact) {
+			cited = append(cited, fact)
+		}
+		return phrase
+	})
+	for _, id := range cited {
+		for _, s := range facts[id].Slots {
+			if !seen["{"+s.Name+"}"] {
+				failed = append(failed, CheckPlaceholder)
+			}
+		}
+	}
+	return out, cited, failed
+}
+
+func lookup(m string, facts map[string]*Fact) (phrase, fact string, ok bool) {
+	p := placeholder.FindStringSubmatch(m)
+	if len(p) < 3 || facts[p[1]] == nil {
+		return "", "", false
+	}
+	i := slices.IndexFunc(facts[p[1]].Slots, func(s Slot) bool { return s.Name == p[1]+"."+p[2] })
+	if i < 0 {
+		return "", "", false
+	}
+	return facts[p[1]].Slots[i].Phrase, p[1], true
+}
+
+func factsOf(ids []string, facts map[string]*Fact) []*Fact {
+	out := make([]*Fact, 0, len(ids))
+	for _, id := range ids {
+		out = append(out, facts[id])
+	}
+	return out
+}
+
+// checkFilled runs the checks that read a filled text: claims, keep-words, ids, cause, fee and playbook words, small
+// personal groups and personal values.
+func checkFilled(text string, cited []*Fact, feePolicy bool) []string {
+	var failed []string
+	numbers := slotNumbers(cited)
+	if cube.Grounded(text, numbers) != nil || cube.CheckClaims(text, numbers) != nil || doubleSign.MatchString(text) {
+		failed = append(failed, CheckClaims)
+	}
+	low := strings.ToLower(text)
+	for _, f := range cited {
+		failed = append(failed, factChecks(low, f, feePolicy)...)
+	}
+	if idWord.MatchString(text) {
+		failed = append(failed, CheckID)
+	}
+	if causeWords.MatchString(withoutKept(low, cited)) && !slices.ContainsFunc(cited, func(f *Fact) bool { return f.Strength == StrengthProven }) {
+		failed = append(failed, CheckCause)
+	}
+	if _, found := personal.FindInText(text); found {
+		failed = append(failed, CheckPersonal)
+	}
+	return failed
+}
+
+func factChecks(low string, f *Fact, feePolicy bool) []string {
+	var failed []string
+	for _, k := range f.Keep {
+		if !strings.Contains(low, k) {
+			failed = append(failed, CheckKeep)
+		}
+	}
+	if f.Action != nil && riderFacing(f.Action) && !feePolicy && feeWords.MatchString(low) {
+		failed = append(failed, CheckFee)
+	}
+	if f.Personal && f.Group < minGroup && strings.Contains(low, "of them") {
+		failed = append(failed, CheckGroup)
+	}
+	return failed
+}
+
+func riderFacing(a *Action) bool {
+	return a.Riders || (a.Kind == "guidance" || a.Kind == "ask") && a.Lever != "set_price"
+}
+
+// withoutKept is a text without its keep-words and the quotes of its sources, so that "effect unknown" or a quoted
+// source line is not read as a cause or a playbook claim.
+func withoutKept(low string, cited []*Fact) string {
+	for _, f := range cited {
+		for _, k := range f.Keep {
+			low = strings.ReplaceAll(low, k, " ")
+		}
+		if f.Source != nil && f.Source.Quote != "" {
+			low = strings.ReplaceAll(low, strings.ToLower(f.Source.Quote), " ")
+		}
+	}
+	return low
+}
+
+// slotNumbers are every number of the cited facts' slot phrases, so a filled text can name only those.
+func slotNumbers(cited []*Fact) map[string]float64 {
+	out := map[string]float64{}
+	for _, f := range cited {
+		for _, s := range f.Slots {
+			for i, tok := range numberToken.FindAllString(s.Phrase, -1) {
+				if v, err := strconv.ParseFloat(strings.ReplaceAll(tok, ",", ""), 64); err == nil {
+					out[fmt.Sprintf("%s.n%d", s.Name, i)] = v
+				}
+			}
+		}
+	}
+	return out
+}
+
+func unique(in []string) []string {
+	slices.Sort(in)
+	return slices.Compact(in)
+}
