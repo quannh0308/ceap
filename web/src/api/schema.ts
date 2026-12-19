@@ -857,6 +857,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/written-brief": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read CEAP's brief of a family, what it analysed, learnt, built, runs, costs and suggests; code writes every number and Bedrock only the linking words */
+        get: operations["getWrittenBrief"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/domain": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /** Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief */
+        put: operations["setFamilyDomain"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{id}/policies/peak-fee": {
         parameters: {
             query?: never;
@@ -4561,7 +4599,7 @@ export interface components {
             goal: string;
             rank: number;
             lever: string;
-            /** @description One of: guidance, route, ask, review, plan */
+            /** @description One of: guidance, route, ask, review, plan, price_test */
             kind: string;
             title: string;
             /** @description The hours */
@@ -4608,7 +4646,7 @@ export interface components {
             startedBy?: string;
         };
         AskCheck: {
-            /** @description ask: a person key and a contact column; route: a key alone; none: no person key */
+            /** @description ask: a person key and a contact column; route: a key alone; none: no person key; place_hour: zones and hours, no person key */
             mode: string;
             personKey?: string;
             contact?: string;
@@ -6324,6 +6362,149 @@ export interface components {
             /** @description Older READY versions a person can run the models for */
             older?: number[];
             runs: components["schemas"]["ModelRun"][];
+        };
+        FamilyDomainInput: {
+            /** @description A playbook domain id, such as city_taxi, or other */
+            domain: string;
+        };
+        FamilyDomain: {
+            domain: string;
+            setBy: string;
+            setAt: string;
+        };
+        /** @description CEAP's brief of one family state. Stored sections (analysed, learnt, suggests) carry the version they were written for; built, runs and cost are read now */
+        WrittenBrief: {
+            id: string;
+            main: components["schemas"]["BriefMain"];
+            /** @description The main table's version, a dot and 8 hex characters of the hash of every table:version pair, as 2.3f9a1c07 */
+            state: string;
+            writtenAt: string;
+            /** @description True when the stored sections were written for an older family state */
+            stale: boolean;
+            /** @description True while CEAP still writes the brief of the current state */
+            reading?: boolean;
+            /** @description The version line, as Written for NYC Yellow version 2, 19 Dec 21:05 UTC. Built, Runs and Cost: now. */
+            version?: string;
+            analysed: components["schemas"]["BriefAnalysed"];
+            learnt: components["schemas"]["BriefItem"][];
+            built: components["schemas"]["BriefBuilt"];
+            runs: components["schemas"]["BriefRuns"];
+            cost: components["schemas"]["BriefCost"];
+            suggests: components["schemas"]["BriefSuggestion"][];
+        };
+        BriefMain: {
+            table: string;
+            version: number;
+        };
+        BriefAnalysed: {
+            text: string;
+            domain: components["schemas"]["BriefDomain"];
+            /** @description What CEAP cannot see in this data */
+            honesty?: string;
+            tables?: components["schemas"]["BriefTable"][];
+            /** @description The text under CEAP read this as */
+            fold?: string;
+        };
+        BriefDomain: {
+            /** @description A playbook domain id, other, or empty when not recognised */
+            id: string;
+            /** @enum {string} */
+            state: "picked" | "owner" | "other" | "not_recognised";
+            title?: string;
+            place?: string;
+            /** @description What the pick rests on */
+            from?: string[];
+            reason?: string;
+            changeable: boolean;
+        };
+        BriefTable: {
+            noun: string;
+            /** Format: int64 */
+            rows: number;
+        };
+        BriefItem: {
+            text: string;
+            /** @description observed, estimated_from_change, proven_by_test or industry_source */
+            strength: string;
+            readAs?: string;
+            link?: string;
+            source?: components["schemas"]["BriefSource"];
+            practice?: components["schemas"]["PracticeState"];
+        };
+        BriefSource: {
+            url: string;
+            /** Format: date */
+            read: string;
+            quote?: string;
+            title?: string;
+        };
+        /** @description The state of a playbook practice on this data, as a pair */
+        PracticeState: {
+            /** @enum {string} */
+            data: "in_force" | "agrees" | "against" | "not_checked";
+            /** @enum {string} */
+            setter: "you" | "not_you";
+            /** @description Who sets it when not you, as the NYC Taxi and Limousine Commission */
+            setterName?: string;
+        };
+        BriefBuilt: {
+            text: string;
+            readAt?: string;
+            fold?: string;
+            items: components["schemas"]["BriefBuiltItem"][];
+        };
+        BriefBuiltItem: {
+            purpose: string;
+            /** @description S3 Tables, S3, S3 Vectors or DynamoDB */
+            store: string;
+            size?: string;
+            /** Format: int64 */
+            count?: number;
+            /** @description The AWS name */
+            engineer?: string;
+        };
+        BriefRuns: {
+            text: string;
+            readAt?: string;
+            fold?: string;
+            items: components["schemas"]["BriefRunItem"][];
+        };
+        BriefRunItem: {
+            trigger: string;
+            services: string[];
+            title?: string;
+            last?: string;
+            next?: string;
+            /** Format: double */
+            perRunUsd?: number;
+        };
+        BriefCost: {
+            text: string;
+            /** Format: double */
+            quietDayUsd?: number;
+            /** Format: double */
+            avg14Usd?: number;
+            byService?: {
+                [key: string]: number;
+            };
+            accuracy?: {
+                [key: string]: "close" | "rough";
+            };
+            notCounted: string[];
+            /** @description ledger or glue_job_runs */
+            source: string;
+            fold?: string;
+        };
+        BriefSuggestion: {
+            text: string;
+            actionId: string;
+            /** @description One of: guidance, route, ask, review, plan, price_test */
+            kind: string;
+            /** @description place_hour for an ask by place and hour; route or letter for a price test */
+            mode?: string;
+            who: string;
+            state?: components["schemas"]["PracticeState"];
+            source?: components["schemas"]["BriefSource"];
         };
         PeakFeePolicy: {
             zones: string[];
@@ -8680,6 +8861,63 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getWrittenBrief: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The brief of the family's current state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["WrittenBrief"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    setFamilyDomain: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FamilyDomainInput"];
+            };
+        };
+        responses: {
+            /** @description The stored choice */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyDomain"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];
         };
     };

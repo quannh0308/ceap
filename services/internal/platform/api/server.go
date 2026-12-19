@@ -117,6 +117,8 @@ type Deps struct {
 	Flows pipeline.Live
 	// FreeAsk answers free-text questions; a stage with no model answers none.
 	FreeAsk FreeAskDeps
+	// Writeup holds the parts of CEAP's brief; a stage that wires none answers 501.
+	Writeup WriteupDeps
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

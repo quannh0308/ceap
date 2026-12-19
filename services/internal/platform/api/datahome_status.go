@@ -169,6 +169,9 @@ func (s *Server) RefreshHome(ctx context.Context, datasetID, programID string) e
 	if err := s.refreshFindings(ctx, f); err != nil {
 		slog.WarnContext(ctx, "reading what the models found failed", "dataset", f.ID, "error", err)
 	}
+	if err := s.composeBrief(ctx, f.ID); err != nil {
+		slog.WarnContext(ctx, "writing CEAP's brief failed", "dataset", f.ID, "error", err)
+	}
 	setting, err := home.ReadSetting(ctx, s.deps.Home.Blobs, f.ID)
 	if err != nil || !setting.Enabled {
 		return err

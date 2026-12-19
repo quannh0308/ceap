@@ -726,6 +726,16 @@ func (g *Guard) GetUpload(ctx context.Context, req gen.GetUploadRequestObject) (
 	return resp, err
 }
 
+func (g *Guard) GetWrittenBrief(ctx context.Context, req gen.GetWrittenBriefRequestObject) (gen.GetWrittenBriefResponseObject, error) {
+	c, err := g.check(ctx, "GetWrittenBrief",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetWrittenBrief(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) InstallApp(ctx context.Context, req gen.InstallAppRequestObject) (gen.InstallAppResponseObject, error) {
 	c, err := g.check(ctx, "InstallApp",
 		Ref{Kind: "org", Right: "administer"})
@@ -1447,6 +1457,16 @@ func (g *Guard) SetEmptyReading(ctx context.Context, req gen.SetEmptyReadingRequ
 		return nil, err
 	}
 	resp, err := g.inner.SetEmptyReading(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) SetFamilyDomain(ctx context.Context, req gen.SetFamilyDomainRequestObject) (gen.SetFamilyDomainResponseObject, error) {
+	c, err := g.check(ctx, "SetFamilyDomain",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.SetFamilyDomain(c.ctx, req)
 	return resp, err
 }
 

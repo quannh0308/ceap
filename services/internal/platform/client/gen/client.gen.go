@@ -142,6 +142,48 @@ func (e AppSummaryRuntime) Valid() bool {
 	}
 }
 
+// Defines values for BriefCostAccuracy.
+const (
+	Close BriefCostAccuracy = "close"
+	Rough BriefCostAccuracy = "rough"
+)
+
+// Valid indicates whether the value is a known member of the BriefCostAccuracy enum.
+func (e BriefCostAccuracy) Valid() bool {
+	switch e {
+	case Close:
+		return true
+	case Rough:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BriefDomainState.
+const (
+	NotRecognised BriefDomainState = "not_recognised"
+	Other         BriefDomainState = "other"
+	Owner         BriefDomainState = "owner"
+	Picked        BriefDomainState = "picked"
+)
+
+// Valid indicates whether the value is a known member of the BriefDomainState enum.
+func (e BriefDomainState) Valid() bool {
+	switch e {
+	case NotRecognised:
+		return true
+	case Other:
+		return true
+	case Owner:
+		return true
+	case Picked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BudgetLimitKind.
 const (
 	BudgetLimitKindAi   BudgetLimitKind = "ai"
@@ -1273,6 +1315,48 @@ func (e PaymentType) Valid() bool {
 	}
 }
 
+// Defines values for PracticeStateData.
+const (
+	Against    PracticeStateData = "against"
+	Agrees     PracticeStateData = "agrees"
+	InForce    PracticeStateData = "in_force"
+	NotChecked PracticeStateData = "not_checked"
+)
+
+// Valid indicates whether the value is a known member of the PracticeStateData enum.
+func (e PracticeStateData) Valid() bool {
+	switch e {
+	case Against:
+		return true
+	case Agrees:
+		return true
+	case InForce:
+		return true
+	case NotChecked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PracticeStateSetter.
+const (
+	NotYou PracticeStateSetter = "not_you"
+	You    PracticeStateSetter = "you"
+)
+
+// Valid indicates whether the value is a known member of the PracticeStateSetter enum.
+func (e PracticeStateSetter) Valid() bool {
+	switch e {
+	case NotYou:
+		return true
+	case You:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProposalConfidence.
 const (
 	High   ProposalConfidence = "high"
@@ -2153,7 +2237,7 @@ type AskChannelsRequest struct {
 type AskCheck struct {
 	Contact *string `json:"contact,omitempty"`
 
-	// Mode ask: a person key and a contact column; route: a key alone; none: no person key
+	// Mode ask: a person key and a contact column; route: a key alone; none: no person key; place_hour: zones and hours, no person key
 	Mode        string   `json:"mode"`
 	NotPossible []string `json:"notPossible"`
 	PersonKey   *string  `json:"personKey,omitempty"`
@@ -2293,9 +2377,147 @@ type AutofillSummary struct {
 	MinConfidence  float64        `json:"minConfidence"`
 }
 
+// BriefAnalysed defines model for BriefAnalysed.
+type BriefAnalysed struct {
+	Domain BriefDomain `json:"domain"`
+
+	// Fold The text under CEAP read this as
+	Fold *string `json:"fold,omitempty"`
+
+	// Honesty What CEAP cannot see in this data
+	Honesty *string       `json:"honesty,omitempty"`
+	Tables  *[]BriefTable `json:"tables,omitempty"`
+	Text    string        `json:"text"`
+}
+
+// BriefBuilt defines model for BriefBuilt.
+type BriefBuilt struct {
+	Fold   *string          `json:"fold,omitempty"`
+	Items  []BriefBuiltItem `json:"items"`
+	ReadAt *string          `json:"readAt,omitempty"`
+	Text   string           `json:"text"`
+}
+
+// BriefBuiltItem defines model for BriefBuiltItem.
+type BriefBuiltItem struct {
+	Count *int64 `json:"count,omitempty"`
+
+	// Engineer The AWS name
+	Engineer *string `json:"engineer,omitempty"`
+	Purpose  string  `json:"purpose"`
+	Size     *string `json:"size,omitempty"`
+
+	// Store S3 Tables, S3, S3 Vectors or DynamoDB
+	Store string `json:"store"`
+}
+
+// BriefCost defines model for BriefCost.
+type BriefCost struct {
+	Accuracy    *map[string]BriefCostAccuracy `json:"accuracy,omitempty"`
+	Avg14Usd    *float64                      `json:"avg14Usd,omitempty"`
+	ByService   *map[string]float64           `json:"byService,omitempty"`
+	Fold        *string                       `json:"fold,omitempty"`
+	NotCounted  []string                      `json:"notCounted"`
+	QuietDayUsd *float64                      `json:"quietDayUsd,omitempty"`
+
+	// Source ledger or glue_job_runs
+	Source string `json:"source"`
+	Text   string `json:"text"`
+}
+
+// BriefCostAccuracy defines model for BriefCost.Accuracy.
+type BriefCostAccuracy string
+
+// BriefDomain defines model for BriefDomain.
+type BriefDomain struct {
+	Changeable bool `json:"changeable"`
+
+	// From What the pick rests on
+	From *[]string `json:"from,omitempty"`
+
+	// Id A playbook domain id, other, or empty when not recognised
+	Id     string           `json:"id"`
+	Place  *string          `json:"place,omitempty"`
+	Reason *string          `json:"reason,omitempty"`
+	State  BriefDomainState `json:"state"`
+	Title  *string          `json:"title,omitempty"`
+}
+
+// BriefDomainState defines model for BriefDomain.State.
+type BriefDomainState string
+
 // BriefInput defines model for BriefInput.
 type BriefInput struct {
 	Text string `json:"text"`
+}
+
+// BriefItem defines model for BriefItem.
+type BriefItem struct {
+	Link *string `json:"link,omitempty"`
+
+	// Practice The state of a playbook practice on this data, as a pair
+	Practice *PracticeState `json:"practice,omitempty"`
+	ReadAs   *string        `json:"readAs,omitempty"`
+	Source   *BriefSource   `json:"source,omitempty"`
+
+	// Strength observed, estimated_from_change, proven_by_test or industry_source
+	Strength string `json:"strength"`
+	Text     string `json:"text"`
+}
+
+// BriefMain defines model for BriefMain.
+type BriefMain struct {
+	Table   string `json:"table"`
+	Version int    `json:"version"`
+}
+
+// BriefRunItem defines model for BriefRunItem.
+type BriefRunItem struct {
+	Last      *string  `json:"last,omitempty"`
+	Next      *string  `json:"next,omitempty"`
+	PerRunUsd *float64 `json:"perRunUsd,omitempty"`
+	Services  []string `json:"services"`
+	Title     *string  `json:"title,omitempty"`
+	Trigger   string   `json:"trigger"`
+}
+
+// BriefRuns defines model for BriefRuns.
+type BriefRuns struct {
+	Fold   *string        `json:"fold,omitempty"`
+	Items  []BriefRunItem `json:"items"`
+	ReadAt *string        `json:"readAt,omitempty"`
+	Text   string         `json:"text"`
+}
+
+// BriefSource defines model for BriefSource.
+type BriefSource struct {
+	Quote *string            `json:"quote,omitempty"`
+	Read  openapi_types.Date `json:"read"`
+	Title *string            `json:"title,omitempty"`
+	Url   string             `json:"url"`
+}
+
+// BriefSuggestion defines model for BriefSuggestion.
+type BriefSuggestion struct {
+	ActionId string `json:"actionId"`
+
+	// Kind One of: guidance, route, ask, review, plan, price_test
+	Kind string `json:"kind"`
+
+	// Mode place_hour for an ask by place and hour; route or letter for a price test
+	Mode   *string      `json:"mode,omitempty"`
+	Source *BriefSource `json:"source,omitempty"`
+
+	// State The state of a playbook practice on this data, as a pair
+	State *PracticeState `json:"state,omitempty"`
+	Text  string         `json:"text"`
+	Who   string         `json:"who"`
+}
+
+// BriefTable defines model for BriefTable.
+type BriefTable struct {
+	Noun string `json:"noun"`
+	Rows int64  `json:"rows"`
 }
 
 // BriefVersion defines model for BriefVersion.
@@ -2378,7 +2600,7 @@ type BusinessAction struct {
 	Guidance *GuidancePlan `json:"guidance,omitempty"`
 	Id       string        `json:"id"`
 
-	// Kind One of: guidance, route, ask, review, plan
+	// Kind One of: guidance, route, ask, review, plan, price_test
 	Kind  string `json:"kind"`
 	Lever string `json:"lever"`
 
@@ -3503,6 +3725,19 @@ type ExecutorConfigRequest struct {
 	Fix   *FixConfigRequest   `json:"fix,omitempty"`
 	Hold  *HoldConfigRequest  `json:"hold,omitempty"`
 	Route *RouteConfigRequest `json:"route,omitempty"`
+}
+
+// FamilyDomain defines model for FamilyDomain.
+type FamilyDomain struct {
+	Domain string `json:"domain"`
+	SetAt  string `json:"setAt"`
+	SetBy  string `json:"setBy"`
+}
+
+// FamilyDomainInput defines model for FamilyDomainInput.
+type FamilyDomainInput struct {
+	// Domain A playbook domain id, such as city_taxi, or other
+	Domain string `json:"domain"`
 }
 
 // FamilyNumbers The family's counts that every page reads; the total is the sum of the tables
@@ -5791,6 +6026,21 @@ type Pipeline struct {
 	Span string `json:"span"`
 }
 
+// PracticeState The state of a playbook practice on this data, as a pair
+type PracticeState struct {
+	Data   PracticeStateData   `json:"data"`
+	Setter PracticeStateSetter `json:"setter"`
+
+	// SetterName Who sets it when not you, as the NYC Taxi and Limousine Commission
+	SetterName *string `json:"setterName,omitempty"`
+}
+
+// PracticeStateData defines model for PracticeState.Data.
+type PracticeStateData string
+
+// PracticeStateSetter defines model for PracticeState.Setter.
+type PracticeStateSetter string
+
 // PresignedPost defines model for PresignedPost.
 type PresignedPost struct {
 	ExpiresAt time.Time         `json:"expiresAt"`
@@ -7351,6 +7601,31 @@ type ValueTiers struct {
 	Tiers     []ValueTier `json:"tiers"`
 }
 
+// WrittenBrief CEAP's brief of one family state. Stored sections (analysed, learnt, suggests) carry the version they were written for; built, runs and cost are read now
+type WrittenBrief struct {
+	Analysed BriefAnalysed `json:"analysed"`
+	Built    BriefBuilt    `json:"built"`
+	Cost     BriefCost     `json:"cost"`
+	Id       string        `json:"id"`
+	Learnt   []BriefItem   `json:"learnt"`
+	Main     BriefMain     `json:"main"`
+
+	// Reading True while CEAP still writes the brief of the current state
+	Reading *bool     `json:"reading,omitempty"`
+	Runs    BriefRuns `json:"runs"`
+
+	// Stale True when the stored sections were written for an older family state
+	Stale bool `json:"stale"`
+
+	// State The main table's version, a dot and 8 hex characters of the hash of every table:version pair, as 2.3f9a1c07
+	State    string            `json:"state"`
+	Suggests []BriefSuggestion `json:"suggests"`
+
+	// Version The version line, as Written for NYC Yellow version 2, 19 Dec 21:05 UTC. Built, Runs and Cost: now.
+	Version   *string `json:"version,omitempty"`
+	WrittenAt string  `json:"writtenAt"`
+}
+
 // DatasetId defines model for DatasetId.
 type DatasetId = string
 
@@ -7661,6 +7936,9 @@ type RemineFamiliesJSONRequestBody RemineFamiliesJSONBody
 
 // AskCeapJSONRequestBody defines body for AskCeap for application/json ContentType.
 type AskCeapJSONRequestBody = FreeAskRequest
+
+// SetFamilyDomainJSONRequestBody defines body for SetFamilyDomain for application/json ContentType.
+type SetFamilyDomainJSONRequestBody = FamilyDomainInput
 
 // StartModelRunJSONRequestBody defines body for StartModelRun for application/json ContentType.
 type StartModelRunJSONRequestBody = ModelRunRequest
@@ -8371,6 +8649,20 @@ type ClientInterface interface {
 	// Corresponds with GET /families/{id}/asks/{askId} (the `GetFreeAsk` operationId).
 	GetFreeAsk(ctx context.Context, id DatasetId, askId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// SetFamilyDomainWithBody Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with PUT /families/{id}/domain (the `SetFamilyDomain` operationId).
+	SetFamilyDomainWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// SetFamilyDomain Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with PUT /families/{id}/domain (the `SetFamilyDomain` operationId).
+	SetFamilyDomain(ctx context.Context, id DatasetId, body SetFamilyDomainJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetModelFindings Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
 	//
 	// Corresponds with GET /families/{id}/findings (the `GetModelFindings` operationId).
@@ -8480,6 +8772,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /families/{id}/understood (the `GetUnderstood` operationId).
 	GetUnderstood(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetWrittenBrief Read CEAP's brief of a family, what it analysed, learnt, built, runs, costs and suggests; code writes every number and Bedrock only the linking words
+	//
+	// Corresponds with GET /families/{id}/written-brief (the `GetWrittenBrief` operationId).
+	GetWrittenBrief(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetHealth Check that the stage is up and the token works
 	//
@@ -10543,6 +10840,40 @@ func (c *Client) GetFreeAsk(ctx context.Context, id DatasetId, askId string, req
 	return c.Client.Do(req)
 }
 
+// SetFamilyDomainWithBody Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with PUT /families/{id}/domain (the `SetFamilyDomain` operationId).
+func (c *Client) SetFamilyDomainWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetFamilyDomainRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// SetFamilyDomain Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with PUT /families/{id}/domain (the `SetFamilyDomain` operationId).
+func (c *Client) SetFamilyDomain(ctx context.Context, id DatasetId, body SetFamilyDomainJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewSetFamilyDomainRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetModelFindings Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
 //
 // Corresponds with GET /families/{id}/findings (the `GetModelFindings` operationId).
@@ -10823,6 +11154,21 @@ func (c *Client) SetEmptyReading(ctx context.Context, id DatasetId, body SetEmpt
 // Corresponds with GET /families/{id}/understood (the `GetUnderstood` operationId).
 func (c *Client) GetUnderstood(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetUnderstoodRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetWrittenBrief Read CEAP's brief of a family, what it analysed, learnt, built, runs, costs and suggests; code writes every number and Bedrock only the linking words
+//
+// Corresponds with GET /families/{id}/written-brief (the `GetWrittenBrief` operationId).
+func (c *Client) GetWrittenBrief(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetWrittenBriefRequest(c.Server, id)
 	if err != nil {
 		return nil, err
 	}
@@ -15320,6 +15666,53 @@ func NewGetFreeAskRequest(server string, id DatasetId, askId string) (*http.Requ
 	return req, nil
 }
 
+// NewSetFamilyDomainRequest calls the generic SetFamilyDomain builder with application/json body
+func NewSetFamilyDomainRequest(server string, id DatasetId, body SetFamilyDomainJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewSetFamilyDomainRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewSetFamilyDomainRequestWithBody constructs an http.Request for the SetFamilyDomain method, with any body, and a specified content type
+func NewSetFamilyDomainRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/domain"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPut, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetModelFindingsRequest constructs an http.Request for the GetModelFindings method
 func NewGetModelFindingsRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -15824,6 +16217,40 @@ func NewGetUnderstoodRequest(server string, id DatasetId) (*http.Request, error)
 	}
 
 	operationPath := "/families/" + pathParam0 + "/understood"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetWrittenBriefRequest constructs an http.Request for the GetWrittenBrief method
+func NewGetWrittenBriefRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/written-brief"
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -19890,6 +20317,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /families/{id}/asks/{askId} (the `GetFreeAsk` operationId).
 	GetFreeAskWithResponse(ctx context.Context, id DatasetId, askId string, reqEditors ...RequestEditorFn) (*GetFreeAskResponse, error)
 
+	// SetFamilyDomainWithBodyWithResponse Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /families/{id}/domain (the `SetFamilyDomain` operationId).
+	SetFamilyDomainWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetFamilyDomainResponse, error)
+
+	// SetFamilyDomainWithResponse Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with PUT /families/{id}/domain (the `SetFamilyDomain` operationId).
+	SetFamilyDomainWithResponse(ctx context.Context, id DatasetId, body SetFamilyDomainJSONRequestBody, reqEditors ...RequestEditorFn) (*SetFamilyDomainResponse, error)
+
 	// GetModelFindingsWithResponse Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -20015,6 +20456,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /families/{id}/understood (the `GetUnderstood` operationId).
 	GetUnderstoodWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetUnderstoodResponse, error)
+
+	// GetWrittenBriefWithResponse Read CEAP's brief of a family, what it analysed, learnt, built, runs, costs and suggests; code writes every number and Bedrock only the linking words
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/written-brief (the `GetWrittenBrief` operationId).
+	GetWrittenBriefWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetWrittenBriefResponse, error)
 
 	// GetHealthWithResponse Check that the stage is up and the token works
 	//
@@ -24930,6 +25378,82 @@ func (r GetFreeAskResponse) ContentType() string {
 	return ""
 }
 
+type SetFamilyDomainResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FamilyDomain
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON403 the response for an HTTP 403 `application/json` response
+	JSON403 *Forbidden
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r SetFamilyDomainResponse) GetJSON200() *FamilyDomain {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r SetFamilyDomainResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r SetFamilyDomainResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON403 returns the response for an HTTP 403 `application/json` response
+func (r SetFamilyDomainResponse) GetJSON403() *Forbidden {
+	return r.JSON403
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r SetFamilyDomainResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r SetFamilyDomainResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r SetFamilyDomainResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r SetFamilyDomainResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r SetFamilyDomainResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r SetFamilyDomainResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetModelFindingsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -25815,6 +26339,75 @@ func (r GetUnderstoodResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetUnderstoodResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetWrittenBriefResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *WrittenBrief
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetWrittenBriefResponse) GetJSON200() *WrittenBrief {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetWrittenBriefResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetWrittenBriefResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetWrittenBriefResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetWrittenBriefResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetWrittenBriefResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetWrittenBriefResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetWrittenBriefResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetWrittenBriefResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -31996,6 +32589,32 @@ func (c *ClientWithResponses) GetFreeAskWithResponse(ctx context.Context, id Dat
 	return ParseGetFreeAskResponse(rsp)
 }
 
+// SetFamilyDomainWithBodyWithResponse Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /families/{id}/domain (the `SetFamilyDomain` operationId).
+func (c *ClientWithResponses) SetFamilyDomainWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*SetFamilyDomainResponse, error) {
+	rsp, err := c.SetFamilyDomainWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetFamilyDomainResponse(rsp)
+}
+
+// SetFamilyDomainWithResponse Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with PUT /families/{id}/domain (the `SetFamilyDomain` operationId).
+func (c *ClientWithResponses) SetFamilyDomainWithResponse(ctx context.Context, id DatasetId, body SetFamilyDomainJSONRequestBody, reqEditors ...RequestEditorFn) (*SetFamilyDomainResponse, error) {
+	rsp, err := c.SetFamilyDomain(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseSetFamilyDomainResponse(rsp)
+}
+
 // GetModelFindingsWithResponse Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
 //
 // Returns a wrapper object for the known response body format(s).
@@ -32228,6 +32847,19 @@ func (c *ClientWithResponses) GetUnderstoodWithResponse(ctx context.Context, id 
 		return nil, err
 	}
 	return ParseGetUnderstoodResponse(rsp)
+}
+
+// GetWrittenBriefWithResponse Read CEAP's brief of a family, what it analysed, learnt, built, runs, costs and suggests; code writes every number and Bedrock only the linking words
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/written-brief (the `GetWrittenBrief` operationId).
+func (c *ClientWithResponses) GetWrittenBriefWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetWrittenBriefResponse, error) {
+	rsp, err := c.GetWrittenBrief(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetWrittenBriefResponse(rsp)
 }
 
 // GetHealthWithResponse Check that the stage is up and the token works
@@ -36837,6 +37469,67 @@ func ParseGetFreeAskResponse(rsp *http.Response) (*GetFreeAskResponse, error) {
 	return response, nil
 }
 
+// ParseSetFamilyDomainResponse parses an HTTP response from a SetFamilyDomainWithResponse call
+func ParseSetFamilyDomainResponse(rsp *http.Response) (*SetFamilyDomainResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &SetFamilyDomainResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FamilyDomain
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 403:
+		var dest Forbidden
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON403 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseGetModelFindingsResponse parses an HTTP response from a GetModelFindingsWithResponse call
 func ParseGetModelFindingsResponse(rsp *http.Response) (*GetModelFindingsResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -37523,6 +38216,60 @@ func ParseGetUnderstoodResponse(rsp *http.Response) (*GetUnderstoodResponse, err
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetWrittenBriefResponse parses an HTTP response from a GetWrittenBriefWithResponse call
+func ParseGetWrittenBriefResponse(rsp *http.Response) (*GetWrittenBriefResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetWrittenBriefResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest WrittenBrief
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
 
 	}
 

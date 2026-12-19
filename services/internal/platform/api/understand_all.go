@@ -49,6 +49,9 @@ func (s *Server) understandMissing(ctx context.Context) ([]UnderstoodStart, erro
 	var out []UnderstoodStart
 	var errs []error
 	for _, id := range mains {
+		if err := s.writeSnapshots(ctx, id); err != nil {
+			slog.WarnContext(ctx, "writing the brief snapshots failed", "family", id, "error", err)
+		}
 		step, err := s.understandFamily(ctx, id)
 		if err != nil {
 			errs = append(errs, err)

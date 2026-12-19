@@ -145,6 +145,48 @@ func (e AppSummaryRuntime) Valid() bool {
 	}
 }
 
+// Defines values for BriefCostAccuracy.
+const (
+	Close BriefCostAccuracy = "close"
+	Rough BriefCostAccuracy = "rough"
+)
+
+// Valid indicates whether the value is a known member of the BriefCostAccuracy enum.
+func (e BriefCostAccuracy) Valid() bool {
+	switch e {
+	case Close:
+		return true
+	case Rough:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for BriefDomainState.
+const (
+	NotRecognised BriefDomainState = "not_recognised"
+	Other         BriefDomainState = "other"
+	Owner         BriefDomainState = "owner"
+	Picked        BriefDomainState = "picked"
+)
+
+// Valid indicates whether the value is a known member of the BriefDomainState enum.
+func (e BriefDomainState) Valid() bool {
+	switch e {
+	case NotRecognised:
+		return true
+	case Other:
+		return true
+	case Owner:
+		return true
+	case Picked:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for BudgetLimitKind.
 const (
 	BudgetLimitKindAi   BudgetLimitKind = "ai"
@@ -1276,6 +1318,48 @@ func (e PaymentType) Valid() bool {
 	}
 }
 
+// Defines values for PracticeStateData.
+const (
+	Against    PracticeStateData = "against"
+	Agrees     PracticeStateData = "agrees"
+	InForce    PracticeStateData = "in_force"
+	NotChecked PracticeStateData = "not_checked"
+)
+
+// Valid indicates whether the value is a known member of the PracticeStateData enum.
+func (e PracticeStateData) Valid() bool {
+	switch e {
+	case Against:
+		return true
+	case Agrees:
+		return true
+	case InForce:
+		return true
+	case NotChecked:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for PracticeStateSetter.
+const (
+	NotYou PracticeStateSetter = "not_you"
+	You    PracticeStateSetter = "you"
+)
+
+// Valid indicates whether the value is a known member of the PracticeStateSetter enum.
+func (e PracticeStateSetter) Valid() bool {
+	switch e {
+	case NotYou:
+		return true
+	case You:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ProposalConfidence.
 const (
 	High   ProposalConfidence = "high"
@@ -2156,7 +2240,7 @@ type AskChannelsRequest struct {
 type AskCheck struct {
 	Contact *string `json:"contact,omitempty"`
 
-	// Mode ask: a person key and a contact column; route: a key alone; none: no person key
+	// Mode ask: a person key and a contact column; route: a key alone; none: no person key; place_hour: zones and hours, no person key
 	Mode        string   `json:"mode"`
 	NotPossible []string `json:"notPossible"`
 	PersonKey   *string  `json:"personKey,omitempty"`
@@ -2296,9 +2380,147 @@ type AutofillSummary struct {
 	MinConfidence  float64        `json:"minConfidence"`
 }
 
+// BriefAnalysed defines model for BriefAnalysed.
+type BriefAnalysed struct {
+	Domain BriefDomain `json:"domain"`
+
+	// Fold The text under CEAP read this as
+	Fold *string `json:"fold,omitempty"`
+
+	// Honesty What CEAP cannot see in this data
+	Honesty *string       `json:"honesty,omitempty"`
+	Tables  *[]BriefTable `json:"tables,omitempty"`
+	Text    string        `json:"text"`
+}
+
+// BriefBuilt defines model for BriefBuilt.
+type BriefBuilt struct {
+	Fold   *string          `json:"fold,omitempty"`
+	Items  []BriefBuiltItem `json:"items"`
+	ReadAt *string          `json:"readAt,omitempty"`
+	Text   string           `json:"text"`
+}
+
+// BriefBuiltItem defines model for BriefBuiltItem.
+type BriefBuiltItem struct {
+	Count *int64 `json:"count,omitempty"`
+
+	// Engineer The AWS name
+	Engineer *string `json:"engineer,omitempty"`
+	Purpose  string  `json:"purpose"`
+	Size     *string `json:"size,omitempty"`
+
+	// Store S3 Tables, S3, S3 Vectors or DynamoDB
+	Store string `json:"store"`
+}
+
+// BriefCost defines model for BriefCost.
+type BriefCost struct {
+	Accuracy    *map[string]BriefCostAccuracy `json:"accuracy,omitempty"`
+	Avg14Usd    *float64                      `json:"avg14Usd,omitempty"`
+	ByService   *map[string]float64           `json:"byService,omitempty"`
+	Fold        *string                       `json:"fold,omitempty"`
+	NotCounted  []string                      `json:"notCounted"`
+	QuietDayUsd *float64                      `json:"quietDayUsd,omitempty"`
+
+	// Source ledger or glue_job_runs
+	Source string `json:"source"`
+	Text   string `json:"text"`
+}
+
+// BriefCostAccuracy defines model for BriefCost.Accuracy.
+type BriefCostAccuracy string
+
+// BriefDomain defines model for BriefDomain.
+type BriefDomain struct {
+	Changeable bool `json:"changeable"`
+
+	// From What the pick rests on
+	From *[]string `json:"from,omitempty"`
+
+	// Id A playbook domain id, other, or empty when not recognised
+	Id     string           `json:"id"`
+	Place  *string          `json:"place,omitempty"`
+	Reason *string          `json:"reason,omitempty"`
+	State  BriefDomainState `json:"state"`
+	Title  *string          `json:"title,omitempty"`
+}
+
+// BriefDomainState defines model for BriefDomain.State.
+type BriefDomainState string
+
 // BriefInput defines model for BriefInput.
 type BriefInput struct {
 	Text string `json:"text"`
+}
+
+// BriefItem defines model for BriefItem.
+type BriefItem struct {
+	Link *string `json:"link,omitempty"`
+
+	// Practice The state of a playbook practice on this data, as a pair
+	Practice *PracticeState `json:"practice,omitempty"`
+	ReadAs   *string        `json:"readAs,omitempty"`
+	Source   *BriefSource   `json:"source,omitempty"`
+
+	// Strength observed, estimated_from_change, proven_by_test or industry_source
+	Strength string `json:"strength"`
+	Text     string `json:"text"`
+}
+
+// BriefMain defines model for BriefMain.
+type BriefMain struct {
+	Table   string `json:"table"`
+	Version int    `json:"version"`
+}
+
+// BriefRunItem defines model for BriefRunItem.
+type BriefRunItem struct {
+	Last      *string  `json:"last,omitempty"`
+	Next      *string  `json:"next,omitempty"`
+	PerRunUsd *float64 `json:"perRunUsd,omitempty"`
+	Services  []string `json:"services"`
+	Title     *string  `json:"title,omitempty"`
+	Trigger   string   `json:"trigger"`
+}
+
+// BriefRuns defines model for BriefRuns.
+type BriefRuns struct {
+	Fold   *string        `json:"fold,omitempty"`
+	Items  []BriefRunItem `json:"items"`
+	ReadAt *string        `json:"readAt,omitempty"`
+	Text   string         `json:"text"`
+}
+
+// BriefSource defines model for BriefSource.
+type BriefSource struct {
+	Quote *string            `json:"quote,omitempty"`
+	Read  openapi_types.Date `json:"read"`
+	Title *string            `json:"title,omitempty"`
+	Url   string             `json:"url"`
+}
+
+// BriefSuggestion defines model for BriefSuggestion.
+type BriefSuggestion struct {
+	ActionId string `json:"actionId"`
+
+	// Kind One of: guidance, route, ask, review, plan, price_test
+	Kind string `json:"kind"`
+
+	// Mode place_hour for an ask by place and hour; route or letter for a price test
+	Mode   *string      `json:"mode,omitempty"`
+	Source *BriefSource `json:"source,omitempty"`
+
+	// State The state of a playbook practice on this data, as a pair
+	State *PracticeState `json:"state,omitempty"`
+	Text  string         `json:"text"`
+	Who   string         `json:"who"`
+}
+
+// BriefTable defines model for BriefTable.
+type BriefTable struct {
+	Noun string `json:"noun"`
+	Rows int64  `json:"rows"`
 }
 
 // BriefVersion defines model for BriefVersion.
@@ -2381,7 +2603,7 @@ type BusinessAction struct {
 	Guidance *GuidancePlan `json:"guidance,omitempty"`
 	Id       string        `json:"id"`
 
-	// Kind One of: guidance, route, ask, review, plan
+	// Kind One of: guidance, route, ask, review, plan, price_test
 	Kind  string `json:"kind"`
 	Lever string `json:"lever"`
 
@@ -3506,6 +3728,19 @@ type ExecutorConfigRequest struct {
 	Fix   *FixConfigRequest   `json:"fix,omitempty"`
 	Hold  *HoldConfigRequest  `json:"hold,omitempty"`
 	Route *RouteConfigRequest `json:"route,omitempty"`
+}
+
+// FamilyDomain defines model for FamilyDomain.
+type FamilyDomain struct {
+	Domain string `json:"domain"`
+	SetAt  string `json:"setAt"`
+	SetBy  string `json:"setBy"`
+}
+
+// FamilyDomainInput defines model for FamilyDomainInput.
+type FamilyDomainInput struct {
+	// Domain A playbook domain id, such as city_taxi, or other
+	Domain string `json:"domain"`
 }
 
 // FamilyNumbers The family's counts that every page reads; the total is the sum of the tables
@@ -5794,6 +6029,21 @@ type Pipeline struct {
 	Span string `json:"span"`
 }
 
+// PracticeState The state of a playbook practice on this data, as a pair
+type PracticeState struct {
+	Data   PracticeStateData   `json:"data"`
+	Setter PracticeStateSetter `json:"setter"`
+
+	// SetterName Who sets it when not you, as the NYC Taxi and Limousine Commission
+	SetterName *string `json:"setterName,omitempty"`
+}
+
+// PracticeStateData defines model for PracticeState.Data.
+type PracticeStateData string
+
+// PracticeStateSetter defines model for PracticeState.Setter.
+type PracticeStateSetter string
+
 // PresignedPost defines model for PresignedPost.
 type PresignedPost struct {
 	ExpiresAt time.Time         `json:"expiresAt"`
@@ -7354,6 +7604,31 @@ type ValueTiers struct {
 	Tiers     []ValueTier `json:"tiers"`
 }
 
+// WrittenBrief CEAP's brief of one family state. Stored sections (analysed, learnt, suggests) carry the version they were written for; built, runs and cost are read now
+type WrittenBrief struct {
+	Analysed BriefAnalysed `json:"analysed"`
+	Built    BriefBuilt    `json:"built"`
+	Cost     BriefCost     `json:"cost"`
+	Id       string        `json:"id"`
+	Learnt   []BriefItem   `json:"learnt"`
+	Main     BriefMain     `json:"main"`
+
+	// Reading True while CEAP still writes the brief of the current state
+	Reading *bool     `json:"reading,omitempty"`
+	Runs    BriefRuns `json:"runs"`
+
+	// Stale True when the stored sections were written for an older family state
+	Stale bool `json:"stale"`
+
+	// State The main table's version, a dot and 8 hex characters of the hash of every table:version pair, as 2.3f9a1c07
+	State    string            `json:"state"`
+	Suggests []BriefSuggestion `json:"suggests"`
+
+	// Version The version line, as Written for NYC Yellow version 2, 19 Dec 21:05 UTC. Built, Runs and Cost: now.
+	Version   *string `json:"version,omitempty"`
+	WrittenAt string  `json:"writtenAt"`
+}
+
 // DatasetId defines model for DatasetId.
 type DatasetId = string
 
@@ -7665,6 +7940,9 @@ type RemineFamiliesJSONRequestBody RemineFamiliesJSONBody
 // AskCeapJSONRequestBody defines body for AskCeap for application/json ContentType.
 type AskCeapJSONRequestBody = FreeAskRequest
 
+// SetFamilyDomainJSONRequestBody defines body for SetFamilyDomain for application/json ContentType.
+type SetFamilyDomainJSONRequestBody = FamilyDomainInput
+
 // StartModelRunJSONRequestBody defines body for StartModelRun for application/json ContentType.
 type StartModelRunJSONRequestBody = ModelRunRequest
 
@@ -7958,6 +8236,9 @@ type ServerInterface interface {
 	// GetFreeAsk Read a running or finished free ask; a finished query is turned into its answer on this read
 	// (GET /families/{id}/asks/{askId})
 	GetFreeAsk(w http.ResponseWriter, r *http.Request, id DatasetId, askId string)
+	// SetFamilyDomain Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+	// (PUT /families/{id}/domain)
+	SetFamilyDomain(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetModelFindings Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
 	// (GET /families/{id}/findings)
 	GetModelFindings(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -7997,6 +8278,9 @@ type ServerInterface interface {
 	// GetUnderstood Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
 	// (GET /families/{id}/understood)
 	GetUnderstood(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetWrittenBrief Read CEAP's brief of a family, what it analysed, learnt, built, runs, costs and suggests; code writes every number and Bedrock only the linking words
+	// (GET /families/{id}/written-brief)
+	GetWrittenBrief(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
@@ -10123,6 +10407,32 @@ func (siw *ServerInterfaceWrapper) GetFreeAsk(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// SetFamilyDomain operation middleware
+func (siw *ServerInterfaceWrapper) SetFamilyDomain(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.SetFamilyDomain(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetModelFindings operation middleware
 func (siw *ServerInterfaceWrapper) GetModelFindings(w http.ResponseWriter, r *http.Request) {
 
@@ -10470,6 +10780,32 @@ func (siw *ServerInterfaceWrapper) GetUnderstood(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetUnderstood(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetWrittenBrief operation middleware
+func (siw *ServerInterfaceWrapper) GetWrittenBrief(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetWrittenBrief(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -12850,6 +13186,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/hypotheses", wrapper.GetHypotheses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/models/{finder}", wrapper.GetModelPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/models/{finder}/runs", wrapper.StartModelRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/written-brief", wrapper.GetWrittenBrief)
+	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/domain", wrapper.SetFamilyDomain)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/policies/peak-fee", wrapper.GetPeakFeePolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/policies/peak-fee", wrapper.SetPeakFeePolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
@@ -17556,6 +17894,99 @@ func (response GetFreeAsk502JSONResponse) VisitGetFreeAskResponse(w http.Respons
 	return err
 }
 
+type SetFamilyDomainRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *SetFamilyDomainJSONRequestBody
+}
+
+type SetFamilyDomainResponseObject interface {
+	VisitSetFamilyDomainResponse(w http.ResponseWriter) error
+}
+
+type SetFamilyDomain200JSONResponse FamilyDomain
+
+func (response SetFamilyDomain200JSONResponse) VisitSetFamilyDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFamilyDomain400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response SetFamilyDomain400JSONResponse) VisitSetFamilyDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFamilyDomain401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response SetFamilyDomain401JSONResponse) VisitSetFamilyDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFamilyDomain403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response SetFamilyDomain403JSONResponse) VisitSetFamilyDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFamilyDomain404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response SetFamilyDomain404JSONResponse) VisitSetFamilyDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type SetFamilyDomain501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response SetFamilyDomain501JSONResponse) VisitSetFamilyDomainResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetModelFindingsRequestObject struct {
 	Id DatasetId `json:"id"`
 }
@@ -18549,6 +18980,84 @@ func (response GetUnderstood404JSONResponse) VisitGetUnderstoodResponse(w http.R
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWrittenBriefRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetWrittenBriefResponseObject interface {
+	VisitGetWrittenBriefResponse(w http.ResponseWriter) error
+}
+
+type GetWrittenBrief200JSONResponse WrittenBrief
+
+func (response GetWrittenBrief200JSONResponse) VisitGetWrittenBriefResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWrittenBrief400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetWrittenBrief400JSONResponse) VisitGetWrittenBriefResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWrittenBrief401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetWrittenBrief401JSONResponse) VisitGetWrittenBriefResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWrittenBrief404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetWrittenBrief404JSONResponse) VisitGetWrittenBriefResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetWrittenBrief501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetWrittenBrief501JSONResponse) VisitGetWrittenBriefResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -24156,6 +24665,9 @@ type StrictServerInterface interface {
 	// GetFreeAsk Read a running or finished free ask; a finished query is turned into its answer on this read
 	// (GET /families/{id}/asks/{askId})
 	GetFreeAsk(ctx context.Context, request GetFreeAskRequestObject) (GetFreeAskResponseObject, error)
+	// SetFamilyDomain Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+	// (PUT /families/{id}/domain)
+	SetFamilyDomain(ctx context.Context, request SetFamilyDomainRequestObject) (SetFamilyDomainResponseObject, error)
 	// GetModelFindings Read what the models found for the newest version of a family, at most 4 judged findings and the finders that did not run with why
 	// (GET /families/{id}/findings)
 	GetModelFindings(ctx context.Context, request GetModelFindingsRequestObject) (GetModelFindingsResponseObject, error)
@@ -24195,6 +24707,9 @@ type StrictServerInterface interface {
 	// GetUnderstood Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
 	// (GET /families/{id}/understood)
 	GetUnderstood(ctx context.Context, request GetUnderstoodRequestObject) (GetUnderstoodResponseObject, error)
+	// GetWrittenBrief Read CEAP's brief of a family, what it analysed, learnt, built, runs, costs and suggests; code writes every number and Bedrock only the linking words
+	// (GET /families/{id}/written-brief)
+	GetWrittenBrief(ctx context.Context, request GetWrittenBriefRequestObject) (GetWrittenBriefResponseObject, error)
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
@@ -26319,6 +26834,39 @@ func (sh *strictHandler) GetFreeAsk(w http.ResponseWriter, r *http.Request, id D
 	}
 }
 
+// SetFamilyDomain operation middleware
+func (sh *strictHandler) SetFamilyDomain(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request SetFamilyDomainRequestObject
+
+	request.Id = id
+
+	var body SetFamilyDomainJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.SetFamilyDomain(ctx, request.(SetFamilyDomainRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "SetFamilyDomain")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(SetFamilyDomainResponseObject); ok {
+		if err := validResponse.VisitSetFamilyDomainResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // GetModelFindings operation middleware
 func (sh *strictHandler) GetModelFindings(w http.ResponseWriter, r *http.Request, id DatasetId) {
 	var request GetModelFindingsRequestObject
@@ -26687,6 +27235,32 @@ func (sh *strictHandler) GetUnderstood(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetUnderstoodResponseObject); ok {
 		if err := validResponse.VisitGetUnderstoodResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetWrittenBrief operation middleware
+func (sh *strictHandler) GetWrittenBrief(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetWrittenBriefRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetWrittenBrief(ctx, request.(GetWrittenBriefRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetWrittenBrief")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetWrittenBriefResponseObject); ok {
+		if err := validResponse.VisitGetWrittenBriefResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

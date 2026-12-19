@@ -1287,6 +1287,60 @@ paths:
           $ref: "#/components/responses/Conflict"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /families/{id}/written-brief:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getWrittenBrief
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read CEAP's brief of a family, what it analysed, learnt, built, runs, costs and suggests; code writes every number and Bedrock only the linking words
+      responses:
+        "200":
+          description: The brief of the family's current state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WrittenBrief"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+  /families/{id}/domain:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    put:
+      operationId: setFamilyDomain
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FamilyDomainInput"
+      responses:
+        "200":
+          description: The stored choice
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyDomain"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /families/{id}/policies/peak-fee:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -7365,7 +7419,7 @@ components:
         goal: { type: string, description: The goal the action serves; a brief goal or the role's goal }
         rank: { type: integer }
         lever: { type: string }
-        kind: { type: string, description: "One of: guidance, route, ask, review, plan" }
+        kind: { type: string, description: "One of: guidance, route, ask, review, plan, price_test" }
         title: { type: string }
         where: { type: string, description: The hours, places or rows the action is for }
         effect: { type: string, description: "The expected effect with its strength, or \"Effect unknown, needs a test.\"" }
@@ -7404,7 +7458,7 @@ components:
       type: object
       required: [mode, text, possible, notPossible]
       properties:
-        mode: { type: string, description: "ask: a person key and a contact column; route: a key alone; none: no person key" }
+        mode: { type: string, description: "ask: a person key and a contact column; route: a key alone; none: no person key; place_hour: zones and hours, no person key" }
         personKey: { type: string }
         contact: { type: string }
         text: { type: string }
@@ -9188,6 +9242,152 @@ components:
         runs:
           type: array
           items: { $ref: "#/components/schemas/ModelRun" }
+    FamilyDomainInput:
+      type: object
+      required: [domain]
+      properties:
+        domain: { type: string, pattern: "^[a-z][a-z_]{1,39}$", description: "A playbook domain id, such as city_taxi, or other" }
+    FamilyDomain:
+      type: object
+      required: [domain, setBy, setAt]
+      properties:
+        domain: { type: string }
+        setBy: { type: string }
+        setAt: { type: string }
+    WrittenBrief:
+      type: object
+      description: CEAP's brief of one family state. Stored sections (analysed, learnt, suggests) carry the version they were written for; built, runs and cost are read now
+      required: [id, main, state, writtenAt, stale, analysed, learnt, built, runs, cost, suggests]
+      properties:
+        id: { type: string }
+        main: { $ref: "#/components/schemas/BriefMain" }
+        state: { type: string, description: "The main table's version, a dot and 8 hex characters of the hash of every table:version pair, as 2.3f9a1c07" }
+        writtenAt: { type: string }
+        stale: { type: boolean, description: True when the stored sections were written for an older family state }
+        reading: { type: boolean, description: True while CEAP still writes the brief of the current state }
+        version: { type: string, description: "The version line, as Written for NYC Yellow version 2, 19 Dec 21:05 UTC. Built, Runs and Cost: now." }
+        analysed: { $ref: "#/components/schemas/BriefAnalysed" }
+        learnt: { type: array, items: { $ref: "#/components/schemas/BriefItem" } }
+        built: { $ref: "#/components/schemas/BriefBuilt" }
+        runs: { $ref: "#/components/schemas/BriefRuns" }
+        cost: { $ref: "#/components/schemas/BriefCost" }
+        suggests: { type: array, items: { $ref: "#/components/schemas/BriefSuggestion" } }
+    BriefMain:
+      type: object
+      required: [table, version]
+      properties:
+        table: { type: string }
+        version: { type: integer }
+    BriefAnalysed:
+      type: object
+      required: [text, domain]
+      properties:
+        text: { type: string }
+        domain: { $ref: "#/components/schemas/BriefDomain" }
+        honesty: { type: string, description: What CEAP cannot see in this data, from the answers' cannot lines }
+        tables: { type: array, items: { $ref: "#/components/schemas/BriefTable" } }
+        fold: { type: string, description: "The text under CEAP read this as" }
+    BriefDomain:
+      type: object
+      required: [id, state, changeable]
+      properties:
+        id: { type: string, description: "A playbook domain id, other, or empty when not recognised" }
+        state: { type: string, enum: [picked, owner, other, not_recognised] }
+        title: { type: string }
+        place: { type: string }
+        from: { type: array, items: { type: string }, description: What the pick rests on, in words }
+        reason: { type: string }
+        changeable: { type: boolean }
+    BriefTable:
+      type: object
+      required: [noun, rows]
+      properties:
+        noun: { type: string }
+        rows: { type: integer, format: int64 }
+    BriefItem:
+      type: object
+      required: [text, strength]
+      properties:
+        text: { type: string }
+        strength: { type: string, description: "observed, estimated_from_change, proven_by_test or industry_source" }
+        readAs: { type: string }
+        link: { type: string }
+        source: { $ref: "#/components/schemas/BriefSource" }
+        practice: { $ref: "#/components/schemas/PracticeState" }
+    BriefSource:
+      type: object
+      required: [url, read]
+      properties:
+        url: { type: string }
+        read: { type: string, format: date }
+        quote: { type: string }
+        title: { type: string }
+    PracticeState:
+      type: object
+      description: The state of a playbook practice on this data, as a pair
+      required: [data, setter]
+      properties:
+        data: { type: string, enum: [in_force, agrees, against, not_checked] }
+        setter: { type: string, enum: [you, not_you] }
+        setterName: { type: string, description: "Who sets it when not you, as the NYC Taxi and Limousine Commission" }
+    BriefBuilt:
+      type: object
+      required: [text, items]
+      properties:
+        text: { type: string }
+        readAt: { type: string }
+        fold: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/BriefBuiltItem" } }
+    BriefBuiltItem:
+      type: object
+      required: [purpose, store]
+      properties:
+        purpose: { type: string }
+        store: { type: string, description: "S3 Tables, S3, S3 Vectors or DynamoDB" }
+        size: { type: string }
+        count: { type: integer, format: int64 }
+        engineer: { type: string, description: The AWS name, for a caller with the administer right }
+    BriefRuns:
+      type: object
+      required: [text, items]
+      properties:
+        text: { type: string }
+        readAt: { type: string }
+        fold: { type: string }
+        items: { type: array, items: { $ref: "#/components/schemas/BriefRunItem" } }
+    BriefRunItem:
+      type: object
+      required: [trigger, services]
+      properties:
+        trigger: { type: string }
+        services: { type: array, items: { type: string } }
+        title: { type: string }
+        last: { type: string }
+        next: { type: string }
+        perRunUsd: { type: number, format: double }
+    BriefCost:
+      type: object
+      required: [text, notCounted, source]
+      properties:
+        text: { type: string }
+        quietDayUsd: { type: number, format: double }
+        avg14Usd: { type: number, format: double }
+        byService: { type: object, additionalProperties: { type: number, format: double } }
+        accuracy: { type: object, additionalProperties: { type: string, enum: [close, rough] } }
+        notCounted: { type: array, items: { type: string } }
+        source: { type: string, description: "ledger or glue_job_runs" }
+        fold: { type: string }
+    BriefSuggestion:
+      type: object
+      required: [text, actionId, kind, who]
+      properties:
+        text: { type: string }
+        actionId: { type: string }
+        kind: { type: string, description: "One of: guidance, route, ask, review, plan, price_test" }
+        mode: { type: string, description: "place_hour for an ask by place and hour; route or letter for a price test" }
+        who: { type: string }
+        state: { $ref: "#/components/schemas/PracticeState" }
+        source: { $ref: "#/components/schemas/BriefSource" }
     PeakFeePolicy:
       type: object
       required: [zones, hours, amount, currency]
