@@ -86,25 +86,31 @@ export function AnswerCard({ answer, onAgain, onPick }: { answer: FreeAskAnswer;
   );
 }
 
+function AskForm({ id, compact, pending, onAsk }: { id: string; compact: boolean; pending: boolean; onAsk: (text: string) => void }) {
+  const [text, setText] = useState('');
+  const submit = (e: FormEvent) => {
+    e.preventDefault();
+    if (text.trim()) onAsk(text.trim());
+  };
+  return (
+    <form onSubmit={submit} className="ask-form">
+      <label htmlFor={`ask-${id}`} className={compact ? 'visually-hidden' : undefined}>Ask CEAP in your own words</label>
+      <input id={`ask-${id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder={compact ? 'Ask CEAP in your own words' : 'For example: how many rows in 2016?'} />
+      <Button type="submit" disabled={pending || !text.trim()}>{pending ? 'Asking' : 'Ask'}</Button>
+    </form>
+  );
+}
+
 /** AskBox lets a person ask a question about the family in their own words. */
 export function AskBox({ id, compact = false }: { id: string; compact?: boolean }) {
-  const [text, setText] = useState('');
   const ask = useAsk(id);
   const running = useRunning(id, ask.data);
   const answer = running.data ?? ask.data;
-  const submit = (e: FormEvent) => {
-    e.preventDefault();
-    if (text.trim()) ask.mutate({ text: text.trim() });
-  };
   const again = () => answer?.plan && ask.mutate({ plan: answer.plan });
-  const pick = (reading: number) => answer && ask.mutate({ reading, askId: answer.askId, text });
+  const pick = (reading: number) => answer && ask.mutate({ reading, askId: answer.askId });
   return (
     <div className="ask-box">
-      <form onSubmit={submit} className="ask-form">
-        <label htmlFor={`ask-${id}`} className={compact ? 'visually-hidden' : undefined}>Ask CEAP in your own words</label>
-        <input id={`ask-${id}`} value={text} onChange={(e) => setText(e.target.value)} maxLength={1000} placeholder={compact ? 'Ask CEAP in your own words' : 'For example: how many rows in 2016?'} />
-        <Button type="submit" disabled={ask.isPending || !text.trim()}>{ask.isPending ? 'Asking' : 'Ask'}</Button>
-      </form>
+      <AskForm id={id} compact={compact} pending={ask.isPending} onAsk={(text) => ask.mutate({ text })} />
       {ask.isError && <p role="alert">CEAP could not answer: {String(ask.error)}</p>}
       {answer && <AnswerCard answer={answer} onAgain={again} onPick={pick} />}
     </div>
