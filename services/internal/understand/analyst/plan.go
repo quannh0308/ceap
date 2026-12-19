@@ -92,15 +92,6 @@ func (k *Checker) timeSeries(p askceap.Plan) askceap.Plan {
 	return p
 }
 
-func grainNamed(shape, name string) (askceap.Grain, bool) {
-	for _, g := range askceap.GrainsOf(shape) {
-		if g.Name == name {
-			return g, true
-		}
-	}
-	return askceap.Grain{}, false
-}
-
 func (k *Checker) cubeByName(name string) *askceap.Table {
 	if k.Scope == nil {
 		return nil
