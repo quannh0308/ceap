@@ -27,6 +27,7 @@ import (
 const (
 	queryWait      = 13 * time.Minute
 	timeoutMinutes = 15
+	reserveTries   = 5
 )
 
 var errNoSQL = errors.New("a heavy query needs its SQL and the bytes it reads")
@@ -73,7 +74,7 @@ func run(ctx context.Context, b budget, q runner, e event) (result, error) {
 		step = "query"
 	}
 	est := estimate.Athena(e.Bytes)
-	held, err := b.Handle(ctx, gate.Request{Unit: e.Unit, Step: step, USD: est.USD, TimeoutMinutes: timeoutMinutes, Record: e.Record, Kind: e.Kind})
+	held, err := reserve(ctx, b, gate.Request{Unit: e.Unit, Step: step, USD: est.USD, TimeoutMinutes: timeoutMinutes, Record: e.Record, Kind: e.Kind})
 	if err != nil {
 		return result{}, err
 	}
@@ -90,6 +91,19 @@ func run(ctx context.Context, b budget, q runner, e event) (result, error) {
 		rows = rows[:readout.MaxRows]
 	}
 	return result{Rows: rows, QueryID: id, ScannedBytes: scanned, EstimateUSD: est.USD, ActualUSD: actual}, settleErr
+}
+
+// reserve holds the estimate, and tries again when another start changed the same budget items at the same time.
+func reserve(ctx context.Context, b budget, r gate.Request) (gate.Response, error) {
+	var err error
+	for n := range reserveTries {
+		var held gate.Response
+		if held, err = b.Handle(ctx, r); !errors.Is(err, org.ErrConflict) {
+			return held, err
+		}
+		time.Sleep(time.Duration(100*(n+1)) * time.Millisecond)
+	}
+	return gate.Response{}, err
 }
 
 type blobs interface {

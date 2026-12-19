@@ -38,8 +38,10 @@ type Table struct {
 	Measures []string          `json:"measures,omitempty"`
 	Units    map[string]string `json:"units,omitempty"`
 	Rules    string            `json:"-"`
-	Bytes    int64             `json:"-"`
-	Rows     int64             `json:"rows,omitempty"`
+	// Counts are the label and payment counts this cube keeps: outcome, card or cash.
+	Counts []string `json:"counts,omitempty"`
+	Bytes  int64    `json:"-"`
+	Rows   int64    `json:"rows,omitempty"`
 }
 
 // Column finds a column of the table by name.

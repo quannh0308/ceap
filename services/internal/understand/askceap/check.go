@@ -247,8 +247,10 @@ func (c *Checked) checkCubeMeasure(m Measure) error {
 	switch {
 	case m.Column != "":
 		return refuse("a cube measure takes no column")
-	case slices.Contains(cubeCounts, m.Measure):
+	case slices.Contains(cubeCounts, m.Measure) && c.keptCount(m.Measure):
 		return nil
+	case slices.Contains(cubeCounts, m.Measure):
+		return refuse("the %s grain keeps no %s count for this data", c.Grain.Name, m.Measure)
 	case (kind == "sum" || kind == "mean") && slices.Contains(c.Table.Measures, args[0]):
 		return nil
 	case kind == "share" && args[0] == args[1]:
@@ -261,9 +263,21 @@ func (c *Checked) checkCubeMeasure(m Measure) error {
 	return refuse("measure %q is not a cube measure of %s", m.Measure, c.Table.Name)
 }
 
+// keptCount says whether the cube keeps a count at this grain: rows and clean rows always; the label and payment
+// counts only where the data has them, and never on by_value, which counts rows only.
+func (c *Checked) keptCount(m string) bool {
+	switch m {
+	case "rows", "clean_rows":
+		return true
+	case "outcome", "card", "cash":
+		return slices.Contains(c.Table.Counts, m) && !c.Grain.ByKind
+	}
+	return false
+}
+
 func (c *Checked) countMeasure(m string) bool {
 	if slices.Contains(cubeCounts, m) {
-		return true
+		return c.keptCount(m)
 	}
 	kind, args := measureKind(m)
 	return kind == "sum" && slices.Contains(c.Table.Measures, args[0])

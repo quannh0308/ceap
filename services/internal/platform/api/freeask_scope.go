@@ -28,6 +28,12 @@ func cubeTable(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Tab
 		out.Units["_duration"] = "seconds"
 	}
 	out.Columns = cubeKeys(p, base)
+	if p.Outcome != "" {
+		out.Counts = append(out.Counts, "outcome")
+	}
+	if p.Card != "" {
+		out.Counts = append(out.Counts, "card", "cash")
+	}
 	return out
 }
 

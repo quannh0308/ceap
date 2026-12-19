@@ -15,8 +15,8 @@ func taxiScope() *Scope {
 		Family: "nyc_yellow", Unit: "ops", CubeAt: "2026-12-01T00:00:00Z", RuleHash: "r1", Fingerprint: "f1", DataDate: "2016-12-31",
 		Tables: []Table{
 			{Name: "ds_nyc_yellow__cube", Dataset: "nyc_yellow", Version: 2, Cube: true, Shape: "trip", Noun: "rides",
-				Measures: []string{"fare_amount", "tip_amount", "trip_distance", "_duration"},
-				Units:    map[string]string{"fare_amount": "dollars", "tip_amount": "dollars", "trip_distance": "miles", "_duration": "seconds"},
+				Measures: []string{"fare_amount", "tip_amount", "trip_distance", "_duration"}, Counts: []string{"card", "cash"},
+				Units: map[string]string{"fare_amount": "dollars", "tip_amount": "dollars", "trip_distance": "miles", "_duration": "seconds"},
 				Columns: []Column{{Name: "place", Words: "pickup zone", Type: "string"}, {Name: "day_type", Words: "weekday or weekend", Type: "string", Values: []string{"weekday", "weekend"}},
 					{Name: "extra", Words: "day or night", Type: "string", Values: []string{"day", "night", "other"}}, {Name: "hour", Type: "int"},
 					{Name: "kind", Words: "column", Type: "string", Values: []string{"payment_type", "vendor_id"}}}},

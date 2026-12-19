@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/platform/gate"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
 )
 
@@ -70,6 +71,26 @@ type fakeBlobs struct{ put map[string]string }
 func (f *fakeBlobs) PutBlob(_ context.Context, pk, sk string, body []byte, _ time.Time) error {
 	f.put[pk+"|"+sk] = string(body)
 	return nil
+}
+
+type conflictBudget struct {
+	fakeBudget
+	conflicts int
+}
+
+func (f *conflictBudget) Handle(ctx context.Context, r gate.Request) (gate.Response, error) {
+	if r.Op == "" && f.conflicts > 0 {
+		f.conflicts--
+		return gate.Response{}, org.ErrConflict
+	}
+	return f.fakeBudget.Handle(ctx, r)
+}
+
+func TestAReserveThatRacesAnotherStartIsTriedAgain(t *testing.T) {
+	b := &conflictBudget{conflicts: 2}
+	if _, err := run(context.Background(), b, &fakeRunner{scanned: 1}, event{SQL: "SELECT 1", Bytes: 1}); err != nil || b.conflicts != 0 {
+		t.Fatalf("%v %d", err, b.conflicts)
+	}
 }
 
 func TestARunStartedWithoutWaitingKeepsItsResultOrItsError(t *testing.T) {
