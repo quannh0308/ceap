@@ -114,6 +114,10 @@ func (k *Checker) CheckIdea(ctx context.Context, id, modelID string, idea Idea) 
 	}
 	checks := idea.Checks
 	if idea.Kind == KindCompare && len(outs) == 2 {
+		if outs[0].FirstAt != outs[1].FirstAt || outs[0].LastAt != outs[1].LastAt {
+			r.Verdict, r.Reason = VerdictCannotCheck, fmt.Sprintf("the two plans read different times (%s to %s against %s to %s)", outs[0].FirstAt, outs[0].LastAt, outs[1].FirstAt, outs[1].LastAt)
+			return r, nil
+		}
 		checks, outs = versus(checks, outs)
 	}
 	k.judge(&r, checks, outs)
@@ -126,7 +130,7 @@ func versus(checks []Check, outs []Outcome) ([]Check, []Outcome) {
 	o := outs[0]
 	v := outs[1].Change()
 	o.Against = &v
-	o.AgainstWords = outs[1].Words
+	o.AgainstWords = subject(&outs[1])
 	return checks[:1], []Outcome{o}
 }
 

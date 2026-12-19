@@ -171,6 +171,9 @@ func TestAGroupNameSaysItsHoursInWordsAndALabelReadsWithoutIs(t *testing.T) {
 	if got := GroupName("High rides weekday h00, high rides weekend h01"); got != "High weekday rides at 00:00, high weekend rides at 01:00" {
 		t.Fatalf("group name %q", got)
 	}
+	if got := GroupName("High amount e1, low code vydaj"); got != "More payments of 10 to 100, fewer VYDAJ payments" {
+		t.Fatalf("card group name %q", got)
+	}
 	if LabelWord("is_fraud") != "fraud" || LabelWord("churned") != "churned" {
 		t.Fatalf("label words %q %q", LabelWord("is_fraud"), LabelWord("churned"))
 	}

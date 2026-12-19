@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -69,7 +70,7 @@ func sentence(r *Result, outs []Outcome) string {
 	parts := make([]string, 0, len(outs))
 	for i := range outs {
 		o := &outs[i]
-		s := fmt.Sprintf("%s went from %s for %s to %s for %s (%s)", measureWords(o.Words), shown(o, o.First), o.FirstAt, shown(o, o.Last), o.LastAt, signed(o.Last, o.First))
+		s := fmt.Sprintf("%s went from %s for %s to %s for %s (%s)", subject(o), shown(o, o.First), o.FirstAt, shown(o, o.Last), o.LastAt, signed(o.Last, o.First))
 		if o.Against != nil {
 			s += fmt.Sprintf(", against %s for %s", pct(*o.Against), cmp.Or(o.AgainstWords, "all places"))
 		}
@@ -81,10 +82,41 @@ func sentence(r *Result, outs []Outcome) string {
 	}
 	text += "."
 	a := cube.Answer{Numbers: r.Numbers, Strength: cube.StrengthObserved, Text: text}
-	if !causeWords.MatchString(r.Claim) && cube.CheckPhrase(r.Claim, r.Claim+" "+text, a) == nil {
+	if !causeWords.MatchString(r.Claim) && !claimsRate(r.Claim, outs) && cube.CheckPhrase(r.Claim, r.Claim+" "+text, a) == nil {
 		return strings.TrimRight(r.Claim, ". ") + ". " + text
 	}
 	return text
+}
+
+var rateWords = regexp.MustCompile(`(?i)\b(share|rate|percent|proportion|fraction)\b`)
+
+// claimsRate says whether the claim speaks of a share or rate that its check did not read, such as a share claim
+// checked on a row count; such a claim never leads the sentence.
+func claimsRate(claim string, outs []Outcome) bool {
+	if !rateWords.MatchString(claim) {
+		return false
+	}
+	for i := range outs {
+		if isShare(&outs[i]) || strings.HasPrefix(outs[i].Measure, "mean:") {
+			return false
+		}
+	}
+	return true
+}
+
+// subject names what an outcome counts, with the plan's filters, so two plans on one measure read apart.
+func subject(o *Outcome) string {
+	w := measureWords(o.Words)
+	var kept []string
+	for _, f := range strings.Split(o.Filter, "; ") {
+		if col, _, _ := strings.Cut(strings.TrimSpace(f), " "); col != "" && !slices.Contains([]string{"day", "month", "year"}, col) {
+			kept = append(kept, strings.ReplaceAll(strings.TrimSpace(f), "_", " "))
+		}
+	}
+	if len(kept) > 0 {
+		w += " where " + strings.Join(kept, " and ")
+	}
+	return w
 }
 
 var shortWords = strings.NewReplacer("fpm", "fare per mile", "avg", "mean", "cnt", "count", "pct", "share")

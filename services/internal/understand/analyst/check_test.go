@@ -150,7 +150,7 @@ func TestCauseWordsAndWrongNumbersKeepTheTemplate(t *testing.T) {
 	r.series(t, k.Scope, zonePlan(), []string{"2015", "1000", "1000"}, []string{"2016", "880", "880"})
 	for _, claim := range []string{"Rides fell because for-hire cars grew.", "Rides fell by 30% in zone 237."} {
 		got := checkOne(t, k, planIdea(claim, ExpectDown, zonePlan()))
-		if got.Verdict != VerdictHeld || !strings.HasPrefix(got.Text, "Rides went from 1,000") {
+		if got.Verdict != VerdictHeld || !strings.HasPrefix(got.Text, "Rides where day type = weekday and place = 237 went from 1,000") {
 			t.Fatalf("%q: want the template sentence only, got %q", claim, got.Text)
 		}
 	}
@@ -233,5 +233,21 @@ func TestAFindingReadsMeasureNamesAsWordsAndSharesAsPercents(t *testing.T) {
 	count := Outcome{Measure: "sum:rows", Words: "ride_count", First: 13342951, Last: 10446697}
 	if shown(&share, share.First) != "30.3%" || shown(&count, count.First) != "13,342,951" || shown(&count, 5.548) != "5.548" {
 		t.Fatalf("shown %q %q %q", shown(&share, share.First), shown(&count, count.First), shown(&count, 5.548))
+	}
+}
+
+func TestACompareOnTwoWindowsCannotBeChecked(t *testing.T) {
+	r := newRunner()
+	k := checker(taxiScope(), r)
+	night := yearPlan(taxiCube, "place_day", eq("extra", "night"), from("day", "2015-07-01"))
+	day := yearPlan(taxiCube, "place_day", eq("extra", "day"), from("day", "2015-07-01"))
+	r.series(t, k.Scope, night, []string{"2015", "1000", "1000"}, []string{"2016", "950", "950"})
+	r.series(t, k.Scope, day, []string{"2014", "2000", "2000"}, []string{"2016", "1600", "1600"})
+	idea := Idea{Claim: "Night rides fell less than day rides.", Kind: KindCompare, Checks: []Check{{Plan: &night, Expect: ExpectUp}, {Plan: &day, Expect: ExpectDown}}}
+	if got := checkOne(t, k, idea); got.Verdict != VerdictCannotCheck || !strings.Contains(got.Reason, "different times") {
+		t.Fatalf("two windows should not compare, got %+v", got)
+	}
+	if !claimsRate("The share of big payments rises", []Outcome{{Measure: "rows"}}) || claimsRate("The share rises", []Outcome{{Measure: "share:x", First: 0.1, Last: 0.2}}) {
+		t.Fatal("a share claim on a row count should not lead the sentence")
 	}
 }

@@ -355,8 +355,26 @@ var hourMeasure = regexp.MustCompile(`\brides (weekday|weekend) h(\d{2})\b`)
 // GroupName reads a group's name in plain words: the zone profile measure "rides weekday h06" reads "weekday rides at
 // 06:00".
 func GroupName(name string) string {
-	return hourMeasure.ReplaceAllString(name, "$1 rides at $2:00")
+	name = hourMeasure.ReplaceAllString(name, "$1 rides at $2:00")
+	return shareMeasure.ReplaceAllStringFunc(name, func(m string) string {
+		p := shareMeasure.FindStringSubmatch(m)
+		more := map[string]string{"high": "more", "low": "fewer", "High": "More", "Low": "Fewer"}[p[1]]
+		switch {
+		case p[2] == "amount" && p[3] == "zero":
+			return more + " zero-amount payments"
+		case p[2] == "amount" && p[3] == "neg":
+			return more + " negative payments"
+		case p[2] == "amount":
+			exp, _ := strconv.Atoi(strings.TrimPrefix(p[3], "e"))
+			return fmt.Sprintf("%s payments of %s to %s", more, number(math.Pow(10, float64(exp))), number(math.Pow(10, float64(exp+1))))
+		}
+		return more + " " + strings.ToUpper(p[3]) + " payments"
+	})
 }
+
+// shareMeasure is a card profile's share measure in a group name: "high amount e3" is a high share of payments of
+// 1,000 to 10,000, "low code vydaj" a low share of VYDAJ payments.
+var shareMeasure = regexp.MustCompile(`\b(high|low|High|Low) (amount|code) (e-?\d|zero|neg|[A-Za-z0-9]+)\b`)
 
 func sentence(s string) string {
 	if s == "" {
