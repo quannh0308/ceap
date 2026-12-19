@@ -1147,10 +1147,12 @@ for every proof family from live state. ARNs below are placeholders.
   only state names, times and error codes. Quotas on this account:
   `GetExecutionHistory` 20 a second, `ListExecutions` 5 a second,
   `DescribeStateMachine` 20 a second.
-- **Speed.** A cached read takes 0.2 to 0.3 s. A fresh read of the shop
-  family's 10 flows takes 1.5 to 11.7 s, median 3.7 s, over 12 reads; the
-  taxi family takes 0.8 to 2.8 s, median 2.1 s. Spec 45 asks for under
-  1 s at p95, so fresh reads miss it; see "Not built" in the 45 report.
+- **Speed.** A read within 10 seconds of the last one takes 0.2 to
+  0.4 s. A read after that takes, over 12 reads 11 s apart, 0.84 to
+  3.4 s for the shop family's 10 flows, median 1.2 s, and 0.8 to 3.3 s
+  for taxi, median 1.3 s. The first read after a deploy took 10.8 s.
+  The slow reads are the ones that read the family's facts again, once
+  a minute. Spec 45 asks for under 1 s at p95, so this is not met yet.
 - **Engineer view.** The admin sees each step's machine and states, such
   as `ceap-dev-run: ReadRun, GateGaps, GapJob`, and an AWS console link
   per run, for example
