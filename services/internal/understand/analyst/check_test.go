@@ -176,7 +176,7 @@ func TestCostAndQueryFailures(t *testing.T) {
 		t.Fatalf("a refused reservation cannot be checked, got %+v", got)
 	}
 	k.Budget = &fakeBudget{}
-	if got := checkOne(t, k, planIdea("Rides fell.", ExpectDown, zonePlan())); got.Verdict != VerdictCannotCheck || !strings.Contains(got.Reason, "query failed") {
+	if got := checkOne(t, k, planIdea("Rides fell.", ExpectDown, zonePlan())); got.Verdict != VerdictCannotCheck || !strings.Contains(got.Reason, "no output for this data") {
 		t.Fatalf("a failed query cannot be checked, got %+v", got)
 	}
 	r.pending = true

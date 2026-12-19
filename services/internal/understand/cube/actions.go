@@ -269,16 +269,24 @@ func first(s []string) string {
 	return s[0]
 }
 
+// roleWho names a role as a person; a role stored as a department name, such as "Finance", reads as its team.
+func roleWho(name string) string {
+	if lower(name) == "finance" {
+		return "finance team"
+	}
+	return lower(name)
+}
+
 // whoCan names who pulls a lever: the run's role when it holds it, else the shape's role that does.
 func whoCan(qs Questions, lever string) string {
 	for _, r := range qs.Roles {
 		if r.ID == qs.Role && slices.Contains(r.Acts, lever) {
-			return "you, the " + lower(r.Name)
+			return "you, the " + roleWho(r.Name)
 		}
 	}
 	for _, r := range qs.Roles {
 		if slices.Contains(r.Acts, lever) {
-			return "the " + lower(r.Name) + "; you can ask them"
+			return "the " + roleWho(r.Name) + "; you can ask them"
 		}
 	}
 	return "nobody can change this from the data"

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/understand/askceap"
@@ -222,7 +223,7 @@ func (k *Checker) poll(ctx context.Context, id string) (rows [][]string, scanned
 	for {
 		rows, scanned, done, err := k.Runner.Poll(ctx, id)
 		if err != nil {
-			return nil, 0, cannotf("the query failed: %s", err)
+			return nil, 0, cannotf("%s", queryFailure(err))
 		}
 		if done {
 			return rows, scanned, nil
@@ -234,4 +235,15 @@ func (k *Checker) poll(ctx context.Context, id string) (rows [][]string, scanned
 			return nil, 0, err
 		}
 	}
+}
+
+// queryFailure says why a check query failed in plain words; the query id and the engine's text stay in the log.
+func queryFailure(err error) string {
+	switch msg := err.Error(); {
+	case strings.Contains(msg, "TABLE_NOT_FOUND"):
+		return "the finder it reads has no output for this data"
+	case strings.Contains(msg, "COLUMN_NOT_FOUND"):
+		return "it asked for a column the data does not have"
+	}
+	return "its query failed"
 }

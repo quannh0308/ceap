@@ -176,7 +176,23 @@ func (s *Server) readFlowInput(ctx context.Context, id string, engineer bool) (p
 	in.Mined = len(pin.Facts.Questions) > 0
 	in.Cube, in.CubeReason = s.cubeState(ctx, pin.Facts.Family)
 	in.Scored = s.latestScore(ctx, pin.Facts.Family)
+	in.Finders = s.finderRuns(ctx, pin.Facts.Family)
 	return in, nil
+}
+
+// finderRuns is the newest run of each model finder, read from the stored findings card; a card that cannot be read
+// leaves the flow out.
+func (s *Server) finderRuns(ctx context.Context, f home.Family) []pipeline.FinderRun {
+	card, ok, err := s.readModelFindings(ctx, f)
+	if err != nil || !ok {
+		return nil
+	}
+	out := make([]pipeline.FinderRun, 0, len(card.Runs))
+	for _, r := range card.Runs {
+		at, _ := time.Parse(time.RFC3339, r.At)
+		out = append(out, pipeline.FinderRun{Finder: r.Finder, State: r.State, At: at})
+	}
+	return out
 }
 
 // latestScore is the newest champion score run of the family's models, as What CEAP learned shows it.

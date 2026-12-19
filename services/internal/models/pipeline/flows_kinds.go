@@ -425,13 +425,6 @@ func minTime(a, b time.Time) time.Time {
 	return a
 }
 
-func maxTime(a, b time.Time) time.Time {
-	if b.After(a) {
-		return b
-	}
-	return a
-}
-
 func (r *flowReader) campaign(p *ProgramFlow) *Flow {
 	f := r.newFlow(FlowCampaign, "campaign:"+p.ID)
 	f.Title = programTitle(p.ID)
@@ -531,4 +524,45 @@ func (r *flowReader) skipDryRun(f *Flow, run *ProgramRun) {
 			f.Steps[i].State, f.Steps[i].Text = StepSkippedInDry, "Skipped in a dry run"
 		}
 	}
+}
+
+// understand draws "Understand with models" from the finder run records: its executions are named by the cube run, not
+// by the family, so the records are what says when it ran and how each finder ended.
+func (r *flowReader) understand() *Flow {
+	if len(r.in.Finders) == 0 {
+		return nil
+	}
+	f := r.newFlow(FlowUnderstand, FlowUnderstand)
+	var last time.Time
+	models, ideas := StepNotStarted, StepNotStarted
+	for _, run := range r.in.Finders {
+		last = maxTime(last, run.At)
+		state := finderStep(run.State)
+		if run.Finder == "ideas" {
+			ideas = state
+		} else if models != StepDoneState {
+			models = state
+		}
+	}
+	f.Last = &LastRun{ID: FlowUnderstand, At: last, Result: "succeeded", Source: SourceGate}
+	f.Steps[0].State, f.Steps[1].State, f.Steps[2].State = StepDoneState, models, ideas
+	f.Steps[3].State = ideas
+	return f
+}
+
+func finderStep(state string) string {
+	switch state {
+	case "succeeded", "skipped":
+		return StepDoneState
+	case "failed":
+		return StepFailedState
+	}
+	return StepNotStarted
+}
+
+func maxTime(a, b time.Time) time.Time {
+	if b.After(a) {
+		return b
+	}
+	return a
 }

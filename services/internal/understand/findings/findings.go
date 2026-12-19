@@ -338,12 +338,14 @@ func joinNames(names []string) string {
 	out := make([]string, len(names))
 	for i, n := range names {
 		out[i] = GroupName(n)
-		if i > 0 && out[i] != "" {
+	}
+	if !slices.ContainsFunc(out, func(n string) bool { return strings.Contains(n, ",") }) {
+		return joinWords(out)
+	}
+	for i := 1; i < len(out); i++ {
+		if out[i] != "" {
 			out[i] = strings.ToLower(out[i][:1]) + out[i][1:]
 		}
-	}
-	if len(out) <= 1 {
-		return strings.Join(out, "")
 	}
 	return strings.Join(out[:len(out)-1], "; ") + "; and " + out[len(out)-1]
 }

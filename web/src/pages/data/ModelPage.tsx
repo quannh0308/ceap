@@ -173,7 +173,7 @@ function OtherModels({ id, finder }: { id: string; finder: Finder }) {
 }
 
 function subtitle(name: Finder, version?: number): string {
-  return `What the ${FINDER_TITLES[name].toLowerCase()} model found${version ? ` in version ${version}` : ''}.`;
+  return `What CEAP found with this model${version ? ` in version ${version}` : ''}.`;
 }
 
 function ModelBody({ id, name, page }: { id: string; name: Finder; page: ModelPageData }) {

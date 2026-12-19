@@ -432,3 +432,16 @@ func TestAReadyVersionShowsOnlyTheStepsThatRan(t *testing.T) {
 		t.Fatalf("failed cube %+v", s)
 	}
 }
+
+func TestTheUnderstandFlowShowsTheNewestFinderRuns(t *testing.T) {
+	in := campaignInput()
+	in.Finders = []FinderRun{{Finder: "forecast", State: "succeeded", At: flowNow.Add(-2 * time.Hour)}, {Finder: "segments", State: "skipped", At: flowNow.Add(-3 * time.Hour)},
+		{Finder: "ideas", State: "failed", At: flowNow.Add(-time.Hour)}}
+	f := findFlow(t, ReadFlows(context.Background(), newFake(), in), FlowUnderstand)
+	if f.Last == nil || !f.Last.At.Equal(flowNow.Add(-time.Hour)) || f.Steps[1].State != StepDoneState || f.Steps[2].State != StepFailedState {
+		t.Fatalf("understand flow %+v", f)
+	}
+	if fs := ReadFlows(context.Background(), newFake(), campaignInput()); slices.ContainsFunc(fs.Live, func(f Flow) bool { return f.ID == FlowUnderstand }) {
+		t.Fatal("a family with no finder runs shows the flow")
+	}
+}

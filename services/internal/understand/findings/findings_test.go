@@ -76,7 +76,7 @@ func TestTheCardHoldsAtMostFourNamedSentencesFromPassedFinders(t *testing.T) {
 	want := []string{
 		"After July 2015 weekday evening rides fell 12%.",
 		"The forecast's busiest hour ahead: Upper East Side South (Manhattan) on Tue 24 Nov 2015 at 18:00, with 151 rides expected.",
-		"Three kinds of zones: Daytime office; night life; and airport.",
+		"Three kinds of zones: Daytime office, Night life and Airport.",
 		"3 of 120 cards look unusual; 2 of them have fraud rows.",
 	}
 	for i, w := range want {
@@ -183,5 +183,11 @@ func TestAChangeWithNoPartsSaysSoInItsChipAndNamesItsWeek(t *testing.T) {
 	it, ok := changesItem(Outputs{Change: &Change{Measure: "rides", Grain: "week", At: time.Date(2015, 5, 18, 0, 0, 0, 0, time.UTC), Before: 433258, After: 410772}}, nil)
 	if !ok || it.Chip != "What changed" || it.Text != "Rides fell 5.2% from the week of 18 May 2015." {
 		t.Fatalf("change item %+v", it)
+	}
+}
+
+func TestGroupNamesWithCommasPartWithSemicolons(t *testing.T) {
+	if got := joinNames([]string{"Low tenure, high monthly charges", "High total charges, high tenure"}); got != "Low tenure, high monthly charges; and high total charges, high tenure" {
+		t.Fatalf("names %q", got)
 	}
 }

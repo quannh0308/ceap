@@ -119,6 +119,15 @@ type FlowInput struct {
 	Mined bool
 	// Scored is the newest champion score run: when, how many rows and which version.
 	Scored ScoreRun
+	// Finders are the newest run of each model finder on the story member's shown version, from the run records.
+	Finders []FinderRun
+}
+
+// FinderRun is the newest run of one model finder: its name (forecast, segments, anomalies, changes or ideas), its
+// state (succeeded, skipped or failed) and when it ended.
+type FinderRun struct {
+	Finder, State string
+	At            time.Time
 }
 
 // ScoreRun is one champion score of a version.
@@ -242,7 +251,7 @@ func lastAt(f Flow) time.Time {
 }
 
 func (r *flowReader) liveReaders() []func() *Flow {
-	out := []func() *Flow{r.newData, r.healthCheck, r.relearn, r.firstModel, r.statusColumns, r.trainScore, r.logRuns, r.imports, r.recheck}
+	out := []func() *Flow{r.newData, r.understand, r.healthCheck, r.relearn, r.firstModel, r.statusColumns, r.trainScore, r.logRuns, r.imports, r.recheck}
 	for i := range r.in.Programs {
 		p := &r.in.Programs[i]
 		out = append(out, func() *Flow { return r.campaign(p) })
