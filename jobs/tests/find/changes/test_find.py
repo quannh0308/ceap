@@ -18,7 +18,7 @@ from ceap_jobs.find.changes.series import (
 from ceap_jobs.find.changes.split import COUNT_TOLERANCE, RATE_TOLERANCE
 from tests.find import fixtures
 
-TRIP_KEYS = {"trip_distance", "duration_minutes"}
+TRIP_KEYS = {"trip_distance", "_duration"}
 
 
 def band_of(hour: int) -> str:

@@ -61,22 +61,26 @@ type Input struct {
 // Picked is the finder list the machine runs and the reasons for the rest. Baseline is the forecast's label when
 // the history is long enough for the baseline only.
 type Picked struct {
-	Dataset       string   `json:"dataset"`
-	Version       int      `json:"version"`
-	Shape         string   `json:"shape"`
-	Rows          int64    `json:"rows"`
-	Cells         int64    `json:"cells"`
-	Weeks         int      `json:"weeks"`
-	Run           []string `json:"run"`
-	Baseline      string   `json:"baseline,omitempty"`
-	TimeAnomaly   bool     `json:"timeAnomaly"`
-	EntityAnomaly bool     `json:"entityAnomaly"`
-	Entity        string   `json:"entity,omitempty"`
-	EntityKind    string   `json:"entityKind,omitempty"`
-	Personal      bool     `json:"personal"`
-	Profiles      bool     `json:"profiles"`
-	Skips         []Skip   `json:"skips"`
-	NotRun        []Skip   `json:"notRun"`
+	Dataset       string       `json:"dataset"`
+	Version       int          `json:"version"`
+	Shape         string       `json:"shape"`
+	Rows          int64        `json:"rows"`
+	Cells         int64        `json:"cells"`
+	Weeks         int          `json:"weeks"`
+	Run           []string     `json:"run"`
+	Baseline      string       `json:"baseline,omitempty"`
+	TimeAnomaly   bool         `json:"timeAnomaly"`
+	EntityAnomaly bool         `json:"entityAnomaly"`
+	Entity        string       `json:"entity,omitempty"`
+	EntityKind    string       `json:"entityKind,omitempty"`
+	Personal      bool         `json:"personal"`
+	Profiles      bool         `json:"profiles"`
+	Skips         []Skip       `json:"skips"`
+	NotRun        []Skip       `json:"notRun"`
+	CubePlan      cube.Plan    `json:"cubePlan"`
+	Label         string       `json:"label,omitempty"`
+	Code          string       `json:"code,omitempty"`
+	ProfilePlan   *ProfilePlan `json:"profilePlan,omitempty"`
 	entities      int64
 }
 
@@ -101,6 +105,7 @@ func Pick(in Input) Picked {
 	p.pickAnomalies(timed, hours)
 	p.pickChanges(timed)
 	p.Profiles = slices.Contains(p.Run, Segments) || p.EntityAnomaly
+	p.addPlans(in.Table, in.Plan)
 	p.NotRun = notRun(p)
 	return p
 }

@@ -27,6 +27,7 @@ import { checksMachineArn } from './checks-workflow';
 import { copierName, copierRoleArn, importMachineArn } from './import-workflow';
 import { GateFunction } from './gate-state';
 import { HeavyQuery, heavyQueryName } from './heavy-query';
+import { UnderstandModels } from './understand-models';
 import { Understanding, ASK_PROFILE, WORDS_PROFILE, buildAskModelStatements } from './understanding';
 import { UploadProof } from './upload-proof';
 import { DevLogin, hasDevLogin } from './dev-login';
@@ -51,6 +52,7 @@ import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
 export const API_TIMEOUT_SECONDS = 90;
+export const ANALYST_TIMEOUT_MINUTES = 6;
 export const API_MEMORY_MB = 1769;
 export const RUN_INDEX = 'gsi1';
 export const UNIT_INDEX = 'gsi2';
@@ -230,6 +232,7 @@ export interface ControlStackProps extends StackProps {
   copierCode: lambda.Code;
   gateCode: lambda.Code;
   heavyQueryCode: lambda.Code;
+  catchUpCode: lambda.Code;
   uploadProofCode: lambda.Code;
   devLoginCode: lambda.Code;
   installerCode: lambda.Code;
@@ -315,6 +318,7 @@ export class ControlStack extends Stack {
     if (props.web) publishWebConfig(this, props.web, this.api.apiEndpoint, config, this.run.stateMachine.stateMachineArn);
     this.proposer = this.createProposerFunction(props);
     this.ingest = new IngestWorkflow(this, 'Ingest', { ...props, table: this.table, bus: this.bus, proposer: this.proposer, apiFunctionArn: apiFunctionArn(props.config), removalPolicy, gate: runProps.gate });
+    this.createUnderstandModels(props, handler, runProps.gate, removalPolicy);
     new MonitorGate(this, 'MonitorGate', { config, key: props.key, bus: this.bus, handler, removalPolicy });
     this.createDashboard(config, handler);
     this.slo = new SloAlarms(this, 'Slo', { config, key: props.key, api: this.api, queues: [this.work.queue], deadLetters: [this.work.deadLetters] });
@@ -388,6 +392,25 @@ export class ControlStack extends Stack {
       logGroupName: name,
       retention: logs.RetentionDays.ONE_MONTH,
       removalPolicy: pickRemovalPolicy(config),
+    });
+  }
+
+  // createUnderstandModels runs the finders after each cube. The analyst, checker and proposer are the API code in a
+  // function of their own, with the API role and a timeout long enough for one model call or one idea's queries.
+  private createUnderstandModels(props: ControlStackProps, api: lambda.Function, gate: lambda.IFunction, removalPolicy: RemovalPolicy): void {
+    const { config } = props;
+    const name = `ceap-${config.stage}-analyst`;
+    const logGroup = this.createLogGroup('AnalystLogs', `/aws/lambda/${name}`, config);
+    logGroup.grantWrite(api.role!);
+    const analyst = new lambda.Function(this, 'Analyst', {
+      functionName: name, runtime: lambda.Runtime.PROVIDED_AL2023, architecture: lambda.Architecture.ARM_64, tracing: lambda.Tracing.ACTIVE,
+      handler: 'bootstrap', code: props.apiCode, memorySize: API_MEMORY_MB, timeout: Duration.minutes(ANALYST_TIMEOUT_MINUTES), role: api.role,
+      logGroup, environment: this.buildApiEnvironment(props),
+    });
+    new UnderstandModels(this, 'UnderstandModels', {
+      config, key: props.key, table: this.table, artifacts: props.artifacts, bus: this.bus, gate, catchUpCode: props.catchUpCode,
+      apiFunctionArn: api.functionArn, heavyQueryArn: `arn:aws:lambda:${config.region}:${config.account}:function:${heavyQueryName(config)}`,
+      analystArn: analyst.functionArn, checkerArn: analyst.functionArn, actionsArn: analyst.functionArn, removalPolicy,
     });
   }
 

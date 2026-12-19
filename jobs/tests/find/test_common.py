@@ -16,7 +16,6 @@ from ceap_jobs.find.common import (
     PROFILE_COLUMNS,
     STAMP,
     Judge,
-    NotBuiltError,
     Run,
     finder_table,
     parse_run,
@@ -27,7 +26,6 @@ from ceap_jobs.find.common import (
     write_finder,
     write_profiles,
 )
-from ceap_jobs.find.forecast import job as forecast_job
 from tests.find import fixtures
 
 ARGS = ["--dataset_id", "nyc_yellow", "--dataset_version", "3", "--run_id", "r1"]
@@ -100,11 +98,6 @@ def test_record_run_puts_one_item_in_the_state_table() -> None:
     puts = Puts()
     record_run(puts, make_run("forecast"), None, 0, "No forecast: this data has no time column.")
     assert puts.items[0]["TableName"] == "state"
-
-
-def test_a_lane_job_says_it_is_not_built() -> None:
-    with pytest.raises(NotBuiltError, match="forecast"):
-        forecast_job.run(ARGS, Puts())
 
 
 def test_read_grain_reads_one_grain_of_one_version(spark: SparkSession) -> None:

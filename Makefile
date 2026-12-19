@@ -62,6 +62,8 @@ build-lambdas:
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/heavy-query/bootstrap ./cmd/heavyquery
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/catchup/bootstrap ./cmd/catchup
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/upload-proof/bootstrap ./cmd/uploadproof
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/dev-login/bootstrap ./cmd/devlogin

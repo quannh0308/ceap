@@ -138,7 +138,7 @@ def fixture_cells(name: str, grain: str) -> pd.DataFrame:
     cells = pd.DataFrame({"day": raw["day"], "hour": raw["hour"], "series": series})
     cells["rows"] = raw["rows"].astype(float)
     cells["distance"] = sums.map(lambda m: m.get("trip_distance"))
-    cells["seconds"] = sums.map(lambda m: m.get("duration_minutes", 0.0) * 60)
+    cells["seconds"] = sums.map(lambda m: m.get("_duration", 0.0))
     cells["amount"] = sums.map(lambda m: m.get("amount"))
     return cells
 

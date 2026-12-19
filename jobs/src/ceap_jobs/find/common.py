@@ -114,11 +114,6 @@ PROFILE_COLUMNS: Columns = (
 )
 
 
-class NotBuiltError(RuntimeError):
-    def __init__(self, finder: str) -> None:
-        super().__init__(f"the {finder} job is not built yet")
-
-
 class StateTable(Protocol):
     def put_item(self, **kwargs: Any) -> Any: ...
 

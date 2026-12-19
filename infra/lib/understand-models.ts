@@ -26,6 +26,14 @@ export const CHECK_CONCURRENCY = 4;
 export const CATCH_UP_HOUR_UTC = 4;
 export const MACHINE_HOURS = 6;
 const HYPOTHESES_MINUTES = 30;
+/** FINDER_ARGS are what a finder reads besides the pick: the change finder the cube plan, the anomaly finder the entity and label. */
+const FINDER_ARGS: Record<string, Record<string, string>> = {
+  changes: { '--plan': '{% $string($pick.cubePlan) %}' },
+  anomalies: { '--entity_column': "{% $exists($pick.entity) ? $pick.entity : '' %}", '--label_column': "{% $exists($pick.label) ? $pick.label : '' %}" },
+};
+const NOVEL_HELD = "$count($verdicts[verdict = 'held' and novel = true])";
+/** HYPOTHESES_JUDGE is the run judge novel_held: at least 3 novel ideas held on data the brief did not hold. */
+const HYPOTHESES_JUDGE = `{'name': 'novel_held', 'value': ${NOVEL_HELD}, 'bar': 3, 'passed': ${NOVEL_HELD} >= 3}`;
 
 const NOW = '$states.context.State.EnteredTime';
 const V6 = "$formatNumber($version, '000000')";
@@ -249,7 +257,7 @@ function gateStates(config: StageConfig, table: dynamodb.ITableV2, gate: string)
     Refused: { Type: 'Fail', Error: 'BudgetRefused', Cause: 'the cost check refused the finders of this version; the version record names the limit' },
     NeedsProfiles: { Type: 'Choice', Choices: [{ Condition: '{% $pick.profiles = true %}', Next: 'BuildProfiles' }], Default: 'RunFinders' },
     RecordProfilesFailed: profileFailure(table),
-    BuildProfiles: glueRun(config, 'profiles', '$pick.rows', {}, 'RunFinders', 'RecordProfilesFailed', { failure: `{% ${ERROR_TEXT} %}` }),
+    BuildProfiles: glueRun(config, 'profiles', '$pick.rows', { '--plan': '{% $string($pick.profilePlan) %}' }, 'RunFinders', 'RecordProfilesFailed', { failure: `{% ${ERROR_TEXT} %}` }),
   };
 }
 
@@ -264,7 +272,7 @@ function finderBranch(config: StageConfig, table: dynamodb.ITableV2, finder: str
     StartAt: `Pick${cap}`,
     States: {
       [`Pick${cap}`]: { Type: 'Choice', Choices: [{ Condition: `{% '${finder}' in $pick.run %}`, Next: `Run${cap}` }], Default: `${cap}NotRun` },
-      [`Run${cap}`]: glueRun(config, `find-${finder}`, '$pick.cells', {}, `${cap}Ran`, `Record${cap}Failed`, { finderFailure: `{% ${ERROR_TEXT} %}` }),
+      [`Run${cap}`]: glueRun(config, `find-${finder}`, '$pick.cells', FINDER_ARGS[finder] ?? {}, `${cap}Ran`, `Record${cap}Failed`, { finderFailure: `{% ${ERROR_TEXT} %}` }),
       [`${cap}Ran`]: { Type: 'Pass', Output: done('succeeded'), End: true },
       [`Record${cap}Failed`]: { ...putRun(table, `'${finder}'`, 'failed', '$finderFailure', `${cap}Failed`), Catch: to(`${cap}Failed`) },
       [`${cap}Failed`]: { Type: 'Pass', Output: done('failed'), End: true },
@@ -291,7 +299,7 @@ function finderStates(config: StageConfig, table: dynamodb.ITableV2, fns: Unders
     },
     WriteHypotheses: {
       Type: 'Task', Resource: 'arn:aws:states:::aws-sdk:s3:putObject',
-      Arguments: { Bucket: '{% $artifacts %}', Key: `{% '${HYPOTHESES_PREFIX}' & $dataset & '/' & ${V6} & '/' & $runId & '.json' %}`, Body: "{% $string({'judge': $analyst.judge, 'items': $verdicts}) %}" },
+      Arguments: { Bucket: '{% $artifacts %}', Key: `{% '${HYPOTHESES_PREFIX}' & $dataset & '/' & ${V6} & '/' & $runId & '.json' %}`, Body: `{% $string({'judge': ${HYPOTHESES_JUDGE}, 'items': $verdicts, 'costUsd': $analyst.costUsd}) %}` },
       Output: '{% $states.input %}', Catch: to('ProposeActions'), Next: 'LoadHypotheses',
     },
     LoadHypotheses: glueRun(config, 'hypotheses', '0', {}, 'ProposeActions', 'ProposeActions'),
@@ -300,7 +308,7 @@ function finderStates(config: StageConfig, table: dynamodb.ITableV2, fns: Unders
 }
 
 function checkMap(fns: UnderstandFns): State {
-  const ask = (op: string, result: string) => `{% {'checkHypothesis': {'op': '${op}', 'dataset': $dataset, 'version': $version, 'runId': $runId, 'item': $states.input${result}}} %}`;
+  const ask = (op: string, result: string) => `{% {'checkHypothesis': {'op': '${op}', 'family': $family, 'dataset': $dataset, 'version': $version, 'runId': $runId, 'item': $states.input${result}}} %}`;
   const judge = (result: string) => ({ ...invoke(fns.checker, ask('verdict', result), '', { Catch: to('CheckFailed') }), Output: '{% $states.result.Payload %}', Next: undefined, End: true });
   return {
     Type: 'Map', Items: '{% $analyst.checks %}', MaxConcurrency: CHECK_CONCURRENCY,

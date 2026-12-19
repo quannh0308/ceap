@@ -78,7 +78,7 @@ def place_hour_day() -> pd.DataFrame:
                 spike = zone == SPIKE_PLACE and d.isoformat() == SPIKE_DAY
                 n = int(n * SPIKE_TIMES) if spike and hour == SPIKE_HOUR else n
                 speed = 12.0 - 4.0 * (n / 120)
-                sums = {"trip_distance": n * 2.1, "duration_minutes": n * 2.1 / speed * 60}
+                sums = {"trip_distance": n * 2.1, "_duration": n * 2.1 / speed * 3600}
                 rows.append(cube_row("place_hour_day", d, zone, "", hour, n, 0, sums))
     return pd.DataFrame(rows)
 

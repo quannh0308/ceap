@@ -90,6 +90,12 @@ func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context
 		if out, handled, err := routeCubePlan(ctx, raw, runs); handled {
 			return out, err
 		}
+		if out, handled, err := routeFinders(ctx, raw, runs); handled {
+			return out, err
+		}
+		if out, handled, err := routeAnalyst(ctx, raw, runs); handled {
+			return out, err
+		}
 		if handled, err := routeScheduled(ctx, raw, runs); handled {
 			return nil, err
 		}
