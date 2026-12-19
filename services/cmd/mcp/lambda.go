@@ -103,7 +103,7 @@ func buildRunDeps(awsCfg aws.Config, cfg config.Config, catalog app.Catalog) api
 		Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Groups: store.NewGroups(db, cfg.TableName), PackChoices: store.NewPacks(db, cfg.TableName),
 		Home:          api.HomeDeps{Blobs: store.NewBlobs(db, cfg.TableName)},
 		Models:        api.ModelDeps{Registry: registry.NewRegistry(db, cfg.TableName)},
-		FreeAsk:       api.NewFreeAskDeps(awsCfg, cfg, os.Getenv),
+		FreeAsk:       api.NewFreeAskDeps(awsCfg, cfg, os.Getenv, nil),
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Readouts: api.ReadoutDeps{
 			Queries: readout.NewAthenaRunner(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),

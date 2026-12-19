@@ -44,13 +44,14 @@ func (h lambdaHeavy) InvokeHeavy(ctx context.Context, payload []byte) error {
 	return err
 }
 
-// NewFreeAskDeps builds the free ask deps from the stage's environment; a stage with no ask model gets none.
-func NewFreeAskDeps(awsCfg aws.Config, cfg config.Config, getenv func(string) string) FreeAskDeps {
+// NewFreeAskDeps builds the free ask deps from the stage's environment; a stage with no ask model gets none. Every
+// model try goes to the recorder, the cost ledger in the API.
+func NewFreeAskDeps(awsCfg aws.Config, cfg config.Config, getenv func(string) string, recorder llm.Recorder) FreeAskDeps {
 	model := getenv("CEAP_ASK_MODEL_ID")
 	if model == "" {
 		return FreeAskDeps{}
 	}
-	client := llm.NewGuardedClient(llm.NewMetered(bedrockruntime.NewFromConfig(awsCfg), nil, store.FamilyOf), "ask", slog.Default())
+	client := llm.NewGuardedClient(llm.NewMetered(bedrockruntime.NewFromConfig(awsCfg), recorder, store.FamilyOf), "ask", slog.Default())
 	words := getenv("CEAP_ASK_WORDS_MODEL_ID")
 	if words == "" {
 		words = model
