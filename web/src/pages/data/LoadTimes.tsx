@@ -79,8 +79,8 @@ function Recorded({ timing, first, shown }: { timing: Timing; first: Load; shown
   return (
     <>
       <p className="muted">
-        {describeLoad(`First load (v${first.version})`, first)}
-        {latest && <> {describeLoad(`Latest version (v${latest.version})`, latest)}</>}
+        {first.recorded && describeLoad(`First load (v${first.version})`, first)}
+        {latest?.recorded && <> {describeLoad(`Latest version (v${latest.version})`, latest)}</>}
       </p>
       <details className="evidence">
         <summary>How long each step took{shown === first ? '' : ` (v${shown.version})`}</summary>

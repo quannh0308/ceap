@@ -54,6 +54,7 @@ func TestTimeLoadSaysWhatIsRunningFailedOrSkipped(t *testing.T) {
 	d := measuredLoad()
 	d.Costs = d.Costs[:3]
 	d.Costs[2].EndedAt, d.Costs[2].HasActual, d.Costs[2].RunSeconds = time.Time{}, false, 0
+	d.Status = dataset.StatusProfiling
 	got := TimeLoad(d, business.Stored{}, at(2200+14*60))
 	if p := got.Steps[2]; p.State != StepRunning || p.Seconds != 14*60 || !got.Running {
 		t.Fatalf("running profile %+v", p)
@@ -88,5 +89,15 @@ func TestBuildTimingGivesTheMainTablesFirstAndLatestAndEveryTable(t *testing.T) 
 	got := BuildTiming(f, map[string][]dataset.Dataset{"olist_orders_full": {v2, v1}}, business.Stored{}, at(9000))
 	if got.First == nil || got.First.Version != 1 || got.Latest == nil || got.Latest.Version != 2 || len(got.Tables) != 1 {
 		t.Fatalf("timing %+v", got)
+	}
+}
+
+func TestAReadyVersionHasNoStepRunningEvenWithoutAnEndTime(t *testing.T) {
+	start := time.Date(2026, 12, 17, 3, 0, 0, 0, time.UTC)
+	d := dataset.Dataset{ID: "trips", Version: 2, Status: dataset.StatusReady, FlowStartedAt: start,
+		Costs: []dataset.StepCost{{Step: "ingest", StartedAt: start}}}
+	lt := TimeLoad(d, business.Stored{}, start.Add(38*time.Hour))
+	if lt.Running || lt.Steps[0].State != StepNotRecorded {
+		t.Fatalf("load %+v", lt)
 	}
 }

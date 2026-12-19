@@ -423,7 +423,7 @@
     "ID": "status-columns",
     "Kind": "status_columns",
     "By": "ceap",
-    "Title": "Write status columns on every order (99,441 in olist_orders_full)",
+    "Title": "Write status columns on every order (99,441)",
     "Why": "CEAP can write quality flags, segment and next step next to each of the 99,441 orders.",
     "Evidence": "",
     "Count": 99441,

@@ -126,7 +126,7 @@ func SuggestActions(x Facts) []Action {
 	}
 	main := x.Family.member(x.Family.ID)
 	out = append(out, Action{ID: ActionStatus, Kind: KindStatus, By: ByCEAP,
-		Title: fmt.Sprintf("Write status columns on every %s (%s in %s)", x.Family.Noun(main.Dataset), formatCount(main.Rows), main.Dataset),
+		Title: fmt.Sprintf("Write status columns on every %s (%s)", x.Family.Noun(main.Dataset), formatCount(main.Rows)),
 		Why:   statusWhy(x.Family),
 		Count: mainRows(x.Family), Unit: mainUnit(x.Family), Dataset: x.Family.ID, Link: "/data/" + x.Family.ID + "/details/adds"})
 	for i := range out {

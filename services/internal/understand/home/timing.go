@@ -166,6 +166,8 @@ func timeStep(d dataset.Dataset, step string, mined business.Stored, now time.Ti
 		}
 	case d.Status == dataset.StatusFailed:
 		s.State, s.Reason = StepFailed, d.Reason
+	case d.Status == dataset.StatusReady:
+		s.State = StepNotRecorded
 	case !begin.IsZero():
 		s.State, s.Seconds = StepRunning, int64(now.Sub(begin).Seconds())
 	default:

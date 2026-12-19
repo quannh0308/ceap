@@ -35,12 +35,20 @@ export interface Finding {
  */
 export function pickFindings(asked: AskedQuestion[] | undefined, facts: StandOut[] | undefined): Finding[] {
   const answered = (asked ?? []).filter((q) => q.readiness === 'ready' && q.answer).sort((a, b) => a.rank - b.rank);
-  if (answered.length > 0) return answered.slice(0, MAX_FINDINGS).map((q) => ({ key: q.id, title: q.text, text: q.answer }));
+  if (answered.length > 0) return answered.slice(0, MAX_FINDINGS).map((q) => ({ key: q.id, title: q.text, text: firstSentences(q.answer, 2) }));
   return (facts ?? []).filter((f) => f.kind !== 'concentration').slice(0, MAX_FINDINGS).map((f) => ({ key: `${f.dataset}-${f.finding}`, text: f.finding }));
 }
 
-/** firstSentence is the text up to its first full stop followed by a space. */
+/** firstSentence is the text up to its first full stop followed by a space, or up to a colon that opens a list. */
 export function firstSentence(text: string): string {
-  const i = text.indexOf('. ');
-  return i > 0 ? text.slice(0, i + 1) : text;
+  const stop = text.indexOf('. ');
+  const colon = text.indexOf(': ');
+  if (colon > 0 && (stop < 0 || colon < stop)) return `${text.slice(0, colon)}.`;
+  return stop > 0 ? text.slice(0, stop + 1) : text;
+}
+
+/** firstSentences keeps the first n sentences of a text. */
+export function firstSentences(text: string, n: number): string {
+  const parts = text.split(/(?<=\.) (?=[A-Z])/);
+  return parts.slice(0, n).join(' ');
 }

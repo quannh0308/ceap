@@ -1,5 +1,5 @@
 import type { components } from '../../api/schema';
-import { describeEffect, describeMeasure, firstSentence, pickFindings } from './summaryWords';
+import { describeEffect, describeMeasure, firstSentence, firstSentences, pickFindings } from './summaryWords';
 import { describeRun } from './Understood';
 
 type BusinessAction = components['schemas']['BusinessAction'];
@@ -28,6 +28,8 @@ test('what stands out holds answered questions, never value counts', () => {
   expect(pickFindings([], facts)).toEqual([]);
   expect(pickFindings(undefined, [{ ...facts[0], kind: 'skew', finding: 'The top 1% of zones hold 40% of rides.' }])[0].text).toBe('The top 1% of zones hold 40% of rides.');
   expect(firstSentence('The rules leave out 1.2%. Of them, 9 are wrong.')).toBe('The rules leave out 1.2%.');
+  expect(firstSentence('The rules leave out 9 of 90 rows (1.2%): 4 in 2011, 5 in 2012. Of them, 1 is wrong.')).toBe('The rules leave out 9 of 90 rows (1.2%).');
+  expect(firstSentences('Fares rose 18.1% in 2012. Rides fell 3.7%. No change larger than 10.2% was found.', 2)).toBe('Fares rose 18.1% in 2012. Rides fell 3.7%.');
 });
 
 test('a picture card says in words whether its step runs on its own, its trigger, last and next run', () => {
