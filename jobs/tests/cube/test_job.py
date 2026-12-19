@@ -177,6 +177,54 @@ def test_a_trip_cube_counts_every_row_once_and_names_each_rule(
     assert {d["day"] for d in places} == {d["day"] for d in dates}
 
 
+def test_place_hour_day_keeps_rows_and_distance_and_duration_and_sums_to_place_day(
+    spark: SparkSession, taxi: int
+) -> None:
+    run(
+        ["--plan", json.dumps(taxi_plan(taxi)), "--state_table", "t", "--catalog", "local"],
+        FakeDb(),
+        spark,
+    )
+    cube = spark.table("local.ceap.ds_taxi_cube__cube")
+    hours = cube.where("grain = 'place_hour_day'").collect()
+    assert sum(h["rows"] for h in hours) == 400
+    assert len({(h["day"], h["place"], h["hour"]) for h in hours}) == len(hours)
+    assert {h["hour"] for h in hours} == {8, 9, 10}
+    assert all(h["place"] in {"100", "101", "102"} for h in hours)
+    assert all(set(h["sums"]) == {"trip_distance", "_duration"} for h in hours)
+    assert all(h["card"] is None and h["impossible"] is None for h in hours)
+    assert all(h["digests"] == {} and h["counts"] == {} and h["rules"] == {} for h in hours)
+    days: dict[tuple[str, str, str], list[float]] = {}
+    for h in hours:
+        one = days.setdefault((h["day"], h["place"], h["extra"]), [0, 0, 0.0, 0.0])
+        one[0] += h["rows"]
+        one[1] += h["clean_rows"]
+        one[2] += h["sums"]["trip_distance"]
+        one[3] += h["sums"]["_duration"]
+    places = cube.where("grain = 'place_day'").collect()
+    assert len(places) == len(days)
+    for p in places:
+        rows, clean, dist, dur = days[(p["day"], p["place"], p["extra"])]
+        assert (p["rows"], p["clean_rows"]) == (rows, clean)
+        assert p["sums"]["trip_distance"] == pytest.approx(dist)
+        assert p["sums"]["_duration"] == pytest.approx(dur)
+        assert p["card"] + p["cash"] + p["rules"]["reversal"] == p["rows"]
+        assert set(p["sums"]) == {"trip_distance", "fare_amount", "_duration", "_fpm"}
+
+
+def test_a_trip_cube_with_no_place_has_no_place_hour_day(spark: SparkSession, taxi: int) -> None:
+    plan = taxi_plan(taxi) | {"dataset": "taxi_cube", "place": ""}
+    spark.table("local.ceap.ds_taxi_cube").writeTo("local.ceap.ds_taxi_nowhere").using(
+        "iceberg"
+    ).createOrReplace()
+    plan["dataset"] = "taxi_nowhere"
+    args = ["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"]
+    run(args, FakeDb(), spark)
+    grains = spark.table("local.ceap.ds_taxi_nowhere__cube").select("grain").distinct()
+    names = {r[0] for r in grains.collect()}
+    assert "place_hour_day" not in names and "place_day" in names
+
+
 def test_a_cube_whose_totals_differ_from_the_version_writes_nothing(
     spark: SparkSession, taxi: int
 ) -> None:
