@@ -12,7 +12,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 )
 
-// recordIdeas is the finder name the hypotheses load writes on its run records.
+// recordIdeas is the finder name the hypotheses load writes on its run records; ReadRuns reads it as Ideas.
 const recordIdeas = "hypotheses"
 
 // maxPageLines is the most lines a model page shows.
@@ -21,18 +21,9 @@ const maxPageLines = 12
 // Titles are the model page titles, the same words as the picture lane.
 var Titles = map[string]string{Forecast: "Forecast", Segments: "Groups", Anomalies: "Unusual days", Changes: "What changed", Ideas: "Ideas tested"}
 
-// RecordName is the finder name on the run records of a page's finder.
-func RecordName(finder string) string {
-	if finder == Ideas {
-		return recordIdeas
-	}
-	return finder
-}
-
 // RunsOf keeps the runs of one finder, newest first.
 func RunsOf(runs []Run, finder string) []Run {
-	name := RecordName(finder)
-	out := slices.DeleteFunc(slices.Clone(runs), func(r Run) bool { return r.Finder != name })
+	out := slices.DeleteFunc(slices.Clone(runs), func(r Run) bool { return r.Finder != finder })
 	slices.SortStableFunc(out, func(a, b Run) int { return strings.Compare(b.At, a.At) })
 	return out
 }
@@ -199,30 +190,48 @@ func anomalyLines(rows []readout.Row, names cube.ZoneNames, label string) ([]str
 		}
 		switch r[0] {
 		case "entity_summary":
-			flagged, eligible := int64(readFloat(r[7])), int64(readFloat(r[8]))
-			summary = append(summary, fmt.Sprintf("%s of %s look unusual.", number(float64(flagged)), plural2(eligible, r[3])))
-			if strings.TrimSpace(r[9]) != "" && strings.TrimSpace(r[10]) != "" {
-				labels = &Share{Flagged: readFloat(r[9]), Overall: readFloat(r[10])}
-				if label != "" {
-					summary = append(summary, fmt.Sprintf("Of the unusual %s, %s hold %s rows, against %s of all %s.", plural(r[3]), pct(labels.Flagged), label,
-						pct(labels.Overall), plural(r[3])))
-				}
-			}
+			var lines []string
+			lines, labels = entitySummary(r, label)
+			summary = append(summary, lines...)
 		case "time_summary":
 			summary = append(summary, fmt.Sprintf("%s of %s %s look unusual.", number(readFloat(r[7])), number(readFloat(r[8])), periods(r[1])))
 		case "time":
-			at := readTime(r[2])
-			if at.IsZero() {
-				continue
-			}
-			times = append(times, fmt.Sprintf("%s, %s: %s against %s expected.", whereOf(r[1], names), when(at, timeGrain(r[1], at)), round(readFloat(r[5])), round(readFloat(r[6]))))
+			times = append(times, timeLine(r, names)...)
 		case "entity":
-			if z, ok := names[strings.TrimSuffix(strings.TrimSpace(r[4]), ".0")]; ok && z.Name != "" {
-				entities = append(entities, fmt.Sprintf("Unusual %s: %s.", strings.ReplaceAll(r[3], "_", " "), z.Label()))
-			}
+			entities = append(entities, entityLine(r, names)...)
 		}
 	}
 	return slices.Concat(summary, entities, times), labels
+}
+
+func entitySummary(r readout.Row, label string) ([]string, *Share) {
+	flagged, eligible := int64(readFloat(r[7])), int64(readFloat(r[8]))
+	lines := []string{fmt.Sprintf("%s of %s look unusual.", number(float64(flagged)), plural2(eligible, r[3]))}
+	if strings.TrimSpace(r[9]) == "" || strings.TrimSpace(r[10]) == "" {
+		return lines, nil
+	}
+	share := &Share{Flagged: readFloat(r[9]), Overall: readFloat(r[10])}
+	if label != "" {
+		lines = append(lines, fmt.Sprintf("Of the unusual %s, %s hold %s rows, against %s of all %s.", plural(r[3]), pct(share.Flagged), label, pct(share.Overall), plural(r[3])))
+	}
+	return lines, share
+}
+
+func timeLine(r readout.Row, names cube.ZoneNames) []string {
+	at := readTime(r[2])
+	if at.IsZero() {
+		return nil
+	}
+	return []string{fmt.Sprintf("%s, %s: %s against %s expected.", whereOf(r[1], names), when(at, timeGrain(r[1], at)), round(readFloat(r[5])), round(readFloat(r[6])))}
+}
+
+// entityLine names an unusual entity only when it is a zone the lookup names; any other key never shows.
+func entityLine(r readout.Row, names cube.ZoneNames) []string {
+	z, ok := names[strings.TrimSuffix(strings.TrimSpace(r[4]), ".0")]
+	if !ok || z.Name == "" {
+		return nil
+	}
+	return []string{fmt.Sprintf("Unusual %s: %s.", strings.ReplaceAll(r[3], "_", " "), z.Label())}
 }
 
 func changeLines(rows []readout.Row, names cube.ZoneNames) []string {
@@ -232,31 +241,40 @@ func changeLines(rows []readout.Row, names cube.ZoneNames) []string {
 		if len(r) < 9 {
 			continue
 		}
-		switch r[0] {
-		case "change":
-			before, after := readFloat(r[4]), readFloat(r[5])
-			at := readTime(r[3])
-			if before == 0 || at.IsZero() {
-				continue
+		switch {
+		case r[0] == "change":
+			line, move := changeLine(r)
+			if line != "" && len(changes) == 0 {
+				first = move
 			}
-			if len(changes) == 0 {
-				first = after - before
+			if line != "" {
+				changes = append(changes, line)
 			}
-			verb := map[bool]string{true: "rose", false: "fell"}[after > before]
-			changes = append(changes, fmt.Sprintf("%s %s %s from %s: %s a %s before, %s after.", sentence(measureWord(r[1])), verb, pct(math.Abs(after-before)/before),
-				period(at, r[2]), round(before), grainWord(r[2]), round(after)))
-		case "count_part":
-			if first == 0 {
-				continue
-			}
-			part := r[7]
-			if r[6] == "place" {
-				part, _ = placeOf(r[7], names)
-			}
-			parts = append(parts, fmt.Sprintf("%s holds %s of the largest change.", sentence(part), pct(readFloat(r[8])/first)))
+		case r[0] == "count_part" && first != 0:
+			parts = append(parts, partLine(r, names, first))
 		}
 	}
 	return slices.Concat(changes, parts)
+}
+
+// changeLine says one change point and returns its move, after minus before.
+func changeLine(r readout.Row) (line string, move float64) {
+	before, after := readFloat(r[4]), readFloat(r[5])
+	at := readTime(r[3])
+	if before == 0 || at.IsZero() {
+		return "", 0
+	}
+	verb := map[bool]string{true: "rose", false: "fell"}[after > before]
+	return fmt.Sprintf("%s %s %s from %s: %s a %s before, %s after.", sentence(measureWord(r[1])), verb, pct(math.Abs(after-before)/before),
+		period(at, r[2]), round(before), grainWord(r[2]), round(after)), after - before
+}
+
+func partLine(r readout.Row, names cube.ZoneNames, move float64) string {
+	part := r[7]
+	if r[6] == "place" {
+		part, _ = placeOf(r[7], names)
+	}
+	return fmt.Sprintf("%s holds %s of the largest change.", sentence(part), pct(readFloat(r[8])/move))
 }
 
 func ideaLines(rows []readout.Row, passed bool) []string {

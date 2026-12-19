@@ -1,6 +1,8 @@
 package findings
 
 import (
+	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -11,7 +13,7 @@ import (
 var pageZones = cube.ZoneNames{"138": {Name: "LaGuardia Airport", Borough: "Queens"}, "162": {Name: "Midtown East", Borough: "Manhattan"}, "12": {Name: "Battery Park", Borough: "Manhattan"}}
 
 func passedRun(finder string) Run {
-	return Run{Finder: RecordName(finder), RunID: "r1", State: stateSucceeded, Judge: &Judge{Name: "j", Value: 1, Bar: 0.8, Passed: true}}
+	return Run{Finder: finder, RunID: "r1", State: stateSucceeded, Judge: &Judge{Name: "j", Value: 1, Bar: 0.8, Passed: true}}
 }
 
 func TestTheForecastPageNamesTheZoneAndItsRange(t *testing.T) {
@@ -68,8 +70,10 @@ func TestTheIdeasPageCountsEveryVerdictAndShowsHeldTextOnlyWhenItsJudgePassed(t 
 	if p := BuildPage(Ideas, passedRun(Ideas), rows, nil, ""); len(p.Found) != 2 || p.Found[1] != "Weekday rides rose 4%." {
 		t.Fatalf("passed judge %q", p.Found)
 	}
-	if RecordName(Ideas) != "hypotheses" || len(RunsOf([]Run{{Finder: "hypotheses"}, {Finder: Forecast}}, Ideas)) != 1 {
-		t.Fatal("the ideas page reads the hypotheses run records")
+	body, _ := json.Marshal(Run{Finder: "hypotheses", RunID: "r1", State: stateSucceeded})
+	runs, err := ReadRuns(context.Background(), runList{body}, "fx", 3)
+	if err != nil || len(RunsOf(runs, Ideas)) != 1 {
+		t.Fatalf("the ideas page reads the hypotheses run records: %+v %v", runs, err)
 	}
 }
 

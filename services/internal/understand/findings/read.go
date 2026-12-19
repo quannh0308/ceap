@@ -41,6 +41,9 @@ func ReadRuns(ctx context.Context, l RunLister, dataset string, version int) ([]
 	for _, body := range raw {
 		var r Run
 		if json.Unmarshal(body, &r) == nil && r.Finder != "" && safeID.MatchString(r.RunID) {
+			if r.Finder == recordIdeas {
+				r.Finder = Ideas
+			}
 			out = append(out, r)
 		}
 	}

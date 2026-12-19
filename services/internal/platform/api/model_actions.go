@@ -46,7 +46,8 @@ func (s *Server) readProposals(ctx context.Context, family string, version int) 
 
 func (s *Server) readAccepted(ctx context.Context, family, planID string) (*acceptedPlan, error) {
 	var out *acceptedPlan
-	return out, readBlobInto(ctx, s, acceptedPrefix+family, planID, &out)
+	err := readBlobInto(ctx, s, acceptedPrefix+family, planID, &out)
+	return out, err
 }
 
 // modelActions are the family's model-driven actions for the story member's version, top first.
@@ -81,7 +82,7 @@ func (s *Server) leadWithModel(ctx context.Context, family string, version int, 
 
 // acceptCheck says whether a person can accept a plan: a peak push needs the guidance program's power check to pass,
 // and a warning needs at least one card at the code.
-func acceptCheck(a cube.BusinessAction, g *cube.Guidance) (bool, string) {
+func acceptCheck(a cube.BusinessAction, g *cube.Guidance) (can bool, reason string) {
 	switch {
 	case a.Peak != nil && g == nil:
 		return false, "the matched zone pairs are not built, so the push has no held-out zones"
@@ -140,68 +141,85 @@ func (s *Server) AcceptModelAction(ctx context.Context, req gen.AcceptModelActio
 	if err != nil {
 		return nil, err
 	}
-	qs, p, reason, err := s.familyAsked(ctx, f)
+	p, action, refused, err := s.findPlan(ctx, f, req.PlanId)
+	if err != nil || refused != nil {
+		return refused, err
+	}
+	created, kind, err := s.publishPlan(ctx, f, p, *action)
 	if err != nil {
 		return nil, err
 	}
-	if reason != "" {
-		return conflict("not_ready", reason), nil
+	now := s.deps.Now().UTC()
+	if err := s.recordAccept(ctx, f.ID, person, acceptedPlan{PlanID: action.ID, Kind: kind, Program: created.ID, ProgramVersion: created.Version,
+		By: person, At: now.Format(time.RFC3339)}, now); err != nil {
+		return nil, err
+	}
+	routeSet := s.routeSet(ctx, created.ID)
+	return gen.AcceptModelAction200JSONResponse{PlanId: action.ID, Kind: kind, Program: created.ID, ProgramVersion: created.Version,
+		Sent: false, RouteSet: &routeSet, Text: acceptText(created.ID, routeSet), AcceptedBy: optionalText(person), AcceptedAt: &now}, nil
+}
+
+// findPlan finds a plan of the shown version that a person can accept, or the answer that refuses it.
+func (s *Server) findPlan(ctx context.Context, f home.Family, planID string) (p cube.Plan, action *cube.BusinessAction, refused gen.AcceptModelActionResponseObject, err error) {
+	qs, p, reason, err := s.familyAsked(ctx, f)
+	if err != nil || reason != "" {
+		return p, nil, conflict("not_ready", reason), err
 	}
 	props, err := s.readProposals(ctx, f.ID, p.Version)
 	if err != nil {
-		return nil, err
+		return p, nil, nil, err
 	}
-	var action *cube.BusinessAction
-	for _, a := range modelActions(props) {
-		if a.ID == req.PlanId {
-			action = &a
+	models := modelActions(props)
+	for i := range models {
+		if models[i].ID == planID {
+			action = &models[i]
 		}
 	}
 	if action == nil {
-		return gen.AcceptModelAction404JSONResponse{NotFoundJSONResponse: gen.NotFoundJSONResponse{Code: "not_found", Message: errNoPlan.Error()}}, nil
+		return p, nil, gen.AcceptModelAction404JSONResponse{NotFoundJSONResponse: gen.NotFoundJSONResponse{Code: "not_found", Message: errNoPlan.Error()}}, nil
 	}
 	if can, why := acceptCheck(*action, qs.Guidance); !can {
-		return conflict("not_acceptable", why), nil
+		return p, nil, conflict("not_acceptable", why), nil
 	}
-	b, kind, err := s.planBundle(ctx, f, p, *action)
+	return p, action, nil, nil
+}
+
+// publishPlan stores the plan's program as the next version, the way a program a person writes is stored.
+func (s *Server) publishPlan(ctx context.Context, f home.Family, p cube.Plan, action cube.BusinessAction) (program.Version, string, error) {
+	b, kind, err := s.planBundle(ctx, f, p, action)
 	if err != nil {
-		return nil, err
+		return program.Version{}, "", err
 	}
 	if problems, _ := program.ValidateRules(b); len(problems) > 0 {
-		return nil, fmt.Errorf("the %s program fails its rules: %s %s", kind, problems[0].Path, problems[0].Message)
+		return program.Version{}, "", fmt.Errorf("the %s program fails its rules: %s %s", kind, problems[0].Path, problems[0].Message)
 	}
 	if err := checkProgramReads(ctx, access.ReachOf(ctx), b.SpecYAML, b.GapsSQL); err != nil {
-		return nil, err
+		return program.Version{}, "", err
 	}
 	apps, pending := s.buildInstalledApps(ctx)
 	created, err := program.CreateProgram(ctx, s.deps.Programs, s.buildDatasetReader(),
 		program.Submission{SpecYAML: b.SpecYAML, GapsSQL: b.GapsSQL, Actor: s.deps.Actor(ctx), Stage: s.cfg.Stage, Now: s.deps.Now(), Apps: apps})
 	if err != nil {
-		return nil, err
+		return program.Version{}, "", err
 	}
 	if err := s.enableOnCreate(ctx, created, pending); err != nil {
-		return nil, err
+		return program.Version{}, "", err
 	}
-	if err := s.syncSchedule(ctx, created.Version); err != nil {
-		return nil, err
-	}
-	now := s.deps.Now().UTC()
-	rec := acceptedPlan{PlanID: action.ID, Kind: kind, Program: created.Version.ID, ProgramVersion: created.Version.Version, By: person, At: now.Format(time.RFC3339)}
+	return created.Version, kind, s.syncSchedule(ctx, created.Version)
+}
+
+func (s *Server) recordAccept(ctx context.Context, family, person string, rec acceptedPlan, now time.Time) error {
 	body, err := json.Marshal(rec)
 	if err != nil {
-		return nil, fmt.Errorf("encode the accept of %s: %w", action.ID, err)
+		return fmt.Errorf("encode the accept of %s: %w", rec.PlanID, err)
 	}
-	if err := s.deps.Home.Blobs.PutBlob(ctx, acceptedPrefix+f.ID, action.ID, body, now); err != nil {
-		return nil, err
+	if err := s.deps.Home.Blobs.PutBlob(ctx, acceptedPrefix+family, rec.PlanID, body, now); err != nil {
+		return err
 	}
-	if s.deps.Audit != nil {
-		if err := s.writeAudit(ctx, person, "accept_model_action", f.ID+"/"+action.ID); err != nil {
-			return nil, err
-		}
+	if s.deps.Audit == nil {
+		return nil
 	}
-	routeSet := s.routeSet(ctx, created.Version.ID)
-	return gen.AcceptModelAction200JSONResponse{PlanId: action.ID, Kind: kind, Program: created.Version.ID, ProgramVersion: created.Version.Version,
-		Sent: false, RouteSet: &routeSet, Text: acceptText(created.Version.ID, routeSet), AcceptedBy: optionalText(person), AcceptedAt: &now}, nil
+	return s.writeAudit(ctx, person, "accept_model_action", family+"/"+rec.PlanID)
 }
 
 func conflict(code, message string) gen.AcceptModelAction409JSONResponse {
@@ -248,9 +266,10 @@ func (s *Server) planBundle(ctx context.Context, f home.Family, p cube.Plan, a c
 // the text with its fee line when the owner's policy covers it.
 func peakPlan(p cube.Plan, pp *cube.PeakPush) program.PeakPushPlan {
 	out := program.PeakPushPlan{Dataset: p.Dataset, Place: p.Place, PlanID: pp.PlanID}
-	for _, s := range pp.Slots {
-		text := strings.TrimSpace(strings.Join([]string{s.Text, s.FeeLine}, " "))
-		out.Slots = append(out.Slots, program.PushSlot{Zone: s.Zone, Held: s.Held, At: s.At.UTC().Format(time.RFC3339), SendAt: s.SendAt.UTC().Format(time.RFC3339), Text: text})
+	for i := range pp.Slots {
+		slot := &pp.Slots[i]
+		text := strings.TrimSpace(slot.Text + " " + slot.FeeLine)
+		out.Slots = append(out.Slots, program.PushSlot{Zone: slot.Zone, Held: slot.Held, At: slot.At.UTC().Format(time.RFC3339), SendAt: slot.SendAt.UTC().Format(time.RFC3339), Text: text})
 	}
 	return out
 }

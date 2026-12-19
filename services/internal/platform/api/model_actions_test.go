@@ -13,8 +13,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/athena/types"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
-	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 )
 

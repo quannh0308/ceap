@@ -23,14 +23,14 @@ const (
 )
 
 // modelRuns reads the run records of the shown version and the versions before it, newest version first.
-func (s *Server) modelRuns(ctx context.Context, dataset string, version int) (map[int][]findings.Run, error) {
+func (s *Server) modelRuns(ctx context.Context, id string, version int) (map[int][]findings.Run, error) {
 	lister, ok := s.deps.Home.Blobs.(findings.RunLister)
 	out := map[int][]findings.Run{}
 	if !ok {
 		return out, nil
 	}
 	for v := version; v >= 1 && v > version-pageVersions; v-- {
-		runs, err := findings.ReadRuns(ctx, lister, dataset, v)
+		runs, err := findings.ReadRuns(ctx, lister, id, v)
 		if err != nil {
 			return nil, err
 		}
@@ -113,35 +113,38 @@ func (s *Server) GetModelPage(ctx context.Context, req gen.GetModelPageRequestOb
 	var newest *findings.Run
 	if len(shown) > 0 {
 		newest = &shown[0]
-	}
-	if newest != nil {
-		out.Judge = convertJudge(newest.Judge)
-		out.Check = optionalText(findings.CheckText(newest.Judge))
-		if newest.State == "skipped" {
-			out.Skip = optionalText(newest.Skip)
-		}
-		page, err := s.readPage(ctx, f, p, finder, *newest)
-		if err != nil {
+		if err := s.addFound(ctx, f, p, newest, &out); err != nil {
 			return nil, err
 		}
-		found := make([]gen.ModelPageLine, 0, len(page.Found))
-		for _, line := range page.Found {
-			found = append(found, gen.ModelPageLine{Text: line})
-		}
-		out.Found, out.Sql = &found, optionalText(page.SQL)
-		if page.Labels != nil {
-			out.LabelShare = &struct {
-				Flagged float64 `json:"flagged"`
-				Overall float64 `json:"overall"`
-			}{page.Labels.Flagged, page.Labels.Overall}
-		}
 	}
-	if hidden := findings.Hidden(newest, p.Version); hidden != "" {
-		out.Hidden = &hidden
-	}
+	out.Hidden = optionalText(findings.Hidden(newest, p.Version))
 	older := s.olderVersions(ctx, p)
 	out.Older = &older
 	return gen.GetModelPage200JSONResponse(out), nil
+}
+
+// addFound puts the newest run's check, skip reason and found lines on the page.
+func (s *Server) addFound(ctx context.Context, f home.Family, p cube.Plan, r *findings.Run, out *gen.ModelPage) error {
+	out.Judge, out.Check = convertJudge(r.Judge), optionalText(findings.CheckText(r.Judge))
+	if r.State == "skipped" {
+		out.Skip = optionalText(r.Skip)
+	}
+	page, err := s.readPage(ctx, f, p, string(out.Finder), *r)
+	if err != nil {
+		return err
+	}
+	found := make([]gen.ModelPageLine, 0, len(page.Found))
+	for _, line := range page.Found {
+		found = append(found, gen.ModelPageLine{Text: line})
+	}
+	out.Found, out.Sql = &found, optionalText(page.SQL)
+	if page.Labels != nil {
+		out.LabelShare = &struct {
+			Flagged float64 `json:"flagged"`
+			Overall float64 `json:"overall"`
+		}{page.Labels.Flagged, page.Labels.Overall}
+	}
+	return nil
 }
 
 // olderVersions are the READY versions before the shown one that a person can run the models for.
@@ -209,13 +212,13 @@ func (s *Server) GetHypotheses(ctx context.Context, req gen.GetHypothesesRequest
 	return gen.GetHypotheses200JSONResponse(out), nil
 }
 
-func hypothesesSQL(dataset string, version int, runID string) string {
+func hypothesesSQL(id string, version int, runID string) string {
 	return fmt.Sprintf(`SELECT hypothesis_id, coalesce(claim, ''), coalesce(kind, ''), verdict, coalesce(text, ''), effect, min_effect, coalesce(reason, ''), coalesce(novel, false) FROM "ds_%s__hypotheses" WHERE _dataset_version = %d AND run_id = '%s' ORDER BY CASE verdict WHEN 'held' THEN 0 WHEN 'did_not_hold' THEN 1 WHEN 'repeat' THEN 2 ELSE 3 END, hypothesis_id LIMIT 12`,
-		dataset, version, runID)
+		id, version, runID)
 }
 
-func convertHypotheses(rows []readout.Row) ([]gen.Hypothesis, int) {
-	out, novel := []gen.Hypothesis{}, 0
+func convertHypotheses(rows []readout.Row) (out []gen.Hypothesis, novel int) {
+	out = []gen.Hypothesis{}
 	for _, r := range rows {
 		if len(r) < 9 {
 			continue
@@ -264,39 +267,51 @@ func (s *Server) StartModelRun(ctx context.Context, req gen.StartModelRunRequest
 		return nil, err
 	}
 	if !ok || s.deps.Home.Blobs == nil || s.deps.Events == nil {
-		return gen.StartModelRun409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: "no_models", Message: "this data or stage cannot run the models"}}, nil
+		return runConflict("no_models", "this data or stage cannot run the models"), nil
 	}
 	v := req.Body.Version
+	if err := s.checkOlder(ctx, p, v); err != nil {
+		return nil, err
+	}
+	reason, refused, err := s.startOlder(ctx, f, p, v)
+	if err != nil || refused != nil {
+		return refused, err
+	}
+	now := s.deps.Now().UTC()
+	return gen.StartModelRun202JSONResponse(gen.ModelRun{Finder: req.Finder, Version: v, State: gen.ModelRunStateStarting, Reason: &reason, StartedAt: &now}), nil
+}
+
+func runConflict(code, message string) gen.StartModelRun409JSONResponse {
+	return gen.StartModelRun409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: code, Message: message}}
+}
+
+// checkOlder refuses a version that is not older than the shown one or not READY.
+func (s *Server) checkOlder(ctx context.Context, p cube.Plan, v int) error {
 	if v >= p.Version {
-		return nil, &dataset.FieldError{Field: "version", Reason: fmt.Sprintf("must be older than the shown version %d; the shown version runs on its own", p.Version)}
+		return &dataset.FieldError{Field: "version", Reason: fmt.Sprintf("must be older than the shown version %d; the shown version runs on its own", p.Version)}
 	}
 	if d, err := s.deps.Datasets.GetDatasetVersion(ctx, p.Dataset, v); err != nil || d.Status != dataset.StatusReady {
-		return nil, &dataset.FieldError{Field: "version", Reason: fmt.Sprintf("version %d of %s is not READY", v, p.Dataset)}
+		return &dataset.FieldError{Field: "version", Reason: fmt.Sprintf("version %d of %s is not READY", v, p.Dataset)}
+	}
+	return nil
+}
+
+// startOlder sends CubeReady for a built cube, or builds the cube first.
+func (s *Server) startOlder(ctx context.Context, f home.Family, p cube.Plan, v int) (reason string, refused gen.StartModelRunResponseObject, err error) {
+	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, v)
+	switch {
+	case err != nil:
+		return "", nil, err
+	case found && st.Status == cube.StatusBuilt:
+		err := s.deps.Events.Publish(ctx, CubeReadyType, CubeReadyEvent{Dataset: p.Dataset, Version: v, Family: f.ID})
+		return fmt.Sprintf("The models start on version %d now. Each finder passes the cost check first.", v), nil, err
+	case found && st.Running(s.deps.Now()):
+		return "", runConflict("cube_building", "the cube of this version is being built; the models start after it"), nil
+	case !s.hasCubeJob():
+		return "", runConflict("no_cube_job", "this stage has no cube job"), nil
 	}
 	old := p
 	old.Version = v
-	out := gen.ModelRun{Finder: req.Finder, Version: v, State: gen.ModelRunStateStarting}
-	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, v)
-	if err != nil {
-		return nil, err
-	}
-	switch {
-	case found && st.Status == cube.StatusBuilt:
-		if err := s.deps.Events.Publish(ctx, CubeReadyType, CubeReadyEvent{Dataset: p.Dataset, Version: v, Family: f.ID}); err != nil {
-			return nil, err
-		}
-		out.Reason = optionalText(fmt.Sprintf("The models start on version %d now. Each finder passes the cost check first.", v))
-	case found && st.Running(s.deps.Now()):
-		return gen.StartModelRun409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: "cube_building", Message: "the cube of this version is being built; the models start after it"}}, nil
-	case !s.hasCubeJob():
-		return gen.StartModelRun409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: "no_cube_job", Message: "this stage has no cube job"}}, nil
-	default:
-		if _, _, err := s.startCube(ctx, old); err != nil {
-			return nil, err
-		}
-		out.Reason = optionalText(fmt.Sprintf("Version %d has no cube yet. CEAP builds it first; the models start when it is built.", v))
-	}
-	now := s.deps.Now().UTC()
-	out.StartedAt = &now
-	return gen.StartModelRun202JSONResponse(out), nil
+	_, _, err = s.startCube(ctx, old)
+	return fmt.Sprintf("Version %d has no cube yet. CEAP builds it first; the models start when it is built.", v), nil, err
 }
