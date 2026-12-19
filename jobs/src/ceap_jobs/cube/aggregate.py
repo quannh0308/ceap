@@ -30,14 +30,17 @@ ROLLUPS: dict[str, dict[str, tuple[str, ...]]] = {
 }
 # ROW_GRAINS are grains read from the rows, not from the base: the trip base holds no calendar
 # day, and a day cell keeps no hour or place, so enrichment by date (weather) joins on it.
-# place_day keeps a calendar day per place and day or night band, for the guidance pairs
-# and their weekly reads.
-ROW_GRAINS: dict[str, dict[str, tuple[str, ...]]] = {
-    "trip": {
-        "day": ("_day", "_day_type"),
-        "place_day": ("_day", "_day_type", "_place", "_extra"),
-    }
+ROW_GRAINS: dict[str, dict[str, tuple[str, ...]]] = {"trip": {"day": ("_day", "_day_type")}}
+# PLACE_HOUR is the trip grain place x date x hour, read from the rows, for the forecast and the
+# anomaly finders. It holds only the rows, the clean rows and the distance and duration sums.
+# HOURLY_GRAINS are summed from its full cells in the same pass: place_day keeps a calendar day
+# per place and day or night band, for the guidance pairs and their weekly reads.
+PLACE_HOUR = "place_hour_day"
+PLACE_HOUR_KEYS = ("_day", "_day_type", "_place", "_hour", "_extra")
+HOURLY_GRAINS: dict[str, dict[str, tuple[str, ...]]] = {
+    "trip": {"place_day": ("_day", "_day_type", "_place", "_extra")}
 }
+PLACE_HOUR_SUMS = ("_duration",)
 NO_BASE_DIGEST = ("trip", "transaction")
 # DIGEST_ROLLUPS are the rollups whose digests a story reads, per shape.
 # A shape not named here digests every rollup.
@@ -46,6 +49,9 @@ CENTROID = st.StructType(
     [st.StructField("m", st.DoubleType()), st.StructField("w", st.DoubleType())]
 )
 DIGEST = st.ArrayType(CENTROID)
+SUMS = st.MapType(st.StringType(), st.DoubleType())
+LONGS = st.MapType(st.StringType(), st.LongType())
+DIGESTS = st.MapType(st.StringType(), DIGEST)
 
 
 def count_if(cond: Column) -> Column:
@@ -199,6 +205,12 @@ def rollups(base: DataFrame, rows: DataFrame, plan: Plan) -> list[DataFrame]:
     out = [roll_up(cells, plan, g, keys, digests.get(g)) for g, keys in ROLLUPS[plan.shape].items()]
     for grain, keys in ROW_GRAINS.get(plan.shape, {}).items():
         out.append(group(rows, plan, keys, grain, digests=False))
+    hourly_grains = HOURLY_GRAINS.get(plan.shape, {})
+    if hourly_grains:
+        hourly = group(rows, plan, PLACE_HOUR_KEYS, PLACE_HOUR, digests=False).cache()
+        out += [roll_up(hourly, plan, g, keys, None) for g, keys in hourly_grains.items()]
+        if plan.place:
+            out.append(hourly)
     return out
 
 
@@ -213,24 +225,46 @@ def named_map(prefix: str, names: tuple[str, ...], kind: st.DataType, zero: Colu
     return sf.create_map(*pairs)
 
 
+def place_hour_only(value: Column, kind: st.DataType) -> Column:
+    """place_hour_only empties a column the place_hour_day grain does not hold."""
+    empty = sf.lit(None) if not isinstance(kind, st.MapType) else sf.create_map()
+    return sf.when(sf.col("grain") == PLACE_HOUR, empty.cast(kind)).otherwise(value)
+
+
+def place_hour_sums(sums: Column, plan: Plan) -> Column:
+    keep = [m for m in (plan.distance, *PLACE_HOUR_SUMS) if m and m in plan.measures]
+    kept = sf.map_filter(sums, lambda k, _: k.isin(*keep)) if keep else sf.create_map()
+    return sf.when(sf.col("grain") == PLACE_HOUR, kept.cast(SUMS)).otherwise(sums)
+
+
 def to_rows(cube: DataFrame, plan: Plan) -> DataFrame:
     rules = tuple(r.name for r in plan.rules)
     for name in ("outcome", "card", "cash", "clean_rows", "impossible"):
         if name not in cube.columns:
             cube = cube.withColumn(name, sf.lit(0))
+    counts = [
+        sf.col(k).cast("long")
+        if k in ("rows", "clean_rows")
+        else place_hour_only(sf.col(k).cast("long"), st.LongType())
+        for k in COUNTS
+    ]
+    maps = [
+        (named_map("n", plan.measures, st.LongType(), sf.lit(0)), LONGS, "counts"),
+        (named_map("p", plan.measures, st.LongType(), sf.lit(0)), LONGS, "positives"),
+        (named_map("z", plan.positive, st.LongType(), sf.lit(0)), LONGS, "above_zero"),
+        (named_map("o", plan.measures, st.DoubleType(), sf.lit(0.0)), SUMS, "outcome_sums"),
+        (named_map("e", plan.empty, st.LongType(), sf.lit(0)), LONGS, "empties"),
+        (named_map("r", rules, st.LongType(), sf.lit(0)), LONGS, "rules"),
+        (named_map("d", plan.measures, DIGEST, sf.array().cast(DIGEST)), DIGESTS, "digests"),
+    ]
+    sums = named_map("s", plan.measures, st.DoubleType(), sf.lit(0.0))
     return cube.select(
         sf.lit(plan.version).cast("int").alias("_dataset_version"),
         sf.col("_part"),
         sf.col("grain"),
         *[sf.col(k).alias(k[1:]) for k in KEYS if k != "_hour"],
         sf.col("_hour").cast("int").alias("hour"),
-        *[sf.col(k).cast("long").alias(k) for k in COUNTS],
-        named_map("s", plan.measures, st.DoubleType(), sf.lit(0.0)).alias("sums"),
-        named_map("n", plan.measures, st.LongType(), sf.lit(0)).alias("counts"),
-        named_map("p", plan.measures, st.LongType(), sf.lit(0)).alias("positives"),
-        named_map("z", plan.positive, st.LongType(), sf.lit(0)).alias("above_zero"),
-        named_map("o", plan.measures, st.DoubleType(), sf.lit(0.0)).alias("outcome_sums"),
-        named_map("e", plan.empty, st.LongType(), sf.lit(0)).alias("empties"),
-        named_map("r", rules, st.LongType(), sf.lit(0)).alias("rules"),
-        named_map("d", plan.measures, DIGEST, sf.array().cast(DIGEST)).alias("digests"),
+        *[c.alias(k) for c, k in zip(counts, COUNTS, strict=True)],
+        place_hour_sums(sums, plan).alias("sums"),
+        *[place_hour_only(m, kind).alias(name) for m, kind, name in maps],
     )
