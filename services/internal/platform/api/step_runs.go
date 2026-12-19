@@ -27,7 +27,8 @@ func (s *Server) familyFlows(ctx context.Context, id string, engineer bool) (gen
 // flowTimes keys each flow's title, first trigger, last and next run by its kind.
 func flowTimes(fs gen.Flows) map[string]pipeline.FlowTimes {
 	out := map[string]pipeline.FlowTimes{}
-	for _, f := range fs.Flows {
+	for i := range fs.Flows {
+		f := &fs.Flows[i]
 		if _, seen := out[f.Kind]; seen {
 			continue
 		}
