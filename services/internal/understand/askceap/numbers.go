@@ -63,8 +63,14 @@ func (c *Checked) readRow(r []string, n int) (Group, bool) {
 	g := Group{Keys: slices.Clone(r[:n]), Values: map[string]float64{}}
 	i := n
 	for _, m := range c.Plan.Measures {
-		kind, _ := measureKind(m.Measure)
+		kind, args := measureKind(m.Measure)
 		switch {
+		case kind == KindDerived && c.Table.Cube:
+			d, _ := DerivedOf(args[0])
+			if v, ok := d.Value(number(r, i), number(r, i+1)); ok {
+				g.Values[m.Name] = v
+			}
+			i += 2
 		case kind == "quantile" && c.Table.Cube:
 			continue
 		case kind == "share" && c.Table.Cube:

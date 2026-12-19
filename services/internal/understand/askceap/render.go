@@ -157,6 +157,9 @@ func (c *Checked) orderExpr(name string) string {
 		if kind, args := measureKind(m.Measure); m.Name == name && kind == "share" && c.Table.Cube {
 			return fmt.Sprintf("CAST(%s AS double) / nullif(%s, 0)", cubeCountExpr(args[0]), cubeCountExpr(args[1]))
 		}
+		if kind, args := measureKind(m.Measure); m.Name == name && kind == KindDerived && c.Table.Cube {
+			return c.derivedOrder(args[0])
+		}
 	}
 	return quote(name)
 }
@@ -220,6 +223,8 @@ func (c *Checked) measureExprs(m Measure) []string {
 		return []string{cubeCountExpr(args[0]) + " AS " + quote(m.Name+"__a"), cubeCountExpr(args[1]) + " AS " + quote(m.Name+"__b")}
 	case "quantile":
 		return nil
+	case KindDerived:
+		return c.derivedExprs(m, args[0])
 	}
 	return []string{fmt.Sprintf("sum(c.%s) AS %s", quote(m.Measure), quote(m.Name))}
 }

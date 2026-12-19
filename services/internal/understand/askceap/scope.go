@@ -42,6 +42,10 @@ type Table struct {
 	Counts []string `json:"counts,omitempty"`
 	Bytes  int64    `json:"-"`
 	Rows   int64    `json:"rows,omitempty"`
+	// Amount and Distance are the cube plan's money and distance sums, the inputs of the derived measures.
+	Amount   string   `json:"-"`
+	Distance string   `json:"-"`
+	Derived  []string `json:"derived,omitempty"`
 }
 
 // Column finds a column of the table by name.

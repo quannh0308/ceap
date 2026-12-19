@@ -70,6 +70,8 @@ Plan fields:
 - measures: list of {"name":"<lower_snake noun, e.g. rides or mean_fare>","measure":"...","column":"..."}.
   On a cube table, measure is one of: rows, clean_rows, outcome, card, cash, sum:<m>, mean:<m>, share:<a>/<b>, quantile:<m>:<q>,
   where <m> is one of the table's measures and <a>,<b> are rows, clean_rows, outcome, card, cash or sum:<m>. No column field.
+  A ratio of two different sums is never a share: use derived:<id>, where <id> is one of the table's "derived" ids
+  (fare_per_mile in USD a mile, fare_per_minute in USD a minute, speed_mph in miles an hour). Code divides the sums.
   On a base table, measure is one of count, sum, avg, min, max, approx_percentile:<q> and column names a column.
 - groups: up to 3 columns. Cube: keys of the grain, "year" (on a grain whose "year" is true), or "<join>.<column>".
   Base: a column with few values, or a time cut "hour:<col>", "day:<col>", "month:<col>", "year:<col>".

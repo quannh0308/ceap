@@ -253,10 +253,12 @@ func (c *Checked) checkCubeMeasure(m Measure) error {
 		return refuse("the %s grain keeps no %s count for this data", c.Grain.Name, m.Measure)
 	case (kind == "sum" || kind == "mean") && slices.Contains(c.Table.Measures, args[0]):
 		return nil
+	case kind == KindDerived:
+		return c.checkDerived(args[0])
 	case kind == "share" && args[0] == args[1]:
 		return refuse("share:%s/%s is always one; for the share of a group among all rows, group by its column and measure rows", args[0], args[1])
 	case kind == "share" && c.countMeasure(args[0]) && c.countMeasure(args[1]):
-		return nil
+		return c.fakedRatio(args[0], args[1])
 	case kind == "quantile":
 		return c.checkQuantile(args)
 	}

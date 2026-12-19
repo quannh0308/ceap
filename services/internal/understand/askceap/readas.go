@@ -59,6 +59,9 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 		return fmt.Sprintf("the share of %s among %s", countWords(args[0]), countWords(args[1]))
 	case "quantile":
 		return fmt.Sprintf("the %s quantile of %s", args[1], c.columnWords(args[0]))
+	case KindDerived:
+		d, _ := DerivedOf(args[0])
+		return d.Words
 	case "approx_percentile":
 		return fmt.Sprintf("the %s quantile of %s", args[0], c.columnWords(m.Column))
 	}

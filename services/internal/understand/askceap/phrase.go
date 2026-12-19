@@ -93,7 +93,10 @@ func (c *Checked) boolColumn(name string) bool {
 }
 
 func (c *Checked) unitOf(m Measure) string {
-	_, args := measureKind(m.Measure)
+	kind, args := measureKind(m.Measure)
+	if kind == KindDerived {
+		return derivedUnit(args[0])
+	}
 	col := m.Column
 	if c.Table.Cube && len(args) > 0 {
 		col = args[0]
