@@ -82,6 +82,8 @@ type Picked struct {
 	LabelValue    string       `json:"labelValue,omitempty"`
 	Code          string       `json:"code,omitempty"`
 	ProfilePlan   *ProfilePlan `json:"profilePlan,omitempty"`
+	// FamilyProfile is the family's customer table to profile besides the story table, when the story is another table.
+	FamilyProfile *FamilyProfile `json:"familyProfile,omitempty"`
 	entities      int64
 }
 
@@ -310,5 +312,6 @@ type Candidate struct {
 	Dataset string    `json:"dataset"`
 	Version int       `json:"version"`
 	Cube    string    `json:"cube"`
+	CubeAt  string    `json:"cubeAt,omitempty"`
 	Loaded  time.Time `json:"loaded"`
 }

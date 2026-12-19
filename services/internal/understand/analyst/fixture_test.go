@@ -107,7 +107,7 @@ func holdsAll(s string, parts []string) bool {
 // series registers the yearly rows of a plan: one row per key with a value and a row count.
 func (f *fakeRunner) series(t *testing.T, s *askceap.Scope, p askceap.Plan, rows ...[]string) {
 	t.Helper()
-	c, err := askceap.Check(s, p)
+	c, err := askceap.Check(s, (&Checker{Scope: s}).timeSeries(p))
 	if err != nil {
 		t.Fatalf("check the fixture plan: %v", err)
 	}

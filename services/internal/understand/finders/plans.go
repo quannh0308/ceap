@@ -29,6 +29,25 @@ type ProfilePlan struct {
 	Since     string   `json:"since,omitempty"`
 	Measures  []string `json:"measures,omitempty"`
 	Labels    []string `json:"labels,omitempty"`
+	Lookups   []Lookup `json:"lookups,omitempty"`
+	Joins     []Join   `json:"joins,omitempty"`
+}
+
+// Lookup reads a number of the table a customer row points at on a shared column, such as a plan's monthly fee.
+type Lookup struct {
+	Dataset string `json:"dataset"`
+	On      string `json:"on"`
+	Column  string `json:"column"`
+	Measure string `json:"measure"`
+}
+
+// Join counts the rows of a table that points at the customer, per week of its span or in total.
+type Join struct {
+	Dataset string `json:"dataset"`
+	Key     string `json:"key"`
+	Measure string `json:"measure"`
+	Per     string `json:"per"`
+	Time    string `json:"time,omitempty"`
 }
 
 // addPlans sets what the jobs read besides the pick: the cube plan for the change finder, the label for the entity

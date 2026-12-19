@@ -33,7 +33,7 @@ type fakeDeps struct {
 func (f *fakeDeps) deps() Deps {
 	return Deps{
 		Candidates: func(context.Context) ([]finders.Candidate, error) { return f.cands, nil },
-		HasRuns:    func(_ context.Context, id string, _ int) (bool, error) { return f.done[id], nil },
+		HasRuns:    func(_ context.Context, id string, _ int, _ string) (bool, error) { return f.done[id], nil },
 		Running:    func(context.Context, string) (bool, error) { return f.running, nil },
 		Ingesting:  func(context.Context) (bool, error) { return f.ingest, nil },
 		BudgetLeft: func(context.Context) (float64, error) { return f.left, nil },
@@ -56,7 +56,7 @@ func devCandidates() []finders.Candidate {
 }
 
 func TestTheNewestBuiltVersionWithNoRunStartsAlone(t *testing.T) {
-	f := &fakeDeps{cands: devCandidates(), done: map[string]bool{"card_history": true}, left: 60}
+	f := &fakeDeps{cands: devCandidates(), done: map[string]bool{"card_history": true, "tlc_slice": true}, left: 60}
 	res, err := f.deps().Run(context.Background(), Event{CatchUp: "daily"})
 	if err != nil {
 		t.Fatal(err)
@@ -69,8 +69,15 @@ func TestTheNewestBuiltVersionWithNoRunStartsAlone(t *testing.T) {
 	}
 }
 
+func TestASliceIsUnderstoodAndAProbeIsNot(t *testing.T) {
+	f := &fakeDeps{cands: devCandidates(), done: map[string]bool{}, left: 60}
+	if _, err := f.deps().Run(context.Background(), Event{CatchUp: "daily"}); err != nil || len(f.started) != 1 || f.started[0].Dataset != "tlc_slice" {
+		t.Fatalf("the newest slice starts before older versions and the probe never does: %+v %v", f.started, err)
+	}
+}
+
 func TestNothingStartsWhenEveryVersionRan(t *testing.T) {
-	f := &fakeDeps{cands: append(devCandidates()[:2], devCandidates()[4:]...), done: map[string]bool{"nyc_yellow": true, "tlc_yellow": true}, left: 60}
+	f := &fakeDeps{cands: append(devCandidates()[:2], devCandidates()[4:]...), done: map[string]bool{"nyc_yellow": true, "tlc_yellow": true, "tlc_slice": true}, left: 60}
 	res, err := f.deps().Run(context.Background(), Event{})
 	if err != nil || len(f.started) != 0 || res.Stopped != "every story version has its model run" {
 		t.Fatalf("result %+v, started %+v, err %v", res, f.started, err)
@@ -156,7 +163,7 @@ func testEnv() Env {
 }
 
 func TestTheAWSCallsReadAndStartWhatTheyShould(t *testing.T) {
-	lam := &fakeLambda{body: `[{"family":"telco","dataset":"telco_subscribers","version":1,"cube":"built","loaded":"2026-12-18T10:00:00Z"}]`}
+	lam := &fakeLambda{body: `[{"family":"telco","dataset":"telco_subscribers","version":1,"cube":"built","cubeAt":"2026-12-19T13:48:47Z","loaded":"2026-12-18T10:00:00Z"}]`}
 	machines := &fakeSfn{running: []string{"arn:self"}}
 	var asked *dynamodb.QueryInput
 	query := func(_ context.Context, in *dynamodb.QueryInput, _ ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
@@ -174,6 +181,9 @@ func TestTheAWSCallsReadAndStartWhatTheyShould(t *testing.T) {
 	sk := asked.ExpressionAttributeValues[":sk"].(*types.AttributeValueMemberS).Value
 	if pk := asked.ExpressionAttributeValues[":pk"].(*types.AttributeValueMemberS).Value; pk != "MODELRUN#telco_subscribers" || sk != "VERSION#000001#" {
 		t.Fatalf("runs read %s %s", pk, sk)
+	}
+	if since := asked.ExpressionAttributeValues[":since"].(*types.AttributeValueMemberS).Value; since != "2026-12-19T13:48:47Z" || aws.ToString(asked.FilterExpression) != "#at >= :since" {
+		t.Fatalf("only runs on the current cube count: %s %s", since, aws.ToString(asked.FilterExpression))
 	}
 	if aws.ToString(machines.start.Name) != "catchup-telco_subscribers-v1-1797652800" || res.Started != "arn:exec/catchup-telco_subscribers-v1-1797652800" {
 		t.Fatalf("start %+v result %+v", machines.start, res)

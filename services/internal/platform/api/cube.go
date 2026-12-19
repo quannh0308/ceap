@@ -28,6 +28,8 @@ type CubeStarter interface {
 type CubePlanEvent struct {
 	ID      string `json:"id"`
 	Version int    `json:"version"`
+	// Family is set by the understand-with-models machine, so PickFinders can plan the family's customer profile.
+	Family string `json:"family,omitempty"`
 }
 
 // CubePlanResult is the plan, or why the version has no cube.

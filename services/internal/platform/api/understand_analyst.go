@@ -43,13 +43,14 @@ type ModelBrief struct {
 
 // CheckItem is one idea in the hypotheses record's row shape, with the cut and the shown numbers its check needs.
 type CheckItem struct {
-	ID      string          `json:"hypothesis_id"`
-	Claim   string          `json:"claim"`
-	Kind    string          `json:"kind"`
-	Checks  []analyst.Check `json:"checks"`
-	ModelID string          `json:"model_id"`
-	Cut     string          `json:"cut,omitempty"`
-	Shown   []analyst.Shown `json:"shown,omitempty"`
+	ID      string               `json:"hypothesis_id"`
+	Claim   string               `json:"claim"`
+	Kind    string               `json:"kind"`
+	Checks  []analyst.Check      `json:"checks"`
+	ModelID string               `json:"model_id"`
+	Cut     string               `json:"cut,omitempty"`
+	Shown   []analyst.Shown      `json:"shown,omitempty"`
+	Bands   map[string]cube.Band `json:"bands,omitempty"`
 }
 
 // AnalystReply is the analyst step's output: the ideas the Map checks, what the calls cost and the brief's size.
@@ -140,12 +141,13 @@ func (s *Server) RunAnalyst(ctx context.Context, b ModelBrief) (AnalystReply, er
 	if err != nil {
 		return AnalystReply{}, err
 	}
-	in := &analyst.Inputs{Family: b.Family, Dataset: b.Dataset, Version: b.Version, Scope: k.Scope}
+	in := &analyst.Inputs{Family: b.Family, Dataset: b.Dataset, Version: b.Version, Scope: k.Scope, Shown: s.shownNumbers(ctx, b.Family)}
 	if err := k.Gather(ctx, in); err != nil {
 		slog.InfoContext(ctx, "no analyst brief", "dataset", b.Dataset, "version", b.Version, "error", err)
 		return AnalystReply{Checks: []CheckItem{}, Skip: err.Error()}, nil
 	}
 	brief := analyst.Build(in)
+	bands := analyst.Bands(in.Cells, brief.Cut)
 	d := &s.deps.FreeAsk
 	a := &analyst.Analyst{Main: longModel(d.Model), Repair: longModel(d.Words), MainID: modelID(d.Model), RepairID: modelID(d.Words), Budget: k.Budget}
 	p, err := a.Propose(ctx, k.Scope.Unit, &brief)
@@ -155,7 +157,7 @@ func (s *Server) RunAnalyst(ctx context.Context, b ModelBrief) (AnalystReply, er
 	out := AnalystReply{Checks: make([]CheckItem, 0, len(p.Ideas)), CostUSD: p.CostUSD, Tokens: brief.Tokens()}
 	for i, idea := range p.Ideas {
 		out.Checks = append(out.Checks, CheckItem{ID: fmt.Sprintf("h%d", i+1), Claim: idea.Claim, Kind: idea.Kind, Checks: idea.Checks,
-			ModelID: p.ModelID, Cut: brief.Cut, Shown: in.Shown})
+			ModelID: p.ModelID, Cut: brief.Cut, Shown: in.Shown, Bands: bands})
 	}
 	return out, nil
 }
@@ -169,8 +171,34 @@ func (s *Server) CheckHypothesis(ctx context.Context, r CheckRequest) (any, erro
 	if err != nil {
 		return nil, err
 	}
-	k.Cut, k.Shown = r.Item.Cut, r.Item.Shown
+	k.Cut, k.Shown, k.Bands = r.Item.Cut, r.Item.Shown, r.Item.Bands
 	return k.CheckIdea(ctx, r.Item.ID, r.Item.ModelID, analyst.Idea{Claim: r.Item.Claim, Kind: r.Item.Kind, Checks: r.Item.Checks})
+}
+
+// shownMeasures are the plan measures of the story statements a check can repeat; the rest are shown as text only.
+var shownMeasures = map[string]string{"volume": "rows", "payment": "share:card/rows"}
+
+// shownNumbers are the story's statements as the numbers the page already shows: a share or a change as a fraction,
+// with its plan measure when a check can read it. An unread story leaves the list empty.
+func (s *Server) shownNumbers(ctx context.Context, family string) []analyst.Shown {
+	f, _, err := s.loadFamily(ctx, family)
+	if err != nil {
+		return nil
+	}
+	_, story, err := s.familyStory(ctx, f)
+	if err != nil || story == nil {
+		return nil
+	}
+	out := make([]analyst.Shown, 0, len(story.Statements))
+	for i := range story.Statements {
+		st := &story.Statements[i]
+		v := st.Value
+		if st.Unit == "share" || st.Unit == "change" {
+			v /= 100
+		}
+		out = append(out, analyst.Shown{Measure: shownMeasures[st.ID], Grain: analyst.GrainMonth, Value: v, Text: st.Text})
+	}
+	return out
 }
 
 func (s *Server) athenaRows(ctx context.Context, sqlText string) ([][]string, error) {

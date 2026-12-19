@@ -66,7 +66,9 @@ type sfnAPI interface {
 func buildDeps(e Env, c Clients) Deps {
 	return Deps{
 		Candidates: func(ctx context.Context) ([]finders.Candidate, error) { return candidates(ctx, c, e.API) },
-		HasRuns:    func(ctx context.Context, id string, v int) (bool, error) { return hasRuns(ctx, c, e.Table, id, v) },
+		HasRuns: func(ctx context.Context, id string, v int, since string) (bool, error) {
+			return hasRuns(ctx, c, e.Table, id, v, since)
+		},
 		Running:    func(ctx context.Context, self string) (bool, error) { return running(ctx, c.Machine, e.Machine, self) },
 		Ingesting:  func(ctx context.Context) (bool, error) { return running(ctx, c.Machine, e.Ingest, "") },
 		BudgetLeft: func(ctx context.Context) (float64, error) { return budgetLeft(ctx, c, e.StageUSD) },
@@ -95,8 +97,10 @@ func candidates(ctx context.Context, c Clients, fn string) ([]finders.Candidate,
 	return all, nil
 }
 
-func hasRuns(ctx context.Context, c Clients, table, id string, version int) (bool, error) {
-	out, err := c.Query(ctx, &dynamodb.QueryInput{
+// hasRuns says whether the version has a model run record written at or after since, the time its cube was built;
+// an empty since counts every record.
+func hasRuns(ctx context.Context, c Clients, table, id string, version int, since string) (bool, error) {
+	in := &dynamodb.QueryInput{
 		TableName:              aws.String(table),
 		KeyConditionExpression: aws.String("pk = :pk AND begins_with(sk, :sk)"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{
@@ -104,12 +108,25 @@ func hasRuns(ctx context.Context, c Clients, table, id string, version int) (boo
 			":sk": &types.AttributeValueMemberS{Value: fmt.Sprintf("VERSION#%06d#", version)},
 		},
 		ProjectionExpression: aws.String("pk"),
-		Limit:                aws.Int32(1),
-	})
-	if err != nil {
-		return false, fmt.Errorf("read the model runs of %s: %w", id, err)
 	}
-	return out.Count > 0, nil
+	if since != "" {
+		in.FilterExpression = aws.String("#at >= :since")
+		in.ExpressionAttributeNames = map[string]string{"#at": "at"}
+		in.ExpressionAttributeValues[":since"] = &types.AttributeValueMemberS{Value: since}
+	}
+	for {
+		out, err := c.Query(ctx, in)
+		if err != nil {
+			return false, fmt.Errorf("read the model runs of %s: %w", id, err)
+		}
+		if out.Count > 0 {
+			return true, nil
+		}
+		if len(out.LastEvaluatedKey) == 0 {
+			return false, nil
+		}
+		in.ExclusiveStartKey = out.LastEvaluatedKey
+	}
 }
 
 func running(ctx context.Context, m sfnAPI, machine, except string) (bool, error) {

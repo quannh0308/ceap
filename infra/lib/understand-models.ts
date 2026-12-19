@@ -23,6 +23,8 @@ type State = Record<string, unknown>;
 export const UNDERSTAND_STATES = ['PickFinders', 'GateFinders', 'BuildProfiles', 'RunFinders', 'Analyst', 'CheckHypotheses', 'ProposeActions', 'Refresh'];
 export const FINDERS = ['forecast', 'segments', 'anomalies', 'changes'];
 export const CHECK_CONCURRENCY = 4;
+/** FAMILY_PROFILES is the gate step of the profiles run on a family's customer table, such as the telco subscribers. */
+export const FAMILY_PROFILES = 'family-profiles';
 export const CATCH_UP_HOUR_UTC = 4;
 export const MACHINE_HOURS = 6;
 const HYPOTHESES_MINUTES = 30;
@@ -39,6 +41,8 @@ const NOVEL_HELD = "$count($verdicts[verdict = 'held' and novel = true])";
 const HYPOTHESES_JUDGE = `{'name': 'novel_held', 'value': ${NOVEL_HELD}, 'bar': 3, 'passed': ${NOVEL_HELD} >= 3}`;
 
 const NOW = '$states.context.State.EnteredTime';
+/** CUBE_CLAIM_PK holds one item per CubeReady a run took, keyed by family, dataset, version and cube run, so a replay starts nothing. */
+export const CUBE_CLAIM_PK = `${MODEL_RUN_PREFIX}CUBEREADY`;
 const V6 = "$formatNumber($version, '000000')";
 const RECORD = { pk: "'DATASET#' & $dataset", sk: `'VERSION#' & ${V6}` };
 const OWNER_KEY = "{'pk': {'S': 'DATASET#' & $dataset}, 'sk': {'S': 'OWNER'}}";
@@ -221,15 +225,28 @@ function entryStates(table: dynamodb.ITableV2, artifacts: string, api: string): 
         dataset: '{% $states.input.detail.dataset %}', version: '{% $states.input.detail.version %}',
         family: "{% $exists($states.input.detail.family) and $states.input.detail.family != '' ? $states.input.detail.family : $states.input.detail.dataset %}",
         catchUp: '{% $exists($states.input.catchUp) and $states.input.catchUp = true %}', runId: '{% $states.context.Execution.Name %}', artifacts,
+        cubeRunId: "{% $exists($states.input.detail.cubeRunId) ? $string($states.input.detail.cubeRunId) : '' %}",
       },
+      Next: 'FromCube',
+    },
+    FromCube: { Type: 'Choice', Choices: [{ Condition: "{% $cubeRunId != '' %}", Next: 'ClaimCube' }], Default: 'ReadOwnerUnit' },
+    ClaimCube: {
+      Type: 'Task', Resource: 'arn:aws:states:::dynamodb:putItem',
+      Arguments: {
+        TableName: table.tableName, ConditionExpression: 'attribute_not_exists(pk)',
+        Item: `{% {'pk': {'S': '${CUBE_CLAIM_PK}'}, 'sk': {'S': $family & '#' & $dataset & '#' & ${V6} & '#' & $cubeRunId}, 'at': {'S': ${NOW}}, 'execution': {'S': $runId}} %}`,
+      },
+      Output: '{% $states.input %}',
+      Catch: [{ ErrorEquals: ['DynamoDB.ConditionalCheckFailedException'], Next: 'AlreadyRun' }, ...toFailure()],
       Next: 'ReadOwnerUnit',
     },
+    AlreadyRun: { Type: 'Succeed', Comment: 'another execution already took this CubeReady: same family, version and cube run' },
     ReadOwnerUnit: {
       Type: 'Task', Resource: 'arn:aws:states:::dynamodb:getItem', Arguments: { TableName: table.tableName, Key: `{% ${OWNER_KEY} %}` },
       Assign: { unit: `{% $exists($states.result.Item.unit) ? $states.result.Item.unit.S : '${ROOT_UNIT}' %}` },
       Output: '{% $states.input %}', Catch: toFailure(), Next: 'PickFinders',
     },
-    PickFinders: invoke(api, "{% {'pickFinders': {'id': $dataset, 'version': $version}} %}", 'RecordSkips', {
+    PickFinders: invoke(api, "{% {'pickFinders': {'id': $dataset, 'version': $version, 'family': $family}} %}", 'RecordSkips', {
       Assign: { pick: '{% $states.result.Payload %}' }, Catch: toFailure(),
     }),
     RecordSkips: {
@@ -242,9 +259,10 @@ function entryStates(table: dynamodb.ITableV2, artifacts: string, api: string): 
 }
 
 function gateStates(config: StageConfig, table: dynamodb.ITableV2, gate: string): Record<string, State> {
-  const items = "{% $append($pick.profiles ? [{'name': 'profiles', 'rows': $pick.rows}] : [], [$pick.run.{'name': 'find-' & $, 'rows': $pick.cells}]) %}";
+  const family = `$exists($pick.familyProfile) ? [{'name': '${FAMILY_PROFILES}', 'job': 'profiles', 'rows': $pick.familyProfile.rows}] : []`;
+  const items = `{% $append($append($pick.profiles ? [{'name': 'profiles', 'rows': $pick.rows}] : [], ${family}), [$pick.run.{'name': 'find-' & $, 'rows': $pick.cells}]) %}`;
   const reserve = gateJson(gate, {
-    step: '{% $states.input.name %}', job: `{% 'ceap-${config.stage}-' & $states.input.name %}`,
+    step: '{% $states.input.name %}', job: `{% 'ceap-${config.stage}-' & ($exists($states.input.job) ? $states.input.job : $states.input.name) %}`,
     workers: `{% ${tableWorkers(config, '$states.input.rows')} %}`, timeoutMinutes: `{% ${tableMinutes(config, '$states.input.rows')} %}`, record: RECORD,
   }, '', '');
   return {
@@ -259,14 +277,20 @@ function gateStates(config: StageConfig, table: dynamodb.ITableV2, gate: string)
       Next: 'NeedsProfiles',
     },
     Refused: { Type: 'Fail', Error: 'BudgetRefused', Cause: 'the cost check refused the finders of this version; the version record names the limit' },
-    NeedsProfiles: { Type: 'Choice', Choices: [{ Condition: '{% $pick.profiles = true %}', Next: 'BuildProfiles' }], Default: 'RunFinders' },
-    RecordProfilesFailed: profileFailure(table),
-    BuildProfiles: glueRun(config, 'profiles', '$pick.rows', { '--plan': '{% $string($pick.profilePlan) %}' }, 'RunFinders', 'RecordProfilesFailed', { failure: `{% ${ERROR_TEXT} %}` }),
+    NeedsProfiles: { Type: 'Choice', Choices: [{ Condition: '{% $pick.profiles = true %}', Next: 'BuildProfiles' }], Default: 'NeedsFamilyProfiles' },
+    RecordProfilesFailed: profileFailure(table, '$failure', 'NeedsFamilyProfiles'),
+    BuildProfiles: glueRun(config, 'profiles', '$pick.rows', { '--plan': '{% $string($pick.profilePlan) %}' }, 'NeedsFamilyProfiles', 'RecordProfilesFailed', { failure: `{% ${ERROR_TEXT} %}` }),
+    NeedsFamilyProfiles: { Type: 'Choice', Choices: [{ Condition: '{% $exists($pick.familyProfile) %}', Next: 'BuildFamilyProfiles' }], Default: 'RunFinders' },
+    RecordFamilyProfilesFailed: profileFailure(table, "'the profiles of ' & $pick.familyProfile.dataset & ': ' & $failure", 'RunFinders'),
+    BuildFamilyProfiles: glueRun(config, 'profiles', '$pick.familyProfile.rows', {
+      '--dataset_id': '{% $pick.familyProfile.dataset %}', '--dataset_version': '{% $string($pick.familyProfile.version) %}', '--personal_key': 'true',
+      '--plan': '{% $string($pick.familyProfile.plan) %}', '--reservation': `{% $reservations[name='${FAMILY_PROFILES}'].reservation %}`, '--cost_step': FAMILY_PROFILES,
+    }, 'RunFinders', 'RecordFamilyProfilesFailed', { failure: `{% ${ERROR_TEXT} %}` }),
   };
 }
 
-function profileFailure(table: dynamodb.ITableV2): State {
-  return { ...putRun(table, "'profiles'", 'failed', '$failure', 'RunFinders'), Catch: to('RunFinders') };
+function profileFailure(table: dynamodb.ITableV2, reason: string, next: string): State {
+  return { ...putRun(table, "'profiles'", 'failed', reason, next), Catch: to(next) };
 }
 
 function finderBranch(config: StageConfig, table: dynamodb.ITableV2, finder: string): State {

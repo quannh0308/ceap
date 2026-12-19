@@ -17,11 +17,7 @@ var timeKeys = []string{askceap.GroupYear, "month", "day"}
 // runPlan checks a spec 47 plan as built, refuses one that reads only what the brief held, runs it and reads the
 // first and the last value of its first measure over its one time group.
 func (k *Checker) runPlan(ctx context.Context, c *Check) (Outcome, error) {
-	plan := *c.Plan
-	if plan.Limit == 0 {
-		plan.Limit = askceap.MaxLimit
-	}
-	checked, err := k.checkUnseen(plan)
+	checked, err := k.checkUnseen(k.timeSeries(*c.Plan))
 	var refusal *askceap.Refusal
 	var clarify *askceap.Clarify
 	if errors.As(err, &refusal) || errors.As(err, &clarify) {
@@ -54,22 +50,106 @@ func (k *Checker) runPlan(ctx context.Context, c *Check) (Outcome, error) {
 	return o, nil
 }
 
-// checkUnseen checks the plan; a plan that reads only what the brief held is read from the cut on instead, on the
-// month key when its grain has one, else on the day key; the cut is the first day of a month.
+// checkUnseen checks the plan; a plan that reads only what the brief held is read from the cut on instead, without
+// its own time filters, on the month key when its grain has one, else on the day key; the cut is the first day of a
+// month.
 func (k *Checker) checkUnseen(plan askceap.Plan) (askceap.Checked, error) {
 	if k.Cut == "" || k.novelScope(&plan) {
 		return askceap.Check(k.Scope, plan)
 	}
 	var err error
+	kept := slices.DeleteFunc(slices.Clone(plan.Filters), func(f askceap.Filter) bool { return isTime(f.Column) })
 	for _, f := range []askceap.Filter{{Column: "month", Op: ">=", Value: k.Cut[:min(7, len(k.Cut))]}, {Column: "day", Op: ">=", Value: k.Cut}} {
 		unseen := plan
-		unseen.Filters = append(slices.Clone(plan.Filters), f)
+		unseen.Filters = append(slices.Clone(kept), f)
 		var checked askceap.Checked
 		if checked, err = askceap.Check(k.Scope, unseen); err == nil {
 			return checked, nil
 		}
 	}
 	return askceap.Check(k.Scope, plan)
+}
+
+// timeSeries reads every time group of the plan in time order. A cube plan reads months, not years, because the last
+// year is often partial; one grouped by no time key, such as hours or day types, moves to the first grain that keeps
+// its filter columns and a month or day key, and groups by that key.
+func (k *Checker) timeSeries(p askceap.Plan) askceap.Plan {
+	p.Limit, p.Order = askceap.MaxLimit, nil
+	t := k.cubeByName(p.Table)
+	if t == nil {
+		return p
+	}
+	if len(p.Groups) == 1 && isTime(p.Groups[0]) {
+		if g, ok := grainNamed(t.Shape, p.Grain); ok && p.Groups[0] == askceap.GroupYear && slices.Contains(g.Keys, "month") {
+			p.Groups = []string{"month"}
+		}
+		return p
+	}
+	grains := slices.Clone(askceap.GrainsOf(t.Shape))
+	slices.SortStableFunc(grains, func(a, b askceap.Grain) int { return boolRank(b.Name == p.Grain) - boolRank(a.Name == p.Grain) })
+	for _, g := range grains {
+		if key := seriesKey(g); key != "" && !g.ByKind && keepsAll(g, p.Filters) {
+			p.Grain, p.Groups = g.Name, []string{key}
+			return p
+		}
+	}
+	return p
+}
+
+func grainNamed(shape, name string) (askceap.Grain, bool) {
+	for _, g := range askceap.GrainsOf(shape) {
+		if g.Name == name {
+			return g, true
+		}
+	}
+	return askceap.Grain{}, false
+}
+
+func (k *Checker) cubeByName(name string) *askceap.Table {
+	if k.Scope == nil {
+		return nil
+	}
+	for i := range k.Scope.Tables {
+		if t := &k.Scope.Tables[i]; t.Name == name && t.Cube {
+			return t
+		}
+	}
+	return nil
+}
+
+func boolRank(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
+}
+
+// seriesKey is the grain's month key, else its day key, else none.
+func seriesKey(g askceap.Grain) string {
+	for _, key := range []string{"month", "day"} {
+		if slices.Contains(g.Keys, key) {
+			return key
+		}
+	}
+	return ""
+}
+
+// keepsAll says whether the grain keeps every filter column; a year is kept by a month or day, a zone column by the
+// place.
+func keepsAll(g askceap.Grain, filters []askceap.Filter) bool {
+	for _, f := range filters {
+		col := f.Column
+		if strings.HasPrefix(col, askceap.JoinZones+".") {
+			col = "place"
+		}
+		if col == askceap.GroupYear {
+			col = seriesKey(g)
+		}
+		if !slices.Contains(g.Keys, col) {
+			return false
+		}
+	}
+	return true
 }
 
 func isTime(group string) bool {

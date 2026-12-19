@@ -18,8 +18,8 @@ const (
 	RunUSD     = 5
 )
 
-// testData names the probes, slices and fixtures the catch-up never runs, such as cube_taxi_probe and tlc_slice.
-var testData = regexp.MustCompile(`(?i)probe|fixture|_slice$`)
+// testData names the probes and fixtures the catch-up never runs, such as cube_taxi_probe.
+var testData = regexp.MustCompile(`(?i)probe|fixture`)
 
 // Event is what starts a catch-up pass: the daily rule, the deploy trigger, or the machine's last state, which names
 // its own execution so the pass does not wait on it.
@@ -38,7 +38,7 @@ type Result struct {
 // Deps are the reads and the one start the catch-up makes.
 type Deps struct {
 	Candidates func(ctx context.Context) ([]finders.Candidate, error)
-	HasRuns    func(ctx context.Context, dataset string, version int) (bool, error)
+	HasRuns    func(ctx context.Context, dataset string, version int, since string) (bool, error)
 	Running    func(ctx context.Context, except string) (bool, error)
 	Ingesting  func(ctx context.Context) (bool, error)
 	BudgetLeft func(ctx context.Context) (float64, error)
@@ -96,7 +96,8 @@ func (d Deps) busy(ctx context.Context, self string) (string, error) {
 	return "", nil
 }
 
-// consider is whether the candidate runs now, or what it waits for.
+// consider is whether the candidate runs now, or what it waits for. Only a model run on the current cube counts, so
+// a version whose cube was rebuilt, for example with a new grain, runs again.
 func (d Deps) consider(ctx context.Context, c finders.Candidate) (next bool, wait string, err error) {
 	if testData.MatchString(c.Dataset) {
 		return false, "", nil
@@ -111,6 +112,6 @@ func (d Deps) consider(ctx context.Context, c finders.Candidate) (next bool, wai
 	default:
 		return false, name + ": its cube " + c.Cube + "; it waits for a new cube", nil
 	}
-	done, err := d.HasRuns(ctx, c.Dataset, c.Version)
+	done, err := d.HasRuns(ctx, c.Dataset, c.Version, c.CubeAt)
 	return !done, "", err
 }

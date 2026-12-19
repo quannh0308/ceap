@@ -76,6 +76,7 @@ type Inputs struct {
 	Changes []Change
 	Entries []string
 	Shown   []Shown
+	Curated []string
 }
 
 // Brief is what the analyst reads: only month and year cells before the cut, judged finder outputs as of the cut,
@@ -94,6 +95,7 @@ type Brief struct {
 	Changes []Change          `json:"changes,omitempty"`
 	Entries []string          `json:"entries,omitempty"`
 	Shown   []Shown           `json:"alreadyShown,omitempty"`
+	Curated []string          `json:"curated,omitempty"`
 }
 
 // BriefGrain is one cube grain and the columns it keeps; "year" is read from its month or day.
@@ -117,7 +119,7 @@ type BriefTable struct {
 func Build(in *Inputs) Brief {
 	cut := Cut(in.Cells)
 	b := Brief{Dataset: in.Dataset, Version: in.Version, Cut: cut, Meaning: in.Meaning, Roles: in.Roles, Outside: in.Outside,
-		Tables: briefTables(in.Scope), Entries: in.Entries, Shown: in.Shown, Flags: in.Flags}
+		Tables: briefTables(in.Scope), Entries: in.Entries, Shown: in.Shown, Flags: in.Flags, Curated: in.Curated}
 	for _, c := range in.Cells {
 		if c.Rows >= cube.MinCellRows && before(c, cut) {
 			b.Cells = append(b.Cells, c)
@@ -179,10 +181,8 @@ func briefTables(s *askceap.Scope) []BriefTable {
 	for i := range s.Tables {
 		t := &s.Tables[i]
 		bt := BriefTable{Name: t.Name, Cube: t.Cube, Measures: measureForms(t)}
-		for _, g := range askceap.GrainsOf(t.Shape) {
-			if t.Cube {
-				bt.Grains = append(bt.Grains, BriefGrain{Name: g.Name, Keys: g.Keys})
-			}
+		if t.Cube {
+			bt.Grains = seriesGrains(t.Shape)
 		}
 		for _, c := range t.Columns {
 			if !c.Hidden && !strings.HasSuffix(c.Name, "__h") {
@@ -192,6 +192,23 @@ func briefTables(s *askceap.Scope) []BriefTable {
 		out = append(out, bt)
 	}
 	return out
+}
+
+// seriesGrains are the grains a check can read as a series: those with a month or day key, or every grain when the
+// shape keeps no time.
+func seriesGrains(shape string) []BriefGrain {
+	var all, timed []BriefGrain
+	for _, g := range askceap.GrainsOf(shape) {
+		bg := BriefGrain{Name: g.Name, Keys: g.Keys}
+		all = append(all, bg)
+		if seriesKey(g) != "" && !g.ByKind {
+			timed = append(timed, bg)
+		}
+	}
+	if len(timed) == 0 {
+		return all
+	}
+	return timed
 }
 
 // measureForms are the measure strings a plan may name on the table, in the spec 47 plan's own forms.

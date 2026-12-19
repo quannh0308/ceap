@@ -8,7 +8,7 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import jsonata from 'jsonata';
-import { FINDERS, UNDERSTAND_STATES, UnderstandModels, buildUnderstandDefinition } from '../lib/understand-models';
+import { CUBE_CLAIM_PK, FINDERS, UNDERSTAND_STATES, UnderstandModels, buildUnderstandDefinition } from '../lib/understand-models';
 import { env, expectNagClean, fakeApiAsset, newCheckedApp, testConfig } from './helpers';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -80,6 +80,28 @@ test('the gate reserves one run per Glue job and each run spends its own reserva
   expect(states.GateFinders.Catch[0]).toEqual({ ErrorEquals: ['BudgetRefused'], Next: 'Refused' });
 });
 
+test('a family whose customers are not its story table gets their profiles under their own reservation', async () => {
+  const familyProfile = { dataset: 'telco_subscribers', version: 1, rows: 5000, plan: { kind: 'customer', key: 'subscriber_id' } };
+  const items = await expr(states.GateFinders.Items).evaluate({}, { pick: { profiles: false, cells: 3, run: ['forecast'], familyProfile } });
+  expect(items).toEqual([{ name: 'family-profiles', job: 'profiles', rows: 5000 }, { name: 'find-forecast', rows: 3 }]);
+  const job = states.GateFinders.ItemProcessor.States.ReserveFinder.Arguments.Payload.job;
+  expect(await expr(job).evaluate({}, { states: { input: items[0] } })).toBe('ceap-test-profiles');
+  expect(await expr(job).evaluate({}, { states: { input: items[1] } })).toBe('ceap-test-find-forecast');
+  expect(states.NeedsProfiles.Default).toBe('NeedsFamilyProfiles');
+  expect(states.BuildProfiles.Next).toBe('NeedsFamilyProfiles');
+  const build = states.BuildFamilyProfiles;
+  expect(build.Arguments.JobName).toBe('ceap-test-profiles');
+  const args = build.Arguments.Arguments;
+  const input = { pick: { familyProfile }, reservations: [{ name: 'family-profiles', reservation: 'r9' }] };
+  expect(await expr(args['--dataset_id']).evaluate({}, input)).toBe('telco_subscribers');
+  expect(await expr(args['--dataset_version']).evaluate({}, input)).toBe('1');
+  expect(await expr(args['--reservation']).evaluate({}, input)).toBe('r9');
+  expect(JSON.parse(await expr(args['--plan']).evaluate({}, input)).key).toBe('subscriber_id');
+  expect(args['--personal_key']).toBe('true');
+  expect(build.Next).toBe('RunFinders');
+  expect(states.RecordFamilyProfilesFailed.Next).toBe('RunFinders');
+});
+
 test('a failed finder is recorded and the other finders still run', () => {
   expect(states.RunFinders.Type).toBe('Parallel');
   expect(states.RunFinders.Branches).toHaveLength(4);
@@ -101,6 +123,22 @@ test('the run starts from a CubeReady event or the catch-up and falls back to th
   const catchUp = expr(states.ReadInput.Assign.catchUp);
   expect(await catchUp.evaluate({}, on({ detail: {}, catchUp: true }))).toBe(true);
   expect(await catchUp.evaluate({}, on({ 'detail-type': 'CubeReady', detail: {} }))).toBe(false);
+});
+
+test('a replayed CubeReady claims the same family, version and cube run and stops at AlreadyRun', async () => {
+  const on = (input: State) => ({ states: { input } });
+  expect(await expr(states.ReadInput.Assign.cubeRunId).evaluate({}, on({ detail: { cubeRunId: 'jr_1' } }))).toBe('jr_1');
+  expect(await expr(states.ReadInput.Assign.cubeRunId).evaluate({}, on({ detail: {}, catchUp: true }))).toBe('');
+  expect(states.ReadInput.Next).toBe('FromCube');
+  expect(await expr(states.FromCube.Choices[0].Condition).evaluate({}, { cubeRunId: '' })).toBe(false);
+  expect(states.FromCube.Default).toBe('ReadOwnerUnit');
+  const claim = states.ClaimCube;
+  expect(claim.Arguments.ConditionExpression).toBe('attribute_not_exists(pk)');
+  const item = await expr(claim.Arguments.Item).evaluate({}, { family: 'nyc', dataset: 'nyc_yellow', version: 2, cubeRunId: 'jr_1', runId: 'x', states: { context: { State: { EnteredTime: 't' } } } });
+  expect(item.pk.S).toBe(CUBE_CLAIM_PK);
+  expect(item.sk.S).toBe('nyc#nyc_yellow#000002#jr_1');
+  expect(claim.Catch[0]).toEqual({ ErrorEquals: ['DynamoDB.ConditionalCheckFailedException'], Next: 'AlreadyRun' });
+  expect(states.AlreadyRun.Type).toBe('Succeed');
 });
 
 test('a run the catch-up started starts the next version as it ends', () => {

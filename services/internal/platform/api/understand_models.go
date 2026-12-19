@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -62,7 +63,37 @@ func (s *Server) PickFinders(ctx context.Context, e CubePlanEvent) (finders.Pick
 			cells = st.Cells
 		}
 	}
-	return finders.Pick(finders.Input{Table: t, Plan: p, Cells: cells}), nil
+	picked := finders.Pick(finders.Input{Table: t, Plan: p, Cells: cells})
+	if e.Family != "" && e.Family != e.ID {
+		if picked.FamilyProfile, err = s.familyProfile(ctx, e.Family, e.ID); err != nil {
+			return finders.Picked{}, err
+		}
+	}
+	return picked, nil
+}
+
+// familyProfile plans the profile of a family's customer table when its story reads another table; none when the
+// family has no such table.
+func (s *Server) familyProfile(ctx context.Context, family, story string) (*finders.FamilyProfile, error) {
+	f, _, err := s.loadFamily(ctx, family)
+	if errors.Is(err, dataset.ErrNotFound) || errors.Is(err, business.ErrNoReadyVersion) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var labels []string
+	for i := range f.Labels {
+		l := &f.Labels[i]
+		if l.Dataset == f.Group.Main && !slices.Contains(labels, l.Column) {
+			labels = append(labels, l.Column)
+		}
+	}
+	if p, ok := cube.BuildPlan(f.Table(f.Group.Main)); ok && p.Outcome != "" && !slices.Contains(labels, p.Outcome) {
+		labels = append(labels, p.Outcome)
+	}
+	fp, _ := finders.CustomerFamilyProfile(f.Group, story, labels)
+	return fp, nil
 }
 
 // UnderstandCandidates is the story version of every ready family with its cube state, the list the catch-up reads.
@@ -112,7 +143,7 @@ func (s *Server) candidate(ctx context.Context, id string) (finders.Candidate, b
 	if found {
 		state = st.Status
 	}
-	return finders.Candidate{Family: f.ID, Dataset: p.Dataset, Version: p.Version, Cube: state}, true, nil
+	return finders.Candidate{Family: f.ID, Dataset: p.Dataset, Version: p.Version, Cube: state, CubeAt: st.At}, true, nil
 }
 
 func (s *Server) loadedTimes(ctx context.Context) (map[string]time.Time, error) {
