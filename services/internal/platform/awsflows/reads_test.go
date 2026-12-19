@@ -97,7 +97,7 @@ func TestAFailedTaskNamesItsStateAndErrorWithoutExecutionData(t *testing.T) {
 	}
 }
 
-func TestStatesIncludeNestedOnesAndAreCachedFor10Seconds(t *testing.T) {
+func TestStatesIncludeNestedOnesAndAreCachedFor5Minutes(t *testing.T) {
 	s := &fakeSFN{}
 	now := t0
 	f := &FlowReads{SFN: s, StatesPrefix: "arn:aws:states:r:a:", Now: func() time.Time { return now }}
@@ -107,7 +107,7 @@ func TestStatesIncludeNestedOnesAndAreCachedFor10Seconds(t *testing.T) {
 		t.Fatalf("states %v %v", states, err)
 	}
 	_, _ = f.ReadStates(context.Background(), "ceap-dev-run")
-	now = now.Add(11 * time.Second)
+	now = now.Add(statesCacheFor + time.Second)
 	_, _ = f.ReadStates(context.Background(), "ceap-dev-run")
 	if s.calls != 2 {
 		t.Fatalf("describe calls %d", s.calls)

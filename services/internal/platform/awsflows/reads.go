@@ -25,6 +25,9 @@ import (
 
 const (
 	flowCacheFor   = 10 * time.Second
+	jobsCacheFor   = 30 * time.Second
+	ruleCacheFor   = time.Minute
+	statesCacheFor = 5 * time.Minute
 	jobPages       = 5
 	jobMatchesKept = 20
 	executionsKept = 10
@@ -70,13 +73,13 @@ type cached struct {
 	value any
 }
 
-func remember[T any](f *FlowReads, key string, read func() (T, error)) (T, error) {
+func remember[T any](f *FlowReads, key string, ttl time.Duration, read func() (T, error)) (T, error) {
 	now := time.Now
 	if f.Now != nil {
 		now = f.Now
 	}
 	f.mu.Lock()
-	if c, ok := f.cache[key]; ok && now().Sub(c.at) < flowCacheFor {
+	if c, ok := f.cache[key]; ok && now().Sub(c.at) < ttl {
 		f.mu.Unlock()
 		return c.value.(T), nil
 	}
@@ -99,7 +102,7 @@ func (f *FlowReads) ExecutionARN(machine, name string) string {
 }
 
 func (f *FlowReads) ReadSchedule(ctx context.Context, name string) (pipeline.TriggerState, error) {
-	return remember(f, "schedule "+name, func() (pipeline.TriggerState, error) {
+	return remember(f, "schedule "+name, ruleCacheFor, func() (pipeline.TriggerState, error) {
 		out, err := f.Scheduler.GetSchedule(ctx, &scheduler.GetScheduleInput{Name: aws.String(name)})
 		var missing *schedtypes.ResourceNotFoundException
 		if errors.As(err, &missing) {
@@ -113,7 +116,7 @@ func (f *FlowReads) ReadSchedule(ctx context.Context, name string) (pipeline.Tri
 }
 
 func (f *FlowReads) ReadRule(ctx context.Context, name string) (pipeline.TriggerState, error) {
-	return remember(f, "rule "+name, func() (pipeline.TriggerState, error) {
+	return remember(f, "rule "+name, ruleCacheFor, func() (pipeline.TriggerState, error) {
 		for _, bus := range []string{"", f.Bus} {
 			in := &eventbridge.DescribeRuleInput{Name: aws.String(name)}
 			if bus != "" {
@@ -162,7 +165,7 @@ func refs(ds []definition) []*definition {
 }
 
 func (f *FlowReads) ReadStates(ctx context.Context, machine string) ([]string, error) {
-	return remember(f, "states "+machine, func() ([]string, error) {
+	return remember(f, "states "+machine, statesCacheFor, func() ([]string, error) {
 		out, err := f.SFN.DescribeStateMachine(ctx, &sfn.DescribeStateMachineInput{StateMachineArn: aws.String(f.StatesPrefix + "stateMachine:" + machine)})
 		if err != nil {
 			return nil, fmt.Errorf("describe %s: %w", machine, err)
@@ -176,7 +179,7 @@ func (f *FlowReads) ReadStates(ctx context.Context, machine string) ([]string, e
 }
 
 func (f *FlowReads) ListExecutions(ctx context.Context, machine, prefix string) ([]pipeline.Execution, error) {
-	all, err := remember(f, "executions "+machine, func() ([]pipeline.Execution, error) {
+	all, err := remember(f, "executions "+machine, flowCacheFor, func() ([]pipeline.Execution, error) {
 		out, err := f.SFN.ListExecutions(ctx, &sfn.ListExecutionsInput{StateMachineArn: aws.String(f.StatesPrefix + "stateMachine:" + machine), MaxResults: 100})
 		if err != nil {
 			return nil, fmt.Errorf("list executions of %s: %w", machine, err)
@@ -198,7 +201,7 @@ func (f *FlowReads) ListExecutions(ctx context.Context, machine, prefix string) 
 }
 
 func (f *FlowReads) ReadProgress(ctx context.Context, _, execution string) (pipeline.Progress, error) {
-	return remember(f, "progress "+execution, func() (pipeline.Progress, error) {
+	return remember(f, "progress "+execution, flowCacheFor, func() (pipeline.Progress, error) {
 		out, err := f.SFN.GetExecutionHistory(ctx, &sfn.GetExecutionHistoryInput{ExecutionArn: aws.String(execution), ReverseOrder: true,
 			MaxResults: historyPage, IncludeExecutionData: aws.Bool(false)})
 		var missing *sfntypes.ExecutionDoesNotExist
@@ -270,7 +273,7 @@ func failureCode(e *sfntypes.HistoryEvent) string {
 }
 
 func (f *FlowReads) ListJobRuns(ctx context.Context, job string, m pipeline.JobMatch) ([]pipeline.JobRun, error) {
-	all, err := remember(f, "jobs "+job, func() ([]gluetypes.JobRun, error) {
+	all, err := remember(f, "jobs "+job, jobsCacheFor, func() ([]gluetypes.JobRun, error) {
 		var runs []gluetypes.JobRun
 		in := &glue.GetJobRunsInput{JobName: aws.String(job), MaxResults: aws.Int32(200)}
 		for range jobPages {
