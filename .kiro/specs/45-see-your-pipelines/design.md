@@ -797,3 +797,31 @@ Requirement 3.5.
   `web/src/pages/data/Summary.tsx` ("What it contains" becomes the
   `understood` panel), `web/src/lib/apps.ts` (the install state read),
   `services/internal/platform/access/` (`JoinedDataset`)
+
+
+## Build notes (2026-12-19)
+
+The build kept the design's goal and changed these details:
+
+- The ingest workflow writes its execution id on the version item in
+  the existing `MarkIngesting` update, so no state was added. Imports
+  and log runs are found by `ListExecutions` with the dataset id as the
+  name prefix, which they already use; checks now take a name
+  `<id>-<version>-<unix>`.
+- The health check reads its last run, time and cost from the monitor
+  Glue job runs. `MarkReady` does not pass the gate's execution id; the
+  engineer link opens the Glue run.
+- The new data flow takes per-step typical times from the version items
+  (spec 44 44a.5), not from `GetJobRuns`.
+- Proposed flows come from the suggested actions. Building goal
+  proposals writes goals, so a read-only endpoint does not call it; the
+  two share action ids. `guidance` maps to the `campaign` template.
+- A family's facts are cached for 60 seconds; machine definitions for
+  5 minutes, rules and schedules for 1 minute, job runs for 30 seconds,
+  executions and history for 10 seconds.
+- The picture's links between tables show as a list, "How your tables
+  link", under the lanes. `CardDiagram` draws only the arrows of a lane.
+- The understood proposals card counts the suggested actions, not the
+  46d business actions.
+- A fresh flows read takes a median of 1.2 to 1.3 s on dev, so
+  Requirement 8.4 (under 1 s at p95) is not met yet.
