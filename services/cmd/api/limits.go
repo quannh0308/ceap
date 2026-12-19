@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"log/slog"
 	"maps"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -15,6 +16,8 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/platform/gate"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/platform/prices"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 const (
@@ -23,7 +26,15 @@ const (
 	costPKArg      = "--cost_pk"
 	costSKArg      = "--cost_sk"
 	costStepArg    = "--cost_step"
+	datasetArg     = "--dataset_id"
+	brainCostPK    = "BRAIN#"
+	minRunSeconds  = 60
 )
+
+// glueLedger adds every finished run to the cost ledger, gated or not.
+type glueLedger interface {
+	AddGlue(ctx context.Context, family string, at time.Time, dpuSeconds, usd float64) error
+}
 
 type glueClient interface {
 	glueStarter
@@ -42,6 +53,7 @@ type limitedGlue struct {
 	client glueClient
 	limits *org.Limiter
 	costs  stepCosts
+	ledger glueLedger
 	now    func() time.Time
 }
 
@@ -112,22 +124,23 @@ func (l *limitedGlue) RunArgs(ctx context.Context, job, runID string) (args map[
 }
 
 // Settle moves a finished run's real cost to spent, DPU seconds times the Glue price, and writes it on the item the
-// gate named.
+// gate named. Every run reaches the cost ledger first, so runs started without a reservation count too.
 func (l *limitedGlue) Settle(ctx context.Context, job, runID string) error {
 	got, err := l.client.GetJobRun(ctx, &glue.GetJobRunInput{JobName: aws.String(job), RunId: aws.String(runID)})
 	if err != nil {
 		return fmt.Errorf("read run %s of %s: %w", runID, job, err)
 	}
 	run := got.JobRun
-	id := run.Arguments[reservationArg]
-	if id == "" {
-		return nil
-	}
 	seconds := aws.ToFloat64(run.DPUSeconds)
 	if seconds == 0 {
 		seconds = float64(run.ExecutionTime) * aws.ToFloat64(run.MaxCapacity)
 	}
 	usd := seconds / 3600 * org.DPUHourUSD(string(run.ExecutionClass))
+	l.addToLedger(ctx, job, run)
+	id := run.Arguments[reservationArg]
+	if id == "" {
+		return nil
+	}
 	if err := l.limits.Settle(ctx, id, usd); err != nil {
 		return err
 	}
@@ -137,6 +150,43 @@ func (l *limitedGlue) Settle(ctx context.Context, job, runID string) error {
 	}
 	return l.costs.RecordActual(ctx, pk, sk, step, gate.Actual{USD: usd, DPUSeconds: seconds, StartedAt: aws.ToTime(run.StartedOn),
 		EndedAt: aws.ToTime(run.CompletedOn), RunSeconds: int(run.ExecutionTime), Attempt: int(run.Attempt)})
+}
+
+// ledgerCost is the run's own DPU-seconds, else its execution time, at least the minute Glue bills, times its
+// capacity; priced at its class rate from the one price table.
+func ledgerCost(run *gluetypes.JobRun) (seconds, usd float64) {
+	seconds = aws.ToFloat64(run.DPUSeconds)
+	if seconds == 0 {
+		seconds = float64(max(run.ExecutionTime, minRunSeconds)) * aws.ToFloat64(run.MaxCapacity)
+	}
+	return seconds, prices.GlueUSD(seconds, run.ExecutionClass == gluetypes.ExecutionClassFlex)
+}
+
+// addToLedger adds the run to its family's day; a failed write is logged, never returned, so the reservation still
+// settles.
+func (l *limitedGlue) addToLedger(ctx context.Context, job string, run *gluetypes.JobRun) {
+	if l.ledger == nil {
+		return
+	}
+	at := aws.ToTime(run.CompletedOn)
+	if at.IsZero() {
+		at = l.now()
+	}
+	seconds, usd := ledgerCost(run)
+	if err := l.ledger.AddGlue(ctx, runFamily(run.Arguments), at, seconds, usd); err != nil {
+		slog.WarnContext(ctx, "the cost ledger missed a Glue run", "job", job, "run", aws.ToString(run.Id), "error", err)
+	}
+}
+
+// runFamily is the dataset a run works for, from its dataset argument or its brain cost record; none is the stage.
+func runFamily(args map[string]string) string {
+	if id := args[datasetArg]; id != "" {
+		return id
+	}
+	if pk, ok := strings.CutPrefix(args[costPKArg], brainCostPK); ok {
+		return pk
+	}
+	return store.CostStage
 }
 
 // StartScores starts the daily score job once per ranked program, each with the program's unit.

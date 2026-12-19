@@ -27,6 +27,11 @@ type InvokeAPI interface {
 	InvokeModel(ctx context.Context, in *bedrockruntime.InvokeModelInput, opts ...func(*bedrockruntime.Options)) (*bedrockruntime.InvokeModelOutput, error)
 }
 
+// EmbedAPI is a client that records each embedding in the cost ledger, such as llm.Metered.
+type EmbedAPI interface {
+	Embed(ctx context.Context, in *bedrockruntime.InvokeModelInput, opts ...func(*bedrockruntime.Options)) (*bedrockruntime.InvokeModelOutput, error)
+}
+
 type BedrockEmbedder struct {
 	Client InvokeAPI
 	Model  string
@@ -37,9 +42,14 @@ func (b BedrockEmbedder) Embed(ctx context.Context, text string) (Embedding, err
 	if err != nil {
 		return Embedding{}, fmt.Errorf("encode embedding request: %w", err)
 	}
-	out, err := b.Client.InvokeModel(ctx, &bedrockruntime.InvokeModelInput{
+	in := &bedrockruntime.InvokeModelInput{
 		ModelId: aws.String(b.Model), Body: body, ContentType: aws.String("application/json"), Accept: aws.String("application/json"),
-	})
+	}
+	call := b.Client.InvokeModel
+	if m, ok := b.Client.(EmbedAPI); ok {
+		call = m.Embed
+	}
+	out, err := call(ctx, in)
 	if err != nil {
 		return Embedding{}, fmt.Errorf("embed with %s: %w", b.Model, err)
 	}
