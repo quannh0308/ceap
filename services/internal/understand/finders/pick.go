@@ -1,0 +1,283 @@
+// Package finders picks the models that fit one dataset version from its shape, history and volume, and says in one
+// line why each other model does not run.
+package finders
+
+import (
+	"fmt"
+	"math"
+	"regexp"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+)
+
+// Finder names, as the API's FinderName enum and the Glue jobs ceap-<stage>-find-<name> spell them.
+const (
+	Forecast  = "forecast"
+	Segments  = "segments"
+	Anomalies = "anomalies"
+	Changes   = "changes"
+)
+
+// The shape rules of Requirement 1.1.
+const (
+	ModelWeeks    = 20
+	BaselineWeeks = 8
+	MinEntities   = 30
+	EntityRows    = 20
+	ChangePoints  = 24
+	SeriesRows    = 20
+	hoursPerWeek  = 24 * 7
+)
+
+// All is every finder in the order the machine runs and the model page lists them.
+var All = []string{Forecast, Segments, Anomalies, Changes}
+
+// entityNames are tried in order, so a card column wins over the user who holds it; within one name the column
+// with the most values wins, so card_index (a card's number per user) loses to the card itself.
+var entityNames = []*regexp.Regexp{
+	regexp.MustCompile(`(?i)card`),
+	regexp.MustCompile(`(?i)customer|subscriber|client|account|name_?orig`),
+	regexp.MustCompile(`(?i)user`),
+}
+
+// Skip is one finder that does not run, or one half of the anomaly finder, with its one-line reason.
+type Skip struct {
+	Finder string `json:"finder"`
+	Reason string `json:"reason"`
+}
+
+// Input is what PickFinders reads about one version: its profiled table, its cube plan and the cube's cell count.
+type Input struct {
+	Table business.Table
+	Plan  cube.Plan
+	Cells int64
+}
+
+// Picked is the finder list the machine runs and the reasons for the rest. Baseline is the forecast's label when
+// the history is long enough for the baseline only.
+type Picked struct {
+	Dataset       string   `json:"dataset"`
+	Version       int      `json:"version"`
+	Shape         string   `json:"shape"`
+	Rows          int64    `json:"rows"`
+	Cells         int64    `json:"cells"`
+	Weeks         int      `json:"weeks"`
+	Run           []string `json:"run"`
+	Baseline      string   `json:"baseline,omitempty"`
+	TimeAnomaly   bool     `json:"timeAnomaly"`
+	EntityAnomaly bool     `json:"entityAnomaly"`
+	Entity        string   `json:"entity,omitempty"`
+	EntityKind    string   `json:"entityKind,omitempty"`
+	Personal      bool     `json:"personal"`
+	Profiles      bool     `json:"profiles"`
+	Skips         []Skip   `json:"skips"`
+	entities      int64
+}
+
+// Pick applies the shape rules to one version. A table with no shape runs no finder.
+func Pick(in Input) Picked {
+	p := Picked{Dataset: in.Plan.Dataset, Version: in.Plan.Version, Shape: in.Plan.Shape, Rows: in.Table.Rows, Cells: in.Cells, Run: []string{}, Skips: []Skip{}}
+	if p.Dataset == "" {
+		p.Dataset, p.Version = in.Table.Dataset, in.Table.Version
+	}
+	if in.Plan.Shape == "" {
+		for _, f := range All {
+			p.skip(f, "No "+words(f)+": the columns fit no trip, customer, transaction or log shape.")
+		}
+		return p
+	}
+	hours, timed := history(in.Table, in.Plan)
+	p.Weeks = int(hours / hoursPerWeek)
+	p.pickEntity(in.Table, in.Plan)
+	p.pickForecast(timed)
+	p.pickSegments()
+	p.pickAnomalies(timed, hours)
+	p.pickChanges(timed)
+	p.Profiles = slices.Contains(p.Run, Segments) || p.EntityAnomaly
+	return p
+}
+
+func (p *Picked) skip(finder, reason string) {
+	p.Skips = append(p.Skips, Skip{Finder: finder, Reason: reason})
+}
+
+func (p *Picked) pickForecast(timed bool) {
+	switch {
+	case !timed:
+		p.skip(Forecast, "No forecast: this data has no time column.")
+	case p.Weeks < BaselineWeeks:
+		p.skip(Forecast, fmt.Sprintf("No forecast: %s of data, a forecast needs %d.", weeks(p.Weeks), BaselineWeeks))
+	default:
+		p.Run = append(p.Run, Forecast)
+		if p.Weeks < ModelWeeks {
+			p.Baseline = fmt.Sprintf("Baseline only: %s of data, a model needs %d.", weeks(p.Weeks), ModelWeeks)
+		}
+	}
+}
+
+func (p *Picked) pickSegments() {
+	n := p.entities
+	switch {
+	case p.Entity == "":
+		p.skip(Segments, "No groups: this data has no zone, card, customer or template to group.")
+	case n < MinEntities:
+		p.skip(Segments, fmt.Sprintf("No groups: %d %ss, groups need at least %d.", n, p.EntityKind, MinEntities))
+	case p.Shape != cube.ShapeSnapshot && p.Rows/n < EntityRows:
+		p.skip(Segments, fmt.Sprintf("No groups: about %d rows per %s, groups need %d.", p.Rows/n, p.EntityKind, EntityRows))
+	default:
+		p.Run = append(p.Run, Segments)
+	}
+}
+
+func (p *Picked) pickAnomalies(timed bool, hours float64) {
+	days := math.Max(hours/24, 1)
+	perDay := int64(float64(p.Rows) / days)
+	switch {
+	case !timed:
+		p.skip(Anomalies, "No unusual days: this data has no time column.")
+	case perDay < SeriesRows:
+		p.skip(Anomalies, fmt.Sprintf("No unusual days: about %d rows a day, a series needs %d.", perDay, SeriesRows))
+	default:
+		p.TimeAnomaly = true
+	}
+	if p.Entity != "" && p.entities >= MinEntities {
+		p.EntityAnomaly = true
+	} else {
+		p.skip(Anomalies, fmt.Sprintf("No unusual entities: the data needs at least %d zones, cards, customers or templates.", MinEntities))
+	}
+	if p.TimeAnomaly || p.EntityAnomaly {
+		p.Run = append(p.Run, Anomalies)
+	}
+}
+
+func (p *Picked) pickChanges(timed bool) {
+	switch {
+	case !timed:
+		p.skip(Changes, "No change finder: this data has no time column.")
+	case p.Weeks < ChangePoints:
+		p.skip(Changes, fmt.Sprintf("No change finder: %s of data, it needs %d.", weeks(p.Weeks), ChangePoints))
+	default:
+		p.Run = append(p.Run, Changes)
+	}
+}
+
+// pickEntity names the entity the groups and the entity anomalies read, and whether its key is personal: a card or a
+// customer points at a person, a zone or a template does not, even when the profile masks a zone id.
+func (p *Picked) pickEntity(t business.Table, plan cube.Plan) {
+	col, kind := entityColumn(t, plan)
+	c, ok := t.Column(col)
+	if col == "" || !ok {
+		return
+	}
+	p.Entity, p.EntityKind, p.entities = col, kind, max(c.DistinctCount, 1)
+	p.Personal = kind == "card" || kind == "customer"
+}
+
+func entityColumn(t business.Table, plan cube.Plan) (col, kind string) {
+	switch plan.Shape {
+	case cube.ShapeTrip:
+		return plan.Place, "zone"
+	case cube.ShapeLog:
+		return plan.Template, "template"
+	case cube.ShapeTransaction:
+		return namedEntity(t, plan), "card"
+	case cube.ShapeSnapshot:
+		if len(t.Key) > 0 {
+			return t.Key[0], "customer"
+		}
+		return namedEntity(t, plan), "customer"
+	}
+	return "", ""
+}
+
+func namedEntity(t business.Table, plan cube.Plan) string {
+	for _, re := range entityNames {
+		best, most := "", int64(1)
+		for i := range t.Columns {
+			c := t.Columns[i]
+			if c.Name != plan.Time && c.Name != plan.Outcome && c.Name != plan.Card && re.MatchString(c.Name) && c.DistinctCount > most {
+				best, most = c.Name, c.DistinctCount
+			}
+		}
+		if best != "" {
+			return best
+		}
+	}
+	if len(t.Key) > 0 {
+		return t.Key[0]
+	}
+	return ""
+}
+
+// history is the hours the time column spans; an index time counts one step as one hour, as PaySim's step does.
+func history(t business.Table, plan cube.Plan) (hours float64, ok bool) {
+	c, found := t.Column(plan.Time)
+	if plan.Time == "" || !found || c.Min == nil || c.Max == nil {
+		return 0, false
+	}
+	if plan.TimeKind == cube.TimeIndex {
+		lo, errLo := strconv.ParseFloat(*c.Min, 64)
+		hi, errHi := strconv.ParseFloat(*c.Max, 64)
+		return hi - lo + 1, errLo == nil && errHi == nil
+	}
+	lo, okLo := day(c.Min)
+	hi, okHi := day(c.Max)
+	if !okLo || !okHi {
+		return 0, true
+	}
+	return hi.Sub(lo).Hours() + 24, true
+}
+
+func day(v *string) (time.Time, bool) {
+	if len(*v) < len(time.DateOnly) {
+		return time.Time{}, false
+	}
+	t, err := time.Parse(time.DateOnly, (*v)[:len(time.DateOnly)])
+	return t, err == nil
+}
+
+func weeks(n int) string {
+	if n == 1 {
+		return "1 week"
+	}
+	return strconv.Itoa(n) + " weeks"
+}
+
+func words(finder string) string {
+	switch finder {
+	case Segments:
+		return "groups"
+	case Anomalies:
+		return "unusual days or entities"
+	case Changes:
+		return "change finder"
+	}
+	return finder
+}
+
+// Events the machine and the catch-up send to the API function.
+const (
+	PickEvent       = "pickFinders"
+	CandidatesEvent = "understandCandidates"
+)
+
+// Cube states a candidate can be in; CubeNone is a version whose cube step never ran.
+const (
+	CubeBuilt    = "built"
+	CubeBuilding = "building"
+	CubeNone     = "none"
+)
+
+// Candidate is the story version of one ready family, as the API's understandCandidates event returns it: the newest
+// ready version of the family member whose cube tells its story.
+type Candidate struct {
+	Family  string    `json:"family"`
+	Dataset string    `json:"dataset"`
+	Version int       `json:"version"`
+	Cube    string    `json:"cube"`
+	Loaded  time.Time `json:"loaded"`
+}
