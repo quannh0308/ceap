@@ -27,6 +27,7 @@ type Writer struct {
 	Blobs    Blobs
 	Conv     llm.Converser
 	Model    string
+	Words    LiveWords
 	Now      func() time.Time
 }
 

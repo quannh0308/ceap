@@ -341,3 +341,17 @@ func TestAModelSaysHowFarItsAUCCanBeTrusted(t *testing.T) {
 		t.Fatalf("the paysim model answer: %q", f.Text)
 	}
 }
+
+func TestTheLaneWritersReplaceTheTemplates(t *testing.T) {
+	w, _ := writerFor(t, "nyc_yellow", nil)
+	w.Words = LiveWords{BuiltSentence: func(Built, time.Time) string { return "Built B." }, BuiltFold: func(Built, bool) []string { return []string{"x", "y"} },
+		RunsSentence: func(Runs) string { return "Runs R." }, RunsFold: func(Runs) string { return "RF" },
+		CostSentence: func(Cost) string { return "Costs C." }, CostFold: func(Cost, Runs) string { return "CF" }}
+	b := composeRead(t, w, "nyc_yellow")
+	if b.Built.Text != "Built B." || b.Built.Fold != "x y" || b.Runs.Text != "Runs R." || b.Runs.Fold != "RF" || b.Cost.Text != "Costs C." || b.Cost.Fold != "CF" {
+		t.Fatalf("%+v %+v %+v", b.Built, b.Runs, b.Cost)
+	}
+	if got := countWords(Count{N: 1, Words: "knowledge entries"}); got != "knowledge entry" {
+		t.Fatalf("%q", got)
+	}
+}

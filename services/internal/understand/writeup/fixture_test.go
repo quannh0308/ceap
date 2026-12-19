@@ -104,12 +104,12 @@ var domains = map[string]Domain{
 }
 
 var counts = map[string][]Count{
-	"nyc_yellow":        {{Kind: "finder", Words: "model finder", N: 4}, {Kind: "model", Words: "tip model", N: 1}, {Kind: "knowledge", Words: "knowledge entry", N: 87}, {Kind: "answers", Words: "answer you asked for", N: 215, History: true}},
-	"card_history":      {{Kind: "finder", Words: "model finder", N: 4}, {Kind: "model", Words: "fraud model", N: 1}, {Kind: "knowledge", Words: "knowledge entry", N: 22}},
-	"paysim_full":       {{Kind: "finder", Words: "model finder", N: 1}, {Kind: "model", Words: "fraud model", N: 1}, {Kind: "knowledge", Words: "knowledge entry", N: 33}},
-	"telco_subscribers": {{Kind: "finder", Words: "model finder", N: 3}, {Kind: "knowledge", Words: "knowledge entry", N: 54}},
-	"fin_account":       {{Kind: "finder", Words: "model finder", N: 3}, {Kind: "knowledge", Words: "knowledge entry", N: 65}},
-	"hdfs_1b":           {{Kind: "finder", Words: "model finder", N: 2}, {Kind: "knowledge", Words: "knowledge entry", N: 24}},
+	"nyc_yellow":        {{Kind: "finder", Words: "model finders", N: 4}, {Kind: "model", Words: "tip models", N: 1}, {Kind: "knowledge", Words: "knowledge entries", N: 87}, {Kind: "answers", Words: "answers you asked for", N: 215, History: true}},
+	"card_history":      {{Kind: "finder", Words: "model finders", N: 4}, {Kind: "model", Words: "fraud models", N: 1}, {Kind: "knowledge", Words: "knowledge entries", N: 22}},
+	"paysim_full":       {{Kind: "finder", Words: "model finders", N: 1}, {Kind: "model", Words: "fraud models", N: 1}, {Kind: "knowledge", Words: "knowledge entries", N: 33}},
+	"telco_subscribers": {{Kind: "finder", Words: "model finders", N: 3}, {Kind: "knowledge", Words: "knowledge entries", N: 54}},
+	"fin_account":       {{Kind: "finder", Words: "model finders", N: 3}, {Kind: "knowledge", Words: "knowledge entries", N: 65}},
+	"hdfs_1b":           {{Kind: "finder", Words: "model finders", N: 2}, {Kind: "knowledge", Words: "knowledge entries", N: 24}},
 }
 
 var quietDay = map[string]float64{"nyc_yellow": 0.52, "card_history": 0.004, "paysim_full": 0.04, "telco_subscribers": 0.003, "fin_account": 0.002, "hdfs_1b": 0.07}

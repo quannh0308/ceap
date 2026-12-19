@@ -3,6 +3,7 @@ package writeup
 import (
 	"context"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -72,5 +73,43 @@ func (w *Writer) live(ctx context.Context, family string, now time.Time) (BuiltP
 	} else {
 		cerr = errNoCost
 	}
-	return builtPart(built, bf && berr == nil, now), runsPart(runs, rf && rerr == nil), costPart(cost, cerr)
+	bp, rp, cp := builtPart(built, bf && berr == nil, now), runsPart(runs, rf && rerr == nil), costPart(cost, cerr)
+	w.Words.apply(&bp, &rp, &cp, built, runs, cost, now)
+	return bp, rp, cp
+}
+
+// LiveWords are the built and cost lanes' writers of the Built, Runs and Cost sentences and folds; a nil one keeps the
+// composer's own template.
+type LiveWords struct {
+	BuiltSentence func(Built, time.Time) string
+	BuiltFold     func(Built, bool) []string
+	RunsSentence  func(Runs) string
+	RunsFold      func(Runs) string
+	CostSentence  func(Cost) string
+	CostFold      func(Cost, Runs) string
+}
+
+func (l LiveWords) apply(bp *BuiltPart, rp *RunsPart, cp *CostPart, b Built, r Runs, c Cost, now time.Time) {
+	if l.BuiltSentence != nil && !b.ReadAt.IsZero() {
+		bp.Text = l.BuiltSentence(b, now)
+	}
+	if l.BuiltFold != nil && !b.ReadAt.IsZero() {
+		bp.Fold = strings.Join(l.BuiltFold(b, false), " ")
+	}
+	if l.RunsSentence != nil && len(r.Items) > 0 {
+		rp.Text, rp.Fold = l.RunsSentence(r), orText(callRuns(l.RunsFold, r), rp.Fold)
+	}
+	if l.CostSentence != nil && cp.QuietDayUSD != nil {
+		cp.Text = l.CostSentence(c)
+	}
+	if l.CostFold != nil && cp.QuietDayUSD != nil {
+		cp.Fold = l.CostFold(c, r)
+	}
+}
+
+func callRuns(f func(Runs) string, r Runs) string {
+	if f == nil {
+		return ""
+	}
+	return f(r)
 }

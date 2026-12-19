@@ -13,7 +13,7 @@ const (
 	maxTriggers = 3
 )
 
-var serviceWords = map[string]string{"glue": "Glue", "stepfunctions": "Step Functions", "step_functions": "Step Functions", "sfn": "Step Functions",
+var serviceNames = map[string]string{"glue": "Glue", "stepfunctions": "Step Functions", "step_functions": "Step Functions", "sfn": "Step Functions",
 	"bedrock": "Bedrock", "lambda": "Lambda", "s3vectors": "S3 Vectors", "s3_vectors": "S3 Vectors", "athena": "Athena"}
 
 // builtPart says what CEAP built in one sentence, with fewer counts until it fits its budget.
@@ -44,9 +44,28 @@ func builtText(b Built, counts []Count) string {
 	}
 	parts := []string{count(tables) + " " + plural("table", tables) + " in S3 Tables (" + size(bytes) + ")"}
 	for _, c := range counts {
-		parts = append(parts, count(c.N)+" "+plural(c.Words, c.N))
+		parts = append(parts, count(c.N)+" "+countWords(c))
 	}
 	return "Built " + joinAnd(parts) + "."
+}
+
+// countWords are a count's words, which name the plural, with the first plural word made singular for one.
+func countWords(c Count) string {
+	if c.N != 1 {
+		return c.Words
+	}
+	ws := strings.Fields(c.Words)
+	for i, w := range ws {
+		if s, ok := strings.CutSuffix(w, "ies"); ok {
+			ws[i] = s + "y"
+			break
+		}
+		if s, ok := strings.CutSuffix(w, "s"); ok {
+			ws[i] = s
+			break
+		}
+	}
+	return strings.Join(ws, " ")
 }
 
 func builtLines(b Built) []BuiltLine {
@@ -96,7 +115,7 @@ func servicesPhrase(services []string) string {
 	}
 	var words []string
 	for _, s := range services {
-		words = append(words, orText(serviceWords[strings.ToLower(s)], s))
+		words = append(words, orText(serviceNames[strings.ToLower(s)], s))
 	}
 	return " (" + strings.Join(words, ", ") + ")"
 }
@@ -177,7 +196,7 @@ func costFold(c Cost) string {
 	return strings.Join(parts, "; ")
 }
 
-func serviceName(s string) string { return orText(serviceWords[strings.ToLower(s)], s) }
+func serviceName(s string) string { return orText(serviceNames[strings.ToLower(s)], s) }
 
 func sortedKeys(m map[string]float64) []string {
 	keys := make([]string, 0, len(m))
