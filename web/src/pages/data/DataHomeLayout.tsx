@@ -87,7 +87,7 @@ function useSections(id: string): Section[] {
   return hidePages([
     { path: 'pipeline', label: 'Pipeline', count: countSteps(usePipeline(id).data, useFlows(id).data) },
     { path: 'proposals', label: 'Proposals', count: countOpen(useProposals(id).data?.proposals) },
-    { path: 'brief', label: 'Brief', count: countBrief(brief) },
+    { path: 'brief', label: 'Your notes', count: countBrief(brief) },
     { path: '', label: 'Summary' },
     { path: 'products', label: 'Products', count: countProducts(useProducts(id).data) },
     { path: 'customers', label: 'Customers', count: readyCount(people, people?.people) },

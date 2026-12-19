@@ -30,8 +30,8 @@ test('data-only mode proposes CEAP\u2019s own goals with what it assumes', async
 
 test('a brief is checked: the wrong statement is contradicted with its numbers and the limit changes the campaign', async () => {
   renderApp('/data/olist_orders/brief');
-  expect(await screen.findByRole('heading', { level: 1, name: 'Brief' })).toBeInTheDocument();
-  await userEvent.type(screen.getByRole('textbox', { name: 'Brief' }), BRIEF);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Your notes' })).toBeInTheDocument();
+  await userEvent.type(screen.getByRole('textbox', { name: 'Your notes' }), BRIEF);
   await userEvent.click(screen.getByRole('button', { name: 'Save and check' }));
   const statements = await screen.findByRole('region', { name: 'Statements' });
   expect(statements).toHaveTextContent('3 statements, 1 contradicted by the data');
@@ -45,7 +45,7 @@ test('a brief is checked: the wrong statement is contradicted with its numbers a
   expect(reviews).toHaveTextContent('Review campaign, weekly');
   expect(reviews).toHaveTextContent('Applied');
   expect(reviews).not.toHaveTextContent('Relies on a contradicted statement');
-  const banner = screen.getAllByText(/The data contradicts one statement of your brief/);
+  const banner = screen.getAllByText(/The data contradicts one statement of your notes/);
   expect(banner).toHaveLength(1);
   const repeat = screen.getByRole('region', { name: 'More repeat buyers' });
   expect(repeat).toHaveTextContent('Relies on a contradicted statement');
@@ -58,9 +58,9 @@ test('a brief is checked: the wrong statement is contradicted with its numbers a
   expect(daily).toBeDisabled();
 });
 
-test('the Brief page calls a limit Applied, the same word as the proposals', async () => {
+test('the Your notes page calls a limit Applied, the same word as the proposals', async () => {
   renderApp('/data/olist_orders/brief');
-  await userEvent.type(await screen.findByRole('textbox', { name: 'Brief' }), BRIEF);
+  await userEvent.type(await screen.findByRole('textbox', { name: 'Your notes' }), BRIEF);
   await userEvent.click(screen.getByRole('button', { name: 'Save and check' }));
   const statements = await screen.findByRole('region', { name: 'Statements' });
   const limit = within(statements).getAllByRole('listitem')[2];
@@ -101,7 +101,7 @@ test('a failed decision says so', async () => {
 test('pages say when there is nothing to propose or the brief could not be read', async () => {
   server.use(http.get(`${API}/datasets/:id/brief`, () => HttpResponse.json({ id: 'x', mode: 'brief', state: 'failed', reason: 'throttled', versions: [{ version: 1, savedAt: '2026-12-15T09:00:00Z', chars: 3 }, { version: 2, savedAt: '2026-12-15T10:00:00Z', chars: 4 }], claims: [], text: 'abcd', version: 2 })));
   renderApp('/data/olist_orders/brief');
-  expect(await screen.findByText(/CEAP could not read the brief: throttled/)).toBeInTheDocument();
+  expect(await screen.findByText(/CEAP could not read your notes: throttled/)).toBeInTheDocument();
   expect(screen.getByText('Earlier versions (1)')).toBeInTheDocument();
   renderApp('/data/paysim/proposals');
   expect(await screen.findByText('CEAP has no goal to propose for this data yet.')).toBeInTheDocument();

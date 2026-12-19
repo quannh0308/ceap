@@ -1,46 +1,29 @@
-import { PinnedValue } from '../work/SourcePanel';
+import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { count, percent } from '../../lib/format';
 import { LinkButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
-import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { Card, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ActionStart } from './ActionStart';
-import { useBrain, useDataHome, type DataHome } from './homeQueries';
-import { describeFix, describeIssueShare, lacksContact, SEVERITY, WHO } from './homeWords';
+import { useDataHome, type DataHome } from './homeQueries';
+import { describeFix, describeIssueShare, lacksContact, SEVERITY } from './homeWords';
 import { NotReady } from './NotReady';
-import { describeExpected, describeLearned, findModel } from './brainWords';
-import { useProposals } from './briefQueries';
-import type { components } from '../../api/schema';
-import { describeEffect, describeMeasure, firstSentences } from './summaryWords';
+import { pickFindings } from './summaryWords';
 import { CanAnswer, StandsOut } from './CanAnswer';
 import { PackCard } from './PackCard';
 import { LoadTimes } from './LoadTimes';
-import { StoryCard } from './StoryCard';
+import { StoryCard, useStory } from './StoryCard';
 import { useDrawingsOn } from './drawings';
 import { UnderstoodPanel } from './Understood';
-import { FindingsCard, REPLACED_STATEMENTS, useModelFindings } from './FindingsCard';
+import { FindingsCard, REPLACED_STATEMENTS, useModelFindings, type ModelFindings } from './FindingsCard';
+import { useAsked } from './AskedQuestions';
+import { useWrittenBrief, WrittenBrief } from './WrittenBrief';
+import { briefTexts, shownIn } from './writtenBriefWords';
 
 type Headline = DataHome['headline'][number];
 
-/** STANDS_OUT_WITH_FINDINGS keeps What stands out short once the models card shows, so the Summary does not grow. */
-const STANDS_OUT_WITH_FINDINGS = 1;
-type BusinessAction = components['schemas']['BusinessAction'];
-
 export function formatHeadline(h: Headline): string {
   return h.unit === 'share' ? percent(h.value) : count(h.value);
-}
-
-function Headlines({ items }: { items: Headline[] }) {
-  return (
-    <ul className="headlines" aria-label="Headline numbers">
-      {items.slice(0, 4).map((h) => (
-        <li key={h.label} className="headline">
-          <span className="headline-value">{h.pin ? <PinnedValue value={h.value} unit={h.unit ?? 'count'} pin={h.pin} label={h.label} /> : formatHeadline(h)}</span>
-          <span className="headline-label">{h.label}{h.note ? `, ${h.note}` : ''}</span>
-        </li>
-      ))}
-    </ul>
-  );
 }
 
 function LeftOut({ tables }: { tables?: string[] }) {
@@ -57,13 +40,30 @@ function ContentNotes({ home }: { home: DataHome }) {
   );
 }
 
+/** Contents is the picture of what CEAP understood, closed to its title under the brief so the Summary keeps its word bar. */
 function Contents({ home }: { home: DataHome }) {
-  return <UnderstoodPanel id={home.id} plain={!useDrawingsOn()}><ContentNotes home={home} /></UnderstoodPanel>;
+  const plain = !useDrawingsOn();
+  return <Fold title="What CEAP understood"><UnderstoodPanel id={home.id} plain={plain}><ContentNotes home={home} /></UnderstoodPanel></Fold>;
 }
 
 export function SeverityChip({ severity }: { severity?: string }) {
   const s = severity ? SEVERITY[severity] : undefined;
   return s ? <Chip tone={s.tone} title={s.hint}>{s.label}</Chip> : null;
+}
+
+/** CHORE_LEADS says who fixes a data chore: CEAP itself, or the people CEAP asks. */
+const CHORE_LEADS: Record<string, string> = { ceap: 'CEAP can fix this', customers: 'Ask customers', source: 'Ask the data owner' };
+
+/** Chore is the first data chore, drawn in the Data quality card with its button. */
+function Chore({ home }: { home: DataHome }) {
+  const chore = home.actions[0];
+  if (!chore) return null;
+  return (
+    <div className="quality-chore">
+      <span>{CHORE_LEADS[chore.by] ?? CHORE_LEADS.ceap}: {chore.title}</span>
+      <ActionStart datasetId={home.id} action={chore} primary={false} />
+    </div>
+  );
 }
 
 function Quality({ home, hide = [] }: { home: DataHome; hide?: string[] }) {
@@ -83,88 +83,80 @@ function Quality({ home, hide = [] }: { home: DataHome; hide?: string[] }) {
           </li>
         ))}
       </ul>
+      <Chore home={home} />
       <LinkButton to={`/data/${home.id}/quality`} variant="outlined">See quality</LinkButton>
     </Card>
   );
 }
 
-function TopBusiness({ id, action }: { id: string; action: BusinessAction }) {
+/** firstOnly keeps the first key shown and hides the rest while the card is closed; the brief's own facts always leave. */
+function firstOnly(keys: string[], repeated: string[], open: boolean): { hide: string[]; more: number } {
+  const left = keys.filter((k) => !repeated.includes(k));
+  const folded = open ? [] : left.slice(1);
+  return { hide: [...repeated, ...folded], more: folded.length };
+}
+
+function MoreButton({ n, onOpen }: { n: number; onOpen: () => void }) {
+  return n > 0 ? <button type="button" className="evidence-more" onClick={onOpen}>{n} more</button> : null;
+}
+
+function keyed<T>(items: T[], key: (item: T) => string, text: (item: T) => string, said: string[]) {
+  return { keys: items.map(key), repeated: items.filter((item) => shownIn(text(item), said)).map(key) };
+}
+
+function useEvidence(home: DataHome, findings: ModelFindings | undefined, said: string[]) {
+  const statements = useStory(home.id).data?.statements ?? [];
+  const asked = pickFindings(useAsked(home.id).data?.asked, home.standsOut);
+  const items = findings?.items ?? [];
+  const story = keyed(statements, (s) => s.id, (s) => s.text, said);
+  return {
+    found: items.length > 0,
+    story: { keys: story.keys, repeated: [...(items.length > 0 ? REPLACED_STATEMENTS : []), ...story.repeated] },
+    models: keyed(items, (f) => f.finder, (f) => f.text, said),
+    standsOut: keyed(asked, (f) => f.key, (f) => f.text, said),
+  };
+}
+
+/** Evidence is the story, what the models found and what stands out under one heading, each closed to its first item. */
+function Evidence({ home, findings, said }: { home: DataHome; findings?: ModelFindings; said: string[] }) {
+  const [open, setOpen] = useState({ story: false, models: false, standsOut: false });
+  const e = useEvidence(home, findings, said);
+  const story = firstOnly(e.story.keys, e.story.repeated, open.story);
+  const models = firstOnly(e.models.keys, e.models.repeated, open.models);
+  const standsOut = firstOnly(e.standsOut.keys, e.standsOut.repeated, open.standsOut);
   return (
-    <li className="suggested business-lead">
-      <span className="who">Top action · {action.who}</span>
-      <strong>{action.title}</strong>
-      <dl className="business-facts compact">
-        <dt>Expected effect</dt><dd>{describeEffect(action)}</dd>
-        <dt>Measured by</dt><dd>{describeMeasure(action)}</dd>
-      </dl>
-      <LinkButton to={`/data/${id}/actions`} variant="filled">See the plan and all actions</LinkButton>
-    </li>
+    <section className="evidence" aria-label="The evidence">
+      <h2 className="evidence-heading">The evidence</h2>
+      <div id="story"><StoryCard id={home.id} hide={story.hide} /><MoreButton n={story.more} onOpen={() => setOpen({ ...open, story: true })} /></div>
+      <div className="summary-cards summary-found">
+        {e.found && <div><FindingsCard id={home.id} findings={findings} hide={models.hide} /><MoreButton n={models.more} onOpen={() => setOpen({ ...open, models: true })} /></div>}
+        <div><StandsOut home={home} hide={standsOut.hide} /><MoreButton n={standsOut.more} onOpen={() => setOpen({ ...open, standsOut: true })} /></div>
+      </div>
+    </section>
   );
 }
 
-function Suggested({ home }: { home: DataHome }) {
-  const business = useProposals(home.id).data?.business ?? [];
-  const top = business[0];
-  const chores = home.actions.slice(0, top ? 1 : 2);
+function Page({ id, home }: { id: string; home: DataHome }) {
+  const findings = useModelFindings(id).data;
+  const brief = useWrittenBrief(home.family.id).data ?? undefined;
+  const current = home.family.tables.find((t) => t.dataset === brief?.main.table)?.version;
   return (
-    <Card title="Suggested actions" variant="elevated" label="Suggested actions">
-      <ol className="suggested-list">
-        {top && <TopBusiness id={home.id} action={top} />}
-        {chores.map((a, i) => (
-          <li key={a.id} className={top ? 'suggested chore' : 'suggested'}>
-            <span className="who">{top ? 'Data chore · ' : ''}{WHO[a.by] ?? a.by}</span>
-            <strong>{a.title}</strong>
-            <span className="muted" title={a.why}>{!top && a.why}{a.expectedValue !== undefined && <>{top ? '' : ' '}<span className="expected">{describeExpected(a)}.</span></>}</span>
-            <ActionStart datasetId={home.id} action={a} primary={!top && i === 0} />
-          </li>
-        ))}
-      </ol>
-      {!top && <LinkButton to={`/data/${home.id}/actions`} variant="text">All actions</LinkButton>}
-    </Card>
-  );
-}
-
-function Learned({ home }: { home: DataHome }) {
-  const models = useBrain(home.id).data?.models ?? [];
-  const valued = home.actions.filter((a) => a.expectedValue !== undefined);
-  const lines = models.flatMap((m) => {
-    const action = valued.find((a) => findModel(a, [m]));
-    const line = action ? describeLearned(m, action.kind === 'check' ? action : undefined) : undefined;
-    return line ? [{ name: m.name, line }] : [];
-  });
-  if (lines.length === 0) return null;
-  return (
-    <Card title="What CEAP learned" label="What CEAP learned">
-      <ul className="plain-list">{lines.map((l) => <li key={l.name}>{l.line}</li>)}</ul>
-      <LinkButton to={`/data/${home.id}/brain`} variant="text">How CEAP learned this</LinkButton>
-    </Card>
+    <div className="data-page summary">
+      <PageHeader title={home.family.name} />
+      <WrittenBrief datasetId={id} familyId={home.family.id} name={home.family.name} current={current} costFold={<LoadTimes timing={home.timing} />} />
+      <Quality home={home} />
+      <Evidence home={home} findings={findings} said={briefTexts(brief)} />
+      <Contents home={home} />
+      <CanAnswer home={home} />
+      <PackCard id={id} />
+    </div>
   );
 }
 
 export function Summary() {
   const { id = '' } = useParams();
   const home = useDataHome(id);
-  const findings = useModelFindings(id).data;
-  const found = (findings?.items.length ?? 0) > 0;
   if (home.isPending) return <Skeleton label="Loading the summary" />;
   if (home.isError) return <NotReady what="The summary" action={<LinkButton to={`/data/${id}/details/tables`} variant="outlined">See the tables</LinkButton>} />;
-  return (
-    <div className="data-page summary">
-      <PageHeader title={home.data.family.name} subtitle={<span title={home.data.sentence}>{firstSentences(home.data.sentence, 1)}</span>} />
-      <Headlines items={home.data.headline} />
-      <div className="summary-cards">
-        <Suggested home={home.data} />
-        <Quality home={home.data} />
-      </div>
-      <div id="story"><StoryCard id={id} hide={found ? REPLACED_STATEMENTS : []} /></div>
-      {found ? (
-        <div className="summary-cards summary-found"><FindingsCard id={id} findings={findings} /><StandsOut home={home.data} max={STANDS_OUT_WITH_FINDINGS} /></div>
-      ) : <StandsOut home={home.data} />}
-      <LoadTimes timing={home.data.timing} />
-      <Contents home={home.data} />
-      <CanAnswer home={home.data} />
-      <PackCard id={id} />
-      <Learned home={home.data} />
-    </div>
-  );
+  return <Page id={id} home={home.data} />;
 }
