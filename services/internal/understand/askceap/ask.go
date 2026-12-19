@@ -58,7 +58,9 @@ type Knowledge interface {
 
 // Asker answers free asks.
 type Asker struct {
-	Model     Model
+	Model Model
+	// Words writes the words around the number phrases; the plan model does when it is nil.
+	Words     Model
 	Runner    Runner
 	Store     Store
 	Budget    Budget
@@ -173,10 +175,14 @@ func (a *Asker) plan(ctx context.Context, c *Call, refused string) (Reply, error
 }
 
 func (a *Asker) converse(ctx context.Context, c *Call, system, user string) (string, error) {
+	return a.converseWith(ctx, c, a.Model, system, user)
+}
+
+func (a *Asker) converseWith(ctx context.Context, c *Call, m Model, system, user string) (string, error) {
 	if err := a.Budget.CheckAI(ctx, c.Scope.Unit, ModelCheckUSD); err != nil {
 		return "", fmt.Errorf("check the AI budget: %w", err)
 	}
-	text, cost, err := a.Model.Converse(ctx, system, user)
+	text, cost, err := m.Converse(ctx, system, user)
 	if err != nil {
 		return "", fmt.Errorf("ask the model: %w", err)
 	}

@@ -148,6 +148,9 @@ func BuildNumbers(c *Checked, r *Result) Numbers {
 
 // addShares names each group's share of the total for a count measure, computed from the total's own SQL.
 func addShares(c *Checked, r *Result, n Numbers) {
+	if c.pinnedGroup() != "" {
+		return
+	}
 	for _, m := range c.Plan.Measures {
 		total, ok := r.Total.Values[m.Name]
 		if !ok || total <= 0 || !c.countLike(m) {
@@ -159,6 +162,18 @@ func addShares(c *Checked, r *Result, n Numbers) {
 			}
 		}
 	}
+}
+
+// pinnedGroup is a group the plan's own filter holds to one value, whose share of the total is always one.
+func (c *Checked) pinnedGroup() string {
+	for _, g := range c.Plan.Groups {
+		for _, f := range c.Plan.Filters {
+			if f.Column == g && f.Op == "=" {
+				return g
+			}
+		}
+	}
+	return ""
 }
 
 // addKeyNumbers names the group values that are numbers, such as year 2016 or hour 18, so the model's words can

@@ -123,7 +123,7 @@ func convertFreeAnswer(a *askceap.Answer) gen.FreeAskAnswer {
 
 func (s *Server) asker() *askceap.Asker {
 	d := &s.deps.FreeAsk
-	return &askceap.Asker{Model: d.Model, Runner: freeAskRunner{d: d, blobs: s.deps.Home.Blobs, newID: s.deps.NewID}, Store: freeAskStore{blobs: s.deps.Home.Blobs, now: s.deps.Now},
+	return &askceap.Asker{Model: d.Model, Words: d.Words, Runner: freeAskRunner{d: d, blobs: s.deps.Home.Blobs, newID: s.deps.NewID}, Store: freeAskStore{blobs: s.deps.Home.Blobs, now: s.deps.Now},
 		Budget: freeAskBudget{limits: s.deps.Limits, now: s.deps.Now}, Knowledge: d.Knowledge, Now: s.deps.Now, NewID: s.deps.NewID, Sleep: dataset.SleepContext}
 }
 

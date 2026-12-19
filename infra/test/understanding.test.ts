@@ -50,7 +50,7 @@ test('the API and MCP functions carry the knowledge base, the ask model and the 
   for (const name of ['ceap-test-api', 'ceap-test-mcp']) {
     template.hasResourceProperties('AWS::Lambda::Function', {
       FunctionName: name,
-      Environment: { Variables: Match.objectLike({ CEAP_ASK_MODEL_ID: Match.stringLikeRegexp('^us\\.anthropic\\.claude-haiku'), CEAP_KB_ID: Match.anyValue(), CEAP_HEAVY_QUERY_FUNCTION: 'ceap-test-heavy-query' }) },
+      Environment: { Variables: Match.objectLike({ CEAP_ASK_MODEL_ID: Match.stringLikeRegexp('^us\\.anthropic\\.claude-sonnet'), CEAP_ASK_WORDS_MODEL_ID: Match.stringLikeRegexp('^us\\.anthropic\\.claude-haiku'), CEAP_KB_ID: Match.anyValue(), CEAP_HEAVY_QUERY_FUNCTION: 'ceap-test-heavy-query' }) },
     });
   }
 });

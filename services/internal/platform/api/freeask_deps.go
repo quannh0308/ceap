@@ -35,6 +35,7 @@ const (
 // and the knowledge base. A stage with no model answers no free ask.
 type FreeAskDeps struct {
 	Model     askceap.Model
+	Words     askceap.Model
 	Athena    athenarun.Runner
 	Workgroup string
 	Catalog   string

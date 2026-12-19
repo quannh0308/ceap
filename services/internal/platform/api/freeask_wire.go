@@ -42,6 +42,11 @@ func priceOf(model string) [2]float64 {
 	return [2]float64{0.003, 0.015}
 }
 
+func newBedrockModel(client llm.Converser, model string) BedrockModel {
+	price := priceOf(model)
+	return BedrockModel{Client: client, ModelID: model, InPer1K: price[0], OutPer1K: price[1], MaxTokens: askMaxTokens, CallTimeout: askCallTimeout}
+}
+
 type lambdaHeavy struct {
 	client   *lambda.Client
 	function string
@@ -58,10 +63,14 @@ func NewFreeAskDeps(awsCfg aws.Config, cfg config.Config, getenv func(string) st
 	if model == "" {
 		return FreeAskDeps{}
 	}
-	price := priceOf(model)
+	client := llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "ask", slog.Default())
+	words := getenv("CEAP_ASK_WORDS_MODEL_ID")
+	if words == "" {
+		words = model
+	}
 	d := FreeAskDeps{
-		Model: BedrockModel{Client: llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "ask", slog.Default()), ModelID: model,
-			InPer1K: price[0], OutPer1K: price[1], MaxTokens: askMaxTokens, CallTimeout: askCallTimeout},
+		Model:     newBedrockModel(client, model),
+		Words:     newBedrockModel(client, words),
 		Athena:    athenarun.Runner{Client: athena.NewFromConfig(awsCfg), Sleep: dataset.SleepContext},
 		Workgroup: cfg.Workgroup, Catalog: cfg.TableCatalog,
 	}

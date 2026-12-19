@@ -37,7 +37,7 @@ test('the API may put and query items on the state table, query gsi1 and gsi2 an
 });
 
 test('the API may invoke the stage model, the embedding model and the brief model only, besides the free ask grants', () => {
-  const freeAsk = (s: { Action: string | string[]; Resource: unknown }) => /KnowledgeBase|claude-haiku-4-5/.test(JSON.stringify(s));
+  const freeAsk = (s: { Action: string | string[]; Resource: unknown }) => /KnowledgeBase|claude-haiku-4-5|claude-sonnet-4-6/.test(JSON.stringify(s));
   const bedrock = statements.filter(hasPrefix('bedrock:')).filter((s) => !freeAsk(s));
   expect(bedrock).toEqual([expect.objectContaining({ Action: 'bedrock:InvokeModel', Resource: [modelArn, expect.stringContaining('foundation-model/amazon.titan-embed-text-v2:0'), expect.stringContaining('foundation-model/amazon.nova-pro-v1:0')] })]);
 });

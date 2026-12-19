@@ -76,7 +76,11 @@ func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Chec
 	if len(r.Groups) == 0 || len(r.Groups) > 4 {
 		return fallback
 	}
-	text, err := a.converse(ctx, c, phraseSystem, PhrasePrompt(readAs, phrases))
+	words := a.Words
+	if words == nil {
+		words = a.Model
+	}
+	text, err := a.converseWith(ctx, c, words, phraseSystem, PhrasePrompt(readAs, phrases))
 	if err != nil {
 		slog.WarnContext(ctx, "phrase call failed", "error", err)
 		return fallback

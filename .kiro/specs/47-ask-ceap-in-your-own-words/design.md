@@ -615,3 +615,56 @@ contains"; 47 edits only the "What your data can answer" card). "A
 joined dataset" is one Go constant, `access.JoinedDataset` (new), that
 45 Requirement 12.6 and 47 Requirement 3.5 both use. The web shows the
 text the API returns.
+
+## Build notes (2026-12-19)
+
+The build kept the design's goal and changed these details:
+
+- **Option A held.** The vector bucket, the index, the knowledge base on
+  S3 Vectors and the custom data source deployed in one stack update of
+  `ceap-dev-control` (knowledge base `EVUDZSHAHP`). Option B was not
+  needed. Writes also need `bedrock:StartIngestionJob`.
+- **No refresh state machine.** The API Lambda refreshes a family in a
+  background event `{"understandingRefresh": "<family>"}`. `MineQuestions`
+  starts it at its end, and so does the background ask that stores a
+  question set. It reads stored records only, writes pages of 10, retries
+  throttles, and deletes the entries whose ids left the family's index
+  `KB#<family>`. A family with an unchanged entry hash writes nothing.
+  The index is per family, not per dataset version.
+- **Not wired yet.** Person events (a confirmed column, a reading, a
+  proposal decision) do not start a refresh; the next mining does.
+  CEAP has no dataset delete route, so `DeleteUnderstanding` has no
+  caller yet.
+- **Lookups.** Only `zones` joins. Weather and holidays are refused with
+  "CEAP has not loaded ... for this family".
+- **Plan repairs in code.** A plan whose named grain lacks a key moves to
+  the smallest grain that holds it; a plan with no grain is still
+  refused. A cube measure's column folds into the measure (`mean` with
+  `fare_amount` is `mean:fare_amount`), and a lookup column named bare
+  gets its join (`borough` is `zones.borough`).
+- **More checks.** The label and payment counts (`outcome`, `card`,
+  `cash`) are allowed only where the cube keeps them, never on
+  `by_value`. `share:x/x` is refused. Every number the question names
+  must be a filter value or the limit, else the plan goes back to the
+  model once. A snapshot family gets its base table, not its cube.
+- **Code-computed shares.** A grouped count with its total gets each
+  group's share of the total as a number.
+- **Cause words** also cover "why", "reason" and "makes".
+- **Wait.** The handler waits 12 s, not 20 s, because API Gateway cuts at
+  about 29 s and two model calls sit on the same path.
+- **Model.** Claude Haiku 4.5 through its `us.` cross-region profile, at
+  temperature 0, for plans and words. The stage model stays Nova Lite.
+- **Base-table plans.** The API invokes the heavy query runner without
+  waiting; the runner holds the estimate under the `athena` kind and
+  writes rows to `HEAVY#<id>`. The estimate of a base table is its rows
+  times 50 bytes (estimate). The runner retries a raced reserve.
+- **Budget kind.** `athena` reserves against the same limit values as
+  data jobs; no new limit field.
+- **The knowledge base client** signs the Bedrock REST calls with SigV4,
+  because the Go SDK modules for Bedrock Agent could not be fetched in
+  the build environment.
+- **The flows read fix of spec 45** gave the API Lambda 1,769 MB.
+- **Not done.** The frozen set of 60 asks (task 47e.3) waits for the
+  owner's reviewer. The Redshift probe of 47b.3 was not run. On dev
+  every family is owned by the root unit, so the store filter probe used
+  two dataset sets: 12 of 12 results each stayed inside the filter.

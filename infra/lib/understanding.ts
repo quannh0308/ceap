@@ -8,8 +8,10 @@ import { EMBEDDING_MODEL } from './api-access';
 import { StageConfig } from './stage-config';
 
 export const ENTRY_DIMENSIONS = 1024;
-export const ASK_MODEL = 'anthropic.claude-haiku-4-5-20251001-v1:0';
+export const ASK_MODEL = 'anthropic.claude-sonnet-4-6';
 export const ASK_PROFILE = `us.${ASK_MODEL}`;
+export const WORDS_MODEL = 'anthropic.claude-haiku-4-5-20251001-v1:0';
+export const WORDS_PROFILE = `us.${WORDS_MODEL}`;
 export const ASK_PROFILE_REGIONS = ['us-east-1', 'us-east-2', 'us-west-2'];
 
 export interface UnderstandingProps {
@@ -96,9 +98,9 @@ export class Understanding extends Construct {
 export function buildAskModelStatements(config: StageConfig): iam.PolicyStatement[] {
   return [new iam.PolicyStatement({
     actions: ['bedrock:InvokeModel'],
-    resources: [
-      `arn:aws:bedrock:${config.region}:${config.account}:inference-profile/${ASK_PROFILE}`,
-      ...ASK_PROFILE_REGIONS.map((r) => `arn:aws:bedrock:${r}::foundation-model/${ASK_MODEL}`),
-    ],
+    resources: [ASK_MODEL, WORDS_MODEL].flatMap((m) => [
+      `arn:aws:bedrock:${config.region}:${config.account}:inference-profile/us.${m}`,
+      ...ASK_PROFILE_REGIONS.map((r) => `arn:aws:bedrock:${r}::foundation-model/${m}`),
+    ]),
   })];
 }

@@ -118,6 +118,26 @@ func TestTrapAFilterSpelledDifferentlyMatchesOrClarifies(t *testing.T) {
 	}
 }
 
+func TestTrapAShareQuestionNeedsAShareAndAPinnedGroupHasNone(t *testing.T) {
+	pinned := Plan{Table: "ds_nyc_yellow__cube", Grain: "by_value", Measures: []Measure{{Name: "rides", Measure: "rows"}}, Groups: []string{"kind"},
+		Filters: []Filter{{Column: "kind", Op: "=", Value: "payment_type"}}, Limit: 5}
+	c, err := Check(taxiScope(), pinned)
+	if err != nil || CheckShareAsked("What share of rides were paid by card?", &c) == nil || CheckShareAsked("How many rides?", &c) != nil {
+		t.Fatalf("%v", err)
+	}
+	share := boroughPlan()
+	share.Measures = []Measure{{Name: "card_share", Measure: "share:card/rows"}}
+	checked, _ := Check(taxiScope(), share)
+	if err := CheckShareAsked("card share", &checked); err != nil {
+		t.Fatalf("a share plan was refused: %v", err)
+	}
+	n := Numbers{}
+	addShares(&c, &Result{Groups: []Group{{Keys: []string{"payment_type"}, Values: map[string]float64{"rides": 5}}}, Total: &Group{Values: map[string]float64{"rides": 5}}}, n)
+	if len(n) != 0 {
+		t.Fatalf("a pinned group got a share: %v", n)
+	}
+}
+
 func TestTrapAPlanThatDropsANamedYearIsRefusedAndRetried(t *testing.T) {
 	c, _ := Check(taxiScope(), boroughPlan())
 	if err := CheckNamedNumbers("Manhattan rides in 2015 and 2016, top 10", &c); err != nil {

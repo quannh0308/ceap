@@ -27,7 +27,7 @@ import { checksMachineArn } from './checks-workflow';
 import { copierName, copierRoleArn, importMachineArn } from './import-workflow';
 import { GateFunction } from './gate-state';
 import { HeavyQuery, heavyQueryName } from './heavy-query';
-import { Understanding, ASK_PROFILE, buildAskModelStatements } from './understanding';
+import { Understanding, ASK_PROFILE, WORDS_PROFILE, buildAskModelStatements } from './understanding';
 import { UploadProof } from './upload-proof';
 import { brainJobName, busName, checksJobName, cubeJobName, monitorJobName, probeRoleName, rollupJobName, stateTableName, statusJobName } from './ingest-jobs';
 import { grantLogRuns, logrunMachineArn } from './logs-workflow';
@@ -433,7 +433,7 @@ export class ControlStack extends Stack {
       CEAP_ATHENA_WORKGROUP: props.workgroup,
       CEAP_TABLE_CATALOG: props.tableCatalog,
       CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
-      CEAP_ASK_MODEL_ID: ASK_PROFILE, CEAP_KB_ID: this.understanding.knowledgeBaseId, CEAP_KB_DATA_SOURCE: this.understanding.dataSourceId,
+      CEAP_ASK_MODEL_ID: ASK_PROFILE, CEAP_ASK_WORDS_MODEL_ID: WORDS_PROFILE, CEAP_KB_ID: this.understanding.knowledgeBaseId, CEAP_KB_DATA_SOURCE: this.understanding.dataSourceId,
       CEAP_HEAVY_QUERY_FUNCTION: heavyQueryName(config),
       CEAP_RUN_STATE_MACHINE: this.run.stateMachine.stateMachineArn,
       CEAP_USER_POOL_ID: props.userPool.userPoolId,

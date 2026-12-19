@@ -151,6 +151,38 @@ func CheckNamedNumbers(text string, c *Checked) error {
 	return nil
 }
 
+var shareWords = regexp.MustCompile(`(?i)\b(share|percent|percentage|fraction|proportion|rate)\b`)
+
+// CheckShareAsked refuses a plan for a question about a share that computes none: no share measure, no mean of a
+// true/false column, and no groups whose shares of the total code computes.
+func CheckShareAsked(text string, c *Checked) error {
+	if !shareWords.MatchString(text) {
+		return nil
+	}
+	for _, m := range c.Plan.Measures {
+		kind, _ := measureKind(m.Measure)
+		if kind == "share" || kind == "avg" || kind == "mean" {
+			return nil
+		}
+	}
+	if g := c.pinnedGroup(); g != "" {
+		return refuse("the question asks for a share, but the plan pins its group %s to one value; group by it with no filter on it", g)
+	}
+	if len(c.Plan.Groups) > 0 && c.countLikeAny() {
+		return nil
+	}
+	return refuse("the question asks for a share, but the plan computes none; use share:<a>/<b>, or group by the column and measure rows")
+}
+
+func (c *Checked) countLikeAny() bool {
+	for _, m := range c.Plan.Measures {
+		if c.countLike(m) {
+			return true
+		}
+	}
+	return false
+}
+
 // DefaultText is the answer text code writes when the model's words fail the check: one line per group.
 func DefaultText(c *Checked, r *Result) string {
 	var lines []string
