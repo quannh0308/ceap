@@ -2,7 +2,6 @@ package writeup
 
 import (
 	"context"
-	"encoding/json"
 	"testing"
 	"time"
 )
@@ -59,17 +58,4 @@ func composeRead(t testing.TB, w *Writer, family string) Brief {
 		t.Fatalf("%s: found %v, %v", family, found, err)
 	}
 	return b
-}
-
-func TestPrintTemplateBriefs(t *testing.T) {
-	for _, fam := range proofFamilies {
-		w, blobs := writerFor(t, fam, nil)
-		b := composeRead(t, w, fam)
-		out, _ := json.MarshalIndent(b, "", " ")
-		t.Logf("%s\n%s", fam, out)
-		var s Stored
-		_ = json.Unmarshal(blobs[WriteupPrefix+fam+"|"+LatestSK], &s)
-		d, _ := json.Marshal(s.Dropped)
-		t.Logf("dropped %s", d)
-	}
 }

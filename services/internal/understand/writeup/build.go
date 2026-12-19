@@ -67,11 +67,10 @@ func findingFact(x Finding) Fact {
 }
 
 func modelFact(m Model) Fact {
-	text := "The " + m.Noun + " model scores AUC " + fmtAUC(m.AUC) + " on held-out rows."
+	f := newFact("model:"+m.Name, "model", SectionLearnt, "The "+m.Noun+" model scores AUC "+fmtAUC(m.AUC)+" on held-out rows.")
 	if line := aucLine(m.AUC); line != "" {
-		text += " " + line
+		f.Text += " " + line
 	}
-	f := newFact("model:"+m.Name, "model", SectionLearnt, text)
 	f.Metric, f.Strength, f.Link, f.Score = "model", StrengthModel, linkOr(m.Link, "#models"), 0.5
 	return f
 }

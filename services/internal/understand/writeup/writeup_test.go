@@ -287,3 +287,57 @@ func TestTheLiveParts(t *testing.T) {
 		t.Fatalf("no runs %q", p.Text)
 	}
 }
+
+func TestBedrockSeesNoNumberOutsideAPlaceholder(t *testing.T) {
+	for _, fam := range proofFamilies {
+		conv := &fakeConverser{}
+		w, _ := writerFor(t, fam, conv)
+		composeRead(t, w, fam)
+		for _, s := range conv.requests[0].Sections {
+			for _, it := range s.Items {
+				if anyDigitOutside(it.Text) || directionWords.MatchString(anyBraces.ReplaceAllString(it.Text, "")) {
+					t.Errorf("%s %s: Bedrock sees %q", fam, it.ID, it.Text)
+				}
+			}
+		}
+	}
+}
+
+func TestAFoldThatNamesAColumnIsLeftOut(t *testing.T) {
+	if got := checkedFold("tip_amount over fare_amount", nil); got != "" {
+		t.Fatalf("fold %q", got)
+	}
+	if got := checkedFold("rides by hour in treated and held-out zones", nil); got == "" {
+		t.Fatal("a plain fold stays")
+	}
+	f := &Fact{Keep: []string{"effect unknown"}}
+	if got := checkedFold("Extra is above 0. Effect unknown, needs a test.", f); got == "" {
+		t.Fatal("a keep phrase is not a cause word")
+	}
+}
+
+func TestAFamilyWithNoFactsSaysSo(t *testing.T) {
+	in := Inputs{Family: "empty", Name: "Empty", Tables: []Table{{Name: "empty", Noun: "row", Rows: 5, Version: 1}}}
+	w := &Writer{Inputs: fixedInputs{in}, Blobs: memBlobs{}, Now: func() time.Time { return writtenAt }}
+	b := composeRead(t, w, "empty")
+	if len(b.Learnt) != 1 || b.Learnt[0].Text != learntNone || len(b.Suggests) != 0 || b.Runs.Text != "Runs nothing on its own yet." {
+		t.Fatalf("%+v", b)
+	}
+	if !strings.HasPrefix(b.Cost.Text, "Costs: CEAP could not read") || !strings.HasPrefix(b.Built.Text, "Built: CEAP has not read") {
+		t.Fatalf("cost %q built %q", b.Cost.Text, b.Built.Text)
+	}
+}
+
+func TestAModelSaysHowFarItsAUCCanBeTrusted(t *testing.T) {
+	for auc, want := range map[float64]string{1.0: "Too good to trust before a leak check.", 0.58: "Weak: ranking only.", 0.8: ""} {
+		f := modelFact(Model{Name: "m", Noun: "fraud", AUC: auc})
+		if !strings.HasSuffix(f.Text, strings.TrimSpace("on held-out rows. "+want)) {
+			t.Errorf("AUC %.2f: %q", auc, f.Text)
+		}
+	}
+	in, _, _, _ := loadFixture(t, "paysim_full")
+	i := slices.IndexFunc(in.Asked, func(a Answer) bool { return a.ID == "model_label-paysim_full-is_fraud" })
+	if f := answerFact(&in.Asked[i]); !strings.HasSuffix(f.Text, "Too good to trust before a leak check.") {
+		t.Fatalf("the paysim model answer: %q", f.Text)
+	}
+}
