@@ -16,14 +16,14 @@ function BriefEditor({ id, brief }: { id: string; brief: DataBrief }) {
   const notify = useSnackbar();
   const submit = (e: FormEvent) => {
     e.preventDefault();
-    save.mutate(text, { onSuccess: () => notify('Brief saved. CEAP is checking it against the data.'), onError: (err) => notify(`Could not save the brief: ${describeProblem(err)}`) });
+    save.mutate(text, { onSuccess: () => notify('Notes saved. CEAP is checking them against the data.'), onError: (err) => notify(`Could not save your notes: ${describeProblem(err)}`) });
   };
   return (
-    <Card title="Your brief" label="Your brief">
+    <Card title="Your notes" label="Your notes">
       <p className="muted">Write what the data means, what you want and what CEAP must not do. CEAP turns each sentence into a statement and checks it against the data.</p>
       <form onSubmit={submit} className="brief-form">
         <label className="field">
-          Brief
+          Your notes
           <textarea value={text} maxLength={MAX_CHARS} rows={6} placeholder={BRIEF_EXAMPLE} onChange={(e) => setText(e.target.value)} />
         </label>
         <div className="brief-form-row">
@@ -57,8 +57,8 @@ function ClaimRow({ claim }: { claim: Claim }) {
 }
 
 function Claims({ brief }: { brief: DataBrief }) {
-  if (brief.state === 'reading') return <Banner tone="info" icon="schedule">CEAP is reading the brief and checking it against the data.</Banner>;
-  if (brief.state === 'failed') return <Banner tone="error" icon="error">CEAP could not read the brief: {brief.reason ?? 'unknown error'}.</Banner>;
+  if (brief.state === 'reading') return <Banner tone="info" icon="schedule">CEAP is reading your notes and checking them against the data.</Banner>;
+  if (brief.state === 'failed') return <Banner tone="error" icon="error">CEAP could not read your notes: {brief.reason ?? 'unknown error'}.</Banner>;
   if (brief.claims.length === 0) return null;
   return (
     <Card title="What CEAP took from it" label="Statements">
@@ -82,12 +82,12 @@ function Versions({ brief }: { brief: DataBrief }) {
 export function Brief() {
   const { id = '' } = useParams();
   const brief = useBrief(id);
-  if (brief.isPending) return <Skeleton label="Loading the brief" />;
-  if (brief.isError) return <Banner tone="error" icon="error">Could not load the brief: {describeProblem(brief.error)}</Banner>;
+  if (brief.isPending) return <Skeleton label="Loading your notes" />;
+  if (brief.isError) return <Banner tone="error" icon="error">Could not load your notes: {describeProblem(brief.error)}</Banner>;
   const b = brief.data;
   return (
     <div className="data-page brief">
-      <PageHeader title="Brief" subtitle={describeMode(b.mode)} actions={<Link to={`/data/${id}/proposals`}>See the proposals</Link>} />
+      <PageHeader title="Your notes" subtitle={describeMode(b.mode)} actions={<Link to={`/data/${id}/proposals`}>See the proposals</Link>} />
       <BriefEditor key={b.version ?? 0} id={id} brief={b} />
       <Claims brief={b} />
       <Versions brief={b} />

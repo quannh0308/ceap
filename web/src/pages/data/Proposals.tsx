@@ -183,7 +183,7 @@ function Contradicted({ claims }: { claims: Claim[] }) {
   if (claims.length === 0) return null;
   return (
     <Banner tone="error" icon="error">
-      {claims.length === 1 ? 'The data contradicts one statement of your brief. ' : `The data contradicts ${count(claims.length)} statements of your brief. `}
+      {claims.length === 1 ? 'The data contradicts one statement of your notes. ' : `The data contradicts ${count(claims.length)} statements of your notes. `}
       CEAP keeps the data&apos;s reading on every proposal that relies on it.
       <ul className="plain-list">{claims.map((c) => <li key={c.id}>&ldquo;{c.sentence}&rdquo; The data: {c.check.detail}.</li>)}</ul>
     </Banner>
@@ -205,8 +205,8 @@ export function Proposals() {
   const contradicted = (brief.data?.claims ?? []).filter((c) => c.check.result === 'contradicted');
   return (
     <div className="data-page proposals">
-      <PageHeader title="Proposals" subtitle={describeMode(p.mode)} actions={<Link to={`/data/${id}/brief`}>{p.mode === 'brief' ? 'Edit the brief' : 'Write a brief'}</Link>} />
-      {p.state === 'reading' && <Banner tone="info" icon="schedule">CEAP is still reading the brief. These proposals may change.</Banner>}
+      <PageHeader title="Proposals" subtitle={describeMode(p.mode)} actions={<Link to={`/data/${id}/brief`}>{p.mode === 'brief' ? 'Edit your notes' : 'Write your notes'}</Link>} />
+      {p.state === 'reading' && <Banner tone="info" icon="schedule">CEAP is still reading your notes. These proposals may change.</Banner>}
       <Contradicted claims={contradicted} />
       <ProposalList id={id} proposals={p.proposals} contradicted={contradicted} />
     </div>

@@ -1,0 +1,300 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { useApi } from '../../api/context';
+import { readData } from '../../api/result';
+import { Button, LinkButton } from '../../ui/Button';
+import { Chip } from '../../ui/Chip';
+import { Icon } from '../../ui/Icon';
+import { useSnackbar } from '../../ui/Snackbar';
+import { Card, describeProblem, Skeleton } from '../../ui/Surfaces';
+import {
+  DATA_STATES, describePhone, describeStale, describeVersion, DOMAINS, dropControls, SETTERS, splitTitle,
+  type BriefDomain, type BriefItem, type BriefSuggestion, type PracticeState, type WrittenBrief as Brief,
+} from './writtenBriefWords';
+import './writtenBrief.css';
+
+const PHONE = '(max-width: 599px)';
+
+function subscribePhone(onChange: () => void): () => void {
+  if (typeof window.matchMedia !== 'function') return () => undefined;
+  const query = window.matchMedia(PHONE);
+  query.addEventListener?.('change', onChange);
+  return () => query.removeEventListener?.('change', onChange);
+}
+
+function readPhone(): boolean {
+  return typeof window.matchMedia === 'function' && window.matchMedia(PHONE).matches;
+}
+
+/** usePhone follows the 599 px breakpoint, so the phone layout can show fewer words, not only hide them with CSS. */
+export function usePhone(): boolean {
+  return useSyncExternalStore(subscribePhone, readPhone, () => false);
+}
+
+/** useWrittenBrief reads CEAP's brief of a family; a family with no brief yet, or a stage without the composer, reads as none. */
+export function useWrittenBrief(familyId: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['written-brief', familyId],
+    queryFn: async (): Promise<Brief | null> => {
+      const res = await api.GET('/families/{id}/written-brief', { params: { path: { id: familyId } } });
+      return res.data ?? null;
+    },
+    enabled: familyId !== '',
+    retry: false,
+  });
+}
+
+function useSetDomain(familyId: string) {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (domain: string) => readData(await api.PUT('/families/{id}/domain', { params: { path: { id: familyId } }, body: { domain } })),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['written-brief', familyId] }),
+  });
+}
+
+function DomainPicker({ familyId, domain, onClose }: { familyId: string; domain: BriefDomain; onClose: () => void }) {
+  const [pick, setPick] = useState(domain.id || DOMAINS[0].id);
+  const save = useSetDomain(familyId);
+  const notify = useSnackbar();
+  const submit = () => save.mutate(pick, {
+    onSuccess: () => { notify('Kind saved. CEAP writes the brief again.'); onClose(); },
+    onError: (err) => notify(`Could not save the kind: ${describeProblem(err)}`),
+  });
+  return (
+    <span className="brief-domain-picker">
+      <label>
+        <span className="visually-hidden">Kind of data</span>
+        <select value={pick} onChange={(e) => setPick(e.target.value)}>
+          {DOMAINS.map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
+        </select>
+      </label>
+      <Button variant="tonal" onClick={submit} disabled={save.isPending}>Save</Button>
+      <Button variant="text" onClick={onClose}>Cancel</Button>
+    </span>
+  );
+}
+
+function DomainControl({ familyId, domain }: { familyId: string; domain: BriefDomain }) {
+  const [open, setOpen] = useState(false);
+  if (!domain.changeable) return null;
+  if (open) return <DomainPicker familyId={familyId} domain={domain} onClose={() => setOpen(false)} />;
+  return <button type="button" className="brief-control" onClick={() => setOpen(true)}>{domain.state === 'not_recognised' ? 'Pick a kind' : 'Change'}</button>;
+}
+
+/** More is a fold whose closed state shows the one word "More". */
+function More({ children }: { children: ReactNode }) {
+  return (
+    <details className="brief-more">
+      <summary>More</summary>
+      <div className="brief-more-body">{children}</div>
+    </details>
+  );
+}
+
+/** ReadAs is the fold of an item that says how CEAP read it; its closed state is an icon, so it adds no visible word. */
+function ReadAs({ text }: { text?: string }) {
+  if (!text) return null;
+  return (
+    <details className="brief-read-as">
+      <summary><Icon name="info" size={16} /><span className="visually-hidden">CEAP read this as</span></summary>
+      <p className="muted">CEAP read this as: {text}</p>
+    </details>
+  );
+}
+
+function AnalysedFold({ analysed: a }: { analysed: Brief['analysed'] }) {
+  const tables = a.tables ?? [];
+  if (tables.length === 0 && !a.honesty && !a.fold) return null;
+  return (
+    <More>
+      {a.fold && <p>{a.fold}</p>}
+      {tables.length > 0 && <ul className="plain-list">{tables.map((t) => <li key={t.noun}>{t.noun}: {t.rows.toLocaleString('en-US')}</li>)}</ul>}
+      {a.honesty && <p className="muted">{a.honesty}</p>}
+    </More>
+  );
+}
+
+function Analysed({ familyId, brief }: { familyId: string; brief: Brief }) {
+  return (
+    <div className="brief-section" aria-label="Analysed">
+      <span>{dropControls(brief.analysed.text)}</span> <DomainControl familyId={familyId} domain={brief.analysed.domain} />
+      <AnalysedFold analysed={brief.analysed} />
+    </div>
+  );
+}
+
+function SourceLink({ source }: { source?: BriefItem['source'] }) {
+  if (!source) return null;
+  const title = [source.title, source.quote && `"${source.quote}"`, `read ${source.read}`].filter(Boolean).join(', ');
+  return <a href={source.url} target="_blank" rel="noreferrer" title={title}>Source</a>;
+}
+
+/** describePractice is both parts of a practice's state chip, as "Already in force · Not yours to set". */
+export function describePractice(state: PracticeState): string {
+  const data = state.data === 'not_checked' ? 'Industry practice, not checked on your data' : DATA_STATES[state.data].label;
+  return `${data} · ${SETTERS[state.setter]}`;
+}
+
+function PracticeChip({ state }: { state?: PracticeState }) {
+  if (!state) return null;
+  const tone = DATA_STATES[state.data].tone;
+  return <Chip tone={tone} title={state.setterName ? `Set by ${state.setterName}` : undefined}>{describePractice(state)}</Chip>;
+}
+
+/** Numbered draws a numbered list; on a phone it shows the first item and folds the rest under "N more". */
+function Numbered<T>({ items, phone, draw }: { items: T[]; phone: boolean; draw: (item: T) => ReactNode }) {
+  const first = phone ? items.slice(0, 1) : items;
+  const rest = phone ? items.slice(1) : [];
+  return (
+    <>
+      <ol className="brief-list">{first.map(draw)}</ol>
+      {rest.length > 0 && (
+        <details className="brief-rest">
+          <summary>{rest.length} more</summary>
+          <ol className="brief-list" start={2}>{rest.map(draw)}</ol>
+        </details>
+      )}
+    </>
+  );
+}
+
+function LearntItem({ item }: { item: BriefItem }) {
+  return (
+    <li key={item.text}>
+      <span>{dropControls(item.text)}</span>
+      {item.practice && <> <PracticeChip state={item.practice} /></>}
+      {item.source && <> <SourceLink source={item.source} /></>}
+      <ReadAs text={item.readAs} />
+    </li>
+  );
+}
+
+function Learnt({ items, phone }: { items: BriefItem[]; phone: boolean }) {
+  return (
+    <div className="brief-section" aria-label="Learnt">
+      <h3 className="brief-heading">CEAP learnt</h3>
+      {items.length === 0
+        ? <p>CEAP learnt nothing it can say yet: no fact passed its checks.</p>
+        : <Numbered items={items.slice(0, 3)} phone={phone} draw={(i) => <LearntItem key={i.text} item={i} />} />}
+    </div>
+  );
+}
+
+function SuggestItem({ datasetId, item }: { datasetId: string; item: BriefSuggestion }) {
+  return (
+    <li key={item.actionId}>
+      <span>{dropControls(item.text)}</span>
+      {item.state && <> <PracticeChip state={item.state} /></>}
+      {item.source && <> <SourceLink source={item.source} /></>}
+      {' '}<LinkButton to={`/data/${datasetId}/actions?why=${encodeURIComponent(item.actionId)}`} variant="text">See the plan</LinkButton>
+    </li>
+  );
+}
+
+function Suggests({ datasetId, items, phone }: { datasetId: string; items: BriefSuggestion[]; phone: boolean }) {
+  return (
+    <div className="brief-section" aria-label="Suggests">
+      <h3 className="brief-heading">CEAP suggests</h3>
+      {items.length === 0
+        ? <p>CEAP suggests nothing yet: no action passed its checks.</p>
+        : <Numbered items={items.slice(0, 3)} phone={phone} draw={(s) => <SuggestItem key={s.actionId} datasetId={datasetId} item={s} />} />}
+    </div>
+  );
+}
+
+/** Line is one of Built, Runs on its own and Costs: a bold run-in title, one sentence (one key value on a phone) and a More fold. */
+function Line({ section, title, text, phone, children }: { section: 'built' | 'runs' | 'cost'; title: string; text: string; phone: boolean; children: ReactNode }) {
+  const shown = phone ? describePhone(section, text) : dropControls(text);
+  const { rest } = splitTitle(shown, title);
+  return (
+    <div className="brief-section brief-line" aria-label={title}>
+      <span><strong>{title}</strong>{rest}</span> <More>{children}</More>
+    </div>
+  );
+}
+
+function BuiltFold({ built }: { built: Brief['built'] }) {
+  return (
+    <>
+      {built.fold && <p>{built.fold}</p>}
+      {built.items.length > 0 && <ul className="plain-list">{built.items.map((b) => <li key={b.purpose}>{b.purpose}: {[b.size, b.count?.toLocaleString('en-US')].filter(Boolean).join(', ')} ({b.store})</li>)}</ul>}
+      {built.readAt && <p className="muted">Read at {built.readAt}.</p>}
+    </>
+  );
+}
+
+function describeRun(r: Brief['runs']['items'][number]): string {
+  const parts = [r.title, r.last && `last ${r.last}`, r.next && `next ${r.next}`, r.perRunUsd !== undefined && `${r.perRunUsd.toFixed(2)} USD a run`].filter(Boolean);
+  return `${r.trigger} (${r.services.join(', ')})${parts.length > 0 ? `: ${parts.join(', ')}` : ''}.`;
+}
+
+function RunsFold({ runs }: { runs: Brief['runs'] }) {
+  return (
+    <>
+      {runs.fold && <p>{runs.fold}</p>}
+      {runs.items.length > 0 && <ul className="plain-list">{runs.items.map((r) => <li key={r.trigger}>{describeRun(r)}</li>)}</ul>}
+      {runs.readAt && <p className="muted">Read at {runs.readAt}.</p>}
+    </>
+  );
+}
+
+function CostFold({ cost, extra }: { cost: Brief['cost']; extra?: ReactNode }) {
+  const services = Object.entries(cost.byService ?? {});
+  const accuracy = Object.entries(cost.accuracy ?? {}).map(([part, a]) => `${part} ${a}`).join(', ');
+  return (
+    <>
+      {cost.fold && <p>{cost.fold}</p>}
+      {services.length > 0 && <ul className="plain-list">{services.map(([s, usd]) => <li key={s}>{s}: about {usd.toFixed(2)} USD</li>)}</ul>}
+      <p className="muted">Estimates{accuracy && ` (${accuracy})`}, from {cost.source === 'ledger' ? "CEAP's cost records" : 'Glue job runs'}. Not counted: {cost.notCounted.join(', ')}.</p>
+      {extra}
+    </>
+  );
+}
+
+function Sections({ datasetId, familyId, brief, costFold }: { datasetId: string; familyId: string; brief: Brief; costFold?: ReactNode }) {
+  const phone = usePhone();
+  return (
+    <>
+      <Analysed familyId={familyId} brief={brief} />
+      <Learnt items={brief.learnt} phone={phone} />
+      <Line section="built" title="Built" text={brief.built.text} phone={phone}><BuiltFold built={brief.built} /></Line>
+      <Line section="runs" title="Runs on its own" text={brief.runs.text} phone={phone}><RunsFold runs={brief.runs} /></Line>
+      <Line section="cost" title="Costs" text={brief.cost.text} phone={phone}><CostFold cost={brief.cost} extra={costFold} /></Line>
+      <Suggests datasetId={datasetId} items={brief.suggests} phone={phone} />
+    </>
+  );
+}
+
+interface WrittenBriefProps {
+  datasetId: string;
+  familyId: string;
+  name: string;
+  current?: number;
+  costFold?: ReactNode;
+}
+
+/** WrittenBrief is CEAP's brief at the top of the Summary: Analysed, Learnt, Built, Runs on its own, Costs and Suggests, then the version line. */
+export function WrittenBrief({ datasetId, familyId, name, current, costFold }: WrittenBriefProps) {
+  const query = useWrittenBrief(familyId);
+  if (query.isPending) return <Skeleton label="Loading CEAP's brief" />;
+  const brief = query.data;
+  if (!brief) {
+    return (
+      <Card title="CEAP's brief" label="CEAP's brief" variant="elevated">
+        <p>CEAP is still reading this data. It writes the brief when the understanding run of the newest version ends.</p>
+      </Card>
+    );
+  }
+  const stale = describeStale(brief, current);
+  return (
+    <Card title="CEAP's brief" label="CEAP's brief" variant="elevated">
+      <div className="written-brief">
+        {stale && <p className="muted brief-stale">{stale}</p>}
+        <Sections datasetId={datasetId} familyId={familyId} brief={brief} costFold={costFold} />
+        <p className="muted brief-version">{describeVersion(brief, name)}</p>
+      </div>
+    </Card>
+  );
+}
