@@ -355,3 +355,10 @@ func TestTheLaneWritersReplaceTheTemplates(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestAQuotedNameIsOneSlot(t *testing.T) {
+	s := cutSlots("s1", `Send "busy here now" guidance by zone and hour.`)
+	if len(s.Slots) != 1 || s.Slots[0].Phrase != `"busy here now"` || s.Template != "Send {s1.s1} guidance by zone and hour." {
+		t.Fatalf("%+v", s)
+	}
+}

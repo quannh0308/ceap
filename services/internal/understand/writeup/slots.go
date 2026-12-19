@@ -91,13 +91,16 @@ func cutSlots(fact, text string) slotted {
 	var slots []Slot
 	at := 0
 	for i := 0; i < len(toks); {
-		if toks[i].kind != tokNumber && toks[i].kind != tokDirection && toks[i].kind != tokValue && !monthBeforeNumber(toks, i) {
+		if toks[i].kind != tokNumber && toks[i].kind != tokDirection && toks[i].kind != tokValue && !monthBeforeNumber(toks, i) && quoteEnd(toks, i) < 0 {
 			i++
 			continue
 		}
 		last := spanEnd(toks, i)
 		if toks[i].kind == tokValue {
 			last = valueEnd(toks, i)
+		}
+		if q := quoteEnd(toks, i); q >= 0 {
+			last = q
 		}
 		start, end := trimSpan(text, toks[i].start, toks[last].end)
 		name := fmt.Sprintf("%s.s%d", fact, len(slots)+1)
@@ -107,6 +110,19 @@ func cutSlots(fact, text string) slotted {
 	}
 	b.WriteString(text[at:])
 	return slotted{Template: b.String(), Slots: slots}
+}
+
+// quoteEnd is the last word of a quoted name that starts at i, such as "busy here now", or -1.
+func quoteEnd(toks []token, i int) int {
+	if !strings.HasPrefix(toks[i].raw, `"`) {
+		return -1
+	}
+	for j := i; j < len(toks); j++ {
+		if strings.Contains(strings.TrimPrefix(toks[j].raw, `"`), `"`) || j > i && strings.Contains(toks[j].raw, `"`) {
+			return j
+		}
+	}
+	return -1
 }
 
 // valueEnd is the last word of a run of value words inside one sentence.
