@@ -59,7 +59,7 @@ func runAgentLambda(ctx context.Context, log *slog.Logger) error {
 	agents := store.NewAgentStore(db, cfg.TableName, cfg.Stage, readFloat(os.Getenv("AGENT_BUDGET_USD"), store.DefaultAgentBudgetUSD))
 	svc := &agent.Service{
 		Agent: &agent.Agent{
-			Model: llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "agent", log), ModelID: cfg.BedrockModelID, Budget: agents, Now: time.Now,
+			Model: llm.NewGuardedClient(llm.NewMetered(bedrockruntime.NewFromConfig(awsCfg), nil, store.FamilyOf), "agent", log), ModelID: cfg.BedrockModelID, Budget: agents, Now: time.Now,
 			Tools:  buildAgentTools(agentGuard(cfg, readOnlyDeps(buildRunDeps(awsCfg, cfg, catalog)), store.NewOrgs(db, cfg.TableName))),
 			Prices: agent.Prices{InputPerMillion: readFloat(os.Getenv("AGENT_PRICE_IN"), price.InPerMillion()), OutputPerMillion: readFloat(os.Getenv("AGENT_PRICE_OUT"), price.OutPerMillion())},
 		},

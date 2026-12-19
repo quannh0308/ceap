@@ -47,7 +47,7 @@ import { WorkQueue, buildQueueSendStatement } from './work-queue';
 import { SloAlarms, buildAlarmReadStatement } from './slo-alarms';
 import { addShadowRefusalFilter, buildShadowReadStatement } from './shadow-refusals';
 import { OpsAgent } from './ops-agent';
-import { PersonalReadRole, buildAssumePersonalReadStatement, personalCatalog, personalReadRoleArn, personalWorkgroupName } from './personal-grants';
+import { PersonalReadRole, buildAssumePersonalReadStatement, personalBucketName, personalCatalog, personalReadRoleArn, personalWorkgroupName } from './personal-grants';
 import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
@@ -144,6 +144,8 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/families/{id}/models/{finder}/runs', apigw.HttpMethod.POST],
   ['/families/{id}/policies/peak-fee', apigw.HttpMethod.GET],
   ['/families/{id}/policies/peak-fee', apigw.HttpMethod.PUT],
+  ['/families/{id}/written-brief', apigw.HttpMethod.GET],
+  ['/families/{id}/domain', apigw.HttpMethod.PUT],
   ['/pins/{id}', apigw.HttpMethod.GET],
   ['/pins/{id}/rerun', apigw.HttpMethod.POST],
   ['/lineage', apigw.HttpMethod.GET],
@@ -308,6 +310,7 @@ export class ControlStack extends Stack {
     this.grantFreeAsk(props.config, handler, true);
     buildAppApiStatements(config, this.apps.deployer.roleArn, props.artifacts, this.apps.connectorScheduler.roleArn).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(buildQueueSendStatement(this.work.queue));
+    buildBriefReadStatements(props).forEach((st) => handler.addToRolePolicy(st));
     this.wireApiEvents(props, handler);
     this.install = this.createInstallSaga(props, handler, removalPolicy);
     this.api = this.createHttpApi(props, handler);
@@ -463,6 +466,7 @@ export class ControlStack extends Stack {
       CEAP_TABLE_NAME: this.table.tableName, CEAP_BUS_NAME: this.bus.eventBusName,
       CEAP_VERSION: props.version,
       CEAP_LANDING_BUCKET: props.landing.bucketName,
+      CEAP_TABLE_BUCKET_ARN: props.tableBucketArn, CEAP_PERSONAL_TABLE_BUCKET_ARN: personalTableBucketArn(config),
       CEAP_ATHENA_WORKGROUP: props.workgroup,
       CEAP_TABLE_CATALOG: props.tableCatalog,
       CEAP_BEDROCK_MODEL_ID: config.bedrockModelId,
@@ -735,4 +739,15 @@ export class ControlStack extends Stack {
     }
     return api;
   }
+}
+
+export function personalTableBucketArn(config: StageConfig): string {
+  return `arn:aws:s3tables:${config.region}:${config.account}:bucket/${personalBucketName(config)}`;
+}
+
+export function buildBriefReadStatements(props: Pick<ControlStackProps, 'config' | 'tableBucketArn' | 'landing'>): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({ actions: ['s3tables:ListTables'], resources: [props.tableBucketArn, personalTableBucketArn(props.config)] }),
+    new iam.PolicyStatement({ actions: ['s3:ListBucket'], resources: [props.landing.bucketArn] }),
+  ];
 }

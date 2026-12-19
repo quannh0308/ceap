@@ -18,6 +18,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/kb"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/platform/prices"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
 const (
@@ -49,7 +50,7 @@ func NewFreeAskDeps(awsCfg aws.Config, cfg config.Config, getenv func(string) st
 	if model == "" {
 		return FreeAskDeps{}
 	}
-	client := llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "ask", slog.Default())
+	client := llm.NewGuardedClient(llm.NewMetered(bedrockruntime.NewFromConfig(awsCfg), nil, store.FamilyOf), "ask", slog.Default())
 	words := getenv("CEAP_ASK_WORDS_MODEL_ID")
 	if words == "" {
 		words = model

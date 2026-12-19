@@ -8,6 +8,7 @@ import (
 	"github.com/aws/aws-lambda-go/events"
 
 	"github.com/quannh0308/ceap/services/internal/act/gap"
+	"github.com/quannh0308/ceap/services/internal/platform/store"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 )
 
@@ -84,6 +85,7 @@ type receiptsFileEvent struct {
 
 func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context, raw json.RawMessage) (any, error) {
 	return func(ctx context.Context, raw json.RawMessage) (any, error) {
+		ctx = store.WithFamily(ctx, eventFamily(raw))
 		if handled, err := runs.ArchiveAudit(ctx, raw); handled {
 			return nil, err
 		}

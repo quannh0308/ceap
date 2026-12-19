@@ -280,3 +280,18 @@ test('the API Lambda carries one API Gateway permission for all routes, so its p
   expect(api.length).toBeGreaterThanOrEqual(1);
   expect(permissions.length).toBeLessThan(10);
 });
+
+test('the API may list the tables of both table buckets and the landing prefixes for the brief, and nothing more', () => {
+  const docs = [
+    ...Object.values(template.findResources('AWS::IAM::Policy')).map((p) => p.Properties.PolicyDocument),
+    ...Object.values(template.findResources('AWS::IAM::ManagedPolicy')).map((p) => p.Properties.PolicyDocument),
+    ...Object.values(template.findResources('AWS::IAM::Role')).flatMap((r) => (r.Properties.Policies ?? []).map((p: { PolicyDocument: unknown }) => p.PolicyDocument)),
+  ];
+  const statements = docs.flatMap((d) => d.Statement as { Action: string | string[]; Resource: unknown }[]);
+  const list = statements.filter((s) => ([] as string[]).concat(s.Action).includes('s3tables:ListTables'));
+  expect(list.length).toBeGreaterThan(0);
+  expect(list.every((s) => ([] as string[]).concat(s.Action).every((a) => a === 's3tables:ListTables'))).toBe(true);
+  expect(JSON.stringify(list.map((s) => s.Resource))).toContain('ceap-test-personal');
+  const fn = Object.values(template.findResources('AWS::Lambda::Function')).find((f) => f.Properties.FunctionName === 'ceap-test-api');
+  expect(fn?.Properties.Environment.Variables.CEAP_PERSONAL_TABLE_BUCKET_ARN).toContain(':bucket/ceap-test-personal');
+});

@@ -32,7 +32,7 @@ func main() {
 	stage := os.Getenv("CEAP_STAGE")
 	db := dynamodb.NewFromConfig(awsCfg)
 	table := appkit.KeysTableName(stage, ragenrich.AppID)
-	br := llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "rag-enrich", slog.Default())
+	br := llm.NewGuardedClient(llm.NewMetered(bedrockruntime.NewFromConfig(awsCfg), nil, nil), "rag-enrich", slog.Default())
 	topK, _ := strconv.Atoi(os.Getenv("CEAP_CONFIG_TOP_K"))
 	deps := ragenrich.Deps{
 		Embedder: ragenrich.BedrockEmbedder{Client: br, Model: os.Getenv("CEAP_CONFIG_EMBEDDING_MODEL")},

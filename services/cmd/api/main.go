@@ -262,7 +262,7 @@ func buildRoleTagger(awsCfg aws.Config, cfg config.Config, cache business.Vector
 }
 
 func guardBedrock(awsCfg aws.Config, caller string) *llm.GuardedClient {
-	return llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), caller, slog.Default())
+	return llm.NewGuardedClient(llm.NewMetered(bedrockruntime.NewFromConfig(awsCfg), nil, store.FamilyOf), caller, slog.Default())
 }
 
 func buildWorder(awsCfg aws.Config, cfg config.Config) business.Worder {

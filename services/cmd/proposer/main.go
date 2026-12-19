@@ -87,7 +87,7 @@ func main() {
 		Personal: profiles,
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Counter:  dataset.NewAthenaRuleCounter(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
-		Labeler:  llm.NewBedrockLabeler(llm.NewGuardedClient(bedrockruntime.NewFromConfig(awsCfg), "proposer", logger), cfg.BedrockModelID),
+		Labeler:  llm.NewBedrockLabeler(llm.NewGuardedClient(llm.NewMetered(bedrockruntime.NewFromConfig(awsCfg), nil, store.FamilyOf), "proposer", logger), cfg.BedrockModelID),
 		Logger:   logger,
 	}
 	lambda.Start(newHandler(deps))
