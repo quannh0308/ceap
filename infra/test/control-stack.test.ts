@@ -51,7 +51,7 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
     Runtime: 'provided.al2023',
     Architectures: ['arm64'],
     Handler: 'bootstrap',
-    MemorySize: 256,
+    MemorySize: 1769,
     Timeout: 90,
     Environment: {
       Variables: {

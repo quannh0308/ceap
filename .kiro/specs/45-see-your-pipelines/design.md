@@ -823,5 +823,11 @@ The build kept the design's goal and changed these details:
   link", under the lanes. `CardDiagram` draws only the arrows of a lane.
 - The understood proposals card counts the suggested actions, not the
   46d business actions.
-- A fresh flows read takes a median of 1.2 to 1.3 s on dev, so
-  Requirement 8.4 (under 1 s at p95) is not met yet.
+- The flows read fix of 2026-12-19: the API Lambda has 1,769 MB (one full
+  vCPU) instead of 256 MB; a finished execution's history is kept for
+  the life of the Lambda; a job runs refresh reads the newest 25 runs;
+  facts older than 60 s are served once more while one refresh runs in
+  the background, and facts older than 10 minutes are read first. On dev,
+  reads 2 to 12 of 12 reads 11 s apart take 0.52 to 0.91 s. The first
+  read of a family on a new Lambda instance still reads the facts first
+  and takes 2.6 to 11 s.

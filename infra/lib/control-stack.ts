@@ -49,6 +49,7 @@ import { StageConfig } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
 export const API_TIMEOUT_SECONDS = 90;
+export const API_MEMORY_MB = 1769;
 export const RUN_INDEX = 'gsi1';
 export const UNIT_INDEX = 'gsi2';
 
@@ -385,7 +386,7 @@ export class ControlStack extends Stack {
       tracing: lambda.Tracing.ACTIVE,
       handler: 'bootstrap',
       code: props.apiCode,
-      memorySize: 256,
+      memorySize: API_MEMORY_MB,
       timeout: Duration.seconds(API_TIMEOUT_SECONDS),
       role,
       logGroup,
