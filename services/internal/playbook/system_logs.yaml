@@ -1,0 +1,31 @@
+domain: system_logs
+title: system logs
+describe: Log lines of a running service, each with a time, a level and a message template.
+signals:
+  shape: log
+  fields: [Level, Template]
+price_setters: []
+practices:
+  - id: slo_alerting
+    title: Alert on the error budget, not on single lines
+    says: Site reliability teams alert when an event spends a large part of the error budget.
+    lever: watch
+    action: route
+    sources:
+      - url: https://sre.google/workbook/alerting-on-slos/
+        read: "2026-12-19"
+        quote: "Your goal is to be notified for a significant event: an event that consumes a large fraction of the error budget."
+    checks:
+      - id: warn_by_template
+        question: level_template
+        rule: one_template_holds_most
+  - id: symptom_alerts
+    title: Alert on what is broken, then look for why
+    says: Site reliability teams watch what users see first and look for the cause after.
+    lever: fix
+    action: route
+    sources:
+      - url: https://sre.google/sre-book/monitoring-distributed-systems/
+        read: "2026-12-19"
+        quote: "Your monitoring system should address two questions: what's broken, and why?"
+    checks: []

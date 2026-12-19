@@ -1,0 +1,31 @@
+domain: mobile_money
+title: mobile money transfers
+describe: Money sent, paid and cashed out from phone wallets, each with a type and an amount.
+signals:
+  shape: transaction
+  fields: [Type, Amount]
+price_setters: []
+practices:
+  - id: transfer_limits
+    title: Limit the amount of one transfer and of one day
+    says: Mobile money services cap what one transfer and one day may move.
+    lever: block
+    action: hold
+    sources:
+      - url: https://www.safaricom.co.ke/media-center-landing/press-releases/safaricom-gets-approval-to-increase-m-pesa-account-and-daily-transaction-limits-to-ksh-500-000
+        read: "2026-12-19"
+        quote: "The current per transaction limits of KSh. 150,000 will remain"
+    checks:
+      - id: riskiest_amounts
+        question: rate_band
+        rule: riskiest_band_is_largest
+  - id: forward_watch
+    title: Hold money that is moved straight on
+    says: Regulators warn that criminals use wallets to take in money and forward it at once.
+    lever: review
+    action: hold
+    sources:
+      - url: https://www.cftc.gov/LearnAndProtect/AdvisoriesAndArticles/CustomerAdvisory_MoneyMuleFraud.html
+        read: "2026-12-19"
+        quote: "accept fund transfers into their digital wallets, trading accounts, or other financial accounts, and then forward the funds on to someone else"
+    checks: []

@@ -1,0 +1,31 @@
+domain: card_payments
+title: card payments
+describe: Payments made with cards, each with a card, a time, an amount and how the card was used.
+signals:
+  shape: transaction
+  fields: [Time, Amount, Card]
+price_setters: []
+practices:
+  - id: step_up
+    title: Ask for a second check on the riskiest payments
+    says: Card businesses ask the cardholder to confirm a risky payment, for example with 3-D Secure.
+    lever: review
+    action: hold
+    sources:
+      - url: https://docs.stripe.com/payments/3d-secure
+        read: "2026-12-19"
+        quote: "By verifying that the person making a purchase is the legitimate cardholder, 3DS helps reduce fraud risk for your business and your customers."
+    checks:
+      - id: riskiest_use
+        question: rate_type
+        rule: top_rate_stands_out
+  - id: velocity_limits
+    title: Limit how often one card can pay in a short time
+    says: Card businesses watch how many payments one card makes in a short time and stop bursts.
+    lever: block
+    action: hold
+    sources:
+      - url: https://stripe.com/resources/more/what-is-a-velocity-check-in-payments-what-businesses-should-know
+        read: "2026-12-19"
+        quote: "They work by monitoring the frequency and pattern of transactions made within a specific time frame"
+    checks: []

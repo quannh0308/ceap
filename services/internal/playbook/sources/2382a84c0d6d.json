@@ -1,0 +1,9 @@
+{
+  "url": "https://stripe.com/resources/more/what-is-a-velocity-check-in-payments-what-businesses-should-know",
+  "fetched": "2026-12-19",
+  "sha256": "0ec0e7ba295476b21987853698b72b7dd5993a63488dd1fedd22aa1faef11c22",
+  "length": 21764,
+  "excerpts": [
+    "th a payments solution built for any business-from scaling startups to global enterprises. Learn more Introduction Types of velocity checks How do velocity checks work? How are velocity checks used in fraud detection and prevention? How to implement velocity checks Identifying data Establishing rules Setting triggers Applying rules Challenges with velocity checks False positives False negatives Negatively affecting the user experience Regulatory and privacy concerns Resource-intensive Integration Get started with Stripe Velocity checks are a fraud prevention method used in payment processing. They work by monitoring the frequency and pattern of transactions made within a specific time frame and checking for unusual activity, such as an abnormally high number of transactions from a single account or IP address. Fraudulent actors often try to use stolen card information as quickly as possible before the cardholder notices, and a sudden increase in transaction attempts can be a red flag for possible fraud. Velocity checks can trigger alerts or block transactions if they exceed certain thresholds, which helps protect businesses and customers from fraudulent activity. Fraud prevention measures such as velocity checks are increasingly important for businesses, with 80% of organization"
+  ]
+}

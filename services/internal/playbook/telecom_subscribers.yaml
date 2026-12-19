@@ -1,0 +1,28 @@
+domain: telecom_subscribers
+title: phone and internet subscribers
+describe: Subscribers of a phone or internet provider, one row each, with their plan and whether they left.
+signals:
+  shape: snapshot
+  fields: [Outcome]
+price_setters: []
+practices:
+  - id: retention_offer
+    title: Offer the best tariff before the contract ends
+    says: In the EU, providers must give subscribers best tariff advice when the contract is about to roll over.
+    lever: offer
+    action: route
+    sources:
+      - url: https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32018L1972
+        read: "2026-12-19"
+        quote: "providers shall give end-users best tariff advice relating to their services"
+    checks: []
+  - id: contract_end_notice
+    title: Tell subscribers before the contract ends
+    says: In the EU, providers must tell subscribers in time that their contract is about to end.
+    lever: keep
+    action: route
+    sources:
+      - url: https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32018L1972
+        read: "2026-12-19"
+        quote: "providers shall inform end-users, in a prominent and timely manner and on a durable medium, of the end of the contractual commitment"
+    checks: []

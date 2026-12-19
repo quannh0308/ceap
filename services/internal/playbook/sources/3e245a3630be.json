@@ -1,0 +1,9 @@
+{
+  "url": "https://support.squarespace.com/hc/en-us/articles/207294117-Abandoned-checkout-recovery",
+  "fetched": "2026-12-19",
+  "sha256": "068ed2b550d27d3cc938fcdbe895ae20c42344f44847e781bf39ec3694b8ceaf",
+  "length": 5174,
+  "excerpts": [
+    "he theme's assets deploy independently: a build that ships this Skip to main content Help Center Squarespace Forma Help Center English (United States) Deutsch Español Français (France) Italiano 日本語（日本） 한국어(대한민국) Nederlands (Nederland) Português Türkçe Log in Squarespace Help Center Manage Your Online Store Store marketing and growth Send abandoned cart recovery emails Article Summary Last updated October 09, 2026 19:05 Automatically remind customers who left items in their cart to return to your site and check out. Turn on the abandoned cart recovery email, to automatically send a reminder email to a customer 24 hours after they add products to their cart and leave before checking out. Customers can unsubscribe from future reminders. You can customize the email's subject, message, header, and footer, and the Reply-to and From addresses. The email includes a Complete Your Order button linking to a Review Cart page. Abandoned checkout recovery is available on the Basic, Core, Plus, and Advanced plans, and some legacy plans. Learn more about choosing the right Squarespace plan. Who gets an abandoned checkout email? Customers signed in to a customer account get the email whenever they abandon a cart with at least one in-stock product. Everyone else gets the email only when all"
+  ]
+}
