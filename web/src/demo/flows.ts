@@ -58,9 +58,21 @@ export function buildDemoUnderstood(id: string, rows: number): Understood {
   };
 }
 
+/** buildDemoFindings is what the models found on the demo's order table: one passed group finder, the forecast skipped. */
+export function buildDemoFindings(id: string): components['schemas']['ModelFindings'] {
+  if (id !== 'olist_orders') return { id, items: [], skipped: [] };
+  return {
+    id, version: 1,
+    items: [{ finder: 'segments', text: 'Three kinds of customers: one-time buyers, gift buyers and repeat buyers.', chip: 'Groups, stable 0.9', link: 'models/segments', version: 1,
+      judge: { name: 'ari', value: 0.91, bar: 0.8, passed: true } }],
+    skipped: [{ finder: 'forecast', reason: 'No forecast: the orders end in Oct 2018.' }],
+  };
+}
+
 export function buildFlowHandlers(base: string, rowsOf: (id: string) => number | undefined): HttpHandler[] {
   return [
     http.get(`${base}/families/:id/flows`, ({ params }) => HttpResponse.json(buildDemoFlows(String(params.id)))),
+    http.get(`${base}/families/:id/findings`, ({ params }) => HttpResponse.json(buildDemoFindings(String(params.id)))),
     http.get(`${base}/families/:id/understood`, ({ params }) => HttpResponse.json(buildDemoUnderstood(String(params.id), rowsOf(String(params.id)) ?? 0))),
   ];
 }

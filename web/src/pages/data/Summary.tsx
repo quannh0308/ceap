@@ -11,15 +11,19 @@ import { NotReady } from './NotReady';
 import { describeExpected, describeLearned, findModel } from './brainWords';
 import { useProposals } from './briefQueries';
 import type { components } from '../../api/schema';
-import { describeEffect, describeMeasure } from './summaryWords';
+import { describeEffect, describeMeasure, firstSentences } from './summaryWords';
 import { CanAnswer, StandsOut } from './CanAnswer';
 import { PackCard } from './PackCard';
 import { LoadTimes } from './LoadTimes';
 import { StoryCard } from './StoryCard';
 import { useDrawingsOn } from './drawings';
 import { UnderstoodPanel } from './Understood';
+import { FindingsCard, REPLACED_STATEMENTS, useModelFindings } from './FindingsCard';
 
 type Headline = DataHome['headline'][number];
+
+/** STANDS_OUT_WITH_FINDINGS keeps What stands out short once the models card shows, so the Summary does not grow. */
+const STANDS_OUT_WITH_FINDINGS = 1;
 type BusinessAction = components['schemas']['BusinessAction'];
 
 export function formatHeadline(h: Headline): string {
@@ -140,18 +144,22 @@ function Learned({ home }: { home: DataHome }) {
 export function Summary() {
   const { id = '' } = useParams();
   const home = useDataHome(id);
+  const findings = useModelFindings(id).data;
+  const found = (findings?.items.length ?? 0) > 0;
   if (home.isPending) return <Skeleton label="Loading the summary" />;
   if (home.isError) return <NotReady what="The summary" action={<LinkButton to={`/data/${id}/details/tables`} variant="outlined">See the tables</LinkButton>} />;
   return (
     <div className="data-page summary">
-      <PageHeader title={home.data.family.name} subtitle={home.data.sentence} />
+      <PageHeader title={home.data.family.name} subtitle={<span title={home.data.sentence}>{firstSentences(home.data.sentence, 1)}</span>} />
       <Headlines items={home.data.headline} />
       <div className="summary-cards">
         <Suggested home={home.data} />
         <Quality home={home.data} />
       </div>
-      <div id="story"><StoryCard id={id} /></div>
-      <StandsOut home={home.data} />
+      <div id="story"><StoryCard id={id} hide={found ? REPLACED_STATEMENTS : []} /></div>
+      {found ? (
+        <div className="summary-cards summary-found"><FindingsCard id={id} findings={findings} /><StandsOut home={home.data} max={STANDS_OUT_WITH_FINDINGS} /></div>
+      ) : <StandsOut home={home.data} />}
       <LoadTimes timing={home.data.timing} />
       <Contents home={home.data} />
       <CanAnswer home={home.data} />

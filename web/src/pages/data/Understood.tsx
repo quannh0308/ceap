@@ -18,8 +18,9 @@ export function describeRun(run: Run, now: number = Date.now()): string {
   return `${who}: ${run.trigger.charAt(0).toLowerCase()}${run.trigger.slice(1)}. ${last.charAt(0).toUpperCase()}${last.slice(1)}; next: ${run.next.charAt(0).toLowerCase()}${run.next.slice(1)}.`;
 }
 
-function RunLine({ id, run }: { id: string; run: Run }) {
-  return <span className="cd-run">{describeRun(run)} <Link to={`/data/${id}/pipeline`}>Pipeline</Link></span>;
+/** RunLine says how a card's step runs; outside the engineer view it shows only when the card is hovered or focused. */
+function RunLine({ id, run, always }: { id: string; run: Run; always: boolean }) {
+  return <span className={always ? 'cd-run' : 'cd-run cd-run-hover'}>{describeRun(run)} <Link to={`/data/${id}/pipeline`}>Pipeline</Link></span>;
 }
 
 export function toLanes(id: string, lanes: Lane[], engineer: boolean): DiagramLaneData[] {
@@ -27,7 +28,7 @@ export function toLanes(id: string, lanes: Lane[], engineer: boolean): DiagramLa
     name: l.name,
     unordered: l.unordered,
     cards: l.cards.map((c): DiagramCardData => ({
-      extra: c.run ? <RunLine id={id} run={c.run} /> : undefined,
+      extra: c.run ? <RunLine id={id} run={c.run} always={engineer} /> : undefined,
       id: c.id, title: c.title, badge: c.badge, dashed: c.dashed, link: resolveLink(id, c.link),
       icon: engineer && c.engineer ? c.engineer.icon : c.icon,
       line: engineer && c.engineer ? [c.line, c.engineer.names.join(', ')].filter(Boolean).join(' · ') : c.line,

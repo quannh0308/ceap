@@ -31,6 +31,8 @@ test('the family menu shows Pipeline first, and the page draws loop 1 as eight c
   expect(within(cards[3]).getByText('Needs attention')).toBeInTheDocument();
   expect(within(cards[3]).getByText(/Open Quality to see/)).toBeInTheDocument();
   expect(within(cards[1]).getByRole('link', { name: 'Open Tables and links' })).toHaveAttribute('href', '/data/olist_orders/details/tables');
+  expect(cards.every((c) => /^Runs /.test(c.querySelector('.step-runs')?.textContent ?? ''))).toBe(true);
+  expect(cards[1]).toHaveTextContent('Runs inside the load, in the flow When new data lands.');
   expect(await screen.findByRole('heading', { level: 2, name: 'Flows CEAP runs' })).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'Model health' })).toBeNull();
   const order = [...container.querySelectorAll('.flows, .fold')].map((e) => e.className.split(' ')[0]);
