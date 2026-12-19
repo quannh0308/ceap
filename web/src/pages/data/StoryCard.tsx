@@ -14,7 +14,7 @@ type Point = components['schemas']['StoryPoint'];
 const WIDTH = 240;
 const HEIGHT = 48;
 const BUILDING_POLL_MS = 30_000;
-export const SHOWN = 3;
+export const SHOWN = 2;
 
 export function useStory(id: string) {
   const api = useApi();
