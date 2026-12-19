@@ -32,7 +32,7 @@ func (s *Server) refreshFindings(ctx context.Context, f home.Family) error {
 	if len(f.Labels) > 0 {
 		out.Label = strings.ReplaceAll(f.Labels[0].Column, "_", " ")
 	}
-	enriched, err := cube.ReadEnriched(ctx, s.deps.Home.Blobs, f.ID)
+	enriched, err := s.familyEnriched(ctx, f)
 	if err != nil {
 		return err
 	}
