@@ -93,7 +93,7 @@ async function measure(routes: Routes): Promise<Split> {
 test.each(Object.keys(BRIEFS))('the %s brief keeps every section budget, the brief bar and the Summary bar with folds closed', async (family) => {
   const split = await measure(withBrief(BRIEFS[family]));
   console.info(`${family}: total ${split.total}, brief ${split.brief}, rest ${split.rest}, sections ${JSON.stringify(split.sections)}, version ${split.version}`);
-  for (const [name, budget] of Object.entries(SECTION_WORDS)) expect(split.sections[name], name).toBeLessThanOrEqual(budget);
+  expect(Object.entries(SECTION_WORDS).filter(([name, budget]) => split.sections[name] > budget)).toEqual([]);
   expect(split.version).toBeLessThanOrEqual(15);
   expect(split.brief).toBeLessThanOrEqual(BRIEF_WORDS);
   expect(split.rest).toBeLessThanOrEqual(REST_WORDS);
