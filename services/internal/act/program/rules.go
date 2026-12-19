@@ -133,12 +133,7 @@ func checkAction(r *report, path string, a Action) {
 	}
 	switch a.Kind {
 	case "auto_fill":
-		if !slices.Contains(AutoFillMethods, a.Method) {
-			r.addProblem(path+".method", "must be one of %s", strings.Join(AutoFillMethods, ", "))
-		}
-		if c := a.MinConfidence; c != nil && (*c < 0 || *c > 1) {
-			r.addProblem(path+".min_confidence", "must be between 0 and 1")
-		}
+		checkAutoFill(r, path, a)
 	case "hold":
 		checkHold(r, path, a)
 	case "fix":
@@ -150,15 +145,28 @@ func checkAction(r *report, path string, a Action) {
 	case KindPriceTest:
 		r.problems = append(r.problems, CheckPriceTestAction(path, a)...)
 	case "ask":
-		if IsPlaceAsk(a) {
-			r.problems = append(r.problems, CheckPlaceAsk(path, a)...)
-		}
-		if a.Who == "" {
-			r.addProblem(path+".who", "is required for an ask action")
-		}
-		if !slices.Contains(AskChannels, a.Channel) {
-			r.addProblem(path+".channel", "must be one of %s", strings.Join(AskChannels, ", "))
-		}
+		checkAsk(r, path, a)
+	}
+}
+
+func checkAutoFill(r *report, path string, a Action) {
+	if !slices.Contains(AutoFillMethods, a.Method) {
+		r.addProblem(path+".method", "must be one of %s", strings.Join(AutoFillMethods, ", "))
+	}
+	if c := a.MinConfidence; c != nil && (*c < 0 || *c > 1) {
+		r.addProblem(path+".min_confidence", "must be between 0 and 1")
+	}
+}
+
+func checkAsk(r *report, path string, a Action) {
+	if IsPlaceAsk(a) {
+		r.problems = append(r.problems, CheckPlaceAsk(path, a)...)
+	}
+	if a.Who == "" {
+		r.addProblem(path+".who", "is required for an ask action")
+	}
+	if !slices.Contains(AskChannels, a.Channel) {
+		r.addProblem(path+".channel", "must be one of %s", strings.Join(AskChannels, ", "))
 	}
 }
 

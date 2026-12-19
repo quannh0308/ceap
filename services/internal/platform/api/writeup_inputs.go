@@ -100,7 +100,8 @@ func (r writeupInputs) ReadInputs(ctx context.Context, family string) (writeup.I
 		return in, err
 	}
 	in.FeePolicy = fee != nil
-	return in, r.addDomain(ctx, f.ID, &in)
+	err = r.addDomain(ctx, f.ID, &in)
+	return in, err
 }
 
 func briefTables(f home.Family, numbers home.Numbers) []writeup.Table {
@@ -110,8 +111,8 @@ func briefTables(f home.Family, numbers home.Numbers) []writeup.Table {
 		if len(m.Key) == 1 {
 			t.Key = m.Key[0]
 		}
-		for _, c := range m.Columns {
-			t.Columns = append(t.Columns, writeup.Column{Name: c.Name, Distinct: c.DistinctCount})
+		for i := range m.Columns {
+			t.Columns = append(t.Columns, writeup.Column{Name: m.Columns[i].Name, Distinct: m.Columns[i].DistinctCount})
 		}
 		for _, n := range numbers.Tables {
 			if n.Dataset == m.Dataset {
@@ -227,7 +228,8 @@ func briefDomain(p domain.Pick) writeup.Domain {
 
 func briefPractice(d *playbook.Domain, ps domain.PracticeState) writeup.Practice {
 	out := writeup.Practice{ID: ps.Practice, Data: ps.Data, Setter: ps.Setter, SetterName: ps.SetterName}
-	for _, p := range d.Practices {
+	for i := range d.Practices {
+		p := &d.Practices[i]
 		if p.ID != ps.Practice {
 			continue
 		}
@@ -237,7 +239,7 @@ func briefPractice(d *playbook.Domain, ps domain.PracticeState) writeup.Practice
 			out.Source = &writeup.Source{URL: src.URL, Quote: src.Quote, Read: src.Read, Title: hostOf(src.URL)}
 		}
 		for _, c := range ps.Checks {
-			out.Checks = append(out.Checks, writeup.PracticeCheck{ID: c.ID, Answer: checkQuestion(&p, c.ID), Result: c.Result, Numbers: c.Numbers})
+			out.Checks = append(out.Checks, writeup.PracticeCheck{ID: c.ID, Answer: checkQuestion(p, c.ID), Result: c.Result, Numbers: c.Numbers})
 		}
 	}
 	return out

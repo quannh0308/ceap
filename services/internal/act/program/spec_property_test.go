@@ -39,11 +39,7 @@ func drawAction(t *rapid.T, kind string) Action {
 	case "enrich":
 		a.Method = "app:rag-enrich/grounded"
 	case KindPriceTest:
-		args, err := priceTestArguments(letterTest())
-		if err != nil {
-			t.Fatal(err)
-		}
-		a.Mode, a.Arguments = PriceTestLetter, args
+		a.Mode, a.Arguments = PriceTestLetter, drawLetterArguments(t)
 	case "hand_off":
 		a.To = rapid.SampledFrom(HandOffTargets).Draw(t, "to")
 		a.Format = rapid.SampledFrom(HandOffFormats).Draw(t, "format")
@@ -57,6 +53,14 @@ func drawAction(t *rapid.T, kind string) Action {
 		}
 	}
 	return a
+}
+
+func drawLetterArguments(t *rapid.T) map[string]string {
+	args, err := priceTestArguments(letterTest())
+	if err != nil {
+		t.Fatal(err)
+	}
+	return args
 }
 
 func drawRerunFields(t *rapid.T, a *Action) {
