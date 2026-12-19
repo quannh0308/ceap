@@ -220,14 +220,19 @@ from the world that the data does not support. Milestone 49 guards
 against both:
 
 - Bedrock writes only linking words with placeholders. Code writes
-  every number and refuses a text with any other digit, an id, a cause
-  word below *proven by test* or a fee word in rider-facing text.
+  every number and its direction, and checks the rendered text: no
+  other digit or direction word, `CheckClaims`, `doubleSign`, the
+  source's keep-words, no id, no cause word below *proven by test*, no
+  fee word in rider-facing text, one source fact per item.
 - Industry practices come from cited files in the repo, reviewed by a
   person, with a monthly link check. Bedrock cannot add one.
-- Each practice is checked on the data and labelled; "industry
-  practice, not from your data" until a check supports it.
-- Costs come from CEAP's own ledger, labelled estimates, with what is
-  not counted named.
+- Each practice is checked on the data and labelled with a pair (in
+  force, agrees, against or not checked; you or not you set it), from
+  a precedence table with one test per row. A change estimate that is
+  not about the practice says nothing about it.
+- Without column meanings CEAP does not guess a domain.
+- Costs come from CEAP's own ledger, labelled estimates with "close"
+  or "rough" per part, with what is not counted named.
 
 See `.kiro/specs/49-the-written-brief/`.
 
@@ -244,7 +249,7 @@ See `.kiro/specs/49-the-written-brief/`.
 | 25 | 3-4 | 23 |
 | 34 | 4-5 | 23, 25, 33 |
 | 47 | 27-36 (built 2026-12-19) | 41c, 43b, 44b, 46a, 46b, 45 |
-| 49 | 31-46.5 | 44b, 44c, 45, 46, 47, 48 |
+| 49 | 39.5-58.25 | 44b, 44c, 45, 46, 47, 48 |
 
 Specs are in `.kiro/specs/19-*` to `.kiro/specs/25-*` and `.kiro/specs/34-*`; milestone 38 is in `.kiro/specs/38-recipe-and-trust`.
 

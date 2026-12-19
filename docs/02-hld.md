@@ -1349,27 +1349,36 @@ tree models only.
 ### The written brief (milestone 49, planned)
 
 The Summary opens with CEAP's brief: Analysed, Learnt (3 items), Built,
-Runs on its own, Cost and Suggests (3 actions), at most 220 visible
-words.
+Runs on its own, Cost and Suggests (3 actions), at most 260 visible
+words with a budget per section. It replaces the subtitle, the
+headline tiles, Suggested actions and What CEAP learned, so the Summary
+stays within 475 words.
 
 - **Composer** (`understand/writeup`): picks facts from the 46a story,
   the 46b answers, the 48 findings, the models and the practice checks;
-  code writes every number phrase; Bedrock (Haiku 4.5) writes only the
-  linking words with placeholders, and a check refuses digits, ids,
-  cause words and fee words. Stored per family and version.
-- **Live parts**: Built from S3 Tables, the state table, the knowledge
-  index and the flows reader; Runs on its own from the flows reader;
-  Cost from a new cost ledger per family and day (Glue DPU-seconds,
-  Athena bytes, Bedrock tokens, storage), with a monthly Cost Explorer
-  check at stage level.
-- **Domain and playbook**: Bedrock picks a domain from a closed list,
-  code checks its signals; `playbook/<domain>.yaml` holds cited
-  practices whose checks are typed query plans. Each practice shows a
-  state: industry practice, your data agrees, already in force, does
-  not support it, not yours to set.
+  code writes every number phrase with its direction; Bedrock (Haiku
+  4.5) writes only the linking words with placeholders, and checks on
+  the rendered text (`CheckClaims`, `doubleSign`, keep-words, ids,
+  cause and fee words) refuse the rest. Stored per family state (main
+  table version and a hash of all table versions).
+- **Snapshots and ledger**: the hourly understanding Lambda writes a
+  built snapshot (S3 Tables, landing S3, personal tables, S3 Vectors,
+  state records) and a runs snapshot (the flows reader, now with
+  "Understand with models"). Cost comes from a ledger per family and
+  day: Glue from `limitedGlue.Settle`, Athena from `athenarun.Run` with
+  the 10 MB minimum, Bedrock from one metered wrapper every caller
+  uses, storage from the built snapshot; one Go price table; a monthly
+  Cost Explorer check on the `ceap:stage` tag.
+- **Domain and playbook**: with column meanings, Bedrock picks a domain
+  from a closed list and code checks its cube plan fields; without
+  them the domain is "not recognised" and the owner picks.
+  `playbook/<domain>.yaml` holds cited practices whose checks are 47
+  plans, now with derived measures (fare per minute, mph). Each
+  practice shows a pair: in force, agrees, against or not checked; and
+  you or not you set it.
 - **Actions**: `ask` by place and hour for data with no person key, and
   `price_test`, which is a letter to the price setter when the owner
-  does not set the price.
+  does not set the price (no fee policy needed for a letter).
 
 See `.kiro/specs/49-the-written-brief/`.
 

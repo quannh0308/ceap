@@ -379,13 +379,15 @@ with control zones, waiting for a person's Accept
 **The written brief (milestone 49, planned).** The Summary opens with a
 short text in six parts: what CEAP analysed, what it learnt, what it
 built, what runs on its own, what it costs a day and what it suggests.
-Code picks stored facts and writes every number; Bedrock writes only
-the words between them, and a check refuses any other digit. CEAP names
-the domain, for example "New York city taxi trips", and checks
-practices from a cited playbook against the data. For the taxi data it
-says plainly that the regulator sets the fare, that a rush-hour extra
-is in force in all 72 months, and that the 2012 fare rise came with no
-change in rides larger than 10.2%
+Code picks stored facts and writes every number and every direction;
+Bedrock writes only the words between them, and checks on the rendered
+text refuse any other digit or direction word. The brief replaces text,
+so the Summary stays within today's 475 words. CEAP names the domain,
+for example "New York city taxi trips", only when the columns have
+meanings, and checks practices from a cited playbook against the data.
+For the taxi data it says plainly that a rush-hour extra is in force in
+all 72 months and that the regulator sets the fare; the 2012 fare rise
+applied to all hours, so it says nothing about peak pricing
 ([spec 49](.kiro/specs/49-the-written-brief/requirements.md)).
 
 **Pictures in your pages (milestone 45, built).** The default
