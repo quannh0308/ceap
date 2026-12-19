@@ -102,7 +102,8 @@ def read_cells(spark: SparkSession, run: Run, grain: str) -> pd.DataFrame | str:
         return NO_TIME
     if not is_calendar_day(str(last[0])):
         return NO_CALENDAR
-    recent = cells.where(sf.col("day") > (date.fromisoformat(str(last[0])) - timedelta(days=90)).isoformat())
+    since = date.fromisoformat(str(last[0])) - timedelta(days=90)
+    recent = cells.where(sf.col("day") > since.isoformat())
     daily = recent.groupBy("day").agg(sf.sum("rows").alias("rows")).collect()
     end_day = complete_end({str(r["day"]): float(r["rows"] or 0) for r in daily})
     if end_day != str(last[0]):
