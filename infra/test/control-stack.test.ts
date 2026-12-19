@@ -75,7 +75,7 @@ test('the API Lambda is arm64 on provided.al2023 with its config', () => {
 
 test('every log group keeps logs for 30 days', () => {
   const groups = template.findResources('AWS::Logs::LogGroup');
-  expect(Object.keys(groups)).toHaveLength(27);
+  expect(Object.keys(groups)).toHaveLength(28);
   for (const group of Object.values(groups)) {
     expect(group.Properties.RetentionInDays).toBe(30);
   }
@@ -294,4 +294,20 @@ test('the API may list the tables of both table buckets and the landing prefixes
   expect(JSON.stringify(list.map((s) => s.Resource))).toContain('ceap-test-personal');
   const fn = Object.values(template.findResources('AWS::Lambda::Function')).find((f) => f.Properties.FunctionName === 'ceap-test-api');
   expect(fn?.Properties.Environment.Variables.CEAP_PERSONAL_TABLE_BUCKET_ARN).toContain(':bucket/ceap-test-personal');
+});
+
+test('the monthly cost check reads Cost Explorer and writes only the COST# month keys', () => {
+  template.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-cost-check', Architectures: ['arm64'] });
+  template.hasResourceProperties('AWS::Events::Rule', { Name: 'ceap-test-cost-check-monthly', ScheduleExpression: 'cron(0 6 2 * ? *)' });
+  template.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyDocument: {
+      Statement: Match.arrayWith([
+        Match.objectLike({ Action: ['ce:GetCostAndUsage', 'ce:ListCostAllocationTags'], Resource: '*' }),
+        Match.objectLike({
+          Action: ['dynamodb:Query', 'dynamodb:PutItem'],
+          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['COST#_all', 'COST#_stage'] } },
+        }),
+      ]),
+    },
+  });
 });
