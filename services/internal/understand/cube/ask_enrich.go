@@ -285,16 +285,14 @@ func (g grammar) zoneNames(ctx context.Context) (names map[string]zone, sqlText 
 	if !ok {
 		return nil, "", nil
 	}
-	sqlText = fmt.Sprintf(`SELECT %s AS place, max(zone) AS zone, max(borough) AS borough FROM %s WHERE _dataset_version = %d GROUP BY 1`, placeKey(joinColumn(e, "place")), enrichTable(e), e.Version)
+	sqlText = ZoneNamesSQL(e)
 	rows, err := g.m.RunQuery(ctx, sqlText, nil)
 	if err != nil {
 		return nil, sqlText, err
 	}
 	names = map[string]zone{}
-	for _, r := range rows {
-		if len(r) >= 3 {
-			names[strings.TrimSuffix(r[0], ".0")] = zone{name: r[1], borough: r[2]}
-		}
+	for id, z := range readZoneRows(rows) {
+		names[id] = zone{name: z.Name, borough: z.Borough}
 	}
 	return names, sqlText, nil
 }
