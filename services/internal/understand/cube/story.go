@@ -67,10 +67,12 @@ type Story struct {
 	CubeAt      string      `json:"cubeAt"`
 	// Format is the story's wording version; a story told by older code is told again.
 	Format int `json:"format"`
+	// Named is whether the story read its places by zone name; a story told before the zone lookup loaded is told again.
+	Named bool `json:"named,omitempty"`
 }
 
 // StoryFormat names the wording of the stories this code tells.
-const StoryFormat = 7
+const StoryFormat = 8
 
 var causeWords = regexp.MustCompile(`(?i)\b(because|leads? to|causes?|caused|drives?|driven)\b`)
 
@@ -101,15 +103,15 @@ func rank(all []Statement) []Statement {
 
 // Tell reads the cube of a built version and tells its story. The statements, the rule counts and the field
 // starts read the cube at the same time, so the story fits in one request.
-func Tell(ctx context.Context, q readout.QueryRunner, p Plan, st State) (Story, error) {
-	s := Story{Dataset: p.Dataset, Version: p.Version, Shape: p.Shape, Rows: st.Rows, CleanRows: st.CleanRows, CubeAt: st.At, Format: StoryFormat}
+func Tell(ctx context.Context, q readout.QueryRunner, p Plan, st State, names PlaceNames) (Story, error) {
+	s := Story{Dataset: p.Dataset, Version: p.Version, Shape: p.Shape, Rows: st.Rows, CleanRows: st.CleanRows, CubeAt: st.At, Format: StoryFormat, Named: len(names) > 0}
 	var all []Statement
 	var told, counted, started error
 	var wg sync.WaitGroup
 	wg.Add(3)
 	go func() {
 		defer wg.Done()
-		all, told = tellShape(ctx, q, p, st, &s)
+		all, told = tellShape(ctx, q, p, st, &s, names)
 	}()
 	go func() {
 		defer wg.Done()
@@ -128,10 +130,10 @@ func Tell(ctx context.Context, q readout.QueryRunner, p Plan, st State) (Story, 
 	return s, nil
 }
 
-func tellShape(ctx context.Context, q readout.QueryRunner, p Plan, st State, s *Story) ([]Statement, error) {
+func tellShape(ctx context.Context, q readout.QueryRunner, p Plan, st State, s *Story, names PlaceNames) ([]Statement, error) {
 	switch p.Shape {
 	case ShapeTrip:
-		return tellTrip(ctx, q, p, s)
+		return tellTrip(ctx, q, p, s, names)
 	case ShapeSnapshot:
 		return tellSnapshot(ctx, q, p)
 	case ShapeTransaction:
@@ -142,7 +144,7 @@ func tellShape(ctx context.Context, q readout.QueryRunner, p Plan, st State, s *
 	return nil, nil
 }
 
-// ShapeLine names the shape in one line, with what one row is and the columns that made the shape.
+// ShapeLine names the shape in one line, with what one row is and what the columns that made the shape hold, in plain words.
 func ShapeLine(p Plan, noun string) string {
 	row := func(fallback string) string {
 		if noun == "" || noun == "row" {
@@ -152,15 +154,31 @@ func ShapeLine(p Plan, noun string) string {
 	}
 	switch p.Shape {
 	case ShapeTrip:
-		return fmt.Sprintf("Trip data: one row per %s, with start time (%s), place (%s) and fare (%s).", row("trip"), p.Time, p.Place, p.Amount)
+		return fmt.Sprintf("One row per %s, with its start time, pickup place and fare.", row("trip"))
 	case ShapeSnapshot:
-		return fmt.Sprintf("Customer snapshot: one row per %s, with the outcome %s and %s.", row("customer"), p.Outcome, orWords(p.Tenure, "no tenure"))
+		return fmt.Sprintf("One row per %s, with %s%s.", row("customer"), snapshotOutcome(p.Outcome), tenureWords(p.Tenure))
 	case ShapeTransaction:
-		return fmt.Sprintf("Transactions: one row per %s, with time (%s) and amount (%s).", row("transaction"), p.Time, p.Amount)
+		return fmt.Sprintf("One row per %s, with its time and amount.", row("transaction"))
 	case ShapeLog:
-		return fmt.Sprintf("Log data: one row per %s, with time (%s), level (%s) and template (%s).", row("log line"), p.Time, p.Level, p.Template)
+		return fmt.Sprintf("One row per %s, with its time, level and message template.", row("log line"))
 	}
 	return ""
+}
+
+// snapshotOutcome reads a snapshot's outcome column as what happened to the customer: churn reads "whether they left".
+func snapshotOutcome(outcome string) string {
+	w := strings.ToLower(words(outcome))
+	if w == "" || strings.Contains(w, "churn") {
+		return "whether they left"
+	}
+	return "their " + w
+}
+
+func tenureWords(tenure string) string {
+	if tenure == "" {
+		return ""
+	}
+	return " and how long they stayed"
 }
 
 func orWords(s, none string) string {

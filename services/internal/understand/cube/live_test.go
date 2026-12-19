@@ -35,7 +35,7 @@ func TestTellOnDev(t *testing.T) {
 	if err := json.Unmarshal([]byte(os.Getenv("CEAP_LIVE_STATE")), &st); err != nil {
 		t.Fatal(err)
 	}
-	story, err := Tell(ctx, q, p, st)
+	story, err := Tell(ctx, q, p, st, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

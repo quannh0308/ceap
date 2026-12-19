@@ -25,7 +25,7 @@ const (
 	MinQuestionRows   = 1000
 	MinQuestionEvents = 20
 	MaxPhrased        = 20
-	EngineFormat      = 11
+	EngineFormat      = 12
 	EngineCapUSD      = 1.0
 )
 

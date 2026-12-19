@@ -94,7 +94,7 @@ func tellTaxi(t *testing.T) (Story, *fakeCube) {
 	t.Helper()
 	q := tripCube()
 	st := State{Status: StatusBuilt, Rows: 1000, CleanRows: 990, At: "2026-12-18T12:00:00Z"}
-	story, err := Tell(context.Background(), q, tripPlan(), st)
+	story, err := Tell(context.Background(), q, tripPlan(), st, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -140,7 +140,7 @@ func TestATripStoryReadsTheCubeWithRatiosOfSumsAndTheirLabels(t *testing.T) {
 	if !strings.Contains(story.CleanDrop, "The clean rules leave out 36 of 2,100 rows") || !strings.Contains(story.CleanDrop, "Of them, 12 hold an impossible value") || len(story.CleanByYear) != 2 {
 		t.Errorf("clean drop %q", story.CleanDrop)
 	}
-	if story.ShapeLine != "Trip data: one row per trip, with start time (pickup), place (zone) and fare (fare)." {
+	if story.ShapeLine != "One row per trip, with its start time, pickup place and fare." {
 		t.Errorf("shape line %q", story.ShapeLine)
 	}
 }
@@ -196,7 +196,7 @@ func TestATelcoStoryNamesTheStrongestSegmentAndANotSetWhileField(t *testing.T) {
 		{[]string{"grain = 'base'"}, []readout.Row{{"0", "11", "0", "100", "0"}, {"1-12", "2175", "1037", "150000", "69000"}, {"49+", "4857", "832", "306017", "70131"}}},
 		{[]string{"grain = 'when'"}, []readout.Row{{"gender", "Female", "3488", "6"}, {"gender", "Male", "3555", "5"}, {"tenure", "0", "11", "11"}, {"tenure", "above 0", "7032", "0"}}},
 	}}
-	story, err := Tell(context.Background(), q, telcoPlan(), State{Status: StatusBuilt, Rows: 7043})
+	story, err := Tell(context.Background(), q, telcoPlan(), State{Status: StatusBuilt, Rows: 7043}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestATransactionStoryWithAnHourIndexHasNoCalendar(t *testing.T) {
 		{[]string{"grain = 'type'"}, []readout.Row{{"PAYMENT", "200", "0", "2000", "200"}, {"TRANSFER", "100", "4", "90000", "100"}}},
 		{[]string{"grain = 'band'"}, []readout.Row{{"1000.00 to 10000.00", "200", "0", "0", "200"}, {"0", "100", "0", "0", "100"}}},
 	}}
-	story, err := Tell(context.Background(), q, p, State{Status: StatusBuilt, Rows: 300})
+	story, err := Tell(context.Background(), q, p, State{Status: StatusBuilt, Rows: 300}, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +245,7 @@ func TestALogStorySaysTheDataRepeats(t *testing.T) {
 		{[]string{"grain = 'template'"}, []readout.Row{{"E5", "600"}, {"E9", "300"}}},
 	}}
 	st := State{Status: StatusBuilt, Rows: 900, Repeats: &Repeats{Copies: 9, Days: 10.6}}
-	story, err := Tell(context.Background(), q, p, st)
+	story, err := Tell(context.Background(), q, p, st, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,5 +327,33 @@ func TestTheAverageAmountDividesTheCleanSumByTheCleanCount(t *testing.T) {
 	got := txAmount(Plan{Amount: "amount"}, types, map[string]Centroids{"amount": d}, "", "total")
 	if !strings.Contains(got.Text, "the average is 50.") {
 		t.Fatalf("amount %q", got.Text)
+	}
+}
+
+func TestATripStoryNamesItsPlacesOnceTheZoneLookupIsRead(t *testing.T) {
+	st := State{Status: StatusBuilt, Rows: 1000, CleanRows: 990, At: "2026-12-18T12:00:00Z"}
+	story, err := Tell(context.Background(), tripCube(), tripPlan(), st, PlaceNames{"100": "Penn Station"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	places := statementsByID(t, story)["places"]
+	for _, part := range []string{"The top 15 of 20 zones hold", "The slowest of them, zone 100 (Penn Station), moves"} {
+		if !strings.Contains(places.Text, part) {
+			t.Errorf("no %q in %q", part, places.Text)
+		}
+	}
+	if places.Points[0].Label != "Penn Station" || !story.Named {
+		t.Errorf("bars %+v named %v", places.Points, story.Named)
+	}
+}
+
+func TestAShapeLineSaysWhatARowHoldsWithoutColumnNames(t *testing.T) {
+	line := ShapeLine(tripPlan(), "taxi ride")
+	if line != "One row per taxi ride, with its start time, pickup place and fare." {
+		t.Errorf("line %q", line)
+	}
+	snap := ShapeLine(Plan{Shape: ShapeSnapshot, Outcome: "Churn", Tenure: "tenure"}, "customer")
+	if snap != "One row per customer, with whether they left and how long they stayed." {
+		t.Errorf("snapshot %q", snap)
 	}
 }

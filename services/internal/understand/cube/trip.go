@@ -57,7 +57,7 @@ func tripValues(p Plan) []Value {
 	return out
 }
 
-func tellTrip(ctx context.Context, q readout.QueryRunner, p Plan, s *Story) ([]Statement, error) {
+func tellTrip(ctx context.Context, q readout.QueryRunner, p Plan, s *Story, names PlaceNames) ([]Statement, error) {
 	var month, hours, places Cells
 	var digests map[string]Centroids
 	var dsql string
@@ -85,7 +85,7 @@ func tellTrip(ctx context.Context, q readout.QueryRunner, p Plan, s *Story) ([]S
 	s.CleanDrop, s.CleanByYear = cleanDrop(labels, sums)
 	out := []Statement{tripVolume(month, labels, sums), tripPayment(p, month, labels, sums), tripFare(p, month, labels, sums, digests, dsql)}
 	out = append(out, tripHours(p, hours)...)
-	out = append(out, tripPlaces(p, places)...)
+	out = append(out, tripPlaces(p, places, names)...)
 	return slices.DeleteFunc(out, func(st Statement) bool { return st.Text == "" }), nil
 }
 
@@ -241,7 +241,7 @@ func slowestBusy(p Plan, top []*place) *place {
 	return slow
 }
 
-func tripPlaces(p Plan, places Cells) []Statement {
+func tripPlaces(p Plan, places Cells, names PlaceNames) []Statement {
 	all, total := groupPlaces(places)
 	if len(all) < TopPlaces || total == 0 {
 		return nil
@@ -250,12 +250,12 @@ func tripPlaces(p Plan, places Cells) []Statement {
 	bars := make([]Point, 0, TopPlaces)
 	for _, pl := range all[:TopPlaces] {
 		top += pl.rides
-		bars = append(bars, Point{words(p.Place) + " " + pl.id, pl.rides})
+		bars = append(bars, Point{placeBar(p, names, pl.id), pl.rides})
 	}
-	text := fmt.Sprintf("The top %d of %d %s values hold %s of weekday rides (%s of %s).", TopPlaces, len(all), words(p.Place), pct(top/total), count(top), count(total))
+	text := fmt.Sprintf("The top %d of %d %s hold %s of weekday rides (%s of %s).", TopPlaces, len(all), placesWord(p, len(names) > 0), pct(top/total), count(top), count(total))
 	if slow := slowestBusy(p, all[:TopPlaces]); slow != nil {
-		text += fmt.Sprintf(" The slowest of them, %s %s, moves at %.1f mph by day (7:00 to 18:59) and %.1f mph at night (0:00 to 5:59).",
-			words(p.Place), slow.id, speed(slow.day, p), speed(slow.night, p))
+		text += fmt.Sprintf(" The slowest of them, %s, moves at %.1f mph by day (7:00 to 18:59) and %.1f mph at night (0:00 to 5:59).",
+			placeLabel(p, names, slow.id), speed(slow.day, p), speed(slow.night, p))
 	}
 	return []Statement{{ID: "places", Text: text, Value: round(100*top/total, 1), Unit: UnitShare, Denominator: "weekday rides",
 		SQL: places.SQL, Cells: places.Where, Chart: ChartBar, Points: bars, Size: top / total}}

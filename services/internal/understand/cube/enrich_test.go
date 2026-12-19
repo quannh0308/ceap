@@ -136,6 +136,9 @@ func TestLoadedZonesNameThePlacesAndAnswerByBorough(t *testing.T) {
 	if !strings.Contains(slow.Answer.Text, "zone 100 (Penn Station/Madison Sq West, Manhattan) at 8.0 mph") || slow.Answer.Text == asked(t, before, "place_speed").Answer.Text {
 		t.Fatalf("named zones: %s", slow.Answer.Text)
 	}
+	if !strings.HasPrefix(slow.Question.Text, "Which zones ") || !strings.Contains(slow.Answer.Text, "Of the 20 zones with at least") {
+		t.Fatalf("named question %q answer %q", slow.Question.Text, slow.Answer.Text)
+	}
 	b := asked(t, qs, "borough_rides")
 	if b.Question.Readiness != ReadyNow || !strings.Contains(b.Answer.Text, "Manhattan 90.9%, Queens 9.1%") || !strings.Contains(b.Answer.Text, "slowest in Manhattan, at 10.0 mph") {
 		t.Fatalf("borough %+v", b.Answer)

@@ -416,7 +416,7 @@ func (g grammar) tripForHire(ctx context.Context, _ tripCubes) (found, bool, err
 		return found{}, false, nil
 	}
 	q := Question{ID: "for_hire_share", Text: "What share of pickups in the busiest zones went to for-hire vehicles instead of yellow cabs?", Template: "trip.forhire.share",
-		Slots: map[string]string{"dimension": words(g.p.Place), "metric": "for-hire share of pickups"}, Metric: "for-hire share of pickups",
+		Slots: map[string]string{"dimension": g.placeDimension(), "metric": "for-hire share of pickups"}, Metric: "for-hire share of pickups",
 		Formula: "for-hire pickups over for-hire and yellow pickups by zone, in the months both cover", Columns: []string{g.p.Place, g.p.Time},
 		Enrichment: []string{SourceForHire}, Method: MethodAggregate, Readiness: NeedsEnrichment}
 	n := newNumbers()
@@ -481,7 +481,7 @@ func (g grammar) forHireText(a *Answer, fh forHire, from, to string) {
 	parts := make([]string, 0, len(top))
 	for i, z := range top {
 		n.put(fmt.Sprintf("place_%d", i), mustFloat(z.place), 0)
-		parts = append(parts, fmt.Sprintf("%s %s%s %s", words(g.p.Place), z.place, g.zoneName(n, z.place), pctN(n, fmt.Sprintf("v_%d", i), z.fhv/max(z.yellow+z.fhv, 1))))
+		parts = append(parts, fmt.Sprintf("%s %s", g.placeOf(n, z.place), pctN(n, fmt.Sprintf("v_%d", i), z.fhv/max(z.yellow+z.fhv, 1))))
 	}
 	n.put("three", 3, 0)
 	a.Text = fmt.Sprintf("From %s to %s the for-hire records hold %s pickups and the yellow cabs %s. %s of for-hire pickups name no zone. In the 3 busiest yellow zones the for-hire share of pickups was: %s.",

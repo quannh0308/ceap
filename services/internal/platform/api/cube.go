@@ -143,12 +143,22 @@ func (s *Server) readStory(ctx context.Context, p cube.Plan, st cube.State) (cub
 	return out, out.CubeAt == st.At && out.Format == cube.StoryFormat, nil
 }
 
-// tellStory reads the story of a built cube, telling it again when the cube changed, and keeps it.
+// tellStory reads the story of a built cube, telling it again when the cube changed or the zone lookup loaded since, and keeps it.
 func (s *Server) tellStory(ctx context.Context, f home.Family, p cube.Plan, st cube.State) (cube.Story, error) {
-	if old, ok, err := s.readStory(ctx, p, st); err != nil || ok {
+	enriched, err := s.familyEnriched(ctx, f)
+	if err != nil {
+		return cube.Story{}, err
+	}
+	zones := cube.ZonesReady(enriched) && p.Place != ""
+	if old, ok, err := s.readStory(ctx, p, st); err != nil || (ok && old.Named == zones) {
 		return old, err
 	}
-	story, err := cube.Tell(ctx, s.deps.Readouts.Queries, p, st)
+	names, err := cube.ReadPlaceNames(ctx, s.deps.Readouts.Queries, p, enriched)
+	if err != nil {
+		slog.WarnContext(ctx, "read the zone names failed, the story names places by id", "dataset", p.Dataset, "error", err)
+	}
+	story, err := cube.Tell(ctx, s.deps.Readouts.Queries, p, st, names)
+	story.Named = zones
 	if err != nil {
 		return cube.Story{}, err
 	}

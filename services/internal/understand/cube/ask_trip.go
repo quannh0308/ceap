@@ -258,7 +258,7 @@ func (g grammar) tripByPlace(places Cells, m *tripMetric) (found, bool) {
 	parts := make([]string, 0, len(top))
 	for i, pl := range top {
 		n.put(fmt.Sprintf("place_%d", i), mustFloat(pl.id), 0)
-		parts = append(parts, fmt.Sprintf("%s %s%s at %s", words(g.p.Place), pl.id, g.zoneName(n, pl.id), m.show(n, fmt.Sprintf("v_%d", i), day(pl))))
+		parts = append(parts, fmt.Sprintf("%s at %s", g.placeOf(n, pl.id), m.show(n, fmt.Sprintf("v_%d", i), day(pl))))
 		share += pl.rides
 	}
 	for k, v := range map[string]float64{"hour_7": 7, "hour_18": 18, "minute_59": 59, "busy": float64(len(busy)), "min_rides": MinPlaceRides} {
@@ -268,31 +268,49 @@ func (g grammar) tripByPlace(places Cells, m *tripMetric) (found, bool) {
 	if m.id == "rides" {
 		scope = "on weekdays"
 	}
-	text := fmt.Sprintf("Of the %s %s values with at least %s weekday rides, %s %s: %s. They hold %s of weekday rides.",
-		fmtN(float64(len(busy)), 0), words(g.p.Place), fmtN(MinPlaceRides, 0), scope, verbPlaces(m), strings.Join(parts, ", "), pctN(n, "share", share/total))
+	text := fmt.Sprintf("Of the %s %s with at least %s weekday rides, %s %s: %s. They hold %s of weekday rides.",
+		fmtN(float64(len(busy)), 0), g.placesWord(), fmtN(MinPlaceRides, 0), scope, verbPlaces(m), strings.Join(parts, ", "), pctN(n, "share", share/total))
 	text += g.nightOf(n, top[0], m)
-	q := Question{ID: "place_" + m.id, Text: fmt.Sprintf("Which %s values %s?", words(g.p.Place), m.verb), Template: "trip.place.metric",
-		Slots: map[string]string{"dimension": words(g.p.Place), "metric": m.name, "day_type": "weekday"}, Metric: m.name, Formula: m.formula,
+	q := Question{ID: "place_" + m.id, Text: fmt.Sprintf("Which %s %s?", g.placesWord(), m.verb), Template: "trip.place.metric",
+		Slots: map[string]string{"dimension": g.placeDimension(), "metric": m.name, "day_type": "weekday"}, Metric: m.name, Formula: m.formula,
 		Columns: append([]string{g.p.Place}, m.columns...), Method: MethodAggregate, Readiness: ReadyNow}
 	ids := make([]string, 0, len(top))
 	for _, pl := range top {
 		ids = append(ids, pl.id)
 	}
 	a := Answer{Strength: StrengthObserved, SQL: []string{places.SQL}, Numbers: n, Text: text,
-		Where: fmt.Sprintf("%s %s, %s of weekday rides", words(g.p.Place), strings.Join(ids, ", "), pct(share/total))}
+		Where: fmt.Sprintf("%s %s, %s of weekday rides", g.placesWord(), strings.Join(ids, ", "), pct(share/total))}
 	return found{q: q, a: a, lever: m.lever, support: total, share: share / total, what: pct(share/total) + " of weekday rides in the places it names"}, true
 }
 
-// zoneName is a place's name and borough in brackets, once the zone lookup is loaded.
-func (g grammar) zoneName(n numbers, id string) string {
+// placeOf names a place: "zone 186 (Penn Station/Madison Sq West, Manhattan)" once the zone lookup is loaded, else
+// its column and id.
+func (g grammar) placeOf(n numbers, id string) string {
 	z, ok := g.names[id]
 	if !ok || z.name == "" {
-		return ""
+		return words(g.p.Place) + " " + id
 	}
-	text := fmt.Sprintf(" (%s, %s)", z.name, z.borough)
+	text := fmt.Sprintf("zone %s (%s, %s)", id, z.name, z.borough)
 	putWords(n, text)
 	return text
 }
+
+// placesWord is the plural of the place column, "zones" once the zone lookup names them.
+func (g grammar) placeShort(id string) string {
+	if len(g.names) > 0 {
+		return "zone " + id
+	}
+	return words(g.p.Place) + " " + id
+}
+
+func (g grammar) placeDimension() string {
+	if len(g.names) > 0 {
+		return "zone"
+	}
+	return words(g.p.Place)
+}
+
+func (g grammar) placesWord() string { return placesWord(g.p, len(g.names) > 0) }
 
 // nightOf compares the slowest busy place by day with the same place at night.
 func (g grammar) nightOf(n numbers, slow *place, m *tripMetric) string {
@@ -300,7 +318,7 @@ func (g grammar) nightOf(n numbers, slow *place, m *tripMetric) string {
 		return ""
 	}
 	n.put("hour_5", 5, 0)
-	return fmt.Sprintf(" %s %s moves at %s at night (0:00 to 5:59).%s", sentence(words(g.p.Place)), slow.id, m.show(n, "v_night", m.value(slow.night)), tripSpeedLabel)
+	return fmt.Sprintf(" %s moves at %s at night (0:00 to 5:59).%s", sentence(g.placeShort(slow.id)), m.show(n, "v_night", m.value(slow.night)), tripSpeedLabel)
 }
 
 func verbPlaces(m *tripMetric) string {
@@ -545,14 +563,14 @@ func (g grammar) tripGuidance(ctx context.Context, places Cells) (found, error) 
 	for _, pl := range all[:min(TopPlaces, len(all))] {
 		top += pl.rides
 	}
-	q := Question{ID: "guidance_test", Text: fmt.Sprintf("Does \"busy here now\" guidance raise rides in the %s values it treats?", words(g.p.Place)),
-		Template: "trip.guidance.test", Slots: map[string]string{"dimension": words(g.p.Place), "metric": "rides per hour"}, Metric: "rides per hour",
+	q := Question{ID: "guidance_test", Text: fmt.Sprintf("Does \"busy here now\" guidance raise rides in the %s it treats?", g.placesWord()),
+		Template: "trip.guidance.test", Slots: map[string]string{"dimension": g.placeDimension(), "metric": "rides per hour"}, Metric: "rides per hour",
 		Formula: "rides per hour in treated zones against matched held-out zones", Columns: []string{g.p.Place, g.p.Time}, Method: MethodTest, Readiness: NeedsTest,
 		Test: &Test{Unit: "matched pair of pickup zones", Size: "pairs among the " + strconv.Itoa(TopPlaces) + " busiest zones, one of each pair treated", Duration: "4 weeks", Who: "the operator"}}
 	n := newNumbers()
 	n.put("top", TopPlaces, 0)
 	a := Answer{Strength: StrengthObserved, Numbers: n, SQL: []string{places.SQL}, Limits: []string{testNeedsData},
-		Text: fmt.Sprintf("No guidance ran in this data, so it holds no answer. A test on the %s busiest %s values needs new versions of the data to report.", fmtN(TopPlaces, 0), words(g.p.Place))}
+		Text: fmt.Sprintf("No guidance ran in this data, so it holds no answer. A test on the %s busiest %s needs new versions of the data to report.", fmtN(TopPlaces, 0), g.placesWord())}
 	f := found{q: q, a: a, lever: ActMove, support: total, share: top / max(total, 1), what: fmt.Sprintf("%s of weekday rides in the %d busiest places", pct(top/max(total, 1)), TopPlaces),
 		needs: []need{{SourceNeighbours, NeedsTest}}}
 	f.q.Enrichment = []string{SourceNeighbours}
