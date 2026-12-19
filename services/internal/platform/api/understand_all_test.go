@@ -30,8 +30,8 @@ func newSweepFixture(t *testing.T) (*Server, homeFixture, *recordingCubes, *payl
 	cat.profiles["taxi_trips"] = []dataset.ColumnProfile{pdate("tpep_pickup_datetime", 1000, 0), pdate("tpep_dropoff_datetime", 1000, 0), pcol("pu_location_id", "bigint", 200, 1000, 0), fare, miles}
 	h.deps.DatasetVersions, h.deps.Profiles, h.deps.Datasets = cat, cat, cat
 	var sets []dataset.Dataset
-	for _, d := range cat.sets {
-		sets = append(sets, d)
+	for id := range cat.sets {
+		sets = append(sets, cat.sets[id])
 	}
 	cubes, inv := &recordingCubes{}, &payloadInvoker{}
 	h.deps.Catalog = &fakeCatalog{datasets: sets}

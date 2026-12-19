@@ -195,10 +195,7 @@ func TestTheProposalCardNamesTheTopActionAndOutsideDataIsASet(t *testing.T) {
 		Models:    []brain.Model{{Name: "label-nyc_yellow-tip_amount", TrainedAt: "2026-12-18T05:00:00Z"}},
 		Sources:   []cube.Enriched{{Source: cube.Source{ID: "taxi_zones", Title: "NYC zones", License: "public domain"}, Status: cube.EnrichLoaded}}}
 	pic := DrawUnderstanding(u, "A joined dataset")
-	lanes := map[string]DiagramLane{}
-	for _, l := range pic.Lanes {
-		lanes[l.Name] = l
-	}
+	lanes := lanesByName(pic)
 	if l, ok := lanes[LaneOutside]; !ok || !l.Unordered || l.Cards[0].ID != "s:taxi_zones" {
 		t.Fatalf("outside lane %+v", l)
 	}
@@ -219,8 +216,22 @@ func TestTheProposalCardNamesTheTopActionAndOutsideDataIsASet(t *testing.T) {
 	if model.Run == nil || model.Run.Next != "Mon 21 Dec 03:00 UTC" || !strings.HasPrefix(model.Run.Trigger, "Every Monday 03:00 UTC") {
 		t.Fatalf("model run %+v", model.Run)
 	}
+	checkRunWords(t, pic)
+}
+
+func lanesByName(pic Picture) map[string]DiagramLane {
+	out := map[string]DiagramLane{}
 	for _, l := range pic.Lanes {
-		for _, c := range l.Cards {
+		out[l.Name] = l
+	}
+	return out
+}
+
+func checkRunWords(t *testing.T, pic Picture) {
+	t.Helper()
+	for _, l := range pic.Lanes {
+		for i := range l.Cards {
+			c := &l.Cards[i]
 			if c.Run == nil || c.Run.Trigger == "" || c.Run.Next == "" {
 				t.Errorf("%s has no run words: %+v", c.ID, c.Run)
 			}

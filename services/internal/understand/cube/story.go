@@ -181,13 +181,6 @@ func tenureWords(tenure string) string {
 	return " and how long they stayed"
 }
 
-func orWords(s, none string) string {
-	if s == "" {
-		return none
-	}
-	return words(s)
-}
-
 func words(col string) string { return strings.TrimPrefix(strings.ReplaceAll(col, "_", " "), " ") }
 
 // count writes 13733576 as "13,733,576".
