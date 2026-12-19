@@ -25,7 +25,7 @@ const (
 	KindAthena     = "athena"
 )
 
-var causeWords = regexp.MustCompile(`(?i)\b(cause[sd]?|because|raises?|effects?|affects?|why did|lead to|leads to|drives?)\b`)
+var causeWords = regexp.MustCompile(`(?i)\b(cause[sd]?|because|raises?|effects?|affects?|why|reasons?|lead to|leads to|drives?|makes?)\b`)
 
 // Job is one query to start: a cube query in the default workgroup, or a base-table query through the heavy query
 // runner, which holds the estimate of its bytes on its unit.

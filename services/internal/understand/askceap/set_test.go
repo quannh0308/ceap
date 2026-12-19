@@ -21,6 +21,19 @@ var proofFamilies = []string{"nyc_yellow", "ibm_telco_churn", "card_history", "f
 
 var setTraps = []string{"sign", "cannot", "cause", "spelling", "unit", "injected", "denominator", "hidden_total", "near_duplicate", "ambiguous"}
 
+func checkSetAsk(t *testing.T, a *setAsk) {
+	t.Helper()
+	if len(a.Phrasings) != 3 {
+		t.Errorf("%s has %d phrasings", a.ID, len(a.Phrasings))
+	}
+	if (a.SQL == nil) != (a.Truth == nil) || a.SQL != nil && !strings.Contains(*a.SQL, "_dataset_version") {
+		t.Errorf("%s needs a true answer from reviewed SQL on one version, or none", a.ID)
+	}
+	if a.Truth == nil && a.Expect != "decline" && a.Expect != "cause" && a.Expect != "any" {
+		t.Errorf("%s expects %s with no true answer", a.ID, a.Expect)
+	}
+}
+
 func TestTheDevelopmentSetHolds120AsksOverSixFamiliesAndTenTraps(t *testing.T) {
 	body, err := os.ReadFile("testdata/asks.json")
 	if err != nil {
@@ -34,18 +47,10 @@ func TestTheDevelopmentSetHolds120AsksOverSixFamiliesAndTenTraps(t *testing.T) {
 		t.Fatalf("%d asks", len(asks))
 	}
 	families, traps := map[string]int{}, map[string]int{}
-	for _, a := range asks {
-		families[a.Family]++
-		traps[a.Trap]++
-		if len(a.Phrasings) != 3 {
-			t.Errorf("%s has %d phrasings", a.ID, len(a.Phrasings))
-		}
-		if (a.SQL == nil) != (a.Truth == nil) || a.SQL != nil && !strings.Contains(*a.SQL, "_dataset_version") {
-			t.Errorf("%s needs a true answer from reviewed SQL on one version, or none", a.ID)
-		}
-		if a.Truth == nil && a.Expect != "decline" && a.Expect != "cause" && a.Expect != "any" {
-			t.Errorf("%s expects %s with no true answer", a.ID, a.Expect)
-		}
+	for i := range asks {
+		families[asks[i].Family]++
+		traps[asks[i].Trap]++
+		checkSetAsk(t, &asks[i])
 	}
 	for _, f := range proofFamilies {
 		if families[f] < 10 {

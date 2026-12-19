@@ -86,6 +86,7 @@ Rules:
 - "How many X are fraud" counts the label: {"measure":"outcome"} with a filter on X. A rate is a share.
 - The share of one group among all rows: group by the column (no filter on it) and measure rows; code computes each
   group's share of the total. Never share a measure over itself.
+- Comparisons follow the words: "over", "more than", "above" -> ">"; "at least" -> ">="; "under", "less than" -> "<".
 - limit is never 0: use 1 for one total, else the number of groups to show (at most 100).
 - A table whose shape is "snapshot" (one row per customer) is small: use its base table, not its cube.
   On a base table a rate of a true/false column is {"measure":"avg","column":"<column>"}.

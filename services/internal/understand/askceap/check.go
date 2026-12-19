@@ -308,7 +308,7 @@ func (c *Checked) checkBaseMeasure(m Measure) error {
 	if err != nil {
 		return err
 	}
-	if kind != "count" && !col.Number() && !(col.Bool() && (kind == "sum" || kind == "avg")) {
+	if kind != "count" && !col.Number() && (!col.Bool() || kind != "sum" && kind != "avg") {
 		return refuse("%s of %s needs a number column", kind, col.Name)
 	}
 	if kind == "approx_percentile" {
