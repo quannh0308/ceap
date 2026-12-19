@@ -282,5 +282,6 @@ def test_a_version_with_no_entity_records_a_skip_and_writes_nothing(spark: Spark
 
 
 def test_a_transaction_plan_names_its_entity_by_the_noun_it_is_given() -> None:
-    assert read_profile_plan({"kind": "card", "key": "account_id", "noun": "account"}).noun == "account"
+    plan = read_profile_plan({"kind": "card", "key": "account_id", "noun": "account"})
+    assert plan.noun == "account"
     assert read_profile_plan({"kind": "card", "key": "card"}).noun == "card"
