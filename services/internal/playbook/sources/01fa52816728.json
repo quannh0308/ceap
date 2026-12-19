@@ -1,0 +1,9 @@
+{
+  "url": "https://sre.google/workbook/alerting-on-slos/",
+  "fetched": "2026-12-19",
+  "sha256": "755b733c6560da6298610b0aa4a8d334130fe74ee299f42537d98c9ea5eece57",
+  "length": 29818,
+  "excerpts": [
+    "idance on how to turn those SLOs into alerting rules so that you can respond to problems before you consume too much of your error budget. Our examples present a series of increasingly complex implementations for alerting metrics and logic; we discuss the utility and shortcomings of each. While our examples use a simple request-driven service and Prometheus syntax, you can apply this approach in any alerting framework. Alerting Considerations In order to generate alerts from service level indicators (SLIs) and an error budget, you need a way to combine these two elements into a specific rule. Your goal is to be notified for a significant event: an event that consumes a large fraction of the error budget. Consider the following attributes when evaluating an alerting strategy: Precision The proportion of events detected that were significant. Precision is 100% if every alert corresponds to a significant event. Note that alerting can become particularly sensitive to nonsignificant events during low-traffic periods (discussed in Low-Traffic Services and Error Budget Alerting). Recall The proportion of significant events detected. Recall is 100% if every significant event results in an alert. Detection time How long it takes to send notifications in various conditions. Long detection times can neg"
+  ]
+}

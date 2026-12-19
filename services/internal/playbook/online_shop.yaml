@@ -1,0 +1,28 @@
+domain: online_shop
+title: online shop orders
+describe: Orders of an online shop, each with a customer, a time and an amount.
+signals:
+  shape: transaction
+  fields: [Time, Amount]
+price_setters: []
+practices:
+  - id: review_request
+    title: Ask for a review after delivery
+    says: Review services email shoppers a few days after the order arrives.
+    lever: ask
+    action: ask
+    sources:
+      - url: https://support.google.com/googleshopping/answer/7163734?hl=en
+        read: "2026-12-19"
+        quote: "Google will email you a few days after your order has been delivered"
+    checks: []
+  - id: checkout_reminder
+    title: Remind shoppers who left the checkout
+    says: Shop platforms email a reminder a day after a shopper leaves items in the cart.
+    lever: ask
+    action: ask
+    sources:
+      - url: https://support.squarespace.com/hc/en-us/articles/207294117-Abandoned-checkout-recovery
+        read: "2026-12-19"
+        quote: "automatically send a reminder email to a customer 24 hours after they add products to their cart and leave before checking out"
+    checks: []

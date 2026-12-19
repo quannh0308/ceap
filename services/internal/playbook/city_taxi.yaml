@@ -1,0 +1,68 @@
+domain: city_taxi
+title: city taxi trips
+describe: Trips of licensed cabs in a city, with pickup time, place and a metered fare.
+signals:
+  shape: trip
+  fields: [Time, End, Place, Amount, Distance]
+price_setters:
+  - place: New York
+    who: regulator
+    name: NYC Taxi and Limousine Commission
+    source:
+      url: https://www.nyc.gov/site/tlc/passengers/taxi-fare.page
+      read: "2026-12-19"
+      quote: "Plus $2.50 rush hour surcharge from 4pm to 8pm on weekdays, excluding holidays."
+practices:
+  - id: peak_pricing
+    title: Charge more in the busiest hours
+    says: Ride-hailing apps charge more when more people ask for rides than there are cars, by area and in real time.
+    lever: set_price
+    action: price_test
+    sources:
+      - url: https://www.uber.com/us/en/drive/driver-app/how-surge-works/
+        read: "2026-12-19"
+        quote: "prices may increase to help ensure that those who need a ride can get one"
+    checks:
+      - id: price_by_hour
+        plan:
+          grain: hour_day
+          filters:
+            - {column: day_type, op: "=", value: weekday}
+          groups: [hour]
+          measures:
+            - {name: rides, measure: rows}
+            - {name: fare_per_mile, measure: "derived:fare_per_mile"}
+            - {name: fare_per_minute, measure: "derived:fare_per_minute"}
+            - {name: mph, measure: "derived:speed_mph"}
+          limit: 24
+        rule: peak_minute_price
+      - id: peak_charge
+        question: peak_fee_extra
+        rule: in_force_all_months
+      - id: past_price_change
+        question: change_fare_per_mile_*
+        rule: change_is_peak_only
+  - id: rider_alerts
+    title: Tell riders when rides are slow
+    says: Trip planning apps show riders the usual traffic by hour, so they can avoid the busiest times.
+    lever: move
+    action: guidance
+    sources:
+      - url: https://support.google.com/maps/answer/7565193?hl=en
+        read: "2026-12-19"
+        quote: "check typical traffic before you drive"
+    checks:
+      - id: slow_hours
+        question: hour_speed
+        rule: slow_hours_stand_out
+  - id: rate_your_ride
+    title: Ask riders to rate the trip
+    says: Ride services ask each rider to rate the trip after it ends.
+    lever: ask
+    action: ask
+    mode: place_hour
+    sources:
+      - url: https://www.uber.com/us/en/blog/ratings-protection/
+        read: "2026-12-19"
+        quote: "After each trip, riders and drivers have the opportunity to rate each other from 1 to 5 stars"
+    checks: []

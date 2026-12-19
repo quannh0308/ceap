@@ -1,0 +1,9 @@
+{
+  "url": "https://docs.stripe.com/payments/3d-secure",
+  "fetched": "2026-12-19",
+  "sha256": "ca4ae041d883c62abb97e295ad2978653c548c74f929abc5057333a55d84e5b5",
+  "length": 3103,
+  "excerpts": [
+    "eceiptsRefunds and cancellations Advanced integrations Elements with Payment Intents Custom payment flows Flexible acquiring Multiprocessor orchestration Beyond payments Incorporate your company Fundraising Agentic commerce Financial Connections Climate United States English (United States) Home/ Payments/ Compliance and security 3D Secure authentication Reduce fraud and meet regulatory requirements through 3D Secure (3DS) authentication. Ask about this page Copy for LLM View as Markdown Set up agent 3D Secure authentication (3DS) is a protocol that adds a security layer to card transactions. By verifying that the person making a purchase is the legitimate cardholder, 3DS helps reduce fraud risk for your business and your customers. When 3DS is activated, the issuing bank might request cardholders to authenticate-typically through a familiar security prompt such as a password, one-time code sent to their mobile device, or biometric verification. Customers might recognize this process through card network branding such as Visa Secure, Mastercard Identity Check, or American Express SafeKey. The Strong Customer Authentication (SCA) regulation, as part of PSD2 in the EEA and similar regulations in the UK, India, Japan, and Australia, might require using 3DS for card payments. 3DS is optional in other regions, and you can use"
+  ]
+}

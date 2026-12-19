@@ -1,0 +1,9 @@
+{
+  "url": "https://sre.google/sre-book/monitoring-distributed-systems/",
+  "fetched": "2026-12-19",
+  "sha256": "f334255a4a24caf5f47c42f66fe20fbffd8ec8fb88d3aa1d42fddd45716d9f3e",
+  "length": 30351,
+  "excerpts": [
+    "hile this chapter sets out some goals for monitoring systems, and some ways to achieve these goals, it's important that monitoring systems-especially the critical path from the onset of a production problem, through a page to a human, through basic triage and deep debugging-be kept simple and comprehensible by everyone on the team. Similarly, to keep noise low and signal high, the elements of your monitoring system that direct to a pager need to be very simple and robust. Rules that generate alerts for humans should be simple to understand and represent a clear failure. Symptoms Versus Causes Your monitoring system should address two questions: what's broken, and why? The \"what's broken\" indicates the symptom; the \"why\" indicates a (possibly intermediate) cause. Table 6-1 lists some hypothetical symptoms and corresponding causes. Table 6-1. Example symptoms and causes Symptom Cause I'm serving HTTP 500s or 404s Database servers are refusing connections My responses are slow CPUs are overloaded by a bogosort, or an Ethernet cable is crimped under a rack, visible as partial packet loss Users in Antarctica aren't receiving animated cat GIFs Your Content Distribution Network hates scientists and felines, and thus blacklisted some client IPs Private content is "
+  ]
+}
