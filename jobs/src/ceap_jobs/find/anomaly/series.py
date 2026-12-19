@@ -1,0 +1,182 @@
+from dataclasses import dataclass
+
+import numpy as np
+import pandas as pd
+from statsmodels.tsa.seasonal import STL
+
+PERIOD = 7
+SEASON_SMOOTH = 35
+TREND_SMOOTH = 57
+MIN_POINTS = 4 * PERIOD
+Z_FLAG = 4.0
+MAD_SCALE = 1.4826
+VOLUME_SHARE = 0.95
+SPIKES = 50
+SPIKE_LOW, SPIKE_HIGH = 1.5, 3.0
+RECALL_BAR = 0.8
+MONTH_BUDGET = 20
+SEED = 48
+TINY = 1e-9
+
+
+@dataclass(frozen=True)
+class Fit:
+    expected: "np.ndarray[tuple[int], np.dtype[np.float64]]"
+    z: "np.ndarray[tuple[int], np.dtype[np.float64]]"
+    mad: float
+
+
+@dataclass(frozen=True)
+class Scan:
+    flags: pd.DataFrame
+    eligible: int
+    sparse: int
+    mads: dict[tuple[str, int], float]
+
+
+def pick_entities(totals: "pd.Series[float]", share: float = VOLUME_SHARE) -> list[str]:
+    ordered = totals[totals > 0].sort_values(ascending=False, kind="stable")
+    if ordered.empty:
+        return []
+    covered = ordered.cumsum() / ordered.sum()
+    keep = int((covered < share).sum()) + 1
+    return [str(k) for k in ordered.index[:keep]]
+
+
+def fill_days(points: pd.DataFrame, days: "pd.Index[str]") -> "pd.Series[float]":
+    values = points.groupby("day")["value"].sum()
+    return values.reindex(days, fill_value=0.0).astype("float64")
+
+
+def score_resid(
+    values: "np.ndarray[tuple[int], np.dtype[np.float64]]",
+    resid: "np.ndarray[tuple[int], np.dtype[np.float64]]",
+) -> Fit | None:
+    middle = float(np.median(resid))
+    mad = float(np.median(np.abs(resid - middle)))
+    if mad <= TINY * (1.0 + float(np.mean(np.abs(values)))):
+        return None
+    return Fit(values - resid, (resid - middle) / (MAD_SCALE * mad), mad)
+
+
+def decompose(values: "np.ndarray[tuple[int], np.dtype[np.float64]]", robust: bool) -> Fit | None:
+    stl = STL(values, period=PERIOD, seasonal=SEASON_SMOOTH, trend=TREND_SMOOTH, robust=robust)
+    return score_resid(values, np.asarray(stl.fit().resid, dtype="float64"))
+
+
+def fit_series(values: "np.ndarray[tuple[int], np.dtype[np.float64]]") -> Fit | None:
+    if len(values) < MIN_POINTS:
+        return None
+    rough = decompose(values, robust=True)
+    if rough is None:
+        return None
+    cleaned = np.where(np.abs(rough.z) > Z_FLAG, rough.expected, values)
+    fit = decompose(cleaned, robust=False)
+    if fit is None:
+        return None
+    return score_resid(values, values - fit.expected)
+
+
+def threshold(mad: float) -> float:
+    return Z_FLAG * MAD_SCALE * mad
+
+
+RESULT_COLUMNS = ("entity", "hour", "day", "value", "expected", "score", "mad", "row")
+RESULT_SCHEMA = (
+    "entity string, hour int, day string, value double, expected double, "
+    "score double, mad double, row string"
+)
+
+
+def scan_group(group: pd.DataFrame, days: "pd.Index[str]") -> pd.DataFrame:
+    entity, hour = str(group["entity"].iloc[0]), int(group["hour"].iloc[0])
+    values = fill_days(group, days)
+    fit = fit_series(values.to_numpy())
+    if fit is None:
+        return pd.DataFrame(
+            [{"entity": entity, "hour": hour, "row": "sparse"}], columns=RESULT_COLUMNS
+        )
+    hit = np.abs(fit.z) > Z_FLAG
+    flags = pd.DataFrame(
+        {
+            "entity": entity,
+            "hour": hour,
+            "day": days[hit],
+            "value": values.to_numpy()[hit],
+            "expected": fit.expected[hit],
+            "score": fit.z[hit],
+            "row": "flag",
+        }
+    )
+    stat = pd.DataFrame([{"entity": entity, "hour": hour, "mad": fit.mad, "row": "fit"}])
+    return pd.concat([flags, stat], ignore_index=True).reindex(columns=list(RESULT_COLUMNS))
+
+
+def summarize(results: pd.DataFrame) -> Scan:
+    fits = results[results["row"] == "fit"]
+    mads = {(str(r["entity"]), int(r["hour"])): float(r["mad"]) for r in fits.to_dict("records")}
+    flags = results[results["row"] == "flag"].reset_index(drop=True)
+    sparse = int((results["row"] == "sparse").sum())
+    return Scan(flags[list(FLAG_COLUMNS)], len(mads), sparse, mads)
+
+
+FLAG_COLUMNS = ("entity", "hour", "day", "value", "expected", "score")
+
+
+def scan_series(points: pd.DataFrame) -> Scan:
+    days = pd.Index(sorted(points["day"].unique()))
+    entities = pick_entities(points.groupby("entity")["value"].sum())
+    chosen = points[points["entity"].isin(entities)]
+    parts = [scan_group(g, days) for _, g in chosen.groupby(["entity", "hour"], sort=True)]
+    results = pd.concat(parts, ignore_index=True) if parts else pd.DataFrame(columns=RESULT_COLUMNS)
+    return summarize(results)
+
+
+def inject_one(
+    values: "np.ndarray[tuple[int], np.dtype[np.float64]]", at: int, size: float
+) -> bool:
+    spiked = values.copy()
+    spiked[at] += size
+    fit = fit_series(spiked)
+    return fit is not None and abs(float(fit.z[at])) > Z_FLAG
+
+
+Spike = tuple[tuple[str, int], int, float]
+
+
+def plan_spikes(mads: dict[tuple[str, int], float], days: int, seed: int = SEED) -> list[Spike]:
+    rng = np.random.default_rng(seed)
+    keys = sorted(mads)
+    if not keys or days == 0:
+        return []
+    plan: list[Spike] = []
+    for _ in range(SPIKES):
+        key = keys[int(rng.integers(0, len(keys)))]
+        size = float(rng.uniform(SPIKE_LOW, SPIKE_HIGH)) * threshold(mads[key])
+        plan.append((key, int(rng.integers(0, days)), size))
+    return plan
+
+
+def spike_recall(points: pd.DataFrame, plan: list[Spike], days: "pd.Index[str]") -> float:
+    if not plan:
+        return 0.0
+    groups = {(str(e), int(h)): g for (e, h), g in points.groupby(["entity", "hour"])}
+    found = 0
+    for key, at, size in plan:
+        found += inject_one(fill_days(groups[key], days).to_numpy(), at, size)
+    return found / len(plan)
+
+
+def keep_budget(flags: pd.DataFrame, month: "pd.Series[str]") -> pd.DataFrame:
+    if flags.empty:
+        return flags
+    ranked = flags.assign(_month=month.to_numpy(), _size=flags["score"].abs())
+    ranked = ranked.sort_values(
+        ["_month", "_size", "entity", "hour"], ascending=[True, False, True, True]
+    )
+    return ranked.groupby("_month", sort=False).head(MONTH_BUDGET).drop(columns=["_month", "_size"])
+
+
+def series_name(entity: str, hour: int) -> str:
+    name = entity or "all"
+    return f"{name} at {hour}" if hour >= 0 else name

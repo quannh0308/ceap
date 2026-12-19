@@ -1,0 +1,105 @@
+import numpy as np
+import pandas as pd
+import pytest
+
+from ceap_jobs.find.anomaly import series
+from tests.find import fixtures
+
+
+def read_points(name: str, entity: str) -> pd.DataFrame:
+    cube = pd.read_parquet(fixtures.DIR / f"{name}.parquet")
+    points = pd.DataFrame(
+        {
+            "entity": cube[entity].astype(str) if entity else "",
+            "hour": cube["hour"] if entity else -1,
+            "day": cube["day"],
+            "value": cube["rows"].astype("float64"),
+        }
+    )
+    return points.groupby(["entity", "hour", "day"])["value"].sum().reset_index()
+
+
+def days_of(points: pd.DataFrame) -> "pd.Index[str]":
+    return pd.Index([str(d) for d in sorted(points["day"].unique())])
+
+
+def test_eligible_entities_hold_95_percent_of_the_measure() -> None:
+    totals = pd.Series({"a": 60.0, "b": 30.0, "c": 6.0, "d": 4.0, "e": 0.0})
+    assert series.pick_entities(totals) == ["a", "b", "c"]
+    assert series.pick_entities(pd.Series({"a": 0.0})) == []
+
+
+def test_a_flat_or_short_series_is_too_sparse_to_judge() -> None:
+    assert series.fit_series(np.full(60, 5.0)) is None
+    assert series.fit_series(np.arange(20, dtype="float64")) is None
+    days = pd.Index([f"d{i:03d}" for i in range(60)])
+    flat = pd.DataFrame({"entity": "z", "hour": 3, "day": days, "value": 0.0})
+    scan = series.summarize(series.scan_group(flat, days))
+    assert (scan.eligible, scan.sparse) == (0, 1)
+
+
+def test_the_injected_taxi_spike_is_the_strongest_flag() -> None:
+    points = read_points("cube_place_hour_day", "place")
+    scan = series.scan_series(points)
+    top = scan.flags.loc[scan.flags["score"].abs().idxmax()]
+    assert (top["entity"], top["hour"], top["day"]) == ("237", 18, "2015-10-14")
+    assert top["value"] > 4 * top["expected"]
+    assert scan.eligible == 6 * 24
+    assert len(scan.flags) < 0.01 * len(points)
+
+
+def test_a_spike_does_not_leave_ghost_dips_on_the_same_weekday() -> None:
+    points = read_points("cube_place_hour_day", "place")
+    scan = series.scan_series(points[(points["entity"] == "237") & (points["hour"] == 18)])
+    later = scan.flags[scan.flags["day"] > "2015-10-14"]
+    assert later.empty
+
+
+@pytest.mark.parametrize(
+    ("name", "entity"),
+    [("cube_place_hour_day", "place"), ("cube_hour_level", "kind"), ("cube_day", "")],
+)
+def test_the_injected_spike_judge_passes_on_every_fixture(name: str, entity: str) -> None:
+    points = read_points(name, entity)
+    scan = series.scan_series(points)
+    days = days_of(points)
+    plan = series.plan_spikes(scan.mads, len(days))
+    assert len(plan) == series.SPIKES
+    for key, _, size in plan:
+        bar = series.threshold(scan.mads[key])
+        assert series.SPIKE_LOW * bar <= size <= series.SPIKE_HIGH * bar
+    assert series.spike_recall(points, plan, days) >= series.RECALL_BAR
+
+
+def test_the_log_series_keep_only_the_levels_that_hold_the_volume() -> None:
+    scan = series.scan_series(read_points("cube_hour_level", "kind"))
+    assert {e for e, _ in scan.mads} == {"INFO"}
+
+
+def test_no_series_means_no_spikes_and_zero_recall() -> None:
+    assert series.plan_spikes({}, 100) == []
+    assert series.spike_recall(pd.DataFrame(), [], pd.Index([], dtype=str)) == 0.0
+
+
+def test_the_budget_keeps_the_20_largest_flags_of_each_month() -> None:
+    flags = pd.DataFrame(
+        {
+            "entity": [f"z{i}" for i in range(30)] + ["y"],
+            "hour": 1,
+            "day": ["2015-06-02"] * 30 + ["2015-07-01"],
+            "value": 1.0,
+            "expected": 1.0,
+            "score": [float(i) for i in range(30)] + [-4.5],
+        }
+    )
+    kept = series.keep_budget(flags, flags["day"].str[:7])
+    june = kept[kept["day"].str.startswith("2015-06")]
+    assert len(june) == series.MONTH_BUDGET
+    assert june["score"].min() == 10.0
+    assert list(kept[kept["day"] == "2015-07-01"]["entity"]) == ["y"]
+    assert series.keep_budget(flags.head(0), flags["day"].head(0)).empty
+
+
+def test_series_names_read_place_at_hour() -> None:
+    assert series.series_name("237", 18) == "237 at 18"
+    assert series.series_name("", -1) == "all"
