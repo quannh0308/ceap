@@ -13,7 +13,7 @@ export function toLanes(id: string, lanes: Lane[], engineer: boolean): DiagramLa
     cards: l.cards.map((c): DiagramCardData => ({
       id: c.id, title: c.title, badge: c.badge, dashed: c.dashed, link: resolveLink(id, c.link),
       icon: engineer && c.engineer ? c.engineer.icon : c.icon,
-      line: engineer && c.engineer ? [c.line, c.engineer.names.join(', ')].join(' · ') : c.line,
+      line: engineer && c.engineer ? [c.line, c.engineer.names.join(', ')].filter(Boolean).join(' · ') : c.line,
     })),
   }));
 }

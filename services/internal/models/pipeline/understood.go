@@ -221,5 +221,5 @@ func proposeLane(u *Understanding) DiagramLane {
 		title = "No action yet"
 	}
 	return DiagramLane{Name: LaneProposes, Cards: []DiagramCard{{ID: "p:count", Icon: IconChat, Title: title, Line: "In Actions", Link: "actions", Badge: BadgePerson,
-		EngineerIcon: "lambda", EngineerNames: []string{fmt.Sprintf("%d suggested actions", u.Proposals)}}}}
+		EngineerIcon: "lambda", EngineerNames: []string{"GET /datasets/{id}/actions"}}}}
 }
