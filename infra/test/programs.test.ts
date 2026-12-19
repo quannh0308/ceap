@@ -42,7 +42,7 @@ test('the API may invoke the stage model, the embedding model and the brief mode
 });
 
 test('the API may start only the run, train, brain learn, outcome score, checks, import and install state machines and send only to the stage bus', () => {
-  const start = statements.filter(hasPrefix('states:')).sort((a, b) => Number(JSON.stringify(a.Resource).includes('InstallStateMachine')) - Number(JSON.stringify(b.Resource).includes('InstallStateMachine')));
+  const start = statements.filter(hasPrefix('states:')).filter((st) => JSON.stringify(st.Action).includes('StartExecution')).sort((a, b) => Number(JSON.stringify(a.Resource).includes('InstallStateMachine')) - Number(JSON.stringify(b.Resource).includes('InstallStateMachine')));
   expect(start).toEqual([
     expect.objectContaining({ Action: 'states:StartExecution' }),
     expect.objectContaining({ Action: ['states:StartExecution', 'states:ListExecutions'], Resource: expect.stringContaining('stateMachine:ceap-test-train') }),
@@ -55,5 +55,7 @@ test('the API may start only the run, train, brain learn, outcome score, checks,
   expect(JSON.stringify(start[4].Resource)).toContain('InstallStateMachine');
   expect(JSON.stringify(start[0].Resource)).toContain('RunStateMachine');
   const send = statements.filter(hasPrefix('events:'));
-  expect(send).toEqual([expect.objectContaining({ Action: 'events:PutEvents' })]);
+  expect(send).toEqual([expect.objectContaining({ Action: 'events:PutEvents' }), expect.objectContaining({ Action: 'events:DescribeRule' })]);
+  const reads = statements.filter(hasPrefix('states:')).filter((st) => !JSON.stringify(st.Action).includes('StartExecution'));
+  expect(reads.flatMap((st) => st.Action)).toEqual(['states:DescribeStateMachine', 'states:ListExecutions', 'states:DescribeExecution', 'states:GetExecutionHistory']);
 });
