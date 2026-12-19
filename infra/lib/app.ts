@@ -86,6 +86,7 @@ export function buildWebAccess(web: WebStack, foundation: FoundationStack): WebA
 export function buildEdgeStacks(app: App, prefix: string): { web: WebStack; foundation: FoundationStack } {
   const config = loadStageConfig(app);
   const env = { account: config.account, region: config.region };
+  Tags.of(app).add(STAGE_TAG, config.stage);
   const distDir = app.node.tryGetContext('webDist') ?? DEFAULT_WEB_DIST;
   const web = new WebStack(app, `${prefix}-web`, { env, config, distDir });
   const foundation = new FoundationStack(app, `${prefix}-foundation`, { env, config, webUrl: web.url });
@@ -97,7 +98,6 @@ export function buildApp(app: App): App {
   const config = loadStageConfig(app);
   const env = { account: config.account, region: config.region };
   const prefix = `ceap-${config.stage}`;
-  Tags.of(app).add(STAGE_TAG, config.stage);
   const { web, foundation } = buildEdgeStacks(app, prefix);
   const data = new DataStack(app, `${prefix}-data`, {
     env,
