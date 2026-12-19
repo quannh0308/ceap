@@ -133,7 +133,7 @@ func TestLoadedZonesNameThePlacesAndAnswerByBorough(t *testing.T) {
 	before := askEnriched(t, nil, nil)
 	qs := askEnriched(t, loaded(SourceZones), nil)
 	slow := asked(t, qs, "place_speed")
-	if !strings.Contains(slow.Answer.Text, "zone 100 (Penn Station/Madison Sq West, Manhattan) at 8.0 mph") || slow.Answer.Text == asked(t, before, "place_speed").Answer.Text {
+	if !strings.Contains(slow.Answer.Text, "Penn Station/Madison Sq West (Manhattan) at 8.0 mph") || strings.Contains(slow.Answer.Text, "zone 100") || slow.Answer.Text == asked(t, before, "place_speed").Answer.Text {
 		t.Fatalf("named zones: %s", slow.Answer.Text)
 	}
 	if !strings.HasPrefix(slow.Question.Text, "Which zones ") || !strings.Contains(slow.Answer.Text, "Of the 20 zones with at least") {

@@ -2,8 +2,6 @@ package cube
 
 import (
 	"context"
-	"fmt"
-	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
 )
@@ -11,10 +9,11 @@ import (
 // PlaceNames are the zone names by place id, read from the loaded zone lookup.
 type PlaceNames map[string]string
 
-// placeLabel names one place: "zone 186 (Penn Station/Madison Sq West)" once the lookup is loaded, else its column and id.
+// placeLabel names one place: "Penn Station/Madison Sq West (Manhattan)" once the lookup is loaded, else its column and
+// id. The id stays in the statement's SQL and cube rows.
 func placeLabel(p Plan, names PlaceNames, id string) string {
 	if n := names[id]; n != "" {
-		return fmt.Sprintf("zone %s (%s)", id, n)
+		return n
 	}
 	return words(p.Place) + " " + id
 }
@@ -41,22 +40,14 @@ func ZonesReady(enriched map[string]Enriched) bool {
 	return ok && e.Ready()
 }
 
-// ReadPlaceNames reads the zone names of the loaded zone lookup; no lookup gives no names.
+// ReadPlaceNames reads the zone labels of the loaded zone lookup; no lookup gives no names.
 func ReadPlaceNames(ctx context.Context, q readout.QueryRunner, p Plan, enriched map[string]Enriched) (PlaceNames, error) {
-	e, ok := enriched[SourceZones]
-	if !ok || !e.Ready() || p.Place == "" {
+	if p.Place == "" {
 		return nil, nil
 	}
-	sqlText := fmt.Sprintf(`SELECT %s AS place, max(zone) AS zone FROM %s WHERE _dataset_version = %d GROUP BY 1`, placeKey(joinColumn(e, "place")), enrichTable(e), e.Version)
-	rows, err := q.RunQuery(ctx, sqlText, nil)
-	if err != nil {
-		return nil, fmt.Errorf("read the zone names: %w", err)
+	zones, _, err := ReadZoneNames(ctx, q, enriched)
+	if err != nil || zones == nil {
+		return nil, err
 	}
-	out := PlaceNames{}
-	for _, r := range rows {
-		if len(r) >= 2 && r[1] != "" {
-			out[strings.TrimSuffix(r[0], ".0")] = r[1]
-		}
-	}
-	return out, nil
+	return zones.Labels(), nil
 }
