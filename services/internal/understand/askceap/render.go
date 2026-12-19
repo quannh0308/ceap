@@ -240,6 +240,8 @@ func baseMeasure(m Measure) string {
 		return fmt.Sprintf("approx_percentile(CAST(%s AS double), %s)", col, args[0])
 	case "avg":
 		return "avg(CAST(" + col + " AS double))"
+	case "sum":
+		return "sum(CAST(" + col + " AS double))"
 	}
 	return kind + "(" + col + ")"
 }
@@ -261,6 +263,9 @@ func (c *Checked) filterSQL(f Filter) string {
 }
 
 func sqlValue(v any) string {
+	if b, ok := v.(bool); ok {
+		return strings.ToUpper(strconv.FormatBool(b))
+	}
 	if f, ok := v.(float64); ok {
 		return strconv.FormatFloat(f, 'f', -1, 64)
 	}

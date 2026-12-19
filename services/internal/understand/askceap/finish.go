@@ -24,6 +24,11 @@ func (a *Asker) finish(ctx context.Context, c *Call, p *Pending, checked *Checke
 		AddQuantiles(checked, r.Groups, d.rows)
 	}
 	before := c.modelUSD
+	if len(r.Groups) == 0 {
+		ans := cannot(p.AskID, "No group holds at least 20 rows for this question, so CEAP shows no number.")
+		ans.ReadAs, ans.SQL, ans.Plan = ReadAs(checked), Render(checked).SQL, &checked.Plan
+		return ans, true, a.Budget.Settle(ctx, p.Reservation, float64(scanned)/1e12*USDPerTB)
+	}
 	ans := a.buildAnswer(ctx, c, p, checked, &r)
 	ans.Scanned = scanned
 	ans.CostUSD = float64(scanned)/1e12*USDPerTB + p.ModelUSD + c.modelUSD - before

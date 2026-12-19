@@ -53,7 +53,7 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 	case "mean", "avg":
 		return "the mean " + c.columnWords(first(args, m.Column))
 	case "share":
-		return fmt.Sprintf("the share %s over %s", countWords(args[0]), countWords(args[1]))
+		return fmt.Sprintf("the share of %s among %s", countWords(args[0]), countWords(args[1]))
 	case "quantile":
 		return fmt.Sprintf("the %s quantile of %s", args[1], c.columnWords(args[0]))
 	case "approx_percentile":
@@ -75,14 +75,18 @@ func first(args []string, or string) string {
 func countWords(m string) string {
 	switch m {
 	case "rows":
-		return "of rows"
+		return "all rows"
 	case "clean_rows":
-		return "of clean rows"
+		return "clean rows"
+	case "outcome":
+		return "rows with the outcome"
+	case "card", "cash":
+		return m + " payments"
 	}
 	if k, args := measureKind(m); k == "sum" {
-		return "of total " + words(args[0])
+		return "the total " + words(args[0])
 	}
-	return "of rows with " + m
+	return m
 }
 
 func (c *Checked) columnWords(name string) string {

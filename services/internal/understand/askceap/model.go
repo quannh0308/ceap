@@ -80,6 +80,11 @@ Plan fields:
 Rules:
 - Pick the grain first: it must keep every key the plan groups or filters on, and its "joins" must name the join.
   Year filters take text values such as "2015". A whole-data count uses the coarsest grain that keeps the keys.
+- Measures by example: "how many rides" -> {"name":"rides","measure":"rows"}; "mean fare" -> {"name":"mean_fare","measure":"mean:fare_amount"};
+  "share paid by card" -> {"name":"card_share","measure":"share:card/rows"}; "fraud rate" -> {"name":"fraud_rate","measure":"share:outcome/rows"}.
+  outcome counts the rows of the label (fraud, churn), card and cash count card and cash payments.
+- A table whose shape is "snapshot" (one row per customer) is small: use its base table, not its cube.
+  On a base table a rate of a true/false column is {"measure":"avg","column":"<column>"}.
 - Prefer the cube table: it is cheap. Use a base table only for min, max, a column the cube lacks, or a table with no cube.
 - Count questions ("how many rides") use rows on a cube. Clean rows exclude rows broken by the clean rules.
 - To compare two years or two values, group by that column and filter to those values; code computes the change.

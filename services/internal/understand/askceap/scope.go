@@ -17,6 +17,9 @@ type Column struct {
 	Time     bool     `json:"time,omitempty"`
 }
 
+// Bool says whether the column holds true and false.
+func (c Column) Bool() bool { return strings.EqualFold(c.Type, "boolean") }
+
 // Number says whether the column holds numbers.
 func (c Column) Number() bool {
 	t := strings.ToLower(c.Type)

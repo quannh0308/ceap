@@ -81,6 +81,9 @@ func typeValue(col Column, op string, v any) (any, error) {
 }
 
 func typeOne(col Column, v any) (any, error) {
+	if col.Bool() {
+		return typeBool(col, v)
+	}
 	if col.Number() || col.Name == "hour" {
 		return typeNumber(col, v)
 	}
@@ -92,6 +95,16 @@ func typeOne(col Column, v any) (any, error) {
 		return nil, refuse("a text value is at most %d characters", MaxTextValue)
 	}
 	return matchText(col, s)
+}
+
+func typeBool(col Column, v any) (any, error) {
+	switch strings.ToLower(strings.TrimSpace(fmt.Sprint(v))) {
+	case "true", "yes", "1":
+		return true, nil
+	case "false", "no", "0":
+		return false, nil
+	}
+	return nil, refuse("%s holds true or false, not %v", col.Name, v)
 }
 
 func typeNumber(col Column, v any) (any, error) {

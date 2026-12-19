@@ -4388,3 +4388,14 @@ a.cd-link:hover .cd-title {
   gap: var(--space-3);
   align-items: center;
 }
+
+.ask-box { margin-top: var(--space-3, 12px); display: grid; gap: var(--space-2, 8px); }
+.ask-form { display: flex; flex-wrap: wrap; gap: var(--space-2, 8px); align-items: center; }
+.ask-form label { flex: 1 0 100%; font-weight: 600; }
+.ask-form input { flex: 1 1 220px; min-width: 0; padding: 8px 10px; border: 1px solid var(--outline, #8a8a8a); border-radius: 8px; font: inherit; }
+.ask-answer { display: grid; gap: 6px; }
+.ask-readas { margin: 0; }
+.ask-text { margin: 0; font-size: 1.05em; }
+.ask-meta { margin: 0; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.ask-sql { white-space: pre-wrap; word-break: break-word; font-size: 0.85em; max-width: 100%; overflow-x: auto; }
+.ask-readings { display: grid; gap: 6px; }

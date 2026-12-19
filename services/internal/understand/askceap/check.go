@@ -39,6 +39,7 @@ func Check(s *Scope, p Plan) (Checked, error) {
 		return Checked{}, refuse("CEAP may not read table %q for this family", p.Table)
 	}
 	c := Checked{Plan: p, Table: t}
+	c.foldColumns()
 	if err := c.checkShape(s); err != nil {
 		return Checked{}, err
 	}
@@ -56,6 +57,25 @@ func Check(s *Scope, p Plan) (Checked, error) {
 	}
 	c.canonicalize()
 	return c, nil
+}
+
+// foldColumns moves a cube measure's column into its measure, as in mean with column fare to mean:fare, because the
+// model often writes it that way and both mean the same.
+func (c *Checked) foldColumns() {
+	if !c.Table.Cube {
+		return
+	}
+	c.Plan.Measures = slices.Clone(c.Plan.Measures)
+	for i := range c.Plan.Measures {
+		m := &c.Plan.Measures[i]
+		if m.Column == "" {
+			continue
+		}
+		if (m.Measure == "sum" || m.Measure == "mean") && slices.Contains(c.Table.Measures, m.Column) {
+			m.Measure += ":" + m.Column
+		}
+		m.Column = ""
+	}
 }
 
 func (c *Checked) checkShape(s *Scope) error {
@@ -183,7 +203,7 @@ func (c *Checked) checkBaseMeasure(m Measure) error {
 	if err != nil {
 		return err
 	}
-	if kind != "count" && !col.Number() {
+	if kind != "count" && !col.Number() && !(col.Bool() && (kind == "sum" || kind == "avg")) {
 		return refuse("%s of %s needs a number column", kind, col.Name)
 	}
 	if kind == "approx_percentile" {
