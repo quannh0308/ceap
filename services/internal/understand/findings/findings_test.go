@@ -26,7 +26,9 @@ func fixtureRuns(passed bool) []json.RawMessage {
 
 type runList []json.RawMessage
 
-func (l runList) ListModelRuns(context.Context, string, int) ([]json.RawMessage, error) { return l, nil }
+func (l runList) ListModelRuns(context.Context, string, int) ([]json.RawMessage, error) {
+	return l, nil
+}
 
 // fixtureTables answers each finder query with rows from the I0 fixture outputs (jobs/tests/find/fixtures/find_*.parquet).
 type fixtureTables struct{ sql []string }

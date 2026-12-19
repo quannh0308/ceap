@@ -17,7 +17,9 @@ type runBlobs struct {
 	runs []json.RawMessage
 }
 
-func (r runBlobs) ListModelRuns(context.Context, string, int) ([]json.RawMessage, error) { return r.runs, nil }
+func (r runBlobs) ListModelRuns(context.Context, string, int) ([]json.RawMessage, error) {
+	return r.runs, nil
+}
 
 type finderTables struct{}
 
