@@ -64,6 +64,23 @@ func TestGetFlowsDrawsTheFamilysFlowsAndCachesFor10Seconds(t *testing.T) {
 	}
 }
 
+func TestFactsAreReadOnceAMinuteWhileFlowsAreReadEvery10Seconds(t *testing.T) {
+	c := &flowsCache{items: map[string]cachedFlows{}, facts: map[string]cachedFacts{}}
+	reads := 0
+	read := func() (pipeline.Input, error) { reads++; return pipeline.Input{}, nil }
+	for _, at := range []time.Duration{0, 30 * time.Second, 59 * time.Second, 61 * time.Second} {
+		if _, err := c.readFacts("shop|me", fixedNow.Add(at), read); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if reads != 2 {
+		t.Fatalf("reads %d", reads)
+	}
+	if _, ok := c.read("k", fixedNow); ok {
+		t.Fatal("an empty cache hit")
+	}
+}
+
 func TestOnlyAnAdministratorGetsTheEngineerView(t *testing.T) {
 	r := newReachRig(org.ModeOn, "customer_id")
 	if ok, err := canAdminister(r.as("tuan"), "olist_orders"); err != nil || ok {

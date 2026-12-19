@@ -21,6 +21,7 @@ import (
 
 const (
 	flowsCacheFor  = 10 * time.Second
+	factsCacheFor  = 60 * time.Second
 	flowRunsRead   = 30
 	flowVersionsRd = 10
 )
@@ -28,6 +29,34 @@ const (
 type flowsCache struct {
 	mu    sync.Mutex
 	items map[string]cachedFlows
+	facts map[string]cachedFacts
+}
+
+type cachedFacts struct {
+	at time.Time
+	in pipeline.Input
+}
+
+// readFacts keeps a family's facts and model health for 60 seconds: they change with a load or a learn, while the
+// run records, versions and AWS state behind the flows are read every 10 seconds.
+func (c *flowsCache) readFacts(key string, now time.Time, read func() (pipeline.Input, error)) (pipeline.Input, error) {
+	if c == nil {
+		return read()
+	}
+	c.mu.Lock()
+	hit, ok := c.facts[key]
+	c.mu.Unlock()
+	if ok && now.Sub(hit.at) < factsCacheFor {
+		return hit.in, nil
+	}
+	in, err := read()
+	if err != nil {
+		return in, err
+	}
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.facts[key] = cachedFacts{at: now, in: in}
+	return in, nil
 }
 
 type cachedFlows struct {
@@ -103,7 +132,10 @@ func (s *Server) readFlowInput(ctx context.Context, id string, engineer bool) (p
 	errs := make([]error, 3)
 	var wg sync.WaitGroup
 	wg.Add(3)
-	go func() { defer wg.Done(); pin, errs[0] = s.readPipelineInput(ctx, id) }()
+	go func() {
+		defer wg.Done()
+		pin, errs[0] = s.flows.readFacts(main+"|"+s.deps.Actor(ctx), s.deps.Now(), func() (pipeline.Input, error) { return s.readPipelineInput(ctx, id) })
+	}()
 	go func() { defer wg.Done(); versions, errs[1] = s.readFlowVersions(ctx, main) }()
 	go func() { defer wg.Done(); programs, errs[2] = s.readFlowPrograms(ctx, main) }()
 	wg.Wait()
