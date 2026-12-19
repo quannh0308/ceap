@@ -12,10 +12,6 @@ func notBuilt(what string) gen.NotImplementedJSONResponse {
 	return gen.NotImplementedJSONResponse{Code: notBuiltCode, Message: what + " is not built yet", Details: []any{}}
 }
 
-func (s *Server) GetModelFindings(context.Context, gen.GetModelFindingsRequestObject) (gen.GetModelFindingsResponseObject, error) {
-	return gen.GetModelFindings501JSONResponse{NotImplementedJSONResponse: notBuilt("what the models found")}, nil
-}
-
 func (s *Server) GetHypotheses(context.Context, gen.GetHypothesesRequestObject) (gen.GetHypothesesResponseObject, error) {
 	return gen.GetHypotheses501JSONResponse{NotImplementedJSONResponse: notBuilt("the tested ideas")}, nil
 }

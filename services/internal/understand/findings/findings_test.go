@@ -1,0 +1,166 @@
+package findings
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/prove/readout"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+)
+
+// fixtureRuns are run records shaped like jobs/src/ceap_jobs/find/common.py run_item, for the I0 fixture version 3.
+func fixtureRuns(passed bool) []json.RawMessage {
+	var out []json.RawMessage
+	for _, f := range []string{Forecast, Segments, Anomalies, Changes, Ideas} {
+		body, _ := json.Marshal(Run{Dataset: "fx", Version: 3, Finder: f, RunID: "run-fixture", Rows: 2, At: "2026-12-19T10:00:00Z", State: stateSucceeded,
+			Judge: &Judge{Name: "j", Value: 0.9, Bar: 0.8, Passed: passed || f != Forecast}})
+		out = append(out, body)
+	}
+	old, _ := json.Marshal(Run{Dataset: "fx", Version: 3, Finder: Forecast, RunID: "run-old", At: "2026-12-18T10:00:00Z", State: stateSucceeded, Judge: &Judge{Passed: true}})
+	skip, _ := json.Marshal(Run{Dataset: "fx", Version: 3, Finder: "ignored", RunID: "x", State: stateSkipped, Skip: "nope"})
+	return append(out, old, skip)
+}
+
+type runList []json.RawMessage
+
+func (l runList) ListModelRuns(context.Context, string, int) ([]json.RawMessage, error) { return l, nil }
+
+// fixtureTables answers each finder query with rows from the I0 fixture outputs (jobs/tests/find/fixtures/find_*.parquet).
+type fixtureTables struct{ sql []string }
+
+func (f *fixtureTables) RunQuery(_ context.Context, sql string, _ []string) ([]readout.Row, error) {
+	f.sql = append(f.sql, sql)
+	switch {
+	case strings.Contains(sql, "__find_forecast"):
+		return []readout.Row{{"rides", "237", "2015-11-24 18:00:00.000 UTC", "151.0", "1"}}, nil
+	case strings.Contains(sql, "__find_segments"):
+		return []readout.Row{{"zone", "Daytime office", "40"}, {"zone", "Night life", "35"}, {"zone", "Airport", "4"}}, nil
+	case strings.Contains(sql, "__find_anomalies"):
+		return []readout.Row{{"entity_summary", "", "", "card", "", "", "3", "120", "0.667", "1"}, {"time", "237 at 18", "2015-10-14 18:00:00.000 UTC", "", "900.0", "150.0", "", "", "", "1"}}, nil
+	case strings.Contains(sql, "__find_changes"):
+		return []readout.Row{{"change", "rides", "month", "2015-09-01", "100.0", "80.0", "", "", ""}, {"count_part", "", "", "", "", "", "place", "237", "-4.0"}}, nil
+	case strings.Contains(sql, "__hypotheses"):
+		return []readout.Row{{"After July 2015 weekday evening rides fell 12%."}}, nil
+	}
+	return nil, nil
+}
+
+var fixtureZones = cube.ZoneNames{"237": {Name: "Upper East Side South", Borough: "Manhattan"}}
+
+func buildFixture(t *testing.T, passed bool) (Findings, *fixtureTables) {
+	t.Helper()
+	ctx := context.Background()
+	runs, err := ReadRuns(ctx, runList(fixtureRuns(passed)), "fx", 3)
+	if err != nil {
+		t.Fatal(err)
+	}
+	q := &fixtureTables{}
+	out, err := ReadOutputs(ctx, q, "fx", 3, runs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	out.Label = "fraud"
+	return Build(runs, out, fixtureZones), q
+}
+
+func TestTheCardHoldsAtMostFourNamedSentencesFromPassedFinders(t *testing.T) {
+	f, q := buildFixture(t, true)
+	if len(f.Items) != MaxItems {
+		t.Fatalf("%d items: %+v", len(f.Items), f.Items)
+	}
+	want := []string{
+		"After July 2015 weekday evening rides fell 12%.",
+		"The forecast's busiest hour ahead: Upper East Side South (Manhattan) on Tue 24 Nov at 18:00, with 151 rides expected.",
+		"Three kinds of zones: Daytime office, Night life and Airport.",
+		"3 of 120 cards look unusual; 2 of them hold fraud rows.",
+	}
+	for i, w := range want {
+		if f.Items[i].Text != w {
+			t.Errorf("item %d: %q, want %q", i, f.Items[i].Text, w)
+		}
+		if strings.Contains(f.Items[i].Text, "237") || f.Items[i].Link == "" || f.Items[i].Chip == "" {
+			t.Errorf("item %d shows an id or lacks a chip or link: %+v", i, f.Items[i])
+		}
+	}
+	if !f.Items[1].Place || f.Items[2].Chip != "Groups, stable 0.9" {
+		t.Errorf("forecast place %v, groups chip %q", f.Items[1].Place, f.Items[2].Chip)
+	}
+	for _, sql := range q.sql {
+		if !strings.Contains(sql, "run_id = 'run-fixture'") || !strings.Contains(sql, "_dataset_version = 3") {
+			t.Errorf("query reads another run or version: %s", sql)
+		}
+	}
+	if len(f.Runs) != 5 || f.Runs[0].RunID != "run-fixture" {
+		t.Errorf("newest runs %+v", f.Runs)
+	}
+}
+
+func TestAFinderWhoseJudgeFailedShowsNoItem(t *testing.T) {
+	f, q := buildFixture(t, false)
+	for _, it := range f.Items {
+		if it.Finder == Forecast {
+			t.Fatalf("a failed forecast shows: %+v", it)
+		}
+	}
+	for _, sql := range q.sql {
+		if strings.Contains(sql, "__find_forecast") {
+			t.Errorf("a failed run's table was read: %s", sql)
+		}
+	}
+	if f.Items[len(f.Items)-1].Finder != Changes || !strings.Contains(f.Items[len(f.Items)-1].Text, "Rides fell 20.0% from Sep 2015; Upper East Side South (Manhattan) holds 20.0% of the change.") {
+		t.Errorf("changes item %+v", f.Items[len(f.Items)-1])
+	}
+}
+
+func TestASkippedFinderGivesItsReasonAndNoItem(t *testing.T) {
+	runs := []Run{{Dataset: "telco", Version: 1, Finder: Forecast, State: stateSkipped, Skip: "No forecast: this data has no time column.", At: "2026-12-19T10:00:00Z"}}
+	f := Build(runs, Outputs{}, nil)
+	if len(f.Items) != 0 || len(f.Skipped) != 1 || f.Skipped[0].Reason != "No forecast: this data has no time column." {
+		t.Fatalf("%+v", f)
+	}
+}
+
+func TestAnUnusualHourNamesItsZoneWhenNoEntityWasFlagged(t *testing.T) {
+	u := &Unusual{HasTime: true, TimeFlags: 1, Series: "237 at 18", At: time.Date(2015, 10, 14, 18, 0, 0, 0, time.UTC), Value: 900, Expected: 150}
+	item, ok := anomaliesItem(Outputs{Unusual: u}, fixtureZones)
+	if !ok || item.Text != "1 unusual hour; the largest: Upper East Side South (Manhattan) on 14 Oct 2015 at 18:00, 900 against 150 expected." || !item.Place {
+		t.Fatalf("%+v", item)
+	}
+}
+
+func TestTheStoredCardIsReadOnlyForItsVersion(t *testing.T) {
+	b := memBlobs{}
+	ctx := context.Background()
+	if err := Store(ctx, b, Findings{Dataset: "fx", Version: 3, Items: []Item{{Text: "x"}}}, time.Unix(0, 0)); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, _ := Read(ctx, b, "fx", 3); !ok {
+		t.Error("version 3 not read")
+	}
+	if _, ok, _ := Read(ctx, b, "fx", 4); ok {
+		t.Error("version 3's card read for version 4")
+	}
+}
+
+func TestABadRunIDIsNeverQueried(t *testing.T) {
+	body, _ := json.Marshal(Run{Dataset: "fx", Version: 3, Finder: Forecast, RunID: "x'; DROP", State: stateSucceeded, Judge: &Judge{Passed: true}})
+	runs, _ := ReadRuns(context.Background(), runList{body}, "fx", 3)
+	if len(runs) != 0 {
+		t.Fatalf("%+v", runs)
+	}
+}
+
+type memBlobs map[string][]byte
+
+func (m memBlobs) PutBlob(_ context.Context, pk, sk string, body []byte, _ time.Time) error {
+	m[pk+"/"+sk] = body
+	return nil
+}
+
+func (m memBlobs) GetBlob(_ context.Context, pk, sk string) ([]byte, bool, error) {
+	b, ok := m[pk+"/"+sk]
+	return b, ok, nil
+}
