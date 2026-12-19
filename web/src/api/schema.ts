@@ -5884,6 +5884,8 @@ export interface components {
         };
         DiagramLane: {
             name: string;
+            /** @description The lane is a set with no run order */
+            unordered?: boolean;
             cards: components["schemas"]["DiagramCard"][];
         };
         DiagramCard: {
@@ -5897,6 +5899,21 @@ export interface components {
             dashed: boolean;
             link?: string;
             engineer?: components["schemas"]["DiagramEngineer"];
+            run?: components["schemas"]["DiagramRun"];
+        };
+        /** @description How the card's step runs, in plain words */
+        DiagramRun: {
+            /** @description The step runs on its own; false when a person starts it */
+            auto: boolean;
+            /** @example When you load a new version */
+            trigger: string;
+            /**
+             * Format: date-time
+             * @description When the step last ran
+             */
+            last?: string;
+            /** @example After your next load */
+            next: string;
         };
         DiagramEngineer: {
             /** @description a service icon name */

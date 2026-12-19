@@ -3,6 +3,7 @@ package pipeline
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
@@ -15,6 +16,10 @@ const (
 	LaneRead     = "What CEAP read"
 	LanePredict  = "What CEAP can predict"
 	LaneProposes = "What CEAP proposes"
+	LaneOutside  = "Outside data CEAP joined"
+
+	// BrainCron is when the weekly relearn runs, as the brain schedule writes it.
+	BrainCron = "cron(0 3 ? * MON *)"
 
 	IconUsers    = "users"
 	IconDocument = "document"
@@ -44,6 +49,21 @@ type Understanding struct {
 	Models    []brain.Model
 	Accepted  map[string]bool
 	Proposals int
+	// TopAction is the title of the top-ranked business action, when the questions made one.
+	TopAction string
+	// Loaded is when each member's version loaded; CubeAt and AskedAt are when the cube was built and the questions asked.
+	Loaded  map[string]time.Time
+	CubeAt  string
+	AskedAt string
+	Now     time.Time
+}
+
+// DiagramRun says how a card's step runs: on its own or by a person, what starts it, when it last ran and what runs
+// it next, in plain words.
+type DiagramRun struct {
+	Auto          bool
+	Trigger, Next string
+	Last          string
 }
 
 // DiagramCard is one card of a picture: an icon, a title, one plain line, a badge and the page it links to.
@@ -52,12 +72,14 @@ type DiagramCard struct {
 	Dashed                             bool
 	EngineerIcon                       string
 	EngineerNames                      []string
+	Run                                *DiagramRun
 }
 
-// DiagramLane is a labelled row of cards.
+// DiagramLane is a labelled row of cards; an unordered lane is a set, drawn with no arrows between its cards.
 type DiagramLane struct {
-	Name  string
-	Cards []DiagramCard
+	Name      string
+	Cards     []DiagramCard
+	Unordered bool
 }
 
 // DiagramArrow joins two cards, with an optional short label.
@@ -85,8 +107,50 @@ func DrawUnderstanding(u *Understanding, joined string) Picture {
 		}
 	}
 	read := readLane(u, &p)
-	p.Lanes = append(p.Lanes, data, read, predictLane(u, &p), proposeLane(u))
+	p.Lanes = append(p.Lanes, data, read)
+	if len(u.Sources) > 0 {
+		outside := DiagramLane{Name: LaneOutside, Unordered: true}
+		for i := range u.Sources {
+			outside.Cards = append(outside.Cards, sourceCard(&u.Sources[i]))
+		}
+		p.Lanes = append(p.Lanes, outside)
+	}
+	p.Lanes = append(p.Lanes, predictLane(u, &p), proposeLane(u))
 	return p
+}
+
+const (
+	nextLoad = "After your next load"
+	yourLoad = "Your next load"
+	onLoad   = "When you load a new version"
+)
+
+func (u *Understanding) loadedAt(id string) string {
+	if t, ok := u.Loaded[id]; ok && !t.IsZero() {
+		return t.UTC().Format(time.RFC3339)
+	}
+	return ""
+}
+
+func (u *Understanding) latestLoad() string {
+	var last time.Time
+	for _, t := range u.Loaded {
+		if t.After(last) {
+			last = t
+		}
+	}
+	if last.IsZero() {
+		return ""
+	}
+	return last.UTC().Format(time.RFC3339)
+}
+
+func (u *Understanding) nextRelearn() string {
+	next, ok := NextCron(BrainCron, u.Now)
+	if !ok || u.Now.IsZero() {
+		return CronWords(BrainCron)
+	}
+	return next.Format("Mon 2 Jan 15:04") + " UTC"
 }
 
 func tableCard(u *Understanding, t home.TableNumbers, joined string, n int) DiagramCard {
@@ -98,7 +162,7 @@ func tableCard(u *Understanding, t home.TableNumbers, joined string, n int) Diag
 		index = u.Index
 	}
 	return DiagramCard{ID: "t:" + t.Dataset, Icon: IconDocument, Title: TableTitle(t, index), Line: TableLine(t), Link: "details/tables",
-		EngineerIcon: "s3tables", EngineerNames: []string{t.Dataset}}
+		EngineerIcon: "s3tables", EngineerNames: []string{t.Dataset}, Run: &DiagramRun{Auto: true, Trigger: onLoad, Last: u.loadedAt(t.Dataset), Next: yourLoad}}
 }
 
 func readLane(u *Understanding, p *Picture) DiagramLane {
@@ -108,11 +172,16 @@ func readLane(u *Understanding, p *Picture) DiagramLane {
 		if u.CubeBuilt {
 			line = "Built from " + home.CountOf(u.Plan.Rows, u.Family.Noun(u.Plan.Dataset))
 		}
+		run := &DiagramRun{Auto: true, Trigger: "After each load; an hourly check builds a missing one", Last: u.CubeAt, Next: nextLoad}
+		if !u.CubeBuilt {
+			run.Next = "Within the hour"
+		}
 		lane.Cards = append(lane.Cards, DiagramCard{ID: "c:cube", Icon: IconChart, Title: CubeTitle(*u.Plan), Line: Fit(line, MaxLine), Link: "#story",
-			EngineerIcon: "athena", EngineerNames: []string{"cube of " + u.Plan.Dataset}})
+			EngineerIcon: "athena", EngineerNames: []string{"cube of " + u.Plan.Dataset}, Run: run})
 		p.Arrows = append(p.Arrows, DiagramArrow{From: "t:" + u.Plan.Dataset, To: "c:cube"})
 	}
-	story := DiagramCard{ID: "c:story", Icon: IconSearch, Title: "What the data says", Line: NotReadYet, Link: "#story", EngineerIcon: "athena"}
+	story := DiagramCard{ID: "c:story", Icon: IconSearch, Title: "What the data says", Line: NotReadYet, Link: "#story", EngineerIcon: "athena",
+		Run: &DiagramRun{Auto: true, Trigger: "After the summary is built", Last: u.AskedAt, Next: "After the next summary"}}
 	if u.Story != nil {
 		story.Line = home.CountOf(int64(len(u.Story.Statements)), "statement")
 		if u.Asked > 0 {
@@ -124,10 +193,9 @@ func readLane(u *Understanding, p *Picture) DiagramLane {
 	if u.Plan != nil {
 		p.Arrows = append(p.Arrows, DiagramArrow{From: "c:cube", To: "c:story"})
 	}
-	lane.Cards = append(lane.Cards, qualityCard(u.Blocking))
-	for i := range u.Sources {
-		lane.Cards = append(lane.Cards, sourceCard(&u.Sources[i]))
-	}
+	quality := qualityCard(u.Blocking)
+	quality.Run = &DiagramRun{Auto: true, Trigger: "On each load", Last: u.latestLoad(), Next: yourLoad}
+	lane.Cards = append(lane.Cards, quality)
 	return lane
 }
 
@@ -156,7 +224,8 @@ func licenseLine(license string) string {
 
 func sourceCard(e *cube.Enriched) DiagramCard {
 	return DiagramCard{ID: "s:" + e.Source.ID, Icon: IconUsers, Title: sourceTitle(e.Source.Title), Line: licenseLine(e.Source.License),
-		Dashed: e.Status != cube.EnrichLoaded, Link: "#story", EngineerIcon: "s3tables", EngineerNames: []string{e.Source.ID}}
+		Dashed: e.Status != cube.EnrichLoaded, Link: "#story", EngineerIcon: "s3tables", EngineerNames: []string{e.Source.ID},
+		Run: &DiagramRun{Trigger: "Loaded once, when a person accepts it", Last: e.LoadedAt, Next: "Only when a person loads it again"}}
 }
 
 func predictLane(u *Understanding, p *Picture) DiagramLane {
@@ -173,17 +242,19 @@ func predictLane(u *Understanding, p *Picture) DiagramLane {
 		}
 	}
 	if len(lane.Cards) == 0 {
-		lane.Cards = append(lane.Cards, DiagramCard{ID: "l:none", Icon: IconGear, Title: "No outcome yet", Line: NotReadYet, Link: "brain"})
+		lane.Cards = append(lane.Cards, DiagramCard{ID: "l:none", Icon: IconGear, Title: "No outcome yet", Line: "The data names no outcome to learn", Link: "brain",
+			Run: &DiagramRun{Trigger: "When a person names an outcome", Next: "When a person names one"}})
 	}
 	return lane
 }
 
 func labelCard(u *Understanding, l *business.Label) DiagramCard {
 	c := DiagramCard{ID: "l:" + l.Dataset + "-" + l.Column, Icon: IconGear, Title: LabelTitle(l.Column), Line: "Found in the data", Link: "brain",
-		EngineerIcon: "glue", EngineerNames: []string{l.Dataset + "." + l.Column}}
+		EngineerIcon: "glue", EngineerNames: []string{l.Dataset + "." + l.Column}, Run: &DiagramRun{Auto: true, Trigger: "On each load", Last: u.loadedAt(l.Dataset), Next: yourLoad}}
 	if !u.Accepted["label-"+l.Dataset+"-"+l.Column] {
 		c.Badge = BadgeAI
 		c.Line = "Proposed, waits for a person"
+		c.Run = &DiagramRun{Trigger: "Waits for a person to accept it", Next: "When a person accepts it"}
 	}
 	return c
 }
@@ -205,7 +276,8 @@ func modelCard(u *Understanding, m *brain.Model) DiagramCard {
 		}
 	}
 	c := DiagramCard{ID: "m:" + m.Name, Icon: IconGear, Title: ModelTitle(outcome, m.AUC), Line: "Scores each " + u.Family.Noun(u.Family.ID), Link: "brain",
-		Badge: BadgeGate, EngineerIcon: "glue", EngineerNames: []string{m.Name}}
+		Badge: BadgeGate, EngineerIcon: "glue", EngineerNames: []string{m.Name},
+		Run: &DiagramRun{Auto: true, Trigger: CronWords(BrainCron) + ", and after each load", Last: m.TrainedAt, Next: u.nextRelearn()}}
 	if m.Decider == deciderRule {
 		c.Line = "rule decides"
 	}
@@ -216,10 +288,16 @@ func modelCard(u *Understanding, m *brain.Model) DiagramCard {
 }
 
 func proposeLane(u *Understanding) DiagramLane {
-	title := home.CountOf(int64(u.Proposals), "action")
-	if u.Proposals == 0 {
-		title = "No action yet"
+	c := DiagramCard{ID: "p:count", Icon: IconChat, Title: "No action yet", Line: "In Actions", Link: "actions", Badge: BadgePerson,
+		Run: &DiagramRun{Auto: true, Trigger: "After the questions are asked", Last: u.AskedAt, Next: nextLoad}}
+	switch {
+	case u.Proposals == 1:
+		c.Title = "1 action waits for a person"
+	case u.Proposals > 1:
+		c.Title = Fit(home.CountOf(int64(u.Proposals), "action")+" wait for a person", MaxTitle)
 	}
-	return DiagramLane{Name: LaneProposes, Cards: []DiagramCard{{ID: "p:count", Icon: IconChat, Title: title, Line: "In Actions", Link: "actions", Badge: BadgePerson,
-		EngineerIcon: "lambda", EngineerNames: []string{"GET /datasets/{id}/actions"}}}}
+	if u.TopAction != "" {
+		c.Line = Fit(u.TopAction, MaxLine)
+	}
+	return DiagramLane{Name: LaneProposes, Cards: []DiagramCard{c}}
 }

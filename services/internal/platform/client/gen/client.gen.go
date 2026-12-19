@@ -3085,11 +3085,14 @@ type DiagramCard struct {
 	Engineer *DiagramEngineer  `json:"engineer,omitempty"`
 
 	// Icon a general resource icon name: users, document, chart, gear, search or chat
-	Icon  string  `json:"icon"`
-	Id    string  `json:"id"`
-	Line  string  `json:"line"`
-	Link  *string `json:"link,omitempty"`
-	Title string  `json:"title"`
+	Icon string  `json:"icon"`
+	Id   string  `json:"id"`
+	Line string  `json:"line"`
+	Link *string `json:"link,omitempty"`
+
+	// Run How the card's step runs, in plain words
+	Run   *DiagramRun `json:"run,omitempty"`
+	Title string      `json:"title"`
 }
 
 // DiagramCardBadge defines model for DiagramCard.Badge.
@@ -3106,6 +3109,24 @@ type DiagramEngineer struct {
 type DiagramLane struct {
 	Cards []DiagramCard `json:"cards"`
 	Name  string        `json:"name"`
+
+	// Unordered The lane is a set with no run order
+	Unordered *bool `json:"unordered,omitempty"`
+}
+
+// DiagramRun How the card's step runs, in plain words
+type DiagramRun struct {
+	// Auto The step runs on its own; false when a person starts it
+	Auto bool `json:"auto"`
+
+	// Last When the step last ran
+	Last *time.Time `json:"last,omitempty"`
+
+	// Next Example: After your next load
+	Next string `json:"next"`
+
+	// Trigger Example: When you load a new version
+	Trigger string `json:"trigger"`
 }
 
 // Drift The newest weekly drift check of the champion model's inputs, absent until one has run

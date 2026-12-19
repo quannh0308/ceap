@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -138,7 +139,7 @@ func TestAJoinedDatasetOfAnotherUnitDrawsAsOneCard(t *testing.T) {
 	}
 }
 
-func TestNoCardCarriesAStateChipOrAnActionTitle(t *testing.T) {
+func TestNoCardCarriesAStateChip(t *testing.T) {
 	u := &Understanding{Family: sixFamilies()[0].family, Hidden: map[string]bool{}, Proposals: 2, Blocking: 1, Story: &cube.Story{Statements: make([]cube.Statement, 6)}, Asked: 4,
 		Sources: []cube.Enriched{{Source: cube.Source{ID: "taxi_zones", Title: "NYC zones (TLC)", License: "public domain"}, Status: cube.EnrichProposed}}}
 	pic := DrawUnderstanding(u, "A joined dataset")
@@ -152,7 +153,7 @@ func TestNoCardCarriesAStateChipOrAnActionTitle(t *testing.T) {
 		}
 	}
 	all := strings.Join(lines, "\n")
-	for _, want := range []string{"6 statements, 4 questions asked", "1 finding blocks an answer", "2 actions / In Actions", "NYC zones (TLC) / License: public domain"} {
+	for _, want := range []string{"6 statements, 4 questions asked", "1 finding blocks an answer", "2 actions wait for a person / In Actions", "NYC zones (TLC) / License: public domain"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("missing %q in\n%s", want, all)
 		}
@@ -183,5 +184,46 @@ func TestNamesFitTheirLimits(t *testing.T) {
 	}
 	if CubeTitle(cube.Plan{Shape: "other"}) != "Summary" || CubeTitle(cube.Plan{Shape: cube.ShapeTransaction, TimeKind: cube.TimeIndex}) != "Hour summary" {
 		t.Fatal("cube titles")
+	}
+}
+
+func TestTheProposalCardNamesTheTopActionAndOutsideDataIsASet(t *testing.T) {
+	now := time.Date(2026, 12, 19, 13, 0, 0, 0, time.UTC)
+	u := &Understanding{Family: sixFamilies()[0].family, Hidden: map[string]bool{}, Proposals: 3, Now: now, AskedAt: "2026-12-19T10:00:00Z",
+		TopAction: "Send busy here now guidance by zone and hour to your dispatch system",
+		Loaded:    map[string]time.Time{"nyc_yellow": now.Add(-48 * time.Hour)},
+		Models:    []brain.Model{{Name: "label-nyc_yellow-tip_amount", TrainedAt: "2026-12-18T05:00:00Z"}},
+		Sources:   []cube.Enriched{{Source: cube.Source{ID: "taxi_zones", Title: "NYC zones", License: "public domain"}, Status: cube.EnrichLoaded}}}
+	pic := DrawUnderstanding(u, "A joined dataset")
+	lanes := map[string]DiagramLane{}
+	for _, l := range pic.Lanes {
+		lanes[l.Name] = l
+	}
+	if l, ok := lanes[LaneOutside]; !ok || !l.Unordered || l.Cards[0].ID != "s:taxi_zones" {
+		t.Fatalf("outside lane %+v", l)
+	}
+	for _, c := range lanes[LaneRead].Cards {
+		if strings.HasPrefix(c.ID, "s:") {
+			t.Errorf("a source sits in the read order: %+v", c)
+		}
+	}
+	p := lanes[LaneProposes].Cards[0]
+	if p.Title != "3 actions wait for a person" || !strings.HasPrefix(p.Line, "Send busy here now guidance") || len(p.EngineerNames) != 0 || p.EngineerIcon != "" {
+		t.Fatalf("proposal card %+v", p)
+	}
+	table := lanes[LaneData].Cards[0]
+	if table.Run == nil || !table.Run.Auto || table.Run.Last != "2026-12-17T13:00:00Z" {
+		t.Fatalf("table run %+v", table.Run)
+	}
+	model := lanes[LanePredict].Cards[len(lanes[LanePredict].Cards)-1]
+	if model.Run == nil || model.Run.Next != "Mon 21 Dec 03:00 UTC" || !strings.HasPrefix(model.Run.Trigger, "Every Monday 03:00 UTC") {
+		t.Fatalf("model run %+v", model.Run)
+	}
+	for _, l := range pic.Lanes {
+		for _, c := range l.Cards {
+			if c.Run == nil || c.Run.Trigger == "" || c.Run.Next == "" {
+				t.Errorf("%s has no run words: %+v", c.ID, c.Run)
+			}
+		}
 	}
 }

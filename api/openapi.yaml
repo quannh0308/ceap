@@ -8685,6 +8685,7 @@ components:
       required: [name, cards]
       properties:
         name: { type: string }
+        unordered: { type: boolean, description: The lane is a set with no run order, drawn with no arrows }
         cards:
           type: array
           items: { $ref: "#/components/schemas/DiagramCard" }
@@ -8700,6 +8701,16 @@ components:
         dashed: { type: boolean }
         link: { type: string }
         engineer: { $ref: "#/components/schemas/DiagramEngineer" }
+        run: { $ref: "#/components/schemas/DiagramRun" }
+    DiagramRun:
+      type: object
+      required: [auto, trigger, next]
+      description: How the card's step runs, in plain words
+      properties:
+        auto: { type: boolean, description: The step runs on its own; false when a person starts it }
+        trigger: { type: string, example: When you load a new version }
+        last: { type: string, format: date-time, description: When the step last ran }
+        next: { type: string, example: After your next load }
     DiagramEngineer:
       type: object
       required: [icon, names]

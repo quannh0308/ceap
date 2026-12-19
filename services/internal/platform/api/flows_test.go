@@ -160,6 +160,11 @@ func TestGetUnderstoodRunsNoQueryAndShowsNoTableID(t *testing.T) {
 	if strings.Join(names, "|") != "Your data|What CEAP read|What CEAP can predict|What CEAP proposes" {
 		t.Fatalf("lanes %v", names)
 	}
+	first := lanes[0].(map[string]any)["cards"].([]any)[0].(map[string]any)
+	run, ok := first["run"].(map[string]any)
+	if !ok || run["auto"] != true || run["trigger"] != "When you load a new version" || run["next"] == "" {
+		t.Fatalf("the table card says how it runs: %v", first)
+	}
 }
 
 func TestAnOutcomeModelReadsItsAUCAndWhetherTheRuleDecides(t *testing.T) {

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/models/brain"
@@ -37,7 +38,8 @@ func (s *Server) readUnderstanding(ctx context.Context, id string) (pipeline.Und
 	if err != nil {
 		return pipeline.Understanding{}, err
 	}
-	u := pipeline.Understanding{Family: x.Family, Accepted: x.Accepted, Hidden: map[string]bool{}}
+	u := pipeline.Understanding{Family: x.Family, Accepted: x.Accepted, Hidden: map[string]bool{}, Now: s.deps.Now().UTC(), Loaded: map[string]time.Time{}}
+	s.readLoadTimes(ctx, &u)
 	for i := range actions {
 		if actions[i].State == home.StateSuggested {
 			u.Proposals++
@@ -132,6 +134,9 @@ func (s *Server) readStoredCube(ctx context.Context, u *pipeline.Understanding) 
 		return err
 	}
 	u.CubeBuilt = found && st.Status == cube.StatusBuilt
+	if u.CubeBuilt {
+		u.CubeAt = st.At
+	}
 	pk, sk := storyKey(p.Dataset, p.Version)
 	if err := readBlobInto(ctx, s, pk, sk, &u.Story); err != nil {
 		return err
@@ -147,9 +152,24 @@ func (s *Server) readStoredCube(ctx context.Context, u *pipeline.Understanding) 
 		return err
 	}
 	if qs != nil {
-		u.Asked = len(qs.Asked)
+		u.Asked, u.AskedAt = len(qs.Asked), qs.AskedAt
+		if top := cube.BusinessActions(*qs, cube.CheckAsk(u.Family.Table(p.Dataset), p.Shape)); len(top) > 0 {
+			u.TopAction = top[0].Title
+		}
 	}
 	return nil
+}
+
+// readLoadTimes reads when each member's version loaded; a version it cannot read has no load time.
+func (s *Server) readLoadTimes(ctx context.Context, u *pipeline.Understanding) {
+	if s.deps.Datasets == nil {
+		return
+	}
+	for _, m := range u.Family.Members {
+		if v, err := s.deps.Datasets.GetDatasetVersion(ctx, m.Dataset, m.Version); err == nil {
+			u.Loaded[m.Dataset] = v.UpdatedAt
+		}
+	}
 }
 
 func readBlobInto[T any](ctx context.Context, s *Server, pk, sk string, out **T) error {
@@ -181,6 +201,9 @@ func convertPicture(f home.Family, p pipeline.Picture, engineer bool) gen.Unders
 	out := gen.Understood{Id: f.ID, Name: f.Name, Engineer: engineer, Lanes: make([]gen.DiagramLane, 0, len(p.Lanes)), Arrows: make([]gen.DiagramArrow, 0, len(p.Arrows))}
 	for _, l := range p.Lanes {
 		lane := gen.DiagramLane{Name: l.Name, Cards: make([]gen.DiagramCard, 0, len(l.Cards))}
+		if l.Unordered {
+			lane.Unordered = &l.Unordered
+		}
 		for i := range l.Cards {
 			lane.Cards = append(lane.Cards, convertDiagramCard(&l.Cards[i], engineer))
 		}
@@ -197,6 +220,12 @@ func convertDiagramCard(c *pipeline.DiagramCard, engineer bool) gen.DiagramCard 
 	if c.Badge != "" {
 		b := gen.DiagramCardBadge(c.Badge)
 		out.Badge = &b
+	}
+	if r := c.Run; r != nil {
+		out.Run = &gen.DiagramRun{Auto: r.Auto, Trigger: r.Trigger, Next: r.Next}
+		if at, err := time.Parse(time.RFC3339, r.Last); err == nil {
+			out.Run.Last = &at
+		}
 	}
 	if engineer && c.EngineerIcon != "" {
 		out.Engineer = &gen.DiagramEngineer{Icon: c.EngineerIcon, Names: append([]string{}, c.EngineerNames...)}
