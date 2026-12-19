@@ -1,5 +1,135 @@
-from ceap_jobs.find.common import NotBuiltError, StateTable
+import json
+from datetime import date, timedelta
+
+import pandas as pd
+from pyspark.sql import Column, DataFrame, SparkSession
+from pyspark.sql import functions as sf
+
+from ceap_jobs.find.common import (
+    CUBE_SUFFIX,
+    NAMESPACE,
+    VERSION,
+    Run,
+    StateTable,
+    open_session,
+    parse_run,
+    read_grain,
+    record_run,
+    write_finder,
+)
+from ceap_jobs.find.forecast.model import (
+    FOLDS,
+    MAX_LAG_DAYS,
+    MAX_TRAIN_ROWS,
+    MIN_WEEKS,
+    PEAK_DAYS,
+    Trainer,
+    forecast,
+    train_xgboost,
+)
+from ceap_jobs.find.forecast.panel import (
+    GRAINS,
+    build_panel,
+    is_calendar_day,
+    pick_grain,
+    top_share,
+)
+
+FINDER = "forecast"
+ZONE_SHARE = 0.95
+ZONE_DAYS = 365
+MAX_DAYS = 3650
+NO_TIME = "No forecast: this data has no time column."
+NO_CALENDAR = "No forecast: the time column counts steps, not calendar days."
 
 
-def run(argv: list[str], db: StateTable) -> int:
-    raise NotBuiltError("forecast")
+def grains_of(spark: SparkSession, run: Run) -> set[str]:
+    cube = spark.table(f"{run.catalog}.{NAMESPACE}.ds_{run.dataset}{CUBE_SUFFIX}")
+    rows = cube.where(sf.col(VERSION) == run.version).select("grain").distinct().collect()
+    return {str(r["grain"]) for r in rows}
+
+
+def sum_of(keys: list[str], *names: str) -> Column:
+    key = next((k for k in keys if k in names), None)
+    key = key or next((k for k in keys if any(n in k for n in names)), None)
+    return sf.col("sums")[key] if key else sf.lit(None).cast("double")
+
+
+def measure_columns(grain: str, keys: list[str]) -> list[Column]:
+    if grain == "place_hour_day":
+        seconds = sf.coalesce(sf.col("sums")["_duration"], sf.col("sums")["duration_minutes"] * 60)
+        return [sum_of(keys, "distance").alias("distance"), seconds.alias("seconds")]
+    if grain == "day":
+        return [sum_of(keys, "amount").alias("amount")]
+    return []
+
+
+def series_column(grain: str) -> Column:
+    return {"place_hour_day": sf.col("place"), "hour_level": sf.col("kind")}.get(
+        grain, sf.lit("all")
+    )
+
+
+def pick_zones(cells: DataFrame, end: date) -> list[str]:
+    recent = cells.where(sf.col("day") > (end - timedelta(days=ZONE_DAYS)).isoformat())
+    totals = recent.groupBy("series").agg(sf.sum("rows").alias("rows")).collect()
+    return top_share({str(r["series"]): float(r["rows"]) for r in totals}, ZONE_SHARE)
+
+
+def read_cells(spark: SparkSession, run: Run, grain: str) -> pd.DataFrame | str:
+    spec = GRAINS[grain]
+    cells = read_grain(spark, run, grain)
+    if spec.per_day == 24:
+        cells = cells.where(sf.col("hour").between(0, 23))
+    last = cells.agg(sf.max("day")).first()
+    if last is None or last[0] is None:
+        return NO_TIME
+    if not is_calendar_day(str(last[0])):
+        return NO_CALENDAR
+    end = date.fromisoformat(str(last[0]))
+    first = cells.select(sf.map_keys("sums").alias("k")).first()
+    keys = [str(k) for k in (first["k"] if first else [])]
+    hour = sf.col("hour") if spec.per_day == 24 else sf.lit(0)
+    cells = cells.select(
+        "day",
+        hour.alias("hour"),
+        series_column(grain).alias("series"),
+        sf.col("rows").cast("double").alias("rows"),
+        *measure_columns(grain, keys),
+    )
+    width = 1
+    if grain == "place_hour_day":
+        zones = pick_zones(cells, end)
+        cells, width = cells.where(sf.col("series").isin(zones)), len(zones)
+    elif spec.total:
+        width = cells.select("series").distinct().count() + 1
+    window = min(MAX_DAYS, max(PEAK_DAYS, MAX_TRAIN_ROWS // (width * spec.per_day)))
+    days = window + 7 * FOLDS + MAX_LAG_DAYS
+    cells = cells.where(sf.col("day") > (end - timedelta(days=days + 1)).isoformat())
+    return cells.toPandas()
+
+
+def run(
+    argv: list[str],
+    db: StateTable,
+    spark: SparkSession | None = None,
+    train: Trainer = train_xgboost,
+) -> int:
+    run_, args = parse_run(argv, FINDER)
+    session = spark or open_session(run_, args)
+    grain = pick_grain(grains_of(session, run_))
+    cells = read_cells(session, run_, grain) if grain else NO_TIME
+    if isinstance(cells, str) or grain is None:
+        record_run(db, run_, None, 0, str(cells))
+        return 0
+    panel = build_panel(cells, grain)
+    if panel.weeks < MIN_WEEKS:
+        weeks = f"No forecast: needs {MIN_WEEKS} weeks of data, this has {panel.weeks:.1f}."
+        record_run(db, run_, None, 0, weeks)
+        return 0
+    outcome = forecast(panel, train)
+    rows = write_finder(session, session.createDataFrame(outcome.rows), run_, outcome.judge)
+    record_run(db, run_, outcome.judge, rows)
+    report = {"grain": grain, "series": len(panel.series), "weeks": round(panel.weeks, 1)}
+    print(json.dumps({**report, "gains": outcome.gains, "methods": outcome.methods, "rows": rows}))
+    return rows
