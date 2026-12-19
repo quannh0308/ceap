@@ -43,7 +43,7 @@ const OWNER_KEY = "{'pk': {'S': 'DATASET#' & $dataset}, 'sk': {'S': 'OWNER'}}";
 const LAMBDA_RETRY = [{ ErrorEquals: ['Lambda.TooManyRequestsException', 'Lambda.ServiceException', 'Lambda.SdkClientException'], IntervalSeconds: 5, BackoffRate: 2, MaxAttempts: 3 }];
 const GLUE_RETRY = [{ ErrorEquals: ['Glue.ConcurrentRunsExceededException'], IntervalSeconds: 30, BackoffRate: 2, MaxAttempts: 6, JitterStrategy: 'FULL' }];
 const CAUSE = '$string($states.errorOutput.Cause)';
-const ERROR_TEXT = `$substring(($exists($states.errorOutput.Cause) ? ($contains(${CAUSE}, '"ErrorMessage"') ? $string($eval(${CAUSE}).ErrorMessage) : ${CAUSE}) : $string($states.errorOutput.Error)), 0, 900)`;
+const ERROR_TEXT = `$substring(($exists($states.errorOutput.Cause) ? ($contains(${CAUSE}, '"ErrorMessage"') ? $string($parse(${CAUSE}).ErrorMessage) : ${CAUSE}) : $string($states.errorOutput.Error)), 0, 900)`;
 const to = (next: string, assign?: Record<string, string>) => [{ ErrorEquals: ['States.ALL'], Next: next, Output: '{% $states.input %}', ...(assign ? { Assign: assign } : {}) }];
 const toFailure = () => to('RecordFailure', { failure: `{% ${ERROR_TEXT} %}` });
 
