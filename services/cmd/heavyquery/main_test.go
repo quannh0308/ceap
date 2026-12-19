@@ -3,7 +3,9 @@ package main
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/platform/gate"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
@@ -60,5 +62,26 @@ func TestAHeavyQueryOverItsLimitNeverStarts(t *testing.T) {
 	b.refuse = nil
 	if _, err := run(context.Background(), b, q, event{SQL: "SELECT 1", Bytes: 1}); err == nil || len(b.calls) != 3 || b.calls[2].Op != gate.OpSettle {
 		t.Fatalf("a failed query still settles: %v %+v", err, b.calls)
+	}
+}
+
+type fakeBlobs struct{ put map[string]string }
+
+func (f *fakeBlobs) PutBlob(_ context.Context, pk, sk string, body []byte, _ time.Time) error {
+	f.put[pk+"|"+sk] = string(body)
+	return nil
+}
+
+func TestARunStartedWithoutWaitingKeepsItsResultOrItsError(t *testing.T) {
+	b := &fakeBlobs{put: map[string]string{}}
+	e := event{ResultPK: "HEAVY#a1", ResultSK: "main"}
+	if err := keepResult(context.Background(), b, e, result{Rows: []readout.Row{{"7"}}, ScannedBytes: 9}, nil); err != nil || !strings.Contains(b.put["HEAVY#a1|main"], `"scannedBytes":9`) {
+		t.Fatalf("%v %v", err, b.put)
+	}
+	if err := keepResult(context.Background(), b, e, result{}, errors.New("over the limit")); err != nil || !strings.Contains(b.put["HEAVY#a1|main"], "over the limit") {
+		t.Fatalf("%v %v", err, b.put)
+	}
+	if err := keepResult(context.Background(), b, event{}, result{}, errors.New("x")); err == nil {
+		t.Fatal("a waited run returns its error")
 	}
 }

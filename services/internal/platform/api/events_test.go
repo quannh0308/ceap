@@ -13,6 +13,7 @@ import (
 
 type fakeScheduledRuns struct {
 	started, files, mined, refreshed, briefs, asked []string
+	understood                                      []string
 	learned, swept                                  int
 	gates                                           []MonitorGateEvent
 	checks                                          []RemedyCheckEvent
@@ -38,6 +39,11 @@ func (f *fakeScheduledRuns) GlueEnded(_ context.Context, e GlueEndedEvent) error
 
 func (f *fakeScheduledRuns) RemineNow(_ context.Context, e RemineEvent) error {
 	f.remines = append(f.remines, e)
+	return nil
+}
+
+func (f *fakeScheduledRuns) RefreshUnderstanding(_ context.Context, family string) error {
+	f.understood = append(f.understood, family)
 	return nil
 }
 

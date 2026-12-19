@@ -6,6 +6,7 @@ import (
 	"log/slog"
 	"net/http"
 	"os"
+	"time"
 
 	"github.com/aws/aws-lambda-go/lambda"
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -23,14 +24,17 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/executor/ask"
 	"github.com/quannh0308/ceap/services/internal/act/gap"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/api"
 	"github.com/quannh0308/ceap/services/internal/platform/app"
 	"github.com/quannh0308/ceap/services/internal/platform/bus"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/platform/mcp"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
 )
 
 type actionDetails struct {
@@ -77,6 +81,7 @@ func buildRunDeps(awsCfg aws.Config, cfg config.Config, catalog app.Catalog) api
 	db, athenaClient := dynamodb.NewFromConfig(awsCfg), athena.NewFromConfig(awsCfg)
 	datasets, executors := store.NewDatasets(db, cfg.TableName), store.NewExecutors(db, cfg.TableName)
 	runs := store.NewRuns(db, cfg.TableName)
+	orgs := store.NewOrgManager(db, cfg.TableName, cfg.Stage)
 	return api.Deps{
 		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage),
 		Ask:    ask.ConnectDeps{Configs: executors},
@@ -93,7 +98,12 @@ func buildRunDeps(awsCfg aws.Config, cfg config.Config, catalog app.Catalog) api
 		Starter:         gap.NewStepFunctionsStarter(sfn.NewFromConfig(awsCfg), cfg.RunMachine),
 		Events:          bus.NewPublisher(eventbridge.NewFromConfig(awsCfg), cfg.BusName),
 		Counts:          store.NewActions(db, cfg.TableName), Catalog: store.NewCatalog(db, cfg.TableName),
-		Org:           store.NewOrgManager(db, cfg.TableName, cfg.Stage),
+		Org:       orgs,
+		Limits:    &org.Limiter{Resolver: orgs.Resolver, Budgets: store.NewOrgs(db, cfg.TableName), Now: time.Now, NewID: gap.NewRunID, StageGlueUSD: org.ReadStageGlueUSD(os.Getenv)},
+		Questions: business.JSONStore{Raw: store.NewQuestions(db, cfg.TableName)}, Groups: store.NewGroups(db, cfg.TableName), PackChoices: store.NewPacks(db, cfg.TableName),
+		Home:          api.HomeDeps{Blobs: store.NewBlobs(db, cfg.TableName)},
+		Models:        api.ModelDeps{Registry: registry.NewRegistry(db, cfg.TableName)},
+		FreeAsk:       api.NewFreeAskDeps(awsCfg, cfg, os.Getenv),
 		ActionDetails: actionDetails{Actions: store.NewActions(db, cfg.TableName), Results: store.NewResults(db, cfg.TableName)},
 		Readouts: api.ReadoutDeps{
 			Queries: readout.NewAthenaRunner(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),

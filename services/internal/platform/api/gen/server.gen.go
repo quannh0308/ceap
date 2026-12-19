@@ -883,6 +883,33 @@ func (e FlowTypicalSource) Valid() bool {
 	}
 }
 
+// Defines values for FreeAskAnswerState.
+const (
+	FreeAskAnswerStateAnswered     FreeAskAnswerState = "answered"
+	FreeAskAnswerStateCannotAnswer FreeAskAnswerState = "cannot_answer"
+	FreeAskAnswerStateClarify      FreeAskAnswerState = "clarify"
+	FreeAskAnswerStateNeedsAnalyse FreeAskAnswerState = "needs_analyse"
+	FreeAskAnswerStateRunning      FreeAskAnswerState = "running"
+)
+
+// Valid indicates whether the value is a known member of the FreeAskAnswerState enum.
+func (e FreeAskAnswerState) Valid() bool {
+	switch e {
+	case FreeAskAnswerStateAnswered:
+		return true
+	case FreeAskAnswerStateCannotAnswer:
+		return true
+	case FreeAskAnswerStateClarify:
+		return true
+	case FreeAskAnswerStateNeedsAnalyse:
+		return true
+	case FreeAskAnswerStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GrantLevel.
 const (
 	GrantLevelRead GrantLevel = "read"
@@ -3647,6 +3674,80 @@ type Flows struct {
 
 	// MoreProposed proposed flows beyond the 3 shown, in Proposals and Actions
 	MoreProposed int `json:"moreProposed"`
+}
+
+// FreeAskAnswer defines model for FreeAskAnswer.
+type FreeAskAnswer struct {
+	AskId        string              `json:"askId"`
+	AskedAt      *string             `json:"askedAt,omitempty"`
+	CostUsd      float32             `json:"costUsd"`
+	DataDate     *string             `json:"dataDate,omitempty"`
+	HiddenGroups int                 `json:"hiddenGroups"`
+	Limits       *[]string           `json:"limits,omitempty"`
+	Numbers      *map[string]float32 `json:"numbers,omitempty"`
+	Offer        *string             `json:"offer,omitempty"`
+	Phrases      *map[string]string  `json:"phrases,omitempty"`
+
+	// Plan The canonical query plan code checked and rendered
+	Plan     *FreeAskPlan `json:"plan,omitempty"`
+	Previous *struct {
+		AskedAt string             `json:"askedAt"`
+		Numbers map[string]float32 `json:"numbers"`
+		Version int                `json:"version"`
+	} `json:"previous,omitempty"`
+	QuestionId *string   `json:"questionId,omitempty"`
+	Read       *[]string `json:"read,omitempty"`
+
+	// ReadAs The question CEAP answered, rendered by code from the plan: CEAP read this as ...
+	ReadAs     *string           `json:"readAs,omitempty"`
+	Readings   *[]FreeAskReading `json:"readings,omitempty"`
+	ReusedFrom *struct {
+		AskId   string `json:"askId"`
+		AskedAt string `json:"askedAt"`
+	} `json:"reusedFrom,omitempty"`
+	Rows     *[]FreeAskRow      `json:"rows,omitempty"`
+	Sql      *string            `json:"sql,omitempty"`
+	State    FreeAskAnswerState `json:"state"`
+	Strength *string            `json:"strength,omitempty"`
+
+	// Text The answer; every number phrase in it was written by code
+	Text    *string `json:"text,omitempty"`
+	Version *int    `json:"version,omitempty"`
+}
+
+// FreeAskAnswerState defines model for FreeAskAnswer.State.
+type FreeAskAnswerState string
+
+// FreeAskPlan The canonical query plan code checked and rendered
+type FreeAskPlan map[string]any
+
+// FreeAskReading defines model for FreeAskReading.
+type FreeAskReading struct {
+	// Plan The canonical query plan code checked and rendered
+	Plan   FreeAskPlan `json:"plan"`
+	ReadAs string      `json:"readAs"`
+}
+
+// FreeAskRequest defines model for FreeAskRequest.
+type FreeAskRequest struct {
+	// AskId The ask id of the clarify answer the reading belongs to
+	AskId *string `json:"askId,omitempty"`
+
+	// Plan A canonical plan from an earlier answer, sent by Run again
+	Plan *map[string]any `json:"plan,omitempty"`
+
+	// Reading The reading picked from a clarify answer
+	Reading *int `json:"reading,omitempty"`
+
+	// Text The question in the asker's own words
+	Text *string `json:"text,omitempty"`
+}
+
+// FreeAskRow defines model for FreeAskRow.
+type FreeAskRow struct {
+	Keys   []string           `json:"keys"`
+	Rows   float32            `json:"rows"`
+	Values map[string]float32 `json:"values"`
 }
 
 // GapRow defines model for GapRow.
@@ -7081,6 +7182,9 @@ type PresignUploadPartsJSONRequestBody = UploadPartsRequest
 // RemineFamiliesJSONRequestBody defines body for RemineFamilies for application/json ContentType.
 type RemineFamiliesJSONRequestBody RemineFamiliesJSONBody
 
+// AskCeapJSONRequestBody defines body for AskCeap for application/json ContentType.
+type AskCeapJSONRequestBody = FreeAskRequest
+
 // SetRowNounJSONRequestBody defines body for SetRowNoun for application/json ContentType.
 type SetRowNounJSONRequestBody SetRowNounJSONBody
 
@@ -7359,6 +7463,12 @@ type ServerInterface interface {
 	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	// (POST /families/remine)
 	RemineFamilies(w http.ResponseWriter, r *http.Request)
+	// AskCeap Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+	// (POST /families/{id}/asks)
+	AskCeap(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetFreeAsk Read a running or finished free ask; a finished query is turned into its answer on this read
+	// (GET /families/{id}/asks/{askId})
+	GetFreeAsk(w http.ResponseWriter, r *http.Request, id DatasetId, askId string)
 	// GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 	// (GET /families/{id}/flows)
 	GetFlows(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -9401,6 +9511,67 @@ func (siw *ServerInterfaceWrapper) RemineFamilies(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.RemineFamilies(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AskCeap operation middleware
+func (siw *ServerInterfaceWrapper) AskCeap(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AskCeap(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetFreeAsk operation middleware
+func (siw *ServerInterfaceWrapper) GetFreeAsk(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "askId" -------------
+	var askId string
+
+	err = runtime.BindStyledParameterWithOptions("simple", "askId", r.PathValue("askId"), &askId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "askId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFreeAsk(w, r, id, askId)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -11955,6 +12126,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/readings", wrapper.SetEmptyReading)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/flows", wrapper.GetFlows)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/understood", wrapper.GetUnderstood)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/asks", wrapper.AskCeap)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/asks/{askId}", wrapper.GetFreeAsk)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/pipeline", wrapper.GetPipeline)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pins/{id}/rerun", wrapper.RerunPin)
@@ -16417,6 +16590,164 @@ func (response RemineFamilies403JSONResponse) VisitRemineFamiliesResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCeapRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *AskCeapJSONRequestBody
+}
+
+type AskCeapResponseObject interface {
+	VisitAskCeapResponse(w http.ResponseWriter) error
+}
+
+type AskCeap200JSONResponse FreeAskAnswer
+
+func (response AskCeap200JSONResponse) VisitAskCeapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCeap400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AskCeap400JSONResponse) VisitAskCeapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCeap401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AskCeap401JSONResponse) VisitAskCeapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCeap404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AskCeap404JSONResponse) VisitAskCeapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCeap502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response AskCeap502JSONResponse) VisitAskCeapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AskCeap503JSONResponse struct{ ServiceUnavailableJSONResponse }
+
+func (response AskCeap503JSONResponse) VisitAskCeapResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ServiceUnavailableJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(503)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFreeAskRequestObject struct {
+	Id    DatasetId `json:"id"`
+	AskId string    `json:"askId"`
+}
+
+type GetFreeAskResponseObject interface {
+	VisitGetFreeAskResponse(w http.ResponseWriter) error
+}
+
+type GetFreeAsk200JSONResponse FreeAskAnswer
+
+func (response GetFreeAsk200JSONResponse) VisitGetFreeAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFreeAsk401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetFreeAsk401JSONResponse) VisitGetFreeAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFreeAsk404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetFreeAsk404JSONResponse) VisitGetFreeAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFreeAsk502JSONResponse struct{ BadGatewayJSONResponse }
+
+func (response GetFreeAsk502JSONResponse) VisitGetFreeAskResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadGatewayJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(502)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -22512,6 +22843,12 @@ type StrictServerInterface interface {
 	// RemineFamilies Mine every family whose stored result was mined with other packs again, once, through the gated mining path; dryRun shows the summed estimate first. The check runs in the background; call again to read its result
 	// (POST /families/remine)
 	RemineFamilies(ctx context.Context, request RemineFamiliesRequestObject) (RemineFamiliesResponseObject, error)
+	// AskCeap Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+	// (POST /families/{id}/asks)
+	AskCeap(ctx context.Context, request AskCeapRequestObject) (AskCeapResponseObject, error)
+	// GetFreeAsk Read a running or finished free ask; a finished query is turned into its answer on this read
+	// (GET /families/{id}/asks/{askId})
+	GetFreeAsk(ctx context.Context, request GetFreeAskRequestObject) (GetFreeAskResponseObject, error)
 	// GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 	// (GET /families/{id}/flows)
 	GetFlows(ctx context.Context, request GetFlowsRequestObject) (GetFlowsResponseObject, error)
@@ -24563,6 +24900,66 @@ func (sh *strictHandler) RemineFamilies(w http.ResponseWriter, r *http.Request) 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(RemineFamiliesResponseObject); ok {
 		if err := validResponse.VisitRemineFamiliesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AskCeap operation middleware
+func (sh *strictHandler) AskCeap(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request AskCeapRequestObject
+
+	request.Id = id
+
+	var body AskCeapJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AskCeap(ctx, request.(AskCeapRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AskCeap")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AskCeapResponseObject); ok {
+		if err := validResponse.VisitAskCeapResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetFreeAsk operation middleware
+func (sh *strictHandler) GetFreeAsk(w http.ResponseWriter, r *http.Request, id DatasetId, askId string) {
+	var request GetFreeAskRequestObject
+
+	request.Id = id
+	request.AskId = askId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFreeAsk(ctx, request.(GetFreeAskRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFreeAsk")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFreeAskResponseObject); ok {
+		if err := validResponse.VisitGetFreeAskResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

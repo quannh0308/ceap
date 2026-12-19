@@ -880,6 +880,33 @@ func (e FlowTypicalSource) Valid() bool {
 	}
 }
 
+// Defines values for FreeAskAnswerState.
+const (
+	FreeAskAnswerStateAnswered     FreeAskAnswerState = "answered"
+	FreeAskAnswerStateCannotAnswer FreeAskAnswerState = "cannot_answer"
+	FreeAskAnswerStateClarify      FreeAskAnswerState = "clarify"
+	FreeAskAnswerStateNeedsAnalyse FreeAskAnswerState = "needs_analyse"
+	FreeAskAnswerStateRunning      FreeAskAnswerState = "running"
+)
+
+// Valid indicates whether the value is a known member of the FreeAskAnswerState enum.
+func (e FreeAskAnswerState) Valid() bool {
+	switch e {
+	case FreeAskAnswerStateAnswered:
+		return true
+	case FreeAskAnswerStateCannotAnswer:
+		return true
+	case FreeAskAnswerStateClarify:
+		return true
+	case FreeAskAnswerStateNeedsAnalyse:
+		return true
+	case FreeAskAnswerStateRunning:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GrantLevel.
 const (
 	GrantLevelRead GrantLevel = "read"
@@ -3644,6 +3671,80 @@ type Flows struct {
 
 	// MoreProposed proposed flows beyond the 3 shown, in Proposals and Actions
 	MoreProposed int `json:"moreProposed"`
+}
+
+// FreeAskAnswer defines model for FreeAskAnswer.
+type FreeAskAnswer struct {
+	AskId        string              `json:"askId"`
+	AskedAt      *string             `json:"askedAt,omitempty"`
+	CostUsd      float32             `json:"costUsd"`
+	DataDate     *string             `json:"dataDate,omitempty"`
+	HiddenGroups int                 `json:"hiddenGroups"`
+	Limits       *[]string           `json:"limits,omitempty"`
+	Numbers      *map[string]float32 `json:"numbers,omitempty"`
+	Offer        *string             `json:"offer,omitempty"`
+	Phrases      *map[string]string  `json:"phrases,omitempty"`
+
+	// Plan The canonical query plan code checked and rendered
+	Plan     *FreeAskPlan `json:"plan,omitempty"`
+	Previous *struct {
+		AskedAt string             `json:"askedAt"`
+		Numbers map[string]float32 `json:"numbers"`
+		Version int                `json:"version"`
+	} `json:"previous,omitempty"`
+	QuestionId *string   `json:"questionId,omitempty"`
+	Read       *[]string `json:"read,omitempty"`
+
+	// ReadAs The question CEAP answered, rendered by code from the plan: CEAP read this as ...
+	ReadAs     *string           `json:"readAs,omitempty"`
+	Readings   *[]FreeAskReading `json:"readings,omitempty"`
+	ReusedFrom *struct {
+		AskId   string `json:"askId"`
+		AskedAt string `json:"askedAt"`
+	} `json:"reusedFrom,omitempty"`
+	Rows     *[]FreeAskRow      `json:"rows,omitempty"`
+	Sql      *string            `json:"sql,omitempty"`
+	State    FreeAskAnswerState `json:"state"`
+	Strength *string            `json:"strength,omitempty"`
+
+	// Text The answer; every number phrase in it was written by code
+	Text    *string `json:"text,omitempty"`
+	Version *int    `json:"version,omitempty"`
+}
+
+// FreeAskAnswerState defines model for FreeAskAnswer.State.
+type FreeAskAnswerState string
+
+// FreeAskPlan The canonical query plan code checked and rendered
+type FreeAskPlan map[string]any
+
+// FreeAskReading defines model for FreeAskReading.
+type FreeAskReading struct {
+	// Plan The canonical query plan code checked and rendered
+	Plan   FreeAskPlan `json:"plan"`
+	ReadAs string      `json:"readAs"`
+}
+
+// FreeAskRequest defines model for FreeAskRequest.
+type FreeAskRequest struct {
+	// AskId The ask id of the clarify answer the reading belongs to
+	AskId *string `json:"askId,omitempty"`
+
+	// Plan A canonical plan from an earlier answer, sent by Run again
+	Plan *map[string]any `json:"plan,omitempty"`
+
+	// Reading The reading picked from a clarify answer
+	Reading *int `json:"reading,omitempty"`
+
+	// Text The question in the asker's own words
+	Text *string `json:"text,omitempty"`
+}
+
+// FreeAskRow defines model for FreeAskRow.
+type FreeAskRow struct {
+	Keys   []string           `json:"keys"`
+	Rows   float32            `json:"rows"`
+	Values map[string]float32 `json:"values"`
 }
 
 // GapRow defines model for GapRow.
@@ -7078,6 +7179,9 @@ type PresignUploadPartsJSONRequestBody = UploadPartsRequest
 // RemineFamiliesJSONRequestBody defines body for RemineFamilies for application/json ContentType.
 type RemineFamiliesJSONRequestBody RemineFamiliesJSONBody
 
+// AskCeapJSONRequestBody defines body for AskCeap for application/json ContentType.
+type AskCeapJSONRequestBody = FreeAskRequest
+
 // SetRowNounJSONRequestBody defines body for SetRowNoun for application/json ContentType.
 type SetRowNounJSONRequestBody SetRowNounJSONBody
 
@@ -7756,6 +7860,25 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 	RemineFamilies(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskCeapWithBody Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/asks (the `AskCeap` operationId).
+	AskCeapWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AskCeap Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/asks (the `AskCeap` operationId).
+	AskCeap(ctx context.Context, id DatasetId, body AskCeapJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetFreeAsk Read a running or finished free ask; a finished query is turned into its answer on this read
+	//
+	// Corresponds with GET /families/{id}/asks/{askId} (the `GetFreeAsk` operationId).
+	GetFreeAsk(ctx context.Context, id DatasetId, askId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetFlows Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 	//
@@ -9807,6 +9930,55 @@ func (c *Client) RemineFamiliesWithBody(ctx context.Context, contentType string,
 // Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 func (c *Client) RemineFamilies(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewRemineFamiliesRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskCeapWithBody Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/asks (the `AskCeap` operationId).
+func (c *Client) AskCeapWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskCeapRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AskCeap Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/asks (the `AskCeap` operationId).
+func (c *Client) AskCeap(ctx context.Context, id DatasetId, body AskCeapJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAskCeapRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetFreeAsk Read a running or finished free ask; a finished query is turned into its answer on this read
+//
+// Corresponds with GET /families/{id}/asks/{askId} (the `GetFreeAsk` operationId).
+func (c *Client) GetFreeAsk(ctx context.Context, id DatasetId, askId string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFreeAskRequest(c.Server, id, askId)
 	if err != nil {
 		return nil, err
 	}
@@ -14337,6 +14509,94 @@ func NewRemineFamiliesRequestWithBody(server string, contentType string, body io
 	return req, nil
 }
 
+// NewAskCeapRequest calls the generic AskCeap builder with application/json body
+func NewAskCeapRequest(server string, id DatasetId, body AskCeapJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAskCeapRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewAskCeapRequestWithBody constructs an http.Request for the AskCeap method, with any body, and a specified content type
+func NewAskCeapRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/asks"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetFreeAskRequest constructs an http.Request for the GetFreeAsk method
+func NewGetFreeAskRequest(server string, id DatasetId, askId string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "askId", askId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/asks/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetFlowsRequest constructs an http.Request for the GetFlows method
 func NewGetFlowsRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -18634,6 +18894,27 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /families/remine (the `RemineFamilies` operationId).
 	RemineFamiliesWithResponse(ctx context.Context, body RemineFamiliesJSONRequestBody, reqEditors ...RequestEditorFn) (*RemineFamiliesResponse, error)
+
+	// AskCeapWithBodyWithResponse Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/asks (the `AskCeap` operationId).
+	AskCeapWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskCeapResponse, error)
+
+	// AskCeapWithResponse Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/asks (the `AskCeap` operationId).
+	AskCeapWithResponse(ctx context.Context, id DatasetId, body AskCeapJSONRequestBody, reqEditors ...RequestEditorFn) (*AskCeapResponse, error)
+
+	// GetFreeAskWithResponse Read a running or finished free ask; a finished query is turned into its answer on this read
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/asks/{askId} (the `GetFreeAsk` operationId).
+	GetFreeAskWithResponse(ctx context.Context, id DatasetId, askId string, reqEditors ...RequestEditorFn) (*GetFreeAskResponse, error)
 
 	// GetFlowsWithResponse Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 	//
@@ -23406,6 +23687,144 @@ func (r RemineFamiliesResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r RemineFamiliesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AskCeapResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FreeAskAnswer
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+	// JSON503 the response for an HTTP 503 `application/json` response
+	JSON503 *ServiceUnavailable
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AskCeapResponse) GetJSON200() *FreeAskAnswer {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AskCeapResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AskCeapResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AskCeapResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r AskCeapResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetJSON503 returns the response for an HTTP 503 `application/json` response
+func (r AskCeapResponse) GetJSON503() *ServiceUnavailable {
+	return r.JSON503
+}
+
+// GetBody returns the raw response body bytes
+func (r AskCeapResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AskCeapResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AskCeapResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AskCeapResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetFreeAskResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FreeAskAnswer
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON502 the response for an HTTP 502 `application/json` response
+	JSON502 *BadGateway
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFreeAskResponse) GetJSON200() *FreeAskAnswer {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetFreeAskResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetFreeAskResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON502 returns the response for an HTTP 502 `application/json` response
+func (r GetFreeAskResponse) GetJSON502() *BadGateway {
+	return r.JSON502
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFreeAskResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFreeAskResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFreeAskResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFreeAskResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -29998,6 +30417,45 @@ func (c *ClientWithResponses) RemineFamiliesWithResponse(ctx context.Context, bo
 	return ParseRemineFamiliesResponse(rsp)
 }
 
+// AskCeapWithBodyWithResponse Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/asks (the `AskCeap` operationId).
+func (c *ClientWithResponses) AskCeapWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AskCeapResponse, error) {
+	rsp, err := c.AskCeapWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskCeapResponse(rsp)
+}
+
+// AskCeapWithResponse Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/asks (the `AskCeap` operationId).
+func (c *ClientWithResponses) AskCeapWithResponse(ctx context.Context, id DatasetId, body AskCeapJSONRequestBody, reqEditors ...RequestEditorFn) (*AskCeapResponse, error) {
+	rsp, err := c.AskCeap(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAskCeapResponse(rsp)
+}
+
+// GetFreeAskWithResponse Read a running or finished free ask; a finished query is turned into its answer on this read
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/asks/{askId} (the `GetFreeAsk` operationId).
+func (c *ClientWithResponses) GetFreeAskWithResponse(ctx context.Context, id DatasetId, askId string, reqEditors ...RequestEditorFn) (*GetFreeAskResponse, error) {
+	rsp, err := c.GetFreeAsk(ctx, id, askId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFreeAskResponse(rsp)
+}
+
 // GetFlowsWithResponse Read the flows CEAP runs for a family and the flows it proposes, with live state, times and cost. Read-only; engineer fields only with administer on the owning unit
 //
 // Returns a wrapper object for the known response body format(s).
@@ -34567,6 +35025,114 @@ func ParseRemineFamiliesResponse(rsp *http.Response) (*RemineFamiliesResponse, e
 			return nil, err
 		}
 		response.JSON403 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAskCeapResponse parses an HTTP response from a AskCeapWithResponse call
+func ParseAskCeapResponse(rsp *http.Response) (*AskCeapResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AskCeapResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FreeAskAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 503:
+		var dest ServiceUnavailable
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON503 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetFreeAskResponse parses an HTTP response from a GetFreeAskWithResponse call
+func ParseGetFreeAskResponse(rsp *http.Response) (*GetFreeAskResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFreeAskResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FreeAskAnswer
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 502:
+		var dest BadGateway
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON502 = &dest
 
 	}
 

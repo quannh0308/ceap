@@ -11,6 +11,46 @@ import (
 
 var Tools = []Tool{
 	{
+		Name:        "ask_ceap",
+		Operation:   "AskCeap",
+		Description: "Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer",
+		InputSchema: json.RawMessage(`{"$defs":{"FreeAskRequest":{"properties":{"askId":{"description":"The ask id of the clarify answer the reading belongs to","maxLength":40,"type":"string"},"plan":{"additionalProperties":true,"description":"A canonical plan from an earlier answer, sent by Run again","type":"object"},"reading":{"description":"The reading picked from a clarify answer","maximum":2,"minimum":0,"type":"integer"},"text":{"description":"The question in the asker's own words","maxLength":1000,"type":"string"}},"type":"object"}},"additionalProperties":false,"properties":{"body":{"$ref":"#/$defs/FreeAskRequest"},"id":{"type":"string"}},"required":["id","body"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id   gen.DatasetId               `json:"id"`
+				Body *gen.AskCeapJSONRequestBody `json:"body"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.AskCeap(ctx, gen.AskCeapRequestObject{Id: in.Id, Body: in.Body})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitAskCeapResponse)
+		},
+	},
+	{
+		Name:        "ask_ceap_result",
+		Operation:   "GetFreeAsk",
+		Description: "Read a running or finished free ask; a finished query is turned into its answer on this read",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"askId":{"pattern":"^[A-Za-z0-9]{1,40}$","type":"string"},"id":{"type":"string"}},"required":["id","askId"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id    gen.DatasetId `json:"id"`
+				AskId string        `json:"askId"`
+			}
+			if err := decodeArgs(args, &in, "id", "askId"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetFreeAsk(ctx, gen.GetFreeAskRequestObject{Id: in.Id, AskId: in.AskId})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetFreeAskResponse)
+		},
+	},
+	{
 		Name:        "data_brain",
 		Operation:   "GetDataBrain",
 		Description: "Read what CEAP learned about a dataset family - its trained models, their quality against the rule, their drivers and the state of the learning loop",

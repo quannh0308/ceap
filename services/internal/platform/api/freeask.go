@@ -1,0 +1,262 @@
+package api
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/platform/access"
+	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/llm"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/understand/askceap"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/clean"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
+)
+
+const bytesPerRow = 50
+
+// AskCeap answers a free ask about a family through a checked plan; a new run needs analyse on the family.
+func (s *Server) AskCeap(ctx context.Context, req gen.AskCeapRequestObject) (gen.AskCeapResponseObject, error) {
+	if s.deps.FreeAsk.Model == nil || s.deps.Home.Blobs == nil {
+		return gen.AskCeap503JSONResponse{ServiceUnavailableJSONResponse: gen.ServiceUnavailableJSONResponse{Code: "no_model", Message: "this stage answers no free ask"}}, nil
+	}
+	r, err := readFreeAsk(req.Body)
+	if err != nil {
+		return gen.AskCeap400JSONResponse{BadRequestJSONResponse: gen.BadRequestJSONResponse{Code: "bad_ask", Message: err.Error()}}, nil
+	}
+	c, err := s.freeAskCall(ctx, req.Id, r)
+	if err != nil {
+		return nil, err
+	}
+	ans, err := s.asker().Ask(ctx, c)
+	if refused := asRefusal(err); refused != nil {
+		ans, err = *refused, nil
+	}
+	if errors.Is(err, llm.ErrUnavailable) {
+		return gen.AskCeap503JSONResponse{ServiceUnavailableJSONResponse: gen.ServiceUnavailableJSONResponse{Code: "model_unavailable", Message: err.Error()}}, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return gen.AskCeap200JSONResponse(convertFreeAnswer(&ans)), nil
+}
+
+// GetFreeAsk reads a running or finished free ask and finishes it when its queries are done.
+func (s *Server) GetFreeAsk(ctx context.Context, req gen.GetFreeAskRequestObject) (gen.GetFreeAskResponseObject, error) {
+	if s.deps.Home.Blobs == nil {
+		return gen.GetFreeAsk404JSONResponse{NotFoundJSONResponse: gen.NotFoundJSONResponse{Code: "not_found", Message: "no such ask"}}, nil
+	}
+	c, err := s.freeAskCall(ctx, req.Id, askceap.Request{})
+	if err != nil {
+		return nil, err
+	}
+	ans, found, err := s.asker().Resume(ctx, c, req.AskId)
+	if refused := asRefusal(err); refused != nil {
+		ans, found, err = *refused, true, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	if !found {
+		return gen.GetFreeAsk404JSONResponse{NotFoundJSONResponse: gen.NotFoundJSONResponse{Code: "not_found", Message: askceap.NoData}}, nil
+	}
+	return gen.GetFreeAsk200JSONResponse(convertFreeAnswer(&ans)), nil
+}
+
+// asRefusal turns a refused plan or a budget limit into an answer that says why, not an error.
+func asRefusal(err error) *askceap.Answer {
+	var r *askceap.Refusal
+	var limit *org.LimitError
+	switch {
+	case errors.As(err, &r):
+		return &askceap.Answer{State: askceap.StateCannot, Text: "CEAP could not run this: " + r.Reason + "."}
+	case errors.As(err, &limit):
+		return &askceap.Answer{State: askceap.StateCannot, Text: "CEAP did not run this: " + limit.Error() + "."}
+	}
+	return nil
+}
+
+func readFreeAsk(b *gen.AskCeapJSONRequestBody) (askceap.Request, error) {
+	if b == nil {
+		return askceap.Request{}, errors.New("the body is empty")
+	}
+	r := askceap.Request{Text: strings.TrimSpace(deref(b.Text)), Reading: b.Reading, AskID: deref(b.AskId)}
+	if b.Plan != nil {
+		body, _ := json.Marshal(b.Plan)
+		var p askceap.Plan
+		if err := json.Unmarshal(body, &p); err != nil {
+			return r, fmt.Errorf("the plan does not read: %w", err)
+		}
+		r.Plan = &p
+	}
+	if r.Text == "" && r.Plan == nil && r.Reading == nil {
+		return r, errors.New("ask a question in text, or send a plan or a reading")
+	}
+	if r.Reading != nil && r.AskID == "" {
+		return r, errors.New("a reading needs the askId of its clarify answer")
+	}
+	return r, nil
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
+func convertFreeAnswer(a *askceap.Answer) gen.FreeAskAnswer {
+	body, _ := json.Marshal(a)
+	var out gen.FreeAskAnswer
+	_ = json.Unmarshal(body, &out)
+	return out
+}
+
+func (s *Server) asker() *askceap.Asker {
+	d := &s.deps.FreeAsk
+	return &askceap.Asker{Model: d.Model, Runner: freeAskRunner{d: d, blobs: s.deps.Home.Blobs, newID: s.deps.NewID}, Store: freeAskStore{blobs: s.deps.Home.Blobs, now: s.deps.Now},
+		Budget: freeAskBudget{limits: s.deps.Limits, now: s.deps.Now}, Knowledge: d.Knowledge, Now: s.deps.Now, NewID: s.deps.NewID, Sleep: dataset.SleepContext}
+}
+
+// freeAskCall builds what a free ask may read: the family's tables and cube at their current versions, its loaded
+// lookups, the datasets the caller may read and whether they may run new SQL.
+func (s *Server) freeAskCall(ctx context.Context, id string, r askceap.Request) (*askceap.Call, error) {
+	f, _, err := s.loadFamily(ctx, id)
+	if err != nil {
+		return nil, err
+	}
+	c := &askceap.Call{Scope: &askceap.Scope{Family: f.ID, Unit: s.probeGate(ctx, f.ID).unit}, Request: r}
+	enriched, models, err := s.askInputs(ctx, f)
+	if err != nil {
+		return nil, err
+	}
+	if c.Allowed, err = s.freeAskAllowed(ctx, f, enriched); err != nil {
+		return nil, err
+	}
+	d, err := access.ReachOf(ctx).Decide(ctx, access.Object{Kind: "dataset", ID: f.ID}, org.Analyse)
+	if err != nil {
+		return nil, err
+	}
+	c.Analyse = d.Allow
+	c.Scope.Fingerprint = cube.Fingerprint(enriched, models)
+	if err := s.addFreeAskTables(ctx, f, c); err != nil {
+		return nil, err
+	}
+	s.addLookups(ctx, enriched, c.Scope)
+	return c, nil
+}
+
+func (s *Server) freeAskAllowed(ctx context.Context, f home.Family, enriched map[string]cube.Enriched) ([]string, error) {
+	ids := []string{}
+	for _, m := range f.Members {
+		ids = append(ids, m.Dataset)
+	}
+	for k := range enriched {
+		if e := enriched[k]; e.Ready() && e.Dataset != "" {
+			ids = append(ids, e.Dataset)
+		}
+	}
+	slices.Sort(ids)
+	return access.Keep(ctx, access.ReachOf(ctx), "ask_ceap", org.Read, slices.Compact(ids), func(id *string) access.Object {
+		return access.Object{Kind: "dataset", ID: *id}
+	})
+}
+
+func (s *Server) addFreeAskTables(ctx context.Context, f home.Family, c *askceap.Call) error {
+	p, hasCube, err := s.storyMember(ctx, f)
+	if err != nil {
+		return err
+	}
+	if hasCube {
+		st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+		if err != nil {
+			return err
+		}
+		hasCube = found && st.Status == cube.StatusBuilt && slices.Contains(c.Allowed, p.Dataset)
+		c.Scope.CubeAt = st.At
+		sum := sha256.Sum256([]byte(clean.Keep(p.Rules, p.Derived())))
+		c.Scope.RuleHash = hex.EncodeToString(sum[:8])
+	}
+	for _, m := range f.Members {
+		if !slices.Contains(c.Allowed, m.Dataset) {
+			continue
+		}
+		t := f.Table(m.Dataset)
+		base := baseTable(f, &t)
+		if hasCube && m.Dataset == p.Dataset {
+			base.Rules = clean.Keep(p.Rules, p.Derived())
+			c.Scope.Tables = append(c.Scope.Tables, cubeTable(f, &p, &t, &base))
+			c.Scope.DataDate = dataDate(&t, p.Time)
+		}
+		c.Scope.Tables = append(c.Scope.Tables, base)
+	}
+	c.Questions, err = s.storedQuestions(ctx, f, p, hasCube)
+	return err
+}
+
+func dataDate(t *business.Table, column string) string {
+	if col, ok := t.Column(column); ok && col.Max != nil {
+		return (*col.Max)[:min(10, len(*col.Max))]
+	}
+	return ""
+}
+
+func baseTable(f home.Family, t *business.Table) askceap.Table {
+	out := askceap.Table{Name: "ds_" + t.Dataset, Dataset: t.Dataset, Version: t.Version, Noun: f.Nouns[t.Dataset], Rows: t.Rows, Bytes: t.Rows * bytesPerRow, Units: map[string]string{}}
+	hidden := cube.HiddenColumns(*t)
+	for i := range t.Columns {
+		c := &t.Columns[i]
+		col := askceap.Column{Name: c.Name, Type: c.Type, Distinct: c.DistinctCount, Time: business.IsTime(*c),
+			Hidden: slices.Contains(hidden, c.Name) || c.Masked || strings.HasSuffix(c.Name, "__h") || slices.Contains(t.Key, c.Name) && c.DistinctCount > cube.MaxCoarse}
+		if !col.Hidden && c.DistinctCount <= askceap.MaxValues {
+			col.Values = knownValues(c)
+		}
+		if u := unitOf(t, c.Name); u != "" {
+			out.Units[c.Name] = u
+		}
+		out.Columns = append(out.Columns, col)
+	}
+	return out
+}
+
+func knownValues(c *dataset.ColumnProfile) []string {
+	if int64(len(c.TopValues)) < c.DistinctCount {
+		return nil
+	}
+	var out []string
+	for _, v := range c.TopValues {
+		if v.Count >= cube.MinCellRows {
+			out = append(out, v.Value)
+		}
+	}
+	return out
+}
+
+var unitWords = []struct{ word, unit string }{{"dollar", "dollars"}, {"usd", "dollars"}, {"mile", "miles"}, {"second", "seconds"}, {"minute", "minutes"},
+	{"czk", "CZK"}, {"crown", "CZK"}, {"percent", "percent"}, {"gb", "GB"}, {"month", "months"}}
+
+// unitOf reads a column's unit from the meaning CEAP stored for it; a column with no unit in its meaning has none.
+func unitOf(t *business.Table, column string) string {
+	if column == "_duration" {
+		return "seconds"
+	}
+	if t.Notes == nil {
+		return ""
+	}
+	meaning := strings.ToLower(t.Notes.Meaning[column])
+	for _, w := range unitWords {
+		if strings.Contains(meaning, w.word) {
+			return w.unit
+		}
+	}
+	return ""
+}

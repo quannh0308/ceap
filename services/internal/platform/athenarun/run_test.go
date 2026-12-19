@@ -103,3 +103,22 @@ func TestNoOtherFileStartsAnAthenaQuery(t *testing.T) {
 		t.Fatalf("StartQueryExecution outside the runner: %v %v", found, err)
 	}
 }
+
+func TestStartReturnsAtOnceAndReadFinishesTheQueryLater(t *testing.T) {
+	f := &fake{states: []types.QueryExecutionState{types.QueryExecutionStateRunning, types.QueryExecutionStateSucceeded, types.QueryExecutionStateFailed}}
+	r := Runner{Client: f, Sleep: noSleep}
+	id, err := r.Start(context.Background(), Query{SQL: "SELECT 1", Workgroup: "w"})
+	if err != nil || id != "q1" || f.polls != 0 {
+		t.Fatalf("%s %v %d", id, err, f.polls)
+	}
+	if _, done, err := r.Read(context.Background(), id); done || err != nil {
+		t.Fatalf("a running query read as done: %v", err)
+	}
+	res, done, err := r.Read(context.Background(), id)
+	if !done || err != nil || res.Scanned != 42 || len(res.Rows) != 3 {
+		t.Fatalf("%+v %v %v", res, done, err)
+	}
+	if _, done, err := r.Read(context.Background(), id); !done || !errors.Is(err, ErrFailed) {
+		t.Fatalf("a failed query: %v %v", done, err)
+	}
+}

@@ -137,6 +137,7 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 			slog.WarnContext(ctx, "rollup refresh after mining failed", "dataset", id, "error", rerr)
 		}
 	}
+	s.startRefresh(ctx, id)
 	return stored, nil
 }
 

@@ -12,6 +12,7 @@ import (
 const (
 	KindAI          = "ai"
 	KindGlue        = "glue"
+	KindAthena      = "athena"
 	USDPerDPUHour   = 0.44
 	USDPerFlexHour  = 0.29
 	ClassFlex       = "FLEX"
@@ -117,8 +118,11 @@ func (e *LimitError) Error() string {
 func (e *LimitError) Unwrap() error { return ErrOverLimit }
 
 func budgetName(kind string) string {
-	if kind == KindAI {
+	switch kind {
+	case KindAI:
 		return "AI"
+	case KindAthena:
+		return "Athena"
 	}
 	return "Data jobs"
 }

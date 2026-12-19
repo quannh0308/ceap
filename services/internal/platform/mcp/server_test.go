@@ -21,6 +21,8 @@ import (
 )
 
 var wantTools = map[string]string{
+	"ask_ceap":          "AskCeap",
+	"ask_ceap_result":   "GetFreeAsk",
 	"get_memo":          "GetMemo",
 	"get_model_gaps":    "GetModelGaps",
 	"get_model_health":  "GetModelHealth",

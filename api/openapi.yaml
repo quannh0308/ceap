@@ -1071,6 +1071,66 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /families/{id}/asks:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: askCeap
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      x-mcp-tool: ask_ceap
+      x-mcp-access: read
+      summary: Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/FreeAskRequest"
+      responses:
+        "200":
+          description: The answer, or a running, clarify, needs_analyse or cannot_answer state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeAskAnswer"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
+        "503":
+          $ref: "#/components/responses/ServiceUnavailable"
+  /families/{id}/asks/{askId}:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+      - name: askId
+        in: path
+        required: true
+        schema: { type: string, pattern: "^[A-Za-z0-9]{1,40}$" }
+    get:
+      operationId: getFreeAsk
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      x-mcp-tool: ask_ceap_result
+      x-mcp-access: read
+      summary: Read a running or finished free ask; a finished query is turned into its answer on this read
+      responses:
+        "200":
+          description: The answer or its running state
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FreeAskAnswer"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "502":
+          $ref: "#/components/responses/BadGateway"
   /families/{id}/pipeline:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -8543,6 +8603,70 @@ components:
         resource: { type: string }
         states: { type: array, items: { type: string } }
         execution: { type: string }
+    FreeAskRequest:
+      type: object
+      properties:
+        text: { type: string, maxLength: 1000, description: The question in the asker's own words }
+        reading: { type: integer, minimum: 0, maximum: 2, description: The reading picked from a clarify answer }
+        askId: { type: string, maxLength: 40, description: The ask id of the clarify answer the reading belongs to }
+        plan:
+          type: object
+          additionalProperties: true
+          description: A canonical plan from an earlier answer, sent by Run again
+    FreeAskPlan:
+      type: object
+      additionalProperties: true
+      description: The canonical query plan code checked and rendered
+    FreeAskReading:
+      type: object
+      required: [readAs, plan]
+      properties:
+        readAs: { type: string }
+        plan: { $ref: "#/components/schemas/FreeAskPlan" }
+    FreeAskRow:
+      type: object
+      required: [keys, values, rows]
+      properties:
+        keys: { type: array, items: { type: string } }
+        values: { type: object, additionalProperties: { type: number } }
+        rows: { type: number }
+    FreeAskAnswer:
+      type: object
+      required: [state, askId, costUsd, hiddenGroups]
+      properties:
+        state: { type: string, enum: [answered, cannot_answer, clarify, needs_analyse, running] }
+        askId: { type: string }
+        readAs: { type: string, description: "The question CEAP answered, rendered by code from the plan: CEAP read this as ..." }
+        text: { type: string, description: The answer; every number phrase in it was written by code }
+        numbers: { type: object, additionalProperties: { type: number } }
+        phrases: { type: object, additionalProperties: { type: string } }
+        strength: { type: string }
+        sql: { type: string }
+        version: { type: integer }
+        dataDate: { type: string }
+        costUsd: { type: number }
+        hiddenGroups: { type: integer }
+        reusedFrom:
+          type: object
+          required: [askId, askedAt]
+          properties:
+            askId: { type: string }
+            askedAt: { type: string }
+        previous:
+          type: object
+          required: [version, numbers, askedAt]
+          properties:
+            version: { type: integer }
+            numbers: { type: object, additionalProperties: { type: number } }
+            askedAt: { type: string }
+        limits: { type: array, items: { type: string } }
+        readings: { type: array, items: { $ref: "#/components/schemas/FreeAskReading" } }
+        plan: { $ref: "#/components/schemas/FreeAskPlan" }
+        read: { type: array, items: { type: string } }
+        rows: { type: array, items: { $ref: "#/components/schemas/FreeAskRow" } }
+        questionId: { type: string }
+        offer: { type: string }
+        askedAt: { type: string }
     Understood:
       type: object
       required: [id, name, lanes, arrows, engineer]

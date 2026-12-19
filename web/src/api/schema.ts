@@ -701,6 +701,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/asks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer */
+        post: operations["askCeap"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/asks/{askId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                askId: string;
+            };
+            cookie?: never;
+        };
+        /** Read a running or finished free ask; a finished query is turned into its answer on this read */
+        get: operations["getFreeAsk"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{id}/pipeline": {
         parameters: {
             query?: never;
@@ -5767,6 +5806,73 @@ export interface components {
             states: string[];
             execution?: string;
         };
+        FreeAskRequest: {
+            /** @description The question in the asker's own words */
+            text?: string;
+            /** @description The reading picked from a clarify answer */
+            reading?: number;
+            /** @description The ask id of the clarify answer the reading belongs to */
+            askId?: string;
+            /** @description A canonical plan from an earlier answer, sent by Run again */
+            plan?: {
+                [key: string]: unknown;
+            };
+        };
+        /** @description The canonical query plan code checked and rendered */
+        FreeAskPlan: {
+            [key: string]: unknown;
+        };
+        FreeAskReading: {
+            readAs: string;
+            plan: components["schemas"]["FreeAskPlan"];
+        };
+        FreeAskRow: {
+            keys: string[];
+            values: {
+                [key: string]: number;
+            };
+            rows: number;
+        };
+        FreeAskAnswer: {
+            /** @enum {string} */
+            state: "answered" | "cannot_answer" | "clarify" | "needs_analyse" | "running";
+            askId: string;
+            /** @description The question CEAP answered, rendered by code from the plan: CEAP read this as ... */
+            readAs?: string;
+            /** @description The answer; every number phrase in it was written by code */
+            text?: string;
+            numbers?: {
+                [key: string]: number;
+            };
+            phrases?: {
+                [key: string]: string;
+            };
+            strength?: string;
+            sql?: string;
+            version?: number;
+            dataDate?: string;
+            costUsd: number;
+            hiddenGroups: number;
+            reusedFrom?: {
+                askId: string;
+                askedAt: string;
+            };
+            previous?: {
+                version: number;
+                numbers: {
+                    [key: string]: number;
+                };
+                askedAt: string;
+            };
+            limits?: string[];
+            readings?: components["schemas"]["FreeAskReading"][];
+            plan?: components["schemas"]["FreeAskPlan"];
+            read?: string[];
+            rows?: components["schemas"]["FreeAskRow"][];
+            questionId?: string;
+            offer?: string;
+            askedAt?: string;
+        };
         Understood: {
             id: string;
             name: string;
@@ -7940,6 +8046,63 @@ export interface operations {
             400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    askCeap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FreeAskRequest"];
+            };
+        };
+        responses: {
+            /** @description The answer, or a running, clarify, needs_analyse or cannot_answer state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAskAnswer"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
+            503: components["responses"]["ServiceUnavailable"];
+        };
+    };
+    getFreeAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                askId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The answer or its running state */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FreeAskAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            502: components["responses"]["BadGateway"];
         };
     };
     getPipeline: {

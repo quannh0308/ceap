@@ -100,5 +100,8 @@ func (s *Server) AskFamily(ctx context.Context, id string) error {
 		return ErrBriefStoreMissing
 	}
 	_, _, _, err = s.familyAsked(context.WithValue(ctx, askingNowKey{}, true), f)
+	if err == nil {
+		s.startRefresh(ctx, f.ID)
+	}
 	return err
 }

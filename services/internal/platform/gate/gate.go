@@ -42,6 +42,8 @@ type Request struct {
 	Record         *Record `json:"record"`
 	Reservation    string  `json:"reservation"`
 	Cost           float64 `json:"cost"`
+	// Kind is the budget kind the step reserves under: glue unless the step names athena.
+	Kind string `json:"kind,omitempty"`
 }
 
 // Response carries the reservation id the next state passes to its job.
@@ -117,7 +119,11 @@ func (g Gate) reserve(ctx context.Context, r Request) (Response, error) {
 	if r.CapUSD > 0 && usd > r.CapUSD {
 		return Response{}, g.refuseCap(ctx, r, usd)
 	}
-	id, err := g.Limits.CheckStart(ctx, r.Unit, org.KindGlue, usd, g.Now().Add(time.Duration(r.TimeoutMinutes)*time.Minute))
+	kind := org.KindGlue
+	if r.Kind == org.KindAthena {
+		kind = org.KindAthena
+	}
+	id, err := g.Limits.CheckStart(ctx, r.Unit, kind, usd, g.Now().Add(time.Duration(r.TimeoutMinutes)*time.Minute))
 	var limit *org.LimitError
 	if errors.As(err, &limit) {
 		return Response{}, g.refuse(ctx, r, limit)

@@ -50,15 +50,11 @@ type Runner struct {
 }
 
 func (r Runner) Run(ctx context.Context, q Query) (Result, error) {
-	in := &athena.StartQueryExecutionInput{QueryString: aws.String(q.SQL), WorkGroup: aws.String(q.Workgroup), ExecutionParameters: q.Params, ResultConfiguration: q.Results}
-	if q.Catalog != "" || q.Database != "" {
-		in.QueryExecutionContext = &types.QueryExecutionContext{Catalog: optional(q.Catalog), Database: optional(q.Database)}
-	}
-	start, err := r.Client.StartQueryExecution(ctx, in)
+	id, err := r.Start(ctx, q)
 	if err != nil {
-		return Result{}, fmt.Errorf("start: %w: %w", ErrFailed, err)
+		return Result{}, err
 	}
-	res := Result{ID: aws.ToString(start.QueryExecutionId)}
+	res := Result{ID: id}
 	if res.Scanned, err = r.wait(ctx, res.ID); err != nil {
 		return res, err
 	}
@@ -122,4 +118,39 @@ func Strings(rows []types.Row) [][]string {
 		out = append(out, cells)
 	}
 	return out
+}
+
+// Start starts a query and returns its id without waiting, for a run that a later read finishes.
+func (r Runner) Start(ctx context.Context, q Query) (string, error) {
+	in := &athena.StartQueryExecutionInput{QueryString: aws.String(q.SQL), WorkGroup: aws.String(q.Workgroup), ExecutionParameters: q.Params, ResultConfiguration: q.Results}
+	if q.Catalog != "" || q.Database != "" {
+		in.QueryExecutionContext = &types.QueryExecutionContext{Catalog: optional(q.Catalog), Database: optional(q.Database)}
+	}
+	out, err := r.Client.StartQueryExecution(ctx, in)
+	if err != nil {
+		return "", fmt.Errorf("start: %w: %w", ErrFailed, err)
+	}
+	return aws.ToString(out.QueryExecutionId), nil
+}
+
+// Read reads a started query once: done is false while it runs, and a finished query returns its rows.
+func (r Runner) Read(ctx context.Context, id string) (res Result, done bool, err error) {
+	out, err := r.Client.GetQueryExecution(ctx, &athena.GetQueryExecutionInput{QueryExecutionId: aws.String(id)})
+	if err != nil {
+		return Result{}, false, fmt.Errorf("query %s: %w: %w", id, ErrFailed, err)
+	}
+	q := out.QueryExecution
+	switch q.Status.State {
+	case types.QueryExecutionStateSucceeded:
+	case types.QueryExecutionStateFailed, types.QueryExecutionStateCancelled:
+		return Result{}, true, fmt.Errorf("query %s %s: %s: %w", id, q.Status.State, aws.ToString(q.Status.StateChangeReason), ErrFailed)
+	default:
+		return Result{}, false, nil
+	}
+	res = Result{ID: id}
+	if q.Statistics != nil {
+		res.Scanned = aws.ToInt64(q.Statistics.DataScannedInBytes)
+	}
+	res.Rows, err = r.collect(ctx, id)
+	return res, true, err
 }

@@ -115,6 +115,8 @@ type Deps struct {
 	Uploads         UploadDeps
 	// Flows reads the schedules, rules, machines and job runs behind the drawn flows, read-only.
 	Flows pipeline.Live
+	// FreeAsk answers free-text questions; a stage with no model answers none.
+	FreeAsk FreeAskDeps
 
 	Now    func() time.Time
 	Actor  func(context.Context) string

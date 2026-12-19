@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log"
@@ -38,9 +39,15 @@ type event struct {
 	Bytes  int64        `json:"bytes"`
 	Step   string       `json:"step"`
 	Record *gate.Record `json:"record"`
+	// Kind is the budget kind the estimate is held under; a free ask runs under athena.
+	Kind string `json:"kind,omitempty"`
+	// ResultPK and ResultSK name the blob a run started without waiting writes its result to.
+	ResultPK string `json:"resultPk,omitempty"`
+	ResultSK string `json:"resultSk,omitempty"`
 }
 
 type result struct {
+	Error        string        `json:"error,omitempty"`
 	Rows         []readout.Row `json:"rows"`
 	QueryID      string        `json:"queryId"`
 	ScannedBytes int64         `json:"scannedBytes"`
@@ -66,7 +73,7 @@ func run(ctx context.Context, b budget, q runner, e event) (result, error) {
 		step = "query"
 	}
 	est := estimate.Athena(e.Bytes)
-	held, err := b.Handle(ctx, gate.Request{Unit: e.Unit, Step: step, USD: est.USD, TimeoutMinutes: timeoutMinutes, Record: e.Record})
+	held, err := b.Handle(ctx, gate.Request{Unit: e.Unit, Step: step, USD: est.USD, TimeoutMinutes: timeoutMinutes, Record: e.Record, Kind: e.Kind})
 	if err != nil {
 		return result{}, err
 	}
@@ -85,6 +92,28 @@ func run(ctx context.Context, b budget, q runner, e event) (result, error) {
 	return result{Rows: rows, QueryID: id, ScannedBytes: scanned, EstimateUSD: est.USD, ActualUSD: actual}, settleErr
 }
 
+type blobs interface {
+	PutBlob(ctx context.Context, pk, sk string, body []byte, at time.Time) error
+}
+
+// keepResult writes a run's result, or its error, to the blob the event names, so a later read can finish the ask.
+func keepResult(ctx context.Context, results blobs, e event, res result, runErr error) error {
+	if e.ResultPK == "" {
+		return runErr
+	}
+	if runErr != nil {
+		res = result{Error: runErr.Error()}
+	}
+	body, err := json.Marshal(res)
+	if err != nil {
+		return fmt.Errorf("encode the result: %w", err)
+	}
+	if err := results.PutBlob(ctx, e.ResultPK, e.ResultSK, body, time.Now()); err != nil {
+		return errors.Join(runErr, fmt.Errorf("keep the result: %w", err))
+	}
+	return nil
+}
+
 func main() {
 	obs.Install(os.Stdout)
 	ctx := context.Background()
@@ -101,5 +130,9 @@ func main() {
 	}
 	g := gate.Gate{Limits: limits, Costs: store.NewCosts(db, os.Getenv("CEAP_TABLE_NAME")), Now: time.Now}
 	q := readout.NewAthenaRunner(athena.NewFromConfig(awsCfg), os.Getenv("CEAP_HEAVY_WORKGROUP"), os.Getenv("CEAP_TABLE_CATALOG"), dataset.SleepContext).WithWait(queryWait)
-	lambda.Start(func(ctx context.Context, e event) (result, error) { return run(ctx, g, q, e) })
+	results := store.NewBlobs(db, os.Getenv("CEAP_TABLE_NAME"))
+	lambda.Start(func(ctx context.Context, e event) (result, error) {
+		res, err := run(ctx, g, q, e)
+		return res, keepResult(ctx, results, e, res, err)
+	})
 }

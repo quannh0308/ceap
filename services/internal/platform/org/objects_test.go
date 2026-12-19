@@ -333,6 +333,25 @@ func TestAStageWithNoUnitsHoldsGlueToTheStageLimit(t *testing.T) {
 	}
 }
 
+func TestAnAthenaRunReservesUnderItsOwnKindWithinTheStageLimit(t *testing.T) {
+	ctx := context.Background()
+	m := orgtest.NewMem()
+	r := orgtest.NewRecords(m)
+	l := &org.Limiter{Resolver: org.NewResolver(m, nil), Budgets: r, Now: func() time.Time { return now }, NewID: func() string { return "a1" }, StageGlueUSD: 1}
+	if id, err := l.CheckStart(ctx, "", org.KindAthena, 0.01, now.Add(time.Minute)); err != nil || id != "a1" {
+		t.Fatalf("reserve %q %v", id, err)
+	}
+	b, _ := r.ReadBudgets(ctx, []string{org.RootUnit}, org.KindAthena, "2026-12")
+	g, _ := r.ReadBudgets(ctx, []string{org.RootUnit}, org.KindGlue, "2026-12")
+	if b[org.RootUnit].Reserved != 0.01 || g[org.RootUnit].Reserved != 0 {
+		t.Fatalf("athena %+v glue %+v", b, g)
+	}
+	var limit *org.LimitError
+	if _, err := l.CheckStart(ctx, "", org.KindAthena, 2, now.Add(time.Minute)); !errors.As(err, &limit) || !strings.Contains(limit.Error(), "Athena budget") {
+		t.Fatalf("over the stage limit: %v", err)
+	}
+}
+
 func TestASmallEstimateNeverReadsAsZero(t *testing.T) {
 	e := &org.LimitError{Kind: org.KindGlue, UnitName: "Fraud", Used: 0.010267, Limit: 0, Estimate: 0.0001}
 	if got := e.Error(); got != "the Data jobs budget of Fraud has 0.01 USD of 0.00 USD used this month and this job may cost under 0.01 USD; an admin of Fraud can raise it" {

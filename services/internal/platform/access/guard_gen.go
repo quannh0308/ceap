@@ -40,6 +40,16 @@ func (g *Guard) AnswerInboxRequest(ctx context.Context, req gen.AnswerInboxReque
 	return resp, err
 }
 
+func (g *Guard) AskCeap(ctx context.Context, req gen.AskCeapRequestObject) (gen.AskCeapResponseObject, error) {
+	c, err := g.check(ctx, "AskCeap",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.AskCeap(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) CheckSource(ctx context.Context, req gen.CheckSourceRequestObject) (gen.CheckSourceResponseObject, error) {
 	c, err := g.check(ctx, "CheckSource",
 		Ref{Kind: "source", Right: "approve", ID: string(req.Id), Field: "id"})
@@ -403,6 +413,16 @@ func (g *Guard) GetFlows(ctx context.Context, req gen.GetFlowsRequestObject) (ge
 		return nil, err
 	}
 	resp, err := g.inner.GetFlows(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetFreeAsk(ctx context.Context, req gen.GetFreeAskRequestObject) (gen.GetFreeAskResponseObject, error) {
+	c, err := g.check(ctx, "GetFreeAsk",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetFreeAsk(c.ctx, req)
 	return resp, err
 }
 

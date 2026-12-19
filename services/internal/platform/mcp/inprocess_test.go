@@ -76,7 +76,7 @@ func TestClientListsTheReadToolsAndCallsEach(t *testing.T) {
 		names = append(names, tool.Name)
 	}
 	slices.Sort(names)
-	if want := []string{"data_brain", "data_home", "dataset_customers", "draft_program", "explain_action", "explain_app", "explain_candidate", "explain_dataset", "get_memo", "get_model_gaps", "get_model_health", "get_pipeline", "get_readout", "get_unit", "list_actions", "list_apps", "list_audit", "list_candidates", "list_claims", "list_data_needs", "list_findings", "list_gaps", "list_models", "list_packs", "list_products", "list_proposals", "list_questions", "list_units", "preview_actions", "read_brief", "status_columns"}; !slices.Equal(names, want) {
+	if want := []string{"ask_ceap", "ask_ceap_result", "data_brain", "data_home", "dataset_customers", "draft_program", "explain_action", "explain_app", "explain_candidate", "explain_dataset", "get_memo", "get_model_gaps", "get_model_health", "get_pipeline", "get_readout", "get_unit", "list_actions", "list_apps", "list_audit", "list_candidates", "list_claims", "list_data_needs", "list_findings", "list_gaps", "list_models", "list_packs", "list_products", "list_proposals", "list_questions", "list_units", "preview_actions", "read_brief", "status_columns"}; !slices.Equal(names, want) {
 		t.Fatalf("tools = %v", names)
 	}
 	results := callEachTool(t, cs)
