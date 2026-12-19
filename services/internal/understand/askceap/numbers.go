@@ -1,0 +1,226 @@
+package askceap
+
+import (
+	"fmt"
+	"math"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+)
+
+// Group is one result row: its group values and its measures by name.
+type Group struct {
+	Keys   []string           `json:"keys"`
+	Values map[string]float64 `json:"values"`
+	Rows   float64            `json:"rows"`
+}
+
+// Result is what a checked plan's SQL returned, with small groups already dropped.
+type Result struct {
+	Groups  []Group `json:"groups"`
+	Total   *Group  `json:"total,omitempty"`
+	Hidden  int     `json:"hidden"`
+	Dropped int     `json:"dropped"`
+}
+
+// ReadRows reads the rows of the answer SQL by position: the groups, the measures, then the row count. A group under
+// cube.MinCellRows rows is dropped here too, before any model sees it.
+func ReadRows(c *Checked, rows [][]string) []Group { return readRows(c, rows, len(c.Plan.Groups)) }
+
+// ReadTotal reads the one row of the total SQL, which has no group columns.
+func ReadTotal(c *Checked, rows [][]string) *Group {
+	if g := readRows(c, rows, 0); len(g) > 0 {
+		return &g[0]
+	}
+	return nil
+}
+
+func readRows(c *Checked, rows [][]string, groups int) []Group {
+	out := []Group{}
+	for _, r := range rows {
+		g, ok := c.readRow(r, groups)
+		if ok && g.Rows >= cube.MinCellRows {
+			out = append(out, g)
+		}
+	}
+	return out
+}
+
+func (c *Checked) readRow(r []string, n int) (Group, bool) {
+	if len(r) < n+1 {
+		return Group{}, false
+	}
+	g := Group{Keys: slices.Clone(r[:n]), Values: map[string]float64{}}
+	i := n
+	for _, m := range c.Plan.Measures {
+		kind, _ := measureKind(m.Measure)
+		switch {
+		case kind == "quantile" && c.Table.Cube:
+			continue
+		case kind == "share" && c.Table.Cube:
+			a, b := number(r, i), number(r, i+1)
+			i += 2
+			if b > 0 {
+				g.Values[m.Name] = a / b
+			}
+		default:
+			if v, ok := parse(r, i); ok {
+				g.Values[m.Name] = v
+			}
+			i++
+		}
+	}
+	g.Rows = number(r, i)
+	return g, true
+}
+
+func parse(r []string, i int) (float64, bool) {
+	if i >= len(r) || r[i] == "" {
+		return 0, false
+	}
+	v, err := strconv.ParseFloat(r[i], 64)
+	return v, err == nil && !math.IsNaN(v) && !math.IsInf(v, 0)
+}
+
+func number(r []string, i int) float64 {
+	v, _ := parse(r, i)
+	return v
+}
+
+// AddQuantiles merges each group's digest rows in Go and reads the quantile of every quantile measure.
+func AddQuantiles(c *Checked, groups []Group, rows [][]string) {
+	n := len(c.Plan.Groups)
+	by := map[string]cube.Centroids{}
+	for _, r := range rows {
+		if len(r) < n+2 {
+			continue
+		}
+		m, w := number(r, n), number(r, n+1)
+		if w > 0 {
+			key := strings.Join(r[:n], "\x00")
+			by[key] = append(by[key], cube.Centroid{M: m, W: w})
+		}
+	}
+	for _, m := range c.Plan.Measures {
+		kind, args := measureKind(m.Measure)
+		if kind != "quantile" {
+			continue
+		}
+		q, _ := strconv.ParseFloat(args[1], 64)
+		for i := range groups {
+			if v, ok := by[strings.Join(groups[i].Keys, "\x00")].Quantile(q); ok {
+				groups[i].Values[m.Name] = v
+			}
+		}
+	}
+}
+
+// Numbers are every number an answer may say, by name: each result value, each plan literal, and the difference and
+// change between the first and last group when the answer compares groups of one column.
+type Numbers map[string]float64
+
+// BuildNumbers names the numbers of a result.
+func BuildNumbers(c *Checked, r *Result) Numbers {
+	n := Numbers{}
+	for _, g := range r.Groups {
+		for _, m := range c.Plan.Measures {
+			if v, ok := g.Values[m.Name]; ok {
+				n[numberName(m.Name, g.Keys)] = v
+			}
+		}
+		addKeyNumbers(c, g, n)
+	}
+	if r.Total != nil {
+		for name, v := range r.Total.Values {
+			n["total_"+name] = v
+		}
+	}
+	addLiterals(c, n)
+	addChanges(c, r, n)
+	if r.Hidden > 0 {
+		n["hidden_groups"] = float64(r.Hidden)
+	}
+	return n
+}
+
+// addKeyNumbers names the group values that are numbers, such as year 2016 or hour 18, so the model's words can
+// name them by placeholder.
+func addKeyNumbers(c *Checked, g Group, n Numbers) {
+	for i, k := range g.Keys {
+		if v, err := strconv.ParseFloat(k, 64); err == nil && i < len(c.Plan.Groups) {
+			n[slug(c.Plan.Groups[i])+"_"+slug(k)] = v
+		}
+	}
+}
+
+func numberName(measure string, keys []string) string {
+	parts := []string{measure}
+	for _, k := range keys {
+		parts = append(parts, slug(k))
+	}
+	return strings.Join(parts, "_")
+}
+
+func slug(s string) string {
+	var b strings.Builder
+	for _, r := range strings.ToLower(s) {
+		switch {
+		case r >= 'a' && r <= 'z', r >= '0' && r <= '9':
+			b.WriteRune(r)
+		case b.Len() > 0 && !strings.HasSuffix(b.String(), "_"):
+			b.WriteByte('_')
+		}
+	}
+	out := strings.TrimSuffix(b.String(), "_")
+	if out == "" {
+		return "blank"
+	}
+	return out
+}
+
+func addLiterals(c *Checked, n Numbers) {
+	for _, f := range c.Plan.Filters {
+		vals, ok := f.Value.([]any)
+		if !ok {
+			vals = []any{f.Value}
+		}
+		for _, v := range vals {
+			if x, ok := literalNumber(v); ok {
+				n[slug(f.Column)+"_"+slug(fmt.Sprint(v))] = x
+			}
+		}
+	}
+}
+
+func literalNumber(v any) (float64, bool) {
+	if f, ok := v.(float64); ok {
+		return f, true
+	}
+	if s, ok := v.(string); ok && yearValue.MatchString(s) {
+		f, err := strconv.ParseFloat(s, 64)
+		return f, err == nil
+	}
+	return 0, false
+}
+
+// addChanges names the difference and the percent change from the first to the last group, for an answer that
+// groups by one column and shows two groups.
+func addChanges(c *Checked, r *Result, n Numbers) {
+	if len(c.Plan.Groups) != 1 || len(r.Groups) != 2 {
+		return
+	}
+	first, last := r.Groups[0], r.Groups[1]
+	for _, m := range c.Plan.Measures {
+		a, okA := first.Values[m.Name]
+		b, okB := last.Values[m.Name]
+		if !okA || !okB {
+			continue
+		}
+		n["diff_"+m.Name] = b - a
+		if a != 0 {
+			n["pct_"+m.Name] = (b - a) / math.Abs(a) * 100
+		}
+	}
+}

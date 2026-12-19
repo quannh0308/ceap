@@ -1,0 +1,291 @@
+package askceap
+
+import (
+	"cmp"
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+// Refusal is a plan the SQL check refuses, with the reason in words.
+type Refusal struct{ Reason string }
+
+func (r *Refusal) Error() string { return "plan refused: " + r.Reason }
+
+func refuse(format string, args ...any) error { return &Refusal{Reason: fmt.Sprintf(format, args...)} }
+
+// Clarify is a text value that matches no known value of its column, with the nearest known values.
+type Clarify struct {
+	Column  string
+	Asked   string
+	Nearest []string
+}
+
+func (c *Clarify) Error() string { return fmt.Sprintf("no %s is called %q", c.Column, c.Asked) }
+
+// Checked is a plan that passed the SQL check, in canonical form, with what it reads.
+type Checked struct {
+	Plan   Plan
+	Table  *Table
+	Grain  Grain
+	Lookup *Lookup
+}
+
+// Check refuses a plan unless it keeps every rule of the SQL check, and returns it in canonical form.
+func Check(s *Scope, p Plan) (Checked, error) {
+	t, ok := s.table(p.Table)
+	if !ok {
+		return Checked{}, refuse("CEAP may not read table %q for this family", p.Table)
+	}
+	c := Checked{Plan: p, Table: t}
+	if err := c.checkShape(s); err != nil {
+		return Checked{}, err
+	}
+	if err := c.checkMeasures(); err != nil {
+		return Checked{}, err
+	}
+	if err := c.checkGroups(); err != nil {
+		return Checked{}, err
+	}
+	if err := c.checkFilters(); err != nil {
+		return Checked{}, err
+	}
+	if err := c.checkOrder(); err != nil {
+		return Checked{}, err
+	}
+	c.canonicalize()
+	return c, nil
+}
+
+func (c *Checked) checkShape(s *Scope) error {
+	p := &c.Plan
+	if p.Limit < 1 || p.Limit > MaxLimit {
+		return refuse("the limit must be 1 to %d, not %d", MaxLimit, p.Limit)
+	}
+	if len(p.Measures) == 0 {
+		return refuse("the plan names no measure")
+	}
+	if err := c.checkJoin(s); err != nil {
+		return err
+	}
+	if !c.Table.Cube {
+		if p.Grain != "" {
+			return refuse("a base table has no grain")
+		}
+		return nil
+	}
+	if p.Grain == "" {
+		return refuse("a cube plan must name its grain")
+	}
+	g, ok := grainOf(c.Table.Shape, p.Grain)
+	if !ok {
+		return refuse("the cube keeps no grain %q", p.Grain)
+	}
+	c.Grain = g
+	if c.Lookup != nil && !slices.Contains(g.Keys, c.Lookup.On) {
+		return refuse("the %s grain keeps no %s to join %s on", g.Name, c.Lookup.On, c.Lookup.Name)
+	}
+	if g.ByKind && !slices.ContainsFunc(p.Filters, func(f Filter) bool { return f.Column == "kind" && f.Op == "=" }) {
+		return refuse("the %s grain needs one kind = <column> filter", g.Name)
+	}
+	return nil
+}
+
+func (c *Checked) checkJoin(s *Scope) error {
+	if c.Plan.Join == "" {
+		return nil
+	}
+	l, ok := s.lookup(c.Plan.Join)
+	if !ok || !c.Table.Cube {
+		return refuse("CEAP has not loaded %s for this family", c.Plan.Join)
+	}
+	c.Lookup = l
+	return nil
+}
+
+func (c *Checked) checkMeasures() error {
+	seen := map[string]bool{}
+	for _, m := range c.Plan.Measures {
+		if m.Name == "" || seen[m.Name] || !safeName(m.Name) {
+			return refuse("measure name %q is empty, repeated or not a plain name", m.Name)
+		}
+		seen[m.Name] = true
+		var err error
+		if c.Table.Cube {
+			err = c.checkCubeMeasure(m)
+		} else {
+			err = c.checkBaseMeasure(m)
+		}
+		if err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func safeName(s string) bool {
+	for _, r := range s {
+		if (r < 'a' || r > 'z') && (r < '0' || r > '9') && r != '_' {
+			return false
+		}
+	}
+	return s != "" && (s[0] < '0' || s[0] > '9')
+}
+
+func (c *Checked) checkCubeMeasure(m Measure) error {
+	kind, args := measureKind(m.Measure)
+	switch {
+	case m.Column != "":
+		return refuse("a cube measure takes no column")
+	case slices.Contains(cubeCounts, m.Measure):
+		return nil
+	case (kind == "sum" || kind == "mean") && slices.Contains(c.Table.Measures, args[0]):
+		return nil
+	case kind == "share" && c.countMeasure(args[0]) && c.countMeasure(args[1]):
+		return nil
+	case kind == "quantile":
+		return c.checkQuantile(args)
+	}
+	return refuse("measure %q is not a cube measure of %s", m.Measure, c.Table.Name)
+}
+
+func (c *Checked) countMeasure(m string) bool {
+	if slices.Contains(cubeCounts, m) {
+		return true
+	}
+	kind, args := measureKind(m)
+	return kind == "sum" && slices.Contains(c.Table.Measures, args[0])
+}
+
+func (c *Checked) checkQuantile(args []string) error {
+	q, err := strconv.ParseFloat(args[1], 64)
+	switch {
+	case !slices.Contains(c.Table.Measures, args[0]) || err != nil || q <= 0 || q >= 1:
+		return refuse("quantile needs a cube measure and a share between 0 and 1")
+	case !c.Grain.Digest:
+		return refuse("CEAP keeps no spread at the %s grain", c.Grain.Name)
+	case c.Lookup != nil:
+		return refuse("a quantile does not join a lookup")
+	}
+	return nil
+}
+
+func (c *Checked) checkBaseMeasure(m Measure) error {
+	kind, args := measureKind(m.Measure)
+	if !slices.Contains(baseAggregates, kind) {
+		return refuse("measure %q is not one of %s", m.Measure, strings.Join(baseAggregates, ", "))
+	}
+	if kind == "count" && m.Column == "" {
+		return nil
+	}
+	col, err := c.baseColumn(m.Column)
+	if err != nil {
+		return err
+	}
+	if kind != "count" && !col.Number() {
+		return refuse("%s of %s needs a number column", kind, col.Name)
+	}
+	if kind == "approx_percentile" {
+		if q, err := strconv.ParseFloat(args[0], 64); err != nil || q <= 0 || q >= 1 {
+			return refuse("approx_percentile needs a share between 0 and 1")
+		}
+	}
+	return nil
+}
+
+func (c *Checked) baseColumn(name string) (Column, error) {
+	col, ok := c.Table.Column(name)
+	switch {
+	case !ok:
+		return Column{}, refuse("%s holds no column %q", c.Table.Name, name)
+	case col.Hidden || strings.HasSuffix(name, "__h") || strings.HasPrefix(name, "_"):
+		return Column{}, refuse("column %q is hidden: a key, a personal column or a hash", name)
+	}
+	return col, nil
+}
+
+func (c *Checked) checkGroups() error {
+	if len(c.Plan.Groups) > 3 {
+		return refuse("a plan groups by at most 3 columns")
+	}
+	for _, g := range c.Plan.Groups {
+		if err := c.checkGroup(g); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (c *Checked) checkGroup(g string) error {
+	if c.Table.Cube {
+		_, err := c.cubeColumn(g)
+		return err
+	}
+	if cut, name, ok := timeCut(g); ok {
+		col, err := c.baseColumn(name)
+		if err == nil && !col.Time {
+			return refuse("%s of %s needs a time column", cut, name)
+		}
+		return err
+	}
+	col, err := c.baseColumn(g)
+	switch {
+	case err != nil:
+		return err
+	case col.Time:
+		return refuse("group the time column %s by hour, day, month or year", g)
+	case col.Distinct > MaxValues:
+		return refuse("%s holds %d values; a group holds at most %d", g, col.Distinct, MaxValues)
+	}
+	return nil
+}
+
+// cubeColumn is a column a cube plan may group or filter on: a key of its grain, year, or a lookup column.
+func (c *Checked) cubeColumn(name string) (Column, error) {
+	if join, column, ok := lookupColumn(name); ok {
+		if c.Lookup == nil || c.Lookup.Name != join {
+			return Column{}, refuse("%s needs the %s join", name, join)
+		}
+		for _, col := range c.Lookup.Columns {
+			if col.Name == column && !col.Hidden {
+				return col, nil
+			}
+		}
+		return Column{}, refuse("%s holds no column %q", join, column)
+	}
+	if name == GroupYear && (slices.Contains(c.Grain.Keys, "month") || slices.Contains(c.Grain.Keys, "day")) {
+		return Column{Name: GroupYear, Type: "string"}, nil
+	}
+	if !slices.Contains(c.Grain.Keys, name) {
+		return Column{}, refuse("the %s grain keeps no %q", c.Grain.Name, name)
+	}
+	if col, ok := c.Table.Column(name); ok {
+		return col, nil
+	}
+	return Column{Name: name, Type: "string"}, nil
+}
+
+func (c *Checked) checkOrder() error {
+	names := slices.Clone(c.Plan.Groups)
+	for _, m := range c.Plan.Measures {
+		names = append(names, m.Name)
+	}
+	for _, o := range c.Plan.Order {
+		if i := slices.IndexFunc(c.Plan.Measures, func(m Measure) bool { return m.Name == o.Column }); i >= 0 && strings.HasPrefix(c.Plan.Measures[i].Measure, "quantile:") {
+			return refuse("a plan does not order by a quantile")
+		}
+		if !slices.Contains(names, o.Column) {
+			return refuse("order by %q names no group or measure", o.Column)
+		}
+	}
+	return nil
+}
+
+func (c *Checked) canonicalize() {
+	p := &c.Plan
+	slices.SortStableFunc(p.Filters, func(a, b Filter) int { return cmp.Compare(a.Column+a.Op, b.Column+b.Op) })
+	if !c.Table.Cube {
+		p.Join = ""
+	}
+}

@@ -1,0 +1,165 @@
+package askceap
+
+import (
+	"fmt"
+	"strings"
+)
+
+// ReadAs is the line code renders from the canonical plan, so a person sees what question CEAP answered.
+func ReadAs(c *Checked) string {
+	parts := []string{c.measureWords()}
+	if c.Table.Noun != "" {
+		parts[0] += " of " + c.Table.Noun
+	}
+	if len(c.Plan.Filters) > 0 {
+		var fs []string
+		for _, f := range c.Plan.Filters {
+			fs = append(fs, c.filterWords(f))
+		}
+		parts = append(parts, "where "+strings.Join(fs, " and "))
+	}
+	if len(c.Plan.Groups) > 0 {
+		var gs []string
+		for _, g := range c.Plan.Groups {
+			gs = append(gs, c.columnWords(g))
+		}
+		parts = append(parts, "by "+strings.Join(gs, " and "))
+	}
+	return strings.Join(parts, ", ")
+}
+
+func (c *Checked) measureWords() string {
+	out := make([]string, 0, len(c.Plan.Measures))
+	for _, m := range c.Plan.Measures {
+		out = append(out, c.oneMeasureWords(m))
+	}
+	return strings.Join(out, " and ")
+}
+
+func (c *Checked) oneMeasureWords(m Measure) string {
+	kind, args := measureKind(m.Measure)
+	switch kind {
+	case "rows", "count":
+		if m.Column != "" {
+			return "the count of filled " + c.columnWords(m.Column)
+		}
+		return "the count of rows"
+	case "clean_rows":
+		return "the count of clean rows"
+	case "outcome", "card", "cash":
+		return "the count of rows with " + kind
+	case "sum":
+		return "the total " + c.columnWords(first(args, m.Column))
+	case "mean", "avg":
+		return "the mean " + c.columnWords(first(args, m.Column))
+	case "share":
+		return fmt.Sprintf("the share %s over %s", countWords(args[0]), countWords(args[1]))
+	case "quantile":
+		return fmt.Sprintf("the %s quantile of %s", args[1], c.columnWords(args[0]))
+	case "approx_percentile":
+		return fmt.Sprintf("the %s quantile of %s", args[0], c.columnWords(m.Column))
+	}
+	return "the " + kind + " " + c.columnWords(m.Column)
+}
+
+func first(args []string, or string) string {
+	if c := or; c != "" {
+		return c
+	}
+	if len(args) > 0 {
+		return args[0]
+	}
+	return ""
+}
+
+func countWords(m string) string {
+	switch m {
+	case "rows":
+		return "of rows"
+	case "clean_rows":
+		return "of clean rows"
+	}
+	if k, args := measureKind(m); k == "sum" {
+		return "of total " + words(args[0])
+	}
+	return "of rows with " + m
+}
+
+func (c *Checked) columnWords(name string) string {
+	if cut, column, ok := timeCut(name); ok {
+		return cut + " of " + c.columnWords(column)
+	}
+	if join, column, ok := lookupColumn(name); ok && c.Lookup != nil {
+		for _, col := range c.Lookup.Columns {
+			if col.Name == column && col.Words != "" {
+				return col.Words
+			}
+		}
+		return join + " " + words(column)
+	}
+	if col, ok := c.Table.Column(name); ok && col.Words != "" {
+		return col.Words
+	}
+	return words(name)
+}
+
+func (c *Checked) filterWords(f Filter) string {
+	col := c.columnWords(f.Column)
+	switch f.Op {
+	case "in":
+		var vs []string
+		for _, v := range f.Value.([]any) {
+			vs = append(vs, fmt.Sprint(v))
+		}
+		return col + " is " + strings.Join(vs, " or ")
+	case "between":
+		vs := f.Value.([]any)
+		return fmt.Sprintf("%s is from %v to %v", col, vs[0], vs[1])
+	}
+	op := map[string]string{"=": "is", "!=": "is not", "<": "is under", "<=": "is at most", ">": "is over", ">=": "is at least"}[f.Op]
+	return fmt.Sprintf("%s %s %v", col, op, f.Value)
+}
+
+// DefaultText is the answer text code writes when the model's words fail the check: one line per group.
+func DefaultText(c *Checked, r *Result) string {
+	var lines []string
+	if len(c.Plan.Groups) == 0 && len(r.Groups) > 0 {
+		for _, m := range c.Plan.Measures {
+			lines = append(lines, fmt.Sprintf("%s: {%s}.", capitalize(c.oneMeasureWords(m)), m.Name))
+		}
+	}
+	for i, g := range r.Groups {
+		if len(c.Plan.Groups) == 0 || i >= 10 {
+			break
+		}
+		var ms []string
+		for _, m := range c.Plan.Measures {
+			ms = append(ms, "{"+numberName(m.Name, g.Keys)+"}")
+		}
+		lines = append(lines, fmt.Sprintf("%s: %s.", strings.Join(g.Keys, ", "), strings.Join(ms, ", ")))
+	}
+	for _, m := range c.Plan.Measures {
+		if _, ok := r.Total.value(m.Name); ok && len(c.Plan.Groups) > 0 {
+			lines = append(lines, fmt.Sprintf("In all: {total_%s}.", m.Name))
+		}
+	}
+	if len(r.Groups) == 0 {
+		lines = append(lines, "No group holds enough rows to show.")
+	}
+	return strings.Join(lines, " ")
+}
+
+func (g *Group) value(name string) (float64, bool) {
+	if g == nil {
+		return 0, false
+	}
+	v, ok := g.Values[name]
+	return v, ok
+}
+
+func capitalize(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
+}

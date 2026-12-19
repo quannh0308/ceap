@@ -1,0 +1,102 @@
+package askceap
+
+import (
+	"slices"
+	"strings"
+)
+
+// Column is one column a plan may name, with what code knows about it.
+type Column struct {
+	Name     string   `json:"name"`
+	Words    string   `json:"words,omitempty"`
+	Type     string   `json:"type"`
+	Distinct int64    `json:"distinct,omitempty"`
+	Values   []string `json:"values,omitempty"`
+	Unit     string   `json:"unit,omitempty"`
+	Hidden   bool     `json:"-"`
+	Time     bool     `json:"time,omitempty"`
+}
+
+// Number says whether the column holds numbers.
+func (c Column) Number() bool {
+	t := strings.ToLower(c.Type)
+	return strings.Contains(t, "int") || strings.Contains(t, "double") || strings.Contains(t, "float") || strings.Contains(t, "decimal")
+}
+
+// Table is one table a plan may read: a family dataset's cube or its base table at the current version.
+type Table struct {
+	Name     string            `json:"name"`
+	Dataset  string            `json:"dataset"`
+	Version  int               `json:"version"`
+	Cube     bool              `json:"cube"`
+	Shape    string            `json:"shape,omitempty"`
+	Noun     string            `json:"noun,omitempty"`
+	Columns  []Column          `json:"columns"`
+	Measures []string          `json:"measures,omitempty"`
+	Units    map[string]string `json:"units,omitempty"`
+	Rules    string            `json:"-"`
+	Bytes    int64             `json:"-"`
+	Rows     int64             `json:"rows,omitempty"`
+}
+
+// Column finds a column of the table by name.
+func (t *Table) Column(name string) (Column, bool) {
+	i := slices.IndexFunc(t.Columns, func(c Column) bool { return c.Name == name })
+	if i < 0 {
+		return Column{}, false
+	}
+	return t.Columns[i], true
+}
+
+// Lookup is one outside source a cube plan may join: zones on place, weather or holidays on day.
+type Lookup struct {
+	Name    string   `json:"name"`
+	Dataset string   `json:"dataset"`
+	Version int      `json:"version"`
+	On      string   `json:"on"`
+	Key     string   `json:"-"`
+	Columns []Column `json:"columns"`
+}
+
+// Scope is everything a free ask on one family may read, at the current versions.
+type Scope struct {
+	Family      string   `json:"family"`
+	Unit        string   `json:"-"`
+	Tables      []Table  `json:"tables"`
+	Lookups     []Lookup `json:"lookups,omitempty"`
+	CubeAt      string   `json:"-"`
+	RuleHash    string   `json:"-"`
+	Fingerprint string   `json:"-"`
+	DataDate    string   `json:"-"`
+}
+
+func (s *Scope) table(name string) (*Table, bool) {
+	for i := range s.Tables {
+		if s.Tables[i].Name == name {
+			return &s.Tables[i], true
+		}
+	}
+	return nil, false
+}
+
+func (s *Scope) lookup(name string) (*Lookup, bool) {
+	for i := range s.Lookups {
+		if s.Lookups[i].Name == name {
+			return &s.Lookups[i], true
+		}
+	}
+	return nil, false
+}
+
+// Datasets are every dataset the scope reads, for the reach checks.
+func (s *Scope) Datasets() []string {
+	var out []string
+	for i := range s.Tables {
+		out = append(out, s.Tables[i].Dataset)
+	}
+	for i := range s.Lookups {
+		out = append(out, s.Lookups[i].Dataset)
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
+}

@@ -1,0 +1,268 @@
+package askceap
+
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+)
+
+// Query is the SQL a checked plan runs: the answer, the total with no groups, the count of hidden groups and the
+// digests of a quantile.
+type Query struct {
+	SQL     string `json:"sql"`
+	Total   string `json:"total,omitempty"`
+	Hidden  string `json:"hidden,omitempty"`
+	Digests string `json:"digests,omitempty"`
+}
+
+// RowsName is the result column that holds each group's row count, for the small-group rule in code.
+const RowsName = "_rows"
+
+func lit(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" }
+
+func quote(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
+
+// Render writes the SQL of a checked plan. Every SQL filters one version, a cube SQL one grain, and every grouped
+// SQL keeps only groups of at least cube.MinCellRows rows.
+func Render(c *Checked) Query {
+	q := Query{SQL: c.renderSelect(c.Plan.Groups, c.Plan.Order, c.Plan.Limit)}
+	if len(c.Plan.Groups) > 0 {
+		q.Total = c.renderSelect(nil, nil, 1)
+		q.Hidden = c.renderHidden()
+	}
+	if c.hasQuantile() {
+		q.Digests = c.renderDigests()
+	}
+	return q
+}
+
+func (c *Checked) hasQuantile() bool {
+	for _, m := range c.Plan.Measures {
+		if k, _ := measureKind(m.Measure); k == "quantile" {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *Checked) renderSelect(groups []string, order []Order, limit int) string {
+	sel := c.groupExprs(groups)
+	for _, m := range c.Plan.Measures {
+		sel = append(sel, c.measureExprs(m)...)
+	}
+	sel = append(sel, c.rowsExpr()+" AS "+quote(RowsName))
+	sqlText := "SELECT " + strings.Join(sel, ", ") + " FROM " + c.from() + " WHERE " + c.where()
+	if len(groups) > 0 {
+		sqlText += " GROUP BY " + positions(len(groups))
+	}
+	sqlText += fmt.Sprintf(" HAVING %s >= %d", c.rowsExpr(), cube.MinCellRows)
+	sqlText += c.orderBy(groups, order)
+	return sqlText + fmt.Sprintf(" LIMIT %d", limit)
+}
+
+func (c *Checked) renderHidden() string {
+	inner := "SELECT " + strings.Join(c.groupExprs(c.Plan.Groups), ", ") + ", " + c.rowsExpr() + " AS r FROM " + c.from() + " WHERE " + c.where() +
+		" GROUP BY " + positions(len(c.Plan.Groups))
+	return fmt.Sprintf("SELECT count(*) AS hidden FROM (%s) WHERE r < %d LIMIT 1", inner, cube.MinCellRows)
+}
+
+func (c *Checked) renderDigests() string {
+	var col string
+	for _, m := range c.Plan.Measures {
+		if k, args := measureKind(m.Measure); k == "quantile" {
+			col = args[0]
+		}
+	}
+	keys := c.groupExprs(c.Plan.Groups)
+	sel := append(slices.Clone(keys), "u.x.m", "sum(u.x.w)")
+	return fmt.Sprintf("SELECT %s FROM %s CROSS JOIN UNNEST(element_at(c.digests, %s)) AS u(x) WHERE %s GROUP BY %s LIMIT 100000",
+		strings.Join(sel, ", "), c.from(), lit(col), c.where(), positions(len(keys)+1))
+}
+
+func positions(n int) string {
+	out := make([]string, n)
+	for i := range out {
+		out[i] = strconv.Itoa(i + 1)
+	}
+	return strings.Join(out, ", ")
+}
+
+func (c *Checked) rowsExpr() string {
+	if c.Table.Cube {
+		return `sum(c."rows")`
+	}
+	return "COUNT(*)"
+}
+
+func (c *Checked) from() string {
+	t := quote(c.Table.Name) + " c"
+	if c.Lookup == nil {
+		return t
+	}
+	l := c.Lookup
+	cols := make([]string, 0, len(l.Columns))
+	for _, col := range l.Columns {
+		if !col.Hidden {
+			cols = append(cols, fmt.Sprintf("max(%s) AS %s", quote(col.Name), quote(col.Name)))
+		}
+	}
+	z := fmt.Sprintf("SELECT %s AS k, %s FROM %s WHERE _dataset_version = %d GROUP BY 1", l.Key, strings.Join(cols, ", "), quote("ds_"+l.Dataset), l.Version)
+	return fmt.Sprintf("%s JOIN (%s) z ON c.%s = z.k", t, z, l.On)
+}
+
+func (c *Checked) where() string {
+	parts := []string{fmt.Sprintf("c._dataset_version = %d", c.Table.Version)}
+	if c.Table.Cube {
+		parts = append(parts, "c.grain = "+lit(c.Grain.Name))
+	} else if c.Table.Rules != "" {
+		parts = append(parts, "("+c.Table.Rules+")")
+	}
+	for _, f := range c.Plan.Filters {
+		parts = append(parts, c.filterSQL(f))
+	}
+	return strings.Join(parts, " AND ")
+}
+
+func (c *Checked) orderBy(groups []string, order []Order) string {
+	if len(groups) == 0 {
+		return ""
+	}
+	if len(order) == 0 {
+		return " ORDER BY " + positions(len(groups))
+	}
+	parts := make([]string, 0, len(order))
+	for _, o := range order {
+		dir := ""
+		if o.Desc {
+			dir = " DESC"
+		}
+		parts = append(parts, c.orderExpr(o.Column)+dir)
+	}
+	return " ORDER BY " + strings.Join(parts, ", ")
+}
+
+func (c *Checked) orderExpr(name string) string {
+	for _, m := range c.Plan.Measures {
+		if kind, args := measureKind(m.Measure); m.Name == name && kind == "share" && c.Table.Cube {
+			return fmt.Sprintf("CAST(%s AS double) / nullif(%s, 0)", cubeCountExpr(args[0]), cubeCountExpr(args[1]))
+		}
+	}
+	return quote(name)
+}
+
+func (c *Checked) groupExprs(groups []string) []string {
+	out := make([]string, 0, len(groups))
+	for _, g := range groups {
+		out = append(out, c.columnExpr(g)+" AS "+quote(g))
+	}
+	return out
+}
+
+// columnExpr is how SQL reads a plan column: a cube key, year cut from month or day, a lookup column or a base column.
+func (c *Checked) columnExpr(name string) string {
+	if _, column, ok := lookupColumn(name); ok {
+		return "z." + quote(column)
+	}
+	if !c.Table.Cube {
+		return baseColumnExpr(name)
+	}
+	if name == GroupYear {
+		key := "day"
+		for _, k := range c.Grain.Keys {
+			if k == "month" {
+				key = "month"
+			}
+		}
+		return "substr(c." + key + ", 1, 4)"
+	}
+	return "c." + name
+}
+
+func baseColumnExpr(name string) string {
+	cut, column, ok := timeCut(name)
+	if !ok {
+		return "c." + quote(name)
+	}
+	t := "try(CAST(c." + quote(column) + " AS timestamp))"
+	switch cut {
+	case "hour":
+		return "hour(" + t + ")"
+	case "day":
+		return "date_format(" + t + ", '%Y-%m-%d')"
+	case "month":
+		return "date_format(" + t + ", '%Y-%m')"
+	}
+	return "date_format(" + t + ", '%Y')"
+}
+
+func (c *Checked) measureExprs(m Measure) []string {
+	if !c.Table.Cube {
+		return []string{baseMeasure(m) + " AS " + quote(m.Name)}
+	}
+	kind, args := measureKind(m.Measure)
+	switch kind {
+	case "sum":
+		return []string{cubeSum(args[0]) + " AS " + quote(m.Name)}
+	case "mean":
+		return []string{fmt.Sprintf("%s / nullif(%s, 0) AS %s", cubeSum(args[0]), cubeCount(args[0]), quote(m.Name))}
+	case "share":
+		return []string{cubeCountExpr(args[0]) + " AS " + quote(m.Name+"__a"), cubeCountExpr(args[1]) + " AS " + quote(m.Name+"__b")}
+	case "quantile":
+		return nil
+	}
+	return []string{fmt.Sprintf("sum(c.%s) AS %s", quote(m.Measure), quote(m.Name))}
+}
+
+func cubeCountExpr(m string) string {
+	if kind, args := measureKind(m); kind == "sum" {
+		return cubeSum(args[0])
+	}
+	return "sum(c." + quote(m) + ")"
+}
+
+func cubeSum(m string) string { return "sum(coalesce(element_at(c.sums, " + lit(m) + "), 0))" }
+
+func cubeCount(m string) string { return "sum(coalesce(element_at(c.counts, " + lit(m) + "), 0))" }
+
+func baseMeasure(m Measure) string {
+	kind, args := measureKind(m.Measure)
+	col := "c." + quote(m.Column)
+	switch kind {
+	case "count":
+		if m.Column == "" {
+			return "COUNT(*)"
+		}
+		return "COUNT(" + col + ")"
+	case "approx_percentile":
+		return fmt.Sprintf("approx_percentile(CAST(%s AS double), %s)", col, args[0])
+	case "avg":
+		return "avg(CAST(" + col + " AS double))"
+	}
+	return kind + "(" + col + ")"
+}
+
+func (c *Checked) filterSQL(f Filter) string {
+	expr := c.columnExpr(f.Column)
+	switch f.Op {
+	case "in":
+		vals := []string{}
+		for _, v := range f.Value.([]any) {
+			vals = append(vals, sqlValue(v))
+		}
+		return expr + " IN (" + strings.Join(vals, ", ") + ")"
+	case "between":
+		vals := f.Value.([]any)
+		return fmt.Sprintf("%s BETWEEN %s AND %s", expr, sqlValue(vals[0]), sqlValue(vals[1]))
+	}
+	return fmt.Sprintf("%s %s %s", expr, f.Op, sqlValue(f.Value))
+}
+
+func sqlValue(v any) string {
+	if f, ok := v.(float64); ok {
+		return strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	return lit(fmt.Sprint(v))
+}

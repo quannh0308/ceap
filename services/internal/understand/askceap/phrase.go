@@ -1,0 +1,205 @@
+package askceap
+
+import (
+	"errors"
+	"fmt"
+	"math"
+	"regexp"
+	"slices"
+	"strconv"
+	"strings"
+)
+
+var (
+	placeholder = regexp.MustCompile(`\{([a-z0-9_]+)\}`)
+	anyDigit    = regexp.MustCompile(`\d`)
+	ErrDigit    = errors.New("the model's text holds a digit")
+	ErrUnknown  = errors.New("the model's text names an unknown number")
+)
+
+// Phrases are the number phrases code writes, by the name of their number.
+type Phrases map[string]string
+
+// BuildPhrases writes a phrase for every number, with its sign word and its unit.
+func BuildPhrases(c *Checked, n Numbers) Phrases {
+	out := Phrases{}
+	for name, v := range n {
+		out[name] = c.phraseOf(name, v, n)
+	}
+	return out
+}
+
+func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
+	switch {
+	case name == "hidden_groups":
+		return fmt.Sprintf("%s small groups hidden", formatNumber(v, true))
+	case strings.HasPrefix(name, "diff_"):
+		return c.diffPhrase(strings.TrimPrefix(name, "diff_"), v, n)
+	case strings.HasPrefix(name, "pct_"):
+		return changeWords(v)
+	}
+	if m, ok := c.measureOf(name); ok {
+		return c.valuePhrase(m, v)
+	}
+	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
+// measureOf finds the measure a number belongs to: the measure named first in the number's name.
+func (c *Checked) measureOf(name string) (Measure, bool) {
+	name = strings.TrimPrefix(name, "total_")
+	best := -1
+	for i, m := range c.Plan.Measures {
+		if (name == m.Name || strings.HasPrefix(name, m.Name+"_")) && (best < 0 || len(m.Name) > len(c.Plan.Measures[best].Name)) {
+			best = i
+		}
+	}
+	if best < 0 {
+		return Measure{}, false
+	}
+	return c.Plan.Measures[best], true
+}
+
+func (c *Checked) countLike(m Measure) bool {
+	kind, _ := measureKind(m.Measure)
+	return kind == "count" || slices.Contains(cubeCounts, m.Measure)
+}
+
+func (c *Checked) valuePhrase(m Measure, v float64) string {
+	kind, _ := measureKind(m.Measure)
+	switch {
+	case kind == "share":
+		return formatPercent(v * 100)
+	case c.countLike(m):
+		return formatNumber(v, true) + " " + words(m.Name)
+	}
+	if u := c.unitOf(m); u != "" {
+		return formatNumber(v, false) + " " + u
+	}
+	return formatNumber(v, false)
+}
+
+func (c *Checked) unitOf(m Measure) string {
+	_, args := measureKind(m.Measure)
+	col := m.Column
+	if c.Table.Cube && len(args) > 0 {
+		col = args[0]
+	}
+	return c.Table.Units[col]
+}
+
+func (c *Checked) diffPhrase(measure string, v float64, n Numbers) string {
+	m, ok := c.measureOf(measure)
+	if !ok {
+		return formatNumber(v, false)
+	}
+	kind, _ := measureKind(m.Measure)
+	pct := ""
+	if p, ok := n["pct_"+measure]; ok {
+		pct = " (" + signed(p) + "%)"
+	}
+	abs := math.Abs(v)
+	switch {
+	case kind == "share":
+		return fmt.Sprintf("%s percentage points %s", formatNumber(abs*100, false), sign(v, "higher", "lower"))
+	case c.countLike(m):
+		return fmt.Sprintf("%s %s %s%s", formatNumber(abs, true), sign(v, "more", "fewer"), words(m.Name), pct)
+	}
+	unit := c.unitOf(m)
+	if unit != "" {
+		unit = " " + unit
+	}
+	return fmt.Sprintf("%s%s %s%s", formatNumber(abs, false), unit, sign(v, "higher", "lower"), pct)
+}
+
+func sign(v float64, up, down string) string {
+	if v < 0 {
+		return down
+	}
+	if v == 0 {
+		return "no different"
+	}
+	return up
+}
+
+func changeWords(p float64) string {
+	switch {
+	case p < 0:
+		return "a " + formatPercent(-p) + " drop"
+	case p > 0:
+		return "a " + formatPercent(p) + " rise"
+	}
+	return "no change"
+}
+
+func signed(p float64) string {
+	s := strconv.FormatFloat(math.Round(p*10)/10, 'f', 1, 64)
+	if p > 0 {
+		return "+" + s
+	}
+	return s
+}
+
+func formatPercent(p float64) string {
+	return strconv.FormatFloat(math.Round(p*10)/10, 'f', 1, 64) + "%"
+}
+
+// formatNumber writes a whole number with thousands separators, and any other number with two decimals, or three
+// significant digits when it is under one.
+func formatNumber(v float64, whole bool) string {
+	neg := v < 0
+	v = math.Abs(v)
+	var s string
+	switch {
+	case whole || v >= 1000:
+		s = thousands(strconv.FormatFloat(math.Round(v), 'f', 0, 64))
+	case v > 0 && v < 1:
+		s = strconv.FormatFloat(v, 'g', 3, 64)
+	default:
+		s = strconv.FormatFloat(v, 'f', 2, 64)
+	}
+	if neg {
+		return "-" + s
+	}
+	return s
+}
+
+func thousands(digits string) string {
+	var b strings.Builder
+	for i, r := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
+}
+
+func words(name string) string { return strings.ReplaceAll(name, "_", " ") }
+
+// FillCode puts the number phrases in the placeholders of a text code wrote.
+func FillCode(text string, p Phrases) string {
+	return placeholder.ReplaceAllStringFunc(text, func(m string) string {
+		if phrase, ok := p[m[1:len(m)-1]]; ok {
+			return phrase
+		}
+		return m
+	})
+}
+
+// Fill checks the model's text and puts the number phrases in its placeholders. The text may hold no digit of its
+// own and may name only numbers code wrote.
+func Fill(text string, p Phrases) (string, error) {
+	if anyDigit.MatchString(placeholder.ReplaceAllString(text, "")) {
+		return "", ErrDigit
+	}
+	var missing error
+	out := placeholder.ReplaceAllStringFunc(text, func(m string) string {
+		name := m[1 : len(m)-1]
+		phrase, ok := p[name]
+		if !ok {
+			missing = fmt.Errorf("%w: %s", ErrUnknown, name)
+		}
+		return phrase
+	})
+	return out, missing
+}

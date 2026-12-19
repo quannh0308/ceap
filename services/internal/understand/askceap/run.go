@@ -1,0 +1,244 @@
+package askceap
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
+)
+
+func (a *Asker) clarifyReadings(ctx context.Context, c *Call, id string, plans []Plan) (Answer, error) {
+	var readings []Reading
+	for i := range plans {
+		checked, err := Check(c.Scope, plans[i])
+		if err != nil {
+			continue
+		}
+		readings = append(readings, Reading{ReadAs: ReadAs(&checked), Plan: checked.Plan})
+	}
+	if len(readings) == 0 {
+		return cannot(id, NoData), nil
+	}
+	if len(readings) == 1 {
+		return a.askPlan(ctx, c, id, readings[0].Plan, causeWords.MatchString(c.Request.Text))
+	}
+	p := Pending{AskID: id, State: StateClarify, Readings: readings, StartedAt: a.stamp()}
+	if err := a.Store.SaveAsk(ctx, c.Scope.Family, &p); err != nil {
+		return Answer{}, err
+	}
+	return Answer{State: StateClarify, AskID: id, Readings: readings, Text: "This question could mean more than one thing. Pick one reading."}, nil
+}
+
+func (a *Asker) askReading(ctx context.Context, c *Call, id string) (Answer, error) {
+	p, ok, err := a.Store.ReadAsk(ctx, c.Scope.Family, c.Request.AskID)
+	if err != nil {
+		return Answer{}, err
+	}
+	n := *c.Request.Reading
+	if !ok || n < 0 || n >= len(p.Readings) {
+		return cannot(id, "That reading is not known; ask the question again."), nil
+	}
+	return a.askPlan(ctx, c, id, p.Readings[n].Plan, false)
+}
+
+func (a *Asker) stamp() string { return a.Now().UTC().Format(time.RFC3339) }
+
+// askPlan checks a plan, reuses an answer of the same reuse key, or runs its SQL when the caller may.
+func (a *Asker) askPlan(ctx context.Context, c *Call, id string, p Plan, cause bool) (Answer, error) {
+	checked, err := Check(c.Scope, p)
+	var clarify *Clarify
+	if errors.As(err, &clarify) {
+		return clarifyValue(id, clarify), nil
+	}
+	if err != nil {
+		return Answer{}, err
+	}
+	if !readsAllowed(c.Scope.Datasets(), c.Allowed, &checked) {
+		return cannot(id, NoData), nil
+	}
+	key := ReuseKey(c.Scope, &checked)
+	if old, ok, err := a.Store.ReadAnswer(ctx, c.Scope.Family, key); err != nil || ok && covered(old.Read, c.Allowed) {
+		return reused(old, id, cause, c), err
+	}
+	if !c.Analyse {
+		return Answer{State: StateNeedsAnalyse, AskID: id, ReadAs: ReadAs(&checked), Text: NeedsAnalyse}, nil
+	}
+	pending, err := a.start(ctx, c, id, &checked, cause)
+	if err != nil {
+		return Answer{}, err
+	}
+	if pending.Heavy {
+		return running(&pending, &checked), a.Store.SaveAsk(ctx, c.Scope.Family, &pending)
+	}
+	return a.waitFor(ctx, c, &pending, &checked)
+}
+
+func clarifyValue(id string, c *Clarify) Answer {
+	return Answer{State: StateClarify, AskID: id, Text: fmt.Sprintf("CEAP knows no %s called %q.", c.Column, c.Asked), Limits: c.Nearest}
+}
+
+func readsAllowed(scope, allowed []string, c *Checked) bool {
+	read := []string{c.Table.Dataset}
+	if c.Lookup != nil {
+		read = append(read, c.Lookup.Dataset)
+	}
+	return covered(read, allowed) && covered(read, scope)
+}
+
+func covered(read, allowed []string) bool {
+	for _, d := range read {
+		found := false
+		for _, x := range allowed {
+			found = found || x == d
+		}
+		if !found {
+			return false
+		}
+	}
+	return true
+}
+
+func reused(old Answer, id string, cause bool, c *Call) Answer {
+	out := old
+	out.ReusedFrom = &Reused{AskID: old.AskID, AskedAt: old.AskedAt}
+	out.AskID = id
+	out.CostUSD = 0
+	if cause && !containsLine(out.Limits, NotCause) {
+		out.Limits = append(out.Limits, NotCause)
+		out.Offer = testOffer(c.Questions)
+	}
+	return out
+}
+
+func containsLine(lines []string, s string) bool {
+	for _, l := range lines {
+		if l == s {
+			return true
+		}
+	}
+	return false
+}
+
+func running(p *Pending, c *Checked) Answer {
+	return Answer{State: StateRunning, AskID: p.AskID, ReadAs: ReadAs(c), Plan: &c.Plan, Text: "CEAP is running the query. Read this ask again in a few seconds."}
+}
+
+// start reserves the run's cost under the athena kind and starts every query of the plan.
+func (a *Asker) start(ctx context.Context, c *Call, id string, checked *Checked, cause bool) (Pending, error) {
+	heavy := !checked.Table.Cube
+	cost := CubeReserveUSD
+	if heavy {
+		cost = estimateUSD(checked.Table.Bytes) * 4
+		if cost > MaxHeavyUSD {
+			return Pending{}, refuse("this question reads the whole base table and may cost %.2f USD, over the %.2f USD a free ask may spend", cost, MaxHeavyUSD)
+		}
+	}
+	res, err := a.Budget.Reserve(ctx, c.Scope.Unit, KindAthena, cost)
+	if err != nil {
+		return Pending{}, fmt.Errorf("reserve the query cost: %w", err)
+	}
+	q := Render(checked)
+	p := Pending{AskID: id, State: StateRunning, Plan: &checked.Plan, Heavy: heavy, Reservation: res, Unit: c.Scope.Unit, Cause: cause, StartedAt: a.stamp(), ModelUSD: c.modelUSD}
+	for _, x := range []struct {
+		sql string
+		out *string
+	}{{q.SQL, &p.Queries.Main}, {q.Total, &p.Queries.Total}, {q.Hidden, &p.Queries.Hidden}, {q.Digests, &p.Queries.Digests}} {
+		if x.sql == "" {
+			continue
+		}
+		if err := athenarun.CheckRowLimit(x.sql, 0); err != nil && x.out != &p.Queries.Digests {
+			return Pending{}, fmt.Errorf("check the row limit: %w", err)
+		}
+		if *x.out, err = a.Runner.Start(ctx, x.sql, heavy); err != nil {
+			return Pending{}, fmt.Errorf("start the query: %w", err)
+		}
+	}
+	return p, nil
+}
+
+func estimateUSD(bytes int64) float64 {
+	return float64(max(bytes, MinScanBytes)) / 1e12 * USDPerTB
+}
+
+func (a *Asker) waitFor(ctx context.Context, c *Call, p *Pending, checked *Checked) (Answer, error) {
+	wait := a.Wait
+	if wait == 0 {
+		wait = DefaultWait
+	}
+	deadline := a.Now().Add(wait)
+	for {
+		ans, done, err := a.finish(ctx, c, p, checked)
+		if err != nil || done {
+			return ans, err
+		}
+		if !a.Now().Before(deadline) {
+			return running(p, checked), a.Store.SaveAsk(ctx, c.Scope.Family, p)
+		}
+		if err := a.Sleep(ctx, pollEvery); err != nil {
+			return Answer{}, err
+		}
+	}
+}
+
+// Resume reads a running or finished free ask by id and finishes it when its queries are done.
+func (a *Asker) Resume(ctx context.Context, c *Call, id string) (Answer, bool, error) {
+	p, ok, err := a.Store.ReadAsk(ctx, c.Scope.Family, id)
+	if err != nil || !ok {
+		return Answer{}, false, err
+	}
+	if p.Answer != nil {
+		if !covered(p.Answer.Read, c.Allowed) {
+			return Answer{}, false, nil
+		}
+		return *p.Answer, true, nil
+	}
+	if p.State == StateClarify {
+		return Answer{State: StateClarify, AskID: id, Readings: p.Readings}, true, nil
+	}
+	checked, err := Check(c.Scope, *p.Plan)
+	if err != nil {
+		return cannot(id, "The data changed since this ask started; ask again."), true, nil
+	}
+	if !readsAllowed(c.Scope.Datasets(), c.Allowed, &checked) {
+		return Answer{}, false, nil
+	}
+	ans, done, err := a.finish(ctx, c, &p, &checked)
+	if err != nil || done {
+		return ans, true, err
+	}
+	return running(&p, &checked), true, nil
+}
+
+type polled struct {
+	rows    [][]string
+	scanned int64
+}
+
+func (a *Asker) pollAll(ctx context.Context, q QueryIDs) (got map[string]polled, done bool, err error) {
+	out := map[string]polled{}
+	for name, id := range map[string]string{"main": q.Main, "total": q.Total, "hidden": q.Hidden, "digests": q.Digests} {
+		if id == "" {
+			continue
+		}
+		rows, scanned, done, err := a.Runner.Poll(ctx, id)
+		if err != nil {
+			return nil, false, fmt.Errorf("read query %s: %w", id, err)
+		}
+		if !done {
+			return nil, false, nil
+		}
+		out[name] = polled{rows, scanned}
+	}
+	return out, true, nil
+}
+
+func hiddenCount(rows [][]string) int {
+	if len(rows) == 0 || len(rows[0]) == 0 {
+		return 0
+	}
+	n, _ := strconv.Atoi(rows[0][0])
+	return n
+}

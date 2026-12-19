@@ -1,0 +1,119 @@
+package askceap
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+)
+
+// finish reads the finished queries of a free ask into its answer: numbers, phrases, words, then stores it.
+func (a *Asker) finish(ctx context.Context, c *Call, p *Pending, checked *Checked) (Answer, bool, error) {
+	got, done, err := a.pollAll(ctx, p.Queries)
+	if err != nil || !done {
+		return Answer{}, false, err
+	}
+	var scanned int64
+	for _, x := range got {
+		scanned += max(x.scanned, MinScanBytes)
+	}
+	r := Result{Groups: ReadRows(checked, got["main"].rows), Hidden: hiddenCount(got["hidden"].rows)}
+	if t, ok := got["total"]; ok {
+		r.Total = ReadTotal(checked, t.rows)
+	}
+	if d, ok := got["digests"]; ok {
+		AddQuantiles(checked, r.Groups, d.rows)
+	}
+	before := c.modelUSD
+	ans := a.buildAnswer(ctx, c, p, checked, &r)
+	ans.Scanned = scanned
+	ans.CostUSD = float64(scanned)/1e12*USDPerTB + p.ModelUSD + c.modelUSD - before
+	if err := a.Budget.Settle(ctx, p.Reservation, float64(scanned)/1e12*USDPerTB); err != nil {
+		return Answer{}, false, fmt.Errorf("settle the query cost: %w", err)
+	}
+	if err := a.keep(ctx, c, p, checked, &ans); err != nil {
+		return Answer{}, false, err
+	}
+	return ans, true, nil
+}
+
+func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *Checked, r *Result) Answer {
+	n := BuildNumbers(checked, r)
+	phrases := BuildPhrases(checked, n)
+	readAs := ReadAs(checked)
+	ans := Answer{State: StateAnswered, AskID: p.AskID, ReadAs: readAs, Numbers: n, Phrases: phrases, Strength: StrengthObserved,
+		SQL: Render(checked).SQL, Version: checked.Table.Version, DataDate: c.Scope.DataDate, HiddenGroups: r.Hidden, Plan: &checked.Plan,
+		Read: readList(checked), Rows: r.Groups, AskedAt: a.stamp(), Key: ReuseKey(c.Scope, checked)}
+	ans.Text = a.words(ctx, c, readAs, checked, r, phrases)
+	if r.Hidden > 0 {
+		ans.Limits = append(ans.Limits, phrases["hidden_groups"]+".")
+	}
+	if p.Cause {
+		ans.Limits = append(ans.Limits, NotCause)
+		ans.Offer = testOffer(c.Questions)
+	}
+	return ans
+}
+
+func readList(c *Checked) []string {
+	out := []string{c.Table.Dataset}
+	if c.Lookup != nil {
+		out = append(out, c.Lookup.Dataset)
+	}
+	return out
+}
+
+// words asks the model for the words around the number phrases; code's own text is used when its words fail.
+func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Checked, r *Result, phrases Phrases) string {
+	fallback := FillCode(DefaultText(checked, r), phrases)
+	if len(r.Groups) == 0 || len(r.Groups) > 4 {
+		return fallback
+	}
+	text, err := a.converse(ctx, c, phraseSystem, PhrasePrompt(readAs, phrases))
+	if err != nil {
+		slog.WarnContext(ctx, "phrase call failed", "error", err)
+		return fallback
+	}
+	out, err := Fill(text, phrases)
+	if err != nil || causeWords.MatchString(text) {
+		slog.InfoContext(ctx, "phrase refused", "error", err)
+		return fallback
+	}
+	return out
+}
+
+func (a *Asker) keep(ctx context.Context, c *Call, p *Pending, checked *Checked, ans *Answer) error {
+	planKey := PlanKey(checked)
+	if prev, ok, err := a.Store.ReadPlanAnswer(ctx, c.Scope.Family, planKey); err != nil {
+		return err
+	} else if ok && prev.Version != ans.Version && covered(prev.Read, c.Allowed) {
+		ans.Previous = &Previous{Version: prev.Version, Numbers: prev.Numbers, AskedAt: prev.AskedAt}
+	}
+	if err := a.Store.SaveAnswer(ctx, c.Scope.Family, ans); err != nil {
+		return err
+	}
+	if err := a.Store.SavePlanAnswer(ctx, c.Scope.Family, planKey, ans); err != nil {
+		return err
+	}
+	p.Answer = ans
+	if err := a.Store.SaveAsk(ctx, c.Scope.Family, p); err != nil {
+		return err
+	}
+	a.writeEntry(ctx, c, ans)
+	return nil
+}
+
+func (a *Asker) writeEntry(ctx context.Context, c *Call, ans *Answer) {
+	if a.Knowledge == nil {
+		return
+	}
+	text := clip(fmt.Sprintf("Question: %s. Answer: %s Strength: %s. SQL: %s Data: version %d.", ans.ReadAs, ans.Text, ans.Strength, ans.SQL, ans.Version))
+	e := Entry{ID: fmt.Sprintf("%s#v%d#answer#free#%s", c.Scope.Family, ans.Version, ans.Key), Text: text,
+		Meta: Meta{Unit: c.Scope.Unit, Family: c.Scope.Family, Dataset: ans.Read[0], Read: ans.Read, Version: ans.Version, Kind: KindAnswer,
+			WrittenAt: ans.AskedAt[:min(10, len(ans.AskedAt))], Strength: ans.Strength}}
+	if CheckEntry(e, nil) != nil {
+		return
+	}
+	if err := a.Knowledge.Write(ctx, []Entry{e}); err != nil {
+		slog.WarnContext(ctx, "write the answer entry", "error", err)
+	}
+}

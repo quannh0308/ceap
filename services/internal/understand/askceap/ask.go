@@ -1,0 +1,217 @@
+package askceap
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/personal"
+)
+
+const (
+	USDPerTB       = 5.0
+	MinScanBytes   = 10 << 20
+	CubeReserveUSD = 0.01
+	MaxHeavyUSD    = 1.0
+	ModelCheckUSD  = 0.01
+	RetrieveTop    = 12
+	DefaultWait    = 20 * time.Second
+	pollEvery      = 500 * time.Millisecond
+	KindAthena     = "athena"
+)
+
+var causeWords = regexp.MustCompile(`(?i)\b(cause[sd]?|because|raises?|effects?|affects?|why did|lead to|leads to|drives?)\b`)
+
+// Runner starts Athena queries without waiting and reads them when they are done.
+type Runner interface {
+	Start(ctx context.Context, sql string, heavy bool) (string, error)
+	Poll(ctx context.Context, id string) (rows [][]string, scanned int64, done bool, err error)
+}
+
+// Budget is the 43b cost check: Athena runs reserve and settle under the athena kind, model calls run under ai.
+type Budget interface {
+	Reserve(ctx context.Context, unit, kind string, usd float64) (string, error)
+	Settle(ctx context.Context, id string, usd float64) error
+	CheckAI(ctx context.Context, unit string, usd float64) error
+	SpendAI(ctx context.Context, unit string, usd float64) error
+}
+
+// Knowledge finds entries of what CEAP understood, filtered on the datasets the caller may read.
+type Knowledge interface {
+	Retrieve(ctx context.Context, text string, datasets []string, n int) ([]Entry, error)
+	Write(ctx context.Context, entries []Entry) error
+}
+
+// Asker answers free asks.
+type Asker struct {
+	Model     Model
+	Runner    Runner
+	Store     Store
+	Budget    Budget
+	Knowledge Knowledge
+	Now       func() time.Time
+	NewID     func() string
+	Sleep     func(context.Context, time.Duration) error
+	Wait      time.Duration
+}
+
+// Call is one free ask with what the caller may do: the scope, the datasets they may read, whether they may run new
+// SQL, and the family's stored 46 questions.
+type Call struct {
+	Scope     *Scope
+	Allowed   []string
+	Analyse   bool
+	Questions []StoredQuestion
+	Request   Request
+	modelUSD  float64
+}
+
+// Ask answers one free ask, or says it is running, needs a reading, needs analyse or cannot be answered.
+func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
+	id := a.NewID()
+	if c.Request.Plan != nil {
+		return a.askPlan(ctx, c, id, *c.Request.Plan, false)
+	}
+	if c.Request.Reading != nil {
+		return a.askReading(ctx, c, id)
+	}
+	if kind, found := personal.FindInText(c.Request.Text); found {
+		return cannot(id, "The question holds a "+kind+"; CEAP does not search by a personal value."), nil
+	}
+	reply, err := a.plan(ctx, c, "")
+	if err != nil {
+		return Answer{}, err
+	}
+	return a.answerReply(ctx, c, id, reply)
+}
+
+func cannot(id, reason string) Answer {
+	return Answer{State: StateCannot, AskID: id, Text: reason, Strength: ""}
+}
+
+func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (Answer, error) {
+	cause := causeWords.MatchString(c.Request.Text)
+	switch r.Kind {
+	case ReplyQuestion:
+		return a.answerQuestion(c, id, r.QuestionID, cause), nil
+	case ReplyCannot:
+		return cannot(id, cannotReason(r.Reason)), nil
+	case ReplyReadings:
+		return a.clarifyReadings(ctx, c, id, r.Readings)
+	}
+	ans, err := a.askPlan(ctx, c, id, *r.Plan, cause)
+	var refused *Refusal
+	if !errors.As(err, &refused) {
+		return ans, err
+	}
+	retry, err := a.plan(ctx, c, refused.Reason)
+	if err != nil {
+		return Answer{}, err
+	}
+	if retry.Kind != ReplyPlan {
+		return a.answerReply(ctx, c, id, Reply{Kind: ReplyCannot, Reason: retry.Reason})
+	}
+	ans, err = a.askPlan(ctx, c, id, *retry.Plan, cause)
+	if errors.As(err, &refused) {
+		return cannot(id, "CEAP could not build a safe query for this: "+refused.Reason), nil
+	}
+	return ans, err
+}
+
+func cannotReason(reason string) string {
+	if reason == "" || anyDigit.MatchString(reason) {
+		return NoData
+	}
+	return reason
+}
+
+// plan asks the model for a reply, with one retry when the reply does not parse.
+func (a *Asker) plan(ctx context.Context, c *Call, refused string) (Reply, error) {
+	entries, err := a.retrieve(ctx, c)
+	if err != nil {
+		return Reply{}, err
+	}
+	prompt := PlanPrompt(c.Request.Text, c.Scope, c.Questions, entries, refused)
+	for attempt := range 2 {
+		text, err := a.converse(ctx, c, planSystem, prompt)
+		if err != nil {
+			return Reply{}, err
+		}
+		r, perr := ParseReply(text)
+		if perr == nil {
+			return r, nil
+		}
+		if attempt == 0 {
+			prompt += "\nYour last reply did not parse: " + perr.Error() + ". Reply with one JSON object only."
+		}
+	}
+	return Reply{Kind: ReplyCannot, Reason: NoData}, nil
+}
+
+func (a *Asker) converse(ctx context.Context, c *Call, system, user string) (string, error) {
+	if err := a.Budget.CheckAI(ctx, c.Scope.Unit, ModelCheckUSD); err != nil {
+		return "", fmt.Errorf("check the AI budget: %w", err)
+	}
+	text, cost, err := a.Model.Converse(ctx, system, user)
+	if err != nil {
+		return "", fmt.Errorf("ask the model: %w", err)
+	}
+	c.modelUSD += cost
+	return text, a.Budget.SpendAI(ctx, c.Scope.Unit, cost)
+}
+
+// retrieve finds entries on the caller's datasets only, and drops any entry that read a dataset outside them.
+func (a *Asker) retrieve(ctx context.Context, c *Call) ([]Entry, error) {
+	if a.Knowledge == nil || len(c.Allowed) == 0 {
+		return nil, nil
+	}
+	found, err := a.Knowledge.Retrieve(ctx, c.Request.Text, c.Allowed, RetrieveTop)
+	if err != nil {
+		return nil, fmt.Errorf("retrieve entries: %w", err)
+	}
+	current := map[string]int{}
+	for i := range c.Scope.Tables {
+		current[c.Scope.Tables[i].Dataset] = c.Scope.Tables[i].Version
+	}
+	out := []Entry{}
+	for i := range found {
+		e := &found[i]
+		if e.Readable(c.Allowed) && (e.Meta.Kind == KindAnswer || e.Meta.Version == current[e.Meta.Dataset] || current[e.Meta.Dataset] == 0) {
+			out = append(out, *e)
+		}
+	}
+	return out, nil
+}
+
+func (a *Asker) answerQuestion(c *Call, id, qid string, cause bool) Answer {
+	i := slices.IndexFunc(c.Questions, func(q StoredQuestion) bool { return q.ID == qid })
+	if i < 0 {
+		return cannot(id, NoData)
+	}
+	q := c.Questions[i]
+	ans := Answer{State: StateAnswered, AskID: id, ReadAs: q.Text, Text: q.Text46, Numbers: q.Numbers, Strength: q.Strength, QuestionID: q.ID,
+		Read: c.Scope.Datasets(), DataDate: c.Scope.DataDate, Limits: []string{"Answered by stored question " + q.ID + " of the ranked list."}}
+	if len(q.SQL) > 0 {
+		ans.SQL = q.SQL[0]
+	}
+	if len(c.Scope.Tables) > 0 {
+		ans.Version = c.Scope.Tables[0].Version
+	}
+	if cause {
+		ans.Limits = append(ans.Limits, NotCause)
+		ans.Offer = testOffer(c.Questions)
+	}
+	return ans
+}
+
+func testOffer(qs []StoredQuestion) string {
+	for _, q := range qs {
+		if q.Test != "" {
+			return "To know the effect, CEAP can run a test: " + q.Test
+		}
+	}
+	return "To know the effect, CEAP can run a test."
+}
