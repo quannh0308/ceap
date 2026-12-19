@@ -88,13 +88,21 @@ RESULT_SCHEMA = (
 )
 
 
+def plain(frame: pd.DataFrame) -> pd.DataFrame:
+    texts = {c: object for c in ("entity", "day", "row")}
+    numbers = {c: "float64" for c in ("value", "expected", "score", "mad")}
+    return frame.astype({**texts, **numbers, "hour": "int64"})
+
+
 def scan_group(group: pd.DataFrame, days: "pd.Index[str]") -> pd.DataFrame:
     entity, hour = str(group["entity"].iloc[0]), int(group["hour"].iloc[0])
     values = fill_days(group, days)
     fit = fit_series(values.to_numpy())
     if fit is None:
-        return pd.DataFrame(
-            [{"entity": entity, "hour": hour, "row": "sparse"}], columns=RESULT_COLUMNS
+        return plain(
+            pd.DataFrame(
+                [{"entity": entity, "hour": hour, "row": "sparse"}], columns=RESULT_COLUMNS
+            )
         )
     hit = np.abs(fit.z) > Z_FLAG
     flags = pd.DataFrame(
@@ -109,7 +117,8 @@ def scan_group(group: pd.DataFrame, days: "pd.Index[str]") -> pd.DataFrame:
         }
     )
     stat = pd.DataFrame([{"entity": entity, "hour": hour, "mad": fit.mad, "row": "fit"}])
-    return pd.concat([flags, stat], ignore_index=True).reindex(columns=list(RESULT_COLUMNS))
+    out = pd.concat([flags, stat], ignore_index=True).reindex(columns=list(RESULT_COLUMNS))
+    return plain(out)
 
 
 def summarize(results: pd.DataFrame) -> Scan:

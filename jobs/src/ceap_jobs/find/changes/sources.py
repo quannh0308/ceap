@@ -61,7 +61,7 @@ def payment_frame(cells: DataFrame) -> pd.DataFrame | None:
     frame = by_day.toPandas()
     if frame.empty or float(frame[list(PAYMENTS)].to_numpy().sum()) <= 0:
         return None
-    frame = frame.assign(other=frame["rows"] - frame["card"] - frame["cash"])
+    frame = frame.assign(other=frame["rows"] - frame["card"] - frame["cash"]).drop(columns="rows")
     long = frame.melt(
         id_vars=["day"], value_vars=[*PAYMENTS, "other"], var_name="value", value_name="rows"
     )
