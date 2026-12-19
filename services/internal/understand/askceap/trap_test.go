@@ -2,6 +2,7 @@ package askceap
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 )
@@ -155,6 +156,32 @@ func TestTrapAPlanThatDropsANamedPlaceIsRefused(t *testing.T) {
 	if err := CheckNamedValues("Manhattan rides, 2015 and 2016", taxiScope(), &full); err != nil {
 		t.Fatal(err)
 	}
+}
+
+func TestTrapARawTimeFilterComparesTextAndAFailedQueryShowsNoNumber(t *testing.T) {
+	p := Plan{Table: "ds_nyc_yellow", Measures: []Measure{{Name: "rides", Measure: "count"}}, Limit: 1,
+		Filters: []Filter{{Column: "pickup_datetime", Op: "between", Value: []any{"2016-01-01", "2016-12-31"}}}}
+	c, err := Check(taxiScope(), p)
+	if err != nil || !strings.Contains(Render(&c).SQL, `date_format(try(CAST(c."pickup_datetime" AS timestamp)), '%Y-%m-%d') BETWEEN '2016-01-01' AND '2016-12-31'`) {
+		t.Fatalf("%v %s", err, Render(&c).SQL)
+	}
+	r := newRig(planReply(p))
+	r.runner.answers = nil
+	ans, err := r.asker.Ask(context.Background(), call("rides in 2016"))
+	if err != nil || ans.State != StateRunning {
+		t.Fatalf("%+v %v", ans, err)
+	}
+	r.asker.Runner = failingRunner{r.runner}
+	got, ok, err := r.asker.Resume(context.Background(), call(""), ans.AskID)
+	if err != nil || !ok || got.State != StateCannot || len(got.Numbers) != 0 {
+		t.Fatalf("%+v %v", got, err)
+	}
+}
+
+type failingRunner struct{ *fakeRunner }
+
+func (failingRunner) Poll(context.Context, string) (rows [][]string, scanned int64, done bool, err error) {
+	return nil, 0, true, errors.New("TYPE_MISMATCH")
 }
 
 func TestTrapAPlanThatDropsANamedYearIsRefusedAndRetried(t *testing.T) {

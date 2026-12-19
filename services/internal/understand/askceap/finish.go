@@ -9,8 +9,14 @@ import (
 // finish reads the finished queries of a free ask into its answer: numbers, phrases, words, then stores it.
 func (a *Asker) finish(ctx context.Context, c *Call, p *Pending, checked *Checked) (Answer, bool, error) {
 	got, done, err := a.pollAll(ctx, p.Queries)
-	if err != nil || !done {
-		return Answer{}, false, err
+	if err != nil {
+		slog.WarnContext(ctx, "free ask query failed", "ask", p.AskID, "error", err)
+		ans := cannot(p.AskID, "The query behind this answer failed, so CEAP shows no number. Ask it in other words.")
+		ans.ReadAs, ans.SQL, ans.Plan = ReadAs(checked), Render(checked).SQL, &checked.Plan
+		return ans, true, a.Budget.Settle(ctx, p.Reservation, 0)
+	}
+	if !done {
+		return Answer{}, false, nil
 	}
 	var scanned int64
 	for _, x := range got {

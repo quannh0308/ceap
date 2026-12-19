@@ -256,6 +256,9 @@ func baseMeasure(m Measure) string {
 
 func (c *Checked) filterSQL(f Filter) string {
 	expr := c.columnExpr(f.Column)
+	if col, ok := c.Table.Column(f.Column); ok && col.Time && !c.Table.Cube {
+		expr = timeText(expr, f.Value)
+	}
 	switch f.Op {
 	case "in":
 		vals := []string{}
@@ -268,6 +271,19 @@ func (c *Checked) filterSQL(f Filter) string {
 		return fmt.Sprintf("%s BETWEEN %s AND %s", expr, sqlValue(vals[0]), sqlValue(vals[1]))
 	}
 	return fmt.Sprintf("%s %s %s", expr, f.Op, sqlValue(f.Value))
+}
+
+// timeText compares a raw time column as text cut to its value's own length: a year, a month or a day.
+func timeText(expr string, v any) string {
+	first := v
+	if list, ok := v.([]any); ok && len(list) > 0 {
+		first = list[0]
+	}
+	cut := map[int]string{4: "%Y", 7: "%Y-%m", 10: "%Y-%m-%d"}[len(fmt.Sprint(first))]
+	if cut == "" {
+		return expr
+	}
+	return "date_format(try(CAST(" + expr + " AS timestamp)), '" + cut + "')"
 }
 
 func sqlValue(v any) string {
