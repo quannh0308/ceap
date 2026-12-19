@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 )
@@ -16,11 +17,12 @@ const (
 	AskRoute    = "route"
 	AskNone     = "none"
 
-	KindGuidance = "guidance"
-	KindRoute    = "route"
-	KindAsk      = "ask"
-	KindReview   = "review"
-	KindPlan     = "plan"
+	KindGuidance  = "guidance"
+	KindRoute     = "route"
+	KindAsk       = "ask"
+	KindReview    = "review"
+	KindPlan      = "plan"
+	KindPriceTest = program.KindPriceTest
 
 	EffectUnknown = "Effect unknown, needs a test."
 	MaxActions    = 5
@@ -130,6 +132,8 @@ type BusinessAction struct {
 	// Peak and Warning are the model-driven plans behind the action; a person's Accept turns one into a program.
 	Peak    *PeakPush      `json:"peak,omitempty"`
 	Warning *RiskyMerchant `json:"warning,omitempty"`
+	// PriceTest is the plan of a set_price action: its mode, who sets the price and the past evidence with its strength.
+	PriceTest *PriceTestCard `json:"priceTest,omitempty"`
 
 	anyWhere string
 }
@@ -202,6 +206,11 @@ func addAnswer(qs Questions, b *BusinessAction, a *Asked, lever string) {
 	if a.Answer.Text != "" && len(b.Saw) < 4 {
 		b.Saw = append(b.Saw, a.Answer.Text)
 	}
+	if b.PriceTest != nil {
+		b.PriceTest.addEvidence(q.ID, &a.Answer)
+		b.PriceTest.addHours(q, &a.Answer)
+		return
+	}
 	if a.Answer.Strength == StrengthEstimated && b.Strength == "" {
 		b.Effect, b.Strength = "Estimated from a change: "+a.Answer.Text, StrengthEstimated
 	}
@@ -239,6 +248,9 @@ func leadAction(qs Questions, a *Asked, lever string, ask AskCheck) *BusinessAct
 		b.Kind, b.Guidance = KindGuidance, g
 		b.Where = fmt.Sprintf("%s, %d treated zones, %d held out", g.Hours, len(g.Pairs), len(g.Pairs))
 		b.Next = testNext(qs, lever)
+	}
+	if b.Kind == KindPriceTest {
+		b.Effect, b.Next, b.PriceTest = program.EffectUntilRead, "a price test with matched zone pairs, after a person's Accept", priceTestCard(qs)
 	}
 	if b.Kind == KindAsk || b.Kind == KindRoute && (lever == ActKeep || lever == ActOffer) {
 		b.Kind, b.Ask = askKind(ask), &ask
@@ -379,7 +391,7 @@ func noModelAction(shape string, ask AskCheck) string {
 
 var actionWords = map[string]actionText{
 	ShapeTrip + "/" + ActMove:     {"Send \"busy here now\" guidance by zone and hour to your dispatch system", KindGuidance, "the busiest zones in weekday daytime hours"},
-	ShapeTrip + "/" + ActSetPrice: {"Ask the regulator to test a peak-hour fee", KindRoute, "the weekday hours the answers name"},
+	ShapeTrip + "/" + ActSetPrice: {"Propose a peak-hour price test to the price setter", KindPriceTest, "the weekday hours the answers name"},
 	ShapeTrip + "/" + ActPlace:    {"Give drivers a where-to-wait list of the zones that hold the weekday rides", KindRoute, "the zones the answers name"},
 	ShapeSnapshot + "/" + ActKeep: {"Reach the customers in the highest-rate segment with a retention offer", KindRoute, "the segment the answer names"},
 	ShapeSnapshot + "/" + ActOffer: {"Offer a longer contract to the segment and tenure band that hold the most customers with the outcome", KindRoute,
@@ -390,4 +402,108 @@ var actionWords = map[string]actionText{
 	ShapeTransaction + "/" + ActForecast: {"Plan cash by the type that moves the most money", KindPlan, "the types the answer names"},
 	ShapeLog + "/" + ActFix:              {"Open a fix for the noisiest error level and hour", KindRoute, "the levels the answer names"},
 	ShapeLog + "/" + ActWatch:            {"Watch the share of each log level and alert when the rarest level grows", KindRoute, "every log line, by level"},
+}
+
+// PriceTestCard is a price test as its action shows it: the mode, who sets the price, the past evidence with its
+// strength label and "Effect unknown until the test reads it." A letter goes to the price setter; a route test goes to
+// the owner's pricing route and needs a fee policy.
+type PriceTestCard struct {
+	Mode     string             `json:"mode"`
+	Setter   string             `json:"setter"`
+	Practice string             `json:"practice,omitempty"`
+	Change   string             `json:"change,omitempty"`
+	Hours    []int              `json:"hours,omitempty"`
+	Evidence []program.Evidence `json:"evidence"`
+	Effect   string             `json:"effect"`
+}
+
+// priceTestCard is a route test when the run's role sets prices, else a letter to the role that does.
+func priceTestCard(qs Questions) *PriceTestCard {
+	c := &PriceTestCard{Mode: program.PriceTestLetter, Setter: "the price setter", Evidence: []program.Evidence{}, Effect: program.EffectUntilRead}
+	for _, r := range qs.Roles {
+		switch {
+		case r.ID == qs.Role && slices.Contains(r.Acts, ActSetPrice):
+			c.Mode, c.Setter = program.PriceTestRoute, "you, the "+roleWho(r.Name)
+			return c
+		case slices.Contains(r.Acts, ActSetPrice) && c.Setter == "the price setter":
+			c.Setter = "the " + roleWho(r.Name)
+		}
+	}
+	return c
+}
+
+// addEvidence quotes an answer as past evidence with its strength; an answer with no strength label is not evidence.
+func (c *PriceTestCard) addEvidence(id string, a *Answer) {
+	if a.Text == "" || program.StrengthWords[a.Strength] == "" {
+		return
+	}
+	c.Evidence = append(c.Evidence, program.Evidence{ID: id, Text: a.Text, Strength: a.Strength})
+}
+
+// MaxSuggests is how many actions the brief's Suggests section shows.
+const MaxSuggests = 3
+
+// Suggestion is one action the brief may suggest with its rank inputs: the people or rides it can reach and whether it
+// is a practice not checked on the owner's data.
+type Suggestion struct {
+	Action     BusinessAction
+	Reach      float64
+	NotChecked bool
+}
+
+var strengthOrder = map[string]int{StrengthObserved: 1, StrengthEstimated: 2, StrengthProven: 3}
+
+// RankSuggests orders the suggestions by who can act (the owner's role first), then evidence strength, then expected
+// reach, and keeps at most MaxSuggests. A practice not checked on the owner's data ranks below every action the data
+// backs.
+func RankSuggests(in []Suggestion) []BusinessAction {
+	list := slices.Clone(in)
+	slices.SortStableFunc(list, func(a, b Suggestion) int {
+		return cmp.Or(compareTrue(!a.NotChecked, !b.NotChecked), compareTrue(ownerActs(a.Action), ownerActs(b.Action)),
+			cmp.Compare(evidenceStrength(b.Action), evidenceStrength(a.Action)), cmp.Compare(b.Reach, a.Reach))
+	})
+	out := make([]BusinessAction, 0, min(MaxSuggests, len(list)))
+	for i := range list[:min(MaxSuggests, len(list))] {
+		a := list[i].Action
+		a.Rank = i + 1
+		out = append(out, a)
+	}
+	return out
+}
+
+// compareTrue puts true before false.
+func compareTrue(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return -1
+	}
+	return 1
+}
+
+func ownerActs(a BusinessAction) bool { return strings.HasPrefix(a.Who, "you") }
+
+// evidenceStrength is the action's own strength, or for a price test the strongest of its past evidence.
+func evidenceStrength(a BusinessAction) int {
+	best := strengthOrder[a.Strength]
+	if a.PriceTest != nil {
+		for _, e := range a.PriceTest.Evidence {
+			best = max(best, strengthOrder[e.Strength])
+		}
+	}
+	return best
+}
+
+// addHours takes the hours and the change to test from the peak fee question: the weekday block where the charge is.
+func (c *PriceTestCard) addHours(q *Question, a *Answer) {
+	from, okFrom := a.Numbers["from_hour"]
+	to, okTo := a.Numbers["to_hour"]
+	if len(c.Hours) > 0 || !okFrom || !okTo || from > to || from < 0 || to > 23 {
+		return
+	}
+	for h := int(from); h <= int(to); h++ {
+		c.Hours = append(c.Hours, h)
+	}
+	c.Change = "a peak-hour price on weekday rides " + q.Slots["hours"]
 }

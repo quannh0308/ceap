@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"errors"
 
@@ -13,7 +14,8 @@ type secretReader interface {
 }
 
 // guidanceKind is a guidance program's action: its executor is the route kind, which sends the zone and hour list to
-// the owner's system through the program's route connection.
+// the owner's system through the program's route connection. An ask by place and hour and a price test in route mode
+// run on it the same way.
 const guidanceKind = "guidance"
 
 func executeRoutes(ctx context.Context, deps executeDeps, in executeInput) (route.Summary, error) {
@@ -21,10 +23,7 @@ func executeRoutes(ctx context.Context, deps executeDeps, in executeInput) (rout
 	if err != nil {
 		return route.Summary{}, err
 	}
-	kind := route.Kind
-	if in.Kind == guidanceKind {
-		kind = guidanceKind
-	}
+	kind := cmp.Or(in.Kind, route.Kind)
 	empty := route.Summary{RunID: run.RunID, Kind: kind}
 	cfg, err := deps.executors.GetExecutorConfig(ctx, run.ProgramID, route.Kind)
 	if errors.Is(err, store.ErrExecutorNotConnected) {
@@ -44,7 +43,13 @@ func executeRoutes(ctx context.Context, deps executeDeps, in executeInput) (rout
 	if err != nil {
 		return route.Summary{}, err
 	}
-	return route.ExecuteRoutes(ctx, deps.route, run, rc)
+	rd := deps.route
+	if kind != route.Kind {
+		rd.Actions = kindAsRoute{ActionStore: rd.Actions, kind: kind}
+	}
+	sum, err := route.ExecuteRoutes(ctx, rd, run, rc)
+	sum.Kind = kind
+	return sum, err
 }
 
 func buildRouteConfig(ctx context.Context, secrets secretReader, r store.RouteConfig, tool string, args map[string]string) (route.Config, error) {

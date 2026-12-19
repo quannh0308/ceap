@@ -27,6 +27,7 @@ const (
 	kindGuidance     = "guidance"
 	kindHandOff      = "hand_off"
 	kindEnrich       = "enrich"
+	kindPriceTest    = program.KindPriceTest
 	valueOfSuccess   = 1.0
 )
 
@@ -70,7 +71,9 @@ func (c Connected) CheckEnabled(a program.Action) (ok bool, reason string) {
 	switch {
 	case !program.HasExecutor(a.Kind):
 		return false, NoteNoExecutor
-	case a.Kind == kindAutoFill, a.Kind == kindHold, a.Kind == kindFix, a.Kind == kindRoute, a.Kind == kindGuidance, a.Kind == kindHandOff, a.Kind == kindEnrich, a.Kind == kindAsk && c.AskChannels[a.Channel]:
+	case a.Kind == kindAutoFill, a.Kind == kindHold, a.Kind == kindFix, a.Kind == kindRoute, a.Kind == kindGuidance, a.Kind == kindHandOff, a.Kind == kindEnrich:
+		return true, ""
+	case a.Kind == kindPriceTest, program.IsPlaceAsk(a), a.Kind == kindAsk && c.AskChannels[a.Channel]:
 		return true, ""
 	}
 	return false, ReasonNoChannel
@@ -184,7 +187,7 @@ func ProposeActions(ctx context.Context, run RunRef, spec program.Spec, gaps []G
 			a := &spec.Actions[j]
 			options[j] = buildOption(g, *a, estimates[j][g.GapID], est[a.Kind] != nil, enabled)
 		}
-		out[i] = buildProposal(g, ChooseAction(options), estimates)
+		out[i] = buildProposal(g, ChooseAction(options), estimates, spec.Actions)
 	}
 	return out, nil
 }
@@ -215,7 +218,9 @@ func scoreOf(g Gap) float64 {
 	return *g.Score
 }
 
-func buildProposal(g Gap, c Choice, estimates []map[string]Estimate) Proposal {
+// buildProposal turns a gap's choice into a proposal; an action that sends the gap's own row, such as a route or an ask
+// by place and hour, carries the gap detail as its value.
+func buildProposal(g Gap, c Choice, estimates []map[string]Estimate, actions []program.Action) Proposal {
 	p := Proposal{GapID: g.GapID, Subject: g.Subject, Field: g.Field, Kind: c.Chosen.Kind, Choice: &c}
 	if c.Chosen.Kind == KindNone {
 		for _, o := range c.Considered {
@@ -226,7 +231,7 @@ func buildProposal(g Gap, c Choice, estimates []map[string]Estimate) Proposal {
 		}
 		return p
 	}
-	if c.Chosen.Kind == kindRoute || c.Chosen.Kind == kindGuidance || c.Chosen.Kind == kindHandOff {
+	if sendsDetail(actions[c.Index]) {
 		p.Value = g.Detail
 	}
 	if estimates[c.Index] != nil {
@@ -235,4 +240,12 @@ func buildProposal(g Gap, c Choice, estimates []map[string]Estimate) Proposal {
 		p.Note, p.Value, p.Source, p.Confidence = est.Note, est.Value, est.Source, &confidence
 	}
 	return p
+}
+
+func sendsDetail(a program.Action) bool {
+	switch a.Kind {
+	case kindRoute, kindGuidance, kindHandOff, kindPriceTest:
+		return true
+	}
+	return program.IsPlaceAsk(a)
 }

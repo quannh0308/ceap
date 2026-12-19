@@ -96,7 +96,9 @@ func executeKind(ctx context.Context, deps executeDeps, in executeInput) (any, e
 	case autofill.Kind, enrich.Kind:
 		return executeFills(ctx, deps, in)
 	case ask.Kind:
-		return executeAsks(ctx, deps, in)
+		return executeAskKind(ctx, deps, in)
+	case program.KindPriceTest:
+		return executePriceTests(ctx, deps, in)
 	case hold.Kind:
 		return executeHolds(ctx, deps, in)
 	case fix.Kind:
@@ -125,6 +127,18 @@ func readAskRun(ctx context.Context, deps executeDeps, in executeInput) (store.R
 		return store.Run{RunID: in.RunID, ProgramID: in.ProgramID, Mode: store.ModeLive, RunDay: strings.TrimPrefix(in.RunID, onlineRunPrefix)}, nil
 	}
 	return readLiveRun(ctx, deps.runs, in.RunID)
+}
+
+// executeAskKind sends an ask by place and hour through the route executor and every other ask through the ask one.
+func executeAskKind(ctx context.Context, deps executeDeps, in executeInput) (any, error) {
+	placed, err := placeAskRun(ctx, deps, in)
+	if err != nil {
+		return nil, err
+	}
+	if placed {
+		return executeRoutes(ctx, deps, in)
+	}
+	return executeAsks(ctx, deps, in)
 }
 
 func executeAsks(ctx context.Context, deps executeDeps, in executeInput) (ask.Summary, error) {

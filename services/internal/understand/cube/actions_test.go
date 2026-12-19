@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 )
@@ -46,10 +47,86 @@ func TestTaxiBusinessActionsLeadWithGuidanceAndShowEachLeverOnce(t *testing.T) {
 		!strings.Contains(g.QuestionID+" "+strings.Join(g.Evidence, " "), "guidance_test") {
 		t.Fatalf("guidance action %+v", g)
 	}
-	for _, a := range acts {
-		if a.Lever == ActSetPrice && (a.Strength != StrengthEstimated || !strings.HasPrefix(a.Effect, "Estimated from a change") || !strings.HasPrefix(a.Who, "the regulator")) {
-			t.Fatalf("fee action %+v", a)
+	fee := slices.IndexFunc(acts, func(a BusinessAction) bool { return a.Lever == ActSetPrice })
+	if fee < 0 {
+		t.Fatal("no price test action")
+	}
+	checkPriceTestAction(t, qs, acts[fee])
+}
+
+// checkPriceTestAction holds that the set_price action is a price test letter to the regulator that claims no effect,
+// quotes its past evidence with strength labels and keeps the evidence ids of its lever.
+func checkPriceTestAction(t *testing.T, qs Questions, a BusinessAction) {
+	t.Helper()
+	c := a.PriceTest
+	if a.Kind != KindPriceTest || a.Effect != program.EffectUntilRead || a.Strength != "" || !strings.HasPrefix(a.Who, "the regulator") || c == nil {
+		t.Fatalf("price test action %+v", a)
+	}
+	if c.Mode != program.PriceTestLetter || c.Setter != "the regulator" || c.Effect != program.EffectUntilRead || len(c.Evidence) == 0 ||
+		len(c.Hours) == 0 || !strings.HasPrefix(c.Change, "a peak-hour price on weekday rides ") {
+		t.Fatalf("card %+v", c)
+	}
+	ids := append([]string{a.QuestionID}, a.Evidence...)
+	for _, e := range c.Evidence {
+		if !slices.Contains(ids, e.ID) || program.StrengthWords[e.Strength] == "" || asked(t, qs, e.ID).Answer.Text != e.Text {
+			t.Fatalf("evidence %+v not of ids %v", e, ids)
 		}
+	}
+	if !slices.ContainsFunc(c.Evidence, func(e program.Evidence) bool { return e.Strength == StrengthEstimated }) {
+		t.Fatalf("the 2012 fare change is not quoted as estimated from a change: %+v", c.Evidence)
+	}
+}
+
+func TestAPriceTestIsARouteTestWhenTheRoleSetsPrices(t *testing.T) {
+	qs := Questions{Role: "regulator", Roles: []Role{{ID: "regulator", Name: "Regulator", Acts: []string{ActSetPrice}}}}
+	if c := priceTestCard(qs); c.Mode != program.PriceTestRoute || c.Setter != "you, the regulator" {
+		t.Fatalf("card %+v", c)
+	}
+	qs.Role = "operator"
+	if c := priceTestCard(qs); c.Mode != program.PriceTestLetter || c.Setter != "the regulator" {
+		t.Fatalf("card %+v", c)
+	}
+	c := priceTestCard(Questions{})
+	c.addEvidence("x", &Answer{Text: "no label"})
+	c.addEvidence("y", &Answer{Text: "Rides rose", Strength: StrengthObserved})
+	if c.Setter != "the price setter" || len(c.Evidence) != 1 || c.Evidence[0].ID != "y" {
+		t.Fatalf("card %+v", c)
+	}
+	q := &Question{Slots: map[string]string{"hours": "16:00 to 19:59"}}
+	c.addHours(q, &Answer{Numbers: map[string]float64{"from_hour": 19, "to_hour": 16}})
+	c.addHours(q, &Answer{Numbers: map[string]float64{"from_hour": 16, "to_hour": 19}})
+	c.addHours(q, &Answer{Numbers: map[string]float64{"from_hour": 7, "to_hour": 8}})
+	if !slices.Equal(c.Hours, []int{16, 17, 18, 19}) || c.Change != "a peak-hour price on weekday rides 16:00 to 19:59" {
+		t.Fatalf("hours %+v", c)
+	}
+}
+
+func TestSuggestsRankByWhoThenStrengthThenReachAndUncheckedPracticesLast(t *testing.T) {
+	mine := func(id, strength string) BusinessAction {
+		return BusinessAction{ID: id, Who: "you, the operator", Strength: strength}
+	}
+	theirs := BusinessAction{ID: "letter", Who: "the regulator; you can ask them",
+		PriceTest: &PriceTestCard{Evidence: []program.Evidence{{Strength: StrengthProven}}}}
+	got := RankSuggests([]Suggestion{
+		{Action: theirs, Reach: 1e6},
+		{Action: mine("unchecked", StrengthProven), Reach: 1e9, NotChecked: true},
+		{Action: mine("small", StrengthObserved), Reach: 10},
+		{Action: mine("big", StrengthObserved), Reach: 1000},
+		{Action: mine("estimated", StrengthEstimated)},
+	})
+	var ids []string
+	for i, a := range got {
+		ids = append(ids, a.ID)
+		if a.Rank != i+1 {
+			t.Fatalf("rank %+v", a)
+		}
+	}
+	if strings.Join(ids, ",") != "estimated,big,small" {
+		t.Fatalf("order %v", ids)
+	}
+	got = RankSuggests([]Suggestion{{Action: mine("unchecked", StrengthProven), NotChecked: true}, {Action: theirs}})
+	if got[0].ID != "letter" || evidenceStrength(theirs) != 3 {
+		t.Fatalf("an unchecked practice ranked above a data-backed action: %+v", got)
 	}
 }
 
