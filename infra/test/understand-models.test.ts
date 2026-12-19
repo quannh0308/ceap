@@ -123,7 +123,7 @@ test('ideas are checked four at a time and their verdicts loaded through the hyp
 
 test('the hypotheses judge counts novel held ideas against a bar of 3', async () => {
   const verdicts = [{ verdict: 'held', novel: true }, { verdict: 'held', novel: false }, { verdict: 'did_not_hold', novel: true }, { verdict: 'held', novel: true }];
-  const body = JSON.parse(await expr(states.WriteHypotheses.Arguments.Body).evaluate({}, { verdicts, analyst: { costUsd: 0.05 } }));
+  const body = await expr(states.WriteHypotheses.Arguments.Body).evaluate({}, { verdicts, analyst: { costUsd: 0.05 } });
   expect(body.judge).toEqual({ name: 'novel_held', value: 2, bar: 3, passed: false });
   expect(body.items).toHaveLength(4);
 });

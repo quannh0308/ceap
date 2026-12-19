@@ -22,6 +22,8 @@ const (
 	checkWait          = 4 * time.Minute
 	proposalPrefix     = "PROPOSAL#"
 	warningLookback    = 30
+	actionPoll         = 2 * time.Second
+	actionPolls        = 120
 )
 
 // ModelAnalyst answers the understand-with-models machine's analyst, check and proposal steps.
@@ -173,7 +175,9 @@ func (s *Server) CheckHypothesis(ctx context.Context, r CheckRequest) (any, erro
 
 func (s *Server) athenaRows(ctx context.Context, sqlText string) ([][]string, error) {
 	d := &s.deps.FreeAsk
-	res, err := d.Athena.Run(ctx, athenarun.Query{SQL: sqlText, Workgroup: d.Workgroup, Catalog: d.Catalog, Database: "ceap"})
+	runner := d.Athena
+	runner.Poll, runner.Polls = actionPoll, actionPolls
+	res, err := runner.Run(ctx, athenarun.Query{SQL: sqlText, Workgroup: d.Workgroup, Catalog: d.Catalog, Database: "ceap"})
 	if err != nil {
 		return nil, err
 	}

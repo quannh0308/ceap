@@ -301,7 +301,7 @@ function finderStates(config: StageConfig, table: dynamodb.ITableV2, fns: Unders
     },
     WriteHypotheses: {
       Type: 'Task', Resource: 'arn:aws:states:::aws-sdk:s3:putObject',
-      Arguments: { Bucket: '{% $artifacts %}', Key: `{% '${HYPOTHESES_PREFIX}' & $dataset & '/' & ${V6} & '/' & $runId & '.json' %}`, Body: `{% $string({'judge': ${HYPOTHESES_JUDGE}, 'items': $verdicts, 'costUsd': $analyst.costUsd}) %}` },
+      Arguments: { Bucket: '{% $artifacts %}', Key: `{% '${HYPOTHESES_PREFIX}' & $dataset & '/' & ${V6} & '/' & $runId & '.json' %}`, Body: `{% {'judge': ${HYPOTHESES_JUDGE}, 'items': $verdicts, 'costUsd': $analyst.costUsd} %}` },
       Output: '{% $states.input %}', Catch: to('ProposeActions'), Next: 'GateHypotheses',
     },
     LoadHypotheses: glueRun(config, 'hypotheses', '0', {}, 'ProposeActions', 'ProposeActions'),
