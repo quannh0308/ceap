@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	PlanFormat   = 5
+	PlanFormat   = 6
 	MaxLimit     = 100
 	MaxValues    = 1000
 	MaxTextValue = 200
@@ -18,6 +18,7 @@ const (
 	JoinWeather  = "weather"
 	JoinHolidays = "holidays"
 	GroupYear    = "year"
+	GrainByValue = "by_value"
 )
 
 // Plan is what the model returns for a free ask that new SQL answers.

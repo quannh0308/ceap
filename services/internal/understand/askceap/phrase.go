@@ -43,9 +43,15 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 		return formatNumber(v, true)
 	case strings.HasPrefix(strings.TrimPrefix(name, "total_"), BasePrefix):
 		return formatNumber(v, true) + " " + c.rowNoun()
+	case name == LeftOutName:
+		return c.leftOutWords(v)
+	case strings.HasPrefix(name, PerCopyPrefix):
+		if m, ok := c.measureOf(strings.TrimPrefix(name, PerCopyPrefix)); ok {
+			return c.valuePhrase(m, v)
+		}
 	}
 	if m, ok := c.measureOf(name); ok {
-		return c.valuePhrase(m, v) + c.countsOf(name, n)
+		return c.valuePhrase(m, v) + c.countsOf(name, n) + c.afterClean(name, m, n)
 	}
 	return strconv.FormatFloat(v, 'f', -1, 64)
 }
@@ -86,6 +92,20 @@ func (c *Checked) countsOf(name string, n Numbers) string {
 	return fmt.Sprintf(" (%s of %s)", formatNumber(hits, true), formatNumber(base, true)+" "+c.rowNoun())
 }
 
+// leftOutWords is the count of rows a cube mean leaves out, in words.
+func (c *Checked) leftOutWords(v float64) string {
+	return formatNumber(v, true) + " " + c.rowNoun() + " left out"
+}
+
+// afterClean says that a cube mean with no groups is over the clean rows only, and how many rows that leaves out.
+func (c *Checked) afterClean(name string, m Measure, n Numbers) string {
+	left, ok := n[LeftOutName]
+	if !ok || name != m.Name && name != "total_"+m.Name || !c.overCleanValues(m) {
+		return ""
+	}
+	return " after the clean rules (" + c.leftOutWords(left) + ")"
+}
+
 // rowNoun is what one row of the table is, in the plural: card payments, rides, or rows.
 func (c *Checked) rowNoun() string {
 	noun := strings.TrimSpace(c.Table.Noun)
@@ -109,7 +129,7 @@ func (c *Checked) valuePhrase(m Measure, v float64) string {
 	case kind == "share" || kind == "avg" && c.flagColumn(m.Column):
 		return formatPercent(v * 100)
 	case c.countLike(m):
-		return formatNumber(v, true) + " " + words(m.Name)
+		return formatNumber(v, true) + " " + c.countNoun(m.Name)
 	}
 	if u := c.unitOf(m); u != "" {
 		return formatNumber(v, false) + " " + u
@@ -219,6 +239,16 @@ func thousands(digits string) string {
 		b.WriteRune(r)
 	}
 	return b.String()
+}
+
+// genericCounts are count names that say nothing of what is counted; the table's own noun says it instead.
+var genericCounts = []string{"rows", "row_count", "count", "n", "cnt", "records", "total", "total_rows", "num_rows"}
+
+func (c *Checked) countNoun(name string) string {
+	if slices.Contains(genericCounts, name) && c.Table.Noun != "" {
+		return c.rowNoun()
+	}
+	return words(name)
 }
 
 func words(name string) string { return strings.ReplaceAll(name, "_", " ") }

@@ -65,7 +65,7 @@ func (a *Asker) askPlan(ctx context.Context, c *Call, id string, p Plan, cause b
 	key := ReuseKey(c.Scope, &checked)
 	if old, ok, err := a.Store.ReadAnswer(ctx, c.Scope.Family, key); err != nil {
 		return Answer{}, err
-	} else if ok && covered(old.Read, c.Allowed) {
+	} else if ok && covered(old.Read, c.Allowed) && !HasPlaceholder(old.Text) {
 		if err := a.reground(ctx, c, &old, &checked); err != nil {
 			return Answer{}, err
 		}
@@ -133,6 +133,9 @@ func regroundStored(c *Call, p *Pending) Answer {
 		checked.Notes = p.Notes
 		ans.Text, _ = groundedText(&ans, &checked, c.Scope)
 	}
+	if HasPlaceholder(ans.Text) {
+		return cannot(ans.AskID, "CEAP could not write this answer from its numbers, so it shows no number. Ask it in other words.")
+	}
 	return ans
 }
 
@@ -183,7 +186,7 @@ func (a *Asker) start(ctx context.Context, c *Call, id string, checked *Checked,
 	for _, x := range []struct {
 		sql string
 		out *string
-	}{{q.SQL, &p.Queries.Main}, {q.Total, &p.Queries.Total}, {q.Hidden, &p.Queries.Hidden}, {q.Digests, &p.Queries.Digests}} {
+	}{{q.SQL, &p.Queries.Main}, {q.Total, &p.Queries.Total}, {q.Hidden, &p.Queries.Hidden}, {q.Digests, &p.Queries.Digests}, {q.Kept, &p.Queries.Kept}} {
 		if x.sql == "" {
 			continue
 		}
@@ -259,7 +262,7 @@ type polled struct {
 
 func (a *Asker) pollAll(ctx context.Context, q QueryIDs) (got map[string]polled, done bool, err error) {
 	out := map[string]polled{}
-	for name, id := range map[string]string{"main": q.Main, "total": q.Total, "hidden": q.Hidden, "digests": q.Digests} {
+	for name, id := range map[string]string{"main": q.Main, "total": q.Total, "hidden": q.Hidden, "digests": q.Digests, "kept": q.Kept} {
 		if id == "" {
 			continue
 		}

@@ -11,8 +11,8 @@ import (
 // ReadAs is the line code renders from the canonical plan, so a person sees what question CEAP answered.
 func ReadAs(c *Checked) string {
 	parts := []string{c.measureWords()}
-	if c.Table.Noun != "" {
-		parts[0] += " in " + c.Table.Noun + " data"
+	if noun := c.Table.Noun; noun != "" && noun != "row" && noun != "rows" {
+		parts[0] += " in " + noun + " data"
 	}
 	if len(c.Plan.Filters) > 0 {
 		var fs []string
@@ -120,6 +120,9 @@ func (c *Checked) columnWords(name string) string {
 		}
 		return join + " " + words(column)
 	}
+	if c.Grain.Name == GrainByValue && (name == "kind" || name == "band") {
+		return map[string]string{"kind": "column", "band": "value"}[name]
+	}
 	if col, ok := c.Table.Column(name); ok && col.Words != "" {
 		return col.Words
 	}
@@ -135,7 +138,7 @@ func (c *Checked) filterWords(f Filter) string {
 		}
 		var vs []string
 		for _, v := range f.Value.([]any) {
-			vs = append(vs, fmt.Sprint(v))
+			vs = append(vs, codeName(fmt.Sprint(v)))
 		}
 		return col + " is " + strings.Join(vs, " or ")
 	case "between":
@@ -146,7 +149,7 @@ func (c *Checked) filterWords(f Filter) string {
 	if IsMerchantColumn(f.Column) && f.Op == "=" {
 		return fmt.Sprintf("merchant code is %s", namesOf(filterCodes(f)))
 	}
-	return fmt.Sprintf("%s %s %v", col, op, f.Value)
+	return fmt.Sprintf("%s %s %s", col, op, codeName(fmt.Sprint(f.Value)))
 }
 
 var askedNumber = regexp.MustCompile(`(^|[^\w.-])(\d+)([^\w-]|$)`)
@@ -315,7 +318,7 @@ func (c *Checked) filterAsked(low string, f Filter) bool {
 			}
 			continue
 		}
-		if col, ok := c.Table.Column(f.Column); ok && col.Time || !namesValue(low, fmt.Sprint(v)) {
+		if col, ok := c.Table.Column(f.Column); ok && col.Time || !namesValue(low, fmt.Sprint(v)) && !codeNamed(low, fmt.Sprint(v)) {
 			return ok && col.Time
 		}
 	}
@@ -378,7 +381,7 @@ func DefaultText(c *Checked, r *Result) string {
 	var lines []string
 	if len(c.Plan.Groups) == 0 && len(r.Groups) > 0 {
 		for _, m := range c.Plan.Measures {
-			lines = append(lines, fmt.Sprintf("%s: {%s}.", capitalize(c.oneMeasureWords(m)), m.Name))
+			lines = append(lines, c.oneLine(m))
 		}
 	}
 	for i, g := range r.Groups {
@@ -400,6 +403,14 @@ func DefaultText(c *Checked, r *Result) string {
 		lines = append(lines, "No group holds enough rows to show.")
 	}
 	return strings.Join(lines, " ")
+}
+
+// oneLine is the sentence of one measure with no groups: "There were {rides}." or "The mean fare amount was {mean_fare}.".
+func (c *Checked) oneLine(m Measure) string {
+	if c.countLike(m) {
+		return fmt.Sprintf("There were {%s}.", m.Name)
+	}
+	return fmt.Sprintf("%s was {%s}.", capitalize(c.oneMeasureWords(m)), m.Name)
 }
 
 func (g *Group) value(name string) (float64, bool) {

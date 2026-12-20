@@ -1,0 +1,67 @@
+package askceap
+
+import "strings"
+
+// codeWords are the English words of the code values of known public datasets: the Czech bank (Berka) codes, as the
+// web pages name them. A question that says "withdrawals" names the code VYBER, as merchants.go reads "book sellers"
+// as merchant code 5192.
+var codeWords = map[string][]string{
+	"PRIJEM":             {"money in", "credit", "income", "incoming"},
+	"VYDAJ":              {"money out", "withdrawal", "debit", "outgoing", "spending"},
+	"VYBER":              {"cash withdrawal", "withdrawal"},
+	"VYBER KARTOU":       {"card withdrawal"},
+	"VKLAD":              {"cash deposit", "deposit"},
+	"PREVOD Z UCTU":      {"transfer in from another bank", "collection", "transfer"},
+	"PREVOD NA UCET":     {"transfer out to another bank", "remittance", "transfer"},
+	"POJISTNE":           {"insurance payment", "insurance"},
+	"SLUZBY":             {"statement fee"},
+	"UROK":               {"interest"},
+	"SANKC. UROK":        {"penalty interest", "sanction interest"},
+	"SIPO":               {"household bill", "household"},
+	"DUCHOD":             {"pension"},
+	"UVER":               {"loan payment", "loan"},
+	"POPLATEK MESICNE":   {"monthly statement", "monthly"},
+	"POPLATEK TYDNE":     {"weekly statement", "weekly"},
+	"POPLATEK PO OBRATU": {"statement after each transaction"},
+}
+
+// codeNamed says whether the question names a code value by one of its English words.
+func codeNamed(text, value string) bool {
+	asked := wordSet(text)
+	for _, phrase := range codeWords[strings.ToUpper(strings.TrimSpace(value))] {
+		if allIn(wordSet(phrase), asked) {
+			return true
+		}
+	}
+	return false
+}
+
+func allIn(words, set map[string]bool) bool {
+	for w := range words {
+		if !set[w] {
+			return false
+		}
+	}
+	return len(words) > 0
+}
+
+// codeName writes a code value with its English words: "VYBER (cash withdrawal)"; any other value as it is.
+func codeName(value string) string {
+	if w, ok := codeWords[strings.ToUpper(strings.TrimSpace(value))]; ok {
+		return value + " (" + w[0] + ")"
+	}
+	return value
+}
+
+// scopeCodeWords are the English words of every code value the family's columns hold, for the plan prompt.
+func scopeCodeWords(s *Scope) map[string]string {
+	out := map[string]string{}
+	for _, values := range scopeValueColumns(s) {
+		for _, v := range values {
+			if w, ok := codeWords[strings.ToUpper(v)]; ok {
+				out[v] = strings.Join(w, ", ")
+			}
+		}
+	}
+	return out
+}

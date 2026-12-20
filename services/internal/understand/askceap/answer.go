@@ -129,4 +129,5 @@ type QueryIDs struct {
 	Total   string `json:"total,omitempty"`
 	Hidden  string `json:"hidden,omitempty"`
 	Digests string `json:"digests,omitempty"`
+	Kept    string `json:"kept,omitempty"`
 }

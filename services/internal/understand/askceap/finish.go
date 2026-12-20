@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"strings"
 )
 
 // finish reads the finished queries of a free ask into its answer: numbers, phrases, words, then stores it.
@@ -22,20 +23,21 @@ func (a *Asker) finish(ctx context.Context, c *Call, p *Pending, checked *Checke
 	for _, x := range got {
 		scanned += max(x.scanned, MinScanBytes)
 	}
-	r := Result{Groups: ReadRows(checked, got["main"].rows), Hidden: hiddenCount(got["hidden"].rows), More: MoreGroups(checked, got["main"].rows)}
-	if t, ok := got["total"]; ok {
-		r.Total = ReadTotal(checked, t.rows)
-	}
-	if d, ok := got["digests"]; ok {
-		AddQuantiles(checked, r.Groups, d.rows)
-	}
+	r := readResult(checked, got)
 	before := c.modelUSD
-	if len(r.Groups) == 0 {
-		ans := cannot(p.AskID, "No group holds at least 20 rows for this question, so CEAP shows no number.")
+	reason := noNumber(checked, &r)
+	var ans Answer
+	if reason == "" {
+		ans = a.buildAnswer(ctx, c, p, checked, &r)
+		if HasPlaceholder(ans.Text) {
+			reason = "CEAP could not write this answer from its numbers, so it shows no number. Ask it in other words."
+		}
+	}
+	if reason != "" {
+		ans = cannot(p.AskID, reason)
 		ans.ReadAs, ans.SQL, ans.Plan = ReadAs(checked), Render(checked).SQL, &checked.Plan
 		return ans, true, a.Budget.Settle(ctx, p.Reservation, float64(scanned)/1e12*USDPerTB)
 	}
-	ans := a.buildAnswer(ctx, c, p, checked, &r)
 	ans.Scanned = scanned
 	ans.CostUSD = float64(scanned)/1e12*USDPerTB + p.ModelUSD + c.modelUSD - before
 	if err := a.Budget.Settle(ctx, p.Reservation, float64(scanned)/1e12*USDPerTB); err != nil {
@@ -55,6 +57,13 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 		SQL: Render(checked).SQL, Version: checked.Table.Version, DataDate: c.Scope.DataDate, HiddenGroups: r.Hidden, Plan: &checked.Plan,
 		Read: readList(checked), Rows: r.Groups, AskedAt: a.stamp(), Key: ReuseKey(c.Scope, checked)}
 	ans.Text = a.words(ctx, c, readAs, checked, r, phrases)
+	if line := copiesText(checked, phrases); line != "" {
+		ans.Text = strings.TrimSpace(ans.Text + " " + line)
+		ans.Limits = append(ans.Limits, line)
+	}
+	if v, ok := n[LeftOutName]; ok && len(checked.Plan.Groups) > 0 {
+		ans.Limits = append(ans.Limits, fmt.Sprintf("Means are after the clean rules, which leave out %s.", checked.leftOutWords(v)))
+	}
 	ans.Limits = append(ans.Limits, checked.Notes...)
 	if r.Hidden > 0 {
 		ans.Limits = append(ans.Limits, phrases["hidden_groups"]+".")
@@ -67,6 +76,67 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 		ans.Offer = testOffer(c.Questions)
 	}
 	return ans
+}
+
+func readResult(checked *Checked, got map[string]polled) Result {
+	r := Result{Groups: ReadRows(checked, got["main"].rows), Hidden: hiddenCount(got["hidden"].rows), More: MoreGroups(checked, got["main"].rows)}
+	if t, ok := got["total"]; ok {
+		r.Total = ReadTotal(checked, t.rows)
+	}
+	if d, ok := got["digests"]; ok {
+		AddQuantiles(checked, r.Groups, d.rows)
+	}
+	if k, ok := got["kept"]; ok {
+		r.LeftOut = leftOut(k.rows)
+	}
+	return r
+}
+
+// noNumber is why a result gives no number: no group big enough, or a measure no group holds a value for.
+func noNumber(checked *Checked, r *Result) string {
+	if len(r.Groups) == 0 {
+		return "No group holds at least 20 rows for this question, so CEAP shows no number."
+	}
+	if m, missing := missingMeasure(checked, r); missing {
+		return fmt.Sprintf("The query found no value for %s in this data, so CEAP shows no number.", checked.oneMeasureWords(m))
+	}
+	return ""
+}
+
+// missingMeasure is the first measure that no group holds a value for, such as a mean the grain keeps no sums for.
+func missingMeasure(c *Checked, r *Result) (Measure, bool) {
+	for _, m := range c.Plan.Measures {
+		found := false
+		for _, g := range r.Groups {
+			_, ok := g.Values[m.Name]
+			found = found || ok
+		}
+		if !found {
+			return m, true
+		}
+	}
+	return Measure{}, false
+}
+
+func leftOut(rows [][]string) float64 {
+	if len(rows) == 0 {
+		return 0
+	}
+	return max(number(rows[0], 0), 0)
+}
+
+// copiesText says that every count adds up the copies of one window, and what one copy holds when there is one count.
+func copiesText(c *Checked, phrases Phrases) string {
+	copies := c.Table.Copies
+	if copies < 2 || !c.countsRows() {
+		return ""
+	}
+	for _, m := range c.Plan.Measures {
+		if p, ok := phrases[PerCopyPrefix+m.Name]; ok {
+			return fmt.Sprintf("The data holds %d copies of one window; one copy holds %s.", copies, p)
+		}
+	}
+	return fmt.Sprintf("The data holds %d copies of one window, so each count is %d times one copy.", copies, copies)
 }
 
 func readList(c *Checked) []string {

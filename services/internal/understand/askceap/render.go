@@ -16,6 +16,7 @@ type Query struct {
 	Total   string `json:"total,omitempty"`
 	Hidden  string `json:"hidden,omitempty"`
 	Digests string `json:"digests,omitempty"`
+	Kept    string `json:"kept,omitempty"`
 }
 
 // RowsName is the result column that holds each group's row count, for the small-group rule in code.
@@ -36,7 +37,24 @@ func Render(c *Checked) Query {
 	if c.hasQuantile() {
 		q.Digests = c.renderDigests()
 	}
+	q.Kept = c.renderKept()
 	return q
+}
+
+// renderKept counts the rows a cube mean leaves out with no groups: its rows less the clean values it averages.
+func (c *Checked) renderKept() string {
+	for _, m := range c.Plan.Measures {
+		if _, args := measureKind(m.Measure); c.overCleanValues(m) {
+			return fmt.Sprintf("SELECT %s - %s AS left_out FROM %s WHERE %s LIMIT 1", c.rowsExpr(), cubeCount(args[0]), c.from(), c.where())
+		}
+	}
+	return ""
+}
+
+// overCleanValues says whether a cube measure reads only the clean values of its column: a mean or a quantile.
+func (c *Checked) overCleanValues(m Measure) bool {
+	kind, _ := measureKind(m.Measure)
+	return c.Table.Cube && (kind == "mean" || kind == "quantile")
 }
 
 // readLimit is the plan's limit and one row more for a grouped plan, so code can say when more groups exist.

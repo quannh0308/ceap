@@ -1,0 +1,129 @@
+package askceap
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+)
+
+func TestTrapAMeanOnTheByValueGrainIsRefusedAndReplannedOnTheBaseTable(t *testing.T) {
+	byValue := Plan{Table: "ds_nyc_yellow__cube", Grain: GrainByValue, Measures: []Measure{{Name: "mean_tip", Measure: "mean:tip_amount"}},
+		Filters: []Filter{{Column: "kind", Op: "=", Value: "payment_type"}, {Column: "band", Op: "=", Value: "1"}, {Column: "month", Op: "between", Value: []any{"2014-01", "2014-12"}}}, Limit: 1}
+	if _, err := Check(taxiScope(), byValue); err == nil || !strings.Contains(err.Error(), "keeps only row counts") {
+		t.Fatalf("a mean on by_value passed: %v", err)
+	}
+	base := Plan{Table: "ds_nyc_yellow", Measures: []Measure{{Name: "mean_tip", Measure: "avg", Column: "fare_amount"}},
+		Filters: []Filter{{Column: "payment_type", Op: "=", Value: 1.0}, {Column: "pickup_datetime", Op: "=", Value: "2014"}}, Limit: 1}
+	r := newRig(planReply(byValue), planReply(base), "The mean tip was {mean_tip}.")
+	r.runner.answers = func(string) [][]string { return [][]string{{"2.593094", "96047173"}} }
+	ans, err := r.asker.Ask(context.Background(), call("What was the average tip on rides paid by card in 2014?"))
+	if err == nil && ans.State == StateRunning {
+		ans, _, err = r.asker.Resume(context.Background(), call(""), ans.AskID)
+	}
+	if err != nil || ans.State != StateAnswered || ans.Text != "The mean tip was 2.59 dollars." {
+		t.Fatalf("%+v %v", ans, err)
+	}
+}
+
+func TestTrapAMeasureTheQueryReturnsNoValueForIsDeclinedNeverAPlaceholder(t *testing.T) {
+	p := Plan{Table: "ds_nyc_yellow__cube", Grain: "month", Measures: []Measure{{Name: "mean_tip", Measure: "mean:tip_amount"}}, Limit: 1}
+	r := newRig(planReply(p), "{mean_tip}.")
+	r.runner.answers = func(string) [][]string { return [][]string{{"", "96047173"}} }
+	ans, err := r.asker.Ask(context.Background(), call("What is the average tip?"))
+	if err != nil || ans.State != StateCannot || strings.Contains(ans.Text, "{") || !strings.Contains(ans.Text, "no value for the mean tip amount") {
+		t.Fatalf("%+v %v", ans, err)
+	}
+	if err := CheckWords("The mean tip amount: {mean_tip}.", "the mean tip amount", Phrases{}, nil, nil, taxiScope()); !errors.Is(err, ErrUngrounded) {
+		t.Fatalf("a placeholder passed the words check: %v", err)
+	}
+}
+
+func hdfsCall(text string) *Call {
+	s := &Scope{Family: "hdfs_1b", Unit: "ops", RuleHash: "r1", Tables: []Table{{Name: "ds_hdfs_1b__cube", Dataset: "hdfs_1b", Version: 1, Cube: true, Shape: "log",
+		Noun: "row", Copies: 9, Columns: []Column{{Name: "kind", Words: "level", Type: "string", Values: []string{"INFO", "WARN"}}}}}}
+	return &Call{Scope: s, Allowed: []string{"hdfs_1b"}, Analyse: true, Request: Request{Text: text}}
+}
+
+func TestTrapACountOnDataThatRepeatsOneWindowSaysWhatOneCopyHolds(t *testing.T) {
+	p := Plan{Table: "ds_hdfs_1b__cube", Grain: "hour_level", Measures: []Measure{{Name: "warn_lines", Measure: "rows"}},
+		Filters: []Filter{{Column: "kind", Op: "=", Value: "WARN"}}, Limit: 1}
+	r := newRig(planReply(p), "There were {warn_lines}.")
+	r.runner.answers = func(string) [][]string { return [][]string{{"32651370", "32651370"}} }
+	ans, err := r.asker.Ask(context.Background(), hdfsCall("How many WARN lines are in the logs?"))
+	want := "There were 32,651,370 warn lines. The data holds 9 copies of one window; one copy holds 3,627,930 warn lines."
+	if err != nil || ans.Text != want || ans.Numbers[PerCopyPrefix+"warn_lines"] != 3627930 {
+		t.Fatalf("%q %+v %v", ans.Text, ans.Numbers, err)
+	}
+	if ans.ReadAs != "the count of rows, where level is WARN" {
+		t.Fatalf("read as %q", ans.ReadAs)
+	}
+}
+
+func TestTheByValueGrainReadsItsKeysAsColumnAndValue(t *testing.T) {
+	c, err := Check(taxiScope(), Plan{Table: "ds_nyc_yellow__cube", Grain: GrainByValue, Measures: []Measure{{Name: "rides", Measure: "rows"}},
+		Filters: []Filter{{Column: "kind", Op: "=", Value: "payment_type"}, {Column: "band", Op: "=", Value: "1"}}, Limit: 1})
+	if err != nil || ReadAs(&c) != "the count of rows in rides data, where value is 1 and column is payment_type" {
+		t.Fatalf("%q %v", ReadAs(&c), err)
+	}
+}
+
+func finCall(text string) *Call {
+	s := &Scope{Family: "fin_account", Unit: "ops", RuleHash: "r1", Tables: []Table{{Name: "ds_fin_trans__cube", Dataset: "fin_trans", Version: 2, Cube: true, Shape: "transaction",
+		Noun: "transaction", Measures: []string{"amount"}, Columns: []Column{{Name: "kind", Words: "type", Type: "string", Values: []string{"PRIJEM", "VYDAJ", "VYBER"}},
+			{Name: "month", Type: "string"}}}}}
+	return &Call{Scope: s, Allowed: []string{"fin_trans"}, Analyse: true, Request: Request{Text: text}}
+}
+
+func TestTrapCzechBankCodesMatchTheirEnglishWords(t *testing.T) {
+	p := Plan{Table: "ds_fin_trans__cube", Grain: "base", Measures: []Measure{{Name: "withdrawals", Measure: "rows"}},
+		Filters: []Filter{{Column: "kind", Op: "=", Value: "VYBER"}, {Column: "year", Op: "=", Value: "1997"}}, Limit: 1}
+	r := newRig(planReply(p), "There were {withdrawals} in {year_1997}.")
+	r.runner.answers = func(string) [][]string { return [][]string{{"4494", "4494"}} }
+	ans, err := r.asker.Ask(context.Background(), finCall("How many withdrawals in 1997?"))
+	if err != nil || ans.State != StateAnswered || !strings.Contains(ans.ReadAs, "type is VYBER (cash withdrawal)") || !strings.Contains(ans.Text, "4,494 withdrawals") {
+		t.Fatalf("%+v %v", ans, err)
+	}
+	if codeNamed("how many card payments", "VYBER") || !codeNamed("money out in 1996", "VYDAJ") || codeNamed("transactions in 1996", "PRIJEM") {
+		t.Fatal("code words matched the wrong words")
+	}
+	if !strings.Contains(PlanPrompt("q", finCall("").Scope, nil, nil, ""), `"VYBER":"cash withdrawal, withdrawal"`) {
+		t.Fatal("the plan prompt holds no code words")
+	}
+}
+
+func TestTrapACubeMeanSaysItsUnitAndTheRowsTheCleanRulesLeaveOut(t *testing.T) {
+	p := Plan{Table: "ds_nyc_yellow__cube", Grain: "month", Measures: []Measure{{Name: "mean_fare", Measure: "mean:fare_amount"}},
+		Filters: []Filter{{Column: "month", Op: "=", Value: "2012-02"}}, Limit: 1}
+	r := newRig(planReply(p), "The average fare was {mean_fare}.")
+	r.runner.answers = func(sql string) [][]string {
+		if strings.Contains(sql, "AS left_out") {
+			return [][]string{{"118415"}}
+		}
+		return [][]string{{"9.86455", "13361345"}}
+	}
+	ans, err := r.asker.Ask(context.Background(), call("What was the average fare in February 2012?"))
+	want := "The average fare was 9.86 dollars after the clean rules (118,415 rides left out)."
+	if err != nil || ans.Text != want {
+		t.Fatalf("%q %v", ans.Text, err)
+	}
+}
+
+func TestTheWordsAreNeverOfferedTheCountsAShareAlreadyHolds(t *testing.T) {
+	prompt := PhrasePrompt("the share", Phrases{"churn": "2.8% (48 of 1,695 customers)", "hits_churn": "48", "base_churn": "1,695 customers", "left_out": "9 rides left out"})
+	if strings.Contains(prompt, "hits_churn") || strings.Contains(prompt, "base_churn") || strings.Contains(prompt, "left_out") || !strings.Contains(prompt, "{churn}") {
+		t.Fatalf("prompt %q", prompt)
+	}
+}
+
+func TestCodesOwnTextForOneCountSaysThereWere(t *testing.T) {
+	c, err := Check(taxiScope(), yearPlan())
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Plan.Measures[0].Name = "rows"
+	r := &Result{Groups: []Group{{Values: map[string]float64{"rows": 13342951}, Rows: 13342951}}}
+	if got := FillCode(DefaultText(&c, r), BuildPhrases(&c, BuildNumbers(&c, r))); got != "There were 13,342,951 rides." {
+		t.Fatalf("%q", got)
+	}
+}

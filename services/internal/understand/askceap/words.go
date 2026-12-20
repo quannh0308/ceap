@@ -33,6 +33,9 @@ var capitalWord = regexp.MustCompile(`\b\p{Lu}[\pL'-]*`)
 // groups' keys and the notes; anything else that is a known value of a column, or that is capitalised and not a
 // plain word, is refused.
 func CheckWords(text, readAs string, phrases Phrases, groups []Group, notes []string, s *Scope) error {
+	if HasPlaceholder(text) {
+		return fmt.Errorf("%w: a placeholder is left: %q", ErrUngrounded, placeholder.FindString(text))
+	}
 	prose := withoutPhrases(text, phrases)
 	known := vocabulary(readAs, phrases, groups, notes)
 	if err := checkCapitals(prose, wordSet(known)); err != nil {
@@ -43,6 +46,11 @@ func CheckWords(text, readAs string, phrases Phrases, groups []Group, notes []st
 	}
 	return checkValues(prose, known, s)
 }
+
+// HasPlaceholder says whether a text still holds a {name} that no number filled.
+func HasPlaceholder(text string) bool { return leftover.MatchString(text) }
+
+var leftover = regexp.MustCompile(`\{[^{}\s]*\}`)
 
 // withoutPhrases blanks every number phrase code wrote, longest first, so only the model's own words are checked.
 func withoutPhrases(text string, phrases Phrases) string {

@@ -176,15 +176,11 @@ func (s *Server) addFreeAskTables(ctx context.Context, f home.Family, c *askceap
 	if err != nil {
 		return err
 	}
+	copies := 0
 	if hasCube {
-		st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
-		if err != nil {
+		if hasCube, copies, err = s.readCube(ctx, &p, c); err != nil {
 			return err
 		}
-		hasCube = found && st.Status == cube.StatusBuilt && slices.Contains(c.Allowed, p.Dataset) && p.Shape != cube.ShapeSnapshot
-		c.Scope.CubeAt = st.At
-		sum := sha256.Sum256([]byte(clean.Keep(p.Rules, p.Derived())))
-		c.Scope.RuleHash = hex.EncodeToString(sum[:8])
 	}
 	for _, m := range f.Members {
 		if !slices.Contains(c.Allowed, m.Dataset) {
@@ -192,15 +188,46 @@ func (s *Server) addFreeAskTables(ctx context.Context, f home.Family, c *askceap
 		}
 		t := f.Table(m.Dataset)
 		base := baseTable(f, &t)
+		if m.Dataset == p.Dataset {
+			base.Copies = copies
+		}
 		if hasCube && m.Dataset == p.Dataset {
-			base.Rules = clean.Keep(p.Rules, p.Derived())
-			c.Scope.Tables = append(c.Scope.Tables, cubeTable(f, &p, &t, &base))
+			c.Scope.Tables = append(c.Scope.Tables, cubeMember(f, &p, &t, &base))
 			c.Scope.DataDate = dataDate(&t, p.Time)
 		}
 		c.Scope.Tables = append(c.Scope.Tables, base)
 	}
 	c.Questions, err = s.storedQuestions(ctx, f, p, hasCube)
 	return err
+}
+
+// readCube reads the story member's cube state: whether a free ask may read it, and how many copies of one window
+// the data repeats.
+func (s *Server) readCube(ctx context.Context, p *cube.Plan, c *askceap.Call) (ok bool, copies int, err error) {
+	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+	if err != nil {
+		return false, 0, err
+	}
+	c.Scope.CubeAt = st.At
+	sum := sha256.Sum256([]byte(clean.Keep(p.Rules, p.Derived())))
+	c.Scope.RuleHash = hex.EncodeToString(sum[:8])
+	if st.Repeats != nil {
+		copies = st.Repeats.Copies
+	}
+	return found && st.Status == cube.StatusBuilt && slices.Contains(c.Allowed, p.Dataset) && p.Shape != cube.ShapeSnapshot, copies, nil
+}
+
+// cubeMember is the story member's cube table; the base table takes the clean rules and any unit only the cube knows.
+func cubeMember(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Table) askceap.Table {
+	base.Rules = clean.Keep(p.Rules, p.Derived())
+	cubed := cubeTable(f, p, t, base)
+	cubed.Copies = base.Copies
+	for k, u := range cubed.Units {
+		if base.Units[k] == "" {
+			base.Units[k] = u
+		}
+	}
+	return cubed
 }
 
 func dataDate(t *business.Table, column string) string {

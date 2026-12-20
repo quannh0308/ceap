@@ -22,6 +22,9 @@ func cubeTable(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Tab
 		if u := unitOf(t, m); u != "" {
 			out.Units[m] = u
 		}
+		if out.Units[m] == "" && p.Shape == cube.ShapeTrip && tripMoney(m) {
+			out.Units[m] = "USD"
+		}
 	}
 	if p.Shape == cube.ShapeTrip && !strings.Contains(strings.Join(p.Measures, ","), "_duration") {
 		out.Measures = append(out.Measures, "_duration")
@@ -54,10 +57,10 @@ func cubeKeys(p *cube.Plan, base *askceap.Table) []askceap.Column {
 		extra.Words, extra.Values = "day or night", []string{"day", "night", "other"}
 		place.Words = "pickup zone id (" + p.Place + ")"
 	case cube.ShapeTransaction:
-		kind.Words, kind.Values = "type ("+p.Type+") or, on by_value, the column", append(valuesOf(p.Type), p.ByValue...)
+		kind.Words, kind.Values = keyWords(p.Type), append(valuesOf(p.Type), p.ByValue...)
 		band.Words = "amount band"
 	case cube.ShapeLog:
-		kind.Words, kind.Values = "level ("+p.Level+") or, on by_value, the column", append(valuesOf(p.Level), p.ByValue...)
+		kind.Words, kind.Values = keyWords(p.Level), append(valuesOf(p.Level), p.ByValue...)
 		band.Words, extra.Words = "template", "source"
 	case cube.ShapeSnapshot:
 		kind.Values = append(kind.Values, p.Segments...)
@@ -67,6 +70,24 @@ func cubeKeys(p *cube.Plan, base *askceap.Table) []askceap.Column {
 		{Name: "month", Type: "string", Words: "month"}, {Name: "day", Type: "string", Words: "day"}, {Name: "hour", Type: "int", Words: "hour of day"},
 		{Name: "day_type", Type: "string", Words: "weekday or weekend", Values: []string{"weekday", "weekend"}}, place, kind, band, extra,
 	}
+}
+
+// keyWords names a cube key by the column it holds; on the by_value grain the read-as line names it "column" instead.
+func keyWords(column string) string {
+	if column == "" {
+		return "column"
+	}
+	return strings.ReplaceAll(column, "_", " ")
+}
+
+// tripMoney says whether a trip measure is money: TLC taxi fares, tips, tolls, taxes and surcharges are in USD.
+func tripMoney(m string) bool {
+	for _, w := range []string{"amount", "fare", "tip", "toll", "tax", "surcharge", "fee", "extra"} {
+		if strings.Contains(m, w) {
+			return true
+		}
+	}
+	return false
 }
 
 // addLookups adds the loaded zone lookup; weather and holidays are not joinable from a free ask yet.

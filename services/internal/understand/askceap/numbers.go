@@ -24,6 +24,8 @@ type Result struct {
 	Hidden  int     `json:"hidden"`
 	Dropped int     `json:"dropped"`
 	More    bool    `json:"more"`
+	// LeftOut counts the rows of the plan's filter that the clean rules or an empty value leave out of a cube mean.
+	LeftOut float64 `json:"leftOut,omitempty"`
 }
 
 // ReadRows reads the rows of the answer SQL by position: the groups, the measures, then the row count. A group under
@@ -94,6 +96,10 @@ func (c *Checked) readRow(r []string, n int) (Group, bool) {
 const (
 	HitsPrefix = "hits_"
 	BasePrefix = "base_"
+	// PerCopyPrefix names a count divided by the copies of a log that repeats one window.
+	PerCopyPrefix = "per_copy_"
+	// LeftOutName counts the rows a cube mean leaves out: the clean rules and the empty values.
+	LeftOutName = "left_out"
 )
 
 // addFlagCounts reads the counts behind the mean of a 0/1 column on a base table: the mean times the row count.
@@ -175,10 +181,38 @@ func BuildNumbers(c *Checked, r *Result) Numbers {
 	}
 	addLiterals(c, n)
 	addChanges(c, r, n)
+	addPerCopy(c, n)
+	if r.LeftOut > 0 {
+		n[LeftOutName] = r.LeftOut
+	}
 	if r.Hidden > 0 {
 		n["hidden_groups"] = float64(r.Hidden)
 	}
 	return n
+}
+
+// addPerCopy names what one copy holds for each count or sum of an answer with no groups, on data that repeats one
+// window: hdfs_1b holds 9 copies, so its 32,651,370 WARN lines are 3,627,930 in one copy.
+func addPerCopy(c *Checked, n Numbers) {
+	copies := float64(c.Table.Copies)
+	if copies < 2 || len(c.Plan.Groups) > 0 {
+		return
+	}
+	for _, m := range c.Plan.Measures {
+		if v, ok := n[m.Name]; ok && c.sumsRows(m) {
+			n[PerCopyPrefix+m.Name] = math.Round(v / copies)
+		}
+	}
+}
+
+// sumsRows says whether a measure adds rows up, so that a repeated window multiplies it: a count or a sum.
+func (c *Checked) sumsRows(m Measure) bool {
+	kind, _ := measureKind(m.Measure)
+	return c.countLike(m) || kind == "sum"
+}
+
+func (c *Checked) countsRows() bool {
+	return slices.ContainsFunc(c.Plan.Measures, c.sumsRows)
 }
 
 // addShares names each group's share of the total for a count measure, computed from the total's own SQL.

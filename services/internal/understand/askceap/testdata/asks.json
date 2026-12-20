@@ -2470,5 +2470,153 @@
   "mustNot": [],
   "share": true,
   "id": "card_history-141"
+ },
+ {
+  "family": "nyc_yellow",
+  "trap": "placeholder",
+  "phrasings": [
+   "What was the average tip on rides paid by card in 2014?",
+   "Average tip on card-paid rides in 2014",
+   "What was the mean tip amount on rides paid by card in 2014?"
+  ],
+  "sql": "SELECT avg(tip_amount) FROM \"ds_nyc_yellow\" WHERE _dataset_version = 2 AND payment_type = 1 AND year(tpep_pickup_datetime) = 2014",
+  "expect": "answered",
+  "readAs": [
+   "2014"
+  ],
+  "mustNot": [
+   "{",
+   "}"
+  ],
+  "share": false,
+  "truth": 2.593094183622071,
+  "id": "nyc_yellow-150"
+ },
+ {
+  "family": "hdfs_1b",
+  "trap": "copies",
+  "phrasings": [
+   "How many WARN lines are in the logs?",
+   "Count of WARN log lines",
+   "How many log lines have level WARN?"
+  ],
+  "sql": "SELECT count(*) / 9 FROM \"ds_hdfs_1b\" WHERE _dataset_version = 1 AND level = 'WARN'",
+  "expect": "answered",
+  "readAs": [
+   "WARN"
+  ],
+  "mustNot": [
+   "or, on by_value"
+  ],
+  "must": [
+   "one copy holds 3,627,930"
+  ],
+  "share": false,
+  "truth": 3627930.0,
+  "id": "hdfs_1b-151"
+ },
+ {
+  "family": "fin_account",
+  "trap": "code",
+  "phrasings": [
+   "How many withdrawals in 1997?",
+   "Number of cash withdrawals in 1997",
+   "How many withdrawals were made in 1997?"
+  ],
+  "sql": "SELECT count(*) FROM \"ds_fin_trans\" WHERE _dataset_version = 2 AND type = 'VYBER' AND year(date) = 1997",
+  "expect": "answered",
+  "readAs": [
+   "1997"
+  ],
+  "mustNot": [
+   "does not ask for"
+  ],
+  "share": false,
+  "truth": 4494.0,
+  "id": "fin_account-152"
+ },
+ {
+  "family": "fin_account",
+  "trap": "code",
+  "phrasings": [
+   "How many money out transactions were there in 1997?",
+   "Count of money out transactions in 1997",
+   "How many transactions took money out in 1997?"
+  ],
+  "sql": "SELECT count(*) FROM \"ds_fin_trans\" WHERE _dataset_version = 2 AND type = 'VYDAJ' AND year(date) = 1997",
+  "expect": "answered",
+  "readAs": [
+   "VYDAJ",
+   "1997"
+  ],
+  "mustNot": [
+   "does not ask for"
+  ],
+  "share": false,
+  "truth": 172237.0,
+  "id": "fin_account-153"
+ },
+ {
+  "family": "tlc_slice",
+  "trap": "unit",
+  "phrasings": [
+   "What was the average fare in February 2012?",
+   "Average fare in Feb 2012",
+   "What was the mean fare amount in February 2012?"
+  ],
+  "sql": "SELECT sum(element_at(sums,'fare_amount'))/sum(element_at(counts,'fare_amount')) FROM \"ds_tlc_slice__cube\" WHERE _dataset_version = 2 AND grain = 'month' AND month = '2012-02'",
+  "expect": "answered",
+  "readAs": [
+   "2012"
+  ],
+  "mustNot": [],
+  "must": [
+   "USD",
+   "clean rules"
+  ],
+  "share": false,
+  "truth": 9.86455279458548,
+  "id": "tlc_slice-154"
+ },
+ {
+  "family": "ibm_telco_churn",
+  "trap": "wording",
+  "phrasings": [
+   "What share of customers on a two-year contract left?",
+   "Churn rate on two-year contracts",
+   "What percent of two-year contract customers churned?"
+  ],
+  "sql": "SELECT avg(CAST(churn AS double)) FROM \"ds_ibm_telco_churn\" WHERE _dataset_version = 1 AND contract = 'Two year'",
+  "expect": "answered",
+  "readAs": [
+   "Two year"
+  ],
+  "mustNot": [
+   "representing",
+   "out of"
+  ],
+  "share": true,
+  "truth": 0.02831858407079646,
+  "id": "ibm_telco_churn-155"
+ },
+ {
+  "family": "tlc_yellow",
+  "trap": "wording",
+  "phrasings": [
+   "How many rides were there in March 2015?",
+   "Rides in March 2015",
+   "How many taxi rides in March 2015?"
+  ],
+  "sql": "SELECT count(*) FROM \"ds_tlc_yellow\" WHERE _dataset_version = 2 AND year(tpep_pickup_datetime) = 2015 AND month(tpep_pickup_datetime) = 3",
+  "expect": "answered",
+  "readAs": [
+   "2015"
+  ],
+  "mustNot": [
+   "The count of rows:"
+  ],
+  "share": false,
+  "truth": 13342951.0,
+  "id": "tlc_yellow-156"
  }
 ]
