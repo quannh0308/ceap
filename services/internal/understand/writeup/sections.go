@@ -8,7 +8,7 @@ import (
 
 // analysedFact is the opening sentence as a fact whose slots are the family, its main count, its range, its other
 // tables and the domain line, so Bedrock writes only the words between them.
-func analysedFact(in *Inputs, main Table, listed int) Fact {
+func analysedFact(in *Inputs, main Table, listed int, withFrom bool) Fact {
 	slots := []Slot{{Name: "a1.name", Phrase: in.Name}, {Name: "a1.main", Phrase: count(main.Rows) + " " + plural(main.Noun, main.Rows)}}
 	tmpl := "CEAP analysed {a1.name}: {a1.main}"
 	if r := familyRange(in.Tables); r != "" {
@@ -21,7 +21,7 @@ func analysedFact(in *Inputs, main Table, listed int) Fact {
 	} else {
 		tmpl += ". No other tables"
 	}
-	slots = append(slots, Slot{Name: "a1.domain", Phrase: domainLine(in)})
+	slots = append(slots, Slot{Name: "a1.domain", Phrase: domainLine(in, withFrom)})
 	tmpl += ". {a1.domain}"
 	f := Fact{ID: "a1", Key: "family:" + in.Family, Kind: "family", Section: SectionAnalysed, Strength: StrengthObserved, Slots: slots, Template: tmpl}
 	f.Text = fillCode(tmpl, slots)
@@ -90,8 +90,11 @@ func tablesPhrase(others []Table, listed int) string {
 }
 
 // domainLine says what CEAP reads the data as and what that rests on.
-func domainLine(in *Inputs) string {
+func domainLine(in *Inputs, withFrom bool) string {
 	d := in.Domain
+	if !withFrom {
+		d.From = nil
+	}
 	switch d.State {
 	case DomainPicked, DomainOwner:
 		line := "It reads this as " + d.Title
@@ -116,13 +119,18 @@ func fromPhrase(from []string) string {
 	return " (from " + joinAnd(the) + ")"
 }
 
-// analysedTemplate is the code Analysed text that fits its budget: it names fewer other tables until it fits.
+// analysedTemplate is the code Analysed text that fits its budget: it names fewer other tables until it fits, then
+// leaves the domain's columns to the fold.
 func analysedTemplate(in *Inputs, main Table) Fact {
-	f := analysedFact(in, main, maxListed)
-	for listed := maxListed - 1; listed >= 0 && analysedWords(f.Text, in.Domain.State) > Budgets[SectionAnalysed]; listed-- {
-		f = analysedFact(in, main, listed)
+	fits := func(f Fact) bool { return analysedWords(f.Text, in.Domain.State) <= Budgets[SectionAnalysed] }
+	for _, withFrom := range []bool{true, false} {
+		for listed := maxListed; listed >= 0; listed-- {
+			if f := analysedFact(in, main, listed, withFrom); fits(f) || !withFrom && listed == 0 {
+				return f
+			}
+		}
 	}
-	return f
+	return Fact{}
 }
 
 // versionLine names the main table's version and when the stored sections were written.

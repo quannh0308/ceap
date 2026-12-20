@@ -381,3 +381,17 @@ func TestAFactKeepsItsSubjectWord(t *testing.T) {
 		}
 	}
 }
+
+func TestAnalysedLeavesTheDomainColumnsToTheFoldWhenTheyDoNotFit(t *testing.T) {
+	in, _, _, _ := loadFixture(t, "nyc_yellow")
+	main := in.Tables[0]
+	in.Domain.From = []string{"tpep_pickup_datetime", "pu_location_id", "fare_amount", "trip_distance"}
+	f := analysedTemplate(&in, main)
+	if n := analysedWords(f.Text, in.Domain.State); n > Budgets[SectionAnalysed] || strings.Contains(f.Text, "(from ") {
+		t.Fatalf("%d words: %q", n, f.Text)
+	}
+	in.Domain.From = []string{"fare_amount"}
+	if f := analysedTemplate(&in, main); !strings.Contains(f.Text, "(from the fare_amount)") {
+		t.Fatalf("a short column list stays: %q", f.Text)
+	}
+}

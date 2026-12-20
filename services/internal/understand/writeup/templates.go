@@ -8,22 +8,23 @@ import (
 )
 
 const (
-	PartHeading  = "heading"
-	PartBuilt    = "built"
-	PartRuns     = "runs"
-	PartCost     = "cost"
-	PartVersion  = "version"
-	gigabyte     = 1e9
-	megabyte     = 1e6
-	minUSD       = 0.01
-	moreControl  = 1
-	planControl  = 3
-	pickControl  = 3
-	maxListed    = 3
-	maxOutside   = 5
-	monthYear    = "Jan 2006"
-	dayMonth     = "2 Jan"
-	writtenClock = "2 Jan 15:04"
+	PartHeading   = "heading"
+	PartBuilt     = "built"
+	PartRuns      = "runs"
+	PartCost      = "cost"
+	PartVersion   = "version"
+	gigabyte      = 1e9
+	megabyte      = 1e6
+	minUSD        = 0.01
+	moreControl   = 1
+	changeControl = 1
+	planControl   = 3
+	pickControl   = 3
+	maxListed     = 3
+	maxOutside    = 5
+	monthYear     = "Jan 2006"
+	dayMonth      = "2 Jan"
+	writtenClock  = "2 Jan 15:04"
 )
 
 // Budgets are the visible words of each part at 1280 px with every fold closed, controls and chips included.
@@ -75,9 +76,9 @@ func suggestsWords(items []Suggestion, skip string) int {
 
 func analysedWords(text, domainState string) int {
 	if domainState == DomainUnrecognised || domainState == "" {
-		return wordCount(text) + pickControl
+		return wordCount(text) + pickControl + moreControl
 	}
-	return wordCount(text) + moreControl
+	return wordCount(text) + changeControl + moreControl
 }
 
 func plural(noun string, n int64) string {
