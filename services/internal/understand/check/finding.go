@@ -28,6 +28,8 @@ type Finding struct {
 	Tiers    map[string]int64
 	Joined   string
 	PinSQL   string
+	// Reversed is how many more negatives the clean rules read as reversals, not errors; Failing leaves them out.
+	Reversed int64
 }
 
 type FindingReader interface {

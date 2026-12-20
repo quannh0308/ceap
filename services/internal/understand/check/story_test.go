@@ -185,3 +185,14 @@ func TestAnExpectedRuleSplitsAFindingIntoExpectedAndTheRest(t *testing.T) {
 		t.Fatalf("marked rest %+v", fit)
 	}
 }
+
+func TestAnEmptyColumnByDesignAsksForNothing(t *testing.T) {
+	f := Finding{CheckID: "not_empty:airport_fee", Kind: "not_empty", Column: "airport_fee", Failing: 962_681_220, Share: 1}
+	c := Context{RowNoun: "taxi ride", Empty: map[string]string{"airport_fee": "airport fee is not collected in this data."}}
+	if fit := FitFinding(f, c); fit.Kind != "expected" || fit.Goal != "" {
+		t.Fatalf("a column not collected gets no ask: %+v", fit)
+	}
+	if needs := BuildNeeds([]Finding{f}, c); len(needs) != 0 {
+		t.Fatalf("a column not collected is no need: %v", needs)
+	}
+}

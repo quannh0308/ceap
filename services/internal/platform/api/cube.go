@@ -301,17 +301,23 @@ func (s *Server) explainedRows(ctx context.Context, f home.Family) []home.Explai
 	return append(s.storyExplained(ctx, f), s.expectedRows(ctx, f)...)
 }
 
-func (s *Server) storyExplained(ctx context.Context, f home.Family) []home.Explained {
+// keptStory is the kept, fresh story of the family's built cube, when there is one.
+func (s *Server) keptStory(ctx context.Context, f home.Family) (cube.Story, bool) {
 	p, ok, err := s.storyMember(ctx, f)
 	if err != nil || !ok {
-		return nil
+		return cube.Story{}, false
 	}
 	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
 	if err != nil || !found || st.Status != cube.StatusBuilt {
-		return nil
+		return cube.Story{}, false
 	}
 	story, fresh, err := s.readStory(ctx, p, st)
-	if err != nil || !fresh {
+	return story, err == nil && fresh
+}
+
+func (s *Server) storyExplained(ctx context.Context, f home.Family) []home.Explained {
+	story, ok := s.keptStory(ctx, f)
+	if !ok {
 		return nil
 	}
 	var out []home.Explained

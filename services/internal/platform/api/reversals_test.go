@@ -1,0 +1,29 @@
+package api
+
+import (
+	"testing"
+
+	"github.com/quannh0308/ceap/services/internal/understand/check"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
+)
+
+func TestANegativeFareCountsOnlyTheRowsWithNoReversalCode(t *testing.T) {
+	rules := []cube.RuleCount{
+		{Name: "reversal of fare amount", Kind: "reversal", Count: 110_923},
+		{Name: "negative fare amount with no reversal code", Kind: "error", Count: 17_680},
+		{Name: "reversal of tip amount", Kind: "reversal", Count: 2_520},
+		{Name: "negative tip amount with no reversal code", Kind: "error", Count: 0},
+	}
+	failing := []check.Finding{
+		{Kind: "non_negative", Column: "fare_amount", Failing: 128_603, Share: 0.000134},
+		{Kind: "non_negative", Column: "tip_amount", Failing: 2_520, Share: 0.000003},
+		{Kind: "non_negative", Column: "total_amount", Failing: 128_614},
+	}
+	got := splitReversals(failing, readReversals(rules))
+	if len(got) != 2 || got[0].Failing != 17_680 || got[0].Reversed != 110_923 || got[1].Column != "total_amount" {
+		t.Fatalf("the fare counts its 17,680 errors and the tip, all reversals, leaves: %+v", got)
+	}
+	if s := check.DescribeFinding(got[0], check.Context{RowNoun: "taxi ride"}); s != "17,680 taxi rides have a negative fare amount with no reversal code; 110,923 more are reversals, not errors." {
+		t.Fatalf("sentence: %s", s)
+	}
+}

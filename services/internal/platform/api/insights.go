@@ -11,6 +11,8 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
+	"github.com/quannh0308/ceap/services/internal/understand/clean"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/story"
 )
@@ -26,8 +28,10 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 	if err != nil {
 		return nil, err
 	}
-	failing := s.dropNoneMeaning(ctx, d.ID, check.SelectFailing(all))
+	empty, reversed := s.design(ctx, d.ID)
+	failing := splitReversals(s.dropNoneMeaning(ctx, d.ID, check.SelectFailing(all)), reversed)
 	c := s.buildFitContext(ctx, d, failing)
+	c.Empty = empty
 	told, err := s.buildStory(ctx, d, failing, c)
 	if err != nil {
 		return nil, err
@@ -247,4 +251,55 @@ func convertSkipped(skipped []dataset.Skip) *[]gen.SkippedStep {
 		steps[i] = gen.SkippedStep{Step: sk.Step, Reason: sk.Reason}
 	}
 	return &steps
+}
+
+// design is what the data home knows about a table's blanks and negatives: why each empty column is no gap, read the
+// way the data home reads it, and how many negatives of each amount are reversals by the clean rules. Then no page
+// asks for a field the quality page calls not collected, or calls a reversal an error. It starts no scan.
+func (s *Server) design(ctx context.Context, id string) (empty map[string]string, reversed map[string][2]int64) {
+	f, _, err := s.loadFamily(ctx, id)
+	if err != nil || s.deps.Home.Blobs == nil {
+		return nil, nil
+	}
+	f.Explained = s.explainedRows(ctx, f)
+	empty = home.EmptyByDesign(f, id)
+	if story, ok := s.keptStory(ctx, f); ok && story.Dataset == id {
+		reversed = readReversals(story.Rules)
+	}
+	return empty, reversed
+}
+
+// readReversals pairs each "reversal of <amount>" clean rule with its "negative <amount> with no reversal code" rule:
+// the reversals and the errors, by the amount's words.
+func readReversals(rules []cube.RuleCount) map[string][2]int64 {
+	out := map[string][2]int64{}
+	for _, r := range rules {
+		if r.Kind != clean.KindReversal {
+			continue
+		}
+		amount := strings.TrimPrefix(r.Name, "reversal of ")
+		for _, e := range rules {
+			if e.Name == "negative "+amount+" with no reversal code" {
+				out[amount] = [2]int64{r.Count, e.Count}
+			}
+		}
+	}
+	return out
+}
+
+// splitReversals counts a negative amount finding as its errors alone when the clean rules read the rest as
+// reversals, and leaves it out when every negative is a reversal.
+func splitReversals(failing []check.Finding, reversed map[string][2]int64) []check.Finding {
+	out := failing[:0]
+	for _, f := range failing {
+		if n, ok := reversed[strings.ReplaceAll(f.Column, "_", " ")]; ok && f.Kind == "non_negative" && f.Failing > 0 {
+			if n[1] == 0 {
+				continue
+			}
+			f.Share *= float64(n[1]) / float64(f.Failing)
+			f.Failing, f.Reversed = n[1], n[0]
+		}
+		out = append(out, f)
+	}
+	return out
 }

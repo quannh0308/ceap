@@ -31,6 +31,8 @@ type Context struct {
 	Templates    []string
 	Cancellation string
 	Expected     map[string]string
+	// Empty says, per column, why its blanks are no gap: not collected, empty by design, or starting later.
+	Empty map[string]string
 }
 
 var cancelCode = regexp.MustCompile(`^[Cc]\d+$`)
@@ -86,6 +88,9 @@ func FitFinding(f Finding, c Context) Fit {
 
 func findExpected(f Finding, c Context) (string, bool) {
 	if reason, ok := c.Expected[f.CheckID]; ok {
+		return reason, true
+	}
+	if reason, ok := c.Empty[f.Column]; ok && f.Kind == "not_empty" {
 		return reason, true
 	}
 	if IsRemainder(f) || (f.Kind != "pattern" && f.Kind != "non_negative" && f.Kind != KindExpected) {
@@ -183,6 +188,9 @@ func DescribeFinding(f Finding, c Context) string {
 	case "not_empty":
 		return fmt.Sprintf("%s %s have no %s.", rows, noun, subjectName(f.Column))
 	case "non_negative":
+		if f.Reversed > 0 {
+			return fmt.Sprintf("%s %s have a negative %s with no reversal code; %s more are reversals, not errors.", rows, noun, col, formatCount(f.Reversed))
+		}
 		return fmt.Sprintf("%s %s have a negative %s%s.", rows, noun, col, remainderNote(f))
 	case "pattern":
 		return fmt.Sprintf("%s %s have %s shaped unlike the others, such as %s%s.", rows, noun, withArticle(col), exampleValue(f), remainderNote(f))
@@ -205,6 +213,9 @@ func BuildNeeds(findings []Finding, c Context) []string {
 	for i := range ranked {
 		if len(out) == MaxNeeds {
 			break
+		}
+		if _, ok := c.Empty[ranked[i].Column]; ok && ranked[i].Kind == "not_empty" {
+			continue
 		}
 		if text := describeNeed(ranked[i], c); text != "" && !slices.Contains(out, text) {
 			out = append(out, text)
