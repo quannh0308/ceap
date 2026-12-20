@@ -92,6 +92,8 @@ Rules:
 - limit is never 0: use 1 for one total, else the number of groups to show (at most 100).
 - A table whose shape is "snapshot" (one row per customer) is small: use its base table, not its cube.
   On a base table a rate of a true/false column is {"measure":"avg","column":"<column>"}.
+- On a base table, a year or a month of the rows filters the start time column (pickup, start, created), never an
+  end time such as dropoff, unless the question names the end.
 - Prefer the cube table: it is cheap. Use a base table only for min, max, a column the cube lacks, or a table with no cube.
 - Count questions ("how many rides") use rows on a cube. Clean rows exclude rows broken by the clean rules.
 - To compare two years or two values, group by that column and filter to those values; code computes the change.
