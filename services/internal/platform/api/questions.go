@@ -136,12 +136,15 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 	if err != nil {
 		return business.Stored{}, err
 	}
-	if f, ferr := home.LoadFamily(ctx, src, id, stored.Result); ferr == nil {
-		if _, rerr := s.refreshRollup(ctx, f); rerr != nil {
-			slog.WarnContext(ctx, "rollup refresh after mining failed", "dataset", id, "error", rerr)
-		}
+	f, ferr := home.LoadFamily(ctx, src, id, stored.Result)
+	if ferr != nil {
+		s.refreshAfter(ctx, id, finish)
+		return stored, nil
 	}
-	s.refreshAfter(ctx, id, finish)
+	if _, rerr := s.refreshRollup(ctx, f); rerr != nil {
+		slog.WarnContext(ctx, "rollup refresh after mining failed", "dataset", id, "error", rerr)
+	}
+	s.briefAfter(ctx, f.ID, finish)
 	return stored, nil
 }
 
