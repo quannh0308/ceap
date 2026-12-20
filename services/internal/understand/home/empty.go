@@ -1,9 +1,14 @@
 package home
 
-import "github.com/quannh0308/ceap/services/internal/ingest/dataset"
+import (
+	"fmt"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+)
 
 // EmptyByDesign is why each empty column of a table needs no data request: not collected in this data, empty by the
-// source's design, confirmed to mean none, or empty only where a field start the data shows explains it.
+// source's design, confirmed to mean none, empty only where a field start the data shows explains it, or too few rows
+// to ask for, under the data home's request floor.
 func EmptyByDesign(f Family, table string) map[string]string {
 	out := map[string]string{}
 	m := f.member(table)
@@ -30,8 +35,12 @@ func (f Family) emptyReason(m Member, c *dataset.ColumnProfile) (string, bool) {
 		return e.Why, true
 	}
 	empty := c.NullCount - min(f.rowsBefore(m.Dataset, c.Name), c.NullCount)
-	if float64(empty) <= MinRequestShare*float64(m.Rows) && empty < c.NullCount {
+	switch {
+	case float64(empty) <= MinRequestShare*float64(m.Rows) && empty < c.NullCount:
 		return words(c.Name) + " starts later or is not recorded by every source, so its blanks are no gap.", true
+	case float64(empty) <= MinRequestShare*float64(m.Rows):
+		return fmt.Sprintf("Only %s of %s %s have no %s, too few to ask the owner for; the data home lists no request for them.",
+			FormatCount(empty), FormatCount(m.Rows), unitOf(f, m), words(c.Name)), true
 	}
 	return "", false
 }
