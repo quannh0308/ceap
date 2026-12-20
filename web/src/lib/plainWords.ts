@@ -57,6 +57,7 @@ const PHRASES: [RegExp, string][] = [
   [/\b(Swipe|Chip|Online) payments holds\b/g, '$1 payments hold'],
   [/\bExtra is above 0\b/g, 'The extra surcharge is above 0'],
   [/\b[Tt]emplate id (t\d+)\b/g, 'log template $1'],
+  [/(?<!log )\btemplate id\b/g, 'log template'],
   [/\b[Pp]u location\b/g, 'pickup zone'],
   [/\b[Dd]o location\b/g, 'drop-off zone'],
 ];

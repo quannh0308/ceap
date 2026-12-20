@@ -1,5 +1,6 @@
 import type { components } from '../../api/schema';
 import { count, money, percent, sentence } from '../../lib/format';
+import { plainWords } from '../../lib/plainWords';
 
 export type OutcomeCard = components['schemas']['OutcomeCard'];
 export type OutcomeWindow = components['schemas']['OutcomeWindow'];
@@ -123,7 +124,7 @@ export function describePredicts(card: OutcomeCard): string {
     : card.mode === 'first' ? 'A capped first model CEAP trained by itself.' : 'The gated run after Accept.';
   if (!card.predicts) return who;
   const rows = card.population && !card.predicts.includes(card.population) ? ` (rows where ${card.population})` : '';
-  return `Predicts: ${card.predicts}${rows}. ${who}`;
+  return plainWords(`Predicts: ${card.predicts}${rows}. ${who}`);
 }
 
 export function nameAccept(card: OutcomeCard): string {
