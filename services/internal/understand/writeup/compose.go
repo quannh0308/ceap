@@ -112,6 +112,7 @@ func newComposition(in *Inputs, now time.Time) *composition {
 // pickFacts checks every candidate's own text, drops the failures, and picks the Learnt and Suggests facts whose code
 // text fits the section budget, so Bedrock and the template cite the same facts.
 func (c *composition) pickFacts() {
+	usePlainTerms(c.in)
 	fits := func(sec string) func([]Fact) bool {
 		return func(fs []Fact) bool { return c.sectionWords(sec, fs, textsOf(fs)) <= Budgets[sec] }
 	}

@@ -28,8 +28,8 @@ const (
 )
 
 // Budgets are the visible words of each part at 1280 px with every fold closed, controls and chips included.
-var Budgets = map[string]int{PartHeading: 2, SectionAnalysed: 48, SectionLearnt: 63, PartBuilt: 20, PartRuns: 28, PartCost: 22,
-	SectionSuggests: 62, PartVersion: 15}
+var Budgets = map[string]int{PartHeading: 2, SectionAnalysed: 46, SectionLearnt: 63, PartBuilt: 20, PartRuns: 28, PartCost: 22,
+	SectionSuggests: 64, PartVersion: 15}
 
 var visibleWord = regexp.MustCompile(`[\p{L}\p{N}]`)
 
@@ -45,7 +45,7 @@ func wordCount(text string) int {
 }
 
 var stateWords = map[string]string{DataInForce: "In force", DataAgrees: "Data agrees", DataAgainst: "Data disagrees",
-	DataNotChecked: "Not checked", SetterYou: "Yours", SetterNotYou: "Not yours"}
+	DataNotChecked: "Not checked", SetterYou: "Your call", SetterNotYou: "Not your call"}
 
 // Chip is a practice state chip in its short words, both parts; the chip's tooltip carries the long words.
 func Chip(s *PracticeState) string {

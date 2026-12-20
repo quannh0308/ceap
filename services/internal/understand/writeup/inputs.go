@@ -41,6 +41,8 @@ type Inputs struct {
 	Actions    []Action    `json:"actions,omitempty"`
 	FeePolicy  bool        `json:"feePolicy,omitempty"`
 	Columns    []string    `json:"columns,omitempty"`
+	// Terms are the domain playbook's plain names for raw column words, such as Extra for the surcharge.
+	Terms map[string]string `json:"terms,omitempty"`
 }
 
 // Table is one table of the family with its 44b noun, its rows and the profile of its columns.
@@ -163,6 +165,17 @@ type Action struct {
 	Reach    float64 `json:"reach,omitempty"`
 	Rank     int     `json:"rank"`
 	Riders   bool    `json:"riders,omitempty"`
+	Warning  *Warning `json:"warning,omitempty"`
+}
+
+// Warning is the group a merchant warning rests on: its sellers, rows, fraud rows and its rate against the overall.
+type Warning struct {
+	Type    string  `json:"type"`
+	Rows    int64   `json:"rows"`
+	Fraud   int64   `json:"fraud"`
+	Share   float64 `json:"share"`
+	Overall float64 `json:"overall"`
+	Times   float64 `json:"times"`
 }
 
 // InputReader reads the stored records of a family's current state.

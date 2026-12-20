@@ -25,15 +25,17 @@ func learntFacts(in *Inputs) []Fact {
 		f := newFact("story:"+s.ID, "story", SectionLearnt, s.Text)
 		f.Metric, f.Link, f.ReadAs = s.ID, linkOr(s.Link, "#story"), asides(s.Text)
 		f.Score = rankWeight(i+1) + effectSize(f.Text)
+		leadStory(&f, s)
 		out = append(out, f)
 	}
+	out = append(out, warningFacts(in)...)
 	for i := range in.Asked {
 		if !used["asked:"+in.Asked[i].ID] {
 			out = append(out, answerFact(&in.Asked[i]))
 		}
 	}
 	for _, x := range in.Findings {
-		if x.Passed {
+		if x.Passed && !holidayWeek(x.Text) {
 			out = append(out, findingFact(x))
 		}
 	}

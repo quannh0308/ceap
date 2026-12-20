@@ -141,7 +141,7 @@ func boolOrder(b bool) int {
 
 func planFields(p *cube.Plan) string {
 	var parts []string
-	for _, f := range []string{"Time", "End", "Place", "Type", "Amount", "Distance", "Level", "Source", "Template", "Tenure", "Outcome", "Card"} {
+	for _, f := range fieldOrder {
 		if cols := FieldColumns(p, []string{f}); len(cols) == 1 {
 			parts = append(parts, f+"="+cols[0])
 		}

@@ -12,6 +12,8 @@ price_setters:
       url: https://www.nyc.gov/site/tlc/passengers/taxi-fare.page
       read: "2026-12-19"
       quote: "Plus $2.50 rush hour surcharge from 4pm to 8pm on weekdays, excluding holidays."
+terms:
+  Extra: The surcharge
 practices:
   - id: peak_pricing
     title: Charge more in the busiest hours

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/playbook"
@@ -119,9 +120,27 @@ func briefTables(f home.Family, numbers home.Numbers) []writeup.Table {
 				t.Noun, t.From, t.To = n.Noun, n.From, n.To
 			}
 		}
+		t.From, t.To = fullSpan(m, t.From, t.To)
 		out = append(out, t)
 	}
 	return out
+}
+
+// fullSpan is the first and last date of the table's time column over all its rows, so the brief never trims the
+// edges the home numbers trim; with no profiled range it keeps the given one.
+func fullSpan(m home.Member, from, to string) (string, string) {
+	c, found := m.Column(m.Time)
+	if !found || c.Min == nil || c.Max == nil || len(*c.Min) < len(time.DateOnly) || len(*c.Max) < len(time.DateOnly) {
+		return from, to
+	}
+	first, last := (*c.Min)[:len(time.DateOnly)], (*c.Max)[:len(time.DateOnly)]
+	if _, err := time.Parse(time.DateOnly, first); err != nil {
+		return from, to
+	}
+	if _, err := time.Parse(time.DateOnly, last); err != nil {
+		return from, to
+	}
+	return first, last
 }
 
 func (r writeupInputs) addStory(ctx context.Context, f home.Family, in *writeup.Inputs) error {
@@ -209,6 +228,7 @@ func (r writeupInputs) addDomain(ctx context.Context, family string, in *writeup
 	}
 	in.Domain = briefDomain(rec.Pick)
 	d, _ := playbook.Find(rec.Pick.Domain)
+	in.Terms = d.Terms
 	for _, ps := range rec.Practices {
 		in.Practices = append(in.Practices, briefPractice(&d, ps))
 	}
@@ -216,7 +236,7 @@ func (r writeupInputs) addDomain(ctx context.Context, family string, in *writeup
 }
 
 func briefDomain(p domain.Pick) writeup.Domain {
-	out := writeup.Domain{ID: p.Domain, State: p.How, Place: p.Place, Reason: p.Reason, From: p.Columns}
+	out := writeup.Domain{ID: p.Domain, State: p.How, Place: p.Place, Reason: p.Reason, From: p.Fields}
 	if d, ok := playbook.Find(p.Domain); ok {
 		out.Title = d.Title
 	}

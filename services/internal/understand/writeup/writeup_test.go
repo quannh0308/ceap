@@ -216,7 +216,7 @@ func TestThePracticeShowsItsStateAndSource(t *testing.T) {
 	if !strings.Contains(b.Learnt[i].ReadAs, "Says nothing") || !strings.Contains(b.Learnt[i].ReadAs, "In force") {
 		t.Fatalf("the fold must say each check's result: %q", b.Learnt[i].ReadAs)
 	}
-	if Chip(b.Learnt[i].Practice) != "In force · Not yours" {
+	if Chip(b.Learnt[i].Practice) != "In force · Not your call" {
 		t.Fatalf("chip %q", Chip(b.Learnt[i].Practice))
 	}
 }
@@ -437,5 +437,41 @@ func TestAnActionCutForSpaceIsNamedInTheNote(t *testing.T) {
 	}
 	if wordCount(noteFor(1, 2)) > wordCount(noteMore) {
 		t.Fatal("the cut note must fit where the nothing-more note fits")
+	}
+}
+
+func TestLearntLeadsWithTheFactThatChangesWhatToDo(t *testing.T) {
+	w, _ := writerFor(t, "card_history", nil)
+	b := composeRead(t, w, "card_history")
+	if want := "At book, magazine and newspaper sellers, 39.73% of payments were fraud"; !strings.HasPrefix(b.Learnt[0].Text, want) {
+		t.Fatalf("card leads with %q", b.Learnt[0].Text)
+	}
+	w, _ = writerFor(t, "hdfs_1b", nil)
+	b = composeRead(t, w, "hdfs_1b")
+	if b.Learnt[0].Text != "The data repeats: 9 copies of one 10.6-day window. Every count here is 9 times one copy." {
+		t.Fatalf("hdfs_1b leads with %q", b.Learnt[0].Text)
+	}
+	if b.Suggests[0].Kind != KindChore || b.Suggests[0].Text != "Remove the 8 extra copies before you read any count. You, the service owner." {
+		t.Fatalf("hdfs_1b suggests first %+v", b.Suggests[0])
+	}
+}
+
+func TestAChangeThatStartsInAHolidayWeekIsNotLearnt(t *testing.T) {
+	if !holidayWeek("Rides fell 12.2% from the week of 29 Jun 2015.") || !holidayWeek("Rides fell from the week of 23 Nov 2015.") {
+		t.Fatal("4 July and Thanksgiving weeks are holiday weeks")
+	}
+	if holidayWeek("Transactions rose 364.7% from the week of 6 Dec 1999.") || holidayWeek("Rides fell 12.2% from Jun 2015.") {
+		t.Fatal("not holiday weeks")
+	}
+}
+
+func TestThePlaybooksPlainNameReplacesTheColumnWord(t *testing.T) {
+	in, _, _, _ := loadFixture(t, "nyc_yellow")
+	in.Terms = map[string]string{"Extra": "The surcharge"}
+	usePlainTerms(&in)
+	facts := learntFacts(&in)
+	if slices.ContainsFunc(facts, func(f Fact) bool { return strings.Contains(f.Text, "Extra is") }) ||
+		!slices.ContainsFunc(facts, func(f Fact) bool { return strings.HasPrefix(f.Text, "The surcharge is above 0") }) {
+		t.Fatal("the plain name must replace Extra")
 	}
 }

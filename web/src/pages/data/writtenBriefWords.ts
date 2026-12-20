@@ -16,8 +16,8 @@ export const DATA_STATES: Record<PracticeState['data'], { chip: string; label: s
 
 /** SETTERS name who sets a practice's lever: `chip` on the brief's chip, `label` in full in its tooltip. */
 export const SETTERS: Record<PracticeState['setter'], { chip: string; label: string }> = {
-  you: { chip: 'Yours', label: 'Yours to set' },
-  not_you: { chip: 'Not yours', label: 'Not yours to set' },
+  you: { chip: 'Your call', label: 'Yours to set' },
+  not_you: { chip: 'Not your call', label: 'Not yours to set' },
 };
 
 export const DOMAINS: { id: string; label: string }[] = [
@@ -30,7 +30,7 @@ export const DOMAINS: { id: string; label: string }[] = [
   { id: 'other', label: 'Other data' },
 ];
 
-const CONTROLS = ['See the plan', 'Pick a kind', 'Change', 'More', 'Source', ...[...Object.values(DATA_STATES), ...Object.values(SETTERS)].flatMap((s) => [s.label, s.chip])];
+const CONTROLS = ['See the plan', 'See the data', 'Pick a kind', 'Change', 'More', 'Source', ...[...Object.values(DATA_STATES), ...Object.values(SETTERS)].flatMap((s) => [s.label, s.chip])];
 const TRAILING_CONTROL = new RegExp(`\\s*(?:·\\s*)?(?:${CONTROLS.join('|')})\\.?\\s*$`);
 
 /** dropControls takes the control and chip words off the end of a stored text, because the brief draws them as buttons and chips. */

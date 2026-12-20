@@ -119,7 +119,7 @@ function AnalysedFold({ analysed: a }: { analysed: Brief['analysed'] }) {
 function Analysed({ familyId, brief }: { familyId: string; brief: Brief }) {
   return (
     <div className="brief-section" aria-label="Analysed">
-      <span>{dropControls(brief.analysed.text)}</span> <DomainControl familyId={familyId} domain={brief.analysed.domain} />
+      <span>{dropControls(brief.analysed.text)}</span> <DomainControl familyId={familyId} domain={brief.analysed.domain} />{' '}
       <AnalysedFold analysed={brief.analysed} />
     </div>
   );
@@ -131,7 +131,7 @@ function SourceLink({ source }: { source?: BriefItem['source'] }) {
   return <a href={source.url} target="_blank" rel="noreferrer" title={title}>Source</a>;
 }
 
-/** describePractice is both parts of a practice's state chip in short words, as "In force · Not yours". */
+/** describePractice is both parts of a practice's state chip in short words, as "In force · Not your call". */
 export function describePractice(state: PracticeState): string {
   return `${DATA_STATES[state.data].chip} · ${SETTERS[state.setter].chip}`;
 }
@@ -192,7 +192,9 @@ function SuggestItem({ datasetId, item }: { datasetId: string; item: BriefSugges
       <span>{dropControls(item.text)}</span>
       {item.state && <> <PracticeChip state={item.state} /></>}
       {item.source && <> <SourceLink source={item.source} /></>}
-      {' '}<LinkButton to={`/data/${datasetId}/actions?why=${encodeURIComponent(item.actionId)}`} variant="text">See the plan</LinkButton>
+      {' '}{item.kind === 'chore'
+        ? <LinkButton to={`/data/${datasetId}/quality`} variant="text">See the data</LinkButton>
+        : <LinkButton to={`/data/${datasetId}/actions?why=${encodeURIComponent(item.actionId)}`} variant="text">See the plan</LinkButton>}
     </li>
   );
 }

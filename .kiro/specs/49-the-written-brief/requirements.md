@@ -208,7 +208,9 @@ before I look at any card.
    not fit its budget, the line SHALL say that cause: "1 more action
    did not fit here: see Actions."
 3. Analysed SHALL name the family, the main table's row noun and count,
-   the time range, the other tables of the family (up to 3 by noun with
+   the time range (the first and last date of each table's time column
+   over all its rows, not the trimmed edges of the home numbers), the
+   other tables of the family (up to 3 by noun with
    their row counts, then "and N more", with the full list in the
    fold), the outside tables the owner accepted (up to 5 by noun), and
    the domain line of Requirement 6.
@@ -224,12 +226,12 @@ before I look at any card.
    | Part | Budget |
    |---|---|
    | Heading "CEAP's brief" | 2 |
-   | Analysed (with the domain line and its control) | 48 |
+   | Analysed (with the domain line and its control) | 46 |
    | Learnt (heading, 3 items, chips and source links) | 63 |
    | Built | 20 |
    | Runs on its own | 28 |
    | Cost | 22 |
-   | Suggests (heading, 3 actions, chips and buttons) | 62 |
+   | Suggests (heading, 3 actions, chips and buttons) | 64 |
    | Version line | 15 |
    | **Brief total** | **260** |
 
@@ -568,7 +570,7 @@ learn from the world without being misled.
    setter for the place and the practice pulls `set_price`, or when
    the owner's role does not hold the practice's lever; else *you*.
 5. Every practice in the brief SHALL show its state chip (both parts
-   in short words, for example "In force · Not yours", with the full
+   in short plain words, for example "In force · Not your call", with the full
    words "Already in force · Not yours to set" in its tooltip) and its
    source link. Within Suggests, a source that an earlier action
    already links SHALL show once. A practice *not checked on your data* SHALL say "industry
@@ -675,7 +677,21 @@ six-section brief, so that I can read any dataset the same way.
    taxi and "Personal and key columns are not dimensions: CEAP cannot
    rank single customers, cards or accounts here." for card data.
 3. A finder skip (48) SHALL show in Learnt only when nothing else fills
-   it, as one line with its reason.
+   it, as one line with its reason. Learnt SHALL lead with the fact
+   that changes what the owner should do: a story line that says the
+   data repeats (with "Every count here is N times one copy.") and a
+   warned group at 10 or more times the overall rate (for Card, the
+   book, magazine and newspaper sellers at 39.73% fraud) rank above the
+   practice checks. Repeated data SHALL also put "Remove the N extra
+   copies before you read any count." first in Suggests, linked to the
+   data's Quality page. A weekly change that starts in a week holding a
+   holiday (New Year, Memorial Day, 4 July, Labor Day, Thanksgiving,
+   Christmas) is a one-week dip and SHALL not be learnt. A fold that
+   says under 3 words, or what its item already says, SHALL not show.
+   The brief SHALL use plain names: the playbook's `terms` replace raw
+   column words (for city taxi, "Extra" reads "The surcharge"), and the
+   domain line names the plan fields it read ("the time, the place,
+   the amount and the distance"), never column ids.
 4. The proof SHALL write a brief for nyc_yellow, Card (card_history),
    paysim_full, Telco, Fin and hdfs_1b, and each SHALL pass the checks
    of Requirement 2 and the budgets of Requirement 1.5.

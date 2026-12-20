@@ -36,6 +36,8 @@ type Domain struct {
 	Signals      Signals       `yaml:"signals"`
 	PriceSetters []PriceSetter `yaml:"price_setters"`
 	Practices    []Practice    `yaml:"practices"`
+	// Terms are plain names for raw column words the domain's data uses, which the brief writes in their place.
+	Terms map[string]string `yaml:"terms,omitempty"`
 }
 
 // Signals are the cube shape and the plan fields that must be set for data to be read as the domain.

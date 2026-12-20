@@ -64,6 +64,9 @@ func suggestFacts(in *Inputs) []Fact {
 		}
 		out = append(out, f)
 	}
+	if f, ok := copiesSuggestion(in); ok {
+		out = append(out, f)
+	}
 	slices.SortStableFunc(out, compareSuggestions)
 	return out
 }
@@ -76,10 +79,11 @@ func practiceFor(ps []Practice, lever string) *Practice {
 	return &ps[i]
 }
 
-// compareSuggestions ranks the owner's own actions first, then actions backed by the data before unchecked
+// compareSuggestions ranks a chore on the data first (its counts read wrong until it is done), the owner's own actions next, then actions backed by the data before unchecked
 // practices, then by evidence strength, reach and stored rank.
 func compareSuggestions(a, b Fact) int {
 	return cmp.Or(
+		cmp.Compare(boolRank(a.Action.Kind != KindChore), boolRank(b.Action.Kind != KindChore)),
 		cmp.Compare(boolRank(!ownersAction(a.Action)), boolRank(!ownersAction(b.Action))),
 		cmp.Compare(boolRank(unchecked(a)), boolRank(unchecked(b))),
 		cmp.Compare(strengthOrder[a.Strength], strengthOrder[b.Strength]),

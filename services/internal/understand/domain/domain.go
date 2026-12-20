@@ -69,6 +69,7 @@ type Pick struct {
 	How       string   `json:"how"`
 	Reason    string   `json:"reason,omitempty"`
 	Columns   []string `json:"columns,omitempty"`
+	Fields    []string `json:"fields,omitempty"`
 	Place     string   `json:"place,omitempty"`
 	ModelUsed bool     `json:"modelUsed"`
 	CostUSD   float64  `json:"costUsd,omitempty"`
@@ -100,7 +101,7 @@ func (p *Picker) PickDomain(ctx context.Context, in *Input) (Pick, error) {
 	}
 	out.Domain, out.How = reply.Domain, StatePicked
 	cols, why := refusal(in, reply)
-	out.Columns = cols
+	out.Columns, out.Fields = cols, fieldWords(in.Plans, cols)
 	if why != "" {
 		out.Domain, out.How, out.Reason = Other, StateOther, why
 	}
@@ -165,6 +166,29 @@ func matchingPlan(plans []cube.Plan, s playbook.Signals) (*cube.Plan, bool) {
 		}
 	}
 	return nil, false
+}
+
+// fieldOrder is the order the cube plan fields are read and named in.
+var fieldOrder = []string{"Time", "End", "Place", "Type", "Amount", "Distance", "Level", "Source", "Template", "Tenure", "Outcome", "Card"}
+
+var fieldNames = map[string]string{"Time": "time", "End": "end time", "Place": "place", "Type": "type", "Amount": "amount",
+	"Distance": "distance", "Level": "level", "Source": "source", "Template": "template", "Tenure": "tenure", "Outcome": "outcome", "Card": "card"}
+
+// fieldWords are the plain names of the plan fields the given columns fill, in the plan's field order, so the brief
+// says "the time and the amount" rather than the column ids.
+func fieldWords(plans []cube.Plan, cols []string) []string {
+	var out []string
+	for i := range plans {
+		for _, f := range fieldOrder {
+			if c := FieldColumns(&plans[i], []string{f}); len(c) == 1 && slices.Contains(cols, c[0]) && !slices.Contains(out, fieldNames[f]) {
+				out = append(out, fieldNames[f])
+			}
+		}
+		if len(out) > 0 {
+			return out
+		}
+	}
+	return out
 }
 
 // FieldColumns are the plan's columns for the named fields, leaving out fields the plan does not set.

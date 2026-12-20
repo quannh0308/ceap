@@ -9,12 +9,13 @@ import (
 )
 
 const (
-	CheckReply  = "reply"
-	noteNone    = "CEAP suggests nothing yet: no action passed its checks."
-	noteMore    = "CEAP suggests nothing more: no other action passed its checks."
-	noteUnfit   = "%d more %s did not fit here: see Actions."
-	learntNone  = "CEAP learnt nothing it can say yet: no fact passed its checks."
-	sectionList = "analysed,learnt,suggests"
+	CheckReply   = "reply"
+	noteNone     = "CEAP suggests nothing yet: no action passed its checks."
+	noteMore     = "CEAP suggests nothing more: no other action passed its checks."
+	noteUnfit    = "%d more %s did not fit here: see Actions."
+	learntNone   = "CEAP learnt nothing it can say yet: no fact passed its checks."
+	sectionList  = "analysed,learnt,suggests"
+	minFoldWords = 3
 )
 
 func sections() []string { return strings.Split(sectionList, ",") }
@@ -187,7 +188,7 @@ func itemsOf(fs []Fact, texts []string) []Item {
 	out := []Item{}
 	for i := range fs {
 		f := &fs[i]
-		out = append(out, Item{Text: texts[i], Strength: f.Strength, ReadAs: checkedFold(f.ReadAs, f), Link: f.Link,
+		out = append(out, Item{Text: texts[i], Strength: f.Strength, ReadAs: checkedFold(newToItem(f.ReadAs, texts[i]), f), Link: f.Link,
 			Source: sourceRef(f.Source), Practice: f.Practice})
 	}
 	if len(out) == 0 {
@@ -230,6 +231,14 @@ func (c *composition) analysed(text string) Analysed {
 	}
 	a.Fold = checkedFold("The tables: "+joinAnd(all)+".", nil)
 	return a
+}
+
+// newToItem is a fold text that tells more than its item: a fold of under 3 words, or one the item already says, is none.
+func newToItem(fold, item string) string {
+	if wordCount(fold) < minFoldWords || strings.Contains(strings.ToLower(item), strings.ToLower(fold)) {
+		return ""
+	}
+	return fold
 }
 
 // checkedFold is a fold text when it passes the checks a visible text passes, else nothing.

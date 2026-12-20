@@ -173,3 +173,11 @@ func TestThePromptNamesTheMainTableAndListsItsColumnsFirst(t *testing.T) {
 		t.Fatalf("prompt %s", p)
 	}
 }
+
+func TestThePickNamesItsFieldsInPlainWords(t *testing.T) {
+	plans := []cube.Plan{{Dataset: "tlc_slice", Shape: cube.ShapeTrip, Time: "tpep_pickup_datetime", Place: "pu_location_id", Amount: "fare_amount", Distance: "trip_distance"}}
+	got := fieldWords(plans, []string{"fare_amount", "tpep_pickup_datetime", "trip_distance", "pu_location_id"})
+	if !slices.Equal(got, []string{"time", "place", "amount", "distance"}) {
+		t.Fatalf("fields %v", got)
+	}
+}
