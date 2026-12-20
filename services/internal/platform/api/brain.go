@@ -536,6 +536,7 @@ func fillModel(m *gen.LearnedModel, got *brain.Model) {
 	for _, d := range got.Drivers {
 		drivers = append(drivers, gen.Driver{Feature: d.Feature, Label: d.Label, Weight: d.Weight, Direction: optionalText(d.Direction)})
 	}
+	plainDrivers(&drivers)
 	m.Drivers = &drivers
 	m.Decider = optionalText(brain.DeciderOf(got))
 	m.Recipe, m.Trust = decodeAs[gen.Recipe](registry.RenameOldKeys(got.Recipe)), decodeAs[gen.ModelTrust](registry.RenameOldKeys(got.Trust))

@@ -44,6 +44,7 @@ func (s *Server) outcomeCard(ctx context.Context, f home.Family, name, table, pr
 	out.Accepted = &accepted
 	out.ChampionApp = optionalText(app)
 	markLabelDrivers(&out, st.Spec)
+	plainDrivers(out.Drivers)
 	if err := s.addCost(ctx, f.ID, sk, &out); err != nil {
 		return nil, "", err
 	}
@@ -96,6 +97,21 @@ func markLabelDrivers(out *gen.OutcomeCard, raw json.RawMessage) {
 		}
 	}
 }
+
+// plainDrivers writes each driver label that is a raw column name in words: store_and_fwd_flag reads store and fwd flag.
+func plainDrivers(drivers *[]gen.Driver) {
+	if drivers == nil {
+		return
+	}
+	for i := range *drivers {
+		d := &(*drivers)[i]
+		if rawName.MatchString(d.Label) {
+			d.Label = strings.ReplaceAll(d.Label, "_", " ")
+		}
+	}
+}
+
+var rawName = regexp.MustCompile(`^[a-z][a-z0-9]*(?:_[a-z0-9]+)+$`)
 
 var conditionWord = regexp.MustCompile(`[A-Za-z_][A-Za-z0-9_]*`)
 

@@ -113,18 +113,31 @@ func isHoliday(d time.Time) bool {
 
 // plainTerms puts the playbook's plain name for a raw column word, such as "Extra", in a fact text.
 // The longest raw word goes first, so "Use chip Swipe Transaction" wins over "Swipe Transaction".
+// One pass replaces every raw word, so a plain name that holds a raw word is never replaced again.
 func plainTerms(text string, terms map[string]string) string {
-	raws := slices.SortedFunc(maps.Keys(terms), func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
-	for _, raw := range raws {
-		text = regexp.MustCompile(`\b`+regexp.QuoteMeta(raw)+`\b`).ReplaceAllString(text, terms[raw])
+	if len(terms) == 0 {
+		return text
 	}
-	return text
+	raws := slices.SortedFunc(maps.Keys(terms), func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
+	quoted := make([]string, len(raws))
+	for i, raw := range raws {
+		quoted[i] = regexp.QuoteMeta(raw)
+	}
+	return regexp.MustCompile(`\b(?:`+strings.Join(quoted, "|")+`)\b`).ReplaceAllStringFunc(text, func(raw string) string { return terms[raw] })
 }
 
 // usePlainTerms writes the playbook's plain names into every text a fact is built from, before its keep words are read.
 func usePlainTerms(in *Inputs) {
-	if len(in.Terms) == 0 {
-		return
+	in.Terms = withSourceCodes(in.Terms)
+	for i := range in.Tables {
+		for _, c := range in.Tables[i].Columns {
+			if strings.Contains(c.Name, "_") {
+				in.Terms[in.Tables[i].Name+"."+c.Name] = strings.ReplaceAll(c.Name, "_", " ")
+				if _, own := in.Terms[c.Name]; !own {
+					in.Terms[c.Name] = strings.ReplaceAll(c.Name, "_", " ")
+				}
+			}
+		}
 	}
 	for i := range in.Story {
 		in.Story[i].Text = plainTerms(in.Story[i].Text, in.Terms)
