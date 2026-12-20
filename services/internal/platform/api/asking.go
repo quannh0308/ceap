@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -93,7 +94,8 @@ func (s *Server) putAskingMark(ctx context.Context, in askInput, failure string)
 // AskFamily runs the family's question engine in the background and stores the run; a failed run is kept on the
 // asking mark for the next read.
 func (s *Server) AskFamily(ctx context.Context, id string) error {
-	defer s.timeStep(ctx, id, timeline.StepQuestions)()
+	finish := sync.OnceFunc(s.timeStep(ctx, id, timeline.StepQuestions))
+	defer finish()
 	f, _, err := s.loadFamily(ctx, id)
 	if err != nil {
 		return err
@@ -103,7 +105,7 @@ func (s *Server) AskFamily(ctx context.Context, id string) error {
 	}
 	_, _, _, err = s.familyAsked(context.WithValue(ctx, askingNowKey{}, true), f)
 	if err == nil {
-		s.startRefresh(ctx, f.ID)
+		s.refreshAfter(ctx, f.ID, finish)
 	}
 	return err
 }

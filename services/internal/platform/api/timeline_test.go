@@ -92,3 +92,24 @@ func TestAPersonsConfirmIsMarkedAsAnAcceptOrACorrection(t *testing.T) {
 		})
 	}
 }
+
+type refreshAfterMarks struct {
+	rec  *fakeTimeline
+	seen []string
+}
+
+func (r *refreshAfterMarks) StartRefresh(context.Context, string) error {
+	r.seen = slices.Clone(r.rec.wrote)
+	return nil
+}
+
+func TestTheQuestionsStepEndsBeforeTheRefreshItStarts(t *testing.T) {
+	rec := &fakeTimeline{}
+	refresh := &refreshAfterMarks{rec: rec}
+	s := &Server{deps: Deps{FreeAsk: FreeAskDeps{Refresh: refresh}}}
+	finish := func() { rec.wrote = append(rec.wrote, "finish questions") }
+	s.refreshAfter(context.Background(), "online_retail", finish)
+	if !slices.Equal(refresh.seen, []string{"finish questions"}) {
+		t.Fatalf("marks when the refresh started %v", refresh.seen)
+	}
+}

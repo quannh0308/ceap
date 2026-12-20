@@ -179,6 +179,13 @@ func (s *Server) understandingSource(ctx context.Context, family string) (*askce
 }
 
 // startRefresh starts the refresh in the background; a stage with no knowledge base skips it.
+// refreshAfter ends a step before it starts the refresh the step hands off to, so the brief the refresh writes ends
+// after the step on the timeline.
+func (s *Server) refreshAfter(ctx context.Context, family string, finish func()) {
+	finish()
+	s.startRefresh(ctx, family)
+}
+
 func (s *Server) startRefresh(ctx context.Context, family string) {
 	if s.deps.FreeAsk.Refresh == nil {
 		return

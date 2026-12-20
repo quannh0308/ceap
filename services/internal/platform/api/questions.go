@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"sync"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -106,7 +107,8 @@ func (s *Server) startMining(ctx context.Context, id string) error {
 }
 
 func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored, error) {
-	defer s.timeStep(ctx, id, timeline.StepQuestions)()
+	finish := sync.OnceFunc(s.timeStep(ctx, id, timeline.StepQuestions))
+	defer finish()
 	reach, err := s.familyReach(ctx, id)
 	if err != nil {
 		return business.Stored{}, err
@@ -139,7 +141,7 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 			slog.WarnContext(ctx, "rollup refresh after mining failed", "dataset", id, "error", rerr)
 		}
 	}
-	s.startRefresh(ctx, id)
+	s.refreshAfter(ctx, id, finish)
 	return stored, nil
 }
 
