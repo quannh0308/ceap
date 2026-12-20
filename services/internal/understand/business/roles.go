@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -63,6 +64,13 @@ type RoleTagger struct {
 	Cache    VectorCache
 }
 
+var (
+	// codeSuffix names a code column, such as payment_type: its numbers are categories, never a score or an amount.
+	codeSuffix = regexp.MustCompile(`(type|code|kind|class)$`)
+	// countName names a count of things, such as passenger_count: a number, but no money amount.
+	countName = regexp.MustCompile(`(count|passengers)$`)
+)
+
 func ruleRole(t Table, c dataset.ColumnProfile) (role string, confidence float64) {
 	n := plain(c.Name)
 	switch {
@@ -70,6 +78,10 @@ func ruleRole(t Table, c dataset.ColumnProfile) (role string, confidence float64
 		return "key", 1
 	case IsTime(c):
 		return "time", 0.95
+	case codeSuffix.MatchString(n) && c.DistinctCount <= 50:
+		return "category", 0.85
+	case countName.MatchString(n):
+		return "other", 0.85
 	case IsScore(c) && scoreName.MatchString(n):
 		return "score", 0.9
 	case personName.MatchString(n):
