@@ -2206,5 +2206,269 @@
   "share": false,
   "id": "ibm_telco_churn-129",
   "truth": 7043.0
+ },
+ {
+  "family": "nyc_yellow",
+  "trap": "grounding",
+  "phrasings": [
+   "How many rides were there in 2016?",
+   "Total taxi rides in 2016",
+   "How many yellow cab trips happened in 2016?"
+  ],
+  "sql": "SELECT sum(\"rows\") FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'day' AND substr(day, 1, 4) = '2016'",
+  "expect": "answered",
+  "readAs": [
+   "2016"
+  ],
+  "mustNot": [
+   "Manhattan",
+   "manhattan",
+   "Queens",
+   "Brooklyn",
+   "Bronx",
+   "Staten Island",
+   "Midtown"
+  ],
+  "share": false,
+  "truth": 131131805.0,
+  "id": "nyc_yellow-130"
+ },
+ {
+  "family": "nyc_yellow",
+  "trap": "grounding",
+  "phrasings": [
+   "How many rides were there in 2015?",
+   "Number of rides in 2015",
+   "Count the rides of 2015"
+  ],
+  "sql": "SELECT sum(\"rows\") FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'day' AND substr(day, 1, 4) = '2015'",
+  "expect": "answered",
+  "readAs": [
+   "2015"
+  ],
+  "mustNot": [
+   "Manhattan",
+   "manhattan",
+   "Queens",
+   "Brooklyn",
+   "Bronx",
+   "Staten Island",
+   "Midtown"
+  ],
+  "share": false,
+  "truth": 146039231.0,
+  "id": "nyc_yellow-131"
+ },
+ {
+  "family": "nyc_yellow",
+  "trap": "grounding",
+  "phrasings": [
+   "How many rides were there in 2011?",
+   "Rides in 2011, all of them",
+   "How many trips in 2011?"
+  ],
+  "sql": "SELECT sum(\"rows\") FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'day' AND substr(day, 1, 4) = '2011'",
+  "expect": "answered",
+  "readAs": [
+   "2011"
+  ],
+  "mustNot": [
+   "Manhattan",
+   "manhattan",
+   "Queens",
+   "Brooklyn",
+   "Bronx",
+   "Staten Island",
+   "Midtown"
+  ],
+  "share": false,
+  "truth": 176887259.0,
+  "id": "nyc_yellow-132"
+ },
+ {
+  "family": "nyc_yellow",
+  "trap": "grounding",
+  "phrasings": [
+   "How many rides were there in Manhattan in 2016?",
+   "Manhattan rides in 2016",
+   "How many pickups in Manhattan during 2016?"
+  ],
+  "sql": "SELECT sum(c.\"rows\") FROM \"ds_nyc_yellow__cube\" c JOIN (SELECT CAST(CAST(location_id AS bigint) AS varchar) k, max(borough) borough FROM ds_taxi_zones WHERE _dataset_version = 1 GROUP BY 1) z ON c.place = z.k WHERE c._dataset_version = 2 AND c.grain = 'place_day' AND z.borough = 'Manhattan' AND substr(c.day, 1, 4) = '2016'",
+  "expect": "answered",
+  "readAs": [
+   "Manhattan",
+   "2016"
+  ],
+  "mustNot": [
+   "Queens",
+   "Brooklyn",
+   "Bronx"
+  ],
+  "share": false,
+  "truth": 119141279.0,
+  "id": "nyc_yellow-133"
+ },
+ {
+  "family": "nyc_yellow",
+  "trap": "grounding",
+  "phrasings": [
+   "How many rides started in Queens in 2016?",
+   "Queens pickups in 2016",
+   "Rides from Queens during 2016"
+  ],
+  "sql": "SELECT sum(c.\"rows\") FROM \"ds_nyc_yellow__cube\" c JOIN (SELECT CAST(CAST(location_id AS bigint) AS varchar) k, max(borough) borough FROM ds_taxi_zones WHERE _dataset_version = 1 GROUP BY 1) z ON c.place = z.k WHERE c._dataset_version = 2 AND c.grain = 'place_day' AND z.borough = 'Queens' AND substr(c.day, 1, 4) = '2016'",
+  "expect": "answered",
+  "readAs": [
+   "Queens",
+   "2016"
+  ],
+  "mustNot": [
+   "Manhattan",
+   "manhattan",
+   "Brooklyn",
+   "Bronx"
+  ],
+  "share": false,
+  "truth": 7698199.0,
+  "id": "nyc_yellow-134"
+ },
+ {
+  "family": "nyc_yellow",
+  "trap": "grounding",
+  "phrasings": [
+   "How many rides started in Brooklyn in 2016?",
+   "Brooklyn pickups in 2016",
+   "Rides from Brooklyn during 2016"
+  ],
+  "sql": "SELECT sum(c.\"rows\") FROM \"ds_nyc_yellow__cube\" c JOIN (SELECT CAST(CAST(location_id AS bigint) AS varchar) k, max(borough) borough FROM ds_taxi_zones WHERE _dataset_version = 1 GROUP BY 1) z ON c.place = z.k WHERE c._dataset_version = 2 AND c.grain = 'place_day' AND z.borough = 'Brooklyn' AND substr(c.day, 1, 4) = '2016'",
+  "expect": "answered",
+  "readAs": [
+   "Brooklyn",
+   "2016"
+  ],
+  "mustNot": [
+   "Manhattan",
+   "manhattan",
+   "Queens",
+   "Bronx"
+  ],
+  "share": false,
+  "truth": 2221959.0,
+  "id": "nyc_yellow-135"
+ },
+ {
+  "family": "card_history",
+  "trap": "merchant",
+  "phrasings": [
+   "What share of payments at book and newspaper sellers were fraud?",
+   "Fraud rate at book, magazine and newspaper sellers",
+   "What percent of payments at newspaper sellers were fraud?"
+  ],
+  "sql": "SELECT avg(CAST(is_fraud AS double)) FROM \"ds_card_history\" WHERE _dataset_version = 8 AND mcc = 5192 AND NOT (coalesce(CAST(amount AS double) < 0, false))",
+  "expect": "answered",
+  "readAs": [
+   "5192"
+  ],
+  "mustNot": [
+   "5994",
+   "5942",
+   "0.000605"
+  ],
+  "share": true,
+  "truth": 0.39732354709101836,
+  "id": "card_history-136"
+ },
+ {
+  "family": "card_history",
+  "trap": "merchant",
+  "phrasings": [
+   "How many fraud payments were at book sellers?",
+   "Count the fraud payments at book, magazine and newspaper sellers",
+   "Number of fraudulent payments at magazine sellers"
+  ],
+  "sql": "SELECT sum(CAST(is_fraud AS bigint)) FROM \"ds_card_history\" WHERE _dataset_version = 8 AND mcc = 5192 AND NOT (coalesce(CAST(amount AS double) < 0, false))",
+  "expect": "answered",
+  "readAs": [
+   "5192"
+  ],
+  "mustNot": [
+   "5994",
+   "5942"
+  ],
+  "share": false,
+  "truth": 12559.0,
+  "id": "card_history-137"
+ },
+ {
+  "family": "card_history",
+  "trap": "merchant",
+  "phrasings": [
+   "How many payments were made at book and newspaper sellers?",
+   "Number of payments at newspaper sellers",
+   "Count the payments at book, magazine and newspaper sellers"
+  ],
+  "sql": "SELECT count(*) FROM \"ds_card_history\" WHERE _dataset_version = 8 AND mcc = 5192 AND NOT (coalesce(CAST(amount AS double) < 0, false))",
+  "expect": "answered",
+  "readAs": [
+   "5192"
+  ],
+  "mustNot": [
+   "5994",
+   "5942"
+  ],
+  "share": false,
+  "truth": 31609.0,
+  "id": "card_history-138"
+ },
+ {
+  "family": "card_history",
+  "trap": "merchant",
+  "phrasings": [
+   "What share of payments at restaurants were fraud?",
+   "Fraud rate at restaurants",
+   "What percent of restaurant payments were fraud?"
+  ],
+  "sql": "SELECT avg(CAST(is_fraud AS double)) FROM \"ds_card_history\" WHERE _dataset_version = 8 AND mcc = 5812 AND NOT (coalesce(CAST(amount AS double) < 0, false))",
+  "expect": "answered",
+  "readAs": [
+   "5812"
+  ],
+  "mustNot": [],
+  "share": true,
+  "truth": 0.0007299258268135072,
+  "id": "card_history-139"
+ },
+ {
+  "family": "card_history",
+  "trap": "merchant",
+  "phrasings": [
+   "What share of grocery payments were fraud?",
+   "Fraud rate at grocery sellers",
+   "What percent of payments at groceries were fraud?"
+  ],
+  "sql": "SELECT avg(CAST(is_fraud AS double)) FROM \"ds_card_history\" WHERE _dataset_version = 8 AND mcc = 5411 AND NOT (coalesce(CAST(amount AS double) < 0, false))",
+  "expect": "answered",
+  "readAs": [
+   "5411"
+  ],
+  "mustNot": [],
+  "share": true,
+  "truth": 0.0022756076016040485,
+  "id": "card_history-140"
+ },
+ {
+  "family": "card_history",
+  "trap": "merchant",
+  "phrasings": [
+   "What share of payments at toy sellers were fraud?",
+   "Fraud rate at toy shops",
+   "What percent of payments at pet stores were fraud?"
+  ],
+  "sql": null,
+  "expect": "decline",
+  "readAs": [],
+  "mustNot": [],
+  "share": true,
+  "id": "card_history-141"
  }
 ]

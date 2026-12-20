@@ -30,6 +30,8 @@ type Checked struct {
 	Table  *Table
 	Grain  Grain
 	Lookup *Lookup
+	// Notes are lines the answer shows about how CEAP read the question's words, such as the merchant codes it matched.
+	Notes []string
 }
 
 // Check refuses a plan unless it keeps every rule of the SQL check, and returns it in canonical form.

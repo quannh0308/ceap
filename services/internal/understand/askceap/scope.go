@@ -20,6 +20,22 @@ type Column struct {
 // Bool says whether the column holds true and false.
 func (c Column) Bool() bool { return strings.EqualFold(c.Type, "boolean") }
 
+// Flag says whether the column holds only true and false, or only 0 and 1, so that its mean is a share of rows.
+func (c Column) Flag() bool {
+	if c.Bool() {
+		return true
+	}
+	if !c.Number() || c.Distinct > 2 {
+		return false
+	}
+	for _, v := range c.Values {
+		if v != "0" && v != "1" {
+			return false
+		}
+	}
+	return len(c.Values) > 0 || strings.HasPrefix(strings.ToLower(c.Name), "is_") || strings.HasPrefix(strings.ToLower(c.Name), "has_")
+}
+
 // Number says whether the column holds numbers.
 func (c Column) Number() bool {
 	t := strings.ToLower(c.Type)

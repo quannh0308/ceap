@@ -54,6 +54,9 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 	case "sum":
 		return "the total " + c.columnWords(first(args, m.Column))
 	case "mean", "avg":
+		if kind == "avg" && c.flagColumn(m.Column) {
+			return "the share of " + c.rowNoun() + " with " + flagWords(c.columnWords(m.Column))
+		}
 		return "the mean " + c.columnWords(first(args, m.Column))
 	case "share":
 		return fmt.Sprintf("the share of %s among %s", countWords(args[0]), countWords(args[1]))
@@ -66,6 +69,16 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 		return fmt.Sprintf("the %s quantile of %s", args[0], c.columnWords(m.Column))
 	}
 	return "the " + kind + " " + c.columnWords(m.Column)
+}
+
+// flagWords drops the "is" or "has" of a 0/1 column's name: is fraud becomes fraud.
+func flagWords(w string) string {
+	for _, p := range []string{"is ", "has "} {
+		if strings.HasPrefix(w, p) {
+			return strings.TrimPrefix(w, p)
+		}
+	}
+	return w
 }
 
 func first(args []string, or string) string {
@@ -117,6 +130,9 @@ func (c *Checked) filterWords(f Filter) string {
 	col := c.columnWords(f.Column)
 	switch f.Op {
 	case "in":
+		if IsMerchantColumn(f.Column) {
+			return "merchant code is one of " + namesOf(filterCodes(f))
+		}
 		var vs []string
 		for _, v := range f.Value.([]any) {
 			vs = append(vs, fmt.Sprint(v))
@@ -127,6 +143,9 @@ func (c *Checked) filterWords(f Filter) string {
 		return fmt.Sprintf("%s is from %v to %v", col, vs[0], vs[1])
 	}
 	op := map[string]string{"=": "is", "!=": "is not", "<": "is under", "<=": "is at most", ">": "is over", ">=": "is at least"}[f.Op]
+	if IsMerchantColumn(f.Column) && f.Op == "=" {
+		return fmt.Sprintf("merchant code is %s", namesOf(filterCodes(f)))
+	}
 	return fmt.Sprintf("%s %s %v", col, op, f.Value)
 }
 
@@ -162,6 +181,7 @@ const minNamedValue = 4
 // again is not checked against the words.
 func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 	for _, check := range []func() error{
+		func() error { return c.resolveMerchants(text, s) },
 		func() error { return CheckNamedNumbers(text, c) },
 		func() error { return CheckShareAsked(text, c) },
 		func() error { return CheckNamedValues(text, s, c) },

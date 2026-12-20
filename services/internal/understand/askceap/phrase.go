@@ -39,9 +39,13 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 		return changeWords(v)
 	case strings.HasPrefix(name, "share_"):
 		return formatPercent(v*100) + " of the total"
+	case strings.HasPrefix(strings.TrimPrefix(name, "total_"), HitsPrefix):
+		return formatNumber(v, true)
+	case strings.HasPrefix(strings.TrimPrefix(name, "total_"), BasePrefix):
+		return formatNumber(v, true) + " " + c.rowNoun()
 	}
 	if m, ok := c.measureOf(name); ok {
-		return c.valuePhrase(m, v)
+		return c.valuePhrase(m, v) + c.countsOf(name, n)
 	}
 	return strconv.FormatFloat(v, 'f', -1, 64)
 }
@@ -68,6 +72,32 @@ func (c *Checked) longestMeasure(name string) (Measure, bool) {
 	return c.Plan.Measures[best], true
 }
 
+// countsOf writes "(12,559 of 31,610 card payments)" after a share whose hit and base counts code read.
+func (c *Checked) countsOf(name string, n Numbers) string {
+	total, bare := "", name
+	if strings.HasPrefix(name, "total_") {
+		total, bare = "total_", strings.TrimPrefix(name, "total_")
+	}
+	hits, okH := n[total+HitsPrefix+bare]
+	base, okB := n[total+BasePrefix+bare]
+	if !okH || !okB {
+		return ""
+	}
+	return fmt.Sprintf(" (%s of %s)", formatNumber(hits, true), formatNumber(base, true)+" "+c.rowNoun())
+}
+
+// rowNoun is what one row of the table is, in the plural: card payments, rides, or rows.
+func (c *Checked) rowNoun() string {
+	noun := strings.TrimSpace(c.Table.Noun)
+	switch {
+	case noun == "":
+		return "rows"
+	case strings.HasSuffix(noun, "s"):
+		return noun
+	}
+	return noun + "s"
+}
+
 func (c *Checked) countLike(m Measure) bool {
 	kind, _ := measureKind(m.Measure)
 	return kind == "count" || slices.Contains(cubeCounts, m.Measure)
@@ -76,7 +106,7 @@ func (c *Checked) countLike(m Measure) bool {
 func (c *Checked) valuePhrase(m Measure, v float64) string {
 	kind, _ := measureKind(m.Measure)
 	switch {
-	case kind == "share" || kind == "avg" && c.boolColumn(m.Column):
+	case kind == "share" || kind == "avg" && c.flagColumn(m.Column):
 		return formatPercent(v * 100)
 	case c.countLike(m):
 		return formatNumber(v, true) + " " + words(m.Name)
@@ -87,9 +117,9 @@ func (c *Checked) valuePhrase(m Measure, v float64) string {
 	return formatNumber(v, false)
 }
 
-func (c *Checked) boolColumn(name string) bool {
+func (c *Checked) flagColumn(name string) bool {
 	col, ok := c.Table.Column(name)
-	return ok && col.Bool()
+	return ok && col.Flag()
 }
 
 func (c *Checked) unitOf(m Measure) string {

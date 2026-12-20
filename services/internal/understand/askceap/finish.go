@@ -55,6 +55,7 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 		SQL: Render(checked).SQL, Version: checked.Table.Version, DataDate: c.Scope.DataDate, HiddenGroups: r.Hidden, Plan: &checked.Plan,
 		Read: readList(checked), Rows: r.Groups, AskedAt: a.stamp(), Key: ReuseKey(c.Scope, checked)}
 	ans.Text = a.words(ctx, c, readAs, checked, r, phrases)
+	ans.Limits = append(ans.Limits, checked.Notes...)
 	if r.Hidden > 0 {
 		ans.Limits = append(ans.Limits, phrases["hidden_groups"]+".")
 	}
@@ -92,6 +93,9 @@ func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Chec
 		return fallback
 	}
 	out, err := Fill(text, phrases)
+	if err == nil {
+		err = CheckWords(out, readAs, phrases, r.Groups, checked.Notes, c.Scope)
+	}
 	if err != nil || causeWords.MatchString(text) {
 		slog.InfoContext(ctx, "phrase refused", "error", err)
 		return fallback

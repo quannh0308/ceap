@@ -75,6 +75,7 @@ func (c *Checked) readRow(r []string, n int) (Group, bool) {
 			i += 2
 			if b > 0 {
 				g.Values[m.Name] = a / b
+				g.Values[HitsPrefix+m.Name], g.Values[BasePrefix+m.Name] = a, b
 			}
 		default:
 			if v, ok := parse(r, i); ok {
@@ -84,7 +85,28 @@ func (c *Checked) readRow(r []string, n int) (Group, bool) {
 		}
 	}
 	g.Rows = number(r, i)
+	c.addFlagCounts(&g)
 	return g, true
+}
+
+// HitsPrefix and BasePrefix name the two counts behind a share: the rows that hold the outcome and the rows it is
+// counted over, so that an answer says "39.7% (12,559 of 31,610 card payments)".
+const (
+	HitsPrefix = "hits_"
+	BasePrefix = "base_"
+)
+
+// addFlagCounts reads the counts behind the mean of a 0/1 column on a base table: the mean times the row count.
+func (c *Checked) addFlagCounts(g *Group) {
+	if c.Table.Cube || g.Rows <= 0 {
+		return
+	}
+	for _, m := range c.Plan.Measures {
+		kind, _ := measureKind(m.Measure)
+		if v, ok := g.Values[m.Name]; ok && kind == "avg" && c.flagColumn(m.Column) {
+			g.Values[HitsPrefix+m.Name], g.Values[BasePrefix+m.Name] = math.Round(v*g.Rows), g.Rows
+		}
+	}
 }
 
 func parse(r []string, i int) (float64, bool) {
@@ -137,8 +159,10 @@ func BuildNumbers(c *Checked, r *Result) Numbers {
 	n := Numbers{}
 	for _, g := range r.Groups {
 		for _, m := range c.Plan.Measures {
-			if v, ok := g.Values[m.Name]; ok {
-				n[numberName(m.Name, g.Keys)] = v
+			for _, prefix := range []string{"", HitsPrefix, BasePrefix} {
+				if v, ok := g.Values[prefix+m.Name]; ok {
+					n[prefix+numberName(m.Name, g.Keys)] = v
+				}
 			}
 		}
 		addKeyNumbers(c, g, n)

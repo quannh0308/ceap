@@ -63,8 +63,13 @@ func (a *Asker) askPlan(ctx context.Context, c *Call, id string, p Plan, cause b
 		return cannot(id, NoData), nil
 	}
 	key := ReuseKey(c.Scope, &checked)
-	if old, ok, err := a.Store.ReadAnswer(ctx, c.Scope.Family, key); err != nil || ok && covered(old.Read, c.Allowed) {
-		return reused(old, id, cause, c), err
+	if old, ok, err := a.Store.ReadAnswer(ctx, c.Scope.Family, key); err != nil {
+		return Answer{}, err
+	} else if ok && covered(old.Read, c.Allowed) {
+		if err := a.reground(ctx, c, &old, &checked); err != nil {
+			return Answer{}, err
+		}
+		return reused(old, id, cause, c), nil
 	}
 	if !c.Analyse {
 		return Answer{State: StateNeedsAnalyse, AskID: id, ReadAs: ReadAs(&checked), Text: NeedsAnalyse}, nil
@@ -102,6 +107,33 @@ func covered(read, allowed []string) bool {
 		}
 	}
 	return true
+}
+
+// reground rewrites a stored answer whose text names what its plan does not, and stores the rewrite under the same
+// key, so a wrong text kept before the words check is never served again.
+func (a *Asker) reground(ctx context.Context, c *Call, old *Answer, checked *Checked) error {
+	if old.State != StateAnswered || old.Plan == nil {
+		return nil
+	}
+	text, ok := groundedText(old, checked, c.Scope)
+	if ok {
+		return nil
+	}
+	old.Text = text
+	return a.Store.SaveAnswer(ctx, c.Scope.Family, old)
+}
+
+// regroundStored is a finished ask's stored answer with its text checked against its plan again.
+func regroundStored(c *Call, p *Pending) Answer {
+	ans := *p.Answer
+	if ans.Plan == nil {
+		return ans
+	}
+	if checked, err := Check(c.Scope, *ans.Plan); err == nil {
+		checked.Notes = p.Notes
+		ans.Text, _ = groundedText(&ans, &checked, c.Scope)
+	}
+	return ans
 }
 
 func reused(old Answer, id string, cause bool, c *Call) Answer {
@@ -147,7 +179,7 @@ func (a *Asker) start(ctx context.Context, c *Call, id string, checked *Checked,
 		}
 	}
 	q := Render(checked)
-	p := Pending{AskID: id, State: StateRunning, Plan: &checked.Plan, Heavy: heavy, Reservation: res, Unit: c.Scope.Unit, Cause: cause, StartedAt: a.stamp(), ModelUSD: c.modelUSD}
+	p := Pending{AskID: id, State: StateRunning, Plan: &checked.Plan, Heavy: heavy, Reservation: res, Unit: c.Scope.Unit, Cause: cause, Notes: checked.Notes, StartedAt: a.stamp(), ModelUSD: c.modelUSD}
 	for _, x := range []struct {
 		sql string
 		out *string
@@ -200,7 +232,7 @@ func (a *Asker) Resume(ctx context.Context, c *Call, id string) (Answer, bool, e
 		if !covered(p.Answer.Read, c.Allowed) {
 			return Answer{}, false, nil
 		}
-		return *p.Answer, true, nil
+		return regroundStored(c, &p), true, nil
 	}
 	if p.State == StateClarify {
 		return Answer{State: StateClarify, AskID: id, Readings: p.Readings}, true, nil
@@ -212,6 +244,7 @@ func (a *Asker) Resume(ctx context.Context, c *Call, id string) (Answer, bool, e
 	if !readsAllowed(c.Scope.Datasets(), c.Allowed, &checked) {
 		return Answer{}, false, nil
 	}
+	checked.Notes = p.Notes
 	ans, done, err := a.finish(ctx, c, &p, &checked)
 	if err != nil || done {
 		return ans, true, err

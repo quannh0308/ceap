@@ -1,0 +1,136 @@
+package askceap
+
+import (
+	"errors"
+	"fmt"
+	"regexp"
+	"slices"
+	"strings"
+)
+
+// ErrUngrounded is a text that names something the plan does not: a value of a column, or a proper word such as a
+// place, that neither the read-as line, nor a number phrase, nor a group of the result holds.
+var ErrUngrounded = errors.New("the text names what the plan does not")
+
+// plainWords may start a sentence or stand capitalised in an answer without naming anything the plan must hold.
+var plainWords = []string{
+	"a", "an", "the", "there", "this", "that", "these", "those", "it", "its", "in", "on", "at", "of", "for", "by", "from",
+	"to", "with", "and", "or", "but", "so", "as", "all", "each", "every", "both", "overall", "total", "altogether", "across",
+	"between", "during", "over", "under", "about", "around", "out", "among", "when", "where", "while", "after", "before",
+	"compared", "than", "more", "fewer", "less", "most", "least", "other", "only", "no", "not", "none", "one", "two",
+	"some", "were", "was", "is", "are", "had", "has", "have", "saw", "made", "came", "ceap", "data", "answer", "yes",
+	"share", "rate", "count", "number", "mean", "average", "sum", "per", "rows", "row", "group", "groups", "despite",
+	"together", "meanwhile", "however", "also", "still", "yet", "then", "thus", "here", "either", "neither", "longer",
+	"shorter", "higher", "lower", "larger", "smaller", "combined", "nearly", "roughly", "almost", "just", "whereas",
+	"meaning", "representing", "which", "what", "who", "how", "year", "years", "month", "months", "day", "days",
+}
+
+var capitalWord = regexp.MustCompile(`\b\p{Lu}[\pL'-]*`)
+
+// CheckWords refuses an answer text that names a value or a proper word the plan does not hold. The model writes the
+// words around the numbers; a place or a value it adds on its own, such as Manhattan for a count over all boroughs,
+// would make a right number answer another question. Vocabulary: the read-as line, the number phrases, the result
+// groups' keys and the notes; anything else that is a known value of a column, or that is capitalised and not a
+// plain word, is refused.
+func CheckWords(text, readAs string, phrases Phrases, groups []Group, notes []string, s *Scope) error {
+	prose := withoutPhrases(text, phrases)
+	known := vocabulary(readAs, phrases, groups, notes)
+	if err := checkCapitals(prose, wordSet(known)); err != nil {
+		return err
+	}
+	if s == nil {
+		return nil
+	}
+	return checkValues(prose, known, s)
+}
+
+// withoutPhrases blanks every number phrase code wrote, longest first, so only the model's own words are checked.
+func withoutPhrases(text string, phrases Phrases) string {
+	all := make([]string, 0, len(phrases))
+	for _, p := range phrases {
+		if p != "" {
+			all = append(all, p)
+		}
+	}
+	slices.SortFunc(all, func(a, b string) int { return len(b) - len(a) })
+	for _, p := range all {
+		text = strings.ReplaceAll(text, p, " ")
+	}
+	return text
+}
+
+func vocabulary(readAs string, phrases Phrases, groups []Group, notes []string) string {
+	parts := []string{readAs}
+	for _, p := range phrases {
+		parts = append(parts, p)
+	}
+	for _, g := range groups {
+		parts = append(parts, g.Keys...)
+	}
+	return strings.Join(append(parts, notes...), " ")
+}
+
+func checkCapitals(prose string, held map[string]bool) error {
+	for _, w := range capitalWord.FindAllString(prose, -1) {
+		lw := strings.ToLower(strings.Trim(w, "'-"))
+		if !held[singular(lw)] && !slices.Contains(plainWords, lw) {
+			return fmt.Errorf("%w: %q", ErrUngrounded, w)
+		}
+	}
+	return nil
+}
+
+func checkValues(prose, known string, s *Scope) error {
+	for _, values := range scopeValueColumns(s) {
+		for _, v := range values {
+			if len(v) >= minNamedValue && !slices.Contains(plainWords, strings.ToLower(v)) && containsWord(prose, v) && !containsWord(known, v) {
+				return fmt.Errorf("%w: %q", ErrUngrounded, v)
+			}
+		}
+	}
+	return nil
+}
+
+// scopeValueColumns are the known values of every column and lookup column the family may read.
+func scopeValueColumns(s *Scope) [][]string {
+	var out [][]string
+	for i := range s.Tables {
+		for _, col := range s.Tables[i].Columns {
+			if len(col.Values) > 0 && !col.Hidden {
+				out = append(out, col.Values)
+			}
+		}
+	}
+	for i := range s.Lookups {
+		for _, col := range s.Lookups[i].Columns {
+			if len(col.Values) > 0 {
+				out = append(out, col.Values)
+			}
+		}
+	}
+	return out
+}
+
+// groundedText is the answer's text when it names only what its plan holds, else the text code writes from the
+// plan and the result groups. Stored answers go through it too, so a wrong text kept before this check is never
+// served again.
+func groundedText(ans *Answer, c *Checked, s *Scope) (string, bool) {
+	if CheckWords(ans.Text, ans.ReadAs, ans.Phrases, ans.Rows, c.Notes, s) == nil {
+		return ans.Text, true
+	}
+	return FillCode(DefaultText(c, &Result{Groups: ans.Rows, Total: totalOf(ans.Numbers, c)}), ans.Phrases), false
+}
+
+// totalOf rebuilds the total row of a stored answer from its total_ numbers.
+func totalOf(n Numbers, c *Checked) *Group {
+	var g *Group
+	for _, m := range c.Plan.Measures {
+		if v, ok := n["total_"+m.Name]; ok {
+			if g == nil {
+				g = &Group{Values: map[string]float64{}}
+			}
+			g.Values[m.Name] = v
+		}
+	}
+	return g
+}

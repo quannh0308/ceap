@@ -1091,6 +1091,9 @@ func PickRiskyMerchant(rates []MerchantRate, finderPassed bool) (MerchantRate, f
 	return best, overall, nil
 }
 
+// MerchantCodes are the merchant codes CEAP names in words, the same names the merchant warning uses.
+func MerchantCodes() map[string]string { return maps.Clone(merchantTypes) }
+
 // MerchantType names a merchant code's sellers in plain words.
 func MerchantType(mcc string) string {
 	if t := merchantTypes[mcc]; t != "" {
