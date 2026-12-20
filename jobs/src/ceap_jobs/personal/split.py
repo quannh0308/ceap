@@ -114,11 +114,22 @@ def collect_values(df: DataFrame, found: list[Finding], key: bytes, version: int
     return first.distinct()
 
 
+def create_empty(df: DataFrame, table: str, partition: str) -> None:
+    if df.sparkSession.catalog.tableExists(table):
+        return
+    (
+        df.limit(0)
+        .writeTo(table)
+        .using("iceberg")
+        .partitionedBy(sf.col(partition))
+        .tableProperty(VECTORIZED, "false")
+        .create()
+    )
+
+
 def write_values(values: DataFrame, table: str, version: int) -> None:
     spark = values.sparkSession
-    if not spark.catalog.tableExists(table):
-        values.writeTo(table).using("iceberg").tableProperty(VECTORIZED, "false").create()
-        return
+    create_empty(values, table, "_dataset_version")
     spark.sql(f"DELETE FROM {table} WHERE _dataset_version = {int(version)}")
     values.writeTo(table).append()
 
@@ -129,9 +140,7 @@ def write_findings(
     spark = df.sparkSession
     rows = [(dataset, version, f.column, f.kind, f.reason, f.normaliser) for f in found]
     findings = build_findings(spark, rows)
-    if not spark.catalog.tableExists(table):
-        findings.writeTo(table).using("iceberg").tableProperty(VECTORIZED, "false").create()
-        return
+    create_empty(findings, table, "dataset_id")
     spark.sql(
         f"DELETE FROM {table} WHERE dataset_id = '{dataset}' AND dataset_version = {int(version)}"
     )

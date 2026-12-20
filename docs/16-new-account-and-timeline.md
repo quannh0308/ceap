@@ -119,7 +119,9 @@ the profiles, forecast, find groups, find unusual days, find what changed,
 think of ideas to test, test the ideas, propose actions), learn a first model
 and write the brief. The timeline reads "understood" once the brief was
 written after every other step ended. The first model learns after the brief
-and has its own time.
+and has its own time. A version whose load or a later step failed reads
+"failed": the step that stopped is marked, the timeline gives the reason, and
+the driver stops there.
 
 Gates that spend money on actions or reach people stay with a person by
 design, and are not part of understanding: accepting an action or a

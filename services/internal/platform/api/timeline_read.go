@@ -37,7 +37,7 @@ func (s *Server) readTimelineVersion(ctx context.Context, id string, version *in
 
 func convertTimeline(t timeline.Timeline) gen.DatasetTimeline {
 	out := gen.DatasetTimeline{Id: t.Dataset, Version: t.Version, State: gen.DatasetTimelineState(t.State), Words: describeTimeline(t),
-		Waiting: optionalText(t.Waiting), UploadedAt: optionalTime(t.UploadedAt), UnderstoodAt: optionalTime(t.UnderstoodAt),
+		Waiting: optionalText(t.Waiting), Failure: optionalText(t.Failure), UploadedAt: optionalTime(t.UploadedAt), UnderstoodAt: optionalTime(t.UnderstoodAt),
 		Seconds: t.Seconds, Steps: make([]gen.TimelineStep, len(t.Rows))}
 	for i := range t.Rows {
 		r := &t.Rows[i]
@@ -63,6 +63,8 @@ func describeTimeline(t timeline.Timeline) string {
 		return "From upload to understood: " + spent
 	case timeline.WaitingFor:
 		return fmt.Sprintf("Waiting for a person, %s after the upload: %s", spent, t.Waiting)
+	case timeline.Failed:
+		return fmt.Sprintf("CEAP stopped, %s after the upload: %s failed", spent, lowerFirst(failedName(t)))
 	}
 	for i := range t.Rows {
 		if r := &t.Rows[i]; r.State == timeline.StateRunning {
@@ -70,6 +72,15 @@ func describeTimeline(t timeline.Timeline) string {
 		}
 	}
 	return fmt.Sprintf("CEAP is still working, %s after the upload", spent)
+}
+
+func failedName(t timeline.Timeline) string {
+	for i := range t.Rows {
+		if t.Rows[i].State == timeline.StateFailed {
+			return t.Rows[i].Name
+		}
+	}
+	return "a step"
 }
 
 // describeSeconds says a span in seconds under a minute, in minutes under two hours, else in hours and minutes.

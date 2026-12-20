@@ -13,6 +13,7 @@ const (
 	StateRunning    = "running"
 	StateWaiting    = "waiting"
 	StateNotStarted = "not_started"
+	StateFailed     = "failed"
 )
 
 // Timeline states.
@@ -20,6 +21,7 @@ const (
 	Understood = "understood"
 	Working    = "working"
 	WaitingFor = "waiting"
+	Failed     = "failed"
 )
 
 // Row is one step of a version's path: when it started and ended, what started it and its state.
@@ -34,7 +36,7 @@ type Row struct {
 type Timeline struct {
 	Dataset                  string
 	Version                  int
-	State, Waiting           string
+	State, Waiting, Failure  string
 	UploadedAt, UnderstoodAt time.Time
 	Seconds                  int
 	Rows                     []Row
@@ -94,7 +96,29 @@ func Build(d dataset.Dataset, marks []Mark, now time.Time) Timeline {
 	}
 	t.addWaiting(d)
 	t.finish(now)
+	t.addFailure(d)
 	return t
+}
+
+// addFailure marks a failed version: the last step that ran is the one that stopped, and the time runs to its end.
+func (t *Timeline) addFailure(d dataset.Dataset) {
+	if d.Status != dataset.StatusFailed {
+		return
+	}
+	t.State, t.Waiting, t.Failure, t.UnderstoodAt = Failed, "", cmpOr(d.Reason, "the step stopped without a reason"), time.Time{}
+	t.Rows = slices.DeleteFunc(t.Rows, func(r Row) bool { return r.State == StateWaiting })
+	r := &t.Rows[failedRow(t.Rows)]
+	r.State = StateFailed
+	end := r.EndedAt
+	if end.IsZero() {
+		end = d.UpdatedAt
+	}
+	if !end.IsZero() && !r.StartedAt.IsZero() {
+		r.EndedAt, r.Seconds = end, int(max(0, end.Sub(r.StartedAt).Seconds()))
+	}
+	if !t.UploadedAt.IsZero() && !end.IsZero() {
+		t.Seconds = int(max(0, end.Sub(t.UploadedAt).Seconds()))
+	}
 }
 
 func cmpOr(values ...string) string {
@@ -154,6 +178,25 @@ func (t *Timeline) addWaiting(d dataset.Dataset) {
 		at = len(t.Rows)
 	}
 	t.Rows = slices.Insert(t.Rows, at, Row{Step: StepAccept, Name: "Accept the reading", Trigger: TriggerPerson, State: StateWaiting})
+}
+
+// failedRow is the step that stopped: the running one, else the one that started last, not counting the upload and the
+// rows the brief does not wait for.
+func failedRow(rows []Row) int {
+	if at := slices.IndexFunc(rows, func(r Row) bool { return r.State == StateRunning }); at >= 0 {
+		return at
+	}
+	at := len(rows) - 1
+	for i := range rows {
+		r := &rows[i]
+		if r.Step == StepUpload || slices.Contains(aside, r.Step) {
+			continue
+		}
+		if at == len(rows)-1 || !r.StartedAt.Before(rows[at].StartedAt) {
+			at = i
+		}
+	}
+	return at
 }
 
 // aside are rows the brief does not wait for: a person's correction, and the first model, which learns after it.

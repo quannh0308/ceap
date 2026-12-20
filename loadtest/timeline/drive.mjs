@@ -173,6 +173,7 @@ export async function watch(client, id, version, opts, now = () => Date.now(), p
     if (!last || last.state !== t.state || last.done !== done) changes.push({ at: new Date(now()).toISOString(), state: t.state, stepsDone: done, words: t.words });
     last = { ...t, done };
     if (t.state === 'understood') return { timeline: t, changes, stopped: 'understood' };
+    if (t.state === 'failed') return { timeline: t, changes, stopped: 'failed' };
     waitingSince = t.state === 'waiting' ? waitingSince || now() : 0;
     if (waitingSince && now() - waitingSince >= opts.waitGraceMs) return { timeline: t, changes, stopped: 'waiting for a person' };
     if (now() - started >= opts.timeoutMs) return { timeline: t, changes, stopped: 'time is up' };

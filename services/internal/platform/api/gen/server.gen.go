@@ -684,6 +684,7 @@ func (e DatasetStatus) Valid() bool {
 
 // Defines values for DatasetTimelineState.
 const (
+	DatasetTimelineStateFailed     DatasetTimelineState = "failed"
 	DatasetTimelineStateUnderstood DatasetTimelineState = "understood"
 	DatasetTimelineStateWaiting    DatasetTimelineState = "waiting"
 	DatasetTimelineStateWorking    DatasetTimelineState = "working"
@@ -692,6 +693,8 @@ const (
 // Valid indicates whether the value is a known member of the DatasetTimelineState enum.
 func (e DatasetTimelineState) Valid() bool {
 	switch e {
+	case DatasetTimelineStateFailed:
+		return true
 	case DatasetTimelineStateUnderstood:
 		return true
 	case DatasetTimelineStateWaiting:
@@ -1843,6 +1846,7 @@ func (e StepRunsStarts) Valid() bool {
 // Defines values for TimelineStepState.
 const (
 	TimelineStepStateDone       TimelineStepState = "done"
+	TimelineStepStateFailed     TimelineStepState = "failed"
 	TimelineStepStateNotStarted TimelineStepState = "not_started"
 	TimelineStepStateRunning    TimelineStepState = "running"
 	TimelineStepStateWaiting    TimelineStepState = "waiting"
@@ -1852,6 +1856,8 @@ const (
 func (e TimelineStepState) Valid() bool {
 	switch e {
 	case TimelineStepStateDone:
+		return true
+	case TimelineStepStateFailed:
 		return true
 	case TimelineStepStateNotStarted:
 		return true
@@ -3584,12 +3590,14 @@ type DatasetSummary struct {
 
 // DatasetTimeline defines model for DatasetTimeline.
 type DatasetTimeline struct {
-	Id string `json:"id"`
+	// Failure Why the version stopped, when the state is failed
+	Failure *string `json:"failure,omitempty"`
+	Id      string  `json:"id"`
 
 	// Seconds From the upload to the brief, or to now while CEAP still works or waits
 	Seconds int `json:"seconds"`
 
-	// State understood once the brief was written after every other step; waiting while a step needs a person
+	// State understood once the brief was written after every other step; waiting while a step needs a person; failed once a step stopped the version
 	State        DatasetTimelineState `json:"state"`
 	Steps        []TimelineStep       `json:"steps"`
 	UnderstoodAt *time.Time           `json:"understoodAt,omitempty"`
@@ -3603,7 +3611,7 @@ type DatasetTimeline struct {
 	Words string `json:"words"`
 }
 
-// DatasetTimelineState understood once the brief was written after every other step; waiting while a step needs a person
+// DatasetTimelineState understood once the brief was written after every other step; waiting while a step needs a person; failed once a step stopped the version
 type DatasetTimelineState string
 
 // DatasetUpload defines model for DatasetUpload.

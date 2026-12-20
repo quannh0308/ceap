@@ -3703,14 +3703,16 @@ export interface components {
             id: string;
             version: number;
             /**
-             * @description understood once the brief was written after every other step; waiting while a step needs a person
+             * @description understood once the brief was written after every other step; waiting while a step needs a person; failed once a step stopped the version
              * @enum {string}
              */
-            state: "working" | "understood" | "waiting";
+            state: "working" | "understood" | "waiting" | "failed";
             /** @description The plain sentence the Pipeline tab shows, such as "From upload to understood, 42 min" */
             words: string;
             /** @description What a person must do, when the state is waiting */
             waiting?: string;
+            /** @description Why the version stopped, when the state is failed */
+            failure?: string;
             /** Format: date-time */
             uploadedAt?: string;
             /** Format: date-time */
@@ -3723,7 +3725,7 @@ export interface components {
             step: string;
             name: string;
             /** @enum {string} */
-            state: "done" | "running" | "waiting" | "not_started";
+            state: "done" | "running" | "waiting" | "not_started" | "failed";
             /**
              * @description What started the step; ceap is CEAP accepting its own reading
              * @enum {string}

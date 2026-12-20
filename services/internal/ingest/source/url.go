@@ -88,6 +88,7 @@ func NewSafeClient(r Resolver, transport *http.Transport) *http.Client {
 // Remote is what one HEAD says about a URL.
 type Remote struct {
 	URL          string `json:"url"`
+	Asked        string `json:"asked,omitempty"`
 	Length       int64  `json:"length"`
 	Ranges       bool   `json:"ranges"`
 	ETag         string `json:"etag,omitempty"`
@@ -113,7 +114,7 @@ func HeadURL(ctx context.Context, client *http.Client, raw string) (Remote, erro
 		return Remote{}, fmt.Errorf("%w: head %s answered %d", ErrURLStatus, raw, resp.StatusCode)
 	}
 	length, _ := strconv.ParseInt(resp.Header.Get("Content-Length"), 10, 64)
-	return Remote{URL: resp.Request.URL.String(), Length: length, Ranges: resp.Header.Get("Accept-Ranges") == "bytes" && length > 0,
+	return Remote{URL: resp.Request.URL.String(), Asked: raw, Length: length, Ranges: resp.Header.Get("Accept-Ranges") == "bytes" && length > 0,
 		ETag: resp.Header.Get("ETag"), LastModified: resp.Header.Get("Last-Modified")}, nil
 }
 
@@ -126,7 +127,7 @@ func planURLWith(r Remote, dataset string, version int, accepts func(string) boo
 	if r.Length > URLMaxBytes {
 		return Plan{}, fmt.Errorf("%w: %d bytes, the limit is %d", ErrURLTooLarge, r.Length, URLMaxBytes)
 	}
-	name := path.Base(mustPath(r.URL))
+	name := r.FileName()
 	if !accepts(name) {
 		return Plan{}, fmt.Errorf("%w: %s", ErrNoObjects, name)
 	}
@@ -142,6 +143,16 @@ func planURLWith(r Remote, dataset string, version int, accepts func(string) boo
 		p.Items = append(p.Items, Item{Op: "urlpart", Key: r.URL, ETag: r.ETag, Since: r.LastModified, Dest: dest, Size: hi - lo + 1, Part: i, Range: fmt.Sprintf("bytes=%d-%d", lo, hi)})
 	}
 	return p, nil
+}
+
+// FileName is the name the file keeps: the one in the URL the person gave, unless only the URL it redirects to names a
+// known format, as a download link that redirects to a content hash does not.
+func (r Remote) FileName() string {
+	asked := path.Base(mustPath(r.Asked))
+	if r.Asked != "" && DetectFormat(asked) != "" {
+		return asked
+	}
+	return path.Base(mustPath(r.URL))
 }
 
 func mustPath(raw string) string {

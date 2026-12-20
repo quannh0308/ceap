@@ -13,10 +13,10 @@ export interface WebStackProps extends StackProps {
   distDir: string;
 }
 
-export function buildContentSecurityPolicy(region: string): string {
+export function buildContentSecurityPolicy(region: string, landingBucket: string): string {
   return [
     "default-src 'self'",
-    `connect-src 'self' https://*.execute-api.${region}.amazonaws.com https://*.auth.${region}.amazoncognito.com`,
+    `connect-src 'self' https://*.execute-api.${region}.amazonaws.com https://*.auth.${region}.amazoncognito.com https://${landingBucket}.s3.${region}.amazonaws.com`,
     "img-src 'self' data:",
     "style-src 'self' 'unsafe-inline'",
     "frame-ancestors 'none'",
@@ -70,7 +70,7 @@ export class WebStack extends Stack {
     const headers = new cloudfront.ResponseHeadersPolicy(this, 'Headers', {
       responseHeadersPolicyName: `ceap-${config.stage}-web-headers`,
       securityHeadersBehavior: {
-        contentSecurityPolicy: { contentSecurityPolicy: buildContentSecurityPolicy(config.region), override: true },
+        contentSecurityPolicy: { contentSecurityPolicy: buildContentSecurityPolicy(config.region, `ceap-${config.stage}-landing-${config.account}`), override: true },
         strictTransportSecurity: { accessControlMaxAge: Duration.days(365), includeSubdomains: true, override: true },
         contentTypeOptions: { override: true },
         frameOptions: { frameOption: cloudfront.HeadersFrameOption.DENY, override: true },

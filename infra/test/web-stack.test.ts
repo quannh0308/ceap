@@ -35,7 +35,7 @@ test('the headers policy sets CSP, HSTS and nosniff', () => {
   web.hasResourceProperties('AWS::CloudFront::ResponseHeadersPolicy', {
     ResponseHeadersPolicyConfig: Match.objectLike({
       SecurityHeadersConfig: Match.objectLike({
-        ContentSecurityPolicy: { ContentSecurityPolicy: buildContentSecurityPolicy('eu-west-1'), Override: true },
+        ContentSecurityPolicy: { ContentSecurityPolicy: buildContentSecurityPolicy('eu-west-1', 'ceap-test-landing-123456789012'), Override: true },
         StrictTransportSecurity: Match.objectLike({ AccessControlMaxAgeSec: 31536000, Override: true }),
         ContentTypeOptions: { Override: true },
       }),
@@ -78,10 +78,12 @@ test('the control stack writes the GUI config file', () => {
   control.hasResourceProperties('Custom::CDKBucketDeployment', { DestinationBucketName: Match.anyValue(), Prune: false });
 });
 
-test('the content security policy allows only the API and hosted UI', () => {
-  const csp = buildContentSecurityPolicy('us-east-1');
+test('the content security policy allows only the API, the hosted UI and the landing bucket', () => {
+  const csp = buildContentSecurityPolicy('us-east-1', 'ceap-test-landing-123456789012');
   expect(csp).toContain("default-src 'self'");
   expect(csp).toContain('https://*.execute-api.us-east-1.amazonaws.com');
+  expect(csp).toContain('https://ceap-test-landing-123456789012.s3.us-east-1.amazonaws.com');
+  expect(csp).not.toMatch(/https:\/\/\*\.s3/);
   expect(csp).not.toContain('*;');
 });
 

@@ -91,3 +91,28 @@ func TestBuildCountsARerunAsRunning(t *testing.T) {
 		t.Fatalf("cube %+v", r)
 	}
 }
+
+func TestBuildSaysAFailedLoadStopped(t *testing.T) {
+	d := dataset.Dataset{ID: "taxi", Version: 1, Status: dataset.StatusFailed, Reason: "the table exists", CreatedAt: t0, FlowStartedAt: at(1),
+		Costs: []dataset.StepCost{{Step: "ingest", ReservedAt: at(1), StartedAt: at(2), EndedAt: at(5)}}}
+	got := Build(d, nil, at(60))
+	if got.State != Failed || got.Failure != "the table exists" || got.Seconds != 5*60 {
+		t.Fatalf("state %s %q %d", got.State, got.Failure, got.Seconds)
+	}
+	if r := got.Rows[1]; r.Step != StepIngest || r.State != StateFailed || r.Seconds != 180 {
+		t.Fatalf("the load is the step that stopped: %+v", r)
+	}
+	if got.Rows[0].State != StateDone {
+		t.Fatalf("the upload stays done: %+v", got.Rows[0])
+	}
+}
+
+func TestBuildMarksTheRunningStepOfAFailedVersion(t *testing.T) {
+	d := uploaded()
+	d.Status, d.UpdatedAt = dataset.StatusFailed, at(20)
+	got := Build(d, []Mark{mark(StepModels, TriggerEvent, 15, -1)}, at(60))
+	at := slices.IndexFunc(got.Rows, func(r Row) bool { return r.State == StateFailed })
+	if got.State != Failed || at < 0 || got.Rows[at].Step != StepModels || got.Seconds != 20*60 {
+		t.Fatalf("state %s rows %+v seconds %d", got.State, got.Rows, got.Seconds)
+	}
+}

@@ -298,3 +298,17 @@ func TestValidateSourceChecksAURLList(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestPlanURLKeepsTheNameOfALinkThatRedirectsToAHash(t *testing.T) {
+	r := Remote{URL: "https://cdn.example.net/xet/2f8bba66?sig=1", Asked: "https://example.net/data/part-00.parquet", Length: 9}
+	p, err := PlanURL(r, "card", 1)
+	if err != nil || len(p.Items) != 1 || p.Items[0].Key != r.URL || !strings.HasSuffix(p.Items[0].Dest, "/part-00.parquet") {
+		t.Fatalf("plan %+v %v", p, err)
+	}
+	if r.FileName() != "part-00.parquet" || (Remote{URL: "https://x.net/a.csv"}).FileName() != "a.csv" {
+		t.Fatalf("names %s", r.FileName())
+	}
+	if _, err := PlanURL(Remote{URL: "https://cdn.example.net/2f8b", Asked: "https://example.net/download?id=3", Length: 1}, "d", 1); !errors.Is(err, ErrNoObjects) {
+		t.Fatalf("no name %v", err)
+	}
+}

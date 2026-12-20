@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
-	"path"
 	"slices"
 	"strings"
 	"time"
@@ -167,7 +166,7 @@ func (c Copier) planURLs(ctx context.Context, urls []string, dataset string, ver
 		if err != nil {
 			return nil, "", Plan{}, err
 		}
-		f := DetectFormat(path.Base(mustPath(r.URL)))
+		f := DetectFormat(r.FileName())
 		if format != "" && f != format {
 			return nil, "", Plan{}, fmt.Errorf("%w: %s is %s after %s files", ErrMixed, r.URL, f, format)
 		}

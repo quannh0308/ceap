@@ -112,3 +112,25 @@ def test_no_findings_append_nothing(spark: SparkSession) -> None:
     assert before is not None and after is not None
     assert after["n"] == before["n"]
     assert spark.table(table).count() == 1
+
+
+def test_a_fresh_store_creates_the_findings_table_without_touching_a_data_file(
+    spark: SparkSession,
+) -> None:
+    name = "personal_columns_cold"
+    table = f"local.ceap.{name}"
+    assert not spark.catalog.tableExists(table)
+    data = Path(str(spark.conf.get("spark.sql.catalog.local.warehouse"))) / "ceap" / name / "data"
+    data.mkdir(parents=True)
+    data.chmod(0o555)
+    try:
+        df = spark.createDataFrame([("x",)], ["plain"])
+        write_findings(df, [], "ds_cold", 1, table)
+    finally:
+        data.chmod(0o755)
+    assert spark.table(table).count() == 0
+    fields = spark.sql(f"SELECT * FROM {table}.partitions").columns
+    assert "partition" in fields
+    found = [Finding("phone", "phone", "values look like phones", "phone@1")]
+    write_findings(df, found, "ds_cold", 2, table)
+    assert spark.table(table).count() == 1
