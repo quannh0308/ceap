@@ -44,3 +44,16 @@ func TestALogAsksWhereItsRarestLevelGathers(t *testing.T) {
 		t.Fatalf("hour %+v %v", f.a, Grounded(f.a.Text, f.a.Numbers))
 	}
 }
+
+func TestABandTooSmallToShowStillCountsInTheTotal(t *testing.T) {
+	g := grammar{p: Plan{Shape: ShapeTransaction, Amount: "price", Time: "date"}, rows: 112_650}
+	bands := Cells{Rows: []Cell{
+		cellOf([]string{"100.00 to 1000.00"}, map[string]float64{"rows": 39_639, "s_amount": 8_548_617}),
+		cellOf([]string{"10.00 to 100.00"}, map[string]float64{"rows": 70_977, "s_amount": 3_683_996}),
+		cellOf([]string{"1000.00 to 10000.00"}, map[string]float64{"rows": 846, "s_amount": 1_343_114}),
+	}}
+	band, ok := g.moneyByBand(bands)
+	if !ok || band.a.Where != "price band 100 to 1,000, 63.0% of price" {
+		t.Fatalf("band %+v", band.a)
+	}
+}

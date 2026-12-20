@@ -11,7 +11,7 @@ import (
 func analysedFact(in *Inputs, main Table, listed int, withFrom bool) Fact {
 	slots := []Slot{{Name: "a1.name", Phrase: in.Name}, {Name: "a1.main", Phrase: count(main.Rows) + " " + plural(main.Noun, main.Rows)}}
 	tmpl := "CEAP analysed {a1.name}: {a1.main}"
-	if r := familyRange(in.Tables); r != "" {
+	if r := mainRange(main, in.Tables); r != "" {
 		slots = append(slots, Slot{Name: "a1.range", Phrase: r})
 		tmpl += ", {a1.range}"
 	}
@@ -35,6 +35,15 @@ func fillCode(tmpl string, slots []Slot) string {
 		}
 		return m
 	})
+}
+
+// mainRange is the span of the main table's own dates, which the sentence names beside its rows; a main table with no
+// dates reads the span of the family.
+func mainRange(main Table, tables []Table) string {
+	if main.From != "" && main.To != "" {
+		return monthRange(main.From, main.To)
+	}
+	return familyRange(tables)
 }
 
 func familyRange(tables []Table) string {

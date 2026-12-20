@@ -37,9 +37,11 @@ func (g grammar) moneyByBand(bands Cells) (found, bool) {
 	var all float64
 	var kept []Cell
 	for _, c := range bands.Rows {
+		if c.Key[0] != "" && c.N["s_amount"] > 0 {
+			all += c.N["s_amount"]
+		}
 		if c.N["rows"] >= MinQuestionRows && c.Key[0] != "" && c.N["s_amount"] > 0 {
 			kept = append(kept, c)
-			all += c.N["s_amount"]
 		}
 	}
 	if p.Amount == "" || len(kept) < 2 || all == 0 {
