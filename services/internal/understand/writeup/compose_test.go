@@ -62,7 +62,7 @@ func composeRead(t testing.TB, w *Writer, family string) Brief {
 
 func TestRawBankCodesReadInWordsOnce(t *testing.T) {
 	got := plainTerms("Type VYDAJ is 60.1%; VYBER KARTOU and SANKC. UROK are rare, UROK is not.", withSourceCodes(nil))
-	if want := "Type expense (VYDAJ) is 60.1%; card withdrawal (VYBER KARTOU) and penalty interest (SANKC. UROK) are rare, interest (UROK) is not."; got != want {
+	if want := "Type money out (VYDAJ) is 60.1%; card withdrawal (VYBER KARTOU) and penalty interest (SANKC. UROK) are rare, interest (UROK) is not."; got != want {
 		t.Fatalf("got %q", got)
 	}
 }
