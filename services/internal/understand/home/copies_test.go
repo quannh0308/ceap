@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"regexp"
+	"strings"
 	"testing"
 	"time"
 
@@ -129,7 +130,8 @@ func checkDenominators(t *testing.T, n Numbers, x Facts) {
 	t.Helper()
 	for i := range x.Issues {
 		is := &x.Issues[i]
-		if of := n.Table(is.Dataset).Rows; is.Count > of || is.Of != of {
+		sample := strings.HasSuffix(is.Label, ", in a sample") && is.Of < n.Table(is.Dataset).Rows
+		if of := n.Table(is.Dataset).Rows; is.Count > is.Of || is.Of != of && !sample {
 			t.Errorf("issue %s: %d of %d, table %s has %d rows", is.ID, is.Count, is.Of, is.Dataset, of)
 		}
 	}
