@@ -27,7 +27,7 @@ func (b *countingBook) ReadCost(context.Context, string, time.Time) (writeup.Cos
 	return writeup.Cost{Avg14USD: float64(b.calls)}, nil
 }
 
-func TestTheCostCacheReadsTheBookOnceInTwoHours(t *testing.T) {
+func TestTheCostCacheReadsTheBookOnceInThreeHours(t *testing.T) {
 	book, blobs := &countingBook{}, memBlobs{}
 	c := costCache{Book: book, Blobs: blobs}
 	now := time.Date(2026, 12, 20, 3, 0, 0, 0, time.UTC)
@@ -36,7 +36,7 @@ func TestTheCostCacheReadsTheBookOnceInTwoHours(t *testing.T) {
 	if book.calls != 1 || first.Avg14USD != 1 || again.Avg14USD != 1 {
 		t.Fatalf("calls %d, first %v, again %v", book.calls, first.Avg14USD, again.Avg14USD)
 	}
-	late, _ := c.ReadCost(context.Background(), "nyc", now.Add(3*time.Hour))
+	late, _ := c.ReadCost(context.Background(), "nyc", now.Add(4*time.Hour))
 	if book.calls != 2 || late.Avg14USD != 2 {
 		t.Fatalf("calls %d, late %v", book.calls, late.Avg14USD)
 	}

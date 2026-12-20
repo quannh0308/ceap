@@ -87,6 +87,11 @@ func (s *Server) refreshWritten(ctx context.Context, f home.Family) {
 	if err := s.composeBrief(ctx, f.ID); err != nil {
 		slog.WarnContext(ctx, "writing CEAP's brief failed", "dataset", f.ID, "error", err)
 	}
+	if b := s.deps.Writeup.Briefs; b != nil {
+		if _, _, err := b.ReadWrittenBrief(ctx, f.ID); err != nil {
+			slog.WarnContext(ctx, "reading CEAP's brief ahead of its readers failed", "dataset", f.ID, "error", err)
+		}
+	}
 }
 
 // composeBrief writes the brief of a family after a refreshHome, only when the switch is on.

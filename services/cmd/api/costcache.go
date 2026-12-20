@@ -12,7 +12,7 @@ import (
 const (
 	costCachePrefix = "costcache#"
 	costCacheSK     = "latest"
-	costCacheTTL    = 2 * time.Hour
+	costCacheTTL    = 3 * time.Hour
 )
 
 // costBlobs is the part of the blob store the cost cache uses.
@@ -26,8 +26,8 @@ type cachedCost struct {
 	Cost writeup.Cost `json:"cost"`
 }
 
-// costCache keeps a family's cost for two hours, because the cost book lists Glue job runs and takes seconds on a
-// busy family; the hourly sweep's brief rebuild reads it and so keeps it fresh. A cache that cannot be read or
+// costCache keeps a family's cost for three hours, because the cost book lists Glue job runs and takes seconds on a
+// busy family; the hourly sweep reads the brief after its rebuild and so keeps it fresh. A cache that cannot be read or
 // written falls back to the book.
 type costCache struct {
 	Book  writeup.CostReader
