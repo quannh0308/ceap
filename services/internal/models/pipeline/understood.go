@@ -356,7 +356,7 @@ func proposeLane(u *Understanding) DiagramLane {
 	}
 	switch {
 	case t.Started() > 0:
-		c.Title = Fit(fmt.Sprintf("%d started, %d wait for a person", t.Started(), t.Person), MaxTitle)
+		c.Title = Fit(t.Counts(), MaxTitle)
 	case t.Person == 1:
 		c.Title = "1 action waits for a person"
 	case t.Person > 1:

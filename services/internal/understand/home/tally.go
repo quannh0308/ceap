@@ -70,6 +70,15 @@ func (t Tally) Text() string {
 	if t.Total() == 0 {
 		return "No action yet."
 	}
+	text := CountOf(int64(t.Total()), "action") + ": " + t.Counts() + "."
+	if t.Example > 0 && t.Stopped != "" {
+		text += " " + t.Stopped
+	}
+	return text
+}
+
+// Counts says each state with its count, such as "1 accepted, 4 wait for a person".
+func (t Tally) Counts() string {
 	var parts []string
 	add := func(n int, one, many string) {
 		if n > 0 {
@@ -85,12 +94,7 @@ func (t Tally) Text() string {
 		parts[len(parts)-1] += " (" + t.BlockedWhy + ")"
 	}
 	add(t.Person, "waits for a person", "wait for a person")
-	text := CountOf(int64(t.Total()), "action") + ": " + strings.Join(parts, ", ")
-	text += "."
-	if t.Example > 0 && t.Stopped != "" {
-		text += " " + t.Stopped
-	}
-	return text
+	return strings.Join(parts, ", ")
 }
 
 func pickWord(n int, one, many string) string {

@@ -69,28 +69,22 @@ func expectedCandidates(t business.Table, done map[string]bool) (empties, driver
 
 // expectedSQL counts rows and blanks of each empty column per value of each driver column, in one scan.
 func expectedSQL(t business.Table, empties, drivers []string) string {
-	sel := make([]string, 0, len(drivers)+len(empties)+2)
+	inner := make([]string, 0, len(drivers)+len(empties))
+	keys := make([]string, 0, len(drivers))
+	sets := make([]string, 0, len(drivers))
 	for i, d := range drivers {
-		sel = append(sel, fmt.Sprintf("CAST(%q AS varchar) AS d%d", d, i))
+		inner = append(inner, fmt.Sprintf("CAST(%q AS varchar) AS d%d", d, i))
+		keys = append(keys, fmt.Sprintf("d%d", i))
+		sets = append(sets, fmt.Sprintf("(d%d)", i))
 	}
-	sel = append(sel, "count(*)")
-	for _, e := range empties {
-		sel = append(sel, fmt.Sprintf("count_if(%q IS NULL)", e))
+	outer := append(slices.Clone(keys), "count(*)")
+	for i, e := range empties {
+		inner = append(inner, fmt.Sprintf("%q IS NULL AS e%d", e, i))
+		outer = append(outer, fmt.Sprintf("count_if(e%d)", i))
 	}
-	keys := make([]string, len(drivers))
-	for i := range drivers {
-		keys[i] = fmt.Sprintf("CAST(%q AS varchar)", drivers[i])
-	}
-	return fmt.Sprintf("SELECT %s, grouping(%s) FROM %q WHERE _dataset_version = %d GROUP BY GROUPING SETS (%s)",
-		strings.Join(sel, ", "), strings.Join(keys, ", "), "ds_"+t.Dataset, t.Version, strings.Join(groupKeys(drivers), ", "))
-}
-
-func groupKeys(drivers []string) []string {
-	out := make([]string, len(drivers))
-	for i, d := range drivers {
-		out[i] = fmt.Sprintf("(CAST(%q AS varchar))", d)
-	}
-	return out
+	outer = append(outer, "grouping("+strings.Join(keys, ", ")+")")
+	return fmt.Sprintf("SELECT %s FROM (SELECT %s FROM %q WHERE _dataset_version = %d) GROUP BY GROUPING SETS (%s)",
+		strings.Join(outer, ", "), strings.Join(inner, ", "), "ds_"+t.Dataset, t.Version, strings.Join(sets, ", "))
 }
 
 type valueCount struct {
