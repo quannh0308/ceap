@@ -119,7 +119,7 @@ func TestAnAtMostCheckAndABaselineOnlyForecastSayWhatTheyMean(t *testing.T) {
 
 func TestAShareChangeReadsAsAPercentAndNamesItsWindow(t *testing.T) {
 	rows := []readout.Row{{"change", "outcome_share", "month", "2020-01-01", "0.0043", "0.0020", "", "", "", "2013-02-01", ""}}
-	p := BuildPage(Changes, passedRun(Changes), rows, nil, "fraud")
+	p := BuildPage(Changes, passedRun(Changes), rows, nil, "is_fraud")
 	if len(p.Found) != 1 || p.Found[0] != "The share of fraud rows fell 53.5% from Jan 2020: on average 0.43% before it, since Feb 2013, and 0.20% after it, until the end of the data." {
 		t.Fatalf("found %q", p.Found)
 	}

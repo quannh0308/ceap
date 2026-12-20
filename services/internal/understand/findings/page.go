@@ -308,7 +308,7 @@ func changeSentence(measure, grain, label string, at, since, until time.Time, be
 	name, value := sentence(measureWord(measure)), func(v float64) string { return round(v) + " a day" }
 	switch {
 	case strings.HasSuffix(measure, "share"):
-		name, value = "The share of "+cmp.Or(label, "outcome")+" rows", func(v float64) string { return strconv.FormatFloat(100*v, 'f', 2, 64) + "%" }
+		name, value = "The share of "+cmp.Or(LabelWord(label), "outcome")+" rows", func(v float64) string { return strconv.FormatFloat(100*v, 'f', 2, 64) + "%" }
 	case strings.HasPrefix(measure, "average"):
 		value = func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
 	}
