@@ -21,3 +21,12 @@ func TestStoredRolesOfACodeAndACountAreRevised(t *testing.T) {
 		t.Fatalf("roles = %+v", got)
 	}
 }
+
+func TestAStoredLabelGetsTheBalanceAfterTheTransferAsLeakage(t *testing.T) {
+	g := Group{Tables: []Table{{Dataset: "paysim", Columns: []dataset.ColumnProfile{{Name: "is_fraud"}, {Name: "amount"}, {Name: "newbalance_orig"}}}}}
+	stored := []Label{{Dataset: "paysim", Column: "is_fraud"}}
+	got := RefreshLeakage(g, stored)
+	if len(got[0].Leakage) != 1 || got[0].Leakage[0].Column != "newbalance_orig" || len(stored[0].Leakage) != 0 {
+		t.Fatalf("labels = %+v, stored = %+v", got, stored)
+	}
+}

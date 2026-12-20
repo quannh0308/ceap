@@ -156,6 +156,27 @@ func exactLabelRole(active []packs.Pack, plainName string) bool {
 	return false
 }
 
+// RefreshLeakage adds to stored labels the columns the current rules find recorded after the event, so a label mined
+// before a rule changed learns without them.
+func RefreshLeakage(g Group, labels []Label) []Label {
+	out := slices.Clone(labels)
+	for i := range out {
+		l := &out[i]
+		t := g.Table(l.Dataset)
+		l.Leakage = slices.Clone(l.Leakage)
+		for j := range t.Columns {
+			c := &t.Columns[j]
+			known := slices.ContainsFunc(l.Leakage, func(k Leak) bool { return k.Dataset == t.Dataset && k.Column == c.Name })
+			if !known && c.Name != l.Column && c.Name != l.Rule && afterEvent.MatchString(c.Name) {
+				l.Leakage = append(l.Leakage, Leak{Dataset: t.Dataset, Column: c.Name, Reason: afterEventReason})
+			}
+		}
+	}
+	return out
+}
+
+const afterEventReason = "recorded after the event, so it gives the label away"
+
 // afterEvent names a column recorded after the event a label is about, such as the balance after a transfer.
 var afterEvent = regexp.MustCompile(`(?i)^(new|post|after|closing)_?bal|bal(ance)?_?(after|new|post)$|^error_?bal`)
 
@@ -170,7 +191,7 @@ func findLeakage(g Group, t Table, l Label) []Leak {
 		case isCopy(t, c, l):
 			out = append(out, Leak{Dataset: t.Dataset, Column: c.Name, Reason: "a copy of " + l.Column})
 		case afterEvent.MatchString(c.Name):
-			out = append(out, Leak{Dataset: t.Dataset, Column: c.Name, Reason: "recorded after the event, so it gives the label away"})
+			out = append(out, Leak{Dataset: t.Dataset, Column: c.Name, Reason: afterEventReason})
 		}
 	}
 	for _, other := range g.Tables {

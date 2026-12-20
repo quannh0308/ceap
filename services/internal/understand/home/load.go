@@ -63,7 +63,7 @@ func buildLoaded(g business.Group, mined business.Result) Family {
 		}
 	}
 	f := BuildFamily(g, tags)
-	f.Collected, f.Labels = mined.Collected, mined.Labels
+	f.Collected, f.Labels = mined.Collected, business.RefreshLeakage(g, mined.Labels)
 	if f.Labels == nil {
 		f.Labels = business.FindLabels(g)
 	}
