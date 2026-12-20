@@ -114,16 +114,15 @@ func (p *Picker) PickDomain(ctx context.Context, in *Input) (Pick, error) {
 // onlySignalMatch is the one playbook domain whose signals the main table's plan holds, such as subscribers with a
 // churn outcome, when no column has a meaning for the model to read; two or more domains that match, as transactions
 // do, or simulated data, give none.
-func onlySignalMatch(in *Input) (string, []string, bool) {
+func onlySignalMatch(in *Input) (domain string, cols []string, ok bool) {
 	ds, err := playbook.Domains()
 	if err != nil || len(in.Plans) == 0 || isSimulated(in) {
 		return "", nil, false
 	}
 	var found []string
-	var cols []string
-	for _, d := range ds {
-		if p, ok := matchingPlan(in.Plans[:1], d.Signals); ok {
-			found, cols = append(found, d.ID), FieldColumns(p, d.Signals.Fields)
+	for i := range ds {
+		if p, matched := matchingPlan(in.Plans[:1], ds[i].Signals); matched {
+			found, cols = append(found, ds[i].ID), FieldColumns(p, ds[i].Signals.Fields)
 		}
 	}
 	if len(found) != 1 {

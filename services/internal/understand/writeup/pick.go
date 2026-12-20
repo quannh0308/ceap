@@ -13,8 +13,6 @@ const (
 	sameShared    = 3
 )
 
-var strengthOrder = map[string]int{StrengthProven: 0, StrengthModel: 1, StrengthObserved: 2, StrengthChange: 3, StrengthIndustry: 4}
-
 // pickLearnt adds to picked the best facts by score that still fit, at most one per metric and one per source record.
 func pickLearnt(picked, facts []Fact, fits func([]Fact) bool) []Fact {
 	sorted := slices.Clone(facts)

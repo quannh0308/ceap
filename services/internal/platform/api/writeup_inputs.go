@@ -94,15 +94,8 @@ func (r writeupInputs) ReadInputs(ctx context.Context, family string) (writeup.I
 	if err != nil {
 		return in, fmt.Errorf("the business actions of %s: %w", f.ID, err)
 	}
-	if err := roundTrip(props.Business, &in.Actions); err != nil {
+	if err := addActions(&in, props, homeActions); err != nil {
 		return in, err
-	}
-	for i := range in.Actions {
-		in.Actions[i].Rank = i + 1
-	}
-	in.Actions = append(in.Actions, goalActions(homeActions, in.Role, len(in.Actions))...)
-	if props.BusinessReason != nil && *props.BusinessReason != "" {
-		in.Waiting = *props.BusinessReason
 	}
 	fee, err := r.s.peakFee(ctx, f.ID)
 	if err != nil {
@@ -130,6 +123,22 @@ func (r writeupInputs) addPack(ctx context.Context, family string, in *writeup.I
 	}
 	_, in.PackConfirmed, err = r.s.readPackChoice(ctx, family)
 	return err
+}
+
+// addActions puts the business actions in the Actions page's order, then its goal actions, and notes why the
+// business actions are not ready yet.
+func addActions(in *writeup.Inputs, props gen.DataProposals, all []home.Action) error {
+	if err := roundTrip(props.Business, &in.Actions); err != nil {
+		return err
+	}
+	for i := range in.Actions {
+		in.Actions[i].Rank = i + 1
+	}
+	in.Actions = append(in.Actions, goalActions(all, in.Role, len(in.Actions))...)
+	if props.BusinessReason != nil && *props.BusinessReason != "" {
+		in.Waiting = *props.BusinessReason
+	}
+	return nil
 }
 
 // goalActions are the Actions page's goal actions after its business actions, in its order: the checks, campaigns and

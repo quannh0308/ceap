@@ -266,10 +266,7 @@ func (s *Server) searchFamilies(ctx context.Context, reach access.Reach, dataset
 	wg.Wait()
 	for i := range families {
 		f := &families[i]
-		outcomes := ""
-		for _, l := range f.Labels {
-			outcomes += " " + strings.ReplaceAll(l.Column, "_", " ")
-		}
+		outcomes := labelWords(f)
 		for _, m := range f.Members {
 			words[m.Dataset] = strings.ToLower(f.Name + " " + f.Noun(m.Dataset) + outcomes)
 		}
@@ -281,6 +278,15 @@ func (s *Server) searchFamilies(ctx context.Context, reach access.Reach, dataset
 		}
 	}
 	return words, nil
+}
+
+// labelWords are the family's outcome columns in words, such as churned, which search finds the family by.
+func labelWords(f *home.Family) string {
+	out := ""
+	for i := range f.Labels {
+		out += " " + strings.ReplaceAll(f.Labels[i].Column, "_", " ")
+	}
+	return out
 }
 
 func (s *Server) listBrainModels(ctx context.Context, reach access.Reach) ([]gen.SearchHit, error) {
