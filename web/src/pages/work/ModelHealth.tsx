@@ -81,11 +81,13 @@ function DriftPanel({ h }: { h: ModelHealth }) {
     <Card title="Data drift per feature">
       <p className="muted">PSI of each feature on today&apos;s scoring records against the reference scoring records of the training data. The thin line is 0.1 (watch), the thick line 0.2 (drifted); these are a common rule of thumb, not values CEAP measured. The tick is what noise alone gives for {h.records ? count(h.records.value) : 'this many'} records. A feature is flagged only above both.{h.weightsVersion ? ` Each weight in the model is that of version ${h.weightsVersion}.` : ''}</p>
       <ol className="drift-list" aria-label="Features, most drifted first">{h.features.map((f) => <DriftRow key={f.feature} f={f} scale={scale} />)}</ol>
-      <table className="visually-hidden">
-        <caption>PSI per feature</caption>
-        <thead><tr><th scope="col">Feature</th><th scope="col">PSI</th><th scope="col">Noise limit</th><th scope="col">State</th></tr></thead>
-        <tbody>{h.features.map((f) => <tr key={f.feature}><th scope="row">{f.label}</th><td>{f.psi}</td><td>{f.nullPsi}</td><td>{f.state}</td></tr>)}</tbody>
-      </table>
+      <div className="visually-hidden">
+        <table>
+          <caption>PSI per feature</caption>
+          <thead><tr><th scope="col">Feature</th><th scope="col">PSI</th><th scope="col">Noise limit</th><th scope="col">State</th></tr></thead>
+          <tbody>{h.features.map((f) => <tr key={f.feature}><th scope="row">{f.label}</th><td>{f.psi}</td><td>{f.nullPsi}</td><td>{f.state}</td></tr>)}</tbody>
+        </table>
+      </div>
     </Card>
   );
 }
@@ -242,7 +244,7 @@ function Notes({ h }: { h: ModelHealth }) {
   return (
     <>
       {h.replay && <Banner tone="info" icon="info">Data version {h.dataVersion}: {replayWords(h.replay)}. The labels are real; only the arrival of versions is replayed{h.replay.startsWith('planted') ? ', and the shift is planted' : ''}.</Banner>}
-      {h.skipped && <Banner tone="info" icon="info">{h.skipped} This is a cost cap: the monitor runs at most 2 times a day per dataset and up to USD 5.00 a month. The next data version starts the next run.</Banner>}
+      {h.skipped && <Banner tone="info" icon="info">{plainHealth(h.skipped)} This is a cost cap: the monitor runs at most 2 times a day per dataset and up to USD 5.00 a month. The next data version starts the next run.</Banner>}
       {h.attention && h.dataVersion && <Banner tone="warning" icon="info">{plainHealth(h.attention)}</Banner>}
       {h.next && !h.attention && <p className="next-step"><strong>Next:</strong> {plainHealth(h.next)} <Link to={`/models/${h.ref}/remedy`} className="text-link">Remedies</Link></p>}
     </>
