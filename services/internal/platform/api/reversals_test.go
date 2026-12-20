@@ -37,7 +37,7 @@ func TestAWeakSpecChampionNothingReadsIsNotUsed(t *testing.T) {
 		t.Fatalf("use %+v", lm.Use)
 	}
 	verdict, decider, _ := describeDatasetModel(&lm, "passed")
-	if decider != "none" || verdict != "Not used: it passed its checks, and no action reads its scores yet." {
+	if decider != "none" || verdict != "Not used: no action reads its scores yet, and it is weak (AUC 0.58), so it is for ranking only." {
 		t.Fatalf("%s %s", verdict, decider)
 	}
 }
