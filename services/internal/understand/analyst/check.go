@@ -100,8 +100,12 @@ type Checker struct {
 func (k *Checker) CheckIdea(ctx context.Context, id, modelID string, idea Idea) (Result, error) {
 	r := Result{ID: id, Claim: idea.Claim, Kind: idea.Kind, Checks: idea.Checks, ModelID: modelID, MinEffect: DefaultMinEffect}
 	outs := make([]Outcome, 0, len(idea.Checks))
+	fromCut := k.Cut != "" && cutWords.MatchString(idea.Claim)
+	if fromCut {
+		r.Claim = cutWords.ReplaceAllString(idea.Claim, "${1} "+k.Cut[:min(7, len(k.Cut))])
+	}
 	for i := range idea.Checks {
-		o, err := k.run(ctx, &idea.Checks[i])
+		o, err := k.run(ctx, &idea.Checks[i], fromCut)
 		var c *cannot
 		if errors.As(err, &c) {
 			r.Verdict, r.Reason = VerdictCannotCheck, c.reason
@@ -134,10 +138,10 @@ func versus(checks []Check, outs []Outcome) ([]Check, []Outcome) {
 	return checks[:1], []Outcome{o}
 }
 
-func (k *Checker) run(ctx context.Context, c *Check) (Outcome, error) {
+func (k *Checker) run(ctx context.Context, c *Check, fromCut bool) (Outcome, error) {
 	switch {
 	case c.Plan != nil:
-		return k.runPlan(ctx, c)
+		return k.runPlan(ctx, c, fromCut)
 	case c.Finder != nil:
 		return k.runFinder(ctx, c.Finder)
 	case k.Curated == nil:

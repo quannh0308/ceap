@@ -15,9 +15,10 @@ import (
 var timeKeys = []string{askceap.GroupYear, "month", "day"}
 
 // runPlan checks a spec 47 plan as built, refuses one that reads only what the brief held, runs it and reads the
-// first and the last value of its first measure over its one time group.
-func (k *Checker) runPlan(ctx context.Context, c *Check) (Outcome, error) {
-	checked, err := k.checkUnseen(k.timeSeries(*c.Plan))
+// first and the last value of its first measure over its one time group. A claim about the rows after the cut reads
+// them from the cut on when its plan names no time.
+func (k *Checker) runPlan(ctx context.Context, c *Check, fromCut bool) (Outcome, error) {
+	checked, err := k.checkUnseen(k.timeSeries(*c.Plan), fromCut && !hasTime(c.Plan.Filters))
 	var refusal *askceap.Refusal
 	var clarify *askceap.Clarify
 	if errors.As(err, &refusal) || errors.As(err, &clarify) {
@@ -53,8 +54,8 @@ func (k *Checker) runPlan(ctx context.Context, c *Check) (Outcome, error) {
 // checkUnseen checks the plan; a plan that reads only what the brief held is read from the cut on instead, without
 // its own time filters, on the month key when its grain has one, else on the day key; the cut is the first day of a
 // month.
-func (k *Checker) checkUnseen(plan askceap.Plan) (askceap.Checked, error) {
-	if k.Cut == "" || k.novelScope(&plan) {
+func (k *Checker) checkUnseen(plan askceap.Plan, fromCut bool) (askceap.Checked, error) {
+	if k.Cut == "" || k.novelScope(&plan) && !fromCut {
 		return askceap.Check(k.Scope, plan)
 	}
 	var err error
@@ -139,6 +140,10 @@ func keepsAll(g askceap.Grain, filters []askceap.Filter) bool {
 	return true
 }
 
+func hasTime(filters []askceap.Filter) bool {
+	return slices.ContainsFunc(filters, func(f askceap.Filter) bool { return isTime(f.Column) })
+}
+
 func isTime(group string) bool {
 	if slices.Contains(timeKeys, group) {
 		return true
@@ -210,10 +215,13 @@ func (k *Checker) readSeries(ctx context.Context, c *askceap.Checked) (Outcome, 
 	if len(rows) < 2 {
 		return Outcome{}, cannotf("the plan found fewer than 2 time groups of %d rows or more", cube.MinCellRows)
 	}
+	share := c.Table.Cube && strings.HasPrefix(c.Plan.Measures[0].Measure, "share:")
 	first, last := rows[0], rows[len(rows)-1]
+	if f, l, ok := fullYears(rows, share, strings.HasPrefix(c.Plan.Measures[0].Measure, "mean:")); ok {
+		first, last = f, l
+	}
 	o := Outcome{Measure: c.Plan.Measures[0].Measure, Grain: c.Grain.Name, Filter: filterKey(c.Plan.Filters), Words: c.Plan.Measures[0].Name,
 		FirstAt: first[0], LastAt: last[0]}
-	share := c.Table.Cube && strings.HasPrefix(o.Measure, "share:")
 	var errs [4]error
 	o.First, o.FirstRows, errs[0], errs[1] = readRow(first, share)
 	o.Last, o.LastRows, errs[2], errs[3] = readRow(last, share)
@@ -221,6 +229,60 @@ func (k *Checker) readSeries(ctx context.Context, c *askceap.Checked) (Outcome, 
 		return Outcome{}, cannotf("the plan's result is not a number: %s", err)
 	}
 	return o, nil
+}
+
+// fullYears is the first and the last whole calendar year of a month series, each as one month on average, when the
+// series holds two whole years: a first month that holds a part of the activity, such as a bank's first month, then
+// moves no growth claim. ok is false for a series of days or of fewer whole years.
+func fullYears(rows [][]string, share, mean bool) (first, last []string, ok bool) {
+	months := map[string][][]string{}
+	var years []string
+	for _, r := range rows {
+		if len(r[0]) != len("2006-01") || r[0][4] != '-' || len(r) < 3 {
+			return nil, nil, false
+		}
+		y := r[0][:4]
+		if len(months[y]) == 0 {
+			years = append(years, y)
+		}
+		months[y] = append(months[y], r)
+	}
+	years = slices.DeleteFunc(years, func(y string) bool { return len(months[y]) != 12 })
+	if len(years) < 2 {
+		return nil, nil, false
+	}
+	return yearRow(years[0], months[years[0]], share, mean), yearRow(years[len(years)-1], months[years[len(years)-1]], share, mean), true
+}
+
+// yearRow folds twelve month rows into one row of the same shape: a share sums its parts, a mean weighs each month by
+// its rows, and a count or sum is the monthly average.
+func yearRow(year string, rows [][]string, share, mean bool) []string {
+	width := len(rows[0])
+	sums := make([]float64, width)
+	var weighted float64
+	for _, r := range rows {
+		n, _ := strconv.ParseFloat(r[width-1], 64)
+		for i := 1; i < width; i++ {
+			v, _ := strconv.ParseFloat(r[i], 64)
+			sums[i] += v
+		}
+		v, _ := strconv.ParseFloat(r[1], 64)
+		weighted += v * n
+	}
+	out := []string{"the " + year + " monthly average"}
+	for i := 1; i < width; i++ {
+		v := sums[i] / float64(len(rows))
+		switch {
+		case i == width-1:
+			v = sums[i]
+		case mean && i == 1 && sums[width-1] > 0:
+			v = weighted / sums[width-1]
+		case share:
+			v = sums[i]
+		}
+		out = append(out, strconv.FormatFloat(v, 'f', -1, 64))
+	}
+	return out
 }
 
 // readRow reads one result row: the time key, the first measure (two columns for a cube share) and the row count.
