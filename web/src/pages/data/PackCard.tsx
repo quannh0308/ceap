@@ -39,10 +39,10 @@ function OfferCard({ offers, run, pending }: { offers: { pack: string; reason: s
   );
 }
 
-function GeneralCard({ closest }: { closest: { pack: string; reason: string } }) {
+function GeneralCard() {
   return (
     <Card title="How CEAP reads this data" label="Role pack">
-      <p>CEAP reads this data with the general pack. No pack matches enough of its columns to offer: the closest is {describePack(closest.pack)}, where {closest.reason}.</p>
+      <p>CEAP reads this data with the general pack: no pack matches enough of its columns to offer one.</p>
     </Card>
   );
 }
@@ -83,5 +83,5 @@ function NoSuggestion({ packs, run, pending }: { packs: FamilyPacks; run: (pack:
   if (packs.confirmed) return null;
   const offers = packs.offers ?? [];
   if (offers.length > 0) return <OfferCard offers={offers} run={run} pending={pending} />;
-  return packs.closest ? <GeneralCard closest={packs.closest} /> : null;
+  return packs.closest ? <GeneralCard /> : null;
 }

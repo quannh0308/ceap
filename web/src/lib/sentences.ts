@@ -32,6 +32,7 @@ export function subjectNoun(subject?: string): string {
 }
 
 export function goalTitle(spec: GoalSpec): string {
+  if (spec.title) return plainWords(spec.title);
   const goal = GOALS[spec.success ?? ''] ?? 'should meet its goal';
   return `Every ${subjectNoun(spec.subject)} ${goal}`;
 }

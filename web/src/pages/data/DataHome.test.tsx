@@ -37,18 +37,17 @@ test('the summary answers what the data holds, how good it is and what to do', a
   expect(quality).toHaveTextContent('4 issues');
   expect(quality).toHaveTextContent('The 2 largest of 4 issues:');
   expect(within(quality).getByText('No delivery date').closest('li')).toHaveTextContent('No delivery dateFix: Data owner2,965 orders');
-  expect(quality).toHaveTextContent('Ask customers: Review campaign for products with none');
+  expect(quality).toHaveTextContent('Ask the data owner: Send missing delivery dates');
   expect(screen.queryByRole('region', { name: 'Suggested actions' })).toBeNull();
   await expectNoSeriousIssues(container);
 });
 
-test('starting an action from the summary shows it running and counts it in the menu', async () => {
-  renderApp('/data/olist_orders');
-  const quality = await screen.findByRole('region', { name: 'Data quality' });
+test('starting an action shows it running and counts it in the menu', async () => {
+  renderApp('/data/olist_orders/actions');
+  const actions = await screen.findByRole('group', { name: 'Suggested actions' });
   expect(await within(menu()).findByRole('link', { name: 'Actions 7' })).toBeInTheDocument();
-  await userEvent.click(within(quality).getByRole('button', { name: 'Start daily campaign' }));
+  await userEvent.click(within(actions).getAllByRole('button', { name: 'Start daily campaign' })[0]);
   expect(await screen.findByText('Review campaign for products with none: running')).toBeInTheDocument();
-  expect(await within(quality).findByText('Running')).toBeInTheDocument();
   expect(await within(menu()).findByRole('link', { name: 'Actions 1 running' })).toBeInTheDocument();
 });
 

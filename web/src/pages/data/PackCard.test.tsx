@@ -36,6 +36,6 @@ test('with no pack over the match bar the card says the general pack is used and
   })));
   renderApp('/data/paysim');
   const pack = await screen.findByRole('region', { name: 'Role pack' });
-  expect(pack).toHaveTextContent('CEAP reads this data with the general pack. No pack matches enough of its columns to offer: the closest is Bank, where 4 of 19 columns match the bank pack.');
+  expect(pack).toHaveTextContent('CEAP reads this data with the general pack: no pack matches enough of its columns to offer one.');
   expect(within(pack).queryByRole('button')).toBeNull();
 });

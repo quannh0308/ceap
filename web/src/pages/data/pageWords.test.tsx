@@ -12,6 +12,9 @@ import { countTally, TestCopyNote } from './DataHomeLayout';
 import { PeakDetail } from './ModelPlans';
 import { BusinessPointer, TallyLine } from './Proposals';
 import { describeRun } from './Understood';
+import { IssueFix, pickChore } from './Summary';
+import { StateChip } from './ActionStart';
+import { goalTitle } from '../../lib/sentences';
 import { describeVersion, dropControls } from './writtenBriefWords';
 
 vi.mock('../../api/context', () => ({ useApi: () => ({}) }));
@@ -107,4 +110,21 @@ test('a test copy says so on its pages', () => {
 test('the brief text reads in words: family names spelled right and bank codes translated', () => {
   expect(dropControls('CEAP analysed Ibm Telco Churn: type VYDAJ is 60.1% of rows. More')).toBe('CEAP analysed IBM Telco Churn: type money out is 60.1% of rows.');
   expect(describeVersion({ version: 'Written for Tlc Slice version 2.' } as never, '')).toBe('Written for TLC Slice version 2.');
+});
+
+test('the Summary chore is the one that fixes the top issue, and blanks by design ask for no fix', () => {
+  const home = { actions: [{ id: 'status-columns' }, { id: 'request-k_symbol' }] } as never;
+  expect(pickChore(home, { actionId: 'request-k_symbol' } as never)).toEqual({ id: 'request-k_symbol' });
+  expect(pickChore(home, undefined)).toEqual({ id: 'status-columns' });
+  render(<IssueFix issue={{ expected: 'Empty when operation is VKLAD, as expected.', fixBy: 'source' } as never} noContact={false} />);
+  expect(screen.getByText('No fix needed')).toBeInTheDocument();
+});
+
+test('a learn action stopped by a failed model reads as Stopped', () => {
+  render(<StateChip action={{ state: 'blocked', blocked: 'Stopped: the model failed its checks.' } as never} />);
+  expect(screen.getByText('Stopped')).toBeInTheDocument();
+});
+
+test('a program spec with its own title is named by it', () => {
+  expect(goalTitle({ title: 'Warn riders before forecast traffic peaks', success: 'x' })).toBe('Warn riders before forecast traffic peaks');
 });

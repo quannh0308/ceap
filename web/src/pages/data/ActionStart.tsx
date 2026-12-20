@@ -17,6 +17,7 @@ interface ActionStartProps {
 export function StateChip({ action }: { action: SuggestedAction }) {
   const state = STATES[action.state] ?? STATES.suggested;
   const on = action.kind === 'status_columns' && action.state === 'running';
+  if (action.blocked?.startsWith('Stopped')) return <Chip tone="error">Stopped</Chip>;
   return <Chip tone={state.tone}>{on ? 'On' : state.label}</Chip>;
 }
 

@@ -12,6 +12,7 @@ export interface ActionSpec {
 }
 
 export interface GoalSpec {
+  title?: string;
   subject?: string;
   success?: string;
   holdout?: number;

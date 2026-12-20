@@ -8,7 +8,7 @@ import { Button, LinkButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Card, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ActionStart } from './ActionStart';
-import { useDataHome, type DataHome } from './homeQueries';
+import { useDataHome, type DataHome, type QualityIssue } from './homeQueries';
 import { describeFix, describeIssueShare, lacksContact, SEVERITY } from './homeWords';
 import { NotReady } from './NotReady';
 import { pickFindings } from './summaryWords';
@@ -59,9 +59,20 @@ export function SeverityChip({ severity }: { severity?: string }) {
 /** CHORE_LEADS says who fixes a data chore: CEAP itself, or the people CEAP asks. */
 const CHORE_LEADS: Record<string, string> = { ceap: 'CEAP can fix this', customers: 'Ask customers', source: 'Ask the data owner' };
 
-/** Chore is the first data chore, drawn in the Data quality card with its button. */
-function Chore({ home }: { home: DataHome }) {
-  const chore = home.actions[0];
+/** IssueFix says who fixes an issue; blanks by design ask for no fix. */
+export function IssueFix({ issue, noContact }: { issue: QualityIssue; noContact: boolean }) {
+  if (issue.expected) return <span className="issue-fix muted">No fix needed</span>;
+  return <span className="issue-fix">Fix: {describeFix(issue.fixBy, noContact)}</span>;
+}
+
+/** pickChore is the data chore that fixes the top issue when one does, else the first chore. */
+export function pickChore(home: DataHome, top?: QualityIssue): DataHome['actions'][number] | undefined {
+  return home.actions.find((a) => top?.actionId !== undefined && a.id === top.actionId) ?? home.actions[0];
+}
+
+/** Chore is the data chore of the top issue, drawn in the Data quality card with its button. */
+function Chore({ home, top }: { home: DataHome; top?: QualityIssue }) {
+  const chore = pickChore(home, top);
   if (!chore) return null;
   return (
     <div className="quality-chore">
@@ -72,7 +83,7 @@ function Chore({ home }: { home: DataHome }) {
 }
 
 function Quality({ home, hide = [] }: { home: DataHome; hide?: string[] }) {
-  const issues = home.quality.issues.filter((i) => !hide.includes(i.id)).slice(0, 2);
+  const issues = home.quality.issues.filter((i) => !hide.includes(i.id) && !i.expected).slice(0, 2);
   const total = home.quality.total ?? home.quality.issues.length;
   const noContact = lacksContact(home.actions);
   const title = <>Data quality {total > 0 && <Chip tone="warning">{total} {total === 1 ? 'issue' : 'issues'}</Chip>}</>;
@@ -82,13 +93,13 @@ function Quality({ home, hide = [] }: { home: DataHome; hide?: string[] }) {
       <ul className="issue-list">
         {issues.map((i) => (
           <li key={i.id}>
-            <div className="issue-row"><span>{plainWords(i.label)}{i.severity && <>{' '}<SeverityChip severity={i.severity} /></>}</span><span className="issue-fix">Fix: {describeFix(i.fixBy, noContact)}</span></div>
+            <div className="issue-row"><span>{plainWords(i.label)}{i.severity && <>{' '}<SeverityChip severity={i.severity} /></>}</span><IssueFix issue={i} noContact={noContact} /></div>
             <div className="meter" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.round(i.share * 100))}%` }} /></div>
             <span className="muted issue-count">{describeIssueShare(i)}</span>
           </li>
         ))}
       </ul>
-      <Chore home={home} />
+      <Chore home={home} top={issues[0]} />
       <LinkButton to={`/data/${home.id}/quality`} variant="outlined">See quality</LinkButton>
     </Card>
   );
