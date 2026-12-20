@@ -321,17 +321,18 @@ non-space characters with a letter or digit), on the mocks below.
 | Part | Budget | NYC Yellow | Card | PaySim Full | Telco | Fin | Hdfs 1b |
 |---|---|---|---|---|---|---|---|
 | Heading | 2 | 2 | 2 | 2 | 2 | 2 | 2 |
-| Analysed | 48 | 46 | 35 | 35 | 41 | 42 | 38 |
+| Analysed | 46 | 46 | 35 | 35 | 41 | 42 | 38 |
 | Learnt | 63 | 59 | 32 | 47 | 36 | 37 | 35 |
 | Built | 20 | 19 | 19 | 19 | 16 | 16 | 16 |
 | Runs on its own | 28 | 26 | 24 | 21 | 19 | 19 | 22 |
 | Cost | 22 | 21 | 21 | 21 | 21 | 21 | 21 |
-| Suggests | 62 | 62 | 55 | 58 | 53 | 30 | 52 |
+| Suggests | 64 | 62 | 55 | 58 | 53 | 30 | 52 |
 | Version line | 15 | 15 | 15 | 15 | 15 | 15 | 15 |
 | **Total** | **260** | **250** | **203** | **218** | **203** | **182** | **201** |
 
-NYC Yellow is the tightest at 250 of 260; its Suggests section uses
-all 62. At 390 px the full sentences of Built, Runs and Cost would
+NYC Yellow is the tightest at 250 of 260. Fix round D moved 2 words
+from Analysed (48 to 46) to Suggests (62 to 64): on dev the owner's two
+guidance actions carry chips and a source, so the price test needs them. At 390 px the full sentences of Built, Runs and Cost would
 give 2 + 46 + 23 (first Learnt item and "2 more") + 19 + 26 + 21 = 137
 words before Suggests, over the 120 bar. So at 390 px Built, Runs and
 Cost show their run-in title and one key value with "More" ("Built 11
