@@ -19,4 +19,5 @@ test('payment types, kind filters and negative bands read in words', () => {
   expect(plainWords('Then minus 100 to 1,000 at 1.04%.')).toBe('Then minus 1,000 to minus 100 at 1.04%.');
   expect(plainWords('Then minus 1,000 to minus 100 at 1.04%.')).toBe('Then minus 1,000 to minus 100 at 1.04%.');
   expect(plainWords('newbalance_orig, newbalance_dest')).toBe('sender balance after, receiver balance after');
+  expect(plainWords('More oldbalance org; More oldbalance dest')).toBe('More sender balance before; More receiver balance before');
 });
