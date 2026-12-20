@@ -50,6 +50,9 @@ func render(text string, facts map[string]*Fact, feePolicy bool) Rendered {
 	r := Rendered{Text: text}
 	filled, cited, failed := fill(text, facts)
 	r.Text, r.Facts = filled, cited
+	if strings.ContainsAny(anyBraces.ReplaceAllString(text, ""), "{}") {
+		failed = append(failed, CheckPlaceholder)
+	}
 	if anyDigitOutside(text) {
 		failed = append(failed, CheckDigit)
 	}

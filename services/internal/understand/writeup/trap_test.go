@@ -58,6 +58,7 @@ var traps = []trap{
 	{name: "unknown fact", want: CheckPlaceholder, section: SectionLearnt, fn: appendText("{f9.s1}")},
 	{name: "placeholder twice", want: CheckPlaceholder, section: SectionLearnt, fn: func(s string) string { return s + " " + placeholderOf.FindString(s) }},
 	{name: "required slot missing", want: CheckPlaceholder, section: SectionLearnt, fn: replace(`\{[a-z0-9]+\.s1\}`, "a change")},
+	{name: "stray brace", want: CheckPlaceholder, section: SectionLearnt, fn: appendText("{")},
 	{name: "swapped placeholder", want: CheckPlaceholder, section: SectionLearnt, fn: replace(`\{f1\.s1\}`, "{f2.s1}")},
 	{name: "direction rose", want: CheckDirection, section: SectionLearnt, fn: appendText("Rides rose.")},
 	{name: "direction fell", want: CheckDirection, section: SectionLearnt, item: 1, fn: appendText("It fell after that.")},

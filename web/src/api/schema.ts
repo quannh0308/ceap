@@ -6490,6 +6490,8 @@ export interface components {
             runs: components["schemas"]["BriefRuns"];
             cost: components["schemas"]["BriefCost"];
             suggests: components["schemas"]["BriefSuggestion"][];
+            /** @description Why Suggests holds fewer than 3 actions, as 1 more action did not fit here: see Actions. */
+            suggestsNote?: string;
         };
         BriefMain: {
             table: string;

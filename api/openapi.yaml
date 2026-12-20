@@ -9382,6 +9382,7 @@ components:
         runs: { $ref: "#/components/schemas/BriefRuns" }
         cost: { $ref: "#/components/schemas/BriefCost" }
         suggests: { type: array, items: { $ref: "#/components/schemas/BriefSuggestion" } }
+        suggestsNote: { type: string, description: "Why Suggests holds fewer than 3 actions, as 1 more action did not fit here: see Actions." }
     BriefMain:
       type: object
       required: [table, version]

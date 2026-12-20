@@ -197,13 +197,12 @@ function SuggestItem({ datasetId, item }: { datasetId: string; item: BriefSugges
   );
 }
 
-function Suggests({ datasetId, items, phone }: { datasetId: string; items: BriefSuggestion[]; phone: boolean }) {
+function Suggests({ datasetId, items, note, phone }: { datasetId: string; items: BriefSuggestion[]; note?: string; phone: boolean }) {
   return (
     <div className="brief-section" aria-label="Suggests">
       <h3 className="brief-heading">CEAP suggests</h3>
-      {items.length === 0
-        ? <p>CEAP suggests nothing yet: no action passed its checks.</p>
-        : <Numbered items={items.slice(0, 3)} phone={phone} draw={(s) => <SuggestItem key={s.actionId} datasetId={datasetId} item={s} />} />}
+      {items.length > 0 && <Numbered items={items.slice(0, 3)} phone={phone} draw={(s) => <SuggestItem key={s.actionId} datasetId={datasetId} item={s} />} />}
+      {(note || items.length === 0) && <p className="brief-note">{note || 'CEAP suggests nothing yet: no action passed its checks.'}</p>}
     </div>
   );
 }
@@ -266,7 +265,7 @@ function Sections({ datasetId, familyId, brief, costFold }: { datasetId: string;
       <Line section="built" title="Built" text={brief.built.text} phone={phone}><BuiltFold built={brief.built} /></Line>
       <Line section="runs" title="Runs on its own" text={brief.runs.text} phone={phone}><RunsFold runs={brief.runs} /></Line>
       <Line section="cost" title="Costs" text={brief.cost.text} phone={phone}><CostFold cost={brief.cost} extra={costFold} /></Line>
-      <Suggests datasetId={datasetId} items={brief.suggests} phone={phone} />
+      <Suggests datasetId={datasetId} items={brief.suggests} note={brief.suggestsNote} phone={phone} />
     </>
   );
 }

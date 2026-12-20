@@ -7707,6 +7707,9 @@ type WrittenBrief struct {
 	State    string            `json:"state"`
 	Suggests []BriefSuggestion `json:"suggests"`
 
+	// SuggestsNote Why Suggests holds fewer than 3 actions, as 1 more action did not fit here: see Actions.
+	SuggestsNote *string `json:"suggestsNote,omitempty"`
+
 	// Version The version line, as Written for NYC Yellow version 2, 19 Dec 21:05 UTC. Built, Runs and Cost: now.
 	Version   *string `json:"version,omitempty"`
 	WrittenAt string  `json:"writtenAt"`

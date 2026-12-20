@@ -15,6 +15,7 @@ type Brief struct {
 	Runs      RunsPart     `json:"runs"`
 	Cost      CostPart     `json:"cost"`
 	Suggests  []Suggestion `json:"suggests"`
+	Note      string       `json:"suggestsNote,omitempty"`
 }
 
 // MainRef names the main table and its version.

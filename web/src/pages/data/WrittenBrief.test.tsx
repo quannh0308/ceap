@@ -114,3 +114,11 @@ test('on a phone Learnt and Suggests show their first item with 2 more, and the 
   expect(within(brief).getByLabelText('Runs on its own')).toHaveTextContent('Runs on its own: next 21 Dec. More');
   expect(within(brief).getByLabelText('Costs')).toHaveTextContent('Costs about 0.52 USD a quiet day. More');
 });
+
+test('Suggests says why it holds fewer than 3 actions', async () => {
+  serve({ ...nycBrief, suggests: nycBrief.suggests.slice(0, 2), suggestsNote: '1 more action did not fit here: see Actions.' });
+  const suggests = within(await openBrief()).getByLabelText('Suggests');
+  expect(within(suggests).getAllByRole('listitem')).toHaveLength(2);
+  expect(suggests).toHaveTextContent('1 more action did not fit here: see Actions.');
+  expect(suggests).not.toHaveTextContent('no action passed its checks');
+});

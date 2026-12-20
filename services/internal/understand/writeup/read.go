@@ -19,7 +19,7 @@ func (w *Writer) ReadWrittenBrief(ctx context.Context, family string) (Brief, bo
 	}
 	now := w.now()
 	b := Brief{ID: family, Main: s.Main, State: s.State, WrittenAt: s.WrittenAt.UTC().Format(time.RFC3339), Analysed: s.Analysed,
-		Learnt: s.Learnt, Suggests: s.Suggests}
+		Learnt: s.Learnt, Suggests: s.Suggests, Note: s.Note}
 	current, err := w.currentVersion(ctx, &s)
 	if err != nil {
 		return Brief{}, false, err
