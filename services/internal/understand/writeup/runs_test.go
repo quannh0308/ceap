@@ -93,6 +93,17 @@ func TestNYCYellowRunsOnItsOwnAfterEachVersionDailyAndOnMondays(t *testing.T) {
 	}
 }
 
+func TestRunsDropsItsLastPhraseUntilItFitsItsBudget(t *testing.T) {
+	for _, fam := range []string{"card_history", "hdfs_1b"} {
+		flows := runsFixtureFlows(t, fam)
+		flows.Live = append(flows.Live, runsUnderstandFlow())
+		got := RunsSentence(RunsOf(fam, flows, runsReadAt))
+		if n := wordCount(got) + moreControl; n > Budgets[PartRuns] || !strings.Contains(got, "after each new version") {
+			t.Fatalf("%s: %d words: %q", fam, n, got)
+		}
+	}
+}
+
 func TestTheRelearnRunsOnceAWeekAndTheCatchUpCostsNothingOnAQuietDay(t *testing.T) {
 	flows := runsFixtureFlows(t, "nyc_yellow")
 	flows.Live = append(flows.Live, runsUnderstandFlow())

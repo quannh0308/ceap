@@ -216,7 +216,7 @@ func TestThePracticeShowsItsStateAndSource(t *testing.T) {
 	if !strings.Contains(b.Learnt[i].ReadAs, "Says nothing") || !strings.Contains(b.Learnt[i].ReadAs, "In force") {
 		t.Fatalf("the fold must say each check's result: %q", b.Learnt[i].ReadAs)
 	}
-	if Chip(b.Learnt[i].Practice) != "Already in force · Not yours to set" {
+	if Chip(b.Learnt[i].Practice) != "In force · Not yours" {
 		t.Fatalf("chip %q", Chip(b.Learnt[i].Practice))
 	}
 }
@@ -393,5 +393,49 @@ func TestAnalysedLeavesTheDomainColumnsToTheFoldWhenTheyDoNotFit(t *testing.T) {
 	in.Domain.From = []string{"fare_amount"}
 	if f := analysedTemplate(&in, main); !strings.Contains(f.Text, "(from the fare_amount)") {
 		t.Fatalf("a short column list stays: %q", f.Text)
+	}
+}
+
+// devNYCYellow is the nyc_yellow fixture with the traffic practice dev attaches to the two guidance actions.
+func devNYCYellow(t *testing.T) (*Writer, memBlobs, *Inputs) {
+	t.Helper()
+	in, b, r, c := loadFixture(t, "nyc_yellow")
+	in.Practices = append(in.Practices, Practice{ID: "traffic_guidance", Lever: "move", Data: DataAgrees, Setter: SetterYou,
+		Source: &Source{URL: "https://support.google.com/maps/answer/7565193?hl=en", Title: "support.google.com", Quote: "check typical traffic before you drive", Read: "2026-12-19"}})
+	blobs := memBlobs{}
+	w := &Writer{Inputs: fixedInputs{in}, Built: fixedBuilt{b}, Runs: fixedRuns{r}, Cost: fixedCost{c}, Blobs: blobs, Now: func() time.Time { return writtenAt }}
+	return w, blobs, &in
+}
+
+func TestNYCYellowSuggestsBothOwnersActionsAndThePriceTestWithinItsBudget(t *testing.T) {
+	w, blobs, _ := devNYCYellow(t)
+	b := composeRead(t, w, "nyc_yellow")
+	note := stored(t, blobs, "nyc_yellow").Note
+	if len(b.Suggests) != 3 || b.Suggests[2].ActionID != "set_price" || note != "" {
+		t.Fatalf("suggests %+v, note %q", b.Suggests, note)
+	}
+	if got := b.Suggests[2].Text; got != "Send the NYC Taxi and Limousine Commission a peak-hour price test." {
+		t.Fatalf("price test %q", got)
+	}
+	if n := suggestsWords(b.Suggests, note); n > Budgets[SectionSuggests] {
+		t.Fatalf("suggests has %d words", n)
+	}
+	if b.Suggests[0].Source == nil || b.Suggests[1].Source != nil {
+		t.Fatal("the shared source shows once")
+	}
+}
+
+func TestAnActionCutForSpaceIsNamedInTheNote(t *testing.T) {
+	w, blobs, in := devNYCYellow(t)
+	i := slices.IndexFunc(in.Actions, func(a Action) bool { return a.ID == "set_price" })
+	in.Actions[i].Title = "Send the price setter a peak-hour price test with the matched zone pairs, the power check and the past evidence"
+	w.Inputs = fixedInputs{*in}
+	b := composeRead(t, w, "nyc_yellow")
+	note := stored(t, blobs, "nyc_yellow").Note
+	if len(b.Suggests) != 2 || note != "2 more actions did not fit here: see Actions." {
+		t.Fatalf("%d suggests, note %q", len(b.Suggests), note)
+	}
+	if wordCount(noteFor(1, 2)) > wordCount(noteMore) {
+		t.Fatal("the cut note must fit where the nothing-more note fits")
 	}
 }

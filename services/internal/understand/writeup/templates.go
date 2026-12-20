@@ -44,10 +44,10 @@ func wordCount(text string) int {
 	return n
 }
 
-var stateWords = map[string]string{DataInForce: "Already in force", DataAgrees: "Your data agrees", DataAgainst: "Your data speaks against it",
-	DataNotChecked: "Not checked on your data", SetterYou: "Yours to set", SetterNotYou: "Not yours to set"}
+var stateWords = map[string]string{DataInForce: "In force", DataAgrees: "Data agrees", DataAgainst: "Data disagrees",
+	DataNotChecked: "Not checked", SetterYou: "Yours", SetterNotYou: "Not yours"}
 
-// Chip is a practice state chip in words, both parts.
+// Chip is a practice state chip in its short words, both parts; the chip's tooltip carries the long words.
 func Chip(s *PracticeState) string {
 	if s == nil {
 		return ""
@@ -58,7 +58,10 @@ func Chip(s *PracticeState) string {
 func learntWords(items []Item) int {
 	n := wordCount("CEAP learnt")
 	for _, it := range items {
-		n += 1 + wordCount(it.Text)
+		n += 1 + wordCount(it.Text) + wordCount(Chip(it.Practice))
+		if it.Source != nil {
+			n++
+		}
 	}
 	return n
 }

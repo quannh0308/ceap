@@ -8,6 +8,7 @@ import (
 
 const (
 	leverSetPrice = "set_price"
+	priceSetter   = "the price setter"
 	maxItems      = 3
 	sameShared    = 3
 )
@@ -48,10 +49,11 @@ func suggestFacts(in *Inputs) []Fact {
 	for i := range in.Actions {
 		a := in.Actions[i]
 		p := practiceFor(in.Practices, a.Lever)
+		text := strings.TrimSuffix(a.Title, ".") + "."
 		if p != nil && p.Lever == leverSetPrice && p.Setter == SetterNotYou && p.SetterName != "" {
 			a.Who = "the " + strings.TrimPrefix(p.SetterName, "the ")
+			text = strings.Replace(text, priceSetter, a.Who, 1)
 		}
-		text := strings.TrimSuffix(a.Title, ".") + "."
 		if p != nil && p.Data == DataNotChecked {
 			text += " Industry practice, not checked on your data."
 		}

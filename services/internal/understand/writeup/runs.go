@@ -217,12 +217,19 @@ func flowServices(kind string) []string {
 	return out
 }
 
-// RunsSentence is the visible sentence: at most 3 trigger phrases, each group with its services, and the next run.
+// RunsSentence is the visible sentence: at most 3 trigger phrases, each group with its services, and the next run,
+// with fewer phrases until it fits its budget with its More control.
 func RunsSentence(r Runs) string {
 	if len(r.Items) == 0 {
 		return "Nothing runs on its own yet."
 	}
-	return "Runs on its own " + strings.Join(phraseGroups(r.Items), ", ") + ". Next: " + nextWords(r.Items) + "."
+	ps := sortedPhrases(r.Items)
+	for n := min(len(ps), maxRunPhrases); ; n-- {
+		text := "Runs on its own " + strings.Join(joinGroups(ps[:n]), ", ") + ". Next: " + nextWords(r.Items) + "."
+		if n == 1 || wordCount(text)+moreControl <= Budgets[PartRuns] {
+			return text
+		}
+	}
 }
 
 type phrase struct {
@@ -231,9 +238,8 @@ type phrase struct {
 	next     time.Time
 }
 
-// phraseGroups merges items by phrase, events first, then schedules by their next run, keeps 3, and joins phrases
-// that run on the same services with "and" before naming the services once.
-func phraseGroups(items []RunItem) []string {
+// sortedPhrases merges items by phrase, events first, then schedules by their next run.
+func sortedPhrases(items []RunItem) []phrase {
 	var all []phrase
 	at := map[string]int{}
 	for i := range items {
@@ -246,7 +252,7 @@ func phraseGroups(items []RunItem) []string {
 		all = append(all, phrase{words: it.Trigger, services: it.Services, next: it.Next})
 	}
 	slices.SortStableFunc(all, comparePhrases)
-	return joinGroups(all[:min(len(all), maxRunPhrases)])
+	return all
 }
 
 // comparePhrases puts "after each new version" first, then the other events, then schedules by their next run.
@@ -266,6 +272,7 @@ func comparePhrases(a, b phrase) int {
 	return a.next.Compare(b.next)
 }
 
+// joinGroups joins phrases that run on the same services with "and" before naming the services once.
 func joinGroups(ps []phrase) []string {
 	var out []string
 	for i := 0; i < len(ps); {

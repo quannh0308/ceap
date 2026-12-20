@@ -39,6 +39,8 @@ type composition struct {
 	order map[string][]string
 	rec   *Stored
 	done  map[string]bool
+	// unfit counts the actions that passed their checks but did not fit the Suggests budget.
+	unfit int
 }
 
 // Compose writes the brief of a family's current state; a Bedrock failure leaves the template brief.
@@ -119,8 +121,12 @@ func (c *composition) pickFacts() {
 	var suggests []Fact
 	candidates := c.keep(suggestFacts(c.in), "t")
 	for i := range candidates {
-		if len(suggests) < maxItems && fits(SectionSuggests)(append(slices.Clone(suggests), candidates[i])) {
+		switch {
+		case len(suggests) == maxItems:
+		case fits(SectionSuggests)(append(slices.Clone(suggests), candidates[i])):
 			suggests = append(suggests, candidates[i])
+		default:
+			c.unfit++
 		}
 	}
 	c.add(SectionSuggests, "s", suggests)
@@ -160,7 +166,8 @@ func (c *composition) add(section, prefix string, facts []Fact) {
 	}
 }
 
-// slotFact gives a fact its placeholder id and cuts its text into slots; a suggestion's who-acts is one more slot.
+// slotFact gives a fact its placeholder id and cuts its text into slots; a suggestion's who-acts is one more slot,
+// unless its text already names who.
 func slotFact(f Fact, id string) Fact {
 	f.ID = id
 	if f.Base == "" {
@@ -168,7 +175,7 @@ func slotFact(f Fact, id string) Fact {
 	}
 	s := cutSlots(id, f.Base)
 	f.Template, f.Slots = s.Template, s.Slots
-	if f.Action != nil && f.Action.Who != "" {
+	if f.Action != nil && f.Action.Who != "" && !strings.Contains(strings.ToLower(f.Base), strings.ToLower(f.Action.Who)) {
 		who := Slot{Name: id + ".who", Phrase: capitalise(f.Action.Who) + "."}
 		f.Slots = append(f.Slots, who)
 		f.Template += " {" + who.Name + "}"

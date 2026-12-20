@@ -1,6 +1,7 @@
 package writeup
 
 import (
+	"fmt"
 	"slices"
 	"strings"
 
@@ -11,6 +12,7 @@ const (
 	CheckReply  = "reply"
 	noteNone    = "CEAP suggests nothing yet: no action passed its checks."
 	noteMore    = "CEAP suggests nothing more: no other action passed its checks."
+	noteUnfit   = "%d more %s did not fit here: see Actions."
 	learntNone  = "CEAP learnt nothing it can say yet: no fact passed its checks."
 	sectionList = "analysed,learnt,suggests"
 )
@@ -35,7 +37,7 @@ func (c *composition) modelWords(sec string) int {
 	ids := c.order[sec]
 	switch sec {
 	case SectionLearnt:
-		return Budgets[sec] - learntWords(make([]Item, len(ids)))
+		return Budgets[sec] - learntWords(c.items(make([]string, len(ids))))
 	case SectionSuggests:
 		return Budgets[sec] - suggestsWords(c.suggestions(make([]string, len(ids))), c.note())
 	}
@@ -115,7 +117,7 @@ func (c *composition) sectionWords(sec string, fs []Fact, texts []string) int {
 	case SectionLearnt:
 		return learntWords(itemsOf(fs, texts))
 	case SectionSuggests:
-		return suggestsWords(suggestionsOf(fs, texts), noteFor(len(fs)))
+		return suggestsWords(suggestionsOf(fs, texts), noteFor(len(fs), c.unfit))
 	}
 	return analysedWords(strings.Join(texts, " "), c.in.Domain.State)
 }
@@ -150,10 +152,13 @@ func (c *composition) set(sec string, texts []string) {
 	}
 }
 
-func (c *composition) note() string { return noteFor(len(c.order[SectionSuggests])) }
+func (c *composition) note() string { return noteFor(len(c.order[SectionSuggests]), c.unfit) }
 
-func noteFor(n int) string {
+// noteFor says why Suggests holds fewer than 3 actions: none passed its checks, or the rest did not fit.
+func noteFor(n, unfit int) string {
 	switch {
+	case n < maxItems && unfit > 0:
+		return fmt.Sprintf(noteUnfit, unfit, plural("action", int64(unfit)))
 	case n == 0:
 		return noteNone
 	case n < maxItems:
@@ -191,12 +196,20 @@ func itemsOf(fs []Fact, texts []string) []Item {
 	return out
 }
 
+// suggestionsOf shows each source link once: an action whose source an earlier action already links shows none.
 func suggestionsOf(fs []Fact, texts []string) []Suggestion {
 	out := []Suggestion{}
+	linked := map[string]bool{}
 	for i := range fs {
 		f := &fs[i]
+		src := sourceRef(f.Source)
+		if src != nil && linked[src.URL] {
+			src = nil
+		} else if src != nil {
+			linked[src.URL] = true
+		}
 		out = append(out, Suggestion{Text: texts[i], ActionID: f.Action.ID, Kind: f.Action.Kind, Who: f.Action.Who,
-			Mode: f.Action.Mode, State: f.Practice, Source: sourceRef(f.Source)})
+			Mode: f.Action.Mode, State: f.Practice, Source: src})
 	}
 	return out
 }

@@ -63,8 +63,8 @@ export const REST_WORDS = 215;
 /** SECTION_WORDS are the brief's section budgets of Requirement 1.5, keyed by each section's accessible name. */
 export const SECTION_WORDS: Record<string, number> = { Analysed: 48, Learnt: 63, Built: 20, 'Runs on its own': 28, Costs: 22, Suggests: 62 };
 
-/** MEASURED is the split this test measured on the nyc_yellow fixture with the NYC Yellow brief, 19 Dec: brief 246, rest 182, total 428. */
-export const MEASURED = { brief: 246, rest: 182, total: 428 };
+/** MEASURED is the split this test measured on the nyc_yellow fixture with the NYC Yellow brief, 20 Dec: brief 243, rest 182, total 425. */
+export const MEASURED = { brief: 243, rest: 182, total: 425 };
 
 const BRIEFS: Record<string, unknown> = { nyc_yellow: nycBrief, card_history: cardBrief, paysim_full: paysimBrief, telco_subscribers: telcoBrief, fin_account: finBrief, hdfs_1b: hdfsBrief };
 

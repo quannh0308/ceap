@@ -190,7 +190,7 @@ func TestNamesFitTheirLimits(t *testing.T) {
 func TestTheProposalCardNamesTheTopActionAndOutsideDataIsASet(t *testing.T) {
 	now := time.Date(2026, 12, 19, 13, 0, 0, 0, time.UTC)
 	u := &Understanding{Family: sixFamilies()[0].family, Hidden: map[string]bool{}, Proposals: 3, Now: now, AskedAt: "2026-12-19T10:00:00Z",
-		TopAction: "Send busy here now guidance by zone and hour to your dispatch system",
+		TopAction: "Send busy here now by zone and hour to dispatch",
 		Loaded:    map[string]time.Time{"nyc_yellow": now.Add(-48 * time.Hour)},
 		Models:    []brain.Model{{Name: "label-nyc_yellow-tip_amount", TrainedAt: "2026-12-18T05:00:00Z"}},
 		Sources:   []cube.Enriched{{Source: cube.Source{ID: "taxi_zones", Title: "NYC zones", License: "public domain"}, Status: cube.EnrichLoaded}}}
@@ -205,7 +205,7 @@ func TestTheProposalCardNamesTheTopActionAndOutsideDataIsASet(t *testing.T) {
 		}
 	}
 	p := lanes[LaneProposes].Cards[0]
-	if p.Title != "3 actions wait for a person" || !strings.HasPrefix(p.Line, "Send busy here now guidance") || len(p.EngineerNames) != 0 || p.EngineerIcon != "" {
+	if p.Title != "3 actions wait for a person" || !strings.HasPrefix(p.Line, "Send busy here now by zone") || len(p.EngineerNames) != 0 || p.EngineerIcon != "" {
 		t.Fatalf("proposal card %+v", p)
 	}
 	table := lanes[LaneData].Cards[0]

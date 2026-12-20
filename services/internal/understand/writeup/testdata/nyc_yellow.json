@@ -1609,7 +1609,7 @@
     "score": 0,
     "title": "Warn riders before forecast traffic peaks",
     "where": "10 zone-hours in 6 zones, Tue 3 Jan 16:00 to Fri 6 Jan 15:00",
-    "who": "you, through your app's push route"
+    "who": "you, through your push route"
    },
    {
     "effect": "Effect unknown, needs a test.",
@@ -1883,7 +1883,7 @@
      "startedBy": "64281488-3061-7000-fa2c-fd463a4dfe11",
      "state": "waiting_for_data"
     },
-    "title": "Send \"busy here now\" guidance by zone and hour to your dispatch system",
+    "title": "Send \"busy here now\" by zone and hour to dispatch",
     "where": "weekdays 7:00 to 18:59, 15 treated zones, 15 held out",
     "who": "you, the operator"
    },
@@ -1910,7 +1910,7 @@
     ],
     "score": 0.1256,
     "strength": "estimated_from_change",
-    "title": "Ask the regulator to test a peak-hour fee",
+    "title": "Send the price setter a peak-hour price test",
     "where": "weekday 16:00 to 19:59",
     "who": "the regulator; you can ask them"
    },

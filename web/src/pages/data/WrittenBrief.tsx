@@ -131,16 +131,20 @@ function SourceLink({ source }: { source?: BriefItem['source'] }) {
   return <a href={source.url} target="_blank" rel="noreferrer" title={title}>Source</a>;
 }
 
-/** describePractice is both parts of a practice's state chip, as "Already in force · Not yours to set". */
+/** describePractice is both parts of a practice's state chip in short words, as "In force · Not yours". */
 export function describePractice(state: PracticeState): string {
-  const data = state.data === 'not_checked' ? 'Industry practice, not checked on your data' : DATA_STATES[state.data].label;
-  return `${data} · ${SETTERS[state.setter]}`;
+  return `${DATA_STATES[state.data].chip} · ${SETTERS[state.setter].chip}`;
+}
+
+/** practiceTitle is the chip's tooltip: both parts in full, and who sets the lever when the playbook names them. */
+export function practiceTitle(state: PracticeState): string {
+  const full = `${DATA_STATES[state.data].label} · ${SETTERS[state.setter].label}`;
+  return state.setterName ? `${full}: set by ${state.setterName}` : full;
 }
 
 function PracticeChip({ state }: { state?: PracticeState }) {
   if (!state) return null;
-  const tone = DATA_STATES[state.data].tone;
-  return <Chip tone={tone} title={state.setterName ? `Set by ${state.setterName}` : undefined}>{describePractice(state)}</Chip>;
+  return <Chip tone={DATA_STATES[state.data].tone} title={practiceTitle(state)}>{describePractice(state)}</Chip>;
 }
 
 /** Numbered draws a numbered list; on a phone it shows the first item and folds the rest under "N more". */

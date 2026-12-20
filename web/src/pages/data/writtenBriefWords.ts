@@ -6,14 +6,19 @@ export type BriefItem = components['schemas']['BriefItem'];
 export type PracticeState = components['schemas']['PracticeState'];
 export type BriefDomain = components['schemas']['BriefDomain'];
 
-export const DATA_STATES: Record<PracticeState['data'], { label: string; tone: 'success' | 'warning' | 'neutral' | 'error' }> = {
-  in_force: { label: 'Already in force', tone: 'neutral' },
-  agrees: { label: 'Your data agrees', tone: 'success' },
-  against: { label: 'Your data speaks against it', tone: 'warning' },
-  not_checked: { label: 'Not checked on your data', tone: 'neutral' },
+/** DATA_STATES name a practice's data state: `chip` on the brief's chip, `label` in full in its tooltip. */
+export const DATA_STATES: Record<PracticeState['data'], { chip: string; label: string; tone: 'success' | 'warning' | 'neutral' | 'error' }> = {
+  in_force: { chip: 'In force', label: 'Already in force', tone: 'neutral' },
+  agrees: { chip: 'Data agrees', label: 'Your data agrees', tone: 'success' },
+  against: { chip: 'Data disagrees', label: 'Your data speaks against it', tone: 'warning' },
+  not_checked: { chip: 'Not checked', label: 'Not checked on your data', tone: 'neutral' },
 };
 
-export const SETTERS: Record<PracticeState['setter'], string> = { you: 'Yours to set', not_you: 'Not yours to set' };
+/** SETTERS name who sets a practice's lever: `chip` on the brief's chip, `label` in full in its tooltip. */
+export const SETTERS: Record<PracticeState['setter'], { chip: string; label: string }> = {
+  you: { chip: 'Yours', label: 'Yours to set' },
+  not_you: { chip: 'Not yours', label: 'Not yours to set' },
+};
 
 export const DOMAINS: { id: string; label: string }[] = [
   { id: 'city_taxi', label: 'City taxi trips' },
@@ -25,7 +30,7 @@ export const DOMAINS: { id: string; label: string }[] = [
   { id: 'other', label: 'Other data' },
 ];
 
-const CONTROLS = ['See the plan', 'Pick a kind', 'Change', 'More', 'Source', ...Object.values(DATA_STATES).map((s) => s.label), ...Object.values(SETTERS)];
+const CONTROLS = ['See the plan', 'Pick a kind', 'Change', 'More', 'Source', ...[...Object.values(DATA_STATES), ...Object.values(SETTERS)].flatMap((s) => [s.label, s.chip])];
 const TRAILING_CONTROL = new RegExp(`\\s*(?:·\\s*)?(?:${CONTROLS.join('|')})\\.?\\s*$`);
 
 /** dropControls takes the control and chip words off the end of a stored text, because the brief draws them as buttons and chips. */

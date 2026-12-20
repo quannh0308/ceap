@@ -1150,7 +1150,7 @@ func (pp *PeakPush) Action() BusinessAction {
 	first, last := pp.Slots[0], pp.Slots[len(pp.Slots)-1]
 	return BusinessAction{ID: pp.PlanID, Lever: ActMove, Kind: KindGuidance, Title: "Warn riders before forecast traffic peaks",
 		Where:  fmt.Sprintf("%d zone-hours in %d zones, %s to %s", len(pp.Slots), len(pp.Control), first.At.Format("Mon 2 Jan 15:04"), last.At.Format("Mon 2 Jan 15:04")),
-		Effect: EffectUnknown, Who: "you, through your app's push route", Next: "holdout test with matched zone pairs",
+		Effect: EffectUnknown, Who: "you, through your push route", Next: "holdout test with matched zone pairs",
 		Evidence: []string{pp.Text}, Saw: []string{}, Peak: pp}
 }
 

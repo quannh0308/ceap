@@ -6,7 +6,7 @@ import fixture from '../../test/fixtures/nyc_yellow.json';
 import nycBrief from '../../test/fixtures/written-brief/nyc_yellow.json';
 import cardBrief from '../../test/fixtures/written-brief/card_history.json';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { describePractice } from './WrittenBrief';
+import { describePractice, practiceTitle } from './WrittenBrief';
 import { describePhone, describeStale, dropControls, shownIn, type WrittenBrief } from './writtenBriefWords';
 
 useMockServer();
@@ -33,6 +33,7 @@ async function openBrief(): Promise<HTMLElement> {
 test('the control and chip words leave the stored text, which the brief draws as buttons and chips', () => {
   expect(dropControls('Built 11 tables. More')).toBe('Built 11 tables.');
   expect(dropControls('Write a test. Already in force · Not yours to set · Source · See the plan')).toBe('Write a test.');
+  expect(dropControls('Write a test. In force · Not yours · Source')).toBe('Write a test.');
   expect(dropControls('It reads this as taxi trips. Change')).toBe('It reads this as taxi trips.');
   expect(dropControls('More rides at 9:00.')).toBe('More rides at 9:00.');
 });
@@ -52,9 +53,11 @@ test('a text is shown by the brief only when one brief item holds all of its num
   expect(shownIn('Rides fell.', said)).toBe(false);
 });
 
-test('a practice chip says both parts, and a practice not checked says so', () => {
-  expect(describePractice({ data: 'in_force', setter: 'not_you' })).toBe('Already in force · Not yours to set');
-  expect(describePractice({ data: 'not_checked', setter: 'you' })).toBe('Industry practice, not checked on your data · Yours to set');
+test('a practice chip says both parts in short words, and its tooltip says them in full', () => {
+  expect(describePractice({ data: 'in_force', setter: 'not_you' })).toBe('In force · Not yours');
+  expect(describePractice({ data: 'not_checked', setter: 'you' })).toBe('Not checked · Yours');
+  expect(practiceTitle({ data: 'in_force', setter: 'not_you', setterName: 'NYC Taxi and Limousine Commission' }))
+    .toBe('Already in force · Not yours to set: set by NYC Taxi and Limousine Commission');
 });
 
 test('the brief draws its six sections in order, the chip, the source and the plan links, and the version line', async () => {
@@ -66,7 +69,7 @@ test('the brief draws its six sections in order, the chip, the source and the pl
   const suggests = within(brief).getByLabelText('Suggests');
   const items = within(suggests).getAllByRole('listitem');
   expect(items).toHaveLength(3);
-  expect(items[2]).toHaveTextContent('Already in force · Not yours to set');
+  expect(items[2]).toHaveTextContent('In force · Not yours');
   expect(within(items[2]).getByRole('link', { name: 'Source' })).toHaveAttribute('href', 'https://www.nyc.gov/site/tlc/passengers/taxi-fare.page');
   expect(within(items[0]).getByRole('link', { name: 'See the plan' })).toHaveAttribute('href', '/data/nyc_yellow/actions?why=nyc_yellow-1');
   expect(within(brief).getByText('Built').closest('strong')).not.toBeNull();

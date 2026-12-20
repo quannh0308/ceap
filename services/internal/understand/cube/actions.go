@@ -390,8 +390,8 @@ func noModelAction(shape string, ask AskCheck) string {
 }
 
 var actionWords = map[string]actionText{
-	ShapeTrip + "/" + ActMove:     {"Send \"busy here now\" guidance by zone and hour to your dispatch system", KindGuidance, "the busiest zones in weekday daytime hours"},
-	ShapeTrip + "/" + ActSetPrice: {"Propose a peak-hour price test to the price setter", KindPriceTest, "the weekday hours the answers name"},
+	ShapeTrip + "/" + ActMove:     {"Send \"busy here now\" by zone and hour to dispatch", KindGuidance, "the busiest zones in weekday daytime hours"},
+	ShapeTrip + "/" + ActSetPrice: {"Send the price setter a peak-hour price test", KindPriceTest, "the weekday hours the answers name"},
 	ShapeTrip + "/" + ActPlace:    {"Give drivers a where-to-wait list of the zones that hold the weekday rides", KindRoute, "the zones the answers name"},
 	ShapeSnapshot + "/" + ActKeep: {"Reach the customers in the highest-rate segment with a retention offer", KindRoute, "the segment the answer names"},
 	ShapeSnapshot + "/" + ActOffer: {"Offer a longer contract to the segment and tenure band that hold the most customers with the outcome", KindRoute,
