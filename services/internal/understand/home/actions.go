@@ -138,7 +138,9 @@ func SuggestActions(x Facts) []Action {
 		resolveState(x, &out[i])
 	}
 	out = rankActions(out)
-	if a, ok := fraudAction(x); ok {
+	if a, ok := fraudAction(x); ok && a.State == StateBlocked {
+		out = append(out, a)
+	} else if ok {
 		out = slices.Insert(out, 0, a)
 	}
 	out = slices.Insert(out, 0, labelActions(x)...)

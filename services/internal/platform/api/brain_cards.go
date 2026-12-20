@@ -51,7 +51,7 @@ func (s *Server) outcomeCard(ctx context.Context, f home.Family, name, table, pr
 	if !accepted && c.State == "refused" {
 		out.AcceptBlocked = acceptBlocked(c)
 	}
-	if len(st.Scores) > 0 {
+	if len(st.Scores) > 0 && (c.State != "failed" || len(st.Champion) > 0) {
 		out.Scores = convertScores(st.Scores)
 	}
 	return &out, stateOf(st, c, accepted), nil

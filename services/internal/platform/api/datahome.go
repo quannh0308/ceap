@@ -111,6 +111,7 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 	if x.Predictions, x.Accepted, x.Alerts, x.Failed, err = s.readBrainFacts(ctx, f.ID); err != nil {
 		return home.Facts{}, err
 	}
+	home.MarkStopped(x.Answers, x.Failed)
 	r, ok, err := home.ReadStatusResult(ctx, s.deps.Home.Blobs, f.ID)
 	if at := parseBuiltAt(r.LastWritten); ok && at != nil {
 		x.StatusWritten = *at

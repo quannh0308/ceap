@@ -80,6 +80,20 @@ func MarkInstalled(answers []packs.Answer, installed []string) {
 	}
 }
 
+// MarkStopped words the app note of each answer whose outcome model failed its checks, with no champion kept: no
+// model learns it now and no app holds a payment by it.
+func MarkStopped(answers []packs.Answer, failed map[string]string) {
+	for i := range answers {
+		a := &answers[i]
+		if _, ok := failed["label-"+a.Dataset+"-"+a.Flag]; !ok || a.App == "" {
+			continue
+		}
+		stopped := "CEAP's model of this outcome failed its checks, so no score is used and the " + packs.AppTitle(a.App) + " app holds no payment by it yet"
+		a.Reason = strings.Replace(a.Reason, appNote(a.App), stopped, 1)
+		a.Reason = strings.Replace(a.Reason, "CEAP's own model learns this outcome; the "+packs.AppTitle(a.App)+" app holds the risky payments", stopped, 1)
+	}
+}
+
 // pickStandsOut keeps the top facts that are findings; an outlier is a data error and goes to Quality.
 func pickStandsOut(questions []business.Fact) (stands, outliers []business.Fact) {
 	for i := range questions {
@@ -102,6 +116,9 @@ func fraudAction(x Facts) (Action, bool) {
 	t := x.Family.Table(ans.Dataset)
 	a := Action{ID: ActionFraud, Kind: KindProgram, By: ByCEAP, Title: "Hold risky payments: install Fraud check",
 		Count: t.Rows, Unit: "transactions", Dataset: ans.Dataset, Column: ans.Flag, Link: "/apps/" + FraudApp, State: StateSuggested}
+	if _, ok := x.Failed["label-"+ans.Dataset+"-"+ans.Flag]; ok {
+		a.State, a.Blocked = StateBlocked, "Stopped: the fraud model failed its checks, so the app would have no score to hold payments by"
+	}
 	parts := []string{ans.Reason + "."}
 	if fact, ok := findFlagFact(x.Questions, ans.Flag); ok {
 		if strings.Contains(fact.Finding, "cash withdrawal") {

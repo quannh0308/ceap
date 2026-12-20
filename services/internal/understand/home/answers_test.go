@@ -77,3 +77,20 @@ func TestAStoredFactOnANotCollectedColumnIsLeftOut(t *testing.T) {
 		t.Fatalf("kept %+v", got)
 	}
 }
+
+func TestAFailedFraudModelStopsTheFraudCheckActionAndItsNote(t *testing.T) {
+	x := olistFacts()
+	x.Answers = []packs.Answer{{Name: "fraud", State: packs.StateCanLearn, Dataset: "olist_orders", Flag: "is_fraud", App: FraudApp, Reason: "8 are fraud. " + appNote(FraudApp)}}
+	x.Failed = map[string]string{"label-olist_orders-is_fraud": "calibration"}
+	MarkStopped(x.Answers, x.Failed)
+	if x.Answers[0].Reason != "8 are fraud. CEAP's model of this outcome failed its checks, so no score is used and the Fraud check app holds no payment by it yet" {
+		t.Fatalf("reason %q", x.Answers[0].Reason)
+	}
+	a, ok := fraudAction(x)
+	if !ok || a.State != StateBlocked || a.Blocked == "" {
+		t.Fatalf("action %+v", a)
+	}
+	if got := SuggestActions(x); got[0].ID == ActionFraud {
+		t.Fatalf("a stopped fraud action ranks first: %+v", got[0])
+	}
+}
