@@ -57,7 +57,7 @@ func (s *Server) addModelActions(ctx context.Context, f home.Family, out *gen.Da
 	if err != nil || reason != "" {
 		return
 	}
-	ask := cube.CheckAsk(f.Table(p.Dataset), p.Shape)
+	ask := checkAsk(f, p)
 	by := cube.ModelActions(qs, cube.BusinessActions(qs, ask), ask)
 	for i := range out.Models {
 		m := &out.Models[i]

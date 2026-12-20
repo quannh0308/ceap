@@ -12,7 +12,7 @@ import (
 // and whether the data still gets new rows. Actions, Proposals, Pipeline and the picture all read it, so they agree.
 // On data that gets no new rows every plan is a worked example, and a started test is never shown as started.
 func (s *Server) stateBusiness(ctx context.Context, f home.Family, p cube.Plan, qs cube.Questions) ([]gen.BusinessAction, cube.AskCheck, cube.Feed, error) {
-	ask := cube.CheckAsk(f.Table(p.Dataset), p.Shape)
+	ask := checkAsk(f, p)
 	list := s.leadWithModel(ctx, f.ID, p.Version, cube.BusinessActions(qs, ask))
 	out := []gen.BusinessAction{}
 	if err := convertJSON(list, &out); err != nil {

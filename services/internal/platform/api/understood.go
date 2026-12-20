@@ -119,7 +119,7 @@ func (s *Server) readStoredAsked(ctx context.Context, u *pipeline.Understanding,
 		return err
 	}
 	u.Asked, u.AskedAt = len(qs.Asked), qs.AskedAt
-	if top := s.leadWithModel(ctx, u.Family.ID, p.Version, cube.BusinessActions(*qs, cube.CheckAsk(u.Family.Table(p.Dataset), p.Shape))); len(top) > 0 {
+	if top := s.leadWithModel(ctx, u.Family.ID, p.Version, cube.BusinessActions(*qs, checkAsk(u.Family, p))); len(top) > 0 {
 		u.TopAction = top[0].Title
 	}
 	return nil

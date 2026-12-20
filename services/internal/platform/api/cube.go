@@ -127,6 +127,15 @@ func linkTime(f home.Family, p *cube.Plan) {
 	p.TimeKind = cube.TimeCalendar
 }
 
+// checkAsk is who the plan's rows can reach: an order line reaches its order's buyer when the order key links them.
+func checkAsk(f home.Family, p cube.Plan) cube.AskCheck {
+	ask := cube.CheckAsk(f.Table(p.Dataset), p.Shape)
+	if ask.Mode != cube.AskNone || p.TimeFrom == nil || f.Shop.Buyer == "" {
+		return ask
+	}
+	return cube.CheckAsk(f.Table(p.TimeFrom.Dataset), p.Shape)
+}
+
 // feedOf is whether the plan's data still gets rows, read from the table its time comes from.
 func feedOf(f home.Family, p cube.Plan, now time.Time) cube.Feed {
 	if l := p.TimeFrom; l != nil {

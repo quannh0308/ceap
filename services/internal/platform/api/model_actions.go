@@ -336,7 +336,7 @@ func priceTestCheck(c cube.PriceTestCard, g *cube.Guidance) (can bool, reason st
 
 // priceTestAction is the family's price test action with this id, with the matched pairs it tests on; none is nil.
 func priceTestAction(qs cube.Questions, f home.Family, p cube.Plan, planID string) *cube.BusinessAction {
-	list := cube.BusinessActions(qs, cube.CheckAsk(f.Table(p.Dataset), p.Shape))
+	list := cube.BusinessActions(qs, checkAsk(f, p))
 	for i := range list {
 		if a := &list[i]; a.PriceTest != nil && a.ID == planID {
 			a.Guidance = qs.Guidance
