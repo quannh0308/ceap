@@ -334,6 +334,9 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 	if out.Models, err = s.listModels(ctx, f, p, st, actions, names); err != nil {
 		return gen.DataBrain{}, err
 	}
+	if err := s.markStoppedApps(ctx, f, out.Models); err != nil {
+		return gen.DataBrain{}, err
+	}
 	out.Loop = buildLoop(rollup, st, actions)
 	markNoticed(out.Loop, minedAt)
 	markOutcomeModels(out.Loop, out.Models)
@@ -474,6 +477,26 @@ func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
 		m.State = "training"
 	}
 	return m
+}
+
+// markStoppedApps words the app card of each outcome whose model failed its checks as stopped, as the data home does.
+func (s *Server) markStoppedApps(ctx context.Context, f home.Family, models []gen.LearnedModel) error {
+	_, _, _, failed, err := s.readBrainFacts(ctx, f.ID)
+	if err != nil || len(failed) == 0 {
+		return err
+	}
+	answers := home.Answers(f)
+	before := slices.Clone(answers)
+	home.MarkStopped(answers, failed)
+	for i := range models {
+		m := &models[i]
+		for j := range answers {
+			if answers[j].Name == m.Name && answers[j].Reason != before[j].Reason && derefText(m.Reason) == before[j].Reason {
+				m.Reason = optionalText(answers[j].Reason)
+			}
+		}
+	}
+	return nil
 }
 
 func countLabels(f home.Family, m gen.LearnedModel) gen.LearnedModel {
