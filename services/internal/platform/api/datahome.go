@@ -1,11 +1,13 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"maps"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
@@ -80,6 +82,7 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 	if x.Installed, err = s.listInstalled(ctx); err != nil {
 		return home.Facts{}, err
 	}
+	home.MarkInstalled(x.Answers, x.Installed)
 	if x.Rollup, err = s.refreshRollup(ctx, f); err != nil {
 		return home.Facts{}, err
 	}
@@ -105,7 +108,7 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 		return home.Facts{}, err
 	}
 	x.StatusOn = setting.Enabled
-	if x.Predictions, x.Accepted, x.Alerts, err = s.readBrainFacts(ctx, f.ID); err != nil {
+	if x.Predictions, x.Accepted, x.Alerts, x.Failed, err = s.readBrainFacts(ctx, f.ID); err != nil {
 		return home.Facts{}, err
 	}
 	r, ok, err := home.ReadStatusResult(ctx, s.deps.Home.Blobs, f.ID)
@@ -116,23 +119,34 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 }
 
 // readBrainFacts is what the action rules read from the brain: the predictions and the accepted outcomes.
-func (s *Server) readBrainFacts(ctx context.Context, id string) (predictions map[string]home.Prediction, accepted map[string]bool, alerts map[string]int64, err error) {
+func (s *Server) readBrainFacts(ctx context.Context, id string) (predictions map[string]home.Prediction, accepted map[string]bool, alerts map[string]int64, failed map[string]string, err error) {
 	if predictions, err = s.readPredictions(ctx, id); err != nil {
-		return nil, nil, nil, err
+		return nil, nil, nil, nil, err
 	}
 	names, err := brain.ListOutcomes(ctx, s.deps.Home.Blobs, id)
-	accepted, alerts = map[string]bool{}, map[string]int64{}
+	accepted, alerts, failed = map[string]bool{}, map[string]int64{}, map[string]string{}
 	for _, n := range names {
 		accepted[n] = true
 		st, _, err := brain.ReadOutcome(ctx, s.deps.Home.Blobs, id, n)
 		if err != nil {
-			return nil, nil, nil, err
+			return nil, nil, nil, nil, err
+		}
+		if st.Latest != nil && st.Latest.State == "failed" && len(st.Champion) == 0 {
+			failed[n] = failedChecks(st.Latest)
 		}
 		if sc := convertScores(st.Scores); sc != nil && sc.Alerts != nil && len(st.Champion) > 0 {
 			alerts[n] = *sc.Alerts
 		}
 	}
-	return predictions, accepted, alerts, err
+	return predictions, accepted, alerts, failed, err
+}
+
+// failedChecks names the checks a failed run did not pass, from the judge's reason after its colon.
+func failedChecks(c *brain.OutcomeCard) string {
+	if _, after, ok := strings.Cut(c.Reason, ": "); ok && after != "" {
+		return after
+	}
+	return cmp.Or(c.Reason, "its gate")
 }
 
 func (s *Server) refreshRollup(ctx context.Context, f home.Family) (*home.Rollup, error) {

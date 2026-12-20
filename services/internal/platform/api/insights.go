@@ -257,8 +257,11 @@ func convertSkipped(skipped []dataset.Skip) *[]gen.SkippedStep {
 // way the data home reads it, and how many negatives of each amount are reversals by the clean rules. Then no page
 // asks for a field the quality page calls not collected, or calls a reversal an error. It starts no scan.
 func (s *Server) design(ctx context.Context, id string) (empty map[string]string, reversed map[string][2]int64) {
+	if s.deps.Home.Blobs == nil || s.deps.Profiles == nil {
+		return nil, nil
+	}
 	f, _, err := s.loadFamily(ctx, id)
-	if err != nil || s.deps.Home.Blobs == nil {
+	if err != nil {
 		return nil, nil
 	}
 	f.Explained = s.explainedRows(ctx, f)

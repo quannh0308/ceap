@@ -68,7 +68,16 @@ func describeLabel(t business.Table, flag, entity string) (string, bool) {
 }
 
 func appNote(app string) string {
-	return "CEAP's own model learns this outcome; the " + packs.AppTitle(app) + " app holds the risky payments"
+	return "CEAP's own model learns this outcome; the " + packs.AppTitle(app) + " app would hold the risky payments, once installed"
+}
+
+// MarkInstalled words the app note of each answer whose app is installed as the app holding the payments now.
+func MarkInstalled(answers []packs.Answer, installed []string) {
+	for i := range answers {
+		if a := &answers[i]; a.App != "" && slices.Contains(installed, a.App) {
+			a.Reason = strings.Replace(a.Reason, appNote(a.App), "CEAP's own model learns this outcome; the "+packs.AppTitle(a.App)+" app holds the risky payments", 1)
+		}
+	}
 }
 
 // pickStandsOut keeps the top facts that are findings; an outlier is a data error and goes to Quality.

@@ -83,6 +83,8 @@ type Facts struct {
 	Accepted map[string]bool
 	// Alerts are the rows with the alert flag of each accepted outcome a champion scored.
 	Alerts map[string]int64
+	// Failed holds the checks the last model of an accepted outcome failed, when no champion is kept.
+	Failed map[string]string
 
 	StatusWritten time.Time
 }
@@ -127,7 +129,7 @@ func SuggestActions(x Facts) []Action {
 	main := x.Family.member(x.Family.ID)
 	out = append(out, Action{ID: ActionStatus, Kind: KindStatus, By: ByCEAP,
 		Title: fmt.Sprintf("Write status columns on every %s (%s)", x.Family.Noun(main.Dataset), formatCount(main.Rows)),
-		Why:   statusWhy(x.Family),
+		Why:   statusWhy(x.Family, slices.Contains(x.Installed, FraudApp)),
 		Count: mainRows(x.Family), Unit: mainUnit(x.Family), Dataset: x.Family.ID, Link: "/data/" + x.Family.ID + "/details/adds"})
 	for i := range out {
 		resolveState(x, &out[i])
@@ -464,10 +466,13 @@ func hasFraudColumn(f Family) bool {
 }
 
 // statusWhy names what the status columns hold; a bank family gets no customer segment, and its risk comes from Fraud check.
-func statusWhy(f Family) string {
+func statusWhy(f Family, fraudApp bool) string {
 	bank := slices.ContainsFunc(f.Group.Packs, func(p packs.Pack) bool { return p.Name == "bank" })
-	if bank && hasFraudColumn(f) {
+	if bank && hasFraudColumn(f) && fraudApp {
 		return fmt.Sprintf("CEAP can write quality flags, the fraud risk from the Fraud check app and the next step next to each of the %s %s.", formatCount(mainRows(f)), Plural(f.Noun(f.ID)))
+	}
+	if bank && hasFraudColumn(f) {
+		return fmt.Sprintf("CEAP can write quality flags and the next step next to each of the %s %s, and the fraud risk once the Fraud check app is installed.", formatCount(mainRows(f)), Plural(f.Noun(f.ID)))
 	}
 	if bank {
 		return fmt.Sprintf("CEAP can write quality flags and the next step next to each of the %s %s.", formatCount(mainRows(f)), Plural(f.Noun(f.ID)))

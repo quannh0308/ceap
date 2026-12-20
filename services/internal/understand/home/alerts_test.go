@@ -1,6 +1,7 @@
 package home
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -30,5 +31,15 @@ func TestAPassedOutcomeOffersTheFraudCheckAppOnlyOnPaysimShapedPayments(t *testi
 	none.Alerts = nil
 	if len(alertActions(none)) != 0 {
 		t.Fatal("no scores, no next action")
+	}
+}
+
+func TestAnAcceptedOutcomeWhoseModelFailedReadsAsStopped(t *testing.T) {
+	x := scoredFamily("paysim_full", "amount", "is_fraud")
+	x.Alerts = nil
+	x.Failed = map[string]string{"label-paysim_full-is_fraud": "too good to be true"}
+	got := labelActions(x)
+	if len(got) != 1 || got[0].State != StateBlocked || got[0].Blocked == "" || !strings.Contains(got[0].Why, "Stopped: the last model failed its checks (too good to be true)") {
+		t.Fatalf("a failed champion is no running action: %+v", got)
 	}
 }

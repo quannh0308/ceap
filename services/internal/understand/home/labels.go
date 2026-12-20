@@ -73,6 +73,10 @@ func labelActions(x Facts) []Action {
 			a.State = StateRunning
 			parts[len(parts)-1] = "Accepted: CEAP learns it in a gated run and scores each new version."
 		}
+		if failed, ok := x.Failed["label-"+l.Dataset+"-"+l.Column]; ok {
+			a.State, a.Blocked = StateBlocked, "Stopped: the model failed its checks, so nothing reads its scores"
+			parts[len(parts)-1] = "Stopped: the last model failed its checks (" + failed + "). No score is used until a model passes."
+		}
 		if !l.Learnable() {
 			a.State, a.Blocked = StateBlocked, fmt.Sprintf("%s positives, under %d, so CEAP cannot learn it yet", formatCount(l.Positives), business.MinLabelPositives)
 		}
