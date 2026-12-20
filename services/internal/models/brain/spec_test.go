@@ -248,3 +248,11 @@ func TestAFeaturesAppChampionWithNoKeptConfigSaysWhyItDidNotScore(t *testing.T) 
 		t.Fatalf("refused score: %s, %d slots", body, len(jobs.slots))
 	}
 }
+
+func TestAddLeakageTakesTheColumnOutOfEveryFeatureRole(t *testing.T) {
+	s := Spec{Numbers: []string{"amount", "newbalance_orig"}, Amounts: []string{"newbalance_orig"}, Leakage: []string{}}
+	s.AddLeakage([]string{"newbalance_orig", "newbalance_orig"})
+	if len(s.Leakage) != 1 || len(s.Numbers) != 1 || len(s.Amounts) != 0 {
+		t.Fatalf("spec = %+v", s)
+	}
+}

@@ -367,3 +367,18 @@ def test_calibration_error_weights_each_chance_bin_by_its_rows() -> None:
         chance_bin=np.asarray([0, 1]),
     )
     assert abs(calibration_error(c, c.positives, c.negatives) - (0 + abs(4 - 5)) / 10010) < 1e-12
+
+
+def test_a_model_with_auc_of_099_or_more_fails_as_too_good_to_be_true() -> None:
+    judged = outcome.flag_too_good({"auc": 0.9999, "passed": True, "failed": []})
+    assert judged["passed"] is False
+    assert judged["failed"] == [outcome.TOO_GOOD]
+    assert outcome.flag_too_good({"auc": 0.93, "passed": True, "failed": []})["passed"] is True
+
+
+def test_a_kept_champion_that_reads_a_leak_or_scores_too_good_is_dropped() -> None:
+    spec: Any = {"leakage": ["newbalance_orig"]}
+    leaky = {"features": ["r_newbalance_orig"], "judge": {"auc": 0.9}}
+    assert not outcome.champion_holds(leaky, spec)
+    assert not outcome.champion_holds({"features": ["r_amount"], "judge": {"auc": 0.9999}}, spec)
+    assert outcome.champion_holds({"features": ["r_amount"], "judge": {"auc": 0.95}}, spec)

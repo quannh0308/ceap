@@ -8621,6 +8621,7 @@ components:
         window: { type: string, pattern: "^(train|calibration|test)$" }
         from: { type: string, format: date-time }
         to: { type: string, format: date-time }
+        span: { type: string, description: "The window in words, such as \"steps 281 to 354 (days 12 to 15)\" when the time column is a step count" }
         positives: { type: integer, format: int64 }
         negatives: { type: integer, format: int64 }
     OutcomeCard:

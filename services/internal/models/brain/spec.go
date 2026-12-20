@@ -91,6 +91,19 @@ func LabelSpec(f home.Family, l business.Label) Spec {
 		label: l.Column, rule: l.Rule, history: historyKey(f, t)})
 }
 
+// AddLeakage marks columns as leakage and takes them out of every feature role, so a stored spec learns again
+// without a column found to give its label away.
+func (s *Spec) AddLeakage(columns []string) {
+	for _, c := range columns {
+		if !slices.Contains(s.Leakage, c) {
+			s.Leakage = append(s.Leakage, c)
+		}
+		for _, role := range []*[]string{&s.Numbers, &s.Categories, &s.Amounts, &s.Distinct} {
+			*role = slices.DeleteFunc(*role, func(n string) bool { return n == c })
+		}
+	}
+}
+
 type specInput struct {
 	name, condition, population, label, rule, history string
 	leakage                                           []string

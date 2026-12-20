@@ -5696,6 +5696,8 @@ export interface components {
             from?: string;
             /** Format: date-time */
             to?: string;
+            /** @description The window in words, such as "steps 281 to 354 (days 12 to 15)" when the time column is a step count */
+            span?: string;
             /** Format: int64 */
             positives: number;
             /** Format: int64 */

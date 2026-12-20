@@ -156,6 +156,9 @@ func exactLabelRole(active []packs.Pack, plainName string) bool {
 	return false
 }
 
+// afterEvent names a column recorded after the event a label is about, such as the balance after a transfer.
+var afterEvent = regexp.MustCompile(`(?i)^(new|post|after|closing)_?bal|bal(ance)?_?(after|new|post)$|^error_?bal`)
+
 func findLeakage(g Group, t Table, l Label) []Leak {
 	var out []Leak
 	for i := range t.Columns {
@@ -166,6 +169,8 @@ func findLeakage(g Group, t Table, l Label) []Leak {
 			out = append(out, Leak{Dataset: t.Dataset, Column: c.Name, Reason: "set by the data generator from the label or its scenario"})
 		case isCopy(t, c, l):
 			out = append(out, Leak{Dataset: t.Dataset, Column: c.Name, Reason: "a copy of " + l.Column})
+		case afterEvent.MatchString(c.Name):
+			out = append(out, Leak{Dataset: t.Dataset, Column: c.Name, Reason: "recorded after the event, so it gives the label away"})
 		}
 	}
 	for _, other := range g.Tables {

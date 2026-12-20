@@ -68,7 +68,7 @@ func describeLabel(t business.Table, flag, entity string) (string, bool) {
 }
 
 func appNote(app string) string {
-	return "CEAP's own models do not learn this outcome; the " + packs.AppTitle(app) + " app does"
+	return "CEAP's own model learns this outcome; the " + packs.AppTitle(app) + " app holds the risky payments"
 }
 
 // pickStandsOut keeps the top facts that are findings; an outlier is a data error and goes to Quality.

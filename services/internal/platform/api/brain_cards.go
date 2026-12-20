@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -155,6 +156,7 @@ func convertCard(c *brain.OutcomeCard, predicts string) gen.OutcomeCard {
 		out.TestRows = &c.TestRows
 	}
 	fillJudge(&out, c.Judge)
+	flagTooGood(&out, c)
 	fillSample(&out, c)
 	drivers := make([]gen.Driver, 0, len(c.Drivers))
 	for _, d := range c.Drivers {
@@ -186,6 +188,24 @@ func listLimits(c *brain.OutcomeCard) []string {
 			c.Cuts[0], c.Cuts[0], c.Cuts[1], c.Cuts[1])}, limits...)
 	}
 	return limits
+}
+
+// TooGoodAUC is the test AUC at which a model is a leak until shown otherwise.
+const TooGoodAUC = 0.99
+
+const tooGood = "too good to be true: an AUC of 0.99 or more means a feature likely gives the label away, check for leaks"
+
+// flagTooGood fails a stored card whose test AUC is TooGoodAUC or more, as the brain job now does.
+func flagTooGood(out *gen.OutcomeCard, c *brain.OutcomeCard) {
+	if out.Auc == nil || *out.Auc < TooGoodAUC || c.State != "passed" {
+		return
+	}
+	no := false
+	out.State, out.Passed = "failed", &no
+	out.Reason = optionalText(fmt.Sprintf("AUC %.3f is %s", *out.Auc, tooGood))
+	if out.Failed != nil && !slices.Contains(*out.Failed, tooGood) {
+		*out.Failed = append(*out.Failed, tooGood)
+	}
 }
 
 func fillSample(out *gen.OutcomeCard, c *brain.OutcomeCard) {
@@ -265,9 +285,45 @@ func convertWindows(c *brain.OutcomeCard) *[]gen.OutcomeWindow {
 		if b := bounds[w]; b[1] > 0 {
 			win.To = epochTime(b[1])
 		}
+		win.Span = optionalText(windowSpan(c, w))
 		out = append(out, win)
 	}
 	return &out
+}
+
+// windowSpan says a window in words: its dates, or its steps with the days they cover when a step is one hour.
+func windowSpan(c *brain.OutcomeCard, w string) string {
+	if len(c.Cuts) != 2 {
+		return ""
+	}
+	a, b := c.Cuts[0], c.Cuts[1]
+	if isClock(c.Cuts) {
+		return map[string]string{"train": "before " + epochDay(a), "calibration": epochDay(a) + " to " + epochDay(b), "test": "from " + epochDay(b)}[w]
+	}
+	unit, hourly := "steps", stepHours(c)
+	day := func(v float64) string { return strconv.Itoa(int(v-1)/24 + 1) }
+	switch {
+	case w == "train" && hourly:
+		return fmt.Sprintf("%s before %g (days 1 to %s)", unit, a, day(a-1))
+	case w == "calibration" && hourly:
+		return fmt.Sprintf("%s %g to %g (days %s to %s)", unit, a, b-1, day(a), day(b-1))
+	case w == "test" && hourly:
+		return fmt.Sprintf("%s from %g (day %s on)", unit, b, day(b))
+	}
+	return map[string]string{"train": fmt.Sprintf("%s before %g", unit, a), "calibration": fmt.Sprintf("%s %g to %g", unit, a, b-1), "test": fmt.Sprintf("%s from %g", unit, b)}[w]
+}
+
+// stepHours says whether the outcome's time column is a step count where one step is one hour, as PaySim's step is.
+func stepHours(c *brain.OutcomeCard) bool {
+	var spec struct {
+		Entity struct {
+			Time string `json:"time"`
+		} `json:"entity"`
+	}
+	if len(c.Spec) == 0 || json.Unmarshal(c.Spec, &spec) != nil {
+		return false
+	}
+	return strings.EqualFold(spec.Entity.Time, "step")
 }
 
 // isClock says whether the cuts are epoch seconds after 1973, so they read as dates; a step count does not.

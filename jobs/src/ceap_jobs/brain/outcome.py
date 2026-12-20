@@ -31,6 +31,11 @@ MAX_POSITIVES = 1_000_000
 MAX_SAMPLE = 5_000_000
 NEGATIVE_RATIO = {"full": 20, "first": 5}
 LEAK_AUC = 0.98
+TOO_GOOD_AUC = 0.99
+TOO_GOOD = (
+    "too good to be true: an AUC of 0.99 or more means a feature likely gives the label away,"
+    " check for leaks"
+)
 TOP_DRIVERS = 8
 DRIFT_FEATURES = 20
 CALIBRATION_BLOCKS = 1000
@@ -493,7 +498,7 @@ def learn(
         calibrator,
         load,
     ).cache()
-    judged = judge_cells(build_cells(scored), draws=draws)
+    judged = flag_too_good(judge_cells(build_cells(scored), draws=draws))
     out |= {
         "features": names,
         "suspected": leaks,
@@ -514,6 +519,13 @@ def learn(
     out["_model"] = raw
     out["_scored"] = scored
     return out
+
+
+def flag_too_good(j: dict[str, Any]) -> dict[str, Any]:
+    """Fails a model whose test AUC is 0.99 or more: so perfect a score is a leak until shown."""
+    if j.get("auc", 0) < TOO_GOOD_AUC:
+        return j
+    return j | {"passed": False, "failed": [*j.get("failed", []), TOO_GOOD]}
 
 
 def describe_result(j: dict[str, Any]) -> str:
@@ -612,8 +624,18 @@ def record(
     body |= {"spec": spec, "latest": card}
     if result.get("state") == "passed":
         body["champion"] = champion_of(result, run, stamp, spec)
+    elif body.get("champion") and not champion_holds(body["champion"], spec):
+        body.pop("champion")
     put_blob(db, table, pk, outcome_sk(spec), body, stamp)
     return card
+
+
+def champion_holds(champion: dict[str, Any], spec: Spec) -> bool:
+    """A kept champion stays only while it reads no leakage column and its AUC is below too good."""
+    leaks = {f"r_{c}" for c in spec.get("leakage", [])} | set(spec.get("leakage", []))
+    if leaks & set(champion.get("features") or []):
+        return False
+    return float((champion.get("judge") or {}).get("auc", 0)) < TOO_GOOD_AUC
 
 
 def champion_of(result: dict[str, Any], run: str, stamp: str, spec: Spec) -> dict[str, Any]:

@@ -2,6 +2,7 @@ package home
 
 import (
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -103,8 +104,15 @@ func TestPaySimMarksIsFlaggedFraudAsTheRuleNotALabel(t *testing.T) {
 		t.Fatalf("labels = %+v", x.Family.Labels)
 	}
 	l := x.Family.Labels[0]
-	if l.Column != "is_fraud" || l.Rule != "is_flagged_fraud" || len(l.Leakage) != 0 {
+	if l.Column != "is_fraud" || l.Rule != "is_flagged_fraud" {
 		t.Errorf("label = %+v", l)
+	}
+	var leaks []string
+	for _, k := range l.Leakage {
+		leaks = append(leaks, k.Column)
+	}
+	if !slices.Equal(leaks, []string{"newbalance_orig", "newbalance_dest"}) {
+		t.Errorf("the balances after the transfer must be leakage, got %v", leaks)
 	}
 }
 

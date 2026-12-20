@@ -58,7 +58,9 @@ func (t *Tally) Add(state string) {
 }
 
 // Total is every action counted.
-func (t Tally) Total() int { return t.Accepted + t.Testing + t.Waiting + t.Person + t.Running + t.Blocked }
+func (t Tally) Total() int {
+	return t.Accepted + t.Testing + t.Waiting + t.Person + t.Running + t.Blocked
+}
 
 // Started is every action a person accepted or started, or that runs.
 func (t Tally) Started() int { return t.Accepted + t.Testing + t.Waiting + t.Running }

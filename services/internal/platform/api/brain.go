@@ -160,12 +160,23 @@ func (s *Server) relearnAccepted(ctx context.Context, f home.Family) (int, error
 		}
 		t := f.Table(spec.Label.Table)
 		spec.Label.Version = t.Version
+		spec.AddLeakage(labelLeakage(f, name))
 		if err := brain.LearnSpec(ctx, s.deps.Home.Blobs, s.deps.Home.Learn, f.ID, spec, t.Rows, positivesOf(f, name, t.Rows), s.deps.Now().UTC()); err != nil {
 			return started, err
 		}
 		started++
 	}
 	return started, nil
+}
+
+// labelLeakage is the leakage the miner now finds for a label outcome, so a stored spec drops a column found later.
+func labelLeakage(f home.Family, name string) []string {
+	for i := range f.Labels {
+		if l := &f.Labels[i]; "label-"+l.Dataset+"-"+l.Column == name {
+			return brain.LabelSpec(f, *l).Leakage
+		}
+	}
+	return nil
 }
 
 // positivesOf is a label outcome's positive count; a named spec sizes for the largest sample, as its positives are not counted yet.

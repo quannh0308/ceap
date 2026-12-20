@@ -20,8 +20,8 @@ type Pinner interface {
 
 // Input is what CEAP knows about a family when it draws its pipeline.
 type Input struct {
-	Facts    home.Facts
-	Actions  []home.Action
+	Facts   home.Facts
+	Actions []home.Action
 	// Tally counts every action, business actions included, by where it stands; zero means count Actions alone.
 	Tally    home.Tally
 	Brain    brain.State

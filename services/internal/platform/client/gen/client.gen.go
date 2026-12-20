@@ -5792,8 +5792,11 @@ type OutcomeWindow struct {
 	From      *time.Time `json:"from,omitempty"`
 	Negatives int64      `json:"negatives"`
 	Positives int64      `json:"positives"`
-	To        *time.Time `json:"to,omitempty"`
-	Window    string     `json:"window"`
+
+	// Span The window in words, such as "steps 281 to 354 (days 12 to 15)" when the time column is a step count
+	Span   *string    `json:"span,omitempty"`
+	To     *time.Time `json:"to,omitempty"`
+	Window string     `json:"window"`
 }
 
 // OwnedList defines model for OwnedList.
