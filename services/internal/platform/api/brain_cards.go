@@ -192,7 +192,7 @@ func convertCard(c *brain.OutcomeCard, predicts string) gen.OutcomeCard {
 }
 
 func listLimits(c *brain.OutcomeCard) []string {
-	limits := []string{"outcome models are left out of the 40c slices and the 40d memos in 44: both read shop columns"}
+	limits := []string{}
 	if slices.ContainsFunc(c.Leakage, func(col string) bool { return slices.Contains(generatorColumns, col) }) {
 		limits = append(limits, syntheticLimit)
 	}

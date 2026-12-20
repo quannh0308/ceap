@@ -300,7 +300,7 @@ func modelOf(lm *gen.LearnedModel) (cube.Model, bool) {
 		}
 	}
 	if c.Limits != nil {
-		m.Limits = slices.DeleteFunc(slices.Clone(*c.Limits), func(l string) bool { return strings.Contains(l, "40c slices") })
+		m.Limits = slices.Clone(*c.Limits)
 	}
 	return m, true
 }
