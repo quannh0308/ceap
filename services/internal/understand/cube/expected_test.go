@@ -71,3 +71,12 @@ func TestAMixedValueWithNoWhollyBlankOneIsAGap(t *testing.T) {
 		t.Fatal("blanks mostly on one value but wholly on none are a gap")
 	}
 }
+
+func TestANegativeBandReadsFromItsLargerSize(t *testing.T) {
+	if got := bandWords("-100.00 to 1000.00"); got != "minus 1,000 to minus 100" {
+		t.Fatalf("got %q", got)
+	}
+	if got := bandWords("100.00 to 1000.00"); got != "100 to 1,000" {
+		t.Fatalf("got %q", got)
+	}
+}

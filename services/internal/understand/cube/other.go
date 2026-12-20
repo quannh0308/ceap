@@ -322,16 +322,16 @@ func number(s string) float64 {
 	return v
 }
 
-// bandWords writes an amount band such as "100000.00 to 1000000.00" as "100,000 to 1,000,000".
+// bandWords writes an amount band such as "100000.00 to 1000000.00" as "100,000 to 1,000,000". The cube writes a
+// negative band as its size with a sign in front, so "-100.00 to 1000.00" is -1,000 to -100.
 func bandWords(band string) string {
 	neg := strings.HasPrefix(band, "-")
 	lo, hi, ok := strings.Cut(strings.TrimPrefix(band, "-"), " to ")
 	if !ok {
 		return band
 	}
-	out := plain(number(lo)) + " to " + plain(number(hi))
 	if neg {
-		return "minus " + out
+		return "minus " + plain(number(hi)) + " to minus " + plain(number(lo))
 	}
-	return out
+	return plain(number(lo)) + " to " + plain(number(hi))
 }
