@@ -4,6 +4,8 @@ import { describeHit, matchModels, mergeHits } from './GoTo';
 test('the monitor line reads in words: a test shift, a drift score with its line once, columns as words', () => {
   expect(plainHealth('Watch (planted: +5 days on days_to_delivery for orders in SP): PSI 0.390, then PSI 0.172.'))
     .toBe('Watch (a test shift CEAP added on purpose: +5 days on days to delivery for orders in SP): drift score 0.390 (0.2 or more counts as drifted), then drift score 0.172.');
+  expect(plainHealth('Watch on data version 108 (planted: a test copy where CEAP added 5 days to the days from purchase to delivery on purpose): flagged'))
+    .toBe('Watch on data version 108 (a test copy where CEAP added 5 days to the days from purchase to delivery on purpose): flagged');
 });
 
 test('search finds a model by its outcome and family, names no raw id, and puts test copies last', () => {

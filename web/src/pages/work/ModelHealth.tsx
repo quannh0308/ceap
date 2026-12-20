@@ -12,7 +12,8 @@ import { plainHealth } from './ModelsPage';
 import { familyName, readableName } from '../../lib/words';
 
 function replayWords(replay: string): string {
-  return plainHealth(replay.replace(/^planted: /, 'a test shift CEAP added on purpose: '));
+  if (/^planted: a test copy/.test(replay)) return plainHealth(replay.slice('planted: '.length));
+  return plainHealth(replay.replace(/^planted: /, 'a test shift CEAP added on purpose: ').replace(/^planted$/, 'a test shift CEAP added on purpose'));
 }
 
 const HEALTH_TONES: Record<string, Tone> = { healthy: 'success', watch: 'warning', attention: 'error', not_monitored: 'neutral' };
@@ -243,7 +244,7 @@ function BackLinks({ family }: { family?: string }) {
 function Notes({ h }: { h: ModelHealth }) {
   return (
     <>
-      {h.replay && <Banner tone="info" icon="info">Data version {h.dataVersion}: {replayWords(h.replay)}. The labels are real; only the arrival of versions is replayed{h.replay.startsWith('planted') ? ', and the shift is planted' : ''}.</Banner>}
+      {h.replay && <Banner tone="info" icon="info">Data version {h.dataVersion}: {replayWords(h.replay)}. The labels are real; only the arrival of versions is replayed.</Banner>}
       {h.skipped && <Banner tone="info" icon="info">{plainHealth(h.skipped)} This is a cost cap: the monitor runs at most 2 times a day per dataset and up to USD 5.00 a month. The next data version starts the next run.</Banner>}
       {h.attention && h.dataVersion && <Banner tone="warning" icon="info">{plainHealth(h.attention)}</Banner>}
       {h.next && !h.attention && <p className="next-step"><strong>Next:</strong> {plainHealth(h.next)} <Link to={`/models/${h.ref}/remedy`} className="text-link">Remedies</Link></p>}

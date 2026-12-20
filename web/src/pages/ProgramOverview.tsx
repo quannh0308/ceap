@@ -2,7 +2,7 @@ import { PinToReport } from './work/PinToReport';
 import { SourceButton } from './work/SourcePanel';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { latestRealRun, realRunWindow, today, useDataset, useReadout, useRun, type ProgramSpec, type Readout, type RunSummary } from '../api/queries';
+import { isReplay, latestRealRun, realRunWindow, today, useDataset, useReadout, useRun, type ProgramSpec, type Readout, type RunSummary } from '../api/queries';
 import { describeAction } from '../lib/goal';
 import { count, day, percent } from '../lib/format';
 import { goalTitle, actedHeading, buildActedSegments, deliverySentence, valueSentence, buildEligibleSegments, eligibleHeading, describeFunnel, resultSentence, waitingSentence } from '../lib/sentences';
@@ -134,18 +134,24 @@ export function SetupChecklist({ id, datasetId, runs }: { id: string; datasetId:
   );
 }
 
-export function describeProgram(spec: ProgramSpec, datasetId: string): string[] {
+function describeDoing(actions: string, channels: string[], replay: boolean): string {
+  const by = channels.length > 0 ? ` by ${channels.map((c) => label(c).toLowerCase()).join(' or ')}` : '';
+  if (!replay) return `For each gap it finds, CEAP will ${actions}${by}.`;
+  return `For each gap it finds, CEAP would ${actions}${by}. The data has no contact column, so its runs send nothing: they replay the answers the data already holds.`;
+}
+
+export function describeProgram(spec: ProgramSpec, datasetId: string, replay = false): string[] {
   const channels = [...new Set((spec.actions ?? []).map((a) => a.channel).filter((c): c is string => Boolean(c)))];
   const actions = (spec.actions ?? []).map(describeAction).join(', else ');
   const lines = [`${goalTitle(spec)}.`, `It reads ${readableName(datasetId)}.`];
-  if (actions) lines.push(`For each gap it finds, CEAP will ${actions}${channels.length > 0 ? ` by ${channels.map((c) => label(c).toLowerCase()).join(' or ')}` : ''}.`);
+  if (actions) lines.push(describeDoing(actions, channels, replay));
   if (spec.holdout) lines.push(`It keeps ${percent(spec.holdout)} as the control group.`);
   if (spec.rank?.model) lines.push(`The model ${readableName(spec.rank.model)} picks which records come first.`);
   return lines;
 }
 
-function WhatItDoes({ spec, datasetId }: { spec: ProgramSpec; datasetId: string }) {
-  const [goal, ...rest] = describeProgram(spec, datasetId);
+function WhatItDoes({ spec, datasetId, replay }: { spec: ProgramSpec; datasetId: string; replay: boolean }) {
+  const [goal, ...rest] = describeProgram(spec, datasetId, replay);
   return (
     <Card title="What this program does">
       <p className="result-sentence">{goal}</p>
@@ -158,7 +164,7 @@ export function ProgramOverview({ id, datasetId, runs, spec }: { id: string; dat
   const latest = latestRealRun(runs);
   return (
     <>
-      <WhatItDoes spec={spec} datasetId={datasetId} />
+      <WhatItDoes spec={spec} datasetId={datasetId} replay={runs.some(isReplay)} />
       {!latest && <SetupChecklist id={id} datasetId={datasetId} runs={runs} />}
       <Results id={id} runs={runs} />
       {latest && <LatestRun runId={latest.runId} />}

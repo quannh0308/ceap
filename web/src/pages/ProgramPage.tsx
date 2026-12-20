@@ -14,7 +14,7 @@ import { ProgramOverview } from './ProgramOverview';
 import { ProgramRuns, readHandOffFormat, readReceiptDays } from './ProgramRuns';
 import { ProgramSetup } from './ProgramSetup';
 
-export const STATUS_LABELS = { live: 'Live', practice: 'Practice runs only', new: 'Not run yet' };
+export const STATUS_LABELS = { live: 'Live', replay: 'Practice, no contact column', practice: 'Practice runs only', new: 'Not run yet' };
 
 export function buildTabs(): TabItem[] {
   return [{ id: 'overview', label: 'Overview' }, { id: 'runs', label: 'Runs' }, { id: 'setup', label: 'Setup' }, { id: 'candidates', label: 'Candidates' }];

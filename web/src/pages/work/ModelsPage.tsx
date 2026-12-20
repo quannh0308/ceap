@@ -39,6 +39,7 @@ function Verdict({ row }: { row: ModelRow }) {
 export function plainHealth(text: string): string {
   let explained = false;
   return text
+    .replace(/\(planted: (a test copy[^)]*)\)/g, '($1)')
     .replace(/\(planted: ([^)]*)\)/g, (_, what: string) => `(a test shift CEAP added on purpose: ${what})`)
     .replace(/PSI (\d+(?:\.\d+)?)/g, (_, v: string) => {
       if (explained) return `drift score ${v}`;

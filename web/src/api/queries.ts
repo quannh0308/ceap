@@ -122,11 +122,11 @@ export function useAlarms() {
 }
 
 export function latestRealRun(runs: RunSummary[]): RunSummary | undefined {
-  return [...runs].filter((r) => r.mode === 'live').sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
+  return [...runs].filter(ranForReal).sort((a, b) => b.startedAt.localeCompare(a.startedAt))[0];
 }
 
 export function realRunWindow(runs: RunSummary[], today: string): { from: string; to: string } | null {
-  const days = runs.filter((r) => r.mode === 'live').map((r) => r.startedAt.slice(0, 10)).sort();
+  const days = runs.filter(ranForReal).map((r) => r.startedAt.slice(0, 10)).sort();
   if (days.length === 0) return null;
   return { from: days[0], to: days[days.length - 1] > today ? days[days.length - 1] : today };
 }
@@ -151,7 +151,16 @@ export function sortRuns(runs: RunSummary[]): RunSummary[] {
   return [...runs].sort((a, b) => b.startedAt.localeCompare(a.startedAt));
 }
 
-export function programStatus(runs: RunSummary[]): 'live' | 'practice' | 'new' {
+export function isReplay(run: { mode: string }): boolean {
+  return run.mode === 'replay';
+}
+
+export function ranForReal(run: { mode: string }): boolean {
+  return run.mode === 'live' || isReplay(run);
+}
+
+export function programStatus(runs: RunSummary[]): 'live' | 'replay' | 'practice' | 'new' {
   if (runs.some((r) => r.mode === 'live')) return 'live';
+  if (runs.some((r) => isReplay(r))) return 'replay';
   return runs.length > 0 ? 'practice' : 'new';
 }

@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { useApi } from '../api/context';
-import { sortRuns, useRuns, type Run, type RunSummary } from '../api/queries';
+import { ranForReal, sortRuns, useRuns, type Run, type RunSummary } from '../api/queries';
 import { readData } from '../api/result';
 import { count } from '../lib/format';
 import { label } from '../lib/words';
@@ -30,7 +30,7 @@ export function readHandOffFormat(spec: { actions?: { kind: string; format?: str
 }
 
 export function handOffFile(programId: string, run: RunSummary, format: string, detail?: Run): string {
-  if (run.mode !== 'live' || !detail?.counts) return '';
+  if (!ranForReal(run) || !detail?.counts) return '';
   return `${count(detail.counts.executed)} in handoff/${programId}/${run.runId}.${format}`;
 }
 

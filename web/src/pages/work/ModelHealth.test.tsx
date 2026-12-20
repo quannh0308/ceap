@@ -23,7 +23,7 @@ test('the model health page leads with the verdict, then five loop 2 cards and t
   expect(within(cards[3]).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/low-score-risk@olist_orders/remedy');
   const titles = [...container.querySelectorAll('.card h2, .card h3')].map((h) => h.textContent);
   expect(titles).toEqual(['Data drift per feature', 'Prediction drift', 'Training-serving skew (known at training)', 'Labels', 'Champion vs challenger', 'Health over data versions']);
-  expect(screen.getByText(/Data version 7: a test shift CEAP added on purpose/)).toHaveTextContent('and the shift is planted');
+  expect(screen.getByText(/Data version 7: a test shift CEAP added on purpose/)).not.toHaveTextContent('and the shift is planted');
   await expectNoSeriousIssues(container);
 });
 

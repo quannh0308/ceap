@@ -1,7 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useApi } from '../api/context';
-import { runsQuery, sortRuns, useAlarms, useApps, useDatasets, type ExecutorConfig, type RunSummary } from '../api/queries';
+import { runsQuery, sortRuns, useApps, useDatasets, type ExecutorConfig, type RunSummary } from '../api/queries';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
 import { count } from '../lib/format';
@@ -14,7 +14,6 @@ import { findProposal, ProposalCard, useProposals } from './Proposal';
 
 type Dataset = components['schemas']['Dataset'];
 type AppSummary = components['schemas']['AppSummary'];
-type Alarm = components['schemas']['Alarm'];
 
 export interface AttentionItem {
   key: string;
@@ -79,25 +78,19 @@ export function findAppItems(apps: AppSummary[]): AttentionItem[] {
   return apps.filter((a) => /FAILED/.test(a.installed?.stackStatus ?? '')).map((a) => ({ key: `app-${a.id}`, text: `Installing ${readableName(a.id)} failed`, to: `/apps/${a.id}` }));
 }
 
-export function findAlarmItems(alarms: Alarm[]): AttentionItem[] {
-  return alarms.map((a) => ({ key: `alarm-${a.name}`, text: `Stage alarm: ${a.description}`, to: '/settings' }));
-}
-
 function useAttention(ids: string[]): { items: AttentionItem[]; checking: boolean } {
   const api = useApi();
   const datasets = useDatasets(useUnit());
   const shared = useSharedWithMe();
   const apps = useApps();
-  const alarms = useAlarms();
   const ready = (datasets.data?.items ?? []).map((d) => d.id).filter((id) => !shared.has(id) && !isTestCopy(id));
   const details = useQueries({ queries: ready.map((id) => ({ queryKey: ['dataset', id], queryFn: async () => readData(await api.GET('/datasets/{id}', { params: { path: { id } } })) })) });
   const insights = useQueries({ queries: ready.map((id) => ({ queryKey: ['insights', id], queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });
   const needs = useQueries({ queries: ready.map((id) => ({ queryKey: ['needs', id], queryFn: async () => readData(await api.GET('/datasets/{id}/needs', { params: { path: { id } } })) })) });
   const runs = useQueries({ queries: ids.map((id) => runsQuery(api, id)) });
   const configs = useQueries({ queries: ids.map((id) => ({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) })) });
-  const checking = [datasets, apps, alarms, ...details, ...insights, ...needs, ...runs, ...configs].some((q) => q.isLoading);
+  const checking = [datasets, apps, ...details, ...insights, ...needs, ...runs, ...configs].some((q) => q.isLoading);
   const items = [
-    ...findAlarmItems(alarms.data?.items ?? []),
     ...ids.flatMap((id, i) => findRunItems(id, runs[i].data?.items ?? [])),
     ...findDatasetItems(details.flatMap((d) => (d.data ? [d.data] : []))),
     ...findGrowthItems(insights.flatMap((d) => (d.data ? [d.data] : []))),

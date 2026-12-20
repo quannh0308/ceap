@@ -8,6 +8,7 @@ export const WORDS: Record<string, string> = {
   none: 'No action fits',
   dry_run: 'Practice run',
   live: 'Real run',
+  replay: 'Practice on replayed answers',
   running: 'Running',
   awaiting_approval: 'Waits for approval',
   rejected: 'Rejected',

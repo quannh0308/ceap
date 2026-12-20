@@ -3,6 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom';
 import { useApi, useAppConfig } from '../api/context';
 import { BANK_TOUR, readTourReached } from '../components/tour';
 import { readData } from '../api/result';
+import { useAlarms } from '../api/queries';
 import { Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { TabPanel, Tabs } from '../ui/Tabs';
 import { AgentAccess } from './AgentAccess';
@@ -17,6 +18,16 @@ const SECTIONS = [
   { id: 'about', label: 'About' },
 ];
 
+function StageAlarms() {
+  const alarms = useAlarms().data?.items ?? [];
+  if (alarms.length === 0) return null;
+  return (
+    <Card title={`Stage alarms (${alarms.length})`}>
+      <ul className="plain-list">{alarms.map((a) => <li key={a.name}>{a.description}</li>)}</ul>
+    </Card>
+  );
+}
+
 function AboutSection() {
   const api = useApi();
   const config = useAppConfig();
@@ -25,6 +36,7 @@ function AboutSection() {
   if (health.isError) return <ErrorState error={health.error} onRetry={() => void health.refetch()} />;
   return (
     <>
+    <StageAlarms />
     <Card title="This CEAP">
       <dl className="facts">
         <div><dt>Stage</dt><dd>{health.data.stage}</dd></div>

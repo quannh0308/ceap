@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { programStatus, readSpec, realRunWindow, sortRuns, today, useProgram, useProgramIds, useProgramRuns, useReadout, useRuns, type RunSummary } from '../api/queries';
+import { programStatus, ranForReal, readSpec, realRunWindow, sortRuns, today, useProgram, useProgramIds, useProgramRuns, useReadout, useRuns, type RunSummary } from '../api/queries';
 import { count } from '../lib/format';
 import { useUnit } from '../lib/unit';
 import { resultSentence } from '../lib/sentences';
@@ -29,11 +29,12 @@ export function hoursToNextUpdate(now: Date, hourUtc = 2): number {
 
 const STATUS_CHIPS = {
   live: <Chip tone="primary">Live</Chip>,
+  replay: <Chip>Practice, no contact column</Chip>,
   practice: <Chip tone="warning">Practice runs only</Chip>,
 };
 
 function recentRealRuns(runs: RunSummary[], now: number): string[] {
-  return runs.filter((r) => r.mode === 'live' && now - Date.parse(r.startedAt) < WEEK_MS).map((r) => r.runId);
+  return runs.filter((r) => ranForReal(r) && now - Date.parse(r.startedAt) < WEEK_MS).map((r) => r.runId);
 }
 
 function FixedThisWeek({ runIds }: { runIds: string[] }) {

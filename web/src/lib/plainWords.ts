@@ -102,7 +102,7 @@ export function plainWords(text: string): string {
   for (const [pattern, words] of PHRASES) out = out.replace(pattern, words);
   out = out.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (name) => COLUMN_WORDS[name] ?? name.replace(/_id$/, '').replace(/_/g, ' '));
   out = out.replace(/\b(pulocationid|dolocationid|ratecodeid)\b/gi, (name) => COLUMN_WORDS[name.toLowerCase()]);
-  return out.replace(VALUES, (code) => VALUE_WORDS[code]);
+  return out.replace(VALUES, (code) => VALUE_WORDS[code]).replace(/\b([\w-]+(?: [\w-]+)*) \(\1\)/g, '$1');
 }
 
 const RULE_WORDS: [RegExp, string][] = [

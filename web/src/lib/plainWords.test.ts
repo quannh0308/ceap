@@ -25,5 +25,6 @@ test('payment types, kind filters and negative bands read in words', () => {
 test('a check rule and a table named after its rows read in words', () => {
   expect(ruleWords("param_4 IS NOT NULL OR param_4 = ''")).toBe('Param 4 has a value or param 4 is blank.');
   expect(ruleWords('trip_distance >= 0 AND fare_amount <> 0')).toBe('Trip distance is at least 0 and fare is not 0.');
+  expect(plainWords('Ideas on VYBER (cash withdrawal) and PRIJEM')).toBe('Ideas on cash withdrawal and money in');
   expect(plainWords('610 of 32,951 products in olist_products (1.9%) have no photos qty.')).toBe('610 of 32,951 products (1.9%) have no photo count.');
 });
