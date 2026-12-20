@@ -54,7 +54,16 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	if err != nil {
 		return nil, err
 	}
+	listed := map[string]bool{}
+	for i := range rows {
+		listed[rows[i].Family] = true
+	}
+	datasetRows, err := s.listDatasetModelRows(ctx, reach, listed)
+	if err != nil {
+		return nil, err
+	}
 	rows = append(rows, programRows...)
+	rows = append(rows, datasetRows...)
 	portfolio.Sort(rows)
 	out := gen.ModelList{Items: make([]gen.ModelRow, 0, len(rows))}
 	for i := range rows {

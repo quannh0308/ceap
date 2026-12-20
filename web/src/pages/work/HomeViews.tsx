@@ -1,6 +1,7 @@
 import { useQueries } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { SOON_MS, useSoon } from '../../lib/soon';
+import { isTestCopy } from '../../lib/testData';
 import { useApi } from '../../api/context';
 import { useDatasets, useProgramList } from '../../api/queries';
 import { readData } from '../../api/result';
@@ -43,7 +44,7 @@ export function ViewAs({ view, onChange }: { view: View; onChange: (v: View) => 
 export function useFamilyMains(unit?: string): string[] {
   const datasets = useDatasets(unit).data?.items ?? [];
   const programs = useProgramList(unit).data?.items ?? [];
-  const ready = datasets.filter((d) => d.status === 'READY' && d.confirmed !== false);
+  const ready = datasets.filter((d) => d.status === 'READY' && d.confirmed !== false && !isTestCopy(d.id));
   return groupFamilies(ready, programs).flatMap((g) => (g.main ? [g.main] : g.members.map((m) => m.id)));
 }
 

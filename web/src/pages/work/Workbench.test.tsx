@@ -83,14 +83,14 @@ test('/models opens the models page and /settings/models redirects to it; Report
   expect(await screen.findByText('No memo yet')).toBeInTheDocument();
 });
 
-test('Go to opens with / and Ctrl+K and finds a dataset by name', async () => {
+test('Go to opens with / and Ctrl+K and finds a dataset by its name in words', async () => {
   renderApp('/');
   await screen.findByRole('heading', { level: 1 });
   fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
   const box = screen.getByRole('combobox');
   await waitFor(() => expect(box).toHaveFocus());
   await userEvent.type(box, 'olist');
-  expect(await screen.findByRole('option', { name: /olist_orders/ })).toBeInTheDocument();
+  expect((await screen.findAllByRole('option', { name: /^Data ?Olist Orders/ }))[0]).not.toHaveTextContent('olist_orders');
   await userEvent.keyboard('{Enter}');
   expect(await screen.findByRole('navigation', { name: 'Data sections' })).toBeInTheDocument();
   expect(isGoToKey({ key: '/', ctrlKey: false, metaKey: false, target: document.body })).toBe(true);

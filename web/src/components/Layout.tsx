@@ -14,6 +14,7 @@ import { UnitReachNote } from './UnitReachNote';
 import { useUnit } from '../lib/unit';
 import { SourceProvider } from '../pages/work/SourcePanel';
 import { useModels, useMemos } from '../pages/work/docQueries';
+import { SOON_MS, useSoon } from '../lib/soon';
 import { useOpenDataProposals } from '../pages/work/HomeViews';
 
 export const DEV_SIGN_IN_STAGE = 'dev';
@@ -46,7 +47,7 @@ export function useBadges(): Record<string, number> {
   const proposals = itemsOf(useProposals(unit).data);
   const dataProposals = useOpenDataProposals(unit);
   const memos = itemsOf(useMemos(unit).data);
-  const models = itemsOf(useModels(unit).data);
+  const models = itemsOf(useModels(unit, false, useSoon(SOON_MS * 2)).data);
   return keepPositive({
     '/': proposals.filter((p) => p.status === 'open').length,
     '/data': dataProposals,

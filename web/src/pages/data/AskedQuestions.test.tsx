@@ -23,11 +23,22 @@ test('Actions lists the questions CEAP asked with rank, method, readiness, cost,
   expect(screen.getByRole('region', { name: 'What this data cannot answer' })).toHaveTextContent('Personal and key columns');
 });
 
-test('picking a role asks again for that role', async () => {
+test('a role is saved only after Save and the confirm, and Cancel keeps the stored role', async () => {
+  let puts = 0;
+  server.events.on('request:start', ({ request }) => { if (request.method === 'PUT' && request.url.endsWith('/role')) puts += 1; });
   renderApp('/data/olist_orders/actions');
-  await userEvent.click(await screen.findByRole('button', { name: 'Finance' }));
-  expect(await screen.findByText(/You picked this role/)).toBeInTheDocument();
-  expect(screen.getByRole('button', { name: 'Finance' })).toHaveAttribute('aria-pressed', 'true');
+  const select = await screen.findByRole('combobox', { name: 'Role' });
+  await userEvent.selectOptions(select, 'Finance');
+  expect(puts).toBe(0);
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Cancel' }));
+  expect(puts).toBe(0);
+  await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+  await userEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Save Finance' }));
+  expect(await screen.findByText(/Someone picked this role/)).toBeInTheDocument();
+  expect(puts).toBe(1);
+  expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+  server.events.removeAllListeners();
 });
 
 test('a cost reads in USD to four places', () => {

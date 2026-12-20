@@ -36,18 +36,21 @@ func (s *Server) listNotes(ctx context.Context, datasets []dataset.Dataset, plac
 	return out
 }
 
-// shareFamilyStory gives a family's main row the story line of the member that tells the family's story.
+// shareFamilyStory points a family's main row that has no story line of its own at the member that tells the family's
+// story, so each row keeps only facts about its own table.
 func shareFamilyStory(datasets []dataset.Dataset, places map[string]home.Placement, notes []string) {
 	told := map[string]string{}
 	for i := range datasets {
-		if main := places[datasets[i].ID].Main; main != "" && strings.HasPrefix(notes[i], storyNote) {
-			told[main] = strings.TrimPrefix(notes[i], storyNote)
+		if main := places[datasets[i].ID].Main; main != "" && main != datasets[i].ID && strings.HasPrefix(notes[i], storyNote) {
+			if _, seen := told[main]; !seen {
+				told[main] = datasets[i].ID
+			}
 		}
 	}
 	for i := range datasets {
 		d := &datasets[i]
-		if line, ok := told[d.ID]; ok && places[d.ID].Main == d.ID && !strings.HasPrefix(notes[i], storyNote) {
-			notes[i] = line
+		if member, ok := told[d.ID]; ok && places[d.ID].Main == d.ID && !strings.HasPrefix(notes[i], storyNote) {
+			notes[i] = "What CEAP found is on the " + tableName(member) + " table."
 		}
 	}
 	for i := range notes {
@@ -102,4 +105,13 @@ func firstSentence(text string) string {
 		return text[:i+1]
 	}
 	return text
+}
+
+// tableName writes a table id as the list shows it: words, first letter in capitals.
+func tableName(id string) string {
+	words := strings.ReplaceAll(id, "_", " ")
+	if words == "" {
+		return words
+	}
+	return strings.ToUpper(words[:1]) + words[1:]
 }

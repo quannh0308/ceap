@@ -19,7 +19,7 @@ export function OwnerLine({ kind, id, label }: { kind: Kind; id: string; label?:
   const owner = useObjectOwner(kind, id);
   if (!owner.data) return null;
   const o = owner.data;
-  if (o.found === false) return <p className="owner-line muted">No owner set.</p>;
+  if (o.found === false) return <p className="owner-line muted">{kind === 'dataset' ? 'No team owns this data in CEAP yet. The role you read as does not make you its owner.' : 'No team owns this in CEAP yet.'}</p>;
   return (
     <p className="owner-line muted">
       {label ? `${label} is owned by ` : 'Owned by '}<strong>{ownerPath(o)}</strong>.{describeSteward(kind, o)}

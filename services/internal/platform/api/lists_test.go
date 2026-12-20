@@ -182,12 +182,22 @@ func TestAListNoteSaysWhatCEAPFoundOrTheNextStep(t *testing.T) {
 	}
 }
 
-func TestAFamilyMainRowSharesTheStoryOfItsStoryMember(t *testing.T) {
+func TestAFamilyMainRowPointsAtTheMemberThatTellsItsStory(t *testing.T) {
 	sets := []dataset.Dataset{{ID: "fin_account"}, {ID: "fin_trans"}, {ID: "other"}}
 	places := map[string]home.Placement{"fin_account": {Main: "fin_account", Name: "Fin"}, "fin_trans": {Main: "fin_account", Name: "Fin"}}
 	notes := []string{"CEAP builds its summary within the hour.", storyNote + "Transactions grew 11.4 times.", "CEAP builds its summary within the hour."}
 	shareFamilyStory(sets, places, notes)
-	if notes[0] != "Transactions grew 11.4 times." || notes[1] != "Transactions grew 11.4 times." || notes[2] != "CEAP builds its summary within the hour." {
+	if notes[0] != "What CEAP found is on the Fin trans table." || notes[1] != "Transactions grew 11.4 times." || notes[2] != "CEAP builds its summary within the hour." {
+		t.Fatalf("notes %q", notes)
+	}
+}
+
+func TestAFamilyMainRowWithItsOwnStoryKeepsIt(t *testing.T) {
+	sets := []dataset.Dataset{{ID: "telco_subscribers"}, {ID: "telco_network"}}
+	places := map[string]home.Placement{"telco_subscribers": {Main: "telco_subscribers", Name: "Telco"}, "telco_network": {Main: "telco_subscribers", Name: "Telco"}}
+	notes := []string{storyNote + "Subscribers churned 26.5%.", storyNote + "By level, 3 values."}
+	shareFamilyStory(sets, places, notes)
+	if notes[0] != "Subscribers churned 26.5%." || notes[1] != "By level, 3 values." {
 		t.Fatalf("notes %q", notes)
 	}
 }

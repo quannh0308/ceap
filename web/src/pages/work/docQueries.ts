@@ -15,10 +15,10 @@ export type ReportBlock = components['schemas']['ReportBlock'];
 export type AuditEntry = components['schemas']['AuditEntry'];
 export type UnitGroup = components['schemas']['UnitGroup'];
 
-export function useModels(unit?: string, grouped = false) {
+export function useModels(unit?: string, grouped = false, enabled = true) {
   const api = useApi();
   const query = { ...unitQuery(unit), ...(grouped ? { groupBy: 'unit' as const } : {}) };
-  return useQuery({ queryKey: ['models', unit ?? '', grouped], queryFn: async () => readData(await api.GET('/models', { params: { query } })), staleTime: 60_000 });
+  return useQuery({ queryKey: ['models', unit ?? '', grouped], enabled, queryFn: async () => readData(await api.GET('/models', { params: { query } })), staleTime: 60_000 });
 }
 
 export function useMemos(unit?: string, grouped = false) {

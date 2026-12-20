@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
 import type { components } from '../../api/schema';
+import { Button } from '../../ui/Button';
 import { Chip, type Tone } from '../../ui/Chip';
+import { Dialog } from '../../ui/Dialog';
 import { Skeleton } from '../../ui/Surfaces';
 import { EnrichmentProposals } from './EnrichmentProposals';
 import { NotReady } from './NotReady';
@@ -60,20 +62,38 @@ export function describeCost(usd: number): string {
   return `${usd.toFixed(4)} USD`;
 }
 
+function storedRole(data: FamilyQuestions): string {
+  return data.role ?? data.roles[0]?.id ?? '';
+}
+
+function describeRolePick(data: FamilyQuestions, asking: boolean): string {
+  const who = data.rolePick === 'picked' ? 'Someone picked this role.' : 'CEAP uses the first role until someone picks one.';
+  return `${who} Goal: ${data.goals.join('; ')}.${asking ? ' Asking again for the new role.' : ''}`;
+}
+
+/** RolePicker keeps a new role local until the owner saves it and confirms, because the saved role changes the questions for everyone. */
 function RolePicker({ id, data }: { id: string; data: FamilyQuestions }) {
   const pick = usePickRole(id);
+  const [choice, setChoice] = useState(storedRole(data));
+  const [asking, setAsking] = useState(false);
+  const name = data.roles.find((r) => r.id === choice)?.name ?? choice;
+  const save = () => pick.mutate(choice, { onSettled: () => setAsking(false) });
   return (
     <fieldset className="role-picker">
       <legend>Your role</legend>
-      <div className="chip-row">
-        {data.roles.map((r) => (
-          <Chip key={r.id} selected={r.id === data.role} onClick={() => pick.mutate(r.id)}>{r.name}</Chip>
-        ))}
+      <div className="role-picker-row">
+        <label>
+          <span className="visually-hidden">Role</span>
+          <select value={choice} onChange={(e) => setChoice(e.target.value)}>
+            {data.roles.map((r) => <option key={r.id} value={r.id}>{r.name}</option>)}
+          </select>
+        </label>
+        <Button variant="tonal" onClick={() => setAsking(true)} disabled={choice === data.role || pick.isPending}>Save</Button>
       </div>
-      <p className="muted">
-        {data.rolePick === 'picked' ? 'You picked this role.' : 'CEAP uses the first role until you pick one.'} Goal: {data.goals.join('; ')}.
-        {pick.isPending ? ' Asking again for the new role.' : ''}
-      </p>
+      <p className="muted">{describeRolePick(data, pick.isPending)}</p>
+      <Dialog title="Change the role?" open={asking} confirmLabel={`Save ${name}`} onConfirm={save} onClose={() => setAsking(false)} busy={pick.isPending}>
+        <p>CEAP asks its questions again for {name}. Everyone who opens this data sees the questions for the new role.</p>
+      </Dialog>
     </fieldset>
   );
 }

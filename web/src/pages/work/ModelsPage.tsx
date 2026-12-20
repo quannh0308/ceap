@@ -8,6 +8,7 @@ import { ModelCard } from '../ModelCard';
 import { useOpenSource } from './SourcePanel';
 import { HEALTH_WORDS, useCreateMemo, useModels, type ModelRow, type UnitGroup } from './docQueries';
 import { useUnit } from '../../lib/unit';
+import { familyName, readableName } from '../../lib/words';
 
 function Stake({ row }: { row: ModelRow }) {
   const open = useOpenSource();
@@ -26,12 +27,25 @@ const DECIDER_WORDS: Record<string, string> = { rule: 'the rule', model: 'the mo
 
 function describeWhere(row: ModelRow): string {
   const drives = (row.drives ?? []).map((d) => d.title).join(', ');
-  return `${row.family ?? `program ${row.program}`} · ${row.outcome}${drives ? ` · drives ${drives}` : ''}`;
+  return `${row.family ? familyName(row.family) : `program ${readableName(row.program ?? '')}`} · ${row.outcome}${drives ? ` · drives ${drives}` : ''}`;
 }
 
 function Verdict({ row }: { row: ModelRow }) {
   const flag = !row.trust.trusted && row.trust.flags.length > 0 && row.health.state !== 'attention' ? row.trust.flags[0] : '';
   return <>{row.verdict}{flag && <span className="muted"> Labels: {flag}.</span>}</>;
+}
+
+/** plainHealth rewrites the monitor's line in words: a planted shift reads as a test shift, PSI as a drift score with its line, column names as words. */
+export function plainHealth(text: string): string {
+  let explained = false;
+  return text
+    .replace(/\(planted: ([^)]*)\)/g, (_, what: string) => `(a test shift CEAP added on purpose: ${what})`)
+    .replace(/PSI (\d+(?:\.\d+)?)/g, (_, v: string) => {
+      if (explained) return `drift score ${v}`;
+      explained = true;
+      return `drift score ${v} (0.2 or more counts as drifted)`;
+    })
+    .replace(/\b([a-z]+(?:_[a-z0-9]+)+)\b/g, (w) => w.replace(/_/g, ' '));
 }
 
 const HEALTH_TONES: Record<string, 'error' | 'warning' | 'success' | 'neutral'> = { attention: 'error', watch: 'warning', healthy: 'success', not_monitored: 'neutral' };
@@ -41,8 +55,8 @@ function Health({ row }: { row: ModelRow }) {
   return (
     <>
       {row.health.link ? <Link to={row.health.link} aria-label={`${HEALTH_WORDS[row.health.state]}: open the model health of ${row.name}`}>{chip}</Link> : chip}
-      <br /><span className="muted">{row.health.reason}</span>
-      {row.health.next && <><br /><span><strong>Next:</strong> {row.health.next}</span></>}
+      <br /><span className="muted">{plainHealth(row.health.reason)}</span>
+      {row.health.next && <><br /><span><strong>Next:</strong> {plainHealth(row.health.next)}</span></>}
     </>
   );
 }
@@ -51,7 +65,7 @@ function Row({ row }: { row: ModelRow }) {
   return (
     <tr>
       <td data-l="Verdict" className="verdict"><Verdict row={row} /></td>
-      <td data-l="Model"><Link to={row.link}><strong>{row.name}</strong></Link><br /><span className="muted">{describeWhere(row)}</span></td>
+      <td data-l="Model"><Link to={row.link}><strong>{readableName(row.name)}</strong></Link><br /><span className="muted">{describeWhere(row)}</span></td>
       <td data-l="What decides">{DECIDER_WORDS[row.decider]}</td>
       <td data-l="At stake"><Stake row={row} /></td>
       <td data-l="Health"><Health row={row} /></td>
@@ -110,7 +124,7 @@ export function ModelsPage() {
   const [showPrograms, setShowPrograms] = useState(false);
   return (
     <div className="page">
-      <PageHeader title="Model portfolio" subtitle="Every model of both training paths. At stake is the expected outcomes (treated × chance) of the action the model ranks, over the period the action covers and per week; it is not the effect of the action." />
+      <PageHeader title="Model portfolio" subtitle="Every model CEAP learned, on the dataset pages and in programs. At stake is how many outcomes the action the model ranks expects: the people it reaches times each one's chance. It is not proof that the action works; only a test with a control group shows that." />
       {models.isPending && <Skeleton label="Listing every model" />}
       {models.isError && <ErrorState error={models.error} onRetry={() => void models.refetch()} />}
       {models.data && models.data.items.length === 0 && <EmptyState title="No model yet" text="Open a dataset and press Learn on What CEAP learned." />}

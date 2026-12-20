@@ -39,7 +39,7 @@ func buildWriteup(awsCfg aws.Config, cfg config.Config, deps *api.Deps) (*writeu
 	snap.Ledger = storageLedger{ledger}
 	cost := &writeup.CostBook{Ledger: ledger, Runs: runs, Built: snap, Jobs: deps.Flows, Stage: cfg.Stage}
 	deps.Writeup.Runs = runs
-	deps.Writeup.Writer = &writeup.Writer{Built: snap, Runs: runs, Cost: cost, Blobs: blobs, Conv: guardBedrock(awsCfg, "writeup"),
+	deps.Writeup.Writer = &writeup.Writer{Built: snap, Runs: runs, Cost: costCache{Book: cost, Blobs: blobs}, Blobs: blobs, Conv: guardBedrock(awsCfg, "writeup"),
 		Model: os.Getenv("CEAP_ASK_WORDS_MODEL_ID"), Now: time.Now,
 		Words: writeup.LiveWords{BuiltSentence: built.Sentence, BuiltFold: built.Fold, RunsSentence: writeup.RunsSentence,
 			RunsFold: writeup.RunsFold, CostSentence: writeup.CostSentence, CostFold: writeup.CostFold}}

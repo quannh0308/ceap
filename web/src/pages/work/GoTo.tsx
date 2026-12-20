@@ -1,6 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { readableName } from '../../lib/words';
+import { familyName, readableName } from '../../lib/words';
+import { isTestCopy } from '../../lib/testData';
+import { useUnit } from '../../lib/unit';
+import { useModels, type ModelRow } from './docQueries';
 import { Icon } from '../../ui/Icon';
 import { useSearch, type SearchHit } from './queries';
 
@@ -12,6 +15,35 @@ export function isGoToKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; 
   return e.key === '/' && !typing;
 }
 
+/** matchModels finds the portfolio's models whose name, outcome, family or verdict holds every word of the query. */
+export function matchModels(rows: ModelRow[], q: string): SearchHit[] {
+  const words = q.toLowerCase().split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return rows.filter((r) => {
+    const text = `${r.name} ${r.outcome} ${r.family ? familyName(r.family) : ''} ${r.verdict}`.toLowerCase();
+    return words.every((w) => text.includes(w));
+  }).map((r) => ({ kind: 'model', id: r.ref, label: r.name, note: r.family ? `on ${familyName(r.family)}` : undefined, to: r.link }));
+}
+
+/** mergeHits puts the server's hits and the portfolio's model hits together, each model once, test copies last. */
+export function mergeHits(server: SearchHit[], models: SearchHit[]): SearchHit[] {
+  const seen = new Set(server.map((h) => `${h.kind}:${h.id}`));
+  const all = [...server, ...models.filter((h) => !seen.has(`${h.kind}:${h.id}`))];
+  const test = (h: SearchHit) => h.kind === 'dataset' && isTestCopy(h.id);
+  return [...all.filter((h) => !test(h)), ...all.filter(test)];
+}
+
+/** describeHit is the muted line under a hit: where it lives in words, never its raw id. */
+export function describeHit(h: SearchHit): string {
+  if (h.kind === 'dataset') return isTestCopy(h.id) ? 'Test data' : '';
+  const note = h.note?.replace(/^on (\S+)$/, (_, id: string) => `on ${familyName(id)}`);
+  return note ?? '';
+}
+
+function hitName(h: SearchHit): string {
+  return h.kind === 'dataset' ? familyName(h.label) : readableName(h.label);
+}
+
 function Hits({ hits, active, onPick }: { hits: SearchHit[]; active: number; onPick: (h: SearchHit) => void }) {
   return (
     <ul className="goto-hits" role="listbox" id="goto-hits" aria-label="Places that match">
@@ -19,8 +51,8 @@ function Hits({ hits, active, onPick }: { hits: SearchHit[]; active: number; onP
         <li key={`${h.kind}-${h.id}`} role="option" aria-selected={i === active} id={`goto-hit-${i}`}>
           <button type="button" className="goto-hit" onMouseDown={(e) => e.preventDefault()} onClick={() => onPick(h)}>
             <span className="goto-kind">{KIND_WORDS[h.kind]}</span>
-            <span>{readableName(h.label)}</span>
-            <span className="muted goto-id">{h.id}{h.note ? ` · ${h.note}` : ''}</span>
+            <span>{hitName(h)}</span>
+            {describeHit(h) && <span className="muted goto-id">{describeHit(h)}</span>}
           </button>
         </li>
       ))}
@@ -62,13 +94,18 @@ function GoToField({ q, open, hits, active, input, onType, onOpen, onKey }: {
   );
 }
 
+function useHits(q: string, open: boolean): SearchHit[] {
+  const models = useModels(useUnit(), false, open).data?.items ?? [];
+  return mergeHits(useSearch(q).data?.items ?? [], matchModels(models, q));
+}
+
 export function GoTo() {
   const [q, setQ] = useState('');
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const input = useRef<HTMLInputElement>(null);
   const navigate = useNavigate();
-  const hits = useSearch(q).data?.items ?? [];
+  const hits = useHits(q, open);
   const show = useCallback(() => {
     setOpen(true);
     requestAnimationFrame(() => input.current?.focus());
