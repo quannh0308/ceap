@@ -123,11 +123,11 @@ func TestTheSnapshotOfNYCYellowReadsAsTheMock(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("read %v, %v", found, err)
 	}
-	want := "Built 11 tables in S3 Tables (37.6 GB), 4 model finders, 1 tip model and 87 knowledge entries."
+	want := "Built 12 tables in S3 Tables (37.6 GB), 4 model finders, 1 tip model and 87 knowledge entries."
 	if got := Sentence(b, now); got != want {
 		t.Errorf("sentence\n got %q\nwant %q", got, want)
 	}
-	if len(sizes.asked) != 1 || len(sizes.asked[0]) != 11 {
+	if len(sizes.asked) != 1 || len(sizes.asked[0]) != 12 {
 		t.Errorf("size reads %v", sizes.asked)
 	}
 	if len(b.Stage) == 0 || ledger.family != "nyc_yellow" || !ledger.day.Equal(time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)) {

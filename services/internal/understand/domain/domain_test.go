@@ -68,6 +68,15 @@ func TestAForHireTableWithoutDistanceFailsTheTaxiSignals(t *testing.T) {
 	}
 }
 
+func TestCardHistoryReadsAsCardPayments(t *testing.T) {
+	in := &Input{Family: "card_history", Plans: []cube.Plan{{Dataset: "card_history", Shape: cube.ShapeTransaction, Time: "time", Amount: "amount", Type: "use_chip", Outcome: "is_fraud"}},
+		Meanings: map[string]string{"use_chip": "How the card was used: swipe, chip or online.", "is_fraud": "Whether the payment was fraud."}}
+	p := pick(t, &fakeModel{reply: `{"domain":"card_payments","columns":["use_chip","is_fraud","amount"]}`}, in)
+	if p.Domain != "card_payments" || p.How != StatePicked || len(p.Columns) != 3 {
+		t.Fatalf("pick %+v", p)
+	}
+}
+
 func TestFinIsOtherNotCardPayments(t *testing.T) {
 	in := &Input{Family: "fin_account", Plans: []cube.Plan{{Dataset: "fin_trans", Shape: cube.ShapeTransaction, Time: "date", Amount: "amount", Type: "type"}},
 		Meanings: map[string]string{"amount": "Amount of money involved in the transaction.", "type": "Type of transaction (income, expense, withdrawal)."}}

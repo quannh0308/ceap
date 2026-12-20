@@ -3,7 +3,7 @@ title: card payments
 describe: Payments made with cards, each with a card, a time, an amount and how the card was used.
 signals:
   shape: transaction
-  fields: [Time, Amount, Card]
+  fields: [Time, Amount, Type, Outcome]
 price_setters: []
 practices:
   - id: step_up

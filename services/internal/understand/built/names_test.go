@@ -14,8 +14,8 @@ func devNames(t *testing.T) []string {
 		t.Fatal(err)
 	}
 	names := strings.Fields(string(raw))
-	if len(names) != 171 {
-		t.Fatalf("the fixture holds %d dev table names, want 171", len(names))
+	if len(names) != 172 {
+		t.Fatalf("the fixture holds %d dev table names, want 172", len(names))
 	}
 	return names
 }
@@ -102,7 +102,7 @@ func TestProofFamiliesCountTheirTablesFindersAndModels(t *testing.T) {
 		tables, finders int64
 		models          []string
 	}{
-		{[]string{"nyc_yellow"}, 11, 4, []string{"tip model"}},
+		{[]string{"nyc_yellow"}, 12, 4, []string{"tip model"}},
 		{[]string{"card_history", "card_episodes"}, 11, 4, []string{"fraud model"}},
 		{[]string{"paysim_full"}, 10, 1, []string{"fraud model"}},
 		{[]string{"telco_subscribers", "telco_plans", "telco_complaints", "telco_sessions", "telco_network", "telco_cells"}, 18, 3, nil},

@@ -63,6 +63,7 @@ ds_nyc_yellow__feat_taxi_tip
 ds_nyc_yellow__find_anomalies
 ds_nyc_yellow__find_changes
 ds_nyc_yellow__find_forecast
+ds_nyc_yellow__find_forecast_replay
 ds_nyc_yellow__find_segments
 ds_nyc_yellow__hypotheses
 ds_nyc_yellow__profiles

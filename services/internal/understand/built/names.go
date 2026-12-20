@@ -47,15 +47,16 @@ var kindPrefixes = []struct{ prefix, words string }{
 }
 
 var fixedSuffixes = map[string]struct{ kind, words string }{
-	"sample":         {KindPart, "a sample for quick reads"},
-	"sketch":         {KindPart, "a small summary for quick counts"},
-	"cube":           {KindPart, "summary cube"},
-	"profiles":       {KindPart, "one row per <entity>"},
-	"find_forecast":  {KindFinder, "forecast"},
-	"find_segments":  {KindFinder, "groups"},
-	"find_anomalies": {KindFinder, "unusual days and <entities>"},
-	"find_changes":   {KindFinder, "what changed"},
-	"hypotheses":     {KindPart, "ideas CEAP checked"},
+	"sample":               {KindPart, "a sample for quick reads"},
+	"sketch":               {KindPart, "a small summary for quick counts"},
+	"cube":                 {KindPart, "summary cube"},
+	"profiles":             {KindPart, "one row per <entity>"},
+	"find_forecast":        {KindFinder, "forecast"},
+	"find_forecast_replay": {KindPart, "forecast replayed from a past day"},
+	"find_segments":        {KindFinder, "groups"},
+	"find_anomalies":       {KindFinder, "unusual days and <entities>"},
+	"find_changes":         {KindFinder, "what changed"},
+	"hypotheses":           {KindPart, "ideas CEAP checked"},
 }
 
 var featureParts = map[string]bool{"features_sql": true, "fraud_check_features": true, "slotbase": true}
