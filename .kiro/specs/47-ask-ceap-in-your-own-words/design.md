@@ -668,3 +668,21 @@ The build kept the design's goal and changed these details:
   owner's reviewer. The Redshift probe of 47b.3 was not run. On dev
   every family is owned by the root unit, so the store filter probe used
   two dataset sets: 12 of 12 results each stayed inside the filter.
+
+## Fix E (2026-12-20)
+
+Walk 2 found two confident wrong answers. The fixes:
+
+- **Words name only what the plan holds.** The phrase prompt's own example said "Manhattan had {diff_rides}", and the
+  model copied the place into an answer over all boroughs. `CheckWords` now refuses a text that names a known column
+  value, or a capitalised word, that the read-as line, the phrases, the result groups and the notes do not hold. A
+  refused text falls back to code's own text. Stored answers and finished asks go through the same check when they
+  are served again, so a wrong text kept before is rewritten.
+- **Merchant words.** A question that names sellers maps its words to merchant codes through `cube.MerchantCodes`,
+  the names the Actions page uses, and code sets the plan's filter on those codes. The answer says which codes
+  matched and which codes the model picked that the words do not name. A seller kind with no CEAP name, or a code the
+  question does not write, is refused.
+- **Shares of a 0/1 column** read as a percent with their counts: "39.7% (12,559 of 31,609 card payments)".
+- **Stored questions** answer a free ask only when they name the ask's numbers and known values.
+- **One rider, customer or passenger** with no column for it gets `cannot_answer` before any model call.
+- `PlanFormat` is 5, so answers stored under the old phrases are not reused.
