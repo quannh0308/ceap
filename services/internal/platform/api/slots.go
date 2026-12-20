@@ -113,6 +113,11 @@ func decodeSlot(body []byte, appID string) (gen.SlotResult, error) {
 	if r.Stage == "" {
 		r.Stage = gen.SlotResultStage(app.StageFeatures)
 	}
+	if r.Auc != nil && *r.Auc >= TooGoodAUC && r.State == "passed" {
+		no := false
+		r.State, r.Champion = "failed", &no
+		r.Reason = optionalText(fmt.Sprintf("AUC %.3f is %s", *r.Auc, tooGood))
+	}
 	return r, nil
 }
 

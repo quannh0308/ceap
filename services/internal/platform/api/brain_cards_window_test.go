@@ -21,3 +21,10 @@ func TestAPerfectModelCardReadsTooGoodAndItsStepWindowsHaveDays(t *testing.T) {
 		}
 	}
 }
+
+func TestAPerfectSlotAppReadsTooGoodAndIsNoChampion(t *testing.T) {
+	r, err := decodeSlot([]byte(`{"app":"features-sql","state":"passed","champion":true,"auc":0.99998}`), "features-sql")
+	if err != nil || r.State != "failed" || r.Champion == nil || *r.Champion || r.Reason == nil {
+		t.Fatalf("slot = %+v, %v", r, err)
+	}
+}
