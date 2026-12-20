@@ -12,7 +12,7 @@ import { countTally, TestCopyNote } from './DataHomeLayout';
 import { PeakDetail } from './ModelPlans';
 import { BusinessPointer, TallyLine } from './Proposals';
 import { describeRun } from './Understood';
-import { dropControls } from './writtenBriefWords';
+import { describeVersion, dropControls } from './writtenBriefWords';
 
 vi.mock('../../api/context', () => ({ useApi: () => ({}) }));
 
@@ -106,4 +106,5 @@ test('a test copy says so on its pages', () => {
 
 test('the brief text reads in words: family names spelled right and bank codes translated', () => {
   expect(dropControls('CEAP analysed Ibm Telco Churn: type VYDAJ is 60.1% of rows. More')).toBe('CEAP analysed IBM Telco Churn: type money out is 60.1% of rows.');
+  expect(describeVersion({ version: 'Written for Tlc Slice version 2.' } as never, '')).toBe('Written for TLC Slice version 2.');
 });

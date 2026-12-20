@@ -87,7 +87,7 @@ export function describeStale(brief: WrittenBrief, current?: number): string | u
 
 /** describeVersion is the muted last line: the version the stored sections were written for and when. */
 export function describeVersion(brief: WrittenBrief, name: string): string {
-  if (brief.version) return brief.version;
+  if (brief.version) return plainWords(brief.version);
   const at = new Date(brief.writtenAt);
   const day = at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
