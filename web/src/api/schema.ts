@@ -3297,6 +3297,11 @@ export interface components {
             joined?: string;
             /** @description The SQL that counts the failing rows of the whole version again; on a big table it runs as a heavy query */
             pinSql?: string;
+            /**
+             * Format: int64
+             * @description For a negative amount finding, how many more negatives the clean rules read as reversals; failing leaves them out
+             */
+            reversed?: number;
             /** @description The finding as one plain sentence without the trend, for the data health card */
             sentence?: string;
             /** @description For an empty-value finding, the share of a 5% masked sample of filled rows that other rows of the same key fill right, from 0 to 1 */

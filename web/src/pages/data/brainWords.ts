@@ -88,8 +88,17 @@ export function describeRuleUse(model: LearnedModel): string | undefined {
   return `CEAP uses the simple rule here: ${model.ruleLabel ?? 'the simple rule'}.`;
 }
 
+export function describeUseLine(model: LearnedModel): string | undefined {
+  return model.use?.state === 'not_used' ? undefined : model.use?.text;
+}
+
+function describeRanked(model: LearnedModel): string {
+  if (model.use?.state === 'not_used') return model.use.text;
+  return describeVerdict(model) ?? MODEL_STATES[model.state].text;
+}
+
 export function describeModel(model: LearnedModel): string {
-  if (model.state === 'rejected' || model.state === 'champion') return describeVerdict(model) ?? MODEL_STATES[model.state].text;
+  if (model.state === 'rejected' || model.state === 'champion') return describeRanked(model);
   if (model.reason && REASON_STATES.has(model.state)) return sentence(model.reason);
   return MODEL_STATES[model.state]?.text ?? model.state;
 }

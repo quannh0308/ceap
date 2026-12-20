@@ -1,6 +1,6 @@
 import { Link, useParams } from 'react-router-dom';
 import { programStatus, readSpec, useProgram, useProgramRuns, type Program, type RunSummary } from '../api/queries';
-import { useProgramTitle } from './programTitle';
+import { usePlanTitle, useProgramTitle } from './programTitle';
 import { readableName } from '../lib/words';
 import { Chip } from '../ui/Chip';
 import { Icon } from '../ui/Icon';
@@ -27,7 +27,7 @@ interface ViewProps {
 }
 
 function TabContent({ tab, id, program, runs, title }: ViewProps & { tab: string; title: string }) {
-  const spec = readSpec(program.specYaml);
+  const spec = usePlanTitle(readSpec(program.specYaml));
   if (tab === 'runs') return <ProgramRuns id={id} runs={runs} title={title} handOff={readHandOffFormat(spec)} receiptDays={readReceiptDays(spec)} />;
   if (tab === 'setup') return <><ProgramSetup program={program} /><CombinedDatasets datasetId={program.datasetId} joins={program.joins} /></>;
   if (tab === 'candidates') {

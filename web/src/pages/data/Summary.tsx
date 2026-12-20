@@ -65,9 +65,10 @@ export function IssueFix({ issue, noContact }: { issue: QualityIssue; noContact:
   return <span className="issue-fix">Fix: {describeFix(issue.fixBy, noContact)}</span>;
 }
 
-/** pickChore is the data chore that fixes the top issue when one does, else the first chore. */
+/** pickChore is the data chore of the top issue's own action; an issue with no action offers none. */
 export function pickChore(home: DataHome, top?: QualityIssue): DataHome['actions'][number] | undefined {
-  return home.actions.find((a) => top?.actionId !== undefined && a.id === top.actionId) ?? home.actions[0];
+  if (!top) return home.actions[0];
+  return top.actionId ? home.actions.find((a) => a.id === top.actionId) : undefined;
 }
 
 /** Chore is the data chore of the top issue, drawn in the Data quality card with its button. */
@@ -99,7 +100,7 @@ function Quality({ home, hide = [] }: { home: DataHome; hide?: string[] }) {
           </li>
         ))}
       </ul>
-      <Chore home={home} top={issues[0]} />
+      <Chore home={home} top={home.quality.issues.find((i) => !i.expected)} />
       <LinkButton to={`/data/${home.id}/quality`} variant="outlined">See quality</LinkButton>
     </Card>
   );

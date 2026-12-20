@@ -26,6 +26,7 @@ type ExtrasSource interface {
 type ReadoutDeps struct {
 	Queries readout.QueryRunner
 	Extras  ExtrasSource
+	Stamps  TableStamper
 }
 
 func (s *Server) GetProgramReadout(ctx context.Context, req gen.GetProgramReadoutRequestObject) (gen.GetProgramReadoutResponseObject, error) {
@@ -48,6 +49,10 @@ func (s *Server) GetProgramReadout(ctx context.Context, req gen.GetProgramReadou
 	if x.Champion, err = s.readChampion(ctx, b.Spec); err != nil {
 		return nil, err
 	}
+	key := s.keyReadout(ctx, readoutInputs{Program: req.Id, Version: v.Version, Window: w, Extras: x})
+	if out, ok := s.readCachedReadout(ctx, req.Id, w, key); ok {
+		return gen.GetProgramReadout200JSONResponse(out), nil
+	}
 	r, err := readout.BuildReadout(ctx, s.deps.Readouts.Queries, b.Spec, w, x)
 	if errors.Is(err, readout.ErrPending) {
 		body := gen.Error{Code: "readout_pending", Message: "the readout query is still running", Details: []any{}}
@@ -56,18 +61,30 @@ func (s *Server) GetProgramReadout(ctx context.Context, req gen.GetProgramReadou
 	if err != nil {
 		return nil, err
 	}
-	if err := s.recordCampaignOutcome(ctx, req.Id, r); err != nil {
+	out, err := s.finishReadout(ctx, req.Id, w, key, r)
+	if err != nil {
 		return nil, err
+	}
+	return gen.GetProgramReadout200JSONResponse(out), nil
+}
+
+func (s *Server) finishReadout(ctx context.Context, programID string, w readout.Window, key string, r readout.Readout) (gen.Readout, error) {
+	if err := s.recordCampaignOutcome(ctx, programID, r); err != nil {
+		return gen.Readout{}, err
 	}
 	out := convertReadout(r)
-	if out.Live, err = s.applyLiveCheck(ctx, req.Id, r); err != nil {
-		return nil, err
+	var err error
+	if out.Live, err = s.applyLiveCheck(ctx, programID, r); err != nil {
+		return gen.Readout{}, err
 	}
-	out.OverRateLimit, err = s.findOverRateLimit(ctx, req.Id, w)
+	out.OverRateLimit, err = s.findOverRateLimit(ctx, programID, w)
 	if err == nil {
-		err = s.pinReadout(ctx, req.Id, &out)
+		err = s.pinReadout(ctx, programID, &out)
 	}
-	return gen.GetProgramReadout200JSONResponse(out), err
+	if err == nil {
+		err = s.writeCachedReadout(ctx, programID, w, key, out)
+	}
+	return out, err
 }
 
 func (s *Server) findOverRateLimit(ctx context.Context, programID string, w readout.Window) (*int, error) {

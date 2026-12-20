@@ -4012,6 +4012,9 @@ type Finding struct {
 	// Previous Failing rows in the previous version, null when there is none
 	Previous *int64 `json:"previous"`
 
+	// Reversed For a negative amount finding, how many more negatives the clean rules read as reversals; failing leaves them out
+	Reversed *int64 `json:"reversed,omitempty"`
+
 	// Sentence The finding as one plain sentence without the trend, for the data health card
 	Sentence *string `json:"sentence,omitempty"`
 

@@ -230,6 +230,7 @@ func buildReadoutDeps(awsCfg aws.Config, cfg config.Config, db *dynamodb.Client,
 			Runs: store.NewRuns(db, cfg.TableName), Configs: store.NewExecutors(db, cfg.TableName),
 			Objects: s3.NewFromConfig(awsCfg), Bucket: cfg.ArtifactsBucket,
 		},
+		Stamps: readout.GlueStamper{Client: glue.NewFromConfig(awsCfg), Catalog: cfg.TableCatalog},
 	}
 }
 

@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { describeArrow, describeBandCaption, describeExpected, describeLabelCount, describeModel, describeRuleUse, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
+import { describeArrow, describeBandCaption, describeExpected, describeLabelCount, describeModel, describeRuleUse, describeUseLine, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
 import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { OutcomeCardView } from './OutcomeCardView';
 import { SlotTable } from './SlotTable';
@@ -94,13 +94,14 @@ function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; ac
   const drivers = model.decider === 'rule' ? [] : model.drivers ?? [];
   const title = <>{plainWords(model.outcome)} <Chip tone={state.tone}>{state.label}</Chip></>;
   const trained = model.version !== undefined;
+  const use = describeUseLine(model);
   return (
     <li className={`model-card ${model.state}`}>
       <Card title={title} label={plainWords(model.outcome)}>
         {trained && <TrustLine recipe={model.recipe} trust={model.trust} />}
         <p className="verdict">{describeModel(model)}</p>
         {!trained && <LabelCount model={model} />}
-        {model.use && <p className="use-line">{model.use.text}</p>}
+        {use && <p className="use-line">{use}</p>}
         {model.action && <ModelActionLine action={model.action} />}
         <RuleLines model={model} />
         <UsedBy id={id} model={model} actions={actions} />

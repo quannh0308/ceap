@@ -5475,6 +5475,10 @@ components:
         pinSql:
           type: string
           description: The SQL that counts the failing rows of the whole version again; on a big table it runs as a heavy query
+        reversed:
+          type: integer
+          format: int64
+          description: For a negative amount finding, how many more negatives the clean rules read as reversals; failing leaves them out
         sentence:
           type: string
           description: The finding as one plain sentence without the trend, for the data health card

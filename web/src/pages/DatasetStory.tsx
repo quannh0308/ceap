@@ -32,6 +32,10 @@ export function describeTrend(f: Finding): string {
   return 'same as before';
 }
 
+export function describeReversed(f: Finding): string | undefined {
+  return f.reversed ? `${count(f.reversed)} reversals left out` : undefined;
+}
+
 export function describeShare(share: number): string {
   if (share > 0 && share < 0.001) return 'Under 0.1% of all rows';
   return `${percent(share)} of all rows`;
@@ -81,6 +85,7 @@ export function FitChips({ finding }: { finding: Finding }) {
     <div className="chip-row">
       <Chip>{SOURCES[finding.source] ?? finding.source}</Chip>
       {finding.fit && <Chip tone={FIT_TONES[finding.fit.kind] ?? 'primary'}>{finding.fit.label}</Chip>}
+      {finding.reversed ? <Chip>{describeReversed(finding)}</Chip> : null}
     </div>
   );
 }
@@ -93,7 +98,7 @@ function HealthRow({ datasetId, finding }: { datasetId: string; finding: Finding
   return (
     <li className="health-row">
       <p className="health-sentence">{finding.sentence ?? finding.explain}</p>
-      <p className="muted">{[describeShare(finding.share), trend, FOUND_BY[finding.source]].filter(Boolean).join(', ')}</p>
+      <p className="muted">{[describeShare(finding.share), trend, FOUND_BY[finding.source], describeReversed(finding)].filter(Boolean).join(', ')}</p>
       {note && <p className="muted">{note}</p>}
       <MarkExpectedButton datasetId={datasetId} finding={finding} />
     </li>
@@ -141,8 +146,12 @@ function capitalize(text: string): string {
   return text.charAt(0).toUpperCase() + text.slice(1);
 }
 
+export function listHealthFindings(findings: Finding[]): Finding[] {
+  return findings.filter((f) => f.fit?.kind !== 'expected');
+}
+
 export function DataHealth({ insights }: { insights: Insights }) {
-  const { findings } = insights;
+  const findings = listHealthFindings(insights.findings);
   const skipped = insights.skipped?.length ? insights.skipped.map((s) => s.reason) : insights.checksSkipped ? [insights.checksSkipped] : [];
   if (skipped.length > 0) {
     return (

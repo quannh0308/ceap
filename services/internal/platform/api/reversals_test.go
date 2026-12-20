@@ -27,6 +27,10 @@ func TestANegativeFareCountsOnlyTheRowsWithNoReversalCode(t *testing.T) {
 	if s := check.DescribeFinding(got[0], check.Context{RowNoun: "taxi ride"}); s != "17,680 taxi rides have a negative fare amount with no reversal code; 110,923 more are reversals, not errors." {
 		t.Fatalf("sentence: %s", s)
 	}
+	out := convertFindings(got, check.Context{})
+	if out[0].Reversed == nil || *out[0].Reversed != 110_923 || out[1].Reversed != nil {
+		t.Fatalf("reversed %v %v", out[0].Reversed, out[1].Reversed)
+	}
 }
 
 func TestAWeakSpecChampionNothingReadsIsNotUsed(t *testing.T) {

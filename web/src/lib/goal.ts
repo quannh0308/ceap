@@ -9,6 +9,7 @@ export interface ActionSpec {
   server?: string;
   tool?: string;
   mode?: string;
+  arguments?: Record<string, string>;
 }
 
 export interface GoalSpec {
@@ -40,8 +41,13 @@ const ACTIONS: Record<string, (a: ActionSpec) => string> = {
   ask: (a) => `ask the ${(a.who ?? 'owner').replaceAll('_', ' ')}`,
   hold: () => 'hold it',
   fix: (a) => `rerun the job ${a.job ?? ''}`.trim(),
-  route: (a) => `send it to ${a.server ?? a.mode ?? 'a webhook'}${a.tool ? ` as ${a.tool.replaceAll('_', ' ')}` : ''}`,
+  route: (a) => `send it to ${a.server ?? nameMode(a.mode)}${a.tool ? ` as ${a.tool.replaceAll('_', ' ')}` : ''}`,
+  guidance: (a) => `send a timed guidance message to ${nameMode(a.mode)}`,
 };
+
+function nameMode(mode?: string): string {
+  return !mode || mode === 'webhook' ? 'your webhook' : mode;
+}
 
 export function describeAction(a: ActionSpec): string {
   return ACTIONS[a.kind]?.(a) ?? a.kind;

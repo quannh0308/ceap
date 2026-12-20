@@ -31,9 +31,9 @@ test('the dataset overview opens with the story and the data health card', async
   const health = (await screen.findByRole('heading', { name: 'Data health' })).closest('section') as HTMLElement;
   const rows = within(within(health).getByRole('list', { name: 'Top issues' })).getAllByRole('listitem');
   expect(rows).toHaveLength(3);
-  expect(health).toHaveTextContent('7 of 14 checks found rows to look at, most rows first. The 3 with the most rows; Quality lists all 7.');
+  expect(health).toHaveTextContent('5 of 14 checks found rows to look at, most rows first. The 3 with the most rows; Quality lists all 5.');
   expect(rows[0]).toHaveTextContent('22.8% of all rows, found by a built-in check');
-  expect(rows[2]).toHaveTextContent('2.2% of all rows');
+  expect(rows[2]).toHaveTextContent('0.7% of all rows');
   expect(within(health).queryByRole('button', { name: 'Fix it with a program' })).not.toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'every issue on Quality' })).toHaveAttribute('href', '/data/online_retail_full/quality');
   expect(screen.getByRole('link', { name: 'each column, its charts and sample values in Columns and checks' })).toHaveAttribute('href', '/data/online_retail_full/details/columns?table=online_retail_full');

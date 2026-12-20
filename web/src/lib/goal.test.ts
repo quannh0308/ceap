@@ -22,7 +22,13 @@ test('an unknown goal falls back to the raw names', () => {
 
 test('auto_fill without a confidence and a route without a server', () => {
   expect(describeGoal({ subject: 'a', success: 'answered', actions: [{ kind: 'auto_fill' }, { kind: 'route', mode: 'webhook' }] })).toBe(
-    'Every a should get an answer; fill it from matching rows, else send it to webhook.',
+    'Every a should get an answer; fill it from matching rows, else send it to your webhook.',
+  );
+});
+
+test('a guidance action is said in words', () => {
+  expect(describeGoal({ subject: 'pu_location_id', success: 'outcome_query', actions: [{ kind: 'guidance', mode: 'webhook' }] })).toBe(
+    'Every pu location id should meet outcome_query; send a timed guidance message to your webhook.',
   );
 });
 

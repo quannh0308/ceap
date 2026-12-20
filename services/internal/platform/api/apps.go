@@ -346,6 +346,13 @@ func optionalText(v string) *string {
 	return &v
 }
 
+func optionalCount(v int64) *int64 {
+	if v == 0 {
+		return nil
+	}
+	return &v
+}
+
 func joinChannels(channels []app.Channel) []string {
 	out := make([]string, 0, len(channels))
 	for _, c := range channels {
