@@ -214,7 +214,7 @@ func BuildNeeds(findings []Finding, c Context) []string {
 		if len(out) == MaxNeeds {
 			break
 		}
-		if _, ok := c.Empty[ranked[i].Column]; ok && ranked[i].Kind == "not_empty" {
+		if _, ok := c.Empty[ranked[i].Column]; ok && ranked[i].Kind == "not_empty" || ranked[i].Kind == "anomaly" {
 			continue
 		}
 		if text := describeNeed(ranked[i], c); text != "" && !slices.Contains(out, text) {

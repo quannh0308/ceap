@@ -5,7 +5,9 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
@@ -157,7 +159,7 @@ func (s *Server) findNeeds(ctx context.Context, id string) (dataset.Dataset, []n
 			return dataset.Dataset{}, nil, err
 		}
 	}
-	needs, err := s.wordNeedsForPacks(ctx, d.ID, dropContactWithoutPeople(need.FindNeeds(in), shape))
+	needs, err := s.wordNeedsForPacks(ctx, d.ID, dropUnfitNeeds(dropContactWithoutPeople(need.FindNeeds(in), shape), shape))
 	return d, needs, err
 }
 
@@ -168,6 +170,34 @@ func dropContactWithoutPeople(needs []need.Need, shape string) []need.Need {
 		return needs
 	}
 	return slices.DeleteFunc(needs, func(n need.Need) bool { return n.ID == need.SourceTemplate+":contact" })
+}
+
+var (
+	shopWords   = regexp.MustCompile(`(?i)\b(products?|orders?|inventory|deliver(y|ies|ed)?|discounts?|promotion(al)?s?|payments?|purchases?|carts?|sku|shipping)\b`)
+	personWords = regexp.MustCompile(`(?i)\b(customers?|feedback|ratings?|subscribers?|cancellations?|transactions?|weather)\b`)
+)
+
+// dropUnfitNeeds leaves out the needs that cannot exist in this kind of data: a shop column, such as a delivery date
+// or a product category, on taxi rides, log lines or subscribers, and on rides or log lines also a person's feedback,
+// a rating, a cancellation or the weather, which CEAP joins as an outside table. Shop data keeps them all.
+func dropUnfitNeeds(needs []need.Need, shape string) []need.Need {
+	if shape != cube.ShapeTrip && shape != cube.ShapeLog && shape != cube.ShapeSnapshot {
+		return needs
+	}
+	return slices.DeleteFunc(needs, func(n need.Need) bool {
+		if n.Source == need.SourceMeasured || n.Status == need.StatusDelivered {
+			return false
+		}
+		text := n.What + " " + suggestedColumn(n)
+		return shopWords.MatchString(text) || shape != cube.ShapeSnapshot && personWords.MatchString(text)
+	})
+}
+
+func suggestedColumn(n need.Need) string {
+	if n.Suggested == nil {
+		return ""
+	}
+	return strings.ReplaceAll(n.Suggested.Column, "_", " ")
 }
 
 func (s *Server) listUnlockers() []need.Unlocker {
@@ -230,8 +260,8 @@ func (s *Server) describeTopNeed(ctx context.Context, id string) []string {
 		return nil
 	}
 	var out []string
-	if len(needs) > 0 && needs[0].Status != need.StatusDelivered {
-		out = append(out, need.DescribeTop(needs[0]))
+	if i := slices.IndexFunc(needs, func(n need.Need) bool { return n.Source != need.SourceProposed }); i >= 0 && needs[i].Status != need.StatusDelivered {
+		out = append(out, need.DescribeTop(needs[i]))
 	}
 	if line, ok := s.describeReach(ctx, d); ok {
 		out = append(out, line)
