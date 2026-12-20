@@ -64,8 +64,9 @@ func (s *Server) understandMissing(ctx context.Context) ([]UnderstoodStart, erro
 	return out, errors.Join(errs...)
 }
 
-// snapshotMargin is the time the sweep leaves before its deadline; a snapshot is one Athena query of a few seconds.
-const snapshotMargin = 20 * time.Second
+// snapshotMargin is the time the sweep leaves before its deadline; a snapshot is one Athena query of a few seconds,
+// and a cold brief read up to about 15 seconds.
+const snapshotMargin = 35 * time.Second
 
 // writeSnapshotsUntilDeadline writes the built and runs snapshots of the families in turn and stops near the deadline;
 // a family written today is skipped, so the next hour goes on from where this one stopped.
@@ -78,6 +79,17 @@ func (s *Server) writeSnapshotsUntilDeadline(ctx context.Context, families []str
 		}
 		if err := s.writeSnapshots(ctx, id); err != nil {
 			slog.WarnContext(ctx, "writing the brief snapshots failed", "family", id, "error", err)
+		}
+		s.warmBrief(ctx, id)
+	}
+}
+
+// warmBrief reads a family's brief once, so its cost is kept before an owner opens the page: a cold cost read lists
+// every Glue job's runs and took 14 s on an 8-table family. The cost cache holds it for 3 hours and the sweep runs hourly.
+func (s *Server) warmBrief(ctx context.Context, id string) {
+	if b := s.deps.Writeup.Briefs; b != nil {
+		if _, _, err := b.ReadWrittenBrief(ctx, id); err != nil {
+			slog.WarnContext(ctx, "reading the brief ahead of its readers failed", "family", id, "error", err)
 		}
 	}
 }
