@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/understand/askceap"
@@ -30,6 +31,7 @@ func cubeTable(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Tab
 		out.Measures = append(out.Measures, "_duration")
 		out.Units["_duration"] = "seconds"
 	}
+	out.Time = p.Time
 	out.Derived = askceap.DerivedFor(&out)
 	out.Columns = cubeKeys(p, base)
 	if p.Outcome != "" {
@@ -140,4 +142,30 @@ func (s *Server) storedQuestions(ctx context.Context, f home.Family, p cube.Plan
 		out = append(out, q)
 	}
 	return out, nil
+}
+
+// linkShop gives a store family's tables what a free ask needs to count them as people count them: the people table
+// counts unique people, and an order line borrows its order's purchase time, the time the line was sold.
+func linkShop(f home.Family, base *askceap.Table, allowed []string) {
+	sh := f.Shop
+	if sh.People == base.Dataset && sh.Person != "" {
+		base.People = sh.Person
+	}
+	if sh.Lines != base.Dataset || sh.Orders == "" || sh.Orders == sh.Lines || sh.OrderKey == "" || sh.OrderedAt == "" || !slices.Contains(allowed, sh.Orders) {
+		return
+	}
+	if _, own := base.Column(sh.OrderedAt); own {
+		return
+	}
+	if _, keyed := base.Column(sh.OrderKey); !keyed {
+		return
+	}
+	orders := f.Table(sh.Orders)
+	at, ok := orders.Column(sh.OrderedAt)
+	if !ok || !business.IsTime(at) {
+		return
+	}
+	col := askceap.Column{Name: sh.OrderedAt, Type: at.Type, Time: true, Words: "order " + strings.ReplaceAll(strings.TrimPrefix(sh.OrderedAt, "order_"), "_", " ")}
+	base.Link = &askceap.Lookup{Name: "orders", Dataset: sh.Orders, Version: orders.Version, On: sh.OrderKey, Key: `"` + sh.OrderKey + `"`, Columns: []askceap.Column{col}}
+	base.Columns = append(base.Columns, col)
 }

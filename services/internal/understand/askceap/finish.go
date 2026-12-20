@@ -156,6 +156,9 @@ func readList(c *Checked) []string {
 	if c.Lookup != nil {
 		out = append(out, c.Lookup.Dataset)
 	}
+	if c.usesLink() {
+		out = append(out, c.Table.Link.Dataset)
+	}
 	return out
 }
 
@@ -181,6 +184,9 @@ func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Chec
 	out = strings.ReplaceAll(out, ofTotal+ofTotal, ofTotal)
 	if err == nil {
 		err = CheckWords(out, readAs, phrases, r.Groups, checked.Notes, c.Scope)
+	}
+	if err == nil {
+		err = checked.checkNounAfter(out, phrases)
 	}
 	if err == nil && checked.offHomeWords(out) {
 		err = fmt.Errorf("%w: a code named in words it does not mean", ErrUngrounded)

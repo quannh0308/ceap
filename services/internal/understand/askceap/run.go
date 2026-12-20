@@ -91,10 +91,7 @@ func clarifyValue(id string, c *Clarify) Answer {
 }
 
 func readsAllowed(scope, allowed []string, c *Checked) bool {
-	read := []string{c.Table.Dataset}
-	if c.Lookup != nil {
-		read = append(read, c.Lookup.Dataset)
-	}
+	read := readList(c)
 	return covered(read, allowed) && covered(read, scope)
 }
 

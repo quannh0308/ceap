@@ -13,6 +13,7 @@ var (
 	dayValue   = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 	monthValue = regexp.MustCompile(`^\d{4}-\d{2}$`)
 	yearValue  = regexp.MustCompile(`^\d{4}$`)
+	stampValue = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$`)
 	rangeOps   = []string{"<", "<=", ">", ">=", "between"}
 	filterOps  = append([]string{"=", "!=", "in"}, rangeOps...)
 )
@@ -27,6 +28,13 @@ func (c *Checked) checkFilters() error {
 		if err != nil {
 			return err
 		}
+		compared, err := c.comparedColumn(col, f)
+		if err != nil {
+			return err
+		}
+		if compared {
+			continue
+		}
 		if col.Number() && col.Distinct > MaxValues && !slices.Contains(rangeOps, f.Op) && !c.Table.Cube {
 			return refuse("%s holds %d values; filter it by a range", col.Name, col.Distinct)
 		}
@@ -35,6 +43,53 @@ func (c *Checked) checkFilters() error {
 		}
 	}
 	return nil
+}
+
+// comparedColumn reads a filter whose value names another column of the same base table, as in "delivered after the
+// estimated date": both columns must be times, or both numbers, and the op a comparison.
+// It rewrites the value as {"column":"<name>"} and says whether the filter compares two columns.
+func (c *Checked) comparedColumn(col Column, f *Filter) (compared bool, err error) {
+	name, ok := otherColumnOf(*f)
+	if !ok {
+		if name, ok = c.columnNamedAsValue(f); !ok {
+			return false, nil
+		}
+	}
+	other, err := c.baseColumn(name)
+	switch {
+	case err != nil:
+		return false, err
+	case c.Table.Cube:
+		return false, refuse("a cube cannot compare two columns; compare %s with %s on the base table", f.Column, name)
+	case !slices.Contains(rangeOps, f.Op) || f.Op == "between":
+		return false, refuse("two columns compare with <, <=, > or >=, not %s", f.Op)
+	case name == col.Name || col.Time != other.Time || !col.Time && (!col.Number() || !other.Number()):
+		return false, refuse("%s and %s are not two times or two numbers, so they do not compare", col.Name, name)
+	}
+	f.Value = map[string]any{"column": name}
+	return true, nil
+}
+
+// columnNamedAsValue is the column a base-table range filter names as its text value, as the model writes "delivered
+// after the estimated date".
+func (c *Checked) columnNamedAsValue(f *Filter) (string, bool) {
+	s, isText := f.Value.(string)
+	if !isText || c.Table.Cube || !slices.Contains(rangeOps, f.Op) || f.Op == "between" {
+		return "", false
+	}
+	name := strings.TrimSpace(s)
+	_, known := c.Table.Column(name)
+	return name, known
+}
+
+// otherColumnOf is the column a filter compares its column with, when its value is {"column":"<name>"}.
+func otherColumnOf(f Filter) (string, bool) {
+	m, ok := f.Value.(map[string]any)
+	if !ok {
+		return "", false
+	}
+	name, ok := m["column"].(string)
+	return name, ok && name != ""
 }
 
 func (c *Checked) filterColumn(name string) (Column, error) {
@@ -127,8 +182,10 @@ func matchText(col Column, s string) (any, error) {
 		return s, nil
 	case col.Name == "day" && dayValue.MatchString(s), col.Name == "month" && monthValue.MatchString(s):
 		return s, nil
-	case col.Time && (dayValue.MatchString(s) || monthValue.MatchString(s) || yearValue.MatchString(s) || hourValue(s)):
+	case col.Time && (dayValue.MatchString(s) || monthValue.MatchString(s) || yearValue.MatchString(s) || hourValue(s) || stampValue.MatchString(s)):
 		return s, nil
+	case col.Time:
+		return nil, refuse("%s is a time; filter it on a year, a month or a day such as 2018 or 2018-03-01, or compare it with another time column as {\"column\":\"<name>\"}", col.Name)
 	case len(col.Values) == 0 && col.Name != GroupYear && col.Name != "day" && col.Name != "month":
 		return s, nil
 	}
@@ -136,6 +193,9 @@ func matchText(col Column, s string) (any, error) {
 		if strings.EqualFold(known, s) {
 			return known, nil
 		}
+	}
+	if known, ok := everydayValue(col.Values, s); ok {
+		return known, nil
 	}
 	return nil, &Clarify{Column: col.Name, Asked: s, Nearest: nearest(col.Values, s, 3)}
 }

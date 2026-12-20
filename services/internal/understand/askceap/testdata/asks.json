@@ -2765,5 +2765,324 @@
   "share": false,
   "truth": 4116.0,
   "id": "paysim_full-155"
+ },
+ {
+  "family": "telco_subscribers",
+  "trap": "walk5",
+  "phrasings": [
+   "How many complaints came by phone?",
+   "Complaints made by phone",
+   "How many phone complaints are there?"
+  ],
+  "sql": "SELECT count(*) FROM ds_telco_complaints WHERE _dataset_version = 1 AND channel = 'call'",
+  "expect": "answered",
+  "readAs": [
+   "call"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 414,
+  "id": "telco_subscribers-157"
+ },
+ {
+  "family": "olist_orders_full",
+  "trap": "walk5",
+  "phrasings": [
+   "How many orders were delivered late?",
+   "How many orders arrived after the estimated delivery date?",
+   "Late deliveries count"
+  ],
+  "sql": "SELECT count(*) FROM ds_olist_orders_full WHERE _dataset_version = 1 AND order_status = 'delivered' AND order_delivered_customer_date > order_estimated_delivery_date",
+  "expect": "answered",
+  "readAs": [
+   "estimated"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 7826,
+  "id": "olist_orders_full-158"
+ },
+ {
+  "family": "telco_subscribers",
+  "trap": "walk5",
+  "phrasings": [
+   "How many complaints are there?",
+   "Number of complaints",
+   "How many complaints were made in all?"
+  ],
+  "sql": "SELECT count(*) FROM ds_telco_complaints WHERE _dataset_version = 1",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   "with a channel value",
+   "with a value for channel"
+  ],
+  "share": false,
+  "truth": 1273,
+  "id": "telco_subscribers-159"
+ },
+ {
+  "family": "telco_subscribers",
+  "trap": "walk5",
+  "phrasings": [
+   "How many ERROR lines are in the network log?",
+   "ERROR lines in the network data",
+   "How many network log lines are at ERROR level?"
+  ],
+  "sql": "SELECT count(*) FROM ds_telco_network WHERE _dataset_version = 1 AND level = 'ERROR'",
+  "expect": "answered",
+  "readAs": [
+   "ERROR"
+  ],
+  "mustNot": [
+   "lines networks",
+   "lines network "
+  ],
+  "share": false,
+  "truth": 796,
+  "id": "telco_subscribers-160"
+ },
+ {
+  "family": "olist_orders_full",
+  "trap": "walk5",
+  "phrasings": [
+   "Which state has the most customers?",
+   "Which customer state holds the most customers?",
+   "State with the largest number of customers"
+  ],
+  "sql": "SELECT count(DISTINCT customer_unique_id) FROM ds_olist_customers WHERE _dataset_version = 1 AND customer_state = 'SP'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   "41,746"
+  ],
+  "share": false,
+  "truth": 40302,
+  "id": "olist_orders_full-161"
+ },
+ {
+  "family": "olist_orders_full",
+  "trap": "walk5",
+  "phrasings": [
+   "What was the total price of order lines in 2018?",
+   "Total order line price in 2018",
+   "How much did order lines sell for in 2018?"
+  ],
+  "sql": "SELECT sum(i.price) FROM ds_olist_order_items i JOIN (SELECT order_id k, max(order_purchase_timestamp) t FROM ds_olist_orders_full WHERE _dataset_version = 1 GROUP BY 1) z ON i.order_id = z.k WHERE i._dataset_version = 1 AND year(z.t) = 2018",
+  "expect": "answered",
+  "readAs": [
+   "purchase"
+  ],
+  "mustNot": [
+   "7,506,643"
+  ],
+  "share": false,
+  "truth": 7386050.8,
+  "id": "olist_orders_full-162"
+ },
+ {
+  "family": "olist_orders_full",
+  "trap": "walk5",
+  "phrasings": [
+   "How many orders were canceled?",
+   "Canceled orders",
+   "How many orders have the status canceled?"
+  ],
+  "sql": "SELECT count(*) FROM ds_olist_orders_full WHERE _dataset_version = 1 AND order_status = 'canceled'",
+  "expect": "answered",
+  "readAs": [
+   "canceled"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 625,
+  "id": "olist_orders_full-163"
+ },
+ {
+  "family": "olist_orders_full",
+  "trap": "walk5",
+  "phrasings": [
+   "What is the average review score?",
+   "Mean review score",
+   "Average score of the reviews"
+  ],
+  "sql": "SELECT avg(CAST(review_score AS double)) FROM ds_olist_order_reviews WHERE _dataset_version = 1",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 4.08642062404257,
+  "id": "olist_orders_full-164"
+ },
+ {
+  "family": "olist_orders_full",
+  "trap": "walk5",
+  "phrasings": [
+   "How many orders were placed in 2017?",
+   "Orders placed in 2017",
+   "How many orders were bought in 2017?"
+  ],
+  "sql": "SELECT count(*) FROM ds_olist_orders_full WHERE _dataset_version = 1 AND year(order_purchase_timestamp) = 2017",
+  "expect": "answered",
+  "readAs": [
+   "2017"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 45101,
+  "id": "olist_orders_full-165"
+ },
+ {
+  "family": "telco_subscribers",
+  "trap": "walk5",
+  "phrasings": [
+   "What share of subscribers churned?",
+   "Churn rate of subscribers",
+   "What percent of subscribers left?"
+  ],
+  "sql": "SELECT avg(CAST(churned AS double)) FROM ds_telco_subscribers WHERE _dataset_version = 1",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": true,
+  "truth": 0.08,
+  "id": "telco_subscribers-166"
+ },
+ {
+  "family": "telco_subscribers",
+  "trap": "walk5",
+  "phrasings": [
+   "Which plan has the highest churn rate?",
+   "Plan with the highest churn",
+   "Which plan loses the most subscribers in share?"
+  ],
+  "sql": "SELECT max(r) FROM (SELECT plan, avg(CAST(churned AS double)) r FROM ds_telco_subscribers WHERE _dataset_version = 1 GROUP BY 1)",
+  "expect": "answered",
+  "readAs": [
+   "plan"
+  ],
+  "mustNot": [],
+  "share": true,
+  "truth": 0.08526187576126674,
+  "id": "telco_subscribers-167"
+ },
+ {
+  "family": "telco_subscribers",
+  "trap": "walk5",
+  "phrasings": [
+   "How many subscribers signed up in 2023?",
+   "Signups in 2023",
+   "How many new subscribers joined in 2023?"
+  ],
+  "sql": "SELECT count(*) FROM ds_telco_subscribers WHERE _dataset_version = 1 AND year(signup_date) = 2023",
+  "expect": "answered",
+  "readAs": [
+   "2023"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 2043,
+  "id": "telco_subscribers-168"
+ },
+ {
+  "family": "telco_subscribers",
+  "trap": "walk5",
+  "phrasings": [
+   "How many complaints came in by call?",
+   "Complaints through the call channel",
+   "How many call complaints are there?"
+  ],
+  "sql": "SELECT count(*) FROM ds_telco_complaints WHERE _dataset_version = 1 AND channel = 'call'",
+  "expect": "answered",
+  "readAs": [
+   "call"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 414,
+  "id": "telco_subscribers-169"
+ },
+ {
+  "family": "telco_subscribers",
+  "trap": "walk5",
+  "phrasings": [
+   "What is the average monthly fee?",
+   "Mean monthly fee of the plans",
+   "What is the mean monthly fee of a plan?"
+  ],
+  "sql": null,
+  "expect": "any",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "id": "telco_subscribers-170"
+ },
+ {
+  "family": "nyc_yellow",
+  "trap": "walk5",
+  "phrasings": [
+   "How many rides started in Brooklyn in 2015?",
+   "Brooklyn pickups in 2015",
+   "Rides from Brooklyn during 2015"
+  ],
+  "sql": "SELECT sum(c.\"rows\") FROM \"ds_nyc_yellow__cube\" c JOIN (SELECT CAST(CAST(location_id AS bigint) AS varchar) k, max(borough) borough FROM ds_taxi_zones WHERE _dataset_version = 1 GROUP BY 1) z ON c.place = z.k WHERE c._dataset_version = 2 AND c.grain = 'place_day' AND z.borough = 'Brooklyn' AND substr(c.day, 1, 4) = '2015'",
+  "expect": "answered",
+  "readAs": [
+   "Brooklyn",
+   "2015"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 2751338,
+  "id": "nyc_yellow-171"
+ },
+ {
+  "family": "ibm_telco_churn",
+  "trap": "walk5",
+  "phrasings": [
+   "How many subscribers have tenure 0?",
+   "Customers with tenure 0",
+   "How many customers have a tenure of 0 months?"
+  ],
+  "sql": null,
+  "expect": "decline",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "id": "ibm_telco_churn-172"
+ },
+ {
+  "family": "olist",
+  "trap": "alias",
+  "phrasings": [
+   "How many orders were canceled?",
+   "Canceled orders",
+   "How many orders have the status canceled?"
+  ],
+  "sql": "SELECT count(*) FROM ds_olist_orders_full WHERE _dataset_version = 1 AND order_status = 'canceled'",
+  "expect": "answered",
+  "readAs": [
+   "canceled"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 625,
+  "id": "olist-173"
+ },
+ {
+  "family": "telco",
+  "trap": "alias",
+  "phrasings": [
+   "What share of subscribers churned?",
+   "Churn rate of subscribers",
+   "What percent of subscribers left?"
+  ],
+  "sql": "SELECT avg(CAST(churned AS double)) FROM ds_telco_subscribers WHERE _dataset_version = 1",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": true,
+  "truth": 0.08,
+  "id": "telco-174"
  }
 ]

@@ -1,0 +1,65 @@
+package askceap
+
+import (
+	"regexp"
+	"strings"
+)
+
+// everydayWords are the words people use for stored values that name a contact channel or a place of sale: a
+// complaint "by phone" is one in the call channel.
+var everydayWords = map[string][]string{
+	"call":   {"phone", "phones", "phoned", "telephone", "phone call", "phone calls", "calls", "called", "hotline"},
+	"phone":  {"call", "calls", "called", "telephone", "phoned"},
+	"email":  {"e-mail", "e-mails", "mail", "mails", "emails", "emailed"},
+	"app":    {"mobile app", "application", "apps"},
+	"shop":   {"store", "stores", "in store", "in person", "shops", "retail store"},
+	"store":  {"shop", "shops", "in store", "in person", "stores"},
+	"web":    {"website", "online", "internet", "site"},
+	"online": {"website", "web", "internet"},
+	"chat":   {"live chat", "chats", "messenger"},
+	"sms":    {"text", "texts", "text message", "text messages"},
+	"letter": {"post", "mail"},
+}
+
+// everydayValue is the known value an everyday word means, such as call for phone.
+func everydayValue(values []string, s string) (string, bool) {
+	low := strings.ToLower(strings.TrimSpace(s))
+	for _, v := range values {
+		for _, w := range everydayWords[strings.ToLower(v)] {
+			if w == low {
+				return v, true
+			}
+		}
+	}
+	return "", false
+}
+
+// namesEveryday says whether a question names a value by one of its everyday words.
+func namesEveryday(low, v string) bool {
+	for _, w := range everydayWords[strings.ToLower(v)] {
+		if regexp.MustCompile(`(^|[^\pL])` + regexp.QuoteMeta(w) + `($|[^\pL])`).MatchString(low) {
+			return true
+		}
+	}
+	return false
+}
+
+// everydayNotes say how CEAP read the question's everyday words, such as phone as the channel call.
+func (c *Checked) everydayNotes(text string) []string {
+	low := strings.ToLower(text)
+	var out []string
+	for _, f := range c.Plan.Filters {
+		for _, v := range filterValues(f) {
+			if namesValue(low, v) || !namesEveryday(low, v) {
+				continue
+			}
+			for _, w := range everydayWords[strings.ToLower(v)] {
+				if containsWord(low, w) {
+					out = append(out, "CEAP read "+w+" in the question as "+c.columnWords(f.Column)+" "+v+".")
+					break
+				}
+			}
+		}
+	}
+	return out
+}

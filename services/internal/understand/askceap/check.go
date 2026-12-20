@@ -47,6 +47,7 @@ func Check(s *Scope, p Plan) (Checked, error) {
 	if err := c.checkShape(s); err != nil {
 		return Checked{}, err
 	}
+	c.foldBaseCounts()
 	if err := c.checkMeasures(); err != nil {
 		return Checked{}, err
 	}
@@ -87,6 +88,34 @@ func (c *Checked) foldColumns(s *Scope) {
 			m.Measure += ":" + m.Column
 		}
 		m.Column = ""
+	}
+}
+
+// KindPeople counts the distinct people of a base table, such as unique customers, not its rows.
+const KindPeople = "people"
+
+var peopleNames = []string{"customers", "people", "persons", "buyers", "clients", "users", "shoppers", "subscribers", "members"}
+
+// foldBaseCounts reads a base-table count of a column that holds a value on every row as a count of rows, and a count
+// named for people on a table that names its people as a count of distinct people: customers by state are people, not
+// their rows.
+func (c *Checked) foldBaseCounts() {
+	if c.Table.Cube {
+		return
+	}
+	c.Plan.Measures = slices.Clone(c.Plan.Measures)
+	for i := range c.Plan.Measures {
+		m := &c.Plan.Measures[i]
+		if m.Measure != "count" {
+			continue
+		}
+		if c.Table.People != "" && slices.Contains(peopleNames, m.Name) {
+			m.Measure, m.Column = KindPeople, ""
+			continue
+		}
+		if col, ok := c.Table.Column(m.Column); ok && col.Full && !c.Table.linked(m.Column) {
+			m.Column = ""
+		}
 	}
 }
 
@@ -323,11 +352,14 @@ func (c *Checked) checkBaseMeasure(m Measure) error {
 	if kind == "share" {
 		return c.checkBaseShare(m)
 	}
-	if !slices.Contains(baseAggregates, kind) {
-		return refuse("measure %q is not one of %s", m.Measure, strings.Join(baseAggregates, ", "))
+	if kind == KindPeople {
+		return c.checkPeople()
 	}
 	if kind == "count" && m.Column == "" {
 		return nil
+	}
+	if !slices.Contains(baseAggregates, kind) {
+		return refuse("measure %q is not one of %s", m.Measure, strings.Join(baseAggregates, ", "))
 	}
 	col, err := c.baseColumn(m.Column)
 	if err != nil {
@@ -340,6 +372,13 @@ func (c *Checked) checkBaseMeasure(m Measure) error {
 		if q, err := strconv.ParseFloat(args[0], 64); err != nil || q <= 0 || q >= 1 {
 			return refuse("approx_percentile needs a share between 0 and 1")
 		}
+	}
+	return nil
+}
+
+func (c *Checked) checkPeople() error {
+	if c.Table.People == "" {
+		return refuse("%s names no people column, so it cannot count people", c.Table.Name)
 	}
 	return nil
 }

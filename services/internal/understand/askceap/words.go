@@ -56,6 +56,32 @@ func checkRepeatedNoun(text string, phrases Phrases) error {
 	return nil
 }
 
+// checkNounAfter refuses a text that puts the table's row noun right after a phrase that holds its own noun, as in
+// "796 error lines networks".
+func (c *Checked) checkNounAfter(text string, phrases Phrases) error {
+	noun := strings.ToLower(strings.TrimSpace(c.Table.Noun))
+	if noun == "" || noun == "row" || noun == "rows" {
+		return nil
+	}
+	after := regexp.MustCompile(`(?i)^\s+` + regexp.QuoteMeta(strings.TrimSuffix(noun, "s")) + `s?\b`)
+	for name, p := range phrases {
+		if m, ok := c.measureOf(name); !ok || !c.countLike(m) || strings.HasPrefix(name, "share_") || lastWord.FindString(p) == "" {
+			continue
+		}
+		for rest := text; ; {
+			i := strings.Index(rest, p)
+			if i < 0 {
+				break
+			}
+			rest = rest[i+len(p):]
+			if after.MatchString(rest) {
+				return fmt.Errorf("%w: the noun %q follows %q", ErrUngrounded, noun, p)
+			}
+		}
+	}
+	return nil
+}
+
 // CheckWords refuses an answer text that names a value or a proper word the plan does not hold. The model writes the
 // words around the numbers; a place or a value it adds on its own, such as Manhattan for a count over all boroughs,
 // would make a right number answer another question. Vocabulary: the read-as line, the number phrases, the result

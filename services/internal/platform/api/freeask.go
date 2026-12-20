@@ -130,6 +130,10 @@ func (s *Server) asker() *askceap.Asker {
 // freeAskCall builds what a free ask may read: the family's tables and cube at their current versions, its loaded
 // lookups, the datasets the caller may read and whether they may run new SQL.
 func (s *Server) freeAskCall(ctx context.Context, id string, r askceap.Request) (*askceap.Call, error) {
+	id, err := s.askFamilyID(ctx, id)
+	if err != nil {
+		return nil, err
+	}
 	f, _, err := s.loadFamily(ctx, id)
 	if err != nil {
 		return nil, err
@@ -188,6 +192,7 @@ func (s *Server) addFreeAskTables(ctx context.Context, f home.Family, c *askceap
 		}
 		t := f.Table(m.Dataset)
 		base := baseTable(f, &t)
+		linkShop(f, &base, c.Allowed)
 		if m.Dataset == p.Dataset {
 			base.Copies = copies
 		}
@@ -244,7 +249,7 @@ func baseTable(f home.Family, t *business.Table) askceap.Table {
 	hidden := cube.HiddenColumns(*t)
 	for i := range t.Columns {
 		c := &t.Columns[i]
-		col := askceap.Column{Name: c.Name, Type: c.Type, Distinct: c.DistinctCount, Time: business.IsTime(*c),
+		col := askceap.Column{Name: c.Name, Type: c.Type, Distinct: c.DistinctCount, Time: business.IsTime(*c), Full: c.RowCount > 0 && c.NullCount == 0,
 			Hidden: (slices.Contains(hidden, c.Name) || slices.Contains(t.Key, c.Name) && c.DistinctCount > cube.MaxCoarse) && !timeKey(t, c) || c.Masked || strings.HasSuffix(c.Name, "__h")}
 		if !col.Hidden && c.DistinctCount <= askceap.MaxValues {
 			col.Values = knownValues(c)

@@ -84,7 +84,7 @@ func TestAFreeAskOnABaseTableRunsThroughTheHeavyRunnerAndFinishesOnRead(t *testi
 	if code != http.StatusOK || got["state"] != askceap.StateAnswered || got["text"] != "Most orders are 900 orders." || got["hiddenGroups"] != 2.0 {
 		t.Fatalf("code %d answer %v", code, got)
 	}
-	if got["strength"] != askceap.StrengthObserved || !strings.HasPrefix(got["readAs"].(string), "the count of rows") || len(kb.written) != 1 {
+	if got["strength"] != askceap.StrengthObserved || !strings.HasPrefix(got["readAs"].(string), "the count of orders") || len(kb.written) != 1 {
 		t.Fatalf("answer %v entries %d", got, len(kb.written))
 	}
 	code, again := serve(t, h.deps, http.MethodPost, "/families/shop_orders/asks", `{"plan":`+planOf(got)+`}`)

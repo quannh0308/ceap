@@ -15,6 +15,8 @@ type Column struct {
 	Unit     string   `json:"unit,omitempty"`
 	Hidden   bool     `json:"-"`
 	Time     bool     `json:"time,omitempty"`
+	// Full says the column holds a value on every row, so a count of it is a count of rows.
+	Full bool `json:"-"`
 }
 
 // Bool says whether the column holds true and false.
@@ -70,6 +72,21 @@ type Table struct {
 	Outcome string `json:"outcome,omitempty"`
 	// Copies is how many copies of one window the data repeats, as the cube found; 0 when it does not repeat.
 	Copies int `json:"-"`
+	// Time is the column a cube cuts its time keys from.
+	Time string `json:"-"`
+	// People is the column whose distinct values are the people a base table counts, such as a customer's unique id.
+	People string `json:"people,omitempty"`
+	// Link is the family table a base table borrows columns from by its key, such as the order's purchase time on an
+	// order line; its columns are listed among the table's own.
+	Link *Lookup `json:"-"`
+}
+
+// linked says whether a base-table column is borrowed from the table's link.
+func (t *Table) linked(name string) bool {
+	if t.Link == nil {
+		return false
+	}
+	return slices.ContainsFunc(t.Link.Columns, func(c Column) bool { return c.Name == name })
 }
 
 // Column finds a column of the table by name.
@@ -129,6 +146,11 @@ func (s *Scope) Datasets() []string {
 	}
 	for i := range s.Lookups {
 		out = append(out, s.Lookups[i].Dataset)
+	}
+	for i := range s.Tables {
+		if l := s.Tables[i].Link; l != nil {
+			out = append(out, l.Dataset)
+		}
 	}
 	slices.Sort(out)
 	return slices.Compact(out)

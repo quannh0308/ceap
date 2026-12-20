@@ -46,6 +46,8 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 	switch kind {
 	case "rows", "count":
 		return c.countWordsOf(m)
+	case KindPeople:
+		return "the count of unique " + c.rowNoun()
 	case "clean_rows":
 		return "the count of clean rows"
 	case "outcome":
@@ -75,6 +77,8 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 // countWordsOf words a count: of rows, or of the rows that hold a value for its column unless the plan filters it.
 func (c *Checked) countWordsOf(m Measure) string {
 	switch {
+	case m.Column == "" && !c.Table.Cube:
+		return "the count of " + c.rowNoun()
 	case m.Column == "":
 		return "the count of rows"
 	case slices.ContainsFunc(c.Plan.Filters, func(f Filter) bool { return f.Column == m.Column }):
@@ -195,11 +199,23 @@ func (c *Checked) filterWords(f Filter) string {
 		vs := f.Value.([]any)
 		return fmt.Sprintf("%s is from %v to %v", col, vs[0], vs[1])
 	}
+	if other, ok := otherColumnOf(f); ok {
+		return c.comparisonWords(f, col, other)
+	}
 	op := map[string]string{"=": "is", "!=": "is not", "<": "is under", "<=": "is at most", ">": "is over", ">=": "is at least"}[f.Op]
 	if IsMerchantColumn(f.Column) && f.Op == "=" {
 		return fmt.Sprintf("merchant code is %s", namesOf(filterCodes(f)))
 	}
 	return fmt.Sprintf("%s %s %s", col, op, columnCodeName(c.realColumn(f), fmt.Sprint(f.Value)))
+}
+
+// comparisonWords words a filter that compares two columns: times by before and after, numbers by under and over.
+func (c *Checked) comparisonWords(f Filter, col, other string) string {
+	words := map[string]string{"<": "is under", "<=": "is at most", ">": "is over", ">=": "is at least"}
+	if oc, ok := c.Table.Column(f.Column); ok && oc.Time {
+		words = map[string]string{"<": "is before", "<=": "is on or before", ">": "is after", ">=": "is on or after"}
+	}
+	return fmt.Sprintf("%s %s %s", col, words[f.Op], c.columnWords(other))
 }
 
 var askedNumber = regexp.MustCompile(`(^|[^\w.-])(\d+)([^\w-]|$)`)
@@ -243,11 +259,13 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return CheckStartTime(text, c) },
 		func() error { return CheckPaymentAsked(text, s, c) },
 		func() error { return c.checkCodeHomes(text) },
+		func() error { return CheckLineTime(text, s, c) },
 	} {
 		if err := check(); err != nil {
 			return err
 		}
 	}
+	c.Notes = append(c.Notes, c.everydayNotes(text)...)
 	return nil
 }
 
@@ -460,7 +478,7 @@ func (c *Checked) filterAsked(low string, f Filter) bool {
 			}
 			continue
 		}
-		if col, ok := c.Table.Column(f.Column); ok && col.Time || !namesValue(low, fmt.Sprint(v)) && !codeNamed(low, fmt.Sprint(v)) {
+		if col, ok := c.Table.Column(f.Column); ok && col.Time || !namesValue(low, fmt.Sprint(v)) && !codeNamed(low, fmt.Sprint(v)) && !namesEveryday(low, fmt.Sprint(v)) {
 			return ok && col.Time
 		}
 	}

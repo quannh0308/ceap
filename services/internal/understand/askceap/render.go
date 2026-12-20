@@ -139,10 +139,13 @@ func (c *Checked) rowsExpr() string {
 
 func (c *Checked) from() string {
 	t := quote(c.Table.Name) + " c"
-	if c.Lookup == nil {
+	l := c.Lookup
+	if l == nil && c.usesLink() {
+		l = c.Table.Link
+	}
+	if l == nil {
 		return t
 	}
-	l := c.Lookup
 	cols := make([]string, 0, len(l.Columns))
 	for _, col := range l.Columns {
 		if !col.Hidden {
@@ -237,7 +240,7 @@ func (c *Checked) columnExpr(name string) string {
 		return "z." + quote(column)
 	}
 	if !c.Table.Cube {
-		return baseColumnExpr(name)
+		return c.baseColumnExpr(name)
 	}
 	if name == GroupYear {
 		key := "day"
@@ -251,12 +254,12 @@ func (c *Checked) columnExpr(name string) string {
 	return "c." + name
 }
 
-func baseColumnExpr(name string) string {
+func (c *Checked) baseColumnExpr(name string) string {
 	cut, column, ok := timeCut(name)
 	if !ok {
-		return "c." + quote(name)
+		return c.tableOf(name) + quote(name)
 	}
-	t := "try(CAST(c." + quote(column) + " AS timestamp))"
+	t := "try(CAST(" + c.tableOf(column) + quote(column) + " AS timestamp))"
 	switch cut {
 	case "hour":
 		return "hour(" + t + ")"
@@ -268,12 +271,45 @@ func baseColumnExpr(name string) string {
 	return "date_format(" + t + ", '%Y')"
 }
 
+// tableOf is the alias a base-table column is read from: z for a column the table borrows from its link, else c.
+func (c *Checked) tableOf(column string) string {
+	if c.Table.linked(column) {
+		return "z."
+	}
+	return "c."
+}
+
+// usesLink says whether a base-table plan names a column it borrows from its link.
+func (c *Checked) usesLink() bool {
+	if c.Table.Cube || c.Table.Link == nil {
+		return false
+	}
+	names := append(slices.Clone(c.Plan.Groups), filterColumns(c.Plan.Filters)...)
+	for _, m := range c.Plan.Measures {
+		names = append(names, m.Column)
+	}
+	for _, f := range c.Plan.Filters {
+		if other, ok := otherColumnOf(f); ok {
+			names = append(names, other)
+		}
+	}
+	for _, n := range names {
+		if _, column, ok := timeCut(n); ok {
+			n = column
+		}
+		if c.Table.linked(n) {
+			return true
+		}
+	}
+	return false
+}
+
 func (c *Checked) measureExprs(m Measure) []string {
 	if kind, _ := measureKind(m.Measure); kind == "share" && !c.Table.Cube {
 		return []string{"count_if(" + c.shareHits() + ") AS " + quote(m.Name+"__a"), "COUNT(*) AS " + quote(m.Name+"__b")}
 	}
 	if !c.Table.Cube {
-		return []string{baseMeasure(m) + " AS " + quote(m.Name)}
+		return []string{c.baseMeasure(m) + " AS " + quote(m.Name)}
 	}
 	kind, args := measureKind(m.Measure)
 	switch kind {
@@ -302,10 +338,12 @@ func cubeSum(m string) string { return "sum(coalesce(element_at(c.sums, " + lit(
 
 func cubeCount(m string) string { return "sum(coalesce(element_at(c.counts, " + lit(m) + "), 0))" }
 
-func baseMeasure(m Measure) string {
+func (c *Checked) baseMeasure(m Measure) string {
 	kind, args := measureKind(m.Measure)
-	col := "c." + quote(m.Column)
+	col := c.tableOf(m.Column) + quote(m.Column)
 	switch kind {
+	case KindPeople:
+		return "COUNT(DISTINCT c." + quote(c.Table.People) + ")"
 	case "count":
 		if m.Column == "" {
 			return "COUNT(*)"
@@ -323,6 +361,9 @@ func baseMeasure(m Measure) string {
 
 func (c *Checked) filterSQL(f Filter) string {
 	expr := c.columnExpr(f.Column)
+	if other, ok := otherColumnOf(f); ok {
+		return fmt.Sprintf("%s %s %s", c.comparable(f.Column, expr), f.Op, c.comparable(other, c.columnExpr(other)))
+	}
 	if col, ok := c.Table.Column(f.Column); ok && col.Time && !c.Table.Cube {
 		expr = timeText(expr, f.Value)
 	}
@@ -338,6 +379,14 @@ func (c *Checked) filterSQL(f Filter) string {
 		return fmt.Sprintf("%s BETWEEN %s AND %s", expr, sqlValue(vals[0]), sqlValue(vals[1]))
 	}
 	return fmt.Sprintf("%s %s %s", expr, f.Op, sqlValue(f.Value))
+}
+
+// comparable is a column's expression as one side of a column-to-column comparison: a time column as a timestamp.
+func (c *Checked) comparable(name, expr string) string {
+	if col, ok := c.Table.Column(name); ok && col.Time {
+		return "try(CAST(" + expr + " AS timestamp))"
+	}
+	return expr
 }
 
 // timeText compares a raw time column as text cut to its value's own length: a year, a month or a day.
