@@ -94,3 +94,17 @@ func TestAColumnNotCollectedBeforeADateIsAGapOnlyAfterIt(t *testing.T) {
 		t.Fatalf("absent %+v", a)
 	}
 }
+
+func TestACodeTheSourceWritesAsABlankReadsEmptyAsNoCode(t *testing.T) {
+	x := copyFacts(t, "fin")
+	r := FindReadings(x.Family)
+	k := slices.IndexFunc(r, func(r Reading) bool { return r.Dataset == "fin_trans" && r.Column == "k_symbol" })
+	if k < 0 || !r[k].Named || r[k].Reason != "k symbol is a code that the source already writes as a blank on 53,433 rows, so an empty value means no code" {
+		t.Fatalf("k_symbol %+v", r)
+	}
+	for _, is := range FindIssues(x.Family, nil, nil) {
+		if is.ID == "empty:fin_trans:k_symbol" && is.ActionID != "" {
+			t.Fatalf("a blank code asks for no data: %+v", is)
+		}
+	}
+}

@@ -99,7 +99,11 @@ func (f Family) readingOf(m *Member, c *dataset.ColumnProfile) (Reading, bool) {
 		return Reading{}, false
 	}
 	reason, named := fmt.Sprintf("%s lists problems, so an empty value means there were none", words(c.Name)), true
-	if !ListsProblems(c.Name) {
+	switch blanks := emptyStrings(c); {
+	case ListsProblems(c.Name):
+	case blanks > 0 && c.NullCount > 0 && c.DistinctCount <= MaxCategoryValues:
+		reason = fmt.Sprintf("%s is a code that the source already writes as a blank on %s rows, so an empty value means no code", words(c.Name), formatCount(blanks))
+	default:
 		reason, named = agreeingValue(m, c, empty), false
 	}
 	if reason == "" {
