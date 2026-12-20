@@ -101,8 +101,27 @@ func (r writeupInputs) ReadInputs(ctx context.Context, family string) (writeup.I
 		return in, err
 	}
 	in.FeePolicy = fee != nil
+	if err := r.addPack(ctx, f.ID, &in); err != nil {
+		return in, err
+	}
 	err = r.addDomain(ctx, f.ID, &in)
 	return in, err
+}
+
+// addPack names the pack other than general that reads the family, the one its Summary pack card names.
+func (r writeupInputs) addPack(ctx context.Context, family string, in *writeup.Inputs) error {
+	active, _, err := r.s.choosePacks(ctx, family)
+	if err != nil {
+		return err
+	}
+	for i := range active {
+		if active[i].Name != "general" {
+			in.Pack = active[i].Name
+			break
+		}
+	}
+	_, in.PackConfirmed, err = r.s.readPackChoice(ctx, family)
+	return err
 }
 
 func briefTables(f home.Family, numbers home.Numbers) []writeup.Table {

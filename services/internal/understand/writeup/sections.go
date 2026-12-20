@@ -103,9 +103,26 @@ func domainLine(in *Inputs, withFrom bool) string {
 		}
 		return line + fromPhrase(d.From) + ", and you as the " + strings.ReplaceAll(in.Role, "_", " ") + "."
 	case DomainOther:
+		if in.Pack != "" {
+			return "CEAP reads this with the " + upperFirst(in.Pack) + " pack, " + packFrom(in.PackConfirmed) + ", and has no industry practice for it yet."
+		}
 		return "CEAP reads this as other data" + fromPhrase(d.From) + ", so it uses no industry practice."
 	}
 	return "CEAP does not recognise this kind of data yet: its columns have no meanings."
+}
+
+func packFrom(confirmed bool) string {
+	if confirmed {
+		return "which you confirmed"
+	}
+	return "from the data itself"
+}
+
+func upperFirst(s string) string {
+	if s == "" {
+		return s
+	}
+	return strings.ToUpper(s[:1]) + s[1:]
 }
 
 func fromPhrase(from []string) string {

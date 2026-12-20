@@ -22,25 +22,29 @@ const (
 
 // Inputs are the stored records of one family state that the composer may cite; it runs no SQL of its own.
 type Inputs struct {
-	Family     string      `json:"family"`
-	Name       string      `json:"name"`
-	Shape      string      `json:"shape"`
-	Role       string      `json:"role"`
-	Goals      []string    `json:"goals,omitempty"`
-	Tables     []Table     `json:"tables"`
-	StoryTable string      `json:"storyTable,omitempty"`
-	Outside    []Outside   `json:"outside,omitempty"`
-	Domain     Domain      `json:"domain"`
-	Story      []Statement `json:"story,omitempty"`
-	Asked      []Answer    `json:"asked,omitempty"`
-	Cannot     []string    `json:"cannot,omitempty"`
-	Findings   []Finding   `json:"findings,omitempty"`
-	Skipped    []Skip      `json:"skipped,omitempty"`
-	Models     []Model     `json:"models,omitempty"`
-	Practices  []Practice  `json:"practices,omitempty"`
-	Actions    []Action    `json:"actions,omitempty"`
-	FeePolicy  bool        `json:"feePolicy,omitempty"`
-	Columns    []string    `json:"columns,omitempty"`
+	Family     string    `json:"family"`
+	Name       string    `json:"name"`
+	Shape      string    `json:"shape"`
+	Role       string    `json:"role"`
+	Goals      []string  `json:"goals,omitempty"`
+	Tables     []Table   `json:"tables"`
+	StoryTable string    `json:"storyTable,omitempty"`
+	Outside    []Outside `json:"outside,omitempty"`
+	Domain     Domain    `json:"domain"`
+	// Pack is the pack other than general that reads the family, such as bank, and PackConfirmed whether a person
+	// confirmed it.
+	Pack          string      `json:"pack,omitempty"`
+	PackConfirmed bool        `json:"packConfirmed,omitempty"`
+	Story         []Statement `json:"story,omitempty"`
+	Asked         []Answer    `json:"asked,omitempty"`
+	Cannot        []string    `json:"cannot,omitempty"`
+	Findings      []Finding   `json:"findings,omitempty"`
+	Skipped       []Skip      `json:"skipped,omitempty"`
+	Models        []Model     `json:"models,omitempty"`
+	Practices     []Practice  `json:"practices,omitempty"`
+	Actions       []Action    `json:"actions,omitempty"`
+	FeePolicy     bool        `json:"feePolicy,omitempty"`
+	Columns       []string    `json:"columns,omitempty"`
 	// Terms are the domain playbook's plain names for raw column words, such as Extra for the surcharge.
 	Terms map[string]string `json:"terms,omitempty"`
 }
