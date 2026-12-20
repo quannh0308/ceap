@@ -249,3 +249,21 @@ func TestTrapAChangeNamesItsTwoGroupsSoTheWordsCannotTurnItRound(t *testing.T) {
 		t.Fatalf("%q %v", ans.Text, err)
 	}
 }
+
+func TestTheWordsNeverSayOfTheTotalTwice(t *testing.T) {
+	p := Plan{Table: "ds_hdfs_1b__cube", Grain: "hour_level", Measures: []Measure{{Name: "count", Measure: "rows"}}, Groups: []string{"kind"}, Limit: 10}
+	r := newRig(planReply(p), "{share_count_info} of the total were at INFO level.")
+	r.runner.answers = func(sql string) [][]string {
+		switch {
+		case strings.Contains(sql, "AS hidden"):
+			return [][]string{{"0"}}
+		case strings.HasPrefix(sql, "SELECT c.kind"):
+			return [][]string{{"INFO", "973155240", "973155240"}, {"WARN", "32651370", "32651370"}}
+		}
+		return [][]string{{"1005806610", "1005806610"}}
+	}
+	ans, _ := r.asker.Ask(context.Background(), hdfsCall("Rank the log levels by count"))
+	if !strings.HasPrefix(ans.Text, "96.8% of the total were at INFO level.") {
+		t.Fatalf("%q", ans.Text)
+	}
+}

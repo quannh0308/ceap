@@ -139,6 +139,8 @@ func copiesText(c *Checked, phrases Phrases) string {
 	return fmt.Sprintf("The data holds %d copies of one window, so each count is %d times one copy.", copies, copies)
 }
 
+const ofTotal = " of the total"
+
 func readList(c *Checked) []string {
 	out := []string{c.Table.Dataset}
 	if c.Lookup != nil {
@@ -166,6 +168,7 @@ func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Chec
 	if cw := checked.changeWords(); cw != "" {
 		out = strings.Replace(out, cw+cw, cw, 1)
 	}
+	out = strings.ReplaceAll(out, ofTotal+ofTotal, ofTotal)
 	if err == nil {
 		err = CheckWords(out, readAs, phrases, r.Groups, checked.Notes, c.Scope)
 	}

@@ -38,7 +38,7 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 	case strings.HasPrefix(name, "pct_"):
 		return changeWords(v)
 	case strings.HasPrefix(name, "share_"):
-		return formatPercent(v*100) + " of the total"
+		return formatPercent(v*100) + ofTotal
 	case strings.HasPrefix(strings.TrimPrefix(name, "total_"), HitsPrefix):
 		return formatNumber(v, true)
 	case strings.HasPrefix(strings.TrimPrefix(name, "total_"), BasePrefix):
