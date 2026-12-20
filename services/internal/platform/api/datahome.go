@@ -108,15 +108,25 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 		return home.Facts{}, err
 	}
 	x.StatusOn = setting.Enabled
-	if x.Predictions, x.Accepted, x.Alerts, x.Failed, err = s.readBrainFacts(ctx, f.ID); err != nil {
+	if err := s.addBrainFacts(ctx, &x); err != nil {
 		return home.Facts{}, err
 	}
-	home.MarkStopped(x.Answers, x.Failed)
 	r, ok, err := home.ReadStatusResult(ctx, s.deps.Home.Blobs, f.ID)
 	if at := parseBuiltAt(r.LastWritten); ok && at != nil {
 		x.StatusWritten = *at
 	}
 	return x, err
+}
+
+// addBrainFacts reads the predictions, accepted and failed outcomes and alerts, and words each answer whose model
+// failed its checks as stopped.
+func (s *Server) addBrainFacts(ctx context.Context, x *home.Facts) error {
+	var err error
+	if x.Predictions, x.Accepted, x.Alerts, x.Failed, err = s.readBrainFacts(ctx, x.Family.ID); err != nil {
+		return err
+	}
+	home.MarkStopped(x.Answers, x.Failed)
+	return nil
 }
 
 // readInstalled reads the installed apps and words each answer's app note by them.

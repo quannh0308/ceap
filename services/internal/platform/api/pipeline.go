@@ -264,7 +264,8 @@ func (s *Server) searchFamilies(ctx context.Context, reach access.Reach, dataset
 		}()
 	}
 	wg.Wait()
-	for i, f := range families {
+	for i := range families {
+		f := &families[i]
 		for _, m := range f.Members {
 			words[m.Dataset] = strings.ToLower(f.Name + " " + f.Noun(m.Dataset))
 		}

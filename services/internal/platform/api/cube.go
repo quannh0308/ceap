@@ -95,16 +95,21 @@ func (s *Server) storyMember(_ context.Context, f home.Family) (cube.Plan, bool,
 		if !ok {
 			continue
 		}
-		if p.Shape == cube.ShapeLog {
-			for _, o := range tables {
-				if l, ok := cube.LabelPlan(o); ok {
-					return l, true, nil
-				}
-			}
+		if l, ok := labelPlan(tables); ok && p.Shape == cube.ShapeLog {
+			return l, true, nil
 		}
 		return p, true, nil
 	}
 	return cube.Plan{}, false, nil
+}
+
+func labelPlan(tables []business.Table) (cube.Plan, bool) {
+	for _, t := range tables {
+		if p, ok := cube.LabelPlan(t); ok {
+			return p, true
+		}
+	}
+	return cube.Plan{}, false
 }
 
 func (s *Server) PostDatasetCube(ctx context.Context, req gen.PostDatasetCubeRequestObject) (gen.PostDatasetCubeResponseObject, error) {
