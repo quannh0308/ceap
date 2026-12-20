@@ -63,6 +63,7 @@ func TestSlotsHoldEveryNumberAndDirection(t *testing.T) {
 		"The fraud rate by chip usage, highest first: Online Transaction 2.31% (66,983 of 2,897,650).",
 		"Transactions rose 364.7% from Dec 1999.",
 		"Fare per mile went from 3.50 USD in 2012-08 to 4.13 USD in 2012-09 (+18.1%).",
+		"Extra is above 0 on weekday rides 16:00 to 19:59 and not at the same weekend hours.",
 	} {
 		s := cutSlots("f1", text)
 		outside := anyBraces.ReplaceAllString(s.Template, "")
@@ -76,6 +77,9 @@ func TestSlotsHoldEveryNumberAndDirection(t *testing.T) {
 	s := cutSlots("f1", "Rides fell 25.9% from 2011 (176,887,259) to 2016 (131,131,805).")
 	if len(s.Slots) != 1 || s.Slots[0].Phrase != "fell 25.9% from 2011 (176,887,259) to 2016 (131,131,805)" {
 		t.Fatalf("slots %+v", s.Slots)
+	}
+	if s := cutSlots("f1", "Extra is above 0 on weekday rides."); len(s.Slots) != 1 || s.Slots[0].Phrase != "above 0" {
+		t.Fatalf("a comparison word stays with its number: %+v", s.Slots)
 	}
 }
 

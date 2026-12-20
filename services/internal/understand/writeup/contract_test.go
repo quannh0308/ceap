@@ -38,12 +38,12 @@ func TestTheSixProofFixturesHoldTheirFactsAndNoAccountID(t *testing.T) {
 	}
 }
 
-func TestTheDevTableNamesAreTheOneHundredSeventyOne(t *testing.T) {
+func TestTheDevTableNamesAreTheOneHundredSeventyTwo(t *testing.T) {
 	raw, err := os.ReadFile(filepath.Join("..", "built", "testdata", "tables.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if n := len(strings.Fields(string(raw))); n != 171 {
+	if n := len(strings.Fields(string(raw))); n != 172 {
 		t.Fatalf("%d table names", n)
 	}
 }
