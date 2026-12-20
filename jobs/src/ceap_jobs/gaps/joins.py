@@ -79,10 +79,8 @@ def read_key(db: StateTable, table: str, dataset_id: str, version: int) -> list[
 def pick_join_key(
     base_key: list[str], base_cols: list[str], joined_key: list[str], joined_cols: list[str]
 ) -> list[str]:
-    if joined_key and all(c in base_cols for c in joined_key):
+    if joined_key and joined_key != base_key and all(c in base_cols for c in joined_key):
         return joined_key
-    if base_key and all(c in joined_cols for c in base_key):
-        return base_key
     return []
 
 
