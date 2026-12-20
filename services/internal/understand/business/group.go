@@ -5,7 +5,9 @@ package business
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -214,10 +216,14 @@ func (t Table) Column(name string) (dataset.ColumnProfile, bool) {
 	return dataset.ColumnProfile{}, false
 }
 
+// genericKey is a key name every table may use for its own rows, such as pk or id: the same name in another table is
+// that table's own key, not a reference.
+var genericKey = regexp.MustCompile(`(?i)^(pk|id|key|row_?id|index)$`)
+
 func FindLinks(tables []Table) []Link {
 	var out []Link
 	for _, a := range tables {
-		if len(a.Key) != 1 {
+		if len(a.Key) != 1 || genericKey.MatchString(a.Key[0]) || strings.HasPrefix(strings.ToLower(a.Key[0]), "fk_") {
 			continue
 		}
 		for _, b := range tables {

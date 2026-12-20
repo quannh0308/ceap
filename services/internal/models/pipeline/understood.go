@@ -2,6 +2,7 @@ package pipeline
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"time"
 
@@ -101,6 +102,49 @@ type Picture struct {
 	Arrows []DiagramArrow
 }
 
+var foreignKey = regexp.MustCompile(`^fk_([a-z0-9]+)_(.+)$`)
+
+// tableArrows are the links between the tables, once per pair: the shared key columns, and each column named
+// fk_<table>_<column> to the table it names.
+func tableArrows(g business.Group) []DiagramArrow {
+	var out []DiagramArrow
+	seen := map[string]bool{}
+	add := func(from, to, label string) {
+		pair := min(from, to) + "|" + max(from, to)
+		if from == to || seen[pair] {
+			return
+		}
+		seen[pair] = true
+		out = append(out, DiagramArrow{From: "t:" + from, To: "t:" + to, Label: label})
+	}
+	for _, l := range g.Links {
+		if !strings.HasPrefix(strings.ToLower(l.Column), "fk_") {
+			add(l.From, l.To, JoinWords(l.Column))
+		}
+	}
+	for _, t := range g.Tables {
+		for i := range t.Columns {
+			m := foreignKey.FindStringSubmatch(strings.ToLower(t.Columns[i].Name))
+			if m == nil {
+				continue
+			}
+			if to := tableNamed(g.Tables, m[1]); to != "" {
+				add(t.Dataset, to, JoinWords(m[2]))
+			}
+		}
+	}
+	return out
+}
+
+func tableNamed(tables []business.Table, name string) string {
+	for _, t := range tables {
+		if t.Dataset == name || strings.HasSuffix(t.Dataset, "_"+name) {
+			return t.Dataset
+		}
+	}
+	return ""
+}
+
 // DrawUnderstanding lays out the four lanes. Cards only link: no state chip, action title, button, metric or story text.
 func DrawUnderstanding(u *Understanding, joined string) Picture {
 	var p Picture
@@ -109,9 +153,9 @@ func DrawUnderstanding(u *Understanding, joined string) Picture {
 	for i, t := range n.Tables {
 		data.Cards = append(data.Cards, tableCard(u, t, joined, i))
 	}
-	for _, l := range u.Family.Group.Links {
-		if !u.Hidden[l.From] && !u.Hidden[l.To] {
-			p.Arrows = append(p.Arrows, DiagramArrow{From: "t:" + l.From, To: "t:" + l.To, Label: JoinWords(l.Column)})
+	for _, a := range tableArrows(u.Family.Group) {
+		if !u.Hidden[strings.TrimPrefix(a.From, "t:")] && !u.Hidden[strings.TrimPrefix(a.To, "t:")] {
+			p.Arrows = append(p.Arrows, a)
 		}
 	}
 	for i := range u.Sources {

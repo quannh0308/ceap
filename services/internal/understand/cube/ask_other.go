@@ -137,11 +137,11 @@ func (g grammar) segmentQuestions(segments Cells) (out []found, strongest string
 	return out, strongest
 }
 
-// MinLift is how many times the overall rate a segment's rate must reach before an action targets it: a plan at 8.5%
+// MinRateTimes is how many times the overall rate a segment's rate must reach before an action targets it: a plan at 8.5%
 // against 8.0% overall is noise to act on.
-const MinLift = 1.25
+const MinRateTimes = 1.25
 
-// standsOut is the lever when the highest-rate value of a segment reaches MinLift times the overall rate, else none.
+// standsOut is the lever when the highest-rate value of a segment reaches MinRateTimes times the overall rate, else none.
 func standsOut(cells []Cell, lever string) string {
 	var rows, events, top float64
 	for _, c := range cells {
@@ -150,7 +150,7 @@ func standsOut(cells []Cell, lever string) string {
 			top = max(top, rate(c))
 		}
 	}
-	if rows == 0 || events == 0 || top < MinLift*events/rows {
+	if rows == 0 || events == 0 || top < MinRateTimes*events/rows {
 		return ""
 	}
 	return lever
