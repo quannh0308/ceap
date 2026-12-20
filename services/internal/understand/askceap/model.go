@@ -222,8 +222,9 @@ Write the sentences with the placeholders in braces, for example "There were {di
 Rules: never write a digit; name every number only by its placeholder; name a place, a value or a filter only when the
 read-as line or a placeholder names it, and never add one of your own; a placeholder already holds its noun or unit,
 so never repeat the noun or unit right after it (write "{rides_2016}", not "{rides_2016} rides"); a share placeholder
-already holds its counts, so write it as "{share_x} of the <rows> were <the outcome>", never "The {share_x} represents"
-and never the counts again; never say "cause", "because" or "leads to";
+already holds its counts or "of the total", so write it as "{share_x} of the <rows> were <the outcome>", never
+"The {share_x} represents", never "of the total" or the counts again; a diff placeholder already names the two groups it
+compares, so write it as "There were {diff_x}."; never say "cause", "because" or "leads to";
 say "goes with" for a link between two things. Reply with the sentences only.`
 
 // heldByAnother says whether a number's phrase is already part of another phrase, such as the "12,559 of 31,610"

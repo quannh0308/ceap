@@ -163,6 +163,9 @@ func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Chec
 		return fallback
 	}
 	out, err := Fill(text, phrases)
+	if cw := checked.changeWords(); cw != "" {
+		out = strings.Replace(out, cw+cw, cw, 1)
+	}
 	if err == nil {
 		err = CheckWords(out, readAs, phrases, r.Groups, checked.Notes, c.Scope)
 	}

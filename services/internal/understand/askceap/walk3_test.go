@@ -230,3 +230,22 @@ func TestTrapAQuestionAboutCardRidesMustFilterThePaymentType(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTrapAChangeNamesItsTwoGroupsSoTheWordsCannotTurnItRound(t *testing.T) {
+	p := Plan{Table: "ds_hdfs_1b__cube", Grain: "hour_level", Measures: []Measure{{Name: "count", Measure: "rows"}}, Groups: []string{"kind"},
+		Order: []Order{{Column: "count", Desc: true}}, Limit: 10}
+	r := newRig(planReply(p), "The info level had {diff_count} compared to the warn level.")
+	r.runner.answers = func(sql string) [][]string {
+		switch {
+		case strings.Contains(sql, "AS hidden"):
+			return [][]string{{"0"}}
+		case strings.HasPrefix(sql, "SELECT c.kind"):
+			return [][]string{{"INFO", "973155240", "973155240"}, {"WARN", "32651370", "32651370"}}
+		}
+		return [][]string{{"1005806610", "1005806610"}}
+	}
+	ans, err := r.asker.Ask(context.Background(), hdfsCall("Rank the log levels by count"))
+	if err != nil || !strings.Contains(ans.Text, "940,503,870 fewer rows (-96.6%) in WARN than in INFO") {
+		t.Fatalf("%q %v", ans.Text, err)
+	}
+}

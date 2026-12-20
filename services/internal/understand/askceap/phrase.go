@@ -167,15 +167,23 @@ func (c *Checked) diffPhrase(measure string, v float64, n Numbers) string {
 	abs := math.Abs(v)
 	switch {
 	case kind == "share":
-		return fmt.Sprintf("%s percentage points %s", formatNumber(abs*100, false), sign(v, "higher", "lower"))
+		return fmt.Sprintf("%s percentage points %s%s", formatNumber(abs*100, false), sign(v, "higher", "lower"), c.changeWords())
 	case c.countLike(m):
-		return fmt.Sprintf("%s %s %s%s", formatNumber(abs, true), sign(v, "more", "fewer"), words(m.Name), pct)
+		return fmt.Sprintf("%s %s %s%s%s", formatNumber(abs, true), sign(v, "more", "fewer"), c.countNoun(m.Name), pct, c.changeWords())
 	}
 	unit := c.unitOf(m)
 	if unit != "" {
 		unit = " " + unit
 	}
-	return fmt.Sprintf("%s%s %s%s", formatNumber(abs, false), unit, sign(v, "higher", "lower"), pct)
+	return fmt.Sprintf("%s%s %s%s%s", formatNumber(abs, false), unit, sign(v, "higher", "lower"), pct, c.changeWords())
+}
+
+// changeWords names the two groups a change compares, so the words cannot turn it round: "in WARN than in INFO".
+func (c *Checked) changeWords() string {
+	if c.changeFrom == "" {
+		return ""
+	}
+	return fmt.Sprintf(" in %s than in %s", c.changeTo, c.changeFrom)
 }
 
 func sign(v float64, up, down string) string {

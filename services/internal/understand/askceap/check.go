@@ -32,6 +32,8 @@ type Checked struct {
 	Lookup *Lookup
 	// Notes are lines the answer shows about how CEAP read the question's words, such as the merchant codes it matched.
 	Notes []string
+	// changeFrom and changeTo are the key values of the first and last group a change compares, such as 2015 and 2016.
+	changeFrom, changeTo string
 }
 
 // Check refuses a plan unless it keeps every rule of the SQL check, and returns it in canonical form.

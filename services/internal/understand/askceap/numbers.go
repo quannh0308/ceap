@@ -334,6 +334,11 @@ func addChanges(c *Checked, r *Result, n Numbers) {
 		return
 	}
 	first, last := r.Groups[0], r.Groups[1]
+	for i := range first.Keys {
+		if first.Keys[i] != last.Keys[i] {
+			c.changeFrom, c.changeTo = first.Keys[i], last.Keys[i]
+		}
+	}
 	for _, m := range c.Plan.Measures {
 		a, okA := first.Values[m.Name]
 		b, okB := last.Values[m.Name]
