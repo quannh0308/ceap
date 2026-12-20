@@ -63,3 +63,43 @@ func TestAthenaProfileReaderKeysTheCacheByVersion(t *testing.T) {
 		t.Fatalf("pages read = %d, want one query per version", fake.page)
 	}
 }
+
+type memKeep map[string][]byte
+
+func (m memKeep) GetBlob(_ context.Context, pk, sk string) (body []byte, found bool, err error) {
+	b, ok := m[pk+"/"+sk]
+	return b, ok, nil
+}
+
+func (m memKeep) PutBlob(_ context.Context, pk, sk string, body []byte, _ time.Time) error {
+	m[pk+"/"+sk] = body
+	return nil
+}
+
+func TestAKeptProfileSparesANewReaderTheQueryForAnHour(t *testing.T) {
+	keep := memKeep{}
+	at := time.Date(2026, 12, 20, 12, 0, 0, 0, time.UTC)
+	reader := func(fake *fakeAthena) *AthenaProfileReader {
+		r := NewAthenaProfileReader(fake, "w", "c", noSleep)
+		r.Keep, r.now = keep, func() time.Time { return at }
+		return r
+	}
+	first, err := reader(&fakeAthena{states: succeededOnce, pages: twoPages()}).ReadProfile(context.Background(), "fin_account", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	at = at.Add(50 * time.Minute)
+	fresh := &fakeAthena{states: succeededOnce, pages: twoPages()}
+	second, err := reader(fresh).ReadProfile(context.Background(), "fin_account", 2)
+	if err != nil || fresh.page != 0 {
+		t.Fatalf("err = %v pages read = %d, want the kept copy", err, fresh.page)
+	}
+	if diff := cmp.Diff(first, second); diff != "" {
+		t.Fatal(diff)
+	}
+	at = at.Add(20 * time.Minute)
+	late := &fakeAthena{states: succeededOnce, pages: twoPages()}
+	if _, err := reader(late).ReadProfile(context.Background(), "fin_account", 2); err != nil || late.page != 2 {
+		t.Fatalf("err = %v pages read = %d, want a new query after an hour", err, late.page)
+	}
+}

@@ -44,7 +44,7 @@ function ActionCard({ id, action, position, total, open, onWhy }: CardProps) {
         {action.state !== 'suggested' && <StateChip action={action} />}
       </div>
       <strong className="action-title">{plainWords(action.title)}</strong>
-      <span className="muted">{action.why} Reaches {describeReach(action)}.</span>
+      <span className="muted">{plainWords(action.why)} Reaches {describeReach(action)}.</span>
       {describeOutput(action) && <span className="action-output">{describeOutput(action)}</span>}
       {action.expectedValue !== undefined && <span className="expected">{describeExpected(action)}</span>}
       <div className="action-card-foot">
@@ -97,7 +97,7 @@ function WhyPanel({ id, action, position, models, focus }: { id: string; action:
     <Card title={`Why: ${plainWords(action.title)}`} label="Why this action" variant="elevated">
       <span id="why-panel" />
       <p className="rank-why">{describeRank(action, position)}</p>
-      <p>{action.why}</p>
+      <p>{plainWords(action.why)}</p>
       {describeOutput(action) && <p className="action-output">{describeOutput(action)}</p>}
       <WhyLearned action={action} models={models} />
       <WhyFacts action={action} />

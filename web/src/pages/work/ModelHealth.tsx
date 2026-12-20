@@ -8,6 +8,12 @@ import { DRIFT_WORDS, PSI_DRIFTED, PSI_WATCH, scaleOf, share, useModelHealth, ty
 import { sourceUrl } from '../../content/story';
 import { PinnedValue, SourceButton, useOpenSource } from './SourcePanel';
 import { type StepCard } from './queries';
+import { plainHealth } from './ModelsPage';
+import { familyName, readableName } from '../../lib/words';
+
+function replayWords(replay: string): string {
+  return plainHealth(replay.replace(/^planted: /, 'a test shift CEAP added on purpose: '));
+}
 
 const HEALTH_TONES: Record<string, Tone> = { healthy: 'success', watch: 'warning', attention: 'error', not_monitored: 'neutral' };
 const DRIFT_TONES: Record<string, Tone> = { stable: 'neutral', watch: 'warning', drifted: 'error' };
@@ -29,8 +35,8 @@ function StepView({ card }: { card: StepCard }) {
         <h3 className="step-name" aria-label={`Step ${card.number}: ${card.name}`}>{card.name}</h3>
       </div>
       <p className="step-does muted">{card.does}</p>
-      <p className="step-text">{card.text}</p>
-      {card.next && <p className="step-next"><strong>Next:</strong> {card.next}</p>}
+      <p className="step-text">{plainHealth(card.text)}</p>
+      {card.next && <p className="step-next"><strong>Next:</strong> {plainHealth(card.next)}</p>}
       <div className="step-foot"><Chip tone={STEP_TONES[card.state] ?? 'neutral'}>{STEP_WORDS[card.state] ?? card.state}</Chip> <StepLink link={card.link} /></div>
     </li>
   );
@@ -194,7 +200,7 @@ function Series({ h }: { h: ModelHealth }) {
   return (
     <Card title="Health over data versions">
       <ol className="series-list">
-        {h.series.map((s) => <li key={s.dataVersion}><Chip tone={HEALTH_TONES[s.state]}>{HEALTH_WORDS[s.state]}</Chip> Data version {s.dataVersion}{s.replay ? ` (${s.replay})` : ''}: {s.reason}{s.note && <span className="muted"> {s.note}</span>}</li>)}
+        {h.series.map((s) => <li key={s.dataVersion}><Chip tone={HEALTH_TONES[s.state]}>{HEALTH_WORDS[s.state]}</Chip> Data version {s.dataVersion}{s.replay ? ` (${replayWords(s.replay)})` : ''}: {plainHealth(s.reason)}{s.note && <span className="muted"> {s.note}</span>}</li>)}
       </ol>
       <p className="muted">Concept drift is a change in how the features relate to the label; CEAP measures it only on new labels (<a href={sourceUrl('docs/13-how-ceap-learns.md#model-health-milestone-40b')} target="_blank" rel="noreferrer">How CEAP learns</a>).</p>
     </Card>
@@ -202,7 +208,7 @@ function Series({ h }: { h: ModelHealth }) {
 }
 
 function Body({ h }: { h: ModelHealth }) {
-  if (!h.dataVersion) return h.attention ? null : <p>{h.verdict}</p>;
+  if (!h.dataVersion) return h.attention ? null : <p>{plainHealth(h.verdict)}</p>;
   return (
     <>
       {h.tooFew ? <Banner tone="info" icon="info">{h.verdict}</Banner> : <div id="drift"><DriftPanel h={h} /></div>}
@@ -217,7 +223,7 @@ function Body({ h }: { h: ModelHealth }) {
 
 function Reference({ h }: { h: ModelHealth }) {
   if (!h.referenceDataVersion) return null;
-  const replay = h.referenceReplay ? ` (${h.referenceReplay})` : '';
+  const replay = h.referenceReplay ? ` (${replayWords(h.referenceReplay)})` : '';
   const built = h.referenceBuiltAt ? ` on ${dateTime(h.referenceBuiltAt)}` : '';
   return (
     <>
@@ -235,10 +241,10 @@ function BackLinks({ family }: { family?: string }) {
 function Notes({ h }: { h: ModelHealth }) {
   return (
     <>
-      {h.replay && <Banner tone="info" icon="info">Data version {h.dataVersion}: {h.replay}. The labels are real; only the arrival of versions is replayed{h.replay.startsWith('planted') ? ', and the shift is planted' : ''}.</Banner>}
+      {h.replay && <Banner tone="info" icon="info">Data version {h.dataVersion}: {replayWords(h.replay)}. The labels are real; only the arrival of versions is replayed{h.replay.startsWith('planted') ? ', and the shift is planted' : ''}.</Banner>}
       {h.skipped && <Banner tone="info" icon="info">{h.skipped} This is a cost cap: the monitor runs at most 2 times a day per dataset and up to USD 5.00 a month. The next data version starts the next run.</Banner>}
-      {h.attention && h.dataVersion && <Banner tone="warning" icon="info">{h.attention}</Banner>}
-      {h.next && !h.attention && <p className="next-step"><strong>Next:</strong> {h.next} <Link to={`/models/${h.ref}/remedy`} className="text-link">Remedies</Link></p>}
+      {h.attention && h.dataVersion && <Banner tone="warning" icon="info">{plainHealth(h.attention)}</Banner>}
+      {h.next && !h.attention && <p className="next-step"><strong>Next:</strong> {plainHealth(h.next)} <Link to={`/models/${h.ref}/remedy`} className="text-link">Remedies</Link></p>}
     </>
   );
 }
@@ -251,8 +257,8 @@ export function ModelHealthPage() {
   const h = health.data;
   return (
     <div className="page health-page">
-      <PageHeader title={`Model health: ${h.name}`} subtitle={`Learned on ${h.family ?? 'a program'}`}>
-        <p className="verdict health-verdict"><Chip tone={HEALTH_TONES[h.state]}>{HEALTH_WORDS[h.state]}</Chip> {h.verdict}</p>
+      <PageHeader title={`Model health: ${readableName(h.name)}`} subtitle={`Learned on ${h.family ? familyName(h.family) : 'a program'}`}>
+        <p className="verdict health-verdict"><Chip tone={HEALTH_TONES[h.state]}>{HEALTH_WORDS[h.state]}</Chip> {plainHealth(h.verdict)}</p>
       </PageHeader>
       <OwnerLine kind="model" id={h.ref} />
       <Notes h={h} />

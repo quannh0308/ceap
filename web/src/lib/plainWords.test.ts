@@ -1,4 +1,4 @@
-import { plainWords } from './plainWords';
+import { plainWords, ruleWords } from './plainWords';
 
 test('owner text names columns, rules and code values in words', () => {
   expect(plainWords('Which rides does the taxi-tip model rank highest for "tip_amount >= 0.2 * fare_amount on the rows where payment_type = 1"?'))
@@ -20,4 +20,10 @@ test('payment types, kind filters and negative bands read in words', () => {
   expect(plainWords('Then minus 1,000 to minus 100 at 1.04%.')).toBe('Then minus 1,000 to minus 100 at 1.04%.');
   expect(plainWords('newbalance_orig, newbalance_dest')).toBe('sender balance after, receiver balance after');
   expect(plainWords('More oldbalance org; More oldbalance dest')).toBe('More sender balance before; More receiver balance before');
+});
+
+test('a check rule and a table named after its rows read in words', () => {
+  expect(ruleWords("param_4 IS NOT NULL OR param_4 = ''")).toBe('Param 4 has a value or param 4 is blank.');
+  expect(ruleWords('trip_distance >= 0 AND fare_amount <> 0')).toBe('Trip distance is at least 0 and fare is not 0.');
+  expect(plainWords('610 of 32,951 products in olist_products (1.9%) have no photos qty.')).toBe('610 of 32,951 products (1.9%) have no photo count.');
 });

@@ -28,7 +28,11 @@ test('the checks tab lists proposed, accepted and built-in checks', async () => 
   const rows = within(within(card).getByRole('list', { name: 'Proposed checks' })).getAllByRole('listitem');
   expect(rows[0]).toHaveTextContent('Invoices starting with C are cancellations');
   expect(rows[0]).toHaveTextContent('Matches 19,494 of 1,067,371 rows (1.8%).');
-  expect(rows[0]).toHaveTextContent("quantity < 0 AND invoice LIKE 'C%'");
+  expect(rows[0]).toHaveTextContent("Quantity is below 0 and invoice starts with 'C'.");
+  expect(rows[0]).toHaveTextContent('Normal, not an error');
+  expect(rows[1]).toHaveTextContent('Rule to test');
+  expect(rows[1]).toHaveTextContent("Stock code has the pattern '^[0-9]{5}[A-Z]?$'.");
+  expect(rows[1]).not.toHaveTextContent('Rule every row meets');
   expect(screen.getByRole('list', { name: 'Built-in checks' })).toHaveTextContent('Counts empty values in every column.');
   expect(screen.getByText(/No accepted checks yet/)).toBeInTheDocument();
   await expectNoSeriousIssues(container);
@@ -91,5 +95,7 @@ test('approver rights come from the token groups', () => {
   expect(isApprover('demo')).toBe(true);
   expect(isApprover(token([]))).toBe(false);
   expect(describeMatches({ checkId: 'a', kind: 'rule', column: 'c', explain: '', source: 'proposed', status: 'proposed' })).toBe('Not measured yet.');
-  expect(describeMatches({ checkId: 'a', kind: 'rule', column: 'c', explain: '', source: 'proposed', status: 'proposed', matches: 3, rows: 1_000_000 })).toBe('Matches 3 of 1,000,000 rows (under 0.1%).');
+  expect(describeMatches({ checkId: 'a', kind: 'rule', column: 'c', explain: '', source: 'proposed', status: 'proposed', matches: 3, rows: 1_000_000 })).toBe('Matches 3 of 1,000,000 rows (under 0.1%). The other 999,997 rows (99.9%) would break it.');
+  expect(describeMatches({ checkId: 'a', kind: 'rule', column: 'c', explain: '', source: 'proposed', status: 'proposed', matches: 381, rows: 1_000 })).toBe('Matches 381 of 1,000 rows (38.1%). The other 619 rows (61.9%) would break it.');
+  expect(describeMatches({ checkId: 'a', kind: 'expected', column: 'c', explain: '', source: 'proposed', status: 'proposed', matches: 381, rows: 1_000 })).toBe('Matches 381 of 1,000 rows (38.1%).');
 });

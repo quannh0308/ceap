@@ -109,7 +109,7 @@ test('the checks tab accepts the cancellation check and the finding turns propos
   const proposed = page.getByRole('list', { name: 'Proposed checks' }).getByRole('listitem').first();
   await expect(proposed).toContainText('Matches 19,494 of 1,067,371 rows');
   await proposed.getByText('Show the rule').click();
-  await expect(proposed.locator('code')).toHaveText("quantity < 0 AND invoice LIKE 'C%'");
+  await expect(proposed.locator('.check-rule p')).toHaveText("Quantity is below 0 and invoice starts with 'C'.");
   await proposed.getByRole('button', { name: 'Accept' }).click();
   await expect(page.getByText('Check accepted. It runs with the next checks.')).toBeVisible();
   await expect(page.getByRole('list', { name: 'Accepted checks' })).toContainText('Invoices starting with C are cancellations');

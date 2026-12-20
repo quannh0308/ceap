@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"sync"
 	"time"
@@ -27,7 +28,19 @@ const (
 	maxPolls     = 100
 	profileWidth = 13
 	profileTTL   = 10 * time.Minute
+	keptTTL      = time.Hour
+	keptPrefix   = "profilecache#"
 )
+
+type ProfileKeep interface {
+	GetBlob(ctx context.Context, pk, sk string) ([]byte, bool, error)
+	PutBlob(ctx context.Context, pk, sk string, body []byte, now time.Time) error
+}
+
+type keptProfile struct {
+	At      time.Time       `json:"at"`
+	Columns []ColumnProfile `json:"columns"`
+}
 
 type AthenaAPI interface {
 	StartQueryExecution(ctx context.Context, in *athena.StartQueryExecutionInput, opts ...func(*athena.Options)) (*athena.StartQueryExecutionOutput, error)
@@ -43,6 +56,7 @@ type AthenaProfileReader struct {
 	now       func() time.Time
 	mu        sync.Mutex
 	cache     map[string]cachedProfile
+	Keep      ProfileKeep
 }
 
 type cachedProfile struct {
@@ -73,13 +87,52 @@ func (r *AthenaProfileReader) ReadProfile(ctx context.Context, id string, versio
 	if cols, ok := r.readCache(key); ok {
 		return cols, nil
 	}
+	if cols, ok := r.readKept(ctx, key); ok {
+		r.remember(key, cols)
+		return cols, nil
+	}
 	cols, err := r.queryProfile(ctx, id, version)
 	if err == nil && len(cols) > 0 {
-		r.mu.Lock()
-		r.cache[key] = cachedProfile{columns: cols, at: r.now()}
-		r.mu.Unlock()
+		r.remember(key, cols)
+		r.writeKept(ctx, key, cols)
 	}
 	return cols, err
+}
+
+func (r *AthenaProfileReader) remember(key string, cols []ColumnProfile) {
+	r.mu.Lock()
+	r.cache[key] = cachedProfile{columns: cols, at: r.now()}
+	r.mu.Unlock()
+}
+
+func (r *AthenaProfileReader) readKept(ctx context.Context, key string) ([]ColumnProfile, bool) {
+	if r.Keep == nil {
+		return nil, false
+	}
+	body, found, err := r.Keep.GetBlob(ctx, keptPrefix+key, "latest")
+	if err != nil || !found {
+		return nil, false
+	}
+	var k keptProfile
+	now := r.now()
+	if json.Unmarshal(body, &k) != nil || len(k.Columns) == 0 || now.Sub(k.At) > keptTTL || k.At.After(now) {
+		return nil, false
+	}
+	return k.Columns, true
+}
+
+func (r *AthenaProfileReader) writeKept(ctx context.Context, key string, cols []ColumnProfile) {
+	if r.Keep == nil {
+		return
+	}
+	now := r.now()
+	body, err := json.Marshal(keptProfile{At: now, Columns: cols})
+	if err != nil {
+		return
+	}
+	if err := r.Keep.PutBlob(ctx, keptPrefix+key, "latest", body, now); err != nil {
+		slog.WarnContext(ctx, "keeping a profile failed", "profile", key, "error", err)
+	}
 }
 
 func (r *AthenaProfileReader) readCache(key string) ([]ColumnProfile, bool) {

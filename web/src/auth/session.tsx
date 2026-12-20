@@ -14,6 +14,7 @@ export interface Session {
 }
 
 export const REFRESH_KEY = 'ceap.refresh';
+export const ID_KEY = 'ceap.id';
 
 const SessionContext = createContext<Session | null>(null);
 
@@ -25,6 +26,24 @@ interface SessionProviderProps {
 }
 
 type SetToken = (token: string | null) => void;
+
+function readKeptToken(deps: PkceDeps, initialToken: string | null): string | null {
+  if (initialToken) return initialToken;
+  const kept = deps.storage.getItem(ID_KEY);
+  if (!kept || !deps.persistent.getItem(REFRESH_KEY)) return null;
+  const delay = computeRenewDelay(kept, Date.now());
+  return delay !== null && delay > 0 ? kept : null;
+}
+
+function useKeptToken(deps: PkceDeps, initialToken: string | null): [string | null, SetToken] {
+  const [idToken, setState] = useState<string | null>(() => readKeptToken(deps, initialToken));
+  const setIdToken = useCallback<SetToken>((token) => {
+    if (token) deps.storage.setItem(ID_KEY, token);
+    else deps.storage.removeItem(ID_KEY);
+    setState(token);
+  }, [deps]);
+  return [idToken, setIdToken];
+}
 
 function canRestore(config: AppConfig, deps: PkceDeps, initialToken: string | null): boolean {
   if (config.demo || initialToken || window.location.pathname === '/callback') return false;
@@ -92,9 +111,9 @@ async function endSession(config: AppConfig, deps: PkceDeps): Promise<void> {
 
 export function SessionProvider({ config, children, deps: given, initialToken = null }: SessionProviderProps) {
   const [deps] = useState(() => given ?? browserPkceDeps());
-  const [idToken, setIdToken] = useState<string | null>(initialToken);
+  const [idToken, setIdToken] = useKeptToken(deps, initialToken);
   const [error, setError] = useState<string | null>(null);
-  const [restoring, setRestoring] = useState(() => canRestore(config, deps, initialToken));
+  const [restoring, setRestoring] = useState(() => canRestore(config, deps, idToken));
   const renew = useRenew(config, deps, setIdToken);
   useCallbackPage(config, deps, setIdToken, setError);
   useScheduledRenewal(idToken, renew);

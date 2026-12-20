@@ -12,8 +12,9 @@ beforeEach(() => server.use(...buildDemoHandlers(API)));
 
 test('the model health page leads with the verdict, then five loop 2 cards and the panels in order', async () => {
   const { container } = renderApp('/models/low-score-risk@olist_orders/health');
-  expect(await screen.findByRole('heading', { level: 1, name: 'Model health: low-score-risk' })).toBeInTheDocument();
-  expect(container.querySelector('.health-verdict')).toHaveTextContent(/^Watch Watch on data version 7 \(planted/);
+  expect(await screen.findByRole('heading', { level: 1, name: 'Model health: Low score risk' })).toBeInTheDocument();
+  expect(container.querySelector('.health-verdict')).toHaveTextContent(/^Watch Watch on data version 7 \(a test shift CEAP added on purpose/);
+  expect(container.querySelector('main, .health-page')?.textContent).not.toMatch(/[a-z]+_[a-z]+/);
   const steps = screen.getByRole('region', { name: 'Model health steps' });
   const cards = within(steps).getAllByRole('listitem');
   expect(cards).toHaveLength(5);
@@ -22,7 +23,7 @@ test('the model health page leads with the verdict, then five loop 2 cards and t
   expect(within(cards[3]).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/models/low-score-risk@olist_orders/remedy');
   const titles = [...container.querySelectorAll('.card h2, .card h3')].map((h) => h.textContent);
   expect(titles).toEqual(['Data drift per feature', 'Prediction drift', 'Training-serving skew (known at training)', 'Labels', 'Champion vs challenger', 'Health over data versions']);
-  expect(screen.getByText(/Data version 7: planted/)).toHaveTextContent('and the shift is planted');
+  expect(screen.getByText(/Data version 7: a test shift CEAP added on purpose/)).toHaveTextContent('and the shift is planted');
   await expectNoSeriousIssues(container);
 });
 

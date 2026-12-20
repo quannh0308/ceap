@@ -156,7 +156,7 @@ function BusinessCard({ id, action, total }: { id: string; action: BusinessActio
       <ModelPlan id={id} action={action} />
       {action.saw.length > 0 && (
         <Fold title="What CEAP saw">
-          <ul className="saw">{action.saw.map((s) => <li key={s}>{s}</li>)}</ul>
+          <ul className="saw">{action.saw.map((s) => <li key={s}>{plainWords(s)}</li>)}</ul>
         </Fold>
       )}
     </li>

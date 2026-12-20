@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
-import { plainWords } from '../lib/plainWords';
+import { plainWords, ruleWords } from '../lib/plainWords';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
@@ -20,10 +20,21 @@ export const APPROVERS_ONLY = 'Only approvers can review checks.';
 
 const KIND_NAMES: Record<string, string> = { expected: 'Normal, not an error', rule: 'Rule every row meets' };
 
+function shareWords(share: number): string {
+  return share > 0 && share < 0.001 ? 'under 0.1%' : percent(share);
+}
+
 export function describeMatches(c: DatasetCheck): string {
   if (c.matches == null || !c.rows) return 'Not measured yet.';
   const share = c.matches / c.rows;
-  return `Matches ${count(c.matches)} of ${count(c.rows)} rows (${share > 0 && share < 0.001 ? 'under 0.1%' : percent(share)}).`;
+  const line = `Matches ${count(c.matches)} of ${count(c.rows)} rows (${shareWords(share)}).`;
+  if (c.kind !== 'rule' || c.matches >= c.rows) return line;
+  return `${line} The other ${count(c.rows - c.matches)} rows (${shareWords(1 - share)}) would break it.`;
+}
+
+export function kindName(c: DatasetCheck): string {
+  if (c.kind === 'rule' && c.source === 'proposed') return 'Rule to test';
+  return KIND_NAMES[c.kind] ?? c.kind;
 }
 
 export function useCanReview(): boolean {
@@ -100,11 +111,11 @@ function CheckRow({ check, datasetId, canReview }: { check: DatasetCheck; datase
     <li className="health-row">
       <p className="health-sentence">{plainWords(check.explain)}</p>
       <div className="chip-row">
-        <Chip>{KIND_NAMES[check.kind] ?? check.kind}</Chip>
+        <Chip>{kindName(check)}</Chip>
         {check.column && <Chip title={check.column}>Column: {readableName(check.column)}</Chip>}
       </div>
       {check.source === 'proposed' && <p className="muted">{describeMatches(check)}</p>}
-      {check.rule && <details className="check-rule"><summary>Show the rule</summary><code>{check.rule}</code></details>}
+      {check.rule && <details className="check-rule"><summary>Show the rule</summary><p>{ruleWords(check.rule)}</p></details>}
       {canReview !== undefined && <ReviewActions check={check} datasetId={datasetId} canReview={canReview} />}
     </li>
   );

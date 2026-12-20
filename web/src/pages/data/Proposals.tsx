@@ -35,7 +35,7 @@ function Saw({ proposal }: { proposal: GoalProposal }) {
   return (
     <Section title="What CEAP saw" size={proposal.saw.length} open={!isPhone()}>
       <ul className="plain-list">
-        {proposal.saw.map((f) => <li key={f.text}>{f.text} <Chip tone={SOURCES[f.source]?.tone}>{SOURCES[f.source]?.label ?? f.source}</Chip></li>)}
+        {proposal.saw.map((f) => <li key={f.text}>{plainWords(f.text)} <Chip tone={SOURCES[f.source]?.tone}>{SOURCES[f.source]?.label ?? f.source}</Chip></li>)}
       </ul>
     </Section>
   );

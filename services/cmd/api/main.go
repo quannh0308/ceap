@@ -165,6 +165,12 @@ func buildUploads(awsCfg aws.Config, cfg config.Config, datasets *store.Datasets
 	return api.UploadDeps{Parts: parts, Versions: datasets, MaxBytes: cfg.UploadMaxBytes}
 }
 
+func keptProfiles(athenaClient *athena.Client, db *dynamodb.Client, cfg config.Config) *dataset.AthenaProfileReader {
+	profiles := dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext)
+	profiles.Keep = store.NewBlobs(db, cfg.TableName)
+	return profiles
+}
+
 func main() {
 	obs.Install(os.Stdout)
 	ctx := context.Background()
@@ -182,7 +188,7 @@ func main() {
 	orgManager, limits, jobs := buildLimits(awsCfg, cfg, db, orgs)
 	deps := api.Deps{
 		Datasets: datasets, Presigner: presigner, Uploads: buildUploads(awsCfg, cfg, datasets), Connectors: buildConnectorDeps(awsCfg, cfg, db, datasets, presigner),
-		Profiles: dataset.NewAthenaProfileReader(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
+		Profiles: keptProfiles(athenaClient, db, cfg),
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(), SourceFetch: source.NewSafeClient(net.DefaultResolver, http.DefaultTransport.(*http.Transport).Clone()),
 		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage), NewSigningKey: app.NewSigningKey, AppDeployer: buildAppDeployer(awsCfg), Installer: buildInstaller(awsCfg, cfg.InstallMachine),

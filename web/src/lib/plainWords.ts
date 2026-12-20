@@ -79,6 +79,8 @@ const PHRASES: [RegExp, string][] = [
   [/\b[Oo]ldbalance dest\b/g, 'receiver balance before'],
   [/\b[Nn]ewbalance dest\b/g, 'receiver balance after'],
   [/\bwhere kind = /g, 'where the type is '],
+  [/\b([a-z]+) in [a-z]+_\1\b/g, '$1'],
+  [/\bphotos qty\b/g, 'photo count'],
   [/\bminus ([\d,.]+) to ([\d,.]+)\b/g, 'minus $2 to minus $1'],
   [/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\.([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\b/g, '$1'],
   [/\bIbm\b/g, 'IBM'],
@@ -101,6 +103,33 @@ export function plainWords(text: string): string {
   out = out.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (name) => COLUMN_WORDS[name] ?? name.replace(/_id$/, '').replace(/_/g, ' '));
   out = out.replace(/\b(pulocationid|dolocationid|ratecodeid)\b/gi, (name) => COLUMN_WORDS[name.toLowerCase()]);
   return out.replace(VALUES, (code) => VALUE_WORDS[code]);
+}
+
+const RULE_WORDS: [RegExp, string][] = [
+  [/\bregexp_like\(\s*(\w+)\s*,\s*('[^']*')\s*\)/gi, '$1 has the pattern $2'],
+  [/\bLIKE '([^'%_]*)%'/gi, "starts with '$1'"],
+  [/\bIS NOT NULL\b/gi, 'has a value'],
+  [/\bIS NULL\b/gi, 'has no value'],
+  [/<>\s*''|!=\s*''/g, 'is not blank'],
+  [/=\s*''/g, 'is blank'],
+  [/\bNOT\b/g, 'not'],
+  [/\bAND\b/g, 'and'],
+  [/\bOR\b/g, 'or'],
+  [/\bBETWEEN\b/g, 'between'],
+  [/\bIN\b/g, 'is one of'],
+  [/>=/g, 'is at least'],
+  [/<=/g, 'is at most'],
+  [/<>|!=/g, 'is not'],
+  [/>/g, 'is above'],
+  [/</g, 'is below'],
+  [/=/g, 'is'],
+];
+
+export function ruleWords(rule: string): string {
+  let out = rule.trim();
+  for (const [pattern, words] of RULE_WORDS) out = out.replace(pattern, words);
+  out = plainWords(out.replace(/\s+/g, ' '));
+  return out.charAt(0).toUpperCase() + out.slice(1) + (out.endsWith('.') ? '' : '.');
 }
 
 /** columnName is a column's plain name for a heading: its known words, else its name as words; '' stays ''. */
