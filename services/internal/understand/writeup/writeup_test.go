@@ -228,8 +228,10 @@ func TestAPriceSuggestionNamesThePriceSetterWithItsChipAndSource(t *testing.T) {
 	if j < 0 || facts[j].Practice == nil || facts[j].Source == nil || facts[j].Action.Who != "the NYC Taxi and Limousine Commission" || riderFacing(facts[j].Action) {
 		t.Fatalf("set_price: %+v", facts[j])
 	}
-	if !ownersAction(facts[0].Action) || !ownersAction(facts[1].Action) || ownersAction(facts[j].Action) {
-		t.Fatalf("the owner's own actions rank first: %+v", facts)
+	for i := 1; i < len(facts); i++ {
+		if facts[i].Action.Kind != KindChore && facts[i-1].Action.Kind != KindChore && facts[i].Action.Rank < facts[i-1].Action.Rank {
+			t.Fatalf("the suggestions keep the Actions page's order: %+v", facts)
+		}
 	}
 }
 
@@ -473,5 +475,17 @@ func TestThePlaybooksPlainNameReplacesTheColumnWord(t *testing.T) {
 	if slices.ContainsFunc(facts, func(f Fact) bool { return strings.Contains(f.Text, "Extra is") }) ||
 		!slices.ContainsFunc(facts, func(f Fact) bool { return strings.HasPrefix(f.Text, "The surcharge is above 0") }) {
 		t.Fatal("the plain name must replace Extra")
+	}
+}
+
+func TestADanglingArticleFailsAndAHyphenatedDirectionWordIsASlot(t *testing.T) {
+	f := Fact{ID: "a1", Template: "It reads this as taxi trips", Text: "It reads this as taxi trips"}
+	r := render("It reads this as taxi trips, and you as the .", map[string]*Fact{"a1": &f}, false)
+	if !slices.Contains(r.Failed, CheckPlaceholder) {
+		t.Fatalf("a sentence that ends on an article must fail: %+v", r)
+	}
+	s := cutSlots("t1", "Reach the customers in the highest-rate segment with a retention offer.")
+	if len(s.Slots) != 1 || s.Slots[0].Phrase != "highest-rate" {
+		t.Fatalf("slots %+v", s)
 	}
 }

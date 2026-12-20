@@ -53,6 +53,9 @@ func render(text string, facts map[string]*Fact, feePolicy bool) Rendered {
 	if strings.ContainsAny(anyBraces.ReplaceAllString(text, ""), "{}") {
 		failed = append(failed, CheckPlaceholder)
 	}
+	if danglingArticle.MatchString(filled) {
+		failed = append(failed, CheckPlaceholder)
+	}
 	if anyDigitOutside(text) {
 		failed = append(failed, CheckDigit)
 	}
@@ -73,6 +76,8 @@ func render(text string, facts map[string]*Fact, feePolicy bool) Rendered {
 	r.Failed = unique(failed)
 	return r
 }
+
+var danglingArticle = regexp.MustCompile(`(?i)\b(the|a|an)\s*[.,;:!?]`)
 
 func anyDigitOutside(text string) bool {
 	return hasDigit.MatchString(anyBraces.ReplaceAllString(text, ""))

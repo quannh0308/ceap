@@ -28,7 +28,7 @@ var wordsRules = []string{"no digits outside placeholders",
 type request struct {
 	Family   string       `json:"family"`
 	RowNoun  string       `json:"rowNoun"`
-	Role     string       `json:"role"`
+	Role     string       `json:"role,omitempty"`
 	Sections []reqSection `json:"sections"`
 	Rules    []string     `json:"rules"`
 	Repair   *repair      `json:"repair,omitempty"`

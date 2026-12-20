@@ -105,7 +105,7 @@ func newComposition(in *Inputs, now time.Time) *composition {
 		versions[t.Name] = t.Version
 	}
 	rec := &Stored{Family: in.Family, Name: in.Name, Main: MainRef{Table: main.Name, Version: main.Version}, Versions: versions,
-		State: StateKey(main.Version, versions), WrittenAt: now, Checks: map[string][]Rendered{}}
+		State: StateKey(main.Version, versions), WrittenAt: now, Checks: map[string][]Rendered{}, Waiting: in.Waiting}
 	return &composition{in: in, main: main, facts: map[string]*Fact{}, order: map[string][]string{}, rec: rec, done: map[string]bool{}}
 }
 

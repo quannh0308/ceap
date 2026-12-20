@@ -41,6 +41,7 @@ type Stored struct {
 	Learnt    []Item                `json:"learnt"`
 	Suggests  []Suggestion          `json:"suggests"`
 	Note      string                `json:"note,omitempty"`
+	Waiting   string                `json:"waiting,omitempty"`
 	Facts     []Fact                `json:"facts"`
 	Dropped   []Dropped             `json:"dropped,omitempty"`
 	Checks    map[string][]Rendered `json:"checks,omitempty"`
@@ -76,6 +77,15 @@ func saveStored(ctx context.Context, b Blobs, s *Stored) error {
 		return err
 	}
 	return b.PutBlob(ctx, pk, LatestSK, body, s.WrittenAt)
+}
+
+// Waiting is why the newest brief of a family was written before a part it reads was ready, or "" when none.
+func (w *Writer) Waiting(ctx context.Context, family string) (string, error) {
+	s, found, err := readStored(ctx, w.Blobs, family, LatestSK)
+	if err != nil || !found {
+		return "", err
+	}
+	return s.Waiting, nil
 }
 
 func readStored(ctx context.Context, b Blobs, family, sk string) (Stored, bool, error) {

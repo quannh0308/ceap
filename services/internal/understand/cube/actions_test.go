@@ -258,6 +258,14 @@ func TestACashPlanServesTheFinanceGoalAndAWatchNeedsNoHoldout(t *testing.T) {
 	if len(acts) != 1 || acts[0].Goal != "know where the money moves" {
 		t.Fatalf("actions %+v", acts)
 	}
+	off := Questions{Shape: ShapeTransaction, Roles: Roles(ShapeTransaction), Goals: []string{"More reviews on products with none"}, Asked: []Asked{plan}}
+	if acts := BusinessActions(off, AskCheck{Mode: AskRoute}); len(acts) != 0 {
+		t.Fatalf("a cash plan does not serve a reviews goal: %+v", acts)
+	}
+	off.Goals = []string{"plan the cash the shop needs"}
+	if acts := BusinessActions(off, AskCheck{Mode: AskRoute}); len(acts) != 1 {
+		t.Fatalf("a cash plan serves a money goal: %+v", acts)
+	}
 	watch := Asked{Question: Question{ID: "level_share", Lever: ActWatch, Actionability: 1, Readiness: ReadyNow, Method: MethodAggregate}, Answer: Answer{Text: "x"}}
 	acts = BusinessActions(Questions{Shape: ShapeLog, Roles: Roles(ShapeLog), Asked: []Asked{watch}}, AskCheck{})
 	if len(acts) != 1 || strings.Contains(acts[0].Next, "holdout") {

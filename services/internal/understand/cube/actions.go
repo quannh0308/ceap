@@ -150,7 +150,7 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 	for i := range qs.Asked {
 		a := &qs.Asked[i]
 		lever, ok := actionLever(qs.Shape, &a.Question)
-		if !ok || staffsAPastPeriod(lever, &a.Question) {
+		if !ok || staffsAPastPeriod(lever, &a.Question) || cashPlanOffGoal(qs, lever) {
 			continue
 		}
 		b := by[lever]
@@ -178,6 +178,15 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 		out[i].Rank = i + 1
 	}
 	return out
+}
+
+var moneyGoal = regexp.MustCompile(`(?i)\b(money|cash|revenue|sales|spend|income|payments?)\b`)
+
+// cashPlanOffGoal is the generic cash plan of transactions when the family's goal is not about money, such as more
+// reviews or catching fraud: it would lead the actions with a finance chore that does not serve the goal.
+func cashPlanOffGoal(qs Questions, lever string) bool {
+	goal := first(qs.Goals)
+	return lever == ActForecast && qs.Shape == ShapeTransaction && goal != "" && !moneyGoal.MatchString(goal)
 }
 
 // actionLever is the action an answer joins: its lever, or its own model action when the shape's scored rows can be

@@ -113,12 +113,25 @@ func (s *Server) warmBrief(ctx context.Context, id string) {
 		slog.WarnContext(ctx, "reading the brief ahead of its readers failed", "family", id, "error", err)
 		return
 	}
-	if found && !brief.Stale {
+	if found && !brief.Stale && !s.briefWaiting(ctx, id) {
 		return
 	}
 	if err := s.composeBrief(ctx, id); err != nil {
 		slog.WarnContext(ctx, "writing CEAP's brief failed", "family", id, "error", err)
 	}
+}
+
+// briefWaiting is whether the family's brief was written before a part it reads was ready, such as the questions.
+func (s *Server) briefWaiting(ctx context.Context, id string) bool {
+	w := s.deps.Writeup.Writer
+	if w == nil || w.Blobs == nil {
+		return false
+	}
+	why, err := w.Waiting(ctx, id)
+	if err != nil {
+		slog.WarnContext(ctx, "reading whether the brief waits failed", "family", id, "error", err)
+	}
+	return why != ""
 }
 
 // readyFamilies are the main tables of the families with a ready, confirmed version.

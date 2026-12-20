@@ -80,6 +80,7 @@ func (r writeupInputs) ReadInputs(ctx context.Context, family string) (writeup.I
 		return in, fmt.Errorf("the home numbers of %s: %w", f.ID, err)
 	}
 	in.Tables = briefTables(f, home.BuildHome(x).Numbers)
+	homeActions := home.SuggestActions(x)
 	if err := r.addStory(ctx, f, &in); err != nil {
 		return in, err
 	}
@@ -95,6 +96,13 @@ func (r writeupInputs) ReadInputs(ctx context.Context, family string) (writeup.I
 	}
 	if err := roundTrip(props.Business, &in.Actions); err != nil {
 		return in, err
+	}
+	for i := range in.Actions {
+		in.Actions[i].Rank = i + 1
+	}
+	in.Actions = append(in.Actions, goalActions(homeActions, in.Role, len(in.Actions))...)
+	if props.BusinessReason != nil && *props.BusinessReason != "" {
+		in.Waiting = *props.BusinessReason
 	}
 	fee, err := r.s.peakFee(ctx, f.ID)
 	if err != nil {
@@ -122,6 +130,25 @@ func (r writeupInputs) addPack(ctx context.Context, family string, in *writeup.I
 	}
 	_, in.PackConfirmed, err = r.s.readPackChoice(ctx, family)
 	return err
+}
+
+// goalActions are the Actions page's goal actions after its business actions, in its order: the checks, campaigns and
+// programs that can start. Data requests, status columns and outcomes to learn are chores the page lists apart.
+func goalActions(all []home.Action, role string, after int) []writeup.Action {
+	var out []writeup.Action
+	who := "you, the " + cmpOr(strings.ReplaceAll(role, "_", " "), "owner")
+	for i := range all {
+		a := &all[i]
+		if a.State == home.StateBlocked || a.Kind != home.KindCheck && a.Kind != home.KindCampaign && a.Kind != home.KindProgram {
+			continue
+		}
+		title := strings.TrimSuffix(a.Title, ".")
+		if a.State == home.StateRunning {
+			title += ". Running now"
+		}
+		out = append(out, writeup.Action{ID: a.ID, Kind: a.Kind, Title: title, Who: who, Rank: after + a.Rank, Reach: float64(a.Count)})
+	}
+	return out
 }
 
 func briefTables(f home.Family, numbers home.Numbers) []writeup.Table {
@@ -185,6 +212,9 @@ func (r writeupInputs) addAsked(ctx context.Context, f home.Family, in *writeup.
 	qs, err := r.s.familyQuestions(ctx, f)
 	if err != nil {
 		return fmt.Errorf("the asked questions of %s: %w", f.ID, err)
+	}
+	if qs.Reason != nil && *qs.Reason != "" {
+		in.Waiting = *qs.Reason
 	}
 	var a asked
 	if err := roundTrip(qs, &a); err != nil {

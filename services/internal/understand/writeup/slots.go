@@ -74,12 +74,22 @@ func kindOf(raw string) int {
 		return tokNumber
 	case unitWords[w] || monthWords[w]:
 		return tokUnit
-	case directionWords.MatchString(w) && directionWords.FindString(w) == w:
+	case directionPart(w):
 		return tokDirection
 	case joinWords[w]:
 		return tokJoin
 	}
 	return tokOther
+}
+
+// directionPart is a direction word, alone or as one part of a hyphenated word such as highest-rate.
+func directionPart(w string) bool {
+	for _, part := range strings.Split(w, "-") {
+		if part != "" && directionWords.FindString(part) == part {
+			return true
+		}
+	}
+	return false
 }
 
 // cutSlots turns a code-written text into a template with a placeholder per slot. A slot starts at a number or a

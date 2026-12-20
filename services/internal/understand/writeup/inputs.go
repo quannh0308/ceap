@@ -45,6 +45,9 @@ type Inputs struct {
 	Actions       []Action    `json:"actions,omitempty"`
 	FeePolicy     bool        `json:"feePolicy,omitempty"`
 	Columns       []string    `json:"columns,omitempty"`
+	// Waiting is why a part the brief reads is not ready yet, such as questions still being asked; the hourly sweep
+	// writes such a brief again.
+	Waiting string `json:"waiting,omitempty"`
 	// Terms are the domain playbook's plain names for raw column words, such as Extra for the surcharge.
 	Terms map[string]string `json:"terms,omitempty"`
 }

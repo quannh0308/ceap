@@ -79,22 +79,14 @@ func practiceFor(ps []Practice, lever string) *Practice {
 	return &ps[i]
 }
 
-// compareSuggestions ranks a chore on the data first (its counts read wrong until it is done), the owner's own actions next, then actions backed by the data before unchecked
-// practices, then by evidence strength, reach and stored rank.
+// compareSuggestions keeps the order the Actions page shows: a chore on the data first (its counts read wrong until it
+// is done), then the actions by their rank there.
 func compareSuggestions(a, b Fact) int {
 	return cmp.Or(
 		cmp.Compare(boolRank(a.Action.Kind != KindChore), boolRank(b.Action.Kind != KindChore)),
-		cmp.Compare(boolRank(!ownersAction(a.Action)), boolRank(!ownersAction(b.Action))),
-		cmp.Compare(boolRank(unchecked(a)), boolRank(unchecked(b))),
-		cmp.Compare(strengthOrder[a.Strength], strengthOrder[b.Strength]),
-		cmp.Compare(b.Action.Reach, a.Action.Reach),
 		cmp.Compare(a.Action.Rank, b.Action.Rank),
 	)
 }
-
-func ownersAction(a *Action) bool { return strings.HasPrefix(strings.ToLower(a.Who), "you") }
-
-func unchecked(f Fact) bool { return f.Practice != nil && f.Practice.Data == DataNotChecked }
 
 func boolRank(b bool) int {
 	if b {
