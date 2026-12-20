@@ -44,6 +44,9 @@ func ParseReply(text string) (Reply, error) {
 	if err := json.Unmarshal([]byte(raw), &r); err != nil {
 		return Reply{}, fmt.Errorf("read the reply: %w", err)
 	}
+	if r.Kind == ReplyReadings && len(r.Readings) == 1 {
+		r = Reply{Kind: ReplyPlan, Plan: &r.Readings[0]}
+	}
 	switch {
 	case r.Kind == ReplyPlan && r.Plan == nil, r.Kind == ReplyQuestion && r.QuestionID == "",
 		r.Kind == ReplyReadings && (len(r.Readings) < 2 || len(r.Readings) > 3):

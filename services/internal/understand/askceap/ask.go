@@ -257,6 +257,7 @@ func (a *Asker) plan(ctx context.Context, c *Call, refused string) (Reply, error
 		if perr == nil {
 			return r, nil
 		}
+		slog.InfoContext(ctx, "plan reply did not parse", "error", perr, "reply", clip(text))
 		if attempt == 0 {
 			prompt += "\nYour last reply did not parse: " + perr.Error() + ". Reply with one JSON object only."
 		}

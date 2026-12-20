@@ -131,3 +131,10 @@ func TestTrapABaseShareOfAFlagOrOfEveryValueIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestTrapOneReadingIsAPlan(t *testing.T) {
+	r, err := ParseReply(`{"kind":"readings","readings":[{"table":"t","measures":[{"name":"n","measure":"rows"}],"limit":1}]}`)
+	if err != nil || r.Kind != ReplyPlan || r.Plan == nil || r.Plan.Table != "t" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}
