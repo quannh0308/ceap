@@ -56,7 +56,7 @@ func LoadChosenFamily(ctx context.Context, src business.Sources, id string, mine
 }
 
 func buildLoaded(g business.Group, mined business.Result) Family {
-	tags := mined.Roles
+	tags := business.ReviseRoles(mined.Roles)
 	if len(tags) == 0 {
 		for _, t := range g.Tables {
 			tags = append(tags, business.RuleRoles(t, g.Packs...)...)

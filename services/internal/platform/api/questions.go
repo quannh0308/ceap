@@ -224,7 +224,7 @@ func convertDrill(d *business.Drill) *gen.DrillDown {
 
 func convertRoleTags(tags []business.RoleTag) *[]gen.ColumnRole {
 	out := make([]gen.ColumnRole, 0, len(tags))
-	for _, t := range tags {
+	for _, t := range business.ReviseRoles(tags) {
 		out = append(out, gen.ColumnRole{Dataset: t.Dataset, Column: t.Column, Role: t.Role, Confidence: t.Confidence, Source: gen.ColumnRoleSource(t.Source),
 			Pack: optional(t.Pack), PackRole: optional(t.PackRole), Reason: optional(t.Reason)})
 	}

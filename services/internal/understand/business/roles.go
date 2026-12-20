@@ -102,6 +102,26 @@ func ruleRole(t Table, c dataset.ColumnProfile) (role string, confidence float64
 	return "other", 0.3
 }
 
+// ReviseRoles fixes stored tags the current rules read otherwise, so a code column tagged a score or a count tagged an
+// amount reads right without mining again. Pack tags stay.
+func ReviseRoles(tags []RoleTag) []RoleTag {
+	out := slices.Clone(tags)
+	for i := range out {
+		t := &out[i]
+		n := plain(t.Column)
+		if t.Source == "pack" || (t.Role != "score" && t.Role != "amount") {
+			continue
+		}
+		switch {
+		case codeSuffix.MatchString(n):
+			t.Role, t.Confidence, t.Source = "category", 0.85, "rules"
+		case countName.MatchString(n):
+			t.Role, t.Confidence, t.Source = "other", 0.85, "rules"
+		}
+	}
+	return out
+}
+
 func RuleRoles(t Table, active ...packs.Pack) []RoleTag {
 	out := make([]RoleTag, 0, len(t.Columns))
 	for ic := range t.Columns {
