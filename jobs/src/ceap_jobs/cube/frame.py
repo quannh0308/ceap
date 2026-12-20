@@ -2,6 +2,7 @@ from functools import reduce
 
 from pyspark.sql import Column, DataFrame
 from pyspark.sql import functions as sf
+from pyspark.sql.window import Window
 
 from ceap_jobs.cube.plan import DERIVED, Plan, Rule
 
@@ -31,6 +32,8 @@ def add_derived(df: DataFrame, plan: Plan) -> DataFrame:
                 sf.col("_duration") > 0, number(plan.distance) * 3600.0 / sf.col("_duration")
             )
             df = df.withColumn("_speed", speed)
+    if plan.tenure == "_tenure" and plan.tenure_from:
+        df = df.withColumn("_tenure", tenure_months(plan))
     if plan.amount and plan.distance:
         fpm = sf.when(number(plan.distance) >= 0.5, number(plan.amount) / number(plan.distance))
         df = df.withColumn("_fpm", fpm)
@@ -38,6 +41,15 @@ def add_derived(df: DataFrame, plan: Plan) -> DataFrame:
         if name not in df.columns:
             df = df.withColumn(name, sf.lit(None).cast("double"))
     return df
+
+
+def tenure_months(plan: Plan) -> Column:
+    """tenure_months is the whole months from joining to leaving, or to the data's last date for one who stayed."""
+    start = c(plan.tenure_from).cast("date")
+    stop = c(plan.tenure_to).cast("date") if plan.tenure_to else sf.lit(None).cast("date")
+    last = sf.max(sf.greatest(start, stop)).over(Window.partitionBy())
+    months = sf.floor(sf.months_between(sf.coalesce(stop, last), start))
+    return sf.when(months >= 0, months).cast("double")
 
 
 SOFT_KINDS = ("drop", "refund")

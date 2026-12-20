@@ -7,7 +7,7 @@ from ceap_jobs.names import check_dataset_id
 SHAPES = ("trip", "snapshot", "transaction", "log")
 KINDS = ("error", "reversal", "drop", "refund")
 OPS = ("<", ">", "<=", ">=")
-DERIVED = ("_duration", "_speed", "_fpm")
+DERIVED = ("_duration", "_speed", "_fpm", "_tenure")
 COLUMN = re.compile(r"^[A-Za-z_][A-Za-z0-9_ ]{0,127}$")
 RULE_NAME = re.compile(r"^[A-Za-z0-9 ,.%()/-]{3,80}$")
 VALUE = re.compile(r"^[A-Za-z0-9 _.-]{1,40}$")
@@ -41,6 +41,8 @@ class Plan:
     source: str = ""
     template: str = ""
     tenure: str = ""
+    tenure_from: str = ""
+    tenure_to: str = ""
     outcome: str = ""
     outcome_value: str = ""
     card: str = ""
@@ -58,6 +60,7 @@ class Plan:
     def columns(self) -> list[str]:
         singles = [self.time, self.end, self.place, self.type, self.amount, self.distance]
         singles += [self.level, self.source, self.template, self.tenure, self.outcome, self.card]
+        singles += [self.tenure_from, self.tenure_to]
         many = [
             *self.measures,
             *self.empty,
@@ -107,6 +110,8 @@ def read_plan(raw: dict[str, Any]) -> Plan:
     if kind not in ("calendar", "index"):
         raise ValueError(f"time kind {kind!r} is not calendar or index")
     fields: dict[str, Any] = {**texts, **lists}
+    fields["tenure_from"] = check_column(str(raw.get("tenureFrom", "")))
+    fields["tenure_to"] = check_column(str(raw.get("tenureTo", "")))
     return Plan(
         dataset=check_dataset_id(str(raw["dataset"])),
         version=int(raw["version"]),

@@ -88,10 +88,11 @@ func (g grammar) snapshot(ctx context.Context) ([]found, []string, error) {
 	if f, ok := g.snapshotPair(pairs, strongest); ok {
 		out = append(out, f, g.snapshotTest(&f))
 	}
-	cannot := []string{
-		"One snapshot with no time column: CEAP cannot see when a customer left or what changed before.",
-		"No dated change of price or rule: CEAP cannot run a natural experiment on this copy.",
+	first := "One snapshot with no time column: CEAP cannot see when a customer left or what changed before."
+	if p.TenureFrom != "" {
+		first = "One row per customer with the date they joined: CEAP reads how long each stayed, not what changed before a customer left."
 	}
+	cannot := []string{first, "No dated change of price or rule: CEAP cannot run a natural experiment on this copy."}
 	if p.Tenure == "" {
 		cannot = append(cannot, "No tenure column: CEAP cannot say how long customers stayed.")
 	}
@@ -128,12 +129,31 @@ func (g grammar) segmentQuestions(segments Cells) (out []found, strongest string
 			Columns: []string{k, p.Outcome}, Method: MethodAggregate, Readiness: ReadyNow}
 		a := Answer{Strength: StrengthObserved, SQL: []string{segments.SQL}, Numbers: n, Where: fmt.Sprintf("the customers with %s %s, the highest %s rate", words(k), top, outcome),
 			Text: fmt.Sprintf("%s rate by %s, highest first: %s. %s goes with %s here; this does not say why.", sentence(outcome), words(k), text, sentence(outcome), words(k))}
-		out = append(out, found{q: q, a: a, lever: ActKeep, support: g.rows, share: share, what: fmt.Sprintf("%s of customers with %s, in the highest-rate %s", pct(share), outcome, words(k))})
+		out = append(out, found{q: q, a: a, lever: standsOut(by[k], ActKeep), support: g.rows, share: share, what: fmt.Sprintf("%s of customers with %s, in the highest-rate %s", pct(share), outcome, words(k))})
 	}
 	if len(kinds) > 0 {
 		strongest = kinds[0]
 	}
 	return out, strongest
+}
+
+// MinLift is how many times the overall rate a segment's rate must reach before an action targets it: a plan at 8.5%
+// against 8.0% overall is noise to act on.
+const MinLift = 1.25
+
+// standsOut is the lever when the highest-rate value of a segment reaches MinLift times the overall rate, else none.
+func standsOut(cells []Cell, lever string) string {
+	var rows, events, top float64
+	for _, c := range cells {
+		rows, events = rows+c.N["rows"], events+c.N["outcome"]
+		if c.N["rows"] >= MinQuestionEvents {
+			top = max(top, rate(c))
+		}
+	}
+	if rows == 0 || events == 0 || top < MinLift*events/rows {
+		return ""
+	}
+	return lever
 }
 
 // spread is how far the outcome rate moves across a segment's values: highest less lowest rate.
@@ -165,7 +185,7 @@ func (g grammar) snapshotTenure(tenure Cells) (found, bool) {
 		Columns: []string{p.Tenure, p.Outcome}, Method: MethodAggregate, Readiness: ReadyNow}
 	a := Answer{Strength: StrengthObserved, SQL: []string{tenure.SQL}, Numbers: n, Where: fmt.Sprintf("the customers at %s, the highest %s rate", top, outcome),
 		Text: fmt.Sprintf("%s rate by %s band, highest first: %s.", sentence(outcome), words(p.Tenure), text)}
-	return found{q: q, a: a, lever: ActKeep, support: g.rows, share: share + spread(tenure.Rows), what: "the highest band's customers and the spread across bands"}, true
+	return found{q: q, a: a, lever: standsOut(tenure.Rows, ActKeep), support: g.rows, share: share + spread(tenure.Rows), what: "the highest band's customers and the spread across bands"}, true
 }
 
 func (g grammar) snapshotMoney(tenure Cells) (found, bool) {

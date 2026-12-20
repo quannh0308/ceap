@@ -92,6 +92,9 @@ func (p *Picker) PickDomain(ctx context.Context, in *Input) (Pick, error) {
 		return out, nil
 	case len(in.Meanings) == 0:
 		out.Domain, out.How, out.Reason = NotRecognised, StateNotRecognised, ReasonNoMeanings
+		if d, cols, ok := onlySignalMatch(in); ok {
+			out.Domain, out.How, out.Reason, out.Columns, out.Fields = d, StatePicked, "", cols, fieldWords(in.Plans[:1], cols)
+		}
 		return out, nil
 	}
 	reply, cost, err := p.ask(ctx, in)
@@ -106,6 +109,27 @@ func (p *Picker) PickDomain(ctx context.Context, in *Input) (Pick, error) {
 		out.Domain, out.How, out.Reason = Other, StateOther, why
 	}
 	return out, nil
+}
+
+// onlySignalMatch is the one playbook domain whose signals the main table's plan holds, such as subscribers with a
+// churn outcome, when no column has a meaning for the model to read; two or more domains that match, as transactions
+// do, or simulated data, give none.
+func onlySignalMatch(in *Input) (string, []string, bool) {
+	ds, err := playbook.Domains()
+	if err != nil || len(in.Plans) == 0 || isSimulated(in) {
+		return "", nil, false
+	}
+	var found []string
+	var cols []string
+	for _, d := range ds {
+		if p, ok := matchingPlan(in.Plans[:1], d.Signals); ok {
+			found, cols = append(found, d.ID), FieldColumns(p, d.Signals.Fields)
+		}
+	}
+	if len(found) != 1 {
+		return "", nil, false
+	}
+	return found[0], cols, true
 }
 
 // refusal is why code turns the model's pick into other, or empty when the pick stands, with the signal columns the

@@ -52,21 +52,25 @@ var (
 
 // Plan is what the cube job reads: the shape, its key columns, the measures and the clean rules.
 type Plan struct {
-	Dataset      string       `json:"dataset"`
-	Version      int          `json:"version"`
-	Rows         int64        `json:"rows"`
-	Shape        string       `json:"shape"`
-	Time         string       `json:"time,omitempty"`
-	End          string       `json:"end,omitempty"`
-	TimeKind     string       `json:"timeKind,omitempty"`
-	Place        string       `json:"place,omitempty"`
-	Type         string       `json:"type,omitempty"`
-	Amount       string       `json:"amount,omitempty"`
-	Distance     string       `json:"distance,omitempty"`
-	Level        string       `json:"level,omitempty"`
-	Source       string       `json:"source,omitempty"`
-	Template     string       `json:"template,omitempty"`
-	Tenure       string       `json:"tenure,omitempty"`
+	Dataset  string `json:"dataset"`
+	Version  int    `json:"version"`
+	Rows     int64  `json:"rows"`
+	Shape    string `json:"shape"`
+	Time     string `json:"time,omitempty"`
+	End      string `json:"end,omitempty"`
+	TimeKind string `json:"timeKind,omitempty"`
+	Place    string `json:"place,omitempty"`
+	Type     string `json:"type,omitempty"`
+	Amount   string `json:"amount,omitempty"`
+	Distance string `json:"distance,omitempty"`
+	Level    string `json:"level,omitempty"`
+	Source   string `json:"source,omitempty"`
+	Template string `json:"template,omitempty"`
+	Tenure   string `json:"tenure,omitempty"`
+	// TenureFrom and TenureTo are the dates a derived tenure reads: the months from signup to leaving, or to the
+	// data's last date for a customer who stayed.
+	TenureFrom   string       `json:"tenureFrom,omitempty"`
+	TenureTo     string       `json:"tenureTo,omitempty"`
 	Outcome      string       `json:"outcome,omitempty"`
 	OutcomeValue string       `json:"outcomeValue,omitempty"`
 	Card         string       `json:"card,omitempty"`

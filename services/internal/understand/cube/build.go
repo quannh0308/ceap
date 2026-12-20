@@ -15,6 +15,7 @@ var (
 	cashValue = regexp.MustCompile(`(?i)cash`)
 	tipName   = regexp.MustCompile(`(?i)tip`)
 	extraName = regexp.MustCompile(`(?i)extra|tax|surcharge`)
+	leftName  = regexp.MustCompile(`(?i)churn|cancel|left|leave|end|stop`)
 )
 
 // BuildPlan plans the cube of one table version; ok is false when the table has no shape.
@@ -46,7 +47,7 @@ func buildPlan(t business.Table, shape string) Plan {
 		planTransaction(&p, t, start, cols)
 		p.End = end
 	case ShapeSnapshot:
-		planSnapshot(&p, t)
+		planSnapshot(&p, t, start)
 	case ShapeLog:
 		planLog(&p, t, start)
 	}
@@ -84,8 +85,11 @@ func planTransaction(p *Plan, t business.Table, start string, cols clean.Columns
 	}
 }
 
-func planSnapshot(p *Plan, t business.Table) {
+func planSnapshot(p *Plan, t business.Table, start string) {
 	p.Tenure = find(t, tenureName, numeric)
+	if p.Tenure == "" && start != "" {
+		p.Tenure, p.TenureFrom, p.TenureTo = clean.Tenure, start, find(t, leftName, func(c dataset.ColumnProfile) bool { return isTime(c) && c.Name != start })
+	}
 	l := label(t)
 	p.Outcome, p.OutcomeValue = l, positive(t, l)
 	p.Measures = append(p.Measures, clean.FindColumns(t.Columns, "", "").Money...)

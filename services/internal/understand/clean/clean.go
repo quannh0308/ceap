@@ -21,6 +21,7 @@ const (
 	Duration = "_duration"
 	Speed    = "_speed"
 	Fpm      = "_fpm"
+	Tenure   = "_tenure"
 
 	MaxDaySeconds  = 86400
 	MinTripSeconds = 60

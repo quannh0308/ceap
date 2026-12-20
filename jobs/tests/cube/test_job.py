@@ -291,6 +291,35 @@ def test_a_snapshot_cube_finds_a_column_not_set_while_tenure_is_zero(spark: Spar
     assert "customer_id" not in {r["kind"] for r in cube.collect()}
 
 
+def test_a_snapshot_cube_derives_tenure_from_the_signup_date(spark: SparkSession) -> None:
+    from datetime import date
+
+    rows = [
+        ("a", date(2024, 1, 15), date(2024, 4, 20), True),
+        ("b", date(2024, 1, 10), None, False),
+        ("c", date(2025, 1, 1), None, False),
+    ]
+    df = spark.createDataFrame(rows, ["customer_id", "signup_date", "churn_date", "churned"])
+    df.withColumn("_dataset_version", sf.lit(1)).writeTo("local.ceap.ds_telco_derived").using(
+        "iceberg"
+    ).createOrReplace()
+    plan = {
+        "dataset": "telco_derived",
+        "version": 1,
+        "rows": 3,
+        "shape": "snapshot",
+        "tenure": "_tenure",
+        "tenureFrom": "signup_date",
+        "tenureTo": "churn_date",
+        "outcome": "churned",
+        "outcomeValue": "true",
+    }
+    run(["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], FakeDb(), spark)
+    cube = spark.table("local.ceap.ds_telco_derived__cube")
+    bands = {r["band"]: r["rows"] for r in cube.where("grain = 'base'").collect()}
+    assert bands == {"1-12": 2, "0": 1}
+
+
 def test_a_log_cube_says_its_runs_repeat(spark: SparkSession) -> None:
     rows = []
     for run_id in (1, 2, 3):
