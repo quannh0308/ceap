@@ -55,6 +55,9 @@ func (s *Server) StartGuidance(ctx context.Context, req gen.StartGuidanceRequest
 	if reason != "" || qs.Guidance == nil {
 		return nil, &dataset.FieldError{Field: "guidance", Reason: ErrNoGuidance.Error() + ": it needs trip data, its cube and the zone neighbour table"}
 	}
+	if feed := cube.ReadFeed(f.Table(p.Dataset), p, s.deps.Now()); !feed.Live {
+		return nil, &dataset.FieldError{Field: "guidance", Reason: feed.Refusal()}
+	}
 	metric := ""
 	if req.Body != nil && req.Body.GoalMetric != nil {
 		metric = *req.Body.GoalMetric

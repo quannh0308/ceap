@@ -22,6 +22,8 @@ type Pinner interface {
 type Input struct {
 	Facts    home.Facts
 	Actions  []home.Action
+	// Tally counts every action, business actions included, by where it stands; zero means count Actions alone.
+	Tally    home.Tally
 	Brain    brain.State
 	Learned  bool
 	Mode     string

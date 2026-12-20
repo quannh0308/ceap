@@ -4647,6 +4647,27 @@ export interface components {
             warning?: components["schemas"]["MerchantWarning"];
             priceTest?: components["schemas"]["PriceTestCard"];
             accept?: components["schemas"]["ActionAccept"];
+            /** @description Where the action stands, from the one record that keeps it: accepted, reading, waiting_for_data, example or suggested */
+            state?: string;
+            /** @description Set when the data gets no new rows: the plan is a worked example, and this says when the data stopped and what to connect */
+            example?: string;
+        };
+        /** @description A family's actions counted by where they stand; every page reads the same tally */
+        ActionTally: {
+            /** @description Plans a person accepted */
+            accepted: number;
+            /** @description Started tests that read new data */
+            testing: number;
+            /** @description Started tests that wait for a new data version */
+            waiting: number;
+            /** @description Plans that are worked examples because the data gets no new rows */
+            example: number;
+            /** @description Actions that wait for a person */
+            person: number;
+            running: number;
+            blocked: number;
+            /** @description The tally in one sentence, such as "5 actions: 1 accepted, 4 wait for a person." */
+            text: string;
         };
         /** @description A price test of a set_price action; it never claims an effect before the test reads it */
         PriceTestCard: {
@@ -5323,6 +5344,7 @@ export interface components {
         DatasetActions: {
             id: string;
             actions: components["schemas"]["SuggestedAction"][];
+            tally?: components["schemas"]["ActionTally"];
         };
         StatusColumns: {
             id: string;
@@ -5524,6 +5546,7 @@ export interface components {
             /** @description The question engine runs in the background; read again for the business actions */
             businessAsking?: boolean;
             ask?: components["schemas"]["AskCheck"];
+            tally?: components["schemas"]["ActionTally"];
         };
         GoalDecisionInput: {
             decision: string;

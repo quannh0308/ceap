@@ -82,6 +82,9 @@ func (s *Server) readPipelineInput(ctx context.Context, id string) (pipeline.Inp
 		return pipeline.Input{}, err
 	}
 	in := pipeline.Input{Facts: x, Actions: actions, Now: s.deps.Now()}
+	if in.Tally, err = s.familyTally(ctx, x.Family, actions); err != nil {
+		return pipeline.Input{}, err
+	}
 	if in.Brain, in.Learned, err = s.readBrainState(ctx, x.Family.ID); err != nil {
 		return pipeline.Input{}, err
 	}

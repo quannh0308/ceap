@@ -148,21 +148,20 @@ func (r *reader) baseline(s Step) Card {
 }
 
 func (r *reader) policy(s Step) Card {
-	all := r.in.Actions
-	running := filterActions(all, home.StateRunning)
-	blocked := filterActions(all, home.StateBlocked)
-	ranked := r.job(nameFor(len(all), "action ranked", "actions ranked"), "home", r.runID(), "actions ranked", r.reads(), float64(len(all)), "count")
-	run := r.derived(nameFor(len(running), "action running", "actions running"), fmt.Sprintf("ranked actions in state running: %d of %d", len(running), len(all)), []Count{ranked}, float64(len(running)), "count")
-	wait := r.derived(nameFor(len(blocked), "action blocked", "actions blocked"), fmt.Sprintf("ranked actions in state blocked: %d of %d", len(blocked), len(all)), []Count{ranked}, float64(len(blocked)), "count")
-	switch {
-	case len(blocked) > 0:
-		text := fmt.Sprintf("%s ranked; %d running, %d blocked: %s.", plural(len(all), "action", "actions"), len(running), len(blocked), strings.TrimSuffix(blocked[0].Blocked, "."))
-		return card(s, Attention, text, "Fix what blocks them, or start an action that can run.", ranked, wait, run)
-	case len(running) > 0:
-		text := fmt.Sprintf("%s ranked; %d running.", plural(len(all), "action", "actions"), len(running))
-		return card(s, Done, text, "", ranked, run, wait)
+	t := r.in.Tally
+	if t.Total() == 0 {
+		t = home.TallyActions(r.in.Actions)
 	}
-	return card(s, NotRun, plural(len(all), "action", "actions")+" ranked; none started.", "Start the top action on Actions.", ranked)
+	ranked := r.job(nameFor(t.Total(), "action ranked", "actions ranked"), "home", r.runID(), "actions ranked", r.reads(), float64(t.Total()), "count")
+	run := r.derived(nameFor(t.Started(), "action started", "actions started"), fmt.Sprintf("ranked actions a person accepted or started, or that run: %d of %d", t.Started(), t.Total()), []Count{ranked}, float64(t.Started()), "count")
+	wait := r.derived(nameFor(t.Blocked, "action blocked", "actions blocked"), fmt.Sprintf("ranked actions in state blocked: %d of %d", t.Blocked, t.Total()), []Count{ranked}, float64(t.Blocked), "count")
+	switch {
+	case t.Blocked > 0:
+		return card(s, Attention, t.Text(), "Fix what blocks them, or start an action that can run.", ranked, wait, run)
+	case t.Started() > 0:
+		return card(s, Done, t.Text(), "", ranked, run, wait)
+	}
+	return card(s, NotRun, t.Text(), "Start the top action on Actions.", ranked)
 }
 
 func (r *reader) brainNotReady(s Step) (Card, bool) {

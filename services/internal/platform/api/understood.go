@@ -39,11 +39,10 @@ func (s *Server) readUnderstanding(ctx context.Context, id string) (pipeline.Und
 	}
 	u := pipeline.Understanding{Family: x.Family, Accepted: x.Accepted, Hidden: map[string]bool{}, Now: s.deps.Now().UTC(), Loaded: map[string]time.Time{}}
 	s.readLoadTimes(ctx, &u)
-	for i := range actions {
-		if actions[i].State == home.StateSuggested {
-			u.Proposals++
-		}
+	if u.Tally, err = s.familyTally(ctx, x.Family, actions); err != nil {
+		return u, err
 	}
+	u.Proposals = u.Tally.Person
 	for i := range x.Issues {
 		if x.Issues[i].Severity == home.SeverityHigh {
 			u.Blocking++
@@ -115,22 +114,13 @@ func (s *Server) readStoredCube(ctx context.Context, u *pipeline.Understanding) 
 
 // readStoredAsked reads the stored questions of the story member, with the top business action they make.
 func (s *Server) readStoredAsked(ctx context.Context, u *pipeline.Understanding, p cube.Plan) error {
-	picked, err := s.readRole(ctx, u.Family.ID)
-	if err != nil {
+	qs, err := s.readStoredQuestions(ctx, u.Family, p)
+	if err != nil || qs == nil {
 		return err
 	}
-	role, _ := cube.PickRole(p.Shape, picked)
-	var qs *cube.Questions
-	pk, sk := askedKey(p, role.ID)
-	if err := readBlobInto(ctx, s, pk, sk, &qs); err != nil {
-		return err
-	}
-	if qs != nil {
-		u.Asked, u.AskedAt = len(qs.Asked), qs.AskedAt
-		if top := s.leadWithModel(ctx, u.Family.ID, p.Version, cube.BusinessActions(*qs, cube.CheckAsk(u.Family.Table(p.Dataset), p.Shape))); len(top) > 0 {
-			u.TopAction = top[0].Title
-			u.Proposals += len(top)
-		}
+	u.Asked, u.AskedAt = len(qs.Asked), qs.AskedAt
+	if top := s.leadWithModel(ctx, u.Family.ID, p.Version, cube.BusinessActions(*qs, cube.CheckAsk(u.Family.Table(p.Dataset), p.Shape))); len(top) > 0 {
+		u.TopAction = top[0].Title
 	}
 	return nil
 }

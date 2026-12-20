@@ -144,7 +144,7 @@ func replayWords(r *PeakReplay) string {
 	first, last := r.Slots[0].At, r.Slots[len(r.Slots)-1].At
 	text := fmt.Sprintf("%s: the forecast knew the data up to %s and picked %d peak zone-hours from %s to %s; the data after %s is read as what happened. "+
 		"No push reached anyone: the plan went only to the test topic. The pushed zones had %s rides against %s forecast, the held-out zones %s against %s.",
-		sentence(ReplayLabel), origin.Format("2 Jan 2006"), len(r.Slots), first.Format("Mon 2 Jan 15:04"), last.Format("Mon 2 Jan 15:04"),
+		sentence(ReplayLabel), origin.Format("2 Jan 2006"), len(r.Slots), first.Format("Mon 2 Jan 2006 15:04"), last.Format("Mon 2 Jan 2006 15:04"),
 		origin.Format("2 Jan 2006"), fmtN(pushed, 0), fmtN(pushedFc, 0), fmtN(held, 0), fmtN(heldFc, 0))
 	if rd := r.Rides; rd != nil && rd.Pairs > 1 {
 		text += fmt.Sprintf(" Pushed less held out, against forecast: %s points, 95%% interval %s to %s, over %d pairs. No push was sent, so this is no effect.",

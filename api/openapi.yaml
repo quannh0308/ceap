@@ -7489,6 +7489,21 @@ components:
         warning: { $ref: "#/components/schemas/MerchantWarning" }
         priceTest: { $ref: "#/components/schemas/PriceTestCard" }
         accept: { $ref: "#/components/schemas/ActionAccept" }
+        state: { type: string, description: "Where the action stands, from the one record that keeps it: accepted, reading, waiting_for_data, example or suggested" }
+        example: { type: string, description: "Set when the data gets no new rows: the plan is a worked example, and this says when the data stopped and what to connect" }
+    ActionTally:
+      type: object
+      description: A family's actions counted by where they stand; every page reads the same tally
+      required: [accepted, testing, waiting, example, person, running, blocked, text]
+      properties:
+        accepted: { type: integer, description: Plans a person accepted }
+        testing: { type: integer, description: Started tests that read new data }
+        waiting: { type: integer, description: Started tests that wait for a new data version }
+        example: { type: integer, description: Plans that are worked examples because the data gets no new rows }
+        person: { type: integer, description: Actions that wait for a person, worked examples included }
+        running: { type: integer }
+        blocked: { type: integer }
+        text: { type: string, description: "The tally in one sentence, such as \"5 actions: 1 accepted, 4 wait for a person.\"" }
     PriceTestCard:
       type: object
       description: A price test of a set_price action; it never claims an effect before the test reads it
@@ -8180,6 +8195,7 @@ components:
           type: array
           items:
             $ref: "#/components/schemas/SuggestedAction"
+        tally: { $ref: "#/components/schemas/ActionTally" }
     StatusColumns:
       type: object
       required: [id, enabled, entity, columns, rows, counts, sample]
@@ -8458,6 +8474,7 @@ components:
         businessReason: { type: string, description: Why there are no business actions yet }
         businessAsking: { type: boolean, description: "The question engine runs in the background; read again for the business actions" }
         ask: { $ref: "#/components/schemas/AskCheck" }
+        tally: { $ref: "#/components/schemas/ActionTally" }
     GoalDecisionInput:
       type: object
       required: [decision]

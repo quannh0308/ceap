@@ -110,7 +110,7 @@ func TestOlistCardsShowARunStatePerStep(t *testing.T) {
 	if c := p.ColdStart[3]; !strings.Contains(c.Text, "2,965 orders") || c.Next == "" || c.Link != "quality" {
 		t.Fatalf("clean %+v", c)
 	}
-	if c := p.ColdStart[7]; c.Text != "2 actions ranked; 0 running, 1 blocked: no contact column." || c.Next == "" {
+	if c := p.ColdStart[7]; c.Text != "2 actions: 1 blocked (no contact column), 1 waits for a person." || c.Next == "" {
 		t.Fatalf("policy %+v", c)
 	}
 	if c := p.ColdStart[5]; !strings.Contains(c.Text, "2 of 3 passed every label check") {

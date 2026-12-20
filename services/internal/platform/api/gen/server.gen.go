@@ -1998,6 +1998,29 @@ type ActionResult struct {
 	Source     string    `json:"source"`
 }
 
+// ActionTally A family's actions counted by where they stand; every page reads the same tally
+type ActionTally struct {
+	// Accepted Plans a person accepted
+	Accepted int `json:"accepted"`
+	Blocked  int `json:"blocked"`
+
+	// Example Plans that are worked examples because the data gets no new rows
+	Example int `json:"example"`
+
+	// Person Actions that wait for a person
+	Person  int `json:"person"`
+	Running int `json:"running"`
+
+	// Testing Started tests that read new data
+	Testing int `json:"testing"`
+
+	// Text The tally in one sentence, such as "5 actions: 1 accepted, 4 wait for a person."
+	Text string `json:"text"`
+
+	// Waiting Started tests that wait for a new data version
+	Waiting int `json:"waiting"`
+}
+
 // AgentSettings defines model for AgentSettings.
 type AgentSettings struct {
 	AcceptRate30d *float32 `json:"acceptRate30d,omitempty"`
@@ -2598,6 +2621,9 @@ type BusinessAction struct {
 	// Evidence The ids of the other questions of the same lever
 	Evidence []string `json:"evidence"`
 
+	// Example Set when the data gets no new rows: the plan is a worked example, and this says when the data stopped and what to connect
+	Example *string `json:"example,omitempty"`
+
 	// Goal The goal the action serves; a brief goal or the role's goal
 	Goal     string        `json:"goal"`
 	Guidance *GuidancePlan `json:"guidance,omitempty"`
@@ -2621,6 +2647,9 @@ type BusinessAction struct {
 	// Saw The answers the action rests on
 	Saw   []string `json:"saw"`
 	Score float64  `json:"score"`
+
+	// State Where the action stands, from the one record that keeps it: accepted, reading, waiting_for_data, example or suggested
+	State *string `json:"state,omitempty"`
 
 	// Strength observed, estimated_from_change or proven_by_test; empty when the effect is unknown
 	Strength *string `json:"strength,omitempty"`
@@ -3129,6 +3158,9 @@ type DataProposals struct {
 	Proposals      []GoalProposal `json:"proposals"`
 	Reason         *string        `json:"reason,omitempty"`
 	State          string         `json:"state"`
+
+	// Tally A family's actions counted by where they stand; every page reads the same tally
+	Tally *ActionTally `json:"tally,omitempty"`
 }
 
 // DataQuestion defines model for DataQuestion.
@@ -3247,6 +3279,9 @@ type DatasetKind string
 type DatasetActions struct {
 	Actions []SuggestedAction `json:"actions"`
 	Id      string            `json:"id"`
+
+	// Tally A family's actions counted by where they stand; every page reads the same tally
+	Tally *ActionTally `json:"tally,omitempty"`
 }
 
 // DatasetCheck defines model for DatasetCheck.

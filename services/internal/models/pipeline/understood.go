@@ -55,6 +55,8 @@ type Understanding struct {
 	Findings  *findings.Findings
 	Accepted  map[string]bool
 	Proposals int
+	// Tally counts the family's actions by where they stand, as every other page reads them.
+	Tally home.Tally
 	// TopAction is the title of the top-ranked business action, when the questions made one.
 	TopAction string
 	// Loaded is when each member's version loaded; CubeAt and AskedAt are when the cube was built and the questions asked.
@@ -348,11 +350,17 @@ func modelCard(u *Understanding, m *brain.Model) DiagramCard {
 func proposeLane(u *Understanding) DiagramLane {
 	c := DiagramCard{ID: "p:count", Icon: IconChat, Title: "No action yet", Line: "In Actions", Link: "actions", Badge: BadgePerson,
 		Run: &DiagramRun{Auto: true, Trigger: "After the questions are asked", Last: u.AskedAt, Next: nextLoad}}
+	t := u.Tally
+	if t.Total() == 0 {
+		t = home.Tally{Person: u.Proposals}
+	}
 	switch {
-	case u.Proposals == 1:
+	case t.Started() > 0:
+		c.Title = Fit(fmt.Sprintf("%d started, %d wait for a person", t.Started(), t.Person), MaxTitle)
+	case t.Person == 1:
 		c.Title = "1 action waits for a person"
-	case u.Proposals > 1:
-		c.Title = Fit(home.CountOf(int64(u.Proposals), "action")+" wait for a person", MaxTitle)
+	case t.Person > 1:
+		c.Title = Fit(home.CountOf(int64(t.Person), "action")+" wait for a person", MaxTitle)
 	}
 	if u.TopAction != "" {
 		c.Line = Fit(u.TopAction, MaxLine)

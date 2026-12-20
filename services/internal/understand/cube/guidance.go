@@ -928,7 +928,7 @@ func peakWords(pp *PeakPush) {
 	first, last := pp.Slots[0], pp.Slots[len(pp.Slots)-1]
 	pp.Text = fmt.Sprintf("Push a heavy-traffic warning for %d peak zone-hours from %s to %s, each sent %d minutes before its hour. "+
 		"About %s rides expected (80%% bounds summed: %s to %s), %s. %d zones are held out and get no push.",
-		len(pp.Slots), first.At.Format("Mon 2 Jan 15:04"), last.At.Format("Mon 2 Jan 15:04"), pp.LeadMinutes,
+		len(pp.Slots), first.At.Format("Mon 2 Jan 2006 15:04"), last.At.Format("Mon 2 Jan 2006 15:04"), pp.LeadMinutes,
 		fmtN(pp.Audience.Rides, 0), fmtN(pp.Audience.Low, 0), fmtN(pp.Audience.High, 0), AudienceLabel, len(pp.Control))
 	pp.Measure = "After the window, CEAP reads rides and speed per target and held-out zone-hour from new data versions; " +
 		"the effect is the mean of the pair differences with a 95% interval."
@@ -1150,9 +1150,10 @@ func LeadWith(actions []BusinessAction, top BusinessAction) []BusinessAction {
 
 // Action is the peak push as a Suggested actions line: what, where and when, and its effect unknown until a test.
 func (pp *PeakPush) Action() BusinessAction {
+	peakWords(pp)
 	first, last := pp.Slots[0], pp.Slots[len(pp.Slots)-1]
 	return BusinessAction{ID: pp.PlanID, Lever: ActMove, Kind: KindGuidance, Title: "Warn riders before forecast traffic peaks",
-		Where:  fmt.Sprintf("%d zone-hours in %d zones, %s to %s", len(pp.Slots), len(pp.Control), first.At.Format("Mon 2 Jan 15:04"), last.At.Format("Mon 2 Jan 15:04")),
+		Where:  fmt.Sprintf("%d zone-hours in %d zones, %s to %s", len(pp.Slots), len(pp.Control), first.At.Format("Mon 2 Jan 2006 15:04"), last.At.Format("Mon 2 Jan 2006 15:04")),
 		Effect: EffectUnknown, Who: "you, through your push route", Next: "holdout test with matched zone pairs",
 		Evidence: []string{pp.Text}, Saw: []string{}, Peak: pp}
 }

@@ -35,7 +35,11 @@ func (s *Server) ListDatasetActions(ctx context.Context, req gen.ListDatasetActi
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListDatasetActions200JSONResponse(gen.DatasetActions{Id: x.Family.ID, Actions: convertActions(all)}), nil
+	t, err := s.familyTally(ctx, x.Family, all)
+	if err != nil {
+		return nil, err
+	}
+	return gen.ListDatasetActions200JSONResponse(gen.DatasetActions{Id: x.Family.ID, Actions: convertActions(all), Tally: convertTally(t)}), nil
 }
 
 func (s *Server) StartDatasetAction(ctx context.Context, req gen.StartDatasetActionRequestObject) (gen.StartDatasetActionResponseObject, error) {

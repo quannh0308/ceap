@@ -16,7 +16,6 @@ import (
 	"github.com/quannh0308/ceap/services/internal/models/brain"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/brief"
-	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
@@ -185,7 +184,7 @@ func (s *Server) buildProposals(ctx context.Context, id string) (gen.DataProposa
 	for i := range proposals {
 		out.Proposals = append(out.Proposals, convertGoalProposal(&proposals[i]))
 	}
-	if err := s.addBusiness(ctx, x.Family, &out); err != nil {
+	if err := s.addBusiness(ctx, x.Family, actions, &out); err != nil {
 		return gen.DataProposals{}, nil, err
 	}
 	return out, proposals, nil
@@ -193,8 +192,9 @@ func (s *Server) buildProposals(ctx context.Context, id string) (gen.DataProposa
 
 // addBusiness puts on the proposals the business actions the family's ranked answers make, with the ask check. A run
 // that cannot be read leaves the reason, never the proposals.
-func (s *Server) addBusiness(ctx context.Context, f home.Family, out *gen.DataProposals) error {
+func (s *Server) addBusiness(ctx context.Context, f home.Family, actions []home.Action, out *gen.DataProposals) error {
 	out.Business = &[]gen.BusinessAction{}
+	out.Tally = convertTally(home.TallyActions(actions))
 	if s.deps.Home.Blobs == nil {
 		return nil
 	}
@@ -211,27 +211,17 @@ func (s *Server) addBusiness(ctx context.Context, f home.Family, out *gen.DataPr
 		}
 		return nil
 	}
-	ask := cube.CheckAsk(f.Table(p.Dataset), p.Shape)
-	list := s.leadWithModel(ctx, f.ID, p.Version, cube.BusinessActions(qs, ask))
-	if err := convertJSON(struct {
-		Business []cube.BusinessAction `json:"business"`
-		Ask      cube.AskCheck         `json:"ask"`
-	}{list, ask}, out); err != nil {
+	list, ask, feed, err := s.stateBusiness(ctx, f, p, qs)
+	if err != nil {
 		return err
 	}
-	if err := s.addAccept(ctx, f.ID, qs.Guidance, list, *out.Business); err != nil {
+	out.Business = &list
+	var a gen.AskCheck
+	if err := convertJSON(ask, &a); err != nil {
 		return err
 	}
-	t, err := s.readGuidanceTest(ctx, f)
-	if err != nil || t == nil {
-		return err
-	}
-	for i := range *out.Business {
-		if a := &(*out.Business)[i]; a.Guidance != nil {
-			g := convertGuidanceTest(*t, p.Version)
-			a.Test = &g
-		}
-	}
+	out.Ask = &a
+	out.Tally = convertTally(tallyAll(actions, list, feed))
 	return nil
 }
 
