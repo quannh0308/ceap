@@ -16,10 +16,10 @@ func hours(v float64) *float64 { return &v }
 
 func fixRunner() *fakeRunner {
 	return &fakeRunner{answers: map[string][]Row{
-		"bool_or":            {{"treated", "40", "30", "false"}, {"holdout", "35", "10", "false"}},
-		"approx_percentile":  {{"treated", "30", "5.25", "20.5"}, {"holdout", "10", "48", ""}},
-		"coalesce(closed_by": {{"fix", "22"}, {"route", "8"}, {"none", "10"}, {"open", "35"}, {"organic", "1"}},
-		"count(DISTINCT":     {{"treated", "40"}, {"holdout", "35"}},
+		"bool_or":                      {{"treated", "40", "30", "false"}, {"holdout", "35", "10", "false"}},
+		"approx_percentile":            {{"treated", "30", "5.25", "20.5"}, {"holdout", "10", "48", ""}},
+		"coalesce(closed_by":           {{"fix", "22"}, {"route", "8"}, {"none", "10"}, {"open", "35"}, {"organic", "1"}},
+		"count(DISTINCT subject) FROM": {{"treated", "40"}, {"holdout", "35"}},
 	}}
 }
 

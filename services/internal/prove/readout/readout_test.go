@@ -43,10 +43,10 @@ var window = Window{From: "2026-11-11", To: "2026-12-08"}
 
 func reviewRunner() *fakeRunner {
 	return &fakeRunner{answers: map[string][]Row{
-		"bool_or":        {{"treated", "1820", "528", "true"}, {"holdout", "201", "7", "true"}},
-		"SELECT kind":    {{"ask", "1640", "528"}},
-		"count(DISTINCT": {{"treated", "1820"}, {"holdout", "201"}},
-		"FROM actions":   {{"1640", "180"}},
+		"bool_or":                      {{"treated", "1820", "528", "true"}, {"holdout", "201", "7", "true"}},
+		"SELECT kind":                  {{"ask", "1640", "528"}},
+		"count(DISTINCT subject) FROM": {{"treated", "1820"}, {"holdout", "201"}},
+		"FROM actions":                 {{"1640", "180"}},
 	}}
 }
 

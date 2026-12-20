@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"github.com/quannh0308/ceap/services/internal/act/executor/ask"
 	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
@@ -131,12 +132,33 @@ func (s *Server) ListProgramRuns(ctx context.Context, req gen.ListProgramRunsReq
 	if err != nil {
 		return nil, fmt.Errorf("list runs of %s: %w", req.Id, err)
 	}
+	replays := s.replaysAnswers(ctx, req.Id)
 	items := make([]gen.RunSummary, 0, len(runs))
 	for i := range runs {
 		r := &runs[i]
-		items = append(items, summariseRun(r))
+		sum := summariseRun(r)
+		if replays && sum.Mode == store.ModeLive {
+			sum.Mode = ModeReplay
+		}
+		items = append(items, sum)
 	}
 	return gen.ListProgramRuns200JSONResponse{Items: items}, nil
+}
+
+// ModeReplay is a live run whose asks replay the answers the data already holds.
+const ModeReplay = "replay"
+
+// replaysAnswers is whether the program's asks replay the answers the data already holds, as on data with no
+// contact column: its live runs reach nobody, so they read as practice.
+func (s *Server) replaysAnswers(ctx context.Context, programID string) bool {
+	if s.deps.Ask.Configs == nil {
+		return false
+	}
+	cfg, err := s.deps.Ask.Configs.GetExecutorConfig(ctx, programID, ask.Kind)
+	if err != nil {
+		return false
+	}
+	return cfg.Replay.Enabled
 }
 
 // summariseRun adds the run's gate cost and its duration, from the approval (or the start of a dry run) to the end.

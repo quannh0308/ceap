@@ -14,10 +14,10 @@ var fraudCheck = program.Spec{Program: "fraud-check", Success: MetricLoss, Holdo
 
 func fraudRunner() *fakeRunner {
 	return &fakeRunner{answers: map[string][]Row{
-		"bool_or":        {{"treated", "19000", "40", "false"}, {"holdout", "1000", "0", "false"}},
-		"amount ELSE":    {{"treated", "19000", "380000.5", "57"}, {"holdout", "1000", "90000", "0"}},
-		"FROM results":   {{"confirm", "30"}, {"deny", "8"}, {"timeout", "2"}, {"other", "9"}},
-		"count(DISTINCT": {{"treated", "19000"}, {"holdout", "1000"}},
+		"bool_or":                      {{"treated", "19000", "40", "false"}, {"holdout", "1000", "0", "false"}},
+		"amount ELSE":                  {{"treated", "19000", "380000.5", "57"}, {"holdout", "1000", "90000", "0"}},
+		"FROM results":                 {{"confirm", "30"}, {"deny", "8"}, {"timeout", "2"}, {"other", "9"}},
+		"count(DISTINCT subject) FROM": {{"treated", "19000"}, {"holdout", "1000"}},
 	}}
 }
 

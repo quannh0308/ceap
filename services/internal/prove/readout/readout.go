@@ -30,7 +30,7 @@ const (
 	kindAsk            = "ask"
 	kindAutoFill       = "auto_fill"
 	filter             = `program = ? AND run_day BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)`
-	armsSQL            = `SELECT arm, count(*), count_if(success), bool_or(replayed) FROM outcomes WHERE ` + filter + ` AND final%s GROUP BY arm`
+	armsSQL            = `SELECT arm, count(DISTINCT subject), count(DISTINCT CASE WHEN success THEN subject END), bool_or(replayed) FROM outcomes WHERE ` + filter + ` AND final%s GROUP BY arm`
 	kindsSQL           = `SELECT kind, count(*), count_if(success) FROM outcomes WHERE ` + filter + ` AND final AND arm = 'treated' AND status = 'executed'%s GROUP BY kind`
 	subjectsSQL        = `SELECT arm, count(DISTINCT subject) FROM outcomes WHERE ` + filter + `%s GROUP BY arm`
 	budgetSQL          = `SELECT count_if(status = 'executed'), count_if(status = 'deferred') FROM actions WHERE program = ? AND NOT dry_run AND kind = 'ask' AND CAST(chosen_at AS DATE) BETWEEN CAST(? AS DATE) AND CAST(? AS DATE)`
