@@ -1,7 +1,10 @@
 package askceap
 
 import (
+	"cmp"
 	"fmt"
+	"regexp"
+	"slices"
 	"strings"
 )
 
@@ -96,4 +99,19 @@ func scopeCodeWords(s *Scope) map[string]string {
 		}
 	}
 	return out
+}
+
+// PlainCodes writes each known code value in a text by its English words: "VYBER (cash withdrawal) transactions" and
+// "VYBER transactions" both read "cash withdrawal transactions".
+func PlainCodes(text string) string {
+	codes := make([]string, 0, len(codeWords))
+	for c := range codeWords {
+		codes = append(codes, c)
+	}
+	slices.SortFunc(codes, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
+	for _, c := range codes {
+		re := regexp.MustCompile(`\b` + regexp.QuoteMeta(c) + `\b( \([^)]*\))?`)
+		text = re.ReplaceAllString(text, codeWords[c][0])
+	}
+	return text
 }

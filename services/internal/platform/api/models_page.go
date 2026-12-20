@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 	"strings"
 	"time"
 
@@ -225,7 +226,7 @@ func convertHypotheses(rows []readout.Row) (out []gen.Hypothesis, novel int) {
 		if len(r) < 9 {
 			continue
 		}
-		h := gen.Hypothesis{Id: r[0], Claim: r[1], Kind: gen.HypothesisKind(r[2]), Verdict: gen.HypothesisVerdict(r[3]), Text: optionalText(r[4]), Reason: optionalText(r[7])}
+		h := gen.Hypothesis{Id: r[0], Claim: askceap.PlainCodes(r[1]), Kind: gen.HypothesisKind(r[2]), Verdict: gen.HypothesisVerdict(r[3]), Text: optionalText(askceap.PlainCodes(r[4])), Reason: optionalText(r[7])}
 		if !h.Kind.Valid() {
 			h.Kind = gen.HypothesisKindCurated
 		}
