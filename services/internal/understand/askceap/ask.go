@@ -123,6 +123,38 @@ func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
 	return ans, err
 }
 
+// storedMismatch says why a stored question does not answer the free ask exactly: the ask names a number, such as
+// the year 2016, or a known value, such as Manhattan, that the stored question does not.
+func storedMismatch(c *Call, qid string) string {
+	i := slices.IndexFunc(c.Questions, func(q StoredQuestion) bool { return q.ID == qid })
+	if i < 0 {
+		return ""
+	}
+	stored := c.Questions[i].Text
+	for _, m := range askedNumber.FindAllStringSubmatch(c.Request.Text, -1) {
+		if !containsNumber(stored, m[2]) {
+			return fmt.Sprintf("the stored question %s does not name %s, which this question names; reply with a plan", qid, m[2])
+		}
+	}
+	for _, values := range scopeValueColumns(c.Scope) {
+		for _, v := range values {
+			if len(v) >= minNamedValue && containsWord(c.Request.Text, v) && !containsWord(stored, v) {
+				return fmt.Sprintf("the stored question %s does not name %s, which this question names; reply with a plan", qid, v)
+			}
+		}
+	}
+	return ""
+}
+
+func containsNumber(text, n string) bool {
+	for _, m := range askedNumber.FindAllStringSubmatch(text, -1) {
+		if m[2] == n {
+			return true
+		}
+	}
+	return false
+}
+
 func cannot(id, reason string) Answer {
 	return Answer{State: StateCannot, AskID: id, Text: reason, Strength: ""}
 }
@@ -133,6 +165,9 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 	case ReplyQuestion:
 		if totalAsked.MatchString(c.Request.Text) && !storedTotal(c.Questions, r.QuestionID) {
 			return a.retryPlan(ctx, c, id, "the stored question gives no total, and this question asks for one; reply with a plan", cause)
+		}
+		if reason := storedMismatch(c, r.QuestionID); reason != "" {
+			return a.retryPlan(ctx, c, id, reason, cause)
 		}
 		return a.answerQuestion(c, id, r.QuestionID, cause), nil
 	case ReplyCannot:

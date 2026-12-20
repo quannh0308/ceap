@@ -62,3 +62,23 @@ func TestPlainWordsThatEndInSStartASentence(t *testing.T) {
 		}
 	}
 }
+
+func TestAStoredQuestionThatLeavesOutTheAskedYearOrPlaceIsNotReused(t *testing.T) {
+	stored := []StoredQuestion{{ID: "trip.borough.share", Text: "Which boroughs hold the weekday rides?", Text46: "Manhattan 90.7%."},
+		{ID: "trip.change", Text: "Did rides change after the surcharge in 2015-01?", Text46: "Rides fell."}}
+	for _, ask := range []struct{ text, qid string }{{"Manhattan rides in 2016", "trip.borough.share"}, {"Number of rides in 2015", "trip.change"}} {
+		r := newRig(`{"kind":"question","questionId":"`+ask.qid+`"}`, planReply(yearPlan()), "{rides}.")
+		r.runner.answers = yearRows
+		c := call(ask.text)
+		c.Questions = stored
+		ans, err := r.asker.Ask(context.Background(), c)
+		if err != nil || ans.QuestionID != "" {
+			t.Fatalf("%q reused %s: %+v %v", ask.text, ask.qid, ans, err)
+		}
+	}
+	c := call("Which boroughs hold the weekday rides?")
+	c.Questions = stored
+	if storedMismatch(c, "trip.borough.share") != "" {
+		t.Fatal("an exact stored question was refused")
+	}
+}
