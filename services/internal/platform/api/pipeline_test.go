@@ -12,6 +12,9 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/models/brain"
+	"github.com/quannh0308/ceap/services/internal/platform/access"
+	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/prove/pin"
 )
 
@@ -203,5 +206,22 @@ func TestEveryPipelineStepCardSaysWhoStartsItAndWhenItRuns(t *testing.T) {
 				t.Errorf("%s step %v has no run line: %v", loop, card["name"], card["runs"])
 			}
 		}
+	}
+}
+
+func TestSearchFindsAFamilyByItsRowNounAndItsAcceptedModels(t *testing.T) {
+	h, _ := newPipelineFixture(t)
+	h.blobs.items[brain.IndexPK+"/"+brain.IndexSK] = []byte(`["shop_orders"]`)
+	h.blobs.items[brain.Key("shop_orders")+"/"+brain.OutcomesSK] = []byte(`["taxi-tip"]`)
+	ready := dataset.Dataset{ID: "shop_orders", Status: dataset.StatusReady, Schema: dataset.Schema{Status: dataset.SchemaConfirmed}}
+	h.deps.Catalog = &fakeCatalog{datasets: []dataset.Dataset{ready}}
+	_, body := serve(t, h.deps, http.MethodGet, "/search?q=taxi", "")
+	if items := body["items"].([]any); len(items) != 1 || items[0].(map[string]any)["id"] != "taxi-tip@shop_orders" {
+		t.Fatalf("search %v", items)
+	}
+	s := NewServer(config.Config{}, h.deps)
+	words, err := s.searchFamilies(context.Background(), access.Reach{}, []dataset.Dataset{ready}, &[]gen.SearchHit{})
+	if err != nil || words["shop_orders"] == "" {
+		t.Fatalf("words %v %v", words, err)
 	}
 }

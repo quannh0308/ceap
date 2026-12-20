@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"sync"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/models/brain"
@@ -223,10 +224,58 @@ func (s *Server) Search(ctx context.Context, req gen.SearchRequestObject) (gen.S
 	if err != nil {
 		return nil, err
 	}
-	hits = slices.DeleteFunc(append(hits, models...), func(h gen.SearchHit) bool {
-		return !strings.Contains(strings.ToLower(h.Label+" "+h.Id), q)
+	hits = append(hits, models...)
+	words, err := s.searchFamilies(ctx, reach, datasets, &hits)
+	if err != nil {
+		return nil, err
+	}
+	hits = slices.DeleteFunc(hits, func(h gen.SearchHit) bool {
+		return !strings.Contains(strings.ToLower(h.Label+" "+h.Id+" "+words[h.Id]), q)
 	})
 	return gen.Search200JSONResponse(gen.SearchHits{Items: hits[:min(maxHits, len(hits))]}), nil
+}
+
+// searchFamilies are the words a dataset is found by beyond its id, its family's name and what one row is, such as
+// taxi ride; it adds each family's accepted models the brain state does not list, such as a taxi tip model.
+func (s *Server) searchFamilies(ctx context.Context, reach access.Reach, datasets []dataset.Dataset, hits *[]gen.SearchHit) (map[string]string, error) {
+	words := map[string]string{}
+	if s.deps.Home.Blobs == nil {
+		return words, nil
+	}
+	places, err := s.placeTables(ctx, reach, datasets)
+	if err != nil {
+		return nil, err
+	}
+	mains := familyMains(datasets, places, nil)
+	families := make([]home.Family, len(mains))
+	names := make([][]string, len(mains))
+	limit := make(chan struct{}, datasetModelReaders)
+	var wg sync.WaitGroup
+	for i, id := range mains {
+		wg.Add(1)
+		limit <- struct{}{}
+		go func() {
+			defer wg.Done()
+			defer func() { <-limit }()
+			if f, _, err := s.loadFamily(ctx, id); err == nil {
+				families[i] = f
+			}
+			names[i], _ = brain.ListOutcomes(ctx, s.deps.Home.Blobs, id)
+		}()
+	}
+	wg.Wait()
+	for i, f := range families {
+		for _, m := range f.Members {
+			words[m.Dataset] = strings.ToLower(f.Name + " " + f.Noun(m.Dataset))
+		}
+		for _, name := range names[i] {
+			id := name + "@" + mains[i]
+			if !slices.ContainsFunc(*hits, func(h gen.SearchHit) bool { return h.Id == id }) {
+				*hits = append(*hits, gen.SearchHit{Kind: "model", Id: id, Label: name, Note: optional("on " + mains[i]), To: "/data/" + mains[i] + "/brain"})
+			}
+		}
+	}
+	return words, nil
 }
 
 func (s *Server) listBrainModels(ctx context.Context, reach access.Reach) ([]gen.SearchHit, error) {
