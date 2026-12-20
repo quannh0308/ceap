@@ -16,8 +16,8 @@ func TestAClaimAfterTheCutReadsFromTheCutEvenWithAPlaceFilter(t *testing.T) {
 	cut := whole
 	cut.Filters = []askceap.Filter{eq("place", "237"), from("month", "2015-07")}
 	r.series(t, k.Scope, cut, []string{"2015-07", "1000", "1000"}, []string{"2016-06", "800", "800"})
-	got := checkOne(t, k, planIdea("Rides in zone 237 fall after the cut.", ExpectDown, whole))
-	if got.Verdict != VerdictHeld || !strings.Contains(got.Text, "from 1,000 for 2015-07 to 800 for 2016-06") {
+	got := checkOne(t, k, planIdea("Rides in zone 237 fall after the cut date.", ExpectDown, whole))
+	if got.Claim != "Rides in zone 237 fall after 2015-07." || got.Verdict != VerdictHeld || !strings.Contains(got.Text, "from 1,000 for 2015-07 to 800 for 2016-06") {
 		t.Fatalf("want the plan read from the cut, got %+v", got)
 	}
 }

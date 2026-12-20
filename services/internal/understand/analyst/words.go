@@ -89,7 +89,7 @@ func sentence(r *Result, outs []Outcome) string {
 	return text
 }
 
-var cutWords = regexp.MustCompile(`(?i)\b(after|since|from) the cut\b`)
+var cutWords = regexp.MustCompile(`(?i)\b(after|since|from) the cut( date| day)?\b`)
 
 var rateWords = regexp.MustCompile(`(?i)\b(share|rate|percent|proportion|fraction)\b`)
 
