@@ -14,11 +14,13 @@ func ReadAs(c *Checked) string {
 	if noun := c.Table.Noun; noun != "" && noun != "row" && noun != "rows" {
 		parts[0] += " in " + noun + " data"
 	}
-	if len(c.Plan.Filters) > 0 {
-		var fs []string
-		for _, f := range c.Plan.Filters {
+	var fs []string
+	for _, f := range c.Plan.Filters {
+		if share := c.shareColumn(); share == "" || f.Column != share {
 			fs = append(fs, c.filterWords(f))
 		}
+	}
+	if len(fs) > 0 {
 		parts = append(parts, "where "+strings.Join(fs, " and "))
 	}
 	if len(c.Plan.Groups) > 0 {
@@ -44,13 +46,15 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 	switch kind {
 	case "rows", "count":
 		if m.Column != "" {
-			return "the count of filled " + c.columnWords(m.Column)
+			return "the count of " + c.rowNoun() + " with a " + c.columnWords(m.Column) + " value"
 		}
 		return "the count of rows"
 	case "clean_rows":
 		return "the count of clean rows"
-	case "outcome", "card", "cash":
-		return "the count of rows with " + kind
+	case "outcome":
+		return "the count of " + c.rowNoun() + " with " + c.outcomeWords()
+	case "card", "cash":
+		return "the count of " + kind + " payments"
 	case "sum":
 		return "the total " + c.columnWords(first(args, m.Column))
 	case "mean", "avg":
@@ -59,7 +63,16 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 		}
 		return "the mean " + c.columnWords(first(args, m.Column))
 	case "share":
-		return fmt.Sprintf("the share of %s among %s", countWords(args[0]), countWords(args[1]))
+		if !c.Table.Cube {
+			var fs []string
+			for _, f := range c.Plan.Filters {
+				if f.Column == m.Column {
+					fs = append(fs, c.filterWords(f))
+				}
+			}
+			return fmt.Sprintf("the share of %s where %s", c.rowNoun(), strings.Join(fs, " and "))
+		}
+		return fmt.Sprintf("the share of %s among %s", c.countWords(args[0]), c.countWords(args[1]))
 	case "quantile":
 		return fmt.Sprintf("the %s quantile of %s", args[1], c.columnWords(args[0]))
 	case KindDerived:
@@ -91,14 +104,14 @@ func first(args []string, or string) string {
 	return ""
 }
 
-func countWords(m string) string {
+func (c *Checked) countWords(m string) string {
 	switch m {
 	case "rows":
 		return "all rows"
 	case "clean_rows":
 		return "clean rows"
 	case "outcome":
-		return "rows with the outcome"
+		return "rows with " + c.outcomeWords()
 	case "card", "cash":
 		return m + " payments"
 	}
@@ -106,6 +119,30 @@ func countWords(m string) string {
 		return "the total " + words(args[0])
 	}
 	return m
+}
+
+// outcomeWords names the label the outcome count counts, such as fraud.
+func (c *Checked) outcomeWords() string {
+	if c.Table.Outcome != "" {
+		return c.Table.Outcome
+	}
+	return "the outcome"
+}
+
+// LabelWords names a label column in words: isFraud and is_fraud are fraud, Churn is churn.
+func LabelWords(column string) string {
+	var b strings.Builder
+	for i, r := range column {
+		if r >= 'A' && r <= 'Z' && i > 0 {
+			b.WriteByte(' ')
+		}
+		b.WriteRune(r)
+	}
+	w := strings.ToLower(strings.ReplaceAll(b.String(), "_", " "))
+	for _, p := range []string{"is ", "has "} {
+		w = strings.TrimPrefix(w, p)
+	}
+	return strings.TrimSpace(w)
 }
 
 func (c *Checked) columnWords(name string) string {
@@ -138,7 +175,7 @@ func (c *Checked) filterWords(f Filter) string {
 		}
 		var vs []string
 		for _, v := range f.Value.([]any) {
-			vs = append(vs, columnCodeName(f.Column, fmt.Sprint(v)))
+			vs = append(vs, columnCodeName(c.realColumn(f), fmt.Sprint(v)))
 		}
 		return col + " is " + strings.Join(vs, " or ")
 	case "between":
@@ -149,7 +186,7 @@ func (c *Checked) filterWords(f Filter) string {
 	if IsMerchantColumn(f.Column) && f.Op == "=" {
 		return fmt.Sprintf("merchant code is %s", namesOf(filterCodes(f)))
 	}
-	return fmt.Sprintf("%s %s %s", col, op, columnCodeName(f.Column, fmt.Sprint(f.Value)))
+	return fmt.Sprintf("%s %s %s", col, op, columnCodeName(c.realColumn(f), fmt.Sprint(f.Value)))
 }
 
 var askedNumber = regexp.MustCompile(`(^|[^\w.-])(\d+)([^\w-]|$)`)
@@ -192,12 +229,98 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return CheckAskedFilters(text, c) },
 		func() error { return CheckStartTime(text, c) },
 		func() error { return CheckPaymentAsked(text, s, c) },
+		func() error { return c.checkCodeHomes(text) },
 	} {
 		if err := check(); err != nil {
 			return err
 		}
 	}
 	return nil
+}
+
+// realColumn is the data column a filter reads: on a cube the kind key holds the type column, and on the by_value
+// grain the value key holds the column its kind filter names.
+func (c *Checked) realColumn(f Filter) string {
+	if !c.Table.Cube {
+		return f.Column
+	}
+	switch {
+	case f.Column == "kind" && c.Grain.Name != GrainByValue:
+		if col, ok := c.Table.Column("kind"); ok {
+			return strings.ReplaceAll(col.Words, " ", "_")
+		}
+	case f.Column == "band" && c.Grain.Name == GrainByValue:
+		for _, k := range c.Plan.Filters {
+			if k.Column == "kind" {
+				return fmt.Sprint(k.Value)
+			}
+		}
+	}
+	return f.Column
+}
+
+// checkCodeHomes refuses a plan that reads a code the question names in words, such as withdrawals, on a column the
+// words do not mean, when the plan's table can filter the column they do mean.
+func (c *Checked) checkCodeHomes(text string) error {
+	low := strings.ToLower(text)
+	for _, f := range c.Plan.Filters {
+		column := c.realColumn(f)
+		for _, v := range filterValues(f) {
+			if !offHome(column, v) || containsWord(text, v) || !codeNamed(low, v) {
+				continue
+			}
+			home := codeHomes[strings.ToUpper(v)]
+			if !c.canFilterHome(home) {
+				continue
+			}
+			if c.Table.Cube {
+				return refuse("the question's words mean %s on the %s column, not on %s; use the %s grain with kind = %s and band = %s", v, home, column, GrainByValue, home, v)
+			}
+			return refuse("the question's words mean %s on the %s column, not on %s; filter %s = %s", v, home, column, home, v)
+		}
+	}
+	return nil
+}
+
+func (c *Checked) canFilterHome(home string) bool {
+	if !c.Table.Cube {
+		_, ok := c.Table.Column(home)
+		return ok
+	}
+	_, ok := c.Table.grain(GrainByValue)
+	return ok && slices.Contains(c.Table.ByValue, home)
+}
+
+func filterValues(f Filter) []string {
+	vals, ok := f.Value.([]any)
+	if !ok {
+		vals = []any{f.Value}
+	}
+	out := make([]string, 0, len(vals))
+	for _, v := range vals {
+		out = append(out, fmt.Sprint(v))
+	}
+	return out
+}
+
+// offHomeWords says whether an answer text names, in words, a code its plan reads on a column the words do not mean,
+// such as withdrawals for the type VYBER.
+func (c *Checked) offHomeWords(text string) bool {
+	low := strings.ToLower(text)
+	for _, f := range c.Plan.Filters {
+		column := c.realColumn(f)
+		for _, v := range filterValues(f) {
+			if !offHome(column, v) {
+				continue
+			}
+			for _, w := range codeWords[strings.ToUpper(v)] {
+				if strings.Contains(low, strings.ToLower(w)) {
+					return true
+				}
+			}
+		}
+	}
+	return false
 }
 
 // CheckNamedValues refuses a plan that leaves out a known value the question names, such as Manhattan: the plan must

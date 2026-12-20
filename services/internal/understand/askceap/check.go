@@ -107,7 +107,7 @@ func (c *Checked) joinName(s *Scope, name string) string {
 }
 
 func (c *Checked) isKey(name string) bool {
-	for _, g := range GrainsOf(c.Table.Shape) {
+	for _, g := range c.Table.grains() {
 		if slices.Contains(g.Keys, name) {
 			return true
 		}
@@ -119,12 +119,12 @@ func (c *Checked) isKey(name string) bool {
 // keys that holds them all. A plan with no grain is still refused: the grain must be named.
 func (c *Checked) repairGrain(s *Scope) {
 	need := c.neededKeys()
-	g, ok := grainOf(c.Table.Shape, c.Plan.Grain)
+	g, ok := c.Table.grain(c.Plan.Grain)
 	if !ok || coversKeys(g, need, c.Plan.Join, s) {
 		return
 	}
 	best := Grain{}
-	for _, cand := range GrainsOf(c.Table.Shape) {
+	for _, cand := range c.Table.grains() {
 		if cand.ByKind != g.ByKind || !coversKeys(cand, need, c.Plan.Join, s) || cand.Digest != g.Digest && c.hasQuantile() {
 			continue
 		}
@@ -191,9 +191,9 @@ func (c *Checked) checkShape(s *Scope) error {
 		return refuse("a cube plan must name its grain")
 	}
 	c.repairGrain(s)
-	g, ok := grainOf(c.Table.Shape, p.Grain)
+	g, ok := c.Table.grain(p.Grain)
 	if !ok {
-		return refuse("the cube keeps no grain %q", p.Grain)
+		return refuse("the cube keeps no grain %q that holds rows; pick one of %s", p.Grain, c.Table.grainNames())
 	}
 	c.Grain = g
 	if c.Lookup != nil && !slices.Contains(g.Keys, c.Lookup.On) {
@@ -320,6 +320,9 @@ func (c *Checked) checkQuantile(args []string) error {
 
 func (c *Checked) checkBaseMeasure(m Measure) error {
 	kind, args := measureKind(m.Measure)
+	if kind == "share" {
+		return c.checkBaseShare(m)
+	}
 	if !slices.Contains(baseAggregates, kind) {
 		return refuse("measure %q is not one of %s", m.Measure, strings.Join(baseAggregates, ", "))
 	}
@@ -339,6 +342,31 @@ func (c *Checked) checkBaseMeasure(m Measure) error {
 		}
 	}
 	return nil
+}
+
+// checkBaseShare keeps a base-table share: the only measure of its plan, with filters on its column that pick the
+// rows it counts.
+func (c *Checked) checkBaseShare(m Measure) error {
+	if _, err := c.baseColumn(m.Column); err != nil {
+		return err
+	}
+	if len(c.Plan.Measures) != 1 || !slices.ContainsFunc(c.Plan.Filters, func(f Filter) bool { return f.Column == m.Column }) {
+		return refuse("a share on a base table is the only measure of its plan and needs filters on %s that pick the rows it counts", m.Column)
+	}
+	return nil
+}
+
+// shareColumn is the column of a base-table share: its filters pick the rows the share counts, not the rows it reads.
+func (c *Checked) shareColumn() string {
+	if c.Table.Cube {
+		return ""
+	}
+	for _, m := range c.Plan.Measures {
+		if kind, _ := measureKind(m.Measure); kind == "share" {
+			return m.Column
+		}
+	}
+	return ""
 }
 
 func (c *Checked) baseColumn(name string) (Column, error) {

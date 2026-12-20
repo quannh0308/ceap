@@ -7,7 +7,7 @@ import "strings"
 // as merchant code 5192.
 var codeWords = map[string][]string{
 	"PRIJEM":             {"money in", "credit", "income", "incoming"},
-	"VYDAJ":              {"money out", "withdrawal", "debit", "outgoing", "spending"},
+	"VYDAJ":              {"money out", "debit", "outgoing", "spending"},
 	"VYBER":              {"cash withdrawal", "withdrawal"},
 	"VYBER KARTOU":       {"card withdrawal"},
 	"VKLAD":              {"cash deposit", "deposit"},
@@ -25,6 +25,10 @@ var codeWords = map[string][]string{
 	"POPLATEK PO OBRATU": {"statement after each transaction"},
 }
 
+// codeHomes are the columns whose code values the English words mean: in the Czech bank data a withdrawal is the
+// operation VYBER, and the type VYBER holds only a few of them.
+var codeHomes = map[string]string{"VYBER": "operation"}
+
 // columnCodes are the words of number codes of known public columns: the TLC payment types.
 var columnCodes = map[string]map[string]string{
 	"payment_type": {"1": "card", "2": "cash", "3": "no charge", "4": "dispute", "5": "unknown", "6": "voided trip"},
@@ -35,7 +39,16 @@ func columnCodeName(column, value string) string {
 	if w, ok := columnCodes[column][strings.TrimSuffix(value, ".0")]; ok {
 		return value + " (" + w + ")"
 	}
+	if offHome(column, value) {
+		return value
+	}
 	return codeName(value)
+}
+
+// offHome says whether a code value stands on a column other than the one its English words mean.
+func offHome(column, value string) bool {
+	home, ok := codeHomes[strings.ToUpper(strings.TrimSpace(value))]
+	return ok && column != home
 }
 
 // codeNamed says whether the question names a code value by one of its English words.
@@ -73,6 +86,9 @@ func scopeCodeWords(s *Scope) map[string]string {
 		for _, v := range values {
 			if w, ok := codeWords[strings.ToUpper(v)]; ok {
 				out[v] = strings.Join(w, ", ")
+				if home := codeHomes[strings.ToUpper(v)]; home != "" {
+					out[v] += "; these words mean " + v + " on the " + home + " column only"
+				}
 			}
 		}
 	}

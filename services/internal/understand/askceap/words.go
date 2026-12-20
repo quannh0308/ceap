@@ -27,6 +27,35 @@ var plainWords = []string{
 
 var capitalWord = regexp.MustCompile(`\b\p{Lu}[\pL'-]*`)
 
+// internalWord is a word of CEAP's plans, not of the data: an answer says fraud or churn, never outcome, and a count,
+// never filled.
+var internalWord = regexp.MustCompile(`(?i)\b(outcomes?|filled)\b`)
+
+var lastWord = regexp.MustCompile(`\pL{3,}$`)
+
+// checkRepeatedNoun refuses a text that says a phrase's noun again right after it, as in "131,131,805 rides taxi
+// rides": the phrase already holds its noun.
+func checkRepeatedNoun(text string, phrases Phrases) error {
+	for _, p := range phrases {
+		w := lastWord.FindString(p)
+		if w == "" {
+			continue
+		}
+		again := regexp.MustCompile(`(?i)^\s+(?:[\pL'-]+\s+){0,2}?` + regexp.QuoteMeta(w) + `\b`)
+		for rest := text; ; {
+			i := strings.Index(rest, p)
+			if i < 0 {
+				break
+			}
+			rest = rest[i+len(p):]
+			if again.MatchString(rest) {
+				return fmt.Errorf("%w: the noun %q is said twice", ErrUngrounded, w)
+			}
+		}
+	}
+	return nil
+}
+
 // CheckWords refuses an answer text that names a value or a proper word the plan does not hold. The model writes the
 // words around the numbers; a place or a value it adds on its own, such as Manhattan for a count over all boroughs,
 // would make a right number answer another question. Vocabulary: the read-as line, the number phrases, the result
@@ -36,7 +65,13 @@ func CheckWords(text, readAs string, phrases Phrases, groups []Group, notes []st
 	if HasPlaceholder(text) {
 		return fmt.Errorf("%w: a placeholder is left: %q", ErrUngrounded, placeholder.FindString(text))
 	}
+	if err := checkRepeatedNoun(text, phrases); err != nil {
+		return err
+	}
 	prose := withoutPhrases(text, phrases)
+	if w := internalWord.FindString(prose); w != "" {
+		return fmt.Errorf("%w: the internal word %q", ErrUngrounded, w)
+	}
 	known := vocabulary(readAs, phrases, groups, notes)
 	if err := checkCapitals(prose, wordSet(known)); err != nil {
 		return err

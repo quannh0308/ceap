@@ -192,7 +192,9 @@ func (s *Server) addFreeAskTables(ctx context.Context, f home.Family, c *askceap
 			base.Copies = copies
 		}
 		if hasCube && m.Dataset == p.Dataset {
-			c.Scope.Tables = append(c.Scope.Tables, cubeMember(f, &p, &t, &base))
+			cubed := cubeMember(f, &p, &t, &base)
+			cubed.Grains = s.cubeGrains(ctx, &p, c.Scope.CubeAt)
+			c.Scope.Tables = append(c.Scope.Tables, cubed)
 			c.Scope.DataDate = dataDate(&t, p.Time)
 		}
 		c.Scope.Tables = append(c.Scope.Tables, base)

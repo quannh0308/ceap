@@ -80,6 +80,9 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 
 func readResult(checked *Checked, got map[string]polled) Result {
 	r := Result{Groups: ReadRows(checked, got["main"].rows), Hidden: hiddenCount(got["hidden"].rows), More: MoreGroups(checked, got["main"].rows)}
+	if len(checked.Plan.Groups) == 0 && len(r.Groups) > 0 {
+		r.Hidden = 0
+	}
 	if t, ok := got["total"]; ok {
 		r.Total = ReadTotal(checked, t.rows)
 	}
@@ -92,8 +95,12 @@ func readResult(checked *Checked, got map[string]polled) Result {
 	return r
 }
 
-// noNumber is why a result gives no number: no group big enough, or a measure no group holds a value for.
+// noNumber is why a result gives no number: a query that found no row, no group big enough, or a measure no group
+// holds a value for.
 func noNumber(checked *Checked, r *Result) string {
+	if len(r.Groups) == 0 && r.Hidden == 0 {
+		return FoundNothing
+	}
 	if len(r.Groups) == 0 {
 		return "No group holds at least 20 rows for this question, so CEAP shows no number."
 	}
@@ -141,6 +148,9 @@ func copiesText(c *Checked, phrases Phrases) string {
 
 const ofTotal = " of the total"
 
+// FoundNothing is the answer to a query that matched no row: CEAP found nothing, which says nothing of the 20-row floor.
+const FoundNothing = "CEAP found no rows that match this question in the data, so it shows no number. Ask it in other words if you expected some."
+
 func readList(c *Checked) []string {
 	out := []string{c.Table.Dataset}
 	if c.Lookup != nil {
@@ -171,6 +181,9 @@ func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Chec
 	out = strings.ReplaceAll(out, ofTotal+ofTotal, ofTotal)
 	if err == nil {
 		err = CheckWords(out, readAs, phrases, r.Groups, checked.Notes, c.Scope)
+	}
+	if err == nil && checked.offHomeWords(out) {
+		err = fmt.Errorf("%w: a code named in words it does not mean", ErrUngrounded)
 	}
 	if err != nil || causeWords.MatchString(text) {
 		slog.InfoContext(ctx, "phrase refused", "error", err)

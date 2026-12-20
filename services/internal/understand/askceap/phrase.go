@@ -253,7 +253,7 @@ func thousands(digits string) string {
 var genericCounts = []string{"rows", "row_count", "count", "n", "cnt", "records", "total", "total_rows", "num_rows"}
 
 func (c *Checked) countNoun(name string) string {
-	if slices.Contains(genericCounts, name) && c.Table.Noun != "" {
+	if slices.Contains(genericCounts, name) && c.Table.Noun != "" || c.offHomeWords(words(name)) {
 		return c.rowNoun()
 	}
 	return words(name)

@@ -26,6 +26,9 @@ const (
 	KindAthena     = "athena"
 )
 
+// NoSafeQuery is the plain answer when no plan for a question passes the checks.
+const NoSafeQuery = "CEAP could not build a query it can check for this question, so it shows no number. Ask it in other words."
+
 var totalAsked = regexp.MustCompile(`(?i)\b(total|in all|overall|altogether)\b`)
 
 // storedTotal says whether a stored question's answer holds a total among its numbers.
@@ -219,7 +222,8 @@ func (a *Asker) retryPlan(ctx context.Context, c *Call, id, reason string, cause
 	ans, err := a.askPlan(ctx, c, id, *retry.Plan, cause)
 	var refused *Refusal
 	if errors.As(err, &refused) {
-		return cannot(id, "CEAP could not build a safe query for this: "+refused.Reason), nil
+		slog.InfoContext(ctx, "retry plan refused", "reason", refused.Reason, "plan", planJSON(retry.Plan))
+		return cannot(id, NoSafeQuery), nil
 	}
 	return ans, err
 }

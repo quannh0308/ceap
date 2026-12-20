@@ -68,7 +68,7 @@ func TestTrapACountOnDataThatRepeatsOneWindowSaysWhatOneCopyHolds(t *testing.T) 
 func TestTheByValueGrainReadsItsKeysAsColumnAndValue(t *testing.T) {
 	c, err := Check(taxiScope(), Plan{Table: "ds_nyc_yellow__cube", Grain: GrainByValue, Measures: []Measure{{Name: "rides", Measure: "rows"}},
 		Filters: []Filter{{Column: "kind", Op: "=", Value: "payment_type"}, {Column: "band", Op: "=", Value: "1"}}, Limit: 1})
-	if err != nil || ReadAs(&c) != "the count of rows in rides data, where value is 1 and column is payment_type" {
+	if err != nil || ReadAs(&c) != "the count of rows in rides data, where value is 1 (card) and column is payment_type" {
 		t.Fatalf("%q %v", ReadAs(&c), err)
 	}
 }
@@ -86,13 +86,13 @@ func TestTrapCzechBankCodesMatchTheirEnglishWords(t *testing.T) {
 	r := newRig(planReply(p), "There were {withdrawals} in {year_1997}.")
 	r.runner.answers = func(string) [][]string { return [][]string{{"4494", "4494"}} }
 	ans, err := r.asker.Ask(context.Background(), finCall("How many withdrawals in 1997?"))
-	if err != nil || ans.State != StateAnswered || !strings.Contains(ans.ReadAs, "type is VYBER (cash withdrawal)") || !strings.Contains(ans.Text, "4,494 withdrawals") {
+	if err != nil || ans.State != StateAnswered || !strings.Contains(ans.ReadAs, "type is VYBER and") || strings.Contains(strings.ToLower(ans.Text), "withdrawal") {
 		t.Fatalf("%+v %v", ans, err)
 	}
 	if codeNamed("how many card payments", "VYBER") || !codeNamed("money out in 1996", "VYDAJ") || codeNamed("transactions in 1996", "PRIJEM") {
 		t.Fatal("code words matched the wrong words")
 	}
-	if !strings.Contains(PlanPrompt("q", finCall("").Scope, nil, nil, ""), `"VYBER":"cash withdrawal, withdrawal"`) {
+	if !strings.Contains(PlanPrompt("q", finCall("").Scope, nil, nil, ""), `"VYBER":"cash withdrawal, withdrawal; these words mean VYBER on the operation column only"`) {
 		t.Fatal("the plan prompt holds no code words")
 	}
 }

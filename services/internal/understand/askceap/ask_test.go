@@ -76,7 +76,7 @@ func TestARefusedPlanGetsOneRetryThenCannotAnswer(t *testing.T) {
 	bad.Grain = ""
 	r := newRig(planReply(bad), planReply(bad))
 	ans, err := r.asker.Ask(context.Background(), call("Manhattan rides in 2015 and 2016"))
-	if err != nil || ans.State != StateCannot || !strings.Contains(ans.Text, "grain") || r.model.calls != 2 {
+	if err != nil || ans.State != StateCannot || ans.Text != NoSafeQuery || r.model.calls != 2 {
 		t.Fatalf("%+v %v calls %d", ans, err, r.model.calls)
 	}
 	if !strings.Contains(r.model.prompts[1], "refused") {

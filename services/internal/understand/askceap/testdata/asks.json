@@ -2622,5 +2622,148 @@
   "share": false,
   "truth": 13342951.0,
   "id": "tlc_yellow-156"
+ },
+ {
+  "family": "fin_account",
+  "trap": "code",
+  "phrasings": [
+   "How many withdrawals were there in 1997?",
+   "Withdrawals in 1997",
+   "How many withdrawal transactions were made in 1997?"
+  ],
+  "sql": "SELECT sum(\"rows\") FROM \"ds_fin_trans__cube\" WHERE _dataset_version = 2 AND grain = 'by_value' AND kind = 'operation' AND band = 'VYBER' AND substr(month, 1, 4) = '1997'",
+  "expect": "answered",
+  "readAs": [
+   "VYBER",
+   "1997"
+  ],
+  "mustNot": [
+   "4,494"
+  ],
+  "share": false,
+  "truth": 118295.0,
+  "id": "fin_account-149"
+ },
+ {
+  "family": "fin_account",
+  "trap": "code",
+  "phrasings": [
+   "How many cash withdrawals were there in 1997?",
+   "Cash withdrawals in 1997",
+   "How many cash withdrawal transactions in 1997?"
+  ],
+  "sql": "SELECT sum(\"rows\") FROM \"ds_fin_trans__cube\" WHERE _dataset_version = 2 AND grain = 'by_value' AND kind = 'operation' AND band = 'VYBER' AND substr(month, 1, 4) = '1997'",
+  "expect": "answered",
+  "readAs": [
+   "VYBER",
+   "1997"
+  ],
+  "mustNot": [
+   "4,494"
+  ],
+  "share": false,
+  "truth": 118295.0,
+  "id": "fin_account-150"
+ },
+ {
+  "family": "card_history",
+  "trap": "grain",
+  "phrasings": [
+   "How many fraud payments were there in 2019?",
+   "Fraud payments in 2019",
+   "How many fraudulent transactions happened in 2019?"
+  ],
+  "sql": "SELECT sum(outcome) FROM \"ds_card_history__cube\" WHERE _dataset_version = 8 AND grain = 'day' AND substr(month, 1, 4) = '2019'",
+  "expect": "answered",
+  "readAs": [
+   "2019"
+  ],
+  "mustNot": [
+   "20 rows"
+  ],
+  "share": false,
+  "truth": 7371.0,
+  "id": "card_history-151"
+ },
+ {
+  "family": "olist_orders_full",
+  "trap": "denominator",
+  "phrasings": [
+   "What share of reviews have a score of 1 or 2?",
+   "Share of reviews with 1 or 2 stars",
+   "What share of orders got a 1 or 2 star review?"
+  ],
+  "sql": "SELECT CAST(count_if(review_score IN (1, 2)) AS double)/count(*) FROM \"ds_olist_order_reviews\" WHERE _dataset_version = 1",
+  "expect": "answered",
+  "readAs": [
+   "review"
+  ],
+  "mustNot": [],
+  "share": true,
+  "truth": 0.14688986535515602,
+  "id": "olist_orders_full-152"
+ },
+ {
+  "family": "paysim_full",
+  "trap": "wording",
+  "phrasings": [
+   "What share of TRANSFER transactions are fraud?",
+   "What is the fraud rate of TRANSFER transactions?",
+   "Fraud share among TRANSFER transactions"
+  ],
+  "sql": "SELECT CAST(sum(outcome) AS double)/sum(rows) FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'type' AND kind = 'TRANSFER'",
+  "expect": "answered",
+  "readAs": [
+   "TRANSFER"
+  ],
+  "mustNot": [
+   "grain",
+   "by_value",
+   "share:"
+  ],
+  "share": true,
+  "truth": 0.007687991758442811,
+  "id": "paysim_full-153"
+ },
+ {
+  "family": "nyc_yellow",
+  "trap": "wording",
+  "phrasings": [
+   "How many rides were there in 2016?",
+   "Rides in 2016",
+   "How many taxi rides in 2016?"
+  ],
+  "sql": "SELECT sum(\"rows\") FROM \"ds_nyc_yellow__cube\" WHERE _dataset_version = 2 AND grain = 'month' AND substr(month, 1, 4) = '2016'",
+  "expect": "answered",
+  "readAs": [
+   "2016"
+  ],
+  "mustNot": [
+   "rides taxi rides",
+   "rides rides"
+  ],
+  "share": false,
+  "truth": 131131805.0,
+  "id": "nyc_yellow-154"
+ },
+ {
+  "family": "paysim_full",
+  "trap": "wording",
+  "phrasings": [
+   "How many CASH_OUT transactions were fraud?",
+   "Fraud CASH_OUT transactions",
+   "How many fraudulent CASH_OUT transactions are there?"
+  ],
+  "sql": "SELECT sum(outcome) FROM \"ds_paysim_full__cube\" WHERE _dataset_version = 7 AND grain = 'type' AND kind = 'CASH_OUT'",
+  "expect": "answered",
+  "readAs": [
+   "CASH_OUT"
+  ],
+  "mustNot": [
+   "outcome"
+  ],
+  "share": false,
+  "truth": 4116.0,
+  "id": "paysim_full-155"
  }
 ]

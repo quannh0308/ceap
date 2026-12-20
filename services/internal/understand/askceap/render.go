@@ -32,8 +32,8 @@ func Render(c *Checked) Query {
 	q := Query{SQL: c.renderSelect(c.Plan.Groups, c.Plan.Order, c.readLimit())}
 	if len(c.Plan.Groups) > 0 {
 		q.Total = c.renderSelect(nil, nil, 1)
-		q.Hidden = c.renderHidden()
 	}
+	q.Hidden = c.renderHidden()
 	if c.hasQuantile() {
 		q.Digests = c.renderDigests()
 	}
@@ -99,10 +99,14 @@ func (c *Checked) renderSelect(groups []string, order []Order, limit int) string
 	return sqlText + fmt.Sprintf(" LIMIT %d", limit)
 }
 
+// renderHidden counts the groups under cube.MinCellRows rows that hold any row, so an empty answer can tell a group
+// too small to show from a query that found nothing.
 func (c *Checked) renderHidden() string {
-	inner := "SELECT " + strings.Join(c.groupExprs(c.Plan.Groups), ", ") + ", " + c.rowsExpr() + " AS r FROM " + c.from() + " WHERE " + c.where() +
-		" GROUP BY " + positions(len(c.Plan.Groups))
-	return fmt.Sprintf("SELECT count(*) AS hidden FROM (%s) WHERE r < %d LIMIT 1", inner, cube.MinCellRows)
+	inner := "SELECT " + strings.Join(append(c.groupExprs(c.Plan.Groups), c.rowsExpr()+" AS r"), ", ") + " FROM " + c.from() + " WHERE " + c.where()
+	if len(c.Plan.Groups) > 0 {
+		inner += " GROUP BY " + positions(len(c.Plan.Groups))
+	}
+	return fmt.Sprintf("SELECT count(*) AS hidden FROM (%s) WHERE r > 0 AND r < %d LIMIT 1", inner, cube.MinCellRows)
 }
 
 func (c *Checked) renderDigests() string {
@@ -166,10 +170,24 @@ func (c *Checked) filtersWhere() string {
 
 func (c *Checked) filterParts() []string {
 	parts := make([]string, 0, len(c.Plan.Filters))
+	share := c.shareColumn()
 	for _, f := range c.Plan.Filters {
-		parts = append(parts, c.filterSQL(f))
+		if share == "" || f.Column != share {
+			parts = append(parts, c.filterSQL(f))
+		}
 	}
 	return parts
+}
+
+// shareHits is the condition of the rows a base-table share counts: its filters on the share column.
+func (c *Checked) shareHits() string {
+	var parts []string
+	for _, f := range c.Plan.Filters {
+		if f.Column == c.shareColumn() {
+			parts = append(parts, c.filterSQL(f))
+		}
+	}
+	return strings.Join(parts, " AND ")
 }
 
 func (c *Checked) orderBy(groups []string, order []Order) string {
@@ -194,6 +212,9 @@ func (c *Checked) orderExpr(name string) string {
 	for _, m := range c.Plan.Measures {
 		if kind, args := measureKind(m.Measure); m.Name == name && kind == "share" && c.Table.Cube {
 			return fmt.Sprintf("CAST(%s AS double) / nullif(%s, 0)", cubeCountExpr(args[0]), cubeCountExpr(args[1]))
+		}
+		if kind, _ := measureKind(m.Measure); m.Name == name && kind == "share" {
+			return fmt.Sprintf("CAST(count_if(%s) AS double) / nullif(COUNT(*), 0)", c.shareHits())
 		}
 		if kind, args := measureKind(m.Measure); m.Name == name && kind == KindDerived && c.Table.Cube {
 			return c.derivedOrder(args[0])
@@ -248,6 +269,9 @@ func baseColumnExpr(name string) string {
 }
 
 func (c *Checked) measureExprs(m Measure) []string {
+	if kind, _ := measureKind(m.Measure); kind == "share" && !c.Table.Cube {
+		return []string{"count_if(" + c.shareHits() + ") AS " + quote(m.Name+"__a"), "COUNT(*) AS " + quote(m.Name+"__b")}
+	}
 	if !c.Table.Cube {
 		return []string{baseMeasure(m) + " AS " + quote(m.Name)}
 	}

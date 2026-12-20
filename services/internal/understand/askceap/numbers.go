@@ -72,7 +72,7 @@ func (c *Checked) readRow(r []string, n int) (Group, bool) {
 			i += 2
 		case kind == "quantile" && c.Table.Cube:
 			continue
-		case kind == "share" && c.Table.Cube:
+		case kind == "share":
 			a, b := number(r, i), number(r, i+1)
 			i += 2
 			if b > 0 {

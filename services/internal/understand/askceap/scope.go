@@ -64,6 +64,10 @@ type Table struct {
 	Derived  []string `json:"derived,omitempty"`
 	// ByValue are the columns the by_value grain counts by value: its kind filter names one of them.
 	ByValue []string `json:"byValue,omitempty"`
+	// Grains are the grains the cube holds rows for, as a query on it found; nil when it was not read.
+	Grains []string `json:"-"`
+	// Outcome names the label the outcome count counts, such as fraud or churn.
+	Outcome string `json:"outcome,omitempty"`
 	// Copies is how many copies of one window the data repeats, as the cube found; 0 when it does not repeat.
 	Copies int `json:"-"`
 }

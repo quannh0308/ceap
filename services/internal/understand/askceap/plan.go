@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	PlanFormat   = 11
+	PlanFormat   = 12
 	MaxLimit     = 100
 	MaxValues    = 1000
 	MaxTextValue = 200
@@ -96,12 +96,30 @@ var shapeGrains = map[string][]Grain{
 // GrainsOf are the grains a plan may read on a cube of this shape.
 func GrainsOf(shape string) []Grain { return shapeGrains[shape] }
 
-func grainOf(shape, name string) (Grain, bool) {
-	i := slices.IndexFunc(shapeGrains[shape], func(g Grain) bool { return g.Name == name })
+// grains are the grains of the table's shape that its cube holds rows for; all of them when the cube was not read.
+func (t *Table) grains() []Grain {
+	all := GrainsOf(t.Shape)
+	if t.Grains == nil {
+		return all
+	}
+	return slices.DeleteFunc(slices.Clone(all), func(g Grain) bool { return !slices.Contains(t.Grains, g.Name) })
+}
+
+func (t *Table) grain(name string) (Grain, bool) {
+	gs := t.grains()
+	i := slices.IndexFunc(gs, func(g Grain) bool { return g.Name == name })
 	if i < 0 {
 		return Grain{}, false
 	}
-	return shapeGrains[shape][i], true
+	return gs[i], true
+}
+
+func (t *Table) grainNames() string {
+	var names []string
+	for _, g := range t.grains() {
+		names = append(names, g.Name)
+	}
+	return strings.Join(names, ", ")
 }
 
 var cubeCounts = []string{"rows", "clean_rows", "outcome", "card", "cash"}
