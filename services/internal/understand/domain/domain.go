@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/playbook"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
@@ -123,14 +124,23 @@ func refusal(in *Input, r Reply) (cols []string, why string) {
 	}
 	allowed := FieldColumns(plan, d.Signals.Fields)
 	for _, c := range r.Columns {
-		if slices.Contains(allowed, c) {
-			cols = append(cols, c)
+		if i := slices.IndexFunc(allowed, func(a string) bool { return strings.EqualFold(a, bareColumn(c)) }); i >= 0 {
+			cols = append(cols, allowed[i])
 		}
 	}
 	if len(cols) == 0 {
-		return nil, fmt.Sprintf("the model named no %s column of the plan", d.Title)
+		return nil, fmt.Sprintf("the model named no %s column of the plan (it named %s)", d.Title, strings.Join(r.Columns, ", "))
 	}
 	return cols, ""
+}
+
+// bareColumn is a column name without the table name the model may put before it, as in card_history.amount.
+func bareColumn(c string) string {
+	_, after, found := strings.Cut(strings.TrimSpace(c), ".")
+	if found {
+		return after
+	}
+	return strings.TrimSpace(c)
 }
 
 func isSimulated(in *Input) bool {

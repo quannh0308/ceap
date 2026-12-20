@@ -54,7 +54,7 @@ func TestColumnsBeyondTheSignalsAreDroppedNotARefusal(t *testing.T) {
 		t.Fatalf("pick %+v", p)
 	}
 	p = pick(t, &fakeModel{reply: `{"domain":"city_taxi","columns":["payment_type"]}`}, taxiInput())
-	if p.Domain != Other || p.Reason != "the model named no city taxi trips column of the plan" || p.Columns != nil {
+	if p.Domain != Other || !strings.HasPrefix(p.Reason, "the model named no city taxi trips column of the plan (it named payment_type)") || p.Columns != nil {
 		t.Fatalf("no signal column %+v", p)
 	}
 }
@@ -71,7 +71,7 @@ func TestAForHireTableWithoutDistanceFailsTheTaxiSignals(t *testing.T) {
 func TestCardHistoryReadsAsCardPayments(t *testing.T) {
 	in := &Input{Family: "card_history", Plans: []cube.Plan{{Dataset: "card_history", Shape: cube.ShapeTransaction, Time: "time", Amount: "amount", Type: "use_chip", Outcome: "is_fraud"}},
 		Meanings: map[string]string{"use_chip": "How the card was used: swipe, chip or online.", "is_fraud": "Whether the payment was fraud."}}
-	p := pick(t, &fakeModel{reply: `{"domain":"card_payments","columns":["use_chip","is_fraud","amount"]}`}, in)
+	p := pick(t, &fakeModel{reply: `{"domain":"card_payments","columns":["card_history.use_chip","IS_FRAUD","amount","merchant_name"]}`}, in)
 	if p.Domain != "card_payments" || p.How != StatePicked || len(p.Columns) != 3 {
 		t.Fatalf("pick %+v", p)
 	}
