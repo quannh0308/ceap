@@ -12,6 +12,7 @@ import { countTally, TestCopyNote } from './DataHomeLayout';
 import { PeakDetail } from './ModelPlans';
 import { BusinessPointer, TallyLine } from './Proposals';
 import { describeRun } from './Understood';
+import { dropControls } from './writtenBriefWords';
 
 vi.mock('../../api/context', () => ({ useApi: () => ({}) }));
 
@@ -101,4 +102,8 @@ test('a search hit on one load of a source finds the other loads of it', () => {
 test('a test copy says so on its pages', () => {
   render(<MemoryRouter><TestCopyNote id="tlc_slice" /><TestCopyNote id="nyc_yellow" /></MemoryRouter>);
   expect(screen.getAllByText(/This is a test copy/)).toHaveLength(1);
+});
+
+test('the brief text reads in words: family names spelled right and bank codes translated', () => {
+  expect(dropControls('CEAP analysed Ibm Telco Churn: type VYDAJ is 60.1% of rows. More')).toBe('CEAP analysed IBM Telco Churn: type money out is 60.1% of rows.');
 });

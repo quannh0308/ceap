@@ -1,3 +1,4 @@
+import { plainWords } from '../../lib/plainWords';
 import type { components } from '../../api/schema';
 
 export type WrittenBrief = components['schemas']['WrittenBrief'];
@@ -37,7 +38,7 @@ const TRAILING_CONTROL = new RegExp(`\\s*(?:·\\s*)?(?:${CONTROLS.join('|')})\\.
 export function dropControls(text: string): string {
   let rest = text.trim();
   for (let next = rest.replace(TRAILING_CONTROL, ''); next !== rest; next = rest.replace(TRAILING_CONTROL, '')) rest = next;
-  return rest.replace(/\s*·\s*$/, '');
+  return plainWords(rest.replace(/\s*·\s*$/, ''));
 }
 
 /** splitTitle cuts the run-in title off the front of a section text, so it can be drawn bold; with no match the title leads the text. */
