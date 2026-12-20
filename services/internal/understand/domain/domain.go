@@ -106,7 +106,7 @@ func (p *Picker) PickDomain(ctx context.Context, in *Input) (Pick, error) {
 
 // refusal is why code turns the model's pick into other, or empty when the pick stands, with the signal columns the
 // model named; columns that are not the domain's signals are dropped, since the model often lists every column it read.
-func refusal(in *Input, r Reply) ([]string, string) {
+func refusal(in *Input, r Reply) (cols []string, why string) {
 	if r.Domain == Other {
 		return nil, "the model found no domain of the list in it: " + r.Why
 	}
@@ -122,7 +122,6 @@ func refusal(in *Input, r Reply) ([]string, string) {
 		return nil, fmt.Sprintf("its data lacks the signals of %s (%s with %v)", d.Title, d.Signals.Shape, d.Signals.Fields)
 	}
 	allowed := FieldColumns(plan, d.Signals.Fields)
-	var cols []string
 	for _, c := range r.Columns {
 		if slices.Contains(allowed, c) {
 			cols = append(cols, c)
