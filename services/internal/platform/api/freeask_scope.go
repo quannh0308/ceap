@@ -14,7 +14,7 @@ import (
 // cubeTable is the story member's cube with its keys in words and the values code knows for them.
 func cubeTable(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Table) askceap.Table {
 	out := askceap.Table{Name: cube.Table(p.Dataset), Dataset: p.Dataset, Version: p.Version, Cube: true, Shape: p.Shape, Noun: f.Nouns[p.Dataset],
-		Measures: append([]string{}, p.Measures...), Units: map[string]string{}, Rows: p.Rows, Amount: p.Amount, Distance: p.Distance}
+		Measures: append([]string{}, p.Measures...), ByValue: append([]string{}, p.ByValue...), Units: map[string]string{}, Rows: p.Rows, Amount: p.Amount, Distance: p.Distance}
 	for _, m := range p.Measures {
 		if u := base.Units[m]; u != "" {
 			out.Units[m] = u

@@ -25,6 +25,19 @@ var codeWords = map[string][]string{
 	"POPLATEK PO OBRATU": {"statement after each transaction"},
 }
 
+// columnCodes are the words of number codes of known public columns: the TLC payment types.
+var columnCodes = map[string]map[string]string{
+	"payment_type": {"1": "card", "2": "cash", "3": "no charge", "4": "dispute", "5": "unknown", "6": "voided trip"},
+}
+
+// columnCodeName writes a number code with its words: "1 (card)" for the payment type; any other value as it is.
+func columnCodeName(column, value string) string {
+	if w, ok := columnCodes[column][strings.TrimSuffix(value, ".0")]; ok {
+		return value + " (" + w + ")"
+	}
+	return codeName(value)
+}
+
 // codeNamed says whether the question names a code value by one of its English words.
 func codeNamed(text, value string) bool {
 	asked := wordSet(text)

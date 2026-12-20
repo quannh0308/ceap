@@ -62,6 +62,8 @@ type Table struct {
 	Amount   string   `json:"-"`
 	Distance string   `json:"-"`
 	Derived  []string `json:"derived,omitempty"`
+	// ByValue are the columns the by_value grain counts by value: its kind filter names one of them.
+	ByValue []string `json:"byValue,omitempty"`
 	// Copies is how many copies of one window the data repeats, as the cube found; 0 when it does not repeat.
 	Copies int `json:"-"`
 }

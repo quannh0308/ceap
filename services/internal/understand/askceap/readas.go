@@ -138,7 +138,7 @@ func (c *Checked) filterWords(f Filter) string {
 		}
 		var vs []string
 		for _, v := range f.Value.([]any) {
-			vs = append(vs, codeName(fmt.Sprint(v)))
+			vs = append(vs, columnCodeName(f.Column, fmt.Sprint(v)))
 		}
 		return col + " is " + strings.Join(vs, " or ")
 	case "between":
@@ -149,7 +149,7 @@ func (c *Checked) filterWords(f Filter) string {
 	if IsMerchantColumn(f.Column) && f.Op == "=" {
 		return fmt.Sprintf("merchant code is %s", namesOf(filterCodes(f)))
 	}
-	return fmt.Sprintf("%s %s %s", col, op, codeName(fmt.Sprint(f.Value)))
+	return fmt.Sprintf("%s %s %s", col, op, columnCodeName(f.Column, fmt.Sprint(f.Value)))
 }
 
 var askedNumber = regexp.MustCompile(`(^|[^\w.-])(\d+)([^\w-]|$)`)

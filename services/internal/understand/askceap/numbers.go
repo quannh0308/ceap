@@ -282,6 +282,9 @@ func slug(s string) string {
 
 func addLiterals(c *Checked, n Numbers) {
 	for _, f := range c.Plan.Filters {
+		if c.codeFilter(f) {
+			continue
+		}
 		vals, ok := f.Value.([]any)
 		if !ok {
 			vals = []any{f.Value}
@@ -293,6 +296,15 @@ func addLiterals(c *Checked, n Numbers) {
 		}
 	}
 }
+
+// codeFilter says whether a filter holds a column to a category code, such as payment type 1: the number names a
+// kind of row, not an amount, so the words never get it to say "1 payments".
+func (c *Checked) codeFilter(f Filter) bool {
+	col, ok := c.Table.Column(f.Column)
+	return ok && (f.Op == "=" || f.Op == "in") && !col.Time && col.Distinct > 0 && col.Distinct <= maxCodes
+}
+
+const maxCodes = 50
 
 func literalNumber(v any) (float64, bool) {
 	if f, ok := v.(float64); ok {

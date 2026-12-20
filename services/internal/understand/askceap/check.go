@@ -200,6 +200,20 @@ func (c *Checked) checkShape(s *Scope) error {
 	if g.ByKind && !slices.ContainsFunc(p.Filters, func(f Filter) bool { return f.Column == "kind" && f.Op == "=" }) {
 		return refuse("the %s grain needs one kind = <column> filter", g.Name)
 	}
+	return c.checkByValueKind()
+}
+
+// checkByValueKind refuses a by_value plan whose kind filter names a value, such as VYBER, not one of the columns the
+// grain counts by value: no cell holds it, so the answer would be empty.
+func (c *Checked) checkByValueKind() error {
+	if c.Grain.Name != GrainByValue || len(c.Table.ByValue) == 0 {
+		return nil
+	}
+	for _, f := range c.Plan.Filters {
+		if v := fmt.Sprint(f.Value); f.Column == "kind" && !slices.Contains(c.Table.ByValue, v) {
+			return refuse("on the %s grain kind names a column, one of %s; %s is a value, so filter kind on a grain whose kind holds it", GrainByValue, strings.Join(c.Table.ByValue, ", "), v)
+		}
+	}
 	return nil
 }
 

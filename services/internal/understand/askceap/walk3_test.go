@@ -127,3 +127,25 @@ func TestCodesOwnTextForOneCountSaysThereWere(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestTrapAByValuePlanWhoseKindNamesAValueIsRefused(t *testing.T) {
+	s := finCall("").Scope
+	s.Tables[0].ByValue = []string{"k_symbol", "operation"}
+	_, err := Check(s, Plan{Table: "ds_fin_trans__cube", Grain: GrainByValue, Measures: []Measure{{Name: "withdrawals", Measure: "rows"}},
+		Filters: []Filter{{Column: "kind", Op: "=", Value: "VYBER"}}, Limit: 1})
+	if err == nil || !strings.Contains(err.Error(), "VYBER is a value") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestAPaymentTypeCodeReadsInWordsAndIsNeverAPhrase(t *testing.T) {
+	c, err := Check(taxiScope(), Plan{Table: "ds_nyc_yellow", Measures: []Measure{{Name: "mean_fare", Measure: "avg", Column: "fare_amount"}},
+		Filters: []Filter{{Column: "payment_type", Op: "=", Value: 1.0}}, Limit: 1})
+	if err != nil || !strings.Contains(ReadAs(&c), "payment type is 1 (card)") {
+		t.Fatalf("%q %v", ReadAs(&c), err)
+	}
+	n := BuildNumbers(&c, &Result{Groups: []Group{{Values: map[string]float64{"mean_fare": 12.5}, Rows: 100}}})
+	if _, ok := n["payment_type_1"]; ok {
+		t.Fatalf("a payment code became a number: %v", n)
+	}
+}
