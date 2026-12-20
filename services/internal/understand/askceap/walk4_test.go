@@ -138,3 +138,15 @@ func TestTrapOneReadingIsAPlan(t *testing.T) {
 		t.Fatalf("%+v %v", r, err)
 	}
 }
+
+func TestTrapASelfCorrectedReplyReadsItsLastObject(t *testing.T) {
+	text := `{"kind":"question","questionId":"q1"}
+
+Wait, let me reconsider.
+
+{"kind":"plan","plan":{"table":"t","grain":"month","measures":[{"name":"rides","measure":"rows"}],"limit":1}}`
+	r, err := ParseReply(text)
+	if err != nil || r.Kind != ReplyPlan || r.Plan.Grain != "month" {
+		t.Fatalf("%+v %v", r, err)
+	}
+}

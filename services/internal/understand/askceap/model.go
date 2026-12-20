@@ -34,12 +34,44 @@ const (
 
 var jsonObject = regexp.MustCompile(`(?s)\{.*\}`)
 
-// ParseReply reads the model's JSON reply, allowing text around one JSON object.
+// ParseReply reads the model's JSON reply, allowing text around it. When the reply holds more than one JSON object,
+// as when the model corrects itself, the last one that reads as a reply wins.
 func ParseReply(text string) (Reply, error) {
 	raw := jsonObject.FindString(text)
 	if raw == "" {
 		return Reply{}, errors.New("the reply holds no JSON object")
 	}
+	r, err := readReply(raw)
+	if err == nil {
+		return r, nil
+	}
+	if last, ok := lastReply(raw); ok {
+		return last, nil
+	}
+	return Reply{}, err
+}
+
+func lastReply(raw string) (Reply, bool) {
+	var found Reply
+	ok := false
+	for i := 0; i < len(raw); i++ {
+		if raw[i] != '{' {
+			continue
+		}
+		var obj json.RawMessage
+		dec := json.NewDecoder(strings.NewReader(raw[i:]))
+		if dec.Decode(&obj) != nil {
+			continue
+		}
+		if r, err := readReply(string(obj)); err == nil {
+			found, ok = r, true
+		}
+		i += int(dec.InputOffset()) - 1
+	}
+	return found, ok
+}
+
+func readReply(raw string) (Reply, error) {
 	var r Reply
 	if err := json.Unmarshal([]byte(raw), &r); err != nil {
 		return Reply{}, fmt.Errorf("read the reply: %w", err)
