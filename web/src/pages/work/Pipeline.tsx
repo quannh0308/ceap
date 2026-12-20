@@ -1,3 +1,4 @@
+import { nameCase } from '../../lib/words';
 import { Link, useParams } from 'react-router-dom';
 import { count } from '../../lib/format';
 import { Chip, type Tone } from '../../ui/Chip';
@@ -86,7 +87,7 @@ export function PipelinePage() {
   const p = pipeline.data;
   return (
     <div className="page pipeline-page">
-      <PageHeader title="Pipeline" subtitle={`What CEAP runs for ${p.name}, what it proposes, and how it read the data.`} />
+      <PageHeader title="Pipeline" subtitle={`What CEAP runs for ${nameCase(p.name)}, what it proposes, and how it read the data.`} />
       {flows.data ? <FlowsPanel id={id} data={flows.data} plain={!drawings} /> : flows.isError ? <ErrorState error={flows.error} onRetry={() => void flows.refetch()} /> : <Skeleton label="Reading the flows" />}
       <ColdStart id={id} cards={p.coldStart} span={p.span} />
       {(p.lineages ?? (p.lineage ? [p.lineage] : [])).map((l) => <Card key={l.model} title={`Where ${l.model.split('@')[0]} comes from`}><LineageStrip lineage={l} /></Card>)}

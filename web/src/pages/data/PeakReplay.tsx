@@ -7,6 +7,7 @@ import { count, dateTime } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Card, Fold } from '../../ui/Surfaces';
+import { TRIP_CLOCK } from './ModelPlans';
 
 type Replay = components['schemas']['PeakReplay'];
 
@@ -35,7 +36,7 @@ function Slots({ r }: { r: Replay }) {
   return (
     <table className="peak-slots replay-slots">
       <caption>{slots.length} pushed zone-hours, forecast and what happened</caption>
-      <thead><tr><th scope="col">Zone</th><th scope="col">Hour (UTC)</th><th scope="col">Forecast</th><th scope="col">Happened</th><th scope="col">Held out</th><th scope="col">Its forecast</th><th scope="col">Happened</th></tr></thead>
+      <thead><tr><th scope="col">Zone</th><th scope="col">Hour ({TRIP_CLOCK})</th><th scope="col">Forecast</th><th scope="col">Happened</th><th scope="col">Held out</th><th scope="col">Its forecast</th><th scope="col">Happened</th></tr></thead>
       <tbody>
         {slots.map((s) => (
           <tr key={`${s.zone}-${s.at}`}>

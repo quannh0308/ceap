@@ -25,7 +25,7 @@ export function DriverBars({ drivers, label }: { drivers: Driver[]; label: strin
         const { arrow, words } = describeArrow(d);
         return (
           <li key={d.feature}>
-            <span className="driver-label"><span aria-hidden="true" className={`driver-arrow ${d.direction ?? 'mixed'}`}>{arrow}</span> {words}</span>
+            <span className="driver-label"><span aria-hidden="true" className={`driver-arrow ${d.direction ?? 'mixed'}`}>{arrow}</span> {plainWords(words)}</span>
             <span className="meter" aria-hidden="true"><i style={{ width: `${Math.max(4, Math.round((d.weight / top) * 100))}%` }} /></span>
           </li>
         );

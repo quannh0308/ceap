@@ -2,9 +2,10 @@ import { Link, Navigate, NavLink, Outlet, useLocation, useNavigate, useParams } 
 import { FamilyOwners, OwnerLine } from '../../components/OwnerLine';
 import { sharedWords, useSharedWithMe } from '../../lib/shared';
 import { useDataset, useDatasets, useProgramList } from '../../api/queries';
+import type { components } from '../../api/schema';
 import { count } from '../../lib/format';
-import { familyName, readableName } from '../../lib/words';
-import { isLeftover } from '../../lib/testData';
+import { familyName, nameCase, readableName } from '../../lib/words';
+import { isLeftover, isTestCopy } from '../../lib/testData';
 import { useSoon } from '../../lib/soon';
 import { Icon } from '../../ui/Icon';
 import { Banner, EmptyState, ErrorState, Skeleton } from '../../ui/Surfaces';
@@ -35,6 +36,15 @@ export function countActions(actions: SuggestedAction[], business = 0): string |
   const running = actions.filter((a) => a.state === 'running').length;
   if (running > 0) return `${count(running)} running`;
   const all = actions.length + business;
+  return all > 0 ? count(all) : undefined;
+}
+
+type Tally = components['schemas']['ActionTally'];
+
+/** countTally is the Actions badge from the one tally every page reads: what runs, else every action counted. */
+export function countTally(t: Tally): string | undefined {
+  if (t.running > 0) return `${count(t.running)} running`;
+  const all = t.accepted + t.testing + t.waiting + t.person + t.running + t.blocked;
   return all > 0 ? count(all) : undefined;
 }
 
@@ -76,9 +86,11 @@ export function hidePages(sections: Section[], pages?: DataHome['pages']): Secti
 }
 
 function useActionCount(id: string, enabled: boolean): string | undefined {
-  const chores = useActions(id, enabled).data?.actions ?? [];
-  const business = useProposals(id, enabled).data?.business ?? [];
-  return countActions(chores, business.length);
+  const actions = useActions(id, enabled).data;
+  const proposals = useProposals(id, enabled).data;
+  const tally = proposals?.tally ?? actions?.tally;
+  if (tally) return countTally(tally);
+  return actions && proposals ? countActions(actions.actions, proposals.business?.length) : undefined;
 }
 
 function useSections(id: string): Section[] {
@@ -112,7 +124,7 @@ function useMenuData(id: string): MenuData {
   const programs = useProgramList().data?.items ?? [];
   const groups = groupFamilies(items.filter((d) => !isLeftover(d) || d.id === id), programs);
   const own = findFamily(groups, id);
-  const others = groups.filter((g) => g !== own).flatMap((g) => (g.main ? [{ id: g.main, label: g.name ?? familyName(g.main) }] : g.members.map((d) => ({ id: d.id, label: familyName(d.id) }))));
+  const others = groups.filter((g) => g !== own).flatMap((g) => (g.main ? [{ id: g.main, label: nameCase(g.name ?? familyName(g.main)) }] : g.members.map((d) => ({ id: d.id, label: familyName(d.id) }))));
   return { tables: own?.members.map((m) => m.id) ?? [], others };
 }
 
@@ -213,10 +225,20 @@ function DataHomeBody({ id, waits }: { id: string; waits: boolean }) {
   );
 }
 
+/** TestCopyNote says on every page of a test copy that it is one, so its numbers are not read as the real data's. */
+export function TestCopyNote({ id }: { id: string }) {
+  if (!isTestCopy(id)) return null;
+  return (
+    <Banner tone="info" icon="info">
+      This is a test copy: CEAP loaded it to test loads and scale. Its numbers are not your real data. <Link to="/data">See your data</Link>
+    </Banner>
+  );
+}
+
 function DataHomeFrame({ id, family, unconfirmed }: { id: string; family?: string; unconfirmed: boolean }) {
   const home = useDataHome(id).data;
   const sections = useSections(id);
-  const name = family ?? home?.family.name ?? familyName(id);
+  const name = nameCase(family ?? home?.family.name ?? familyName(id));
   return (
     <div className="data-home">
       <DataMenu id={id} name={name} tables={home?.family.tables.length} sections={sections} />
@@ -224,6 +246,7 @@ function DataHomeFrame({ id, family, unconfirmed }: { id: string; family?: strin
         <Link to="/data" className="back-link data-back"><Icon name="back" size={18} /> Data</Link>
         <SectionPicker id={id} sections={sections} />
         <SharedNote id={id} />
+        <TestCopyNote id={id} />
         <DataHomeBody id={id} waits={unconfirmed} />
       </div>
     </div>

@@ -83,7 +83,7 @@ export function findAlarmItems(alarms: Alarm[]): AttentionItem[] {
   return alarms.map((a) => ({ key: `alarm-${a.name}`, text: `Stage alarm: ${a.description}`, to: '/settings' }));
 }
 
-function useAttention(ids: string[]): AttentionItem[] {
+function useAttention(ids: string[]): { items: AttentionItem[]; checking: boolean } {
   const api = useApi();
   const datasets = useDatasets(useUnit());
   const shared = useSharedWithMe();
@@ -95,7 +95,8 @@ function useAttention(ids: string[]): AttentionItem[] {
   const needs = useQueries({ queries: ready.map((id) => ({ queryKey: ['needs', id], queryFn: async () => readData(await api.GET('/datasets/{id}/needs', { params: { path: { id } } })) })) });
   const runs = useQueries({ queries: ids.map((id) => runsQuery(api, id)) });
   const configs = useQueries({ queries: ids.map((id) => ({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) })) });
-  return [
+  const checking = [datasets, apps, alarms, ...details, ...insights, ...needs, ...runs, ...configs].some((q) => q.isLoading);
+  const items = [
     ...findAlarmItems(alarms.data?.items ?? []),
     ...ids.flatMap((id, i) => findRunItems(id, runs[i].data?.items ?? [])),
     ...findDatasetItems(details.flatMap((d) => (d.data ? [d.data] : []))),
@@ -104,16 +105,23 @@ function useAttention(ids: string[]): AttentionItem[] {
     ...ids.flatMap((id, i) => (configs[i].data ? findConnectionItems(id, configs[i].data) : [])),
     ...findAppItems(apps.data?.items ?? []),
   ];
+  return { items, checking };
+}
+
+function Nothing({ checking }: { checking: boolean }) {
+  return checking ? <p className="muted">Checking what needs you…</p> : <p className="muted"><Icon name="check" size={18} /> Nothing needs you right now.</p>;
 }
 
 export function Attention({ programIds, more = [] }: { programIds: string[]; more?: AttentionItem[] }) {
-  const items = [...more, ...useAttention(programIds)];
+  const found = useAttention(programIds);
+  const items = [...more, ...found.items];
   const proposals = useProposals();
   const paused = proposals.data?.paused ?? false;
-  if (items.length === 0) return <p className="muted"><Icon name="check" size={18} /> Nothing needs you right now.</p>;
+  if (items.length === 0) return <Nothing checking={found.checking} />;
   return (
     <section aria-labelledby="needs-you">
-      <h2 id="needs-you">Needs you ({items.length})</h2>
+      <h2 id="needs-you">{found.checking ? 'Needs you' : `Needs you (${items.length})`}</h2>
+      {found.checking && <p className="muted">Still checking the rest of your data…</p>}
       {paused && <p className="muted">The agent is paused for today: its daily budget is used up. New items wait for you.</p>}
       <ul className="list-items">
         {items.map((item) => {

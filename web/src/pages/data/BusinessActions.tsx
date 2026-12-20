@@ -28,6 +28,9 @@ const KIND_WORDS: Record<string, string> = {
   ask: 'Ask with a holdout',
   review: 'Review queue',
   plan: 'Plan',
+  price_test: 'Price test',
+  peak_push: 'Peak push',
+  warning: 'Warning',
 };
 
 /** zoneWords names a zone by its lookup name with its id, such as "Midtown Center (161)". */
@@ -73,10 +76,10 @@ export function StartedTest({ test }: { test: GuidanceTest }) {
   );
 }
 
-function GuidanceStart({ id, plan, test }: { id: string; plan: GuidancePlan; test?: GuidanceTest }) {
+function GuidanceStart({ id, plan, test, stopped }: { id: string; plan: GuidancePlan; test?: GuidanceTest; stopped?: boolean }) {
   const start = useStartGuidance(id);
   if (test) return <StartedTest test={test} />;
-  if (!plan.power.passed) return null;
+  if (!plan.power.passed || plan.refused || stopped) return null;
   const metrics = plan.conflict ? ['rides', 'revenue'] : [undefined];
   return (
     <div className="guidance-start">
@@ -91,7 +94,7 @@ function GuidanceStart({ id, plan, test }: { id: string; plan: GuidancePlan; tes
 }
 
 /** GuidanceDetail shows the guidance program: the fixed matched pairs, the power check, the goal check and the replay. */
-export function GuidanceDetail({ plan, id = '', test }: { plan: GuidancePlan; id?: string; test?: GuidanceTest }) {
+export function GuidanceDetail({ plan, id = '', test, stopped }: { plan: GuidancePlan; id?: string; test?: GuidanceTest; stopped?: boolean }) {
   const pw = plan.power;
   return (
     <div className="guidance">
@@ -118,8 +121,18 @@ export function GuidanceDetail({ plan, id = '', test }: { plan: GuidancePlan; id
         </table>
       </Fold>
       {plan.replay && <ReplayBlock read={plan.replay} />}
-      {id && <GuidanceStart id={id} plan={plan} test={test} />}
+      {id && <GuidanceStart id={id} plan={plan} test={test} stopped={stopped} />}
     </div>
+  );
+}
+
+/** Plan shows the action's guidance program, and says first when the data stopped and the plan is a worked example. */
+function Plan({ id, action }: { id: string; action: BusinessAction }) {
+  return (
+    <>
+      {action.example && <p className="warning-text example-note">{action.example}</p>}
+      {action.guidance && <GuidanceDetail plan={action.guidance} id={id} test={action.test} stopped={!!action.example} />}
+    </>
   );
 }
 
@@ -127,7 +140,7 @@ function BusinessCard({ id, action, total }: { id: string; action: BusinessActio
   return (
     <li className={`action-card business${action.rank === 1 ? ' top' : ''}`}>
       <div className="action-card-head">
-        <span className="who">{action.rank} of {total} · {KIND_WORDS[action.kind] ?? action.kind}</span>
+        <span className="who">{action.rank} of {total} · {KIND_WORDS[action.kind] ?? plainWords(action.kind.toLowerCase())}</span>
         {action.strength ? <Chip tone={STRENGTH_TONE[action.strength] ?? 'neutral'}>{STRENGTH_WORDS[action.strength]}</Chip> : <Chip tone="warning">Effect unknown</Chip>}
       </div>
       <strong className="action-title">{plainWords(action.title)}</strong>
@@ -139,7 +152,7 @@ function BusinessCard({ id, action, total }: { id: string; action: BusinessActio
         <dt>Who can do it</dt><dd>{action.who}</dd>
         <dt>Next rung</dt><dd>{action.next}</dd>
       </dl>
-      {action.guidance && <GuidanceDetail plan={action.guidance} id={id} test={action.test} />}
+      <Plan id={id} action={action} />
       <ModelPlan id={id} action={action} />
       {action.saw.length > 0 && (
         <Fold title="What CEAP saw">

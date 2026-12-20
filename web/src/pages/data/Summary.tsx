@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useDatasets } from '../../api/queries';
 import { useSoon } from '../../lib/soon';
-import { familyName } from '../../lib/words';
+import { familyName, nameCase } from '../../lib/words';
 import { count, percent } from '../../lib/format';
 import { Button, LinkButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
@@ -12,6 +12,7 @@ import { useDataHome, type DataHome } from './homeQueries';
 import { describeFix, describeIssueShare, lacksContact, SEVERITY } from './homeWords';
 import { NotReady } from './NotReady';
 import { pickFindings } from './summaryWords';
+import { AskBox } from './AskBox';
 import { CanAnswer, StandsOut } from './CanAnswer';
 import { PackCard } from './PackCard';
 import { LoadTimes } from './LoadTimes';
@@ -174,6 +175,7 @@ function Page({ id, family, home }: { id: string; family: Named; home?: DataHome
     <div className="data-page summary">
       <PageHeader title={family.name} />
       <WrittenBrief datasetId={id} familyId={family.id} name={family.name} current={current} costFold={home && <LoadTimes timing={home.timing} />} />
+      <section className="summary-ask" aria-label="Ask CEAP"><AskBox id={id} compact /></section>
       <Rest id={id} home={home} ready={!query.isPending || late} said={briefTexts(brief)} />
     </div>
   );
@@ -193,7 +195,7 @@ export function familyOf(items: ListItem[] | undefined, id: string): string {
 function listFamily(items: ListItem[] | undefined, id: string): Named | undefined {
   const d = items?.find((i) => i.id === id);
   if (!d || d.status !== 'READY' || d.confirmed === false) return undefined;
-  return { id: familyOf(items, id), name: d.family?.name ?? familyName(familyOf(items, id)) };
+  return { id: familyOf(items, id), name: nameCase(d.family?.name ?? familyName(familyOf(items, id))) };
 }
 
 export function Summary() {
@@ -201,7 +203,7 @@ export function Summary() {
   const listed = listFamily(useDatasets().data?.items, id);
   const home = useDataHome(id);
   if (home.isError) return <NotReady what="The summary" action={<LinkButton to={`/data/${id}/details/tables`} variant="outlined">See the tables</LinkButton>} />;
-  const family = home.data ? { id: home.data.family.id, name: home.data.family.name } : listed;
+  const family = home.data ? { id: home.data.family.id, name: nameCase(home.data.family.name) } : listed;
   if (!family) return <Skeleton label="Loading the summary" />;
   return <Page id={id} family={family} home={home.data} />;
 }

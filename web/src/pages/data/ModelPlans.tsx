@@ -13,6 +13,9 @@ type PeakPushPlan = components['schemas']['PeakPushPlan'];
 type MerchantWarning = components['schemas']['MerchantWarning'];
 type ActionAccept = components['schemas']['ActionAccept'];
 
+/** TRIP_CLOCK names the clock of the trip hours: TLC pickup times are New York local time, stored without a zone, so they format as UTC to keep the stored hour. */
+export const TRIP_CLOCK = 'New York time';
+
 const HOUR = new Intl.DateTimeFormat('en-US', { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
 const TIME = new Intl.DateTimeFormat('en-US', { hour: '2-digit', minute: '2-digit', hour12: false, timeZone: 'UTC' });
 
@@ -42,7 +45,7 @@ export function PeakDetail({ plan }: { plan: PeakPushPlan }) {
       <p>Each push goes out {plan.leadMinutes} minutes before its hour, through your app's own push route. CEAP holds no device token.</p>
       <table className="peak-slots">
         <caption>{plan.slots.length} peak zone-hours from the forecast</caption>
-        <thead><tr><th scope="col">Zone</th><th scope="col">Peak hour (UTC)</th><th scope="col">Push at</th><th scope="col">Rides expected</th><th scope="col">Held out</th></tr></thead>
+        <thead><tr><th scope="col">Zone</th><th scope="col">Peak hour ({TRIP_CLOCK})</th><th scope="col">Push at ({TRIP_CLOCK})</th><th scope="col">Rides expected</th><th scope="col">Held out</th></tr></thead>
         <tbody>
           {plan.slots.map((s) => (
             <tr key={`${s.zone}-${s.at}`}>

@@ -50,11 +50,19 @@ export function plainHealth(text: string): string {
 
 const HEALTH_TONES: Record<string, 'error' | 'warning' | 'success' | 'neutral'> = { attention: 'error', watch: 'warning', healthy: 'success', not_monitored: 'neutral' };
 
+/** healthLink is where a model's health chip opens: its health page once a health check ran on a data version, else
+ * the model on its data's What CEAP learned page, so a model of a dataset's own outcome never opens a missing page. */
+export function healthLink(row: ModelRow): string | undefined {
+  if (row.path === 'learned' && row.health.dataVersion === undefined) return row.link;
+  return row.health.link ?? undefined;
+}
+
 function Health({ row }: { row: ModelRow }) {
   const chip = <Chip tone={HEALTH_TONES[row.health.state]}>{HEALTH_WORDS[row.health.state]}</Chip>;
+  const to = healthLink(row);
   return (
     <>
-      {row.health.link ? <Link to={row.health.link} aria-label={`${HEALTH_WORDS[row.health.state]}: open the model health of ${row.name}`}>{chip}</Link> : chip}
+      {to ? <Link to={to} aria-label={`${HEALTH_WORDS[row.health.state]}: open the model health of ${row.name}`}>{chip}</Link> : chip}
       <br /><span className="muted">{plainHealth(row.health.reason)}</span>
       {row.health.next && <><br /><span><strong>Next:</strong> {plainHealth(row.health.next)}</span></>}
     </>

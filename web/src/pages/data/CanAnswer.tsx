@@ -1,6 +1,5 @@
 import { Link } from 'react-router-dom';
 import { Chip } from '../../ui/Chip';
-import { AskBox } from './AskBox';
 import { Card } from '../../ui/Surfaces';
 import { answerLink, ANSWER_STATES, capitalise, type DataAnswer } from './canAnswerWords';
 import type { DataHome } from './homeQueries';
@@ -33,12 +32,11 @@ export function CanAnswer({ home }: { home: DataHome }) {
   const apply = answers.filter((a) => a.state === 'can_learn');
   const others = answers.length - apply.length;
   const more = others > 0 && <p className="muted">{describeOthers(others)} <Link to={`/data/${home.id}/actions#can-answer`}>See them under Actions</Link></p>;
-  if (apply.length === 0) return <section aria-label="What your data can answer">{more}<AskBox id={home.id} compact /></section>;
+  if (apply.length === 0) return more ? <section aria-label="What your data can answer">{more}</section> : null;
   return (
     <Card title="What your data can answer" label="What your data can answer">
       <AnswerList answers={apply} />
       {more}
-      <AskBox id={home.id} />
     </Card>
   );
 }

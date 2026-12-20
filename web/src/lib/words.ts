@@ -108,6 +108,11 @@ export function familyName(id: string): string {
   return id.split(/[_\s]+/).filter(Boolean).map((w) => ACRONYMS[w.toLowerCase()] ?? w.charAt(0).toUpperCase() + w.slice(1)).join(' ');
 }
 
+/** nameCase spells the known short names of a family name the way they are written, such as "Ibm Telco Churn" as "IBM Telco Churn". */
+export function nameCase(name: string): string {
+  return name.split(' ').map((w) => ACRONYMS[w.toLowerCase()] ?? w).join(' ');
+}
+
 export function readableName(id: string): string {
   return toSentence(id.replace(/-/g, ' ')).split(' ').map((w) => ACRONYMS[w.toLowerCase()] ?? w).join(' ');
 }

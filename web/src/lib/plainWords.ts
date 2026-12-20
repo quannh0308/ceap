@@ -24,6 +24,8 @@ const COLUMN_WORDS: Record<string, string> = {
   use_chip: 'card use',
   k_symbol: 'payment purpose',
   is_fraud: 'fraud',
+  name_orig: 'sender account',
+  name_dest: 'receiver account',
   by_value: 'by value',
 };
 
@@ -46,6 +48,8 @@ const VALUE_WORDS: Record<string, string> = {
   SIPO: 'household bill',
   DUCHOD: 'pension',
   UVER: 'loan payment',
+  CASH_OUT: 'cash-out',
+  CASH_IN: 'cash-in',
 };
 
 /** PHRASES rewrite the raw phrasings CEAP's text writers still produce, before the words pass below. */
@@ -60,6 +64,14 @@ const PHRASES: [RegExp, string][] = [
   [/(?<!log )\btemplate id\b/g, 'log template'],
   [/\b[Pp]u location\b/g, 'pickup zone'],
   [/\b[Dd]o location\b/g, 'drop-off zone'],
+  [/\b[Nn]ame orig\b/g, 'sender account'],
+  [/\b[Nn]ame dest\b/g, 'receiver account'],
+  [/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\.([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\b/g, '$1'],
+  [/\bIbm\b/g, 'IBM'],
+  [/\bHdfs\b/g, 'HDFS'],
+  [/\bTlc\b/g, 'TLC'],
+  [/\bNyc\b/g, 'NYC'],
+  [/\bPaysim\b/g, 'PaySim'],
 ];
 
 function escape(text: string): string {

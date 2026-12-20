@@ -7,6 +7,8 @@ import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { useBrief, useDecide, useProposals, type Claim, type GoalDecisionInput, type GoalProposal } from './briefQueries';
+import type { components } from '../../api/schema';
+import { plainWords } from '../../lib/plainWords';
 import { NotReady } from './NotReady';
 import { cadenceChoices, DECIDERS, DECISIONS, describeLimit, describeMode, describeOutcome, describeShared, PROPOSAL_STATES, SOURCES, startedTitles } from './proposalWords';
 
@@ -190,9 +192,34 @@ function Contradicted({ claims }: { claims: Claim[] }) {
   );
 }
 
-function ProposalList({ id, proposals, contradicted }: { id: string; proposals: GoalProposal[]; contradicted: Claim[] }) {
-  if (proposals.length === 0) return <p className="muted">CEAP has no goal to propose for this data yet.</p>;
+type DataProposals = components['schemas']['DataProposals'];
+type BusinessList = NonNullable<DataProposals['business']>;
+
+/** BusinessPointer names the business actions CEAP made from the data, so a page with no goal from your notes still says what CEAP proposes. */
+export function BusinessPointer({ id, business = [] }: { id: string; business?: BusinessList }) {
+  if (business.length === 0) return <p className="muted">CEAP has no goal to propose for this data yet.</p>;
+  return (
+    <Card title="What CEAP proposes from the data" label="What CEAP proposes from the data">
+      <p>No goal comes from your notes yet. CEAP made {business.length === 1 ? 'one business action' : `${count(business.length)} business actions`} from the data:</p>
+      <ol className="plain-list">
+        {business.map((a) => <li key={a.id}><Link to={`/data/${id}/actions?why=${a.id}`}>{plainWords(a.title)}</Link></li>)}
+      </ol>
+    </Card>
+  );
+}
+
+function ProposalList({ id, proposals, business, contradicted }: { id: string; proposals: GoalProposal[]; business?: BusinessList; contradicted: Claim[] }) {
+  if (proposals.length === 0) return <BusinessPointer id={id} business={business} />;
   return <ol className="proposal-list">{proposals.map((x) => <ProposalCard key={x.goal} id={id} proposal={x} contradicted={contradicted} />)}</ol>;
+}
+
+function Reading({ state }: { state: string }) {
+  return state === 'reading' ? <Banner tone="info" icon="schedule">CEAP is still reading your notes. These proposals may change.</Banner> : null;
+}
+
+/** TallyLine says where the family's actions stand, in the one sentence every page reads. */
+export function TallyLine({ text }: { text?: string }) {
+  return text ? <p className="action-tally">{text}</p> : null;
 }
 
 export function Proposals() {
@@ -206,9 +233,10 @@ export function Proposals() {
   return (
     <div className="data-page proposals">
       <PageHeader title="Proposals" subtitle={describeMode(p.mode)} actions={<Link to={`/data/${id}/brief`}>{p.mode === 'brief' ? 'Edit your notes' : 'Write your notes'}</Link>} />
-      {p.state === 'reading' && <Banner tone="info" icon="schedule">CEAP is still reading your notes. These proposals may change.</Banner>}
+      <Reading state={p.state} />
+      <TallyLine text={p.tally?.text} />
       <Contradicted claims={contradicted} />
-      <ProposalList id={id} proposals={p.proposals} contradicted={contradicted} />
+      <ProposalList id={id} proposals={p.proposals} business={p.business} contradicted={contradicted} />
     </div>
   );
 }

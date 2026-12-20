@@ -9,6 +9,8 @@ import { useActions, useBrain, useDataHome, type LearnedModel, type SuggestedAct
 import { AllAnswers } from './CanAnswer';
 import { AskedQuestions } from './AskedQuestions';
 import { BusinessActions } from './BusinessActions';
+import { useProposals } from './briefQueries';
+import { TallyLine } from './Proposals';
 import { describeReach, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { DriverBars } from './Brain';
@@ -154,11 +156,19 @@ function AnswersFold({ id }: { id: string }) {
   return <Fold title="What your data can answer" id="can-answer" open={asked}><AllAnswers home={home} /></Fold>;
 }
 
+/** ActionTally says where the actions stand in the one sentence every page reads. */
+function ActionTally({ id }: { id: string }) {
+  const proposals = useProposals(id).data;
+  const actions = useActions(id).data;
+  return <TallyLine text={proposals?.tally?.text ?? actions?.tally?.text} />;
+}
+
 export function Actions() {
   const { id = '' } = useParams();
   return (
     <div className="data-page">
       <PageHeader title="Actions" subtitle="What to do next. Business actions come first, then data requests and status columns." />
+      <ActionTally id={id} />
       <BusinessActions id={id} />
       <h2 className="action-group-title">Data requests and status columns</h2>
       <ActionList id={id} />

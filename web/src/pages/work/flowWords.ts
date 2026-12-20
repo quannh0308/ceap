@@ -66,7 +66,7 @@ export function describeCost(f: Flow): string | undefined {
 }
 
 export function describeNext(f: Flow): string | undefined {
-  return f.nextRun ? `next ${describeAt(f.nextRun)} UTC` : undefined;
+  return f.nextRun ? `next ${describeAt(f.nextRun)}` : undefined;
 }
 
 export function describeFlow(f: Flow): string {

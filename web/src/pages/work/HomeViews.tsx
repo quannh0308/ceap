@@ -1,3 +1,4 @@
+import { nameCase } from '../../lib/words';
 import { useQueries } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { SOON_MS, useSoon } from '../../lib/soon';
@@ -108,7 +109,7 @@ function FamilyBrief({ id }: { id: string }) {
   if (!home.data) return null;
   const h = home.data;
   return (
-    <Card title={h.family.name} variant="elevated">
+    <Card title={nameCase(h.family.name)} variant="elevated">
       {grant && <p className="muted">{sharedWords(grant)}. It does not count in your unit's numbers.</p>}
       <p className="leader-meaning">{h.sentence}</p>
       <ul className="leader-numbers">

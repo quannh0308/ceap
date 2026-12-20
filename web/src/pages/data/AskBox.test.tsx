@@ -10,7 +10,7 @@ useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
 
 async function askIt(text: string) {
-  const card = await screen.findByRole('region', { name: 'What your data can answer' });
+  const card = await screen.findByRole('region', { name: 'Ask CEAP' });
   await userEvent.type(within(card).getByLabelText('Ask CEAP in your own words'), `${text}{Enter}`);
   return card;
 }

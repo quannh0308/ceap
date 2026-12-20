@@ -13,10 +13,16 @@ type Lane = Understood['lanes'][number];
 type Run = components['schemas']['DiagramRun'];
 
 /** describeRun says how a card's step runs in plain words: on its own or by a person, its trigger, last and next run. */
+/** lowerFirst lowers the first letter of a phrase, but keeps a day or month name such as "Mon 21 Dec" as written. */
+export function lowerFirst(text: string): string {
+  if (/^(Mon|Tue|Wed|Thu|Fri|Sat|Sun|Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b/.test(text)) return text;
+  return `${text.charAt(0).toLowerCase()}${text.slice(1)}`;
+}
+
 export function describeRun(run: Run, now: number = Date.now()): string {
   const who = run.auto ? 'Runs on its own' : 'A person starts it';
   const last = run.last ? `last ${relative(run.last, now)}` : 'not run yet';
-  return `${who}: ${run.trigger.charAt(0).toLowerCase()}${run.trigger.slice(1)}. ${last.charAt(0).toUpperCase()}${last.slice(1)}; next: ${run.next.charAt(0).toLowerCase()}${run.next.slice(1)}.`;
+  return `${who}: ${lowerFirst(run.trigger)}. ${last.charAt(0).toUpperCase()}${last.slice(1)}; next: ${lowerFirst(run.next)}.`;
 }
 
 /** RunLine says how a card's step runs, with its last and next run, and links to the Pipeline tab. */

@@ -3,7 +3,7 @@ import { useDatasets, useProgramList, type DatasetSummary } from '../api/queries
 import { count } from '../lib/format';
 import { useUnit } from '../lib/unit';
 import { splitLeftovers } from '../lib/testData';
-import { readableName } from '../lib/words';
+import { nameCase, readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
 import { Chip, StatusChip } from '../ui/Chip';
 import { DataTable, type Column } from '../ui/DataTable';
@@ -54,7 +54,7 @@ function DataBody({ items, loaded }: { items: DatasetSummary[]; loaded: boolean 
   return (
     <>
       {groupFamilies(real, list).map((g) => {
-        const title = g.main ? `${g.name ?? readableName(g.main)} (${g.members.length} ${g.members.length === 1 ? 'table' : 'tables'})` : 'Other data';
+        const title = g.main ? `${nameCase(g.name ?? readableName(g.main))} (${g.members.length} ${g.members.length === 1 ? 'table' : 'tables'})` : 'Other data';
         return (
           <section key={g.main ?? 'other'} className="data-family" aria-label={title}>
             <h2 className="data-family-title">{title}</h2>

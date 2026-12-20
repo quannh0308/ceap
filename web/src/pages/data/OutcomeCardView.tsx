@@ -1,4 +1,5 @@
 import { count } from '../../lib/format';
+import { plainWords } from '../../lib/plainWords';
 import { Button } from '../../ui/Button';
 import { useSnackbar } from '../../ui/Snackbar';
 import { describeProblem } from '../../ui/Surfaces';
@@ -41,7 +42,7 @@ function Evidence({ card }: { card: OutcomeCard }) {
 }
 
 function Lines({ texts }: { texts: (string | undefined)[] }) {
-  return <>{texts.filter((t): t is string => !!t).map((t) => <p key={t} className="muted">{t}</p>)}</>;
+  return <>{texts.filter((t): t is string => !!t).map((t) => <p key={t} className="muted">{plainWords(t)}</p>)}</>;
 }
 
 export function OutcomeCardView({ id, model, card }: { id: string; model: LearnedModel; card: OutcomeCard }) {
@@ -49,7 +50,7 @@ export function OutcomeCardView({ id, model, card }: { id: string; model: Learne
   const drivers = all.filter((d) => !d.fromLabel);
   return (
     <section className="outcome-card" aria-label={`Model card: ${model.outcome}`}>
-      <p>{describePredicts(card)}</p>
+      <p>{plainWords(describePredicts(card))}</p>
       <p className={`gate ${card.passed ? 'passed' : ''}`}>{describeGate(card)}</p>
       <WindowTable card={card} />
       <CompareTable card={card} />

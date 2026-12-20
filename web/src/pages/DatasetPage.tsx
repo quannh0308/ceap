@@ -5,7 +5,7 @@ import { useApi } from '../api/context';
 import { useDatasets, useProgramList } from '../api/queries';
 import { readData } from '../api/result';
 import { count } from '../lib/format';
-import { familyName, label, readableName } from '../lib/words';
+import { familyName, label, nameCase, readableName } from '../lib/words';
 import { Chip, StatusChip } from '../ui/Chip';
 import { Banner, Card, ErrorState, Fold, PageHeader, Skeleton } from '../ui/Surfaces';
 import { findFamily, groupFamilies } from './data/families';
@@ -184,7 +184,7 @@ function SectionContent({ section, dataset, columns }: { section: DetailSection;
 
 function useFamilyName(): string {
   const { id = '' } = useParams();
-  return useDataHome(id).data?.family.name ?? familyName(id);
+  return nameCase(useDataHome(id).data?.family.name ?? familyName(id));
 }
 
 function DatasetView({ dataset, section }: { dataset: Dataset; section: DetailSection }) {
