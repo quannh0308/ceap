@@ -154,6 +154,10 @@ func TestAPersonalPhoneKindIsAContactAndBankStatusColumnsSayFraudRisk(t *testing
 	p.Tables[0].Rows = 5000
 	p.Tables[0].Columns = append(p.Tables[0].Columns, dataset.ColumnProfile{Name: "amount"})
 	p.Packs = active
+	if got := statusWhy(BuildFamily(p, nil)); got != "CEAP can write quality flags and the next step next to each of the 5,000 transactions." {
+		t.Fatalf("a bank family with no fraud flag gets no fraud risk: %s", got)
+	}
+	p.Tables[0].Columns = append(p.Tables[0].Columns, dataset.ColumnProfile{Name: "is_fraud"})
 	if got := statusWhy(BuildFamily(p, nil)); got != "CEAP can write quality flags, the fraud risk from the Fraud check app and the next step next to each of the 5,000 transactions." {
 		t.Fatal(got)
 	}

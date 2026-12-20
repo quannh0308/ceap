@@ -150,7 +150,7 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 	for i := range qs.Asked {
 		a := &qs.Asked[i]
 		lever, ok := actionLever(qs.Shape, &a.Question)
-		if !ok {
+		if !ok || staffsAPastPeriod(lever, &a.Question) {
 			continue
 		}
 		b := by[lever]
@@ -236,7 +236,11 @@ func leadAction(qs Questions, a *Asked, lever string, ask AskCheck) *BusinessAct
 	}
 	b.Title, b.Kind, b.Where, b.anyWhere = words.title, words.kind, slotWhere(q), words.where
 	b.Title = cmp.Or(leadTitle(lever, q), b.Title)
+	b.Goal = goalFor(qs.Shape, b.Lever, b.Goal)
 	b.Who = whoCan(qs, b.Lever)
+	if next, ok := leverNext[b.Lever]; ok {
+		b.Next = next
+	}
 	if q.Method == MethodTest {
 		b.Next = testNext(qs, lever)
 	}
@@ -256,6 +260,39 @@ func leadAction(qs Questions, a *Asked, lever string, ask AskCheck) *BusinessAct
 		b.Kind, b.Ask = askKind(ask), &ask
 	}
 	return b
+}
+
+// leverNext is the next rung of a lever a holdout test cannot measure: a watch alerts on new runs, a fix and a plan
+// are read against the next data.
+var leverNext = map[string]string{
+	ActWatch:    "an alert when a level's share leaves its usual range on the next log runs",
+	ActFix:      "a fix, then the same count on the next log runs",
+	ActForecast: "the plan against the next data version",
+}
+
+// pastPeriod names a dimension that never comes back, such as one month or one simulation day.
+var pastPeriod = regexp.MustCompile(`(?i)^(month|day|date|week|year|step)s?$`)
+
+// staffsAPastPeriod says whether an answer would staff reviews for one past period, such as 1997-02 or day 2 of a
+// simulation: staff plans for hours and weekdays, which come back, not for a period that is over.
+func staffsAPastPeriod(lever string, q *Question) bool {
+	return lever == ActReview && pastPeriod.MatchString(q.Slots["dimension"])
+}
+
+// goalFor is the goal a plan serves: its own goal when the goal's role plans, else the goal of the role that does, so
+// a cash plan never sits under the goal of catching risky transactions.
+func goalFor(shape, lever, goal string) string {
+	if lever != ActForecast {
+		return goal
+	}
+	roles := shapeRoles[shape]
+	if i := slices.IndexFunc(roles, func(r Role) bool { return r.Goal == goal }); i < 0 || slices.Contains(roles[i].Acts, lever) {
+		return goal
+	}
+	if i := slices.IndexFunc(roles, func(r Role) bool { return slices.Contains(r.Acts, lever) }); i >= 0 {
+		return roles[i].Goal
+	}
+	return goal
 }
 
 // testNext is the next rung of an action whose lever only a test answers.

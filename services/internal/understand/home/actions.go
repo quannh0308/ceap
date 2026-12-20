@@ -453,10 +453,24 @@ func requestState(needs map[string]string, a *Action) string {
 	return StateRunning
 }
 
+// hasFraudColumn says whether a family holds a fraud flag, so its status columns can carry a fraud risk.
+func hasFraudColumn(f Family) bool {
+	for _, m := range f.Members {
+		if slices.ContainsFunc(m.Columns, func(c dataset.ColumnProfile) bool { return strings.Contains(strings.ToLower(c.Name), "fraud") }) {
+			return true
+		}
+	}
+	return false
+}
+
 // statusWhy names what the status columns hold; a bank family gets no customer segment, and its risk comes from Fraud check.
 func statusWhy(f Family) string {
-	if slices.ContainsFunc(f.Group.Packs, func(p packs.Pack) bool { return p.Name == "bank" }) {
+	bank := slices.ContainsFunc(f.Group.Packs, func(p packs.Pack) bool { return p.Name == "bank" })
+	if bank && hasFraudColumn(f) {
 		return fmt.Sprintf("CEAP can write quality flags, the fraud risk from the Fraud check app and the next step next to each of the %s %s.", formatCount(mainRows(f)), Plural(f.Noun(f.ID)))
+	}
+	if bank {
+		return fmt.Sprintf("CEAP can write quality flags and the next step next to each of the %s %s.", formatCount(mainRows(f)), Plural(f.Noun(f.ID)))
 	}
 	return fmt.Sprintf("CEAP can write quality flags, segment and next step next to each of the %s %s.", formatCount(mainRows(f)), mainUnit(f))
 }

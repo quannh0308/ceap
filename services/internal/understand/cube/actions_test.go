@@ -232,8 +232,12 @@ func TestAReviewActionNamesItsTimeUnitAndAnUnwordedLeverMakesNoAction(t *testing
 	review := Asked{Question: Question{ID: "rate_time", Lever: ActReview, Actionability: 1, Readiness: ReadyNow, Method: MethodAggregate,
 		Slots: map[string]string{"dimension": "month", "outcome": "fraud"}}, Answer: Answer{Text: "x", Where: "month 1997-02"}}
 	odd := Asked{Question: Question{ID: "odd", Lever: ActPlace, Actionability: 1, Readiness: ReadyNow, Method: MethodAggregate}}
+	if acts := BusinessActions(Questions{Shape: ShapeTransaction, Roles: Roles(ShapeTransaction), Asked: []Asked{review, odd}}, AskCheck{Mode: AskRoute}); len(acts) != 0 {
+		t.Fatalf("staffing one past month is no action: %+v", acts)
+	}
+	review.Question.Slots["dimension"], review.Answer.Where = "hour", "weekday 13:00"
 	acts := BusinessActions(Questions{Shape: ShapeTransaction, Roles: Roles(ShapeTransaction), Asked: []Asked{review, odd}}, AskCheck{Mode: AskRoute})
-	if len(acts) != 1 || acts[0].Title != "Staff reviews for the months with the highest fraud rate" || acts[0].Where != "month 1997-02" {
+	if len(acts) != 1 || acts[0].Title != "Staff reviews for the hours with the highest fraud rate" || acts[0].Where != "weekday 13:00" {
 		t.Fatalf("actions %+v", acts)
 	}
 }
@@ -243,6 +247,20 @@ func TestAFixActionNamesTheLevelAndWhereItGathers(t *testing.T) {
 		Slots: map[string]string{"dimension": "template id", "level": "WARN"}}, Answer: Answer{Text: "x", Where: "WARN lines at template id t15"}}
 	acts := BusinessActions(Questions{Shape: ShapeLog, Roles: Roles(ShapeLog), Asked: []Asked{fix}}, AskCheck{})
 	if len(acts) != 1 || acts[0].Title != "Open a fix for the WARN lines that gather at one template id" {
+		t.Fatalf("actions %+v", acts)
+	}
+}
+
+func TestACashPlanServesTheFinanceGoalAndAWatchNeedsNoHoldout(t *testing.T) {
+	plan := Asked{Question: Question{ID: "amount_band", Lever: ActForecast, Actionability: 1, Readiness: ReadyNow, Method: MethodAggregate,
+		Goal: "catch the risky transactions", Slots: map[string]string{"dimension": "amount band"}}, Answer: Answer{Text: "x"}}
+	acts := BusinessActions(Questions{Shape: ShapeTransaction, Roles: Roles(ShapeTransaction), Asked: []Asked{plan}}, AskCheck{Mode: AskRoute})
+	if len(acts) != 1 || acts[0].Goal != "know where the money moves" {
+		t.Fatalf("actions %+v", acts)
+	}
+	watch := Asked{Question: Question{ID: "level_share", Lever: ActWatch, Actionability: 1, Readiness: ReadyNow, Method: MethodAggregate}, Answer: Answer{Text: "x"}}
+	acts = BusinessActions(Questions{Shape: ShapeLog, Roles: Roles(ShapeLog), Asked: []Asked{watch}}, AskCheck{})
+	if len(acts) != 1 || strings.Contains(acts[0].Next, "holdout") {
 		t.Fatalf("actions %+v", acts)
 	}
 }
