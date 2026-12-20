@@ -105,7 +105,7 @@ func (s *Server) AskFamily(ctx context.Context, id string) error {
 	}
 	_, _, _, err = s.familyAsked(context.WithValue(ctx, askingNowKey{}, true), f)
 	if err == nil {
-		s.refreshAfter(ctx, f.ID, finish)
+		s.briefAfter(ctx, f.ID, finish)
 	}
 	return err
 }

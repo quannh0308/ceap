@@ -186,6 +186,15 @@ func (s *Server) refreshAfter(ctx context.Context, family string, finish func())
 	s.startRefresh(ctx, family)
 }
 
+// briefAfter ends the questions step, starts the refresh and writes the brief again, since a brief written while the
+// questions were being asked read them as not ready.
+func (s *Server) briefAfter(ctx context.Context, family string, finish func()) {
+	s.refreshAfter(ctx, family, finish)
+	if err := s.composeBrief(ctx, family); err != nil {
+		slog.WarnContext(ctx, "writing CEAP's brief after the questions failed", "family", family, "error", err)
+	}
+}
+
 func (s *Server) startRefresh(ctx context.Context, family string) {
 	if s.deps.FreeAsk.Refresh == nil {
 		return

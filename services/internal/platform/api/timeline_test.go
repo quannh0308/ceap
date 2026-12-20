@@ -113,3 +113,23 @@ func TestTheQuestionsStepEndsBeforeTheRefreshItStarts(t *testing.T) {
 		t.Fatalf("marks when the refresh started %v", refresh.seen)
 	}
 }
+
+type composeAfterMarks struct {
+	rec  *fakeTimeline
+	seen []string
+}
+
+func (c *composeAfterMarks) Compose(context.Context, string) error {
+	c.seen = slices.Clone(c.rec.wrote)
+	return nil
+}
+
+func TestTheBriefIsWrittenAgainAfterTheQuestions(t *testing.T) {
+	rec := &fakeTimeline{}
+	composer := &composeAfterMarks{rec: rec}
+	s := &Server{deps: Deps{FreeAsk: FreeAskDeps{Refresh: &refreshAfterMarks{rec: rec}}, Writeup: WriteupDeps{Compose: true, Composer: composer}}}
+	s.briefAfter(context.Background(), "online_retail", func() { rec.wrote = append(rec.wrote, "finish questions") })
+	if !slices.Equal(composer.seen, []string{"finish questions"}) {
+		t.Fatalf("marks when the brief was written %v", composer.seen)
+	}
+}
