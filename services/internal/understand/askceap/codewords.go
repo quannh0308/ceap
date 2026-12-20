@@ -1,6 +1,9 @@
 package askceap
 
-import "strings"
+import (
+	"fmt"
+	"strings"
+)
 
 // codeWords are the English words of the code values of known public datasets: the Czech bank (Berka) codes, as the
 // web pages name them. A question that says "withdrawals" names the code VYBER, as merchants.go reads "book sellers"
@@ -87,7 +90,7 @@ func scopeCodeWords(s *Scope) map[string]string {
 			if w, ok := codeWords[strings.ToUpper(v)]; ok {
 				out[v] = strings.Join(w, ", ")
 				if home := codeHomes[strings.ToUpper(v)]; home != "" {
-					out[v] += "; these words mean " + v + " on the " + home + " column only"
+					out[v] += fmt.Sprintf("; these words mean %s on the %s column only: on a cube the %s grain with kind = %s and band = %s, on a base table %s = %s", v, home, GrainByValue, home, v, home, v)
 				}
 			}
 		}

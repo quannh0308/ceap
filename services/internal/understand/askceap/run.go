@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"strconv"
 	"time"
 
@@ -15,6 +16,7 @@ func (a *Asker) clarifyReadings(ctx context.Context, c *Call, id string, plans [
 	for i := range plans {
 		checked, err := Check(c.Scope, plans[i])
 		if err != nil {
+			slog.InfoContext(ctx, "reading refused", "error", err, "plan", planJSON(&plans[i]))
 			continue
 		}
 		readings = append(readings, Reading{ReadAs: ReadAs(&checked), Plan: checked.Plan})

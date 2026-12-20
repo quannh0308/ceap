@@ -197,6 +197,7 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 		}
 		return a.answerQuestion(c, id, r.QuestionID, cause), nil
 	case ReplyCannot:
+		slog.InfoContext(ctx, "model cannot", "reason", r.Reason)
 		return cannot(id, cannotReason(r.Reason)), nil
 	case ReplyReadings:
 		return a.clarifyReadings(ctx, c, id, r.Readings)

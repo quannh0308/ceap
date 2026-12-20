@@ -45,10 +45,7 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 	kind, args := measureKind(m.Measure)
 	switch kind {
 	case "rows", "count":
-		if m.Column != "" {
-			return "the count of " + c.rowNoun() + " with a " + c.columnWords(m.Column) + " value"
-		}
-		return "the count of rows"
+		return c.countWordsOf(m)
 	case "clean_rows":
 		return "the count of clean rows"
 	case "outcome":
@@ -63,16 +60,7 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 		}
 		return "the mean " + c.columnWords(first(args, m.Column))
 	case "share":
-		if !c.Table.Cube {
-			var fs []string
-			for _, f := range c.Plan.Filters {
-				if f.Column == m.Column {
-					fs = append(fs, c.filterWords(f))
-				}
-			}
-			return fmt.Sprintf("the share of %s where %s", c.rowNoun(), strings.Join(fs, " and "))
-		}
-		return fmt.Sprintf("the share of %s among %s", c.countWords(args[0]), c.countWords(args[1]))
+		return c.shareWords(m, args)
 	case "quantile":
 		return fmt.Sprintf("the %s quantile of %s", args[1], c.columnWords(args[0]))
 	case KindDerived:
@@ -82,6 +70,31 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 		return fmt.Sprintf("the %s quantile of %s", args[0], c.columnWords(m.Column))
 	}
 	return "the " + kind + " " + c.columnWords(m.Column)
+}
+
+// countWordsOf words a count: of rows, or of the rows that hold a value for its column unless the plan filters it.
+func (c *Checked) countWordsOf(m Measure) string {
+	switch {
+	case m.Column == "":
+		return "the count of rows"
+	case slices.ContainsFunc(c.Plan.Filters, func(f Filter) bool { return f.Column == m.Column }):
+		return "the count of " + c.rowNoun()
+	}
+	return "the count of " + c.rowNoun() + " with a value for " + c.columnWords(m.Column)
+}
+
+// shareWords words a share: on a base table the rows its column's filters pick, on a cube its two counts.
+func (c *Checked) shareWords(m Measure, args []string) string {
+	if c.Table.Cube {
+		return fmt.Sprintf("the share of %s among %s", c.countWords(args[0]), c.countWords(args[1]))
+	}
+	var fs []string
+	for _, f := range c.Plan.Filters {
+		if f.Column == m.Column {
+			fs = append(fs, c.filterWords(f))
+		}
+	}
+	return fmt.Sprintf("the share of %s where %s", c.rowNoun(), strings.Join(fs, " and "))
 }
 
 // flagWords drops the "is" or "has" of a 0/1 column's name: is fraud becomes fraud.
