@@ -16,12 +16,17 @@ func TestTrapAMeanOnTheByValueGrainIsRefusedAndReplannedOnTheBaseTable(t *testin
 	base := Plan{Table: "ds_nyc_yellow", Measures: []Measure{{Name: "mean_tip", Measure: "avg", Column: "fare_amount"}},
 		Filters: []Filter{{Column: "payment_type", Op: "=", Value: 1.0}, {Column: "pickup_datetime", Op: "=", Value: "2014"}}, Limit: 1}
 	r := newRig(planReply(byValue), planReply(base), "The mean tip was {mean_tip}.")
-	r.runner.answers = func(string) [][]string { return [][]string{{"2.593094", "96047173"}} }
+	r.runner.answers = func(sql string) [][]string {
+		if strings.Contains(sql, "AS left_out") {
+			return [][]string{{"118415"}}
+		}
+		return [][]string{{"2.593094", "96047173"}}
+	}
 	ans, err := r.asker.Ask(context.Background(), call("What was the average tip on rides paid by card in 2014?"))
 	if err == nil && ans.State == StateRunning {
 		ans, _, err = r.asker.Resume(context.Background(), call(""), ans.AskID)
 	}
-	if err != nil || ans.State != StateAnswered || ans.Text != "The mean tip was 2.59 dollars." {
+	if err != nil || ans.State != StateAnswered || ans.Text != "The mean tip was 2.59 dollars after the clean rules (118,415 rides left out)." {
 		t.Fatalf("%+v %v", ans, err)
 	}
 }
@@ -163,5 +168,22 @@ func TestTrapAYearOnABaseTableReadsTheStartTimeNotTheDropoff(t *testing.T) {
 	}
 	if err := CheckStartTime("How many rides dropped off in 2014?", &c); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func TestTrapABaseTableMeanSaysTheRowsItsCleanRulesLeaveOut(t *testing.T) {
+	p := Plan{Table: "ds_nyc_yellow", Measures: []Measure{{Name: "mean_fare", Measure: "avg", Column: "fare_amount"}},
+		Filters: []Filter{{Column: "payment_type", Op: "=", Value: 1.0}}, Limit: 1}
+	c, err := Check(taxiScope(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	kept := Render(&c).Kept
+	if !strings.Contains(kept, `count_if(c."fare_amount" >= 0)`) || strings.Contains(kept, `AND (c."fare_amount" >= 0)`) {
+		t.Fatalf("%s", kept)
+	}
+	n := BuildNumbers(&c, &Result{Groups: []Group{{Values: map[string]float64{"mean_fare": 12.5}, Rows: 100}}, LeftOut: 7})
+	if got := BuildPhrases(&c, n)["mean_fare"]; got != "12.50 dollars after the clean rules (7 rides left out)" {
+		t.Fatalf("%q", got)
 	}
 }

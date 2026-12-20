@@ -41,20 +41,30 @@ func Render(c *Checked) Query {
 	return q
 }
 
-// renderKept counts the rows a cube mean leaves out with no groups: its rows less the clean values it averages.
+// renderKept counts the rows a mean leaves out with no groups: on a cube its rows less the clean values it averages,
+// on a base table the rows of its filters that the clean rules drop.
 func (c *Checked) renderKept() string {
 	for _, m := range c.Plan.Measures {
-		if _, args := measureKind(m.Measure); c.overCleanValues(m) {
-			return fmt.Sprintf("SELECT %s - %s AS left_out FROM %s WHERE %s LIMIT 1", c.rowsExpr(), cubeCount(args[0]), c.from(), c.where())
+		if !c.overCleanValues(m) {
+			continue
 		}
+		if !c.Table.Cube {
+			return fmt.Sprintf("SELECT COUNT(*) - count_if(%s) AS left_out FROM %s WHERE %s LIMIT 1", c.Table.Rules, c.from(), c.filtersWhere())
+		}
+		_, args := measureKind(m.Measure)
+		return fmt.Sprintf("SELECT %s - %s AS left_out FROM %s WHERE %s LIMIT 1", c.rowsExpr(), cubeCount(args[0]), c.from(), c.where())
 	}
 	return ""
 }
 
-// overCleanValues says whether a cube measure reads only the clean values of its column: a mean or a quantile.
+// overCleanValues says whether a measure reads only the clean values of its column: a cube mean or quantile, or a
+// base-table mean or quantile under clean rules.
 func (c *Checked) overCleanValues(m Measure) bool {
 	kind, _ := measureKind(m.Measure)
-	return c.Table.Cube && (kind == "mean" || kind == "quantile")
+	if c.Table.Cube {
+		return kind == "mean" || kind == "quantile"
+	}
+	return c.Table.Rules != "" && (kind == "avg" && !c.flagColumn(m.Column) || kind == "approx_percentile")
 }
 
 // readLimit is the plan's limit and one row more for a grouped plan, so code can say when more groups exist.
@@ -146,10 +156,20 @@ func (c *Checked) where() string {
 	} else if c.Table.Rules != "" {
 		parts = append(parts, "("+c.Table.Rules+")")
 	}
+	return strings.Join(append(parts, c.filterParts()...), " AND ")
+}
+
+// filtersWhere is a base table's version and filters without its clean rules.
+func (c *Checked) filtersWhere() string {
+	return strings.Join(append([]string{fmt.Sprintf("c._dataset_version = %d", c.Table.Version)}, c.filterParts()...), " AND ")
+}
+
+func (c *Checked) filterParts() []string {
+	parts := make([]string, 0, len(c.Plan.Filters))
 	for _, f := range c.Plan.Filters {
 		parts = append(parts, c.filterSQL(f))
 	}
-	return strings.Join(parts, " AND ")
+	return parts
 }
 
 func (c *Checked) orderBy(groups []string, order []Order) string {
