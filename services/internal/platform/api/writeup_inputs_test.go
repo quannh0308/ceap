@@ -57,3 +57,17 @@ func TestTheBriefTablesCarryNounsKeysAndDistinctCounts(t *testing.T) {
 		t.Fatalf("tables %+v", got)
 	}
 }
+
+func TestTheBriefRangeRunsOverEveryRowOfTheTimeColumn(t *testing.T) {
+	lo, hi := "1991-01-02 07:10:00", "2020-03-13 15:31:00"
+	m := home.Member{Table: business.Table{Dataset: "card_history", Time: "timestamp",
+		Columns: []dataset.ColumnProfile{{Name: "timestamp", Type: "timestamp", Min: &lo, Max: &hi}}}}
+	if from, to := fullSpan(m, "1994-09-01", "2020-02-29"); from != "1991-01-02" || to != "2020-03-13" {
+		t.Fatalf("range %s to %s", from, to)
+	}
+	step, last := "1", "743"
+	m.Columns[0].Min, m.Columns[0].Max = &step, &last
+	if from, to := fullSpan(m, "", ""); from != "" || to != "" {
+		t.Fatalf("a step number is no date: %s to %s", from, to)
+	}
+}

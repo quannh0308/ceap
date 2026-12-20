@@ -154,17 +154,17 @@ type Source struct {
 
 // Action is one 46d, 48g or 49e business action the brief may suggest.
 type Action struct {
-	ID       string  `json:"id"`
-	Kind     string  `json:"kind"`
-	Mode     string  `json:"mode,omitempty"`
-	Lever    string  `json:"lever,omitempty"`
-	Title    string  `json:"title"`
-	Who      string  `json:"who"`
-	Effect   string  `json:"effect,omitempty"`
-	Strength string  `json:"strength,omitempty"`
-	Reach    float64 `json:"reach,omitempty"`
-	Rank     int     `json:"rank"`
-	Riders   bool    `json:"riders,omitempty"`
+	ID       string   `json:"id"`
+	Kind     string   `json:"kind"`
+	Mode     string   `json:"mode,omitempty"`
+	Lever    string   `json:"lever,omitempty"`
+	Title    string   `json:"title"`
+	Who      string   `json:"who"`
+	Effect   string   `json:"effect,omitempty"`
+	Strength string   `json:"strength,omitempty"`
+	Reach    float64  `json:"reach,omitempty"`
+	Rank     int      `json:"rank"`
+	Riders   bool     `json:"riders,omitempty"`
 	Warning  *Warning `json:"warning,omitempty"`
 }
 

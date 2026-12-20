@@ -128,12 +128,12 @@ func briefTables(f home.Family, numbers home.Numbers) []writeup.Table {
 
 // fullSpan is the first and last date of the table's time column over all its rows, so the brief never trims the
 // edges the home numbers trim; with no profiled range it keeps the given one.
-func fullSpan(m home.Member, from, to string) (string, string) {
+func fullSpan(m home.Member, from, to string) (first, last string) {
 	c, found := m.Column(m.Time)
 	if !found || c.Min == nil || c.Max == nil || len(*c.Min) < len(time.DateOnly) || len(*c.Max) < len(time.DateOnly) {
 		return from, to
 	}
-	first, last := (*c.Min)[:len(time.DateOnly)], (*c.Max)[:len(time.DateOnly)]
+	first, last = (*c.Min)[:len(time.DateOnly)], (*c.Max)[:len(time.DateOnly)]
 	if _, err := time.Parse(time.DateOnly, first); err != nil {
 		return from, to
 	}
