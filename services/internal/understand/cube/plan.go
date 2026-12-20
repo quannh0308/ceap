@@ -84,6 +84,19 @@ type Plan struct {
 	When         []string     `json:"when,omitempty"`
 	Positive     []string     `json:"positive,omitempty"`
 	Rules        []clean.Rule `json:"rules,omitempty"`
+	// TimeFrom is the table whose date the cube reads as each row's time, through a key both share: an order line
+	// counts on its order's purchase date, not its own shipping deadline. Time stays the row's own date column.
+	TimeFrom *TimeLink `json:"timeFrom,omitempty"`
+	// Noun is the table's row noun, such as order line, which the story names its rows by.
+	Noun string `json:"noun,omitempty"`
+}
+
+// TimeLink is a date column of another table and the key that joins it.
+type TimeLink struct {
+	Dataset string `json:"dataset"`
+	Version int    `json:"version"`
+	Key     string `json:"key"`
+	Column  string `json:"column"`
 }
 
 // Derived is how Athena reads the plan's derived columns.

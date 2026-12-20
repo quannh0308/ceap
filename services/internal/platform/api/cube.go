@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
@@ -76,6 +77,9 @@ func (s *Server) PlanCube(ctx context.Context, e CubePlanEvent) (CubePlanResult,
 	if !ok {
 		return CubePlanResult{Skip: noShape}, nil
 	}
+	if f, _, err := s.loadFamily(ctx, e.ID); err == nil && f.Table(e.ID).Version == e.Version {
+		linkTime(f, &p)
+	}
 	return CubePlanResult{Plan: &p}, nil
 }
 
@@ -98,9 +102,39 @@ func (s *Server) storyMember(_ context.Context, f home.Family) (cube.Plan, bool,
 		if l, ok := labelPlan(tables); ok && p.Shape == cube.ShapeLog {
 			return l, true, nil
 		}
+		linkTime(f, &p)
 		return p, true, nil
 	}
 	return cube.Plan{}, false, nil
+}
+
+// linkTime makes a shop's order lines count on their order's purchase date, through the order key both tables hold,
+// and names the plan's rows by the table's noun.
+func linkTime(f home.Family, p *cube.Plan) {
+	p.Noun = f.Nouns[p.Dataset]
+	s := f.Shop
+	if s.Lines != p.Dataset || s.Orders == "" || s.Orders == s.Lines || s.OrderKey == "" || s.OrderedAt == "" || p.Time == s.OrderedAt {
+		return
+	}
+	lines, orders := f.Table(p.Dataset), f.Table(s.Orders)
+	if _, ok := lines.Column(s.OrderKey); !ok {
+		return
+	}
+	if _, ok := orders.Column(s.OrderedAt); !ok || orders.Version == 0 {
+		return
+	}
+	p.TimeFrom = &cube.TimeLink{Dataset: s.Orders, Version: orders.Version, Key: s.OrderKey, Column: s.OrderedAt}
+	p.TimeKind = cube.TimeCalendar
+}
+
+// feedOf is whether the plan's data still gets rows, read from the table its time comes from.
+func feedOf(f home.Family, p cube.Plan, now time.Time) cube.Feed {
+	if l := p.TimeFrom; l != nil {
+		q := p
+		q.Time = l.Column
+		return cube.ReadFeed(f.Table(l.Dataset), q, now)
+	}
+	return cube.ReadFeed(f.Table(p.Dataset), p, now)
 }
 
 func labelPlan(tables []business.Table) (cube.Plan, bool) {

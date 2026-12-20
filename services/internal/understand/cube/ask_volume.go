@@ -86,12 +86,12 @@ func (g grammar) busiestTime(cells Cells, key string) (found, bool) {
 	if p.Amount != "" {
 		text += fmt.Sprintf(" The busiest %s moves %s in %s.", key, fmtN(n.put("hi_amount", hi.N["s_amount"], 0), 0), words(p.Amount))
 	}
-	q := Question{ID: "volume_time", Text: fmt.Sprintf("In which %s are transactions busiest?", key), Template: "transaction.volume.time",
+	q := Question{ID: "volume_time", Text: fmt.Sprintf("In which %s are %s busiest?", key, rowsNoun(p)), Template: "transaction.volume.time",
 		Slots: map[string]string{"dimension": key, "metric": "rows"}, Metric: "rows", Formula: "count of rows by " + key,
 		Columns: []string{p.Time}, Method: MethodAggregate, Readiness: ReadyNow}
 	a := Answer{Strength: StrengthObserved, SQL: []string{cells.SQL}, Numbers: n, Text: text,
 		Where: fmt.Sprintf("%s %s, the busiest: %s rows", key, hi.Key[0], fmtN(hi.N["rows"], 0))}
-	return found{q: q, a: a, lever: ActForecast, support: g.rows, share: 0.3, what: "every transaction, by " + key}, true
+	return found{q: q, a: a, lever: ActForecast, support: g.rows, share: 0.3, what: "every one of the " + rowsNoun(p) + ", by " + key}, true
 }
 
 // rarestLevel is the log level with the fewest lines of those with enough to count, such as WARN next to INFO.

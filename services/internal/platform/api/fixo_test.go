@@ -3,6 +3,10 @@ package api
 import (
 	"slices"
 	"testing"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
 
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
@@ -45,5 +49,21 @@ func TestTheBriefReadsTheGoalActionsThatCanStartInThePagesOrder(t *testing.T) {
 	if len(got) != 2 || got[0].ID != "watch-late-orders" || got[0].Rank != 3 || got[0].Who != "you, the risk lead" ||
 		got[1].Title != "Review campaign for products with none. Running now" || got[1].Rank != 5 {
 		t.Fatalf("goal actions %+v", got)
+	}
+}
+
+func TestOrderLinesCountOnTheirOrdersPurchaseDateAndItsEnd(t *testing.T) {
+	day := func(s string) *string { return &s }
+	lines := business.Table{Dataset: "shop_lines", Version: 1, Columns: []dataset.ColumnProfile{{Name: "order_id"}, {Name: "shipping_limit_date", Max: day("2020-04-09 00:00:00")}}}
+	orders := business.Table{Dataset: "shop_orders", Version: 3, Columns: []dataset.ColumnProfile{{Name: "order_id"}, {Name: "order_purchase_timestamp", Max: day("2018-10-17 17:30:18")}}}
+	f := home.Family{Members: []home.Member{{Table: lines}, {Table: orders}}, Nouns: map[string]string{"shop_lines": "order line"},
+		Shop: home.Shop{Orders: "shop_orders", Lines: "shop_lines", OrderKey: "order_id", OrderedAt: "order_purchase_timestamp"}}
+	p := cube.Plan{Dataset: "shop_lines", Version: 1, Shape: cube.ShapeTransaction, Time: "shipping_limit_date"}
+	linkTime(f, &p)
+	if p.TimeFrom == nil || *p.TimeFrom != (cube.TimeLink{Dataset: "shop_orders", Version: 3, Key: "order_id", Column: "order_purchase_timestamp"}) || p.Noun != "order line" {
+		t.Fatalf("plan %+v", p)
+	}
+	if feed := feedOf(f, p, time.Date(2026, 12, 20, 0, 0, 0, 0, time.UTC)); feed.End.Format(time.DateOnly) != "2018-10-17" {
+		t.Fatalf("the data ends with its orders: %+v", feed)
 	}
 }

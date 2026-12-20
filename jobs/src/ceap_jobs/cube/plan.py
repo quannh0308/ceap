@@ -25,6 +25,14 @@ class Rule:
 
 
 @dataclass(frozen=True)
+class TimeLink:
+    dataset: str
+    version: int
+    key: str
+    column: str
+
+
+@dataclass(frozen=True)
 class Plan:
     dataset: str
     version: int
@@ -56,6 +64,7 @@ class Plan:
     when: tuple[str, ...] = ()
     positive: tuple[str, ...] = ()
     rules: tuple[Rule, ...] = field(default_factory=tuple)
+    time_from: TimeLink | None = None
 
     def columns(self) -> list[str]:
         singles = [self.time, self.end, self.place, self.type, self.amount, self.distance]
@@ -97,6 +106,17 @@ LIST_FIELDS = {"measures": "measures", "empty": "empty", "byValue": "by_value"}
 LIST_FIELDS |= {"segments": "segments", "when": "when", "positive": "positive"}
 
 
+def read_time_link(raw: dict[str, Any] | None) -> TimeLink | None:
+    if not raw:
+        return None
+    return TimeLink(
+        dataset=check_dataset_id(str(raw["dataset"])),
+        version=int(raw["version"]),
+        key=check_column(str(raw["key"])),
+        column=check_column(str(raw["column"])),
+    )
+
+
 def read_plan(raw: dict[str, Any]) -> Plan:
     shape = str(raw["shape"])
     if shape not in SHAPES:
@@ -110,6 +130,7 @@ def read_plan(raw: dict[str, Any]) -> Plan:
     if kind not in ("calendar", "index"):
         raise ValueError(f"time kind {kind!r} is not calendar or index")
     fields: dict[str, Any] = {**texts, **lists}
+    fields["time_from"] = read_time_link(raw.get("timeFrom"))
     fields["tenure_from"] = check_column(str(raw.get("tenureFrom", "")))
     fields["tenure_to"] = check_column(str(raw.get("tenureTo", "")))
     return Plan(

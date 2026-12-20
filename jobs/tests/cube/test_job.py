@@ -320,6 +320,45 @@ def test_a_snapshot_cube_derives_tenure_from_the_signup_date(spark: SparkSession
     assert bands == {"1-12": 2, "0": 1}
 
 
+def test_order_lines_count_on_their_orders_purchase_date(spark: SparkSession) -> None:
+    orders = [("o1", "2017-03-05 10:00:00"), ("o2", "2018-07-01 09:00:00")]
+    spark.createDataFrame(orders, ["order_id", "order_purchase_timestamp"]).withColumn(
+        "_dataset_version", sf.lit(1)
+    ).writeTo("local.ceap.ds_shop_orders").using("iceberg").createOrReplace()
+    lines = [
+        ("o1", "2020-04-09 00:00:00", 10.0),
+        ("o1", "2017-03-10 00:00:00", 20.0),
+        ("o2", "2018-07-04 00:00:00", 30.0),
+    ]
+    spark.createDataFrame(lines, ["order_id", "shipping_limit_date", "price"]).withColumn(
+        "_dataset_version", sf.lit(1)
+    ).writeTo("local.ceap.ds_shop_lines").using("iceberg").createOrReplace()
+    plan = {
+        "dataset": "shop_lines",
+        "version": 1,
+        "rows": 3,
+        "shape": "transaction",
+        "time": "shipping_limit_date",
+        "amount": "price",
+        "measures": ["price"],
+        "timeFrom": {
+            "dataset": "shop_orders",
+            "version": 1,
+            "key": "order_id",
+            "column": "order_purchase_timestamp",
+        },
+    }
+    body = run(
+        ["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], FakeDb(), spark
+    )
+    assert body["rows"] == 3
+    cube = spark.table("local.ceap.ds_shop_lines__cube").where("grain = 'base'")
+    months: dict[str, int] = {}
+    for r in cube.collect():
+        months[r["month"]] = months.get(r["month"], 0) + r["rows"]
+    assert months == {"2017-03": 2, "2018-07": 1}
+
+
 def test_a_log_cube_says_its_runs_repeat(spark: SparkSession) -> None:
     rows = []
     for run_id in (1, 2, 3):

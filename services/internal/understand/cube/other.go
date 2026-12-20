@@ -183,9 +183,9 @@ func txVolume(p Plan, time Cells, key string) Statement {
 	if labels, sums := years(time); p.TimeKind == TimeCalendar && len(labels) >= 2 {
 		first, last := sums[0]["rows"], sums[len(sums)-1]["rows"]
 		c := change(first, last)
-		out.Text = fmt.Sprintf("Transactions %s from %s (%s) to %s (%s), counting years with all 12 months; the busiest month is %s with %s.",
-			moved(c), labels[0], count(first), labels[len(labels)-1], count(last), busy.Key[0], count(busy.N["rows"]))
-		out.Value, out.Unit, out.Denominator, out.Size = round(100*c, 1), UnitChange, "transactions in "+labels[0], abs(c)+0.3
+		out.Text = fmt.Sprintf("%s %s from %s (%s) to %s (%s), counting years with all 12 months; the busiest month is %s with %s.",
+			sentence(rowsNoun(p)), moved(c), labels[0], count(first), labels[len(labels)-1], count(last), busy.Key[0], count(busy.N["rows"]))
+		out.Value, out.Unit, out.Denominator, out.Size = round(100*c, 1), UnitChange, rowsNoun(p)+" in "+labels[0], abs(c)+0.3
 		return out
 	}
 	first, last := rows[0], rows[len(rows)-1]
@@ -193,10 +193,18 @@ func txVolume(p Plan, time Cells, key string) Statement {
 	if p.TimeKind == TimeIndex {
 		unit = "day index (" + words(p.Time) + " / 24)"
 	}
-	out.Text = fmt.Sprintf("Transactions by %s go from %s in %s %s to %s in %s %s; the busiest is %s %s with %s.",
-		unit, count(first.N["rows"]), key, first.Key[0], count(last.N["rows"]), key, last.Key[0], key, busy.Key[0], count(busy.N["rows"]))
-	out.Value, out.Denominator = busy.N["rows"], "transactions in "+key+" "+busy.Key[0]
+	out.Text = fmt.Sprintf("%s by %s go from %s in %s %s to %s in %s %s; the busiest is %s %s with %s.",
+		sentence(rowsNoun(p)), unit, count(first.N["rows"]), key, first.Key[0], count(last.N["rows"]), key, last.Key[0], key, busy.Key[0], count(busy.N["rows"]))
+	out.Value, out.Denominator = busy.N["rows"], rowsNoun(p)+" in "+key+" "+busy.Key[0]
 	return out
+}
+
+// rowsNoun is what the story calls a transaction table's rows: its own noun, such as order lines, else transactions.
+func rowsNoun(p Plan) string {
+	if p.Noun == "" || p.Noun == "row" || p.Noun == "transaction" {
+		return "transactions"
+	}
+	return strings.TrimSuffix(p.Noun, "s") + "s"
 }
 
 func txAmount(p Plan, types Cells, digests map[string]Centroids, dsql, grain string) Statement {
@@ -241,8 +249,8 @@ func txBands(p Plan, bands Cells) Statement {
 		rows += c.N["rows"]
 	}
 	top := slices.MaxFunc(bands.Rows, func(a, b Cell) int { return cmp.Compare(a.N["rows"], b.N["rows"]) })
-	text := fmt.Sprintf("The most common %s band is %s, with %s of transactions (%s of %s).", words(p.Amount), bandWords(top.Key[0]), pct(top.N["rows"]/rows), count(top.N["rows"]), count(rows))
-	return Statement{ID: "bands", Text: text, Value: round(100*top.N["rows"]/rows, 1), Unit: UnitShare, Denominator: "transactions",
+	text := fmt.Sprintf("The most common %s band is %s, with %s of %s (%s of %s).", words(p.Amount), bandWords(top.Key[0]), pct(top.N["rows"]/rows), rowsNoun(p), count(top.N["rows"]), count(rows))
+	return Statement{ID: "bands", Text: text, Value: round(100*top.N["rows"]/rows, 1), Unit: UnitShare, Denominator: rowsNoun(p),
 		SQL: bands.SQL, Cells: bands.Where, Chart: ChartBar, Points: linePoints(bands, func(c Cell) float64 { return c.N["rows"] }), Size: 0.4}
 }
 

@@ -259,6 +259,23 @@ def describe(
     }
 
 
+LINKED_TIME = "_linked_time"
+
+
+def link_time(
+    spark: SparkSession, df: DataFrame, plan: Plan, namespace: str
+) -> tuple[DataFrame, Plan]:
+    """link_time reads each row's time from its linked row, such as an order's purchase date."""
+    link = plan.time_from
+    if link is None or link.key not in df.columns:
+        return df, plan
+    parent, _ = read_pinned(spark, f"{namespace}.ds_{link.dataset}", link.version)
+    times = parent.select(c(link.key), c(link.column).alias(LINKED_TIME)).dropDuplicates([link.key])
+    return df.join(times, on=link.key, how="left"), replace(
+        plan, time=LINKED_TIME, time_kind="calendar"
+    )
+
+
 def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> dict[str, Any]:
     args = parse_args(argv)
     plan: Plan = args.plan
@@ -269,6 +286,7 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> d
     cube = source + CUBE_SUFFIX
     started = time.time()
     df, snapshot = read_pinned(spark, source, plan.version)
+    df, plan = link_time(spark, df, plan, f"{args.catalog}.{NAMESPACE}")
     if plan.partition and plan.partition not in df.columns:
         plan = replace(plan, partition="")
     spans = part_spans(df, plan) if plan.shape == "log" and plan.partition and plan.time else None

@@ -21,7 +21,7 @@ func (s *Server) stateBusiness(ctx context.Context, f home.Family, p cube.Plan, 
 	if err := s.addAccept(ctx, f.ID, qs.Guidance, list, out); err != nil {
 		return nil, ask, cube.Feed{}, err
 	}
-	feed := cube.ReadFeed(f.Table(p.Dataset), p, s.deps.Now())
+	feed := feedOf(f, p, s.deps.Now())
 	t, err := s.readGuidanceTest(ctx, f)
 	if err != nil {
 		return nil, ask, feed, err

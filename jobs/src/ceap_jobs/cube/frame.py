@@ -44,7 +44,7 @@ def add_derived(df: DataFrame, plan: Plan) -> DataFrame:
 
 
 def tenure_months(plan: Plan) -> Column:
-    """tenure_months is the whole months from joining to leaving, or to the data's last date for one who stayed."""
+    """tenure_months is the months from joining to leaving, or to the last date if not left."""
     start = c(plan.tenure_from).cast("date")
     stop = c(plan.tenure_to).cast("date") if plan.tenure_to else sf.lit(None).cast("date")
     last = sf.max(sf.greatest(start, stop)).over(Window.partitionBy())
