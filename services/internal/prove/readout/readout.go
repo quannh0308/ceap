@@ -37,6 +37,9 @@ const (
 	versionFilter      = ` AND program_version = ?`
 )
 
+// Queries are the readout's query texts; a cached readout keyed by them is read again when one changes.
+var Queries = armsSQL + kindsSQL + subjectsSQL + budgetSQL
+
 var (
 	ErrInvalidWindow = errors.New("invalid_window")
 	ErrBadRow        = errors.New("bad readout row")

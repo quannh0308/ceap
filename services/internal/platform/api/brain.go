@@ -491,8 +491,8 @@ func (s *Server) markStoppedApps(ctx context.Context, f home.Family, models []ge
 	for i := range models {
 		m := &models[i]
 		for j := range answers {
-			if answers[j].Name == m.Name && answers[j].Reason != before[j].Reason && derefText(m.Reason) == before[j].Reason {
-				m.Reason = optionalText(answers[j].Reason)
+			if answers[j].Name == m.Name && answers[j].Reason != before[j].Reason && strings.Contains(derefText(m.Reason), before[j].Reason) {
+				m.Reason = optionalText(strings.Replace(derefText(m.Reason), before[j].Reason, answers[j].Reason, 1))
 			}
 		}
 	}

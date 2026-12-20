@@ -30,6 +30,7 @@ type readoutInputs struct {
 	Extras  readout.Extras `json:"extras"`
 	Tables  string         `json:"tables"`
 	Runs    []string       `json:"runs"`
+	Queries string         `json:"queries"`
 }
 
 func (s *Server) keyReadout(ctx context.Context, in readoutInputs) string {
@@ -40,7 +41,7 @@ func (s *Server) keyReadout(ctx context.Context, in readoutInputs) string {
 	if err != nil {
 		return ""
 	}
-	in.Tables = tables
+	in.Tables, in.Queries = tables, readout.Queries
 	if s.deps.Catalog != nil {
 		runs, err := s.deps.Catalog.ListProgramRuns(ctx, in.Program, readoutRunLimit)
 		if err != nil {
