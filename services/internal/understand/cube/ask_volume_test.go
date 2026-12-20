@@ -57,3 +57,11 @@ func TestABandTooSmallToShowStillCountsInTheTotal(t *testing.T) {
 		t.Fatalf("band %+v", band.a)
 	}
 }
+
+func TestASnapshotWithNoTenureAsksForNoTenureBand(t *testing.T) {
+	g := grammar{p: Plan{Shape: ShapeSnapshot, Outcome: "churned"}, rows: 5000}
+	pairs := Cells{Rows: []Cell{cellOf([]string{"plan", "P99", ""}, map[string]float64{"rows": 400, "outcome": 140})}}
+	if _, ok := g.snapshotPair(pairs, "plan"); ok {
+		t.Fatal("a pair with no tenure band is asked")
+	}
+}

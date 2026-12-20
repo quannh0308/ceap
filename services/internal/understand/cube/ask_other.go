@@ -203,6 +203,9 @@ func (g grammar) snapshotMoney(tenure Cells) (found, bool) {
 // snapshotPair is the segment and tenure band that hold the most customers with the outcome.
 func (g grammar) snapshotPair(pairs Cells, kind string) (found, bool) {
 	p := g.p
+	if p.Tenure == "" {
+		return found{}, false
+	}
 	var best Cell
 	var events float64
 	for _, c := range pairs.Rows {
