@@ -73,8 +73,9 @@ func (s *Server) domainInputs(ctx context.Context, f home.Family) (*domain.Input
 	if err != nil {
 		return nil, nil, askceap.Meta{}, err
 	}
-	in.State, in.Main = writeup.StateKey(versions[main.Dataset], versions), main.Dataset
-	slices.SortStableFunc(in.Plans, func(a, b cube.Plan) int { return falseFirst(a.Dataset != main.Dataset, b.Dataset != main.Dataset) })
+	in.State = writeup.StateKey(versions[main.Dataset], versions)
+	in.Main = writeup.MainTable(briefTables(f, home.Numbers{}), main.Dataset).Name
+	slices.SortStableFunc(in.Plans, func(a, b cube.Plan) int { return falseFirst(a.Dataset != in.Main, b.Dataset != in.Main) })
 	checks := &domain.CheckInput{Main: main.Dataset}
 	if !hasCube {
 		checks.Main = f.ID

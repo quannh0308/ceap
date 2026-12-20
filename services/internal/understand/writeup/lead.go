@@ -1,8 +1,11 @@
 package writeup
 
 import (
+	"cmp"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -109,9 +112,11 @@ func isHoliday(d time.Time) bool {
 }
 
 // plainTerms puts the playbook's plain name for a raw column word, such as "Extra", in a fact text.
+// The longest raw word goes first, so "Use chip Swipe Transaction" wins over "Swipe Transaction".
 func plainTerms(text string, terms map[string]string) string {
-	for raw, plain := range terms {
-		text = regexp.MustCompile(`\b`+regexp.QuoteMeta(raw)+`\b`).ReplaceAllString(text, plain)
+	raws := slices.SortedFunc(maps.Keys(terms), func(a, b string) int { return cmp.Or(len(b)-len(a), strings.Compare(a, b)) })
+	for _, raw := range raws {
+		text = regexp.MustCompile(`\b`+regexp.QuoteMeta(raw)+`\b`).ReplaceAllString(text, terms[raw])
 	}
 	return text
 }
