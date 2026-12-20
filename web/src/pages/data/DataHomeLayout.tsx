@@ -5,6 +5,7 @@ import { useDataset, useDatasets, useProgramList } from '../../api/queries';
 import { count } from '../../lib/format';
 import { familyName, readableName } from '../../lib/words';
 import { isLeftover } from '../../lib/testData';
+import { useSoon } from '../../lib/soon';
 import { Icon } from '../../ui/Icon';
 import { Banner, EmptyState, ErrorState, Skeleton } from '../../ui/Surfaces';
 import { LinkButton } from '../../ui/Button';
@@ -74,26 +75,27 @@ export function hidePages(sections: Section[], pages?: DataHome['pages']): Secti
   return sections.filter((s) => (s.path !== 'products' || pages?.products) && (s.path !== 'customers' || pages?.customers));
 }
 
-function useActionCount(id: string): string | undefined {
-  const chores = useActions(id).data?.actions ?? [];
-  const business = useProposals(id).data?.business ?? [];
+function useActionCount(id: string, enabled: boolean): string | undefined {
+  const chores = useActions(id, enabled).data?.actions ?? [];
+  const business = useProposals(id, enabled).data?.business ?? [];
   return countActions(chores, business.length);
 }
 
 function useSections(id: string): Section[] {
-  const people = useCustomers(id).data;
-  const brief = useBrief(id).data;
+  const soon = useSoon();
+  const people = useCustomers(id, soon).data;
+  const brief = useBrief(id, soon).data;
   const home = useDataHome(id).data;
   return hidePages([
-    { path: 'pipeline', label: 'Pipeline', count: countSteps(usePipeline(id).data, useFlows(id).data) },
-    { path: 'proposals', label: 'Proposals', count: countOpen(useProposals(id).data?.proposals) },
+    { path: 'pipeline', label: 'Pipeline', count: countSteps(usePipeline(id, soon).data, useFlows(id, soon).data) },
+    { path: 'proposals', label: 'Proposals', count: countOpen(useProposals(id, soon).data?.proposals) },
     { path: 'brief', label: 'Your notes', count: countBrief(brief) },
     { path: '', label: 'Summary' },
-    { path: 'products', label: 'Products', count: countProducts(useProducts(id).data) },
+    { path: 'products', label: 'Products', count: countProducts(useProducts(id, undefined, soon).data) },
     { path: 'customers', label: 'Customers', count: readyCount(people, people?.people) },
     { path: 'quality', label: 'Quality', count: countIssues(home) },
-    { path: 'actions', label: 'Actions', count: useActionCount(id) },
-    { path: 'brain', label: 'What CEAP learned', count: countInUse(useBrain(id).data) },
+    { path: 'actions', label: 'Actions', count: useActionCount(id, soon) },
+    { path: 'brain', label: 'What CEAP learned', count: countInUse(useBrain(id, soon).data) },
     { path: 'details/tables', label: 'Tables and links', sub: true },
     { path: 'details/columns', label: 'Columns and checks', sub: true },
     { path: 'details/adds', label: 'Columns CEAP adds', sub: true },

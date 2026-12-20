@@ -33,24 +33,25 @@ export function useDataHome(id: string) {
   return useQuery({ queryKey: ['data-home', id], queryFn: async () => readData(await api.GET('/datasets/{id}/home', { params: { path: { id } } })) });
 }
 
-export function useProducts(id: string, query: ProductQuery = FIRST_PAGE) {
+export function useProducts(id: string, query: ProductQuery = FIRST_PAGE, enabled = true) {
   const api = useApi();
   const params = { path: { id }, query: { ...query, q: query.q || undefined } };
   return useQuery({
     queryKey: ['data-products', id, query],
+    enabled,
     queryFn: async () => readData(await api.GET('/datasets/{id}/products', { params })),
     placeholderData: (previous) => previous,
   });
 }
 
-export function useCustomers(id: string) {
+export function useCustomers(id: string, enabled = true) {
   const api = useApi();
-  return useQuery({ queryKey: ['data-customers', id], queryFn: async () => readData(await api.GET('/datasets/{id}/customers', { params: { path: { id } } })) });
+  return useQuery({ queryKey: ['data-customers', id], enabled, queryFn: async () => readData(await api.GET('/datasets/{id}/customers', { params: { path: { id } } })) });
 }
 
-export function useActions(id: string) {
+export function useActions(id: string, enabled = true) {
   const api = useApi();
-  return useQuery({ queryKey: ['data-actions', id], queryFn: async () => readData(await api.GET('/datasets/{id}/actions', { params: { path: { id } } })) });
+  return useQuery({ queryKey: ['data-actions', id], enabled, queryFn: async () => readData(await api.GET('/datasets/{id}/actions', { params: { path: { id } } })) });
 }
 
 export function useStatusColumns(id: string) {
@@ -58,10 +59,11 @@ export function useStatusColumns(id: string) {
   return useQuery({ queryKey: ['data-status', id], queryFn: async () => readData(await api.GET('/datasets/{id}/status', { params: { path: { id } } })) });
 }
 
-export function useBrain(id: string) {
+export function useBrain(id: string, enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: ['data-brain', id],
+    enabled,
     queryFn: async () => readData(await api.GET('/datasets/{id}/brain', { params: { path: { id } } })),
     refetchInterval: (query) => (isLearning(query.state.data) ? BRAIN_POLL_MS : false),
     retry: false,

@@ -1,5 +1,6 @@
 import { useQueries } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
+import { SOON_MS, useSoon } from '../../lib/soon';
 import { useApi } from '../../api/context';
 import { useDatasets, useProgramList } from '../../api/queries';
 import { readData } from '../../api/result';
@@ -67,9 +68,10 @@ export function useStepItems(unit?: string): AttentionItem[] {
 export function useOpenDataProposals(unit?: string): number {
   const api = useApi();
   const shared = useSharedWithMe();
+  const soon = useSoon(SOON_MS * 2);
   const mains = useFamilyMains(unit).filter((id) => !shared.has(id));
   const lists = useQueries({
-    queries: mains.map((id) => ({ queryKey: ['open-proposals', id], staleTime: 300_000, queryFn: async () => readData(await api.GET('/datasets/{id}/proposals', { params: { path: { id } } })) })),
+    queries: mains.map((id) => ({ queryKey: ['open-proposals', id], staleTime: 300_000, enabled: soon, queryFn: async () => readData(await api.GET('/datasets/{id}/proposals', { params: { path: { id } } })) })),
   });
   return lists.reduce((n, q) => n + (q.data?.proposals.filter((p) => p.state === 'open').length ?? 0), 0);
 }

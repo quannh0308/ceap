@@ -16,10 +16,11 @@ function isReading(state?: string): boolean {
   return state === 'reading';
 }
 
-export function useBrief(id: string) {
+export function useBrief(id: string, enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: ['data-brief', id],
+    enabled,
     queryFn: async () => readData(await api.GET('/datasets/{id}/brief', { params: { path: { id } } })),
     refetchInterval: (query) => (isReading(query.state.data?.state) ? BRIEF_POLL_MS : false),
   });
@@ -37,11 +38,12 @@ export function useSaveBrief(id: string) {
   });
 }
 
-export function useProposals(id: string) {
+export function useProposals(id: string, enabled = true) {
   const api = useApi();
-  const brief = useBrief(id).data;
+  const brief = useBrief(id, enabled).data;
   return useQuery({
     queryKey: ['data-proposals', id, brief?.version ?? 0, brief?.state ?? 'none'],
+    enabled,
     queryFn: async () => readData(await api.GET('/datasets/{id}/proposals', { params: { path: { id } } })),
     refetchInterval: (query) => (query.state.data?.businessAsking ? ASKING_POLL_MS : false),
   });

@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
+import { useDatasets } from '../../api/queries';
+import { useSoon } from '../../lib/soon';
 import { count, percent } from '../../lib/format';
 import { LinkButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
@@ -136,25 +138,46 @@ function Evidence({ home, findings, said }: { home: DataHome; findings?: ModelFi
   );
 }
 
-function Page({ id, home }: { id: string; home: DataHome }) {
+/** Later holds the cards under the brief, which read only once the brief has come back, so the brief gets the connections first. */
+function Later({ id, home, said }: { id: string; home: DataHome; said: string[] }) {
   const findings = useModelFindings(id).data;
-  const brief = useWrittenBrief(home.family.id).data ?? undefined;
+  return (
+    <>
+      <Evidence home={home} findings={findings} said={said} />
+      <Contents home={home} />
+      <CanAnswer home={home} />
+      <PackCard id={id} />
+    </>
+  );
+}
+
+function Page({ id, home }: { id: string; home: DataHome }) {
+  const query = useWrittenBrief(home.family.id);
+  const brief = query.data ?? undefined;
+  const late = useSoon(LATER_MS);
   const current = home.family.tables.find((t) => t.dataset === brief?.main.table)?.version;
   return (
     <div className="data-page summary">
       <PageHeader title={home.family.name} />
       <WrittenBrief datasetId={id} familyId={home.family.id} name={home.family.name} current={current} costFold={<LoadTimes timing={home.timing} />} />
       <Quality home={home} />
-      <Evidence home={home} findings={findings} said={briefTexts(brief)} />
-      <Contents home={home} />
-      <CanAnswer home={home} />
-      <PackCard id={id} />
+      {(!query.isPending || late) && <Later id={id} home={home} said={briefTexts(brief)} />}
     </div>
   );
 }
 
+/** LATER_MS is the longest the cards under the brief wait for it. */
+const LATER_MS = 4000;
+
+/** familyOf names a dataset's family from the data list, so the brief can be read before the home answers; '' while the list loads. */
+export function familyOf(items: { id: string; family?: { id: string } | null }[] | undefined, id: string): string {
+  const d = items?.find((i) => i.id === id);
+  return d ? d.family?.id ?? d.id : '';
+}
+
 export function Summary() {
   const { id = '' } = useParams();
+  useWrittenBrief(familyOf(useDatasets().data?.items, id));
   const home = useDataHome(id);
   if (home.isPending) return <Skeleton label="Loading the summary" />;
   if (home.isError) return <NotReady what="The summary" action={<LinkButton to={`/data/${id}/details/tables`} variant="outlined">See the tables</LinkButton>} />;
