@@ -127,6 +127,9 @@ func (s *Server) learnFamily(ctx context.Context, f home.Family, weekly bool) er
 		return err
 	}
 	started, err := s.relearnAccepted(ctx, f)
+	if err == nil && started == 0 {
+		started, err = s.learnTip(ctx, f)
+	}
 	if err != nil || len(p.Supported()) == 0 {
 		if err == nil && started == 0 {
 			err = &dataset.FieldError{Field: "id", Reason: "the family has no outcome to learn: " + missingRoles(p)}
@@ -140,6 +143,23 @@ func (s *Server) learnFamily(ctx context.Context, f home.Family, weekly bool) er
 	}
 	_, err = brain.StartLearning(ctx, s.deps.Home.Blobs, s.deps.Home.Learn, p, familyRows(f), s.deps.Now().UTC())
 	return err
+}
+
+// learnTip starts the tip outcome on a taxi family that learns nothing yet, the same rule for every taxi family.
+func (s *Server) learnTip(ctx context.Context, f home.Family) (int, error) {
+	p, ok, err := s.storyMember(ctx, f)
+	if err != nil || !ok {
+		return 0, err
+	}
+	tip, ok := cube.FindTipSpec(p, f.Table(p.Dataset))
+	if !ok {
+		return 0, nil
+	}
+	in := gen.OutcomeSpecInput{Name: cube.TipOutcome, Table: tip.Table, Condition: tip.Condition, Population: &tip.Population, Leakage: &tip.Leakage}
+	if tip.Rule != "" {
+		in.RuleColumn = &tip.Rule
+	}
+	return 1, s.learnInput(ctx, f, in)
 }
 
 // relearnAccepted starts the gated run of every accepted outcome on the newest version of its table.

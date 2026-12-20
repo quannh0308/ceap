@@ -7723,6 +7723,7 @@ components:
       required: [id, family, sentence, headline, contains, quality, actions]
       properties:
         id: { type: string }
+        copyOf: { $ref: "#/components/schemas/CopyOf" }
         sentence:
           type: string
           example: "An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items)."
@@ -7957,6 +7958,13 @@ components:
           maxItems: 5
           items:
             $ref: "#/components/schemas/QualityIssue"
+    CopyOf:
+      type: object
+      description: The larger dataset this one is a test copy of, with the same columns and its dates inside the larger one's
+      required: [dataset, text]
+      properties:
+        dataset: { type: string }
+        text: { type: string, description: "Such as: A test copy of nyc_yellow: 19 of its columns, Jan 2012 to Jul 2012 inside its Jan 2011 to Dec 2016." }
     QualityIssue:
       type: object
       required: [id, label, dataset, count, unit, share, fixBy]

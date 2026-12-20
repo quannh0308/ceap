@@ -2932,6 +2932,14 @@ type ContentRow struct {
 	Rows int64   `json:"rows"`
 }
 
+// CopyOf The larger dataset this one is a test copy of, with the same columns and its dates inside the larger one's
+type CopyOf struct {
+	Dataset string `json:"dataset"`
+
+	// Text Such as: A test copy of nyc_yellow: 19 of its columns, Jan 2012 to Jul 2012 inside its Jan 2011 to Dec 2016.
+	Text string `json:"text"`
+}
+
 // CubeBuild defines model for CubeBuild.
 type CubeBuild struct {
 	Dataset string `json:"dataset"`
@@ -3031,6 +3039,9 @@ type DataHome struct {
 	// Answers The outcome templates of the active packs, each in the state the data allows
 	Answers  *[]DataAnswer `json:"answers,omitempty"`
 	Contains []ContentRow  `json:"contains"`
+
+	// CopyOf The larger dataset this one is a test copy of, with the same columns and its dates inside the larger one's
+	CopyOf *CopyOf `json:"copyOf,omitempty"`
 
 	// Family The main dataset and the tables linked to it by program joins or confirmed links
 	Family   DataFamily `json:"family"`

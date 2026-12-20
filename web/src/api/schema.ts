@@ -4912,6 +4912,7 @@ export interface components {
         };
         DataHome: {
             id: string;
+            copyOf?: components["schemas"]["CopyOf"];
             /** @example An online store: 443,707 rows in 5 tables, Sep 2016 to Oct 2018. Most are order lines (112,650 in olist_order_items). */
             sentence: string;
             family: components["schemas"]["DataFamily"];
@@ -5116,6 +5117,12 @@ export interface components {
             /** @description The pin of the total */
             totalPin?: string;
             issues: components["schemas"]["QualityIssue"][];
+        };
+        /** @description The larger dataset this one is a test copy of, with the same columns and its dates inside the larger one's */
+        CopyOf: {
+            dataset: string;
+            /** @description Such as: A test copy of nyc_yellow: 19 of its columns, Jan 2012 to Jul 2012 inside its Jan 2011 to Dec 2016. */
+            text: string;
         };
         QualityIssue: {
             id: string;
