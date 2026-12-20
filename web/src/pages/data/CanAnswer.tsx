@@ -55,7 +55,7 @@ export function StandsOut({ home, max, hide = [] }: { home: DataHome; max?: numb
   return (
     <Card title="What stands out" label="What stands out">
       <ul className="plain-list findings">
-        {findings.map((f) => <li key={f.key}>{f.title && <strong>{f.title}</strong>}{f.title && ' '}{plainWords(f.text)}</li>)}
+        {findings.map((f) => <li key={f.key}>{f.title && <strong>{plainWords(f.title)}</strong>}{f.title && ' '}{plainWords(f.text)}</li>)}
       </ul>
       <Link to={`/data/${home.id}/actions`}>All questions, under Actions</Link>
     </Card>

@@ -1,3 +1,4 @@
+import { plainWords } from '../lib/plainWords';
 import { Link } from 'react-router-dom';
 import { useDatasets, useProgramList, type DatasetSummary } from '../api/queries';
 import { count } from '../lib/format';
@@ -21,7 +22,7 @@ export function groupUsers(programs: { id: string; dataset: string }[]): Map<str
 /** describeFound names the programs that use a dataset, else what CEAP found in it or its next step. */
 export function describeFound(d: DatasetSummary, programs: string[]): string {
   if (programs.length > 0) return `Used by ${programs.map(readableName).join(', ')}`;
-  return d.note ?? 'CEAP has not read it yet.';
+  return d.note ? plainWords(d.note) : 'CEAP has not read it yet.';
 }
 
 export function linkTable(d: DatasetSummary): string {
