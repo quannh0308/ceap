@@ -1,6 +1,7 @@
 package findings
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"slices"
@@ -140,7 +141,7 @@ func PageSQL(dataset string, version int, finder, runID string) string {
 	case Anomalies:
 		return fmt.Sprintf(`SELECT row_kind, series, at, entity_kind, entity_key, value, expected, flagged, eligible, label_share, overall_share FROM (SELECT row_kind, coalesce(series, '') AS series, coalesce(CAST("at" AS varchar), '') AS at, coalesce(entity_kind, '') AS entity_kind, coalesce(entity_key, '') AS entity_key, value, expected, flagged, eligible, label_share, overall_share, row_number() OVER (PARTITION BY row_kind ORDER BY score DESC NULLS LAST) AS n FROM %s %s AND judge_passed) WHERE row_kind IN ('time_summary', 'entity_summary') OR (row_kind IN ('time', 'entity') AND n <= 5) ORDER BY row_kind DESC, n`, t, where)
 	case Changes:
-		return fmt.Sprintf(`WITH base AS (SELECT row_kind, measure, grain, CAST("at" AS varchar) AS at, before, after, coalesce(dimension, '') AS dimension, coalesce(value, '') AS value, part FROM %s %s AND judge_passed AND row_kind IN ('change', 'count_part')), points AS (SELECT *, coalesce(lag(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS since, coalesce(lead(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS until FROM base WHERE row_kind = 'change'), ranked AS (SELECT *, row_number() OVER (ORDER BY abs(after - before) / nullif(abs(before), 0) DESC NULLS LAST) AS n FROM points) SELECT row_kind, measure, grain, at, before, after, dimension, value, part, since, until FROM ranked WHERE n <= 3 UNION ALL (SELECT b.row_kind, b.measure, b.grain, b.at, b.before, b.after, b.dimension, b.value, b.part, '', '' FROM base b JOIN ranked c ON c.n = 1 AND b.at = c.at AND b.measure = c.measure WHERE b.row_kind = 'count_part' ORDER BY abs(b.part) DESC LIMIT 3)`, t, where)
+		return fmt.Sprintf(`WITH base AS (SELECT row_kind, measure, grain, CAST("at" AS varchar) AS at, before, after, coalesce(dimension, '') AS dimension, coalesce(value, '') AS value, part FROM %s %s AND judge_passed AND row_kind IN ('change', 'count_part')), points AS (SELECT *, coalesce(lag(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS since, coalesce(lead(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS until FROM base WHERE row_kind = 'change'), ranked AS (SELECT *, row_number() OVER (ORDER BY "at" >= CAST(date_add('year', -1, CAST(max("at") OVER () AS timestamp)) AS varchar) DESC, abs(after - before) / nullif(abs(before), 0) DESC NULLS LAST) AS n FROM points) SELECT row_kind, measure, grain, at, before, after, dimension, value, part, since, until FROM ranked WHERE n <= 3 UNION ALL (SELECT b.row_kind, b.measure, b.grain, b.at, b.before, b.after, b.dimension, b.value, b.part, '', '' FROM base b JOIN ranked c ON c.n = 1 AND b.at = c.at AND b.measure = c.measure WHERE b.row_kind = 'count_part' ORDER BY abs(b.part) DESC LIMIT 3)`, t, where)
 	}
 	return fmt.Sprintf(`SELECT verdict, coalesce(text, ''), coalesce(novel, false) FROM %s %s`, t, where)
 }
@@ -157,7 +158,7 @@ func BuildPage(finder string, r Run, rows []readout.Row, names cube.ZoneNames, l
 	case Anomalies:
 		p.Found, p.Labels = anomalyLines(rows, names, label)
 	case Changes:
-		p.Found = changeLines(rows, names)
+		p.Found = changeLines(rows, names, label)
 	default:
 		p.Found = ideaLines(rows, r.Passed())
 	}
@@ -255,7 +256,7 @@ func entityLine(r readout.Row, names cube.ZoneNames) []string {
 	return []string{fmt.Sprintf("Unusual %s: %s.", strings.ReplaceAll(r[3], "_", " "), z.Label())}
 }
 
-func changeLines(rows []readout.Row, names cube.ZoneNames) []string {
+func changeLines(rows []readout.Row, names cube.ZoneNames, label string) []string {
 	var changes, parts []string
 	var first float64
 	for _, r := range rows {
@@ -264,7 +265,7 @@ func changeLines(rows []readout.Row, names cube.ZoneNames) []string {
 		}
 		switch {
 		case r[0] == "change":
-			line, move := changeLine(r)
+			line, move := changeLine(r, label)
 			if line != "" && len(changes) == 0 {
 				first = move
 			}
@@ -279,24 +280,40 @@ func changeLines(rows []readout.Row, names cube.ZoneNames) []string {
 }
 
 // changeLine says one change point and returns its move, after minus before.
-func changeLine(r readout.Row) (line string, move float64) {
+func changeLine(r readout.Row, label string) (line string, move float64) {
 	before, after := readFloat(r[4]), readFloat(r[5])
 	at := readTime(r[3])
 	if before == 0 || at.IsZero() {
 		return "", 0
 	}
-	verb := map[bool]string{true: "rose", false: "fell"}[after > before]
-	since, until := "the start of the data", "the end of the data"
+	var since, until time.Time
 	if len(r) >= 11 {
-		if t := readTime(r[9]); !t.IsZero() {
-			since = period(t, r[2])
-		}
-		if t := readTime(r[10]); !t.IsZero() {
-			until = period(t, r[2])
-		}
+		since, until = readTime(r[9]), readTime(r[10])
 	}
-	return fmt.Sprintf("%s %s %s from %s: %s a day on average before (since %s), %s a day after (until %s).", sentence(measureWord(r[1])), verb,
-		pct(math.Abs(after-before)/before), period(at, r[2]), round(before), since, round(after), until), after - before
+	return changeSentence(r[1], r[2], label, at, since, until, before, after) + ".", after - before
+}
+
+// changeSentence says a change point with the averages before and after it and the windows they cover, so a reader
+// never takes a move between two long averages for a jump in one week. A count reads per day, a share as a percent
+// and an average as it is. It has no closing stop.
+func changeSentence(measure, grain, label string, at, since, until time.Time, before, after float64) string {
+	verb := map[bool]string{true: "rose", false: "fell"}[after > before]
+	from, to := "the start of the data", "the end of the data"
+	if !since.IsZero() {
+		from = period(since, grain)
+	}
+	if !until.IsZero() {
+		to = period(until, grain)
+	}
+	name, value := sentence(measureWord(measure)), func(v float64) string { return round(v) + " a day" }
+	switch {
+	case strings.HasSuffix(measure, "share"):
+		name, value = "The share of "+cmp.Or(label, "outcome")+" rows", func(v float64) string { return strconv.FormatFloat(100*v, 'f', 2, 64) + "%" }
+	case strings.HasPrefix(measure, "average"):
+		value = func(v float64) string { return strconv.FormatFloat(v, 'f', 2, 64) }
+	}
+	return fmt.Sprintf("%s %s %s from %s: on average %s before it, since %s, and %s after it, until %s", name, verb,
+		pct(math.Abs(after-before)/before), period(at, grain), value(before), from, value(after), to)
 }
 
 func partLine(r readout.Row, names cube.ZoneNames, move float64) string {

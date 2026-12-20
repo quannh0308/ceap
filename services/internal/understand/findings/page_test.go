@@ -53,8 +53,8 @@ func TestTheChangesPageSaysTheLargestChangesAndTheirPart(t *testing.T) {
 		{"count_part", "rides", "week", "2015-06-29", "", "", "place", "162", "-10473"},
 	}
 	p := BuildPage(Changes, passedRun(Changes), rows, pageZones, "")
-	if len(p.Found) != 3 || p.Found[0] != "Rides fell 12.2% from the week of 29 Jun 2015: 430,537 a day on average before (since the week of 30 Jun 2014), 378,170 a day after (until the week of 27 Jun 2016)." ||
-		p.Found[1] != "Rides fell 12.1% from Jul 2015: 430,247 a day on average before (since the start of the data), 377,985 a day after (until the end of the data)." ||
+	if len(p.Found) != 3 || p.Found[0] != "Rides fell 12.2% from the week of 29 Jun 2015: on average 430,537 a day before it, since the week of 30 Jun 2014, and 378,170 a day after it, until the week of 27 Jun 2016." ||
+		p.Found[1] != "Rides fell 12.1% from Jul 2015: on average 430,247 a day before it, since the start of the data, and 377,985 a day after it, until the end of the data." ||
 		p.Found[2] != "Midtown East (Manhattan) holds 20.0% of the largest change." {
 		t.Fatalf("found %q", p.Found)
 	}
@@ -114,5 +114,13 @@ func TestAnAtMostCheckAndABaselineOnlyForecastSayWhatTheyMean(t *testing.T) {
 	}
 	if got := Hidden(&Run{State: stateSucceeded, Judge: &Judge{Name: "baseline_only", Bar: 0.1}}, 1); !strings.Contains(got, "too short to test a model") {
 		t.Fatalf("baseline only %q", got)
+	}
+}
+
+func TestAShareChangeReadsAsAPercentAndNamesItsWindow(t *testing.T) {
+	rows := []readout.Row{{"change", "outcome_share", "month", "2020-01-01", "0.0043", "0.0020", "", "", "", "2013-02-01", ""}}
+	p := BuildPage(Changes, passedRun(Changes), rows, nil, "fraud")
+	if len(p.Found) != 1 || p.Found[0] != "The share of fraud rows fell 53.5% from Jan 2020: on average 0.43% before it, since Feb 2013, and 0.20% after it, until the end of the data." {
+		t.Fatalf("found %q", p.Found)
 	}
 }

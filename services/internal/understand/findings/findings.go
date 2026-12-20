@@ -114,8 +114,10 @@ type Unusual struct {
 
 // Change is the largest change point and the part that holds most of it.
 type Change struct {
-	Measure, Grain  string
-	At              time.Time
+	Measure, Grain string
+	At             time.Time
+	// Since and Until are the neighbour change points that bound the averages; zero is the start or end of the data.
+	Since, Until    time.Time
 	Before, After   float64
 	Dimension, Part string
 	PartValue       float64
@@ -252,12 +254,7 @@ func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	if c == nil || c.Before == 0 || c.At.IsZero() {
 		return Item{}, false
 	}
-	move := (c.After - c.Before) / c.Before
-	verb := "rose"
-	if move < 0 {
-		verb = "fell"
-	}
-	text := fmt.Sprintf("%s %s %s from %s.", sentence(measureWord(c.Measure)), verb, pct(math.Abs(move)), period(c.At, c.Grain))
+	text := changeSentence(c.Measure, c.Grain, out.Label, c.At, c.Since, c.Until, c.Before, c.After) + "."
 	place := false
 	if c.HasPart && c.After != c.Before {
 		share := c.PartValue / (c.After - c.Before)
@@ -265,7 +262,7 @@ func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 		if c.Dimension == "place" {
 			part, place = placeOf(c.Part, names)
 		}
-		text = fmt.Sprintf("%s %s %s from %s; %s holds %s of the change.", sentence(measureWord(c.Measure)), verb, pct(math.Abs(move)), period(c.At, c.Grain), part, pct(share))
+		text = changeSentence(c.Measure, c.Grain, out.Label, c.At, c.Since, c.Until, c.Before, c.After) + fmt.Sprintf("; %s holds %s of the change.", part, pct(share))
 	}
 	chip := "What changed"
 	if c.HasPart {

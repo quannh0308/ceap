@@ -86,7 +86,7 @@ func outputSQL(dataset string, version int, r Run) string {
 	case Anomalies:
 		return fmt.Sprintf(`SELECT row_kind, series, at, entity_kind, value, expected, flagged, eligible, label_share, c FROM (SELECT row_kind, coalesce(series, '') AS series, coalesce(CAST(at AS varchar), '') AS at, coalesce(entity_kind, '') AS entity_kind, value, expected, flagged, eligible, label_share, count(*) OVER (PARTITION BY row_kind) AS c, row_number() OVER (PARTITION BY row_kind ORDER BY score DESC NULLS LAST, flagged DESC NULLS LAST) AS n FROM %s %s AND row_kind IN ('time', 'entity_summary')) WHERE n = 1`, t, where)
 	case Changes:
-		return fmt.Sprintf(`WITH base AS (SELECT row_kind, measure, grain, CAST(at AS varchar) AS at, before, after, coalesce(dimension, '') AS dimension, coalesce(value, '') AS value, part FROM %s %s AND row_kind IN ('change', 'count_part')), biggest AS (SELECT * FROM base WHERE row_kind = 'change' ORDER BY abs(after - before) / nullif(abs(before), 0) DESC NULLS LAST LIMIT 1) SELECT * FROM biggest UNION ALL (SELECT b.* FROM base b JOIN biggest c ON b.at = c.at AND b.measure = c.measure WHERE b.row_kind = 'count_part' ORDER BY abs(b.part) DESC LIMIT 1)`, t, where)
+		return fmt.Sprintf(`WITH base AS (SELECT row_kind, measure, grain, CAST(at AS varchar) AS at, before, after, coalesce(dimension, '') AS dimension, coalesce(value, '') AS value, part FROM %s %s AND row_kind IN ('change', 'count_part')), points AS (SELECT *, coalesce(lag(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS since, coalesce(lead(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS until FROM base WHERE row_kind = 'change'), biggest AS (SELECT * FROM (SELECT *, at >= CAST(date_add('year', -1, CAST(max(at) OVER () AS timestamp)) AS varchar) AS recent FROM points) ORDER BY recent DESC, abs(after - before) / nullif(abs(before), 0) DESC NULLS LAST LIMIT 1) SELECT row_kind, measure, grain, at, before, after, dimension, value, part, since, until FROM biggest UNION ALL (SELECT b.*, '', '' FROM base b JOIN biggest c ON b.at = c.at AND b.measure = c.measure WHERE b.row_kind = 'count_part' ORDER BY abs(b.part) DESC LIMIT 1)`, t, where)
 	default:
 		return fmt.Sprintf(`SELECT text FROM %s %s AND verdict = 'held' AND novel ORDER BY abs(effect) DESC LIMIT 4`, t, where)
 	}
@@ -147,6 +147,9 @@ func readChange(rows []readout.Row) *Change {
 				c = &Change{}
 			}
 			c.Measure, c.Grain, c.At, c.Before, c.After = r[1], r[2], readTime(r[3]), readFloat(r[4]), readFloat(r[5])
+			if len(r) >= 11 {
+				c.Since, c.Until = readTime(r[9]), readTime(r[10])
+			}
 		case "count_part":
 			if c == nil {
 				c = &Change{}

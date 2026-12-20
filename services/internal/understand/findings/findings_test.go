@@ -112,7 +112,7 @@ func TestAFinderWhoseJudgeFailedShowsNoItem(t *testing.T) {
 			t.Errorf("a failed run's table was read: %s", sql)
 		}
 	}
-	if f.Items[len(f.Items)-1].Finder != Changes || !strings.Contains(f.Items[len(f.Items)-1].Text, "Rides fell 20.0% from Sep 2015; Upper East Side South (Manhattan) holds 20.0% of the change.") {
+	if f.Items[len(f.Items)-1].Finder != Changes || !strings.Contains(f.Items[len(f.Items)-1].Text, "Rides fell 20.0% from Sep 2015: on average 100 a day before it, since the start of the data, and 80 a day after it, until the end of the data; Upper East Side South (Manhattan) holds 20.0% of the change.") {
 		t.Errorf("changes item %+v", f.Items[len(f.Items)-1])
 	}
 }
@@ -184,7 +184,7 @@ func TestAGroupNameSaysItsHoursInWordsAndALabelReadsWithoutIs(t *testing.T) {
 
 func TestAChangeWithNoPartsSaysSoInItsChipAndNamesItsWeek(t *testing.T) {
 	it, ok := changesItem(Outputs{Change: &Change{Measure: "rides", Grain: "week", At: time.Date(2015, 5, 18, 0, 0, 0, 0, time.UTC), Before: 433258, After: 410772}}, nil)
-	if !ok || it.Chip != "What changed" || it.Text != "Rides fell 5.2% from the week of 18 May 2015." {
+	if !ok || it.Chip != "What changed" || it.Text != "Rides fell 5.2% from the week of 18 May 2015: on average 433,258 a day before it, since the start of the data, and 410,772 a day after it, until the end of the data." {
 		t.Fatalf("change item %+v", it)
 	}
 }

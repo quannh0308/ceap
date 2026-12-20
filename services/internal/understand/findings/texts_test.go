@@ -51,11 +51,11 @@ func TestARawCodeValueReadsWithItsColumnMeaning(t *testing.T) {
 		Dimension: "type", Part: "VYDAJ", PartValue: 166.5, HasPart: true}
 	meanings := map[string]string{"type": "Type of transaction (income, expense, withdrawal)."}
 	got := texts(Build(passedRuns(Changes), Outputs{Change: change, Meanings: meanings}, nil))[Changes]
-	if want := "Rows rose 255.3% from Dec 1993; the type of transaction VYDAJ holds 65.2% of the change."; got != want {
+	if want := "Rows rose 255.3% from Dec 1993: on average 100 a day before it, since the start of the data, and 355 a day after it, until the end of the data; the type of transaction VYDAJ holds 65.2% of the change."; got != want {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 	got = texts(Build(passedRuns(Changes), Outputs{Change: change}, nil))[Changes]
-	if want := "Rows rose 255.3% from Dec 1993; the type VYDAJ holds 65.2% of the change."; got != want {
+	if want := "Rows rose 255.3% from Dec 1993: on average 100 a day before it, since the start of the data, and 355 a day after it, until the end of the data; the type VYDAJ holds 65.2% of the change."; got != want {
 		t.Fatalf("no meaning: got %q", got)
 	}
 }
