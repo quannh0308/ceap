@@ -14,7 +14,7 @@ import (
 const (
 	expectedPrefix = "EXPECTEDEMPTY#"
 	// expectedFormat changes when the rules that find empties by design change, so old records are read again.
-	expectedFormat = 2
+	expectedFormat = 3
 	expectedWait   = 20 * time.Second
 )
 

@@ -181,7 +181,7 @@ type Explained struct {
 // expectedEmpty is the explanation of a column's blanks the source leaves by design, when one covers them.
 func (f Family) expectedEmpty(table string, c dataset.ColumnProfile, rows int64) (Explained, bool) {
 	for _, e := range f.Explained {
-		if e.Expected && e.Dataset == table && e.Column == c.Name && float64(c.NullCount-e.Rows) <= MinRequestShare*float64(rows) {
+		if e.Expected && e.Dataset == table && e.Column == c.Name && float64(c.Blanks()-e.Rows) <= MinRequestShare*float64(rows) {
 			return e, true
 		}
 	}

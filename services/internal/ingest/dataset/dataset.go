@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"slices"
+	"strings"
 	"time"
 )
 
@@ -168,6 +169,19 @@ type ColumnProfile struct {
 	Charts        *Charts
 	EstimateNote  string
 }
+
+// EmptyStrings is how many rows hold a blank string, read from the top values.
+func (c *ColumnProfile) EmptyStrings() int64 {
+	for _, v := range c.TopValues {
+		if strings.TrimSpace(v.Value) == "" {
+			return v.Count
+		}
+	}
+	return 0
+}
+
+// Blanks is how many rows are empty: null or a blank string.
+func (c *ColumnProfile) Blanks() int64 { return c.NullCount + c.EmptyStrings() }
 
 type Charts struct {
 	Histogram  *Histogram

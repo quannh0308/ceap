@@ -14,7 +14,7 @@ func EmptyByDesign(f Family, table string) map[string]string {
 	m := f.member(table)
 	for i := range m.Columns {
 		c := &m.Columns[i]
-		if c.NullCount == 0 || m.Rows == 0 {
+		if c.Blanks() == 0 || m.Rows == 0 {
 			continue
 		}
 		if why, ok := f.emptyReason(m, c); ok {
@@ -34,9 +34,9 @@ func (f Family) emptyReason(m Member, c *dataset.ColumnProfile) (string, bool) {
 	if e, ok := f.expectedEmpty(m.Dataset, *c, m.Rows); ok {
 		return e.Why, true
 	}
-	empty := c.NullCount - min(f.rowsBefore(m.Dataset, c.Name), c.NullCount)
+	empty := c.Blanks() - min(f.rowsBefore(m.Dataset, c.Name), c.Blanks())
 	switch {
-	case float64(empty) <= MinRequestShare*float64(m.Rows) && empty < c.NullCount:
+	case float64(empty) <= MinRequestShare*float64(m.Rows) && empty < c.Blanks():
 		return words(c.Name) + " starts later or is not recorded by every source, so its blanks are no gap.", true
 	case float64(empty) <= MinRequestShare*float64(m.Rows):
 		return fmt.Sprintf("Only %s of %s %s have no %s, too few to ask the owner for; the data home lists no request for them.",

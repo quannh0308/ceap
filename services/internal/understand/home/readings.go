@@ -94,12 +94,12 @@ func (f Family) meansNone(m *Member, c *dataset.ColumnProfile) bool {
 }
 
 func (f Family) readingOf(m *Member, c *dataset.ColumnProfile) (Reading, bool) {
-	empty := c.NullCount + emptyStrings(c)
+	empty := c.Blanks()
 	if empty == 0 || m.Rows == 0 || notCollected(*c) {
 		return Reading{}, false
 	}
 	reason, named := fmt.Sprintf("%s lists problems, so an empty value means there were none", words(c.Name)), true
-	switch blanks := emptyStrings(c); {
+	switch blanks := c.EmptyStrings(); {
 	case ListsProblems(c.Name):
 	case blanks > 0 && c.NullCount > 0 && c.DistinctCount <= MaxCategoryValues:
 		reason = fmt.Sprintf("%s is a code that the source already writes as a blank on %s rows, so an empty value means no code", words(c.Name), formatCount(blanks))
@@ -117,15 +117,6 @@ func (f Family) readingOf(m *Member, c *dataset.ColumnProfile) (Reading, bool) {
 		r.State = ReadingRejected
 	}
 	return r, true
-}
-
-func emptyStrings(c *dataset.ColumnProfile) int64 {
-	for _, v := range c.TopValues {
-		if strings.TrimSpace(v.Value) == "" {
-			return v.Count
-		}
-	}
-	return 0
 }
 
 // agreeingValue finds a value of a category column held by the same number of rows that fill the column, or that

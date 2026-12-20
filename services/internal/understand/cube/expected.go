@@ -29,6 +29,12 @@ const (
 	// MostlyShare is the empty share at or over which a value still reads as a blank one, when another value is
 	// wholly blank: cash withdrawals that name no partner account on all but a few rows.
 	MostlyShare = 0.95
+	// FilledShare is the empty share at or under which a value still reads as a filled one: chip payments with a few
+	// merchant states missing. Its blanks stay a gap; only the rows of blank values are covered.
+	FilledShare = 0.01
+	// RareShare is the most of a table that values blank on only some rows may hold, when another value is wholly
+	// blank: cancelled orders, some never approved and some never sent, beside orders that are never shipped.
+	RareShare = 0.05
 )
 
 var numbered = regexp.MustCompile(`^(.*?)_?(\d+)$`)
@@ -57,10 +63,10 @@ func FindExpectedEmpty(ctx context.Context, q readout.QueryRunner, t business.Ta
 func expectedCandidates(t business.Table, done map[string]bool) (empties, drivers []string) {
 	for i := range t.Columns {
 		c := &t.Columns[i]
-		share := float64(c.NullCount) / float64(max(t.Rows, 1))
+		share := float64(c.Blanks()) / float64(max(t.Rows, 1))
 		switch {
 		case strings.HasPrefix(c.Name, "_") || done[c.Name]:
-		case c.NullCount > 0 && share >= PureShare && share < 1-PureShare:
+		case c.Blanks() > 0 && share >= PureShare && share < 1-PureShare:
 			empties = append(empties, c.Name)
 		}
 		if c.DistinctCount >= 2 && c.DistinctCount <= MaxDriverValues && !strings.HasPrefix(c.Name, "_") && len(drivers) < MaxDrivers {
@@ -82,7 +88,7 @@ func expectedSQL(t business.Table, empties, drivers []string) string {
 	}
 	outer := append(slices.Clone(keys), "count(*)")
 	for i, e := range empties {
-		inner = append(inner, fmt.Sprintf("%q IS NULL AS e%d", e, i))
+		inner = append(inner, fmt.Sprintf("(%q IS NULL OR trim(CAST(%q AS varchar)) = '') AS e%d", e, e, i))
 		outer = append(outer, fmt.Sprintf("count_if(e%d)", i))
 	}
 	outer = append(outer, "grouping("+strings.Join(keys, ", ")+")")
@@ -137,22 +143,23 @@ func bitOf(n, mask int) int {
 
 func followStart(table, col, driver string, values []valueCount) (Start, bool) {
 	var blank, filled []string
-	var covered, total float64
+	var covered, total, rows, partial float64
 	pure, mostly := 0, false
 	for _, v := range values {
 		total += v.empty
+		rows += v.rows
 		switch share := v.empty / max(v.rows, 1); {
 		case share >= 1-PureShare:
 			blank, covered, pure = append(blank, valueName(v.value)), covered+v.empty, pure+1
 		case share >= MostlyShare:
 			blank, covered, mostly = append(blank, valueName(v.value)), covered+v.empty, true
-		case share <= PureShare:
+		case share <= FilledShare:
 			filled = append(filled, valueName(v.value))
 		default:
-			return Start{}, false
+			blank, covered, mostly, partial = append(blank, valueName(v.value)), covered+v.empty, true, partial+v.rows
 		}
 	}
-	if pure == 0 || len(filled) == 0 || total == 0 {
+	if pure == 0 || len(filled) == 0 || total == 0 || partial > RareShare*rows {
 		return Start{}, false
 	}
 	slices.Sort(blank)

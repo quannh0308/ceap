@@ -80,3 +80,48 @@ func TestANegativeBandReadsFromItsLargerSize(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestOrdersNeverShippedReadTheirCarrierAndApprovalBlanksAsExpected(t *testing.T) {
+	values := func(col int) []valueCount {
+		rows := [][4]float64{{96478, 2, 14}, {1107, 0, 0}, {625, 550, 141}, {609, 609, 0}, {314, 314, 0}, {301, 301, 0}, {5, 5, 5}, {2, 2, 0}}
+		names := []string{"delivered", "shipped", "canceled", "unavailable", "invoiced", "processing", "created", "approved"}
+		out := make([]valueCount, len(rows))
+		for i, r := range rows {
+			out[i] = valueCount{value: names[i], rows: r[0], empty: r[col]}
+		}
+		return out
+	}
+	carrier, ok := followStart("olist_orders", "order_delivered_carrier_date", "order_status", values(1))
+	if !ok || carrier.Rows != 1781 || carrier.Text != "Empty only where order status is approved, canceled, created, invoiced, processing or unavailable, as expected." {
+		t.Fatalf("carrier = %+v %v", carrier, ok)
+	}
+	approved, ok := followStart("olist_orders", "order_approved_at", "order_status", values(2))
+	if !ok || approved.Rows != 146 || approved.Text != "Empty only where order status is canceled or created, as expected." {
+		t.Fatalf("approved = %+v %v", approved, ok)
+	}
+}
+
+func TestOnlinePaymentsLeaveTheMerchantStateBlankByDesign(t *testing.T) {
+	tbl := business.Table{Dataset: "card_history", Version: 8, Rows: 24_937_300, Columns: []dataset.ColumnProfile{
+		{Name: "use_chip", DistinctCount: 3},
+		{Name: "merchant_state", DistinctCount: 223, TopValues: []dataset.TopValue{{Value: "", Count: 2_905_125}, {Value: "CA", Count: 2_603_332}}}}}
+	q := &fakeRows{rows: []readout.Row{
+		{"Swipe Transaction", "15629136", "0", "0"}, {"Chip Transaction", "6410514", "7475", "0"}, {"Online Transaction", "2897650", "2897650", "0"}}}
+	got, err := FindExpectedEmpty(context.Background(), q, tbl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Rows != 2_897_650 || got[0].Text != "Empty when use chip is Online Transaction, as expected." {
+		t.Fatalf("starts = %+v", got)
+	}
+	if !strings.Contains(q.sql, `trim(CAST("merchant_state" AS varchar)) = ''`) {
+		t.Fatalf("sql = %s", q.sql)
+	}
+}
+
+func TestBlanksSpreadOverACommonValueAreAGap(t *testing.T) {
+	values := []valueCount{{value: "a", rows: 100, empty: 100}, {value: "b", rows: 1000, empty: 300}, {value: "c", rows: 1000, empty: 0}}
+	if _, ok := followStart("t", "c", "kind", values); ok {
+		t.Fatal("a common value blank on some rows is a gap")
+	}
+}
