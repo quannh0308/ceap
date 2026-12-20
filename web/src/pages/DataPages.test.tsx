@@ -64,6 +64,16 @@ test('test data and failed loads sit in a closed Test data group, each row says 
   expect(await screen.findByText('No data yet')).toBeInTheDocument();
 });
 
+test('a reading CEAP accepted on its own says so and can still be checked', async () => {
+  const d = state.datasets.online_retail;
+  d.schema = { ...d.schema, status: 'CONFIRMED', confirmedBy: 'ceap', confirmedAt: '2026-12-10T09:05:00Z' };
+  renderApp('/data/online_retail?tab=columns');
+  expect(await screen.findByText(/Read by CEAP, not yet confirmed\. CEAP was sure of this reading/)).toBeInTheDocument();
+  expect(screen.getAllByText('Read by CEAP, not yet confirmed').length).toBeGreaterThan(0);
+  await userEvent.click(screen.getByRole('button', { name: 'Check and confirm' }));
+  expect(await screen.findByRole('button', { name: 'Confirm the meanings' })).toBeInTheDocument();
+});
+
 test('a proposed dataset shows its meanings, editable roles and Confirm', async () => {
   renderApp('/data/online_retail?tab=columns');
   expect(await screen.findByText(/A language model suggested these meanings/)).toBeInTheDocument();

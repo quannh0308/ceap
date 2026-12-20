@@ -408,5 +408,6 @@ func (s *Server) GlueEnded(ctx context.Context, e GlueEndedEvent) error {
 	if err := s.endCube(ctx, e); err != nil {
 		slog.WarnContext(ctx, "record the failed cube run failed", "run", e.JobRunID, "error", err)
 	}
+	s.endFirstModel(ctx, e)
 	return s.deps.Glue.Settle(ctx, e.JobName, e.JobRunID)
 }

@@ -16,6 +16,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 const storyPrefix = "STORY#"
@@ -31,6 +32,8 @@ type CubePlanEvent struct {
 	Version int    `json:"version"`
 	// Family is set by the understand-with-models machine, so PickFinders can plan the family's customer profile.
 	Family string `json:"family,omitempty"`
+	// Trigger is what started the understand-with-models run: the cube event, the catch-up schedule or a person.
+	Trigger string `json:"trigger,omitempty"`
 }
 
 // CubePlanResult is the plan, or why the version has no cube.
@@ -80,6 +83,7 @@ func (s *Server) PlanCube(ctx context.Context, e CubePlanEvent) (CubePlanResult,
 	if f, _, err := s.loadFamily(ctx, e.ID); err == nil && f.Table(e.ID).Version == e.Version {
 		linkTime(f, &p)
 	}
+	s.beginStep(ctx, []memberVersion{{p.Dataset, p.Version}}, timeline.StepCube, timeline.TriggerEvent)
 	return CubePlanResult{Plan: &p}, nil
 }
 
@@ -177,7 +181,7 @@ func (s *Server) PostDatasetCube(ctx context.Context, req gen.PostDatasetCubeReq
 	if found && st.Running(s.deps.Now()) {
 		return gen.PostDatasetCube409JSONResponse{ConflictJSONResponse: gen.ConflictJSONResponse{Code: "cube_building", Message: "the cube of this version is being built"}}, nil
 	}
-	workers, minutes, err := s.startCube(ctx, p)
+	workers, minutes, err := s.startCube(withTrigger(ctx, timeline.TriggerPerson), p)
 	if err != nil {
 		return nil, err
 	}
@@ -194,6 +198,7 @@ func (s *Server) startCube(ctx context.Context, p cube.Plan) (workers, minutes i
 	if err := cube.MarkBuilding(ctx, s.deps.Home.Blobs, p.Dataset, p.Version, s.deps.Now()); err != nil {
 		return 0, 0, err
 	}
+	s.beginStep(ctx, []memberVersion{{p.Dataset, p.Version}}, timeline.StepCube, triggerOf(ctx))
 	return workers, minutes, s.deps.Home.Cubes.StartCube(ctx, s.deps.Home.CubeJob, p, workers, minutes)
 }
 
@@ -429,6 +434,9 @@ func (s *Server) tellAfterCube(ctx context.Context, id string) error {
 	if err != nil {
 		return nil
 	}
+	versions := familyVersions(f)
+	s.beginStep(ctx, versions, timeline.StepStory, timeline.TriggerEvent)
+	defer s.finishStep(ctx, versions, timeline.StepStory, "")
 	_, _, err = s.familyStory(ctx, f)
 	return err
 }

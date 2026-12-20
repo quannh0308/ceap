@@ -54,9 +54,9 @@ func newDeps(status dataset.Status) story.ProposeDeps {
 	}
 }
 
-func TestHandlerProposesTheSchema(t *testing.T) {
+func TestHandlerProposesTheSchemaAndAcceptsAConfidentReading(t *testing.T) {
 	got, err := newHandler(newDeps(dataset.StatusReady))(context.Background(), event{DatasetID: "online_retail", Version: 1})
-	if err != nil || got != (result{SchemaStatus: "PROPOSED", Source: "llm"}) {
+	if err != nil || got != (result{SchemaStatus: "CONFIRMED", Source: "llm"}) {
 		t.Fatalf("result = %+v, err = %v", got, err)
 	}
 }

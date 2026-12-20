@@ -6,6 +6,7 @@ import { Card, ErrorState, Fold, PageHeader, Skeleton } from '../../ui/Surfaces'
 import { useDrawingsOn } from '../data/drawings';
 import { FlowsPanel } from './Flows';
 import { LineageStrip } from './Lineage';
+import { TimelineCard } from './Timeline';
 import { PinnedValue } from './SourcePanel';
 import { STATE_WORDS, needsPerson, useFlows, usePipeline, type StepCard } from './queries';
 
@@ -89,6 +90,7 @@ export function PipelinePage() {
     <div className="page pipeline-page">
       <PageHeader title="Pipeline" subtitle={`What CEAP runs for ${nameCase(p.name)}, what it proposes, and how it read the data.`} />
       {flows.data ? <FlowsPanel id={id} data={flows.data} plain={!drawings} /> : flows.isError ? <ErrorState error={flows.error} onRetry={() => void flows.refetch()} /> : <Skeleton label="Reading the flows" />}
+      <TimelineCard id={id} />
       <ColdStart id={id} cards={p.coldStart} span={p.span} />
       {(p.lineages ?? (p.lineage ? [p.lineage] : [])).map((l) => <Card key={l.model} title={`Where ${l.model.split('@')[0]} comes from`}><LineageStrip lineage={l} /></Card>)}
     </div>

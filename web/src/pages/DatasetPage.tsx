@@ -16,7 +16,7 @@ import { RowNoun } from './RowNoun';
 import { DatasetChecks } from './DatasetChecks';
 import { DatasetCosts } from './DatasetCosts';
 import { describeDistinct } from './ColumnRows';
-import { DatasetColumns, exampleValue } from './DatasetColumns';
+import { DatasetColumns, READ_BY_CEAP, exampleValue } from './DatasetColumns';
 import { DatasetNeeds } from './DatasetNeeds';
 import { DatasetStory, type Insights, useInsights } from './DatasetStory';
 import { GroupLinks } from './GroupRoles';
@@ -187,6 +187,13 @@ function useFamilyName(): string {
   return nameCase(useDataHome(id).data?.family.name ?? familyName(id));
 }
 
+/** ColumnsChip says whether a person checked the columns, CEAP accepted its own reading, or the reading waits. */
+function ColumnsChip({ schema }: { schema: Dataset['schema'] }) {
+  if (schema.status !== 'CONFIRMED') return <StatusChip status={schema.status} />;
+  if (schema.confirmedBy === READ_BY_CEAP) return <Chip tone="primary" title="CEAP accepted its own reading of the columns; a person can still correct it">Read by CEAP, not yet confirmed</Chip>;
+  return <Chip tone="success" title="A person checked how CEAP reads the columns">Columns checked</Chip>;
+}
+
 function DatasetView({ dataset, section }: { dataset: Dataset; section: DetailSection }) {
   const name = useFamilyName();
   const profile = useProfile(dataset.id, dataset.status === 'READY');
@@ -195,7 +202,7 @@ function DatasetView({ dataset, section }: { dataset: Dataset; section: DetailSe
   return (
     <div className="data-page">
       <PageHeader title={name} subtitle={<Subtitle dataset={dataset} updatedAt={summary?.updatedAt} />}>
-        <div className="chip-row"><StatusChip status={dataset.status} />{dataset.schema.status === 'CONFIRMED' ? <Chip tone="success" title="A person checked how CEAP reads the columns">Columns checked</Chip> : <StatusChip status={dataset.schema.status} />}</div>
+        <div className="chip-row"><StatusChip status={dataset.status} /><ColumnsChip schema={dataset.schema} /></div>
       </PageHeader>
       <TablePicker current={dataset.id} section={section} />
       {profile.isFetching && <Skeleton />}

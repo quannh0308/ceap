@@ -12,6 +12,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 var ErrHomeStoreMissing = errors.New("this stage keeps no data home state")
@@ -159,6 +160,9 @@ func (s *Server) RefreshHome(ctx context.Context, datasetID, programID string) e
 	}
 	if err := s.refreshBrain(ctx, f); err != nil {
 		return err
+	}
+	if afterOf(ctx) == afterModels {
+		s.finishStep(ctx, familyVersions(f), timeline.StepModels, "")
 	}
 	if s.deps.Home.Blobs == nil {
 		return nil

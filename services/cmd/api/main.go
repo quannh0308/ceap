@@ -188,7 +188,7 @@ func main() {
 	orgManager, limits, jobs := buildLimits(awsCfg, cfg, db, orgs)
 	deps := api.Deps{
 		Datasets: datasets, Presigner: presigner, Uploads: buildUploads(awsCfg, cfg, datasets), Connectors: buildConnectorDeps(awsCfg, cfg, db, datasets, presigner),
-		Profiles: keptProfiles(athenaClient, db, cfg),
+		Profiles: keptProfiles(athenaClient, db, cfg), Timeline: store.NewTimeline(db, cfg.TableName),
 		Sampler:  dataset.NewAthenaRowSampler(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Programs: store.NewPrograms(db, cfg.TableName), Templates: catalog.TemplateFS(), SourceFetch: source.NewSafeClient(net.DefaultResolver, http.DefaultTransport.(*http.Transport).Clone()),
 		Apps: catalog, AppRegistry: store.NewApps(db, cfg.TableName, cfg.Stage), NewSigningKey: app.NewSigningKey, AppDeployer: buildAppDeployer(awsCfg), Installer: buildInstaller(awsCfg, cfg.InstallMachine),

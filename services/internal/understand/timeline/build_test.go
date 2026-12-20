@@ -1,0 +1,93 @@
+package timeline
+
+import (
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+)
+
+var t0 = time.Date(2026, 12, 20, 10, 0, 0, 0, time.UTC)
+
+func at(minutes int) time.Time { return t0.Add(time.Duration(minutes) * time.Minute) }
+
+func uploaded() dataset.Dataset {
+	return dataset.Dataset{ID: "taxi", Version: 1, Status: dataset.StatusReady, CreatedAt: t0, FlowStartedAt: at(1),
+		Schema: dataset.Schema{Status: dataset.SchemaConfirmed, ConfirmedBy: dataset.ReadByCEAP},
+		Costs: []dataset.StepCost{
+			{Step: "ingest", ReservedAt: at(1), StartedAt: at(2), EndedAt: at(5)},
+			{Step: "profile", StartedAt: at(5), EndedAt: at(7)},
+			{Step: "cube", StartedAt: at(9), EndedAt: at(14)},
+			{Step: "find-forecast", StartedAt: at(16), EndedAt: at(25)},
+		}}
+}
+
+func mark(step, trigger string, start, end int) Mark {
+	m := Mark{Step: step, Trigger: trigger, StartedAt: at(start), LastStarted: at(start)}
+	if end >= 0 {
+		m.EndedAt = at(end)
+	}
+	return m
+}
+
+func stepsOf(t Timeline) []string {
+	out := make([]string, len(t.Rows))
+	for i := range t.Rows {
+		out[i] = t.Rows[i].Step
+	}
+	return out
+}
+
+func TestBuildIsUnderstoodWhenTheBriefFollowsTheModels(t *testing.T) {
+	marks := []Mark{mark(StepReading, TriggerEvent, 7, 8), mark(StepAccept, TriggerCEAP, 8, 8), mark(StepBrief, TriggerEvent, 30, 31),
+		mark(StepModels, TriggerEvent, 15, 29), mark(StepModel, TriggerEvent, 30, -1)}
+	got := Build(uploaded(), marks, at(60))
+	want := []string{StepUpload, StepIngest, StepProfile, StepReading, StepAccept, StepCube, StepModels, StepForecast, StepModel, StepBrief}
+	if !slices.Equal(stepsOf(got), want) {
+		t.Fatalf("rows %v", stepsOf(got))
+	}
+	if got.State != Understood || got.Seconds != 31*60 || !got.UnderstoodAt.Equal(at(31)) {
+		t.Fatalf("state %s %d %v", got.State, got.Seconds, got.UnderstoodAt)
+	}
+	if r := got.Rows[1]; r.Trigger != TriggerUpload || r.Seconds != 180 {
+		t.Fatalf("the load inherits the upload trigger and its Glue times: %+v", r)
+	}
+	if r := got.Rows[7]; r.Trigger != TriggerEvent || r.Name != "Forecast" {
+		t.Fatalf("a finder inherits the models trigger: %+v", r)
+	}
+}
+
+func TestBuildStillWorksUntilTheModelsRanAfterABuiltTable(t *testing.T) {
+	got := Build(uploaded(), []Mark{mark(StepBrief, TriggerEvent, 15, 16)}, at(20))
+	if got.State != Working || got.Seconds != 20*60 {
+		t.Fatalf("a brief before the models is not the end: %s", got.State)
+	}
+	got = Build(uploaded(), []Mark{mark(StepModels, TriggerSchedule, 15, -1), mark(StepBrief, TriggerEvent, 15, 16)}, at(20))
+	if got.State != Working || got.Rows[slices.Index(stepsOf(got), StepModels)].State != StateRunning {
+		t.Fatalf("running models: %s %+v", got.State, got.Rows)
+	}
+}
+
+func TestBuildShowsAReadingThatWaitsForAPerson(t *testing.T) {
+	d := uploaded()
+	d.Schema = dataset.Schema{Status: dataset.SchemaProposed, Source: dataset.SourceRules}
+	d.Costs = d.Costs[:2]
+	got := Build(d, []Mark{mark(StepReading, TriggerEvent, 7, 8)}, at(90))
+	if got.State != WaitingFor || got.Waiting == "" || got.Seconds != 90*60 {
+		t.Fatalf("state %+v", got)
+	}
+	if r := got.Rows[len(got.Rows)-1]; r.Step != StepAccept || r.State != StateWaiting || r.Trigger != TriggerPerson {
+		t.Fatalf("accept row %+v", r)
+	}
+}
+
+func TestBuildCountsARerunAsRunning(t *testing.T) {
+	m := mark(StepCube, TriggerPerson, 9, 14)
+	m.LastStarted = at(40)
+	got := Build(uploaded(), []Mark{m}, at(45))
+	i := slices.Index(stepsOf(got), StepCube)
+	if r := got.Rows[i]; r.State != StateRunning || r.Trigger != TriggerPerson || !r.StartedAt.Equal(at(9)) {
+		t.Fatalf("cube %+v", r)
+	}
+}

@@ -490,6 +490,9 @@ milestone, what a user can do after it, its effort and its state.
   limits, behaviour under high load, failure modes and how we prove them.
 - [Install on AWS](docs/07-install-on-aws.md): account setup, deploy, first
   sign-in, cost and removal.
+- [New account and timeline](docs/16-new-account-and-timeline.md): the short
+  path to a dev stage with the `admin` / `admin` sign-in, and the driver that
+  times CEAP from an upload to its brief with nobody touching anything.
 - [GUI guide](docs/06-gui-guide.md): every page of the GUI (Home, Data,
   Programs, Apps, Settings), with screenshots.
 - [Customer journey](docs/03-customer-journey.md): how a new customer goes

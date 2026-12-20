@@ -32,6 +32,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
 	"github.com/quannh0308/ceap/services/internal/understand/story"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 type ProgramSchedules interface {
@@ -120,6 +121,8 @@ type Deps struct {
 	FreeAsk FreeAskDeps
 	// Writeup holds the parts of CEAP's brief; a stage that wires none answers 501.
 	Writeup WriteupDeps
+	// Timeline keeps when each understanding step of a version starts and ends; nil records nothing.
+	Timeline timeline.Recorder
 
 	Now    func() time.Time
 	Actor  func(context.Context) string
@@ -299,11 +302,16 @@ func (s *Server) PatchDatasetSchema(ctx context.Context, req gen.PatchDatasetSch
 	if req.Body.Meanings != nil {
 		c.Meanings = *req.Body.Meanings
 	}
+	before, err := dataset.ReadDataset(ctx, s.deps.Datasets, req.Id)
+	if err != nil {
+		return nil, err
+	}
 	schema, err := dataset.ConfirmSchema(ctx, s.deps.Datasets, s.deps.Profiles, c, s.deps.Actor(ctx), s.deps.Now())
 	if err != nil {
 		return nil, err
 	}
 	s.startChecksAfterConfirm(ctx, req.Id, req.Body.Version)
+	s.understandAfterConfirm(withTrigger(ctx, timeline.TriggerPerson), req.Id, req.Body.Version, before.Schema, schema)
 	return gen.PatchDatasetSchema200JSONResponse(convertSchema(schema)), nil
 }
 

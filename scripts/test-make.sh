@@ -56,5 +56,11 @@ if [ $? -ne 0 ] || ! grep -q 'e2e-dev skipped' <<<"$no_login"; then
 fi
 expect_stage_rejected e2e-dev "Dev"
 
+driver=$(node loadtest/timeline/drive.mjs --self-test 2>&1)
+if [ $? -ne 0 ] || ! grep -q 'route guard ok' <<<"$driver"; then
+  echo "the timeline driver's route guard or watch loop is wrong: $driver"
+  status=1
+fi
+
 [ "$status" -eq 0 ] && echo "make self-test: stage checks pass"
 exit "$status"

@@ -89,6 +89,7 @@ func main() {
 		Counter:  dataset.NewAthenaRuleCounter(athenaClient, cfg.Workgroup, cfg.TableCatalog, dataset.SleepContext),
 		Labeler:  llm.NewBedrockLabeler(llm.NewGuardedClient(llm.NewMetered(bedrockruntime.NewFromConfig(awsCfg), nil, store.FamilyOf), "proposer", logger), cfg.BedrockModelID),
 		Logger:   logger,
+		Timeline: store.NewTimeline(db, cfg.TableName),
 	}
 	lambda.Start(newHandler(deps))
 }

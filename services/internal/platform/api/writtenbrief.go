@@ -8,6 +8,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/built"
 	"github.com/quannh0308/ceap/services/internal/understand/domain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 	"github.com/quannh0308/ceap/services/internal/understand/writeup"
 )
 
@@ -99,5 +100,6 @@ func (s *Server) composeBrief(ctx context.Context, family string) error {
 	if !s.deps.Writeup.Compose || s.deps.Writeup.Composer == nil {
 		return nil
 	}
+	defer s.timeStep(ctx, family, timeline.StepBrief)()
 	return s.deps.Writeup.Composer.Compose(ctx, family)
 }

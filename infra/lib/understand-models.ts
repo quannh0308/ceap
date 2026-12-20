@@ -41,6 +41,8 @@ const NOVEL_HELD = "$count($verdicts[verdict = 'held' and novel = true])";
 const HYPOTHESES_JUDGE = `{'name': 'novel_held', 'value': ${NOVEL_HELD}, 'bar': 3, 'passed': ${NOVEL_HELD} >= 3}`;
 
 const NOW = '$states.context.State.EnteredTime';
+/** TRIGGER is what started a run, for the timeline: the catch-up schedule, a built cube, or a person's model run. */
+const TRIGGER = "($catchUp ? 'schedule' : ($cubeRunId != '' ? 'event' : 'person'))";
 /** CUBE_CLAIM_PK holds one item per CubeReady a run took, keyed by family, dataset, version and cube run, so a replay starts nothing. */
 export const CUBE_CLAIM_PK = `${MODEL_RUN_PREFIX}CUBEREADY`;
 const V6 = "$formatNumber($version, '000000')";
@@ -246,7 +248,7 @@ function entryStates(table: dynamodb.ITableV2, artifacts: string, api: string): 
       Assign: { unit: `{% $exists($states.result.Item.unit) ? $states.result.Item.unit.S : '${ROOT_UNIT}' %}` },
       Output: '{% $states.input %}', Catch: toFailure(), Next: 'PickFinders',
     },
-    PickFinders: invoke(api, "{% {'pickFinders': {'id': $dataset, 'version': $version, 'family': $family}} %}", 'RecordSkips', {
+    PickFinders: invoke(api, `{% {'pickFinders': {'id': $dataset, 'version': $version, 'family': $family, 'trigger': ${TRIGGER}}} %}`, 'RecordSkips', {
       Assign: { pick: '{% $states.result.Payload %}' }, Catch: toFailure(),
     }),
     RecordSkips: {
@@ -359,7 +361,7 @@ function endStates(table: dynamodb.ITableV2, fns: UnderstandFns): Record<string,
   const next = "{% {'catchUp': 'next', 'after': $states.context.Execution.Id} %}";
   const event = (payload: string, nextState: string) => ({ ...invoke(fns.catchUp, payload, nextState, { Catch: to(nextState) }), Arguments: { FunctionName: fns.catchUp, InvocationType: 'Event', Payload: payload } });
   return {
-    Refresh: invoke(fns.api, "{% {'refreshHome': $family} %}", 'RefreshKnowledge', { Catch: to('RefreshKnowledge') }),
+    Refresh: invoke(fns.api, "{% {'refreshHome': $family, 'after': 'models'} %}", 'RefreshKnowledge', { Catch: to('RefreshKnowledge') }),
     RefreshKnowledge: { ...invoke(fns.api, '', 'PickNext', { Catch: to('PickNext') }), Arguments: { FunctionName: fns.api, InvocationType: 'Event', Payload: "{% {'understandingRefresh': $family} %}" } },
     PickNext: { Type: 'Choice', Choices: [{ Condition: '{% $catchUp %}', Next: 'StartNext' }], Default: 'Understood' },
     StartNext: event(next, 'Understood'),

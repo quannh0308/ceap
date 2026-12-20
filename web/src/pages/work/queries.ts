@@ -10,6 +10,7 @@ export type Pin = components['schemas']['Pin'];
 export type Lineage = components['schemas']['Lineage'];
 export type SearchHit = components['schemas']['SearchHit'];
 export type Capability = components['schemas']['Capability'];
+export type Timeline = components['schemas']['DatasetTimeline'];
 
 export function usePipeline(id: string, enabled = true) {
   const api = useApi();
@@ -17,6 +18,17 @@ export function usePipeline(id: string, enabled = true) {
     queryKey: ['pipeline', id],
     queryFn: async () => readData(await api.GET('/families/{id}/pipeline', { params: { path: { id } } })),
     enabled: enabled && id !== '',
+  });
+}
+
+/** useTimeline reads the latest version's path from the upload to the brief, again every 30 s while CEAP works. */
+export function useTimeline(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['timeline', id],
+    queryFn: async () => readData(await api.GET('/datasets/{id}/timeline', { params: { path: { id } } })),
+    enabled: id !== '',
+    refetchInterval: (q) => (q.state.data?.state === 'working' ? 30_000 : false),
   });
 }
 

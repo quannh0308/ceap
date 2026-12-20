@@ -140,7 +140,19 @@ function ConfirmBar({ busy, error, onConfirm }: { busy: boolean; error: Error | 
   );
 }
 
-function ConfirmedBanner({ at, onEdit }: { at: string | null; onEdit: () => void }) {
+/** READ_BY_CEAP is who confirmed a reading CEAP accepted on its own; a person's confirm replaces it. */
+export const READ_BY_CEAP = 'ceap';
+
+function ConfirmedBanner({ at, by, onEdit }: { at: string | null; by: string | null; onEdit: () => void }) {
+  if (by === READ_BY_CEAP) {
+    return (
+      <Banner tone="info" icon="info">
+        Read by CEAP, not yet confirmed. CEAP was sure of this reading, so it accepted it{at ? ` on ${day(at)}` : ''} and went on without waiting.
+        Check it: a new key, time column or personal column builds the summary table again, and the models and the brief follow.{' '}
+        <Button variant="text" onClick={onEdit}>Check and confirm</Button>
+      </Banner>
+    );
+  }
   return (
     <p className="muted confirmed-line">
       Meanings confirmed{at ? ` on ${day(at)}` : ''}. Open a row for its chart and detail. <Button variant="text" onClick={onEdit}>Edit</Button>
@@ -174,7 +186,7 @@ export function DatasetColumns({ dataset, columns }: { dataset: Dataset; columns
   const packMeanings = usePackMeanings(dataset);
   return (
     <Card title={showEdit ? 'What each column means' : `Columns (${names.length})`}>
-      {confirmed && !editing && <ConfirmedBanner at={dataset.schema.confirmedAt} onEdit={() => setEditing(true)} />}
+      {confirmed && !editing && <ConfirmedBanner at={dataset.schema.confirmedAt} by={dataset.schema.confirmedBy} onEdit={() => setEditing(true)} />}
       {showEdit && <Banner tone="warning" icon="info">{describeSource(dataset.schema.source)} Check the roles, fix anything wrong, then confirm.</Banner>}
       <GrantNote hidden={dataset.personalHidden} />
       <SampleNote columns={columns} />

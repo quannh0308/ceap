@@ -10,9 +10,11 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 var rawValues = []string{"16254", "ZINC LACE BOX", "x.y@example.org"}
@@ -103,8 +105,8 @@ func TestProposeSchemaAsksTheLLMWithMaskedRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got.Source != dataset.SourceLLM || got.Status != dataset.SchemaProposed || got.EntityKey[0] != "stock_code" || got.TimeColumn != "invoice_date" {
-		t.Fatalf("schema = %+v", got)
+	if got.Source != dataset.SourceLLM || !got.AcceptedByCEAP() || got.EntityKey[0] != "stock_code" || got.TimeColumn != "invoice_date" {
+		t.Fatalf("CEAP accepts a confident reading on its own: %+v", got)
 	}
 	if !slices.Equal(got.PIIColumns, []string{"customer_id", "notes"}) || len(rig.repo.schemas) != 1 {
 		t.Fatalf("PII = %v, stored %d", got.PIIColumns, len(rig.repo.schemas))
@@ -190,5 +192,37 @@ func TestRefreshStoryGivesColumnsWithNoMeaningTheProposedOneAndKeepsTheOwners(t 
 	}
 	if got.Meanings["invoice"] != "the owner's words" || got.Meanings["quantity"] != "units sold on the line" || got.Status != dataset.SchemaConfirmed {
 		t.Fatalf("schema = %+v", got)
+	}
+}
+
+type marks struct{ begun, finished []string }
+
+func (m *marks) Begin(_ context.Context, _ string, _ int, step, trigger string, _ time.Time) error {
+	m.begun = append(m.begun, step+":"+trigger)
+	return nil
+}
+
+func (m *marks) Finish(_ context.Context, _ string, _ int, step, outcome string, _ time.Time) error {
+	m.finished = append(m.finished, step+":"+outcome)
+	return nil
+}
+
+func (m *marks) ReadMarks(context.Context, string, int) ([]timeline.Mark, error) { return nil, nil }
+
+func TestProposeSchemaRecordsTheReadingAndWhoAcceptedIt(t *testing.T) {
+	rig := newProposeRig(20)
+	m := &marks{}
+	rig.deps.Timeline = m
+	if _, err := ProposeSchema(context.Background(), rig.deps, "online_retail", 2); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(m.begun, []string{"reading:event", "accept:ceap"}) || !slices.Equal(m.finished, []string{"reading:llm", "accept:accepted by CEAP"}) {
+		t.Fatalf("marks %+v", m)
+	}
+	rig, m = newProposeRig(20), &marks{}
+	rig.deps.Timeline, rig.labeler.err = m, errors.New("ValidationException")
+	got, err := ProposeSchema(context.Background(), rig.deps, "online_retail", 2)
+	if err != nil || got.Status != dataset.SchemaProposed || len(m.begun) != 1 {
+		t.Fatalf("a rules-only reading waits for a person: %+v %+v %v", got, m, err)
 	}
 }

@@ -205,6 +205,9 @@ the tokens carry the admin's rights. The route is throttled to 1 request a
 second and exists on no other stage. Add the two fields to the secret by hand
 before you use it; anyone with the pair can start paid jobs on that stage.
 
+To stand up a new dev account fast and time CEAP on its own from an upload
+to its brief, see [new account and timeline](16-new-account-and-timeline.md).
+
 ## 5. Check the install
 
 `make smoke` runs every scenario against your stage, from upload to readout.

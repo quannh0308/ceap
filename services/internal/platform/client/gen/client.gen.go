@@ -679,6 +679,27 @@ func (e DatasetStatus) Valid() bool {
 	}
 }
 
+// Defines values for DatasetTimelineState.
+const (
+	DatasetTimelineStateUnderstood DatasetTimelineState = "understood"
+	DatasetTimelineStateWaiting    DatasetTimelineState = "waiting"
+	DatasetTimelineStateWorking    DatasetTimelineState = "working"
+)
+
+// Valid indicates whether the value is a known member of the DatasetTimelineState enum.
+func (e DatasetTimelineState) Valid() bool {
+	switch e {
+	case DatasetTimelineStateUnderstood:
+		return true
+	case DatasetTimelineStateWaiting:
+		return true
+	case DatasetTimelineStateWorking:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for DiagramCardBadge.
 const (
 	AI     DiagramCardBadge = "AI"
@@ -1810,6 +1831,60 @@ func (e StepRunsStarts) Valid() bool {
 	case StepRunsStartsPerson:
 		return true
 	case StepRunsStartsSchedule:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimelineStepState.
+const (
+	TimelineStepStateDone       TimelineStepState = "done"
+	TimelineStepStateNotStarted TimelineStepState = "not_started"
+	TimelineStepStateRunning    TimelineStepState = "running"
+	TimelineStepStateWaiting    TimelineStepState = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the TimelineStepState enum.
+func (e TimelineStepState) Valid() bool {
+	switch e {
+	case TimelineStepStateDone:
+		return true
+	case TimelineStepStateNotStarted:
+		return true
+	case TimelineStepStateRunning:
+		return true
+	case TimelineStepStateWaiting:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for TimelineStepTrigger.
+const (
+	TimelineStepTriggerCeap     TimelineStepTrigger = "ceap"
+	TimelineStepTriggerEvent    TimelineStepTrigger = "event"
+	TimelineStepTriggerPerson   TimelineStepTrigger = "person"
+	TimelineStepTriggerSchedule TimelineStepTrigger = "schedule"
+	TimelineStepTriggerSweep    TimelineStepTrigger = "sweep"
+	TimelineStepTriggerUpload   TimelineStepTrigger = "upload"
+)
+
+// Valid indicates whether the value is a known member of the TimelineStepTrigger enum.
+func (e TimelineStepTrigger) Valid() bool {
+	switch e {
+	case TimelineStepTriggerCeap:
+		return true
+	case TimelineStepTriggerEvent:
+		return true
+	case TimelineStepTriggerPerson:
+		return true
+	case TimelineStepTriggerSchedule:
+		return true
+	case TimelineStepTriggerSweep:
+		return true
+	case TimelineStepTriggerUpload:
 		return true
 	default:
 		return false
@@ -3503,6 +3578,30 @@ type DatasetSummary struct {
 	UpdatedAt time.Time     `json:"updatedAt"`
 	Version   int           `json:"version"`
 }
+
+// DatasetTimeline defines model for DatasetTimeline.
+type DatasetTimeline struct {
+	Id string `json:"id"`
+
+	// Seconds From the upload to the brief, or to now while CEAP still works or waits
+	Seconds int `json:"seconds"`
+
+	// State understood once the brief was written after every other step; waiting while a step needs a person
+	State        DatasetTimelineState `json:"state"`
+	Steps        []TimelineStep       `json:"steps"`
+	UnderstoodAt *time.Time           `json:"understoodAt,omitempty"`
+	UploadedAt   *time.Time           `json:"uploadedAt,omitempty"`
+	Version      int                  `json:"version"`
+
+	// Waiting What a person must do, when the state is waiting
+	Waiting *string `json:"waiting,omitempty"`
+
+	// Words The plain sentence the Pipeline tab shows, such as "From upload to understood, 42 min"
+	Words string `json:"words"`
+}
+
+// DatasetTimelineState understood once the brief was written after every other step; waiting while a step needs a person
+type DatasetTimelineState string
 
 // DatasetUpload defines model for DatasetUpload.
 type DatasetUpload struct {
@@ -7487,6 +7586,26 @@ type SuspectedFeature struct {
 	Feature string  `json:"feature"`
 }
 
+// TimelineStep defines model for TimelineStep.
+type TimelineStep struct {
+	EndedAt   *time.Time        `json:"endedAt,omitempty"`
+	Name      string            `json:"name"`
+	Outcome   *string           `json:"outcome,omitempty"`
+	Seconds   int               `json:"seconds"`
+	StartedAt *time.Time        `json:"startedAt,omitempty"`
+	State     TimelineStepState `json:"state"`
+	Step      string            `json:"step"`
+
+	// Trigger What started the step; ceap is CEAP accepting its own reading
+	Trigger TimelineStepTrigger `json:"trigger"`
+}
+
+// TimelineStepState defines model for TimelineStep.State.
+type TimelineStepState string
+
+// TimelineStepTrigger What started the step; ceap is CEAP accepting its own reading
+type TimelineStepTrigger string
+
 // Token defines model for Token.
 type Token struct {
 	ExpiresAt time.Time `json:"expiresAt"`
@@ -7891,6 +8010,12 @@ type ListDatasetProductsParams struct {
 // SetDatasetStatusColumnsJSONBody defines body for SetDatasetStatusColumns for application/json ContentType.
 type SetDatasetStatusColumnsJSONBody struct {
 	Enabled bool `json:"enabled"`
+}
+
+// GetDatasetTimelineParams defines parameters for GetDatasetTimeline.
+type GetDatasetTimelineParams struct {
+	// Version The version to read; the latest when left out
+	Version *int `form:"version,omitempty" json:"version,omitempty"`
 }
 
 // AbortUploadParams defines parameters for AbortUpload.
@@ -8719,6 +8844,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /datasets/{id}/story (the `GetFamilyStory` operationId).
 	GetFamilyStory(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetDatasetTimeline Read when each understanding step of a version started and ended, and what started it, from the upload to the written brief
+	//
+	// Corresponds with GET /datasets/{id}/timeline (the `GetDatasetTimeline` operationId).
+	GetDatasetTimeline(ctx context.Context, id DatasetId, params *GetDatasetTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// AbortUpload Cancel an upload in parts; S3 drops the parts and the version fails
 	//
@@ -10800,6 +10930,21 @@ func (c *Client) SetDatasetStatusColumns(ctx context.Context, id DatasetId, body
 // Corresponds with GET /datasets/{id}/story (the `GetFamilyStory` operationId).
 func (c *Client) GetFamilyStory(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetFamilyStoryRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetDatasetTimeline Read when each understanding step of a version started and ended, and what started it, from the upload to the written brief
+//
+// Corresponds with GET /datasets/{id}/timeline (the `GetDatasetTimeline` operationId).
+func (c *Client) GetDatasetTimeline(ctx context.Context, id DatasetId, params *GetDatasetTimelineParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDatasetTimelineRequest(c.Server, id, params)
 	if err != nil {
 		return nil, err
 	}
@@ -15494,6 +15639,67 @@ func NewGetFamilyStoryRequest(server string, id DatasetId) (*http.Request, error
 	queryURL, err := serverURL.Parse(operationPath)
 	if err != nil {
 		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetDatasetTimelineRequest constructs an http.Request for the GetDatasetTimeline method
+func NewGetDatasetTimelineRequest(server string, id DatasetId, params *GetDatasetTimelineParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/datasets/" + pathParam0 + "/timeline"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Version != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", *params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
 	}
 
 	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
@@ -20529,6 +20735,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /datasets/{id}/story (the `GetFamilyStory` operationId).
 	GetFamilyStoryWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFamilyStoryResponse, error)
 
+	// GetDatasetTimelineWithResponse Read when each understanding step of a version started and ended, and what started it, from the upload to the written brief
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /datasets/{id}/timeline (the `GetDatasetTimeline` operationId).
+	GetDatasetTimelineWithResponse(ctx context.Context, id DatasetId, params *GetDatasetTimelineParams, reqEditors ...RequestEditorFn) (*GetDatasetTimelineResponse, error)
+
 	// AbortUploadWithResponse Cancel an upload in parts; S3 drops the parts and the version fails
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -25172,6 +25385,68 @@ func (r GetFamilyStoryResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetFamilyStoryResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetDatasetTimelineResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DatasetTimeline
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDatasetTimelineResponse) GetJSON200() *DatasetTimeline {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetDatasetTimelineResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDatasetTimelineResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDatasetTimelineResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDatasetTimelineResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDatasetTimelineResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDatasetTimelineResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDatasetTimelineResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -32895,6 +33170,19 @@ func (c *ClientWithResponses) GetFamilyStoryWithResponse(ctx context.Context, id
 	return ParseGetFamilyStoryResponse(rsp)
 }
 
+// GetDatasetTimelineWithResponse Read when each understanding step of a version started and ended, and what started it, from the upload to the written brief
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /datasets/{id}/timeline (the `GetDatasetTimeline` operationId).
+func (c *ClientWithResponses) GetDatasetTimelineWithResponse(ctx context.Context, id DatasetId, params *GetDatasetTimelineParams, reqEditors ...RequestEditorFn) (*GetDatasetTimelineResponse, error) {
+	rsp, err := c.GetDatasetTimeline(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDatasetTimelineResponse(rsp)
+}
+
 // AbortUploadWithResponse Cancel an upload in parts; S3 drops the parts and the version fails
 //
 // Returns a wrapper object for the known response body format(s).
@@ -37564,6 +37852,53 @@ func ParseGetFamilyStoryResponse(rsp *http.Response) (*GetFamilyStoryResponse, e
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetDatasetTimelineResponse parses an HTTP response from a GetDatasetTimelineWithResponse call
+func ParseGetDatasetTimelineResponse(rsp *http.Response) (*GetDatasetTimelineResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDatasetTimelineResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DatasetTimeline
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

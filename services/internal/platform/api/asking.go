@@ -9,6 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/lambda/types"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 const (
@@ -92,6 +93,7 @@ func (s *Server) putAskingMark(ctx context.Context, in askInput, failure string)
 // AskFamily runs the family's question engine in the background and stores the run; a failed run is kept on the
 // asking mark for the next read.
 func (s *Server) AskFamily(ctx context.Context, id string) error {
+	defer s.timeStep(ctx, id, timeline.StepQuestions)()
 	f, _, err := s.loadFamily(ctx, id)
 	if err != nil {
 		return err

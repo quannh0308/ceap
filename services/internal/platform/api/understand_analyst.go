@@ -14,6 +14,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/analyst"
 	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 const (
@@ -137,6 +138,7 @@ func (s *Server) analystChecker(ctx context.Context, family string) (*analyst.Ch
 
 // RunAnalyst gathers the brief of one version, asks the analyst once with up to two repairs and returns its ideas.
 func (s *Server) RunAnalyst(ctx context.Context, b ModelBrief) (AnalystReply, error) {
+	defer s.timeStep(ctx, b.Family, timeline.StepAnalyst)()
 	k, err := s.analystChecker(ctx, b.Family)
 	if err != nil {
 		return AnalystReply{}, err
@@ -215,6 +217,7 @@ func (s *Server) athenaRows(ctx context.Context, sqlText string) ([][]string, er
 
 // ProposeActions builds the model-driven proposal of a trip or card family and stores it for a person's Accept.
 func (s *Server) ProposeActions(ctx context.Context, b ModelBrief) (Proposals, error) {
+	defer s.timeStep(ctx, b.Family, timeline.StepActions)()
 	if s.deps.Home.Blobs == nil || s.deps.FreeAsk.Athena.Client == nil {
 		return Proposals{Skip: "this stage keeps no blobs or has no Athena"}, nil
 	}

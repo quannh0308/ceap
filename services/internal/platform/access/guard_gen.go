@@ -376,6 +376,16 @@ func (g *Guard) GetDatasetStatusColumns(ctx context.Context, req gen.GetDatasetS
 	return resp, err
 }
 
+func (g *Guard) GetDatasetTimeline(ctx context.Context, req gen.GetDatasetTimelineRequestObject) (gen.GetDatasetTimelineResponseObject, error) {
+	c, err := g.check(ctx, "GetDatasetTimeline",
+		Ref{Kind: "dataset", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetDatasetTimeline(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetEnforce(ctx context.Context, req gen.GetEnforceRequestObject) (gen.GetEnforceResponseObject, error) {
 	c, err := g.check(ctx, "GetEnforce",
 		Ref{Kind: "signed_in", Right: "read"})

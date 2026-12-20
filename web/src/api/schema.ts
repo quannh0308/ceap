@@ -494,6 +494,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/datasets/{id}/timeline": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read when each understanding step of a version started and ended, and what started it, from the upload to the written brief */
+        get: operations["getDatasetTimeline"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/datasets/{id}/insights": {
         parameters: {
             query?: never;
@@ -3679,6 +3698,43 @@ export interface components {
             day: string;
             /** Format: int64 */
             count: number;
+        };
+        DatasetTimeline: {
+            id: string;
+            version: number;
+            /**
+             * @description understood once the brief was written after every other step; waiting while a step needs a person
+             * @enum {string}
+             */
+            state: "working" | "understood" | "waiting";
+            /** @description The plain sentence the Pipeline tab shows, such as "From upload to understood, 42 min" */
+            words: string;
+            /** @description What a person must do, when the state is waiting */
+            waiting?: string;
+            /** Format: date-time */
+            uploadedAt?: string;
+            /** Format: date-time */
+            understoodAt?: string;
+            /** @description From the upload to the brief, or to now while CEAP still works or waits */
+            seconds: number;
+            steps: components["schemas"]["TimelineStep"][];
+        };
+        TimelineStep: {
+            step: string;
+            name: string;
+            /** @enum {string} */
+            state: "done" | "running" | "waiting" | "not_started";
+            /**
+             * @description What started the step; ceap is CEAP accepting its own reading
+             * @enum {string}
+             */
+            trigger: "upload" | "event" | "schedule" | "sweep" | "person" | "ceap";
+            outcome?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            endedAt?: string;
+            seconds: number;
         };
         DatasetProfile: {
             id: string;
@@ -8443,6 +8499,34 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             502: components["responses"]["BadGateway"];
+        };
+    };
+    getDatasetTimeline: {
+        parameters: {
+            query?: {
+                /** @description The version to read; the latest when left out */
+                version?: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The steps in run order, the state and the time from the upload */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DatasetTimeline"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     getDatasetInsights: {

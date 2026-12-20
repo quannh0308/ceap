@@ -11,6 +11,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 // Understanding steps the hourly sweep can start for a family.
@@ -32,6 +33,7 @@ type UnderstoodStart struct {
 // family with a built cube and no current questions gets them asked in the background. A version loaded before the
 // ingest ran these steps catches up here, and a failed or running step is left alone.
 func (s *Server) UnderstandAll(ctx context.Context) error {
+	ctx = withTrigger(ctx, timeline.TriggerSweep)
 	started, err := s.understandMissing(ctx)
 	for _, x := range started {
 		slog.InfoContext(ctx, "understanding started", "family", x.Family, "step", x.Step)

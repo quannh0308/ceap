@@ -756,6 +756,33 @@ paths:
           $ref: "#/components/responses/Conflict"
         "502":
           $ref: "#/components/responses/BadGateway"
+  /datasets/{id}/timeline:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getDatasetTimeline
+      x-ceap-right: read
+      x-ceap-object: dataset:path.id
+      summary: Read when each understanding step of a version started and ended, and what started it, from the upload to the written brief
+      parameters:
+        - name: version
+          in: query
+          required: false
+          description: The version to read; the latest when left out
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: The steps in run order, the state and the time from the upload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/DatasetTimeline"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /datasets/{id}/insights:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -5986,6 +6013,46 @@ components:
         count:
           type: integer
           format: int64
+    DatasetTimeline:
+      type: object
+      required: [id, version, state, words, seconds, steps]
+      properties:
+        id: { type: string }
+        version: { type: integer }
+        state:
+          type: string
+          enum: [working, understood, waiting]
+          description: understood once the brief was written after every other step; waiting while a step needs a person
+        words:
+          type: string
+          description: The plain sentence the Pipeline tab shows, such as "From upload to understood, 42 min"
+        waiting:
+          type: string
+          description: What a person must do, when the state is waiting
+        uploadedAt: { type: string, format: date-time }
+        understoodAt: { type: string, format: date-time }
+        seconds:
+          type: integer
+          description: From the upload to the brief, or to now while CEAP still works or waits
+        steps:
+          type: array
+          items:
+            $ref: "#/components/schemas/TimelineStep"
+    TimelineStep:
+      type: object
+      required: [step, name, state, trigger, seconds]
+      properties:
+        step: { type: string }
+        name: { type: string }
+        state: { type: string, enum: [done, running, waiting, not_started] }
+        trigger:
+          type: string
+          enum: [upload, event, schedule, sweep, person, ceap]
+          description: What started the step; ceap is CEAP accepting its own reading
+        outcome: { type: string }
+        startedAt: { type: string, format: date-time }
+        endedAt: { type: string, format: date-time }
+        seconds: { type: integer }
     DatasetProfile:
       type: object
       required: [id, version, columns]

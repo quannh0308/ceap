@@ -11,12 +11,14 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/ingest/personal"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
 	"github.com/quannh0308/ceap/services/internal/understand/need"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 type RowSampler interface {
@@ -39,6 +41,26 @@ type ProposeDeps struct {
 	Apps     []string
 	Needs    NeedSaver
 	Personal dataset.PersonalReader
+	// Timeline records when the reading starts and ends, and whether CEAP accepted it; nil records nothing.
+	Timeline timeline.Recorder
+	Now      func() time.Time
+}
+
+func (d ProposeDeps) now() time.Time {
+	if d.Now == nil {
+		return time.Now().UTC()
+	}
+	return d.Now().UTC()
+}
+
+// record writes one timeline mark; a failed write is logged, so the reading never fails for its timeline.
+func (d ProposeDeps) record(ctx context.Context, write func(timeline.Recorder) error) {
+	if d.Timeline == nil {
+		return
+	}
+	if err := write(d.Timeline); err != nil {
+		d.Logger.WarnContext(ctx, "the timeline missed a mark", "error", err)
+	}
 }
 
 type NeedSaver interface {
@@ -54,11 +76,43 @@ func ProposeSchema(ctx context.Context, d ProposeDeps, id string, version int) (
 	if v.Status != dataset.StatusReady {
 		return dataset.Schema{}, &dataset.StatusError{ID: id, Version: version, Status: v.Status, Err: dataset.ErrNotReady}
 	}
+	d.record(ctx, func(r timeline.Recorder) error {
+		return r.Begin(ctx, id, version, timeline.StepReading, timeline.TriggerEvent, d.now())
+	})
 	cols, err := d.Profiles.ReadProfile(ctx, id, version)
 	if err != nil {
 		return dataset.Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
 	}
-	schema, changed, err := reusePreviousSchema(ctx, d, id, version, cols)
+	schema, err := readColumns(ctx, d, v, cols)
+	if err != nil {
+		return dataset.Schema{}, err
+	}
+	accepted, ok := dataset.AcceptReading(schema, cols, d.now())
+	if ok {
+		schema = accepted
+	}
+	if err := d.Repo.PutSchema(ctx, id, version, schema); err != nil {
+		return dataset.Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
+	}
+	d.Logger.InfoContext(ctx, "schema proposed", "dataset", id, "version", version,
+		"schemaStatus", schema.Status, "source", schema.Source, "piiColumns", len(schema.PIIColumns), "acceptedByCEAP", ok)
+	d.recordRead(ctx, id, version, schema.Source, ok)
+	return schema, nil
+}
+
+func (d ProposeDeps) recordRead(ctx context.Context, id string, version int, source string, accepted bool) {
+	at := d.now()
+	d.record(ctx, func(r timeline.Recorder) error { return r.Finish(ctx, id, version, timeline.StepReading, source, at) })
+	if accepted {
+		d.record(ctx, func(r timeline.Recorder) error {
+			return timeline.Point(ctx, r, id, version, timeline.StepAccept, timeline.TriggerCEAP, "accepted by CEAP", at)
+		})
+	}
+}
+
+// readColumns reuses the previous version's confirmed schema when its columns did not change, else asks for a fresh one.
+func readColumns(ctx context.Context, d ProposeDeps, v dataset.Dataset, cols []dataset.ColumnProfile) (dataset.Schema, error) {
+	schema, changed, err := reusePreviousSchema(ctx, d, v.ID, v.Version, cols)
 	if err != nil {
 		return dataset.Schema{}, err
 	}
@@ -70,11 +124,6 @@ func ProposeSchema(ctx context.Context, d ProposeDeps, id string, version int) (
 	if len(changed) > 0 {
 		schema.Reasons = append(schema.Reasons, "changed since the confirmed schema: "+strings.Join(changed, ", "))
 	}
-	if err := d.Repo.PutSchema(ctx, id, version, schema); err != nil {
-		return dataset.Schema{}, fmt.Errorf("propose schema %s version %d: %w", id, version, err)
-	}
-	d.Logger.InfoContext(ctx, "schema proposed", "dataset", id, "version", version,
-		"schemaStatus", schema.Status, "source", schema.Source, "piiColumns", len(schema.PIIColumns))
 	return schema, nil
 }
 

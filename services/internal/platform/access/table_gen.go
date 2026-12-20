@@ -40,6 +40,7 @@ var Rows = map[string]Row{
 	"GetDatasetInsights":      {Operation: "getDatasetInsights", Right: "read", Object: "dataset:path.id"},
 	"GetDatasetProfile":       {Operation: "getDatasetProfile", Right: "read", Object: "dataset:path.id"},
 	"GetDatasetStatusColumns": {Operation: "getDatasetStatusColumns", Right: "read", Object: "dataset:path.id"},
+	"GetDatasetTimeline":      {Operation: "getDatasetTimeline", Right: "read", Object: "dataset:path.id"},
 	"GetEnforce":              {Operation: "getEnforce", Right: "read", Object: "signed_in"},
 	"GetFamilyPacks":          {Operation: "getFamilyPacks", Right: "read", Object: "family:path.id"},
 	"GetFamilyQuestions":      {Operation: "getFamilyQuestions", Right: "read", Object: "dataset:path.id"},

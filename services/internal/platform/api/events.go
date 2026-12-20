@@ -61,6 +61,8 @@ type LearnBrainsEvent struct {
 type RefreshHomeEvent struct {
 	RefreshHome    string `json:"refreshHome"`
 	RefreshProgram string `json:"refreshProgram"`
+	// After is "models" when the understand-with-models run sends it at its end, so the models step ends here.
+	After string `json:"after,omitempty"`
 }
 
 type monitorGateEvent struct {
@@ -146,7 +148,7 @@ func routeScheduled(ctx context.Context, raw json.RawMessage, runs ScheduledRunn
 		_, err := runs.MineQuestions(ctx, e.MineQuestions)
 		return true, err
 	case e.RefreshHome != "" || e.RefreshProgram != "":
-		return true, runs.RefreshHome(ctx, e.RefreshHome, e.RefreshProgram)
+		return true, runs.RefreshHome(withAfter(ctx, e.After), e.RefreshHome, e.RefreshProgram)
 	case e.MonitorGate != nil:
 		return true, runs.MonitorGate(ctx, *e.MonitorGate)
 	case e.RemedyCheck != nil:

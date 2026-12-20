@@ -17,6 +17,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/packs"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 var ErrBrainJobMissing = errors.New("this stage has no brain job")
@@ -266,8 +267,12 @@ func (s *Server) startFirstModels(ctx context.Context, f home.Family) error {
 		mode = brain.ModeCount
 	}
 	for i := range f.Labels {
-		if _, err := brain.StartFirst(ctx, claim, s.deps.Home.Learn, f, f.Labels[i], mode, s.deps.Now().UTC()); err != nil {
+		started, err := brain.StartFirst(ctx, claim, s.deps.Home.Learn, f, f.Labels[i], mode, s.deps.Now().UTC())
+		if err != nil {
 			return err
+		}
+		if started {
+			s.beginStep(ctx, familyVersions(f), timeline.StepModel, triggerOf(ctx))
 		}
 	}
 	return nil

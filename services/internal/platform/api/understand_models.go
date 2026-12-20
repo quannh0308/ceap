@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -12,6 +13,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/finders"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 // FinderPicker answers the understand-with-models machine's PickFinders state and the catch-up's candidate list.
@@ -48,6 +50,7 @@ func (s *Server) PickFinders(ctx context.Context, e CubePlanEvent) (finders.Pick
 	if err := dataset.ValidateDatasetID(e.ID); err != nil {
 		return finders.Picked{}, err
 	}
+	s.beginStep(ctx, s.memberVersions(ctx, cmp.Or(e.Family, e.ID)), timeline.StepModels, cmp.Or(e.Trigger, timeline.TriggerEvent))
 	t, err := business.LoadVersion(ctx, s.cubeSources(), e.ID, e.Version)
 	if err != nil {
 		return finders.Picked{}, err

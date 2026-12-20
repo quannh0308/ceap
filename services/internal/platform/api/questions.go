@@ -11,6 +11,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 type QuestionMiner interface {
@@ -105,6 +106,7 @@ func (s *Server) startMining(ctx context.Context, id string) error {
 }
 
 func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored, error) {
+	defer s.timeStep(ctx, id, timeline.StepQuestions)()
 	reach, err := s.familyReach(ctx, id)
 	if err != nil {
 		return business.Stored{}, err
