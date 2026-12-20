@@ -11,6 +11,7 @@ import { Card, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ViewToggle, readView } from '../work/Flows';
 import { useUnderstood } from './homeQueries';
 import { NotReady } from './NotReady';
+import { PeakReplayCard } from './PeakReplay';
 
 type ModelPageData = components['schemas']['ModelPage'];
 type ModelRun = components['schemas']['ModelRun'];
@@ -176,6 +177,12 @@ function subtitle(name: Finder, version?: number): string {
   return `What CEAP found with this model${version ? ` in version ${version}` : ''}.`;
 }
 
+/** FinderExtras are the cards one finder adds: every idea for the ideas, the peak push replay for the forecast. */
+function FinderExtras({ id, name, engineer }: { id: string; name: Finder; engineer: boolean }) {
+  if (name === 'ideas') return <Ideas id={id} />;
+  return name === 'forecast' ? <PeakReplayCard id={id} engineer={engineer} /> : null;
+}
+
 function ModelBody({ id, name, page }: { id: string; name: Finder; page: ModelPageData }) {
   const engineerAllowed = useUnderstood(id).data?.engineer ?? false;
   const [view, setView] = useState(readView);
@@ -185,7 +192,7 @@ function ModelBody({ id, name, page }: { id: string; name: Finder; page: ModelPa
         actions={engineerAllowed ? <ViewToggle view={view} onChange={setView} /> : undefined} />
       <OtherModels id={id} finder={name} />
       <Found page={page} />
-      {name === 'ideas' && <Ideas id={id} />}
+      <FinderExtras id={id} name={name} engineer={engineerAllowed && view === 'engineer'} />
       <Check page={page} engineer={engineerAllowed && view === 'engineer'} />
       <Runs id={id} finder={name} page={page} />
     </div>

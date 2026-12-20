@@ -915,6 +915,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/peak-replay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test" */
+        get: operations["getPeakReplay"];
+        put?: never;
+        /** Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened */
+        post: operations["startPeakReplay"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pins/{id}": {
         parameters: {
             query?: never;
@@ -6230,6 +6250,63 @@ export interface components {
         ModelRunRequest: {
             version: number;
         };
+        PeakReplayRequest: {
+            /**
+             * Format: date
+             * @description The last day the replay forecast may read
+             * @example 2016-11-30
+             */
+            origin: string;
+        };
+        PeakReplaySlot: {
+            zone: string;
+            name: string;
+            /** Format: date-time */
+            at: string;
+            /**
+             * Format: double
+             * @description Forecast rides in the pushed zone-hour
+             */
+            forecast: number;
+            /**
+             * Format: double
+             * @description Rides the data holds for the pushed zone-hour
+             */
+            actual: number;
+            held: string;
+            heldName: string;
+            /** Format: double */
+            heldForecast: number;
+            /** Format: double */
+            heldActual: number;
+        };
+        /** @description The peak push of a past window, read against what happened; no push was sent, so it shows the plan and its read, not an effect */
+        PeakReplay: {
+            /** @description none, forecasting, failed, no_peaks or sent */
+            state: string;
+            /** @example replay, not a test */
+            label: string;
+            /** Format: date */
+            origin?: string;
+            runId?: string;
+            reason?: string;
+            plan?: components["schemas"]["PeakPushPlan"];
+            slots?: components["schemas"]["PeakReplaySlot"][];
+            rides?: components["schemas"]["GuidanceRead"];
+            speed?: components["schemas"]["GuidanceRead"];
+            /** @description The test topic the plan went to */
+            topic?: string;
+            messageId?: string;
+            text?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            /** Format: date-time */
+            sentAt?: string;
+            /** @description The query that read the replay forecast */
+            sql?: string;
+            /** @description The query that read what happened */
+            afterSql?: string;
+        };
         PeakSlot: {
             /** @description The zone id; the page shows the name */
             zone: string;
@@ -8996,6 +9073,63 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getPeakReplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The replay, or state none when no replay was started */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeakReplay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    startPeakReplay: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PeakReplayRequest"];
+            };
+        };
+        responses: {
+            /** @description The replay as it stands after the call */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PeakReplay"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
             501: components["responses"]["NotImplemented"];
         };
     };

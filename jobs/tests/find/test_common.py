@@ -76,7 +76,7 @@ def test_judges_pass_on_their_side_of_the_bar() -> None:
 def test_finder_tables_are_named_per_dataset() -> None:
     assert finder_table("c", "nyc_yellow", "forecast") == "c.ceap.ds_nyc_yellow__find_forecast"
     assert finder_table("c", "nyc_yellow", "hypotheses") == "c.ceap.ds_nyc_yellow__hypotheses"
-    assert set(BODIES) == {*FINDERS, "hypotheses"}
+    assert set(BODIES) == {*FINDERS, "forecast_replay", "hypotheses"}
 
 
 def test_the_run_record_holds_the_judge_and_the_skip_reason() -> None:

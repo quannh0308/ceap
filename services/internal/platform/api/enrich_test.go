@@ -106,3 +106,30 @@ func TestAnAlertCountSaysItsBudgetAndWhatItFeeds(t *testing.T) {
 		t.Fatalf("feeds: %q", got)
 	}
 }
+
+func TestATripFamilyWithNoZoneLookupOfItsOwnReadsTheInstallsLoadedOne(t *testing.T) {
+	ctx := context.Background()
+	s, h, _, _ := newSweepFixture(t)
+	taxi, _, err := s.loadFamily(ctx, "taxi_trips")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all, err := s.familyEnriched(ctx, taxi); err != nil || len(all) != 0 {
+		t.Fatalf("no lookup in the install gave %+v %v", all, err)
+	}
+	h.deps.Datasets.(shopCatalog).sets[cube.SourceZones] = dataset.Dataset{ID: cube.SourceZones, Version: 3, Status: dataset.StatusReady, RowCount: 265}
+	all, err := s.familyEnriched(ctx, taxi)
+	if z := all[cube.SourceZones]; err != nil || !z.Ready() || z.Dataset != cube.SourceZones || z.Version != 3 || z.Source.Join["place"] != "location_id" {
+		t.Fatalf("the shared lookup read %+v %v", all, err)
+	}
+	if _, kept := h.blobs.items["ENRICH#taxi_trips/SOURCE#taxi_zones"]; kept {
+		t.Fatal("reading the shared lookup wrote a source to the family")
+	}
+	shop, _, err := s.loadFamily(ctx, "shop_orders")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if all, err := s.familyEnriched(ctx, shop); err != nil || len(all) != 0 {
+		t.Fatalf("data that is not trips read the zone lookup: %+v %v", all, err)
+	}
+}

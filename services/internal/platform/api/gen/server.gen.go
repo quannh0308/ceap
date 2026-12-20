@@ -5898,6 +5898,61 @@ type PeakPushPlan struct {
 	Waits string `json:"waits"`
 }
 
+// PeakReplay The peak push of a past window, read against what happened; no push was sent, so it shows the plan and its read, not an effect
+type PeakReplay struct {
+	// AfterSql The query that read what happened
+	AfterSql *string `json:"afterSql,omitempty"`
+
+	// Label Example: replay, not a test
+	Label     string              `json:"label"`
+	MessageId *string             `json:"messageId,omitempty"`
+	Origin    *openapi_types.Date `json:"origin,omitempty"`
+
+	// Plan A push to riders before forecast traffic peaks, sent by the owner's own app; CEAP holds no device token
+	Plan   *PeakPushPlan     `json:"plan,omitempty"`
+	Reason *string           `json:"reason,omitempty"`
+	Rides  *GuidanceRead     `json:"rides,omitempty"`
+	RunId  *string           `json:"runId,omitempty"`
+	SentAt *time.Time        `json:"sentAt,omitempty"`
+	Slots  *[]PeakReplaySlot `json:"slots,omitempty"`
+	Speed  *GuidanceRead     `json:"speed,omitempty"`
+
+	// Sql The query that read the replay forecast
+	Sql       *string    `json:"sql,omitempty"`
+	StartedAt *time.Time `json:"startedAt,omitempty"`
+
+	// State none, forecasting, failed, no_peaks or sent
+	State string  `json:"state"`
+	Text  *string `json:"text,omitempty"`
+
+	// Topic The test topic the plan went to
+	Topic *string `json:"topic,omitempty"`
+}
+
+// PeakReplayRequest defines model for PeakReplayRequest.
+type PeakReplayRequest struct {
+	// Origin The last day the replay forecast may read
+	//
+	// Example: 2016-11-30
+	Origin openapi_types.Date `json:"origin"`
+}
+
+// PeakReplaySlot defines model for PeakReplaySlot.
+type PeakReplaySlot struct {
+	// Actual Rides the data holds for the pushed zone-hour
+	Actual float64   `json:"actual"`
+	At     time.Time `json:"at"`
+
+	// Forecast Forecast rides in the pushed zone-hour
+	Forecast     float64 `json:"forecast"`
+	Held         string  `json:"held"`
+	HeldActual   float64 `json:"heldActual"`
+	HeldForecast float64 `json:"heldForecast"`
+	HeldName     string  `json:"heldName"`
+	Name         string  `json:"name"`
+	Zone         string  `json:"zone"`
+}
+
 // PeakSlot defines model for PeakSlot.
 type PeakSlot struct {
 	// At The start of the peak hour
@@ -7983,6 +8038,9 @@ type SetRowNounJSONRequestBody SetRowNounJSONBody
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
 
+// StartPeakReplayJSONRequestBody defines body for StartPeakReplay for application/json ContentType.
+type StartPeakReplayJSONRequestBody = PeakReplayRequest
+
 // SetPeakFeePolicyJSONRequestBody defines body for SetPeakFeePolicy for application/json ContentType.
 type SetPeakFeePolicyJSONRequestBody = PeakFeePolicy
 
@@ -8294,6 +8352,12 @@ type ServerInterface interface {
 	// SetFamilyPacks Confirm the active packs of a family; the roles and questions are mined again
 	// (PUT /families/{id}/packs)
 	SetFamilyPacks(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetPeakReplay Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
+	// (GET /families/{id}/peak-replay)
+	GetPeakReplay(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// StartPeakReplay Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+	// (POST /families/{id}/peak-replay)
+	StartPeakReplay(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
 	// (GET /families/{id}/pipeline)
 	GetPipeline(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -10681,6 +10745,58 @@ func (siw *ServerInterfaceWrapper) SetFamilyPacks(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetFamilyPacks(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetPeakReplay operation middleware
+func (siw *ServerInterfaceWrapper) GetPeakReplay(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetPeakReplay(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartPeakReplay operation middleware
+func (siw *ServerInterfaceWrapper) StartPeakReplay(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartPeakReplay(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13221,6 +13337,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/domain", wrapper.SetFamilyDomain)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/policies/peak-fee", wrapper.GetPeakFeePolicy)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/policies/peak-fee", wrapper.SetPeakFeePolicy)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/peak-replay", wrapper.GetPeakReplay)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/peak-replay", wrapper.StartPeakReplay)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pins/{id}/rerun", wrapper.RerunPin)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineage", wrapper.GetLineage)
@@ -18645,6 +18763,177 @@ func (response SetFamilyPacks502JSONResponse) VisitSetFamilyPacksResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPeakReplayRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetPeakReplayResponseObject interface {
+	VisitGetPeakReplayResponse(w http.ResponseWriter) error
+}
+
+type GetPeakReplay200JSONResponse PeakReplay
+
+func (response GetPeakReplay200JSONResponse) VisitGetPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPeakReplay401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetPeakReplay401JSONResponse) VisitGetPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPeakReplay404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetPeakReplay404JSONResponse) VisitGetPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetPeakReplay501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetPeakReplay501JSONResponse) VisitGetPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPeakReplayRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *StartPeakReplayJSONRequestBody
+}
+
+type StartPeakReplayResponseObject interface {
+	VisitStartPeakReplayResponse(w http.ResponseWriter) error
+}
+
+type StartPeakReplay202JSONResponse PeakReplay
+
+func (response StartPeakReplay202JSONResponse) VisitStartPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(202)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPeakReplay400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartPeakReplay400JSONResponse) VisitStartPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPeakReplay401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartPeakReplay401JSONResponse) VisitStartPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPeakReplay403JSONResponse struct{ ForbiddenJSONResponse }
+
+func (response StartPeakReplay403JSONResponse) VisitStartPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ForbiddenJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(403)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPeakReplay404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartPeakReplay404JSONResponse) VisitStartPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPeakReplay409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartPeakReplay409JSONResponse) VisitStartPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartPeakReplay501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response StartPeakReplay501JSONResponse) VisitStartPeakReplayResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -24723,6 +25012,12 @@ type StrictServerInterface interface {
 	// SetFamilyPacks Confirm the active packs of a family; the roles and questions are mined again
 	// (PUT /families/{id}/packs)
 	SetFamilyPacks(ctx context.Context, request SetFamilyPacksRequestObject) (SetFamilyPacksResponseObject, error)
+	// GetPeakReplay Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
+	// (GET /families/{id}/peak-replay)
+	GetPeakReplay(ctx context.Context, request GetPeakReplayRequestObject) (GetPeakReplayResponseObject, error)
+	// StartPeakReplay Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+	// (POST /families/{id}/peak-replay)
+	StartPeakReplay(ctx context.Context, request StartPeakReplayRequestObject) (StartPeakReplayResponseObject, error)
 	// GetPipeline Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts
 	// (GET /families/{id}/pipeline)
 	GetPipeline(ctx context.Context, request GetPipelineRequestObject) (GetPipelineResponseObject, error)
@@ -27122,6 +27417,65 @@ func (sh *strictHandler) SetFamilyPacks(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetFamilyPacksResponseObject); ok {
 		if err := validResponse.VisitSetFamilyPacksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetPeakReplay operation middleware
+func (sh *strictHandler) GetPeakReplay(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetPeakReplayRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetPeakReplay(ctx, request.(GetPeakReplayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetPeakReplay")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetPeakReplayResponseObject); ok {
+		if err := validResponse.VisitGetPeakReplayResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartPeakReplay operation middleware
+func (sh *strictHandler) StartPeakReplay(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request StartPeakReplayRequestObject
+
+	request.Id = id
+
+	var body StartPeakReplayJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartPeakReplay(ctx, request.(StartPeakReplayRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartPeakReplay")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartPeakReplayResponseObject); ok {
+		if err := validResponse.VisitStartPeakReplayResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

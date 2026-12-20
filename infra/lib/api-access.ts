@@ -8,7 +8,7 @@ import { anomalyJobName } from './anomaly-job';
 import { checksMachineArn } from './checks-workflow';
 import { copierName, importMachineArn } from './import-workflow';
 import { logrunMachineArn } from './logs-workflow';
-import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, busName, checksJobName, cubeJobName, monitorJobName, rollupJobName, scoreJobName, statusJobName } from './ingest-jobs';
+import { REPLAY_PREFIX, UPLOADS_PREFIX, brainJobName, busName, checksJobName, cubeJobName, finderJobName, monitorJobName, rollupJobName, scoreJobName, statusJobName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
 export interface ApiAccessProps {
@@ -83,6 +83,8 @@ export function datasetOwnerSecretArn(config: StageConfig): string {
 export const NEED_REQUESTS_PREFIX = 'handoff/needs/';
 export const PINS_PREFIX = 'pins/';
 
+const forecastJobName = (config: StageConfig) => finderJobName(config, 'find-forecast');
+
 export function buildConnectStatements(props: RunAccessProps): iam.PolicyStatement[] {
   const arn = (service: string, resource: string) => buildArn(props.config, service, resource);
   return [
@@ -100,7 +102,7 @@ export function buildConnectStatements(props: RunAccessProps): iam.PolicyStateme
     new iam.PolicyStatement({ actions: ['glue:GetJob', 'glue:GetJobRun'], resources: [arn('glue', `job/ceap-${props.config.stage}-*`)] }),
     new iam.PolicyStatement({
       actions: ['glue:StartJobRun'],
-      resources: [checksJobName, anomalyJobName, rollupJobName, statusJobName, brainJobName, monitorJobName, scoreJobName, cubeJobName].map((name) => arn('glue', `job/${name(props.config)}`)),
+      resources: [checksJobName, anomalyJobName, rollupJobName, statusJobName, brainJobName, monitorJobName, scoreJobName, cubeJobName, forecastJobName].map((name) => arn('glue', `job/${name(props.config)}`)),
     }),
     ...buildSmokeStatements(props),
   ];

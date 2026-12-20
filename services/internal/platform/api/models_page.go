@@ -21,7 +21,7 @@ const (
 	pageVersions = 10
 	reasonCap    = 300
 	// pageFormat is part of a kept page's key, so a change to the page words reads the run again.
-	pageFormat = 3
+	pageFormat = 4
 )
 
 // modelRuns reads the run records of the shown version and the versions before it, newest version first.
@@ -60,7 +60,7 @@ func (s *Server) readPage(ctx context.Context, f home.Family, p cube.Plan, finde
 	if err != nil {
 		return findings.Page{}, fmt.Errorf("read the %s page of %s v%d: %w", finder, p.Dataset, p.Version, err)
 	}
-	names, err := s.zoneNames(ctx, f.ID)
+	names, err := s.zoneNames(ctx, f)
 	if err != nil {
 		return findings.Page{}, err
 	}
@@ -77,8 +77,8 @@ func (s *Server) readPage(ctx context.Context, f home.Family, p cube.Plan, finde
 	return page, s.deps.Home.Blobs.PutBlob(ctx, pk, sk, body, s.deps.Now())
 }
 
-func (s *Server) zoneNames(ctx context.Context, family string) (cube.ZoneNames, error) {
-	enriched, err := cube.ReadEnriched(ctx, s.deps.Home.Blobs, family)
+func (s *Server) zoneNames(ctx context.Context, f home.Family) (cube.ZoneNames, error) {
+	enriched, err := s.familyEnriched(ctx, f)
 	if err != nil {
 		return nil, err
 	}

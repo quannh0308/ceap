@@ -211,10 +211,14 @@ func cmpOr(a, b string) string {
 	return a
 }
 
-// familyEnriched reads a family's sources and moves each import that is still loading to its dataset's state.
+// familyEnriched reads a family's sources and moves each import that is still loading to its dataset's state. Trip
+// data with places and no zone lookup of its own reads the install's loaded one, so every taxi family names its zones.
 func (s *Server) familyEnriched(ctx context.Context, f home.Family) (map[string]cube.Enriched, error) {
 	all, err := cube.ReadEnriched(ctx, s.deps.Home.Blobs, f.ID)
 	if err != nil {
+		return nil, err
+	}
+	if err := s.addSharedZones(ctx, f, all); err != nil {
 		return nil, err
 	}
 	for id := range all {
@@ -236,6 +240,31 @@ func (s *Server) familyEnriched(ctx context.Context, f home.Family) (map[string]
 		all[id] = e
 	}
 	return all, nil
+}
+
+// addSharedZones gives a trip family with places and no zone lookup of its own the install's loaded lookup: the
+// lookup is one public table whichever family loaded it.
+func (s *Server) addSharedZones(ctx context.Context, f home.Family, all map[string]cube.Enriched) error {
+	if _, own := all[cube.SourceZones]; own || s.deps.Datasets == nil {
+		return nil
+	}
+	p, ok, err := s.storyMember(ctx, f)
+	if err != nil || !ok || p.Shape != cube.ShapeTrip || p.Place == "" {
+		return err
+	}
+	src, _ := cube.CandidateByID(cube.SourceZones)
+	v, err := s.deps.Datasets.GetLatestDataset(ctx, src.Dataset)
+	if errors.Is(err, dataset.ErrNotFound) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	e := cube.Enriched{Source: src, Dataset: src.Dataset}
+	if loaded(&e, v, s.deps.Now()) {
+		all[cube.SourceZones] = e
+	}
+	return nil
 }
 
 // familyModels are the family's outcome models that passed their judge, for the model rung.

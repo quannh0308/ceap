@@ -90,6 +90,7 @@ export function buildFlowHandlers(base: string, rowsOf: (id: string) => number |
     http.get(`${base}/families/:id/findings`, ({ params }) => HttpResponse.json(buildDemoFindings(String(params.id)))),
     http.get(`${base}/families/:id/models/:finder`, ({ params }) =>
       HttpResponse.json(buildDemoModelPage(String(params.id), String(params.finder) as components['schemas']['FinderName']))),
+    http.get(`${base}/families/:id/peak-replay`, () => HttpResponse.json({ state: 'none', label: 'replay, not a test' })),
     http.get(`${base}/families/:id/hypotheses`, ({ params }) => HttpResponse.json({ id: String(params.id), items: [], novelHeld: 0 })),
     http.get(`${base}/families/:id/understood`, ({ params }) => HttpResponse.json(buildDemoUnderstood(String(params.id), rowsOf(String(params.id)) ?? 0))),
   ];

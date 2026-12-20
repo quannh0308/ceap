@@ -1390,6 +1390,57 @@ paths:
           $ref: "#/components/responses/NotFound"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /families/{id}/peak-replay:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getPeakReplay
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
+      responses:
+        "200":
+          description: The replay, or state none when no replay was started
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeakReplay"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
+    post:
+      operationId: startPeakReplay
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Start or finish the peak push replay from an origin day; the forecast knows only the days up to the origin, the plan goes only to the stage's test topic, and the days after are read as what happened
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PeakReplayRequest"
+      responses:
+        "202":
+          description: The replay as it stands after the call
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/PeakReplay"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "403":
+          $ref: "#/components/responses/Forbidden"
+        "404":
+          $ref: "#/components/responses/NotFound"
+        "409":
+          $ref: "#/components/responses/Conflict"
+        "501":
+          $ref: "#/components/responses/NotImplemented"
   /pins/{id}:
     parameters:
       - $ref: "#/components/parameters/PinId"
@@ -9134,6 +9185,45 @@ components:
       required: [version]
       properties:
         version: { type: integer, minimum: 1 }
+    PeakReplayRequest:
+      type: object
+      required: [origin]
+      properties:
+        origin: { type: string, format: date, example: "2016-11-30", description: The last day the replay forecast may read }
+    PeakReplaySlot:
+      type: object
+      required: [zone, name, at, forecast, actual, held, heldName, heldForecast, heldActual]
+      properties:
+        zone: { type: string }
+        name: { type: string }
+        at: { type: string, format: date-time }
+        forecast: { type: number, format: double, description: Forecast rides in the pushed zone-hour }
+        actual: { type: number, format: double, description: Rides the data holds for the pushed zone-hour }
+        held: { type: string }
+        heldName: { type: string }
+        heldForecast: { type: number, format: double }
+        heldActual: { type: number, format: double }
+    PeakReplay:
+      type: object
+      description: The peak push of a past window, read against what happened; no push was sent, so it shows the plan and its read, not an effect
+      required: [state, label]
+      properties:
+        state: { type: string, description: "none, forecasting, failed, no_peaks or sent" }
+        label: { type: string, example: "replay, not a test" }
+        origin: { type: string, format: date }
+        runId: { type: string }
+        reason: { type: string }
+        plan: { $ref: "#/components/schemas/PeakPushPlan" }
+        slots: { type: array, items: { $ref: "#/components/schemas/PeakReplaySlot" } }
+        rides: { $ref: "#/components/schemas/GuidanceRead" }
+        speed: { $ref: "#/components/schemas/GuidanceRead" }
+        topic: { type: string, description: The test topic the plan went to }
+        messageId: { type: string }
+        text: { type: string }
+        startedAt: { type: string, format: date-time }
+        sentAt: { type: string, format: date-time }
+        sql: { type: string, description: The query that read the replay forecast }
+        afterSql: { type: string, description: The query that read what happened }
     PeakSlot:
       type: object
       required: [zone, name, at, sendAt, rides, low, high, held, heldName, text]
