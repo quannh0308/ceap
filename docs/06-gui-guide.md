@@ -145,8 +145,8 @@ page. Each page has its own address, so you can share a link to it.
   CEAP analysed, 3 things it learnt, what it built, what runs on its
   own, what it costs a day and 3 suggested actions, each with a **More**
   fold that shows "CEAP read this as: ...". A practice from the
-  industry shows its state (for example "Already in force · Not yours
-  to set") and source. When CEAP does not recognise the kind of data,
+  industry shows its state (for example "In force · Not yours", with
+  the full words in its tooltip) and source. When CEAP does not recognise the kind of data,
   the brief says so and offers **Pick a kind**. The menu item **Brief**
   becomes **Your notes**.
 - **Summary** leads with **What CEAP understood**, drawn by the default
