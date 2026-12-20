@@ -1,6 +1,7 @@
 import { count, percent, sentence } from '../../lib/format';
 import type { Tone } from '../../ui/Chip';
 import type { DataBrain, Driver, LearnedModel, SuggestedAction } from './homeQueries';
+import { plainWords } from '../../lib/plainWords';
 
 export const MODEL_STATES: Record<string, { label: string; tone: Tone; text: string }> = {
   champion: { label: 'In use', tone: 'success', text: 'CEAP uses it to rank actions.' },
@@ -99,7 +100,7 @@ export function describeLabelCount(model: LearnedModel): string | undefined {
   if (model.examples <= 0) return undefined;
   const noun = ENTITY_NOUNS[model.entity ?? ''] ?? 'examples';
   const rows = model.card?.population ? ` on the rows where ${model.card.population}` : '';
-  return `Labels in this data: ${count(model.positives)} of ${count(model.examples)} ${noun}${rows} have this outcome (${percent(model.positives / model.examples)}).`;
+  return plainWords(`Labels in this data: ${count(model.positives)} of ${count(model.examples)} ${noun}${rows} have this outcome (${percent(model.positives / model.examples)}).`);
 }
 
 /** describeLabelDrivers names the drivers the outcome is defined from: they follow from the label, so they explain nothing. */

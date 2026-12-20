@@ -67,7 +67,7 @@ test('a derived label counts its rows, drops drivers from its own definition and
     { name: 'tip', outcome: 'Tip of 20%', entity: 'taxi ride', state: 'champion', examples: 525461703, positives: 349407099, card }] })));
   renderApp('/data/olist_orders/brain');
   const region = await screen.findByRole('region', { name: 'Model card: Tip of 20%' });
-  expect(screen.getByText('Labels in this data: 349,407,099 of 525,461,703 examples on the rows where payment_type = 1 have this outcome (66.5%).')).toBeInTheDocument();
+  expect(screen.getByText('Labels in this data: 349,407,099 of 525,461,703 examples on the rows where the rider paid by card have this outcome (66.5%).')).toBeInTheDocument();
   expect(within(region).getByText(/learned on the features of the features-sql app/)).toBeInTheDocument();
   expect(within(region).getByText(/Left out of what moves it: fare_amount\. The outcome is defined from it/)).toBeInTheDocument();
   const bars = within(region).getByRole('list', { name: 'What moves the model: Tip of 20%' });
