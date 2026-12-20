@@ -42,6 +42,7 @@ test('the API role may read Glue runs to settle reservations and start the score
   const api = statementsOf('ceap-test-api-eu-west-1');
   const read = api.find((s) => [s.Action].flat().includes('glue:GetJobRun'));
   expect(JSON.stringify(read?.Resource)).toContain(':job/ceap-test-*');
+  expect([read?.Action].flat()).toContain('glue:GetJobRuns');
   const start = api.find((s) => [s.Action].flat().includes('glue:StartJobRun'));
   expect(JSON.stringify(start?.Resource)).toContain(':job/ceap-test-score');
 });

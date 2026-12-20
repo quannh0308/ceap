@@ -99,7 +99,7 @@ export function buildConnectStatements(props: RunAccessProps): iam.PolicyStateme
     new iam.PolicyStatement({ actions: ['sns:GetTopicAttributes'], resources: [arn('sns', '*')] }),
     new iam.PolicyStatement({ actions: ['secretsmanager:GetSecretValue'], resources: [props.answerKeyArn] }),
     new iam.PolicyStatement({ actions: ['firehose:PutRecordBatch'], resources: [props.resultsStreamArn] }),
-    new iam.PolicyStatement({ actions: ['glue:GetJob', 'glue:GetJobRun'], resources: [arn('glue', `job/ceap-${props.config.stage}-*`)] }),
+    new iam.PolicyStatement({ actions: ['glue:GetJob', 'glue:GetJobRun', 'glue:GetJobRuns'], resources: [arn('glue', `job/ceap-${props.config.stage}-*`)] }),
     new iam.PolicyStatement({
       actions: ['glue:StartJobRun'],
       resources: [checksJobName, anomalyJobName, rollupJobName, statusJobName, brainJobName, monitorJobName, scoreJobName, cubeJobName, forecastJobName].map((name) => arn('glue', `job/${name(props.config)}`)),
