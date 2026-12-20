@@ -27,3 +27,10 @@ func TestTheMainTableNamesItsOwnDatesBesideItsRows(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestAPickedDomainWithNoRoleNamesNoRole(t *testing.T) {
+	in := &Inputs{Domain: Domain{State: DomainPicked, Title: "system logs"}}
+	if got := domainLine(in, true); got != "It reads this as system logs." {
+		t.Fatalf("got %q", got)
+	}
+}

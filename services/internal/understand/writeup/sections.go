@@ -110,6 +110,9 @@ func domainLine(in *Inputs, withFrom bool) string {
 		if d.Place != "" {
 			line += " in " + d.Place
 		}
+		if in.Role == "" {
+			return line + fromPhrase(d.From) + "."
+		}
 		return line + fromPhrase(d.From) + ", and you as the " + strings.ReplaceAll(in.Role, "_", " ") + "."
 	case DomainOther:
 		if in.Pack != "" {
