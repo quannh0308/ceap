@@ -29,9 +29,9 @@ test('a field reads in words with its table', () => {
   expect(nameField('nyc_yellow', 'store_and_fwd_flag')).toBe('Stored-and-sent flag in NYC Yellow');
 });
 
-test('a window in steps shows its span, and the evidence names no spec number', () => {
+test('a window in steps shows its span, and the evidence names columns in words', () => {
   expect(describeSpan({ window: 'train', positives: 1, negatives: 2, span: 'steps before 281 (days 1 to 12)' } as never)).toBe('steps before 281 (days 1 to 12)');
-  const rows = listEvidence({ leakage: ['tip_amount', 'total_amount'], limits: ['outcome models are left out of the 40c slices and the 40d memos in 44: both read shop columns'] } as OutcomeCard);
+  const rows = listEvidence({ leakage: ['tip_amount', 'total_amount'], limits: ['trained on rows before 8 Jul 2014'] } as OutcomeCard);
   expect(rows[0]).toEqual(['Left out as leakage', 'tip, total paid']);
-  expect(rows.at(-1)?.[1]).not.toMatch(/\d/);
+  expect(rows.at(-1)).toEqual(['Limit', 'trained on rows before 8 Jul 2014']);
 });

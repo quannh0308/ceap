@@ -131,12 +131,6 @@ export function nameAccept(card: OutcomeCard): string {
   return card.passed ? 'Accept and use this model' : 'Accept and learn';
 }
 
-const SHOP_ONLY = /^outcome models are left out of the \w+ slices and the \w+ memos in \d+: both read shop columns$/;
-
-function wordLimit(limit: string): string {
-  return SHOP_ONLY.test(limit) ? 'the slice checks and the memos do not use this model yet: both read shop columns' : plainWords(limit);
-}
-
 /** listEvidence is the leakage, the run, the cost and the limits of a card, as label and value. */
 export function listEvidence(card: OutcomeCard): [string, string][] {
   const out: [string, string][] = [
@@ -147,5 +141,5 @@ export function listEvidence(card: OutcomeCard): [string, string][] {
   const cost = describeCost(card);
   if (run) out.push(['Run', run]);
   if (cost) out.push(['Cost', cost]);
-  return [...out, ...(card.limits ?? []).map((l): [string, string] => ['Limit', wordLimit(l)])];
+  return [...out, ...(card.limits ?? []).map((l): [string, string] => ['Limit', plainWords(l)])];
 }
