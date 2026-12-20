@@ -70,10 +70,8 @@ func expectedCandidates(t business.Table, done map[string]bool) (empties, driver
 // expectedSQL counts rows and blanks of each empty column per value of each driver column, in one scan.
 func expectedSQL(t business.Table, empties, drivers []string) string {
 	sel := make([]string, 0, len(drivers)+len(empties)+2)
-	sets := make([]string, 0, len(drivers))
 	for i, d := range drivers {
 		sel = append(sel, fmt.Sprintf("CAST(%q AS varchar) AS d%d", d, i))
-		sets = append(sets, fmt.Sprintf("(d%d)", i))
 	}
 	sel = append(sel, "count(*)")
 	for _, e := range empties {
@@ -180,26 +178,31 @@ func orList(items []string) string {
 func numberedSeries(t business.Table) []Start {
 	groups := map[string][]dataset.ColumnProfile{}
 	for i := range t.Columns {
-		if m := numbered.FindStringSubmatch(t.Columns[i].Name); m != nil && m[1] != "" {
+		if m := numbered.FindStringSubmatch(t.Columns[i].Name); len(m) == 3 && m[1] != "" {
 			groups[m[1]] = append(groups[m[1]], t.Columns[i])
 		}
 	}
 	var out []Start
 	for _, prefix := range slices.Sorted(maps.Keys(groups)) {
-		cols := groups[prefix]
-		if len(cols) < 3 || !growing(cols) {
+		if cols := groups[prefix]; len(cols) >= 3 && growing(cols) {
+			out = append(out, seriesStarts(t, prefix, cols)...)
+		}
+	}
+	return out
+}
+
+func seriesStarts(t business.Table, prefix string, cols []dataset.ColumnProfile) []Start {
+	var out []Start
+	for i := range cols {
+		c := &cols[i]
+		if c.NullCount == 0 || c.NullCount >= t.Rows {
 			continue
 		}
-		for _, c := range cols {
-			if c.NullCount == 0 || c.NullCount >= t.Rows {
-				continue
-			}
-			text := fmt.Sprintf("Empty when a row has fewer than %d %s values, as expected.", seriesIndex(c.Name), words(prefix))
-			if seriesIndex(c.Name) <= 1 {
-				text = fmt.Sprintf("Empty when a row has no %s values, as expected.", words(prefix))
-			}
-			out = append(out, Start{Dataset: t.Dataset, Column: c.Name, Kind: StartEmptyWhen, Value: prefix, Rows: c.NullCount, Text: text})
+		text := fmt.Sprintf("Empty when a row has fewer than %d %s values, as expected.", seriesIndex(c.Name), words(prefix))
+		if seriesIndex(c.Name) <= 1 {
+			text = fmt.Sprintf("Empty when a row has no %s values, as expected.", words(prefix))
 		}
+		out = append(out, Start{Dataset: t.Dataset, Column: c.Name, Kind: StartEmptyWhen, Value: prefix, Rows: c.NullCount, Text: text})
 	}
 	return out
 }

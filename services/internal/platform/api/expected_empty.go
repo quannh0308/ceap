@@ -22,7 +22,9 @@ type scanKey struct{}
 
 // withExpectedScan lets a read scan a table version whose empties by design are not kept yet. Only the data home
 // does; every other page reads what is kept and never starts a query.
-func withExpectedScan(ctx context.Context) context.Context { return context.WithValue(ctx, scanKey{}, true) }
+func withExpectedScan(ctx context.Context) context.Context {
+	return context.WithValue(ctx, scanKey{}, true)
+}
 
 type expectedRecord struct {
 	Format int          `json:"format"`

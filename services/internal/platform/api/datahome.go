@@ -239,12 +239,8 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	}
 	notes := append([]string{}, h.Notes...)
 	out.Notes = &notes
-	copyOf, err := s.readCopyOf(ctx, f)
-	if err != nil {
+	if out.CopyOf, err = s.convertCopyOf(ctx, f); err != nil {
 		return nil, err
-	}
-	if copyOf != nil {
-		out.CopyOf = &gen.CopyOf{Dataset: copyOf.Dataset, Text: copyOf.Text}
 	}
 	out.StandsOut, out.Outliers, out.Answers = convertStandsOut(h.StandsOut), convertStandsOut(h.Outliers), convertAnswers(h.Answers)
 	out.Pages = &gen.FamilyPages{Products: h.Pages.Products, Customers: h.Pages.Customers}

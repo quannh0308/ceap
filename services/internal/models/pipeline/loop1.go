@@ -3,7 +3,6 @@ package pipeline
 import (
 	"encoding/json"
 	"fmt"
-	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -296,8 +295,4 @@ func countAnswers(all []packs.Answer, keep func(*packs.Answer) bool) int {
 		}
 	}
 	return n
-}
-
-func filterActions(all []home.Action, state string) []home.Action {
-	return slices.DeleteFunc(slices.Clone(all), func(a home.Action) bool { return a.State != state })
 }

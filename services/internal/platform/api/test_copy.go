@@ -7,6 +7,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
+	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -41,6 +42,14 @@ func (s *Server) readCopyOf(ctx context.Context, f home.Family) (*home.CopyOf, e
 		return nil, err
 	}
 	return rec.Copy, s.deps.Home.Blobs.PutBlob(ctx, pk, sk, body, s.deps.Now())
+}
+
+func (s *Server) convertCopyOf(ctx context.Context, f home.Family) (*gen.CopyOf, error) {
+	c, err := s.readCopyOf(ctx, f)
+	if err != nil || c == nil {
+		return nil, err
+	}
+	return &gen.CopyOf{Dataset: c.Dataset, Text: c.Text}, nil
 }
 
 func (s *Server) findCopyOf(ctx context.Context, t business.Table) (*home.CopyOf, error) {
