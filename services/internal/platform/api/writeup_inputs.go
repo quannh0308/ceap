@@ -258,11 +258,28 @@ func briefPractice(d *playbook.Domain, ps domain.PracticeState) writeup.Practice
 			src := p.Sources[0]
 			out.Source = &writeup.Source{URL: src.URL, Quote: src.Quote, Read: src.Read, Title: hostOf(src.URL)}
 		}
+		if src, ok := setterSource(d, ps); ok {
+			out.Source = &src
+		}
 		for _, c := range ps.Checks {
 			out.Checks = append(out.Checks, writeup.PracticeCheck{ID: c.ID, Answer: checkQuestion(p, c.ID), Result: c.Result, Numbers: c.Numbers})
 		}
 	}
 	return out
+}
+
+// setterSource is the price setter's own page when the practice is already in force by that setter, such as the
+// TLC fare page for the rush hour surcharge: the fee in the data is the setter's rule, not an industry practice.
+func setterSource(d *playbook.Domain, ps domain.PracticeState) (writeup.Source, bool) {
+	if ps.Data != domain.DataInForce || ps.SetterName == "" {
+		return writeup.Source{}, false
+	}
+	for _, p := range d.PriceSetters {
+		if p.Name == ps.SetterName && p.Source.URL != "" {
+			return writeup.Source{URL: p.Source.URL, Quote: p.Source.Quote, Read: p.Source.Read, Title: hostOf(p.Source.URL)}, true
+		}
+	}
+	return writeup.Source{}, false
 }
 
 func checkQuestion(p *playbook.Practice, id string) string {

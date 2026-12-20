@@ -113,7 +113,10 @@ func resultSets(result, data string) bool {
 // practiceFold says each check of a practice and its result, after the practice's source.
 func practiceFold(in *Inputs, p *Practice) string {
 	var parts []string
-	if p.Source != nil && p.Source.Quote != "" {
+	switch {
+	case p.Source != nil && p.Source.Quote != "" && p.Data == DataInForce && p.SetterName != "":
+		parts = append(parts, p.Title+" ("+p.SetterName+": "+sourceName(p.Source)+", \""+p.Source.Quote+"\").")
+	case p.Source != nil && p.Source.Quote != "":
 		parts = append(parts, p.Title+" ("+StrengthWords[StrengthIndustry]+": "+sourceName(p.Source)+", \""+p.Source.Quote+"\").")
 	}
 	for _, c := range p.Checks {

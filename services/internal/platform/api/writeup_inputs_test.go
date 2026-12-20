@@ -35,7 +35,7 @@ func TestThePracticeTakesItsTitleSourceAndCheckQuestionsFromThePlaybook(t *testi
 	ps := domain.PracticeState{Domain: "city_taxi", Practice: "peak_pricing", Data: writeup.DataInForce, Setter: writeup.SetterNotYou,
 		SetterName: "NYC Taxi and Limousine Commission", Checks: []domain.CheckResult{{ID: "peak_charge", Result: "in_force"}, {ID: "price_by_hour", Result: "says_nothing"}}}
 	p := briefPractice(&d, ps)
-	if p.Title == "" || p.Lever != "set_price" || p.Source == nil || p.Source.Quote == "" || p.Source.Title != "uber.com" {
+	if p.Title == "" || p.Lever != "set_price" || p.Source == nil || p.Source.Quote == "" || p.Source.Title != "nyc.gov" {
 		t.Fatalf("practice %+v", p)
 	}
 	if len(p.Checks) != 2 || p.Checks[0].Answer == "" || p.Checks[1].Answer != "" {
