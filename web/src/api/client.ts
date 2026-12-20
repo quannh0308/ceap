@@ -8,18 +8,37 @@ type Send = (request: Request) => Promise<Response>;
 
 export const MAX_IN_FLIGHT = 4;
 
-export function limitRequests(send: Send, max: number): Send {
+const FAN_OUT = /\/(datasets\/[^/]+\/(insights|needs)|families\/[^/]+\/pipeline)$/;
+
+export function isFanOut(request: Request): boolean {
+  return FAN_OUT.test(new URL(request.url).pathname);
+}
+
+export function limitRequests(send: Send, max: number, low: (request: Request) => boolean = () => false): Send {
   let active = 0;
+  let activeLow = 0;
   const waiting: (() => void)[] = [];
+  const waitingLow: (() => void)[] = [];
+  const pump = () => {
+    while (active < max) {
+      const next = waiting.shift() ?? (activeLow < max - 1 ? waitingLow.shift() : undefined);
+      if (!next) return;
+      next();
+    }
+  };
   return async (request) => {
-    if (active < max) active += 1;
-    else await new Promise<void>((resolve) => waiting.push(resolve));
+    const isLow = low(request);
+    await new Promise<void>((resolve) => {
+      const start = () => { active += 1; if (isLow) activeLow += 1; resolve(); };
+      (isLow ? waitingLow : waiting).push(start);
+      pump();
+    });
     try {
       return await send(request);
     } finally {
-      const next = waiting.shift();
-      if (next) next();
-      else active -= 1;
+      active -= 1;
+      if (isLow) activeLow -= 1;
+      pump();
     }
   };
 }
@@ -37,7 +56,7 @@ function fetchWithRetry(renewToken: RenewToken): (request: Request) => Promise<R
 }
 
 export function createApiClient(baseUrl: string, readToken: () => string | null, renewToken: RenewToken = async () => null): ApiClient {
-  const client = createClient<paths>({ baseUrl, fetch: limitRequests(fetchWithRetry(renewToken), MAX_IN_FLIGHT) });
+  const client = createClient<paths>({ baseUrl, fetch: limitRequests(fetchWithRetry(renewToken), MAX_IN_FLIGHT, isFanOut) });
   client.use({
     onRequest({ request }) {
       const token = readToken();

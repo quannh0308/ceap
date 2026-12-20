@@ -13,6 +13,7 @@ import { IssueFix, SeverityChip } from './Summary';
 import { meansNone, Readings } from './Readings';
 import { CleanRules, FieldStarts, Outliers } from './CleanRules';
 import { plainWords } from '../../lib/plainWords';
+import { familyName } from '../../lib/words';
 
 function IssueRow({ id, issue, action, noContact }: { id: string; issue: QualityIssue; action?: SuggestedAction; noContact: boolean }) {
   return (
@@ -35,7 +36,7 @@ function TableCompleteness({ tables }: { tables: TableNumbers[] }) {
   if (shown.length < 2) return null;
   return (
     <ul className="value-list" aria-label="Values filled per table">
-      {shown.map((t) => <li key={t.dataset}><span>{t.dataset}</span><span className="muted">{percent((t.filled ?? 0) / (t.cells ?? 1))} of values filled</span></li>)}
+      {shown.map((t) => <li key={t.dataset}><span>{familyName(t.dataset)}</span><span className="muted">{percent((t.filled ?? 0) / (t.cells ?? 1))} of values filled</span></li>)}
     </ul>
   );
 }
@@ -66,7 +67,7 @@ function Issues({ id }: { id: string }) {
 export function listOtherFixes(issues: QualityIssue[], findings: Finding[][], tables: string[], none: string[] = []): { dataset: string; finding: Finding }[] {
   const covered = new Set([...issues.filter((i) => i.actionId).map((i) => `${i.dataset}:${i.column ?? ''}`), ...none]);
   return findings.flatMap((list, n) => list
-    .filter((f) => (f.fit?.template || f.fit?.goal) && !covered.has(`${tables[n]}:${f.column}`))
+    .filter((f) => f.failing > 0 && (f.fit?.template || f.fit?.goal) && !covered.has(`${tables[n]}:${f.column}`))
     .map((f) => ({ dataset: tables[n], finding: f })));
 }
 
@@ -87,10 +88,10 @@ function OtherFixes({ issues, tables, none }: { issues: QualityIssue[]; tables: 
       <ul className="plain-list health-list" aria-label="More fixes">
         {fixes.map(({ dataset, finding }) => (
           <li key={`${dataset}:${finding.checkId}`} className="health-row">
-            <p className="health-sentence">{finding.sentence ?? finding.explain}</p>
-            <p className="muted">{percent(finding.share)} of {dataset}</p>
+            <p className="health-sentence">{plainWords(finding.sentence ?? finding.explain)}</p>
+            <p className="muted">{percent(finding.share)} of {familyName(dataset)}</p>
             <FitChips finding={finding} />
-            {finding.fit && <p className="muted">{finding.fit.reason}</p>}
+            {finding.fit && <p className="muted">{plainWords(finding.fit.reason)}</p>}
             <FixButton datasetId={dataset} finding={finding} />
           </li>
         ))}

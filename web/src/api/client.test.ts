@@ -1,6 +1,6 @@
 import { http, HttpResponse } from 'msw';
 import { setupServer } from 'msw/node';
-import { MAX_IN_FLIGHT, createApiClient, limitRequests } from './client';
+import { MAX_IN_FLIGHT, createApiClient, isFanOut, limitRequests } from './client';
 
 const server = setupServer();
 beforeAll(() => server.listen({ onUnhandledRequest: 'error' }));
@@ -88,4 +88,28 @@ test('frees the slot when a request fails', async () => {
   const send = limitRequests(async () => { throw new Error('down'); }, 1);
   await expect(send(new Request('http://api.test/a'))).rejects.toThrow('down');
   await expect(send(new Request('http://api.test/b'))).rejects.toThrow('down');
+});
+
+test('page requests go ahead of the fan-out, and one slot stays free for them', async () => {
+  const order: string[] = [];
+  const gates: (() => void)[] = [];
+  const send = limitRequests(async (r) => {
+    order.push(new URL(r.url).pathname);
+    await new Promise<void>((resolve) => gates.push(resolve));
+    return new Response('{}');
+  }, 2, isFanOut);
+  const calls = [
+    send(new Request('http://api.test/datasets/a/insights')),
+    send(new Request('http://api.test/datasets/b/needs')),
+    send(new Request('http://api.test/datasets/c/insights')),
+    send(new Request('http://api.test/programs/p')),
+  ];
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(order).toEqual(['/datasets/a/insights', '/programs/p']);
+  gates.shift()?.();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  expect(order).toEqual(['/datasets/a/insights', '/programs/p', '/datasets/b/needs']);
+  while (gates.length) { gates.shift()?.(); await new Promise((resolve) => setTimeout(resolve, 0)); }
+  await Promise.all(calls);
+  expect(order).toHaveLength(4);
 });

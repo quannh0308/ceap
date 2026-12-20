@@ -106,7 +106,7 @@ function Ideas({ id }: { id: string }) {
       <ul className="plain-list ideas">
         {items.map((h) => (
           <li key={h.id}>
-            <Chip tone={VERDICT_WORDS[h.verdict].tone}>{VERDICT_WORDS[h.verdict].label}</Chip> <span>{h.text || h.claim}</span>
+            <Chip tone={VERDICT_WORDS[h.verdict].tone}>{VERDICT_WORDS[h.verdict].label}</Chip> <span>{plainWords(h.text || h.claim)}</span>
             {h.reason && <span className="muted"> {plainWords(h.reason)}</span>}
           </li>
         ))}

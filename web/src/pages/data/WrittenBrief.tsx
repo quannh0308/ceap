@@ -98,7 +98,7 @@ function ReadAs({ text }: { text?: string }) {
   if (!text) return null;
   return (
     <details className="brief-read-as">
-      <summary><Icon name="info" size={16} /><span className="visually-hidden">CEAP read this as</span></summary>
+      <summary aria-label="How CEAP read this" title="How CEAP read this"><Icon name="info" size={16} /></summary>
       <p className="muted">CEAP read this as: {text}</p>
     </details>
   );

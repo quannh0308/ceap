@@ -30,7 +30,7 @@ export function describeSpan(w: OutcomeWindow): string {
   const day = (iso?: string) => (iso ? new Date(iso).toISOString().slice(0, 10) : '');
   if (w.from && w.to) return `${day(w.from)} to ${day(w.to)}`;
   if (w.to) return `before ${day(w.to)}`;
-  return w.from ? `from ${day(w.from)}` : '';
+  return w.from ? `from ${day(w.from)}` : w.span ?? '';
 }
 
 function decimal(v?: number): string {
@@ -131,15 +131,21 @@ export function nameAccept(card: OutcomeCard): string {
   return card.passed ? 'Accept and use this model' : 'Accept and learn';
 }
 
+const SHOP_ONLY = /^outcome models are left out of the \w+ slices and the \w+ memos in \d+: both read shop columns$/;
+
+function wordLimit(limit: string): string {
+  return SHOP_ONLY.test(limit) ? 'the slice checks and the memos do not use this model yet: both read shop columns' : plainWords(limit);
+}
+
 /** listEvidence is the leakage, the run, the cost and the limits of a card, as label and value. */
 export function listEvidence(card: OutcomeCard): [string, string][] {
   const out: [string, string][] = [
-    ['Left out as leakage', (card.leakage ?? []).join(', ') || 'none'],
-    ['Suspected leakage, left out', (card.suspected ?? []).map((x) => `${x.feature} (AUC ${x.auc.toFixed(3)})`).join(', ') || 'none'],
+    ['Left out as leakage', plainWords((card.leakage ?? []).join(', ')) || 'none'],
+    ['Suspected leakage, left out', (card.suspected ?? []).map((x) => `${plainWords(x.feature)} (AUC ${x.auc.toFixed(3)})`).join(', ') || 'none'],
   ];
   const run = describeRun(card);
   const cost = describeCost(card);
   if (run) out.push(['Run', run]);
   if (cost) out.push(['Cost', cost]);
-  return [...out, ...(card.limits ?? []).map((l): [string, string] => ['Limit', l])];
+  return [...out, ...(card.limits ?? []).map((l): [string, string] => ['Limit', wordLimit(l)])];
 }

@@ -26,6 +26,11 @@ const COLUMN_WORDS: Record<string, string> = {
   is_fraud: 'fraud',
   name_orig: 'sender account',
   name_dest: 'receiver account',
+  oldbalance_org: 'sender balance before',
+  newbalance_orig: 'sender balance after',
+  oldbalance_dest: 'receiver balance before',
+  newbalance_dest: 'receiver balance after',
+  is_probe: 'test row flag',
   by_value: 'by value',
 };
 
@@ -50,6 +55,9 @@ const VALUE_WORDS: Record<string, string> = {
   UVER: 'loan payment',
   CASH_OUT: 'cash-out',
   CASH_IN: 'cash-in',
+  TRANSFER: 'transfer',
+  DEBIT: 'debit',
+  PAYMENT: 'payment',
 };
 
 /** PHRASES rewrite the raw phrasings CEAP's text writers still produce, before the words pass below. */
@@ -66,6 +74,8 @@ const PHRASES: [RegExp, string][] = [
   [/\b[Dd]o location\b/g, 'drop-off zone'],
   [/\b[Nn]ame orig\b/g, 'sender account'],
   [/\b[Nn]ame dest\b/g, 'receiver account'],
+  [/\bwhere kind = /g, 'where the type is '],
+  [/\bminus ([\d,.]+) to ([\d,.]+)\b/g, 'minus $2 to minus $1'],
   [/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\.([a-z][a-z0-9]*(?:_[a-z0-9]+)*)\b/g, '$1'],
   [/\bIbm\b/g, 'IBM'],
   [/\bHdfs\b/g, 'HDFS'],

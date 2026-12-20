@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { plainWords } from '../lib/plainWords';
 import { useApi } from '../api/context';
 import { readData } from '../api/result';
 import type { components } from '../api/schema';
@@ -97,7 +98,7 @@ function ReviewActions({ check, datasetId, canReview }: { check: DatasetCheck; d
 function CheckRow({ check, datasetId, canReview }: { check: DatasetCheck; datasetId: string; canReview?: boolean }) {
   return (
     <li className="health-row">
-      <p className="health-sentence">{check.explain}</p>
+      <p className="health-sentence">{plainWords(check.explain)}</p>
       <div className="chip-row">
         <Chip>{KIND_NAMES[check.kind] ?? check.kind}</Chip>
         {check.column && <Chip title={check.column}>Column: {readableName(check.column)}</Chip>}
@@ -138,7 +139,7 @@ export function DatasetChecks({ id }: { id: string }) {
       <div id="checks-built-in">
         <Fold title={`Built-in checks (${builtIn.length})`}>
           <p className="muted">These run on every version and cannot be changed here.</p>
-          <ul className="plain-list" aria-label="Built-in checks">{builtIn.map((c) => <li key={c.checkId}>{c.explain}</li>)}</ul>
+          <ul className="plain-list" aria-label="Built-in checks">{builtIn.map((c) => <li key={c.checkId}>{plainWords(c.explain)}</li>)}</ul>
         </Fold>
       </div>
     </>

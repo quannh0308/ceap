@@ -11,7 +11,7 @@ import { AskedQuestions } from './AskedQuestions';
 import { BusinessActions } from './BusinessActions';
 import { useProposals } from './briefQueries';
 import { TallyLine } from './Proposals';
-import { describeReach, WHO } from './homeWords';
+import { describeReach, nameWho } from './homeWords';
 import { NotReady } from './NotReady';
 import { DriverBars } from './Brain';
 import { countTreated, describeArithmetic, describeChance, describeExpected, describeLearning, describeRank, describeSource } from './brainWords';
@@ -40,7 +40,7 @@ function ActionCard({ id, action, position, total, open, onWhy }: CardProps) {
   return (
     <li className={`action-card${open ? ' open' : ''}`}>
       <div className="action-card-head">
-        <span className="who">{position} of {total}{' \u00b7 '}{WHO[action.by] ?? action.by}</span>
+        <span className="who">{position} of {total}{' \u00b7 '}{nameWho(action)}</span>
         {action.state !== 'suggested' && <StateChip action={action} />}
       </div>
       <strong className="action-title">{plainWords(action.title)}</strong>

@@ -4,6 +4,10 @@ import type { DataHome, SuggestedAction } from './homeQueries';
 
 export const WHO: Record<string, string> = { customers: 'Ask customers', source: 'Ask the data owner', ceap: 'CEAP does it' };
 
+export function nameWho(action: { by: string; kind: string }): string {
+  return action.kind === 'check' ? 'Watch it' : WHO[action.by] ?? action.by;
+}
+
 export const FIX_BY: Record<string, string> = { customers: 'Customers', source: 'Data owner', ceap: 'CEAP' };
 
 export const SEVERITY: Record<string, { label: string; tone: Tone; hint: string }> = {

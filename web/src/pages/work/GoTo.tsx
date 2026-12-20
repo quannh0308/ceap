@@ -17,13 +17,17 @@ export function isGoToKey(e: { key: string; ctrlKey: boolean; metaKey: boolean; 
 }
 
 /** matchModels finds the portfolio's models whose name, outcome, family or verdict holds every word of the query. */
-export function matchModels(rows: ModelRow[], q: string): SearchHit[] {
+function findModels(rows: ModelRow[], q: string): ModelRow[] {
   const words = q.toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return [];
   return rows.filter((r) => {
     const text = `${r.name} ${r.outcome} ${r.family ? familyName(r.family) : ''} ${r.verdict}`.toLowerCase();
     return words.every((w) => text.includes(w));
-  }).map((r) => ({ kind: 'model', id: r.ref, label: r.name, note: r.family ? `on ${familyName(r.family)}` : undefined, to: r.link }));
+  });
+}
+
+export function matchModels(rows: ModelRow[], q: string): SearchHit[] {
+  return findModels(rows, q).map((r) => ({ kind: 'model', id: r.ref, label: r.name, note: r.family ? `on ${familyName(r.family)}` : undefined, to: r.link }));
 }
 
 /** addSameSource adds the datasets whose id starts with the same source word as a dataset hit, such as HDFS 1b for a
@@ -33,6 +37,12 @@ export function addSameSource(hits: SearchHit[], ids: string[]): SearchHit[] {
   const sources = new Set([...seen].map((id) => id.split('_')[0]));
   const more = ids.filter((id) => !seen.has(id) && id.includes('_') && sources.has(id.split('_')[0]));
   return [...hits, ...more.map((id) => ({ kind: 'dataset', id, label: id, to: `/data/${id}` }))];
+}
+
+export function addModelData(hits: SearchHit[], rows: ModelRow[], q: string, ids: string[]): SearchHit[] {
+  const seen = new Set(hits.filter((h) => h.kind === 'dataset').map((h) => h.id));
+  const families = [...new Set(findModels(rows, q).map((r) => r.family ?? ''))].filter((f) => f && !seen.has(f) && ids.includes(f));
+  return [...hits, ...families.map((id) => ({ kind: 'dataset', id, label: id, to: `/data/${id}` }))];
 }
 
 /** mergeHits puts the server's hits and the portfolio's model hits together, each model once, test copies last. */
@@ -108,7 +118,7 @@ function useHits(q: string, open: boolean): SearchHit[] {
   const unit = useUnit();
   const models = useModels(unit, false, open).data?.items ?? [];
   const ids = (useDatasets(unit).data?.items ?? []).map((d) => d.id);
-  return mergeHits(addSameSource(useSearch(q).data?.items ?? [], ids), matchModels(models, q));
+  return mergeHits(addSameSource(addModelData(useSearch(q).data?.items ?? [], models, q, ids), ids), matchModels(models, q));
 }
 
 export function GoTo() {

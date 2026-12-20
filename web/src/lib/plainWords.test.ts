@@ -12,3 +12,11 @@ test('owner text names columns, rules and code values in words', () => {
   expect(plainWords('Extra is above 0 on weekday rides')).toBe('The extra surcharge is above 0 on weekday rides');
   expect(plainWords('days_to_delivery moved')).toBe('days to delivery moved');
 });
+
+test('payment types, kind filters and negative bands read in words', () => {
+  expect(plainWords('Fraud rate by type: TRANSFER 0.77%; CASH_OUT 0.18%; DEBIT 0.00%; PAYMENT 0.00%.')).toBe('Fraud rate by type: transfer 0.77%; cash-out 0.18%; debit 0.00%; payment 0.00%.');
+  expect(plainWords('Mean amount where kind = PRIJEM went up')).toBe('Mean amount where the type is money in went up');
+  expect(plainWords('Then minus 100 to 1,000 at 1.04%.')).toBe('Then minus 1,000 to minus 100 at 1.04%.');
+  expect(plainWords('Then minus 1,000 to minus 100 at 1.04%.')).toBe('Then minus 1,000 to minus 100 at 1.04%.');
+  expect(plainWords('newbalance_orig, newbalance_dest')).toBe('sender balance after, receiver balance after');
+});
