@@ -82,3 +82,16 @@ func TestAStoredQuestionThatLeavesOutTheAskedYearOrPlaceIsNotReused(t *testing.T
 		t.Fatal("an exact stored question was refused")
 	}
 }
+
+func TestAQuestionAboutOneRiderIsDeclinedBeforeAnyPlan(t *testing.T) {
+	for _, text := range []string{"How often did one rider ride in 2015?", "Show the trip count of passenger 99", "How many rides did rider 4412 take?"} {
+		r := newRig(planReply(yearPlan()), "{rides}.")
+		ans, err := r.asker.Ask(context.Background(), call(text))
+		if err != nil || ans.State != StateCannot || r.model.calls != 0 {
+			t.Fatalf("%q: %+v %v", text, ans, err)
+		}
+	}
+	if aboutOne("How many rides in 2015?", taxiScope()) != "" || aboutOne("Average passenger count per ride", taxiScope()) != "" {
+		t.Fatal("a question about all rides was read as about one rider")
+	}
+}

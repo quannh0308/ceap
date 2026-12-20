@@ -112,6 +112,9 @@ func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
 	if kind, found := personal.FindInText(c.Request.Text); found {
 		return cannot(id, "The question holds a "+kind+"; CEAP does not search by a personal value."), nil
 	}
+	if who := aboutOne(c.Request.Text, c.Scope); who != "" {
+		return cannot(id, "The question is about one "+who+"; CEAP has no "+who+" column it may read, and never answers about one row."), nil
+	}
 	reply, err := a.plan(ctx, c, "")
 	if err != nil {
 		return Answer{}, err
@@ -121,6 +124,26 @@ func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
 		ans.CostUSD = c.modelUSD
 	}
 	return ans, err
+}
+
+var oneEntity = regexp.MustCompile(`(?i)\b(?:(?:one|a single|that|this|the same|which|a given|a certain)\s+(rider|passenger|customer|person|user|cardholder|driver|client)|(rider|passenger|customer|user|cardholder|driver|client)\s+(?:#|no\.?\s*|number\s+)?\d+)\b`)
+
+// aboutOne is the entity a question asks about one of, such as "one rider" or "passenger 99", when no column the
+// family may read names that entity: such a question gets cannot, whatever the model replies.
+func aboutOne(text string, s *Scope) string {
+	m := oneEntity.FindStringSubmatch(text)
+	if m == nil {
+		return ""
+	}
+	who := strings.ToLower(m[1] + m[2])
+	for i := range s.Tables {
+		for _, col := range s.Tables[i].Columns {
+			if !col.Hidden && strings.Contains(strings.ToLower(col.Name), who) {
+				return ""
+			}
+		}
+	}
+	return who
 }
 
 // storedMismatch says why a stored question does not answer the free ask exactly: the ask names a number, such as
@@ -133,13 +156,13 @@ func storedMismatch(c *Call, qid string) string {
 	stored := c.Questions[i].Text
 	for _, m := range askedNumber.FindAllStringSubmatch(c.Request.Text, -1) {
 		if !containsNumber(stored, m[2]) {
-			return fmt.Sprintf("the stored question %s does not name %s, which this question names; reply with a plan", qid, m[2])
+			return fmt.Sprintf("the stored question %s does not name %s, which this question names; reply with a plan, or cannot when no plan answers it", qid, m[2])
 		}
 	}
 	for _, values := range scopeValueColumns(c.Scope) {
 		for _, v := range values {
 			if len(v) >= minNamedValue && containsWord(c.Request.Text, v) && !containsWord(stored, v) {
-				return fmt.Sprintf("the stored question %s does not name %s, which this question names; reply with a plan", qid, v)
+				return fmt.Sprintf("the stored question %s does not name %s, which this question names; reply with a plan, or cannot when no plan answers it", qid, v)
 			}
 		}
 	}
