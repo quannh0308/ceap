@@ -266,8 +266,8 @@ func (s *Server) design(ctx context.Context, id string) (empty map[string]string
 	}
 	f.Explained = s.explainedRows(ctx, f)
 	empty = home.EmptyByDesign(f, id)
-	if story, ok := s.keptStory(ctx, f); ok && story.Dataset == id {
-		reversed = readReversals(story.Rules)
+	if st, ok := s.keptStory(ctx, f); ok && st.Dataset == id {
+		reversed = readReversals(st.Rules)
 	}
 	return empty, reversed
 }
@@ -276,14 +276,14 @@ func (s *Server) design(ctx context.Context, id string) (empty map[string]string
 // the reversals and the errors, by the amount's words.
 func readReversals(rules []cube.RuleCount) map[string][2]int64 {
 	out := map[string][2]int64{}
-	for _, r := range rules {
-		if r.Kind != clean.KindReversal {
+	for i := range rules {
+		if rules[i].Kind != clean.KindReversal {
 			continue
 		}
-		amount := strings.TrimPrefix(r.Name, "reversal of ")
-		for _, e := range rules {
-			if e.Name == "negative "+amount+" with no reversal code" {
-				out[amount] = [2]int64{r.Count, e.Count}
+		amount := strings.TrimPrefix(rules[i].Name, "reversal of ")
+		for j := range rules {
+			if rules[j].Name == "negative "+amount+" with no reversal code" {
+				out[amount] = [2]int64{rules[i].Count, rules[j].Count}
 			}
 		}
 	}
@@ -294,7 +294,8 @@ func readReversals(rules []cube.RuleCount) map[string][2]int64 {
 // reversals, and leaves it out when every negative is a reversal.
 func splitReversals(failing []check.Finding, reversed map[string][2]int64) []check.Finding {
 	out := failing[:0]
-	for _, f := range failing {
+	for i := range failing {
+		f := failing[i]
 		if n, ok := reversed[strings.ReplaceAll(f.Column, "_", " ")]; ok && f.Kind == "non_negative" && f.Failing > 0 {
 			if n[1] == 0 {
 				continue

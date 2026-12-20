@@ -126,19 +126,26 @@ func plainTerms(text string, terms map[string]string) string {
 	return regexp.MustCompile(`\b(?:`+strings.Join(quoted, "|")+`)\b`).ReplaceAllStringFunc(text, func(raw string) string { return terms[raw] })
 }
 
-// usePlainTerms writes the playbook's plain names into every text a fact is built from, before its keep words are read.
-func usePlainTerms(in *Inputs) {
-	in.Terms = withSourceCodes(in.Terms)
+// addColumnTerms names each raw column of the family in words, with or without its table: nyc_yellow.store_and_fwd_flag
+// and store_and_fwd_flag both read "store and fwd flag". A domain's own term wins.
+func addColumnTerms(in *Inputs) {
 	for i := range in.Tables {
 		for _, c := range in.Tables[i].Columns {
-			if strings.Contains(c.Name, "_") {
-				in.Terms[in.Tables[i].Name+"."+c.Name] = strings.ReplaceAll(c.Name, "_", " ")
-				if _, own := in.Terms[c.Name]; !own {
-					in.Terms[c.Name] = strings.ReplaceAll(c.Name, "_", " ")
-				}
+			if !strings.Contains(c.Name, "_") {
+				continue
+			}
+			in.Terms[in.Tables[i].Name+"."+c.Name] = strings.ReplaceAll(c.Name, "_", " ")
+			if _, own := in.Terms[c.Name]; !own {
+				in.Terms[c.Name] = strings.ReplaceAll(c.Name, "_", " ")
 			}
 		}
 	}
+}
+
+// usePlainTerms writes the playbook's plain names into every text a fact is built from, before its keep words are read.
+func usePlainTerms(in *Inputs) {
+	in.Terms = withSourceCodes(in.Terms)
+	addColumnTerms(in)
 	for i := range in.Story {
 		in.Story[i].Text = plainTerms(in.Story[i].Text, in.Terms)
 	}

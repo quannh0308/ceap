@@ -79,10 +79,9 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 	f.Explained = s.explainedRows(ctx, f)
 	x := home.Facts{Family: f, Questions: business.SeparateCounts(stored.Result.Questions), Answers: home.Answers(f)}
 	var err error
-	if x.Installed, err = s.listInstalled(ctx); err != nil {
+	if err = s.readInstalled(ctx, &x); err != nil {
 		return home.Facts{}, err
 	}
-	home.MarkInstalled(x.Answers, x.Installed)
 	if x.Rollup, err = s.refreshRollup(ctx, f); err != nil {
 		return home.Facts{}, err
 	}
@@ -119,8 +118,16 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 	return x, err
 }
 
+// readInstalled reads the installed apps and words each answer's app note by them.
+func (s *Server) readInstalled(ctx context.Context, x *home.Facts) error {
+	var err error
+	x.Installed, err = s.listInstalled(ctx)
+	home.MarkInstalled(x.Answers, x.Installed)
+	return err
+}
+
 // readCopies is how many copies of one window the family's built cube found, with the window in days.
-func (s *Server) readCopies(ctx context.Context, f home.Family) (int, float64) {
+func (s *Server) readCopies(ctx context.Context, f home.Family) (copies int, days float64) {
 	if s.deps.Home.Blobs == nil {
 		return 0, 0
 	}

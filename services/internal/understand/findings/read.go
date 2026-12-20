@@ -147,9 +147,7 @@ func readChange(rows []readout.Row) *Change {
 				c = &Change{}
 			}
 			c.Measure, c.Grain, c.At, c.Before, c.After = r[1], r[2], readTime(r[3]), readFloat(r[4]), readFloat(r[5])
-			if len(r) >= 11 {
-				c.Since, c.Until = readTime(r[9]), readTime(r[10])
-			}
+			c.Since, c.Until = readWindow(r)
 		case "count_part":
 			if c == nil {
 				c = &Change{}
@@ -161,6 +159,14 @@ func readChange(rows []readout.Row) *Change {
 		return nil
 	}
 	return c
+}
+
+// readWindow is the neighbour change points a change row carries, when it carries them.
+func readWindow(r readout.Row) (since, until time.Time) {
+	if len(r) < 11 {
+		return time.Time{}, time.Time{}
+	}
+	return readTime(r[9]), readTime(r[10])
 }
 
 func readFloat(s string) float64 {
