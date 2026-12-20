@@ -281,7 +281,8 @@ number or a wrong direction.
    and run these checks on the **rendered** text. It SHALL refuse a
    text that:
    - holds a digit outside a placeholder, an unknown placeholder, a
-     placeholder twice, or misses a picked fact's required slot;
+     placeholder twice, a brace outside a placeholder, or misses a
+     picked fact's required slot;
    - holds a direction or comparison word outside a slot phrase (a
      closed list: rose, fell, grew, dropped, up, down, more, less,
      faster, slower, higher, lower and their forms);
