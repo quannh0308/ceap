@@ -151,3 +151,13 @@ func TestWalk5ANounAfterACountPhraseFallsBackToCodeText(t *testing.T) {
 		t.Fatalf("%q %v", ans.Text, err)
 	}
 }
+
+func TestWalk5ACubeThatCountsOrderLinesOnThePurchaseDateMayAnswerByYear(t *testing.T) {
+	s := shopScope()
+	s.Tables[0].Time = "order_purchase_timestamp"
+	c, err := Check(s, Plan{Table: "ds_olist_order_items__cube", Grain: "day", Measures: []Measure{{Name: "total_price", Measure: "sum:price"}},
+		Filters: []Filter{{Column: "year", Op: "=", Value: "2018"}}, Limit: 1})
+	if err != nil || CheckAgainstQuestion("What was the total price of order lines in 2018?", s, &c) != nil {
+		t.Fatalf("a cube on the purchase date was refused: %v", err)
+	}
+}

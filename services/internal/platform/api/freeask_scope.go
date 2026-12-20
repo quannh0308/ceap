@@ -32,6 +32,9 @@ func cubeTable(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Tab
 		out.Units["_duration"] = "seconds"
 	}
 	out.Time = p.Time
+	if p.TimeFrom != nil {
+		out.Time = p.TimeFrom.Column
+	}
 	out.Derived = askceap.DerivedFor(&out)
 	out.Columns = cubeKeys(p, base)
 	if p.Outcome != "" {
