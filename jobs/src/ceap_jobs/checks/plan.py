@@ -108,7 +108,9 @@ def find_reversal_code(facts: list[ColumnFacts]) -> Column | None:
 def build_non_negative(facts: ColumnFacts, code: Column | None = None) -> Check:
     condition = quote(facts.name) < 0
     reversal = None if code is None else condition & code
-    return Check(f"non_negative:{facts.name}", "non_negative", facts.name, condition, reversal=reversal)
+    return Check(
+        f"non_negative:{facts.name}", "non_negative", facts.name, condition, reversal=reversal
+    )
 
 
 def build_pattern(name: str, shapes: list[str]) -> Check:

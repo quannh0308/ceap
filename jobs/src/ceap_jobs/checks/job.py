@@ -209,7 +209,9 @@ def run_checks(
         examples = find_examples(flagged, c, roles)
         fillable = measure_fillable(df, c, roles)
         reversed_rows = failing.get(c.check_id + REVERSED_SUFFIX, 0)
-        outcomes.append(Outcome(c, count, rows, examples, fillable=fillable, reversed=reversed_rows))
+        outcomes.append(
+            Outcome(c, count, rows, examples, fillable=fillable, reversed=reversed_rows)
+        )
     return outcomes
 
 
