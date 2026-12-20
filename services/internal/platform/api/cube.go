@@ -298,6 +298,10 @@ func (s *Server) explainedRows(ctx context.Context, f home.Family) []home.Explai
 	if s.deps.Home.Blobs == nil {
 		return nil
 	}
+	return append(s.storyExplained(ctx, f), s.expectedRows(ctx, f)...)
+}
+
+func (s *Server) storyExplained(ctx context.Context, f home.Family) []home.Explained {
 	p, ok, err := s.storyMember(ctx, f)
 	if err != nil || !ok {
 		return nil

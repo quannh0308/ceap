@@ -5139,6 +5139,8 @@ export interface components {
             actionId?: string;
             /** @description How much the gap matters - key dates, contacts and ids are high, optional free text is low */
             severity?: string;
+            /** @description Set when the blanks are by design, such as Empty when operation is VKLAD, as expected. Such an issue asks for no data */
+            expected?: string;
         };
         /** @description A column that reads as an outcome, with its counts, the rule flag that is its baseline, the columns that give it away and the other candidates */
         LabelColumn: {

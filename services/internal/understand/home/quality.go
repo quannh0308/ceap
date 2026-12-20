@@ -40,6 +40,8 @@ type Issue struct {
 	FixBy                      string
 	ActionID                   string
 	Severity                   string
+	// Expected says why the blanks are by design; such an issue asks for no data.
+	Expected string `json:",omitempty"`
 }
 
 func unitOf(f Family, m Member) string { return Plural(f.Noun(m.Dataset)) }
@@ -97,6 +99,11 @@ func findEmpty(f Family, m Member) []Issue {
 	for i := range m.Columns {
 		c := &m.Columns[i]
 		if c.NullCount == 0 || m.Rows == 0 || !f.hasRole(m.Dataset, c.Name) || notCollected(*c) || f.meansNone(&m, c) {
+			continue
+		}
+		if e, ok := f.expectedEmpty(m.Dataset, *c, m.Rows); ok {
+			out = append(out, Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: e.Why, Dataset: m.Dataset, Column: c.Name, Count: c.NullCount, Of: m.Rows,
+				Unit: unitOf(f, m), Share: float64(c.NullCount) / float64(m.Rows), FixBy: FixSource, Severity: SeverityLow, Expected: e.Why})
 			continue
 		}
 		empty := c.NullCount - min(f.rowsBefore(m.Dataset, c.Name), c.NullCount)

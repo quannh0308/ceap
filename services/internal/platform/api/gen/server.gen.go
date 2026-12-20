@@ -6415,6 +6415,9 @@ type QualityIssue struct {
 	Count    int64   `json:"count"`
 	Dataset  string  `json:"dataset"`
 
+	// Expected Set when the blanks are by design, such as Empty when operation is VKLAD, as expected. Such an issue asks for no data
+	Expected *string `json:"expected,omitempty"`
+
 	// FixBy Who can fix it - the source system owner, the customers, or CEAP itself
 	FixBy string `json:"fixBy"`
 	Id    string `json:"id"`

@@ -105,6 +105,9 @@ type Input struct {
 func FindNeeds(in Input) []Need {
 	var out []Need
 	for _, u := range in.Unlocks {
+		if !fits(u, in.Columns) {
+			continue
+		}
 		for _, r := range u.Requires {
 			out = addRequirement(out, in, u.Name, r)
 		}
@@ -119,6 +122,15 @@ func FindNeeds(in Input) []Need {
 	out = attachRequests(out, in.Requests)
 	RankNeeds(out)
 	return out
+}
+
+// fits says whether an app fits the data: the data holds at least one column it requires. An app that fits nothing,
+// such as a shop catalog app on taxi rides, asks for no column. CEAP's own actions always may ask.
+func fits(u Unlocker, cols []Column) bool {
+	if slices.ContainsFunc(ActionKinds, func(a Unlocker) bool { return a.Name == u.Name }) {
+		return true
+	}
+	return slices.ContainsFunc(u.Requires, func(r Requirement) bool { _, ok := matchColumn(r, cols); return ok })
 }
 
 func addRequirement(out []Need, in Input, unlock string, r Requirement) []Need {

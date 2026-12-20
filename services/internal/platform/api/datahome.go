@@ -224,7 +224,7 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	if err != nil {
 		return nil, err
 	}
-	x, err := s.collectFacts(ctx, f, stored)
+	x, err := s.collectFacts(withExpectedScan(ctx), f, stored)
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +311,7 @@ func convertIssues(issues []home.Issue) []gen.QualityIssue {
 	for i := range issues {
 		is := &issues[i]
 		out = append(out, gen.QualityIssue{Id: is.ID, Label: is.Label, Dataset: is.Dataset, Column: optional(is.Column), Count: is.Count, Of: nonZero(is.Of),
-			Unit: is.Unit, Share: is.Share, FixBy: is.FixBy, ActionId: optional(is.ActionID), Severity: optional(is.Severity)})
+			Unit: is.Unit, Share: is.Share, FixBy: is.FixBy, ActionId: optional(is.ActionID), Severity: optional(is.Severity), Expected: optional(is.Expected)})
 	}
 	return out
 }

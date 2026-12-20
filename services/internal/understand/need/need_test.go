@@ -196,3 +196,11 @@ func TestAPersonalPhoneColumnIsAContactRoute(t *testing.T) {
 		t.Fatal("reach without a contact column")
 	}
 }
+
+func TestAnAppThatFitsNoColumnAsksForNone(t *testing.T) {
+	catalog := Unlocker{Name: "catalog-fill", Requires: []Requirement{{ID: "description", AnyOf: []string{"description"}, What: "product description"}}}
+	taxi := Input{Rows: 100, Columns: []Column{{Name: "fare_amount"}, {Name: "pu_location_id"}}, Unlocks: []Unlocker{catalog}}
+	if got := FindNeeds(taxi); len(got) != 0 {
+		t.Fatalf("a shop catalog app must ask taxi data for nothing: %+v", got)
+	}
+}

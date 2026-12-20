@@ -169,10 +169,23 @@ func FindAbsent(f Family) []Absent {
 
 // Explained is empty rows of a column that a field start or an empty pattern of the source explains.
 // PerValue marks a start of one value of a small column; starts of different values cover different rows.
+// Expected marks blanks the source leaves by design, such as a bank on rows that are not transfers: they need no
+// data request, and the issue says so.
 type Explained struct {
 	Dataset, Column, Why string
 	Rows                 int64
 	PerValue             bool
+	Expected             bool
+}
+
+// expectedEmpty is the explanation of a column's blanks the source leaves by design, when one covers them.
+func (f Family) expectedEmpty(table string, c dataset.ColumnProfile, rows int64) (Explained, bool) {
+	for _, e := range f.Explained {
+		if e.Expected && e.Dataset == table && e.Column == c.Name && float64(c.NullCount-e.Rows) <= MinRequestShare*float64(rows) {
+			return e, true
+		}
+	}
+	return Explained{}, false
 }
 
 // rowsBefore is how many empty rows of a column the source explains: dated before the column started to be
