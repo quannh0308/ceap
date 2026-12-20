@@ -97,7 +97,8 @@ func keepsOf(stored string) []string {
 }
 
 // baseText keeps the first sentence with a number and every sentence with a keep word, without the asides that hold
-// no number. A value about a small group of personal keys keeps only the clause that counts the group.
+// no number. A keep word sentence is a caveat of the sentence before it, so that sentence stays too: "This is taxi
+// trip speed" never follows a sentence with no speed. A value about a small group of personal keys keeps only the clause that counts the group.
 func baseText(stored string) (text string, personal bool, group int64) {
 	sentences := splitSentences(plainAside.ReplaceAllString(stored, ""))
 	if m := personalGroup.FindStringSubmatch(stored); m != nil {
@@ -109,12 +110,16 @@ func baseText(stored string) (text string, personal bool, group int64) {
 	}
 	var kept []string
 	numbered := false
-	for _, s := range sentences {
+	at := -1
+	for i, s := range sentences {
 		switch {
 		case len(keepsOf(s)) > 0:
-			kept = append(kept, s)
+			if i > 0 && at != i-1 && !hasDigit.MatchString(s) && hasDigit.MatchString(sentences[i-1]) {
+				kept = append(kept, sentences[i-1])
+			}
+			kept, at = append(kept, s), i
 		case !numbered && hasDigit.MatchString(s):
-			kept, numbered = append(kept, shortClause(s)), true
+			kept, numbered, at = append(kept, shortClause(s)), true, i
 		}
 	}
 	if len(kept) == 0 && len(sentences) > 0 {

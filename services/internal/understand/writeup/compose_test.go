@@ -66,3 +66,10 @@ func TestRawBankCodesReadInWordsOnce(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+func TestACaveatKeepsTheSentenceItQualifies(t *testing.T) {
+	got, _, _ := baseText("Weekday rides by pickup borough: Manhattan 90.6%, Bronx 0.1%. By day trips are slowest in Manhattan, at 9.6 mph. This is taxi trip speed, not road speed.")
+	if want := "Weekday rides by pickup borough: Manhattan 90.6%, Bronx 0.1%. By day trips are slowest in Manhattan, at 9.6 mph. This is taxi trip speed, not road speed."; got != want {
+		t.Fatalf("got %q", got)
+	}
+}
