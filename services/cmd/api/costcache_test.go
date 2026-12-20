@@ -10,7 +10,7 @@ import (
 
 type memBlobs map[string][]byte
 
-func (m memBlobs) GetBlob(_ context.Context, pk, sk string) ([]byte, bool, error) {
+func (m memBlobs) GetBlob(_ context.Context, pk, sk string) (body []byte, found bool, err error) {
 	b, ok := m[pk+"|"+sk]
 	return b, ok, nil
 }
