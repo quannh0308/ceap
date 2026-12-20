@@ -22,6 +22,10 @@ func TestFeedLabelsOldDataAWorkedExampleWithItsYear(t *testing.T) {
 	if got := ReadFeed(tbl, Plan{Time: "pickup"}, time.Date(2017, 1, 10, 0, 0, 0, 0, time.UTC)); !got.Live || got.Example(ShapeTrip) != "" {
 		t.Fatalf("recent data must be live: %+v", got)
 	}
+	step := "743"
+	if got := ReadFeed(business.Table{Columns: []dataset.ColumnProfile{{Name: "step", Max: &step}}}, Plan{Time: "step"}, now); !got.Steps || got.Live {
+		t.Fatalf("a step count is no date: %+v", got)
+	}
 	if got := ReadFeed(business.Table{}, Plan{}, now); !got.Snapshot || got.Refusal() == "" {
 		t.Fatalf("a table with no time column is a snapshot: %+v", got)
 	}

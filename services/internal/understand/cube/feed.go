@@ -19,7 +19,9 @@ const FeedDays = 90
 type Feed struct {
 	Live     bool
 	Snapshot bool
-	End      time.Time
+	// Steps marks a time column that counts steps, such as a simulation's hour index, not dates.
+	Steps bool
+	End   time.Time
 }
 
 // ReadFeed reads the feed of a table from its time column's profile.
@@ -31,7 +33,7 @@ func ReadFeed(t business.Table, p Plan, now time.Time) Feed {
 	}
 	end, ok := parseDay(*t.Columns[i].Max)
 	if !ok {
-		return Feed{Snapshot: true}
+		return Feed{Steps: true}
 	}
 	return Feed{Live: !end.Before(now.AddDate(0, 0, -FeedDays)), End: end}
 }
@@ -43,6 +45,9 @@ func (f Feed) Example(shape string) string {
 	}
 	if f.Snapshot {
 		return "This data is one snapshot with no dates, so no test can read what changed. The plan below is a worked example. To test it, load a newer snapshot."
+	}
+	if f.Steps {
+		return fmt.Sprintf("This data counts time in steps, not dates, so it gets no new rows. The plan below is a worked example. To run it, connect live %s.", feedNoun(shape))
 	}
 	return fmt.Sprintf("This data stopped on %s. The plan below is a worked example. To run it, connect live %s.", f.End.Format("2 Jan 2006"), feedNoun(shape))
 }
@@ -74,6 +79,8 @@ func (f Feed) Stopped() string {
 		return ""
 	case f.Snapshot:
 		return "The data is one snapshot, so its plans are worked examples."
+	case f.Steps:
+		return "The data counts time in steps, not dates, so its plans are worked examples."
 	}
 	return "The data stopped on " + f.End.Format("2 Jan 2006") + ", so its plans are worked examples."
 }
