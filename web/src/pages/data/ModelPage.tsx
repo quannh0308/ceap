@@ -12,6 +12,7 @@ import { ViewToggle, readView } from '../work/Flows';
 import { useUnderstood } from './homeQueries';
 import { NotReady } from './NotReady';
 import { PeakReplayCard } from './PeakReplay';
+import { plainWords } from '../../lib/plainWords';
 
 type ModelPageData = components['schemas']['ModelPage'];
 type ModelRun = components['schemas']['ModelRun'];
@@ -68,7 +69,7 @@ function Found({ page }: { page: ModelPageData }) {
   return (
     <Card title={<>What it found <Chip tone={r.tone}>{r.label}</Chip></>} label="What it found">
       {page.hidden && <p className={r.tone === 'warning' ? 'warning-text' : 'muted'} role="status">{page.hidden}</p>}
-      {lines.length > 0 && <ul className="plain-list model-found">{lines.map((l) => <li key={l.text}>{l.text}</li>)}</ul>}
+      {lines.length > 0 && <ul className="plain-list model-found">{lines.map((l) => <li key={l.text}>{plainWords(l.text)}</li>)}</ul>}
     </Card>
   );
 }
@@ -106,7 +107,7 @@ function Ideas({ id }: { id: string }) {
         {items.map((h) => (
           <li key={h.id}>
             <Chip tone={VERDICT_WORDS[h.verdict].tone}>{VERDICT_WORDS[h.verdict].label}</Chip> <span>{h.text || h.claim}</span>
-            {h.reason && <span className="muted"> {h.reason}</span>}
+            {h.reason && <span className="muted"> {plainWords(h.reason)}</span>}
           </li>
         ))}
       </ul>

@@ -1,3 +1,4 @@
+import { dateTime } from './format';
 export type Cadence = 'manual' | 'daily' | 'weekly';
 
 export interface Schedule {
@@ -39,6 +40,5 @@ export function describeSchedule(s: Schedule, now: Date): string {
   const next = nextRun(s, now);
   if (!next) return 'Runs only when someone starts it.';
   const when = s.cadence === 'daily' ? 'every day' : `every ${DAY_NAMES[s.day]}`;
-  const at = next.toISOString().slice(0, 16).replace('T', ' ');
-  return `Runs ${when} at ${s.time} UTC. Next run: ${DAY_NAMES[WEEKDAYS[(next.getUTCDay() + 6) % 7]]} ${at} UTC.`;
+  return `Runs ${when} at ${s.time} UTC. Next run: ${DAY_NAMES[WEEKDAYS[(next.getUTCDay() + 6) % 7]]} ${dateTime(next.toISOString())}.`;
 }

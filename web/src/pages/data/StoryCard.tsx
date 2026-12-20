@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 import { Button } from '../../ui/Button';
 import { firstSentence, firstSentences } from './summaryWords';
 import { Card } from '../../ui/Surfaces';
+import { plainWords } from '../../lib/plainWords';
 
 export type FamilyStory = components['schemas']['FamilyStory'];
 export type StoryStatement = components['schemas']['StoryStatement'];
@@ -71,8 +72,9 @@ function MiniChart({ s }: { s: StoryStatement }) {
 
 /** Statement shows the statement's first sentence; its caveats sit in the fold with the SQL. */
 function Statement({ s, n }: { s: StoryStatement; n: number }) {
-  const first = firstSentences(s.text, 1);
-  const rest = s.text.slice(first.length).trim();
+  const text = plainWords(s.text);
+  const first = firstSentences(text, 1);
+  const rest = text.slice(first.length).trim();
   return (
     <li className="story-statement">
       <span className="story-number" aria-hidden="true">{n}</span>

@@ -6,11 +6,11 @@ const now = new Date('2026-12-13T21:30:00Z');
 test('a weekly schedule reads in plain words with its next run', () => {
   const s = parseSchedule('weekly(MON) 06:00');
   expect(s).toEqual({ cadence: 'weekly', day: 'MON', time: '06:00' });
-  expect(describeSchedule(s, now)).toBe('Runs every Monday at 06:00 UTC. Next run: Monday 2026-12-14 06:00 UTC.');
+  expect(describeSchedule(s, now)).toBe('Runs every Monday at 06:00 UTC. Next run: Monday 14 Dec 2026, 06:00 UTC.');
 });
 
 test('a daily schedule already past today runs tomorrow', () => {
-  expect(describeSchedule(parseSchedule('daily 07:30'), now)).toBe('Runs every day at 07:30 UTC. Next run: Monday 2026-12-14 07:30 UTC.');
+  expect(describeSchedule(parseSchedule('daily 07:30'), now)).toBe('Runs every day at 07:30 UTC. Next run: Monday 14 Dec 2026, 07:30 UTC.');
   expect(nextRun(parseSchedule('daily 23:00'), now)?.toISOString()).toBe('2026-12-13T23:00:00.000Z');
 });
 

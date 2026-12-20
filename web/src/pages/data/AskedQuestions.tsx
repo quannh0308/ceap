@@ -10,6 +10,7 @@ import { Skeleton } from '../../ui/Surfaces';
 import { EnrichmentProposals } from './EnrichmentProposals';
 import { NotReady } from './NotReady';
 import { ASKING_POLL_MS } from './briefQueries';
+import { plainWords } from '../../lib/plainWords';
 
 export type FamilyQuestions = components['schemas']['FamilyQuestions'];
 export type AskedQuestion = components['schemas']['AskedQuestion'];
@@ -130,7 +131,7 @@ function QuestionCard({ q }: { q: AskedQuestion }) {
     <li className="asked-card">
       <div className="asked-head">
         <span className="asked-rank">{q.rank}</span>
-        <strong className="asked-text">{q.text}</strong>
+        <strong className="asked-text">{plainWords(q.text)}</strong>
       </div>
       <div className="chip-row" aria-label="How CEAP answers it">
         <Chip title="Method">{METHOD_WORDS[q.method] ?? q.method}</Chip>
@@ -138,7 +139,7 @@ function QuestionCard({ q }: { q: AskedQuestion }) {
         <Chip tone="primary" title="Strength of the answer">{STRENGTH_WORDS[q.strength] ?? q.strength}</Chip>
         <span className="muted">Cost {describeCost(q.costUsd)}</span>
       </div>
-      <p className="asked-answer">{q.answer}</p>
+      <p className="asked-answer">{plainWords(q.answer)}</p>
       <AnswerDetails q={q} />
       <details className="story-sql">
         <summary>Why rank {q.rank}: score {q.score.toFixed(4)}</summary>

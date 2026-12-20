@@ -3,7 +3,7 @@ import { useParams } from 'react-router-dom';
 import { useDatasets } from '../../api/queries';
 import { useSoon } from '../../lib/soon';
 import { count, percent } from '../../lib/format';
-import { LinkButton } from '../../ui/Button';
+import { Button, LinkButton } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Card, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ActionStart } from './ActionStart';
@@ -21,6 +21,7 @@ import { FindingsCard, REPLACED_STATEMENTS, useModelFindings, type ModelFindings
 import { useAsked } from './AskedQuestions';
 import { useWrittenBrief, WrittenBrief } from './WrittenBrief';
 import { briefTexts, shownIn } from './writtenBriefWords';
+import { plainWords } from '../../lib/plainWords';
 
 type Headline = DataHome['headline'][number];
 
@@ -79,7 +80,7 @@ function Quality({ home, hide = [] }: { home: DataHome; hide?: string[] }) {
       <ul className="issue-list">
         {issues.map((i) => (
           <li key={i.id}>
-            <div className="issue-row"><span>{i.label}{i.severity && <>{' '}<SeverityChip severity={i.severity} /></>}</span><span className="issue-fix">Fix: {describeFix(i.fixBy, noContact)}</span></div>
+            <div className="issue-row"><span>{plainWords(i.label)}{i.severity && <>{' '}<SeverityChip severity={i.severity} /></>}</span><span className="issue-fix">Fix: {describeFix(i.fixBy, noContact)}</span></div>
             <div className="meter" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.round(i.share * 100))}%` }} /></div>
             <span className="muted issue-count">{describeIssueShare(i)}</span>
           </li>
@@ -99,7 +100,7 @@ function firstOnly(keys: string[], repeated: string[], open: boolean): { hide: s
 }
 
 function MoreButton({ n, onOpen }: { n: number; onOpen: () => void }) {
-  return n > 0 ? <button type="button" className="evidence-more" onClick={onOpen}>{n} more</button> : null;
+  return n > 0 ? <Button variant="text" className="evidence-more" onClick={onOpen}>{`${n} more`}</Button> : null;
 }
 
 function keyed<T>(items: T[], key: (item: T) => string, text: (item: T) => string, said: string[]) {

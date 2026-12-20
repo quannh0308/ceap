@@ -222,7 +222,7 @@ test('helpers group families, pick a campaign and format numbers', () => {
   expect(labelCategory('some_new_thing')).toBe('Some new thing');
   expect(labelCategory()).toBe('');
   const base = { id: 's', kind: 'status_columns', by: 'ceap', title: 't', why: 'w', count: 1, unit: 'u', rank: 1, state: 'running', since: '2026-12-14T23:11:04Z' };
-  expect(describeSince(base)).toMatch(/^On, last written Dec 1[45], 2026/);
+  expect(describeSince(base)).toMatch(/^On, last written 1[45] Dec 2026, \d\d:\d\d UTC/);
   expect(describeSince({ ...base, kind: 'campaign' })).toMatch(/^Running since/);
   expect(describeSince({ ...base, since: undefined })).toBeUndefined();
   expect(describeSince({ ...base, kind: 'campaign', note: 'Running as a test: no one is contacted until a contact column exists' })).toBe('Running as a test: no one is contacted until a contact column exists');

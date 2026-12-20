@@ -63,7 +63,7 @@ const flow = (over: Partial<Flow>): Flow => ({ id: 'f', kind: 'campaign', state:
 test('the words for times, costs and changes', () => {
   expect([describeSeconds(30), describeSeconds(540), describeSeconds(7500), describeSeconds(7200)]).toEqual(['30 s', '9 min', '2 h 5 min', '2 h']);
   expect(describeLast(flow({ lastRun: { runId: 'r', at: '2026-12-15T09:00:04Z', result: 'succeeded', seconds: 540, waitedSeconds: 1260, source: 'run_record' } })))
-    .toBe('last 2026-12-15 09:00, done in 9 min, waited 21 min for approval');
+    .toBe('last 15 Dec 2026, 09:00 UTC, done in 9 min, waited 21 min for approval');
   expect(describeLast(flow({ lastRun: { runId: 'r', at: '2026-12-15T09:00:04Z', result: 'running', runningSeconds: 1200, source: 'execution' }, slower: true }))).toBe('running for 20 min, slower than usual');
   expect(describeTypical(flow({ lastRun: { runId: 'r', at: 'x', result: 'succeeded', source: 'execution' } }))).toBe('too few runs for a typical time');
   expect(describeCost(flow({ cost: { perRunUsd: 0.03, perMonthUsd: 0.004, source: 'job_run', estimate: true } }))).toBe('0.03 USD a run, under 0.01 USD a month (estimate), measured from the job run');

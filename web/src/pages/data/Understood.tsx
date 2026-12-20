@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
+import { useDatasets } from '../../api/queries';
 import type { components } from '../../api/schema';
 import { relative } from '../../lib/format';
 import { CardDiagram, DiagramLegend, type DiagramCardData, type DiagramLaneData } from '../../ui/CardDiagram';
@@ -18,18 +19,32 @@ export function describeRun(run: Run, now: number = Date.now()): string {
   return `${who}: ${run.trigger.charAt(0).toLowerCase()}${run.trigger.slice(1)}. ${last.charAt(0).toUpperCase()}${last.slice(1)}; next: ${run.next.charAt(0).toLowerCase()}${run.next.slice(1)}.`;
 }
 
-/** RunLine says how a card's step runs; outside the engineer view it shows only when the card is hovered or focused. */
-function RunLine({ id, run, always }: { id: string; run: Run; always: boolean }) {
-  return <span className={always ? 'cd-run' : 'cd-run cd-run-hover'}>{describeRun(run)} <Link to={`/data/${id}/pipeline`}>Pipeline</Link></span>;
+/** RunLine says how a card's step runs, with its last and next run, and links to the Pipeline tab. */
+function RunLine({ id, run }: { id: string; run: Run }) {
+  return <span className="cd-run">{describeRun(run)} <Link to={`/data/${id}/pipeline`}>Pipeline</Link></span>;
 }
 
-export function toLanes(id: string, lanes: Lane[], engineer: boolean): DiagramLaneData[] {
+/** SET_KINDS are the card kinds that sit side by side with no run order: outside data, what CEAP read, what the models found. */
+const SET_KINDS = ['s:', 'c:', 'f:'];
+
+function isSet(l: Lane): boolean {
+  return l.unordered === true || (l.cards.length > 0 && l.cards.every((c) => SET_KINDS.some((k) => c.id.startsWith(k))));
+}
+
+/** linkCard sends an outside-data card to that dataset's page when CEAP holds it, else to the family's tables. */
+export function linkCard(id: string, card: { id: string; link?: string }, held: Set<string>): string | undefined {
+  if (!card.id.startsWith('s:')) return resolveLink(id, card.link);
+  const source = card.id.slice(2);
+  return held.has(source) ? `/data/${source}` : `/data/${id}/details/tables`;
+}
+
+export function toLanes(id: string, lanes: Lane[], engineer: boolean, held: Set<string> = new Set()): DiagramLaneData[] {
   return lanes.map((l) => ({
     name: l.name,
-    unordered: l.unordered,
+    unordered: isSet(l),
     cards: l.cards.map((c): DiagramCardData => ({
-      extra: c.run ? <RunLine id={id} run={c.run} always={engineer} /> : undefined,
-      id: c.id, title: c.title, badge: c.badge, dashed: c.dashed, link: resolveLink(id, c.link),
+      extra: c.run ? <RunLine id={id} run={c.run} /> : undefined,
+      id: c.id, title: c.title, badge: c.badge, dashed: c.dashed, link: linkCard(id, c, held),
       icon: engineer && c.engineer ? c.engineer.icon : c.icon,
       line: engineer && c.engineer ? [c.line, c.engineer.names.join(', ')].filter(Boolean).join(' · ') : c.line,
     })),
@@ -52,14 +67,15 @@ function Joins({ data }: { data: Understood }) {
   );
 }
 
-/** UnderstoodPanel is the drawings app's understood panel: what CEAP understood, then the card's notes and links. */
+/** UnderstoodPanel is the drawings app's understood panel: what CEAP understood, then the card's notes and links; the
+ * fold around it carries the title. */
 export function UnderstoodPanel({ id, plain, children }: { id: string; plain: boolean; children?: ReactNode }) {
   const understood = useUnderstood(id);
   const [view, setView] = useState(readView);
   const data = understood.data;
-  const title = <span className="understood-title">What CEAP understood {data?.engineer && <ViewToggle view={view} onChange={setView} />}</span>;
   return (
-    <Card title={title} label="What CEAP understood">
+    <Card label="What CEAP understood">
+      {data?.engineer && <span className="understood-title"><ViewToggle view={view} onChange={setView} /></span>}
       {understood.isPending && <Skeleton label="Reading what CEAP understood" />}
       {data && <Picture id={id} data={data} plain={plain} view={view} />}
       {children}
@@ -69,9 +85,10 @@ export function UnderstoodPanel({ id, plain, children }: { id: string; plain: bo
 
 function Picture({ id, data, plain, view }: { id: string; data: Understood; plain: boolean; view: 'customer' | 'engineer' }) {
   const engineer = data.engineer && view === 'engineer';
+  const held = new Set((useDatasets().data?.items ?? []).map((d) => d.id));
   return (
     <>
-      <CardDiagram label={`What CEAP understood about ${data.name}`} lanes={toLanes(id, data.lanes, engineer)} plain={plain} />
+      <CardDiagram label={`What CEAP understood about ${data.name}`} lanes={toLanes(id, data.lanes, engineer, held)} plain={plain} />
       <Joins data={data} />
       {!plain && <DiagramLegend />}
     </>

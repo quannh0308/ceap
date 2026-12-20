@@ -12,11 +12,12 @@ import { describeFix, describeIssueShare, lacksContact } from './homeWords';
 import { SeverityChip } from './Summary';
 import { meansNone, Readings } from './Readings';
 import { CleanRules, FieldStarts, Outliers } from './CleanRules';
+import { plainWords } from '../../lib/plainWords';
 
 function IssueRow({ id, issue, action, noContact }: { id: string; issue: QualityIssue; action?: SuggestedAction; noContact: boolean }) {
   return (
     <li className="quality-issue">
-      <div className="issue-row"><strong>{issue.label}{issue.severity && <>{' '}<SeverityChip severity={issue.severity} /></>}</strong><span className="muted">{describeIssueShare(issue)}</span></div>
+      <div className="issue-row"><strong>{plainWords(issue.label)}{issue.severity && <>{' '}<SeverityChip severity={issue.severity} /></>}</strong><span className="muted">{describeIssueShare(issue)}</span></div>
       <div className="meter" aria-hidden="true"><i style={{ width: `${Math.max(2, Math.round(issue.share * 100))}%` }} /></div>
       <div className="issue-row">
         <span className="issue-fix">Fix: {describeFix(issue.fixBy, noContact)}</span>

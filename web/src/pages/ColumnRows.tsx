@@ -1,6 +1,7 @@
 import { lazy, Suspense, useState } from 'react';
 import { count, percent } from '../lib/format';
 import { label, readableName } from '../lib/words';
+import { columnName } from '../lib/plainWords';
 import { Chip } from '../ui/Chip';
 import { Skeleton } from '../ui/Surfaces';
 import { describePersonal, exampleValue, sourceName } from './DatasetColumns';
@@ -33,7 +34,7 @@ export function emptyShare(c?: ColumnProfile): number {
 function roleNames(schema: Dataset['schema'], column: string, tagged: TaggedRole[]): string[] {
   const own = [schema.entityKey.includes(column) && label('key'), schema.timeColumn === column && label('time'), schema.piiColumns.includes(column) && label('pii')].filter(Boolean) as string[];
   const seen = new Set(own.map((r) => r.toLowerCase()));
-  return [...own, ...tagged.map((r) => r.role).filter((r) => !seen.has(r.toLowerCase()))];
+  return [...own, ...tagged.map((r) => label(r.role)).filter((r) => !seen.has(r.toLowerCase()))];
 }
 
 export function describeColumnFacts(c: ColumnProfile): string[] {
@@ -75,7 +76,7 @@ function ColumnRow({ column, profile, dataset, tagged, meaning, charts }: { colu
     <li>
       <details className="column-row" onToggle={(e) => setOpen(e.currentTarget.open)}>
         <summary>
-          <span className="column-row-name" title={column}>{readableName(sourceName(column))}</span>
+          <span className="column-row-name" title={column}>{columnName(sourceName(column)) || readableName(sourceName(column))}</span>
           <span className="column-row-meaning">{meaning}</span>
           <span className="chip-row">{roleNames(dataset.schema, column, tagged).map((r) => <Chip key={r} tone="primary">{r}</Chip>)}</span>
           <span className="muted">{`${percent(emptyShare(profile))} empty`}</span>

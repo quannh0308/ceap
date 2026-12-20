@@ -1,0 +1,83 @@
+/** COLUMN_WORDS name the columns that owner text often quotes by their raw name; any other snake_case name reads as words. */
+const COLUMN_WORDS: Record<string, string> = {
+  tip_amount: 'tip',
+  fare_amount: 'fare',
+  total_amount: 'total paid',
+  payment_type: 'payment type',
+  passenger_count: 'passengers',
+  trip_distance: 'trip distance',
+  tpep_pickup_datetime: 'pickup time',
+  tpep_dropoff_datetime: 'drop-off time',
+  pickup_datetime: 'pickup time',
+  dropoff_datetime: 'drop-off time',
+  pu_location_id: 'pickup zone',
+  do_location_id: 'drop-off zone',
+  pulocationid: 'pickup zone',
+  dolocationid: 'drop-off zone',
+  ratecodeid: 'rate code',
+  store_and_fwd_flag: 'stored-and-sent flag',
+  mta_tax: 'MTA tax',
+  improvement_surcharge: 'improvement surcharge',
+  congestion_surcharge: 'congestion surcharge',
+  tolls_amount: 'tolls',
+  template_id: 'log template',
+  use_chip: 'card use',
+  k_symbol: 'payment purpose',
+  is_fraud: 'fraud',
+  by_value: 'by value',
+};
+
+/** VALUE_WORDS translate the code values of known public datasets: the Czech bank (Berka) codes and the TLC payment types. */
+const VALUE_WORDS: Record<string, string> = {
+  'VYBER KARTOU': 'card withdrawal',
+  'PREVOD Z UCTU': 'transfer in from another bank',
+  'PREVOD NA UCET': 'transfer out to another bank',
+  'SANKC. UROK': 'penalty interest',
+  'POPLATEK MESICNE': 'monthly statement',
+  'POPLATEK TYDNE': 'weekly statement',
+  'POPLATEK PO OBRATU': 'statement after each transaction',
+  PRIJEM: 'money in',
+  VYDAJ: 'money out',
+  VYBER: 'cash withdrawal',
+  VKLAD: 'cash deposit',
+  POJISTNE: 'insurance payment',
+  SLUZBY: 'statement fee',
+  UROK: 'interest',
+  SIPO: 'household bill',
+  DUCHOD: 'pension',
+  UVER: 'loan payment',
+};
+
+/** PHRASES rewrite the raw phrasings CEAP's text writers still produce, before the words pass below. */
+const PHRASES: [RegExp, string][] = [
+  [/\btip_amount >= 0\.2 \* fare_amount\b/g, 'a tip of at least 20% of the fare'],
+  [/\bpayment_type = 1\b/g, 'the rider paid by card'],
+  [/\bpayment_type = 2\b/g, 'the rider paid cash'],
+  [/\b[Uu]se chip (Swipe|Chip|Online) Transaction(s?)\b/g, '$1 payments'],
+  [/\b(Swipe|Chip|Online) payments holds\b/g, '$1 payments hold'],
+  [/\bExtra is above 0\b/g, 'The extra surcharge is above 0'],
+  [/\b[Tt]emplate id (t\d+)\b/g, 'log template $1'],
+  [/\b[Pp]u location\b/g, 'pickup zone'],
+  [/\b[Dd]o location\b/g, 'drop-off zone'],
+];
+
+function escape(text: string): string {
+  return text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+const VALUES = new RegExp(`\\b(${Object.keys(VALUE_WORDS).sort((a, b) => b.length - a.length).map(escape).join('|')})\\b`, 'g');
+
+/** plainWords rewrites owner text in words: raw rule phrasings, column names and known code values become their plain names. */
+export function plainWords(text: string): string {
+  let out = text;
+  for (const [pattern, words] of PHRASES) out = out.replace(pattern, words);
+  out = out.replace(/\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b/g, (name) => COLUMN_WORDS[name] ?? name.replace(/_id$/, '').replace(/_/g, ' '));
+  out = out.replace(/\b(pulocationid|dolocationid|ratecodeid)\b/gi, (name) => COLUMN_WORDS[name.toLowerCase()]);
+  return out.replace(VALUES, (code) => VALUE_WORDS[code]);
+}
+
+/** columnName is a column's plain name for a heading: its known words, else its name as words; '' stays ''. */
+export function columnName(name: string): string {
+  const words = COLUMN_WORDS[name.toLowerCase()];
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : '';
+}

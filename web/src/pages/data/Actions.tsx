@@ -13,6 +13,7 @@ import { describeReach, WHO } from './homeWords';
 import { NotReady } from './NotReady';
 import { DriverBars } from './Brain';
 import { countTreated, describeArithmetic, describeChance, describeExpected, describeLearning, describeRank, describeSource } from './brainWords';
+import { plainWords } from '../../lib/plainWords';
 
 export function showPanel(): void {
   if (!window.matchMedia?.('(max-width: 1099px)').matches) return;
@@ -40,7 +41,7 @@ function ActionCard({ id, action, position, total, open, onWhy }: CardProps) {
         <span className="who">{position} of {total}{' \u00b7 '}{WHO[action.by] ?? action.by}</span>
         {action.state !== 'suggested' && <StateChip action={action} />}
       </div>
-      <strong className="action-title">{action.title}</strong>
+      <strong className="action-title">{plainWords(action.title)}</strong>
       <span className="muted">{action.why} Reaches {describeReach(action)}.</span>
       {describeOutput(action) && <span className="action-output">{describeOutput(action)}</span>}
       {action.expectedValue !== undefined && <span className="expected">{describeExpected(action)}</span>}
@@ -91,7 +92,7 @@ function WhyPanel({ id, action, position, models, focus }: { id: string; action:
   const campaign = action.kind === 'campaign';
   useEffect(() => { if (focus) showPanel(); }, [focus]);
   return (
-    <Card title={`Why: ${action.title}`} label="Why this action" variant="elevated">
+    <Card title={`Why: ${plainWords(action.title)}`} label="Why this action" variant="elevated">
       <span id="why-panel" />
       <p className="rank-why">{describeRank(action, position)}</p>
       <p>{action.why}</p>

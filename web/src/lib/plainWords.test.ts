@@ -1,0 +1,13 @@
+import { plainWords } from './plainWords';
+
+test('owner text names columns, rules and code values in words', () => {
+  expect(plainWords('Which rides does the taxi-tip model rank highest for "tip_amount >= 0.2 * fare_amount on the rows where payment_type = 1"?'))
+    .toBe('Which rides does the taxi-tip model rank highest for "a tip of at least 20% of the fare on the rows where the rider paid by card"?');
+  expect(plainWords('Use chip Swipe Transaction holds 62.7% of rows')).toBe('Swipe payments hold 62.7% of rows');
+  expect(plainWords('The PRIJEM type has the largest share; VYDAJ 45.1%; VYBER KARTOU and VYBER.')).toBe('The money in type has the largest share; money out 45.1%; card withdrawal and cash withdrawal.');
+  expect(plainWords('WARN lines at template id t15')).toBe('WARN lines at log template t15');
+  expect(plainWords('Every pu location should meet its goal')).toBe('Every pickup zone should meet its goal');
+  expect(plainWords('city taxi trips (from the tpep_pickup_datetime, the pu_location_id and the mta_tax)')).toBe('city taxi trips (from the pickup time, the pickup zone and the MTA tax)');
+  expect(plainWords('Extra is above 0 on weekday rides')).toBe('The extra surcharge is above 0 on weekday rides');
+  expect(plainWords('days_to_delivery moved')).toBe('days to delivery moved');
+});

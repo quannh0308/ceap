@@ -28,13 +28,18 @@ test('no findings draws no card', () => {
   expect(container).toBeEmptyDOMElement();
 });
 
-test('on the Summary picture a run line shows on hover or focus; the engineer view shows it always', () => {
-  const lanes = [{ name: 'Your data', cards: [{ id: 't:a', icon: 'document', title: 'A', line: 'l', dashed: false, run: { auto: true, trigger: 'On each load', next: 'Your next load' } }] }];
-  const customer = toLanes('a', lanes, false)[0].cards[0].extra;
-  const engineer = toLanes('a', lanes, true)[0].cards[0].extra;
-  const { container: c1 } = render(<MemoryRouter>{customer}</MemoryRouter>);
-  const { container: c2 } = render(<MemoryRouter>{engineer}</MemoryRouter>);
-  expect(c1.querySelector('.cd-run')).toHaveClass('cd-run-hover');
-  expect(c2.querySelector('.cd-run')).not.toHaveClass('cd-run-hover');
-  expect(c1.querySelector('a')).toHaveAttribute('href', '/data/a/pipeline');
+test('on the Summary picture every card says its last and next run; outside data links to its own page; sets draw no arrows', () => {
+  const run = { auto: true, trigger: 'On each load', next: 'Your next load' };
+  const lanes = [
+    { name: 'Your data', cards: [{ id: 't:a', icon: 'document', title: 'A', line: 'l', dashed: false, run }, { id: 's:weather', icon: 'document', title: 'W', line: 'l', dashed: false, link: '#story' }, { id: 's:holidays', icon: 'document', title: 'H', line: 'l', dashed: false, link: '#story' }] },
+    { name: 'What CEAP read', cards: [{ id: 'c:cube', icon: 'glue', title: 'C', line: 'l', dashed: false, link: '#story' }, { id: 'c:quality', icon: 'glue', title: 'Q', line: 'l', dashed: false, link: 'quality' }] },
+    { name: 'What CEAP proposes', cards: [{ id: 'p:count', icon: 'glue', title: 'P', line: 'l', dashed: false }] },
+  ];
+  const drawn = toLanes('a', lanes, false, new Set(['weather']));
+  const { container } = render(<MemoryRouter>{drawn[0].cards[0].extra}</MemoryRouter>);
+  expect(container.querySelector('.cd-run')).not.toHaveClass('cd-run-hover');
+  expect(container.querySelector('a')).toHaveAttribute('href', '/data/a/pipeline');
+  expect(drawn[0].cards[1].link).toBe('/data/weather');
+  expect(drawn[0].cards[2].link).toBe('/data/a/details/tables');
+  expect(drawn.map((l) => l.unordered)).toEqual([false, true, false]);
 });

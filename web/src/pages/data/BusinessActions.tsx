@@ -8,6 +8,7 @@ import { Chip, type Tone } from '../../ui/Chip';
 import { Fold, Skeleton } from '../../ui/Surfaces';
 import { useProposals } from './briefQueries';
 import { ModelPlan } from './ModelPlans';
+import { plainWords } from '../../lib/plainWords';
 
 type BusinessAction = components['schemas']['BusinessAction'];
 type AskCheck = components['schemas']['AskCheck'];
@@ -43,7 +44,7 @@ export function ReplayBlock({ read }: { read: GuidanceRead }) {
   return (
     <div className="replay" aria-label="Replay, not a test">
       <Chip tone="warning">Replay, not a test</Chip>
-      <p>{read.text}</p>
+      <p>{plainWords(read.text)}</p>
       <p>
         Mean per-pair difference {signed(read.effectPct)} points, 95% interval {signed(read.lowPct)} to {signed(read.highPct)}, over {read.pairs} pairs and{' '}
         {read.weeks} weeks ({read.from} to {read.to}). Half-way upper bound {signed(read.halfHigh)}: {read.stopped ? 'a test would stop here' : 'a test would go on'}.
@@ -129,11 +130,11 @@ function BusinessCard({ id, action, total }: { id: string; action: BusinessActio
         <span className="who">{action.rank} of {total} · {KIND_WORDS[action.kind] ?? action.kind}</span>
         {action.strength ? <Chip tone={STRENGTH_TONE[action.strength] ?? 'neutral'}>{STRENGTH_WORDS[action.strength]}</Chip> : <Chip tone="warning">Effect unknown</Chip>}
       </div>
-      <strong className="action-title">{action.title}</strong>
+      <strong className="action-title">{plainWords(action.title)}</strong>
       {action.weak && <Chip tone="warning">{action.weak}</Chip>}
       <dl className="business-facts">
-        <dt>Goal</dt><dd>{action.goal}</dd>
-        <dt>Where</dt><dd>{action.where}</dd>
+        <dt>Goal</dt><dd>{plainWords(action.goal)}</dd>
+        <dt>Where</dt><dd>{plainWords(action.where)}</dd>
         <dt>Expected effect</dt><dd>{action.effect}</dd>
         <dt>Who can do it</dt><dd>{action.who}</dd>
         <dt>Next rung</dt><dd>{action.next}</dd>
@@ -154,7 +155,7 @@ export function AskCard({ ask }: { ask: AskCheck }) {
   return (
     <section className="ask-check" aria-label="Who CEAP can ask">
       <h3>Who CEAP can ask</h3>
-      <p>{ask.text}</p>
+      <p>{plainWords(ask.text)}</p>
       {ask.notPossible.length > 0 && <p className="muted">Not possible: {ask.notPossible.join('; ')}.</p>}
       <p className="muted">Possible: {ask.possible.join('; ')}.</p>
     </section>

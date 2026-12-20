@@ -89,7 +89,7 @@ test('the contract nouns name what the model and the action count', () => {
 
 test('shortTime keeps bad input as is', () => {
   expect(shortTime('soon')).toBe('soon');
-  expect(shortTime('2026-12-10T08:30:00Z')).toMatch(/^Dec 10, /);
+  expect(shortTime('2026-12-10T08:30:00Z')).toBe('10 Dec 2026, 08:30 UTC');
 });
 
 test('describeModel says why the rule won in plain words, never the raw measures', () => {

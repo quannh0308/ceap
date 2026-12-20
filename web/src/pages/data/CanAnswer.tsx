@@ -6,13 +6,14 @@ import { answerLink, ANSWER_STATES, capitalise, type DataAnswer } from './canAns
 import type { DataHome } from './homeQueries';
 import { useAsked } from './AskedQuestions';
 import { pickFindings } from './summaryWords';
+import { plainWords } from '../../lib/plainWords';
 
 function AnswerRow({ answer }: { answer: DataAnswer }) {
   const state = ANSWER_STATES[answer.state] ?? ANSWER_STATES.missing;
   const link = answerLink(answer);
   return (
     <li className="answer-row">
-      <span><strong>{answer.label}</strong> <Chip tone={state.tone}>{state.label}</Chip></span>
+      <span><strong>{plainWords(answer.label)}</strong> <Chip tone={state.tone}>{state.label}</Chip></span>
       <span className="muted">{capitalise(answer.reason)}.</span>
       {link ? <Link to={link}>{answer.next}</Link> : <span className="muted">{answer.next}.</span>}
     </li>
@@ -56,7 +57,7 @@ export function StandsOut({ home, max, hide = [] }: { home: DataHome; max?: numb
   return (
     <Card title="What stands out" label="What stands out">
       <ul className="plain-list findings">
-        {findings.map((f) => <li key={f.key}>{f.title && <strong>{f.title}</strong>}{f.title && ' '}{f.text}</li>)}
+        {findings.map((f) => <li key={f.key}>{f.title && <strong>{f.title}</strong>}{f.title && ' '}{plainWords(f.text)}</li>)}
       </ul>
       <Link to={`/data/${home.id}/actions`}>All questions, under Actions</Link>
     </Card>

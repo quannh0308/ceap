@@ -2,6 +2,7 @@ import type { components } from '../api/schema';
 import type { GoalSpec } from './goal';
 import { count, points } from './format';
 import { label } from './words';
+import { plainWords } from './plainWords';
 
 type Preview = components['schemas']['Preview'];
 type RunCounts = components['schemas']['RunCounts'];
@@ -26,7 +27,7 @@ const RESULTS: Record<string, string> = {
 };
 
 export function subjectNoun(subject?: string): string {
-  const words = (subject ?? 'record').replace(/[_-]+/g, ' ').trim().toLowerCase();
+  const words = plainWords(subject ?? 'record').replace(/[_-]+/g, ' ').trim().toLowerCase();
   return words.replace(/\s+id$/, '') || 'record';
 }
 

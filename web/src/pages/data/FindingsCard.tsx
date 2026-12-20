@@ -5,6 +5,7 @@ import type { components } from '../../api/schema';
 import { Chip } from '../../ui/Chip';
 import { Card } from '../../ui/Surfaces';
 import { resolveLink } from '../work/flowWords';
+import { plainWords } from '../../lib/plainWords';
 
 export type ModelFindings = components['schemas']['ModelFindings'];
 
@@ -36,7 +37,7 @@ export function FindingsCard({ id, findings, hide = [] }: { id: string; findings
       <ul className="plain-list">
         {items.map((f) => (
           <li key={`${f.finder}-${f.text}`} className="finding-item">
-            <span>{f.text}</span>
+            <span>{plainWords(f.text)}</span>
             <Chip tone={f.judge?.passed === false ? 'warning' : 'neutral'}>{f.chip}</Chip>
             <Link to={resolveLink(id, f.link) ?? `/data/${id}`}>Evidence</Link>
           </li>

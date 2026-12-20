@@ -11,12 +11,10 @@ import { OutcomeCardView } from './OutcomeCardView';
 import { SlotTable } from './SlotTable';
 import { NotReady } from './NotReady';
 import { TrustDetails, TrustLine } from '../Trust';
-
-const SHORT = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+import { plainWords } from '../../lib/plainWords';
 
 export function shortTime(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : SHORT.format(d);
+  return dateTime(iso);
 }
 
 export function DriverBars({ drivers, label }: { drivers: Driver[]; label: string }) {
@@ -94,11 +92,11 @@ function chipOf(model: LearnedModel) {
 function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; actions: SuggestedAction[] }) {
   const state = chipOf(model);
   const drivers = model.decider === 'rule' ? [] : model.drivers ?? [];
-  const title = <>{model.outcome} <Chip tone={state.tone}>{state.label}</Chip></>;
+  const title = <>{plainWords(model.outcome)} <Chip tone={state.tone}>{state.label}</Chip></>;
   const trained = model.version !== undefined;
   return (
     <li className={`model-card ${model.state}`}>
-      <Card title={title} label={model.outcome}>
+      <Card title={title} label={plainWords(model.outcome)}>
         {trained && <TrustLine recipe={model.recipe} trust={model.trust} />}
         <p className="verdict">{describeModel(model)}</p>
         {!trained && <LabelCount model={model} />}
@@ -118,7 +116,7 @@ function ModelActionLine({ action }: { action: NonNullable<LearnedModel['action'
   return (
     <div className="model-action" aria-label="What these scores feed">
       {action.weak && <Chip tone="warning">{action.weak}</Chip>}
-      <p>{action.text}</p>
+      <p>{plainWords(action.text)}</p>
       {action.budget && <p className="muted">{action.budget}</p>}
     </div>
   );
@@ -127,7 +125,7 @@ function ModelActionLine({ action }: { action: NonNullable<LearnedModel['action'
 function ModelExtras({ id, model, drivers }: { id: string; model: LearnedModel; drivers: Driver[] }) {
   return (
     <>
-      {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${model.outcome}`} /></>}
+      {drivers.length > 0 && <><span className="who">What moves it</span><DriverBars drivers={drivers} label={`What moves: ${plainWords(model.outcome)}`} /></>}
       {model.card && <OutcomeCardView id={id} model={model} card={model.card} />}
       {model.slots && <SlotTable slots={model.slots} />}
     </>

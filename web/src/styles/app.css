@@ -4491,3 +4491,15 @@ a.cd-link:hover .cd-title {
     font-size: 0.85rem;
   }
 }
+
+/* fix G: the Show N more toggles under the Summary cards are text buttons, aligned to the card edge. */
+.evidence-more { margin-top: var(--space-1); padding-left: 0; }
+
+/* fix G: on a phone the top bar keeps the group name readable and Sign out on one line; the brand shows its logo only. */
+.top-bar .btn { white-space: nowrap; }
+@media (max-width: 599px) {
+  .top-bar { gap: var(--space-2); padding: 0 var(--space-3); }
+  .brand-name { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .top-bar .unit-picker { max-width: 52vw; padding: 0 var(--space-2); }
+  .top-bar .btn-text { padding-inline: var(--space-2); }
+}

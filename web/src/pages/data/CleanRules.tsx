@@ -3,6 +3,8 @@ import { count, percent } from '../../lib/format';
 import { Card } from '../../ui/Surfaces';
 import { useDataHome } from './homeQueries';
 import { useStory } from './StoryCard';
+import { columnName, plainWords } from '../../lib/plainWords';
+import { readableName } from '../../lib/words';
 
 type Rule = components['schemas']['CleanRule'];
 
@@ -71,7 +73,7 @@ export function Outliers({ id }: { id: string }) {
   return (
     <Card title="Extreme values" label="Extreme values">
       <p className="muted">These values are far from the rest. CEAP treats them as data to check, not as findings.</p>
-      <ul className="plain-list outlier-list">{outliers.map((o) => <li key={o.question}>{o.finding}</li>)}</ul>
+      <ul className="plain-list outlier-list">{outliers.map((o) => <li key={o.question}>{plainWords(o.finding)}</li>)}</ul>
     </Card>
   );
 }
@@ -85,7 +87,7 @@ export function FieldStarts({ id, dataset }: { id: string; dataset?: string }) {
     <Card title="Fields that start later" label="Field starts">
       <p className="muted">The source did not record these values. CEAP asks nobody to fill the rows they cover.</p>
       <ul className="plain-list start-list">
-        {starts.map((s) => <li key={`${s.column}:${s.kind}:${s.value ?? ''}`}><strong>{s.column}</strong>: {s.text}</li>)}
+        {starts.map((s) => <li key={`${s.column}:${s.kind}:${s.value ?? ''}`}><strong>{columnName(s.column) || readableName(s.column)}</strong>: {plainWords(s.text)}</li>)}
       </ul>
     </Card>
   );

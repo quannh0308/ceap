@@ -2,7 +2,8 @@ const COUNT = new Intl.NumberFormat('en-US', { maximumFractionDigits: 6 });
 const COMPACT = new Intl.NumberFormat('en-US', { notation: 'compact', maximumFractionDigits: 1 });
 const USD = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 });
 const RELATIVE = new Intl.RelativeTimeFormat('en-US', { numeric: 'auto' });
-const DATE_TIME = new Intl.DateTimeFormat('en-US', { dateStyle: 'medium', timeStyle: 'short' });
+/** DATE_TIME is CEAP's one date and time format: day, month, year and 24-hour time in UTC, the zone named after it. */
+const DATE_TIME = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
 const DAY = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
@@ -63,7 +64,7 @@ export function relative(iso: string, now: number = Date.now()): string {
 
 export function dateTime(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : DATE_TIME.format(d);
+  return Number.isNaN(d.getTime()) ? iso : `${DATE_TIME.format(d)} UTC`;
 }
 
 export function day(isoDay: string): string {

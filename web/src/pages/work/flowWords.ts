@@ -1,5 +1,6 @@
 import type { DiagramCardData, DiagramState } from '../../ui/CardDiagram';
 import type { Flow, FlowStep } from './queries';
+import { dateTime } from '../../lib/format';
 
 export const STEP_STATES: Record<FlowStep['state'], DiagramState> = {
   done: { label: 'Done', tone: 'done' },
@@ -31,7 +32,7 @@ export function describeUsd(usd: number): string {
 }
 
 function describeAt(at: string): string {
-  return at.slice(0, 16).replace('T', ' ');
+  return dateTime(at);
 }
 
 const RESULT_WORDS: Record<string, string> = {
