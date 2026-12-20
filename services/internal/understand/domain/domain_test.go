@@ -47,6 +47,18 @@ func TestNYCYellowReadsAsCityTaxiInNewYork(t *testing.T) {
 	}
 }
 
+func TestColumnsBeyondTheSignalsAreDroppedNotARefusal(t *testing.T) {
+	m := &fakeModel{reply: `{"domain":"city_taxi","columns":["tpep_pickup_datetime","pu_location_id","fare_amount","trip_distance","payment_type","vendor_id"]}`}
+	p := pick(t, m, taxiInput())
+	if p.Domain != "city_taxi" || p.How != StatePicked || len(p.Columns) != 4 || slices.Contains(p.Columns, "payment_type") {
+		t.Fatalf("pick %+v", p)
+	}
+	p = pick(t, &fakeModel{reply: `{"domain":"city_taxi","columns":["payment_type"]}`}, taxiInput())
+	if p.Domain != Other || p.Reason != "the model named no city taxi trips column of the plan" || p.Columns != nil {
+		t.Fatalf("no signal column %+v", p)
+	}
+}
+
 func TestAForHireTableWithoutDistanceFailsTheTaxiSignals(t *testing.T) {
 	in := taxiInput()
 	in.Plans[0].Distance = ""
@@ -84,7 +96,7 @@ func TestTheModelCannotLeaveTheListOrThePlan(t *testing.T) {
 	for reply, want := range map[string]string{
 		`{"domain":"airline"}`:                                 "not a domain of the list",
 		`{"domain":"other","why":"bank ledger"}`:               "no domain of the list in it: bank ledger",
-		`{"domain":"city_taxi","columns":["rider_email"]}`:     `column "rider_email"`,
+		`{"domain":"city_taxi","columns":["rider_email"]}`:     "named no city taxi trips column",
 		`{"domain":" city_taxi ","columns":["fare_amount"]}`:   "",
 		`{"domain":"system_logs","columns":["fare_amount"]}`:   "lacks the signals of system logs",
 		`{"domain":"online_shop","columns":["fare_amount"]}`:   "lacks the signals",

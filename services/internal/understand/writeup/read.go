@@ -3,6 +3,7 @@ package writeup
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"strings"
 	"time"
 )
@@ -72,6 +73,9 @@ func (w *Writer) live(ctx context.Context, family string, now time.Time) (BuiltP
 		cost, cerr = w.Cost.ReadCost(ctx, family, now)
 	} else {
 		cerr = errNoCost
+	}
+	if err := errors.Join(berr, rerr, cerr); err != nil {
+		slog.WarnContext(ctx, "reading the brief's built, runs or cost failed", "family", family, "error", err)
 	}
 	bp, rp, cp := builtPart(built, bf && berr == nil, now), runsPart(runs, rf && rerr == nil), costPart(cost, cerr)
 	w.Words.apply(&bp, &rp, &cp, built, runs, cost, now)

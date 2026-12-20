@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
@@ -48,10 +49,8 @@ func (s *Server) understandMissing(ctx context.Context) ([]UnderstoodStart, erro
 	}
 	var out []UnderstoodStart
 	var errs []error
+	defer s.writeSnapshotsUntilDeadline(ctx, mains)
 	for _, id := range mains {
-		if err := s.writeSnapshots(ctx, id); err != nil {
-			slog.WarnContext(ctx, "writing the brief snapshots failed", "family", id, "error", err)
-		}
 		step, err := s.understandFamily(ctx, id)
 		if err != nil {
 			errs = append(errs, err)
@@ -63,6 +62,24 @@ func (s *Server) understandMissing(ctx context.Context) ([]UnderstoodStart, erro
 		}
 	}
 	return out, errors.Join(errs...)
+}
+
+// snapshotMargin is the time the sweep leaves before its deadline; a snapshot is one Athena query of a few seconds.
+const snapshotMargin = 20 * time.Second
+
+// writeSnapshotsUntilDeadline writes the built and runs snapshots of the families in turn and stops near the deadline;
+// a family written today is skipped, so the next hour goes on from where this one stopped.
+func (s *Server) writeSnapshotsUntilDeadline(ctx context.Context, families []string) {
+	deadline, bounded := ctx.Deadline()
+	for _, id := range families {
+		if bounded && time.Until(deadline) < snapshotMargin {
+			slog.InfoContext(ctx, "the brief snapshots wait for the next sweep", "from", id)
+			return
+		}
+		if err := s.writeSnapshots(ctx, id); err != nil {
+			slog.WarnContext(ctx, "writing the brief snapshots failed", "family", id, "error", err)
+		}
+	}
 }
 
 // readyFamilies are the main tables of the families with a ready, confirmed version.

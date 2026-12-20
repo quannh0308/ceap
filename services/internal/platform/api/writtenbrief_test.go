@@ -76,3 +76,18 @@ func TestTheComposerRunsOnlyWithTheSwitchOn(t *testing.T) {
 type fakeComposer struct{ n int }
 
 func (c *fakeComposer) Compose(context.Context, string) error { c.n++; return nil }
+
+func TestTheSweepStopsWritingSnapshotsNearItsDeadline(t *testing.T) {
+	n := 0
+	s := &Server{deps: Deps{Writeup: WriteupDeps{Built: countWriter{&n}}}}
+	ctx, cancel := context.WithTimeout(context.Background(), snapshotMargin/2)
+	defer cancel()
+	s.writeSnapshotsUntilDeadline(ctx, []string{"nyc_yellow", "card_history"})
+	if n != 0 {
+		t.Fatalf("wrote %d snapshots inside the margin", n)
+	}
+	s.writeSnapshotsUntilDeadline(context.Background(), []string{"nyc_yellow", "card_history"})
+	if n != 2 {
+		t.Fatalf("wrote %d snapshots with no deadline", n)
+	}
+}

@@ -95,36 +95,43 @@ func (p *Picker) PickDomain(ctx context.Context, in *Input) (Pick, error) {
 	if err != nil {
 		return Pick{}, err
 	}
-	out.Domain, out.Columns, out.How = reply.Domain, reply.Columns, StatePicked
-	if why := refusal(in, reply); why != "" {
+	out.Domain, out.How = reply.Domain, StatePicked
+	cols, why := refusal(in, reply)
+	out.Columns = cols
+	if why != "" {
 		out.Domain, out.How, out.Reason = Other, StateOther, why
 	}
 	return out, nil
 }
 
-// refusal is why code turns the model's pick into other, or empty when the pick stands.
-func refusal(in *Input, r Reply) string {
+// refusal is why code turns the model's pick into other, or empty when the pick stands, with the signal columns the
+// model named; columns that are not the domain's signals are dropped, since the model often lists every column it read.
+func refusal(in *Input, r Reply) ([]string, string) {
 	if r.Domain == Other {
-		return "the model found no domain of the list in it: " + r.Why
+		return nil, "the model found no domain of the list in it: " + r.Why
 	}
 	d, ok := playbook.Find(r.Domain)
 	if !ok {
-		return fmt.Sprintf("the model named %q, which is not a domain of the list", r.Domain)
+		return nil, fmt.Sprintf("the model named %q, which is not a domain of the list", r.Domain)
 	}
 	if isSimulated(in) {
-		return ReasonSimulated
+		return nil, ReasonSimulated
 	}
 	plan, ok := matchingPlan(in.Plans, d.Signals)
 	if !ok {
-		return fmt.Sprintf("its data lacks the signals of %s (%s with %v)", d.Title, d.Signals.Shape, d.Signals.Fields)
+		return nil, fmt.Sprintf("its data lacks the signals of %s (%s with %v)", d.Title, d.Signals.Shape, d.Signals.Fields)
 	}
 	allowed := FieldColumns(plan, d.Signals.Fields)
+	var cols []string
 	for _, c := range r.Columns {
-		if !slices.Contains(allowed, c) {
-			return fmt.Sprintf("the model named column %q, which is not a %s column of the plan", c, d.Title)
+		if slices.Contains(allowed, c) {
+			cols = append(cols, c)
 		}
 	}
-	return ""
+	if len(cols) == 0 {
+		return nil, fmt.Sprintf("the model named no %s column of the plan", d.Title)
+	}
+	return cols, ""
 }
 
 func isSimulated(in *Input) bool {

@@ -81,6 +81,9 @@ func (s *Server) refreshWritten(ctx context.Context, f home.Family) {
 	if err := s.runDomainStep(ctx, f); err != nil {
 		slog.WarnContext(ctx, "reading the domain failed", "dataset", f.ID, "error", err)
 	}
+	if err := s.writeSnapshots(ctx, f.ID); err != nil {
+		slog.WarnContext(ctx, "writing the brief snapshots failed", "dataset", f.ID, "error", err)
+	}
 	if err := s.composeBrief(ctx, f.ID); err != nil {
 		slog.WarnContext(ctx, "writing CEAP's brief failed", "dataset", f.ID, "error", err)
 	}
