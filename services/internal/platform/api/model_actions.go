@@ -201,6 +201,9 @@ func (s *Server) findPlan(ctx context.Context, f home.Family, planID string) (p 
 // publishPlan stores the plan's program as the next version, the way a program a person writes is stored.
 func (s *Server) publishPlan(ctx context.Context, f home.Family, p cube.Plan, action cube.BusinessAction) (program.Version, string, error) {
 	b, kind, err := s.planBundle(ctx, f, p, action)
+	if err == nil {
+		b, err = program.Titled(b, action.Title)
+	}
 	if err != nil {
 		return program.Version{}, "", err
 	}

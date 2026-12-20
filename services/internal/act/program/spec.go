@@ -21,7 +21,9 @@ const (
 )
 
 type Spec struct {
-	Program     string            `yaml:"program"`
+	Program string `yaml:"program"`
+	// Title names the program in words, as the action a person accepted names it; the id stays a slug.
+	Title       string            `yaml:"title,omitempty"`
 	Dataset     string            `yaml:"dataset"`
 	Joins       map[string]string `yaml:"joins,omitempty"`
 	Gaps        string            `yaml:"gaps"`

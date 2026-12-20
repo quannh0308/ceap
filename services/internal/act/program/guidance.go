@@ -140,6 +140,15 @@ func pairSide(slots []PushSlot, treated bool) []string {
 	return out
 }
 
+// Titled gives a bundle its title in words and encodes it again.
+func Titled(b Bundle, title string) (Bundle, error) {
+	if title == "" {
+		return b, nil
+	}
+	b.Spec.Title = title
+	return encodeBundle(b.Spec, b.GapsSQL)
+}
+
 func encodeBundle(spec Spec, gaps string) (Bundle, error) {
 	body, err := yaml.Marshal(spec)
 	if err != nil {
