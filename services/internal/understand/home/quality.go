@@ -69,10 +69,23 @@ func FindIssues(f Family, r *Rollup, findings map[string][]check.Finding) []Issu
 	return out
 }
 
+// rankIssues puts the open issues first, by severity then size, and the blanks by design last: they need no fix.
 func rankIssues(out []Issue) {
 	slices.SortStableFunc(out, func(a, b Issue) int {
-		return cmp.Or(cmp.Compare(severityRank[a.Severity], severityRank[b.Severity]), cmp.Compare(b.Count, a.Count))
+		return cmp.Or(cmp.Compare(byDesign(a), byDesign(b)), cmp.Compare(severityRank[a.Severity], severityRank[b.Severity]), cmp.Compare(b.Count, a.Count))
 	})
+}
+
+func byDesign(i Issue) int {
+	if i.Expected != "" {
+		return 1
+	}
+	return 0
+}
+
+// OpenIssues are the issues that need a fix: every issue but the blanks the source leaves by design.
+func OpenIssues(issues []Issue) []Issue {
+	return slices.DeleteFunc(slices.Clone(issues), func(i Issue) bool { return i.Expected != "" })
 }
 
 func (f Family) roleOf(dataset, column string) string {

@@ -32,7 +32,7 @@ func (s *Server) pinHome(ctx context.Context, x home.Facts, out *gen.DataHome) e
 	if err != nil {
 		return err
 	}
-	out.Quality.Total, out.Quality.TotalPin = &[]int{len(x.Issues)}[0], &issues.Pin
+	out.Quality.Total, out.Quality.TotalPin = &[]int{len(home.OpenIssues(x.Issues))}[0], &issues.Pin
 	for i := range out.Headline {
 		hl := &out.Headline[i]
 		id, err := s.pinHeadline(ctx, w, x, in.RowPins, hl.Label, hl.Value, complete.Pin)

@@ -188,6 +188,6 @@ func plural(n int, one, many string) string {
 func SharedCounts(ctx context.Context, p Pinner, in *Input) (complete, issues Count, err error) {
 	r := &reader{ctx: ctx, p: p, in: in}
 	complete = r.completeness()
-	issues = IssuesCount(r, len(in.Facts.Issues))
+	issues = IssuesCount(r, len(home.OpenIssues(in.Facts.Issues)))
 	return complete, issues, r.err
 }

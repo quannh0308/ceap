@@ -74,7 +74,7 @@ func (r *reader) completeness() Count {
 }
 
 func (r *reader) clean(s Step) Card {
-	issues := r.in.Facts.Issues
+	issues := home.OpenIssues(r.in.Facts.Issues)
 	masked := 0
 	for _, m := range r.in.Facts.Family.Members {
 		for i := range m.Columns {
