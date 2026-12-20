@@ -188,7 +188,11 @@ func (r *flowReader) healthCheck() *Flow {
 	}
 	for i := range r.in.Health[:4] {
 		c, s := &r.in.Health[i], &f.Steps[i+1]
-		s.Text, s.Link, s.State = c.Text, c.Link, cardState(c.State)
+		s.Text, s.Link = c.Text, c.Link
+		if len(runs) == 0 {
+			continue
+		}
+		s.State = cardState(c.State)
 		if i == 3 && c.State == Attention {
 			s.State, s.Needs = StepWaiting, cmp.Or(c.Next, "A repair waits for a person.")
 		}
@@ -226,7 +230,10 @@ func (r *flowReader) relearn() *Flow {
 		learn.State = stateOfJob(runs[0], learn)
 	}
 	if len(r.in.Health) == 5 {
-		gate.Text, gate.State = r.in.Health[4].Text, cardState(r.in.Health[4].State)
+		gate.Text = r.in.Health[4].Text
+		if len(runs) > 0 {
+			gate.State = cardState(r.in.Health[4].State)
+		}
 	}
 	return f
 }

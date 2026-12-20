@@ -332,6 +332,13 @@ func TestTheHealthAndRelearnFlowsCarryTheModelHealthCards(t *testing.T) {
 	if fm.Steps[1].State != StepFailedState || fm.Steps[2].State != StepNotStarted {
 		t.Fatalf("first model %+v", fm.Steps)
 	}
+	delete(live.jobs, "ceap-dev-monitor/shop")
+	idle := findFlow(t, ReadFlows(context.Background(), live, in), FlowHealthCheck)
+	for _, s := range idle.Steps {
+		if s.State != StepNotStarted {
+			t.Fatalf("a flow with no run shows no step done: %+v", idle.Steps)
+		}
+	}
 }
 
 func TestLogRunsAndChecksReadExecutionsNamedAfterTheDataset(t *testing.T) {
