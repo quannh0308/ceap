@@ -125,3 +125,16 @@ func TestBlanksSpreadOverACommonValueAreAGap(t *testing.T) {
 		t.Fatal("a common value blank on some rows is a gap")
 	}
 }
+
+func TestANegativeTotalWithAReversalCodeCountsAsAReversal(t *testing.T) {
+	tbl := business.Table{Dataset: "nyc_yellow", Version: 2, Rows: 962_681_221, Columns: []dataset.ColumnProfile{
+		{Name: "payment_type", Type: "bigint", DistinctCount: 6}, {Name: "fare_amount", Type: "double"}, {Name: "total_amount", Type: "double"}}}
+	q := &fakeRows{rows: []readout.Row{{"110923", "17680", "110939", "17675"}}}
+	got, err := CountReversals(context.Background(), q, tbl)
+	if err != nil || got["total amount"] != [2]int64{110_939, 17_675} || got["fare amount"] != [2]int64{110_923, 17_680} {
+		t.Fatalf("reversals %v %v", got, err)
+	}
+	if !strings.Contains(q.sql, `CAST("payment_type" AS varchar) IN ('3', '4')`) {
+		t.Fatalf("sql = %s", q.sql)
+	}
+}

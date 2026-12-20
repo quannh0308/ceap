@@ -41,3 +41,20 @@ func TestAWeakSpecChampionNothingReadsIsNotUsed(t *testing.T) {
 		t.Fatalf("%s %s", verdict, decider)
 	}
 }
+
+func TestTheTotalSplitsByTheScanAndARefundRuleLeavesItsNegativesOut(t *testing.T) {
+	scanned := map[string][2]int64{"total amount": {110_939, 17_675}, "fare amount": {1, 1}}
+	rules := []cube.RuleCount{
+		{Name: "reversal of fare amount", Kind: "reversal", Count: 110_923},
+		{Name: "negative fare amount with no reversal code", Kind: "error", Count: 17_680},
+	}
+	got := splitReversals([]check.Finding{{Kind: "non_negative", Column: "total_amount", Failing: 128_614, Share: 0.000134},
+		{Kind: "non_negative", Column: "fare_amount", Failing: 128_603}}, mergeReversals(scanned, readReversals(rules)))
+	if len(got) != 2 || got[0].Failing != 17_675 || got[0].Reversed != 110_939 || got[1].Failing != 17_680 {
+		t.Fatalf("split %+v", got)
+	}
+	card := readReversals([]cube.RuleCount{{Name: "negative amount, likely a refund or reversal", Kind: "refund", Count: 1_240_477}})
+	if left := splitReversals([]check.Finding{{Kind: "non_negative", Column: "amount", Failing: 1_240_477}}, card); len(left) != 0 {
+		t.Fatalf("a refund rule's negatives are no error: %+v", left)
+	}
+}
