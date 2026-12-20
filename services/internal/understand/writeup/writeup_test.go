@@ -366,3 +366,18 @@ func TestAQuotedNameIsOneSlot(t *testing.T) {
 		t.Fatalf("%+v", s)
 	}
 }
+
+func TestAFactKeepsItsSubjectWord(t *testing.T) {
+	f := newFact("asked:peak_fee_extra", "practice", SectionLearnt, "Extra is above 0 on weekday rides 16:00 to 19:59. Effect unknown, needs a test.")
+	if !slices.Contains(f.Keep, "extra") {
+		t.Fatalf("keep %v", f.Keep)
+	}
+	if got := factChecks("there is above 0 on rides on weekdays 16:00 to 19:59. effect unknown, needs a test.", &f, false); !slices.Contains(got, CheckKeep) {
+		t.Fatalf("a reply without the subject passed: %v", got)
+	}
+	for text, want := range map[string]string{"Rides fell 25.9%.": "rides", "The top 15 zones.": "", "12 of 265 zones.": "", "More rides.": ""} {
+		if got := subjectWord(text); got != want {
+			t.Errorf("%q: subject %q, want %q", text, got, want)
+		}
+	}
+}

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -64,7 +65,24 @@ type Dropped struct {
 func newFact(key, kind, section, stored string) Fact {
 	f := Fact{Key: key, Kind: kind, Section: section, Strength: StrengthObserved, Keep: keepsOf(stored)}
 	f.Text, f.Personal, f.Group = baseText(stored)
+	if w := subjectWord(f.Text); w != "" && !slices.Contains(f.Keep, w) {
+		f.Keep = append(f.Keep, w)
+	}
 	return f
+}
+
+var leadWords = map[string]bool{"the": true, "a": true, "an": true, "on": true, "in": true, "by": true, "of": true, "at": true,
+	"this": true, "these": true, "it": true, "there": true, "no": true, "for": true, "from": true}
+
+// subjectWord is the first word of a text when it names what the text is about, such as "extra" or "rides": Bedrock
+// may reword around it but must not drop it.
+func subjectWord(text string) string {
+	first, _, _ := strings.Cut(strings.TrimSpace(text), " ")
+	w := strings.ToLower(strings.Trim(first, "()[],;:.!?\"'"))
+	if w == "" || leadWords[w] || hasDigit.MatchString(w) || directionWords.MatchString(w) {
+		return ""
+	}
+	return w
 }
 
 func keepsOf(stored string) []string {
