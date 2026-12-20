@@ -30,3 +30,10 @@ func TestAStoredLabelGetsTheBalanceAfterTheTransferAsLeakage(t *testing.T) {
 		t.Fatalf("labels = %+v, stored = %+v", got, stored)
 	}
 }
+
+func TestASurchargeTaggedAScoreReadsAsAnAmount(t *testing.T) {
+	got := ReviseRoles([]RoleTag{{Column: "congestion_surcharge", Role: "score", Source: "llm"}, {Column: "review_score", Role: "score", Source: "llm"}})
+	if got[0].Role != "amount" || got[1].Role != "score" {
+		t.Fatalf("roles %+v", got)
+	}
+}
