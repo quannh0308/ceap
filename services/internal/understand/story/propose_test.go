@@ -178,3 +178,17 @@ func TestRefreshStoryKeepsTheStoredRowNoun(t *testing.T) {
 		t.Fatalf("row noun = %q", got.RowNoun)
 	}
 }
+
+func TestRefreshStoryGivesColumnsWithNoMeaningTheProposedOneAndKeepsTheOwners(t *testing.T) {
+	rig := newProposeRig(20)
+	stored := dataset.Schema{Status: dataset.SchemaConfirmed, Source: dataset.SourceUser, EntityKey: []string{"invoice"}, Meanings: map[string]string{"invoice": "the owner's words"}}
+	rig.repo.versions[2] = dataset.Dataset{ID: "online_retail", Version: 2, Status: dataset.StatusReady, Schema: stored}
+	rig.labeler.labels.Meanings = map[string]string{"invoice": "invoice number", "quantity": "units sold on the line"}
+	got, err := RefreshStory(context.Background(), rig.deps, "online_retail", 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got.Meanings["invoice"] != "the owner's words" || got.Meanings["quantity"] != "units sold on the line" || got.Status != dataset.SchemaConfirmed {
+		t.Fatalf("schema = %+v", got)
+	}
+}

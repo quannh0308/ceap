@@ -37,11 +37,13 @@ type Lookup struct {
 	Values  []string `json:"values"`
 }
 
-// Input is what the domain step reads of one family state: its cube plans, column meanings, story shape line, outside
-// lookups and pack. Countries and Currencies are the values of a country or currency column, when one exists.
+// Input is what the domain step reads of one family state: its cube plans with the main table's first, column
+// meanings keyed by table and column, story shape line, outside lookups and pack. Countries and Currencies are the
+// values of a country or currency column, when one exists.
 type Input struct {
 	Family     string            `json:"family"`
 	State      string            `json:"state"`
+	Main       string            `json:"main,omitempty"`
 	Plans      []cube.Plan       `json:"plans"`
 	Meanings   map[string]string `json:"meanings"`
 	StoryLine  string            `json:"storyLine,omitempty"`

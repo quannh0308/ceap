@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"time"
 	"unicode/utf8"
@@ -22,7 +23,8 @@ type Confirmation struct {
 	EntityKey  []string
 	TimeColumn string
 	PIIColumns []string
-	Meanings   map[string]string
+	// Meanings nil keeps the proposed meanings; an empty map clears them.
+	Meanings map[string]string
 }
 
 func ConfirmSchema(ctx context.Context, repo Repository, profiles ProfileReader, req Confirmation, actor string, now time.Time) (Schema, error) {
@@ -51,6 +53,9 @@ func ConfirmSchema(ctx context.Context, repo Repository, profiles ProfileReader,
 		PIIColumns: req.PIIColumns, Personal: keepConfirmedPersonal(latest.Schema.Personal, req.PIIColumns), Meanings: req.Meanings, Reasons: latest.Schema.Reasons, Summary: latest.Schema.Summary,
 		About: latest.Schema.About, GoodFor: latest.Schema.GoodFor, RowNoun: latest.Schema.RowNoun,
 		ConfirmedBy: actor, ConfirmedAt: now.UTC().Truncate(time.Second),
+	}
+	if s.Meanings == nil {
+		s.Meanings = maps.Clone(latest.Schema.Meanings)
 	}
 	if s.Source == "" {
 		s.Source = SourceUser

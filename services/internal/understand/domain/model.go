@@ -40,8 +40,9 @@ type Reply struct {
 
 const system = `You name what a dataset is in the world. Pick exactly one domain id from the list, or "other" when none fits.
 Read only the column meanings, the plan fields and the names given. Never guess a business the meanings do not show.
+Read the main table first: the family is what its main table records; the other tables only add to it.
 Answer with one JSON object and nothing else: {"domain": "<id or other>", "columns": ["<column>", ...], "why": "<one sentence>"}.
-The columns are the plan columns that show the domain.`
+The columns are the main table's plan columns that show the domain.`
 
 var jsonObject = regexp.MustCompile(`(?s)\{.*\}`)
 
@@ -95,13 +96,17 @@ func Prompt(in *Input) string {
 	for i := range all {
 		fmt.Fprintf(&b, "- %s: %s\n", all[i].ID, all[i].Describe)
 	}
-	b.WriteString("- other: none of these.\n\nPlans:\n")
+	b.WriteString("- other: none of these.\n\n")
+	if in.Main != "" {
+		fmt.Fprintf(&b, "Main table: %s\n\n", in.Main)
+	}
+	b.WriteString("Plans:\n")
 	for i := range in.Plans {
 		p := &in.Plans[i]
 		fmt.Fprintf(&b, "- %s, shape %s, fields %s\n", p.Dataset, p.Shape, planFields(p))
 	}
 	b.WriteString("\nColumn meanings:\n")
-	for _, c := range slices.Sorted(maps.Keys(in.Meanings)) {
+	for _, c := range mainFirst(slices.Sorted(maps.Keys(in.Meanings)), in.Main) {
 		fmt.Fprintf(&b, "- %s: %s\n", c, clip(in.Meanings[c], maxMeaningChars))
 	}
 	if in.StoryLine != "" {
@@ -114,6 +119,24 @@ func Prompt(in *Input) string {
 		fmt.Fprintf(&b, "\nPack: %s\n", in.Pack)
 	}
 	return b.String()
+}
+
+// mainFirst puts the main table's columns, keyed as table.column, before the other tables' columns.
+func mainFirst(keys []string, main string) []string {
+	if main == "" {
+		return keys
+	}
+	slices.SortStableFunc(keys, func(a, b string) int {
+		return boolOrder(!strings.HasPrefix(a, main+".")) - boolOrder(!strings.HasPrefix(b, main+"."))
+	})
+	return keys
+}
+
+func boolOrder(b bool) int {
+	if b {
+		return 1
+	}
+	return 0
 }
 
 func planFields(p *cube.Plan) string {

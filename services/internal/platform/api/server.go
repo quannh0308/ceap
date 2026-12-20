@@ -294,7 +294,7 @@ func (s *Server) PatchDatasetSchema(ctx context.Context, req gen.PatchDatasetSch
 	}
 	c := dataset.Confirmation{
 		ID: req.Id, Version: req.Body.Version, EntityKey: req.Body.EntityKey, TimeColumn: req.Body.TimeColumn,
-		PIIColumns: req.Body.PiiColumns, Meanings: map[string]string{},
+		PIIColumns: req.Body.PiiColumns,
 	}
 	if req.Body.Meanings != nil {
 		c.Meanings = *req.Body.Meanings

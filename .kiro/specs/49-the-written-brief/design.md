@@ -744,7 +744,7 @@ words. The fixtures of I0.2 hold these values.
 > 2. Ask riders in busy zones and hours to rate the ride. Needs a
 >    contact route. *See the plan*
 > 3. Send the NYC Taxi and Limousine Commission a rush-hour price test.
->    `Already in force · Not yours to set` *Source* *See the plan*
+>    `In force · Not yours` *Source* *See the plan*
 >
 > Written for NYC Yellow version 2, 19 Dec 21:05 UTC. Built, Runs and
 > Cost: now.

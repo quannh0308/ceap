@@ -203,7 +203,10 @@ before I look at any card.
 2. The brief SHALL have six sections in this order: Analysed, Learnt,
    Built, Runs on its own, Cost, Suggests. A section with nothing true
    to say SHALL say why in one line, for example "CEAP suggests
-   nothing yet: no action passed its checks."
+   nothing yet: no action passed its checks." When Suggests shows
+   fewer than 3 actions because the others passed their checks but do
+   not fit its budget, the line SHALL say that cause: "1 more action
+   did not fit here: see Actions."
 3. Analysed SHALL name the family, the main table's row noun and count,
    the time range, the other tables of the family (up to 3 by noun with
    their row counts, then "and N more", with the full list in the
@@ -222,7 +225,7 @@ before I look at any card.
    |---|---|
    | Heading "CEAP's brief" | 2 |
    | Analysed (with the domain line and its control) | 48 |
-   | Learnt (heading and 3 items) | 63 |
+   | Learnt (heading, 3 items, chips and source links) | 63 |
    | Built | 20 |
    | Runs on its own | 28 |
    | Cost | 22 |
@@ -401,7 +404,9 @@ me, when it last did it and when it does it next.
    Step Functions, Bedrock), daily at 04:00 UTC and Mondays at 03:00
    UTC (Glue). Next: 21 Dec." The longer text ("every Monday at 03:00
    UTC it relearns the tip model, last 18 Dec, next 21 Dec") SHALL sit
-   in the fold.
+   in the fold. When the sentence and its "More" go over the Runs
+   budget, it SHALL name fewer triggers, the last first out, down to
+   one; the fold keeps every trigger.
 5. The hourly understanding Lambda SHALL write a runs snapshot per
    family, and the Summary SHALL read it. A cold flows read takes up to
    14.7 s on dev, so the page SHALL never wait on it.
@@ -488,9 +493,16 @@ the world, so that its suggestions fit my business.
    `Amount`, `Distance`, `Outcome`, `Card`, `Level`, `Template`, ...),
    the column meanings (44b), the story's shape line, the accepted
    outside tables and the name values of their lookups (for example the
-   boroughs in the zone lookup), and the pack.
-2. When the family's column meanings are empty, the domain step SHALL
-   NOT call Bedrock and SHALL NOT guess. The domain is *not
+   boroughs in the zone lookup), and the pack. The step SHALL read the
+   main table (Requirement 9.5) first: its plan comes first, the prompt
+   names it, and each meaning is keyed by table and column, so for Card
+   the card payments decide the domain, not the episode table.
+2. The column meanings come from CEAP's column-meaning step (44b, the
+   proposer); refreshing a confirmed version's story SHALL also give the
+   columns with no meaning the proposed one, and keep every meaning the
+   owner wrote. A schema confirmation that sends no meanings SHALL keep
+   the proposed ones. When the family's column meanings are still
+   empty, the domain step SHALL NOT call Bedrock and SHALL NOT guess. The domain is *not
    recognised*, and the Analysed line SHALL say "CEAP does not
    recognise this kind of data yet: its columns have no meanings." with
    a "Pick a kind" control that offers the playbook domains and
@@ -554,9 +566,11 @@ learn from the world without being misled.
    *Who sets it* SHALL be *not you* when the playbook names a price
    setter for the place and the practice pulls `set_price`, or when
    the owner's role does not hold the practice's lever; else *you*.
-5. Every practice in the brief SHALL show its state chip (both parts,
-   for example "Already in force · Not yours to set") and its source
-   link. A practice *not checked on your data* SHALL say "industry
+5. Every practice in the brief SHALL show its state chip (both parts
+   in short words, for example "In force · Not yours", with the full
+   words "Already in force · Not yours to set" in its tooltip) and its
+   source link. Within Suggests, a source that an earlier action
+   already links SHALL show once. A practice *not checked on your data* SHALL say "industry
    practice, not checked on your data" in the same item.
 6. For NYC Yellow, the peak pricing practice SHALL be checked with
    three checks, and the brief's fold SHALL state their results

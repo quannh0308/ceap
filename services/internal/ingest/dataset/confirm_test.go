@@ -168,3 +168,18 @@ func TestMaskProfileHidesPIIColumns(t *testing.T) {
 		t.Fatal("MaskProfile changed its input")
 	}
 }
+
+func TestAConfirmThatSaysNothingOfMeaningsKeepsTheProposedOnes(t *testing.T) {
+	latest := readyRetail()
+	latest.Schema.Meanings = map[string]string{"stock_code": "product code"}
+	c := retailConfirmation()
+	c.Meanings = nil
+	got, err := ConfirmSchema(context.Background(), &fakeRepo{latest: latest}, &fakeReader{columns: retailProfile()}, c, "u", now)
+	if err != nil || got.Meanings["stock_code"] != "product code" {
+		t.Fatalf("schema = %+v, err = %v", got, err)
+	}
+	c.Meanings = map[string]string{}
+	if got, _ = ConfirmSchema(context.Background(), &fakeRepo{latest: latest}, &fakeReader{columns: retailProfile()}, c, "u", now); len(got.Meanings) != 0 {
+		t.Fatalf("an empty map clears the meanings: %+v", got.Meanings)
+	}
+}

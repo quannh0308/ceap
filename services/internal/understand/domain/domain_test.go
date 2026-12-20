@@ -162,3 +162,14 @@ func TestALongReasonIsClipped(t *testing.T) {
 		t.Fatalf("prompt %s", p)
 	}
 }
+
+func TestThePromptNamesTheMainTableAndListsItsColumnsFirst(t *testing.T) {
+	in := &Input{Family: "card_history", Main: "card_history",
+		Plans:    []cube.Plan{{Dataset: "card_history", Shape: cube.ShapeTransaction, Amount: "amount"}, {Dataset: "card_episodes", Shape: cube.ShapeTransaction}},
+		Meanings: map[string]string{"card_episodes.card": "The card of the episode.", "card_history.amount": "The payment amount.", "card_history.use_chip": "How the card was used."}}
+	p := Prompt(in)
+	main, amount, episode := strings.Index(p, "Main table: card_history"), strings.Index(p, "- card_history.amount"), strings.Index(p, "- card_episodes.card")
+	if main < 0 || amount < 0 || episode < amount || strings.Index(p, "- card_history.use_chip") > episode {
+		t.Fatalf("prompt %s", p)
+	}
+}

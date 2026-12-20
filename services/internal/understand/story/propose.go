@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -219,10 +220,25 @@ func RefreshStory(ctx context.Context, d ProposeDeps, id string, version int) (d
 	if schema.RowNoun == "" {
 		schema.RowNoun = fresh.RowNoun
 	}
+	schema.Meanings = addMissing(schema.Meanings, fresh.Meanings)
 	if err := d.Repo.PutSchema(ctx, id, version, schema); err != nil {
 		return dataset.Schema{}, fmt.Errorf("refresh story %s version %d: %w", id, version, err)
 	}
 	return schema, nil
+}
+
+// addMissing gives the columns with no meaning the fresh proposal's meaning; a meaning the owner confirmed stays.
+func addMissing(kept, fresh map[string]string) map[string]string {
+	out := maps.Clone(kept)
+	if out == nil {
+		out = map[string]string{}
+	}
+	for c, m := range fresh {
+		if out[c] == "" {
+			out[c] = m
+		}
+	}
+	return out
 }
 
 func (d ProposeDeps) saveProposedNeeds(ctx context.Context, id string, cols []dataset.ColumnProfile, proposed []llm.ProposedNeed) {

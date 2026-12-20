@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
@@ -72,7 +73,8 @@ func (s *Server) domainInputs(ctx context.Context, f home.Family) (*domain.Input
 	if err != nil {
 		return nil, nil, askceap.Meta{}, err
 	}
-	in.State = writeup.StateKey(versions[main.Dataset], versions)
+	in.State, in.Main = writeup.StateKey(versions[main.Dataset], versions), main.Dataset
+	slices.SortStableFunc(in.Plans, func(a, b cube.Plan) int { return falseFirst(a.Dataset != main.Dataset, b.Dataset != main.Dataset) })
 	checks := &domain.CheckInput{Main: main.Dataset}
 	if !hasCube {
 		checks.Main = f.ID
@@ -86,7 +88,7 @@ func (s *Server) domainInputs(ctx context.Context, f home.Family) (*domain.Input
 	return in, checks, meta, nil
 }
 
-// domainInput is the family's cube plans and column meanings, with each table's version.
+// domainInput is the family's cube plans and column meanings keyed as table.column, with each table's version.
 func domainInput(f home.Family) (in *domain.Input, versions map[string]int) {
 	versions = map[string]int{}
 	in = &domain.Input{Family: f.ID, Meanings: map[string]string{}}
@@ -97,7 +99,7 @@ func domainInput(f home.Family) (in *domain.Input, versions map[string]int) {
 		}
 		if m.Notes != nil {
 			for col, meaning := range m.Notes.Meaning {
-				in.Meanings[col] = meaning
+				in.Meanings[m.Dataset+"."+col] = meaning
 			}
 		}
 	}
@@ -139,4 +141,15 @@ func (s *Server) addCheckAnswers(ctx context.Context, f home.Family, checks *dom
 		checks.Answers = append(checks.Answers, domain.Answer{ID: q.ID, Strength: q.Strength, Numbers: q.Numbers})
 	}
 	return nil
+}
+
+// falseFirst orders false before true, so the main table's plan comes first.
+func falseFirst(a, b bool) int {
+	switch {
+	case a == b:
+		return 0
+	case a:
+		return 1
+	}
+	return -1
 }
