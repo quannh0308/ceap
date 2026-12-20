@@ -238,7 +238,7 @@ func Verdict(r *Record) string {
 		where = "the weekly check of " + r.Day
 	}
 	if r.Replay != "" {
-		where += " (" + r.Replay + ")"
+		where += " (" + ReplayWords(r.Replay) + ")"
 	}
 	reason := Words(r.Reason)
 	switch {
@@ -280,4 +280,17 @@ func SkewedFeatures(r *Record) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+var plantedShift = regexp.MustCompile(`^planted: \+(\d+) days on ([a-z0-9_]+)\b`)
+
+// ReplayWords says a replay label in plain words: a planted shift on a feature reads as a test shift CEAP added on
+// purpose, named by the feature's label.
+func ReplayWords(label string) string {
+	m := plantedShift.FindStringSubmatchIndex(label)
+	if m == nil {
+		return label
+	}
+	days, feature := label[m[2]:m[3]], label[m[4]:m[5]]
+	return "planted: a test copy where CEAP added " + days + " days to the " + strings.ToLower(LabelOf(feature)) + " on purpose" + label[m[1]:]
 }

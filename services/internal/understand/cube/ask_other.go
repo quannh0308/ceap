@@ -316,7 +316,7 @@ func (g grammar) transaction(ctx context.Context) ([]found, []string, error) {
 	}
 	cannot := []string{"Personal and key columns are not dimensions: CEAP cannot rank single customers, cards or accounts here."}
 	if p.Outcome == "" {
-		cannot = append(cannot, "No outcome column: CEAP cannot say which transactions went wrong.")
+		cannot = append(cannot, fmt.Sprintf("No outcome column on the %s: CEAP cannot say which %s went wrong.", rowsNoun(p), rowsNoun(p)))
 	}
 	return out, cannot, nil
 }

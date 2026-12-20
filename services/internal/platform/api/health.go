@@ -195,7 +195,7 @@ func (s *Server) pinHealth(ctx context.Context, w *pin.Writer, r *health.Record,
 
 func (s *Server) fillHealth(ctx context.Context, w *pin.Writer, out *gen.ModelHealth, r *health.Record, m *brain.Model) error {
 	out.State, out.Reason, out.Verdict = r.State, health.Words(r.Reason), health.Verdict(r)
-	out.DataVersion, out.Replay, out.CheckedAt = &r.DataVersion, optional(r.Replay), optional(r.At)
+	out.DataVersion, out.Replay, out.CheckedAt = &r.DataVersion, optional(health.ReplayWords(r.Replay)), optional(r.At)
 	out.Decider, out.TooFew = optional(r.Decider), &r.Drift.TooFew
 	if r.ModelVersion > 0 {
 		out.ModelVersion, out.ReferenceDataVersion = &r.ModelVersion, &r.ReferenceDataVersion
@@ -327,7 +327,7 @@ func convertSeries(records []health.Record) []gen.HealthPoint {
 	out := make([]gen.HealthPoint, 0, len(records))
 	for i := range records {
 		h := &records[i]
-		out = append(out, gen.HealthPoint{DataVersion: h.DataVersion, Replay: optional(h.Replay), State: h.State, Reason: health.Words(h.Reason), Drifted: intPtr(health.CountDrifted(h)), Note: optional(plantedNote(h))})
+		out = append(out, gen.HealthPoint{DataVersion: h.DataVersion, Replay: optional(health.ReplayWords(h.Replay)), State: h.State, Reason: health.Words(h.Reason), Drifted: intPtr(health.CountDrifted(h)), Note: optional(plantedNote(h))})
 	}
 	return out
 }

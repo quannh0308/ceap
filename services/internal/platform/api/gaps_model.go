@@ -33,7 +33,7 @@ func (s *Server) GetModelGaps(ctx context.Context, req gen.GetModelGapsRequestOb
 	if err != nil {
 		return nil, err
 	}
-	out.DataVersion, out.Replay, out.ModelVersion = &g.DataVersion, optional(g.Replay), &g.ModelVersion
+	out.DataVersion, out.Replay, out.ModelVersion = &g.DataVersion, optional(health.ReplayWords(g.Replay)), &g.ModelVersion
 	out.Source, out.Draws, out.Decider, out.Held = optional(g.Source), &g.Draws, optional(g.Decider), g.Held
 	out.Examples, out.Positives, out.Checked, out.TooSmall = g.Examples, g.Positives, g.Slices-g.TooSmall, g.TooSmall
 	if s.deps.Health.Remedy != nil {

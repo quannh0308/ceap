@@ -266,8 +266,12 @@ func (s *Server) searchFamilies(ctx context.Context, reach access.Reach, dataset
 	wg.Wait()
 	for i := range families {
 		f := &families[i]
+		outcomes := ""
+		for _, l := range f.Labels {
+			outcomes += " " + strings.ReplaceAll(l.Column, "_", " ")
+		}
 		for _, m := range f.Members {
-			words[m.Dataset] = strings.ToLower(f.Name + " " + f.Noun(m.Dataset))
+			words[m.Dataset] = strings.ToLower(f.Name + " " + f.Noun(m.Dataset) + outcomes)
 		}
 		for _, name := range names[i] {
 			id := name + "@" + mains[i]
