@@ -3,6 +3,7 @@ package api
 import (
 	"testing"
 
+	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 )
@@ -25,5 +26,18 @@ func TestANegativeFareCountsOnlyTheRowsWithNoReversalCode(t *testing.T) {
 	}
 	if s := check.DescribeFinding(got[0], check.Context{RowNoun: "taxi ride"}); s != "17,680 taxi rides have a negative fare amount with no reversal code; 110,923 more are reversals, not errors." {
 		t.Fatalf("sentence: %s", s)
+	}
+}
+
+func TestAWeakSpecChampionNothingReadsIsNotUsed(t *testing.T) {
+	auc := 0.581
+	lm := gen.LearnedModel{Name: "taxi-tip", State: "champion", Card: &gen.OutcomeCard{Auc: &auc}}
+	markUnread(&lm, nil)
+	if lm.Use == nil || lm.Use.State != "not_used" || lm.Use.Text != "Not used: no action reads its scores yet, and it is weak (AUC 0.58), so it is for ranking only." {
+		t.Fatalf("use %+v", lm.Use)
+	}
+	verdict, decider, _ := describeDatasetModel(&lm, "passed")
+	if decider != "none" || verdict != "Not used: it passed its checks, and no action reads its scores yet." {
+		t.Fatalf("%s %s", verdict, decider)
 	}
 }

@@ -364,9 +364,28 @@ func (s *Server) listModels(ctx context.Context, f home.Family, p brain.Plan, st
 		if err != nil {
 			return nil, err
 		}
+		markUnread(&lm, actions)
 		out = append(out, lm)
 	}
 	return out, s.addSlots(ctx, f, out)
+}
+
+// markUnread gives a spec champion no action reads the use "not used", so no page counts it as in use; a weak one
+// says it is for ranking only.
+func markUnread(lm *gen.LearnedModel, actions []home.Action) {
+	if lm.State != "champion" || lm.Use != nil {
+		return
+	}
+	for i := range actions {
+		if strings.Contains(actions[i].Why, lm.Name) {
+			return
+		}
+	}
+	text := "Not used: no action reads its scores yet."
+	if lm.Card != nil && lm.Card.Auc != nil && *lm.Card.Auc < cube.WeakAUC {
+		text = fmt.Sprintf("Not used: no action reads its scores yet, and it is weak (AUC %.2f), so it is for ranking only.", *lm.Card.Auc)
+	}
+	lm.Use = &gen.ModelUse{State: brain.UseNone, Text: text}
 }
 
 // addLabelCard puts a label outcome's first model or accepted run on its brain entry.

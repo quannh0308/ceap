@@ -129,6 +129,8 @@ func describeDatasetModel(m *gen.LearnedModel, card string) (verdict, decider st
 	switch {
 	case m.State == "champion" && feeds != "":
 		return "In use: it feeds " + lowerFirst(feeds) + ".", "model", true
+	case m.State == "champion" && m.Use != nil && m.Use.State == "not_used":
+		return "Not used: it passed its checks, and no action reads its scores yet.", "none", true
 	case m.State == "champion":
 		return "Champion: it passed its checks, and no action uses it yet.", "model", true
 	case m.State == "training":
