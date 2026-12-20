@@ -120,7 +120,7 @@ export function Attention({ programIds, more = [] }: { programIds: string[]; mor
   if (items.length === 0) return <Nothing checking={found.checking} />;
   return (
     <section aria-labelledby="needs-you">
-      <h2 id="needs-you">{found.checking ? 'Needs you' : `Needs you (${items.length})`}</h2>
+      <h2 id="needs-you">{`Needs you (${items.length}${found.checking ? ' so far' : ''})`}</h2>
       {found.checking && <p className="muted">Still checking the rest of your data…</p>}
       {paused && <p className="muted">The agent is paused for today: its daily budget is used up. New items wait for you.</p>}
       <ul className="list-items">
