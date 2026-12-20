@@ -86,11 +86,23 @@ func (s *Server) writeSnapshotsUntilDeadline(ctx context.Context, families []str
 
 // warmBrief reads a family's brief once, so its cost is kept before an owner opens the page: a cold cost read lists
 // every Glue job's runs and took 14 s on an 8-table family. The cost cache holds it for 3 hours and the sweep runs hourly.
+// A family with no brief, or a brief of an older state, gets it written here, so no page waits on an ingest refresh
+// that never came.
 func (s *Server) warmBrief(ctx context.Context, id string) {
-	if b := s.deps.Writeup.Briefs; b != nil {
-		if _, _, err := b.ReadWrittenBrief(ctx, id); err != nil {
-			slog.WarnContext(ctx, "reading the brief ahead of its readers failed", "family", id, "error", err)
-		}
+	b := s.deps.Writeup.Briefs
+	if b == nil {
+		return
+	}
+	brief, found, err := b.ReadWrittenBrief(ctx, id)
+	if err != nil {
+		slog.WarnContext(ctx, "reading the brief ahead of its readers failed", "family", id, "error", err)
+		return
+	}
+	if found && !brief.Stale {
+		return
+	}
+	if err := s.composeBrief(ctx, id); err != nil {
+		slog.WarnContext(ctx, "writing CEAP's brief failed", "family", id, "error", err)
 	}
 }
 

@@ -91,3 +91,20 @@ func TestTheSweepStopsWritingSnapshotsNearItsDeadline(t *testing.T) {
 		t.Fatalf("wrote %d snapshots with no deadline", n)
 	}
 }
+
+type briefsOf map[string]gen.WrittenBrief
+
+func (b briefsOf) ReadWrittenBrief(_ context.Context, family string) (gen.WrittenBrief, bool, error) {
+	w, ok := b[family]
+	return w, ok, nil
+}
+
+func TestTheSweepWritesTheBriefOfAFamilyThatHasNoneOrAnOldOne(t *testing.T) {
+	c := &fakeComposer{}
+	s := &Server{deps: Deps{Writeup: WriteupDeps{Compose: true, Composer: c,
+		Briefs: briefsOf{"nyc_yellow": {}, "card_history": {Stale: true}}}}}
+	s.writeSnapshotsUntilDeadline(context.Background(), []string{"nyc_yellow", "card_history", "olist_orders_full"})
+	if c.n != 2 {
+		t.Fatalf("composed %d briefs, want the old one and the missing one", c.n)
+	}
+}
