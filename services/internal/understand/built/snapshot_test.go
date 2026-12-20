@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -161,6 +162,19 @@ func TestTheSnapshotIsWrittenAtMostOnceADay(t *testing.T) {
 	s.Now = func() time.Time { return now.Add(4 * time.Hour) }
 	if err := s.Write(t.Context(), "nyc_yellow"); err != nil || blobs.puts != 2 {
 		t.Errorf("next day %d writes, %v", blobs.puts, err)
+	}
+}
+
+func TestASnapshotIsWrittenAgainTheSameDayWhenANewTableLands(t *testing.T) {
+	now := time.Date(2026, 12, 19, 21, 0, 0, 0, time.UTC)
+	s, blobs, _, _ := nycSnapshots(t, now)
+	if err := s.Write(t.Context(), "nyc_yellow"); err != nil {
+		t.Fatal(err)
+	}
+	lister := s.Tables.(fakeLister)
+	lister["tables"] = append(slices.Clone(lister["tables"]), "ds_nyc_yellow__score_taxi_fare")
+	if err := s.Write(t.Context(), "nyc_yellow"); err != nil || blobs.puts != 2 {
+		t.Errorf("%d writes after a new table, %v", blobs.puts, err)
 	}
 }
 

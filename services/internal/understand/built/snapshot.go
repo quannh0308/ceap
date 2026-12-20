@@ -147,7 +147,7 @@ func (s *Snapshots) Write(ctx context.Context, family string) error {
 	if err != nil {
 		return err
 	}
-	if found && sameDay(old.ReadAt, now) {
+	if found && sameDay(old.ReadAt, now) && !s.tablesChanged(ctx, family, old) {
 		return nil
 	}
 	b, err := s.read(ctx, family, now)
@@ -165,6 +165,30 @@ func (s *Snapshots) Write(ctx context.Context, family string) error {
 		return nil
 	}
 	return s.Ledger.AddStorage(ctx, family, now.Truncate(24*time.Hour), Storage(b))
+}
+
+// tablesChanged is whether the family owns another number of tables than the snapshot counted, such as the feature
+// and score tables of a model learned after the day's first read; a read that fails counts as no change.
+func (s *Snapshots) tablesChanged(ctx context.Context, family string, old writeup.Built) bool {
+	f, err := s.Families.Family(ctx, family)
+	if err != nil {
+		return false
+	}
+	names, err := s.Tables.ListTables(ctx, s.TableBucket)
+	if err != nil {
+		return false
+	}
+	personal, err := s.Tables.ListTables(ctx, s.PersonalBucket)
+	if err != nil {
+		return false
+	}
+	own, _ := readOwn(ctx, f, names, DatasetIDs(slices.Concat(names, personal)))
+	for _, c := range old.Counts {
+		if c.Kind == CountTables {
+			return c.N != int64(len(own))
+		}
+	}
+	return false
 }
 
 func sameDay(a, b time.Time) bool {
