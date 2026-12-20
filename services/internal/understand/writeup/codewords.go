@@ -2,8 +2,9 @@ package writeup
 
 import "maps"
 
-// sourceCodes are plain words, the first words the Ask box gives them too, for the raw codes of a public source whose values are not in English, so a brief never
-// shows "type VYDAJ" alone. The code stays in brackets, so the reader can still find it in the data.
+// sourceCodes are plain words for the raw codes of a public source whose values are not in English, the same first
+// words the Ask box gives them, so a brief never shows "type VYDAJ" alone. The code stays in brackets, so the reader
+// can still find it in the data.
 // shortcut: the codes of the Czech bank data (PKDD'99 financial data set) only; move them to a playbook domain's terms
 // when a bank domain is added.
 var sourceCodes = map[string]string{
