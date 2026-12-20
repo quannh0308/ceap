@@ -149,3 +149,19 @@ func TestAPaymentTypeCodeReadsInWordsAndIsNeverAPhrase(t *testing.T) {
 		t.Fatalf("a payment code became a number: %v", n)
 	}
 }
+
+func TestTrapAYearOnABaseTableReadsTheStartTimeNotTheDropoff(t *testing.T) {
+	s := taxiScope()
+	s.Tables[1].Columns = append(s.Tables[1].Columns, Column{Name: "dropoff_datetime", Type: "timestamp", Time: true})
+	c, err := Check(s, Plan{Table: "ds_nyc_yellow", Measures: []Measure{{Name: "rides", Measure: "count"}},
+		Filters: []Filter{{Column: "dropoff_datetime", Op: "=", Value: "2014"}}, Limit: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckStartTime("How many rides in 2014?", &c); err == nil || !strings.Contains(err.Error(), "use the start time pickup_datetime") {
+		t.Fatalf("%v", err)
+	}
+	if err := CheckStartTime("How many rides dropped off in 2014?", &c); err != nil {
+		t.Fatal(err)
+	}
+}

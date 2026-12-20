@@ -190,6 +190,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return CheckNamedValues(text, s, c) },
 		func() error { return CheckChangeAsked(text, c) },
 		func() error { return CheckAskedFilters(text, c) },
+		func() error { return CheckStartTime(text, c) },
 	} {
 		if err := check(); err != nil {
 			return err
@@ -342,6 +343,34 @@ func namesColumn(low, column string) bool {
 		}
 	}
 	return false
+}
+
+var (
+	endTime   = regexp.MustCompile(`(?i)drop|end|finish|clos|arriv`)
+	startTime = regexp.MustCompile(`(?i)pick|start|creat|begin|open`)
+)
+
+// CheckStartTime refuses a plan that cuts the rows by an end time, such as the dropoff time, when the table has a
+// start time and the question does not name the end: rides in 2014 are the rides picked up in 2014.
+func CheckStartTime(text string, c *Checked) error {
+	if c.Table.Cube || endTime.MatchString(text) {
+		return nil
+	}
+	start := ""
+	for _, col := range c.Table.Columns {
+		if col.Time && !col.Hidden && startTime.MatchString(col.Name) {
+			start = col.Name
+		}
+	}
+	for _, name := range append(slices.Clone(c.Plan.Groups), filterColumns(c.Plan.Filters)...) {
+		if _, col, ok := timeCut(name); ok {
+			name = col
+		}
+		if col, ok := c.Table.Column(name); ok && col.Time && start != "" && endTime.MatchString(name) {
+			return refuse("the plan cuts the rows by %s, an end time the question does not name; use the start time %s", name, start)
+		}
+	}
+	return nil
 }
 
 var shareWords = regexp.MustCompile(`(?i)\b(share|percent|percentage|fraction|proportion|rate)\b`)
