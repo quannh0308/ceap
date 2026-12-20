@@ -36,7 +36,7 @@ func TestBuildFamilyGivesOlistTablesTheirRoles(t *testing.T) {
 
 func TestBuildFamilyFindsLinesInARetailTable(t *testing.T) {
 	f := BuildFamily(retailGroup(), nil)
-	if f.Members[0].Role != RoleLines || f.Name != "Online Retail Full" {
+	if f.Members[0].Role != RoleLines || f.Name != "Online retail full" {
 		t.Fatalf("role %s name %q", f.Members[0].Role, f.Name)
 	}
 	s := f.Shop
@@ -119,7 +119,7 @@ func TestAFamilyNameUsesTheDisplayWords(t *testing.T) {
 	if got := NameFamily("paysim", []string{"paysim"}); got != "PaySim" {
 		t.Fatalf("name %q", got)
 	}
-	if got := NameFamily("bank_clients", []string{"bank_clients"}); got != "Bank Clients" {
+	if got := NameFamily("bank_clients", []string{"bank_clients"}); got != "Bank clients" {
 		t.Fatalf("name %q", got)
 	}
 }
