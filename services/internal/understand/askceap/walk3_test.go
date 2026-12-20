@@ -92,7 +92,7 @@ func TestTrapCzechBankCodesMatchTheirEnglishWords(t *testing.T) {
 	if codeNamed("how many card payments", "VYBER") || !codeNamed("money out in 1996", "VYDAJ") || codeNamed("transactions in 1996", "PRIJEM") {
 		t.Fatal("code words matched the wrong words")
 	}
-	if !strings.Contains(PlanPrompt("q", finCall("").Scope, nil, nil, ""), `"VYBER":"cash withdrawal, withdrawal; these words mean VYBER on the operation column only:`) {
+	if !strings.Contains(PlanPrompt("q", finCall("").Scope, nil, nil, ""), `"VYBER":"cash withdrawal, withdrawal; a question that says these words, not VYBER itself, means VYBER on the operation column:`) {
 		t.Fatal("the plan prompt holds no code words")
 	}
 }

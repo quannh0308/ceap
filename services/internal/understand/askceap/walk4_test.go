@@ -116,3 +116,18 @@ func TestTrapTheWordsNeverRepeatANounOrSayInternalWords(t *testing.T) {
 		t.Fatal("label words")
 	}
 }
+
+func TestTrapABaseShareOfAFlagOrOfEveryValueIsRefused(t *testing.T) {
+	s := &Scope{Family: "card", Unit: "ops", Tables: []Table{{Name: "ds_card", Dataset: "card", Version: 1, Noun: "payment",
+		Columns: []Column{{Name: "is_fraud", Type: "bigint", Distinct: 2, Values: []string{"0", "1"}}, {Name: "use_chip", Type: "string", Distinct: 2, Values: []string{"Chip", "Swipe"}}}}}}
+	for col, vals := range map[string][]any{"is_fraud": {0.0, 1.0}, "use_chip": {"Chip", "Swipe"}} {
+		_, err := Check(s, Plan{Table: "ds_card", Measures: []Measure{{Name: "x", Measure: "share", Column: col}}, Filters: []Filter{{Column: col, Op: "in", Value: vals}}, Limit: 1})
+		var ref *Refusal
+		if !errors.As(err, &ref) {
+			t.Fatalf("%s: %v", col, err)
+		}
+	}
+	if _, err := Check(s, Plan{Table: "ds_card", Measures: []Measure{{Name: "x", Measure: "share", Column: "use_chip"}}, Filters: []Filter{{Column: "use_chip", Op: "=", Value: "Swipe"}}, Limit: 1}); err != nil {
+		t.Fatal(err)
+	}
+}

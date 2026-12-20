@@ -347,13 +347,40 @@ func (c *Checked) checkBaseMeasure(m Measure) error {
 // checkBaseShare keeps a base-table share: the only measure of its plan, with filters on its column that pick the
 // rows it counts.
 func (c *Checked) checkBaseShare(m Measure) error {
-	if _, err := c.baseColumn(m.Column); err != nil {
+	col, err := c.baseColumn(m.Column)
+	switch {
+	case err != nil:
 		return err
-	}
-	if len(c.Plan.Measures) != 1 || !slices.ContainsFunc(c.Plan.Filters, func(f Filter) bool { return f.Column == m.Column }) {
+	case col.Flag():
+		return refuse("%s holds only true and false; its share is {\"measure\":\"avg\",\"column\":\"%s\"} with no filter on it", m.Column, m.Column)
+	case len(c.Plan.Measures) != 1 || !slices.ContainsFunc(c.Plan.Filters, func(f Filter) bool { return f.Column == m.Column }):
 		return refuse("a share on a base table is the only measure of its plan and needs filters on %s that pick the rows it counts", m.Column)
+	case c.picksEveryValue(col):
+		return refuse("the filters on %s keep every value it holds, so the share would always be one", m.Column)
 	}
 	return nil
+}
+
+// picksEveryValue says whether the plan's filters on a column keep every value code knows it holds.
+func (c *Checked) picksEveryValue(col Column) bool {
+	if len(col.Values) == 0 {
+		return false
+	}
+	kept := map[string]bool{}
+	for _, f := range c.Plan.Filters {
+		if f.Column != col.Name || f.Op != "=" && f.Op != "in" {
+			continue
+		}
+		for _, v := range filterValues(f) {
+			kept[strings.ToLower(strings.TrimSuffix(v, ".0"))] = true
+		}
+	}
+	for _, v := range col.Values {
+		if !kept[strings.ToLower(strings.TrimSuffix(v, ".0"))] {
+			return false
+		}
+	}
+	return true
 }
 
 // shareColumn is the column of a base-table share: its filters pick the rows the share counts, not the rows it reads.

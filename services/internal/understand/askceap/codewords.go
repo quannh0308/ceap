@@ -90,7 +90,7 @@ func scopeCodeWords(s *Scope) map[string]string {
 			if w, ok := codeWords[strings.ToUpper(v)]; ok {
 				out[v] = strings.Join(w, ", ")
 				if home := codeHomes[strings.ToUpper(v)]; home != "" {
-					out[v] += fmt.Sprintf("; these words mean %s on the %s column only: on a cube the %s grain with kind = %s and band = %s, on a base table %s = %s", v, home, GrainByValue, home, v, home, v)
+					out[v] += fmt.Sprintf("; a question that says these words, not %s itself, means %s on the %s column: on a cube the %s grain with kind = %s and band = %s, on a base table %s = %s. A question that names %s itself means the column that holds it as a type", v, v, home, GrainByValue, home, v, home, v, v)
 				}
 			}
 		}
