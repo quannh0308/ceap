@@ -78,8 +78,8 @@ func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, busine
 func (s *Server) collectFacts(ctx context.Context, f home.Family, stored business.Stored) (home.Facts, error) {
 	f.Explained = s.explainedRows(ctx, f)
 	x := home.Facts{Family: f, Questions: business.SeparateCounts(stored.Result.Questions), Answers: home.Answers(f)}
-	var err error
-	if err = s.readInstalled(ctx, &x); err != nil {
+	err := s.readInstalled(ctx, &x)
+	if err != nil {
 		return home.Facts{}, err
 	}
 	if x.Rollup, err = s.refreshRollup(ctx, f); err != nil {
