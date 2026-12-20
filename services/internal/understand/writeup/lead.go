@@ -18,7 +18,7 @@ const (
 	minLeadTimes = 10
 	storyRepeats = "repeats"
 	KindChore    = "chore"
-	choreCopies  = "copies"
+	choreCopies  = "remove-copies"
 )
 
 var (

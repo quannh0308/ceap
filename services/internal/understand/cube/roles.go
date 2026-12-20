@@ -50,7 +50,7 @@ var shapeRoles = map[string][]Role{
 		{ID: "product", Name: "Product owner", Acts: []string{ActSetPrice, ActOffer, ActAsk}, Goal: "more transactions"},
 	},
 	ShapeLog: {
-		{ID: "service_owner", Name: "Service owner", Acts: []string{ActFix, ActWatch}, Goal: "fewer errors"},
+		{ID: "service_owner", Name: "Service owner", Acts: []string{ActFix, ActWatch}, Goal: "fewer warnings and errors"},
 		{ID: "oncall", Name: "On-call engineer", Acts: []string{ActWatch, ActFix}, Goal: "find the noisy hours"},
 		{ID: "capacity", Name: "Capacity planner", Acts: []string{ActForecast}, Goal: "know the load by hour"},
 	},

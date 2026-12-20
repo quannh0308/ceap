@@ -94,6 +94,7 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 		return home.Facts{}, err
 	}
 	x.Issues = home.FindIssues(f, x.Rollup, findings)
+	x.Copies, x.Days = s.readCopies(ctx, f)
 	if x.Running, x.Since, err = s.findRunning(ctx, f); err != nil {
 		return home.Facts{}, err
 	}
@@ -116,6 +117,22 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 		x.StatusWritten = *at
 	}
 	return x, err
+}
+
+// readCopies is how many copies of one window the family's built cube found, with the window in days.
+func (s *Server) readCopies(ctx context.Context, f home.Family) (int, float64) {
+	if s.deps.Home.Blobs == nil {
+		return 0, 0
+	}
+	p, ok, err := s.storyMember(ctx, f)
+	if err != nil || !ok {
+		return 0, 0
+	}
+	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
+	if err != nil || !found || st.Repeats == nil {
+		return 0, 0
+	}
+	return st.Repeats.Copies, st.Repeats.Days
 }
 
 // readBrainFacts is what the action rules read from the brain: the predictions and the accepted outcomes.

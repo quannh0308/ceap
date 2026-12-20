@@ -43,3 +43,12 @@ func TestAnAcceptedOutcomeWhoseModelFailedReadsAsStopped(t *testing.T) {
 		t.Fatalf("a failed champion is no running action: %+v", got)
 	}
 }
+
+func TestALogThatRepeatsOneWindowAsksFirstToRemoveTheExtraCopies(t *testing.T) {
+	x := scoredFamily("hdfs_1b", "level")
+	x.Accepted, x.Alerts, x.Copies, x.Days = nil, nil, 9, 10.6
+	got := SuggestActions(x)
+	if len(got) == 0 || got[0].ID != ActionCopies || got[0].Title != "Remove the 8 extra copies before you read any count" || got[0].State != StateBlocked || got[0].Rank != 1 {
+		t.Fatalf("the copies step leads: %+v", got[0])
+	}
+}

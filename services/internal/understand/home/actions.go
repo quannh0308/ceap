@@ -85,6 +85,9 @@ type Facts struct {
 	Alerts map[string]int64
 	// Failed holds the checks the last model of an accepted outcome failed, when no champion is kept.
 	Failed map[string]string
+	// Copies is how many copies of one window the main table holds, when its parts repeat; Days is the window.
+	Copies int
+	Days   float64
 
 	StatusWritten time.Time
 }
@@ -141,10 +144,32 @@ func SuggestActions(x Facts) []Action {
 	out = slices.Insert(out, 0, labelActions(x)...)
 	out = slices.Insert(out, 0, alertActions(x)...)
 	out = putTopFirst(out)
+	if a, ok := copiesAction(x); ok {
+		out = slices.Insert(out, 0, a)
+	}
 	for i := range out {
 		out[i].Rank = i + 1
 	}
 	return out
+}
+
+// ActionCopies is the owner's first step when the main table repeats one window: every count is that many times one copy.
+const ActionCopies = "remove-copies"
+
+// copiesAction asks the owner to keep one copy of a repeated window before any count is read. It ranks first and is
+// the owner's step in the source: CEAP never deletes rows, so it has no start button.
+func copiesAction(x Facts) (Action, bool) {
+	if x.Copies < 2 {
+		return Action{}, false
+	}
+	main := x.Family.member(x.Family.ID)
+	return Action{ID: ActionCopies, Kind: KindDataRequest, By: BySource, State: StateBlocked, Dataset: main.Dataset,
+		Title: fmt.Sprintf("Remove the %d extra copies before you read any count", x.Copies-1),
+		Count: main.Rows - main.Rows/int64(x.Copies), Unit: mainUnit(x.Family),
+		Blocked: "this step is yours, in the source: CEAP never deletes rows",
+		Why: fmt.Sprintf("The data holds %d copies of one %.1f-day window, so every count is %d times one copy. Keep one copy in the source and load it again; until then divide each count by %d.",
+			x.Copies, x.Days, x.Copies, x.Copies),
+		Link: "/data/" + x.Family.ID + "/details/tables"}, true
 }
 
 func putTopFirst(all []Action) []Action {
