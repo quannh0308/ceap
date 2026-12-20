@@ -26,6 +26,9 @@ const (
 	MaxDrivers = 4
 	// PureShare is how close to all or none of a value's rows must be empty for the blanks to follow it.
 	PureShare = 0.001
+	// MostlyShare is the empty share at or over which a value still reads as a blank one, when another value is
+	// wholly blank: cash withdrawals that name no partner account on all but a few rows.
+	MostlyShare = 0.95
 )
 
 var numbered = regexp.MustCompile(`^(.*?)_?(\d+)$`)
@@ -135,24 +138,30 @@ func bitOf(n, mask int) int {
 func followStart(table, col, driver string, values []valueCount) (Start, bool) {
 	var blank, filled []string
 	var covered, total float64
+	pure, mostly := 0, false
 	for _, v := range values {
 		total += v.empty
 		switch share := v.empty / max(v.rows, 1); {
 		case share >= 1-PureShare:
-			blank, covered = append(blank, valueName(v.value)), covered+v.empty
+			blank, covered, pure = append(blank, valueName(v.value)), covered+v.empty, pure+1
+		case share >= MostlyShare:
+			blank, covered, mostly = append(blank, valueName(v.value)), covered+v.empty, true
 		case share <= PureShare:
 			filled = append(filled, valueName(v.value))
 		default:
 			return Start{}, false
 		}
 	}
-	if len(blank) == 0 || len(filled) == 0 || total == 0 {
+	if pure == 0 || len(filled) == 0 || total == 0 {
 		return Start{}, false
 	}
 	slices.Sort(blank)
 	slices.Sort(filled)
 	text := fmt.Sprintf("Empty when %s is %s, as expected.", words(driver), orList(blank))
-	if len(filled) < len(blank) {
+	if mostly {
+		text = fmt.Sprintf("Empty only where %s is %s, as expected.", words(driver), orList(blank))
+	}
+	if len(filled) < len(blank) && !mostly {
 		text = fmt.Sprintf("Set only when %s is %s, and empty otherwise, as expected.", words(driver), orList(filled))
 	}
 	return Start{Dataset: table, Column: col, Kind: StartEmptyWhen, Value: driver, Rows: int64(covered), Text: text}, true

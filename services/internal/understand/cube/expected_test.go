@@ -49,3 +49,25 @@ func TestANumberedSeriesWhoseBlanksGrowReadsAsExpected(t *testing.T) {
 		t.Fatalf("starts = %+v", got)
 	}
 }
+
+func TestBlanksMostlyOnCashOperationsReadAsExpected(t *testing.T) {
+	tbl := business.Table{Dataset: "fin_trans", Version: 2, Rows: 1_056_320, Columns: []dataset.ColumnProfile{
+		{Name: "operation", DistinctCount: 6}, {Name: "account", NullCount: 760_931, DistinctCount: 7000}}}
+	q := &fakeRows{rows: []readout.Row{
+		{"", "183114", "183114", "0"}, {"VKLAD", "156743", "156743", "0"}, {"VYBER", "434918", "421073", "0"},
+		{"PREVOD NA UCET", "208283", "1", "0"}, {"PREVOD Z UCTU", "65226", "0", "0"}, {"VYBER KARTOU", "8036", "0", "0"}}}
+	got, err := FindExpectedEmpty(context.Background(), q, tbl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 1 || got[0].Rows != 760_930 || got[0].Text != "Empty only where operation is VKLAD, VYBER or not set, as expected." {
+		t.Fatalf("starts = %+v", got)
+	}
+}
+
+func TestAMixedValueWithNoWhollyBlankOneIsAGap(t *testing.T) {
+	values := []valueCount{{value: "a", rows: 100, empty: 96}, {value: "b", rows: 100, empty: 0}}
+	if _, ok := followStart("t", "c", "kind", values); ok {
+		t.Fatal("blanks mostly on one value but wholly on none are a gap")
+	}
+}
