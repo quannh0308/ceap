@@ -57,7 +57,7 @@ export function AppShell({ demo, account, search, unit, badges = {}, children }:
   return (
     <div className="shell">
       <header className="top-bar">
-        <Link to="/" className="brand"><Logo /><span className="brand-name">CEAP</span></Link>
+        <Link to="/" className="brand" aria-label="CEAP"><Logo /><span className="brand-name">CEAP</span></Link>
         {unit}
         {search}
         {demo && <span className="demo-chip" role="status">Demo data</span>}
