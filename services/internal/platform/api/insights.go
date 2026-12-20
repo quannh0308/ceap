@@ -266,23 +266,10 @@ func (s *Server) design(ctx context.Context, id string) (empty map[string]string
 	}
 	f.Explained = s.explainedRows(ctx, f)
 	empty = home.EmptyByDesign(f, id)
-	reversed = s.keptReversals(ctx, f, id)
 	if st, ok := s.keptStory(ctx, f); ok && st.Dataset == id {
-		reversed = mergeReversals(reversed, readReversals(st.Rules))
+		reversed = readReversals(st.Rules)
 	}
 	return empty, reversed
-}
-
-// mergeReversals keeps the clean rules' counts where they name an amount, and the scan's counts for the rest.
-func mergeReversals(scanned, rules map[string][2]int64) map[string][2]int64 {
-	out := map[string][2]int64{}
-	for k, v := range scanned {
-		out[k] = v
-	}
-	for k, v := range rules {
-		out[k] = v
-	}
-	return out
 }
 
 // readReversals pairs each "reversal of <amount>" clean rule with its "negative <amount> with no reversal code" rule:

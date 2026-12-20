@@ -39,6 +39,19 @@ func TestListFindingsDecodesTheItems(t *testing.T) {
 	}
 }
 
+func TestAFindingWithReversalsCountsOnlyItsErrors(t *testing.T) {
+	db := &fakeDynamo{items: []map[string]types.AttributeValue{{
+		"pk": &types.AttributeValueMemberS{Value: "FINDING#nyc#000002"}, "sk": &types.AttributeValueMemberS{Value: "non_negative:total_amount"},
+		"kind": &types.AttributeValueMemberS{Value: "non_negative"}, "column": &types.AttributeValueMemberS{Value: "total_amount"},
+		"failing": &types.AttributeValueMemberN{Value: "128614"}, "rows": &types.AttributeValueMemberN{Value: "1000000"},
+		"share": &types.AttributeValueMemberN{Value: "0.128614"}, "reversed": &types.AttributeValueMemberN{Value: "110939"},
+	}}}
+	got, err := NewFindings(db, "t").ListFindings(context.Background(), "nyc", 2)
+	if err != nil || len(got) != 1 || got[0].Failing != 17_675 || got[0].Reversed != 110_939 || got[0].Share < 0.0176 || got[0].Share > 0.0177 {
+		t.Fatalf("findings %+v %v", got, err)
+	}
+}
+
 func TestListFindingsWrapsErrors(t *testing.T) {
 	db := &fakeDynamo{err: errors.New("boom")}
 	if _, err := NewFindings(db, "t").ListFindings(context.Background(), "retail", 1); err == nil {

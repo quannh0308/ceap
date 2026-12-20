@@ -29,8 +29,6 @@ func withExpectedScan(ctx context.Context) context.Context {
 type expectedRecord struct {
 	Format int          `json:"format"`
 	Starts []cube.Start `json:"starts"`
-	// Reversals are the negative rows of each money column with a reversal code and with none, by the column in words.
-	Reversals map[string][2]int64 `json:"reversals,omitempty"`
 }
 
 // expectedRows are the blanks each member's source leaves by design. Each table version is scanned once and kept; a
@@ -48,15 +46,6 @@ func (s *Server) expectedRows(ctx context.Context, f home.Family) []home.Explain
 		}
 	}
 	return out
-}
-
-// keptReversals are a table version's kept reversal counts; it starts no scan.
-func (s *Server) keptReversals(ctx context.Context, f home.Family, id string) map[string][2]int64 {
-	rec, err := s.expectedStarts(ctx, f, id, f.Table(id).Version)
-	if err != nil {
-		return nil
-	}
-	return rec.Reversals
 }
 
 func (s *Server) expectedStarts(ctx context.Context, f home.Family, id string, version int) (expectedRecord, error) {
@@ -78,11 +67,7 @@ func (s *Server) expectedStarts(ctx context.Context, f home.Family, id string, v
 	if err != nil {
 		return expectedRecord{}, err
 	}
-	reversals, err := cube.CountReversals(scan, s.deps.Readouts.Queries, f.Table(id))
-	if err != nil {
-		return expectedRecord{}, err
-	}
-	rec = expectedRecord{Format: expectedFormat, Starts: starts, Reversals: reversals}
+	rec = expectedRecord{Format: expectedFormat, Starts: starts}
 	if rec.Starts == nil {
 		rec.Starts = []cube.Start{}
 	}

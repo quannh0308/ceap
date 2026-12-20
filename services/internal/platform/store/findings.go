@@ -37,6 +37,7 @@ type findingItem struct {
 	Tiers    map[string]int64 `dynamodbav:"tiers,omitempty"`
 	Joined   string           `dynamodbav:"joined,omitempty"`
 	PinSQL   string           `dynamodbav:"pinSql,omitempty"`
+	Reversed int64            `dynamodbav:"reversed,omitempty"`
 }
 
 func NewFindings(client FindingAPI, table string) *Findings {
@@ -84,9 +85,13 @@ func decodeFinding(raw map[string]types.AttributeValue) (check.Finding, error) {
 			return check.Finding{}, fmt.Errorf("examples of %s: %w", item.CheckID, err)
 		}
 	}
+	share := item.Share
+	if item.Reversed > 0 && item.Failing > 0 {
+		share *= float64(item.Failing-item.Reversed) / float64(item.Failing)
+	}
 	return check.Finding{
-		CheckID: item.CheckID, Kind: item.Kind, Column: item.Column, Source: item.Source, Failing: item.Failing,
-		Rows: item.Rows, Share: item.Share, Examples: examples, Previous: item.Previous, Note: item.Note,
-		Fillable: item.Fillable, Tiers: item.Tiers, Joined: item.Joined, PinSQL: item.PinSQL,
+		CheckID: item.CheckID, Kind: item.Kind, Column: item.Column, Source: item.Source, Failing: item.Failing - item.Reversed,
+		Rows: item.Rows, Share: share, Examples: examples, Previous: item.Previous, Note: item.Note,
+		Fillable: item.Fillable, Tiers: item.Tiers, Joined: item.Joined, PinSQL: item.PinSQL, Reversed: item.Reversed,
 	}, nil
 }

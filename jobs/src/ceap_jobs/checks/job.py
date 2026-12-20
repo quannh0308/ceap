@@ -32,6 +32,7 @@ UNSAFE_WORDS = ("select", "insert", "update", "delete", "drop", "create", "alter
 MAX_EXAMPLES = 5
 MASK = "(personal data)"
 SPLIT_KINDS = ("pattern", "non_negative")
+REVERSED_SUFFIX = "#reversed"
 
 
 @dataclass(frozen=True)
@@ -43,6 +44,7 @@ class Outcome:
     newest: str | None = None
     fillable: float | None = None
     pin_sql: str | None = None
+    reversed: int = 0
 
 
 @dataclass(frozen=True)
@@ -73,6 +75,8 @@ def count_failing(
     for n, c in enumerate(checks):
         if c.condition is not None:
             aggs.append(sf.sum(sf.when(c.condition, 1).otherwise(0)).alias(f"c{n}"))
+        if c.reversal is not None:
+            aggs.append(sf.sum(sf.when(c.reversal, 1).otherwise(0)).alias(f"r{n}"))
     if roles.time_column:
         aggs.append(sf.max(quote(roles.time_column)).cast("string").alias("newest"))
     first = df.agg(*aggs).first()
@@ -82,6 +86,9 @@ def count_failing(
         for n, c in enumerate(checks)
         if c.condition is not None
     }
+    for n, c in enumerate(checks):
+        if c.reversal is not None:
+            failing[c.check_id + REVERSED_SUFFIX] = int(stats.get(f"r{n}") or 0)
     return int(stats.get("rows") or 0), failing, stats.get("newest")
 
 
@@ -201,7 +208,8 @@ def run_checks(
             continue
         examples = find_examples(flagged, c, roles)
         fillable = measure_fillable(df, c, roles)
-        outcomes.append(Outcome(c, count, rows, examples, fillable=fillable))
+        reversed_rows = failing.get(c.check_id + REVERSED_SUFFIX, 0)
+        outcomes.append(Outcome(c, count, rows, examples, fillable=fillable, reversed=reversed_rows))
     return outcomes
 
 
@@ -229,6 +237,8 @@ def build_item(
         item["fillable"] = {"N": f"{o.fillable:.4f}"}
     if o.pin_sql:
         item["pinSql"] = {"S": o.pin_sql}
+    if o.reversed:
+        item["reversed"] = {"N": str(o.reversed)}
     return item
 
 

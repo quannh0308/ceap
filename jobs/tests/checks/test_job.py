@@ -178,6 +178,16 @@ def test_pattern_flags_codes_outside_the_dominant_shapes(spark: SparkSession) ->
     assert not any(o.check.check_id == "pattern:note" for o in outcomes)
 
 
+def test_a_negative_total_counts_the_reversal_codes_apart(spark: SparkSession) -> None:
+    rows = [(1, 10.0)] * 5 + [(3, -5.0)] * 3 + [(4, -2.0), (1, -1.0)]
+    df = spark.createDataFrame(rows, "payment_type bigint, total_amount double")
+    facts = [ColumnFacts("payment_type", "bigint", 3), ColumnFacts("total_amount", "double", 4)]
+    outcomes = run_checks(df, facts, Roles(), {})
+    total = next(o for o in outcomes if o.check.check_id == "non_negative:total_amount")
+    assert (total.failing, total.reversed) == (5, 4)
+    assert build_item("taxi", 1, total, None)["reversed"] == {"N": "4"}
+
+
 def test_unique_key_counts_rows_that_share_a_key(spark: SparkSession) -> None:
     rows = [(f"o{n}",) for n in range(200)] + [("o1",)]
     df = spark.createDataFrame(rows, "order_id string")

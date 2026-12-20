@@ -28,6 +28,7 @@ UNIQUE_SHARE = 0.99
 MAD_LIMIT = 3.0
 MAD_SCALE = 1.4826
 DUP_FLAG = "_ceap_dup"
+REVERSAL_CODES = ("3", "4")
 
 
 @dataclass(frozen=True)
@@ -54,6 +55,7 @@ class Check:
     condition: Column | None = None
     source: str = "built_in"
     names: tuple[str, ...] = ()
+    reversal: Column | None = None
 
 
 def quote(name: str) -> Column:
@@ -96,9 +98,17 @@ def build_not_empty(facts: ColumnFacts) -> Check:
     return Check(f"not_empty:{facts.name}", "not_empty", facts.name, empty)
 
 
-def build_non_negative(facts: ColumnFacts) -> Check:
+def find_reversal_code(facts: list[ColumnFacts]) -> Column | None:
+    for f in facts:
+        if f.name.lower() == "payment_type" and f.data_type.startswith(NUMERIC_TYPES):
+            return quote(f.name).cast("string").isin(*REVERSAL_CODES)
+    return None
+
+
+def build_non_negative(facts: ColumnFacts, code: Column | None = None) -> Check:
     condition = quote(facts.name) < 0
-    return Check(f"non_negative:{facts.name}", "non_negative", facts.name, condition)
+    reversal = None if code is None else condition & code
+    return Check(f"non_negative:{facts.name}", "non_negative", facts.name, condition, reversal=reversal)
 
 
 def build_pattern(name: str, shapes: list[str]) -> Check:
@@ -129,7 +139,8 @@ def plan_checks(
 ) -> list[Check]:
     by_name = {f.name: f for f in facts}
     checks = [build_not_empty(f) for f in facts]
-    checks += [build_non_negative(f) for f in facts if is_amount(f)]
+    code = find_reversal_code(facts)
+    checks += [build_non_negative(f, code) for f in facts if is_amount(f)]
     checks += [build_pattern(name, found) for name, found in shapes.items() if found]
     if is_unique_key(by_name, roles, rows):
         key = roles.entity_key[0]
