@@ -187,3 +187,46 @@ func TestTrapABaseTableMeanSaysTheRowsItsCleanRulesLeaveOut(t *testing.T) {
 		t.Fatalf("%q", got)
 	}
 }
+
+func TestTrapAByValuePlanThatDropsTheNamedCodeIsRefused(t *testing.T) {
+	s := finCall("").Scope
+	s.Tables[0].ByValue = []string{"type", "operation"}
+	s.Tables[0].Columns[0].Values = append(s.Tables[0].Columns[0].Values, "type", "operation")
+	c, err := Check(s, Plan{Table: "ds_fin_trans__cube", Grain: GrainByValue, Measures: []Measure{{Name: "transactions", Measure: "rows"}},
+		Groups: []string{"month"}, Filters: []Filter{{Column: "kind", Op: "=", Value: "type"}, {Column: "month", Op: "between", Value: []any{"1997-01", "1997-12"}}}, Limit: 12})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckNamedValues("Transactions of type VYDAJ during 1997", s, &c); err == nil || !strings.Contains(err.Error(), "VYDAJ") {
+		t.Fatalf("%v", err)
+	}
+	c.Plan.Filters = append(c.Plan.Filters, Filter{Column: "band", Op: "=", Value: "VYDAJ"})
+	if err := CheckNamedValues("Transactions of type VYDAJ during 1997", s, &c); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestTrapAStoredAnswerOnDataThatRepeatsSaysEachCountIsNineCopies(t *testing.T) {
+	c := hdfsCall("Count every line of the logs")
+	c.Questions = []StoredQuestion{{ID: "q1", Text: "How many log lines are there at each level?", Text46: "INFO 973,155,240; WARN 32,651,370."}}
+	r := newRig(`{"kind":"question","questionId":"q1"}`)
+	ans, err := r.asker.Ask(context.Background(), c)
+	if err != nil || !strings.HasSuffix(ans.Text, "WARN 32,651,370. The data holds 9 copies of one window, so each count is 9 times one copy.") {
+		t.Fatalf("%q %v", ans.Text, err)
+	}
+}
+
+func TestTrapAQuestionAboutCardRidesMustFilterThePaymentType(t *testing.T) {
+	all := Plan{Table: "ds_nyc_yellow__cube", Grain: "month", Measures: []Measure{{Name: "mean_tip", Measure: "mean:tip_amount"}},
+		Filters: []Filter{{Column: "month", Op: "between", Value: []any{"2014-01", "2014-12"}}}, Limit: 1}
+	c, err := Check(taxiScope(), all)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckPaymentAsked("Average tip on card-paid rides in 2014", taxiScope(), &c); err == nil {
+		t.Fatal("a plan over every payment passed")
+	}
+	if err := CheckPaymentAsked("Average tip in 2014", taxiScope(), &c); err != nil {
+		t.Fatal(err)
+	}
+}

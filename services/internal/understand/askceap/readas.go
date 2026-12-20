@@ -191,6 +191,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return CheckChangeAsked(text, c) },
 		func() error { return CheckAskedFilters(text, c) },
 		func() error { return CheckStartTime(text, c) },
+		func() error { return CheckPaymentAsked(text, s, c) },
 	} {
 		if err := check(); err != nil {
 			return err
@@ -223,8 +224,12 @@ type namedColumn struct {
 func namedColumns(s *Scope, c *Checked) []namedColumn {
 	var out []namedColumn
 	for _, col := range c.Table.Columns {
-		if len(col.Values) > 0 && col.Name != "kind" {
-			out = append(out, namedColumn{col.Name, col.Values})
+		values := col.Values
+		if col.Name == "kind" {
+			values = slices.DeleteFunc(slices.Clone(values), func(v string) bool { return slices.Contains(c.Table.ByValue, v) })
+		}
+		if len(values) > 0 {
+			out = append(out, namedColumn{col.Name, values})
 		}
 	}
 	for i := range s.Lookups {
@@ -371,6 +376,38 @@ func CheckStartTime(text string, c *Checked) error {
 		}
 	}
 	return nil
+}
+
+var paymentAsked = regexp.MustCompile(`(?i)\b(card|cash)[- ](paid|payments?)\b|\b(paid|pay|payments?)\s+(by|with|in)\s+(card|cash)\b`)
+
+// CheckPaymentAsked refuses a plan for card or cash rides that reads all rides: on data with a payment type column,
+// "rides paid by card" must filter that column, or count card or cash payments.
+func CheckPaymentAsked(text string, s *Scope, c *Checked) error {
+	if !paymentAsked.MatchString(text) || !s.hasColumn(paymentColumn) {
+		return nil
+	}
+	for _, f := range c.Plan.Filters {
+		if f.Column == paymentColumn || f.Column == "kind" && f.Value == paymentColumn {
+			return nil
+		}
+	}
+	for _, m := range c.Plan.Measures {
+		if strings.Contains(m.Measure, "card") || strings.Contains(m.Measure, "cash") {
+			return nil
+		}
+	}
+	return refuse("the question asks about card or cash payments, but the plan reads every payment; filter %s on the base table (1 is card, 2 is cash), or count card or cash on the cube", paymentColumn)
+}
+
+const paymentColumn = "payment_type"
+
+func (s *Scope) hasColumn(name string) bool {
+	for i := range s.Tables {
+		if _, ok := s.Tables[i].Column(name); ok {
+			return true
+		}
+	}
+	return false
 }
 
 var shareWords = regexp.MustCompile(`(?i)\b(share|percent|percentage|fraction|proportion|rate)\b`)

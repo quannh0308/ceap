@@ -2482,7 +2482,8 @@
   "sql": "SELECT avg(tip_amount) FROM \"ds_nyc_yellow\" WHERE _dataset_version = 2 AND payment_type = 1 AND year(tpep_pickup_datetime) = 2014",
   "expect": "answered",
   "readAs": [
-   "2014"
+   "2014",
+   "card"
   ],
   "mustNot": [
    "{",
@@ -2533,7 +2534,10 @@
   ],
   "share": false,
   "truth": 4494.0,
-  "id": "fin_account-152"
+  "id": "fin_account-152",
+  "alts": [
+   118295.0
+  ]
  },
  {
   "family": "fin_account",

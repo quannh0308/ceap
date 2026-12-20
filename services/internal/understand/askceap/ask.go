@@ -311,6 +311,11 @@ func (a *Asker) answerQuestion(c *Call, id, qid string, cause bool) Answer {
 	}
 	if len(c.Scope.Tables) > 0 {
 		ans.Version = c.Scope.Tables[0].Version
+		if copies := c.Scope.Tables[0].Copies; copies >= 2 {
+			line := fmt.Sprintf("The data holds %d copies of one window, so each count is %d times one copy.", copies, copies)
+			ans.Text = strings.TrimSpace(ans.Text + " " + line)
+			ans.Limits = append(ans.Limits, line)
+		}
 	}
 	if cause {
 		ans.Limits = append(ans.Limits, NotCause)
