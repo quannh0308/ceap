@@ -23,6 +23,19 @@ func BuildPlan(t business.Table) (Plan, bool) {
 	if shape == "" {
 		return Plan{}, false
 	}
+	return buildPlan(t, shape), true
+}
+
+// LabelPlan plans a table that holds a two-valued outcome, such as subscribers with a churn flag beside their signup
+// date, as one row per customer; ok is false when it has no outcome or no key.
+func LabelPlan(t business.Table) (Plan, bool) {
+	if Shape(t) != "" || label(t) == "" || !snapshotKey(t) {
+		return Plan{}, false
+	}
+	return buildPlan(t, ShapeSnapshot), true
+}
+
+func buildPlan(t business.Table, shape string) Plan {
 	start, end := times(t)
 	cols := clean.FindColumns(t.Columns, start, end)
 	p := Plan{Dataset: t.Dataset, Version: t.Version, Rows: t.Rows, Shape: shape, Rules: clean.Rules(cols, shape)}
@@ -44,7 +57,7 @@ func BuildPlan(t business.Table) (Plan, bool) {
 	}
 	p.Rules = keepReadable(p.Rules, t, p)
 	p.Positive = positiveColumns(t, p)
-	return p, true
+	return p
 }
 
 func planTrip(p *Plan, t business.Table, start, end string, cols clean.Columns) {

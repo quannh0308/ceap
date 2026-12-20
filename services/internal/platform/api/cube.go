@@ -79,18 +79,30 @@ func (s *Server) PlanCube(ctx context.Context, e CubePlanEvent) (CubePlanResult,
 	return CubePlanResult{Plan: &p}, nil
 }
 
-// storyMember is the family member whose cube tells the story: the largest with a shape.
+// storyMember is the family member whose cube tells the story: the largest with a shape. A log does not tell the story
+// of a family whose other table holds an outcome, such as subscribers who churned beside a network log: that table does.
 func (s *Server) storyMember(_ context.Context, f home.Family) (cube.Plan, bool, error) {
 	members := slices.Clone(f.Members)
 	slices.SortStableFunc(members, func(a, b home.Member) int { return cmp.Compare(b.Rows, a.Rows) })
+	var tables []business.Table
 	for _, m := range members {
-		t := f.Table(m.Dataset)
-		if t.Dataset == "" || t.Version != m.Version {
+		if t := f.Table(m.Dataset); t.Dataset != "" && t.Version == m.Version {
+			tables = append(tables, t)
+		}
+	}
+	for _, t := range tables {
+		p, ok := cube.BuildPlan(t)
+		if !ok {
 			continue
 		}
-		if p, ok := cube.BuildPlan(t); ok {
-			return p, true, nil
+		if p.Shape == cube.ShapeLog {
+			for _, o := range tables {
+				if l, ok := cube.LabelPlan(o); ok {
+					return l, true, nil
+				}
+			}
 		}
+		return p, true, nil
 	}
 	return cube.Plan{}, false, nil
 }
