@@ -144,8 +144,12 @@ func convertFindings(f Family, m Member, findings []check.Finding) []Issue {
 		if !ok || fd.Failing == 0 {
 			continue
 		}
-		out = append(out, Issue{ID: "check:" + m.Dataset + ":" + fd.CheckID, Label: label, Dataset: m.Dataset, Column: fd.Column,
-			Count: fd.Failing, Of: m.Rows, Unit: unitOf(f, m), Share: fd.Share, FixBy: FixCEAP, ActionID: ActionStatus, Severity: SeverityMedium})
+		issue := Issue{ID: "check:" + m.Dataset + ":" + fd.CheckID, Label: label, Dataset: m.Dataset, Column: fd.Column,
+			Count: fd.Failing, Of: m.Rows, Unit: unitOf(f, m), Share: fd.Share, FixBy: FixCEAP, Severity: SeverityMedium}
+		if m.Dataset == f.ID {
+			issue.ActionID = ActionStatus
+		}
+		out = append(out, issue)
 	}
 	return out
 }

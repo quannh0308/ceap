@@ -77,11 +77,26 @@ func (s *Server) writeSnapshotsUntilDeadline(ctx context.Context, families []str
 			slog.InfoContext(ctx, "the brief snapshots wait for the next sweep", "from", id)
 			return
 		}
+		s.warmExpected(ctx, id)
 		if err := s.writeSnapshots(ctx, id); err != nil {
 			slog.WarnContext(ctx, "writing the brief snapshots failed", "family", id, "error", err)
 		}
 		s.warmBrief(ctx, id)
 	}
+}
+
+// warmExpected keeps the blanks each member leaves by design, so the Pipeline and Home read them before anyone opens
+// the data home, which is the only page that scans for them.
+func (s *Server) warmExpected(ctx context.Context, id string) {
+	if s.deps.Home.Blobs == nil || s.deps.Profiles == nil {
+		return
+	}
+	f, _, err := s.loadFamily(ctx, id)
+	if err != nil {
+		slog.WarnContext(ctx, "reading the family ahead of its pipeline failed", "family", id, "error", err)
+		return
+	}
+	s.expectedRows(withExpectedScan(ctx), f)
 }
 
 // warmBrief reads a family's brief once, so its cost is kept before an owner opens the page: a cold cost read lists
