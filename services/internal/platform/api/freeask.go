@@ -243,7 +243,7 @@ func baseTable(f home.Family, t *business.Table) askceap.Table {
 	for i := range t.Columns {
 		c := &t.Columns[i]
 		col := askceap.Column{Name: c.Name, Type: c.Type, Distinct: c.DistinctCount, Time: business.IsTime(*c),
-			Hidden: slices.Contains(hidden, c.Name) || c.Masked || strings.HasSuffix(c.Name, "__h") || slices.Contains(t.Key, c.Name) && c.DistinctCount > cube.MaxCoarse}
+			Hidden: (slices.Contains(hidden, c.Name) || slices.Contains(t.Key, c.Name) && c.DistinctCount > cube.MaxCoarse) && !timeKey(t, c) || c.Masked || strings.HasSuffix(c.Name, "__h")}
 		if !col.Hidden && c.DistinctCount <= askceap.MaxValues {
 			col.Values = knownValues(c)
 		}
@@ -253,6 +253,15 @@ func baseTable(f home.Family, t *business.Table) askceap.Table {
 		out.Columns = append(out.Columns, col)
 	}
 	return out
+}
+
+// timeKey is a time column hidden only for being a key with many values, such as a taxi's pickup time: a free ask
+// may still cut it by year or month, since every group keeps at least 20 rows. A personal or masked time stays hidden.
+func timeKey(t *business.Table, c *dataset.ColumnProfile) bool {
+	if !business.IsTime(*c) || c.Masked || strings.HasPrefix(c.Name, "_") {
+		return false
+	}
+	return t.Notes == nil || t.Notes.Personal[c.Name] == "" && !slices.Contains(t.Notes.PII, c.Name)
 }
 
 func knownValues(c *dataset.ColumnProfile) []string {
