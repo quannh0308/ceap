@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { blockVersions, errorWords, modelWords, moveLine, nextRun, personWords, rejectWords, scheduleWords, settingsDiff, viewBlock, type RecipeRun } from './recipeWords';
+import { blockVersions, errorWords, modelWords, moveLine, nextRun, personWords, plainSentence, rejectWords, scheduleWords, settingsDiff, viewBlock, type RecipeRun } from './recipeWords';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
@@ -89,6 +89,8 @@ test('schedules, moves, reasons and diffs read in words', () => {
   expect(personWords('sam@example.com', [])).toBe('sam@example.com');
   expect(errorWords('permanent: stub: the filter failed')).toBe('Stub: the filter failed');
   expect(modelWords(0)).toBe('no trained model yet');
+  expect(plainSentence('Stored 17472 scored units from ds_nyc_yellow__find_forecast.')).toBe('Stored 17,472 scored units from the forecast table.');
+  expect(plainSentence('Read version 2 from 2016-12-31 23:00: 17472 zone-hours in 2016.')).toBe('Read version 2 from 2016-12-31 23:00: 17,472 zone-hours in 2016.');
   const detail = { recipe: {}, version: 1, words: [], moves: [], runs: [], live: { recipeVersion: 1, modelVersion: 1, acceptedBy: 'you', acceptedAt: '' },
     versions: [1, 2, 3].map((v) => ({ version: v, madeBy: 'you', madeHow: 'person', at: '', recipe: { blocks: { select: { version: v === 2 ? 2 : 1, settings: { n: v === 2 ? 5 : 10 } } } } })) };
   expect(blockVersions(detail, 'select').map((b) => [b.blockVersion, b.recipeVersion])).toEqual([[1, 1], [2, 2], [1, 3]]);

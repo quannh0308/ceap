@@ -3,6 +3,7 @@ package pipeline
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -768,7 +769,7 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run) {
 			}
 			continue
 		}
-		s.Text = st.Sentence
+		s.Text = plainSentence(st.Sentence)
 		switch st.State {
 		case modelrecipe.RunPassed, "carried":
 			s.State = StepDoneState
@@ -792,6 +793,34 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run) {
 	if run.State == modelrecipe.RunExpired {
 		f.Note = "No one approved this list in " + strconv.Itoa(modelrecipe.WaitDays) + " days, so it was not sent."
 	}
+}
+
+var (
+	tableID     = regexp.MustCompile(`\bds_[a-z0-9_]+\b`)
+	bareNumber  = regexp.MustCompile(`(^|[^\d.,:-])(\d{4,})([^\d:-]|$)`)
+	yearPattern = regexp.MustCompile(`^(19|20)\d\d$`)
+)
+
+// plainSentence formats a block's sentence for a reader: a table id reads as words, and a long bare count gets its
+// commas, while dates, times and years stay as written.
+func plainSentence(text string) string {
+	text = tableID.ReplaceAllStringFunc(text, func(id string) string {
+		switch {
+		case strings.Contains(id, "find_forecast"):
+			return "the forecast table"
+		case strings.Contains(id, "find_"):
+			return "the finder's table"
+		}
+		return "a CEAP table"
+	})
+	return bareNumber.ReplaceAllStringFunc(text, func(m string) string {
+		p := bareNumber.FindStringSubmatch(m)
+		if len(p[2]) == 4 && yearPattern.MatchString(p[2]) {
+			return m
+		}
+		n, _ := strconv.ParseInt(p[2], 10, 64)
+		return p[1] + home.FormatCount(n) + p[3]
+	})
 }
 
 func waitWords(block string) string {

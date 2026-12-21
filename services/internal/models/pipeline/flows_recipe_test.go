@@ -70,6 +70,15 @@ func TestAPausedRecipeFlowSaysSoAndHasNoNextRun(t *testing.T) {
 	}
 }
 
+func TestABlockSentenceReadsWithoutTableIDsAndWithCommas(t *testing.T) {
+	if got := plainSentence("Stored 17472 scored units from ds_nyc_yellow__find_forecast."); got != "Stored 17,472 scored units from the forecast table." {
+		t.Fatal(got)
+	}
+	if got := plainSentence("Read version 2 from 2016-12-31 23:00: 17472 zone-hours in 2016."); got != "Read version 2 from 2016-12-31 23:00: 17,472 zone-hours in 2016." {
+		t.Fatal(got)
+	}
+}
+
 func TestRecipeSchedulesInWordsAndTheirNextRun(t *testing.T) {
 	cases := []struct {
 		s, words string

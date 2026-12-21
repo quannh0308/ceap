@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useApprove, useBlockOutput } from './recipeQueries';
 import {
-  BLOCK_ROLES, BLOCK_TITLES, STATE_TONES, costWords, countWords, rejectWords, sourceWords, whenWords,
+  BLOCK_ROLES, BLOCK_TITLES, STATE_TONES, costWords, countWords, plainSentence, rejectWords, sourceWords, whenWords,
   type BlockName, type BlockView,
 } from './recipeWords';
 
@@ -69,8 +69,8 @@ export function BlockCard({ family, recipeId, block, view, source, sentence, nex
         <Chip tone={STATE_TONES[view.state]}>{stateLabel(view)}</Chip>
       </header>
       <p className="block-source"><Chip>{sourceWords(source)}</Chip></p>
-      <p className="block-sentence">{said}</p>
-      {view.reason && <p className="block-error">{view.reason}</p>}
+      <p className="block-sentence">{plainSentence(said ?? '')}</p>
+      {view.reason && <p className="block-error">{plainSentence(view.reason)}</p>}
       {block === 'filter' && <FilterReasons family={family} recipeId={recipeId} view={view} />}
       <BlockTimes view={view} next={next} />
       {facts && <p className="block-facts">{facts}</p>}

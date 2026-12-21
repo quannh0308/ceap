@@ -342,6 +342,24 @@ export function settingsWords(settings?: Record<string, unknown>): string[] {
   return Object.entries(settings ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${settingName(k)}: ${settingWords(v)}`);
 }
 
+const TABLE_ID = /\bds_[a-z0-9_]+\b/g;
+const BARE_NUMBER = /(^|[^\d.,:-])(\d{4,})(?![\d:-])/g;
+
+function tableWords(id: string): string {
+  if (id.includes('find_forecast')) return 'the forecast table';
+  if (id.includes('find_')) return "the finder's table";
+  return 'a CEAP table';
+}
+
+/** plainSentence formats a block's sentence for a reader: a table id reads as words, and a long bare count gets its
+ * commas, while dates, times and years stay as written. */
+export function plainSentence(text: string): string {
+  return text.replace(TABLE_ID, tableWords).replace(BARE_NUMBER, (all, lead: string, n: string) => {
+    if (n.length === 4 && /^(19|20)\d\d$/.test(n)) return all;
+    return lead + count(Number(n));
+  });
+}
+
 /** pipelineLink is the recipe chain's flow on the Pipeline tab. */
 export function pipelineLink(family: string, chain: ChainName, recipeId: string): string {
   return `/data/${family}/pipeline#${flowAnchor(`recipe-${chain}:${recipeId}`)}`;
