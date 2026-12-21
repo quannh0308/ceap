@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -355,5 +356,25 @@ func TestAShapeLineSaysWhatARowHoldsWithoutColumnNames(t *testing.T) {
 	snap := ShapeLine(Plan{Shape: ShapeSnapshot, Outcome: "Churn", Tenure: "tenure"}, "customer")
 	if snap != "One row per customer, with whether they left and how long they stayed." {
 		t.Errorf("snapshot %q", snap)
+	}
+}
+
+func TestALogStoryNamesEachTemplateByItsText(t *testing.T) {
+	p := Plan{Dataset: "hdfs", Version: 1, Rows: 900, Shape: ShapeLog, Time: "event_time", Level: "level", Template: "template_id", TemplateText: "event_type",
+		Partition: LogPartition}
+	long := "dfs.DataNode$DataXceiver: Receiving block blk_<NUM> src: /<IP>:<NUM> dest: /<IP>:<NUM>"
+	q := &fakeCube{answers: []answer{
+		{[]string{"grain = 'hour_level'"}, []readout.Row{{"INFO", "800"}, {"WARN", "100"}}},
+		{[]string{"grain = 'template'"}, []readout.Row{{"t1", "600"}, {"t2", "300"}}},
+		{[]string{`max("event_type")`, `FROM "ds_hdfs"`, "_dataset_version = 1"}, []readout.Row{{"t1", long}, {"t2", "dfs.FSDataset: Deleting block"}}},
+	}}
+	story, err := Tell(context.Background(), q, p, State{Status: StatusBuilt, Rows: 900}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	i := slices.IndexFunc(story.Statements, func(s Statement) bool { return s.ID == "templates" })
+	if i < 0 || !strings.Contains(story.Statements[i].Text, `t1 "dfs.DataNode$DataXceiver: Receiving block blk_<NUM> src: …" 66.7% (600)`) ||
+		!strings.Contains(story.Statements[i].Text, `t2 "dfs.FSDataset: Deleting block" 33.3% (300)`) {
+		t.Fatalf("templates %+v", story.Statements)
 	}
 }

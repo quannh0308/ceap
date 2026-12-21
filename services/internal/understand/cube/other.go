@@ -297,7 +297,11 @@ func tellLog(ctx context.Context, q readout.QueryRunner, p Plan, st State, s *St
 		out = append(out, Statement{ID: "repeats", Text: s.Repeats + " CEAP reports no trend over these copies.", Value: float64(r.Copies), Unit: UnitCount,
 			Denominator: "append partitions with the same counts by level and template", SQL: templates.SQL, Cells: where(p, "base"), Size: 10})
 	}
-	shares := []Statement{shareOf("levels", words(p.Level), levels, 0.8), shareOf("templates", words(p.Template), templates, 0.7)}
+	texts, err := readTemplateTexts(ctx, q, p)
+	if err != nil {
+		return nil, err
+	}
+	shares := []Statement{shareOf("levels", words(p.Level), levels, 0.8, nil), shareOf("templates", words(p.Template), templates, 0.7, texts)}
 	for i := range shares {
 		if shares[i].Text != "" {
 			out = append(out, shares[i])
@@ -306,7 +310,41 @@ func tellLog(ctx context.Context, q readout.QueryRunner, p Plan, st State, s *St
 	return out, nil
 }
 
-func shareOf(id, name string, cells Cells, size float64) Statement {
+// templateTextChars is how much of a template's text a share line quotes.
+const templateTextChars = 60
+
+// readTemplateTexts is each template id's text from the version's rows, or none when the plan has no text column.
+func readTemplateTexts(ctx context.Context, q readout.QueryRunner, p Plan) (map[string]string, error) {
+	if p.Template == "" || p.TemplateText == "" {
+		return nil, nil
+	}
+	sqlText := fmt.Sprintf(`SELECT %q, max(%q) FROM "ds_%s" WHERE _dataset_version = %d GROUP BY 1`, p.Template, p.TemplateText, p.Dataset, p.Version)
+	rows, err := q.RunQuery(ctx, sqlText, nil)
+	if err != nil {
+		return nil, fmt.Errorf("read the template texts of %s: %w", p.Dataset, err)
+	}
+	out := map[string]string{}
+	for _, r := range rows {
+		if len(r) == 2 && r[1] != "" && r[1] != r[0] {
+			out[r[0]] = r[1]
+		}
+	}
+	return out, nil
+}
+
+// quoteTemplate is a template's text in quotes, cut at a word to templateTextChars with an ellipsis.
+func quoteTemplate(text string) string {
+	if len(text) <= templateTextChars {
+		return `"` + text + `"`
+	}
+	cut := text[:templateTextChars]
+	if i := strings.LastIndexByte(cut, ' '); i > templateTextChars/2 {
+		cut = cut[:i]
+	}
+	return `"` + cut + ` …"`
+}
+
+func shareOf(id, name string, cells Cells, size float64, texts map[string]string) Statement {
 	if len(cells.Rows) < 1 {
 		return Statement{}
 	}
@@ -318,7 +356,11 @@ func shareOf(id, name string, cells Cells, size float64) Statement {
 	slices.SortFunc(sorted, func(a, b Cell) int { return cmp.Compare(b.N["rows"], a.N["rows"]) })
 	parts := make([]string, 0, 3)
 	for _, c := range sorted[:min(3, len(sorted))] {
-		parts = append(parts, fmt.Sprintf("%s %s (%s)", c.Key[0], pct(c.N["rows"]/rows), count(c.N["rows"])))
+		key := c.Key[0]
+		if text, ok := texts[key]; ok {
+			key += " " + quoteTemplate(text)
+		}
+		parts = append(parts, fmt.Sprintf("%s %s (%s)", key, pct(c.N["rows"]/rows), count(c.N["rows"])))
 	}
 	text := fmt.Sprintf("By %s, %d values: %s, of %s lines.", name, len(sorted), strings.Join(parts, ", "), count(rows))
 	return Statement{ID: id, Text: text, Value: round(100*sorted[0].N["rows"]/rows, 1), Unit: UnitShare, Denominator: "log lines",

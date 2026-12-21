@@ -110,6 +110,9 @@ func planLog(p *Plan, t business.Table, start string) {
 	p.Time = start
 	p.Level = find(t, levelName, anyColumn)
 	p.Template = template(t)
+	if text := find(t, eventName, anyColumn); text != p.Template {
+		p.TemplateText = text
+	}
 	p.Source = find(t, sourceName, anyColumn)
 	p.Partition = LogPartition
 }

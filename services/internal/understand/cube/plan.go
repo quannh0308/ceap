@@ -66,6 +66,9 @@ type Plan struct {
 	Level    string `json:"level,omitempty"`
 	Source   string `json:"source,omitempty"`
 	Template string `json:"template,omitempty"`
+	// TemplateText is the column that holds each log template's text beside its id, such as event_type beside
+	// template_id, so the story names a template by its words.
+	TemplateText string `json:"templateText,omitempty"`
 	Tenure   string `json:"tenure,omitempty"`
 	// TenureFrom and TenureTo are the dates a derived tenure reads: the months from signup to leaving, or to the
 	// data's last date for a customer who stayed.
