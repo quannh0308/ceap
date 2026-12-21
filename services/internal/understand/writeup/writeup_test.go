@@ -235,6 +235,19 @@ func TestAPriceSuggestionNamesThePriceSetterWithItsChipAndSource(t *testing.T) {
 	}
 }
 
+func TestASuggestionsCallFollowsItsOwnerRole(t *testing.T) {
+	in := Inputs{Practices: []Practice{{ID: "review_queue", Lever: "review", Data: DataNotChecked, Setter: SetterNotYou}},
+		Actions: []Action{{ID: "mine", Lever: "review", Title: "Review the risky payments", Who: "you, the risk lead"},
+			{ID: "theirs", Lever: "review", Title: "Review the risky payments", Who: "the fraud team", Rank: 1}}}
+	facts := suggestFacts(&in)
+	if len(facts) != 2 || facts[0].Practice.Setter != SetterYou || facts[1].Practice.Setter != SetterNotYou {
+		t.Fatalf("setters %+v %+v", facts[0].Practice, facts[1].Practice)
+	}
+	if Chip(facts[0].Practice) != "Not checked · Your call" {
+		t.Fatalf("chip %q", Chip(facts[0].Practice))
+	}
+}
+
 func TestTheBriefIsStoredPerStateAndReadsStale(t *testing.T) {
 	w, blobs := writerFor(t, "card_history", nil)
 	b := composeRead(t, w, "card_history")

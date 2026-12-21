@@ -58,7 +58,7 @@ func suggestFacts(in *Inputs) []Fact {
 		f := newFact("action:"+a.ID, "action", SectionSuggests, text)
 		f.Text, f.Strength, f.Action = text, strengthOr(a.Strength), &a
 		if p != nil {
-			f.Practice, f.Source = &PracticeState{Data: p.Data, Setter: p.Setter, SetterName: p.SetterName}, p.Source
+			f.Practice, f.Source = &PracticeState{Data: p.Data, Setter: actionSetter(p, a.Who), SetterName: p.SetterName}, p.Source
 		}
 		out = append(out, f)
 	}
@@ -67,6 +67,18 @@ func suggestFacts(in *Inputs) []Fact {
 	}
 	slices.SortStableFunc(out, compareSuggestions)
 	return out
+}
+
+// actionSetter is who sets a suggested action's lever: the price setter the playbook names, else the action's owner,
+// so an action the reader owns never reads as not their call, and one another person owns never reads as theirs.
+func actionSetter(p *Practice, who string) string {
+	if p.SetterName != "" {
+		return p.Setter
+	}
+	if strings.HasPrefix(strings.ToLower(who), "you") {
+		return SetterYou
+	}
+	return SetterNotYou
 }
 
 func practiceFor(ps []Practice, lever string) *Practice {
