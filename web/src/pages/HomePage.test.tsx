@@ -7,6 +7,7 @@ import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
 import { findAppItems, findConnectionItems, findRunItems, findStaleRequestItems } from './Attention';
 import { greet, hoursToNextUpdate } from './HomePage';
+import { groupChores } from './work/HomeViews';
 
 useMockServer();
 
@@ -86,8 +87,9 @@ test('home shows blocked and failing pipeline steps, so it never says nothing ne
   server.use(http.get(`${API}/programs`, () => HttpResponse.json({ items: [] })), ...buildDemoHandlers(API));
   renderApp('/');
   const needs = await screen.findByRole('heading', { name: /Needs you/ });
-  const [step] = await within(needs.closest('section') as HTMLElement).findAllByText(/, step 3 Clean and resolve: 1 quality issue open/);
-  expect(step.closest('a')).toHaveAttribute('href', expect.stringMatching(/^\/data\/[a-z_]+\/pipeline$/));
+  const [step] = await within(needs.closest('section') as HTMLElement).findAllByText(/^Quality issues are open on \d+ datasets: .+ Each one's Quality page lists the issues and who can fix them\.$/);
+  expect(step.closest('a')).toHaveAttribute('href', '/data');
+  expect(within(needs.closest('section') as HTMLElement).queryByText(/, step 3 Clean and resolve/)).not.toBeInTheDocument();
   expect(screen.queryByText(/Nothing needs you/)).not.toBeInTheDocument();
 });
 
@@ -100,4 +102,14 @@ test('view as leader leads with the meaning line and pinned headline numbers, an
   expect(await screen.findAllByRole('button', { name: /show the source/ })).not.toHaveLength(0);
   expect(screen.queryByRole('heading', { name: 'Your programs' })).not.toBeInTheDocument();
   window.localStorage.clear();
+});
+
+test('quality chores of many datasets fold into one line after the items only a person decides', () => {
+  const chore = (name: string) => ({ key: `step-${name}-1-3`, text: `${name}, step 3 Clean and resolve: 1 quality issue open.`, to: `/data/${name}/quality`, chore: name });
+  const run = { key: 'run-1', text: 'A run of Retail waits for approval', to: '/runs/1' };
+  expect(groupChores([chore('Fin'), run])).toEqual([chore('Fin'), run]);
+  expect(groupChores([chore('Fin'), chore('Olist'), run]).map((i) => i.text)).toEqual(['A run of Retail waits for approval', "Quality issues are open on 2 datasets: Fin and Olist. Each one's Quality page lists the issues and who can fix them."]);
+  const many = groupChores(['Fin', 'Olist', 'Telco', 'Card', 'NYC'].map(chore));
+  expect(many).toHaveLength(1);
+  expect(many[0].text).toMatch(/^Quality issues are open on 5 datasets: Fin, Olist, Telco and 2 more\./);
 });

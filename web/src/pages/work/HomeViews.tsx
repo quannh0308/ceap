@@ -49,12 +49,29 @@ export function useFamilyMains(unit?: string): string[] {
   return groupFamilies(ready, programs).flatMap((g) => (g.main ? [g.main] : g.members.map((m) => m.id)));
 }
 
+const CLEAN_STEP = 3;
+
 export function stepItems(p: Pipeline): AttentionItem[] {
-  return [...p.coldStart, ...p.production].filter(needsPerson).map((c) => ({
-    key: `step-${p.id}-${c.loop}-${c.number}`,
-    text: `${p.name}, ${c.loop === 2 ? 'model health ' : ''}step ${c.number} ${c.name}${c.state === 'attention' ? '' : ` (${STATE_WORDS[c.state].toLowerCase()})`}: ${c.text}${c.next ? ` ${c.next}` : ''}`,
-    to: `/data/${p.id}/pipeline`,
-  }));
+  return [...p.coldStart, ...p.production].filter(needsPerson).map((c) => {
+    const chore = c.loop !== 2 && c.number === CLEAN_STEP;
+    return {
+      key: `step-${p.id}-${c.loop}-${c.number}`,
+      text: `${p.name}, ${c.loop === 2 ? 'model health ' : ''}step ${c.number} ${c.name}${c.state === 'attention' ? '' : ` (${STATE_WORDS[c.state].toLowerCase()})`}: ${c.text}${c.next ? ` ${c.next}` : ''}`,
+      to: chore ? `/data/${p.id}/quality` : `/data/${p.id}/pipeline`,
+      ...(chore ? { chore: p.name } : {}),
+    };
+  });
+}
+
+/** groupChores folds the open quality issues of many datasets into one line, so Needs you leads with what only a person decides. */
+export function groupChores(items: AttentionItem[]): AttentionItem[] {
+  const chores = items.filter((i) => i.chore);
+  if (chores.length < 2) return items;
+  const names = chores.slice(0, 3).map((c) => c.chore);
+  const rest = chores.length - names.length;
+  const listed = rest > 0 ? `${names.join(', ')} and ${rest} more` : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+  const grouped = { key: 'chores-quality', text: `Quality issues are open on ${chores.length} datasets: ${listed}. Each one's Quality page lists the issues and who can fix them.`, to: '/data' };
+  return [...items.filter((i) => !i.chore), grouped];
 }
 
 export function useStepItems(unit?: string): AttentionItem[] {
@@ -64,7 +81,7 @@ export function useStepItems(unit?: string): AttentionItem[] {
   const pipelines = useQueries({
     queries: mains.map((id) => ({ queryKey: ['pipeline', id], queryFn: async () => readData(await api.GET('/families/{id}/pipeline', { params: { path: { id } } })) })),
   });
-  return pipelines.flatMap((q) => (q.data ? stepItems(q.data) : []));
+  return groupChores(pipelines.flatMap((q) => (q.data ? stepItems(q.data) : [])));
 }
 
 export function useOpenDataProposals(unit?: string): number {

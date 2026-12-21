@@ -12,13 +12,14 @@ import { isTestCopy } from '../lib/testData';
 import { useUnit } from '../lib/unit';
 import { findProposal, ProposalCard, useProposals } from './Proposal';
 
-type Dataset = components['schemas']['Dataset'];
+type DatasetSummary = components['schemas']['DatasetSummary'];
 type AppSummary = components['schemas']['AppSummary'];
 
 export interface AttentionItem {
   key: string;
   text: string;
   to: string;
+  chore?: string;
 }
 
 export function findRunItems(id: string, runs: RunSummary[]): AttentionItem[] {
@@ -31,10 +32,10 @@ export function findRunItems(id: string, runs: RunSummary[]): AttentionItem[] {
   return [];
 }
 
-export function findDatasetItems(datasets: Dataset[]): AttentionItem[] {
+export function findDatasetItems(datasets: DatasetSummary[]): AttentionItem[] {
   return datasets.flatMap((d) => {
     if (d.status === 'FAILED') return [{ key: `ds-${d.id}`, text: `Loading ${readableName(d.id)} failed`, to: `/data/${d.id}` }];
-    if (d.status === 'READY' && d.schema.status !== 'CONFIRMED') return [{ key: `ds-${d.id}`, text: `${readableName(d.id)} needs its columns confirmed`, to: `/data/${d.id}?tab=columns` }];
+    if (d.status === 'READY' && d.confirmed === false) return [{ key: `ds-${d.id}`, text: `${readableName(d.id)} needs its columns confirmed`, to: `/data/${d.id}?tab=columns` }];
     return [];
   });
 }
@@ -83,16 +84,17 @@ function useAttention(ids: string[]): { items: AttentionItem[]; checking: boolea
   const datasets = useDatasets(useUnit());
   const shared = useSharedWithMe();
   const apps = useApps();
-  const ready = (datasets.data?.items ?? []).map((d) => d.id).filter((id) => !shared.has(id) && !isTestCopy(id));
-  const details = useQueries({ queries: ready.map((id) => ({ queryKey: ['dataset', id], queryFn: async () => readData(await api.GET('/datasets/{id}', { params: { path: { id } } })) })) });
-  const insights = useQueries({ queries: ready.map((id) => ({ queryKey: ['insights', id], queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });
+  const mine = (datasets.data?.items ?? []).filter((d) => !shared.has(d.id) && !isTestCopy(d.id));
+  const ready = mine.map((d) => d.id);
+  const grown = mine.filter((d) => d.version > 1).map((d) => d.id);
+  const insights = useQueries({ queries: grown.map((id) => ({ queryKey: ['insights', id], queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });
   const needs = useQueries({ queries: ready.map((id) => ({ queryKey: ['needs', id], queryFn: async () => readData(await api.GET('/datasets/{id}/needs', { params: { path: { id } } })) })) });
   const runs = useQueries({ queries: ids.map((id) => runsQuery(api, id)) });
   const configs = useQueries({ queries: ids.map((id) => ({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) })) });
-  const checking = [datasets, apps, ...details, ...insights, ...needs, ...runs, ...configs].some((q) => q.isLoading);
+  const checking = [datasets, apps, ...insights, ...needs, ...runs, ...configs].some((q) => q.isLoading);
   const items = [
     ...ids.flatMap((id, i) => findRunItems(id, runs[i].data?.items ?? [])),
-    ...findDatasetItems(details.flatMap((d) => (d.data ? [d.data] : []))),
+    ...findDatasetItems(mine),
     ...findGrowthItems(insights.flatMap((d) => (d.data ? [d.data] : []))),
     ...findStaleRequestItems(needs.flatMap((d) => (d.data ? [d.data] : [])), Date.now()),
     ...ids.flatMap((id, i) => (configs[i].data ? findConnectionItems(id, configs[i].data) : [])),
@@ -107,7 +109,7 @@ function Nothing({ checking }: { checking: boolean }) {
 
 export function Attention({ programIds, more = [] }: { programIds: string[]; more?: AttentionItem[] }) {
   const found = useAttention(programIds);
-  const items = [...more, ...found.items];
+  const items = [...found.items, ...more];
   const proposals = useProposals();
   const paused = proposals.data?.paused ?? false;
   if (items.length === 0) return <Nothing checking={found.checking} />;

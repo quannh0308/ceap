@@ -84,7 +84,7 @@ export function buildDatasetHandlers(base: string, state: DemoState): HttpHandle
     http.get(`${base}/health`, () => HttpResponse.json({ status: 'ok', stage: 'demo', version: 'demo' })),
     http.get(`${base}/alarms`, () => HttpResponse.json({ items: [] })),
     http.get(`${base}/datasets`, () =>
-      HttpResponse.json({ items: Object.values(state.datasets).map(({ id, version, status, rowCount }) => ({ id, version, status, rowCount, updatedAt: '2026-12-10T08:00:00Z', ...(id === 'olist_orders' ? { family: { id, name: 'Olist store' } } : {}) })) }),
+      HttpResponse.json({ items: Object.values(state.datasets).map(({ id, version, status, rowCount, schema }) => ({ id, version, status, rowCount, confirmed: schema.status === 'CONFIRMED', updatedAt: '2026-12-10T08:00:00Z', ...(id === 'olist_orders' ? { family: { id, name: 'Olist store' } } : {}) })) }),
     ),
     http.post(`${base}/datasets`, async ({ request }) => {
       const body = (await request.json()) as { id: string; fileName: string };

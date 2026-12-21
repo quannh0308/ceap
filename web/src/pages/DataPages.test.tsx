@@ -37,7 +37,7 @@ test('the data page lists datasets with rows, status, updated and users', async 
   const name = await screen.findByRole('link', { name: 'Online retail' });
   const row = name.closest('tr') as HTMLElement;
   expect(row).toHaveTextContent('3,000');
-  expect(row).toHaveTextContent('Ready');
+  expect(row).toHaveTextContent('Needs your check');
   expect(row).toHaveTextContent('Catalog fill');
   expect(within(row).getByRole('time')).toHaveAttribute('datetime', '2026-12-10T08:00:00Z');
   await expectNoSeriousIssues(container);
