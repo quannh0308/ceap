@@ -133,6 +133,26 @@ func checkGroupKeys(text string, groups []Group) error {
 	return nil
 }
 
+// checkLeadNumbers refuses the text of a top-one answer that leaves out a number of its group: "The United Kingdom accounted for
+// 91.6%" must also say how many invoices that is, by the count or the share that holds it.
+func (c *Checked) checkLeadNumbers(text string, phrases Phrases, groups []Group) error {
+	if len(c.Plan.Groups) == 0 || len(groups) == 0 || c.Plan.Limit != 1 {
+		return nil
+	}
+	for _, m := range c.Plan.Measures {
+		name := numberName(m.Name, groups[0].Keys)
+		p, ok := phrases[name]
+		if !ok || strings.Contains(text, p) {
+			continue
+		}
+		if share, ok := phrases["share_"+name]; ok && strings.Contains(share, "(") && strings.Contains(text, share) {
+			continue
+		}
+		return fmt.Errorf("%w: the number %q of the first group is not named", ErrUngrounded, p)
+	}
+	return nil
+}
+
 // HasPlaceholder says whether a text still holds a {name} that no number filled.
 func HasPlaceholder(text string) bool { return leftover.MatchString(text) }
 

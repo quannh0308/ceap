@@ -65,7 +65,7 @@ func (c *Checked) overCleanValues(m Measure) bool {
 		return kind == "mean" || kind == "quantile"
 	}
 	counted := kind == "count" || kind == "sum" || kind == KindPeople || kind == KindDistinct
-	return c.Table.Rules != "" && (kind == "avg" && !c.flagColumn(m.Column) || kind == "approx_percentile" || counted)
+	return c.Table.Rules != "" && (kind == "avg" || kind == "approx_percentile" || counted)
 }
 
 // readLimit is the plan's limit and one row more for a grouped plan, so code can say when more groups exist.

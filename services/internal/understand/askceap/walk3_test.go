@@ -263,7 +263,7 @@ func TestTheWordsNeverSayOfTheTotalTwice(t *testing.T) {
 		return [][]string{{"1005806610", "1005806610"}}
 	}
 	ans, _ := r.asker.Ask(context.Background(), hdfsCall("Rank the log levels by count"))
-	if !strings.HasPrefix(ans.Text, "96.8% of the total were at INFO level.") {
+	if !strings.HasPrefix(ans.Text, "96.8% (973,155,240 of 1,005,806,610 rows) were at INFO level.") {
 		t.Fatalf("%q", ans.Text)
 	}
 }

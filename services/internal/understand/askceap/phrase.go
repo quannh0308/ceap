@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 var (
@@ -41,7 +42,7 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 	case strings.HasPrefix(name, "pct_"):
 		return changeWords(v)
 	case strings.HasPrefix(name, "share_"):
-		return formatPercent(v*100) + ofTotal
+		return formatPercent(v*100) + c.shareCounts(strings.TrimPrefix(name, "share_"), n)
 	case strings.HasPrefix(strings.TrimPrefix(name, "total_"), HitsPrefix):
 		return formatNumber(v, true)
 	case strings.HasPrefix(strings.TrimPrefix(name, "total_"), BasePrefix):
@@ -56,7 +57,36 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 	if m, ok := c.measureOf(name); ok {
 		return c.valuePhrase(m, v) + c.countsOf(name, n) + c.afterClean(name, m, n)
 	}
+	if day, ok := c.dayPhrase(name, v); ok {
+		return day
+	}
 	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
+// shareCounts writes "(49,108 of 53,628 invoices)" after a group's share of the total, so the answer says the group's
+// own count too; " of the total" when code read no total.
+func (c *Checked) shareCounts(name string, n Numbers) string {
+	m, ok := c.measureOf(name)
+	part, okP := n[name]
+	total, okT := n["total_"+m.Name]
+	if !ok || !okP || !okT {
+		return ofTotal
+	}
+	return fmt.Sprintf(" (%s of %s %s)", formatNumber(part, true), formatNumber(total, true), c.countNoun(m.Name))
+}
+
+// dayPhrase writes a filter's day number, such as 20230101 on a GHCN date column, as a date: 1 Jan 2023.
+func (c *Checked) dayPhrase(name string, v float64) (string, bool) {
+	for _, f := range c.Plan.Filters {
+		col, ok := c.Table.Column(f.Column)
+		if !ok || !col.Time || !col.Number() || !strings.HasPrefix(name, slug(f.Column)+"_") {
+			continue
+		}
+		if t, err := time.Parse("20060102", strconv.FormatFloat(v, 'f', 0, 64)); err == nil && v == math.Trunc(v) {
+			return t.Format("2 Jan 2006"), true
+		}
+	}
+	return "", false
 }
 
 // measureOf finds the measure a number belongs to: the measure named first in the number's name.
@@ -97,7 +127,15 @@ func (c *Checked) countsOf(name string, n Numbers) string {
 
 // leftOutWords is the count of rows a cube mean leaves out, in words.
 func (c *Checked) leftOutWords(v float64) string {
-	return formatNumber(v, true) + " " + c.rowNoun() + " left out"
+	return c.rowCount(v) + " left out"
+}
+
+// rowCount is a count of the table's rows with its noun: 1 card payment, 5 rows.
+func (c *Checked) rowCount(v float64) string {
+	if v == 1 {
+		return "1 " + strings.TrimSuffix(c.rowNoun(), "s")
+	}
+	return formatNumber(v, true) + " " + c.rowNoun()
 }
 
 // afterClean says that a cube mean with no groups is over the clean rows only, and how many rows that leaves out.
@@ -134,10 +172,37 @@ func (c *Checked) valuePhrase(m Measure, v float64) string {
 	case c.countLike(m):
 		return formatNumber(v, true) + " " + c.countNoun(m.Name)
 	}
+	if t, ok := c.tenthsPhrase(m, v); ok {
+		return t
+	}
 	if u := c.unitOf(m); u != "" {
 		return formatNumber(v, false) + " " + u
 	}
 	return formatNumber(v, false)
+}
+
+// tenthsUnits are the GHCN-Daily elements whose data value is kept in tenths of a unit: TMAX 339 is 33.9 °C.
+var tenthsUnits = map[string][2]string{
+	"TMAX": {"°C", "tenths of a degree"}, "TMIN": {"°C", "tenths of a degree"}, "TAVG": {"°C", "tenths of a degree"},
+	"TOBS": {"°C", "tenths of a degree"}, "PRCP": {"mm", "tenths of a mm"},
+}
+
+// tenthsPhrase writes a GHCN data value of one element in its real unit, with the stored number after it: a value
+// column read for an element held to one value, such as element = TMAX.
+func (c *Checked) tenthsPhrase(m Measure, v float64) (string, bool) {
+	kind, _ := measureKind(m.Measure)
+	if !strings.EqualFold(m.Column, "data_value") || kind != "max" && kind != "min" && kind != "avg" && kind != "approx_percentile" {
+		return "", false
+	}
+	for _, f := range c.Plan.Filters {
+		e, ok := f.Value.(string)
+		u, known := tenthsUnits[strings.ToUpper(e)]
+		if !ok || !known || f.Op != "=" || !strings.EqualFold(f.Column, "element") {
+			continue
+		}
+		return fmt.Sprintf("%s %s (stored as %s %s)", strconv.FormatFloat(math.Round(v)/10, 'f', 1, 64), u[0], formatNumber(v, v == math.Trunc(v)), u[1]), true
+	}
+	return "", false
 }
 
 func (c *Checked) flagColumn(name string) bool {

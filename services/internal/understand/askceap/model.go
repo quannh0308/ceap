@@ -280,7 +280,7 @@ say "goes with" for a link between two things. Reply with the sentences only.`
 // offered it, so an answer never says the same count twice.
 func heldByAnother(name string) bool {
 	bare := strings.TrimPrefix(name, "total_")
-	return strings.HasPrefix(bare, HitsPrefix) || strings.HasPrefix(bare, BasePrefix) || strings.HasPrefix(name, PerCopyPrefix) || name == LeftOutName
+	return strings.HasPrefix(bare, HitsPrefix) || strings.HasPrefix(bare, BasePrefix) || strings.HasPrefix(name, PerCopyPrefix) || name == LeftOutName || name == "hidden_groups"
 }
 
 // PhrasePrompt is the user text of the phrase call: the read-as line and each placeholder with its phrase.

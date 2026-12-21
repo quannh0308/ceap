@@ -62,7 +62,7 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 		ans.Limits = append(ans.Limits, line)
 	}
 	if v, ok := n[LeftOutName]; ok && len(checked.Plan.Groups) > 0 {
-		ans.Limits = append(ans.Limits, fmt.Sprintf("Numbers are after the clean rules, which leave out %s.", checked.leftOutWords(v)))
+		ans.Limits = append(ans.Limits, fmt.Sprintf("Numbers are after the clean rules, which leave out %s.", checked.rowCount(v)))
 	}
 	ans.Limits = append(ans.Limits, checked.Notes...)
 	if r.Hidden > 0 {
@@ -181,12 +181,15 @@ func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Chec
 	if cw := checked.changeWords(); cw != "" {
 		out = strings.Replace(out, cw+cw, cw, 1)
 	}
-	out = strings.ReplaceAll(out, ofTotal+ofTotal, ofTotal)
+	out = dropRepeatedTotal(out, phrases)
 	if err == nil {
 		err = CheckWords(out, readAs, phrases, r.Groups, checked.Notes, c.Scope)
 	}
 	if err == nil {
 		err = checked.checkNounAfter(out, phrases)
+	}
+	if err == nil {
+		err = checked.checkLeadNumbers(out, phrases, r.Groups)
 	}
 	if err == nil && checked.offHomeWords(out) {
 		err = fmt.Errorf("%w: a code named in words it does not mean", ErrUngrounded)
@@ -233,4 +236,16 @@ func (a *Asker) writeEntry(ctx context.Context, c *Call, ans *Answer) {
 	if err := a.Knowledge.Write(ctx, []Entry{e}); err != nil {
 		slog.WarnContext(ctx, "write the answer entry", "error", err)
 	}
+}
+
+// dropRepeatedTotal takes out an "of the total" the model wrote after a share that already says it, or after a share
+// that names its counts.
+func dropRepeatedTotal(out string, phrases Phrases) string {
+	out = strings.ReplaceAll(out, ofTotal+ofTotal, ofTotal)
+	for name, p := range phrases {
+		if strings.HasPrefix(name, "share_") && strings.HasSuffix(p, ")") {
+			out = strings.ReplaceAll(out, p+ofTotal, p)
+		}
+	}
+	return out
 }
