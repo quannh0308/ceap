@@ -326,17 +326,20 @@ func foldTemplateWord(s *Scope, p Plan) Plan {
 	return Plan{Table: base.Name, Measures: measures, Filters: filters, Limit: p.Limit, Order: p.Order}
 }
 
-// templateFilters are a log plan's filters on the base table, with a source filter on a word that is no source as a
-// template filter on the word; ok when there is such a word and every filter moves.
+// templateFilters are a log plan's filters on the base table, with a filter on a word that its column cannot hold,
+// such as source = DataNode, as a template filter on the word; ok when there is such a word and every filter moves.
 func templateFilters(t, cubeT, base *Table, fs []Filter) ([]Filter, bool) {
-	source, _ := base.Column(cubeT.Keys["extra"])
+	template := cubeT.Keys["band"]
 	word := false
 	var out []Filter
 	for _, f := range fs {
-		onSource := f.Column == "extra" && t.Cube || f.Column == source.Name && !t.Cube
+		col, known := base.Column(f.Column)
+		if t.Cube && f.Column == "extra" {
+			col, known = base.Column(cubeT.Keys["extra"])
+		}
 		switch {
-		case onSource && notASource(source, f):
-			out, word = append(out, Filter{Column: cubeT.Keys["band"], Op: OpContains, Value: f.Value}), true
+		case known && col.Name != template && notHeldWord(col, f):
+			out, word = append(out, Filter{Column: template, Op: OpContains, Value: f.Value}), true
 		case !t.Cube:
 			out = append(out, f)
 		case f.Column == "kind" && hasColumn(base, cubeT.Keys["kind"]):
@@ -348,11 +351,17 @@ func templateFilters(t, cubeT, base *Table, fs []Filter) ([]Filter, bool) {
 	return out, word
 }
 
-// notASource says whether a filter holds the source column to one word that none of its known values is.
-func notASource(source Column, f Filter) bool {
+// notHeldWord says whether a filter holds a text column to one word that none of its known values holds, as source
+// = DataNode where every source is HDFS.log, or a word on a column that holds one value or none.
+func notHeldWord(col Column, f Filter) bool {
 	v, isText := f.Value.(string)
-	return f.Op == "=" && isText && len(source.Values) > 0 && !strings.ContainsAny(v, " ./") &&
-		!slices.ContainsFunc(source.Values, func(k string) bool { return strings.EqualFold(k, v) })
+	if f.Op != "=" && f.Op != OpContains || !isText || v == "" || strings.ContainsAny(v, " ./") || col.Number() || col.Time {
+		return false
+	}
+	if len(col.Values) == 0 {
+		return col.Distinct <= 1
+	}
+	return !slices.ContainsFunc(col.Values, func(k string) bool { return strings.Contains(strings.ToLower(k), strings.ToLower(v)) })
 }
 
 func rowCounts(ms []Measure) ([]Measure, bool) {

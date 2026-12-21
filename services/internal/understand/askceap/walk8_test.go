@@ -21,7 +21,7 @@ func walk8Scope() *Scope {
 				Columns: []Column{{Name: "kind", Type: "string", Values: []string{"INFO", "WARN"}}, {Name: "band", Type: "string"}, {Name: "extra", Type: "string"}}},
 			{Name: "ds_hdfs", Dataset: "hdfs", Version: 1, Noun: "log", Rows: 11175629,
 				Columns: []Column{{Name: "level", Type: "string", Distinct: 2, Values: []string{"INFO", "WARN"}}, {Name: "source", Type: "string", Distinct: 1, Values: []string{"HDFS.log"}},
-					{Name: "event_type", Type: "string", Distinct: 35}}},
+					{Name: "event_type", Type: "string", Distinct: 35}, {Name: "extra", Type: "string", Distinct: 1}}},
 			{Name: "ds_olist_order_items", Dataset: "olist_order_items", Version: 2, Noun: "order line", Rows: 112650,
 				Columns: []Column{{Name: "product_id", Type: "string", Hidden: true}, {Name: "product_category_name", Type: "string", Distinct: 73, Words: "product category name"}},
 				Links: []Lookup{{Name: "orders", Dataset: "olist_orders", Version: 2, On: "order_id", Key: `"order_id"`, Columns: []Column{{Name: "order_purchase_timestamp", Type: "timestamp", Time: true}}},
@@ -106,7 +106,9 @@ func TestWalk8ALogWordThatIsNoSourceReadsTheTemplate(t *testing.T) {
 		Filters: []Filter{{Column: "extra", Op: "=", Value: "DataNode"}, {Column: "kind", Op: "=", Value: "WARN"}}, Limit: 1}
 	base := Plan{Table: "ds_hdfs", Measures: []Measure{{Name: "warn_lines", Measure: "count"}},
 		Filters: []Filter{{Column: "source", Op: "=", Value: "DataNode"}, {Column: "level", Op: "=", Value: "WARN"}}, Limit: 1}
-	for _, p := range []Plan{cube, base} {
+	empty := Plan{Table: "ds_hdfs", Measures: []Measure{{Name: "warn_lines", Measure: "count"}},
+		Filters: []Filter{{Column: "extra", Op: OpContains, Value: "DataNode"}, {Column: "level", Op: "=", Value: "WARN"}}, Limit: 1}
+	for _, p := range []Plan{cube, base, empty} {
 		c, sql := checkWalk8(t, "How many WARN lines came from the DataNode source?", p)
 		if c.Table.Name != "ds_hdfs" || !strings.Contains(sql, `strpos(CAST(c."event_type" AS varchar), 'DataNode') > 0`) || !strings.Contains(sql, `c."level" = 'WARN'`) {
 			t.Fatal(sql)
