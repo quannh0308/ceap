@@ -70,6 +70,7 @@ test('the block runner reads and writes the lake through Athena, stays denied th
   expect(text).toContain('workgroup/ceap-test');
   expect(text).toContain('s3tables:PutTableData');
   expect(text).toContain('function:ceap-test-executor');
+  expect(text).toContain('dynamodb:TransactWriteItems');
   expect(text).not.toContain('ceap/test/program/');
   const deny = statements.find((s: { Sid?: string }) => s.Sid === 'DenyArmSecrets');
   expect(deny).toMatchObject({ Effect: 'Deny', Action: 'secretsmanager:*' });

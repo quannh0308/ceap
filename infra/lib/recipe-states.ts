@@ -124,6 +124,7 @@ export class RecipeStates extends Construct {
     fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject'], resources: [props.artifacts.arnForObjects('executions/*'), props.artifacts.arnForObjects('recipes/*')] }));
     if (role === 'general') {
       fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject', 's3:GetBucketLocation', 's3:ListBucket'], resources: [props.artifacts.bucketArn, props.artifacts.arnForObjects(`${BLOCKRUN_RESULTS_PREFIX}*`)] }));
+      fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:BatchGetItem', 'dynamodb:TransactWriteItems'], resources: [table] }));
     }
     fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['cloudwatch:PutMetricData'], resources: ['*'], conditions: { StringEquals: { 'cloudwatch:namespace': RECIPE_METRICS } } }));
     fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['cloudwatch:PutMetricAlarm'], resources: [`arn:aws:cloudwatch:${config.region}:${config.account}:alarm:ceap-${config.stage}-recipe-*`] }));
