@@ -103,6 +103,10 @@ func TestBrainListsOnlyThePackOutcomesOnABankFamily(t *testing.T) {
 	if fraud["positives"] != 57.0 || fraud["examples"] != 5000.0 || notice["state"] != "done" || strings.Contains(fraud["reason"].(string), "order") {
 		t.Fatalf("fraud %v, notice %v", fraud, notice)
 	}
+	reason := fraud["reason"].(string)
+	if !strings.Contains(reason, "it is not installed, so nothing learns it now") || strings.Contains(reason, "learned by the") || strings.Contains(reason, "CEAP's own model learns") {
+		t.Fatalf("the Learned card says the app learns it while it is not installed: %q", reason)
+	}
 }
 
 func TestTheFraudProposalPointsAtTheFraudCheckApp(t *testing.T) {

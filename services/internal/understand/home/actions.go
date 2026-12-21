@@ -85,6 +85,8 @@ type Facts struct {
 	Alerts map[string]int64
 	// Failed holds the checks the last model of an accepted outcome failed, when no champion is kept.
 	Failed map[string]string
+	// First is the state of each label's capped first model on the version it learned, by outcome name.
+	First map[string]string
 	// Copies is how many copies of one window the main table holds, when its parts repeat; Days is the window.
 	Copies int
 	Days   float64

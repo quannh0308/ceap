@@ -346,15 +346,18 @@ func stageItems(stage []Table) []writeup.BuiltItem {
 	return out
 }
 
-// tableCounts counts the family's tables, its model finders and its models by name.
+// tableCounts counts the family's tables, its model finders and its models by name. A model with features and no
+// score table has scored nothing, so it reads as one that scores nothing yet, as the Models page says it is not in use.
 func tableCounts(own []Table) []writeup.Count {
-	finders, models := map[string]bool{}, map[string]bool{}
+	finders, models, scored := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, t := range own {
 		switch t.Kind {
 		case KindFinder:
 			finders[t.Purpose] = true
-		case KindFeature, KindScore:
+		case KindFeature:
 			models[t.Model] = true
+		case KindScore:
+			models[t.Model], scored[t.Model] = true, true
 		}
 	}
 	out := []writeup.Count{
@@ -362,7 +365,11 @@ func tableCounts(own []Table) []writeup.Count {
 		{Kind: CountFinders, Words: "model finders", N: int64(len(finders))},
 	}
 	for _, m := range slices.Sorted(maps.Keys(models)) {
-		out = append(out, writeup.Count{Kind: CountModels, Words: m + " model", N: 1})
+		words := m + " model"
+		if !scored[m] {
+			words += " that scores nothing yet"
+		}
+		out = append(out, writeup.Count{Kind: CountModels, Words: words, N: 1})
 	}
 	return out
 }

@@ -69,6 +69,9 @@ func labelActions(x Facts) []Action {
 			parts = append(parts, "Other label columns to choose from: "+strings.Join(l.Others, ", ")+".")
 		}
 		parts = append(parts, "Nothing learns until a person accepts it.")
+		if words := FirstModelWords(x.First["label-"+l.Dataset+"-"+l.Column]); words != "" {
+			parts[len(parts)-1] = words + " A full run waits for a person to accept it."
+		}
 		if x.Accepted["label-"+l.Dataset+"-"+l.Column] {
 			a.State = StateRunning
 			parts[len(parts)-1] = "Accepted: CEAP learns it in a gated run and scores each new version."

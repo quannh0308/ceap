@@ -137,10 +137,8 @@ func describeDatasetModel(m *gen.LearnedModel, card string) (verdict, decider st
 		return "Champion: it passed its checks, and no action uses it yet.", "model", true
 	case m.State == "training":
 		return "Learning now.", "none", true
-	case card == "failed":
-		return "Not in use: its first run did not pass its checks.", "none", true
-	case card == "passed":
-		return "Passed its first run; it waits for a person to accept it.", "none", true
+	case card == "failed", card == "passed":
+		return home.FirstModelWords(card), "none", true
 	}
 	return "", "", false
 }

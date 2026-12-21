@@ -67,17 +67,37 @@ func describeLabel(t business.Table, flag, entity string) (string, bool) {
 	return fmt.Sprintf("%s of %s %ss are fraud (%.1f%%)", formatCount(n), formatCount(t.Rows), entity, 100*float64(n)/float64(t.Rows)), true
 }
 
+// appNote says who learns an outcome an app learns: the app, with its own model, and only once it is installed; CEAP's
+// own models never learn it.
 func appNote(app string) string {
-	return "CEAP's own model learns this outcome; the " + packs.AppTitle(app) + " app would hold the risky payments, once installed"
+	return "The " + packs.AppTitle(app) + " app learns this outcome with its own model and holds the risky payments, once installed; it is not installed, so nothing learns it now"
+}
+
+func installedNote(app string) string {
+	return "The " + packs.AppTitle(app) + " app learns this outcome with its own model and holds the risky payments"
 }
 
 // MarkInstalled words the app note of each answer whose app is installed as the app holding the payments now.
 func MarkInstalled(answers []packs.Answer, installed []string) {
 	for i := range answers {
 		if a := &answers[i]; a.App != "" && slices.Contains(installed, a.App) {
-			a.Reason = strings.Replace(a.Reason, appNote(a.App), "CEAP's own model learns this outcome; the "+packs.AppTitle(a.App)+" app holds the risky payments", 1)
+			a.Reason = strings.Replace(a.Reason, appNote(a.App), installedNote(a.App), 1)
 		}
 	}
+}
+
+// FirstModelWords is the state of a label's capped first model in the words the Learned card, the Actions page and
+// the Models page share, or "" when none ran.
+func FirstModelWords(state string) string {
+	switch state {
+	case "failed":
+		return "Not in use: CEAP's capped first model did not pass its checks."
+	case "passed":
+		return "Passed its first run; it waits for a person to accept it."
+	case "running":
+		return "CEAP is learning a capped first model now."
+	}
+	return ""
 }
 
 // MarkStopped words the app note of each answer whose outcome model failed its checks, with no champion kept: no
@@ -90,7 +110,7 @@ func MarkStopped(answers []packs.Answer, failed map[string]string) {
 		}
 		stopped := "CEAP's model of this outcome failed its checks, so no score is used and the " + packs.AppTitle(a.App) + " app holds no payment by it yet"
 		a.Reason = strings.Replace(a.Reason, appNote(a.App), stopped, 1)
-		a.Reason = strings.Replace(a.Reason, "CEAP's own model learns this outcome; the "+packs.AppTitle(a.App)+" app holds the risky payments", stopped, 1)
+		a.Reason = strings.Replace(a.Reason, installedNote(a.App), stopped, 1)
 	}
 }
 

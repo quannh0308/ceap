@@ -342,6 +342,9 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 	if err := s.markStoppedApps(ctx, f, out.Models); err != nil {
 		return gen.DataBrain{}, err
 	}
+	if err := s.markInstalledApps(ctx, f, out.Models); err != nil {
+		return gen.DataBrain{}, err
+	}
 	out.Loop = buildLoop(rollup, st, actions)
 	markNoticed(out.Loop, minedAt)
 	markOutcomeModels(out.Loop, out.Models)
@@ -412,6 +415,9 @@ func (s *Server) addLabelCard(ctx context.Context, f home.Family, o brain.Outcom
 			return err
 		}
 		lm.Card, lm.State = card, state
+		if words := home.FirstModelWords(card.State); state == "suggested" && words != "" {
+			lm.Reason = optionalText(words + " A full run waits for a person to accept it.")
+		}
 	}
 	return nil
 }
@@ -463,7 +469,7 @@ func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
 		m.State, m.Reason = "suggested", optionalText(p.Reason)
 		return m
 	case p != nil && p.Via == packs.ViaApp:
-		m.State, m.Reason = "by_app", optionalText("learned by the "+packs.AppTitle(p.App)+" app: "+p.Reason)
+		m.State, m.Reason = "by_app", optionalText(p.Reason)
 		return m
 	case p != nil:
 		m.Reason = optionalText(p.Reason)
@@ -482,6 +488,27 @@ func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
 		m.State = "training"
 	}
 	return m
+}
+
+// markInstalledApps words the app card of each outcome whose app is installed as the app learning it now, as the
+// data home does, so the Learned card and the Summary say one state.
+func (s *Server) markInstalledApps(ctx context.Context, f home.Family, models []gen.LearnedModel) error {
+	installed, err := s.listInstalled(ctx)
+	if err != nil || len(installed) == 0 {
+		return err
+	}
+	answers := home.Answers(f)
+	before := slices.Clone(answers)
+	home.MarkInstalled(answers, installed)
+	for i := range models {
+		m := &models[i]
+		for j := range answers {
+			if answers[j].Name == m.Name && answers[j].Reason != before[j].Reason && strings.Contains(derefText(m.Reason), before[j].Reason) {
+				m.Reason = optionalText(strings.Replace(derefText(m.Reason), before[j].Reason, answers[j].Reason, 1))
+			}
+		}
+	}
+	return nil
 }
 
 // markStoppedApps words the app card of each outcome whose model failed its checks as stopped, as the data home does.

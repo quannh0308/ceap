@@ -6,6 +6,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
+	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
 
 func scoredFamily(table string, cols ...string) Facts {
@@ -50,5 +51,30 @@ func TestALogThatRepeatsOneWindowAsksFirstToRemoveTheExtraCopies(t *testing.T) {
 	got := SuggestActions(x)
 	if len(got) == 0 || got[0].ID != ActionCopies || got[0].Title != "Remove the 8 extra copies before you read any count" || got[0].State != StateBlocked || got[0].Rank != 1 {
 		t.Fatalf("the copies step leads: %+v", got[0])
+	}
+}
+
+func TestASuggestedLabelSaysItsFirstModelsStateAsTheModelsPageDoes(t *testing.T) {
+	x := scoredFamily("card_history", "amount", "is_fraud")
+	x.Accepted, x.Alerts = nil, nil
+	x.First = map[string]string{"label-card_history-is_fraud": "failed"}
+	got := labelActions(x)
+	if len(got) != 1 || !strings.Contains(got[0].Why, FirstModelWords("failed")+" A full run waits for a person to accept it.") || strings.Contains(got[0].Why, "Nothing learns") {
+		t.Fatalf("why %+v", got)
+	}
+	x.First = nil
+	if got := labelActions(x); !strings.Contains(got[0].Why, "Nothing learns until a person accepts it.") {
+		t.Fatalf("no first model %q", got[0].Why)
+	}
+}
+
+func TestTheAppNoteSaysTheAppLearnsAndWhetherItIsInstalled(t *testing.T) {
+	answers := []packs.Answer{{Name: "fraud", App: FraudApp, Reason: "8 are fraud. " + appNote(FraudApp)}}
+	if !strings.Contains(answers[0].Reason, "it is not installed, so nothing learns it now") || strings.Contains(answers[0].Reason, "CEAP's own model learns") {
+		t.Fatalf("not installed %q", answers[0].Reason)
+	}
+	MarkInstalled(answers, []string{FraudApp})
+	if answers[0].Reason != "8 are fraud. The Fraud check app learns this outcome with its own model and holds the risky payments" {
+		t.Fatalf("installed %q", answers[0].Reason)
 	}
 }

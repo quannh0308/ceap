@@ -9,7 +9,7 @@ export const MODEL_STATES: Record<string, { label: string; tone: Tone; text: str
   training: { label: 'Learning', tone: 'primary', text: 'CEAP is learning this now.' },
   no_labels: { label: 'Needs more data', tone: 'neutral', text: 'CEAP needs real outcomes before it can learn this.' },
   failed_checks: { label: 'Failed checks', tone: 'warning', text: 'The labels failed a check, so CEAP did not train a model and keeps the simple rule.' },
-  by_app: { label: 'Learned by an app', tone: 'primary', text: 'An app learns this outcome, not the models on this page.' },
+  by_app: { label: 'An app learns this', tone: 'primary', text: 'An app learns this outcome with its own model, not the models on this page.' },
   refused: { label: 'Cannot test fairly', tone: 'warning', text: 'This label cannot be tested fairly on this data.' },
   suggested: { label: 'Suggested', tone: 'primary', text: 'CEAP found this outcome in the data. Nothing learns until a person accepts it.' },
 };

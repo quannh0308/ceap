@@ -126,6 +126,18 @@ func (s *Server) addBrainFacts(ctx context.Context, x *home.Facts) error {
 		return err
 	}
 	home.MarkStopped(x.Answers, x.Failed)
+	x.First = map[string]string{}
+	for i := range x.Family.Labels {
+		l := x.Family.Labels[i]
+		name := "label-" + l.Dataset + "-" + l.Column
+		c, err := brain.ReadCard(ctx, s.deps.Home.Blobs, x.Family.ID, brain.FirstKey(name, x.Family.Table(l.Dataset).Version))
+		if err != nil {
+			return err
+		}
+		if c != nil {
+			x.First[name] = c.State
+		}
+	}
 	return nil
 }
 
