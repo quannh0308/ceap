@@ -6,22 +6,42 @@
 **CEAP reads your data, learns what drives it, picks where to act next, and checks whether it worked. In your own AWS account.**
 
 <!-- brief:start -->
-### What CEAP wrote by itself about 962,681,221 taxi rides
+### What CEAP wrote by itself about 77,072,751 taxi rides
 
-CEAP loaded the NYC yellow taxi trips (962,681,221 rides, 2011 to 2016)
-on a dev stage and wrote this brief on 21 Dec 2026 at 02:54 UTC, with no
-human prompt. Quoted word for word from its Summary page:
+CEAP loaded the TLC yellow taxi trips (77,072,751 rides, January to June
+2015) on a dev stage and wrote this brief with no person prompting it.
+Quoted word for word from its Summary page, as it read on 21 Dec 2026 at
+10:47 UTC:
 
-> CEAP analysed NYC yellow: 962,681,221 taxi trips, Jan 2011 to Dec 2016, with 2 outside tables: weather and zones. It reads this as city taxi trips (from the time, the place, the amount and the distance), and you as the operator.
+> **CEAP's brief**
 >
-> No rider id: CEAP cannot follow a rider across trips.
+> CEAP analysed TLC yellow: 77,072,751 taxi rides, Jan 2015 to Jun 2015, with 2 outside tables: weather and zones. It reads this as city taxi trips in New York (from the time, the place, the amount and the distance), and you as the operator.
 >
 > **CEAP learnt**
 >
-> 1. The improvement surcharge was above 0 on 94.4% of rides in January 2015, compared to 0.0% in the 3 months before. The CEAP cannot separate the start of the improvement surcharge in January 2015 from the change already under way: 11 of the 12 months before moved the same way.
-> 2. 1 of 265 zones looks unusual.
+> 1. A surcharge is above 0 on weekday rides 16:00 to 19:59 and not at the same weekend hours. Effect unknown, needs a test. *In force · Not your call*
+> 2. The top 15 of 262 zones hold 47.2% of weekday rides (25,653,405 of 54,379,602).
+> 3. A test on the 15 busiest zones needs new versions of the data to report.
+>
+> **Built** 10 tables in S3 Tables (2.0 GB), 4 model finders, 1 tip model not in use yet and 71 knowledge entries.
+>
+> **Runs on its own** after each new version and daily at 04:00 UTC (Glue, Step Functions, Bedrock), Mondays at 03:00 UTC (Glue, Step Functions). Next: 28 Dec.
+>
+> **Costs** under 0.01 USD a quiet day and 0.05 USD a day over 14 days (estimates; Glue only so far).
+>
+> **CEAP suggests**
+>
+> 1. Send "busy here now" by zone and hour to dispatch. You, the operator. *Data agrees · Your call*
+> 2. Give drivers a where-to-wait list of the zones that hold the weekday rides. The fleet owner; you can ask them.
+>
+> 1 more action did not fit here: see Actions.
+>
+> Written for TLC yellow version 2, 21 Dec 10:47 UTC. Built, Runs and Cost: now.
 
-<img src="docs/img/nyc-yellow-summary.png" width="800" alt="The NYC yellow Summary page: CEAP's brief with what it analysed, what it learnt, what it built, what runs on its own, what it costs and what it suggests">
+At scale: CEAP also understood NYC yellow, 962,681,221 rides from 2011 to
+2016, unaided in 48 minutes from upload to brief.
+
+<img src="docs/img/tlc-yellow-summary.png" width="800" alt="The TLC yellow Summary page at 1280 px: CEAP's brief with what it analysed, three things it learnt, what it built, what runs on its own, what it costs, and two suggested actions, the first marked Data agrees, Your call">
 
 How it flows. Dashed boxes are coming in
 [spec 50](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md):
