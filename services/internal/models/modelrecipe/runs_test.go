@@ -60,6 +60,12 @@ func TestParkResumeExpireAndAMovedPointer(t *testing.T) {
 	if err != nil || got.Resume.Block != BlockSend || got.Resume.RunID != "run-1" || got.RunID != "run-2" || got.ModelVersion != 1 {
 		t.Fatalf("%+v %v", got, err)
 	}
+	if _, err := st.ResumeInput(ctx, r.RecipeID, FlowScore, "run-1", "run-2b"); !errors.Is(err, ErrNotParked) {
+		t.Fatalf("a run resumed twice: %v", err)
+	}
+	if _, err := st.ParkRun(ctx, in, BlockSend); err != nil {
+		t.Fatal(err)
+	}
 	if _, err := st.Move(ctx, MoveRequest{RecipeID: r.RecipeID, Kind: MoveAutoPromote, To: Pointer{1, 2}, By: "rule"}); err != nil {
 		t.Fatal(err)
 	}

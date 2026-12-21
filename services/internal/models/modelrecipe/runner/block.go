@@ -1,0 +1,266 @@
+package runner
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"time"
+
+	"github.com/aws/smithy-go"
+
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+)
+
+type Counts struct {
+	In       int64 `json:"in"`
+	Out      int64 `json:"out"`
+	Rejected int64 `json:"rejected"`
+}
+
+type Output struct {
+	State      string           `json:"state"`
+	Counts     Counts           `json:"counts"`
+	Sentence   string           `json:"sentence"`
+	Data       map[string]any   `json:"data"`
+	CostUSD    float64          `json:"costUsd"`
+	RejectedBy map[string]int64 `json:"-"`
+}
+
+type BlockError struct {
+	Kind  string `json:"kind"`
+	Words string `json:"words"`
+}
+
+type Envelope struct {
+	Contract      string            `json:"contract"`
+	RecipeID      string            `json:"recipeId"`
+	RecipeVersion int               `json:"recipeVersion"`
+	ModelVersion  int               `json:"modelVersion"`
+	Block         string            `json:"block"`
+	BlockVersion  int               `json:"blockVersion"`
+	Source        string            `json:"source"`
+	RunID         string            `json:"runId"`
+	StartedAt     string            `json:"startedAt"`
+	EndedAt       string            `json:"endedAt"`
+	CostUSD       float64           `json:"costUsd"`
+	State         string            `json:"state"`
+	Counts        Counts            `json:"counts"`
+	Error         *BlockError       `json:"error"`
+	Carry         map[string]string `json:"carry"`
+	Sentence      string            `json:"sentence"`
+	Data          map[string]any    `json:"data"`
+}
+
+type BlockInput struct {
+	Flow       mr.FlowInput
+	Recipe     mr.Recipe
+	Block      string
+	Version    mr.Block
+	Main       *Envelope
+	Carry      map[string]string
+	RetryCount int
+	runner     *Runner
+	ctx        context.Context
+}
+
+func (b *BlockInput) Side(name string) (any, error) {
+	c, _ := mr.ContractOf(b.Block)
+	s, ok := c.Side(name)
+	if !ok {
+		return nil, &BlockPermanent{Words: fmt.Sprintf("undeclared read: the %s block declares no side input %s", b.Block, name)}
+	}
+	return b.runner.resolve(b.ctx, b, s)
+}
+
+func (r *Runner) prepare(ctx context.Context, req Request) (Response, error) {
+	resp := Response{Input: req.Input, Carry: copyCarry(req.Carry)}
+	if k, ok, err := r.carried(ctx, req); err != nil || ok {
+		resp.Kind, resp.OutputKey = KindCarried, k
+		resp.Carry[req.Block] = k
+		return resp, err
+	}
+	h, err := r.handler(req.Block)
+	if err != nil {
+		return Response{}, err
+	}
+	resp.Kind = h.Kind
+	if h.USD > 0 {
+		resp.Gate = &Gate{USD: h.USD, Minutes: max(h.Minutes, 1), Step: "recipe " + req.Block}
+	}
+	if h.Kind == KindGlue {
+		resp.Job, resp.Args = h.Job, r.glueArgs(req)
+	}
+	return resp, nil
+}
+
+func (r *Runner) carried(ctx context.Context, req Request) (key string, ok bool, err error) {
+	res := req.Input.Resume
+	if res == nil {
+		return "", false, nil
+	}
+	blocks := blocksOf(req.Input)
+	if slices.Index(blocks, req.Block) >= indexOf(blocks, res.Block) {
+		return "", false, nil
+	}
+	key = OutputKey(res.RunID, req.Block)
+	err = r.Store.SetBlock(ctx, req.Input, req.Block, mr.BlockState{State: KindCarried, OutputKey: key})
+	return key, true, err
+}
+
+func (r *Runner) glueArgs(req Request) map[string]string {
+	in, _ := json.Marshal(req.Input)
+	carry, _ := json.Marshal(req.Carry)
+	return map[string]string{"--flow_input": string(in), "--block": req.Block, "--carry": string(carry), "--output_key": OutputKey(req.Input.RunID, req.Block)}
+}
+
+func copyCarry(c map[string]string) map[string]string {
+	out := map[string]string{}
+	maps.Copy(out, c)
+	return out
+}
+
+func (r *Runner) run(ctx context.Context, req Request) (Response, error) {
+	started := r.Now().UTC()
+	bi, err := r.blockInput(ctx, req)
+	if err != nil {
+		return Response{}, r.fail(ctx, req, bi, started, err)
+	}
+	h, err := r.handler(req.Block)
+	if err != nil {
+		return Response{}, r.fail(ctx, req, bi, started, err)
+	}
+	out, err := h.Run(ctx, bi)
+	if err != nil {
+		return Response{}, r.fail(ctx, req, bi, started, err)
+	}
+	word := ""
+	if waiting(out.State) {
+		word, out.State = out.State, "waiting"
+	}
+	env := r.envelope(bi, out, started)
+	raw, err := json.Marshal(env)
+	if err != nil {
+		return Response{}, err
+	}
+	if err := mr.ValidateOutput(req.Block, raw); err != nil {
+		return Response{}, r.fail(ctx, req, bi, started, &BlockPermanent{Words: err.Error()})
+	}
+	resp, err := r.settle(ctx, req, env, raw, out.RejectedBy)
+	resp.Waiting = word
+	return resp, err
+}
+
+func (r *Runner) blockInput(ctx context.Context, req Request) (*BlockInput, error) {
+	rec, err := r.recipe(ctx, req.Input)
+	if err != nil {
+		return nil, &BlockPermanent{Words: err.Error()}
+	}
+	bi := &BlockInput{Flow: req.Input, Recipe: rec, Block: req.Block, Version: rec.Blocks[req.Block], Carry: copyCarry(req.Carry), RetryCount: req.RetryCount, runner: r, ctx: ctx}
+	if bi.Version.Source == "" {
+		bi.Version = mr.Block{Source: mr.SourceDefault, Version: 1}
+	}
+	blocks := blocksOf(req.Input)
+	i := slices.Index(blocks, req.Block)
+	if i <= 0 {
+		return bi, nil
+	}
+	prev := blocks[i-1]
+	k, ok := req.Carry[prev]
+	if !ok {
+		return bi, &BlockPermanent{Words: fmt.Sprintf("the %s block has no output of %s to read", req.Block, prev)}
+	}
+	raw, err := r.readObject(ctx, k)
+	if err != nil {
+		return bi, classify(err)
+	}
+	var main Envelope
+	if err := json.Unmarshal(raw, &main); err != nil {
+		return bi, &BlockPermanent{Words: "the main input is not JSON: " + err.Error()}
+	}
+	bi.Main = &main
+	return bi, nil
+}
+
+func (r *Runner) envelope(bi *BlockInput, out Output, started time.Time) Envelope {
+	c, _ := mr.ContractOf(bi.Block)
+	if out.State == "" {
+		out.State = mr.RunPassed
+	}
+	if out.Data == nil {
+		out.Data = map[string]any{}
+	}
+	return Envelope{Contract: c.Contract, RecipeID: bi.Flow.RecipeID, RecipeVersion: bi.Flow.RecipeVersion, ModelVersion: bi.Flow.ModelVersion,
+		Block: bi.Block, BlockVersion: bi.Version.Version, Source: bi.Version.Source, RunID: bi.Flow.RunID,
+		StartedAt: started.Format(time.RFC3339), EndedAt: r.Now().UTC().Format(time.RFC3339), CostUSD: out.CostUSD, State: out.State,
+		Counts: out.Counts, Carry: copyCarry(bi.Carry), Sentence: out.Sentence, Data: out.Data}
+}
+
+func (r *Runner) settle(ctx context.Context, req Request, env Envelope, raw []byte, rejected map[string]int64) (Response, error) {
+	k := OutputKey(req.Input.RunID, req.Block)
+	if err := r.writeObject(ctx, k, raw); err != nil {
+		return Response{}, classify(err)
+	}
+	st := mr.BlockState{State: env.State, OutputKey: k, CostUSD: env.CostUSD, In: env.Counts.In, Out: env.Counts.Out, Rejected: env.Counts.Rejected, Sentence: env.Sentence}
+	if err := r.Store.SetBlock(ctx, req.Input, req.Block, st); err != nil {
+		return Response{}, err
+	}
+	resp := Response{Input: req.Input, OutputKey: k, Carry: copyCarry(req.Carry)}
+	resp.Carry[req.Block] = k
+	return resp, r.publishBlock(ctx, req.Input.RecipeID, req.Block, env, rejected, false)
+}
+
+func waiting(state string) bool { return state == StateWaitingApproval || state == StateWaitingAccept }
+
+func (r *Runner) collect(ctx context.Context, req Request) (Response, error) {
+	k := OutputKey(req.Input.RunID, req.Block)
+	raw, err := r.readObject(ctx, k)
+	if err != nil {
+		return Response{}, &BlockPermanent{Words: "the block job wrote no output: " + err.Error()}
+	}
+	if err := mr.ValidateOutput(req.Block, raw); err != nil {
+		return Response{}, &BlockPermanent{Words: err.Error()}
+	}
+	var env Envelope
+	if err := json.Unmarshal(raw, &env); err != nil {
+		return Response{}, &BlockPermanent{Words: err.Error()}
+	}
+	return r.settle(ctx, req, env, raw, nil)
+}
+
+func (r *Runner) fail(ctx context.Context, req Request, bi *BlockInput, started time.Time, cause error) error {
+	err := classify(cause)
+	var t *BlockTransient
+	if errors.As(err, &t) {
+		return t
+	}
+	words := err.Error()
+	if bi != nil {
+		env := r.envelope(bi, Output{State: mr.RunFailed}, started)
+		env.Error = &BlockError{Kind: "permanent", Words: words}
+		if raw, e := json.Marshal(env); e == nil {
+			_ = r.writeObject(ctx, OutputKey(req.Input.RunID, req.Block), raw)
+		}
+	}
+	_ = r.Store.SetBlock(ctx, req.Input, req.Block, mr.BlockState{State: mr.RunFailed, Sentence: words})
+	_ = r.publishBlock(ctx, req.Input.RecipeID, req.Block, Envelope{}, nil, true)
+	return err
+}
+
+func classify(err error) error {
+	var t *BlockTransient
+	var p *BlockPermanent
+	if errors.As(err, &t) || errors.As(err, &p) {
+		return err
+	}
+	var api smithy.APIError
+	if errors.As(err, &api) {
+		switch api.ErrorCode() {
+		case "ThrottlingException", "Throttling", "SlowDown", "ServiceUnavailable", "InternalError", "ConcurrentRunsExceededException", "RequestLimitExceeded":
+			return &BlockTransient{Words: err.Error()}
+		}
+	}
+	return &BlockPermanent{Words: err.Error()}
+}

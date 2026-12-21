@@ -283,3 +283,9 @@ func parseSuffix(sk, prefix string) int {
 	n, _ := strconv.Atoi(strings.TrimPrefix(sk, prefix))
 	return n
 }
+
+func (s *Store) GetBlock(ctx context.Context, recipeID, block string, n int) (BlockVersion, error) {
+	var b BlockVersion
+	err := s.get(ctx, RecipePrefix+recipeID, blockKey(block, n), &b)
+	return b, err
+}

@@ -28,6 +28,7 @@ const (
 	RunExpired = "expired"
 	RunPassed  = "passed"
 	RunFailed  = "failed"
+	RunResumed = "resumed"
 
 	FlowSlots     = 4
 	FailsToPause  = 3
@@ -52,17 +53,29 @@ type Resume struct {
 }
 
 type FlowInput struct {
-	RecipeID      string  `json:"recipeId" dynamodbav:"recipeId"`
-	Flow          string  `json:"flow" dynamodbav:"flow"`
-	RecipeVersion int     `json:"recipeVersion" dynamodbav:"recipeVersion"`
-	ModelVersion  int     `json:"modelVersion" dynamodbav:"modelVersion"`
-	RunID         string  `json:"runId" dynamodbav:"runId"`
-	RunDay        string  `json:"runDay" dynamodbav:"runDay"`
-	Origin        string  `json:"origin,omitempty" dynamodbav:"origin,omitempty"`
-	Mode          string  `json:"mode" dynamodbav:"mode"`
-	Trigger       string  `json:"trigger" dynamodbav:"trigger"`
-	Block         string  `json:"block,omitempty" dynamodbav:"block,omitempty"`
-	Resume        *Resume `json:"resume,omitempty" dynamodbav:"resume,omitempty"`
+	RecipeID      string    `json:"recipeId" dynamodbav:"recipeId"`
+	Flow          string    `json:"flow" dynamodbav:"flow"`
+	RecipeVersion int       `json:"recipeVersion" dynamodbav:"recipeVersion"`
+	ModelVersion  int       `json:"modelVersion" dynamodbav:"modelVersion"`
+	RunID         string    `json:"runId" dynamodbav:"runId"`
+	RunDay        string    `json:"runDay" dynamodbav:"runDay"`
+	Origin        string    `json:"origin,omitempty" dynamodbav:"origin,omitempty"`
+	Mode          string    `json:"mode" dynamodbav:"mode"`
+	Trigger       string    `json:"trigger" dynamodbav:"trigger"`
+	Block         string    `json:"block,omitempty" dynamodbav:"block,omitempty"`
+	Resume        *Resume   `json:"resume,omitempty" dynamodbav:"resume,omitempty"`
+	Stub          *StubPlan `json:"stub,omitempty" dynamodbav:"stub,omitempty"`
+}
+
+type StubPlan struct {
+	TransientFails map[string]int `json:"transientFails,omitempty" dynamodbav:"transientFails,omitempty"`
+	Permanent      string         `json:"permanent,omitempty" dynamodbav:"permanent,omitempty"`
+	UndeclaredRead string         `json:"undeclaredRead,omitempty" dynamodbav:"undeclaredRead,omitempty"`
+}
+
+type Approval struct {
+	By string    `json:"by" dynamodbav:"by"`
+	At time.Time `json:"at" dynamodbav:"at"`
 }
 
 type BlockState struct {
@@ -85,6 +98,7 @@ type Run struct {
 	WaitExpires  *time.Time            `json:"waitExpires,omitempty" dynamodbav:"waitExpires,omitempty"`
 	Pointer      Pointer               `json:"pointer" dynamodbav:"pointer"`
 	Error        string                `json:"error,omitempty" dynamodbav:"error,omitempty"`
+	Approval     *Approval             `json:"approval,omitempty" dynamodbav:"approval,omitempty"`
 	StartedAt    time.Time             `json:"startedAt" dynamodbav:"startedAt"`
 	EndedAt      *time.Time            `json:"endedAt,omitempty" dynamodbav:"endedAt,omitempty"`
 }
@@ -163,7 +177,18 @@ func (s *Store) ResumeInput(ctx context.Context, recipeID, flow, runID, newRunID
 	}
 	in := run.Input
 	in.RunID, in.Trigger, in.Resume = newRunID, TriggerManual, &Resume{RunID: runID, Block: run.WaitingBlock}
-	return in, nil
+	return in, s.FinishRun(ctx, run.Input, RunResumed, "resumed as "+newRunID)
+}
+
+func (s *Store) ApproveRun(ctx context.Context, recipeID, flow, runID, by string) error {
+	run, err := s.GetRun(ctx, recipeID, flow, runID)
+	if err != nil {
+		return err
+	}
+	if run.State != RunWaiting {
+		return fmt.Errorf("%w: it is %s", ErrNotParked, run.State)
+	}
+	return s.update(ctx, RecipePrefix+recipeID, runKey(flow, runID), "SET approval = :a", nil, map[string]any{":a": Approval{By: by, At: s.Now().UTC()}})
 }
 
 type Fails struct {

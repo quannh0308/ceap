@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/recipetest"
 	"sync"
 	"testing"
 	"time"
@@ -12,8 +13,8 @@ import (
 	"pgregory.net/rapid"
 )
 
-func newTestStore() (*Store, *fakeDB, *fakeS3) {
-	db, objects := newFakeDB(), &fakeS3{}
+func newTestStore() (*Store, *recipetest.DB, *recipetest.S3) {
+	db, objects := recipetest.NewDB(), &recipetest.S3{}
 	s := NewStore(db, objects, "state", "artifacts")
 	clock := time.Date(2026, 12, 22, 3, 0, 0, 0, time.UTC)
 	var mu sync.Mutex
@@ -40,12 +41,12 @@ func seed(t interface{ Fatal(...any) }, s *Store, r Recipe, versions, models int
 	}
 }
 
-func readCopy(db *fakeDB, ref string) string {
-	it := db.items["MODEL#"+ref+"|CHAMPION"]
+func readCopy(db *recipetest.DB, ref string) string {
+	it := db.Items["MODEL#"+ref+"|CHAMPION"]
 	if it == nil {
 		return "none"
 	}
-	return avStr(it["version"])
+	return recipetest.Str(it["version"])
 }
 
 func TestStoredVersionsAndModelsNeverChange(t *testing.T) {
@@ -104,7 +105,7 @@ func TestEveryMoveHasABackupAMoveItemAndOneWriter(t *testing.T) {
 	})
 }
 
-func randomMove(ctx context.Context, rt *rapid.T, s *Store, db *fakeDB, objects *fakeS3, recipeID string) bool {
+func randomMove(ctx context.Context, rt *rapid.T, s *Store, db *recipetest.DB, objects *recipetest.S3, recipeID string) bool {
 	kind := rapid.SampledFrom(MoveKinds).Draw(rt, "kind")
 	to := Pointer{rapid.IntRange(1, 3).Draw(rt, "rv"), rapid.IntRange(0, 6).Draw(rt, "mv")}
 	rec, err := s.Move(ctx, MoveRequest{RecipeID: recipeID, Kind: kind, To: to, By: "rule", Reason: "test"})
@@ -114,7 +115,7 @@ func randomMove(ctx context.Context, rt *rapid.T, s *Store, db *fakeDB, objects 
 	if err != nil {
 		rt.Fatal(err)
 	}
-	if _, ok := objects.objects[rec.BackupKey]; !ok || rec.From == nil {
+	if _, ok := objects.Objects[rec.BackupKey]; !ok || rec.From == nil {
 		rt.Fatalf("move %+v has no backup", rec)
 	}
 	live, _ := s.GetLive(ctx, recipeID)
@@ -141,7 +142,7 @@ func TestAnAutoPromotionRollsBackToTheModelItReplaced(t *testing.T) {
 		t.Fatalf("%+v %v", rec, err)
 	}
 	var b backup
-	if err := json.Unmarshal([]byte(objects.objects[rec.BackupKey]), &b); err != nil || b.Live.Champion.Version != 1 {
+	if err := json.Unmarshal([]byte(objects.Objects[rec.BackupKey]), &b); err != nil || b.Live.Champion.Version != 1 {
 		t.Fatalf("backup %+v %v", b, err)
 	}
 	if _, err := s.Move(ctx, MoveRequest{RecipeID: r.RecipeID, Kind: MoveRollback, To: *rec.From, By: "owner"}); err != nil {

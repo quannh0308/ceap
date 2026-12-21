@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/recipetest"
 	"math"
 	"testing"
 
@@ -63,7 +64,7 @@ func TestArmRows(t *testing.T) {
 }
 
 func TestArmSecretsAreDrawnOnceAndRead(t *testing.T) {
-	sm := &fakeSecrets{values: map[string]string{}}
+	sm := &recipetest.Secrets{Values: map[string]string{}}
 	a := NewArmSecrets(sm, "dev")
 	ctx := context.Background()
 	if err := a.Ensure(ctx, "retail-repeat-buyers"); err != nil {
@@ -86,7 +87,7 @@ func TestArmSecretsAreDrawnOnceAndRead(t *testing.T) {
 	if _, err := a.Read(ctx, "missing"); err == nil {
 		t.Fatal("read a missing secret")
 	}
-	sm.values["ceap/dev/recipe-arms/short"] = "AAAA"
+	sm.Values["ceap/dev/recipe-arms/short"] = "AAAA"
 	if _, err := a.Read(ctx, "short"); err == nil {
 		t.Fatal("read a short secret")
 	}

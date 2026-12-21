@@ -1,0 +1,209 @@
+package runner
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"slices"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+)
+
+const (
+	OpStart   = "start"
+	OpPrepare = "prepare"
+	OpRun     = "run"
+	OpCollect = "collect"
+	OpPark    = "park"
+	OpFinish  = "finish"
+
+	KindLambda  = "lambda"
+	KindGlue    = "glue"
+	KindCarried = "carried"
+	KindArm     = "arm"
+
+	StateWaitingApproval = "waiting for approval"
+	StateWaitingAccept   = "waiting for accept"
+)
+
+type ObjectAPI interface {
+	PutObject(ctx context.Context, in *s3.PutObjectInput, opts ...func(*s3.Options)) (*s3.PutObjectOutput, error)
+	GetObject(ctx context.Context, in *s3.GetObjectInput, opts ...func(*s3.Options)) (*s3.GetObjectOutput, error)
+}
+
+type Secrets interface {
+	Ensure(ctx context.Context, recipeID string) error
+	Read(ctx context.Context, recipeID string) ([]byte, error)
+}
+
+type Handler struct {
+	Kind    string
+	Job     string
+	USD     float64
+	Minutes int
+	Run     func(ctx context.Context, in *BlockInput) (Output, error)
+}
+
+type Deps struct {
+	Store    *mr.Store
+	Objects  ObjectAPI
+	Bucket   string
+	Secrets  Secrets
+	Metrics  Metrics
+	Stage    string
+	Handlers map[string]Handler
+	Now      func() time.Time
+}
+
+type Runner struct{ Deps }
+
+func New(d Deps) *Runner {
+	if d.Now == nil {
+		d.Now = time.Now
+	}
+	return &Runner{Deps: d}
+}
+
+type Request struct {
+	Op         string            `json:"op"`
+	Input      mr.FlowInput      `json:"input"`
+	Block      string            `json:"block,omitempty"`
+	Carry      map[string]string `json:"carry,omitempty"`
+	RetryCount int               `json:"retryCount,omitempty"`
+	Execution  string            `json:"execution,omitempty"`
+	State      string            `json:"state,omitempty"`
+	Error      json.RawMessage   `json:"error,omitempty"`
+}
+
+type Gate struct {
+	USD     float64 `json:"usd"`
+	Minutes int     `json:"minutes"`
+	Step    string  `json:"step"`
+}
+
+type Response struct {
+	Input     mr.FlowInput      `json:"input"`
+	Blocks    []string          `json:"blocks,omitempty"`
+	Start     int               `json:"start"`
+	Kind      string            `json:"kind,omitempty"`
+	Gate      *Gate             `json:"gate,omitempty"`
+	Job       string            `json:"job,omitempty"`
+	Args      map[string]string `json:"args,omitempty"`
+	OutputKey string            `json:"outputKey,omitempty"`
+	Carry     map[string]string `json:"carry"`
+	Waiting   string            `json:"waiting,omitempty"`
+	Unit      string            `json:"unit,omitempty"`
+}
+
+type BlockTransient struct{ Words string }
+
+func (e *BlockTransient) Error() string { return "transient: " + e.Words }
+
+type BlockPermanent struct{ Words string }
+
+func (e *BlockPermanent) Error() string { return "permanent: " + e.Words }
+
+type RunRefused struct{ Words string }
+
+func (e *RunRefused) Error() string { return e.Words }
+
+type SlotsBusy struct{}
+
+func (*SlotsBusy) Error() string { return mr.ErrNoSlot.Error() }
+
+func (r *Runner) Handle(ctx context.Context, req Request) (Response, error) {
+	switch req.Op {
+	case OpStart:
+		return r.start(ctx, req)
+	case OpPrepare:
+		return r.prepare(ctx, req)
+	case OpRun:
+		return r.run(ctx, req)
+	case OpCollect:
+		return r.collect(ctx, req)
+	case OpPark:
+		return r.park(ctx, req)
+	case OpFinish:
+		return r.finish(ctx, req)
+	}
+	return Response{}, &BlockPermanent{Words: fmt.Sprintf("op %q is not a runner op", req.Op)}
+}
+
+func OutputKey(runID, block string) string {
+	return fmt.Sprintf("executions/%s/%s/output.json", runID, block)
+}
+
+func (r *Runner) recipe(ctx context.Context, in mr.FlowInput) (mr.Recipe, error) {
+	v, err := r.Store.GetVersion(ctx, in.RecipeID, in.RecipeVersion)
+	if err != nil {
+		return mr.Recipe{}, err
+	}
+	return v.Recipe()
+}
+
+func (r *Runner) readObject(ctx context.Context, k string) ([]byte, error) {
+	out, err := r.Objects.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(r.Bucket), Key: aws.String(k)})
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", k, err)
+	}
+	defer out.Body.Close()
+	return io.ReadAll(out.Body)
+}
+
+func (r *Runner) writeObject(ctx context.Context, k string, body []byte) error {
+	_, err := r.Objects.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(r.Bucket), Key: aws.String(k), Body: bytes.NewReader(body), ContentType: aws.String("application/json")})
+	if err != nil {
+		return fmt.Errorf("write %s: %w", k, err)
+	}
+	return nil
+}
+
+func blocksOf(in mr.FlowInput) []string {
+	if in.Mode == mr.ModeSingle && in.Block != "" {
+		return []string{in.Block}
+	}
+	return mr.FlowBlocks(in.Flow, in.Mode)
+}
+
+func (r *Runner) handler(block string) (Handler, error) {
+	h, ok := r.Handlers[block]
+	if !ok {
+		return Handler{}, &BlockPermanent{Words: "no code runs the " + block + " block"}
+	}
+	return h, nil
+}
+
+func indexOf(blocks []string, block string) int {
+	i := slices.Index(blocks, block)
+	if i < 0 {
+		return 0
+	}
+	return i
+}
+
+func AsLambdaError(err error) error {
+	var t *BlockTransient
+	var p *BlockPermanent
+	var refused *RunRefused
+	var busy *SlotsBusy
+	switch {
+	case err == nil:
+		return nil
+	case errors.As(err, &t):
+		return t
+	case errors.As(err, &p):
+		return p
+	case errors.As(err, &refused):
+		return refused
+	case errors.As(err, &busy):
+		return busy
+	}
+	return &BlockTransient{Words: err.Error()}
+}

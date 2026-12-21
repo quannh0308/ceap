@@ -8,6 +8,11 @@
       "name": "live",
       "contract": "live/1",
       "from": "live"
+    },
+    {
+      "name": "approval",
+      "contract": "approval/1",
+      "from": "approval"
     }
   ],
   "data": {
