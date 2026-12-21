@@ -71,6 +71,13 @@ func (s *Server) championMetric(ctx context.Context, d RecipeDeps, recipeID stri
 	if err != nil {
 		return ""
 	}
+	if main, fm, ok := readForecastJudge(raw); ok {
+		if !fm.Passed {
+			return "uses last week's pattern on " + main
+		}
+		b := bandsInOrder(fm)[0]
+		return fmt.Sprintf("WAPE %.1f%% on %s, days %s", 100*b.WAPE, main, b.Days)
+	}
 	var env struct {
 		Data struct {
 			Metrics map[string]float64 `json:"metrics"`

@@ -92,6 +92,7 @@ func (r writeupInputs) ReadInputs(ctx context.Context, family string) (writeup.I
 	if err := r.addFindings(ctx, f, &in); err != nil {
 		return in, err
 	}
+	r.s.addMeasured(ctx, f.ID, &in)
 	props, _, err := r.s.buildProposals(ctx, f.ID)
 	if err != nil {
 		return in, fmt.Errorf("the business actions of %s: %w", f.ID, err)

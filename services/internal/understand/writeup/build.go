@@ -42,6 +42,7 @@ func learntFacts(in *Inputs) []Fact {
 	for _, m := range in.Models {
 		out = append(out, modelFact(m))
 	}
+	out = append(out, measuredFacts(in)...)
 	for i := range out {
 		out[i].Score += goalBonus(in.Goals, out[i].Metric)
 	}

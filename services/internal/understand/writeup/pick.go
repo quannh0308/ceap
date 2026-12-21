@@ -2,6 +2,7 @@ package writeup
 
 import (
 	"cmp"
+	"fmt"
 	"slices"
 	"strings"
 )
@@ -39,6 +40,61 @@ func skipFacts(skips []Skip) []Fact {
 
 func overlaps(a, b *Fact) bool {
 	return a.Key == b.Key || a.Metric != "" && a.Metric == b.Metric || sameNumbers(a, b)
+}
+
+// Measured is one live forecast recipe's measured error on this data, from its judge output: per band of days ahead,
+// the WAPE of the model and its gain over the same hour a week earlier.
+type Measured struct {
+	Recipe  string         `json:"recipe"`
+	Measure string         `json:"measure"`
+	Unit    string         `json:"unit"`
+	Bands   []MeasuredBand `json:"bands"`
+	Passed  bool           `json:"passed"`
+	Link    string         `json:"link,omitempty"`
+}
+
+// MeasuredBand is one band of days ahead, such as "1-7", with its WAPE and gain as shares.
+type MeasuredBand struct {
+	Days string  `json:"days"`
+	WAPE float64 `json:"wape"`
+	Gain float64 `json:"gain"`
+}
+
+// measuredScore puts a measured forecast ahead of the observed facts, since it is the only fact checked on this data.
+const measuredScore = 3
+
+// measuredFacts states each live forecast recipe's measured error as its own fact; the practice it backs stays not
+// checked, because only a real pair measure of sent pushes checks a practice.
+func measuredFacts(in *Inputs) []Fact {
+	var out []Fact
+	for i := range in.Measured {
+		m := &in.Measured[i]
+		if len(m.Bands) == 0 {
+			continue
+		}
+		f := newFact("measured:"+m.Recipe, "measured", SectionLearnt, MeasuredText(m))
+		f.Metric, f.Strength, f.Link, f.Score = "measured:"+m.Measure, StrengthModel, linkOr(m.Link, "#models"), measuredScore
+		out = append(out, f)
+	}
+	return out
+}
+
+// MeasuredText says a measured forecast in words, such as "Measured on your data, the rides forecast is off by 18.3% a
+// zone-hour for days 1 to 7, a gain of 24.1% over the same hour a week earlier."
+func MeasuredText(m *Measured) string {
+	if !m.Passed {
+		return fmt.Sprintf("Measured on your data, the %s forecast did not beat the same hour a week earlier, so it uses that pattern.", m.Measure)
+	}
+	parts := make([]string, 0, len(m.Bands))
+	for i, b := range m.Bands {
+		days := strings.Replace(b.Days, "-", " to ", 1)
+		if i == 0 {
+			parts = append(parts, fmt.Sprintf("off by %.1f%% a %s for days %s, a gain of %.1f%% over the same hour a week earlier", 100*b.WAPE, m.Unit, days, 100*b.Gain))
+			continue
+		}
+		parts = append(parts, fmt.Sprintf("off by %.1f%% for days %s, a gain of %.1f%%", 100*b.WAPE, days, 100*b.Gain))
+	}
+	return fmt.Sprintf("Measured on your data, the %s forecast is %s.", m.Measure, strings.Join(parts, ", and "))
 }
 
 // suggestFacts turns the business actions into suggestions, each with the practice that pulls the same lever.

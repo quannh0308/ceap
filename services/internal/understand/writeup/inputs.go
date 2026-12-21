@@ -50,6 +50,8 @@ type Inputs struct {
 	Waiting string `json:"waiting,omitempty"`
 	// Terms are the domain playbook's plain names for raw column words, such as Extra for the surcharge.
 	Terms map[string]string `json:"terms,omitempty"`
+	// Measured are the live forecast recipes' measured errors from their judge output, one fact each.
+	Measured []Measured `json:"measured,omitempty"`
 }
 
 // Table is one table of the family with its 44b noun, its rows and the profile of its columns.
