@@ -140,13 +140,14 @@ func cooledDown(ctx context.Context, b *runner.BlockInput, days int) (map[string
 
 func anomalySQL(family string) string {
 	t := fmt.Sprintf("ds_%s__find_anomalies", family)
-	return fmt.Sprintf(`SELECT DISTINCT CAST(entity_key AS varchar) FROM %q WHERE flagged AND entity_key IS NOT NULL AND _dataset_version = (SELECT max(_dataset_version) FROM %q)`, t, t)
+	return fmt.Sprintf(`SELECT DISTINCT CAST(entity_key AS varchar) FROM %q WHERE row_kind = 'entity' AND CAST(flagged AS bigint) = 1 AND entity_key IS NOT NULL `+
+		`AND _dataset_version = (SELECT max(_dataset_version) FROM %q)`, t, t)
 }
 
-// trustHolds are the entities the anomaly finder flagged on the newest data version; a family with no anomaly run has
-// none.
+// trustHolds are the entities the anomaly finder flagged on the newest data version, from the personal table where a
+// person family's entity rows live; a family with no anomaly run has none.
 func trustHolds(ctx context.Context, family string) (map[string]bool, error) {
-	rows, err := world.Lake.Query(ctx, anomalySQL(family))
+	rows, err := world.Lake.QueryPersonal(ctx, anomalySQL(family))
 	if err != nil {
 		if strings.Contains(err.Error(), "TABLE_NOT_FOUND") || strings.Contains(err.Error(), "does not exist") {
 			return map[string]bool{}, nil

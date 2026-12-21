@@ -44,6 +44,10 @@ func (l *fakeLake) Query(_ context.Context, q string) ([][]string, error) {
 	return l.answer(q)
 }
 
+func (l *fakeLake) QueryPersonal(ctx context.Context, q string) ([][]string, error) {
+	return l.Query(ctx, q)
+}
+
 func (l *fakeLake) PutJSON(ctx context.Context, key string, v any) error {
 	body, err := json.Marshal(v)
 	if err != nil {

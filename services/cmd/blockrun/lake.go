@@ -28,6 +28,7 @@ import (
 // under executions/ in the artifacts bucket.
 type Lake interface {
 	Query(ctx context.Context, sqlText string) ([][]string, error)
+	QueryPersonal(ctx context.Context, sqlText string) ([][]string, error)
 	PutJSON(ctx context.Context, key string, v any) error
 	GetJSON(ctx context.Context, key string, v any) error
 }
@@ -36,16 +37,34 @@ type awsLake struct {
 	athena    athenarun.Runner
 	workgroup string
 	catalog   string
+	personal  string
 	objects   *s3.Client
 	bucket    string
 }
 
 func (l *awsLake) Query(ctx context.Context, sqlText string) ([][]string, error) {
-	res, err := l.athena.Run(ctx, athenarun.Query{SQL: sqlText, Workgroup: l.workgroup, Catalog: l.catalog, Database: "ceap"})
+	return l.run(ctx, l.catalog, sqlText)
+}
+
+// QueryPersonal reads a table of the personal bucket, where a person family's entity rows live.
+func (l *awsLake) QueryPersonal(ctx context.Context, sqlText string) ([][]string, error) {
+	return l.run(ctx, l.personal, sqlText)
+}
+
+func (l *awsLake) run(ctx context.Context, catalog, sqlText string) ([][]string, error) {
+	res, err := l.athena.Run(ctx, athenarun.Query{SQL: sqlText, Workgroup: l.workgroup, Catalog: catalog, Database: "ceap"})
 	if err != nil {
-		return nil, transient(err)
+		return nil, queryError(err)
 	}
 	return athenarun.Strings(res.Rows), nil
+}
+
+// queryError keeps a query Athena ran and refused as permanent; a failed call or a timeout is tried again.
+func queryError(err error) error {
+	if strings.Contains(err.Error(), " FAILED: ") {
+		return &runner.BlockPermanent{Words: err.Error()}
+	}
+	return transient(err)
 }
 
 func (l *awsLake) PutJSON(ctx context.Context, key string, v any) error {
@@ -96,7 +115,7 @@ func (w *World) ready(ctx context.Context) error {
 		}
 		w.Stage, w.TableCat, w.Personal = os.Getenv("CEAP_STAGE"), os.Getenv("CEAP_TABLE_CATALOG"), os.Getenv("CEAP_PERSONAL_CATALOG")
 		w.Lake = &awsLake{athena: athenarun.Runner{Client: athena.NewFromConfig(cfg), Sleep: sleep, Poll: time.Second, Polls: 240},
-			workgroup: os.Getenv("CEAP_ATHENA_WORKGROUP"), catalog: w.TableCat, objects: s3.NewFromConfig(cfg), bucket: os.Getenv("CEAP_ARTIFACTS_BUCKET")}
+			workgroup: os.Getenv("CEAP_ATHENA_WORKGROUP"), catalog: w.TableCat, personal: w.Personal, objects: s3.NewFromConfig(cfg), bucket: os.Getenv("CEAP_ARTIFACTS_BUCKET")}
 		db := dynamodb.NewFromConfig(cfg)
 		w.Send = newSendDeps(db, awslambda.NewFromConfig(cfg), os.Getenv("CEAP_TABLE_NAME"), os.Getenv("CEAP_EXECUTOR_FUNCTION"))
 	})
