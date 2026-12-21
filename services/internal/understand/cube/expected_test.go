@@ -138,21 +138,35 @@ func (f *queuedRows) RunQuery(_ context.Context, sql string, _ []string) ([]read
 	return out, nil
 }
 
-// Weather stations: 13,761 of 44,415 never write an observation time, and they hold 76% of its blanks.
+// Weather stations, walk 7: 82,222 of 198,836 station and element series never write an observation time.
 func TestAColumnSomeStationsNeverRecordReadsAsExpected(t *testing.T) {
 	tbl := business.Table{Dataset: "noaa", Version: 2, Rows: 38_294_489, Key: []string{"id"}, Columns: []dataset.ColumnProfile{
-		{Name: "id", DistinctCount: 44_430}, {Name: "obs_time", NullCount: 19_550_405, DistinctCount: 1441}}}
-	q := &queuedRows{answers: [][]readout.Row{{{"44415", "13761", "24797", "14820997", "19550405"}}}}
+		{Name: "id", DistinctCount: 44_430}, {Name: "element", Type: "string", DistinctCount: 73}, {Name: "q_flag", Type: "string", DistinctCount: 14},
+		{Name: "obs_time", NullCount: 19_550_405, DistinctCount: 1441}}}
+	q := &queuedRows{answers: [][]readout.Row{nil, {{"198836", "82222", "116113", "19505899", "19550405"}}}}
 	got, err := FindExpectedEmpty(context.Background(), q, tbl)
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := "Not recorded at all for 13,761 of 44,415 id values, and only on some rows of others: the source leaves it out, as expected."
-	if len(got) != 1 || got[0].Column != "obs_time" || got[0].Rows != 19_550_405 || got[0].Text != want || len(q.sqls) != 1 || !strings.Contains(q.sqls[0], `GROUP BY 1`) {
+	want := "Never recorded on 82,222 of 198,836 id and element series, and only on some rows of others: the source leaves it out, as expected."
+	if len(got) != 1 || got[0].Column != "obs_time" || got[0].Rows != 19_550_405 || got[0].Text != want || len(q.sqls) != 2 || !strings.Contains(q.sqls[1], `"element" AS k1`) {
 		t.Fatalf("starts = %+v sqls %v", got, q.sqls)
 	}
-	q = &queuedRows{answers: [][]readout.Row{{{"44415", "100", "24797", "1000000", "19550405"}}}}
+	q = &queuedRows{answers: [][]readout.Row{nil, {{"198836", "100", "116113", "1000000", "19550405"}}}}
 	if got, _ := FindExpectedEmpty(context.Background(), q, tbl); len(got) != 0 {
 		t.Fatalf("blanks spread over stations that record it are a gap: %+v", got)
+	}
+}
+
+// Central Park weather, walk 7: one station keyed by day, so a day and an element hold one row; the series are the
+// elements, and 54 of 59 never write an observation time.
+func TestAColumnSomeElementsNeverRecordReadsAsExpected(t *testing.T) {
+	tbl := business.Table{Dataset: "weather_central_park", Version: 1, Rows: 466_034, Key: []string{"date"}, Columns: []dataset.ColumnProfile{
+		{Name: "date", DistinctCount: 57_510}, {Name: "element", Type: "string", DistinctCount: 59}, {Name: "obs_time", NullCount: 373_795, DistinctCount: 2}}}
+	q := &queuedRows{answers: [][]readout.Row{nil, {{"59", "54", "0", "251855", "373795"}}}}
+	got, err := FindExpectedEmpty(context.Background(), q, tbl)
+	want := "Never recorded on 54 of 59 element series, and only on some rows of others: the source leaves it out, as expected."
+	if err != nil || len(got) != 1 || got[0].Text != want || len(q.sqls) != 2 || strings.Contains(q.sqls[1], `"date"`) {
+		t.Fatalf("starts = %+v %v sqls %v", got, err, q.sqls)
 	}
 }

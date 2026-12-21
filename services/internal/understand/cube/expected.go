@@ -63,62 +63,100 @@ func FindExpectedEmpty(ctx context.Context, q readout.QueryRunner, t business.Ta
 	return entityStarts(ctx, q, t, out, empties)
 }
 
-// MinEntityShare is the least share of a column's blanks that must sit on entities that never record it, such as
-// weather stations that never write an observation time, for its blanks to follow the source.
+// MinEntityShare is the least share of a column's blanks that must sit on series that never record it, such as
+// weather stations that never write an observation time for an element, for its blanks to follow the source.
 const MinEntityShare = 0.5
 
-// entityStarts finds the columns some entities never record at all: a station that writes no observation time. Its
-// blanks follow the source, and no owner can fill them. The table's own key must repeat, so each value is an entity
-// with many rows; a column already explained is left out.
+// MaxSeriesKinds is the most values a column may hold to split each entity into series, as a station's elements.
+const MaxSeriesKinds = 100
+
+// entityStarts finds the columns some series never record at all: a station that writes no observation time for an
+// element. Their blanks follow the source, and no owner can fill them. A column already explained is left out.
 func entityStarts(ctx context.Context, q readout.QueryRunner, t business.Table, out []Start, empties []string) ([]Start, error) {
-	if len(t.Key) != 1 {
-		return out, nil
-	}
-	key, ok := t.Column(t.Key[0])
-	if !ok || key.DistinctCount < 2 || float64(key.DistinctCount)*2 > float64(t.Rows) {
-		return out, nil
-	}
 	left := slices.DeleteFunc(slices.Clone(empties), func(e string) bool {
-		return slices.ContainsFunc(out, func(s Start) bool { return s.Column == e }) || e == key.Name
+		return slices.ContainsFunc(out, func(s Start) bool { return s.Column == e }) || slices.Contains(t.Key, e)
 	})
-	if len(left) == 0 {
+	series := splitSeries(t, left)
+	if len(left) == 0 || len(series) == 0 {
 		return out, nil
 	}
-	rows, err := q.RunQuery(ctx, entitySQL(t, key.Name, left), nil)
+	rows, err := q.RunQuery(ctx, entitySQL(t, series, left), nil)
 	if err != nil {
-		return out, fmt.Errorf("read which %s values never record a column of %s: %w", words(key.Name), t.Dataset, err)
+		return out, fmt.Errorf("read which %s series never record a column of %s: %w", words(strings.Join(series, " and ")), t.Dataset, err)
 	}
 	if len(rows) == 0 || len(rows[0]) < 1+4*len(left) {
 		return out, nil
 	}
-	entities, _ := strconv.ParseFloat(rows[0][0], 64)
+	all, _ := strconv.ParseFloat(rows[0][0], 64)
+	if all*2 > float64(t.Rows) {
+		return out, nil
+	}
 	for i, col := range left {
 		v := make([]float64, 4)
 		for j := range v {
 			v[j], _ = strconv.ParseFloat(rows[0][1+4*i+j], 64)
 		}
-		never, filled, covered, blanks := v[0], v[1], v[2], v[3]
-		if never == 0 || filled == 0 || blanks == 0 || covered < MinEntityShare*blanks {
+		never, covered, blanks := v[0], v[2], v[3]
+		if never == 0 || blanks == 0 || covered < MinEntityShare*blanks {
 			continue
 		}
-		out = append(out, Start{Dataset: t.Dataset, Column: col, Kind: StartEmptyWhen, Value: key.Name, Rows: int64(blanks),
-			Text: fmt.Sprintf("Not recorded at all for %s of %s %s values, and only on some rows of others: the source leaves it out, as expected.",
-				count(never), count(entities), words(key.Name))})
+		out = append(out, Start{Dataset: t.Dataset, Column: col, Kind: StartEmptyWhen, Value: strings.Join(series, ","), Rows: int64(blanks),
+			Text: fmt.Sprintf("Never recorded on %s of %s %s series, and only on some rows of others: the source leaves it out, as expected.",
+				count(never), count(all), words(strings.Join(series, " and ")))})
 	}
 	return out, nil
 }
 
-// entitySQL counts, per column, the entities that never and always record it, and the blanks on the entities that
-// never do, in one scan.
-func entitySQL(t business.Table, key string, empties []string) string {
-	inner := []string{fmt.Sprintf("%q AS k", key), "count(*) AS n"}
+// splitSeries is how a table splits into series: each value of its own key, when the key repeats, with each value of its
+// largest small text column; that column alone when key and kind together would leave a row or so per series, as
+// days by element; else the key alone.
+func splitSeries(t business.Table, empties []string) []string {
+	var key dataset.ColumnProfile
+	repeats := false
+	if len(t.Key) == 1 {
+		c, ok := t.Column(t.Key[0])
+		key, repeats = c, ok && c.DistinctCount >= 2 && float64(c.DistinctCount)*2 <= float64(t.Rows)
+	}
+	kind, kinds := seriesKind(t, key.Name, empties)
+	switch {
+	case repeats && kind != "" && float64(key.DistinctCount*kinds)*2 <= float64(t.Rows):
+		return []string{key.Name, kind}
+	case kind != "":
+		return []string{kind}
+	case repeats:
+		return []string{key.Name}
+	}
+	return nil
+}
+
+// seriesKind is the text column with the most values, at most MaxSeriesKinds, that splits a table into series.
+func seriesKind(t business.Table, key string, empties []string) (name string, values int64) {
+	most := int64(1)
+	for i := range t.Columns {
+		c := &t.Columns[i]
+		if c.Type == "string" && c.Name != key && !slices.Contains(empties, c.Name) && !strings.HasPrefix(c.Name, "_") && c.DistinctCount > most && c.DistinctCount <= MaxSeriesKinds {
+			name, most = c.Name, c.DistinctCount
+		}
+	}
+	return name, most
+}
+
+// entitySQL counts, per column, the series that never and always record it, and the blanks on the series that never
+// do, in one scan.
+func entitySQL(t business.Table, series, empties []string) string {
+	inner := []string{"count(*) AS n"}
+	groups := make([]string, 0, len(series))
+	for i, s := range series {
+		inner = append(inner, fmt.Sprintf("%q AS k%d", s, i))
+		groups = append(groups, strconv.Itoa(i+2))
+	}
 	outer := []string{"count(*)"}
 	for i, e := range empties {
 		inner = append(inner, fmt.Sprintf("count_if(%q IS NULL OR trim(CAST(%q AS varchar)) = '') AS e%d", e, e, i))
 		outer = append(outer, fmt.Sprintf("count_if(e%d = n), count_if(e%d = 0), sum(if(e%d = n, e%d, 0)), sum(e%d)", i, i, i, i, i))
 	}
-	return fmt.Sprintf("SELECT %s FROM (SELECT %s FROM %q WHERE _dataset_version = %d GROUP BY 1)",
-		strings.Join(outer, ", "), strings.Join(inner, ", "), "ds_"+t.Dataset, t.Version)
+	return fmt.Sprintf("SELECT %s FROM (SELECT %s FROM %q WHERE _dataset_version = %d GROUP BY %s)",
+		strings.Join(outer, ", "), strings.Join(inner, ", "), "ds_"+t.Dataset, t.Version, strings.Join(groups, ", "))
 }
 
 func expectedCandidates(t business.Table, done map[string]bool) (empties, drivers []string) {
