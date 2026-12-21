@@ -74,6 +74,10 @@ pre {
   color: var(--md-sys-color-on-surface-variant);
 }
 
+.wrap-any {
+  overflow-wrap: anywhere;
+}
+
 .icon {
   flex: none;
 }

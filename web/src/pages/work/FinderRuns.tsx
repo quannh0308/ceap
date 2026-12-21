@@ -96,7 +96,7 @@ function Cell({ id, finder, cell, broke }: { id: string; finder: Finder; cell?: 
   return (
     <>
       <Link to={`/data/${id}/models/${finder}`} aria-label={`${words.label}: open ${finder} on ${id}`}><Chip tone={words.tone}>{words.label}</Chip></Link>
-      {cell.note && <><br /><span className="muted">{cell.note}</span></>}
+      {cell.note && <><br /><span className="muted wrap-any">{cell.note}</span></>}
     </>
   );
 }
