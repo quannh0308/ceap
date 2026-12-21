@@ -11,6 +11,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/findings"
 	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
@@ -18,6 +19,7 @@ import (
 const (
 	StepCube      = "cube"
 	StepQuestions = "questions"
+	StepModels    = "models"
 )
 
 type understandAllEvent struct {
@@ -186,7 +188,14 @@ func (s *Server) understandFamily(ctx context.Context, id string) (string, error
 		_, _, err := s.startCube(ctx, p)
 		return StepCube, err
 	}
-	if st.Status != cube.StatusBuilt || s.deps.AskLater == nil {
+	if st.Status != cube.StatusBuilt {
+		return "", nil
+	}
+	s.closeCubeStep(ctx, p, st)
+	if retry, err := s.retryFailedModels(ctx, p); err != nil || retry {
+		return StepModels, err
+	}
+	if s.deps.AskLater == nil {
 		return "", nil
 	}
 	current, err := s.hasCurrentQuestions(ctx, f.ID, p)
@@ -215,4 +224,54 @@ func (s *Server) hasCurrentQuestions(ctx context.Context, id string, p cube.Plan
 		return false, err
 	}
 	return qs != nil && qs.Format == cube.EngineFormat, nil
+}
+
+// closeCubeStep ends a cube step the timeline still shows running when the cube was built since it started, so a
+// build whose end event was missed does not read as still working.
+func (s *Server) closeCubeStep(ctx context.Context, p cube.Plan, st cube.State) {
+	built, err := time.Parse(time.RFC3339, st.At)
+	if s.deps.Timeline == nil || err != nil {
+		return
+	}
+	marks, err := s.deps.Timeline.ReadMarks(ctx, p.Dataset, p.Version)
+	if err != nil {
+		return
+	}
+	for _, m := range marks {
+		if m.Step == timeline.StepCube && m.LastStarted.After(m.EndedAt) && !built.Before(m.LastStarted.Truncate(time.Second)) {
+			if err := s.deps.Timeline.Finish(ctx, p.Dataset, p.Version, timeline.StepCube, "", built); err != nil {
+				slog.WarnContext(ctx, "the timeline missed a mark", "dataset", p.Dataset, "version", p.Version, "error", err)
+			}
+		}
+	}
+}
+
+// retryFailedModels runs the models of the shown version once more when a model's newest run on it failed for the
+// first time, such as two runs that raced to make the same result table. A model that failed twice is left alone, and
+// the retry names the failed run, so a later sweep that sends it again starts nothing.
+func (s *Server) retryFailedModels(ctx context.Context, p cube.Plan) (bool, error) {
+	lister, ok := s.deps.Home.Blobs.(findings.RunLister)
+	if !ok || s.deps.Events == nil {
+		return false, nil
+	}
+	runs, err := findings.ReadRuns(ctx, lister, p.Dataset, p.Version)
+	if err != nil {
+		return false, err
+	}
+	for _, r := range findings.Newest(runs) {
+		if r.State == findings.StateFailed && failures(runs, r.Finder) == 1 {
+			return true, s.sendCubeReady(ctx, p, "retry-"+r.RunID)
+		}
+	}
+	return false, nil
+}
+
+func failures(runs []findings.Run, finder string) int {
+	n := 0
+	for _, r := range runs {
+		if r.Finder == finder && r.State == findings.StateFailed {
+			n++
+		}
+	}
+	return n
 }

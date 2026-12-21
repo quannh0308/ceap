@@ -419,9 +419,12 @@ func (s *Server) endCube(ctx context.Context, e GlueEndedEvent) error {
 	if err := json.Unmarshal([]byte(args["--plan"]), &p); err != nil || p.Dataset == "" {
 		return nil
 	}
+	versions := []memberVersion{{p.Dataset, p.Version}}
 	if e.State == "SUCCEEDED" {
+		s.finishStep(ctx, versions, timeline.StepCube, "")
 		return errors.Join(s.sendCubeReady(ctx, p, e.JobRunID), s.tellAfterCube(ctx, p.Dataset))
 	}
+	s.finishStep(ctx, versions, timeline.StepCube, strings.ToLower(e.State))
 	st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, p.Dataset, p.Version)
 	if err != nil || found && st.Status != cube.StatusBuilding {
 		return err

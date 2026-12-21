@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -23,15 +24,32 @@ func (k *keptEvents) Publish(_ context.Context, detailType string, detail any) e
 
 func endCubeRun(t *testing.T, state string) *keptEvents {
 	t.Helper()
+	events, _ := endCubeRunTimed(t, state)
+	return events
+}
+
+func endCubeRunTimed(t *testing.T, state string) (*keptEvents, *fakeTimeline) {
+	t.Helper()
 	plan, _ := json.Marshal(cube.Plan{Dataset: "nyc_yellow", Version: 3})
 	now := time.Date(2026, 12, 19, 14, 0, 0, 0, time.UTC)
 	events := &keptEvents{}
 	runs := &fakeCubeRuns{args: map[string]string{"--plan": string(plan)}}
-	s := NewServer(config.Config{}, Deps{Glue: runs, Events: events, Datasets: &fakeDatasets{}, DatasetVersions: listedVersions{}, Home: HomeDeps{Blobs: &memBlobs{items: map[string][]byte{}}, CubeJob: "ceap-dev-cube"}, Now: func() time.Time { return now }})
+	rec := &fakeTimeline{}
+	s := NewServer(config.Config{}, Deps{Glue: runs, Events: events, Datasets: &fakeDatasets{}, DatasetVersions: listedVersions{}, Timeline: rec,
+		Home: HomeDeps{Blobs: &memBlobs{items: map[string][]byte{}}, CubeJob: "ceap-dev-cube"}, Now: func() time.Time { return now }})
 	if err := s.GlueEnded(context.Background(), GlueEndedEvent{JobName: "ceap-dev-cube", JobRunID: "jr_9", State: state}); err != nil {
 		t.Fatal(err)
 	}
-	return events
+	return events, rec
+}
+
+func TestAnEndedCubeRunClosesItsTimelineStepWhateverStartedIt(t *testing.T) {
+	for state, outcome := range map[string]string{"SUCCEEDED": "", "FAILED": "failed"} {
+		_, rec := endCubeRunTimed(t, state)
+		if !slices.Contains(rec.wrote, "finish nyc_yellow cube "+outcome) {
+			t.Errorf("%s wrote %v", state, rec.wrote)
+		}
+	}
 }
 
 func TestASucceededCubeRunSendsCubeReady(t *testing.T) {

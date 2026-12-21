@@ -4,11 +4,14 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"testing"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
 type recordingCubes struct{ plans []cube.Plan }
@@ -80,5 +83,40 @@ func TestTheSweepBuildsAgainACubeThatReadTheWrongTime(t *testing.T) {
 	st.TimeFrom = "olist_orders.order_purchase_timestamp"
 	if !st.ReadsTimeOf(p) || !(cube.State{}).ReadsTimeOf(cube.Plan{}) || needsCube(st, true, p) || needsCube(cube.State{Status: cube.StatusBuilding}, true, p) {
 		t.Fatal("a cube on the plan's own time, or one building, needs no new build")
+	}
+}
+
+// A sweep cube build whose end event was missed still reads as built, and a model run that lost a race to make its
+// result table runs once more: a second failure is left for a person.
+func TestTheSweepClosesABuiltCubeStepAndRetriesAModelThatFailedOnce(t *testing.T) {
+	ctx := context.Background()
+	s, h, _, _ := newSweepFixture(t)
+	f, _, _ := s.loadFamily(ctx, "taxi_trips")
+	p, _, _ := s.storyMember(ctx, f)
+	started := time.Date(2026, 12, 21, 4, 54, 35, 41_000_000, time.UTC)
+	rec := &fakeTimeline{marks: []timeline.Mark{{Step: timeline.StepCube, StartedAt: started, LastStarted: started}}}
+	built, _ := json.Marshal(cube.State{Status: cube.StatusBuilt, Version: p.Version, At: "2026-12-21T04:58:20Z"})
+	h.blobs.items[fmt.Sprintf("CUBE#%s/VERSION#%06d", p.Dataset, p.Version)] = built
+	run := func(id, state, at string) json.RawMessage {
+		return json.RawMessage(fmt.Sprintf(`{"finder":"forecast","runId":%q,"state":%q,"at":%q}`, id, state, at))
+	}
+	for _, tc := range []struct {
+		runs  []json.RawMessage
+		retry bool
+	}{
+		{[]json.RawMessage{run("ok1", "succeeded", "2026-12-20T22:01:37Z"), run("f1", "failed", "2026-12-20T22:02:39Z")}, true},
+		{[]json.RawMessage{run("f1", "failed", "2026-12-20T22:02:39Z"), run("f2", "failed", "2026-12-21T05:00:00Z")}, false},
+	} {
+		events := &keptEvents{}
+		rec.wrote = nil
+		s.deps.Timeline, s.deps.Events, s.deps.Home.Blobs = rec, events, runBlobs{memBlobs: h.blobs, runs: tc.runs}
+		step, err := s.understandFamily(ctx, "taxi_trips")
+		if err != nil || !slices.Contains(rec.wrote, "finish "+p.Dataset+" cube ") {
+			t.Fatalf("step %q %v wrote %v", step, err, rec.wrote)
+		}
+		retried := step == StepModels && len(events.details) == 1 && events.details[0].(CubeReadyEvent).CubeRunID == "retry-f1"
+		if retried != tc.retry || !tc.retry && len(events.details) != 0 {
+			t.Errorf("retry %v: step %q events %+v", tc.retry, step, events.details)
+		}
 	}
 }
