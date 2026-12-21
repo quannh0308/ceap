@@ -101,6 +101,11 @@ function ReplayNote({ data }: { data?: { items: ModelRow[] } }) {
   return <Banner tone="info" icon="info">Some health checks ran on replayed or planted data versions: the labels are real, only the arrival of versions is replayed, and the planted shift is labelled planted.</Banner>;
 }
 
+/** groupStake is a unit's at-stake line in words: a unit whose models no action uses yet has nothing at stake. */
+export function groupStake(text: string): string {
+  return text === 'nothing counted' ? 'nothing at stake yet: no action uses these models' : text;
+}
+
 function GroupHead({ group }: { group: UnitGroup }) {
   const open = useOpenSource();
   const where = group.unitPath.join(' › ');
@@ -109,7 +114,7 @@ function GroupHead({ group }: { group: UnitGroup }) {
       <th colSpan={6} scope="colgroup">
         {where} · {group.pin
           ? <button type="button" className="pin-value" onClick={() => open(group.pin!)} aria-label={`At stake per week of ${where}, ${group.text}: show the source`}>{group.text}</button>
-          : <span className="muted">{group.text}</span>}
+          : <span className="muted">{groupStake(group.text)}</span>}
       </th>
     </tr>
   );

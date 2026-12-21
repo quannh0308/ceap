@@ -1,4 +1,4 @@
-import { plainHealth } from './ModelsPage';
+import { groupStake, plainHealth } from './ModelsPage';
 import { describeHit, matchModels, mergeHits } from './GoTo';
 
 test('the monitor line reads in words: a test shift, a drift score with its line once, columns as words', () => {
@@ -17,4 +17,9 @@ test('search finds a model by its outcome and family, names no raw id, and puts 
   expect(describeHit(hits[0])).toBe('');
   expect(describeHit(hits[2])).toBe('Test data');
   expect(describeHit({ kind: 'program', id: 'p', label: 'p', note: 'on nyc_yellow', to: '/' })).toBe('on NYC Yellow');
+});
+
+test('a unit with nothing at stake says why in words', () => {
+  expect(groupStake('nothing counted')).toBe('nothing at stake yet: no action uses these models');
+  expect(groupStake('about 12.5 outcomes')).toBe('about 12.5 outcomes');
 });
