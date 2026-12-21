@@ -90,8 +90,8 @@ var steps = []stepDef{
 // accept step of a reading that waits for a person.
 func Build(d dataset.Dataset, marks []Mark, now time.Time) Timeline {
 	byStep := map[string]Mark{}
-	for _, m := range marks {
-		byStep[m.Step] = m
+	for i := range marks {
+		byStep[marks[i].Step] = marks[i]
 	}
 	start := runStart(d)
 	upload := Mark{Step: StepUpload, Trigger: TriggerUpload, StartedAt: start, LastStarted: start, EndedAt: d.FlowStartedAt}
@@ -175,38 +175,38 @@ func legacy(m Mark) bool {
 
 // firstRun keeps a mark's first run and says in words how often it ran again. A legacy mark's first run is as long
 // as its latest one.
-func firstRun(m Mark) (Mark, string) {
-	again := m.Runs - 1
+func firstRun(m Mark) (first Mark, again string) {
+	n := m.Runs - 1
 	if legacy(m) {
-		again = 0
+		n = 0
 		if m.LastStarted.After(m.StartedAt) {
-			again = -1
+			n = -1
 		}
 	}
-	if again == 0 || m.StartedAt.IsZero() {
+	if n == 0 || m.StartedAt.IsZero() {
 		return m, ""
 	}
 	running := m.EndedAt.IsZero() || m.LastStarted.After(m.EndedAt)
-	lastEnd := m.EndedAt
-	first := m.FirstEnded
+	lastEnd, end := m.EndedAt, m.FirstEnded
 	if legacy(m) {
-		first = time.Time{}
+		end = time.Time{}
 		if !running {
-			first = m.StartedAt.Add(m.EndedAt.Sub(m.LastStarted))
+			end = m.StartedAt.Add(m.EndedAt.Sub(m.LastStarted))
 		}
 	}
-	m.LastStarted, m.EndedAt = m.StartedAt, first
-	words := "Ran again since"
-	if again > 0 {
-		words = fmt.Sprintf("Ran again %d %s since", again, map[bool]string{true: "time", false: "times"}[again == 1])
+	first = m
+	first.LastStarted, first.EndedAt = m.StartedAt, end
+	again = "Ran again since"
+	if n > 0 {
+		again = fmt.Sprintf("Ran again %d %s since", n, map[bool]string{true: "time", false: "times"}[n == 1])
 	}
 	switch {
 	case running:
-		words += "; running again now"
+		again += "; running again now"
 	case !lastEnd.IsZero():
-		words += "; the last run ended " + lastEnd.UTC().Format("2 Jan 15:04") + " UTC"
+		again += "; the last run ended " + lastEnd.UTC().Format("2 Jan 15:04") + " UTC"
 	}
-	return m, words + "."
+	return first, again + "."
 }
 
 func readBriefRuns(m Mark) briefRuns {

@@ -339,10 +339,7 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 	if out.Models, err = s.listModels(ctx, f, p, st, actions, names); err != nil {
 		return gen.DataBrain{}, err
 	}
-	if err := s.markStoppedApps(ctx, f, out.Models); err != nil {
-		return gen.DataBrain{}, err
-	}
-	if err := s.markInstalledApps(ctx, f, out.Models); err != nil {
+	if err := s.markAppStates(ctx, f, out.Models); err != nil {
 		return gen.DataBrain{}, err
 	}
 	out.Loop = buildLoop(rollup, st, actions)
@@ -488,6 +485,15 @@ func describeModel(o brain.Outcome, st brain.State) gen.LearnedModel {
 		m.State = "training"
 	}
 	return m
+}
+
+// markAppStates words each app outcome's card as the data home does: stopped when its model failed, else learned
+// by the app once it is installed.
+func (s *Server) markAppStates(ctx context.Context, f home.Family, models []gen.LearnedModel) error {
+	if err := s.markStoppedApps(ctx, f, models); err != nil {
+		return err
+	}
+	return s.markInstalledApps(ctx, f, models)
 }
 
 // markInstalledApps words the app card of each outcome whose app is installed as the app learning it now, as the

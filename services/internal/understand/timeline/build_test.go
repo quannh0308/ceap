@@ -92,7 +92,7 @@ func TestBuildKeepsTheFirstRunOfAStepRunningAgain(t *testing.T) {
 	}
 }
 
-func counted(step string, start, end, runs int, firstEnd int) Mark {
+func counted(step string, start, end, runs, firstEnd int) Mark {
 	m := mark(step, TriggerEvent, start, end)
 	m.FirstBegun, m.Runs = m.StartedAt, runs
 	if firstEnd >= 0 {

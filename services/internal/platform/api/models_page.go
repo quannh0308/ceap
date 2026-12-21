@@ -114,26 +114,31 @@ func (s *Server) GetModelPage(ctx context.Context, req gen.GetModelPageRequestOb
 			out.Runs = append(out.Runs, convertModelRun(finder, r))
 		}
 	}
-	shown := findings.RunsOf(byVersion[p.Version], finder)
-	var newest *findings.Run
-	hidden := ""
-	if len(shown) > 0 {
-		newest = &shown[0]
-		if err := s.addFound(ctx, f, p, newest, &out); err != nil {
-			if !errors.Is(err, readout.ErrQueryFailed) {
-				return nil, err
-			}
-			slog.WarnContext(ctx, "read the model page failed", "family", f.ID, "finder", finder, "error", err)
-			hidden = findings.CouldNotRead
-		}
-	}
-	if hidden == "" {
-		hidden = findings.Hidden(newest, p.Version)
+	hidden, err := s.addNewest(ctx, f, p, findings.RunsOf(byVersion[p.Version], finder), &out)
+	if err != nil {
+		return nil, err
 	}
 	out.Hidden = optionalText(hidden)
 	older := s.olderVersions(ctx, p)
 	out.Older = &older
 	return gen.GetModelPage200JSONResponse(out), nil
+}
+
+// addNewest puts the newest run of the shown version on the page and says why its result is hidden: a failed read
+// says CEAP could not read it, never that the page is not ready.
+func (s *Server) addNewest(ctx context.Context, f home.Family, p cube.Plan, shown []findings.Run, out *gen.ModelPage) (string, error) {
+	if len(shown) == 0 {
+		return findings.Hidden(nil, p.Version), nil
+	}
+	newest := &shown[0]
+	if err := s.addFound(ctx, f, p, newest, out); err != nil {
+		if !errors.Is(err, readout.ErrQueryFailed) {
+			return "", err
+		}
+		slog.WarnContext(ctx, "read the model page failed", "family", f.ID, "finder", string(out.Finder), "error", err)
+		return findings.CouldNotRead, nil
+	}
+	return findings.Hidden(newest, p.Version), nil
 }
 
 // addFound puts the newest run's check, skip reason and found lines on the page.

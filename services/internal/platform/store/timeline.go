@@ -116,7 +116,8 @@ func (s *Timeline) ReadMarks(ctx context.Context, id string, version int) ([]tim
 
 func convertMarks(items []timelineItem, prefix string) []timeline.Mark {
 	out := make([]timeline.Mark, 0, len(items))
-	for _, it := range items {
+	for i := range items {
+		it := &items[i]
 		if !strings.HasPrefix(it.SK, prefix) {
 			continue
 		}

@@ -39,16 +39,25 @@ func (s *Server) revisePersonalOf(ctx context.Context, m memberVersion) error {
 		return err
 	}
 	if d.Schema.AcceptedByCEAP() && len(d.Schema.PIIColumns) > 0 {
-		cols, err := s.deps.Profiles.ReadProfile(ctx, m.dataset, m.version)
-		if err != nil {
+		if err := s.reviseSchema(ctx, d); err != nil {
 			return err
-		}
-		if revised, changed := dataset.RevisePersonal(d.Schema, cols); changed {
-			if err := s.deps.Datasets.PutSchema(ctx, m.dataset, m.version, revised); err != nil {
-				return err
-			}
-			slog.InfoContext(ctx, "personal tags revised", "dataset", m.dataset, "version", m.version, "before", d.Schema.PIIColumns, "after", revised.PIIColumns)
 		}
 	}
 	return s.deps.Home.Blobs.PutBlob(ctx, pk, sk, []byte("true"), s.deps.Now())
+}
+
+func (s *Server) reviseSchema(ctx context.Context, d dataset.Dataset) error {
+	cols, err := s.deps.Profiles.ReadProfile(ctx, d.ID, d.Version)
+	if err != nil {
+		return err
+	}
+	revised, changed := dataset.RevisePersonal(d.Schema, cols)
+	if !changed {
+		return nil
+	}
+	if err := s.deps.Datasets.PutSchema(ctx, d.ID, d.Version, revised); err != nil {
+		return err
+	}
+	slog.InfoContext(ctx, "personal tags revised", "dataset", d.ID, "version", d.Version, "before", d.Schema.PIIColumns, "after", revised.PIIColumns)
+	return nil
 }

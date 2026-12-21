@@ -139,7 +139,7 @@ func matchName(tokens map[string]bool, hint string) (kind, reason string) {
 // notPersonLevel are name words of a thing, a place wider than a street or a measure: a column so named holds no
 // person-level identifier or contact field, whatever else its name says. A log parameter is hashed by the log job.
 var notPersonLevel = tokenSet("product", "category", "item", "brand", "merchant", "store", "shop", "seller", "vendor", "state", "city",
-	"country", "region", "type", "status", "service", "plan", "segment", "length", "lenght", "count", "qty", "quantity", "flag", "param")
+	"country", "region", "type", "status", "service", "plan", "segment", "length", "lenght", "count", "qty", "quantity", "flag", "param") //nolint:misspell // the public dataset spells its columns this way
 
 const (
 	// MaxCategory is the most distinct values a flag or a category holds.
