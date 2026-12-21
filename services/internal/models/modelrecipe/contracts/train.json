@@ -1,0 +1,39 @@
+{
+  "contract": "train/1",
+  "block": "train",
+  "flow": "train",
+  "mainInput": "target/1",
+  "sideInputs": [],
+  "data": {
+    "type": "object",
+    "required": [
+      "model"
+    ],
+    "properties": {
+      "model": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "params": {
+        "type": "object"
+      },
+      "trainWindow": {
+        "type": "object"
+      },
+      "calWindow": {
+        "type": "object"
+      },
+      "testWindow": {
+        "type": "object"
+      },
+      "folds": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

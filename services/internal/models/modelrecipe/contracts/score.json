@@ -1,0 +1,60 @@
+{
+  "contract": "score/1",
+  "block": "score",
+  "flow": "score",
+  "mainInput": "flow/1",
+  "sideInputs": [
+    {
+      "name": "champion",
+      "contract": "model/1",
+      "from": "live"
+    },
+    {
+      "name": "scoreData",
+      "contract": "rows/1",
+      "from": "table"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "scores",
+      "rows"
+    ],
+    "properties": {
+      "scores": {
+        "type": "object",
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "rows": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "units": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "scoredAt": {
+        "type": "string"
+      },
+      "modelRef": {
+        "type": "string"
+      }
+    }
+  }
+}

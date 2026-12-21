@@ -1,0 +1,52 @@
+{
+  "contract": "features/1",
+  "block": "features",
+  "flow": "train",
+  "mainInput": "data/1",
+  "sideInputs": [],
+  "data": {
+    "type": "object",
+    "required": [
+      "columns"
+    ],
+    "properties": {
+      "features": {
+        "type": "object",
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "columns": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "keyColumns": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "asOf": {
+        "type": "string"
+      },
+      "settings": {
+        "type": "object"
+      }
+    }
+  }
+}

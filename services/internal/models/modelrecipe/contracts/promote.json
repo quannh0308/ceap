@@ -1,0 +1,30 @@
+{
+  "contract": "promote/1",
+  "block": "promote",
+  "flow": "experiment",
+  "mainInput": "compare/1",
+  "sideInputs": [
+    {
+      "name": "live",
+      "contract": "live/1",
+      "from": "live"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "reason"
+    ],
+    "properties": {
+      "promoted": {
+        "type": [
+          "integer",
+          "null"
+        ]
+      },
+      "reason": {
+        "type": "string"
+      }
+    }
+  }
+}

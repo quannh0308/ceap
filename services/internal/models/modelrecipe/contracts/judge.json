@@ -1,0 +1,40 @@
+{
+  "contract": "judge/1",
+  "block": "judge",
+  "flow": "train",
+  "mainInput": "train/1",
+  "sideInputs": [
+    {
+      "name": "champion",
+      "contract": "model/1",
+      "from": "live"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "metrics",
+      "passed"
+    ],
+    "properties": {
+      "metrics": {
+        "type": "object"
+      },
+      "bar": {
+        "type": "string"
+      },
+      "passed": {
+        "type": "boolean"
+      },
+      "championMetrics": {
+        "type": "object"
+      },
+      "gapLow": {
+        "type": "number"
+      },
+      "sentence": {
+        "type": "string"
+      }
+    }
+  }
+}

@@ -1,0 +1,54 @@
+{
+  "contract": "data/1",
+  "block": "data",
+  "flow": "train",
+  "mainInput": "flow/1",
+  "sideInputs": [],
+  "data": {
+    "type": "object",
+    "required": [
+      "rows",
+      "rowCount"
+    ],
+    "properties": {
+      "rows": {
+        "type": "object",
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "rowCount": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "timeColumn": {
+        "type": "string"
+      },
+      "from": {
+        "type": "string"
+      },
+      "to": {
+        "type": "string"
+      },
+      "filtersApplied": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

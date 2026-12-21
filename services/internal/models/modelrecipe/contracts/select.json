@@ -1,0 +1,55 @@
+{
+  "contract": "select/1",
+  "block": "select",
+  "flow": "score",
+  "mainInput": "filter/1",
+  "sideInputs": [
+    {
+      "name": "pairs",
+      "contract": "pairs/1",
+      "from": "store",
+      "when": "peak"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "picked",
+      "rule"
+    ],
+    "properties": {
+      "picked": {
+        "type": "object",
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "pickedCount": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "rule": {
+        "type": "string"
+      },
+      "droppedPairs": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

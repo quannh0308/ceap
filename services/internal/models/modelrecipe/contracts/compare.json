@@ -1,0 +1,27 @@
+{
+  "contract": "compare/1",
+  "block": "compare",
+  "flow": "experiment",
+  "mainInput": "trial/1",
+  "sideInputs": [
+    {
+      "name": "champion",
+      "contract": "model/1",
+      "from": "live"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "rows"
+    ],
+    "properties": {
+      "rows": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

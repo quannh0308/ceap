@@ -1,0 +1,49 @@
+{
+  "contract": "target/1",
+  "block": "target",
+  "flow": "train",
+  "mainInput": "features/1",
+  "sideInputs": [],
+  "data": {
+    "type": "object",
+    "required": [
+      "examples"
+    ],
+    "properties": {
+      "examples": {
+        "type": "object",
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "positives": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "negatives": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "valueStats": {
+        "type": "object"
+      },
+      "horizonDays": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  }
+}

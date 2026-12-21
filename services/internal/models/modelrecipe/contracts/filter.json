@@ -1,0 +1,82 @@
+{
+  "contract": "filter/1",
+  "block": "filter",
+  "flow": "score",
+  "mainInput": "monitor/1",
+  "sideInputs": [
+    {
+      "name": "scoreTable",
+      "contract": "store/1",
+      "from": "carry"
+    },
+    {
+      "name": "eligibility",
+      "contract": "eligibility/1",
+      "from": "recipe"
+    },
+    {
+      "name": "optOuts",
+      "contract": "optouts/1",
+      "from": "table"
+    },
+    {
+      "name": "anomalyEntities",
+      "contract": "rows/1",
+      "from": "table"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "kept",
+      "rejectedBy"
+    ],
+    "properties": {
+      "kept": {
+        "type": "object",
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "rejects": {
+        "type": "object",
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "rejectedBy": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    }
+  }
+}

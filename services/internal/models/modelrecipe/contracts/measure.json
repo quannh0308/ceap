@@ -1,0 +1,59 @@
+{
+  "contract": "measure/1",
+  "block": "measure",
+  "flow": "score",
+  "mainInput": "send/1",
+  "sideInputs": [
+    {
+      "name": "targetLists",
+      "contract": "lists/1",
+      "from": "table"
+    },
+    {
+      "name": "outcomeRows",
+      "contract": "rows/1",
+      "from": "table"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "windowDone"
+    ],
+    "properties": {
+      "listsMeasured": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "effect": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "ci95": {
+        "type": [
+          "array",
+          "null"
+        ],
+        "items": {
+          "type": "number"
+        }
+      },
+      "pickQuality": {
+        "type": [
+          "number",
+          "null"
+        ]
+      },
+      "windowDone": {
+        "type": "boolean"
+      },
+      "sentence": {
+        "type": "string"
+      }
+    }
+  }
+}

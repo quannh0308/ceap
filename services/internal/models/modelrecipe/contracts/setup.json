@@ -1,0 +1,37 @@
+{
+  "contract": "setup/1",
+  "block": "setup",
+  "flow": "experiment",
+  "mainInput": "proposal/1",
+  "sideInputs": [
+    {
+      "name": "live",
+      "contract": "live/1",
+      "from": "live"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "proposed",
+      "trialPlan"
+    ],
+    "properties": {
+      "proposed": {
+        "type": "object"
+      },
+      "changedBlocks": {
+        "type": "array",
+        "items": {
+          "type": "string"
+        }
+      },
+      "trialPlan": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      }
+    }
+  }
+}

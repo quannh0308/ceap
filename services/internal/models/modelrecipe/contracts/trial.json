@@ -1,0 +1,31 @@
+{
+  "contract": "trial/1",
+  "block": "trial",
+  "flow": "experiment",
+  "mainInput": "setup/1",
+  "sideInputs": [
+    {
+      "name": "experimentCost",
+      "contract": "cost/1",
+      "from": "store"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "trials",
+      "costSoFar"
+    ],
+    "properties": {
+      "trials": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "costSoFar": {
+        "type": "number"
+      }
+    }
+  }
+}

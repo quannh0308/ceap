@@ -1,0 +1,136 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "block output envelope",
+  "type": "object",
+  "required": [
+    "contract",
+    "recipeId",
+    "recipeVersion",
+    "modelVersion",
+    "block",
+    "blockVersion",
+    "source",
+    "runId",
+    "startedAt",
+    "endedAt",
+    "costUsd",
+    "state",
+    "counts",
+    "error",
+    "carry",
+    "sentence",
+    "data"
+  ],
+  "properties": {
+    "contract": {
+      "type": "string"
+    },
+    "recipeId": {
+      "type": "string"
+    },
+    "recipeVersion": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "modelVersion": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "block": {
+      "type": "string"
+    },
+    "blockVersion": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "source": {
+      "type": "string",
+      "enum": [
+        "default",
+        "prompt",
+        "code"
+      ]
+    },
+    "runId": {
+      "type": "string"
+    },
+    "startedAt": {
+      "type": "string"
+    },
+    "endedAt": {
+      "type": "string"
+    },
+    "costUsd": {
+      "type": "number",
+      "minimum": 0
+    },
+    "state": {
+      "type": "string",
+      "enum": [
+        "passed",
+        "failed",
+        "waiting",
+        "skipped",
+        "carried"
+      ]
+    },
+    "counts": {
+      "type": "object",
+      "required": [
+        "in",
+        "out",
+        "rejected"
+      ],
+      "properties": {
+        "in": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "out": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejected": {
+          "type": "integer",
+          "minimum": 0
+        }
+      },
+      "additionalProperties": false
+    },
+    "error": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "kind",
+        "words"
+      ],
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": [
+            "permanent",
+            "transient"
+          ]
+        },
+        "words": {
+          "type": "string"
+        }
+      }
+    },
+    "carry": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "sentence": {
+      "type": "string"
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,61 @@
+{
+  "contract": "send/1",
+  "block": "send",
+  "flow": "score",
+  "mainInput": "arm/1",
+  "sideInputs": [
+    {
+      "name": "approval",
+      "contract": "approval/1",
+      "from": "approval"
+    },
+    {
+      "name": "rateLimit",
+      "contract": "ratelimit/1",
+      "from": "recipe"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "sent",
+      "practice"
+    ],
+    "properties": {
+      "delivered": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "failed": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "sent": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "deferred": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "failedCount": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "retried": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "practice": {
+        "type": "boolean"
+      },
+      "waiting": {
+        "type": "boolean"
+      }
+    }
+  }
+}

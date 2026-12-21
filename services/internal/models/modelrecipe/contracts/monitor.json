@@ -1,0 +1,47 @@
+{
+  "contract": "monitor/1",
+  "block": "monitor",
+  "flow": "score",
+  "mainInput": "store/1",
+  "sideInputs": [
+    {
+      "name": "championReference",
+      "contract": "reference/1",
+      "from": "live"
+    },
+    {
+      "name": "currentFeatures",
+      "contract": "rows/1",
+      "from": "table"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "flag"
+    ],
+    "properties": {
+      "psiScore": {
+        "type": "number"
+      },
+      "psiTop": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "liveGain": {
+        "type": "number"
+      },
+      "psiShares": {
+        "type": "object"
+      },
+      "flag": {
+        "type": "boolean"
+      },
+      "experimentStarted": {
+        "type": "boolean"
+      }
+    }
+  }
+}

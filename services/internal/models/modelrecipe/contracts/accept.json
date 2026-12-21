@@ -1,0 +1,46 @@
+{
+  "contract": "accept/1",
+  "block": "accept",
+  "flow": "train",
+  "mainInput": "judge/1",
+  "sideInputs": [
+    {
+      "name": "live",
+      "contract": "live/1",
+      "from": "live"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "decision"
+    ],
+    "properties": {
+      "decision": {
+        "type": "string",
+        "enum": [
+          "auto_promote",
+          "waiting",
+          "accepted",
+          "kept",
+          "retired"
+        ]
+      },
+      "move": {
+        "type": [
+          "string",
+          "null"
+        ]
+      },
+      "by": {
+        "type": "string"
+      },
+      "pairs": {
+        "type": [
+          "string",
+          "null"
+        ]
+      }
+    }
+  }
+}

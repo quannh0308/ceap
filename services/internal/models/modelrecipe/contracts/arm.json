@@ -1,0 +1,60 @@
+{
+  "contract": "arm/1",
+  "block": "arm",
+  "flow": "score",
+  "mainInput": "select/1",
+  "sideInputs": [
+    {
+      "name": "armSecret",
+      "contract": "secret/1",
+      "from": "secret",
+      "when": "salted"
+    },
+    {
+      "name": "pairs",
+      "contract": "pairs/1",
+      "from": "store",
+      "when": "pairs"
+    }
+  ],
+  "data": {
+    "type": "object",
+    "required": [
+      "targetList",
+      "treated",
+      "holdout"
+    ],
+    "properties": {
+      "targetList": {
+        "type": "object",
+        "required": [
+          "table"
+        ],
+        "properties": {
+          "table": {
+            "type": "string"
+          },
+          "snapshot": {
+            "type": [
+              "string",
+              "integer",
+              "null"
+            ]
+          }
+        },
+        "additionalProperties": false
+      },
+      "listDate": {
+        "type": "string"
+      },
+      "treated": {
+        "type": "integer",
+        "minimum": 0
+      },
+      "holdout": {
+        "type": "integer",
+        "minimum": 0
+      }
+    }
+  }
+}
