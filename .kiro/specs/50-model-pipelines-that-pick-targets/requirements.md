@@ -12,7 +12,7 @@ as three batch flows and one event lane:
 2. **Train** (weekly by default for model recipes): prepare, train,
    judge, accept.
 3. **Score** (daily by default for model recipes): score, store,
-   monitor, filter, select, send, measure.
+   monitor, filter, select, arm, send, measure.
 4. **Reactive** (on each event, last lane of the build): score one
    event with the Go online scorer, then filter and send it the same
    way.
@@ -59,7 +59,14 @@ Spec only. Milestone 50 depends on milestones 38 to 49 as built on
   - *Brain plan outcomes* for event labels: the shop outcomes
     `low-score-risk`, `review-writer` and `repurchase`
     (`models/brain/plan.go:15-22`, built in
-    `jobs/src/ceap_jobs/brain/examples.py`), with `RepeatDays = 180`.
+    `jobs/src/ceap_jobs/brain/examples.py`), with `RepeatDays = 180`
+    (`plan.go:24`, `REPURCHASE_DAYS` in `examples.py:13`). Every event
+    label in code is order-grain: one example per order, labelled within
+    the horizon after that order (`label_outcome`, `examples.py:289-296`;
+    `label_goal`, `goal.py:122-138`). `WithGoals` adds goal outcomes only
+    when the plan has an orders table (`plan.go:201-204`), and
+    `repurchase` is refused on data shorter than `RepeatDays`
+    (`plan.go:247`).
   - *Goal custom outcomes*: `plan.go` `Custom`, built by
     `jobs/src/ceap_jobs/brain/goal.py`.
   - *Pack outcomes*: `plan.go` `PackOutcome`, which the brain job skips
@@ -116,7 +123,10 @@ Spec only. Milestone 50 depends on milestones 38 to 49 as built on
 - **Send safety.** Program sends pass the arbiter: at most one action
   per person per day across programs (`act/arbiter/budget.go`,
   `DefaultPersonCap = 1`), and `ArbitrateBatch` defers the rest with a
-  reason. Opt-outs are stored per person and program
+  reason. The shared person key applies only to the `email`, `sms` and
+  `push` channels (`budget.go:46`, `budget.go:147-150`); route,
+  handoff and guidance actions get no budget key at all
+  (`budget.go:141-142`), so they are uncapped today. Opt-outs are stored per person and program
   (`platform/store/optouts.go`, `FindOptedOut`). App calls have a token
   bucket rate limit (`act/executor/appcall/ratelimit.go`,
   `app.RateLimit`). The route executor returns delivered and failed
@@ -186,8 +196,8 @@ Spec only. Milestone 50 depends on milestones 38 to 49 as built on
   contract.
 - **Main input:** the output of the block before.
 - **Side input:** a declared, versioned extra input of a block, such as
-  the live champion, a second measure's scores, the matched pairs, the
-  zone map or earlier target lists.
+  the live champion, the units to score, the stored matched pairs,
+  outcome rows or earlier target lists.
 - **Block output:** the JSON a block run writes to
   `executions/{runId}/{block}/output.json`.
 - **Live pointer:** the one item that says which recipe version and
@@ -200,6 +210,11 @@ Spec only. Milestone 50 depends on milestones 38 to 49 as built on
 - **Block version:** one saved setting of one block. Every change makes
   a new version.
 - **Recipe version:** the set of block versions a person accepted.
+- **Main measure:** the first measure a recipe names. It decides the
+  judge's `passed` and orders the top and lowest selection rules.
+- **Wait and resume run:** a run that needs a person's Approve or
+  Accept ends its execution and frees its slot; the click starts a
+  resume run of the same run id from the saved block outputs.
 - **Champion and challenger:** the live model and a new one that must
   beat it.
 - **Later time window:** test rows dated after every train row. For
@@ -227,8 +242,10 @@ way, so that I can read, compare and change any of them.
    judged by its stability check (spec 48c), not by a later window
    error.
 3. THE selection rule SHALL be one of: top N per run, top N per group
-   (for example per hour), score at or above X, score at or below X,
-   the peak rule (Requirement 8.5) or, for `segment`, named segments.
+   (for example per hour), lowest N per run, lowest N per group, score
+   at or above X, score at or below X, the peak rule (Requirement 8.5)
+   or, for `segment`, named segments. Top and lowest order by the main
+   measure (the first measure the recipe names).
    N SHALL be at most 100,000 per run (a chosen cap).
 4. THE destination SHALL be one of the kinds that exist today: the
    owner's route (webhook or the push-plans SNS topic), the handoff to
@@ -238,9 +255,16 @@ way, so that I can read, compare and change any of them.
    training path SHALL be added:
    - `classify` with a column label to a brain column outcome
      (`brain.Spec`) plus a program spec;
-   - `classify` with an event label (something happens in the horizon
-     after the as-of day) to a brain plan or goal custom outcome
-     (`plan.go` `Custom`) plus a program spec;
+   - `classify` with an event label to a brain plan or goal custom
+     outcome plus a program spec. Both are order-grain: one example per
+     order. "The same buyer orders again within H days" SHALL compile
+     to the shop `repurchase` outcome with the horizon H as a setting
+     (default 180, today's constant). A label "a row of a table matches
+     a condition within H days of the order" SHALL compile to a goal
+     `Custom` outcome. A recipe on a customer unit SHALL score each
+     customer by their latest order on or before the as-of day. A label
+     that fits neither shape SHALL be refused with "CEAP learns this
+     label per order; say what happens after an order";
    - `rank` to a program spec with its `Rank`;
    - `forecast` to the forecast job settings plus a program spec;
    - `segment` to the segment job settings plus a program spec.
@@ -249,7 +273,7 @@ way, so that I can read, compare and change any of them.
    forecast, segments, anomaly and changes finders per dataset. Pack
    outcomes keep the path that learns them, and their recipe SHALL say
    which. A migrated recipe SHALL keep its champion, its history and,
-   for a program, its arms (Requirement 8.7).
+   for a program, its arms (Requirement 8.8).
 7. A recipe SHALL be stored as typed JSON with a schema version, and
    checked on every save. A recipe that fails a check SHALL not be
    saved; the reply SHALL name the field and the reason.
@@ -298,8 +322,9 @@ improve it without breaking what runs.
    target, train, judge and accept, in this order. Data and filters,
    features and target together are the prepare step.
 4. THE score flow SHALL be the blocks score, store, monitor, filter,
-   select, send and measure, in this order. Monitor runs before send,
-   so a failed send never skips the drift check.
+   select, arm, send and measure, in this order. Monitor runs before
+   send, so a failed send never skips the drift check. Arm is CEAP code
+   only (Requirement 8.7-8.8).
 5. A flow SHALL run as one Step Functions execution with one run id. No
    flow SHALL use a SageMaker endpoint, Studio or notebook; training
    and batch scoring run in Glue, and online scoring in the Go scorer,
@@ -316,7 +341,11 @@ alone and swap one.
 1. EACH block run SHALL write one JSON output to
    `executions/{runId}/{block}/output.json` in the artifacts bucket.
 2. THE first block of a flow SHALL read the flow input (recipe version,
-   champion model version, run day, origin and mode). EVERY other block
+   champion model version, run day, origin and mode). The flow input
+   SHALL name its recipe version. A scheduled run SHALL take the
+   version from the live pointer; a run started by promote, Accept or a
+   person SHALL name the version it runs. A non-live version MAY train
+   but SHALL never score. EVERY other block
    SHALL read the output of the block before it, plus the side inputs
    its contract declares, and nothing else.
 3. A side input SHALL be declared in the block's contract by name and
@@ -345,6 +374,17 @@ alone and swap one.
    block at once.
 10. Run outputs SHALL be kept 90 days, and the target lists, moves and
     recipe versions without end.
+11. A wait for a person (Approve before send, Accept after judge)
+    SHALL end the flow execution and free its concurrency slot
+    (Requirement 15.6). The run SHALL keep its run id, its flow input
+    and its saved block outputs. Approve or Accept SHALL start a resume
+    run of the same run id, which reads the saved outputs, runs again
+    no block that passed, and starts at the block that waited. A resume
+    SHALL be refused when the live pointer moved since the run started
+    ("The live model changed since this list was made; run it again").
+    A wait SHALL expire after 7 days (a chosen limit) and read
+    "expired: no one approved in 7 days". A wait or an expiry SHALL
+    not count as a failed run (Requirement 15.5).
 
 ### Requirement 5: The experiment flow
 
@@ -370,8 +410,8 @@ improve a model safely.
    Plain accuracy SHALL never be a bar.
 5. THE promote block SHALL offer the best trial that passes the bar.
    Promote SHALL write a new recipe version, record who promoted it and
-   why, and start the train flow on the new version, whose full judge
-   decides again.
+   why, and start the train flow with a flow input that names the new
+   version, whose full judge decides again.
 6. A promoted version SHALL need a person's Accept before its champion
    scores (Requirement 7.4).
 
@@ -389,9 +429,11 @@ retrain can be undone in one click.
    only through the live pointer. Their own champion items SHALL become
    read copies written by the recipe store, so there is one writer.
 3. EVERY move SHALL be one of: accept (new recipe version), auto-promote
-   (new champion model version under the same recipe version), roll
-   back (an earlier recipe version or an earlier champion model
-   version), and SHALL write a `MOVE#` item with time, from, to, who
+   (new champion model version under the same recipe version), retire
+   (the champion is cleared and the recipe falls back to its rule or
+   baseline, as `settle_champion` does when the rule baseline changes,
+   `brain/job.py:665-676`), roll back (an earlier recipe version or an
+   earlier champion model version), and SHALL write a `MOVE#` item with time, from, to, who
    (person, rule or auto-promotion) and reason.
 4. BEFORE the pointer moves, the old pointer and, for a recipe version
    change, the old version SHALL be written as a backup to
@@ -425,7 +467,11 @@ stays right as my data changes.
    block, SHALL need a person's Accept. A challenger of an unchanged,
    accepted recipe version that passes the bar SHALL become champion on
    its own, as the weekly relearn does today, as an auto-promotion move
-   (Requirement 6.3, 6.5).
+   (Requirement 6.3, 6.5). FOR `forecast` and `segment`, such a
+   retrain SHALL become champion when it passes the purpose's bar on
+   its own, not by beating the champion, because an unchanged setting
+   on the same folds gives the same numbers. It SHALL be recorded as an
+   `auto_promote` move, so the saved models refresh from new data.
 4. NOTHING SHALL score or act before a person accepts the recipe
    version, except the capped first model (at most 0.50 USD), which
    only trains.
@@ -438,10 +484,19 @@ stays right as my data changes.
    band models it saved at the last train run. It SHALL be judged by the
    backtest folds, which refit the setting per fold, and the saved band
    models SHALL be what the score flow loads.
-8. THE remedy ladder SHALL stay the health-driven repair. When it picks
-   retrain, it SHALL start the recipe's train flow; when it picks
-   recalibrate or retune, the new champion model version SHALL move
-   through the live pointer as an auto-promotion.
+8. THE remedy ladder SHALL stay the health-driven repair, with its
+   modes `off`, `propose` (today's default, `platform/api/remedy.go:36`)
+   and `auto` (`models/remedy/ladder.go:23-25`):
+   - `off`: no remedy runs.
+   - `propose`: every remedy writes a proposal that waits for Accept:
+     a new model version for recalibrate, a new recipe version for
+     retune, a train run on the named version for retrain.
+   - `auto`: recalibrate moves a new model version as `auto_promote`;
+     retune makes a new recipe version (the threshold is part of the
+     version, Requirement 6.7) that the rule accepts, recorded as an
+     `accept` move with `by = rule`; retrain starts the train flow and
+     follows 7.3.
+   - A rule-baseline change retires the champion as a `retire` move.
 
 ### Requirement 8: The score flow
 
@@ -451,36 +506,60 @@ week, so that my team or my systems can act on them.
 #### Acceptance Criteria
 
 1. THE score flow SHALL run only for a recipe whose champion a person
-   accepted.
+   accepted, and only on the live recipe version (Requirement 4.2).
 2. THE score schedule SHALL be daily by default for a new model recipe
    (02:00 UTC, as `SCORE_CRON`), and MAY be weekly or none. Migrated
    finder recipes and practice recipes SHALL default to none.
-3. THE store block SHALL write the scores of the run to the recipe's
-   score table, as the outcome score tables are today.
-4. THE monitor block SHALL write the drift record (spec 40b PSI of the
-   score and the top 20 features) from the store block's score table and
-   the champion's reference (a side input). A drift flag SHALL start one
-   experiment with the unchanged recipe and fresh data, not a change to
-   the live model.
-5. THE select block SHALL apply the recipe's selection rule and write
-   one dated target list. For the peak rule it SHALL call the Go
-   `PickPeaks` and `MatchPairs` with side inputs (the rides and speed
-   scores, the matched pairs, the zone map), so it picks at most 10
-   zone-hours in the 7 days after the origin, at least 2 hours apart in
-   one zone, only peaks (rides at or above the zone's 90th percentile
-   hour and speed at or below its 25th), only in zones with a held
-   pair. No second copy of the rule SHALL exist.
-6. FOR zone-hours, the arms SHALL be fixed by the matched pairs before
-   select. Select SHALL get only the treated zones; CEAP SHALL add the
-   held twin rows to the list as the holdout arm.
-7. FOR person units, the arm SHALL be a hash of the unit key salted with
+3. THE score block SHALL read the units to score as a declared side
+   input (`scoreData`: today's feature rows for classify and rank, the
+   cube cells up to the origin for forecast). For `forecast` its output
+   rows SHALL carry, per unit, `measure`, `band`, `origin`, `value`,
+   `low`, `high` and `peak`, as the forecast finder rows do; one unit
+   is one zone-hour, whatever its count of measure and band rows, and
+   filter counts units, not rows. THE store block SHALL write the
+   scores of the run to the recipe's score table, as the outcome score
+   tables are today.
+4. THE monitor block SHALL write the drift record from the store
+   block's score table, the champion's reference and the current
+   feature values (declared side inputs `championReference` and
+   `currentFeatures`):
+   - `classify` and `rank`: spec 40b PSI of the score and the top 20
+     features.
+   - `forecast`: the champion's WAPE gain over the seasonal baseline on
+     the forecast days that have passed, from the cube's actuals; a
+     gain under the 10% bar flags.
+   - `segment`: PSI of the segment shares against the reference.
+   A drift flag SHALL start one experiment with the unchanged recipe
+   and fresh data, not a change to the live model.
+5. THE select block SHALL apply the recipe's selection rule to the
+   filter block's kept units and write the picked units. For the peak
+   rule it SHALL read band `1-7` of the kept rows, whose `peak` mark the
+   score block carried from the forecast code's one copy of the rule
+   (`peaks()`, `model.py:234-248`), and call the Go `PickPeaks` with the
+   held map of the stored pairs (side input `pairs`), so it picks at
+   most 10 zone-hours in total in the 7 days after the origin, at least
+   2 hours apart in one zone, only peaks (rides at or above the zone's
+   90th percentile hour and speed at or below its 25th), only in zones
+   with a held pair. No second copy of the rule SHALL exist.
+6. THE matched pairs SHALL be made once per recipe version, by a CEAP
+   pair step at Accept that calls `MatchPairs` with the seed
+   `<recipeId>/<recipeVersion>`, and stored as `PAIRS#<recipeVersion>`.
+   A new data version SHALL not re-pair, so a running measure keeps its
+   pairs. A pair whose zone leaves the zone set SHALL be dropped from
+   select and named in its output; re-pairing needs a new recipe
+   version.
+7. THE arm block SHALL run between select and send, as CEAP code under
+   its own role, and SHALL write the dated target list. FOR zone-hours,
+   the arms SHALL be fixed by the stored pairs: select gets only the
+   treated zones, and arm adds the held twin rows as the holdout arm.
+8. FOR person units, the arm SHALL be a hash of the unit key salted with
    the recipe's arm secret, which no block role can read. Its share
    SHALL be the recipe's holdout (20% default). A migrated program SHALL
    keep its program id as the arm salt, so its running arms do not
    change. A code score or select app SHALL not be accepted on a recipe
    whose arms are unsalted.
-8. THE arm names SHALL be `treated` and `holdout` everywhere.
-9. A run on replay data SHALL be labelled "practice", SHALL write its
+9. THE arm names SHALL be `treated` and `holdout` everywhere.
+10. A run on replay data SHALL be labelled "practice", SHALL write its
    target list, and SHALL not send.
 
 ### Requirement 9: The recipe page with blocks
@@ -497,7 +576,8 @@ blocks, so that I know what runs, when and for how much.
    code), its state, its last run, its next run, its cost of the last
    run, its counts and its output in one plain sentence.
 3. THE block states SHALL be: `ready`, `running`, `passed`, `failed`,
-   `waiting for accept`, `waiting for approval`, `paused`, `off`. Each
+   `waiting for accept`, `waiting for approval`, `expired`, `paused`,
+   `off`. Each
    failure SHALL be in plain words.
 4. THE page SHALL list the moves of the live pointer, newest first,
    with the auto-promotion line and rollback of Requirement 6.5.
@@ -517,8 +597,12 @@ bar, so that a weak model never picks my targets.
 1. `forecast` SHALL pass when its WAPE gain over the seasonal baseline
    (7 days earlier for days 1-7, 14 days earlier for days 8-14) is at
    least 10% in both bands on the 8-fold rolling-origin backtest (as
-   48b), for every measure the recipe forecasts. Else the baseline
-   SHALL be the model, named so.
+   48b). Each measure SHALL pass or fall back on its own, as today
+   (`forecast_measure`, `model.py`): a measure that fails uses the
+   seasonal baseline as its forecast, and the method (`model` or
+   `baseline`) SHALL be shown per measure. The judge's `passed` SHALL
+   mean the main measure (the first the recipe names) passed in both
+   bands.
 2. `classify` SHALL use the brain gate (spec 44c): rare outcomes on the
    PR-AUC and recall gap lower bounds, others on the AUC gap and the
    top-10% gain, both with the calibration bar.
@@ -558,7 +642,8 @@ blocks, so that CEAP uses what I know about my business.
    share, lags per band, calendar and holiday switches. No code and no
    prompt-written code SHALL fill them, because the backtest rebuilds
    features per fold from history up to the fold's origin.
-3. THE train, judge, accept, store and monitor blocks, the experiment
+3. THE train, judge, accept, store, monitor and arm blocks, the pair
+   step, the experiment
    flow's blocks, the filter block's eligibility, opt-out, quality and
    trust steps, the leak check, the cost check and the later time
    window test SHALL be CEAP's code only.
@@ -649,12 +734,18 @@ data, so that I can see the idea end to end.
    error and gain as a separate fact. The practice SHALL read "checked
    on your data" only after a real, non-practice pair measure of sent
    peak pushes (Requirement 18.1) gives a result.
-2. **Trip time in slow zone-hours.** A second `forecast` recipe on
-   speed SHALL select the slowest zone-hours, with its measured error.
-3. **Repeat buyers.** A `classify` recipe on online_retail_full with an
-   event label (an invoice in the 90 days after the as-of day),
-   compiled to a goal custom outcome, SHALL select customers likely to
-   buy again, with a 20% holdout and a "list only" destination.
+2. **Trip time in slow zone-hours.** A second `forecast` recipe with
+   measures speed (main) and rides SHALL select the 10 slowest
+   zone-hours a day by the lowest-N-per-group rule (group = day), after
+   a business rule that keeps zone-hours with a rides forecast of at
+   least 50, with its measured error.
+3. **Repeat buyers.** A `classify` recipe on online_retail_full with
+   the event label "the same customer orders again within 90 days",
+   compiled to the shop `repurchase` outcome on order grain with
+   horizon 90, SHALL score each customer by their latest order on or
+   before the as-of day 2011-08-01, so the horizon ends on 2011-10-30,
+   before the data ends in Dec 2011. It SHALL select customers likely
+   to buy again, with a 20% holdout and a "list only" destination.
 4. EACH proof SHALL run one train run, one selection run and one
    practice measure (Requirement 18) on a past origin, labelled
    "practice". Proofs SHALL have no schedule.
@@ -681,7 +772,8 @@ bill.
    SHALL pause that schedule and read "paused after 3 failed runs".
 6. AT most 4 recipe flows (a chosen cap) SHALL run at once per account,
    so the shared block job and the Lambda limit are not exhausted. More
-   SHALL wait.
+   SHALL wait. A run that waits for a person SHALL hold no slot
+   (Requirement 4.11).
 7. EVERY block run SHALL publish metrics in one namespace: runs, failures,
    duration, rows in and out, and rejections by reason. Each recipe
    SHALL have one alarm on failed flow runs.
@@ -706,11 +798,21 @@ every send counted, so that no one is reached who should not be.
    and each run SHALL count rejections by reason in its output.
 3. FOR zone-hours, only quality and business rule steps apply.
 4. EVERY send SHALL go through the program executors (route, handoff,
-   list only) and the arbiter, so the per-person cap of one action a
-   day across programs and recipes holds.
-5. THE recipe SHALL keep the approve mode of its program: `every_run`
-   for peak pushes means each run waits for a person's approval before
-   send. A migrated program SHALL keep its approve mode.
+   list only) and the arbiter. THE arbiter SHALL give a recipe's route
+   and handoff actions the shared person key when the recipe's unit is
+   a person unit, so the cap of one action a person a day holds across
+   programs and recipes, and a per-zone key (one key per zone a day,
+   cap 10 by default, a chosen team setting equal to `PeakSlots`) when
+   the unit is a zone-hour. Route and handoff programs that are not
+   recipes SHALL stay uncapped until migration; a migrated route or
+   handoff program on a person unit SHALL gain the person key, and the
+   migration SHALL report how many of its last 14 days of actions
+   would have been deferred.
+5. THE approve mode SHALL be one of `first_run` (the first score run
+   after each Accept waits for approval), `every_run` (each run waits;
+   peak pushes) or `accepted_version` (sends once the version is
+   accepted). A migrated program SHALL keep its approve mode, including
+   `first_run` (`act/program/values.go:19`).
 6. EACH recipe SHALL have a delivery rate limit (per second and burst),
    applied with the app-call token bucket.
 7. THE send block SHALL write a delivered list and a failed list. Failed
@@ -733,7 +835,7 @@ happens, so that a timely action is not a day late.
 3. EACH event SHALL carry an event id. An event id seen in the last 24
    hours (a chosen window) SHALL be dropped as a duplicate.
 4. THE event SHALL pass the filter block's steps, the arm assignment of
-   Requirement 8.7, the arbiter, the approve mode and the rate limit
+   Requirement 8.8, the arbiter, the approve mode and the rate limit
    before any send.
 5. AN opted-out person SHALL be refused at once, and the refusal
    counted.
