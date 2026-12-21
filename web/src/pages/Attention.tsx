@@ -10,6 +10,7 @@ import { Icon } from '../ui/Icon';
 import { useSharedWithMe } from '../lib/shared';
 import { isTestCopy } from '../lib/testData';
 import { useUnit } from '../lib/unit';
+import { SOON_MS, useSoon } from '../lib/soon';
 import { findProposal, ProposalCard, useProposals } from './Proposal';
 
 type DatasetSummary = components['schemas']['DatasetSummary'];
@@ -87,11 +88,12 @@ function useAttention(ids: string[]): { items: AttentionItem[]; checking: boolea
   const mine = (datasets.data?.items ?? []).filter((d) => !shared.has(d.id) && !isTestCopy(d.id));
   const ready = mine.map((d) => d.id);
   const grown = mine.filter((d) => d.version > 1).map((d) => d.id);
-  const insights = useQueries({ queries: grown.map((id) => ({ queryKey: ['insights', id], queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });
-  const needs = useQueries({ queries: ready.map((id) => ({ queryKey: ['needs', id], queryFn: async () => readData(await api.GET('/datasets/{id}/needs', { params: { path: { id } } })) })) });
+  const soon = useSoon(SOON_MS * 2);
+  const insights = useQueries({ queries: grown.map((id) => ({ queryKey: ['insights', id], enabled: soon, queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });
+  const needs = useQueries({ queries: ready.map((id) => ({ queryKey: ['needs', id], enabled: soon, queryFn: async () => readData(await api.GET('/datasets/{id}/needs', { params: { path: { id } } })) })) });
   const runs = useQueries({ queries: ids.map((id) => runsQuery(api, id)) });
   const configs = useQueries({ queries: ids.map((id) => ({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) })) });
-  const checking = [datasets, apps, ...insights, ...needs, ...runs, ...configs].some((q) => q.isLoading);
+  const checking = !soon || [datasets, apps, ...insights, ...needs, ...runs, ...configs].some((q) => q.isLoading);
   const items = [
     ...ids.flatMap((id, i) => findRunItems(id, runs[i].data?.items ?? [])),
     ...findDatasetItems(mine),
