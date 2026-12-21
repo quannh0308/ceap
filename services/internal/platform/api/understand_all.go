@@ -196,9 +196,10 @@ func (s *Server) understandFamily(ctx context.Context, id string) (string, error
 	return StepQuestions, s.deps.AskLater.AskFamilyLater(ctx, f.ID)
 }
 
-// needsCube is whether the story member's cube was never built, or was built on another time than its plan reads now.
+// needsCube is whether the story member's cube was never built, was skipped by a load that found no shape the story
+// member has now, or was built on another time than its plan reads now.
 func needsCube(st cube.State, found bool, p cube.Plan) bool {
-	return !found || st.Status == cube.StatusBuilt && p.TimeFrom != nil && !st.ReadsTimeOf(p)
+	return !found || st.Status == cube.StatusSkipped || st.Status == cube.StatusBuilt && p.TimeFrom != nil && !st.ReadsTimeOf(p)
 }
 
 // hasCurrentQuestions is whether the family's questions for its role were asked by this engine on this cube.

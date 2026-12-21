@@ -74,8 +74,11 @@ func TestTheSweepBuildsAgainACubeThatReadTheWrongTime(t *testing.T) {
 	if st.ReadsTimeOf(p) {
 		t.Fatal("a cube built on the shipping deadline reads the purchase date")
 	}
+	if !needsCube(st, true, p) || !needsCube(cube.State{Status: cube.StatusSkipped}, true, cube.Plan{}) {
+		t.Fatal("a cube on the wrong time, or one a load skipped before its table had a shape, needs a build")
+	}
 	st.TimeFrom = "olist_orders.order_purchase_timestamp"
-	if !st.ReadsTimeOf(p) || !(cube.State{}).ReadsTimeOf(cube.Plan{}) {
-		t.Fatal("a cube on the plan's own time needs no new build")
+	if !st.ReadsTimeOf(p) || !(cube.State{}).ReadsTimeOf(cube.Plan{}) || needsCube(st, true, p) || needsCube(cube.State{Status: cube.StatusBuilding}, true, p) {
+		t.Fatal("a cube on the plan's own time, or one building, needs no new build")
 	}
 }
