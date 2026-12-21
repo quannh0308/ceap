@@ -133,7 +133,7 @@ def classify_trials(
         if so_far + step > cap:
             refused = (
                 f"trial {i + 1} refused: {so_far:.3f} USD spent and the next costs about "
-                f"{step:.3f} USD; the cap is {cap:.2f} USD"
+                f"{step:.4f} USD; the cap is {cap:.3f} USD"
             )
             break
         t0 = time.time()
@@ -155,7 +155,7 @@ def classify_trials(
         "sampleRows": {"fit": int(len(fit)), "check": int(len(check))},
         "seconds": round(time.time() - started, 1),
     }
-    words = f"Ran {len(trials)} trials on {len(fit):,} sampled rows for {cost:.2f} USD."
+    words = f"Ran {len(trials)} trials on {len(fit):,} sampled rows for {cost:.3f} USD."
     if refused:
         words += " " + refused.capitalize() + "."
     return Result(words, data, (len(fit) + len(check), len(trials), 0), cost)

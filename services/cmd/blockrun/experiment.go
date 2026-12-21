@@ -126,7 +126,7 @@ func (d *trainDeps) runSetup(ctx context.Context, b *runner.BlockInput) (runner.
 	_ = json.Unmarshal(raw, &recipe)
 	out := map[string]any{"proposed": recipe, "changedBlocks": changed, "trialPlan": plan, "compiledProposed": proposed, "compiledLive": now,
 		"liveVersion": live.RecipeVersion, "capUsd": cost.CapUSD, "costSoFar": cost.CostUSD, "maxTrials": caps.Trials, "liveParams": d.championParams(ctx, b.Flow.RecipeID, live)}
-	words := fmt.Sprintf("Version %d changes %s; up to %d trials under %.2f USD, %.2f USD spent so far.", b.Flow.RecipeVersion, strings.Join(changed, ", "),
+	words := fmt.Sprintf("Version %d changes %s; up to %d trials under %.3f USD, %.3f USD spent so far.", b.Flow.RecipeVersion, strings.Join(changed, ", "),
 		caps.Trials, cost.CapUSD, cost.CostUSD)
 	return runner.Output{Data: out, Sentence: words}, nil
 }
@@ -189,7 +189,7 @@ func (d *trainDeps) runCompare(ctx context.Context, b *runner.BlockInput) (runne
 			"gap": t.Value - t.Live, "gapLow": t.GapLow, "passed": ok})
 	}
 	refused, _ := b.Main.Data["refused"].(string)
-	words := fmt.Sprintf("%d of %d trials beat the live setting on the same rows; the experiment has spent %.3f of %.2f USD.", passed, len(rows), cost.CostUSD, cost.CapUSD)
+	words := fmt.Sprintf("%d of %d trials beat the live setting on the same rows; the experiment has spent %.3f of %.3f USD.", passed, len(rows), cost.CostUSD, cost.CapUSD)
 	if refused != "" {
 		words += " " + capitalize(refused) + "."
 	}
