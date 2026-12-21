@@ -399,19 +399,19 @@ func (e ConnectorRunStatus) Valid() bool {
 
 // Defines values for DataAnswerState.
 const (
-	CanLearn DataAnswerState = "can_learn"
-	Missing  DataAnswerState = "missing"
-	Refused  DataAnswerState = "refused"
+	DataAnswerStateCanLearn DataAnswerState = "can_learn"
+	DataAnswerStateMissing  DataAnswerState = "missing"
+	DataAnswerStateRefused  DataAnswerState = "refused"
 )
 
 // Valid indicates whether the value is a known member of the DataAnswerState enum.
 func (e DataAnswerState) Valid() bool {
 	switch e {
-	case CanLearn:
+	case DataAnswerStateCanLearn:
 		return true
-	case Missing:
+	case DataAnswerStateMissing:
 		return true
-	case Refused:
+	case DataAnswerStateRefused:
 		return true
 	default:
 		return false
@@ -1492,6 +1492,111 @@ func (e ReadoutStatus) Valid() bool {
 	}
 }
 
+// Defines values for RecipeBlockProposalSource.
+const (
+	RecipeBlockProposalSourceCode    RecipeBlockProposalSource = "code"
+	RecipeBlockProposalSourceDefault RecipeBlockProposalSource = "default"
+	RecipeBlockProposalSourcePrompt  RecipeBlockProposalSource = "prompt"
+)
+
+// Valid indicates whether the value is a known member of the RecipeBlockProposalSource enum.
+func (e RecipeBlockProposalSource) Valid() bool {
+	switch e {
+	case RecipeBlockProposalSourceCode:
+		return true
+	case RecipeBlockProposalSourceDefault:
+		return true
+	case RecipeBlockProposalSourcePrompt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeEventResultState.
+const (
+	RecipeEventResultStateDuplicate RecipeEventResultState = "duplicate"
+	RecipeEventResultStateRefused   RecipeEventResultState = "refused"
+	RecipeEventResultStateScored    RecipeEventResultState = "scored"
+)
+
+// Valid indicates whether the value is a known member of the RecipeEventResultState enum.
+func (e RecipeEventResultState) Valid() bool {
+	switch e {
+	case RecipeEventResultStateDuplicate:
+		return true
+	case RecipeEventResultStateRefused:
+		return true
+	case RecipeEventResultStateScored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeMoveKind.
+const (
+	RecipeMoveKindAccept      RecipeMoveKind = "accept"
+	RecipeMoveKindAutoPromote RecipeMoveKind = "auto_promote"
+	RecipeMoveKindRetire      RecipeMoveKind = "retire"
+	RecipeMoveKindRollback    RecipeMoveKind = "rollback"
+)
+
+// Valid indicates whether the value is a known member of the RecipeMoveKind enum.
+func (e RecipeMoveKind) Valid() bool {
+	switch e {
+	case RecipeMoveKindAccept:
+		return true
+	case RecipeMoveKindAutoPromote:
+		return true
+	case RecipeMoveKindRetire:
+		return true
+	case RecipeMoveKindRollback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeRunRequestFlow.
+const (
+	RecipeRunRequestFlowScore RecipeRunRequestFlow = "score"
+	RecipeRunRequestFlowTrain RecipeRunRequestFlow = "train"
+)
+
+// Valid indicates whether the value is a known member of the RecipeRunRequestFlow enum.
+func (e RecipeRunRequestFlow) Valid() bool {
+	switch e {
+	case RecipeRunRequestFlowScore:
+		return true
+	case RecipeRunRequestFlowTrain:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeRunRequestMode.
+const (
+	RecipeRunRequestModePractice RecipeRunRequestMode = "practice"
+	RecipeRunRequestModeRun      RecipeRunRequestMode = "run"
+	RecipeRunRequestModeSingle   RecipeRunRequestMode = "single"
+)
+
+// Valid indicates whether the value is a known member of the RecipeRunRequestMode enum.
+func (e RecipeRunRequestMode) Valid() bool {
+	switch e {
+	case RecipeRunRequestModePractice:
+		return true
+	case RecipeRunRequestModeRun:
+		return true
+	case RecipeRunRequestModeSingle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResultSubmissionKind.
 const (
 	Answer      ResultSubmissionKind = "answer"
@@ -1957,6 +2062,72 @@ func (e GroupBy) Valid() bool {
 	}
 }
 
+// Defines values for RecipeBlock.
+const (
+	RecipeBlockAccept   RecipeBlock = "accept"
+	RecipeBlockArm      RecipeBlock = "arm"
+	RecipeBlockCompare  RecipeBlock = "compare"
+	RecipeBlockData     RecipeBlock = "data"
+	RecipeBlockFeatures RecipeBlock = "features"
+	RecipeBlockFilter   RecipeBlock = "filter"
+	RecipeBlockJudge    RecipeBlock = "judge"
+	RecipeBlockMeasure  RecipeBlock = "measure"
+	RecipeBlockMonitor  RecipeBlock = "monitor"
+	RecipeBlockPromote  RecipeBlock = "promote"
+	RecipeBlockScore    RecipeBlock = "score"
+	RecipeBlockSelect   RecipeBlock = "select"
+	RecipeBlockSend     RecipeBlock = "send"
+	RecipeBlockSetup    RecipeBlock = "setup"
+	RecipeBlockStore    RecipeBlock = "store"
+	RecipeBlockTarget   RecipeBlock = "target"
+	RecipeBlockTrain    RecipeBlock = "train"
+	RecipeBlockTrial    RecipeBlock = "trial"
+)
+
+// Valid indicates whether the value is a known member of the RecipeBlock enum.
+func (e RecipeBlock) Valid() bool {
+	switch e {
+	case RecipeBlockAccept:
+		return true
+	case RecipeBlockArm:
+		return true
+	case RecipeBlockCompare:
+		return true
+	case RecipeBlockData:
+		return true
+	case RecipeBlockFeatures:
+		return true
+	case RecipeBlockFilter:
+		return true
+	case RecipeBlockJudge:
+		return true
+	case RecipeBlockMeasure:
+		return true
+	case RecipeBlockMonitor:
+		return true
+	case RecipeBlockPromote:
+		return true
+	case RecipeBlockScore:
+		return true
+	case RecipeBlockSelect:
+		return true
+	case RecipeBlockSend:
+		return true
+	case RecipeBlockSetup:
+		return true
+	case RecipeBlockStore:
+		return true
+	case RecipeBlockTarget:
+		return true
+	case RecipeBlockTrain:
+		return true
+	case RecipeBlockTrial:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetDatasetParamsInclude.
 const (
 	Profile GetDatasetParamsInclude = "profile"
@@ -2286,6 +2457,13 @@ type AppSummary struct {
 
 // AppSummaryRuntime defines model for AppSummary.Runtime.
 type AppSummaryRuntime string
+
+// AppUploaded defines model for AppUploaded.
+type AppUploaded struct {
+	App    string    `json:"app"`
+	Blocks *[]string `json:"blocks,omitempty"`
+	Sha256 string    `json:"sha256"`
+}
 
 // ArmStats defines model for ArmStats.
 type ArmStats struct {
@@ -5556,6 +5734,9 @@ type ModelPageLine struct {
 	Text string `json:"text"`
 }
 
+// ModelRecipeJson A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
+type ModelRecipeJson map[string]any
+
 // ModelRemedy defines model for ModelRemedy.
 type ModelRemedy struct {
 	CanRollBack bool          `json:"canRollBack"`
@@ -6782,6 +6963,236 @@ type Recipe struct {
 	} `json:"split,omitempty"`
 }
 
+// RecipeAccept defines model for RecipeAccept.
+type RecipeAccept struct {
+	ModelVersion  *int    `json:"modelVersion,omitempty"`
+	RecipeVersion *int    `json:"recipeVersion,omitempty"`
+	RunId         *string `json:"runId,omitempty"`
+}
+
+// RecipeAppRef defines model for RecipeAppRef.
+type RecipeAppRef struct {
+	App    string `json:"app"`
+	Sha256 string `json:"sha256"`
+}
+
+// RecipeBlockOutput The block output envelope, as the block wrote it
+type RecipeBlockOutput map[string]any
+
+// RecipeBlockProposal defines model for RecipeBlockProposal.
+type RecipeBlockProposal struct {
+	App      *RecipeAppRef              `json:"app,omitempty"`
+	Prompt   *string                    `json:"prompt,omitempty"`
+	Settings *map[string]any            `json:"settings,omitempty"`
+	Source   *RecipeBlockProposalSource `json:"source,omitempty"`
+}
+
+// RecipeBlockProposalSource defines model for RecipeBlockProposal.Source.
+type RecipeBlockProposalSource string
+
+// RecipeBlockState defines model for RecipeBlockState.
+type RecipeBlockState struct {
+	Block    string   `json:"block"`
+	CostUsd  *float32 `json:"costUsd,omitempty"`
+	In       *int64   `json:"in,omitempty"`
+	Out      *int64   `json:"out,omitempty"`
+	Rejected *int64   `json:"rejected,omitempty"`
+	Sentence *string  `json:"sentence,omitempty"`
+	State    string   `json:"state"`
+}
+
+// RecipeCreate defines model for RecipeCreate.
+type RecipeCreate struct {
+	Prompt *string `json:"prompt,omitempty"`
+
+	// Recipe A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
+	Recipe *ModelRecipeJson `json:"recipe,omitempty"`
+}
+
+// RecipeDetail defines model for RecipeDetail.
+type RecipeDetail struct {
+	Live  *RecipeLive  `json:"live,omitempty"`
+	Moves []RecipeMove `json:"moves"`
+
+	// Recipe A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
+	Recipe ModelRecipeJson `json:"recipe"`
+	Runs   []RecipeRun     `json:"runs"`
+
+	// Version The version shown
+	Version  int                 `json:"version"`
+	Versions []RecipeVersionInfo `json:"versions"`
+	Words    []RecipeSentence    `json:"words"`
+}
+
+// RecipeEvent defines model for RecipeEvent.
+type RecipeEvent struct {
+	EventId string          `json:"eventId"`
+	Record  *map[string]any `json:"record,omitempty"`
+	UnitKey string          `json:"unitKey"`
+}
+
+// RecipeEventResult defines model for RecipeEventResult.
+type RecipeEventResult struct {
+	Reason *string                `json:"reason,omitempty"`
+	State  RecipeEventResultState `json:"state"`
+}
+
+// RecipeEventResultState defines model for RecipeEventResult.State.
+type RecipeEventResultState string
+
+// RecipeList defines model for RecipeList.
+type RecipeList struct {
+	Recipes []RecipeSummary `json:"recipes"`
+}
+
+// RecipeListRow defines model for RecipeListRow.
+type RecipeListRow struct {
+	Holdout  int                `json:"holdout"`
+	ListDate openapi_types.Date `json:"listDate"`
+	Measure  *string            `json:"measure,omitempty"`
+	Practice *bool              `json:"practice,omitempty"`
+	RunId    string             `json:"runId"`
+	Sent     *int               `json:"sent,omitempty"`
+	Treated  int                `json:"treated"`
+}
+
+// RecipeLists defines model for RecipeLists.
+type RecipeLists struct {
+	Lists []RecipeListRow `json:"lists"`
+}
+
+// RecipeLive defines model for RecipeLive.
+type RecipeLive struct {
+	AcceptedAt    time.Time `json:"acceptedAt"`
+	AcceptedBy    string    `json:"acceptedBy"`
+	ModelVersion  int       `json:"modelVersion"`
+	RecipeVersion int       `json:"recipeVersion"`
+}
+
+// RecipeMove defines model for RecipeMove.
+type RecipeMove struct {
+	At     time.Time      `json:"at"`
+	By     string         `json:"by"`
+	From   *RecipePointer `json:"from,omitempty"`
+	Kind   RecipeMoveKind `json:"kind"`
+	Reason *string        `json:"reason,omitempty"`
+	To     RecipePointer  `json:"to"`
+}
+
+// RecipeMoveKind defines model for RecipeMove.Kind.
+type RecipeMoveKind string
+
+// RecipeMoveResult defines model for RecipeMoveResult.
+type RecipeMoveResult struct {
+	Move *RecipeMove       `json:"move,omitempty"`
+	Run  *RecipeRunStarted `json:"run,omitempty"`
+}
+
+// RecipePointer defines model for RecipePointer.
+type RecipePointer struct {
+	ModelVersion  int `json:"modelVersion"`
+	RecipeVersion int `json:"recipeVersion"`
+}
+
+// RecipeProblem defines model for RecipeProblem.
+type RecipeProblem struct {
+	Field  string `json:"field"`
+	Reason string `json:"reason"`
+}
+
+// RecipeRollback defines model for RecipeRollback.
+type RecipeRollback struct {
+	ModelVersion  *int `json:"modelVersion,omitempty"`
+	RecipeVersion *int `json:"recipeVersion,omitempty"`
+}
+
+// RecipeRun defines model for RecipeRun.
+type RecipeRun struct {
+	Blocks        []RecipeBlockState `json:"blocks"`
+	Error         *string            `json:"error,omitempty"`
+	Flow          string             `json:"flow"`
+	Mode          string             `json:"mode"`
+	ModelVersion  *int               `json:"modelVersion,omitempty"`
+	RecipeVersion int                `json:"recipeVersion"`
+	RunId         string             `json:"runId"`
+	StartedAt     *time.Time         `json:"startedAt,omitempty"`
+
+	// State running, waiting, expired, resumed, passed or failed
+	State        string     `json:"state"`
+	WaitExpires  *time.Time `json:"waitExpires,omitempty"`
+	WaitingBlock *string    `json:"waitingBlock,omitempty"`
+}
+
+// RecipeRunRequest defines model for RecipeRunRequest.
+type RecipeRunRequest struct {
+	Block         *string               `json:"block,omitempty"`
+	Flow          RecipeRunRequestFlow  `json:"flow"`
+	Mode          *RecipeRunRequestMode `json:"mode,omitempty"`
+	Origin        *openapi_types.Date   `json:"origin,omitempty"`
+	RecipeVersion *int                  `json:"recipeVersion,omitempty"`
+}
+
+// RecipeRunRequestFlow defines model for RecipeRunRequest.Flow.
+type RecipeRunRequestFlow string
+
+// RecipeRunRequestMode defines model for RecipeRunRequest.Mode.
+type RecipeRunRequestMode string
+
+// RecipeRunStarted defines model for RecipeRunStarted.
+type RecipeRunStarted struct {
+	Flow          string  `json:"flow"`
+	RecipeVersion int     `json:"recipeVersion"`
+	Resumes       *string `json:"resumes,omitempty"`
+	RunId         string  `json:"runId"`
+}
+
+// RecipeSaved defines model for RecipeSaved.
+type RecipeSaved struct {
+	NotFilled *[]string       `json:"notFilled,omitempty"`
+	Problems  []RecipeProblem `json:"problems"`
+
+	// Recipe A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
+	Recipe   *ModelRecipeJson  `json:"recipe,omitempty"`
+	RecipeId *string           `json:"recipeId,omitempty"`
+	Saved    bool              `json:"saved"`
+	Version  *int              `json:"version,omitempty"`
+	Words    *[]RecipeSentence `json:"words,omitempty"`
+}
+
+// RecipeSentence defines model for RecipeSentence.
+type RecipeSentence struct {
+	Block    string `json:"block"`
+	Sentence string `json:"sentence"`
+
+	// Source Who fills the block, in words: CEAP default, Your prompt or Your code
+	Source *string `json:"source,omitempty"`
+}
+
+// RecipeSummary defines model for RecipeSummary.
+type RecipeSummary struct {
+	ChampionMetric *string     `json:"championMetric,omitempty"`
+	LastListSize   *int        `json:"lastListSize,omitempty"`
+	Live           *RecipeLive `json:"live,omitempty"`
+	Purpose        string      `json:"purpose"`
+	RecipeId       string      `json:"recipeId"`
+	Title          string      `json:"title"`
+	Unit           *string     `json:"unit,omitempty"`
+}
+
+// RecipeVersionInfo defines model for RecipeVersionInfo.
+type RecipeVersionInfo struct {
+	At      time.Time `json:"at"`
+	From    *int      `json:"from,omitempty"`
+	MadeBy  string    `json:"madeBy"`
+	MadeHow string    `json:"madeHow"`
+	Version int       `json:"version"`
+}
+
+// RecipeVersionRef defines model for RecipeVersionRef.
+type RecipeVersionRef struct {
+	RecipeVersion int `json:"recipeVersion"`
+}
+
 // RemedyEvent defines model for RemedyEvent.
 type RemedyEvent struct {
 	Action  string `json:"action"`
@@ -7938,6 +8349,15 @@ type ObjectKind = string
 // PinId defines model for PinId.
 type PinId = string
 
+// RecipeBlock defines model for RecipeBlock.
+type RecipeBlock string
+
+// RecipeId defines model for RecipeId.
+type RecipeId = string
+
+// RecipeRunId defines model for RecipeRunId.
+type RecipeRunId = string
+
 // SourceId defines model for SourceId.
 type SourceId = string
 
@@ -8263,6 +8683,27 @@ type SetPeakFeePolicyJSONRequestBody = PeakFeePolicy
 
 // SetEmptyReadingJSONRequestBody defines body for SetEmptyReading for application/json ContentType.
 type SetEmptyReadingJSONRequestBody = ReadingChoice
+
+// CreateRecipeJSONRequestBody defines body for CreateRecipe for application/json ContentType.
+type CreateRecipeJSONRequestBody = RecipeCreate
+
+// AcceptRecipeJSONRequestBody defines body for AcceptRecipe for application/json ContentType.
+type AcceptRecipeJSONRequestBody = RecipeAccept
+
+// ProposeRecipeBlockJSONRequestBody defines body for ProposeRecipeBlock for application/json ContentType.
+type ProposeRecipeBlockJSONRequestBody = RecipeBlockProposal
+
+// PostRecipeEventJSONRequestBody defines body for PostRecipeEvent for application/json ContentType.
+type PostRecipeEventJSONRequestBody = RecipeEvent
+
+// StartRecipeExperimentJSONRequestBody defines body for StartRecipeExperiment for application/json ContentType.
+type StartRecipeExperimentJSONRequestBody = RecipeVersionRef
+
+// RollbackRecipeJSONRequestBody defines body for RollbackRecipe for application/json ContentType.
+type RollbackRecipeJSONRequestBody = RecipeRollback
+
+// StartRecipeRunJSONRequestBody defines body for StartRecipeRun for application/json ContentType.
+type StartRecipeRunJSONRequestBody = RecipeRunRequest
 
 // CreateMemoJSONRequestBody defines body for CreateMemo for application/json ContentType.
 type CreateMemoJSONRequestBody = MemoInput
@@ -8944,6 +9385,13 @@ type ClientInterface interface {
 	// Corresponds with POST /families/{id}/actions/{planId}/accept (the `AcceptModelAction` operationId).
 	AcceptModelAction(ctx context.Context, id DatasetId, planId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// UploadFamilyAppWithBody Upload a block app bundle as a zip; CEAP checks its manifest, runs the contract test and stores it by its SHA-256
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/apps (the `UploadFamilyApp` operationId).
+	UploadFamilyAppWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// AskCeapWithBody Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 	//
 	// Takes any type of body and a specified content type.
@@ -9100,6 +9548,129 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
 	SetEmptyReading(ctx context.Context, id DatasetId, body SetEmptyReadingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListRecipes List the model recipes of a family with purpose, unit, live pointer, champion metric and last list size
+	//
+	// Corresponds with GET /families/{id}/recipes (the `ListRecipes` operationId).
+	ListRecipes(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateRecipeWithBody Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/recipes (the `CreateRecipe` operationId).
+	CreateRecipeWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// CreateRecipe Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/recipes (the `CreateRecipe` operationId).
+	CreateRecipe(ctx context.Context, id DatasetId, body CreateRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRecipe Read one model recipe, its live pointer, moves, block states and last runs, with one plain sentence per block
+	//
+	// Corresponds with GET /families/{id}/recipes/{rid} (the `GetRecipe` operationId).
+	GetRecipe(ctx context.Context, id DatasetId, rid RecipeId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptRecipeWithBody Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/accept (the `AcceptRecipe` operationId).
+	AcceptRecipeWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// AcceptRecipe Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/accept (the `AcceptRecipe` operationId).
+	AcceptRecipe(ctx context.Context, id DatasetId, rid RecipeId, body AcceptRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ProposeRecipeBlockWithBody Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/blocks/{block} (the `ProposeRecipeBlock` operationId).
+	ProposeRecipeBlockWithBody(ctx context.Context, id DatasetId, rid RecipeId, block RecipeBlock, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ProposeRecipeBlock Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/blocks/{block} (the `ProposeRecipeBlock` operationId).
+	ProposeRecipeBlock(ctx context.Context, id DatasetId, rid RecipeId, block RecipeBlock, body ProposeRecipeBlockJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostRecipeEventWithBody Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/events (the `PostRecipeEvent` operationId).
+	PostRecipeEventWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostRecipeEvent Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/events (the `PostRecipeEvent` operationId).
+	PostRecipeEvent(ctx context.Context, id DatasetId, rid RecipeId, body PostRecipeEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartRecipeExperimentWithBody Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
+	StartRecipeExperimentWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartRecipeExperiment Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
+	StartRecipeExperiment(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeExperimentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRecipeLists Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
+	//
+	// Corresponds with GET /families/{id}/recipes/{rid}/lists (the `GetRecipeLists` operationId).
+	GetRecipeLists(ctx context.Context, id DatasetId, rid RecipeId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RollbackRecipeWithBody Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/rollback (the `RollbackRecipe` operationId).
+	RollbackRecipeWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// RollbackRecipe Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/rollback (the `RollbackRecipe` operationId).
+	RollbackRecipe(ctx context.Context, id DatasetId, rid RecipeId, body RollbackRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartRecipeRunWithBody Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/runs (the `StartRecipeRun` operationId).
+	StartRecipeRunWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// StartRecipeRun Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/runs (the `StartRecipeRun` operationId).
+	StartRecipeRun(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ApproveRecipeRun Approve one run's list; a new execution resumes the run at send from its saved block outputs
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/runs/{runId}/approve (the `ApproveRecipeRun` operationId).
+	ApproveRecipeRun(ctx context.Context, id DatasetId, rid RecipeId, runId RecipeRunId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRecipeBlockOutput Read the output JSON of one block of one run
+	//
+	// Corresponds with GET /families/{id}/recipes/{rid}/runs/{runId}/blocks/{block} (the `GetRecipeBlockOutput` operationId).
+	GetRecipeBlockOutput(ctx context.Context, id DatasetId, rid RecipeId, runId RecipeRunId, block RecipeBlock, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetUnderstood Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
 	//
@@ -11144,6 +11715,23 @@ func (c *Client) AcceptModelAction(ctx context.Context, id DatasetId, planId str
 	return c.Client.Do(req)
 }
 
+// UploadFamilyAppWithBody Upload a block app bundle as a zip; CEAP checks its manifest, runs the contract test and stores it by its SHA-256
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/apps (the `UploadFamilyApp` operationId).
+func (c *Client) UploadFamilyAppWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewUploadFamilyAppRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // AskCeapWithBody Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 //
 // Takes any type of body and a specified content type.
@@ -11541,6 +12129,319 @@ func (c *Client) SetEmptyReadingWithBody(ctx context.Context, id DatasetId, cont
 // Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
 func (c *Client) SetEmptyReading(ctx context.Context, id DatasetId, body SetEmptyReadingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetEmptyReadingRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListRecipes List the model recipes of a family with purpose, unit, live pointer, champion metric and last list size
+//
+// Corresponds with GET /families/{id}/recipes (the `ListRecipes` operationId).
+func (c *Client) ListRecipes(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListRecipesRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateRecipeWithBody Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/recipes (the `CreateRecipe` operationId).
+func (c *Client) CreateRecipeWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateRecipeRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// CreateRecipe Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/recipes (the `CreateRecipe` operationId).
+func (c *Client) CreateRecipe(ctx context.Context, id DatasetId, body CreateRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewCreateRecipeRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRecipe Read one model recipe, its live pointer, moves, block states and last runs, with one plain sentence per block
+//
+// Corresponds with GET /families/{id}/recipes/{rid} (the `GetRecipe` operationId).
+func (c *Client) GetRecipe(ctx context.Context, id DatasetId, rid RecipeId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRecipeRequest(c.Server, id, rid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptRecipeWithBody Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/accept (the `AcceptRecipe` operationId).
+func (c *Client) AcceptRecipeWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptRecipeRequestWithBody(c.Server, id, rid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// AcceptRecipe Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/accept (the `AcceptRecipe` operationId).
+func (c *Client) AcceptRecipe(ctx context.Context, id DatasetId, rid RecipeId, body AcceptRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewAcceptRecipeRequest(c.Server, id, rid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ProposeRecipeBlockWithBody Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/blocks/{block} (the `ProposeRecipeBlock` operationId).
+func (c *Client) ProposeRecipeBlockWithBody(ctx context.Context, id DatasetId, rid RecipeId, block RecipeBlock, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewProposeRecipeBlockRequestWithBody(c.Server, id, rid, block, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ProposeRecipeBlock Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/blocks/{block} (the `ProposeRecipeBlock` operationId).
+func (c *Client) ProposeRecipeBlock(ctx context.Context, id DatasetId, rid RecipeId, block RecipeBlock, body ProposeRecipeBlockJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewProposeRecipeBlockRequest(c.Server, id, rid, block, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostRecipeEventWithBody Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/events (the `PostRecipeEvent` operationId).
+func (c *Client) PostRecipeEventWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostRecipeEventRequestWithBody(c.Server, id, rid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostRecipeEvent Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/events (the `PostRecipeEvent` operationId).
+func (c *Client) PostRecipeEvent(ctx context.Context, id DatasetId, rid RecipeId, body PostRecipeEventJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostRecipeEventRequest(c.Server, id, rid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartRecipeExperimentWithBody Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
+func (c *Client) StartRecipeExperimentWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartRecipeExperimentRequestWithBody(c.Server, id, rid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartRecipeExperiment Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
+func (c *Client) StartRecipeExperiment(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeExperimentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartRecipeExperimentRequest(c.Server, id, rid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRecipeLists Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
+//
+// Corresponds with GET /families/{id}/recipes/{rid}/lists (the `GetRecipeLists` operationId).
+func (c *Client) GetRecipeLists(ctx context.Context, id DatasetId, rid RecipeId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRecipeListsRequest(c.Server, id, rid)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RollbackRecipeWithBody Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/rollback (the `RollbackRecipe` operationId).
+func (c *Client) RollbackRecipeWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRollbackRecipeRequestWithBody(c.Server, id, rid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// RollbackRecipe Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/rollback (the `RollbackRecipe` operationId).
+func (c *Client) RollbackRecipe(ctx context.Context, id DatasetId, rid RecipeId, body RollbackRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewRollbackRecipeRequest(c.Server, id, rid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartRecipeRunWithBody Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/runs (the `StartRecipeRun` operationId).
+func (c *Client) StartRecipeRunWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartRecipeRunRequestWithBody(c.Server, id, rid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// StartRecipeRun Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/runs (the `StartRecipeRun` operationId).
+func (c *Client) StartRecipeRun(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewStartRecipeRunRequest(c.Server, id, rid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ApproveRecipeRun Approve one run's list; a new execution resumes the run at send from its saved block outputs
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/runs/{runId}/approve (the `ApproveRecipeRun` operationId).
+func (c *Client) ApproveRecipeRun(ctx context.Context, id DatasetId, rid RecipeId, runId RecipeRunId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewApproveRecipeRunRequest(c.Server, id, rid, runId)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRecipeBlockOutput Read the output JSON of one block of one run
+//
+// Corresponds with GET /families/{id}/recipes/{rid}/runs/{runId}/blocks/{block} (the `GetRecipeBlockOutput` operationId).
+func (c *Client) GetRecipeBlockOutput(ctx context.Context, id DatasetId, rid RecipeId, runId RecipeRunId, block RecipeBlock, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRecipeBlockOutputRequest(c.Server, id, rid, runId, block)
 	if err != nil {
 		return nil, err
 	}
@@ -16056,6 +16957,42 @@ func NewAcceptModelActionRequest(server string, id DatasetId, planId string) (*h
 	return req, nil
 }
 
+// NewUploadFamilyAppRequestWithBody constructs an http.Request for the UploadFamilyApp method, with any body, and a specified content type
+func NewUploadFamilyAppRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/apps"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewAskCeapRequest calls the generic AskCeap builder with application/json body
 func NewAskCeapRequest(server string, id DatasetId, body AskCeapJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -16755,6 +17692,603 @@ func NewSetEmptyReadingRequestWithBody(server string, id DatasetId, contentType 
 	}
 
 	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewListRecipesRequest constructs an http.Request for the ListRecipes method
+func NewListRecipesRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewCreateRecipeRequest calls the generic CreateRecipe builder with application/json body
+func NewCreateRecipeRequest(server string, id DatasetId, body CreateRecipeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewCreateRecipeRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewCreateRecipeRequestWithBody constructs an http.Request for the CreateRecipe method, with any body, and a specified content type
+func NewCreateRecipeRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetRecipeRequest constructs an http.Request for the GetRecipe method
+func NewGetRecipeRequest(server string, id DatasetId, rid RecipeId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewAcceptRecipeRequest calls the generic AcceptRecipe builder with application/json body
+func NewAcceptRecipeRequest(server string, id DatasetId, rid RecipeId, body AcceptRecipeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewAcceptRecipeRequestWithBody(server, id, rid, "application/json", bodyReader)
+}
+
+// NewAcceptRecipeRequestWithBody constructs an http.Request for the AcceptRecipe method, with any body, and a specified content type
+func NewAcceptRecipeRequestWithBody(server string, id DatasetId, rid RecipeId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/accept"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewProposeRecipeBlockRequest calls the generic ProposeRecipeBlock builder with application/json body
+func NewProposeRecipeBlockRequest(server string, id DatasetId, rid RecipeId, block RecipeBlock, body ProposeRecipeBlockJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewProposeRecipeBlockRequestWithBody(server, id, rid, block, "application/json", bodyReader)
+}
+
+// NewProposeRecipeBlockRequestWithBody constructs an http.Request for the ProposeRecipeBlock method, with any body, and a specified content type
+func NewProposeRecipeBlockRequestWithBody(server string, id DatasetId, rid RecipeId, block RecipeBlock, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "block", block, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/blocks/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewPostRecipeEventRequest calls the generic PostRecipeEvent builder with application/json body
+func NewPostRecipeEventRequest(server string, id DatasetId, rid RecipeId, body PostRecipeEventJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostRecipeEventRequestWithBody(server, id, rid, "application/json", bodyReader)
+}
+
+// NewPostRecipeEventRequestWithBody constructs an http.Request for the PostRecipeEvent method, with any body, and a specified content type
+func NewPostRecipeEventRequestWithBody(server string, id DatasetId, rid RecipeId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/events"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartRecipeExperimentRequest calls the generic StartRecipeExperiment builder with application/json body
+func NewStartRecipeExperimentRequest(server string, id DatasetId, rid RecipeId, body StartRecipeExperimentJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartRecipeExperimentRequestWithBody(server, id, rid, "application/json", bodyReader)
+}
+
+// NewStartRecipeExperimentRequestWithBody constructs an http.Request for the StartRecipeExperiment method, with any body, and a specified content type
+func NewStartRecipeExperimentRequestWithBody(server string, id DatasetId, rid RecipeId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/experiments"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewGetRecipeListsRequest constructs an http.Request for the GetRecipeLists method
+func NewGetRecipeListsRequest(server string, id DatasetId, rid RecipeId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/lists"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewRollbackRecipeRequest calls the generic RollbackRecipe builder with application/json body
+func NewRollbackRecipeRequest(server string, id DatasetId, rid RecipeId, body RollbackRecipeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewRollbackRecipeRequestWithBody(server, id, rid, "application/json", bodyReader)
+}
+
+// NewRollbackRecipeRequestWithBody constructs an http.Request for the RollbackRecipe method, with any body, and a specified content type
+func NewRollbackRecipeRequestWithBody(server string, id DatasetId, rid RecipeId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/rollback"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewStartRecipeRunRequest calls the generic StartRecipeRun builder with application/json body
+func NewStartRecipeRunRequest(server string, id DatasetId, rid RecipeId, body StartRecipeRunJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewStartRecipeRunRequestWithBody(server, id, rid, "application/json", bodyReader)
+}
+
+// NewStartRecipeRunRequestWithBody constructs an http.Request for the StartRecipeRun method, with any body, and a specified content type
+func NewStartRecipeRunRequestWithBody(server string, id DatasetId, rid RecipeId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/runs"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
+// NewApproveRecipeRunRequest constructs an http.Request for the ApproveRecipeRun method
+func NewApproveRecipeRunRequest(server string, id DatasetId, rid RecipeId, runId RecipeRunId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "runId", runId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/runs/" + pathParam2 + "/approve"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetRecipeBlockOutputRequest constructs an http.Request for the GetRecipeBlockOutput method
+func NewGetRecipeBlockOutputRequest(server string, id DatasetId, rid RecipeId, runId RecipeRunId, block RecipeBlock) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "runId", runId, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam3 string
+
+	pathParam3, err = runtime.StyleParamWithOptions("simple", false, "block", block, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/runs/" + pathParam2 + "/blocks/" + pathParam3
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
 
 	return req, nil
 }
@@ -20952,6 +22486,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /families/{id}/actions/{planId}/accept (the `AcceptModelAction` operationId).
 	AcceptModelActionWithResponse(ctx context.Context, id DatasetId, planId string, reqEditors ...RequestEditorFn) (*AcceptModelActionResponse, error)
 
+	// UploadFamilyAppWithBodyWithResponse Upload a block app bundle as a zip; CEAP checks its manifest, runs the contract test and stores it by its SHA-256
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/apps (the `UploadFamilyApp` operationId).
+	UploadFamilyAppWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadFamilyAppResponse, error)
+
 	// AskCeapWithBodyWithResponse Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -21126,6 +22667,139 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /families/{id}/readings (the `SetEmptyReading` operationId).
 	SetEmptyReadingWithResponse(ctx context.Context, id DatasetId, body SetEmptyReadingJSONRequestBody, reqEditors ...RequestEditorFn) (*SetEmptyReadingResponse, error)
+
+	// ListRecipesWithResponse List the model recipes of a family with purpose, unit, live pointer, champion metric and last list size
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/recipes (the `ListRecipes` operationId).
+	ListRecipesWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListRecipesResponse, error)
+
+	// CreateRecipeWithBodyWithResponse Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes (the `CreateRecipe` operationId).
+	CreateRecipeWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRecipeResponse, error)
+
+	// CreateRecipeWithResponse Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes (the `CreateRecipe` operationId).
+	CreateRecipeWithResponse(ctx context.Context, id DatasetId, body CreateRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRecipeResponse, error)
+
+	// GetRecipeWithResponse Read one model recipe, its live pointer, moves, block states and last runs, with one plain sentence per block
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/recipes/{rid} (the `GetRecipe` operationId).
+	GetRecipeWithResponse(ctx context.Context, id DatasetId, rid RecipeId, reqEditors ...RequestEditorFn) (*GetRecipeResponse, error)
+
+	// AcceptRecipeWithBodyWithResponse Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/accept (the `AcceptRecipe` operationId).
+	AcceptRecipeWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptRecipeResponse, error)
+
+	// AcceptRecipeWithResponse Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/accept (the `AcceptRecipe` operationId).
+	AcceptRecipeWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body AcceptRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptRecipeResponse, error)
+
+	// ProposeRecipeBlockWithBodyWithResponse Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/blocks/{block} (the `ProposeRecipeBlock` operationId).
+	ProposeRecipeBlockWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, block RecipeBlock, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ProposeRecipeBlockResponse, error)
+
+	// ProposeRecipeBlockWithResponse Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/blocks/{block} (the `ProposeRecipeBlock` operationId).
+	ProposeRecipeBlockWithResponse(ctx context.Context, id DatasetId, rid RecipeId, block RecipeBlock, body ProposeRecipeBlockJSONRequestBody, reqEditors ...RequestEditorFn) (*ProposeRecipeBlockResponse, error)
+
+	// PostRecipeEventWithBodyWithResponse Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/events (the `PostRecipeEvent` operationId).
+	PostRecipeEventWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostRecipeEventResponse, error)
+
+	// PostRecipeEventWithResponse Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/events (the `PostRecipeEvent` operationId).
+	PostRecipeEventWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body PostRecipeEventJSONRequestBody, reqEditors ...RequestEditorFn) (*PostRecipeEventResponse, error)
+
+	// StartRecipeExperimentWithBodyWithResponse Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
+	StartRecipeExperimentWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartRecipeExperimentResponse, error)
+
+	// StartRecipeExperimentWithResponse Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
+	StartRecipeExperimentWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeExperimentJSONRequestBody, reqEditors ...RequestEditorFn) (*StartRecipeExperimentResponse, error)
+
+	// GetRecipeListsWithResponse Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/recipes/{rid}/lists (the `GetRecipeLists` operationId).
+	GetRecipeListsWithResponse(ctx context.Context, id DatasetId, rid RecipeId, reqEditors ...RequestEditorFn) (*GetRecipeListsResponse, error)
+
+	// RollbackRecipeWithBodyWithResponse Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/rollback (the `RollbackRecipe` operationId).
+	RollbackRecipeWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RollbackRecipeResponse, error)
+
+	// RollbackRecipeWithResponse Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/rollback (the `RollbackRecipe` operationId).
+	RollbackRecipeWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body RollbackRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*RollbackRecipeResponse, error)
+
+	// StartRecipeRunWithBodyWithResponse Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/runs (the `StartRecipeRun` operationId).
+	StartRecipeRunWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartRecipeRunResponse, error)
+
+	// StartRecipeRunWithResponse Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/runs (the `StartRecipeRun` operationId).
+	StartRecipeRunWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartRecipeRunResponse, error)
+
+	// ApproveRecipeRunWithResponse Approve one run's list; a new execution resumes the run at send from its saved block outputs
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/runs/{runId}/approve (the `ApproveRecipeRun` operationId).
+	ApproveRecipeRunWithResponse(ctx context.Context, id DatasetId, rid RecipeId, runId RecipeRunId, reqEditors ...RequestEditorFn) (*ApproveRecipeRunResponse, error)
+
+	// GetRecipeBlockOutputWithResponse Read the output JSON of one block of one run
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/recipes/{rid}/runs/{runId}/blocks/{block} (the `GetRecipeBlockOutput` operationId).
+	GetRecipeBlockOutputWithResponse(ctx context.Context, id DatasetId, rid RecipeId, runId RecipeRunId, block RecipeBlock, reqEditors ...RequestEditorFn) (*GetRecipeBlockOutputResponse, error)
 
 	// GetUnderstoodWithResponse Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
 	//
@@ -25986,6 +27660,75 @@ func (r AcceptModelActionResponse) ContentType() string {
 	return ""
 }
 
+type UploadFamilyAppResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *AppUploaded
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r UploadFamilyAppResponse) GetJSON200() *AppUploaded {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r UploadFamilyAppResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r UploadFamilyAppResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r UploadFamilyAppResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r UploadFamilyAppResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r UploadFamilyAppResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r UploadFamilyAppResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r UploadFamilyAppResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r UploadFamilyAppResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type AskCeapResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -27168,6 +28911,799 @@ func (r SetEmptyReadingResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetEmptyReadingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListRecipesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeList
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListRecipesResponse) GetJSON200() *RecipeList {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListRecipesResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ListRecipesResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r ListRecipesResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r ListRecipesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListRecipesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListRecipesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListRecipesResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type CreateRecipeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeSaved
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r CreateRecipeResponse) GetJSON200() *RecipeSaved {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r CreateRecipeResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r CreateRecipeResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r CreateRecipeResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r CreateRecipeResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r CreateRecipeResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r CreateRecipeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r CreateRecipeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r CreateRecipeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r CreateRecipeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRecipeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeDetail
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRecipeResponse) GetJSON200() *RecipeDetail {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetRecipeResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRecipeResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetRecipeResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRecipeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRecipeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRecipeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRecipeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type AcceptRecipeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeMoveResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r AcceptRecipeResponse) GetJSON200() *RecipeMoveResult {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r AcceptRecipeResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r AcceptRecipeResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r AcceptRecipeResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r AcceptRecipeResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r AcceptRecipeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r AcceptRecipeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r AcceptRecipeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r AcceptRecipeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ProposeRecipeBlockResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeSaved
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ProposeRecipeBlockResponse) GetJSON200() *RecipeSaved {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ProposeRecipeBlockResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ProposeRecipeBlockResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ProposeRecipeBlockResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r ProposeRecipeBlockResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r ProposeRecipeBlockResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ProposeRecipeBlockResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ProposeRecipeBlockResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ProposeRecipeBlockResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostRecipeEventResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeEventResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r PostRecipeEventResponse) GetJSON200() *RecipeEventResult {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostRecipeEventResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostRecipeEventResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostRecipeEventResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r PostRecipeEventResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r PostRecipeEventResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostRecipeEventResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostRecipeEventResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostRecipeEventResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartRecipeExperimentResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeRunStarted
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartRecipeExperimentResponse) GetJSON200() *RecipeRunStarted {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartRecipeExperimentResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartRecipeExperimentResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartRecipeExperimentResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r StartRecipeExperimentResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r StartRecipeExperimentResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartRecipeExperimentResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartRecipeExperimentResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartRecipeExperimentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRecipeListsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeLists
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRecipeListsResponse) GetJSON200() *RecipeLists {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetRecipeListsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRecipeListsResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetRecipeListsResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRecipeListsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRecipeListsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRecipeListsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRecipeListsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type RollbackRecipeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeMoveResult
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r RollbackRecipeResponse) GetJSON200() *RecipeMoveResult {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r RollbackRecipeResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r RollbackRecipeResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r RollbackRecipeResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r RollbackRecipeResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r RollbackRecipeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r RollbackRecipeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r RollbackRecipeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r RollbackRecipeResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type StartRecipeRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeRunStarted
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r StartRecipeRunResponse) GetJSON200() *RecipeRunStarted {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r StartRecipeRunResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r StartRecipeRunResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r StartRecipeRunResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r StartRecipeRunResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r StartRecipeRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r StartRecipeRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r StartRecipeRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r StartRecipeRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ApproveRecipeRunResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeRunStarted
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON409 the response for an HTTP 409 `application/json` response
+	JSON409 *Conflict
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ApproveRecipeRunResponse) GetJSON200() *RecipeRunStarted {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ApproveRecipeRunResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r ApproveRecipeRunResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON409 returns the response for an HTTP 409 `application/json` response
+func (r ApproveRecipeRunResponse) GetJSON409() *Conflict {
+	return r.JSON409
+}
+
+// GetBody returns the raw response body bytes
+func (r ApproveRecipeRunResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ApproveRecipeRunResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ApproveRecipeRunResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ApproveRecipeRunResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRecipeBlockOutputResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeBlockOutput
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRecipeBlockOutputResponse) GetJSON200() *RecipeBlockOutput {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetRecipeBlockOutputResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRecipeBlockOutputResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRecipeBlockOutputResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRecipeBlockOutputResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRecipeBlockOutputResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRecipeBlockOutputResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33509,6 +36045,19 @@ func (c *ClientWithResponses) AcceptModelActionWithResponse(ctx context.Context,
 	return ParseAcceptModelActionResponse(rsp)
 }
 
+// UploadFamilyAppWithBodyWithResponse Upload a block app bundle as a zip; CEAP checks its manifest, runs the contract test and stores it by its SHA-256
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/apps (the `UploadFamilyApp` operationId).
+func (c *ClientWithResponses) UploadFamilyAppWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*UploadFamilyAppResponse, error) {
+	rsp, err := c.UploadFamilyAppWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseUploadFamilyAppResponse(rsp)
+}
+
 // AskCeapWithBodyWithResponse Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -33832,6 +36381,253 @@ func (c *ClientWithResponses) SetEmptyReadingWithResponse(ctx context.Context, i
 		return nil, err
 	}
 	return ParseSetEmptyReadingResponse(rsp)
+}
+
+// ListRecipesWithResponse List the model recipes of a family with purpose, unit, live pointer, champion metric and last list size
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/recipes (the `ListRecipes` operationId).
+func (c *ClientWithResponses) ListRecipesWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*ListRecipesResponse, error) {
+	rsp, err := c.ListRecipes(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListRecipesResponse(rsp)
+}
+
+// CreateRecipeWithBodyWithResponse Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes (the `CreateRecipe` operationId).
+func (c *ClientWithResponses) CreateRecipeWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*CreateRecipeResponse, error) {
+	rsp, err := c.CreateRecipeWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateRecipeResponse(rsp)
+}
+
+// CreateRecipeWithResponse Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes (the `CreateRecipe` operationId).
+func (c *ClientWithResponses) CreateRecipeWithResponse(ctx context.Context, id DatasetId, body CreateRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*CreateRecipeResponse, error) {
+	rsp, err := c.CreateRecipe(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseCreateRecipeResponse(rsp)
+}
+
+// GetRecipeWithResponse Read one model recipe, its live pointer, moves, block states and last runs, with one plain sentence per block
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/recipes/{rid} (the `GetRecipe` operationId).
+func (c *ClientWithResponses) GetRecipeWithResponse(ctx context.Context, id DatasetId, rid RecipeId, reqEditors ...RequestEditorFn) (*GetRecipeResponse, error) {
+	rsp, err := c.GetRecipe(ctx, id, rid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRecipeResponse(rsp)
+}
+
+// AcceptRecipeWithBodyWithResponse Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/accept (the `AcceptRecipe` operationId).
+func (c *ClientWithResponses) AcceptRecipeWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*AcceptRecipeResponse, error) {
+	rsp, err := c.AcceptRecipeWithBody(ctx, id, rid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptRecipeResponse(rsp)
+}
+
+// AcceptRecipeWithResponse Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/accept (the `AcceptRecipe` operationId).
+func (c *ClientWithResponses) AcceptRecipeWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body AcceptRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*AcceptRecipeResponse, error) {
+	rsp, err := c.AcceptRecipe(ctx, id, rid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseAcceptRecipeResponse(rsp)
+}
+
+// ProposeRecipeBlockWithBodyWithResponse Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/blocks/{block} (the `ProposeRecipeBlock` operationId).
+func (c *ClientWithResponses) ProposeRecipeBlockWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, block RecipeBlock, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*ProposeRecipeBlockResponse, error) {
+	rsp, err := c.ProposeRecipeBlockWithBody(ctx, id, rid, block, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseProposeRecipeBlockResponse(rsp)
+}
+
+// ProposeRecipeBlockWithResponse Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/blocks/{block} (the `ProposeRecipeBlock` operationId).
+func (c *ClientWithResponses) ProposeRecipeBlockWithResponse(ctx context.Context, id DatasetId, rid RecipeId, block RecipeBlock, body ProposeRecipeBlockJSONRequestBody, reqEditors ...RequestEditorFn) (*ProposeRecipeBlockResponse, error) {
+	rsp, err := c.ProposeRecipeBlock(ctx, id, rid, block, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseProposeRecipeBlockResponse(rsp)
+}
+
+// PostRecipeEventWithBodyWithResponse Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/events (the `PostRecipeEvent` operationId).
+func (c *ClientWithResponses) PostRecipeEventWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostRecipeEventResponse, error) {
+	rsp, err := c.PostRecipeEventWithBody(ctx, id, rid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostRecipeEventResponse(rsp)
+}
+
+// PostRecipeEventWithResponse Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/events (the `PostRecipeEvent` operationId).
+func (c *ClientWithResponses) PostRecipeEventWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body PostRecipeEventJSONRequestBody, reqEditors ...RequestEditorFn) (*PostRecipeEventResponse, error) {
+	rsp, err := c.PostRecipeEvent(ctx, id, rid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostRecipeEventResponse(rsp)
+}
+
+// StartRecipeExperimentWithBodyWithResponse Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
+func (c *ClientWithResponses) StartRecipeExperimentWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartRecipeExperimentResponse, error) {
+	rsp, err := c.StartRecipeExperimentWithBody(ctx, id, rid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartRecipeExperimentResponse(rsp)
+}
+
+// StartRecipeExperimentWithResponse Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
+func (c *ClientWithResponses) StartRecipeExperimentWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeExperimentJSONRequestBody, reqEditors ...RequestEditorFn) (*StartRecipeExperimentResponse, error) {
+	rsp, err := c.StartRecipeExperiment(ctx, id, rid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartRecipeExperimentResponse(rsp)
+}
+
+// GetRecipeListsWithResponse Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/recipes/{rid}/lists (the `GetRecipeLists` operationId).
+func (c *ClientWithResponses) GetRecipeListsWithResponse(ctx context.Context, id DatasetId, rid RecipeId, reqEditors ...RequestEditorFn) (*GetRecipeListsResponse, error) {
+	rsp, err := c.GetRecipeLists(ctx, id, rid, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRecipeListsResponse(rsp)
+}
+
+// RollbackRecipeWithBodyWithResponse Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/rollback (the `RollbackRecipe` operationId).
+func (c *ClientWithResponses) RollbackRecipeWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*RollbackRecipeResponse, error) {
+	rsp, err := c.RollbackRecipeWithBody(ctx, id, rid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRollbackRecipeResponse(rsp)
+}
+
+// RollbackRecipeWithResponse Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/rollback (the `RollbackRecipe` operationId).
+func (c *ClientWithResponses) RollbackRecipeWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body RollbackRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*RollbackRecipeResponse, error) {
+	rsp, err := c.RollbackRecipe(ctx, id, rid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseRollbackRecipeResponse(rsp)
+}
+
+// StartRecipeRunWithBodyWithResponse Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/runs (the `StartRecipeRun` operationId).
+func (c *ClientWithResponses) StartRecipeRunWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*StartRecipeRunResponse, error) {
+	rsp, err := c.StartRecipeRunWithBody(ctx, id, rid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartRecipeRunResponse(rsp)
+}
+
+// StartRecipeRunWithResponse Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/runs (the `StartRecipeRun` operationId).
+func (c *ClientWithResponses) StartRecipeRunWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartRecipeRunResponse, error) {
+	rsp, err := c.StartRecipeRun(ctx, id, rid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseStartRecipeRunResponse(rsp)
+}
+
+// ApproveRecipeRunWithResponse Approve one run's list; a new execution resumes the run at send from its saved block outputs
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/runs/{runId}/approve (the `ApproveRecipeRun` operationId).
+func (c *ClientWithResponses) ApproveRecipeRunWithResponse(ctx context.Context, id DatasetId, rid RecipeId, runId RecipeRunId, reqEditors ...RequestEditorFn) (*ApproveRecipeRunResponse, error) {
+	rsp, err := c.ApproveRecipeRun(ctx, id, rid, runId, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseApproveRecipeRunResponse(rsp)
+}
+
+// GetRecipeBlockOutputWithResponse Read the output JSON of one block of one run
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/recipes/{rid}/runs/{runId}/blocks/{block} (the `GetRecipeBlockOutput` operationId).
+func (c *ClientWithResponses) GetRecipeBlockOutputWithResponse(ctx context.Context, id DatasetId, rid RecipeId, runId RecipeRunId, block RecipeBlock, reqEditors ...RequestEditorFn) (*GetRecipeBlockOutputResponse, error) {
+	rsp, err := c.GetRecipeBlockOutput(ctx, id, rid, runId, block, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRecipeBlockOutputResponse(rsp)
 }
 
 // GetUnderstoodWithResponse Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
@@ -38419,6 +41215,60 @@ func ParseAcceptModelActionResponse(rsp *http.Response) (*AcceptModelActionRespo
 	return response, nil
 }
 
+// ParseUploadFamilyAppResponse parses an HTTP response from a UploadFamilyAppWithResponse call
+func ParseUploadFamilyAppResponse(rsp *http.Response) (*UploadFamilyAppResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &UploadFamilyAppResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest AppUploaded
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseAskCeapResponse parses an HTTP response from a AskCeapWithResponse call
 func ParseAskCeapResponse(rsp *http.Response) (*AskCeapResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -39328,6 +42178,619 @@ func ParseSetEmptyReadingResponse(rsp *http.Response) (*SetEmptyReadingResponse,
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListRecipesResponse parses an HTTP response from a ListRecipesWithResponse call
+func ParseListRecipesResponse(rsp *http.Response) (*ListRecipesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListRecipesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseCreateRecipeResponse parses an HTTP response from a CreateRecipeWithResponse call
+func ParseCreateRecipeResponse(rsp *http.Response) (*CreateRecipeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &CreateRecipeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeSaved
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRecipeResponse parses an HTTP response from a GetRecipeWithResponse call
+func ParseGetRecipeResponse(rsp *http.Response) (*GetRecipeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRecipeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeDetail
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseAcceptRecipeResponse parses an HTTP response from a AcceptRecipeWithResponse call
+func ParseAcceptRecipeResponse(rsp *http.Response) (*AcceptRecipeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &AcceptRecipeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeMoveResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseProposeRecipeBlockResponse parses an HTTP response from a ProposeRecipeBlockWithResponse call
+func ParseProposeRecipeBlockResponse(rsp *http.Response) (*ProposeRecipeBlockResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ProposeRecipeBlockResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeSaved
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostRecipeEventResponse parses an HTTP response from a PostRecipeEventWithResponse call
+func ParsePostRecipeEventResponse(rsp *http.Response) (*PostRecipeEventResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostRecipeEventResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeEventResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartRecipeExperimentResponse parses an HTTP response from a StartRecipeExperimentWithResponse call
+func ParseStartRecipeExperimentResponse(rsp *http.Response) (*StartRecipeExperimentResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartRecipeExperimentResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeRunStarted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRecipeListsResponse parses an HTTP response from a GetRecipeListsWithResponse call
+func ParseGetRecipeListsResponse(rsp *http.Response) (*GetRecipeListsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRecipeListsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeLists
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseRollbackRecipeResponse parses an HTTP response from a RollbackRecipeWithResponse call
+func ParseRollbackRecipeResponse(rsp *http.Response) (*RollbackRecipeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &RollbackRecipeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeMoveResult
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseStartRecipeRunResponse parses an HTTP response from a StartRecipeRunWithResponse call
+func ParseStartRecipeRunResponse(rsp *http.Response) (*StartRecipeRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &StartRecipeRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeRunStarted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseApproveRecipeRunResponse parses an HTTP response from a ApproveRecipeRunWithResponse call
+func ParseApproveRecipeRunResponse(rsp *http.Response) (*ApproveRecipeRunResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ApproveRecipeRunResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeRunStarted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 409:
+		var dest Conflict
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRecipeBlockOutputResponse parses an HTTP response from a GetRecipeBlockOutputWithResponse call
+func ParseGetRecipeBlockOutputResponse(rsp *http.Response) (*GetRecipeBlockOutputResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRecipeBlockOutputResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeBlockOutput
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

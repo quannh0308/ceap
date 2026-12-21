@@ -1522,6 +1522,359 @@ paths:
           $ref: "#/components/responses/Conflict"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /families/{id}/recipes:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    get:
+      operationId: listRecipes
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      x-mcp-tool: list_recipes
+      x-mcp-access: read
+      summary: List the model recipes of a family with purpose, unit, live pointer, champion metric and last list size
+      responses:
+        '200':
+          description: The recipes of the family
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeList'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+    post:
+      operationId: createRecipe
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeCreate'
+      responses:
+        '200':
+          description: The saved version, or the problems that kept it from saving
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeSaved'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /families/{id}/recipes/{rid}:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    get:
+      operationId: getRecipe
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      x-mcp-tool: get_recipe
+      x-mcp-access: read
+      summary: Read one model recipe, its live pointer, moves, block states and last runs, with one plain sentence per block
+      responses:
+        '200':
+          description: The recipe
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /families/{id}/recipes/{rid}/blocks/{block}:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    - $ref: '#/components/parameters/RecipeBlock'
+    post:
+      operationId: proposeRecipeBlock
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeBlockProposal'
+      responses:
+        '200':
+          description: The new recipe version, or the problems that kept it from saving
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeSaved'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /families/{id}/recipes/{rid}/experiments:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    post:
+      operationId: startRecipeExperiment
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeVersionRef'
+      responses:
+        '200':
+          description: The experiment run that started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeRunStarted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /families/{id}/recipes/{rid}/runs:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    post:
+      operationId: startRecipeRun
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeRunRequest'
+      responses:
+        '200':
+          description: The run that started
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeRunStarted'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /families/{id}/recipes/{rid}/accept:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    post:
+      operationId: acceptRecipe
+      x-ceap-right: approve
+      x-ceap-object: family:path.id
+      summary: Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeAccept'
+      responses:
+        '200':
+          description: The move, or the resumed run
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeMoveResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /families/{id}/recipes/{rid}/rollback:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    post:
+      operationId: rollbackRecipe
+      x-ceap-right: approve
+      x-ceap-object: family:path.id
+      summary: Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeRollback'
+      responses:
+        '200':
+          description: The move
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeMoveResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /families/{id}/recipes/{rid}/runs/{runId}/approve:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    - $ref: '#/components/parameters/RecipeRunId'
+    post:
+      operationId: approveRecipeRun
+      x-ceap-right: approve_run
+      x-ceap-object: family:path.id
+      summary: Approve one run's list; a new execution resumes the run at send from its saved block outputs
+      responses:
+        '200':
+          description: The resumed run
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeRunStarted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+  /families/{id}/recipes/{rid}/runs/{runId}/blocks/{block}:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    - $ref: '#/components/parameters/RecipeRunId'
+    - $ref: '#/components/parameters/RecipeBlock'
+    get:
+      operationId: getRecipeBlockOutput
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read the output JSON of one block of one run
+      responses:
+        '200':
+          description: The block output envelope
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeBlockOutput'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+  /families/{id}/recipes/{rid}/events:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    post:
+      operationId: postRecipeEvent
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeEvent'
+      responses:
+        '200':
+          description: What the lane did with the event
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeEventResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /families/{id}/recipes/{rid}/lists:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    get:
+      operationId: getRecipeLists
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
+      responses:
+        '200':
+          description: The dated lists
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeLists'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /families/{id}/apps:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    post:
+      operationId: uploadFamilyApp
+      x-ceap-right: administer
+      x-ceap-object: family:path.id
+      summary: Upload a block app bundle as a zip; CEAP checks its manifest, runs the contract test and stores it by its SHA-256
+      requestBody:
+        required: true
+        content:
+          application/zip:
+            schema:
+              type: string
+              format: binary
+      responses:
+        '200':
+          description: The stored bundle and the blocks it provides
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AppUploaded'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
   /pins/{id}:
     parameters:
       - $ref: "#/components/parameters/PinId"
@@ -4289,6 +4642,23 @@ components:
       required: true
       schema:
         $ref: "#/components/schemas/FinderName"
+    RecipeId:
+      name: rid
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[a-z][a-z0-9-]{2,79}$" }
+    RecipeRunId:
+      name: runId
+      in: path
+      required: true
+      schema: { type: string, pattern: "^[A-Za-z0-9_-]{1,80}$" }
+    RecipeBlock:
+      name: block
+      in: path
+      required: true
+      schema:
+        type: string
+        enum: [data, features, target, train, judge, accept, score, store, monitor, filter, select, arm, send, measure, setup, trial, compare, promote]
   responses:
     NotImplemented:
       description: The route is in the contract and its handler is not built yet
@@ -4362,6 +4732,238 @@ components:
       scheme: bearer
       bearerFormat: JWT
   schemas:
+    ModelRecipeJson:
+      type: object
+      additionalProperties: true
+      description: A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
+    RecipeProblem:
+      type: object
+      required: [field, reason]
+      properties:
+        field: { type: string }
+        reason: { type: string }
+    RecipePointer:
+      type: object
+      required: [recipeVersion, modelVersion]
+      properties:
+        recipeVersion: { type: integer }
+        modelVersion: { type: integer }
+    RecipeLive:
+      type: object
+      required: [recipeVersion, modelVersion, acceptedBy, acceptedAt]
+      properties:
+        recipeVersion: { type: integer }
+        modelVersion: { type: integer }
+        acceptedBy: { type: string }
+        acceptedAt: { type: string, format: date-time }
+    RecipeSummary:
+      type: object
+      required: [recipeId, title, purpose]
+      properties:
+        recipeId: { type: string }
+        title: { type: string }
+        purpose: { type: string }
+        unit: { type: string }
+        live: { $ref: "#/components/schemas/RecipeLive" }
+        championMetric: { type: string }
+        lastListSize: { type: integer }
+    RecipeList:
+      type: object
+      required: [recipes]
+      properties:
+        recipes:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeSummary" }
+    RecipeSentence:
+      type: object
+      required: [block, sentence]
+      properties:
+        block: { type: string }
+        sentence: { type: string }
+        source: { type: string, description: "Who fills the block, in words: CEAP default, Your prompt or Your code" }
+    RecipeMove:
+      type: object
+      required: [kind, to, by, at]
+      properties:
+        kind: { type: string, enum: [accept, auto_promote, rollback, retire] }
+        from: { $ref: "#/components/schemas/RecipePointer" }
+        to: { $ref: "#/components/schemas/RecipePointer" }
+        by: { type: string }
+        reason: { type: string }
+        at: { type: string, format: date-time }
+    RecipeBlockState:
+      type: object
+      required: [block, state]
+      properties:
+        block: { type: string }
+        state: { type: string }
+        costUsd: { type: number }
+        in: { type: integer, format: int64 }
+        out: { type: integer, format: int64 }
+        rejected: { type: integer, format: int64 }
+        sentence: { type: string }
+    RecipeRun:
+      type: object
+      required: [flow, runId, state, recipeVersion, mode, blocks]
+      properties:
+        flow: { type: string }
+        runId: { type: string }
+        state: { type: string, description: "running, waiting, expired, resumed, passed or failed" }
+        recipeVersion: { type: integer }
+        modelVersion: { type: integer }
+        mode: { type: string }
+        waitingBlock: { type: string }
+        waitExpires: { type: string, format: date-time }
+        error: { type: string }
+        startedAt: { type: string, format: date-time }
+        blocks:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeBlockState" }
+    RecipeVersionInfo:
+      type: object
+      required: [version, madeBy, madeHow, at]
+      properties:
+        version: { type: integer }
+        madeBy: { type: string }
+        madeHow: { type: string }
+        from: { type: integer }
+        at: { type: string, format: date-time }
+    RecipeDetail:
+      type: object
+      required: [recipe, version, words, versions, moves, runs]
+      properties:
+        recipe: { $ref: "#/components/schemas/ModelRecipeJson" }
+        version: { type: integer, description: The version shown, the live one when there is one }
+        live: { $ref: "#/components/schemas/RecipeLive" }
+        words:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeSentence" }
+        versions:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeVersionInfo" }
+        moves:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeMove" }
+        runs:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeRun" }
+    RecipeCreate:
+      type: object
+      properties:
+        recipe: { $ref: "#/components/schemas/ModelRecipeJson" }
+        prompt: { type: string, maxLength: 4000 }
+    RecipeSaved:
+      type: object
+      required: [saved, problems]
+      properties:
+        saved: { type: boolean }
+        recipeId: { type: string }
+        version: { type: integer }
+        recipe: { $ref: "#/components/schemas/ModelRecipeJson" }
+        words:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeSentence" }
+        problems:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeProblem" }
+        notFilled:
+          type: array
+          items: { type: string }
+    RecipeAppRef:
+      type: object
+      required: [app, sha256]
+      properties:
+        app: { type: string }
+        sha256: { type: string, pattern: "^[0-9a-f]{64}$" }
+    RecipeBlockProposal:
+      type: object
+      properties:
+        source: { type: string, enum: [default, prompt, code] }
+        settings: { type: object, additionalProperties: true }
+        app: { $ref: "#/components/schemas/RecipeAppRef" }
+        prompt: { type: string, maxLength: 4000 }
+    RecipeVersionRef:
+      type: object
+      required: [recipeVersion]
+      properties:
+        recipeVersion: { type: integer, minimum: 1 }
+    RecipeRunRequest:
+      type: object
+      required: [flow]
+      properties:
+        flow: { type: string, enum: [train, score] }
+        mode: { type: string, enum: [run, practice, single] }
+        recipeVersion: { type: integer, minimum: 1 }
+        origin: { type: string, format: date }
+        block: { type: string }
+    RecipeRunStarted:
+      type: object
+      required: [runId, flow, recipeVersion]
+      properties:
+        runId: { type: string }
+        flow: { type: string }
+        recipeVersion: { type: integer }
+        resumes: { type: string }
+    RecipeAccept:
+      type: object
+      properties:
+        recipeVersion: { type: integer, minimum: 1 }
+        modelVersion: { type: integer, minimum: 0 }
+        runId: { type: string }
+    RecipeRollback:
+      type: object
+      properties:
+        recipeVersion: { type: integer, minimum: 1 }
+        modelVersion: { type: integer, minimum: 0 }
+    RecipeMoveResult:
+      type: object
+      properties:
+        move: { $ref: "#/components/schemas/RecipeMove" }
+        run: { $ref: "#/components/schemas/RecipeRunStarted" }
+    RecipeBlockOutput:
+      type: object
+      additionalProperties: true
+      description: The block output envelope, as the block wrote it
+    RecipeEvent:
+      type: object
+      required: [eventId, unitKey]
+      properties:
+        eventId: { type: string, maxLength: 200 }
+        unitKey: { type: string, maxLength: 200 }
+        record: { type: object, additionalProperties: true }
+    RecipeEventResult:
+      type: object
+      required: [state]
+      properties:
+        state: { type: string, enum: [scored, duplicate, refused] }
+        reason: { type: string }
+    RecipeListRow:
+      type: object
+      required: [listDate, runId, treated, holdout]
+      properties:
+        listDate: { type: string, format: date }
+        runId: { type: string }
+        treated: { type: integer }
+        holdout: { type: integer }
+        sent: { type: integer }
+        practice: { type: boolean }
+        measure: { type: string }
+    RecipeLists:
+      type: object
+      required: [lists]
+      properties:
+        lists:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeListRow" }
+    AppUploaded:
+      type: object
+      required: [app, sha256]
+      properties:
+        app: { type: string }
+        sha256: { type: string }
+        blocks:
+          type: array
+          items: { type: string }
     ScoreRequest:
       type: object
       required: [subject]

@@ -54,6 +54,8 @@ var wantTools = map[string]string{
 	"get_pipeline":      "GetPipeline",
 	"list_units":        "ListUnits",
 	"get_unit":          "GetUnit",
+	"list_recipes":      "ListRecipes",
+	"get_recipe":        "GetRecipe",
 }
 
 func findTool(t failer, name string) *Tool {

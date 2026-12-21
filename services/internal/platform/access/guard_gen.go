@@ -40,6 +40,16 @@ func (g *Guard) AcceptQuestionDrill(ctx context.Context, req gen.AcceptQuestionD
 	return resp, err
 }
 
+func (g *Guard) AcceptRecipe(ctx context.Context, req gen.AcceptRecipeRequestObject) (gen.AcceptRecipeResponseObject, error) {
+	c, err := g.check(ctx, "AcceptRecipe",
+		Ref{Kind: "family", Right: "approve", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.AcceptRecipe(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) AnswerInboxRequest(ctx context.Context, req gen.AnswerInboxRequestRequestObject) (gen.AnswerInboxRequestResponseObject, error) {
 	c, err := g.check(ctx, "AnswerInboxRequest",
 		Ref{Kind: "dataset", Right: "read", ID: string(req.Dataset), Field: "dataset"})
@@ -47,6 +57,16 @@ func (g *Guard) AnswerInboxRequest(ctx context.Context, req gen.AnswerInboxReque
 		return nil, err
 	}
 	resp, err := g.inner.AnswerInboxRequest(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) ApproveRecipeRun(ctx context.Context, req gen.ApproveRecipeRunRequestObject) (gen.ApproveRecipeRunResponseObject, error) {
+	c, err := g.check(ctx, "ApproveRecipeRun",
+		Ref{Kind: "family", Right: "approve_run", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.ApproveRecipeRun(c.ctx, req)
 	return resp, err
 }
 
@@ -116,6 +136,16 @@ func (g *Guard) CreateMemo(ctx context.Context, req gen.CreateMemoRequestObject)
 	if r, ok := resp.(gen.CreateMemo201JSONResponse); ok && err == nil {
 		g.own(c, r.Id)
 	}
+	return resp, err
+}
+
+func (g *Guard) CreateRecipe(ctx context.Context, req gen.CreateRecipeRequestObject) (gen.CreateRecipeResponseObject, error) {
+	c, err := g.check(ctx, "CreateRecipe",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.CreateRecipe(c.ctx, req)
 	return resp, err
 }
 
@@ -676,6 +706,36 @@ func (g *Guard) GetProgramReadout(ctx context.Context, req gen.GetProgramReadout
 	return resp, err
 }
 
+func (g *Guard) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) (gen.GetRecipeResponseObject, error) {
+	c, err := g.check(ctx, "GetRecipe",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetRecipe(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetRecipeBlockOutput(ctx context.Context, req gen.GetRecipeBlockOutputRequestObject) (gen.GetRecipeBlockOutputResponseObject, error) {
+	c, err := g.check(ctx, "GetRecipeBlockOutput",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetRecipeBlockOutput(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetRecipeLists(ctx context.Context, req gen.GetRecipeListsRequestObject) (gen.GetRecipeListsResponseObject, error) {
+	c, err := g.check(ctx, "GetRecipeLists",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetRecipeLists(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetReport(ctx context.Context, req gen.GetReportRequestObject) (gen.GetReportResponseObject, error) {
 	c, err := g.check(ctx, "GetReport",
 		Ref{Kind: "report", Right: "read", ID: string(req.Id), Field: "id"})
@@ -1016,6 +1076,16 @@ func (g *Guard) ListReceivedGrants(ctx context.Context, req gen.ListReceivedGran
 	return resp, err
 }
 
+func (g *Guard) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObject) (gen.ListRecipesResponseObject, error) {
+	c, err := g.check(ctx, "ListRecipes",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.ListRecipes(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) ListReports(ctx context.Context, req gen.ListReportsRequestObject) (gen.ListReportsResponseObject, error) {
 	c, err := g.check(ctx, "ListReports",
 		Ref{Kind: "list", Right: "read"})
@@ -1203,6 +1273,16 @@ func (g *Guard) PostPrograms(ctx context.Context, req gen.PostProgramsRequestObj
 	return resp, err
 }
 
+func (g *Guard) PostRecipeEvent(ctx context.Context, req gen.PostRecipeEventRequestObject) (gen.PostRecipeEventResponseObject, error) {
+	c, err := g.check(ctx, "PostRecipeEvent",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.PostRecipeEvent(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) PostResults(ctx context.Context, req gen.PostResultsRequestObject) (gen.PostResultsResponseObject, error) {
 	return g.inner.PostResults(ctx, req)
 }
@@ -1234,6 +1314,16 @@ func (g *Guard) PresignUploadParts(ctx context.Context, req gen.PresignUploadPar
 		return nil, err
 	}
 	resp, err := g.inner.PresignUploadParts(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) ProposeRecipeBlock(ctx context.Context, req gen.ProposeRecipeBlockRequestObject) (gen.ProposeRecipeBlockResponseObject, error) {
+	c, err := g.check(ctx, "ProposeRecipeBlock",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.ProposeRecipeBlock(c.ctx, req)
 	return resp, err
 }
 
@@ -1420,6 +1510,16 @@ func (g *Guard) RollbackModel(ctx context.Context, req gen.RollbackModelRequestO
 	return resp, err
 }
 
+func (g *Guard) RollbackRecipe(ctx context.Context, req gen.RollbackRecipeRequestObject) (gen.RollbackRecipeResponseObject, error) {
+	c, err := g.check(ctx, "RollbackRecipe",
+		Ref{Kind: "family", Right: "approve", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.RollbackRecipe(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) RunConnector(ctx context.Context, req gen.RunConnectorRequestObject) (gen.RunConnectorResponseObject, error) {
 	c, err := g.check(ctx, "RunConnector",
 		Ref{Kind: "dataset", Right: "build", ID: string(req.DatasetId), Field: "datasetId"})
@@ -1590,6 +1690,26 @@ func (g *Guard) StartPeakReplay(ctx context.Context, req gen.StartPeakReplayRequ
 	return resp, err
 }
 
+func (g *Guard) StartRecipeExperiment(ctx context.Context, req gen.StartRecipeExperimentRequestObject) (gen.StartRecipeExperimentResponseObject, error) {
+	c, err := g.check(ctx, "StartRecipeExperiment",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.StartRecipeExperiment(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) StartRecipeRun(ctx context.Context, req gen.StartRecipeRunRequestObject) (gen.StartRecipeRunResponseObject, error) {
+	c, err := g.check(ctx, "StartRecipeRun",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.StartRecipeRun(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) StartSlotRun(ctx context.Context, req gen.StartSlotRunRequestObject) (gen.StartSlotRunResponseObject, error) {
 	c, err := g.check(ctx, "StartSlotRun",
 		Ref{Kind: "dataset", Right: "build", ID: string(req.Id), Field: "id"})
@@ -1637,5 +1757,15 @@ func (g *Guard) UpdateUnit(ctx context.Context, req gen.UpdateUnitRequestObject)
 		return nil, err
 	}
 	resp, err := g.inner.UpdateUnit(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) UploadFamilyApp(ctx context.Context, req gen.UploadFamilyAppRequestObject) (gen.UploadFamilyAppResponseObject, error) {
+	c, err := g.check(ctx, "UploadFamilyApp",
+		Ref{Kind: "family", Right: "administer", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.UploadFamilyApp(c.ctx, req)
 	return resp, err
 }

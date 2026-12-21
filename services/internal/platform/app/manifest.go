@@ -22,6 +22,7 @@ import (
 const (
 	ManifestFile       = "app.yaml"
 	Contract           = 1
+	ContractBlocks     = 2
 	RuntimeDeclarative = "declarative"
 	RuntimeLambda      = "lambda"
 	RuntimeExternal    = "external"
@@ -47,6 +48,9 @@ var (
 	modelPattern    = regexp.MustCompile(`^[a-z0-9-]{2,30}\.[a-z0-9.-]{2,80}(:\d+)?$`)
 	codeRuntimes    = []string{RuntimeLambda, RuntimeExternal}
 	entryPattern    = regexp.MustCompile(`^(features|model)/[a-z][a-z0-9_]{0,39}\.py$`)
+	blockEntry      = regexp.MustCompile(`^(features|score|select|send)/[a-z][a-z0-9_]{0,39}\.py$`)
+	appBlocks       = []string{"features", "score", "select", "send"}
+	blockPurposes   = []string{"forecast", "rank", "classify", "segment"}
 	outcomeKinds    = []string{"column", "event"}
 	stageReports    = map[string][]string{
 		StageFeatures: {"rows", "columns"},
@@ -76,6 +80,15 @@ type Provides struct {
 	Panels     []Named     `yaml:"panels,omitempty"`
 	Checks     []CheckKind `yaml:"checks,omitempty"`
 	Stages     []Stage     `yaml:"stages,omitempty"`
+	Blocks     []BlockApp  `yaml:"blocks,omitempty"`
+}
+
+type BlockApp struct {
+	Block    string    `yaml:"block"`
+	Purposes []string  `yaml:"purposes"`
+	Runtime  string    `yaml:"runtime"`
+	Entry    string    `yaml:"entry"`
+	Cost     StageCost `yaml:"cost"`
 }
 
 // Stage is a model stage an app may replace for one outcome: its features, or its model with its scorer.
@@ -266,10 +279,12 @@ func ValidateManifest(m *Manifest, files fs.FS) []program.Problem {
 	c.require(m.Publisher != "", "publisher", "is required")
 	n := utf8.RuneCountInString(m.Summary)
 	c.require(n >= 1 && n <= maxSummary, "summary", fmt.Sprintf("must be 1-%d characters", maxSummary))
-	c.require(m.Contract == Contract, "contract", fmt.Sprintf("must be %d", Contract))
+	c.require(m.Contract == Contract || m.Contract == ContractBlocks, "contract", fmt.Sprintf("must be %d, or %d for an app that provides blocks", Contract, ContractBlocks))
+	c.require(len(m.Provides.Blocks) == 0 || m.Contract == ContractBlocks, "contract", fmt.Sprintf("an app that provides blocks uses contract %d", ContractBlocks))
 	checkProvides(c, &m.Provides)
 	checkTemplates(c, m.Provides.Templates, files)
 	checkStages(c, m, files)
+	checkBlocks(c, m, files)
 	checkConfig(c, m.Config)
 	checkPermissions(c, m.Permissions)
 	return c.problems
@@ -310,8 +325,8 @@ func (c Catalog) FindCostPerCall(appID, name string) float64 {
 }
 
 func checkProvides(c *checker, p *Provides) {
-	total := len(p.Templates) + len(p.Channels) + len(p.Methods) + len(p.Connectors) + len(p.Models) + len(p.Panels) + len(p.Checks) + len(p.Stages)
-	c.require(total > 0, "provides", "must list at least one template, channel, method, connector, model, panel, check or stage")
+	total := len(p.Templates) + len(p.Channels) + len(p.Methods) + len(p.Connectors) + len(p.Models) + len(p.Panels) + len(p.Checks) + len(p.Stages) + len(p.Blocks)
+	c.require(total > 0, "provides", "must list at least one template, channel, method, connector, model, panel, check, stage or block")
 	for i, k := range p.Checks {
 		kinds := slices.Concat(check.BuiltInKinds, check.LearnedKinds)
 		c.require(slices.Contains(kinds, k.Kind), fmt.Sprintf("provides.checks[%d].kind", i), "must be one of "+strings.Join(kinds, ", "))
@@ -364,6 +379,35 @@ func checkStages(c *checker, m *Manifest, files fs.FS) {
 		other := len(m.Provides.Templates) + len(m.Provides.Channels) + len(m.Provides.Methods) + len(m.Provides.Connectors)
 		c.require(other == 0, "provides", "a stage app provides only stages")
 	}
+}
+
+func checkBlocks(c *checker, m *Manifest, files fs.FS) {
+	seen := map[string]bool{}
+	for i, b := range m.Provides.Blocks {
+		at := fmt.Sprintf("provides.blocks[%d]", i)
+		c.require(slices.Contains(appBlocks, b.Block), at+".block", "must be "+strings.Join(appBlocks, ", "))
+		c.require(!seen[b.Block], at+".block", "must be listed once")
+		seen[b.Block] = true
+		c.require(len(b.Purposes) > 0 && !slices.ContainsFunc(b.Purposes, func(p string) bool { return !slices.Contains(blockPurposes, p) }), at+".purposes", "must list "+strings.Join(blockPurposes, ", "))
+		c.require(b.Runtime == RuntimeGlue, at+".runtime", "must be glue")
+		_, err := fs.Stat(files, b.Entry)
+		c.require(blockEntry.MatchString(b.Entry) && strings.HasPrefix(b.Entry, b.Block+"/") && err == nil, at+".entry", "must be a Python file in the app's "+b.Block+" folder")
+		c.require(b.Cost.RowsPerWorkerSecond > 0 && b.Cost.RowsPerWorkerSecond <= maxRowsPerSecond, at+".cost.rowsPerWorkerSecond", fmt.Sprintf("must be from 1 to %d", maxRowsPerSecond))
+	}
+	if len(m.Provides.Blocks) > 0 {
+		c.require(len(m.Hosts()) == 0, "permissions", "a block app has no internet access, so it may not name hosts")
+		other := len(m.Provides.Templates) + len(m.Provides.Channels) + len(m.Provides.Methods) + len(m.Provides.Connectors)
+		c.require(other == 0, "provides", "a block app provides only blocks and stages")
+	}
+}
+
+func (m *Manifest) FindBlock(block, purpose string) (BlockApp, bool) {
+	for _, b := range m.Provides.Blocks {
+		if b.Block == block && slices.Contains(b.Purposes, purpose) {
+			return b, true
+		}
+	}
+	return BlockApp{}, false
 }
 
 func checkTemplates(c *checker, templates []Template, files fs.FS) {

@@ -402,19 +402,19 @@ func (e ConnectorRunStatus) Valid() bool {
 
 // Defines values for DataAnswerState.
 const (
-	CanLearn DataAnswerState = "can_learn"
-	Missing  DataAnswerState = "missing"
-	Refused  DataAnswerState = "refused"
+	DataAnswerStateCanLearn DataAnswerState = "can_learn"
+	DataAnswerStateMissing  DataAnswerState = "missing"
+	DataAnswerStateRefused  DataAnswerState = "refused"
 )
 
 // Valid indicates whether the value is a known member of the DataAnswerState enum.
 func (e DataAnswerState) Valid() bool {
 	switch e {
-	case CanLearn:
+	case DataAnswerStateCanLearn:
 		return true
-	case Missing:
+	case DataAnswerStateMissing:
 		return true
-	case Refused:
+	case DataAnswerStateRefused:
 		return true
 	default:
 		return false
@@ -1495,6 +1495,111 @@ func (e ReadoutStatus) Valid() bool {
 	}
 }
 
+// Defines values for RecipeBlockProposalSource.
+const (
+	RecipeBlockProposalSourceCode    RecipeBlockProposalSource = "code"
+	RecipeBlockProposalSourceDefault RecipeBlockProposalSource = "default"
+	RecipeBlockProposalSourcePrompt  RecipeBlockProposalSource = "prompt"
+)
+
+// Valid indicates whether the value is a known member of the RecipeBlockProposalSource enum.
+func (e RecipeBlockProposalSource) Valid() bool {
+	switch e {
+	case RecipeBlockProposalSourceCode:
+		return true
+	case RecipeBlockProposalSourceDefault:
+		return true
+	case RecipeBlockProposalSourcePrompt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeEventResultState.
+const (
+	RecipeEventResultStateDuplicate RecipeEventResultState = "duplicate"
+	RecipeEventResultStateRefused   RecipeEventResultState = "refused"
+	RecipeEventResultStateScored    RecipeEventResultState = "scored"
+)
+
+// Valid indicates whether the value is a known member of the RecipeEventResultState enum.
+func (e RecipeEventResultState) Valid() bool {
+	switch e {
+	case RecipeEventResultStateDuplicate:
+		return true
+	case RecipeEventResultStateRefused:
+		return true
+	case RecipeEventResultStateScored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeMoveKind.
+const (
+	RecipeMoveKindAccept      RecipeMoveKind = "accept"
+	RecipeMoveKindAutoPromote RecipeMoveKind = "auto_promote"
+	RecipeMoveKindRetire      RecipeMoveKind = "retire"
+	RecipeMoveKindRollback    RecipeMoveKind = "rollback"
+)
+
+// Valid indicates whether the value is a known member of the RecipeMoveKind enum.
+func (e RecipeMoveKind) Valid() bool {
+	switch e {
+	case RecipeMoveKindAccept:
+		return true
+	case RecipeMoveKindAutoPromote:
+		return true
+	case RecipeMoveKindRetire:
+		return true
+	case RecipeMoveKindRollback:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeRunRequestFlow.
+const (
+	RecipeRunRequestFlowScore RecipeRunRequestFlow = "score"
+	RecipeRunRequestFlowTrain RecipeRunRequestFlow = "train"
+)
+
+// Valid indicates whether the value is a known member of the RecipeRunRequestFlow enum.
+func (e RecipeRunRequestFlow) Valid() bool {
+	switch e {
+	case RecipeRunRequestFlowScore:
+		return true
+	case RecipeRunRequestFlowTrain:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeRunRequestMode.
+const (
+	RecipeRunRequestModePractice RecipeRunRequestMode = "practice"
+	RecipeRunRequestModeRun      RecipeRunRequestMode = "run"
+	RecipeRunRequestModeSingle   RecipeRunRequestMode = "single"
+)
+
+// Valid indicates whether the value is a known member of the RecipeRunRequestMode enum.
+func (e RecipeRunRequestMode) Valid() bool {
+	switch e {
+	case RecipeRunRequestModePractice:
+		return true
+	case RecipeRunRequestModeRun:
+		return true
+	case RecipeRunRequestModeSingle:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ResultSubmissionKind.
 const (
 	Answer      ResultSubmissionKind = "answer"
@@ -1960,6 +2065,72 @@ func (e GroupBy) Valid() bool {
 	}
 }
 
+// Defines values for RecipeBlock.
+const (
+	RecipeBlockAccept   RecipeBlock = "accept"
+	RecipeBlockArm      RecipeBlock = "arm"
+	RecipeBlockCompare  RecipeBlock = "compare"
+	RecipeBlockData     RecipeBlock = "data"
+	RecipeBlockFeatures RecipeBlock = "features"
+	RecipeBlockFilter   RecipeBlock = "filter"
+	RecipeBlockJudge    RecipeBlock = "judge"
+	RecipeBlockMeasure  RecipeBlock = "measure"
+	RecipeBlockMonitor  RecipeBlock = "monitor"
+	RecipeBlockPromote  RecipeBlock = "promote"
+	RecipeBlockScore    RecipeBlock = "score"
+	RecipeBlockSelect   RecipeBlock = "select"
+	RecipeBlockSend     RecipeBlock = "send"
+	RecipeBlockSetup    RecipeBlock = "setup"
+	RecipeBlockStore    RecipeBlock = "store"
+	RecipeBlockTarget   RecipeBlock = "target"
+	RecipeBlockTrain    RecipeBlock = "train"
+	RecipeBlockTrial    RecipeBlock = "trial"
+)
+
+// Valid indicates whether the value is a known member of the RecipeBlock enum.
+func (e RecipeBlock) Valid() bool {
+	switch e {
+	case RecipeBlockAccept:
+		return true
+	case RecipeBlockArm:
+		return true
+	case RecipeBlockCompare:
+		return true
+	case RecipeBlockData:
+		return true
+	case RecipeBlockFeatures:
+		return true
+	case RecipeBlockFilter:
+		return true
+	case RecipeBlockJudge:
+		return true
+	case RecipeBlockMeasure:
+		return true
+	case RecipeBlockMonitor:
+		return true
+	case RecipeBlockPromote:
+		return true
+	case RecipeBlockScore:
+		return true
+	case RecipeBlockSelect:
+		return true
+	case RecipeBlockSend:
+		return true
+	case RecipeBlockSetup:
+		return true
+	case RecipeBlockStore:
+		return true
+	case RecipeBlockTarget:
+		return true
+	case RecipeBlockTrain:
+		return true
+	case RecipeBlockTrial:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GetDatasetParamsInclude.
 const (
 	Profile GetDatasetParamsInclude = "profile"
@@ -2289,6 +2460,13 @@ type AppSummary struct {
 
 // AppSummaryRuntime defines model for AppSummary.Runtime.
 type AppSummaryRuntime string
+
+// AppUploaded defines model for AppUploaded.
+type AppUploaded struct {
+	App    string    `json:"app"`
+	Blocks *[]string `json:"blocks,omitempty"`
+	Sha256 string    `json:"sha256"`
+}
 
 // ArmStats defines model for ArmStats.
 type ArmStats struct {
@@ -5559,6 +5737,9 @@ type ModelPageLine struct {
 	Text string `json:"text"`
 }
 
+// ModelRecipeJson A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
+type ModelRecipeJson map[string]any
+
 // ModelRemedy defines model for ModelRemedy.
 type ModelRemedy struct {
 	CanRollBack bool          `json:"canRollBack"`
@@ -6785,6 +6966,236 @@ type Recipe struct {
 	} `json:"split,omitempty"`
 }
 
+// RecipeAccept defines model for RecipeAccept.
+type RecipeAccept struct {
+	ModelVersion  *int    `json:"modelVersion,omitempty"`
+	RecipeVersion *int    `json:"recipeVersion,omitempty"`
+	RunId         *string `json:"runId,omitempty"`
+}
+
+// RecipeAppRef defines model for RecipeAppRef.
+type RecipeAppRef struct {
+	App    string `json:"app"`
+	Sha256 string `json:"sha256"`
+}
+
+// RecipeBlockOutput The block output envelope, as the block wrote it
+type RecipeBlockOutput map[string]any
+
+// RecipeBlockProposal defines model for RecipeBlockProposal.
+type RecipeBlockProposal struct {
+	App      *RecipeAppRef              `json:"app,omitempty"`
+	Prompt   *string                    `json:"prompt,omitempty"`
+	Settings *map[string]any            `json:"settings,omitempty"`
+	Source   *RecipeBlockProposalSource `json:"source,omitempty"`
+}
+
+// RecipeBlockProposalSource defines model for RecipeBlockProposal.Source.
+type RecipeBlockProposalSource string
+
+// RecipeBlockState defines model for RecipeBlockState.
+type RecipeBlockState struct {
+	Block    string   `json:"block"`
+	CostUsd  *float32 `json:"costUsd,omitempty"`
+	In       *int64   `json:"in,omitempty"`
+	Out      *int64   `json:"out,omitempty"`
+	Rejected *int64   `json:"rejected,omitempty"`
+	Sentence *string  `json:"sentence,omitempty"`
+	State    string   `json:"state"`
+}
+
+// RecipeCreate defines model for RecipeCreate.
+type RecipeCreate struct {
+	Prompt *string `json:"prompt,omitempty"`
+
+	// Recipe A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
+	Recipe *ModelRecipeJson `json:"recipe,omitempty"`
+}
+
+// RecipeDetail defines model for RecipeDetail.
+type RecipeDetail struct {
+	Live  *RecipeLive  `json:"live,omitempty"`
+	Moves []RecipeMove `json:"moves"`
+
+	// Recipe A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
+	Recipe ModelRecipeJson `json:"recipe"`
+	Runs   []RecipeRun     `json:"runs"`
+
+	// Version The version shown
+	Version  int                 `json:"version"`
+	Versions []RecipeVersionInfo `json:"versions"`
+	Words    []RecipeSentence    `json:"words"`
+}
+
+// RecipeEvent defines model for RecipeEvent.
+type RecipeEvent struct {
+	EventId string          `json:"eventId"`
+	Record  *map[string]any `json:"record,omitempty"`
+	UnitKey string          `json:"unitKey"`
+}
+
+// RecipeEventResult defines model for RecipeEventResult.
+type RecipeEventResult struct {
+	Reason *string                `json:"reason,omitempty"`
+	State  RecipeEventResultState `json:"state"`
+}
+
+// RecipeEventResultState defines model for RecipeEventResult.State.
+type RecipeEventResultState string
+
+// RecipeList defines model for RecipeList.
+type RecipeList struct {
+	Recipes []RecipeSummary `json:"recipes"`
+}
+
+// RecipeListRow defines model for RecipeListRow.
+type RecipeListRow struct {
+	Holdout  int                `json:"holdout"`
+	ListDate openapi_types.Date `json:"listDate"`
+	Measure  *string            `json:"measure,omitempty"`
+	Practice *bool              `json:"practice,omitempty"`
+	RunId    string             `json:"runId"`
+	Sent     *int               `json:"sent,omitempty"`
+	Treated  int                `json:"treated"`
+}
+
+// RecipeLists defines model for RecipeLists.
+type RecipeLists struct {
+	Lists []RecipeListRow `json:"lists"`
+}
+
+// RecipeLive defines model for RecipeLive.
+type RecipeLive struct {
+	AcceptedAt    time.Time `json:"acceptedAt"`
+	AcceptedBy    string    `json:"acceptedBy"`
+	ModelVersion  int       `json:"modelVersion"`
+	RecipeVersion int       `json:"recipeVersion"`
+}
+
+// RecipeMove defines model for RecipeMove.
+type RecipeMove struct {
+	At     time.Time      `json:"at"`
+	By     string         `json:"by"`
+	From   *RecipePointer `json:"from,omitempty"`
+	Kind   RecipeMoveKind `json:"kind"`
+	Reason *string        `json:"reason,omitempty"`
+	To     RecipePointer  `json:"to"`
+}
+
+// RecipeMoveKind defines model for RecipeMove.Kind.
+type RecipeMoveKind string
+
+// RecipeMoveResult defines model for RecipeMoveResult.
+type RecipeMoveResult struct {
+	Move *RecipeMove       `json:"move,omitempty"`
+	Run  *RecipeRunStarted `json:"run,omitempty"`
+}
+
+// RecipePointer defines model for RecipePointer.
+type RecipePointer struct {
+	ModelVersion  int `json:"modelVersion"`
+	RecipeVersion int `json:"recipeVersion"`
+}
+
+// RecipeProblem defines model for RecipeProblem.
+type RecipeProblem struct {
+	Field  string `json:"field"`
+	Reason string `json:"reason"`
+}
+
+// RecipeRollback defines model for RecipeRollback.
+type RecipeRollback struct {
+	ModelVersion  *int `json:"modelVersion,omitempty"`
+	RecipeVersion *int `json:"recipeVersion,omitempty"`
+}
+
+// RecipeRun defines model for RecipeRun.
+type RecipeRun struct {
+	Blocks        []RecipeBlockState `json:"blocks"`
+	Error         *string            `json:"error,omitempty"`
+	Flow          string             `json:"flow"`
+	Mode          string             `json:"mode"`
+	ModelVersion  *int               `json:"modelVersion,omitempty"`
+	RecipeVersion int                `json:"recipeVersion"`
+	RunId         string             `json:"runId"`
+	StartedAt     *time.Time         `json:"startedAt,omitempty"`
+
+	// State running, waiting, expired, resumed, passed or failed
+	State        string     `json:"state"`
+	WaitExpires  *time.Time `json:"waitExpires,omitempty"`
+	WaitingBlock *string    `json:"waitingBlock,omitempty"`
+}
+
+// RecipeRunRequest defines model for RecipeRunRequest.
+type RecipeRunRequest struct {
+	Block         *string               `json:"block,omitempty"`
+	Flow          RecipeRunRequestFlow  `json:"flow"`
+	Mode          *RecipeRunRequestMode `json:"mode,omitempty"`
+	Origin        *openapi_types.Date   `json:"origin,omitempty"`
+	RecipeVersion *int                  `json:"recipeVersion,omitempty"`
+}
+
+// RecipeRunRequestFlow defines model for RecipeRunRequest.Flow.
+type RecipeRunRequestFlow string
+
+// RecipeRunRequestMode defines model for RecipeRunRequest.Mode.
+type RecipeRunRequestMode string
+
+// RecipeRunStarted defines model for RecipeRunStarted.
+type RecipeRunStarted struct {
+	Flow          string  `json:"flow"`
+	RecipeVersion int     `json:"recipeVersion"`
+	Resumes       *string `json:"resumes,omitempty"`
+	RunId         string  `json:"runId"`
+}
+
+// RecipeSaved defines model for RecipeSaved.
+type RecipeSaved struct {
+	NotFilled *[]string       `json:"notFilled,omitempty"`
+	Problems  []RecipeProblem `json:"problems"`
+
+	// Recipe A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
+	Recipe   *ModelRecipeJson  `json:"recipe,omitempty"`
+	RecipeId *string           `json:"recipeId,omitempty"`
+	Saved    bool              `json:"saved"`
+	Version  *int              `json:"version,omitempty"`
+	Words    *[]RecipeSentence `json:"words,omitempty"`
+}
+
+// RecipeSentence defines model for RecipeSentence.
+type RecipeSentence struct {
+	Block    string `json:"block"`
+	Sentence string `json:"sentence"`
+
+	// Source Who fills the block, in words: CEAP default, Your prompt or Your code
+	Source *string `json:"source,omitempty"`
+}
+
+// RecipeSummary defines model for RecipeSummary.
+type RecipeSummary struct {
+	ChampionMetric *string     `json:"championMetric,omitempty"`
+	LastListSize   *int        `json:"lastListSize,omitempty"`
+	Live           *RecipeLive `json:"live,omitempty"`
+	Purpose        string      `json:"purpose"`
+	RecipeId       string      `json:"recipeId"`
+	Title          string      `json:"title"`
+	Unit           *string     `json:"unit,omitempty"`
+}
+
+// RecipeVersionInfo defines model for RecipeVersionInfo.
+type RecipeVersionInfo struct {
+	At      time.Time `json:"at"`
+	From    *int      `json:"from,omitempty"`
+	MadeBy  string    `json:"madeBy"`
+	MadeHow string    `json:"madeHow"`
+	Version int       `json:"version"`
+}
+
+// RecipeVersionRef defines model for RecipeVersionRef.
+type RecipeVersionRef struct {
+	RecipeVersion int `json:"recipeVersion"`
+}
+
 // RemedyEvent defines model for RemedyEvent.
 type RemedyEvent struct {
 	Action  string `json:"action"`
@@ -7941,6 +8352,15 @@ type ObjectKind = string
 // PinId defines model for PinId.
 type PinId = string
 
+// RecipeBlock defines model for RecipeBlock.
+type RecipeBlock string
+
+// RecipeId defines model for RecipeId.
+type RecipeId = string
+
+// RecipeRunId defines model for RecipeRunId.
+type RecipeRunId = string
+
 // SourceId defines model for SourceId.
 type SourceId = string
 
@@ -8267,6 +8687,27 @@ type SetPeakFeePolicyJSONRequestBody = PeakFeePolicy
 // SetEmptyReadingJSONRequestBody defines body for SetEmptyReading for application/json ContentType.
 type SetEmptyReadingJSONRequestBody = ReadingChoice
 
+// CreateRecipeJSONRequestBody defines body for CreateRecipe for application/json ContentType.
+type CreateRecipeJSONRequestBody = RecipeCreate
+
+// AcceptRecipeJSONRequestBody defines body for AcceptRecipe for application/json ContentType.
+type AcceptRecipeJSONRequestBody = RecipeAccept
+
+// ProposeRecipeBlockJSONRequestBody defines body for ProposeRecipeBlock for application/json ContentType.
+type ProposeRecipeBlockJSONRequestBody = RecipeBlockProposal
+
+// PostRecipeEventJSONRequestBody defines body for PostRecipeEvent for application/json ContentType.
+type PostRecipeEventJSONRequestBody = RecipeEvent
+
+// StartRecipeExperimentJSONRequestBody defines body for StartRecipeExperiment for application/json ContentType.
+type StartRecipeExperimentJSONRequestBody = RecipeVersionRef
+
+// RollbackRecipeJSONRequestBody defines body for RollbackRecipe for application/json ContentType.
+type RollbackRecipeJSONRequestBody = RecipeRollback
+
+// StartRecipeRunJSONRequestBody defines body for StartRecipeRun for application/json ContentType.
+type StartRecipeRunJSONRequestBody = RecipeRunRequest
+
 // CreateMemoJSONRequestBody defines body for CreateMemo for application/json ContentType.
 type CreateMemoJSONRequestBody = MemoInput
 
@@ -8542,6 +8983,9 @@ type ServerInterface interface {
 	// AcceptModelAction Accept a model-driven action (a peak push or a merchant warning); it becomes a program whose runs send through the owner's route after a person approves each run, and nothing is sent by the Accept itself
 	// (POST /families/{id}/actions/{planId}/accept)
 	AcceptModelAction(w http.ResponseWriter, r *http.Request, id DatasetId, planId string)
+	// UploadFamilyApp Upload a block app bundle as a zip; CEAP checks its manifest, runs the contract test and stores it by its SHA-256
+	// (POST /families/{id}/apps)
+	UploadFamilyApp(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// AskCeap Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 	// (POST /families/{id}/asks)
 	AskCeap(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -8593,6 +9037,42 @@ type ServerInterface interface {
 	// SetEmptyReading Confirm or reject that an empty column means "none" rather than a gap
 	// (PUT /families/{id}/readings)
 	SetEmptyReading(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// ListRecipes List the model recipes of a family with purpose, unit, live pointer, champion metric and last list size
+	// (GET /families/{id}/recipes)
+	ListRecipes(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// CreateRecipe Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+	// (POST /families/{id}/recipes)
+	CreateRecipe(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// GetRecipe Read one model recipe, its live pointer, moves, block states and last runs, with one plain sentence per block
+	// (GET /families/{id}/recipes/{rid})
+	GetRecipe(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
+	// AcceptRecipe Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+	// (POST /families/{id}/recipes/{rid}/accept)
+	AcceptRecipe(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
+	// ProposeRecipeBlock Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+	// (POST /families/{id}/recipes/{rid}/blocks/{block})
+	ProposeRecipeBlock(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, block RecipeBlock)
+	// PostRecipeEvent Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+	// (POST /families/{id}/recipes/{rid}/events)
+	PostRecipeEvent(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
+	// StartRecipeExperiment Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+	// (POST /families/{id}/recipes/{rid}/experiments)
+	StartRecipeExperiment(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
+	// GetRecipeLists Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
+	// (GET /families/{id}/recipes/{rid}/lists)
+	GetRecipeLists(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
+	// RollbackRecipe Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+	// (POST /families/{id}/recipes/{rid}/rollback)
+	RollbackRecipe(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
+	// StartRecipeRun Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+	// (POST /families/{id}/recipes/{rid}/runs)
+	StartRecipeRun(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
+	// ApproveRecipeRun Approve one run's list; a new execution resumes the run at send from its saved block outputs
+	// (POST /families/{id}/recipes/{rid}/runs/{runId}/approve)
+	ApproveRecipeRun(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, runId RecipeRunId)
+	// GetRecipeBlockOutput Read the output JSON of one block of one run
+	// (GET /families/{id}/recipes/{rid}/runs/{runId}/blocks/{block})
+	GetRecipeBlockOutput(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, runId RecipeRunId, block RecipeBlock)
 	// GetUnderstood Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
 	// (GET /families/{id}/understood)
 	GetUnderstood(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -10709,6 +11189,32 @@ func (siw *ServerInterfaceWrapper) AcceptModelAction(w http.ResponseWriter, r *h
 	handler.ServeHTTP(w, r)
 }
 
+// UploadFamilyApp operation middleware
+func (siw *ServerInterfaceWrapper) UploadFamilyApp(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.UploadFamilyApp(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // AskCeap operation middleware
 func (siw *ServerInterfaceWrapper) AskCeap(w http.ResponseWriter, r *http.Request) {
 
@@ -11169,6 +11675,444 @@ func (siw *ServerInterfaceWrapper) SetEmptyReading(w http.ResponseWriter, r *htt
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetEmptyReading(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListRecipes operation middleware
+func (siw *ServerInterfaceWrapper) ListRecipes(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListRecipes(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// CreateRecipe operation middleware
+func (siw *ServerInterfaceWrapper) CreateRecipe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.CreateRecipe(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRecipe operation middleware
+func (siw *ServerInterfaceWrapper) GetRecipe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRecipe(w, r, id, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// AcceptRecipe operation middleware
+func (siw *ServerInterfaceWrapper) AcceptRecipe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.AcceptRecipe(w, r, id, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ProposeRecipeBlock operation middleware
+func (siw *ServerInterfaceWrapper) ProposeRecipeBlock(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "block" -------------
+	var block RecipeBlock
+
+	err = runtime.BindStyledParameterWithOptions("simple", "block", r.PathValue("block"), &block, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "block", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ProposeRecipeBlock(w, r, id, rid, block)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostRecipeEvent operation middleware
+func (siw *ServerInterfaceWrapper) PostRecipeEvent(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostRecipeEvent(w, r, id, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartRecipeExperiment operation middleware
+func (siw *ServerInterfaceWrapper) StartRecipeExperiment(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartRecipeExperiment(w, r, id, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRecipeLists operation middleware
+func (siw *ServerInterfaceWrapper) GetRecipeLists(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRecipeLists(w, r, id, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// RollbackRecipe operation middleware
+func (siw *ServerInterfaceWrapper) RollbackRecipe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.RollbackRecipe(w, r, id, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// StartRecipeRun operation middleware
+func (siw *ServerInterfaceWrapper) StartRecipeRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.StartRecipeRun(w, r, id, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ApproveRecipeRun operation middleware
+func (siw *ServerInterfaceWrapper) ApproveRecipeRun(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "runId" -------------
+	var runId RecipeRunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ApproveRecipeRun(w, r, id, rid, runId)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRecipeBlockOutput operation middleware
+func (siw *ServerInterfaceWrapper) GetRecipeBlockOutput(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "runId" -------------
+	var runId RecipeRunId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "runId", r.PathValue("runId"), &runId, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "runId", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "block" -------------
+	var block RecipeBlock
+
+	err = runtime.BindStyledParameterWithOptions("simple", "block", r.PathValue("block"), &block, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "block", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRecipeBlockOutput(w, r, id, rid, runId, block)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13681,6 +14625,19 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/policies/peak-fee", wrapper.SetPeakFeePolicy)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/peak-replay", wrapper.GetPeakReplay)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/peak-replay", wrapper.StartPeakReplay)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/recipes", wrapper.ListRecipes)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes", wrapper.CreateRecipe)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/recipes/{rid}", wrapper.GetRecipe)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/blocks/{block}", wrapper.ProposeRecipeBlock)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/experiments", wrapper.StartRecipeExperiment)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/runs", wrapper.StartRecipeRun)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/accept", wrapper.AcceptRecipe)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/rollback", wrapper.RollbackRecipe)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/runs/{runId}/approve", wrapper.ApproveRecipeRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/recipes/{rid}/runs/{runId}/blocks/{block}", wrapper.GetRecipeBlockOutput)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/events", wrapper.PostRecipeEvent)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/recipes/{rid}/lists", wrapper.GetRecipeLists)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/apps", wrapper.UploadFamilyApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pins/{id}/rerun", wrapper.RerunPin)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineage", wrapper.GetLineage)
@@ -18292,6 +19249,85 @@ func (response AcceptModelAction409JSONResponse) VisitAcceptModelActionResponse(
 	return err
 }
 
+type UploadFamilyAppRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body io.Reader
+}
+
+type UploadFamilyAppResponseObject interface {
+	VisitUploadFamilyAppResponse(w http.ResponseWriter) error
+}
+
+type UploadFamilyApp200JSONResponse AppUploaded
+
+func (response UploadFamilyApp200JSONResponse) VisitUploadFamilyAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadFamilyApp400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response UploadFamilyApp400JSONResponse) VisitUploadFamilyAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadFamilyApp401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response UploadFamilyApp401JSONResponse) VisitUploadFamilyAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadFamilyApp404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response UploadFamilyApp404JSONResponse) VisitUploadFamilyAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type UploadFamilyApp501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response UploadFamilyApp501JSONResponse) VisitUploadFamilyAppResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type AskCeapRequestObject struct {
 	Id   DatasetId `json:"id"`
 	Body *AskCeapJSONRequestBody
@@ -19636,6 +20672,893 @@ func (response SetEmptyReading401JSONResponse) VisitSetEmptyReadingResponse(w ht
 type SetEmptyReading404JSONResponse struct{ NotFoundJSONResponse }
 
 func (response SetEmptyReading404JSONResponse) VisitSetEmptyReadingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipesRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type ListRecipesResponseObject interface {
+	VisitListRecipesResponse(w http.ResponseWriter) error
+}
+
+type ListRecipes200JSONResponse RecipeList
+
+func (response ListRecipes200JSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipes401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListRecipes401JSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipes404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ListRecipes404JSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListRecipes501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response ListRecipes501JSONResponse) VisitListRecipesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipeRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *CreateRecipeJSONRequestBody
+}
+
+type CreateRecipeResponseObject interface {
+	VisitCreateRecipeResponse(w http.ResponseWriter) error
+}
+
+type CreateRecipe200JSONResponse RecipeSaved
+
+func (response CreateRecipe200JSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response CreateRecipe400JSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response CreateRecipe401JSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response CreateRecipe404JSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe409JSONResponse struct{ ConflictJSONResponse }
+
+func (response CreateRecipe409JSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type CreateRecipe501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response CreateRecipe501JSONResponse) VisitCreateRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeRequestObject struct {
+	Id  DatasetId `json:"id"`
+	Rid RecipeId  `json:"rid"`
+}
+
+type GetRecipeResponseObject interface {
+	VisitGetRecipeResponse(w http.ResponseWriter) error
+}
+
+type GetRecipe200JSONResponse RecipeDetail
+
+func (response GetRecipe200JSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetRecipe401JSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRecipe404JSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipe501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetRecipe501JSONResponse) VisitGetRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptRecipeRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Rid  RecipeId  `json:"rid"`
+	Body *AcceptRecipeJSONRequestBody
+}
+
+type AcceptRecipeResponseObject interface {
+	VisitAcceptRecipeResponse(w http.ResponseWriter) error
+}
+
+type AcceptRecipe200JSONResponse RecipeMoveResult
+
+func (response AcceptRecipe200JSONResponse) VisitAcceptRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptRecipe400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response AcceptRecipe400JSONResponse) VisitAcceptRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptRecipe401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response AcceptRecipe401JSONResponse) VisitAcceptRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptRecipe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response AcceptRecipe404JSONResponse) VisitAcceptRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type AcceptRecipe409JSONResponse struct{ ConflictJSONResponse }
+
+func (response AcceptRecipe409JSONResponse) VisitAcceptRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeRecipeBlockRequestObject struct {
+	Id    DatasetId   `json:"id"`
+	Rid   RecipeId    `json:"rid"`
+	Block RecipeBlock `json:"block"`
+	Body  *ProposeRecipeBlockJSONRequestBody
+}
+
+type ProposeRecipeBlockResponseObject interface {
+	VisitProposeRecipeBlockResponse(w http.ResponseWriter) error
+}
+
+type ProposeRecipeBlock200JSONResponse RecipeSaved
+
+func (response ProposeRecipeBlock200JSONResponse) VisitProposeRecipeBlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeRecipeBlock400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ProposeRecipeBlock400JSONResponse) VisitProposeRecipeBlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeRecipeBlock401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ProposeRecipeBlock401JSONResponse) VisitProposeRecipeBlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeRecipeBlock404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ProposeRecipeBlock404JSONResponse) VisitProposeRecipeBlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ProposeRecipeBlock501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response ProposeRecipeBlock501JSONResponse) VisitProposeRecipeBlockResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostRecipeEventRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Rid  RecipeId  `json:"rid"`
+	Body *PostRecipeEventJSONRequestBody
+}
+
+type PostRecipeEventResponseObject interface {
+	VisitPostRecipeEventResponse(w http.ResponseWriter) error
+}
+
+type PostRecipeEvent200JSONResponse RecipeEventResult
+
+func (response PostRecipeEvent200JSONResponse) VisitPostRecipeEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostRecipeEvent400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostRecipeEvent400JSONResponse) VisitPostRecipeEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostRecipeEvent401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostRecipeEvent401JSONResponse) VisitPostRecipeEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostRecipeEvent404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PostRecipeEvent404JSONResponse) VisitPostRecipeEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostRecipeEvent501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response PostRecipeEvent501JSONResponse) VisitPostRecipeEventResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRecipeExperimentRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Rid  RecipeId  `json:"rid"`
+	Body *StartRecipeExperimentJSONRequestBody
+}
+
+type StartRecipeExperimentResponseObject interface {
+	VisitStartRecipeExperimentResponse(w http.ResponseWriter) error
+}
+
+type StartRecipeExperiment200JSONResponse RecipeRunStarted
+
+func (response StartRecipeExperiment200JSONResponse) VisitStartRecipeExperimentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRecipeExperiment400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartRecipeExperiment400JSONResponse) VisitStartRecipeExperimentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRecipeExperiment401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartRecipeExperiment401JSONResponse) VisitStartRecipeExperimentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRecipeExperiment404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartRecipeExperiment404JSONResponse) VisitStartRecipeExperimentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRecipeExperiment501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response StartRecipeExperiment501JSONResponse) VisitStartRecipeExperimentResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeListsRequestObject struct {
+	Id  DatasetId `json:"id"`
+	Rid RecipeId  `json:"rid"`
+}
+
+type GetRecipeListsResponseObject interface {
+	VisitGetRecipeListsResponse(w http.ResponseWriter) error
+}
+
+type GetRecipeLists200JSONResponse RecipeLists
+
+func (response GetRecipeLists200JSONResponse) VisitGetRecipeListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeLists401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetRecipeLists401JSONResponse) VisitGetRecipeListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeLists404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRecipeLists404JSONResponse) VisitGetRecipeListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeLists501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetRecipeLists501JSONResponse) VisitGetRecipeListsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RollbackRecipeRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Rid  RecipeId  `json:"rid"`
+	Body *RollbackRecipeJSONRequestBody
+}
+
+type RollbackRecipeResponseObject interface {
+	VisitRollbackRecipeResponse(w http.ResponseWriter) error
+}
+
+type RollbackRecipe200JSONResponse RecipeMoveResult
+
+func (response RollbackRecipe200JSONResponse) VisitRollbackRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RollbackRecipe400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response RollbackRecipe400JSONResponse) VisitRollbackRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RollbackRecipe401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response RollbackRecipe401JSONResponse) VisitRollbackRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RollbackRecipe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response RollbackRecipe404JSONResponse) VisitRollbackRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type RollbackRecipe409JSONResponse struct{ ConflictJSONResponse }
+
+func (response RollbackRecipe409JSONResponse) VisitRollbackRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRecipeRunRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Rid  RecipeId  `json:"rid"`
+	Body *StartRecipeRunJSONRequestBody
+}
+
+type StartRecipeRunResponseObject interface {
+	VisitStartRecipeRunResponse(w http.ResponseWriter) error
+}
+
+type StartRecipeRun200JSONResponse RecipeRunStarted
+
+func (response StartRecipeRun200JSONResponse) VisitStartRecipeRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRecipeRun400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response StartRecipeRun400JSONResponse) VisitStartRecipeRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRecipeRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response StartRecipeRun401JSONResponse) VisitStartRecipeRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRecipeRun404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response StartRecipeRun404JSONResponse) VisitStartRecipeRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type StartRecipeRun409JSONResponse struct{ ConflictJSONResponse }
+
+func (response StartRecipeRun409JSONResponse) VisitStartRecipeRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRecipeRunRequestObject struct {
+	Id    DatasetId   `json:"id"`
+	Rid   RecipeId    `json:"rid"`
+	RunId RecipeRunId `json:"runId"`
+}
+
+type ApproveRecipeRunResponseObject interface {
+	VisitApproveRecipeRunResponse(w http.ResponseWriter) error
+}
+
+type ApproveRecipeRun200JSONResponse RecipeRunStarted
+
+func (response ApproveRecipeRun200JSONResponse) VisitApproveRecipeRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRecipeRun401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ApproveRecipeRun401JSONResponse) VisitApproveRecipeRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRecipeRun404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response ApproveRecipeRun404JSONResponse) VisitApproveRecipeRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ApproveRecipeRun409JSONResponse struct{ ConflictJSONResponse }
+
+func (response ApproveRecipeRun409JSONResponse) VisitApproveRecipeRunResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.ConflictJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(409)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeBlockOutputRequestObject struct {
+	Id    DatasetId   `json:"id"`
+	Rid   RecipeId    `json:"rid"`
+	RunId RecipeRunId `json:"runId"`
+	Block RecipeBlock `json:"block"`
+}
+
+type GetRecipeBlockOutputResponseObject interface {
+	VisitGetRecipeBlockOutputResponse(w http.ResponseWriter) error
+}
+
+type GetRecipeBlockOutput200JSONResponse RecipeBlockOutput
+
+func (response GetRecipeBlockOutput200JSONResponse) VisitGetRecipeBlockOutputResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeBlockOutput401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetRecipeBlockOutput401JSONResponse) VisitGetRecipeBlockOutputResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeBlockOutput404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRecipeBlockOutput404JSONResponse) VisitGetRecipeBlockOutputResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
@@ -25439,6 +27362,9 @@ type StrictServerInterface interface {
 	// AcceptModelAction Accept a model-driven action (a peak push or a merchant warning); it becomes a program whose runs send through the owner's route after a person approves each run, and nothing is sent by the Accept itself
 	// (POST /families/{id}/actions/{planId}/accept)
 	AcceptModelAction(ctx context.Context, request AcceptModelActionRequestObject) (AcceptModelActionResponseObject, error)
+	// UploadFamilyApp Upload a block app bundle as a zip; CEAP checks its manifest, runs the contract test and stores it by its SHA-256
+	// (POST /families/{id}/apps)
+	UploadFamilyApp(ctx context.Context, request UploadFamilyAppRequestObject) (UploadFamilyAppResponseObject, error)
 	// AskCeap Ask CEAP a free-text question about a family. CEAP picks a checked query plan, runs its SQL and writes every number; a new run needs the analyse right, and a read-only caller gets a stored answer
 	// (POST /families/{id}/asks)
 	AskCeap(ctx context.Context, request AskCeapRequestObject) (AskCeapResponseObject, error)
@@ -25490,6 +27416,42 @@ type StrictServerInterface interface {
 	// SetEmptyReading Confirm or reject that an empty column means "none" rather than a gap
 	// (PUT /families/{id}/readings)
 	SetEmptyReading(ctx context.Context, request SetEmptyReadingRequestObject) (SetEmptyReadingResponseObject, error)
+	// ListRecipes List the model recipes of a family with purpose, unit, live pointer, champion metric and last list size
+	// (GET /families/{id}/recipes)
+	ListRecipes(ctx context.Context, request ListRecipesRequestObject) (ListRecipesResponseObject, error)
+	// CreateRecipe Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem
+	// (POST /families/{id}/recipes)
+	CreateRecipe(ctx context.Context, request CreateRecipeRequestObject) (CreateRecipeResponseObject, error)
+	// GetRecipe Read one model recipe, its live pointer, moves, block states and last runs, with one plain sentence per block
+	// (GET /families/{id}/recipes/{rid})
+	GetRecipe(ctx context.Context, request GetRecipeRequestObject) (GetRecipeResponseObject, error)
+	// AcceptRecipe Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block
+	// (POST /families/{id}/recipes/{rid}/accept)
+	AcceptRecipe(ctx context.Context, request AcceptRecipeRequestObject) (AcceptRecipeResponseObject, error)
+	// ProposeRecipeBlock Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept
+	// (POST /families/{id}/recipes/{rid}/blocks/{block})
+	ProposeRecipeBlock(ctx context.Context, request ProposeRecipeBlockRequestObject) (ProposeRecipeBlockResponseObject, error)
+	// PostRecipeEvent Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored
+	// (POST /families/{id}/recipes/{rid}/events)
+	PostRecipeEvent(ctx context.Context, request PostRecipeEventRequestObject) (PostRecipeEventResponseObject, error)
+	// StartRecipeExperiment Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
+	// (POST /families/{id}/recipes/{rid}/experiments)
+	StartRecipeExperiment(ctx context.Context, request StartRecipeExperimentRequestObject) (StartRecipeExperimentResponseObject, error)
+	// GetRecipeLists Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
+	// (GET /families/{id}/recipes/{rid}/lists)
+	GetRecipeLists(ctx context.Context, request GetRecipeListsRequestObject) (GetRecipeListsResponseObject, error)
+	// RollbackRecipe Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
+	// (POST /families/{id}/recipes/{rid}/rollback)
+	RollbackRecipe(ctx context.Context, request RollbackRecipeRequestObject) (RollbackRecipeResponseObject, error)
+	// StartRecipeRun Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version
+	// (POST /families/{id}/recipes/{rid}/runs)
+	StartRecipeRun(ctx context.Context, request StartRecipeRunRequestObject) (StartRecipeRunResponseObject, error)
+	// ApproveRecipeRun Approve one run's list; a new execution resumes the run at send from its saved block outputs
+	// (POST /families/{id}/recipes/{rid}/runs/{runId}/approve)
+	ApproveRecipeRun(ctx context.Context, request ApproveRecipeRunRequestObject) (ApproveRecipeRunResponseObject, error)
+	// GetRecipeBlockOutput Read the output JSON of one block of one run
+	// (GET /families/{id}/recipes/{rid}/runs/{runId}/blocks/{block})
+	GetRecipeBlockOutput(ctx context.Context, request GetRecipeBlockOutputRequestObject) (GetRecipeBlockOutputResponseObject, error)
 	// GetUnderstood Read what CEAP understood about a family as lanes of link-only cards, from stored records only. It runs no query and tells no story
 	// (GET /families/{id}/understood)
 	GetUnderstood(ctx context.Context, request GetUnderstoodRequestObject) (GetUnderstoodResponseObject, error)
@@ -27590,6 +29552,34 @@ func (sh *strictHandler) AcceptModelAction(w http.ResponseWriter, r *http.Reques
 	}
 }
 
+// UploadFamilyApp operation middleware
+func (sh *strictHandler) UploadFamilyApp(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request UploadFamilyAppRequestObject
+
+	request.Id = id
+
+	request.Body = r.Body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.UploadFamilyApp(ctx, request.(UploadFamilyAppRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "UploadFamilyApp")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(UploadFamilyAppResponseObject); ok {
+		if err := validResponse.VisitUploadFamilyAppResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // AskCeap operation middleware
 func (sh *strictHandler) AskCeap(w http.ResponseWriter, r *http.Request, id DatasetId) {
 	var request AskCeapRequestObject
@@ -28084,6 +30074,381 @@ func (sh *strictHandler) SetEmptyReading(w http.ResponseWriter, r *http.Request,
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetEmptyReadingResponseObject); ok {
 		if err := validResponse.VisitSetEmptyReadingResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListRecipes operation middleware
+func (sh *strictHandler) ListRecipes(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request ListRecipesRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListRecipes(ctx, request.(ListRecipesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListRecipes")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListRecipesResponseObject); ok {
+		if err := validResponse.VisitListRecipesResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// CreateRecipe operation middleware
+func (sh *strictHandler) CreateRecipe(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request CreateRecipeRequestObject
+
+	request.Id = id
+
+	var body CreateRecipeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.CreateRecipe(ctx, request.(CreateRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "CreateRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(CreateRecipeResponseObject); ok {
+		if err := validResponse.VisitCreateRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRecipe operation middleware
+func (sh *strictHandler) GetRecipe(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId) {
+	var request GetRecipeRequestObject
+
+	request.Id = id
+	request.Rid = rid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRecipe(ctx, request.(GetRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRecipeResponseObject); ok {
+		if err := validResponse.VisitGetRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// AcceptRecipe operation middleware
+func (sh *strictHandler) AcceptRecipe(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId) {
+	var request AcceptRecipeRequestObject
+
+	request.Id = id
+	request.Rid = rid
+
+	var body AcceptRecipeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.AcceptRecipe(ctx, request.(AcceptRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "AcceptRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(AcceptRecipeResponseObject); ok {
+		if err := validResponse.VisitAcceptRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ProposeRecipeBlock operation middleware
+func (sh *strictHandler) ProposeRecipeBlock(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, block RecipeBlock) {
+	var request ProposeRecipeBlockRequestObject
+
+	request.Id = id
+	request.Rid = rid
+	request.Block = block
+
+	var body ProposeRecipeBlockJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ProposeRecipeBlock(ctx, request.(ProposeRecipeBlockRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ProposeRecipeBlock")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ProposeRecipeBlockResponseObject); ok {
+		if err := validResponse.VisitProposeRecipeBlockResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostRecipeEvent operation middleware
+func (sh *strictHandler) PostRecipeEvent(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId) {
+	var request PostRecipeEventRequestObject
+
+	request.Id = id
+	request.Rid = rid
+
+	var body PostRecipeEventJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostRecipeEvent(ctx, request.(PostRecipeEventRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostRecipeEvent")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostRecipeEventResponseObject); ok {
+		if err := validResponse.VisitPostRecipeEventResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartRecipeExperiment operation middleware
+func (sh *strictHandler) StartRecipeExperiment(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId) {
+	var request StartRecipeExperimentRequestObject
+
+	request.Id = id
+	request.Rid = rid
+
+	var body StartRecipeExperimentJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartRecipeExperiment(ctx, request.(StartRecipeExperimentRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartRecipeExperiment")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartRecipeExperimentResponseObject); ok {
+		if err := validResponse.VisitStartRecipeExperimentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRecipeLists operation middleware
+func (sh *strictHandler) GetRecipeLists(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId) {
+	var request GetRecipeListsRequestObject
+
+	request.Id = id
+	request.Rid = rid
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRecipeLists(ctx, request.(GetRecipeListsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRecipeLists")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRecipeListsResponseObject); ok {
+		if err := validResponse.VisitGetRecipeListsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// RollbackRecipe operation middleware
+func (sh *strictHandler) RollbackRecipe(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId) {
+	var request RollbackRecipeRequestObject
+
+	request.Id = id
+	request.Rid = rid
+
+	var body RollbackRecipeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.RollbackRecipe(ctx, request.(RollbackRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "RollbackRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(RollbackRecipeResponseObject); ok {
+		if err := validResponse.VisitRollbackRecipeResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// StartRecipeRun operation middleware
+func (sh *strictHandler) StartRecipeRun(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId) {
+	var request StartRecipeRunRequestObject
+
+	request.Id = id
+	request.Rid = rid
+
+	var body StartRecipeRunJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.StartRecipeRun(ctx, request.(StartRecipeRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "StartRecipeRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(StartRecipeRunResponseObject); ok {
+		if err := validResponse.VisitStartRecipeRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ApproveRecipeRun operation middleware
+func (sh *strictHandler) ApproveRecipeRun(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, runId RecipeRunId) {
+	var request ApproveRecipeRunRequestObject
+
+	request.Id = id
+	request.Rid = rid
+	request.RunId = runId
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ApproveRecipeRun(ctx, request.(ApproveRecipeRunRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ApproveRecipeRun")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ApproveRecipeRunResponseObject); ok {
+		if err := validResponse.VisitApproveRecipeRunResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRecipeBlockOutput operation middleware
+func (sh *strictHandler) GetRecipeBlockOutput(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, runId RecipeRunId, block RecipeBlock) {
+	var request GetRecipeBlockOutputRequestObject
+
+	request.Id = id
+	request.Rid = rid
+	request.RunId = runId
+	request.Block = block
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRecipeBlockOutput(ctx, request.(GetRecipeBlockOutputRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRecipeBlockOutput")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRecipeBlockOutputResponseObject); ok {
+		if err := validResponse.VisitGetRecipeBlockOutputResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

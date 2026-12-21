@@ -50,7 +50,7 @@ func TestValidateManifestRules(t *testing.T) {
 		{"no publisher", func(m *Manifest) { m.Publisher = "" }, "publisher"},
 		{"empty summary", func(m *Manifest) { m.Summary = "" }, "summary"},
 		{"long summary", func(m *Manifest) { m.Summary = strings.Repeat("a", 201) }, "summary"},
-		{"contract", func(m *Manifest) { m.Contract = 2 }, "contract"},
+		{"contract", func(m *Manifest) { m.Contract = 3 }, "contract"},
 		{"nothing provided", func(m *Manifest) { m.Provides = Provides{} }, "provides"},
 		{"channel kind", func(m *Manifest) { m.Provides.Channels = []Channel{{Kind: "call", Name: "slack", Runtime: "lambda"}} }, "provides.channels[0].kind"},
 		{"channel name", func(m *Manifest) { m.Provides.Channels = []Channel{{Kind: "ask", Name: "S", Runtime: "lambda"}} }, "provides.channels[0].name"},

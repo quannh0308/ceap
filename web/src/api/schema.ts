@@ -971,6 +971,249 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/recipes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** List the model recipes of a family with purpose, unit, live pointer, champion metric and last list size */
+        get: operations["listRecipes"];
+        put?: never;
+        /** Create a model recipe from its JSON or from a prompt; the reply is the checked recipe, or the field and reason of each problem */
+        post: operations["createRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/recipes/{rid}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        /** Read one model recipe, its live pointer, moves, block states and last runs, with one plain sentence per block */
+        get: operations["getRecipe"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/recipes/{rid}/blocks/{block}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+                block: components["parameters"]["RecipeBlock"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Propose a new version of one block, from settings, a pinned app or a prompt; it makes a new recipe version that waits for Accept */
+        post: operations["proposeRecipeBlock"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/recipes/{rid}/experiments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts */
+        post: operations["startRecipeExperiment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/recipes/{rid}/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start a train or score flow by hand, or run one block from a saved input; a score flow runs only on the live version */
+        post: operations["startRecipeRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/recipes/{rid}/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Accept a recipe version as a move of the live pointer with a backup; with a run id, resume that train run at its accept block */
+        post: operations["acceptRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/recipes/{rid}/rollback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move the live pointer back to an earlier recipe version or model version, in one click, with a backup */
+        post: operations["rollbackRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/recipes/{rid}/runs/{runId}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+                runId: components["parameters"]["RecipeRunId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve one run's list; a new execution resumes the run at send from its saved block outputs */
+        post: operations["approveRecipeRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/recipes/{rid}/runs/{runId}/blocks/{block}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+                runId: components["parameters"]["RecipeRunId"];
+                block: components["parameters"]["RecipeBlock"];
+            };
+            cookie?: never;
+        };
+        /** Read the output JSON of one block of one run */
+        get: operations["getRecipeBlockOutput"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/recipes/{rid}/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send one event to a recipe's reactive lane; a repeated event id within 24 hours is counted and not scored */
+        post: operations["postRecipeEvent"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/recipes/{rid}/lists": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        /** Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids */
+        get: operations["getRecipeLists"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/apps": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upload a block app bundle as a zip; CEAP checks its manifest, runs the contract test and stores it by its SHA-256 */
+        post: operations["uploadFamilyApp"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pins/{id}": {
         parameters: {
             query?: never;
@@ -2560,6 +2803,191 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones */
+        ModelRecipeJson: {
+            [key: string]: unknown;
+        };
+        RecipeProblem: {
+            field: string;
+            reason: string;
+        };
+        RecipePointer: {
+            recipeVersion: number;
+            modelVersion: number;
+        };
+        RecipeLive: {
+            recipeVersion: number;
+            modelVersion: number;
+            acceptedBy: string;
+            /** Format: date-time */
+            acceptedAt: string;
+        };
+        RecipeSummary: {
+            recipeId: string;
+            title: string;
+            purpose: string;
+            unit?: string;
+            live?: components["schemas"]["RecipeLive"];
+            championMetric?: string;
+            lastListSize?: number;
+        };
+        RecipeList: {
+            recipes: components["schemas"]["RecipeSummary"][];
+        };
+        RecipeSentence: {
+            block: string;
+            sentence: string;
+            /** @description Who fills the block, in words: CEAP default, Your prompt or Your code */
+            source?: string;
+        };
+        RecipeMove: {
+            /** @enum {string} */
+            kind: "accept" | "auto_promote" | "rollback" | "retire";
+            from?: components["schemas"]["RecipePointer"];
+            to: components["schemas"]["RecipePointer"];
+            by: string;
+            reason?: string;
+            /** Format: date-time */
+            at: string;
+        };
+        RecipeBlockState: {
+            block: string;
+            state: string;
+            costUsd?: number;
+            /** Format: int64 */
+            in?: number;
+            /** Format: int64 */
+            out?: number;
+            /** Format: int64 */
+            rejected?: number;
+            sentence?: string;
+        };
+        RecipeRun: {
+            flow: string;
+            runId: string;
+            /** @description running, waiting, expired, resumed, passed or failed */
+            state: string;
+            recipeVersion: number;
+            modelVersion?: number;
+            mode: string;
+            waitingBlock?: string;
+            /** Format: date-time */
+            waitExpires?: string;
+            error?: string;
+            /** Format: date-time */
+            startedAt?: string;
+            blocks: components["schemas"]["RecipeBlockState"][];
+        };
+        RecipeVersionInfo: {
+            version: number;
+            madeBy: string;
+            madeHow: string;
+            from?: number;
+            /** Format: date-time */
+            at: string;
+        };
+        RecipeDetail: {
+            recipe: components["schemas"]["ModelRecipeJson"];
+            /** @description The version shown */
+            version: number;
+            live?: components["schemas"]["RecipeLive"];
+            words: components["schemas"]["RecipeSentence"][];
+            versions: components["schemas"]["RecipeVersionInfo"][];
+            moves: components["schemas"]["RecipeMove"][];
+            runs: components["schemas"]["RecipeRun"][];
+        };
+        RecipeCreate: {
+            recipe?: components["schemas"]["ModelRecipeJson"];
+            prompt?: string;
+        };
+        RecipeSaved: {
+            saved: boolean;
+            recipeId?: string;
+            version?: number;
+            recipe?: components["schemas"]["ModelRecipeJson"];
+            words?: components["schemas"]["RecipeSentence"][];
+            problems: components["schemas"]["RecipeProblem"][];
+            notFilled?: string[];
+        };
+        RecipeAppRef: {
+            app: string;
+            sha256: string;
+        };
+        RecipeBlockProposal: {
+            /** @enum {string} */
+            source?: "default" | "prompt" | "code";
+            settings?: {
+                [key: string]: unknown;
+            };
+            app?: components["schemas"]["RecipeAppRef"];
+            prompt?: string;
+        };
+        RecipeVersionRef: {
+            recipeVersion: number;
+        };
+        RecipeRunRequest: {
+            /** @enum {string} */
+            flow: "train" | "score";
+            /** @enum {string} */
+            mode?: "run" | "practice" | "single";
+            recipeVersion?: number;
+            /** Format: date */
+            origin?: string;
+            block?: string;
+        };
+        RecipeRunStarted: {
+            runId: string;
+            flow: string;
+            recipeVersion: number;
+            resumes?: string;
+        };
+        RecipeAccept: {
+            recipeVersion?: number;
+            modelVersion?: number;
+            runId?: string;
+        };
+        RecipeRollback: {
+            recipeVersion?: number;
+            modelVersion?: number;
+        };
+        RecipeMoveResult: {
+            move?: components["schemas"]["RecipeMove"];
+            run?: components["schemas"]["RecipeRunStarted"];
+        };
+        /** @description The block output envelope, as the block wrote it */
+        RecipeBlockOutput: {
+            [key: string]: unknown;
+        };
+        RecipeEvent: {
+            eventId: string;
+            unitKey: string;
+            record?: {
+                [key: string]: unknown;
+            };
+        };
+        RecipeEventResult: {
+            /** @enum {string} */
+            state: "scored" | "duplicate" | "refused";
+            reason?: string;
+        };
+        RecipeListRow: {
+            /** Format: date */
+            listDate: string;
+            runId: string;
+            treated: number;
+            holdout: number;
+            sent?: number;
+            practice?: boolean;
+            measure?: string;
+        };
+        RecipeLists: {
+            lists: components["schemas"]["RecipeListRow"][];
+        };
+        AppUploaded: {
+            app: string;
+            sha256: string;
+            blocks?: string[];
+        };
         ScoreRequest: {
             subject: string;
             record?: {
@@ -7675,6 +8103,9 @@ export interface components {
         UploadVersion: number;
         DatasetId: string;
         Finder: components["schemas"]["FinderName"];
+        RecipeId: string;
+        RecipeRunId: string;
+        RecipeBlock: "data" | "features" | "target" | "train" | "judge" | "accept" | "score" | "store" | "monitor" | "filter" | "select" | "arm" | "send" | "measure" | "setup" | "trial" | "compare" | "promote";
     };
     requestBodies: never;
     headers: never;
@@ -9315,6 +9746,385 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    listRecipes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipes of the family */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    createRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeCreate"];
+            };
+        };
+        responses: {
+            /** @description The saved version, or the problems that kept it from saving */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeSaved"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The recipe */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    proposeRecipeBlock: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+                block: components["parameters"]["RecipeBlock"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeBlockProposal"];
+            };
+        };
+        responses: {
+            /** @description The new recipe version, or the problems that kept it from saving */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeSaved"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    startRecipeExperiment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeVersionRef"];
+            };
+        };
+        responses: {
+            /** @description The experiment run that started */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeRunStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    startRecipeRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeRunRequest"];
+            };
+        };
+        responses: {
+            /** @description The run that started */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeRunStarted"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    acceptRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeAccept"];
+            };
+        };
+        responses: {
+            /** @description The move, or the resumed run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeMoveResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    rollbackRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeRollback"];
+            };
+        };
+        responses: {
+            /** @description The move */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeMoveResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    approveRecipeRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+                runId: components["parameters"]["RecipeRunId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resumed run */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeRunStarted"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    getRecipeBlockOutput: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+                runId: components["parameters"]["RecipeRunId"];
+                block: components["parameters"]["RecipeBlock"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The block output envelope */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeBlockOutput"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postRecipeEvent: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeEvent"];
+            };
+        };
+        responses: {
+            /** @description What the lane did with the event */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeEventResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getRecipeLists: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dated lists */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeLists"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    uploadFamilyApp: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/zip": string;
+            };
+        };
+        responses: {
+            /** @description The stored bundle and the blocks it provides */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AppUploaded"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
             501: components["responses"]["NotImplemented"];
         };
     };

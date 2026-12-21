@@ -303,6 +303,26 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "get_recipe",
+		Operation:   "GetRecipe",
+		Description: "Read one model recipe, its live pointer, moves, block states and last runs, with one plain sentence per block",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"},"rid":{"pattern":"^[a-z][a-z0-9-]{2,79}$","type":"string"}},"required":["id","rid"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id  gen.DatasetId `json:"id"`
+				Rid gen.RecipeId  `json:"rid"`
+			}
+			if err := decodeArgs(args, &in, "id", "rid"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetRecipe(ctx, gen.GetRecipeRequestObject{Id: in.Id, Rid: in.Rid})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetRecipeResponse)
+		},
+	},
+	{
 		Name:        "get_unit",
 		Operation:   "GetUnit",
 		Description: "Read one unit in the caller's reach; a unit above the reach shows its name only",
@@ -566,6 +586,25 @@ var Tools = []Tool{
 				return describeError(err), nil
 			}
 			return recordResponse(resp.VisitListDatasetQuestionsResponse)
+		},
+	},
+	{
+		Name:        "list_recipes",
+		Operation:   "ListRecipes",
+		Description: "List the model recipes of a family with purpose, unit, live pointer, champion metric and last list size",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"id":{"type":"string"}},"required":["id"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Id gen.DatasetId `json:"id"`
+			}
+			if err := decodeArgs(args, &in, "id"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.ListRecipes(ctx, gen.ListRecipesRequestObject{Id: in.Id})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitListRecipesResponse)
 		},
 	},
 	{

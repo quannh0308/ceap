@@ -1,0 +1,538 @@
+package api
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+)
+
+type RecipeFlows interface {
+	StartFlow(ctx context.Context, in mr.FlowInput) error
+}
+
+type RecipeOutputs interface {
+	ReadOutput(ctx context.Context, key string) ([]byte, error)
+}
+
+type PairStep interface {
+	MakePairs(ctx context.Context, r mr.Recipe, recipeVersion int) error
+}
+
+type RecipeDeps struct {
+	Store   *mr.Store
+	Flows   RecipeFlows
+	Outputs RecipeOutputs
+	Pairs   PairStep
+}
+
+var ErrRecipesOff = errors.New("model recipes are not wired on this stage")
+
+func mapRecipeError(err error, body gen.Error) (int, gen.Error, bool) {
+	switch {
+	case errors.Is(err, ErrRecipesOff):
+		body.Code = "not_implemented"
+		return http.StatusNotImplemented, body, true
+	case errors.Is(err, mr.ErrNotFound):
+		body.Code = "not_found"
+		return http.StatusNotFound, body, true
+	case errors.Is(err, mr.ErrBadMove):
+		body.Code = "bad_move"
+		return http.StatusBadRequest, body, true
+	case errors.Is(err, mr.ErrMoved), errors.Is(err, mr.ErrExists), errors.Is(err, mr.ErrNotParked), errors.Is(err, mr.ErrPointer),
+		errors.Is(err, mr.ErrExpired), errors.Is(err, mr.ErrNotLive):
+		body.Code = "conflict"
+		return http.StatusConflict, body, true
+	}
+	return 0, body, false
+}
+
+func (s *Server) recipes() (RecipeDeps, error) {
+	d := s.deps.Recipes
+	if d.Store == nil || d.Flows == nil {
+		return d, ErrRecipesOff
+	}
+	return d, nil
+}
+
+func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObject) (gen.ListRecipesResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil {
+		return nil, err
+	}
+	list, err := d.Store.List(ctx, req.Id)
+	if err != nil {
+		return nil, err
+	}
+	out := gen.RecipeList{Recipes: []gen.RecipeSummary{}}
+	for _, r := range list {
+		row := gen.RecipeSummary{RecipeId: r.RecipeID, Title: r.Title, Purpose: r.Purpose}
+		if live, err := d.Store.GetLive(ctx, r.RecipeID); err == nil {
+			row.Live = liveOf(live)
+		}
+		out.Recipes = append(out.Recipes, row)
+	}
+	return gen.ListRecipes200JSONResponse(out), nil
+}
+
+func liveOf(l mr.Live) *gen.RecipeLive {
+	return &gen.RecipeLive{RecipeVersion: l.RecipeVersion, ModelVersion: l.Champion.Version, AcceptedBy: l.AcceptedBy, AcceptedAt: l.AcceptedAt}
+}
+
+func (s *Server) CreateRecipe(ctx context.Context, req gen.CreateRecipeRequestObject) (gen.CreateRecipeResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil || req.Body.Recipe == nil {
+		if req.Body != nil && req.Body.Prompt != nil {
+			return gen.CreateRecipe501JSONResponse{NotImplementedJSONResponse: notBuilt("a recipe from a prompt")}, nil
+		}
+		return nil, &dataset.FieldError{Field: "recipe", Reason: "send the recipe JSON or a prompt"}
+	}
+	r, problems, err := s.checkRecipe(ctx, req.Id, *req.Body.Recipe)
+	if err != nil || len(problems) > 0 {
+		return gen.CreateRecipe200JSONResponse(savedOf(r, 0, problems)), err
+	}
+	if err := d.Store.PutVersion(ctx, r, mr.Version{Version: 1, MadeBy: s.deps.Actor(ctx), MadeHow: "person"}); err != nil {
+		return nil, err
+	}
+	return gen.CreateRecipe200JSONResponse(savedOf(r, 1, nil)), nil
+}
+
+func (s *Server) checkRecipe(ctx context.Context, family string, raw map[string]any) (mr.Recipe, []mr.Problem, error) {
+	body, err := json.Marshal(raw)
+	if err != nil {
+		return mr.Recipe{}, nil, err
+	}
+	r, err := mr.Parse(body)
+	if err != nil {
+		return r, []mr.Problem{{Field: "recipe", Reason: err.Error()}}, nil
+	}
+	if r.Family == "" {
+		r.Family = family
+	}
+	if r.Family != family {
+		return r, []mr.Problem{{Field: "family", Reason: fmt.Sprintf("the recipe names family %s, not %s", r.Family, family)}}, nil
+	}
+	f, _, err := s.loadFamily(ctx, family)
+	if err != nil {
+		return r, nil, err
+	}
+	return r, mr.Check(r, factsOf(f)), nil
+}
+
+func savedOf(r mr.Recipe, version int, problems []mr.Problem) gen.RecipeSaved {
+	out := gen.RecipeSaved{Saved: version > 0, Problems: []gen.RecipeProblem{}}
+	for _, p := range problems {
+		out.Problems = append(out.Problems, gen.RecipeProblem{Field: p.Field, Reason: p.Reason})
+	}
+	if version == 0 {
+		return out
+	}
+	recipe := gen.ModelRecipeJson(recipeJSON(r))
+	words := wordsOf(r)
+	out.RecipeId, out.Version, out.Recipe, out.Words = &r.RecipeID, &version, &recipe, &words
+	return out
+}
+
+func recipeJSON(r mr.Recipe) map[string]any {
+	raw, _ := r.Encode()
+	var out map[string]any
+	_ = json.Unmarshal(raw, &out)
+	return out
+}
+
+func wordsOf(r mr.Recipe) []gen.RecipeSentence {
+	out := []gen.RecipeSentence{}
+	for _, w := range mr.Words(r) {
+		source := mr.SourceWords(r.Block(w.Block).Source)
+		if source == "" {
+			source = mr.SourceWords(mr.SourceDefault)
+		}
+		out = append(out, gen.RecipeSentence{Block: w.Block, Sentence: w.Sentence, Source: &source})
+	}
+	return out
+}
+
+func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) (gen.GetRecipeResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil {
+		return nil, err
+	}
+	versions, err := d.Store.Versions(ctx, req.Rid)
+	if err != nil || len(versions) == 0 {
+		return nil, errors.Join(err, fmt.Errorf("recipe %s: %w", req.Rid, mr.ErrNotFound))
+	}
+	shown := versions[len(versions)-1]
+	out := gen.RecipeDetail{Versions: []gen.RecipeVersionInfo{}, Moves: []gen.RecipeMove{}, Runs: []gen.RecipeRun{}}
+	if live, err := d.Store.GetLive(ctx, req.Rid); err == nil {
+		out.Live = liveOf(live)
+		shown = versions[max(0, min(len(versions), live.RecipeVersion)-1)]
+	}
+	r, err := shown.Recipe()
+	if err != nil {
+		return nil, err
+	}
+	if r.Family != req.Id {
+		return nil, fmt.Errorf("recipe %s in %s: %w", req.Rid, req.Id, mr.ErrNotFound)
+	}
+	out.Recipe, out.Version, out.Words = recipeJSON(r), shown.Version, wordsOf(r)
+	for _, v := range versions {
+		info := gen.RecipeVersionInfo{Version: v.Version, MadeBy: v.MadeBy, MadeHow: v.MadeHow, At: v.At}
+		if v.From > 0 {
+			info.From = &v.From
+		}
+		out.Versions = append(out.Versions, info)
+	}
+	if err := s.fillHistory(ctx, d, req.Rid, &out); err != nil {
+		return nil, err
+	}
+	return gen.GetRecipe200JSONResponse(out), nil
+}
+
+func (s *Server) fillHistory(ctx context.Context, d RecipeDeps, recipeID string, out *gen.RecipeDetail) error {
+	moves, err := d.Store.Moves(ctx, recipeID, 20)
+	if err != nil {
+		return err
+	}
+	for i := range moves {
+		out.Moves = append(out.Moves, moveOf(moves[i]))
+	}
+	runs, err := d.Store.Runs(ctx, recipeID, 10)
+	if err != nil {
+		return err
+	}
+	for i := range runs {
+		out.Runs = append(out.Runs, recipeRunOf(runs[i]))
+	}
+	return nil
+}
+
+func moveOf(m mr.MoveRecord) gen.RecipeMove {
+	out := gen.RecipeMove{Kind: gen.RecipeMoveKind(m.Kind), To: gen.RecipePointer{RecipeVersion: m.To.RecipeVersion, ModelVersion: m.To.ModelVersion}, By: m.By, At: m.At}
+	if m.From != nil {
+		out.From = &gen.RecipePointer{RecipeVersion: m.From.RecipeVersion, ModelVersion: m.From.ModelVersion}
+	}
+	if m.Reason != "" {
+		out.Reason = &m.Reason
+	}
+	return out
+}
+
+func recipeRunOf(r mr.Run) gen.RecipeRun {
+	out := gen.RecipeRun{Flow: r.Flow, RunId: r.RunID, State: r.State, RecipeVersion: r.Input.RecipeVersion, Mode: r.Input.Mode, Blocks: []gen.RecipeBlockState{}, StartedAt: &r.StartedAt}
+	mv := r.Input.ModelVersion
+	out.ModelVersion = &mv
+	if r.WaitingBlock != "" {
+		out.WaitingBlock, out.WaitExpires = &r.WaitingBlock, r.WaitExpires
+	}
+	if r.Error != "" {
+		out.Error = &r.Error
+	}
+	for _, b := range mr.FlowBlocks(r.Flow, r.Input.Mode) {
+		st, ok := r.Blocks[b]
+		if !ok {
+			continue
+		}
+		cost, sentence := float32(st.CostUSD), st.Sentence
+		out.Blocks = append(out.Blocks, gen.RecipeBlockState{Block: b, State: st.State, CostUsd: &cost, In: &st.In, Out: &st.Out, Rejected: &st.Rejected, Sentence: &sentence})
+	}
+	return out
+}
+
+func (s *Server) ProposeRecipeBlock(ctx context.Context, req gen.ProposeRecipeBlockRequestObject) (gen.ProposeRecipeBlockResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil || req.Body.Prompt != nil {
+		return gen.ProposeRecipeBlock501JSONResponse{NotImplementedJSONResponse: notBuilt("block settings from a prompt")}, nil
+	}
+	base, n, err := s.latestRecipe(ctx, d, req.Rid)
+	if err != nil {
+		return nil, err
+	}
+	r, block, err := proposed(base, string(req.Block), *req.Body)
+	if err != nil {
+		return nil, err
+	}
+	raw := recipeJSON(r)
+	checked, problems, err := s.checkRecipe(ctx, req.Id, raw)
+	if err != nil || len(problems) > 0 {
+		return gen.ProposeRecipeBlock200JSONResponse(savedOf(checked, 0, problems)), err
+	}
+	c, _ := mr.ContractOf(string(req.Block))
+	body, _ := json.Marshal(block)
+	if err := d.Store.PutBlock(ctx, r.RecipeID, mr.BlockVersion{Block: string(req.Block), Version: block.Version, Body: string(body), Contract: c.Contract}); err != nil && !errors.Is(err, mr.ErrExists) {
+		return nil, err
+	}
+	how := "person"
+	if block.Source == mr.SourceCode {
+		how = "app"
+	}
+	if err := d.Store.PutVersion(ctx, checked, mr.Version{Version: n + 1, MadeBy: s.deps.Actor(ctx), MadeHow: how, From: n}); err != nil {
+		return nil, err
+	}
+	return gen.ProposeRecipeBlock200JSONResponse(savedOf(checked, n+1, nil)), nil
+}
+
+func (s *Server) latestRecipe(ctx context.Context, d RecipeDeps, recipeID string) (mr.Recipe, int, error) {
+	n, err := d.Store.NextVersion(ctx, recipeID)
+	if err != nil {
+		return mr.Recipe{}, 0, err
+	}
+	v, err := d.Store.GetVersion(ctx, recipeID, n-1)
+	if err != nil {
+		return mr.Recipe{}, 0, err
+	}
+	r, err := v.Recipe()
+	return r, n - 1, err
+}
+
+func proposed(base mr.Recipe, name string, p gen.RecipeBlockProposal) (mr.Recipe, mr.Block, error) {
+	r := base
+	r.Blocks = map[string]mr.Block{}
+	for k, v := range base.Blocks {
+		r.Blocks[k] = v
+	}
+	old := base.Blocks[name]
+	b := mr.Block{Source: mr.SourceDefault, Version: max(old.Version, 1) + 1}
+	if p.Source != nil {
+		b.Source = string(*p.Source)
+	}
+	if p.Settings != nil {
+		raw, err := json.Marshal(*p.Settings)
+		if err != nil {
+			return r, b, err
+		}
+		b.Settings = raw
+	}
+	if p.App != nil {
+		b.App = &mr.AppRef{App: p.App.App, SHA256: p.App.Sha256}
+	}
+	r.Blocks[name] = b
+	return r, b, nil
+}
+
+func (s *Server) startRun(ctx context.Context, d RecipeDeps, in mr.FlowInput) (gen.RecipeRunStarted, error) {
+	if in.RunID == "" {
+		in.RunID = "r-" + s.deps.NewID()
+	}
+	if in.Trigger == "" {
+		in.Trigger = mr.TriggerManual
+	}
+	if err := d.Flows.StartFlow(ctx, in); err != nil {
+		return gen.RecipeRunStarted{}, err
+	}
+	out := gen.RecipeRunStarted{RunId: in.RunID, Flow: in.Flow, RecipeVersion: in.RecipeVersion}
+	if in.Resume != nil {
+		out.Resumes = &in.Resume.RunID
+	}
+	return out, nil
+}
+
+func (s *Server) StartRecipeExperiment(ctx context.Context, req gen.StartRecipeExperimentRequestObject) (gen.StartRecipeExperimentResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return nil, &dataset.FieldError{Field: "recipeVersion", Reason: "name the proposed version"}
+	}
+	if _, err := d.Store.GetVersion(ctx, req.Rid, req.Body.RecipeVersion); err != nil {
+		return nil, err
+	}
+	out, err := s.startRun(ctx, d, mr.FlowInput{RecipeID: req.Rid, Flow: mr.FlowExperiment, RecipeVersion: req.Body.RecipeVersion, Mode: mr.ModeRun})
+	if err != nil {
+		return nil, err
+	}
+	return gen.StartRecipeExperiment200JSONResponse(out), nil
+}
+
+func (s *Server) StartRecipeRun(ctx context.Context, req gen.StartRecipeRunRequestObject) (gen.StartRecipeRunResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil {
+		return nil, err
+	}
+	if req.Body == nil {
+		return nil, &dataset.FieldError{Field: "flow", Reason: "name the flow"}
+	}
+	in := mr.FlowInput{RecipeID: req.Rid, Flow: string(req.Body.Flow), Mode: mr.ModeRun}
+	if req.Body.Mode != nil {
+		in.Mode = string(*req.Body.Mode)
+	}
+	if req.Body.Block != nil {
+		in.Block = *req.Body.Block
+	}
+	if req.Body.Origin != nil {
+		in.Origin = req.Body.Origin.String()
+	}
+	live, liveErr := d.Store.GetLive(ctx, req.Rid)
+	in.RecipeVersion, in.ModelVersion = live.RecipeVersion, live.Champion.Version
+	if req.Body.RecipeVersion != nil {
+		in.RecipeVersion = *req.Body.RecipeVersion
+	}
+	if in.Flow == mr.FlowScore && (liveErr != nil || in.RecipeVersion != live.RecipeVersion) {
+		return nil, fmt.Errorf("%w: version %d", mr.ErrNotLive, in.RecipeVersion)
+	}
+	if in.RecipeVersion == 0 {
+		return nil, &dataset.FieldError{Field: "recipeVersion", Reason: "the recipe has no live version; name the version to train"}
+	}
+	out, err := s.startRun(ctx, d, in)
+	if err != nil {
+		return nil, err
+	}
+	return gen.StartRecipeRun200JSONResponse(out), nil
+}
+
+func (s *Server) AcceptRecipe(ctx context.Context, req gen.AcceptRecipeRequestObject) (gen.AcceptRecipeResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil || req.Body == nil {
+		return nil, errors.Join(err, &dataset.FieldError{Field: "body", Reason: "name a version or a run"})
+	}
+	if req.Body.RunId != nil {
+		run, err := s.resume(ctx, d, req.Rid, mr.FlowTrain, *req.Body.RunId)
+		return gen.AcceptRecipe200JSONResponse{Run: run}, err
+	}
+	if req.Body.RecipeVersion == nil {
+		return nil, &dataset.FieldError{Field: "recipeVersion", Reason: "name the version to accept"}
+	}
+	live, _ := d.Store.GetLive(ctx, req.Rid)
+	to := mr.Pointer{RecipeVersion: *req.Body.RecipeVersion, ModelVersion: live.Champion.Version}
+	if req.Body.ModelVersion != nil {
+		to.ModelVersion = *req.Body.ModelVersion
+	}
+	move, err := s.move(ctx, d, req.Rid, mr.MoveAccept, to, "accepted on the recipe page")
+	if err != nil {
+		return nil, err
+	}
+	return gen.AcceptRecipe200JSONResponse{Move: move}, nil
+}
+
+func (s *Server) move(ctx context.Context, d RecipeDeps, recipeID, kind string, to mr.Pointer, reason string) (*gen.RecipeMove, error) {
+	rec, err := d.Store.Move(ctx, mr.MoveRequest{RecipeID: recipeID, Kind: kind, To: to, By: s.deps.Actor(ctx), Reason: reason})
+	if err != nil {
+		return nil, err
+	}
+	if kind == mr.MoveAccept && d.Pairs != nil {
+		if err := pairStep(ctx, d, recipeID, to.RecipeVersion); err != nil {
+			return nil, err
+		}
+	}
+	m := moveOf(rec)
+	return &m, nil
+}
+
+func pairStep(ctx context.Context, d RecipeDeps, recipeID string, version int) error {
+	v, err := d.Store.GetVersion(ctx, recipeID, version)
+	if err != nil {
+		return err
+	}
+	r, err := v.Recipe()
+	if err != nil || r.Unit.Kind != mr.UnitZoneHour {
+		return err
+	}
+	if err := d.Pairs.MakePairs(ctx, r, version); err != nil && !errors.Is(err, mr.ErrExists) {
+		return err
+	}
+	return nil
+}
+
+func (s *Server) RollbackRecipe(ctx context.Context, req gen.RollbackRecipeRequestObject) (gen.RollbackRecipeResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil || req.Body == nil {
+		return nil, errors.Join(err, &dataset.FieldError{Field: "body", Reason: "name the version or model to go back to"})
+	}
+	live, err := d.Store.GetLive(ctx, req.Rid)
+	if err != nil {
+		return nil, err
+	}
+	to := mr.Pointer{RecipeVersion: live.RecipeVersion, ModelVersion: live.Champion.Version}
+	if req.Body.RecipeVersion != nil {
+		to.RecipeVersion = *req.Body.RecipeVersion
+	}
+	if req.Body.ModelVersion != nil {
+		to.ModelVersion = *req.Body.ModelVersion
+	}
+	move, err := s.move(ctx, d, req.Rid, mr.MoveRollback, to, "rolled back on the recipe page")
+	if err != nil {
+		return nil, err
+	}
+	return gen.RollbackRecipe200JSONResponse{Move: move}, nil
+}
+
+func (s *Server) ApproveRecipeRun(ctx context.Context, req gen.ApproveRecipeRunRequestObject) (gen.ApproveRecipeRunResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil {
+		return nil, err
+	}
+	run, err := s.resume(ctx, d, req.Rid, mr.FlowScore, req.RunId)
+	if err != nil {
+		return nil, err
+	}
+	return gen.ApproveRecipeRun200JSONResponse(*run), nil
+}
+
+func (s *Server) resume(ctx context.Context, d RecipeDeps, recipeID, flow, runID string) (*gen.RecipeRunStarted, error) {
+	if err := d.Store.ApproveRun(ctx, recipeID, flow, runID, s.deps.Actor(ctx)); err != nil {
+		return nil, err
+	}
+	in, err := d.Store.ResumeInput(ctx, recipeID, flow, runID, "r-"+s.deps.NewID())
+	if err != nil {
+		return nil, err
+	}
+	out, err := s.startRun(ctx, d, in)
+	return &out, err
+}
+
+func (s *Server) GetRecipeBlockOutput(ctx context.Context, req gen.GetRecipeBlockOutputRequestObject) (gen.GetRecipeBlockOutputResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil || d.Outputs == nil {
+		return nil, errors.Join(err, ErrRecipesOff)
+	}
+	for _, flow := range []string{mr.FlowScore, mr.FlowTrain, mr.FlowExperiment} {
+		run, err := d.Store.GetRun(ctx, req.Rid, flow, req.RunId)
+		if errors.Is(err, mr.ErrNotFound) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		st, ok := run.Blocks[string(req.Block)]
+		if !ok || st.OutputKey == "" {
+			break
+		}
+		raw, err := d.Outputs.ReadOutput(ctx, st.OutputKey)
+		if err != nil {
+			return nil, err
+		}
+		var out map[string]any
+		if err := json.Unmarshal(raw, &out); err != nil {
+			return nil, err
+		}
+		return gen.GetRecipeBlockOutput200JSONResponse(out), nil
+	}
+	return nil, fmt.Errorf("block %s of run %s: %w", req.Block, req.RunId, mr.ErrNotFound)
+}
+
+func (s *Server) PostRecipeEvent(_ context.Context, _ gen.PostRecipeEventRequestObject) (gen.PostRecipeEventResponseObject, error) {
+	return gen.PostRecipeEvent501JSONResponse{NotImplementedJSONResponse: notBuilt("the reactive lane")}, nil
+}
+
+func (s *Server) GetRecipeLists(_ context.Context, _ gen.GetRecipeListsRequestObject) (gen.GetRecipeListsResponseObject, error) {
+	return gen.GetRecipeLists501JSONResponse{NotImplementedJSONResponse: notBuilt("the target lists")}, nil
+}
+
+func (s *Server) UploadFamilyApp(_ context.Context, req gen.UploadFamilyAppRequestObject) (gen.UploadFamilyAppResponseObject, error) {
+	if req.Body != nil {
+		_, _ = io.Copy(io.Discard, io.LimitReader(req.Body, 1<<20))
+	}
+	return gen.UploadFamilyApp501JSONResponse{NotImplementedJSONResponse: notBuilt("the app upload")}, nil
+}

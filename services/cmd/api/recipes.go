@@ -1,0 +1,61 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/sfn"
+
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/platform/api"
+)
+
+type recipeFlows struct {
+	client   *sfn.Client
+	machines map[string]string
+}
+
+func (f recipeFlows) StartFlow(ctx context.Context, in mr.FlowInput) error {
+	arn, ok := f.machines[in.Flow]
+	if !ok {
+		return fmt.Errorf("no state machine for the %s flow", in.Flow)
+	}
+	body, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	_, err = f.client.StartExecution(ctx, &sfn.StartExecutionInput{StateMachineArn: aws.String(arn), Name: aws.String(in.RunID), Input: aws.String(string(body))})
+	if err != nil {
+		return fmt.Errorf("start the %s flow of %s: %w", in.Flow, in.RecipeID, err)
+	}
+	return nil
+}
+
+type recipeOutputs struct {
+	client *s3.Client
+	bucket string
+}
+
+func (o recipeOutputs) ReadOutput(ctx context.Context, key string) ([]byte, error) {
+	out, err := o.client.GetObject(ctx, &s3.GetObjectInput{Bucket: aws.String(o.bucket), Key: aws.String(key)})
+	if err != nil {
+		return nil, fmt.Errorf("read %s: %w", key, err)
+	}
+	defer out.Body.Close()
+	return io.ReadAll(io.LimitReader(out.Body, 4<<20))
+}
+
+func buildRecipeDeps(awsCfg aws.Config, db *dynamodb.Client, table, bucket, machines string) api.RecipeDeps {
+	var arns map[string]string
+	if machines == "" || json.Unmarshal([]byte(machines), &arns) != nil {
+		return api.RecipeDeps{}
+	}
+	objects := s3.NewFromConfig(awsCfg)
+	return api.RecipeDeps{Store: mr.NewStore(db, objects, table, bucket), Flows: recipeFlows{client: sfn.NewFromConfig(awsCfg), machines: arns},
+		Outputs: recipeOutputs{client: objects, bucket: bucket}}
+}

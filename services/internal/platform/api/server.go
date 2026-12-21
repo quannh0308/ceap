@@ -121,6 +121,7 @@ type Deps struct {
 	FreeAsk FreeAskDeps
 	// Writeup holds the parts of CEAP's brief; a stage that wires none answers 501.
 	Writeup WriteupDeps
+	Recipes RecipeDeps
 	// Timeline keeps when each understanding step of a version starts and ends; nil records nothing.
 	Timeline timeline.Recorder
 
