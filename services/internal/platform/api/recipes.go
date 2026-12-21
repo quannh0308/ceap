@@ -452,14 +452,14 @@ func (s *Server) AcceptRecipe(ctx context.Context, req gen.AcceptRecipeRequestOb
 }
 
 func (s *Server) move(ctx context.Context, d RecipeDeps, recipeID, kind string, to mr.Pointer, reason string) (*gen.RecipeMove, error) {
-	rec, err := d.Store.Move(ctx, mr.MoveRequest{RecipeID: recipeID, Kind: kind, To: to, By: s.deps.Actor(ctx), Reason: reason})
-	if err != nil {
-		return nil, err
-	}
 	if kind == mr.MoveAccept && d.Pairs != nil {
 		if err := pairStep(ctx, d, recipeID, to.RecipeVersion); err != nil {
 			return nil, err
 		}
+	}
+	rec, err := d.Store.Move(ctx, mr.MoveRequest{RecipeID: recipeID, Kind: kind, To: to, By: s.deps.Actor(ctx), Reason: reason})
+	if err != nil {
+		return nil, err
 	}
 	m := moveOf(rec)
 	return &m, nil

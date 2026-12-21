@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -219,5 +220,43 @@ func TestFactsNameTheUnitsAFamilyHas(t *testing.T) {
 	}
 	if _, ok := facts.Units[mr.UnitZoneHour]; ok {
 		t.Fatal("a shop has no zone-hours")
+	}
+}
+
+type failingPairs struct{ calls int }
+
+func (p *failingPairs) MakePairs(context.Context, mr.Recipe, int) error {
+	p.calls++
+	return fmt.Errorf("%w: the zone neighbour table is not loaded", ErrNoPairs)
+}
+
+func TestAFailedPairStepLeavesTheLivePointerWhereItWas(t *testing.T) {
+	g := newRecipeRig()
+	ctx := context.Background()
+	raw, err := json.Marshal(map[string]any{
+		"schema": 1, "recipeId": "busy-zones", "title": "Busy zone-hours", "family": "trips", "table": "trips", "purpose": "forecast",
+		"unit":   map[string]any{"kind": "zone_hour", "key": []any{"zone"}},
+		"blocks": map[string]any{"select": map[string]any{"source": "default", "version": 1, "settings": map[string]any{"rule": "peak"}}},
+		"arms":   map[string]any{"kind": "pairs"}, "approve": "never",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, err := mr.Parse(raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := g.store.PutVersion(ctx, r, mr.Version{Version: 1, MadeBy: "t", MadeHow: "test"}); err != nil {
+		t.Fatal(err)
+	}
+	pairs := &failingPairs{}
+	g.s.deps.Recipes.Pairs = pairs
+	v1 := 1
+	_, err = g.s.AcceptRecipe(ctx, gen.AcceptRecipeRequestObject{Id: "trips", Rid: "busy-zones", Body: &gen.RecipeAccept{RecipeVersion: &v1}})
+	if status, body := MapError(err); pairs.calls != 1 || status != 409 || !strings.Contains(body.Message, "zone neighbour table") {
+		t.Fatalf("calls %d status %d %+v", pairs.calls, status, body)
+	}
+	if _, err := g.store.GetLive(ctx, "busy-zones"); !errors.Is(err, mr.ErrNotFound) {
+		t.Fatalf("the pointer moved before the pair step passed: %v", err)
 	}
 }
