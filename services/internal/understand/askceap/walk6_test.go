@@ -210,3 +210,22 @@ func TestWalk6AGuessedZoneIDIsRefused(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestWalk6CustomersByStateCountTheirUniqueID(t *testing.T) {
+	s := &Scope{Family: "olist", Tables: []Table{{Name: "ds_olist_customers", Dataset: "olist_customers", Version: 2, Noun: "customers", Rows: 99441,
+		Columns: []Column{{Name: "customer_id", Type: "string", Hidden: true, Distinct: 99441}, {Name: "customer_unique_id", Type: "string", Hidden: true, Distinct: 96096},
+			{Name: "customer_state", Type: "string", Distinct: 27, Full: true}}}}}
+	for _, m := range []Measure{{Name: "customers", Measure: "count"}, {Name: "customers", Measure: "people"}} {
+		c, err := Check(s, Plan{Table: "ds_olist_customers", Measures: []Measure{m}, Groups: []string{"customer_state"}, Order: []Order{{Column: "customers", Desc: true}}, Limit: 1})
+		if err != nil || !strings.Contains(Render(&c).SQL, `COUNT(DISTINCT c."customer_unique_id")`) {
+			t.Fatalf("%+v: %v", m, err)
+		}
+	}
+}
+
+func TestWalk6OneHiddenGroupIsSingular(t *testing.T) {
+	c := Checked{Table: &Table{}}
+	if got := c.phraseOf("hidden_groups", 1, nil); got != "1 small group hidden" {
+		t.Fatal(got)
+	}
+}

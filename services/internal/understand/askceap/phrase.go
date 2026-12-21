@@ -32,6 +32,9 @@ func BuildPhrases(c *Checked, n Numbers) Phrases {
 func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 	switch {
 	case name == "hidden_groups":
+		if v == 1 {
+			return "1 small group hidden"
+		}
 		return fmt.Sprintf("%s small groups hidden", formatNumber(v, true))
 	case strings.HasPrefix(name, "diff_"):
 		return c.diffPhrase(strings.TrimPrefix(name, "diff_"), v, n)

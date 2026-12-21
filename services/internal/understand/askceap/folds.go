@@ -17,7 +17,8 @@ var countNameFiller = map[string]bool{"count": true, "distinct": true, "unique":
 	"total": true, "n": true, "how": true, "many": true, "all": true}
 
 // idColumnOf is the id column a count's name counts the distinct values of: invoices on a table with an invoice
-// column that repeats over its rows. A column that holds one value per row is a count of rows, so it is not one.
+// column that repeats over its rows, or customers on one with a customer_unique_id: of the columns so named, the one
+// with the fewest values, and only when it holds fewer values than the table has rows.
 func (t *Table) idColumnOf(name string) (string, bool) {
 	var nouns []string
 	for _, w := range strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return r == '_' || r == ' ' }) {
@@ -28,14 +29,14 @@ func (t *Table) idColumnOf(name string) (string, bool) {
 	if len(nouns) != 1 || t.Rows <= 0 {
 		return "", false
 	}
+	best, fewest := "", t.Rows
 	for _, col := range t.Columns {
-		base := strings.ToLower(idSuffix.ReplaceAllString(col.Name, ""))
-		base = strings.TrimSuffix(base, "_")
-		if base == nouns[0] && col.Distinct > 0 && float64(col.Distinct) < 0.9*float64(t.Rows) && !col.Time {
-			return col.Name, true
+		base := strings.TrimSuffix(strings.TrimSuffix(strings.ToLower(idSuffix.ReplaceAllString(col.Name, "")), "_"), "_unique")
+		if base == nouns[0] && col.Distinct > 0 && col.Distinct < fewest && !col.Time {
+			best, fewest = col.Name, col.Distinct
 		}
 	}
-	return "", false
+	return best, best != ""
 }
 
 // foldDistinctIDs reads a base-table count named for a thing an id column holds, such as invoices, as a count of
