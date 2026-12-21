@@ -122,49 +122,54 @@ func strayEdges(days []dataset.DayCount) (from, to string) {
 		counts[i] = d.Count
 	}
 	slices.Sort(counts)
-	small := StrayDayShare * float64(counts[len(counts)/2])
-	cut := int64(EdgeShare * float64(total))
-	gap := func(a, b string) bool {
-		x, errA := time.Parse(time.DateOnly, a)
-		y, errB := time.Parse(time.DateOnly, b)
-		return errA == nil && errB == nil && y.Sub(x) >= StrayGapDays*24*time.Hour
-	}
-	lo, hi, trimmed := 0, len(days)-1, int64(0)
-	for lo < hi {
-		if float64(days[lo].Count) < small && trimmed+days[lo].Count <= cut {
-			trimmed += days[lo].Count
-			lo++
-			continue
-		}
-		run, n := int64(0), lo
-		for n < hi && !gap(days[n].Day, days[n+1].Day) {
-			run += days[n].Count
-			n++
-		}
-		if n == hi || trimmed+run+days[n].Count > cut {
-			break
-		}
-		trimmed += run + days[n].Count
-		lo = n + 1
-	}
-	for hi > lo {
-		if float64(days[hi].Count) < small && trimmed+days[hi].Count <= cut {
-			trimmed += days[hi].Count
-			hi--
-			continue
-		}
-		run, n := int64(0), hi
-		for n > lo && !gap(days[n-1].Day, days[n].Day) {
-			run += days[n].Count
-			n--
-		}
-		if n == lo || trimmed+run+days[n].Count > cut {
-			break
-		}
-		trimmed += run + days[n].Count
-		hi = n - 1
-	}
+	c := strayCut{days: days, small: StrayDayShare * float64(counts[len(counts)/2]), cut: int64(EdgeShare * float64(total))}
+	lo := c.skip(0, len(days)-1, 1)
+	hi := c.skip(len(days)-1, lo, -1)
 	return days[lo].Day, days[hi].Day
+}
+
+// strayCut trims stray days from the edges of a table's rows per day, at most cut rows in all.
+type strayCut struct {
+	days         []dataset.DayCount
+	small        float64
+	cut, trimmed int64
+}
+
+// skip walks from an edge day toward stop and returns the first day that stays: tiny days go one by one, and a run
+// of days set apart from the next by a gap goes whole while the rows cut stay under the limit.
+func (c *strayCut) skip(i, stop, step int) int {
+	for i != stop {
+		if n := c.days[i].Count; float64(n) < c.small && c.trimmed+n <= c.cut {
+			c.trimmed += n
+			i += step
+			continue
+		}
+		end, rows := c.cluster(i, stop, step)
+		if end == stop || c.trimmed+rows > c.cut {
+			return i
+		}
+		c.trimmed += rows
+		i = end + step
+	}
+	return i
+}
+
+// cluster is the last day of the run that starts at i before a gap of StrayGapDays, and the rows it holds.
+func (c *strayCut) cluster(i, stop, step int) (end int, rows int64) {
+	for {
+		rows += c.days[i].Count
+		if i == stop || farApart(c.days[i].Day, c.days[i+step].Day) {
+			return i, rows
+		}
+		i += step
+	}
+}
+
+func farApart(a, b string) bool {
+	x, errA := time.Parse(time.DateOnly, a)
+	y, errB := time.Parse(time.DateOnly, b)
+	d := y.Sub(x)
+	return errA == nil && errB == nil && (d >= StrayGapDays*24*time.Hour || d <= -StrayGapDays*24*time.Hour)
 }
 
 func trimDays(days []dataset.DayCount, rows int64) (from, to string, outside int64) {

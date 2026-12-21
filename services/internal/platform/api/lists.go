@@ -68,8 +68,8 @@ func (s *Server) placeTables(ctx context.Context, reach access.Reach, datasets [
 		}
 		linked[d.ID] = slices.DeleteFunc(ids, func(o string) bool { return o == d.ID || !known[o] })
 		explicit[d.ID] = named
-		for _, l := range labels {
-			labelled[l.Dataset] = true
+		for i := range labels {
+			labelled[labels[i].Dataset] = true
 		}
 		roles[d.ID] = home.TableRole{Time: d.Schema.TimeColumn != "", Columns: slices.Sorted(maps.Keys(d.Schema.Meanings))}
 	}

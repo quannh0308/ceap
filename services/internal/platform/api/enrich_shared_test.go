@@ -13,7 +13,7 @@ import (
 // them: the zone names through location_id, which ends its pu_location_id, and the weather by day over the days it holds.
 func TestAnUploadedZoneLookupAndTheWeatherJoinEveryTaxiFamily(t *testing.T) {
 	ctx := context.Background()
-	s, h, _, _ := newSweepFixture(t)
+	_, h, _, _ := newSweepFixture(t)
 	cat := h.deps.Datasets.(shopCatalog)
 	cat.sets["tlc_zones"] = dataset.Dataset{ID: "tlc_zones", Version: 5, Status: dataset.StatusReady, RowCount: 265, Schema: dataset.Schema{Status: dataset.SchemaConfirmed,
 		EntityKey: []string{"location_id"}, Meanings: map[string]string{"location_id": "zone id", "borough": "borough", "zone": "zone name", "service_zone": "service"}}}
@@ -22,7 +22,7 @@ func TestAnUploadedZoneLookupAndTheWeatherJoinEveryTaxiFamily(t *testing.T) {
 	day.Min, day.Max = ptrTo("18690101"), ptrTo("20261211")
 	cat.profiles[cube.SourceWeather] = []dataset.ColumnProfile{day}
 	h.deps.Catalog = &fakeCatalog{datasets: []dataset.Dataset{cat.sets["taxi_trips"], cat.sets["tlc_zones"], cat.sets[cube.SourceWeather]}}
-	s = NewServer(config.Config{}, h.deps)
+	s := NewServer(config.Config{}, h.deps)
 	f, _, err := s.loadFamily(ctx, "taxi_trips")
 	if err != nil {
 		t.Fatal(err)
