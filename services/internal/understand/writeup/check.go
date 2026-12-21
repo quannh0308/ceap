@@ -46,9 +46,13 @@ type Rendered struct {
 
 // render fills the placeholders of one reply item with the cited facts' slot phrases and checks the text. The digit,
 // placeholder and direction checks read the reply before it is filled; the rest read the filled text.
+// articleOnName is an article the linking words put before CEAP's own name, as in "The CEAP cannot separate".
+var articleOnName = regexp.MustCompile(`\b[Tt]he CEAP\b`)
+
 func render(text string, facts map[string]*Fact, feePolicy bool) Rendered {
 	r := Rendered{Text: text}
 	filled, cited, failed := fill(text, facts)
+	filled = articleOnName.ReplaceAllString(filled, "CEAP")
 	r.Text, r.Facts = filled, cited
 	if strings.ContainsAny(anyBraces.ReplaceAllString(text, ""), "{}") {
 		failed = append(failed, CheckPlaceholder)

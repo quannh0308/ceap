@@ -502,3 +502,10 @@ func TestADanglingArticleFailsAndAHyphenatedDirectionWordIsASlot(t *testing.T) {
 		t.Fatalf("slots %+v", s)
 	}
 }
+
+func TestTheLinkingWordsPutNoArticleBeforeCEAP(t *testing.T) {
+	r := render("The CEAP cannot separate it.", map[string]*Fact{}, false)
+	if r.Text != "CEAP cannot separate it." {
+		t.Fatalf("text %q", r.Text)
+	}
+}
