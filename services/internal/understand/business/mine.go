@@ -34,7 +34,12 @@ type Result struct {
 	Labels []Label `json:",omitempty"`
 	// TooLarge counts the probes the stage's per-query scan limit stopped; the other facts still count.
 	TooLarge int `json:",omitempty"`
+	// LinkFormat is how the mining linked its tables; a result of an older format is mined again once.
+	LinkFormat int `json:",omitempty"`
 }
+
+// LinkFormat 1 links a table through the key column that names its own rows, when its key has two columns.
+const LinkFormat = 1
 
 type Read struct {
 	Dataset string
@@ -86,7 +91,7 @@ func Mine(ctx context.Context, q readout.QueryRunner, g Group) (Result, error) {
 	}
 	ApplyWords(g, facts)
 	return Result{Questions: PickQuestions(facts, AsksForReviews(g), FlagColumns(g)...), Reads: g.reads(), Probes: len(probes), Packs: packIDs(g.Packs),
-		TooLarge: skipped, Labels: FindLabels(g)}, nil
+		TooLarge: skipped, Labels: FindLabels(g), LinkFormat: LinkFormat}, nil
 }
 
 func packIDs(active []packs.Pack) []string {

@@ -39,3 +39,25 @@ func TestALaterMemberMinesTheFamilyMainAgainOnce(t *testing.T) {
 		t.Fatalf("mined %v", miner.ids)
 	}
 }
+
+// A table mined before CEAP linked through a two-column key's own column, such as olist_customers, is mined again
+// once; its new result carries the format, so the sweep leaves it alone after.
+func TestAResultLinkedTheOlderWayIsMinedAgainOnce(t *testing.T) {
+	ctx := context.Background()
+	h := newHomeFixture()
+	miner := &recordingMiner{}
+	h.deps.Miner = miner
+	qs := h.deps.Questions.(*memQuestions)
+	st := qs.items["shop_orders"]
+	st.Result.LinkFormat = 0
+	qs.items["shop_orders"] = st
+	s := NewServer(config.Config{}, h.deps)
+	if again, err := s.reassemble(ctx, "shop_orders"); err != nil || !again || !slices.Equal(miner.ids, []string{"shop_orders"}) {
+		t.Fatalf("again %v %v mined %v", again, err, miner.ids)
+	}
+	st.Result.LinkFormat = business.LinkFormat
+	qs.items["shop_orders"] = st
+	if again, err := s.reassemble(ctx, "shop_orders"); err != nil || again {
+		t.Fatalf("a current result was mined again: %v %v", again, err)
+	}
+}

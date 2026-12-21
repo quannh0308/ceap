@@ -173,7 +173,7 @@ func newHomeFixture() homeFixture {
 	h := homeFixture{blobs: &memBlobs{items: map[string][]byte{}}, jobs: &recordingJobs{}, queries: &homeQueries{}, programs: &keyedPrograms{byID: map[string]program.Version{}}}
 	stored := business.Stored{Dataset: "shop_orders", Result: business.Result{Reads: []business.Read{{Dataset: "shop_items", Version: 1}, {Dataset: "shop_reviews", Version: 1},
 		{Dataset: "shop_customers", Version: 1}, {Dataset: "shop_products", Version: 1}},
-		Questions: []business.Fact{{Kind: "target", Finding: "Twelve items have no review.", Support: 9, SQL: "WITH target"}}}}
+		Questions: []business.Fact{{Kind: "target", Finding: "Twelve items have no review.", Support: 9, SQL: "WITH target"}}, LinkFormat: business.LinkFormat}}
 	h.deps = Deps{DatasetVersions: cat, Profiles: cat, Datasets: cat, Programs: h.programs, Readouts: ReadoutDeps{Queries: h.queries},
 		Questions: &memQuestions{items: map[string]business.Stored{"shop_orders": stored}},
 		Findings:  fakeFindingList{}, Home: HomeDeps{Blobs: h.blobs, Jobs: h.jobs, RollupJob: "ceap-dev-rollup", StatusJob: "ceap-dev-status"},

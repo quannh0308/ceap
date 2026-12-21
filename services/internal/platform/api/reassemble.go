@@ -51,11 +51,17 @@ func (s *Server) missingMembers(ctx context.Context, main string) ([]string, err
 	return out, nil
 }
 
-// reassemble mines a family's main table again when the family holds members its mining never read. It runs once
-// per set of missing members, so a member the main still cannot reach is not mined again every hour.
+// reassemble mines a family's main table again when its mining linked tables the older way, or when the family
+// holds members its mining never read. The second runs once per set of missing members, so a member the main still
+// cannot reach is not mined again every hour.
 func (s *Server) reassemble(ctx context.Context, main string) (bool, error) {
 	if s.deps.Home.Blobs == nil {
 		return false, nil
+	}
+	if stored, ok, err := s.readStored(ctx, main); err != nil {
+		return false, err
+	} else if ok && stored.Result.LinkFormat < business.LinkFormat {
+		return true, s.startMining(ctx, main)
 	}
 	missing, err := s.missingMembers(ctx, main)
 	if err != nil || len(missing) == 0 {
