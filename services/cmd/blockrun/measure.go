@@ -84,15 +84,12 @@ func noteMeasure(ctx context.Context, b *runner.BlockInput, data map[string]any,
 	if day == "" || run == "" {
 		return nil
 	}
-	l, err := world.Send.Lists.Get(ctx, b.Flow.RecipeID, day, run)
-	if errors.Is(err, recipelists.ErrNotFound) {
+	if _, err := world.Send.Lists.Get(ctx, b.Flow.RecipeID, day, run); errors.Is(err, recipelists.ErrNotFound) {
 		return nil
-	}
-	if err != nil {
+	} else if err != nil {
 		return transient(err)
 	}
-	l.Measure, l.MeasuredAt = words, world.Now().UTC().Format(time.RFC3339)
-	return transient(world.Send.Lists.Put(ctx, l))
+	return transient(world.Send.Lists.SetMeasure(ctx, b.Flow.RecipeID, day, run, words, world.Now().UTC().Format(time.RFC3339)))
 }
 
 func measurePractice(ctx context.Context, b *runner.BlockInput, list []Unit, window int) (measureRead, error) {

@@ -41,7 +41,8 @@ func (s *Server) GetRecipeLists(ctx context.Context, req gen.GetRecipeListsReque
 		if err != nil {
 			continue
 		}
-		row := gen.RecipeListRow{ListDate: openapi_types.Date{Time: day}, RunId: l.RunID, Treated: l.Treated, Holdout: l.Holdout, Sent: &l.Sent, Practice: &l.Practice}
+		treated, holdout, sent, _ := l.Counts()
+		row := gen.RecipeListRow{ListDate: openapi_types.Date{Time: day}, RunId: l.RunID, Treated: treated, Holdout: holdout, Sent: &sent, Practice: &l.Practice}
 		if words := listMeasure(l.Measure, l.SendState); words != "" {
 			row.Measure = &words
 		}

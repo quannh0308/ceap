@@ -10,6 +10,7 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/glue"
 	awslambda "github.com/aws/aws-sdk-go-v2/service/lambda"
 
 	"github.com/quannh0308/ceap/services/internal/act/arbiter"
@@ -67,6 +68,7 @@ type optOutReader interface {
 type listStore interface {
 	Get(ctx context.Context, recipeID, listDate, runID string) (recipelists.List, error)
 	Put(ctx context.Context, l recipelists.List) error
+	SetMeasure(ctx context.Context, recipeID, listDate, runID, words, at string) error
 	Lists(ctx context.Context, recipeID string) ([]recipelists.List, error)
 }
 
@@ -104,13 +106,67 @@ type SendDeps struct {
 	Moves     moveReader
 	Invoke    func(ctx context.Context, payload []byte) error
 	Sleep     func(ctx context.Context, d time.Duration) error
+	// StartLists starts the job that writes a run's lists into the lake from the manifest at key; it answers the job run id.
+	StartLists func(ctx context.Context, key string) (string, error)
 }
 
-func newSendDeps(db *dynamodb.Client, lam *awslambda.Client, table, executor string) *SendDeps {
+func newSendDeps(db *dynamodb.Client, lam *awslambda.Client, gl *glue.Client, table, executor, listsJob string) *SendDeps {
 	return &SendDeps{OptOuts: store.NewOptOuts(db, table), Lists: recipelists.New(db, table), Budgets: arbiter.NewDynamoBudgets(db, table),
 		Actions: store.NewActions(db, table), Runs: store.NewRuns(db, table), Programs: store.NewPrograms(db, table), Executors: store.NewExecutors(db, table),
 		Buckets: store.NewRateBuckets(db, table, ""), Moves: mr.NewStore(db, nil, table, ""), Sleep: sleep,
-		Invoke: func(ctx context.Context, payload []byte) error { return invokeExecutor(ctx, lam, executor, payload) }}
+		Invoke:     func(ctx context.Context, payload []byte) error { return invokeExecutor(ctx, lam, executor, payload) },
+		StartLists: func(ctx context.Context, key string) (string, error) { return startListsJob(ctx, gl, listsJob, key) }}
+}
+
+func startListsJob(ctx context.Context, gl *glue.Client, job, key string) (string, error) {
+	if job == "" {
+		return "", errors.New("this stage has no lists job")
+	}
+	out, err := gl.StartJobRun(ctx, &glue.StartJobRunInput{JobName: aws.String(job), Arguments: map[string]string{"--manifest_key": key}})
+	if err != nil {
+		return "", err
+	}
+	return aws.ToString(out.JobRunId), nil
+}
+
+// lakeManifest names what the lists job writes for one list: its tables, its rows and the run they belong to.
+type lakeManifest struct {
+	Family        string `json:"family"`
+	RecipeID      string `json:"recipeId"`
+	Personal      bool   `json:"personal"`
+	TargetsTable  string `json:"targetsTable"`
+	RejectsTable  string `json:"rejectsTable"`
+	RunID         string `json:"runId"`
+	ListDate      string `json:"listDate"`
+	RecipeVersion int    `json:"recipeVersion"`
+	ModelVersion  int    `json:"modelVersion"`
+	Trigger       string `json:"trigger"`
+	UnitKind      string `json:"unitKind"`
+	Practice      bool   `json:"practice"`
+	ListKey       string `json:"listKey"`
+	RejectsKey    string `json:"rejectsKey"`
+}
+
+// writeToLake hands the list to the lists job, which writes it into the recipe's lake tables. The list is already
+// stored and maybe sent, so a job that does not start is named on the list item and in the output, never retried
+// by failing the block.
+func writeToLake(ctx context.Context, b *runner.BlockInput, item *recipelists.List) string {
+	m := lakeManifest{Family: b.Recipe.Family, RecipeID: b.Recipe.RecipeID, Personal: b.Recipe.IsPersonUnit(),
+		TargetsTable: lakeTable(b.Recipe.Family, "targets", b.Recipe.RecipeID), RejectsTable: lakeTable(b.Recipe.Family, "rejects", b.Recipe.RecipeID),
+		RunID: item.RunID, ListDate: item.ListDate, RecipeVersion: item.RecipeVersion, ModelVersion: item.ModelVersion, Trigger: item.Trigger,
+		UnitKind: item.UnitKind, Practice: item.Practice, ListKey: item.ListKey, RejectsKey: snapshotKey(item.RunID, mr.BlockFilter, "rejects")}
+	key := snapshotKey(b.Flow.RunID, b.Block, "lake")
+	if err := world.Lake.PutJSON(ctx, key, m); err != nil {
+		return "not started: " + err.Error()
+	}
+	if world.Send.StartLists == nil {
+		return "not started: this stage has no lists job"
+	}
+	id, err := world.Send.StartLists(ctx, key)
+	if err != nil {
+		return "not started: " + err.Error()
+	}
+	return id
 }
 
 func invokeExecutor(ctx context.Context, lam *awslambda.Client, name string, payload []byte) error {
@@ -154,7 +210,7 @@ func runSend(ctx context.Context, b *runner.BlockInput) (runner.Output, error) {
 	}
 	wait, err := needsApproval(ctx, b)
 	if err != nil || wait {
-		return waitForApproval(ctx, item, ref, err)
+		return waitForApproval(ctx, b, item, ref, err)
 	}
 	if s.Kind == mr.SendListOnly || s.Kind == "" {
 		item.SendState = stateListed
@@ -170,15 +226,16 @@ func runSend(ctx context.Context, b *runner.BlockInput) (runner.Output, error) {
 }
 
 // waitForApproval parks the send: the list is stored as waiting, and the runner ends the execution and frees its slot.
-func waitForApproval(ctx context.Context, item recipelists.List, ref map[string]any, err error) (runner.Output, error) {
+func waitForApproval(ctx context.Context, b *runner.BlockInput, item recipelists.List, ref map[string]any, err error) (runner.Output, error) {
 	if err != nil {
 		return runner.Output{}, err
 	}
 	item.SendState = stateWaiting
+	item.LakeJob = writeToLake(ctx, b, &item)
 	if err := world.Send.Lists.Put(ctx, item); err != nil {
 		return runner.Output{}, transient(err)
 	}
-	return runner.Output{State: runner.StateWaitingApproval, Data: map[string]any{"sent": 0, "practice": false, "waiting": true, "targetList": ref},
+	return runner.Output{State: runner.StateWaitingApproval, Data: map[string]any{"sent": 0, "practice": false, "waiting": true, "targetList": ref, "lakeJob": item.LakeJob},
 		Sentence: "Waiting for your approval of this run's list."}, nil
 }
 
@@ -201,12 +258,13 @@ func finishSend(ctx context.Context, b *runner.BlockInput, item recipelists.List
 	}
 	item.ListKey, item.Sent, item.Deferred, item.Failed, item.Dropped = key, res.sent, res.deferred, res.failed, res.dropped
 	item.DeliveredKey, item.FailedKey = res.delivered, res.failedKey
+	item.LakeJob = writeToLake(ctx, b, &item)
 	if err := world.Send.Lists.Put(ctx, item); err != nil {
 		return runner.Output{}, transient(err)
 	}
 	data := map[string]any{"delivered": nullable(res.delivered), "failed": nullable(res.failedKey), "sent": res.sent, "deferred": res.deferred, "failedCount": res.failed,
 		"retried": res.retried, "practice": item.Practice, "targetList": tableRef(lakeTable(b.Recipe.Family, "targets", b.Recipe.RecipeID), key),
-		"listDate": item.ListDate, "listRun": item.RunID}
+		"listDate": item.ListDate, "listRun": item.RunID, "lakeJob": item.LakeJob}
 	return runner.Output{Data: data, Counts: runner.Counts{In: int64(item.Treated + item.Holdout), Out: int64(res.sent)}, Sentence: words}, nil
 }
 

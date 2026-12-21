@@ -16,6 +16,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/athena"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/glue"
 	awslambda "github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
@@ -117,7 +118,7 @@ func (w *World) ready(ctx context.Context) error {
 		w.Lake = &awsLake{athena: athenarun.Runner{Client: athena.NewFromConfig(cfg), Sleep: sleep, Poll: time.Second, Polls: 240},
 			workgroup: os.Getenv("CEAP_ATHENA_WORKGROUP"), catalog: w.TableCat, personal: w.Personal, objects: s3.NewFromConfig(cfg), bucket: os.Getenv("CEAP_ARTIFACTS_BUCKET")}
 		db := dynamodb.NewFromConfig(cfg)
-		w.Send = newSendDeps(db, awslambda.NewFromConfig(cfg), os.Getenv("CEAP_TABLE_NAME"), os.Getenv("CEAP_EXECUTOR_FUNCTION"))
+		w.Send = newSendDeps(db, awslambda.NewFromConfig(cfg), glue.NewFromConfig(cfg), os.Getenv("CEAP_TABLE_NAME"), os.Getenv("CEAP_EXECUTOR_FUNCTION"), os.Getenv("CEAP_LISTS_JOB"))
 	})
 	return w.setupErr
 }

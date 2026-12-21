@@ -95,3 +95,12 @@ test('the block runner starts the train flow only, for the experiment promote', 
   expect(starts).toHaveLength(1);
   expect(starts[0]).toMatchObject({ Sid: 'StartTrainFlow', Action: 'states:StartExecution', Resource: 'arn:aws:states:eu-west-1:123456789012:stateMachine:ceap-test-recipe-train' });
 });
+
+test('the block runner starts the lists job only, to write the lists of a run into the lake', () => {
+  const statements = Object.values(ml.findResources('AWS::IAM::Policy'))
+    .filter((p) => JSON.stringify(p.Properties.Roles).includes('BlockRunRole'))
+    .flatMap((p) => p.Properties.PolicyDocument.Statement as { Sid?: string; Action: string | string[]; Resource: unknown }[]);
+  const glue = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('glue:Start')));
+  expect(glue).toHaveLength(1);
+  expect(glue[0]).toMatchObject({ Sid: 'WriteListsToTheLake', Action: 'glue:StartJobRun', Resource: 'arn:aws:glue:eu-west-1:123456789012:job/ceap-test-recipe-lists' });
+});

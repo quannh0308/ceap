@@ -412,3 +412,14 @@ test('a check that does not run writes why on the version item', () => {
   expect(JSON.stringify(definition.States.ChecksFailed.Arguments)).toContain('SET checksSkipped = :r');
   expect(JSON.stringify(definition.States.AnomalyFailed.Arguments)).toContain('the anomaly check did not run');
 });
+
+test('the lists job runs as the ingest role, reads run snapshots and updates only target list items', () => {
+  data.hasResourceProperties('AWS::Glue::Job', {
+    Name: 'ceap-test-recipe-lists',
+    DefaultArguments: Match.objectLike({ '--state_table': 'ceap-test-state', '--personal_catalog_id': Match.anyValue() }),
+  });
+  const job = Object.values(data.findResources('AWS::Glue::Job', { Properties: { Name: 'ceap-test-recipe-lists' } }))[0] as { Properties: { Role: unknown } };
+  expect(JSON.stringify(job.Properties.Role)).toContain('IngestRole');
+  const targets = collectStatements(data, 'ceap-test-glue-ingest-eu-west-1').filter((s) => JSON.stringify(s).includes('TARGETS#'));
+  expect(targets).toEqual([expect.objectContaining({ Action: 'dynamodb:UpdateItem', Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['TARGETS#*'] } } })]);
+});

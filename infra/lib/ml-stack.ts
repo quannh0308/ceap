@@ -12,6 +12,8 @@ import { BrainStates } from './brain-states';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import { pickRemovalPolicy } from './foundation-stack';
 import { RecipeStates } from './recipe-states';
+import * as iam from 'aws-cdk-lib/aws-iam';
+import { recipeListsJobName } from './ingest-jobs';
 
 export const TRAIN_TIMEOUT_SECONDS = 3 * 3600;
 
@@ -65,6 +67,8 @@ export class MlStack extends Stack {
     grantGlueRuns(this.stateMachine.role, config, [props.featuresJobName, props.trainJobName]);
     new BrainStates(this, 'Brain', { config, brainJobName: props.brainJobName, key: props.key });
     this.recipes = new RecipeStates(this, 'Recipes', { config, key: props.key, artifacts: props.artifacts, code: props.blockRunCode, removalPolicy: pickRemovalPolicy(config) });
+    this.recipes.blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'WriteListsToTheLake', actions: ['glue:StartJobRun'], resources: [`arn:aws:glue:${config.region}:${config.account}:job/${recipeListsJobName(config)}`] }));
+    this.recipes.blockRun.addEnvironment('CEAP_LISTS_JOB', recipeListsJobName(config));
     new MlSchedules(this, 'Schedules', { config, stateMachine: this.stateMachine, scoreJobName: props.scoreJobName, programs: props.programs });
   }
 

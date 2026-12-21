@@ -211,6 +211,8 @@ type rig struct {
 	invokes  int
 	failOnce map[string]bool
 	failCost time.Duration
+	lakeKeys []string
+	lakeErr  error
 	sleeps   []time.Duration
 	restore  func()
 }
@@ -245,6 +247,10 @@ func newRigQuiet() *rig {
 			_ = json.Unmarshal(payload, &in)
 			clock = clock.Add(time.Duration(g.budgets.execute(in.RunID, g.failOnce)) * g.failCost)
 			return nil
+		},
+		StartLists: func(_ context.Context, key string) (string, error) {
+			g.lakeKeys = append(g.lakeKeys, key)
+			return "jr_" + key, g.lakeErr
 		}}}
 	world.setupOnce.Do(func() {})
 	g.restore = func() { world = old }

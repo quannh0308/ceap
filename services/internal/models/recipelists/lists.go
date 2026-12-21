@@ -26,6 +26,7 @@ type DynamoAPI interface {
 	Query(ctx context.Context, in *dynamodb.QueryInput, opts ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
 	PutItem(ctx context.Context, in *dynamodb.PutItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error)
 	GetItem(ctx context.Context, in *dynamodb.GetItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
+	UpdateItem(ctx context.Context, in *dynamodb.UpdateItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error)
 }
 
 // List is one dated target list of a recipe.
@@ -52,6 +53,21 @@ type List struct {
 	Measure       string    `dynamodbav:"measure,omitempty"`
 	MeasuredAt    string    `dynamodbav:"measuredAt,omitempty"`
 	WrittenAt     time.Time `dynamodbav:"writtenAt"`
+	LakeJob       string    `dynamodbav:"lakeJob,omitempty"`
+	LakeTable     string    `dynamodbav:"lakeTable,omitempty"`
+	LakeAt        string    `dynamodbav:"lakeAt,omitempty"`
+	LakeTreated   int       `dynamodbav:"lakeTreated,omitempty"`
+	LakeHoldout   int       `dynamodbav:"lakeHoldout,omitempty"`
+	LakeSent      int       `dynamodbav:"lakeSent,omitempty"`
+}
+
+// Counts are the list's treated, holdout and sent counts as the lake table holds them once the lists job wrote it,
+// else as the send block counted them.
+func (l List) Counts() (treated, holdout, sent int, inLake bool) {
+	if l.LakeAt != "" {
+		return l.LakeTreated, l.LakeHoldout, l.LakeSent, true
+	}
+	return l.Treated, l.Holdout, l.Sent, false
 }
 
 type item struct {
@@ -80,6 +96,20 @@ func (s *Store) Put(ctx context.Context, l List) error {
 	}
 	if _, err := s.db.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(s.table), Item: av}); err != nil {
 		return fmt.Errorf("store list %s of %s: %w", sk, l.RecipeID, err)
+	}
+	return nil
+}
+
+// SetMeasure writes the measure's words on a list and leaves the rest of the item, the lake counts included.
+func (s *Store) SetMeasure(ctx context.Context, recipeID, listDate, runID, words, at string) error {
+	pk, sk := listKey(List{RecipeID: recipeID, ListDate: listDate, RunID: runID})
+	_, err := s.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{TableName: aws.String(s.table),
+		Key:              map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: pk}, "sk": &types.AttributeValueMemberS{Value: sk}},
+		UpdateExpression: aws.String("SET measure = :m, measuredAt = :a"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":m": &types.AttributeValueMemberS{Value: words},
+			":a": &types.AttributeValueMemberS{Value: at}}})
+	if err != nil {
+		return fmt.Errorf("note the measure on list %s: %w", sk, err)
 	}
 	return nil
 }
