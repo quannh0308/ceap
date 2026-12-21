@@ -14,8 +14,10 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/ingest/source"
+	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -212,13 +214,14 @@ func cmpOr(a, b string) string {
 }
 
 // familyEnriched reads a family's sources and moves each import that is still loading to its dataset's state. Trip
-// data with places and no zone lookup of its own reads the install's loaded one, so every taxi family names its zones.
+// data with places and no zone lookup of its own reads the install's loaded one, so every taxi family names its zones,
+// and the daily weather the install holds joins every taxi family by its day.
 func (s *Server) familyEnriched(ctx context.Context, f home.Family) (map[string]cube.Enriched, error) {
 	all, err := cube.ReadEnriched(ctx, s.deps.Home.Blobs, f.ID)
 	if err != nil {
 		return nil, err
 	}
-	if err := s.addSharedZones(ctx, f, all); err != nil {
+	if err := s.addSharedSources(ctx, f, all); err != nil {
 		return nil, err
 	}
 	for id := range all {
@@ -242,29 +245,115 @@ func (s *Server) familyEnriched(ctx context.Context, f home.Family) (map[string]
 	return all, nil
 }
 
-// addSharedZones gives a trip family with places and no zone lookup of its own the install's loaded lookup: the
-// lookup is one public table whichever family loaded it.
-func (s *Server) addSharedZones(ctx context.Context, f home.Family, all map[string]cube.Enriched) error {
-	if _, own := all[cube.SourceZones]; own || s.deps.Datasets == nil {
+// maxLookupRows is the largest uploaded table read as a lookup of places.
+const maxLookupRows = 10_000
+
+// addSharedSources gives a trip family the install's tables it has not loaded itself: the zone lookup for its places,
+// whether CEAP loaded it or a person uploaded it, and the daily weather. Each is one table whichever family loaded it.
+func (s *Server) addSharedSources(ctx context.Context, f home.Family, all map[string]cube.Enriched) error {
+	if s.deps.Datasets == nil {
 		return nil
 	}
 	p, ok, err := s.storyMember(ctx, f)
-	if err != nil || !ok || p.Shape != cube.ShapeTrip || p.Place == "" {
+	if err != nil || !ok || p.Shape != cube.ShapeTrip {
 		return err
 	}
-	src, _ := cube.CandidateByID(cube.SourceZones)
-	v, err := s.deps.Datasets.GetLatestDataset(ctx, src.Dataset)
-	if errors.Is(err, dataset.ErrNotFound) {
-		return nil
+	if e, own := all[cube.SourceZones]; p.Place != "" && (!own || !e.Ready()) {
+		if e, ok, err := s.sharedZones(ctx, p); err != nil {
+			return err
+		} else if ok {
+			all[cube.SourceZones] = e
+		}
 	}
-	if err != nil {
-		return err
-	}
-	e := cube.Enriched{Source: src, Dataset: src.Dataset}
-	if loaded(&e, v, s.deps.Now()) {
-		all[cube.SourceZones] = e
+	if e, own := all[cube.SourceWeather]; !own || !e.Ready() {
+		if e, ok, err := s.sharedWeather(ctx); err != nil {
+			return err
+		} else if ok {
+			all[cube.SourceWeather] = e
+		}
 	}
 	return nil
+}
+
+// sharedZones is the loaded zone lookup, else an uploaded table whose key the trip's place column names, such as
+// location_id for pu_location_id, with a zone and a borough for each id.
+func (s *Server) sharedZones(ctx context.Context, p cube.Plan) (cube.Enriched, bool, error) {
+	src, _ := cube.CandidateByID(cube.SourceZones)
+	v, err := s.deps.Datasets.GetLatestDataset(ctx, src.Dataset)
+	switch {
+	case err == nil:
+		e := cube.Enriched{Source: src, Dataset: src.Dataset}
+		if loaded(&e, v, s.deps.Now()) {
+			return e, true, nil
+		}
+	case !errors.Is(err, dataset.ErrNotFound):
+		return cube.Enriched{}, false, err
+	}
+	if s.deps.Catalog == nil {
+		return cube.Enriched{}, false, nil
+	}
+	datasets, err := s.deps.Catalog.ListDatasets(ctx, access.ReachOf(ctx))
+	if err != nil {
+		return cube.Enriched{}, false, err
+	}
+	for i := range datasets {
+		d := &datasets[i]
+		if key, ok := zoneLookupKey(d, p.Place); ok {
+			e := cube.Enriched{Source: src, Dataset: d.ID}
+			e.Source.Join = map[string]string{"place": key}
+			loaded(&e, *d, s.deps.Now())
+			return e, true, nil
+		}
+	}
+	return cube.Enriched{}, false, nil
+}
+
+// zoneLookupKey is the key of an uploaded zone lookup the place column reads: a small confirmed table with no time,
+// a zone and a borough per row, whose one key column ends the place column's name.
+func zoneLookupKey(d *dataset.Dataset, place string) (string, bool) {
+	sc := d.Schema
+	if d.Status != dataset.StatusReady || sc.Status != dataset.SchemaConfirmed || sc.TimeColumn != "" || d.RowCount == 0 || d.RowCount > maxLookupRows || len(sc.EntityKey) != 1 {
+		return "", false
+	}
+	_, zone := sc.Meanings["zone"]
+	_, borough := sc.Meanings["borough"]
+	key := sc.EntityKey[0]
+	flat := func(v string) string { return strings.ReplaceAll(strings.ToLower(v), "_", "") }
+	return key, zone && borough && key != place && strings.HasSuffix(flat(place), flat(key))
+}
+
+// sharedWeather is the install's daily weather table, over the days it holds.
+func (s *Server) sharedWeather(ctx context.Context) (cube.Enriched, bool, error) {
+	src, _ := cube.CandidateByID(cube.SourceWeather)
+	v, err := s.deps.Datasets.GetLatestDataset(ctx, src.Dataset)
+	if errors.Is(err, dataset.ErrNotFound) {
+		return cube.Enriched{}, false, nil
+	}
+	if err != nil {
+		return cube.Enriched{}, false, err
+	}
+	e := cube.Enriched{Source: src, Dataset: src.Dataset}
+	if !loaded(&e, v, s.deps.Now()) {
+		return cube.Enriched{}, false, nil
+	}
+	if t, err := business.LoadVersion(ctx, s.cubeSources(), v.ID, v.Version); err == nil {
+		if c, ok := t.Column("date"); ok && c.Min != nil && c.Max != nil {
+			e.Source.From, e.Source.To = cmpOr(dashDate(*c.Min), e.Source.From), cmpOr(dashDate(*c.Max), e.Source.To)
+		}
+	}
+	return e, true, nil
+}
+
+// dashDate writes a GHCN day such as 20151231 as 2015-12-31, and "" for any other value.
+func dashDate(v string) string {
+	if len(v) != len("20060102") {
+		return ""
+	}
+	t, err := time.Parse("20060102", v)
+	if err != nil {
+		return ""
+	}
+	return t.Format(time.DateOnly)
 }
 
 // familyModels are the family's outcome models that passed their judge, for the model rung.
