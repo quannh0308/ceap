@@ -102,7 +102,7 @@ func (s *Server) familyAsked(ctx context.Context, f home.Family) (cube.Questions
 	if err != nil {
 		return cube.Questions{}, cube.Plan{}, "", err
 	}
-	role, _ := cube.PickRole(p.Shape, picked, isShop(f))
+	role, _ := cube.PickRole(p.Shape, picked, cube.RolesOf(p, isShop(f)))
 	enriched, models, err := s.askInputs(ctx, f)
 	if err != nil {
 		return cube.Questions{}, cube.Plan{}, "", err
@@ -215,7 +215,7 @@ func (s *Server) PutFamilyRole(ctx context.Context, req gen.PutFamilyRoleRequest
 	if err != nil {
 		return nil, err
 	}
-	if req.Body == nil || !ok || !slices.ContainsFunc(cube.Roles(p.Shape, isShop(f)), func(r cube.Role) bool { return r.ID == req.Body.Role }) {
+	if req.Body == nil || !ok || !slices.ContainsFunc(cube.Roles(p.Shape, cube.RolesOf(p, isShop(f))), func(r cube.Role) bool { return r.ID == req.Body.Role }) {
 		return nil, fmt.Errorf("role of %s: %w", f.ID, dataset.ErrInvalid)
 	}
 	if s.deps.Home.Blobs == nil {

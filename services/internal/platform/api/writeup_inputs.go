@@ -25,10 +25,11 @@ type writeupInputs struct{ s *Server }
 
 // asked is the part of the asked questions the brief cites.
 type asked struct {
-	Shape       string   `json:"shape"`
-	Role        string   `json:"role"`
-	Goals       []string `json:"goals"`
-	Cannot      []string `json:"cannot"`
+	Shape       string      `json:"shape"`
+	Role        string      `json:"role"`
+	Roles       []cube.Role `json:"roles"`
+	Goals       []string    `json:"goals"`
+	Cannot      []string    `json:"cannot"`
 	Enrichments []struct {
 		Status string `json:"status"`
 		Source struct {

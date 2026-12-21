@@ -148,7 +148,7 @@ func (s *Server) storedQuestions(ctx context.Context, f home.Family, p cube.Plan
 	if err != nil {
 		return nil, err
 	}
-	role, _ := cube.PickRole(p.Shape, picked, isShop(f))
+	role, _ := cube.PickRole(p.Shape, picked, cube.RolesOf(p, isShop(f)))
 	var qs *cube.Questions
 	pk, sk := askedKey(p, role.ID)
 	if err := readBlobInto(ctx, s, pk, sk, &qs); err != nil || qs == nil {

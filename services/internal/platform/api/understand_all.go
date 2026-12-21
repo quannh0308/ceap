@@ -236,7 +236,7 @@ func (s *Server) hasCurrentQuestions(ctx context.Context, f home.Family, p cube.
 	if err != nil {
 		return false, err
 	}
-	role, _ := cube.PickRole(p.Shape, picked, isShop(f))
+	role, _ := cube.PickRole(p.Shape, picked, cube.RolesOf(p, isShop(f)))
 	var qs *cube.Questions
 	pk, sk := askedKey(p, role.ID)
 	if err := readBlobInto(ctx, s, pk, sk, &qs); err != nil {

@@ -97,13 +97,14 @@ type found struct {
 
 // Engine asks the questions of a family version and answers them from its cube.
 func Engine(ctx context.Context, q readout.QueryRunner, in Ask) (Questions, error) {
-	role, pick := PickRole(in.Plan.Shape, in.Role, in.Shop)
+	set := RolesOf(in.Plan, in.Shop)
+	role, pick := PickRole(in.Plan.Shape, in.Role, set)
 	goals := in.Goals
 	if len(goals) == 0 && role.Goal != "" {
 		goals = []string{role.Goal}
 	}
 	out := Questions{Dataset: in.Plan.Dataset, Version: in.Plan.Version, Shape: in.Plan.Shape, Role: role.ID, RolePick: pick,
-		Roles: Roles(in.Plan.Shape, in.Shop), Goals: goals, CubeAt: in.State.At, Format: EngineFormat}
+		Roles: Roles(in.Plan.Shape, set), Goals: goals, CubeAt: in.State.At, Format: EngineFormat}
 	m := &meter{q: q, cap: EngineCapUSD}
 	g := grammar{m: m, p: in.Plan, rows: float64(in.State.Rows), hidden: in.Hidden, enriched: in.Enriched, notes: &notes{}}
 	if len(goals) > 0 {

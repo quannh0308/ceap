@@ -64,19 +64,49 @@ var shopRoles = []Role{
 	shapeRoles[ShapeTransaction][2],
 }
 
+// bankRoles are the roles of bank transactions with no outcome to catch: finance leads, since with no fraud or risk
+// label the bank's own lever is planning where the money moves.
+var bankRoles = []Role{shapeRoles[ShapeTransaction][1], shapeRoles[ShapeTransaction][2], shapeRoles[ShapeTransaction][0]}
+
+// RoleSet is which owner roles a family's plan offers: its shape's, a shop's, or a bank's with no outcome to catch.
+type RoleSet string
+
+const (
+	RolesShape RoleSet = ""
+	RolesShop  RoleSet = "shop"
+	RolesBank  RoleSet = "bank"
+)
+
+// RolesOf is the role set of a plan: a shop's order lines lead with the shop owner, and transactions with no outcome
+// column lead with finance.
+func RolesOf(p Plan, shop bool) RoleSet {
+	switch {
+	case p.Shape != ShapeTransaction:
+		return RolesShape
+	case shop:
+		return RolesShop
+	case p.Outcome == "":
+		return RolesBank
+	}
+	return RolesShape
+}
+
 // Roles are the three owner roles the engine offers for a shape, the default first; a shop's transactions lead with
-// the shop owner.
-func Roles(shape string, shop bool) []Role {
-	if shop && shape == ShapeTransaction {
+// the shop owner, and transactions with no outcome lead with finance.
+func Roles(shape string, set RoleSet) []Role {
+	switch {
+	case shape == ShapeTransaction && set == RolesShop:
 		return slices.Clone(shopRoles)
+	case shape == ShapeTransaction && set == RolesBank:
+		return slices.Clone(bankRoles)
 	}
 	return slices.Clone(shapeRoles[shape])
 }
 
 // PickRole is the owner's role when it is one the shape offers, else the shape's first role, and whether the owner
 // picked it.
-func PickRole(shape, picked string, shop bool) (role Role, pick string) {
-	roles := Roles(shape, shop)
+func PickRole(shape, picked string, set RoleSet) (role Role, pick string) {
+	roles := Roles(shape, set)
 	if i := slices.IndexFunc(roles, func(r Role) bool { return r.ID == picked }); i >= 0 {
 		return roles[i], RolePicked
 	}
@@ -97,7 +127,7 @@ func (r Role) can(shape, lever string) (score float64, why string) {
 	}
 	for _, o := range shapeRoles[shape] {
 		if slices.Contains(o.Acts, lever) {
-			return 0.3, "another party must act: the " + lower(o.Name) + ", not the " + lower(r.Name)
+			return 0.3, "another party must act: the " + roleWho(o.Name) + ", not you, the " + roleWho(r.Name)
 		}
 	}
 	return 0, "nobody can change this from the data"

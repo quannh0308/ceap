@@ -160,7 +160,7 @@ func (s *Server) understandingSource(ctx context.Context, family string) (*askce
 		if err != nil {
 			return nil, err
 		}
-		role, _ := cube.PickRole(u.Plan.Shape, picked, isShop(u.Family))
+		role, _ := cube.PickRole(u.Plan.Shape, picked, cube.RolesOf(*u.Plan, isShop(u.Family)))
 		pk, sk := askedKey(*u.Plan, role.ID)
 		if err := readBlobInto(ctx, s, pk, sk, &src.Questions); err != nil {
 			return nil, err

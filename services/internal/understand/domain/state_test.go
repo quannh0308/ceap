@@ -48,9 +48,9 @@ func TestStateRow4NothingFailedOrNoChecksIsNotChecked(t *testing.T) {
 func TestWhoSetsIt(t *testing.T) {
 	taxi, _ := playbook.Find("city_taxi")
 	card, _ := playbook.Find("card_payments")
-	operator, _ := cube.PickRole(cube.ShapeTrip, "operator", false)
-	regulator, _ := cube.PickRole(cube.ShapeTrip, "regulator", false)
-	risk, _ := cube.PickRole(cube.ShapeTransaction, "risk_lead", false)
+	operator, _ := cube.PickRole(cube.ShapeTrip, "operator", cube.RolesShape)
+	regulator, _ := cube.PickRole(cube.ShapeTrip, "regulator", cube.RolesShape)
+	risk, _ := cube.PickRole(cube.ShapeTransaction, "risk_lead", cube.RolesShape)
 	for name, c := range map[string]struct {
 		d     playbook.Domain
 		p     int

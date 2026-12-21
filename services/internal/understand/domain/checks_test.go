@@ -172,7 +172,7 @@ func TestLogsAlertingAgreesOnHdfs(t *testing.T) {
 }
 
 func TestTelcoRetentionOfferShipsWithNoCheck(t *testing.T) {
-	retention, _ := cube.PickRole(cube.ShapeSnapshot, "retention_lead", false)
+	retention, _ := cube.PickRole(cube.ShapeSnapshot, "retention_lead", cube.RolesShape)
 	states, _ := (&Checker{}).CheckPractices(context.Background(), &CheckInput{Pick: Pick{Domain: "telecom_subscribers"}, Role: retention})
 	if s := states[0]; s.Practice != "retention_offer" || s.Data != DataNotChecked || s.Setter != SetterYou || len(s.Checks) != 0 {
 		t.Fatalf("retention %+v", s)

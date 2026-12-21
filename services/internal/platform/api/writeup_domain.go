@@ -137,11 +137,25 @@ func (s *Server) addCheckAnswers(ctx context.Context, f home.Family, checks *dom
 	if err := roundTrip(qs, &a); err != nil {
 		return err
 	}
-	checks.Role, _ = cube.PickRole(a.Shape, a.Role, isShop(f))
+	checks.Role = askedRole(a, isShop(f))
 	for _, q := range a.Asked {
 		checks.Answers = append(checks.Answers, domain.Answer{ID: q.ID, Strength: q.Strength, Numbers: q.Numbers})
 	}
 	return nil
+}
+
+// askedRole is the run's role from the roles the run offered, so a bank's finance lead reads as the run read it; a
+// run stored before its roles were kept falls back to the shape's set.
+func askedRole(a asked, shop bool) cube.Role {
+	if i := slices.IndexFunc(a.Roles, func(r cube.Role) bool { return r.ID == a.Role }); i >= 0 {
+		return a.Roles[i]
+	}
+	set := cube.RolesShape
+	if shop {
+		set = cube.RolesShop
+	}
+	role, _ := cube.PickRole(a.Shape, a.Role, set)
+	return role
 }
 
 // falseFirst orders false before true, so the main table's plan comes first.
