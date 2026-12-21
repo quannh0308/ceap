@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { readmeStoryBlock, renderReadmeStory, sourceUrl, story, type Tile } from './story';
+import { comingTasks, readmeStoryBlock, renderReadmeStory, sourceUrl, story, type Tile } from './story';
 
 const root = resolve(__dirname, '../../..');
 
@@ -17,9 +17,16 @@ test('the README story block equals the rendered story', () => {
 });
 
 test('the story has three steps, three proof lines and no coming-soon pack', () => {
-  expect(story.steps.map((s) => s.title)).toEqual(['Understand your data', 'Act on what is wrong', 'Prove it worked']);
+  expect(story.steps.map((s) => s.title)).toEqual(['Understand your data', 'Pick targets', 'Measure the result']);
   expect(story.proof).toHaveLength(3);
   expect(story.packs.filter((p) => p.comingSoon)).toEqual([]);
+});
+
+test('every coming label names an open task of the spec it links to', () => {
+  const tasks = readFileSync(resolve(root, comingTasks), 'utf8');
+  const labels = [...story.steps, ...story.example.parts, story.pipelines, ...story.pipelines.items].flatMap((x) => (x.coming ? [x.coming] : []));
+  expect(labels.length).toBeGreaterThan(8);
+  expect(labels.filter((t) => !tasks.includes(`- [ ] ${t}. `))).toEqual([]);
 });
 
 function numbersIn(text: string): string[] {

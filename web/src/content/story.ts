@@ -9,6 +9,26 @@ export interface Sourced {
 export interface Step {
   title: string;
   text: string;
+  short?: string;
+  coming?: string;
+}
+
+export interface Part {
+  text: string;
+  coming?: string;
+}
+
+export interface Example {
+  title: string;
+  parts: Part[];
+  note: string;
+}
+
+export interface Pipelines {
+  title: string;
+  intro: string;
+  coming: string;
+  items: Step[];
 }
 
 export interface SafeFact extends Sourced {
@@ -97,6 +117,8 @@ export interface Story {
   headline: string;
   where: string;
   steps: Step[];
+  example: Example;
+  pipelines: Pipelines;
   proof: Sourced[];
   more: Sourced[];
   for: string[];
@@ -109,6 +131,16 @@ export interface Story {
 export const story = parse(raw) as Story;
 
 const repo = 'https://github.com/quannh0308/ceap/blob/main/';
+
+export const comingTasks = '.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md';
+
+export function comingLabel(task: string): string {
+  return `coming, task ${task}`;
+}
+
+function comingMark(task?: string): string {
+  return task ? ` *(coming, [task ${task}](${comingTasks}))*` : '';
+}
 
 export function sourceUrl(source: string): string {
   return repo + source;
@@ -125,12 +157,30 @@ function packLine(p: Pack): string {
 
 const codeMap = '<!-- map:start --><!-- map:end -->';
 
+function exampleLines({ example, pipelines }: Story): string[] {
+  return [
+    `### ${example.title}`,
+    '',
+    example.parts.map((p) => `${p.text}${comingMark(p.coming)}`).join(' '),
+    '',
+    example.note,
+    '',
+    `### ${pipelines.title}${comingMark(pipelines.coming)}`,
+    '',
+    pipelines.intro,
+    '',
+    ...pipelines.items.map((p) => `- **${p.title}:** ${p.text}${comingMark(p.coming)}`),
+    '',
+  ];
+}
+
 export function renderReadmeStory(s: Story): string {
   return [
     `**${s.headline} ${s.where}**`,
     '',
-    ...s.steps.map((st, i) => `${i + 1}. **${st.title}:** ${st.text}`),
+    ...s.steps.map((st, i) => `${i + 1}. **${st.title}:** ${st.text}${comingMark(st.coming)}`),
     '',
+    ...exampleLines(s),
     codeMap,
     '',
     '### Measured on real runs',

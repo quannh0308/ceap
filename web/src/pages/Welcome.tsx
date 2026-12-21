@@ -1,6 +1,7 @@
 import { HeroStory } from '../components/welcome/HeroStory';
 import { PackStrip, SafeStrip } from '../components/welcome/PackStrip';
 import { ProofTiles } from '../components/welcome/ProofTiles';
+import { StepStrip } from '../components/welcome/StepStrip';
 import { useState, type FormEvent } from 'react';
 import '../components/welcome/welcome.css';
 import { story } from '../content/story';
@@ -53,6 +54,9 @@ export function Welcome({ onSignIn, onPasswordSignIn, error }: WelcomeProps) {
           {onPasswordSignIn && <DevSignIn onPasswordSignIn={onPasswordSignIn} />}
         </div>
         <HeroStory hero={w.hero} />
+      </section>
+      <section aria-label="How CEAP works">
+        <StepStrip steps={story.steps} />
       </section>
       <section aria-labelledby="wl-proof">
         <h2 id="wl-proof" className="wl-h2">Measured on real runs</h2>

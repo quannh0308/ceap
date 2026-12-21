@@ -1,12 +1,50 @@
-headline: CEAP finds what is wrong or missing in your customer data, decides the cheapest action that fixes it, and proves the result against a control group.
+headline: CEAP reads your data, learns what drives it, picks where to act next, and checks whether it worked.
 where: In your own AWS account.
 steps:
   - title: Understand your data
-    text: A plain story of every table, a chart per column, built-in checks and a scan for unusual rows.
-  - title: Act on what is wrong
-    text: The cheapest action for each problem, within daily budgets, and a person approves the first real run.
-  - title: Prove it worked
-    text: A control group that CEAP leaves alone on purpose shows what the actions changed.
+    short: Stories, checks, a forecast
+    text: A plain story of every table, a chart per column, built-in checks, a demand forecast and a scan for unusual rows.
+  - title: Pick targets
+    short: Busy zone-hours, picked by a model
+    text: Programs already pick customers to act on within daily budgets. Next, a model picks busy zone-hours.
+    coming: 50d
+  - title: Measure the result
+    short: Model picks against control zone-hours
+    text: A control group that CEAP leaves alone on purpose shows what the actions changed. Next, the same for model picks.
+    coming: 50f
+example:
+  title: "Example: a taxi company"
+  parts:
+    - text: The taxi company imports its trip data into CEAP, in its own AWS account.
+    - text: CEAP stores the data. It then builds models that forecast demand by zone and hour, and flag zones that act unusually.
+    - text: Another model predicts trip time.
+      coming: 50c
+    - text: A daily scoring run picks the zone-hours where demand will be high or trips will be slow.
+      coming: 50d
+    - text: It filters them, so no zone gets the same alert twice in an hour and no driver who opted out gets a message.
+      coming: 50d
+    - text: It sends them to the company's own dispatch system or driver app.
+      coming: 50e
+    - text: Afterwards, a measure step compares them with control zone-hours.
+      coming: 50f
+    - text: Each model retrains when new data arrives.
+    - text: A weekly training run puts a new model live only if it predicts a later time window better than the old one.
+      coming: 50c
+  note: Trip data names no driver, so the driver opt-out needs the company's own driver list.
+pipelines:
+  title: Three pipelines per model
+  intro: Each model runs as three pipelines. Each pipeline is a chain of blocks, and you can swap any block for another that fits.
+  coming: 50b
+  items:
+    - title: Experiment
+      text: Tries a few settings on a sample, under a cost cap, and keeps the best one.
+      coming: 50g
+    - title: Weekly training
+      text: Retrains the model, and keeps the new one only if it does better on a later time window.
+      coming: 50c
+    - title: Daily scoring
+      text: Scores, filters and picks the targets, sends them, and measures them afterwards.
+      coming: 50d
 proof:
   - text: 1,016 of 1,036 product descriptions present and right after CEAP acted; 0 of 147 in the control group (UCI Online Retail II, 1,067,371 rows).
     source: docs/proof/2026-12-13.md
@@ -93,7 +131,7 @@ safe:
     short: A control group, always
     icon: split
 welcome:
-  headline: A data platform that understands your company's data, finds its issues and proposes business actions.
+  headline: CEAP reads your data, learns what drives it, picks where to act next, and checks whether it worked.
   sub: Give CEAP your data and a goal. It finds what is wrong and proposes the fix, builds pipelines and actions on data that is good enough, and proves each action against a control group. In your own AWS account.
   demoNote: The demo runs on your laptop and needs no AWS account.
   hero:

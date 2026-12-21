@@ -3,11 +3,25 @@
 # CEAP
 
 <!-- story:start -->
-**CEAP finds what is wrong or missing in your customer data, decides the cheapest action that fixes it, and proves the result against a control group. In your own AWS account.**
+**CEAP reads your data, learns what drives it, picks where to act next, and checks whether it worked. In your own AWS account.**
 
-1. **Understand your data:** A plain story of every table, a chart per column, built-in checks and a scan for unusual rows.
-2. **Act on what is wrong:** The cheapest action for each problem, within daily budgets, and a person approves the first real run.
-3. **Prove it worked:** A control group that CEAP leaves alone on purpose shows what the actions changed.
+1. **Understand your data:** A plain story of every table, a chart per column, built-in checks, a demand forecast and a scan for unusual rows.
+2. **Pick targets:** Programs already pick customers to act on within daily budgets. Next, a model picks busy zone-hours. *(coming, [task 50d](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
+3. **Measure the result:** A control group that CEAP leaves alone on purpose shows what the actions changed. Next, the same for model picks. *(coming, [task 50f](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
+
+### Example: a taxi company
+
+The taxi company imports its trip data into CEAP, in its own AWS account. CEAP stores the data. It then builds models that forecast demand by zone and hour, and flag zones that act unusually. Another model predicts trip time. *(coming, [task 50c](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))* A daily scoring run picks the zone-hours where demand will be high or trips will be slow. *(coming, [task 50d](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))* It filters them, so no zone gets the same alert twice in an hour and no driver who opted out gets a message. *(coming, [task 50d](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))* It sends them to the company's own dispatch system or driver app. *(coming, [task 50e](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))* Afterwards, a measure step compares them with control zone-hours. *(coming, [task 50f](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))* Each model retrains when new data arrives. A weekly training run puts a new model live only if it predicts a later time window better than the old one. *(coming, [task 50c](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
+
+Trip data names no driver, so the driver opt-out needs the company's own driver list.
+
+### Three pipelines per model *(coming, [task 50b](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
+
+Each model runs as three pipelines. Each pipeline is a chain of blocks, and you can swap any block for another that fits.
+
+- **Experiment:** Tries a few settings on a sample, under a cost cap, and keeps the best one. *(coming, [task 50g](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
+- **Weekly training:** Retrains the model, and keeps the new one only if it does better on a later time window. *(coming, [task 50c](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
+- **Daily scoring:** Scores, filters and picks the targets, sends them, and measures them afterwards. *(coming, [task 50d](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
 
 <!-- map:start -->
 ### The flow, and where its code lives
@@ -112,7 +126,7 @@ Not for:
 - Every program keeps a control group that CEAP leaves alone on purpose. ([source](services/internal/act/chooser/holdout.go))
 <!-- story:end -->
 
-| Understand your data | Act on what is wrong | Prove it worked |
+| Understand your data | Pick targets | Measure the result |
 |---|---|---|
 | ![About this data](docs/images/gui/dataset.png) | ![A run](docs/images/gui/run.png) | ![A result against the control group](docs/images/gui/program-overview.png) |
 
