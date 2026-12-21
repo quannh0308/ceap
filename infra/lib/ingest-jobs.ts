@@ -7,6 +7,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import { Construct } from 'constructs';
 import { proofBucketName, StageConfig } from './stage-config';
+import { RECIPE_RUNS_PREFIX } from './foundation-stack';
 
 export const JOBS_DIR = path.join(__dirname, '..', '..', 'jobs');
 export const GLUE_VERSION = '5.0';
@@ -49,6 +50,8 @@ export const FINDER_MODULES: Record<string, string> = {
   hypotheses: '',
 };
 export const FINDER_TIMEOUT_MINUTES = 60;
+export const RECIPE_JOB = 'recipe';
+export const RECIPE_MODULES = `${BRAIN_MODULES},${PROGRAM_MODULES}`;
 
 export interface IngestJobsProps {
   config: StageConfig;
@@ -86,6 +89,7 @@ export class IngestJobs extends Construct {
   readonly logsJobName: string;
   readonly cubeJobName: string;
   readonly finderJobNames: Record<string, string>;
+  readonly recipeJobName: string;
   readonly securityConfiguration: string;
   readonly library: assets.Asset;
 
@@ -127,6 +131,13 @@ export class IngestJobs extends Construct {
     this.taxiLoadJobName = this.createJob(config, 'taxi-load', { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY), '--state_table': stateTableName(config) }, security).ref;
     this.finderJobNames = this.createFinderJobs(props, { ...stateArgs, ...props.personal.args }, security);
     this.createProof(config, args, security);
+    this.recipeJobName = this.createRecipeJob(props, brainArgs, security);
+  }
+
+  // createRecipeJob is the one Glue job of the recipe flows' heavy blocks; it reads and writes run outputs under executions/ only.
+  private createRecipeJob(props: IngestJobsProps, args: Record<string, string>, security: string): string {
+    this.role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject'], resources: [props.artifacts.arnForObjects(`${RECIPE_RUNS_PREFIX}*`)] }));
+    return this.createJob(props.config, RECIPE_JOB, { ...args, '--additional-python-modules': RECIPE_MODULES }, security).ref;
   }
 
   private createIngestRole(props: IngestJobsProps): iam.Role {
@@ -369,6 +380,10 @@ export function monitorJobName(config: StageConfig): string {
 
 export function finderJobName(config: StageConfig, name: string): string {
   return `ceap-${config.stage}-${name}`;
+}
+
+export function recipeJobName(config: StageConfig): string {
+  return `ceap-${config.stage}-${RECIPE_JOB}`;
 }
 
 export function cubeJobName(config: StageConfig): string {

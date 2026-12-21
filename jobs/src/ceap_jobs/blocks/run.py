@@ -1,0 +1,144 @@
+import argparse
+import json
+import time
+from collections.abc import Callable, Mapping
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+from ceap_jobs.blocks import contract
+
+FLOWS = {
+    "train": ("data", "features", "target", "train", "judge", "accept"),
+    "experiment": ("setup", "trial", "compare", "promote"),
+}
+DPU_USD_HOUR = 0.44
+FLEX_USD_HOUR = 0.29
+MIN_SECONDS = 60
+
+
+class Objects(Protocol):
+    def put_object(self, **kwargs: Any) -> Any: ...
+
+    def get_object(self, **kwargs: Any) -> Any: ...
+
+
+class BlockError(Exception):
+    pass
+
+
+@dataclass
+class Result:
+    sentence: str
+    data: dict[str, Any]
+    counts: tuple[int, int, int] = (0, 0, 0)
+    cost: float = 0.0
+
+
+@dataclass
+class Context:
+    flow: dict[str, Any]
+    block: str
+    carry: dict[str, str]
+    bucket: str
+    s3: Objects
+    db: Any
+    args: argparse.Namespace
+    started: float = field(default_factory=time.time)
+    spark: Any = None
+
+    def read_json(self, key: str) -> dict[str, Any]:
+        body: bytes = self.s3.get_object(Bucket=self.bucket, Key=key)["Body"].read()
+        out: dict[str, Any] = json.loads(body)
+        return out
+
+    def output_of(self, block: str) -> dict[str, Any]:
+        if block not in self.carry:
+            raise BlockError(f"the {self.block} block has no output of {block} to read")
+        return self.read_json(self.carry[block])
+
+    def main_input(self) -> dict[str, Any]:
+        blocks = FLOWS[self.flow["flow"]]
+        return self.output_of(blocks[blocks.index(self.block) - 1])
+
+    def put(self, key: str, body: bytes) -> str:
+        self.s3.put_object(Bucket=self.bucket, Key=key, Body=body)
+        return key
+
+    def glue_cost(self, workers: int = 2, flex: bool = False) -> float:
+        seconds = max(time.time() - self.started, MIN_SECONDS)
+        rate = FLEX_USD_HOUR if flex else DPU_USD_HOUR
+        return round(workers * rate * seconds / 3600, 4)
+
+
+Handler = Callable[[Context], Result]
+
+
+def handlers() -> dict[str, Handler]:
+    return {}
+
+
+def contract_name(block: str) -> str:
+    try:
+        return str(contract.load(block)["contract"])
+    except FileNotFoundError:
+        return f"{block}/1"
+
+
+def build_envelope(
+    ctx: Context, state: str, result: Result | None, error: str | None
+) -> dict[str, Any]:
+    r = result or Result("", {})
+    started = datetime.fromtimestamp(ctx.started, UTC)
+    return {
+        "contract": contract_name(ctx.block),
+        "recipeId": ctx.flow["recipeId"],
+        "recipeVersion": int(ctx.flow.get("recipeVersion") or 0),
+        "modelVersion": int(ctx.flow.get("modelVersion") or 0),
+        "block": ctx.block,
+        "blockVersion": 1,
+        "source": "default",
+        "runId": ctx.flow["runId"],
+        "startedAt": started.strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "endedAt": datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
+        "costUsd": r.cost,
+        "state": state,
+        "counts": {"in": r.counts[0], "out": r.counts[1], "rejected": r.counts[2]},
+        "error": {"kind": "permanent", "words": error} if error else None,
+        "carry": dict(ctx.carry),
+        "sentence": r.sentence or (error or ""),
+        "data": r.data,
+    }
+
+
+def parse_args(argv: list[str]) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(prog="ceap-recipe")
+    for name in ("--flow_input", "--block", "--carry", "--output_key", "--artifacts_bucket"):
+        parser.add_argument(name, required=True)
+    for name in ("--state_table", "--catalog_id", "--warehouse", "--code_version"):
+        parser.add_argument(name, default="")
+    parser.add_argument("--catalog", default="s3tablescatalog")
+    args, _ = parser.parse_known_args(argv)
+    return args
+
+
+def run_block(ctx: Context, found: Mapping[str, Handler]) -> dict[str, Any]:
+    handler = found.get(ctx.block)
+    try:
+        if handler is None:
+            raise BlockError(f"no recipe job code runs the {ctx.block} block")
+        result = handler(ctx)
+    except (BlockError, contract.ContractError, ValueError) as e:
+        out = build_envelope(ctx, "failed", None, str(e))
+        ctx.put(ctx.args.output_key, json.dumps(out, default=float).encode())
+        raise
+    out = build_envelope(ctx, "passed", result, None)
+    ctx.put(ctx.args.output_key, json.dumps(out, default=float).encode())
+    return out
+
+
+def main(argv: list[str], s3: Objects, db: Any) -> dict[str, Any]:
+    args = parse_args(argv)
+    flow = json.loads(args.flow_input)
+    ctx = Context(flow, args.block, json.loads(args.carry), args.artifacts_bucket, s3, db, args)
+    return run_block(ctx, handlers())
