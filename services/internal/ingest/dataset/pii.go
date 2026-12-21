@@ -19,6 +19,9 @@ type Sample struct {
 	Rows    [][]string
 }
 
+// reasonName is the reason of a hit read from the column name, not its values.
+const reasonName = "name"
+
 type PIIHit struct {
 	Column string
 	Reason string
@@ -29,7 +32,7 @@ func DetectPIIColumns(cols []ColumnProfile, s Sample) []PIIHit {
 	for n := range cols {
 		c := &cols[n]
 		if hasNamePart(c.Name, piiNameParts) {
-			hits = append(hits, PIIHit{Column: c.Name, Reason: "name"})
+			hits = append(hits, PIIHit{Column: c.Name, Reason: reasonName})
 			continue
 		}
 		for _, v := range collectValues(*c, s) {

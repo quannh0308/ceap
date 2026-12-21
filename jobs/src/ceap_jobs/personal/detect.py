@@ -40,6 +40,43 @@ HINTS: dict[str, set[str]] = {
 }
 
 
+NOT_PERSON_LEVEL = {
+    "product",
+    "category",
+    "item",
+    "brand",
+    "merchant",
+    "store",
+    "shop",
+    "seller",
+    "vendor",
+    "state",
+    "city",
+    "country",
+    "region",
+    "type",
+    "status",
+    "service",
+    "plan",
+    "segment",
+    "length",
+    "lenght",
+    "count",
+    "qty",
+    "quantity",
+    "flag",
+    "param",
+}
+MAX_CATEGORY = 12
+MIN_CATEGORY_ROWS = 20
+
+
+def person_level(column: str, distinct: int, rows: int) -> bool:
+    if split_name(column) & NOT_PERSON_LEVEL:
+        return False
+    return not (0 < distinct <= MAX_CATEGORY and rows >= MIN_CATEGORY_ROWS)
+
+
 @dataclass(frozen=True)
 class Finding:
     column: str
@@ -132,7 +169,7 @@ def detect(column: str, raw: list[str], hint: str | None = None) -> Finding | No
     values = [v.strip() for v in raw[:SAMPLE] if v and v.strip()]
     tokens = split_name(column)
     kind, reason = match_values(values, tokens) if values else ("", "")
-    if not kind:
+    if not kind and (hint or person_level(column, len(set(values)), len(values))):
         kind, reason = match_name(tokens, hint)
     return Finding(column, kind, reason, name_normaliser(kind)) if kind else None
 

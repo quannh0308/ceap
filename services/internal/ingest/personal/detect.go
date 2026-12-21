@@ -72,7 +72,7 @@ func Detect(column string, raw []string, hint string) (Finding, bool) {
 	if len(values) > 0 {
 		kind, reason = matchValues(values, tokens)
 	}
-	if kind == "" {
+	if kind == "" && (hint != "" || PersonLevel(column, countDistinct(values), int64(len(values)))) {
 		kind, reason = matchName(tokens, hint)
 	}
 	if kind == "" {
@@ -134,6 +134,40 @@ func matchName(tokens map[string]bool, hint string) (kind, reason string) {
 		}
 	}
 	return "", ""
+}
+
+// notPersonLevel are name words of a thing, a place wider than a street or a measure: a column so named holds no
+// person-level identifier or contact field, whatever else its name says. A log parameter is hashed by the log job.
+var notPersonLevel = tokenSet("product", "category", "item", "brand", "merchant", "store", "shop", "seller", "vendor", "state", "city",
+	"country", "region", "type", "status", "service", "plan", "segment", "length", "lenght", "count", "qty", "quantity", "flag", "param")
+
+const (
+	// MaxCategory is the most distinct values a flag or a category holds.
+	MaxCategory = 12
+	// minCategoryRows is the fewest values that tell a category from a short sample.
+	minCategoryRows = 20
+)
+
+// PersonLevel says whether a column named so, with distinct values among rows, can be person-level data: its name
+// names no thing, place or measure, and it holds more values than a flag or a category. A count of 0 is unknown.
+func PersonLevel(column string, distinct, rows int64) bool {
+	if overlaps(splitName(column), notPersonLevel) {
+		return false
+	}
+	return !IsCategory(distinct, rows)
+}
+
+// IsCategory says whether distinct values among rows are a flag's or a category's few values.
+func IsCategory(distinct, rows int64) bool {
+	return distinct > 0 && distinct <= MaxCategory && rows >= minCategoryRows
+}
+
+func countDistinct(values []string) int64 {
+	seen := map[string]bool{}
+	for _, v := range values {
+		seen[v] = true
+	}
+	return int64(len(seen))
 }
 
 func describe(values []string, c check) string {

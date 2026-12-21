@@ -128,3 +128,37 @@ func TestReuseSchemaListsChangedColumns(t *testing.T) {
 		t.Fatalf("changed (-want +got):\n%s schema %+v", diff, got)
 	}
 }
+
+func walkSixColumns() []ColumnProfile {
+	return []ColumnProfile{
+		col("customer_id", "string", 7043, 0, 7043), col("customer_state", "string", 99441, 0, 27), col("customer_zip_code_prefix", "bigint", 99441, 0, 14994),
+		col("product_category_name", "string", 32341, 0, 73), col("product_name_lenght", "bigint", 32341, 0, 66), col("senior_citizen", "bigint", 7043, 0, 2),
+		col("phone_service", "string", 7043, 0, 2), col("param_1", "string", 11175629, 0, 90000), col("merchant_id", "bigint", 24386900, 0, 99890),
+		col("user", "bigint", 24386900, 0, 2000),
+	}
+}
+
+func TestMergeProposalTagsOnlyPersonLevelColumns(t *testing.T) {
+	cols := walkSixColumns()
+	labels := llm.SchemaLabels{PIIColumns: []string{"senior_citizen", "phone_service", "param_1", "product_category_name", "product_name_lenght", "merchant_id", "user"}}
+	got := MergeProposal(BuildRuleProposal(cols, Sample{}), labels, true).PIIColumns
+	if diff := cmp.Diff([]string{"customer_id", "customer_zip_code_prefix", "user"}, got); diff != "" {
+		t.Fatalf("PII (-want +got):\n%s", diff)
+	}
+}
+
+func TestRevisePersonalDropsTagsAnOlderRuleGaveAndKeepsAPersonsConfirm(t *testing.T) {
+	cols := walkSixColumns()
+	s := Schema{Status: SchemaConfirmed, ConfirmedBy: ReadByCEAP, PIIColumns: []string{"customer_id", "customer_state", "product_category_name", "senior_citizen__h", "senior_citizen", "param_1"}}
+	got, changed := RevisePersonal(s, cols)
+	if !changed || !slices.Equal(got.PIIColumns, []string{"customer_id", "senior_citizen__h"}) {
+		t.Fatalf("revised %v %v", changed, got.PIIColumns)
+	}
+	if _, again := RevisePersonal(got, cols); again {
+		t.Fatal("a revised reading is revised again")
+	}
+	s.ConfirmedBy = "user-1"
+	if _, changed := RevisePersonal(s, cols); changed {
+		t.Fatal("a person's confirm was revised")
+	}
+}

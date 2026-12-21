@@ -170,6 +170,7 @@ func (s *Server) understandFamily(ctx context.Context, id string) (string, error
 	if err != nil {
 		return "", err
 	}
+	s.revisePersonalTags(ctx, f)
 	p, ok, err := s.storyMember(ctx, f)
 	if err != nil || !ok {
 		return "", err

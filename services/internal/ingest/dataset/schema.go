@@ -3,6 +3,7 @@ package dataset
 import (
 	"maps"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/personal"
@@ -72,7 +73,9 @@ func (r RuleProposal) hasColumn(name string) bool {
 func MergeProposal(rules RuleProposal, labels llm.SchemaLabels, ok bool) Schema {
 	s := Schema{Status: SchemaProposed, Source: SourceRules, Meanings: map[string]string{}}
 	for _, h := range rules.PII {
-		s.PIIColumns = appendUnique(s.PIIColumns, h.Column)
+		if personLevel(rules.Columns, h.Column, h.Reason != reasonName) {
+			s.PIIColumns = appendUnique(s.PIIColumns, h.Column)
+		}
 	}
 	if ok {
 		s.Source = SourceLLM
@@ -92,7 +95,7 @@ func MergeProposal(rules RuleProposal, labels llm.SchemaLabels, ok bool) Schema 
 
 func mergeLabels(s *Schema, rules RuleProposal, labels llm.SchemaLabels) {
 	for _, name := range labels.PIIColumns {
-		if rules.hasColumn(name) {
+		if rules.hasColumn(name) && personLevel(rules.Columns, name, false) {
 			s.PIIColumns = appendUnique(s.PIIColumns, name)
 		}
 	}
@@ -101,6 +104,48 @@ func mergeLabels(s *Schema, rules RuleProposal, labels llm.SchemaLabels) {
 			s.Meanings[name] = text
 		}
 	}
+}
+
+// personLevel says whether a tagged column can be personal data: a hashed column is, a value match is unless the
+// column holds a flag's or a category's few values, and a tag read from the name or by the language model also needs
+// a name that names no thing, place or measure.
+func personLevel(cols []ColumnProfile, name string, byValue bool) bool {
+	if strings.HasSuffix(name, HashSuffix) {
+		return true
+	}
+	i := slices.IndexFunc(cols, func(c ColumnProfile) bool { return c.Name == name })
+	if i < 0 {
+		return false
+	}
+	c := &cols[i]
+	rows := c.NonNullCount
+	if rows == 0 {
+		rows = c.RowCount - c.NullCount
+	}
+	if byValue {
+		return !personal.IsCategory(c.DistinctCount, rows)
+	}
+	return personal.PersonLevel(name, c.DistinctCount, rows)
+}
+
+// RevisePersonal drops the personal tags of a reading CEAP accepted on its own that the current rules do not keep,
+// so a flag, a category or a length tagged by an older rule stops reading as personal. A person's confirm stays.
+func RevisePersonal(s Schema, cols []ColumnProfile) (Schema, bool) {
+	if !s.AcceptedByCEAP() || len(s.PIIColumns) == 0 || len(cols) == 0 {
+		return s, false
+	}
+	byValue := map[string]bool{}
+	for _, h := range DetectPIIColumns(cols, Sample{}) {
+		byValue[h.Column] = h.Reason != reasonName
+	}
+	kept := slices.DeleteFunc(slices.Clone(s.PIIColumns), func(name string) bool { return !personLevel(cols, name, byValue[name]) })
+	if len(kept) == len(s.PIIColumns) {
+		return s, false
+	}
+	out := s
+	out.PIIColumns = kept
+	out.Personal = keepConfirmedPersonal(s.Personal, kept)
+	return out, true
 }
 
 func chooseEntityKey(rules RuleProposal, proposed []string, s *Schema) []string {
