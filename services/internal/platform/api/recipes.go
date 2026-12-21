@@ -9,8 +9,10 @@ import (
 	"net/http"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
 type RecipeFlows interface {
@@ -125,7 +127,23 @@ func (s *Server) checkRecipe(ctx context.Context, family string, raw map[string]
 	if err != nil {
 		return r, nil, err
 	}
-	return r, mr.Check(r, factsOf(f)), nil
+	problems := mr.Check(r, factsOf(f))
+	if len(problems) == 0 && r.Purpose == mr.PurposeClassify {
+		problems = compileProblems(r, f)
+	}
+	return r, problems, nil
+}
+
+func compileProblems(r mr.Recipe, f home.Family) []mr.Problem {
+	t, err := mr.Settings[mr.TargetSettings](r.Block(mr.BlockTarget))
+	if err != nil || t.Label == mr.LabelColumn || t.PlanOutcome != nil {
+		return nil
+	}
+	plan := brain.PlanOutcomes(f)
+	if _, err := mr.CompilePlan(r, &plan); err != nil {
+		return []mr.Problem{{Field: "blocks.target", Reason: err.Error()}}
+	}
+	return nil
 }
 
 func savedOf(r mr.Recipe, version int, problems []mr.Problem) gen.RecipeSaved {
