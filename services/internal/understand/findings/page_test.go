@@ -197,7 +197,7 @@ func TestAChangeCountsByTheNounAndWritesItsBandInWords(t *testing.T) {
 		{"count_part", "transactions", "week", "2017-11-20", "", "", "amount_band", "1000.00 to 10000.00", "76.4"},
 	}
 	p := BuildPage(Changes, passedRun(Changes), rows, nil, "", "order line")
-	if len(p.Found) != 2 || !strings.HasPrefix(p.Found[0], "Order lines rose 152.8% from the week of 20 Nov 2017") || p.Found[1] != "1,000 to 10,000 holds 50.0% of the largest change." {
+	if len(p.Found) != 2 || !strings.HasPrefix(p.Found[0], "Order lines rose 152.8% from the week of 20 Nov 2017") || p.Found[1] != "Amount band 1,000 to 10,000 holds 50.0% of the largest change." {
 		t.Fatalf("found %q", p.Found)
 	}
 }

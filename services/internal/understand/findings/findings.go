@@ -279,7 +279,7 @@ func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 		share := c.PartValue / (c.After - c.Before)
 		part := codeValue(c.Dimension, c.Part, out.Meanings)
 		if strings.Contains(c.Part, " to ") {
-			part = cube.BandWords(c.Part)
+			part = bandPart(c.Dimension, c.Part)
 		}
 		if c.Dimension == "place" {
 			part, place = placeOf(c.Part, names)

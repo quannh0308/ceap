@@ -328,9 +328,14 @@ func partLine(r readout.Row, names cube.ZoneNames, move float64) string {
 	case r[6] == "place":
 		part, _ = placeOf(r[7], names)
 	case strings.Contains(r[7], " to "):
-		part = cube.BandWords(r[7])
+		part = bandPart(r[6], r[7])
 	}
 	return fmt.Sprintf("%s holds %s of the largest change.", sentence(part), pct(readFloat(r[8])/move))
+}
+
+// bandPart names a band with its dimension in words, such as "amount band 10 to 100".
+func bandPart(dimension, band string) string {
+	return strings.TrimSpace(strings.ReplaceAll(dimension, "_", " ") + " " + cube.BandWords(band))
 }
 
 func ideaLines(rows []readout.Row, passed bool) []string {
