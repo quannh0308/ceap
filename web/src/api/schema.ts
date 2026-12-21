@@ -176,6 +176,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/home": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out */
+        get: operations["getHomeReads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/health": {
         parameters: {
             query?: never;
@@ -5605,6 +5622,12 @@ export interface components {
             /** @description Titles of the other proposals that start the same action */
             sharedWith?: string[];
         };
+        HomeReads: {
+            pipelines: components["schemas"]["Pipeline"][];
+            insights: components["schemas"]["DatasetInsights"][];
+            needs: components["schemas"]["DataNeeds"][];
+            proposals: components["schemas"]["DataProposals"][];
+        };
         DataProposals: {
             id: string;
             mode: string;
@@ -7959,6 +7982,37 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    getHomeReads: {
+        parameters: {
+            query?: {
+                /** @description Family ids whose pipeline to read */
+                pipelines?: string[];
+                /** @description Dataset ids whose insights to read */
+                insights?: string[];
+                /** @description Dataset ids whose data needs to read */
+                needs?: string[];
+                /** @description Dataset ids whose proposals to read */
+                proposals?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The parts that could be read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HomeReads"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
         };
     };
     getHealth: {

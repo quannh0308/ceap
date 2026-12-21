@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { programStatus, ranForReal, readSpec, realRunWindow, sortRuns, today, useProgram, useProgramIds, useProgramRuns, useReadout, useRuns, type RunSummary } from '../api/queries';
+import { programStatus, ranForReal, readSpec, realRunWindow, sortRuns, today, useProgram, useProgramIds, useProgramRuns, useReadout, useRuns, useDatasets, type RunSummary } from '../api/queries';
 import { count } from '../lib/format';
 import { useUnit } from '../lib/unit';
 import { resultSentence } from '../lib/sentences';
@@ -75,11 +75,11 @@ function ProgramCard({ id }: { id: string }) {
   );
 }
 
-function FirstTime() {
+function FirstTime({ hasData }: { hasData: boolean }) {
   return (
-    <Card variant="filled" title="Start here">
+    <Card variant="filled" title={hasData ? 'Your first program' : 'Start here'}>
       <ol className="plain-list">
-        <li>Add your data: upload a CSV or Parquet file.</li>
+        {!hasData && <li>Add your data: upload a CSV or Parquet file.</li>}
         <li>Describe a goal in one sentence, for example &ldquo;every product should have a description&rdquo;.</li>
         <li>Try a practice run. It shows what CEAP would do and changes nothing.</li>
       </ol>
@@ -92,12 +92,13 @@ function ScientistHome() {
   const unit = useUnit();
   const { loading, ids } = useProgramIds(unit);
   const steps = useStepItems(unit);
+  const datasets = useDatasets(unit);
   const now = new Date();
-  if (loading) return <Skeleton />;
+  if (loading || datasets.isPending) return <Skeleton />;
   return (
     <>
       <Attention programIds={ids} more={steps} />
-      {ids.length === 0 && <FirstTime />}
+      {ids.length === 0 && <FirstTime hasData={(datasets.data?.items.length ?? 0) > 0} />}
       {ids.length > 0 && (
         <>
           <section aria-labelledby="your-programs">

@@ -82,6 +82,7 @@ function buildQuestionHandlers(base: string, state: DemoState): HttpHandler[] {
 export function buildDatasetHandlers(base: string, state: DemoState): HttpHandler[] {
   return [
     http.get(`${base}/health`, () => HttpResponse.json({ status: 'ok', stage: 'demo', version: 'demo' })),
+    http.get(`${base}/home`, () => HttpResponse.json({ pipelines: [], insights: [], needs: [], proposals: [] })),
     http.get(`${base}/alarms`, () => HttpResponse.json({ items: [] })),
     http.get(`${base}/datasets`, () =>
       HttpResponse.json({ items: Object.values(state.datasets).map(({ id, version, status, rowCount, schema }) => ({ id, version, status, rowCount, confirmed: schema.status === 'CONFIRMED', updatedAt: '2026-12-10T08:00:00Z', ...(id === 'olist_orders' ? { family: { id, name: 'Olist store' } } : {}) })) }),

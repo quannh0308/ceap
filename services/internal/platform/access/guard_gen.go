@@ -456,6 +456,16 @@ func (g *Guard) GetHealth(ctx context.Context, req gen.GetHealthRequestObject) (
 	return resp, err
 }
 
+func (g *Guard) GetHomeReads(ctx context.Context, req gen.GetHomeReadsRequestObject) (gen.GetHomeReadsResponseObject, error) {
+	c, err := g.check(ctx, "GetHomeReads",
+		Ref{Kind: "list", Right: "read"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetHomeReads(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetHypotheses(ctx context.Context, req gen.GetHypothesesRequestObject) (gen.GetHypothesesResponseObject, error) {
 	c, err := g.check(ctx, "GetHypotheses",
 		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})

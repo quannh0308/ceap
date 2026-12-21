@@ -89,6 +89,7 @@ export const ORG_ROUTES: [string, apigw.HttpMethod][] = [
 
 export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/health', apigw.HttpMethod.GET],
+  ['/home', apigw.HttpMethod.GET],
   ['/alarms', apigw.HttpMethod.GET],
   ['/proposals', apigw.HttpMethod.GET],
   ['/proposals/{itemId}/decision', apigw.HttpMethod.POST],

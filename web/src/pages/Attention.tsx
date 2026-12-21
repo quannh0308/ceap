@@ -12,6 +12,7 @@ import { isTestCopy } from '../lib/testData';
 import { useUnit } from '../lib/unit';
 import { SOON_MS, useSoon } from '../lib/soon';
 import { findProposal, ProposalCard, useProposals } from './Proposal';
+import { HOME_READ_MS, pickHomeIds, useHomeReads } from './work/homeReads';
 
 type DatasetSummary = components['schemas']['DatasetSummary'];
 type AppSummary = components['schemas']['AppSummary'];
@@ -86,11 +87,12 @@ function useAttention(ids: string[]): { items: AttentionItem[]; checking: boolea
   const shared = useSharedWithMe();
   const apps = useApps();
   const mine = (datasets.data?.items ?? []).filter((d) => !shared.has(d.id) && !isTestCopy(d.id));
-  const ready = mine.map((d) => d.id);
-  const grown = mine.filter((d) => d.version > 1).map((d) => d.id);
-  const soon = useSoon(SOON_MS * 2);
-  const insights = useQueries({ queries: grown.map((id) => ({ queryKey: ['insights', id], enabled: soon, queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });
-  const needs = useQueries({ queries: ready.map((id) => ({ queryKey: ['needs', id], enabled: soon, queryFn: async () => readData(await api.GET('/datasets/{id}/needs', { params: { path: { id } } })) })) });
+  const { ready, grown } = pickHomeIds(mine, [], shared);
+  const homeReads = useHomeReads();
+  const later = useSoon(SOON_MS * 2);
+  const soon = homeReads.active ? !homeReads.waiting : later;
+  const insights = useQueries({ queries: grown.map((id) => ({ queryKey: ['insights', id], enabled: soon, staleTime: HOME_READ_MS, queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });
+  const needs = useQueries({ queries: ready.map((id) => ({ queryKey: ['needs', id], enabled: soon, staleTime: HOME_READ_MS, queryFn: async () => readData(await api.GET('/datasets/{id}/needs', { params: { path: { id } } })) })) });
   const runs = useQueries({ queries: ids.map((id) => runsQuery(api, id)) });
   const configs = useQueries({ queries: ids.map((id) => ({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) })) });
   const checking = !soon || [datasets, apps, ...insights, ...needs, ...runs, ...configs].some((q) => q.isLoading);

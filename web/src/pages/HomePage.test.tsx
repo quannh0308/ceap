@@ -45,11 +45,41 @@ test('a program that has not run offers a practice run, and the header offers a 
 });
 
 test('a first-time person sees three steps and one button', async () => {
-  server.use(http.get(`${API}/programs`, () => HttpResponse.json({ items: [] })), ...buildDemoHandlers(API));
+  server.use(http.get(`${API}/programs`, () => HttpResponse.json({ items: [] })), http.get(`${API}/datasets`, () => HttpResponse.json({ items: [] })), ...buildDemoHandlers(API));
   renderApp('/');
   const start = await screen.findByRole('heading', { name: 'Start here' });
   expect(within(start.closest('section') as HTMLElement).getAllByRole('listitem')).toHaveLength(3);
   expect(screen.getByRole('link', { name: 'Set up your first program' })).toHaveAttribute('href', '/programs/new');
+});
+
+test('a person with data but no program is not asked to add data', async () => {
+  server.use(http.get(`${API}/programs`, () => HttpResponse.json({ items: [] })), ...buildDemoHandlers(API));
+  renderApp('/');
+  const first = await screen.findByRole('heading', { name: 'Your first program' });
+  expect(within(first.closest('section') as HTMLElement).getAllByRole('listitem')).toHaveLength(2);
+  expect(screen.queryByText(/Add your data/)).not.toBeInTheDocument();
+  expect(screen.queryByRole('heading', { name: 'Start here' })).not.toBeInTheDocument();
+});
+
+test('home reads its parts in one call and asks for no part again', async () => {
+  const asked: string[] = [];
+  let home = '';
+  server.use(
+    http.get(`${API}/home`, ({ request }) => {
+      home = new URL(request.url).search;
+      return HttpResponse.json({ pipelines: [], insights: [], needs: [{ id: 'online_retail', version: 1, needs: [] }], proposals: [] });
+    }),
+    http.get(`${API}/datasets/online_retail/needs`, () => {
+      asked.push('needs');
+      return HttpResponse.json({ id: 'online_retail', version: 1, needs: [] });
+    }),
+    ...buildDemoHandlers(API),
+  );
+  renderApp('/');
+  await screen.findByRole('heading', { name: /Needs you/ });
+  await screen.findByText(/Online retail needs its columns confirmed/);
+  expect(decodeURIComponent(home)).toMatch(/needs=[a-z0-9_,]*online_retail/);
+  expect(asked).toEqual([]);
 });
 
 test('attention helpers find runs, connections and apps', () => {

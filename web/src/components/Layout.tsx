@@ -16,6 +16,7 @@ import { SourceProvider } from '../pages/work/SourcePanel';
 import { useModels, useMemos } from '../pages/work/docQueries';
 import { SOON_MS, useSoon } from '../lib/soon';
 import { useOpenDataProposals } from '../pages/work/HomeViews';
+import { HomeReadsProvider } from '../pages/work/homeReads';
 
 export const DEV_SIGN_IN_STAGE = 'dev';
 
@@ -75,5 +76,5 @@ export function Layout() {
   if (restoring) return <div className="sign-in"><Skeleton label="Signing you in" /></div>;
   if (!idToken && window.location.pathname === '/callback' && !error) return <div className="sign-in"><Skeleton label="Signing you in" /></div>;
   if (!idToken) return <SignIn />;
-  return <Shell />;
+  return <HomeReadsProvider><Shell /></HomeReadsProvider>;
 }

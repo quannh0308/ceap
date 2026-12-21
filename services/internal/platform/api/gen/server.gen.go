@@ -4746,6 +4746,14 @@ type HoldConfigRequest struct {
 	Url string `json:"url"`
 }
 
+// HomeReads defines model for HomeReads.
+type HomeReads struct {
+	Insights  []DatasetInsights `json:"insights"`
+	Needs     []DataNeeds       `json:"needs"`
+	Pipelines []Pipeline        `json:"pipelines"`
+	Proposals []DataProposals   `json:"proposals"`
+}
+
 // Hypotheses defines model for Hypotheses.
 type Hypotheses struct {
 	Id    string       `json:"id"`
@@ -8054,6 +8062,21 @@ type SetRowNounJSONBody struct {
 	Noun string `json:"noun"`
 }
 
+// GetHomeReadsParams defines parameters for GetHomeReads.
+type GetHomeReadsParams struct {
+	// Pipelines Family ids whose pipeline to read
+	Pipelines *[]string `form:"pipelines,omitempty" json:"pipelines,omitempty"`
+
+	// Insights Dataset ids whose insights to read
+	Insights *[]string `form:"insights,omitempty" json:"insights,omitempty"`
+
+	// Needs Dataset ids whose data needs to read
+	Needs *[]string `form:"needs,omitempty" json:"needs,omitempty"`
+
+	// Proposals Dataset ids whose proposals to read
+	Proposals *[]string `form:"proposals,omitempty" json:"proposals,omitempty"`
+}
+
 // GetLineageParams defines parameters for GetLineage.
 type GetLineageParams struct {
 	// Model The model ref, name@family
@@ -8573,6 +8596,9 @@ type ServerInterface interface {
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
+	// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+	// (GET /home)
+	GetHomeReads(w http.ResponseWriter, r *http.Request, params GetHomeReadsParams)
 	// GetLineage Follow a model from its source table versions to the actions that use it
 	// (GET /lineage)
 	GetLineage(w http.ResponseWriter, r *http.Request, params GetLineageParams)
@@ -11212,6 +11238,78 @@ func (siw *ServerInterfaceWrapper) GetHealth(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// GetHomeReads operation middleware
+func (siw *ServerInterfaceWrapper) GetHomeReads(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetHomeReadsParams
+
+	// ------------- Optional query parameter "pipelines" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "pipelines", r.URL.Query(), &params.Pipelines, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "pipelines"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "pipelines", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "insights" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "insights", r.URL.Query(), &params.Insights, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "insights"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "insights", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "needs" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "needs", r.URL.Query(), &params.Needs, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "needs"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "needs", Err: err})
+		}
+		return
+	}
+
+	// ------------- Optional query parameter "proposals" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, false, "proposals", r.URL.Query(), &params.Proposals, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "proposals"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "proposals", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetHomeReads(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetLineage operation middleware
 func (siw *ServerInterfaceWrapper) GetLineage(w http.ResponseWriter, r *http.Request) {
 
@@ -13529,6 +13627,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}", wrapper.EnableConnector)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/apps/{id}/connectors/{datasetId}/runs", wrapper.RunConnector)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/connector-runs/{id}", wrapper.GetConnectorRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/home", wrapper.GetHomeReads)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/health", wrapper.GetHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/proposals", wrapper.ListProposals)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/proposals/{itemId}/decision", wrapper.DecideProposal)
@@ -19719,6 +19818,56 @@ func (response GetHealth401JSONResponse) VisitGetHealthResponse(w http.ResponseW
 	return err
 }
 
+type GetHomeReadsRequestObject struct {
+	Params GetHomeReadsParams
+}
+
+type GetHomeReadsResponseObject interface {
+	VisitGetHomeReadsResponse(w http.ResponseWriter) error
+}
+
+type GetHomeReads200JSONResponse HomeReads
+
+func (response GetHomeReads200JSONResponse) VisitGetHomeReadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHomeReads400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetHomeReads400JSONResponse) VisitGetHomeReadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetHomeReads401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetHomeReads401JSONResponse) VisitGetHomeReadsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetLineageRequestObject struct {
 	Params GetLineageParams
 }
@@ -25344,6 +25493,9 @@ type StrictServerInterface interface {
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
+	// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+	// (GET /home)
+	GetHomeReads(ctx context.Context, request GetHomeReadsRequestObject) (GetHomeReadsResponseObject, error)
 	// GetLineage Follow a model from its source table versions to the actions that use it
 	// (GET /lineage)
 	GetLineage(ctx context.Context, request GetLineageRequestObject) (GetLineageResponseObject, error)
@@ -28002,6 +28154,32 @@ func (sh *strictHandler) GetHealth(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetHealthResponseObject); ok {
 		if err := validResponse.VisitGetHealthResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetHomeReads operation middleware
+func (sh *strictHandler) GetHomeReads(w http.ResponseWriter, r *http.Request, params GetHomeReadsParams) {
+	var request GetHomeReadsRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetHomeReads(ctx, request.(GetHomeReadsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetHomeReads")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetHomeReadsResponseObject); ok {
+		if err := validResponse.VisitGetHomeReadsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

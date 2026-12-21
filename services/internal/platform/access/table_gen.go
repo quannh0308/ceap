@@ -48,6 +48,7 @@ var Rows = map[string]Row{
 	"GetFlows":                {Operation: "getFlows", Right: "read", Object: "family:path.id"},
 	"GetFreeAsk":              {Operation: "getFreeAsk", Right: "read", Object: "family:path.id"},
 	"GetHealth":               {Operation: "getHealth", Right: "read", Object: "signed_in"},
+	"GetHomeReads":            {Operation: "getHomeReads", Right: "read", Object: "list"},
 	"GetHypotheses":           {Operation: "getHypotheses", Right: "read", Object: "family:path.id"},
 	"GetImport":               {Operation: "getImport", Right: "read", Object: "dataset:path.id"},
 	"GetInbox":                {Operation: "getInbox", Right: "read", Object: "signed_in"},

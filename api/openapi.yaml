@@ -288,6 +288,60 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /home:
+    get:
+      operationId: getHomeReads
+      x-ceap-right: read
+      x-ceap-object: list
+      summary: Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+      parameters:
+        - name: pipelines
+          in: query
+          required: false
+          explode: false
+          description: Family ids whose pipeline to read
+          schema:
+            type: array
+            maxItems: 80
+            items: { type: string, pattern: "^[a-z0-9_]{1,64}$" }
+        - name: insights
+          in: query
+          required: false
+          explode: false
+          description: Dataset ids whose insights to read
+          schema:
+            type: array
+            maxItems: 80
+            items: { type: string, pattern: "^[a-z0-9_]{1,64}$" }
+        - name: needs
+          in: query
+          required: false
+          explode: false
+          description: Dataset ids whose data needs to read
+          schema:
+            type: array
+            maxItems: 80
+            items: { type: string, pattern: "^[a-z0-9_]{1,64}$" }
+        - name: proposals
+          in: query
+          required: false
+          explode: false
+          description: Dataset ids whose proposals to read
+          schema:
+            type: array
+            maxItems: 80
+            items: { type: string, pattern: "^[a-z0-9_]{1,64}$" }
+      responses:
+        "200":
+          description: The parts that could be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/HomeReads"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /health:
     get:
       operationId: getHealth
@@ -8539,6 +8593,22 @@ components:
           type: array
           description: Titles of the other proposals that start the same action
           items: { type: string }
+    HomeReads:
+      type: object
+      required: [pipelines, insights, needs, proposals]
+      properties:
+        pipelines:
+          type: array
+          items: { $ref: "#/components/schemas/Pipeline" }
+        insights:
+          type: array
+          items: { $ref: "#/components/schemas/DatasetInsights" }
+        needs:
+          type: array
+          items: { $ref: "#/components/schemas/DataNeeds" }
+        proposals:
+          type: array
+          items: { $ref: "#/components/schemas/DataProposals" }
     DataProposals:
       type: object
       required: [id, mode, state, proposals]

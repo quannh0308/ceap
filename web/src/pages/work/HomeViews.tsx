@@ -16,6 +16,7 @@ import { PinnedValue } from './SourcePanel';
 import { needsPerson, STATE_WORDS, type Pipeline } from './queries';
 import { useMemos } from './docQueries';
 import { useUnit } from '../../lib/unit';
+import { HOME_READ_MS, useHomeReads } from './homeReads';
 import { sharedWords, useSharedWithMe } from '../../lib/shared';
 import { UnitRows } from '../org/UnitRows';
 import { topInReach, useOrgTree } from '../org/orgQueries';
@@ -78,8 +79,9 @@ export function useStepItems(unit?: string): AttentionItem[] {
   const api = useApi();
   const shared = useSharedWithMe();
   const mains = useFamilyMains(unit).filter((id) => !shared.has(id));
+  const { waiting } = useHomeReads();
   const pipelines = useQueries({
-    queries: mains.map((id) => ({ queryKey: ['pipeline', id], queryFn: async () => readData(await api.GET('/families/{id}/pipeline', { params: { path: { id } } })) })),
+    queries: mains.map((id) => ({ queryKey: ['pipeline', id], enabled: !waiting, staleTime: HOME_READ_MS, queryFn: async () => readData(await api.GET('/families/{id}/pipeline', { params: { path: { id } } })) })),
   });
   return groupChores(pipelines.flatMap((q) => (q.data ? stepItems(q.data) : [])));
 }
@@ -87,7 +89,9 @@ export function useStepItems(unit?: string): AttentionItem[] {
 export function useOpenDataProposals(unit?: string): number {
   const api = useApi();
   const shared = useSharedWithMe();
-  const soon = useSoon(SOON_MS * 2);
+  const homeReads = useHomeReads();
+  const later = useSoon(SOON_MS * 2);
+  const soon = homeReads.active ? !homeReads.waiting : later;
   const mains = useFamilyMains(unit).filter((id) => !shared.has(id));
   const lists = useQueries({
     queries: mains.map((id) => ({ queryKey: ['open-proposals', id], staleTime: 300_000, enabled: soon, queryFn: async () => readData(await api.GET('/datasets/{id}/proposals', { params: { path: { id } } })) })),

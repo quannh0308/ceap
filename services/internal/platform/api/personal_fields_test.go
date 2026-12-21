@@ -19,6 +19,7 @@ var personalResponses = map[string]string{
 	"ListDataNeeds200JSONResponse":      "kept: the kind of a column someone asks for, not a finding on the dataset's rows",
 	"RequestDataNeed200JSONResponse":    "kept: the call needs analyse, which a grant gives; the same suggested column kind",
 	"ReviewDataNeed200JSONResponse":     "kept: the call needs approve, which no grant gives",
+	"GetHomeReads200JSONResponse":       "as its parts: each insights and needs part is the guarded GetDatasetInsights or ListDataNeeds response",
 }
 
 func TestEveryResponseWithAPersonalFieldIsListed(t *testing.T) {

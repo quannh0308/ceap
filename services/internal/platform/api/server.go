@@ -143,6 +143,7 @@ type Server struct {
 	deps  Deps
 	names sync.Map
 	flows *flowsCache
+	reads gen.StrictServerInterface
 }
 
 // NameReader finds the email of a signed-in person by their user id.
@@ -179,6 +180,7 @@ func Guard(cfg config.Config, deps Deps, d *access.Decider, owners access.Owners
 		srv.deps.Access = d
 	}
 	g := access.Wrap(srv, access.Config{Decider: d, Owners: owners, Parents: srv, Listed: deps.Approvers, Person: srv.deps.Person})
+	srv.reads = g
 	if deps.Approvers != nil {
 		srv.deps.Approvers = g.RunApprovers()
 	}

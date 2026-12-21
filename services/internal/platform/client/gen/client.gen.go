@@ -4743,6 +4743,14 @@ type HoldConfigRequest struct {
 	Url string `json:"url"`
 }
 
+// HomeReads defines model for HomeReads.
+type HomeReads struct {
+	Insights  []DatasetInsights `json:"insights"`
+	Needs     []DataNeeds       `json:"needs"`
+	Pipelines []Pipeline        `json:"pipelines"`
+	Proposals []DataProposals   `json:"proposals"`
+}
+
 // Hypotheses defines model for Hypotheses.
 type Hypotheses struct {
 	Id    string       `json:"id"`
@@ -8051,6 +8059,21 @@ type SetRowNounJSONBody struct {
 	Noun string `json:"noun"`
 }
 
+// GetHomeReadsParams defines parameters for GetHomeReads.
+type GetHomeReadsParams struct {
+	// Pipelines Family ids whose pipeline to read
+	Pipelines *[]string `form:"pipelines,omitempty" json:"pipelines,omitempty"`
+
+	// Insights Dataset ids whose insights to read
+	Insights *[]string `form:"insights,omitempty" json:"insights,omitempty"`
+
+	// Needs Dataset ids whose data needs to read
+	Needs *[]string `form:"needs,omitempty" json:"needs,omitempty"`
+
+	// Proposals Dataset ids whose proposals to read
+	Proposals *[]string `form:"proposals,omitempty" json:"proposals,omitempty"`
+}
+
 // GetLineageParams defines parameters for GetLineage.
 type GetLineageParams struct {
 	// Model The model ref, name@family
@@ -9086,6 +9109,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /health (the `GetHealth` operationId).
 	GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+	//
+	// Corresponds with GET /home (the `GetHomeReads` operationId).
+	GetHomeReads(ctx context.Context, params *GetHomeReadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetLineage Follow a model from its source table versions to the actions that use it
 	//
@@ -11552,6 +11580,21 @@ func (c *Client) GetWrittenBrief(ctx context.Context, id DatasetId, reqEditors .
 // Corresponds with GET /health (the `GetHealth` operationId).
 func (c *Client) GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetHealthRequest(c.Server)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+//
+// Corresponds with GET /home (the `GetHomeReads` operationId).
+func (c *Client) GetHomeReads(ctx context.Context, params *GetHomeReadsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetHomeReadsRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -16805,6 +16848,96 @@ func NewGetHealthRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewGetHomeReadsRequest constructs an http.Request for the GetHomeReads method
+func NewGetHomeReadsRequest(server string, params *GetHomeReadsParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/home"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Pipelines != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "pipelines", *params.Pipelines, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Insights != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "insights", *params.Insights, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Needs != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "needs", *params.Needs, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if params.Proposals != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "proposals", *params.Proposals, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewGetLineageRequest constructs an http.Request for the GetLineage method
 func NewGetLineageRequest(server string, params *GetLineageParams) (*http.Request, error) {
 	var err error
@@ -21008,6 +21141,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /health (the `GetHealth` operationId).
 	GetHealthWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHealthResponse, error)
+
+	// GetHomeReadsWithResponse Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /home (the `GetHomeReads` operationId).
+	GetHomeReadsWithResponse(ctx context.Context, params *GetHomeReadsParams, reqEditors ...RequestEditorFn) (*GetHomeReadsResponse, error)
 
 	// GetLineageWithResponse Follow a model from its source table versions to the actions that use it
 	//
@@ -27201,6 +27341,61 @@ func (r GetHealthResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetHealthResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetHomeReadsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *HomeReads
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetHomeReadsResponse) GetJSON200() *HomeReads {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetHomeReadsResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetHomeReadsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r GetHomeReadsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetHomeReadsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetHomeReadsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetHomeReadsResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33672,6 +33867,19 @@ func (c *ClientWithResponses) GetHealthWithResponse(ctx context.Context, reqEdit
 	return ParseGetHealthResponse(rsp)
 }
 
+// GetHomeReadsWithResponse Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /home (the `GetHomeReads` operationId).
+func (c *ClientWithResponses) GetHomeReadsWithResponse(ctx context.Context, params *GetHomeReadsParams, reqEditors ...RequestEditorFn) (*GetHomeReadsResponse, error) {
+	rsp, err := c.GetHomeReads(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetHomeReadsResponse(rsp)
+}
+
 // GetLineageWithResponse Follow a model from its source table versions to the actions that use it
 //
 // Returns a wrapper object for the known response body format(s).
@@ -39258,6 +39466,46 @@ func ParseGetHealthResponse(rsp *http.Response) (*GetHealthResponse, error) {
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Error
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetHomeReadsResponse parses an HTTP response from a GetHomeReadsWithResponse call
+func ParseGetHomeReadsResponse(rsp *http.Response) (*GetHomeReadsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetHomeReadsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest HomeReads
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
