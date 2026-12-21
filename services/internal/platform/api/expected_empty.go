@@ -16,14 +16,17 @@ const (
 	// expectedFormat changes when the rules that find empties by design change, so old records are read again.
 	expectedFormat = 4
 	expectedWait   = 20 * time.Second
+	// sweepWait is how long the hourly sweep lets one table's scan run: a series scan of 38 million weather readings
+	// takes about 25 seconds, too long for a page read.
+	sweepWait = 2 * time.Minute
 )
 
 type scanKey struct{}
 
 // withExpectedScan lets a read scan a table version whose empties by design are not kept yet. Only the data home
-// does; every other page reads what is kept and never starts a query.
+// does, for at most expectedWait; every other page reads what is kept and never starts a query.
 func withExpectedScan(ctx context.Context) context.Context {
-	return context.WithValue(ctx, scanKey{}, true)
+	return context.WithValue(ctx, scanKey{}, expectedWait)
 }
 
 type expectedRecord struct {
@@ -58,10 +61,11 @@ func (s *Server) expectedStarts(ctx context.Context, f home.Family, id string, v
 	if ok && json.Unmarshal(body, &rec) == nil && rec.Format == expectedFormat {
 		return rec, nil
 	}
-	if ctx.Value(scanKey{}) == nil {
+	wait, ok := ctx.Value(scanKey{}).(time.Duration)
+	if !ok {
 		return expectedRecord{}, nil
 	}
-	scan, cancel := context.WithTimeout(ctx, expectedWait)
+	scan, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	starts, err := cube.FindExpectedEmpty(scan, s.deps.Readouts.Queries, f.Table(id))
 	if err != nil {

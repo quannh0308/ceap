@@ -100,7 +100,7 @@ func (s *Server) warmExpected(ctx context.Context, id string) {
 		slog.WarnContext(ctx, "reading the family ahead of its pipeline failed", "family", id, "error", err)
 		return
 	}
-	s.expectedRows(withExpectedScan(ctx), f)
+	s.expectedRows(context.WithValue(ctx, scanKey{}, sweepWait), f)
 }
 
 // warmBrief reads a family's brief once, so its cost is kept before an owner opens the page: a cold cost read lists
