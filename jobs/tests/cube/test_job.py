@@ -489,7 +489,7 @@ def test_a_plan_refuses_unsafe_names() -> None:
         )
     with pytest.raises(ValueError, match="not a code"):
         read_plan(base | {"outcomeValue": "'; --"})
-    with pytest.raises(ValueError, match="calendar or index"):
+    with pytest.raises(ValueError, match="calendar, index, day_number"):
         read_plan(base | {"timeKind": "week"})
 
 
