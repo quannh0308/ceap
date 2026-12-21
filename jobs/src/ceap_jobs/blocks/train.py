@@ -17,6 +17,13 @@ def purpose_of(ctx: Context) -> tuple[str, dict[str, Any]]:
     return purpose, compiled
 
 
+def brain_spec(raw: dict[str, Any]) -> dict[str, Any]:
+    """The compiled spec as the brain reads it: the Go encoder writes an empty list as null."""
+    from ceap_jobs.brain.generic import check_spec
+
+    return check_spec({k: v for k, v in raw.items() if v is not None})
+
+
 def run_target(ctx: Context) -> Result:
     kind, compiled = purpose_of(ctx)
     if kind == "forecast":
@@ -46,10 +53,10 @@ def run_train(ctx: Context) -> Result:
 def column_target(ctx: Context, raw_spec: dict[str, Any]) -> Result:
     from pyspark.sql import functions as sf
 
-    from ceap_jobs.brain.generic import check_spec, write_features
+    from ceap_jobs.brain.generic import write_features
     from ceap_jobs.brain.outcome import TRAIN, check_counts, count_windows, find_cuts, window_of
 
-    spec = check_spec(raw_spec)
+    spec = brain_spec(raw_spec)
     table, rows = write_features(ctx.spark, ctx.args.catalog, spec)
     feat = ctx.spark.table(table).where("in_population")
     cuts = find_cuts(feat)
@@ -76,10 +83,9 @@ def column_target(ctx: Context, raw_spec: dict[str, Any]) -> Result:
 
 
 def column_train(ctx: Context, raw_spec: dict[str, Any]) -> Result:
-    from ceap_jobs.brain.generic import check_spec
     from ceap_jobs.brain.outcome import describe_result, learn, load_xgboost, train_xgboost
 
-    spec = check_spec(raw_spec)
+    spec = brain_spec(raw_spec)
     target = ctx.main_input()["data"]
     table = str(target["examples"]["table"])
     cuts = [float(c) for c in target.get("cuts") or []] or None
