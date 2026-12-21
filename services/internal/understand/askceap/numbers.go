@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 )
@@ -28,7 +29,7 @@ type Result struct {
 }
 
 // ReadRows reads the rows of the answer SQL by position: the groups, the measures, then the row count. A group under
-// cube.MinCellRows rows is dropped here too, before any model sees it.
+// the table's floor is dropped here too, before any model sees it.
 func ReadRows(c *Checked, rows [][]string) []Group {
 	return readRows(c, rows[:min(len(rows), c.Plan.Limit)], len(c.Plan.Groups))
 }
@@ -50,7 +51,7 @@ func readRows(c *Checked, rows [][]string, groups int) []Group {
 	out := []Group{}
 	for _, r := range rows {
 		g, ok := c.readRow(r, groups)
-		if ok && g.Rows >= cube.MinCellRows {
+		if ok && g.Rows >= float64(c.minRows()) {
 			out = append(out, g)
 		}
 	}
@@ -284,6 +285,11 @@ func addLiterals(c *Checked, n Numbers) {
 		if c.codeFilter(f) {
 			continue
 		}
+		if period, ok := periodOf(f); ok {
+			x, _ := strconv.ParseFloat(strings.ReplaceAll(period, "-", ""), 64)
+			n[slug(f.Column)+"_"+slug(period)] = x
+			continue
+		}
 		vals, ok := f.Value.([]any)
 		if !ok {
 			vals = []any{f.Value}
@@ -297,6 +303,27 @@ func addLiterals(c *Checked, n Numbers) {
 			}
 		}
 	}
+}
+
+// periodOf is the whole month or year a between filter on dates spans, such as 2011-11 for 2011-11-01 to 2011-11-30,
+// so an answer can name it.
+func periodOf(f Filter) (string, bool) {
+	vals := filterValues(f)
+	if f.Op != "between" || len(vals) != 2 {
+		return "", false
+	}
+	from, err1 := time.Parse("2006-01-02", vals[0])
+	to, err2 := time.Parse("2006-01-02", vals[1])
+	if err1 != nil || err2 != nil || from.Day() != 1 || to.AddDate(0, 0, 1).Day() != 1 {
+		return "", false
+	}
+	switch {
+	case from.Year() == to.Year() && from.Month() == to.Month():
+		return from.Format("2006-01"), true
+	case from.Year() == to.Year() && from.Month() == time.January && to.Month() == time.December:
+		return from.Format("2006"), true
+	}
+	return "", false
 }
 
 // codeFilter says whether a filter holds a column to a category code, such as payment type 1: the number names a

@@ -33,6 +33,7 @@ func cubeTable(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Tab
 		out.Units["_duration"] = "seconds"
 	}
 	out.Time = p.Time
+	out.PeopleFree = base.PeopleFree
 	out.Keys = cubeKeyColumns(p, base)
 	out.Derived = askceap.DerivedFor(&out)
 	out.Columns = cubeKeys(p, base)
@@ -176,6 +177,7 @@ func linkShop(f home.Family, base *askceap.Table, allowed []string) {
 	sh := f.Shop
 	if sh.People == base.Dataset && sh.Person != "" {
 		base.People = sh.Person
+		base.PeopleFree = false
 	}
 	if sh.Lines != base.Dataset {
 		return
@@ -200,6 +202,7 @@ func linkOrderTime(f home.Family, base *askceap.Table, allowed []string) {
 	if !ok || !business.IsTime(at) {
 		return
 	}
+	base.PeopleFree = base.PeopleFree && !holdsPeople(&orders)
 	col := askceap.Column{Name: sh.OrderedAt, Type: at.Type, Time: true, Words: "order " + strings.ReplaceAll(strings.TrimPrefix(sh.OrderedAt, "order_"), "_", " ")}
 	base.Links = append(base.Links, askceap.Lookup{Name: "orders", Dataset: sh.Orders, Version: orders.Version, On: sh.OrderKey, Key: `"` + sh.OrderKey + `"`, Columns: []askceap.Column{col}})
 	base.Columns = append(base.Columns, col)
@@ -221,6 +224,7 @@ func linkCategory(f home.Family, base *askceap.Table, allowed []string) {
 	if !ok {
 		return
 	}
+	base.PeopleFree = base.PeopleFree && !holdsPeople(&products)
 	col := askceap.Column{Name: sh.Category, Type: cat.Type, Distinct: cat.DistinctCount, Values: knownValues(&cat),
 		Words: "product " + strings.ReplaceAll(strings.TrimPrefix(sh.Category, "product_"), "_", " ")}
 	base.Links = append(base.Links, askceap.Lookup{Name: "products", Dataset: sh.Products, Version: products.Version, On: sh.Item, Key: `"` + sh.Item + `"`, Columns: []askceap.Column{col}})

@@ -58,12 +58,32 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 		return c.valuePhrase(m, v) + c.countsOf(name, n) + c.afterClean(name, m, n)
 	}
 	if day, ok := c.dayPhrase(name, v); ok {
-		return day
+		return day + c.timeColumnNote(name)
 	}
 	if month, ok := c.monthPhrase(name); ok {
-		return month
+		return month + c.timeColumnNote(name)
 	}
-	return strconv.FormatFloat(v, 'f', -1, 64)
+	return strconv.FormatFloat(v, 'f', -1, 64) + c.timeColumnNote(name)
+}
+
+// timeColumnNote names the time column a time filter read when it is not the table's own time, as in "2017 (by order
+// delivered customer date)": orders in 2017 would else read as orders bought in 2017.
+func (c *Checked) timeColumnNote(name string) string {
+	if c.Table.Cube || c.Table.MainTime == "" {
+		return ""
+	}
+	for _, f := range c.Plan.Filters {
+		_, column, cut := timeCut(f.Column)
+		if !cut {
+			column = f.Column
+		}
+		col, ok := c.Table.Column(column)
+		if !ok || !col.Time || column == c.Table.MainTime || !strings.HasPrefix(name, slug(f.Column)+"_") {
+			continue
+		}
+		return " (by " + c.columnWords(column) + ")"
+	}
+	return ""
 }
 
 // shareCounts writes "(49,108 of 53,628 invoices)" after a group's share of the total, so the answer says the group's
@@ -95,7 +115,11 @@ func (c *Checked) dayPhrase(name string, v float64) (string, bool) {
 // monthPhrase writes a filter's month, such as 2015-01, as a person reads it: January 2015.
 func (c *Checked) monthPhrase(name string) (string, bool) {
 	for _, f := range c.Plan.Filters {
-		for _, v := range filterValues(f) {
+		vals := filterValues(f)
+		if period, ok := periodOf(f); ok {
+			vals = []string{period}
+		}
+		for _, v := range vals {
 			if monthValue.MatchString(v) && name == slug(f.Column)+"_"+slug(v) {
 				if t, err := time.Parse("2006-01", v); err == nil {
 					return t.Format("January 2006"), true
@@ -356,14 +380,17 @@ func (c *Checked) countNoun(name string) string {
 // counted by description, not by stock code.
 func (c *Checked) distinctBy(m Measure) string {
 	kind, args := measureKind(m.Measure)
-	if kind != KindDistinct {
+	if _, _, cut := timeCut(first(args, "")); kind != KindDistinct || cut {
 		return ""
 	}
 	by := strings.TrimSuffix(idNoun(args[0]), "s")
-	if strings.Contains(words(m.Name), by) {
-		return ""
+	if !strings.Contains(words(m.Name), by) {
+		return " (counted by " + words(args[0]) + ")"
 	}
-	return " (counted by " + words(args[0]) + ")"
+	if strings.Contains(strings.ToLower(c.Table.Noun), by) && idSuffix.MatchString(args[0]) {
+		return " (distinct " + words(args[0]) + "s)"
+	}
+	return ""
 }
 
 func words(name string) string { return strings.ReplaceAll(name, "_", " ") }

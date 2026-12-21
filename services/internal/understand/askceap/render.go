@@ -26,8 +26,8 @@ func lit(s string) string { return "'" + strings.ReplaceAll(s, "'", "''") + "'" 
 
 func quote(s string) string { return `"` + strings.ReplaceAll(s, `"`, `""`) + `"` }
 
-// Render writes the SQL of a checked plan. Every SQL filters one version, a cube SQL one grain, and every grouped
-// SQL keeps only groups of at least cube.MinCellRows rows.
+// Render writes the SQL of a checked plan. Every SQL filters one version, a cube SQL one grain, and on a table whose
+// rows belong to people every SQL keeps only groups of at least cube.MinCellRows rows.
 func Render(c *Checked) Query {
 	q := Query{SQL: c.renderSelect(c.Plan.Groups, c.Plan.Order, c.readLimit())}
 	if len(c.Plan.Groups) > 0 {
@@ -96,7 +96,7 @@ func (c *Checked) renderSelect(groups []string, order []Order, limit int) string
 	if len(groups) > 0 {
 		sqlText += " GROUP BY " + positions(len(groups))
 	}
-	sqlText += fmt.Sprintf(" HAVING %s >= %d", c.rowsExpr(), cube.MinCellRows)
+	sqlText += fmt.Sprintf(" HAVING %s >= %d", c.rowsExpr(), c.minRows())
 	sqlText += c.orderBy(groups, order)
 	return sqlText + fmt.Sprintf(" LIMIT %d", limit)
 }
@@ -104,6 +104,9 @@ func (c *Checked) renderSelect(groups []string, order []Order, limit int) string
 // renderHidden counts the groups under cube.MinCellRows rows that hold any row, so an empty answer can tell a group
 // too small to show from a query that found nothing.
 func (c *Checked) renderHidden() string {
+	if c.Table.PeopleFree {
+		return ""
+	}
 	inner := "SELECT " + strings.Join(append(c.groupExprs(c.Plan.Groups), c.rowsExpr()+" AS r"), ", ") + " FROM " + c.from() + " WHERE " + c.where()
 	if len(c.Plan.Groups) > 0 {
 		inner += " GROUP BY " + positions(len(c.Plan.Groups))
@@ -130,6 +133,15 @@ func positions(n int) string {
 		out[i] = strconv.Itoa(i + 1)
 	}
 	return strings.Join(out, ", ")
+}
+
+// minRows is the fewest rows a group shows: cube.MinCellRows on a table whose rows belong to people, else 1, which
+// keeps a query that found nothing from showing a zero.
+func (c *Checked) minRows() int {
+	if c.Table.PeopleFree {
+		return 1
+	}
+	return cube.MinCellRows
 }
 
 func (c *Checked) rowsExpr() string {
@@ -361,6 +373,9 @@ func (c *Checked) baseMeasure(m Measure) string {
 	case KindPeople:
 		return "COUNT(DISTINCT c." + quote(c.Table.People) + ")"
 	case KindDistinct:
+		if _, _, ok := timeCut(args[0]); ok {
+			return "COUNT(DISTINCT " + c.baseColumnExpr(args[0]) + ")"
+		}
 		return "COUNT(DISTINCT c." + quote(args[0]) + ")"
 	case "count":
 		if m.Column == "" {

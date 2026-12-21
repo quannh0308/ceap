@@ -26,7 +26,7 @@ func TestTrapAMeanOnTheByValueGrainIsRefusedAndReplannedOnTheBaseTable(t *testin
 	if err == nil && ans.State == StateRunning {
 		ans, _, err = r.asker.Resume(context.Background(), call(""), ans.AskID)
 	}
-	if err != nil || ans.State != StateAnswered || ans.Text != "The mean tip was 2.59 dollars after the clean rules (118,415 rides left out)." {
+	if err != nil || ans.State != StateAnswered || ans.Text != "The mean fare amount where payment type is 1 (card), in 2014, was 2.59 dollars after the clean rules (118,415 rides left out)." {
 		t.Fatalf("%+v %v", ans, err)
 	}
 }
@@ -108,7 +108,7 @@ func TestTrapACubeMeanSaysItsUnitAndTheRowsTheCleanRulesLeaveOut(t *testing.T) {
 		return [][]string{{"9.86455", "13361345"}}
 	}
 	ans, err := r.asker.Ask(context.Background(), call("What was the average fare in February 2012?"))
-	want := "The average fare was 9.86 dollars after the clean rules (118,415 rides left out)."
+	want := "The mean fare amount in February 2012 was 9.86 dollars after the clean rules (118,415 rides left out)."
 	if err != nil || ans.Text != want {
 		t.Fatalf("%q %v", ans.Text, err)
 	}
@@ -128,7 +128,7 @@ func TestCodesOwnTextForOneCountSaysThereWere(t *testing.T) {
 	}
 	c.Plan.Measures[0].Name = "rows"
 	r := &Result{Groups: []Group{{Values: map[string]float64{"rows": 13342951}, Rows: 13342951}}}
-	if got := FillCode(DefaultText(&c, r), BuildPhrases(&c, BuildNumbers(&c, r))); got != "There were 13,342,951 rides." {
+	if got := FillCode(DefaultText(&c, r), BuildPhrases(&c, BuildNumbers(&c, r))); got != "There were 13,342,951 rides in 2016." {
 		t.Fatalf("%q", got)
 	}
 }

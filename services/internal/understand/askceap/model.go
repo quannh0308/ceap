@@ -278,7 +278,9 @@ read-as line or a placeholder names it, and never add one of your own; a placeho
 so never repeat the noun or unit right after it (write "{rides_2016}", not "{rides_2016} rides"); a share placeholder
 already holds its counts or "of the total", so write it as "{share_x} of the <rows> were <the outcome>", never
 "The {share_x} represents", never "of the total" or the counts again; a diff placeholder already names the two groups it
-compares, so write it as "There were {diff_x}."; never say "cause", "because" or "leads to";
+compares, so write it as "There were {diff_x}."; say what was counted with every time and value the read-as line
+filters on, so the sentence answers the question alone; write "There were" only before a count of things, never before
+a mean, a total amount or a share; never say "cause", "because" or "leads to";
 say "goes with" for a link between two things. Reply with the sentences only.`
 
 // heldByAnother says whether a number's phrase is already part of another phrase, such as the "12,559 of 31,610"

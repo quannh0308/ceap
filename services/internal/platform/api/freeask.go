@@ -246,7 +246,8 @@ func dataDate(t *business.Table, column string) string {
 }
 
 func baseTable(f home.Family, t *business.Table) askceap.Table {
-	out := askceap.Table{Name: "ds_" + t.Dataset, Dataset: t.Dataset, Version: t.Version, Noun: f.Nouns[t.Dataset], Rows: t.Rows, Bytes: t.Rows * bytesPerRow, Units: map[string]string{}}
+	out := askceap.Table{Name: "ds_" + t.Dataset, Dataset: t.Dataset, Version: t.Version, Noun: f.Nouns[t.Dataset], Rows: t.Rows, Bytes: t.Rows * bytesPerRow, Units: map[string]string{},
+		PeopleFree: !holdsPeople(t), MainTime: t.Time}
 	hidden := cube.HiddenColumns(*t)
 	for i := range t.Columns {
 		c := &t.Columns[i]
@@ -262,6 +263,17 @@ func baseTable(f home.Family, t *business.Table) askceap.Table {
 		out.Columns = append(out.Columns, col)
 	}
 	return out
+}
+
+var peopleColumn = regexp.MustCompile(`(?i)(customer|client|user|member|person|people|patient|driver|license|medallion|account|card|email|phone|name|address|birth|gender|age\b)`)
+
+// holdsPeople says whether a table's rows may belong to people: it has a masked, personal or PII column, or a column
+// named for a person, such as customer_id or name_orig. A free ask keeps the 20-row floor on such a table only.
+func holdsPeople(t *business.Table) bool {
+	if n := t.Notes; n != nil && (len(n.PII) > 0 || len(n.Personal) > 0) {
+		return true
+	}
+	return slices.ContainsFunc(t.Columns, func(c dataset.ColumnProfile) bool { return c.Masked || peopleColumn.MatchString(c.Name) })
 }
 
 // timeKey is a time column hidden only for being a key with many values, such as a taxi's pickup time: a free ask
@@ -309,9 +321,22 @@ func unitOf(t *business.Table, column string) string {
 	}
 	meaning := strings.ToLower(t.Notes.Meaning[column])
 	for _, w := range unitWords {
-		if strings.Contains(meaning, w.word) {
+		if regexp.MustCompile(`\b`+w.word+`s?\b`).MatchString(meaning) && !perUnit(meaning, w.word) {
 			return w.unit
 		}
 	}
 	return ""
+}
+
+var perWords = regexp.MustCompile(`\b(per|each|every|a|an)$`)
+
+// perUnit says whether a unit word only names the rate of an amount, as in "the amount charged each month": the
+// amount is not in months.
+func perUnit(meaning, word string) bool {
+	for _, loc := range regexp.MustCompile(`\b`+word+`s?\b`).FindAllStringIndex(meaning, -1) {
+		if !perWords.MatchString(strings.TrimSpace(meaning[:loc[0]])) {
+			return false
+		}
+	}
+	return true
 }

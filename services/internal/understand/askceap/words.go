@@ -3,6 +3,7 @@ package askceap
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -270,4 +271,160 @@ func totalOf(n Numbers, c *Checked) *Group {
 		}
 	}
 	return g
+}
+
+var parenWord = regexp.MustCompile(`\(([^()]+)\)`)
+
+// subjectNames are, for each filter of a plan with no groups, the words an answer must hold one of to say what it
+// counted: a time filter's phrase, such as May 2012, or a text value, such as Two year, TRANSFER or card.
+func (c *Checked) subjectNames(phrases Phrases) [][]string {
+	if len(c.Plan.Groups) > 0 {
+		return nil
+	}
+	var out [][]string
+	for _, f := range c.Plan.Filters {
+		if c.isTimeFilter(f) {
+			if name, ok := c.timePhraseName(f, phrases); ok {
+				out = append(out, []string{phrases[name]})
+			}
+			continue
+		}
+		if f.Op != "=" && f.Op != "in" || f.Column == c.shareColumn() || c.Grain.Name == GrainByValue && f.Column == "kind" {
+			continue
+		}
+		out = append(out, c.valueNames(f)...)
+	}
+	return out
+}
+
+// valueNames are, for each text value of a filter, the value and the words its code names: 1 (card) is card.
+func (c *Checked) valueNames(f Filter) [][]string {
+	var out [][]string
+	for _, v := range filterValues(f) {
+		if !letter.MatchString(v) || trueValue(v) || strings.EqualFold(v, "false") {
+			continue
+		}
+		names := []string{v}
+		for _, m := range parenWord.FindAllStringSubmatch(columnCodeName(c.realColumn(f), v)+" "+codeName(v), -1) {
+			names = append(names, m[1])
+		}
+		out = append(out, names)
+	}
+	return out
+}
+
+// checkSubject refuses a text with no groups that leaves out what it counted, as in "There were 6,595,770 rides." for
+// the card rides of May 2012.
+func (c *Checked) checkSubject(text string, phrases Phrases) error {
+	for _, names := range c.subjectNames(phrases) {
+		if !slices.ContainsFunc(names, func(n string) bool { return containsWord(text, n) }) {
+			return fmt.Errorf("%w: the text leaves out %q", ErrUngrounded, names[0])
+		}
+	}
+	return nil
+}
+
+func (c *Checked) isTimeFilter(f Filter) bool {
+	if c.Table.Cube {
+		return slices.Contains(cubeTimeKeys, f.Column) || f.Column == GroupYear
+	}
+	_, column, cut := timeCut(f.Column)
+	if !cut {
+		column = f.Column
+	}
+	col, ok := c.Table.Column(column)
+	return ok && col.Time
+}
+
+// timePhraseName is the number a time filter's value is named by, such as month_2012_05.
+func (c *Checked) timePhraseName(f Filter, phrases Phrases) (string, bool) {
+	prefix := slug(f.Column) + "_"
+	for _, name := range slices.Sorted(maps.Keys(phrases)) {
+		if _, measure := c.measureOf(name); strings.HasPrefix(name, prefix) && !measure {
+			return name, true
+		}
+	}
+	return "", false
+}
+
+var thereWere = regexp.MustCompile(`(?i)\bthere\s+(?:were|was|are|is)\s+$`)
+
+// checkThereWere refuses "There were" before a number that counts nothing, as in "There were 74.44 months in mean
+// monthly charges": a mean or a total is no count of things.
+func (c *Checked) checkThereWere(text string, phrases Phrases) error {
+	for name, p := range phrases {
+		m, ok := c.measureOf(name)
+		if !ok || c.countLike(m) || strings.HasPrefix(name, "share_") {
+			continue
+		}
+		if i := strings.Index(text, p); i >= 0 && thereWere.MatchString(text[:i]) {
+			return fmt.Errorf("%w: there were before %q", ErrUngrounded, p)
+		}
+	}
+	return nil
+}
+
+// subjectText is what a text with no groups says it counted, with each time as its placeholder: "where contract is
+// Two year", or "where payment type is 1 (card), in {month_2012_05}".
+func (c *Checked) subjectText(phrases Phrases) string {
+	if len(c.Plan.Groups) > 0 {
+		return ""
+	}
+	var where, times []string
+	for _, f := range c.Plan.Filters {
+		switch {
+		case c.isTimeFilter(f):
+			if name, ok := c.timePhraseName(f, phrases); ok {
+				times = append(times, "{"+name+"}")
+			} else {
+				where = append(where, c.filterWords(f))
+			}
+		case f.Column == c.shareColumn() || c.Grain.Name == GrainByValue && f.Column == "kind":
+		case c.Grain.Name == GrainByValue && f.Column == "band":
+			where = append(where, words(c.realColumn(f))+" is "+columnCodeName(c.realColumn(f), valueText(f.Value)))
+		default:
+			where = append(where, c.filterWords(f))
+		}
+	}
+	out := ""
+	if len(where) > 0 {
+		out = " where " + strings.Join(where, " and ")
+	}
+	if len(times) > 0 {
+		if out != "" {
+			out += ","
+		}
+		out += " in " + strings.Join(times, " and ")
+	}
+	return out
+}
+
+// sentences splits a text after each full stop that ends a sentence.
+func sentences(text string) []string {
+	var out []string
+	for _, s := range strings.SplitAfter(text, ". ") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
+// dropRepeatedCount takes out a sentence that says a group's count again after a share that holds it: "There were
+// 49,103 invoices in the United Kingdom." after "91.6% (49,103 of 53,623 invoices)".
+func dropRepeatedCount(out string, phrases Phrases) string {
+	for name, share := range phrases {
+		count, ok := phrases[strings.TrimPrefix(name, "share_")]
+		if !strings.HasPrefix(name, "share_") || !ok || count == "" || !strings.Contains(out, share) || !strings.Contains(share, "("+strings.Fields(count)[0]+" of ") {
+			continue
+		}
+		var kept []string
+		for _, s := range sentences(out) {
+			if !strings.Contains(s, count) || strings.Contains(s, share) {
+				kept = append(kept, s)
+			}
+		}
+		out = strings.Join(kept, " ")
+	}
+	return out
 }

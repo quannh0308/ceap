@@ -408,6 +408,23 @@ func (c *Checked) foldPlainCount(text string) {
 	}
 }
 
+var timeCountWords = regexp.MustCompile(`(?i)\b(?:how many|number of|count of|count the)\s+(?:\w+\s+)?(hours|days|months|years)\b`)
+
+// foldTimeCount reads a count of rows by one time cut, when the question asks how many of those times there were, as
+// the count of distinct times: "on how many days did it rain" is 123 days, not 123 groups of one row each.
+func (c *Checked) foldTimeCount(text string) {
+	m := timeCountWords.FindStringSubmatch(text)
+	if c.Table.Cube || m == nil || len(c.Plan.Groups) != 1 || len(c.Plan.Measures) != 1 {
+		return
+	}
+	cut, _, ok := timeCut(c.Plan.Groups[0])
+	if kind, _ := measureKind(c.Plan.Measures[0].Measure); !ok || !strings.EqualFold(cut+"s", m[1]) || kind != "count" {
+		return
+	}
+	c.Plan.Measures = []Measure{{Name: c.Plan.Measures[0].Name, Measure: KindDistinct + ":" + c.Plan.Groups[0]}}
+	c.Plan.Groups, c.Plan.Order, c.Plan.Limit = nil, nil, 1
+}
+
 // FoldLinkedCount moves a count over a table that another table links to, such as products by category, to the table
 // that links it when the question counts that table's rows: "which category has the most order lines" counts order
 // lines, each with its product's category, not the products in each category.

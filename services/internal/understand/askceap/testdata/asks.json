@@ -3325,12 +3325,13 @@
    "How many transactions did the system flag as fraud?"
   ],
   "sql": "SELECT sum(is_flagged_fraud) FROM ds_paysim_full WHERE _dataset_version = 2",
-  "expect": "answered",
+  "expect": "decline",
   "readAs": [],
   "mustNot": [],
   "share": false,
   "truth": 16,
-  "id": "paysim_full-186"
+  "id": "paysim_full-186",
+  "why": "PaySim rows belong to account holders, so the 20-row floor hides the count of 16 (ruling 2026-12-21)"
  },
  {
   "family": "hdfs",
@@ -3410,5 +3411,151 @@
    3993
   ],
   "id": "online_retail_full-190"
+ },
+ {
+  "family": "noaa_2023",
+  "trap": "walk9",
+  "phrasings": [
+   "On how many days did it rain in Central Park in 2023?",
+   "Number of rainy days in Central Park in 2023",
+   "How many days had rain in Central Park in 2023?"
+  ],
+  "sql": "SELECT count(DISTINCT date) FROM ds_weather_central_park WHERE _dataset_version = 2 AND element = 'PRCP' AND data_value > 0 AND date BETWEEN 20230101 AND 20231231",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 123,
+  "id": "noaa_2023-191"
+ },
+ {
+  "family": "ibm_telco_churn",
+  "trap": "walk9",
+  "phrasings": [
+   "What is the average monthly charge of customers who churned?",
+   "Average monthly charges of churned customers",
+   "What did churned customers pay per month on average?"
+  ],
+  "sql": "SELECT avg(monthly_charges) FROM ds_ibm_telco_churn WHERE _dataset_version = 2 AND churn = true",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   "months",
+   "There were 74"
+  ],
+  "share": false,
+  "truth": 74.4413,
+  "id": "ibm_telco_churn-192"
+ },
+ {
+  "family": "online_retail_full",
+  "trap": "walk9",
+  "phrasings": [
+   "What was the total quantity sold in November 2011?",
+   "Total quantity sold in November 2011",
+   "How many units were sold in November 2011?"
+  ],
+  "sql": "SELECT sum(quantity) FROM ds_online_retail_full WHERE _dataset_version = 2 AND price >= 0 AND date_format(CAST(invoice_date AS timestamp), '%Y-%m') = '2011-11'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   "specified period",
+   "from 740,286"
+  ],
+  "must": [
+   "November 2011"
+  ],
+  "share": false,
+  "truth": 740286,
+  "id": "online_retail_full-193"
+ },
+ {
+  "family": "tlc_slice",
+  "trap": "walk9",
+  "phrasings": [
+   "How many rides were paid by credit card in May 2012?",
+   "Credit card rides in May 2012",
+   "How many trips in May 2012 were paid by card?"
+  ],
+  "sql": "SELECT count(*) FROM ds_tlc_slice WHERE _dataset_version = 2 AND payment_type = 1 AND date_format(CAST(tpep_pickup_datetime AS timestamp), '%Y-%m') = '2012-05'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "must": [
+   "May 2012"
+  ],
+  "share": false,
+  "truth": 6595770,
+  "id": "tlc_slice-194"
+ },
+ {
+  "family": "ibm_telco_churn",
+  "trap": "walk9",
+  "phrasings": [
+   "How many customers have a two year contract?",
+   "Customers on a two year contract",
+   "How many subscribers are on two-year contracts?"
+  ],
+  "sql": "SELECT count(DISTINCT customer_id) FROM ds_ibm_telco_churn WHERE _dataset_version = 2 AND contract = 'Two year'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 1695,
+  "id": "ibm_telco_churn-195"
+ },
+ {
+  "family": "paysim_full",
+  "trap": "walk9",
+  "phrasings": [
+   "How many TRANSFER transactions were fraud?",
+   "Fraud TRANSFER transactions",
+   "How many transfers were fraudulent?"
+  ],
+  "sql": "SELECT sum(is_fraud) FROM ds_paysim_full WHERE _dataset_version = 2 AND type = 'TRANSFER'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 4097,
+  "id": "paysim_full-196"
+ },
+ {
+  "family": "olist_orders",
+  "trap": "walk9",
+  "phrasings": [
+   "How many reviews have a score of 1?",
+   "Reviews with a score of 1",
+   "How many one-star reviews are there?"
+  ],
+  "sql": "SELECT count(DISTINCT review_id) FROM ds_olist_order_reviews WHERE _dataset_version = 2 AND review_score = 1",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 11282,
+  "alts": [
+   11424
+  ],
+  "id": "olist_orders-197"
+ },
+ {
+  "family": "olist_orders",
+  "trap": "walk9",
+  "phrasings": [
+   "How many orders were delivered in 2017?",
+   "Orders delivered in 2017",
+   "How many orders reached the customer in 2017?"
+  ],
+  "sql": "SELECT count(DISTINCT order_id) FROM ds_olist_orders WHERE _dataset_version = 2 AND order_status = 'delivered' AND year(CAST(order_delivered_customer_date AS timestamp)) = 2017",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 40930,
+  "alts": [
+   43428
+  ],
+  "id": "olist_orders-198"
  }
 ]

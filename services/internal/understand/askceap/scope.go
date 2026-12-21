@@ -79,6 +79,12 @@ type Table struct {
 	Time string `json:"-"`
 	// People is the column whose distinct values are the people a base table counts, such as a customer's unique id.
 	People string `json:"people,omitempty"`
+	// PeopleFree says no row of the table belongs to a person, such as a weather reading: its groups keep no 20-row
+	// floor. False, the default, keeps the floor.
+	PeopleFree bool `json:"-"`
+	// MainTime is the table's own time column, such as an order's purchase time; a filter on another time column says
+	// which one it read.
+	MainTime string `json:"-"`
 	// Keys are the base columns a cube's keys hold, by key: on a log cube kind holds the level, band the template and
 	// extra the source, and text names the base column that holds a template's words when band holds its id.
 	Keys map[string]string `json:"-"`

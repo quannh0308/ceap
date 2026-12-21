@@ -49,6 +49,9 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 	case KindPeople:
 		return "the count of unique " + c.rowNoun()
 	case KindDistinct:
+		if cut, column, ok := timeCut(args[0]); ok {
+			return "the count of " + cut + "s by " + c.columnWords(column)
+		}
 		return "the count of distinct " + idNoun(args[0])
 	case "clean_rows":
 		return "the count of clean rows"
@@ -267,6 +270,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 	for _, check := range []func() error{
 		func() error { return c.foldDeliveryDate(text) },
 		func() error { c.foldPlainCount(text); return nil },
+		func() error { c.foldTimeCount(text); return nil },
 		func() error { return c.checkUnnamedIDs(text) },
 		func() error { return c.resolveMerchants(text, s) },
 		func() error { return CheckNamedNumbers(text, c) },
@@ -618,8 +622,9 @@ func (c *Checked) countLikeAny() bool {
 func DefaultText(c *Checked, r *Result) string {
 	var lines []string
 	if len(c.Plan.Groups) == 0 && len(r.Groups) > 0 {
+		subject := c.subjectText(BuildPhrases(c, BuildNumbers(c, r)))
 		for _, m := range c.Plan.Measures {
-			lines = append(lines, c.oneLine(m))
+			lines = append(lines, c.oneLine(m, subject))
 		}
 	}
 	for i, g := range r.Groups {
@@ -643,12 +648,16 @@ func DefaultText(c *Checked, r *Result) string {
 	return strings.Join(lines, " ")
 }
 
-// oneLine is the sentence of one measure with no groups: "There were {rides}." or "The mean fare amount was {mean_fare}.".
-func (c *Checked) oneLine(m Measure) string {
+// oneLine is the sentence of one measure with no groups and what it counted: "There were {rides} in {month_2012_05}."
+// or "The mean fare amount in {month_2012_02} was {mean_fare}.".
+func (c *Checked) oneLine(m Measure, subject string) string {
 	if c.countLike(m) {
-		return fmt.Sprintf("There were {%s}.", m.Name)
+		return fmt.Sprintf("There were {%s}%s.", m.Name, subject)
 	}
-	return fmt.Sprintf("%s was {%s}.", capitalize(c.oneMeasureWords(m)), m.Name)
+	if strings.Contains(subject, ",") {
+		subject += ","
+	}
+	return fmt.Sprintf("%s%s was {%s}.", capitalize(c.oneMeasureWords(m)), subject, m.Name)
 }
 
 func (g *Group) value(name string) (float64, bool) {

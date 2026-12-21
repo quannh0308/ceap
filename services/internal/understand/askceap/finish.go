@@ -184,27 +184,36 @@ func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Chec
 	if cw := checked.changeWords(); cw != "" {
 		out = strings.Replace(out, cw+cw, cw, 1)
 	}
-	out = dropRepeatedTotal(out, phrases)
+	out = dropRepeatedCount(dropRepeatedTotal(out, phrases), phrases)
 	if err == nil {
-		err = CheckWords(out, readAs, phrases, r.Groups, checked.Notes, c.Scope)
-	}
-	if err == nil {
-		err = checked.checkNounAfter(out, phrases)
-	}
-	if err == nil {
-		err = checked.checkTimeBeforeNumber(out, phrases)
-	}
-	if err == nil {
-		err = checked.checkLeadNumbers(out, phrases, r.Groups)
-	}
-	if err == nil && checked.offHomeWords(out) {
-		err = fmt.Errorf("%w: a code named in words it does not mean", ErrUngrounded)
+		err = checked.checkText(out, readAs, phrases, r, c.Scope)
 	}
 	if err != nil || causeWords.MatchString(text) {
 		slog.InfoContext(ctx, "phrase refused", "error", err)
 		return fallback
 	}
 	return out
+}
+
+// checkText refuses the model's filled text unless it names only what the plan holds, says what it counted, and keeps
+// its numbers where they belong.
+func (c *Checked) checkText(out, readAs string, phrases Phrases, r *Result, s *Scope) error {
+	for _, check := range []func() error{
+		func() error { return CheckWords(out, readAs, phrases, r.Groups, c.Notes, s) },
+		func() error { return c.checkSubject(out, phrases) },
+		func() error { return c.checkThereWere(out, phrases) },
+		func() error { return c.checkNounAfter(out, phrases) },
+		func() error { return c.checkTimeBeforeNumber(out, phrases) },
+		func() error { return c.checkLeadNumbers(out, phrases, r.Groups) },
+	} {
+		if err := check(); err != nil {
+			return err
+		}
+	}
+	if c.offHomeWords(out) {
+		return fmt.Errorf("%w: a code named in words it does not mean", ErrUngrounded)
+	}
+	return nil
 }
 
 func (a *Asker) keep(ctx context.Context, c *Call, p *Pending, checked *Checked, ans *Answer) error {
