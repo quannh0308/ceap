@@ -56,13 +56,27 @@ var shapeRoles = map[string][]Role{
 	},
 }
 
-// Roles are the three owner roles the engine offers for a shape, the default first.
-func Roles(shape string) []Role { return slices.Clone(shapeRoles[shape]) }
+// shopRoles are the roles of a shop's order lines: the shop owner, who asks buyers for reviews and to come back, leads,
+// since an online shop's own lever is its buyers, not blocking payments.
+var shopRoles = []Role{
+	{ID: "shop_owner", Name: "Shop owner", Acts: []string{ActAsk, ActKeep, ActOffer}, Goal: "more reviews and buyers who come back"},
+	shapeRoles[ShapeTransaction][1],
+	shapeRoles[ShapeTransaction][2],
+}
+
+// Roles are the three owner roles the engine offers for a shape, the default first; a shop's transactions lead with
+// the shop owner.
+func Roles(shape string, shop bool) []Role {
+	if shop && shape == ShapeTransaction {
+		return slices.Clone(shopRoles)
+	}
+	return slices.Clone(shapeRoles[shape])
+}
 
 // PickRole is the owner's role when it is one the shape offers, else the shape's first role, and whether the owner
 // picked it.
-func PickRole(shape, picked string) (role Role, pick string) {
-	roles := shapeRoles[shape]
+func PickRole(shape, picked string, shop bool) (role Role, pick string) {
+	roles := Roles(shape, shop)
 	if i := slices.IndexFunc(roles, func(r Role) bool { return r.ID == picked }); i >= 0 {
 		return roles[i], RolePicked
 	}

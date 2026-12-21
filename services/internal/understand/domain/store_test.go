@@ -108,3 +108,17 @@ func TestPracticeEntriesCarryTheChipAndTheSource(t *testing.T) {
 		t.Fatalf("entry check: %v", err)
 	}
 }
+
+func TestARecordOfAnOlderPickFormatIsPickedAgain(t *testing.T) {
+	s, _, _ := newStore()
+	in := taxiInput()
+	if err := s.Write(context.Background(), &Record{Pick: Pick{Family: in.Family, State: in.State, Domain: Other, How: StateOther}}); err != nil {
+		t.Fatal(err)
+	}
+	m := &fakeModel{reply: `{"domain":"city_taxi","columns":["fare_amount"]}`}
+	step := &Step{Picker: &Picker{Model: m}, Checker: &Checker{Runner: &fakeRunner{rows: devHours()}, Sleep: noSleep}, Store: s}
+	r, err := step.Run(context.Background(), in, nycInput(t), askceap.Meta{Family: in.Family})
+	if err != nil || m.calls != 1 || r.Pick.Domain != "city_taxi" || r.Pick.Format != PickFormat {
+		t.Fatalf("pick %+v, %d calls, %v", r.Pick, m.calls, err)
+	}
+}

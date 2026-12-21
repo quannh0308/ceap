@@ -137,7 +137,7 @@ func (s *Server) addCheckAnswers(ctx context.Context, f home.Family, checks *dom
 	if err := roundTrip(qs, &a); err != nil {
 		return err
 	}
-	checks.Role, _ = cube.PickRole(a.Shape, a.Role)
+	checks.Role, _ = cube.PickRole(a.Shape, a.Role, isShop(f))
 	for _, q := range a.Asked {
 		checks.Answers = append(checks.Answers, domain.Answer{ID: q.ID, Strength: q.Strength, Numbers: q.Numbers})
 	}

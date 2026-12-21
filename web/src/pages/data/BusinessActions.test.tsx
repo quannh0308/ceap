@@ -2,6 +2,7 @@ import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { components } from '../../api/schema';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
+import { http, HttpResponse } from 'msw';
 import { API, renderApp, server, useMockServer } from '../../test/render';
 import { GuidanceDetail, StartedTest, zoneWords } from './BusinessActions';
 
@@ -20,6 +21,21 @@ test('Actions shows business actions first, under their goal, and the data reque
   expect(screen.getByRole('region', { name: 'Who CEAP can ask' })).toHaveTextContent('through the Route action, with a holdout');
   const headings = screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent);
   expect(headings.indexOf('Business actions')).toBeLessThan(headings.indexOf('Data requests and status columns'));
+});
+
+test('with no business action, the suggested check of the brief shows under Business actions and opens its Why panel', async () => {
+  const watch = { id: 'watch-late-orders', kind: 'check', by: 'source', title: 'Watch open orders at risk of a bad review', why: 'All 52 open orders are watched.', count: 52, unit: 'orders', rank: 1, state: 'suggested' };
+  const status = { id: 'status-columns', kind: 'status_columns', by: 'ceap', title: 'Write status columns on every order (99,441)', why: 'Flags.', count: 99441, unit: 'orders', rank: 2, state: 'suggested' };
+  server.use(
+    http.get(`${API}/datasets/:id/proposals`, () => HttpResponse.json({ id: 'olist_orders', mode: 'data_only', proposals: [], business: [] })),
+    http.get(`${API}/datasets/:id/actions`, () => HttpResponse.json({ id: 'olist_orders', actions: [watch, status] })),
+  );
+  renderApp('/data/olist_orders/actions');
+  const steps = await screen.findByRole('list', { name: 'Steps for your goal' });
+  expect(screen.queryByText(/No business action yet/)).toBeNull();
+  expect(within(steps).getAllByRole('listitem')).toHaveLength(1);
+  await userEvent.click(within(steps).getByRole('link', { name: 'Watch open orders at risk of a bad review' }));
+  expect(await screen.findByRole('region', { name: 'Why this action' })).toHaveTextContent('Why: Watch open orders at risk of a bad review');
 });
 
 type GuidancePlan = components['schemas']['GuidancePlan'];

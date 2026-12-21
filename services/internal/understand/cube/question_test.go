@@ -89,14 +89,14 @@ func TestGroundingRefusesANumberTheAnswerDoesNotHold(t *testing.T) {
 }
 
 func TestARoleActsOnItsOwnLeverAndNotOnTheRegulators(t *testing.T) {
-	op, pick := PickRole(ShapeTrip, "")
-	if op.ID != "operator" || pick != RoleOffered || len(Roles(ShapeTrip)) != 3 {
+	op, pick := PickRole(ShapeTrip, "", false)
+	if op.ID != "operator" || pick != RoleOffered || len(Roles(ShapeTrip, false)) != 3 {
 		t.Fatalf("role %+v %s", op, pick)
 	}
 	if a, why := op.can(ShapeTrip, ActSetPrice); a != 0.3 || !strings.Contains(why, "regulator") {
 		t.Fatalf("an operator cannot set fares: %v %s", a, why)
 	}
-	reg, pick := PickRole(ShapeTrip, "regulator")
+	reg, pick := PickRole(ShapeTrip, "regulator", false)
 	if a, _ := reg.can(ShapeTrip, ActSetPrice); a != 1 || pick != RolePicked {
 		t.Fatal("the regulator sets fares")
 	}
@@ -304,5 +304,18 @@ func TestAPhrasingThatSaysAFallTwiceIsRefused(t *testing.T) {
 	}
 	if err := CheckPhrase("Do rides change on rainy weekdays?", "On rainy weekdays rides change by -0.7%.", a); err != nil {
 		t.Fatalf("a plain change was refused: %v", err)
+	}
+}
+
+func TestShopOrderLinesLeadWithTheShopOwner(t *testing.T) {
+	owner, pick := PickRole(ShapeTransaction, "", true)
+	if owner.ID != "shop_owner" || pick != RoleOffered || owner.Goal != "more reviews and buyers who come back" || !slices.Contains(owner.Acts, ActAsk) {
+		t.Fatalf("shop default role = %+v, %s", owner, pick)
+	}
+	if risk, _ := PickRole(ShapeTransaction, "", false); risk.ID != "risk_lead" {
+		t.Fatalf("payments default role = %s", risk.ID)
+	}
+	if fin, pick := PickRole(ShapeTransaction, "finance", true); fin.ID != "finance" || pick != RolePicked || len(Roles(ShapeTransaction, true)) != 3 {
+		t.Fatalf("shop finance = %s, %s", fin.ID, pick)
 	}
 }

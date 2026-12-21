@@ -26,6 +26,8 @@ const (
 	ReasonNoMeanings = "the columns have no meanings"
 	ReasonSimulated  = "the data says it is simulated, so only its owner can say what business it stands for"
 	maxLookupValues  = 20
+	// PickFormat is the version of the pick rules; a record of an older format is picked again.
+	PickFormat = 2
 )
 
 var simulated = regexp.MustCompile(`(?i)\b(synthetic|simulat\w*|generated|fake)\b`)
@@ -73,6 +75,7 @@ type Pick struct {
 	Place     string   `json:"place,omitempty"`
 	ModelUsed bool     `json:"modelUsed"`
 	CostUSD   float64  `json:"costUsd,omitempty"`
+	Format    int      `json:"format,omitempty"`
 }
 
 // Picker runs the domain step; Model is called only when the columns have meanings.
@@ -85,7 +88,7 @@ type Picker struct {
 // PickDomain names the family's domain: the owner's choice wins; empty meanings give not recognised with no model
 // call; else the model picks from the closed list and code checks the domain's signals on the cube plans.
 func (p *Picker) PickDomain(ctx context.Context, in *Input) (Pick, error) {
-	out := Pick{Family: in.Family, State: in.State, Place: PlaceOf(in)}
+	out := Pick{Family: in.Family, State: in.State, Place: PlaceOf(in), Format: PickFormat}
 	switch {
 	case in.Owner != nil:
 		out.Domain, out.How, out.Reason = in.Owner.Domain, StateOwner, "picked by "+in.Owner.Person
@@ -154,10 +157,27 @@ func refusal(in *Input, r Reply) (cols []string, why string) {
 			cols = append(cols, allowed[i])
 		}
 	}
+	if len(cols) == 0 && namesOtherTable(in, plan, r.Columns) {
+		return allowed, ""
+	}
 	if len(cols) == 0 {
 		return nil, fmt.Sprintf("the model named no %s column of the plan (it named %s)", d.Title, strings.Join(r.Columns, ", "))
 	}
 	return cols, ""
+}
+
+// namesOtherTable is whether every column the model named is a column of another family table than the signal plan's,
+// named with its table and with a meaning, as when it reads Olist from olist_orders while the signals sit on the order
+// lines' plan: the pick then rests on that plan's signal columns.
+func namesOtherTable(in *Input, plan *cube.Plan, cols []string) bool {
+	for _, c := range cols {
+		c = strings.TrimSpace(c)
+		table, _, qualified := strings.Cut(c, ".")
+		if _, meant := in.Meanings[c]; !qualified || !meant || table == plan.Dataset {
+			return false
+		}
+	}
+	return len(cols) > 0
 }
 
 // bareColumn is a column name without the table name the model may put before it, as in card_history.amount.

@@ -68,6 +68,19 @@ func TestAForHireTableWithoutDistanceFailsTheTaxiSignals(t *testing.T) {
 	}
 }
 
+func TestOlistReadFromItsOrdersRestsOnTheOrderLinesPlan(t *testing.T) {
+	in := &Input{Family: "olist_orders", Main: "olist_orders", Plans: []cube.Plan{{Dataset: "olist_order_items", Shape: cube.ShapeTransaction, Time: "shipping_limit_date", Amount: "price"}},
+		Meanings: map[string]string{"olist_orders.order_id": "The order.", "olist_orders.order_purchase_timestamp": "When the order was placed.", "olist_order_items.price": "Price of the item."}}
+	p := pick(t, &fakeModel{reply: `{"domain":"online_shop","columns":["olist_orders.order_id","olist_orders.order_purchase_timestamp"]}`}, in)
+	if p.Domain != "online_shop" || p.How != StatePicked || !slices.Equal(p.Columns, []string{"shipping_limit_date", "price"}) || p.Format != PickFormat {
+		t.Fatalf("pick %+v", p)
+	}
+	p = pick(t, &fakeModel{reply: `{"domain":"online_shop","columns":["olist_orders.order_id","rider_email"]}`}, in)
+	if p.Domain != Other || !strings.Contains(p.Reason, "named no online shop orders column") {
+		t.Fatalf("an unknown column is still a refusal: %+v", p)
+	}
+}
+
 func TestCardHistoryReadsAsCardPayments(t *testing.T) {
 	in := &Input{Family: "card_history", Plans: []cube.Plan{{Dataset: "card_history", Shape: cube.ShapeTransaction, Time: "time", Amount: "amount", Type: "use_chip", Outcome: "is_fraud"}},
 		Meanings: map[string]string{"use_chip": "How the card was used: swipe, chip or online.", "is_fraud": "Whether the payment was fraud."}}

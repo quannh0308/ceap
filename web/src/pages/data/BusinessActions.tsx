@@ -6,7 +6,9 @@ import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Chip, type Tone } from '../../ui/Chip';
 import { Fold, Skeleton } from '../../ui/Surfaces';
+import { Link } from 'react-router-dom';
 import { useProposals } from './briefQueries';
+import { useActions, type SuggestedAction } from './homeQueries';
 import { ModelPlan } from './ModelPlans';
 import { plainWords } from '../../lib/plainWords';
 
@@ -175,7 +177,26 @@ export function AskCard({ ask }: { ask: AskCheck }) {
   );
 }
 
+/** goalSteps are the checks, campaigns and programs that serve the family's goal, the steps the brief suggests when no
+ * business action passed its checks; the list below holds them with the data requests and status columns. */
+export function goalSteps(actions: SuggestedAction[]): SuggestedAction[] {
+  return actions.filter((a) => a.state !== 'blocked' && ['check', 'campaign', 'program'].includes(a.kind)).sort((a, b) => a.rank - b.rank);
+}
+
+function GoalSteps({ steps }: { steps: SuggestedAction[] }) {
+  return (
+    <>
+      <p className="muted">No business action passed its checks yet. CEAP suggests these steps for your goal:</p>
+      <ul className="goal-steps" aria-label="Steps for your goal">
+        {steps.map((a) => <li key={a.id}><Link to={`?why=${encodeURIComponent(a.id)}`}>{plainWords(a.title)}</Link></li>)}
+      </ul>
+    </>
+  );
+}
+
 function BusinessList({ id, business, reason }: { id: string; business: BusinessAction[]; reason?: string }) {
+  const steps = goalSteps(useActions(id).data?.actions ?? []);
+  if (business.length === 0 && steps.length > 0) return <GoalSteps steps={steps} />;
   if (business.length === 0) return <p className="muted">No business action yet{reason ? `: ${reason}` : '.'}</p>;
   return (
     <ol className="action-cards" aria-label="Business actions">

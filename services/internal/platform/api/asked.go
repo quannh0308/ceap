@@ -102,7 +102,7 @@ func (s *Server) familyAsked(ctx context.Context, f home.Family) (cube.Questions
 	if err != nil {
 		return cube.Questions{}, cube.Plan{}, "", err
 	}
-	role, _ := cube.PickRole(p.Shape, picked)
+	role, _ := cube.PickRole(p.Shape, picked, isShop(f))
 	enriched, models, err := s.askInputs(ctx, f)
 	if err != nil {
 		return cube.Questions{}, cube.Plan{}, "", err
@@ -126,6 +126,9 @@ func (s *Server) askedOrLater(ctx context.Context, in askInput) (cube.Questions,
 	}
 	return qs, "", err
 }
+
+// isShop is whether the family holds a shop's order lines, whose roles lead with the shop owner.
+func isShop(f home.Family) bool { return f.Shop.Lines != "" }
 
 // askInputs are what a run reads besides the cube: the family's outside sources and its passing models.
 func (s *Server) askInputs(ctx context.Context, f home.Family) (enriched map[string]cube.Enriched, models []cube.Model, err error) {
@@ -166,7 +169,7 @@ func (s *Server) storedAsked(ctx context.Context, in askInput) (cube.Questions, 
 func (s *Server) askNow(ctx context.Context, in askInput) (cube.Questions, error) {
 	f, p := in.f, in.p
 	qs, err := cube.Engine(ctx, s.deps.Readouts.Queries, cube.Ask{Plan: p, State: in.st, Role: in.picked, Goals: in.goals, Hidden: cube.HiddenColumns(f.Table(p.Dataset)),
-		Enriched: in.enriched, Models: in.models})
+		Enriched: in.enriched, Models: in.models, Shop: isShop(f)})
 	if err != nil {
 		return cube.Questions{}, fmt.Errorf("ask the questions of %s: %w: %w", f.ID, dataset.ErrQueryFailed, err)
 	}
@@ -212,7 +215,7 @@ func (s *Server) PutFamilyRole(ctx context.Context, req gen.PutFamilyRoleRequest
 	if err != nil {
 		return nil, err
 	}
-	if req.Body == nil || !ok || !slices.ContainsFunc(cube.Roles(p.Shape), func(r cube.Role) bool { return r.ID == req.Body.Role }) {
+	if req.Body == nil || !ok || !slices.ContainsFunc(cube.Roles(p.Shape, isShop(f)), func(r cube.Role) bool { return r.ID == req.Body.Role }) {
 		return nil, fmt.Errorf("role of %s: %w", f.ID, dataset.ErrInvalid)
 	}
 	if s.deps.Home.Blobs == nil {

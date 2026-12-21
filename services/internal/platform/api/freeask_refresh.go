@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"log/slog"
 	"slices"
@@ -159,7 +160,7 @@ func (s *Server) understandingSource(ctx context.Context, family string) (*askce
 		if err != nil {
 			return nil, err
 		}
-		role, _ := cube.PickRole(u.Plan.Shape, picked)
+		role, _ := cube.PickRole(u.Plan.Shape, picked, isShop(u.Family))
 		pk, sk := askedKey(*u.Plan, role.ID)
 		if err := readBlobInto(ctx, s, pk, sk, &src.Questions); err != nil {
 			return nil, err
@@ -186,12 +187,27 @@ func (s *Server) refreshAfter(ctx context.Context, family string, finish func())
 	s.startRefresh(ctx, family)
 }
 
-// briefAfter ends the questions step, starts the refresh and writes the brief again, since a brief written while the
-// questions were being asked read them as not ready.
+// briefAfter ends the questions step, starts the refresh, reads what the models found and the domain, and writes the
+// brief again, since a brief written while the questions were being asked read them as not ready, and the domain's
+// practice checks read them.
 func (s *Server) briefAfter(ctx context.Context, family string, finish func()) {
 	s.refreshAfter(ctx, family, finish)
+	if s.deps.Writeup.Domain != nil {
+		s.rereadFamily(ctx, family)
+	}
 	if err := s.composeBrief(ctx, family); err != nil {
 		slog.WarnContext(ctx, "writing CEAP's brief after the questions failed", "family", family, "error", err)
+	}
+}
+
+// rereadFamily reads again what the models found and the domain, which the brief reads; a failure leaves the old record.
+func (s *Server) rereadFamily(ctx context.Context, family string) {
+	f, _, err := s.loadFamily(ctx, family)
+	if err == nil {
+		err = errors.Join(s.refreshFindings(ctx, f), s.runDomainStep(ctx, f))
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "reading the family again after the questions failed", "family", family, "error", err)
 	}
 }
 

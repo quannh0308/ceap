@@ -20,7 +20,7 @@ var milestoneDomains = []string{"card_payments", "city_taxi", "mobile_money", "o
 func levers() []string {
 	var out []string
 	for _, s := range shapes {
-		for _, r := range cube.Roles(s) {
+		for _, r := range cube.Roles(s, false) {
 			out = append(out, r.Acts...)
 		}
 	}

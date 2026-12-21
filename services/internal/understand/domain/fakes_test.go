@@ -158,7 +158,7 @@ func (f fixture) answers() []Answer {
 }
 
 func (f fixture) role() cube.Role {
-	r, _ := cube.PickRole(f.Asked.Shape, f.Asked.Role)
+	r, _ := cube.PickRole(f.Asked.Shape, f.Asked.Role, false)
 	return r
 }
 

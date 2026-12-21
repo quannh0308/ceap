@@ -165,13 +165,14 @@ function ActionTally({ id }: { id: string }) {
 
 export function Actions() {
   const { id = '' } = useParams();
+  const [params] = useSearchParams();
   return (
     <div className="data-page">
       <PageHeader title="Actions" subtitle="What to do next. Business actions come first, then data requests and status columns." />
       <ActionTally id={id} />
       <BusinessActions id={id} />
       <h2 className="action-group-title">Data requests and status columns</h2>
-      <ActionList id={id} />
+      <ActionList key={params.get('why') ?? ''} id={id} />
       <AnswersFold id={id} />
       <Fold title="Questions CEAP asked" id="asked" open><AskedQuestions id={id} fallback={<DatasetQuestions id={id} />} /></Fold>
     </div>

@@ -128,7 +128,7 @@ func (s *Step) Run(ctx context.Context, in *Input, checks *CheckInput, meta askc
 		}
 		in.Owner = owner
 	}
-	if old, found, err := s.Store.Read(ctx, in.Family, in.State); err != nil || (found && sameOwner(old.Pick, in.Owner)) {
+	if old, found, err := s.Store.Read(ctx, in.Family, in.State); err != nil || (found && sameOwner(old.Pick, in.Owner) && old.Pick.Format == PickFormat) {
 		return old, err
 	}
 	pick, err := s.Picker.PickDomain(ctx, in)
