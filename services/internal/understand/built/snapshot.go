@@ -147,7 +147,7 @@ func (s *Snapshots) Write(ctx context.Context, family string) error {
 	if err != nil {
 		return err
 	}
-	if found && sameDay(old.ReadAt, now) && !s.tablesChanged(ctx, family, old) {
+	if found && old.Format == Format && sameDay(old.ReadAt, now) && !s.tablesChanged(ctx, family, old) {
 		return nil
 	}
 	b, err := s.read(ctx, family, now)
@@ -195,6 +195,9 @@ func sameDay(a, b time.Time) bool {
 	return a.UTC().Format(time.DateOnly) == b.UTC().Format(time.DateOnly)
 }
 
+// Format is the words version of the snapshot: 1 counts a model with no score table as one that scores nothing yet.
+const Format = 1
+
 func (s *Snapshots) read(ctx context.Context, family string, now time.Time) (writeup.Built, error) {
 	f, err := s.Families.Family(ctx, family)
 	if err != nil {
@@ -211,7 +214,7 @@ func (s *Snapshots) read(ctx context.Context, family string, now time.Time) (wri
 	ids := DatasetIDs(slices.Concat(names, personal))
 	own, stage := readOwn(ctx, f, names, ids)
 	mine, _ := readOwn(ctx, f, personal, ids)
-	b := writeup.Built{Family: family, ReadAt: now, Stage: stageItems(stage)}
+	b := writeup.Built{Family: family, ReadAt: now, Stage: stageItems(stage), Format: Format}
 	if err := s.addTables(ctx, &b, own, now); err != nil {
 		return writeup.Built{}, err
 	}

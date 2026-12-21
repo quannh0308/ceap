@@ -235,3 +235,18 @@ func TestStorageAddsEachStoresGigabytesAndDailyCost(t *testing.T) {
 		t.Errorf("daily usd %v", got["s3tables"].USD)
 	}
 }
+
+func TestASnapshotOfAnOlderFormatIsWrittenAgainTheSameDay(t *testing.T) {
+	now := time.Date(2026, 12, 19, 21, 0, 0, 0, time.UTC)
+	s, blobs, _, _ := nycSnapshots(t, now)
+	old, err := json.Marshal(writeup.Built{Family: "nyc_yellow", ReadAt: now})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := blobs.PutBlob(t.Context(), writeup.BuiltPrefix+"nyc_yellow", writeup.SnapshotSK, old, now); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Write(t.Context(), "nyc_yellow"); err != nil || blobs.puts != 2 {
+		t.Errorf("%d writes over an older format, %v", blobs.puts, err)
+	}
+}

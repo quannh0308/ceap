@@ -29,6 +29,8 @@ type Built struct {
 	Items  []BuiltItem `json:"items"`
 	Stage  []BuiltItem `json:"stage,omitempty"`
 	Counts []Count     `json:"counts,omitempty"`
+	// Format is the words version the snapshot was written in; an older one is written again the same day.
+	Format int `json:"format,omitempty"`
 }
 
 // BuiltItem is one table, prefix or index CEAP keeps, with its purpose in words and its size.
