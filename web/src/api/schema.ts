@@ -2885,6 +2885,9 @@ export interface components {
             from?: number;
             /** Format: date-time */
             at: string;
+            recipe?: components["schemas"]["ModelRecipeJson"];
+            /** @description One plain sentence per block of this version, with who fills it */
+            words?: components["schemas"]["RecipeSentence"][];
         };
         RecipeDetail: {
             recipe: components["schemas"]["ModelRecipeJson"];

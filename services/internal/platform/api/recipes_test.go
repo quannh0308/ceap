@@ -91,6 +91,9 @@ func TestARecipeIsCreatedCheckedListedAndRead(t *testing.T) {
 	if err != nil || detail.Version != 1 || len(detail.Words) == 0 || detail.Live != nil {
 		t.Fatalf("%+v %v", got, err)
 	}
+	if v := detail.Versions[0]; v.Recipe == nil || v.Words == nil || len(*v.Words) != len(detail.Words) {
+		t.Fatalf("version 1 carries no body or words: %+v", v)
+	}
 	if _, err := g.s.GetRecipe(ctx, gen.GetRecipeRequestObject{Id: "other", Rid: "shop-repeat"}); !errors.Is(err, mr.ErrNotFound) {
 		t.Fatalf("a recipe read through another family: %v", err)
 	}

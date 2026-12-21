@@ -7188,7 +7188,13 @@ type RecipeVersionInfo struct {
 	From    *int      `json:"from,omitempty"`
 	MadeBy  string    `json:"madeBy"`
 	MadeHow string    `json:"madeHow"`
-	Version int       `json:"version"`
+
+	// Recipe A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
+	Recipe  *ModelRecipeJson `json:"recipe,omitempty"`
+	Version int              `json:"version"`
+
+	// Words One plain sentence per block of this version, with who fills it
+	Words *[]RecipeSentence `json:"words,omitempty"`
 }
 
 // RecipeVersionRef defines model for RecipeVersionRef.

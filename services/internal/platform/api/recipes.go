@@ -207,6 +207,10 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 		if v.From > 0 {
 			info.From = &v.From
 		}
+		if vr, err := v.Recipe(); err == nil {
+			body, words := gen.ModelRecipeJson(recipeJSON(vr)), wordsOf(vr)
+			info.Recipe, info.Words = &body, &words
+		}
 		out.Versions = append(out.Versions, info)
 	}
 	if err := s.fillHistory(ctx, d, req.Rid, &out); err != nil {

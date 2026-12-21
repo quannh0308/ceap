@@ -4828,6 +4828,11 @@ components:
         madeHow: { type: string }
         from: { type: integer }
         at: { type: string, format: date-time }
+        recipe: { $ref: "#/components/schemas/ModelRecipeJson" }
+        words:
+          type: array
+          description: One plain sentence per block of this version, with who fills it
+          items: { $ref: "#/components/schemas/RecipeSentence" }
     RecipeDetail:
       type: object
       required: [recipe, version, words, versions, moves, runs]
