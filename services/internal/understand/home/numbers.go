@@ -90,6 +90,83 @@ func columnSpan(m Member) (from, to string, outside int64, ok bool) {
 	return from, to, outside, errA == nil && errB == nil
 }
 
+// StrayGapDays is the gap that sets a few dated rows apart from the rest, such as 2 taxi rides dated 2002 in a
+// January 2024 file; StrayDayShare is how small an edge day is against the median day to count as stray on its own.
+const (
+	StrayGapDays  = 30
+	StrayDayShare = 0.001
+)
+
+// DataSpan is the first and last day of a table's time column over its rows, with stray days at either edge left
+// out: a few rows set apart by a month or more, or edge days with under 1 in 1,000 of a median day's rows, at most
+// 0.1% of the rows in all. A real thin start, as the first card payments of 1991, stays.
+func DataSpan(m Member) (from, to string, ok bool) {
+	c, found := m.Column(m.Time)
+	if !found || c.Min == nil || c.Max == nil {
+		return "", "", false
+	}
+	from, to = firstDate(*c.Min), firstDate(*c.Max)
+	if c.Charts != nil && len(c.Charts.RowsPerDay) > 0 {
+		from, to = strayEdges(c.Charts.RowsPerDay)
+	}
+	_, errA := time.Parse(time.DateOnly, from)
+	_, errB := time.Parse(time.DateOnly, to)
+	return from, to, errA == nil && errB == nil
+}
+
+func strayEdges(days []dataset.DayCount) (from, to string) {
+	var total int64
+	counts := make([]int64, len(days))
+	for i, d := range days {
+		total += d.Count
+		counts[i] = d.Count
+	}
+	slices.Sort(counts)
+	small := StrayDayShare * float64(counts[len(counts)/2])
+	cut := int64(EdgeShare * float64(total))
+	gap := func(a, b string) bool {
+		x, errA := time.Parse(time.DateOnly, a)
+		y, errB := time.Parse(time.DateOnly, b)
+		return errA == nil && errB == nil && y.Sub(x) >= StrayGapDays*24*time.Hour
+	}
+	lo, hi, trimmed := 0, len(days)-1, int64(0)
+	for lo < hi {
+		if float64(days[lo].Count) < small && trimmed+days[lo].Count <= cut {
+			trimmed += days[lo].Count
+			lo++
+			continue
+		}
+		run, n := int64(0), lo
+		for n < hi && !gap(days[n].Day, days[n+1].Day) {
+			run += days[n].Count
+			n++
+		}
+		if n == hi || trimmed+run+days[n].Count > cut {
+			break
+		}
+		trimmed += run + days[n].Count
+		lo = n + 1
+	}
+	for hi > lo {
+		if float64(days[hi].Count) < small && trimmed+days[hi].Count <= cut {
+			trimmed += days[hi].Count
+			hi--
+			continue
+		}
+		run, n := int64(0), hi
+		for n > lo && !gap(days[n-1].Day, days[n].Day) {
+			run += days[n].Count
+			n--
+		}
+		if n == lo || trimmed+run+days[n].Count > cut {
+			break
+		}
+		trimmed += run + days[n].Count
+		hi = n - 1
+	}
+	return days[lo].Day, days[hi].Day
+}
+
 func trimDays(days []dataset.DayCount, rows int64) (from, to string, outside int64) {
 	var total int64
 	for _, d := range days {

@@ -28,6 +28,18 @@ func TestTheMainTableNamesItsOwnDatesBesideItsRows(t *testing.T) {
 	}
 }
 
+// The subscribers signed up from Jul 2022 to Jan 2025, but their sessions and complaints run to Dec 2025: the range
+// names the data about them. A table that does not point at the subscribers, such as the plans, does not count.
+func TestTheRangeRunsOverTheFactsAboutTheMainTable(t *testing.T) {
+	subscribers := Table{Name: "telco_subscribers", Key: "subscriber_id", Rows: 5000, From: "2022-07-17", To: "2025-01-01",
+		Columns: []Column{{Name: "subscriber_id", Distinct: 5000}, {Name: "plan", Distinct: 3}}}
+	sessions := Table{Name: "telco_sessions", From: "2025-01-01", To: "2025-12-31", Columns: []Column{{Name: "session_id"}, {Name: "subscriber_id"}}}
+	plans := Table{Name: "telco_plans", From: "2019-01-01", To: "2026-06-30", Columns: []Column{{Name: "plan"}}}
+	if got := mainRange(subscribers, []Table{subscribers, sessions, plans}); got != "Jul 2022 to Dec 2025" {
+		t.Fatalf("got %q", got)
+	}
+}
+
 func TestAPickedDomainWithNoRoleNamesNoRole(t *testing.T) {
 	in := &Inputs{Domain: Domain{State: DomainPicked, Title: "system logs"}}
 	if got := domainLine(in, true); got != "It reads this as system logs." {

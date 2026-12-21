@@ -1,6 +1,9 @@
 package api
 
 import (
+	"fmt"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -58,16 +61,39 @@ func TestTheBriefTablesCarryNounsKeysAndDistinctCounts(t *testing.T) {
 	}
 }
 
-func TestTheBriefRangeRunsOverEveryRowOfTheTimeColumn(t *testing.T) {
-	lo, hi := "1991-01-02 07:10:00", "2020-03-13 15:31:00"
-	m := home.Member{Table: business.Table{Dataset: "card_history", Time: "timestamp",
-		Columns: []dataset.ColumnProfile{{Name: "timestamp", Type: "timestamp", Min: &lo, Max: &hi}}}}
-	if from, to := fullSpan(m, "1994-09-01", "2020-02-29"); from != "1991-01-02" || to != "2020-03-13" {
-		t.Fatalf("range %s to %s", from, to)
+// The brief range runs over the rows of the time column, with stray days left out: TLC 2024 01 holds 2 rides dated
+// 2002, 3 dated 2009, 10 on 31 Dec 2023 and 3 on 1 Feb 2024 beside about 95,000 a day. The first card payments of
+// 1991, a few a day, are real and stay.
+func TestTheBriefRangeLeavesOutStrayDays(t *testing.T) {
+	lo, hi := "2002-12-31 22:59:39", "2024-02-01 00:01:15"
+	days := []dataset.DayCount{{Day: "2002-12-31", Count: 2}, {Day: "2009-01-01", Count: 3}, {Day: "2023-12-31", Count: 10}}
+	for d := 1; d <= 31; d++ {
+		days = append(days, dataset.DayCount{Day: fmt.Sprintf("2024-01-%02d", d), Count: 95_000})
+	}
+	days = append(days, dataset.DayCount{Day: "2024-02-01", Count: 3})
+	m := home.Member{Table: business.Table{Dataset: "tlc_2024_01", Time: "tpep_pickup_datetime", Rows: 2_964_624,
+		Columns: []dataset.ColumnProfile{{Name: "tpep_pickup_datetime", Type: "timestamp", Min: &lo, Max: &hi, Charts: &dataset.Charts{RowsPerDay: days}}}}}
+	got := briefTables(home.Family{Members: []home.Member{m}}, home.Numbers{})
+	if got[0].From != "2024-01-01" || got[0].To != "2024-01-31" {
+		t.Fatalf("range %s to %s", got[0].From, got[0].To)
+	}
+	start, end := "1991-01-02 07:10:00", "2020-03-13 15:31:00"
+	var card []dataset.DayCount
+	for d := 2; d <= 31; d++ {
+		card = append(card, dataset.DayCount{Day: fmt.Sprintf("1991-01-%02d", d), Count: 3})
+	}
+	for d := 1; d <= 28; d++ {
+		card = append(card, dataset.DayCount{Day: fmt.Sprintf("1991-02-%02d", d), Count: 2133}, dataset.DayCount{Day: fmt.Sprintf("1991-03-%02d", d), Count: 2133})
+	}
+	card = append(card, dataset.DayCount{Day: "1991-03-29", Count: 10}, dataset.DayCount{Day: "1991-03-30", Count: 2})
+	slices.SortFunc(card, func(a, b dataset.DayCount) int { return strings.Compare(a.Day, b.Day) })
+	m.Columns[0] = dataset.ColumnProfile{Name: "tpep_pickup_datetime", Type: "timestamp", Min: &start, Max: &end, Charts: &dataset.Charts{RowsPerDay: card}}
+	if from, to, ok := home.DataSpan(m); !ok || from != "1991-01-02" || to != "1991-03-29" {
+		t.Fatalf("card range %s to %s", from, to)
 	}
 	step, last := "1", "743"
-	m.Columns[0].Min, m.Columns[0].Max = &step, &last
-	if from, to := fullSpan(m, "", ""); from != "" || to != "" {
-		t.Fatalf("a step number is no date: %s to %s", from, to)
+	m.Columns[0] = dataset.ColumnProfile{Name: "tpep_pickup_datetime", Min: &step, Max: &last}
+	if _, _, ok := home.DataSpan(m); ok {
+		t.Fatal("a step number is no date")
 	}
 }

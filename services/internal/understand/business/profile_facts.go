@@ -18,6 +18,8 @@ const (
 	MinRepeatedText = 5
 	MinTextLength   = 20
 	MinSpike        = 5.0
+	// MinSpikeRows is the fewest rows a day needs to stand out: 5 subscribers on a day whose median is 1 is noise.
+	MinSpikeRows = 30
 )
 
 type Fact struct {
@@ -120,7 +122,7 @@ func mineSpike(t Table, c dataset.ColumnProfile) (Fact, bool) {
 	slices.Sort(counts)
 	median := float64(counts[len(counts)/2])
 	peak := slices.MaxFunc(days, func(a, b dataset.DayCount) int { return int(a.Count - b.Count) })
-	if median <= 0 || float64(peak.Count)/median < MinSpike {
+	if median <= 0 || float64(peak.Count)/median < MinSpike || peak.Count < MinSpikeRows || peak.Count == counts[len(counts)-2] {
 		return Fact{}, false
 	}
 	ratio := float64(peak.Count) / median

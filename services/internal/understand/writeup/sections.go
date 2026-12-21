@@ -37,13 +37,21 @@ func fillCode(tmpl string, slots []Slot) string {
 	})
 }
 
-// mainRange is the span of the main table's own dates, which the sentence names beside its rows; a main table with no
-// dates reads the span of the family.
+// mainRange is the span of the main table's dates and of the tables that record facts about its rows, such as the
+// transactions of the accounts or the sessions of the subscribers; a main table with no dates reads the span of the
+// family.
 func mainRange(main Table, tables []Table) string {
-	if main.From != "" && main.To != "" {
-		return monthRange(main.From, main.To)
+	if main.From == "" || main.To == "" {
+		return familyRange(tables)
 	}
-	return familyRange(tables)
+	span := []Table{main}
+	names := refNames(main)
+	for _, t := range tables {
+		if t.Name != main.Name && slices.ContainsFunc(t.Columns, func(c Column) bool { return slices.Contains(names, c.Name) }) {
+			span = append(span, t)
+		}
+	}
+	return familyRange(span)
 }
 
 func familyRange(tables []Table) string {

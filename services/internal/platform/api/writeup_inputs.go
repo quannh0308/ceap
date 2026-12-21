@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/playbook"
@@ -175,27 +174,12 @@ func briefTables(f home.Family, numbers home.Numbers) []writeup.Table {
 				t.Noun, t.From, t.To = n.Noun, n.From, n.To
 			}
 		}
-		t.From, t.To = fullSpan(m, t.From, t.To)
+		if from, to, ok := home.DataSpan(m); ok {
+			t.From, t.To = from, to
+		}
 		out = append(out, t)
 	}
 	return out
-}
-
-// fullSpan is the first and last date of the table's time column over all its rows, so the brief never trims the
-// edges the home numbers trim; with no profiled range it keeps the given one.
-func fullSpan(m home.Member, from, to string) (first, last string) {
-	c, found := m.Column(m.Time)
-	if !found || c.Min == nil || c.Max == nil || len(*c.Min) < len(time.DateOnly) || len(*c.Max) < len(time.DateOnly) {
-		return from, to
-	}
-	first, last = (*c.Min)[:len(time.DateOnly)], (*c.Max)[:len(time.DateOnly)]
-	if _, err := time.Parse(time.DateOnly, first); err != nil {
-		return from, to
-	}
-	if _, err := time.Parse(time.DateOnly, last); err != nil {
-		return from, to
-	}
-	return first, last
 }
 
 func (r writeupInputs) addStory(ctx context.Context, f home.Family, in *writeup.Inputs) error {

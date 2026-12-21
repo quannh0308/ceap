@@ -3,6 +3,7 @@ package business
 import (
 	"context"
 	"errors"
+	"fmt"
 	"regexp"
 	"strings"
 	"testing"
@@ -285,5 +286,28 @@ func TestMineKeepsTheFactsWhenTheScanLimitStopsSomeProbes(t *testing.T) {
 	r, err := Mine(context.Background(), q, shopGroup())
 	if err != nil || r.TooLarge == 0 || r.TooLarge != r.Probes {
 		t.Fatalf("r = %+v, err = %v", r, err)
+	}
+}
+
+// Telco had 5 signups on 2025-08-19 and 5 on 2025-10-13, with 1 on the median day: a tie of a handful of rows is
+// no spike. A day of 300 rows against a median of 10 still is.
+func TestASpikeNeedsMoreThanAHandfulOfRowsAndOneTopDay(t *testing.T) {
+	day := dataset.ColumnProfile{Name: "churn_date", Type: "date"}
+	small := make([]dataset.DayCount, 0, 20)
+	for i := range 20 {
+		small = append(small, dataset.DayCount{Day: fmt.Sprintf("2025-08-%02d", i+1), Count: 1})
+	}
+	small[3].Count, small[11].Count = 5, 5
+	day.Charts = &dataset.Charts{RowsPerDay: small}
+	if f, ok := mineSpike(Table{Dataset: "telco_subscribers"}, day); ok {
+		t.Fatalf("a tie of 5 rows read as a spike: %+v", f)
+	}
+	small[11].Count = 4
+	if _, ok := mineSpike(Table{Dataset: "telco_subscribers"}, day); ok {
+		t.Fatal("5 rows read as a spike")
+	}
+	day.Charts = &dataset.Charts{RowsPerDay: spikeDays()}
+	if _, ok := mineSpike(Table{Dataset: "orders"}, day); !ok {
+		t.Fatal("300 rows against a median of 10 is a spike")
 	}
 }
