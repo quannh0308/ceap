@@ -12,7 +12,7 @@ import (
 const (
 	personalRulesPrefix = "PERSONALRULES#"
 	// personalRules is the rule set a member's tags were revised under; a change to the rules revises them again.
-	personalRules = 3
+	personalRules = 4
 )
 
 // revisePersonalTags drops, once per member version and rule set, the personal tags CEAP gave on its own that the

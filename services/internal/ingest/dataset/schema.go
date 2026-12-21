@@ -106,14 +106,15 @@ func mergeLabels(s *Schema, rules RuleProposal, labels llm.SchemaLabels) {
 	}
 }
 
-// personLevel says whether a tagged column can be personal data: a hashed column is; any other, matched by its name,
-// its values or the language model, needs a name that names no thing, place, measure or time, and more values than a
-// flag or a category. A merchant id whose numbers pass the card check is still a merchant's.
+// personLevel says whether a tagged column can be personal data: a hashed column is, unless its hashes hold a flag's or
+// a category's few values, as an older rule hashed a senior citizen flag; any other, matched by its name, its values or
+// the language model, needs a name that names no thing, place, measure or time, and more values than a flag or a
+// category. A merchant id whose numbers pass the card check is still a merchant's.
 func personLevel(cols []ColumnProfile, name string) bool {
-	if strings.HasSuffix(name, HashSuffix) {
-		return true
-	}
 	i := slices.IndexFunc(cols, func(c ColumnProfile) bool { return c.Name == name })
+	if strings.HasSuffix(name, HashSuffix) {
+		return i < 0 || !hashedFlag(cols[i])
+	}
 	if i < 0 {
 		return false
 	}
@@ -138,7 +139,25 @@ func RevisePersonal(s Schema, cols []ColumnProfile) (Schema, bool) {
 	out := s
 	out.PIIColumns = kept
 	out.Personal = keepConfirmedPersonal(s.Personal, kept)
+	out.Meanings = maps.Clone(s.Meanings)
+	for _, name := range s.PIIColumns {
+		if i := slices.IndexFunc(cols, func(c ColumnProfile) bool { return c.Name == name }); i >= 0 && !slices.Contains(kept, name) && hashedFlag(cols[i]) {
+			if out.Meanings == nil {
+				out.Meanings = map[string]string{}
+			}
+			out.Meanings[name] = strings.ReplaceAll(strings.TrimSuffix(name, HashSuffix), "_", " ") +
+				": a flag an older rule hid at load, so it holds a code for each of its values; the next load keeps the values."
+		}
+	}
 	return out, true
+}
+
+func hashedFlag(c ColumnProfile) bool {
+	rows := c.NonNullCount
+	if rows == 0 {
+		rows = c.RowCount - c.NullCount
+	}
+	return strings.HasSuffix(c.Name, HashSuffix) && !personal.PersonLevel(strings.TrimSuffix(c.Name, HashSuffix), c.DistinctCount, rows)
 }
 
 func chooseEntityKey(rules RuleProposal, proposed []string, s *Schema) []string {

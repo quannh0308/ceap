@@ -164,3 +164,21 @@ func TestRevisePersonalDropsTagsAnOlderRuleGaveAndKeepsAPersonsConfirm(t *testin
 		t.Fatal("a person's confirm was revised")
 	}
 }
+
+// IBM churn, walk 7: an older rule hashed the senior citizen and phone service flags; their hashes hold 2 and 1 values.
+func TestRevisePersonalDropsAHashedFlagAndSaysWhatItHolds(t *testing.T) {
+	cols := []ColumnProfile{col("customer_id", "string", 7043, 0, 7043), col("senior_citizen__h", "string", 7043, 0, 2), col("phone_service__h", "string", 7043, 0, 1),
+		col("card__h", "string", 7043, 0, 7000)}
+	s := Schema{Status: SchemaConfirmed, ConfirmedBy: ReadByCEAP, PIIColumns: []string{"customer_id", "senior_citizen__h", "phone_service__h", "card__h"},
+		Meanings: map[string]string{"senior_citizen__h": "A unique identifier for senior citizens."}}
+	got, changed := RevisePersonal(s, cols)
+	if !changed || !slices.Equal(got.PIIColumns, []string{"customer_id", "card__h"}) {
+		t.Fatalf("revised %v %v", changed, got.PIIColumns)
+	}
+	if want := "senior citizen: a flag an older rule hid at load, so it holds a code for each of its values; the next load keeps the values."; got.Meanings["senior_citizen__h"] != want {
+		t.Fatalf("meaning %q", got.Meanings["senior_citizen__h"])
+	}
+	if s.Meanings["senior_citizen__h"] != "A unique identifier for senior citizens." {
+		t.Fatal("the old schema was changed in place")
+	}
+}
