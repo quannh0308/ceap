@@ -178,13 +178,14 @@ test('a failed learn start says so', async () => {
   expect(await screen.findByText(/Could not start learning/)).toBeInTheDocument();
 });
 
-test('the brain page is calm when the backend is not ready, and says when nothing can be learned', async () => {
+test('the brain page says it could not load when the read fails, and says when nothing can be learned', async () => {
   const d = createDemoState().datasets.olist_orders;
   server.use(http.get(`${API}/datasets/olist_orders`, () => HttpResponse.json({ ...d, schema: { ...d.schema, status: 'CONFIRMED' } })));
   server.use(http.get(`${API}/datasets/:id/brain`, () => HttpResponse.json({ code: 'internal', message: 'boom', details: [] }, { status: 500 })));
   renderApp('/data/olist_orders/brain');
-  expect(await screen.findByText('Learning is not ready yet')).toBeInTheDocument();
-  expect(screen.getByText('CEAP is still setting up learning for this data. Check back soon.')).toBeInTheDocument();
+  expect(await screen.findByText('Learning could not load')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  expect(screen.queryByText(/still setting up/)).not.toBeInTheDocument();
   expect(screen.queryByRole('button', { name: 'Learn again' })).not.toBeInTheDocument();
 });
 

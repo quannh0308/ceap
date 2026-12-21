@@ -133,11 +133,21 @@ def read_lines(spark: SparkSession, catalog: str, plan: Plan) -> DataFrame:
     lines = plan["lines"]
     qty = c(lines["quantity"]).cast("double") if lines.get("quantity") else sf.lit(1.0)
     amount = c(lines["amount"]).cast("double") if lines.get("amount") else sf.lit(None)
+    name = c(lines["name"]).cast("string") if lines.get("name") else sf.lit(None).cast("string")
     return pinned(spark, catalog, lines).select(
         c(lines["key"]).cast("string").alias("order"),
         c(lines["item"]).cast("string").alias("product"),
         sf.coalesce(qty, sf.lit(1.0)).alias("qty"),
         (amount * sf.coalesce(qty, sf.lit(1.0))).alias("value"),
+        sf.trim(name).alias("name"),
+    )
+
+
+def name_products(lines: DataFrame) -> DataFrame:
+    named = lines.where(sf.col("name").isNotNull() & (sf.col("name") != ""))
+    counts = named.groupBy("product", "name").agg(sf.count(sf.lit(1)).alias("n"))
+    return counts.groupBy("product").agg(
+        sf.max_by("name", sf.struct(sf.col("n"), sf.col("name"))).alias("name")
     )
 
 
@@ -162,7 +172,7 @@ def build_rollup(spark: SparkSession, catalog: str, plan: Plan) -> tuple[DataFra
         sf.sum("s").alias("score_sum"),
         sf.countDistinct(open_buyer).alias("no_review_buyers"),
     )
-    rows = sales.join(per, "product", "left")
+    rows = sales.join(per, "product", "left").join(name_products(lines), "product", "left")
     products = read_products(spark, catalog, plan)
     if products is None:
         rows = rows.select("*", *[sf.lit(None).cast(t).alias(n) for n, t in NO_PRODUCT])
@@ -188,6 +198,7 @@ def add_flags(rows: DataFrame, plan: Plan) -> DataFrame:
     return rows.select(
         "product",
         "category",
+        "name",
         "units",
         "orders",
         "buyers",
@@ -233,6 +244,11 @@ def write_rollup(spark: SparkSession, rows: DataFrame, table: str, key: str) -> 
         rows.limit(0).writeTo(table).using("iceberg").partitionedBy(sf.bucket(1, key)).create()
     elif not check_partitioned(spark, table):
         spark.sql(f"ALTER TABLE {table} ADD PARTITION FIELD bucket(1, `{key}`)")
+    have = set(spark.table(table).columns)
+    for field in rows.schema.fields:
+        if field.name not in have:
+            kind = field.dataType.simpleString()
+            spark.sql(f"ALTER TABLE {table} ADD COLUMN `{field.name}` {kind}")
     spark.sql(f"DELETE FROM {table}")
     rows.writeTo(table).append()
 
@@ -254,6 +270,7 @@ def build_state(
         "filters": {f: counts.pop(f) for f in FILTERS},
         "builtAt": stamp,
         "emptyRecords": empty or {},
+        "named": bool((plan.get("lines") or {}).get("name")),
         **counts,
     }
     return {

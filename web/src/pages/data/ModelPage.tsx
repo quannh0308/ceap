@@ -208,6 +208,6 @@ export function ModelPage() {
   const name: Finder = isFinder(finder) ? finder : 'forecast';
   const q = useModelPage(id, name);
   if (q.isPending) return <Skeleton label="Loading the model" />;
-  if (q.isError) return <NotReady what="The model page" action={<Link to={`/data/${id}`}>Back to the summary</Link>} />;
+  if (q.isError) return <NotReady what="The model page" error={q.error} onRetry={() => void q.refetch()} action={<Link to={`/data/${id}`}>Back to the summary</Link>} />;
   return <ModelBody id={id} name={name} page={q.data} />;
 }

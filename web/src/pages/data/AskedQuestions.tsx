@@ -161,7 +161,7 @@ function notReady(data: FamilyQuestions, fallback?: ReactNode): ReactNode {
 export function AskedQuestions({ id, fallback }: { id: string; fallback?: ReactNode }) {
   const asked = useAsked(id);
   if (asked.isPending) return <Skeleton label="Loading the questions" />;
-  if (asked.isError) return <NotReady what="The questions" />;
+  if (asked.isError) return <NotReady what="The questions" error={asked.error} onRetry={() => void asked.refetch()} />;
   const data = asked.data;
   if (data.status !== 'ready') return <>{notReady(data, fallback)}</>;
   return (

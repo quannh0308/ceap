@@ -44,6 +44,12 @@ export function linkCard(id: string, card: { id: string; link?: string }, held: 
   return held.has(source) ? `/data/${source}` : `/data/${id}/details/tables`;
 }
 
+const RUN_ID = /\s*\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f-]{4,}[0-9a-f_-]*\b/gi;
+
+export function dropRunIds(text: string): string {
+  return text.replace(RUN_ID, '').trim();
+}
+
 export function toLanes(id: string, lanes: Lane[], engineer: boolean, held: Set<string> = new Set()): DiagramLaneData[] {
   return lanes.map((l) => ({
     name: l.name,
@@ -52,7 +58,7 @@ export function toLanes(id: string, lanes: Lane[], engineer: boolean, held: Set<
       extra: c.run ? <RunLine id={id} run={c.run} /> : undefined,
       id: c.id, title: c.title, badge: c.badge, dashed: c.dashed, link: linkCard(id, c, held),
       icon: engineer && c.engineer ? c.engineer.icon : c.icon,
-      line: engineer && c.engineer ? [c.line, c.engineer.names.join(', ')].filter(Boolean).join(' · ') : c.line,
+      line: engineer && c.engineer ? [dropRunIds(c.line), c.engineer.names.map(dropRunIds).join(', ')].filter(Boolean).join(' · ') : dropRunIds(c.line),
     })),
   }));
 }

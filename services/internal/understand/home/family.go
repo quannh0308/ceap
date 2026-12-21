@@ -31,6 +31,7 @@ var (
 	quantityName = regexp.MustCompile(`quantity|qty|units`)
 	photoName    = regexp.MustCompile(`photo|image|picture`)
 	categoryName = regexp.MustCompile(`categor|type|group|class`)
+	itemLabel    = regexp.MustCompile(`^(description|desc|title|(product|item|article)?name)$`)
 	regionName   = regexp.MustCompile(`state|region|country|province`)
 	contactName  = regexp.MustCompile(`email|phone|mobile`)
 	scoreName    = regexp.MustCompile(`score|rating|review|star`)
@@ -70,6 +71,8 @@ type Shop struct {
 	PeopleKey, Person, Region                string
 	Category, Photos                         string
 	Score                                    string
+	// Name is the lines table's own item name column, such as a description, for a shop with no product table.
+	Name string `json:",omitempty"`
 }
 
 func plain(name string) string {

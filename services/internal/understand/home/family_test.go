@@ -41,7 +41,7 @@ func TestBuildFamilyFindsLinesInARetailTable(t *testing.T) {
 	}
 	s := f.Shop
 	want := Shop{Lines: "online_retail_full", Item: "stock_code", OrderKey: "invoice", OrderedAt: "invoice_date", Amount: "unit_price",
-		Quantity: "quantity", Buyer: "customer_id", Region: "country"}
+		Quantity: "quantity", Buyer: "customer_id", Region: "country", Name: "description"}
 	if diff := cmp.Diff(want, s); diff != "" {
 		t.Fatal(diff)
 	}

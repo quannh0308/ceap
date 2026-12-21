@@ -5,6 +5,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Banner, Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { ModelCard } from '../ModelCard';
+import { FinderRuns } from './FinderRuns';
 import { useOpenSource } from './SourcePanel';
 import { HEALTH_WORDS, useCreateMemo, useModels, type ModelRow, type UnitGroup } from './docQueries';
 import { useUnit } from '../../lib/unit';
@@ -138,10 +139,10 @@ export function ModelsPage() {
   const [showPrograms, setShowPrograms] = useState(false);
   return (
     <div className="page">
-      <PageHeader title="Model portfolio" subtitle="Every model CEAP learned, on the dataset pages and in programs. At stake is how many outcomes the action the model ranks expects: the people it reaches times each one's chance. It is not proof that the action works; only a test with a control group shows that." />
+      <PageHeader title="Model portfolio" subtitle="Every model CEAP learned: the models that predict an outcome first, then the models that find things in each dataset (forecast, groups, unusual days, what changed). At stake is how many outcomes the action the model ranks expects: the people it reaches times each one's chance. It is not proof that the action works; only a test with a control group shows that." />
       {models.isPending && <Skeleton label="Listing every model" />}
       {models.isError && <ErrorState error={models.error} onRetry={() => void models.refetch()} />}
-      {models.data && models.data.items.length === 0 && <EmptyState title="No model yet" text="Open a dataset and press Learn on What CEAP learned." />}
+      {models.data && models.data.items.length === 0 && <EmptyState title="No outcome model yet" text="Open a dataset and press Learn on What CEAP learned." />}
       <ReplayNote data={models.data} />
       {models.data && models.data.items.length > 0 && (
         <Card label="Models">
@@ -152,6 +153,7 @@ export function ModelsPage() {
           <p className="muted">Rows with the most at stake come first. Health comes from the monitor, which checks each new data version against the data the model learned on; open it for the drift per feature.</p>
         </Card>
       )}
+      <FinderRuns />
       <details className="fold" onToggle={(e) => setShowPrograms(e.currentTarget.open)}>
         <summary className="fold-summary">Program models: details and Train now</summary>
         <div className="fold-body">{showPrograms && <ProgramModels />}</div>

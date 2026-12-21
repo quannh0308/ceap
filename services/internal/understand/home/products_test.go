@@ -72,3 +72,19 @@ func TestNextForPicksTheMostHelpfulAction(t *testing.T) {
 		})
 	}
 }
+
+func TestANamedRollupReadsAndSearchesTheItemName(t *testing.T) {
+	sql, params := ProductsSQL("rollup_x_product", "", ProductQuery{Search: "heart", Limit: 5, Named: true})
+	if !strings.Contains(sql, "coalesce(name, '') FROM") || !strings.Contains(sql, "lower(coalesce(name, '')) LIKE ?") || len(params) != 3 {
+		t.Fatalf("sql %s params %v", sql, params)
+	}
+	plain, _ := ProductsSQL("rollup_x_product", "", ProductQuery{Limit: 5})
+	if strings.Contains(plain, "name") {
+		t.Fatalf("an unnamed rollup reads no name column: %s", plain)
+	}
+	rows := [][]string{{"85123A", "", "96066", "5507", "1494", "253720.02", "0", "", "1494", "", "1", "", "5304", "", "WHITE HANGING HEART T-LIGHT HOLDER"}}
+	got, _, err := ReadProducts(rows)
+	if err != nil || got[0].Name != "WHITE HANGING HEART T-LIGHT HOLDER" {
+		t.Fatalf("%+v %v", got, err)
+	}
+}

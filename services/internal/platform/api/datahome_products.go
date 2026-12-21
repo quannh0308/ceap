@@ -77,7 +77,7 @@ func (s *Server) ListDatasetProducts(ctx context.Context, req gen.ListDatasetPro
 	if r == nil || r.Table == "" {
 		return gen.ListDatasetProducts200JSONResponse(out), nil
 	}
-	out.State, out.BuiltAt, out.Versions = r.Status, parseBuiltAt(r.BuiltAt), &r.Versions
+	out.State, out.BuiltAt, out.Versions, pq.Named = r.Status, parseBuiltAt(r.BuiltAt), &r.Versions, r.Named
 	out.Filters = append(out.Filters, productFilter{Filter: "all", Count: r.Rows})
 	for _, name := range productFilters[1:] {
 		out.Filters = append(out.Filters, productFilter{Filter: name, Count: r.Filters[name]})
@@ -115,7 +115,7 @@ func (s *Server) readProductPage(ctx context.Context, table, riskTable string, p
 	out := make([]gen.ProductRow, 0, len(products))
 	for i := range products {
 		p := &products[i]
-		row := gen.ProductRow{Product: p.Product, Category: optional(p.Category), Units: p.Units, Orders: p.Orders, Buyers: p.Buyers, Revenue: p.Revenue,
+		row := gen.ProductRow{Product: p.Product, Category: optional(p.Category), Name: optional(p.Name), Units: p.Units, Orders: p.Orders, Buyers: p.Buyers, Revenue: p.Revenue,
 			Reviews: p.Reviews, Score: p.Score, NoReviewBuyers: p.NoReviewBuyer, Photos: p.Photos, Completeness: p.Completeness, Flags: p.Flags, Risk: p.Risk}
 		if label, id, ok := home.NextFor(*p); ok {
 			row.Next = &struct {

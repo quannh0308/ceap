@@ -139,6 +139,31 @@ def test_run_without_orders_products_or_reviews(spark: SparkSession, shop: dict[
     assert state["buyers"] == 4 and state["emptyRecords"] == {}
 
 
+def test_a_one_table_shop_names_each_item_by_its_most_common_description(
+    spark: SparkSession,
+) -> None:
+    lines = [
+        ("i1", "85123A", "WHITE HANGING HEART T-LIGHT HOLDER ", 2.55),
+        ("i2", "85123A", "WHITE HANGING HEART T-LIGHT HOLDER", 2.55),
+        ("i3", "85123A", "CREAM HANGING HEART T-LIGHT HOLDER", 2.95),
+        ("i3", "84077", None, 0.29),
+    ]
+    write_table(spark, "t_retail", lines, ["invoice", "stock_code", "description", "unit_price"])
+    table = "local.ceap.rollup_t_retail_product"
+    spark.sql(f"DROP TABLE IF EXISTS {table}")
+    spark.sql(f"CREATE TABLE {table} (product string, units long) USING iceberg")
+    line = {"dataset": "t_retail", "version": 1, "key": "invoice", "item": "stock_code"}
+    plan = {
+        "dataset": "t_retail",
+        "table": "rollup_t_retail_product",
+        "lines": {**line, "amount": "unit_price", "person": "invoice", "name": "description"},
+    }
+    state = run(args(plan), FakeDb(), spark)
+    names = {r["product"]: r["name"] for r in spark.table(table).collect()}
+    assert names == {"85123A": "WHITE HANGING HEART T-LIGHT HOLDER", "84077": None}
+    assert state["named"] is True
+
+
 def test_write_rollup_partitions_by_key_so_empty_tasks_open_no_file(spark: SparkSession) -> None:
     table = "local.ceap.rollup_t_write_product"
     spark.sql(f"DROP TABLE IF EXISTS {table}")
@@ -205,11 +230,12 @@ def test_flags_never_mark_low_score_under_five_reviews(
 ) -> None:
     df = spark.createDataFrame(
         [
-            (f"p{i}", None, 1, 1, 1, 1.0, n, s * n, 0, photos, 1.0)
+            (f"p{i}", None, None, 1, 1, 1, 1.0, n, s * n, 0, photos, 1.0)
             for i, (n, s, photos) in enumerate(rows)
         ],
-        "product string, category string, units long, orders long, buyers long, revenue double, "
-        "reviews long, score_sum double, no_review_buyers long, photos int, completeness double",
+        "product string, category string, name string, units long, orders long, buyers long, "
+        "revenue double, reviews long, score_sum double, no_review_buyers long, photos int, "
+        "completeness double",
     )
     for r in add_flags(df, {"reviews": {"key": "o"}, "products": {"key": "p"}}).collect():
         assert "low_score" not in r["flags"] or r["reviews"] >= 5

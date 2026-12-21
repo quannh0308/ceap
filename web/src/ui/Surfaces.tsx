@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Button } from './Button';
 import { Icon, type IconName } from './Icon';
-import { isNotFound } from '../api/result';
+import { ApiError, isNotFound } from '../api/result';
 
 type CardVariant = 'elevated' | 'filled' | 'outlined';
 
@@ -74,6 +74,7 @@ export function describeProblem(error: unknown): string {
   const message = error instanceof Error ? error.message : String(error);
   if (/not_an_approver|approver/i.test(message)) return 'Only approvers can do this. Ask an approver.';
   if (/failed to fetch|network/i.test(message)) return 'CEAP could not be reached. Check your connection.';
+  if (error instanceof ApiError && error.status >= 502 && error.status <= 504 && error.code !== 'llm_unavailable') return 'CEAP could not load this just now. Try again in a moment.';
   return message;
 }
 

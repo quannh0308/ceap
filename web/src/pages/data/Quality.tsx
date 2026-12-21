@@ -3,7 +3,9 @@ import { useParams } from 'react-router-dom';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
 import { percent } from '../../lib/format';
+import { Button } from '../../ui/Button';
 import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { isLoadFailure } from './NotReady';
 import { DatasetChecks } from '../DatasetChecks';
 import { FitChips, FixButton, type Finding } from '../DatasetStory';
 import { ActionStart } from './ActionStart';
@@ -45,11 +47,16 @@ function describeOpen(total: number | undefined, shown: number): string {
   return total && total > shown ? `${total} issues open; the ${shown} that matter most are below. ` : '';
 }
 
+function IssuesMissing({ error, onRetry }: { error: unknown; onRetry: () => void }) {
+  if (!isLoadFailure(error)) return <Card title="Issues"><p className="muted">The issue list is not ready yet. The checks below still work.</p></Card>;
+  return <Card title="Issues"><p className="muted">The issue list could not load just now. The checks below still work.</p><Button variant="outlined" onClick={onRetry}>Try again</Button></Card>;
+}
+
 function Issues({ id }: { id: string }) {
   const home = useDataHome(id);
   const actions = useActions(id).data?.actions ?? [];
   if (home.isPending) return <Skeleton label="Loading issues" />;
-  if (home.isError) return <Card title="Issues"><p className="muted">The issue list is not ready yet. The checks below still work.</p></Card>;
+  if (home.isError) return <IssuesMissing error={home.error} onRetry={() => void home.refetch()} />;
   const { completeness, issues } = home.data.quality;
   return (
     <Card title="Issues" variant="elevated">

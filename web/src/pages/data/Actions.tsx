@@ -134,7 +134,7 @@ function ActionList({ id }: { id: string }) {
   const [openId, setOpenId] = useState<string | null>(asked);
   const [focus, setFocus] = useState(asked !== null);
   if (list.isPending) return <Skeleton label="Loading actions" />;
-  if (list.isError) return <NotReady what="The action list" />;
+  if (list.isError) return <NotReady what="The action list" error={list.error} onRetry={() => void list.refetch()} />;
   const actions = rankActions(list.data.actions);
   const open = actions.find((a) => a.id === openId) ?? actions[0];
   if (!open) return <NotReady what="The action list" reason="CEAP has no action to suggest for this data yet." />;

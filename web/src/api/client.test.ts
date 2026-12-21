@@ -113,3 +113,30 @@ test('page requests go ahead of the fan-out, and one slot stays free for them', 
   await Promise.all(calls);
   expect(order).toHaveLength(4);
 });
+
+test('a 503 on a read is tried once more by itself', async () => {
+  let hits = 0;
+  server.use(
+    http.get('http://api.test/health', () => {
+      hits += 1;
+      return hits === 1 ? new HttpResponse(null, { status: 503 }) : HttpResponse.json({ status: 'ok' });
+    }),
+  );
+  const { response } = await createApiClient('http://api.test', () => 'abc').GET('/health');
+  expect(response.status).toBe(200);
+  expect(hits).toBe(2);
+});
+
+test('a second 503 is returned as is, and a write is never sent twice', async () => {
+  let reads = 0;
+  let writes = 0;
+  server.use(
+    http.get('http://api.test/health', () => { reads += 1; return new HttpResponse(null, { status: 503 }); }),
+    http.post('http://api.test/datasets', () => { writes += 1; return new HttpResponse(null, { status: 503 }); }),
+  );
+  const client = createApiClient('http://api.test', () => 'abc');
+  expect((await client.GET('/health')).response.status).toBe(503);
+  await client.POST('/datasets', { body: {} as never });
+  expect(reads).toBe(2);
+  expect(writes).toBe(1);
+});

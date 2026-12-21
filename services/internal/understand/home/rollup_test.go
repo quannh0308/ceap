@@ -114,3 +114,22 @@ func TestRefreshRollupErrors(t *testing.T) {
 		t.Fatal("decode error")
 	}
 }
+
+func TestARetailRollupBuiltWithoutItemNamesIsBuiltAgain(t *testing.T) {
+	ctx, now := context.Background(), time.Date(2026, 12, 21, 10, 0, 0, 0, time.UTC)
+	p, _ := PlanRollup(BuildFamily(retailGroup(), nil))
+	if p.Lines.Name != "description" {
+		t.Fatalf("retail names its items by %q", p.Lines.Name)
+	}
+	blobs, jobs := &fakeBlobs{items: map[string][]byte{}}, &fakeJobs{}
+	old, _ := json.Marshal(Rollup{Status: StateReady, Versions: p.Versions(), Rows: 3, EmptyRecords: map[string]int64{}})
+	blobs.items[RollupKey(p.Dataset)+"/"+RollupSK] = old
+	if got, _ := RefreshRollup(ctx, blobs, jobs, "j", p, now); got.Status != StateBuilding || len(jobs.started) != 1 {
+		t.Fatalf("unnamed %+v", got)
+	}
+	named, _ := json.Marshal(Rollup{Status: StateReady, Versions: p.Versions(), Rows: 3, EmptyRecords: map[string]int64{}, Named: true})
+	blobs.items[RollupKey(p.Dataset)+"/"+RollupSK] = named
+	if got, _ := RefreshRollup(ctx, blobs, jobs, "j", p, now); got.Status != StateReady || len(jobs.started) != 1 {
+		t.Fatalf("named %+v", got)
+	}
+}

@@ -53,3 +53,30 @@ test('a model that passed its check but found nothing says so instead of Shown',
   expect(describeResult(page)).toEqual({ tone: 'neutral', label: 'Nothing found' });
   expect(describeResult({ ...page, found: [{ text: 'Rides fell 11.2%' }] }).label).toBe('Shown');
 });
+
+test('a model page whose read fails says it could not load, never that it is not built, and Try again loads it', async () => {
+  let reads = 0;
+  serve(forecast);
+  server.use(http.get(`${API}/families/olist_orders/models/:finder`, () => {
+    reads += 1;
+    return reads <= 2 ? new HttpResponse(null, { status: 503 }) : HttpResponse.json(forecast);
+  }));
+  renderApp('/data/olist_orders/models/forecast');
+  expect(await screen.findByText('The model page could not load', {}, { timeout: 4000 })).toBeInTheDocument();
+  expect(reads).toBe(2);
+  expect(document.body.textContent).not.toMatch(/not built|not ready yet/);
+  screen.getByRole('button', { name: 'Try again' }).click();
+  expect(await screen.findByText(/Midtown East \(Manhattan\), Tue 3 Jan 2017 18:00/)).toBeInTheDocument();
+});
+
+test('one 503 on a model page is tried again by itself', async () => {
+  let reads = 0;
+  serve(forecast);
+  server.use(http.get(`${API}/families/olist_orders/models/:finder`, () => {
+    reads += 1;
+    return reads === 1 ? new HttpResponse(null, { status: 503 }) : HttpResponse.json(forecast);
+  }));
+  renderApp('/data/olist_orders/models/forecast');
+  expect(await screen.findByText(/Midtown East \(Manhattan\), Tue 3 Jan 2017 18:00/, {}, { timeout: 4000 })).toBeInTheDocument();
+  expect(reads).toBe(2);
+});

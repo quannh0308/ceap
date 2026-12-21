@@ -47,6 +47,9 @@ func shopFromLines(t business.Table) (Shop, bool) {
 	s := Shop{Lines: t.Dataset, Item: item, OrderedAt: t.Time, Amount: pick(t, isAmount), Quantity: pick(t, named(quantityName))}
 	s.Buyer = pick(t, func(c dataset.ColumnProfile) bool { return personName.MatchString(plain(c.Name)) && c.Name != item })
 	s.Region = pick(t, isRegion)
+	s.Name = pick(t, func(c dataset.ColumnProfile) bool {
+		return c.Name != item && c.Type == "string" && itemLabel.MatchString(plain(c.Name))
+	})
 	for _, k := range t.Key {
 		if k != item {
 			s.OrderKey = k

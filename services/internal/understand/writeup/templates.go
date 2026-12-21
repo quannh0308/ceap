@@ -2,6 +2,7 @@ package writeup
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ const (
 	PartVersion   = "version"
 	gigabyte      = 1e9
 	megabyte      = 1e6
+	kilobyte      = 1e3
 	minUSD        = 0.01
 	moreControl   = 1
 	changeControl = 1
@@ -110,10 +112,16 @@ func count(n int64) string {
 }
 
 func size(bytes int64) string {
-	if float64(bytes) >= gigabyte {
-		return fmt.Sprintf("%.1f GB", float64(bytes)/gigabyte)
+	switch b := float64(bytes); {
+	case b >= gigabyte:
+		return fmt.Sprintf("%.1f GB", b/gigabyte)
+	case b >= megabyte:
+		return fmt.Sprintf("%.0f MB", b/megabyte)
+	case b <= 0:
+		return ""
+	default:
+		return fmt.Sprintf("%.0f KB", math.Max(1, b/kilobyte))
 	}
-	return fmt.Sprintf("%.0f MB", float64(bytes)/megabyte)
 }
 
 func usd(v float64) string {

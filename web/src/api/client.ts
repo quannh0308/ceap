@@ -43,10 +43,20 @@ export function limitRequests(send: Send, max: number, low: (request: Request) =
   };
 }
 
+export const BUSY_RETRY_MS = 800;
+
+async function fetchOnceMore(request: Request): Promise<Response> {
+  const again = request.method === 'GET' ? request.clone() : undefined;
+  const response = await fetch(request);
+  if (response.status !== 503 || !again) return response;
+  await new Promise((resolve) => setTimeout(resolve, BUSY_RETRY_MS));
+  return fetch(again);
+}
+
 function fetchWithRetry(renewToken: RenewToken): (request: Request) => Promise<Response> {
   return async (request) => {
     const retry = request.clone();
-    const response = await fetch(request);
+    const response = await fetchOnceMore(request);
     if (response.status !== 401) return response;
     const token = await renewToken();
     if (!token) return response;

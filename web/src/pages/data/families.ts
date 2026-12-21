@@ -1,3 +1,5 @@
+import { familyName, nameCase } from '../../lib/words';
+
 export interface FamilyGroup<T> {
   main: string | null;
   name?: string;
@@ -54,4 +56,9 @@ export function groupFamilies<T extends Placed>(datasets: T[], programs: Program
 
 export function findFamily<T extends Placed>(groups: FamilyGroup<T>[], id: string): FamilyGroup<T> | undefined {
   return groups.find((g) => g.main !== null && g.members.some((m) => m.id === id));
+}
+
+/** listPlaces is one entry per family the Data page lists: a family's main table, or each table of Other data. */
+export function listPlaces<T extends Placed>(groups: FamilyGroup<T>[]): { id: string; label: string }[] {
+  return groups.flatMap((g) => (g.main ? [{ id: g.main, label: nameCase(g.name ?? familyName(g.main)) }] : g.members.map((d) => ({ id: d.id, label: familyName(d.id) }))));
 }

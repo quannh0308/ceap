@@ -266,7 +266,7 @@ func (s *Server) searchFamilies(ctx context.Context, reach access.Reach, dataset
 	wg.Wait()
 	for i := range families {
 		f := &families[i]
-		outcomes := labelWords(f)
+		outcomes := labelWords(f) + packRoleWords(f)
 		for _, m := range f.Members {
 			words[m.Dataset] = strings.ToLower(f.Name + " " + f.Noun(m.Dataset) + outcomes)
 		}
@@ -285,6 +285,30 @@ func labelWords(f *home.Family) string {
 	out := ""
 	for i := range f.Labels {
 		out += " " + strings.ReplaceAll(f.Labels[i].Column, "_", " ")
+	}
+	return out
+}
+
+// packRoleWords are what the family's pack-tagged columns hold, in the pack's own words, such as a cash withdrawal
+// for a bank transaction type, so search finds the family by what its data holds.
+func packRoleWords(f *home.Family) string {
+	all, err := loadPacks()
+	if err != nil {
+		return ""
+	}
+	seen := map[string]bool{}
+	out := ""
+	for i := range f.Tags {
+		t := &f.Tags[i]
+		key := t.Pack + "/" + t.PackRole
+		p, ok := all[t.Pack]
+		if t.PackRole == "" || seen[key] || !ok {
+			continue
+		}
+		seen[key] = true
+		if r, ok := p.Role(t.PackRole); ok {
+			out += " " + strings.ToLower(r.Describe)
+		}
 	}
 	return out
 }

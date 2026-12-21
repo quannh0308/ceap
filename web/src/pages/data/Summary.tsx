@@ -214,7 +214,7 @@ export function Summary() {
   const { id = '' } = useParams();
   const listed = listFamily(useDatasets().data?.items, id);
   const home = useDataHome(id);
-  if (home.isError) return <NotReady what="The summary" action={<LinkButton to={`/data/${id}/details/tables`} variant="outlined">See the tables</LinkButton>} />;
+  if (home.isError) return <NotReady what="The summary" error={home.error} onRetry={() => void home.refetch()} action={<LinkButton to={`/data/${id}/details/tables`} variant="outlined">See the tables</LinkButton>} />;
   const family = home.data ? { id: home.data.family.id, name: nameCase(home.data.family.name) } : listed;
   if (!family) return <Skeleton label="Loading the summary" />;
   return <Page id={id} family={family} home={home.data} />;

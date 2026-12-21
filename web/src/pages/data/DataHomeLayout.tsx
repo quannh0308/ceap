@@ -11,7 +11,7 @@ import { Icon } from '../../ui/Icon';
 import { Banner, EmptyState, ErrorState, Skeleton } from '../../ui/Surfaces';
 import { LinkButton } from '../../ui/Button';
 import { CONFIRM_FIRST } from './NotReady';
-import { findFamily, groupFamilies } from './families';
+import { findFamily, groupFamilies, listPlaces } from './families';
 import { countInUse } from './brainWords';
 import { useBrief, useProposals } from './briefQueries';
 import { countOpen } from './proposalWords';
@@ -117,6 +117,7 @@ function useSections(id: string): Section[] {
 interface MenuData {
   tables: string[];
   others: { id: string; label: string }[];
+  all: number;
 }
 
 function useMenuData(id: string): MenuData {
@@ -124,8 +125,9 @@ function useMenuData(id: string): MenuData {
   const programs = useProgramList().data?.items ?? [];
   const groups = groupFamilies(items.filter((d) => !isLeftover(d) || d.id === id), programs);
   const own = findFamily(groups, id);
-  const others = groups.filter((g) => g !== own).flatMap((g) => (g.main ? [{ id: g.main, label: nameCase(g.name ?? familyName(g.main)) }] : g.members.map((d) => ({ id: d.id, label: familyName(d.id) }))));
-  return { tables: own?.members.map((m) => m.id) ?? [], others };
+  const others = listPlaces(groups.filter((g) => g !== own)).filter((o) => o.id !== id);
+  const all = listPlaces(groupFamilies(items.filter((d) => !isLeftover(d)), programs)).length;
+  return { tables: own?.members.map((m) => m.id) ?? [], others, all };
 }
 
 function MenuLink({ id, section }: { id: string; section: Section }) {
@@ -148,7 +150,7 @@ function TableLinks({ id, tables }: { id: string; tables: string[] }) {
 }
 
 function DataMenu({ id, name, tables, sections }: { id: string; name: string; tables?: number; sections: Section[] }) {
-  const { tables: members, others } = useMenuData(id);
+  const { tables: members, others, all } = useMenuData(id);
   const size = Math.max(tables ?? 0, members.length);
   return (
     <nav className="data-menu" aria-label="Data sections">
@@ -159,7 +161,7 @@ function DataMenu({ id, name, tables, sections }: { id: string; name: string; ta
       <TableLinks id={id} tables={members} />
       {others.length > 0 && <div className="data-menu-group">Other data</div>}
       {others.slice(0, MAX_OTHERS).map((o) => <Link key={o.id} to={`/data/${o.id}`} className="data-menu-link">{o.label}</Link>)}
-      {others.length > MAX_OTHERS && <Link to="/data" className="data-menu-link">All data ({count(others.length + 1)})</Link>}
+      {others.length > MAX_OTHERS && <Link to="/data" className="data-menu-link">All data ({count(all)})</Link>}
     </nav>
   );
 }

@@ -227,7 +227,7 @@ export function Proposals() {
   const proposals = useProposals(id);
   const brief = useBrief(id);
   if (proposals.isPending) return <Skeleton label="Loading the proposals" />;
-  if (proposals.isError) return <div className="data-page proposals"><PageHeader title="Proposals" /><NotReady titled failed what="Proposals" reason={`Could not load the proposals: ${describeProblem(proposals.error)}`} /></div>;
+  if (proposals.isError) return <div className="data-page proposals"><PageHeader title="Proposals" /><NotReady titled failed what="Proposals" error={proposals.error} onRetry={() => void proposals.refetch()} reason={`Could not load the proposals: ${describeProblem(proposals.error)}`} /></div>;
   const p = proposals.data;
   const contradicted = (brief.data?.claims ?? []).filter((c) => c.check.result === 'contradicted');
   return (

@@ -189,3 +189,10 @@ test('a skeleton says it is still loading after five seconds, and folds open on 
   render(<Fold title="More">inside</Fold>);
   expect(screen.getByText('More').closest('details')).not.toHaveAttribute('open');
 });
+
+test('a busy or unreachable server reads in plain words, other server messages stay', async () => {
+  const { ApiError } = await import('../api/result');
+  expect(describeProblem(new ApiError('Service Unavailable', 503))).toMatch(/could not load this just now/);
+  expect(describeProblem(new ApiError('the model is throttled', 503, 'llm_unavailable'))).toBe('the model is throttled');
+  expect(describeProblem(new ApiError('catalog down', 500))).toBe('catalog down');
+});

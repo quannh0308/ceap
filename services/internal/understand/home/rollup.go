@@ -30,6 +30,7 @@ type PlanTable struct {
 	Status   string   `json:"status,omitempty"`
 	Done     string   `json:"done,omitempty"`
 	Category string   `json:"category,omitempty"`
+	Name     string   `json:"name,omitempty"`
 	Photos   string   `json:"photos,omitempty"`
 	Score    string   `json:"score,omitempty"`
 	Time     string   `json:"time,omitempty"`
@@ -71,6 +72,7 @@ type Rollup struct {
 	Buyers           int64            `json:"buyers"`
 	EmptyRecords     map[string]int64 `json:"emptyRecords"`
 	BuiltAt          string           `json:"builtAt,omitempty"`
+	Named            bool             `json:"named,omitempty"`
 	StartedAt        time.Time        `json:"startedAt,omitzero"`
 }
 
@@ -102,7 +104,7 @@ func PlanRollup(f Family) (Plan, bool) {
 	}
 	p := Plan{Dataset: f.ID, Table: RollupTable(f.ID), Lines: planTable(f, s.Lines)}
 	p.Lines.Key, p.Lines.Item, p.Lines.Amount, p.Lines.Quantity = s.OrderKey, s.Item, s.Amount, s.Quantity
-	p.Lines.Person = s.Buyer
+	p.Lines.Person, p.Lines.Name = s.Buyer, s.Name
 	if p.Orders = planTable(f, s.Orders); p.Orders != nil {
 		p.Orders.Key, p.Orders.Person, p.Orders.Status, p.Orders.Done = s.OrderKey, s.Buyer, s.Status, s.Done
 		p.Lines.Person = ""
@@ -156,7 +158,7 @@ func RefreshRollup(ctx context.Context, b BlobStore, jobs JobStarter, job string
 		return Rollup{}, err
 	}
 	want := p.Versions()
-	fresh := r.EmptyRecords != nil || len(p.Empty) == 0
+	fresh := (r.EmptyRecords != nil || len(p.Empty) == 0) && (r.Named || p.Lines == nil || p.Lines.Name == "")
 	if maps.Equal(r.Versions, want) && r.Status == StateReady && fresh {
 		return r, nil
 	}

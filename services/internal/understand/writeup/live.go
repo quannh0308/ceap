@@ -42,7 +42,11 @@ func builtText(b Built, counts []Count) string {
 			bytes += it.Bytes
 		}
 	}
-	parts := []string{count(tables) + " " + plural("table", tables) + " in S3 Tables (" + size(bytes) + ")"}
+	head := count(tables) + " " + plural("table", tables) + " in S3 Tables"
+	if sized := size(bytes); sized != "" {
+		head += " (" + sized + ")"
+	}
+	parts := []string{head}
 	for _, c := range counts {
 		parts = append(parts, count(c.N)+" "+countWords(c))
 	}

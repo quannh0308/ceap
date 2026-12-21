@@ -15,9 +15,43 @@ import { describeRisk, hintRisk } from './brainWords';
 const WATCH_ACTION = 'watch-late-orders';
 
 const DOLLARS = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+const CENTS = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 function dollars(n: number): string {
   return DOLLARS.format(n);
+}
+
+export function unitPrice(n: number): string {
+  return n < 10 ? CENTS.format(n) : DOLLARS.format(n);
+}
+
+export interface ShopFit {
+  reviews: boolean;
+  catalog: boolean;
+}
+
+const REVIEW_FILTERS = ['no_review', 'low_score'];
+const CATALOG_FILTERS = ['few_photos', 'incomplete'];
+const REVIEW_SORTS = ['reviews', 'score', 'no_review'];
+const CATALOG_SORTS = ['completeness'];
+
+function counted(data: DatasetProducts, names: string[]): boolean {
+  return data.filters.some((f) => names.includes(f.filter) && f.count > 0);
+}
+
+export function fitShop(data: DatasetProducts): ShopFit {
+  return {
+    reviews: counted(data, REVIEW_FILTERS) || data.rows.some((r) => r.reviews > 0 || r.score !== undefined),
+    catalog: counted(data, CATALOG_FILTERS) || data.rows.some((r) => r.photos !== undefined || r.category !== undefined),
+  };
+}
+
+function fitsFilter(fit: ShopFit, filter: string): boolean {
+  return (fit.reviews || !REVIEW_FILTERS.includes(filter)) && (fit.catalog || !CATALOG_FILTERS.includes(filter));
+}
+
+function fitsSort(fit: ShopFit, sort: string): boolean {
+  return (fit.reviews || !REVIEW_SORTS.includes(sort)) && (fit.catalog || !CATALOG_SORTS.includes(sort));
 }
 
 export function shortProduct(id: string): string {
@@ -26,7 +60,7 @@ export function shortProduct(id: string): string {
 
 export function describeProduct(row: ProductRow): string {
   const parts: string[] = [];
-  if (row.revenue !== undefined && row.units > 0) parts.push(`${dollars(row.revenue / row.units)} each`);
+  if (row.revenue !== undefined && row.units > 0) parts.push(`${unitPrice(row.revenue / row.units)} each`);
   if (row.photos !== undefined) parts.push(`${count(row.photos)} ${row.photos === 1 ? 'photo' : 'photos'}`);
   parts.push(shortProduct(row.product));
   return parts.join(' \u00b7 ');
@@ -39,10 +73,10 @@ export function pickCampaign(rows: ProductRow[]): string {
   return [...tally].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'campaign-reviews';
 }
 
-function FilterChips({ data, query, onChange }: { data: DatasetProducts; query: ProductQuery; onChange: (q: ProductQuery) => void }) {
+function FilterChips({ data, fit, query, onChange }: { data: DatasetProducts; fit: ShopFit; query: ProductQuery; onChange: (q: ProductQuery) => void }) {
   return (
     <div className="chip-row" aria-label="Filters">
-      {data.filters.map((f) => (
+      {data.filters.filter((f) => fitsFilter(fit, f.filter)).map((f) => (
         <Chip key={f.filter} selected={query.filter === f.filter} onClick={() => onChange({ ...query, filter: f.filter, offset: 0 })}>
           {FILTERS[f.filter] ?? f.filter} ({count(f.count)})
         </Chip>
@@ -53,14 +87,14 @@ function FilterChips({ data, query, onChange }: { data: DatasetProducts; query: 
   );
 }
 
-function Toolbar({ query, onChange }: { query: ProductQuery; onChange: (q: ProductQuery) => void }) {
+function Toolbar({ fit, query, onChange }: { fit: ShopFit; query: ProductQuery; onChange: (q: ProductQuery) => void }) {
   const [text, setText] = useState(query.q);
   return (
     <form className="product-toolbar" role="search" onSubmit={(e) => { e.preventDefault(); onChange({ ...query, q: text.trim(), offset: 0 }); }}>
-      <label className="field"><span>Search</span><input type="search" value={text} placeholder="Product or category" onChange={(e) => setText(e.target.value)} /></label>
+      <label className="field"><span>Search</span><input type="search" value={text} placeholder={fit.catalog ? 'Product or category' : 'Product'} onChange={(e) => setText(e.target.value)} /></label>
       <label className="field"><span>Sort by</span>
         <select value={query.sort} onChange={(e) => onChange({ ...query, sort: e.target.value, offset: 0 })}>
-          {Object.entries(SORTS).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          {Object.entries(SORTS).filter(([value]) => fitsSort(fit, value)).map(([value, text]) => <option key={value} value={value}>{text}</option>)}
         </select>
       </label>
     </form>
@@ -73,19 +107,50 @@ function RiskCell({ risk, hint }: { risk?: number; hint: string }) {
   return <td data-label="Bad review risk"><Chip tone={r.tone} title={`${r.label}. ${hint}`}>{percent(risk)}</Chip></td>;
 }
 
-function ProductLine({ row, selected, onToggle, risk }: { row: ProductRow; selected: boolean; onToggle: () => void; risk?: string }) {
+export function nameProduct(row: ProductRow, fit: ShopFit): string {
+  if (row.name) return sentenceCase(row.name);
+  return labelCategory(row.category) || (fit.catalog ? 'No category' : `Item ${row.product}`);
+}
+
+export function sentenceCase(text: string): string {
+  if (text !== text.toUpperCase()) return text;
+  const lower = text.toLowerCase();
+  return lower.charAt(0).toUpperCase() + lower.slice(1);
+}
+
+function describeLine(row: ProductRow, fit: ShopFit): string {
+  if (fit.catalog || row.revenue === undefined || row.units <= 0) return describeProduct(row);
+  const price = `${unitPrice(row.revenue / row.units)} each`;
+  return row.name ? `${price} \u00b7 ${row.product}` : price;
+}
+
+function ProductLine({ row, fit, selected, onToggle, risk }: { row: ProductRow; fit: ShopFit; selected: boolean; onToggle: () => void; risk?: string }) {
   return (
     <tr className={selected ? 'selected' : undefined}>
-      <td><input type="checkbox" aria-label={`Select ${labelCategory(row.category)} ${shortProduct(row.product)}`.trim()} checked={selected} onChange={onToggle} /></td>
-      <th scope="row" data-label="Product"><span className="product-category">{labelCategory(row.category) || 'No category'}</span><span className="product-detail muted" title={row.product}>{describeProduct(row)}</span></th>
+      <td><input type="checkbox" aria-label={`Select ${fit.catalog ? `${labelCategory(row.category)} ${shortProduct(row.product)}` : nameProduct(row, fit)}`.trim()} checked={selected} onChange={onToggle} /></td>
+      <th scope="row" data-label="Product"><span className="product-category">{nameProduct(row, fit)}</span><span className="product-detail muted" title={row.product}>{describeLine(row, fit)}</span></th>
       <td data-label="Sold" className="num">{count(row.units)}</td>
       <td data-label="Revenue" className="num">{row.revenue === undefined ? '\u2013' : dollars(row.revenue)}</td>
-      <td data-label="Reviews" className="num">{count(row.reviews)}</td>
-      <td data-label="Score" className="num">{row.score === undefined ? '\u2013' : row.score.toFixed(1)}</td>
-      <td data-label="Details filled" className="num">{percent(row.completeness)}</td>
+      <FitCells row={row} fit={fit} />
       {risk && <RiskCell risk={row.risk} hint={risk} />}
       <GapCells row={row} />
     </tr>
+  );
+}
+
+function FitCells({ row, fit }: { row: ProductRow; fit: ShopFit }) {
+  return (
+    <>
+      {fit.reviews && <td data-label="Reviews" className="num">{count(row.reviews)}</td>}
+      {fit.reviews && <td data-label="Score" className="num">{row.score === undefined ? '\u2013' : row.score.toFixed(1)}</td>}
+      {fit.catalog && <td data-label="Details filled" className="num">{percent(row.completeness)}</td>}
+    </>
+  );
+}
+
+function ProductHead({ fit, risk }: { fit: ShopFit; risk?: string }) {
+  return (
+    <thead><tr><th scope="col"><span className="visually-hidden">Select</span></th><th scope="col">Product</th><th scope="col" className="num">Sold</th><th scope="col" className="num">Revenue</th>{fit.reviews && <><th scope="col" className="num">Reviews</th><th scope="col" className="num">Score</th></>}{fit.catalog && <th scope="col" className="num">Details filled</th>}{risk && <th scope="col" className="wrap-head" title={risk}>Bad review risk</th>}<th scope="col">Gaps</th><th scope="col">Next action</th></tr></thead>
   );
 }
 
@@ -98,16 +163,17 @@ function GapCells({ row }: { row: ProductRow }) {
   );
 }
 
-function ProductTable({ rows, picked, onToggle, decider }: { rows: ProductRow[]; picked: Set<string>; onToggle: (id: string) => void; decider?: string }) {
+function ProductTable({ rows, fit, picked, onToggle, decider }: { rows: ProductRow[]; fit: ShopFit; picked: Set<string>; onToggle: (id: string) => void; decider?: string }) {
   const risk = rows.some((r) => r.risk !== undefined) ? hintRisk(decider) : undefined;
+  const width = 6 + [risk !== undefined, fit.reviews, fit.reviews, fit.catalog].filter(Boolean).length;
   return (
     <div className="table-wrap" tabIndex={0} role="region" aria-label="Products table">
       <table className="data-table product-table">
         <caption className="visually-hidden">Products</caption>
-        <thead><tr><th scope="col"><span className="visually-hidden">Select</span></th><th scope="col">Product</th><th scope="col" className="num">Sold</th><th scope="col" className="num">Revenue</th><th scope="col" className="num">Reviews</th><th scope="col" className="num">Score</th><th scope="col" className="num">Details filled</th>{risk && <th scope="col" className="wrap-head" title={risk}>Bad review risk</th>}<th scope="col">Gaps</th><th scope="col">Next action</th></tr></thead>
+        <ProductHead fit={fit} risk={risk} />
         <tbody>
-          {rows.map((r) => <ProductLine key={r.product} row={r} selected={picked.has(r.product)} onToggle={() => onToggle(r.product)} risk={risk} />)}
-          {rows.length === 0 && <tr><td colSpan={risk ? 10 : 9} className="table-empty">No product matches.</td></tr>}
+          {rows.map((r) => <ProductLine key={r.product} row={r} fit={fit} selected={picked.has(r.product)} onToggle={() => onToggle(r.product)} risk={risk} />)}
+          {rows.length === 0 && <tr><td colSpan={width} className="table-empty">No product matches.</td></tr>}
         </tbody>
       </table>
     </div>
@@ -151,12 +217,13 @@ function Workbench({ id, data, query, onChange }: { id: string; data: DatasetPro
   const [picked, setPicked] = useState<Set<string>>(new Set());
   const toggle = (p: string) => setPicked((old) => { const next = new Set(old); if (!next.delete(p)) next.add(p); return next; });
   const decider = useActions(id).data?.actions.find((a) => a.id === WATCH_ACTION)?.decider;
+  const fit = fitShop(data);
   return (
     <>
-      <FilterChips data={data} query={query} onChange={onChange} />
-      <Toolbar query={query} onChange={onChange} />
+      <FilterChips data={data} fit={fit} query={query} onChange={onChange} />
+      <Toolbar fit={fit} query={query} onChange={onChange} />
       <Card label="Product list">
-        <ProductTable rows={data.rows} picked={picked} onToggle={toggle} decider={decider} />
+        <ProductTable rows={data.rows} fit={fit} picked={picked} onToggle={toggle} decider={decider} />
         <Pager data={data} query={query} onChange={onChange} />
       </Card>
       <BulkBar id={id} rows={data.rows} picked={picked} onDone={() => setPicked(new Set())} />
@@ -169,7 +236,7 @@ export function Products() {
   const [query, setQuery] = useState<ProductQuery>(FIRST_PAGE);
   const products = useProducts(id, query);
   if (products.isPending) return <Skeleton label="Loading products" />;
-  if (products.isError) return <NotReady what="The product list" />;
+  if (products.isError) return <NotReady what="The product list" error={products.error} onRetry={() => void products.refetch()} />;
   const data = products.data;
   if (data.state !== 'ready') return <NotReady what="The product list" reason={describeState(data.state, data.reason)} />;
   return (

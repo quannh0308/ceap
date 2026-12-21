@@ -188,20 +188,25 @@ function confirmOlist() {
   server.use(http.get(`${API}/datasets/olist_orders`, () => HttpResponse.json({ ...d, schema: { ...d.schema, status: 'CONFIRMED' } })));
 }
 
-test('pages say not ready yet when the server cannot answer', async () => {
+test('pages say they could not load, with Try again, when the server fails, and not ready yet when nothing is built', async () => {
   confirmOlist();
-  const fail = () => HttpResponse.json({ code: 'internal', message: 'not built', details: [] }, { status: 500 });
+  const fail = () => HttpResponse.json({ code: 'internal', message: 'boom', details: [] }, { status: 500 });
   server.use(http.get(`${API}/datasets/:id/home`, fail), http.get(`${API}/datasets/:id/products`, fail), http.get(`${API}/datasets/:id/actions`, fail), http.get(`${API}/datasets/:id/customers`, fail), http.get(`${API}/datasets/:id/status`, fail));
   renderApp('/data/olist_orders');
-  expect(await screen.findByText('The summary is not ready yet')).toBeInTheDocument();
-  expect(screen.getByRole('link', { name: 'See the tables' })).toHaveAttribute('href', '/data/olist_orders/details/tables');
+  expect(await screen.findByText('The summary could not load')).toBeInTheDocument();
+  expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
+  expect(document.body.textContent).not.toContain('has not built');
   expect(within(menu()).queryByRole('link', { name: 'Products' })).not.toBeInTheDocument();
   for (const [path, text] of [['products', 'The product list'], ['customers', 'The customer view'], ['actions', 'The action list'], ['details/adds', 'Status columns']]) {
     renderApp(`/data/olist_orders/${path}`);
-    expect((await screen.findAllByText(`${text} is not ready yet`)).length).toBeGreaterThan(0);
+    expect((await screen.findAllByText(`${text} could not load`)).length).toBeGreaterThan(0);
   }
   renderApp('/data/olist_orders/quality');
-  expect(await screen.findByText(/The issue list is not ready yet/)).toBeInTheDocument();
+  expect(await screen.findByText(/The issue list could not load just now/)).toBeInTheDocument();
+  const missing = () => HttpResponse.json({ code: 'not_found', message: 'none', details: [] }, { status: 404 });
+  server.use(http.get(`${API}/datasets/:id/products`, missing));
+  renderApp('/data/olist_orders/products');
+  expect((await screen.findAllByText('The product list is not ready yet')).length).toBeGreaterThan(0);
 });
 
 test('the data list groups datasets by family', async () => {

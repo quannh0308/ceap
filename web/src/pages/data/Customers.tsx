@@ -77,7 +77,7 @@ export function Customers() {
   const customers = useCustomers(id);
   const actions = useActions(id).data?.actions ?? [];
   if (customers.isPending) return <Skeleton label="Loading customers" />;
-  if (customers.isError) return <NotReady what="The customer view" />;
+  if (customers.isError) return <NotReady what="The customer view" error={customers.error} onRetry={() => void customers.refetch()} />;
   const data = customers.data;
   if (data.state !== 'ready') return <NotReady what="The customer view" reason={describeState(data.state, data.reason)} />;
   return (

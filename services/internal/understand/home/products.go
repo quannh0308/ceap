@@ -17,10 +17,11 @@ var sortColumns = map[string]string{
 type ProductQuery struct {
 	Sort, Filter, Search string
 	Limit, Offset        int
+	Named                bool
 }
 
 type ProductRow struct {
-	Product, Category                             string
+	Product, Category, Name                       string
 	Units, Orders, Buyers, Reviews, NoReviewBuyer int64
 	Revenue, Score                                *float64
 	Photos                                        *int
@@ -40,16 +41,26 @@ func ProductsSQL(table, riskTable string, pq ProductQuery) (sql string, params [
 	}
 	if pq.Search != "" {
 		like := "'%" + strings.ReplaceAll(strings.ToLower(pq.Search), "'", "''") + "%'"
-		where = append(where, "(lower(product) LIKE ? OR lower(coalesce(category, '')) LIKE ?)")
+		where = append(where, "(lower(product) LIKE ? OR lower(coalesce(category, '')) LIKE ?"+pickNamed(pq, " OR lower(coalesce(name, '')) LIKE ?", "")+")")
 		params = append(params, like, like)
+		if pq.Named {
+			params = append(params, like)
+		}
 	}
 	clause := ""
 	if len(where) > 0 {
 		clause = " WHERE " + strings.Join(where, " AND ")
 	}
 	return fmt.Sprintf(`SELECT product, coalesce(category, ''), units, orders, buyers, CAST(revenue AS varchar), reviews, CAST(score AS varchar), `+
-		`no_review_buyers, CAST(photos AS varchar), completeness, array_join(flags, ','), count(*) OVER (), CAST(risk AS varchar) FROM %s%s `+
-		`ORDER BY %s NULLS LAST, product OFFSET %d LIMIT %d`, joinRisk(table, riskTable), clause, order, pq.Offset, pq.Limit), params
+		`no_review_buyers, CAST(photos AS varchar), completeness, array_join(flags, ','), count(*) OVER (), CAST(risk AS varchar), %s FROM %s%s `+
+		`ORDER BY %s NULLS LAST, product OFFSET %d LIMIT %d`, pickNamed(pq, "coalesce(name, '')", "''"), joinRisk(table, riskTable), clause, order, pq.Offset, pq.Limit), params
+}
+
+func pickNamed(pq ProductQuery, yes, no string) string {
+	if pq.Named {
+		return yes
+	}
+	return no
 }
 
 func joinRisk(table, riskTable string) string {
@@ -84,6 +95,9 @@ func ReadProducts(rows [][]string) ([]ProductRow, int64, error) {
 		}
 		if len(r) > 13 {
 			p.Risk = parseFloat(r[13])
+		}
+		if len(r) > 14 {
+			p.Name = r[14]
 		}
 		out, total = append(out, p), n[5]
 	}

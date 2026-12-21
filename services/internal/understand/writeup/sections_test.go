@@ -25,3 +25,11 @@ func TestMonthRangeNamesOneMonthOnce(t *testing.T) {
 		t.Errorf("two months = %q", got)
 	}
 }
+
+func TestASmallBuiltItemReadsInKBAndAnUnknownSizeReadsNothing(t *testing.T) {
+	for bytes, want := range map[int64]string{0: "", 400: "1 KB", 2_048: "2 KB", 21_000_000: "21 MB", 3_400_000_000: "3.4 GB"} {
+		if got := size(bytes); got != want {
+			t.Errorf("size(%d) = %q, want %q", bytes, got, want)
+		}
+	}
+}

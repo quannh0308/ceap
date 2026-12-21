@@ -53,7 +53,7 @@ export function StatusColumns() {
   const { id = '' } = useParams();
   const status = useStatusColumns(id);
   if (status.isPending) return <Skeleton label="Loading status columns" />;
-  if (status.isError) return <NotReady what="Status columns" />;
+  if (status.isError) return <NotReady what="Status columns" error={status.error} onRetry={() => void status.refetch()} />;
   const data = status.data;
   const where = describeWritten(data);
   return (
