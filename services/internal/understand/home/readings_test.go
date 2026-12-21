@@ -108,3 +108,11 @@ func TestACodeTheSourceWritesAsABlankReadsEmptyAsNoCode(t *testing.T) {
 		}
 	}
 }
+
+func TestAQualityFlagReadsEmptyAsNoFlag(t *testing.T) {
+	for name, want := range map[string]bool{"q_flag": true, "m_flag": true, "flags": true, "errors": true, "flag": false, "flagged_at": false, "obs_time": false} {
+		if ListsProblems(name) != want {
+			t.Errorf("%s: want %v", name, want)
+		}
+	}
+}

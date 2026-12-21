@@ -5,8 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"github.com/quannh0308/ceap/services/internal/understand/askceap"
+	"log/slog"
 	"strings"
 	"time"
 

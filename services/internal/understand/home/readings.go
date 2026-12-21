@@ -69,8 +69,12 @@ func WriteChoice(ctx context.Context, b BlobStore, main, table, column, meaning 
 	return b.PutBlob(ctx, ReadingsKey(main), readingsSK, body, at)
 }
 
-// ListsProblems says whether a column's name reads as a list of problems, such as errors or warnings.
-func ListsProblems(column string) bool { return problemName.MatchString(plain(column)) }
+// ListsProblems says whether a column's name reads as a list of problems, such as errors or warnings, or as a flag a
+// source writes only when something is off, such as the quality flag of a weather reading.
+func ListsProblems(column string) bool {
+	words := strings.Fields(strings.ToLower(strings.ReplaceAll(column, "_", " ")))
+	return problemName.MatchString(plain(column)) || len(words) > 1 && (words[len(words)-1] == "flag" || words[len(words)-1] == "flags")
+}
 
 // FindReadings lists the family's columns whose emptiness reads as "none".
 func FindReadings(f Family) []Reading {

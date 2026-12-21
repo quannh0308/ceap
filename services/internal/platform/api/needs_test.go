@@ -132,3 +132,35 @@ func TestInsightsStoryNamesTheTopNeed(t *testing.T) {
 		t.Errorf("story needs %v", needs)
 	}
 }
+
+func TestDataThatNamesNoPersonGetsNoContactAsk(t *testing.T) {
+	deps, _ := buildNeedDeps(t)
+	d := proposedRetail()
+	d.RowCount, d.Schema.PIIColumns = 3000, nil
+	deps.Datasets = &fakeDatasets{latest: d}
+	code, body := serve(t, deps, http.MethodGet, "/datasets/online_retail/needs", "")
+	if code != http.StatusOK {
+		t.Fatalf("%d %v", code, body)
+	}
+	for _, n := range body["needs"].([]any) {
+		if n.(map[string]any)["needId"] == "template:contact" {
+			t.Fatalf("a contact ask on data with no person: %v", body["needs"])
+		}
+	}
+}
+
+func TestProposalsForPersonalDataOrANameTheDataKeepsByIDAreLeftOut(t *testing.T) {
+	proposed := func(what, column string) need.Need {
+		return need.Need{ID: "proposed:" + column, Source: need.SourceProposed, What: what, Status: need.StatusProposed, Suggested: &need.Suggestion{Column: column}}
+	}
+	needs := []need.Need{proposed("Passenger's name", "passenger_name"), proposed("Driver ID", "driver_id"), proposed("Pickup location name", "pickup_location_name"),
+		proposed("Customer feedback", "customer_feedback"), proposed("Delivery date", "delivery_date"), {ID: need.SourceTemplate + ":contact", Source: need.SourceTemplate}}
+	got := dropUnfitProposals(needs, []need.Column{{Name: "PULocationID"}, {Name: "fare_amount"}})
+	var ids []string
+	for _, n := range got {
+		ids = append(ids, n.ID)
+	}
+	if !slices.Equal(ids, []string{"proposed:customer_feedback", "proposed:delivery_date", "template:contact"}) {
+		t.Fatalf("kept %v", ids)
+	}
+}

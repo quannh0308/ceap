@@ -159,14 +159,15 @@ func (s *Server) findNeeds(ctx context.Context, id string) (dataset.Dataset, []n
 			return dataset.Dataset{}, nil, err
 		}
 	}
-	needs, err := s.wordNeedsForPacks(ctx, d.ID, dropUnfitNeeds(dropContactWithoutPeople(need.FindNeeds(in), shape), shape))
+	needs, err := s.wordNeedsForPacks(ctx, d.ID, dropUnfitProposals(dropUnfitNeeds(dropContactWithoutPeople(need.FindNeeds(in), shape, len(d.Schema.PIIColumns) > 0), shape), in.Columns))
 	return d, needs, err
 }
 
-// dropContactWithoutPeople leaves out the ask for an email or phone column on data whose rows are not people, such as
-// taxi rides or log lines: nobody in it could be asked anything.
-func dropContactWithoutPeople(needs []need.Need, shape string) []need.Need {
-	if shape != cube.ShapeTrip && shape != cube.ShapeLog {
+// dropContactWithoutPeople leaves out the ask for an email or phone column on data that names no person: taxi rides,
+// log lines, or any table with no person-level column, such as weather readings or network cells. Nobody in it could
+// be asked anything.
+func dropContactWithoutPeople(needs []need.Need, shape string, people bool) []need.Need {
+	if people && shape != cube.ShapeTrip && shape != cube.ShapeLog {
 		return needs
 	}
 	return slices.DeleteFunc(needs, func(n need.Need) bool { return n.ID == need.SourceTemplate+":contact" })
@@ -190,6 +191,39 @@ func dropUnfitNeeds(needs []need.Need, shape string) []need.Need {
 		}
 		text := n.What + " " + suggestedColumn(n)
 		return shopWords.MatchString(text) || shape != cube.ShapeSnapshot && personWords.MatchString(text)
+	})
+}
+
+var (
+	contactAsk  = regexp.MustCompile(`(?i)\b(e-?mails?|phones?|mobiles?|address(es)?|birth|dob)\b`)
+	personNoun  = regexp.MustCompile(`(?i)\b(drivers?|passengers?|riders?|customers?|users?|members?|patients?|persons?|people)('s)?\b`)
+	personField = regexp.MustCompile(`(?i)\b(names?|ids?|numbers?)\b`)
+	nameWord    = regexp.MustCompile(`(?i)\bnames?$`)
+)
+
+// dropUnfitProposals leaves out the columns the language model proposed that CEAP must not ask for: personal data,
+// such as a passenger's name or a driver id, and the name of a thing the data already holds by its id, such as a
+// pickup location name next to a pickup location id, which a lookup table joined on that id holds.
+func dropUnfitProposals(needs []need.Need, cols []need.Column) []need.Need {
+	return slices.DeleteFunc(needs, func(n need.Need) bool {
+		if n.Source != need.SourceProposed || n.Status == need.StatusDelivered {
+			return false
+		}
+		text := strings.TrimSpace(n.What + " " + suggestedColumn(n))
+		personal := contactAsk.MatchString(text) || personNoun.MatchString(text) && personField.MatchString(text)
+		return personal || namesAnIDTheDataHolds(suggestedColumn(n), cols)
+	})
+}
+
+// namesAnIDTheDataHolds says whether a proposed "<thing> name" column names a thing the data keeps by an id column.
+func namesAnIDTheDataHolds(column string, cols []need.Column) bool {
+	if !nameWord.MatchString(column) {
+		return false
+	}
+	words := strings.Fields(nameWord.ReplaceAllString(strings.ToLower(column), ""))
+	return slices.ContainsFunc(cols, func(c need.Column) bool {
+		flat := strings.NewReplacer("_", "", " ", "").Replace(strings.ToLower(c.Name))
+		return strings.HasSuffix(flat, "id") && slices.ContainsFunc(words, func(w string) bool { return len(w) > 3 && strings.Contains(flat, w) })
 	})
 }
 

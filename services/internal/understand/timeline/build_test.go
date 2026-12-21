@@ -140,7 +140,7 @@ func TestBuildReadsTheFirstBriefOfALegacyMarkFromItsTimes(t *testing.T) {
 	early := mark(StepBrief, TriggerEvent, 10, -1)
 	early.LastStarted, early.EndedAt = at(150), at(150).Add(3*time.Second)
 	marks[1] = early
-	if got := Build(uploaded(), marks, at(200)); !got.UnderstoodAt.Equal(at(29).Add(3*time.Second)) {
+	if got := Build(uploaded(), marks, at(200)); !got.UnderstoodAt.Equal(at(29).Add(3 * time.Second)) {
 		t.Fatalf("a legacy brief written before the models closes at their end plus one brief: %v", got.UnderstoodAt)
 	}
 }
