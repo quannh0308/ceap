@@ -154,20 +154,23 @@ class FlowStates extends Construct {
       { prep: '{% $states.result.Payload %}', carry: '{% $states.result.Payload.carry %}' });
     prepare.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     const after = this.afterRun(advance);
-    const run = this.runChoice(after, failed);
-    const gate = gateState(this, 'Block', lambda.Function.fromFunctionArn(this, 'Gate', gateArn(this.props.config)), {
-      step: '{% $prep.gate.step %}', timeoutMinutes: '{% $prep.gate.minutes %}', usd: '{% $prep.gate.usd %}', record: RECORD,
-    });
-    gate.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    const { run, glue } = this.runStates(after, failed);
+    const gateFn = lambda.Function.fromFunctionArn(this, 'Gate', gateArn(this.props.config));
+    const gateInput = { step: '{% $prep.gate.step %}', timeoutMinutes: '{% $prep.gate.minutes %}', usd: '{% $prep.gate.usd %}', record: RECORD };
+    const gate = gateState(this, 'Block', gateFn, gateInput);
+    const glueGate = gateState(this, 'GlueBlock', gateFn, gateInput);
+    for (const g of [gate, glueGate]) g.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     gate.next(run);
+    glueGate.next(glue);
     const kind = new sfn.Choice(this, 'BlockKind', { queryLanguage: sfn.QueryLanguage.JSONATA });
     kind.when(sfn.Condition.jsonata("{% $prep.kind = 'carried' %}"), advance)
+      .when(sfn.Condition.jsonata("{% $prep.kind = 'glue' %}"), glueGate)
       .when(sfn.Condition.jsonata('{% $exists($prep.gate) %}'), gate)
       .otherwise(run);
     return prepare.next(kind);
   }
 
-  private runChoice(after: sfn.IChainable, failed: sfn.IChainable): sfn.IChainable {
+  private runStates(after: sfn.IChainable, failed: sfn.IChainable): { run: sfn.IChainable; glue: sfn.IChainable } {
     const payload = { op: 'run', input: '{% $input %}', block: '{% $blocks[$i] %}', carry: '{% $carry %}', execution: '{% $exec %}', retryCount: '{% $states.context.State.RetryCount %}' };
     const assign = { res: '{% $states.result.Payload %}', carry: '{% $states.result.Payload.carry %}' };
     const general = this.invoke('RunBlock', this.blockRun, payload, assign);
@@ -187,10 +190,10 @@ class FlowStates extends Construct {
     }
     glue.addCatch(failed, { errors: [sfn.Errors.ALL] });
     glue.next(collect);
-    return new sfn.Choice(this, 'RunKind', { queryLanguage: sfn.QueryLanguage.JSONATA })
-      .when(sfn.Condition.jsonata("{% $prep.kind = 'glue' %}"), glue)
+    const run = new sfn.Choice(this, 'RunKind', { queryLanguage: sfn.QueryLanguage.JSONATA })
       .when(sfn.Condition.jsonata("{% $prep.kind = 'arm' %}"), arm)
       .otherwise(general);
+    return { run, glue };
   }
 
   private afterRun(advance: sfn.IChainable): sfn.IChainable {

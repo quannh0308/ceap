@@ -19,7 +19,7 @@ function definition(flow: string): string {
 test('each flow is one state machine built from the same block template', () => {
   for (const flow of RECIPE_FLOWS) {
     const d = definition(flow);
-    for (const state of ['ReadInput', 'Start', 'OwnerUnit', 'NextBlock', 'Prepare', 'BlockKind', 'GateBlock', 'RunKind', 'RunBlock', 'RunArm', 'RunGlue', 'Collect', 'Settle', 'Waiting', 'Park', 'Parked', 'Finish', 'FinishFailed']) {
+    for (const state of ['ReadInput', 'Start', 'OwnerUnit', 'NextBlock', 'Prepare', 'BlockKind', 'GateBlock', 'GateGlueBlock', 'RunKind', 'RunBlock', 'RunArm', 'RunGlue', 'Collect', 'Settle', 'Waiting', 'Park', 'Parked', 'Finish', 'FinishFailed']) {
       expect(d).toContain(`\\"${state}\\"`);
     }
     expect(d).toContain('BlockTransient');

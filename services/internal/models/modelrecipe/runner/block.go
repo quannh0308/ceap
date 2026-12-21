@@ -87,6 +87,9 @@ func (r *Runner) prepare(ctx context.Context, req Request) (Response, error) {
 		return Response{}, err
 	}
 	resp.Kind = h.Kind
+	if h.Kind == KindGlue && h.USD <= 0 {
+		return Response{}, &BlockPermanent{Words: "a Glue block names its largest cost, so the gate can reserve it"}
+	}
 	if h.USD > 0 {
 		resp.Gate = &Gate{USD: h.USD, Minutes: max(h.Minutes, 1), Step: "recipe " + req.Block}
 	}
