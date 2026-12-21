@@ -4023,6 +4023,10 @@ export interface components {
             quietHours?: components["schemas"]["QuietHours"];
             /** @description Train a capped first model (at most 0.50 USD) on each settled version with a label outcome; unset means the unit above decides, on by default */
             autoTrainFirstModel?: boolean;
+            /** @description The most one experiment may spend, in US dollars; unset means 2.00 */
+            experimentUsd?: number;
+            /** @description The most trials one experiment runs; unset means 8 */
+            experimentTrials?: number;
         };
         BudgetLimit: {
             /** @enum {string} */

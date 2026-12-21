@@ -6471,6 +6471,16 @@ components:
         autoTrainFirstModel:
           type: boolean
           description: Train a capped first model (at most 0.50 USD) on each settled version with a label outcome; unset means the unit above decides, on by default
+        experimentUsd:
+          type: number
+          minimum: 0.01
+          maximum: 20
+          description: The most one experiment may spend, in US dollars; unset means 2.00
+        experimentTrials:
+          type: integer
+          minimum: 1
+          maximum: 8
+          description: The most trials one experiment runs; unset means 8
     BudgetLimit:
       type: object
       required: [kind, spent, reserved]

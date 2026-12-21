@@ -5267,9 +5267,15 @@ type LimitsInput struct {
 	AsksPerPerson30d *int     `json:"asksPerPerson30d,omitempty"`
 
 	// AutoTrainFirstModel Train a capped first model (at most 0.50 USD) on each settled version with a label outcome; unset means the unit above decides, on by default
-	AutoTrainFirstModel *bool       `json:"autoTrainFirstModel,omitempty"`
-	GlueUsdMonth        *float32    `json:"glueUsdMonth,omitempty"`
-	QuietHours          *QuietHours `json:"quietHours,omitempty"`
+	AutoTrainFirstModel *bool `json:"autoTrainFirstModel,omitempty"`
+
+	// ExperimentTrials The most trials one experiment runs; unset means 8
+	ExperimentTrials *int `json:"experimentTrials,omitempty"`
+
+	// ExperimentUsd The most one experiment may spend, in US dollars; unset means 2.00
+	ExperimentUsd *float32    `json:"experimentUsd,omitempty"`
+	GlueUsdMonth  *float32    `json:"glueUsdMonth,omitempty"`
+	QuietHours    *QuietHours `json:"quietHours,omitempty"`
 }
 
 // Lineage defines model for Lineage.
