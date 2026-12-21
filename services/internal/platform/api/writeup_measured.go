@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/understand/writeup"
@@ -77,6 +78,29 @@ func (s *Server) addMeasured(ctx context.Context, family string, in *writeup.Inp
 			in.Measured = append(in.Measured, m)
 		}
 	}
+}
+
+// measuredSince is whether a live forecast recipe's pointer moved after the brief was written, so the hourly sweep
+// writes the brief again with the new measured error.
+func (s *Server) measuredSince(ctx context.Context, family, writtenAt string) bool {
+	d := s.deps.Recipes
+	at, err := time.Parse(time.RFC3339, writtenAt)
+	if d.Store == nil || err != nil {
+		return false
+	}
+	list, err := d.Store.List(ctx, family)
+	if err != nil {
+		return false
+	}
+	for _, sum := range list {
+		if sum.Purpose != mr.PurposeForecast {
+			continue
+		}
+		if live, err := d.Store.GetLive(ctx, sum.RecipeID); err == nil && live.Champion.Version > 0 && live.AcceptedAt.After(at) {
+			return true
+		}
+	}
+	return false
 }
 
 func (s *Server) measuredOf(ctx context.Context, d RecipeDeps, family, recipeID string) (writeup.Measured, bool) {

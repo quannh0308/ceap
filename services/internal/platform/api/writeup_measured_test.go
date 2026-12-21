@@ -48,6 +48,9 @@ func TestTheBriefReadsTheLiveForecastsMeasuredErrorFromItsJudgeOutput(t *testing
 	if m.Measure != "rides" || m.Unit != "zone-hour" || !m.Passed || len(m.Bands) != 2 || m.Bands[0] != (writeup.MeasuredBand{Days: "1-7", WAPE: 0.183, Gain: 0.241}) || m.Bands[1].Days != "8-14" {
 		t.Fatalf("%+v", m)
 	}
+	if !g.s.measuredSince(ctx, "shop_orders", "2000-01-01T00:00:00Z") || g.s.measuredSince(ctx, "shop_orders", "2999-01-01T00:00:00Z") {
+		t.Fatal("a brief older than the forecast's move is not written again, or a newer one is")
+	}
 	list, _ := g.s.ListRecipes(ctx, gen.ListRecipesRequestObject{Id: "shop_orders"})
 	row := list.(gen.ListRecipes200JSONResponse).Recipes[0]
 	if row.ChampionMetric == nil || *row.ChampionMetric != "WAPE 18.3% on rides, days 1-7" {

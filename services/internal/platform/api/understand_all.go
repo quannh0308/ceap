@@ -119,7 +119,7 @@ func (s *Server) warmBrief(ctx context.Context, id string) {
 		slog.WarnContext(ctx, "reading the brief ahead of its readers failed", "family", id, "error", err)
 		return
 	}
-	if found && !brief.Stale && !s.briefWaiting(ctx, id) {
+	if found && !brief.Stale && !s.briefWaiting(ctx, id) && !s.measuredSince(ctx, id, brief.WrittenAt) {
 		return
 	}
 	if err := s.composeBrief(ctx, id); err != nil {
