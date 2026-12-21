@@ -12,12 +12,9 @@ import { Banner, EmptyState, ErrorState, Skeleton } from '../../ui/Surfaces';
 import { LinkButton } from '../../ui/Button';
 import { CONFIRM_FIRST } from './NotReady';
 import { findFamily, groupFamilies, listPlaces } from './families';
-import { countInUse } from './brainWords';
-import { useBrief, useProposals } from './briefQueries';
-import { countOpen } from './proposalWords';
 import { listWaiting } from '../work/flowWords';
-import { needsPerson, useFlows, usePipeline, type Flows, type Pipeline } from '../work/queries';
-import { useActions, useBrain, useCustomers, useDataHome, useProducts, type DataHome, type DatasetProducts, type SuggestedAction } from './homeQueries';
+import { needsPerson, type Flows, type Pipeline, type StepCard } from '../work/queries';
+import { useDataHome, useNav, type DataHome, type SuggestedAction } from './homeQueries';
 
 interface Section {
   path: string;
@@ -50,21 +47,18 @@ export function countTally(t: Tally): string | undefined {
 
 export const MAX_OTHERS = 5;
 
-function readyCount(data: { state: string } | undefined, n: number | undefined): string | undefined {
-  return data?.state === 'ready' && n !== undefined ? count(n) : undefined;
-}
-
-function countProducts(products?: DatasetProducts): string | undefined {
-  return readyCount(products, products?.filters.find((f) => f.filter === 'all')?.count ?? products?.total);
-}
-
 function countIssues(home?: DataHome): string | undefined {
   const issues = home?.quality.total ?? home?.quality.issues.length ?? 0;
   return issues > 0 ? plural(issues, 'issue') : undefined;
 }
 
+/** waitsForPerson is a start step a person must act on: one that ran and only has open quality issues does not wait, as Quality counts those. */
+function waitsForPerson(card: StepCard): boolean {
+  return needsPerson(card) && !(card.state === 'attention' && card.runs?.last);
+}
+
 export function countSteps(p?: Pipeline, flows?: Flows): string | undefined {
-  const cold = p ? p.coldStart.filter(needsPerson).map((s) => ({ name: s.name, link: s.link ?? undefined })) : [];
+  const cold = p ? p.coldStart.filter(waitsForPerson).map((s) => ({ name: s.name, link: s.link ?? undefined })) : [];
   const seen = new Set<string>();
   const waiting = [...listWaiting(flows?.flows ?? []), ...cold].filter((s) => {
     const key = s.link ?? s.name;
@@ -77,37 +71,23 @@ export function countSteps(p?: Pipeline, flows?: Flows): string | undefined {
   return waiting.length === 1 ? `Waits: ${names}` : `${count(waiting.length)} wait: ${names}`;
 }
 
-function countBrief(brief?: { mode: string; version?: number }): string | undefined {
-  return brief?.mode === 'brief' ? `v${brief.version ?? 1}` : undefined;
-}
-
 export function hidePages(sections: Section[], pages?: DataHome['pages']): Section[] {
   return sections.filter((s) => (s.path !== 'products' || pages?.products) && (s.path !== 'customers' || pages?.customers));
 }
 
-function useActionCount(id: string, enabled: boolean): string | undefined {
-  const actions = useActions(id, enabled).data;
-  const proposals = useProposals(id, enabled).data;
-  const tally = proposals?.tally ?? actions?.tally;
-  if (tally) return countTally(tally);
-  return actions && proposals ? countActions(actions.actions, proposals.business?.length) : undefined;
-}
-
 function useSections(id: string): Section[] {
-  const soon = useSoon();
-  const people = useCustomers(id, soon).data;
-  const brief = useBrief(id, soon).data;
+  const nav = useNav(id, useSoon()).data ?? { id };
   const home = useDataHome(id).data;
   return hidePages([
-    { path: 'pipeline', label: 'Pipeline', count: countSteps(usePipeline(id, soon).data, useFlows(id, soon).data) },
-    { path: 'proposals', label: 'Proposals', count: countOpen(useProposals(id, soon).data?.proposals) },
-    { path: 'brief', label: 'Your notes', count: countBrief(brief) },
+    { path: 'pipeline', label: 'Pipeline', count: nav.pipeline },
+    { path: 'proposals', label: 'Proposals', count: nav.proposals },
+    { path: 'brief', label: 'Your notes', count: nav.brief },
     { path: '', label: 'Summary' },
-    { path: 'products', label: 'Products', count: countProducts(useProducts(id, undefined, soon).data) },
-    { path: 'customers', label: 'Customers', count: readyCount(people, people?.people) },
+    { path: 'products', label: 'Products', count: nav.products },
+    { path: 'customers', label: 'Customers', count: nav.customers },
     { path: 'quality', label: 'Quality', count: countIssues(home) },
-    { path: 'actions', label: 'Actions', count: useActionCount(id, soon) },
-    { path: 'brain', label: 'What CEAP learned', count: countInUse(useBrain(id, soon).data) },
+    { path: 'actions', label: 'Actions', count: nav.actions },
+    { path: 'brain', label: 'What CEAP learned', count: nav.brain },
     { path: 'recipes', label: 'Model recipes' },
     { path: 'details/tables', label: 'Tables and links', sub: true },
     { path: 'details/columns', label: 'Columns and checks', sub: true },

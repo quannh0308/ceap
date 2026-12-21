@@ -49,6 +49,11 @@ export function useCustomers(id: string, enabled = true) {
   return useQuery({ queryKey: ['data-customers', id], enabled, queryFn: async () => readData(await api.GET('/datasets/{id}/customers', { params: { path: { id } } })) });
 }
 
+export function useNav(id: string, enabled = true) {
+  const api = useApi();
+  return useQuery({ queryKey: ['data-nav', id], enabled, queryFn: async () => readData(await api.GET('/families/{id}/nav', { params: { path: { id } } })) });
+}
+
 export function useActions(id: string, enabled = true) {
   const api = useApi();
   return useQuery({ queryKey: ['data-actions', id], enabled, queryFn: async () => readData(await api.GET('/datasets/{id}/actions', { params: { path: { id } } })) });

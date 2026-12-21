@@ -109,6 +109,9 @@ var judgeWords = map[string]string{
 // atMost are the checks that pass at or under their bar.
 var atMost = map[string]bool{"move": true}
 
+// AtMost says whether a check passes at or under its bar.
+func AtMost(name string) bool { return atMost[name] }
+
 // JudgeWords names a finder's check in plain words.
 func JudgeWords(name string) string {
 	if w, ok := judgeWords[name]; ok {

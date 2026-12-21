@@ -282,6 +282,8 @@ test('the Pipeline badge names the steps that wait on a person', () => {
   expect(countSteps(undefined)).toBeUndefined();
   expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [step('Ingest and parse', 'done')], production: [] })).toBeUndefined();
   expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [step('Confirm meaning', 'attention')], production: [] })).toBe('Waits: Confirm meaning');
+  const ran = { ...step('Clean and resolve', 'attention'), runs: { starts: 'after_cube' as const, words: '', last: '2026-12-20T23:22:12Z' } };
+  expect(countSteps({ id: 'a', name: 'a', span: '', coldStart: [ran], production: [] })).toBeUndefined();
   const flow = (name: string, link: string) => ({ id: name, kind: 'campaign', state: 'live' as const, title: name, drift: false, running: false, slower: false, triggers: [],
     steps: [{ name, state: 'waiting_for_you' as const, link }] });
   const flows = { id: 'a', moreProposed: 0, engineer: false, flows: [flow('Approve the run', '/programs/p'), flow('Approve the run', '/programs/p'), flow('Run the automatic repairs', '/models/m/remedy')] };

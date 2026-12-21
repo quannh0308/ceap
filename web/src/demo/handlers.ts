@@ -24,6 +24,7 @@ import { buildAskHandlers } from './asks';
 import { buildOrgHandlers, createOrgState, type OrgState } from './org';
 import { buildImportHandlers, createImportState, type ImportState } from './imports';
 import { buildRecipeHandlers, createRecipesState, type RecipesState } from './recipes';
+import { buildNavHandlers } from './nav';
 
 type SchemaConfirmation = components['schemas']['SchemaConfirmation'];
 
@@ -154,7 +155,7 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildDatasetHandlers(base, state), ...buildQuestionHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildHealthHandlers(base), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState())), ...buildHomeHandlers(base, (state.home ??= createHomeState()), (id) => state.datasets[id]?.rowCount), ...buildStoryHandlers(base, (id) => state.datasets[id]?.rowCount), ...buildBrainHandlers(base, (state.brain ??= createBrainState()), (id) => id in state.datasets), ...buildBriefHandlers(base, (state.briefs ??= createBriefState()), (id) => id in state.datasets), ...buildWorkbenchHandlers(base, (id) => state.datasets[id]?.rowCount, () => ({ datasets: Object.keys(state.datasets), programs: Object.keys(state.programs) })), ...buildDocHandlers(base, (state.docs ??= createDocState())), ...buildFlowHandlers(base, (id) => state.datasets[id]?.rowCount), ...buildTimelineHandlers(base, (id) => state.datasets[id]?.version), ...buildAskHandlers(base), ...buildDemoOrgHandlers(base, state)];
+  return [...buildNavHandlers(base), ...buildDatasetHandlers(base, state), ...buildQuestionHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildHealthHandlers(base), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState())), ...buildHomeHandlers(base, (state.home ??= createHomeState()), (id) => state.datasets[id]?.rowCount), ...buildStoryHandlers(base, (id) => state.datasets[id]?.rowCount), ...buildBrainHandlers(base, (state.brain ??= createBrainState()), (id) => id in state.datasets), ...buildBriefHandlers(base, (state.briefs ??= createBriefState()), (id) => id in state.datasets), ...buildWorkbenchHandlers(base, (id) => state.datasets[id]?.rowCount, () => ({ datasets: Object.keys(state.datasets), programs: Object.keys(state.programs) })), ...buildDocHandlers(base, (state.docs ??= createDocState())), ...buildFlowHandlers(base, (id) => state.datasets[id]?.rowCount), ...buildTimelineHandlers(base, (id) => state.datasets[id]?.version), ...buildAskHandlers(base), ...buildDemoOrgHandlers(base, state)];
 }
 
 function buildDemoOrgHandlers(base: string, state: DemoState): HttpHandler[] {

@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useApi } from '../../api/context';
 import { useDatasets, useProgramList } from '../../api/queries';
@@ -45,10 +45,13 @@ export function readState(page: ModelPageData): FinderState {
   return page.judge.passed ? 'passed' : 'failed_check';
 }
 
-function describeJudge(page: ModelPageData): string {
+/** AT_MOST are the checks that pass at or under their bar, as the API's findings words say. */
+const AT_MOST = new Set(['move']);
+
+export function describeJudge(page: ModelPageData): string {
   const j = page.judge;
   if (!j) return page.skip ?? page.runs[0]?.reason ?? '';
-  return `score ${j.value.toFixed(2)}, bar ${j.bar.toFixed(2)}`;
+  return `score ${j.value.toFixed(2)}, ${AT_MOST.has(j.name) ? 'at most' : 'bar'} ${j.bar.toFixed(2)}`;
 }
 
 export interface FinderTally {
@@ -73,15 +76,27 @@ function usePlaces() {
   return { loading: datasets.isPending || programs.isPending, places: listPlaces(groupFamilies(items, programs.data?.items ?? [])) };
 }
 
-function Cell({ id, finder, page, broke }: { id: string; finder: Finder; page?: ModelPageData; broke: boolean }) {
+type FinderStateData = components['schemas']['FinderState'];
+type FinderStateRow = components['schemas']['FinderStateRow'];
+
+/** tallyRows counts the finders that ran and passed in their last run, and every run that did not skip. */
+export function tallyRows(rows: FinderStateRow[]): FinderTally {
+  const cells = rows.flatMap((r) => r.finders);
+  return {
+    ran: cells.filter((c) => c.state === 'passed' || c.state === 'failed_check' || c.state === 'stopped').length,
+    passed: cells.filter((c) => c.state === 'passed').length,
+    runs: rows.reduce((n, r) => n + r.runs, 0),
+  };
+}
+
+function Cell({ id, finder, cell, broke }: { id: string; finder: Finder; cell?: FinderStateData; broke: boolean }) {
   if (broke) return <span className="muted">Could not load</span>;
-  if (!page) return <span className="muted">Loading</span>;
-  const words = STATE_WORDS[readState(page)];
-  const note = describeJudge(page);
+  if (!cell) return <span className="muted">Loading</span>;
+  const words = STATE_WORDS[cell.state];
   return (
     <>
       <Link to={`/data/${id}/models/${finder}`} aria-label={`${words.label}: open ${finder} on ${id}`}><Chip tone={words.tone}>{words.label}</Chip></Link>
-      {note && <><br /><span className="muted">{note}</span></>}
+      {cell.note && <><br /><span className="muted">{cell.note}</span></>}
     </>
   );
 }
@@ -91,24 +106,21 @@ function Cell({ id, finder, page, broke }: { id: string; finder: Finder; page?: 
 export function FinderRuns() {
   const api = useApi();
   const { loading, places } = usePlaces();
-  const cells = places.flatMap((p) => FINDER_COLUMNS.map((c) => ({ id: p.id, finder: c.finder })));
-  const pages = useQueries({
-    queries: cells.map((c) => ({
-      queryKey: ['model-page', c.id, c.finder],
-      queryFn: async () => readData(await api.GET('/families/{id}/models/{finder}', { params: { path: { id: c.id, finder: c.finder } } })),
-    })),
+  const ids = places.map((p) => p.id);
+  const states = useQuery({
+    queryKey: ['finder-states', ids],
+    enabled: ids.length > 0,
+    queryFn: async () => readData(await api.GET('/models/finders', { params: { query: { ids } } })),
   });
   if (loading) return <Skeleton label="Listing the models that find things" />;
   if (places.length === 0) return null;
-  const byKey = new Map(cells.map((c, i) => [`${c.id}/${c.finder}`, pages[i]]));
-  const done = pages.flatMap((q) => (q.data ? [q.data] : []));
-  const tally = tallyFinders(done);
-  const waiting = pages.some((q) => q.isPending);
+  const rows = new Map((states.data?.rows ?? []).map((r) => [r.id, r]));
+  const { ran, passed, runs } = tallyRows([...rows.values()]);
   return (
     <Card title="Models that find things" label="Models that find things">
       <p>
-        {waiting ? 'Counting... ' : ''}
-        {`${count(tally.runs)} runs on ${count(places.length)} datasets. In their last run, ${count(tally.passed)} of ${count(tally.ran)} models passed their check; only those show their results on the Summary.`}
+        {states.isPending ? 'Counting... ' : ''}
+        {`${count(runs)} runs on ${count(places.length)} datasets. In their last run, ${count(passed)} of ${count(ran)} models passed their check; only those show their results on the Summary.`}
       </p>
       <table className="stack">
         <thead><tr><th>Data</th>{FINDER_COLUMNS.map((c) => <th key={c.finder}>{c.title}</th>)}</tr></thead>
@@ -116,10 +128,11 @@ export function FinderRuns() {
           {places.map((p) => (
             <tr key={p.id}>
               <td data-l="Data"><Link to={`/data/${p.id}`}><strong>{p.label}</strong></Link></td>
-              {FINDER_COLUMNS.map((c) => {
-                const q = byKey.get(`${p.id}/${c.finder}`);
-                return <td key={c.finder} data-l={c.title}><Cell id={p.id} finder={c.finder} page={q?.data} broke={q?.isError ?? false} /></td>;
-              })}
+              {FINDER_COLUMNS.map((c) => (
+                <td key={c.finder} data-l={c.title}>
+                  <Cell id={p.id} finder={c.finder} cell={rows.get(p.id)?.finders.find((f) => f.finder === c.finder)} broke={states.isError || (states.isSuccess && !rows.has(p.id))} />
+                </td>
+              ))}
             </tr>
           ))}
         </tbody>

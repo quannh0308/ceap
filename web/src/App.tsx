@@ -1,4 +1,5 @@
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import { useState } from 'react';
 import { BrowserRouter, MemoryRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
 import { ApiProvider } from './api/context';
 import { SessionProvider } from './auth/session';
@@ -116,8 +117,33 @@ export function AppRoutes() {
   );
 }
 
+/** A read stays fresh for READ_FRESH_MS, so moving between pages does not read the side menu and lists again; every
+ * write marks the side menu counts stale. */
+export const READ_FRESH_MS = 30_000;
+
+const NAV_PARTS = new Set(['pipeline', 'flows', 'data-brief', 'data-proposals', 'data-products', 'data-customers', 'data-actions', 'data-brain']);
+const NAV_SETTLE_MS = 5_000;
+
+export function createQueryClient(): QueryClient {
+  const client: QueryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: READ_FRESH_MS, refetchOnWindowFocus: false } },
+    queryCache: new QueryCache({ onSuccess: (_data, query) => refreshNav(client, query) }),
+    mutationCache: new MutationCache({ onSuccess: () => void client.invalidateQueries({ queryKey: ['data-nav'] }) }),
+  });
+  return client;
+}
+
+/** refreshNav reads a family's side menu counts again when a page read one of its parts newer than the counts. */
+function refreshNav(client: QueryClient, query: { queryKey: readonly unknown[]; state: { dataUpdatedAt: number; dataUpdateCount: number } }) {
+  const [part, id] = query.queryKey;
+  if (typeof part !== 'string' || !NAV_PARTS.has(part) || typeof id !== 'string') return;
+  const nav = client.getQueryState(['data-nav', id]);
+  if (!nav?.dataUpdatedAt || query.state.dataUpdatedAt <= nav.dataUpdatedAt) return;
+  if (query.state.dataUpdateCount > 1 || query.state.dataUpdatedAt - nav.dataUpdatedAt > NAV_SETTLE_MS) void client.invalidateQueries({ queryKey: ['data-nav', id] });
+}
+
 export function App({ config, initialToken, initialPath, deps }: AppProps) {
-  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  const [queryClient] = useState(createQueryClient);
   const token = config.demo ? 'demo' : initialToken;
   const routes = <AppRoutes />;
   return (
