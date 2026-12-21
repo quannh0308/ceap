@@ -93,8 +93,8 @@ func judge(p *Pack, o *Outcome, tables []TableFacts) Answer {
 		a.Reason = fmt.Sprintf("the %s column labels every %s", a.Flag, o.Entity)
 	case ViaAccounts:
 		a.State, a.Missing = StateMissing, "the account outcome path"
-		a.Reason = fmt.Sprintf("learned on %ss in milestone %s", o.Entity, o.Learn.Milestone)
-		a.Next = "Planned for milestone " + o.Learn.Milestone
+		a.Reason = fmt.Sprintf("CEAP does not learn this on %ss yet", o.Entity)
+		a.Next = "Not built yet"
 	case ViaEvents:
 		a.State = StateCanLearn
 		a.Reason = fmt.Sprintf("the event rows name a %s and an event type, and the complaints have a time", o.Entity)

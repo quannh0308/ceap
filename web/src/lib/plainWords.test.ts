@@ -28,3 +28,22 @@ test('a check rule and a table named after its rows read in words', () => {
   expect(plainWords('Ideas on VYBER (cash withdrawal) and PRIJEM')).toBe('Ideas on cash withdrawal and money in');
   expect(plainWords('610 of 32,951 products in olist_products (1.9%) have no photos qty.')).toBe('610 of 32,951 products (1.9%) have no photo count.');
 });
+
+test('spec milestone numbers never reach the owner', () => {
+  expect(plainWords('learned on accounts in milestone 39b')).toBe('CEAP does not learn this on accounts yet');
+  expect(plainWords('Learned on subscribers in milestone 39b')).toBe('CEAP does not learn this on subscribers yet');
+  expect(plainWords('Planned for milestone 39b')).toBe('Not built yet');
+  expect(plainWords('reads drift from milestone 40b')).toBe('reads drift later');
+  for (const text of ['learned on accounts in milestone 39b', 'Planned for milestone 39b', 'see milestone 42', 'the forecast (milestone 41c)']) {
+    expect(plainWords(text)).not.toMatch(/milestone\s*\d/i);
+  }
+});
+
+test('walk-6 polish: one month, repeated year, hours, template ids and short names', () => {
+  expect(plainWords('11,175,629 logs, Nov 2008 to Nov 2008.')).toBe('11,175,629 logs, in Nov 2008.');
+  expect(plainWords('Written for Noaa 2023 2023 version 2, 20 Dec 23:01 UTC.')).toBe('Written for NOAA 2023 version 2, 20 Dec 23:01 UTC.');
+  expect(plainWords('Late night rows where hour >= 22 went up')).toBe('Late night rows from 22:00 on went up');
+  expect(plainWords('By log template, 40 values: t1 15.4% (1,723,232), t3 15.4% (1,719,741)')).toBe('By log template, 40 values: template t1 15.4% (1,723,232), template t3 15.4% (1,719,741)');
+  expect(plainWords('Fhv trips and Noaa 2023')).toBe('FHV trips and NOAA 2023');
+  expect(plainWords('Sep 2016 to Oct 2018')).toBe('Sep 2016 to Oct 2018');
+});

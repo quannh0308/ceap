@@ -1,6 +1,9 @@
 package packs
 
-import "testing"
+import (
+	"regexp"
+	"testing"
+)
 
 func bankPacks(t *testing.T) []Pack {
 	t.Helper()
@@ -61,7 +64,7 @@ func TestOutcomesOnTheBankFixture(t *testing.T) {
 		t.Errorf("fraud = %+v", a)
 	}
 	for _, name := range []string{"dormant-account", "cross-sell"} {
-		if a := got[name]; a.State != StateMissing || a.Reason != "learned on accounts in milestone 39b" {
+		if a := got[name]; a.State != StateMissing || a.Reason != "CEAP does not learn this on accounts yet" {
 			t.Errorf("%s = %+v", name, a)
 		}
 	}
@@ -86,5 +89,14 @@ func TestDormantCountsNoMoreAccountsThanRows(t *testing.T) {
 	facts[0].Columns[4].Distinct = 5028
 	if a := byName(Outcomes(bankPacks(t), facts))["dormant-account"]; a.Reason != "each account has 1 transaction (5,000 accounts in 5,000 rows), so no account has a later transaction to predict" {
 		t.Errorf("dormant = %+v", a)
+	}
+}
+
+func TestOutcomesNeverNameAMilestone(t *testing.T) {
+	spec := regexp.MustCompile(`(?i)milestone\s*\d`)
+	for _, a := range append(Outcomes(bankPacks(t), bankFacts()), Outcomes(bankPacks(t), paysimFacts())...) {
+		if spec.MatchString(a.Reason) || spec.MatchString(a.Next) {
+			t.Errorf("%s names a milestone: %q / %q", a.Name, a.Reason, a.Next)
+		}
 	}
 }

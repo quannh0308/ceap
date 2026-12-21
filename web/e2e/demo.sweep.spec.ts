@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 
-import { SCHEMES, WIDTHS, findClippedText, findSidewaysScroll, listUnexpected404, readLinks, watchPage } from './sweep';
+import { SCHEMES, WIDTHS, findClippedText, findSidewaysScroll, findSpecNumbers, listUnexpected404, readLinks, watchPage } from './sweep';
 
 const PAGES = ['/', '/data', '/data/online_retail', '/data/online_retail_full', '/data/olist_orders', '/data/olist_orders/products', '/data/olist_orders/customers', '/data/olist_orders/actions', '/data/olist_orders/details/adds', '/data/online_retail?tab=columns', '/data/online_retail_full?tab=checks', '/data/new', '/programs', '/programs/catalog-fill', '/programs/catalog-fill?tab=runs', '/programs/catalog-fill?tab=setup', '/programs/new', '/apps', '/apps/slack-ask', '/models', '/reports', '/data/olist_orders/pipeline', '/settings/agents', '/settings/organization', '/settings/organization?tab=members', '/settings/about'];
 const notFound = new Set<string>();
@@ -18,6 +18,7 @@ for (const scheme of SCHEMES) {
         await expect(page.getByText('Demo data')).toBeVisible();
         await page.waitForLoadState('networkidle');
         for (const clipped of await findClippedText(page)) problems.push(`${path} clipped ${clipped}`);
+        for (const spec of await findSpecNumbers(page)) problems.push(`${path} ${spec}`);
         for (const wide of await findSidewaysScroll(page)) problems.push(`${path} ${wide}`);
         if (width === 1280) {
           const result = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();

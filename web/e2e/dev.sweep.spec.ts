@@ -1,7 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 
-import { SCHEMES, WIDTHS, findClippedText, findSidewaysScroll, listUnexpected404, readLinks, watchPage } from './sweep';
+import { SCHEMES, WIDTHS, findClippedText, findSidewaysScroll, findSpecNumbers, listUnexpected404, readLinks, watchPage } from './sweep';
 
 const email = process.env.CEAP_SMOKE_EMAIL ?? '';
 const password = process.env.CEAP_SMOKE_PASSWORD ?? '';
@@ -42,6 +42,7 @@ for (const scheme of SCHEMES) {
       for (const path of PAGES) {
         await visit(page, path);
         for (const clipped of await findClippedText(page)) problems.push(`${path} clipped ${clipped}`);
+        for (const spec of await findSpecNumbers(page)) problems.push(`${path} ${spec}`);
         for (const wide of await findSidewaysScroll(page)) problems.push(`${path} ${wide}`);
         if (width === 1280) {
           const result = await new AxeBuilder({ page }).withRules(['color-contrast']).analyze();

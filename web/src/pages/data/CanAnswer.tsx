@@ -13,8 +13,8 @@ function AnswerRow({ answer }: { answer: DataAnswer }) {
   return (
     <li className="answer-row">
       <span><strong>{plainWords(answer.label)}</strong> <Chip tone={state.tone}>{state.label}</Chip></span>
-      <span className="muted">{capitalise(answer.reason)}.</span>
-      {link ? <Link to={link}>{answer.next}</Link> : <span className="muted">{answer.next}.</span>}
+      <span className="muted">{capitalise(plainWords(answer.reason))}.</span>
+      {link ? <Link to={link}>{plainWords(answer.next)}</Link> : <span className="muted">{plainWords(answer.next)}.</span>}
     </li>
   );
 }

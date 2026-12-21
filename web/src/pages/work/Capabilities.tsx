@@ -20,7 +20,7 @@ export function CapabilityTable() {
               <th scope="row">Loop {c.loop}, {c.number} {c.name}</th>
               <td>{c.does}</td>
               <td><Chip tone={TONES[c.capability]}>{WORDS[c.capability]}</Chip></td>
-              <td>{c.capability === 'built' ? '' : `${c.planned ?? ''}${c.milestone ? ` (milestone ${c.milestone})` : ''}`}</td>
+              <td>{c.capability === 'built' ? '' : c.planned ?? ''}</td>
             </tr>
           ))}
         </tbody>

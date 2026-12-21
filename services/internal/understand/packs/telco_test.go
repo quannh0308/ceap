@@ -43,7 +43,7 @@ func TestTelcoChurnIsRefusedOnTheIBMTableAndNetworkComplaintNeedsEvents(t *testi
 
 func TestTelcoOnTheDatedFixture(t *testing.T) {
 	got := byName(Outcomes(telcoPacks(t), datedTelcoFacts()))
-	if a := got["churn"]; a.State != StateMissing || a.Reason != "learned on subscribers in milestone 39b" {
+	if a := got["churn"]; a.State != StateMissing || a.Reason != "CEAP does not learn this on subscribers yet" {
 		t.Errorf("churn = %+v", a)
 	}
 	if a := got["network-complaint"]; a.State != StateCanLearn || a.Dataset != "telco_network" || a.Next != "Describe a goal on cells to learn it" {

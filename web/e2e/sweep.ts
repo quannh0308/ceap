@@ -41,3 +41,8 @@ export async function readLinks(page: Page): Promise<string[]> {
 export function listUnexpected404(notFound: Set<string>): string[] {
   return [...notFound].filter((path) => !EXPECTED_404.some((r) => r.test(path))).map((path) => `unexpected 404: ${path}`);
 }
+
+export async function findSpecNumbers(page: Page): Promise<string[]> {
+  const text = await page.evaluate(() => document.body.innerText);
+  return [...text.matchAll(/[^\n]{0,40}\bmilestones?\s*\d[^\n]{0,20}/gi)].map((m) => `spec number in page text: ${m[0].trim()}`);
+}
