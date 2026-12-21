@@ -195,8 +195,8 @@ func sameDay(a, b time.Time) bool {
 	return a.UTC().Format(time.DateOnly) == b.UTC().Format(time.DateOnly)
 }
 
-// Format is the words version of the snapshot: 1 counts a model with no score table as one that scores nothing yet.
-const Format = 1
+// Format is the words version of the snapshot: 2 counts a model with no score table as one not in use yet.
+const Format = 2
 
 func (s *Snapshots) read(ctx context.Context, family string, now time.Time) (writeup.Built, error) {
 	f, err := s.Families.Family(ctx, family)
@@ -350,7 +350,7 @@ func stageItems(stage []Table) []writeup.BuiltItem {
 }
 
 // tableCounts counts the family's tables, its model finders and its models by name. A model with features and no
-// score table has scored nothing, so it reads as one that scores nothing yet, as the Models page says it is not in use.
+// score table has scored nothing, so it reads as one not in use yet, as the Models page says.
 func tableCounts(own []Table) []writeup.Count {
 	finders, models, scored := map[string]bool{}, map[string]bool{}, map[string]bool{}
 	for _, t := range own {
@@ -370,7 +370,7 @@ func tableCounts(own []Table) []writeup.Count {
 	for _, m := range slices.Sorted(maps.Keys(models)) {
 		words := m + " model"
 		if !scored[m] {
-			words += " that scores nothing yet"
+			words += " not in use yet"
 		}
 		out = append(out, writeup.Count{Kind: CountModels, Words: words, N: 1})
 	}

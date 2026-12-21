@@ -103,7 +103,7 @@ func TestProofFamiliesCountTheirTablesFindersAndModels(t *testing.T) {
 		models          []string
 	}{
 		{[]string{"nyc_yellow"}, 12, 4, []string{"tip model"}},
-		{[]string{"card_history", "card_episodes"}, 11, 4, []string{"fraud model that scores nothing yet"}},
+		{[]string{"card_history", "card_episodes"}, 11, 4, []string{"fraud model not in use yet"}},
 		{[]string{"paysim_full"}, 10, 1, []string{"fraud model"}},
 		{[]string{"telco_subscribers", "telco_plans", "telco_complaints", "telco_sessions", "telco_network", "telco_cells"}, 18, 3, nil},
 		{[]string{"fin_account", "fin_trans", "fin_order", "fin_loan", "fin_district", "fin_disp", "fin_client", "fin_card"}, 13, 3, nil},

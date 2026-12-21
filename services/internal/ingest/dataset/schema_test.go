@@ -142,7 +142,8 @@ func walkSixColumns() []ColumnProfile {
 func TestMergeProposalTagsOnlyPersonLevelColumns(t *testing.T) {
 	cols := walkSixColumns()
 	labels := llm.SchemaLabels{PIIColumns: []string{"senior_citizen", "phone_service", "param_1", "product_category_name", "product_name_lenght", "merchant_id", "user", "order_delivered_customer_date", "date_of_birth"}} //nolint:misspell // dataset column spelling
-	got := MergeProposal(BuildRuleProposal(cols, Sample{}), labels, true).PIIColumns
+	cardLike := Sample{Columns: []string{"merchant_id"}, Rows: [][]string{{"4111111111111111"}}}
+	got := MergeProposal(BuildRuleProposal(cols, cardLike), labels, true).PIIColumns
 	if diff := cmp.Diff([]string{"customer_id", "customer_zip_code_prefix", "user", "date_of_birth"}, got); diff != "" {
 		t.Fatalf("PII (-want +got):\n%s", diff)
 	}

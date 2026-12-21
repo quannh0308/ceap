@@ -73,7 +73,7 @@ func (r RuleProposal) hasColumn(name string) bool {
 func MergeProposal(rules RuleProposal, labels llm.SchemaLabels, ok bool) Schema {
 	s := Schema{Status: SchemaProposed, Source: SourceRules, Meanings: map[string]string{}}
 	for _, h := range rules.PII {
-		if personLevel(rules.Columns, h.Column, h.Reason != reasonName) {
+		if personLevel(rules.Columns, h.Column) {
 			s.PIIColumns = appendUnique(s.PIIColumns, h.Column)
 		}
 	}
@@ -95,7 +95,7 @@ func MergeProposal(rules RuleProposal, labels llm.SchemaLabels, ok bool) Schema 
 
 func mergeLabels(s *Schema, rules RuleProposal, labels llm.SchemaLabels) {
 	for _, name := range labels.PIIColumns {
-		if rules.hasColumn(name) && personLevel(rules.Columns, name, false) {
+		if rules.hasColumn(name) && personLevel(rules.Columns, name) {
 			s.PIIColumns = appendUnique(s.PIIColumns, name)
 		}
 	}
@@ -106,10 +106,10 @@ func mergeLabels(s *Schema, rules RuleProposal, labels llm.SchemaLabels) {
 	}
 }
 
-// personLevel says whether a tagged column can be personal data: a hashed column is, a value match is unless the
-// column holds a flag's or a category's few values, and a tag read from the name or by the language model also needs
-// a name that names no thing, place or measure.
-func personLevel(cols []ColumnProfile, name string, byValue bool) bool {
+// personLevel says whether a tagged column can be personal data: a hashed column is; any other, matched by its name,
+// its values or the language model, needs a name that names no thing, place, measure or time, and more values than a
+// flag or a category. A merchant id whose numbers pass the card check is still a merchant's.
+func personLevel(cols []ColumnProfile, name string) bool {
 	if strings.HasSuffix(name, HashSuffix) {
 		return true
 	}
@@ -122,9 +122,6 @@ func personLevel(cols []ColumnProfile, name string, byValue bool) bool {
 	if rows == 0 {
 		rows = c.RowCount - c.NullCount
 	}
-	if byValue {
-		return !personal.IsCategory(c.DistinctCount, rows)
-	}
 	return personal.PersonLevel(name, c.DistinctCount, rows)
 }
 
@@ -134,11 +131,7 @@ func RevisePersonal(s Schema, cols []ColumnProfile) (Schema, bool) {
 	if !s.AcceptedByCEAP() || len(s.PIIColumns) == 0 || len(cols) == 0 {
 		return s, false
 	}
-	byValue := map[string]bool{}
-	for _, h := range DetectPIIColumns(cols, Sample{}) {
-		byValue[h.Column] = h.Reason != reasonName
-	}
-	kept := slices.DeleteFunc(slices.Clone(s.PIIColumns), func(name string) bool { return !personLevel(cols, name, byValue[name]) })
+	kept := slices.DeleteFunc(slices.Clone(s.PIIColumns), func(name string) bool { return !personLevel(cols, name) })
 	if len(kept) == len(s.PIIColumns) {
 		return s, false
 	}
