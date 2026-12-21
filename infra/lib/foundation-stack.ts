@@ -8,6 +8,9 @@ import { Construct } from 'constructs';
 import { hasDevLogin } from './dev-login';
 import { StageConfig } from './stage-config';
 
+/** An app's input copy and raw output are kept a week; the checked output lives under executions/. */
+export const BLOCK_APP_COPY_DAYS = 7;
+
 export const APPROVER_GROUP = 'approvers';
 
 export interface FoundationStackProps extends StackProps {
@@ -41,6 +44,9 @@ export class FoundationStack extends Stack {
     this.landing = landing;
     const artifacts = this.createBucket(config, 'artifacts', true);
     artifacts.addLifecycleRule({ id: 'RecipeRunOutputs', prefix: RECIPE_RUNS_PREFIX, expiration: Duration.days(RECIPE_RUNS_DAYS), noncurrentVersionExpiration: Duration.days(1) });
+    for (const [id, prefix] of [['BlockAppInputs', 'block-in/'], ['BlockAppOutputs', 'block-out/']]) {
+      artifacts.addLifecycleRule({ id, prefix, expiration: Duration.days(BLOCK_APP_COPY_DAYS), noncurrentVersionExpiration: Duration.days(1) });
+    }
     this.artifacts = artifacts;
     const pool = this.createUserPool(config);
     this.userPool = pool;

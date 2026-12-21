@@ -85,6 +85,7 @@ export class SlotRole extends Construct {
   readonly jobName: string;
   readonly connectionName: string;
   readonly vpc: ec2.Vpc;
+  readonly securityGroupId: string;
   /** The code archive of each stage app, keyed by app id. */
   readonly appCode: Record<string, string> = {};
   readonly apps: StageApp[];
@@ -102,6 +103,7 @@ export class SlotRole extends Construct {
     this.namespace = new s3tables.CfnNamespace(this, 'Namespace', { namespace: SLOT_NAMESPACE, tableBucketArn: bucket.attrTableBucketArn });
     this.vpc = this.createNetwork(config);
     const group = this.createGroup();
+    this.securityGroupId = group.securityGroupId;
     this.connectionName = `ceap-${config.stage}-slot`;
     const subnet = this.vpc.isolatedSubnets[0];
     new glue.CfnConnection(this, 'Connection', {

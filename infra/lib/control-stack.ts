@@ -1,3 +1,4 @@
+import { buildBlockAppApiStatements } from './block-app';
 import { slotRunArn } from './slot-states';
 import { RECIPE_FLOWS, recipeMachineArn } from './recipe-states';
 import { recipeEventsName } from './recipe-events';
@@ -480,6 +481,7 @@ export class ControlStack extends Stack {
     this.programSchedules.buildApiStatements(props.config).forEach((st) => handler.addToRolePolicy(st));
     handler.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [apiFunctionArn(props.config)] }));
     addReceiptsRule(this, props.config, props.artifacts, handler);
+    buildBlockAppApiStatements(props.artifacts).forEach((st) => handler.addToRolePolicy(st));
     addBrainSchedule(this, props.config, handler);
     addUnderstandSchedule(this, props.config, handler);
     addOrgDailySchedule(this, props.config, handler);

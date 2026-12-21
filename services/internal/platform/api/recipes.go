@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -558,9 +557,6 @@ func (s *Server) GetRecipeBlockOutput(ctx context.Context, req gen.GetRecipeBloc
 	return nil, fmt.Errorf("block %s of run %s: %w", req.Block, req.RunId, mr.ErrNotFound)
 }
 
-func (s *Server) UploadFamilyApp(_ context.Context, req gen.UploadFamilyAppRequestObject) (gen.UploadFamilyAppResponseObject, error) {
-	if req.Body != nil {
-		_, _ = io.Copy(io.Discard, io.LimitReader(req.Body, 1<<20))
-	}
-	return gen.UploadFamilyApp501JSONResponse{NotImplementedJSONResponse: notBuilt("the app upload")}, nil
+func (s *Server) UploadFamilyApp(ctx context.Context, req gen.UploadFamilyAppRequestObject) (gen.UploadFamilyAppResponseObject, error) {
+	return s.uploadBlockApp(ctx, req)
 }

@@ -1,3 +1,4 @@
+import { buildBlockRunAppStatements } from './block-app';
 import { Duration, Stack, StackProps, Validations } from 'aws-cdk-lib';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as logs from 'aws-cdk-lib/aws-logs';
@@ -73,6 +74,7 @@ export class MlStack extends Stack {
     this.recipes.blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'WriteListsToTheLake', actions: ['glue:StartJobRun'], resources: [`arn:aws:glue:${config.region}:${config.account}:job/${recipeListsJobName(config)}`] }));
     this.recipes.blockRun.addEnvironment('CEAP_LISTS_JOB', recipeListsJobName(config));
     this.recipeEvents = new RecipeEvents(this, 'RecipeEvents', { config, key: props.key, artifacts: props.artifacts, code: props.recipeEventsCode, removalPolicy: pickRemovalPolicy(config) });
+    buildBlockRunAppStatements(props.artifacts).forEach((st) => this.recipes.blockRun.addToRolePolicy(st));
     new MlSchedules(this, 'Schedules', { config, stateMachine: this.stateMachine, scoreJobName: props.scoreJobName, programs: props.programs });
   }
 

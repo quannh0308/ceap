@@ -5,6 +5,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import { Construct } from 'constructs';
 import { AnomalyJob } from './anomaly-job';
+import { BlockApp } from './block-app';
 import { pickRemovalPolicy } from './foundation-stack';
 import { IngestJobs, PersonalAccess, TABLE_CATALOG, brainJobName } from './ingest-jobs';
 import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, READER_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
@@ -100,10 +101,12 @@ export class DataStack extends Stack {
   // createSlots is the slot namespace, the locked-down slot role and job, and the slot workflow.
   private createSlots(props: DataStackProps, tableBucketName: string): void {
     const { config, key, artifacts } = props;
-    const slot = new SlotRole(this, 'Slot', {
+    const slotProps = {
       config, key, landing: props.landing, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName,
       library: this.jobs.library, securityConfiguration: this.jobs.securityConfiguration,
-    });
+    };
+    const slot = new SlotRole(this, 'Slot', slotProps);
+    new BlockApp(this, 'BlockApp', { slotProps, slot });
     for (const s of buildSlotJobStatements(config)) {
       this.jobs.role.addToPolicy(s);
     }

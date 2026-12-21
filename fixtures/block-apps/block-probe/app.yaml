@@ -1,0 +1,12 @@
+app: block-probe
+version: 1.0.0
+publisher: ceap
+summary: A test app for the block role. It tries each read, write and call the role must refuse, reports what happened, and picks one unit.
+contract: 2
+provides:
+  blocks:
+    - block: select
+      purposes: [classify, rank]
+      runtime: glue
+      entry: select/job.py
+      cost: {rowsPerWorkerSecond: 1000000}

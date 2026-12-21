@@ -1,0 +1,12 @@
+app: top-select
+version: 1.0.0
+publisher: owner
+summary: A sample select app. It picks the units with the highest score, weighting units with more rows a little higher.
+contract: 2
+provides:
+  blocks:
+    - block: select
+      purposes: [classify, rank]
+      runtime: glue
+      entry: select/job.py
+      cost: {rowsPerWorkerSecond: 50000}
