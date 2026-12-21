@@ -94,7 +94,7 @@ func (s *Server) CreateRecipe(ctx context.Context, req gen.CreateRecipeRequestOb
 	}
 	if req.Body == nil || req.Body.Recipe == nil {
 		if req.Body != nil && req.Body.Prompt != nil {
-			return gen.CreateRecipe501JSONResponse{NotImplementedJSONResponse: notBuilt("a recipe from a prompt")}, nil
+			return s.createFromPrompt(ctx, d, req.Id, *req.Body.Prompt)
 		}
 		return nil, &dataset.FieldError{Field: "recipe", Reason: "send the recipe JSON or a prompt"}
 	}
@@ -274,8 +274,11 @@ func (s *Server) ProposeRecipeBlock(ctx context.Context, req gen.ProposeRecipeBl
 	if err != nil {
 		return nil, err
 	}
-	if req.Body == nil || req.Body.Prompt != nil {
-		return gen.ProposeRecipeBlock501JSONResponse{NotImplementedJSONResponse: notBuilt("block settings from a prompt")}, nil
+	if req.Body == nil {
+		return nil, &dataset.FieldError{Field: "proposal", Reason: "send the block settings, an app or a prompt"}
+	}
+	if req.Body.Prompt != nil {
+		return s.proposeFromPrompt(ctx, d, req)
 	}
 	base, n, err := s.latestRecipe(ctx, d, req.Rid)
 	if err != nil {
