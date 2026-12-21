@@ -29,7 +29,7 @@ func main() {
 	objects := s3.NewFromConfig(cfg)
 	stage, bucket := os.Getenv("CEAP_STAGE"), os.Getenv("CEAP_ARTIFACTS_BUCKET")
 	deps := runner.Deps{Store: mr.NewStore(dynamodb.NewFromConfig(cfg), objects, os.Getenv("CEAP_TABLE_NAME"), bucket), Objects: objects,
-		Bucket: bucket, Metrics: cloudwatch.NewFromConfig(cfg), Stage: stage, Handlers: Handlers()}
+		Bucket: bucket, Metrics: cloudwatch.NewFromConfig(cfg), Stage: stage, Handlers: Handlers(), Swap: swapBlock}
 	if os.Getenv("CEAP_BLOCKRUN_ROLE") == RoleArm {
 		deps.Secrets = mr.NewArmSecrets(secretsmanager.NewFromConfig(cfg), stage)
 	}

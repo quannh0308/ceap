@@ -48,8 +48,14 @@ type Handler struct {
 	Job     string
 	USD     float64
 	Minutes int
+	Args    map[string]string
 	Run     func(ctx context.Context, in *BlockInput) (Output, error)
+	Collect func(ctx context.Context, in *BlockInput) (Output, error)
 }
+
+// Protected are the blocks Swap is never asked about: they run CEAP's own handler whatever the recipe says.
+var Protected = []string{mr.BlockTrain, mr.BlockJudge, mr.BlockAccept, mr.BlockArm, mr.BlockStore, mr.BlockMonitor, mr.BlockFilter,
+	mr.BlockMeasure, mr.BlockSetup, mr.BlockCompare, mr.BlockPromote}
 
 type Deps struct {
 	Store    *mr.Store
@@ -59,6 +65,7 @@ type Deps struct {
 	Metrics  Metrics
 	Stage    string
 	Handlers map[string]Handler
+	Swap     func(ctx context.Context, in *BlockInput) (Handler, bool, error)
 	Now      func() time.Time
 }
 
@@ -178,6 +185,17 @@ func (r *Runner) handler(block string) (Handler, error) {
 		return Handler{}, &BlockPermanent{Words: "no code runs the " + block + " block"}
 	}
 	return h, nil
+}
+
+// pick is the handler of one block: what Swap gives for a block it swaps, else the block's own handler.
+func (r *Runner) pick(ctx context.Context, bi *BlockInput) (Handler, error) {
+	if r.Swap != nil && !slices.Contains(Protected, bi.Block) {
+		h, ok, err := r.Swap(ctx, bi)
+		if err != nil || ok {
+			return h, err
+		}
+	}
+	return r.handler(bi.Block)
 }
 
 func indexOf(blocks []string, block string) int {

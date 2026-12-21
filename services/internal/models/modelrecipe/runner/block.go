@@ -83,6 +83,13 @@ func (r *Runner) prepare(ctx context.Context, req Request) (Response, error) {
 		return resp, err
 	}
 	h, err := r.handler(req.Block)
+	if r.Swap != nil && !slices.Contains(Protected, req.Block) {
+		bi, berr := r.blockInput(ctx, req)
+		if berr != nil {
+			return Response{}, berr
+		}
+		h, err = r.pick(ctx, bi)
+	}
 	if err != nil {
 		return Response{}, err
 	}
@@ -95,6 +102,7 @@ func (r *Runner) prepare(ctx context.Context, req Request) (Response, error) {
 	}
 	if h.Kind == KindGlue {
 		resp.Job, resp.Args = h.Job, r.glueArgs(req)
+		maps.Copy(resp.Args, h.Args)
 	}
 	return resp, nil
 }
@@ -131,7 +139,7 @@ func (r *Runner) run(ctx context.Context, req Request) (Response, error) {
 	if err != nil {
 		return Response{}, r.fail(ctx, req, bi, started, err)
 	}
-	h, err := r.handler(req.Block)
+	h, err := r.pick(ctx, bi)
 	if err != nil {
 		return Response{}, r.fail(ctx, req, bi, started, err)
 	}
@@ -139,6 +147,11 @@ func (r *Runner) run(ctx context.Context, req Request) (Response, error) {
 	if err != nil {
 		return Response{}, r.fail(ctx, req, bi, started, err)
 	}
+	return r.write(ctx, req, bi, out, started)
+}
+
+// write turns a block's output into its envelope, checks it against the block's contract and settles it.
+func (r *Runner) write(ctx context.Context, req Request, bi *BlockInput, out Output, started time.Time) (Response, error) {
 	word := ""
 	if waiting(out.State) {
 		word, out.State = out.State, "waiting"
@@ -218,6 +231,11 @@ func (r *Runner) settle(ctx context.Context, req Request, env Envelope, raw []by
 func waiting(state string) bool { return state == StateWaitingApproval || state == StateWaitingAccept }
 
 func (r *Runner) collect(ctx context.Context, req Request) (Response, error) {
+	if r.Swap != nil && !slices.Contains(Protected, req.Block) {
+		if resp, ok, err := r.collectSwapped(ctx, req); ok || err != nil {
+			return resp, err
+		}
+	}
 	k := OutputKey(req.Input.RunID, req.Block)
 	raw, err := r.readObject(ctx, k)
 	if err != nil {
@@ -231,6 +249,28 @@ func (r *Runner) collect(ctx context.Context, req Request) (Response, error) {
 		return Response{}, &BlockPermanent{Words: err.Error()}
 	}
 	return r.settle(ctx, req, env, raw, nil)
+}
+
+// collectSwapped runs the Collect of a swapped Glue block: its own check of what the job wrote, then the block's envelope.
+func (r *Runner) collectSwapped(ctx context.Context, req Request) (Response, bool, error) {
+	started := r.Now().UTC()
+	bi, err := r.blockInput(ctx, req)
+	if err != nil {
+		return Response{}, true, r.fail(ctx, req, bi, started, err)
+	}
+	h, err := r.pick(ctx, bi)
+	if err != nil {
+		return Response{}, true, r.fail(ctx, req, bi, started, err)
+	}
+	if h.Collect == nil {
+		return Response{}, false, nil
+	}
+	out, err := h.Collect(ctx, bi)
+	if err != nil {
+		return Response{}, true, r.fail(ctx, req, bi, started, err)
+	}
+	resp, err := r.write(ctx, req, bi, out, started)
+	return resp, true, err
 }
 
 func (r *Runner) fail(ctx context.Context, req Request, bi *BlockInput, started time.Time, cause error) error {
