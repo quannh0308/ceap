@@ -78,6 +78,7 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 		if live, err := d.Store.GetLive(ctx, r.RecipeID); err == nil {
 			row.Live = liveOf(live)
 		}
+		s.fillSummary(ctx, d, &row)
 		out.Recipes = append(out.Recipes, row)
 	}
 	return gen.ListRecipes200JSONResponse(out), nil
