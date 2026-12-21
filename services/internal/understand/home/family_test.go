@@ -139,6 +139,11 @@ func TestPlaceTablesPicksTheMainByRoleWhateverTheUploadOrder(t *testing.T) {
 			t.Fatalf("%s placed in %+v, want %s", id, got[id], main)
 		}
 	}
+	fin := PlaceTables(map[string][]string{"fin_disp": {"fin_account", "fin_trans", "fin_card"}, "fin_trans": {"fin_account"}},
+		nil, map[string]TableRole{"fin_trans": {Time: true, Columns: []string{"pk", "account_id", "date"}}, "fin_disp": {Columns: []string{"pk", "account_id"}}})
+	if fin["fin_trans"].Main != "fin_disp" {
+		t.Fatalf("a table with time but no outcome and no rows pointed at took the lead: %+v", fin["fin_trans"])
+	}
 	if got["olist_orders"].Name != "Olist" || got["telco_cells"].Name != "Telco" {
 		t.Fatalf("names %+v %+v", got["olist_orders"], got["telco_cells"])
 	}

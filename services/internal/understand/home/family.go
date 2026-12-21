@@ -263,15 +263,15 @@ func components(linked map[string][]string) [][]string {
 	return out
 }
 
-// roleScore ranks a table as a family's main table: a table with time counts, more so when it holds the outcome and
-// when other tables of the family point at its own rows, as orders for order lines and subscribers for sessions. A
-// lookup with no time, such as products or plans, never leads.
+// roleScore ranks a table as a family's main table: a table with time that holds the outcome, or whose own rows the
+// other tables of the family point at, as orders for order lines and subscribers for sessions. A lookup with no time,
+// such as products or plans, never leads, and a family with no such table keeps its order by links.
 func roleScore(id string, family []string, roles map[string]TableRole) int {
 	r, ok := roles[id]
 	if !ok || !r.Time {
 		return 0
 	}
-	score := 1
+	score := 0
 	if r.Label {
 		score += 4
 	}
