@@ -37,9 +37,11 @@ for (const width of [1280, 390]) {
       await expect(page.locator('main')).not.toContainText(/\/families\/|SageMaker|Step Functions|undefined|NaN/);
       await noSideScroll(page);
       if (shots) await page.screenshot({ path: `${shots}/dev-${rid}-${width}.png`, fullPage: true });
-      await page.getByRole('region', { name: 'Pick targets chain' }).getByRole('link', { name: 'See it on the Pipeline tab' }).click();
-      await expect(page).toHaveURL(new RegExp(`/data/${family}/pipeline#flow-recipe-score-${rid}$`));
-      const flow = page.locator(`#flow-recipe-score-${rid}`);
+      const scored = (await page.getByRole('region', { name: 'Pick targets chain' }).getByRole('link', { name: 'See it on the Pipeline tab' }).count()) > 0;
+      const [chain, kind] = scored ? ['Pick targets chain', 'score'] : ['Learn chain', 'train'];
+      await page.getByRole('region', { name: chain }).getByRole('link', { name: 'See it on the Pipeline tab' }).click();
+      await expect(page).toHaveURL(new RegExp(`/data/${family}/pipeline#flow-recipe-${kind}-${rid}$`));
+      const flow = page.locator(`#flow-recipe-${kind}-${rid}`);
       await expect(flow).toBeVisible({ timeout: 30_000 });
       await expect(flow.getByRole('link').first()).toHaveAttribute('href', new RegExp(`/data/${family}/recipes/${rid}`));
       await noSideScroll(page);

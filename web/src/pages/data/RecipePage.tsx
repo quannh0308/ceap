@@ -100,7 +100,7 @@ function Chain({ family, recipeId, detail, chain }: PageProps & { chain: (typeof
       <header className="recipe-chain-head">
         <h3>{`${chain.title}, ${when}`}</h3>
         <span className="recipe-actions">
-          <Link to={pipelineLink(family, chain.chain, recipeId)}>See it on the Pipeline tab</Link>
+          {(runsOf(detail.runs, chain.flow).some((r) => r.mode !== 'single') || next) && <Link to={pipelineLink(family, chain.chain, recipeId)}>See it on the Pipeline tab</Link>}
           <RunButton family={family} recipeId={recipeId} detail={detail} me={[]} chain={chain.chain} />
         </span>
       </header>
