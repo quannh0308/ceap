@@ -172,6 +172,14 @@
   margin: 0;
 }
 
+.recipe-page .banner {
+  flex-wrap: wrap;
+}
+
+.recipe-page .banner-text {
+  flex: 1 1 220px;
+}
+
 @media (max-width: 599px) {
   .block-chain {
     grid-template-columns: 1fr;
