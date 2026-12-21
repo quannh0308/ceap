@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/recipelists"
 	"github.com/quannh0308/ceap/services/internal/platform/api"
 )
 
@@ -57,5 +58,5 @@ func buildRecipeDeps(awsCfg aws.Config, db *dynamodb.Client, table, bucket, mach
 	}
 	objects := s3.NewFromConfig(awsCfg)
 	return api.RecipeDeps{Store: mr.NewStore(db, objects, table, bucket), Flows: recipeFlows{client: sfn.NewFromConfig(awsCfg), machines: arns},
-		Outputs: recipeOutputs{client: objects, bucket: bucket}}
+		Outputs: recipeOutputs{client: objects, bucket: bucket}, Lists: recipelists.New(db, table)}
 }

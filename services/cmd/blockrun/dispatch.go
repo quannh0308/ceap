@@ -17,5 +17,9 @@ func Handlers() map[string]runner.Handler {
 	h[mr.BlockTrain] = trainHandler()
 	h[mr.BlockJudge] = judgeHandler()
 	h[mr.BlockAccept] = acceptHandler()
+	h[mr.BlockScore] = scoreHandler()
+	h[mr.BlockStore] = storeHandler()
+	h[mr.BlockMonitor] = monitorHandler()
+	h[mr.BlockMeasure] = measureHandler()
 	return h
 }

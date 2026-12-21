@@ -66,3 +66,8 @@ func waitForToken(ctx context.Context, deps Deps, id string, lim *app.RateLimit)
 		}
 	}
 }
+
+// TakeToken takes one token from a bucket when one is there; a model recipe's send paces its batches with it.
+func TakeToken(ctx context.Context, buckets BucketStore, id string, lim app.RateLimit, now time.Time) (bool, error) {
+	return takeToken(ctx, buckets, id, lim, now)
+}

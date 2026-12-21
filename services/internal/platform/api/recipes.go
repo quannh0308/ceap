@@ -11,6 +11,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/models/brain"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/recipelists"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -32,6 +33,7 @@ type RecipeDeps struct {
 	Flows   RecipeFlows
 	Outputs RecipeOutputs
 	Pairs   PairStep
+	Lists   *recipelists.Store
 }
 
 var ErrRecipesOff = errors.New("model recipes are not wired on this stage")
@@ -48,7 +50,7 @@ func mapRecipeError(err error, body gen.Error) (int, gen.Error, bool) {
 		body.Code = "bad_move"
 		return http.StatusBadRequest, body, true
 	case errors.Is(err, mr.ErrMoved), errors.Is(err, mr.ErrExists), errors.Is(err, mr.ErrNotParked), errors.Is(err, mr.ErrPointer),
-		errors.Is(err, mr.ErrExpired), errors.Is(err, mr.ErrNotLive):
+		errors.Is(err, mr.ErrExpired), errors.Is(err, mr.ErrNotLive), errors.Is(err, ErrNoPairs):
 		body.Code = "conflict"
 		return http.StatusConflict, body, true
 	}
@@ -59,6 +61,9 @@ func (s *Server) recipes() (RecipeDeps, error) {
 	d := s.deps.Recipes
 	if d.Store == nil || d.Flows == nil {
 		return d, ErrRecipesOff
+	}
+	if d.Pairs == nil {
+		d.Pairs = familyPairs{s: s, store: d.Store}
 	}
 	return d, nil
 }
@@ -550,10 +555,6 @@ func (s *Server) GetRecipeBlockOutput(ctx context.Context, req gen.GetRecipeBloc
 
 func (s *Server) PostRecipeEvent(_ context.Context, _ gen.PostRecipeEventRequestObject) (gen.PostRecipeEventResponseObject, error) {
 	return gen.PostRecipeEvent501JSONResponse{NotImplementedJSONResponse: notBuilt("the reactive lane")}, nil
-}
-
-func (s *Server) GetRecipeLists(_ context.Context, _ gen.GetRecipeListsRequestObject) (gen.GetRecipeListsResponseObject, error) {
-	return gen.GetRecipeLists501JSONResponse{NotImplementedJSONResponse: notBuilt("the target lists")}, nil
 }
 
 func (s *Server) UploadFamilyApp(_ context.Context, req gen.UploadFamilyAppRequestObject) (gen.UploadFamilyAppResponseObject, error) {

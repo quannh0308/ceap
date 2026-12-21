@@ -477,6 +477,24 @@ func (g grammar) guidancePlan(ctx context.Context, e Enriched, goal string) (*Gu
 	return gd, nil
 }
 
+// RecipePairsSQL is the weekly zone read a model recipe's pair step matches on: the same read as the guidance plan,
+// over the PairWeeks+2 weeks before the end of the data.
+func RecipePairsSQL(p Plan, dataEnd string) string {
+	return guidanceSQL(p, addDays(dataEnd, -7*(PairWeeks+2)), dataEnd)
+}
+
+// RecipePairs are the matched pairs of one model recipe version: the guidance plan's live pairs, matched on the last
+// PairWeeks weeks without holiday weeks, with the recipe's own seed, so a new data version never re-pairs them.
+func RecipePairs(rows [][]string, zones int, holidays []Holiday, touching [][2]string, seed string) (pairs []GuidancePair, from, to string) {
+	w := readWeekly(rows, zones)
+	w.weeks = withoutHolidayWeeks(w.weeks, holidays)
+	if len(w.weeks) < PairWeeks {
+		return nil, "", ""
+	}
+	live := w.weeks[len(w.weeks)-PairWeeks:]
+	return MatchPairs(w, live, touchSet(touching), seed, GuidanceZones), live[0], addDays(live[len(live)-1], 6)
+}
+
 // namePairs puts the zone lookup's names on the pairs, so a person reads Midtown Center, not 161.
 func (g grammar) namePairs(pairs []GuidancePair) {
 	for i := range pairs {
@@ -605,6 +623,8 @@ const (
 	PeakSlots    = 10
 	PeakGapHours = 2
 	PeakDays     = 7
+	// PeakBand is the forecast band the peaks are picked from: days 1 to 7 after the origin.
+	PeakBand = "1-7"
 	// LeadMinutes is how long before the peak hour the push is sent; the owner can set MinLead to MaxLead.
 	LeadMinutes   = 45
 	MinLead       = 15
@@ -726,7 +746,7 @@ func PeakSQL(dataset string, version int) string {
 }
 
 func peakSQL(table string, version int, run string) string {
-	return fmt.Sprintf(`WITH f AS (SELECT * FROM %q WHERE _dataset_version = %d AND grain = 'place_hour_day' AND band = '1-7' `+
+	return fmt.Sprintf(`WITH f AS (SELECT * FROM %q WHERE _dataset_version = %d AND grain = 'place_hour_day' AND band = '`+PeakBand+`' `+
 		`AND run_id = %s) `+
 		`SELECT series, CAST(at AS varchar), max(CASE WHEN measure = 'rides' THEN value END), max(CASE WHEN measure = 'rides' THEN low END), `+
 		`max(CASE WHEN measure = 'rides' THEN high END), max(CASE WHEN measure = 'speed' THEN value END), bool_or(measure = 'rides' AND peak), `+
