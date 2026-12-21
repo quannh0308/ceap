@@ -11,7 +11,7 @@ export function preferRealIds(ids: string[]): string[] {
   return real.length > 0 ? real : ids;
 }
 
-const LEFTOVER = /^(upload_|gate_|cube_|tlc_)|_(gate|probe|slice)$/;
+const LEFTOVER = /^(upload_|gate_|cube_)|^tlc_yellow$|_(gate|probe|slice)$/;
 
 /** isTestCopy is a smoke id or a scale, gate or probe copy by its name, whatever state its load is in. */
 export function isTestCopy(id: string): boolean {
