@@ -5,6 +5,7 @@ import (
 	"errors"
 	"log/slog"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -12,6 +13,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/findings"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
@@ -181,7 +183,7 @@ func (s *Server) understandFamily(ctx context.Context, id string) (string, error
 	if err != nil {
 		return "", err
 	}
-	if needsCube(st, found, p) {
+	if needsCube(st, found, p) || decimalPlaces(st, p, f) {
 		if !s.hasCubeJob() {
 			return "", nil
 		}
@@ -191,12 +193,12 @@ func (s *Server) understandFamily(ctx context.Context, id string) (string, error
 	if st.Status != cube.StatusBuilt {
 		return "", nil
 	}
-	return s.afterCube(ctx, f.ID, p, st)
+	return s.afterCube(ctx, f, p, st)
 }
 
 // afterCube moves a family on once its cube is built: it closes the cube step, runs once more a model that failed
 // once, and asks the questions the cube has none of.
-func (s *Server) afterCube(ctx context.Context, id string, p cube.Plan, st cube.State) (string, error) {
+func (s *Server) afterCube(ctx context.Context, f home.Family, p cube.Plan, st cube.State) (string, error) {
 	s.closeCubeStep(ctx, p, st)
 	if retry, err := s.retryFailedModels(ctx, p); err != nil || retry {
 		return StepModels, err
@@ -204,11 +206,11 @@ func (s *Server) afterCube(ctx context.Context, id string, p cube.Plan, st cube.
 	if s.deps.AskLater == nil {
 		return "", nil
 	}
-	current, err := s.hasCurrentQuestions(ctx, id, p)
+	current, err := s.hasCurrentQuestions(ctx, f, p, st)
 	if err != nil || current {
 		return "", err
 	}
-	return StepQuestions, s.deps.AskLater.AskFamilyLater(ctx, id)
+	return StepQuestions, s.deps.AskLater.AskFamilyLater(ctx, f.ID)
 }
 
 // needsCube is whether the story member's cube was never built, was skipped by a load that found no shape the story
@@ -217,19 +219,30 @@ func needsCube(st cube.State, found bool, p cube.Plan) bool {
 	return !found || st.Status == cube.StatusSkipped || st.Status == cube.StatusBuilt && p.TimeFrom != nil && !st.ReadsTimeOf(p)
 }
 
-// hasCurrentQuestions is whether the family's questions for its role were asked by this engine on this cube.
-func (s *Server) hasCurrentQuestions(ctx context.Context, id string, p cube.Plan) (bool, error) {
-	picked, err := s.readRole(ctx, id)
+// decimalPlaces is whether a built trip cube wrote its place ids as decimal text, such as 161.0 for a zone id read
+// as a double, so no zone lookup names them until the cube is built again.
+func decimalPlaces(st cube.State, p cube.Plan, f home.Family) bool {
+	if st.Status != cube.StatusBuilt || p.Shape != cube.ShapeTrip || p.Place == "" || st.PlaceIDs != "" {
+		return false
+	}
+	c, ok := f.Table(p.Dataset).Column(p.Place)
+	t := strings.ToLower(c.Type)
+	return ok && (strings.Contains(t, "double") || strings.Contains(t, "float") || strings.Contains(t, "decimal"))
+}
+
+// hasCurrentQuestions is whether the family's questions for its role were asked by this engine on this build of the cube.
+func (s *Server) hasCurrentQuestions(ctx context.Context, f home.Family, p cube.Plan, st cube.State) (bool, error) {
+	picked, err := s.readRole(ctx, f.ID)
 	if err != nil {
 		return false, err
 	}
-	role, _ := cube.PickRole(p.Shape, picked)
+	role, _ := cube.PickRole(p.Shape, picked, isShop(f))
 	var qs *cube.Questions
 	pk, sk := askedKey(p, role.ID)
 	if err := readBlobInto(ctx, s, pk, sk, &qs); err != nil {
 		return false, err
 	}
-	return qs != nil && qs.Format == cube.EngineFormat, nil
+	return qs != nil && qs.Format == cube.EngineFormat && qs.CubeAt == st.At, nil
 }
 
 // closeCubeStep ends a cube step the timeline still shows running when the cube was built since it started, so a

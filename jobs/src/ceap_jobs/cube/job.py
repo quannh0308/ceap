@@ -36,6 +36,10 @@ class Built:
     rules: dict[str, int]
 
 
+# PLACE_IDS marks a cube whose place ids are whole numbers as text, as a zone lookup keys them.
+PLACE_IDS = "whole"
+
+
 def empty_by_value(df: DataFrame, plan: Plan) -> DataFrame | None:
     """empty_by_value counts each empty column by month and by each value of a small column."""
     if not plan.empty or not plan.by_value:
@@ -257,6 +261,7 @@ def describe(
         "snapshot": snapshot,
         "table": f"ds_{plan.dataset}{CUBE_SUFFIX}",
         "timeFrom": f"{plan.time_from.dataset}.{plan.time_from.column}" if plan.time_from else "",
+        "placeIds": PLACE_IDS if plan.shape == "trip" and plan.place else "",
     }
 
 

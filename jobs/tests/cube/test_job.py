@@ -225,6 +225,27 @@ def test_a_trip_cube_with_no_place_has_no_place_hour_day(spark: SparkSession, ta
     assert "place_hour_day" not in names and "place_day" in names
 
 
+def test_a_zone_id_read_as_a_decimal_is_written_as_its_whole_number(spark: SparkSession) -> None:
+    t = datetime(2016, 3, 1, 8, 0)
+    rows = [(t, 161.0), (t, 161.0), (t, 4.0), (t, None)]
+    df = spark.createDataFrame(rows, "pickup timestamp, zone double")
+    df.withColumn("_dataset_version", sf.lit(1)).writeTo("local.ceap.ds_fhv_cube").using(
+        "iceberg"
+    ).createOrReplace()
+    plan = {"dataset": "fhv_cube", "version": 1, "rows": 4, "shape": "trip", "time": "pickup"}
+    plan["place"] = "zone"
+    body = run(
+        ["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], FakeDb(), spark
+    )
+    cells = spark.table("local.ceap.ds_fhv_cube__cube").where("grain = 'place_band'")
+    places = {
+        r["place"]: r["rows"]
+        for r in cells.groupBy("place").agg(sf.sum("rows").alias("rows")).collect()
+    }
+    assert places == {"161": 2, "4": 1, "": 1}
+    assert body["placeIds"] == "whole"
+
+
 def test_a_cube_whose_totals_differ_from_the_version_writes_nothing(
     spark: SparkSession, taxi: int
 ) -> None:

@@ -10,7 +10,9 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/timeline"
 )
 
@@ -118,5 +120,23 @@ func TestTheSweepClosesABuiltCubeStepAndRetriesAModelThatFailedOnce(t *testing.T
 		if retried != tc.retry || !tc.retry && len(events.details) != 0 {
 			t.Errorf("retry %v: step %q events %+v", tc.retry, step, events.details)
 		}
+	}
+}
+
+// FHV holds its pickup zone as a double, so its first cube wrote "161.0" and no zone lookup named it; the sweep
+// builds that cube again once, and leaves a whole-number cube or an integer zone column alone.
+func TestTheSweepBuildsAgainATripCubeWithDecimalZoneIDs(t *testing.T) {
+	zone := func(kind string) home.Family {
+		return home.Family{Members: []home.Member{{Table: business.Table{Dataset: "fhv_trips", Columns: []dataset.ColumnProfile{{Name: "p_ulocation_id", Type: kind}}}}}}
+	}
+	p := cube.Plan{Dataset: "fhv_trips", Shape: cube.ShapeTrip, Place: "p_ulocation_id"}
+	built := cube.State{Status: cube.StatusBuilt}
+	if !decimalPlaces(built, p, zone("double")) {
+		t.Fatal("a cube of decimal zone ids is not built again")
+	}
+	whole := built
+	whole.PlaceIDs = "whole"
+	if decimalPlaces(whole, p, zone("double")) || decimalPlaces(built, p, zone("bigint")) || decimalPlaces(cube.State{Status: cube.StatusBuilding}, p, zone("double")) {
+		t.Fatal("a whole-number cube, an integer zone column or a cube building needs no new build")
 	}
 }

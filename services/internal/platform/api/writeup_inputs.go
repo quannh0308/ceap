@@ -4,10 +4,12 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/playbook"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/domain"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/writeup"
@@ -224,9 +226,33 @@ func (r writeupInputs) addAsked(ctx context.Context, f home.Family, in *writeup.
 		}
 		in.Outside = append(in.Outside, writeup.Outside{Noun: noun})
 	}
+	if err := r.addPlaceNames(ctx, f, in); err != nil {
+		return err
+	}
 	for _, q := range a.Asked {
 		in.Asked = append(in.Asked, writeup.Answer{ID: q.ID, Text: q.Answer, Metric: q.Metric, Strength: q.Strength, Readiness: q.Readiness,
 			Rank: q.Rank, Numbers: q.Numbers, Formula: q.Formula})
+	}
+	return nil
+}
+
+// addPlaceNames names the zone lookup as an outside table when it names the trips' places, as it does for every taxi
+// family with a place column, even when no ranked question needs it.
+func (r writeupInputs) addPlaceNames(ctx context.Context, f home.Family, in *writeup.Inputs) error {
+	zones := outsideNouns[cube.SourceZones]
+	if slices.ContainsFunc(in.Outside, func(o writeup.Outside) bool { return o.Noun == zones }) {
+		return nil
+	}
+	p, ok, err := r.s.storyMember(ctx, f)
+	if err != nil || !ok || p.Place == "" {
+		return err
+	}
+	enriched, err := r.s.familyEnriched(ctx, f)
+	if err != nil {
+		return err
+	}
+	if cube.ZonesReady(enriched) {
+		in.Outside = append(in.Outside, writeup.Outside{Noun: zones})
 	}
 	return nil
 }

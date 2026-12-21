@@ -23,6 +23,11 @@ def text(name: str) -> Column:
     return sf.coalesce(c(name).cast("string"), sf.lit("")) if name else sf.lit("")
 
 
+def place_id(name: str) -> Column:
+    """place_id writes a zone id read as a decimal, such as 161.0, as its whole number."""
+    return sf.regexp_replace(text(name), r"^(-?[0-9]+)\.0+$", "$1")
+
+
 def add_derived(df: DataFrame, plan: Plan) -> DataFrame:
     if plan.time and plan.end:
         start, end = c(plan.time).cast("timestamp"), c(plan.end).cast("timestamp")
@@ -131,7 +136,7 @@ def shape_keys(plan: Plan) -> tuple[Column, Column, Column, Column]:
     """shape_keys is the place, kind, band and extra key of one row for its shape."""
     empty = sf.lit("")
     if plan.shape == "trip":
-        return text(plan.place), empty, empty, hour_band(sf.col("_hour"))
+        return place_id(plan.place), empty, empty, hour_band(sf.col("_hour"))
     if plan.shape == "transaction":
         band = amount_band(number(plan.amount)) if plan.amount else empty
         return empty, text(plan.type), band, empty

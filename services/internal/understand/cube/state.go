@@ -48,6 +48,8 @@ type State struct {
 	Started   time.Time        `json:"started,omitzero"`
 	// TimeFrom is the linked date the build read as each row's time, as table.column, empty when it read the row's own.
 	TimeFrom string `json:"timeFrom,omitempty"`
+	// PlaceIDs is "whole" when the build wrote each place id as a whole number, as the zone lookup keys it.
+	PlaceIDs string `json:"placeIds,omitempty"`
 }
 
 // ReadsTimeOf is whether the built cube read its rows' time where the plan reads it now: a plan that took a linked
