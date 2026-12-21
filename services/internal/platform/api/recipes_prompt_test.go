@@ -47,7 +47,7 @@ func TestAPromptBecomesACheckedRecipeAndABlockPromptANewVersion(t *testing.T) {
 		t.Fatalf("%+v %v", out, err)
 	}
 	words := *saved.Words
-	if words[0].Block != "unit" || !strings.Contains(words[0].Sentence, "no device id") {
+	if words[0].Block != "note" || !strings.Contains(words[0].Sentence, "no device id") {
 		t.Fatalf("%+v", words)
 	}
 	v, err := g.store.GetVersion(ctx, *saved.RecipeId, 1)

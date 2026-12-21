@@ -153,7 +153,7 @@ func promptSaved(r mr.Recipe, version int, f mr.Filled) gen.RecipeSaved {
 	notFilled := f.NotFilled
 	out.NotFilled = &notFilled
 	if len(f.Notes) > 0 && out.Words != nil {
-		words := append([]gen.RecipeSentence{{Block: "unit", Sentence: strings.Join(f.Notes, " ")}}, *out.Words...)
+		words := append([]gen.RecipeSentence{{Block: "note", Sentence: strings.Join(f.Notes, " ")}}, *out.Words...)
 		out.Words = &words
 	}
 	return out

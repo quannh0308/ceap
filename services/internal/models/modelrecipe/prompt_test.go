@@ -80,7 +80,7 @@ func TestRidersBecomeZoneHoursSentToTheOwnersRoute(t *testing.T) {
 		t.Fatalf("send %+v", send)
 	case !slices.Equal(target.Measures, []string{"rides", "speed"}):
 		t.Fatalf("measures %v", target.Measures)
-	case len(f.Notes) != 1 || !strings.Contains(f.Notes[0], "no rider id") || !strings.Contains(f.Notes[0], "zone-hours"):
+	case len(f.Notes) != 2 || !strings.Contains(f.Notes[0], "no rider id") || !strings.Contains(f.Notes[0], "zone-hours") || !strings.Contains(f.Notes[1], "Busy soon near you"):
 		t.Fatalf("notes %v", f.Notes)
 	case !slices.Contains(f.NotFilled, "the send time") || !slices.Contains(f.NotFilled, "which of your routes it sends to"):
 		t.Fatalf("not filled %v", f.NotFilled)
