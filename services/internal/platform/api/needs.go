@@ -159,7 +159,7 @@ func (s *Server) findNeeds(ctx context.Context, id string) (dataset.Dataset, []n
 			return dataset.Dataset{}, nil, err
 		}
 	}
-	needs, err := s.wordNeedsForPacks(ctx, d.ID, dropUnfitProposals(dropUnfitNeeds(dropContactWithoutPeople(need.FindNeeds(in), shape, len(d.Schema.PIIColumns) > 0), shape), in.Columns))
+	needs, err := s.wordNeedsForPacks(ctx, d.ID, dropProposalsTheDataAnswers(dropUnfitProposals(dropUnfitNeeds(dropContactWithoutPeople(need.FindNeeds(in), shape, len(d.Schema.PIIColumns) > 0), shape), in.Columns), in.Columns))
 	return d, needs, err
 }
 
@@ -225,6 +225,62 @@ func namesAnIDTheDataHolds(column string, cols []need.Column) bool {
 		flat := strings.NewReplacer("_", "", " ", "").Replace(strings.ToLower(c.Name))
 		return strings.HasSuffix(flat, "id") && slices.ContainsFunc(words, func(w string) bool { return len(w) > 3 && strings.Contains(flat, w) })
 	})
+}
+
+var (
+	wordSplit     = regexp.MustCompile(`[^a-z]+`)
+	plainWord     = regexp.MustCompile(`^(no|the|of|a|an|and|per|for|customers?|products?|orders?|items?|date|time|at|values?|number|name|ids?|data|type)$`)
+	spanWord      = regexp.MustCompile(`^(start|end|lifetime|duration|since|until)$`)
+	spanColumn    = regexp.MustCompile(`^(tenure|duration|length|age)$`)
+	customerWords = regexp.MustCompile(`^(feedback|reviews?|comments?|ratings?|opinions?|satisfaction)$`)
+	catalogWord   = regexp.MustCompile(`^(categor(y|ies)|brands?|departments?)$`)
+)
+
+// dropProposalsTheDataAnswers leaves out the columns the language model proposed that the data's shape answers or
+// cannot take: one another need already asks for (a delivery date beside the shop's own delivery ask), one the data
+// already holds or derives (service usage beside phone and internet service, a subscription start or a lifetime
+// value beside tenure), the customers' own words, which customers give and no data owner holds, and a catalog label
+// of an item the data names by code alone, which a product list holds and an order line cannot.
+func dropProposalsTheDataAnswers(needs []need.Need, cols []need.Column) []need.Need {
+	var held []string
+	for _, c := range cols {
+		held = append(held, columnWords(c.Name)...)
+	}
+	heldStems := significant(held)
+	asked := map[string]bool{}
+	for _, n := range needs {
+		if n.Source != need.SourceProposed {
+			for _, w := range significant(columnWords(n.What + " " + suggestedColumn(n))) {
+				asked[w] = true
+			}
+		}
+	}
+	return slices.DeleteFunc(needs, func(n need.Need) bool {
+		if n.Source != need.SourceProposed || n.Status == need.StatusDelivered {
+			return false
+		}
+		all := columnWords(n.What + " " + suggestedColumn(n))
+		words := significant(all)
+		holds := slices.ContainsFunc(words, func(w string) bool { return asked[w] || slices.Contains(heldStems, w) })
+		other := slices.ContainsFunc(all, customerWords.MatchString) || slices.ContainsFunc(all, catalogWord.MatchString)
+		return holds || other || slices.ContainsFunc(all, spanWord.MatchString) && slices.ContainsFunc(held, spanColumn.MatchString)
+	})
+}
+
+func columnWords(text string) []string {
+	return strings.Fields(wordSplit.ReplaceAllString(strings.ToLower(text), " "))
+}
+
+// significant are the words that name what a column holds, cut to a stem so delivery and delivered match.
+func significant(words []string) []string {
+	var out []string
+	for _, w := range words {
+		if len(w) < 4 || plainWord.MatchString(w) || spanWord.MatchString(w) {
+			continue
+		}
+		out = append(out, w[:min(len(w), 6)])
+	}
+	return out
 }
 
 func suggestedColumn(n need.Need) string {

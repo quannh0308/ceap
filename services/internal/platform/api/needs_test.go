@@ -49,8 +49,8 @@ func buildNeedDeps(t *testing.T) (Deps, *fakeNeeds) {
 	cols[2].NullCount = 700
 	deps.Datasets, deps.Actor = plain.Datasets, plain.Actor
 	deps.Profiles = fakeProfiles{columns: cols}
-	store := &fakeNeeds{needs: []need.Need{{ID: "proposed:category", Source: need.SourceProposed, What: "product category",
-		Why: "to group products", Status: need.StatusProposed, Suggested: &need.Suggestion{Column: "category", Type: "string"}}}}
+	store := &fakeNeeds{needs: []need.Need{{ID: "proposed:gift_wrap", Source: need.SourceProposed, What: "gift wrap",
+		Why: "to plan packing", Status: need.StatusProposed, Suggested: &need.Suggestion{Column: "gift_wrap", Type: "string"}}}}
 	deps.Needs = store
 	return deps, store
 }
@@ -70,7 +70,7 @@ func TestListDataNeedsRanksMeasuredFirst(t *testing.T) {
 	for _, n := range needs {
 		ids[n.(map[string]any)["needId"].(string)] = true
 	}
-	for _, want := range []string{"template:contact", "proposed:category"} {
+	for _, want := range []string{"template:contact", "proposed:gift_wrap"} {
 		if !ids[want] {
 			t.Errorf("missing %s in %v", want, ids)
 		}
@@ -82,7 +82,7 @@ func TestListDataNeedsRanksMeasuredFirst(t *testing.T) {
 
 func TestReviewAndRequestDataNeed(t *testing.T) {
 	deps, store := buildNeedDeps(t)
-	code, body := serve(t, deps, http.MethodPut, "/datasets/online_retail/needs/proposed:category", `{"action":"accept"}`)
+	code, body := serve(t, deps, http.MethodPut, "/datasets/online_retail/needs/proposed:gift_wrap", `{"action":"accept"}`)
 	if code != http.StatusOK || body["status"] != "open" {
 		t.Fatalf("%d %v", code, body)
 	}
@@ -162,5 +162,25 @@ func TestProposalsForPersonalDataOrANameTheDataKeepsByIDAreLeftOut(t *testing.T)
 	}
 	if !slices.Equal(ids, []string{"proposed:customer_feedback", "proposed:delivery_date", "template:contact"}) {
 		t.Fatalf("kept %v", ids)
+	}
+}
+
+// IBM churn and online retail, walk 7: every proposal there is answered by the data's shape.
+func TestProposalsTheDataAnswersOrCannotTakeAreLeftOut(t *testing.T) {
+	proposed := func(what, column string) need.Need {
+		return need.Need{ID: "proposed:" + column, Source: need.SourceProposed, What: what, Status: need.StatusProposed, Suggested: &need.Suggestion{Column: column}}
+	}
+	ibm := []need.Need{proposed("customer feedback", "customer_feedback"), proposed("customer lifetime value", "customer_lifetime_value"),
+		proposed("customer service usage", "service_usage"), proposed("customer subscription start date", "subscription_start_date"),
+		proposed("customer subscription end date", "subscription_end_date"), proposed("referral source", "referral_source")}
+	got := dropProposalsTheDataAnswers(ibm, []need.Column{{Name: "tenure"}, {Name: "phone_service"}, {Name: "internet_service"}, {Name: "total_charges"}})
+	if len(got) != 1 || got[0].ID != "proposed:referral_source" {
+		t.Fatalf("ibm kept %+v", got)
+	}
+	retail := []need.Need{{ID: "template:delivered_at", Source: need.SourceTemplate, What: "No delivery date", Suggested: &need.Suggestion{Column: "delivered_at"}},
+		proposed("delivery date", "delivery_date"), proposed("product category", "product_category")}
+	got = dropProposalsTheDataAnswers(retail, []need.Column{{Name: "stock_code"}, {Name: "description"}, {Name: "invoice_date"}})
+	if len(got) != 1 || got[0].ID != "template:delivered_at" {
+		t.Fatalf("retail kept %+v", got)
 	}
 }
