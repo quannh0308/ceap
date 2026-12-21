@@ -290,6 +290,8 @@ def build_rule(spec: Spec, train_rows: DataFrame) -> Rule:
         )
     if rule.get("kind") == "card":
         return card_rule(rule, train_rows)
+    if rule.get("kind") == "given":
+        return Rule(str(rule["words"]), [sf.col("rule_given").cast("double")])
     return category_rule(train_rows)
 
 

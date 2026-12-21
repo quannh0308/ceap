@@ -12,8 +12,10 @@ def purpose_of(ctx: Context) -> tuple[str, dict[str, Any]]:
     purpose = str(compiled["purpose"])
     if purpose == "classify" and compiled.get("brain"):
         return "column", compiled
+    if purpose == "classify" and compiled.get("plan"):
+        return "event", compiled
     if purpose == "classify":
-        raise BlockError("an event-label recipe trains through the shop learn, not yet a block")
+        raise BlockError("a classify recipe compiles to neither a column label nor an event label")
     return purpose, compiled
 
 
@@ -30,6 +32,10 @@ def run_target(ctx: Context) -> Result:
         return forecast.run_target(ctx)
     if kind == "column":
         return column_target(ctx, compiled["brain"])
+    if kind == "event":
+        from ceap_jobs.blocks import event
+
+        return event.run_target(ctx, compiled)
     if kind == "segment":
         from ceap_jobs.blocks import segment
 
@@ -46,7 +52,11 @@ def run_train(ctx: Context) -> Result:
     if kind == "forecast":
         return forecast.run_train(ctx)
     if kind == "column":
-        return column_train(ctx, compiled["brain"])
+        return column_train(ctx, brain_spec(compiled["brain"]))
+    if kind == "event":
+        from ceap_jobs.blocks import event
+
+        return column_train(ctx, event.train_spec(ctx, compiled))
     if kind == "segment":
         from ceap_jobs.blocks import segment
 
@@ -90,10 +100,9 @@ def column_target(ctx: Context, raw_spec: dict[str, Any]) -> Result:
     return Result(words, data, (rows, kept, rows - kept), ctx.glue_cost())
 
 
-def column_train(ctx: Context, raw_spec: dict[str, Any]) -> Result:
+def column_train(ctx: Context, spec: dict[str, Any]) -> Result:
     from ceap_jobs.brain.outcome import describe_result, learn, load_xgboost, train_xgboost
 
-    spec = brain_spec(raw_spec)
     target = ctx.main_input()["data"]
     table = str(target["examples"]["table"])
     cuts = [float(c) for c in target.get("cuts") or []] or None
