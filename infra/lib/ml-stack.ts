@@ -9,6 +9,9 @@ import { StageConfig } from './stage-config';
 import { buildTrainStates } from './train-states';
 import { grantGlueRuns } from './glue-run';
 import { BrainStates } from './brain-states';
+import * as lambda from 'aws-cdk-lib/aws-lambda';
+import { pickRemovalPolicy } from './foundation-stack';
+import { RecipeStates } from './recipe-states';
 
 export const TRAIN_TIMEOUT_SECONDS = 3 * 3600;
 
@@ -32,6 +35,7 @@ export interface MlStackProps extends StackProps {
   scoreJobName: string;
   brainJobName: string;
   programs: RankedProgram[];
+  blockRunCode: lambda.Code;
 }
 
 export function trainMachineName(config: StageConfig): string {
@@ -40,6 +44,7 @@ export function trainMachineName(config: StageConfig): string {
 
 export class MlStack extends Stack {
   readonly stateMachine: sfn.StateMachine;
+  readonly recipes: RecipeStates;
 
   constructor(scope: Construct, id: string, props: MlStackProps) {
     super(scope, id, props);
@@ -59,6 +64,7 @@ export class MlStack extends Stack {
     this.grantWorkflow(props);
     grantGlueRuns(this.stateMachine.role, config, [props.featuresJobName, props.trainJobName]);
     new BrainStates(this, 'Brain', { config, brainJobName: props.brainJobName, key: props.key });
+    this.recipes = new RecipeStates(this, 'Recipes', { config, key: props.key, artifacts: props.artifacts, code: props.blockRunCode, removalPolicy: pickRemovalPolicy(config) });
     new MlSchedules(this, 'Schedules', { config, stateMachine: this.stateMachine, scoreJobName: props.scoreJobName, programs: props.programs });
   }
 

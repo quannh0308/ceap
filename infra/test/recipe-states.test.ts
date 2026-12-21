@@ -1,0 +1,56 @@
+import { Match, Template } from 'aws-cdk-lib/assertions';
+import { RECIPE_RUNS_DAYS } from '../lib/foundation-stack';
+import { RECIPE_FLOWS, RECIPE_RETRY } from '../lib/recipe-states';
+import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
+
+const app = newCheckedApp();
+const stacks = buildStacks(app);
+expectNagClean(app);
+const ml = Template.fromStack(stacks.ml);
+const foundation = Template.fromStack(stacks.foundation);
+const control = Template.fromStack(stacks.control);
+
+function definition(flow: string): string {
+  const machines = ml.findResources('AWS::StepFunctions::StateMachine', { Properties: { StateMachineName: `ceap-test-recipe-${flow}` } });
+  return JSON.stringify(Object.values(machines)[0].Properties.DefinitionString);
+}
+
+test('each flow is one state machine built from the same block template', () => {
+  for (const flow of RECIPE_FLOWS) {
+    const d = definition(flow);
+    for (const state of ['ReadInput', 'Start', 'OwnerUnit', 'NextBlock', 'Prepare', 'BlockKind', 'GateBlock', 'RunKind', 'RunBlock', 'RunArm', 'RunGlue', 'Collect', 'Settle', 'Waiting', 'Park', 'Parked', 'Finish', 'FinishFailed']) {
+      expect(d).toContain(`\\"${state}\\"`);
+    }
+    expect(d).toContain('BlockTransient');
+    expect(d).toContain('SlotsBusy');
+    expect(d).toContain(`\\"IntervalSeconds\\":${RECIPE_RETRY.interval}`);
+    expect(d.toLowerCase()).not.toContain('sagemaker');
+  }
+});
+
+test('only the arm block role reads the arm secrets, and the block runner is denied them', () => {
+  ml.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({ Effect: 'Allow', Action: Match.arrayWith(['secretsmanager:GetSecretValue']), Resource: Match.stringLikeRegexp('recipe-arms') })]) },
+    Roles: [Match.objectLike({ Ref: Match.stringLikeRegexp('ArmRunRole') })],
+  });
+  ml.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({ Effect: 'Deny', Sid: 'DenyArmSecrets', Resource: Match.stringLikeRegexp('recipe-arms') })]) },
+    Roles: [Match.objectLike({ Ref: Match.stringLikeRegexp('BlockRunRole') })],
+  });
+  ml.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-recipe-arm', Environment: { Variables: Match.objectLike({ CEAP_BLOCKRUN_ROLE: 'arm' }) } });
+  ml.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-blockrun', Environment: { Variables: Match.objectLike({ CEAP_BLOCKRUN_ROLE: 'general' }) } });
+});
+
+test('block outputs under executions/ expire after 90 days', () => {
+  foundation.hasResourceProperties('AWS::S3::Bucket', {
+    BucketName: Match.stringLikeRegexp('artifacts'),
+    LifecycleConfiguration: { Rules: Match.arrayWith([Match.objectLike({ Id: 'RecipeRunOutputs', Prefix: 'executions/', ExpirationInDays: RECIPE_RUNS_DAYS, Status: 'Enabled' })]) },
+  });
+});
+
+test('the API starts the recipe flows and cannot read the arm secrets', () => {
+  const policies = JSON.stringify(control.findResources('AWS::IAM::Policy'));
+  expect(policies).toContain('stateMachine:ceap-test-recipe-score');
+  expect(policies).toContain('recipe-arms');
+  control.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: Match.objectLike({ CEAP_RECIPE_STATE_MACHINES: Match.stringLikeRegexp('ceap-test-recipe-train') }) } });
+});

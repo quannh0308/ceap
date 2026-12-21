@@ -1,0 +1,41 @@
+package main
+
+import (
+	"context"
+	"log"
+	"os"
+
+	"github.com/aws/aws-lambda-go/lambda"
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/cloudwatch"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
+	"github.com/quannh0308/ceap/services/internal/platform/obs"
+)
+
+const RoleArm = "arm"
+
+func main() {
+	obs.Install(os.Stdout)
+	ctx := context.Background()
+	cfg, err := awsconfig.LoadDefaultConfig(ctx)
+	if err != nil {
+		log.Fatalf("start blockrun: %v", err)
+	}
+	objects := s3.NewFromConfig(cfg)
+	stage, bucket := os.Getenv("CEAP_STAGE"), os.Getenv("CEAP_ARTIFACTS_BUCKET")
+	deps := runner.Deps{Store: mr.NewStore(dynamodb.NewFromConfig(cfg), objects, os.Getenv("CEAP_TABLE_NAME"), bucket), Objects: objects,
+		Bucket: bucket, Metrics: cloudwatch.NewFromConfig(cfg), Stage: stage, Handlers: Handlers()}
+	if os.Getenv("CEAP_BLOCKRUN_ROLE") == RoleArm {
+		deps.Secrets = mr.NewArmSecrets(secretsmanager.NewFromConfig(cfg), stage)
+	}
+	r := runner.New(deps)
+	lambda.Start(func(ctx context.Context, req runner.Request) (runner.Response, error) {
+		resp, err := r.Handle(ctx, req)
+		return resp, runner.AsLambdaError(err)
+	})
+}

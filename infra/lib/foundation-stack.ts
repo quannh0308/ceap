@@ -15,6 +15,9 @@ export interface FoundationStackProps extends StackProps {
   webUrl?: string;
 }
 
+export const RECIPE_RUNS_PREFIX = 'executions/';
+export const RECIPE_RUNS_DAYS = 90;
+
 export function pickRemovalPolicy(config: StageConfig): RemovalPolicy {
   return config.removal === 'destroy' ? RemovalPolicy.DESTROY : RemovalPolicy.RETAIN;
 }
@@ -36,7 +39,9 @@ export class FoundationStack extends Stack {
     addLandingLifecycle(landing);
     if (props.webUrl) addUploadCors(landing, props.webUrl);
     this.landing = landing;
-    this.artifacts = this.createBucket(config, 'artifacts', true);
+    const artifacts = this.createBucket(config, 'artifacts', true);
+    artifacts.addLifecycleRule({ id: 'RecipeRunOutputs', prefix: RECIPE_RUNS_PREFIX, expiration: Duration.days(RECIPE_RUNS_DAYS), noncurrentVersionExpiration: Duration.days(1) });
+    this.artifacts = artifacts;
     const pool = this.createUserPool(config);
     this.userPool = pool;
     this.userPoolClient = pool.addClient('CliClient', {

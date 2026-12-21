@@ -1,4 +1,5 @@
 import { slotRunArn } from './slot-states';
+import { RECIPE_FLOWS, recipeMachineArn } from './recipe-states';
 import { AuditArchive } from './audit-archive';
 import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps, Validations } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
@@ -501,12 +502,12 @@ export class ControlStack extends Stack {
       CEAP_DATA_JOBS_USD: String(config.limits.dataJobsUsd), CEAP_UPLOAD_MAX_BYTES: String(config.upload.maxBytes),
       CEAP_OPEN_BUCKETS: JSON.stringify(config.openBuckets),
       CEAP_SOURCE_ACCOUNTS: config.sourceAccounts.join(','),
-      CEAP_ANOMALY_JOB: anomalyJobName(config),
-      CEAP_ROLLUP_JOB: rollupJobName(config), CEAP_CUBE_JOB: cubeJobName(config),
+      CEAP_ANOMALY_JOB: anomalyJobName(config), CEAP_ROLLUP_JOB: rollupJobName(config), CEAP_CUBE_JOB: cubeJobName(config),
       CEAP_CUBE_SIZING: JSON.stringify({ maxWorkers: config.glue.maxWorkers, rowsPerWorkerSecond: config.glue.tableRowsPerWorkerSecond, targetHours: config.glue.targetHours }),
       CEAP_STATUS_JOB: statusJobName(config),
       CEAP_BRAIN_JOB: brainJobName(config), CEAP_MONITOR_JOB: monitorJobName(config), CEAP_FORECAST_JOB: finderJobName(config, 'find-forecast'),
       CEAP_BRAINLEARN_STATE_MACHINE: brainLearnArn(config), CEAP_OUTCOMESCORE_STATE_MACHINE: outcomeScoreArn(config), CEAP_SLOTRUN_STATE_MACHINE: slotRunArn(config),
+      CEAP_RECIPE_STATE_MACHINES: JSON.stringify(Object.fromEntries(RECIPE_FLOWS.map((f) => [f, recipeMachineArn(config, f)]))),
     };
   }
 
