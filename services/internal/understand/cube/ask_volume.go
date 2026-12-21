@@ -52,7 +52,7 @@ func (g grammar) moneyByBand(bands Cells) (found, bool) {
 	shown := kept[:min(MaxRateParts, len(kept))]
 	parts := make([]string, 0, len(shown)+1)
 	for i, c := range shown {
-		label := bandWords(c.Key[0])
+		label := BandWords(c.Key[0])
 		putLabel(n, fmt.Sprintf("label_%d", i), label)
 		parts = append(parts, fmt.Sprintf("%s %s of the %s (%s rows)", label, pctN(n, fmt.Sprintf("amount_%d", i), c.N["s_amount"]/all), words(p.Amount),
 			fmtN(n.put(fmt.Sprintf("rows_%d", i), c.N["rows"], 0), 0)))
@@ -65,7 +65,7 @@ func (g grammar) moneyByBand(bands Cells) (found, bool) {
 		Slots: map[string]string{"dimension": words(p.Amount) + " band", "metric": words(p.Amount)}, Metric: "share of " + words(p.Amount),
 		Formula: "sum of " + words(p.Amount) + " by band over the total", Columns: []string{p.Amount}, Method: MethodAggregate, Readiness: ReadyNow}
 	a := Answer{Strength: StrengthObserved, SQL: []string{bands.SQL}, Numbers: n, Text: fmt.Sprintf("Share of %s by band, largest first: %s.", words(p.Amount), strings.Join(parts, "; ")),
-		Where: fmt.Sprintf("%s band %s, %s of %s", words(p.Amount), bandWords(top.Key[0]), pct(top.N["s_amount"]/all), words(p.Amount))}
+		Where: fmt.Sprintf("%s band %s, %s of %s", words(p.Amount), BandWords(top.Key[0]), pct(top.N["s_amount"]/all), words(p.Amount))}
 	return found{q: q, a: a, lever: ActForecast, support: g.rows, share: top.N["s_amount"] / all, what: fmt.Sprintf("%s of %s", pct(top.N["s_amount"]/all), words(p.Amount))}, true
 }
 

@@ -18,7 +18,7 @@ func passedRun(finder string) Run {
 
 func TestTheForecastPageNamesTheZoneAndItsRange(t *testing.T) {
 	rows := []readout.Row{{"rides", "162", "hour", "2017-01-03 18:00:00.000 UTC", "797.2", "662", "892", "750"}}
-	p := BuildPage(Forecast, passedRun(Forecast), rows, pageZones, "")
+	p := BuildPage(Forecast, passedRun(Forecast), rows, pageZones, "", "")
 	want := "Midtown East (Manhattan), Tue 3 Jan 2017 18:00: 797 rides expected (80% range 662 to 892); the same time last week had 750."
 	if len(p.Found) != 1 || p.Found[0] != want {
 		t.Fatalf("found %q", p.Found)
@@ -33,7 +33,7 @@ func TestTheAnomalyPageShowsZonesByNameAndOtherEntitiesOnlyAsCounts(t *testing.T
 		{"entity", "", "", "card", "4242424242424242", "", "", "", "", "", ""},
 		{"time", "138 at 2", "2013-07-29 02:00:00.000000 UTC", "place", "", "772", "2.9", "", "", "", ""},
 	}
-	p := BuildPage(Anomalies, passedRun(Anomalies), rows, pageZones, "is fraud")
+	p := BuildPage(Anomalies, passedRun(Anomalies), rows, pageZones, "is fraud", "")
 	text := strings.Join(p.Found, "\n")
 	for _, want := range []string{"104,771 unusual hours across 1,296 zone and hour series it watched.", "7 of 6,139 cards look unusual.", "Of the unusual cards, 57.1% have fraud rows, against 65.1% of all cards.",
 		"Unusual zone: Battery Park (Manhattan).", "LaGuardia Airport (Queens), Mon 29 Jul 2013 02:00: 772 against 2.9 expected."} {
@@ -52,7 +52,7 @@ func TestTheChangesPageSaysTheLargestChangesAndTheirPart(t *testing.T) {
 		{"change", "rides", "month", "2015-07-01", "430247", "377985", "", "", ""},
 		{"count_part", "rides", "week", "2015-06-29", "", "", "place", "162", "-10473"},
 	}
-	p := BuildPage(Changes, passedRun(Changes), rows, pageZones, "")
+	p := BuildPage(Changes, passedRun(Changes), rows, pageZones, "", "")
 	if len(p.Found) != 3 || p.Found[0] != "Rides fell 12.2% from the week of 29 Jun 2015: on average 430,537 a day before it, since the week of 30 Jun 2014, and 378,170 a day after it, until the week of 27 Jun 2016." ||
 		p.Found[1] != "Rides fell 12.1% from Jul 2015: on average 430,247 a day before it, since the start of the data, and 377,985 a day after it, until the end of the data." ||
 		p.Found[2] != "Midtown East (Manhattan) holds 20.0% of the largest change." {
@@ -67,7 +67,7 @@ func TestTheChangesPageLeavesOutAFlatChangeAndAPartWithNoValue(t *testing.T) {
 		{"count_part", "rides", "month", "2015-07-01", "", "", "place", "", "-30000"},
 		{"count_part", "rides", "month", "2015-07-01", "", "", "place", "162", "-10473"},
 	}
-	p := BuildPage(Changes, passedRun(Changes), rows, pageZones, "")
+	p := BuildPage(Changes, passedRun(Changes), rows, pageZones, "", "")
 	if len(p.Found) != 2 || strings.Contains(strings.Join(p.Found, " "), "fell 0.0%") || strings.HasPrefix(p.Found[1], " holds") {
 		t.Fatalf("found %q", p.Found)
 	}
@@ -77,11 +77,11 @@ func TestTheIdeasPageCountsEveryVerdictAndShowsHeldTextOnlyWhenItsJudgePassed(t 
 	rows := []readout.Row{{"held", "Weekday rides rose 4%.", "true"}, {"did_not_hold", "", "false"}, {"cannot_check", "", "false"}, {"cannot_check", "", "false"}}
 	failed := passedRun(Ideas)
 	failed.Judge.Passed = false
-	p := BuildPage(Ideas, failed, rows, nil, "")
+	p := BuildPage(Ideas, failed, rows, nil, "", "")
 	if len(p.Found) != 1 || p.Found[0] != "4 ideas tested: 1 held, 1 did not hold and 2 could not be checked. 1 held idea is new." {
 		t.Fatalf("failed judge %q", p.Found)
 	}
-	if p := BuildPage(Ideas, passedRun(Ideas), rows, nil, ""); len(p.Found) != 2 || p.Found[1] != "Weekday rides rose 4%." {
+	if p := BuildPage(Ideas, passedRun(Ideas), rows, nil, "", ""); len(p.Found) != 2 || p.Found[1] != "Weekday rides rose 4%." {
 		t.Fatalf("passed judge %q", p.Found)
 	}
 	body, _ := json.Marshal(Run{Finder: "hypotheses", RunID: "r1", State: stateSucceeded})
@@ -170,8 +170,34 @@ func TestAnAtMostCheckAndABaselineOnlyForecastSayWhatTheyMean(t *testing.T) {
 
 func TestAShareChangeReadsAsAPercentAndNamesItsWindow(t *testing.T) {
 	rows := []readout.Row{{"change", "outcome_share", "month", "2020-01-01", "0.0043", "0.0020", "", "", "", "2013-02-01", ""}}
-	p := BuildPage(Changes, passedRun(Changes), rows, nil, "is_fraud")
+	p := BuildPage(Changes, passedRun(Changes), rows, nil, "is_fraud", "")
 	if len(p.Found) != 1 || p.Found[0] != "The share of fraud rows fell 53.5% from Jan 2020: on average 0.43% before it, since Feb 2013, and 0.20% after it, until the end of the data." {
+		t.Fatalf("found %q", p.Found)
+	}
+}
+
+func TestAOneSeriesForecastWithNoPeakShowsItsForecastByTheNoun(t *testing.T) {
+	if sql := PageSQL("fin_trans", 2, Forecast, "r1"); !strings.Contains(sql, "WHERE peak OR NOT has_peak") || strings.Contains(sql, "AND peak AND") {
+		t.Fatalf("sql %s", sql)
+	}
+	rows := []readout.Row{
+		{"amount", "all", "day", "1999-01-01 00:00:00.000 UTC", "6012345.4", "5100000", "6900000", "5800000"},
+		{"count", "all", "day", "1999-01-01 00:00:00.000 UTC", "1234.4", "1100", "1400", ""},
+	}
+	p := BuildPage(Forecast, passedRun(Forecast), rows, nil, "", "transaction")
+	if len(p.Found) != 2 || p.Found[0] != "All rows, Fri 1 Jan 1999: 6,012,345 in amount expected (80% range 5,100,000 to 6,900,000); the same time last week had 5,800,000." ||
+		p.Found[1] != "All rows, Fri 1 Jan 1999: 1,234 transactions expected (80% range 1,100 to 1,400)." {
+		t.Fatalf("found %q", p.Found)
+	}
+}
+
+func TestAChangeCountsByTheNounAndWritesItsBandInWords(t *testing.T) {
+	rows := []readout.Row{
+		{"change", "transactions", "week", "2017-11-20", "100", "252.8", "", "", "", "", ""},
+		{"count_part", "transactions", "week", "2017-11-20", "", "", "amount_band", "1000.00 to 10000.00", "76.4"},
+	}
+	p := BuildPage(Changes, passedRun(Changes), rows, nil, "", "order line")
+	if len(p.Found) != 2 || !strings.HasPrefix(p.Found[0], "Order lines rose 152.8% from the week of 20 Nov 2017") || p.Found[1] != "1,000 to 10,000 holds 50.0% of the largest change." {
 		t.Fatalf("found %q", p.Found)
 	}
 }

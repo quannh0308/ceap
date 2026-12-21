@@ -249,7 +249,7 @@ func txBands(p Plan, bands Cells) Statement {
 		rows += c.N["rows"]
 	}
 	top := slices.MaxFunc(bands.Rows, func(a, b Cell) int { return cmp.Compare(a.N["rows"], b.N["rows"]) })
-	text := fmt.Sprintf("The most common %s band is %s, with %s of %s (%s of %s).", words(p.Amount), bandWords(top.Key[0]), pct(top.N["rows"]/rows), rowsNoun(p), count(top.N["rows"]), count(rows))
+	text := fmt.Sprintf("The most common %s band is %s, with %s of %s (%s of %s).", words(p.Amount), BandWords(top.Key[0]), pct(top.N["rows"]/rows), rowsNoun(p), count(top.N["rows"]), count(rows))
 	return Statement{ID: "bands", Text: text, Value: round(100*top.N["rows"]/rows, 1), Unit: UnitShare, Denominator: rowsNoun(p),
 		SQL: bands.SQL, Cells: bands.Where, Chart: ChartBar, Points: linePoints(bands, func(c Cell) float64 { return c.N["rows"] }), Size: 0.4}
 }
@@ -372,9 +372,9 @@ func number(s string) float64 {
 	return v
 }
 
-// bandWords writes an amount band such as "100000.00 to 1000000.00" as "100,000 to 1,000,000". The cube writes a
+// BandWords writes an amount band such as "100000.00 to 1000000.00" as "100,000 to 1,000,000". The cube writes a
 // negative band as its size with a sign in front, so "-100.00 to 1000.00" is -1,000 to -100.
-func bandWords(band string) string {
+func BandWords(band string) string {
 	neg := strings.HasPrefix(band, "-")
 	lo, hi, ok := strings.Cut(strings.TrimPrefix(band, "-"), " to ")
 	if !ok {

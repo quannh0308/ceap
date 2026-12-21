@@ -337,7 +337,7 @@ func (g grammar) rateQuestions(types, bands Cells) []found {
 			if by.col == "" || len(by.cells.Rows) < 2 {
 				continue
 			}
-			text, top, n, share, ok := rateBy(by.cells.Rows, func(c Cell) string { return bandWords(c.Key[0]) })
+			text, top, n, share, ok := rateBy(by.cells.Rows, func(c Cell) string { return BandWords(c.Key[0]) })
 			if !ok {
 				continue
 			}

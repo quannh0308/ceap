@@ -138,7 +138,7 @@ func PageSQL(dataset string, version int, finder, runID string) string {
 	t := table(dataset, finder)
 	switch finder {
 	case Forecast:
-		return fmt.Sprintf(`SELECT measure, series, grain, CAST("at" AS varchar), value, low, high, baseline FROM (SELECT *, row_number() OVER (PARTITION BY measure ORDER BY value DESC) AS n FROM %s %s AND judge_passed AND peak AND method = 'xgboost' AND band = '1-7') WHERE n <= 4 ORDER BY measure, value DESC`, t, where)
+		return fmt.Sprintf(`SELECT measure, series, grain, CAST("at" AS varchar), value, low, high, baseline FROM (SELECT *, row_number() OVER (PARTITION BY measure ORDER BY value DESC) AS n FROM (SELECT *, bool_or(peak) OVER (PARTITION BY measure) AS has_peak FROM %s %s AND judge_passed AND method = 'xgboost' AND band = '1-7') WHERE peak OR NOT has_peak) WHERE n <= 4 ORDER BY measure, value DESC`, t, where)
 	case Segments:
 		return fmt.Sprintf(`SELECT entity_kind, coalesce(name, ''), size FROM %s %s AND judge_passed AND row_kind = 'group' ORDER BY size DESC LIMIT %d`, t, where, maxPageLines)
 	case Anomalies:
@@ -149,19 +149,19 @@ func PageSQL(dataset string, version int, finder, runID string) string {
 	return fmt.Sprintf(`SELECT verdict, coalesce(text, ''), coalesce(novel, false) FROM %s %s`, t, where)
 }
 
-// BuildPage turns the rows of PageSQL into plain lines. Entity keys never show: a zone shows by its name when the zone
+// BuildPage turns the rows of PageSQL into plain lines, counting rows by the family's noun when it has one. Entity keys never show: a zone shows by its name when the zone
 // lookup holds it, and any other entity shows only as a count. Ideas show their held text only when the judge passed.
-func BuildPage(finder string, r Run, rows []readout.Row, names cube.ZoneNames, label string) Page {
+func BuildPage(finder string, r Run, rows []readout.Row, names cube.ZoneNames, label, noun string) Page {
 	p := Page{Finder: finder, RunID: r.RunID, Found: []string{}}
 	switch finder {
 	case Forecast:
-		p.Found = forecastLines(rows, names)
+		p.Found = forecastLines(rows, names, noun)
 	case Segments:
 		p.Found = segmentLines(rows)
 	case Anomalies:
 		p.Found, p.Labels = anomalyLines(rows, names, label)
 	case Changes:
-		p.Found = changeLines(rows, names, label)
+		p.Found = changeLines(rows, names, label, noun)
 	default:
 		p.Found = ideaLines(rows, r.Passed())
 	}
@@ -171,7 +171,7 @@ func BuildPage(finder string, r Run, rows []readout.Row, names cube.ZoneNames, l
 	return p
 }
 
-func forecastLines(rows []readout.Row, names cube.ZoneNames) []string {
+func forecastLines(rows []readout.Row, names cube.ZoneNames, noun string) []string {
 	var out []string
 	for _, r := range rows {
 		if len(r) < 8 {
@@ -181,7 +181,7 @@ func forecastLines(rows []readout.Row, names cube.ZoneNames) []string {
 		if at.IsZero() {
 			continue
 		}
-		line := fmt.Sprintf("%s, %s: %s %s expected (80%% range %s to %s)", whereOf(r[1], names), when(at, r[2]), round(readFloat(r[4])), unitWord(r[0]),
+		line := fmt.Sprintf("%s, %s: %s %s expected (80%% range %s to %s)", whereOf(r[1], names), when(at, r[2]), round(readFloat(r[4])), unitWord(r[0], noun),
 			round(readFloat(r[5])), round(readFloat(r[6])))
 		if b := strings.TrimSpace(r[7]); b != "" {
 			line += fmt.Sprintf("; the same time last week had %s", round(readFloat(b)))
@@ -262,7 +262,7 @@ func entityLine(r readout.Row, names cube.ZoneNames) []string {
 // minMove is the smallest relative change a line names: a smaller one reads as 0.0%, which says nothing changed.
 const minMove = 0.0005
 
-func changeLines(rows []readout.Row, names cube.ZoneNames, label string) []string {
+func changeLines(rows []readout.Row, names cube.ZoneNames, label, noun string) []string {
 	var changes, parts []string
 	var first float64
 	for _, r := range rows {
@@ -271,7 +271,7 @@ func changeLines(rows []readout.Row, names cube.ZoneNames, label string) []strin
 		}
 		switch {
 		case r[0] == "change":
-			line, move := changeLine(r, label)
+			line, move := changeLine(r, label, noun)
 			if line != "" && len(changes) == 0 {
 				first = move
 			}
@@ -286,7 +286,7 @@ func changeLines(rows []readout.Row, names cube.ZoneNames, label string) []strin
 }
 
 // changeLine says one change point and returns its move, after minus before.
-func changeLine(r readout.Row, label string) (line string, move float64) {
+func changeLine(r readout.Row, label, noun string) (line string, move float64) {
 	before, after := readFloat(r[4]), readFloat(r[5])
 	at := readTime(r[3])
 	if before == 0 || at.IsZero() || math.Abs(after-before)/math.Abs(before) < minMove {
@@ -296,7 +296,7 @@ func changeLine(r readout.Row, label string) (line string, move float64) {
 	if len(r) >= 11 {
 		since, until = readTime(r[9]), readTime(r[10])
 	}
-	return changeSentence(r[1], r[2], label, at, since, until, before, after) + ".", after - before
+	return changeSentence(nounMeasure(r[1], noun), r[2], label, at, since, until, before, after) + ".", after - before
 }
 
 // changeSentence says a change point with the averages before and after it and the windows they cover, so a reader
@@ -324,8 +324,11 @@ func changeSentence(measure, grain, label string, at, since, until time.Time, be
 
 func partLine(r readout.Row, names cube.ZoneNames, move float64) string {
 	part := r[7]
-	if r[6] == "place" {
+	switch {
+	case r[6] == "place":
 		part, _ = placeOf(r[7], names)
+	case strings.Contains(r[7], " to "):
+		part = cube.BandWords(r[7])
 	}
 	return fmt.Sprintf("%s holds %s of the largest change.", sentence(part), pct(readFloat(r[8])/move))
 }
@@ -380,10 +383,24 @@ func whereOf(series string, names cube.ZoneNames) string {
 	return sentence(strings.ReplaceAll(where, "_", " "))
 }
 
-// unitWord is how a forecast value reads: speed in mph, anything else by its measure name.
-func unitWord(measure string) string {
-	if measure == "speed" {
+// unitWord is how a forecast value reads: speed in mph, a count by the family's noun, an amount as money moved, anything
+// else by its measure name.
+func unitWord(measure, noun string) string {
+	switch measure {
+	case "speed":
 		return "mph"
+	case "count":
+		return nounMeasure("rows", noun)
+	case "amount":
+		return "in amount"
+	}
+	return nounMeasure(measure, noun)
+}
+
+// nounMeasure names a row count by the family's noun, such as "order lines" for a shop's transactions.
+func nounMeasure(measure, noun string) string {
+	if noun != "" && (measure == "transactions" || measureWord(measure) == "rows") {
+		return plural(noun)
 	}
 	return measureWord(measure)
 }

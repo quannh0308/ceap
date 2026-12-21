@@ -272,15 +272,15 @@ func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	if c == nil || c.Before == 0 || c.At.IsZero() {
 		return Item{}, false
 	}
-	measure := c.Measure
-	if out.Noun != "" && (measure == "transactions" || measureWord(measure) == "rows") {
-		measure = plural(out.Noun)
-	}
+	measure := nounMeasure(c.Measure, out.Noun)
 	text := changeSentence(measure, c.Grain, out.Label, c.At, c.Since, c.Until, c.Before, c.After) + "."
 	place := false
 	if c.HasPart && c.After != c.Before && strings.TrimSpace(c.Part) != "" {
 		share := c.PartValue / (c.After - c.Before)
 		part := codeValue(c.Dimension, c.Part, out.Meanings)
+		if strings.Contains(c.Part, " to ") {
+			part = cube.BandWords(c.Part)
+		}
 		if c.Dimension == "place" {
 			part, place = placeOf(c.Part, names)
 		}

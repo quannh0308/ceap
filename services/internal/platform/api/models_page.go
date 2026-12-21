@@ -24,7 +24,7 @@ const (
 	pageVersions = 10
 	reasonCap    = 300
 	// pageFormat is part of a kept page's key, so a change to the page words reads the run again.
-	pageFormat = 5
+	pageFormat = 6
 )
 
 // modelRuns reads the run records of the shown version and the versions before it, newest version first.
@@ -71,7 +71,7 @@ func (s *Server) readPage(ctx context.Context, f home.Family, p cube.Plan, finde
 	if len(f.Labels) > 0 {
 		label = strings.ReplaceAll(f.Labels[0].Column, "_", " ")
 	}
-	page := findings.BuildPage(finder, r, rows, names, label)
+	page := findings.BuildPage(finder, r, rows, names, label, p.Noun)
 	page.SQL, page.BuiltAt = sqlText, s.deps.Now().UTC().Format(time.RFC3339)
 	body, err := json.Marshal(page)
 	if err != nil {
