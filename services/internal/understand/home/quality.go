@@ -107,6 +107,17 @@ func rateSeverity(f Family, m Member, column string) string {
 	return SeverityMedium
 }
 
+// HighShare is the least share of rows an issue must reach to rate high; a key or contact field empty on a handful of
+// rows is a medium issue, not a high one.
+const HighShare = 0.01
+
+func scaleSeverity(severity string, share float64) string {
+	if severity == SeverityHigh && share < HighShare {
+		return SeverityMedium
+	}
+	return severity
+}
+
 func findEmpty(f Family, m Member) []Issue {
 	var out []Issue
 	for i := range m.Columns {
@@ -120,11 +131,16 @@ func findEmpty(f Family, m Member) []Issue {
 			continue
 		}
 		empty := c.NullCount - min(f.rowsBefore(m.Dataset, c.Name), c.NullCount)
-		if float64(empty) <= MinRequestShare*float64(m.Rows) && empty < c.NullCount {
+		if float64(empty) <= MinRequestShare*float64(m.Rows) {
+			if why, ok := f.emptyReason(m, c); ok && empty == c.NullCount {
+				out = append(out, Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + labelColumn(m.Role, c.Name), Dataset: m.Dataset, Column: c.Name,
+					Count: empty, Of: m.Rows, Unit: unitOf(f, m), Share: float64(empty) / float64(m.Rows), FixBy: FixSource, Severity: SeverityLow, Expected: why})
+			}
 			continue
 		}
+		share := float64(empty) / float64(m.Rows)
 		issue := Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + labelColumn(m.Role, c.Name), Dataset: m.Dataset, Column: c.Name,
-			Count: empty, Of: m.Rows, Unit: unitOf(f, m), Share: float64(empty) / float64(m.Rows), FixBy: FixSource, Severity: rateSeverity(f, m, c.Name)}
+			Count: empty, Of: m.Rows, Unit: unitOf(f, m), Share: share, FixBy: FixSource, Severity: scaleSeverity(rateSeverity(f, m, c.Name), share)}
 		switch {
 		case customerFilled.MatchString(plain(c.Name)):
 			issue.FixBy = FixCustomers

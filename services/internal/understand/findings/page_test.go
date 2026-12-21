@@ -60,6 +60,19 @@ func TestTheChangesPageSaysTheLargestChangesAndTheirPart(t *testing.T) {
 	}
 }
 
+func TestTheChangesPageLeavesOutAFlatChangeAndAPartWithNoValue(t *testing.T) {
+	rows := []readout.Row{
+		{"change", "rides", "month", "2015-07-01", "430247", "377985", "", "", ""},
+		{"change", "amount", "month", "1997-12-01", "5929.52", "5928.29", "", "", ""},
+		{"count_part", "rides", "month", "2015-07-01", "", "", "place", "", "-30000"},
+		{"count_part", "rides", "month", "2015-07-01", "", "", "place", "162", "-10473"},
+	}
+	p := BuildPage(Changes, passedRun(Changes), rows, pageZones, "")
+	if len(p.Found) != 2 || strings.Contains(strings.Join(p.Found, " "), "fell 0.0%") || strings.HasPrefix(p.Found[1], " holds") {
+		t.Fatalf("found %q", p.Found)
+	}
+}
+
 func TestTheIdeasPageCountsEveryVerdictAndShowsHeldTextOnlyWhenItsJudgePassed(t *testing.T) {
 	rows := []readout.Row{{"held", "Weekday rides rose 4%.", "true"}, {"did_not_hold", "", "false"}, {"cannot_check", "", "false"}, {"cannot_check", "", "false"}}
 	failed := passedRun(Ideas)

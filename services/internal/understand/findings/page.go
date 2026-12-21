@@ -259,6 +259,9 @@ func entityLine(r readout.Row, names cube.ZoneNames) []string {
 	return []string{fmt.Sprintf("Unusual %s: %s.", strings.ReplaceAll(r[3], "_", " "), z.Label())}
 }
 
+// minMove is the smallest relative change a line names: a smaller one reads as 0.0%, which says nothing changed.
+const minMove = 0.0005
+
 func changeLines(rows []readout.Row, names cube.ZoneNames, label string) []string {
 	var changes, parts []string
 	var first float64
@@ -275,7 +278,7 @@ func changeLines(rows []readout.Row, names cube.ZoneNames, label string) []strin
 			if line != "" {
 				changes = append(changes, line)
 			}
-		case r[0] == "count_part" && first != 0:
+		case r[0] == "count_part" && first != 0 && strings.TrimSpace(r[7]) != "":
 			parts = append(parts, partLine(r, names, first))
 		}
 	}
@@ -286,7 +289,7 @@ func changeLines(rows []readout.Row, names cube.ZoneNames, label string) []strin
 func changeLine(r readout.Row, label string) (line string, move float64) {
 	before, after := readFloat(r[4]), readFloat(r[5])
 	at := readTime(r[3])
-	if before == 0 || at.IsZero() {
+	if before == 0 || at.IsZero() || math.Abs(after-before)/math.Abs(before) < minMove {
 		return "", 0
 	}
 	var since, until time.Time

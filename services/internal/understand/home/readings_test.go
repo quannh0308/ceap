@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 )
 
@@ -114,5 +115,20 @@ func TestAQualityFlagReadsEmptyAsNoFlag(t *testing.T) {
 		if ListsProblems(name) != want {
 			t.Errorf("%s: want %v", name, want)
 		}
+	}
+}
+
+func TestAHandfulOfBlanksAsksForNothingAndAFewMissingKeysAreNotHigh(t *testing.T) {
+	x := copyFacts(t, "nyc_yellow")
+	m := &x.Family.Members[0]
+	col := slices.IndexFunc(m.Columns, func(c dataset.ColumnProfile) bool { return c.Name == "improvement_surcharge" })
+	m.Columns[col].NullCount = 3
+	issues := FindIssues(x.Family, nil, nil)
+	i := slices.IndexFunc(issues, func(i Issue) bool { return i.ID == "empty:nyc_yellow:improvement_surcharge" })
+	if i < 0 || issues[i].Expected == "" || issues[i].ActionID != "" || issues[i].Severity != SeverityLow || slices.ContainsFunc(OpenIssues(issues), func(o Issue) bool { return o.ID == issues[i].ID }) {
+		t.Fatalf("3 blanks %+v", issues)
+	}
+	if scaleSeverity(SeverityHigh, 0.005) != SeverityMedium || scaleSeverity(SeverityHigh, 0.2) != SeverityHigh || scaleSeverity(SeverityLow, 0.5) != SeverityLow {
+		t.Fatal("severity scales with the share")
 	}
 }
