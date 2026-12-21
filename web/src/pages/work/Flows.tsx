@@ -1,9 +1,9 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useState } from 'react';
+import { Link, useLocation } from 'react-router-dom';
 import { useAppConfig } from '../../api/context';
 import { buildConsoleUrl } from '../../config';
 import { CardDiagram, DiagramLegend } from '../../ui/CardDiagram';
-import { describeChanges, describeFlow, describeSource, toStepCards } from './flowWords';
+import { describeChanges, describeFlow, describeSource, flowAnchor, toStepCards } from './flowWords';
 import type { Flow, Flows } from './queries';
 
 export const VIEW_KEY = 'ceap.pipelineView';
@@ -49,7 +49,7 @@ function FlowRow({ id, flow, engineer, plain }: { id: string; flow: Flow; engine
   const proposed = flow.state === 'proposed';
   const lane = { name: `Steps of ${flow.title}`, cards: toStepCards(id, flow, engineer) };
   return (
-    <section className={proposed ? 'flow-row flow-proposed' : 'flow-row'} aria-label={flow.title}>
+    <section className={proposed ? 'flow-row flow-proposed' : 'flow-row'} aria-label={flow.title} id={flowAnchor(flow.id)}>
       <h2 className="flow-title">{proposed && <span className="flow-tag">Proposed</span>} {flow.title}</h2>
       <p className="flow-meta">{describeFlow(flow)}</p>
       {flow.note && <p className={flow.drift ? 'flow-note' : 'flow-note muted'} role={flow.drift ? 'note' : undefined}>{flow.note}</p>}
@@ -59,9 +59,17 @@ function FlowRow({ id, flow, engineer, plain }: { id: string; flow: Flow; engine
   );
 }
 
+function useScrollToFlow(ready: boolean) {
+  const { hash } = useLocation();
+  useEffect(() => {
+    if (ready && hash.startsWith('#flow-')) document.getElementById(hash.slice(1))?.scrollIntoView?.({ block: 'start' });
+  }, [ready, hash]);
+}
+
 /** FlowsPanel draws the live flows, then at most 3 proposed ones, and announces state changes once per poll. */
 export function FlowsPanel({ id, data, plain }: { id: string; data: Flows; plain: boolean }) {
   const [view, setView] = useState(readView);
+  useScrollToFlow(data.flows.length > 0);
   const engineer = data.engineer && view === 'engineer';
   const live = data.flows.filter((f) => f.state === 'live');
   const proposed = data.flows.filter((f) => f.state === 'proposed');

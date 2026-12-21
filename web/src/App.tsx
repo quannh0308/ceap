@@ -34,6 +34,8 @@ import { ModelHealthPage } from './pages/work/ModelHealth';
 import { GapsPage, RemediesPage } from './pages/work/Remedy';
 import { ModelsPage } from './pages/work/ModelsPage';
 import { PipelinePage } from './pages/work/Pipeline';
+import { Recipes } from './pages/data/Recipes';
+import { RecipePage } from './pages/data/RecipePage';
 import { ReportsPage } from './pages/work/ReportsPage';
 import { AuditPage } from './pages/work/AuditPage';
 import { MemoPage } from './pages/work/MemoPage';
@@ -62,6 +64,8 @@ function renderDataHome() {
       <Route path="actions" element={<Actions />} />
       <Route path="brain" element={<Brain />} />
       <Route path="models/:finder" element={<ModelPage />} />
+      <Route path="recipes" element={<Recipes />} />
+      <Route path="recipes/:rid" element={<RecipePage />} />
       <Route path="brief" element={<Brief />} />
       <Route path="proposals" element={<Proposals />} />
       <Route path="details" element={<Navigate to="tables" replace />} />

@@ -108,6 +108,7 @@ function useSections(id: string): Section[] {
     { path: 'quality', label: 'Quality', count: countIssues(home) },
     { path: 'actions', label: 'Actions', count: useActionCount(id, soon) },
     { path: 'brain', label: 'What CEAP learned', count: countInUse(useBrain(id, soon).data) },
+    { path: 'recipes', label: 'Model recipes' },
     { path: 'details/tables', label: 'Tables and links', sub: true },
     { path: 'details/columns', label: 'Columns and checks', sub: true },
     { path: 'details/adds', label: 'Columns CEAP adds', sub: true },

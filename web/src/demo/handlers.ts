@@ -23,6 +23,7 @@ import { buildFlowHandlers } from './flows';
 import { buildAskHandlers } from './asks';
 import { buildOrgHandlers, createOrgState, type OrgState } from './org';
 import { buildImportHandlers, createImportState, type ImportState } from './imports';
+import { buildRecipeHandlers, createRecipesState, type RecipesState } from './recipes';
 
 type SchemaConfirmation = components['schemas']['SchemaConfirmation'];
 
@@ -46,6 +47,7 @@ export interface DemoState {
   docs?: DocState;
   org?: OrgState;
   imports?: ImportState;
+  recipes?: RecipesState;
   joins: Record<string, string[]>;
 }
 
@@ -157,5 +159,5 @@ export function buildDemoHandlers(base: string, state: DemoState = createDemoSta
 
 function buildDemoOrgHandlers(base: string, state: DemoState): HttpHandler[] {
   const ready = (id: string) => { state.datasets[id] = { ...state.datasets.online_retail, id, version: 1, status: 'READY' }; };
-  return [...buildOrgHandlers(base, (state.org ??= createOrgState())), ...buildImportHandlers(base, (state.imports ??= createImportState()), ready)];
+  return [...buildOrgHandlers(base, (state.org ??= createOrgState())), ...buildImportHandlers(base, (state.imports ??= createImportState()), ready), ...buildRecipeHandlers(base, (state.recipes ??= createRecipesState()), (id) => id in state.datasets)];
 }

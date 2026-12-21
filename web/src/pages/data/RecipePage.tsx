@@ -1,0 +1,158 @@
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Button } from '../../ui/Button';
+import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { BlockCard } from './BlockCard';
+import { BlockDetail } from './RecipeBlock';
+import { useAccept, useRollback, useStartExperiment, useStartRecipeRun } from './recipeQueries';
+import {
+  BLOCK_TITLES, CHAINS, PURPOSE_WORDS, blockSettings, isSwappable, liveVersion, moveLine, newestVersion, nextRun, pipelineLink, proposedVersion,
+  runsOf, scheduleOf, scheduleWords, settingsDiff, shortDay, unitWords, viewBlock,
+  type BlockName, type ChainName, type RecipeDetail, type RecipeJson, type RecipeVersionInfo,
+} from './recipeWords';
+import { useRecipe } from './recipeQueries';
+import '../../styles/recipes.css';
+
+interface PageProps {
+  family: string;
+  recipeId: string;
+  detail: RecipeDetail;
+}
+
+function liveWords(d: RecipeDetail): string {
+  if (!d.live) return 'Not live yet: accept a version to start it.';
+  return `Live: version ${d.live.recipeVersion}, model ${d.live.modelVersion}, accepted ${shortDay(d.live.acceptedAt)} by ${d.live.acceptedBy}`;
+}
+
+function summaryWords(r: RecipeJson, d: RecipeDetail): string {
+  const send = d.words.find((w) => w.block === 'send')?.sentence;
+  return [PURPOSE_WORDS[r.purpose ?? ''] ?? r.purpose, unitWords(r.unit?.kind), send].filter(Boolean).join(' · ');
+}
+
+function changedLines(detail: RecipeDetail, next: RecipeVersionInfo): string[] {
+  const live = liveVersion(detail);
+  if (!live) return [];
+  return (Object.keys(BLOCK_TITLES) as BlockName[]).flatMap((b) =>
+    settingsDiff(blockSettings(live, b).settings, blockSettings(next, b).settings).map((l) => `${BLOCK_TITLES[b]}, ${l}`));
+}
+
+function ProposalActions({ family, recipeId, detail, next }: PageProps & { next: RecipeVersionInfo }) {
+  const accept = useAccept(family, recipeId);
+  const experiment = useStartExperiment(family, recipeId);
+  const error = accept.error ?? experiment.error;
+  return (
+    <span className="recipe-actions">
+      {detail.live && <Button variant="text" onClick={() => experiment.mutate(next.version)} disabled={experiment.isPending}>Test it first</Button>}
+      <Button variant="tonal" onClick={() => accept.mutate({ recipeVersion: next.version })} disabled={accept.isPending}>{`Accept version ${next.version}`}</Button>
+      {error && <span role="alert">{error.message}</span>}
+      {experiment.isSuccess && <span role="status">The test started. Its result shows in Try a change.</span>}
+    </span>
+  );
+}
+
+function Proposal({ family, recipeId, detail }: PageProps) {
+  const next = proposedVersion(detail);
+  if (!next) return null;
+  const changed = changedLines(detail, next);
+  return (
+    <Banner tone="info" icon="info" action={<ProposalActions family={family} recipeId={recipeId} detail={detail} next={next} />}>
+      <p>{`Version ${next.version} waits for Accept. Made ${shortDay(next.at)} by ${next.madeBy}.`}</p>
+      {changed.length > 0 && <ul className="recipe-diff">{changed.map((c) => <li key={c}>{c}</li>)}</ul>}
+    </Banner>
+  );
+}
+
+function canRun(chain: ChainName, detail: RecipeDetail): chain is 'train' | 'score' {
+  return chain === 'train' || (chain === 'score' && !!detail.live);
+}
+
+function RunButton({ family, recipeId, detail, chain }: PageProps & { chain: ChainName }) {
+  const start = useStartRecipeRun(family, recipeId);
+  if (!canRun(chain, detail)) return null;
+  const recipeVersion = newestVersion(detail);
+  return (
+    <span className="recipe-actions">
+      <Button variant="text" onClick={() => start.mutate({ flow: chain, mode: chain === 'score' ? 'practice' : 'run', recipeVersion })} disabled={start.isPending}>
+        {chain === 'score' ? 'Practice run' : 'Run now'}
+      </Button>
+      {start.isError && <span role="alert" className="block-error">{start.error.message}</span>}
+      {start.isSuccess && <span role="status">Started.</span>}
+    </span>
+  );
+}
+
+function Chain({ family, recipeId, detail, chain }: PageProps & { chain: (typeof CHAINS)[number] }) {
+  const recipe = detail.recipe as RecipeJson;
+  const schedule = scheduleOf(recipe, chain.flow);
+  const next = nextRun(schedule, new Date());
+  if (chain.chain === 'events' && runsOf(detail.runs, 'events').length === 0) return null;
+  const when = chain.chain === 'experiment' ? 'when you test a change' : chain.chain === 'events' ? 'on each event' : scheduleWords(schedule);
+  return (
+    <section className="recipe-chain" aria-label={`${chain.title} chain`}>
+      <header className="recipe-chain-head">
+        <h3>{`${chain.title}, ${when}`}</h3>
+        <span className="recipe-actions">
+          <Link to={pipelineLink(family, chain.chain, recipeId)}>See it on the Pipeline tab</Link>
+          <RunButton family={family} recipeId={recipeId} detail={detail} chain={chain.chain} />
+        </span>
+      </header>
+      <ol className="block-chain">
+        {chain.blocks.map((b) => (
+          <BlockCard key={b} family={family} recipeId={recipeId} block={b} view={viewBlock(detail.runs, chain.flow, b, chain.blocks)}
+            source={recipe.blocks?.[b]?.source} sentence={detail.words.find((w) => w.block === b)?.sentence}
+            next={chain.chain === 'experiment' ? undefined : next} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} />
+        ))}
+      </ol>
+    </section>
+  );
+}
+
+function Changes({ family, recipeId, detail }: PageProps) {
+  const rollback = useRollback(family, recipeId);
+  const moves = [...detail.moves].sort((a, b) => b.at.localeCompare(a.at));
+  return (
+    <Card title="Changes" label="Changes">
+      {moves.length === 0 && <p className="muted">No change yet. The first Accept makes this recipe live.</p>}
+      <ul className="recipe-moves">
+        {moves.map((m, i) => {
+          const line = moveLine(m, i === 0);
+          const back = line.back;
+          return (
+            <li key={`${m.at}-${m.kind}`}>
+              <span>{line.text}</span>
+              {back && <Button variant="text" onClick={() => rollback.mutate({ recipeVersion: back.recipeVersion, modelVersion: back.modelVersion })} disabled={rollback.isPending}>{back.label}</Button>}
+            </li>
+          );
+        })}
+      </ul>
+      {rollback.isError && <p role="alert">{rollback.error.message}</p>}
+      {rollback.isSuccess && <p role="status">Rolled back. The next run uses the earlier version.</p>}
+    </Card>
+  );
+}
+
+function RecipeView({ family, recipeId, detail }: PageProps) {
+  const [params] = useSearchParams();
+  const recipe = detail.recipe as RecipeJson;
+  const open = params.get('block') as BlockName | null;
+  return (
+    <div className="recipe-page">
+      <PageHeader title={recipe.title ?? recipeId} subtitle={liveWords(detail)}>
+        <p className="recipe-summary">{summaryWords(recipe, detail)}</p>
+        <Link to={`/data/${family}/recipes`} className="back-link">All recipes</Link>
+      </PageHeader>
+      <Proposal family={family} recipeId={recipeId} detail={detail} />
+      {open && open in BLOCK_TITLES && <BlockDetail family={family} recipeId={recipeId} detail={detail} block={open} />}
+      {CHAINS.map((c) => <Chain key={c.chain} family={family} recipeId={recipeId} detail={detail} chain={c} />)}
+      <Changes family={family} recipeId={recipeId} detail={detail} />
+    </div>
+  );
+}
+
+/** RecipePage shows one model recipe as chains of blocks with the live pointer, its changes and one-click roll back. */
+export function RecipePage() {
+  const { id = '', rid = '' } = useParams();
+  const recipe = useRecipe(id, rid);
+  if (recipe.isError) return <ErrorState error={recipe.error} onRetry={() => void recipe.refetch()} />;
+  if (!recipe.data) return <Skeleton label="Reading the recipe" />;
+  return <RecipeView family={id} recipeId={rid} detail={recipe.data} />;
+}

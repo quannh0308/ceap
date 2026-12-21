@@ -1,0 +1,328 @@
+import type { components } from '../../api/schema';
+import { cents, count } from '../../lib/format';
+import type { Tone } from '../../ui/Chip';
+import { flowAnchor } from '../work/flowWords';
+
+export type RecipeDetail = components['schemas']['RecipeDetail'];
+export type RecipeRun = components['schemas']['RecipeRun'];
+export type RecipeMove = components['schemas']['RecipeMove'];
+export type RecipeSummary = components['schemas']['RecipeSummary'];
+export type RecipeSentence = components['schemas']['RecipeSentence'];
+export type RecipeVersionInfo = components['schemas']['RecipeVersionInfo'];
+export type RecipeBlockState = components['schemas']['RecipeBlockState'];
+export type BlockName = components['parameters']['RecipeBlock'];
+export type ChainName = 'train' | 'score' | 'experiment' | 'events';
+
+interface RecipeBlockJson {
+  source?: string;
+  version?: number;
+  settings?: Record<string, unknown>;
+  app?: { app: string };
+}
+
+export interface RecipeJson {
+  title?: string;
+  purpose?: string;
+  unit?: { kind?: string; key?: string[] };
+  approve?: string;
+  blocks?: Record<string, RecipeBlockJson>;
+}
+
+export const CHAINS: { chain: ChainName; flow: string; title: string; blocks: BlockName[] }[] = [
+  { chain: 'train', flow: 'train', title: 'Learn', blocks: ['data', 'features', 'target', 'train', 'judge', 'accept'] },
+  { chain: 'score', flow: 'score', title: 'Pick targets', blocks: ['score', 'store', 'monitor', 'filter', 'select', 'arm', 'send', 'measure'] },
+  { chain: 'experiment', flow: 'experiment', title: 'Try a change', blocks: ['setup', 'trial', 'compare', 'promote'] },
+  { chain: 'events', flow: 'events', title: 'Answer each event', blocks: ['score', 'filter', 'arm', 'send'] },
+];
+
+export const BLOCK_TITLES: Record<BlockName, string> = {
+  data: 'Data', features: 'Features', target: 'Target', train: 'Train', judge: 'Judge', accept: 'Accept',
+  score: 'Score', store: 'Store', monitor: 'Monitor', filter: 'Filter', select: 'Select', arm: 'Hold back', send: 'Send', measure: 'Measure',
+  setup: 'Set up', trial: 'Trial', compare: 'Compare', promote: 'Promote',
+};
+
+export const BLOCK_ROLES: Record<BlockName, string> = {
+  data: 'Reads the rows the model learns from.', features: 'Builds the inputs the model sees.', target: 'Says what the model learns to predict.',
+  train: 'Trains a new model.', judge: 'Checks the new model against its bar.', accept: 'Makes the new model live once it passes.',
+  score: 'Scores each unit with the live model.', store: 'Keeps the scores.', monitor: 'Watches the scores for drift.',
+  filter: 'Drops units that may not be asked.', select: 'Picks the targets.', arm: 'Holds some back so the result can be measured.',
+  send: 'Sends the list to its destination.', measure: 'Measures what the list changed.',
+  setup: 'Sets up a fair test of a change.', trial: 'Runs the change on the same data.', compare: 'Compares the change with the live recipe.',
+  promote: 'Offers the change for Accept when it wins.',
+};
+
+const SWAPPABLE: Record<string, BlockName[]> = {
+  forecast: ['data', 'features', 'target', 'filter', 'select', 'send', 'measure'],
+  classify: ['data', 'features', 'target', 'score', 'filter', 'select', 'send', 'measure'],
+  rank: ['data', 'features', 'target', 'score', 'filter', 'select', 'send', 'measure'],
+  segment: ['data', 'features', 'filter', 'select', 'send', 'measure'],
+};
+
+/** isSwappable says whether a person may put their own settings into a block of a recipe of this purpose. */
+export function isSwappable(purpose: string | undefined, block: BlockName): boolean {
+  return (SWAPPABLE[purpose ?? ''] ?? []).includes(block);
+}
+
+export const PURPOSE_WORDS: Record<string, string> = { forecast: 'Forecast', classify: 'Predict who', rank: 'Rank', segment: 'Groups' };
+
+const UNIT_WORDS: Record<string, string> = {
+  zone_hour: 'zone-hours', 'zone-hour': 'zone-hours', customer: 'customers', subscriber: 'subscribers', card: 'cards', account: 'accounts', order: 'orders',
+};
+
+export function unitWords(kind?: string): string {
+  return kind ? (UNIT_WORDS[kind] ?? kind.replace(/_/g, ' ')) : '';
+}
+
+const SOURCE_WORDS: Record<string, string> = { default: 'CEAP default', prompt: 'Your prompt', code: 'Your code' };
+
+export function sourceWords(source?: string): string {
+  return SOURCE_WORDS[source ?? 'default'] ?? 'CEAP default';
+}
+
+export type BlockStateName = 'ready' | 'running' | 'passed' | 'failed' | 'waiting for accept' | 'waiting for approval' | 'paused' | 'off';
+
+export const STATE_TONES: Record<BlockStateName, Tone> = {
+  ready: 'neutral', running: 'primary', passed: 'success', failed: 'error', 'waiting for accept': 'warning', 'waiting for approval': 'warning', paused: 'warning', off: 'neutral',
+};
+
+export interface BlockView {
+  state: BlockStateName;
+  run?: RecipeRun;
+  block?: RecipeBlockState;
+  reason?: string;
+}
+
+const PAUSED = /paused after \d+ failed runs/i;
+
+/** runsOf lists the runs of one chain, newest first; a single-block run counts only for its own block. */
+export function runsOf(runs: RecipeRun[], flow: string): RecipeRun[] {
+  return runs.filter((r) => r.flow === flow).sort((a, b) => (b.startedAt ?? '').localeCompare(a.startedAt ?? ''));
+}
+
+function isPaused(run?: RecipeRun): run is RecipeRun {
+  return run?.state === 'failed' && PAUSED.test(run.error ?? '');
+}
+
+function waitState(block: BlockName): BlockStateName {
+  return block === 'send' ? 'waiting for approval' : 'waiting for accept';
+}
+
+const RECORD_STATES: Record<string, BlockStateName> = { passed: 'passed', carried: 'passed', failed: 'failed', skipped: 'off' };
+
+function viewRecord(run: RecipeRun, rec: RecipeBlockState, block: BlockName): BlockView {
+  const state = rec.state === 'waiting' ? waitState(block) : (RECORD_STATES[rec.state] ?? 'running');
+  return state === 'failed' ? { state, run, block: rec, reason: run.error ?? rec.sentence ?? 'This block failed.' } : { state, run, block: rec };
+}
+
+function viewMissing(run: RecipeRun, block: BlockName, blocks: BlockName[]): BlockView {
+  const firstMissing = blocks.find((b) => !run.blocks.some((x) => x.block === b));
+  return { state: run.state === 'running' && firstMissing === block ? 'running' : 'ready', run };
+}
+
+/** viewBlock is a block's state, its newest run and that run's record of it, from the run records. */
+export function viewBlock(runs: RecipeRun[], flow: string, block: BlockName, blocks: BlockName[]): BlockView {
+  const own = runsOf(runs, flow);
+  if (isPaused(own[0])) return { state: 'paused', run: own[0], reason: own[0].error };
+  const run = own.find((r) => r.mode !== 'single' || r.blocks.some((b) => b.block === block));
+  if (!run) return { state: 'ready' };
+  const rec = run.blocks.find((b) => b.block === block);
+  if (run.state === 'waiting' && run.waitingBlock === block) return { state: waitState(block), run, block: rec };
+  return rec ? viewRecord(run, rec, block) : viewMissing(run, block, blocks);
+}
+
+/** countWords says a block's counts: rows in, rows out and rows left out. */
+export function countWords(b?: RecipeBlockState): string {
+  if (!b) return '';
+  const parts: string[] = [];
+  if (b.in) parts.push(`${count(b.in)} in`);
+  if (b.out || b.in) parts.push(`${count(b.out ?? 0)} out`);
+  if (b.rejected) parts.push(`${count(b.rejected)} left out`);
+  return parts.join(' · ');
+}
+
+export function costWords(b?: RecipeBlockState): string {
+  if (b?.costUsd === undefined) return '';
+  return b.costUsd > 0 ? `Cost ${cents(b.costUsd)}` : 'No cost';
+}
+
+const REJECT_WORDS: Record<string, string> = {
+  opted_out: 'opted out', cool_down: 'in cool-down', cooldown: 'in cool-down', bad_score: 'had no usable score', ineligible: 'not eligible',
+  quality: 'failed a quality check', trust: 'failed a trust check', duplicate: 'already on a list', rate_limit: 'over the send limit', no_contact: 'had no contact',
+};
+
+/** rejectWords says why a filter left units out, largest first, such as "12 opted out, 40 in cool-down". */
+export function rejectWords(by?: Record<string, number>): string {
+  if (!by) return '';
+  return Object.entries(by).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
+    .map(([k, n]) => `${count(n)} ${REJECT_WORDS[k] ?? k.replace(/_/g, ' ')}`).join(', ');
+}
+
+const DAY_NAMES: Record<string, number> = { SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6 };
+const WEEKDAY = new Intl.DateTimeFormat('en-GB', { weekday: 'long', timeZone: 'UTC' });
+const SHORT_DAY = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
+const CLOCK = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' });
+
+export function scheduleOf(recipe: RecipeJson, flow: string): string {
+  const settings = recipe.blocks?.[flow === 'train' ? 'train' : 'score']?.settings;
+  return flow === 'train' || flow === 'score' ? String(settings?.schedule ?? '') : '';
+}
+
+const SCHEDULE_FORMS: { re: RegExp; words: (m: RegExpExecArray) => string }[] = [
+  { re: /^daily (\d{2}:\d{2})$/, words: (m) => `every day ${m[1]} UTC` },
+  { re: /^weekly (SUN|MON|TUE|WED|THU|FRI|SAT) (\d{2}:\d{2})$/, words: (m) => `every ${WEEKDAY.format(new Date(Date.UTC(2026, 0, 4 + DAY_NAMES[m[1]])))} ${m[2]} UTC` },
+  { re: /^monthly (\d{1,2}) (\d{2}:\d{2})$/, words: (m) => `every month on day ${m[1]}, ${m[2]} UTC` },
+  { re: /^on_new_version$/, words: () => 'on each new version of the data' },
+];
+
+/** scheduleWords says a recipe schedule in words; a chain with no schedule runs only when started. */
+export function scheduleWords(s: string): string {
+  for (const f of SCHEDULE_FORMS) {
+    const m = f.re.exec(s.trim());
+    if (m) return f.words(m);
+  }
+  return 'by hand';
+}
+
+/** nextRun is the next time a schedule fires after now, or undefined when the chain runs only when started. */
+export function nextRun(s: string, now: Date): Date | undefined {
+  const p = s.trim().split(/\s+/);
+  const clock = /^(\d{2}):(\d{2})$/.exec(p[p.length - 1] ?? '');
+  if (!clock) return undefined;
+  const fits = (d: Date): boolean => {
+    if (p[0] === 'daily' && p.length === 2) return true;
+    if (p[0] === 'weekly' && p.length === 3) return d.getUTCDay() === DAY_NAMES[p[1]];
+    if (p[0] === 'monthly' && p.length === 3) return d.getUTCDate() === Number(p[1]);
+    return false;
+  };
+  const next = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), Number(clock[1]), Number(clock[2])));
+  for (let i = 0; i < 62; i++) {
+    if (next.getTime() > now.getTime() && fits(next)) return next;
+    next.setUTCDate(next.getUTCDate() + 1);
+  }
+  return undefined;
+}
+
+export function shortDay(iso: string): string {
+  const d = new Date(iso);
+  return Number.isNaN(d.getTime()) ? iso : SHORT_DAY.format(d);
+}
+
+export function whenWords(d: Date): string {
+  return `${SHORT_DAY.format(d)} ${CLOCK.format(d)} UTC`;
+}
+
+function byWords(by: string): string {
+  if (by === 'auto' || by.startsWith('rule') || by.startsWith('auto')) return 'automatically';
+  return `by ${by}`;
+}
+
+export interface MoveLine {
+  text: string;
+  back?: { label: string; recipeVersion?: number; modelVersion?: number };
+}
+
+function backTo(m: RecipeMove, newest: boolean, label: string, model: boolean): MoveLine['back'] {
+  if (!newest || !m.from) return undefined;
+  if (model) return { label: `${label} model ${m.from.modelVersion}`, modelVersion: m.from.modelVersion };
+  return { label: `${label} version ${m.from.recipeVersion}`, recipeVersion: m.from.recipeVersion };
+}
+
+const MOVE_LINES: Record<RecipeMove['kind'], (m: RecipeMove, when: string, newest: boolean) => MoveLine> = {
+  auto_promote: (m, when, newest) => ({ text: `Retrained ${when}, now model ${m.to.modelVersion}.`, back: backTo(m, newest, 'Roll back to', true) }),
+  accept: (m, when, newest) => ({ text: `Accepted version ${m.to.recipeVersion}, ${when}, ${byWords(m.by)}.`, back: backTo(m, newest, 'Roll back to', false) }),
+  rollback: (m, when) => ({ text: `Rolled back to version ${m.to.recipeVersion}, model ${m.to.modelVersion}, ${when}, ${byWords(m.by)}.` }),
+  retire: (m, when, newest) => ({ text: `Retired model ${m.from?.modelVersion ?? m.to.modelVersion}, ${when}, ${byWords(m.by)}.`, back: backTo(m, newest, 'Bring back', true) }),
+};
+
+/** moveLine says one move of the live pointer, with the one-click way back where there is one. */
+export function moveLine(m: RecipeMove, newest: boolean): MoveLine {
+  return MOVE_LINES[m.kind](m, shortDay(m.at), newest);
+}
+
+export interface BlockVersion {
+  blockVersion: number;
+  recipeVersion: number;
+  source: string;
+  rawSource: 'default' | 'prompt' | 'code';
+  sentence: string;
+  settings?: Record<string, unknown>;
+  accepted: boolean;
+}
+
+function recipeOf(v: RecipeVersionInfo): RecipeJson | undefined {
+  return v.recipe as RecipeJson | undefined;
+}
+
+function versionOf(v: RecipeVersionInfo, block: BlockName, accepted: Set<number>): BlockVersion {
+  const b: RecipeBlockJson = recipeOf(v)?.blocks?.[block] ?? {};
+  const rawSource = (b.source ?? 'default') as BlockVersion['rawSource'];
+  const { sentence = '' } = blockSettings(v, block);
+  return { blockVersion: b.version ?? 1, recipeVersion: v.version, source: sourceWords(rawSource), rawSource, sentence, settings: b.settings, accepted: accepted.has(v.version) };
+}
+
+function sameBlock(a: BlockVersion, b: BlockVersion): boolean {
+  return a.blockVersion === b.blockVersion && JSON.stringify(a.settings) === JSON.stringify(b.settings);
+}
+
+/** blockVersions lists each version a block had, oldest first, with the first recipe version that carried it. */
+export function blockVersions(detail: RecipeDetail, block: BlockName): BlockVersion[] {
+  const accepted = new Set([...detail.moves.map((m) => m.to.recipeVersion), ...(detail.live ? [detail.live.recipeVersion] : [])]);
+  const out: BlockVersion[] = [];
+  for (const v of [...detail.versions].sort((a, b) => a.version - b.version)) {
+    const next = versionOf(v, block, accepted);
+    const last = out[out.length - 1];
+    if (last && sameBlock(last, next)) last.accepted ||= next.accepted;
+    else out.push(next);
+  }
+  return out;
+}
+
+/** blockSettings is one block's settings and sentence in a recipe version. */
+export function blockSettings(v: RecipeVersionInfo | undefined, block: BlockName): { settings?: Record<string, unknown>; sentence?: string } {
+  return { settings: v ? recipeOf(v)?.blocks?.[block]?.settings : undefined, sentence: v?.words?.find((w) => w.block === block)?.sentence };
+}
+
+/** liveVersion is the recipe version the live pointer names. */
+export function liveVersion(detail: RecipeDetail): RecipeVersionInfo | undefined {
+  return detail.versions.find((v) => v.version === detail.live?.recipeVersion);
+}
+
+/** newestVersion is the highest recipe version, which a run of a recipe with no live version uses. */
+export function newestVersion(detail: RecipeDetail): number | undefined {
+  return detail.live ? undefined : Math.max(...detail.versions.map((v) => v.version));
+}
+
+/** proposedVersion is the newest recipe version when it is newer than the live one. */
+export function proposedVersion(detail: RecipeDetail): RecipeVersionInfo | undefined {
+  const newest = [...detail.versions].sort((a, b) => b.version - a.version)[0];
+  const live = detail.live?.recipeVersion ?? 0;
+  return newest && newest.version > live ? newest : undefined;
+}
+
+function settingWords(v: unknown): string {
+  if (v === undefined || v === null) return 'not set';
+  if (typeof v === 'object') return JSON.stringify(v);
+  return String(v);
+}
+
+function settingName(k: string): string {
+  return k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+}
+
+/** settingsDiff says, in words, each setting that differs between two versions of a block. */
+export function settingsDiff(live?: Record<string, unknown>, proposed?: Record<string, unknown>): string[] {
+  const keys = [...new Set([...Object.keys(live ?? {}), ...Object.keys(proposed ?? {})])].sort();
+  return keys.filter((k) => JSON.stringify(live?.[k]) !== JSON.stringify(proposed?.[k]))
+    .map((k) => `${settingName(k)}: ${settingWords(live?.[k])} becomes ${settingWords(proposed?.[k])}`);
+}
+
+/** settingsWords says a block's settings in words, one per line. */
+export function settingsWords(settings?: Record<string, unknown>): string[] {
+  return Object.entries(settings ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${settingName(k)}: ${settingWords(v)}`);
+}
+
+/** pipelineLink is the recipe chain's flow on the Pipeline tab. */
+export function pipelineLink(family: string, chain: ChainName, recipeId: string): string {
+  return `/data/${family}/pipeline#${flowAnchor(`recipe-${chain}:${recipeId}`)}`;
+}
+

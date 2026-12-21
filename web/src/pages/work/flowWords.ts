@@ -123,3 +123,8 @@ export function describeChanges(flows: Flow[]): string {
 export function listWaiting(flows: Flow[]): { name: string; link?: string }[] {
   return flows.filter((f) => f.state === 'live').flatMap((f) => f.steps.filter((s) => s.state === 'waiting_for_you').map((s) => ({ name: s.name, link: s.link })));
 }
+
+/** flowAnchor is the page id of a flow on the Pipeline tab, so other pages can link to one flow. */
+export function flowAnchor(flowId: string): string {
+  return `flow-${flowId.replace(/[^A-Za-z0-9_-]/g, '-')}`;
+}

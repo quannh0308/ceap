@@ -1,0 +1,118 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useApi } from '../../api/context';
+import { readData } from '../../api/result';
+import type { BlockName } from './recipeWords';
+
+const POLL_MS = 15_000;
+
+export function useRecipes(id: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['recipes', id],
+    queryFn: async () => readData(await api.GET('/families/{id}/recipes', { params: { path: { id } } })),
+  });
+}
+
+export function useRecipe(id: string, rid: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['recipe', id, rid],
+    queryFn: async () => readData(await api.GET('/families/{id}/recipes/{rid}', { params: { path: { id, rid } } })),
+    refetchInterval: POLL_MS,
+  });
+}
+
+export function useBlockOutput(id: string, rid: string, runId: string | undefined, block: BlockName, enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['recipe-block-output', id, rid, runId, block],
+    queryFn: async () => readData(await api.GET('/families/{id}/recipes/{rid}/runs/{runId}/blocks/{block}', { params: { path: { id, rid, runId: runId ?? '', block } } })),
+    enabled: enabled && !!runId,
+    staleTime: Infinity,
+  });
+}
+
+function useRefresh(id: string, rid: string) {
+  const client = useQueryClient();
+  return () => Promise.all([client.invalidateQueries({ queryKey: ['recipe', id, rid] }), client.invalidateQueries({ queryKey: ['recipes', id] }), client.invalidateQueries({ queryKey: ['flows', id] })]);
+}
+
+export interface PointerTo {
+  recipeVersion?: number;
+  modelVersion?: number;
+}
+
+export function useAccept(id: string, rid: string) {
+  const api = useApi();
+  const refresh = useRefresh(id, rid);
+  return useMutation({
+    mutationFn: async (body: { recipeVersion?: number; runId?: string }) => readData(await api.POST('/families/{id}/recipes/{rid}/accept', { params: { path: { id, rid } }, body })),
+    onSuccess: refresh,
+  });
+}
+
+export function useRollback(id: string, rid: string) {
+  const api = useApi();
+  const refresh = useRefresh(id, rid);
+  return useMutation({
+    mutationFn: async (body: PointerTo) => readData(await api.POST('/families/{id}/recipes/{rid}/rollback', { params: { path: { id, rid } }, body })),
+    onSuccess: refresh,
+  });
+}
+
+export function useApprove(id: string, rid: string) {
+  const api = useApi();
+  const refresh = useRefresh(id, rid);
+  return useMutation({
+    mutationFn: async (runId: string) => readData(await api.POST('/families/{id}/recipes/{rid}/runs/{runId}/approve', { params: { path: { id, rid, runId } } })),
+    onSuccess: refresh,
+  });
+}
+
+export interface RunRequest {
+  flow: 'train' | 'score';
+  mode?: 'run' | 'practice' | 'single';
+  block?: string;
+  recipeVersion?: number;
+}
+
+export function useStartRecipeRun(id: string, rid: string) {
+  const api = useApi();
+  const refresh = useRefresh(id, rid);
+  return useMutation({
+    mutationFn: async (body: RunRequest) => readData(await api.POST('/families/{id}/recipes/{rid}/runs', { params: { path: { id, rid } }, body })),
+    onSuccess: refresh,
+  });
+}
+
+export function useStartExperiment(id: string, rid: string) {
+  const api = useApi();
+  const refresh = useRefresh(id, rid);
+  return useMutation({
+    mutationFn: async (recipeVersion: number) => readData(await api.POST('/families/{id}/recipes/{rid}/experiments', { params: { path: { id, rid } }, body: { recipeVersion } })),
+    onSuccess: refresh,
+  });
+}
+
+export interface BlockChange {
+  block: BlockName;
+  source?: 'default' | 'prompt' | 'code';
+  settings?: Record<string, unknown>;
+  acceptAfter?: boolean;
+}
+
+/** useProposeBlock makes a new recipe version with one block changed; a roll back to an accepted block is accepted at once. */
+export function useProposeBlock(id: string, rid: string) {
+  const api = useApi();
+  const refresh = useRefresh(id, rid);
+  return useMutation({
+    mutationFn: async ({ block, source, settings, acceptAfter }: BlockChange) => {
+      const saved = readData(await api.POST('/families/{id}/recipes/{rid}/blocks/{block}', { params: { path: { id, rid, block } }, body: { source, settings } }));
+      if (saved.saved && acceptAfter && saved.version) {
+        readData(await api.POST('/families/{id}/recipes/{rid}/accept', { params: { path: { id, rid } }, body: { recipeVersion: saved.version } }));
+      }
+      return saved;
+    },
+    onSuccess: refresh,
+  });
+}
