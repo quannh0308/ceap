@@ -46,7 +46,7 @@ def test_no_profiles_refuses_the_target(spark: SparkSession) -> None:
         train.run_target(context(spark, "target", "fxbnone", FakeS3()))
 
 
-def test_an_event_label_is_not_a_block_yet() -> None:
+def test_a_classify_recipe_with_neither_label_shape_is_refused() -> None:
     s3 = FakeS3()
     s3.objects[DATA] = json.dumps(
         {"data": {"compiled": {"purpose": "classify", "plan": {}}}}
@@ -55,5 +55,5 @@ def test_an_event_label_is_not_a_block_yet() -> None:
     argv = ["--flow_input", json.dumps(flow), "--block", "train", "--carry", "{}"]
     argv += ["--output_key", "o", "--artifacts_bucket", "b"]
     ctx = run.Context(flow, "train", {"data": DATA}, "b", s3, None, run.parse_args(argv))
-    with pytest.raises(run.BlockError, match="shop learn"):
+    with pytest.raises(run.BlockError, match="neither a column label nor an event label"):
         train.run_train(ctx)
