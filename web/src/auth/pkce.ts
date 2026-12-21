@@ -105,6 +105,8 @@ export async function signInWithShortPair(apiUrl: string, username: string, pass
     body: JSON.stringify({ username, password }),
   });
   if (response.status === 401) throw new Error('Wrong user or password');
-  if (!response.ok) throw new Error(`sign-in ${response.status}`);
+  if (response.status === 429) throw new Error('Too many sign-ins, try again in a few seconds');
+  if (response.status >= 500) throw new Error('Sign-in is busy or down for a moment, try again in a few seconds');
+  if (!response.ok) throw new Error(`Sign-in did not work (error ${response.status}), try again`);
   return (await response.json()) as Tokens;
 }

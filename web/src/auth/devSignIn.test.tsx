@@ -41,10 +41,15 @@ test('a wrong pair stays on the welcome page with an alert', async () => {
   expect(deps.kept.size).toBe(0);
 });
 
-test('another failure shows its status', async () => {
-  renderApp('/', { token: null, config: { stage: 'dev' }, deps: fakePkceDeps(loginFetch(503, [])) });
+test.each([
+  [429, 'Too many sign-ins, try again in a few seconds'],
+  [503, 'Sign-in is busy or down for a moment, try again in a few seconds'],
+  [403, 'Sign-in did not work (error 403), try again'],
+])('a %s failure shows a plain line', async (status, words) => {
+  renderApp('/', { token: null, config: { stage: 'dev' }, deps: fakePkceDeps(loginFetch(status, [])) });
   await submit('admin', 'admin');
-  expect(await screen.findByRole('alert')).toHaveTextContent('sign-in 503');
+  expect(await screen.findByRole('alert')).toHaveTextContent(words);
+  expect(screen.getByRole('alert')).not.toHaveTextContent(/sign-in \d/);
 });
 
 test.each(['test', 'prod'])('the %s stage shows no password form', (stage) => {
