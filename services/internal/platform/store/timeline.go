@@ -35,6 +35,10 @@ type timelineItem struct {
 	LastStarted string `dynamodbav:"lastStartedAt"`
 	EndedAt     string `dynamodbav:"endedAt"`
 	Outcome     string `dynamodbav:"outcome"`
+	FirstBegun  string `dynamodbav:"firstBegunAt"`
+	FirstEnded  string `dynamodbav:"firstEndedAt"`
+	Runs        int    `dynamodbav:"runs"`
+	Understood  string `dynamodbav:"understoodAt"`
 }
 
 func timelineSK(version int, step string) string {
@@ -46,13 +50,18 @@ func stamp(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000Z
 
 func (s *Timeline) Begin(ctx context.Context, id string, version int, step, trigger string, at time.Time) error {
 	return s.update(ctx, id, version, step,
-		"SET #st = :step, #sa = if_not_exists(#sa, :at), #tr = if_not_exists(#tr, :tr), #ls = :at",
-		map[string]types.AttributeValue{":step": stringValue(step), ":at": stringValue(stamp(at)), ":tr": stringValue(trigger)})
+		"SET #st = :step, #sa = if_not_exists(#sa, :at), #fb = if_not_exists(#fb, :at), #tr = if_not_exists(#tr, :tr), #ls = :at ADD #rn :one",
+		map[string]types.AttributeValue{":step": stringValue(step), ":at": stringValue(stamp(at)), ":tr": stringValue(trigger), ":one": &types.AttributeValueMemberN{Value: "1"}})
 }
 
 func (s *Timeline) Finish(ctx context.Context, id string, version int, step, outcome string, at time.Time) error {
-	return s.update(ctx, id, version, step, "SET #st = :step, #ea = :at, #oc = :o",
+	return s.update(ctx, id, version, step, "SET #st = :step, #ea = :at, #fe = if_not_exists(#fe, :at), #oc = :o",
 		map[string]types.AttributeValue{":step": stringValue(step), ":at": stringValue(stamp(at)), ":o": stringValue(outcome)})
+}
+
+// Close keeps, once, when the version was first understood; a later call keeps the first time.
+func (s *Timeline) Close(ctx context.Context, id string, version int, at time.Time) error {
+	return s.update(ctx, id, version, timeline.StepBrief, "SET #ua = if_not_exists(#ua, :at)", map[string]types.AttributeValue{":at": stringValue(stamp(at))})
 }
 
 func (s *Timeline) update(ctx context.Context, id string, version int, step, expr string, values map[string]types.AttributeValue) error {
@@ -66,7 +75,8 @@ func (s *Timeline) update(ctx context.Context, id string, version int, step, exp
 	return nil
 }
 
-var timelineNames = map[string]string{"#st": "step", "#sa": "startedAt", "#tr": "trigger", "#ls": "lastStartedAt", "#ea": "endedAt", "#oc": "outcome"}
+var timelineNames = map[string]string{"#st": "step", "#sa": "startedAt", "#tr": "trigger", "#ls": "lastStartedAt", "#ea": "endedAt", "#oc": "outcome", "#fb": "firstBegunAt", "#fe": "firstEndedAt",
+	"#rn": "runs", "#ua": "understoodAt"}
 
 // namesIn are the attribute names an update uses; DynamoDB refuses a name the expression does not use.
 func namesIn(expr string) map[string]string {
@@ -111,7 +121,8 @@ func convertMarks(items []timelineItem, prefix string) []timeline.Mark {
 			continue
 		}
 		out = append(out, timeline.Mark{Step: it.Step, Trigger: it.Trigger, StartedAt: parseStamp(it.StartedAt),
-			LastStarted: parseStamp(it.LastStarted), EndedAt: parseStamp(it.EndedAt), Outcome: it.Outcome})
+			LastStarted: parseStamp(it.LastStarted), EndedAt: parseStamp(it.EndedAt), Outcome: it.Outcome, FirstBegun: parseStamp(it.FirstBegun),
+			FirstEnded: parseStamp(it.FirstEnded), Runs: it.Runs, UnderstoodAt: parseStamp(it.Understood)})
 	}
 	return out
 }

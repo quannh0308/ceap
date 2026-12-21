@@ -1,6 +1,7 @@
 package timeline
 
 import (
+	"fmt"
 	"slices"
 	"time"
 
@@ -24,11 +25,20 @@ const (
 	Failed     = "failed"
 )
 
-// Row is one step of a version's path: when it started and ended, what started it and its state.
+// Row is one step of a version's path: when its first run started and ended, what started it and its state. A step
+// that ran again keeps its first run's times; Outcome says how often it ran again and when the last run ended.
 type Row struct {
 	Step, Name, Trigger, State, Outcome string
 	StartedAt, EndedAt                  time.Time
 	Seconds                             int
+}
+
+// briefRuns is what the brief's marks say beyond its first run: the kept understood time, the end and length of its
+// latest run, and whether its marks predate the run count.
+type briefRuns struct {
+	closed, lastEnd time.Time
+	lastSpan        time.Duration
+	reran, legacy   bool
 }
 
 // Timeline is a version's path from the upload to the written brief. Seconds runs from the upload to the brief, or to
@@ -40,6 +50,7 @@ type Timeline struct {
 	UploadedAt, UnderstoodAt time.Time
 	Seconds                  int
 	Rows                     []Row
+	brief                    briefRuns
 }
 
 type stepDef struct {
@@ -82,17 +93,30 @@ func Build(d dataset.Dataset, marks []Mark, now time.Time) Timeline {
 	for _, m := range marks {
 		byStep[m.Step] = m
 	}
-	byStep[StepUpload] = Mark{Step: StepUpload, Trigger: TriggerUpload, StartedAt: d.CreatedAt, LastStarted: d.CreatedAt, EndedAt: d.FlowStartedAt}
+	start := runStart(d)
+	upload := Mark{Step: StepUpload, Trigger: TriggerUpload, StartedAt: start, LastStarted: start, EndedAt: d.FlowStartedAt}
+	if !d.FlowStartedAt.IsZero() && d.FlowStartedAt.Before(start) {
+		upload.EndedAt = start
+	}
+	byStep[StepUpload] = upload
 	triggers := map[string]string{}
-	t := Timeline{Dataset: d.ID, Version: d.Version, UploadedAt: d.CreatedAt}
+	t := Timeline{Dataset: d.ID, Version: d.Version, UploadedAt: start}
 	for _, def := range steps {
-		m, ok := mergeCosts(byStep[def.step], d.Costs, def.costs)
+		first, again := firstRun(byStep[def.step])
+		m, ok := mergeCosts(first, d.Costs, def.costs)
 		if !ok {
 			continue
 		}
 		m.Trigger = cmpOr(m.Trigger, triggers[def.parent], TriggerEvent)
 		triggers[def.step] = m.Trigger
-		t.Rows = append(t.Rows, toRow(def, m, now))
+		r := toRow(def, m, now)
+		if again != "" {
+			r.Outcome = cmpJoin(r.Outcome, again)
+		}
+		t.Rows = append(t.Rows, r)
+		if def.step == StepBrief {
+			t.brief = readBriefRuns(byStep[StepBrief])
+		}
 	}
 	t.addWaiting(d)
 	t.finish(now)
@@ -119,6 +143,106 @@ func (t *Timeline) addFailure(d dataset.Dataset) {
 	if !t.UploadedAt.IsZero() && !end.IsZero() {
 		t.Seconds = int(max(0, end.Sub(t.UploadedAt).Seconds()))
 	}
+}
+
+// runStart is when the clock starts: the upload, or for an append dataset loaded again, the first step of the run
+// that loaded it, since an earlier run that failed is not part of understanding these rows.
+func runStart(d dataset.Dataset) time.Time {
+	if d.Kind != dataset.KindAppend || d.Runs < 2 {
+		return d.CreatedAt
+	}
+	var first time.Time
+	for i := range d.Costs {
+		c := &d.Costs[i]
+		s := c.StartedAt
+		if s.IsZero() || !c.ReservedAt.IsZero() && c.ReservedAt.Before(s) {
+			s = c.ReservedAt
+		}
+		if !s.IsZero() && (first.IsZero() || s.Before(first)) {
+			first = s
+		}
+	}
+	if first.After(d.CreatedAt) {
+		return first
+	}
+	return d.CreatedAt
+}
+
+// legacy is a mark written before runs were counted: its first run is read from its times.
+func legacy(m Mark) bool {
+	return m.FirstBegun.IsZero() || !m.FirstBegun.Equal(m.StartedAt)
+}
+
+// firstRun keeps a mark's first run and says in words how often it ran again. A legacy mark's first run is as long
+// as its latest one.
+func firstRun(m Mark) (Mark, string) {
+	again := m.Runs - 1
+	if legacy(m) {
+		again = 0
+		if m.LastStarted.After(m.StartedAt) {
+			again = -1
+		}
+	}
+	if again == 0 || m.StartedAt.IsZero() {
+		return m, ""
+	}
+	running := m.EndedAt.IsZero() || m.LastStarted.After(m.EndedAt)
+	lastEnd := m.EndedAt
+	first := m.FirstEnded
+	if legacy(m) {
+		first = time.Time{}
+		if !running {
+			first = m.StartedAt.Add(m.EndedAt.Sub(m.LastStarted))
+		}
+	}
+	m.LastStarted, m.EndedAt = m.StartedAt, first
+	words := "Ran again since"
+	if again > 0 {
+		words = fmt.Sprintf("Ran again %d %s since", again, map[bool]string{true: "time", false: "times"}[again == 1])
+	}
+	switch {
+	case running:
+		words += "; running again now"
+	case !lastEnd.IsZero():
+		words += "; the last run ended " + lastEnd.UTC().Format("2 Jan 15:04") + " UTC"
+	}
+	return m, words + "."
+}
+
+func readBriefRuns(m Mark) briefRuns {
+	b := briefRuns{closed: m.UnderstoodAt, legacy: legacy(m), reran: m.Runs > 1 || legacy(m) && m.LastStarted.After(m.StartedAt)}
+	if !m.EndedAt.IsZero() && !m.LastStarted.After(m.EndedAt) {
+		b.lastEnd, b.lastSpan = m.EndedAt, m.EndedAt.Sub(m.LastStarted)
+	}
+	return b
+}
+
+// end is when the brief left the version understood: the kept time, else the first brief written after every other
+// step ended. A brief written before them that ran again ends at its latest run, or for a legacy mark, whose runs
+// were not kept, at the other steps' end plus the length of a brief run.
+func (b briefRuns) end(first Row, last time.Time) (time.Time, bool) {
+	switch {
+	case first.State != StateDone:
+		return time.Time{}, false
+	case !b.closed.IsZero():
+		return b.closed, true
+	case !first.EndedAt.Before(last):
+		return first.EndedAt, true
+	case !b.reran:
+		return time.Time{}, false
+	case b.legacy && !b.lastEnd.IsZero():
+		return last.Add(b.lastSpan), true
+	case !b.lastEnd.Before(last) && !b.lastEnd.IsZero():
+		return b.lastEnd, true
+	}
+	return time.Time{}, false
+}
+
+func cmpJoin(a, b string) string {
+	if a == "" {
+		return b
+	}
+	return a + " " + b
 }
 
 func cmpOr(values ...string) string {
@@ -226,10 +350,11 @@ func (t *Timeline) finish(now time.Time) {
 	switch {
 	case t.Waiting != "":
 		t.State = WaitingFor
-	case !running && (models || !cube) && brief.State == StateDone && !brief.EndedAt.Before(last):
-		t.State, t.UnderstoodAt, end = Understood, brief.EndedAt, brief.EndedAt
 	default:
 		t.State = Working
+		if at, ok := t.brief.end(brief, last); ok && !running && (models || !cube) {
+			t.State, t.UnderstoodAt, end = Understood, at, at
+		}
 	}
 	if !t.UploadedAt.IsZero() {
 		t.Seconds = int(max(0, end.Sub(t.UploadedAt).Seconds()))

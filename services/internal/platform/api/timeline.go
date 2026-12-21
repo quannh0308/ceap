@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"log/slog"
+	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -95,6 +96,32 @@ func (s *Server) finishStep(ctx context.Context, versions []memberVersion, step,
 	}
 	at := s.deps.Now()
 	s.mark(ctx, versions, func(r timeline.Recorder, id string, v int) error { return r.Finish(ctx, id, v, step, outcome, at) })
+	if step == timeline.StepBrief {
+		s.closeUnderstood(ctx, versions)
+	}
+}
+
+// closeUnderstood keeps when each version was first understood, so a brief written later reads as a rerun.
+func (s *Server) closeUnderstood(ctx context.Context, versions []memberVersion) {
+	c, ok := s.deps.Timeline.(timeline.Closer)
+	if !ok || s.deps.Datasets == nil {
+		return
+	}
+	now := s.deps.Now().UTC()
+	s.mark(ctx, versions, func(r timeline.Recorder, id string, v int) error {
+		marks, err := r.ReadMarks(ctx, id, v)
+		if err != nil || slices.ContainsFunc(marks, func(m timeline.Mark) bool { return !m.UnderstoodAt.IsZero() }) {
+			return err
+		}
+		d, err := s.deps.Datasets.GetDatasetVersion(ctx, id, v)
+		if err != nil {
+			return err
+		}
+		if t := timeline.Build(d, marks, now); t.State == timeline.Understood {
+			return c.Close(ctx, id, v, t.UnderstoodAt)
+		}
+		return nil
+	})
 }
 
 // timeStep marks a family step's start, with the trigger the context names, and returns the call that marks its end.

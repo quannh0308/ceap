@@ -44,12 +44,23 @@ const (
 )
 
 // Mark is what was recorded of one step of one version: the first start, the latest start and end, and its trigger.
+// FirstBegun, FirstEnded and Runs are kept since runs were counted: FirstBegun equals StartedAt only then, so a mark
+// written before reads its first run from its times. UnderstoodAt is kept once on the brief, at the first brief that
+// left the version understood.
 type Mark struct {
 	Step                   string
 	Trigger                string
 	StartedAt, LastStarted time.Time
 	EndedAt                time.Time
 	Outcome                string
+	FirstBegun, FirstEnded time.Time
+	Runs                   int
+	UnderstoodAt           time.Time
+}
+
+// Closer keeps the time a version was first understood, once, so a later brief reads as a rerun.
+type Closer interface {
+	Close(ctx context.Context, dataset string, version int, at time.Time) error
 }
 
 // Recorder keeps the marks of a version. Begin keeps the first start and trigger of a step and moves its latest

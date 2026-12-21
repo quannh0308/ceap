@@ -133,3 +133,37 @@ func TestTheBriefIsWrittenAgainAfterTheQuestions(t *testing.T) {
 		t.Fatalf("marks when the brief was written %v", composer.seen)
 	}
 }
+
+type closingTimeline struct {
+	fakeTimeline
+	closed []time.Time
+}
+
+func (c *closingTimeline) Close(_ context.Context, _ string, _ int, at time.Time) error {
+	c.closed = append(c.closed, at)
+	return nil
+}
+
+func TestTheFirstBriefThatLeavesAVersionUnderstoodIsKept(t *testing.T) {
+	d := proposedRetail()
+	d.CreatedAt, d.FlowStartedAt = fixedNow.Add(-50*time.Minute), fixedNow.Add(-49*time.Minute)
+	d.Schema.Status, d.Schema.ConfirmedBy = dataset.SchemaConfirmed, dataset.ReadByCEAP
+	end := fixedNow.Add(-8 * time.Minute)
+	brief := timeline.Mark{Step: timeline.StepBrief, Trigger: timeline.TriggerEvent, StartedAt: fixedNow.Add(-9 * time.Minute), LastStarted: fixedNow.Add(-9 * time.Minute),
+		EndedAt: end, FirstBegun: fixedNow.Add(-9 * time.Minute), FirstEnded: end, Runs: 1}
+	rec := &closingTimeline{fakeTimeline: fakeTimeline{marks: []timeline.Mark{brief}}}
+	s := &Server{deps: Deps{Timeline: rec, Datasets: &fakeDatasets{latest: d}, Now: func() time.Time { return fixedNow }}}
+	s.finishStep(context.Background(), []memberVersion{{"online_retail", 1}}, timeline.StepBrief, "")
+	if len(rec.closed) != 1 || !rec.closed[0].Equal(end) {
+		t.Fatalf("closed %v", rec.closed)
+	}
+	rec.marks[0].UnderstoodAt = end
+	s.finishStep(context.Background(), []memberVersion{{"online_retail", 1}}, timeline.StepBrief, "")
+	if len(rec.closed) != 1 {
+		t.Fatalf("a kept time is closed again %v", rec.closed)
+	}
+	s.finishStep(context.Background(), []memberVersion{{"online_retail", 1}}, timeline.StepQuestions, "")
+	if len(rec.closed) != 1 {
+		t.Fatalf("only the brief closes %v", rec.closed)
+	}
+}
