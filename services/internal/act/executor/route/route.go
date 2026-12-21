@@ -50,6 +50,7 @@ type Gap struct {
 	Reason       string `json:"reason"`
 	Rows         string `json:"rows"`
 	ExpectedRows string `json:"expectedRows"`
+	Message      string `json:"message,omitempty"`
 }
 
 type Config struct {

@@ -1,0 +1,12 @@
+app: zone-note
+version: 1.0.0
+publisher: owner
+summary: A sample send app. It writes one short note per zone-hour on the list.
+contract: 2
+provides:
+  blocks:
+    - block: send
+      purposes: [forecast]
+      runtime: glue
+      entry: send/job.py
+      cost: {rowsPerWorkerSecond: 50000}

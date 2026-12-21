@@ -168,6 +168,8 @@ type Unit struct {
 	SentAt     string             `json:"sentAt,omitempty"`
 	DropReason string             `json:"dropReason,omitempty"`
 	ActionID   string             `json:"actionId,omitempty"`
+	Message    string             `json:"message,omitempty"`
+	Features   map[string]float64 `json:"features,omitempty"`
 }
 
 // Snapshot is the rows file of one block output.

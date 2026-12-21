@@ -17,7 +17,8 @@ import (
 const madeByExperiment = "experiment"
 
 // checkSwapJudged refuses a direct Accept of a version whose code block differs from the live one, unless an
-// experiment wrote that version: a swapped block goes live only after its contract check and holdout test.
+// experiment wrote that version: a swapped block goes live only after its contract check and holdout test. A code
+// send has no holdout test: its contract check runs on every send, and it goes live only when a person approves lists.
 func (s *Server) checkSwapJudged(ctx context.Context, d RecipeDeps, recipeID string, version int, live mr.Live) error {
 	v, err := d.Store.GetVersion(ctx, recipeID, version)
 	if err != nil {
@@ -40,7 +41,11 @@ func (s *Server) checkSwapJudged(ctx context.Context, d RecipeDeps, recipeID str
 			return err
 		}
 	}
-	if changed := changedCode(proposed, current); len(changed) > 0 {
+	changed, err := unjudgedCode(proposed, current, version)
+	if err != nil {
+		return err
+	}
+	if len(changed) > 0 {
 		return &dataset.FieldError{Field: "recipeVersion", Reason: fmt.Sprintf(
 			"version %d swaps in code for %s; run the experiment on it, and accept the version it promotes once the contract check and the holdout test pass",
 			version, strings.Join(changed, ", "))}
@@ -63,4 +68,18 @@ func changedCode(proposed, current mr.Recipe) []string {
 	}
 	slices.Sort(out)
 	return out
+}
+
+// unjudgedCode are the swapped code blocks that need an experiment first. A code send has no holdout test, so it
+// needs none, but it goes live only with an approve mode under which a person reads the app's messages first.
+func unjudgedCode(proposed, current mr.Recipe, version int) ([]string, error) {
+	changed := changedCode(proposed, current)
+	if !slices.Contains(changed, mr.BlockSend) {
+		return changed, nil
+	}
+	if proposed.Approve != mr.ApproveEveryRun && proposed.Approve != mr.ApproveFirstRun {
+		return nil, &dataset.FieldError{Field: "recipeVersion", Reason: fmt.Sprintf(
+			"version %d swaps in a code send; it goes live with approve first_run or every_run, so a person reads the app's messages before they go", version)}
+	}
+	return slices.DeleteFunc(changed, func(b string) bool { return b == mr.BlockSend }), nil
 }

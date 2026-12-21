@@ -57,3 +57,21 @@ func TestADirectAcceptOfAnUnjudgedCodeBlockIsRefused(t *testing.T) {
 		t.Fatalf("a version with the live code block as it is: %v", err)
 	}
 }
+
+func TestACodeSendGoesLiveOnlyWhenAPersonApprovesItsLists(t *testing.T) {
+	code := mr.Block{Source: mr.SourceCode, Version: 2, App: &mr.AppRef{App: "zone-note", SHA256: strings.Repeat("ab", 32)}}
+	current := mr.Recipe{Approve: mr.ApproveAcceptedVersion, Blocks: map[string]mr.Block{mr.BlockSend: {Source: mr.SourceDefault, Version: 1}}}
+	proposed := current
+	proposed.Blocks = map[string]mr.Block{mr.BlockSend: code}
+	if _, err := unjudgedCode(proposed, current, 2); err == nil || !strings.Contains(err.Error(), "first_run or every_run") {
+		t.Fatalf("a code send went live with no person reading its messages: %v", err)
+	}
+	proposed.Approve = mr.ApproveFirstRun
+	if changed, err := unjudgedCode(proposed, current, 2); err != nil || len(changed) != 0 {
+		t.Fatalf("%v %v", changed, err)
+	}
+	proposed.Blocks = map[string]mr.Block{mr.BlockSend: code, mr.BlockScore: code}
+	if changed, _ := unjudgedCode(proposed, current, 2); len(changed) != 1 || changed[0] != mr.BlockScore {
+		t.Fatalf("a code score beside a code send skipped its experiment: %v", changed)
+	}
+}

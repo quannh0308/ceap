@@ -49,6 +49,7 @@ type GapDetail struct {
 	Reason       string `json:"reason"`
 	Rows         string `json:"rows"`
 	ExpectedRows string `json:"expected_rows"`
+	Message      string `json:"message"`
 }
 
 type executed struct {
@@ -68,7 +69,7 @@ func BuildGap(a store.Action) Gap {
 	}
 	return Gap{
 		Program: a.ProgramID, RunID: a.RunID, ActionID: a.ActionID, Subject: a.Subject,
-		Reason: d.Reason, Rows: d.Rows, ExpectedRows: d.ExpectedRows,
+		Reason: d.Reason, Rows: d.Rows, ExpectedRows: d.ExpectedRows, Message: d.Message,
 	}
 }
 

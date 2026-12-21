@@ -189,6 +189,11 @@ type sendResult struct {
 }
 
 func runSend(ctx context.Context, b *runner.BlockInput) (runner.Output, error) {
+	return sendMessages(ctx, b, nil)
+}
+
+// sendMessages is the send block; a send app's messages, by unit key, ride on the treated rows to the executor.
+func sendMessages(ctx context.Context, b *runner.BlockInput, messages map[string]string) (runner.Output, error) {
 	if err := ensureReady(ctx); err != nil {
 		return runner.Output{}, err
 	}
@@ -199,6 +204,11 @@ func runSend(ctx context.Context, b *runner.BlockInput) (runner.Output, error) {
 	list, err := readUnits(ctx, data, "targetList")
 	if err != nil {
 		return runner.Output{}, err
+	}
+	for i := range list {
+		if m := messages[list[i].Key]; m != "" && list[i].Arm == mr.ArmTreated {
+			list[i].Message = m
+		}
 	}
 	ref, _ := data["targetList"].(map[string]any)
 	listKey, _ := ref["snapshot"].(string)
@@ -533,7 +543,11 @@ func approvedBy(b *runner.BlockInput) string {
 }
 
 func recipePending(b *runner.BlockInput, spec program.Spec, kind, runID string, u Unit) arbiter.Pending {
-	value, _ := json.Marshal(map[string]string{"reason": u.Reason})
+	detail := map[string]string{"reason": u.Reason}
+	if u.Message != "" {
+		detail["message"] = u.Message
+	}
+	value, _ := json.Marshal(detail)
 	a := store.Action{RunID: runID, ActionID: u.ActionID, ProgramID: spec.Program, ProgramVersion: b.Flow.RecipeVersion, Subject: u.Key, Kind: kind,
 		Status: store.StatusAllowed, Value: string(value), Source: sendSource, Confidence: u.Score, PSuccess: u.Score, EV: u.Score, Arm: u.Arm}
 	ru := &arbiter.RecipeUnit{ID: b.Recipe.RecipeID, UnitKind: b.Recipe.Unit.Kind}

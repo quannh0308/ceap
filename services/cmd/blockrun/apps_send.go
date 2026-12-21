@@ -79,7 +79,7 @@ func collectSend(ctx context.Context, in *runner.BlockInput, b app.BlockBundle) 
 	if err != nil {
 		return runner.Output{}, err
 	}
-	sent, err := runSend(ctx, in)
+	sent, err := sendMessages(ctx, in, messages)
 	if err != nil {
 		return runner.Output{}, err
 	}
