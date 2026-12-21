@@ -34,6 +34,10 @@ def run_target(ctx: Context) -> Result:
         from ceap_jobs.blocks import segment
 
         return segment.run_target(ctx, compiled["segment"])
+    if kind == "rank":
+        from ceap_jobs.blocks import rank
+
+        return rank.run_target(ctx, compiled["program"])
     raise BlockError(f"no recipe target code for purpose {kind}")
 
 
@@ -47,6 +51,10 @@ def run_train(ctx: Context) -> Result:
         from ceap_jobs.blocks import segment
 
         return segment.run_train(ctx, compiled["segment"])
+    if kind == "rank":
+        from ceap_jobs.blocks import rank
+
+        return rank.run_train(ctx, compiled["program"])
     raise BlockError(f"no recipe train code for purpose {kind}")
 
 
