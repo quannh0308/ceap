@@ -144,7 +144,7 @@ web-demo:
 test-infra: build-lambdas build-web
 	cd infra && $(RUN) npx eslint .
 	cd infra && $(RUN) npx tsc --noEmit
-	cd infra && $(RUN) npx jest
+	cd infra && $(RUN) npx jest --maxWorkers=2
 	cd infra && $(RUN) npx cdk synth -q -c stage=example > /dev/null
 
 test-web:
@@ -152,7 +152,7 @@ test-web:
 	cd web && diff -q node_modules/.ceap-schema.ts src/api/schema.ts || { echo "web/src/api/schema.ts is stale: run make generate" >&2; exit 1; }
 	cd web && $(RUN) npx eslint .
 	cd web && $(RUN) npx tsc --noEmit
-	cd web && $(RUN) npx vitest run --coverage
+	cd web && $(RUN) npx vitest run --coverage --maxWorkers=2
 
 log-bench:
 	cd jobs && $(RUN) uv run python -m ceap_jobs.logmine.bench ../$(RAW_DIR)/loghub
