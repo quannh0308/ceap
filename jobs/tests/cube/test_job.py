@@ -550,3 +550,46 @@ def test_a_likely_refund_is_kept_out_of_the_story_but_is_not_impossible(
         (True, False),
         (True, False),
     ]
+
+
+def test_a_measurement_cube_reads_day_numbers_and_sums_each_element_by_day(
+    spark: SparkSession,
+) -> None:
+    rows = []
+    for d in range(40):
+        day = int((datetime(2023, 1, 1) + timedelta(days=d)).strftime("%Y%m%d"))
+        for station in ("S1", "S2"):
+            rows.append((station, day, "TMAX", 100 + d))
+            rows.append((station, day, "PRCP", 5 if d % 4 == 0 else 0))
+    df = spark.createDataFrame(rows, ["id", "date", "element", "data_value"])
+    df.withColumn("_dataset_version", sf.lit(1)).writeTo("local.ceap.ds_wx_cube").using(
+        "iceberg"
+    ).createOrReplace()
+    plan = {
+        "dataset": "wx_cube",
+        "version": 1,
+        "rows": len(rows),
+        "shape": "measurement",
+        "time": "date",
+        "timeKind": "day_number",
+        "type": "element",
+        "place": "id",
+        "measures": ["data_value"],
+    }
+    db = FakeDb()
+    run(["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], db, spark)
+    cube = spark.table("local.ceap.ds_wx_cube__cube")
+    one = cube.where("grain = 'base' AND kind = 'TMAX' AND day = '2023-01-03'").first()
+    assert one is not None and one["month"] == "2023-01"
+    assert one["sums"]["data_value"] == 204.0 and one["counts"]["data_value"] == 2
+    rain = cube.where("grain = 'kind' AND kind = 'PRCP'").first()
+    assert rain is not None and rain["positives"]["data_value"] == 20
+    assert len(rain["digests"]["data_value"]) == 9
+    months = {(r["month"], r["kind"]) for r in cube.where("grain = 'month'").collect()}
+    assert months == {
+        ("2023-01", "TMAX"),
+        ("2023-01", "PRCP"),
+        ("2023-02", "TMAX"),
+        ("2023-02", "PRCP"),
+    }
+    assert db.body("CUBE#wx_cube")["rows"] == len(rows)

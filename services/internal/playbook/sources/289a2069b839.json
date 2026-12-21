@@ -1,0 +1,9 @@
+{
+  "url": "https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt",
+  "fetched": "2026-12-21",
+  "sha256": "e34855f460032ac347afa50a6b14bce8ea99d050b24d3d34fc074c7bb67a7982",
+  "length": 24914,
+  "excerpts": [
+    "race occurred (or more if the value is missing). I = Station did not report any precipitation data for the day and did not report any occurrences of precipitation in its present weather observations K = converted from knots L = temperature appears to be lagged with respect to reported hour of observation O = converted from oktas P = identified as \"missing presumed zero\" in DSI 3200 and 3206 T = trace of precipitation, snowfall, or snow depth W = converted from 16-point WBAN code (for wind direction) QFLAG1 is the quality flag for the first day of the month. There are fourteen possible values: Blank = did not fail any quality assurance check D = failed duplicate check G = failed gap check I = failed internal consistency check K = failed streak/frequent-value check L = failed check on length of multiday period M = failed megaconsistency check N = failed naught check O = failed climatological outlier check R = failed lagged range check S = failed spatial consistency check T = failed temporal consistency check W = temperature too warm for snow X = failed bounds check Z = flagged as a result of an official Datzilla investigation SFLAG1 is the source flag for the first day of the month. There are thirty possible values (including blan"
+  ]
+}

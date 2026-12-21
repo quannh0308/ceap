@@ -66,7 +66,7 @@ func shareFamilyStory(datasets []dataset.Dataset, places map[string]home.Placeme
 }
 
 // noSummary is the note of a table CEAP plans no summary for, so the list never promises one.
-const noSummary = "CEAP builds no summary for it: its columns fit no trip, customer, transaction or log shape."
+const noSummary = "CEAP builds no summary for it: its columns fit no trip, customer, transaction, log or measurement shape."
 
 func (s *Server) listNote(ctx context.Context, d *dataset.Dataset, place home.Placement, members []*dataset.Dataset) string {
 	switch {

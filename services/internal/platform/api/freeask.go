@@ -222,7 +222,7 @@ func (s *Server) readCube(ctx context.Context, p *cube.Plan, c *askceap.Call) (o
 	if st.Repeats != nil {
 		copies = st.Repeats.Copies
 	}
-	return found && st.Status == cube.StatusBuilt && slices.Contains(c.Allowed, p.Dataset) && p.Shape != cube.ShapeSnapshot, copies, nil
+	return found && st.Status == cube.StatusBuilt && slices.Contains(c.Allowed, p.Dataset) && p.Shape != cube.ShapeSnapshot && p.Shape != cube.ShapeMeasure, copies, nil
 }
 
 // cubeMember is the story member's cube table; the base table takes the clean rules and any unit only the cube knows.

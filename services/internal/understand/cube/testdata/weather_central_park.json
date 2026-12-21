@@ -1,0 +1,241 @@
+{
+ "dataset": "weather_central_park",
+ "version": 2,
+ "rows": 466034,
+ "key": [],
+ "time": "",
+ "pii": [],
+ "columns": [
+  {
+   "name": "id",
+   "type": "string",
+   "rowCount": 466034,
+   "nullCount": 0,
+   "nonNullCount": 466034,
+   "distinctCount": 1,
+   "min": "USW00094728",
+   "max": "USW00094728",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "USW00094728",
+     "count": 466034
+    }
+   ]
+  },
+  {
+   "name": "date",
+   "type": "bigint",
+   "rowCount": 466034,
+   "nullCount": 0,
+   "nonNullCount": 466034,
+   "distinctCount": 57510,
+   "min": "18690101",
+   "max": "20261211",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "20081219",
+     "count": 27
+    },
+    {
+     "value": "20091231",
+     "count": 27
+    },
+    {
+     "value": "20101227",
+     "count": 27
+    },
+    {
+     "value": "20060302",
+     "count": 26
+    },
+    {
+     "value": "20080212",
+     "count": 26
+    }
+   ],
+   "mean": 19715705.65662591
+  },
+  {
+   "name": "element",
+   "type": "string",
+   "rowCount": 466034,
+   "nullCount": 0,
+   "nonNullCount": 466034,
+   "distinctCount": 59,
+   "min": "ACMH",
+   "max": "WT22",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "PRCP",
+     "count": 57688
+    },
+    {
+     "value": "TMAX",
+     "count": 57681
+    },
+    {
+     "value": "TMIN",
+     "count": 57681
+    },
+    {
+     "value": "SNOW",
+     "count": 57522
+    },
+    {
+     "value": "SNWD",
+     "count": 41127
+    }
+   ]
+  },
+  {
+   "name": "data_value",
+   "type": "bigint",
+   "rowCount": 466034,
+   "nullCount": 0,
+   "nonNullCount": 466034,
+   "distinctCount": 2056,
+   "min": "-261",
+   "max": "32767",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "0",
+     "count": 136976
+    },
+    {
+     "value": "1",
+     "count": 19354
+    },
+    {
+     "value": "67",
+     "count": 5359
+    },
+    {
+     "value": "72",
+     "count": 5310
+    },
+    {
+     "value": "50",
+     "count": 4337
+    }
+   ],
+   "mean": 425.9643352201771
+  },
+  {
+   "name": "m_flag",
+   "type": "string",
+   "rowCount": 466034,
+   "nullCount": 447108,
+   "nonNullCount": 18926,
+   "distinctCount": 3,
+   "min": "P",
+   "max": "W",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "W",
+     "count": 10518
+    },
+    {
+     "value": "T",
+     "count": 8406
+    },
+    {
+     "value": "P",
+     "count": 2
+    }
+   ]
+  },
+  {
+   "name": "q_flag",
+   "type": "string",
+   "rowCount": 466034,
+   "nullCount": 465843,
+   "nonNullCount": 191,
+   "distinctCount": 5,
+   "min": "G",
+   "max": "X",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "X",
+     "count": 94
+    },
+    {
+     "value": "I",
+     "count": 75
+    },
+    {
+     "value": "L",
+     "count": 16
+    },
+    {
+     "value": "G",
+     "count": 5
+    },
+    {
+     "value": "W",
+     "count": 1
+    }
+   ]
+  },
+  {
+   "name": "s_flag",
+   "type": "string",
+   "rowCount": 466034,
+   "nullCount": 0,
+   "nonNullCount": 466034,
+   "distinctCount": 6,
+   "min": "0",
+   "max": "Z",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "0",
+     "count": 226886
+    },
+    {
+     "value": "W",
+     "count": 105825
+    },
+    {
+     "value": "X",
+     "count": 99763
+    },
+    {
+     "value": "Z",
+     "count": 28536
+    },
+    {
+     "value": "1",
+     "count": 5020
+    }
+   ]
+  },
+  {
+   "name": "obs_time",
+   "type": "bigint",
+   "rowCount": 466034,
+   "nullCount": 373795,
+   "nonNullCount": 92239,
+   "distinctCount": 2,
+   "min": "700",
+   "max": "2400",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "2400",
+     "count": 86738
+    },
+    {
+     "value": "700",
+     "count": 5501
+    }
+   ],
+   "mean": 2298.614468933965
+  }
+ ]
+}

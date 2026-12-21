@@ -4,7 +4,8 @@ from typing import Any
 
 from ceap_jobs.names import check_dataset_id
 
-SHAPES = ("trip", "snapshot", "transaction", "log")
+SHAPES = ("trip", "snapshot", "transaction", "log", "measurement")
+TIME_KINDS = ("calendar", "index", "day_number")
 KINDS = ("error", "reversal", "drop", "refund")
 OPS = ("<", ">", "<=", ">=")
 DERIVED = ("_duration", "_speed", "_fpm", "_tenure")
@@ -127,8 +128,8 @@ def read_plan(raw: dict[str, Any]) -> Plan:
     if not all(VALUE.match(v) for v in codes.values() if v):
         raise ValueError("a code in the cube plan is not a code")
     kind = str(raw.get("timeKind", "calendar"))
-    if kind not in ("calendar", "index"):
-        raise ValueError(f"time kind {kind!r} is not calendar or index")
+    if kind not in TIME_KINDS:
+        raise ValueError(f"time kind {kind!r} is not one of {', '.join(TIME_KINDS)}")
     fields: dict[str, Any] = {**texts, **lists}
     fields["time_from"] = read_time_link(raw.get("timeFrom"))
     fields["tenure_from"] = check_column(str(raw.get("tenureFrom", "")))

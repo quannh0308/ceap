@@ -2,7 +2,12 @@ from dataclasses import dataclass
 
 from ceap_jobs.cube.plan import Plan
 
-MEASURES = {"trip": "rides", "transaction": "transactions", "log": "lines"}
+MEASURES = {
+    "trip": "rides",
+    "transaction": "transactions",
+    "log": "lines",
+    "measurement": "readings",
+}
 SHAPE_GRAINS = {
     "trip": ("place_day", "place_hour_day", "hour_day", "place_band"),
     "transaction": ("type", "band", "total"),
@@ -12,6 +17,7 @@ TOTAL_GRAINS = {
     "trip": ("day", "place_day", "place_hour_day"),
     "transaction": ("day", "base"),
     "log": ("hour_level", "base"),
+    "measurement": ("base",),
 }
 DURATIONS = (("_duration", 3600.0), ("duration_seconds", 3600.0), ("duration_minutes", 60.0))
 SUM_PREFIX = "s:"
@@ -123,6 +129,8 @@ def roles_of(grains: set[str], keys: set[str], plan: Plan | None) -> Roles | Non
         dims, rates = trip_dimensions(grains, total), trip_rates(keys, plan)
     elif shape == "transaction":
         dims, rates = transaction_roles(grains, keys, plan)
+    elif shape == "measurement":
+        dims = [Dimension((plan.type if plan else "") or "element", total, "kind", rates=False)]
     else:
         dims = log_dimensions(grains, plan)
     return Roles(shape, MEASURES[shape], total, tuple(dims), tuple(rates))

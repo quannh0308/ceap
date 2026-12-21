@@ -31,6 +31,12 @@ const (
 	StateFailed = "failed"
 )
 
+// readingMeasure and readingGrain are what the forecast and the anomaly finder write for readings over time.
+const (
+	readingMeasure = "value"
+	readingGrain   = "element_day"
+)
+
 // Order is the finder order of the picture lane and the model pages.
 var Order = []string{Forecast, Segments, Anomalies, Changes, Ideas}
 
@@ -209,6 +215,10 @@ func forecastItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	if p == nil || p.At.IsZero() {
 		return Item{}, false
 	}
+	if p.Measure == readingMeasure {
+		text := fmt.Sprintf("The forecast's highest day ahead for %s: %s on %s.", cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), p.At.Format("Mon 2 Jan 2006"))
+		return Item{Finder: Forecast, Text: text, Chip: "Forecast, backtest", Link: link(Forecast)}, true
+	}
 	where, place := placeOf(p.Series, names)
 	text := fmt.Sprintf("The forecast's busiest hour ahead: %s on %s at %s, with %s %s expected.", where, p.At.Format("Mon 2 Jan 2006"), p.At.Format("15:04"),
 		round(p.Value), measureWord(p.Measure))
@@ -247,6 +257,10 @@ func anomaliesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 			text = fmt.Sprintf("%s of %s %s unusual; %s of them have %s rows.", number(float64(u.Flagged)), plural2(u.Eligible, u.EntityKind), looks(u.Flagged), number(float64(held)), LabelWord(out.Label))
 		}
 		return Item{Finder: Anomalies, Text: text, Chip: "Unusual " + plural(u.EntityKind), Link: link(Anomalies)}, true
+	case u.HasTime && u.TimeFlags > 0 && u.Grain == readingGrain:
+		text := fmt.Sprintf("%s unusual %s; the largest: %s on %s, %s against %s expected.", number(float64(u.TimeFlags)), flagUnit("day", u.TimeFlags),
+			cube.ElementName(u.Series), u.At.Format("2 Jan 2006"), cube.ReadingValue(u.Series, u.Value), cube.ReadingValue(u.Series, u.Expected))
+		return Item{Finder: Anomalies, Text: text, Chip: "Unusual days", Link: link(Anomalies)}, true
 	case u.HasTime && u.TimeFlags > 0:
 		where, place := placeOf(u.Series, names)
 		unit := flagUnit(cmp.Or(u.Grain, "hour"), u.TimeFlags)

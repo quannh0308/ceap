@@ -17,6 +17,7 @@ BASE_KEYS = {
     "transaction": ("_month", "_day", "_hour", "_kind", "_band"),
     "log": ("_day", "_hour", "_kind", "_extra", "_band"),
     "snapshot": ("_kind", "_band", "_extra"),
+    "measurement": ("_month", "_day", "_kind"),
 }
 ROLLUPS: dict[str, dict[str, tuple[str, ...]]] = {
     "trip": {
@@ -27,6 +28,11 @@ ROLLUPS: dict[str, dict[str, tuple[str, ...]]] = {
     "transaction": {"day": ("_month", "_day"), "type": ("_kind",), "band": ("_band",), "total": ()},
     "log": {"hour_level": ("_day", "_hour", "_kind"), "template": ("_kind", "_band")},
     "snapshot": {},
+    "measurement": {
+        "month": ("_month", "_kind"),
+        "kind": ("_kind",),
+        "element_day": ("_day", "_kind"),
+    },
 }
 # ROW_GRAINS are grains read from the rows, not from the base: the trip base holds no calendar
 # day, and a day cell keeps no hour or place, so enrichment by date (weather) joins on it.
@@ -41,10 +47,10 @@ HOURLY_GRAINS: dict[str, dict[str, tuple[str, ...]]] = {
     "trip": {"place_day": ("_day", "_day_type", "_place", "_extra")}
 }
 PLACE_HOUR_SUMS = ("_duration",)
-NO_BASE_DIGEST = ("trip", "transaction")
+NO_BASE_DIGEST = ("trip", "transaction", "measurement")
 # DIGEST_ROLLUPS are the rollups whose digests a story reads, per shape.
 # A shape not named here digests every rollup.
-DIGEST_ROLLUPS: dict[str, tuple[str, ...]] = {"trip": ("month",)}
+DIGEST_ROLLUPS: dict[str, tuple[str, ...]] = {"trip": ("month",), "measurement": ("kind",)}
 CENTROID = st.StructType(
     [st.StructField("m", st.DoubleType()), st.StructField("w", st.DoubleType())]
 )

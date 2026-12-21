@@ -1,0 +1,28 @@
+domain: weather
+title: weather readings
+describe: Daily readings of weather stations, such as temperature, rain and snow, by station and day.
+signals:
+  shape: measurement
+  fields: [Time, Type]
+price_setters: []
+practices:
+  - id: climate_normals
+    title: Read a day against its 30-year normal
+    says: Weather services judge a day or a season against the 30-year average of the same station.
+    lever: watch
+    action: guidance
+    sources:
+      - url: https://www.ncei.noaa.gov/products/land-based-station/us-climate-normals
+        read: "2026-12-21"
+        quote: "A \"normal\" is the 30-year average of a particular variable's measurements, calculated for a uniform time period."
+    checks: []
+  - id: quality_flags
+    title: Leave out readings that failed a quality check
+    says: Daily weather archives flag each reading that failed a quality check, so users leave those readings out.
+    lever: fix
+    action: fix
+    sources:
+      - url: https://www.ncei.noaa.gov/pub/data/ghcn/daily/readme.txt
+        read: "2026-12-21"
+        quote: "Blank = did not fail any quality assurance check"
+    checks: []

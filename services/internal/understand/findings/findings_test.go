@@ -207,3 +207,18 @@ func TestOlistsUnusualDayIsADayOfOrderLinesAndItsChangeCountsOrderLines(t *testi
 		t.Fatalf("%+v", it)
 	}
 }
+
+func TestReadingsReadInTheirUnitsWithTheirElementsWords(t *testing.T) {
+	out := Outputs{
+		Peak:    &Peak{Measure: "value", Series: "TMAX", At: time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC), Value: 82},
+		Unusual: &Unusual{HasTime: true, TimeFlags: 312, Grain: "element_day", Series: "TMAX", At: time.Date(1948, 7, 26, 0, 0, 0, 0, time.UTC), Value: 361, Expected: 290},
+	}
+	f, _ := forecastItem(out, nil)
+	u, _ := anomaliesItem(out, nil)
+	if f.Text != "The forecast's highest day ahead for TMAX (daily max temperature): 8.2 °C on Mon 14 Dec 2026." {
+		t.Fatalf("forecast %q", f.Text)
+	}
+	if u.Text != "312 unusual days; the largest: TMAX (daily max temperature) on 26 Jul 1948, 36.1 °C against 29.0 °C expected." {
+		t.Fatalf("unusual %q", u.Text)
+	}
+}

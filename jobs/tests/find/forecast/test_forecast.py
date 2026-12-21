@@ -10,7 +10,14 @@ from pyspark.sql import functions as sf
 from ceap_jobs.find.common import BODIES, STAMP, finder_table
 from ceap_jobs.find.forecast import job, model
 from ceap_jobs.find.forecast.holidays import federal_days, holidays_between
-from ceap_jobs.find.forecast.panel import Panel, Values, build_panel, pick_grain, top_share
+from ceap_jobs.find.forecast.panel import (
+    Panel,
+    Values,
+    build_panel,
+    pick_grain,
+    steady_series,
+    top_share,
+)
 from tests.find import fixtures
 
 ARGS = ["--dataset_version", "3", "--run_id", "r1", "--state_table", "state"]
@@ -264,3 +271,13 @@ def test_a_ragged_tail_after_the_last_whole_day_is_left_out() -> None:
     daily["2020-02-28"] = 1500.0
     assert job.complete_end(daily) == "2020-02-28"
     assert job.complete_end({"2020-01-01": 1.0, "2020-01-02": 0.0}) == "2020-01-02"
+
+
+def test_the_forecast_keeps_readings_kept_most_days_and_seldom_below_zero() -> None:
+    days = [f"2023-01-{d:02d}" for d in range(1, 21)]
+    cells = pd.DataFrame(
+        [{"day": d, "series": "TMAX", "value": 50.0} for d in days]
+        + [{"day": d, "series": "TMIN", "value": -10.0} for d in days]
+        + [{"day": d, "series": "WT01", "value": 1.0} for d in days[:5]]
+    )
+    assert steady_series(cells, 0.9, 0.05) == ["TMAX"]

@@ -62,7 +62,7 @@ func routeCubePlan(ctx context.Context, raw json.RawMessage, runs ScheduledRunne
 	return out, true, err
 }
 
-const noShape = "the columns fit no trip, customer, transaction or log shape, so CEAP tells no story for this table"
+const noShape = "the columns fit no trip, customer, transaction, log or measurement shape, so CEAP tells no story for this table"
 
 func (s *Server) cubeSources() business.Sources {
 	return business.Sources{Versions: s.deps.DatasetVersions, Profiles: s.deps.Profiles}
@@ -106,6 +106,9 @@ func (s *Server) storyMember(_ context.Context, f home.Family) (cube.Plan, bool,
 		}
 		if l, ok := labelPlan(tables); ok && p.Shape == cube.ShapeLog {
 			return l, true, nil
+		}
+		if m, ok := cube.LongestMeasure(tables); ok && p.Shape == cube.ShapeMeasure {
+			p = m
 		}
 		linkTime(f, &p)
 		return p, true, nil

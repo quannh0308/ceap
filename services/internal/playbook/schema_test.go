@@ -13,9 +13,9 @@ import (
 
 var planFields = []string{"Time", "End", "Place", "Type", "Amount", "Distance", "Level", "Source", "Template", "Tenure", "Outcome", "Card"}
 
-var shapes = []string{cube.ShapeTrip, cube.ShapeTransaction, cube.ShapeSnapshot, cube.ShapeLog}
+var shapes = []string{cube.ShapeTrip, cube.ShapeTransaction, cube.ShapeSnapshot, cube.ShapeLog, cube.ShapeMeasure}
 
-var milestoneDomains = []string{"card_payments", "city_taxi", "mobile_money", "online_shop", "system_logs", "telecom_subscribers"}
+var milestoneDomains = []string{"card_payments", "city_taxi", "mobile_money", "online_shop", "system_logs", "telecom_subscribers", "weather"}
 
 func levers() []string {
 	var out []string

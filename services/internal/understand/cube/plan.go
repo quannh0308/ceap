@@ -92,6 +92,10 @@ type Plan struct {
 	TimeFrom *TimeLink `json:"timeFrom,omitempty"`
 	// Noun is the table's row noun, such as order line, which the story names its rows by.
 	Noun string `json:"noun,omitempty"`
+	// Places is how many places a measurement table's readings come from, such as its stations.
+	Places int64 `json:"places,omitempty"`
+	// PlaceName is the one place of a measurement table that has only one, such as its station id.
+	PlaceName string `json:"placeName,omitempty"`
 }
 
 // TimeLink is a date column of another table and the key that joins it.
@@ -182,6 +186,8 @@ func Shape(t business.Table) string {
 	switch {
 	case start != "" && find(t, levelName, anyColumn) != "" && template(t) != "":
 		return ShapeLog
+	case isMeasure(t):
+		return ShapeMeasure
 	case start != "" && place != "" && cols.Fare != "":
 		return ShapeTrip
 	case (start != "" || index != "") && cols.Fare != "":

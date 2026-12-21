@@ -198,7 +198,7 @@ func (r writeupInputs) addStory(ctx context.Context, f home.Family, in *writeup.
 	if err := roundTrip(story, &st); err != nil {
 		return err
 	}
-	in.StoryTable, in.Story = st.Dataset, st.Statements
+	in.StoryTable, in.Story = st.Dataset, append(st.Statements, r.s.usedBy(ctx, f)...)
 	return nil
 }
 

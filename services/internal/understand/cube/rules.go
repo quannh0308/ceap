@@ -41,6 +41,8 @@ func timeline(p Plan) (grain string, keys []string) {
 		return "day", []string{"month"}
 	case p.Shape == ShapeLog:
 		return "hour_level", []string{"substr(day, 1, 7)"}
+	case p.Shape == ShapeMeasure:
+		return "month", []string{"month"}
 	}
 	return "base", nil
 }

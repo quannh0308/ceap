@@ -131,3 +131,18 @@ def test_no_time_and_no_profiles_is_recorded_as_skipped(spark: SparkSession) -> 
 def test_index_time_days_count_from_the_epoch() -> None:
     assert job.to_time("3", 5) == datetime(1970, 1, 4, 5, tzinfo=UTC)
     assert job.month_of("2015-06-01") == "2015-06"
+
+
+def test_readings_score_each_elements_daily_mean_not_its_row_count(spark: SparkSession) -> None:
+    rows = [
+        ("2023-01-01", -1, "TMAX", 3, {"data_value": 300.0}, {"data_value": 3}),
+        ("2023-01-01", -1, "PRCP", 1, {"data_value": 40.0}, {"data_value": 1}),
+        ("2023-01-02", -1, "TMAX", 2, {"data_value": 220.0}, {"data_value": 2}),
+    ]
+    schema = "day string, hour int, kind string, rows long"
+    schema += ", sums map<string,double>, counts map<string,long>"
+    points = job.grain_points(spark.createDataFrame(rows, schema), "kind", True).collect()
+    got = {(r["entity"], r["day"]): (r["value"], r["weight"]) for r in points}
+    assert got[("TMAX", "2023-01-01")] == (100.0, 3.0)
+    assert got[("TMAX", "2023-01-02")] == (110.0, 2.0)
+    assert got[("PRCP", "2023-01-01")] == (40.0, 1.0)

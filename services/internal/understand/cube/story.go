@@ -140,6 +140,8 @@ func tellShape(ctx context.Context, q readout.QueryRunner, p Plan, st State, s *
 		return tellTransaction(ctx, q, p)
 	case ShapeLog:
 		return tellLog(ctx, q, p, st, s)
+	case ShapeMeasure:
+		return tellMeasure(ctx, q, p, p.Places)
 	}
 	return nil, nil
 }
@@ -161,6 +163,8 @@ func ShapeLine(p Plan, noun string) string {
 		return fmt.Sprintf("One row per %s, with its time and amount.", row("transaction"))
 	case ShapeLog:
 		return fmt.Sprintf("One row per %s, with its time, level and message template.", row("log line"))
+	case ShapeMeasure:
+		return fmt.Sprintf("One row per %s, with its day, what it measures and its value.", row("reading"))
 	}
 	return ""
 }

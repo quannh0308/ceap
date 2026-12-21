@@ -34,6 +34,7 @@ from ceap_jobs.find.forecast.panel import (
     build_panel,
     is_calendar_day,
     pick_grain,
+    steady_series,
     top_share,
 )
 
@@ -46,6 +47,9 @@ NO_TIME = "No forecast: this data has no time column."
 NO_CALENDAR = "No forecast: the time column counts steps, not calendar days."
 TAIL_SHARE = 0.2
 TAIL_DAYS = 28
+NO_STEADY = "No forecast: no reading is kept on most days and stays above zero."
+PRESENCE = 0.9
+NEGATIVE = 0.05
 
 
 def complete_end(daily: dict[str, float]) -> str:
@@ -80,13 +84,18 @@ def measure_columns(grain: str, keys: list[str]) -> list[Column]:
         return [sum_of(keys, "distance").alias("distance"), seconds.alias("seconds")]
     if grain == "day":
         return [sum_of(keys, "amount").alias("amount")]
+    if grain == "element_day" and keys:
+        return [(sf.col("sums")[keys[0]] / sf.col("counts")[keys[0]]).alias("value")]
     return []
 
 
 def series_column(grain: str) -> Column:
-    return {"place_hour_day": sf.col("place"), "hour_level": sf.col("kind")}.get(
-        grain, sf.lit("all")
-    )
+    by = {
+        "place_hour_day": sf.col("place"),
+        "hour_level": sf.col("kind"),
+        "element_day": sf.col("kind"),
+    }
+    return by.get(grain, sf.lit("all"))
 
 
 def pick_zones(cells: DataFrame, end: date, share: float = ZONE_SHARE) -> list[str]:
@@ -168,6 +177,11 @@ def run(
     if isinstance(cells, str) or grain is None:
         record_run(db, run_, None, 0, str(cells))
         return 0
+    if grain == "element_day":
+        cells = cells[cells["series"].isin(steady_series(cells, PRESENCE, NEGATIVE))]
+        if cells.empty:
+            record_run(db, run_, None, 0, NO_STEADY)
+            return 0
     panel = build_panel(cells, grain)
     if panel.weeks < MIN_WEEKS:
         weeks = f"No forecast: needs {MIN_WEEKS} weeks of data, this has {panel.weeks:.1f}."

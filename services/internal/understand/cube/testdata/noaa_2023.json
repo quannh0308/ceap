@@ -1,0 +1,273 @@
+{
+ "dataset": "noaa_2023",
+ "version": 2,
+ "rows": 38294489,
+ "key": [],
+ "time": "",
+ "pii": [],
+ "columns": [
+  {
+   "name": "id",
+   "type": "string",
+   "rowCount": 38294489,
+   "nullCount": 0,
+   "nonNullCount": 38294489,
+   "distinctCount": 44430,
+   "min": "AE000041196",
+   "max": "ZI000067983",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "USC00218450",
+     "count": 7896
+    },
+    {
+     "value": "USW00014607",
+     "count": 7441
+    },
+    {
+     "value": "USW00013880",
+     "count": 7227
+    },
+    {
+     "value": "USW00014737",
+     "count": 6699
+    },
+    {
+     "value": "USW00093730",
+     "count": 6697
+    }
+   ]
+  },
+  {
+   "name": "date",
+   "type": "bigint",
+   "rowCount": 38294489,
+   "nullCount": 0,
+   "nonNullCount": 38294489,
+   "distinctCount": 366,
+   "min": "20230101",
+   "max": "20231231",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "20231002",
+     "count": 108546
+    },
+    {
+     "value": "20231213",
+     "count": 108391
+    },
+    {
+     "value": "20231214",
+     "count": 108309
+    },
+    {
+     "value": "20231129",
+     "count": 108065
+    },
+    {
+     "value": "20231003",
+     "count": 107993
+    }
+   ],
+   "mean": 20230668.897876557
+  },
+  {
+   "name": "element",
+   "type": "string",
+   "rowCount": 38294489,
+   "nullCount": 0,
+   "nonNullCount": 38294489,
+   "distinctCount": 73,
+   "min": "ADPT",
+   "max": "WT11",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "PRCP",
+     "count": 11298362
+    },
+    {
+     "value": "SNOW",
+     "count": 5590625
+    },
+    {
+     "value": "TMIN",
+     "count": 4445044
+    },
+    {
+     "value": "TMAX",
+     "count": 4439925
+    },
+    {
+     "value": "SNWD",
+     "count": 3296083
+    }
+   ]
+  },
+  {
+   "name": "data_value",
+   "type": "bigint",
+   "rowCount": 38294489,
+   "nullCount": 0,
+   "nonNullCount": 38294489,
+   "distinctCount": 4999,
+   "min": "-9398",
+   "max": "53400",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "0",
+     "count": 16358307
+    },
+    {
+     "value": "1",
+     "count": 370860
+    },
+    {
+     "value": "3",
+     "count": 324649
+    },
+    {
+     "value": "5",
+     "count": 290340
+    },
+    {
+     "value": "10",
+     "count": 240756
+    }
+   ],
+   "mean": 167.3076162995673
+  },
+  {
+   "name": "m_flag",
+   "type": "string",
+   "rowCount": 38294489,
+   "nullCount": 35447423,
+   "nonNullCount": 2847066,
+   "distinctCount": 4,
+   "min": "B",
+   "max": "T",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "H",
+     "count": 2012176
+    },
+    {
+     "value": "T",
+     "count": 596643
+    },
+    {
+     "value": "B",
+     "count": 234758
+    },
+    {
+     "value": "D",
+     "count": 3489
+    }
+   ]
+  },
+  {
+   "name": "q_flag",
+   "type": "string",
+   "rowCount": 38294489,
+   "nullCount": 38252307,
+   "nonNullCount": 42182,
+   "distinctCount": 14,
+   "min": "D",
+   "max": "Z",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "L",
+     "count": 14988
+    },
+    {
+     "value": "I",
+     "count": 10339
+    },
+    {
+     "value": "D",
+     "count": 5819
+    },
+    {
+     "value": "Z",
+     "count": 3338
+    },
+    {
+     "value": "X",
+     "count": 1859
+    }
+   ]
+  },
+  {
+   "name": "s_flag",
+   "type": "string",
+   "rowCount": 38294489,
+   "nullCount": 0,
+   "nonNullCount": 38294489,
+   "distinctCount": 13,
+   "min": "1",
+   "max": "a",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "N",
+     "count": 10737149
+    },
+    {
+     "value": "7",
+     "count": 9676235
+    },
+    {
+     "value": "W",
+     "count": 4881769
+    },
+    {
+     "value": "S",
+     "count": 3186914
+    },
+    {
+     "value": "E",
+     "count": 2277633
+    }
+   ]
+  },
+  {
+   "name": "obs_time",
+   "type": "bigint",
+   "rowCount": 38294489,
+   "nullCount": 19550405,
+   "nonNullCount": 18744084,
+   "distinctCount": 1441,
+   "min": "0",
+   "max": "2400",
+   "masked": false,
+   "topValues": [
+    {
+     "value": "700",
+     "count": 8924371
+    },
+    {
+     "value": "800",
+     "count": 4037212
+    },
+    {
+     "value": "2400",
+     "count": 1118650
+    },
+    {
+     "value": "600",
+     "count": 824345
+    },
+    {
+     "value": "900",
+     "count": 541809
+    }
+   ],
+   "mean": 889.9453429679465
+  }
+ ]
+}

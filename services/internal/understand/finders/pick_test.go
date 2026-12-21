@@ -144,7 +144,7 @@ func TestATableWithNoShapeRunsNothing(t *testing.T) {
 		t.Fatalf("no shape should skip every finder: %+v", p)
 	}
 	for _, s := range p.Skips {
-		if !strings.HasSuffix(s.Reason, "fit no trip, customer, transaction or log shape.") {
+		if !strings.HasSuffix(s.Reason, "fit no trip, customer, transaction, log or measurement shape.") {
 			t.Fatalf("reason %q", s.Reason)
 		}
 	}
@@ -206,6 +206,27 @@ func TestSubscribersWithAChurnFlagGroupTheirCustomers(t *testing.T) {
 	for _, s := range p.Skips {
 		if strings.Contains(s.Reason, "fit no trip") {
 			t.Fatalf("skip %+v", s)
+		}
+	}
+}
+
+func TestReadingsOfOneStationRunTheForecastUnusualDaysAndChangesButNoGroups(t *testing.T) {
+	p := pickDev(t, "weather_central_park")
+	if p.Shape != cube.ShapeMeasure || !slices.Equal(p.Run, []string{Forecast, Anomalies, Changes}) || !p.TimeAnomaly || p.EntityAnomaly || p.Weeks < 8000 {
+		t.Fatalf("picked %+v", p)
+	}
+	if len(p.NotRun) != 1 || p.NotRun[0].Reason != "No groups: the readings come from 1 station, groups need at least 30." {
+		t.Fatalf("not run %+v", p.NotRun)
+	}
+	if many := pickDev(t, "noaa_2023"); many.Shape != cube.ShapeMeasure || many.Weeks != 52 {
+		t.Fatalf("noaa %+v", many)
+	}
+}
+
+func TestNoOtherDevTableReadsAsReadings(t *testing.T) {
+	for _, id := range []string{"card_history", "fhv_trips", "fin_account", "fin_trans", "hdfs_1b", "ibm_telco_churn", "nyc_yellow", "paysim_full", "telco_sessions", "telco_subscribers"} {
+		if p := pickDev(t, id); p.Shape == cube.ShapeMeasure {
+			t.Errorf("%s reads as readings", id)
 		}
 	}
 }

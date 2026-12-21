@@ -54,6 +54,8 @@ func buildPlan(t business.Table, shape string) Plan {
 		planSnapshot(&p, t, start)
 	case ShapeLog:
 		planLog(&p, t, start)
+	case ShapeMeasure:
+		planMeasure(&p, t)
 	}
 	p.Empty = emptyColumns(t)
 	p.ByValue = smallColumns(t, MaxByValue)

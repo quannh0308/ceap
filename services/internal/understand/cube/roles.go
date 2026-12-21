@@ -54,6 +54,11 @@ var shapeRoles = map[string][]Role{
 		{ID: "oncall", Name: "On-call engineer", Acts: []string{ActWatch, ActFix}, Goal: "find the noisy hours"},
 		{ID: "capacity", Name: "Capacity planner", Acts: []string{ActForecast}, Goal: "know the load by hour"},
 	},
+	ShapeMeasure: {
+		{ID: "planner", Name: "Operations planner", Acts: []string{ActForecast, ActWatch}, Goal: "plan for the weather ahead"},
+		{ID: "data_steward", Name: "Data steward", Acts: []string{ActFix}, Goal: "readings that pass their checks"},
+		{ID: "analyst", Name: "Climate analyst", Acts: []string{ActWatch}, Goal: "know how the readings move over the years"},
+	},
 }
 
 // shopRoles are the roles of a shop's order lines: the shop owner, who asks buyers for reviews and to come back, leads,

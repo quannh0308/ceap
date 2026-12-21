@@ -1,0 +1,9 @@
+{
+  "url": "https://www.ncei.noaa.gov/products/land-based-station/us-climate-normals",
+  "fetched": "2026-12-21",
+  "sha256": "f4c8f6d6f13b1ab7b7e8c7e88f73bfed87b632be2ef9d7e0132146bdca185fd0",
+  "length": 32618,
+  "excerpts": [
+    "mplete set of temperature related normals; only monthly maximum and minimum temperatures are provided. These new maximum and minimum temperature normals are not meant to replace the 1981-2010 normals if those are required by a regulatory body or for official business. Their only purpose is to compare station temperature normals properly using the same version of the underlying homogenized temperature data set for both periods. These data will render an equivalent comparison that accurately reflects the temperature change between the two latest normals time intervals. What are Climate Normals? A \"normal\" is the 30-year average of a particular variable's measurements, calculated for a uniform time period. Climate normals are derived from weather and climate observations captured by weather stations. The monthly minimum temperature normal in January for a given station is computed by averaging the 30 January values of monthly averaged minimum temperatures from 1991-2020 after they have been adjusted for any changes in the observing station or observing practices, and had missing months estimated from nearby more complete stations. Temperature daily normals are calculated using a procedure that ensures the daily normals for a month agree with the monthly normals when averaged. Climate Normals al"
+  ]
+}

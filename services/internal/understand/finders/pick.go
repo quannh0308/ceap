@@ -106,13 +106,19 @@ func Pick(in Input) Picked {
 	}
 	if in.Plan.Shape == "" {
 		for _, f := range All {
-			p.skip(f, "No "+words(f)+": the columns fit no trip, customer, transaction or log shape.")
+			p.skip(f, "No "+words(f)+": the columns fit no trip, customer, transaction, log or measurement shape.")
 		}
 		p.NotRun = notRun(p)
 		return p
 	}
 	hours, timed := history(in.Table, in.Plan)
 	p.Weeks = int(hours / hoursPerWeek)
+	if in.Plan.Shape == cube.ShapeMeasure {
+		p.pickMeasure(timed, in.Plan)
+		p.addPlans(in.Table, in.Plan)
+		p.NotRun = notRun(p)
+		return p
+	}
 	p.pickEntity(in.Table, in.Plan)
 	p.pickForecast(timed)
 	p.pickSegments()
@@ -209,6 +215,32 @@ func (p *Picked) pickChanges(timed bool) {
 	}
 }
 
+// pickMeasure applies the shape rules to readings over time: each element is one daily series, so the forecast,
+// the unusual days and the change finder read values, not row counts; groups need a profile per place.
+func (p *Picked) pickMeasure(timed bool, plan cube.Plan) {
+	p.pickForecast(timed)
+	switch {
+	case plan.Places <= 1:
+		p.skip(Segments, fmt.Sprintf("No groups: the readings come from %d %s, groups need at least %d.", max(plan.Places, 1), placeWord(plan.Places), MinEntities))
+	default:
+		p.skip(Segments, "No groups: CEAP keeps no profile per station yet.")
+	}
+	if timed {
+		p.TimeAnomaly = true
+		p.Run = append(p.Run, Anomalies)
+	} else {
+		p.skip(Anomalies, "No unusual days: this data has no time column.")
+	}
+	p.pickChanges(timed)
+}
+
+func placeWord(n int64) string {
+	if n > 1 {
+		return "stations"
+	}
+	return "station"
+}
+
 // pickEntity names the entity the groups and the entity anomalies read, and whether its key is personal: a card or a
 // customer points at a person, a zone or a template does not, even when the profile masks a zone id.
 func (p *Picked) pickEntity(t business.Table, plan cube.Plan) {
@@ -295,6 +327,10 @@ func history(t business.Table, plan cube.Plan) (hours float64, ok bool) {
 		lo, errLo := strconv.ParseFloat(*c.Min, 64)
 		hi, errHi := strconv.ParseFloat(*c.Max, 64)
 		return hi - lo + 1, errLo == nil && errHi == nil
+	}
+	if plan.TimeKind == cube.TimeDayNumber {
+		days := cube.SpanDays(t, plan)
+		return float64(days) * 24, true
 	}
 	lo, okLo := day(c.Min)
 	hi, okHi := day(c.Max)

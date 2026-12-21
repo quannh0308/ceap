@@ -123,6 +123,8 @@ def add_time(df: DataFrame, plan: Plan) -> DataFrame:
         df = df.withColumn("_month", sf.lit("")).withColumn("_day", sf.lit(""))
         return df.withColumn("_hour", sf.lit(-1)).withColumn("_day_type", sf.lit(""))
     t = c(plan.time).cast("timestamp")
+    if plan.time_kind == "day_number":
+        t = sf.to_timestamp(c(plan.time).cast("bigint").cast("string"), "yyyyMMdd")
     dow = sf.dayofweek(t)
     day_type = sf.when(dow.isin(1, 7), "weekend").when(dow.isNotNull(), "weekday").otherwise("")
     df = df.withColumn("_month", sf.coalesce(sf.date_format(t, "yyyy-MM"), sf.lit("")))
@@ -142,6 +144,8 @@ def shape_keys(plan: Plan) -> tuple[Column, Column, Column, Column]:
         return empty, text(plan.type), band, empty
     if plan.shape == "log":
         return empty, text(plan.level), text(plan.template), text(plan.source)
+    if plan.shape == "measurement":
+        return empty, text(plan.type), empty, empty
     tenure = tenure_band(number(plan.tenure)) if plan.tenure else empty
     return empty, empty, empty, tenure
 

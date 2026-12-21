@@ -20,6 +20,7 @@ GRAINS: dict[str, Grain] = {
     "place_hour_day": Grain(24, ("rides", "speed"), peaks=True, total=False),
     "hour_level": Grain(24, ("lines",), peaks=False, total=True),
     "day": Grain(1, ("count", "amount"), peaks=False, total=False),
+    "element_day": Grain(1, ("value",), peaks=False, total=False),
 }
 ALL = "all"
 
@@ -90,6 +91,8 @@ def measures(cells: pd.DataFrame, grain: str, start: date, steps: int) -> dict[s
     count = grid(cells, "rows", start, steps, per_day)
     if grain == "hour_level":
         return {"lines": count}
+    if grain == "element_day":
+        return {"value": grid(cells, "value", start, steps, per_day)}
     if grain == "day":
         out = {"count": count}
         if cells["amount"].notna().any():
@@ -102,6 +105,21 @@ def measures(cells: pd.DataFrame, grain: str, start: date, steps: int) -> dict[s
         with np.errstate(divide="ignore", invalid="ignore"):
             out["speed"] = np.where(seconds > 0, distance * 3600.0 / seconds, np.nan)
     return out
+
+
+def steady_series(cells: pd.DataFrame, presence: float, negative: float) -> list[str]:
+    """steady_series are the readings kept on most days and seldom below zero.
+
+    The forecast fills a missing day with zero and never forecasts below it, so a sparse or often
+    negative reading would read as wrong.
+    """
+    days = cells["day"].nunique()
+    out = []
+    for name, one in cells.groupby("series"):
+        values = one["value"].dropna()
+        if days and len(values) >= presence * days and (values < 0).mean() <= negative:
+            out.append(str(name))
+    return sorted(out)
 
 
 def top_share(totals: dict[str, float], share: float) -> list[str]:

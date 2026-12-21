@@ -39,7 +39,13 @@ from ceap_jobs.find.common import (
 )
 
 FINDER = "anomalies"
-GRAINS = (("place_hour_day", "place", "place"), ("hour_level", "kind", "level"), ("day", "", ""))
+GRAINS = (
+    ("place_hour_day", "place", "place"),
+    ("hour_level", "kind", "level"),
+    ("element_day", "kind", "element"),
+    ("day", "", ""),
+)
+MEAN_GRAINS = ("element_day",)
 EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 NOTHING = "No unusual days or entities: this data has no time column and no entity profiles."
 RECALL = "spike_recall"
@@ -76,24 +82,35 @@ def cube_exists(spark: SparkSession, run: Run) -> bool:
     return bool(spark.catalog.tableExists(f"{run.catalog}.{NAMESPACE}.ds_{run.dataset}__cube"))
 
 
-def grain_points(df: DataFrame, entity: str) -> DataFrame:
+def grain_points(df: DataFrame, entity: str, mean: bool = False) -> DataFrame:
+    """grain_points is one value per entity, hour and day: its rows, or a reading's day mean."""
     key = sf.col(entity).cast("string") if entity else sf.lit("")
     hour = sf.col("hour") if entity else sf.lit(-1)
     picked = df.where(sf.col("day").isNotNull() & (sf.col("day") != ""))
+    value = sf.col("rows").cast("double")
+    mean = mean and {"sums", "counts"} <= set(df.columns)
+    if mean:
+        value = sf.aggregate(sf.map_values("sums"), sf.lit(0.0), lambda a, b: a + b) / sf.aggregate(
+            sf.map_values("counts"), sf.lit(0).cast("long"), lambda a, b: a + b
+        )
     picked = picked.select(
         sf.coalesce(key, sf.lit("")).alias("entity"),
         sf.coalesce(hour, sf.lit(-1)).cast("int").alias("hour"),
         sf.col("day"),
-        sf.col("rows").cast("double").alias("value"),
+        value.alias("value"),
+        sf.col("rows").cast("double").alias("weight"),
     )
-    return picked.groupBy("entity", "hour", "day").agg(sf.sum("value").alias("value"))
+    agg = sf.avg("value") if mean else sf.sum("value")
+    return picked.groupBy("entity", "hour", "day").agg(
+        agg.alias("value"), sf.sum("weight").alias("weight")
+    )
 
 
 def read_series(spark: SparkSession, run: Run) -> Series | None:
     if not cube_exists(spark, run):
         return None
     for grain, entity, kind in GRAINS:
-        points = grain_points(read_grain(spark, run, grain), entity).cache()
+        points = grain_points(read_grain(spark, run, grain), entity, grain in MEAN_GRAINS).cache()
         if points.limit(1).count():
             return Series(grain, kind, points)
         points.unpersist()
@@ -135,7 +152,7 @@ def time_rows(series: Series, scan: Scan) -> list[dict[str, Any]]:
 
 
 def scan_spark(series: Series, days: "pd.Index[str]") -> tuple[Scan, DataFrame]:
-    totals = series.points.groupBy("entity").agg(sf.sum("value").alias("value")).toPandas()
+    totals = series.points.groupBy("entity").agg(sf.sum("weight").alias("value")).toPandas()
     entities = pick_entities(totals.set_index("entity")["value"])
     chosen = series.points.where(sf.col("entity").isin(entities))
     results = chosen.groupBy("entity", "hour").applyInPandas(
