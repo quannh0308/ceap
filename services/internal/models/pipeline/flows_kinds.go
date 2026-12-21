@@ -4,11 +4,13 @@ import (
 	"cmp"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -572,4 +574,280 @@ func maxTime(a, b time.Time) time.Time {
 		return b
 	}
 	return a
+}
+
+const (
+	FlowRecipeTrain      = "recipe-train"
+	FlowRecipeScore      = "recipe-score"
+	FlowRecipeExperiment = "recipe-experiment"
+	FlowRecipeEvents     = "recipe-events"
+	recipeFlowEvents     = "events"
+)
+
+// RecipeFlow is one model recipe of the family with the schedules of its live version and its newest runs.
+type RecipeFlow struct {
+	ID, Title string
+	Schedules map[string]string
+	Paused    map[string]bool
+	Runs      []modelrecipe.Run
+}
+
+var recipeKinds = map[string]string{
+	modelrecipe.FlowTrain: FlowRecipeTrain, modelrecipe.FlowScore: FlowRecipeScore,
+	modelrecipe.FlowExperiment: FlowRecipeExperiment, recipeFlowEvents: FlowRecipeEvents,
+}
+
+var recipeFlowTitles = map[string]string{
+	FlowRecipeTrain: "learn", FlowRecipeScore: "pick targets", FlowRecipeExperiment: "try a change", FlowRecipeEvents: "answer each event",
+}
+
+// BlockWords names each recipe block as a step in plain words.
+var BlockWords = map[string]string{
+	modelrecipe.BlockData: "Read the data", modelrecipe.BlockFeatures: "Build the features", modelrecipe.BlockTarget: "Mark the target",
+	modelrecipe.BlockTrain: "Train the model", modelrecipe.BlockJudge: "Judge it against the bar", modelrecipe.BlockAccept: "Accept it",
+	modelrecipe.BlockScore: "Score each unit", modelrecipe.BlockStore: "Store the scores", modelrecipe.BlockMonitor: "Watch the scores",
+	modelrecipe.BlockFilter: "Drop who may not be asked", modelrecipe.BlockSelect: "Pick the targets", modelrecipe.BlockArm: "Hold some back to measure",
+	modelrecipe.BlockSend: "Send the list", modelrecipe.BlockMeasure: "Measure the result",
+	modelrecipe.BlockSetup: "Set up the test", modelrecipe.BlockTrial: "Run the trial", modelrecipe.BlockCompare: "Compare on the same folds",
+	modelrecipe.BlockPromote: "Promote the better one",
+}
+
+var eventBlocks = []string{modelrecipe.BlockScore, modelrecipe.BlockFilter, modelrecipe.BlockArm, modelrecipe.BlockSend}
+
+var blockPersons = map[string]string{modelrecipe.BlockAccept: PersonAccept, modelrecipe.BlockSend: PersonApprove, modelrecipe.BlockPromote: PersonAccept}
+
+// recipeMachineStates are the states of the block runner machine past its first block; the steps read their state from
+// the run record, so the first step binds the start and every other state is hidden.
+var recipeMachineStates = []string{"Advance", "BlockKind", "Collect", "Done", "Failed", "Finish", "FinishFailed", "GateBlock", "GateGlueBlock", "Gated", "NextBlock", "OwnerUnit", "Park", "Parked", "Prepare", "Refused", "RunArm", "RunBlock", "RunGlue", "RunKind", "Settle", "Waiting"}
+
+func recipeTemplate(kind, flow string, blocks []string, triggers []TriggerTemplate) Template {
+	t := Template{Kind: kind, Title: "Recipe: " + recipeFlowTitles[kind], Triggers: triggers}
+	for i, b := range blocks {
+		bind := Bind{Kind: BindLambda, Name: "recipe-events"}
+		if flow != recipeFlowEvents {
+			bind = Bind{Kind: BindSFN, Name: "recipe-" + flow}
+		}
+		if i == 0 && flow != recipeFlowEvents {
+			bind.States = []string{"ReadInput", "Start"}
+		}
+		t.Steps = append(t.Steps, StepTemplate{Name: BlockWords[b], Binds: []Bind{bind}, Person: blockPersons[b]})
+	}
+	if flow != recipeFlowEvents {
+		t.Hidden = map[string][]string{"recipe-" + flow: recipeMachineStates}
+	}
+	return t
+}
+
+var recipeTemplates = []Template{
+	recipeTemplate(FlowRecipeTrain, modelrecipe.FlowTrain, modelrecipe.Flows[modelrecipe.FlowTrain], []TriggerTemplate{{Words: "On its train schedule"}, {Words: "When you press Run"}}),
+	recipeTemplate(FlowRecipeScore, modelrecipe.FlowScore, modelrecipe.Flows[modelrecipe.FlowScore], []TriggerTemplate{{Words: "On its score schedule"}, {Words: "When you press Run"}}),
+	recipeTemplate(FlowRecipeExperiment, modelrecipe.FlowExperiment, modelrecipe.Flows[modelrecipe.FlowExperiment], []TriggerTemplate{{Words: "When you try a change"}}),
+	recipeTemplate(FlowRecipeEvents, recipeFlowEvents, eventBlocks, []TriggerTemplate{{Words: "When an event arrives"}}),
+}
+
+// RecipeFlowLink is the recipe page of a recipe, with the block to open when one is named.
+func RecipeFlowLink(family, recipeID, block string) string {
+	link := "/data/" + family + "/recipes/" + recipeID
+	if block != "" {
+		link += "?block=" + block
+	}
+	return link
+}
+
+// RecipeFlowID is the id of one recipe flow on the Pipeline tab, which the recipe page links to.
+func RecipeFlowID(flow, recipeID string) string { return recipeKinds[flow] + ":" + recipeID }
+
+var recipeFlowOrder = []string{modelrecipe.FlowTrain, modelrecipe.FlowScore, modelrecipe.FlowExperiment, recipeFlowEvents}
+
+// recipeFlowOf draws one flow of a recipe when it has a run or a schedule.
+func (r *flowReader) recipeFlowOf(rf *RecipeFlow, flow string) *Flow {
+	runs := filterRecipeRuns(rf.Runs, flow)
+	if len(runs) == 0 && recipeNext(rf.Schedules[flow], r.in.Now).IsZero() {
+		return nil
+	}
+	return r.recipeFlow(rf, flow, runs)
+}
+
+func filterRecipeRuns(runs []modelrecipe.Run, flow string) []modelrecipe.Run {
+	var out []modelrecipe.Run
+	for i := range runs {
+		if runs[i].Flow == flow && runs[i].Input.Mode != modelrecipe.ModeSingle {
+			out = append(out, runs[i])
+		}
+	}
+	slices.SortStableFunc(out, func(a, b modelrecipe.Run) int { return b.StartedAt.Compare(a.StartedAt) })
+	return out
+}
+
+func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.Run) *Flow {
+	kind := recipeKinds[flow]
+	f := r.newFlow(kind, RecipeFlowID(flow, rf.ID))
+	f.Title = rf.Title + ": " + recipeFlowTitles[kind]
+	f.Link = RecipeFlowLink(r.in.Family.ID, rf.ID, "")
+	blocks := modelrecipe.Flows[flow]
+	if flow == recipeFlowEvents {
+		blocks = eventBlocks
+	}
+	for i, b := range blocks {
+		f.Steps[i].Link = RecipeFlowLink(r.in.Family.ID, rf.ID, b)
+	}
+	schedule := rf.Schedules[flow]
+	if flow == modelrecipe.FlowTrain || flow == modelrecipe.FlowScore {
+		f.Triggers[0].Words, f.Triggers[0].Enabled = recipeScheduleWords(schedule), !recipeNext(schedule, r.in.Now).IsZero() && !rf.Paused[flow]
+	}
+	if next := recipeNext(schedule, r.in.Now); !next.IsZero() && !rf.Paused[flow] {
+		f.Next = next
+	}
+	if rf.Paused[flow] {
+		f.Note = "Paused after " + strconv.Itoa(modelrecipe.FailsToPause) + " failed runs in a row. A run you start yourself clears the pause."
+	}
+	if len(runs) == 0 {
+		return f
+	}
+	r.summariseRecipe(f, runs)
+	markRecipeRun(f, blocks, &runs[0])
+	return f
+}
+
+// summariseRecipe reads the last run, typical time and cost of a recipe flow from its run records.
+func (r *flowReader) summariseRecipe(f *Flow, runs []modelrecipe.Run) {
+	last := &runs[0]
+	f.Last = &LastRun{ID: last.RunID, At: last.StartedAt, Result: recipeResult(last.State), Source: SourceRunRecord}
+	if last.Input.Mode == modelrecipe.ModePractice {
+		f.Last.Words = "practice run on a past day"
+	}
+	var ok []int64
+	var month float64
+	for i := range runs {
+		run := &runs[i]
+		if run.State == modelrecipe.RunPassed && run.EndedAt != nil {
+			ok = append(ok, int64(run.EndedAt.Sub(run.StartedAt).Seconds()))
+		}
+		if r.in.Now.Sub(run.StartedAt) <= monthWindow {
+			month += runCost(run)
+		}
+	}
+	f.Typical = TypicalOf(ok, SourceRunRecord)
+	var end time.Time
+	if last.EndedAt != nil {
+		end = *last.EndedAt
+	}
+	r.finishLast(f, last.StartedAt, end, last.State == modelrecipe.RunRunning)
+	f.Cost = Cost{PerRunUSD: runCost(last), PerMonthUSD: month, Source: SourceGate, Known: true}
+}
+
+func runCost(run *modelrecipe.Run) float64 {
+	var usd float64
+	for _, b := range run.Blocks {
+		usd += b.CostUSD
+	}
+	return usd
+}
+
+func recipeResult(state string) string {
+	switch state {
+	case modelrecipe.RunPassed, modelrecipe.RunResumed:
+		return runSucceeded
+	case modelrecipe.RunFailed, modelrecipe.RunExpired:
+		return runFailed
+	case modelrecipe.RunWaiting:
+		return runAwaiting
+	}
+	return runRunning
+}
+
+// markRecipeRun sets each block step from the newest run record: its state, counts and sentence.
+func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run) {
+	reached := false
+	for i, b := range blocks {
+		s := &f.Steps[i]
+		st, ok := run.Blocks[b]
+		if !ok {
+			if !reached && run.State == modelrecipe.RunRunning {
+				s.State, reached = StepRunningState, true
+			}
+			continue
+		}
+		s.Text = st.Sentence
+		switch st.State {
+		case modelrecipe.RunPassed, "carried":
+			s.State = StepDoneState
+		case "skipped":
+			s.State = StepSkippedInDry
+		case modelrecipe.RunFailed:
+			s.State, s.Reason, s.Next = StepFailedState, cmp.Or(run.Error, st.Sentence, genericFailure.Words), "Open the recipe and run this block again."
+			reached = true
+		case "waiting":
+			s.State, s.Needs = StepWaiting, waitWords(b)
+			reached = true
+		default:
+			s.State = StepRunningState
+		}
+	}
+	if run.State == modelrecipe.RunWaiting && run.WaitingBlock != "" {
+		if i := slices.Index(blocks, run.WaitingBlock); i >= 0 {
+			f.Steps[i].State, f.Steps[i].Needs = StepWaiting, waitWords(run.WaitingBlock)
+		}
+	}
+	if run.State == modelrecipe.RunExpired {
+		f.Note = "No one approved this list in " + strconv.Itoa(modelrecipe.WaitDays) + " days, so it was not sent."
+	}
+}
+
+func waitWords(block string) string {
+	if block == modelrecipe.BlockSend {
+		return "Approve this list on the recipe page before CEAP sends it."
+	}
+	return "Accept the new model on the recipe page."
+}
+
+// recipeScheduleWords says a recipe schedule, such as "daily 02:00" or "weekly MON 03:00", in words.
+func recipeScheduleWords(s string) string {
+	parts := strings.Fields(s)
+	switch {
+	case len(parts) == 2 && parts[0] == "daily":
+		return "Every day " + parts[1] + " UTC"
+	case len(parts) == 3 && parts[0] == "weekly":
+		return "Every " + dayNames[parts[1]].String() + " " + parts[2] + " UTC"
+	case len(parts) == 3 && parts[0] == "monthly":
+		return "Every month on day " + parts[1] + ", " + parts[2] + " UTC"
+	case s == "on_new_version":
+		return "On each new version of the data"
+	}
+	return "Only when you start it"
+}
+
+// recipeNext is the next time a recipe schedule fires after now, or zero when it runs only when started.
+func recipeNext(s string, now time.Time) time.Time {
+	parts := strings.Fields(s)
+	if len(parts) < 2 {
+		return time.Time{}
+	}
+	at, err := time.Parse("15:04", parts[len(parts)-1])
+	if err != nil {
+		return time.Time{}
+	}
+	now = now.UTC()
+	next := time.Date(now.Year(), now.Month(), now.Day(), at.Hour(), at.Minute(), 0, 0, time.UTC)
+	fits := func(t time.Time) bool { return true }
+	switch {
+	case parts[0] == "weekly" && len(parts) == 3:
+		day, ok := dayNames[parts[1]]
+		if !ok {
+			return time.Time{}
+		}
+		fits = func(t time.Time) bool { return t.Weekday() == day }
+	case parts[0] == "monthly" && len(parts) == 3:
+		d, err := strconv.Atoi(parts[1])
+		if err != nil {
+			return time.Time{}
+		}
+		fits = func(t time.Time) bool { return t.Day() == d }
+	case parts[0] != "daily" || len(parts) != 2:
+		return time.Time{}
+	}
+	for i := 0; i < 62 && (!next.After(now) || !fits(next)); i++ {
+		next = next.AddDate(0, 0, 1)
+	}
+	return next
 }

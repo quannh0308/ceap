@@ -111,7 +111,7 @@ var newDataSteps = []StepTemplate{
 }
 
 // Templates are the flows CEAP draws. The binding test checks every name against the CDK stacks, both ways.
-var Templates = []Template{
+var Templates = append([]Template{
 	{Kind: FlowCampaign, Title: "Campaign", Triggers: []TriggerTemplate{{Words: "On its schedule"}},
 		Steps: []StepTemplate{
 			{Name: "Approve the run", Binds: []Bind{{Kind: BindRunStatus, Name: "awaiting_approval"}}, Person: PersonApprove},
@@ -200,7 +200,7 @@ var Templates = []Template{
 		Hidden: map[string][]string{MachineUnderstand: {"AlreadyRun", "AnomaliesFailed", "AnomaliesNotRun", "AnomaliesRan", "BuildFamilyProfiles", "ChangesFailed", "ChangesNotRun", "ChangesRan", "CheckFailed", "ClaimCube", "ForecastFailed", "ForecastNotRun", "ForecastRan", "FromCube", "GateHypotheses", "HasFinders", "HasIdeas", "HasQuery", "JudgeCheck", "JudgePlan", "LoadHypotheses", "NeedsFamilyProfiles", "NeedsProfiles", "PickAnomalies", "PickChanges", "PickForecast", "PickNext", "PickNextAfterFailure", "PickSegments", "PlanCheck", "ReadInput", "ReadOwnerUnit", "RecordAnomaliesFailed", "RecordChangesFailed", "RecordFailure", "RecordFamilyProfilesFailed", "RecordForecastFailed", "RecordProfilesFailed", "RecordSegmentsFailed", "RecordSkip", "RecordSkips", "RefreshKnowledge", "Refused", "ReserveFinder", "RunAnomalies", "RunChanges", "RunCheck", "RunFailed", "RunForecast", "RunSegments", "SegmentsFailed", "SegmentsNotRun", "SegmentsRan", "StartNext", "StartNextAfterFailure", "Understood", "WriteHypotheses"}}},
 	{Kind: FlowInstallApp, Title: "Install an app", Triggers: []TriggerTemplate{{Words: "Once, when you install it"}},
 		Steps: []StepTemplate{{Name: "Install the app", Binds: []Bind{lambdaAPI()}, Person: PersonAccept}}},
-}
+}, recipeTemplates...)
 
 // TemplateOf finds the template of a flow kind.
 func TemplateOf(kind string) (Template, bool) {

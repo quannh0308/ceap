@@ -177,6 +177,7 @@ func (s *Server) readFlowInput(ctx context.Context, id string, engineer bool) (p
 	in.Cube, in.CubeReason = s.cubeState(ctx, pin.Facts.Family)
 	in.Scored = s.latestScore(ctx, pin.Facts.Family)
 	in.Finders = s.finderRuns(ctx, pin.Facts.Family)
+	in.Recipes = s.recipeFlows(ctx, id)
 	return in, nil
 }
 

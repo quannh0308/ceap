@@ -1,0 +1,92 @@
+package pipeline
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
+)
+
+func recipeFlowNamed(flows Flows, id string) *Flow {
+	for i := range flows.Live {
+		if flows.Live[i].ID == id {
+			return &flows.Live[i]
+		}
+	}
+	return nil
+}
+
+func TestRecipeFlowsDrawEachBlockFromTheRunRecord(t *testing.T) {
+	ended := flowNow.Add(-50 * time.Minute)
+	score := mr.Run{Flow: mr.FlowScore, RunID: "s1", State: mr.RunWaiting, WaitingBlock: mr.BlockSend, StartedAt: flowNow.Add(-time.Hour), Input: mr.FlowInput{Mode: mr.ModePractice},
+		Blocks: map[string]mr.BlockState{
+			mr.BlockScore:  {State: "passed", Out: 1300, CostUSD: 0.12, Sentence: "Scored 1,300 zone-hours."},
+			mr.BlockFilter: {State: "passed", In: 1300, Out: 1240, Rejected: 60, CostUSD: 0.01},
+			mr.BlockSelect: {State: "passed", Out: 10},
+			mr.BlockSend:   {State: "waiting"},
+		}}
+	train := mr.Run{Flow: mr.FlowTrain, RunID: "t1", State: mr.RunFailed, Error: "the judge found no model over the bar", StartedAt: flowNow.Add(-2 * time.Hour), EndedAt: &ended,
+		Blocks: map[string]mr.BlockState{mr.BlockData: {State: "passed"}, mr.BlockFeatures: {State: "carried"}, mr.BlockTarget: {State: "passed"}, mr.BlockTrain: {State: "passed", CostUSD: 0.4}, mr.BlockJudge: {State: "failed"}}}
+	single := mr.Run{Flow: mr.FlowScore, RunID: "one", State: mr.RunPassed, StartedAt: flowNow, Input: mr.FlowInput{Mode: mr.ModeSingle}, Blocks: map[string]mr.BlockState{}}
+	in := &FlowInput{Stage: "dev", Family: home.Family{ID: "nyc_yellow"}, Now: flowNow, Recipes: []RecipeFlow{{
+		ID: "busy-zones", Title: "Busy zone-hours", Schedules: map[string]string{mr.FlowScore: "daily 02:00"}, Runs: []mr.Run{score, train, single},
+	}}}
+	flows := ReadFlows(context.Background(), &fakeLive{states: liveStates()}, in)
+	s := recipeFlowNamed(flows, "recipe-score:busy-zones")
+	if s == nil || s.Kind != FlowRecipeScore || s.Title != "Busy zone-hours: pick targets" || s.Link != "/data/nyc_yellow/recipes/busy-zones" {
+		t.Fatalf("score flow %+v", s)
+	}
+	if s.Last == nil || s.Last.ID != "s1" || s.Last.Words != "practice run on a past day" || s.Cost.PerRunUSD < 0.129 || !s.Next.Equal(time.Date(2026, 12, 19, 2, 0, 0, 0, time.UTC)) {
+		t.Fatalf("score last %+v cost %+v next %v", s.Last, s.Cost, s.Next)
+	}
+	if s.Steps[0].State != StepDoneState || s.Steps[0].Text != "Scored 1,300 zone-hours." || s.Steps[6].State != StepWaiting || !strings.Contains(s.Steps[6].Needs, "Approve") {
+		t.Fatalf("score steps %+v", s.Steps)
+	}
+	if s.Steps[4].Link != "/data/nyc_yellow/recipes/busy-zones?block=select" || s.Steps[7].State != StepNotStarted {
+		t.Fatalf("select link or measure state %+v", s.Steps)
+	}
+	tr := recipeFlowNamed(flows, "recipe-train:busy-zones")
+	if tr == nil || tr.Steps[1].State != StepDoneState || tr.Steps[4].State != StepFailedState || tr.Steps[4].Reason != "the judge found no model over the bar" || tr.Last.Result != runFailed {
+		t.Fatalf("train flow %+v", tr)
+	}
+	if recipeFlowNamed(flows, "recipe-experiment:busy-zones") != nil || recipeFlowNamed(flows, "recipe-events:busy-zones") != nil {
+		t.Fatal("a flow with no run and no schedule is drawn")
+	}
+	if tr.Drift || s.Drift {
+		t.Fatal("recipe flows drift on the live machine states")
+	}
+}
+
+func TestAPausedRecipeFlowSaysSoAndHasNoNextRun(t *testing.T) {
+	in := &FlowInput{Stage: "dev", Family: home.Family{ID: "f"}, Now: flowNow, Recipes: []RecipeFlow{{
+		ID: "r1", Title: "R", Schedules: map[string]string{mr.FlowTrain: "weekly MON 03:00"}, Paused: map[string]bool{mr.FlowTrain: true},
+	}}}
+	f := recipeFlowNamed(ReadFlows(context.Background(), &fakeLive{states: liveStates()}, in), "recipe-train:r1")
+	if f == nil || !f.Next.IsZero() || !strings.Contains(f.Note, "Paused after 3 failed runs") || f.Triggers[0].Enabled || f.Triggers[0].Words != "Every Monday 03:00 UTC" {
+		t.Fatalf("%+v", f)
+	}
+}
+
+func TestRecipeSchedulesInWordsAndTheirNextRun(t *testing.T) {
+	cases := []struct {
+		s, words string
+		next     time.Time
+	}{
+		{"daily 02:00", "Every day 02:00 UTC", time.Date(2026, 12, 19, 2, 0, 0, 0, time.UTC)},
+		{"weekly MON 03:00", "Every Monday 03:00 UTC", time.Date(2026, 12, 21, 3, 0, 0, 0, time.UTC)},
+		{"monthly 1 05:00", "Every month on day 1, 05:00 UTC", time.Date(2027, 1, 1, 5, 0, 0, 0, time.UTC)},
+		{"on_new_version", "On each new version of the data", time.Time{}},
+		{"none", "Only when you start it", time.Time{}},
+	}
+	for _, c := range cases {
+		if got := recipeScheduleWords(c.s); got != c.words {
+			t.Errorf("%s: %q", c.s, got)
+		}
+		if got := recipeNext(c.s, flowNow); !got.Equal(c.next) {
+			t.Errorf("%s: next %v", c.s, got)
+		}
+	}
+}

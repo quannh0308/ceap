@@ -121,6 +121,8 @@ type FlowInput struct {
 	Scored ScoreRun
 	// Finders are the newest run of each model finder on the story member's shown version, from the run records.
 	Finders []FinderRun
+	// Recipes are the family's model recipes with their newest runs, drawn as recipe flows.
+	Recipes []RecipeFlow
 }
 
 // FinderRun is the newest run of one model finder: its name (forecast, segments, anomalies, changes or ideas), its
@@ -255,6 +257,12 @@ func (r *flowReader) liveReaders() []func() *Flow {
 	for i := range r.in.Programs {
 		p := &r.in.Programs[i]
 		out = append(out, func() *Flow { return r.campaign(p) })
+	}
+	for i := range r.in.Recipes {
+		for _, flow := range recipeFlowOrder {
+			rf := &r.in.Recipes[i]
+			out = append(out, func() *Flow { return r.recipeFlowOf(rf, flow) })
+		}
 	}
 	for i := range r.in.Actions {
 		if a := &r.in.Actions[i]; a.Kind == home.KindDataRequest && a.State != home.StateSuggested {

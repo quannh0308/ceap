@@ -187,6 +187,96 @@
         "Scored"
       ]
     },
+    "recipe-experiment": {
+      "bound": [
+        "ReadInput",
+        "Start"
+      ],
+      "hidden": [
+        "Advance",
+        "BlockKind",
+        "Collect",
+        "Done",
+        "Failed",
+        "Finish",
+        "FinishFailed",
+        "GateBlock",
+        "GateGlueBlock",
+        "Gated",
+        "NextBlock",
+        "OwnerUnit",
+        "Park",
+        "Parked",
+        "Prepare",
+        "Refused",
+        "RunArm",
+        "RunBlock",
+        "RunGlue",
+        "RunKind",
+        "Settle",
+        "Waiting"
+      ]
+    },
+    "recipe-score": {
+      "bound": [
+        "ReadInput",
+        "Start"
+      ],
+      "hidden": [
+        "Advance",
+        "BlockKind",
+        "Collect",
+        "Done",
+        "Failed",
+        "Finish",
+        "FinishFailed",
+        "GateBlock",
+        "GateGlueBlock",
+        "Gated",
+        "NextBlock",
+        "OwnerUnit",
+        "Park",
+        "Parked",
+        "Prepare",
+        "Refused",
+        "RunArm",
+        "RunBlock",
+        "RunGlue",
+        "RunKind",
+        "Settle",
+        "Waiting"
+      ]
+    },
+    "recipe-train": {
+      "bound": [
+        "ReadInput",
+        "Start"
+      ],
+      "hidden": [
+        "Advance",
+        "BlockKind",
+        "Collect",
+        "Done",
+        "Failed",
+        "Finish",
+        "FinishFailed",
+        "GateBlock",
+        "GateGlueBlock",
+        "Gated",
+        "NextBlock",
+        "OwnerUnit",
+        "Park",
+        "Parked",
+        "Prepare",
+        "Refused",
+        "RunArm",
+        "RunBlock",
+        "RunGlue",
+        "RunKind",
+        "Settle",
+        "Waiting"
+      ]
+    },
     "run": {
       "bound": [
         "AnyBatchFailed",
