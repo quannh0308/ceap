@@ -129,6 +129,7 @@ func (s *Server) checkRecipe(ctx context.Context, family string, raw map[string]
 	if r.Family != family {
 		return r, []mr.Problem{{Field: "family", Reason: fmt.Sprintf("the recipe names family %s, not %s", r.Family, family)}}, nil
 	}
+	r = mr.WithDefaultSchedules(r)
 	f, _, err := s.loadFamily(ctx, family)
 	if err != nil {
 		return r, nil, err
