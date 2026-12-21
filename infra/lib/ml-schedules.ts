@@ -8,6 +8,7 @@ import { StageConfig } from './stage-config';
 
 export const TRAIN_CRON = 'cron(0 3 ? * MON *)';
 export const SCORE_CRON = 'cron(0 2 * * ? *)';
+export const RECIPE_TICK = 'rate(15 minutes)';
 
 export interface MlSchedulesProps {
   config: StageConfig;
@@ -31,6 +32,9 @@ export class MlSchedules extends Construct {
         arn: props.stateMachine.stateMachineArn, roleArn: role.roleArn, input: JSON.stringify({ model: p.model, program: p.program }),
       });
     }
+    this.addSchedule('RecipeTick', `ceap-${config.stage}-recipe-tick`, RECIPE_TICK, {
+      arn: apiFunctionArn(config), roleArn: role.roleArn, input: JSON.stringify({ recipeTick: 'tick' }),
+    });
     this.addSchedule('Score', `ceap-${config.stage}-score-daily`, SCORE_CRON, {
       arn: apiFunctionArn(config), roleArn: role.roleArn, input: JSON.stringify({ scoreDaily: { job: props.scoreJobName, programs: props.programs } }),
     });

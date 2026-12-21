@@ -1,9 +1,9 @@
 import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
-import { Template } from 'aws-cdk-lib/assertions';
+import { Match, Template } from 'aws-cdk-lib/assertions';
 import { listRankedPrograms, readBlock } from '../lib/ml-programs';
-import { SCORE_CRON, TRAIN_CRON } from '../lib/ml-schedules';
+import { RECIPE_TICK, SCORE_CRON, TRAIN_CRON } from '../lib/ml-schedules';
 import { HYPERPARAMETERS } from '../lib/train-states';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
 
@@ -65,6 +65,9 @@ test('a training reads the program and dataset it is started for, and the templa
 test('training runs weekly per ranked program and scoring runs daily', () => {
   template.hasResourceProperties('AWS::Scheduler::Schedule', { Name: 'ceap-test-train-review-request', ScheduleExpression: TRAIN_CRON });
   template.hasResourceProperties('AWS::Scheduler::Schedule', { Name: 'ceap-test-score-daily', ScheduleExpression: SCORE_CRON });
+  template.hasResourceProperties('AWS::Scheduler::Schedule', {
+    Name: 'ceap-test-recipe-tick', ScheduleExpression: RECIPE_TICK, Target: Match.objectLike({ Input: JSON.stringify({ recipeTick: 'tick' }) }),
+  });
   expect(TRAIN_CRON).toBe('cron(0 3 ? * MON *)');
   const score = Object.values(template.findResources('AWS::Scheduler::Schedule')).find((r) => r.Properties.Name === 'ceap-test-score-daily');
   expect(JSON.stringify(score?.Properties.Target.Input)).toMatch(/scoreDaily.*response-propensity/);
