@@ -441,6 +441,9 @@ func (s *Server) AcceptRecipe(ctx context.Context, req gen.AcceptRecipeRequestOb
 	if req.Body.ModelVersion != nil {
 		to.ModelVersion = *req.Body.ModelVersion
 	}
+	if err := s.checkSwapJudged(ctx, d, req.Rid, *req.Body.RecipeVersion, live); err != nil {
+		return nil, err
+	}
 	move, err := s.move(ctx, d, req.Rid, mr.MoveAccept, to, "accepted on the recipe page")
 	if err != nil {
 		return nil, err
