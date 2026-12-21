@@ -204,6 +204,9 @@ func (d *trainDeps) runPromote(ctx context.Context, b *runner.BlockInput) (runne
 	best, found := bestRow(b.Main)
 	if !found {
 		reason := "no trial beat the live setting: the lower bound of every gap is at or below 0"
+		if rows, _ := b.Main.Data["rows"].([]any); len(rows) == 0 {
+			reason = "no trial ran"
+		}
 		if refused, _ := b.Main.Data["refused"].(string); refused != "" {
 			reason += "; " + refused
 		}

@@ -99,7 +99,7 @@ func TestAnOverspendRefusesTheNextTrialAndNothingIsPromoted(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	g.glue[mr.BlockTrial] = trialData("trial 2 refused: 0.051 USD spent and the next costs about 0.020 USD; the cap is 0.05 USD", -0.002)
+	g.glue[mr.BlockTrial] = trialData("trial 1 refused: 0.051 USD spent and the next costs about 0.020 USD; the cap is 0.05 USD")
 	if got := g.train(t, experimentInput("x2")); got.state != mr.RunPassed {
 		t.Fatalf("%s %v", got.state, got.err)
 	}
@@ -108,10 +108,10 @@ func TestAnOverspendRefusesTheNextTrialAndNothingIsPromoted(t *testing.T) {
 		t.Fatalf("team caps %+v", setup.Data)
 	}
 	promote := g.output(t, "x2", mr.BlockPromote)
-	if promote.Data["promoted"] != nil || !strings.Contains(promote.Data["reason"].(string), "trial 2 refused") || len(starter.started) != 0 {
+	if promote.Data["promoted"] != nil || !strings.HasPrefix(promote.Data["reason"].(string), "no trial ran; trial 1 refused") || len(starter.started) != 0 {
 		t.Fatalf("promote %+v", promote.Data)
 	}
-	if !strings.Contains(g.output(t, "x2", mr.BlockCompare).Sentence, "Trial 2 refused") {
+	if !strings.Contains(g.output(t, "x2", mr.BlockCompare).Sentence, "Trial 1 refused") {
 		t.Fatal("compare says why the trials stopped")
 	}
 }

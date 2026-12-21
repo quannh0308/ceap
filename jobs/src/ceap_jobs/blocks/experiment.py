@@ -157,5 +157,5 @@ def classify_trials(
     }
     words = f"Ran {len(trials)} trials on {len(fit):,} sampled rows for {cost:.3f} USD."
     if refused:
-        words += " " + refused.capitalize() + "."
+        words += " " + refused[0].upper() + refused[1:] + "."
     return Result(words, data, (len(fit) + len(check), len(trials), 0), cost)
