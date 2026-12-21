@@ -8,10 +8,9 @@ const shots = process.env.CEAP_RECIPE_SHOTS ?? '';
 
 async function signIn(page: Page) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Sign in' }).first().click();
-  await page.locator('input[name="username"]:visible').fill(email);
-  await page.locator('input[name="password"]:visible').fill(password);
-  await page.locator('[type="submit"]:visible').first().click();
+  await page.getByLabel('User').fill(email);
+  await page.getByLabel('Password').fill(password);
+  await page.getByRole('button', { name: 'Sign in with password' }).click();
   await expect(page.getByRole('button', { name: 'Sign out' })).toBeVisible({ timeout: 30_000 });
 }
 

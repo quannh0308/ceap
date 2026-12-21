@@ -1,7 +1,7 @@
 import { screen, waitFor, within } from '@testing-library/react';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { blockVersions, moveLine, nextRun, rejectWords, scheduleWords, settingsDiff, viewBlock, type RecipeRun } from './recipeWords';
+import { blockVersions, errorWords, modelWords, moveLine, nextRun, personWords, rejectWords, scheduleWords, settingsDiff, viewBlock, type RecipeRun } from './recipeWords';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
@@ -65,7 +65,7 @@ test('block states come from the run records: running, failed with its words, pa
   expect(viewBlock([running], 'score', 'store', [...blocks]).state).toBe('running');
   expect(viewBlock([running], 'score', 'monitor', [...blocks]).state).toBe('ready');
   const failed = run({ state: 'failed', error: 'undeclared read: zoneMap', blocks: [{ block: 'score', state: 'failed' }] });
-  expect(viewBlock([failed], 'score', 'score', [...blocks])).toMatchObject({ state: 'failed', reason: 'undeclared read: zoneMap' });
+  expect(viewBlock([failed], 'score', 'score', [...blocks])).toMatchObject({ state: 'failed', reason: 'Undeclared read: zoneMap' });
   expect(viewBlock([run({ state: 'failed', error: 'paused after 3 failed runs' })], 'score', 'score', [...blocks]).state).toBe('paused');
   expect(viewBlock([run({ blocks: [{ block: 'score', state: 'skipped' }] })], 'score', 'score', [...blocks]).state).toBe('off');
   expect(viewBlock([], 'score', 'score', [...blocks]).state).toBe('ready');
@@ -81,6 +81,12 @@ test('schedules, moves, reasons and diffs read in words', () => {
   const line = moveLine({ kind: 'retire', from: { recipeVersion: 1, modelVersion: 4 }, to: { recipeVersion: 1, modelVersion: 0 }, by: 'auto', at: '2026-12-22T03:00:00Z' }, true);
   expect(line.text).toBe('Retired model 4, Tue 22 Dec, automatically.');
   expect(line.back).toEqual({ label: 'Bring back model 4', modelVersion: 4 });
+  const uuid = 'e4c88468-b0b1-702d-541b-77288b1ab048';
+  expect(personWords(uuid, [uuid])).toBe('you');
+  expect(personWords(uuid, [])).toBe('a teammate');
+  expect(personWords('sam@example.com', [])).toBe('sam@example.com');
+  expect(errorWords('permanent: stub: the filter failed')).toBe('Stub: the filter failed');
+  expect(modelWords(0)).toBe('no trained model yet');
   const detail = { recipe: {}, version: 1, words: [], moves: [], runs: [], live: { recipeVersion: 1, modelVersion: 1, acceptedBy: 'you', acceptedAt: '' },
     versions: [1, 2, 3].map((v) => ({ version: v, madeBy: 'you', madeHow: 'person', at: '', recipe: { blocks: { select: { version: v === 2 ? 2 : 1, settings: { n: v === 2 ? 5 : 10 } } } } })) };
   expect(blockVersions(detail, 'select').map((b) => [b.blockVersion, b.recipeVersion])).toEqual([[1, 1], [2, 2], [1, 3]]);

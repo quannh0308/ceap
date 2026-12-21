@@ -5,22 +5,30 @@ import { BlockCard } from './BlockCard';
 import { BlockDetail } from './RecipeBlock';
 import { useAccept, useRollback, useStartExperiment, useStartRecipeRun } from './recipeQueries';
 import {
-  BLOCK_TITLES, CHAINS, PURPOSE_WORDS, blockSettings, isSwappable, liveVersion, moveLine, newestVersion, nextRun, pipelineLink, proposedVersion,
+  BLOCK_TITLES, CHAINS, PURPOSE_WORDS, blockSettings, isSwappable, liveVersion, modelWords, moveLine, newestVersion, nextRun, personWords, pipelineLink, proposedVersion,
   runsOf, scheduleOf, scheduleWords, settingsDiff, shortDay, unitWords, viewBlock,
   type BlockName, type ChainName, type RecipeDetail, type RecipeJson, type RecipeVersionInfo,
 } from './recipeWords';
 import { useRecipe } from './recipeQueries';
+import { useSession } from '../../auth/session';
+import { readClaims } from '../../lib/access';
 import '../../styles/recipes.css';
 
 interface PageProps {
   family: string;
   recipeId: string;
   detail: RecipeDetail;
+  me: string[];
 }
 
-function liveWords(d: RecipeDetail): string {
+function useMe(): string[] {
+  const claims = readClaims(useSession().idToken);
+  return [claims.email, claims.username].filter((v): v is string => !!v);
+}
+
+function liveWords(d: RecipeDetail, me: string[]): string {
   if (!d.live) return 'Not live yet: accept a version to start it.';
-  return `Live: version ${d.live.recipeVersion}, model ${d.live.modelVersion}, accepted ${shortDay(d.live.acceptedAt)} by ${d.live.acceptedBy}`;
+  return `Live: version ${d.live.recipeVersion}, ${modelWords(d.live.modelVersion)}, accepted ${shortDay(d.live.acceptedAt)} by ${personWords(d.live.acceptedBy, me)}`;
 }
 
 function summaryWords(r: RecipeJson, d: RecipeDetail): string {
@@ -49,13 +57,14 @@ function ProposalActions({ family, recipeId, detail, next }: PageProps & { next:
   );
 }
 
-function Proposal({ family, recipeId, detail }: PageProps) {
+function Proposal(props: PageProps) {
+  const { detail, me } = props;
   const next = proposedVersion(detail);
   if (!next) return null;
   const changed = changedLines(detail, next);
   return (
-    <Banner tone="info" icon="info" action={<ProposalActions family={family} recipeId={recipeId} detail={detail} next={next} />}>
-      <p>{`Version ${next.version} waits for Accept. Made ${shortDay(next.at)} by ${next.madeBy}.`}</p>
+    <Banner tone="info" icon="info" action={<ProposalActions {...props} next={next} />}>
+      <p>{`Version ${next.version} waits for Accept. Made ${shortDay(next.at)} by ${personWords(next.madeBy, me)}.`}</p>
       {changed.length > 0 && <ul className="recipe-diff">{changed.map((c) => <li key={c}>{c}</li>)}</ul>}
     </Banner>
   );
@@ -92,7 +101,7 @@ function Chain({ family, recipeId, detail, chain }: PageProps & { chain: (typeof
         <h3>{`${chain.title}, ${when}`}</h3>
         <span className="recipe-actions">
           <Link to={pipelineLink(family, chain.chain, recipeId)}>See it on the Pipeline tab</Link>
-          <RunButton family={family} recipeId={recipeId} detail={detail} chain={chain.chain} />
+          <RunButton family={family} recipeId={recipeId} detail={detail} me={[]} chain={chain.chain} />
         </span>
       </header>
       <ol className="block-chain">
@@ -106,7 +115,7 @@ function Chain({ family, recipeId, detail, chain }: PageProps & { chain: (typeof
   );
 }
 
-function Changes({ family, recipeId, detail }: PageProps) {
+function Changes({ family, recipeId, detail, me }: PageProps) {
   const rollback = useRollback(family, recipeId);
   const moves = [...detail.moves].sort((a, b) => b.at.localeCompare(a.at));
   return (
@@ -114,7 +123,7 @@ function Changes({ family, recipeId, detail }: PageProps) {
       {moves.length === 0 && <p className="muted">No change yet. The first Accept makes this recipe live.</p>}
       <ul className="recipe-moves">
         {moves.map((m, i) => {
-          const line = moveLine(m, i === 0);
+          const line = moveLine(m, i === 0, me);
           const back = line.back;
           return (
             <li key={`${m.at}-${m.kind}`}>
@@ -130,20 +139,21 @@ function Changes({ family, recipeId, detail }: PageProps) {
   );
 }
 
-function RecipeView({ family, recipeId, detail }: PageProps) {
+function RecipeView(props: PageProps) {
+  const { family, recipeId, detail, me } = props;
   const [params] = useSearchParams();
   const recipe = detail.recipe as RecipeJson;
   const open = params.get('block') as BlockName | null;
   return (
     <div className="recipe-page">
-      <PageHeader title={recipe.title ?? recipeId} subtitle={liveWords(detail)}>
+      <PageHeader title={recipe.title ?? recipeId} subtitle={liveWords(detail, me)}>
         <p className="recipe-summary">{summaryWords(recipe, detail)}</p>
         <Link to={`/data/${family}/recipes`} className="back-link">All recipes</Link>
       </PageHeader>
-      <Proposal family={family} recipeId={recipeId} detail={detail} />
+      <Proposal {...props} />
       {open && open in BLOCK_TITLES && <BlockDetail family={family} recipeId={recipeId} detail={detail} block={open} />}
-      {CHAINS.map((c) => <Chain key={c.chain} family={family} recipeId={recipeId} detail={detail} chain={c} />)}
-      <Changes family={family} recipeId={recipeId} detail={detail} />
+      {CHAINS.map((c) => <Chain key={c.chain} {...props} chain={c} />)}
+      <Changes {...props} />
     </div>
   );
 }
@@ -152,7 +162,8 @@ function RecipeView({ family, recipeId, detail }: PageProps) {
 export function RecipePage() {
   const { id = '', rid = '' } = useParams();
   const recipe = useRecipe(id, rid);
+  const me = useMe();
   if (recipe.isError) return <ErrorState error={recipe.error} onRetry={() => void recipe.refetch()} />;
   if (!recipe.data) return <Skeleton label="Reading the recipe" />;
-  return <RecipeView family={id} recipeId={rid} detail={recipe.data} />;
+  return <RecipeView family={id} recipeId={rid} detail={recipe.data} me={me} />;
 }

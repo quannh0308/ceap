@@ -2,11 +2,11 @@ import { Link, useParams } from 'react-router-dom';
 import { count } from '../../lib/format';
 import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { useRecipes } from './recipeQueries';
-import { PURPOSE_WORDS, unitWords, type RecipeSummary } from './recipeWords';
+import { PURPOSE_WORDS, modelWords, unitWords, type RecipeSummary } from './recipeWords';
 import '../../styles/recipes.css';
 
 function liveWords(r: RecipeSummary): string {
-  return r.live ? `Live: version ${r.live.recipeVersion}, model ${r.live.modelVersion}` : 'Not live yet';
+  return r.live ? `Live: version ${r.live.recipeVersion}, ${modelWords(r.live.modelVersion)}` : 'Not live yet';
 }
 
 function RecipeRow({ family, r }: { family: string; r: RecipeSummary }) {

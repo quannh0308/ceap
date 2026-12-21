@@ -111,7 +111,8 @@ const RECORD_STATES: Record<string, BlockStateName> = { passed: 'passed', carrie
 
 function viewRecord(run: RecipeRun, rec: RecipeBlockState, block: BlockName): BlockView {
   const state = rec.state === 'waiting' ? waitState(block) : (RECORD_STATES[rec.state] ?? 'running');
-  return state === 'failed' ? { state, run, block: rec, reason: run.error ?? rec.sentence ?? 'This block failed.' } : { state, run, block: rec };
+  if (state !== 'failed') return { state, run, block: rec };
+  return { state, run, block: { ...rec, sentence: undefined }, reason: errorWords(run.error ?? rec.sentence ?? 'This block failed.') };
 }
 
 function viewMissing(run: RecipeRun, block: BlockName, blocks: BlockName[]): BlockView {
@@ -122,7 +123,7 @@ function viewMissing(run: RecipeRun, block: BlockName, blocks: BlockName[]): Blo
 /** viewBlock is a block's state, its newest run and that run's record of it, from the run records. */
 export function viewBlock(runs: RecipeRun[], flow: string, block: BlockName, blocks: BlockName[]): BlockView {
   const own = runsOf(runs, flow);
-  if (isPaused(own[0])) return { state: 'paused', run: own[0], reason: own[0].error };
+  if (isPaused(own[0])) return { state: 'paused', run: own[0], reason: errorWords(own[0].error ?? '') };
   const run = own.find((r) => r.mode !== 'single' || r.blocks.some((b) => b.block === block));
   if (!run) return { state: 'ready' };
   const rec = run.blocks.find((b) => b.block === block);
@@ -211,9 +212,17 @@ export function whenWords(d: Date): string {
   return `${SHORT_DAY.format(d)} ${CLOCK.format(d)} UTC`;
 }
 
-function byWords(by: string): string {
+const OPAQUE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-|^[A-Za-z0-9_-]{20,}$/;
+
+/** personWords names who made a change: you, a teammate when CEAP holds only an id, or their address. */
+export function personWords(by: string, me: string[]): string {
+  if (by === 'you' || me.includes(by)) return 'you';
+  return OPAQUE_ID.test(by) ? 'a teammate' : by;
+}
+
+function byWords(by: string, me: string[]): string {
   if (by === 'auto' || by.startsWith('rule') || by.startsWith('auto')) return 'automatically';
-  return `by ${by}`;
+  return `by ${personWords(by, me)}`;
 }
 
 export interface MoveLine {
@@ -227,16 +236,27 @@ function backTo(m: RecipeMove, newest: boolean, label: string, model: boolean): 
   return { label: `${label} version ${m.from.recipeVersion}`, recipeVersion: m.from.recipeVersion };
 }
 
-const MOVE_LINES: Record<RecipeMove['kind'], (m: RecipeMove, when: string, newest: boolean) => MoveLine> = {
+/** modelWords names a model version; version 0 is no trained model yet. */
+export function modelWords(n: number): string {
+  return n > 0 ? `model ${n}` : 'no trained model yet';
+}
+
+const MOVE_LINES: Record<RecipeMove['kind'], (m: RecipeMove, when: string, newest: boolean, by: string) => MoveLine> = {
   auto_promote: (m, when, newest) => ({ text: `Retrained ${when}, now model ${m.to.modelVersion}.`, back: backTo(m, newest, 'Roll back to', true) }),
-  accept: (m, when, newest) => ({ text: `Accepted version ${m.to.recipeVersion}, ${when}, ${byWords(m.by)}.`, back: backTo(m, newest, 'Roll back to', false) }),
-  rollback: (m, when) => ({ text: `Rolled back to version ${m.to.recipeVersion}, model ${m.to.modelVersion}, ${when}, ${byWords(m.by)}.` }),
-  retire: (m, when, newest) => ({ text: `Retired model ${m.from?.modelVersion ?? m.to.modelVersion}, ${when}, ${byWords(m.by)}.`, back: backTo(m, newest, 'Bring back', true) }),
+  accept: (m, when, newest, by) => ({ text: `Accepted version ${m.to.recipeVersion}, ${when}, ${by}.`, back: backTo(m, newest, 'Roll back to', false) }),
+  rollback: (m, when, _newest, by) => ({ text: `Rolled back to version ${m.to.recipeVersion}, ${modelWords(m.to.modelVersion)}, ${when}, ${by}.` }),
+  retire: (m, when, newest, by) => ({ text: `Retired model ${m.from?.modelVersion ?? m.to.modelVersion}, ${when}, ${by}.`, back: backTo(m, newest, 'Bring back', true) }),
 };
 
 /** moveLine says one move of the live pointer, with the one-click way back where there is one. */
-export function moveLine(m: RecipeMove, newest: boolean): MoveLine {
-  return MOVE_LINES[m.kind](m, shortDay(m.at), newest);
+export function moveLine(m: RecipeMove, newest: boolean, me: string[] = []): MoveLine {
+  return MOVE_LINES[m.kind](m, shortDay(m.at), newest, byWords(m.by, me));
+}
+
+/** errorWords drops the engine's error kind from a block failure, so it reads as plain words. */
+export function errorWords(text: string): string {
+  const plain = text.replace(/^(permanent|transient):\s*/i, '');
+  return plain.charAt(0).toUpperCase() + plain.slice(1);
 }
 
 export interface BlockVersion {
