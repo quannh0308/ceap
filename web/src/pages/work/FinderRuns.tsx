@@ -110,7 +110,7 @@ export function FinderRuns() {
   const states = useQuery({
     queryKey: ['finder-states', ids],
     enabled: ids.length > 0,
-    queryFn: async () => readData(await api.GET('/models/finders', { params: { query: { ids } } })),
+    queryFn: async () => readData(await api.GET('/models/finders', { params: { query: { ids } }, querySerializer: { array: { style: 'form', explode: false } } })),
   });
   if (loading) return <Skeleton label="Listing the models that find things" />;
   if (places.length === 0) return null;

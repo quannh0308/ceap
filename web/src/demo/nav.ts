@@ -60,7 +60,9 @@ function countAll(proposals?: Schemas['DataProposals'], actions?: Schemas['Datas
 export function buildNavHandlers(base: string): HttpHandler[] {
   return [
     http.get(`${base}/models/finders`, async ({ request }) => {
-      const ids = (new URL(request.url).searchParams.get('ids') ?? '').split(',').filter(Boolean);
+      const sent = new URL(request.url).searchParams.getAll('ids');
+      if (sent.length !== 1) return HttpResponse.json({ code: 'invalid_request', message: "ids: parameter 'ids' is not exploded, but is specified multiple times" }, { status: 400 });
+      const ids = sent[0].split(',').filter(Boolean);
       const rows = await Promise.all(ids.map((id) => readFinders(id, (path) => new URL(`${base}${path}`, request.url))));
       return HttpResponse.json({ rows } satisfies Schemas['FinderStates']);
     }),

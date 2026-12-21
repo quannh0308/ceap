@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { countInUse, describeActStep, describeArithmetic, describeArrow, describeBandCaption, describeChance, describeExpected, describeLearned, describeLearning, describeModel, describeRank, describeRuleUse, describeSource, describeSplit, describeRisk, describeVerdict, hintMeasure, hintRisk, isLearning, listMeasures, listUsers, nameLearnButton, roundAbout } from './brainWords';
+import { countInUse, describeActStep, describeArithmetic, describeArrow, describeBandCaption, describeChance, describeExpected, describeLearned, describeLearning, describeModel, describeRank, describeRuleUse, describeSource, describeSplit, describeRisk, describeVerdict, hintMeasure, hintRisk, isLearning, listMeasures, listUsers, nameLearnButton, refusedChip, roundAbout } from './brainWords';
 import { shortTime } from './Brain';
 import type { LearnedModel, SuggestedAction } from './homeQueries';
 
@@ -96,6 +96,10 @@ test('describeModel says why the rule won in plain words, never the raw measures
   const lost = { ...MODEL, state: 'rejected', reason: 'AUC 0.729 vs rule 0.665, gap low 0.051, top-10% gain 3%: top-10% gain < 10%', gainAtTop: 0.03, outcomeNoun: 'bad reviews', ruleLabel: 'Days from purchase to delivery, orders not delivered at review time first' };
   expect(describeModel(lost)).toBe('Not used: finds only 3% more bad reviews than the rule; the bar is 10% more.');
   expect(describeModel({ ...MODEL, state: 'rejected' })).toBe('It did not meet the promotion bar, so CEAP keeps the rule.');
+  const refused = { ...MODEL, state: 'rejected', card: { state: 'refused', reason: 'the train window has 248 positives and 2,748 negatives; it needs 500 of each' } } as typeof MODEL;
+  expect(describeModel(refused)).toBe('CEAP refused the run, so nothing learns it until the data holds enough examples.');
+  expect(refusedChip(refused)?.label).toBe('Refused: too few positives');
+  expect(refusedChip({ ...MODEL, state: 'rejected' })).toBeUndefined();
   expect(describeModel({ ...MODEL, state: 'rejected', reason: 'AUC 0.6 vs rule 0.5, gap low 0.010, top-10% gain 20%: calibration error 0.080 > 0.05', gainAtTop: 0.2, outcomeNoun: 'reviews' })).toBe('Not used: finds 20% more reviews than the rule, but it did not meet the promotion bar (calibration error 0.080 > 0.05).');
   expect(hintRisk('model')).toMatch(/set by the champion model$/);
   expect(hintRisk('rule')).toBe('Bad-review rate of similar reviewed orders (rule band), not a calibrated chance');

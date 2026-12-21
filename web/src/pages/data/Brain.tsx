@@ -5,7 +5,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Banner, Card, describeProblem, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { describeArrow, describeBandCaption, describeExpected, describeLabelCount, describeModel, describeRuleUse, describeUseLine, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton } from './brainWords';
+import { describeArrow, describeBandCaption, describeExpected, describeLabelCount, describeModel, describeRuleUse, describeUseLine, describeSplit, hintMeasure, isLearning, listMeasures, listUsers, LOOP_STATES, MODEL_STATES, nameLearnButton, refusedChip } from './brainWords';
 import { useActions, useBrain, useLearnAgain, type DataBrain, type Driver, type LearnedModel, type SuggestedAction } from './homeQueries';
 import { OutcomeCardView } from './OutcomeCardView';
 import { SlotTable } from './SlotTable';
@@ -86,7 +86,7 @@ const USE_STATES: Record<string, { label: string; tone: 'success' | 'warning' | 
 
 function chipOf(model: LearnedModel) {
   if (model.state === 'champion' && model.use) return USE_STATES[model.use.state];
-  return MODEL_STATES[model.state] ?? { label: model.state, tone: 'neutral' as const };
+  return refusedChip(model) ?? MODEL_STATES[model.state] ?? { label: model.state, tone: 'neutral' as const };
 }
 
 function ModelCard({ id, model, actions }: { id: string; model: LearnedModel; actions: SuggestedAction[] }) {

@@ -97,7 +97,14 @@ function describeRanked(model: LearnedModel): string {
   return describeVerdict(model) ?? MODEL_STATES[model.state].text;
 }
 
+/** refusedChip is the chip of a model whose last run CEAP refused, so it reads as refused, not as a model that lost to the rule. */
+export function refusedChip(model: LearnedModel): { label: string; tone: Tone } | undefined {
+  if (model.card?.state !== 'refused') return undefined;
+  return { label: /positives/.test(model.card.reason ?? '') ? 'Refused: too few positives' : 'Refused', tone: 'warning' };
+}
+
 export function describeModel(model: LearnedModel): string {
+  if (refusedChip(model)) return 'CEAP refused the run, so nothing learns it until the data holds enough examples.';
   if (model.state === 'rejected' || model.state === 'champion') return describeRanked(model);
   if (model.reason && REASON_STATES.has(model.state)) return sentence(model.reason);
   return MODEL_STATES[model.state]?.text ?? model.state;
