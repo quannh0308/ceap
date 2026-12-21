@@ -187,3 +187,16 @@ func TestBuildMarksTheRunningStepOfAFailedVersion(t *testing.T) {
 		t.Fatalf("state %s rows %+v seconds %d", got.State, got.Rows, got.Seconds)
 	}
 }
+
+// Online retail, after the sweep ran a failed forecast once more: the version stays understood at its kept time while
+// the models run again.
+func TestBuildKeepsAnUnderstoodVersionUnderstoodWhileAStepRunsAgain(t *testing.T) {
+	brief := counted(StepBrief, 30, 31, 2, 31)
+	brief.UnderstoodAt = at(31)
+	models := mark(StepModels, TriggerEvent, 15, 29)
+	models.LastStarted = at(500)
+	got := Build(uploaded(), []Mark{models, brief}, at(505))
+	if got.State != Understood || !got.UnderstoodAt.Equal(at(31)) || got.Seconds != 31*60 {
+		t.Fatalf("state %s %v %d", got.State, got.UnderstoodAt, got.Seconds)
+	}
+}

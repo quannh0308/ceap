@@ -327,7 +327,8 @@ func failedRow(rows []Row) int {
 var aside = []string{StepCorrect, StepModel}
 
 // finish sets the state and the time: understood once the brief was written after every other step ended, and after
-// the models ran when the summary table was built, since a built table starts them.
+// the models ran when the summary table was built, since a built table starts them. A version kept as understood
+// stays so while a step runs again, such as a model the sweep runs once more.
 func (t *Timeline) finish(now time.Time) {
 	var brief Row
 	var last time.Time
@@ -350,6 +351,8 @@ func (t *Timeline) finish(now time.Time) {
 	switch {
 	case t.Waiting != "":
 		t.State = WaitingFor
+	case !t.brief.closed.IsZero() && brief.State == StateDone:
+		t.State, t.UnderstoodAt, end = Understood, t.brief.closed, t.brief.closed
 	default:
 		t.State = Working
 		if at, ok := t.brief.end(brief, last); ok && !running && (models || !cube) {
