@@ -38,11 +38,27 @@ func (r *Runner) start(ctx context.Context, req Request) (Response, error) {
 		return Response{}, err
 	}
 	blocks := blocksOf(in)
-	start := 0
-	if in.Resume != nil {
-		start = indexOf(blocks, in.Resume.Block)
+	carry, start, err := r.carryResumed(ctx, in, blocks)
+	if err != nil {
+		return Response{}, err
 	}
-	return Response{Input: in, Blocks: blocks, Start: start, Carry: map[string]string{}, Unit: rec.Family}, nil
+	return Response{Input: in, Blocks: blocks, Start: start, Carry: carry, Unit: rec.Family}, nil
+}
+
+func (r *Runner) carryResumed(ctx context.Context, in mr.FlowInput, blocks []string) (carry map[string]string, start int, err error) {
+	carry = map[string]string{}
+	if in.Resume == nil {
+		return carry, 0, nil
+	}
+	start = indexOf(blocks, in.Resume.Block)
+	for _, b := range blocks[:start] {
+		k := OutputKey(in.Resume.RunID, b)
+		carry[b] = k
+		if err := r.Store.SetBlock(ctx, in, b, mr.BlockState{State: KindCarried, OutputKey: k}); err != nil {
+			return nil, 0, err
+		}
+	}
+	return carry, start, nil
 }
 
 func (r *Runner) fillInput(ctx context.Context, in mr.FlowInput) (mr.FlowInput, error) {

@@ -74,7 +74,7 @@ func (g *rig) drive(t *testing.T, in mr.FlowInput, exec string) result {
 		return result{state: "refused", refused: AsLambdaError(err)}
 	}
 	carry := start.Carry
-	for _, block := range start.Blocks {
+	for _, block := range start.Blocks[start.Start:] {
 		res, err := g.step(ctx, start.Input, block, carry, exec)
 		if err != nil {
 			raw, _ := json.Marshal(map[string]string{"Error": "BlockPermanent", "Cause": err.Error()})

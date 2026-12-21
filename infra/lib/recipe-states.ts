@@ -129,7 +129,7 @@ class FlowStates extends Construct {
     const { config } = this.props;
     const init = sfn.Pass.jsonata(this, 'ReadInput', { assign: { input: '{% $states.input %}', exec: '{% $states.context.Execution.Name %}', carry: '{% {} %}' } });
     const start = this.invoke('Start', this.blockRun, { op: 'start', input: '{% $input %}', execution: '{% $exec %}' },
-      { input: '{% $states.result.Payload.input %}', blocks: '{% $states.result.Payload.blocks %}', i: '{% $states.result.Payload.start %}', family: '{% $states.result.Payload.unit %}' });
+      { input: '{% $states.result.Payload.input %}', blocks: '{% $states.result.Payload.blocks %}', i: '{% $states.result.Payload.start %}', family: '{% $states.result.Payload.unit %}', carry: '{% $states.result.Payload.carry %}' });
     start.addRetry({ errors: ['SlotsBusy'], interval: Duration.seconds(SLOT_WAIT.interval), maxAttempts: SLOT_WAIT.attempts, backoffRate: 1 });
     const refused = sfn.Fail.jsonata(this, 'Refused', { error: '{% $states.input.Error %}', cause: '{% $states.input.Cause %}' });
     start.addCatch(refused, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
