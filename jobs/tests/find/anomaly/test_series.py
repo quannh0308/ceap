@@ -106,27 +106,26 @@ def test_series_names_read_place_at_hour() -> None:
 
 
 def test_month_end_postings_are_a_calendar_pattern_not_unusual_days() -> None:
-    days = pd.Index(
-        [d.strftime("%Y-%m-%d") for d in pd.date_range("1997-01-01", "1998-12-31", freq="D")]
-    )
+    span = pd.date_range("1996-01-01", "1998-12-31", freq="D")
+    days = pd.Index([d.strftime("%Y-%m-%d") for d in span])
     rng = np.random.default_rng(7)
-    weekly = np.tile([170.0, 180.0, 175.0, 185.0, 190.0, 120.0, 100.0], len(days) // 7 + 1)[
-        : len(days)
-    ]
-    values = weekly + rng.normal(0, 8, len(days))
-    ends = series.month_ends(days, len(days))
-    values[ends] += 9000.0
-    mid = days.get_loc("1998-03-17")
-    values[mid] += 400.0
+    week = [170.0, 180.0, 175.0, 185.0, 190.0, 120.0, 100.0]
+    growth = np.linspace(1.0, 3.0, len(days))
+    values = np.tile(week, len(days) // 7 + 1)[: len(days)] * growth + rng.normal(0, 8, len(days))
+    keys = series.month_days(days, len(days))
+    ends = keys == series.MONTH_END
+    values[ends] = 40.0 * values[ends] * rng.uniform(0.98, 1.02, int(ends.sum()))
+    values[days.get_loc("1998-03-17")] *= 3.0
     points = pd.DataFrame({"entity": "", "hour": -1, "day": days, "value": values})
-    scan = series.summarize(series.scan_group(points, days))
-    flagged = set(scan.flags["day"])
-    assert int(ends.sum()) == 24
+    flagged = set(series.summarize(series.scan_group(points, days)).flags["day"])
+    assert int(ends.sum()) == 36
     assert not flagged & set(days[ends])
     assert "1998-03-17" in flagged
 
 
 def test_a_series_with_no_calendar_days_keeps_its_fit() -> None:
     days = pd.Index([f"d{i:03d}" for i in range(60)])
-    assert not series.month_ends(days, 60).any()
-    assert not series.month_ends(None, 5).any()
+    assert not series.month_days(days, 60).any()
+    assert not series.month_days(None, 5).any()
+    flat = np.full(60, 5.0)
+    assert (series.month_factors(flat, series.month_days(days, 60)) == 1.0).all()

@@ -16,7 +16,10 @@ SPIKE_LOW, SPIKE_HIGH = 1.5, 3.0
 RECALL_BAR = 0.8
 MONTH_BUDGET = 20
 SEED = 48
-MIN_MONTH_ENDS = 3
+MIN_MONTH_DAYS = 3
+MONTH_END = 99
+LEVEL_DAYS = 31
+MIN_FACTOR = 0.05
 TINY = 1e-9
 
 
@@ -65,29 +68,28 @@ def decompose(values: "np.ndarray[tuple[int], np.dtype[np.float64]]", robust: bo
     return score_resid(values, np.asarray(stl.fit().resid, dtype="float64"))
 
 
-def month_ends(
+def month_days(
     days: "pd.Index[str] | None", size: int
-) -> "np.ndarray[tuple[int], np.dtype[np.bool_]]":
+) -> "np.ndarray[tuple[int], np.dtype[np.int64]]":
     if days is None or len(days) != size:
-        return np.zeros(size, dtype=bool)
+        return np.zeros(size, dtype="int64")
     at = pd.to_datetime(pd.Series(days, dtype="object"), errors="coerce")
-    return np.asarray(at.dt.is_month_end.fillna(False), dtype=bool)
+    day = at.dt.day.fillna(0).astype("int64").to_numpy()
+    return np.where(at.dt.is_month_end.fillna(False).to_numpy(), MONTH_END, day)
 
 
-def month_end_shift(
+def month_factors(
     values: "np.ndarray[tuple[int], np.dtype[np.float64]]",
-    expected: "np.ndarray[tuple[int], np.dtype[np.float64]]",
-    ends: "np.ndarray[tuple[int], np.dtype[np.bool_]]",
+    keys: "np.ndarray[tuple[int], np.dtype[np.int64]]",
 ) -> "np.ndarray[tuple[int], np.dtype[np.float64]]":
-    if int(ends.sum()) < MIN_MONTH_ENDS:
-        return expected
-    resid = values - expected
-    shift = float(np.median(resid[ends]))
-    rest = resid[~ends]
-    mad = float(np.median(np.abs(rest - np.median(rest)))) if rest.size else 0.0
-    if abs(shift) <= threshold(mad):
-        return expected
-    return np.where(ends, expected + shift, expected)
+    level = pd.Series(values).rolling(LEVEL_DAYS, center=True, min_periods=1).median().to_numpy()
+    out = np.ones(len(values))
+    for key in np.unique(keys[keys > 0]):
+        at = (keys == key) & (level > TINY)
+        ratio = float(np.median(values[at] / level[at])) if int(at.sum()) >= MIN_MONTH_DAYS else 1.0
+        if ratio >= MIN_FACTOR:
+            out[keys == key] = ratio
+    return out
 
 
 def fit_series(
@@ -95,15 +97,20 @@ def fit_series(
 ) -> Fit | None:
     if len(values) < MIN_POINTS:
         return None
-    rough = decompose(values, robust=True)
+    factors = month_factors(values, month_days(days, len(values)))
+    adjusted = values / factors
+    rough = decompose(adjusted, robust=True)
     if rough is None:
         return None
-    cleaned = np.where(np.abs(rough.z) > Z_FLAG, rough.expected, values)
+    cleaned = np.where(np.abs(rough.z) > Z_FLAG, rough.expected, adjusted)
     fit = decompose(cleaned, robust=False)
     if fit is None:
         return None
-    expected = month_end_shift(values, fit.expected, month_ends(days, len(values)))
-    return score_resid(values, values - expected)
+    expected = fit.expected * factors
+    scored = score_resid(adjusted, adjusted - fit.expected)
+    if scored is None:
+        return None
+    return Fit(expected, scored.z, scored.mad)
 
 
 def threshold(mad: float) -> float:
@@ -177,7 +184,7 @@ def inject_one(
     days: "pd.Index[str] | None" = None,
 ) -> bool:
     spiked = values.copy()
-    spiked[at] += size
+    spiked[at] += size * month_factors(values, month_days(days, len(values)))[at]
     fit = fit_series(spiked, days)
     return fit is not None and abs(float(fit.z[at])) > Z_FLAG
 
