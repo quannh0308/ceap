@@ -52,6 +52,8 @@ export const FINDER_MODULES: Record<string, string> = {
 export const FINDER_TIMEOUT_MINUTES = 60;
 export const RECIPE_JOB = 'recipe';
 export const RECIPE_TRIAL_JOB = 'recipe-trial';
+/** A train block's weighted sample crosses the driver as Arrow batches, about 1 GB at 5,000,000 rows, as in the brain learn step. */
+export const RECIPE_RESULT_SIZE = '8g';
 export const RECIPE_MODULES = `${BRAIN_MODULES},${PROGRAM_MODULES},${SKLEARN}`;
 
 export interface IngestJobsProps {
@@ -139,7 +141,7 @@ export class IngestJobs extends Construct {
   // createRecipeJobs are the Glue jobs of the recipe flows' heavy blocks, and the Flex one their experiment trials run on; both read and write run outputs under executions/ only.
   private createRecipeJobs(props: IngestJobsProps, args: Record<string, string>, security: string): [string, string] {
     this.role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject'], resources: [props.artifacts.arnForObjects(`${RECIPE_RUNS_PREFIX}*`)] }));
-    const jobArgs = { ...args, '--additional-python-modules': RECIPE_MODULES };
+    const jobArgs = { ...args, '--additional-python-modules': RECIPE_MODULES, '--conf': `spark.driver.maxResultSize=${RECIPE_RESULT_SIZE}` };
     const trial = this.createJob(props.config, RECIPE_TRIAL_JOB, jobArgs, security);
     trial.executionClass = 'FLEX';
     return [this.createJob(props.config, RECIPE_JOB, jobArgs, security).ref, trial.ref];

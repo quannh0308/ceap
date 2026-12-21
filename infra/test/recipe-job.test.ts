@@ -22,7 +22,7 @@ test('the recipe job runs as the glue role with xgboost, pyyaml and scikit-learn
   data.hasResourceProperties('AWS::Glue::Job', {
     Name: 'ceap-test-recipe',
     Role: { 'Fn::GetAtt': [roleOf('ceap-test-glue-eu-west-1'), 'Arn'] },
-    DefaultArguments: Match.objectLike({ '--additional-python-modules': RECIPE_MODULES, '--state_table': 'ceap-test-state' }),
+    DefaultArguments: Match.objectLike({ '--additional-python-modules': RECIPE_MODULES, '--state_table': 'ceap-test-state', '--conf': 'spark.driver.maxResultSize=8g' }),
   });
 });
 

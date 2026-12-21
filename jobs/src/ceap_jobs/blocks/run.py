@@ -143,8 +143,8 @@ def run_block(ctx: Context, found: Mapping[str, Handler]) -> dict[str, Any]:
         if handler is None:
             raise BlockError(f"no recipe job code runs the {ctx.block} block")
         result = handler(ctx)
-    except (BlockError, contract.ContractError, ValueError) as e:
-        out = build_envelope(ctx, "failed", None, str(e))
+    except Exception as e:
+        out = build_envelope(ctx, "failed", None, f"{type(e).__name__}: {e}"[:2000])
         ctx.put(ctx.args.output_key, json.dumps(out, default=float).encode())
         raise
     out = build_envelope(ctx, "passed", result, None)
