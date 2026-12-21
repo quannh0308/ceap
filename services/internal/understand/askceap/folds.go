@@ -201,3 +201,30 @@ func valueText(v any) string {
 	}
 	return fmt.Sprint(v)
 }
+
+// minIDValues is the fewest values an id column holds: a zone id, not a small code such as a payment type.
+const minIDValues = 50
+
+// checkUnnamedIDs refuses a plan that filters a many-valued id column, such as a pickup zone id, on ids the question
+// does not write: the model guessed which ids a place it named holds, and code cannot check the guess.
+func (c *Checked) checkUnnamedIDs(text string) error {
+	if c.Table.Cube {
+		return nil
+	}
+	asked := map[string]bool{}
+	for _, m := range askedNumber.FindAllStringSubmatch(text, -1) {
+		asked[strings.TrimLeft(m[2], "0")] = true
+	}
+	for _, f := range c.Plan.Filters {
+		col, ok := c.Table.Column(f.Column)
+		if !ok || !col.Number() || col.Distinct < minIDValues || IsMerchantColumn(col.Name) || !strings.HasSuffix(strings.ToLower(col.Name), "id") {
+			continue
+		}
+		for _, v := range filterValues(f) {
+			if !asked[strings.TrimLeft(strings.TrimSuffix(v, ".0"), "0")] {
+				return refuse("the plan filters %s on %s, an id the question does not write; CEAP cannot check which ids a name in the question means", col.Name, v)
+			}
+		}
+	}
+	return nil
+}

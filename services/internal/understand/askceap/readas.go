@@ -264,6 +264,7 @@ const minNamedValue = 4
 func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 	for _, check := range []func() error{
 		func() error { return c.foldDeliveryDate(text) },
+		func() error { return c.checkUnnamedIDs(text) },
 		func() error { return c.resolveMerchants(text, s) },
 		func() error { return CheckNamedNumbers(text, c) },
 		func() error { return CheckShareAsked(text, c) },

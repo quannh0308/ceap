@@ -24,7 +24,7 @@ func walk6Scope() *Scope {
 				Measures: []string{"tip_amount", "fare_amount"}, ByValue: []string{"payment_type"}, Columns: []Column{{Name: "kind", Type: "string"}, {Name: "band", Type: "string"}}},
 			{Name: "ds_nyc_yellow", Dataset: "nyc_yellow", Version: 2, Noun: "rides", Rows: 1500000000,
 				Columns: []Column{{Name: "tpep_pickup_datetime", Type: "timestamp", Time: true}, {Name: "payment_type", Type: "bigint", Distinct: 6, Values: []string{"1", "2", "3", "4"}},
-					{Name: "tip_amount", Type: "double", Distinct: 4000}}},
+					{Name: "tip_amount", Type: "double", Distinct: 4000}, {Name: "pu_location_id", Type: "bigint", Distinct: 263}}},
 			{Name: "ds_weather_central_park", Dataset: "weather_central_park", Version: 2, Rows: 466034,
 				Columns: []Column{{Name: "date", Type: "bigint", Time: true, DayNumber: true, Distinct: 57000}, {Name: "element", Type: "string", Distinct: 9, Values: []string{"TMAX", "TMIN", "PRCP"}},
 					{Name: "data_value", Type: "bigint", Distinct: 900}}},
@@ -191,5 +191,22 @@ func TestWalk6AMaximumTemperatureIsTMAXAndADayReadsInFull(t *testing.T) {
 		Filters: []Filter{{Column: "element", Op: "=", Value: "TMAX"}, {Column: "date", Op: "between", Value: []any{20230101.0, 20231231.0}}}})
 	if got := ReadAs(&c); !strings.Contains(got, "date is from 20230101 to 20231231") {
 		t.Fatal(got)
+	}
+}
+
+func TestWalk6AGuessedZoneIDIsRefused(t *testing.T) {
+	s := walk6Scope()
+	p := Plan{Table: "ds_nyc_yellow", Measures: []Measure{{Name: "rides", Measure: "count"}}, Limit: 1,
+		Filters: []Filter{{Column: "pu_location_id", Op: "=", Value: 132.0}, {Column: "year:tpep_pickup_datetime", Op: "=", Value: "2016"}}}
+	c, err := Check(s, p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckAgainstQuestion("How many rides were picked up at JFK Airport in 2016?", s, &c); err == nil || !strings.Contains(err.Error(), "id the question does not write") {
+		t.Fatalf("%v", err)
+	}
+	c, _ = Check(s, p)
+	if err := CheckAgainstQuestion("How many rides were picked up in zone 132 in 2016?", s, &c); err != nil {
+		t.Fatal(err)
 	}
 }
