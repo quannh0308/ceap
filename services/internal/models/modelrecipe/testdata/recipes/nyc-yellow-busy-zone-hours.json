@@ -1,0 +1,24 @@
+{
+  "schema": 1,
+  "recipeId": "nyc-yellow-busy-zone-hours",
+  "title": "Busy zone-hours in the next 7 days",
+  "family": "nyc_yellow",
+  "table": "nyc_yellow",
+  "purpose": "forecast",
+  "unit": {"kind": "zone_hour", "key": ["place", "day", "hour"]},
+  "blocks": {
+    "data":     {"source": "default", "version": 1, "settings": {"zoneShare": 0.95}},
+    "features": {"source": "default", "version": 1, "settings": {"lags": {"1-7": [7, 14, 28], "8-14": [14, 21, 28]}, "calendar": true, "holidays": true}},
+    "target":   {"source": "default", "version": 1, "settings": {"measures": ["rides", "speed"], "horizonDays": 14}},
+    "train":    {"source": "default", "version": 1, "settings": {"schedule": "none"}},
+    "judge":    {"source": "default", "version": 1, "settings": {"bar": "wape_gain >= 0.10 every measure and band"}},
+    "score":    {"source": "default", "version": 1, "settings": {"schedule": "none"}},
+    "filter":   {"source": "default", "version": 1, "settings": {"rules": []}},
+    "select":   {"source": "default", "version": 1, "settings": {"rule": "peak"}},
+    "send":     {"source": "default", "version": 1, "settings": {"kind": "route", "route": "push-plans", "leadMinutes": 45}},
+    "measure":  {"source": "default", "version": 1, "settings": {"measure": "rides", "windowDays": 28}}
+  },
+  "arms": {"kind": "pairs", "holdout": 0.5},
+  "approve": "every_run",
+  "rateLimit": {"perSecond": 5, "burst": 10}
+}

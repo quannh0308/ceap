@@ -1,0 +1,281 @@
+package modelrecipe
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+)
+
+const (
+	RecipePrefix  = "RECIPE#"
+	familyPrefix  = "RECIPES#"
+	LiveKey       = "LIVE"
+	VersionPrefix = "VERSION#"
+	ModelPrefix   = "MODEL#"
+	BlockPrefix   = "BLOCK#"
+	MovePrefix    = "MOVE#"
+	RunPrefix     = "RUN#"
+	FailsPrefix   = "FAILS#"
+	PairsPrefix   = "PAIRS#"
+	ChampionKey   = "CHAMPION"
+)
+
+var (
+	ErrExists   = errors.New("already stored; a stored version never changes")
+	ErrNotFound = errors.New("not found")
+	ErrMoved    = errors.New("the live pointer moved since it was read")
+)
+
+type DynamoAPI interface {
+	PutItem(ctx context.Context, in *dynamodb.PutItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error)
+	GetItem(ctx context.Context, in *dynamodb.GetItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.GetItemOutput, error)
+	Query(ctx context.Context, in *dynamodb.QueryInput, opts ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
+	UpdateItem(ctx context.Context, in *dynamodb.UpdateItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.UpdateItemOutput, error)
+	DeleteItem(ctx context.Context, in *dynamodb.DeleteItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.DeleteItemOutput, error)
+}
+
+type ObjectAPI interface {
+	PutObject(ctx context.Context, in *s3.PutObjectInput, opts ...func(*s3.Options)) (*s3.PutObjectOutput, error)
+}
+
+type Store struct {
+	db      DynamoAPI
+	objects ObjectAPI
+	table   string
+	bucket  string
+	Now     func() time.Time
+}
+
+func NewStore(db DynamoAPI, objects ObjectAPI, table, bucket string) *Store {
+	return &Store{db: db, objects: objects, table: table, bucket: bucket, Now: time.Now}
+}
+
+type ModelRef struct {
+	Version int    `json:"version" dynamodbav:"version"`
+	Ref     string `json:"ref,omitempty" dynamodbav:"ref,omitempty"`
+	Path    string `json:"path,omitempty" dynamodbav:"path,omitempty"`
+}
+
+type Live struct {
+	RecipeVersion int       `json:"recipeVersion" dynamodbav:"recipeVersion"`
+	Champion      ModelRef  `json:"championModel" dynamodbav:"championModel"`
+	AcceptedBy    string    `json:"acceptedBy" dynamodbav:"acceptedBy"`
+	AcceptedAt    time.Time `json:"acceptedAt" dynamodbav:"acceptedAt"`
+	ArmSalt       string    `json:"armSalt" dynamodbav:"armSalt"`
+}
+
+type Version struct {
+	Version int       `json:"version" dynamodbav:"version"`
+	Body    string    `json:"body" dynamodbav:"body"`
+	MadeBy  string    `json:"madeBy" dynamodbav:"madeBy"`
+	MadeHow string    `json:"madeHow" dynamodbav:"madeHow"`
+	From    int       `json:"from,omitempty" dynamodbav:"from,omitempty"`
+	At      time.Time `json:"at" dynamodbav:"at"`
+}
+
+func (v Version) Recipe() (Recipe, error) { return Parse([]byte(v.Body)) }
+
+type Model struct {
+	Version       int       `json:"version" dynamodbav:"version"`
+	RecipeVersion int       `json:"recipeVersion" dynamodbav:"recipeVersion"`
+	Ref           string    `json:"ref" dynamodbav:"ref"`
+	Path          string    `json:"path" dynamodbav:"path"`
+	JudgeKey      string    `json:"judgeKey,omitempty" dynamodbav:"judgeKey,omitempty"`
+	Passed        bool      `json:"passed" dynamodbav:"passed"`
+	TrainedAt     time.Time `json:"trainedAt" dynamodbav:"trainedAt"`
+}
+
+type BlockVersion struct {
+	Block    string `json:"block" dynamodbav:"block"`
+	Version  int    `json:"version" dynamodbav:"version"`
+	Body     string `json:"body" dynamodbav:"body"`
+	Contract string `json:"contract" dynamodbav:"contract"`
+	Checks   string `json:"checks,omitempty" dynamodbav:"checks,omitempty"`
+}
+
+func versionKey(n int) string { return fmt.Sprintf("%s%06d", VersionPrefix, n) }
+func modelKey(n int) string   { return fmt.Sprintf("%s%06d", ModelPrefix, n) }
+func PairsKey(n int) string   { return fmt.Sprintf("%s%06d", PairsPrefix, n) }
+func blockKey(b string, n int) string {
+	return fmt.Sprintf("%s%s#%06d", BlockPrefix, b, n)
+}
+
+func key(pk, sk string) map[string]types.AttributeValue {
+	return map[string]types.AttributeValue{"pk": &types.AttributeValueMemberS{Value: pk}, "sk": &types.AttributeValueMemberS{Value: sk}}
+}
+
+func (s *Store) putNew(ctx context.Context, pk, sk string, v any) error {
+	item, err := attributevalue.MarshalMap(v)
+	if err != nil {
+		return fmt.Errorf("encode %s/%s: %w", pk, sk, err)
+	}
+	item["pk"], item["sk"] = &types.AttributeValueMemberS{Value: pk}, &types.AttributeValueMemberS{Value: sk}
+	_, err = s.db.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(s.table), Item: item, ConditionExpression: aws.String("attribute_not_exists(sk)")})
+	var taken *types.ConditionalCheckFailedException
+	if errors.As(err, &taken) {
+		return fmt.Errorf("%s/%s: %w", pk, sk, ErrExists)
+	}
+	if err != nil {
+		return fmt.Errorf("put %s/%s: %w", pk, sk, err)
+	}
+	return nil
+}
+
+func (s *Store) get(ctx context.Context, pk, sk string, v any) error {
+	out, err := s.db.GetItem(ctx, &dynamodb.GetItemInput{TableName: aws.String(s.table), Key: key(pk, sk), ConsistentRead: aws.Bool(true)})
+	if err != nil {
+		return fmt.Errorf("get %s/%s: %w", pk, sk, err)
+	}
+	if len(out.Item) == 0 {
+		return fmt.Errorf("%s/%s: %w", pk, sk, ErrNotFound)
+	}
+	if err := attributevalue.UnmarshalMap(out.Item, v); err != nil {
+		return fmt.Errorf("decode %s/%s: %w", pk, sk, err)
+	}
+	return nil
+}
+
+func (s *Store) query(ctx context.Context, pk, prefix string, forward bool, limit int32) ([]map[string]types.AttributeValue, error) {
+	in := &dynamodb.QueryInput{TableName: aws.String(s.table), KeyConditionExpression: aws.String("pk = :p AND begins_with(sk, :s)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":p": &types.AttributeValueMemberS{Value: pk}, ":s": &types.AttributeValueMemberS{Value: prefix}},
+		ScanIndexForward: aws.Bool(forward), ConsistentRead: aws.Bool(true)}
+	if limit > 0 {
+		in.Limit = aws.Int32(limit)
+	}
+	var items []map[string]types.AttributeValue
+	for {
+		out, err := s.db.Query(ctx, in)
+		if err != nil {
+			return nil, fmt.Errorf("query %s %s: %w", pk, prefix, err)
+		}
+		items = append(items, out.Items...)
+		if out.LastEvaluatedKey == nil || (limit > 0 && int32(len(items)) >= limit) {
+			return items, nil
+		}
+		in.ExclusiveStartKey = out.LastEvaluatedKey
+	}
+}
+
+func (s *Store) PutVersion(ctx context.Context, r Recipe, v Version) error {
+	body, err := r.Encode()
+	if err != nil {
+		return err
+	}
+	v.Body = string(body)
+	if v.At.IsZero() {
+		v.At = s.Now().UTC()
+	}
+	if err := s.putNew(ctx, RecipePrefix+r.RecipeID, versionKey(v.Version), v); err != nil {
+		return err
+	}
+	if v.Version == 1 {
+		idx := struct {
+			Title   string `dynamodbav:"title"`
+			Purpose string `dynamodbav:"purpose"`
+		}{r.Title, r.Purpose}
+		if err := s.putNew(ctx, familyPrefix+r.Family, RecipePrefix+r.RecipeID, idx); err != nil && !errors.Is(err, ErrExists) {
+			return err
+		}
+	}
+	return nil
+}
+
+func (s *Store) NextVersion(ctx context.Context, recipeID string) (int, error) {
+	items, err := s.query(ctx, RecipePrefix+recipeID, VersionPrefix, false, 1)
+	if err != nil || len(items) == 0 {
+		return 1, err
+	}
+	var v Version
+	if err := attributevalue.UnmarshalMap(items[0], &v); err != nil {
+		return 0, fmt.Errorf("decode the newest version of %s: %w", recipeID, err)
+	}
+	return v.Version + 1, nil
+}
+
+func (s *Store) GetVersion(ctx context.Context, recipeID string, n int) (Version, error) {
+	var v Version
+	return v, s.get(ctx, RecipePrefix+recipeID, versionKey(n), &v)
+}
+
+func (s *Store) Versions(ctx context.Context, recipeID string) ([]Version, error) {
+	items, err := s.query(ctx, RecipePrefix+recipeID, VersionPrefix, true, 0)
+	if err != nil {
+		return nil, err
+	}
+	var out []Version
+	return out, attributevalue.UnmarshalListOfMaps(items, &out)
+}
+
+func (s *Store) PutModel(ctx context.Context, recipeID string, m Model) error {
+	if m.TrainedAt.IsZero() {
+		m.TrainedAt = s.Now().UTC()
+	}
+	return s.putNew(ctx, RecipePrefix+recipeID, modelKey(m.Version), m)
+}
+
+func (s *Store) GetModel(ctx context.Context, recipeID string, n int) (Model, error) {
+	var m Model
+	return m, s.get(ctx, RecipePrefix+recipeID, modelKey(n), &m)
+}
+
+func (s *Store) PutBlock(ctx context.Context, recipeID string, b BlockVersion) error {
+	return s.putNew(ctx, RecipePrefix+recipeID, blockKey(b.Block, b.Version), b)
+}
+
+func (s *Store) GetLive(ctx context.Context, recipeID string) (Live, error) {
+	var l Live
+	return l, s.get(ctx, RecipePrefix+recipeID, LiveKey, &l)
+}
+
+func (s *Store) PutPairs(ctx context.Context, recipeID string, recipeVersion int, pairs []Pair) error {
+	return s.putNew(ctx, RecipePrefix+recipeID, PairsKey(recipeVersion), struct {
+		Pairs []Pair `dynamodbav:"pairs"`
+	}{pairs})
+}
+
+func (s *Store) GetPairs(ctx context.Context, recipeID string, recipeVersion int) ([]Pair, error) {
+	var item struct {
+		Pairs []Pair `dynamodbav:"pairs"`
+	}
+	return item.Pairs, s.get(ctx, RecipePrefix+recipeID, PairsKey(recipeVersion), &item)
+}
+
+type Summary struct {
+	RecipeID string `json:"recipeId"`
+	Title    string `json:"title"`
+	Purpose  string `json:"purpose"`
+}
+
+func (s *Store) List(ctx context.Context, family string) ([]Summary, error) {
+	items, err := s.query(ctx, familyPrefix+family, RecipePrefix, true, 0)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Summary, 0, len(items))
+	for _, it := range items {
+		var row struct {
+			SK      string `dynamodbav:"sk"`
+			Title   string `dynamodbav:"title"`
+			Purpose string `dynamodbav:"purpose"`
+		}
+		if err := attributevalue.UnmarshalMap(it, &row); err != nil {
+			return nil, fmt.Errorf("decode a recipe of %s: %w", family, err)
+		}
+		out = append(out, Summary{RecipeID: strings.TrimPrefix(row.SK, RecipePrefix), Title: row.Title, Purpose: row.Purpose})
+	}
+	return out, nil
+}
+
+func parseSuffix(sk, prefix string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(sk, prefix))
+	return n
+}

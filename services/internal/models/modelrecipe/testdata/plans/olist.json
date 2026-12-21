@@ -1,0 +1,71 @@
+{
+  "dataset": "olist_orders_full",
+  "orders": {
+    "dataset": "olist_orders_full",
+    "version": 1,
+    "key": "order_id",
+    "person": "customer_id",
+    "ordered": "order_purchase_timestamp",
+    "delivered": "order_delivered_customer_date",
+    "estimated": "order_estimated_delivery_date"
+  },
+  "reviews": {
+    "dataset": "olist_order_reviews",
+    "version": 2,
+    "key": "order_id",
+    "score": "review_score",
+    "text": "review_comment_message",
+    "created": "review_creation_date"
+  },
+  "people": {
+    "dataset": "olist_customers",
+    "version": 1,
+    "key": "customer_id",
+    "person": "customer_unique_id",
+    "region": "customer_state"
+  },
+  "lines": {
+    "dataset": "olist_order_items",
+    "version": 1,
+    "key": "order_id",
+    "item": "product_id",
+    "amount": "price",
+    "freight": "freight_value"
+  },
+  "outcomes": [
+    {
+      "name": "low-score-risk",
+      "label": "The order gets a 1 or 2 star review",
+      "entity": "order",
+      "rule": "Days from purchase to delivery, orders not delivered at review time first",
+      "noun": "bad reviews"
+    },
+    {
+      "name": "review-writer",
+      "label": "The buyer writes a review with text",
+      "entity": "order",
+      "rule": "The buyer's earlier written reviews",
+      "noun": "written reviews"
+    },
+    {
+      "name": "repurchase",
+      "label": "The buyer orders again within 180 days",
+      "entity": "person's order",
+      "rule": "Most recent buyers first, then most frequent",
+      "noun": "repeat orders"
+    },
+    {
+      "name": "goal-any-review",
+      "label": "Any review within 30 days",
+      "entity": "order",
+      "custom": {
+        "table": "olist_order_reviews",
+        "version": 2,
+        "key": "order_id",
+        "time": "review_creation_date",
+        "condition": "\"review_score\" IS NOT NULL",
+        "horizonDays": 30
+      }
+    }
+  ]
+}

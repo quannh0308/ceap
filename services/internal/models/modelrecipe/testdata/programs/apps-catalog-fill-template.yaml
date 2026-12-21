@@ -1,0 +1,20 @@
+program: catalog-fill
+dataset: online_retail
+gaps: gaps.sql
+subject: stock_code
+eligibility:
+  exclude: [discontinued]
+actions:
+  - kind: auto_fill
+    method: lookup_same_key
+    min_confidence: 0.9
+  - kind: ask
+    who: catalog_owner
+    channel: webhook
+choose: best_value_minus_cost
+arbitration:
+  priority: 40
+  budget:
+    asks_per_owner_per_day: 20
+holdout: 0.10
+success: description_present_and_correct

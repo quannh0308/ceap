@@ -1,0 +1,21 @@
+program: olist-review-reach
+dataset: olist_orders_full
+joins:
+  customers: olist_customers
+  reviews: olist_order_reviews
+gaps: gaps.sql
+subject: order_id
+eligibility:
+  exclude: [too_recent]
+  cooldown_days: 30
+actions:
+  - kind: ask
+    who: customer
+    channel: email
+choose: best_value_minus_cost
+arbitration:
+  priority: 30
+  budget:
+    asks_per_person_per_day: 1
+holdout: 0.10
+success: answered

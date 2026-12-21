@@ -1,0 +1,187 @@
+package modelrecipe
+
+import (
+	"bytes"
+	"encoding/json"
+	"fmt"
+	"regexp"
+	"slices"
+)
+
+const Schema = 1
+
+const (
+	PurposeForecast = "forecast"
+	PurposeRank     = "rank"
+	PurposeClassify = "classify"
+	PurposeSegment  = "segment"
+)
+
+const (
+	UnitZoneHour   = "zone_hour"
+	UnitCustomer   = "customer"
+	UnitSubscriber = "subscriber"
+	UnitCard       = "card"
+	UnitAccount    = "account"
+	UnitOrder      = "order"
+)
+
+const (
+	SourceDefault = "default"
+	SourcePrompt  = "prompt"
+	SourceCode    = "code"
+)
+
+const (
+	ArmsPairs   = "pairs"
+	ArmsSalted  = "salted"
+	ArmsProgram = "program"
+)
+
+const (
+	ApproveEveryRun        = "every_run"
+	ApproveAcceptedVersion = "accepted_version"
+)
+
+const (
+	RemedyOff     = "off"
+	RemedyPropose = "propose"
+	RemedyAuto    = "auto"
+)
+
+const (
+	BlockData     = "data"
+	BlockFeatures = "features"
+	BlockTarget   = "target"
+	BlockTrain    = "train"
+	BlockJudge    = "judge"
+	BlockAccept   = "accept"
+	BlockScore    = "score"
+	BlockStore    = "store"
+	BlockMonitor  = "monitor"
+	BlockFilter   = "filter"
+	BlockSelect   = "select"
+	BlockArm      = "arm"
+	BlockSend     = "send"
+	BlockMeasure  = "measure"
+	BlockSetup    = "setup"
+	BlockTrial    = "trial"
+	BlockCompare  = "compare"
+	BlockPromote  = "promote"
+)
+
+const (
+	FlowTrain      = "train"
+	FlowScore      = "score"
+	FlowExperiment = "experiment"
+)
+
+const MaxSelectN = 100_000
+
+var (
+	Purposes  = []string{PurposeForecast, PurposeRank, PurposeClassify, PurposeSegment}
+	Units     = []string{UnitZoneHour, UnitCustomer, UnitSubscriber, UnitCard, UnitAccount, UnitOrder}
+	Persons   = []string{UnitCustomer, UnitSubscriber, UnitCard, UnitAccount}
+	Flows     = map[string][]string{
+		FlowTrain:      {BlockData, BlockFeatures, BlockTarget, BlockTrain, BlockJudge, BlockAccept},
+		FlowScore:      {BlockScore, BlockStore, BlockMonitor, BlockFilter, BlockSelect, BlockArm, BlockSend, BlockMeasure},
+		FlowExperiment: {BlockSetup, BlockTrial, BlockCompare, BlockPromote},
+	}
+	recipeIDPattern = regexp.MustCompile(`^[a-z][a-z0-9-]{2,79}$`)
+)
+
+type Recipe struct {
+	Schema    int              `json:"schema"`
+	RecipeID  string           `json:"recipeId"`
+	Title     string           `json:"title"`
+	Family    string           `json:"family"`
+	Table     string           `json:"table"`
+	Purpose   string           `json:"purpose"`
+	Unit      Unit             `json:"unit"`
+	Blocks    map[string]Block `json:"blocks"`
+	Arms      Arms             `json:"arms"`
+	Approve   string           `json:"approve"`
+	RateLimit RateLimit        `json:"rateLimit"`
+	Remedy    string           `json:"remedy,omitempty"`
+}
+
+type Unit struct {
+	Kind string   `json:"kind"`
+	Key  []string `json:"key"`
+}
+
+type Block struct {
+	Source   string          `json:"source"`
+	Version  int             `json:"version"`
+	Settings json.RawMessage `json:"settings,omitempty"`
+	App      *AppRef         `json:"app,omitempty"`
+}
+
+type AppRef struct {
+	App    string `json:"app"`
+	SHA256 string `json:"sha256"`
+}
+
+type Arms struct {
+	Kind    string  `json:"kind"`
+	Holdout float64 `json:"holdout"`
+	Program string  `json:"program,omitempty"`
+}
+
+type RateLimit struct {
+	PerSecond float64 `json:"perSecond"`
+	Burst     int     `json:"burst"`
+}
+
+func Parse(raw []byte) (Recipe, error) {
+	var r Recipe
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&r); err != nil {
+		return Recipe{}, fmt.Errorf("read the recipe: %w", err)
+	}
+	if dec.More() {
+		return Recipe{}, fmt.Errorf("read the recipe: it must hold exactly one JSON object")
+	}
+	return r, nil
+}
+
+func (r Recipe) IsPersonUnit() bool { return slices.Contains(Persons, r.Unit.Kind) }
+
+func (r Recipe) Block(name string) Block { return r.Blocks[name] }
+
+func (r Recipe) Encode() ([]byte, error) {
+	out, err := json.Marshal(r)
+	if err != nil {
+		return nil, fmt.Errorf("encode recipe %s: %w", r.RecipeID, err)
+	}
+	return out, nil
+}
+
+func Settings[T any](b Block) (T, error) {
+	var v T
+	if len(b.Settings) == 0 || string(b.Settings) == "null" {
+		return v, nil
+	}
+	dec := json.NewDecoder(bytes.NewReader(b.Settings))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(&v); err != nil {
+		return v, err
+	}
+	return v, nil
+}
+
+func rawSettings(v any) json.RawMessage {
+	out, err := json.Marshal(v)
+	if err != nil {
+		panic(fmt.Sprintf("encode settings: %v", err))
+	}
+	if string(out) == "{}" {
+		return nil
+	}
+	return out
+}
+
+func defaultBlock(settings any) Block {
+	return Block{Source: SourceDefault, Version: 1, Settings: rawSettings(settings)}
+}

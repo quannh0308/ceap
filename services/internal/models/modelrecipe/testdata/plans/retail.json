@@ -1,0 +1,42 @@
+{
+  "dataset": "online_retail",
+  "outcomes": [
+    {
+      "name": "low-score-risk",
+      "label": "The order gets a 1 or 2 star review",
+      "entity": "order",
+      "rule": "Days from purchase to delivery, orders not delivered at review time first",
+      "noun": "bad reviews",
+      "missing": "an orders table with an order time"
+    },
+    {
+      "name": "review-writer",
+      "label": "The buyer writes a review with text",
+      "entity": "order",
+      "rule": "The buyer's earlier written reviews",
+      "noun": "written reviews",
+      "missing": "an orders table with an order time"
+    },
+    {
+      "name": "repurchase",
+      "label": "The buyer orders again within 180 days",
+      "entity": "person's order",
+      "rule": "Most recent buyers first, then most frequent",
+      "noun": "repeat orders",
+      "missing": "an orders table with an order time"
+    },
+    {
+      "name": "goal-any-review",
+      "label": "Any review within 30 days",
+      "entity": "order",
+      "custom": {
+        "table": "olist_order_reviews",
+        "version": 2,
+        "key": "order_id",
+        "time": "review_creation_date",
+        "condition": "\"review_score\" IS NOT NULL",
+        "horizonDays": 30
+      }
+    }
+  ]
+}
