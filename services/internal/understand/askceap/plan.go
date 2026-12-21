@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	PlanFormat   = 15
+	PlanFormat   = 16
 	MaxLimit     = 100
 	MaxValues    = 1000
 	MaxTextValue = 200
@@ -42,7 +42,7 @@ type Measure struct {
 	Column  string `json:"column,omitempty"`
 }
 
-// Filter keeps the rows whose column holds the value; Op is =, !=, in, <, <=, >, >= or between.
+// Filter keeps the rows whose column holds the value; Op is =, !=, in, <, <=, >, >=, between or contains.
 type Filter struct {
 	Column string `json:"column"`
 	Op     string `json:"op"`

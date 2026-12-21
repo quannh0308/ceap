@@ -50,6 +50,9 @@ func (a *Asker) stamp() string { return a.Now().UTC().Format(time.RFC3339) }
 
 // askPlan checks a plan, reuses an answer of the same reuse key, or runs its SQL when the caller may.
 func (a *Asker) askPlan(ctx context.Context, c *Call, id string, p Plan, cause bool) (Answer, error) {
+	if c.Request.Plan == nil && c.Request.Reading == nil {
+		p = FoldLinkedCount(c.Request.Text, c.Scope, p)
+	}
 	checked, err := Check(c.Scope, p)
 	var clarify *Clarify
 	if errors.As(err, &clarify) {

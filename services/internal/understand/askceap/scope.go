@@ -2,6 +2,7 @@ package askceap
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -78,17 +79,35 @@ type Table struct {
 	Time string `json:"-"`
 	// People is the column whose distinct values are the people a base table counts, such as a customer's unique id.
 	People string `json:"people,omitempty"`
-	// Link is the family table a base table borrows columns from by its key, such as the order's purchase time on an
-	// order line; its columns are listed among the table's own.
-	Link *Lookup `json:"-"`
+	// Keys are the base columns a cube's keys hold, by key: on a log cube kind holds the level, band the template and
+	// extra the source.
+	Keys map[string]string `json:"-"`
+	// Links are the family tables a base table borrows columns from by their keys, such as the order's purchase time
+	// and the product's category on an order line; their columns are listed among the table's own.
+	Links []Lookup `json:"-"`
 }
 
-// linked says whether a base-table column is borrowed from the table's link.
-func (t *Table) linked(name string) bool {
-	if t.Link == nil {
-		return false
+// linkOf is the link a base-table column is borrowed from, with the alias its SQL reads it by: z, then z2, z3.
+func (t *Table) linkOf(name string) (*Lookup, string, bool) {
+	for i := range t.Links {
+		if slices.ContainsFunc(t.Links[i].Columns, func(c Column) bool { return c.Name == name }) {
+			return &t.Links[i], linkAlias(i), true
+		}
 	}
-	return slices.ContainsFunc(t.Link.Columns, func(c Column) bool { return c.Name == name })
+	return nil, "", false
+}
+
+func linkAlias(i int) string {
+	if i == 0 {
+		return "z"
+	}
+	return "z" + strconv.Itoa(i+1)
+}
+
+// linked says whether a base-table column is borrowed from one of the table's links.
+func (t *Table) linked(name string) bool {
+	_, _, ok := t.linkOf(name)
+	return ok
 }
 
 // Column finds a column of the table by name.
@@ -150,7 +169,7 @@ func (s *Scope) Datasets() []string {
 		out = append(out, s.Lookups[i].Dataset)
 	}
 	for i := range s.Tables {
-		if l := s.Tables[i].Link; l != nil {
+		for _, l := range s.Tables[i].Links {
 			out = append(out, l.Dataset)
 		}
 	}

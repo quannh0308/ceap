@@ -15,7 +15,7 @@ func TestWalk7AGHCNTemperatureIsWrittenInDegrees(t *testing.T) {
 	if got := c.phraseOf("date_20230101", 20230101, Numbers{}); got != "1 Jan 2023" {
 		t.Fatal(got)
 	}
-	c.Plan.Filters[1].Value = "SNWD"
+	c.Plan.Filters[1].Value = "WT01"
 	if got := c.phraseOf("highest_max_temp", 339, Numbers{}); got != "339.00" {
 		t.Fatalf("a value kept in its own unit was changed: %s", got)
 	}

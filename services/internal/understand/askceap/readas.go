@@ -200,6 +200,8 @@ func (c *Checked) filterWords(f Filter) string {
 	case "between":
 		vs := f.Value.([]any)
 		return fmt.Sprintf("%s is from %s to %s", col, valueText(vs[0]), valueText(vs[1]))
+	case OpContains:
+		return fmt.Sprintf("%s holds %s", col, valueText(f.Value))
 	}
 	if other, ok := otherColumnOf(f); ok {
 		return c.comparisonWords(f, col, other)
@@ -264,6 +266,7 @@ const minNamedValue = 4
 func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 	for _, check := range []func() error{
 		func() error { return c.foldDeliveryDate(text) },
+		func() error { c.foldPlainCount(text); return nil },
 		func() error { return c.checkUnnamedIDs(text) },
 		func() error { return c.resolveMerchants(text, s) },
 		func() error { return CheckNamedNumbers(text, c) },

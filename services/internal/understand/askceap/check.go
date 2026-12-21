@@ -39,6 +39,8 @@ type Checked struct {
 // Check refuses a plan unless it keeps every rule of the SQL check, and returns it in canonical form.
 func Check(s *Scope, p Plan) (Checked, error) {
 	p = foldByValueToBase(s, p)
+	p = foldFlagKind(s, p)
+	p = foldTemplateWord(s, p)
 	t, ok := s.table(p.Table)
 	if !ok {
 		return Checked{}, refuse("CEAP may not read table %q for this family", p.Table)

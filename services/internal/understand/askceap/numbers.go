@@ -291,6 +291,9 @@ func addLiterals(c *Checked, n Numbers) {
 		for _, v := range vals {
 			if x, ok := literalNumber(v); ok {
 				n[slug(f.Column)+"_"+slug(valueText(v))] = x
+			} else if m, ok := v.(string); ok && monthValue.MatchString(m) {
+				x, _ := strconv.ParseFloat(strings.ReplaceAll(m, "-", ""), 64)
+				n[slug(f.Column)+"_"+slug(m)] = x
 			}
 		}
 	}

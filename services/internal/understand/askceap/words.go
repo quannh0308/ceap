@@ -56,6 +56,29 @@ func checkRepeatedNoun(text string, phrases Phrases) error {
 	return nil
 }
 
+var timeWordBefore = regexp.MustCompile(`(?i)\b(during|since|until|on)\s+$`)
+
+// checkTimeBeforeNumber refuses a text that puts a measure's number where a time belongs, as in "the total tip amount
+// in taxi rides during 19,421,166 USD": the sentence lost the month it meant to name.
+func (c *Checked) checkTimeBeforeNumber(text string, phrases Phrases) error {
+	for name, p := range phrases {
+		if _, ok := c.measureOf(name); !ok {
+			continue
+		}
+		for i := strings.Index(text, p); i >= 0; {
+			if timeWordBefore.MatchString(text[:i]) {
+				return fmt.Errorf("%w: a time word stands before the number %q", ErrUngrounded, p)
+			}
+			j := strings.Index(text[i+len(p):], p)
+			if j < 0 {
+				break
+			}
+			i += len(p) + j
+		}
+	}
+	return nil
+}
+
 // checkNounAfter refuses a text that puts the table's row noun right after a phrase that holds its own noun, as in
 // "796 error lines networks".
 func (c *Checked) checkNounAfter(text string, phrases Phrases) error {

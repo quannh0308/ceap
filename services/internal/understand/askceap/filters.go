@@ -15,32 +15,50 @@ var (
 	yearValue  = regexp.MustCompile(`^\d{4}$`)
 	stampValue = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$`)
 	rangeOps   = []string{"<", "<=", ">", ">=", "between"}
-	filterOps  = append([]string{"=", "!=", "in"}, rangeOps...)
+	filterOps  = append([]string{"=", "!=", "in", OpContains}, rangeOps...)
 )
+
+// OpContains keeps the rows whose text column holds a word, such as the log templates that name DataNode.
+const OpContains = "contains"
 
 func (c *Checked) checkFilters() error {
 	for i := range c.Plan.Filters {
-		f := &c.Plan.Filters[i]
-		if !slices.Contains(filterOps, f.Op) {
-			return refuse("filter op %q is not one of %s", f.Op, strings.Join(filterOps, " "))
-		}
-		col, err := c.filterColumn(f.Column)
-		if err != nil {
+		if err := c.checkFilter(&c.Plan.Filters[i]); err != nil {
 			return err
 		}
-		compared, err := c.comparedColumn(col, f)
-		if err != nil {
-			return err
-		}
-		if compared {
-			continue
-		}
-		if col.Number() && col.Distinct > MaxValues && !slices.Contains(rangeOps, f.Op) && !c.Table.Cube {
-			return refuse("%s holds %d values; filter it by a range", col.Name, col.Distinct)
-		}
-		if f.Value, err = typeValue(col, f.Op, f.Value); err != nil {
-			return err
-		}
+	}
+	return nil
+}
+
+func (c *Checked) checkFilter(f *Filter) error {
+	if !slices.Contains(filterOps, f.Op) {
+		return refuse("filter op %q is not one of %s", f.Op, strings.Join(filterOps, " "))
+	}
+	col, err := c.filterColumn(f.Column)
+	if err != nil {
+		return err
+	}
+	compared, err := c.comparedColumn(col, f)
+	if err != nil || compared {
+		return err
+	}
+	if f.Op == OpContains {
+		return checkContains(col, f.Value)
+	}
+	if col.Number() && col.Distinct > MaxValues && !slices.Contains(rangeOps, f.Op) && !c.Table.Cube {
+		return refuse("%s holds %d values; filter it by a range", col.Name, col.Distinct)
+	}
+	f.Value, err = typeValue(col, f.Op, f.Value)
+	return err
+}
+
+func checkContains(col Column, v any) error {
+	w, ok := v.(string)
+	switch {
+	case col.Time || col.Number() || col.Bool():
+		return refuse("contains reads a text column, and %s is not one", col.Name)
+	case !ok || strings.TrimSpace(w) == "" || len(w) > MaxTextValue:
+		return refuse("contains takes one text value of at most %d characters", MaxTextValue)
 	}
 	return nil
 }

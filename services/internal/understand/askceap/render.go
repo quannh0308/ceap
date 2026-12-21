@@ -57,12 +57,13 @@ func (c *Checked) renderKept() string {
 	return ""
 }
 
-// overCleanValues says whether a measure reads only the clean values of its column: a cube mean or quantile, or a
-// base-table mean, quantile, count or total under clean rules, which leave rows such as refunds out.
+// overCleanValues says whether a measure reads only the clean values of its column: a cube mean, quantile or total,
+// whose sums keep the clean rows only, or a base-table mean, quantile, count or total under clean rules, which leave
+// rows such as refunds out.
 func (c *Checked) overCleanValues(m Measure) bool {
 	kind, _ := measureKind(m.Measure)
 	if c.Table.Cube {
-		return kind == "mean" || kind == "quantile"
+		return kind == "mean" || kind == "quantile" || kind == "sum"
 	}
 	counted := kind == "count" || kind == "sum" || kind == KindPeople || kind == KindDistinct
 	return c.Table.Rules != "" && (kind == "avg" || kind == "approx_percentile" || counted)
@@ -140,13 +141,17 @@ func (c *Checked) rowsExpr() string {
 
 func (c *Checked) from() string {
 	t := quote(c.Table.Name) + " c"
-	l := c.Lookup
-	if l == nil && c.usesLink() {
-		l = c.Table.Link
+	if c.Lookup != nil {
+		return t + " " + joinSQL(c.Lookup, "z")
 	}
-	if l == nil {
-		return t
+	for _, i := range c.usedLinks() {
+		t += " " + joinSQL(&c.Table.Links[i], linkAlias(i))
 	}
+	return t
+}
+
+// joinSQL joins one lookup or link, one row per key, by its alias.
+func joinSQL(l *Lookup, alias string) string {
 	cols := make([]string, 0, len(l.Columns))
 	for _, col := range l.Columns {
 		if !col.Hidden {
@@ -154,7 +159,7 @@ func (c *Checked) from() string {
 		}
 	}
 	z := fmt.Sprintf("SELECT %s AS k, %s FROM %s WHERE _dataset_version = %d GROUP BY 1", l.Key, strings.Join(cols, ", "), quote("ds_"+l.Dataset), l.Version)
-	return fmt.Sprintf("%s JOIN (%s) z ON c.%s = z.k", t, z, l.On)
+	return fmt.Sprintf("JOIN (%s) %s ON c.%s = %s.k", z, alias, l.On, alias)
 }
 
 func (c *Checked) where() string {
@@ -272,19 +277,32 @@ func (c *Checked) baseColumnExpr(name string) string {
 	return "date_format(" + t + ", '%Y')"
 }
 
-// tableOf is the alias a base-table column is read from: z for a column the table borrows from its link, else c.
+// tableOf is the alias a base-table column is read from: its link's alias for a borrowed column, else c.
 func (c *Checked) tableOf(column string) string {
-	if c.Table.linked(column) {
-		return "z."
+	if _, alias, ok := c.Table.linkOf(column); ok {
+		return alias + "."
 	}
 	return "c."
 }
 
-// usesLink says whether a base-table plan names a column it borrows from its link.
-func (c *Checked) usesLink() bool {
-	if c.Table.Cube || c.Table.Link == nil {
-		return false
+// usedLinks are the links whose columns a base-table plan names, by their index.
+func (c *Checked) usedLinks() []int {
+	if c.Table.Cube || len(c.Table.Links) == 0 {
+		return nil
 	}
+	names := c.namedColumns()
+	var out []int
+	for i := range c.Table.Links {
+		if slices.ContainsFunc(names, func(n string) bool { l, _, ok := c.Table.linkOf(n); return ok && l == &c.Table.Links[i] }) {
+			out = append(out, i)
+		}
+	}
+	return out
+}
+
+// namedColumns are the columns a base-table plan groups, filters, compares and measures, with time cuts read as their
+// column.
+func (c *Checked) namedColumns() []string {
 	names := append(slices.Clone(c.Plan.Groups), filterColumns(c.Plan.Filters)...)
 	for _, m := range c.Plan.Measures {
 		names = append(names, m.Column)
@@ -294,15 +312,12 @@ func (c *Checked) usesLink() bool {
 			names = append(names, other)
 		}
 	}
-	for _, n := range names {
+	for i, n := range names {
 		if _, column, ok := timeCut(n); ok {
-			n = column
-		}
-		if c.Table.linked(n) {
-			return true
+			names[i] = column
 		}
 	}
-	return false
+	return names
 }
 
 func (c *Checked) measureExprs(m Measure) []string {
@@ -371,6 +386,8 @@ func (c *Checked) filterSQL(f Filter) string {
 		expr = timeText(expr, c.timestamp(f.Column, expr), f.Value)
 	}
 	switch f.Op {
+	case OpContains:
+		return fmt.Sprintf("strpos(CAST(%s AS varchar), %s) > 0", expr, sqlValue(f.Value))
 	case "in":
 		vals := []string{}
 		for _, v := range f.Value.([]any) {

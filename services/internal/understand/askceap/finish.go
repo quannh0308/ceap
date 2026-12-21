@@ -156,8 +156,8 @@ func readList(c *Checked) []string {
 	if c.Lookup != nil {
 		out = append(out, c.Lookup.Dataset)
 	}
-	if c.usesLink() {
-		out = append(out, c.Table.Link.Dataset)
+	for _, i := range c.usedLinks() {
+		out = append(out, c.Table.Links[i].Dataset)
 	}
 	return out
 }
@@ -187,6 +187,9 @@ func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Chec
 	}
 	if err == nil {
 		err = checked.checkNounAfter(out, phrases)
+	}
+	if err == nil {
+		err = checked.checkTimeBeforeNumber(out, phrases)
 	}
 	if err == nil {
 		err = checked.checkLeadNumbers(out, phrases, r.Groups)
@@ -239,12 +242,25 @@ func (a *Asker) writeEntry(ctx context.Context, c *Call, ans *Answer) {
 }
 
 // dropRepeatedTotal takes out an "of the total" the model wrote after a share that already says it, or after a share
-// that names its counts.
+// that names its counts, and a total the model wrote again after a share that holds it: "91.6% (49,103 of 53,623
+// invoices) of 53,623 invoices after the clean rules (5 rows left out)" keeps only the clean-rules note of the total.
 func dropRepeatedTotal(out string, phrases Phrases) string {
 	out = strings.ReplaceAll(out, ofTotal+ofTotal, ofTotal)
 	for name, p := range phrases {
-		if strings.HasPrefix(name, "share_") && strings.HasSuffix(p, ")") {
-			out = strings.ReplaceAll(out, p+ofTotal, p)
+		if !strings.HasPrefix(name, "share_") || !strings.HasSuffix(p, ")") {
+			continue
+		}
+		out = strings.ReplaceAll(out, p+ofTotal, p)
+		for tname, t := range phrases {
+			count, note, _ := strings.Cut(t, afterCleanWords)
+			if !strings.HasPrefix(tname, "total_") || !strings.Contains(p, " of "+count+")") {
+				continue
+			}
+			if note != "" {
+				note = afterCleanWords + note
+			}
+			out = strings.ReplaceAll(out, p+" of the "+t, p+note)
+			out = strings.ReplaceAll(out, p+" of "+t, p+note)
 		}
 	}
 	return out

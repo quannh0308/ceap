@@ -32,6 +32,7 @@ func cubeTable(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Tab
 		out.Units["_duration"] = "seconds"
 	}
 	out.Time = p.Time
+	out.Keys = cubeKeyColumns(p)
 	out.Derived = askceap.DerivedFor(&out)
 	out.Columns = cubeKeys(p, base)
 	if p.Outcome != "" {
@@ -42,6 +43,19 @@ func cubeTable(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Tab
 		out.Counts = append(out.Counts, "card", "cash")
 	}
 	return out
+}
+
+// cubeKeyColumns are the base columns the cube's keys hold.
+func cubeKeyColumns(p *cube.Plan) map[string]string {
+	switch p.Shape {
+	case cube.ShapeTrip:
+		return map[string]string{"place": p.Place}
+	case cube.ShapeTransaction:
+		return map[string]string{"kind": p.Type}
+	case cube.ShapeLog:
+		return map[string]string{"kind": p.Level, "band": p.Template, "extra": p.Source}
+	}
+	return nil
 }
 
 func cubeKeys(p *cube.Plan, base *askceap.Table) []askceap.Column {
@@ -145,13 +159,23 @@ func (s *Server) storedQuestions(ctx context.Context, f home.Family, p cube.Plan
 }
 
 // linkShop gives a store family's tables what a free ask needs to count them as people count them: the people table
-// counts unique people, and an order line borrows its order's purchase time, the time the line was sold.
+// counts unique people, an order line borrows its order's purchase time, the time the line was sold, and its
+// product's category, so order lines by category count lines, not products.
 func linkShop(f home.Family, base *askceap.Table, allowed []string) {
 	sh := f.Shop
 	if sh.People == base.Dataset && sh.Person != "" {
 		base.People = sh.Person
 	}
-	if sh.Lines != base.Dataset || sh.Orders == "" || sh.Orders == sh.Lines || sh.OrderKey == "" || sh.OrderedAt == "" || !slices.Contains(allowed, sh.Orders) {
+	if sh.Lines != base.Dataset {
+		return
+	}
+	linkOrderTime(f, base, allowed)
+	linkCategory(f, base, allowed)
+}
+
+func linkOrderTime(f home.Family, base *askceap.Table, allowed []string) {
+	sh := f.Shop
+	if sh.Orders == "" || sh.Orders == sh.Lines || sh.OrderKey == "" || sh.OrderedAt == "" || !slices.Contains(allowed, sh.Orders) {
 		return
 	}
 	if _, own := base.Column(sh.OrderedAt); own {
@@ -166,6 +190,28 @@ func linkShop(f home.Family, base *askceap.Table, allowed []string) {
 		return
 	}
 	col := askceap.Column{Name: sh.OrderedAt, Type: at.Type, Time: true, Words: "order " + strings.ReplaceAll(strings.TrimPrefix(sh.OrderedAt, "order_"), "_", " ")}
-	base.Link = &askceap.Lookup{Name: "orders", Dataset: sh.Orders, Version: orders.Version, On: sh.OrderKey, Key: `"` + sh.OrderKey + `"`, Columns: []askceap.Column{col}}
+	base.Links = append(base.Links, askceap.Lookup{Name: "orders", Dataset: sh.Orders, Version: orders.Version, On: sh.OrderKey, Key: `"` + sh.OrderKey + `"`, Columns: []askceap.Column{col}})
+	base.Columns = append(base.Columns, col)
+}
+
+func linkCategory(f home.Family, base *askceap.Table, allowed []string) {
+	sh := f.Shop
+	if sh.Products == "" || sh.Products == sh.Lines || sh.Item == "" || sh.Category == "" || !slices.Contains(allowed, sh.Products) {
+		return
+	}
+	if _, own := base.Column(sh.Category); own {
+		return
+	}
+	if _, keyed := base.Column(sh.Item); !keyed {
+		return
+	}
+	products := f.Table(sh.Products)
+	cat, ok := products.Column(sh.Category)
+	if !ok {
+		return
+	}
+	col := askceap.Column{Name: sh.Category, Type: cat.Type, Distinct: cat.DistinctCount, Values: knownValues(&cat),
+		Words: "product " + strings.ReplaceAll(strings.TrimPrefix(sh.Category, "product_"), "_", " ")}
+	base.Links = append(base.Links, askceap.Lookup{Name: "products", Dataset: sh.Products, Version: products.Version, On: sh.Item, Key: `"` + sh.Item + `"`, Columns: []askceap.Column{col}})
 	base.Columns = append(base.Columns, col)
 }

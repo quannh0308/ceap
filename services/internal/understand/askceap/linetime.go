@@ -14,9 +14,11 @@ func CheckLineTime(text string, s *Scope, c *Checked) error {
 		return nil
 	}
 	linkTime := ""
-	for _, col := range base.Link.Columns {
-		if col.Time {
-			linkTime = col.Name
+	for _, l := range base.Links {
+		for _, col := range l.Columns {
+			if col.Time {
+				linkTime = col.Name
+			}
 		}
 	}
 	if linkTime == "" {
@@ -33,7 +35,7 @@ func CheckLineTime(text string, s *Scope, c *Checked) error {
 // linkedBase is the base table of a dataset when it borrows columns from a link.
 func (s *Scope) linkedBase(dataset string) *Table {
 	for i := range s.Tables {
-		if t := &s.Tables[i]; !t.Cube && t.Dataset == dataset && t.Link != nil {
+		if t := &s.Tables[i]; !t.Cube && t.Dataset == dataset && len(t.Links) > 0 {
 			return t
 		}
 	}

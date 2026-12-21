@@ -60,6 +60,9 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 	if day, ok := c.dayPhrase(name, v); ok {
 		return day
 	}
+	if month, ok := c.monthPhrase(name); ok {
+		return month
+	}
 	return strconv.FormatFloat(v, 'f', -1, 64)
 }
 
@@ -84,6 +87,20 @@ func (c *Checked) dayPhrase(name string, v float64) (string, bool) {
 		}
 		if t, err := time.Parse("20060102", strconv.FormatFloat(v, 'f', 0, 64)); err == nil && v == math.Trunc(v) {
 			return t.Format("2 Jan 2006"), true
+		}
+	}
+	return "", false
+}
+
+// monthPhrase writes a filter's month, such as 2015-01, as a person reads it: January 2015.
+func (c *Checked) monthPhrase(name string) (string, bool) {
+	for _, f := range c.Plan.Filters {
+		for _, v := range filterValues(f) {
+			if monthValue.MatchString(v) && name == slug(f.Column)+"_"+slug(v) {
+				if t, err := time.Parse("2006-01", v); err == nil {
+					return t.Format("January 2006"), true
+				}
+			}
 		}
 	}
 	return "", false
@@ -138,13 +155,15 @@ func (c *Checked) rowCount(v float64) string {
 	return formatNumber(v, true) + " " + c.rowNoun()
 }
 
+const afterCleanWords = " after the clean rules "
+
 // afterClean says that a cube mean with no groups is over the clean rows only, and how many rows that leaves out.
 func (c *Checked) afterClean(name string, m Measure, n Numbers) string {
 	left, ok := n[LeftOutName]
 	if !ok || name != m.Name && name != "total_"+m.Name || !c.overCleanValues(m) {
 		return ""
 	}
-	return " after the clean rules (" + c.leftOutWords(left) + ")"
+	return afterCleanWords + "(" + c.leftOutWords(left) + ")"
 }
 
 // rowNoun is what one row of the table is, in the plural: card payments, rides, or rows.
@@ -170,7 +189,7 @@ func (c *Checked) valuePhrase(m Measure, v float64) string {
 	case kind == "share" || kind == "avg" && c.flagColumn(m.Column):
 		return formatPercent(v * 100)
 	case c.countLike(m):
-		return formatNumber(v, true) + " " + c.countNoun(m.Name)
+		return formatNumber(v, true) + " " + c.countNoun(m.Name) + c.distinctBy(m)
 	}
 	if t, ok := c.tenthsPhrase(m, v); ok {
 		return t
@@ -181,26 +200,32 @@ func (c *Checked) valuePhrase(m Measure, v float64) string {
 	return formatNumber(v, false)
 }
 
-// tenthsUnits are the GHCN-Daily elements whose data value is kept in tenths of a unit: TMAX 339 is 33.9 °C.
-var tenthsUnits = map[string][2]string{
+// ghcnUnits are the GHCN-Daily elements and the unit their data value is kept in: TMAX 339 is 33.9 °C, kept in tenths,
+// and SNOW 59 is 59 mm, kept whole.
+var ghcnUnits = map[string]struct {
+	unit, tenths string
+}{
 	"TMAX": {"°C", "tenths of a degree"}, "TMIN": {"°C", "tenths of a degree"}, "TAVG": {"°C", "tenths of a degree"},
-	"TOBS": {"°C", "tenths of a degree"}, "PRCP": {"mm", "tenths of a mm"},
+	"TOBS": {"°C", "tenths of a degree"}, "PRCP": {"mm", "tenths of a mm"}, "SNOW": {"mm", ""}, "SNWD": {"mm", ""},
 }
 
-// tenthsPhrase writes a GHCN data value of one element in its real unit, with the stored number after it: a value
-// column read for an element held to one value, such as element = TMAX.
+// tenthsPhrase writes a GHCN data value of one element in its real unit, with the stored number after it when the
+// element is kept in tenths: a value column read for an element held to one value, such as element = TMAX.
 func (c *Checked) tenthsPhrase(m Measure, v float64) (string, bool) {
 	kind, _ := measureKind(m.Measure)
-	if !strings.EqualFold(m.Column, "data_value") || kind != "max" && kind != "min" && kind != "avg" && kind != "approx_percentile" {
+	if !strings.EqualFold(m.Column, "data_value") || !slices.Contains([]string{"max", "min", "avg", "sum", "approx_percentile"}, kind) {
 		return "", false
 	}
 	for _, f := range c.Plan.Filters {
 		e, ok := f.Value.(string)
-		u, known := tenthsUnits[strings.ToUpper(e)]
+		u, known := ghcnUnits[strings.ToUpper(e)]
 		if !ok || !known || f.Op != "=" || !strings.EqualFold(f.Column, "element") {
 			continue
 		}
-		return fmt.Sprintf("%s %s (stored as %s %s)", strconv.FormatFloat(math.Round(v)/10, 'f', 1, 64), u[0], formatNumber(v, v == math.Trunc(v)), u[1]), true
+		if u.tenths == "" {
+			return formatNumber(v, v == math.Trunc(v)) + " " + u.unit, true
+		}
+		return fmt.Sprintf("%s %s (stored as %s %s)", strconv.FormatFloat(math.Round(v)/10, 'f', 1, 64), u.unit, formatNumber(v, v == math.Trunc(v)), u.tenths), true
 	}
 	return "", false
 }
@@ -325,6 +350,20 @@ func (c *Checked) countNoun(name string) string {
 		return c.rowNoun()
 	}
 	return words(name)
+}
+
+// distinctBy says which column a count of distinct things counts when its name does not say it: distinct products
+// counted by description, not by stock code.
+func (c *Checked) distinctBy(m Measure) string {
+	kind, args := measureKind(m.Measure)
+	if kind != KindDistinct {
+		return ""
+	}
+	by := strings.TrimSuffix(idNoun(args[0]), "s")
+	if strings.Contains(words(m.Name), by) {
+		return ""
+	}
+	return " (counted by " + words(args[0]) + ")"
 }
 
 func words(name string) string { return strings.ReplaceAll(name, "_", " ") }

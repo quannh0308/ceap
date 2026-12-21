@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
 )
 
 // KindDistinct counts the distinct values of an id column, such as the invoices of an invoice-line table.
@@ -228,4 +230,229 @@ func (c *Checked) checkUnnamedIDs(text string) error {
 		}
 	}
 	return nil
+}
+
+// foldFlagKind moves a cube plan that filters the kind key on the name of a 0/1 column, such as kind =
+// is_flagged_fraud on the type grain, to the base table with that column held to its true value: that grain's kind
+// holds the transaction types, and a column's name is no type.
+func foldFlagKind(s *Scope, p Plan) Plan {
+	cubeT, ok := s.table(p.Table)
+	if !ok || !cubeT.Cube || len(p.Groups) > 0 || p.Join != "" {
+		return p
+	}
+	if g, ok := cubeT.grain(p.Grain); ok && g.ByKind {
+		return p
+	}
+	base := s.baseOf(cubeT)
+	if base == nil {
+		return p
+	}
+	flag := ""
+	var filters []Filter
+	for _, f := range p.Filters {
+		v, _ := f.Value.(string)
+		col, known := base.Column(v)
+		switch {
+		case f.Column == "kind" && f.Op == "=" && slices.Contains(cubeT.ByValue, v) && known && col.Flag():
+			flag = v
+			filters = append(filters, Filter{Column: v, Op: "=", Value: flagTrue(col)})
+		case !moveTimeKey(cubeT, base, f, &filters):
+			return p
+		}
+	}
+	measures, ok := flagMeasures(p.Measures, flag, cubeT.Outcome)
+	if flag == "" || !ok {
+		return p
+	}
+	return Plan{Table: base.Name, Measures: measures, Filters: filters, Limit: p.Limit}
+}
+
+func flagTrue(col Column) any {
+	if col.Bool() {
+		return true
+	}
+	return 1.0
+}
+
+// flagMeasures are the counts of a flag plan on the base table: rows, and the label count when the flag is named for
+// the label, as is_flagged_fraud is for fraud.
+func flagMeasures(ms []Measure, flag, outcome string) ([]Measure, bool) {
+	var out []Measure
+	for _, m := range ms {
+		switch {
+		case m.Measure == "rows", m.Measure == "outcome" && outcome != "" && strings.Contains(flag, strings.ReplaceAll(outcome, " ", "_")):
+			out = append(out, Measure{Name: m.Name, Measure: "count"})
+		default:
+			return nil, false
+		}
+	}
+	return out, len(out) > 0
+}
+
+// moveTimeKey adds a cube's time key filter to a base-table plan as a cut of the column the cube cuts its time from.
+func moveTimeKey(cubeT, base *Table, f Filter, out *[]Filter) bool {
+	if !slices.Contains(cubeTimeKeys, f.Column) || !hasColumn(base, cubeT.Time) {
+		return false
+	}
+	*out = append(*out, Filter{Column: f.Column + ":" + cubeT.Time, Op: f.Op, Value: f.Value})
+	return true
+}
+
+// foldTemplateWord reads a log source filter on a word that is no source, such as source = DataNode where every line
+// comes from HDFS.log, as the lines whose template holds the word, on the base table: DataNode names the component a
+// template's event comes from.
+func foldTemplateWord(s *Scope, p Plan) Plan {
+	t, ok := s.table(p.Table)
+	if !ok || len(p.Groups) > 0 || p.Join != "" {
+		return p
+	}
+	cubeT, base := t, s.baseOf(t)
+	if !t.Cube {
+		cubeT, base = s.cubeOf(t), t
+	}
+	if cubeT == nil || base == nil || cubeT.Shape != cube.ShapeLog || !hasColumn(base, cubeT.Keys["band"]) {
+		return p
+	}
+	filters, ok := templateFilters(t, cubeT, base, p.Filters)
+	if !ok {
+		return p
+	}
+	measures := p.Measures
+	if t.Cube {
+		if measures, ok = rowCounts(p.Measures); !ok {
+			return p
+		}
+	}
+	return Plan{Table: base.Name, Measures: measures, Filters: filters, Limit: p.Limit, Order: p.Order}
+}
+
+// templateFilters are a log plan's filters on the base table, with a source filter on a word that is no source as a
+// template filter on the word; ok when there is such a word and every filter moves.
+func templateFilters(t, cubeT, base *Table, fs []Filter) ([]Filter, bool) {
+	source, _ := base.Column(cubeT.Keys["extra"])
+	word := false
+	var out []Filter
+	for _, f := range fs {
+		onSource := f.Column == "extra" && t.Cube || f.Column == source.Name && !t.Cube
+		switch {
+		case onSource && notASource(source, f):
+			out, word = append(out, Filter{Column: cubeT.Keys["band"], Op: OpContains, Value: f.Value}), true
+		case !t.Cube:
+			out = append(out, f)
+		case f.Column == "kind" && hasColumn(base, cubeT.Keys["kind"]):
+			out = append(out, Filter{Column: cubeT.Keys["kind"], Op: f.Op, Value: f.Value})
+		case !moveTimeKey(cubeT, base, f, &out):
+			return nil, false
+		}
+	}
+	return out, word
+}
+
+// notASource says whether a filter holds the source column to one word that none of its known values is.
+func notASource(source Column, f Filter) bool {
+	v, isText := f.Value.(string)
+	return f.Op == "=" && isText && len(source.Values) > 0 && !strings.ContainsAny(v, " ./") &&
+		!slices.ContainsFunc(source.Values, func(k string) bool { return strings.EqualFold(k, v) })
+}
+
+func rowCounts(ms []Measure) ([]Measure, bool) {
+	var out []Measure
+	for _, m := range ms {
+		if m.Measure != "rows" {
+			return nil, false
+		}
+		out = append(out, Measure{Name: m.Name, Measure: "count"})
+	}
+	return out, len(out) > 0
+}
+
+// cubeOf is the cube of a base table: the scope's cube table of the same dataset.
+func (s *Scope) cubeOf(base *Table) *Table {
+	for i := range s.Tables {
+		if t := &s.Tables[i]; t.Cube && t.Dataset == base.Dataset {
+			return t
+		}
+	}
+	return nil
+}
+
+var distinctWords = regexp.MustCompile(`(?i)\b(distinct|different|unique|separate|kinds? of|types? of)\b`)
+
+// foldPlainCount reads a count of the distinct values of a number column, such as distinct amounts, as a count of
+// rows when the question does not ask for distinct values: "transactions with an amount over 1,000,000" are rows.
+func (c *Checked) foldPlainCount(text string) {
+	if c.Table.Cube || distinctWords.MatchString(text) {
+		return
+	}
+	c.Plan.Measures = slices.Clone(c.Plan.Measures)
+	for i := range c.Plan.Measures {
+		m := &c.Plan.Measures[i]
+		kind, args := measureKind(m.Measure)
+		if kind != KindDistinct {
+			continue
+		}
+		col, ok := c.Table.Column(args[0])
+		if ok && col.Number() && !idSuffix.MatchString(col.Name) {
+			m.Measure, m.Column = "count", ""
+		}
+	}
+}
+
+// FoldLinkedCount moves a count over a table that another table links to, such as products by category, to the table
+// that links it when the question counts that table's rows: "which category has the most order lines" counts order
+// lines, each with its product's category, not the products in each category.
+func FoldLinkedCount(text string, s *Scope, p Plan) Plan {
+	t, ok := s.table(p.Table)
+	low := strings.ToLower(text)
+	if !ok || t.Cube || len(p.Groups) == 0 || namesPlural(low, t.Noun) {
+		return p
+	}
+	measures, ok := plainCounts(p.Measures)
+	if !ok {
+		return p
+	}
+	for i := range s.Tables {
+		lines := &s.Tables[i]
+		stem := strings.ToLower(strings.TrimSuffix(lines.Noun, "s"))
+		if lines.Cube || lines == t || stem == "" || !strings.Contains(low, stem) || !lines.borrowsFrom(t.Dataset, p) {
+			continue
+		}
+		return Plan{Table: lines.Name, Measures: measures, Groups: p.Groups, Filters: p.Filters, Order: p.Order, Limit: p.Limit}
+	}
+	return p
+}
+
+func namesPlural(low, noun string) bool {
+	noun = strings.ToLower(strings.TrimSpace(noun))
+	if noun == "" {
+		return false
+	}
+	if !strings.HasSuffix(noun, "s") {
+		noun += "s"
+	}
+	return regexp.MustCompile(`\b` + regexp.QuoteMeta(noun) + `\b`).MatchString(low)
+}
+
+func plainCounts(ms []Measure) ([]Measure, bool) {
+	var out []Measure
+	for _, m := range ms {
+		if m.Measure != "count" {
+			return nil, false
+		}
+		out = append(out, Measure{Name: m.Name, Measure: "count"})
+	}
+	return out, len(out) > 0
+}
+
+// borrowsFrom says whether every column a plan groups and filters on is one the table borrows from a link to dataset.
+func (t *Table) borrowsFrom(dataset string, p Plan) bool {
+	for _, n := range append(slices.Clone(p.Groups), filterColumns(p.Filters)...) {
+		if _, column, ok := timeCut(n); ok {
+			n = column
+		}
+		if l, _, ok := t.linkOf(n); !ok || l.Dataset != dataset {
+			return false
+		}
+	}
+	return true
 }

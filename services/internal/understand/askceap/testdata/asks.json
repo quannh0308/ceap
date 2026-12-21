@@ -3252,5 +3252,163 @@
   "share": false,
   "truth": 40302.0,
   "id": "olist_customers-182"
+ },
+ {
+  "family": "tlc_yellow",
+  "trap": "walk8",
+  "phrasings": [
+   "What was the total tip amount in January 2015?",
+   "Total tips in January 2015",
+   "How much was tipped in total in January 2015?"
+  ],
+  "sql": "SELECT sum(element_at(sums,'tip_amount')) FROM ds_tlc_yellow__cube WHERE _dataset_version = 2 AND grain = 'month' AND month = '2015-01'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   "during 19,421,166"
+  ],
+  "share": false,
+  "truth": 19421165.64,
+  "alts": [
+   23631613.54
+  ],
+  "must": [
+   "clean rules"
+  ],
+  "id": "tlc_yellow-183"
+ },
+ {
+  "family": "paysim_full",
+  "trap": "walk8",
+  "phrasings": [
+   "How many transactions had an amount over 1,000,000?",
+   "Transactions with an amount above 1,000,000",
+   "How many transactions were for more than 1,000,000?"
+  ],
+  "sql": "SELECT count(*) FROM ds_paysim_full WHERE _dataset_version = 2 AND amount > 1000000",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   "126,163"
+  ],
+  "share": false,
+  "truth": 130626,
+  "id": "paysim_full-184"
+ },
+ {
+  "family": "olist_orders",
+  "trap": "walk8",
+  "phrasings": [
+   "Which product category has the most order lines?",
+   "Product category with the most order lines",
+   "Which category of products had the largest number of order lines?"
+  ],
+  "sql": "SELECT count(*) FROM ds_olist_order_items i JOIN ds_olist_products p ON i.product_id = p.product_id AND p._dataset_version = 2 WHERE i._dataset_version = 2 AND p.product_category_name = 'cama_mesa_banho'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   "3,029"
+  ],
+  "share": false,
+  "truth": 11115,
+  "must": [
+   "cama_mesa_banho"
+  ],
+  "id": "olist_orders-185"
+ },
+ {
+  "family": "paysim_full",
+  "trap": "walk8",
+  "phrasings": [
+   "How many transactions were flagged as fraud by the system?",
+   "Transactions the system flagged as fraud",
+   "How many transactions did the system flag as fraud?"
+  ],
+  "sql": "SELECT sum(is_flagged_fraud) FROM ds_paysim_full WHERE _dataset_version = 2",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 16,
+  "id": "paysim_full-186"
+ },
+ {
+  "family": "hdfs",
+  "trap": "walk8",
+  "phrasings": [
+   "How many WARN lines came from the DataNode source?",
+   "WARN lines from DataNode",
+   "How many WARN log lines came from the DataNode?"
+  ],
+  "sql": "SELECT count(*) FROM ds_hdfs WHERE _dataset_version = 1 AND level = 'WARN' AND event_type LIKE '%DataNode%'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 356216,
+  "id": "hdfs-187"
+ },
+ {
+  "family": "noaa_2023",
+  "trap": "walk8",
+  "phrasings": [
+   "How much did it snow in Central Park in 2023?",
+   "Total snowfall in Central Park in 2023",
+   "What was the total snowfall at Central Park in 2023?"
+  ],
+  "sql": "SELECT sum(data_value) FROM ds_weather_central_park WHERE _dataset_version = 2 AND element = 'SNOW' AND date BETWEEN 20230101 AND 20231231",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 59,
+  "must": [
+   "mm"
+  ],
+  "id": "noaa_2023-188"
+ },
+ {
+  "family": "online_retail_full",
+  "trap": "walk8",
+  "phrasings": [
+   "Which country has the most invoices?",
+   "Country with the largest number of invoices",
+   "Which country had the most invoices?"
+  ],
+  "sql": "SELECT count(DISTINCT invoice) FROM ds_online_retail_full WHERE _dataset_version = 2 AND country = 'United Kingdom'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   ") of 53,623",
+   ") of the 53,623"
+  ],
+  "share": false,
+  "truth": 49108,
+  "alts": [
+   49103
+  ],
+  "must": [
+   "United Kingdom"
+  ],
+  "id": "online_retail_full-189"
+ },
+ {
+  "family": "online_retail_full",
+  "trap": "walk8",
+  "phrasings": [
+   "How many distinct products were sold in 2011?",
+   "Distinct products sold in 2011",
+   "How many different products were sold in 2011?"
+  ],
+  "sql": "SELECT count(DISTINCT description) FROM ds_online_retail_full WHERE _dataset_version = 2 AND year(invoice_date) = 2011",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 4103,
+  "alts": [
+   3993
+  ],
+  "id": "online_retail_full-190"
  }
 ]
