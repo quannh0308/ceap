@@ -89,10 +89,10 @@ def series_column(grain: str) -> Column:
     )
 
 
-def pick_zones(cells: DataFrame, end: date) -> list[str]:
+def pick_zones(cells: DataFrame, end: date, share: float = ZONE_SHARE) -> list[str]:
     recent = cells.where(sf.col("day") > (end - timedelta(days=ZONE_DAYS)).isoformat())
     totals = recent.groupBy("series").agg(sf.sum("rows").alias("rows")).collect()
-    return top_share({str(r["series"]): float(r["rows"]) for r in totals}, ZONE_SHARE)
+    return top_share({str(r["series"]): float(r["rows"]) for r in totals}, share)
 
 
 def replay_origin(argv: list[str]) -> date | None:
@@ -105,7 +105,11 @@ def replay_origin(argv: list[str]) -> date | None:
 
 
 def read_cells(
-    spark: SparkSession, run: Run, grain: str, origin: date | None = None
+    spark: SparkSession,
+    run: Run,
+    grain: str,
+    origin: date | None = None,
+    zone_share: float = ZONE_SHARE,
 ) -> pd.DataFrame | str:
     spec = GRAINS[grain]
     cells = read_grain(spark, run, grain)
@@ -138,7 +142,7 @@ def read_cells(
     )
     width = 1
     if grain == "place_hour_day":
-        zones = pick_zones(cells, end)
+        zones = pick_zones(cells, end, zone_share)
         cells, width = cells.where(sf.col("series").isin(zones)), len(zones)
     elif spec.total:
         width = cells.select("series").distinct().count() + 1

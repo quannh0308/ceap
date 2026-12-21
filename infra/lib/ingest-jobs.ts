@@ -51,7 +51,7 @@ export const FINDER_MODULES: Record<string, string> = {
 };
 export const FINDER_TIMEOUT_MINUTES = 60;
 export const RECIPE_JOB = 'recipe';
-export const RECIPE_MODULES = `${BRAIN_MODULES},${PROGRAM_MODULES}`;
+export const RECIPE_MODULES = `${BRAIN_MODULES},${PROGRAM_MODULES},${SKLEARN}`;
 
 export interface IngestJobsProps {
   config: StageConfig;

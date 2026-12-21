@@ -66,13 +66,20 @@ LABEL_DEFINITIONS: dict[str, dict[str, Any]] = {
         "thresholds": {},
         "bias": "trains on reviewed orders; scores delivered orders without a review",
     },
-    "repurchase": {
-        "definition": f"the buyer orders again within {REPURCHASE_DAYS} days",
-        "thresholds": {"REPURCHASE_DAYS": REPURCHASE_DAYS},
-        "horizonDays": REPURCHASE_DAYS,
-        "bias": f"orders from the last {REPURCHASE_DAYS} days have no label yet and are left out",
-    },
 }
+
+
+def define_repurchase(days: int = REPURCHASE_DAYS) -> dict[str, Any]:
+    """The repurchase label within a horizon; a recipe names its own, 180 days by default."""
+    return {
+        "definition": f"the buyer orders again within {days} days",
+        "thresholds": {"REPURCHASE_DAYS": days},
+        "horizonDays": days,
+        "bias": f"orders from the last {days} days have no label yet and are left out",
+    }
+
+
+LABEL_DEFINITIONS["repurchase"] = define_repurchase()
 SPLIT_RULE = (
     f"time-based split: the oldest {TRAIN_SHARE:.0%} of examples by label time train, "
     f"the newest {1 - TRAIN_SHARE:.0%} are the test set; the newest {CALIBRATION_SHARE:.0%} "
@@ -285,13 +292,15 @@ def score_wait() -> Column:
     return sf.coalesce(sf.col("days_to_delivery"), sf.lit(UNDELIVERED) + waited)
 
 
-def label_outcome(base: DataFrame, reviews: DataFrame | None, outcome: str) -> DataFrame:
+def label_outcome(
+    base: DataFrame, reviews: DataFrame | None, outcome: str, days: int = REPURCHASE_DAYS
+) -> DataFrame:
     if outcome == "repurchase":
-        horizon = sf.col("ordered") + sf.expr(f"INTERVAL {REPURCHASE_DAYS} DAYS")
+        horizon = sf.col("ordered") + sf.expr(f"INTERVAL {int(days)} DAYS")
         last = base.agg(sf.max("ordered").alias("last")).collect()[0]["last"]
         gap = sf.col("next_ordered") - sf.col("ordered").cast("long")
         framed = base.withColumn("label_time", horizon).where(sf.col("label_time") <= sf.lit(last))
-        labelled = framed.withColumn("label", (gap <= REPURCHASE_DAYS * DAY).cast("int"))
+        labelled = framed.withColumn("label", (gap <= int(days) * DAY).cast("int"))
         labelled = labelled.fillna(0, subset=["label"])
         return gate_delivery(labelled).withColumn("rule", rule_column(outcome))
     if reviews is None:
@@ -319,9 +328,13 @@ def rule_column(outcome: str) -> Column:
 
 
 def build_examples(
-    base: DataFrame, reviews: DataFrame | None, outcome: str, labelled: DataFrame | None = None
+    base: DataFrame,
+    reviews: DataFrame | None,
+    outcome: str,
+    labelled: DataFrame | None = None,
+    days: int = REPURCHASE_DAYS,
 ) -> DataFrame:
-    rows = label_outcome(base, reviews, outcome) if labelled is None else labelled
+    rows = label_outcome(base, reviews, outcome, days) if labelled is None else labelled
     order = Window.orderBy("label_time", "order")
     split = sf.when(sf.percent_rank().over(order) < TRAIN_SHARE, "train").otherwise("test")
     return rows.select(

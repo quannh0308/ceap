@@ -18,6 +18,7 @@ from ceap_jobs.brain.examples import (
     LABEL_DEFINITIONS,
     NAMESPACE,
     OPEN_DAYS,
+    REPURCHASE_DAYS,
     RULE_NAMES,
     SPLIT_RULE,
     TOP_SHARE,
@@ -26,6 +27,7 @@ from ceap_jobs.brain.examples import (
     build_examples,
     build_scoring,
     check_plan,
+    define_repurchase,
     example_table,
     label_goal_examples,
     read_order_products,
@@ -393,7 +395,8 @@ def learn_one(
     labelled = None
     if is_goal(outcome["name"]):
         labelled = label_goal_examples(spark, catalog, ctx["base"], outcome)
-    examples = build_examples(ctx["base"], ctx["reviews"], outcome["name"], labelled).cache()
+    days = int(outcome.get("horizonDays") or REPURCHASE_DAYS)
+    examples = build_examples(ctx["base"], ctx["reviews"], outcome["name"], labelled, days).cache()
     table = f"{catalog}.{NAMESPACE}.{example_table(dataset, outcome['name'])}"
     write_examples(spark, examples, table)
     found = [r.asDict() for r in examples.collect()]
@@ -649,6 +652,8 @@ def settle_champion(
     pointer_key = {"pk": pk, "sk": {"S": "CHAMPION"}}
     got = db.get_item(TableName=table, Key=pointer_key).get("Item")
     old = int(got["version"]["N"]) if got else None
+    if got and got.get("recipeCopy", {}).get("BOOL"):
+        return old
     if winner is not None:
         pointer = pointer_key | {"version": {"N": str(winner)}}
         db.put_item(TableName=table, Item=pointer | {"ruleVersion": {"N": str(RULE_VERSION)}})
@@ -777,6 +782,10 @@ def run(
     if s3 is not None and args.artifacts_bucket:
         ctx["store"] = ModelStore(s3, args.artifacts_bucket)
     for o in plan["outcomes"]:
+        if o["name"] == "repurchase":
+            LABEL_DEFINITIONS["repurchase"] = define_repurchase(
+                int(o.get("horizonDays") or REPURCHASE_DAYS)
+            )
         if is_goal(o["name"]):
             LABEL_DEFINITIONS[o["name"]] = define_goal(o)
             RULE_NAMES[o["name"]] = GOAL_RULE

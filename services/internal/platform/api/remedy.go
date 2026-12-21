@@ -336,6 +336,11 @@ func (s *Server) applyOverride(ctx context.Context, f remedy.Facts, rung int, wh
 	if err := s.deps.Health.Remedy.PutOverride(ctx, f.Ref, o); err != nil {
 		return err
 	}
+	if owned, ok := s.recipeOwner(ctx, f.Ref); ok {
+		if err := s.recipeMove(ctx, owned, rung, who, text); err != nil {
+			return err
+		}
+	}
 	full := fmt.Sprintf("%s ran rung %d, %s: %s. The score tables follow at the next learn run.", capital(who), rung, strings.ToLower(remedy.Names[rung]), text)
 	return s.noteChange(ctx, f, remedy.Event{Rung: rung, Action: "applied", Text: full, Version: o.Version}, "", "override "+strconv.Itoa(o.Version))
 }
@@ -394,6 +399,9 @@ func (s *Server) RemedyCheck(ctx context.Context, e RemedyCheckEvent) error {
 	}
 	f.Attention = s.attentionFor(ctx, f, m)
 	d := remedy.Decide(remedy.InputOf(f, false))
+	if owned, ok := s.recipeOwner(ctx, e.Ref); ok && d.Rung == remedy.Retrain && !done(f.Events, d.Rung, e.DataVersion) {
+		return s.recipeRetrain(ctx, f, owned)
+	}
 	if d.Rung == remedy.None || d.Rung >= remedy.Retrain || done(f.Events, d.Rung, e.DataVersion) {
 		return nil
 	}

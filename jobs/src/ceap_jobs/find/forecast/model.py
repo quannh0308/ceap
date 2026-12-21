@@ -2,6 +2,7 @@ import warnings
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
 from datetime import timedelta
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -49,25 +50,46 @@ class Band:
     lags: tuple[int, int, int]
     mean: tuple[int, ...]
     baseline: int
+    calendar: bool = True
+    holidays: bool = True
 
 
+BANDS_DEFAULT = Band("1-7", 1, 7, (7, 14, 28), (7, 14, 21, 28), baseline=7)
 BANDS = (
-    Band("1-7", 1, 7, (7, 14, 28), (7, 14, 21, 28), baseline=7),
+    BANDS_DEFAULT,
     Band("8-14", 8, 14, (14, 21, 28), (14, 21, 28), baseline=14),
 )
+
+
+class Booster:
+    """Booster is a trained band model that predicts and can be saved and loaded again."""
+
+    def __init__(self, booster: Any, types: Sequence[str]) -> None:
+        self.booster, self.types = booster, list(types)
+
+    def __call__(self, rows: Values) -> Values:
+        import xgboost
+
+        matrix = xgboost.DMatrix(rows, feature_types=self.types, enable_categorical=True)
+        return np.asarray(self.booster.predict(matrix), dtype=float)
+
+    def save(self) -> bytes:
+        return bytes(self.booster.save_raw("json"))
+
+
+def load_booster(raw: bytes, types: Sequence[str] = TYPES) -> Booster:
+    import xgboost
+
+    booster = xgboost.Booster()
+    booster.load_model(bytearray(raw))
+    return Booster(booster, types)
 
 
 def train_xgboost(x: Values, y: Values, w: Values, types: Sequence[str]) -> Predictor:
     import xgboost
 
     data = xgboost.DMatrix(x, label=y, weight=w, feature_types=list(types), enable_categorical=True)
-    booster = xgboost.train(PARAMS, data, ROUNDS)
-
-    def predict(rows: Values) -> Values:
-        matrix = xgboost.DMatrix(rows, feature_types=list(types), enable_categorical=True)
-        return np.asarray(booster.predict(matrix), dtype=float)
-
-    return predict
+    return Booster(xgboost.train(PARAMS, data, ROUNDS), types)
 
 
 def targets(origin: int, band: Band, per_day: int) -> Steps:
@@ -81,15 +103,16 @@ def read_back(history: Values, steps: Steps) -> Values:
     return history[:, steps]
 
 
-def calendar(panel: Panel, steps: Steps) -> Values:
+def calendar(panel: Panel, steps: Steps, band: Band = BANDS_DEFAULT) -> Values:
     hours = steps * (24 // panel.per_day)
     when = pd.Timestamp(panel.start) + pd.to_timedelta(hours, unit="h")
     days = when.normalize().date
     first, last = panel.start, panel.start + timedelta(days=int(hours.max()) // 24 + 1)
-    off = holidays_between(first, last)
-    return np.vstack([when.hour, when.weekday, when.month, [float(d in off) for d in days]]).astype(
-        float
-    )
+    off = holidays_between(first, last) if band.holidays else set()
+    cal = np.vstack([when.hour, when.weekday, when.month, [float(d in off) for d in days]])
+    if not band.calendar:
+        cal[:3] = 0.0
+    return cal.astype(float)
 
 
 def features(
@@ -104,7 +127,7 @@ def features(
     scale = mean if measure in RATES else np.maximum(np.nan_to_num(mean), 1.0)
     scale = np.where(scale > 0, scale, np.nan)
     s, k = history.shape[0], steps.size
-    cal = calendar(panel, steps)
+    cal = calendar(panel, steps, band)
     cols = [np.repeat(np.arange(s, dtype=float), k)]
     cols += [np.tile(c, s) for c in cal]
     cols += [(lag / scale).ravel() for lag in lags]

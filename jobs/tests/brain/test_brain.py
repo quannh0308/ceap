@@ -557,3 +557,41 @@ def test_the_top_cut_is_stored_unrounded(spark: SparkSession) -> None:
     cut = summarize_scores(rows)["topCut"]
     assert cut in chances
     assert cut != round(cut, 4)
+
+
+def test_settle_champion_leaves_a_recipe_owned_champion_alone() -> None:
+    from ceap_jobs.brain.job import settle_champion
+
+    pk = {"S": "MODEL#repurchase@b_orders"}
+    db = FakeDb()
+    db.items[(pk["S"], "CHAMPION")] = {
+        "pk": pk,
+        "sk": {"S": "CHAMPION"},
+        "version": {"N": "4"},
+        "recipeCopy": {"BOOL": True},
+    }
+    assert settle_champion(db, "ceap-t-state", pk, 9) == 4
+    assert settle_champion(db, "ceap-t-state", pk, None) == 4
+    assert db.items[(pk["S"], "CHAMPION")]["version"]["N"] == "4"
+
+
+def test_a_repurchase_horizon_moves_the_label_and_its_definition(spark: SparkSession) -> None:
+    from ceap_jobs.brain.examples import define_repurchase, label_outcome
+
+    day = 86400
+    t0 = datetime(2011, 1, 1)
+    soon, later = int(t0.timestamp()) + 40 * day, int(t0.timestamp()) + 100 * day
+    rows = [
+        (t0, soon, t0, t0, None, 0.0),
+        (t0, later, t0, t0, None, 0.0),
+        (t0 + timedelta(days=400), None, t0, t0, None, 0.0),
+    ]
+    schema = "ordered timestamp, next_ordered long, delivered timestamp, estimated timestamp, "
+    schema += "days_since_prev double, past_orders double"
+    base = spark.createDataFrame(rows, schema)
+    within60 = label_outcome(base, None, "repurchase", 60).collect()
+    within180 = label_outcome(base, None, "repurchase").collect()
+    assert {r["next_ordered"]: r["label"] for r in within60} == {soon: 1, later: 0}
+    assert {r["next_ordered"]: r["label"] for r in within180} == {soon: 1, later: 1}
+    assert define_repurchase(90)["horizonDays"] == 90
+    assert "within 90 days" in define_repurchase(90)["definition"]

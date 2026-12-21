@@ -75,7 +75,18 @@ Handler = Callable[[Context], Result]
 
 
 def handlers() -> dict[str, Handler]:
-    return {}
+    from ceap_jobs.blocks import train
+
+    return {"target": train.run_target, "train": train.run_train}
+
+
+def open_spark(args: argparse.Namespace) -> Any:
+    from ceap_jobs.session import Catalog, build_session
+
+    catalog = Catalog(args.catalog, args.catalog_id or None, args.warehouse or None)
+    spark = build_session("ceap-recipe", catalog)
+    spark.conf.set("spark.sql.execution.arrow.pyspark.enabled", "true")
+    return spark
 
 
 def contract_name(block: str) -> str:
@@ -141,4 +152,7 @@ def main(argv: list[str], s3: Objects, db: Any) -> dict[str, Any]:
     args = parse_args(argv)
     flow = json.loads(args.flow_input)
     ctx = Context(flow, args.block, json.loads(args.carry), args.artifacts_bucket, s3, db, args)
-    return run_block(ctx, handlers())
+    found = handlers()
+    if args.block in found:
+        ctx.spark = open_spark(args)
+    return run_block(ctx, found)

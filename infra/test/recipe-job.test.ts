@@ -17,8 +17,8 @@ function statementsOf(role: string): Statement[] {
     .flatMap((p) => p.Properties.PolicyDocument.Statement as Statement[]);
 }
 
-test('the recipe job runs as the glue role with xgboost and pyyaml pinned', () => {
-  expect(RECIPE_MODULES).toBe('xgboost==2.1.3,pyyaml==6.0.4');
+test('the recipe job runs as the glue role with xgboost, pyyaml and scikit-learn pinned', () => {
+  expect(RECIPE_MODULES).toBe('xgboost==2.1.3,pyyaml==6.0.4,scikit-learn==1.5.2');
   data.hasResourceProperties('AWS::Glue::Job', {
     Name: 'ceap-test-recipe',
     Role: { 'Fn::GetAtt': [roleOf('ceap-test-glue-eu-west-1'), 'Arn'] },
@@ -31,4 +31,10 @@ test('the glue role reads and writes run outputs only under executions/', () => 
   expect(runs).toHaveLength(1);
   expect(runs[0].Action).toEqual(['s3:GetObject', 's3:PutObject']);
   expect(JSON.stringify(runs[0].Resource)).toMatch(/"\/executions\/\*"\]/);
+});
+
+test('the program train workflow never moves a champion that a recipe owns', () => {
+  const ml = Template.fromStack(buildStacks(new App()).ml);
+  const machine = Object.values(ml.findResources('AWS::StepFunctions::StateMachine', { Properties: { StateMachineName: 'ceap-test-train' } }))[0];
+  expect(JSON.stringify(machine.Properties.DefinitionString)).toContain('attribute_not_exists(recipeCopy)');
 });

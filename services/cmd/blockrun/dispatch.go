@@ -11,5 +11,11 @@ func Handlers() map[string]runner.Handler {
 	h[mr.BlockSelect] = selectHandler()
 	h[mr.BlockArm] = armHandler()
 	h[mr.BlockSend] = sendHandler()
+	h[mr.BlockData] = dataHandler()
+	h[mr.BlockFeatures] = featuresHandler()
+	h[mr.BlockTarget] = targetHandler()
+	h[mr.BlockTrain] = trainHandler()
+	h[mr.BlockJudge] = judgeHandler()
+	h[mr.BlockAccept] = acceptHandler()
 	return h
 }

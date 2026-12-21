@@ -224,7 +224,7 @@ function promote(scope: Construct, props: TrainStateProps): tasks.CallAwsService
   const retire = `{'Update': {'TableName': '${table}', 'Key': {'pk': ${MODEL_PK}, 'sk': {'S': 'VERSION#' & $formatNumber($previous, '000000')}}, `
     + "'UpdateExpression': 'SET #s = :r', 'ExpressionAttributeNames': {'#s': 'status'}, 'ExpressionAttributeValues': {':r': {'S': 'retired'}}}}";
   const pointer = `{'Put': {'TableName': '${table}', 'Item': {'pk': ${MODEL_PK}, 'sk': {'S': 'CHAMPION'}, 'version': {'N': $string($version)}, `
-    + "'promotedAt': {'S': $states.context.State.EnteredTime}}}}";
+    + "'promotedAt': {'S': $states.context.State.EnteredTime}}, 'ConditionExpression': 'attribute_not_exists(recipeCopy)'}}";
   const candidate = `{'Put': {'TableName': '${table}', 'Item': ${candidateItem('champion')}}}`;
   const items = `$append([{'Put': {'TableName': '${table}', 'Item': ${versionItem('champion')}}}, ${pointer}, ${candidate}, ${candidateChampion(table)}], `
     + `$previous > 0 ? [${retire}] : [])`;
