@@ -229,6 +229,10 @@ test('helpers group families, pick a campaign and format numbers', () => {
   expect(describeFix('source', true)).toBe('Data owner');
   expect(findMove('olist_products', '', 'olist_orders')).toBe('/data/olist_orders/details/tables?table=olist_products');
   expect(findMove('olist_orders', '', 'olist_orders')).toBeUndefined();
+  expect(findMove('olist_products', '', 'olist_orders', '/pipeline')).toBe('/data/olist_orders/pipeline');
+  expect(findMove('olist_products', '', 'olist_orders', '/quality/')).toBe('/data/olist_orders/quality');
+  expect(findMove('olist_products', '?x=1', 'olist_orders', '/models/forecast')).toBe('/data/olist_orders/models/forecast?x=1');
+  expect(findMove('olist_products', '', 'olist_orders', '/details/columns')).toBe('/data/olist_orders/details/columns?table=olist_products');
   expect(findMove('x', '?tab=checks')).toBe('/data/x/quality');
   expect(describeWritten({ id: 'x', enabled: false, entity: 'e', columns: [], counts: [], sample: [], rows: 0 })).toMatch(/^Turn them on/);
   expect(lacksContact([{ ...base, id: 'request-contact', state: 'suggested' }])).toBe(true);

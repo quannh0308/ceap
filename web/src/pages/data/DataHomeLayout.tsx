@@ -253,10 +253,13 @@ function DataHomeFrame({ id, family, unconfirmed }: { id: string; family?: strin
   );
 }
 
-export function findMove(id: string, search: string, main?: string): string | undefined {
+export function findMove(id: string, search: string, main?: string, sub = ''): string | undefined {
   const tab = new URLSearchParams(search).get('tab');
   if (tab !== null && tab in OLD_TABS) return OLD_TABS[tab] ? `/data/${id}/${OLD_TABS[tab]}` : `/data/${id}`;
-  return main && main !== id ? `/data/${main}/details/tables?table=${encodeURIComponent(id)}` : undefined;
+  if (!main || main === id) return undefined;
+  const path = sub.replace(/^\/+|\/+$/g, '');
+  if (path === '' || path.startsWith('details/')) return `/data/${main}/${path || 'details/tables'}?table=${encodeURIComponent(id)}`;
+  return `/data/${main}/${path}${search}`;
 }
 
 function useFamilyOf(id: string): { id: string; name: string } | undefined {
@@ -265,10 +268,10 @@ function useFamilyOf(id: string): { id: string; name: string } | undefined {
 
 export function DataHomeLayout() {
   const { id = '' } = useParams();
-  const { search } = useLocation();
+  const { search, pathname } = useLocation();
   const dataset = useDataset(id);
   const family = useFamilyOf(id);
-  const moved = findMove(id, search, family?.id);
+  const moved = findMove(id, search, family?.id, pathname.slice(`/data/${id}`.length));
   if (moved) return <Navigate to={moved} replace />;
   if (dataset.isPending) return <div className="page"><Skeleton /></div>;
   if (dataset.isError) return <div className="page"><ErrorState error={dataset.error} onRetry={() => void dataset.refetch()} /></div>;
