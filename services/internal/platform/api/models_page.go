@@ -3,7 +3,9 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"log/slog"
 	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 	"strings"
 	"time"
@@ -114,13 +116,21 @@ func (s *Server) GetModelPage(ctx context.Context, req gen.GetModelPageRequestOb
 	}
 	shown := findings.RunsOf(byVersion[p.Version], finder)
 	var newest *findings.Run
+	hidden := ""
 	if len(shown) > 0 {
 		newest = &shown[0]
 		if err := s.addFound(ctx, f, p, newest, &out); err != nil {
-			return nil, err
+			if !errors.Is(err, readout.ErrQueryFailed) {
+				return nil, err
+			}
+			slog.WarnContext(ctx, "read the model page failed", "family", f.ID, "finder", finder, "error", err)
+			hidden = findings.CouldNotRead
 		}
 	}
-	out.Hidden = optionalText(findings.Hidden(newest, p.Version))
+	if hidden == "" {
+		hidden = findings.Hidden(newest, p.Version)
+	}
+	out.Hidden = optionalText(hidden)
 	older := s.olderVersions(ctx, p)
 	out.Older = &older
 	return gen.GetModelPage200JSONResponse(out), nil

@@ -108,6 +108,44 @@ func TestPageSQLReadsOneRunOfOneVersion(t *testing.T) {
 	}
 }
 
+func windowInsideWindow(sql string) bool {
+	up := strings.ToUpper(sql)
+	for i := strings.Index(up, "OVER ("); i >= 0; {
+		start, depth := i+len("OVER ("), 1
+		j := start
+		for ; j < len(up) && depth > 0; j++ {
+			switch up[j] {
+			case '(':
+				depth++
+			case ')':
+				depth--
+			}
+		}
+		if strings.Contains(up[start:j], " OVER") {
+			return true
+		}
+		next := strings.Index(up[start:], "OVER (")
+		if next < 0 {
+			break
+		}
+		i = start + next
+	}
+	return false
+}
+
+func TestNoPageOrOutputQueryNestsAWindowInsideAWindowSpec(t *testing.T) {
+	if !windowInsideWindow(`row_number() OVER (ORDER BY max(at) OVER () DESC)`) {
+		t.Fatal("the check misses a nested window")
+	}
+	for _, f := range Order {
+		for _, sql := range []string{PageSQL("nyc_yellow", 2, f, "r1"), outputSQL("nyc_yellow", 2, Run{Finder: f, RunID: "r1"})} {
+			if windowInsideWindow(sql) {
+				t.Fatalf("%s nests a window inside a window spec, which Athena refuses (NESTED_WINDOW): %s", f, sql)
+			}
+		}
+	}
+}
+
 func TestAnAtMostCheckAndABaselineOnlyForecastSayWhatTheyMean(t *testing.T) {
 	if got := CheckText(&Judge{Name: "move", Value: 0, Bar: 1, Passed: true}); got != "The check: how far a change point moves when one period is left out is 0 periods; the bar is at most 1 period. It passed, so the result shows on the Summary." {
 		t.Fatalf("move check %q", got)

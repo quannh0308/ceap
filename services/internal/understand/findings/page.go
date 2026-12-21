@@ -46,6 +46,9 @@ type Page struct {
 	BuiltAt string   `json:"builtAt,omitempty"`
 }
 
+// CouldNotRead says a passed run whose result query failed: the page shows this, never "not ready yet".
+const CouldNotRead = "CEAP could not read what this model found: the query that reads its result failed. CEAP tries again on the next read."
+
 // Hidden says why a run shows no result: it did not run, it skipped, it failed or its judge did not pass. A run that
 // passed hides nothing.
 func Hidden(r *Run, version int) string {
@@ -141,7 +144,7 @@ func PageSQL(dataset string, version int, finder, runID string) string {
 	case Anomalies:
 		return fmt.Sprintf(`SELECT row_kind, series, at, entity_kind, entity_key, value, expected, flagged, eligible, label_share, overall_share FROM (SELECT row_kind, coalesce(series, '') AS series, coalesce(CAST("at" AS varchar), '') AS at, coalesce(entity_kind, '') AS entity_kind, coalesce(entity_key, '') AS entity_key, value, expected, flagged, eligible, label_share, overall_share, row_number() OVER (PARTITION BY row_kind ORDER BY score DESC NULLS LAST) AS n FROM %s %s AND judge_passed) WHERE row_kind IN ('time_summary', 'entity_summary') OR (row_kind IN ('time', 'entity') AND n <= 5) ORDER BY row_kind DESC, n`, t, where)
 	case Changes:
-		return fmt.Sprintf(`WITH base AS (SELECT row_kind, measure, grain, CAST("at" AS varchar) AS at, before, after, coalesce(dimension, '') AS dimension, coalesce(value, '') AS value, part FROM %s %s AND judge_passed AND row_kind IN ('change', 'count_part')), points AS (SELECT *, coalesce(lag(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS since, coalesce(lead(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS until FROM base WHERE row_kind = 'change'), ranked AS (SELECT *, row_number() OVER (ORDER BY "at" >= CAST(date_add('year', -1, CAST(max("at") OVER () AS timestamp)) AS varchar) DESC, abs(after - before) / nullif(abs(before), 0) DESC NULLS LAST) AS n FROM points) SELECT row_kind, measure, grain, at, before, after, dimension, value, part, since, until FROM ranked WHERE n <= 3 UNION ALL (SELECT b.row_kind, b.measure, b.grain, b.at, b.before, b.after, b.dimension, b.value, b.part, '', '' FROM base b JOIN ranked c ON c.n = 1 AND b.at = c.at AND b.measure = c.measure WHERE b.row_kind = 'count_part' ORDER BY abs(b.part) DESC LIMIT 3)`, t, where)
+		return fmt.Sprintf(`WITH base AS (SELECT row_kind, measure, grain, CAST("at" AS varchar) AS at, before, after, coalesce(dimension, '') AS dimension, coalesce(value, '') AS value, part FROM %s %s AND judge_passed AND row_kind IN ('change', 'count_part')), points AS (SELECT *, coalesce(lag(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS since, coalesce(lead(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS until FROM base WHERE row_kind = 'change'), recent AS (SELECT *, "at" >= CAST(date_add('year', -1, CAST(max("at") OVER () AS timestamp)) AS varchar) AS recent FROM points), ranked AS (SELECT *, row_number() OVER (ORDER BY recent DESC, abs(after - before) / nullif(abs(before), 0) DESC NULLS LAST) AS n FROM recent) SELECT row_kind, measure, grain, at, before, after, dimension, value, part, since, until FROM ranked WHERE n <= 3 UNION ALL (SELECT b.row_kind, b.measure, b.grain, b.at, b.before, b.after, b.dimension, b.value, b.part, '', '' FROM base b JOIN ranked c ON c.n = 1 AND b.at = c.at AND b.measure = c.measure WHERE b.row_kind = 'count_part' ORDER BY abs(b.part) DESC LIMIT 3)`, t, where)
 	}
 	return fmt.Sprintf(`SELECT verdict, coalesce(text, ''), coalesce(novel, false) FROM %s %s`, t, where)
 }
