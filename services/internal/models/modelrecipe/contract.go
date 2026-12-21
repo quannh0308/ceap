@@ -266,6 +266,8 @@ func SideApplies(r Recipe, s SideInput) bool {
 	case SelectPeak:
 		sel, _ := Settings[SelectSettings](r.Block(BlockSelect))
 		return sel.Rule == SelectPeak
+	case UnitZoneHour:
+		return r.Unit.Kind == UnitZoneHour
 	case ArmsSalted, ArmsPairs:
 		return r.Arms.Kind == s.When
 	}

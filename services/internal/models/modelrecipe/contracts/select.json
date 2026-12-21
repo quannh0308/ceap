@@ -8,7 +8,7 @@
       "name": "pairs",
       "contract": "pairs/1",
       "from": "store",
-      "when": "peak"
+      "when": "zone_hour"
     }
   ],
   "data": {

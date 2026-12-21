@@ -51,6 +51,24 @@ func TestEveryFlowChainsOnItsContracts(t *testing.T) {
 	}
 }
 
+func TestSelectReadsPairsForEveryZoneHourRecipeAndNoneForPeople(t *testing.T) {
+	sel, _ := ContractOf(BlockSelect)
+	s, ok := sel.Side("pairs")
+	if !ok || s.When != UnitZoneHour {
+		t.Fatalf("select pairs side input %+v", s)
+	}
+	r := loadRecipe(t, "nyc-yellow-busy-zone-hours")
+	if b, err := json.Marshal(SelectSettings{Rule: "bottom_n_per_group"}); err == nil {
+		r.Blocks[BlockSelect] = Block{Source: SourceDefault, Settings: b}
+	}
+	if !SideApplies(r, s) {
+		t.Fatal("a zone-hour recipe whose rule is not peak still reads the stored pairs")
+	}
+	if SideApplies(loadRecipe(t, "retail-repeat-buyers"), s) {
+		t.Fatal("a person recipe reads no pairs")
+	}
+}
+
 func TestChainCheckRefusesASwappedBlockThatDoesNotFit(t *testing.T) {
 	r := withBlock(loadRecipe(t, "nyc-yellow-busy-zone-hours"), BlockSelect, Block{Source: SourcePrompt, Version: 2})
 	stored := func(_ string, v int) (string, error) {
