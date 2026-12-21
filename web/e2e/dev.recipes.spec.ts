@@ -48,6 +48,22 @@ for (const width of [1280, 390]) {
   });
 }
 
+const measured = process.env.CEAP_E2E_MEASURED ?? '';
+
+test('the Summary keeps the busy-zone practice not checked and states the measured forecast as its own fact', async ({ page }) => {
+  test.skip(!measured, 'needs CEAP_E2E_MEASURED, family:number,number,... from the live forecast judge output');
+  const [family, numbers] = measured.split(':');
+  await page.goto(`/data/${family}`);
+  const fact = page.getByText(/^Measured on your data/);
+  await expect(fact).toBeVisible({ timeout: 60_000 });
+  for (const n of numbers.split(',')) await expect(fact).toContainText(n);
+  const action = page.getByRole('listitem').filter({ hasText: 'busy here now' }).first();
+  await expect(action).toBeVisible();
+  await expect(action).not.toContainText('Measured on your data');
+  if (process.env.CEAP_E2E_NOT_CHECKED === '1') await expect(action).toContainText('not checked on your data');
+  if (shots) await page.screenshot({ path: `${shots}/dev-summary-${family}.png`, fullPage: true });
+});
+
 test('one click rolls a recipe back to the version or model it replaced', async ({ page }) => {
   test.skip(!rollback, 'needs CEAP_E2E_ROLLBACK_RECIPE, a family/recipe whose newest move can be undone');
   const [family, rid] = rollback.split('/');
