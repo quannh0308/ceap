@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 
@@ -44,6 +45,10 @@ func (s *Server) promptScope(ctx context.Context, d RecipeDeps, family string) (
 			}
 			return nil
 		}}
+	for i := range f.Labels {
+		l := f.Labels[i]
+		sc.Labels = append(sc.Labels, mr.PromptLabel{Table: l.Dataset, Column: l.Column, Positive: l.Positive})
+	}
 	if f.Group.Main != "" {
 		sc.Main = f.Group.Main
 	}
@@ -87,6 +92,7 @@ func (s *Server) createFromPrompt(ctx context.Context, d RecipeDeps, family, pro
 		return nil, err
 	}
 	filled, err := mr.FillRecipe(ctx, s.deps.FreeAsk.Model, sc, prompt)
+	logPrompt(ctx, family, "", filled, err)
 	if refused, ok := refusedOf(err); ok {
 		return gen.CreateRecipe200JSONResponse(refused), nil
 	}
@@ -123,6 +129,7 @@ func (s *Server) proposeFromPrompt(ctx context.Context, d RecipeDeps, req gen.Pr
 		return nil, err
 	}
 	filled, err := mr.FillBlock(ctx, s.deps.FreeAsk.Model, sc, base, string(req.Block), *req.Body.Prompt)
+	logPrompt(ctx, req.Id, string(req.Block), filled, err)
 	if refused, ok := refusedOf(err); ok {
 		return gen.ProposeRecipeBlock200JSONResponse(refused), nil
 	}
@@ -139,6 +146,14 @@ func (s *Server) proposeFromPrompt(ctx context.Context, d RecipeDeps, req gen.Pr
 		return nil, err
 	}
 	return gen.ProposeRecipeBlock200JSONResponse(promptSaved(r, n+1, filled)), nil
+}
+
+func logPrompt(ctx context.Context, family, block string, f mr.Filled, err error) {
+	outcome := "recipe"
+	if err != nil {
+		outcome = "refused"
+	}
+	slog.InfoContext(ctx, "prompt to recipe", "family", family, "block", block, "outcome", outcome, "calls", f.Calls, "usd", f.CostUSD)
 }
 
 func refusedOf(err error) (gen.RecipeSaved, bool) {
