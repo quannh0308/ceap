@@ -164,13 +164,22 @@ func analysedTemplate(in *Inputs, main Table) Fact {
 
 // versionLine names the main table's version and when the stored sections were written.
 func versionLine(in *Inputs, main Table, written time.Time, current int) string {
-	name := in.Name
-	if main.Name != in.Family || len(in.Tables) > 1 {
-		_, rest, _ := strings.Cut(main.Name, "_")
-		name = in.Name + " " + strings.ReplaceAll(rest, "_", " ")
-	}
+	name := versionName(in, main)
 	if current != 0 && current != main.Version {
 		return "Written for " + name + " version " + count(int64(main.Version)) + "; version " + count(int64(current)) + " is being read."
 	}
 	return "Written for " + name + " version " + count(int64(main.Version)) + ", " + written.UTC().Format(writtenClock) + " UTC. Built, Runs and Cost: now."
+}
+
+// versionName names the main table after its family, unless the family's name already ends with the table's words.
+func versionName(in *Inputs, main Table) string {
+	if main.Name == in.Family && len(in.Tables) <= 1 {
+		return in.Name
+	}
+	_, rest, _ := strings.Cut(main.Name, "_")
+	words := strings.ReplaceAll(rest, "_", " ")
+	if words == "" || strings.HasSuffix(strings.ToLower(in.Name), strings.ToLower(words)) {
+		return in.Name
+	}
+	return in.Name + " " + words
 }

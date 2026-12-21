@@ -139,5 +139,8 @@ func monthRange(from, to string) string {
 	if errF != nil || errT != nil {
 		return ""
 	}
+	if f.Format(monthYear) == t.Format(monthYear) {
+		return "in " + f.Format(monthYear)
+	}
 	return f.Format(monthYear) + " to " + t.Format(monthYear)
 }
