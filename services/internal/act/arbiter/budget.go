@@ -39,6 +39,9 @@ const (
 	RerunsPerDayPK     = "BUDGET#shared#" + keyRerunsPerDay
 	ReasonRerunsFull   = "rerun_budget_full"
 	ReasonChannelShare = "channel_share"
+	DefaultZoneCap     = 10
+	zoneBudgetPrefix   = "BUDGET#zone:"
+	unitZoneHour       = "zone_hour"
 )
 
 var (
@@ -102,6 +105,19 @@ type Pending struct {
 	Priority int
 	Shares   []BudgetKey
 	Quiet    bool
+	Recipe   *RecipeUnit
+}
+
+// RecipeUnit marks an action a model recipe sends, with the kind of unit it reaches and, for a zone-hour, its zone.
+type RecipeUnit struct {
+	ID       string
+	UnitKind string
+	Zone     string
+}
+
+// ZoneKey counts the recipe actions on one zone a day.
+func ZoneKey(zone string) BudgetKey {
+	return BudgetKey{PK: zoneBudgetPrefix + zone, Cap: DefaultZoneCap}
 }
 
 type Decision struct {
@@ -141,7 +157,9 @@ func budgetKeys(p *Pending) []BudgetKey {
 		return []BudgetKey{holdKey(p.Spec)}
 	case KindFix:
 		return RerunKeys(p.Spec)
-	case KindRoute, KindHandOff, KindGuidance, program.KindPriceTest:
+	case KindRoute, KindHandOff:
+		return recipeKeys(p)
+	case KindGuidance, program.KindPriceTest:
 		return nil
 	}
 	if placeAsk(p) {
@@ -157,6 +175,19 @@ func budgetKeys(p *Pending) []BudgetKey {
 		keys = append(keys, BudgetKey{PK: fmt.Sprintf("BUDGET#%s#owner:%s", p.Action.ProgramID, person), Cap: limit})
 	}
 	return keys
+}
+
+// recipeKeys are the keys of a recipe route or hand-off: the shared person key on a person unit, the zone key on a
+// zone-hour. A route or hand-off of a program that is not a recipe has none until it is migrated.
+func recipeKeys(p *Pending) []BudgetKey {
+	switch {
+	case p.Recipe == nil:
+		return nil
+	case p.Recipe.UnitKind == unitZoneHour:
+		return []BudgetKey{ZoneKey(p.Recipe.Zone)}
+	}
+	limit, _ := readCap(p.Spec, keyPersonPerDay, DefaultPersonCap)
+	return []BudgetKey{{PK: sharedBudgetPrefix + p.Action.PersonKey, Cap: limit}}
 }
 
 func orderAsks(asks []Pending) []Pending {
@@ -218,7 +249,7 @@ func noPersonKind(p *Pending) bool {
 func placeAsk(p *Pending) bool { return p.Action.Kind == "ask" && program.HasPlaceAsk(p.Spec) }
 
 func admitAsk(ctx context.Context, s BudgetStore, day string, a Pending, sent []Pending) (Decision, *Pending, error) {
-	if a.Action.PersonKey == "" && !noPersonKind(&a) {
+	if a.Action.PersonKey == "" && (!noPersonKind(&a) || a.Recipe != nil && a.Recipe.UnitKind != unitZoneHour) {
 		return Decision{}, nil, fmt.Errorf("arbitrate action %s: %w", a.Action.ActionID, errNoPersonKey)
 	}
 	if a.Quiet && personChannels[a.Action.Channel] && !placeAsk(&a) {
