@@ -11,7 +11,7 @@ func TestTheRecipeFlowsCarryTheLiveSchedulesThePausesAndTheRuns(t *testing.T) {
 	g := newRecipeRig()
 	ctx := context.Background()
 	g.create(t)
-	if got := g.s.recipeFlows(ctx, "shop_orders"); len(got) != 1 || len(got[0].Schedules[mr.FlowScore]) != 0 || len(got[0].Runs) != 0 {
+	if got := g.s.recipeFlows(ctx, "shop_orders"); len(got) != 1 || got[0].Schedules[mr.FlowScore] != "" || len(got[0].Runs) != 0 {
 		t.Fatalf("before accept %+v", got)
 	}
 	if _, err := g.store.Move(ctx, mr.MoveRequest{RecipeID: "shop-repeat", Kind: mr.MoveAccept, To: mr.Pointer{RecipeVersion: 1}, By: "you"}); err != nil {

@@ -829,7 +829,7 @@ func recipeNext(s string, now time.Time) time.Time {
 	}
 	now = now.UTC()
 	next := time.Date(now.Year(), now.Month(), now.Day(), at.Hour(), at.Minute(), 0, 0, time.UTC)
-	fits := func(t time.Time) bool { return true }
+	fits := func(time.Time) bool { return true }
 	switch {
 	case parts[0] == "weekly" && len(parts) == 3:
 		day, ok := dayNames[parts[1]]
