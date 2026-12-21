@@ -184,3 +184,12 @@ func TestWalk6AHiddenCustomerDateRefusesTheCarrierDate(t *testing.T) {
 		t.Fatalf("%v", err)
 	}
 }
+
+func TestWalk6AMaximumTemperatureIsTMAXAndADayReadsInFull(t *testing.T) {
+	c, _ := checkSQL(t, "What was the highest maximum temperature in Central Park in 2023?", Plan{Table: "ds_weather_central_park",
+		Measures: []Measure{{Name: "highest", Measure: "max", Column: "data_value"}}, Limit: 1,
+		Filters: []Filter{{Column: "element", Op: "=", Value: "TMAX"}, {Column: "date", Op: "between", Value: []any{20230101.0, 20231231.0}}}})
+	if got := ReadAs(&c); !strings.Contains(got, "date is from 20230101 to 20231231") {
+		t.Fatal(got)
+	}
+}

@@ -19,6 +19,11 @@ var everydayWords = map[string][]string{
 	"chat":   {"live chat", "chats", "messenger"},
 	"sms":    {"text", "texts", "text message", "text messages"},
 	"letter": {"post", "mail"},
+	"tmax":   {"maximum temperature", "max temperature", "highest temperature", "high temperature", "daily high"},
+	"tmin":   {"minimum temperature", "min temperature", "lowest temperature", "low temperature", "daily low"},
+	"prcp":   {"precipitation", "rain", "rainfall"},
+	"snow":   {"snowfall"},
+	"snwd":   {"snow depth"},
 }
 
 // everydayValue is the known value an everyday word means, such as call for phone.

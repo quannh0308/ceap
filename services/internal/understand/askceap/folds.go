@@ -1,8 +1,10 @@
 package askceap
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -190,4 +192,12 @@ func trueValue(v string) bool {
 		return true
 	}
 	return false
+}
+
+// valueText writes a filter value as a person reads it: a whole number such as 20230101 in full, never as 2.0230101e+07.
+func valueText(v any) string {
+	if f, ok := v.(float64); ok {
+		return strconv.FormatFloat(f, 'f', -1, 64)
+	}
+	return fmt.Sprint(v)
 }

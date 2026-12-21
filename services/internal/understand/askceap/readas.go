@@ -194,12 +194,12 @@ func (c *Checked) filterWords(f Filter) string {
 		}
 		var vs []string
 		for _, v := range f.Value.([]any) {
-			vs = append(vs, columnCodeName(c.realColumn(f), fmt.Sprint(v)))
+			vs = append(vs, columnCodeName(c.realColumn(f), valueText(v)))
 		}
 		return col + " is " + strings.Join(vs, " or ")
 	case "between":
 		vs := f.Value.([]any)
-		return fmt.Sprintf("%s is from %v to %v", col, vs[0], vs[1])
+		return fmt.Sprintf("%s is from %s to %s", col, valueText(vs[0]), valueText(vs[1]))
 	}
 	if other, ok := otherColumnOf(f); ok {
 		return c.comparisonWords(f, col, other)
@@ -208,7 +208,7 @@ func (c *Checked) filterWords(f Filter) string {
 	if IsMerchantColumn(f.Column) && f.Op == "=" {
 		return fmt.Sprintf("merchant code is %s", namesOf(filterCodes(f)))
 	}
-	return fmt.Sprintf("%s %s %s", col, op, columnCodeName(c.realColumn(f), fmt.Sprint(f.Value)))
+	return fmt.Sprintf("%s %s %s", col, op, columnCodeName(c.realColumn(f), valueText(f.Value)))
 }
 
 // comparisonWords words a filter that compares two columns: times by before and after, numbers by under and over.

@@ -1,7 +1,6 @@
 package askceap
 
 import (
-	"fmt"
 	"math"
 	"slices"
 	"strconv"
@@ -291,7 +290,7 @@ func addLiterals(c *Checked, n Numbers) {
 		}
 		for _, v := range vals {
 			if x, ok := literalNumber(v); ok {
-				n[slug(f.Column)+"_"+slug(fmt.Sprint(v))] = x
+				n[slug(f.Column)+"_"+slug(valueText(v))] = x
 			}
 		}
 	}
