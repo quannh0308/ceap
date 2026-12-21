@@ -17,7 +17,7 @@ type setAsk struct {
 	Truth     *float64 `json:"truth"`
 }
 
-var proofFamilies = []string{"nyc_yellow", "ibm_telco_churn", "card_history", "fin_account", "paysim_full", "hdfs_1b"}
+var proofFamilies = []string{"nyc_yellow", "ibm_telco_churn", "card_history", "fin_disp", "paysim_full", "hdfs"}
 
 var setTraps = []string{"sign", "cannot", "cause", "spelling", "unit", "injected", "denominator", "hidden_total", "near_duplicate", "ambiguous"}
 
