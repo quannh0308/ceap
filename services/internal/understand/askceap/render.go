@@ -58,13 +58,14 @@ func (c *Checked) renderKept() string {
 }
 
 // overCleanValues says whether a measure reads only the clean values of its column: a cube mean or quantile, or a
-// base-table mean or quantile under clean rules.
+// base-table mean, quantile, count or total under clean rules, which leave rows such as refunds out.
 func (c *Checked) overCleanValues(m Measure) bool {
 	kind, _ := measureKind(m.Measure)
 	if c.Table.Cube {
 		return kind == "mean" || kind == "quantile"
 	}
-	return c.Table.Rules != "" && (kind == "avg" && !c.flagColumn(m.Column) || kind == "approx_percentile")
+	counted := kind == "count" || kind == "sum" || kind == KindPeople || kind == KindDistinct
+	return c.Table.Rules != "" && (kind == "avg" && !c.flagColumn(m.Column) || kind == "approx_percentile" || counted)
 }
 
 // readLimit is the plan's limit and one row more for a grouped plan, so code can say when more groups exist.

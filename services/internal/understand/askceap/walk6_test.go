@@ -241,3 +241,16 @@ func TestWalk6ACountOfACategoryIsNotADistinctCount(t *testing.T) {
 		}
 	}
 }
+
+func TestWalk6ACountUnderCleanRulesSaysWhatItLeavesOut(t *testing.T) {
+	s := walk6Scope()
+	s.Tables[2].Rules = `(NOT (coalesce(CAST("amount" AS double) < 0, false)))`
+	c, _ := checkSQL(t, "", Plan{Table: "ds_card_history", Measures: []Measure{{Name: "payments", Measure: "count"}}, Limit: 1})
+	c.Table = &s.Tables[2]
+	if q := Render(&c); !strings.Contains(q.Kept, "AS left_out") {
+		t.Fatalf("%+v", q)
+	}
+	if got := c.afterClean("payments", c.Plan.Measures[0], Numbers{LeftOutName: 82163}); got != " after the clean rules (82,163 payments left out)" {
+		t.Fatal(got)
+	}
+}

@@ -62,7 +62,7 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 		ans.Limits = append(ans.Limits, line)
 	}
 	if v, ok := n[LeftOutName]; ok && len(checked.Plan.Groups) > 0 {
-		ans.Limits = append(ans.Limits, fmt.Sprintf("Means are after the clean rules, which leave out %s.", checked.leftOutWords(v)))
+		ans.Limits = append(ans.Limits, fmt.Sprintf("Numbers are after the clean rules, which leave out %s.", checked.leftOutWords(v)))
 	}
 	ans.Limits = append(ans.Limits, checked.Notes...)
 	if r.Hidden > 0 {
