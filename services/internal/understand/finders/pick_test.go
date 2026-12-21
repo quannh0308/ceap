@@ -35,8 +35,7 @@ func pickDev(t *testing.T, id string) Picked {
 	}
 	tb := business.Table{Dataset: f.Dataset, Version: f.Version, Rows: f.Rows, Key: f.Key, Time: f.Time, Columns: f.Columns,
 		Notes: &business.Notes{PII: f.PII, Personal: map[string]string{}}}
-	plan, _ := cube.BuildPlan(tb)
-	return Pick(Input{Table: tb, Plan: plan, Cells: 1000})
+	return Pick(Input{Table: tb, Plan: PlanOf(tb), Cells: 1000})
 }
 
 func reasons(p Picked, finder string) []string {
@@ -196,5 +195,17 @@ func TestATransactionTableIsProfiledByItsOwnAccountIdAndNamesIt(t *testing.T) {
 	}}
 	if got := namedEntity(tb, cube.Plan{}); got != "account_id" || entityKind(got) != "account" {
 		t.Fatalf("entity %q kind %q", got, entityKind(got))
+	}
+}
+
+func TestSubscribersWithAChurnFlagGroupTheirCustomers(t *testing.T) {
+	p := pickDev(t, "telco_subscribers")
+	if p.Shape != cube.ShapeSnapshot || p.Entity != "subscriber_id" || !slices.Contains(p.Run, Segments) || !p.EntityAnomaly {
+		t.Fatalf("picked %+v", p)
+	}
+	for _, s := range p.Skips {
+		if strings.Contains(s.Reason, "fit no trip") {
+			t.Fatalf("skip %+v", s)
+		}
 	}
 }

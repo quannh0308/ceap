@@ -55,7 +55,7 @@ func (s *Server) PickFinders(ctx context.Context, e CubePlanEvent) (finders.Pick
 	if err != nil {
 		return finders.Picked{}, err
 	}
-	p, _ := cube.BuildPlan(t)
+	p := finders.PlanOf(t)
 	var cells int64
 	if s.deps.Home.Blobs != nil {
 		st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, e.ID, e.Version)

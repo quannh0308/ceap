@@ -88,6 +88,16 @@ type Picked struct {
 	entities      int64
 }
 
+// PlanOf is the cube plan the finders read for one table: its own shape, else the customer snapshot its label makes,
+// as the story member reads subscribers with a churn flag beside their sessions and complaints.
+func PlanOf(t business.Table) cube.Plan {
+	if p, ok := cube.BuildPlan(t); ok {
+		return p
+	}
+	p, _ := cube.LabelPlan(t)
+	return p
+}
+
 // Pick applies the shape rules to one version. A table with no shape runs no finder.
 func Pick(in Input) Picked {
 	p := Picked{Dataset: in.Plan.Dataset, Version: in.Plan.Version, Shape: in.Plan.Shape, Rows: in.Table.Rows, Cells: in.Cells, Run: []string{}, Skips: []Skip{}}
