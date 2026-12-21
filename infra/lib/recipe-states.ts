@@ -81,6 +81,8 @@ export class RecipeStates extends Construct {
     this.blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'DenyArmSecrets', effect: iam.Effect.DENY, actions: ['secretsmanager:*'], resources: [armSecretArn(props.config)] }));
     this.armRun.addToRolePolicy(new iam.PolicyStatement({ actions: ['secretsmanager:CreateSecret', 'secretsmanager:GetSecretValue', 'secretsmanager:DescribeSecret'], resources: [armSecretArn(props.config)] }));
     this.grantLake(props.config, this.blockRun);
+    this.blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'StartTrainFlow', actions: ['states:StartExecution'], resources: [recipeMachineArn(props.config, 'train')] }));
+    this.blockRun.addEnvironment('CEAP_RECIPE_TRAIN_MACHINE', recipeMachineArn(props.config, 'train'));
     const entries = RECIPE_FLOWS.map((flow) => [flow, this.createMachine(props, flow)] as const);
     this.machines = Object.fromEntries(entries) as Record<RecipeFlow, sfn.StateMachine>;
   }

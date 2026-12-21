@@ -86,3 +86,12 @@ test('the block runner reads and writes the lake through Athena, stays denied th
   ml.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-blockrun', Timeout: 300, MemorySize: 1024 });
   ml.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-recipe-arm', Timeout: 60, MemorySize: 256 });
 });
+
+test('the block runner starts the train flow only, for the experiment promote', () => {
+  const statements = Object.values(ml.findResources('AWS::IAM::Policy'))
+    .filter((p) => JSON.stringify(p.Properties.Roles).includes('BlockRunRole'))
+    .flatMap((p) => p.Properties.PolicyDocument.Statement as { Sid?: string; Action: string | string[]; Resource: unknown }[]);
+  const starts = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('states:')));
+  expect(starts).toHaveLength(1);
+  expect(starts[0]).toMatchObject({ Sid: 'StartTrainFlow', Action: 'states:StartExecution', Resource: 'arn:aws:states:eu-west-1:123456789012:stateMachine:ceap-test-recipe-train' });
+});
