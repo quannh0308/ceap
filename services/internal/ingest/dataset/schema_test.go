@@ -134,15 +134,16 @@ func walkSixColumns() []ColumnProfile {
 		col("customer_id", "string", 7043, 0, 7043), col("customer_state", "string", 99441, 0, 27), col("customer_zip_code_prefix", "bigint", 99441, 0, 14994),
 		col("product_category_name", "string", 32341, 0, 73), col("product_name_lenght", "bigint", 32341, 0, 66), col("senior_citizen", "bigint", 7043, 0, 2), //nolint:misspell // dataset column spelling
 		col("phone_service", "string", 7043, 0, 2), col("param_1", "string", 11175629, 0, 90000), col("merchant_id", "bigint", 24386900, 0, 99890),
-		col("user", "bigint", 24386900, 0, 2000),
+		col("user", "bigint", 24386900, 0, 2000), col("order_delivered_customer_date", "timestamp", 99441, 2965, 95664),
+		col("date_of_birth", "date", 5000, 0, 4000),
 	}
 }
 
 func TestMergeProposalTagsOnlyPersonLevelColumns(t *testing.T) {
 	cols := walkSixColumns()
-	labels := llm.SchemaLabels{PIIColumns: []string{"senior_citizen", "phone_service", "param_1", "product_category_name", "product_name_lenght", "merchant_id", "user"}} //nolint:misspell // dataset column spelling
+	labels := llm.SchemaLabels{PIIColumns: []string{"senior_citizen", "phone_service", "param_1", "product_category_name", "product_name_lenght", "merchant_id", "user", "order_delivered_customer_date", "date_of_birth"}} //nolint:misspell // dataset column spelling
 	got := MergeProposal(BuildRuleProposal(cols, Sample{}), labels, true).PIIColumns
-	if diff := cmp.Diff([]string{"customer_id", "customer_zip_code_prefix", "user"}, got); diff != "" {
+	if diff := cmp.Diff([]string{"customer_id", "customer_zip_code_prefix", "user", "date_of_birth"}, got); diff != "" {
 		t.Fatalf("PII (-want +got):\n%s", diff)
 	}
 }

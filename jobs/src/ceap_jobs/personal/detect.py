@@ -67,12 +67,14 @@ NOT_PERSON_LEVEL = {
     "flag",
     "param",
 }
+TIME_WORDS = {"date", "time", "timestamp", "at", "day", "month", "year"}
 MAX_CATEGORY = 12
 MIN_CATEGORY_ROWS = 20
 
 
 def person_level(column: str, distinct: int, rows: int) -> bool:
-    if split_name(column) & NOT_PERSON_LEVEL:
+    tokens = split_name(column)
+    if tokens & NOT_PERSON_LEVEL or (tokens & TIME_WORDS and not tokens & BIRTH_HINTS):
         return False
     return not (0 < distinct <= MAX_CATEGORY and rows >= MIN_CATEGORY_ROWS)
 

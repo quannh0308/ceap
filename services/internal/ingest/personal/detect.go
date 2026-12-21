@@ -141,6 +141,10 @@ func matchName(tokens map[string]bool, hint string) (kind, reason string) {
 var notPersonLevel = tokenSet("product", "category", "item", "brand", "merchant", "store", "shop", "seller", "vendor", "state", "city",
 	"country", "region", "type", "status", "service", "plan", "segment", "length", "lenght", "count", "qty", "quantity", "flag", "param") //nolint:misspell // the public dataset spells its columns this way
 
+// timeWords name a date or a time: such a column says when something happened, never who someone is, unless it is a
+// birth date.
+var timeWords = tokenSet("date", "time", "timestamp", "at", "day", "month", "year")
+
 const (
 	// MaxCategory is the most distinct values a flag or a category holds.
 	MaxCategory = 12
@@ -151,7 +155,8 @@ const (
 // PersonLevel says whether a column named so, with distinct values among rows, can be person-level data: its name
 // names no thing, place or measure, and it holds more values than a flag or a category. A count of 0 is unknown.
 func PersonLevel(column string, distinct, rows int64) bool {
-	if overlaps(splitName(column), notPersonLevel) {
+	tokens := splitName(column)
+	if overlaps(tokens, notPersonLevel) || overlaps(tokens, timeWords) && !overlaps(tokens, birthHints) {
 		return false
 	}
 	return !IsCategory(distinct, rows)
