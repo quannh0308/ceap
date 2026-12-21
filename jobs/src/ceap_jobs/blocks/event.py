@@ -56,14 +56,14 @@ def run_target(ctx: Context, compiled: dict[str, Any]) -> Result:
     plan = plan_of(compiled, str(ctx.flow.get("origin") or ""))
     outcome = plan["outcomes"][0]
     base, reviews = build_base(ctx.spark, ctx.args.catalog, plan)
+    buyer = outcome["name"] == "repurchase" or is_goal(outcome["name"])
+    if buyer:
+        base = base.where(sf.col("person").isNotNull())
     labelled = None
     if is_goal(outcome["name"]):
         labelled = label_goal_examples(ctx.spark, ctx.args.catalog, base, outcome)
-    days = int(
-        outcome.get("custom", {}).get("horizonDays")
-        or outcome.get("horizonDays")
-        or REPURCHASE_DAYS
-    )
+    custom = outcome.get("custom") or {}
+    days = int(custom.get("horizonDays") or outcome.get("horizonDays") or REPURCHASE_DAYS)
     examples = build_examples(base, reviews, outcome["name"], labelled, days).select(
         "entity_key",
         sf.unix_timestamp("label_time").cast("double").alias("label_time"),
@@ -83,8 +83,9 @@ def run_target(ctx: Context, compiled: dict[str, Any]) -> Result:
     pos = sum(c["positives"] for c in counts.values())
     neg = sum(c["negatives"] for c in counts.values())
     orders = plan["orders"]["dataset"]
+    horizon = f" with a {days}-day horizon" if buyer else ""
     words = (
-        f"Made {pos + neg:,} order examples from {orders} with a {days}-day horizon: "
+        f"Made {pos + neg:,} order examples from {orders}{horizon}: "
         f"{pos:,} positives and {neg:,} negatives; the train window has "
         f"{counts[TRAIN]['positives']:,} positives."
     )
@@ -92,7 +93,7 @@ def run_target(ctx: Context, compiled: dict[str, Any]) -> Result:
         "examples": {"table": table, "snapshot": None},
         "positives": pos,
         "negatives": neg,
-        "horizonDays": days,
+        "horizonDays": days if buyer else 0,
         "cuts": cuts,
         "counts": counts,
         "outcome": outcome["name"],

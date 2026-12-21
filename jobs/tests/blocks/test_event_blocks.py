@@ -15,6 +15,9 @@ def repurchase(spark: SparkSession) -> dict[str, Any]:
     data = make_shop(3000)
     rng = random.Random(5)
     data["people"] = [(b, f"u{rng.randrange(1000)}", s) for b, _, s in data["people"]]
+    data["orders"] = [
+        (o, None if i % 10 == 0 else b, *rest) for i, (o, b, *rest) in enumerate(data["orders"])
+    ]
     cols = ["order_id", "customer_id", "bought", "delivered", "estimated", "future_low"]
     write_table(spark, "ev_orders", data["orders"], cols)
     write_table(spark, "ev_reviews", data["reviews"], ["order_id", "score", "message", "created"])
@@ -50,6 +53,8 @@ def test_a_repurchase_recipe_trains_as_blocks_and_judges_pr_auc_on_a_later_windo
     target = train.run_target(context(s3, spark, "target"))
     assert target.data["horizonDays"] == 90 and target.data["positives"] > 0
     assert "90-day horizon" in target.sentence
+    examples = spark.table(target.data["examples"]["table"])
+    assert examples.where("entity_key = 'o0'").count() == 0
     s3.files["executions/r1/target/output.json"] = json.dumps({"data": target.data})
     out = train.run_train(context(s3, spark, "train"))
     judged = out.data["measured"]["judge"]
