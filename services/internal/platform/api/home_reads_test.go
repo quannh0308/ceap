@@ -25,6 +25,15 @@ func (f fakeHomeReads) GetPipeline(_ context.Context, r gen.GetPipelineRequestOb
 	return gen.GetPipeline200JSONResponse{Id: r.Id}, f.refuse(r.Id)
 }
 
+func (f fakeHomeReads) GetDataset(_ context.Context, r gen.GetDatasetRequestObject) (gen.GetDatasetResponseObject, error) {
+	if err := f.refuse(r.Id); err != nil {
+		return nil, err
+	}
+	previous := int64(10)
+	failing := map[string]int64{"a": 40, "b": 12}[r.Id]
+	return gen.GetDataset200JSONResponse{Id: r.Id, Findings: &[]gen.Finding{{Failing: failing, Previous: &previous}}}, nil
+}
+
 func (f fakeHomeReads) GetDatasetInsights(_ context.Context, r gen.GetDatasetInsightsRequestObject) (gen.GetDatasetInsightsResponseObject, error) {
 	if err := f.refuse(r.Id); err != nil {
 		return nil, err
@@ -51,7 +60,10 @@ func TestHomeReadsKeepsOnlyThePartsTheGuardLets(t *testing.T) {
 		t.Fatal(err)
 	}
 	out := gen.HomeReads(resp.(gen.GetHomeReads200JSONResponse))
-	for part, n := range map[string]int{"pipelines": len(out.Pipelines), "insights": len(out.Insights), "needs": len(out.Needs), "proposals": len(out.Proposals)} {
+	if len(out.Insights) != 1 || out.Insights[0].Id != "a" || len(out.Steady) != 1 || out.Steady[0] != "b" {
+		t.Errorf("insights %+v steady %v: want a's insights, since its finding grew 4 times, and b steady", out.Insights, out.Steady)
+	}
+	for part, n := range map[string]int{"pipelines": len(out.Pipelines), "needs": len(out.Needs), "proposals": len(out.Proposals)} {
 		if n != 2 {
 			t.Errorf("%s: %d parts, want a and b only", part, n)
 		}

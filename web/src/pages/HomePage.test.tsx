@@ -8,6 +8,7 @@ import { API, renderApp, server, useMockServer } from '../test/render';
 import { findAppItems, findConnectionItems, findRunItems, findStaleRequestItems } from './Attention';
 import { greet, hoursToNextUpdate } from './HomePage';
 import { groupChores } from './work/HomeViews';
+import { splitHomeReads } from './work/homeReads';
 
 useMockServer();
 
@@ -66,8 +67,8 @@ test('home reads its parts in one call and asks for no part again', async () => 
   let home = '';
   server.use(
     http.get(`${API}/home`, ({ request }) => {
-      home = new URL(request.url).search;
-      return HttpResponse.json({ pipelines: [], insights: [], needs: [{ id: 'online_retail', version: 1, needs: [] }], proposals: [] });
+      home += new URL(request.url).search;
+      return HttpResponse.json({ pipelines: [], insights: [], steady: [], needs: [{ id: 'online_retail', version: 1, needs: [] }], proposals: [] });
     }),
     http.get(`${API}/datasets/online_retail/needs`, () => {
       asked.push('needs');
@@ -142,4 +143,10 @@ test('quality chores of many datasets fold into one line after the items only a 
   const many = groupChores(['Fin', 'Olist', 'Telco', 'Card', 'NYC'].map(chore));
   expect(many).toHaveLength(1);
   expect(many[0].text).toMatch(/^Quality issues are open on 5 datasets: Fin, Olist, Telco and 2 more\./);
+});
+
+test('home splits its reads into a few calls of at most five pipelines', () => {
+  const mains = ['a', 'b', 'c', 'd', 'e', 'f', 'g'];
+  const parts = splitHomeReads({ mains, ready: ['a', 'x'], grown: ['x'] });
+  expect(parts).toEqual([{ pipelines: mains.slice(0, 5) }, { pipelines: ['f', 'g'] }, { proposals: mains.slice(0, 5) }, { proposals: ['f', 'g'] }, { needs: ['a', 'x'], insights: ['x'] }]);
 });

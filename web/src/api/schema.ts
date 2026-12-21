@@ -183,7 +183,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out */
+        /** Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out. Insights come only for datasets with a finding that grew */
         get: operations["getHomeReads"];
         put?: never;
         post?: never;
@@ -5623,6 +5623,8 @@ export interface components {
             sharedWith?: string[];
         };
         HomeReads: {
+            /** @description Insights ids CEAP read and found no finding grown past one and a half times its previous version's, so Home lists nothing for them and their insights are not sent */
+            steady: string[];
             pipelines: components["schemas"]["Pipeline"][];
             insights: components["schemas"]["DatasetInsights"][];
             needs: components["schemas"]["DataNeeds"][];

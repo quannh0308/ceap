@@ -38,7 +38,7 @@ func (s *Server) GetHomeReads(ctx context.Context, req gen.GetHomeReadsRequestOb
 	}()
 	go func() {
 		defer wg.Done()
-		out.Insights = gather(ctx, slots, "insights", p.Insights, insightsOf(ctx, reads))
+		out.Insights, out.Steady = splitGrown(gather(ctx, slots, "insights", p.Insights, grownOf(ctx, reads)))
 	}()
 	go func() { defer wg.Done(); out.Needs = gather(ctx, slots, "needs", p.Needs, needsOf(ctx, reads)) }()
 	go func() {
@@ -60,12 +60,49 @@ func pipelineOf(ctx context.Context, reads gen.StrictServerInterface) func(strin
 	}
 }
 
-func insightsOf(ctx context.Context, reads gen.StrictServerInterface) func(string) (gen.DatasetInsights, error) {
-	return func(id string) (gen.DatasetInsights, error) {
-		resp, err := reads.GetDatasetInsights(ctx, gen.GetDatasetInsightsRequestObject{Id: id})
-		r, ok := resp.(gen.GetDatasetInsights200JSONResponse)
-		return gen.DatasetInsights(r), readError(ok, err)
+// growthFactor is how far a finding must grow over its previous version for Home to list it; the web's
+// findGrowthItems uses the same factor.
+const growthFactor = 1.5
+
+type grownRead struct {
+	id       string
+	insights *gen.DatasetInsights
+}
+
+// grownOf reads a dataset's findings, which are cheap, and its insights, which build the story, only when a finding
+// grew past growthFactor times its previous version's: a steady dataset gives Home nothing to list.
+func grownOf(ctx context.Context, reads gen.StrictServerInterface) func(string) (grownRead, error) {
+	return func(id string) (grownRead, error) {
+		resp, err := reads.GetDataset(ctx, gen.GetDatasetRequestObject{Id: id})
+		d, ok := resp.(gen.GetDataset200JSONResponse)
+		if failed := readError(ok, err); failed != nil {
+			return grownRead{}, failed
+		}
+		if d.Findings == nil || !slices.ContainsFunc(*d.Findings, grew) {
+			return grownRead{id: id}, nil
+		}
+		full, err := reads.GetDatasetInsights(ctx, gen.GetDatasetInsightsRequestObject{Id: id})
+		r, ok := full.(gen.GetDatasetInsights200JSONResponse)
+		insights := gen.DatasetInsights(r)
+		return grownRead{id: id, insights: &insights}, readError(ok, err)
 	}
+}
+
+func grew(f gen.Finding) bool {
+	return f.Previous != nil && *f.Previous > 0 && float64(f.Failing) > float64(*f.Previous)*growthFactor
+}
+
+// splitGrown parts the insights reads into the full insights of datasets with a grown finding and the ids of the rest.
+func splitGrown(grown []grownRead) (insights []gen.DatasetInsights, steady []string) {
+	insights, steady = []gen.DatasetInsights{}, []string{}
+	for _, g := range grown {
+		if g.insights == nil {
+			steady = append(steady, g.id)
+		} else {
+			insights = append(insights, *g.insights)
+		}
+	}
+	return insights, steady
 }
 
 func needsOf(ctx context.Context, reads gen.StrictServerInterface) func(string) (gen.DataNeeds, error) {

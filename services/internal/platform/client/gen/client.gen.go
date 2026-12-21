@@ -4749,6 +4749,9 @@ type HomeReads struct {
 	Needs     []DataNeeds       `json:"needs"`
 	Pipelines []Pipeline        `json:"pipelines"`
 	Proposals []DataProposals   `json:"proposals"`
+
+	// Steady Insights ids CEAP read and found no finding grown past one and a half times its previous version's, so Home lists nothing for them and their insights are not sent
+	Steady []string `json:"steady"`
 }
 
 // Hypotheses defines model for Hypotheses.
@@ -9110,7 +9113,7 @@ type ClientInterface interface {
 	// Corresponds with GET /health (the `GetHealth` operationId).
 	GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
-	// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+	// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out. Insights come only for datasets with a finding that grew
 	//
 	// Corresponds with GET /home (the `GetHomeReads` operationId).
 	GetHomeReads(ctx context.Context, params *GetHomeReadsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
@@ -11590,7 +11593,7 @@ func (c *Client) GetHealth(ctx context.Context, reqEditors ...RequestEditorFn) (
 	return c.Client.Do(req)
 }
 
-// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out. Insights come only for datasets with a finding that grew
 //
 // Corresponds with GET /home (the `GetHomeReads` operationId).
 func (c *Client) GetHomeReads(ctx context.Context, params *GetHomeReadsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
@@ -21142,7 +21145,7 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /health (the `GetHealth` operationId).
 	GetHealthWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetHealthResponse, error)
 
-	// GetHomeReadsWithResponse Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+	// GetHomeReadsWithResponse Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out. Insights come only for datasets with a finding that grew
 	//
 	// Returns a wrapper object for the known response body format(s).
 	//
@@ -33867,7 +33870,7 @@ func (c *ClientWithResponses) GetHealthWithResponse(ctx context.Context, reqEdit
 	return ParseGetHealthResponse(rsp)
 }
 
-// GetHomeReadsWithResponse Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+// GetHomeReadsWithResponse Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out. Insights come only for datasets with a finding that grew
 //
 // Returns a wrapper object for the known response body format(s).
 //

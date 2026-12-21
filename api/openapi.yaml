@@ -293,7 +293,7 @@ paths:
       operationId: getHomeReads
       x-ceap-right: read
       x-ceap-object: list
-      summary: Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+      summary: Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out. Insights come only for datasets with a finding that grew
       parameters:
         - name: pipelines
           in: query
@@ -8595,8 +8595,12 @@ components:
           items: { type: string }
     HomeReads:
       type: object
-      required: [pipelines, insights, needs, proposals]
+      required: [pipelines, insights, steady, needs, proposals]
       properties:
+        steady:
+          type: array
+          description: Insights ids CEAP read and found no finding grown past one and a half times its previous version's, so Home lists nothing for them and their insights are not sent
+          items: { type: string }
         pipelines:
           type: array
           items: { $ref: "#/components/schemas/Pipeline" }

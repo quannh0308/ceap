@@ -87,8 +87,9 @@ function useAttention(ids: string[]): { items: AttentionItem[]; checking: boolea
   const shared = useSharedWithMe();
   const apps = useApps();
   const mine = (datasets.data?.items ?? []).filter((d) => !shared.has(d.id) && !isTestCopy(d.id));
-  const { ready, grown } = pickHomeIds(mine, [], shared);
   const homeReads = useHomeReads();
+  const { ready, grown: all } = pickHomeIds(mine, [], shared);
+  const grown = all.filter((id) => !homeReads.steady.has(id));
   const later = useSoon(SOON_MS * 2);
   const soon = homeReads.active ? !homeReads.waiting : later;
   const insights = useQueries({ queries: grown.map((id) => ({ queryKey: ['insights', id], enabled: soon, staleTime: HOME_READ_MS, queryFn: async () => readData(await api.GET('/datasets/{id}/insights', { params: { path: { id } } })) })) });

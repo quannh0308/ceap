@@ -4752,6 +4752,9 @@ type HomeReads struct {
 	Needs     []DataNeeds       `json:"needs"`
 	Pipelines []Pipeline        `json:"pipelines"`
 	Proposals []DataProposals   `json:"proposals"`
+
+	// Steady Insights ids CEAP read and found no finding grown past one and a half times its previous version's, so Home lists nothing for them and their insights are not sent
+	Steady []string `json:"steady"`
 }
 
 // Hypotheses defines model for Hypotheses.
@@ -8596,7 +8599,7 @@ type ServerInterface interface {
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(w http.ResponseWriter, r *http.Request)
-	// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+	// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out. Insights come only for datasets with a finding that grew
 	// (GET /home)
 	GetHomeReads(w http.ResponseWriter, r *http.Request, params GetHomeReadsParams)
 	// GetLineage Follow a model from its source table versions to the actions that use it
@@ -25493,7 +25496,7 @@ type StrictServerInterface interface {
 	// GetHealth Check that the stage is up and the token works
 	// (GET /health)
 	GetHealth(ctx context.Context, request GetHealthRequestObject) (GetHealthResponseObject, error)
-	// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out
+	// GetHomeReads Read the pipelines, insights, needs and proposals the Home page lists, in one call; each part is checked as its own read, and an id the caller may not read, or one that fails, is left out. Insights come only for datasets with a finding that grew
 	// (GET /home)
 	GetHomeReads(ctx context.Context, request GetHomeReadsRequestObject) (GetHomeReadsResponseObject, error)
 	// GetLineage Follow a model from its source table versions to the actions that use it
