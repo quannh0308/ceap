@@ -72,7 +72,7 @@ func TestAFreeAskOnABaseTableRunsThroughTheHeavyRunnerAndFinishesOnRead(t *testi
 	plan := `{"kind":"plan","plan":{"table":"ds_shop_orders","measures":[{"name":"orders","measure":"count"}],"groups":["order_status"],"order":[{"column":"orders","desc":true}],"limit":10}}`
 	heavy := &instantHeavy{blobs: h.blobs}
 	kb := &memKB{}
-	h.deps.FreeAsk = FreeAskDeps{Model: &scriptedModel{replies: []string{plan, "Most orders are {orders_delivered}."}}, Heavy: heavy, Knowledge: kb, Athena: athenarun.Runner{}}
+	h.deps.FreeAsk = FreeAskDeps{Model: &scriptedModel{replies: []string{plan, "Most orders are delivered: {orders_delivered}."}}, Heavy: heavy, Knowledge: kb, Athena: athenarun.Runner{}}
 	code, body := serve(t, h.deps, http.MethodPost, "/families/shop_orders/asks", `{"text":"How many orders per status?"}`)
 	if code != http.StatusOK || body["state"] != askceap.StateRunning {
 		t.Fatalf("code %d body %v", code, body)
@@ -81,7 +81,7 @@ func TestAFreeAskOnABaseTableRunsThroughTheHeavyRunnerAndFinishesOnRead(t *testi
 		t.Fatalf("sql %s", heavy.sqls[0])
 	}
 	code, got := serve(t, h.deps, http.MethodGet, "/families/shop_orders/asks/"+body["askId"].(string), "")
-	if code != http.StatusOK || got["state"] != askceap.StateAnswered || got["text"] != "Most orders are 900 orders." || got["hiddenGroups"] != 2.0 {
+	if code != http.StatusOK || got["state"] != askceap.StateAnswered || got["text"] != "Most orders are delivered: 900 orders." || got["hiddenGroups"] != 2.0 {
 		t.Fatalf("code %d answer %v", code, got)
 	}
 	if got["strength"] != askceap.StrengthObserved || !strings.HasPrefix(got["readAs"].(string), "the count of orders") || len(kb.written) != 1 {

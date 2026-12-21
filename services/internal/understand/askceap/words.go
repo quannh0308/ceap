@@ -94,6 +94,9 @@ func CheckWords(text, readAs string, phrases Phrases, groups []Group, notes []st
 	if err := checkRepeatedNoun(text, phrases); err != nil {
 		return err
 	}
+	if err := checkGroupKeys(text, groups); err != nil {
+		return err
+	}
 	prose := withoutPhrases(text, phrases)
 	if w := internalWord.FindString(prose); w != "" {
 		return fmt.Errorf("%w: the internal word %q", ErrUngrounded, w)
@@ -106,6 +109,28 @@ func CheckWords(text, readAs string, phrases Phrases, groups []Group, notes []st
 		return nil
 	}
 	return checkValues(prose, known, s)
+}
+
+// leadGroups is how many of the first groups an answer must name: "which country has the most invoices" names the
+// country it found.
+const leadGroups = 1
+
+var letter = regexp.MustCompile(`\pL`)
+
+// checkGroupKeys refuses a text that leaves out a word key of its first group, such as United Kingdom.
+func checkGroupKeys(text string, groups []Group) error {
+	low := strings.ToLower(text)
+	for i, g := range groups {
+		if i >= leadGroups {
+			break
+		}
+		for _, k := range g.Keys {
+			if letter.MatchString(k) && !strings.Contains(low, strings.ToLower(k)) {
+				return fmt.Errorf("%w: the group %q is not named", ErrUngrounded, k)
+			}
+		}
+	}
+	return nil
 }
 
 // HasPlaceholder says whether a text still holds a {name} that no number filled.

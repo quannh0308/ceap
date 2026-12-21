@@ -227,15 +227,7 @@ var askedNumber = regexp.MustCompile(`(^|[^\w.-])(\d+)([^\w-]|$)`)
 func CheckNamedNumbers(text string, c *Checked) error {
 	literals := map[string]bool{strconv.Itoa(c.Plan.Limit): true}
 	for _, f := range c.Plan.Filters {
-		vals, ok := f.Value.([]any)
-		if !ok {
-			vals = []any{f.Value}
-		}
-		for _, v := range vals {
-			for _, part := range regexp.MustCompile(`\d+`).FindAllString(sqlValue(v), -1) {
-				literals[strings.TrimLeft(part, "0")] = true
-			}
-		}
+		c.addLiterals(literals, f)
 	}
 	for _, m := range askedNumber.FindAllStringSubmatch(text, -1) {
 		if n := strings.TrimLeft(m[2], "0"); n != "" && !literals[n] {
@@ -245,14 +237,33 @@ func CheckNamedNumbers(text string, c *Checked) error {
 	return nil
 }
 
+var digits = regexp.MustCompile(`\d+`)
+
+// addLiterals adds the numbers a filter names; a yyyymmdd day number also names its year.
+func (c *Checked) addLiterals(literals map[string]bool, f Filter) {
+	vals, ok := f.Value.([]any)
+	if !ok {
+		vals = []any{f.Value}
+	}
+	col, _ := c.Table.Column(f.Column)
+	for _, v := range vals {
+		for _, part := range digits.FindAllString(sqlValue(v), -1) {
+			literals[strings.TrimLeft(part, "0")] = true
+			if col.DayNumber && len(part) == 8 {
+				literals[part[:4]] = true
+			}
+		}
+	}
+}
+
 const minNamedValue = 4
 
 // CheckAgainstQuestion refuses a plan the question's own words contradict: a number or a known value it leaves out,
 // a share or a change it does not compute, or a filter the question never asked for. A plan a person picked or sent
 // again is not checked against the words.
 func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
-	c.foldDeliveryDate(text)
 	for _, check := range []func() error{
+		func() error { return c.foldDeliveryDate(text) },
 		func() error { return c.resolveMerchants(text, s) },
 		func() error { return CheckNamedNumbers(text, c) },
 		func() error { return CheckShareAsked(text, c) },
@@ -535,7 +546,7 @@ func CheckStartTime(text string, c *Checked) error {
 	return nil
 }
 
-var paymentAsked = regexp.MustCompile(`(?i)\b(card|cash)[- ](paid|payments?)\b|\b(paid|pay|payments?)\s+(by|with|in)\s+(card|cash)\b`)
+var paymentAsked = regexp.MustCompile(`(?i)\b(card|cash)[- ](paid|payments?|rides?|trips?|fares?)\b|\b(paid|pay|payments?)\s+(by|with|in)\s+(card|cash)\b`)
 
 // CheckPaymentAsked refuses a plan for card or cash rides that reads all rides: on data with a payment type column,
 // "rides paid by card" must filter that column, or count card or cash payments.

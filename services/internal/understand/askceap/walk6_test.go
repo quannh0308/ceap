@@ -139,3 +139,48 @@ func TestWalk6AShareOfAFlagThatKeepsFalseIsNotFolded(t *testing.T) {
 		t.Fatalf("%+v", c.Plan)
 	}
 }
+
+func TestWalk6TheAnswerNamesItsFirstGroup(t *testing.T) {
+	groups := []Group{{Keys: []string{"United Kingdom"}}, {Keys: []string{"Germany"}}}
+	if CheckWords("There were 49,103 invoices.", "the count of distinct invoices, by country", Phrases{"n": "49,103 invoices"}, groups, nil, nil) == nil {
+		t.Fatal("a text with no country passed")
+	}
+	if err := CheckWords("The United Kingdom had 49,103 invoices.", "the count of distinct invoices, by country", Phrases{"n": "49,103 invoices"}, groups, nil, nil); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestWalk6CardRidesNeedThePaymentFilter(t *testing.T) {
+	s := walk6Scope()
+	c, err := Check(s, Plan{Table: "ds_nyc_yellow", Measures: []Measure{{Name: "mean_tip", Measure: "avg", Column: "tip_amount"}}, Limit: 1,
+		Filters: []Filter{{Column: "year:tpep_pickup_datetime", Op: "=", Value: "2014"}}})
+	if err != nil || CheckAgainstQuestion("Mean tip of card rides in 2014", s, &c) == nil {
+		t.Fatalf("a plan over every payment passed: %v", err)
+	}
+}
+
+func TestWalk6ADayNumberRangeNamesItsYear(t *testing.T) {
+	s := walk6Scope()
+	c, err := Check(s, Plan{Table: "ds_weather_central_park", Measures: []Measure{{Name: "highest", Measure: "max", Column: "data_value"}}, Limit: 1,
+		Filters: []Filter{{Column: "element", Op: "=", Value: "TMAX"}, {Column: "date", Op: "between", Value: []any{20230101.0, 20231231.0}}}})
+	if err == nil {
+		err = CheckAgainstQuestion("Highest TMAX at Central Park during 2023", s, &c)
+	}
+	if err != nil || !strings.Contains(Render(&c).SQL, `c."date" BETWEEN 20230101 AND 20231231`) {
+		t.Fatalf("%v %s", err, Render(&c).SQL)
+	}
+}
+
+func TestWalk6AHiddenCustomerDateRefusesTheCarrierDate(t *testing.T) {
+	s := walk6Scope()
+	s.Tables[0].Columns[3].Hidden = true
+	c, err := Check(s, Plan{Table: "ds_olist_orders", Measures: []Measure{{Name: "late", Measure: "count"}}, Limit: 1,
+		Filters: []Filter{{Column: "order_delivered_carrier_date", Op: ">", Value: map[string]any{"column": "order_estimated_delivery_date"}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = CheckAgainstQuestion("How many orders reached the customer after the estimated delivery date?", s, &c)
+	if err == nil || !strings.Contains(err.Error(), "may not read order_delivered_customer_date") {
+		t.Fatalf("%v", err)
+	}
+}
