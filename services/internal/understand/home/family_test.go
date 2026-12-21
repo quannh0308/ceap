@@ -47,6 +47,20 @@ func TestBuildFamilyFindsLinesInARetailTable(t *testing.T) {
 	}
 }
 
+func TestARetailTableKeyedByItsItemStillHasBuyersAndProducts(t *testing.T) {
+	x := copyFacts(t, "online_retail")
+	s := x.Family.Shop
+	if s.Lines != "online_retail" || s.Item != "stock_code" || s.OrderKey != "invoice" || s.Buyer != "customer_id" {
+		t.Fatalf("shop %+v", s)
+	}
+	if _, ok := CustomersSQL(x.Family); !ok {
+		t.Fatal("customers")
+	}
+	if _, ok := PlanRollup(x.Family); !ok {
+		t.Fatal("products")
+	}
+}
+
 func TestBuildFamilyWithoutItemsHasNoShop(t *testing.T) {
 	f := BuildFamily(paysimGroup(), nil)
 	if f.Shop.HasItems() || f.Members[0].Role != RoleOther {

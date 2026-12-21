@@ -38,6 +38,9 @@ func shopFromReviews(g business.Group, r business.ReviewRoles) Shop {
 
 func shopFromLines(t business.Table) (Shop, bool) {
 	item := itemColumn(t)
+	if item == "" && len(t.Key) == 1 && itemName.MatchString(plain(t.Key[0])) {
+		item = t.Key[0]
+	}
 	if item == "" || t.Time == "" {
 		return Shop{}, false
 	}
@@ -48,6 +51,11 @@ func shopFromLines(t business.Table) (Shop, bool) {
 		if k != item {
 			s.OrderKey = k
 		}
+	}
+	if s.OrderKey == "" {
+		s.OrderKey = pick(t, func(c dataset.ColumnProfile) bool {
+			return c.Name != item && orderName.MatchString(plain(c.Name)) && !business.IsTime(c) && c.DistinctCount >= business.MinSupport
+		})
 	}
 	if s.OrderKey == "" {
 		s.OrderKey = pick(t, func(c dataset.ColumnProfile) bool {

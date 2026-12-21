@@ -26,6 +26,7 @@ var (
 	personName   = regexp.MustCompile(`customer|person|user|nameorig|buyer|client`)
 	itemName     = regexp.MustCompile(`product|item|stock|sku|article`)
 	statusName   = regexp.MustCompile(`status`)
+	orderName    = regexp.MustCompile(`^(order|invoice|transaction|basket|receipt)(id|no|number)?$`)
 	amountName   = regexp.MustCompile(`amount|value|price|total|payment|spend|revenue`)
 	quantityName = regexp.MustCompile(`quantity|qty|units`)
 	photoName    = regexp.MustCompile(`photo|image|picture`)
