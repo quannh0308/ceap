@@ -39,7 +39,11 @@ for (const width of [1280, 390]) {
       if (shots) await page.screenshot({ path: `${shots}/dev-${rid}-${width}.png`, fullPage: true });
       await page.getByRole('region', { name: 'Pick targets chain' }).getByRole('link', { name: 'See it on the Pipeline tab' }).click();
       await expect(page).toHaveURL(new RegExp(`/data/${family}/pipeline#flow-recipe-score-${rid}$`));
+      const flow = page.locator(`#flow-recipe-score-${rid}`);
+      await expect(flow).toBeVisible({ timeout: 30_000 });
+      await expect(flow.getByRole('link').first()).toHaveAttribute('href', new RegExp(`/data/${family}/recipes/${rid}`));
       await noSideScroll(page);
+      if (shots) await flow.screenshot({ path: `${shots}/dev-pipeline-${rid}-${width}.png` });
     }
   });
 }
