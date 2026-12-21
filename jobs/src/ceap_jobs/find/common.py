@@ -4,6 +4,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Protocol
 
+from py4j.protocol import Py4JJavaError
+from pyspark.errors import AnalysisException
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as sf
 from pyspark.sql import types as st
@@ -249,7 +251,11 @@ def stamp(df: DataFrame, run: Run, judge: Judge, at: datetime) -> DataFrame:
 
 def write_table(spark: SparkSession, df: DataFrame, table: str) -> None:
     if not spark.catalog.tableExists(table):
-        df.limit(0).writeTo(table).using("iceberg").partitionedBy(sf.col(VERSION)).create()
+        try:
+            df.limit(0).writeTo(table).using("iceberg").partitionedBy(sf.col(VERSION)).create()
+        except (AnalysisException, Py4JJavaError):
+            if not spark.catalog.tableExists(table):
+                raise
     df.writeTo(table).overwritePartitions()
 
 

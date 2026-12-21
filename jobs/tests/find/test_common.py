@@ -197,3 +197,24 @@ def test_fixtures_are_what_the_generator_writes(
     assert (tmp_path / "facts.json").read_text() == (
         Path(committed["profiles.parquet"]).parent / "facts.json"
     ).read_text()
+
+
+def test_a_table_another_run_created_first_is_written_not_failed(
+    spark: SparkSession, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    rows = spark.read.parquet(str(fixtures.DIR / "find_changes.parquet")).drop(
+        *[n for n, _ in STAMP]
+    )
+    run = make_run("changes", dataset="fxrace")
+    write_finder(spark, rows.limit(1), run, Judge("move", 0, 1, True))
+    seen = spark.catalog.tableExists
+    calls: list[str] = []
+
+    def first_miss(name: str) -> bool:
+        calls.append(name)
+        return len(calls) > 1 and seen(name)
+
+    monkeypatch.setattr(spark.catalog, "tableExists", first_miss)
+    write_finder(spark, rows, run, Judge("move", 0, 1, True))
+    monkeypatch.undo()
+    assert spark.table(finder_table("local", "fxrace", "changes")).count() == rows.count()

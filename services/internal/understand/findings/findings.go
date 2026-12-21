@@ -26,6 +26,8 @@ const (
 
 	stateSkipped   = "skipped"
 	stateSucceeded = "succeeded"
+	// StateFailed is a run that stopped on an error; its Skip holds the raw error for the Pipeline tab.
+	StateFailed = "failed"
 )
 
 // Order is the finder order of the picture lane and the model pages.

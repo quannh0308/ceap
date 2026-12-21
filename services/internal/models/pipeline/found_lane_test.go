@@ -75,3 +75,13 @@ func TestBeforeAnyFinderRanTheLaneIsOneCardThatSaysWhen(t *testing.T) {
 		t.Fatalf("%+v", found)
 	}
 }
+
+func TestAFailedRunReadsInPlainWordsNotItsRawError(t *testing.T) {
+	u := foundFixture()
+	u.Findings.Runs[0] = findings.Run{Finder: findings.Forecast, State: findings.StateFailed, At: "2026-12-20T22:02:39Z",
+		Skip: "An error occurred while calling o477.create. A table with an identical name already exists in the namespace."}
+	c := lanesByName(DrawUnderstanding(u, "x"))[LaneFound].Cards[0]
+	if !c.Dashed || strings.Contains(c.Line, "o477") || !strings.HasPrefix(c.Line, "Last run stopped on an error") || len(c.Line) > MaxLine {
+		t.Fatalf("%+v", c)
+	}
+}

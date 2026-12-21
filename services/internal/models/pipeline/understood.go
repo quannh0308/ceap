@@ -208,6 +208,8 @@ func foundLane(u *Understanding) DiagramLane {
 		c := DiagramCard{ID: "f:" + r.Finder, Icon: IconChart, Title: finderTitles[r.Finder], Line: "Passed its check", Link: "models/" + r.Finder,
 			EngineerIcon: "glue", EngineerNames: []string{"find-" + r.Finder + " " + r.RunID}, Run: run(r.At)}
 		switch {
+		case r.State == findings.StateFailed:
+			c.Dashed, c.Line = true, "Last run stopped on an error; it runs again on the next load"
 		case r.Skip != "":
 			c.Dashed, c.Line = true, Fit(r.Skip, MaxLine)
 		case !r.Passed():
