@@ -164,6 +164,9 @@ function Numbered<T>({ items, phone, draw }: { items: T[]; phone: boolean; draw:
   );
 }
 
+const LEARNT_NONE_STORED = 'CEAP learnt nothing it can say yet: no fact passed its checks.';
+export const LEARNT_NONE = 'No finding to show yet: none of the facts CEAP tried on this data passed its checks.';
+
 function LearntItem({ item }: { item: BriefItem }) {
   return (
     <li key={item.text}>
@@ -179,8 +182,8 @@ function Learnt({ items, phone }: { items: BriefItem[]; phone: boolean }) {
   return (
     <div className="brief-section" aria-label="Learnt">
       <h3 className="brief-heading">CEAP learnt</h3>
-      {items.length === 0
-        ? <p>CEAP learnt nothing it can say yet: no fact passed its checks.</p>
+      {items.length === 0 || items.every((i) => i.text === LEARNT_NONE_STORED)
+        ? <p>{LEARNT_NONE}</p>
         : <Numbered items={items.slice(0, 3)} phone={phone} draw={(i) => <LearntItem key={i.text} item={i} />} />}
     </div>
   );

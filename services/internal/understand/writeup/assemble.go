@@ -13,7 +13,7 @@ const (
 	noteNone     = "CEAP suggests nothing yet: no action passed its checks."
 	noteMore     = "CEAP suggests nothing more: no other action passed its checks."
 	noteUnfit    = "%d more %s did not fit here: see Actions."
-	learntNone   = "CEAP learnt nothing it can say yet: no fact passed its checks."
+	learntNone   = "No finding to show yet: none of the facts CEAP tried on this data passed its checks."
 	sectionList  = "analysed,learnt,suggests"
 	minFoldWords = 3
 )

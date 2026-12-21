@@ -56,9 +56,10 @@ function useHypotheses(id: string, enabled: boolean) {
   });
 }
 
-/** describeResult is the page's verdict chip: shown, not shown because its check failed, or no result. */
+/** describeResult is the page's verdict chip: shown, nothing found, not shown because its check failed, or no result. */
 export function describeResult(page: ModelPageData): { tone: Tone; label: string } {
   const failed = page.judge?.passed === false;
+  if (!page.hidden && (page.found ?? []).length === 0) return { tone: 'neutral', label: 'Nothing found' };
   if (!page.hidden) return { tone: 'success', label: 'Shown' };
   return failed ? { tone: 'warning', label: 'Not shown' } : { tone: 'neutral', label: 'No result' };
 }
@@ -70,6 +71,7 @@ function Found({ page }: { page: ModelPageData }) {
     <Card title={<>What it found <Chip tone={r.tone}>{r.label}</Chip></>} label="What it found">
       {page.hidden && <p className={r.tone === 'warning' ? 'warning-text' : 'muted'} role="status">{page.hidden}</p>}
       {lines.length > 0 && <ul className="plain-list model-found">{lines.map((l) => <li key={l.text}>{plainWords(l.text)}</li>)}</ul>}
+      {!page.hidden && lines.length === 0 && <p className="muted">The model ran on version {page.version} and found nothing worth showing.</p>}
     </Card>
   );
 }

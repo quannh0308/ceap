@@ -2,6 +2,7 @@ import { screen } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { API, renderApp, server, useMockServer } from '../../test/render';
+import { describeResult } from './ModelPage';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
@@ -45,4 +46,10 @@ test('a result its check did not pass is hidden and says why', async () => {
   renderApp('/data/olist_orders/models/segments');
   expect(await screen.findByText(/under the bar of 0.80/)).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'What it found' })).toHaveTextContent('Not shown');
+});
+
+test('a model that passed its check but found nothing says so instead of Shown', () => {
+  const page = { id: 'tlc_slice', finder: 'changes' as const, title: 'What changed', version: 2, found: [], runs: [], older: [], judge: { name: 'move', value: 0, bar: 1, passed: true } };
+  expect(describeResult(page)).toEqual({ tone: 'neutral', label: 'Nothing found' });
+  expect(describeResult({ ...page, found: [{ text: 'Rides fell 11.2%' }] }).label).toBe('Shown');
 });

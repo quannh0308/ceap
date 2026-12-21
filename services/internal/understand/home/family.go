@@ -330,7 +330,7 @@ func NameFamily(main string, ids []string) string {
 // displayWords are the names and abbreviations a family name keeps in their own case; every other word after the
 // first stays lower case, so ibm_telco_churn reads "IBM telco churn".
 var displayWords = map[string]string{"paysim": "PaySim", "id": "ID", "csv": "CSV", "uci": "UCI", "nyc": "NYC", "ibm": "IBM",
-	"hdfs": "HDFS", "tlc": "TLC", "fhv": "FHV"}
+	"hdfs": "HDFS", "tlc": "TLC", "fhv": "FHV", "noaa": "NOAA"}
 
 func commonPrefix(ids []string) string {
 	if len(ids) == 0 {

@@ -106,9 +106,9 @@ export function groupStake(text: string): string {
   return text === 'nothing counted' ? 'nothing at stake yet: no action uses these models' : text;
 }
 
-function GroupHead({ group }: { group: UnitGroup }) {
+function GroupHead({ group, only }: { group: UnitGroup; only: boolean }) {
   const open = useOpenSource();
-  const where = group.unitPath.join(' › ');
+  const where = only ? 'All models' : group.unitPath.join(' › ');
   return (
     <tr className="group-head">
       <th colSpan={6} scope="colgroup">
@@ -126,7 +126,7 @@ function GroupedRows({ items, groups }: { items: ModelRow[]; groups?: UnitGroup[
   return (
     <>
       {groups.map((g) => [
-        <GroupHead key={`head-${g.unit}`} group={g} />,
+        <GroupHead key={`head-${g.unit}`} group={g} only={groups.length === 1} />,
         ...g.ids.flatMap((ref) => { const r = byRef.get(ref); return r ? [<Row key={r.ref} row={r} />] : []; }),
       ])}
     </>
