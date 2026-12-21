@@ -893,6 +893,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/nav": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** Read the counts the family's side menu shows, in one call; each part is checked as its own read, and a part that cannot be read has no count */
+        get: operations["getFamilyNav"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{id}/written-brief": {
         parameters: {
             query?: never;
@@ -2289,6 +2308,23 @@ export interface paths {
         put?: never;
         /** Capture the answer to an ask, or an opt-out; the answer token is the only credential */
         post: operations["postResults"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/models/finders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the last state of the four models that find things on each listed family, in one call; an id the caller may not read, or one that fails, is left out */
+        get: operations["listFinderStates"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -7017,6 +7053,43 @@ export interface components {
             older?: number[];
             runs: components["schemas"]["ModelRun"][];
         };
+        /** @description The badge text of each side menu entry; an entry with no badge has no field */
+        FamilyNav: {
+            id: string;
+            /** @example Waits: Accept it in What CEAP learned */
+            pipeline?: string;
+            /** @example 1 open */
+            proposals?: string;
+            /** @example v2 */
+            brief?: string;
+            /** @example 3,684 */
+            products?: string;
+            /** @example 4,338 */
+            customers?: string;
+            /** @example 1 running */
+            actions?: string;
+            /** @example 1 in use */
+            brain?: string;
+        };
+        FinderStates: {
+            rows: components["schemas"]["FinderStateRow"][];
+        };
+        FinderStateRow: {
+            id: string;
+            /** @description The finder runs on the shown versions that did not skip */
+            runs: number;
+            finders: components["schemas"]["FinderState"][];
+        };
+        FinderState: {
+            finder: components["schemas"]["FinderName"];
+            /** @enum {string} */
+            state: "passed" | "failed_check" | "stopped" | "running" | "skipped" | "not_run";
+            /**
+             * @description The check in short words, as score 0.00, at most 1.00, or why it did not run
+             * @example score 0.42, bar 0.10
+             */
+            note?: string;
+        };
         FamilyDomainInput: {
             /** @description A playbook domain id, such as city_taxi, or other */
             domain: string;
@@ -9582,6 +9655,30 @@ export interface operations {
             501: components["responses"]["NotImplemented"];
         };
     };
+    getFamilyNav: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The side menu counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FamilyNav"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getWrittenBrief: {
         parameters: {
             query?: never;
@@ -12018,6 +12115,31 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
+        };
+    };
+    listFinderStates: {
+        parameters: {
+            query: {
+                /** @description Family ids to read */
+                ids: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One row per family that could be read */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinderStates"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
         };
     };
     getModelHealth: {

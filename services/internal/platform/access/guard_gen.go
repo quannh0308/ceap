@@ -426,6 +426,16 @@ func (g *Guard) GetEnforce(ctx context.Context, req gen.GetEnforceRequestObject)
 	return resp, err
 }
 
+func (g *Guard) GetFamilyNav(ctx context.Context, req gen.GetFamilyNavRequestObject) (gen.GetFamilyNavResponseObject, error) {
+	c, err := g.check(ctx, "GetFamilyNav",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetFamilyNav(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetFamilyPacks(ctx context.Context, req gen.GetFamilyPacksRequestObject) (gen.GetFamilyPacksResponseObject, error) {
 	c, err := g.check(ctx, "GetFamilyPacks",
 		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
@@ -953,6 +963,16 @@ func (g *Guard) ListDatasets(ctx context.Context, req gen.ListDatasetsRequestObj
 		return nil, err
 	}
 	resp, err := g.inner.ListDatasets(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) ListFinderStates(ctx context.Context, req gen.ListFinderStatesRequestObject) (gen.ListFinderStatesResponseObject, error) {
+	c, err := g.check(ctx, "ListFinderStates",
+		Ref{Kind: "list", Right: "read"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.ListFinderStates(c.ctx, req)
 	return resp, err
 }
 

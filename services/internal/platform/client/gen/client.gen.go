@@ -790,6 +790,36 @@ func (e FinderName) Valid() bool {
 	}
 }
 
+// Defines values for FinderStateState.
+const (
+	FinderStateStateFailedCheck FinderStateState = "failed_check"
+	FinderStateStateNotRun      FinderStateState = "not_run"
+	FinderStateStatePassed      FinderStateState = "passed"
+	FinderStateStateRunning     FinderStateState = "running"
+	FinderStateStateSkipped     FinderStateState = "skipped"
+	FinderStateStateStopped     FinderStateState = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the FinderStateState enum.
+func (e FinderStateState) Valid() bool {
+	switch e {
+	case FinderStateStateFailedCheck:
+		return true
+	case FinderStateStateNotRun:
+		return true
+	case FinderStateStatePassed:
+		return true
+	case FinderStateStateRunning:
+		return true
+	case FinderStateStateSkipped:
+		return true
+	case FinderStateStateStopped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingKind.
 const (
 	FindingKindAnomaly     FindingKind = "anomaly"
@@ -4074,6 +4104,31 @@ type FamilyDomainInput struct {
 	Domain string `json:"domain"`
 }
 
+// FamilyNav The badge text of each side menu entry; an entry with no badge has no field
+type FamilyNav struct {
+	// Actions Example: 1 running
+	Actions *string `json:"actions,omitempty"`
+
+	// Brain Example: 1 in use
+	Brain *string `json:"brain,omitempty"`
+
+	// Brief Example: v2
+	Brief *string `json:"brief,omitempty"`
+
+	// Customers Example: 4,338
+	Customers *string `json:"customers,omitempty"`
+	Id        string  `json:"id"`
+
+	// Pipeline Example: Waits: Accept it in What CEAP learned
+	Pipeline *string `json:"pipeline,omitempty"`
+
+	// Products Example: 3,684
+	Products *string `json:"products,omitempty"`
+
+	// Proposals Example: 1 open
+	Proposals *string `json:"proposals,omitempty"`
+}
+
 // FamilyNumbers The family's counts that every page reads; the total is the sum of the tables
 type FamilyNumbers struct {
 	// From The first date of the family's time columns
@@ -4265,6 +4320,34 @@ type FinderSkip struct {
 
 	// Reason Example: No forecast: this data has no time column.
 	Reason string `json:"reason"`
+}
+
+// FinderState defines model for FinderState.
+type FinderState struct {
+	Finder FinderName `json:"finder"`
+
+	// Note The check in short words, as score 0.00, at most 1.00, or why it did not run
+	//
+	// Example: score 0.42, bar 0.10
+	Note  *string          `json:"note,omitempty"`
+	State FinderStateState `json:"state"`
+}
+
+// FinderStateState defines model for FinderState.State.
+type FinderStateState string
+
+// FinderStateRow defines model for FinderStateRow.
+type FinderStateRow struct {
+	Finders []FinderState `json:"finders"`
+	Id      string        `json:"id"`
+
+	// Runs The finder runs on the shown versions that did not skip
+	Runs int `json:"runs"`
+}
+
+// FinderStates defines model for FinderStates.
+type FinderStates struct {
+	Rows []FinderStateRow `json:"rows"`
 }
 
 // Finding defines model for Finding.
@@ -8541,6 +8624,12 @@ type ListModelsParams struct {
 // ListModelsParamsGroupBy defines parameters for ListModels.
 type ListModelsParamsGroupBy string
 
+// ListFinderStatesParams defines parameters for ListFinderStates.
+type ListFinderStatesParams struct {
+	// Ids Family ids to read
+	Ids []string `form:"ids" json:"ids"`
+}
+
 // ListProgramsParams defines parameters for ListPrograms.
 type ListProgramsParams struct {
 	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
@@ -9465,6 +9554,11 @@ type ClientInterface interface {
 	// Corresponds with POST /families/{id}/models/{finder}/runs (the `StartModelRun` operationId).
 	StartModelRun(ctx context.Context, id DatasetId, finder Finder, body StartModelRunJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetFamilyNav Read the counts the family's side menu shows, in one call; each part is checked as its own read, and a part that cannot be read has no count
+	//
+	// Corresponds with GET /families/{id}/nav (the `GetFamilyNav` operationId).
+	GetFamilyNav(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetRowNounWithBody Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	//
 	// Takes any type of body and a specified content type.
@@ -9750,6 +9844,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /models (the `ListModels` operationId).
 	ListModels(ctx context.Context, params *ListModelsParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// ListFinderStates Read the last state of the four models that find things on each listed family, in one call; an id the caller may not read, or one that fails, is left out
+	//
+	// Corresponds with GET /models/finders (the `ListFinderStates` operationId).
+	ListFinderStates(ctx context.Context, params *ListFinderStatesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetModel Read a model's champion, its metrics and the last 10 versions
 	//
@@ -11915,6 +12014,21 @@ func (c *Client) StartModelRun(ctx context.Context, id DatasetId, finder Finder,
 	return c.Client.Do(req)
 }
 
+// GetFamilyNav Read the counts the family's side menu shows, in one call; each part is checked as its own read, and a part that cannot be read has no count
+//
+// Corresponds with GET /families/{id}/nav (the `GetFamilyNav` operationId).
+func (c *Client) GetFamilyNav(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetFamilyNavRequest(c.Server, id)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SetRowNounWithBody Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 //
 // Takes any type of body and a specified content type.
@@ -12651,6 +12765,21 @@ func (c *Client) UpdateMemo(ctx context.Context, id DocId, body UpdateMemoJSONRe
 // Corresponds with GET /models (the `ListModels` operationId).
 func (c *Client) ListModels(ctx context.Context, params *ListModelsParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListModelsRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// ListFinderStates Read the last state of the four models that find things on each listed family, in one call; an id the caller may not read, or one that fails, is left out
+//
+// Corresponds with GET /models/finders (the `ListFinderStates` operationId).
+func (c *Client) ListFinderStates(ctx context.Context, params *ListFinderStatesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewListFinderStatesRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -17331,6 +17460,40 @@ func NewStartModelRunRequestWithBody(server string, id DatasetId, finder Finder,
 	return req, nil
 }
 
+// NewGetFamilyNavRequest constructs an http.Request for the GetFamilyNav method
+func NewGetFamilyNavRequest(server string, id DatasetId) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/nav"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSetRowNounRequest calls the generic SetRowNoun builder with application/json body
 func NewSetRowNounRequest(server string, id DatasetId, body SetRowNounJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -18818,6 +18981,60 @@ func NewListModelsRequest(server string, params *ListModelsParams) (*http.Reques
 		if params.GroupBy != nil {
 
 			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "groupBy", *params.GroupBy, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewListFinderStatesRequest constructs an http.Request for the ListFinderStates method
+func NewListFinderStatesRequest(server string, params *ListFinderStatesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/finders"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if params.Ids != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", false, "ids", params.Ids, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "array", Format: ""}); err != nil {
 				return nil, err
 			} else {
 				for _, qp := range strings.Split(queryFrag, "&") {
@@ -22576,6 +22793,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with POST /families/{id}/models/{finder}/runs (the `StartModelRun` operationId).
 	StartModelRunWithResponse(ctx context.Context, id DatasetId, finder Finder, body StartModelRunJSONRequestBody, reqEditors ...RequestEditorFn) (*StartModelRunResponse, error)
 
+	// GetFamilyNavWithResponse Read the counts the family's side menu shows, in one call; each part is checked as its own read, and a part that cannot be read has no count
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/nav (the `GetFamilyNav` operationId).
+	GetFamilyNavWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFamilyNavResponse, error)
+
 	// SetRowNounWithBodyWithResponse Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -22897,6 +23121,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /models (the `ListModels` operationId).
 	ListModelsWithResponse(ctx context.Context, params *ListModelsParams, reqEditors ...RequestEditorFn) (*ListModelsResponse, error)
+
+	// ListFinderStatesWithResponse Read the last state of the four models that find things on each listed family, in one call; an id the caller may not read, or one that fails, is left out
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /models/finders (the `ListFinderStates` operationId).
+	ListFinderStatesWithResponse(ctx context.Context, params *ListFinderStatesParams, reqEditors ...RequestEditorFn) (*ListFinderStatesResponse, error)
 
 	// GetModelWithResponse Read a model's champion, its metrics and the last 10 versions
 	//
@@ -28301,6 +28532,61 @@ func (r StartModelRunResponse) ContentType() string {
 	return ""
 }
 
+type GetFamilyNavResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FamilyNav
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetFamilyNavResponse) GetJSON200() *FamilyNav {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetFamilyNavResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetFamilyNavResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetFamilyNavResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetFamilyNavResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetFamilyNavResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetFamilyNavResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetRowNounResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -30364,6 +30650,61 @@ func (r ListModelsResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListModelsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type ListFinderStatesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *FinderStates
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r ListFinderStatesResponse) GetJSON200() *FinderStates {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r ListFinderStatesResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r ListFinderStatesResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r ListFinderStatesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r ListFinderStatesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r ListFinderStatesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r ListFinderStatesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36207,6 +36548,19 @@ func (c *ClientWithResponses) StartModelRunWithResponse(ctx context.Context, id 
 	return ParseStartModelRunResponse(rsp)
 }
 
+// GetFamilyNavWithResponse Read the counts the family's side menu shows, in one call; each part is checked as its own read, and a part that cannot be read has no count
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/nav (the `GetFamilyNav` operationId).
+func (c *ClientWithResponses) GetFamilyNavWithResponse(ctx context.Context, id DatasetId, reqEditors ...RequestEditorFn) (*GetFamilyNavResponse, error) {
+	rsp, err := c.GetFamilyNav(ctx, id, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetFamilyNavResponse(rsp)
+}
+
 // SetRowNounWithBodyWithResponse Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -36803,6 +37157,19 @@ func (c *ClientWithResponses) ListModelsWithResponse(ctx context.Context, params
 		return nil, err
 	}
 	return ParseListModelsResponse(rsp)
+}
+
+// ListFinderStatesWithResponse Read the last state of the four models that find things on each listed family, in one call; an id the caller may not read, or one that fails, is left out
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /models/finders (the `ListFinderStates` operationId).
+func (c *ClientWithResponses) ListFinderStatesWithResponse(ctx context.Context, params *ListFinderStatesParams, reqEditors ...RequestEditorFn) (*ListFinderStatesResponse, error) {
+	rsp, err := c.ListFinderStates(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseListFinderStatesResponse(rsp)
 }
 
 // GetModelWithResponse Read a model's champion, its metrics and the last 10 versions
@@ -41721,6 +42088,46 @@ func ParseStartModelRunResponse(rsp *http.Response) (*StartModelRunResponse, err
 	return response, nil
 }
 
+// ParseGetFamilyNavResponse parses an HTTP response from a GetFamilyNavWithResponse call
+func ParseGetFamilyNavResponse(rsp *http.Response) (*GetFamilyNavResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetFamilyNavResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FamilyNav
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSetRowNounResponse parses an HTTP response from a SetRowNounWithResponse call
 func ParseSetRowNounResponse(rsp *http.Response) (*SetRowNounResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -43300,6 +43707,46 @@ func ParseListModelsResponse(rsp *http.Response) (*ListModelsResponse, error) {
 			return nil, err
 		}
 		response.JSON404 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseListFinderStatesResponse parses an HTTP response from a ListFinderStatesWithResponse call
+func ParseListFinderStatesResponse(rsp *http.Response) (*ListFinderStatesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &ListFinderStatesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest FinderStates
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
 
 	}
 

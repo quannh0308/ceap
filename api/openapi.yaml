@@ -1368,6 +1368,25 @@ paths:
           $ref: "#/components/responses/Conflict"
         "501":
           $ref: "#/components/responses/NotImplemented"
+  /families/{id}/nav:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    get:
+      operationId: getFamilyNav
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read the counts the family's side menu shows, in one call; each part is checked as its own read, and a part that cannot be read has no count
+      responses:
+        "200":
+          description: The side menu counts
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FamilyNav"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /families/{id}/written-brief:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -3735,6 +3754,33 @@ paths:
           $ref: "#/components/responses/Conflict"
         "410":
           $ref: "#/components/responses/Gone"
+  /models/finders:
+    get:
+      operationId: listFinderStates
+      x-ceap-right: read
+      x-ceap-object: list
+      summary: Read the last state of the four models that find things on each listed family, in one call; an id the caller may not read, or one that fails, is left out
+      parameters:
+        - name: ids
+          in: query
+          required: true
+          explode: false
+          description: Family ids to read
+          schema:
+            type: array
+            maxItems: 80
+            items: { type: string, pattern: "^[a-z0-9_]{1,64}$" }
+      responses:
+        "200":
+          description: One row per family that could be read
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/FinderStates"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /models/{name}/health:
     parameters:
       - name: name
@@ -10135,6 +10181,42 @@ components:
         runs:
           type: array
           items: { $ref: "#/components/schemas/ModelRun" }
+    FamilyNav:
+      type: object
+      required: [id]
+      description: The badge text of each side menu entry; an entry with no badge has no field
+      properties:
+        id: { type: string }
+        pipeline: { type: string, example: "Waits: Accept it in What CEAP learned" }
+        proposals: { type: string, example: 1 open }
+        brief: { type: string, example: v2 }
+        products: { type: string, example: "3,684" }
+        customers: { type: string, example: "4,338" }
+        actions: { type: string, example: 1 running }
+        brain: { type: string, example: 1 in use }
+    FinderStates:
+      type: object
+      required: [rows]
+      properties:
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/FinderStateRow" }
+    FinderStateRow:
+      type: object
+      required: [id, finders, runs]
+      properties:
+        id: { type: string }
+        runs: { type: integer, description: The finder runs on the shown versions that did not skip }
+        finders:
+          type: array
+          items: { $ref: "#/components/schemas/FinderState" }
+    FinderState:
+      type: object
+      required: [finder, state]
+      properties:
+        finder: { $ref: "#/components/schemas/FinderName" }
+        state: { type: string, enum: [passed, failed_check, stopped, running, skipped, not_run] }
+        note: { type: string, description: "The check in short words, as score 0.00, at most 1.00, or why it did not run", example: "score 0.42, bar 0.10" }
     FamilyDomainInput:
       type: object
       required: [domain]

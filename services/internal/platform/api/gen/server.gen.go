@@ -793,6 +793,36 @@ func (e FinderName) Valid() bool {
 	}
 }
 
+// Defines values for FinderStateState.
+const (
+	FinderStateStateFailedCheck FinderStateState = "failed_check"
+	FinderStateStateNotRun      FinderStateState = "not_run"
+	FinderStateStatePassed      FinderStateState = "passed"
+	FinderStateStateRunning     FinderStateState = "running"
+	FinderStateStateSkipped     FinderStateState = "skipped"
+	FinderStateStateStopped     FinderStateState = "stopped"
+)
+
+// Valid indicates whether the value is a known member of the FinderStateState enum.
+func (e FinderStateState) Valid() bool {
+	switch e {
+	case FinderStateStateFailedCheck:
+		return true
+	case FinderStateStateNotRun:
+		return true
+	case FinderStateStatePassed:
+		return true
+	case FinderStateStateRunning:
+		return true
+	case FinderStateStateSkipped:
+		return true
+	case FinderStateStateStopped:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FindingKind.
 const (
 	FindingKindAnomaly     FindingKind = "anomaly"
@@ -4077,6 +4107,31 @@ type FamilyDomainInput struct {
 	Domain string `json:"domain"`
 }
 
+// FamilyNav The badge text of each side menu entry; an entry with no badge has no field
+type FamilyNav struct {
+	// Actions Example: 1 running
+	Actions *string `json:"actions,omitempty"`
+
+	// Brain Example: 1 in use
+	Brain *string `json:"brain,omitempty"`
+
+	// Brief Example: v2
+	Brief *string `json:"brief,omitempty"`
+
+	// Customers Example: 4,338
+	Customers *string `json:"customers,omitempty"`
+	Id        string  `json:"id"`
+
+	// Pipeline Example: Waits: Accept it in What CEAP learned
+	Pipeline *string `json:"pipeline,omitempty"`
+
+	// Products Example: 3,684
+	Products *string `json:"products,omitempty"`
+
+	// Proposals Example: 1 open
+	Proposals *string `json:"proposals,omitempty"`
+}
+
 // FamilyNumbers The family's counts that every page reads; the total is the sum of the tables
 type FamilyNumbers struct {
 	// From The first date of the family's time columns
@@ -4268,6 +4323,34 @@ type FinderSkip struct {
 
 	// Reason Example: No forecast: this data has no time column.
 	Reason string `json:"reason"`
+}
+
+// FinderState defines model for FinderState.
+type FinderState struct {
+	Finder FinderName `json:"finder"`
+
+	// Note The check in short words, as score 0.00, at most 1.00, or why it did not run
+	//
+	// Example: score 0.42, bar 0.10
+	Note  *string          `json:"note,omitempty"`
+	State FinderStateState `json:"state"`
+}
+
+// FinderStateState defines model for FinderState.State.
+type FinderStateState string
+
+// FinderStateRow defines model for FinderStateRow.
+type FinderStateRow struct {
+	Finders []FinderState `json:"finders"`
+	Id      string        `json:"id"`
+
+	// Runs The finder runs on the shown versions that did not skip
+	Runs int `json:"runs"`
+}
+
+// FinderStates defines model for FinderStates.
+type FinderStates struct {
+	Rows []FinderStateRow `json:"rows"`
 }
 
 // Finding defines model for Finding.
@@ -8544,6 +8627,12 @@ type ListModelsParams struct {
 // ListModelsParamsGroupBy defines parameters for ListModels.
 type ListModelsParamsGroupBy string
 
+// ListFinderStatesParams defines parameters for ListFinderStates.
+type ListFinderStatesParams struct {
+	// Ids Family ids to read
+	Ids []string `form:"ids" json:"ids"`
+}
+
 // ListProgramsParams defines parameters for ListPrograms.
 type ListProgramsParams struct {
 	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
@@ -9016,6 +9105,9 @@ type ServerInterface interface {
 	// StartModelRun Run the models for an older version of a family; the run passes the cost check like any other
 	// (POST /families/{id}/models/{finder}/runs)
 	StartModelRun(w http.ResponseWriter, r *http.Request, id DatasetId, finder Finder)
+	// GetFamilyNav Read the counts the family's side menu shows, in one call; each part is checked as its own read, and a part that cannot be read has no count
+	// (GET /families/{id}/nav)
+	GetFamilyNav(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// SetRowNoun Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	// (PUT /families/{id}/nouns)
 	SetRowNoun(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -9112,6 +9204,9 @@ type ServerInterface interface {
 	// ListModels List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
 	// (GET /models)
 	ListModels(w http.ResponseWriter, r *http.Request, params ListModelsParams)
+	// ListFinderStates Read the last state of the four models that find things on each listed family, in one call; an id the caller may not read, or one that fails, is left out
+	// (GET /models/finders)
+	ListFinderStates(w http.ResponseWriter, r *http.Request, params ListFinderStatesParams)
 	// GetModel Read a model's champion, its metrics and the last 10 versions
 	// (GET /models/{name})
 	GetModel(w http.ResponseWriter, r *http.Request, name string)
@@ -11456,6 +11551,32 @@ func (siw *ServerInterfaceWrapper) StartModelRun(w http.ResponseWriter, r *http.
 	handler.ServeHTTP(w, r)
 }
 
+// GetFamilyNav operation middleware
+func (siw *ServerInterfaceWrapper) GetFamilyNav(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetFamilyNav(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetRowNoun operation middleware
 func (siw *ServerInterfaceWrapper) SetRowNoun(w http.ResponseWriter, r *http.Request) {
 
@@ -12478,6 +12599,39 @@ func (siw *ServerInterfaceWrapper) ListModels(w http.ResponseWriter, r *http.Req
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListModels(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// ListFinderStates operation middleware
+func (siw *ServerInterfaceWrapper) ListFinderStates(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params ListFinderStatesParams
+
+	// ------------- Required query parameter "ids" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", false, true, "ids", r.URL.Query(), &params.Ids, runtime.BindQueryParameterOptions{Type: "array", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "ids"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "ids", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.ListFinderStates(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14625,6 +14779,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/hypotheses", wrapper.GetHypotheses)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/models/{finder}", wrapper.GetModelPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/models/{finder}/runs", wrapper.StartModelRun)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/nav", wrapper.GetFamilyNav)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/written-brief", wrapper.GetWrittenBrief)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/domain", wrapper.SetFamilyDomain)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/policies/peak-fee", wrapper.GetPeakFeePolicy)
@@ -14712,6 +14867,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/runs/{runId}/actions/{actionId}", wrapper.GetRunAction)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/answer", wrapper.GetAnswerPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/results", wrapper.PostResults)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models/finders", wrapper.ListFinderStates)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models/{name}/health", wrapper.GetModelHealth)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models/{name}/gaps", wrapper.GetModelGaps)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models/{name}/remedy", wrapper.GetModelRemedy)
@@ -19992,6 +20148,56 @@ func (response StartModelRun501JSONResponse) VisitStartModelRunResponse(w http.R
 	return err
 }
 
+type GetFamilyNavRequestObject struct {
+	Id DatasetId `json:"id"`
+}
+
+type GetFamilyNavResponseObject interface {
+	VisitGetFamilyNavResponse(w http.ResponseWriter) error
+}
+
+type GetFamilyNav200JSONResponse FamilyNav
+
+func (response GetFamilyNav200JSONResponse) VisitGetFamilyNavResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyNav401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetFamilyNav401JSONResponse) VisitGetFamilyNavResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetFamilyNav404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetFamilyNav404JSONResponse) VisitGetFamilyNavResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetRowNounRequestObject struct {
 	Id   DatasetId `json:"id"`
 	Body *SetRowNounJSONRequestBody
@@ -22220,6 +22426,56 @@ func (response ListModels404JSONResponse) VisitListModelsResponse(w http.Respons
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFinderStatesRequestObject struct {
+	Params ListFinderStatesParams
+}
+
+type ListFinderStatesResponseObject interface {
+	VisitListFinderStatesResponse(w http.ResponseWriter) error
+}
+
+type ListFinderStates200JSONResponse FinderStates
+
+func (response ListFinderStates200JSONResponse) VisitListFinderStatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFinderStates400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response ListFinderStates400JSONResponse) VisitListFinderStatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type ListFinderStates401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response ListFinderStates401JSONResponse) VisitListFinderStatesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -27395,6 +27651,9 @@ type StrictServerInterface interface {
 	// StartModelRun Run the models for an older version of a family; the run passes the cost check like any other
 	// (POST /families/{id}/models/{finder}/runs)
 	StartModelRun(ctx context.Context, request StartModelRunRequestObject) (StartModelRunResponseObject, error)
+	// GetFamilyNav Read the counts the family's side menu shows, in one call; each part is checked as its own read, and a part that cannot be read has no count
+	// (GET /families/{id}/nav)
+	GetFamilyNav(ctx context.Context, request GetFamilyNavRequestObject) (GetFamilyNavResponseObject, error)
 	// SetRowNoun Correct what one row of a family table is called, such as "card payment"; every count of that table then uses it
 	// (PUT /families/{id}/nouns)
 	SetRowNoun(ctx context.Context, request SetRowNounRequestObject) (SetRowNounResponseObject, error)
@@ -27491,6 +27750,9 @@ type StrictServerInterface interface {
 	// ListModels List every model of both paths with a verdict sentence, what it drives, what is at stake per week and its health
 	// (GET /models)
 	ListModels(ctx context.Context, request ListModelsRequestObject) (ListModelsResponseObject, error)
+	// ListFinderStates Read the last state of the four models that find things on each listed family, in one call; an id the caller may not read, or one that fails, is left out
+	// (GET /models/finders)
+	ListFinderStates(ctx context.Context, request ListFinderStatesRequestObject) (ListFinderStatesResponseObject, error)
 	// GetModel Read a model's champion, its metrics and the last 10 versions
 	// (GET /models/{name})
 	GetModel(ctx context.Context, request GetModelRequestObject) (GetModelResponseObject, error)
@@ -29818,6 +30080,32 @@ func (sh *strictHandler) StartModelRun(w http.ResponseWriter, r *http.Request, i
 	}
 }
 
+// GetFamilyNav operation middleware
+func (sh *strictHandler) GetFamilyNav(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request GetFamilyNavRequestObject
+
+	request.Id = id
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetFamilyNav(ctx, request.(GetFamilyNavRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetFamilyNav")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetFamilyNavResponseObject); ok {
+		if err := validResponse.VisitGetFamilyNavResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SetRowNoun operation middleware
 func (sh *strictHandler) SetRowNoun(w http.ResponseWriter, r *http.Request, id DatasetId) {
 	var request SetRowNounRequestObject
@@ -30750,6 +31038,32 @@ func (sh *strictHandler) ListModels(w http.ResponseWriter, r *http.Request, para
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListModelsResponseObject); ok {
 		if err := validResponse.VisitListModelsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// ListFinderStates operation middleware
+func (sh *strictHandler) ListFinderStates(w http.ResponseWriter, r *http.Request, params ListFinderStatesParams) {
+	var request ListFinderStatesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.ListFinderStates(ctx, request.(ListFinderStatesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "ListFinderStates")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(ListFinderStatesResponseObject); ok {
+		if err := validResponse.VisitListFinderStatesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
