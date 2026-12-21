@@ -37,7 +37,7 @@ const (
 )
 
 var (
-	endName      = regexp.MustCompile(`(?i)dropoff|end|finish|stop|arriv`)
+	endName      = regexp.MustCompile(`(?i)drop_?off|end|finish|stop|arriv`)
 	placeName    = regexp.MustCompile(`(?i)location|zone|station|place|borough|^pu_|pickup.*id`)
 	levelName    = regexp.MustCompile(`(?i)^level$|severity|log_level`)
 	templateName = regexp.MustCompile(`(?i)template`)
@@ -183,6 +183,8 @@ func Shape(t business.Table) string {
 		return ShapeTrip
 	case (start != "" || index != "") && cols.Fare != "":
 		return ShapeTransaction
+	case start != "" && place != "":
+		return ShapeTrip
 	case start == "" && index == "" && snapshotKey(t) && label(t) != "":
 		return ShapeSnapshot
 	}

@@ -39,6 +39,10 @@ func LabelPlan(t business.Table) (Plan, bool) {
 func buildPlan(t business.Table, shape string) Plan {
 	start, end := times(t)
 	cols := clean.FindColumns(t.Columns, start, end)
+	if shape == ShapeTrip && cols.Fare == "" && cols.Distance == "" {
+		end = ""
+		cols = clean.FindColumns(t.Columns, start, end)
+	}
 	p := Plan{Dataset: t.Dataset, Version: t.Version, Rows: t.Rows, Shape: shape, Rules: clean.Rules(cols, shape)}
 	switch shape {
 	case ShapeTrip:
@@ -64,7 +68,9 @@ func buildPlan(t business.Table, shape string) Plan {
 func planTrip(p *Plan, t business.Table, start, end string, cols clean.Columns) {
 	p.Time, p.End, p.Amount, p.Distance = start, end, cols.Fare, cols.Distance
 	p.Place = find(t, placeName, numericOrText)
-	p.Measures = []string{cols.Distance, cols.Fare, clean.Duration, clean.Fpm}
+	p.Measures = slices.DeleteFunc([]string{cols.Distance, cols.Fare, clean.Duration, clean.Fpm}, func(m string) bool {
+		return m == "" || m == clean.Fpm && (cols.Distance == "" || cols.Fare == "") || m == clean.Duration && end == ""
+	})
 	for _, m := range cols.Money {
 		if tipName.MatchString(m) {
 			p.Measures = append(p.Measures, m)

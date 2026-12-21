@@ -166,3 +166,24 @@ func TestACardNegativeAmountIsALikelyRefundNotAnImpossibleValue(t *testing.T) {
 		t.Error("a card refund is not an impossible value")
 	}
 }
+
+// FHV trips hold a pickup time and zone but no fare or distance, and their drop-off times sit before the pickups.
+// They still get a summary of rides by month, hour and zone, with no speed, fare or duration measure.
+func TestForHireTripsWithNoFareGetARideSummary(t *testing.T) {
+	fhv := loadTable(t, "fhv_trips")
+	if got := Shape(fhv); got != ShapeTrip {
+		t.Fatalf("fhv shape %q", got)
+	}
+	p, ok := BuildPlan(fhv)
+	if !ok || p.Time != "pickup_datetime" || p.Place != "p_ulocation_id" || p.End != "" || p.Amount != "" || p.Distance != "" || len(p.Measures) != 0 {
+		t.Fatalf("fhv plan %+v", p)
+	}
+	for _, r := range p.Rules {
+		if r.Column == clean.Duration || r.Column == clean.Speed {
+			t.Fatalf("a rule reads a duration the plan has no end for: %+v", r)
+		}
+	}
+	if got := Shape(loadTable(t, "telco_sessions")); got != "" {
+		t.Fatalf("telco sessions shape %q", got)
+	}
+}

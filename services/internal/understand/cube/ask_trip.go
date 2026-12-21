@@ -156,6 +156,7 @@ func (g grammar) tripMetrics() []tripMetric {
 		{id: "fare_per_mile", name: "fare per mile", formula: "sum of " + words(p.Amount) + " over sum of " + words(p.Distance) + ", clean rows", unit: "USD per mile", digits: 2,
 			columns: []string{p.Amount, p.Distance}, value: func(c Cell) float64 { return c.N["s_"+p.Amount] / max(c.N["s_"+p.Distance], 1) }, lever: ActSetPrice, verb: "pay the most per mile"},
 	}
+	out = slices.DeleteFunc(out, func(m tripMetric) bool { return slices.Contains(m.columns, "") })
 	if slices.ContainsFunc(p.Measures, func(m string) bool { return tipName.MatchString(m) }) {
 		out = append(out, tripMetric{id: "tip_share", name: "tip share", formula: "sum of tips over sum of " + words(p.Amount) + ", clean rows; cash tips are not recorded",
 			unit: "% of fare", digits: 1, columns: []string{"tip_amount", p.Amount}, value: func(c Cell) float64 { return c.N["s_tip"] / max(c.N["s_"+p.Amount], 1) },
@@ -339,6 +340,9 @@ func (g grammar) tripChanges(ctx context.Context, t tripCubes) ([]found, error) 
 	rides := monthly(t.month, func(c Cell) float64 { return c.N["rows"] })
 	fpm := monthly(t.month, func(c Cell) float64 { return c.N["s_"+p.Amount] / max(c.N["s_"+p.Distance], 1) })
 	var out []found
+	if p.Amount == "" || p.Distance == "" {
+		fpm = Series{}
+	}
 	for _, ch := range FindSteps(fpm) {
 		out = append(out, g.tripNatural(t.month, rides, ch, "fare per mile", "fare_per_mile", []string{p.Amount, p.Distance}))
 	}

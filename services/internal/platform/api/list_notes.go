@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -20,6 +21,12 @@ const (
 // listNotes says per dataset what CEAP found in it, or the next step: its top story line once told, else why not.
 func (s *Server) listNotes(ctx context.Context, datasets []dataset.Dataset, places map[string]home.Placement) []string {
 	out := make([]string, len(datasets))
+	members := map[string][]*dataset.Dataset{}
+	for i := range datasets {
+		if main := places[datasets[i].ID].Main; main != "" {
+			members[main] = append(members[main], &datasets[i])
+		}
+	}
 	limit := make(chan struct{}, listNoteReaders)
 	var wg sync.WaitGroup
 	for i := range datasets {
@@ -28,7 +35,7 @@ func (s *Server) listNotes(ctx context.Context, datasets []dataset.Dataset, plac
 		go func(i int) {
 			defer wg.Done()
 			defer func() { <-limit }()
-			out[i] = s.listNote(ctx, &datasets[i], places[datasets[i].ID])
+			out[i] = s.listNote(ctx, &datasets[i], places[datasets[i].ID], members[datasets[i].ID])
 		}(i)
 	}
 	wg.Wait()
@@ -58,7 +65,10 @@ func shareFamilyStory(datasets []dataset.Dataset, places map[string]home.Placeme
 	}
 }
 
-func (s *Server) listNote(ctx context.Context, d *dataset.Dataset, place home.Placement) string {
+// noSummary is the note of a table CEAP plans no summary for, so the list never promises one.
+const noSummary = "CEAP builds no summary for it: its columns fit no trip, customer, transaction or log shape."
+
+func (s *Server) listNote(ctx context.Context, d *dataset.Dataset, place home.Placement, members []*dataset.Dataset) string {
 	switch {
 	case d.Status == dataset.StatusFailed:
 		return "The load failed: add the file again."
@@ -80,7 +90,31 @@ func (s *Server) listNote(ctx context.Context, d *dataset.Dataset, place home.Pl
 			return "CEAP is building its summary."
 		}
 	}
+	if !s.summaryPlanned(ctx, d, members) {
+		return noSummary
+	}
 	return "CEAP builds its summary within the hour."
+}
+
+// summaryPlanned is whether a cube is planned for the table, or for a member of the family it leads. A table whose
+// profile cannot be read keeps the promise: the sweep plans it once it can.
+func (s *Server) summaryPlanned(ctx context.Context, d *dataset.Dataset, members []*dataset.Dataset) bool {
+	if s.deps.DatasetVersions == nil || s.deps.Profiles == nil {
+		return true
+	}
+	for _, m := range append([]*dataset.Dataset{d}, members...) {
+		t, err := business.LoadVersion(ctx, s.cubeSources(), m.ID, m.Version)
+		if err != nil {
+			return true
+		}
+		if _, ok := cube.BuildPlan(t); ok {
+			return true
+		}
+		if _, ok := cube.LabelPlan(t); ok {
+			return true
+		}
+	}
+	return false
 }
 
 // storyLine is the first sentence of the top statement of the version's stored story.

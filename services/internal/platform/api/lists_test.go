@@ -176,9 +176,26 @@ func TestAListNoteSaysWhatCEAPFoundOrTheNextStep(t *testing.T) {
 		{dataset.Dataset{ID: "new", Version: 1, Status: dataset.StatusReady, RowCount: 9, Schema: ready}, home.Placement{}, "CEAP builds its summary within the hour."},
 	}
 	for _, c := range cases {
-		if got := strings.TrimPrefix(s.listNote(context.Background(), &c.d, c.place), storyNote); got != c.want {
+		if got := strings.TrimPrefix(s.listNote(context.Background(), &c.d, c.place, nil), storyNote); got != c.want {
 			t.Errorf("%s: %q, want %q", c.d.ID, got, c.want)
 		}
+	}
+}
+
+// A weather table plans no cube, so its row never promises a summary; a table that fits a shape keeps the promise.
+func TestAListNoteNeverPromisesASummaryNoneIsPlannedFor(t *testing.T) {
+	cat := newShopCatalog()
+	s := NewServer(config.Config{}, Deps{DatasetVersions: cat, Profiles: cat, Home: HomeDeps{Blobs: &memBlobs{items: map[string][]byte{}}}})
+	products := cat.sets["shop_products"]
+	if got := s.listNote(context.Background(), &products, home.Placement{}, nil); got != noSummary {
+		t.Fatalf("products note %q", got)
+	}
+	orders, items := cat.sets["shop_orders"], cat.sets["shop_items"]
+	items.Schema.TimeColumn = "shipping_limit_date"
+	cat.sets["shop_items"] = items
+	cat.profiles["shop_items"] = append(cat.profiles["shop_items"], pdate("shipping_limit_date", 1100, 0))
+	if got := s.listNote(context.Background(), &orders, home.Placement{Main: "shop_orders"}, []*dataset.Dataset{&items}); got == noSummary {
+		t.Fatalf("a family whose order lines tell the story got %q", got)
 	}
 }
 

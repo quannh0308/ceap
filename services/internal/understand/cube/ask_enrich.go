@@ -59,6 +59,9 @@ func joinFailed(f *found, err error) {
 func (g grammar) tripEnriched(ctx context.Context, t tripCubes) ([]found, error) {
 	g.notes.months = monthKeys(t.month)
 	var out []found
+	if g.p.Distance == "" {
+		return out, nil
+	}
 	for _, ask := range []func(context.Context, tripCubes) (found, bool, error){g.tripWeather, g.tripHoliday, g.tripBorough, g.tripForHire} {
 		f, ok, err := ask(ctx, t)
 		if errors.Is(err, ErrOverCap) {

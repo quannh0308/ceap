@@ -52,7 +52,9 @@ func years(cells Cells) (labels []string, sums []map[string]float64) {
 func tripValues(p Plan) []Value {
 	out := []Value{col("rows"), col("clean_rows"), col("card"), col("cash"), col("impossible")}
 	for _, m := range []string{p.Distance, p.Amount, clean.Duration} {
-		out = append(out, mapValue("sums", m, "s_"+m))
+		if m != "" {
+			out = append(out, mapValue("sums", m, "s_"+m))
+		}
 	}
 	return out
 }
@@ -143,7 +145,7 @@ func tripPayment(p Plan, month Cells, labels []string, sums []map[string]float64
 }
 
 func tripFare(p Plan, month Cells, labels []string, sums []map[string]float64, digests map[string]Centroids, dsql string) Statement {
-	if len(labels) < 2 {
+	if len(labels) < 2 || p.Amount == "" || p.Distance == "" {
 		return Statement{}
 	}
 	fd, sd := "s_"+p.Amount, "s_"+p.Distance
@@ -189,11 +191,15 @@ func tripHours(p Plan, hours Cells) []Statement {
 		speed(slow, p), slow.Key[0], speed(fast, p), fast.Key[0])
 	busyText := fmt.Sprintf("%s:00 is the busiest weekday hour with %s of weekday rides (%s of %s). These are matched rides, not demand.",
 		busy.Key[0], pct(busy.N["rows"]/total), count(busy.N["rows"]), count(total))
+	busyStatement := Statement{ID: "busy_hours", Text: busyText, Value: round(100*busy.N["rows"]/total, 2), Unit: UnitShare, Denominator: "weekday rides",
+		SQL: hours.SQL, Cells: hours.Where, Chart: ChartBar, Points: rides, Size: busy.N["rows"] / total * 2}
+	if p.Distance == "" {
+		return []Statement{busyStatement}
+	}
 	return []Statement{
 		{ID: "speed_by_hour", Text: speedText, Value: round(speed(slow, p), 1), Unit: UnitMph, Denominator: "weekday rides at " + slow.Key[0] + ":00",
 			SQL: hours.SQL, Cells: hours.Where, Chart: ChartBar, Points: bars, Size: abs(change(speed(fast, p), speed(slow, p)))},
-		{ID: "busy_hours", Text: busyText, Value: round(100*busy.N["rows"]/total, 2), Unit: UnitShare, Denominator: "weekday rides",
-			SQL: hours.SQL, Cells: hours.Where, Chart: ChartBar, Points: rides, Size: busy.N["rows"] / total * 2},
+		busyStatement,
 	}
 }
 
@@ -233,6 +239,9 @@ func groupPlaces(places Cells) (all []*place, total float64) {
 // slowestBusy is the slowest of the busiest places by day, with enough rides by day and at night to compare.
 func slowestBusy(p Plan, top []*place) *place {
 	var slow *place
+	if p.Distance == "" {
+		return nil
+	}
 	for _, pl := range top {
 		if pl.day1 && pl.nite1 && pl.day.N["rows"] >= MinPlaceRides && (slow == nil || speed(pl.day, p) < speed(slow.day, p)) {
 			slow = pl
