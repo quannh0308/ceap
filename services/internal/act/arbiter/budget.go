@@ -190,6 +190,16 @@ func recipeKeys(p *Pending) []BudgetKey {
 	return []BudgetKey{{PK: sharedBudgetPrefix + p.Action.PersonKey, Cap: limit}}
 }
 
+// ReleaseFailed gives back the day budget a recipe route or hand-off reserved when its delivery failed for good, so
+// the person or zone can be reached again that day.
+func ReleaseFailed(ctx context.Context, s BudgetStore, day string, p Pending) error {
+	keys := recipeKeys(&p)
+	if len(keys) == 0 {
+		return nil
+	}
+	return s.Release(ctx, day, keys)
+}
+
 func orderAsks(asks []Pending) []Pending {
 	sorted := make([]Pending, len(asks))
 	copy(sorted, asks)

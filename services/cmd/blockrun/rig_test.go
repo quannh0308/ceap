@@ -105,7 +105,16 @@ func (m *memBudgets) Preempt(context.Context, string, []arbiter.BudgetKey, store
 	return false, nil
 }
 
-func (m *memBudgets) Release(context.Context, string, []arbiter.BudgetKey) error { return nil }
+func (m *memBudgets) Release(_ context.Context, day string, keys []arbiter.BudgetKey) error {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	for _, k := range keys {
+		if m.used[k.PK+day] > 0 {
+			m.used[k.PK+day]--
+		}
+	}
+	return nil
+}
 
 func (m *memBudgets) ListRunActions(_ context.Context, runID string) ([]store.Action, error) {
 	m.mu.Lock()
@@ -121,9 +130,10 @@ func (m *memBudgets) ListRunActions(_ context.Context, runID string) ([]store.Ac
 }
 
 // execute is the fake executor: every allowed action of the run is delivered, or failed when fail names it.
-func (m *memBudgets) execute(runID string, fail map[string]bool) {
+func (m *memBudgets) execute(runID string, fail map[string]bool) int {
 	m.mu.Lock()
 	defer m.mu.Unlock()
+	failed := 0
 	for id := range m.actions {
 		a := m.actions[id]
 		if a.RunID != runID || a.Status != store.StatusAllowed {
@@ -132,9 +142,11 @@ func (m *memBudgets) execute(runID string, fail map[string]bool) {
 		a.Status, a.ExecutedAt = store.StatusExecuted, testNow
 		if fail[a.Subject] {
 			a.Status, a.Reason = store.StatusFailed, "delivery_failed"
+			failed++
 		}
 		m.actions[id] = a
 	}
+	return failed
 }
 
 type memRuns struct{ runs map[string]store.Run }
@@ -198,6 +210,7 @@ type rig struct {
 	optOuts  *memOptOuts
 	invokes  int
 	failOnce map[string]bool
+	failCost time.Duration
 	sleeps   []time.Duration
 	restore  func()
 }
@@ -230,7 +243,7 @@ func newRigQuiet() *rig {
 			g.invokes++
 			var in struct{ RunID string }
 			_ = json.Unmarshal(payload, &in)
-			g.budgets.execute(in.RunID, g.failOnce)
+			clock = clock.Add(time.Duration(g.budgets.execute(in.RunID, g.failOnce)) * g.failCost)
 			return nil
 		}}}
 	world.setupOnce.Do(func() {})

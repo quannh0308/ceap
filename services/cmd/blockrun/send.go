@@ -14,6 +14,8 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/act/arbiter"
 	"github.com/quannh0308/ceap/services/internal/act/executor/appcall"
+	"github.com/quannh0308/ceap/services/internal/act/executor/ask"
+	"github.com/quannh0308/ceap/services/internal/act/executor/route"
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
@@ -37,6 +39,26 @@ const (
 
 // SendBackoff is the wait before each retry of a transient executor failure.
 var SendBackoff = []time.Duration{time.Second, 4 * time.Second, 16 * time.Second}
+
+// SendTimeBudget bounds the executor calls of one send block, inside blockrun's 300 s limit with room to write the
+// lists after.
+var SendTimeBudget = 240 * time.Second
+
+// ActionWorst is the longest one route action can hold the executor: every try times out and every backoff is slept.
+var ActionWorst = time.Duration(route.Retries+1)*ask.WebhookTimeout + sumDurations(route.Backoffs)
+
+const (
+	ReasonOutOfTime = "not tried: the send ran out of time, the next run tries again"
+	ReasonRouteDown = "not tried: the route failed every action of the batch before"
+)
+
+func sumDurations(ds []time.Duration) time.Duration {
+	var t time.Duration
+	for _, d := range ds {
+		t += d
+	}
+	return t
+}
 
 type optOutReader interface {
 	FindOptedOut(ctx context.Context, programID string, personKeys []string) (map[string]bool, error)
@@ -263,16 +285,46 @@ func deliver(ctx context.Context, b *runner.BlockInput, s mr.SendSettings, list 
 	}
 	lim := app.RateLimit{PerSecond: max(b.Recipe.RateLimit.PerSecond, 0.1), Burst: max(b.Recipe.RateLimit.Burst, 1)}
 	treated := treatedRows(list)
-	for start := 0; start < len(treated); start += lim.Burst {
-		batch := treated[start:min(start+lim.Burst, len(treated))]
+	deadline := sendDeadline(ctx)
+	for start, batchNo := 0, 0; start < len(treated); batchNo++ {
+		n := min(lim.Burst, len(treated)-start, int(deadline.Sub(world.Now())/ActionWorst))
+		if n <= 0 {
+			res.failed += notTried(list, treated[start:], ReasonOutOfTime)
+			break
+		}
+		batch := treated[start : start+n]
+		start += n
 		if err := paceBatch(ctx, b.Flow.RecipeID, lim, len(batch)); err != nil {
 			return sendResult{}, nil, err
 		}
-		if err := sendBatch(ctx, b, spec, version, kind, list, batch, start/lim.Burst, &res); err != nil {
+		before := res
+		if err := sendBatch(ctx, b, spec, version, kind, list, batch, batchNo, deadline, &res); err != nil {
 			return sendResult{}, nil, err
+		}
+		if res.sent == before.sent && res.failed > before.failed {
+			res.failed += notTried(list, treated[start:], ReasonRouteDown)
+			break
 		}
 	}
 	return finishLists(ctx, b, list, res)
+}
+
+// sendDeadline is when the send stops handing actions to the executor: the time budget from now, or earlier when the
+// Lambda ends sooner.
+func sendDeadline(ctx context.Context) time.Time {
+	end := world.Now().Add(SendTimeBudget)
+	if d, ok := ctx.Deadline(); ok && d.Add(-60*time.Second).Before(end) {
+		return d.Add(-60 * time.Second)
+	}
+	return end
+}
+
+// notTried marks rows the send never handed to the executor as failed with the reason; they reserved no budget.
+func notTried(list []Unit, rows []int, reason string) int {
+	for _, i := range rows {
+		list[i].SendStatus, list[i].DropReason = SendFailed, reason
+	}
+	return len(rows)
 }
 
 func treatedRows(list []Unit) []int {
@@ -366,7 +418,7 @@ func actionRunID(b *runner.BlockInput, batch int) string {
 }
 
 // sendBatch arbitrates one batch, hands the allowed actions to the executor and reads back what each action did.
-func sendBatch(ctx context.Context, b *runner.BlockInput, spec program.Spec, version int, kind string, list []Unit, rows []int, batch int, res *sendResult) error {
+func sendBatch(ctx context.Context, b *runner.BlockInput, spec program.Spec, version int, kind string, list []Unit, rows []int, batch int, deadline time.Time, res *sendResult) error {
 	runID := actionRunID(b, batch)
 	if err := world.Send.Runs.PutRun(ctx, store.Run{RunID: runID, ProgramID: spec.Program, ProgramVersion: version, Mode: store.ModeLive, Status: store.StatusRunning,
 		RunDay: b.Flow.RunDay, StartedAt: world.Now().UTC(), ApprovedBy: approvedBy(b)}); err != nil && !errors.Is(err, store.ErrRunExists) {
@@ -378,7 +430,8 @@ func sendBatch(ctx context.Context, b *runner.BlockInput, spec program.Spec, ver
 		u.ActionID = fmt.Sprintf("%s-%05d", runID, i)
 		pending = append(pending, recipePending(b, spec, kind, runID, *u))
 	}
-	decisions, err := arbiter.ArbitrateBatch(ctx, world.Send.Budgets, arbiter.UTCDay(world.Now()), pending)
+	day := arbiter.UTCDay(world.Now())
+	decisions, err := arbiter.ArbitrateBatch(ctx, world.Send.Budgets, day, pending)
 	if err != nil {
 		return transient(err)
 	}
@@ -389,11 +442,29 @@ func sendBatch(ctx context.Context, b *runner.BlockInput, spec program.Spec, ver
 		}
 	}
 	if allowed > 0 {
-		if err := invokeWithRetry(ctx, b, runID, kind, res); err != nil {
+		if err := invokeWithRetry(ctx, b, runID, kind, deadline, res); err != nil {
 			return err
 		}
 	}
-	return readOutcomes(ctx, runID, list, rows, decisions, res)
+	failed, err := readOutcomes(ctx, runID, list, rows, decisions, res)
+	if err != nil {
+		return err
+	}
+	return releaseFailed(ctx, day, pending, failed)
+}
+
+// releaseFailed gives back the day budget of every action the executor reported failed for good.
+func releaseFailed(ctx context.Context, day string, pending []arbiter.Pending, failed map[string]bool) error {
+	for j := range pending {
+		p := pending[j]
+		if !failed[p.Action.ActionID] {
+			continue
+		}
+		if err := arbiter.ReleaseFailed(ctx, world.Send.Budgets, day, p); err != nil {
+			return transient(err)
+		}
+	}
+	return nil
 }
 
 func approvedBy(b *runner.BlockInput) string {
@@ -418,25 +489,24 @@ func recipePending(b *runner.BlockInput, spec program.Spec, kind, runID string, 
 
 // invokeWithRetry calls the executor and retries a transient failure 3 times with backoff; a stub plan forces the
 // first tries to fail, so a live check can see the retry.
-func invokeWithRetry(ctx context.Context, b *runner.BlockInput, runID, kind string, res *sendResult) error {
+func invokeWithRetry(ctx context.Context, b *runner.BlockInput, runID, kind string, deadline time.Time, res *sendResult) error {
 	payload, _ := json.Marshal(map[string]string{"runId": runID, "kind": kind})
 	forced := 0
 	if b.Flow.Stub != nil {
 		forced = b.Flow.Stub.TransientFails[mr.BlockSend+"_executor"]
 	}
+	ctx, cancel := context.WithDeadline(ctx, deadline)
+	defer cancel()
 	var err error
 	for try := 0; try <= SendRetries; try++ {
-		if try > 0 {
-			res.retried++
-			if e := world.Send.Sleep(ctx, SendBackoff[try-1]); e != nil {
-				return transient(e)
-			}
+		if stop, e := waitToRetry(ctx, try, deadline, res); stop || e != nil {
+			return e
 		}
 		if try < forced {
 			err = &runner.BlockTransient{Words: "stub: the executor call was throttled"}
 			continue
 		}
-		if err = world.Send.Invoke(ctx, payload); err == nil {
+		if err = world.Send.Invoke(ctx, payload); err == nil || ctx.Err() != nil {
 			return nil
 		}
 		var tr *runner.BlockTransient
@@ -447,11 +517,27 @@ func invokeWithRetry(ctx context.Context, b *runner.BlockInput, runID, kind stri
 	return err
 }
 
-func readOutcomes(ctx context.Context, runID string, list []Unit, rows []int, decisions []arbiter.Decision, res *sendResult) error {
+// waitToRetry sleeps the backoff before a retry; it stops the retries when the backoff would pass the deadline.
+func waitToRetry(ctx context.Context, try int, deadline time.Time, res *sendResult) (bool, error) {
+	if try == 0 {
+		return false, nil
+	}
+	if world.Now().Add(SendBackoff[try-1]).After(deadline) {
+		return true, nil
+	}
+	res.retried++
+	if err := world.Send.Sleep(ctx, SendBackoff[try-1]); err != nil {
+		return true, transient(err)
+	}
+	return false, nil
+}
+
+func readOutcomes(ctx context.Context, runID string, list []Unit, rows []int, decisions []arbiter.Decision, res *sendResult) (map[string]bool, error) {
 	actions, err := world.Send.Actions.ListRunActions(ctx, runID)
 	if err != nil {
-		return transient(err)
+		return nil, transient(err)
 	}
+	failed := map[string]bool{}
 	byID := map[string]store.Action{}
 	for j := range actions {
 		a := actions[j]
@@ -477,9 +563,10 @@ func readOutcomes(ctx context.Context, runID string, list []Unit, rows []int, de
 		default:
 			u.SendStatus, u.DropReason = SendFailed, cmp.Or(a.Reason, "the executor did not report this action")
 			res.failed++
+			failed[u.ActionID] = ok && a.Status == store.StatusFailed
 		}
 	}
-	return nil
+	return failed, nil
 }
 
 func finishLists(ctx context.Context, b *runner.BlockInput, list []Unit, res sendResult) (sendResult, []Unit, error) {
