@@ -145,14 +145,28 @@ func checkAsk(f home.Family, p cube.Plan) cube.AskCheck {
 	return cube.CheckAsk(f.Table(p.TimeFrom.Dataset), p.Shape)
 }
 
-// feedOf is whether the plan's data still gets rows, read from the table its time comes from.
+// feedOf is whether the plan's data still gets rows, read from the table its time comes from. Data that stopped
+// stopped on the family's last day, the end the brief names: subscribers who signed up until January 2025 and left
+// until December 2025 stopped in December 2025.
 func feedOf(f home.Family, p cube.Plan, now time.Time) cube.Feed {
+	feed := cube.ReadFeed(f.Table(p.Dataset), p, now)
 	if l := p.TimeFrom; l != nil {
 		q := p
 		q.Time = l.Column
-		return cube.ReadFeed(f.Table(l.Dataset), q, now)
+		feed = cube.ReadFeed(f.Table(l.Dataset), q, now)
 	}
-	return cube.ReadFeed(f.Table(p.Dataset), p, now)
+	if feed.Live || feed.End.IsZero() {
+		return feed
+	}
+	for _, m := range f.Members {
+		if _, to, ok := home.DataSpan(m); ok {
+			if end, err := time.Parse(time.DateOnly, to); err == nil && end.After(feed.End) {
+				feed.End = end
+			}
+		}
+	}
+	feed.Live = !feed.End.Before(now.AddDate(0, 0, -cube.FeedDays))
+	return feed
 }
 
 func labelPlan(tables []business.Table) (cube.Plan, bool) {

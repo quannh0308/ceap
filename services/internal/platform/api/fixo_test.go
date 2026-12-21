@@ -67,3 +67,15 @@ func TestOrderLinesCountOnTheirOrdersPurchaseDateAndItsEnd(t *testing.T) {
 		t.Fatalf("the data ends with its orders: %+v", feed)
 	}
 }
+
+// Telco, walk 7: subscribers signed up until 1 Jan 2025 and their complaints run to 31 Dec 2025, the end the brief names.
+func TestDataThatStoppedEndsOnTheFamilysLastDay(t *testing.T) {
+	day := func(s string) *string { return &s }
+	subs := business.Table{Dataset: "subs", Version: 1, Time: "signup_date", Columns: []dataset.ColumnProfile{{Name: "signup_date", Min: day("2022-07-01"), Max: day("2025-01-01")}}}
+	complaints := business.Table{Dataset: "complaints", Version: 1, Time: "opened_at", Columns: []dataset.ColumnProfile{{Name: "opened_at", Min: day("2022-08-01"), Max: day("2025-12-31 10:00:00")}}}
+	f := home.Family{Members: []home.Member{{Table: subs}, {Table: complaints}}}
+	feed := feedOf(f, cube.Plan{Dataset: "subs", Time: "signup_date"}, time.Date(2026, 12, 21, 0, 0, 0, 0, time.UTC))
+	if feed.Live || feed.Stopped() != "The data stopped on 31 Dec 2025, so its plans are worked examples." {
+		t.Fatalf("%+v %q", feed, feed.Stopped())
+	}
+}
