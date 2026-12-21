@@ -45,8 +45,8 @@ export function TrustDetails({ recipe, trust }: { recipe?: Recipe; trust?: Model
     <>
       <SureFold recipe={recipe} trust={trust} />
       <details className="evidence recipe">
-        <summary>Recipe</summary>
-        {recipe ? <ValueRows rows={listRecipe(recipe, trust)} label="Recipe" /> : <p className="muted">Recipe not recorded.</p>}
+        <summary>How this version was made</summary>
+        {recipe ? <ValueRows rows={listRecipe(recipe, trust)} label="How this version was made" /> : <p className="muted">Not recorded.</p>}
       </details>
     </>
   );

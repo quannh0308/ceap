@@ -12,7 +12,7 @@ function isProgramModel(recipe?: Recipe): boolean {
 }
 
 export function describeTrust(recipe?: Recipe, trust?: ModelTrust): string {
-  if (!recipe && !trust) return 'Recipe not recorded: this version was trained before CEAP saved recipes.';
+  if (!recipe && !trust) return 'How this version was made is not recorded: it was trained before CEAP kept that record.';
   const failed = (trust?.checks ?? []).filter((c) => !c.passed);
   if (failed.length > 0) return `Not trusted: ${failed.map((c) => `${c.name} check failed (${c.detail})`).join('; ')}.`;
   return describeCalibrated(trust?.calibrationAfter, isProgramModel(recipe));

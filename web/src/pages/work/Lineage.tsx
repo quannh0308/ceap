@@ -16,7 +16,7 @@ export function LineageStrip({ lineage }: { lineage: Lineage }) {
         ))}
       </ol>
       {(lineage.otherUnitSources ?? 0) > 0 && <p className="muted">{lineage.otherUnitSources === 1 ? '1 source' : `${lineage.otherUnitSources} sources`} in another unit.</p>}
-      <p className="muted">Each node opens its page. The source tables and features come from the model's recipe.</p>
+      <p className="muted">Each node opens its page. The source tables and features come from how the model's version was made.</p>
     </>
   );
 }

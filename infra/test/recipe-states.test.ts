@@ -1,5 +1,6 @@
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { RECIPE_RUNS_DAYS } from '../lib/foundation-stack';
+import { REJECTS_COLUMNS, TARGET_LIST_COLUMNS, rejectsTable, targetListTable } from '../lib/lake-tables';
 import { RECIPE_FLOWS, RECIPE_RETRY } from '../lib/recipe-states';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
 
@@ -53,4 +54,11 @@ test('the API starts the recipe flows and cannot read the arm secrets', () => {
   expect(policies).toContain('stateMachine:ceap-test-recipe-score');
   expect(policies).toContain('recipe-arms');
   control.hasResourceProperties('AWS::Lambda::Function', { Environment: { Variables: Match.objectLike({ CEAP_RECIPE_STATE_MACHINES: Match.stringLikeRegexp('ceap-test-recipe-train') }) } });
+});
+
+test('the target list has the columns of the design, and person lists go to the personal bucket by name', () => {
+  expect(TARGET_LIST_COLUMNS.map((c) => c[0])).toEqual(['list_date', 'recipe_version', 'model_version', 'run_id', 'trigger', 'unit_kind', 'unit_key', 'arm', 'score', 'rank', 'reason', 'practice', 'sent_at', 'send_status', 'drop_reason']);
+  expect(REJECTS_COLUMNS.find((c) => c[0] === 'reason')?.[2]).toBe(true);
+  expect(targetListTable('nyc_yellow', 'nyc-yellow-busy-zone-hours')).toBe('ds_nyc_yellow__targets_nyc_yellow_busy_zone_hours');
+  expect(rejectsTable('online_retail_full', 'retail-repeat-buyers')).toBe('ds_online_retail_full__rejects_retail_repeat_buyers');
 });

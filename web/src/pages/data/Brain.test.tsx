@@ -150,8 +150,8 @@ test('the brain page shows each model in plain words, with drivers, ranked actio
   expect(within(risk).getByText('How we measured')).toBeInTheDocument();
   expect(risk.querySelector('p.verdict')).not.toHaveTextContent(/AUC/);
   expect(risk.querySelector('p.trust-line')).toHaveTextContent('Trust: passed all label checks; chances are calibrated (calibration error 0.021).');
-  expect(within(risk).getByText('Recipe')).toBeInTheDocument();
-  expect(screen.getByRole('region', { name: 'The customer buys again within 6 months' }).querySelector('p.trust-line')).toHaveTextContent('Recipe not recorded');
+  expect(within(risk).getByText('How this version was made')).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'The customer buys again within 6 months' }).querySelector('p.trust-line')).toHaveTextContent('How this version was made is not recorded');
   expect(screen.getByRole('region', { name: 'The customer buys again within 6 months' })).toHaveTextContent('Not used');
   expect(screen.getByRole('region', { name: 'The customer answers a CEAP ask' })).toHaveTextContent('CEAP has not sent an ask yet');
   const loop = screen.getByRole('region', { name: 'Learning loop' });
@@ -253,7 +253,7 @@ test('an outcome with no trained version shows its label counts, not an empty re
   expect(region).toHaveTextContent('Labels in this data: 57 of 5,000 transactions have this outcome (1.1%).');
   expect(region.querySelector('p.trust-line')).toBeNull();
   expect(within(region).queryByText('How we measured')).toBeNull();
-  expect(within(region).queryByText('Recipe')).toBeNull();
+  expect(within(region).queryByText('How this version was made')).toBeNull();
   expect(screen.getByRole('region', { name: 'The account gets a first card' })).toHaveTextContent('Needs more data');
 });
 

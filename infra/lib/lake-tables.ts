@@ -17,6 +17,43 @@ export const RESULTS_ERRORS_PREFIX = 'firehose/results-errors/';
 type Column = [name: string, type: string, required: boolean];
 type Partition = [column: string, transform: string];
 
+export const TARGET_LIST_COLUMNS: Column[] = [
+  ['list_date', 'date', true],
+  ['recipe_version', 'int', true],
+  ['model_version', 'int', true],
+  ['run_id', 'string', true],
+  ['trigger', 'string', true],
+  ['unit_kind', 'string', true],
+  ['unit_key', 'string', true],
+  ['arm', 'string', true],
+  ['score', 'double', false],
+  ['rank', 'int', false],
+  ['reason', 'string', false],
+  ['practice', 'boolean', true],
+  ['sent_at', 'timestamp', false],
+  ['send_status', 'string', false],
+  ['drop_reason', 'string', false],
+];
+
+export const REJECTS_COLUMNS: Column[] = [
+  ['list_date', 'date', true],
+  ['recipe_version', 'int', true],
+  ['run_id', 'string', true],
+  ['unit_kind', 'string', true],
+  ['unit_key', 'string', true],
+  ['reason', 'string', true],
+];
+
+export const REJECTS_KEEP_DAYS = 90;
+
+export function targetListTable(family: string, recipeId: string): string {
+  return `ds_${family}__targets_${recipeId.replace(/-/g, '_')}`;
+}
+
+export function rejectsTable(family: string, recipeId: string): string {
+  return `ds_${family}__rejects_${recipeId.replace(/-/g, '_')}`;
+}
+
 export const GAPS_COLUMNS: Column[] = [
   ['run_id', 'string', true],
   ['program', 'string', true],

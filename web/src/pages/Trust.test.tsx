@@ -29,7 +29,7 @@ const TRUST: ModelTrust = {
 };
 
 test('the trust line comes first and says why a model can or cannot be trusted', () => {
-  expect(describeTrust()).toBe('Recipe not recorded: this version was trained before CEAP saved recipes.');
+  expect(describeTrust()).toBe('How this version was made is not recorded: it was trained before CEAP kept that record.');
   expect(describeTrust(RECIPE, TRUST)).toBe('Trust: passed all label checks; scores are ranked raw; calibration error after calibration 0.020 (used only to promote).');
   expect(describeTrust({ path: 'brain' }, TRUST)).toBe('Trust: passed all label checks; chances are calibrated (calibration error 0.020).');
   expect(describeTrust({ path: 'brain' }, { ...TRUST, calibrationAfter: 0.09 })).toMatch(/off by 0.090 after calibration/);
@@ -77,13 +77,13 @@ test('the card keeps intervals, the reliability table and the recipe in closed f
   await userEvent.click(screen.getByText('95% intervals and reliability table'));
   expect(sure.open).toBe(true);
   expect(screen.getByRole('table', { name: /Reliability table/ })).toBeInTheDocument();
-  const fold = screen.getByText('Recipe');
+  const fold = screen.getByText('How this version was made');
   await userEvent.click(fold);
-  expect(screen.getByRole('list', { name: 'Recipe' })).toHaveTextContent('scale_pos_weight 3');
+  expect(screen.getByRole('list', { name: 'How this version was made' })).toHaveTextContent('scale_pos_weight 3');
 });
 
 test('an old version says the recipe was not recorded and does not fail', () => {
   render(<><TrustLine /><TrustDetails /></>);
-  expect(screen.getByText(/Recipe not recorded: this version/)).toBeInTheDocument();
-  expect(screen.getByText('Recipe not recorded.')).toBeInTheDocument();
+  expect(screen.getByText(/How this version was made is not recorded/)).toBeInTheDocument();
+  expect(screen.getByText('Not recorded.')).toBeInTheDocument();
 });
