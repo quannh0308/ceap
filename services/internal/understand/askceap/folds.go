@@ -1,6 +1,7 @@
 package askceap
 
 import (
+	"cmp"
 	"fmt"
 	"regexp"
 	"slices"
@@ -310,7 +311,7 @@ func foldTemplateWord(s *Scope, p Plan) Plan {
 	if !t.Cube {
 		cubeT, base = s.cubeOf(t), t
 	}
-	if cubeT == nil || base == nil || cubeT.Shape != cube.ShapeLog || !hasColumn(base, cubeT.Keys["band"]) {
+	if cubeT == nil || base == nil || cubeT.Shape != cube.ShapeLog || !hasColumn(base, cmp.Or(cubeT.Keys["text"], cubeT.Keys["band"])) {
 		return p
 	}
 	filters, ok := templateFilters(t, cubeT, base, p.Filters)
@@ -329,7 +330,7 @@ func foldTemplateWord(s *Scope, p Plan) Plan {
 // templateFilters are a log plan's filters on the base table, with a filter on a word that its column cannot hold,
 // such as source = DataNode, as a template filter on the word; ok when there is such a word and every filter moves.
 func templateFilters(t, cubeT, base *Table, fs []Filter) ([]Filter, bool) {
-	template := cubeT.Keys["band"]
+	template := cmp.Or(cubeT.Keys["text"], cubeT.Keys["band"])
 	word := false
 	var out []Filter
 	for _, f := range fs {
@@ -338,7 +339,7 @@ func templateFilters(t, cubeT, base *Table, fs []Filter) ([]Filter, bool) {
 			col, known = base.Column(cubeT.Keys["extra"])
 		}
 		switch {
-		case known && col.Name != template && notHeldWord(col, f):
+		case known && col.Name != template && (notHeldWord(col, f) || col.Name == cubeT.Keys["band"] && f.Op == OpContains):
 			out, word = append(out, Filter{Column: template, Op: OpContains, Value: f.Value}), true
 		case !t.Cube:
 			out = append(out, f)

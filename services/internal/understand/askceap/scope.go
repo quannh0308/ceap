@@ -80,7 +80,7 @@ type Table struct {
 	// People is the column whose distinct values are the people a base table counts, such as a customer's unique id.
 	People string `json:"people,omitempty"`
 	// Keys are the base columns a cube's keys hold, by key: on a log cube kind holds the level, band the template and
-	// extra the source.
+	// extra the source, and text names the base column that holds a template's words when band holds its id.
 	Keys map[string]string `json:"-"`
 	// Links are the family tables a base table borrows columns from by their keys, such as the order's purchase time
 	// and the product's category on an order line; their columns are listed among the table's own.

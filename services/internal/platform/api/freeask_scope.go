@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -32,7 +33,7 @@ func cubeTable(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Tab
 		out.Units["_duration"] = "seconds"
 	}
 	out.Time = p.Time
-	out.Keys = cubeKeyColumns(p)
+	out.Keys = cubeKeyColumns(p, base)
 	out.Derived = askceap.DerivedFor(&out)
 	out.Columns = cubeKeys(p, base)
 	if p.Outcome != "" {
@@ -45,15 +46,25 @@ func cubeTable(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Tab
 	return out
 }
 
-// cubeKeyColumns are the base columns the cube's keys hold.
-func cubeKeyColumns(p *cube.Plan) map[string]string {
+var logTextName = regexp.MustCompile(`(?i)(event|message|msg|template|content)`)
+
+// cubeKeyColumns are the base columns the cube's keys hold. A log cube whose template key holds ids, such as t29, also
+// names the base column with the template's words, such as event_type.
+func cubeKeyColumns(p *cube.Plan, base *askceap.Table) map[string]string {
 	switch p.Shape {
 	case cube.ShapeTrip:
 		return map[string]string{"place": p.Place}
 	case cube.ShapeTransaction:
 		return map[string]string{"kind": p.Type}
 	case cube.ShapeLog:
-		return map[string]string{"kind": p.Level, "band": p.Template, "extra": p.Source}
+		keys := map[string]string{"kind": p.Level, "band": p.Template, "extra": p.Source}
+		for _, c := range base.Columns {
+			if c.Name != p.Template && !c.Hidden && !c.Number() && !c.Time && logTextName.MatchString(c.Name) && !strings.HasSuffix(strings.ToLower(c.Name), "id") {
+				keys["text"] = c.Name
+				break
+			}
+		}
+		return keys
 	}
 	return nil
 }

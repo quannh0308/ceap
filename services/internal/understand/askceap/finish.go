@@ -101,6 +101,9 @@ func noNumber(checked *Checked, r *Result) string {
 	if len(r.Groups) == 0 && r.Hidden == 0 {
 		return FoundNothing
 	}
+	if len(r.Groups) == 0 && len(checked.Plan.Groups) == 0 {
+		return "Fewer than 20 rows match this question, and CEAP shows no count under 20, so it shows no number."
+	}
 	if len(r.Groups) == 0 {
 		return "No group holds at least 20 rows for this question, so CEAP shows no number."
 	}

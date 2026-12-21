@@ -58,7 +58,7 @@ func TestTrapAPlanOnAGrainTheCubeNeverWroteIsRefused(t *testing.T) {
 
 func TestTrapAnEmptyResultSaysFoundNothingNotTheFloor(t *testing.T) {
 	p := Plan{Table: "ds_nyc_yellow__cube", Grain: "month", Measures: []Measure{{Name: "rides", Measure: "rows"}}, Limit: 1}
-	for hidden, want := range map[string]string{"0": FoundNothing, "1": "No group holds at least 20 rows for this question, so CEAP shows no number."} {
+	for hidden, want := range map[string]string{"0": FoundNothing, "1": "Fewer than 20 rows match this question, and CEAP shows no count under 20, so it shows no number."} {
 		r := newRig(planReply(p))
 		r.runner.answers = func(sql string) [][]string {
 			if strings.Contains(sql, "AS hidden") {
