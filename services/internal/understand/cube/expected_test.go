@@ -125,3 +125,34 @@ func TestBlanksSpreadOverACommonValueAreAGap(t *testing.T) {
 		t.Fatal("a common value blank on some rows is a gap")
 	}
 }
+
+type queuedRows struct {
+	answers [][]readout.Row
+	sqls    []string
+}
+
+func (f *queuedRows) RunQuery(_ context.Context, sql string, _ []string) ([]readout.Row, error) {
+	f.sqls = append(f.sqls, sql)
+	out := f.answers[0]
+	f.answers = f.answers[1:]
+	return out, nil
+}
+
+// Weather stations: 13,761 of 44,415 never write an observation time, and they hold 76% of its blanks.
+func TestAColumnSomeStationsNeverRecordReadsAsExpected(t *testing.T) {
+	tbl := business.Table{Dataset: "noaa", Version: 2, Rows: 38_294_489, Key: []string{"id"}, Columns: []dataset.ColumnProfile{
+		{Name: "id", DistinctCount: 44_430}, {Name: "obs_time", NullCount: 19_550_405, DistinctCount: 1441}}}
+	q := &queuedRows{answers: [][]readout.Row{{{"44415", "13761", "24797", "14820997", "19550405"}}}}
+	got, err := FindExpectedEmpty(context.Background(), q, tbl)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := "Not recorded at all for 13,761 of 44,415 id values, and only on some rows of others: the source leaves it out, as expected."
+	if len(got) != 1 || got[0].Column != "obs_time" || got[0].Rows != 19_550_405 || got[0].Text != want || len(q.sqls) != 1 || !strings.Contains(q.sqls[0], `GROUP BY 1`) {
+		t.Fatalf("starts = %+v sqls %v", got, q.sqls)
+	}
+	q = &queuedRows{answers: [][]readout.Row{{{"44415", "100", "24797", "1000000", "19550405"}}}}
+	if got, _ := FindExpectedEmpty(context.Background(), q, tbl); len(got) != 0 {
+		t.Fatalf("blanks spread over stations that record it are a gap: %+v", got)
+	}
+}
