@@ -51,6 +51,7 @@ export const FINDER_MODULES: Record<string, string> = {
 };
 export const FINDER_TIMEOUT_MINUTES = 60;
 export const RECIPE_JOB = 'recipe';
+export const RECIPE_TRIAL_JOB = 'recipe-trial';
 export const RECIPE_MODULES = `${BRAIN_MODULES},${PROGRAM_MODULES},${SKLEARN}`;
 
 export interface IngestJobsProps {
@@ -90,6 +91,7 @@ export class IngestJobs extends Construct {
   readonly cubeJobName: string;
   readonly finderJobNames: Record<string, string>;
   readonly recipeJobName: string;
+  readonly recipeTrialJobName: string;
   readonly securityConfiguration: string;
   readonly library: assets.Asset;
 
@@ -131,13 +133,16 @@ export class IngestJobs extends Construct {
     this.taxiLoadJobName = this.createJob(config, 'taxi-load', { ...args, '--landing_uri': props.landing.s3UrlForObject(TAXI_LANDING_KEY), '--state_table': stateTableName(config) }, security).ref;
     this.finderJobNames = this.createFinderJobs(props, { ...stateArgs, ...props.personal.args }, security);
     this.createProof(config, args, security);
-    this.recipeJobName = this.createRecipeJob(props, brainArgs, security);
+    [this.recipeJobName, this.recipeTrialJobName] = this.createRecipeJobs(props, brainArgs, security);
   }
 
-  // createRecipeJob is the one Glue job of the recipe flows' heavy blocks; it reads and writes run outputs under executions/ only.
-  private createRecipeJob(props: IngestJobsProps, args: Record<string, string>, security: string): string {
+  // createRecipeJobs are the Glue jobs of the recipe flows' heavy blocks, and the Flex one their experiment trials run on; both read and write run outputs under executions/ only.
+  private createRecipeJobs(props: IngestJobsProps, args: Record<string, string>, security: string): [string, string] {
     this.role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject'], resources: [props.artifacts.arnForObjects(`${RECIPE_RUNS_PREFIX}*`)] }));
-    return this.createJob(props.config, RECIPE_JOB, { ...args, '--additional-python-modules': RECIPE_MODULES }, security).ref;
+    const jobArgs = { ...args, '--additional-python-modules': RECIPE_MODULES };
+    const trial = this.createJob(props.config, RECIPE_TRIAL_JOB, jobArgs, security);
+    trial.executionClass = 'FLEX';
+    return [this.createJob(props.config, RECIPE_JOB, jobArgs, security).ref, trial.ref];
   }
 
   private createIngestRole(props: IngestJobsProps): iam.Role {

@@ -65,19 +65,23 @@ class Context:
         self.s3.put_object(Bucket=self.bucket, Key=key, Body=body)
         return key
 
-    def glue_cost(self, workers: int = 2, flex: bool = False) -> float:
-        seconds = max(time.time() - self.started, MIN_SECONDS)
-        rate = FLEX_USD_HOUR if flex else DPU_USD_HOUR
+    flex: bool = False
+
+    def glue_cost_of(self, seconds: float, workers: int = 2) -> float:
+        rate = FLEX_USD_HOUR if self.flex else DPU_USD_HOUR
         return round(workers * rate * seconds / 3600, 4)
+
+    def glue_cost(self) -> float:
+        return self.glue_cost_of(max(time.time() - self.started, MIN_SECONDS))
 
 
 Handler = Callable[[Context], Result]
 
 
 def handlers() -> dict[str, Handler]:
-    from ceap_jobs.blocks import train
+    from ceap_jobs.blocks import experiment, train
 
-    return {"target": train.run_target, "train": train.run_train}
+    return {"target": train.run_target, "train": train.run_train, "trial": experiment.run_trial}
 
 
 def open_spark(args: argparse.Namespace) -> Any:
@@ -152,6 +156,7 @@ def main(argv: list[str], s3: Objects, db: Any) -> dict[str, Any]:
     args = parse_args(argv)
     flow = json.loads(args.flow_input)
     ctx = Context(flow, args.block, json.loads(args.carry), args.artifacts_bucket, s3, db, args)
+    ctx.flex = args.block == "trial"
     found = handlers()
     if args.block in found:
         ctx.spark = open_spark(args)

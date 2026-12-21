@@ -52,3 +52,25 @@ func TestLatestDataReadsTheNewestVersion(t *testing.T) {
 		t.Fatal("no data must be not found")
 	}
 }
+
+func TestExperimentCapsAndTheRunningCost(t *testing.T) {
+	ctx := context.Background()
+	s := mr.NewStore(recipetest.NewDB(), &recipetest.S3{}, "state", "artifacts")
+	caps, err := s.ExperimentCaps(ctx, "nobody")
+	if err != nil || caps.USD != mr.ExperimentUSD || caps.Trials != mr.ExperimentTrials {
+		t.Fatalf("defaults %+v %v", caps, err)
+	}
+	if _, err := s.AddExperimentCost(ctx, "x1", 0.1); err == nil {
+		t.Fatal("no open experiment must refuse a cost")
+	}
+	c, err := s.OpenExperiment(ctx, "x1", 2)
+	if err != nil || c.CapUSD != 2 || c.CostUSD != 0 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if c, err = s.AddExperimentCost(ctx, "x1", 0.25); err != nil || c.CostUSD != 0.25 {
+		t.Fatalf("%+v %v", c, err)
+	}
+	if c, err = s.OpenExperiment(ctx, "x1", 9); err != nil || c.CapUSD != 2 || c.CostUSD != 0.25 {
+		t.Fatalf("a reopened experiment keeps its cap and total: %+v %v", c, err)
+	}
+}

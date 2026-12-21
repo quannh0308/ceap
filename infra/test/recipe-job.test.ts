@@ -38,3 +38,13 @@ test('the program train workflow never moves a champion that a recipe owns', () 
   const machine = Object.values(ml.findResources('AWS::StepFunctions::StateMachine', { Properties: { StateMachineName: 'ceap-test-train' } }))[0];
   expect(JSON.stringify(machine.Properties.DefinitionString)).toContain('attribute_not_exists(recipeCopy)');
 });
+
+test('experiment trials run on their own Flex job with the recipe job role and modules', () => {
+  data.hasResourceProperties('AWS::Glue::Job', {
+    Name: 'ceap-test-recipe-trial',
+    ExecutionClass: 'FLEX',
+    Role: { 'Fn::GetAtt': [roleOf('ceap-test-glue-eu-west-1'), 'Arn'] },
+    DefaultArguments: Match.objectLike({ '--additional-python-modules': RECIPE_MODULES }),
+  });
+  data.hasResourceProperties('AWS::Glue::Job', { Name: 'ceap-test-recipe', ExecutionClass: Match.absent() });
+});

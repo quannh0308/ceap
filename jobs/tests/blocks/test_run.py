@@ -51,11 +51,11 @@ def test_a_block_writes_its_envelope_at_the_output_key() -> None:
 def test_a_block_with_no_code_fails_and_says_why() -> None:
     s3 = FakeS3()
     with pytest.raises(run.BlockError):
-        run.main(argv("trial", {}), s3, None)
-    stored = json.loads(s3.objects["executions/run-1/trial/output.json"])
+        run.main(argv("compare", {}), s3, None)
+    stored = json.loads(s3.objects["executions/run-1/compare/output.json"])
     assert (
         stored["state"] == "failed"
-        and "no recipe job code runs the trial block" in stored["error"]["words"]
+        and "no recipe job code runs the compare block" in stored["error"]["words"]
     )
 
 
@@ -70,4 +70,7 @@ def test_a_missing_main_input_fails() -> None:
 def test_glue_cost_counts_at_least_a_minute() -> None:
     ctx = run.Context(FLOW, "train", {}, "b", FakeS3(), None, run.parse_args(argv("train", {})))
     assert ctx.glue_cost() == round(2 * 0.44 * 60 / 3600, 4)
-    assert ctx.glue_cost(flex=True) < ctx.glue_cost()
+    standard = ctx.glue_cost()
+    ctx.flex = True
+    assert ctx.glue_cost() < standard
+    assert ctx.glue_cost_of(3600, workers=1) == 0.29
