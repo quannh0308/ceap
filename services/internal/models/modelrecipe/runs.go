@@ -169,7 +169,7 @@ func (s *Store) ResumeInput(ctx context.Context, recipeID, flow, runID, newRunID
 		return FlowInput{}, errors.Join(ErrExpired, s.FinishRun(ctx, run.Input, RunExpired, ErrExpired.Error()))
 	}
 	live, err := s.GetLive(ctx, recipeID)
-	if err != nil {
+	if err != nil && !errors.Is(err, ErrNotFound) {
 		return FlowInput{}, err
 	}
 	if (Pointer{live.RecipeVersion, live.Champion.Version}) != run.Pointer {
