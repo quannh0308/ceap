@@ -96,6 +96,14 @@ func TestAnUploadedBundleIsStoredByItsHashUnderBlockApps(t *testing.T) {
 	}
 }
 
+func TestAnEntryWithTypeHintsPassesTheUploadCheck(t *testing.T) {
+	code := "from typing import Any\n\ndef run(rows: list[dict[str, Any]], ctx: dict[str, Any]) -> dict[str, Any]:\n    return {}\n"
+	raw := zipOf(t, map[string]string{"app.yaml": strings.ReplaceAll(selectManifest, "%s", "select"), "select/job.py": code})
+	if _, err := CheckBundle("shop_orders", raw); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func TestTheUploadCheckRefusesBadBundles(t *testing.T) {
 	refusedBundle(t, bytes.Repeat([]byte("x"), maxBundleBytes+1), "over 4 MB")
 	refusedBundle(t, []byte("not a zip"), "not a zip")
@@ -113,5 +121,5 @@ func TestTheUploadCheckRefusesBadBundles(t *testing.T) {
 	refusedBundle(t, zipOf(t, files), "outside its folder")
 	refusedBundle(t, zipOf(t, map[string]string{"app.yaml": strings.ReplaceAll(selectManifest, "%s", "select"), "select/job.py": "def score(x):\n    pass\n"}), "defines no run(rows, ctx)")
 	hosts := strings.ReplaceAll(selectManifest, "%s", "select") + "permissions:\n  - network: [example.com]\n"
-	refusedBundle(t, zipOf(t, map[string]string{"app.yaml": hosts, "select/job.py": "def run(rows, ctx):\n    return rows\n"}), "no internet")
+	refusedBundle(t, zipOf(t, map[string]string{"app.yaml": hosts, "select/job.py": "def run(rows: list, ctx: dict) -> list:\n    return rows\n"}), "no internet")
 }

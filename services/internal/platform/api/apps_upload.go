@@ -25,7 +25,7 @@ const (
 )
 
 // runDef is what an entry must define: the loader calls run(rows, ctx) and nothing else.
-var runDef = regexp.MustCompile(`(?m)^def run\(\s*\w+\s*,\s*\w+\s*\)`)
+var runDef = regexp.MustCompile(`(?m)^def run\(`)
 
 func (s *Server) uploadBlockApp(ctx context.Context, req gen.UploadFamilyAppRequestObject) (gen.UploadFamilyAppResponseObject, error) {
 	if s.deps.PinObjects == nil {
