@@ -145,9 +145,12 @@ def forecast_trials(
     return Result(words, body, (len(panel.series), len(trials), 0), cost)
 
 
-def sample_rows(ctx: Context, spec: dict[str, Any]) -> tuple[Any, Any, list[str]]:
+def sample_rows(
+    ctx: Context, spec: dict[str, Any], app: dict[str, Any] | None = None
+) -> tuple[Any, Any, list[str], dict[str, Any] | None]:
     from pyspark.sql import functions as sf
 
+    from ceap_jobs.blocks import app_features
     from ceap_jobs.blocks.train import brain_spec
     from ceap_jobs.brain.generic import (
         apply_codes,
@@ -168,6 +171,7 @@ def sample_rows(ctx: Context, spec: dict[str, Any]) -> tuple[Any, Any, list[str]
 
     spec = brain_spec(spec)
     table, _ = write_features(ctx.spark, ctx.args.catalog, spec)
+    about = app_features.rewrite_with_app(ctx, table, app) if app else None
     feat = ctx.spark.table(table).where("in_population")
     rows = feat.withColumn("window", window_of(find_cuts(feat))).cache()
     counts = count_windows(rows)
@@ -178,7 +182,18 @@ def sample_rows(ctx: Context, spec: dict[str, Any]) -> tuple[Any, Any, list[str]
     names = list_features(rows)
     pdf = draw_sample(rows, counts, "full").select(*names, "label", "window").toPandas()
     pdf = add_weights(pdf, counts)
-    return pdf[pdf["window"] == TRAIN], pdf[pdf["window"] == CALIBRATION], names
+    return pdf[pdf["window"] == TRAIN], pdf[pdf["window"] == CALIBRATION], names, about
+
+
+def app_columns(fit: Any, names: list[str], about: dict[str, Any]) -> list[str]:
+    """The app's columns a trial trains on: those the leak check does not suspect, as in learn."""
+    from ceap_jobs.brain.outcome import find_leaks
+
+    mine = [n for n in names if n in set(about["columns"])]
+    leaks = find_leaks(fit, mine)
+    about["suspected"] = leaks
+    about["trialColumns"] = [n for n in mine if n not in {x["feature"] for x in leaks}]
+    return list(about["trialColumns"])
 
 
 def classify_trials(
@@ -194,8 +209,11 @@ def classify_trials(
     )
 
     cap, spent = float(setup["capUsd"]), float(setup["costSoFar"])
-    fit, check, names = sample_rows(ctx, union_spec(proposed, live))
+    app = setup.get("app") if (setup.get("app") or {}).get("block") == "features" else None
+    fit, check, names, about = sample_rows(ctx, union_spec(proposed, live), app)
     ours, theirs = columns_of(names, proposed), columns_of(names, live)
+    if about:
+        ours += app_columns(fit, names, about)
     y, w = check["label"].to_numpy(), check["weight"].to_numpy()
 
     def score(cols: list[str], setting: dict[str, Any]) -> np.ndarray[Any, Any]:
@@ -213,7 +231,8 @@ def classify_trials(
     live_ap = weighted_ap(base, y, w)
     trials: list[dict[str, Any]] = []
     refused = ""
-    for i, setting in enumerate(SEARCH[: int(setup["maxTrials"])]):
+    settings = [live_setting] if about else SEARCH[: int(setup["maxTrials"])]
+    for i, setting in enumerate(settings):
         so_far = spent + ctx.glue_cost()
         if so_far + step > cap:
             refused = (
@@ -224,8 +243,13 @@ def classify_trials(
         t0 = time.time()
         got = score(ours, setting)
         step = ctx.glue_cost_of(time.time() - t0)
+        shown = (
+            {"app": about["app"], "sha256": about["sha256"], "params": setting}
+            if about
+            else setting
+        )
         trials.append({
-            "trial": i + 1, "settings": setting, "metric": "calibration PR-AUC",
+            "trial": i + 1, "settings": shown, "metric": "calibration PR-AUC",
             "value": round(weighted_ap(got, y, w), 5), "live": round(live_ap, 5),
             "gapLow": round(gap_low(got, base, y, w), 5), "costUsd": step,
         })  # fmt: skip
@@ -241,6 +265,14 @@ def classify_trials(
         "seconds": round(time.time() - started, 1),
     }
     words = f"Ran {len(trials)} trials on {len(fit):,} sampled rows for {cost:.3f} USD."
+    if about:
+        cost += about["costUsd"]
+        data["app"], data["costSoFar"] = about, round(spent + cost, 4)
+        words = (
+            f"The app {about['app']} passed the features contract check and added "
+            f"{len(about['trialColumns'])} of its {len(about['columns'])} columns after the leak "
+            f"check; with the live XGBoost setting, {words[0].lower()}{words[1:]}"
+        )
     if refused:
         words += " " + refused[0].upper() + refused[1:] + "."
     return Result(words, data, (len(fit) + len(check), len(trials), 0), cost)

@@ -71,11 +71,14 @@ def run_train(ctx: Context) -> Result:
 def column_target(ctx: Context, raw_spec: dict[str, Any]) -> Result:
     from pyspark.sql import functions as sf
 
+    from ceap_jobs.blocks import app_features
     from ceap_jobs.brain.generic import write_features
     from ceap_jobs.brain.outcome import TRAIN, check_counts, count_windows, find_cuts, window_of
 
     spec = brain_spec(raw_spec)
     table, rows = write_features(ctx.spark, ctx.args.catalog, spec)
+    app = app_features.app_of(ctx)
+    about = app_features.rewrite_with_app(ctx, table, app) if app else None
     feat = ctx.spark.table(table).where("in_population")
     cuts = find_cuts(feat)
     counts = count_windows(feat.withColumn("window", window_of(cuts)))
@@ -97,7 +100,12 @@ def column_target(ctx: Context, raw_spec: dict[str, Any]) -> Result:
         "cuts": cuts,
         "counts": counts,
     }
-    return Result(words, data, (rows, kept, rows - kept), ctx.glue_cost())
+    cost = ctx.glue_cost()
+    if about:
+        data["app"] = about
+        words += f" The app {about['app']} added {len(about['columns'])} columns."
+        cost += about["costUsd"]
+    return Result(words, data, (rows, kept, rows - kept), cost)
 
 
 def column_train(ctx: Context, spec: dict[str, Any]) -> Result:

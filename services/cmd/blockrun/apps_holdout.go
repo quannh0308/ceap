@@ -24,9 +24,22 @@ type holdoutCase struct {
 	units []Unit
 }
 
-// holdoutHandler runs the trial of an experiment whose proposal swaps in a code select: the app picks from the kept
-// units of a past practice run, and CEAP compares the outcome of its picks with the default select's on the same rows.
-// Any other experiment keeps its own trial.
+// swappedCode is the code block a proposal swaps in for the live one, if any: a code select, score or features.
+func swappedCode(proposed, live mr.Recipe) string {
+	for _, name := range []string{mr.BlockSelect, mr.BlockScore, mr.BlockFeatures} {
+		p := proposed.Block(name)
+		a, _ := json.Marshal(p)
+		c, _ := json.Marshal(live.Block(name))
+		if p.Source == mr.SourceCode && !bytes.Equal(a, c) {
+			return name
+		}
+	}
+	return ""
+}
+
+// holdoutHandler runs the trial of an experiment whose proposal swaps in a code select or score: the app works on
+// the kept units of a past practice run, and CEAP compares the outcome of its picks with the default's on the same
+// rows. A features app and any other experiment keep CEAP's own trial.
 func holdoutHandler(ctx context.Context, in *runner.BlockInput) (runner.Handler, bool, error) {
 	if err := apps.ready(ctx); err != nil {
 		return runner.Handler{}, false, err
@@ -35,13 +48,17 @@ func holdoutHandler(ctx context.Context, in *runner.BlockInput) (runner.Handler,
 	if err != nil {
 		return runner.Handler{}, false, err
 	}
-	proposed := in.Recipe.Block(mr.BlockSelect)
-	a, _ := json.Marshal(proposed)
-	c, _ := json.Marshal(live.Block(mr.BlockSelect))
-	if proposed.Source != mr.SourceCode || bytes.Equal(a, c) {
-		return runner.Handler{}, false, nil
+	switch swappedCode(in.Recipe, live) {
+	case mr.BlockSelect:
+		return selectHoldoutHandler(ctx, in, live)
+	case mr.BlockScore:
+		return scoreHoldoutHandler(ctx, in, live)
 	}
-	b, ba, err := readBundle(ctx, in.Recipe, mr.BlockSelect, proposed.App)
+	return runner.Handler{}, false, nil
+}
+
+func selectHoldoutHandler(ctx context.Context, in *runner.BlockInput, live mr.Recipe) (runner.Handler, bool, error) {
+	b, ba, err := readBundle(ctx, in.Recipe, mr.BlockSelect, in.Recipe.Block(mr.BlockSelect).App)
 	if err != nil {
 		return runner.Handler{}, false, err
 	}
@@ -53,7 +70,11 @@ func holdoutHandler(ctx context.Context, in *runner.BlockInput) (runner.Handler,
 		return runner.Handler{}, false, err
 	}
 	return appGlue(in, b, ba, len(hc.units), func(ctx context.Context, in *runner.BlockInput) (runner.Output, error) {
-		return collectHoldout(ctx, in, b, hc)
+		picked, about, err := appPicks(ctx, in, hc.units, b)
+		if err != nil {
+			return runner.Output{}, err
+		}
+		return judgeHoldout(ctx, b, hc, picked, about, mr.BlockSelect, "select")
 	}), true, nil
 }
 
@@ -179,11 +200,9 @@ func GapLow(mine, base, mineVar, baseVar float64, mineN, baseN int) float64 {
 	return mine - base - 1.96*math.Sqrt(mineVar/float64(mineN)+baseVar/float64(baseN))
 }
 
-func collectHoldout(ctx context.Context, in *runner.BlockInput, b app.BlockBundle, hc holdoutCase) (runner.Output, error) {
-	picked, about, err := appPicks(ctx, in, hc.units, b)
-	if err != nil {
-		return runner.Output{}, err
-	}
+// judgeHoldout compares the outcome of the app's picks with the live select's picks from the default scores, at the
+// default's budget, on the past run's day.
+func judgeHoldout(ctx context.Context, b app.BlockBundle, hc holdoutCase, picked []Unit, about map[string]any, block, contract string) (runner.Output, error) {
 	def, err := defaultPicks(hc)
 	if err != nil {
 		return runner.Output{}, err
@@ -200,7 +219,7 @@ func collectHoldout(ctx context.Context, in *runner.BlockInput, b app.BlockBundl
 	if math.IsInf(low, -1) {
 		low = -1
 	}
-	trial := map[string]any{"trial": 1, "settings": map[string]any{"block": mr.BlockSelect, "app": b.App, "sha256": b.SHA256}, "metric": metric,
+	trial := map[string]any{"trial": 1, "settings": map[string]any{"block": block, "app": b.App, "sha256": b.SHA256}, "metric": metric,
 		"value": round4(am), "live": round4(dm), "gapLow": round4(low), "costUsd": appGlueUSD}
 	data := map[string]any{"trials": []any{trial}, "costSoFar": appGlueUSD, "app": about,
 		"holdout": map[string]any{"pastRun": hc.past.RunID, "asOf": asOf(hc.past.Input), "units": len(hc.units), "budget": budget, "appPicked": an, "defaultPicked": dn}}
@@ -208,7 +227,7 @@ func collectHoldout(ctx context.Context, in *runner.BlockInput, b app.BlockBundl
 	if low <= 0 {
 		verdict = "does not pass"
 	}
-	words := fmt.Sprintf("The app %s passed the select contract check. On the %d units kept on %s, at a budget of %d picks, its picks reach %.4f (%s) against %.4f for the live select; the gap's lower bound %+.4f %s the holdout test.",
-		b.App, len(hc.units), asOf(hc.past.Input), budget, am, metric, dm, low, verdict)
+	words := fmt.Sprintf("The app %s passed the %s contract check. On the %d units kept on %s, at a budget of %d picks, its picks reach %.4f (%s) against %.4f for the live version; the gap's lower bound %+.4f %s the holdout test.",
+		b.App, contract, len(hc.units), asOf(hc.past.Input), budget, am, metric, dm, low, verdict)
 	return runner.Output{Data: data, Counts: runner.Counts{In: int64(len(hc.units)), Out: int64(len(picked))}, Sentence: words, CostUSD: appGlueUSD}, nil
 }

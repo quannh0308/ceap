@@ -117,7 +117,7 @@ func (d *trainDeps) runSetup(ctx context.Context, b *runner.BlockInput) (runner.
 	if err != nil {
 		return runner.Output{}, err
 	}
-	plan, dataVersion, err := d.trialPlan(ctx, proposed, &caps, b.Flow.RecipeVersion)
+	plan, dataVersion, appTrial, err := d.plannedTrials(ctx, b.Recipe, current, proposed, &caps, b.Flow.RecipeVersion)
 	if err != nil {
 		return runner.Output{}, err
 	}
@@ -126,9 +126,25 @@ func (d *trainDeps) runSetup(ctx context.Context, b *runner.BlockInput) (runner.
 	_ = json.Unmarshal(raw, &recipe)
 	out := map[string]any{"proposed": recipe, "changedBlocks": changed, "trialPlan": plan, "compiledProposed": proposed, "compiledLive": now,
 		"liveVersion": live.RecipeVersion, "capUsd": cost.CapUSD, "costSoFar": cost.CostUSD, "maxTrials": caps.Trials, "liveParams": d.championParams(ctx, b.Flow.RecipeID, live), "dataVersion": dataVersion}
+	if appTrial != nil {
+		out["app"] = appTrial
+	}
 	words := fmt.Sprintf("Version %d changes %s; up to %d trials under %.3f USD, %.3f USD spent so far.", b.Flow.RecipeVersion, strings.Join(changed, ", "),
 		caps.Trials, cost.CapUSD, cost.CostUSD)
 	return runner.Output{Data: out, Sentence: words}, nil
+}
+
+// plannedTrials are the trials of the setup: one trial of the app when the proposal swaps in a code block, else the
+// trial plan of its settings.
+func (d *trainDeps) plannedTrials(ctx context.Context, r, current mr.Recipe, proposed mr.Compiled, caps *mr.Caps, version int) (
+	plan []map[string]any, dataVersion int, appTrial map[string]any, err error) {
+	if block := swappedCode(r, current); block != "" {
+		caps.Trials = 1
+		plan, appTrial, err = appTrialPlan(ctx, r, block)
+		return plan, 0, appTrial, err
+	}
+	plan, dataVersion, err = d.trialPlan(ctx, proposed, caps, version)
+	return plan, dataVersion, nil, err
 }
 
 // trialPlan lists the trials: one XGBoost setting of the search each, or for a forecast one trial of the proposed

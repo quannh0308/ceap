@@ -83,8 +83,12 @@ func swapBlock(ctx context.Context, in *runner.BlockInput) (runner.Handler, bool
 		return selectAppHandler(ctx, in)
 	case mr.BlockSend:
 		return sendAppHandler(ctx, in)
+	case mr.BlockScore:
+		return scoreAppHandler(ctx, in)
+	case mr.BlockFeatures:
+		return featuresAppHandler(ctx, in)
 	}
-	return runner.Handler{}, false, permanent("CEAP runs code apps in the select and send blocks so far; a code %s app is not built yet", in.Block)
+	return runner.Handler{}, false, permanent("the %s block takes no code app", in.Block)
 }
 
 func appInKey(runID, block string) string { return fmt.Sprintf("block-in/%s/%s/in.json", runID, block) }
@@ -146,6 +150,9 @@ func unitRow(u *Unit, hashed string, person bool) map[string]any {
 	}
 	if u.Segment != "" {
 		row["segment"] = u.Segment
+	}
+	if u.Features != nil {
+		row["features"] = u.Features
 	}
 	if person {
 		return row

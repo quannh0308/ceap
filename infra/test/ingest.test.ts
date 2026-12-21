@@ -70,13 +70,13 @@ function collectStatements(template: Template, roleName: string): { Action: stri
     .flatMap((p) => p.Properties.PolicyDocument.Statement);
 }
 
-test('the Glue role reads only uploads/ from the landing bucket and writes only ingest/ summaries, replay models, features, models and recipe run outputs', () => {
+test('the Glue role reads only uploads/ from the landing bucket and writes only ingest/ summaries, replay models, features, models, recipe run outputs and features app copies', () => {
   const statements = collectStatements(data, 'ceap-test-glue-eu-west-1');
   const s3Writes = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('s3:Put')));
   const landingReads = statements.filter((s) => [s.Action].flat().includes('s3:GetObject') && JSON.stringify(s.Resource).includes('landing'));
   expect(s3Writes.map((s) => JSON.stringify(s.Resource))).toEqual([
     expect.stringContaining('/ingest/*'), expect.stringContaining('/replay/*'), expect.stringMatching(/features\/\*.*models\/\*/),
-    expect.stringContaining('/executions/*'),
+    expect.stringContaining('/executions/*'), expect.stringContaining('/block-in/*'),
   ]);
   expect(landingReads.map((s) => JSON.stringify(s.Resource))).toEqual([expect.stringContaining('/uploads/*')]);
   const tables = statements.find((s) => s.Action === 's3tables:*');

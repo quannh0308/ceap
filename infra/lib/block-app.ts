@@ -127,3 +127,13 @@ export function buildBlockRunAppStatements(artifacts: s3.IBucket): iam.PolicySta
 export function buildBlockAppApiStatements(artifacts: s3.IBucket): iam.PolicyStatement[] {
   return [new iam.PolicyStatement({ actions: ['s3:PutObject', 's3:GetObject'], resources: [artifacts.arnForObjects(`${BLOCK_APPS_PREFIX}*`)] })];
 }
+
+/** buildRecipeJobAppStatements let the recipe jobs write a features app's input copy, start the block app job and read what the app wrote. */
+export function buildRecipeJobAppStatements(config: StageConfig, artifacts: s3.IBucket): iam.PolicyStatement[] {
+  const job = `arn:aws:glue:${config.region}:${config.account}:job/${blockAppJobName(config)}`;
+  return [
+    new iam.PolicyStatement({ sid: 'FeaturesAppCopy', actions: ['s3:PutObject'], resources: [artifacts.arnForObjects(`${BLOCK_IN_PREFIX}*`)] }),
+    new iam.PolicyStatement({ sid: 'FeaturesAppOutput', actions: ['s3:GetObject'], resources: [artifacts.arnForObjects(`${BLOCK_OUT_PREFIX}*`)] }),
+    new iam.PolicyStatement({ sid: 'FeaturesAppJob', actions: ['glue:StartJobRun', 'glue:GetJobRun', 'glue:BatchStopJobRun'], resources: [job] }),
+  ];
+}

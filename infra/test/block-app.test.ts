@@ -75,3 +75,14 @@ test('the block runner writes input copies and reads app outputs, and still read
   expect(actions(copy as Statement)).toEqual(expect.arrayContaining(['s3:PutObject']));
   expect(statements.some((s) => s.Effect === 'Deny' && actions(s).includes('secretsmanager:*'))).toBe(true);
 });
+
+test('the recipe jobs write a features app copy, start only the block app job and read what the app wrote', () => {
+  const statements = statementsOf(data, (name) => name === 'ceap-test-glue-eu-west-1');
+  const job = statements.find((s) => s.Sid === 'FeaturesAppJob') as Statement;
+  expect(actions(job).sort()).toEqual(['glue:BatchStopJobRun', 'glue:GetJobRun', 'glue:StartJobRun']);
+  expect(text(job.Resource)).toContain('job/ceap-test-block-app');
+  expect(text(statements.find((s) => s.Sid === 'FeaturesAppCopy')?.Resource)).toContain('/block-in/*');
+  expect(text(statements.find((s) => s.Sid === 'FeaturesAppOutput')?.Resource)).toContain('/block-out/*');
+  const recipe = Object.values(data.findResources('AWS::Glue::Job', { Properties: { Name: 'ceap-test-recipe-trial' } }))[0];
+  expect(recipe.Properties.DefaultArguments['--block_app_job']).toBe('ceap-test-block-app');
+});

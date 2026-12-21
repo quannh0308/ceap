@@ -158,7 +158,10 @@ export class IngestJobs extends Construct {
   // createRecipeJobs are the Glue jobs of the recipe flows' heavy blocks, and the Flex one their experiment trials run on; both read and write run outputs under executions/ only.
   private createRecipeJobs(props: IngestJobsProps, args: Record<string, string>, security: string): [string, string, string] {
     this.role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject'], resources: [props.artifacts.arnForObjects(`${RECIPE_RUNS_PREFIX}*`)] }));
-    const jobArgs = { ...args, '--additional-python-modules': RECIPE_MODULES, '--conf': `spark.driver.maxResultSize=${RECIPE_RESULT_SIZE}` };
+    const jobArgs = {
+      ...args, '--additional-python-modules': RECIPE_MODULES, '--conf': `spark.driver.maxResultSize=${RECIPE_RESULT_SIZE}`,
+      '--block_app_job': `ceap-${props.config.stage}-block-app`,
+    };
     const trial = this.createJob(props.config, RECIPE_TRIAL_JOB, jobArgs, security);
     trial.executionClass = 'FLEX';
     const lists = this.createListsJob(props, { ...args, ...props.personal.args }, security);

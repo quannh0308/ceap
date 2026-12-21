@@ -1,0 +1,12 @@
+app: history-score
+version: 1.0.0
+publisher: owner
+summary: A sample score app. It blends CEAP's score with how often a buyer ordered before.
+contract: 2
+provides:
+  blocks:
+    - block: score
+      purposes: [classify, rank]
+      runtime: glue
+      entry: score/job.py
+      cost: {rowsPerWorkerSecond: 50000}

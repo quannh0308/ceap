@@ -71,6 +71,12 @@ def run_target(ctx: Context, compiled: dict[str, Any]) -> Result:
         sf.col("rule").alias(RULE_COLUMN),
         *(sf.col(f).alias(f"r_{f}") for f in FEATURES),
     )
+    from ceap_jobs.blocks import app_features
+
+    app = app_features.app_of(ctx)
+    about = None
+    if app:
+        examples, about = app_features.add_app_columns(ctx, examples, app)
     table = example_table(ctx, plan["orders"]["dataset"])
     examples.writeTo(table).using("iceberg").createOrReplace()
     feat = ctx.spark.table(table)
@@ -97,7 +103,12 @@ def run_target(ctx: Context, compiled: dict[str, Any]) -> Result:
         "counts": counts,
         "outcome": outcome["name"],
     }
-    return Result(words, data, (pos + neg, pos + neg, 0), ctx.glue_cost())
+    cost = ctx.glue_cost()
+    if about:
+        data["app"] = about
+        words += f" The app {about['app']} added {len(about['columns'])} columns."
+        cost += about["costUsd"]
+    return Result(words, data, (pos + neg, pos + neg, 0), cost)
 
 
 def train_spec(ctx: Context, compiled: dict[str, Any]) -> dict[str, Any]:

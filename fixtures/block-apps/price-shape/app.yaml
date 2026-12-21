@@ -1,0 +1,12 @@
+app: price-shape
+version: 1.0.0
+publisher: owner
+summary: A sample features app. It adds the log of the price, a cheap-item flag and an evening flag.
+contract: 2
+provides:
+  blocks:
+    - block: features
+      purposes: [classify]
+      runtime: glue
+      entry: features/job.py
+      cost: {rowsPerWorkerSecond: 20000}

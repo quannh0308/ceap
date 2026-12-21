@@ -130,7 +130,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-recipe")
     for name in ("--flow_input", "--block", "--carry", "--output_key", "--artifacts_bucket"):
         parser.add_argument(name, required=True)
-    for name in ("--state_table", "--catalog_id", "--warehouse", "--code_version"):
+    for name in (
+        "--state_table",
+        "--catalog_id",
+        "--warehouse",
+        "--code_version",
+        "--block_app_job",
+    ):
         parser.add_argument(name, default="")
     parser.add_argument("--catalog", default="s3tablescatalog")
     args, _ = parser.parse_known_args(argv)
