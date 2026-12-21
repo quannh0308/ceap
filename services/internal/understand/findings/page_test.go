@@ -201,3 +201,14 @@ func TestAChangeCountsByTheNounAndWritesItsBandInWords(t *testing.T) {
 		t.Fatalf("found %q", p.Found)
 	}
 }
+
+func TestAReadingsPageWritesEachDayInItsUnit(t *testing.T) {
+	got := forecastLines([]readout.Row{{"value", "TMAX", "element_day", "2026-12-14 00:00:00.000 UTC", "82", "40", "120", "60"}}, nil, "")
+	if len(got) != 1 || got[0] != "TMAX (daily max temperature), Mon 14 Dec 2026: 8.2 °C expected (80% range 4.0 °C to 12.0 °C); the same day last week had 6.0 °C." {
+		t.Fatalf("forecast %q", got)
+	}
+	row := readout.Row{"time", "PRCP", "1948-07-26 00:00:00.000 UTC", "element", "", "1250", "20"}
+	if line := timeLine(row, nil); len(line) != 1 || line[0] != "PRCP (rain), Mon 26 Jul 1948: 125 mm against 2 mm expected." {
+		t.Fatalf("unusual %q", line)
+	}
+}

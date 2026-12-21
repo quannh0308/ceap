@@ -181,6 +181,15 @@ func forecastLines(rows []readout.Row, names cube.ZoneNames, noun string) []stri
 		if at.IsZero() {
 			continue
 		}
+		if r[0] == readingMeasure && cube.KnownElement(r[1]) {
+			v := func(i int) string { return cube.ReadingValue(r[1], readFloat(r[i])) }
+			line := fmt.Sprintf("%s, %s: %s expected (80%% range %s to %s)", cube.ElementName(r[1]), when(at, "day"), v(4), v(5), v(6))
+			if strings.TrimSpace(r[7]) != "" {
+				line += "; the same day last week had " + v(7)
+			}
+			out = append(out, line+".")
+			continue
+		}
 		line := fmt.Sprintf("%s, %s: %s %s expected (80%% range %s to %s)", whereOf(r[1], names), when(at, r[2]), round(readFloat(r[4])), unitWord(r[0], noun),
 			round(readFloat(r[5])), round(readFloat(r[6])))
 		if b := strings.TrimSpace(r[7]); b != "" {
@@ -246,6 +255,9 @@ func timeLine(r readout.Row, names cube.ZoneNames) []string {
 	at := readTime(r[2])
 	if at.IsZero() {
 		return nil
+	}
+	if cube.KnownElement(r[1]) {
+		return []string{fmt.Sprintf("%s, %s: %s against %s expected.", cube.ElementName(r[1]), when(at, "day"), cube.ReadingValue(r[1], readFloat(r[5])), cube.ReadingValue(r[1], readFloat(r[6])))}
 	}
 	return []string{fmt.Sprintf("%s, %s: %s against %s expected.", whereOf(r[1], names), when(at, timeGrain(r[1], at)), round(readFloat(r[5])), round(readFloat(r[6])))}
 }

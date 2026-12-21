@@ -31,25 +31,14 @@ func (s *Server) usedBy(ctx context.Context, f home.Family) []writeup.Statement 
 	}
 	var named []string
 	var best *weatherUse
-	for _, id := range mains {
-		if id == f.ID {
-			continue
+	trips := s.tripFamilies(ctx, f.ID, mains)
+	for i := range trips {
+		g := &trips[i]
+		if zones != "" && g.plan.Place != "" && s.readsZones(ctx, zones, g.plan.Place) {
+			named = append(named, g.family.Name)
 		}
-		g, _, err := s.loadFamily(ctx, id)
-		if err != nil {
-			continue
-		}
-		p, ok, err := s.storyMember(ctx, g)
-		if err != nil || !ok || p.Shape != cube.ShapeTrip {
-			continue
-		}
-		if zones != "" && p.Place != "" && s.readsZones(ctx, zones, p.Place) {
-			named = append(named, g.Name)
-		}
-		if lends {
-			if u, ok := s.weatherUse(ctx, g); ok && (best == nil || u.days > best.days) {
-				best = &u
-			}
+		if u, ok := s.weatherUse(ctx, g.family); lends && ok && (best == nil || u.days > best.days) {
+			best = &u
 		}
 	}
 	var out []writeup.Statement
@@ -58,6 +47,29 @@ func (s *Server) usedBy(ctx context.Context, f home.Family) []writeup.Statement 
 	}
 	if best != nil {
 		out = append(out, best.statement())
+	}
+	return out
+}
+
+type tripFamily struct {
+	family home.Family
+	plan   cube.Plan
+}
+
+// tripFamilies are the ready families other than self whose story member holds trips.
+func (s *Server) tripFamilies(ctx context.Context, self string, mains []string) []tripFamily {
+	var out []tripFamily
+	for _, id := range mains {
+		if id == self {
+			continue
+		}
+		g, _, err := s.loadFamily(ctx, id)
+		if err != nil {
+			continue
+		}
+		if p, ok, err := s.storyMember(ctx, g); err == nil && ok && p.Shape == cube.ShapeTrip {
+			out = append(out, tripFamily{g, p})
+		}
 	}
 	return out
 }
@@ -117,7 +129,8 @@ func (s *Server) weatherUse(ctx context.Context, g home.Family) (weatherUse, boo
 	if err != nil {
 		return weatherUse{}, false
 	}
-	for _, a := range qs.Asked {
+	for i := range qs.Asked {
+		a := &qs.Asked[i]
 		if a.Id != weatherAnswer || a.Readiness != "ready" {
 			continue
 		}

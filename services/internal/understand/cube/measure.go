@@ -144,11 +144,29 @@ func tellMeasure(ctx context.Context, q readout.QueryRunner, p Plan, places int6
 	if len(known) == 0 {
 		return out, nil
 	}
+	who := placeWords(p, places)
+	told, err := tellYear(ctx, q, p, year, known, who)
+	if err != nil {
+		return nil, err
+	}
+	out = append(out, told...)
+	decades, err := readDecades(ctx, q, p)
+	if err != nil {
+		return nil, err
+	}
+	if s, ok := warming(decades, who); ok {
+		out = append(out, s)
+	}
+	return out, nil
+}
+
+// tellYear is the year's hottest stretch and coldest night, and its rain and snow days.
+func tellYear(ctx context.Context, q readout.QueryRunner, p Plan, year int, known []string, who string) ([]Statement, error) {
 	daily, sqlText, filter, err := readYear(ctx, q, p, year, known)
 	if err != nil {
 		return nil, err
 	}
-	who := placeWords(p, places)
+	var out []Statement
 	if s, ok := extremes(daily, year, who, sqlText, filter); ok {
 		out = append(out, s)
 	}
@@ -156,13 +174,6 @@ func tellMeasure(ctx context.Context, q readout.QueryRunner, p Plan, places int6
 		if s, ok := wetDays(daily[k], k, year, who, sqlText, filter); ok {
 			out = append(out, s)
 		}
-	}
-	decades, err := readDecades(ctx, q, p)
-	if err != nil {
-		return nil, err
-	}
-	if s, ok := warming(decades, who); ok {
-		out = append(out, s)
 	}
 	return out, nil
 }
@@ -238,33 +249,33 @@ func elementName(code string) string {
 	return code
 }
 
-func readYear(ctx context.Context, q readout.QueryRunner, p Plan, year int, kinds []string) (map[string]measureRead, string, string, error) {
+func readYear(ctx context.Context, q readout.QueryRunner, p Plan, year int, kinds []string) (daily map[string]measureRead, sqlText, filter string, err error) {
 	quoted := make([]string, len(kinds))
 	for i, k := range kinds {
 		quoted[i] = lit(k)
 	}
 	m := lit(p.Measures[0])
-	filter := fmt.Sprintf("%s AND day LIKE %s AND kind IN (%s)", where(p, "base"), lit(strconv.Itoa(year)+"-%"), strings.Join(quoted, ", "))
-	sqlText := fmt.Sprintf(`SELECT kind, day, sum(element_at(sums, %s)) / sum(element_at(counts, %s)) FROM %q WHERE %s AND element_at(counts, %s) > 0 GROUP BY kind, day ORDER BY kind, day`,
+	filter = fmt.Sprintf("%s AND day LIKE %s AND kind IN (%s)", where(p, "base"), lit(strconv.Itoa(year)+"-%"), strings.Join(quoted, ", "))
+	sqlText = fmt.Sprintf(`SELECT kind, day, sum(element_at(sums, %s)) / sum(element_at(counts, %s)) FROM %q WHERE %s AND element_at(counts, %s) > 0 GROUP BY kind, day ORDER BY kind, day`,
 		m, m, Table(p.Dataset), filter, m)
 	rows, err := q.RunQuery(ctx, sqlText, nil)
 	if err != nil {
 		return nil, "", "", fmt.Errorf("read %d of %s: %w", year, p.Dataset, err)
 	}
-	out := map[string]measureRead{}
+	daily = map[string]measureRead{}
 	for _, r := range rows {
 		if len(r) < 3 {
 			continue
 		}
-		v, err := strconv.ParseFloat(r[2], 64)
-		if err != nil {
+		v, perr := strconv.ParseFloat(r[2], 64)
+		if perr != nil {
 			continue
 		}
-		e := out[r[0]]
+		e := daily[r[0]]
 		e.kind, e.days, e.means = r[0], append(e.days, r[1]), append(e.means, v/elements[r[0]].Scale)
-		out[r[0]] = e
+		daily[r[0]] = e
 	}
-	return out, sqlText, filter, nil
+	return daily, sqlText, filter, nil
 }
 
 // extremes is the hottest stretch and the coldest day of the year.
@@ -393,11 +404,12 @@ func SpanDays(t business.Table, p Plan) int {
 	}
 	layout := time.DateOnly
 	lo, hi := *c.Min, *c.Max
-	if p.TimeKind == TimeDayNumber {
+	switch {
+	case p.TimeKind == TimeDayNumber:
 		layout = "20060102"
-	} else if len(lo) < len(layout) || len(hi) < len(layout) {
+	case len(lo) < len(layout) || len(hi) < len(layout):
 		return 0
-	} else {
+	default:
 		lo, hi = lo[:len(layout)], hi[:len(layout)]
 	}
 	a, errA := time.Parse(layout, lo)
@@ -438,4 +450,10 @@ func ReadingValue(code string, raw float64) string {
 		return deg(raw/e.Scale) + " °C"
 	}
 	return mm(math.Round(raw/e.Scale*10)/10) + " mm"
+}
+
+// KnownElement is whether CEAP knows a reading code's words and unit.
+func KnownElement(code string) bool {
+	_, ok := elements[code]
+	return ok
 }
