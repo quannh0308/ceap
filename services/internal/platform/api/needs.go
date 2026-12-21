@@ -248,8 +248,8 @@ func dropProposalsTheDataAnswers(needs []need.Need, cols []need.Column) []need.N
 	}
 	heldStems := significant(held)
 	asked := map[string]bool{}
-	for _, n := range needs {
-		if n.Source != need.SourceProposed {
+	for i := range needs {
+		if n := needs[i]; n.Source != need.SourceProposed {
 			for _, w := range significant(columnWords(n.What + " " + suggestedColumn(n))) {
 				asked[w] = true
 			}

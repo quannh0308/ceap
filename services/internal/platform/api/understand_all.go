@@ -191,6 +191,12 @@ func (s *Server) understandFamily(ctx context.Context, id string) (string, error
 	if st.Status != cube.StatusBuilt {
 		return "", nil
 	}
+	return s.afterCube(ctx, f.ID, p, st)
+}
+
+// afterCube moves a family on once its cube is built: it closes the cube step, runs once more a model that failed
+// once, and asks the questions the cube has none of.
+func (s *Server) afterCube(ctx context.Context, id string, p cube.Plan, st cube.State) (string, error) {
 	s.closeCubeStep(ctx, p, st)
 	if retry, err := s.retryFailedModels(ctx, p); err != nil || retry {
 		return StepModels, err
@@ -198,11 +204,11 @@ func (s *Server) understandFamily(ctx context.Context, id string) (string, error
 	if s.deps.AskLater == nil {
 		return "", nil
 	}
-	current, err := s.hasCurrentQuestions(ctx, f.ID, p)
+	current, err := s.hasCurrentQuestions(ctx, id, p)
 	if err != nil || current {
 		return "", err
 	}
-	return StepQuestions, s.deps.AskLater.AskFamilyLater(ctx, f.ID)
+	return StepQuestions, s.deps.AskLater.AskFamilyLater(ctx, id)
 }
 
 // needsCube is whether the story member's cube was never built, was skipped by a load that found no shape the story
@@ -237,8 +243,8 @@ func (s *Server) closeCubeStep(ctx context.Context, p cube.Plan, st cube.State) 
 	if err != nil {
 		return
 	}
-	for _, m := range marks {
-		if m.Step == timeline.StepCube && m.LastStarted.After(m.EndedAt) && !built.Before(m.LastStarted.Truncate(time.Second)) {
+	for i := range marks {
+		if m := &marks[i]; m.Step == timeline.StepCube && m.LastStarted.After(m.EndedAt) && !built.Before(m.LastStarted.Truncate(time.Second)) {
 			if err := s.deps.Timeline.Finish(ctx, p.Dataset, p.Version, timeline.StepCube, "", built); err != nil {
 				slog.WarnContext(ctx, "the timeline missed a mark", "dataset", p.Dataset, "version", p.Version, "error", err)
 			}
