@@ -61,7 +61,8 @@ ICONS = {
 W, ICON, GAP, PAD, LANE_GAP = 226, 40, 56, 28, 30
 SUB_WRAP, TITLE_WRAP = 32, 18
 INK, MUTED, LINE, PLAN = "#0f172a", "#475569", "#94a3b8", "#b45309"
-BADGES = {"GATE": ("#fef3c7", "#a16207"), "PERSON": ("#dbeafe", "#1d4ed8"), "AI": ("#ede9fe", "#6d28d9")}
+BADGES = {"GATE": ("#fef3c7", "#a16207"), "PERSON": ("#dbeafe", "#1d4ed8"), "AI": ("#ede9fe", "#6d28d9"),
+          "coming": ("#fff7ed", PLAN)}
 FONT = "font-family=\"Helvetica, Arial, sans-serif\""
 
 
@@ -98,7 +99,10 @@ def wrap(text, width):
     return lines + ([line] if line else [])
 
 
-def card(icon, title, sub="", badge=None, planned=False, notes=()):
+def card(icon, title, sub="", badge=None, planned=False, notes=(), coming=None):
+    """A card; coming names the open spec 50 task that builds it, and draws it dashed with that badge."""
+    if coming:
+        badge, planned = f"coming, {coming}", True
     return {"icon": icon, "title": title, "sub": sub, "badge": badge, "planned": planned, "notes": list(notes)}
 
 
@@ -156,7 +160,7 @@ class Svg:
                     sy += 14
         badge = c["badge"]
         if badge:
-            bg, fg = BADGES[badge]
+            bg, fg = BADGES[badge.split(",")[0]]
             bw = 9 + len(badge) * 7
             self.parts.append(f'<rect x="{x + W - bw - 10}" y="{y - 9}" width="{bw}" height="18" rx="9" '
                               f'fill="{bg}" stroke="{fg}" stroke-width="1"/>')
@@ -247,6 +251,40 @@ def render(pkg, name, title, lanes, legend, per_line):
 
 
 BUILT = [("dashed", "Planned, not built yet. Solid cards and arrows are built.")]
+COMING = [("dashed", "Coming in spec 50; the badge names the task. Solid cards are built.")]
+
+
+def main_flow():
+    return ("How CEAP flows: from your data to a measured action", [
+        lane("Built, then coming",
+             card("s3tables", "Your data", "In your own AWS account."),
+             card("glue", "Understand", "Stories, checks and models."),
+             card("bedrock", "Brief", "Written by CEAP, every number checked.", badge="AI"),
+             card("search", "Pick targets", "A model picks the zone-hours to act on.", coming="50d"),
+             card("app", "Send", "To your dispatch system or app.", coming="50e"),
+             card("metrics", "Measure", "Against control zone-hours.", coming="50f")),
+    ], COMING + [("AI", "An LLM phrases. Code supplies every number.")])
+
+
+def pipelines():
+    return ("Three pipelines per model: each a chain of blocks you can swap", [
+        lane("Experiment",
+             card("search", "Sample", "A sample of the data.", coming="50g"),
+             card("gear", "Trials under a cap", "At most 8 settings, under a cost cap.", coming="50g"),
+             card("metrics", "Compare", "The trials side by side.", coming="50g"),
+             card("user", "Promote", "The best setting goes on.", coming="50g")),
+        lane("Weekly training",
+             card("doc", "Target", "What the model must predict.", coming="50c"),
+             card("glue", "Train", "In Glue, on the new data.", coming="50c"),
+             card("metrics", "Judge on a later window", "Better than the live model?", coming="50c"),
+             card("shield", "Accept", "Only a better model goes live.", coming="50c")),
+        lane("Daily scoring",
+             card("glue", "Score", "Each target, every day.", coming="50d"),
+             card("shield", "Filter", "No repeats, no opted-out drivers.", coming="50d"),
+             card("search", "Select", "The targets to act on.", coming="50d"),
+             card("app", "Send", "Through the executors and budgets.", coming="50e"),
+             card("metrics", "Measure", "Against the control group.", coming="50f")),
+    ], COMING)
 
 
 def flow():
@@ -329,6 +367,13 @@ def architecture_data():
              card("sfn", "Checks workflow", "Waits when Glue is busy. Says why a check did not run."),
              card("glue", "Checks, anomaly, cube", "Built-in checks, unusual rows, the story cube."),
              card("ddb", "Findings", "Each finding with the cheapest fix.")),
+        lane("Understand with models",
+             card("rule", "Cube ready, or daily", "A built cube, or the 04:00 UTC catch-up."),
+             card("sfn", "Understand workflow", "ceap-<stage>-understand-with-models"),
+             card("lambda", "Cost check", "Reserves each finder before it runs.", badge="GATE"),
+             card("glue", "Four finders", "Forecast, groups, unusual rows, what changed."),
+             card("bedrock", "Analyst", "Ideas, each checked on data the brief did not use.", badge="AI"),
+             card("ddb", "Findings and actions", "Proposed actions, and the run timeline.")),
         lane("Logs",
              card("sfn", "Log run workflow", "ceap-<stage>-logrun"),
              card("glue", "Log mining", "Lines to event types."),
@@ -527,6 +572,7 @@ def appstore():
 
 
 DIAGRAMS = {
+    "main-flow": main_flow, "pipelines": pipelines,
     "flow": flow, "architecture-front": architecture_front, "architecture-data": architecture_data,
     "models": models, "insight": insight, "ask-47": ask_built,
     "drawings-45": drawings, "api-mcp": api_mcp, "journey": journey, "appstore": appstore,

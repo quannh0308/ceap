@@ -29,6 +29,15 @@ test('every coming label names an open task of the spec it links to', () => {
   expect(labels.filter((t) => !tasks.includes(`- [ ] ${t}. `))).toEqual([]);
 });
 
+test('the pipelines figure draws every block of the story, with its coming task', () => {
+  for (const file of ['docs/figures/pipelines.svg', 'docs/figures/pipelines-narrow.svg']) {
+    const words = [...readFileSync(resolve(root, file), 'utf8').matchAll(/<text[^>]*>([^<]*)<\/text>/g)].map((m) => m[1]).join(' ');
+    const missing = story.pipelines.items.flatMap((p) => [p.title.toUpperCase(), ...(p.blocks ?? [])]).filter((b) => !words.includes(b));
+    expect(missing).toEqual([]);
+    expect(words).not.toContain('<script');
+  }
+});
+
 function numbersIn(text: string): string[] {
   return (text.match(/\d[\d,]*(?:\.\d+)?/g) ?? []).map((n) => n.replace(/\.$/, ''));
 }

@@ -29,6 +29,12 @@ rating, a payment nobody has confirmed, a partition that never arrived.
 
 ## How it works
 
+From your data to a measured action. Dashed cards are coming in
+[spec 50](../.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md);
+each badge names its task.
+
+<picture><source media="(max-width: 700px)" srcset="figures/main-flow-narrow.svg"><img src="figures/main-flow.svg" alt="How CEAP flows: your data, understand, brief, then pick targets, send and measure, which are coming in spec 50"></picture>
+
 Every gap goes through the same seven steps.
 
 <picture><source media="(max-width: 700px)" srcset="figures/flow-narrow.svg"><img src="figures/flow.svg" alt="The flow: find a gap, pick the cheapest action that closes it"></picture>
@@ -269,6 +275,12 @@ The actions still use these models very little. A daily run that picks
 target zone-hours from the forecast is coming in
 [spec 50](../.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md)
 (task 50d).
+
+Each model will run as three pipelines, each a chain of blocks you can
+swap: experiment, weekly training and daily scoring. All are coming in
+spec 50.
+
+<picture><source media="(max-width: 700px)" srcset="figures/pipelines-narrow.svg"><img src="figures/pipelines.svg" alt="Three pipelines per model, coming in spec 50: experiment, weekly training and daily scoring, each a chain of blocks"></picture>
 
 **The written brief (milestone 49, built).** The Summary opens with a
 short text in six parts: what CEAP analysed, what it learnt, what it

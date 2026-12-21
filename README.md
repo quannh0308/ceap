@@ -114,7 +114,7 @@ flowchart LR
   api --> bedrock["Bedrock<br/>proposals and words"]
 ```
 
-More: [CEAP in depth](docs/17-ceap-in-depth.md#architecture) and the
+More, with the drawn pictures: [CEAP in depth](docs/17-ceap-in-depth.md#architecture-pictures) and the
 [high-level design](docs/02-hld.md).
 
 ### Docs
