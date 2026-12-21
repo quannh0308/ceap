@@ -121,11 +121,21 @@ func (d *trainDeps) runSetup(ctx context.Context, b *runner.BlockInput) (runner.
 	for i := range caps.Trials {
 		plan = append(plan, map[string]any{"trial": i + 1, "change": fmt.Sprintf("XGBoost setting %d of the search, on version %d's blocks", i+1, b.Flow.RecipeVersion)})
 	}
+	dataVersion := 0
+	if proposed.Forecast != nil {
+		caps.Trials = 1
+		plan = []map[string]any{{"trial": 1, "change": fmt.Sprintf("version %d's forecast settings against the live ones, on the same folds", b.Flow.RecipeVersion)}}
+		data, err := d.store.LatestData(ctx, proposed.Forecast.Table)
+		if err != nil {
+			return runner.Output{}, permanent("the table %s has no stored data version", proposed.Forecast.Table)
+		}
+		dataVersion = data.Version
+	}
 	raw, _ := json.Marshal(b.Recipe)
 	var recipe map[string]any
 	_ = json.Unmarshal(raw, &recipe)
 	out := map[string]any{"proposed": recipe, "changedBlocks": changed, "trialPlan": plan, "compiledProposed": proposed, "compiledLive": now,
-		"liveVersion": live.RecipeVersion, "capUsd": cost.CapUSD, "costSoFar": cost.CostUSD, "maxTrials": caps.Trials, "liveParams": d.championParams(ctx, b.Flow.RecipeID, live)}
+		"liveVersion": live.RecipeVersion, "capUsd": cost.CapUSD, "costSoFar": cost.CostUSD, "maxTrials": caps.Trials, "liveParams": d.championParams(ctx, b.Flow.RecipeID, live), "dataVersion": dataVersion}
 	words := fmt.Sprintf("Version %d changes %s; up to %d trials under %.3f USD, %.3f USD spent so far.", b.Flow.RecipeVersion, strings.Join(changed, ", "),
 		caps.Trials, cost.CapUSD, cost.CostUSD)
 	return runner.Output{Data: out, Sentence: words}, nil

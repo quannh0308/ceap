@@ -131,3 +131,42 @@ func TestSetupRefusesALiveVersionAndAnUnchangedOne(t *testing.T) {
 		t.Fatalf("%s %v", got.state, got.err)
 	}
 }
+
+func TestAForecastExperimentPlansOneTrialOfItsSettingsOnTheStoredDataVersion(t *testing.T) {
+	g := newTrainRig(t, "nyc-yellow-busy-zone-hours")
+	deps.starter = &recordingStarter{}
+	ctx := context.Background()
+	g.putData(t, g.rec.Table, 3, 1000)
+	if err := g.store.PutModel(ctx, g.rec.RecipeID, mr.Model{Version: 1, RecipeVersion: 1, Ref: g.rec.RecipeID, Path: "models/x/1/", Passed: true}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.store.Move(ctx, mr.MoveRequest{RecipeID: g.rec.RecipeID, Kind: mr.MoveAccept, To: mr.Pointer{RecipeVersion: 1, ModelVersion: 1}, By: "owner"}); err != nil {
+		t.Fatal(err)
+	}
+	proposed := g.rec
+	proposed.Blocks = map[string]mr.Block{}
+	for k, v := range g.rec.Blocks {
+		proposed.Blocks[k] = v
+	}
+	f, _ := mr.Settings[mr.FeatureSettings](g.rec.Block(mr.BlockFeatures))
+	raw, _ := json.Marshal(f)
+	var settings map[string]any
+	_ = json.Unmarshal(raw, &settings)
+	settings["calendar"] = false
+	raw, _ = json.Marshal(settings)
+	proposed.Blocks[mr.BlockFeatures] = mr.Block{Source: mr.SourceDefault, Version: 2, Settings: raw}
+	if err := g.store.PutVersion(ctx, proposed, mr.Version{Version: 2, MadeBy: "owner", MadeHow: "person", From: 1}); err != nil {
+		t.Fatal(err)
+	}
+	g.glue[mr.BlockTrial] = map[string]any{"trials": []any{}, "costSoFar": 0.02, "refused": ""}
+	in := experimentInput("xf")
+	in.RecipeID = g.rec.RecipeID
+	g.train(t, in)
+	setup := g.output(t, "xf", mr.BlockSetup)
+	if setup.Data["maxTrials"].(float64) != 1 || len(setup.Data["trialPlan"].([]any)) != 1 || setup.Data["dataVersion"].(float64) != 3 {
+		t.Fatalf("setup %+v", setup.Data)
+	}
+	if !strings.Contains(setup.Data["trialPlan"].([]any)[0].(map[string]any)["change"].(string), "forecast settings") {
+		t.Fatal(setup.Data["trialPlan"])
+	}
+}

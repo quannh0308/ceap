@@ -55,9 +55,94 @@ def gap_low(
 def run_trial(ctx: Context) -> Result:
     setup = ctx.main_input()["data"]
     proposed, live = setup["compiledProposed"], setup["compiledLive"]
+    if proposed.get("forecast") and live.get("forecast"):
+        return forecast_trials(ctx, setup, proposed["forecast"], live["forecast"])
     if not proposed.get("brain") or not live.get("brain"):
-        raise BlockError("an experiment runs on column-label recipes; this one has none")
+        raise BlockError(
+            "an experiment runs on column-label and forecast recipes; this one is neither"
+        )
     return classify_trials(ctx, setup, proposed["brain"], live["brain"])
+
+
+def fold_gain_low(trial: dict[str, Any], live: dict[str, Any]) -> float:
+    """2.5th percentile of the trial's mean band gain minus the live one's, over fold resamples."""
+    from ceap_jobs.find.forecast.model import Folds, gain
+
+    rng = np.random.default_rng(SEED)
+    n = min(len(f.actual) for f in [*trial.values(), *live.values()])
+    if n == 0:
+        return float("-inf")
+
+    def mean_gain(folds: dict[str, Any], picks: Any) -> float:
+        out = []
+        for f in folds.values():
+            out.append(gain(Folds([f.actual[i] for i in picks], [f.model[i] for i in picks],
+                                  [f.base[i] for i in picks])))  # fmt: skip
+        return float(np.mean(out))
+
+    gaps = []
+    for _ in range(DRAWS):
+        picks = rng.integers(0, n, n)
+        gaps.append(mean_gain(trial, picks) - mean_gain(live, picks))
+    return float(np.percentile(gaps, 2.5))
+
+
+def forecast_trials(
+    ctx: Context, setup: dict[str, Any], proposed: dict[str, Any], live: dict[str, Any]
+) -> Result:
+    """One trial: the proposed forecast settings against the live ones on one panel and the same
+    folds, judged by the main measure's WAPE gain over last week's pattern."""
+    from ceap_jobs.blocks.forecast import bands_of, measures_of, read_panel
+    from ceap_jobs.find.forecast.model import backtest, gain, train_xgboost
+
+    main = (proposed.get("measures") or ["rides"])[0]
+    if main != (live.get("measures") or ["rides"])[0] or proposed["table"] != live["table"]:
+        raise BlockError(
+            "a forecast experiment keeps the table and the main measure of the live version"
+        )
+    share = max(float(proposed.get("zoneShare") or 0.95), float(live.get("zoneShare") or 0.95))
+    data = ctx.output_of("setup")["data"]
+    panel = read_panel(ctx, str(live["table"]), int(data.get("dataVersion") or 0), share, None)
+    measures_of(panel, {"measures": [main]})
+    started = time.time()
+    theirs = {b.name: backtest(panel, main, b, train_xgboost) for b in bands_of(live)}
+    step = ctx.glue_cost()
+    cap, spent = float(setup["capUsd"]), float(setup["costSoFar"])
+    live_value = float(np.mean([gain(f) for f in theirs.values()]))
+    trials: list[dict[str, Any]] = []
+    refused = ""
+    if spent + step * 2 > cap:
+        refused = (
+            f"trial 1 refused: {spent + step:.3f} USD spent and the next costs about "
+            f"{step:.4f} USD; the cap is {cap:.3f} USD"
+        )
+    else:
+        t0 = time.time()
+        ours = {b.name: backtest(panel, main, b, train_xgboost) for b in bands_of(proposed)}
+        value = float(np.mean([gain(f) for f in ours.values()]))
+        trials.append({
+            "trial": 1, "settings": {k: proposed.get(k) for k in ("lags", "calendar", "holidays")},
+            "metric": f"{main} WAPE gain", "value": round(value, 5), "live": round(live_value, 5),
+            "gapLow": round(fold_gain_low(ours, theirs), 5),
+            "costUsd": ctx.glue_cost_of(time.time() - t0),
+        })  # fmt: skip
+    cost = ctx.glue_cost()
+    body = {
+        "trials": trials,
+        "costSoFar": round(spent + cost, 4),
+        "capUsd": cap,
+        "refused": refused,
+        "liveSetting": {
+            "settings": {k: live.get(k) for k in ("lags", "calendar", "holidays")},
+            "value": round(live_value, 5),
+        },  # fmt: skip
+        "sampleRows": {"zones": len(panel.series), "weeks": round(panel.weeks, 1)},
+        "seconds": round(time.time() - started, 1),
+    }
+    words = f"Ran {len(trials)} forecast trial on {len(panel.series)} zones for {cost:.3f} USD."
+    if refused:
+        words += " " + refused[0].upper() + refused[1:] + "."
+    return Result(words, body, (len(panel.series), len(trials), 0), cost)
 
 
 def sample_rows(ctx: Context, spec: dict[str, Any]) -> tuple[Any, Any, list[str]]:

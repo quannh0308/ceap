@@ -32,12 +32,11 @@ def spec_of(outcome: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def example_table(ctx: Context, outcome: str) -> str:
-    from ceap_jobs.brain.examples import NAMESPACE
-    from ceap_jobs.brain.generic import safe_name
+def example_table(ctx: Context, dataset: str) -> str:
+    """The order examples sit beside the dataset as a feature table, as a column label's do."""
+    from ceap_jobs.brain.generic import feature_table
 
-    name = f"recipe_{safe_name(ctx.flow['recipeId'])}__{safe_name(outcome)}"
-    return f"{ctx.args.catalog}.{NAMESPACE}.{name}"
+    return feature_table(ctx.args.catalog, {"dataset": dataset, "name": ctx.flow["recipeId"]})
 
 
 def run_target(ctx: Context, compiled: dict[str, Any]) -> Result:
@@ -72,7 +71,7 @@ def run_target(ctx: Context, compiled: dict[str, Any]) -> Result:
         sf.col("rule").alias(RULE_COLUMN),
         *(sf.col(f).alias(f"r_{f}") for f in FEATURES),
     )
-    table = example_table(ctx, outcome["name"])
+    table = example_table(ctx, plan["orders"]["dataset"])
     examples.writeTo(table).using("iceberg").createOrReplace()
     feat = ctx.spark.table(table)
     cuts = find_cuts(feat)

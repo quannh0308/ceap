@@ -80,3 +80,23 @@ def test_an_experiment_needs_column_label_recipes(spark: SparkSession) -> None:
     ctx.s3.objects[SETUP] = json.dumps(setup).encode()  # type: ignore[attr-defined]
     with pytest.raises(run.BlockError, match="column-label"):
         experiment.run_trial(ctx)
+
+
+def test_a_forecast_trial_gap_is_above_0_only_when_every_fold_resample_favours_it() -> None:
+    import numpy as np
+
+    from ceap_jobs.blocks.experiment import fold_gain_low
+    from ceap_jobs.find.forecast.model import Folds
+
+    rng = np.random.default_rng(1)
+    actual = [rng.uniform(10, 20, (4, 24)) for _ in range(8)]
+    base = [a + rng.normal(0, 4, a.shape) for a in actual]
+
+    def folds(noise: float) -> dict[str, Folds]:
+        model = [a + rng.normal(0, noise, a.shape) for a in actual]
+        return {"1-7": Folds(actual, model, base), "8-14": Folds(actual, model, base)}
+
+    live = folds(2.0)
+    assert fold_gain_low(folds(0.5), live) > 0
+    assert fold_gain_low(live, live) == 0
+    assert fold_gain_low(folds(3.0), live) < 0
