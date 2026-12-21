@@ -232,6 +232,7 @@ export interface MoveLine {
 
 function backTo(m: RecipeMove, newest: boolean, label: string, model: boolean): MoveLine['back'] {
   if (!newest || !m.from) return undefined;
+  if (m.from.recipeVersion === m.to.recipeVersion && m.from.modelVersion === m.to.modelVersion) return undefined;
   if (model) return { label: `${label} model ${m.from.modelVersion}`, modelVersion: m.from.modelVersion };
   return { label: `${label} version ${m.from.recipeVersion}`, recipeVersion: m.from.recipeVersion };
 }

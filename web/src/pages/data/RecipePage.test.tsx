@@ -81,6 +81,8 @@ test('schedules, moves, reasons and diffs read in words', () => {
   const line = moveLine({ kind: 'retire', from: { recipeVersion: 1, modelVersion: 4 }, to: { recipeVersion: 1, modelVersion: 0 }, by: 'auto', at: '2026-12-22T03:00:00Z' }, true);
   expect(line.text).toBe('Retired model 4, Tue 22 Dec, automatically.');
   expect(line.back).toEqual({ label: 'Bring back model 4', modelVersion: 4 });
+  const same = { recipeVersion: 1, modelVersion: 0 };
+  expect(moveLine({ kind: 'accept', from: same, to: same, by: 'you', at: '2026-12-21T03:00:00Z' }, true).back).toBeUndefined();
   const uuid = 'e4c88468-b0b1-702d-541b-77288b1ab048';
   expect(personWords(uuid, [uuid])).toBe('you');
   expect(personWords(uuid, [])).toBe('a teammate');
