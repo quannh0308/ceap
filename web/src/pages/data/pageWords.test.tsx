@@ -103,7 +103,7 @@ test('a search hit on one load of a source finds the other loads of it', () => {
 });
 
 test('a test copy says so on its pages', () => {
-  render(<MemoryRouter><TestCopyNote id="tlc_slice" /><TestCopyNote id="nyc_yellow" /></MemoryRouter>);
+  render(<MemoryRouter><TestCopyNote id="cube_taxi_probe" /><TestCopyNote id="tlc_slice" /><TestCopyNote id="nyc_yellow" /></MemoryRouter>);
   expect(screen.getAllByText(/This is a test copy/)).toHaveLength(1);
 });
 

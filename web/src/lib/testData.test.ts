@@ -22,12 +22,13 @@ test('preferRealIds falls back to test ids when nothing else exists', () => {
 });
 
 test.each([
-  ['tlc_slice', true],
-  ['tlc_yellow', true],
+  ['tlc_slice', false],
+  ['tlc_yellow', false],
   ['cube_taxi_probe', true],
+  ['upload_gate', true],
   ['tlc_zones', false],
   ['tlc_2024_01', false],
   ['nyc_yellow', false],
-])('isTestCopy(%s) is %s: a lookup or a monthly source load is real data', (id, copy) => {
+])('isTestCopy(%s) is %s: a lookup, a monthly source load or a taxi copy with its own brief is real data', (id, copy) => {
   expect(isTestCopy(id)).toBe(copy);
 });

@@ -48,6 +48,7 @@ test('test data and failed loads sit in a closed Test data group, each row says 
   server.use(http.get(`${API}/datasets`, () => HttpResponse.json({ items: [
     { id: 'smoke_x', version: 1, status: 'READY', rowCount: 1, updatedAt: at },
     { id: 'upload_abort', version: 1, status: 'FAILED', rowCount: 0, updatedAt: at, note: 'The load failed: add the file again.' },
+    { id: 'cube_taxi_probe', version: 2, status: 'READY', rowCount: 9, updatedAt: at },
     { id: 'tlc_yellow', version: 2, status: 'READY', rowCount: 9, updatedAt: at },
     { id: 'orders', version: 1, status: 'READY', rowCount: 2, updatedAt: at, note: 'Orders rose 4% in May.' },
   ] })));
@@ -57,7 +58,8 @@ test('test data and failed loads sit in a closed Test data group, each row says 
   expect(screen.queryByText('No program yet')).not.toBeInTheDocument();
   const group = screen.getByText('Test data (3)').closest('details');
   expect(group?.open).toBe(false);
-  expect(within(group as HTMLElement).getByRole('link', { name: 'TLC yellow' })).toBeInTheDocument();
+  expect(within(group as HTMLElement).getByRole('link', { name: 'Cube taxi probe' })).toBeInTheDocument();
+  expect(within(group as HTMLElement).queryByRole('link', { name: 'TLC yellow' })).toBeNull();
   expect(within(group as HTMLElement).getByText('The load failed: add the file again.')).toBeInTheDocument();
   server.use(http.get(`${API}/datasets`, () => HttpResponse.json({ items: [] })));
   renderApp('/data');
