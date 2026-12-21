@@ -29,4 +29,8 @@ test('a shop with no reviews and no catalog shows the item name, a real price an
   expect(unitPrice(24898.22 / 108545)).toBe('$0.23');
   expect(unitPrice(55.4)).toBe('$55');
   expect(fitShop({ ...(retail as object), filters: [{ filter: 'no_review', count: 3 }], rows: [] } as never)).toEqual({ reviews: true, catalog: false });
+  const { hasGaps } = await import('./Products');
+  const rows = (retail as { rows: ProductRow[] }).rows;
+  expect(hasGaps(rows)).toBe(false);
+  expect(hasGaps([{ ...rows[0], flags: ['no_review'] }])).toBe(true);
 });

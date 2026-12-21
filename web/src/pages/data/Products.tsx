@@ -124,16 +124,22 @@ function describeLine(row: ProductRow, fit: ShopFit): string {
   return row.name ? `${price} \u00b7 ${row.product}` : price;
 }
 
-function ProductLine({ row, fit, selected, onToggle, risk }: { row: ProductRow; fit: ShopFit; selected: boolean; onToggle: () => void; risk?: string }) {
+/** hasGaps is whether any listed product has a gap or a next action; a shop with none, such as order lines with no
+ * reviews and no catalog, shows neither column and nothing to select. */
+export function hasGaps(rows: ProductRow[]): boolean {
+  return rows.some((r) => r.flags.length > 0 || r.next !== undefined);
+}
+
+function ProductLine({ row, fit, gaps, selected, onToggle, risk }: { row: ProductRow; fit: ShopFit; gaps: boolean; selected: boolean; onToggle: () => void; risk?: string }) {
   return (
     <tr className={selected ? 'selected' : undefined}>
-      <td><input type="checkbox" aria-label={`Select ${fit.catalog ? `${labelCategory(row.category)} ${shortProduct(row.product)}` : nameProduct(row, fit)}`.trim()} checked={selected} onChange={onToggle} /></td>
+      {gaps && <td><input type="checkbox" aria-label={`Select ${fit.catalog ? `${labelCategory(row.category)} ${shortProduct(row.product)}` : nameProduct(row, fit)}`.trim()} checked={selected} onChange={onToggle} /></td>}
       <th scope="row" data-label="Product"><span className="product-category">{nameProduct(row, fit)}</span><span className="product-detail muted" title={row.product}>{describeLine(row, fit)}</span></th>
       <td data-label="Sold" className="num">{count(row.units)}</td>
       <td data-label="Revenue" className="num">{row.revenue === undefined ? '\u2013' : dollars(row.revenue)}</td>
       <FitCells row={row} fit={fit} />
       {risk && <RiskCell risk={row.risk} hint={risk} />}
-      <GapCells row={row} />
+      {gaps && <GapCells row={row} />}
     </tr>
   );
 }
@@ -148,9 +154,9 @@ function FitCells({ row, fit }: { row: ProductRow; fit: ShopFit }) {
   );
 }
 
-function ProductHead({ fit, risk }: { fit: ShopFit; risk?: string }) {
+function ProductHead({ fit, gaps, risk }: { fit: ShopFit; gaps: boolean; risk?: string }) {
   return (
-    <thead><tr><th scope="col"><span className="visually-hidden">Select</span></th><th scope="col">Product</th><th scope="col" className="num">Sold</th><th scope="col" className="num">Revenue</th>{fit.reviews && <><th scope="col" className="num">Reviews</th><th scope="col" className="num">Score</th></>}{fit.catalog && <th scope="col" className="num">Details filled</th>}{risk && <th scope="col" className="wrap-head" title={risk}>Bad review risk</th>}<th scope="col">Gaps</th><th scope="col">Next action</th></tr></thead>
+    <thead><tr>{gaps && <th scope="col"><span className="visually-hidden">Select</span></th>}<th scope="col">Product</th><th scope="col" className="num">Sold</th><th scope="col" className="num">Revenue</th>{fit.reviews && <><th scope="col" className="num">Reviews</th><th scope="col" className="num">Score</th></>}{fit.catalog && <th scope="col" className="num">Details filled</th>}{risk && <th scope="col" className="wrap-head" title={risk}>Bad review risk</th>}{gaps && <><th scope="col">Gaps</th><th scope="col">Next action</th></>}</tr></thead>
   );
 }
 
@@ -165,14 +171,15 @@ function GapCells({ row }: { row: ProductRow }) {
 
 function ProductTable({ rows, fit, picked, onToggle, decider }: { rows: ProductRow[]; fit: ShopFit; picked: Set<string>; onToggle: (id: string) => void; decider?: string }) {
   const risk = rows.some((r) => r.risk !== undefined) ? hintRisk(decider) : undefined;
-  const width = 6 + [risk !== undefined, fit.reviews, fit.reviews, fit.catalog].filter(Boolean).length;
+  const gaps = hasGaps(rows);
+  const width = (gaps ? 6 : 3) + [risk !== undefined, fit.reviews, fit.reviews, fit.catalog].filter(Boolean).length;
   return (
     <div className="table-wrap" tabIndex={0} role="region" aria-label="Products table">
       <table className="data-table product-table">
         <caption className="visually-hidden">Products</caption>
-        <ProductHead fit={fit} risk={risk} />
+        <ProductHead fit={fit} gaps={gaps} risk={risk} />
         <tbody>
-          {rows.map((r) => <ProductLine key={r.product} row={r} fit={fit} selected={picked.has(r.product)} onToggle={() => onToggle(r.product)} risk={risk} />)}
+          {rows.map((r) => <ProductLine key={r.product} row={r} fit={fit} gaps={gaps} selected={picked.has(r.product)} onToggle={() => onToggle(r.product)} risk={risk} />)}
           {rows.length === 0 && <tr><td colSpan={width} className="table-empty">No product matches.</td></tr>}
         </tbody>
       </table>
@@ -226,7 +233,9 @@ function Workbench({ id, data, query, onChange }: { id: string; data: DatasetPro
         <ProductTable rows={data.rows} fit={fit} picked={picked} onToggle={toggle} decider={decider} />
         <Pager data={data} query={query} onChange={onChange} />
       </Card>
-      <BulkBar id={id} rows={data.rows} picked={picked} onDone={() => setPicked(new Set())} />
+      {hasGaps(data.rows)
+        ? <BulkBar id={id} rows={data.rows} picked={picked} onDone={() => setPicked(new Set())} />
+        : <p className="muted">No product here has a gap CEAP can act on, so there is no campaign to start from this list.</p>}
     </>
   );
 }

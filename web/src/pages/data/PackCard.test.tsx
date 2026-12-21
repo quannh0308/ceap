@@ -2,6 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { API, renderApp, server, useMockServer } from '../../test/render';
+import { generalWords } from './PackCard';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
@@ -36,6 +37,11 @@ test('with no pack over the match bar the card says the general pack is used and
   })));
   renderApp('/data/paysim');
   const pack = await screen.findByRole('region', { name: 'Role pack' });
-  expect(pack).toHaveTextContent('CEAP reads this data with the general pack: no pack matches enough of its columns to offer one.');
+  expect(pack).toHaveTextContent("No role pack fits this data's columns, so CEAP reads it with the general roles.");
   expect(within(pack).queryByRole('button')).toBeNull();
+});
+
+test('data no role pack fits reads as the kind of data the brief named', () => {
+  expect(generalWords({ state: 'picked', title: 'city taxi trips' })).toBe('CEAP reads this data as city taxi trips, with the general roles: no role pack fits it yet.');
+  expect(generalWords({ state: 'other' })).toBe("No role pack fits this data's columns, so CEAP reads it with the general roles.");
 });

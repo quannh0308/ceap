@@ -6,6 +6,7 @@ import { Button } from '../../ui/Button';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Card, describeProblem } from '../../ui/Surfaces';
 import { describePack } from './canAnswerWords';
+import { useWrittenBrief } from './WrittenBrief';
 
 const QUIET_PACKS = new Set(['general', 'shop']);
 
@@ -39,10 +40,18 @@ function OfferCard({ offers, run, pending }: { offers: { pack: string; reason: s
   );
 }
 
-function GeneralCard() {
+/** generalWords says how CEAP reads data no role pack fits: as the kind of data the brief named, when it named one. */
+export function generalWords(domain?: { state: string; title?: string }): string {
+  const kind = domain && (domain.state === 'picked' || domain.state === 'owner') ? domain.title : undefined;
+  if (kind) return `CEAP reads this data as ${kind}, with the general roles: no role pack fits it yet.`;
+  return "No role pack fits this data's columns, so CEAP reads it with the general roles.";
+}
+
+function GeneralCard({ id }: { id: string }) {
+  const domain = useWrittenBrief(id).data?.analysed.domain;
   return (
     <Card title="How CEAP reads this data" label="Role pack">
-      <p>CEAP reads this data with the general pack: no pack matches enough of its columns to offer one.</p>
+      <p>{generalWords(domain)}</p>
     </Card>
   );
 }
@@ -74,14 +83,14 @@ export function PackCard({ id }: { id: string }) {
     onError: (e) => notify(`Could not confirm: ${describeProblem(e)}`),
   });
   if (!packs) return null;
-  if (!packs.suggestion) return <NoSuggestion packs={packs} run={run} pending={confirm.isPending} />;
+  if (!packs.suggestion) return <NoSuggestion id={id} packs={packs} run={run} pending={confirm.isPending} />;
   if (QUIET_PACKS.has(packName(packs.suggestion.pack))) return null;
   return <SuggestedPack id={id} packs={packs} run={run} pending={confirm.isPending} />;
 }
 
-function NoSuggestion({ packs, run, pending }: { packs: FamilyPacks; run: (pack: string) => void; pending: boolean }) {
+function NoSuggestion({ id, packs, run, pending }: { id: string; packs: FamilyPacks; run: (pack: string) => void; pending: boolean }) {
   if (packs.confirmed) return null;
   const offers = packs.offers ?? [];
   if (offers.length > 0) return <OfferCard offers={offers} run={run} pending={pending} />;
-  return packs.closest ? <GeneralCard /> : null;
+  return packs.closest ? <GeneralCard id={id} /> : null;
 }
