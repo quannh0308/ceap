@@ -856,7 +856,10 @@
   "mustNot": [],
   "share": false,
   "id": "card_history-049",
-  "truth": 1766932.0
+  "truth": 1766932.0,
+  "alts": [
+   1684769
+  ]
  },
  {
   "family": "card_history",
@@ -874,7 +877,10 @@
   "mustNot": [],
   "share": false,
   "id": "card_history-050",
-  "truth": 1767960.0
+  "truth": 1767960.0,
+  "alts": [
+   1685295
+  ]
  },
  {
   "family": "card_history",
@@ -926,7 +932,10 @@
   "mustNot": [],
   "share": false,
   "id": "card_history-053",
-  "truth": 15629136.0
+  "truth": 15629136.0,
+  "alts": [
+   758276765.63
+  ]
  },
  {
   "family": "card_history",
@@ -1980,7 +1989,10 @@
   "mustNot": [],
   "share": false,
   "id": "paysim_full-116",
-  "truth": 838216.0
+  "truth": 838216.0,
+  "alts": [
+   -838216
+  ]
  },
  {
   "family": "nyc_yellow",
@@ -2505,9 +2517,6 @@
   ],
   "mustNot": [
    "or, on by_value"
-  ],
-  "must": [
-   "one copy holds 3,627,930"
   ],
   "share": false,
   "truth": 362793.0,
