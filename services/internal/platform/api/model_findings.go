@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"strings"
 
@@ -35,6 +36,7 @@ func (s *Server) refreshFindings(ctx context.Context, f home.Family) error {
 	if notes := f.Table(p.Dataset).Notes; notes != nil {
 		out.Meanings = notes.Meaning
 	}
+	out.Noun = cmp.Or(p.Noun, f.Nouns[p.Dataset])
 	enriched, err := s.familyEnriched(ctx, f)
 	if err != nil {
 		return err

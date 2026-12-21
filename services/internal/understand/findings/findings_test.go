@@ -194,3 +194,16 @@ func TestGroupNamesWithCommasPartWithSemicolons(t *testing.T) {
 		t.Fatalf("names %q", got)
 	}
 }
+
+func TestOlistsUnusualDayIsADayOfOrderLinesAndItsChangeCountsOrderLines(t *testing.T) {
+	u := &Unusual{HasTime: true, TimeFlags: 36, Grain: "day", Series: "all", At: time.Date(2017, 11, 24, 0, 0, 0, 0, time.UTC), Value: 1366, Expected: 223.17}
+	item, ok := anomaliesItem(Outputs{Unusual: u, Noun: "order line"}, nil)
+	if !ok || item.Text != "36 unusual days; the largest: 24 Nov 2017, 1,366 order lines against 223.2 expected." || item.Chip != "Unusual days" {
+		t.Fatalf("%+v", item)
+	}
+	c := &Change{Measure: "transactions", Grain: "week", At: time.Date(2017, 11, 20, 0, 0, 0, 0, time.UTC), Before: 165.86, After: 419.36, Dimension: "type", HasPart: true, PartValue: 253.5}
+	it, ok := changesItem(Outputs{Change: c, Noun: "order line"}, nil)
+	if !ok || !strings.HasPrefix(it.Text, "Order lines rose 152.8% from the week of 20 Nov 2017") || strings.Contains(it.Text, "holds") || it.Chip != "What changed" {
+		t.Fatalf("%+v", it)
+	}
+}

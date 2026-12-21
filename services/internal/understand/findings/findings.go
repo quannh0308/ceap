@@ -3,6 +3,7 @@
 package findings
 
 import (
+	"cmp"
 	"fmt"
 	"math"
 	"regexp"
@@ -103,11 +104,13 @@ type Group struct {
 
 // Unusual is what the anomaly finder flagged: the entity summary and the largest unusual time.
 type Unusual struct {
-	EntityKind         string
-	Flagged, Eligible  int64
-	LabelShare         float64
-	HasLabels          bool
-	TimeFlags          int64
+	EntityKind        string
+	Flagged, Eligible int64
+	LabelShare        float64
+	HasLabels         bool
+	TimeFlags         int64
+	// Grain is the time series the flags count, such as day or place_hour_day.
+	Grain              string
 	Series             string
 	At                 time.Time
 	Value, Expected    float64
@@ -137,6 +140,8 @@ type Outputs struct {
 	Label string
 	// Meanings are the column meanings of the dataset, so a raw code value reads with what its column holds.
 	Meanings map[string]string
+	// Noun is what one row of the dataset is, such as order line, so a count reads in its rows' words.
+	Noun string
 }
 
 // Build makes the card from the finder runs and their outputs. A finder whose judge failed shows no item; its failure
@@ -244,9 +249,20 @@ func anomaliesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 		return Item{Finder: Anomalies, Text: text, Chip: "Unusual " + plural(u.EntityKind), Link: link(Anomalies)}, true
 	case u.HasTime && u.TimeFlags > 0:
 		where, place := placeOf(u.Series, names)
-		text := fmt.Sprintf("%s unusual %s; the largest: %s on %s at %s, %s against %s expected.", number(float64(u.TimeFlags)), map[bool]string{true: "hour", false: "hours"}[u.TimeFlags == 1],
-			where, u.At.Format("2 Jan 2006"), u.At.Format("15:04"), number(u.Value), number(u.Expected))
-		return Item{Finder: Anomalies, Text: text, Chip: "Unusual hours", Link: link(Anomalies), Place: place}, true
+		unit := flagUnit(cmp.Or(u.Grain, "hour"), u.TimeFlags)
+		when, chip := u.At.Format("2 Jan 2006")+" at "+u.At.Format("15:04"), "Unusual hours"
+		if !strings.Contains(cmp.Or(u.Grain, "hour"), "hour") {
+			when, chip = u.At.Format("2 Jan 2006"), "Unusual days"
+		}
+		if strings.TrimSpace(u.Series) != "" && u.Series != "all" {
+			when = where + " on " + when
+		}
+		value := number(u.Value)
+		if out.Noun != "" {
+			value += " " + plural(out.Noun)
+		}
+		text := fmt.Sprintf("%s unusual %s; the largest: %s, %s against %s expected.", number(float64(u.TimeFlags)), unit, when, value, number(u.Expected))
+		return Item{Finder: Anomalies, Text: text, Chip: chip, Link: link(Anomalies), Place: place}, true
 	}
 	return Item{}, false
 }
@@ -256,18 +272,22 @@ func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	if c == nil || c.Before == 0 || c.At.IsZero() {
 		return Item{}, false
 	}
-	text := changeSentence(c.Measure, c.Grain, out.Label, c.At, c.Since, c.Until, c.Before, c.After) + "."
+	measure := c.Measure
+	if out.Noun != "" && (measure == "transactions" || measureWord(measure) == "rows") {
+		measure = plural(out.Noun)
+	}
+	text := changeSentence(measure, c.Grain, out.Label, c.At, c.Since, c.Until, c.Before, c.After) + "."
 	place := false
-	if c.HasPart && c.After != c.Before {
+	if c.HasPart && c.After != c.Before && strings.TrimSpace(c.Part) != "" {
 		share := c.PartValue / (c.After - c.Before)
 		part := codeValue(c.Dimension, c.Part, out.Meanings)
 		if c.Dimension == "place" {
 			part, place = placeOf(c.Part, names)
 		}
-		text = changeSentence(c.Measure, c.Grain, out.Label, c.At, c.Since, c.Until, c.Before, c.After) + fmt.Sprintf("; %s holds %s of the change.", part, pct(share))
+		text = changeSentence(measure, c.Grain, out.Label, c.At, c.Since, c.Until, c.Before, c.After) + fmt.Sprintf("; %s holds %s of the change.", part, pct(share))
 	}
 	chip := "What changed"
-	if c.HasPart {
+	if c.HasPart && strings.TrimSpace(c.Part) != "" {
 		chip = "What changed, parts sum"
 	}
 	return Item{Finder: Changes, Text: text, Chip: chip, Link: link(Changes), Place: place}, true

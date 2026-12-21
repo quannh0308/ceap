@@ -84,10 +84,10 @@ func watchSQL(f Family, p Prediction) string {
 
 func describeWatch(p Prediction) string {
 	if p.Watch == p.Open {
-		return fmt.Sprintf("All %s open orders are not delivered yet; orders like these got a 1 or 2 star review %.1f%% of the time.", formatCount(p.Open), 100*p.WatchChance)
+		return fmt.Sprintf("All %s open orders are watched: placed in the last %d days of the data and not delivered yet; orders like these got a 1 or 2 star review %.1f%% of the time.", formatCount(p.Open), OpenDays, 100*p.WatchChance)
 	}
-	return fmt.Sprintf("%s of %s open orders have a chance above %.1f%% of a 1 or 2 star review, the top 10%% cut; %s.",
-		formatCount(p.Watch), formatCount(p.Open), 100*p.TopCut, DecidedBy(p))
+	return fmt.Sprintf("%s of %s open orders, placed in the last %d days of the data and not delivered yet, have a chance above %.1f%% of a 1 or 2 star review, the top 10%% cut; %s.",
+		formatCount(p.Watch), formatCount(p.Open), OpenDays, 100*p.TopCut, DecidedBy(p))
 }
 
 // DecidedBy says in plain words what set the chance: the champion model or the rule.

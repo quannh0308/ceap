@@ -21,7 +21,7 @@ func TestWatchActionValuesOpenOrdersAtRisk(t *testing.T) {
 	if *a.Chance != 0.5 || *a.ExpectedValue != 30 || a.OutcomeUnit != "bad reviews spotted early" || a.Model != "low-score-risk@2" {
 		t.Fatalf("value %+v", a)
 	}
-	if !strings.Contains(a.Why, "60 of 500 open orders have a chance above 40.0%") || !strings.Contains(a.Evidence, "chance > 0.4000") {
+	if !strings.Contains(a.Why, "60 of 500 open orders, placed in the last 60 days of the data and not delivered yet, have a chance above 40.0%") || !strings.Contains(a.Evidence, "chance > 0.4000") {
 		t.Fatalf("why %q evidence %q", a.Why, a.Evidence)
 	}
 }
@@ -32,7 +32,7 @@ func TestWatchActionSaysAllWhenEveryOpenOrderIsAtRisk(t *testing.T) {
 	p.WatchChance = 0.5982
 	x.Predictions = map[string]Prediction{OutcomeLowScore: p}
 	a, _ := watchAction(x)
-	want := "All 52 open orders are not delivered yet; orders like these got a 1 or 2 star review 59.8% of the time."
+	want := "All 52 open orders are watched: placed in the last 60 days of the data and not delivered yet; orders like these got a 1 or 2 star review 59.8% of the time."
 	if a.Why != want {
 		t.Fatalf("why %q", a.Why)
 	}
