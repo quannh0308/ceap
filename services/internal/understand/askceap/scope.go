@@ -15,6 +15,8 @@ type Column struct {
 	Unit     string   `json:"unit,omitempty"`
 	Hidden   bool     `json:"-"`
 	Time     bool     `json:"time,omitempty"`
+	// DayNumber says the time column holds days as yyyymmdd numbers, such as 20230101.
+	DayNumber bool `json:"-"`
 	// Full says the column holds a value on every row, so a count of it is a count of rows.
 	Full bool `json:"-"`
 }

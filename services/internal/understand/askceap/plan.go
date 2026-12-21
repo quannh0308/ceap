@@ -136,7 +136,7 @@ func measureKind(m string) (kind string, args []string) {
 	case "quantile":
 		col, q, _ := strings.Cut(rest, ":")
 		return kind, []string{col, q}
-	case "approx_percentile", "sum", "mean", KindDerived:
+	case "approx_percentile", "sum", "mean", KindDerived, KindDistinct:
 		return kind, []string{rest}
 	}
 	return kind, nil

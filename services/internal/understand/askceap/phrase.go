@@ -120,7 +120,7 @@ func (c *Checked) rowNoun() string {
 
 func (c *Checked) countLike(m Measure) bool {
 	kind, _ := measureKind(m.Measure)
-	return kind == "count" || kind == KindPeople || slices.Contains(cubeCounts, m.Measure)
+	return kind == "count" || kind == KindPeople || kind == KindDistinct || slices.Contains(cubeCounts, m.Measure)
 }
 
 func (c *Checked) valuePhrase(m Measure, v float64) string {

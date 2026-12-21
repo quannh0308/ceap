@@ -20,3 +20,17 @@ func TestAFreeAskMayCutATimeKeyButNeverAPersonalTime(t *testing.T) {
 		}
 	}
 }
+
+func TestAYyyymmddNumberIsATimeAFreeAskMayCut(t *testing.T) {
+	lo, hi, code := "18690101", "20261211", "1"
+	tbl := business.Table{Dataset: "weather_central_park", Version: 2, Key: []string{"date", "element"},
+		Columns: []dataset.ColumnProfile{{Name: "date", Type: "bigint", DistinctCount: 57000, Min: &lo, Max: &hi},
+			{Name: "station_day_code", Type: "bigint", DistinctCount: 57000, Min: &code, Max: &hi}}}
+	got := baseTable(home.Family{}, &tbl)
+	if c := got.Columns[0]; !c.Time || !c.DayNumber || c.Hidden {
+		t.Fatalf("%+v", c)
+	}
+	if c := got.Columns[1]; c.Time || c.DayNumber {
+		t.Fatalf("%+v", c)
+	}
+}

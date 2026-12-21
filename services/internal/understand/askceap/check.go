@@ -38,16 +38,19 @@ type Checked struct {
 
 // Check refuses a plan unless it keeps every rule of the SQL check, and returns it in canonical form.
 func Check(s *Scope, p Plan) (Checked, error) {
+	p = foldByValueToBase(s, p)
 	t, ok := s.table(p.Table)
 	if !ok {
 		return Checked{}, refuse("CEAP may not read table %q for this family", p.Table)
 	}
 	c := Checked{Plan: p, Table: t}
+	c.foldLimit()
 	c.foldColumns(s)
 	if err := c.checkShape(s); err != nil {
 		return Checked{}, err
 	}
 	c.foldBaseCounts()
+	c.foldFlagShare()
 	if err := c.checkMeasures(); err != nil {
 		return Checked{}, err
 	}
@@ -106,7 +109,7 @@ func (c *Checked) foldBaseCounts() {
 	c.Plan.Measures = slices.Clone(c.Plan.Measures)
 	for i := range c.Plan.Measures {
 		m := &c.Plan.Measures[i]
-		if m.Measure != "count" {
+		if c.foldDistinctIDs(m) || m.Measure != "count" {
 			continue
 		}
 		if c.Table.People != "" && slices.Contains(peopleNames, m.Name) {
@@ -354,6 +357,9 @@ func (c *Checked) checkBaseMeasure(m Measure) error {
 	}
 	if kind == KindPeople {
 		return c.checkPeople()
+	}
+	if kind == KindDistinct {
+		return nil
 	}
 	if kind == "count" && m.Column == "" {
 		return nil

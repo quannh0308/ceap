@@ -259,7 +259,7 @@ func (c *Checked) baseColumnExpr(name string) string {
 	if !ok {
 		return c.tableOf(name) + quote(name)
 	}
-	t := "try(CAST(" + c.tableOf(column) + quote(column) + " AS timestamp))"
+	t := c.timestamp(column, c.tableOf(column)+quote(column))
 	switch cut {
 	case "hour":
 		return "hour(" + t + ")"
@@ -344,6 +344,8 @@ func (c *Checked) baseMeasure(m Measure) string {
 	switch kind {
 	case KindPeople:
 		return "COUNT(DISTINCT c." + quote(c.Table.People) + ")"
+	case KindDistinct:
+		return "COUNT(DISTINCT c." + quote(args[0]) + ")"
 	case "count":
 		if m.Column == "" {
 			return "COUNT(*)"
@@ -365,7 +367,7 @@ func (c *Checked) filterSQL(f Filter) string {
 		return fmt.Sprintf("%s %s %s", c.comparable(f.Column, expr), f.Op, c.comparable(other, c.columnExpr(other)))
 	}
 	if col, ok := c.Table.Column(f.Column); ok && col.Time && !c.Table.Cube {
-		expr = timeText(expr, f.Value)
+		expr = timeText(expr, c.timestamp(f.Column, expr), f.Value)
 	}
 	switch f.Op {
 	case "in":
@@ -384,13 +386,22 @@ func (c *Checked) filterSQL(f Filter) string {
 // comparable is a column's expression as one side of a column-to-column comparison: a time column as a timestamp.
 func (c *Checked) comparable(name, expr string) string {
 	if col, ok := c.Table.Column(name); ok && col.Time {
-		return "try(CAST(" + expr + " AS timestamp))"
+		return c.timestamp(name, expr)
 	}
 	return expr
 }
 
-// timeText compares a raw time column as text cut to its value's own length: a year, a month or a day.
-func timeText(expr string, v any) string {
+// timestamp is a time column's expression as a timestamp: a yyyymmdd number is parsed as a day.
+func (c *Checked) timestamp(column, expr string) string {
+	if col, ok := c.Table.Column(column); ok && col.DayNumber {
+		return "try(date_parse(CAST(" + expr + " AS varchar), '%Y%m%d'))"
+	}
+	return "try(CAST(" + expr + " AS timestamp))"
+}
+
+// timeText compares a raw time column, as the timestamp ts, as text cut to its value's own length: a year, a month or
+// a day. A value of another length compares the raw column.
+func timeText(expr, ts string, v any) string {
 	first := v
 	if list, ok := v.([]any); ok && len(list) > 0 {
 		first = list[0]
@@ -399,7 +410,7 @@ func timeText(expr string, v any) string {
 	if cut == "" {
 		return expr
 	}
-	return "date_format(try(CAST(" + expr + " AS timestamp)), '" + cut + "')"
+	return "date_format(" + ts + ", '" + cut + "')"
 }
 
 func sqlValue(v any) string {

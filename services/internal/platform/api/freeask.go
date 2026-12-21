@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -249,7 +250,8 @@ func baseTable(f home.Family, t *business.Table) askceap.Table {
 	hidden := cube.HiddenColumns(*t)
 	for i := range t.Columns {
 		c := &t.Columns[i]
-		col := askceap.Column{Name: c.Name, Type: c.Type, Distinct: c.DistinctCount, Time: business.IsTime(*c), Full: c.RowCount > 0 && c.NullCount == 0,
+		col := askceap.Column{Name: c.Name, Type: c.Type, Distinct: c.DistinctCount, Time: business.IsTime(*c) || dayNumber(c), DayNumber: dayNumber(c),
+			Full:   c.RowCount > 0 && c.NullCount == 0,
 			Hidden: (slices.Contains(hidden, c.Name) || slices.Contains(t.Key, c.Name) && c.DistinctCount > cube.MaxCoarse) && !timeKey(t, c) || c.Masked || strings.HasSuffix(c.Name, "__h")}
 		if !col.Hidden && c.DistinctCount <= askceap.MaxValues {
 			col.Values = knownValues(c)
@@ -265,10 +267,20 @@ func baseTable(f home.Family, t *business.Table) askceap.Table {
 // timeKey is a time column hidden only for being a key with many values, such as a taxi's pickup time: a free ask
 // may still cut it by year or month, since every group keeps at least 20 rows. A personal or masked time stays hidden.
 func timeKey(t *business.Table, c *dataset.ColumnProfile) bool {
-	if !business.IsTime(*c) || c.Masked || strings.HasPrefix(c.Name, "_") {
+	if !business.IsTime(*c) && !dayNumber(c) || c.Masked || strings.HasPrefix(c.Name, "_") {
 		return false
 	}
 	return t.Notes == nil || t.Notes.Personal[c.Name] == "" && !slices.Contains(t.Notes.PII, c.Name)
+}
+
+var yyyymmdd = regexp.MustCompile(`^(1[6-9]|20|21)\d{2}(0[1-9]|1[012])(0[1-9]|[12]\d|3[01])$`)
+
+// dayNumber says whether a number column holds days written as yyyymmdd, such as the date 20230101 of a GHCN
+// weather file: a free ask cuts it by year, month or day like a time column.
+func dayNumber(c *dataset.ColumnProfile) bool {
+	t, name := strings.ToLower(c.Type), strings.ToLower(c.Name)
+	return strings.Contains(t, "int") && (strings.Contains(name, "date") || strings.Contains(name, "day")) &&
+		c.Min != nil && c.Max != nil && yyyymmdd.MatchString(*c.Min) && yyyymmdd.MatchString(*c.Max)
 }
 
 func knownValues(c *dataset.ColumnProfile) []string {

@@ -48,6 +48,8 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 		return c.countWordsOf(m)
 	case KindPeople:
 		return "the count of unique " + c.rowNoun()
+	case KindDistinct:
+		return "the count of distinct " + idNoun(args[0])
 	case "clean_rows":
 		return "the count of clean rows"
 	case "outcome":
@@ -249,6 +251,7 @@ const minNamedValue = 4
 // a share or a change it does not compute, or a filter the question never asked for. A plan a person picked or sent
 // again is not checked against the words.
 func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
+	c.foldDeliveryDate(text)
 	for _, check := range []func() error{
 		func() error { return c.resolveMerchants(text, s) },
 		func() error { return CheckNamedNumbers(text, c) },
