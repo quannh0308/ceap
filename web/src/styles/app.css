@@ -3951,6 +3951,9 @@ table.stack th {
 }
 
 .load-steps {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
   border-collapse: collapse;
   margin: var(--space-2, 8px) 0;
   font-size: 0.875rem;
