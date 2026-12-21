@@ -2,6 +2,9 @@ package api
 
 import (
 	"context"
+	"fmt"
+	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -154,8 +157,21 @@ func plainModelName(m *gen.LearnedModel) string {
 	return strings.ToUpper(words[:1]) + words[1:]
 }
 
+// shareRule is an outcome written as one amount at least a share of another, such as tip_amount >= 0.2 * fare_amount.
+var shareRule = regexp.MustCompile(`^([a-z][a-z0-9_]*) >= ([0-9.]+) \* ([a-z][a-z0-9_]*)\b`)
+
+func amountWord(column string) string {
+	return strings.ReplaceAll(strings.TrimSuffix(column, "_amount"), "_", " ")
+}
+
 // plainOutcome keeps an outcome written in words; one written as a rule in column names reads as the entity's outcome.
 func plainOutcome(text, entity string) string {
+	if m := shareRule.FindStringSubmatch(text); m != nil {
+		share, err := strconv.ParseFloat(m[2], 64)
+		if err == nil {
+			return fmt.Sprintf("%ss %s%% or more of the %s", amountWord(m[1]), strconv.FormatFloat(100*share, 'f', -1, 64), amountWord(m[3]))
+		}
+	}
 	if strings.ContainsAny(text, "_=<>*") {
 		return "an outcome of each " + entity + " CEAP read from the data"
 	}

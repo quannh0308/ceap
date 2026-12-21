@@ -121,10 +121,11 @@ func (s *Server) collectFacts(ctx context.Context, f home.Family, stored busines
 // addBrainFacts reads the predictions, accepted and failed outcomes and alerts, and words each answer whose model
 // failed its checks as stopped.
 func (s *Server) addBrainFacts(ctx context.Context, x *home.Facts) error {
-	var err error
-	if x.Predictions, x.Accepted, x.Alerts, x.Failed, err = s.readBrainFacts(ctx, x.Family.ID); err != nil {
+	b, err := s.readBrainFacts(ctx, x.Family.ID)
+	if err != nil {
 		return err
 	}
+	x.Predictions, x.Accepted, x.Alerts, x.Failed, x.Refused = b.predictions, b.accepted, b.alerts, b.failed, b.refused
 	home.MarkStopped(x.Answers, x.Failed)
 	x.First = map[string]string{}
 	for i := range x.Family.Labels {
@@ -165,27 +166,44 @@ func (s *Server) readCopies(ctx context.Context, f home.Family) (copies int, day
 	return st.Repeats.Copies, st.Repeats.Days
 }
 
-// readBrainFacts is what the action rules read from the brain: the predictions and the accepted outcomes.
-func (s *Server) readBrainFacts(ctx context.Context, id string) (predictions map[string]home.Prediction, accepted map[string]bool, alerts map[string]int64, failed map[string]string, err error) {
-	if predictions, err = s.readPredictions(ctx, id); err != nil {
-		return nil, nil, nil, nil, err
+// brainFacts is what the action rules read from the brain.
+type brainFacts struct {
+	predictions map[string]home.Prediction
+	accepted    map[string]bool
+	alerts      map[string]int64
+	failed      map[string]string
+	refused     map[string]string
+}
+
+// readBrainFacts reads the predictions, the accepted outcomes, the alerts of each scored one, and the last run of
+// each accepted outcome with no champion that failed its checks or that CEAP refused to learn.
+func (s *Server) readBrainFacts(ctx context.Context, id string) (brainFacts, error) {
+	var out brainFacts
+	var err error
+	if out.predictions, err = s.readPredictions(ctx, id); err != nil {
+		return brainFacts{}, err
 	}
 	names, err := brain.ListOutcomes(ctx, s.deps.Home.Blobs, id)
-	accepted, alerts, failed = map[string]bool{}, map[string]int64{}, map[string]string{}
+	out.accepted, out.alerts, out.failed, out.refused = map[string]bool{}, map[string]int64{}, map[string]string{}, map[string]string{}
 	for _, n := range names {
-		accepted[n] = true
+		out.accepted[n] = true
 		st, _, err := brain.ReadOutcome(ctx, s.deps.Home.Blobs, id, n)
 		if err != nil {
-			return nil, nil, nil, nil, err
+			return brainFacts{}, err
 		}
-		if st.Latest != nil && st.Latest.State == "failed" && len(st.Champion) == 0 {
-			failed[n] = failedChecks(st.Latest)
+		if st.Latest != nil && len(st.Champion) == 0 {
+			switch st.Latest.State {
+			case "failed":
+				out.failed[n] = failedChecks(st.Latest)
+			case "refused":
+				out.refused[n] = st.Latest.Reason
+			}
 		}
 		if sc := convertScores(st.Scores); sc != nil && sc.Alerts != nil && len(st.Champion) > 0 {
-			alerts[n] = *sc.Alerts
+			out.alerts[n] = *sc.Alerts
 		}
 	}
-	return predictions, accepted, alerts, failed, err
+	return out, err
 }
 
 // failedChecks names the checks a failed run did not pass, from the judge's reason after its colon.
@@ -303,7 +321,7 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	if out.CopyOf, err = s.convertCopyOf(ctx, f); err != nil {
 		return nil, err
 	}
-	out.StandsOut, out.Outliers, out.Answers = convertStandsOut(h.StandsOut), convertStandsOut(h.Outliers), convertAnswers(h.Answers)
+	out.StandsOut, out.Outliers, out.Answers = convertStandsOut(h.StandsOut), convertStandsOut(h.Outliers), convertAnswers(home.ShownAnswers(f, h.Answers))
 	out.Pages = &gen.FamilyPages{Products: h.Pages.Products, Customers: h.Pages.Customers}
 	out.Numbers = convertNumbers(h.Numbers)
 	readings := convertReadings(home.FindReadings(f))

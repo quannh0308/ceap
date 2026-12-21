@@ -1,6 +1,7 @@
 package home
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -92,5 +93,22 @@ func TestAFailedFraudModelStopsTheFraudCheckActionAndItsNote(t *testing.T) {
 	}
 	if got := SuggestActions(x); got[0].ID == ActionFraud {
 		t.Fatalf("a stopped fraud action ranks first: %+v", got[0])
+	}
+}
+
+func TestCardPaymentsShowTheirOwnFraudOutcomeAndNoBankTables(t *testing.T) {
+	f := Family{Nouns: map[string]string{"card_history": "card payment"},
+		Labels: []business.Label{{Dataset: "card_history", Column: "is_fraud", Positive: "1", Positives: 105_740, Rows: 24_937_300}}}
+	answers := []packs.Answer{
+		{Name: "fraud", Entity: "transaction", State: packs.StateMissing, Reason: "needs a transaction table"},
+		{Name: "cross-sell", Entity: "account", State: packs.StateMissing, Reason: "needs an account table"},
+		{Name: "loan-default", Entity: "loan", State: packs.StateRefused, Reason: "read once"},
+	}
+	got := ShownAnswers(f, answers)
+	if len(got) != 2 || got[0].Label != "The card payment is fraud" || got[0].State != packs.StateCanLearn || got[0].App != "" || got[1].Name != "loan-default" {
+		t.Fatalf("shown %+v", got)
+	}
+	if !strings.Contains(got[0].Reason, "is_fraud marks 105,740 of 24,937,300 card payments") || got[0].Next != `Accept "Learn which card payments are fraud" under Actions` {
+		t.Fatalf("fraud %+v", got[0])
 	}
 }

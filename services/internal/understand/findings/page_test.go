@@ -185,7 +185,7 @@ func TestAOneSeriesForecastWithNoPeakShowsItsForecastByTheNoun(t *testing.T) {
 		{"count", "all", "day", "1999-01-01 00:00:00.000 UTC", "1234.4", "1100", "1400", ""},
 	}
 	p := BuildPage(Forecast, passedRun(Forecast), rows, nil, "", "transaction")
-	if len(p.Found) != 2 || p.Found[0] != "All rows, Fri 1 Jan 1999: 6,012,345 in amount expected (80% range 5,100,000 to 6,900,000); the same time last week had 5,800,000." ||
+	if len(p.Found) != 2 || p.Found[0] != "All rows, Fri 1 Jan 1999: 6,012,345 in amount expected (80% range 5,100,000 to 6,900,000); the same day a week before (Fri 25 Dec 1998, in the month before, so it may not compare) had 5,800,000." ||
 		p.Found[1] != "All rows, Fri 1 Jan 1999: 1,234 transactions expected (80% range 1,100 to 1,400)." {
 		t.Fatalf("found %q", p.Found)
 	}

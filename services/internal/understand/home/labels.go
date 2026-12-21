@@ -49,6 +49,14 @@ func labelShare(share float64) string {
 	return fmt.Sprintf("%.1f%%", 100*share)
 }
 
+// RefusedWords says why CEAP refused to learn an outcome in a short state, such as "Refused: too few positives".
+func RefusedWords(reason string) string {
+	if strings.Contains(reason, "positives") {
+		return "Refused: too few positives"
+	}
+	return "Refused: " + reason
+}
+
 // labelActions suggest learning each label column, with its rule baseline and the columns refused as features.
 func labelActions(x Facts) []Action {
 	f := x.Family
@@ -75,6 +83,10 @@ func labelActions(x Facts) []Action {
 		if x.Accepted["label-"+l.Dataset+"-"+l.Column] {
 			a.State = StateRunning
 			parts[len(parts)-1] = "Accepted: CEAP learns it in a gated run and scores each new version."
+		}
+		if reason, ok := x.Refused["label-"+l.Dataset+"-"+l.Column]; ok {
+			a.State, a.Blocked = StateBlocked, RefusedWords(reason)
+			parts[len(parts)-1] = "CEAP refused the last run: " + reason + ". Nothing learns it until the data holds enough examples."
 		}
 		if failed, ok := x.Failed["label-"+l.Dataset+"-"+l.Column]; ok {
 			a.State, a.Blocked = StateBlocked, "Stopped: the model failed its checks, so nothing reads its scores"

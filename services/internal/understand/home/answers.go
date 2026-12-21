@@ -59,6 +59,42 @@ func Answers(f Family) []packs.Answer {
 	return out
 }
 
+// ShownAnswers are the outcome templates that fit what the family's rows are: a template that waits on data names one
+// of the family's own nouns, so card payments are not asked for a loan table; a fraud template the family's own fraud
+// label answers reads as that label, learned once a person accepts it.
+func ShownAnswers(f Family, answers []packs.Answer) []packs.Answer {
+	nouns := map[string]bool{}
+	for _, n := range f.Nouns {
+		nouns[n] = true
+	}
+	var out []packs.Answer
+	for _, a := range answers {
+		if a.State != packs.StateMissing || nouns[a.Entity] {
+			out = append(out, a)
+			continue
+		}
+		if a.Name != fraudTemplate {
+			continue
+		}
+		if l, ok := fraudLabel(f); ok {
+			noun := f.Noun(l.Dataset)
+			out = append(out, packs.Answer{Pack: a.Pack, Name: a.Name, Label: "The " + noun + " is fraud", Entity: noun, State: packs.StateCanLearn,
+				Dataset: l.Dataset, Flag: l.Column, Reason: DescribeLabel(f, l) + ". CEAP learns it from this column once a person accepts it",
+				Next: "Accept \"" + LabelTitle(f, l) + "\" under Actions"})
+		}
+	}
+	return out
+}
+
+func fraudLabel(f Family) (business.Label, bool) {
+	for _, l := range f.Labels {
+		if strings.Contains(packs.Plain(l.Column), "fraud") {
+			return l, true
+		}
+	}
+	return business.Label{}, false
+}
+
 func describeLabel(t business.Table, flag, entity string) (string, bool) {
 	n, ok := countPositives(t, flag)
 	if !ok || t.Rows == 0 {

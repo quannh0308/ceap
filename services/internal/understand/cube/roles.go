@@ -132,7 +132,7 @@ func (r Role) can(shape, lever string) (score float64, why string) {
 	}
 	for _, o := range shapeRoles[shape] {
 		if slices.Contains(o.Acts, lever) {
-			return 0.3, "another party must act: the " + roleWho(o.Name) + ", not you, the " + roleWho(r.Name)
+			return 0.3, "the " + roleWho(o.Name) + " acts on this, not you, the " + roleWho(r.Name) + ", so it ranks lower"
 		}
 	}
 	return 0, "nobody can change this from the data"

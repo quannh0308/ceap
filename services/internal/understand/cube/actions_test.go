@@ -59,7 +59,7 @@ func TestTaxiBusinessActionsLeadWithGuidanceAndShowEachLeverOnce(t *testing.T) {
 func checkPriceTestAction(t *testing.T, qs Questions, a BusinessAction) {
 	t.Helper()
 	c := a.PriceTest
-	if a.Kind != KindPriceTest || a.Effect != program.EffectUntilRead || a.Strength != "" || !strings.HasPrefix(a.Who, "the regulator") || c == nil {
+	if a.Kind != KindPriceTest || a.Effect != program.EffectUntilRead || a.Strength != "" || !strings.HasPrefix(a.Who, "ask the regulator") || c == nil {
 		t.Fatalf("price test action %+v", a)
 	}
 	if c.Mode != program.PriceTestLetter || c.Setter != "the regulator" || c.Effect != program.EffectUntilRead || len(c.Evidence) == 0 ||
@@ -105,7 +105,7 @@ func TestSuggestsRankByWhoThenStrengthThenReachAndUncheckedPracticesLast(t *test
 	mine := func(id, strength string) BusinessAction {
 		return BusinessAction{ID: id, Who: "you, the operator", Strength: strength}
 	}
-	theirs := BusinessAction{ID: "letter", Who: "the regulator; you can ask them",
+	theirs := BusinessAction{ID: "letter", Who: "ask the regulator to change the fee",
 		PriceTest: &PriceTestCard{Evidence: []program.Evidence{{Strength: StrengthProven}}}}
 	got := RankSuggests([]Suggestion{
 		{Action: theirs, Reach: 1e6},
@@ -286,6 +286,10 @@ func TestBusyHereNowNamesTheZonesWithTheMostRidesNotTheSlowest(t *testing.T) {
 	}
 	if busiest := strings.SplitN(where["place_rides"], ",", 2)[0]; busiest == "" || !strings.HasPrefix(acts[i].Where, busiest) {
 		t.Fatalf("busy where %q does not lead with the busiest place of %q", acts[i].Where, where["place_rides"])
+	}
+	if p := slices.IndexFunc(acts, func(a BusinessAction) bool { return a.Lever == ActPlace }); p >= 0 &&
+		(acts[p].Where != where["guidance_test"] || acts[p].Who != "ask your fleet owner to share it with drivers") {
+		t.Fatalf("where-to-wait %q, who %q", acts[p].Where, acts[p].Who)
 	}
 }
 

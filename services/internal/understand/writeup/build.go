@@ -30,7 +30,7 @@ func learntFacts(in *Inputs) []Fact {
 	}
 	out = append(out, warningFacts(in)...)
 	for i := range in.Asked {
-		if !used["asked:"+in.Asked[i].ID] {
+		if !used["asked:"+in.Asked[i].ID] && !testStatus(&in.Asked[i]) {
 			out = append(out, answerFact(&in.Asked[i]))
 		}
 	}
@@ -47,6 +47,12 @@ func learntFacts(in *Inputs) []Fact {
 		out[i].Score += goalBonus(in.Goals, out[i].Metric)
 	}
 	return out
+}
+
+// testStatus is an answer that waits on a test the data cannot run yet: a plan status, not something learnt, so it
+// stays under its action's next rung.
+func testStatus(a *Answer) bool {
+	return a.Readiness == "needs_test" || a.Readiness == "needs_enrichment"
 }
 
 func answerFact(a *Answer) Fact {

@@ -45,6 +45,16 @@ func TestAnAcceptedOutcomeWhoseModelFailedReadsAsStopped(t *testing.T) {
 	}
 }
 
+func TestAnAcceptedOutcomeCEAPRefusedReadsAsRefusedNotRunning(t *testing.T) {
+	x := scoredFamily("telco_subscribers", "churned")
+	x.Alerts = nil
+	x.Refused = map[string]string{"label-telco_subscribers-is_fraud": "the train window has 248 positives and 2,748 negatives; it needs 500 of each"}
+	got := labelActions(x)
+	if len(got) != 1 || got[0].State != StateBlocked || got[0].Blocked != "Refused: too few positives" || !strings.Contains(got[0].Why, "it needs 500 of each") {
+		t.Fatalf("a refused run is no running action: %+v", got)
+	}
+}
+
 func TestALogThatRepeatsOneWindowAsksFirstToRemoveTheExtraCopies(t *testing.T) {
 	x := scoredFamily("hdfs_1b", "level")
 	x.Accepted, x.Alerts, x.Copies, x.Days = nil, nil, 9, 10.6

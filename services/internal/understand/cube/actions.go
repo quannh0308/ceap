@@ -170,6 +170,9 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 			continue
 		}
 		b.Where = cmp.Or(b.Where, busyWhere(qs, l), b.anyWhere)
+		if l == ActPlace {
+			b.Where = cmp.Or(busyWhere(qs, ActMove), b.Where)
+		}
 		out = append(out, *b)
 	}
 	slices.SortStableFunc(out, func(a, b BusinessAction) int { return cmp.Compare(b.Score, a.Score) })
@@ -364,10 +367,26 @@ func whoCan(qs Questions, lever string) string {
 	}
 	for _, r := range qs.Roles {
 		if slices.Contains(r.Acts, lever) {
-			return "the " + roleWho(r.Name) + "; you can ask them"
+			return askOther(roleWho(r.Name), lever)
 		}
 	}
 	return "nobody can change this from the data"
+}
+
+// leverVerbs say what another role does with an action, so the who-line reads as a step the owner can take.
+var leverVerbs = map[string]string{ActPlace: "share it with drivers", ActSetPrice: "change the fee", ActForecast: "plan with it", ActBlock: "hold the payments"}
+
+// askOther is the who-line of an action another role pulls, such as "ask your fleet owner to share it with drivers".
+func askOther(role, lever string) string {
+	whose := "your " + role
+	if role == "regulator" {
+		whose = "the regulator"
+	}
+	verb, ok := leverVerbs[lever]
+	if !ok {
+		verb = "act on it"
+	}
+	return "ask " + whose + " to " + verb
 }
 
 // leadTitle is an action title that names what its lead question ranks by, when the shape's title would name another.

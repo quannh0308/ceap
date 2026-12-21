@@ -196,7 +196,7 @@ func forecastLines(rows []readout.Row, names cube.ZoneNames, noun string) []stri
 		line := fmt.Sprintf("%s, %s: %s %s expected (80%% range %s to %s)", whereOf(r[1], names), when(at, r[2]), round(readFloat(r[4])), unitWord(r[0], noun),
 			round(readFloat(r[5])), round(readFloat(r[6])))
 		if b := strings.TrimSpace(r[7]); b != "" {
-			line += fmt.Sprintf("; the same time last week had %s", round(readFloat(b)))
+			line += "; " + baselineWords(at, r[2]) + " had " + round(readFloat(b))
 		}
 		out = append(out, line+".")
 	}
@@ -423,6 +423,19 @@ func nounMeasure(measure, noun string) string {
 		return plural(noun)
 	}
 	return measureWord(measure)
+}
+
+// baselineWords names the "same as last week" baseline of a forecast: a daily one names its day, and says when that
+// day falls in another month, as a month-start day against a month-end day does not compare.
+func baselineWords(at time.Time, grain string) string {
+	if when(at, grain) != at.Format("Mon 2 Jan 2006") {
+		return "the same time last week"
+	}
+	before := at.AddDate(0, 0, -7)
+	if before.Month() != at.Month() {
+		return "the same day a week before (" + before.Format("Mon 2 Jan 2006") + ", in the month before, so it may not compare)"
+	}
+	return "the same day a week before (" + before.Format("Mon 2 Jan 2006") + ")"
 }
 
 func when(at time.Time, grain string) string {

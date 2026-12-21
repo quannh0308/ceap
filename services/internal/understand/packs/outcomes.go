@@ -163,11 +163,11 @@ func describeMissing(p *Pack, table string, roles []string, tables []TableFacts)
 		}
 		for _, r := range roles {
 			if _, has := t.column(r); !has {
-				return fmt.Sprintf("a %s column on the %s table", words(r), noun)
+				return fmt.Sprintf("%s %s column on the %s table", article(words(r)), words(r), noun)
 			}
 		}
 	}
-	return fmt.Sprintf("a %s table", noun)
+	return fmt.Sprintf("%s %s table", article(noun), noun)
 }
 
 func flagColumn(p *Pack, o *Outcome, t TableFacts) string {
@@ -179,6 +179,13 @@ func flagColumn(p *Pack, o *Outcome, t TableFacts) string {
 		}
 	}
 	return ""
+}
+
+func article(word string) string {
+	if word != "" && strings.ContainsRune("aeiou", rune(word[0])) {
+		return "an"
+	}
+	return "a"
 }
 
 func words(role string) string { return strings.ReplaceAll(role, "_", " ") }

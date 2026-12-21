@@ -18,7 +18,7 @@ func TestABankWithNoOutcomeLeadsWithFinanceAndCardFraudWithTheRiskLead(t *testin
 		t.Fatal("role sets")
 	}
 	risk, _ := PickRole(card.Shape, "", RolesShape)
-	if _, why := risk.can(ShapeTransaction, ActForecast); why != "another party must act: the finance team, not you, the risk lead" {
+	if _, why := risk.can(ShapeTransaction, ActForecast); why != "the finance team acts on this, not you, the risk lead, so it ranks lower" {
 		t.Fatalf("why %q", why)
 	}
 }

@@ -342,10 +342,30 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 	if err := s.markAppStates(ctx, f, out.Models); err != nil {
 		return gen.DataBrain{}, err
 	}
+	if out.State == brain.StateNotSetUp {
+		out.Reason = notSetUpReason(out.Models, out.Reason)
+	}
 	out.Loop = buildLoop(rollup, st, actions)
 	markNoticed(out.Loop, minedAt)
 	markOutcomeModels(out.Loop, out.Models)
 	return out, nil
+}
+
+// notSetUpReason drops the family-wide cost guess once an outcome has a run of its own: a refused run says why, and
+// any other run quotes its own cost on its card.
+func notSetUpReason(models []gen.LearnedModel, guess *string) *string {
+	for i := range models {
+		if c := models[i].Card; c != nil && c.State == "refused" {
+			reason := derefText(c.Reason)
+			return optionalText(strings.Replace(home.RefusedWords(reason), "Refused", "refused", 1) + "; " + reason)
+		}
+	}
+	for i := range models {
+		if models[i].Card != nil {
+			return nil
+		}
+	}
+	return guess
 }
 
 // listModels is one entry per plan outcome, then one per accepted spec outcome the plan does not name.
@@ -520,7 +540,8 @@ func (s *Server) markInstalledApps(ctx context.Context, f home.Family, models []
 
 // markStoppedApps words the app card of each outcome whose model failed its checks as stopped, as the data home does.
 func (s *Server) markStoppedApps(ctx context.Context, f home.Family, models []gen.LearnedModel) error {
-	_, _, _, failed, err := s.readBrainFacts(ctx, f.ID)
+	b, err := s.readBrainFacts(ctx, f.ID)
+	failed := b.failed
 	if err != nil || len(failed) == 0 {
 		return err
 	}

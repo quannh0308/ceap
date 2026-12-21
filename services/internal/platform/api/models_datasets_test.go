@@ -15,7 +15,7 @@ func TestADatasetModelGetsAPortfolioRowInWords(t *testing.T) {
 		t.Fatalf("row %+v", r)
 	}
 	tip := gen.LearnedModel{Name: "taxi-tip", State: "champion", Outcome: "tip_amount >= 0.2 * fare_amount", Entity: "taxi ride"}
-	if r, _ := datasetModelRow("nyc_yellow", &tip); r.Name != "Taxi tip" || r.Outcome != "an outcome of each taxi ride CEAP read from the data" {
+	if r, _ := datasetModelRow("nyc_yellow", &tip); r.Name != "Taxi tip" || r.Outcome != "tips 20% or more of the fare" {
 		t.Fatalf("row %+v", r)
 	}
 	failed := gen.LearnedModel{Name: "label-card_history-is_fraud", State: "suggested", Outcome: "Learn which card payments are fraud", Card: &gen.OutcomeCard{State: "failed"}}
