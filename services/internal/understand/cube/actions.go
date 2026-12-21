@@ -169,7 +169,7 @@ func BusinessActions(qs Questions, ask AskCheck) []BusinessAction {
 		if b.Title == "" {
 			continue
 		}
-		b.Where = cmp.Or(b.Where, b.anyWhere)
+		b.Where = cmp.Or(b.Where, busyWhere(qs, l), b.anyWhere)
 		out = append(out, *b)
 	}
 	slices.SortStableFunc(out, func(a, b BusinessAction) int { return cmp.Compare(b.Score, a.Score) })
@@ -209,7 +209,7 @@ func addAnswer(qs Questions, b *BusinessAction, a *Asked, lever string) {
 	if q.Method == MethodTest {
 		b.Next = testNext(qs, lever)
 	}
-	if b.Where == "" {
+	if b.Where == "" && whereFits(qs.Shape, lever, q) {
 		b.Where = cmp.Or(slotWhere(q), a.Answer.Where)
 	}
 	if a.Answer.Text != "" && len(b.Saw) < 4 {
@@ -226,6 +226,26 @@ func addAnswer(qs Questions, b *BusinessAction, a *Asked, lever string) {
 	if a.Answer.Strength == StrengthProven && q.Method == MethodTest {
 		b.Effect, b.Strength = "Proven by test: "+a.Answer.Text, StrengthProven
 	}
+}
+
+// whereFits is whether an answer may name the action's places: "busy here now" names the places with the most rides,
+// so the slowest or best-tipping places, which share its lever, do not.
+func whereFits(shape, lever string, q *Question) bool {
+	return shape != ShapeTrip || lever != ActMove || q.ID == "guidance_test"
+}
+
+// busyWhere is the busiest places by rides for "busy here now", read from the guidance question even when it waits for
+// its neighbour table, so the action never falls back to places ranked by another metric.
+func busyWhere(qs Questions, lever string) string {
+	if qs.Shape != ShapeTrip || lever != ActMove {
+		return ""
+	}
+	for i := range qs.Asked {
+		if qs.Asked[i].Question.ID == "guidance_test" {
+			return qs.Asked[i].Answer.Where
+		}
+	}
+	return ""
 }
 
 // leverOf is the lever a question's answer moves, as the engine scored it.

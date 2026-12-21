@@ -577,7 +577,7 @@ func (g grammar) tripGuidance(ctx context.Context, places Cells) (found, error) 
 		Test: &Test{Unit: "matched pair of pickup zones", Size: "pairs among the " + strconv.Itoa(TopPlaces) + " busiest zones, one of each pair treated", Duration: "4 weeks", Who: "the operator"}}
 	n := newNumbers()
 	n.put("top", TopPlaces, 0)
-	a := Answer{Strength: StrengthObserved, Numbers: n, SQL: []string{places.SQL}, Limits: []string{testNeedsData},
+	a := Answer{Strength: StrengthObserved, Numbers: n, SQL: []string{places.SQL}, Limits: []string{testNeedsData}, Where: g.busiestWhere(all, total),
 		Text: fmt.Sprintf("No guidance ran in this data, so it holds no answer. A test on the %s busiest %s needs new versions of the data to report.", fmtN(TopPlaces, 0), g.placesWord())}
 	f := found{q: q, a: a, lever: ActMove, support: total, share: top / max(total, 1), what: fmt.Sprintf("%s of weekday rides in the %d busiest places", pct(top/max(total, 1)), TopPlaces),
 		needs: []need{{SourceNeighbours, NeedsTest}}}
@@ -606,6 +606,20 @@ func (g grammar) tripGuidance(ctx context.Context, places Cells) (found, error) 
 	}
 	f.guidance = gd
 	return f, nil
+}
+
+// busiestWhere names the places that hold the most weekday rides and their share, for the action that sends "busy".
+func (g grammar) busiestWhere(all []*place, total float64) string {
+	if len(all) == 0 || total == 0 {
+		return ""
+	}
+	var share float64
+	ids := make([]string, 0, topAnswered)
+	for _, pl := range all[:min(topAnswered, len(all))] {
+		ids = append(ids, g.placeShort(pl.id))
+		share += pl.rides
+	}
+	return fmt.Sprintf("%s %s, %s of weekday rides", g.placesWord(), strings.Join(ids, ", "), pct(share/total))
 }
 
 // tripCannot says plainly what this trip data cannot answer and why.
