@@ -14,6 +14,7 @@ import { pickRemovalPolicy } from './foundation-stack';
 import { RecipeStates } from './recipe-states';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { recipeListsJobName } from './ingest-jobs';
+import { RecipeEvents } from './recipe-events';
 
 export const TRAIN_TIMEOUT_SECONDS = 3 * 3600;
 
@@ -38,6 +39,7 @@ export interface MlStackProps extends StackProps {
   brainJobName: string;
   programs: RankedProgram[];
   blockRunCode: lambda.Code;
+  recipeEventsCode: lambda.Code;
 }
 
 export function trainMachineName(config: StageConfig): string {
@@ -47,6 +49,7 @@ export function trainMachineName(config: StageConfig): string {
 export class MlStack extends Stack {
   readonly stateMachine: sfn.StateMachine;
   readonly recipes: RecipeStates;
+  readonly recipeEvents: RecipeEvents;
 
   constructor(scope: Construct, id: string, props: MlStackProps) {
     super(scope, id, props);
@@ -69,6 +72,7 @@ export class MlStack extends Stack {
     this.recipes = new RecipeStates(this, 'Recipes', { config, key: props.key, artifacts: props.artifacts, code: props.blockRunCode, removalPolicy: pickRemovalPolicy(config) });
     this.recipes.blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'WriteListsToTheLake', actions: ['glue:StartJobRun'], resources: [`arn:aws:glue:${config.region}:${config.account}:job/${recipeListsJobName(config)}`] }));
     this.recipes.blockRun.addEnvironment('CEAP_LISTS_JOB', recipeListsJobName(config));
+    this.recipeEvents = new RecipeEvents(this, 'RecipeEvents', { config, key: props.key, artifacts: props.artifacts, code: props.recipeEventsCode, removalPolicy: pickRemovalPolicy(config) });
     new MlSchedules(this, 'Schedules', { config, stateMachine: this.stateMachine, scoreJobName: props.scoreJobName, programs: props.programs });
   }
 

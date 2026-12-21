@@ -34,6 +34,7 @@ type RecipeDeps struct {
 	Outputs RecipeOutputs
 	Pairs   PairStep
 	Lists   *recipelists.Store
+	Events  RecipeEvents
 }
 
 var ErrRecipesOff = errors.New("model recipes are not wired on this stage")
@@ -555,10 +556,6 @@ func (s *Server) GetRecipeBlockOutput(ctx context.Context, req gen.GetRecipeBloc
 		return gen.GetRecipeBlockOutput200JSONResponse(out), nil
 	}
 	return nil, fmt.Errorf("block %s of run %s: %w", req.Block, req.RunId, mr.ErrNotFound)
-}
-
-func (s *Server) PostRecipeEvent(_ context.Context, _ gen.PostRecipeEventRequestObject) (gen.PostRecipeEventResponseObject, error) {
-	return gen.PostRecipeEvent501JSONResponse{NotImplementedJSONResponse: notBuilt("the reactive lane")}, nil
 }
 
 func (s *Server) UploadFamilyApp(_ context.Context, req gen.UploadFamilyAppRequestObject) (gen.UploadFamilyAppResponseObject, error) {

@@ -81,6 +81,7 @@ function buildTestMl(app: App, foundation: FoundationStack, data: DataStack): Ml
     brainJobName: data.jobs.brainJobName,
     programs: listRankedPrograms(),
     blockRunCode: lambda.Code.fromAsset(fakeApiAsset()),
+    recipeEventsCode: lambda.Code.fromAsset(fakeApiAsset()),
   });
 }
 

@@ -28,6 +28,7 @@ export const DEFAULT_DEV_LOGIN_ASSET = path.join(__dirname, '..', '..', 'service
 export const DEFAULT_CATCH_UP_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'catchup');
 export const DEFAULT_COST_CHECK_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'costcheck');
 export const DEFAULT_BLOCKRUN_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'blockrun');
+export const DEFAULT_RECIPE_EVENTS_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'recipe-events');
 export const DEFAULT_INSTALLER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'installer');
 
 function loadCode(app: App, key: string, fallback: string): lambda.Code {
@@ -75,6 +76,7 @@ export function buildMlStack(app: App, id: string, foundation: FoundationStack, 
     brainJobName: data.jobs.brainJobName,
     programs: listRankedPrograms(),
     blockRunCode: loadCode(app, 'blockRunAsset', DEFAULT_BLOCKRUN_ASSET),
+    recipeEventsCode: loadCode(app, 'recipeEventsAsset', DEFAULT_RECIPE_EVENTS_ASSET),
   });
 }
 

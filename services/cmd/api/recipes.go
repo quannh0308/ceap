@@ -8,10 +8,12 @@ import (
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	awslambda "github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/sfn"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/recipeevents"
 	"github.com/quannh0308/ceap/services/internal/models/recipelists"
 	"github.com/quannh0308/ceap/services/internal/platform/api"
 )
@@ -51,12 +53,60 @@ func (o recipeOutputs) ReadOutput(ctx context.Context, key string) ([]byte, erro
 	return io.ReadAll(io.LimitReader(out.Body, 4<<20))
 }
 
-func buildRecipeDeps(awsCfg aws.Config, db *dynamodb.Client, table, bucket, machines string) api.RecipeDeps {
+type invoker interface {
+	Invoke(ctx context.Context, in *awslambda.InvokeInput, opts ...func(*awslambda.Options)) (*awslambda.InvokeOutput, error)
+}
+
+// recipeEvents calls the reactive lane function and waits for its answer.
+type recipeEvents struct {
+	client   invoker
+	function string
+}
+
+type eventAnswer struct {
+	recipeevents.Result
+	Error string `json:"error"`
+	Kind  string `json:"kind"`
+}
+
+func (e recipeEvents) PostEvent(ctx context.Context, family, recipeID string, ev recipeevents.Event) (recipeevents.Result, error) {
+	body, err := json.Marshal(map[string]any{"family": family, "recipeId": recipeID, "event": ev})
+	if err != nil {
+		return recipeevents.Result{}, err
+	}
+	out, err := e.client.Invoke(ctx, &awslambda.InvokeInput{FunctionName: aws.String(e.function), Payload: body})
+	if err != nil {
+		return recipeevents.Result{}, fmt.Errorf("call the reactive lane: %w", err)
+	}
+	if out.FunctionError != nil {
+		return recipeevents.Result{}, fmt.Errorf("the reactive lane failed: %s", out.Payload)
+	}
+	var a eventAnswer
+	if err := json.Unmarshal(out.Payload, &a); err != nil {
+		return recipeevents.Result{}, fmt.Errorf("read the reactive lane's answer: %w", err)
+	}
+	switch a.Kind {
+	case "bad_event":
+		return a.Result, fmt.Errorf("%w: %s", recipeevents.ErrBadEvent, a.Error)
+	case "not_found":
+		return a.Result, fmt.Errorf("%w: %s", recipeevents.ErrNotFound, a.Error)
+	}
+	return a.Result, nil
+}
+
+func buildRecipeDeps(awsCfg aws.Config, db *dynamodb.Client, table, bucket, machines, eventsFunction string) api.RecipeDeps {
 	var arns map[string]string
 	if machines == "" || json.Unmarshal([]byte(machines), &arns) != nil {
 		return api.RecipeDeps{}
 	}
 	objects := s3.NewFromConfig(awsCfg)
 	return api.RecipeDeps{Store: mr.NewStore(db, objects, table, bucket), Flows: recipeFlows{client: sfn.NewFromConfig(awsCfg), machines: arns},
-		Outputs: recipeOutputs{client: objects, bucket: bucket}, Lists: recipelists.New(db, table)}
+		Outputs: recipeOutputs{client: objects, bucket: bucket}, Lists: recipelists.New(db, table), Events: buildRecipeEvents(awsCfg, eventsFunction)}
+}
+
+func buildRecipeEvents(awsCfg aws.Config, function string) api.RecipeEvents {
+	if function == "" {
+		return nil
+	}
+	return recipeEvents{client: awslambda.NewFromConfig(awsCfg), function: function}
 }

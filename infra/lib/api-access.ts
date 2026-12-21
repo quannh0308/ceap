@@ -1,5 +1,6 @@
 import { slotRunArn } from './slot-states';
 import { RECIPE_FLOWS, armSecretArn, recipeMachineArn } from './recipe-states';
+import { recipeEventsArn } from './recipe-events';
 import * as dynamodb from 'aws-cdk-lib/aws-dynamodb';
 import * as events from 'aws-cdk-lib/aws-events';
 import * as iam from 'aws-cdk-lib/aws-iam';
@@ -149,6 +150,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
     new iam.PolicyStatement({ actions: ['states:StartExecution', 'states:ListExecutions'], resources: [buildTrainArn(props.config)] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [brainLearnArn(props.config), outcomeScoreArn(props.config), slotRunArn(props.config)] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: RECIPE_FLOWS.map((f) => recipeMachineArn(props.config, f)) }),
+    new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [recipeEventsArn(props.config)] }),
     new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.artifacts.arnForObjects('executions/*')] }),
     new iam.PolicyStatement({ actions: ['s3:PutObject'], resources: [props.artifacts.arnForObjects('recipes/*')] }),
     new iam.PolicyStatement({ effect: iam.Effect.DENY, actions: ['secretsmanager:GetSecretValue'], resources: [armSecretArn(props.config)] }),

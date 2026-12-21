@@ -71,6 +71,8 @@ build-lambdas:
 		-o build/costcheck/bootstrap ./cmd/costcheck
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/blockrun/bootstrap ./cmd/blockrun
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/recipe-events/bootstrap ./cmd/recipeevents
 	for id in slack-ask github-route csv-url-connector rag-enrich log-connector; do \
 		(cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 			-o build/app-bin/$$id/bootstrap ./cmd/app-$$id) && \

@@ -1,5 +1,6 @@
 import { slotRunArn } from './slot-states';
 import { RECIPE_FLOWS, recipeMachineArn } from './recipe-states';
+import { recipeEventsName } from './recipe-events';
 import { AuditArchive } from './audit-archive';
 import { CfnOutput, Duration, RemovalPolicy, Stack, StackProps, Validations } from 'aws-cdk-lib';
 import * as apigw from 'aws-cdk-lib/aws-apigatewayv2';
@@ -522,7 +523,7 @@ export class ControlStack extends Stack {
       CEAP_STATUS_JOB: statusJobName(config),
       CEAP_BRAIN_JOB: brainJobName(config), CEAP_MONITOR_JOB: monitorJobName(config), CEAP_FORECAST_JOB: finderJobName(config, 'find-forecast'),
       CEAP_BRAINLEARN_STATE_MACHINE: brainLearnArn(config), CEAP_OUTCOMESCORE_STATE_MACHINE: outcomeScoreArn(config), CEAP_SLOTRUN_STATE_MACHINE: slotRunArn(config),
-      CEAP_RECIPE_STATE_MACHINES: JSON.stringify(Object.fromEntries(RECIPE_FLOWS.map((f) => [f, recipeMachineArn(config, f)]))),
+      CEAP_RECIPE_STATE_MACHINES: JSON.stringify(Object.fromEntries(RECIPE_FLOWS.map((f) => [f, recipeMachineArn(config, f)]))), CEAP_RECIPE_EVENTS_FUNCTION: recipeEventsName(config),
     };
   }
 
