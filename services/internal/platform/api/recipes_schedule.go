@@ -36,7 +36,7 @@ type RecipeTicker interface {
 	RecipeTick(ctx context.Context, now time.Time) ([]mr.FlowInput, error)
 }
 
-func routeRecipeTick(ctx context.Context, raw json.RawMessage, runs ScheduledRunner) (any, bool, error) {
+func routeRecipeTick(ctx context.Context, raw json.RawMessage, runs ScheduledRunner) (result any, handled bool, err error) {
 	var e RecipeTickEvent
 	ticker, ok := runs.(RecipeTicker)
 	if !ok || json.Unmarshal(raw, &e) != nil || e.RecipeTick == "" {
@@ -57,38 +57,29 @@ func LastSlot(schedule string, now time.Time) (time.Time, bool) {
 	if err != nil {
 		return time.Time{}, false
 	}
-	at := func(y int, m time.Month, d int) time.Time {
-		return time.Date(y, m, d, clock.Hour(), clock.Minute(), 0, 0, time.UTC)
-	}
+	today := time.Date(now.Year(), now.Month(), now.Day(), clock.Hour(), clock.Minute(), 0, 0, time.UTC)
 	switch {
 	case parts[0] == "daily" && len(parts) == 2:
-		slot := at(now.Year(), now.Month(), now.Day())
-		if slot.After(now) {
-			slot = slot.AddDate(0, 0, -1)
-		}
-		return slot, true
+		return stepBack(today, now, func(time.Time) bool { return true }), true
 	case parts[0] == "weekly" && len(parts) == 3:
 		day, ok := weekdayOf[parts[1]]
-		if !ok {
-			return time.Time{}, false
-		}
-		slot := at(now.Year(), now.Month(), now.Day())
-		for slot.After(now) || slot.Weekday() != day {
-			slot = slot.AddDate(0, 0, -1)
-		}
-		return slot, true
+		return stepBack(today, now, func(t time.Time) bool { return t.Weekday() == day }), ok
 	case parts[0] == "monthly" && len(parts) == 3:
 		d, err := strconv.Atoi(parts[1])
-		if err != nil {
-			return time.Time{}, false
-		}
-		slot := at(now.Year(), now.Month(), d)
+		slot := today.AddDate(0, 0, d-today.Day())
 		if slot.After(now) {
-			slot = at(now.Year(), now.Month()-1, d)
+			slot = slot.AddDate(0, -1, 0)
 		}
-		return slot, true
+		return slot, err == nil
 	}
 	return time.Time{}, false
+}
+
+func stepBack(slot, now time.Time, fits func(time.Time) bool) time.Time {
+	for slot.After(now) || !fits(slot) {
+		slot = slot.AddDate(0, 0, -1)
+	}
+	return slot
 }
 
 // ScheduledRunID names one scheduled run; the same slot or data version always gives the same id, and the state machine
@@ -161,28 +152,32 @@ func (s *Server) tickRecipe(ctx context.Context, d RecipeDeps, recipeID string, 
 	var out []mr.FlowInput
 	var errs []error
 	for flow, schedule := range map[string]string{mr.FlowTrain: train.Schedule, mr.FlowScore: score.Schedule} {
-		mark, err := s.dueMark(ctx, d, r, flow, schedule, now)
-		if err != nil || mark == "" {
-			errs = append(errs, err)
-			continue
-		}
-		if f, err := d.Store.GetFails(ctx, recipeID, flow); err != nil || f.Paused {
-			errs = append(errs, err)
-			continue
-		}
-		in := mr.FlowInput{RecipeID: recipeID, Flow: flow, RecipeVersion: live.RecipeVersion, ModelVersion: live.Champion.Version,
-			RunID: ScheduledRunID(recipeID, flow, mark), RunDay: now.Format(time.DateOnly), Mode: mr.ModeRun, Trigger: mr.TriggerSchedule}
-		err = d.Flows.StartFlow(ctx, in)
-		var exists *sfntypes.ExecutionAlreadyExists
-		switch {
-		case errors.As(err, &exists):
-		case err != nil:
-			errs = append(errs, err)
-		default:
+		in, started, err := s.startDue(ctx, d, r, live, flow, schedule, now)
+		if started {
 			out = append(out, in)
 		}
+		errs = append(errs, err)
 	}
 	return out, errors.Join(errs...)
+}
+
+// startDue starts one flow of a live recipe when its schedule is due and not paused; a slot that already ran is no error.
+func (s *Server) startDue(ctx context.Context, d RecipeDeps, r mr.Recipe, live mr.Live, flow, schedule string, now time.Time) (mr.FlowInput, bool, error) {
+	mark, err := s.dueMark(ctx, d, r, flow, schedule, now)
+	if err != nil || mark == "" {
+		return mr.FlowInput{}, false, err
+	}
+	if f, err := d.Store.GetFails(ctx, r.RecipeID, flow); err != nil || f.Paused {
+		return mr.FlowInput{}, false, err
+	}
+	in := mr.FlowInput{RecipeID: r.RecipeID, Flow: flow, RecipeVersion: live.RecipeVersion, ModelVersion: live.Champion.Version,
+		RunID: ScheduledRunID(r.RecipeID, flow, mark), RunDay: now.Format(time.DateOnly), Mode: mr.ModeRun, Trigger: mr.TriggerSchedule}
+	err = d.Flows.StartFlow(ctx, in)
+	var exists *sfntypes.ExecutionAlreadyExists
+	if errors.As(err, &exists) {
+		return in, false, nil
+	}
+	return in, err == nil, err
 }
 
 // dueMark is the run mark of a due schedule, or "" when it is not due.

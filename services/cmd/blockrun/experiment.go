@@ -117,19 +117,9 @@ func (d *trainDeps) runSetup(ctx context.Context, b *runner.BlockInput) (runner.
 	if err != nil {
 		return runner.Output{}, err
 	}
-	plan := []map[string]any{}
-	for i := range caps.Trials {
-		plan = append(plan, map[string]any{"trial": i + 1, "change": fmt.Sprintf("XGBoost setting %d of the search, on version %d's blocks", i+1, b.Flow.RecipeVersion)})
-	}
-	dataVersion := 0
-	if proposed.Forecast != nil {
-		caps.Trials = 1
-		plan = []map[string]any{{"trial": 1, "change": fmt.Sprintf("version %d's forecast settings against the live ones, on the same folds", b.Flow.RecipeVersion)}}
-		data, err := d.store.LatestData(ctx, proposed.Forecast.Table)
-		if err != nil {
-			return runner.Output{}, permanent("the table %s has no stored data version", proposed.Forecast.Table)
-		}
-		dataVersion = data.Version
+	plan, dataVersion, err := d.trialPlan(ctx, proposed, &caps, b.Flow.RecipeVersion)
+	if err != nil {
+		return runner.Output{}, err
 	}
 	raw, _ := json.Marshal(b.Recipe)
 	var recipe map[string]any
@@ -139,6 +129,23 @@ func (d *trainDeps) runSetup(ctx context.Context, b *runner.BlockInput) (runner.
 	words := fmt.Sprintf("Version %d changes %s; up to %d trials under %.3f USD, %.3f USD spent so far.", b.Flow.RecipeVersion, strings.Join(changed, ", "),
 		caps.Trials, cost.CapUSD, cost.CostUSD)
 	return runner.Output{Data: out, Sentence: words}, nil
+}
+
+// trialPlan lists the trials: one XGBoost setting of the search each, or for a forecast one trial of the proposed
+// forecast settings on the table's stored data version.
+func (d *trainDeps) trialPlan(ctx context.Context, proposed mr.Compiled, caps *mr.Caps, version int) (plan []map[string]any, dataVersion int, err error) {
+	if proposed.Forecast == nil {
+		for i := range caps.Trials {
+			plan = append(plan, map[string]any{"trial": i + 1, "change": fmt.Sprintf("XGBoost setting %d of the search, on version %d's blocks", i+1, version)})
+		}
+		return plan, 0, nil
+	}
+	data, err := d.store.LatestData(ctx, proposed.Forecast.Table)
+	if err != nil {
+		return nil, 0, permanent("the table %s has no stored data version", proposed.Forecast.Table)
+	}
+	caps.Trials = 1
+	return []map[string]any{{"trial": 1, "change": fmt.Sprintf("version %d's forecast settings against the live ones, on the same folds", version)}}, data.Version, nil
 }
 
 func (d *trainDeps) championParams(ctx context.Context, recipeID string, live mr.Live) map[string]any {

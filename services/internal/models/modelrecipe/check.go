@@ -72,17 +72,23 @@ func (c *checker) checkHead() {
 			c.add("table", "table %s is not in the family", r.Table)
 		}
 	}
-	if !slices.Contains(Purposes, r.Purpose) && !slices.Contains(Finders, r.Purpose) {
-		c.add("purpose", "must be one of %s", strings.Join(slices.Concat(Purposes, Finders), ", "))
-	}
-	if _, picks := r.Blocks[BlockSelect]; picks && slices.Contains(Finders, r.Purpose) {
-		c.add("blocks.select", "a %s finder writes findings and picks nothing", r.Purpose)
-	}
+	c.checkPurpose()
 	if r.Remedy != "" && !slices.Contains([]string{RemedyOff, RemedyPropose, RemedyAuto}, r.Remedy) {
 		c.add("remedy", "must be off, propose or auto")
 	}
 	if r.RateLimit.PerSecond <= 0 || r.RateLimit.PerSecond > 1000 || r.RateLimit.Burst < 1 {
 		c.add("rateLimit", "needs a rate above 0 and at most 1000 a second, and a burst of at least 1")
+	}
+}
+
+func (c *checker) checkPurpose() {
+	r := c.r
+	finder := slices.Contains(Finders, r.Purpose)
+	if !slices.Contains(Purposes, r.Purpose) && !finder {
+		c.add("purpose", "must be one of %s", strings.Join(slices.Concat(Purposes, Finders), ", "))
+	}
+	if _, picks := r.Blocks[BlockSelect]; picks && finder {
+		c.add("blocks.select", "a %s finder writes findings and picks nothing", r.Purpose)
 	}
 }
 
