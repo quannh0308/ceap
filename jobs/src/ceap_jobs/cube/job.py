@@ -256,6 +256,7 @@ def describe(
         "repeats": None,
         "snapshot": snapshot,
         "table": f"ds_{plan.dataset}{CUBE_SUFFIX}",
+        "timeFrom": f"{plan.time_from.dataset}.{plan.time_from.column}" if plan.time_from else "",
     }
 
 

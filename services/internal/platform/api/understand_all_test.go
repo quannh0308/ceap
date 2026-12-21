@@ -65,3 +65,17 @@ func TestTheSweepStartsTheCubeOfAVersionThatNeverGotOneThenAsksItsQuestions(t *t
 		t.Fatalf("built cube sweep %+v %v %v", started, err, inv.payloads)
 	}
 }
+
+// Order lines once counted on their own shipping deadline. Now their plan reads the order's purchase date, so the
+// sweep builds the cube again; a cube built on that date is left alone.
+func TestTheSweepBuildsAgainACubeThatReadTheWrongTime(t *testing.T) {
+	st := cube.State{Status: cube.StatusBuilt}
+	p := cube.Plan{TimeFrom: &cube.TimeLink{Dataset: "olist_orders", Column: "order_purchase_timestamp"}}
+	if st.ReadsTimeOf(p) {
+		t.Fatal("a cube built on the shipping deadline reads the purchase date")
+	}
+	st.TimeFrom = "olist_orders.order_purchase_timestamp"
+	if !st.ReadsTimeOf(p) || !(cube.State{}).ReadsTimeOf(cube.Plan{}) {
+		t.Fatal("a cube on the plan's own time needs no new build")
+	}
+}

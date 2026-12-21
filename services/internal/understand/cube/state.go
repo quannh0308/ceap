@@ -46,6 +46,18 @@ type State struct {
 	Seconds   float64          `json:"seconds,omitempty"`
 	At        string           `json:"at,omitempty"`
 	Started   time.Time        `json:"started,omitzero"`
+	// TimeFrom is the linked date the build read as each row's time, as table.column, empty when it read the row's own.
+	TimeFrom string `json:"timeFrom,omitempty"`
+}
+
+// ReadsTimeOf is whether the built cube read its rows' time where the plan reads it now: a plan that took a linked
+// date since, such as order lines on their order's purchase date, needs the cube built again.
+func (s State) ReadsTimeOf(p Plan) bool {
+	want := ""
+	if p.TimeFrom != nil {
+		want = p.TimeFrom.Dataset + "." + p.TimeFrom.Column
+	}
+	return s.TimeFrom == want
 }
 
 func stateKey(id string, version int) (pk, sk string) {

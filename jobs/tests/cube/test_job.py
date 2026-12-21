@@ -352,6 +352,7 @@ def test_order_lines_count_on_their_orders_purchase_date(spark: SparkSession) ->
         ["--plan", json.dumps(plan), "--state_table", "t", "--catalog", "local"], FakeDb(), spark
     )
     assert body["rows"] == 3
+    assert body["timeFrom"] == "shop_orders.order_purchase_timestamp"
     cube = spark.table("local.ceap.ds_shop_lines__cube").where("grain = 'base'")
     months: dict[str, int] = {}
     for r in cube.collect():
