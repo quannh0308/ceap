@@ -30,7 +30,7 @@ func Words(r Recipe) []BlockSentence {
 
 func blockWords(r Recipe, name string) string {
 	b, ok := r.Blocks[name]
-	if name == BlockArm {
+	if _, picks := r.Blocks[BlockSelect]; name == BlockArm && picks {
 		return armWords(r)
 	}
 	if !ok {
@@ -63,6 +63,9 @@ func blockWords(r Recipe, name string) string {
 func dataWords(r Recipe) string {
 	d, _ := Settings[DataSettings](r.Block(BlockData))
 	s := fmt.Sprintf("It reads %s, one row per %s.", r.Table, unitWords(r.Unit.Kind))
+	if r.Unit.Kind == UnitDataset {
+		s = fmt.Sprintf("It reads the whole of %s.", r.Table)
+	}
 	if d.Population != "" {
 		s += " It keeps rows where " + d.Population + "."
 	}

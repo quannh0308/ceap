@@ -281,7 +281,7 @@ func unitOf(key []string) string {
 	joined := strings.ToLower(strings.Join(key, " "))
 	for _, m := range []struct{ word, unit string }{
 		{"zone", UnitZoneHour}, {"place", UnitZoneHour}, {"subscriber", UnitSubscriber}, {"card", UnitCard},
-		{"account", UnitAccount}, {"order", UnitOrder}, {"invoice", UnitOrder},
+		{"account", UnitAccount}, {"order", UnitOrder}, {"invoice", UnitOrder}, {"pickup", UnitTrip}, {"dropoff", UnitTrip}, {"trip", UnitTrip},
 	} {
 		if strings.Contains(joined, m.word) {
 			return m.unit

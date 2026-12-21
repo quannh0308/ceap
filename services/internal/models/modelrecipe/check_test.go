@@ -200,3 +200,49 @@ func TestNewSaveRules(t *testing.T) {
 		t.Fatal("first_run does not reach the program")
 	}
 }
+
+func finderRecipe(purpose string) Recipe {
+	return Recipe{Schema: Schema, RecipeID: "changes-olist-order-items", Title: "The changes finder", Family: "olist_order_items", Table: "olist_order_items",
+		Purpose: purpose, Unit: Unit{Kind: UnitDataset, Key: []string{}}, Approve: ApproveAcceptedVersion, RateLimit: RateLimit{PerSecond: 5, Burst: 10},
+		Arms: Arms{Kind: ArmsSalted, Holdout: 0.1}, Blocks: map[string]Block{
+			BlockData:  defaultBlock(DataSettings{Table: "olist_order_items"}),
+			BlockTrain: defaultBlock(TrainSettings{Schedule: ScheduleOnNewVersion, Model: "changes@olist_order_items"}),
+			BlockSend:  defaultBlock(SendSettings{Kind: SendListOnly})}}
+}
+
+func TestAFinderWithNoSelectPassesAndAWholeDatasetUnitIsForFindersOnly(t *testing.T) {
+	for _, p := range []string{PurposeAnomaly, PurposeChanges} {
+		if got := problemsOf(finderRecipe(p), Facts{}); got != "" {
+			t.Fatalf("%s: %s", p, got)
+		}
+	}
+	picks := setBlock(finderRecipe(PurposeAnomaly), BlockSelect, `{"rule":"top_n","n":5}`)
+	if got := problemsOf(picks, Facts{}); !strings.Contains(got, "picks nothing") {
+		t.Fatalf("select on a finder: %q", got)
+	}
+	if got := problemsOf(finderRecipe(PurposeClassify), Facts{}); !strings.Contains(got, "for the anomaly and changes finders only") {
+		t.Fatalf("dataset unit on a model: %q", got)
+	}
+	if got := problemsOf(finderRecipe("guess"), Facts{}); !strings.Contains(got, "anomaly, changes") {
+		t.Fatalf("purpose list: %q", got)
+	}
+}
+
+func TestAFinderPageSaysNoHoldoutAndTaxiTimesReadAsTrips(t *testing.T) {
+	for _, s := range Words(finderRecipe(PurposeChanges)) {
+		if strings.Contains(s.Sentence, "holds out") || strings.Contains(s.Sentence, "one row per") {
+			t.Fatalf("%s: %q", s.Block, s.Sentence)
+		}
+	}
+	if !strings.Contains(dataWords(finderRecipe(PurposeChanges)), "the whole of olist_order_items") {
+		t.Fatal(dataWords(finderRecipe(PurposeChanges)))
+	}
+	for _, key := range [][]string{{"tpep_pickup_datetime"}, {"lpep_dropoff_datetime"}} {
+		if got := unitOf(key); got != UnitTrip {
+			t.Errorf("%v: %s", key, got)
+		}
+	}
+	if unitOf([]string{"customer_id"}) != UnitCustomer {
+		t.Error("a customer key")
+	}
+}

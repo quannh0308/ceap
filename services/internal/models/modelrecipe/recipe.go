@@ -15,6 +15,8 @@ const (
 	PurposeRank     = "rank"
 	PurposeClassify = "classify"
 	PurposeSegment  = "segment"
+	PurposeAnomaly  = "anomaly"
+	PurposeChanges  = "changes"
 )
 
 const (
@@ -24,6 +26,8 @@ const (
 	UnitCard       = "card"
 	UnitAccount    = "account"
 	UnitOrder      = "order"
+	UnitDataset    = "dataset"
+	UnitTrip       = "trip"
 )
 
 const (
@@ -81,7 +85,8 @@ const MaxSelectN = 100_000
 
 var (
 	Purposes = []string{PurposeForecast, PurposeRank, PurposeClassify, PurposeSegment}
-	Units    = []string{UnitZoneHour, UnitCustomer, UnitSubscriber, UnitCard, UnitAccount, UnitOrder}
+	Units    = []string{UnitZoneHour, UnitCustomer, UnitSubscriber, UnitCard, UnitAccount, UnitOrder, UnitTrip, UnitDataset}
+	Finders  = []string{PurposeAnomaly, PurposeChanges}
 	Persons  = []string{UnitCustomer, UnitSubscriber, UnitCard, UnitAccount}
 	Flows    = map[string][]string{
 		FlowTrain:      {BlockData, BlockFeatures, BlockTarget, BlockTrain, BlockJudge, BlockAccept},

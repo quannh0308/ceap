@@ -72,8 +72,11 @@ func (c *checker) checkHead() {
 			c.add("table", "table %s is not in the family", r.Table)
 		}
 	}
-	if !slices.Contains(Purposes, r.Purpose) {
-		c.add("purpose", "must be one of %s", strings.Join(Purposes, ", "))
+	if !slices.Contains(Purposes, r.Purpose) && !slices.Contains(Finders, r.Purpose) {
+		c.add("purpose", "must be one of %s", strings.Join(slices.Concat(Purposes, Finders), ", "))
+	}
+	if _, picks := r.Blocks[BlockSelect]; picks && slices.Contains(Finders, r.Purpose) {
+		c.add("blocks.select", "a %s finder writes findings and picks nothing", r.Purpose)
 	}
 	if r.Remedy != "" && !slices.Contains([]string{RemedyOff, RemedyPropose, RemedyAuto}, r.Remedy) {
 		c.add("remedy", "must be off, propose or auto")
@@ -87,6 +90,12 @@ func (c *checker) checkUnit() {
 	u := c.r.Unit
 	if !slices.Contains(Units, u.Kind) {
 		c.add("unit.kind", "must be one of %s", strings.Join(Units, ", "))
+		return
+	}
+	if u.Kind == UnitDataset {
+		if !slices.Contains(Finders, c.r.Purpose) {
+			c.add("unit.kind", "a whole-dataset unit is for the anomaly and changes finders only")
+		}
 		return
 	}
 	if _, ok := c.f.Units[u.Kind]; !ok {
