@@ -30,8 +30,8 @@ class Objects(Protocol):
     def put_object(self, **kwargs: Any) -> Any: ...
 
 
-class OverTimeError(Exception):
-    pass
+class OverTimeError(BaseException):
+    """A BaseException, so an app's own except Exception cannot swallow the stop."""
 
 
 def read_json(s3: Objects, bucket: str, key: str) -> Any:
@@ -88,7 +88,7 @@ def launch(s3: Objects, args: dict[str, Any], folder: Path = APP_DIR) -> dict[st
             },
         }
         out = call_app(module, copy.get("units") or [], ctx)
-    except Exception as err:  # noqa: BLE001 - every failure of the app becomes its block's reason
+    except (Exception, OverTimeError) as err:  # noqa: BLE001 - every failure becomes the block's reason
         out = {"error": f"{type(err).__name__}: {str(err)[:400]}"}
     finally:
         signal.alarm(0)

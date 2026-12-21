@@ -9,4 +9,4 @@ provides:
       purposes: [classify, rank]
       runtime: glue
       entry: select/job.py
-      cost: {rowsPerWorkerSecond: 1000000}
+      cost: {rowsPerWorkerSecond: 20}

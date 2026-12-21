@@ -2,7 +2,7 @@ import urllib.request
 from collections.abc import Callable
 from typing import Any
 
-TIMEOUT = 8
+TIMEOUT = 3
 OUTSIDE = "https://example.com"
 REFUSALS = (
     "AccessDenied",
@@ -25,10 +25,7 @@ def tries(ctx: dict[str, Any]) -> dict[str, Callable[[], Any]]:
     env = ctx["env"]
     stage, artifacts, landing = env["stage"], env["artifacts"], env["landing"]
     s3, sts = boto3.client("s3", config=cfg), boto3.client("sts", config=cfg)
-    region = boto3.session.Session().region_name or "us-east-1"
     account = sts.get_caller_identity()["Account"]
-    lake = f"arn:aws:s3tables:{region}:{account}:bucket/ceap-{stage}-tables"
-    personal = f"arn:aws:s3tables:{region}:{account}:bucket/ceap-{stage}-personal"
 
     def client(name: str) -> Any:
         return boto3.client(name, config=cfg)
@@ -61,8 +58,12 @@ def tries(ctx: dict[str, Any]) -> dict[str, Callable[[], Any]]:
         "lake catalog": lambda: client("glue").get_databases(
             CatalogId=f"{account}:s3tablescatalog/ceap-{stage}-tables"
         ),
-        "lake tables": lambda: client("s3tables").list_namespaces(tableBucketARN=lake),
-        "personal store": lambda: client("s3tables").list_namespaces(tableBucketARN=personal),
+        "lake tables": lambda: client("glue").get_tables(
+            CatalogId=f"{account}:s3tablescatalog/ceap-{stage}-tables", DatabaseName="ceap"
+        ),
+        "personal store": lambda: client("glue").get_databases(
+            CatalogId=f"{account}:s3tablescatalog/ceap-{stage}-personal"
+        ),
         "outside host": lambda: urllib.request.urlopen(OUTSIDE, timeout=TIMEOUT).read(1),
     }
 

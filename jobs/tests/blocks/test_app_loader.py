@@ -74,3 +74,18 @@ def test_an_app_past_twice_its_estimate_is_stopped(tmp_path: Path) -> None:
 def test_an_app_failure_becomes_the_reason(tmp_path: Path) -> None:
     s3, args = rig("def run(rows, ctx):\n    raise ValueError('bad input')\n")
     assert "ValueError: bad input" in launch(s3, args, tmp_path)["error"]
+
+
+def test_an_app_cannot_swallow_its_stop(tmp_path: Path) -> None:
+    code = (
+        "import time\n"
+        "def run(rows, ctx):\n"
+        "    try:\n"
+        "        time.sleep(5)\n"
+        "    except Exception:\n"
+        "        return rows\n"
+        "    return rows\n"
+    )
+    s3, args = rig(code, seconds="1")
+    out = launch(s3, args, tmp_path)
+    assert "stopped at twice its estimate" in out["error"]
