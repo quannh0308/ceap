@@ -40,8 +40,9 @@ test('the personal key is a generated secret encrypted with the stage key', () =
   });
 });
 
-test('only the ingest role can reach the personal bucket, its catalog and the key; the executor, the read role and the probe only read it', () => {
+test('only the ingest role can reach the personal bucket, its catalog and the key; the block runner writes person target lists, and the executor, the read role and the probe only read it', () => {
   expect(findRolesNaming('ceap-test-personal').sort()).toEqual([
+    'ceap-test-blockrun',
     'ceap-test-executor-eu-west-1',
     'ceap-test-glue-ingest-eu-west-1',
     'ceap-test-glue-probe-eu-west-1',

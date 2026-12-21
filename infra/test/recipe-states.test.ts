@@ -62,3 +62,26 @@ test('the target list has the columns of the design, and person lists go to the 
   expect(targetListTable('nyc_yellow', 'nyc-yellow-busy-zone-hours')).toBe('ds_nyc_yellow__targets_nyc_yellow_busy_zone_hours');
   expect(rejectsTable('online_retail_full', 'retail-repeat-buyers')).toBe('ds_online_retail_full__rejects_retail_repeat_buyers');
 });
+
+test('the block runner reads and writes the lake through Athena, stays denied the arm secrets, and has its own time and memory', () => {
+  const policies = Object.values(ml.findResources('AWS::IAM::Policy')).filter((p) => JSON.stringify(p.Properties.Roles).includes('BlockRunRole'));
+  const statements = policies.flatMap((p) => p.Properties.PolicyDocument.Statement);
+  const text = JSON.stringify(statements);
+  expect(text).toContain('workgroup/ceap-test');
+  expect(text).toContain('s3tables:PutTableData');
+  expect(text).toContain('function:ceap-test-executor');
+  expect(text).not.toContain('ceap/test/program/');
+  const deny = statements.find((s: { Sid?: string }) => s.Sid === 'DenyArmSecrets');
+  expect(deny).toMatchObject({ Effect: 'Deny', Action: 'secretsmanager:*' });
+  expect(JSON.stringify(deny.Resource)).toContain('recipe-arms');
+  const allows = statements.filter((s: { Effect: string; Action: string | string[] }) => s.Effect === 'Allow' && [s.Action].flat().some((a) => a.startsWith('secretsmanager')));
+  expect(allows).toEqual([]);
+  for (const bucket of ['ceap-test-tables', 'ceap-test-personal']) {
+    ml.hasResourceProperties('AWS::LakeFormation::PrincipalPermissions', {
+      Permissions: Match.arrayWith(['SELECT', 'INSERT']),
+      Resource: { Table: Match.objectLike({ CatalogId: Match.stringLikeRegexp(bucket), DatabaseName: 'ceap' }) },
+    });
+  }
+  ml.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-blockrun', Timeout: 300, MemorySize: 1024 });
+  ml.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-recipe-arm', Timeout: 60, MemorySize: 256 });
+});

@@ -8,7 +8,9 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { gateArn, gateState } from './gate-state';
-import { stateTableName } from './ingest-jobs';
+import { TABLE_CATALOG, stateTableName } from './ingest-jobs';
+import { JOB_DATABASE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
+import { personalBucketName } from './personal-grants';
 import { readOwnerUnit } from './owner-unit';
 import { StageConfig } from './stage-config';
 
@@ -40,6 +42,23 @@ export function armSecretArn(config: StageConfig): string {
   return `arn:aws:secretsmanager:${config.region}:${config.account}:secret:ceap/${config.stage}/recipe-arms/*`;
 }
 
+export const BLOCKRUN_TIMEOUT_SECONDS = 300;
+export const BLOCKRUN_MEMORY_MB = 1024;
+export const BLOCKRUN_TABLE_PERMISSIONS = ['SELECT', 'DESCRIBE', 'INSERT', 'ALTER'];
+export const BLOCKRUN_RESULTS_PREFIX = 'athena/';
+
+export function blockRunWorkgroup(config: StageConfig): string {
+  return `ceap-${config.stage}`;
+}
+
+export function executorName(config: StageConfig): string {
+  return `ceap-${config.stage}-executor`;
+}
+
+function lakeBuckets(config: StageConfig): string[] {
+  return [`ceap-${config.stage}-tables`, personalBucketName(config)];
+}
+
 export interface RecipeStatesProps {
   config: StageConfig;
   key: kms.IKey;
@@ -61,8 +80,38 @@ export class RecipeStates extends Construct {
     this.armRun = this.createFunction(props, 'ArmRun', armRunName(props.config), 'arm');
     this.blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'DenyArmSecrets', effect: iam.Effect.DENY, actions: ['secretsmanager:*'], resources: [armSecretArn(props.config)] }));
     this.armRun.addToRolePolicy(new iam.PolicyStatement({ actions: ['secretsmanager:CreateSecret', 'secretsmanager:GetSecretValue', 'secretsmanager:DescribeSecret'], resources: [armSecretArn(props.config)] }));
+    this.grantLake(props.config, this.blockRun);
     const entries = RECIPE_FLOWS.map((flow) => [flow, this.createMachine(props, flow)] as const);
     this.machines = Object.fromEntries(entries) as Record<RecipeFlow, sfn.StateMachine>;
+  }
+
+  private grantLake(config: StageConfig, fn: lambda.Function): void {
+    const arn = (service: string, resource: string) => `arn:aws:${service}:${config.region}:${config.account}:${resource}`;
+    const workgroup = blockRunWorkgroup(config);
+    fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['athena:StartQueryExecution', 'athena:GetQueryExecution', 'athena:GetQueryResults'], resources: [arn('athena', `workgroup/${workgroup}`)] }));
+    fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['lakeformation:GetDataAccess'], resources: ['*'] }));
+    fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['lambda:InvokeFunction'], resources: [arn('lambda', `function:${executorName(config)}`)] }));
+    const kmsAlias = `alias/ceap-${config.stage}-personal`;
+    fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:Encrypt', 'kms:GenerateDataKey'], resources: ['*'], conditions: { 'ForAnyValue:StringEquals': { 'kms:ResourceAliases': [kmsAlias] } } }));
+    fn.addEnvironment('CEAP_ATHENA_WORKGROUP', workgroup);
+    fn.addEnvironment('CEAP_TABLE_CATALOG', `${TABLE_CATALOG}/${lakeBuckets(config)[0]}`);
+    fn.addEnvironment('CEAP_PERSONAL_CATALOG', `${TABLE_CATALOG}/${lakeBuckets(config)[1]}`);
+    fn.addEnvironment('CEAP_EXECUTOR_FUNCTION', executorName(config));
+    for (const [i, bucket] of lakeBuckets(config).entries()) {
+      const bucketArn = arn('s3tables', `bucket/${bucket}`);
+      const catalog = `${TABLE_CATALOG}/${bucket}`;
+      fn.addToRolePolicy(new iam.PolicyStatement({
+        actions: ['s3tables:GetTableBucket', 's3tables:GetNamespace', 's3tables:GetTable', 's3tables:GetTableMetadataLocation', 's3tables:GetTableData', 's3tables:PutTableData', 's3tables:UpdateTableMetadataLocation', 's3tables:CreateTable'],
+        resources: [bucketArn, `${bucketArn}/table/*`],
+      }));
+      fn.addToRolePolicy(new iam.PolicyStatement({
+        actions: ['glue:GetCatalog', 'glue:GetDatabase', 'glue:GetTable', 'glue:GetTables', 'glue:CreateTable', 'glue:UpdateTable'],
+        resources: [arn('glue', 'catalog'), arn('glue', `catalog/${TABLE_CATALOG}`), arn('glue', `catalog/${catalog}`), arn('glue', `database/${catalog}/*`), arn('glue', `table/${catalog}/*`)],
+      }));
+      const grant = { config, tableBucketName: bucket, database: 'ceap', roleArn: fn.role!.roleArn };
+      const db = grantDatabase(this, `BlockRunLakeDb${i}`, { ...grant, permissions: JOB_DATABASE_PERMISSIONS });
+      grantTables(this, `BlockRunLakeTables${i}`, { ...grant, permissions: BLOCKRUN_TABLE_PERMISSIONS }).addResourceDependency(db);
+    }
   }
 
   private createFunction(props: RecipeStatesProps, id: string, name: string, role: string): lambda.Function {
@@ -73,6 +122,9 @@ export class RecipeStates extends Construct {
     fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['logs:CreateLogStream', 'logs:PutLogEvents'], resources: [`${logGroup.logGroupArn}:*`] }));
     fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['dynamodb:GetItem', 'dynamodb:PutItem', 'dynamodb:UpdateItem', 'dynamodb:DeleteItem', 'dynamodb:Query'], resources: [table] }));
     fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject'], resources: [props.artifacts.arnForObjects('executions/*'), props.artifacts.arnForObjects('recipes/*')] }));
+    if (role === 'general') {
+      fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject', 's3:PutObject', 's3:GetBucketLocation', 's3:ListBucket'], resources: [props.artifacts.bucketArn, props.artifacts.arnForObjects(`${BLOCKRUN_RESULTS_PREFIX}*`)] }));
+    }
     fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['cloudwatch:PutMetricData'], resources: ['*'], conditions: { StringEquals: { 'cloudwatch:namespace': RECIPE_METRICS } } }));
     fnRole.addToPolicy(new iam.PolicyStatement({ actions: ['cloudwatch:PutMetricAlarm'], resources: [`arn:aws:cloudwatch:${config.region}:${config.account}:alarm:ceap-${config.stage}-recipe-*`] }));
     props.key.grantEncryptDecrypt(fnRole);
@@ -84,8 +136,8 @@ export class RecipeStates extends Construct {
       handler: 'bootstrap',
       code: props.code,
       role: fnRole,
-      memorySize: 256,
-      timeout: Duration.seconds(60),
+      memorySize: role === 'general' ? BLOCKRUN_MEMORY_MB : 256,
+      timeout: Duration.seconds(role === 'general' ? BLOCKRUN_TIMEOUT_SECONDS : 60),
       logGroup,
       tracing: lambda.Tracing.ACTIVE,
       environment: { CEAP_STAGE: config.stage, CEAP_TABLE_NAME: stateTableName(config), CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName, CEAP_BLOCKRUN_ROLE: role },
