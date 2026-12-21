@@ -213,7 +213,7 @@ func OwnKey(id string, key []string) []string {
 	if len(key) < 2 {
 		return key
 	}
-	stem := ownStem(id)
+	stem := OwnStem(id)
 	for _, k := range key {
 		if p := plain(k); stem != "" && (p == stem+"id" || p == stem) {
 			return []string{k}
@@ -222,8 +222,8 @@ func OwnKey(id string, key []string) []string {
 	return key
 }
 
-// ownStem is the singular of a table id's last word: telco_cells reads cell, olist_order_reviews reads review.
-func ownStem(id string) string {
+// OwnStem is the singular of a table id's last word: telco_cells reads cell, olist_order_reviews reads review.
+func OwnStem(id string) string {
 	words := strings.Split(strings.ToLower(id), "_")
 	w := words[len(words)-1]
 	switch {

@@ -276,10 +276,28 @@ func roleScore(id string, family []string, roles map[string]TableRole) int {
 	if r.Label {
 		score += 4
 	}
-	if own := ownColumn(id, r.Columns); own != "" && slices.ContainsFunc(family, func(o string) bool { return o != id && slices.Contains(roles[o].Columns, own) }) {
+	if pointedAt(id, family, roles) {
 		score += 2
 	}
 	return score
+}
+
+// pointedAt is whether another table of the family names this table's rows: by the column that names them, as
+// order_id names olist_orders, or, for a table keyed by a plain pk, by its stem, as account_id and
+// fk_account_account_id name fin_account.
+func pointedAt(id string, family []string, roles map[string]TableRole) bool {
+	cols := roles[id].Columns
+	own := ownColumn(id, cols)
+	stem := business.OwnStem(id)
+	plainKey := own == "" && slices.Contains(cols, "pk") && stem != ""
+	return slices.ContainsFunc(family, func(o string) bool {
+		if o == id {
+			return false
+		}
+		return slices.ContainsFunc(roles[o].Columns, func(c string) bool {
+			return own != "" && c == own || plainKey && (c == stem+"_id" || strings.HasPrefix(c, "fk_"+stem+"_"))
+		})
+	})
 }
 
 // ownColumn is the column that names the table's own rows, such as order_id in olist_orders.

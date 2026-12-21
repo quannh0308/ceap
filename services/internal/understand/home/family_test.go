@@ -180,3 +180,13 @@ func TestAFamilyNameUsesTheDisplayWords(t *testing.T) {
 		t.Fatalf("name %q", got)
 	}
 }
+
+func TestFinsAccountsLeadSinceTheOtherTablesNameThemByAccountID(t *testing.T) {
+	fin := PlaceTables(map[string][]string{"fin_disp": {"fin_account", "fin_trans", "fin_card", "fin_client"}, "fin_trans": {"fin_account"}, "fin_loan": {"fin_account"}},
+		nil, map[string]TableRole{"fin_trans": {Time: true, Columns: []string{"pk", "account_id", "date"}}, "fin_disp": {Columns: []string{"pk", "account_id", "client_id"}},
+			"fin_account": {Time: true, Columns: []string{"pk", "date", "district_id"}}, "fin_loan": {Time: true, Columns: []string{"pk", "fk_account_account_id", "date"}},
+			"fin_card": {Time: true, Columns: []string{"pk", "fk_disp_disp_id", "issued"}}})
+	if fin["fin_disp"].Main != "fin_account" || fin["fin_trans"].Name != "Fin" {
+		t.Fatalf("the accounts the other tables point at by account_id do not lead: %+v", fin["fin_disp"])
+	}
+}
