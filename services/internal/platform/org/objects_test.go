@@ -422,3 +422,16 @@ func TestAnAdminOfBothUnitsSeesOneNoticePerGrantAndNoneForAnEndedGrant(t *testin
 		t.Fatalf("after the Orders grant ended: %+v: %v", got.Notices, err)
 	}
 }
+
+func TestExperimentCapsHoldTheirBounds(t *testing.T) {
+	m, _ := newRecords(t)
+	for _, l := range []org.Limits{{ExperimentUSD: ptr(20.01)}, {ExperimentUSD: ptr(0.0)}, {ExperimentTrials: ptr(9)}, {ExperimentTrials: ptr(0)}} {
+		var fe *org.FieldError
+		if err := setLimits(t, m, "u_retail", l); !errors.As(err, &fe) {
+			t.Fatalf("%+v: %v", l, err)
+		}
+	}
+	if err := setLimits(t, m, "u_retail", org.Limits{ExperimentUSD: ptr(20.0), ExperimentTrials: ptr(1)}); err != nil {
+		t.Fatal(err)
+	}
+}

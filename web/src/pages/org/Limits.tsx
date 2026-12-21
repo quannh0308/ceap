@@ -39,7 +39,8 @@ function readNumber(v: string): number | undefined {
 }
 
 function readForm(f: Record<string, string>): Input {
-  const out: Input = { aiUsdMonth: readNumber(f.ai), glueUsdMonth: readNumber(f.glue), asksPerPerson30d: readNumber(f.asks) };
+  const out: Input = { aiUsdMonth: readNumber(f.ai), glueUsdMonth: readNumber(f.glue), asksPerPerson30d: readNumber(f.asks),
+    experimentUsd: readNumber(f.expUsd), experimentTrials: readNumber(f.expTrials) };
   if (f.from !== '' && f.to !== '') out.quietHours = { from: Number(f.from), to: Number(f.to) };
   if (f.auto !== '') out.autoTrainFirstModel = f.auto === 'on';
   return out;
@@ -51,6 +52,7 @@ function text(v: number | undefined): string {
 
 function writeForm(own: Input): Record<string, string> {
   return { ai: text(own.aiUsdMonth), glue: text(own.glueUsdMonth), asks: text(own.asksPerPerson30d), from: text(own.quietHours?.from), to: text(own.quietHours?.to),
+    expUsd: text(own.experimentUsd), expTrials: text(own.experimentTrials),
     auto: own.autoTrainFirstModel === undefined ? '' : own.autoTrainFirstModel ? 'on' : 'off' };
 }
 
@@ -70,6 +72,7 @@ function LimitsForm({ limits }: { limits: Limits }) {
     <form onSubmit={submit} aria-label="Set the limits" className="org-form">
       {field('ai', 'AI budget, USD per month')}{field('glue', 'Data jobs budget, USD per month')}
       {field('asks', 'Most asks per person in 30 days')}{field('from', 'Quiet from, UTC hour')}{field('to', 'Quiet until, UTC hour')}
+      {field('expUsd', 'Most one experiment spends, USD (0.01 to 20; empty is 2.00)')}{field('expTrials', 'Most trials per experiment (1 to 8; empty is 8)')}
       <label className="field">Train a capped first model on each settled version
         <select value={f.auto} onChange={(e) => setF({ ...f, auto: e.target.value })}>
           <option value="">As the unit above (on by default)</option><option value="on">On</option><option value="off">Off</option>
@@ -98,6 +101,7 @@ function LimitsCard({ unit, admin }: { unit: string; admin: boolean }) {
       <p>Most asks per person in 30 days: {l.asksPerPerson30d ?? 'no rule'}{l.asksFrom && l.asksFrom !== unit ? ` (from ${l.asksFrom})` : ''}. Asks by every unit count toward one person.</p>
       <p>Quiet hours: {quietText(l.quietHours)}{l.quietFrom.length > 0 ? `, set on ${l.quietFrom.join(', ')}` : ''}.</p>
       <AutoTrainLine on={l.autoTrainFirstModel !== false} from={l.autoTrainFrom} />
+      <p>One experiment spends at most {(l.own.experimentUsd ?? 2).toFixed(2)} USD on at most {l.own.experimentTrials ?? 8} trials{l.own.experimentUsd === undefined && l.own.experimentTrials === undefined ? ' (the defaults)' : ''}.</p>
       {admin && <LimitsForm key={unit} limits={l} />}
     </>
   );

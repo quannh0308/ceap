@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"math"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
@@ -257,11 +258,20 @@ func optionalFloat(v *float64) *float32 {
 }
 
 func convertLimitsInput(l org.Limits) gen.LimitsInput {
-	out := gen.LimitsInput{AiUsdMonth: optionalFloat(l.AIUSDMonth), GlueUsdMonth: optionalFloat(l.GlueUSDMonth), AsksPerPerson30d: l.AsksPerPerson30d, AutoTrainFirstModel: l.AutoTrainFirst}
+	out := gen.LimitsInput{AiUsdMonth: optionalFloat(l.AIUSDMonth), GlueUsdMonth: optionalFloat(l.GlueUSDMonth), AsksPerPerson30d: l.AsksPerPerson30d, AutoTrainFirstModel: l.AutoTrainFirst,
+		ExperimentUsd: optionalFloat(l.ExperimentUSD), ExperimentTrials: l.ExperimentTrials}
 	if q := l.Quiet; q != nil {
 		out.QuietHours = &gen.QuietHours{From: q.From, To: q.To}
 	}
 	return out
+}
+
+func cents(v *float32) *float64 {
+	if v == nil {
+		return nil
+	}
+	x := math.Round(float64(*v)*100) / 100
+	return &x
 }
 
 func readLimitsInput(in gen.LimitsInput) org.Limits {
@@ -272,7 +282,8 @@ func readLimitsInput(in gen.LimitsInput) org.Limits {
 		x := float64(*v)
 		return &x
 	}
-	l := org.Limits{AIUSDMonth: f(in.AiUsdMonth), GlueUSDMonth: f(in.GlueUsdMonth), AsksPerPerson30d: in.AsksPerPerson30d, AutoTrainFirst: in.AutoTrainFirstModel}
+	l := org.Limits{AIUSDMonth: f(in.AiUsdMonth), GlueUSDMonth: f(in.GlueUsdMonth), AsksPerPerson30d: in.AsksPerPerson30d, AutoTrainFirst: in.AutoTrainFirstModel,
+		ExperimentUSD: cents(in.ExperimentUsd), ExperimentTrials: in.ExperimentTrials}
 	if q := in.QuietHours; q != nil {
 		l.Quiet = &org.Quiet{From: q.From, To: q.To}
 	}

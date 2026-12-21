@@ -57,6 +57,25 @@ type Limits struct {
 	Quiet            *Quiet
 	// AutoTrainFirst lets CEAP train a capped first model on each settled version; nil means the parent's value, on at the root.
 	AutoTrainFirst *bool
+	// ExperimentUSD and ExperimentTrials cap one experiment of the unit's recipes; nil means 2.00 USD and 8 trials.
+	ExperimentUSD    *float64
+	ExperimentTrials *int
+}
+
+const (
+	MaxExperimentUSD    = 20.0
+	MinExperimentUSD    = 0.01
+	MaxExperimentTrials = 8
+)
+
+func checkExperiment(l Limits) error {
+	if v := l.ExperimentUSD; v != nil && (*v < MinExperimentUSD || *v > MaxExperimentUSD) {
+		return &FieldError{Field: "experimentUsd", Reason: fmt.Sprintf("must be from %.2f to %.2f USD", MinExperimentUSD, MaxExperimentUSD)}
+	}
+	if v := l.ExperimentTrials; v != nil && (*v < 1 || *v > MaxExperimentTrials) {
+		return &FieldError{Field: "experimentTrials", Reason: fmt.Sprintf("must be from 1 to %d", MaxExperimentTrials)}
+	}
+	return nil
 }
 
 // Quiet is a window of UTC hours, from From up to To, that wraps past midnight when From is after To.
@@ -281,6 +300,9 @@ func (m *Manager) SetLimits(ctx context.Context, sub, unitID string, l Limits) (
 		}
 	}
 	if err := checkContact(t, u, l); err != nil {
+		return Unit{}, err
+	}
+	if err := checkExperiment(l); err != nil {
 		return Unit{}, err
 	}
 	next := u

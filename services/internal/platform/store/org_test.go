@@ -269,3 +269,33 @@ func keys(db *table) []string {
 	}
 	return out
 }
+
+func TestExperimentCapsAreWrittenOnTheUnitMetaOnlyWhenSet(t *testing.T) {
+	db, ctx := newTable(), context.Background()
+	s := NewOrgs(db, "t")
+	u := org.Unit{ID: "u_a", Org: org.DefaultOrg, Path: []string{org.RootUnit, "u_a"}, Name: "A", Kind: "team", Rev: 1}
+	u.SetLimits(org.Limits{GlueUSDMonth: ptrTo(10.0)})
+	_ = s.PutUnit(ctx, u)
+	meta := db.items["UNIT#u_a|META"]
+	if _, set := meta["experimentUsd"]; set || textOf(meta, "experimentTrials") != "" {
+		t.Fatalf("an unset cap must leave the spec defaults: %v", meta)
+	}
+	trials := 4
+	u.SetLimits(org.Limits{ExperimentUSD: ptrTo(3.5), ExperimentTrials: &trials})
+	u.Rev = 2
+	if err := s.SaveUnits(ctx, []org.Unit{u}); err != nil {
+		t.Fatal(err)
+	}
+	meta = db.items["UNIT#u_a|META"]
+	if textOf(meta, "experimentUsd") != "3.5" || textOf(meta, "experimentTrials") != "4" {
+		t.Fatalf("caps: %v", meta)
+	}
+	units, _ := s.ListUnits(ctx, org.DefaultOrg)
+	for _, got := range units {
+		if got.ID == "u_a" && (*got.Limits().ExperimentUSD != 3.5 || *got.Limits().ExperimentTrials != 4) {
+			t.Fatalf("read back: %+v", got.Limits())
+		}
+	}
+}
+
+func ptrTo[T any](v T) *T { return &v }

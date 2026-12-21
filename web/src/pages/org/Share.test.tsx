@@ -37,6 +37,18 @@ test('Limits shows each budget with spend, the amount held and the limit above, 
   await expectNoSeriousIssues(container);
 });
 
+test('Limits keeps the experiment caps at 2.00 USD and 8 trials until a unit sets its own', async () => {
+  const state = useOrgAs('linh');
+  renderApp('/settings/organization?tab=limits');
+  await userEvent.selectOptions(await screen.findByLabelText('Unit'), 'u_retail');
+  expect(await screen.findByText('One experiment spends at most 2.00 USD on at most 8 trials (the defaults).')).toBeInTheDocument();
+  await userEvent.type(screen.getByLabelText(/Most one experiment spends, USD/), '0.5');
+  await userEvent.type(screen.getByLabelText(/Most trials per experiment/), '4');
+  await userEvent.click(screen.getByRole('button', { name: 'Save the limits' }));
+  expect(await screen.findByText('One experiment spends at most 0.50 USD on at most 4 trials.')).toBeInTheDocument();
+  expect(state.org!.share!.limits.u_retail).toMatchObject({ experimentUsd: 0.5, experimentTrials: 4 });
+});
+
 test('Ownership lists datasets with owning unit, steward, grants and the channel kept from before units, and an admin moves one', async () => {
   const state = useOrgAs('linh');
   const { container } = renderApp('/settings/organization?tab=ownership');
