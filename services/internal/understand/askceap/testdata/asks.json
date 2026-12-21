@@ -3225,5 +3225,23 @@
   "share": false,
   "truth": 339,
   "id": "noaa_2023-181"
+ },
+ {
+  "family": "olist_customers",
+  "trap": "walk6",
+  "phrasings": [
+   "Which state has the most customers?",
+   "Which customer state holds the most customers?",
+   "State with the largest number of customers"
+  ],
+  "sql": "SELECT count(DISTINCT customer_unique_id) FROM ds_olist_customers WHERE _dataset_version = 2 AND customer_state = 'SP'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   "41,746"
+  ],
+  "share": false,
+  "truth": 40302.0,
+  "id": "olist_customers-182"
  }
 ]

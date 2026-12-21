@@ -229,3 +229,15 @@ func TestWalk6OneHiddenGroupIsSingular(t *testing.T) {
 		t.Fatal(got)
 	}
 }
+
+func TestWalk6ACountOfACategoryIsNotADistinctCount(t *testing.T) {
+	s := &Scope{Family: "ibm", Tables: []Table{{Name: "ds_ibm", Dataset: "ibm", Version: 2, Noun: "subscribers", Rows: 7043,
+		Columns: []Column{{Name: "contract", Type: "string", Distinct: 3, Values: []string{"Month-to-month", "One year", "Two year"}, Full: true},
+			{Name: "tenure", Type: "bigint", Distinct: 73, Full: true}}}}}
+	for _, m := range []Measure{{Name: "subscribers", Measure: "count", Column: "contract"}, {Name: "customers", Measure: "count", Column: "tenure"}, {Name: "contracts", Measure: "count"}} {
+		c, err := Check(s, Plan{Table: "ds_ibm", Measures: []Measure{m}, Limit: 1})
+		if err != nil || strings.Contains(Render(&c).SQL, "DISTINCT") {
+			t.Fatalf("%+v: %v %s", m, err, Render(&c).SQL)
+		}
+	}
+}

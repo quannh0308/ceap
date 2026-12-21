@@ -18,7 +18,7 @@ var countNameFiller = map[string]bool{"count": true, "distinct": true, "unique":
 
 // idColumnOf is the id column a count's name counts the distinct values of: invoices on a table with an invoice
 // column that repeats over its rows, or customers on one with a customer_unique_id: of the columns so named, the one
-// with the fewest values, and only when it holds fewer values than the table has rows.
+// with the fewest values, when it holds more values than a category and fewer than the table has rows.
 func (t *Table) idColumnOf(name string) (string, bool) {
 	var nouns []string
 	for _, w := range strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return r == '_' || r == ' ' }) {
@@ -32,7 +32,7 @@ func (t *Table) idColumnOf(name string) (string, bool) {
 	best, fewest := "", t.Rows
 	for _, col := range t.Columns {
 		base := strings.TrimSuffix(strings.TrimSuffix(strings.ToLower(idSuffix.ReplaceAllString(col.Name, "")), "_"), "_unique")
-		if base == nouns[0] && col.Distinct > 0 && col.Distinct < fewest && !col.Time {
+		if base == nouns[0] && col.Distinct > MaxValues && col.Distinct < fewest && !col.Time {
 			best, fewest = col.Name, col.Distinct
 		}
 	}
