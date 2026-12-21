@@ -39,12 +39,15 @@ pipelines:
     - title: Experiment
       text: Tries a few settings on a sample, under a cost cap, and keeps the best one.
       coming: 50g
+      blocks: [Sample, Trials under a cap, Compare, Promote]
     - title: Weekly training
       text: Retrains the model, and keeps the new one only if it does better on a later time window.
       coming: 50c
+      blocks: [Target, Train, Judge on a later window, Accept]
     - title: Daily scoring
       text: Scores, filters and picks the targets, sends them, and measures them afterwards.
       coming: 50d
+      blocks: [Score, Filter, Select, Send, Measure]
 proof:
   - text: 1,016 of 1,036 product descriptions present and right after CEAP acted; 0 of 147 in the control group (UCI Online Retail II, 1,067,371 rows).
     source: docs/proof/2026-12-13.md

@@ -11,6 +11,7 @@ export interface Step {
   text: string;
   short?: string;
   coming?: string;
+  blocks?: string[];
 }
 
 export interface Part {
@@ -150,12 +151,15 @@ function sourcedLines(items: Sourced[]): string[] {
   return items.map((i) => `- ${i.text} ([source](${i.source}))`);
 }
 
-function packLine(p: Pack): string {
-  const apps = p.comingSoon ? 'coming soon' : p.apps.map((a) => `\`${a}\``).join(', ');
-  return `- **${p.title}** (${apps}): ${p.question} Needs: ${p.needs.charAt(0).toLowerCase()}${p.needs.slice(1)} ${p.wont}`;
-}
+const handWritten = '<!-- brief:start --><!-- brief:end -->';
 
-const codeMap = '<!-- map:start --><!-- map:end -->';
+export function pipelinesDiagram(items: Step[]): string[] {
+  const flows = items.map((p, i) => {
+    const nodes = (p.blocks ?? []).map((b, j) => `p${i}b${j}["${b}"]`);
+    return [`  subgraph p${i}["${p.title}"]`, '    direction LR', `    ${nodes.join(' --> ')}`, '  end'];
+  });
+  return ['```mermaid', 'flowchart LR', ...flows.flat(), '```'];
+}
 
 function exampleLines({ example, pipelines }: Story): string[] {
   return [
@@ -169,6 +173,8 @@ function exampleLines({ example, pipelines }: Story): string[] {
     '',
     pipelines.intro,
     '',
+    ...pipelinesDiagram(pipelines.items),
+    '',
     ...pipelines.items.map((p) => `- **${p.title}:** ${p.text}${comingMark(p.coming)}`),
     '',
   ];
@@ -178,16 +184,9 @@ export function renderReadmeStory(s: Story): string {
   return [
     `**${s.headline} ${s.where}**`,
     '',
-    ...s.steps.map((st, i) => `${i + 1}. **${st.title}:** ${st.text}${comingMark(st.coming)}`),
+    handWritten,
     '',
     ...exampleLines(s),
-    codeMap,
-    '',
-    '### Measured on real runs',
-    '',
-    ...sourcedLines(s.proof),
-    ...sourcedLines(s.more),
-    '',
     '### Who it is for',
     '',
     ...s.for.map((f) => `- ${f}`),
@@ -195,10 +194,6 @@ export function renderReadmeStory(s: Story): string {
     'Not for:',
     '',
     ...s.notFor.map((f) => `- ${f}`),
-    '',
-    '### Use case packs',
-    '',
-    ...s.packs.map(packLine),
     '',
     '### Safe by design',
     '',
@@ -208,5 +203,5 @@ export function renderReadmeStory(s: Story): string {
 
 export function readmeStoryBlock(readme: string): string | undefined {
   const m = /<!-- story:start -->\n([\s\S]*?)\n<!-- story:end -->/.exec(readme);
-  return m?.[1].replace(/<!-- map:start -->[\s\S]*?<!-- map:end -->/, codeMap);
+  return m?.[1].replace(/<!-- brief:start -->[\s\S]*?<!-- brief:end -->/, handWritten);
 }
