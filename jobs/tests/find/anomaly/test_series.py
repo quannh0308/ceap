@@ -106,9 +106,13 @@ def test_series_names_read_place_at_hour() -> None:
 
 
 def test_month_end_postings_are_a_calendar_pattern_not_unusual_days() -> None:
-    days = pd.Index([d.strftime("%Y-%m-%d") for d in pd.date_range("1997-01-01", "1998-12-31", freq="D")])
+    days = pd.Index(
+        [d.strftime("%Y-%m-%d") for d in pd.date_range("1997-01-01", "1998-12-31", freq="D")]
+    )
     rng = np.random.default_rng(7)
-    weekly = np.tile([170.0, 180.0, 175.0, 185.0, 190.0, 120.0, 100.0], len(days) // 7 + 1)[: len(days)]
+    weekly = np.tile([170.0, 180.0, 175.0, 185.0, 190.0, 120.0, 100.0], len(days) // 7 + 1)[
+        : len(days)
+    ]
     values = weekly + rng.normal(0, 8, len(days))
     ends = series.month_ends(days, len(days))
     values[ends] += 9000.0

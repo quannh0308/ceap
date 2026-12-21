@@ -65,7 +65,9 @@ def decompose(values: "np.ndarray[tuple[int], np.dtype[np.float64]]", robust: bo
     return score_resid(values, np.asarray(stl.fit().resid, dtype="float64"))
 
 
-def month_ends(days: "pd.Index[str] | None", size: int) -> "np.ndarray[tuple[int], np.dtype[np.bool_]]":
+def month_ends(
+    days: "pd.Index[str] | None", size: int
+) -> "np.ndarray[tuple[int], np.dtype[np.bool_]]":
     if days is None or len(days) != size:
         return np.zeros(size, dtype=bool)
     at = pd.to_datetime(pd.Series(days, dtype="object"), errors="coerce")
