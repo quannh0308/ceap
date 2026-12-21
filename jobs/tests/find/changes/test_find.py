@@ -92,6 +92,14 @@ def test_series_keep_full_periods_only_as_rows_per_day() -> None:
     assert [p.date() for p in week.periods] == [date(2015, 6, 8), date(2015, 6, 15)]
 
 
+def test_a_long_series_keeps_only_its_latest_periods() -> None:
+    month = build_series(daily("2000-01-01", 366 * 15), "month")
+    assert len(month.periods) == 120
+    assert month.periods[-1].date() == date(2014, 12, 1)
+    week = build_series(daily("2000-01-03", 366 * 15), "week")
+    assert len(week.periods) == 260
+
+
 def test_a_window_is_rows_per_day_by_value() -> None:
     cells = pd.concat([daily("2015-06-01", 14).assign(value="a"), daily("2015-06-01", 14)])
     week = build_series(daily("2015-06-01", 14), "week")

@@ -10,6 +10,7 @@ YEAR_LAG = {"month": pd.DateOffset(months=12), "week": pd.DateOffset(weeks=52)}
 PRE_PERIODS = {"month": 12, "week": 52}
 POST_PERIODS = {"month": 4, "week": 17}
 MIN_PRE = {"month": 6, "week": 26}
+MAX_PERIODS = {"month": 120, "week": 260}
 
 
 @dataclass(frozen=True)
@@ -39,7 +40,7 @@ def build_series(total: pd.DataFrame, grain: str) -> Series:
     by = cells.groupby("period").agg(rows=("rows", "sum"), days=("day", "nunique")).sort_index()
     stamps = [pd.Timestamp(str(p)) for p in by.index]
     full = [expected_days(p, grain) == n for p, n in zip(stamps, by["days"], strict=True)]
-    by = by[full]
+    by = by[full].iloc[-MAX_PERIODS[grain] :]
     days = by["days"].to_numpy(dtype=float)
     values = by["rows"].to_numpy(dtype=float) / np.maximum(days, 1)
     return Series(grain, [pd.Timestamp(p) for p in by.index], days, values)
