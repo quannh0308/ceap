@@ -327,15 +327,7 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 	if err != nil {
 		return gen.DataBrain{}, err
 	}
-	switch {
-	case len(p.Supported()) == 0 && len(names) == 0 && len(f.Labels) == 0:
-		out.Reason = optionalText("the family has no outcome to learn: " + missingRoles(p))
-	case st.Status != "":
-		out.State = st.Status
-	default:
-		out.State = brain.StateNotSetUp
-		out.Reason = optionalText(fmt.Sprintf("not learned yet; one run costs about %.2f USD", brain.EstimateCost(familyRows(f))))
-	}
+	out.State, out.Reason = brainStatus(f, p, st, names, out.State)
 	if out.Models, err = s.listModels(ctx, f, p, st, actions, names); err != nil {
 		return gen.DataBrain{}, err
 	}
@@ -349,6 +341,17 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 	markNoticed(out.Loop, minedAt)
 	markOutcomeModels(out.Loop, out.Models)
 	return out, nil
+}
+
+// brainStatus is the family's learning state and its reason before any model is read.
+func brainStatus(f home.Family, p brain.Plan, st brain.State, names []string, state string) (status string, reason *string) {
+	switch {
+	case len(p.Supported()) == 0 && len(names) == 0 && len(f.Labels) == 0:
+		return state, optionalText("the family has no outcome to learn: " + missingRoles(p))
+	case st.Status != "":
+		return st.Status, nil
+	}
+	return brain.StateNotSetUp, optionalText(fmt.Sprintf("not learned yet; one run costs about %.2f USD", brain.EstimateCost(familyRows(f))))
 }
 
 // notSetUpReason drops the family-wide cost guess once an outcome has a run of its own: a refused run says why, and

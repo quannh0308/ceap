@@ -22,100 +22,129 @@ func (s *Server) GetFamilyNav(ctx context.Context, req gen.GetFamilyNavRequestOb
 	if reads == nil {
 		reads = s
 	}
-	id := req.Id
-	out := gen.FamilyNav{Id: id}
-	var pipe *gen.Pipeline
-	var flows *gen.Flows
-	var proposals *gen.DataProposals
-	var mu sync.Mutex
+	n := &navRead{ctx: ctx, reads: reads, id: req.Id, out: gen.FamilyNav{Id: req.Id}}
 	var wg sync.WaitGroup
-	part := func(name string, read func() (*string, error)) {
+	for name, read := range n.parts() {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			text, err := read()
-			if err != nil {
-				slog.InfoContext(ctx, "nav_read_skipped", "part", name, "id", id, "error", err.Error())
-				return
-			}
-			mu.Lock()
-			defer mu.Unlock()
-			setNav(&out, name, text)
+			n.run(name, read)
 		}()
 	}
-	part("pipeline", func() (*string, error) {
-		resp, err := reads.GetPipeline(ctx, gen.GetPipelineRequestObject{Id: id})
-		r, ok := resp.(gen.GetPipeline200JSONResponse)
-		p := gen.Pipeline(r)
-		pipe = &p
-		return nil, readError(ok, err)
-	})
-	part("flows", func() (*string, error) {
-		resp, err := reads.GetFlows(ctx, gen.GetFlowsRequestObject{Id: id})
-		r, ok := resp.(gen.GetFlows200JSONResponse)
-		f := gen.Flows(r)
-		flows = &f
-		return nil, readError(ok, err)
-	})
-	part("brief", func() (*string, error) {
-		resp, err := reads.GetDataBrief(ctx, gen.GetDataBriefRequestObject{Id: id})
-		r, ok := resp.(gen.GetDataBrief200JSONResponse)
-		if failed := readError(ok, err); failed != nil || r.Mode != "brief" {
-			return nil, failed
-		}
-		return optionalText("v" + formatCount(max(derefInt(r.Version), 1))), nil
-	})
-	part("proposals", func() (*string, error) {
-		resp, err := reads.ListDataProposals(ctx, gen.ListDataProposalsRequestObject{Id: id})
-		r, ok := resp.(gen.ListDataProposals200JSONResponse)
-		p := gen.DataProposals(r)
-		proposals = &p
-		return countOpenProposals(p.Proposals), readError(ok, err)
-	})
-	part("products", func() (*string, error) {
-		limit := 1
-		resp, err := reads.ListDatasetProducts(ctx, gen.ListDatasetProductsRequestObject{Id: id, Params: gen.ListDatasetProductsParams{Limit: &limit}})
-		r, ok := resp.(gen.ListDatasetProducts200JSONResponse)
-		if failed := readError(ok, err); failed != nil || r.State != "ready" {
-			return nil, failed
-		}
-		n := r.Total
-		for _, f := range r.Filters {
-			if f.Filter == "all" {
-				n = f.Count
-			}
-		}
-		return optionalText(formatCount(int(n))), nil
-	})
-	part("customers", func() (*string, error) {
-		resp, err := reads.GetDatasetCustomers(ctx, gen.GetDatasetCustomersRequestObject{Id: id})
-		r, ok := resp.(gen.GetDatasetCustomers200JSONResponse)
-		if failed := readError(ok, err); failed != nil || r.State != "ready" {
-			return nil, failed
-		}
-		return optionalText(formatCount(int(r.People))), nil
-	})
-	part("brain", func() (*string, error) {
-		resp, err := reads.GetDataBrain(ctx, gen.GetDataBrainRequestObject{Id: id})
-		r, ok := resp.(gen.GetDataBrain200JSONResponse)
-		return countInUse(gen.DataBrain(r)), readError(ok, err)
-	})
 	wg.Wait()
-	out.Pipeline = countWaiting(pipe, flows)
-	if proposals != nil && proposals.Tally != nil {
-		out.Actions = countTally(*proposals.Tally)
-		return gen.GetFamilyNav200JSONResponse(out), nil
+	n.out.Pipeline = countWaiting(n.pipe, n.flows)
+	n.out.Actions = n.actions()
+	return gen.GetFamilyNav200JSONResponse(n.out), nil
+}
+
+type navRead struct {
+	ctx       context.Context
+	reads     gen.StrictServerInterface
+	id        string
+	mu        sync.Mutex
+	out       gen.FamilyNav
+	pipe      *gen.Pipeline
+	flows     *gen.Flows
+	proposals *gen.DataProposals
+}
+
+func (n *navRead) run(name string, read func() (*string, error)) {
+	text, err := read()
+	if err != nil {
+		slog.InfoContext(n.ctx, "nav_read_skipped", "part", name, "id", n.id, "error", err.Error())
+		return
 	}
-	resp, err := reads.ListDatasetActions(ctx, gen.ListDatasetActionsRequestObject{Id: id})
+	n.mu.Lock()
+	defer n.mu.Unlock()
+	setNav(&n.out, name, text)
+}
+
+func (n *navRead) parts() map[string]func() (*string, error) {
+	return map[string]func() (*string, error){
+		"pipeline": n.readPipeline, "flows": n.readFlows, "brief": n.readBrief, "proposals": n.readProposals,
+		"products": n.readProducts, "customers": n.readCustomers, "brain": n.readBrain,
+	}
+}
+
+func (n *navRead) readPipeline() (*string, error) {
+	resp, err := n.reads.GetPipeline(n.ctx, gen.GetPipelineRequestObject{Id: n.id})
+	r, ok := resp.(gen.GetPipeline200JSONResponse)
+	p := gen.Pipeline(r)
+	n.pipe = &p
+	return nil, readError(ok, err)
+}
+
+func (n *navRead) readFlows() (*string, error) {
+	resp, err := n.reads.GetFlows(n.ctx, gen.GetFlowsRequestObject{Id: n.id})
+	r, ok := resp.(gen.GetFlows200JSONResponse)
+	f := gen.Flows(r)
+	n.flows = &f
+	return nil, readError(ok, err)
+}
+
+func (n *navRead) readBrief() (*string, error) {
+	resp, err := n.reads.GetDataBrief(n.ctx, gen.GetDataBriefRequestObject{Id: n.id})
+	r, ok := resp.(gen.GetDataBrief200JSONResponse)
+	if failed := readError(ok, err); failed != nil || r.Mode != "brief" {
+		return nil, failed
+	}
+	return optionalText("v" + formatCount(max(derefInt(r.Version), 1))), nil
+}
+
+func (n *navRead) readProposals() (*string, error) {
+	resp, err := n.reads.ListDataProposals(n.ctx, gen.ListDataProposalsRequestObject{Id: n.id})
+	r, ok := resp.(gen.ListDataProposals200JSONResponse)
+	p := gen.DataProposals(r)
+	n.proposals = &p
+	return countOpenProposals(p.Proposals), readError(ok, err)
+}
+
+func (n *navRead) readProducts() (*string, error) {
+	limit := 1
+	resp, err := n.reads.ListDatasetProducts(n.ctx, gen.ListDatasetProductsRequestObject{Id: n.id, Params: gen.ListDatasetProductsParams{Limit: &limit}})
+	r, ok := resp.(gen.ListDatasetProducts200JSONResponse)
+	if failed := readError(ok, err); failed != nil || r.State != "ready" {
+		return nil, failed
+	}
+	total := r.Total
+	for _, f := range r.Filters {
+		if f.Filter == "all" {
+			total = f.Count
+		}
+	}
+	return optionalText(formatCount(int(total))), nil
+}
+
+func (n *navRead) readCustomers() (*string, error) {
+	resp, err := n.reads.GetDatasetCustomers(n.ctx, gen.GetDatasetCustomersRequestObject{Id: n.id})
+	r, ok := resp.(gen.GetDatasetCustomers200JSONResponse)
+	if failed := readError(ok, err); failed != nil || r.State != "ready" {
+		return nil, failed
+	}
+	return optionalText(formatCount(int(r.People))), nil
+}
+
+func (n *navRead) readBrain() (*string, error) {
+	resp, err := n.reads.GetDataBrain(n.ctx, gen.GetDataBrainRequestObject{Id: n.id})
+	r, ok := resp.(gen.GetDataBrain200JSONResponse)
+	return countInUse(gen.DataBrain(r)), readError(ok, err)
+}
+
+// actions is the Actions badge: the proposals' tally, else the actions list's own tally or count.
+func (n *navRead) actions() *string {
+	if n.proposals != nil && n.proposals.Tally != nil {
+		return countTally(*n.proposals.Tally)
+	}
+	resp, err := n.reads.ListDatasetActions(n.ctx, gen.ListDatasetActionsRequestObject{Id: n.id})
 	r, ok := resp.(gen.ListDatasetActions200JSONResponse)
 	switch {
 	case err != nil || !ok:
 	case r.Tally != nil:
-		out.Actions = countTally(*r.Tally)
-	case proposals != nil:
-		out.Actions = countListed(r.Actions, proposals.Business)
+		return countTally(*r.Tally)
+	case n.proposals != nil:
+		return countListed(r.Actions, n.proposals.Business)
 	}
-	return gen.GetFamilyNav200JSONResponse(out), nil
+	return nil
 }
 
 // countListed is the Actions badge with no tally: what runs, else every data action and business action.
@@ -196,43 +225,53 @@ func countTally(t gen.ActionTally) *string {
 // failed, is blocked, or needs attention before it ever ran. A step that ran and only has open quality issues does not
 // wait: Quality counts those.
 func countWaiting(p *gen.Pipeline, flows *gen.Flows) *string {
-	var names []string
-	seen := map[string]bool{}
-	add := func(name string, link *string) {
-		key := name
-		if link != nil {
-			key = *link
-		}
-		if !seen[key] {
-			seen[key] = true
-			names = append(names, name)
-		}
-	}
+	w := waitList{seen: map[string]bool{}}
 	if flows != nil {
 		for i := range flows.Flows {
-			if f := &flows.Flows[i]; f.State == gen.FlowStateLive {
-				for j := range f.Steps {
-					if st := &f.Steps[j]; st.State == gen.FlowStepStateWaitingForYou {
-						add(st.Name, st.Link)
-					}
-				}
-			}
+			w.addFlow(&flows.Flows[i])
 		}
 	}
 	if p != nil {
 		for i := range p.ColdStart {
 			if c := &p.ColdStart[i]; waitsForPerson(c) {
-				add(c.Name, c.Link)
+				w.add(c.Name, c.Link)
 			}
 		}
 	}
-	switch len(names) {
+	switch len(w.names) {
 	case 0:
 		return nil
 	case 1:
-		return optionalText("Waits: " + names[0])
+		return optionalText("Waits: " + w.names[0])
 	}
-	return optionalText(formatCount(len(names)) + " wait: " + strings.Join(names, ", "))
+	return optionalText(formatCount(len(w.names)) + " wait: " + strings.Join(w.names, ", "))
+}
+
+type waitList struct {
+	names []string
+	seen  map[string]bool
+}
+
+func (w *waitList) add(name string, link *string) {
+	key := name
+	if link != nil {
+		key = *link
+	}
+	if !w.seen[key] {
+		w.seen[key] = true
+		w.names = append(w.names, name)
+	}
+}
+
+func (w *waitList) addFlow(f *gen.Flow) {
+	if f.State != gen.FlowStateLive {
+		return
+	}
+	for j := range f.Steps {
+		if st := &f.Steps[j]; st.State == gen.FlowStepStateWaitingForYou {
+			w.add(st.Name, st.Link)
+		}
+	}
 }
 
 func waitsForPerson(c *gen.StepCard) bool {
@@ -286,18 +325,30 @@ func (s *Server) readFinderRow(ctx context.Context, id string) (gen.FinderStateR
 		return out, err
 	}
 	for _, finder := range finderColumns {
-		var shown []findings.Run
-		for v := p.Version; v >= 1 && v > p.Version-pageVersions; v-- {
-			shown = append(shown, findings.RunsOf(byVersion[v], finder)...)
-		}
-		for i := range shown {
-			if shown[i].State != "skipped" {
-				out.Runs++
-			}
-		}
+		shown := shownRuns(byVersion, finder, p.Version)
+		out.Runs += countRan(shown)
 		out.Finders = append(out.Finders, finderState(finder, shown, findings.RunsOf(byVersion[p.Version], finder)))
 	}
 	return out, nil
+}
+
+// shownRuns are a finder's runs over the versions its model page shows, newest version first.
+func shownRuns(byVersion map[int][]findings.Run, finder string, version int) []findings.Run {
+	var shown []findings.Run
+	for v := version; v >= 1 && v > version-pageVersions; v-- {
+		shown = append(shown, findings.RunsOf(byVersion[v], finder)...)
+	}
+	return shown
+}
+
+func countRan(runs []findings.Run) int {
+	n := 0
+	for i := range runs {
+		if runs[i].State != "skipped" {
+			n++
+		}
+	}
+	return n
 }
 
 // finderState is a finder's last state in words, as its model page reads: its last run, then the check of the

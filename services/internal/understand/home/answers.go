@@ -68,9 +68,10 @@ func ShownAnswers(f Family, answers []packs.Answer) []packs.Answer {
 		nouns[n] = true
 	}
 	var out []packs.Answer
-	for _, a := range answers {
+	for i := range answers {
+		a := &answers[i]
 		if a.State != packs.StateMissing || nouns[a.Entity] {
-			out = append(out, a)
+			out = append(out, *a)
 			continue
 		}
 		if a.Name != fraudTemplate {
@@ -87,9 +88,9 @@ func ShownAnswers(f Family, answers []packs.Answer) []packs.Answer {
 }
 
 func fraudLabel(f Family) (business.Label, bool) {
-	for _, l := range f.Labels {
-		if strings.Contains(packs.Plain(l.Column), "fraud") {
-			return l, true
+	for i := range f.Labels {
+		if strings.Contains(packs.Plain(f.Labels[i].Column), "fraud") {
+			return f.Labels[i], true
 		}
 	}
 	return business.Label{}, false

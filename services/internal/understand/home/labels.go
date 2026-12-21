@@ -80,25 +80,32 @@ func labelActions(x Facts) []Action {
 		if words := FirstModelWords(x.First["label-"+l.Dataset+"-"+l.Column]); words != "" {
 			parts[len(parts)-1] = words + " A full run waits for a person to accept it."
 		}
-		if x.Accepted["label-"+l.Dataset+"-"+l.Column] {
-			a.State = StateRunning
-			parts[len(parts)-1] = "Accepted: CEAP learns it in a gated run and scores each new version."
-		}
-		if reason, ok := x.Refused["label-"+l.Dataset+"-"+l.Column]; ok {
-			a.State, a.Blocked = StateBlocked, RefusedWords(reason)
-			parts[len(parts)-1] = "CEAP refused the last run: " + reason + ". Nothing learns it until the data holds enough examples."
-		}
-		if failed, ok := x.Failed["label-"+l.Dataset+"-"+l.Column]; ok {
-			a.State, a.Blocked = StateBlocked, "Stopped: the model failed its checks, so nothing reads its scores"
-			parts[len(parts)-1] = "Stopped: the last model failed its checks (" + failed + "). No score is used until a model passes."
-		}
-		if !l.Learnable() {
-			a.State, a.Blocked = StateBlocked, fmt.Sprintf("%s positives, under %d, so CEAP cannot learn it yet", formatCount(l.Positives), business.MinLabelPositives)
-		}
+		parts[len(parts)-1] = markLabelState(x, &l, &a, parts[len(parts)-1])
 		a.Why = strings.Join(parts, " ")
 		out = append(out, a)
 	}
 	return out
+}
+
+// markLabelState sets a label action's state from its last run and returns the closing sentence of its why.
+func markLabelState(x Facts, l *business.Label, a *Action, last string) string {
+	key := "label-" + l.Dataset + "-" + l.Column
+	if x.Accepted[key] {
+		a.State = StateRunning
+		last = "Accepted: CEAP learns it in a gated run and scores each new version."
+	}
+	if reason, ok := x.Refused[key]; ok {
+		a.State, a.Blocked = StateBlocked, RefusedWords(reason)
+		last = "CEAP refused the last run: " + reason + ". Nothing learns it until the data holds enough examples."
+	}
+	if failed, ok := x.Failed[key]; ok {
+		a.State, a.Blocked = StateBlocked, "Stopped: the model failed its checks, so nothing reads its scores"
+		last = "Stopped: the last model failed its checks (" + failed + "). No score is used until a model passes."
+	}
+	if !l.Learnable() {
+		a.State, a.Blocked = StateBlocked, fmt.Sprintf("%s positives, under %d, so CEAP cannot learn it yet", formatCount(l.Positives), business.MinLabelPositives)
+	}
+	return last
 }
 
 // fraudCheckFields are the payment columns the Fraud check app's online check reads, as plain names.

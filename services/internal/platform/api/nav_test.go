@@ -34,7 +34,7 @@ func (fakeNavReads) ListDataProposals(_ context.Context, r gen.ListDataProposals
 		Tally: &gen.ActionTally{Person: 3, Blocked: 1}}, nil
 }
 
-func (fakeNavReads) ListDatasetProducts(_ context.Context, r gen.ListDatasetProductsRequestObject) (gen.ListDatasetProductsResponseObject, error) {
+func (fakeNavReads) ListDatasetProducts(_ context.Context, _ gen.ListDatasetProductsRequestObject) (gen.ListDatasetProductsResponseObject, error) {
 	return gen.ListDatasetProducts404JSONResponse{}, nil
 }
 

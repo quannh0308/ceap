@@ -135,11 +135,17 @@ export function createQueryClient(): QueryClient {
 
 /** refreshNav reads a family's side menu counts again when a page read one of its parts newer than the counts. */
 function refreshNav(client: QueryClient, query: { queryKey: readonly unknown[]; state: { dataUpdatedAt: number; dataUpdateCount: number } }) {
-  const [part, id] = query.queryKey;
-  if (typeof part !== 'string' || !NAV_PARTS.has(part) || typeof id !== 'string') return;
+  const id = navFamilyOf(query.queryKey);
+  if (!id) return;
   const nav = client.getQueryState(['data-nav', id]);
   if (!nav?.dataUpdatedAt || query.state.dataUpdatedAt <= nav.dataUpdatedAt) return;
   if (query.state.dataUpdateCount > 1 || query.state.dataUpdatedAt - nav.dataUpdatedAt > NAV_SETTLE_MS) void client.invalidateQueries({ queryKey: ['data-nav', id] });
+}
+
+/** navFamilyOf is the family whose side menu counts a read feeds, or undefined for a read that feeds none. */
+function navFamilyOf(key: readonly unknown[]): string | undefined {
+  const [part, id] = key;
+  return typeof part === 'string' && NAV_PARTS.has(part) && typeof id === 'string' ? id : undefined;
 }
 
 export function App({ config, initialToken, initialPath, deps }: AppProps) {
