@@ -16,6 +16,7 @@ SPIKE_LOW, SPIKE_HIGH = 1.5, 3.0
 RECALL_BAR = 0.8
 MONTH_BUDGET = 20
 SEED = 48
+MIN_MONTH_ENDS = 3
 TINY = 1e-9
 
 
@@ -64,7 +65,32 @@ def decompose(values: "np.ndarray[tuple[int], np.dtype[np.float64]]", robust: bo
     return score_resid(values, np.asarray(stl.fit().resid, dtype="float64"))
 
 
-def fit_series(values: "np.ndarray[tuple[int], np.dtype[np.float64]]") -> Fit | None:
+def month_ends(days: "pd.Index[str] | None", size: int) -> "np.ndarray[tuple[int], np.dtype[np.bool_]]":
+    if days is None or len(days) != size:
+        return np.zeros(size, dtype=bool)
+    at = pd.to_datetime(pd.Series(days, dtype="object"), errors="coerce")
+    return np.asarray(at.dt.is_month_end.fillna(False), dtype=bool)
+
+
+def month_end_shift(
+    values: "np.ndarray[tuple[int], np.dtype[np.float64]]",
+    expected: "np.ndarray[tuple[int], np.dtype[np.float64]]",
+    ends: "np.ndarray[tuple[int], np.dtype[np.bool_]]",
+) -> "np.ndarray[tuple[int], np.dtype[np.float64]]":
+    if int(ends.sum()) < MIN_MONTH_ENDS:
+        return expected
+    resid = values - expected
+    shift = float(np.median(resid[ends]))
+    rest = resid[~ends]
+    mad = float(np.median(np.abs(rest - np.median(rest)))) if rest.size else 0.0
+    if abs(shift) <= threshold(mad):
+        return expected
+    return np.where(ends, expected + shift, expected)
+
+
+def fit_series(
+    values: "np.ndarray[tuple[int], np.dtype[np.float64]]", days: "pd.Index[str] | None" = None
+) -> Fit | None:
     if len(values) < MIN_POINTS:
         return None
     rough = decompose(values, robust=True)
@@ -74,7 +100,8 @@ def fit_series(values: "np.ndarray[tuple[int], np.dtype[np.float64]]") -> Fit | 
     fit = decompose(cleaned, robust=False)
     if fit is None:
         return None
-    return score_resid(values, values - fit.expected)
+    expected = month_end_shift(values, fit.expected, month_ends(days, len(values)))
+    return score_resid(values, values - expected)
 
 
 def threshold(mad: float) -> float:
@@ -97,7 +124,7 @@ def plain(frame: pd.DataFrame) -> pd.DataFrame:
 def scan_group(group: pd.DataFrame, days: "pd.Index[str]") -> pd.DataFrame:
     entity, hour = str(group["entity"].iloc[0]), int(group["hour"].iloc[0])
     values = fill_days(group, days)
-    fit = fit_series(values.to_numpy())
+    fit = fit_series(values.to_numpy(), days)
     if fit is None:
         return plain(
             pd.DataFrame(
@@ -142,11 +169,14 @@ def scan_series(points: pd.DataFrame) -> Scan:
 
 
 def inject_one(
-    values: "np.ndarray[tuple[int], np.dtype[np.float64]]", at: int, size: float
+    values: "np.ndarray[tuple[int], np.dtype[np.float64]]",
+    at: int,
+    size: float,
+    days: "pd.Index[str] | None" = None,
 ) -> bool:
     spiked = values.copy()
     spiked[at] += size
-    fit = fit_series(spiked)
+    fit = fit_series(spiked, days)
     return fit is not None and abs(float(fit.z[at])) > Z_FLAG
 
 
@@ -172,7 +202,7 @@ def spike_recall(points: pd.DataFrame, plan: list[Spike], days: "pd.Index[str]")
     groups = {(str(e), int(h)): g for (e, h), g in points.groupby(["entity", "hour"])}
     found = 0
     for key, at, size in plan:
-        found += inject_one(fill_days(groups[key], days).to_numpy(), at, size)
+        found += inject_one(fill_days(groups[key], days).to_numpy(), at, size, days)
     return found / len(plan)
 
 

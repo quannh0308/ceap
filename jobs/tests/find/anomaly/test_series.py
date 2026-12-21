@@ -103,3 +103,26 @@ def test_the_budget_keeps_the_20_largest_flags_of_each_month() -> None:
 def test_series_names_read_place_at_hour() -> None:
     assert series.series_name("237", 18) == "237 at 18"
     assert series.series_name("", -1) == "all"
+
+
+def test_month_end_postings_are_a_calendar_pattern_not_unusual_days() -> None:
+    days = pd.Index([d.strftime("%Y-%m-%d") for d in pd.date_range("1997-01-01", "1998-12-31", freq="D")])
+    rng = np.random.default_rng(7)
+    weekly = np.tile([170.0, 180.0, 175.0, 185.0, 190.0, 120.0, 100.0], len(days) // 7 + 1)[: len(days)]
+    values = weekly + rng.normal(0, 8, len(days))
+    ends = series.month_ends(days, len(days))
+    values[ends] += 9000.0
+    mid = days.get_loc("1998-03-17")
+    values[mid] += 400.0
+    points = pd.DataFrame({"entity": "", "hour": -1, "day": days, "value": values})
+    scan = series.summarize(series.scan_group(points, days))
+    flagged = set(scan.flags["day"])
+    assert int(ends.sum()) == 24
+    assert not flagged & set(days[ends])
+    assert "1998-03-17" in flagged
+
+
+def test_a_series_with_no_calendar_days_keeps_its_fit() -> None:
+    days = pd.Index([f"d{i:03d}" for i in range(60)])
+    assert not series.month_ends(days, 60).any()
+    assert not series.month_ends(None, 5).any()
