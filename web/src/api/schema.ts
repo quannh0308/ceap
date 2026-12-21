@@ -5364,6 +5364,8 @@ export interface components {
         ProductRow: {
             product: string;
             category?: string;
+            /** @description The product name in words */
+            name?: string;
             /** Format: int64 */
             units: number;
             /** Format: int64 */

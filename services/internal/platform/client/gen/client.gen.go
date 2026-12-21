@@ -6354,7 +6354,10 @@ type ProductRow struct {
 	Category     *string  `json:"category,omitempty"`
 	Completeness float64  `json:"completeness"`
 	Flags        []string `json:"flags"`
-	Next         *struct {
+
+	// Name The product name in words
+	Name *string `json:"name,omitempty"`
+	Next *struct {
 		ActionId string `json:"actionId"`
 		Label    string `json:"label"`
 	} `json:"next,omitempty"`

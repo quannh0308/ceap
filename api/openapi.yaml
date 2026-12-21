@@ -8262,6 +8262,7 @@ components:
       properties:
         product: { type: string }
         category: { type: string }
+        name: { type: string, description: The product name in words, when the products table has one }
         units: { type: integer, format: int64 }
         orders: { type: integer, format: int64 }
         buyers: { type: integer, format: int64 }
