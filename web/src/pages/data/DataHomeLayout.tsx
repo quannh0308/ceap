@@ -253,13 +253,16 @@ function DataHomeFrame({ id, family, unconfirmed }: { id: string; family?: strin
   );
 }
 
-export function findMove(id: string, search: string, main?: string, sub = ''): string | undefined {
-  const tab = new URLSearchParams(search).get('tab');
-  if (tab !== null && tab in OLD_TABS) return OLD_TABS[tab] ? `/data/${id}/${OLD_TABS[tab]}` : `/data/${id}`;
-  if (!main || main === id) return undefined;
+function moveMember(id: string, main: string, search: string, sub: string): string {
   const path = sub.replace(/^\/+|\/+$/g, '');
   if (path === '' || path.startsWith('details/')) return `/data/${main}/${path || 'details/tables'}?table=${encodeURIComponent(id)}`;
   return `/data/${main}/${path}${search}`;
+}
+
+export function findMove(id: string, search: string, main?: string, sub = ''): string | undefined {
+  const tab = new URLSearchParams(search).get('tab');
+  if (tab !== null && tab in OLD_TABS) return OLD_TABS[tab] ? `/data/${id}/${OLD_TABS[tab]}` : `/data/${id}`;
+  return main && main !== id ? moveMember(id, main, search, sub) : undefined;
 }
 
 function useFamilyOf(id: string): { id: string; name: string } | undefined {
