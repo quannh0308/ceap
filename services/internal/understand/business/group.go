@@ -124,7 +124,7 @@ func LoadVersion(ctx context.Context, s Sources, id string, version int) (Table,
 	if err != nil {
 		return Table{}, fmt.Errorf("load table %s: %w", id, err)
 	}
-	return Table{Dataset: id, Version: d.Version, Rows: d.RowCount, Key: d.Schema.EntityKey, Time: d.Schema.TimeColumn,
+	return Table{Dataset: id, Version: d.Version, Rows: d.RowCount, Key: OwnKey(id, d.Schema.EntityKey), Time: d.Schema.TimeColumn,
 		Columns: cols, Notes: &Notes{About: d.Schema.Summary, Meaning: d.Schema.Meanings, PII: d.Schema.PIIColumns, Personal: personalKinds(d.Schema), RowNoun: d.Schema.RowNoun}}, nil
 }
 
@@ -141,7 +141,7 @@ func LoadTable(ctx context.Context, s Sources, id string) (Table, error) {
 	if err != nil {
 		return Table{}, fmt.Errorf("load table %s: %w", id, err)
 	}
-	return Table{Dataset: id, Version: d.Version, Rows: d.RowCount, Key: d.Schema.EntityKey, Time: d.Schema.TimeColumn,
+	return Table{Dataset: id, Version: d.Version, Rows: d.RowCount, Key: OwnKey(id, d.Schema.EntityKey), Time: d.Schema.TimeColumn,
 		Columns: cols, Notes: &Notes{About: d.Schema.Summary, Meaning: d.Schema.Meanings, PII: d.Schema.PIIColumns, Personal: personalKinds(d.Schema), RowNoun: d.Schema.RowNoun}}, nil
 }
 
@@ -204,6 +204,37 @@ func linkColumn(g Group, id string) string {
 		}
 	}
 	return ""
+}
+
+// OwnKey narrows a key of several columns to the one that names the table's own rows, such as order_id for
+// olist_orders out of order_id and customer_id: the other columns point at other tables, and a family links tables
+// through single keys. A key with no such column stays as it is.
+func OwnKey(id string, key []string) []string {
+	if len(key) < 2 {
+		return key
+	}
+	stem := ownStem(id)
+	for _, k := range key {
+		if p := plain(k); stem != "" && (p == stem+"id" || p == stem) {
+			return []string{k}
+		}
+	}
+	return key
+}
+
+// ownStem is the singular of a table id's last word: telco_cells reads cell, olist_order_reviews reads review.
+func ownStem(id string) string {
+	words := strings.Split(strings.ToLower(id), "_")
+	w := words[len(words)-1]
+	switch {
+	case strings.HasSuffix(w, "ies") && len(w) > 4:
+		return w[:len(w)-3] + "y"
+	case strings.HasSuffix(w, "sses"), strings.HasSuffix(w, "xes"):
+		return w[:len(w)-2]
+	case strings.HasSuffix(w, "s") && !strings.HasSuffix(w, "ss") && len(w) > 3:
+		return w[:len(w)-1]
+	}
+	return w
 }
 
 func (t Table) Column(name string) (dataset.ColumnProfile, bool) {

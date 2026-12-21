@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"github.com/quannh0308/ceap/services/internal/act/executor/ask"
+	"maps"
 	"slices"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
@@ -57,24 +58,33 @@ func (s *Server) placeTables(ctx context.Context, reach access.Reach, datasets [
 	for i := range datasets {
 		known[datasets[i].ID] = true
 	}
-	linked, explicit := map[string][]string{}, map[string]int{}
+	linked, explicit, roles := map[string][]string{}, map[string]int{}, map[string]home.TableRole{}
+	labelled := map[string]bool{}
 	for i := range datasets {
-		id := datasets[i].ID
-		ids, named, err := s.findLinked(ctx, id, programs)
+		d := &datasets[i]
+		ids, named, labels, err := s.findLinked(ctx, d.ID, programs)
 		if err != nil {
 			return nil, err
 		}
-		linked[id] = slices.DeleteFunc(ids, func(o string) bool { return o == id || !known[o] })
-		explicit[id] = named
+		linked[d.ID] = slices.DeleteFunc(ids, func(o string) bool { return o == d.ID || !known[o] })
+		explicit[d.ID] = named
+		for _, l := range labels {
+			labelled[l.Dataset] = true
+		}
+		roles[d.ID] = home.TableRole{Time: d.Schema.TimeColumn != "", Columns: slices.Sorted(maps.Keys(d.Schema.Meanings))}
 	}
-	return home.PlaceTables(linked, explicit), nil
+	for id, r := range roles {
+		r.Label = labelled[id]
+		roles[id] = r
+	}
+	return home.PlaceTables(linked, explicit, roles), nil
 }
 
-func (s *Server) findLinked(ctx context.Context, id string, programs []program.Version) (ids []string, named int, err error) {
+func (s *Server) findLinked(ctx context.Context, id string, programs []program.Version) (ids []string, named int, labels []business.Label, err error) {
 	ids = business.GroupJoins(id, programs)
 	confirmed, err := s.readConfirmed(ctx, id)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	named = len(ids) + len(confirmed)
 	if slices.ContainsFunc(programs, func(p program.Version) bool { return p.DatasetID == id }) {
@@ -82,7 +92,7 @@ func (s *Server) findLinked(ctx context.Context, id string, programs []program.V
 	}
 	stored, _, err := s.readStored(ctx, id)
 	if err != nil {
-		return nil, 0, err
+		return nil, 0, nil, err
 	}
 	for _, r := range stored.Result.Reads {
 		confirmed = append(confirmed, r.Dataset)
@@ -92,7 +102,7 @@ func (s *Server) findLinked(ctx context.Context, id string, programs []program.V
 			ids = append(ids, c)
 		}
 	}
-	return ids, named, nil
+	return ids, named, stored.Result.Labels, nil
 }
 
 func (s *Server) ListPrograms(ctx context.Context, req gen.ListProgramsRequestObject) (gen.ListProgramsResponseObject, error) {

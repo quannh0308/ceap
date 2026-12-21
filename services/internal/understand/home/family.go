@@ -3,7 +3,6 @@ package home
 
 import (
 	"cmp"
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -203,25 +202,91 @@ func nameFamily(g business.Group) string {
 // Placement is the family a table belongs to.
 type Placement struct{ Main, Name string }
 
-func PlaceTables(linked map[string][]string, explicit map[string]int) map[string]Placement {
-	mains := slices.Collect(maps.Keys(linked))
-	slices.SortFunc(mains, func(a, b string) int {
-		return cmp.Or(cmp.Compare(explicit[b], explicit[a]), cmp.Compare(len(linked[b]), len(linked[a])), cmp.Compare(a, b))
-	})
+// TableRole is what a table holds that makes it a family's main table: a time column, an outcome label and its columns.
+type TableRole struct {
+	Time, Label bool
+	Columns     []string
+}
+
+// PlaceTables groups the linked tables into families, each table in one, whatever order they came in: the tables
+// linked to each other, directly or through another table, form one family. Its main table is the one a person or
+// a program named most, then the one that plays the main role, then the one with the most links.
+func PlaceTables(linked map[string][]string, explicit map[string]int, roles map[string]TableRole) map[string]Placement {
 	out := map[string]Placement{}
-	for _, main := range mains {
-		if _, placed := out[main]; placed || len(linked[main]) == 0 {
+	for _, ids := range components(linked) {
+		if len(ids) < 2 {
 			continue
 		}
-		ids := append([]string{main}, linked[main]...)
-		p := Placement{Main: main, Name: NameFamily(main, ids)}
+		score := func(id string) int { return roleScore(id, ids, roles) }
+		main := slices.MinFunc(ids, func(a, b string) int {
+			return cmp.Or(cmp.Compare(explicit[b], explicit[a]), cmp.Compare(score(b), score(a)), cmp.Compare(len(linked[b]), len(linked[a])), cmp.Compare(a, b))
+		})
+		p := Placement{Main: main, Name: NameFamily(main, append([]string{main}, slices.DeleteFunc(slices.Clone(ids), func(id string) bool { return id == main })...))}
 		for _, id := range ids {
-			if _, placed := out[id]; !placed {
-				out[id] = p
-			}
+			out[id] = p
 		}
 	}
 	return out
+}
+
+// components are the sets of tables joined by links in either direction, each sorted.
+func components(linked map[string][]string) [][]string {
+	parent := map[string]string{}
+	var find func(string) string
+	find = func(id string) string {
+		if _, ok := parent[id]; !ok {
+			parent[id] = id
+		}
+		if parent[id] != id {
+			parent[id] = find(parent[id])
+		}
+		return parent[id]
+	}
+	for a, ids := range linked {
+		find(a)
+		for _, b := range ids {
+			if ra, rb := find(a), find(b); ra != rb {
+				parent[max(ra, rb)] = min(ra, rb)
+			}
+		}
+	}
+	groups := map[string][]string{}
+	for id := range parent {
+		groups[find(id)] = append(groups[find(id)], id)
+	}
+	out := make([][]string, 0, len(groups))
+	for _, ids := range groups {
+		slices.Sort(ids)
+		out = append(out, ids)
+	}
+	slices.SortFunc(out, func(a, b []string) int { return cmp.Compare(a[0], b[0]) })
+	return out
+}
+
+// roleScore ranks a table as a family's main table: a table with time counts, more so when it holds the outcome and
+// when other tables of the family point at its own rows, as orders for order lines and subscribers for sessions. A
+// lookup with no time, such as products or plans, never leads.
+func roleScore(id string, family []string, roles map[string]TableRole) int {
+	r, ok := roles[id]
+	if !ok || !r.Time {
+		return 0
+	}
+	score := 1
+	if r.Label {
+		score += 4
+	}
+	if own := ownColumn(id, r.Columns); own != "" && slices.ContainsFunc(family, func(o string) bool { return o != id && slices.Contains(roles[o].Columns, own) }) {
+		score += 2
+	}
+	return score
+}
+
+// ownColumn is the column that names the table's own rows, such as order_id in olist_orders.
+func ownColumn(id string, cols []string) string {
+	if k := business.OwnKey(id, cols); len(k) == 1 && len(cols) > 1 {
+		return k[0]
+	}
+	return ""
 }
 
 func NameFamily(main string, ids []string) string {

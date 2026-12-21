@@ -95,7 +95,7 @@ func TestPlaceTablesPutsEachTableInItsLargestFamily(t *testing.T) {
 		"olist_products":    {"olist_order_items"},
 		"olist_customers":   {"olist_orders_full", "olist_order_reviews", "olist_order_items", "olist_products"},
 		"paysim":            nil,
-	}, map[string]int{"olist_orders_full": 2})
+	}, map[string]int{"olist_orders_full": 2}, nil)
 	for _, id := range []string{"olist_orders_full", "olist_customers", "olist_order_items", "olist_products"} {
 		if got[id] != (Placement{Main: "olist_orders_full", Name: "Olist"}) {
 			t.Fatalf("%s placed %+v", id, got[id])
@@ -103,6 +103,44 @@ func TestPlaceTablesPutsEachTableInItsLargestFamily(t *testing.T) {
 	}
 	if _, ok := got["paysim"]; ok {
 		t.Fatal("a table with no links has no family")
+	}
+}
+
+// On a fresh account the tables come in any order, and each table's own mining links what it found then. The family
+// is every table linked to another, and its main table is the one that plays the main role, never the last upload.
+func TestPlaceTablesPicksTheMainByRoleWhateverTheUploadOrder(t *testing.T) {
+	roles := map[string]TableRole{
+		"olist_orders":        {Time: true, Columns: []string{"order_id", "customer_id", "order_purchase_timestamp", "order_status"}},
+		"olist_order_items":   {Time: true, Columns: []string{"order_id", "order_item_id", "product_id", "price", "shipping_limit_date"}},
+		"olist_order_reviews": {Time: true, Columns: []string{"review_id", "order_id", "review_score", "review_creation_date"}},
+		"olist_products":      {Columns: []string{"product_id", "product_category_name"}},
+		"olist_customers":     {Columns: []string{"customer_id", "customer_unique_id", "customer_state"}},
+		"telco_subscribers":   {Time: true, Label: true, Columns: []string{"subscriber_id", "signup_date", "churned", "plan"}},
+		"telco_sessions":      {Time: true, Columns: []string{"session_id", "subscriber_id", "cell_id", "start_time"}},
+		"telco_complaints":    {Time: true, Columns: []string{"complaint_id", "subscriber_id", "cell_id", "complaint_time"}},
+		"telco_plans":         {Columns: []string{"plan", "monthly_fee"}},
+		"telco_cells":         {Columns: []string{"cell_id", "site", "band"}},
+	}
+	got := PlaceTables(map[string][]string{
+		"olist_customers":     nil,
+		"olist_orders":        {"olist_order_items", "olist_order_reviews"},
+		"olist_products":      {"olist_order_items", "olist_order_reviews", "olist_orders"},
+		"olist_order_items":   {"olist_order_reviews", "olist_orders"},
+		"olist_order_reviews": {"olist_order_items", "olist_orders", "olist_customers"},
+		"telco_complaints":    {"telco_subscribers", "telco_sessions", "telco_plans"},
+		"telco_subscribers":   {"telco_sessions", "telco_plans", "telco_complaints"},
+		"telco_sessions":      {"telco_subscribers", "telco_plans", "telco_complaints", "telco_cells"},
+		"telco_plans":         {"telco_subscribers", "telco_sessions", "telco_complaints"},
+		"telco_cells":         nil,
+	}, nil, roles)
+	for id, main := range map[string]string{"olist_products": "olist_orders", "olist_customers": "olist_orders", "olist_order_items": "olist_orders",
+		"telco_complaints": "telco_subscribers", "telco_cells": "telco_subscribers", "telco_plans": "telco_subscribers"} {
+		if got[id].Main != main {
+			t.Fatalf("%s placed in %+v, want %s", id, got[id], main)
+		}
+	}
+	if got["olist_orders"].Name != "Olist" || got["telco_cells"].Name != "Telco" {
+		t.Fatalf("names %+v %+v", got["olist_orders"], got["telco_cells"])
 	}
 }
 

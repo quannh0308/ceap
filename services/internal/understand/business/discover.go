@@ -72,7 +72,7 @@ func FindCandidates(g Group, all []dataset.Dataset) []Candidate {
 }
 
 func matchKey(g Group, d dataset.Dataset) (Candidate, bool) {
-	t := Table{Dataset: d.ID, Version: d.Version, Key: d.Schema.EntityKey}
+	t := Table{Dataset: d.ID, Version: d.Version, Key: OwnKey(d.ID, d.Schema.EntityKey)}
 	cols := columnsOf(d)
 	if c, ok := matchForeignKey(g, t, cols); ok {
 		return c, true

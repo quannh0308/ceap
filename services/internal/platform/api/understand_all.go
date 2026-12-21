@@ -157,8 +157,12 @@ func (s *Server) readyFamilies(ctx context.Context) ([]string, error) {
 	return slices.Compact(mains), nil
 }
 
-// understandFamily starts the first missing step of one family, or none.
+// understandFamily starts the first missing step of one family, or none. A family that holds members its main table's
+// mining never read is mined again first, so a table that came later joins its family.
 func (s *Server) understandFamily(ctx context.Context, id string) (string, error) {
+	if again, err := s.reassemble(ctx, id); err != nil || again {
+		return StepMembers, err
+	}
 	f, _, err := s.loadFamily(ctx, id)
 	if errors.Is(err, dataset.ErrNotFound) || errors.Is(err, business.ErrNoReadyVersion) {
 		return "", nil
@@ -174,7 +178,7 @@ func (s *Server) understandFamily(ctx context.Context, id string) (string, error
 	if err != nil {
 		return "", err
 	}
-	if !found {
+	if !found || st.Status == cube.StatusBuilt && p.TimeFrom != nil && !st.ReadsTimeOf(p) {
 		if !s.hasCubeJob() {
 			return "", nil
 		}

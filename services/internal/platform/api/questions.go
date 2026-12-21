@@ -136,6 +136,7 @@ func (s *Server) MineQuestions(ctx context.Context, id string) (business.Stored,
 	if err != nil {
 		return business.Stored{}, err
 	}
+	s.reassembleAfter(ctx, id)
 	f, ferr := home.LoadFamily(ctx, src, id, stored.Result)
 	if ferr != nil {
 		s.refreshAfter(ctx, id, finish)

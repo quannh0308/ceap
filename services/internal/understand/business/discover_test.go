@@ -3,6 +3,7 @@ package business
 import (
 	"context"
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -154,5 +155,33 @@ func TestAForeignKeyNameLinksTablesWhoseColumnsDiffer(t *testing.T) {
 	sql := OverlapSQL(g, got[0])
 	if !strings.Contains(sql, `CAST("fk_account_account_id" AS varchar) k FROM (SELECT * FROM "ds_fin_loan"`) || !strings.Contains(sql, `CAST("pk" AS varchar) k FROM (SELECT * FROM "ds_fin_account"`) {
 		t.Fatalf("sql %s", sql)
+	}
+}
+
+// A fresh account's confirmed keys may name two columns, such as customer_id and customer_unique_id. The table still
+// links through the column that names its own rows, so a family takes it whichever came first.
+func TestATwoColumnKeyLinksThroughTheColumnThatNamesItsOwnRows(t *testing.T) {
+	for id, want := range map[string][]string{
+		"olist_orders":        {"order_id"},
+		"olist_customers":     {"customer_id"},
+		"olist_order_reviews": {"review_id"},
+		"telco_cells":         {"cell_id"},
+		"telco_plans":         {"plan"},
+		"nyc_yellow":          {"tpep_pickup_datetime", "tpep_dropoff_datetime"},
+	} {
+		key := map[string][]string{"olist_orders": {"order_id", "customer_id"}, "olist_customers": {"customer_id", "customer_unique_id"},
+			"olist_order_reviews": {"review_id", "order_id"}, "telco_cells": {"cell_id", "site"}, "telco_plans": {"plan"},
+			"nyc_yellow": {"tpep_pickup_datetime", "tpep_dropoff_datetime"}}[id]
+		if got := OwnKey(id, key); !slices.Equal(got, want) {
+			t.Fatalf("%s key %v, want %v", id, got, want)
+		}
+	}
+	orders := Table{Dataset: "olist_orders", Version: 2, Rows: 99441, Key: []string{"order_id"},
+		Columns: []dataset.ColumnProfile{{Name: "order_id"}, {Name: "customer_id"}, {Name: "order_purchase_timestamp"}}}
+	customers := ready("olist_customers", 2, "customer_id", "customer_unique_id")
+	customers.Schema.Meanings = map[string]string{"customer_id": "customer", "customer_unique_id": "person", "customer_state": "state"}
+	got := FindCandidates(Group{Main: "olist_orders", Tables: []Table{orders}}, []dataset.Dataset{customers})
+	if len(got) != 1 || got[0].Column != "customer_id" || got[0].Child != "olist_orders" {
+		t.Fatalf("candidates %+v", got)
 	}
 }
