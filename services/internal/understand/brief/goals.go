@@ -82,7 +82,8 @@ func DataGoals(f home.Family, p brain.Plan, facts []business.Fact, actions []hom
 		c := &candidates[n]
 		out = append(out, CandidateGoal(f, p, *c))
 	}
-	for _, o := range p.Outcomes {
+	for oi := range p.Outcomes {
+		o := p.Outcomes[oi]
 		if g, ok := outcomeGoal(f, o, facts); ok {
 			out = append(out, g)
 		}

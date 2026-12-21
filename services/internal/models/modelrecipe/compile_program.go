@@ -13,14 +13,11 @@ func FromProgram(s program.Spec) Recipe {
 	r := baseRecipe(s.Program, s.Dataset, s.Dataset, purpose, unit, []string{s.Subject})
 	r.RecipeID, r.Title = s.Program, s.Title
 	r.Arms = Arms{Kind: ArmsProgram, Holdout: s.Holdout, Program: s.Program}
-	r.Approve, r.Remedy = ApproveAcceptedVersion, ""
-	if s.Approve == program.ApproveModes[1] {
-		r.Approve = ApproveEveryRun
-	}
+	r.Approve, r.Remedy = recipeApprove(s.Approve), ""
 	r.Blocks[BlockData] = defaultBlock(DataSettings{Joins: s.Joins, Gaps: s.Gaps, Subject: s.Subject})
 	r.Blocks[BlockFilter] = defaultBlock(FilterSettings{Exclude: s.Eligibility.Exclude, CooldownDays: s.Eligibility.CooldownDays})
 	r.Blocks[BlockSelect] = defaultBlock(SelectSettings{Rule: SelectProgram, Choose: s.Choose, Priority: s.Arbitration.Priority, Budget: s.Arbitration.Budget})
-	r.Blocks[BlockSend] = defaultBlock(SendSettings{Actions: actionsToMaps(s.Actions), FirstRun: s.Approve == program.ApproveModes[0]})
+	r.Blocks[BlockSend] = defaultBlock(SendSettings{Actions: actionsToMaps(s.Actions)})
 	r.Blocks[BlockMeasure] = defaultBlock(MeasureSettings{Success: s.Success, Outcome: s.Outcome, Receipts: s.Receipts})
 	r.Blocks[BlockScore] = defaultBlock(ScoreSettings{Schedule: s.Schedule})
 	if s.Rank != nil {
@@ -55,7 +52,7 @@ func CompileProgram(r Recipe) program.Spec {
 	s := program.Spec{Program: r.programID(), Title: r.Title, Dataset: r.Family, Joins: d.Joins, Gaps: d.Gaps, Subject: firstOr(d.Subject, r.Unit.Key),
 		Eligibility: program.Eligibility{Exclude: f.Exclude, CooldownDays: f.CooldownDays}, Actions: actions,
 		Choose: sel.Choose, Arbitration: program.Arbitration{Priority: sel.Priority, Budget: sel.Budget}, Holdout: r.Arms.Holdout,
-		Success: m.Success, Schedule: score.Schedule, Approve: programApprove(r.Approve, send.FirstRun), Receipts: m.Receipts, Outcome: m.Outcome}
+		Success: m.Success, Schedule: score.Schedule, Approve: programApprove(r.Approve), Receipts: m.Receipts, Outcome: m.Outcome}
 	if r.Purpose == PurposeRank {
 		s.Rank = compileRank(r, sel, score)
 	}
@@ -80,14 +77,18 @@ func (r Recipe) programID() string {
 	return r.RecipeID
 }
 
-func programApprove(mode string, firstRun bool) string {
-	switch {
-	case mode == ApproveEveryRun:
-		return program.ApproveModes[1]
-	case firstRun:
-		return program.ApproveModes[0]
+func programApprove(mode string) string {
+	if mode == ApproveEveryRun || mode == ApproveFirstRun {
+		return mode
 	}
 	return ""
+}
+
+func recipeApprove(mode string) string {
+	if mode == "" {
+		return ApproveAcceptedVersion
+	}
+	return mode
 }
 
 func firstOr(s string, key []string) string {

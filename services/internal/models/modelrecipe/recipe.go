@@ -39,6 +39,7 @@ const (
 )
 
 const (
+	ApproveFirstRun        = "first_run"
 	ApproveEveryRun        = "every_run"
 	ApproveAcceptedVersion = "accepted_version"
 )
@@ -79,10 +80,10 @@ const (
 const MaxSelectN = 100_000
 
 var (
-	Purposes  = []string{PurposeForecast, PurposeRank, PurposeClassify, PurposeSegment}
-	Units     = []string{UnitZoneHour, UnitCustomer, UnitSubscriber, UnitCard, UnitAccount, UnitOrder}
-	Persons   = []string{UnitCustomer, UnitSubscriber, UnitCard, UnitAccount}
-	Flows     = map[string][]string{
+	Purposes = []string{PurposeForecast, PurposeRank, PurposeClassify, PurposeSegment}
+	Units    = []string{UnitZoneHour, UnitCustomer, UnitSubscriber, UnitCard, UnitAccount, UnitOrder}
+	Persons  = []string{UnitCustomer, UnitSubscriber, UnitCard, UnitAccount}
+	Flows    = map[string][]string{
 		FlowTrain:      {BlockData, BlockFeatures, BlockTarget, BlockTrain, BlockJudge, BlockAccept},
 		FlowScore:      {BlockScore, BlockStore, BlockMonitor, BlockFilter, BlockSelect, BlockArm, BlockSend, BlockMeasure},
 		FlowExperiment: {BlockSetup, BlockTrial, BlockCompare, BlockPromote},

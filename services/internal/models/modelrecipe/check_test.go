@@ -33,7 +33,7 @@ func TestTheProofRecipesPassEverySaveRule(t *testing.T) {
 	}
 }
 
-func setBlock(r Recipe, name string, settings string) Recipe {
+func setBlock(r Recipe, name, settings string) Recipe {
 	blocks := map[string]Block{}
 	for k, v := range r.Blocks {
 		blocks[k] = v
@@ -48,15 +48,31 @@ func setBlock(r Recipe, name string, settings string) Recipe {
 	return r
 }
 
+type ruleCase struct {
+	name string
+	r    Recipe
+	f    Facts
+	want string
+}
+
+func runRuleCases(t *testing.T, cases []ruleCase) {
+	t.Helper()
+	for i := range cases {
+		c := &cases[i]
+		if got := problemsOf(c.r, c.f); !strings.Contains(got, c.want) {
+			t.Errorf("%s: problems %q do not contain %q", c.name, got, c.want)
+		}
+	}
+}
+
 func TestSaveRulesNameTheFieldAndTheReason(t *testing.T) {
+	runRuleCases(t, saveRuleCases(t))
+}
+
+func saveRuleCases(t *testing.T) []ruleCase {
 	nyc := loadRecipe(t, "nyc-yellow-busy-zone-hours")
 	retail := loadRecipe(t, "retail-repeat-buyers")
-	cases := []struct {
-		name string
-		r    Recipe
-		f    Facts
-		want string
-	}{
+	return []ruleCase{
 		{"rider unit", func() Recipe { r := nyc; r.Unit.Kind = UnitCustomer; return r }(), nycFacts(), "This data has no customer key"},
 		{"unknown unit", func() Recipe { r := nyc; r.Unit.Kind = "rider"; return r }(), nycFacts(), "unit.kind: must be one of"},
 		{"purpose", func() Recipe { r := nyc; r.Purpose = "predict"; return r }(), nycFacts(), "purpose: must be one of"},
@@ -84,11 +100,6 @@ func TestSaveRulesNameTheFieldAndTheReason(t *testing.T) {
 		{"unknown block", setBlock(retail, "cleanup", `{}`), retailFacts(), "blocks.cleanup: is not a block"},
 		{"rate limit", func() Recipe { r := retail; r.RateLimit = RateLimit{}; return r }(), retailFacts(), "rateLimit"},
 		{"remedy", func() Recipe { r := retail; r.Remedy = "sometimes"; return r }(), retailFacts(), "remedy"},
-	}
-	for _, c := range cases {
-		if got := problemsOf(c.r, c.f); !strings.Contains(got, c.want) {
-			t.Errorf("%s: problems %q do not contain %q", c.name, got, c.want)
-		}
 	}
 }
 
@@ -148,5 +159,44 @@ func TestParseRefusesUnknownFieldsAndTwoObjects(t *testing.T) {
 	}
 	if _, err := Parse([]byte(`{"schema":1} {"schema":1}`)); err == nil {
 		t.Fatal("two objects saved")
+	}
+}
+
+func TestNewSaveRules(t *testing.T) {
+	nyc := loadRecipe(t, "nyc-yellow-busy-zone-hours")
+	retail := loadRecipe(t, "retail-repeat-buyers")
+	slow := setBlock(setBlock(setBlock(nyc, BlockSelect, `{"rule":"bottom_n_per_group","n":10,"group":"day"}`), BlockTarget, `{"measures":["speed","rides"]}`),
+		BlockFilter, `{"rules":[{"name":"busy","rule":"rides >= 50"}]}`)
+	slow.Approve = ApproveAcceptedVersion
+	if p := problemsOf(slow, nycFacts()); p != "" {
+		t.Fatalf("proof 2: %s", p)
+	}
+	cases := []struct {
+		name string
+		r    Recipe
+		f    Facts
+		want string
+	}{
+		{"zone group", setBlock(slow, BlockSelect, `{"rule":"bottom_n_per_group","n":10,"group":"week"}`), nycFacts(), "day or hour"},
+		{"person group", setBlock(retail, BlockSelect, `{"rule":"top_n_per_group","n":10,"group":"planet"}`), retailFacts(), "must be a column"},
+		{"undeclared measure", setBlock(slow, BlockFilter, `{"rules":[{"name":"fare","rule":"fare_amount > 5"}]}`), nycFacts(), "rule fare"},
+		{"no measures", setBlock(nyc, BlockTarget, `{"horizonDays":14}`), nycFacts(), "names its measures"},
+		{"label shape", setBlock(retail, BlockTarget, `{"label":"churn"}`), retailFacts(), "fits neither shape"},
+		{"custom label", setBlock(retail, BlockTarget, `{"label":"custom","table":"online_retail_full"}`), retailFacts(), "needs a condition"},
+		{"custom grammar", setBlock(retail, BlockTarget, `{"label":"custom","table":"online_retail_full","condition":"x; drop","horizonDays":3}`), retailFacts(), "settings.condition"},
+		{"pick", setBlock(nyc, BlockScore, `{"pick":"latest_order"}`), nycFacts(), "latest_order is the only pick"},
+	}
+	for _, c := range cases {
+		if got := problemsOf(c.r, c.f); !strings.Contains(got, c.want) {
+			t.Errorf("%s: problems %q do not contain %q", c.name, got, c.want)
+		}
+	}
+	first := retail
+	first.Approve = ApproveFirstRun
+	if p := problemsOf(first, retailFacts()); p != "" {
+		t.Fatalf("first_run: %s", p)
+	}
+	if CompileProgram(first).Approve != "first_run" {
+		t.Fatal("first_run does not reach the program")
 	}
 }

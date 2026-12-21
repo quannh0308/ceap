@@ -110,7 +110,8 @@ func (s *Server) outcomeOf(ctx context.Context, f home.Family, name string) brai
 	if err != nil {
 		return brain.Outcome{Name: name}
 	}
-	for _, o := range plan.Outcomes {
+	for oi := range plan.Outcomes {
+		o := plan.Outcomes[oi]
 		if o.Name == name {
 			return o
 		}

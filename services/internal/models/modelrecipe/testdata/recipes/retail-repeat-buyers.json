@@ -5,18 +5,85 @@
   "family": "online_retail_full",
   "table": "online_retail_full",
   "purpose": "classify",
-  "unit": {"kind": "customer", "key": ["customerid"]},
-  "blocks": {
-    "data":     {"source": "default", "version": 1, "settings": {"plan": {"dataset": "online_retail_full", "orders": {"dataset": "online_retail_full", "version": 1, "key": "invoiceno", "person": "customerid", "ordered": "invoicedate"}, "outcomes": null}}},
-    "target":   {"source": "default", "version": 1, "settings": {"planOutcome": {"name": "repeat-buyer-90", "label": "An invoice in the 90 days after the as-of day", "entity": "person's order", "custom": {"table": "online_retail_full", "version": 1, "key": "customerid", "time": "invoicedate", "condition": "\"quantity\" > 0", "horizonDays": 90}}}},
-    "train":    {"source": "default", "version": 1, "settings": {"schedule": "none"}},
-    "score":    {"source": "default", "version": 1, "settings": {"schedule": "none"}},
-    "select":   {"source": "default", "version": 1, "settings": {"rule": "top_n", "n": 500}},
-    "send":     {"source": "default", "version": 1, "settings": {"kind": "list_only"}},
-    "measure":  {"source": "default", "version": 1, "settings": {"measure": "invoice", "windowDays": 90}}
+  "unit": {
+    "kind": "customer",
+    "key": [
+      "customerid"
+    ]
   },
-  "arms": {"kind": "salted", "holdout": 0.2},
+  "blocks": {
+    "data": {
+      "source": "default",
+      "version": 1,
+      "settings": {
+        "plan": {
+          "dataset": "online_retail_full",
+          "orders": {
+            "dataset": "online_retail_full",
+            "version": 1,
+            "key": "invoiceno",
+            "person": "customerid",
+            "ordered": "invoicedate"
+          },
+          "outcomes": null
+        }
+      }
+    },
+    "target": {
+      "source": "default",
+      "version": 1,
+      "settings": {
+        "label": "repurchase",
+        "horizonDays": 90
+      }
+    },
+    "train": {
+      "source": "default",
+      "version": 1,
+      "settings": {
+        "schedule": "none"
+      }
+    },
+    "score": {
+      "source": "default",
+      "version": 1,
+      "settings": {
+        "schedule": "none",
+        "pick": "latest_order"
+      }
+    },
+    "select": {
+      "source": "default",
+      "version": 1,
+      "settings": {
+        "rule": "top_n",
+        "n": 500
+      }
+    },
+    "send": {
+      "source": "default",
+      "version": 1,
+      "settings": {
+        "kind": "list_only"
+      }
+    },
+    "measure": {
+      "source": "default",
+      "version": 1,
+      "settings": {
+        "measure": "invoice",
+        "windowDays": 90
+      }
+    }
+  },
+  "arms": {
+    "kind": "salted",
+    "holdout": 0.2
+  },
   "approve": "accepted_version",
-  "rateLimit": {"perSecond": 5, "burst": 10},
+  "rateLimit": {
+    "perSecond": 5,
+    "burst": 10
+  },
   "remedy": "propose"
 }

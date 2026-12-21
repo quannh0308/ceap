@@ -130,7 +130,8 @@ func moveShape(req MoveRequest, old Live, hasOld bool) string {
 			return "an auto-promotion keeps the recipe version and takes a newer model"
 		}
 	case MoveRollback:
-		if !hasOld || (req.To.RecipeVersion >= old.RecipeVersion && req.To.ModelVersion >= old.Champion.Version) {
+		retired := old.Champion.Version == 0 && req.To.ModelVersion > 0
+		if !hasOld || (!retired && req.To.RecipeVersion >= old.RecipeVersion && req.To.ModelVersion >= old.Champion.Version) {
 			return "a rollback goes back to an earlier recipe version or model"
 		}
 	case MoveRetire:
@@ -219,7 +220,8 @@ func (s *Store) Moves(ctx context.Context, recipeID string, limit int32) ([]Move
 		return nil, err
 	}
 	var out []MoveRecord
-	return out, attributevalue.UnmarshalListOfMaps(items, &out)
+	err = attributevalue.UnmarshalListOfMaps(items, &out)
+	return out, err
 }
 
 type RemedyResult struct {

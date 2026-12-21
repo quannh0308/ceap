@@ -38,23 +38,23 @@ type Compiled struct {
 }
 
 var (
-	ErrNoShape = errors.New("the recipe names no shape CEAP runs")
-	slugBad    = regexp.MustCompile(`[^a-z0-9-]+`)
+	ErrLabelShape = errors.New("the label fits neither shape: a column label, or an event label (repurchase or custom)")
+	slugBad       = regexp.MustCompile(`[^a-z0-9-]+`)
 )
 
 func Compile(r Recipe) (Compiled, error) {
 	out := Compiled{Purpose: r.Purpose}
 	var err error
-	switch {
-	case r.Purpose == PurposeForecast:
+	switch r.Purpose {
+	case PurposeForecast:
 		var f ForecastSettings
 		f, err = CompileForecast(r)
 		out.Forecast = &f
-	case r.Purpose == PurposeSegment:
+	case PurposeSegment:
 		var s SegmentSettings
 		s, err = CompileSegment(r)
 		out.Segment = &s
-	case r.Purpose == PurposeClassify:
+	case PurposeClassify:
 		err = compileClassify(r, &out)
 	}
 	if err != nil {
@@ -70,17 +70,17 @@ func compileClassify(r Recipe, out *Compiled) error {
 	if err != nil {
 		return err
 	}
-	if t.Label != nil {
+	switch t.Label {
+	case LabelColumn:
 		s, err := CompileBrainSpec(r)
 		out.Brain = &s
 		return err
-	}
-	if t.PlanOutcome != nil {
-		p, err := CompilePlan(r)
+	case LabelRepurchase, LabelCustom, LabelPlan:
+		p, err := CompilePlan(r, nil)
 		out.Plan = &p
 		return err
 	}
-	return ErrNoShape
+	return fmt.Errorf("compile %s: %w", r.RecipeID, ErrLabelShape)
 }
 
 func Slug(name string) string {
@@ -99,7 +99,8 @@ func FromBrainSpec(s brain.Spec) Recipe {
 	r := baseRecipe(s.Name, s.Dataset, s.Entity.Table, PurposeClassify, unitOf(s.Entity.Key), s.Entity.Key)
 	r.Blocks[BlockData] = defaultBlock(DataSettings{Key: s.Entity.Key, Time: s.Entity.Time, Population: s.Population, Cutoff: s.Cutoff, History: s.History})
 	r.Blocks[BlockFeatures] = defaultBlock(FeatureSettings{Numbers: s.Numbers, Categories: s.Categories, Amounts: s.Amounts, Distinct: s.Distinct, Leakage: s.Leakage})
-	r.Blocks[BlockTarget] = defaultBlock(TargetSettings{Label: &label, HorizonDays: s.HorizonDays})
+	r.Blocks[BlockTarget] = defaultBlock(TargetSettings{Label: LabelColumn, Table: label.Table, Version: label.Version, Condition: label.Condition,
+		Match: label.Match, At: label.At, HorizonDays: s.HorizonDays})
 	r.Blocks[BlockTrain] = defaultBlock(TrainSettings{Schedule: "weekly MON 03:00", Model: s.Name})
 	rule := s.Rule
 	r.Blocks[BlockJudge] = defaultBlock(JudgeSettings{Rule: &rule})
@@ -115,10 +116,11 @@ func CompileBrainSpec(r Recipe) (brain.Spec, error) {
 	if err := errors.Join(errD, errF, errT, errR, errJ); err != nil {
 		return brain.Spec{}, fmt.Errorf("compile %s: %w", r.RecipeID, err)
 	}
-	if t.Label == nil {
+	if t.Label != LabelColumn {
 		return brain.Spec{}, fmt.Errorf("compile %s: the target names no column label", r.RecipeID)
 	}
-	s := brain.Spec{Name: modelName(r, tr), Dataset: r.Family, Label: *t.Label, Entity: brain.SpecEntity{Table: r.Table, Key: d.Key, Time: d.Time},
+	label := brain.SpecLabel{Kind: brain.KindColumn, Table: t.Table, Version: t.Version, Condition: t.Condition, Match: t.Match, At: t.At}
+	s := brain.Spec{Name: modelName(r, tr), Dataset: r.Family, Label: label, Entity: brain.SpecEntity{Table: r.Table, Key: d.Key, Time: d.Time},
 		History: d.History, Population: d.Population, Leakage: f.Leakage, Numbers: f.Numbers, Categories: f.Categories, Amounts: f.Amounts,
 		Distinct: f.Distinct, HorizonDays: t.HorizonDays, Cutoff: d.Cutoff}
 	if s.Leakage == nil {
@@ -137,23 +139,69 @@ func FromPlanOutcome(p brain.Plan, o brain.Outcome) Recipe {
 	r := baseRecipe(o.Name, p.Dataset, mainPlanTable(p), PurposeClassify, kind, key)
 	outcome := o
 	r.Blocks[BlockData] = defaultBlock(DataSettings{Plan: &tables})
-	r.Blocks[BlockTarget] = defaultBlock(TargetSettings{PlanOutcome: &outcome})
+	r.Blocks[BlockTarget] = defaultBlock(TargetSettings{Label: planLabel(o), PlanOutcome: &outcome})
 	r.Blocks[BlockTrain] = defaultBlock(TrainSettings{Schedule: "weekly MON 03:00", Model: o.Name})
 	return r
 }
 
-func CompilePlan(r Recipe) (brain.Plan, error) {
+func planLabel(o brain.Outcome) string {
+	switch {
+	case o.Name == brain.Repurchase:
+		return LabelRepurchase
+	case o.Custom != nil:
+		return LabelCustom
+	}
+	return LabelPlan
+}
+
+func CompilePlan(r Recipe, fresh *brain.Plan) (brain.Plan, error) {
 	d, errD := Settings[DataSettings](r.Block(BlockData))
 	t, errT := Settings[TargetSettings](r.Block(BlockTarget))
 	if err := errors.Join(errD, errT); err != nil {
 		return brain.Plan{}, fmt.Errorf("compile %s: %w", r.RecipeID, err)
 	}
-	if d.Plan == nil || t.PlanOutcome == nil {
-		return brain.Plan{}, fmt.Errorf("compile %s: the recipe names no plan outcome", r.RecipeID)
+	base := fresh
+	if base == nil {
+		base = d.Plan
 	}
-	p := *d.Plan
-	p.Outcomes = []brain.Outcome{*t.PlanOutcome}
+	if base == nil {
+		return brain.Plan{}, fmt.Errorf("compile %s: an event label needs the family's plan, and the recipe names none", r.RecipeID)
+	}
+	p := *base
+	o, err := eventOutcome(r, t, p, fresh != nil)
+	if err != nil {
+		return brain.Plan{}, fmt.Errorf("compile %s: %w", r.RecipeID, err)
+	}
+	p.Outcomes = []brain.Outcome{o}
 	return p, nil
+}
+
+func eventOutcome(r Recipe, t TargetSettings, p brain.Plan, fresh bool) (brain.Outcome, error) {
+	if t.PlanOutcome != nil && !fresh {
+		return *t.PlanOutcome, nil
+	}
+	if p.Orders == nil {
+		return brain.Outcome{}, errors.New("an event label needs the plan's orders table with an order time, and this data has none")
+	}
+	switch t.Label {
+	case LabelRepurchase:
+		days := t.HorizonDays
+		if days == 0 {
+			days = brain.RepeatDays
+		}
+		if missing := p.MissingFor(brain.Repurchase, days); missing != "" {
+			return brain.Outcome{}, fmt.Errorf("a repurchase label needs %s", missing)
+		}
+		return brain.Outcome{Name: brain.Repurchase, Label: fmt.Sprintf("The buyer orders again within %d days", days), Entity: brain.EntityBuyer,
+			Rule: "Most recent buyers first, then most frequent", Noun: "repeat orders", HorizonDays: days}, nil
+	case LabelCustom:
+		if t.Condition == "" || t.HorizonDays <= 0 {
+			return brain.Outcome{}, errors.New("a custom event label needs a condition and a horizon above 0 days")
+		}
+		return brain.Outcome{Name: r.RecipeID, Label: r.Title, Entity: brain.EntityBuyer, Rule: brain.GoalRule,
+			Custom: &brain.Custom{Table: t.Table, Version: t.Version, Key: t.Key, Time: t.Time, Condition: t.Condition, HorizonDays: t.HorizonDays}}, nil
+	}
+	return brain.Outcome{}, ErrLabelShape
 }
 
 func mainPlanTable(p brain.Plan) string {

@@ -213,7 +213,8 @@ func CheckBaseRate(o Outcome) Outcome {
 }
 
 func builtIn(f home.Family, p brain.Plan, name string) Outcome {
-	for _, o := range p.Outcomes {
+	for oi := range p.Outcomes {
+		o := p.Outcomes[oi]
 		if o.Name != name {
 			continue
 		}

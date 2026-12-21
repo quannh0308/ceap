@@ -27,7 +27,7 @@ type fakeDB struct {
 
 func newFakeDB() *fakeDB { return &fakeDB{items: map[string]item{}} }
 
-func str(av types.AttributeValue) string {
+func avStr(av types.AttributeValue) string {
 	switch v := av.(type) {
 	case *types.AttributeValueMemberS:
 		return v.Value
@@ -37,23 +37,27 @@ func str(av types.AttributeValue) string {
 	return ""
 }
 
-func id(k item) string { return str(k["pk"]) + "|" + str(k["sk"]) }
+func id(k item) string { return avStr(k["pk"]) + "|" + avStr(k["sk"]) }
 
 func (f *fakeDB) PutItem(_ context.Context, in *dynamodb.PutItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if f.failOn != "" && strings.HasPrefix(str(in.Item["sk"]), f.failOn) {
+	if f.failOn != "" && strings.HasPrefix(avStr(in.Item["sk"]), f.failOn) {
 		return nil, errors.New("injected failure")
 	}
 	old, exists := f.items[id(in.Item)]
 	cond := aws.ToString(in.ConditionExpression)
 	switch {
+	case strings.Contains(cond, "holder = :me") && exists:
+		if avStr(old["holder"]) != avStr(in.ExpressionAttributeValues[":me"]) && avStr(old["expiresAt"]) >= avStr(in.ExpressionAttributeValues[":now"]) {
+			return nil, &types.ConditionalCheckFailedException{}
+		}
 	case strings.HasPrefix(cond, "attribute_not_exists") && exists:
 		return nil, &types.ConditionalCheckFailedException{}
 	case strings.HasPrefix(cond, "recipeVersion = :rv"):
 		champ, _ := old["championModel"].(*types.AttributeValueMemberM)
-		if !exists || str(old["recipeVersion"]) != str(in.ExpressionAttributeValues[":rv"]) || champ == nil ||
-			str(champ.Value["version"]) != str(in.ExpressionAttributeValues[":mv"]) {
+		if !exists || avStr(old["recipeVersion"]) != avStr(in.ExpressionAttributeValues[":rv"]) || champ == nil ||
+			avStr(champ.Value["version"]) != avStr(in.ExpressionAttributeValues[":mv"]) {
 			return nil, &types.ConditionalCheckFailedException{}
 		}
 	}
@@ -71,7 +75,7 @@ func (f *fakeDB) GetItem(_ context.Context, in *dynamodb.GetItemInput, _ ...func
 func (f *fakeDB) Query(_ context.Context, in *dynamodb.QueryInput, _ ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	pk, prefix := str(in.ExpressionAttributeValues[":p"]), str(in.ExpressionAttributeValues[":s"])
+	pk, prefix := avStr(in.ExpressionAttributeValues[":p"]), avStr(in.ExpressionAttributeValues[":s"])
 	var keys []string
 	for k := range f.items {
 		if strings.HasPrefix(k, pk+"|"+prefix) {
@@ -100,11 +104,25 @@ func (f *fakeDB) UpdateItem(_ context.Context, in *dynamodb.UpdateItemInput, _ .
 	if it == nil {
 		it = item{"pk": in.Key["pk"], "sk": in.Key["sk"]}
 	}
-	for name, v := range in.ExpressionAttributeValues {
-		field := map[string]string{":v": "version", ":t": "recipeCopy"}[name]
-		if field != "" {
-			it[field] = v
+	for _, part := range strings.Split(strings.TrimPrefix(aws.ToString(in.UpdateExpression), "SET "), ",") {
+		lhs, rhs, _ := strings.Cut(strings.TrimSpace(part), " = ")
+		v := in.ExpressionAttributeValues[rhs]
+		path := strings.Split(lhs, ".")
+		for i, p := range path {
+			if n, ok := in.ExpressionAttributeNames[p]; ok {
+				path[i] = n
+			}
 		}
+		if len(path) == 2 {
+			m, _ := it[path[0]].(*types.AttributeValueMemberM)
+			if m == nil {
+				m = &types.AttributeValueMemberM{Value: map[string]types.AttributeValue{}}
+			}
+			m.Value[path[1]] = v
+			it[path[0]] = m
+			continue
+		}
+		it[path[0]] = v
 	}
 	f.items[k] = it
 	return &dynamodb.UpdateItemOutput{}, nil
@@ -113,6 +131,12 @@ func (f *fakeDB) UpdateItem(_ context.Context, in *dynamodb.UpdateItemInput, _ .
 func (f *fakeDB) DeleteItem(_ context.Context, in *dynamodb.DeleteItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.DeleteItemOutput, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if strings.HasPrefix(aws.ToString(in.ConditionExpression), "holder = :me") {
+		it := f.items[id(in.Key)]
+		if it == nil || avStr(it["holder"]) != avStr(in.ExpressionAttributeValues[":me"]) {
+			return nil, &types.ConditionalCheckFailedException{}
+		}
+	}
 	delete(f.items, id(in.Key))
 	return &dynamodb.DeleteItemOutput{}, nil
 }

@@ -1,6 +1,7 @@
 package modelrecipe
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -76,7 +77,7 @@ func TestArmSecretsAreDrawnOnceAndRead(t *testing.T) {
 		t.Fatal(err)
 	}
 	again, _ := a.Read(ctx, "retail-repeat-buyers")
-	if string(again) != string(first) {
+	if !bytes.Equal(again, first) {
 		t.Fatal("a second Ensure replaced the secret")
 	}
 	if ArmSecretName("dev", "x") != "ceap/dev/recipe-arms/x" {

@@ -74,8 +74,10 @@ func targetWords(r Recipe) string {
 	switch {
 	case r.Purpose == PurposeForecast:
 		return fmt.Sprintf("It forecasts %s for the next %d days.", strings.Join(t.Measures, " and "), max(t.HorizonDays, 14))
-	case t.Label != nil:
-		return "It learns which rows match " + t.Label.Condition + "."
+	case t.Label == LabelColumn:
+		return "It learns which rows match " + t.Condition + "."
+	case t.Label == LabelRepurchase:
+		return fmt.Sprintf("It learns which buyers order again within %d days.", max(t.HorizonDays, 0))
 	case t.PlanOutcome != nil:
 		return "It learns: " + strings.ToLower(t.PlanOutcome.Label) + "."
 	case r.Purpose == PurposeSegment:
@@ -108,6 +110,10 @@ func selectWords(b Block) string {
 		return fmt.Sprintf("It picks the top %d.", s.N)
 	case SelectTopNPerGroup:
 		return fmt.Sprintf("It picks the top %d in each %s.", s.N, s.Group)
+	case SelectBottomN:
+		return fmt.Sprintf("It picks the lowest %d.", s.N)
+	case SelectBottomNGroup:
+		return fmt.Sprintf("It picks the lowest %d in each %s.", s.N, s.Group)
 	case SelectAtLeast, SelectAtMost:
 		word := map[string]string{SelectAtLeast: "at least", SelectAtMost: "at most"}[s.Rule]
 		return fmt.Sprintf("It picks every unit scored %s %.2f.", word, deref(s.Threshold))

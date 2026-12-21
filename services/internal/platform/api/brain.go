@@ -351,7 +351,8 @@ func (s *Server) readBrain(ctx context.Context, f home.Family, actions []home.Ac
 // listModels is one entry per plan outcome, then one per accepted spec outcome the plan does not name.
 func (s *Server) listModels(ctx context.Context, f home.Family, p brain.Plan, st brain.State, actions []home.Action, names []string) ([]gen.LearnedModel, error) {
 	out, seen := []gen.LearnedModel{}, map[string]bool{}
-	for _, o := range p.Outcomes {
+	for oi := range p.Outcomes {
+		o := p.Outcomes[oi]
 		lm := countLabels(f, describeModel(o, st))
 		for i := range st.Models {
 			if st.Models[i].Name == o.Name && st.Models[i].Version > 0 {
@@ -672,7 +673,8 @@ func markDone(step *loopStep, at *time.Time) {
 
 func missingRoles(p brain.Plan) string {
 	var parts []string
-	for _, o := range p.Outcomes {
+	for oi := range p.Outcomes {
+		o := p.Outcomes[oi]
 		reason := "needs " + o.Missing
 		if o.Pack != nil {
 			reason = o.Pack.Reason

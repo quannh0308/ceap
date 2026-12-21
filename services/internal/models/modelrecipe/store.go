@@ -147,7 +147,7 @@ func (s *Store) get(ctx context.Context, pk, sk string, v any) error {
 func (s *Store) query(ctx context.Context, pk, prefix string, forward bool, limit int32) ([]map[string]types.AttributeValue, error) {
 	in := &dynamodb.QueryInput{TableName: aws.String(s.table), KeyConditionExpression: aws.String("pk = :p AND begins_with(sk, :s)"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{":p": &types.AttributeValueMemberS{Value: pk}, ":s": &types.AttributeValueMemberS{Value: prefix}},
-		ScanIndexForward: aws.Bool(forward), ConsistentRead: aws.Bool(true)}
+		ScanIndexForward:          aws.Bool(forward), ConsistentRead: aws.Bool(true)}
 	if limit > 0 {
 		in.Limit = aws.Int32(limit)
 	}
@@ -203,7 +203,8 @@ func (s *Store) NextVersion(ctx context.Context, recipeID string) (int, error) {
 
 func (s *Store) GetVersion(ctx context.Context, recipeID string, n int) (Version, error) {
 	var v Version
-	return v, s.get(ctx, RecipePrefix+recipeID, versionKey(n), &v)
+	err := s.get(ctx, RecipePrefix+recipeID, versionKey(n), &v)
+	return v, err
 }
 
 func (s *Store) Versions(ctx context.Context, recipeID string) ([]Version, error) {
@@ -212,7 +213,8 @@ func (s *Store) Versions(ctx context.Context, recipeID string) ([]Version, error
 		return nil, err
 	}
 	var out []Version
-	return out, attributevalue.UnmarshalListOfMaps(items, &out)
+	err = attributevalue.UnmarshalListOfMaps(items, &out)
+	return out, err
 }
 
 func (s *Store) PutModel(ctx context.Context, recipeID string, m Model) error {
@@ -224,7 +226,8 @@ func (s *Store) PutModel(ctx context.Context, recipeID string, m Model) error {
 
 func (s *Store) GetModel(ctx context.Context, recipeID string, n int) (Model, error) {
 	var m Model
-	return m, s.get(ctx, RecipePrefix+recipeID, modelKey(n), &m)
+	err := s.get(ctx, RecipePrefix+recipeID, modelKey(n), &m)
+	return m, err
 }
 
 func (s *Store) PutBlock(ctx context.Context, recipeID string, b BlockVersion) error {
@@ -233,7 +236,8 @@ func (s *Store) PutBlock(ctx context.Context, recipeID string, b BlockVersion) e
 
 func (s *Store) GetLive(ctx context.Context, recipeID string) (Live, error) {
 	var l Live
-	return l, s.get(ctx, RecipePrefix+recipeID, LiveKey, &l)
+	err := s.get(ctx, RecipePrefix+recipeID, LiveKey, &l)
+	return l, err
 }
 
 func (s *Store) PutPairs(ctx context.Context, recipeID string, recipeVersion int, pairs []Pair) error {

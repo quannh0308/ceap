@@ -21,7 +21,7 @@ func TestWordsSayEachBlockInOneSentence(t *testing.T) {
 		}
 	}
 	retail := strings.Join(sentences(Words(loadRecipe(t, "retail-repeat-buyers"))), " ")
-	for _, want := range []string{"top 500", "holds out 20%", "sends nothing", "an invoice in the 90 days"} {
+	for _, want := range []string{"top 500", "holds out 20%", "sends nothing", "order again within 90 days"} {
 		if !strings.Contains(retail, want) {
 			t.Errorf("retail words miss %q: %s", want, retail)
 		}

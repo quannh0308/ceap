@@ -2,6 +2,7 @@ package modelrecipe
 
 import (
 	"encoding/json"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -159,8 +160,11 @@ func TestCompileRefusesAClassifyRecipeWithNoLabel(t *testing.T) {
 	if _, err := CompileBrainSpec(r); err == nil {
 		t.Fatal("want an error")
 	}
-	if _, err := CompilePlan(r); err == nil {
+	if _, err := CompilePlan(r, nil); err == nil {
 		t.Fatal("want an error")
+	}
+	if _, err := Compile(r); !errors.Is(err, ErrLabelShape) {
+		t.Fatalf("a label of neither shape: %v", err)
 	}
 	bad := Recipe{RecipeID: "bad", Purpose: PurposeClassify, Blocks: map[string]Block{BlockTarget: {Settings: json.RawMessage(`{"nope":1}`)}}}
 	if _, err := Compile(bad); err == nil || !strings.Contains(err.Error(), "nope") {
@@ -176,5 +180,39 @@ func TestSlug(t *testing.T) {
 	}
 	if len(Slug(strings.Repeat("a", 100))) != 80 {
 		t.Fatal("slug is not cut at 80")
+	}
+}
+
+func TestProofThreeCompilesToRepurchaseWithItsHorizon(t *testing.T) {
+	r := loadRecipe(t, "retail-repeat-buyers")
+	c, err := Compile(r)
+	if err != nil || c.Plan == nil {
+		t.Fatalf("%+v %v", c, err)
+	}
+	o := c.Plan.Outcomes[0]
+	if o.Name != brain.Repurchase || o.HorizonDays != 90 || o.Horizon() != 90 || c.Plan.Orders.Person != "customerid" || o.Label != "The buyer orders again within 90 days" {
+		t.Fatalf("outcome %+v orders %+v", o, c.Plan.Orders)
+	}
+	short := brain.Plan{Dataset: "online_retail_full", Orders: &brain.Table{Dataset: "online_retail_full", Key: "invoiceno", Person: "customerid", SpanDays: 60}}
+	if _, err := CompilePlan(r, &short); err == nil || !strings.Contains(err.Error(), "90 days of data; the data covers 60 days") {
+		t.Fatalf("short data: %v", err)
+	}
+	noBuyer := brain.Plan{Dataset: "online_retail_full", Orders: &brain.Table{Dataset: "online_retail_full", Key: "invoiceno"}}
+	if _, err := CompilePlan(r, &noBuyer); err == nil || !strings.Contains(err.Error(), "a buyer on each order") {
+		t.Fatalf("no buyer: %v", err)
+	}
+	if _, err := CompilePlan(r, &brain.Plan{Dataset: "x"}); err == nil || !strings.Contains(err.Error(), "orders table") {
+		t.Fatalf("no orders: %v", err)
+	}
+	if (brain.Outcome{}).Horizon() != brain.RepeatDays {
+		t.Fatal("default horizon")
+	}
+	custom := setBlock(r, BlockTarget, `{"label":"custom","table":"online_retail_full","key":"customerid","time":"invoicedate","condition":"\"quantity\" > 10","horizonDays":30}`)
+	cc, err := CompilePlan(custom, &short)
+	if err != nil || cc.Outcomes[0].Custom.HorizonDays != 30 || cc.Outcomes[0].Name != "retail-repeat-buyers" {
+		t.Fatalf("custom %+v %v", cc, err)
+	}
+	if _, err := CompilePlan(setBlock(r, BlockTarget, `{"label":"custom"}`), &short); err == nil {
+		t.Fatal("an empty custom label compiled")
 	}
 }

@@ -38,15 +38,23 @@ var (
 
 // Outcome is one model the family can or cannot support, with the role it lacks.
 type Outcome struct {
-	Name    string       `json:"name"`
-	Label   string       `json:"label"`
-	Entity  string       `json:"entity"`
-	Rule    string       `json:"rule,omitempty"`
-	Noun    string       `json:"noun,omitempty"`
-	Missing string       `json:"missing,omitempty"`
-	Custom  *Custom      `json:"custom,omitempty"`
-	Pack    *PackOutcome `json:"pack,omitempty"`
-	Remedy  *RemedyPlan  `json:"remedy,omitempty"`
+	Name        string       `json:"name"`
+	Label       string       `json:"label"`
+	Entity      string       `json:"entity"`
+	Rule        string       `json:"rule,omitempty"`
+	Noun        string       `json:"noun,omitempty"`
+	Missing     string       `json:"missing,omitempty"`
+	Custom      *Custom      `json:"custom,omitempty"`
+	Pack        *PackOutcome `json:"pack,omitempty"`
+	Remedy      *RemedyPlan  `json:"remedy,omitempty"`
+	HorizonDays int          `json:"horizonDays,omitempty"`
+}
+
+func (o Outcome) Horizon() int {
+	if o.HorizonDays > 0 {
+		return o.HorizonDays
+	}
+	return RepeatDays
 }
 
 // RemedyPlan tells the learn run how the ladder treats an outcome with a champion: its mode, and whether a retrain may run this week.
@@ -201,8 +209,8 @@ func (p Plan) WithGoals(goals []Outcome) Plan {
 	if p.Orders == nil {
 		return p
 	}
-	for _, g := range goals {
-		if g.Custom != nil && g.Custom.Key != "" {
+	for i := range goals {
+		if g := goals[i]; g.Custom != nil && g.Custom.Key != "" {
 			g.Rule = GoalRule
 			p.Outcomes = append(p.Outcomes, g)
 		}
@@ -213,8 +221,8 @@ func (p Plan) WithGoals(goals []Outcome) Plan {
 // Supported lists the outcomes the plan can learn.
 func (p Plan) Supported() []string {
 	var out []string
-	for _, o := range p.Outcomes {
-		if o.Missing == "" && o.Pack == nil {
+	for i := range p.Outcomes {
+		if o := &p.Outcomes[i]; o.Missing == "" && o.Pack == nil {
 			out = append(out, o.Name)
 		}
 	}
@@ -231,7 +239,9 @@ func (p Plan) Versions() map[string]int {
 	return out
 }
 
-func (p Plan) missing(name string) string {
+func (p Plan) missing(name string) string { return p.MissingFor(name, RepeatDays) }
+
+func (p Plan) MissingFor(name string, horizonDays int) string {
 	if p.Orders == nil {
 		return "an orders table with an order time"
 	}
@@ -244,8 +254,8 @@ func (p Plan) missing(name string) string {
 	if p.Orders.Person == "" {
 		return "a buyer on each order"
 	}
-	if name == Repurchase && p.Orders.SpanDays > 0 && p.Orders.SpanDays < RepeatDays {
-		return fmt.Sprintf("%d days of data; the data covers %d days", RepeatDays, p.Orders.SpanDays)
+	if name == Repurchase && p.Orders.SpanDays > 0 && p.Orders.SpanDays < horizonDays {
+		return fmt.Sprintf("%d days of data; the data covers %d days", horizonDays, p.Orders.SpanDays)
 	}
 	return ""
 }

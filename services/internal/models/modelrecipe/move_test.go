@@ -45,7 +45,7 @@ func readCopy(db *fakeDB, ref string) string {
 	if it == nil {
 		return "none"
 	}
-	return str(it["version"])
+	return avStr(it["version"])
 }
 
 func TestStoredVersionsAndModelsNeverChange(t *testing.T) {
@@ -56,29 +56,30 @@ func TestStoredVersionsAndModelsNeverChange(t *testing.T) {
 		n := rapid.IntRange(1, 5).Draw(rt, "n")
 		seed(rt, s, r, n, n)
 		for range rapid.IntRange(1, 10).Draw(rt, "writes") {
-			v := rapid.IntRange(1, n).Draw(rt, "v")
-			changed := r
-			changed.Title = rapid.String().Draw(rt, "title")
-			if err := s.PutVersion(ctx, changed, Version{Version: v, MadeBy: "x"}); !errors.Is(err, ErrExists) {
-				rt.Fatalf("second put of version %d: %v", v, err)
-			}
-			if err := s.PutModel(ctx, r.RecipeID, Model{Version: v, Path: "other"}); !errors.Is(err, ErrExists) {
-				rt.Fatalf("second put of model %d: %v", v, err)
-			}
-			got, err := s.GetVersion(ctx, r.RecipeID, v)
-			if err != nil {
-				rt.Fatal(err)
-			}
-			back, _ := got.Recipe()
-			if back.Title != "first" {
-				rt.Fatalf("version %d changed to %q", v, back.Title)
-			}
-			m, _ := s.GetModel(ctx, r.RecipeID, v)
-			if m.Path != fmt.Sprintf("models/%s/%d/", r.RecipeID, v) {
-				rt.Fatalf("model %d changed to %s", v, m.Path)
-			}
+			rewrite(ctx, rt, s, r, rapid.IntRange(1, n).Draw(rt, "v"), rapid.String().Draw(rt, "title"))
 		}
 	})
+}
+
+func rewrite(ctx context.Context, rt *rapid.T, s *Store, r Recipe, v int, title string) {
+	changed := r
+	changed.Title = title
+	if err := s.PutVersion(ctx, changed, Version{Version: v, MadeBy: "x"}); !errors.Is(err, ErrExists) {
+		rt.Fatalf("second put of version %d: %v", v, err)
+	}
+	if err := s.PutModel(ctx, r.RecipeID, Model{Version: v, Path: "other"}); !errors.Is(err, ErrExists) {
+		rt.Fatalf("second put of model %d: %v", v, err)
+	}
+	got, err := s.GetVersion(ctx, r.RecipeID, v)
+	if err != nil {
+		rt.Fatal(err)
+	}
+	if back, _ := got.Recipe(); back.Title != "first" {
+		rt.Fatalf("version %d changed to %q", v, back.Title)
+	}
+	if m, _ := s.GetModel(ctx, r.RecipeID, v); m.Path != fmt.Sprintf("models/%s/%d/", r.RecipeID, v) {
+		rt.Fatalf("model %d changed to %s", v, m.Path)
+	}
 }
 
 func TestEveryMoveHasABackupAMoveItemAndOneWriter(t *testing.T) {
@@ -92,26 +93,8 @@ func TestEveryMoveHasABackupAMoveItemAndOneWriter(t *testing.T) {
 		}
 		moves := 1
 		for range rapid.IntRange(1, 12).Draw(rt, "moves") {
-			kind := rapid.SampledFrom(MoveKinds).Draw(rt, "kind")
-			to := Pointer{rapid.IntRange(1, 3).Draw(rt, "rv"), rapid.IntRange(0, 6).Draw(rt, "mv")}
-			rec, err := s.Move(ctx, MoveRequest{RecipeID: r.RecipeID, Kind: kind, To: to, By: "rule", Reason: "test"})
-			if err != nil {
-				if !errors.Is(err, ErrBadMove) {
-					rt.Fatal(err)
-				}
-				continue
-			}
-			moves++
-			if _, ok := objects.objects[rec.BackupKey]; !ok || rec.From == nil {
-				rt.Fatalf("move %+v has no backup", rec)
-			}
-			live, _ := s.GetLive(ctx, r.RecipeID)
-			want := "none"
-			if live.Champion.Version > 0 {
-				want = fmt.Sprint(live.Champion.Version)
-			}
-			if got := readCopy(db, r.RecipeID); got != want {
-				rt.Fatalf("after %s the champion copy is %s, live is %s", kind, got, want)
+			if randomMove(ctx, rt, s, db, objects, r.RecipeID) {
+				moves++
 			}
 		}
 		recs, err := s.Moves(ctx, r.RecipeID, 0)
@@ -119,6 +102,30 @@ func TestEveryMoveHasABackupAMoveItemAndOneWriter(t *testing.T) {
 			rt.Fatalf("%d MOVE items for %d moves: %v", len(recs), moves, err)
 		}
 	})
+}
+
+func randomMove(ctx context.Context, rt *rapid.T, s *Store, db *fakeDB, objects *fakeS3, recipeID string) bool {
+	kind := rapid.SampledFrom(MoveKinds).Draw(rt, "kind")
+	to := Pointer{rapid.IntRange(1, 3).Draw(rt, "rv"), rapid.IntRange(0, 6).Draw(rt, "mv")}
+	rec, err := s.Move(ctx, MoveRequest{RecipeID: recipeID, Kind: kind, To: to, By: "rule", Reason: "test"})
+	if errors.Is(err, ErrBadMove) {
+		return false
+	}
+	if err != nil {
+		rt.Fatal(err)
+	}
+	if _, ok := objects.objects[rec.BackupKey]; !ok || rec.From == nil {
+		rt.Fatalf("move %+v has no backup", rec)
+	}
+	live, _ := s.GetLive(ctx, recipeID)
+	want := "none"
+	if live.Champion.Version > 0 {
+		want = fmt.Sprint(live.Champion.Version)
+	}
+	if got := readCopy(db, recipeID); got != want {
+		rt.Fatalf("after %s the champion copy is %s, live is %s", kind, got, want)
+	}
+	return true
 }
 
 func TestAnAutoPromotionRollsBackToTheModelItReplaced(t *testing.T) {
@@ -148,6 +155,12 @@ func TestAnAutoPromotionRollsBackToTheModelItReplaced(t *testing.T) {
 	}
 	if readCopy(db, r.RecipeID) != "none" {
 		t.Fatal("a retire left the champion copy")
+	}
+	if _, err := s.Move(ctx, MoveRequest{RecipeID: r.RecipeID, Kind: MoveRollback, To: Pointer{1, 1}, By: "owner", Reason: "undo the retire"}); err != nil {
+		t.Fatal(err)
+	}
+	if live, _ := s.GetLive(ctx, r.RecipeID); live.Champion.Version != 1 || readCopy(db, r.RecipeID) != "1" {
+		t.Fatalf("the rollback of a retire: live %+v copy %s", live, readCopy(db, r.RecipeID))
 	}
 }
 

@@ -52,6 +52,7 @@ func Check(r Recipe, f Facts) []Problem {
 	c.checkSchedules()
 	c.checkRules()
 	c.checkLeakage()
+	c.checkTarget()
 	return c.problems
 }
 
@@ -194,8 +195,22 @@ func (c *checker) checkSelect() {
 	case s.Rule == SelectProgram && c.r.Arms.Kind != ArmsProgram:
 		c.add("blocks.select.settings.rule", "the program chooser is kept only by a migrated program")
 	}
+	c.checkGroup(s)
 	if s.N < 0 || s.N > MaxSelectN {
 		c.add("blocks.select.settings.n", "must be at most %d", MaxSelectN)
+	}
+}
+
+func (c *checker) checkGroup(s SelectSettings) {
+	if s.Rule != SelectTopNPerGroup && s.Rule != SelectBottomNGroup {
+		return
+	}
+	field := "blocks.select.settings.group"
+	switch {
+	case c.r.Unit.Kind == UnitZoneHour && s.Group != "day" && s.Group != "hour":
+		c.add(field, "a zone-hour group is day or hour")
+	case c.r.Unit.Kind != UnitZoneHour && c.f.Columns != nil && !slices.Contains(c.f.Columns[c.r.Table], s.Group):
+		c.add(field, "the group must be a column of %s", c.r.Table)
 	}
 }
 
@@ -259,8 +274,8 @@ func (c *checker) checkArms() {
 }
 
 func (c *checker) checkApprove() {
-	if !slices.Contains([]string{ApproveEveryRun, ApproveAcceptedVersion}, c.r.Approve) {
-		c.add("approve", "must be every_run or accepted_version")
+	if !slices.Contains([]string{ApproveFirstRun, ApproveEveryRun, ApproveAcceptedVersion}, c.r.Approve) {
+		c.add("approve", "must be first_run, every_run or accepted_version")
 	}
 	s, _ := Settings[SelectSettings](c.r.Block(BlockSelect))
 	if s.Rule == SelectPeak && c.r.Approve != ApproveEveryRun {
@@ -281,6 +296,10 @@ func (c *checker) checkSchedules() {
 
 func (c *checker) checkRules() {
 	columns := c.f.Columns[c.r.Table]
+	if c.r.Purpose == PurposeForecast {
+		t, _ := Settings[TargetSettings](c.r.Block(BlockTarget))
+		columns = t.Measures
+	}
 	if columns == nil {
 		return
 	}
@@ -303,6 +322,31 @@ func (c *checker) checkLeakage() {
 	for _, col := range slices.Concat(f.Numbers, f.Categories, f.Amounts, f.Distinct) {
 		if slices.Contains(leak, col) {
 			c.add("blocks.features.settings", "leakage column %s is listed as a feature", col)
+		}
+	}
+}
+
+func (c *checker) checkTarget() {
+	t, err := Settings[TargetSettings](c.r.Block(BlockTarget))
+	if err != nil {
+		return
+	}
+	score, _ := Settings[ScoreSettings](c.r.Block(BlockScore))
+	event := t.Label == LabelRepurchase || t.Label == LabelCustom || t.Label == LabelPlan
+	switch {
+	case c.r.Purpose == PurposeClassify && !event && t.Label != LabelColumn:
+		c.add("blocks.target.settings.label", "%s", ErrLabelShape.Error())
+	case c.r.Purpose == PurposeForecast && len(t.Measures) == 0:
+		c.add("blocks.target.settings.measures", "a forecast names its measures; the first is the main measure")
+	case t.Label == LabelCustom && (t.Condition == "" || t.HorizonDays <= 0):
+		c.add("blocks.target.settings", "a custom event label needs a condition and a horizon above 0 days")
+	}
+	if score.Pick != "" && (score.Pick != PickLatestOrder || !event || c.r.Unit.Kind != UnitCustomer) {
+		c.add("blocks.score.settings.pick", "latest_order is the only pick, for an event label on a customer unit")
+	}
+	if t.Label == LabelCustom && t.Condition != "" && c.f.Columns[t.Table] != nil {
+		if err := check.ValidateRule(t.Condition, c.f.Columns[t.Table]); err != nil {
+			c.add("blocks.target.settings.condition", "%s", err.Error())
 		}
 	}
 }

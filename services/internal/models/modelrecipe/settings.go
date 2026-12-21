@@ -40,13 +40,34 @@ type FeatureSettings struct {
 }
 
 type TargetSettings struct {
-	Label       *brain.SpecLabel `json:"label,omitempty"`
-	Custom      *brain.Custom    `json:"custom,omitempty"`
-	PlanOutcome *brain.Outcome   `json:"planOutcome,omitempty"`
-	Measures    []string         `json:"measures,omitempty"`
-	HorizonDays int              `json:"horizonDays,omitempty"`
-	Column      string           `json:"column,omitempty"`
-	Segments    int              `json:"segments,omitempty"`
+	Label       string         `json:"label,omitempty"`
+	Table       string         `json:"table,omitempty"`
+	Version     int            `json:"version,omitempty"`
+	Key         string         `json:"key,omitempty"`
+	Time        string         `json:"time,omitempty"`
+	Condition   string         `json:"condition,omitempty"`
+	Match       string         `json:"match,omitempty"`
+	At          string         `json:"at,omitempty"`
+	HorizonDays int            `json:"horizonDays,omitempty"`
+	Measures    []string       `json:"measures,omitempty"`
+	Column      string         `json:"column,omitempty"`
+	Segments    int            `json:"segments,omitempty"`
+	PlanOutcome *brain.Outcome `json:"planOutcome,omitempty"`
+}
+
+const (
+	LabelColumn     = "column"
+	LabelRepurchase = "repurchase"
+	LabelCustom     = "custom"
+	LabelPlan       = "plan"
+	PickLatestOrder = "latest_order"
+)
+
+func (t TargetSettings) MainMeasure() string {
+	if len(t.Measures) == 0 {
+		return ""
+	}
+	return t.Measures[0]
 }
 
 type TrainSettings struct {
@@ -63,6 +84,7 @@ type JudgeSettings struct {
 type ScoreSettings struct {
 	Schedule string `json:"schedule,omitempty"`
 	Serving  string `json:"serving,omitempty"`
+	Pick     string `json:"pick,omitempty"`
 }
 
 type FilterSettings struct {
@@ -89,7 +111,6 @@ type SendSettings struct {
 	LeadMinutes int              `json:"leadMinutes,omitempty"`
 	Text        string           `json:"text,omitempty"`
 	Actions     []map[string]any `json:"actions,omitempty"`
-	FirstRun    bool             `json:"firstRun,omitempty"`
 }
 
 type MeasureSettings struct {
@@ -103,6 +124,8 @@ type MeasureSettings struct {
 const (
 	SelectTopN         = "top_n"
 	SelectTopNPerGroup = "top_n_per_group"
+	SelectBottomN      = "bottom_n"
+	SelectBottomNGroup = "bottom_n_per_group"
 	SelectAtLeast      = "score_at_least"
 	SelectAtMost       = "score_at_most"
 	SelectPeak         = "peak"
@@ -117,7 +140,7 @@ const (
 )
 
 var (
-	SelectRules = []string{SelectTopN, SelectTopNPerGroup, SelectAtLeast, SelectAtMost, SelectPeak, SelectSegmentIn, SelectProgram}
+	SelectRules = []string{SelectTopN, SelectTopNPerGroup, SelectBottomN, SelectBottomNGroup, SelectAtLeast, SelectAtMost, SelectPeak, SelectSegmentIn, SelectProgram}
 	SendKinds   = []string{SendRoute, SendHandoff, SendListOnly}
 	defaultOnly = []string{BlockTrain, BlockJudge, BlockAccept, BlockStore, BlockMonitor, BlockArm, BlockSetup, BlockTrial, BlockCompare, BlockPromote}
 	codeAllowed = []string{BlockFeatures, BlockScore, BlockSelect, BlockSend}
