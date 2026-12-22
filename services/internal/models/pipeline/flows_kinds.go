@@ -588,6 +588,8 @@ const (
 // RecipeFlow is one model recipe of the family with the schedules of its live version and its newest runs.
 type RecipeFlow struct {
 	ID, Title string
+	// Refused is why CEAP refused the last learn run of the recipe's outcome, which a scheduled run meets again.
+	Refused   string
 	Schedules map[string]string
 	Paused    map[string]bool
 	Runs      []modelrecipe.Run
@@ -699,6 +701,9 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 	if next := recipeNext(schedule, r.in.Now); !next.IsZero() && !rf.Paused[flow] {
 		f.Next = next
 	}
+	if rf.Refused != "" && flow == modelrecipe.FlowTrain {
+		f.Note = "CEAP refused the last run: " + rf.Refused + ". A scheduled run is refused again until the data holds enough examples."
+	}
 	if rf.Paused[flow] {
 		f.Note = "Paused after " + strconv.Itoa(modelrecipe.FailsToPause) + " failed runs in a row. A run you start yourself clears the pause."
 	}
@@ -773,6 +778,7 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run) {
 		switch st.State {
 		case modelrecipe.RunPassed, "carried":
 			s.State = StepDoneState
+			markOutcome(s, b, st.Sentence)
 		case "skipped":
 			s.State = StepSkippedInDry
 		case modelrecipe.RunFailed:
@@ -792,6 +798,26 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run) {
 	}
 	if run.State == modelrecipe.RunExpired {
 		f.Note = "No one approved this list in " + strconv.Itoa(modelrecipe.WaitDays) + " days, so it was not sent."
+	}
+}
+
+var (
+	sendCounts    = regexp.MustCompile(`^Sent (\d+), .*?(\d+) failed`)
+	measureWindow = regexp.MustCompile(`^measuring, \d+ of \d+ days`)
+)
+
+// markOutcome reads what a finished send or measure block did: a send whose every unit failed failed, and a measure
+// still inside its window is still running.
+func markOutcome(s *FlowStep, block, sentence string) {
+	switch block {
+	case modelrecipe.BlockSend:
+		if m := sendCounts.FindStringSubmatch(sentence); m != nil && m[1] == "0" && m[2] != "0" {
+			s.State, s.Reason, s.Next = StepFailedState, "Every send of this list failed, so nobody got it.", "Open the recipe, check the send route, then run it again."
+		}
+	case modelrecipe.BlockMeasure:
+		if measureWindow.MatchString(sentence) {
+			s.State = StepRunningState
+		}
 	}
 }
 

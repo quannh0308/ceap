@@ -3,6 +3,9 @@ package api
 import (
 	"context"
 	"log/slog"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/pipeline"
@@ -17,13 +20,14 @@ func (s *Server) recipeFlows(ctx context.Context, family string) []pipeline.Reci
 	if d.Store == nil {
 		return nil
 	}
-	list, err := d.Store.List(ctx, family)
+	list, f, err := s.familyRecipes(ctx, d, family)
 	if err != nil {
 		slog.WarnContext(ctx, "list recipes for the pipeline failed", "family", family, "error", err)
 		return nil
 	}
 	out := make([]pipeline.RecipeFlow, 0, len(list))
 	for _, sum := range list {
+		sum.Title = plainTitle(f, sum.Title)
 		rf, err := s.recipeFlow(ctx, d, sum)
 		if err != nil {
 			slog.WarnContext(ctx, "read a recipe for the pipeline failed", "recipe", sum.RecipeID, "error", err)
@@ -48,6 +52,7 @@ func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (
 		train, _ := mr.Settings[mr.TrainSettings](r.Block(mr.BlockTrain))
 		score, _ := mr.Settings[mr.ScoreSettings](r.Block(mr.BlockScore))
 		rf.Schedules[mr.FlowTrain], rf.Schedules[mr.FlowScore] = train.Schedule, score.Schedule
+		rf.Refused = s.refusedOutcome(ctx, r.Family, train.Model, live.Champion.Version)
 	}
 	for _, flow := range []string{mr.FlowTrain, mr.FlowScore} {
 		if f, err := d.Store.GetFails(ctx, sum.RecipeID, flow); err == nil && f.Paused {
@@ -57,4 +62,16 @@ func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (
 	runs, err := d.Store.Runs(ctx, sum.RecipeID, recipeFlowRuns)
 	rf.Runs = runs
 	return rf, err
+}
+
+// refusedOutcome is why CEAP refused the last run of a migrated outcome that has no model yet, or "".
+func (s *Server) refusedOutcome(ctx context.Context, family, outcome string, champion int) string {
+	if champion > 0 || outcome == "" || strings.Contains(outcome, "@") || s.deps.Home.Blobs == nil {
+		return ""
+	}
+	st, _, err := brain.ReadOutcome(ctx, s.deps.Home.Blobs, family, outcome)
+	if err != nil || st.Latest == nil || st.Latest.State != "refused" || len(st.Champion) > 0 {
+		return ""
+	}
+	return st.Latest.Reason
 }

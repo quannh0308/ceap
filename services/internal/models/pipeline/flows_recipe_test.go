@@ -99,3 +99,32 @@ func TestRecipeSchedulesInWordsAndTheirNextRun(t *testing.T) {
 		}
 	}
 }
+
+func TestASendWhereEverySendFailedFailsAndAnOpenMeasureIsStillRunning(t *testing.T) {
+	run := func(id, send, measure string) mr.Run {
+		return mr.Run{Flow: mr.FlowScore, RunID: id, State: mr.RunPassed, StartedAt: flowNow.Add(-time.Hour), Blocks: map[string]mr.BlockState{
+			mr.BlockSend: {State: "passed", Sentence: send}, mr.BlockMeasure: {State: "passed", Sentence: measure}}}
+	}
+	steps := func(r mr.Run) []FlowStep {
+		in := &FlowInput{Stage: "dev", Family: home.Family{ID: "nyc_yellow"}, Now: flowNow, Recipes: []RecipeFlow{{ID: "r", Title: "R", Runs: []mr.Run{r}}}}
+		return recipeFlowNamed(ReadFlows(context.Background(), &fakeLive{states: liveStates()}, in), "recipe-score:r").Steps
+	}
+	s := steps(run("a", "Sent 0, 0 deferred by the daily limits, 30 failed, 0 dropped as opted out.", "measuring, 0 of 28 days"))
+	if s[6].State != StepFailedState || !strings.Contains(s[6].Reason, "Every send") || s[7].State != StepRunningState {
+		t.Fatalf("%+v", s[6:])
+	}
+	s = steps(run("b", "Sent 28, 0 deferred by the daily limits, 2 failed, 0 dropped as opted out.", "Rides in pushed zone-hours moved +3.0 points against their held twins (95% interval +1.0 to +5.0, 30 pairs)."))
+	if s[6].State != StepDoneState || s[7].State != StepDoneState {
+		t.Fatalf("%+v", s[6:])
+	}
+}
+
+func TestARefusedOutcomeSaysItsScheduledRunIsRefusedAgain(t *testing.T) {
+	in := &FlowInput{Stage: "dev", Family: home.Family{ID: "telco"}, Now: flowNow, Recipes: []RecipeFlow{{
+		ID: "churn", Title: "Churn", Schedules: map[string]string{mr.FlowTrain: "weekly MON 03:00"}, Refused: "248 positives, needs 500",
+	}}}
+	f := recipeFlowNamed(ReadFlows(context.Background(), &fakeLive{states: liveStates()}, in), "recipe-train:churn")
+	if f == nil || !strings.Contains(f.Note, "CEAP refused the last run: 248 positives, needs 500.") {
+		t.Fatalf("%+v", f)
+	}
+}
