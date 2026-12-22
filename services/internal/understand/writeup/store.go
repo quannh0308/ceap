@@ -45,11 +45,13 @@ type Stored struct {
 	Facts     []Fact         `json:"facts"`
 	Dropped   []Dropped      `json:"dropped,omitempty"`
 	// Checked are the learnt facts whose source query the self-check ran again on the data lake.
-	Checked  []string              `json:"checked,omitempty"`
-	Checks   map[string][]Rendered `json:"checks,omitempty"`
-	Template []string              `json:"template,omitempty"`
-	Usage    Usage                 `json:"usage"`
-	USD      float64               `json:"usd"`
+	Checked []string `json:"checked,omitempty"`
+	// SelfCheck is the self-check's rules version the brief was written under; an older one is rewritten.
+	SelfCheck int                   `json:"selfCheck,omitempty"`
+	Checks    map[string][]Rendered `json:"checks,omitempty"`
+	Template  []string              `json:"template,omitempty"`
+	Usage     Usage                 `json:"usage"`
+	USD       float64               `json:"usd"`
 }
 
 // StateKey is the main table's version, a dot and 8 hex characters of SHA-256 over the sorted table:version pairs.

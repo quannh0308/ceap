@@ -28,6 +28,9 @@ func (w *Writer) ReadWrittenBrief(ctx context.Context, family string) (Brief, bo
 		reading := true
 		b.Stale, b.Reading = true, &reading
 	}
+	if s.SelfCheck < SelfCheckVersion {
+		b.Stale = true
+	}
 	b.Version = storedVersion(&s, current.main)
 	b.Built, b.Runs, b.Cost = w.live(ctx, family, now)
 	plainBrief(&b)

@@ -292,14 +292,7 @@ func anomaliesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 		}
 		return Item{Finder: Anomalies, Text: text, Chip: "Unusual " + plural(u.EntityKind), Link: link(Anomalies)}, true
 	case u.HasTime && u.TimeFlags > 0 && u.Grain == readingGrain:
-		text := fmt.Sprintf("%s unusual %s; the largest: %s on %s, %s against %s expected.", number(float64(u.TimeFlags)), flagUnit("day", u.TimeFlags),
-			cube.ElementName(u.Series), u.At.Format("2 Jan 2006"), cube.ReadingValue(u.Series, u.Value), cube.ReadingValue(u.Series, u.Expected))
-		if u.Falls {
-			text = fmt.Sprintf("%s unusual %s; the largest: %s on %s, %s, where a day with %s usually has %s.", number(float64(u.TimeFlags)),
-				flagUnit("day", u.TimeFlags), cube.ElementName(u.Series), u.At.Format("2 Jan 2006"), cube.ReadingValue(u.Series, u.Value),
-				cube.ElementName(u.Series), cube.ReadingValue(u.Series, u.Expected))
-		}
-		return Item{Finder: Anomalies, Text: text, Chip: "Unusual days", Link: link(Anomalies)}, true
+		return Item{Finder: Anomalies, Text: readingFlags(u), Chip: "Unusual days", Link: link(Anomalies)}, true
 	case u.HasTime && u.TimeFlags > 0:
 		where, place := placeOf(u.Series, names)
 		unit := flagUnit(cmp.Or(u.Grain, "hour"), u.TimeFlags)
@@ -318,6 +311,17 @@ func anomaliesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 		return Item{Finder: Anomalies, Text: text, Chip: chip, Link: link(Anomalies), Place: place}, true
 	}
 	return Item{}, false
+}
+
+// readingFlags says the unusual days of a reading series; a reading that is zero on most days reads against its usual
+// value on a day it is not.
+func readingFlags(u *Unusual) string {
+	head := fmt.Sprintf("%s unusual %s; the largest: %s on %s, %s", number(float64(u.TimeFlags)), flagUnit("day", u.TimeFlags),
+		cube.ElementName(u.Series), u.At.Format("2 Jan 2006"), cube.ReadingValue(u.Series, u.Value))
+	if u.Falls {
+		return fmt.Sprintf("%s, where a day with %s usually has %s.", head, cube.ElementName(u.Series), cube.ReadingValue(u.Series, u.Expected))
+	}
+	return fmt.Sprintf("%s against %s expected.", head, cube.ReadingValue(u.Series, u.Expected))
 }
 
 func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {

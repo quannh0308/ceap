@@ -61,6 +61,7 @@ func (w *Writer) Compose(ctx context.Context, family string) error {
 func (w *Writer) compose(ctx context.Context, in *Inputs) *Stored {
 	c := newComposition(in, w.now())
 	c.ctx, c.lines = ctx, w.Lines
+	c.rec.SelfCheck = SelfCheckVersion
 	c.pickFacts()
 	l := linker{conv: w.Conv, model: w.Model}
 	req := c.request()

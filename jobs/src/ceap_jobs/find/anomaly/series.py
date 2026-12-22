@@ -134,8 +134,8 @@ def plain(frame: pd.DataFrame) -> pd.DataFrame:
 
 
 def scan_tail(entity: str, hour: int, values: "pd.Series[float]") -> pd.DataFrame:
-    """scan_tail flags the rarest 1 in 1,000 days of a reading that is zero on most days, such as rain or snow,
-    against the usual value of a day it falls."""
+    """scan_tail flags the rarest 1 in 1,000 days of a reading that is zero on most days,
+    against its usual value on a day it is not zero."""
     falls = values[values > 0]
     cut = float(values.quantile(TAIL))
     usual = float(falls.median())
@@ -158,7 +158,8 @@ def scan_tail(entity: str, hour: int, values: "pd.Series[float]") -> pd.DataFram
 
 
 def mostly_zero(values: "pd.Series[float]") -> bool:
-    return len(values) >= MIN_POINTS and float((values == 0).mean()) >= ZERO_SHARE and bool((values > 0).any())
+    zeros = float((values == 0).mean())
+    return len(values) >= MIN_POINTS and zeros >= ZERO_SHARE and bool((values > 0).any())
 
 
 def scan_group(group: pd.DataFrame, days: "pd.Index[str]", tail: bool = False) -> pd.DataFrame:

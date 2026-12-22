@@ -42,20 +42,27 @@ func TestNoBriefPayloadNamesAnAWSServiceARawTimeOrTestWork(t *testing.T) {
 		if err := json.Unmarshal(body, &payload); err != nil {
 			t.Fatal(err)
 		}
-		parts := payload.(map[string]any)
-		for _, part := range []string{"built", "runs", "cost"} {
-			walkTexts(parts[part], part, func(key, text string) {
-				if why := UnplainWords(text, true); why != "" && !timeKeys[key] && key != "source" {
-					t.Errorf("%s %s.%s %q %s", fam, part, key, text, why)
-				}
-			})
-		}
-		walkTexts(payload, "", func(key, text string) {
-			if why := UnplainWords(text, false); why != "" && !timeKeys[key] {
-				t.Errorf("%s %s %q %s", fam, key, text, why)
+		assertPlain(t, fam, payload)
+	}
+}
+
+// assertPlain fails on any payload text that is not in the owner's words: CEAP's own Built, Runs and Cost name no
+// service at all, and no text names a service no data names, a raw time or test work.
+func assertPlain(t *testing.T, fam string, payload any) {
+	t.Helper()
+	parts := payload.(map[string]any)
+	for _, part := range []string{"built", "runs", "cost"} {
+		walkTexts(parts[part], part, func(key, text string) {
+			if why := UnplainWords(text, true); why != "" && !timeKeys[key] && key != "source" {
+				t.Errorf("%s %s.%s %q %s", fam, part, key, text, why)
 			}
 		})
 	}
+	walkTexts(payload, "", func(key, text string) {
+		if why := UnplainWords(text, false); why != "" && !timeKeys[key] {
+			t.Errorf("%s %s %q %s", fam, key, text, why)
+		}
+	})
 }
 
 type fakeLines struct{ empty string }

@@ -21,8 +21,8 @@ from ceap_jobs.find.common import (
 FINDER = "changes"
 NO_TIME = "the cube has no calendar day, so there is no series to find a change in"
 READINGS = (
-    "these are weather readings: a change in how many readings a day there are says how the station kept "
-    "its records, not what the weather did, so CEAP does not look for one"
+    "each row is a reading: a change in how many readings a day there are says how "
+    "the data was kept, not what it measures, so CEAP does not look for one"
 )
 
 
