@@ -84,7 +84,7 @@ func TestTheSelfCheckDropsVolumeRawAndUnsourcedLinesAndRecordsWhy(t *testing.T) 
 		{ID: "rain", Text: "Rain fell on 123 of 365 days in 2023.", Value: 123, SQL: "SELECT 1 FROM ok"},
 		{ID: "gone", Text: "Rain fell on 99 days in 2022.", Value: 99, SQL: "SELECT 1 FROM gone"},
 		{ID: "off", Text: "Rain fell on 98 days in 2021.", Value: 12, SQL: "SELECT 1 FROM ok"},
-		{ID: "fell", Text: "Rides fell 25.9% from 2015 to 2016.", Value: -25.9, SQL: "SELECT 1 FROM ok;\nSELECT 2 FROM broken"},
+		{ID: "fell", Text: "Rides were -25.9% from 2015 to 2016.", Value: -25.9, SQL: "SELECT 1 FROM ok;\nSELECT 2 FROM broken"},
 		{ID: "times", Text: "Payments grew 11.4 times from 1993 to 1998.", Value: 1042.6},
 	}}, writtenAt)
 	c.ctx, c.lines = context.Background(), fakeLines{empty: "gone"}
