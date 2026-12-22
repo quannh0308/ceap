@@ -34,6 +34,9 @@ var internalWord = regexp.MustCompile(`(?i)\b(outcomes?|filled)\b`)
 
 var lastWord = regexp.MustCompile(`\pL{3,}$`)
 
+// trailingNote is what a count phrase may hold after its noun: "29,754 rides after the clean rules (1,702 left out)".
+var trailingNote = regexp.MustCompile(`(\s+after the clean rules)?\s*\([^)]*\)$`)
+
 // checkRepeatedNoun refuses a text that says a phrase's noun again right after it, as in "131,131,805 rides taxi
 // rides": the phrase already holds its noun.
 func checkRepeatedNoun(text string, phrases Phrases) error {
@@ -89,7 +92,7 @@ func (c *Checked) checkNounAfter(text string, phrases Phrases) error {
 	}
 	after := regexp.MustCompile(`(?i)^\s+` + regexp.QuoteMeta(strings.TrimSuffix(noun, "s")) + `s?\b`)
 	for name, p := range phrases {
-		if m, ok := c.measureOf(name); !ok || !c.countLike(m) || strings.HasPrefix(name, "share_") || lastWord.FindString(p) == "" {
+		if m, ok := c.measureOf(name); !ok || !c.countLike(m) || strings.HasPrefix(name, "share_") || lastWord.FindString(trailingNote.ReplaceAllString(p, "")) == "" {
 			continue
 		}
 		for rest := text; ; {

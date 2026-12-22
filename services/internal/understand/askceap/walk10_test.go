@@ -16,7 +16,7 @@ func walk10Scope() *Scope {
 					{Name: "data_value", Type: "bigint", Distinct: 2056}}},
 			{Name: "ds_tlc_slice__cube", Dataset: "tlc_slice", Version: 2, Cube: true, Shape: "trip", Noun: "rides", Time: "tpep_pickup_datetime", Counts: []string{"card", "cash"},
 				ByValue: []string{"payment_type"}, Columns: []Column{{Name: "month", Type: "string"}, {Name: "kind", Type: "string"}, {Name: "band", Type: "string"}}},
-			{Name: "ds_tlc_2024_01", Dataset: "tlc_2024_01", Version: 2, Noun: "trip", Rows: 2964624,
+			{Name: "ds_tlc_2024_01", Dataset: "tlc_2024_01", Version: 2, Noun: "taxi trip", Rows: 2964624,
 				Columns: append([]Column{{Name: "tpep_pickup_datetime", Type: "timestamp", Time: true}, {Name: "do_location_id", Type: "int", Distinct: 261}}, zones...),
 				Links:   []Lookup{{Name: "dropoff zones", Dataset: "tlc_zones", Version: 1, On: "do_location_id", Key: `CAST("location_id" AS bigint)`, Prefix: "dropoff_", Columns: zones}}},
 			{Name: "ds_online_retail_full", Dataset: "online_retail_full", Version: 2, Noun: "order line", Rows: 1067371, MainTime: "invoice_date",
@@ -103,6 +103,13 @@ func TestWalk10ADropoffZoneIsReadThroughItsLink(t *testing.T) {
 	}
 	if got := ReadAs(&c); !strings.Contains(got, "dropoff zone is LaGuardia Airport") {
 		t.Fatalf("%q", got)
+	}
+	p := Phrases{"rides": "29,754 rides after the clean rules (1,702 taxi trips left out)"}
+	if err := c.checkNounAfter("There were 29,754 rides after the clean rules (1,702 taxi trips left out) taxi trips with dropoff zone LaGuardia Airport.", p); err == nil {
+		t.Fatal("the noun after a cleaned count passed")
+	}
+	if err := c.checkNounAfter("There were 29,754 rides after the clean rules (1,702 taxi trips left out) with dropoff zone LaGuardia Airport.", p); err != nil {
+		t.Fatal(err)
 	}
 }
 
