@@ -14,8 +14,9 @@ func listRows(t *testing.T, g recipeRig) map[string]gen.RecipeSummary {
 		t.Fatal(err)
 	}
 	rows := map[string]gen.RecipeSummary{}
-	for _, r := range out.(gen.ListRecipes200JSONResponse).Recipes {
-		rows[r.RecipeId] = r
+	list := out.(gen.ListRecipes200JSONResponse).Recipes
+	for i := range list {
+		rows[list[i].RecipeId] = list[i]
 	}
 	return rows
 }
