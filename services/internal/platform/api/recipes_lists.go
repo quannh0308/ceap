@@ -27,7 +27,7 @@ func (s *Server) GetRecipeLists(ctx context.Context, req gen.GetRecipeListsReque
 		return nil, errors.Join(err, fmt.Errorf("recipe %s: %w", req.Rid, mr.ErrNotFound))
 	}
 	r, err := versions[0].Recipe()
-	if err != nil || r.Family != req.Id {
+	if err != nil || !inFamily(s.recipeFamily(ctx, req.Id), r.Family) {
 		return nil, errors.Join(err, fmt.Errorf("recipe %s of %s: %w", req.Rid, req.Id, mr.ErrNotFound))
 	}
 	lists, err := d.Lists.Lists(ctx, req.Rid)
