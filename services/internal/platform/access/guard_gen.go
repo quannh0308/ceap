@@ -736,6 +736,16 @@ func (g *Guard) GetRecipeBlockOutput(ctx context.Context, req gen.GetRecipeBlock
 	return resp, err
 }
 
+func (g *Guard) GetRecipeList(ctx context.Context, req gen.GetRecipeListRequestObject) (gen.GetRecipeListResponseObject, error) {
+	c, err := g.check(ctx, "GetRecipeList",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetRecipeList(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetRecipeLists(ctx context.Context, req gen.GetRecipeListsRequestObject) (gen.GetRecipeListsResponseObject, error) {
 	c, err := g.check(ctx, "GetRecipeLists",
 		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})

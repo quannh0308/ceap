@@ -1894,6 +1894,32 @@ paths:
           $ref: '#/components/responses/NotFound'
         '501':
           $ref: '#/components/responses/NotImplemented'
+  /families/{id}/recipes/{rid}/lists/{date}:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    - name: date
+      in: path
+      required: true
+      schema: { type: string, format: date }
+    get:
+      operationId: getRecipeList
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read one dated target list with its units in words; a list whose unit names people returns counts only
+      responses:
+        '200':
+          description: The list
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeListRow'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
   /families/{id}/apps:
     parameters:
     - $ref: '#/components/parameters/DatasetId'
@@ -4847,6 +4873,11 @@ components:
         hidden: { type: boolean, description: "A person hid the recipe, or its data is not in this family; lists fold it under Hidden recipes" }
         hiddenWhy: { type: string, description: "Why the recipe is hidden, in words" }
         duplicateOf: { type: string, description: "The id of an earlier recipe of the same family with the same title and purpose" }
+        checks:
+          type: array
+          description: What CEAP's own recipe check found that keeps this recipe from working as its title says, in words
+          items: { type: string }
+        state: { type: string, description: "The recipe's state line in words, from its live pointer and its latest judge by one rule" }
     RecipeHide:
       type: object
       required: [hidden]
@@ -4939,6 +4970,11 @@ components:
         runs:
           type: array
           items: { $ref: "#/components/schemas/RecipeRun" }
+        checks:
+          type: array
+          description: What CEAP's own recipe check found that keeps this recipe from working as its title says, in words
+          items: { type: string }
+        state: { type: string, description: "The recipe's state line in words, from its live pointer and its latest judge by one rule" }
     RecipeCreate:
       type: object
       properties:
@@ -5040,6 +5076,19 @@ components:
         sent: { type: integer }
         practice: { type: boolean }
         measure: { type: string }
+        unitNoun: { type: string, description: "What one unit of the list is, in words, such as zone-hours or customers" }
+        members:
+          type: array
+          description: The list's units in words; only on the one-list route, and never for a unit that names people
+          items: { $ref: "#/components/schemas/RecipeListMember" }
+        membersHidden: { type: string, description: "Why the list's units are not shown, when its unit names people" }
+    RecipeListMember:
+      type: object
+      required: [unit, arm]
+      properties:
+        unit: { type: string, description: "The unit in words, such as a zone and an hour" }
+        arm: { type: string, enum: [treated, holdout] }
+        score: { type: number }
     RecipeLists:
       type: object
       required: [lists]

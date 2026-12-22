@@ -76,6 +76,7 @@ var Rows = map[string]Row{
 	"GetProgramReadout":       {Operation: "getProgramReadout", Right: "read", Object: "program:path.id"},
 	"GetRecipe":               {Operation: "getRecipe", Right: "read", Object: "family:path.id"},
 	"GetRecipeBlockOutput":    {Operation: "getRecipeBlockOutput", Right: "read", Object: "family:path.id"},
+	"GetRecipeList":           {Operation: "getRecipeList", Right: "read", Object: "family:path.id"},
 	"GetRecipeLists":          {Operation: "getRecipeLists", Right: "read", Object: "family:path.id"},
 	"GetReport":               {Operation: "getReport", Right: "read", Object: "report:path.id"},
 	"GetRun":                  {Operation: "getRun", Right: "read", Object: "run:path.id"},

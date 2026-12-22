@@ -279,28 +279,28 @@ func (e CheckDecisionDecision) Valid() bool {
 
 // Defines values for CheckDecisionReason.
 const (
-	HoldBudgetExhausted CheckDecisionReason = "hold_budget_exhausted"
-	Holdout             CheckDecisionReason = "holdout"
-	ProgramNotApproved  CheckDecisionReason = "program_not_approved"
-	ScoreAboveThreshold CheckDecisionReason = "score_above_threshold"
-	ScoreBelowThreshold CheckDecisionReason = "score_below_threshold"
-	ScoringError        CheckDecisionReason = "scoring_error"
+	CheckDecisionReasonHoldBudgetExhausted CheckDecisionReason = "hold_budget_exhausted"
+	CheckDecisionReasonHoldout             CheckDecisionReason = "holdout"
+	CheckDecisionReasonProgramNotApproved  CheckDecisionReason = "program_not_approved"
+	CheckDecisionReasonScoreAboveThreshold CheckDecisionReason = "score_above_threshold"
+	CheckDecisionReasonScoreBelowThreshold CheckDecisionReason = "score_below_threshold"
+	CheckDecisionReasonScoringError        CheckDecisionReason = "scoring_error"
 )
 
 // Valid indicates whether the value is a known member of the CheckDecisionReason enum.
 func (e CheckDecisionReason) Valid() bool {
 	switch e {
-	case HoldBudgetExhausted:
+	case CheckDecisionReasonHoldBudgetExhausted:
 		return true
-	case Holdout:
+	case CheckDecisionReasonHoldout:
 		return true
-	case ProgramNotApproved:
+	case CheckDecisionReasonProgramNotApproved:
 		return true
-	case ScoreAboveThreshold:
+	case CheckDecisionReasonScoreAboveThreshold:
 		return true
-	case ScoreBelowThreshold:
+	case CheckDecisionReasonScoreBelowThreshold:
 		return true
-	case ScoringError:
+	case CheckDecisionReasonScoringError:
 		return true
 	default:
 		return false
@@ -1597,6 +1597,24 @@ func (e RecipeEventResultState) Valid() bool {
 	case RecipeEventResultStateRefused:
 		return true
 	case RecipeEventResultStateScored:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeListMemberArm.
+const (
+	RecipeListMemberArmHoldout RecipeListMemberArm = "holdout"
+	RecipeListMemberArmTreated RecipeListMemberArm = "treated"
+)
+
+// Valid indicates whether the value is a known member of the RecipeListMemberArm enum.
+func (e RecipeListMemberArm) Valid() bool {
+	switch e {
+	case RecipeListMemberArmHoldout:
+		return true
+	case RecipeListMemberArmTreated:
 		return true
 	default:
 		return false
@@ -7160,12 +7178,17 @@ type RecipeCreate struct {
 
 // RecipeDetail defines model for RecipeDetail.
 type RecipeDetail struct {
-	Live  *RecipeLive  `json:"live,omitempty"`
-	Moves []RecipeMove `json:"moves"`
+	// Checks What CEAP's own recipe check found that keeps this recipe from working as its title says, in words
+	Checks *[]string    `json:"checks,omitempty"`
+	Live   *RecipeLive  `json:"live,omitempty"`
+	Moves  []RecipeMove `json:"moves"`
 
 	// Recipe A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
 	Recipe ModelRecipeJson `json:"recipe"`
 	Runs   []RecipeRun     `json:"runs"`
+
+	// State The recipe's state line in words, from its live pointer and its latest judge by one rule
+	State *string `json:"state,omitempty"`
 
 	// Version The version shown
 	Version  int                 `json:"version"`
@@ -7199,15 +7222,36 @@ type RecipeList struct {
 	Recipes []RecipeSummary `json:"recipes"`
 }
 
+// RecipeListMember defines model for RecipeListMember.
+type RecipeListMember struct {
+	Arm   RecipeListMemberArm `json:"arm"`
+	Score *float32            `json:"score,omitempty"`
+
+	// Unit The unit in words, such as a zone and an hour
+	Unit string `json:"unit"`
+}
+
+// RecipeListMemberArm defines model for RecipeListMember.Arm.
+type RecipeListMemberArm string
+
 // RecipeListRow defines model for RecipeListRow.
 type RecipeListRow struct {
 	Holdout  int                `json:"holdout"`
 	ListDate openapi_types.Date `json:"listDate"`
 	Measure  *string            `json:"measure,omitempty"`
-	Practice *bool              `json:"practice,omitempty"`
-	RunId    string             `json:"runId"`
-	Sent     *int               `json:"sent,omitempty"`
-	Treated  int                `json:"treated"`
+
+	// Members The list's units in words; only on the one-list route, and never for a unit that names people
+	Members *[]RecipeListMember `json:"members,omitempty"`
+
+	// MembersHidden Why the list's units are not shown, when its unit names people
+	MembersHidden *string `json:"membersHidden,omitempty"`
+	Practice      *bool   `json:"practice,omitempty"`
+	RunId         string  `json:"runId"`
+	Sent          *int    `json:"sent,omitempty"`
+	Treated       int     `json:"treated"`
+
+	// UnitNoun What one unit of the list is, in words, such as zone-hours or customers
+	UnitNoun *string `json:"unitNoun,omitempty"`
 }
 
 // RecipeLists defines model for RecipeLists.
@@ -7326,6 +7370,9 @@ type RecipeSentence struct {
 type RecipeSummary struct {
 	ChampionMetric *string `json:"championMetric,omitempty"`
 
+	// Checks What CEAP's own recipe check found that keeps this recipe from working as its title says, in words
+	Checks *[]string `json:"checks,omitempty"`
+
 	// DuplicateOf The id of an earlier recipe of the same family with the same title and purpose
 	DuplicateOf *string `json:"duplicateOf,omitempty"`
 
@@ -7338,6 +7385,9 @@ type RecipeSummary struct {
 	Live         *RecipeLive `json:"live,omitempty"`
 	Purpose      string      `json:"purpose"`
 	RecipeId     string      `json:"recipeId"`
+
+	// State The recipe's state line in words, from its live pointer and its latest judge by one rule
+	State *string `json:"state,omitempty"`
 
 	// Test A test or fixture recipe a build made; lists fold it under Test recipes
 	Test  *bool   `json:"test,omitempty"`
@@ -9245,6 +9295,9 @@ type ServerInterface interface {
 	// GetRecipeLists Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
 	// (GET /families/{id}/recipes/{rid}/lists)
 	GetRecipeLists(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
+	// GetRecipeList Read one dated target list with its units in words; a list whose unit names people returns counts only
+	// (GET /families/{id}/recipes/{rid}/lists/{date})
+	GetRecipeList(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, date openapi_types.Date)
 	// RollbackRecipe Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
 	// (POST /families/{id}/recipes/{rid}/rollback)
 	RollbackRecipe(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
@@ -12203,6 +12256,50 @@ func (siw *ServerInterfaceWrapper) GetRecipeLists(w http.ResponseWriter, r *http
 	handler.ServeHTTP(w, r)
 }
 
+// GetRecipeList operation middleware
+func (siw *ServerInterfaceWrapper) GetRecipeList(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "date" -------------
+	var date openapi_types.Date
+
+	err = runtime.BindStyledParameterWithOptions("simple", "date", r.PathValue("date"), &date, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "date", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "date", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRecipeList(w, r, id, rid, date)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RollbackRecipe operation middleware
 func (siw *ServerInterfaceWrapper) RollbackRecipe(w http.ResponseWriter, r *http.Request) {
 
@@ -14920,6 +15017,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/recipes/{rid}/runs/{runId}/blocks/{block}", wrapper.GetRecipeBlockOutput)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/events", wrapper.PostRecipeEvent)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/recipes/{rid}/lists", wrapper.GetRecipeLists)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/recipes/{rid}/lists/{date}", wrapper.GetRecipeList)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/apps", wrapper.UploadFamilyApp)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/pins/{id}", wrapper.GetPin)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/pins/{id}/rerun", wrapper.RerunPin)
@@ -21705,6 +21803,72 @@ func (response GetRecipeLists501JSONResponse) VisitGetRecipeListsResponse(w http
 	return err
 }
 
+type GetRecipeListRequestObject struct {
+	Id   DatasetId          `json:"id"`
+	Rid  RecipeId           `json:"rid"`
+	Date openapi_types.Date `json:"date"`
+}
+
+type GetRecipeListResponseObject interface {
+	VisitGetRecipeListResponse(w http.ResponseWriter) error
+}
+
+type GetRecipeList200JSONResponse RecipeListRow
+
+func (response GetRecipeList200JSONResponse) VisitGetRecipeListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeList401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetRecipeList401JSONResponse) VisitGetRecipeListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeList404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRecipeList404JSONResponse) VisitGetRecipeListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeList501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetRecipeList501JSONResponse) VisitGetRecipeListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RollbackRecipeRequestObject struct {
 	Id   DatasetId `json:"id"`
 	Rid  RecipeId  `json:"rid"`
@@ -27910,6 +28074,9 @@ type StrictServerInterface interface {
 	// GetRecipeLists Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
 	// (GET /families/{id}/recipes/{rid}/lists)
 	GetRecipeLists(ctx context.Context, request GetRecipeListsRequestObject) (GetRecipeListsResponseObject, error)
+	// GetRecipeList Read one dated target list with its units in words; a list whose unit names people returns counts only
+	// (GET /families/{id}/recipes/{rid}/lists/{date})
+	GetRecipeList(ctx context.Context, request GetRecipeListRequestObject) (GetRecipeListResponseObject, error)
 	// RollbackRecipe Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
 	// (POST /families/{id}/recipes/{rid}/rollback)
 	RollbackRecipe(ctx context.Context, request RollbackRecipeRequestObject) (RollbackRecipeResponseObject, error)
@@ -30857,6 +31024,34 @@ func (sh *strictHandler) GetRecipeLists(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRecipeListsResponseObject); ok {
 		if err := validResponse.VisitGetRecipeListsResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRecipeList operation middleware
+func (sh *strictHandler) GetRecipeList(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, date openapi_types.Date) {
+	var request GetRecipeListRequestObject
+
+	request.Id = id
+	request.Rid = rid
+	request.Date = date
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRecipeList(ctx, request.(GetRecipeListRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRecipeList")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRecipeListResponseObject); ok {
+		if err := validResponse.VisitGetRecipeListResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

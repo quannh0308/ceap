@@ -63,3 +63,8 @@ func listMeasure(measure, state string) string {
 	}
 	return ""
 }
+
+// GetRecipeList reads one dated target list with its units in words.
+func (s *Server) GetRecipeList(ctx context.Context, req gen.GetRecipeListRequestObject) (gen.GetRecipeListResponseObject, error) {
+	return gen.GetRecipeList501JSONResponse{NotImplementedJSONResponse: notBuilt("one target list")}, nil
+}

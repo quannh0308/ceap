@@ -1234,6 +1234,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/recipes/{rid}/lists/{date}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+                date: string;
+            };
+            cookie?: never;
+        };
+        /** Read one dated target list with its units in words; a list whose unit names people returns counts only */
+        get: operations["getRecipeList"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{id}/apps": {
         parameters: {
             query?: never;
@@ -2894,6 +2915,10 @@ export interface components {
             hiddenWhy?: string;
             /** @description The id of an earlier recipe of the same family with the same title and purpose */
             duplicateOf?: string;
+            /** @description What CEAP's own recipe check found that keeps this recipe from working as its title says, in words */
+            checks?: string[];
+            /** @description The recipe's state line in words, from its live pointer and its latest judge by one rule */
+            state?: string;
         };
         RecipeHide: {
             hidden: boolean;
@@ -2975,6 +3000,10 @@ export interface components {
             versions: components["schemas"]["RecipeVersionInfo"][];
             moves: components["schemas"]["RecipeMove"][];
             runs: components["schemas"]["RecipeRun"][];
+            /** @description What CEAP's own recipe check found that keeps this recipe from working as its title says, in words */
+            checks?: string[];
+            /** @description The recipe's state line in words, from its live pointer and its latest judge by one rule */
+            state?: string;
         };
         RecipeCreate: {
             recipe?: components["schemas"]["ModelRecipeJson"];
@@ -3059,6 +3088,19 @@ export interface components {
             sent?: number;
             practice?: boolean;
             measure?: string;
+            /** @description What one unit of the list is, in words, such as zone-hours or customers */
+            unitNoun?: string;
+            /** @description The list's units in words; only on the one-list route, and never for a unit that names people */
+            members?: components["schemas"]["RecipeListMember"][];
+            /** @description Why the list's units are not shown, when its unit names people */
+            membersHidden?: string;
+        };
+        RecipeListMember: {
+            /** @description The unit in words, such as a zone and an hour */
+            unit: string;
+            /** @enum {string} */
+            arm: "treated" | "holdout";
+            score?: number;
         };
         RecipeLists: {
             lists: components["schemas"]["RecipeListRow"][];
@@ -10276,6 +10318,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RecipeLists"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getRecipeList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+                date: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeListRow"];
                 };
             };
             401: components["responses"]["Unauthorized"];
