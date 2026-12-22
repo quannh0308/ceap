@@ -13,6 +13,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/models/brain"
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/pin"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
@@ -563,7 +564,7 @@ func (s *Server) pageIssues(ctx context.Context, f home.Family) []gen.QualityIss
 			tables = append(tables, m.Dataset)
 		}
 	}
-	var out []gen.QualityIssue
+	out := s.fitIssues(ctx, f)
 	for _, t := range tables {
 		checks, err := d.Store.PageChecks(ctx, t)
 		if err != nil {
@@ -573,9 +574,44 @@ func (s *Server) pageIssues(ctx context.Context, f home.Family) []gen.QualityIss
 			if len(c.Hits) == 0 || isTestRecipe(c.RecipeID, c.Title) {
 				continue
 			}
-			sev := "low"
-			out = append(out, gen.QualityIssue{Id: "page-words-" + c.RecipeID, Label: "Recipe " + c.Title + ": " + strings.Join(c.Hits, " "),
-				Dataset: f.ID, Count: int64(len(c.Hits)), Unit: "lines", FixBy: "ceap", Severity: &sev})
+			out = append(out, checkIssue(f.ID, c))
+		}
+	}
+	return out
+}
+
+// checkIssue is one Quality issue from one of CEAP's own checks: an owner action that failed is high, as the person
+// who pressed it saw an error; the words a recipe's pages show are low.
+func checkIssue(family string, c mr.PageCheck) gen.QualityIssue {
+	sev, label, id, unit := "low", "Recipe "+c.Title+": "+strings.Join(c.Hits, " "), "page-words-"+c.RecipeID, "lines"
+	switch c.Kind {
+	case "write":
+		sev, label, id, unit = "high", "The page action "+c.Title+" does not work: "+strings.Join(c.Hits, " "), "page-action-"+c.RecipeID, "presses"
+	case "page":
+		label, id = "Recipe "+c.Title+" page: "+strings.Join(c.Hits, " "), "page-check-"+c.RecipeID
+	case "surface":
+		sev, label, id, unit = "medium", c.Title+": "+strings.Join(c.Hits, " "), "surface-"+c.RecipeID, "lists"
+	case "fit":
+		sev, label, id, unit = "medium", "Recipe "+c.Title+" cannot work as its title says: "+strings.Join(c.Hits, " "), "recipe-fit-"+c.RecipeID, "problems"
+	}
+	return gen.QualityIssue{Id: id, Label: label, Dataset: family, Count: int64(len(c.Hits)), Unit: unit, FixBy: "ceap", Severity: &sev}
+}
+
+// fitIssues are the family's listed recipes that cannot work as their titles say, by CEAP's own fit check; test and
+// hidden recipes are left out, as the recipe list folds them.
+func (s *Server) fitIssues(ctx context.Context, f home.Family) []gen.QualityIssue {
+	d := s.deps.Recipes
+	list, _, err := s.familyRecipes(ctx, d, f.ID)
+	if err != nil {
+		return nil
+	}
+	var out []gen.QualityIssue
+	for _, r := range list {
+		if r.Hidden || isTestRecipe(r.RecipeID, r.Title) || missingData(ctx, d, r.RecipeID) != "" {
+			continue
+		}
+		if checks := recipeChecks(ctx, d, f, r.RecipeID); len(checks) > 0 {
+			out = append(out, checkIssue(f.ID, mr.PageCheck{RecipeID: r.RecipeID, Title: plainTitle(f, r.Title), Hits: checks, Kind: "fit"}))
 		}
 	}
 	return out

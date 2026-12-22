@@ -29,3 +29,17 @@ func TestThePageCheckFindsStockTextRawFormsAndAnUnflaggedLoss(t *testing.T) {
 		t.Error("a loss that says so is not a hit")
 	}
 }
+
+func TestThePageCheckFindsAFailureLeftRawAndAScoreThatReadNothing(t *testing.T) {
+	run := mr.Run{State: mr.RunFailed, Error: "permanent: the select block does not run the  rule yet", Input: mr.FlowInput{ModelVersion: 2},
+		Blocks: map[string]mr.BlockState{
+			mr.BlockScore:  {State: mr.RunPassed, Sentence: "Read 0 order scores that model 2 wrote."},
+			mr.BlockSelect: {State: mr.RunFailed, Sentence: "permanent: the select block does not run the  rule yet"},
+		}}
+	hits := strings.Join(mr.CheckRun(run), " ")
+	for _, want := range []string{"read 0 rows from model 2", "blank name", "run failure"} {
+		if !strings.Contains(hits, want) {
+			t.Errorf("missing %q in %s", want, hits)
+		}
+	}
+}

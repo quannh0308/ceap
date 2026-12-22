@@ -211,7 +211,15 @@ func NewHandler(g access.Guarded) http.Handler {
 		RequestErrorHandlerFunc:  writeRequestError,
 		ResponseErrorHandlerFunc: writeError,
 	}
-	strict := gen.NewStrictHandlerWithOptions(g, nil, options)
+	var middlewares []gen.StrictMiddlewareFunc
+	if inner, ok := g.(interface {
+		Inner() gen.StrictServerInterface
+	}); ok {
+		if srv, ok := inner.Inner().(*Server); ok {
+			middlewares = append(middlewares, srv.checkWrites)
+		}
+	}
+	strict := gen.NewStrictHandlerWithOptions(g, middlewares, options)
 	return withCostFamily(gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{ErrorHandlerFunc: writeRequestError}))
 }
 

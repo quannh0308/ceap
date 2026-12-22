@@ -18,22 +18,51 @@ func CheckRun(r Run) []string {
 		blocks = append(blocks, b)
 	}
 	slices.Sort(blocks)
+	if r.State == RunFailed {
+		hits = append(hits, failureHits("run", r.Error)...)
+	}
 	for _, b := range blocks {
-		st := r.Blocks[b]
-		if st.State != RunPassed && st.State != "carried" {
-			continue
-		}
-		line := plain.Text(st.Sentence)
-		if strings.TrimSpace(line) == "" {
-			hits = append(hits, fmt.Sprintf("The %s block passed with no result, so its page shows stock text.", b))
-			continue
-		}
-		for _, l := range plain.Leaks(line) {
-			hits = append(hits, fmt.Sprintf("The %s block's line shows a %s, %q.", b, l.Kind, l.Text))
-		}
-		if st.Verdict == "lost" && !strings.Contains(strings.ToLower(line), "worse") {
-			hits = append(hits, fmt.Sprintf("The %s block lost to its baseline, but its line does not say so.", b))
-		}
+		hits = append(hits, blockHits(r, b)...)
+	}
+	return hits
+}
+
+// blockHits are the page check's hits on one block of a run.
+func blockHits(r Run, b string) []string {
+	st := r.Blocks[b]
+	if st.State == RunFailed {
+		return failureHits(b, st.Sentence)
+	}
+	if st.State != RunPassed && st.State != "carried" {
+		return nil
+	}
+	var hits []string
+	if (b == BlockScore || b == BlockStore) && st.Out == 0 && r.Input.ModelVersion > 0 {
+		hits = append(hits, fmt.Sprintf("The %s block read 0 rows from model %d and still passed, so the run picks from nothing.", b, r.Input.ModelVersion))
+	}
+	line := plain.Text(st.Sentence)
+	if strings.TrimSpace(line) == "" {
+		return append(hits, fmt.Sprintf("The %s block passed with no result, so its page shows stock text.", b))
+	}
+	for _, l := range plain.PageLeaks(line) {
+		hits = append(hits, fmt.Sprintf("The %s block's line shows a %s, %q.", b, l.Kind, l.Text))
+	}
+	if st.Verdict == "lost" && !strings.Contains(strings.ToLower(line), "worse") {
+		hits = append(hits, fmt.Sprintf("The %s block lost to its baseline, but its line does not say so.", b))
+	}
+	return hits
+}
+
+// failureHits checks the words a failed run or block shows: they go through the same wording layer, and must name what
+// they speak of, with no raw form and no blank where a name should be.
+func failureHits(where, text string) []string {
+	if strings.TrimSpace(text) == "" {
+		return nil
+	}
+	line := plain.Failure(text)
+	var hits []string
+	for _, l := range plain.PageLeaks(line) {
+		hits = append(hits, fmt.Sprintf("The %s failure shows a %s, %q.", where, l.Kind, l.Text))
 	}
 	return hits
 }

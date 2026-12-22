@@ -268,6 +268,8 @@ type PageCheck struct {
 	RunID    string    `dynamodbav:"runId"`
 	Hits     []string  `dynamodbav:"hits"`
 	At       time.Time `dynamodbav:"at"`
+	// Kind is "write" for the check of an owner action a page offers, and empty for the check of a run's lines.
+	Kind string `dynamodbav:"kind,omitempty"`
 }
 
 const checkPrefix = "CHECK#"
@@ -284,6 +286,12 @@ func (s *Store) PutPageCheck(ctx context.Context, family string, c PageCheck) er
 		return fmt.Errorf("put the page check of %s: %w", c.RecipeID, err)
 	}
 	return nil
+}
+
+// DeletePageCheck removes a check whose subject reads well again.
+func (s *Store) DeletePageCheck(ctx context.Context, family, id string) error {
+	_, err := s.db.DeleteItem(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.table), Key: key(familyPrefix+family, checkPrefix+id)})
+	return err
 }
 
 // PageChecks are the page checks of a family's recipes.

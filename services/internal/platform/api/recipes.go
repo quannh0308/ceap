@@ -94,6 +94,7 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 		}
 		s.fillSummary(ctx, d, &row)
 		markHidden(ctx, d, r, &row)
+		fillChecks(ctx, d, f, &row)
 		if same := strings.ToLower(row.Title) + "#" + row.Purpose; !test && row.Hidden == nil {
 			if id, ok := first[same]; ok {
 				row.DuplicateOf = &id
@@ -117,6 +118,26 @@ func markHidden(ctx context.Context, d RecipeDeps, r mr.Summary, row *gen.Recipe
 		hidden := true
 		row.Hidden, row.HiddenWhy = &hidden, &why
 	}
+}
+
+func fillChecks(ctx context.Context, d RecipeDeps, f home.Family, row *gen.RecipeSummary) {
+	if checks := recipeChecks(ctx, d, f, row.RecipeId); len(checks) > 0 {
+		row.Checks = &checks
+	}
+}
+
+// recipeChecks is CEAP's own fit check of a recipe's newest version, in words: what keeps it from working as its title
+// says, and the places and times its title names that no rule keeps to.
+func recipeChecks(ctx context.Context, d RecipeDeps, f home.Family, recipeID string) []string {
+	versions, err := d.Store.Versions(ctx, recipeID)
+	if err != nil || len(versions) == 0 {
+		return nil
+	}
+	r, err := versions[len(versions)-1].Recipe()
+	if err != nil {
+		return nil
+	}
+	return mr.FitWords(mr.Fit(r, factsOf(f)))
 }
 
 // missingData says the table a recipe's outcome needs and its family lacks, or "" when it has all it needs.
@@ -304,14 +325,27 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 	if err := s.fillHistory(ctx, d, req.Rid, &out); err != nil {
 		return nil, err
 	}
+	if err := s.finishRecipe(ctx, f, r, shown.Version, &out); err != nil {
+		return nil, err
+	}
+	return gen.GetRecipe200JSONResponse(out), nil
+}
+
+// finishRecipe adds a recipe page's finder runs and CEAP's own checks of it: what keeps the recipe from working as its
+// title says, and the page check of the lines the page shows.
+func (s *Server) finishRecipe(ctx context.Context, f home.Family, r mr.Recipe, version int, out *gen.RecipeDetail) error {
+	if checks := mr.FitWords(mr.Fit(r, factsOf(f))); len(checks) > 0 {
+		out.Checks = &checks
+	}
 	if !slices.ContainsFunc(out.Runs, func(run gen.RecipeRun) bool { return run.Flow == mr.FlowTrain }) {
-		finder, err := s.readFinderRuns(ctx, f, r, shown.Version)
+		finder, err := s.readFinderRuns(ctx, f, r, version)
 		if err != nil {
-			return nil, err
+			return err
 		}
 		out.Runs = append(out.Runs, finder...)
 	}
-	return gen.GetRecipe200JSONResponse(out), nil
+	s.checkRecipePage(ctx, r.Family, plainTitle(f, r.Title), out)
+	return nil
 }
 
 // recipeFamily is the family a recipe page is read under; a family that cannot be read is the id alone.

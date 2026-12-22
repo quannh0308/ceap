@@ -54,11 +54,7 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	if err != nil {
 		return nil, err
 	}
-	listed := map[string]bool{}
-	for i := range rows {
-		listed[rows[i].Family] = true
-	}
-	datasetRows, err := s.listDatasetModelRows(ctx, reach, listed)
+	datasetRows, err := s.listDatasetModelRows(ctx, reach, listedFamilies(rows))
 	if err != nil {
 		return nil, err
 	}
@@ -72,6 +68,9 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 		row.Unit = optional(s.modelUnit(ctx, rows[i].Family, rows[i].Program, rows[i].Ref))
 		out.Items = append(out.Items, row)
 	}
+	if req.Params.Unit == nil {
+		s.checkModelsSurface(ctx, s.liveRecipes(ctx, reach), out.Items)
+	}
 	if req.Params.GroupBy != nil {
 		groups, err := s.groupModels(ctx, out.Items)
 		if err != nil {
@@ -80,6 +79,14 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 		out.Groups = &groups
 	}
 	return gen.ListModels200JSONResponse(out), nil
+}
+
+func listedFamilies(rows []portfolio.Row) map[string]bool {
+	listed := map[string]bool{}
+	for i := range rows {
+		listed[rows[i].Family] = true
+	}
+	return listed
 }
 
 func (s *Server) listLearnedRows(ctx context.Context, reach access.Reach) ([]portfolio.Row, error) {

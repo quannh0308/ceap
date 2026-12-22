@@ -1,0 +1,57 @@
+package modelrecipe
+
+import (
+	"strings"
+	"testing"
+)
+
+func fitWords(r Recipe, f Facts) string {
+	return strings.Join(FitWords(Fit(r, f)), " ")
+}
+
+func TestFitRefusesARecipeThatCanNeverPickOrLearn(t *testing.T) {
+	base := Recipe{Title: "Members who left the club", Purpose: PurposeClassify, Unit: Unit{Kind: UnitSubscriber}, Blocks: map[string]Block{}}
+	facts := Facts{Columns: map[string][]string{"club": {"member_id", "left_club", "tier"}}}
+	noRule := setBlock(base, BlockSelect, `{}`)
+	if got := fitWords(noRule, facts); !strings.Contains(got, "names no rule") {
+		t.Errorf("no select rule: %q", got)
+	}
+	none := setBlock(setBlock(base, BlockSelect, `{"rule":"top_n","n":5}`), BlockTarget, `{"label":"column","condition":"left_club = 'yes'"}`)
+	none = setBlock(none, BlockData, `{"population":"left_club = 'no' and tier = 'gold'"}`)
+	if got := fitWords(none, facts); !strings.Contains(got, "no example of its outcome") {
+		t.Errorf("filter removes every positive: %q", got)
+	}
+	bar := setBlock(base, BlockSelect, `{"rule":"score_at_least","threshold":1.5}`)
+	if got := fitWords(bar, facts); !strings.Contains(got, "can never pick") {
+		t.Errorf("bar no score meets: %q", got)
+	}
+	open := setBlock(base, BlockSelect, `{"rule":"score_at_most"}`)
+	if got := fitWords(open, facts); !strings.Contains(got, "names no bar") {
+		t.Errorf("no bar: %q", got)
+	}
+	good := setBlock(setBlock(base, BlockSelect, `{"rule":"top_n","n":5}`), BlockTarget, `{"label":"column","condition":"left_club = 'yes'"}`)
+	if got := fitWords(good, Facts{Columns: facts.Columns}); got != "" {
+		t.Errorf("a recipe that fits: %q", got)
+	}
+}
+
+func TestFitNamesTitleWordsTheRecipeDoesNotUse(t *testing.T) {
+	r := setBlock(Recipe{Title: "Gadgets likely to open the portal next week", Purpose: PurposeClassify, Unit: Unit{Kind: UnitCustomer}, Blocks: map[string]Block{}},
+		BlockTarget, `{"label":"repurchase","horizonDays":7}`)
+	r = setBlock(r, BlockSelect, `{"rule":"top_n","n":5}`)
+	got := fitWords(r, Facts{Columns: map[string][]string{"sales": {"client_id", "sku", "amount"}}})
+	if !strings.Contains(got, "gadgets, open and portal") || !strings.Contains(got, "order again within 7 days") {
+		t.Errorf("outcome words: %q", got)
+	}
+	z := setBlock(Recipe{Title: "Warn Harbourside riders of slow Tuesday mornings", Purpose: PurposeForecast, Unit: Unit{Kind: UnitZoneHour}, Blocks: map[string]Block{}},
+		BlockTarget, `{"measures":["speed"]}`)
+	z = setBlock(z, BlockSelect, `{"rule":"bottom_n","n":5}`)
+	got = fitWords(z, Facts{Columns: map[string][]string{"rides": {"pickup_zone", "fare"}}, Values: []string{"Harbourside", "Uptown"}})
+	if !strings.Contains(got, "Harbourside, Tuesday and mornings") || strings.Contains(got, "does not learn") {
+		t.Errorf("place and time words: %q", got)
+	}
+	finder := setBlock(Recipe{Title: "Forecast", Purpose: PurposeForecast, Unit: Unit{Kind: UnitZoneHour}, Blocks: map[string]Block{}}, BlockTrain, `{"model":"forecast@rides"}`)
+	if got := fitWords(finder, Facts{Finders: []string{"forecast"}}); got != "" {
+		t.Errorf("a finder recipe: %q", got)
+	}
+}

@@ -1,13 +1,16 @@
 package api
 
 import (
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/findings"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
@@ -23,10 +26,11 @@ var unitColumns = []struct {
 }
 
 func factsOf(f home.Family) mr.Facts {
-	facts := mr.Facts{Units: map[string][]string{}, Columns: map[string][]string{}}
+	facts := mr.Facts{Units: map[string][]string{}, Columns: map[string][]string{}, Finders: slices.Collect(maps.Keys(findings.Titles))}
 	for i := range f.Members {
 		t := f.Members[i].Table
 		facts.Columns[t.Dataset] = tableUnits(facts.Units, t)
+		facts.Words, facts.Values = append(facts.Words, tableWords(f, t)...), append(facts.Values, tableValues(t)...)
 		if p, ok := cube.BuildPlan(t); ok && p.Shape == cube.ShapeTrip {
 			facts.Units[mr.UnitZoneHour] = []string{"place", "day", "hour"}
 		}
@@ -64,4 +68,38 @@ func addUnit(units map[string][]string, column string) {
 			units[u.unit] = []string{column}
 		}
 	}
+}
+
+// tableWords are a table's own words: its row noun, what it is about and what its columns mean.
+func tableWords(f home.Family, t business.Table) []string {
+	out := []string{f.Nouns[t.Dataset], f.Name}
+	if t.Notes != nil {
+		out = append(out, t.Notes.About, t.Notes.RowNoun)
+		for _, m := range t.Notes.Meaning {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// tableValues are the values a table's columns hold most often, leaving out masked and personal columns.
+func tableValues(t business.Table) []string {
+	var personal []string
+	if t.Notes != nil {
+		personal = t.Notes.PII
+		for c := range t.Notes.Personal {
+			personal = append(personal, c)
+		}
+	}
+	var out []string
+	for i := range t.Columns {
+		c := &t.Columns[i]
+		if c.Masked || slices.Contains(personal, c.Name) {
+			continue
+		}
+		for _, v := range c.TopValues {
+			out = append(out, v.Value)
+		}
+	}
+	return out
 }

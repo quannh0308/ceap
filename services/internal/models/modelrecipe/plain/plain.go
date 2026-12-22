@@ -172,9 +172,47 @@ var leaks = []struct {
 	{"reason key", reasonKey},
 }
 
+// pageLeaks are the forms CEAP's own page checks also find: a blank where a name should be, CEAP's error kind, a count
+// of units with no noun, a judge check left in its raw form and a rule expression.
+var pageLeaks = []struct {
+	kind string
+	re   *regexp.Regexp
+}{
+	{"blank name", twoSpace}, {"error kind", regexp.MustCompile(`\b(?:permanent|transient): `)},
+	{"unit count with no noun", regexp.MustCompile(`\b\d[\d,]* (?:scored )?units\b`)},
+	{"raw judge check", regexp.MustCompile(`\b[a-z]+(?: [a-z]+)? -?\d+(?:\.\d+)? against a bar of\b`)},
+	{"rule expression", regexp.MustCompile(`[a-z_]\s?(?:>=|<=|!=|<>|=)\s?'?[\w.]`)}, {"rule expression", regexp.MustCompile(`(?i)\bis not null\b`)},
+}
+
+// PageLeaks lists every raw form Leaks finds, and the forms only CEAP's page checks look for.
+func PageLeaks(line string) []Leak {
+	out := Leaks(line)
+	for _, l := range pageLeaks {
+		for _, m := range l.re.FindAllString(line, -1) {
+			out = append(out, Leak{Kind: l.kind, Text: m})
+		}
+	}
+	return out
+}
+
 // Leak is one raw form found in a line a page shows.
 type Leak struct {
 	Kind, Text string
+}
+
+var (
+	errorKind = regexp.MustCompile(`^(?:permanent|transient|retryable|fatal|error)\s*:\s*`)
+	twoSpace  = regexp.MustCompile(`([a-z]) {2,}([a-z])`)
+)
+
+// Failure words the reason a run or block failed with the same layer, and drops CEAP's own error kind (permanent:) from
+// its front. A blank where a name should be ("the  rule") stays, so Leaks can find it.
+func Failure(s string) string {
+	s = errorKind.ReplaceAllString(strings.TrimSpace(s), "")
+	if s == "" {
+		return s
+	}
+	return Text(strings.ToUpper(s[:1]) + s[1:])
 }
 
 // Leaks lists the raw forms left in a line after Text worded it: a person id, an ISO time, a table id, a snake_case key,

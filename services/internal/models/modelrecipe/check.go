@@ -11,8 +11,14 @@ import (
 )
 
 type Facts struct {
-	Units     map[string][]string
-	Columns   map[string][]string
+	Units   map[string][]string
+	Columns map[string][]string
+	// Words are the family's own words for its tables and columns: row nouns, column meanings and what each table is
+	// about. Values are the values its columns hold most often. Fit reads both to tell a title word the data has.
+	Words  []string
+	Values []string
+	// Finders are the finder names a migrated finder recipe's train model starts with; such a recipe runs its finder.
+	Finders   []string
 	Leakage   []string
 	FeePolicy bool
 }
@@ -53,7 +59,8 @@ func Check(r Recipe, f Facts) []Problem {
 	c.checkRules()
 	c.checkLeakage()
 	c.checkTarget()
-	return c.problems
+	fit, _ := Fit(r, f)
+	return append(c.problems, fit...)
 }
 
 func (c *checker) checkHead() {

@@ -53,6 +53,9 @@ type Guard struct {
 
 func (*Guard) guarded() {}
 
+// Inner is the server the guard stands in front of.
+func (g *Guard) Inner() gen.StrictServerInterface { return g.inner }
+
 // Wrap puts the guard in front of a server.
 func Wrap(inner gen.StrictServerInterface, cfg Config) *Guard {
 	if cfg.Log == nil {

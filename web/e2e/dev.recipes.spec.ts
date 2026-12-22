@@ -127,3 +127,49 @@ test('one click rolls a recipe back to the version or model it replaced', async 
   await expect(page.getByText(new RegExp(kind === 'model' ? `model ${n},` : `Live: version ${n},`))).toBeVisible({ timeout: 30_000 });
   if (shots) await page.screenshot({ path: `${shots}/dev-rollback-${rid}.png`, fullPage: true });
 });
+
+const writeRecipe = process.env.CEAP_E2E_WRITE_RECIPE ?? '';
+
+test('every owner write the recipe list offers works live: Hide, read back, Show it again, read back', async ({ page }) => {
+  test.skip(!writeRecipe, 'needs CEAP_E2E_WRITE_RECIPE, a family/recipe to hide and show again');
+  const [family, rid] = writeRecipe.split('/');
+  const row = () => page.locator('li.recipe-row').filter({ has: page.locator(`a[href$="/recipes/${rid}"]`) });
+  const open = async () => {
+    await page.goto(`/data/${family}/recipes`);
+    await expect(page.getByRole('heading', { level: 1, name: 'Model recipes' })).toBeVisible({ timeout: 30_000 });
+    await expect(row()).toHaveCount(1, { timeout: 30_000 });
+  };
+  await open();
+  await row().getByRole('button', { name: 'Hide' }).click();
+  await expect(row().getByRole('button', { name: 'Show it again' })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  await open();
+  await expect(row().getByRole('button', { name: 'Show it again' })).toBeAttached();
+  if (shots) await page.screenshot({ path: `${shots}/dev-hide-${rid}.png`, fullPage: true });
+  await row().getByRole('button', { name: 'Show it again' }).click({ force: true });
+  await expect(row().getByRole('button', { name: 'Hide' })).toBeAttached({ timeout: 30_000 });
+  await open();
+  await expect(row().getByRole('button', { name: 'Hide' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+const TEST_WORK = /\b(?:Lane [A-Z0-9]+\b|Fixture |S50)/;
+
+for (const width of [1280, 390]) {
+  test(`no list surface at ${width} px shows test work outside its test fold`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    for (const [path, ready] of [['/', 'Your programs'], ['/programs', 'Programs'], ['/models', 'Model portfolio'], ['/reports', 'Reports']] as const) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: ready }).first()).toBeVisible({ timeout: 60_000 });
+      await page.waitForLoadState('networkidle');
+      const shown = await page.locator('main').evaluate((m) => {
+        const clone = m.cloneNode(true) as HTMLElement;
+        clone.querySelectorAll('details').forEach((d) => d.remove());
+        return clone.innerText;
+      });
+      expect(TEST_WORK.exec(shown)?.[0] ?? '', `${path} at ${width} px`).toBe('');
+      await noSideScroll(page);
+      if (shots) await page.screenshot({ path: `${shots}/dev-surface${path.replace(/\//g, '-')}-${width}.png`, fullPage: true });
+    }
+  });
+}
