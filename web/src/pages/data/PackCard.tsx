@@ -43,8 +43,8 @@ function OfferCard({ offers, run, pending }: { offers: { pack: string; reason: s
 /** generalWords says how CEAP reads data no role pack fits: as the kind of data the brief named, when it named one. */
 export function generalWords(domain?: { state: string; title?: string }): string {
   const kind = domain && (domain.state === 'picked' || domain.state === 'owner') ? domain.title : undefined;
-  if (kind) return `CEAP reads this data as ${kind}, with the general roles: no role pack fits it yet.`;
-  return "No role pack fits this data's columns, so CEAP reads it with the general roles.";
+  if (kind) return `CEAP reads this data as ${kind}. No ready-made question set fits it yet, so it asks general questions.`;
+  return "No ready-made question set fits this data's columns, so CEAP asks general questions.";
 }
 
 function GeneralCard({ id }: { id: string }) {
