@@ -190,22 +190,48 @@ def rarest_bar(z: "np.ndarray[tuple[int], np.dtype[np.float64]]") -> float:
     return float(np.quantile(np.abs(z), 1 - RAREST))
 
 
-def scan_group(group: pd.DataFrame, days: "pd.Index[str]", tail: bool = False) -> pd.DataFrame:
-    entity, hour = str(group["entity"].iloc[0]), int(group["hour"].iloc[0])
-    values = fill_days(group, days)
-    if tail:
-        read = readings(group, days)
-        if read is None:
-            return sparse_row(entity, hour)
-        if mostly_zero(read.dropna()):
-            return scan_tail(entity, hour, read.dropna())
-        values, days = read.fillna(float(read.median())), pd.Index(read.index)
+def series_values(
+    group: pd.DataFrame, days: "pd.Index[str]", tail: bool
+) -> "tuple[pd.Series[float], pd.Index[str]] | str":
+    """series_values are the values and days a group is scanned on, or the row kind it is scanned as instead:
+    sparse, or tail for a reading that is zero on most days."""
+    if not tail:
+        return fill_days(group, days), days
+    read = readings(group, days)
+    if read is None:
+        return "sparse"
+    if mostly_zero(read.dropna()):
+        return "tail"
+    return read.fillna(float(read.median())), pd.Index(read.index)
+
+
+def flag_days(
+    values: "pd.Series[float]", days: "pd.Index[str]", tail: bool
+) -> "tuple[Fit, np.ndarray[tuple[int], np.dtype[np.bool_]]] | None":
+    """flag_days is the one rule that marks a day unusual: its robust z is above the bar and, for readings, it is
+    also among the series' rarest days. The scan and its planted-spike check both use it."""
     fit = fit_series(values.to_numpy(), days)
     if fit is None:
+        return None
+    bar = max(Z_FLAG, rarest_bar(fit.z)) if tail else Z_FLAG
+    hit = (np.abs(fit.z) > Z_FLAG) & (np.abs(fit.z) >= bar)
+    return Fit(fit.expected, fit.z, fit.mad * bar / Z_FLAG), hit
+
+
+def scan_group(group: pd.DataFrame, days: "pd.Index[str]", tail: bool = False) -> pd.DataFrame:
+    entity, hour = str(group["entity"].iloc[0]), int(group["hour"].iloc[0])
+    picked = series_values(group, days, tail)
+    if picked == "sparse":
         return sparse_row(entity, hour)
-    hit = np.abs(fit.z) > Z_FLAG
-    if tail:
-        hit &= np.abs(fit.z) >= rarest_bar(fit.z)
+    if picked == "tail":
+        read = readings(group, days)
+        assert read is not None
+        return scan_tail(entity, hour, read.dropna())
+    values, days = picked
+    flagged = flag_days(values, days, tail)
+    if flagged is None:
+        return sparse_row(entity, hour)
+    fit, hit = flagged
     flags = pd.DataFrame(
         {
             "entity": entity,
@@ -244,15 +270,17 @@ def scan_series(points: pd.DataFrame) -> Scan:
 
 
 def inject_one(
-    values: "np.ndarray[tuple[int], np.dtype[np.float64]]",
+    values: "pd.Series[float]",
     at: int,
     size: float,
-    days: "pd.Index[str] | None" = None,
+    days: "pd.Index[str]",
+    tail: bool = False,
 ) -> bool:
-    spiked = values.copy()
-    spiked[at] += size * month_factors(values, month_days(days, len(values)))[at]
-    fit = fit_series(spiked, days)
-    return fit is not None and abs(float(fit.z[at])) > Z_FLAG
+    """inject_one plants one spike on a day of a series and asks the scan's own rule whether it flags that day."""
+    spiked = values.to_numpy(dtype="float64").copy()
+    spiked[at] += size * month_factors(spiked, month_days(days, len(spiked)))[at]
+    flagged = flag_days(pd.Series(spiked, index=values.index), days, tail)
+    return flagged is not None and bool(flagged[1][at])
 
 
 Spike = tuple[tuple[str, int], int, float]
@@ -271,14 +299,27 @@ def plan_spikes(mads: dict[tuple[str, int], float], days: int, seed: int = SEED)
     return plan
 
 
-def spike_recall(points: pd.DataFrame, plan: list[Spike], days: "pd.Index[str]") -> float:
+def spike_recall(
+    points: pd.DataFrame, plan: list[Spike], days: "pd.Index[str]", tail: bool = False
+) -> float:
+    """spike_recall is the share of planted spikes the scan's own rule finds, each on the values and days the scan
+    reads for that series."""
     if not plan:
         return 0.0
     groups = {(str(e), int(h)): g for (e, h), g in points.groupby(["entity", "hour"])}
     found = 0
     for key, at, size in plan:
-        found += inject_one(fill_days(groups[key], days).to_numpy(), at, size, days)
+        picked = series_values(groups[key], days, tail)
+        if isinstance(picked, tuple):
+            found += inject_one(picked[0], spike_at(groups[key], picked[0], at), size, picked[1], tail)
     return found / len(plan)
+
+
+def spike_at(group: pd.DataFrame, values: "pd.Series[float]", at: int) -> int:
+    """spike_at is the position a planted spike goes to: a day the series was read, never a gap the scan fills."""
+    read = values.index.get_indexer(pd.Index(sorted(group["day"].unique())))
+    read = read[read >= 0]
+    return int(read[at % len(read)]) if len(read) else at % len(values)
 
 
 def keep_budget(flags: pd.DataFrame, month: "pd.Series[str]") -> pd.DataFrame:

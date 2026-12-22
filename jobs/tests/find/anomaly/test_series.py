@@ -176,3 +176,31 @@ def test_a_heavy_tailed_reading_flags_at_most_its_rarest_days() -> None:
     group = pd.DataFrame({"entity": "AWND", "hour": -1, "day": days, "value": wind})
     flags = series.scan_group(group, days, tail=True)
     assert 0 < (flags["row"] == "flag").sum() <= series.RAREST * len(days) + 1
+
+
+def heavy_readings() -> tuple[pd.DataFrame, "pd.Index[str]"]:
+    rng = np.random.default_rng(7)
+    days = pd.Index([str(d.date()) for d in pd.date_range("2020-01-01", periods=1400)])
+    values = 20 + 5 * np.sin(np.arange(len(days)) / 58) + rng.standard_t(2, len(days))
+    keep = rng.random(len(days)) > 0.1
+    group = pd.DataFrame({"entity": "air_temp", "hour": -1, "day": days[keep], "value": values[keep]})
+    return group, days
+
+
+def test_the_planted_spike_check_reads_a_heavy_tailed_reading_with_gaps_by_the_scan_rule() -> None:
+    group, days = heavy_readings()
+    scanned = series.summarize(series.scan_group(group, days, tail=True))
+    plan = series.plan_spikes(scanned.mads, len(days))
+    assert plan
+    assert series.spike_recall(group, plan, days, tail=True) >= series.RECALL_BAR
+    picked = series.series_values(group, days, True)
+    assert isinstance(picked, tuple)
+    values, read_days = picked
+    for _, at, size in plan[:8]:
+        at = series.spike_at(group, values, at)
+        day = read_days[at]
+        factor = series.month_factors(values.to_numpy(), series.month_days(read_days, len(values)))[at]
+        planted = group.copy()
+        planted.loc[planted["day"] == day, "value"] += size * factor
+        flagged = set(series.summarize(series.scan_group(planted, days, tail=True)).flags["day"])
+        assert series.inject_one(values, at, size, read_days, True) == (day in flagged)

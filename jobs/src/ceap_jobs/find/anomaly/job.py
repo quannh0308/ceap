@@ -163,18 +163,18 @@ def scan_spark(series: Series, days: "pd.Index[str]") -> tuple[Scan, DataFrame]:
     return summarize(results.toPandas()), chosen
 
 
-def judge_spikes(chosen: DataFrame, scan: Scan, days: "pd.Index[str]") -> Judge:
+def judge_spikes(chosen: DataFrame, scan: Scan, days: "pd.Index[str]", tail: bool) -> Judge:
     plan = plan_spikes(scan.mads, len(days))
     keys = sorted({f"{e}\u0000{h}" for (e, h), _, _ in plan})
     tag = sf.concat_ws("\u0000", sf.col("entity"), sf.col("hour").cast("string"))
     points = chosen.where(tag.isin(keys)).toPandas() if keys else pd.DataFrame()
-    return Judge.at_least(RECALL, spike_recall(points, plan, days), RECALL_BAR)
+    return Judge.at_least(RECALL, spike_recall(points, plan, days, tail), RECALL_BAR)
 
 
 def find_days(series: Series) -> Found:
     days = pd.Index(sorted(r["day"] for r in series.points.select("day").distinct().collect()))
     scan, chosen = scan_spark(series, days)
-    judge = judge_spikes(chosen, scan, days)
+    judge = judge_spikes(chosen, scan, days, series.grain in MEAN_GRAINS)
     series.points.unpersist()
     return Found(time_rows(series, scan), judge)
 
