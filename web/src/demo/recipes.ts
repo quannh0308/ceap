@@ -97,6 +97,7 @@ export function buildRecipeHandlers(base: string, state: RecipesState, known: (i
   const p = `${base}/families/:id/recipes`;
   return [
     http.get(p, ({ params }) => HttpResponse.json({ recipes: known(String(params.id)) ? [{ recipeId: RID, title: 'Busy zone-hours in the next 7 days', purpose: 'forecast', unit: 'zone-hour', live: detailOf(of(String(params.id))).live, championMetric: 'WAPE 18.3%', lastListSize: 10 }] : [] })),
+    http.post(p, () => HttpResponse.json({ saved: false, problems: [{ field: 'prompt', reason: 'The demo does not make new recipes; the dev and live stages do.' }] })),
     http.get(`${p}/:rid`, ({ params }) => HttpResponse.json(detailOf(of(String(params.id))))),
     http.post(`${p}/:rid/accept`, async ({ params, request }) => HttpResponse.json({ move: moveTo(of(String(params.id)), 'accept', (await request.json()) as { recipeVersion?: number }) })),
     http.post(`${p}/:rid/rollback`, async ({ params, request }) => HttpResponse.json({ move: moveTo(of(String(params.id)), 'rollback', (await request.json()) as { recipeVersion?: number }) })),

@@ -116,3 +116,12 @@ export function useProposeBlock(id: string, rid: string) {
     onSuccess: refresh,
   });
 }
+
+export function useCreateRecipe(id: string) {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async (prompt: string) => readData(await api.POST('/families/{id}/recipes', { params: { path: { id } }, body: { prompt } })),
+    onSuccess: (saved) => { if (saved.saved) void client.invalidateQueries({ queryKey: ['recipes', id] }); },
+  });
+}
