@@ -23,7 +23,7 @@ interface PageProps {
 
 function useMe(): string[] {
   const claims = readClaims(useSession().idToken);
-  return [claims.email, claims.username].filter((v): v is string => !!v);
+  return [claims.email, claims.username, claims.sub].filter((v): v is string => !!v);
 }
 
 function liveWords(d: RecipeDetail, me: string[]): string {
@@ -89,7 +89,7 @@ function RunButton({ family, recipeId, detail, chain }: PageProps & { chain: Cha
   );
 }
 
-function Chain({ family, recipeId, detail, chain }: PageProps & { chain: (typeof CHAINS)[number] }) {
+function Chain({ family, recipeId, detail, chain, me }: PageProps & { chain: (typeof CHAINS)[number] }) {
   const recipe = detail.recipe as RecipeJson;
   const schedule = scheduleOf(recipe, chain.flow);
   const next = nextRun(schedule, new Date());
@@ -108,7 +108,7 @@ function Chain({ family, recipeId, detail, chain }: PageProps & { chain: (typeof
         {chain.blocks.map((b) => (
           <BlockCard key={b} family={family} recipeId={recipeId} block={b} view={viewBlock(detail.runs, chain.flow, b, chain.blocks)}
             source={recipe.blocks?.[b]?.source} sentence={detail.words.find((w) => w.block === b)?.sentence}
-            next={chain.chain === 'experiment' ? undefined : next} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} />
+            next={chain.chain === 'experiment' ? undefined : next} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} me={me} />
         ))}
       </ol>
     </section>

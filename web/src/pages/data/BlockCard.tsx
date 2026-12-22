@@ -18,6 +18,7 @@ export interface BlockCardProps {
   next?: Date;
   swappable: boolean;
   approve: boolean;
+  me: string[];
 }
 
 function FilterReasons({ family, recipeId, view }: { family: string; recipeId: string; view: BlockView }) {
@@ -58,7 +59,7 @@ function stateLabel(view: BlockView): string {
   return view.state[0].toUpperCase() + view.state.slice(1);
 }
 
-export function BlockCard({ family, recipeId, block, view, source, sentence, next, swappable, approve }: BlockCardProps) {
+export function BlockCard({ family, recipeId, block, view, source, sentence, next, swappable, approve, me }: BlockCardProps) {
   const open = `/data/${family}/recipes/${recipeId}?block=${block}`;
   const facts = [costWords(view.block), countWords(view.block)].filter(Boolean).join(' · ');
   const said = [view.block?.sentence, sentence, BLOCK_ROLES[block]].find(Boolean);
@@ -69,8 +70,8 @@ export function BlockCard({ family, recipeId, block, view, source, sentence, nex
         <Chip tone={STATE_TONES[view.state]}>{stateLabel(view)}</Chip>
       </header>
       <p className="block-source"><Chip>{sourceWords(source)}</Chip></p>
-      <p className="block-sentence">{plainSentence(said ?? '')}</p>
-      {view.reason && <p className="block-error">{plainSentence(view.reason)}</p>}
+      <p className="block-sentence">{plainSentence(said ?? '', me)}</p>
+      {view.reason && <p className="block-error">{plainSentence(view.reason, me)}</p>}
       {block === 'filter' && <FilterReasons family={family} recipeId={recipeId} view={view} />}
       <BlockTimes view={view} next={next} />
       {facts && <p className="block-facts">{facts}</p>}

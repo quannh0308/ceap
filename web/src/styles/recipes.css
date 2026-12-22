@@ -132,6 +132,36 @@
   gap: var(--space-1);
 }
 
+.recipe-form {
+  display: grid;
+  gap: var(--space-3);
+  max-width: 420px;
+  justify-items: start;
+}
+
+.recipe-field {
+  display: grid;
+  gap: var(--space-1);
+  width: 100%;
+}
+
+.recipe-field input[type='text'],
+.recipe-field input[type='number'] {
+  box-sizing: border-box;
+  width: 100%;
+  padding: var(--space-2);
+}
+
+.recipe-field-check {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.recipe-engineer {
+  margin-top: var(--space-3);
+}
+
 .recipe-settings textarea {
   width: 100%;
   box-sizing: border-box;

@@ -5,7 +5,7 @@ import { Card } from '../../ui/Surfaces';
 import { useProposeBlock, useStartRecipeRun } from './recipeQueries';
 import {
   BLOCK_ROLES, BLOCK_TITLES, CHAINS, blockSettings, blockVersions, isSwappable, liveVersion, newestVersion, proposedVersion, settingsDiff,
-  settingsWords, sourceWords,
+  settingLabel, settingsWords, sourceWords,
   type BlockName, type RecipeDetail, type RecipeJson,
 } from './recipeWords';
 
@@ -39,7 +39,7 @@ function Versions({ family, recipeId, detail, block }: DetailProps) {
       <ol className="recipe-moves">
         {[...versions].reverse().map((v) => (
           <li key={`${v.recipeVersion}-${v.blockVersion}`}>
-            <span>{`Block version ${v.blockVersion}, from recipe version ${v.recipeVersion}, ${v.source}${v.accepted ? ', was live' : ''}. ${v.sentence}`}</span>
+            <span>{`Block version ${v.blockVersion}, from recipe version ${v.recipeVersion}, ${v.source}${v.live ? ', is live' : v.accepted ? ', was live' : ''}. ${v.sentence}`}</span>
             {v !== current && (
               <Button variant="text" disabled={propose.isPending}
                 onClick={() => propose.mutate({ block, source: v.rawSource, settings: v.settings, acceptAfter: v.accepted })}>
@@ -83,11 +83,34 @@ function parseSettings(text: string): Record<string, unknown> | undefined {
   }
 }
 
+type Scalar = string | number | boolean;
+
+function isScalar(v: unknown): v is Scalar {
+  return typeof v === 'string' || typeof v === 'number' || typeof v === 'boolean';
+}
+
+function Field({ name, value, onChange }: { name: string; value: Scalar; onChange: (v: Scalar) => void }) {
+  const label = settingLabel(name);
+  if (typeof value === 'boolean') {
+    return <label className="recipe-field recipe-field-check"><input type="checkbox" checked={value} onChange={(e) => onChange(e.target.checked)} /> {label}</label>;
+  }
+  if (typeof value === 'number') {
+    return <label className="recipe-field">{label}<input type="number" value={value} onChange={(e) => onChange(e.target.value === '' ? 0 : Number(e.target.value))} /></label>;
+  }
+  return <label className="recipe-field">{label}<input type="text" value={value} onChange={(e) => onChange(e.target.value)} /></label>;
+}
+
 function Change({ family, recipeId, block, settings }: { family: string; recipeId: string; block: BlockName; settings?: Record<string, unknown> }) {
+  const [form, setForm] = useState<Record<string, unknown>>(settings ?? {});
   const [text, setText] = useState(JSON.stringify(settings ?? {}, null, 2));
   const [bad, setBad] = useState(false);
   const propose = useProposeBlock(family, recipeId);
-  const save = () => {
+  const fields = Object.entries(form).filter(([, v]) => isScalar(v)).sort(([a], [b]) => a.localeCompare(b)) as [string, Scalar][];
+  const saveForm = () => {
+    setBad(false);
+    propose.mutate({ block, source: 'prompt', settings: form });
+  };
+  const saveJson = () => {
     const parsed = parseSettings(text);
     setBad(!parsed);
     if (parsed) propose.mutate({ block, source: 'prompt', settings: parsed });
@@ -95,8 +118,17 @@ function Change({ family, recipeId, block, settings }: { family: string; recipeI
   return (
     <section aria-label="Change this block">
       <h3>Change this block</h3>
-      <label className="recipe-settings">Settings<textarea value={text} rows={6} onChange={(e) => setText(e.target.value)} /></label>
-      <Button variant="tonal" onClick={save} disabled={propose.isPending}>Propose this change</Button>
+      {fields.length > 0 ? (
+        <div className="recipe-form">
+          {fields.map(([k, v]) => <Field key={k} name={k} value={v} onChange={(x) => setForm({ ...form, [k]: x })} />)}
+          <Button variant="tonal" onClick={saveForm} disabled={propose.isPending}>Propose this change</Button>
+        </div>
+      ) : <p className="muted">This block has no simple setting to change here. An engineer can change it below.</p>}
+      <details className="recipe-engineer">
+        <summary>Engineer: change every setting as JSON</summary>
+        <label className="recipe-settings">Settings<textarea value={text} rows={6} onChange={(e) => setText(e.target.value)} /></label>
+        <Button variant="text" onClick={saveJson} disabled={propose.isPending}>Propose the JSON</Button>
+      </details>
       {bad && <p role="alert">These settings are not valid. Check the brackets and quotes.</p>}
       {propose.isError && <p role="alert">{propose.error.message}</p>}
       <SaveResult saved={propose.data} waits />

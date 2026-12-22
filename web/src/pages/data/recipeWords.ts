@@ -213,11 +213,18 @@ export function whenWords(d: Date): string {
 }
 
 const OPAQUE_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-|^[A-Za-z0-9_-]{20,}$/;
+const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/g;
 
 /** personWords names who made a change: you, a teammate when CEAP holds only an id, or their address. */
 export function personWords(by: string, me: string[]): string {
   if (by === 'you' || me.includes(by)) return 'you';
+  if (by === 'migration') return 'CEAP, when it moved your models into recipes';
   return OPAQUE_ID.test(by) ? 'a teammate' : by;
+}
+
+/** peopleWords names each person id inside a server sentence, so "(accept by <id>)" reads "(accepted by you)". */
+export function peopleWords(text: string, me: string[] = []): string {
+  return text.replace(/\baccept by\b/g, 'accepted by').replace(UUID, (id) => personWords(id, me));
 }
 
 function byWords(by: string, me: string[]): string {
@@ -268,17 +275,18 @@ export interface BlockVersion {
   sentence: string;
   settings?: Record<string, unknown>;
   accepted: boolean;
+  live: boolean;
 }
 
 function recipeOf(v: RecipeVersionInfo): RecipeJson | undefined {
   return v.recipe as RecipeJson | undefined;
 }
 
-function versionOf(v: RecipeVersionInfo, block: BlockName, accepted: Set<number>): BlockVersion {
+function versionOf(v: RecipeVersionInfo, block: BlockName, accepted: Set<number>, live?: number): BlockVersion {
   const b: RecipeBlockJson = recipeOf(v)?.blocks?.[block] ?? {};
   const rawSource = (b.source ?? 'default') as BlockVersion['rawSource'];
   const { sentence = '' } = blockSettings(v, block);
-  return { blockVersion: b.version ?? 1, recipeVersion: v.version, source: sourceWords(rawSource), rawSource, sentence, settings: b.settings, accepted: accepted.has(v.version) };
+  return { blockVersion: b.version ?? 1, recipeVersion: v.version, source: sourceWords(rawSource), rawSource, sentence, settings: b.settings, accepted: accepted.has(v.version), live: v.version === live };
 }
 
 function sameBlock(a: BlockVersion, b: BlockVersion): boolean {
@@ -290,9 +298,12 @@ export function blockVersions(detail: RecipeDetail, block: BlockName): BlockVers
   const accepted = new Set([...detail.moves.map((m) => m.to.recipeVersion), ...(detail.live ? [detail.live.recipeVersion] : [])]);
   const out: BlockVersion[] = [];
   for (const v of [...detail.versions].sort((a, b) => a.version - b.version)) {
-    const next = versionOf(v, block, accepted);
+    const next = versionOf(v, block, accepted, detail.live?.recipeVersion);
     const last = out[out.length - 1];
-    if (last && sameBlock(last, next)) last.accepted ||= next.accepted;
+    if (last && sameBlock(last, next)) {
+      last.accepted ||= next.accepted;
+      last.live ||= next.live;
+    }
     else out.push(next);
   }
   return out;
@@ -320,10 +331,56 @@ export function proposedVersion(detail: RecipeDetail): RecipeVersionInfo | undef
   return newest && newest.version > live ? newest : undefined;
 }
 
-function settingWords(v: unknown): string {
+function listWords(items: string[]): string {
+  if (items.length < 2) return items.join('');
+  return `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+const BAR = /^([a-z_]+)\s*(>=|<=|>|<)\s*([\d.]+)\s*(.*)$/;
+const BAR_METRICS: Record<string, (n: number) => string> = {
+  wape_gain: (n) => `the new forecast must miss by at least ${Math.round(n * 100)}% less than repeating the same hour a week earlier`,
+  auc: (n) => `the new model must rank at least ${Math.round(n * 100)} of 100 pairs the right way round`,
+  gain: (n) => `the new model must do at least ${Math.round(n * 100)}% better than the rule it replaces`,
+};
+
+/** barWords says a judge bar such as "wape_gain >= 0.10 every measure and band" in plain words. */
+export function barWords(bar: string): string {
+  const m = BAR.exec(bar.trim());
+  if (!m) return bar;
+  const [, metric, op, value, rest] = m;
+  const said = BAR_METRICS[metric]?.(Number(value)) ?? `${settingName(metric)} must be ${op.startsWith('<') ? 'at most' : 'at least'} ${value}`;
+  const where = /every measure and band/.test(rest) ? ', on every measure and every day band' : rest ? `, ${rest}` : '';
+  return `${said}${where}`;
+}
+
+function lagWords(lags: Record<string, unknown>): string {
+  return Object.entries(lags).map(([days, back]) => {
+    const list = Array.isArray(back) ? listWords(back.map(String)) : settingWords(back);
+    return `for days ${days.replace('-', ' to ')}, the same hour ${list} days earlier`;
+  }).join('; ');
+}
+
+function objectWords(v: object, key: string): string {
+  if (key === 'lags') return lagWords(v as Record<string, unknown>);
+  const parts = Object.entries(v as Record<string, unknown>).map(([k, x]) => `${settingName(k)} ${settingWords(x, k)}`);
+  return parts.length === 0 ? 'none' : parts.join('; ');
+}
+
+function scalarWords(v: string | number | boolean, key: string): string {
+  if (typeof v === 'boolean') return v ? 'yes' : 'no';
+  return key === 'bar' && typeof v === 'string' ? barWords(v) : String(v);
+}
+
+function settingWords(v: unknown, key = ''): string {
   if (v === undefined || v === null) return 'not set';
-  if (typeof v === 'object') return JSON.stringify(v);
-  return String(v);
+  if (Array.isArray(v)) return v.length === 0 ? 'none' : listWords(v.map((x) => settingWords(x)));
+  return typeof v === 'object' ? objectWords(v, key) : scalarWords(v as string | number | boolean, key);
+}
+
+/** settingLabel is a setting's name as a form label, such as "Top n" for top_n. */
+export function settingLabel(k: string): string {
+  const name = settingName(k);
+  return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
 function settingName(k: string): string {
@@ -334,15 +391,15 @@ function settingName(k: string): string {
 export function settingsDiff(live?: Record<string, unknown>, proposed?: Record<string, unknown>): string[] {
   const keys = [...new Set([...Object.keys(live ?? {}), ...Object.keys(proposed ?? {})])].sort();
   return keys.filter((k) => JSON.stringify(live?.[k]) !== JSON.stringify(proposed?.[k]))
-    .map((k) => `${settingName(k)}: ${settingWords(live?.[k])} becomes ${settingWords(proposed?.[k])}`);
+    .map((k) => `${settingName(k)}: ${settingWords(live?.[k], k)} becomes ${settingWords(proposed?.[k], k)}`);
 }
 
 /** settingsWords says a block's settings in words, one per line. */
 export function settingsWords(settings?: Record<string, unknown>): string[] {
-  return Object.entries(settings ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${settingName(k)}: ${settingWords(v)}`);
+  return Object.entries(settings ?? {}).sort(([a], [b]) => a.localeCompare(b)).map(([k, v]) => `${settingName(k)}: ${settingWords(v, k)}`);
 }
 
-const TABLE_ID = /\bds_[a-z0-9_]+\b/g;
+const TABLE_ID = /\b(?:ceap\.)?ds_[a-z0-9_]+\b/g;
 const BARE_NUMBER = /(^|[^\d.,:-])(\d{4,})(?![\d:-])/g;
 
 function tableWords(id: string): string {
@@ -353,8 +410,8 @@ function tableWords(id: string): string {
 
 /** plainSentence formats a block's sentence for a reader: a table id reads as words, and a long bare count gets its
  * commas, while dates, times and years stay as written. */
-export function plainSentence(text: string): string {
-  return text.replace(TABLE_ID, tableWords).replace(BARE_NUMBER, (all, lead: string, n: string) => {
+export function plainSentence(text: string, me: string[] = []): string {
+  return peopleWords(text, me).replace(TABLE_ID, tableWords).replace(BARE_NUMBER, (all, lead: string, n: string) => {
     if (n.length === 4 && /^(19|20)\d\d$/.test(n)) return all;
     return lead + count(Number(n));
   });

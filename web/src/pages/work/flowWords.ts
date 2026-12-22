@@ -45,6 +45,24 @@ export function describeTrouble(f: Flow): string | undefined {
   return lines.length > 0 ? lines.join(' ') : undefined;
 }
 
+function listWords(items: string[]): string {
+  return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} and ${items[items.length - 1]}`;
+}
+
+const GO_LAGS = /lags map\[((?:[\w-]+:\[[\d ]*\]\s*)+)\]/g;
+const GO_LAG = /([\w-]+):\[([\d ]*)\]/g;
+
+/** plainStepText reads a step line for an owner: a lag map the server printed raw reads as words, and a table name
+ * that lost its id reads as your data. */
+export function plainStepText(text: string): string {
+  return text
+    .replace(GO_LAGS, (_all, body: string) => {
+      const bands = [...body.matchAll(GO_LAG)].map(([, days, back]) => `for days ${days.replace('-', ' to ')} the same hour ${listWords(back.trim().split(/\s+/))} days earlier`);
+      return `past values (${bands.join('; ')})`;
+    })
+    .replace(/\bceap\.a CEAP table\b/g, 'your data table');
+}
+
 const SOURCE_WORDS: Record<string, string> = {
   execution: 'Step Functions execution startDate and stopDate',
   job_run: 'Glue job run StartedOn and CompletedOn',
@@ -122,12 +140,17 @@ export function resolveLink(id: string, link?: string): string | undefined {
 
 const SERVICE_ICONS: Record<string, string> = { stepfunctions: 'stepfunctions', glue: 'glue', eventbridge: 'eventbridge', scheduler: 'scheduler', lambda: 'lambda', run_status: 'run_status' };
 
+function stepText(text?: string): string | undefined {
+  if (!text) return undefined;
+  if (/^measuring\b/i.test(text)) return `Still measuring: ${text.replace(/^measuring,?\s*/i, '')}.`;
+  return plainStepText(text);
+}
+
 function stepLine(s: FlowStep): string {
   if (s.state === 'failed') return s.reason ?? 'This step failed.';
-  if (/^measuring\b/i.test(s.text ?? '')) return `Still measuring: ${(s.text ?? '').replace(/^measuring,?\s*/i, '')}.`;
   if (s.state === 'waiting_for_you') return s.needs ?? 'It waits for you.';
   const time = s.typicalSeconds ? `typical ${describeSeconds(s.typicalSeconds)}` : s.lastSeconds ? `last ${describeSeconds(s.lastSeconds)}` : '';
-  return [s.text, time].filter(Boolean).join(' · ');
+  return [stepText(s.text), time].filter(Boolean).join(' · ');
 }
 
 export function toStepCards(id: string, f: Flow, engineer: boolean): DiagramCardData[] {
