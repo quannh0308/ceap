@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
-import { Card, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
+import { Card, ErrorState, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { useCreateRecipe, useRecipes } from './recipeQueries';
 import { PURPOSE_WORDS, modelWords, unitWords, type RecipeSummary } from './recipeWords';
 import '../../styles/recipes.css';
@@ -57,13 +57,22 @@ function RecipeRow({ family, r }: { family: string; r: RecipeSummary }) {
 
 /** Recipes lists the family's model recipes with their purpose, unit, live model error and last target list size. */
 function RecipeList({ family, recipes }: { family: string; recipes: RecipeSummary[] }) {
-  if (recipes.length === 0) return <PromptBox family={family} first />;
+  const real = recipes.filter((r) => !r.test);
+  const tests = recipes.filter((r) => r.test);
   return (
     <>
-      <Card label="Recipes">
-        <ul className="recipe-list">{recipes.map((r) => <RecipeRow key={r.recipeId} family={family} r={r} />)}</ul>
-      </Card>
-      <PromptBox family={family} first={false} />
+      {real.length > 0 && (
+        <Card label="Recipes">
+          <ul className="recipe-list">{real.map((r) => <RecipeRow key={r.recipeId} family={family} r={r} />)}</ul>
+        </Card>
+      )}
+      <PromptBox family={family} first={real.length === 0} />
+      {tests.length > 0 && (
+        <Fold title={`Test recipes (${tests.length})`}>
+          <p className="muted">Recipes a build or a check made to test CEAP. They are kept for the record; you can leave them alone.</p>
+          <ul className="recipe-list">{tests.map((r) => <RecipeRow key={r.recipeId} family={family} r={r} />)}</ul>
+        </Fold>
+      )}
     </>
   );
 }

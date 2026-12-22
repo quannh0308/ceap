@@ -156,3 +156,14 @@ test('a prompt CEAP cannot fill says why, and the list keeps its prompt box', as
   await userEvent.click(within(box).getByRole('button', { name: 'Make the recipe' }));
   expect(await within(box).findByRole('alert')).toHaveTextContent('CEAP could not make this recipe: The demo does not make new recipes');
 });
+
+test('test recipes sit under a closed Test recipes fold, after the real ones', async () => {
+  const row = (recipeId: string, title: string, test?: boolean) => ({ recipeId, title, purpose: 'forecast', unit: 'zone-hour', ...(test ? { test } : {}) });
+  server.use(http.get(`${API}/families/:id/recipes`, () => HttpResponse.json({ recipes: [row('real', 'Busy zone-hours'), row('lane-t', 'Lane T: train check', true)] })));
+  renderApp('/data/olist_orders/recipes');
+  const real = await screen.findByRole('link', { name: 'Busy zone-hours' });
+  expect(within(screen.getByRole('region', { name: 'Recipes' })).getByRole('link', { name: 'Busy zone-hours' })).toBe(real);
+  const fold = screen.getByText('Test recipes (1)').closest('details') as HTMLElement;
+  expect(fold).not.toHaveAttribute('open');
+  expect(within(fold).getByRole('link', { name: 'Lane T: train check', hidden: true })).toBeInTheDocument();
+});
