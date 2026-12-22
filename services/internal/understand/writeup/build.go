@@ -10,10 +10,6 @@ const practiceScore = 1.5
 
 var finderMetric = map[string]string{"changes": "volume"}
 
-// volumeStories count how much data there is, such as how many kinds of reading a station keeps; they stay in the
-// evidence and never fill Learnt.
-var volumeStories = map[string]bool{"kinds": true}
-
 // learntFacts builds a fact from each story statement, answered question, judged finding, model and practice that set
 // its state. A practice takes over the answer its check reads, so one record backs one fact.
 func learntFacts(in *Inputs) []Fact {
@@ -26,9 +22,6 @@ func learntFacts(in *Inputs) []Fact {
 		}
 	}
 	for i, s := range in.Story {
-		if volumeStories[s.ID] {
-			continue
-		}
 		f := newFact("story:"+s.ID, "story", SectionLearnt, s.Text)
 		f.Metric, f.Link, f.ReadAs = s.ID, linkOr(s.Link, "#story"), asides(s.Text)
 		f.Score = rankWeight(i+1) + effectSize(f.Text)

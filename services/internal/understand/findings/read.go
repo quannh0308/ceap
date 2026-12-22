@@ -85,7 +85,7 @@ func outputSQL(dataset string, version int, r Run) string {
 	case Segments:
 		return fmt.Sprintf(`SELECT entity_kind, coalesce(name, ''), size FROM %s %s AND row_kind = 'group' ORDER BY size DESC LIMIT 12`, t, where)
 	case Anomalies:
-		return fmt.Sprintf(`SELECT row_kind, series, at, entity_kind, value, expected, flagged, eligible, label_share, c FROM (SELECT row_kind, coalesce(series, '') AS series, coalesce(CAST(at AS varchar), '') AS at, coalesce(entity_kind, '') AS entity_kind, value, expected, flagged, eligible, label_share, count(*) OVER (PARTITION BY row_kind) AS c, row_number() OVER (PARTITION BY row_kind ORDER BY score DESC NULLS LAST, flagged DESC NULLS LAST) AS n FROM %s %s AND row_kind IN ('time', 'entity_summary', 'time_summary')) WHERE n = 1`, t, where)
+		return fmt.Sprintf(`SELECT row_kind, series, at, entity_kind, value, expected, flagged, eligible, label_share, c, basis FROM (SELECT row_kind, coalesce(series, '') AS series, coalesce(CAST(at AS varchar), '') AS at, coalesce(entity_kind, '') AS entity_kind, value, expected, flagged, eligible, label_share, count(*) OVER (PARTITION BY row_kind) AS c, coalesce(entity_key, '') AS basis, row_number() OVER (PARTITION BY row_kind ORDER BY score DESC NULLS LAST, flagged DESC NULLS LAST) AS n FROM %s %s AND row_kind IN ('time', 'entity_summary', 'time_summary')) WHERE n = 1`, t, where)
 	case Changes:
 		return fmt.Sprintf(`WITH base AS (SELECT row_kind, measure, grain, CAST(at AS varchar) AS at, before, after, coalesce(dimension, '') AS dimension, coalesce(value, '') AS value, part FROM %s %s AND row_kind IN ('change', 'count_part')), points AS (SELECT *, coalesce(lag(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS since, coalesce(lead(at) OVER (PARTITION BY measure, grain ORDER BY at), '') AS until FROM base WHERE row_kind = 'change'), biggest AS (SELECT * FROM (SELECT *, at >= CAST(date_add('year', -1, CAST(max(at) OVER () AS timestamp)) AS varchar) AS recent FROM points) ORDER BY recent DESC, abs(after - before) / nullif(abs(before), 0) DESC NULLS LAST LIMIT 1) SELECT row_kind, measure, grain, at, before, after, dimension, value, part, since, until FROM biggest UNION ALL (SELECT b.*, '', '' FROM base b JOIN biggest c ON b.at = c.at AND b.measure = c.measure WHERE b.row_kind = 'count_part' ORDER BY abs(b.part) DESC LIMIT 1)`, t, where)
 	default:
@@ -137,6 +137,7 @@ func readUnusual(rows []readout.Row) *Unusual {
 		switch r[0] {
 		case "time":
 			u.HasTime, u.Series, u.At, u.Value, u.Expected, u.TimeFlags = true, r[1], readTime(r[2]), readFloat(r[4]), readFloat(r[5]), int64(readFloat(r[9]))
+			u.Falls = len(r) > 10 && r[10] == fallsBasis
 		case "time_summary":
 			u.Grain = r[1]
 		case "entity_summary":

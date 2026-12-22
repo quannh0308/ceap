@@ -7,7 +7,6 @@ import (
 	"fmt"
 	"net/http"
 	"slices"
-	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/models/brain"
@@ -15,6 +14,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/models/recipelists"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
+	"github.com/quannh0308/ceap/services/internal/understand/writeup"
 )
 
 type RecipeFlows interface {
@@ -94,10 +94,9 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 	return gen.ListRecipes200JSONResponse(out), nil
 }
 
-// isTestRecipe is whether a build made the recipe to test a lane or as a fixture: its id starts s50, or its title
-// names a lane or a fixture.
+// isTestRecipe is the recipe list's test flag; the brief leaves the same test work out with the same rule.
 func isTestRecipe(id, title string) bool {
-	return strings.HasPrefix(id, "s50") || strings.HasPrefix(title, "Lane ") || strings.HasPrefix(title, "Fixture ")
+	return writeup.TestWork(id, title)
 }
 
 func liveOf(l mr.Live) *gen.RecipeLive {

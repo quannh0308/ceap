@@ -95,6 +95,8 @@ type Statement struct {
 	Unit  string  `json:"unit,omitempty"`
 	Value float64 `json:"value"`
 	Link  string  `json:"link,omitempty"`
+	// SQL is the statement's source query on the data lake, which the self-check runs again.
+	SQL string `json:"sql,omitempty"`
 }
 
 // Answer is one 46b answered question.

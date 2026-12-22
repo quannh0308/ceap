@@ -10,6 +10,7 @@ from pyspark.sql import functions as sf
 
 from ceap_jobs.find.anomaly.entities import Scored, label_shares, score_entities
 from ceap_jobs.find.anomaly.series import (
+    FALLS,
     RECALL_BAR,
     RESULT_SCHEMA,
     Scan,
@@ -134,7 +135,7 @@ def time_rows(series: Series, scan: Scan) -> list[dict[str, Any]]:
             "series": series_name(str(f["entity"]), int(f["hour"])),
             "at": to_time(str(f["day"]), int(f["hour"])),
             "entity_kind": series.kind or None,
-            "entity_key": None,
+            "entity_key": FALLS if f["row"] == FALLS else None,
             "value": float(f["value"]),
             "expected": float(f["expected"]),
             "score": float(f["score"]),

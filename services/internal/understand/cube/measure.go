@@ -476,13 +476,6 @@ func ReadingValue(code string, raw float64) string {
 	return mm(math.Round(raw/e.Scale*10)/10) + " mm"
 }
 
-// FallsOnSomeDays is whether a reading is zero on most days, as rain and snow are: its usual value is the one of a
-// day it falls.
-func FallsOnSomeDays(code string) bool {
-	e, ok := elements[code]
-	return ok && e.Unit == UnitMm
-}
-
 // KnownElements are the reading codes CEAP knows, sorted, as a SQL list such as 'PRCP', 'SNOW'.
 func KnownElements() string {
 	codes := slices.Sorted(maps.Keys(elements))

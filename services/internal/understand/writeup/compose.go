@@ -28,7 +28,9 @@ type Writer struct {
 	Conv     llm.Converser
 	Model    string
 	Words    LiveWords
-	Now      func() time.Time
+	// Lines runs the self-check's source queries; nil checks the rules only.
+	Lines QueryRunner
+	Now   func() time.Time
 }
 
 // composition is one rebuild: the picked facts by placeholder id and what each section became.
@@ -39,6 +41,8 @@ type composition struct {
 	order map[string][]string
 	rec   *Stored
 	done  map[string]bool
+	ctx   context.Context
+	lines QueryRunner
 	// unfit counts the actions that passed their checks but did not fit the Suggests budget.
 	unfit int
 }
@@ -56,6 +60,7 @@ func (w *Writer) Compose(ctx context.Context, family string) error {
 
 func (w *Writer) compose(ctx context.Context, in *Inputs) *Stored {
 	c := newComposition(in, w.now())
+	c.ctx, c.lines = ctx, w.Lines
 	c.pickFacts()
 	l := linker{conv: w.Conv, model: w.Model}
 	req := c.request()
@@ -153,9 +158,21 @@ func (c *composition) keep(facts []Fact, prefix string) []Fact {
 			c.rec.Dropped = append(c.rec.Dropped, Dropped{Key: f.Key, Reason: strings.Join(r.Failed, ", ")})
 			continue
 		}
+		if why := c.learntCheck(prefix, &f); why != "" {
+			c.rec.Dropped = append(c.rec.Dropped, Dropped{Key: f.Key, Reason: why})
+			continue
+		}
 		out = append(out, f)
 	}
 	return out
+}
+
+// learntCheck runs the self-check on the Learnt candidates, the facts and the finder skips.
+func (c *composition) learntCheck(prefix string, f *Fact) string {
+	if prefix != "c" && prefix != "k" {
+		return ""
+	}
+	return c.selfCheck(f)
 }
 
 func (c *composition) add(section, prefix string, facts []Fact) {

@@ -1,0 +1,104 @@
+package writeup
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+)
+
+var timeKeys = map[string]bool{"readAt": true, "last": true, "next": true, "writtenAt": true}
+
+// walkTexts calls each with every string value of a JSON payload and the key that holds it.
+func walkTexts(v any, key string, each func(key, text string)) {
+	switch x := v.(type) {
+	case map[string]any:
+		for k, y := range x {
+			walkTexts(y, k, each)
+		}
+	case []any:
+		for _, y := range x {
+			walkTexts(y, key, each)
+		}
+	case string:
+		each(key, x)
+	}
+}
+
+func TestNoBriefPayloadNamesAnAWSServiceARawTimeOrTestWork(t *testing.T) {
+	for _, fam := range []string{"nyc_yellow", "card_history", "fin_account", "hdfs_1b", "paysim_full", "telco_subscribers"} {
+		w, _ := writerFor(t, fam, nil)
+		b := composeRead(t, w, fam)
+		b.Built.Items = append(b.Built.Items, BuiltLine{Purpose: "Lane T: card fraud, train check: learn: Read the data", Store: "Step Functions", Engineer: "ceap-dev-recipe-train"})
+		b.Runs.Items = append(b.Runs.Items, RunLine{Trigger: "only when you start it", Services: []string{"Step Functions"}, Title: "Lane T: card fraud", Last: "2026-12-21T12:53:13Z"})
+		b.Cost.Fold += " 14 days of Glue 0.88 USD. Read at 2026-12-22T04:54:33Z."
+		plainBrief(&b)
+		body, err := json.Marshal(b)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var payload any
+		if err := json.Unmarshal(body, &payload); err != nil {
+			t.Fatal(err)
+		}
+		parts := payload.(map[string]any)
+		for _, part := range []string{"built", "runs", "cost"} {
+			walkTexts(parts[part], part, func(key, text string) {
+				if why := UnplainWords(text, true); why != "" && !timeKeys[key] && key != "source" {
+					t.Errorf("%s %s.%s %q %s", fam, part, key, text, why)
+				}
+			})
+		}
+		walkTexts(payload, "", func(key, text string) {
+			if why := UnplainWords(text, false); why != "" && !timeKeys[key] {
+				t.Errorf("%s %s %q %s", fam, key, text, why)
+			}
+		})
+	}
+}
+
+type fakeLines struct{ empty string }
+
+func (f fakeLines) RunQuery(_ context.Context, sql string) ([][]string, error) {
+	switch {
+	case f.empty != "" && strings.Contains(sql, f.empty):
+		return nil, nil
+	case strings.Contains(sql, "broken"):
+		return nil, errors.New("boom")
+	}
+	return [][]string{{"1"}}, nil
+}
+
+func TestTheSelfCheckDropsVolumeRawAndUnsourcedLinesAndRecordsWhy(t *testing.T) {
+	c := newComposition(&Inputs{Family: "f", Story: []Statement{
+		{ID: "kinds", Text: "Readings of 59 kinds from 1 Jan 1869 to 11 Dec 2026.", Value: 59},
+		{ID: "rain", Text: "Rain fell on 123 of 365 days in 2023.", Value: 123, SQL: "SELECT 1 FROM ok"},
+		{ID: "gone", Text: "Rain fell on 99 days in 2022.", Value: 99, SQL: "SELECT 1 FROM gone"},
+		{ID: "off", Text: "Rain fell on 98 days in 2021.", Value: 12, SQL: "SELECT 1 FROM ok"},
+	}}, writtenAt)
+	c.ctx, c.lines = context.Background(), fakeLines{empty: "gone"}
+	facts := learntFacts(c.in)
+	facts = append(facts, newFact("finding:x", "finding", SectionLearnt, "Rows fell 42.8% from the week of 30 Dec 2024."),
+		newFact("finding:y", "finding", SectionLearnt, "The model ran at 2026-12-21T12:53:13Z on 5 zones."))
+	kept := c.keep(facts, "c")
+	if len(kept) != 1 || kept[0].Key != "story:rain" {
+		t.Fatalf("kept %+v", kept)
+	}
+	why := map[string]string{}
+	for _, d := range c.rec.Dropped {
+		why[d.Key] = d.Reason
+	}
+	for key, want := range map[string]string{"story:kinds": "how much data", "story:gone": "reads no rows", "story:off": "source value 12",
+		"finding:x": "how much data", "finding:y": "raw time"} {
+		if !strings.HasPrefix(why[key], selfCheckPrefix) || !strings.Contains(why[key], want) {
+			t.Errorf("%s dropped with %q, want %q", key, why[key], want)
+		}
+	}
+	if len(c.rec.Checked) != 1 || c.rec.Checked[0] != "story:rain" {
+		t.Fatalf("checked %v", c.rec.Checked)
+	}
+	if got := PlainWords("only when you start it (Step Functions), last 2026-12-21T12:53:13Z, Glue 0.88 USD"); got != "only when you start it (workflows), last 21 Dec 12:53 UTC, data jobs 0.88 USD" {
+		t.Fatal(got)
+	}
+}

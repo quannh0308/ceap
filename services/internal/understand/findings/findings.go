@@ -129,7 +129,12 @@ type Unusual struct {
 	At                 time.Time
 	Value, Expected    float64
 	HasTime, HasEntity bool
+	// Falls is a reading that is zero on most days, such as rain: Expected is then its usual value on a day it falls.
+	Falls bool
 }
+
+// fallsBasis is the anomaly finder's mark on a flag of a reading that is zero on most days.
+const fallsBasis = "falls"
 
 // Change is the largest change point and the part that holds most of it.
 type Change struct {
@@ -289,7 +294,7 @@ func anomaliesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	case u.HasTime && u.TimeFlags > 0 && u.Grain == readingGrain:
 		text := fmt.Sprintf("%s unusual %s; the largest: %s on %s, %s against %s expected.", number(float64(u.TimeFlags)), flagUnit("day", u.TimeFlags),
 			cube.ElementName(u.Series), u.At.Format("2 Jan 2006"), cube.ReadingValue(u.Series, u.Value), cube.ReadingValue(u.Series, u.Expected))
-		if cube.FallsOnSomeDays(u.Series) {
+		if u.Falls {
 			text = fmt.Sprintf("%s unusual %s; the largest: %s on %s, %s, where a day with %s usually has %s.", number(float64(u.TimeFlags)),
 				flagUnit("day", u.TimeFlags), cube.ElementName(u.Series), u.At.Format("2 Jan 2006"), cube.ReadingValue(u.Series, u.Value),
 				cube.ElementName(u.Series), cube.ReadingValue(u.Series, u.Expected))

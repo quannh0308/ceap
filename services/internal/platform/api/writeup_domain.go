@@ -21,6 +21,9 @@ func (s *Server) wireWriteup() {
 		return
 	}
 	w.Inputs, w.Versions = writeupInputs{s}, writeupInputs{s}
+	if q := s.deps.Readouts.Queries; q != nil {
+		w.Lines = lakeLines{q}
+	}
 	s.deps.Writeup.Briefs, s.deps.Writeup.Composer = WrittenBriefs{Reader: w}, w
 	if step := s.deps.Writeup.Domain; step != nil {
 		step.Store.Rebuild = domainRebuild{s}

@@ -23,6 +23,7 @@ MIN_FACTOR = 0.05
 TINY = 1e-9
 ZERO_SHARE = 0.5
 TAIL = 0.999
+FALLS = "falls"
 
 
 @dataclass(frozen=True)
@@ -148,7 +149,7 @@ def scan_tail(entity: str, hour: int, values: "pd.Series[float]") -> pd.DataFram
             "value": values[hit].to_numpy(),
             "expected": usual,
             "score": (values[hit].to_numpy() - usual) / spread,
-            "row": "flag",
+            "row": FALLS,
         }
     )
     stat = pd.DataFrame([{"entity": entity, "hour": hour, "row": "tail"}])
@@ -192,13 +193,13 @@ def scan_group(group: pd.DataFrame, days: "pd.Index[str]", tail: bool = False) -
 def summarize(results: pd.DataFrame) -> Scan:
     fits = results[results["row"] == "fit"]
     mads = {(str(r["entity"]), int(r["hour"])): float(r["mad"]) for r in fits.to_dict("records")}
-    flags = results[results["row"] == "flag"].reset_index(drop=True)
+    flags = results[results["row"].isin(["flag", FALLS])].reset_index(drop=True)
     sparse = int((results["row"] == "sparse").sum())
     tails = int((results["row"] == "tail").sum())
     return Scan(flags[list(FLAG_COLUMNS)], len(mads) + tails, sparse, mads)
 
 
-FLAG_COLUMNS = ("entity", "hour", "day", "value", "expected", "score")
+FLAG_COLUMNS = ("entity", "hour", "day", "value", "expected", "score", "row")
 
 
 def scan_series(points: pd.DataFrame) -> Scan:

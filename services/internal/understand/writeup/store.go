@@ -31,23 +31,25 @@ type VersionReader interface {
 // Stored is the written brief of one family state with everything it rests on: its facts, the dropped ones, the
 // model's tokens and every check result.
 type Stored struct {
-	Family    string                `json:"family"`
-	Name      string                `json:"name"`
-	State     string                `json:"state"`
-	Main      MainRef               `json:"main"`
-	Versions  map[string]int        `json:"versions"`
-	WrittenAt time.Time             `json:"writtenAt"`
-	Analysed  Analysed              `json:"analysed"`
-	Learnt    []Item                `json:"learnt"`
-	Suggests  []Suggestion          `json:"suggests"`
-	Note      string                `json:"note,omitempty"`
-	Waiting   string                `json:"waiting,omitempty"`
-	Facts     []Fact                `json:"facts"`
-	Dropped   []Dropped             `json:"dropped,omitempty"`
-	Checks    map[string][]Rendered `json:"checks,omitempty"`
-	Template  []string              `json:"template,omitempty"`
-	Usage     Usage                 `json:"usage"`
-	USD       float64               `json:"usd"`
+	Family    string         `json:"family"`
+	Name      string         `json:"name"`
+	State     string         `json:"state"`
+	Main      MainRef        `json:"main"`
+	Versions  map[string]int `json:"versions"`
+	WrittenAt time.Time      `json:"writtenAt"`
+	Analysed  Analysed       `json:"analysed"`
+	Learnt    []Item         `json:"learnt"`
+	Suggests  []Suggestion   `json:"suggests"`
+	Note      string         `json:"note,omitempty"`
+	Waiting   string         `json:"waiting,omitempty"`
+	Facts     []Fact         `json:"facts"`
+	Dropped   []Dropped      `json:"dropped,omitempty"`
+	// Checked are the learnt facts whose source query the self-check ran again on the data lake.
+	Checked  []string              `json:"checked,omitempty"`
+	Checks   map[string][]Rendered `json:"checks,omitempty"`
+	Template []string              `json:"template,omitempty"`
+	Usage    Usage                 `json:"usage"`
+	USD      float64               `json:"usd"`
 }
 
 // StateKey is the main table's version, a dot and 8 hex characters of SHA-256 over the sorted table:version pairs.

@@ -138,7 +138,7 @@ def test_rain_flags_only_its_rarest_days_against_a_usual_rainy_day() -> None:
     rain[100] = 5_000.0
     group = pd.DataFrame({"entity": "PRCP", "hour": -1, "day": days, "value": rain})
     out = series.scan_group(group, days, tail=True)
-    flags = out[out["row"] == "flag"]
+    flags = out[out["row"] == series.FALLS]
     assert 0 < len(flags) <= 0.002 * len(days) + 1
     top = flags.sort_values("score", ascending=False).iloc[0]
     assert top["day"] == days[100] and top["value"] == 5_000.0

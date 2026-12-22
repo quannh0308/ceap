@@ -118,7 +118,10 @@ export function plainMeasured(text: string): string {
 }
 
 /** STORE_WORDS say where CEAP keeps a built item, in the owner's words; a store not named here is a flow's step, which Runs covers. */
-const STORE_WORDS: Record<string, string> = { 'S3 Tables': '', 'S3 Tables, personal': 'kept apart', S3: 'files', 'S3 Vectors': 'search index', DynamoDB: '' };
+const STORE_WORDS: Record<string, string> = {
+  'data tables': '', 'kept apart': 'kept apart', files: 'files', 'search index': 'search index', "CEAP's records": '',
+  'S3 Tables': '', 'S3 Tables, personal': 'kept apart', S3: 'files', 'S3 Vectors': 'search index', DynamoDB: '',
+};
 
 /** COST_WORDS name what a cost paid for, by its service key. */
 const COST_WORDS: Record<string, string> = { glue: 'Data jobs', athena: 'Queries', bedrock: 'AI model calls', embeddings: 'Search entries', storage: 'Storage' };
