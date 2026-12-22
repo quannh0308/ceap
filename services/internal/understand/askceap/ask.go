@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -198,6 +199,9 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 		return a.answerQuestion(c, id, r.QuestionID, cause), nil
 	case ReplyCannot:
 		slog.InfoContext(ctx, "model cannot", "reason", r.Reason)
+		if counted := countedNoun(c.Scope, c.Request.Text, r.Reason); counted != "" {
+			return a.retryPlan(ctx, c, id, counted, cause)
+		}
 		return cannot(id, cannotReason(r.Reason)), nil
 	case ReplyReadings:
 		return a.clarifyReadings(ctx, c, id, r.Readings)
@@ -218,6 +222,10 @@ func (a *Asker) retryPlan(ctx context.Context, c *Call, id, reason string, cause
 		return Answer{}, err
 	}
 	if retry.Kind != ReplyPlan {
+		if countedNoun(c.Scope, c.Request.Text, retry.Reason) != "" {
+			slog.InfoContext(ctx, "model cannot again", "reason", retry.Reason)
+			return cannot(id, NoSafeQuery), nil
+		}
 		return a.answerReply(ctx, c, id, Reply{Kind: ReplyCannot, Reason: retry.Reason})
 	}
 	ans, err := a.askPlan(ctx, c, id, *retry.Plan, cause)
@@ -232,6 +240,50 @@ func (a *Asker) retryPlan(ctx context.Context, c *Call, id, reason string, cause
 func planJSON(p *Plan) string {
 	b, _ := json.Marshal(p)
 	return string(b)
+}
+
+var (
+	missingColumn = regexp.MustCompile(`(?i)\b(no|not|lacks?|without|missing|none)\b[^.]*\b(columns?|identifiers?|ids?|fields?|keys?)\b`)
+	countAsked    = regexp.MustCompile(`(?i)\b(how many|number of|count|distinct|different|unique)\b`)
+)
+
+// countedNoun is the refusal for a cannot to a count question whose reason says a table has no column for a thing it
+// does count, such as customers on an order line table that counts them by a key column it does not list: that
+// reason is false.
+func countedNoun(s *Scope, text, reason string) string {
+	if !countAsked.MatchString(text) || !missingColumn.MatchString(reason) {
+		return ""
+	}
+	for i := range s.Tables {
+		t := &s.Tables[i]
+		if t.Cube {
+			continue
+		}
+		counts := countedNouns(t)
+		for _, noun := range slices.Sorted(maps.Keys(counts)) {
+			if containsWord(reason, noun) || containsWord(reason, strings.TrimSuffix(noun, "s")) {
+				return fmt.Sprintf("that reason is false: table %s counts distinct %s by a key column it does not list. "+
+					"For how many distinct, different or unique %s, plan {\"name\":%q,\"measure\":%q} on %s with no column; "+
+					"code counts the distinct keys and never shows one. A question about one of them still gets cannot", t.Name, noun, noun, strings.ReplaceAll(noun, " ", "_"), counts[noun], t.Name)
+			}
+		}
+	}
+	return ""
+}
+
+// countedNouns are the things a base table counts by a key column it does not list, each with the measure that counts
+// them: distinct customers by their id, or its people.
+func countedNouns(t *Table) map[string]string {
+	counts := map[string]string{}
+	for _, noun := range distinctNouns(t) {
+		counts[noun] = "count"
+	}
+	if t.People != "" {
+		for _, noun := range peopleNames {
+			counts[noun] = KindPeople
+		}
+	}
+	return counts
 }
 
 func cannotReason(reason string) string {

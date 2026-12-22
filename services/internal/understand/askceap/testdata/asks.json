@@ -3460,7 +3460,8 @@
   "readAs": [],
   "mustNot": [
    "specified period",
-   "from 740,286"
+   "from 740,286",
+   "November 2011 and 2011"
   ],
   "must": [
    "November 2011"

@@ -12,7 +12,7 @@ func walk10Scope() *Scope {
 		Family: "walk10", Unit: "ops", CubeAt: "2026-12-21T00:00:00Z", RuleHash: "r1", Fingerprint: "f1",
 		Tables: []Table{
 			{Name: "ds_weather_central_park", Dataset: "weather_central_park", Version: 2, Noun: "observation", Rows: 57510, PeopleFree: true, MainTime: "date",
-				Columns: []Column{{Name: "date", Type: "bigint", Time: true, DayNumber: true, Distinct: 57510}, {Name: "element", Type: "string", Distinct: 59, Values: []string{"PRCP", "TMAX", "SNOW"}},
+				Columns: []Column{{Name: "date", Type: "bigint", Time: true, DayNumber: true, Distinct: 57510}, {Name: "element", Type: "string", Distinct: 59, Values: []string{"PRCP", "TMAX", "TMIN", "SNOW"}},
 					{Name: "data_value", Type: "bigint", Distinct: 2056}}},
 			{Name: "ds_tlc_slice__cube", Dataset: "tlc_slice", Version: 2, Cube: true, Shape: "trip", Noun: "rides", Time: "tpep_pickup_datetime", Counts: []string{"card", "cash"},
 				ByValue: []string{"payment_type"}, Columns: []Column{{Name: "month", Type: "string"}, {Name: "kind", Type: "string"}, {Name: "band", Type: "string"}}},

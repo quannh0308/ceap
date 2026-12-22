@@ -95,6 +95,26 @@ func (c *Checked) foldLimit() {
 	}
 }
 
+// foldYearOfMonth drops a year filter that a month filter on the same time already holds: "in November 2011" read as
+// month 2011-11 and year 2011 is the month alone, so the answer does not say "in November 2011 and 2011".
+func (c *Checked) foldYearOfMonth() {
+	months := map[string]string{}
+	for _, f := range c.Plan.Filters {
+		if col, ok := strings.CutPrefix(f.Column, "month"); ok && f.Op == "=" && (col == "" || col[0] == ':') {
+			if m := monthYear.FindString(fmt.Sprint(f.Value)); m != "" {
+				months[col] = m
+			}
+		}
+	}
+	c.Plan.Filters = slices.DeleteFunc(slices.Clone(c.Plan.Filters), func(f Filter) bool {
+		col, ok := strings.CutPrefix(f.Column, "year")
+		y, held := months[col]
+		return ok && held && f.Op == "=" && fmt.Sprint(f.Value) == y && (col == "" || col[0] == ':')
+	})
+}
+
+var monthYear = regexp.MustCompile(`^(19|20)\d{2}`)
+
 var cubeTimeKeys = []string{"year", "month", "day", "hour"}
 
 // foldByValueToBase moves a by_value cube plan that asks for a sum or a mean, which that grain does not keep, to the

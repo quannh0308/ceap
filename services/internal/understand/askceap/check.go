@@ -47,6 +47,7 @@ func Check(s *Scope, p Plan) (Checked, error) {
 	}
 	c := Checked{Plan: p, Table: t}
 	c.foldLimit()
+	c.foldYearOfMonth()
 	c.foldColumns(s)
 	if err := c.checkShape(s); err != nil {
 		return Checked{}, err
