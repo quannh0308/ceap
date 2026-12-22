@@ -138,6 +138,51 @@ func (s *Server) addLookups(ctx context.Context, enriched map[string]cube.Enrich
 		l.Columns = append(l.Columns, askceap.Column{Name: c.Name, Type: c.Type, Distinct: c.DistinctCount, Values: knownValues(c), Words: "pickup " + strings.ReplaceAll(c.Name, "_", " ")})
 	}
 	sc.Lookups = append(sc.Lookups, l)
+	linkZones(sc, &l)
+}
+
+var locationColumn = regexp.MustCompile(`(?i)^(.*?)_?location_?id$`)
+
+// zoneEnds name the end of a ride a location column holds by its prefix: pu_location_id is the pickup zone.
+var zoneEnds = map[string]string{"pu": "pickup", "do": "dropoff"}
+
+// linkZones lets a base trip table read the zone of each location column the cube does not key, such as the dropoff
+// zone: the cube's place is the pickup zone only, so a ride that ended at a named zone needs the base table.
+func linkZones(sc *askceap.Scope, zones *askceap.Lookup) {
+	keyed := map[string]string{}
+	for i := range sc.Tables {
+		if t := &sc.Tables[i]; t.Cube {
+			keyed[t.Dataset] = t.Keys["place"]
+		}
+	}
+	for i := range sc.Tables {
+		t := &sc.Tables[i]
+		if t.Cube {
+			continue
+		}
+		for _, c := range slices.Clone(t.Columns) {
+			m := locationColumn.FindStringSubmatch(c.Name)
+			end := zoneEnds[strings.ReplaceAll(strings.ToLower(locationPrefix(m)), "_", "")]
+			if m == nil || end == "" || c.Name == keyed[t.Dataset] || c.Hidden {
+				continue
+			}
+			link := askceap.Lookup{Name: end + " zones", Dataset: zones.Dataset, Version: zones.Version, On: c.Name, Key: `CAST("location_id" AS bigint)`, Prefix: end + "_"}
+			for _, zc := range zones.Columns {
+				col := zc
+				col.Name, col.Words = end+"_"+zc.Name, end+" "+strings.ReplaceAll(zc.Name, "_", " ")
+				link.Columns = append(link.Columns, col)
+			}
+			t.Links = append(t.Links, link)
+			t.Columns = append(t.Columns, link.Columns...)
+		}
+	}
+}
+
+func locationPrefix(m []string) string {
+	if len(m) < 2 {
+		return ""
+	}
+	return m[1]
 }
 
 // storedQuestions are the family's ranked 46 questions with their stored answers, read from the stored blob only.

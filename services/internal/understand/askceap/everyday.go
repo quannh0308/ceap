@@ -42,11 +42,17 @@ func everydayValue(values []string, s string) (string, bool) {
 // namesEveryday says whether a question names a value by one of its everyday words.
 func namesEveryday(low, v string) bool {
 	for _, w := range everydayWords[strings.ToLower(v)] {
-		if regexp.MustCompile(`(^|[^\pL])` + regexp.QuoteMeta(w) + `($|[^\pL])`).MatchString(low) {
+		if namesWord(low, w) {
 			return true
 		}
 	}
 	return false
+}
+
+// namesWord says whether a text holds a word or one of its plain English forms: rain in "rainy days", "rains" or
+// "raining", call in "calls".
+func namesWord(low, w string) bool {
+	return regexp.MustCompile(`(^|[^\pL])` + regexp.QuoteMeta(w) + `(s|es|y|ed|ing)?($|[^\pL])`).MatchString(low)
 }
 
 // everydayNotes say how CEAP read the question's everyday words, such as phone as the channel call.
@@ -59,7 +65,7 @@ func (c *Checked) everydayNotes(text string) []string {
 				continue
 			}
 			for _, w := range everydayWords[strings.ToLower(v)] {
-				if containsWord(low, w) {
+				if namesWord(low, w) {
 					out = append(out, "CEAP read "+w+" in the question as "+c.columnWords(f.Column)+" "+v+".")
 					break
 				}

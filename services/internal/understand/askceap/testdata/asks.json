@@ -3557,5 +3557,89 @@
    43428
   ],
   "id": "olist_orders-198"
+ },
+ {
+  "family": "noaa_2023",
+  "trap": "walk10",
+  "phrasings": [
+   "How many days in 2023 had a maximum temperature above 30 degrees in Central Park?",
+   "Days over 30 degrees max in Central Park in 2023",
+   "On how many days in 2023 did the daily high in Central Park pass 30 degrees?"
+  ],
+  "sql": "SELECT count(*) FROM ds_weather_central_park WHERE _dataset_version = 2 AND element = 'TMAX' AND data_value > 300 AND date BETWEEN 20230101 AND 20231231",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 33,
+  "id": "noaa_2023-199"
+ },
+ {
+  "family": "noaa_2023",
+  "trap": "walk10",
+  "phrasings": [
+   "What was the total rainfall in Central Park in 2023?",
+   "Total rainfall in Central Park in 2023",
+   "How much rain fell in Central Park in 2023?"
+  ],
+  "sql": "SELECT sum(data_value) FROM ds_weather_central_park WHERE _dataset_version = 2 AND element = 'PRCP' AND date BETWEEN 20230101 AND 20231231",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   "1 Jan"
+  ],
+  "share": false,
+  "truth": 15066,
+  "id": "noaa_2023-200"
+ },
+ {
+  "family": "noaa_2023",
+  "trap": "walk10",
+  "phrasings": [
+   "What was the lowest temperature in Central Park in 2023?",
+   "Lowest temperature in Central Park in 2023",
+   "How cold did it get in Central Park in 2023?"
+  ],
+  "sql": "SELECT min(data_value) FROM ds_weather_central_park WHERE _dataset_version = 2 AND element = 'TMIN' AND date BETWEEN 20230101 AND 20231231",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [
+   "1 Jan"
+  ],
+  "share": false,
+  "truth": -160,
+  "id": "noaa_2023-201"
+ },
+ {
+  "family": "tlc_2024_01",
+  "trap": "walk10",
+  "phrasings": [
+   "How many rides ended at LaGuardia Airport?",
+   "Trips dropped off at LaGuardia Airport",
+   "How many trips had LaGuardia Airport as the dropoff zone?"
+  ],
+  "sql": "SELECT count(*) FROM ds_tlc_2024_01 WHERE _dataset_version = 2 AND do_location_id = 138",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 31456,
+  "id": "tlc_2024_01-202"
+ },
+ {
+  "family": "online_retail_full",
+  "trap": "walk10",
+  "phrasings": [
+   "How many distinct customers bought in 2010?",
+   "Unique customers in 2010",
+   "How many different customers placed orders in 2010?"
+  ],
+  "sql": "SELECT count(DISTINCT customer_id) FROM ds_online_retail_full WHERE _dataset_version = 2 AND year(invoice_date) = 2010",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 4289,
+  "id": "online_retail_full-203"
  }
 ]

@@ -56,7 +56,7 @@ func TestWalk9RainDaysCountDaysAndWeatherKeepsNoFloor(t *testing.T) {
 		t.Fatalf("a weather count under 20 rows was dropped: %+v", r.Groups)
 	}
 	p := BuildPhrases(&c, BuildNumbers(&c, r))
-	if got := FillCode(DefaultText(&c, r), p); got != "There were 123 days with rain where data value is over 0 and element is PRCP, in 2023." {
+	if got := FillCode(DefaultText(&c, r), p); got != "There were 123 days with rain where data value is over 0.0 mm and element is PRCP, in 2023." {
 		t.Fatalf("%q", got)
 	}
 }

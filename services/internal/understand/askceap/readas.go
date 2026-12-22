@@ -2,6 +2,7 @@ package askceap
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -213,6 +214,9 @@ func (c *Checked) filterWords(f Filter) string {
 	if IsMerchantColumn(f.Column) && f.Op == "=" {
 		return fmt.Sprintf("merchant code is %s", namesOf(filterCodes(f)))
 	}
+	if inUnit, unit, ok := c.tenthsValue(f.Column, f.Value); ok {
+		return fmt.Sprintf("%s %s %s %s", col, op, strconv.FormatFloat(inUnit, 'f', 1, 64), unit)
+	}
 	return fmt.Sprintf("%s %s %s", col, op, columnCodeName(c.realColumn(f), valueText(f.Value)))
 }
 
@@ -252,6 +256,9 @@ func (c *Checked) addLiterals(literals map[string]bool, f Filter) {
 	}
 	col, _ := c.Table.Column(f.Column)
 	for _, v := range vals {
+		if inUnit, _, ok := c.tenthsValue(f.Column, v); ok && inUnit == math.Trunc(inUnit) {
+			literals[strconv.FormatFloat(inUnit, 'f', -1, 64)] = true
+		}
 		for _, part := range digits.FindAllString(sqlValue(v), -1) {
 			literals[strings.TrimLeft(part, "0")] = true
 			if col.DayNumber && len(part) == 8 {

@@ -57,6 +57,9 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 	if m, ok := c.measureOf(name); ok {
 		return c.valuePhrase(m, v) + c.countsOf(name, n) + c.afterClean(name, m, n)
 	}
+	if t, ok := c.tenthsLiteral(name); ok {
+		return t
+	}
 	if day, ok := c.dayPhrase(name, v); ok {
 		return day + c.timeColumnNote(name)
 	}
@@ -240,18 +243,56 @@ func (c *Checked) tenthsPhrase(m Measure, v float64) (string, bool) {
 	if !strings.EqualFold(m.Column, "data_value") || !slices.Contains([]string{"max", "min", "avg", "sum", "approx_percentile"}, kind) {
 		return "", false
 	}
+	u, ok := c.ghcnElement()
+	if !ok {
+		return "", false
+	}
+	if u.tenths == "" {
+		return formatNumber(v, v == math.Trunc(v)) + " " + u.unit, true
+	}
+	return fmt.Sprintf("%s %s (stored as %s %s)", strconv.FormatFloat(math.Round(v)/10, 'f', 1, 64), u.unit, formatNumber(v, v == math.Trunc(v)), u.tenths), true
+}
+
+// tenthsLiteral writes a filter value on a GHCN data value kept in tenths in its real unit: 300 reads 30.0 °C.
+func (c *Checked) tenthsLiteral(name string) (string, bool) {
+	for _, f := range c.Plan.Filters {
+		for _, v := range filterAny(f) {
+			if inUnit, unit, ok := c.tenthsValue(f.Column, v); ok && name == slug(f.Column)+"_"+slug(valueText(v)) {
+				return strconv.FormatFloat(inUnit, 'f', 1, 64) + " " + unit, true
+			}
+		}
+	}
+	return "", false
+}
+
+func filterAny(f Filter) []any {
+	if vals, ok := f.Value.([]any); ok {
+		return vals
+	}
+	return []any{f.Value}
+}
+
+// ghcnElement is the unit of the GHCN element the plan holds the element column to, such as TMAX.
+func (c *Checked) ghcnElement() (struct{ unit, tenths string }, bool) {
 	for _, f := range c.Plan.Filters {
 		e, ok := f.Value.(string)
 		u, known := ghcnUnits[strings.ToUpper(e)]
-		if !ok || !known || f.Op != "=" || !strings.EqualFold(f.Column, "element") {
-			continue
+		if ok && known && f.Op == "=" && strings.EqualFold(f.Column, "element") {
+			return u, true
 		}
-		if u.tenths == "" {
-			return formatNumber(v, v == math.Trunc(v)) + " " + u.unit, true
-		}
-		return fmt.Sprintf("%s %s (stored as %s %s)", strconv.FormatFloat(math.Round(v)/10, 'f', 1, 64), u.unit, formatNumber(v, v == math.Trunc(v)), u.tenths), true
 	}
-	return "", false
+	return struct{ unit, tenths string }{}, false
+}
+
+// tenthsValue is a filter value on a GHCN data value kept in tenths in its real unit, such as 30 for 300 tenths of a
+// degree: a question says over 30 degrees, and the plan filters over 300.
+func (c *Checked) tenthsValue(column string, v any) (value float64, unit string, ok bool) {
+	n, isNumber := v.(float64)
+	u, ok := c.ghcnElement()
+	if !isNumber || !ok || u.tenths == "" || !strings.EqualFold(column, "data_value") {
+		return 0, "", false
+	}
+	return n / 10, u.unit, true
 }
 
 func (c *Checked) flagColumn(name string) bool {

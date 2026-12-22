@@ -299,6 +299,8 @@ func (c *Checked) checkCubeMeasure(m Measure) error {
 	switch {
 	case m.Column != "":
 		return refuse("a cube measure takes no column")
+	case c.Grain.Name == GrainByValue && m.Measure != "rows" && slices.Contains(c.Table.Counts, m.Measure):
+		return refuse("the %s grain keeps only row counts, no %s; measure rows there with the kind and band filters to count the rows of that value, or measure %s on a grain without byKind, such as month", GrainByValue, m.Measure, m.Measure)
 	case c.Grain.Name == GrainByValue && m.Measure != "rows":
 		return refuse("the %s grain keeps only row counts, no %s; for it pick a grain that keeps the keys, or the base table with a filter on the column", GrainByValue, m.Measure)
 	case slices.Contains(cubeCounts, m.Measure) && c.keptCount(m.Measure):

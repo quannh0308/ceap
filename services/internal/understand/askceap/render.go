@@ -167,7 +167,7 @@ func joinSQL(l *Lookup, alias string) string {
 	cols := make([]string, 0, len(l.Columns))
 	for _, col := range l.Columns {
 		if !col.Hidden {
-			cols = append(cols, fmt.Sprintf("max(%s) AS %s", quote(col.Name), quote(col.Name)))
+			cols = append(cols, fmt.Sprintf("max(%s) AS %s", quote(strings.TrimPrefix(col.Name, l.Prefix)), quote(col.Name)))
 		}
 	}
 	z := fmt.Sprintf("SELECT %s AS k, %s FROM %s WHERE _dataset_version = %d GROUP BY 1", l.Key, strings.Join(cols, ", "), quote("ds_"+l.Dataset), l.Version)

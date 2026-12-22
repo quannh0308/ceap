@@ -133,6 +133,9 @@ type Lookup struct {
 	On      string   `json:"on"`
 	Key     string   `json:"-"`
 	Columns []Column `json:"columns"`
+	// Prefix is put before each source column's name, as dropoff_ in dropoff_zone, when one table links the same
+	// source twice.
+	Prefix string `json:"-"`
 }
 
 // Scope is everything a free ask on one family may read, at the current versions.

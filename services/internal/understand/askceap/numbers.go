@@ -308,12 +308,12 @@ func addLiterals(c *Checked, n Numbers) {
 // periodOf is the whole month or year a between filter on dates spans, such as 2011-11 for 2011-11-01 to 2011-11-30,
 // so an answer can name it.
 func periodOf(f Filter) (string, bool) {
-	vals := filterValues(f)
+	vals := filterAny(f)
 	if f.Op != "between" || len(vals) != 2 {
 		return "", false
 	}
-	from, err1 := time.Parse("2006-01-02", vals[0])
-	to, err2 := time.Parse("2006-01-02", vals[1])
+	from, err1 := parseDay(valueText(vals[0]))
+	to, err2 := parseDay(valueText(vals[1]))
 	if err1 != nil || err2 != nil || from.Day() != 1 || to.AddDate(0, 0, 1).Day() != 1 {
 		return "", false
 	}
@@ -324,6 +324,14 @@ func periodOf(f Filter) (string, bool) {
 		return from.Format("2006"), true
 	}
 	return "", false
+}
+
+// parseDay reads a day written 2023-01-01, or as the day number 20230101 that GHCN dates are kept in.
+func parseDay(v string) (time.Time, error) {
+	if t, err := time.Parse("20060102", v); err == nil {
+		return t, nil
+	}
+	return time.Parse("2006-01-02", v)
 }
 
 // codeFilter says whether a filter holds a column to a category code, such as payment type 1: the number names a
