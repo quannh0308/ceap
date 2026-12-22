@@ -9,14 +9,16 @@ import (
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
 var metricWords = []struct{ key, words string }{
 	{"wape", "WAPE"}, {"auc", "AUC"}, {"pr_auc", "PR-AUC"}, {"mae", "MAE"}, {"rmse", "RMSE"}, {"gain", "gain"},
 }
 
-// fillSummary adds the recipe's unit, its champion's measured error and the size of its newest target list.
-func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, row *gen.RecipeSummary) {
+// fillSummary adds the recipe's unit, its champion's measured error, the size of its newest target list and its state
+// line, by the same rule as the recipe page.
+func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, row *gen.RecipeSummary) {
 	shown := 0
 	if row.Live != nil {
 		shown = row.Live.RecipeVersion
@@ -26,22 +28,52 @@ func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, row *gen.RecipeS
 			shown = n - 1
 		}
 	}
-	if v, err := d.Store.GetVersion(ctx, row.RecipeId, shown); err == nil {
-		if r, err := v.Recipe(); err == nil && r.Unit.Kind != "" {
-			unit := strings.ReplaceAll(r.Unit.Kind, "_", "-")
-			row.Unit = &unit
-		}
+	v, err := d.Store.GetVersion(ctx, row.RecipeId, shown)
+	if err != nil {
+		return
 	}
-	if runs, err := d.Store.Runs(ctx, row.RecipeId, 20); err == nil {
-		if n, ok := lastListSize(runs); ok {
-			row.LastListSize = &n
-		}
+	r, err := v.Recipe()
+	if err != nil {
+		return
 	}
-	if row.Live != nil && row.Live.ModelVersion > 0 {
+	if r.Unit.Kind != "" {
+		unit := strings.ReplaceAll(r.Unit.Kind, "_", "-")
+		row.Unit = &unit
+	}
+	runs := s.summaryRuns(ctx, d, f, r, shown, row)
+	if row.Live != nil && row.Live.ModelVersion > 0 && row.ChampionMetric == nil {
 		if m := s.championMetric(ctx, d, row.RecipeId, row.Live.ModelVersion); m != "" {
 			row.ChampionMetric = &m
 		}
 	}
+	state := stateWords(r, row.Live, runs)
+	row.State = &state
+}
+
+// summaryRuns are the runs a recipe's list row is read from: its own runs, or a finder recipe's finder runs, whose
+// latest check also gives the row its live model result.
+func (s *Server) summaryRuns(ctx context.Context, d RecipeDeps, f home.Family, r mr.Recipe, version int, row *gen.RecipeSummary) []gen.RecipeRun {
+	var out []gen.RecipeRun
+	if runs, err := d.Store.Runs(ctx, row.RecipeId, 20); err == nil {
+		if n, ok := lastListSize(runs); ok {
+			row.LastListSize = &n
+		}
+		for i := range runs {
+			out = append(out, recipeRunOf(runs[i], runWordsOf(r)))
+		}
+	}
+	if _, _, finder := finderOf(r); !finder {
+		return out
+	}
+	finderRuns, err := s.readFinderRuns(ctx, f, r, version)
+	if err != nil {
+		return out
+	}
+	if line, failed := latestJudge(finderRuns); line != "" && !failed {
+		m := strings.TrimSuffix(strings.TrimPrefix(line, "Passed its check: "), ".")
+		row.ChampionMetric = &m
+	}
+	return append(out, finderRuns...)
 }
 
 // lastListSize is the number of units the newest passed score run put on its target list.

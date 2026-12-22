@@ -114,8 +114,9 @@ func judgeConditionHits(out *gen.RecipeDetail) []string {
 	var missing []string
 	low := strings.ToLower(line)
 	for _, m := range barParts.FindAllString(strings.ToLower(bar), -1) {
-		if word := judgeWord[m]; !strings.Contains(low, word) && !slices.Contains(missing, word) {
-			missing = append(missing, word)
+		words := judgeWord[m]
+		if !slices.ContainsFunc(words, func(w string) bool { return strings.Contains(low, w) }) && !slices.Contains(missing, words[0]) {
+			missing = append(missing, words[0])
 		}
 	}
 	if len(missing) == 0 {
@@ -126,5 +127,5 @@ func judgeConditionHits(out *gen.RecipeDetail) []string {
 }
 
 // judgeWord is the word a judge line uses for each condition its bar names.
-var judgeWord = map[string]string{"rank": "rule", "calibration": "calibration", "top 10%": "top 10%", "recall": "recall", "brier": "brier",
-	"wape": "off by", "miss": "off by"}
+var judgeWord = map[string][]string{"rank": {"rule"}, "calibration": {"calibration"}, "top 10%": {"top 10%"}, "recall": {"recall"},
+	"brier": {"brier"}, "wape": {"off by", "gain over"}, "miss": {"off by", "gain over"}}

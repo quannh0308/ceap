@@ -51,6 +51,10 @@ func runScore(ctx context.Context, b *runner.BlockInput) (runner.Output, error) 
 	if err != nil {
 		return runner.Output{}, err
 	}
+	if len(s.units) == 0 {
+		return runner.Output{}, permanent("model %d wrote no scores for %s of this data, so there is nothing to pick from; train the recipe again on this data",
+			b.Flow.ModelVersion, mr.UnitPlural(b.Recipe.Unit.Kind))
+	}
 	key, err := writeUnits(ctx, b, "scores", s.units)
 	if err != nil {
 		return runner.Output{}, err
@@ -308,6 +312,6 @@ func outcomeUnits(rows [][]string, b *runner.BlockInput, table string) scored {
 		units = append(units, Unit{Key: r[0], Score: textNumber(r[1]), Rows: 1})
 	}
 	slices.SortFunc(units, func(a, b Unit) int { return strings.Compare(a.Key, b.Key) })
-	words := fmt.Sprintf("Read %d %s scores that model %d wrote.", len(units), b.Recipe.Unit.Kind, b.Flow.ModelVersion)
+	words := fmt.Sprintf("Read the scores of %d %s that model %d wrote.", len(units), mr.UnitPlural(b.Recipe.Unit.Kind), b.Flow.ModelVersion)
 	return scored{units: units, table: table, rows: len(units), ref: fmt.Sprintf("%s model %d", table, b.Flow.ModelVersion), words: words}
 }

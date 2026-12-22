@@ -594,7 +594,9 @@ type RecipeFlow struct {
 	// Hidden is whether the recipe list folds the recipe away: a person hid it, or its data is not in the family.
 	Hidden bool
 	// Refused is why CEAP refused the last learn run of the recipe's outcome, which a scheduled run meets again.
-	Refused   string
+	Refused string
+	// Units names the recipe's units the way a count of them reads, such as zone-hours or customers.
+	Units     string
 	Schedules map[string]string
 	Paused    map[string]bool
 	Runs      []modelrecipe.Run
@@ -717,7 +719,7 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 		return f
 	}
 	r.summariseRecipe(f, runs)
-	markRecipeRun(f, blocks, &runs[0])
+	markRecipeRun(f, blocks, &runs[0], rf.Units)
 	return f
 }
 
@@ -772,7 +774,7 @@ func recipeResult(state string) string {
 }
 
 // markRecipeRun sets each block step from the newest run record: its state, counts and sentence.
-func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run) {
+func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run, units string) {
 	reached := false
 	for i, b := range blocks {
 		s := &f.Steps[i]
@@ -783,7 +785,7 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run) {
 			}
 			continue
 		}
-		s.Text, s.Verdict, s.LastSeconds = plainSentence(st.Sentence), st.Verdict, st.Seconds
+		s.Text, s.Verdict, s.LastSeconds = plain.Units(plainSentence(st.Sentence), units), st.Verdict, st.Seconds
 		switch st.State {
 		case modelrecipe.RunPassed, "carried":
 			s.State = StepDoneState
@@ -791,7 +793,8 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run) {
 		case "skipped":
 			s.State = StepSkippedInDry
 		case modelrecipe.RunFailed:
-			s.State, s.Reason, s.Next = StepFailedState, cmp.Or(run.Error, st.Sentence, genericFailure.Words), "Open the recipe and run this block again."
+			s.State, s.Reason, s.Next = StepFailedState, plain.Units(plain.Failure(cmp.Or(st.Sentence, run.Error, genericFailure.Words)), units), "Open the recipe and run this block again."
+			s.Text = s.Reason
 			reached = true
 		case "waiting":
 			s.State, s.Needs = StepWaiting, waitWords(b)

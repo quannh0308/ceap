@@ -9,6 +9,7 @@ import { Card, EmptyState, ErrorState, Fold, PageHeader, Skeleton } from '../ui/
 import { RelativeTime } from '../ui/Text';
 import { NotRunCard } from './NotRunCard';
 import { STATUS_LABELS } from './ProgramPage';
+import { isTestWork } from '../lib/testWork';
 
 function ProgramItem({ id }: { id: string }) {
   const program = useProgram(id);
@@ -38,9 +39,9 @@ function RunProgramCard({ id, title, detail, items }: { id: string; title: strin
   );
 }
 
-/** testProgram is a program a build made to test a lane: its id starts s50. The list folds it, as the recipe list does. */
-export function testProgram(id: string): boolean {
-  return /^s50/i.test(id);
+/** testProgram is a program a build made to test CEAP, by the one test predicate every list surface uses. */
+export function testProgram(id: string, title = ''): boolean {
+  return isTestWork(id, title);
 }
 
 function TestPrograms({ ids }: { ids: string[] }) {
@@ -62,7 +63,7 @@ export function ProgramsPage() {
       {loading && <Skeleton />}
       {!loading && ids.length === 0 && <EmptyState title="No program yet" text="Set up a program to find and fix missing values." action={<LinkButton to="/programs/new">New program</LinkButton>} />}
       {real.length > 0 && <ul className="card-grid">{real.map((id) => <ProgramItem key={id} id={id} />)}</ul>}
-      <TestPrograms ids={ids.filter(testProgram)} />
+      <TestPrograms ids={ids.filter((id) => testProgram(id))} />
     </div>
   );
 }

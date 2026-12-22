@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 )
 
@@ -33,7 +34,10 @@ func runStore(ctx context.Context, b *runner.BlockInput) (runner.Output, error) 
 	if want, ok := data["rows"].(float64); ok && int(want) != rows {
 		return runner.Output{}, permanent("the score snapshot holds %d rows and the score block counted %d", rows, int(want))
 	}
+	if len(units) == 0 {
+		return runner.Output{}, permanent("the score step handed on no scored %s, so there is nothing to store or pick from", mr.UnitPlural(b.Recipe.Unit.Kind))
+	}
 	n := int64(len(units))
 	return runner.Output{Data: map[string]any{"scoreTable": table, "snapshot": key, "rows": rows, "units": len(units), "dataVersion": data["dataVersion"]},
-		Counts: runner.Counts{In: n, Out: n}, Sentence: fmt.Sprintf("Stored %d scored units from %s.", len(units), table)}, nil
+		Counts: runner.Counts{In: n, Out: n}, Sentence: fmt.Sprintf("Stored %d scored %s from %s.", len(units), mr.UnitPlural(b.Recipe.Unit.Kind), table)}, nil
 }

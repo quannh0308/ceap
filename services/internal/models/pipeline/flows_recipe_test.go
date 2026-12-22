@@ -49,7 +49,7 @@ func TestRecipeFlowsDrawEachBlockFromTheRunRecord(t *testing.T) {
 		t.Fatalf("select link or measure state %+v", s.Steps)
 	}
 	tr := recipeFlowNamed(flows, "recipe-train:busy-zones")
-	if tr == nil || tr.Steps[1].State != StepDoneState || tr.Steps[4].State != StepFailedState || tr.Steps[4].Reason != "the judge found no model over the bar" || tr.Last.Result != runFailed {
+	if tr == nil || tr.Steps[1].State != StepDoneState || tr.Steps[4].State != StepFailedState || tr.Steps[4].Reason != "The judge found no model over the bar" || tr.Last.Result != runFailed {
 		t.Fatalf("train flow %+v", tr)
 	}
 	if recipeFlowNamed(flows, "recipe-experiment:busy-zones") != nil || recipeFlowNamed(flows, "recipe-events:busy-zones") != nil {

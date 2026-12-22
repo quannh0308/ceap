@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
@@ -60,16 +61,19 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	}
 	rows = append(rows, programRows...)
 	rows = append(rows, datasetRows...)
-	portfolio.Sort(rows)
+	live := s.liveRecipes(ctx, reach)
+	rows = shownModels(append(rows, s.recipeModelRows(ctx, live, rows)...))
 	out := gen.ModelList{Items: make([]gen.ModelRow, 0, len(rows))}
 	for i := range rows {
 		row := convertModelRow(&rows[i])
-		row.Health = s.healthLine(ctx, rows[i].Ref, row.Health)
+		if !strings.HasPrefix(rows[i].Ref, "recipe:") {
+			row.Health = s.healthLine(ctx, rows[i].Ref, row.Health)
+		}
 		row.Unit = optional(s.modelUnit(ctx, rows[i].Family, rows[i].Program, rows[i].Ref))
 		out.Items = append(out.Items, row)
 	}
 	if req.Params.Unit == nil {
-		s.checkModelsSurface(ctx, s.liveRecipes(ctx, reach), out.Items)
+		s.checkModelsSurface(ctx, live, out.Items)
 	}
 	if req.Params.GroupBy != nil {
 		groups, err := s.groupModels(ctx, out.Items)
@@ -79,6 +83,13 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 		out.Groups = &groups
 	}
 	return gen.ListModels200JSONResponse(out), nil
+}
+
+// shownModels are the portfolio rows every list shows, sorted: test work is left out by the one test predicate.
+func shownModels(rows []portfolio.Row) []portfolio.Row {
+	rows = slices.DeleteFunc(rows, func(r portfolio.Row) bool { return isTestRecipe(r.Program, r.Name) })
+	portfolio.Sort(rows)
+	return rows
 }
 
 func listedFamilies(rows []portfolio.Row) map[string]bool {

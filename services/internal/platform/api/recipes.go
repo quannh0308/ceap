@@ -92,7 +92,7 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 		if live, err := d.Store.GetLive(ctx, r.RecipeID); err == nil {
 			row.Live = liveOf(live)
 		}
-		s.fillSummary(ctx, d, &row)
+		s.fillSummary(ctx, d, f, &row)
 		markHidden(ctx, d, r, &row)
 		fillChecks(ctx, d, f, &row)
 		if same := strings.ToLower(row.Title) + "#" + row.Purpose; !test && row.Hidden == nil {
@@ -137,6 +137,7 @@ func recipeChecks(ctx context.Context, d RecipeDeps, f home.Family, recipeID str
 	if err != nil {
 		return nil
 	}
+	r.Title = plainTitle(f, r.Title)
 	return mr.FitWords(mr.Fit(r, factsOf(f)))
 }
 
@@ -322,7 +323,7 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 	for _, v := range versions {
 		out.Versions = append(out.Versions, versionInfo(v))
 	}
-	if err := s.fillHistory(ctx, d, req.Rid, &out); err != nil {
+	if err := s.fillHistory(ctx, d, req.Rid, &out, runWordsOf(r)); err != nil {
 		return nil, err
 	}
 	if err := s.finishRecipe(ctx, f, r, shown.Version, &out); err != nil {
@@ -334,7 +335,9 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 // finishRecipe adds a recipe page's finder runs and CEAP's own checks of it: what keeps the recipe from working as its
 // title says, and the page check of the lines the page shows.
 func (s *Server) finishRecipe(ctx context.Context, f home.Family, r mr.Recipe, version int, out *gen.RecipeDetail) error {
-	if checks := mr.FitWords(mr.Fit(r, factsOf(f))); len(checks) > 0 {
+	shown := r
+	shown.Title = plainTitle(f, r.Title)
+	if checks := mr.FitWords(mr.Fit(shown, factsOf(f))); len(checks) > 0 {
 		out.Checks = &checks
 	}
 	if !slices.ContainsFunc(out.Runs, func(run gen.RecipeRun) bool { return run.Flow == mr.FlowTrain }) {
@@ -344,6 +347,8 @@ func (s *Server) finishRecipe(ctx context.Context, f home.Family, r mr.Recipe, v
 		}
 		out.Runs = append(out.Runs, finder...)
 	}
+	state := stateWords(r, out.Live, out.Runs)
+	out.State = &state
 	s.checkRecipePage(ctx, r.Family, plainTitle(f, r.Title), out)
 	return nil
 }
@@ -369,7 +374,7 @@ func versionInfo(v mr.Version) gen.RecipeVersionInfo {
 	return info
 }
 
-func (s *Server) fillHistory(ctx context.Context, d RecipeDeps, recipeID string, out *gen.RecipeDetail) error {
+func (s *Server) fillHistory(ctx context.Context, d RecipeDeps, recipeID string, out *gen.RecipeDetail, words runWords) error {
 	moves, err := d.Store.Moves(ctx, recipeID, 20)
 	if err != nil {
 		return err
@@ -382,7 +387,11 @@ func (s *Server) fillHistory(ctx context.Context, d RecipeDeps, recipeID string,
 		return err
 	}
 	for i := range runs {
-		out.Runs = append(out.Runs, recipeRunOf(runs[i]))
+		row := recipeRunOf(runs[i], words)
+		if words.classify && runs[i].Flow == mr.FlowTrain {
+			s.rewordJudge(ctx, d, &runs[i], &row)
+		}
+		out.Runs = append(out.Runs, row)
 	}
 	return nil
 }
@@ -398,7 +407,10 @@ func moveOf(m mr.MoveRecord) gen.RecipeMove {
 	return out
 }
 
-func recipeRunOf(r mr.Run) gen.RecipeRun {
+// recipeRunOf is one run as a recipe page shows it: every line through the shared wording layer, failures too, and
+// counts of units named by the recipe's own noun, so runs written before a wording rule read by it.
+func recipeRunOf(r mr.Run, w runWords) gen.RecipeRun {
+	units := w.units
 	out := gen.RecipeRun{Flow: r.Flow, RunId: r.RunID, State: r.State, RecipeVersion: r.Input.RecipeVersion, Mode: r.Input.Mode, Blocks: []gen.RecipeBlockState{}, StartedAt: &r.StartedAt}
 	mv := r.Input.ModelVersion
 	out.ModelVersion = &mv
@@ -406,18 +418,22 @@ func recipeRunOf(r mr.Run) gen.RecipeRun {
 		out.WaitingBlock, out.WaitExpires = &r.WaitingBlock, r.WaitExpires
 	}
 	if r.Error != "" {
-		out.Error = &r.Error
+		words := plain.Units(plain.Failure(r.Error), units)
+		out.Error = &words
 	}
 	for _, b := range mr.FlowBlocks(r.Flow, r.Input.Mode) {
 		st, ok := r.Blocks[b]
 		if !ok {
 			continue
 		}
-		cost, sentence := float32(st.CostUSD), plain.Text(st.Sentence)
+		cost, sentence := float32(st.CostUSD), plain.Units(plain.Text(st.Sentence), units)
+		if st.State == mr.RunFailed {
+			sentence = plain.Units(plain.Failure(st.Sentence), units)
+		}
 		row := gen.RecipeBlockState{Block: b, State: st.State, CostUsd: &cost, In: &st.In, Out: &st.Out, Rejected: &st.Rejected, Sentence: &sentence, Seconds: someSeconds(st.Seconds)}
-		if st.Verdict != "" {
-			v := gen.RecipeBlockStateVerdict(st.Verdict)
-			row.Verdict = &v
+		if v := cmpVerdict(st.Verdict, b, sentence, w.wantHigh); v != "" {
+			verdict := gen.RecipeBlockStateVerdict(v)
+			row.Verdict = &verdict
 		}
 		out.Blocks = append(out.Blocks, row)
 	}

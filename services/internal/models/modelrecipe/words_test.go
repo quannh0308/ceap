@@ -15,13 +15,13 @@ func TestWordsSayEachBlockInOneSentence(t *testing.T) {
 		all = append(all, s.Sentence)
 	}
 	text := strings.Join(all, " ")
-	for _, want := range []string{"forecasts rides and speed", "up to 10 busy", "held twin", "after you approve each run", "rides expected, not people reached", "only when you start it"} {
+	for _, want := range []string{"forecasts rides and speed", "up to 10 of the busiest", "held twin", "after you approve each run", "rides expected, not people reached", "only when you start it"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("words miss %q: %s", want, text)
 		}
 	}
 	retail := strings.Join(sentences(Words(loadRecipe(t, "retail-repeat-buyers"))), " ")
-	for _, want := range []string{"top 500", "holds out 20%", "sends nothing", "order again within 90 days"} {
+	for _, want := range []string{"500 most likely", "holds out 20%", "sends nothing", "order again within 90 days"} {
 		if !strings.Contains(retail, want) {
 			t.Errorf("retail words miss %q: %s", want, retail)
 		}
@@ -61,7 +61,7 @@ func TestBlockWordsForEveryRule(t *testing.T) {
 		}
 	}
 	f := setBlock(r, BlockFilter, `{"cooldownDays":30,"rules":[{"name":"uk","rule":"country = 'UK'"}]}`)
-	if got := blockWords(f, BlockFilter); !strings.Contains(got, "last 30 days") || !strings.Contains(got, "rows that do not meet country = 'UK'") {
+	if got := blockWords(f, BlockFilter); !strings.Contains(got, "last 30 days") || !strings.Contains(got, "rows that fail the rule country is UK") {
 		t.Errorf("filter: %q", got)
 	}
 	h := setBlock(r, BlockSend, `{"kind":"handoff"}`)
@@ -87,7 +87,7 @@ func TestBlockWordsForEveryRule(t *testing.T) {
 		t.Error("target words")
 	}
 	pop := setBlock(r, BlockData, `{"population":"country = 'UK'"}`)
-	if !strings.Contains(dataWords(pop), "keeps rows where") {
+	if !strings.Contains(dataWords(pop), "keeps rows") {
 		t.Error(dataWords(pop))
 	}
 }

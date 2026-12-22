@@ -55,3 +55,12 @@ func TestFitNamesTitleWordsTheRecipeDoesNotUse(t *testing.T) {
 		t.Errorf("a finder recipe: %q", got)
 	}
 }
+
+func TestFitNotesASelectThatPicksTheOtherWayThanTheTitle(t *testing.T) {
+	r := setBlock(Recipe{Title: "Busiest hours in the next week", Purpose: PurposeForecast, Unit: Unit{Kind: UnitZoneHour}, Blocks: map[string]Block{}},
+		BlockTarget, `{"measures":["rides","speed"]}`)
+	r = setBlock(r, BlockSelect, `{"rule":"peak"}`)
+	if got := fitWords(r, Facts{}); !strings.Contains(got, "also picks the slowest") {
+		t.Errorf("%q", got)
+	}
+}

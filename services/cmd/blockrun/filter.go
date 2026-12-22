@@ -63,7 +63,7 @@ func runFilter(ctx context.Context, b *runner.BlockInput) (runner.Output, error)
 	data := map[string]any{"kept": tableRef(lakeTable(b.Recipe.Family, "kept", b.Recipe.RecipeID), keptKey),
 		"rejects": tableRef(lakeTable(b.Recipe.Family, "rejects", b.Recipe.RecipeID), rejectKey), "rejectedBy": by}
 	counts := runner.Counts{In: int64(len(units)), Out: int64(len(kept)), Rejected: int64(len(rejected))}
-	return runner.Output{Data: data, Counts: counts, RejectedBy: by, Sentence: filterWords(len(units), len(kept), by)}, nil
+	return runner.Output{Data: data, Counts: counts, RejectedBy: by, Sentence: filterWords(len(units), len(kept), by, mr.UnitPlural(b.Recipe.Unit.Kind))}, nil
 }
 
 func scoredUnits(ctx context.Context, b *runner.BlockInput) ([]Unit, error) {
@@ -220,13 +220,13 @@ func ruleValues(u Unit) map[string]float64 {
 	return out
 }
 
-func filterWords(in, kept int, by map[string]int64) string {
+func filterWords(in, kept int, by map[string]int64, units string) string {
 	if len(by) == 0 {
-		return fmt.Sprintf("Kept all %d units.", in)
+		return fmt.Sprintf("Kept all %d %s.", in, units)
 	}
 	reasons := make([]string, 0, len(by))
 	for _, k := range slices.Sorted(maps.Keys(by)) {
 		reasons = append(reasons, fmt.Sprintf("%d %s", by[k], k))
 	}
-	return fmt.Sprintf("Kept %d of %d units; set aside %s.", kept, in, strings.Join(reasons, ", "))
+	return fmt.Sprintf("Kept %d of %d %s; set aside %s.", kept, in, units, strings.Join(reasons, ", "))
 }

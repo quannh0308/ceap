@@ -24,6 +24,9 @@ func Fit(r Recipe, f Facts) (problems []Problem, notes []string) {
 		problems = append(problems, Problem{Field: "title", Reason: fmt.Sprintf("the title names %s, which this recipe does not learn and this data does not have; it learns %s",
 			listOf(gap), Learns(r))})
 	}
+	if note := directionNote(r); note != "" {
+		notes = append(notes, note)
+	}
 	if len(dropped) > 0 {
 		notes = append(notes, fmt.Sprintf("The title names %s, but no rule of this recipe keeps to %s, so it picks from every place and time.",
 			listOf(dropped), map[bool]string{true: "it", false: "them"}[len(dropped) == 1]))
@@ -288,4 +291,32 @@ func Learns(r Recipe) string {
 		}
 	}
 	return "what its target block names"
+}
+
+var (
+	highWords = words(`busy busier busiest fast faster fastest most top highest best largest biggest`)
+	lowWords  = words(`quiet quieter quietest slow slower slowest least lowest worst smallest fewest`)
+)
+
+// directionNote says when the select block picks the other way than the title asks: a title that asks for the busiest
+// picked by a rule that also or only picks the slowest, or the other way round.
+func directionNote(r Recipe) string {
+	s, _ := Settings[SelectSettings](r.Block(BlockSelect))
+	high, low := false, false
+	for _, w := range titleWord.FindAllString(strings.ToLower(r.Title), -1) {
+		high, low = high || slices.Contains(highWords, w), low || slices.Contains(lowWords, w)
+	}
+	picksHigh := slices.Contains([]string{SelectTopN, SelectTopNPerGroup, SelectAtLeast, SelectPeak}, s.Rule)
+	picksLow := slices.Contains([]string{SelectBottomN, SelectBottomNGroup, SelectAtMost, SelectPeak}, s.Rule)
+	hi, lo := Direction(r)
+	if s.Rule == SelectPeak {
+		hi, lo = "busiest", "slowest"
+	}
+	switch {
+	case high && !low && picksLow:
+		return fmt.Sprintf("The title asks for the %s, but the select block also picks the %s.", hi, lo)
+	case low && !high && picksHigh:
+		return fmt.Sprintf("The title asks for the %s, but the select block also picks the %s.", lo, hi)
+	}
+	return ""
 }

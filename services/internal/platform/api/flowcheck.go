@@ -61,3 +61,21 @@ func (s *Server) checkFlows(ctx context.Context, family string, fs gen.Flows) {
 		slog.WarnContext(ctx, "pipeline check not recorded", "family", family, "error", err)
 	}
 }
+
+// skipUnreached marks the steps a finished flow run never reached as skipped, with the reason in words, so a flow
+// that finished shows each step done, skipped or failed.
+func skipUnreached(fs *gen.Flows) {
+	for i := range fs.Flows {
+		f := &fs.Flows[i]
+		if len(finishedFlowSteps(f)) == 0 {
+			continue
+		}
+		for j := range f.Steps {
+			st := &f.Steps[j]
+			if st.State == gen.FlowStepStateNotStarted {
+				reason := "The last run finished without this step: the steps before it gave it nothing to work on."
+				st.State, st.Reason = gen.FlowStepStateSkipped, &reason
+			}
+		}
+	}
+}

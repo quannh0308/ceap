@@ -51,7 +51,7 @@ func runSelect(ctx context.Context, b *runner.BlockInput) (runner.Output, error)
 	}
 	out := map[string]any{"picked": tableRef(lakeTable(b.Recipe.Family, "picked", b.Recipe.RecipeID), key), "pickedCount": len(picked),
 		"rule": s.Rule, "droppedPairs": orEmpty(dropped)}
-	words := fmt.Sprintf("Picked %d of %d units by the %s rule.", len(picked), len(units), strings.ReplaceAll(s.Rule, "_", " "))
+	words := fmt.Sprintf("Picked %d of %d %s by the %s rule.", len(picked), len(units), mr.UnitPlural(b.Recipe.Unit.Kind), strings.ReplaceAll(s.Rule, "_", " "))
 	if len(dropped) > 0 {
 		words += fmt.Sprintf(" %d pairs were dropped because a zone left the zone set.", len(dropped))
 	}
@@ -133,7 +133,10 @@ func pickByRule(units []Unit, s mr.SelectSettings) ([]Unit, error) {
 		})
 		return firstN(ordered(keep, s.Rule == mr.SelectAtMost), n), nil
 	}
-	return nil, permanent("the select block does not run the %s rule yet", s.Rule)
+	if s.Rule == "" {
+		return nil, permanent("the recipe's select block names no rule, so CEAP cannot pick; give it a rule such as the top 100 scores")
+	}
+	return nil, permanent("the select block does not run the %s rule yet", strings.ReplaceAll(s.Rule, "_", " "))
 }
 
 func ordered(units []Unit, lowest bool) []Unit {

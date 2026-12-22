@@ -6,6 +6,7 @@ import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../../ui/Sur
 import { NEW_REPORT_TITLE } from './PinToReport';
 import { MEMO_STATE_WORDS, useMemos, useReports, useSaveReport, type MemoSummary, type UnitGroup } from './docQueries';
 import { useUnit, withUnit } from '../../lib/unit';
+import { isTestWork } from '../../lib/testWork';
 
 function MemoItem({ m }: { m: MemoSummary }) {
   return (
@@ -38,7 +39,7 @@ function Memos({ unit }: { unit?: string }) {
   if (memos.isError) return <ErrorState error={memos.error} onRetry={() => void memos.refetch()} />;
   if (memos.data.items.length === 0) return <EmptyState title="No memo yet" text="Open a proposal or a model and press Make a memo. CEAP writes one page with every number pinned." />;
   if (memos.data.groups) return <MemoGroups items={memos.data.items} groups={memos.data.groups} />;
-  return <ul className="list-items">{memos.data.items.map((m) => <MemoItem key={m.id} m={m} />)}</ul>;
+  return <ul className="list-items">{memos.data.items.filter((m) => !isTestWork(m.id, m.title)).map((m) => <MemoItem key={m.id} m={m} />)}</ul>;
 }
 
 function Reports({ unit }: { unit?: string }) {
@@ -52,7 +53,7 @@ function Reports({ unit }: { unit?: string }) {
     <>
       {reports.data.items.length === 0 && <p className="muted">No report yet. Pin a number or a chart to a report, or start an empty one.</p>}
       <ul className="list-items">
-        {reports.data.items.map((r) => (
+        {reports.data.items.filter((r) => !isTestWork(r.id, r.title)).map((r) => (
           <li key={r.id}><Link to={`/reports/${r.id}`} className="list-item"><span className="list-item-text"><strong>{r.title}</strong> <span className="muted">{count(r.blocks)} {r.blocks === 1 ? 'block' : 'blocks'}, saved {dateTime(r.savedAt)}</span></span></Link></li>
         ))}
       </ul>

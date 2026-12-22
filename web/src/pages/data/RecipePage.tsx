@@ -3,6 +3,7 @@ import { Button } from '../../ui/Button';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { BlockCard } from './BlockCard';
 import { BlockDetail } from './RecipeBlock';
+import { PickedLists } from './PickedLists';
 import { useAccept, useRollback, useStartExperiment, useStartRecipeRun } from './recipeQueries';
 import {
   BLOCK_TITLES, CHAINS, PURPOSE_WORDS, chainsOf, isFinder, blockSettings, isSwappable, liveVersion, modelWords, moveLine, newestVersion, nextRun, personWords, pipelineLink, proposedVersion,
@@ -29,7 +30,14 @@ function useMe(): string[] {
 /** liveWords says the live pointer; after an auto-promotion it names who accepted the version and when the newer model
  * passed its bar, as Changes does. */
 function liveWords(d: RecipeDetail, me: string[]): string {
-  if (!d.live) return 'Not live yet: accept a version to start it.';
+  if (!d.live) return d.state ?? 'Not live yet: it runs only after you accept it.';
+  if (d.state && !d.state.startsWith('Live: version')) return d.state;
+  const verdict = d.state?.replace(/^Live: version [^.]*\.\s*/, '') ?? '';
+  return [pointerWords(d, me), verdict].filter(Boolean).join('. ');
+}
+
+function pointerWords(d: RecipeDetail, me: string[]): string {
+  if (!d.live) return '';
   const live = d.live;
   if (!/^auto/.test(live.acceptedBy)) {
     return `Live: version ${live.recipeVersion}, ${modelWords(live.modelVersion)}, accepted ${shortDay(live.acceptedAt)} by ${personWords(live.acceptedBy, me)}`;
@@ -98,10 +106,17 @@ function RunButton({ family, recipeId, detail, chain }: PageProps & { chain: Cha
   );
 }
 
+/** chainTimes says when a chain's blocks run next: a draft waits for Accept, and an experiment runs when started. */
+function chainTimes(detail: RecipeDetail, chain: string, schedule: string): { next?: Date; nextWords?: string } {
+  if (chain === 'experiment') return {};
+  if (!detail.live) return { nextWords: 'runs only after you accept it' };
+  return { next: nextRun(schedule, new Date()), nextWords: schedule === 'on_new_version' ? 'on the next new version of the data' : undefined };
+}
+
 function Chain({ family, recipeId, detail, chain, me }: PageProps & { chain: (typeof CHAINS)[number] }) {
   const recipe = detail.recipe as RecipeJson;
   const schedule = scheduleOf(recipe, chain.flow);
-  const next = nextRun(schedule, new Date());
+  const { next, nextWords } = chainTimes(detail, chain.chain, schedule);
   if (chain.chain === 'events' && runsOf(detail.runs, 'events').length === 0) return null;
   const when = chain.chain === 'experiment' ? 'when you test a change' : chain.chain === 'events' ? 'on each event' : scheduleWords(schedule);
   return (
@@ -117,7 +132,7 @@ function Chain({ family, recipeId, detail, chain, me }: PageProps & { chain: (ty
         {chain.blocks.map((b) => (
           <BlockCard key={b} family={family} recipeId={recipeId} block={b} view={viewBlock(detail.runs, chain.flow, b, chain.blocks)}
             source={recipe.blocks?.[b]?.source} sentence={detail.words.find((w) => w.block === b)?.sentence}
-            next={chain.chain === 'experiment' ? undefined : next} nextWords={schedule === 'on_new_version' && chain.chain !== 'experiment' ? 'on the next new version of the data' : undefined} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} me={me} />
+            next={next} nextWords={nextWords} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} me={me} />
         ))}
       </ol>
     </section>
@@ -159,9 +174,15 @@ function RecipeView(props: PageProps) {
         <p className="recipe-summary">{summaryWords(recipe, detail)}</p>
         <Link to={`/data/${family}/recipes`} className="back-link">All recipes</Link>
       </PageHeader>
+      {(detail.checks ?? []).length > 0 && (
+        <Card label="CEAP's check of this recipe" title="This recipe cannot work as its title says">
+          <ul>{(detail.checks ?? []).map((c) => <li key={c}>{c}</li>)}</ul>
+        </Card>
+      )}
       <Proposal {...props} />
       {open && open in BLOCK_TITLES && <BlockDetail family={family} recipeId={recipeId} detail={detail} block={open} me={me} />}
       {chainsOf(recipe).map((c) => <Chain key={c.chain} {...props} chain={c} />)}
+      <PickedLists family={family} recipeId={recipeId} />
       <Changes {...props} />
     </div>
   );

@@ -13,6 +13,7 @@ import { Card, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
 import { Attention } from './Attention';
 import { NotRunCard } from './NotRunCard';
 import { LeaderHome, readView, saveView, useStepItems, ViewAs, type View } from './work/HomeViews';
+import { isTestWork } from '../lib/testWork';
 
 const WEEK_MS = 7 * 24 * 3600 * 1000;
 
@@ -49,6 +50,13 @@ function LatestResult({ id, runs }: { id: string; runs: RunSummary[] }) {
   if (!readout.data) return null;
   const sentence = resultSentence(readout.data);
   return <p className="muted">{sentence ?? 'Waiting for outcomes before the first result.'}</p>;
+}
+
+/** ShownProgramCard is a program's card unless the one test predicate folds the program away from Home. */
+function ShownProgramCard({ id }: { id: string }) {
+  const program = useProgram(id);
+  const title = useProgramTitle(id, readSpec(program.data?.specYaml));
+  return isTestWork(id, title) ? null : <ProgramCard id={id} />;
 }
 
 function ProgramCard({ id }: { id: string }) {
@@ -106,7 +114,7 @@ function ScientistHome() {
               <h2 id="your-programs">Your programs</h2>
               <LinkButton to="/programs/new" icon="add">New program</LinkButton>
             </div>
-            <ul className="card-grid">{ids.map((id) => <ProgramCard key={id} id={id} />)}</ul>
+            <ul className="card-grid">{ids.filter((id) => !isTestWork(id)).map((id) => <ShownProgramCard key={id} id={id} />)}</ul>
           </section>
           <p className="muted"><Icon name="schedule" size={18} /> Results update every day at 02:00 UTC, next in {hoursToNextUpdate(now)} h.</p>
         </>

@@ -1,0 +1,9 @@
+[
+  { "id": "s50m-plain-route", "title": "", "test": true },
+  { "id": "", "title": "Lane M check, a plain route program on retail buyers", "test": true },
+  { "id": "", "title": "Fixture buyers who order again", "test": true },
+  { "id": "", "title": "S50m plain people route", "test": true },
+  { "id": "retail-repeat-buyers", "title": "Buyers who order again in 90 days", "test": false },
+  { "id": "slow-zones", "title": "Lanes with slow traffic", "test": false },
+  { "id": "", "title": "Fixtures and fittings sales", "test": false }
+]

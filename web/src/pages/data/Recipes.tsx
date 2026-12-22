@@ -7,7 +7,9 @@ import { useCreateRecipe, useHideRecipe, useRecipes } from './recipeQueries';
 import { PURPOSE_WORDS, modelWords, unitWords, type RecipeSummary } from './recipeWords';
 import '../../styles/recipes.css';
 
+/** liveWords is the state line CEAP words by one rule for the list, the recipe page and the page check. */
 function liveWords(r: RecipeSummary): string {
+  if (r.state) return r.state;
   return r.live ? `Live: version ${r.live.recipeVersion}, ${modelWords(r.live.modelVersion)}` : 'Not live yet';
 }
 
@@ -68,6 +70,7 @@ function RowNotes({ family, r, titles }: { family: string; r: RecipeSummary; tit
         <p className="muted">Same title as <Link to={`/data/${family}/recipes/${r.duplicateOf}`}>{titles[r.duplicateOf] ?? 'an earlier recipe'}</Link>, which was made earlier. You can hide one of them.</p>
       )}
       {r.hiddenWhy && <p className="muted">{`Hidden: ${r.hiddenWhy}`}</p>}
+      {(r.checks ?? []).map((c) => <p key={c} className="recipe-check">{`CEAP's check: ${c}`}</p>)}
     </>
   );
 }

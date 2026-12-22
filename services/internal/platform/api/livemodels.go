@@ -9,6 +9,7 @@ import (
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/prove/portfolio"
 )
 
 // liveRecipe is one live model pointer a recipe holds: the recipe, its live versions and the model ref a list names it by.
@@ -100,4 +101,55 @@ func (s *Server) checkModelsSurface(ctx context.Context, live map[string][]liveR
 			}
 		}
 	}
+}
+
+// recipeModelRows are the Models rows of live recipe models that no pack, first-model or program row lists already:
+// one source of live models for every list, so a recipe's live model is never left off the portfolio.
+func (s *Server) recipeModelRows(ctx context.Context, live map[string][]liveRecipe, listed []portfolio.Row) []portfolio.Row {
+	var out []portfolio.Row
+	for _, recipes := range live {
+		for i := range recipes {
+			lr := &recipes[i]
+			if slices.ContainsFunc(listed, func(r portfolio.Row) bool { return r.Ref == lr.Ref }) {
+				continue
+			}
+			out = append(out, s.recipeModelRow(ctx, lr))
+		}
+	}
+	return out
+}
+
+func (s *Server) recipeModelRow(ctx context.Context, lr *liveRecipe) portfolio.Row {
+	d := s.deps.Recipes
+	var runs []gen.RecipeRun
+	if stored, err := d.Store.Runs(ctx, lr.RecipeID, 10); err == nil {
+		for i := range stored {
+			runs = append(runs, recipeRunOf(stored[i], runWordsOf(lr.Recipe)))
+		}
+	}
+	verdict := stateWords(lr.Recipe, liveOf(lr.Live), runs)
+	if m := s.championMetric(ctx, d, lr.RecipeID, lr.Live.Champion.Version); m != "" {
+		verdict = "Live model: " + m + ". " + verdict
+	}
+	health := portfolio.Health{State: "not_monitored", Reason: "No score run has checked this model on new data yet."}
+	if line, ok := monitorLine(runs); ok {
+		health = portfolio.Health{State: "healthy", Reason: line}
+	}
+	return portfolio.Row{Ref: lr.Ref, Name: lr.Title, Path: "learned", Family: lr.Family, Version: lr.Live.Champion.Version,
+		Outcome: "It " + mr.Learns(lr.Recipe) + ".", Verdict: verdict, Decider: "model", Health: health,
+		AtStake: portfolio.AtStake{Unit: mr.UnitPlural(lr.Recipe.Unit.Kind), Text: "not counted for a recipe yet"},
+		Link:    "/data/" + lr.Family + "/recipes/" + lr.RecipeID}
+}
+
+// monitorLine is the newest passed monitor line of a recipe's score runs.
+func monitorLine(runs []gen.RecipeRun) (string, bool) {
+	for i := range runs {
+		for j := range runs[i].Blocks {
+			b := &runs[i].Blocks[j]
+			if b.Block == mr.BlockMonitor && b.State == mr.RunPassed && b.Sentence != nil && *b.Sentence != "" {
+				return *b.Sentence, true
+			}
+		}
+	}
+	return "", false
 }

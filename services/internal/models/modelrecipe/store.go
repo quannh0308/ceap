@@ -312,7 +312,8 @@ func (s *Store) SetHidden(ctx context.Context, family, recipeID string, hidden b
 		return err
 	}
 	_, err = s.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{TableName: aws.String(s.table), Key: key(familyPrefix+family, RecipePrefix+recipeID),
-		UpdateExpression: aws.String("SET hidden = :h"), ConditionExpression: aws.String("attribute_exists(sk)"), ExpressionAttributeValues: vals})
+		UpdateExpression: aws.String("SET #h = :h"), ConditionExpression: aws.String("attribute_exists(sk)"),
+		ExpressionAttributeNames: map[string]string{"#h": "hidden"}, ExpressionAttributeValues: vals})
 	var missing *types.ConditionalCheckFailedException
 	if errors.As(err, &missing) {
 		return fmt.Errorf("recipe %s in %s: %w", recipeID, family, ErrNotFound)

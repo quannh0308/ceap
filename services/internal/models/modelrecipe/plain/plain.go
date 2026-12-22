@@ -18,7 +18,7 @@ var (
 	reasonKey = regexp.MustCompile(`\brule:([a-z0-9_]+)`)
 	scoresOf  = regexp.MustCompile(`\bscores of ([a-z_]+) from `)
 	byRule    = regexp.MustCompile(` by the ([a-z ]+?) rule\b`)
-	barCheck  = regexp.MustCompile(`\b([a-z]+(?:_[a-z]+)+) (\d+(?:\.\d+)?) against a bar of (\d+(?:\.\d+)?)`)
+	barCheck  = regexp.MustCompile(`\b([a-z]+(?:_[a-z]+)*) (-?\d+(?:\.\d+)?) against a bar of (-?\d+(?:\.\d+)?)`)
 	isoTime   = regexp.MustCompile(`\b(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2})(?::\d{2}(?:\.\d+)?)?Z?)?\b`)
 	snakeCase = regexp.MustCompile(`\b[a-z]+(?:_[a-z0-9]+)+\b`)
 	oneMany   = regexp.MustCompile(`\b1 (trial|run|list|day|unit|model)s\b`)
@@ -34,7 +34,17 @@ var months = []string{"Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "S
 var keyWords = map[string]string{
 	"trust_hold": "held back by a trust check", "opted_out": "opted out", "cool_down": "in cool-down", "bad_score": "had no usable score",
 	"spike_recall": "share of the known spikes it found", "change_recall": "share of the known changes it found",
+	"wape_gain": "gain over repeating the week before", "ari": "agreement of its groups when built again",
+	"label_ratio": "ratio of unusual days it finds to those it expects", "baseline_only": "result of repeating the week before",
+	"move": "largest move it calls a change", "trap_held": "share of trick questions it got right",
+	"recipe_practice_forecast": "practice forecast check",
 }
+
+// JudgeKeys are the metric keys CEAP's own judges write; a test fails when a judge writes a key with no words.
+var JudgeKeys = []string{"spike_recall", "change_recall", "wape_gain", "ari", "label_ratio", "baseline_only", "move", "trap_held", "recipe_practice_forecast"}
+
+// percentKeys are the judge metrics that are shares or gains, said as percentages.
+var percentKeys = map[string]bool{"spike_recall": true, "change_recall": true, "wape_gain": true, "trap_held": true}
 
 var selectRules = map[string]string{
 	"top n": "the highest scores first", "top n per group": "the highest scores in each group", "bottom n": "the lowest first",
@@ -50,6 +60,15 @@ var moveWords = map[string]string{
 // Text words one block line for an owner: lag maps, table ids, person ids, reason and setting keys, rule names, ISO
 // times, money and long counts. Text is idempotent, so a line worded twice reads the same.
 func Text(s string) string {
+	s = ruleLine.ReplaceAllStringFunc(s, func(m string) string {
+		p := ruleLine.FindStringSubmatch(m)
+		lead := map[string]string{"rows match": "rows", "rows where": "rows", "do not meet": "fail the rule", "keeps rows where": "keeps rows"}[p[1]]
+		words := Rule(p[2])
+		if lead == "fail the rule" {
+			words = strings.TrimPrefix(words, "where ")
+		}
+		return lead + " " + words
+	})
 	s = lagMap.ReplaceAllStringFunc(s, lagWords)
 	s = moveBy.ReplaceAllStringFunc(s, func(m string) string { return moveWords[moveBy.FindStringSubmatch(m)[1]] })
 	s = scoresOf.ReplaceAllString(s, "$1 scores from ")
@@ -73,6 +92,7 @@ func Text(s string) string {
 	})
 	s = isoTime.ReplaceAllStringFunc(s, isoWords)
 	s = oneMany.ReplaceAllString(s, "1 $1")
+	s = plainPoints.ReplaceAllString(s, "$1 percentage points more often than a random pick of the same size")
 	s = usdMills.ReplaceAllStringFunc(s, func(m string) string {
 		p := usdMills.FindStringSubmatch(m)
 		return cents(p[1]) + mills.ReplaceAllStringFunc(p[2], cents)
@@ -115,10 +135,13 @@ func barWords(m string) string {
 	}
 	v, _ := strconv.ParseFloat(p[2], 64)
 	bar, _ := strconv.ParseFloat(p[3], 64)
-	if strings.HasPrefix(name, "share of") {
-		return fmt.Sprintf("the %s was %.0f%%, and it needs %.0f%%", name, 100*v, 100*bar)
+	if keyWords[p[1]] == "" && !strings.Contains(p[1], "_") {
+		return m
 	}
-	return fmt.Sprintf("%s was %s, and it needs %s", name, p[2], p[3])
+	if percentKeys[p[1]] || strings.HasPrefix(name, "share of") {
+		return fmt.Sprintf("the %s was %s%%, and it needs %s%%", name, strconv.FormatFloat(100*v, 'f', -1, 64), strconv.FormatFloat(100*bar, 'f', -1, 64))
+	}
+	return fmt.Sprintf("the %s was %s, and it needs %s", name, p[2], p[3])
 }
 
 func isoWords(m string) string {
@@ -200,10 +223,26 @@ type Leak struct {
 	Kind, Text string
 }
 
+var ruleLine = regexp.MustCompile(`\b(keeps rows where|rows match|rows where|do not meet) ([^.;:]*?(?:>=|<=|!=|<>|=|>|<| is not null| is null| in \()[^.;:]*)`)
+
 var (
 	errorKind = regexp.MustCompile(`^(?:permanent|transient|retryable|fatal|error)\s*:\s*`)
 	twoSpace  = regexp.MustCompile(`([a-z]) {2,}([a-z])`)
 )
+
+var (
+	unitCount   = regexp.MustCompile(`\b(\d[\d,]*) (scored )?units\b`)
+	plainPoints = regexp.MustCompile(`([+-]?\d+(?:\.\d+)?) points more often than a random pick`)
+)
+
+// Units names the units a line counts by the recipe's own noun, so a line a block wrote before it knew the noun
+// ("Picked 140 of 15,190 units") reads "Picked 140 of 15,190 zone-hours".
+func Units(line, noun string) string {
+	if noun == "" || noun == "units" {
+		return line
+	}
+	return unitCount.ReplaceAllString(line, "$1 $2"+noun)
+}
 
 // Failure words the reason a run or block failed with the same layer, and drops CEAP's own error kind (permanent:) from
 // its front. A blank where a name should be ("the  rule") stays, so Leaks can find it.
@@ -213,6 +252,61 @@ func Failure(s string) string {
 		return s
 	}
 	return Text(strings.ToUpper(s[:1]) + s[1:])
+}
+
+var (
+	ruleNull = regexp.MustCompile(`(?i)\b([a-z_][a-z0-9_]*) is (not )?null\b`)
+	ruleIn   = regexp.MustCompile(`(?i)\b([a-z_][a-z0-9_]*) (not )?in \(([^)]*)\)`)
+	ruleCmp  = regexp.MustCompile(`([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=|!=|<>|=|>|<)\s*('[^']*'|[^\s()]+)`)
+	flagCol  = regexp.MustCompile(`(?i)^(is|has)_([a-z0-9_]+)$`)
+	truthy   = map[string]bool{"1": true, "true": true, "yes": true}
+	cmpWords = map[string]string{">=": "is at least", "<=": "is at most", "!=": "is not", "<>": "is not", "=": "is", ">": "is more than", "<": "is less than"}
+)
+
+// Rule words a rule expression over any table's columns, read from the expression's own shape: "invoice is not null"
+// reads "with an invoice", "churned = '1'" reads "where churned is 1", "tip_amount >= 0.2 * fare_amount" reads "where
+// tip amount is at least 0.2 times fare amount". The result follows "rows": "It keeps rows " + Rule(r).
+func Rule(expr string) string {
+	e := strings.TrimSpace(expr)
+	if m := ruleNull.FindStringSubmatch(e); m != nil && strings.TrimSpace(ruleNull.ReplaceAllString(e, "")) == "" {
+		col := strings.ReplaceAll(m[1], "_", " ")
+		if m[2] != "" {
+			return "with " + article(col) + " " + col
+		}
+		return "with no " + col
+	}
+	e = ruleNull.ReplaceAllStringFunc(e, func(s string) string {
+		m := ruleNull.FindStringSubmatch(s)
+		if m[2] != "" {
+			return m[1] + " is set"
+		}
+		return m[1] + " is blank"
+	})
+	e = ruleIn.ReplaceAllStringFunc(e, func(s string) string {
+		m := ruleIn.FindStringSubmatch(s)
+		var vals []string
+		for _, v := range strings.Split(m[3], ",") {
+			vals = append(vals, strings.Trim(strings.TrimSpace(v), "'"))
+		}
+		return m[1] + " is " + map[bool]string{true: "not ", false: ""}[m[2] != ""] + strings.Join(vals, " or ")
+	})
+	if m := ruleCmp.FindStringSubmatch(e); len(m) == 4 && m[0] == e && m[2] == "=" && flagCol.MatchString(m[1]) && truthy[strings.ToLower(strings.Trim(m[3], "'"))] {
+		f := flagCol.FindStringSubmatch(m[1])
+		return "that " + map[string]string{"is": "are", "has": "have"}[strings.ToLower(f[1])] + " " + strings.ReplaceAll(f[2], "_", " ")
+	}
+	e = ruleCmp.ReplaceAllStringFunc(e, func(s string) string {
+		m := ruleCmp.FindStringSubmatch(s)
+		return m[1] + " " + cmpWords[m[2]] + " " + strings.Trim(m[3], "'")
+	})
+	e = strings.NewReplacer(" * ", " times ", " AND ", " and ", " OR ", " or ", " / ", " divided by ").Replace(e)
+	return "where " + strings.ReplaceAll(e, "_", " ")
+}
+
+func article(noun string) string {
+	if noun != "" && strings.ContainsRune("aeiou", rune(noun[0])) {
+		return "an"
+	}
+	return "a"
 }
 
 // Leaks lists the raw forms left in a line after Text worded it: a person id, an ISO time, a table id, a snake_case key,

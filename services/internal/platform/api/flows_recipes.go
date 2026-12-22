@@ -53,6 +53,9 @@ func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (
 		score, _ := mr.Settings[mr.ScoreSettings](r.Block(mr.BlockScore))
 		rf.Schedules[mr.FlowTrain], rf.Schedules[mr.FlowScore] = train.Schedule, score.Schedule
 		rf.Refused = s.refusedOutcome(ctx, r.Family, train.Model, live.Champion.Version)
+		rf.Units = mr.UnitPlural(r.Unit.Kind)
+	} else {
+		rf.Units = draftUnits(ctx, d, sum.RecipeID)
 	}
 	for _, flow := range []string{mr.FlowTrain, mr.FlowScore} {
 		if f, err := d.Store.GetFails(ctx, sum.RecipeID, flow); err == nil && f.Paused {
@@ -62,6 +65,19 @@ func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (
 	runs, err := d.Store.Runs(ctx, sum.RecipeID, recipeFlowRuns)
 	rf.Runs = runs
 	return rf, err
+}
+
+// draftUnits names the units of a recipe that is not live yet, from its first version.
+func draftUnits(ctx context.Context, d RecipeDeps, recipeID string) string {
+	v, err := d.Store.GetVersion(ctx, recipeID, 1)
+	if err != nil {
+		return ""
+	}
+	r, err := v.Recipe()
+	if err != nil {
+		return ""
+	}
+	return mr.UnitPlural(r.Unit.Kind)
 }
 
 // refusedOutcome is why CEAP refused the last run of a migrated outcome that has no model yet, or "".

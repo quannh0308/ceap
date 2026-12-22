@@ -23,6 +23,23 @@ export function useRecipe(id: string, rid: string) {
   });
 }
 
+export function useRecipeLists(id: string, rid: string) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['recipe-lists', id, rid],
+    queryFn: async () => readData(await api.GET('/families/{id}/recipes/{rid}/lists', { params: { path: { id, rid } } })),
+  });
+}
+
+export function useRecipeList(id: string, rid: string, date: string, enabled: boolean) {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['recipe-list', id, rid, date],
+    enabled,
+    queryFn: async () => readData(await api.GET('/families/{id}/recipes/{rid}/lists/{date}', { params: { path: { id, rid, date } } })),
+  });
+}
+
 export function useBlockOutput(id: string, rid: string, runId: string | undefined, block: BlockName, enabled: boolean) {
   const api = useApi();
   return useQuery({

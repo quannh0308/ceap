@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -150,7 +151,7 @@ func judgeClassify(m measured) verdict {
 	if rare {
 		gap, bar = number(j["pr_auc_low"]), "lower bounds of PR-AUC gap and recall-at-0.5% gap > 0, calibration error <= base rate / 5, Brier skill low > 0"
 	}
-	return verdict{metrics: j, bar: bar, passed: passed, gapLow: gap, sentence: m.Words}
+	return verdict{metrics: j, bar: bar, passed: passed, gapLow: gap, sentence: cmp.Or(mr.ClassifyJudgeWords(j), m.Words)}
 }
 
 func number(v any) float64 {

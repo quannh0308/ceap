@@ -3,6 +3,8 @@ package modelrecipe
 import (
 	"fmt"
 	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 )
 
 const VersionRecordWords = "how this version was made"
@@ -56,7 +58,7 @@ func blockWords(r Recipe, name string) string {
 	case BlockFilter:
 		return filterWords(b)
 	case BlockSelect:
-		return selectWords(b)
+		return selectWords(r, b)
 	case BlockSend:
 		return sendWords(r, b)
 	}
@@ -70,7 +72,7 @@ func dataWords(r Recipe) string {
 		s = fmt.Sprintf("It reads the whole of %s.", r.Table)
 	}
 	if d.Population != "" {
-		s += " It keeps rows where " + d.Population + "."
+		s += " It keeps rows " + plain.Rule(d.Population) + "."
 	}
 	return s
 }
@@ -81,7 +83,7 @@ func targetWords(r Recipe) string {
 	case r.Purpose == PurposeForecast:
 		return fmt.Sprintf("It forecasts %s for the next %d days.", strings.Join(t.Measures, " and "), max(t.HorizonDays, 14))
 	case t.Label == LabelColumn:
-		return "It learns which rows match " + t.Condition + "."
+		return "It learns to find rows " + plain.Rule(t.Condition) + "."
 	case t.Label == LabelRepurchase:
 		return fmt.Sprintf("It learns which buyers order again within %d days.", max(t.HorizonDays, 0))
 	case t.PlanOutcome != nil:
@@ -102,7 +104,7 @@ func judgeWords(r Recipe, b Block) string {
 	case PurposeClassify:
 		return "A new model passes when it ranks better than the rule even at the low end of its measured range, its top 10% holds at least 10% more of the outcome than a random 10%, and its calibration error is at most 0.05."
 	case PurposeForecast:
-		return "A new forecast passes when it misses by at least 10% less than repeating the same hour a week earlier."
+		return "A new forecast passes when it misses by at least 10% less than repeating " + BaselineWords(r) + "."
 	}
 	return ""
 }
@@ -114,7 +116,7 @@ func filterWords(b Block) string {
 		parts = append(parts, fmt.Sprintf("anyone reached in the last %d days", f.CooldownDays))
 	}
 	for _, r := range f.Rules {
-		parts = append(parts, "rows that do not meet "+r.Rule)
+		parts = append(parts, "rows that fail the rule "+strings.TrimPrefix(plain.Rule(r.Rule), "where "))
 	}
 	if len(parts) == 0 {
 		return "It leaves out opted-out units and units with no good score."
@@ -122,28 +124,71 @@ func filterWords(b Block) string {
 	return "It leaves out opted-out units, units with no good score, and " + strings.Join(parts, ", ") + "."
 }
 
-func selectWords(b Block) string {
+func selectWords(r Recipe, b Block) string {
 	s, _ := Settings[SelectSettings](b)
+	high, low := Direction(r)
+	units := UnitPlural(r.Unit.Kind)
 	switch s.Rule {
 	case SelectPeak:
-		return "It picks up to 10 busy and slow zone-hours in the next 7 days, at least 2 hours apart."
+		return "It picks up to 10 of the busiest and the slowest zone-hours in the next 7 days, at least 2 hours apart."
 	case SelectTopN:
-		return fmt.Sprintf("It picks the top %d.", s.N)
+		return fmt.Sprintf("It picks the %d %s %s.", s.N, high, units)
 	case SelectTopNPerGroup:
-		return fmt.Sprintf("It picks the top %d in each %s.", s.N, s.Group)
+		return fmt.Sprintf("It picks the %d %s %s in each %s.", s.N, high, units, s.Group)
 	case SelectBottomN:
-		return fmt.Sprintf("It picks the lowest %d.", s.N)
+		return fmt.Sprintf("It picks the %d %s %s.", s.N, low, units)
 	case SelectBottomNGroup:
-		return fmt.Sprintf("It picks the lowest %d in each %s.", s.N, s.Group)
+		return fmt.Sprintf("It picks the %d %s %s in each %s.", s.N, low, units, s.Group)
 	case SelectAtLeast, SelectAtMost:
 		word := map[string]string{SelectAtLeast: "at least", SelectAtMost: "at most"}[s.Rule]
-		return fmt.Sprintf("It picks every unit scored %s %.2f.", word, deref(s.Threshold))
+		return fmt.Sprintf("It picks every one of the %s scored %s %.2f.", units, word, deref(s.Threshold))
 	case SelectSegmentIn:
 		return "It picks the groups " + strings.Join(s.Segments, ", ") + "."
 	case SelectProgram:
 		return "It picks with the program's own rules."
 	}
 	return ""
+}
+
+// Direction says what a high and a low score mean for a recipe, from what it learns: a speed forecast's high is the
+// fastest, a rides forecast's the busiest, a classify score's the most likely.
+func Direction(r Recipe) (high, low string) {
+	t, _ := Settings[TargetSettings](r.Block(BlockTarget))
+	if r.Purpose == PurposeForecast && len(t.Measures) > 0 {
+		switch t.Measures[0] {
+		case "speed":
+			return "fastest", "slowest"
+		case "rides":
+			return "busiest", "quietest"
+		}
+		return "highest " + t.Measures[0], "lowest " + t.Measures[0]
+	}
+	if r.Purpose == PurposeRank {
+		return "highest value", "lowest value"
+	}
+	return "most likely", "least likely"
+}
+
+// UnitPlural names a recipe's units the way a count of them reads: 140 zone-hours, 500 customers.
+func UnitPlural(kind string) string {
+	switch kind {
+	case UnitZoneHour:
+		return "zone-hours"
+	case UnitDataset:
+		return "rows"
+	case "":
+		return "units"
+	}
+	return strings.ReplaceAll(kind, "_", " ") + "s"
+}
+
+// BaselineWords is the baseline a forecast is judged against, at the grain its units have: a zone-hour forecast
+// repeats the same hour a week earlier, a whole-series forecast the same day a week earlier.
+func BaselineWords(r Recipe) string {
+	if r.Unit.Kind == UnitZoneHour {
+		return "the same hour a week earlier"
+	}
+	return "the same day a week earlier"
 }
 
 func armWords(r Recipe) string {
