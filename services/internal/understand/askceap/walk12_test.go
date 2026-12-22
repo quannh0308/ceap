@@ -84,7 +84,7 @@ func TestWalk12AOutcomeWordComesFromTheLabel(t *testing.T) {
 	}
 	for text, asked := range map[string]string{"How many customers with fiber optic internet left?": "left", "Fiber optic customers who cancelled": "cancelled", "How many fiber optic users quit?": "quit"} {
 		c, err := checkAgainst(walk12Scope(), text, plan(asked))
-		if err != nil || !strings.Contains(strings.Join(c.Notes, " "), `"`+asked+`" as churn`) {
+		if err != nil || !strings.Contains(strings.Join(c.Notes, " "), `"`+asked+`" as churn true`) {
 			t.Fatalf("%s: %v %v", text, err, c.Notes)
 		}
 	}
@@ -188,5 +188,19 @@ func TestWalk12ARankedTopGroupsMayReadAColumnWithManyValues(t *testing.T) {
 	ranked.Limit = 100
 	if _, err := Check(s, ranked); err == nil {
 		t.Fatal("a plan that reads every one of 13,519 groups passed")
+	}
+}
+
+func TestWalk12AValueWithNoWordIsNamedOnlyAsWritten(t *testing.T) {
+	p := Plan{Table: "ds_tlc_zones", Measures: []Measure{{Name: "zones", Measure: "count"}}, Limit: 1, Filters: []Filter{{Column: "service_zone", Op: "=", Value: "N/A"}}}
+	if _, err := checkAgainst(walk12Scope(), "How many special zones are there?", p); err == nil {
+		t.Fatal("N/A passed for special zones")
+	}
+	if _, err := checkAgainst(walk12Scope(), "How many zones have service zone N/A?", p); err != nil {
+		t.Fatal(err)
+	}
+	stayed := Plan{Table: "ds_churners", Measures: []Measure{{Name: "customers", Measure: "count"}}, Limit: 1, Filters: []Filter{{Column: "churn", Op: "=", Value: "false", Asked: "stayed"}}}
+	if _, err := checkAgainst(walk12Scope(), "How many customers stayed?", stayed); err != nil {
+		t.Fatal(err)
 	}
 }

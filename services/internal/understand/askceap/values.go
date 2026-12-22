@@ -129,9 +129,13 @@ func checkNote(reason string) string {
 
 // namesValueAmong says whether a question names a value by a word that sets it apart from the column's other values:
 // "zones" names no one of Boro Zone and Yellow Zone, since both hold the word zone. A value with no word of its own is
-// named by any of its words.
+// named by any of its words, and a value with no word, such as N/A, only as it is written when the column's values are
+// known; a value with no word on a column of unknown values, such as a month 2011-11, passes.
 func namesValueAmong(low, v string, others []string) bool {
 	words := valueWord.FindAllString(strings.ToLower(strings.ReplaceAll(v, "_", " ")), -1)
+	if len(words) == 0 {
+		return len(others) == 0 || strings.TrimSpace(v) == "" || containsWord(low, strings.TrimSpace(v))
+	}
 	shared := map[string]bool{}
 	for _, o := range others {
 		if strings.EqualFold(o, v) {
@@ -150,26 +154,18 @@ func namesValueAmong(low, v string, others []string) bool {
 			return true
 		}
 	}
-	return len(words) == 0
+	return false
 }
 
-// labelAsked says whether a filter picks the rows of the family's label, such as churn = true, by the question's own
-// word for that outcome, which the plan quotes in the filter's asked field: "left" or "quit" for churn. The word must be
-// in the question, so a plan cannot add the label to a question that never asks for it.
+// labelAsked says whether a filter picks the rows of the family's label, such as churn = true, or the rows without it,
+// by the question's own word for that outcome or its opposite, which the plan quotes in the filter's asked field: "left"
+// or "quit" for churn, "stayed" for no churn. The word must be in the question, so a plan cannot add the label to a
+// question that never asks for it.
 func (c *Checked) labelAsked(low string, f Filter) bool {
-	if c.Table.Label == "" || f.Column != c.Table.Label || f.Op != "=" || strings.TrimSpace(f.Asked) == "" || !c.positive(f.Value) {
+	if c.Table.Label == "" || f.Column != c.Table.Label || f.Op != "=" || strings.TrimSpace(f.Asked) == "" {
 		return false
 	}
 	return namesWord(low, strings.ToLower(strings.TrimSpace(f.Asked)))
-}
-
-// positive says whether a filter value is the label's positive value, such as true, 1 or Yes.
-func (c *Checked) positive(v any) bool {
-	s := strings.ToLower(fmt.Sprint(v))
-	if c.Table.Positive != "" && strings.EqualFold(s, c.Table.Positive) {
-		return true
-	}
-	return s == "true" || s == "1" || s == "yes"
 }
 
 // labelNotes say how CEAP read the question's word for the label's outcome.
@@ -177,7 +173,7 @@ func (c *Checked) labelNotes(low string) []string {
 	var out []string
 	for _, f := range c.Plan.Filters {
 		if c.labelAsked(low, f) && !namesColumn(low, f.Column) {
-			out = append(out, fmt.Sprintf("CEAP read %q as %s, the outcome this family's label marks.", strings.TrimSpace(f.Asked), LabelWords(f.Column)))
+			out = append(out, fmt.Sprintf("CEAP read %q as %s %s, the outcome this family's label marks.", strings.TrimSpace(f.Asked), LabelWords(f.Column), valueText(f.Value)))
 		}
 	}
 	return out

@@ -164,8 +164,8 @@ Rules:
   column filters the series column to the one value whose readings answer the question.
 - A table's "label" names the column that marks its outcome and "positive" the value that marks it. A question that
   asks for that outcome in its own words, such as a verb or an adjective for it, filters the label column = the positive
-  value, with "asked":"<the question's own word for the outcome>" on that filter. Never add that filter to a question
-  that does not ask for the outcome.
+  value, and a question that asks for its opposite filters it = the other value, with "asked":"<the question's own word
+  for the outcome or its opposite>" on that filter. Never add that filter to a question that does not ask for either.
 - A value named in the question is filtered with "=" or "in" on that value, never by leaving the other values out
   with "!=", unless the question asks to leave something out.
 - Never name a column that is not listed. Personal and key columns are not listed and cannot be used.
