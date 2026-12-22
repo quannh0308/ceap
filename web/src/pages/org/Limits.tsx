@@ -91,7 +91,12 @@ function AutoTrainLine({ on, from }: { on: boolean; from?: string }) {
 
 function ExperimentCapsLine({ own }: { own: Input }) {
   const defaults = own.experimentUsd === undefined && own.experimentTrials === undefined ? ' (the defaults)' : '';
-  return <p>One experiment spends at most {(own.experimentUsd ?? 2).toFixed(2)} USD on at most {own.experimentTrials ?? 8} trials{defaults}.</p>;
+  return (
+    <>
+      <p>One experiment spends at most {(own.experimentUsd ?? 2).toFixed(2)} USD on at most {own.experimentTrials ?? 8} trials{defaults}.</p>
+      <p className="muted">An experiment tests a proposed change to a model recipe on your stored data before anyone accepts it. A trial is one set of settings the experiment tries; it sends nothing to anyone.</p>
+    </>
+  );
 }
 
 function LimitsCard({ unit, admin }: { unit: string; admin: boolean }) {
@@ -122,7 +127,7 @@ export function LimitsTab() {
   if (!unit) return <EmptyState title="No role yet" text="An admin of a unit can give you a role." />;
   return (
     <Card title="Limits">
-      <p className="muted">Spend counts toward the unit and every unit above it. A Glue job holds its largest cost while it runs. At a limit CEAP stops new automatic work and names the unit. A limit is never above the limit of the unit above.</p>
+      <p className="muted">Spend counts toward the unit and every unit above it. A data job counts at its largest possible cost while it runs, so two jobs cannot pass a limit together. At a limit CEAP stops new automatic work and names the unit. A limit is never above the limit of the unit above.</p>
       <UnitPick units={reach} value={unit.id} onChange={setPicked} />
       <LimitsCard unit={unit.id} admin={unit.role === 'admin'} />
     </Card>

@@ -1,7 +1,10 @@
 import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { blockVersions, errorWords, modelWords, moveLine, nextRun, personWords, plainSentence, rejectWords, scheduleWords, settingsDiff, viewBlock, type RecipeRun } from './recipeWords';
+import { barWords, blockVersions, errorWords, modelWords, moveLine, nextRun, peopleWords, personWords, plainSentence, rejectWords, scheduleWords, settingsDiff, settingsWords, viewBlock, type RecipeRun } from './recipeWords';
+import { metricWords } from './Recipes';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
@@ -12,7 +15,7 @@ test('the recipe list shows purpose, unit, the live model error and the last lis
   const item = row.closest('li') as HTMLElement;
   expect(item).toHaveTextContent('Forecast');
   expect(item).toHaveTextContent('zone-hours');
-  expect(item).toHaveTextContent('WAPE 18.3%');
+  expect(item).toHaveTextContent('Off by 18.3%');
   expect(item).toHaveTextContent('10');
 });
 
@@ -94,4 +97,62 @@ test('schedules, moves, reasons and diffs read in words', () => {
   const detail = { recipe: {}, version: 1, words: [], moves: [], runs: [], live: { recipeVersion: 1, modelVersion: 1, acceptedBy: 'you', acceptedAt: '' },
     versions: [1, 2, 3].map((v) => ({ version: v, madeBy: 'you', madeHow: 'person', at: '', recipe: { blocks: { select: { version: v === 2 ? 2 : 1, settings: { n: v === 2 ? 5 : 10 } } } } })) };
   expect(blockVersions(detail, 'select').map((b) => [b.blockVersion, b.recipeVersion])).toEqual([[1, 1], [2, 2], [1, 3]]);
+});
+
+test('settings, bars, people and live versions read in plain words, never as raw JSON or ids', () => {
+  const lags = { '1-7': [7, 14, 28], '8-14': [14, 21, 28] };
+  expect(settingsDiff({ lags }, { lags: { ...lags, '1-7': [7, 14, 21] } }))
+    .toEqual(['lags: for days 1 to 7, the same hour 7, 14 and 28 days earlier; for days 8 to 14, the same hour 14, 21 and 28 days earlier becomes for days 1 to 7, the same hour 7, 14 and 21 days earlier; for days 8 to 14, the same hour 14, 21 and 28 days earlier']);
+  expect(settingsWords({ calendar: true, rules: [] })).toEqual(['calendar: yes', 'rules: none']);
+  expect(barWords('wape_gain >= 0.10 every measure and band'))
+    .toBe('the new forecast must miss by at least 10% less than repeating the same hour a week earlier, on every measure and every day band');
+  expect(settingsWords({ bar: 'wape_gain >= 0.10 every measure and band' })[0]).not.toMatch(/wape_gain|>=/);
+  const uuid = 'e4c88468-b0b1-702d-541b-77288b1ab048';
+  expect(peopleWords(`Model version 1 is the champion now (accept by ${uuid}).`, [uuid])).toBe('Model version 1 is the champion now (accepted by you).');
+  expect(plainSentence(`Model 1 is live (accept by ${uuid}).`)).toBe('Model 1 is live (accepted by a teammate).');
+  expect(plainSentence('Read ceap.ds_nyc_yellow__find_forecast, version 2.')).toBe('Read the forecast table, version 2.');
+  expect(personWords('migration', [])).toBe('CEAP, when it moved your models into recipes');
+  expect(metricWords('WAPE 17.5% on rides, days 1-7')).toBe('Off by 17.5% on rides, days 1 to 7');
+  const detail = { recipe: {}, version: 1, words: [], moves: [], runs: [], live: { recipeVersion: 2, modelVersion: 1, acceptedBy: 'you', acceptedAt: '' },
+    versions: [1, 2].map((v) => ({ version: v, madeBy: 'you', madeHow: 'person', at: '', recipe: { blocks: { select: { version: v, settings: { n: v } } } } })) };
+  expect(blockVersions({ ...detail, moves: [{ kind: 'accept' as const, to: { recipeVersion: 1, modelVersion: 1 }, by: 'you', at: '' }] }, 'select').map((b) => [b.live, b.accepted])).toEqual([[false, true], [true, true]]);
+});
+
+test('Change this block offers plain fields, with the JSON only under the engineer fold', async () => {
+  renderApp('/data/olist_orders/recipes/busy-zones?block=select');
+  const change = await screen.findByRole('region', { name: 'Change this block' });
+  const n = within(change).getByRole('spinbutton', { name: 'N' });
+  expect(within(change).getByRole('textbox', { name: 'Rule' })).toHaveValue('peak');
+  expect(within(change).getByText('Engineer: change every setting as JSON').closest('details')).not.toHaveAttribute('open');
+  await userEvent.clear(n);
+  await userEvent.type(n, '15');
+  await userEvent.click(within(change).getByRole('button', { name: 'Propose this change' }));
+  expect(await within(change).findByText(/Saved as recipe version 3\. It waits for Accept\./)).toBeInTheDocument();
+});
+
+test('an empty recipe list offers the prompt box, and a made recipe opens its page', async () => {
+  let prompt = '';
+  server.use(
+    http.get(`${API}/families/:id/recipes`, () => HttpResponse.json({ recipes: [] })),
+    http.post(`${API}/families/:id/recipes`, async ({ request }) => {
+      prompt = ((await request.json()) as { prompt: string }).prompt;
+      return HttpResponse.json({ saved: true, recipeId: 'busy-zones', version: 1, problems: [] });
+    }),
+  );
+  renderApp('/data/olist_orders/recipes');
+  const box = await screen.findByRole('region', { name: 'Describe a recipe' });
+  expect(box).toHaveTextContent('No recipe yet: describe one in words');
+  await userEvent.type(within(box).getByRole('textbox', { name: 'What should this recipe do?' }), 'Pick the 10 busiest zone-hours each Monday');
+  await userEvent.click(within(box).getByRole('button', { name: 'Make the recipe' }));
+  await waitFor(() => expect(prompt).toBe('Pick the 10 busiest zone-hours each Monday'));
+  expect(await screen.findByText(/Live: version 1/)).toBeInTheDocument();
+});
+
+test('a prompt CEAP cannot fill says why, and the list keeps its prompt box', async () => {
+  renderApp('/data/olist_orders/recipes');
+  const box = await screen.findByRole('region', { name: 'Describe a recipe' });
+  expect(box).toHaveTextContent('Describe a new recipe in words');
+  await userEvent.type(within(box).getByRole('textbox', { name: 'What should this recipe do?' }), 'Something the demo cannot do');
+  await userEvent.click(within(box).getByRole('button', { name: 'Make the recipe' }));
+  expect(await within(box).findByRole('alert')).toHaveTextContent('CEAP could not make this recipe: The demo does not make new recipes');
 });

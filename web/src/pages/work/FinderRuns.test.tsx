@@ -2,7 +2,7 @@ import { screen, within } from '@testing-library/react';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers } from '../../demo/handlers';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { readState, tallyFinders } from './FinderRuns';
+import { describeJudge, noteWords, readState, tallyFinders } from './FinderRuns';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API)));
@@ -36,4 +36,12 @@ test('the Models page lists the finders of every dataset with their state, besid
   expect(within(card).getAllByText('Skipped').length).toBeGreaterThan(0);
   expect(within(card).getAllByText('No groups: about 1.1 rows per customer.').length).toBeGreaterThan(0);
   expect(screen.getByText(/the models that find things in each dataset/)).toBeInTheDocument();
+});
+
+test('a skipped finder shows its reason and no score, and a checked one says what its bar needs', () => {
+  expect(describeJudge(page({ runs: [run('skipped')], skip: 'No groups: no customer measure varies.', judge: judge(true) }))).toBe('No groups: no customer measure varies.');
+  expect(noteWords({ finder: 'anomalies', state: 'skipped', note: 'score 5.00, bar 1.00' })).toBeUndefined();
+  expect(noteWords({ finder: 'anomalies', state: 'passed', note: 'score 5.00, bar 1.00' })).toBe('scored 5.00; it needs 1.00 or more');
+  expect(noteWords({ finder: 'changes', state: 'passed', note: 'score 1.00, at most 1.00' })).toBe('scored 1.00; it needs 1.00 or less');
+  expect(noteWords({ finder: 'segments', state: 'skipped', note: 'No groups: no customer measure varies.' })).toBe('No groups: no customer measure varies.');
 });

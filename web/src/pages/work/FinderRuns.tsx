@@ -50,7 +50,7 @@ const AT_MOST = new Set(['move']);
 
 export function describeJudge(page: ModelPageData): string {
   const j = page.judge;
-  if (!j) return page.skip ?? page.runs[0]?.reason ?? '';
+  if (page.skip || !j) return page.skip ?? page.runs[0]?.reason ?? '';
   return `score ${j.value.toFixed(2)}, ${AT_MOST.has(j.name) ? 'at most' : 'bar'} ${j.bar.toFixed(2)}`;
 }
 
@@ -89,6 +89,16 @@ export function tallyRows(rows: FinderStateRow[]): FinderTally {
   };
 }
 
+const SCORE = /^score (-?[\d.]+), (bar|at most) (-?[\d.]+)$/;
+
+/** noteWords says a finder's check next to its state: a score only when the check ran, and the bar as what it needs. */
+export function noteWords(cell: FinderStateData): string | undefined {
+  const m = cell.note ? SCORE.exec(cell.note) : null;
+  if (!m) return cell.note;
+  if (cell.state !== 'passed' && cell.state !== 'failed_check') return undefined;
+  return `scored ${m[1]}; it needs ${m[3]} or ${m[2] === 'bar' ? 'more' : 'less'}`;
+}
+
 function Cell({ id, finder, cell, broke }: { id: string; finder: Finder; cell?: FinderStateData; broke: boolean }) {
   if (broke) return <span className="muted">Could not load</span>;
   if (!cell) return <span className="muted">Loading</span>;
@@ -96,7 +106,7 @@ function Cell({ id, finder, cell, broke }: { id: string; finder: Finder; cell?: 
   return (
     <>
       <Link to={`/data/${id}/models/${finder}`} aria-label={`${words.label}: open ${finder} on ${id}`}><Chip tone={words.tone}>{words.label}</Chip></Link>
-      {cell.note && <><br /><span className="muted wrap-any">{cell.note}</span></>}
+      {noteWords(cell) && <><br /><span className="muted wrap-any">{noteWords(cell)}</span></>}
     </>
   );
 }
