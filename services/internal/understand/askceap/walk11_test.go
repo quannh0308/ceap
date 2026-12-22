@@ -119,3 +119,16 @@ func TestWalk11AComparisonFollowsTheWords(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestWalk11AGroupHeldToOneValueIsTheTotal(t *testing.T) {
+	c, err := Check(walk10Scope(), Plan{Table: "ds_online_retail_full", Measures: []Measure{{Name: "invoices", Measure: "count"}}, Groups: []string{"month:invoice_date"}, Limit: 10,
+		Filters: []Filter{{Column: "month:invoice_date", Op: "between", Value: []any{"2011-11", "2011-11"}}}})
+	if err != nil || len(c.Plan.Groups) != 0 {
+		t.Fatalf("%v %+v", err, c.Plan.Groups)
+	}
+	c, err = Check(walk10Scope(), Plan{Table: "ds_online_retail_full", Measures: []Measure{{Name: "invoices", Measure: "count"}}, Groups: []string{"month:invoice_date"}, Limit: 10,
+		Filters: []Filter{{Column: "month:invoice_date", Op: "between", Value: []any{"2011-10", "2011-11"}}}})
+	if err != nil || len(c.Plan.Groups) != 1 {
+		t.Fatalf("%v %+v", err, c.Plan.Groups)
+	}
+}

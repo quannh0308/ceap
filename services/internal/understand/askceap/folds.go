@@ -116,6 +116,25 @@ func (c *Checked) foldYearOfMonth() {
 	})
 }
 
+// foldOneValueGroup drops a group whose column a filter holds to one value: "by month" over February 2012 alone is
+// one group, so the answer is the total, with its clean-rules note in its own sentence.
+func (c *Checked) foldOneValueGroup() {
+	c.Plan.Groups = slices.DeleteFunc(slices.Clone(c.Plan.Groups), func(g string) bool {
+		return g != "kind" && slices.ContainsFunc(c.Plan.Filters, func(f Filter) bool { return f.Column == g && oneValue(f) })
+	})
+}
+
+func oneValue(f Filter) bool {
+	vals, list := f.Value.([]any)
+	switch {
+	case f.Op == "=":
+		return true
+	case f.Op == "in" && list && len(vals) == 1, f.Op == "between" && list && len(vals) == 2 && fmt.Sprint(vals[0]) == fmt.Sprint(vals[1]):
+		return true
+	}
+	return false
+}
+
 var monthYear = regexp.MustCompile(`^(19|20)\d{2}`)
 
 var cubeTimeKeys = []string{"year", "month", "day", "hour"}
