@@ -20,6 +20,10 @@ from ceap_jobs.find.common import (
 
 FINDER = "changes"
 NO_TIME = "the cube has no calendar day, so there is no series to find a change in"
+READINGS = (
+    "these are weather readings: a change in how many readings a day there are says how the station kept "
+    "its records, not what the weather did, so CEAP does not look for one"
+)
 
 
 def read_plan_arg(argv: list[str]) -> Plan | None:
@@ -43,6 +47,9 @@ def run(argv: list[str], db: StateTable, spark: SparkSession | None = None) -> i
     roles = roles_of(grains, keys, plan)
     if roles is None:
         record_run(db, job_run, None, 0, NO_TIME)
+        return 0
+    if roles.shape == "measurement":
+        record_run(db, job_run, None, 0, READINGS)
         return 0
     found = find_changes(read_frames(session, job_run, roles), roles)
     if found.skip or found.judge is None:

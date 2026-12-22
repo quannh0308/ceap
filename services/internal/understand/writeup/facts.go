@@ -147,6 +147,9 @@ func shortClause(s string) string {
 		return s
 	}
 	if clause, _, ok := strings.Cut(s, ";"); ok {
+		if strings.Count(clause, "(") > strings.Count(clause, ")") {
+			clause += ")"
+		}
 		return clause + "."
 	}
 	return s

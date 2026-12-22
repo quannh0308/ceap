@@ -21,6 +21,8 @@ MONTH_END = 99
 LEVEL_DAYS = 31
 MIN_FACTOR = 0.05
 TINY = 1e-9
+ZERO_SHARE = 0.5
+TAIL = 0.999
 
 
 @dataclass(frozen=True)
@@ -130,9 +132,39 @@ def plain(frame: pd.DataFrame) -> pd.DataFrame:
     return frame.astype({**texts, **numbers, "hour": "int64"})
 
 
-def scan_group(group: pd.DataFrame, days: "pd.Index[str]") -> pd.DataFrame:
+def scan_tail(entity: str, hour: int, values: "pd.Series[float]") -> pd.DataFrame:
+    """scan_tail flags the rarest 1 in 1,000 days of a reading that is zero on most days, such as rain or snow,
+    against the usual value of a day it falls."""
+    falls = values[values > 0]
+    cut = float(values.quantile(TAIL))
+    usual = float(falls.median())
+    spread = float((falls - usual).abs().median()) * MAD_SCALE or 1.0
+    hit = (values > cut) & (values > usual)
+    flags = pd.DataFrame(
+        {
+            "entity": entity,
+            "hour": hour,
+            "day": values.index[hit.to_numpy()],
+            "value": values[hit].to_numpy(),
+            "expected": usual,
+            "score": (values[hit].to_numpy() - usual) / spread,
+            "row": "flag",
+        }
+    )
+    stat = pd.DataFrame([{"entity": entity, "hour": hour, "row": "tail"}])
+    out = pd.concat([flags, stat], ignore_index=True).reindex(columns=list(RESULT_COLUMNS))
+    return plain(out)
+
+
+def mostly_zero(values: "pd.Series[float]") -> bool:
+    return len(values) >= MIN_POINTS and float((values == 0).mean()) >= ZERO_SHARE and bool((values > 0).any())
+
+
+def scan_group(group: pd.DataFrame, days: "pd.Index[str]", tail: bool = False) -> pd.DataFrame:
     entity, hour = str(group["entity"].iloc[0]), int(group["hour"].iloc[0])
     values = fill_days(group, days)
+    if tail and mostly_zero(values):
+        return scan_tail(entity, hour, values)
     fit = fit_series(values.to_numpy(), days)
     if fit is None:
         return plain(
@@ -162,7 +194,8 @@ def summarize(results: pd.DataFrame) -> Scan:
     mads = {(str(r["entity"]), int(r["hour"])): float(r["mad"]) for r in fits.to_dict("records")}
     flags = results[results["row"] == "flag"].reset_index(drop=True)
     sparse = int((results["row"] == "sparse").sum())
-    return Scan(flags[list(FLAG_COLUMNS)], len(mads), sparse, mads)
+    tails = int((results["row"] == "tail").sum())
+    return Scan(flags[list(FLAG_COLUMNS)], len(mads) + tails, sparse, mads)
 
 
 FLAG_COLUMNS = ("entity", "hour", "day", "value", "expected", "score")

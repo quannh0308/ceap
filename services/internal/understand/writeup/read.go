@@ -99,7 +99,7 @@ func (l LiveWords) apply(bp *BuiltPart, rp *RunsPart, cp *CostPart, b Built, r R
 		bp.Text = l.BuiltSentence(b, now)
 	}
 	if l.BuiltFold != nil && !b.ReadAt.IsZero() {
-		bp.Fold = strings.Join(l.BuiltFold(b, false), " ")
+		bp.Fold = strings.TrimSuffix(strings.Join(l.BuiltFold(b, false), "; "), ".") + "."
 	}
 	if l.RunsSentence != nil && len(r.Items) > 0 {
 		rp.Text, rp.Fold = l.RunsSentence(r), orText(callRuns(l.RunsFold, r), rp.Fold)

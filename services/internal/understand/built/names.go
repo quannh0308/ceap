@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/understand/home"
+	"github.com/quannh0308/ceap/services/internal/understand/writeup"
 )
 
 const dsPrefix = "ds_"
@@ -126,12 +127,28 @@ func Read(name string, ids []string, nouns func(dataset string) Nouns) (Table, e
 	if rest, ok := strings.CutPrefix(name, dsPrefix+id); ok {
 		return readPart(Table{Name: name, Dataset: id}, strings.TrimPrefix(rest, "__"), n)
 	}
+	if m, ok := strings.CutPrefix(name, "score_"+id+recipeMark); ok && m != "" {
+		model := ModelWords(m)
+		return Table{Name: name, Dataset: id, Kind: KindScore, Model: model, Purpose: "scores of the " + model + " model"}, nil
+	}
 	for _, k := range kindPrefixes {
 		if strings.HasPrefix(name, k.prefix) {
 			return Table{Name: name, Dataset: id, Kind: KindProgram, Purpose: k.words}, nil
 		}
 	}
 	return Table{}, fmt.Errorf("table %q has an unknown prefix", name)
+}
+
+const recipeMark = "_recipe_"
+
+// testTable is a table of test work: the features, scores or recipe scores of a model whose id starts s50.
+func testTable(name string) bool {
+	for _, mark := range []string{"__feat_", "__score_", recipeMark} {
+		if _, rest, ok := strings.Cut(name, mark); ok && writeup.TestWork(rest, "") {
+			return true
+		}
+	}
+	return false
 }
 
 func readStage(name string) (Table, error) {

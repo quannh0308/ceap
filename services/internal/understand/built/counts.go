@@ -142,6 +142,9 @@ func (p ProgramCounter) Count(ctx context.Context, f Family) (writeup.Count, err
 		return c, err
 	}
 	for i := range all {
+		if writeup.TestWork(all[i].ID, "") {
+			continue
+		}
 		if slices.ContainsFunc(f.Datasets, func(d Dataset) bool { return d.ID == all[i].DatasetID }) {
 			c.N++
 		}

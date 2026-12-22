@@ -24,7 +24,7 @@ func telcoBuilt(at time.Time) writeup.Built {
 func TestSentenceReadsAsTheTelcoMockAndSaysWhenTheSizeIsOld(t *testing.T) {
 	at := time.Date(2026, 12, 19, 21, 0, 0, 0, time.UTC)
 	b := telcoBuilt(at)
-	if got := Sentence(b, at.Add(time.Hour)); got != "Built 18 tables in S3 Tables (13 MB), 3 model finders and 54 knowledge entries." {
+	if got := Sentence(b, at.Add(time.Hour)); got != "Built 18 data tables (13 MB), 3 model finders and 54 knowledge entries." {
 		t.Errorf("sentence %q", got)
 	}
 	if got := Sentence(b, at.Add(49*time.Hour)); !strings.Contains(got, "(13 MB, size from 19 Dec)") {
@@ -37,11 +37,11 @@ func TestSentenceUsesTheSingularAndLeavesOutWhatIsNone(t *testing.T) {
 		{Kind: CountTables, Words: "tables in S3 Tables", N: 1}, {Kind: CountFinders, Words: "model finders", N: 1},
 		{Kind: CountModels, Words: "fraud model", N: 1}, {Kind: CountKnowledge, Words: "knowledge entries", N: 1},
 	}}
-	if got := Sentence(b, time.Now()); got != "Built 1 table in S3 Tables (0 KB), 1 model finder, 1 fraud model and 1 knowledge entry." {
+	if got := Sentence(b, time.Now()); got != "Built 1 data table (0 KB), 1 model finder, 1 fraud model and 1 knowledge entry." {
 		t.Errorf("sentence %q", got)
 	}
 	none := writeup.Built{ReadAt: time.Now(), Counts: []writeup.Count{{Kind: CountFinders, Words: "model finders"}}}
-	if got := Sentence(none, time.Now()); got != "Built 0 tables in S3 Tables (0 KB)." {
+	if got := Sentence(none, time.Now()); got != "Built 0 data tables (0 KB)." {
 		t.Errorf("empty sentence %q", got)
 	}
 }
@@ -51,7 +51,7 @@ func TestFoldKeepsHistoryApartAndEngineerNamesForTheEngineer(t *testing.T) {
 	b.Items[0].Retained = 2_500_000_000
 	owner := Fold(b, false)
 	want := []string{"your subscribers, as loaded 13 MB", "plus about 2.50 GB of retained snapshots until they expire (rough)",
-		"In CEAP's state table (DynamoDB): keeps 4 answers you asked for (history)."}
+		"In CEAP's records: keeps 4 answers you asked for (history)."}
 	if !slices.Equal(owner, want) {
 		t.Errorf("owner fold %q", owner)
 	}
@@ -59,7 +59,7 @@ func TestFoldKeepsHistoryApartAndEngineerNamesForTheEngineer(t *testing.T) {
 		t.Errorf("engineer fold %q", eng)
 	}
 	b.Counts = append(b.Counts, writeup.Count{Kind: CountChecks, Words: "checks", N: 28}, writeup.Count{Kind: CountPrograms, Words: "programs"})
-	if got := Fold(b, false)[2]; got != "In CEAP's state table (DynamoDB): 28 checks; and keeps 4 answers you asked for (history)." {
+	if got := Fold(b, false)[2]; got != "In CEAP's records: 28 checks; and keeps 4 answers you asked for (history)." {
 		t.Errorf("state line %q", got)
 	}
 }

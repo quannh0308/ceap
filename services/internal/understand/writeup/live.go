@@ -13,8 +13,9 @@ const (
 	maxTriggers = 3
 )
 
-var serviceNames = map[string]string{"glue": "Glue", "stepfunctions": "Step Functions", "step_functions": "Step Functions", "sfn": "Step Functions",
-	"bedrock": "Bedrock", "lambda": "Lambda", "s3vectors": "S3 Vectors", "s3_vectors": "S3 Vectors", "athena": "Athena"}
+// costWords name what a cost paid for, in the owner's words, by its service key.
+var costWords = map[string]string{"glue": "data jobs", "athena": "queries", "bedrock": "AI model calls", "embeddings": "search entries",
+	"storage": "storage"}
 
 // builtPart says what CEAP built in one sentence, with fewer counts until it fits its budget.
 func builtPart(b Built, found bool, now time.Time) BuiltPart {
@@ -42,7 +43,7 @@ func builtText(b Built, counts []Count) string {
 			bytes += it.Bytes
 		}
 	}
-	head := count(tables) + " " + plural("table", tables) + " in S3 Tables"
+	head := count(tables) + " data " + plural("table", tables)
 	if sized := size(bytes); sized != "" {
 		head += " (" + sized + ")"
 	}
@@ -98,30 +99,13 @@ func runsPart(r Runs, found bool) RunsPart {
 	return RunsPart{Text: text, ReadAt: stamp(r.ReadAt), Items: runLines(r.Items), Fold: runsFold(r.Items)}
 }
 
-// runsText joins triggers that use the same services, as "daily at 04:00 UTC and Mondays at 03:00 UTC (Glue)".
+// runsText names the first n triggers, as "after each new version and daily at 04:00 UTC".
 func runsText(items []RunItem, n int) string {
-	var groups []string
-	for i := 0; i < n; {
-		j, triggers := i, []string{}
-		for j < n && slices.Equal(items[j].Services, items[i].Services) {
-			triggers = append(triggers, items[j].Trigger)
-			j++
-		}
-		groups = append(groups, joinAnd(triggers)+servicesPhrase(items[i].Services))
-		i = j
+	triggers := make([]string, 0, n)
+	for i := range items[:n] {
+		triggers = append(triggers, items[i].Trigger)
 	}
-	return "Runs on its own " + strings.Join(groups, ", ") + ". Next: " + nextRun(items) + "."
-}
-
-func servicesPhrase(services []string) string {
-	if len(services) == 0 {
-		return ""
-	}
-	var words []string
-	for _, s := range services {
-		words = append(words, orText(serviceNames[strings.ToLower(s)], s))
-	}
-	return " (" + strings.Join(words, ", ") + ")"
+	return "Runs on its own " + joinAnd(triggers) + ". Next: " + nextRun(items) + "."
 }
 
 func nextRun(items []RunItem) string {
@@ -175,7 +159,7 @@ func costPart(c Cost, err error) CostPart {
 	}
 	text := "Costs " + aboutUSD(c.QuietDayUSD) + " a quiet day and " + usd(c.Avg14USD) + " a day over 14 days (estimates"
 	if c.Source == SourceJobRuns {
-		text += "; Glue only so far"
+		text += "; " + jobsOnly
 	}
 	quiet, avg := c.QuietDayUSD, c.Avg14USD
 	return CostPart{Text: text + ").", QuietDayUSD: &quiet, Avg14USD: &avg, ByService: c.ByService, Accuracy: c.Accuracy,
@@ -200,7 +184,7 @@ func costFold(c Cost) string {
 	return strings.Join(parts, "; ")
 }
 
-func serviceName(s string) string { return orText(serviceNames[strings.ToLower(s)], s) }
+func serviceName(s string) string { return orText(costWords[strings.ToLower(s)], s) }
 
 func sortedKeys(m map[string]float64) []string {
 	keys := make([]string, 0, len(m))

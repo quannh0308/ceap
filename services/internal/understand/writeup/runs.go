@@ -34,7 +34,7 @@ var serviceOrder = []string{"Glue", "Step Functions", "Bedrock", "Lambda", "S3 V
 var bindServices = map[string]string{pipeline.BindGlue: "Glue", pipeline.BindSFN: "Step Functions"}
 
 // personWords start the triggers a person presses; the brief keeps only what runs without one.
-var personWords = []string{"When you ", "Once,", "When an import starts"}
+var personWords = []string{"When you ", "Once,", "When an import starts", "Only when you start it"}
 
 // eventPhrases say a known event trigger as the brief says it.
 var eventPhrases = map[string]string{
@@ -118,6 +118,9 @@ func RunsOf(family string, flows pipeline.Flows, now time.Time) Runs {
 	out := Runs{Family: family, ReadAt: now.UTC(), Items: []RunItem{}}
 	for i := range flows.Live {
 		f := &flows.Live[i]
+		if FlowTestWork(f.ID, f.Title) {
+			continue
+		}
 		seen := map[string]bool{}
 		for _, t := range f.Triggers {
 			phrase, schedule, ok := triggerPhrase(t.Words)
@@ -225,7 +228,7 @@ func RunsSentence(r Runs) string {
 	}
 	ps := sortedPhrases(r.Items)
 	for n := min(len(ps), maxRunPhrases); ; n-- {
-		text := "Runs on its own " + strings.Join(joinGroups(ps[:n]), ", ") + ". Next: " + nextWords(r.Items) + "."
+		text := "Runs on its own " + joinAnd(phraseWords(ps[:n])) + ". Next: " + nextWords(r.Items) + "."
 		if n == 1 || wordCount(text)+moreControl <= Budgets[PartRuns] {
 			return text
 		}
@@ -272,19 +275,10 @@ func comparePhrases(a, b phrase) int {
 	return a.next.Compare(b.next)
 }
 
-// joinGroups joins phrases that run on the same services with "and" before naming the services once.
-func joinGroups(ps []phrase) []string {
-	var out []string
-	for i := 0; i < len(ps); {
-		j, words := i+1, []string{ps[i].words}
-		for ; j < len(ps) && slices.Equal(ps[j].services, ps[i].services); j++ {
-			words = append(words, ps[j].words)
-		}
-		g := strings.Join(words, " and ")
-		if len(ps[i].services) > 0 {
-			g += " (" + strings.Join(ps[i].services, ", ") + ")"
-		}
-		out, i = append(out, g), j
+func phraseWords(ps []phrase) []string {
+	out := make([]string, 0, len(ps))
+	for _, p := range ps {
+		out = append(out, p.words)
 	}
 	return out
 }

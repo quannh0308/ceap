@@ -89,7 +89,7 @@ func byTenure(p Plan, tenure Cells) (Statement, bool) {
 	parts := make([]string, 0, len(tenure.Rows))
 	for _, c := range tenure.Rows {
 		bars = append(bars, Point{c.Key[0], round(rate(c), 4)})
-		parts = append(parts, fmt.Sprintf("%s at %s %s (%s)", pct(rate(c)), words(p.Tenure), c.Key[0], count(c.N["rows"])))
+		parts = append(parts, fmt.Sprintf("%s %s: %s of %s", words(p.Tenure), c.Key[0], pct(rate(c)), count(c.N["rows"])))
 	}
 	hi := slices.MaxFunc(tenure.Rows, func(a, b Cell) int { return cmp.Compare(rate(a), rate(b)) })
 	text := fmt.Sprintf("%s by %s band: %s.", sentence(words(p.Outcome)), words(p.Tenure), strings.Join(parts, ", "))

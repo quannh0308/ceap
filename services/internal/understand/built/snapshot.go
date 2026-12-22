@@ -22,6 +22,9 @@ const (
 	StoreVectors  = "S3 Vectors"
 )
 
+// TablesWords are the words of the family's own tables in the brief.
+const TablesWords = "data tables"
+
 // Count kinds the snapshot itself reads from the table names and the knowledge index.
 const (
 	CountTables    = "tables"
@@ -195,8 +198,9 @@ func sameDay(a, b time.Time) bool {
 	return a.UTC().Format(time.DateOnly) == b.UTC().Format(time.DateOnly)
 }
 
-// Format is the words version of the snapshot: 2 counts a model with no score table as one not in use yet.
-const Format = 2
+// Format is the words version of the snapshot: 2 counts a model with no score table as one not in use yet; 3 leaves
+// test work out and names the tables in plain words.
+const Format = 3
 
 func (s *Snapshots) read(ctx context.Context, family string, now time.Time) (writeup.Built, error) {
 	f, err := s.Families.Family(ctx, family)
@@ -236,6 +240,9 @@ func (s *Snapshots) read(ctx context.Context, family string, now time.Time) (wri
 func readOwn(ctx context.Context, f Family, names, ids []string) (own, stage []Table) {
 	nouns := nounsOf(f)
 	for _, n := range names {
+		if testTable(n) {
+			continue
+		}
 		t, err := Read(n, ids, nouns)
 		if err != nil {
 			slog.WarnContext(ctx, "a table has no purpose in words", "table", n, "error", err)
@@ -337,7 +344,11 @@ func (s *Snapshots) addEngineer(ctx context.Context, b *writeup.Built) error {
 		return nil
 	}
 	items, err := s.Engineer.Resources(ctx, b.Family)
-	b.Items = append(b.Items, items...)
+	for _, it := range items {
+		if !writeup.TestWork("", it.Purpose) {
+			b.Items = append(b.Items, it)
+		}
+	}
 	return err
 }
 
@@ -364,7 +375,7 @@ func tableCounts(own []Table) []writeup.Count {
 		}
 	}
 	out := []writeup.Count{
-		{Kind: CountTables, Words: "tables in S3 Tables", N: int64(len(own))},
+		{Kind: CountTables, Words: TablesWords, N: int64(len(own))},
 		{Kind: CountFinders, Words: "model finders", N: int64(len(finders))},
 	}
 	for _, m := range slices.Sorted(maps.Keys(models)) {

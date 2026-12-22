@@ -9,7 +9,8 @@ import { Icon } from '../../ui/Icon';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Card, describeProblem, Skeleton } from '../../ui/Surfaces';
 import {
-  DATA_STATES, describePhone, describeStale, describeVersion, DOMAINS, dropControls, plainMeasured, SETTERS, splitTitle,
+  builtLines, costLine, costParts, DATA_STATES, describePhone, describeRun, describeStale, describeVersion, DOMAINS, dropControls, localClock,
+  localTime, plainMeasured, SETTERS, splitTitle, testWork,
   type BriefDomain, type BriefItem, type BriefSuggestion, type PracticeState, type WrittenBrief as Brief,
 } from './writtenBriefWords';
 import { useRecipes } from './recipeQueries';
@@ -237,38 +238,34 @@ function Line({ section, title, text, phone, children }: { section: 'built' | 'r
 }
 
 function BuiltFold({ built }: { built: Brief['built'] }) {
+  const lines = builtLines(built.items);
   return (
     <>
-      {built.fold && <p>{built.fold}</p>}
-      {built.items.length > 0 && <ul className="plain-list">{built.items.map((b) => <li key={b.purpose}>{b.purpose}: {[b.size, b.count?.toLocaleString('en-US')].filter(Boolean).join(', ')} ({b.store})</li>)}</ul>}
-      {built.readAt && <p className="muted">Read at {built.readAt}.</p>}
+      {lines.length > 0 ? <ul className="plain-list">{lines.map((l, i) => <li key={`${i}-${l}`}>{l}</li>)}</ul> : built.fold && <p>{built.fold}</p>}
+      {built.readAt && <p className="muted">Read at {localTime(built.readAt)}.</p>}
     </>
   );
 }
 
-function describeRun(r: Brief['runs']['items'][number]): string {
-  const parts = [r.title, r.last && `last ${r.last}`, r.next && `next ${r.next}`, r.perRunUsd !== undefined && `${r.perRunUsd.toFixed(2)} USD a run`].filter(Boolean);
-  return `${r.trigger} (${r.services.join(', ')})${parts.length > 0 ? `: ${parts.join(', ')}` : ''}.`;
-}
-
 function RunsFold({ runs }: { runs: Brief['runs'] }) {
+  const items = runs.items.filter((r) => !testWork(r.title ?? ''));
   return (
     <>
-      {runs.fold && <p>{runs.fold}</p>}
-      {runs.items.length > 0 && <ul className="plain-list">{runs.items.map((r) => <li key={r.trigger}>{describeRun(r)}</li>)}</ul>}
-      {runs.readAt && <p className="muted">Read at {runs.readAt}.</p>}
+      {items.length > 0
+        ? <ul className="plain-list">{items.map((r, i) => <li key={`${i}-${r.trigger}`}>{describeRun(r)}</li>)}</ul>
+        : runs.fold && <p>{localClock(runs.fold)}</p>}
+      {runs.readAt && <p className="muted">Read at {localTime(runs.readAt)}.</p>}
     </>
   );
 }
 
 function CostFold({ cost, extra }: { cost: Brief['cost']; extra?: ReactNode }) {
   const services = Object.entries(cost.byService ?? {});
-  const accuracy = Object.entries(cost.accuracy ?? {}).map(([part, a]) => `${part} ${a}`).join(', ');
   return (
     <>
-      {cost.fold && <p>{cost.fold}</p>}
-      {services.length > 0 && <ul className="plain-list">{services.map(([s, usd]) => <li key={s}>{s}: about {usd.toFixed(2)} USD</li>)}</ul>}
-      <p className="muted">Estimates{accuracy && ` (${accuracy})`}, from {cost.source === 'ledger' ? "CEAP's cost records" : 'Glue job runs'}. Not counted: {cost.notCounted.join(', ')}.</p>
+      {cost.fold && <p>{dropControls(cost.fold)}</p>}
+      {services.length > 0 && <ul className="plain-list">{services.map(([s, usd]) => <li key={s}>{costLine(s, usd)}</li>)}</ul>}
+      <p className="muted">Estimates, from {cost.source === 'ledger' ? "CEAP's cost records" : 'the data job runs'}. Not counted: {costParts(cost.notCounted)}.</p>
       {extra}
     </>
   );
@@ -281,7 +278,7 @@ function Sections({ datasetId, familyId, brief, costFold }: { datasetId: string;
       <Analysed familyId={familyId} brief={brief} />
       <Learnt items={brief.learnt} phone={phone} />
       <Line section="built" title="Built" text={brief.built.text} phone={phone}><BuiltFold built={brief.built} /></Line>
-      <Line section="runs" title="Runs on its own" text={brief.runs.text} phone={phone}><RunsFold runs={brief.runs} /></Line>
+      <Line section="runs" title="Runs on its own" text={localClock(brief.runs.text)} phone={phone}><RunsFold runs={brief.runs} /></Line>
       <Line section="cost" title="Costs" text={brief.cost.text} phone={phone}><CostFold cost={brief.cost} extra={costFold} /></Line>
       <Suggests datasetId={datasetId} items={brief.suggests} note={brief.suggestsNote} phone={phone} />
     </>

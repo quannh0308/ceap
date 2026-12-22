@@ -5,7 +5,7 @@ import { useProgramTitle } from './programTitle';
 import { label, readableName } from '../lib/words';
 import { LinkButton } from '../ui/Button';
 import { Chip } from '../ui/Chip';
-import { Card, EmptyState, ErrorState, PageHeader, Skeleton } from '../ui/Surfaces';
+import { Card, EmptyState, ErrorState, Fold, PageHeader, Skeleton } from '../ui/Surfaces';
 import { RelativeTime } from '../ui/Text';
 import { NotRunCard } from './NotRunCard';
 import { STATUS_LABELS } from './ProgramPage';
@@ -38,14 +38,31 @@ function RunProgramCard({ id, title, detail, items }: { id: string; title: strin
   );
 }
 
+/** testProgram is a program a build made to test a lane: its id starts s50. The list folds it, as the recipe list does. */
+export function testProgram(id: string): boolean {
+  return /^s50/i.test(id);
+}
+
+function TestPrograms({ ids }: { ids: string[] }) {
+  if (ids.length === 0) return null;
+  return (
+    <Fold title={`Test programs (${ids.length})`}>
+      <p className="muted">Programs a build or a check made to test CEAP. They are kept for the record; you can leave them alone.</p>
+      <ul className="card-grid">{ids.map((id) => <ProgramItem key={id} id={id} />)}</ul>
+    </Fold>
+  );
+}
+
 export function ProgramsPage() {
   const { loading, ids } = useProgramIds(useUnit());
+  const real = ids.filter((id) => !testProgram(id));
   return (
     <div className="page">
       <PageHeader title="Programs" subtitle="Each program finds one kind of missing value and fixes it." actions={<><LinkButton to="/programs/requests" variant="outlined">Requests</LinkButton><LinkButton to="/programs/new" icon="add">New program</LinkButton></>} />
       {loading && <Skeleton />}
       {!loading && ids.length === 0 && <EmptyState title="No program yet" text="Set up a program to find and fix missing values." action={<LinkButton to="/programs/new">New program</LinkButton>} />}
-      <ul className="card-grid">{ids.map((id) => <ProgramItem key={id} id={id} />)}</ul>
+      {real.length > 0 && <ul className="card-grid">{real.map((id) => <ProgramItem key={id} id={id} />)}</ul>}
+      <TestPrograms ids={ids.filter(testProgram)} />
     </div>
   );
 }

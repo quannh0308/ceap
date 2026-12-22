@@ -75,7 +75,7 @@ func TestNYCYellowRunsOnItsOwnAfterEachVersionDailyAndOnMondays(t *testing.T) {
 	flows := runsFixtureFlows(t, "nyc_yellow")
 	flows.Live = append(flows.Live, runsUnderstandFlow())
 	r := RunsOf("nyc_yellow", flows, runsReadAt)
-	want := "Runs on its own after each new version and daily at 04:00 UTC (Glue, Step Functions, Bedrock), Mondays at 03:00 UTC (Glue, Step Functions). Next: 20 Dec."
+	want := "Runs on its own after each new version, daily at 04:00 UTC and Mondays at 03:00 UTC. Next: 20 Dec."
 	if got := RunsSentence(r); got != want {
 		t.Fatalf("sentence\n got %q\nwant %q", got, want)
 	}
@@ -123,9 +123,9 @@ func TestTheRelearnRunsOnceAWeekAndTheCatchUpCostsNothingOnAQuietDay(t *testing.
 
 func TestEachProofFamilySaysWhatStartsItsNextRun(t *testing.T) {
 	for fam, want := range map[string]string{
-		"hdfs_1b":           "Runs on its own after each new version and each log run (Glue, Step Functions). Next: when a log run lands.",
-		"card_history":      "Runs on its own after each new version and when the data settles (Glue, Step Functions). Next: when you load a new version.",
-		"telco_subscribers": "Runs on its own after each new version (Glue, Step Functions). Next: when you load a new version.",
+		"hdfs_1b":           "Runs on its own after each new version and each log run. Next: when a log run lands.",
+		"card_history":      "Runs on its own after each new version and when the data settles. Next: when you load a new version.",
+		"telco_subscribers": "Runs on its own after each new version. Next: when you load a new version.",
 	} {
 		if got := RunsSentence(RunsOf(fam, runsFixtureFlows(t, fam), runsReadAt)); got != want {
 			t.Fatalf("%s\n got %q\nwant %q", fam, got, want)
@@ -143,7 +143,7 @@ func TestTheSentenceNamesAtMostThreeTriggers(t *testing.T) {
 			Triggers: []pipeline.Trigger{{Words: w}}, Next: runsReadAt.Add(time.Duration(i+1) * time.Hour)})
 	}
 	got := RunsSentence(RunsOf("x", flows, runsReadAt))
-	if strings.Contains(got, "Fridays") || !strings.Contains(got, "Mondays at 03:00 UTC and Tuesdays at 03:00 UTC and daily at 02:00 UTC (Glue, Step Functions)") {
+	if strings.Contains(got, "Fridays") || !strings.Contains(got, "Mondays at 03:00 UTC, Tuesdays at 03:00 UTC and daily at 02:00 UTC.") {
 		t.Fatal(got)
 	}
 }

@@ -129,3 +129,26 @@ def test_a_series_with_no_calendar_days_keeps_its_fit() -> None:
     assert not series.month_days(None, 5).any()
     flat = np.full(60, 5.0)
     assert (series.month_factors(flat, series.month_days(days, 60)) == 1.0).all()
+
+
+def test_rain_flags_only_its_rarest_days_against_a_usual_rainy_day() -> None:
+    days = pd.Index([str(d) for d in range(10_000, 12_000)])
+    rng = np.random.default_rng(7)
+    rain = np.where(rng.random(len(days)) < 0.3, rng.gamma(1.0, 50.0, len(days)), 0.0)
+    rain[100] = 5_000.0
+    group = pd.DataFrame({"entity": "PRCP", "hour": -1, "day": days, "value": rain})
+    out = series.scan_group(group, days, tail=True)
+    flags = out[out["row"] == "flag"]
+    assert 0 < len(flags) <= 0.002 * len(days) + 1
+    top = flags.sort_values("score", ascending=False).iloc[0]
+    assert top["day"] == days[100] and top["value"] == 5_000.0
+    assert top["expected"] == pytest.approx(float(np.median(rain[rain > 0])))
+    assert (out["row"] == "tail").sum() == 1
+
+
+def test_a_temperature_keeps_its_fit_when_tails_are_on() -> None:
+    days = pd.Index([str(d) for d in range(10_000, 10_400)])
+    temp = 150.0 + 50.0 * np.sin(np.arange(len(days)) / 58.0)
+    group = pd.DataFrame({"entity": "TMAX", "hour": -1, "day": days, "value": temp})
+    out = series.scan_group(group, days, tail=True)
+    assert (out["row"] == "tail").sum() == 0

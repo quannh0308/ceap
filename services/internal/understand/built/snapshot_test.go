@@ -124,7 +124,7 @@ func TestTheSnapshotOfNYCYellowReadsAsTheMock(t *testing.T) {
 	if err != nil || !found {
 		t.Fatalf("read %v, %v", found, err)
 	}
-	want := "Built 12 tables in S3 Tables (37.6 GB), 4 model finders, 1 tip model and 87 knowledge entries."
+	want := "Built 12 data tables (37.6 GB), 4 model finders, 1 tip model and 87 knowledge entries."
 	if got := Sentence(b, now); got != want {
 		t.Errorf("sentence\n got %q\nwant %q", got, want)
 	}
@@ -141,7 +141,7 @@ func TestTheSnapshotOfNYCYellowReadsAsTheMock(t *testing.T) {
 	if strings.Contains(fold, "personal") {
 		t.Errorf("a family with no personal tables shows them:\n%s", fold)
 	}
-	for _, w := range []string{"your rides, as loaded 24.77 GB, ds_nyc_yellow", "summary cube 0.19 GB", "landing files 25.09 GB (S3), s3://landing/imports/nyc_yellow/", "In CEAP's state table (DynamoDB): 28 model runs."} {
+	for _, w := range []string{"your rides, as loaded 24.77 GB, ds_nyc_yellow", "summary cube 0.19 GB", "landing files 25.09 GB (S3), s3://landing/imports/nyc_yellow/", "In CEAP's records: 28 model runs."} {
 		if !strings.Contains(fold, w) {
 			t.Errorf("fold lacks %q:\n%s", w, fold)
 		}

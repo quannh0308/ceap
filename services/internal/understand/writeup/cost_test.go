@@ -82,7 +82,7 @@ func TestBeforeTheLedgerNYCYellowCostsFiftyTwoCentsAQuietDayAndGlueFromJobRuns(t
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "Costs about 0.52 USD a quiet day and 2.08 USD a day over 14 days (estimates; Glue only so far)."; CostSentence(c) != want {
+	if want := "Costs about 0.52 USD a quiet day and 2.08 USD a day over 14 days (estimates; data jobs only so far)."; CostSentence(c) != want {
 		t.Fatalf("sentence %q", CostSentence(c))
 	}
 	if c.Source != SourceJobRuns || c.Accuracy[ServiceGlue] != AccuracyRough || math.Abs(c.ByService[ServiceGlue]-29.16) > 0.01 || len(c.NotCounted) != 5 {
@@ -93,7 +93,7 @@ func TestBeforeTheLedgerNYCYellowCostsFiftyTwoCentsAQuietDayAndGlueFromJobRuns(t
 	}
 	fold := CostFold(c, b.Runs.(costRuns).r)
 	for _, part := range []string{"Quiet day: every monday: relearn 0.47 USD (3.27 USD a run, once a week) and storage about 0.05 USD (rough).",
-		"14 days of Glue 29.16 USD (Glue only, from job runs; Flex runs counted at the standard rate).", "Not counted: Lambda, Step Functions, DynamoDB, CloudWatch, data transfer."} {
+		"14 days of data jobs: 29.16 USD (data jobs only, from their runs; runs on spare capacity counted at the full rate).", "Not counted: the API, the workflows, CEAP's records, logs, data transfer."} {
 		if !strings.Contains(fold, part) {
 			t.Fatalf("fold misses %q:\n%s", part, fold)
 		}
@@ -132,14 +132,14 @@ func TestWithFourteenLedgerDaysTheAverageComesFromTheLedgerByService(t *testing.
 	if math.Abs(c.QuietDayUSD-(3.2728666/7+0.03)) > 1e-4 {
 		t.Fatalf("quiet day takes the newest storage line: %v", c.QuietDayUSD)
 	}
-	if s := CostSentence(c); !strings.HasSuffix(s, "(estimates).") || !strings.Contains(CostFold(c, Runs{}), "Glue 28.14 USD (close)") {
+	if s := CostSentence(c); !strings.HasSuffix(s, "(estimates).") || !strings.Contains(CostFold(c, Runs{}), "data jobs 28.14 USD (close)") {
 		t.Fatalf("%s / %s", s, CostFold(c, Runs{}))
 	}
 }
 
 func TestAQuietFamilyCostsUnderACentAndAFailedReadIsAnError(t *testing.T) {
 	c := Cost{QuietDayUSD: 0.001, Avg14USD: 0.09, Source: SourceJobRuns}
-	if got := CostSentence(c); got != "Costs under 0.01 USD a quiet day and 0.09 USD a day over 14 days (estimates; Glue only so far)." {
+	if got := CostSentence(c); got != "Costs under 0.01 USD a quiet day and 0.09 USD a day over 14 days (estimates; data jobs only so far)." {
 		t.Fatal(got)
 	}
 	b := nycCostBook(t)

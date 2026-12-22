@@ -64,3 +64,14 @@ def test_the_job_skips_a_cube_with_no_calendar_day(spark: SparkSession) -> None:
     assert job.run(["--dataset_id", "fxs", *ARGS], puts, spark) == 0
     assert puts.body()["skip"] == job.NO_TIME
     assert not spark.catalog.tableExists(finder_table("local", "fxs", "changes"))
+
+
+def test_the_job_reads_no_change_in_how_many_weather_readings_there_are(spark: SparkSession) -> None:
+    cells = spark.read.parquet(str(fixtures.DIR / "cube_day.parquet"))
+    cells.withColumn("grain", sf.lit("base")).writeTo("local.ceap.ds_fxw__cube").using(
+        "iceberg"
+    ).tableProperty(fixtures.NO_VECTOR, "false").createOrReplace()
+    plan = {"dataset": "fxw", "version": fixtures.VERSION, "rows": 1, "shape": "measurement"}
+    puts = Puts()
+    assert job.run(["--dataset_id", "fxw", "--plan", json.dumps(plan), *ARGS], puts, spark) == 0
+    assert puts.body()["skip"] == job.READINGS

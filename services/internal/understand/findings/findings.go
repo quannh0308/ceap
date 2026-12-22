@@ -35,6 +35,9 @@ const (
 const (
 	readingMeasure = "value"
 	readingGrain   = "element_day"
+	// readingCount is the changes finder's measure on weather readings: how many readings a day, which says how the
+	// station kept its records, not what the weather did, so no finding reads it.
+	readingCount = "readings"
 )
 
 // Order is the finder order of the picture lane and the model pages.
@@ -286,6 +289,11 @@ func anomaliesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	case u.HasTime && u.TimeFlags > 0 && u.Grain == readingGrain:
 		text := fmt.Sprintf("%s unusual %s; the largest: %s on %s, %s against %s expected.", number(float64(u.TimeFlags)), flagUnit("day", u.TimeFlags),
 			cube.ElementName(u.Series), u.At.Format("2 Jan 2006"), cube.ReadingValue(u.Series, u.Value), cube.ReadingValue(u.Series, u.Expected))
+		if cube.FallsOnSomeDays(u.Series) {
+			text = fmt.Sprintf("%s unusual %s; the largest: %s on %s, %s, where a day with %s usually has %s.", number(float64(u.TimeFlags)),
+				flagUnit("day", u.TimeFlags), cube.ElementName(u.Series), u.At.Format("2 Jan 2006"), cube.ReadingValue(u.Series, u.Value),
+				cube.ElementName(u.Series), cube.ReadingValue(u.Series, u.Expected))
+		}
 		return Item{Finder: Anomalies, Text: text, Chip: "Unusual days", Link: link(Anomalies)}, true
 	case u.HasTime && u.TimeFlags > 0:
 		where, place := placeOf(u.Series, names)
@@ -309,7 +317,7 @@ func anomaliesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 
 func changesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	c := out.Change
-	if c == nil || c.Before == 0 || c.At.IsZero() {
+	if c == nil || c.Before == 0 || c.At.IsZero() || c.Measure == readingCount {
 		return Item{}, false
 	}
 	measure := nounMeasure(c.Measure, out.Noun)

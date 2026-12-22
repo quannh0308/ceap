@@ -48,7 +48,7 @@ export function splitTitle(text: string, title: string): { title: string; rest: 
 
 /** describePhone is the one key value a section shows at 390 px, read from its sentence; with no match it is the whole sentence. */
 export function describePhone(section: 'built' | 'runs' | 'cost', text: string): string {
-  const built = /(\d[\d,]*) tables in S3 Tables \(([^)]+)\)/.exec(text);
+  const built = /(\d[\d,]*) (?:data )?tables(?: in S3 Tables)? \(([^)]+)\)/.exec(text);
   if (section === 'built' && built) return `Built ${built[1]} tables, ${built[2]}.`;
   const next = /Next: ([^.]+)\./.exec(text);
   if (section === 'runs' && next) return `Runs on its own: next ${next[1]}.`;
@@ -115,4 +115,67 @@ export function plainMeasured(text: string): string {
       : `For days ${days} it is off by ${err}%; the same hour a week earlier is off by ${base}.`;
   });
   return lines.join(' ');
+}
+
+/** STORE_WORDS say where CEAP keeps a built item, in the owner's words; a store not named here is a flow's step, which Runs covers. */
+const STORE_WORDS: Record<string, string> = { 'S3 Tables': '', 'S3 Tables, personal': 'kept apart', S3: 'files', 'S3 Vectors': 'search index', DynamoDB: '' };
+
+/** COST_WORDS name what a cost paid for, by its service key. */
+const COST_WORDS: Record<string, string> = { glue: 'Data jobs', athena: 'Queries', bedrock: 'AI model calls', embeddings: 'Search entries', storage: 'Storage' };
+
+/** PART_WORDS say the shared parts a cost does not count, for a brief written with the AWS names. */
+const PART_WORDS: Record<string, string> = { Lambda: 'the API', 'Step Functions': 'the workflows', DynamoDB: "CEAP's records", CloudWatch: 'logs' };
+
+const TEST_TITLE = /^(Lane |Fixture |S50)/i;
+
+const TABLES_LINE = /^(data )?tables( in S3 Tables)?$/;
+
+/** testWork is a run or built item a build made to test a lane or as a fixture; the brief leaves it out, as the recipe list folds it. */
+export function testWork(title: string): boolean {
+  return TEST_TITLE.test(title);
+}
+
+/** builtLines are the Built fold's lines: each data item with its size and where it is kept, and each record count, with no flow steps or test work. */
+export function builtLines(items: WrittenBrief['built']['items']): string[] {
+  return items
+    .filter((b) => b.store in STORE_WORDS && !testWork(b.purpose) && b.count !== 0 && !TABLES_LINE.test(b.purpose))
+    .map((b) => {
+      const where = STORE_WORDS[b.store];
+      const value = [b.size, b.count?.toLocaleString('en-US')].filter(Boolean).join(', ');
+      return `${b.purpose}${value ? `: ${value}` : ''}${where ? ` (${where})` : ''}`;
+    });
+}
+
+/** costLine is one part of the 14-day cost in words: "Data jobs: about 0.88 USD". */
+export function costLine(service: string, usd: number): string {
+  return `${COST_WORDS[service.toLowerCase()] ?? service}: about ${usd.toFixed(2)} USD`;
+}
+
+/** costParts are the parts a cost does not count, in the owner's words. */
+export function costParts(parts: string[]): string {
+  return parts.map((p) => PART_WORDS[p] ?? p).join(', ');
+}
+
+/** localTime is a stored time in the reader's own time zone, as "21 Dec, 13:53", with the year when it is not this year. */
+export function localTime(iso: string, now = new Date()): string {
+  const at = new Date(iso);
+  if (Number.isNaN(at.getTime())) return iso;
+  const year = at.getFullYear() === now.getFullYear() ? {} : { year: 'numeric' as const };
+  return at.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', ...year });
+}
+
+/** localClock says each "04:00 UTC" of a sentence in the reader's own time zone, so a schedule reads in local time. */
+export function localClock(text: string, day = new Date()): string {
+  if (day.getTimezoneOffset() === 0) return text;
+  return text.replace(/\b(\d{2}):(\d{2}) UTC\b/g, (_, h: string, m: string) => {
+    const at = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate(), Number(h), Number(m)));
+    return at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
+  });
+}
+
+/** describeRun is one Runs fold line: what starts it, the flow, its last and next run in local time and its cost a run. */
+export function describeRun(r: WrittenBrief['runs']['items'][number]): string {
+  const parts = [r.title, r.last && `last ${localTime(r.last)}`, r.next && `next ${localTime(r.next)}`, r.perRunUsd !== undefined && `${r.perRunUsd.toFixed(2)} USD a run`].filter(Boolean);
+  const trigger = localClock(r.trigger);
+  return `${trigger.charAt(0).toUpperCase()}${trigger.slice(1)}${parts.length > 0 ? `: ${parts.join(', ')}` : ''}.`;
 }

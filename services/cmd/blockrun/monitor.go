@@ -82,7 +82,7 @@ func forecastDrift(ctx context.Context, family string, version int, units []Unit
 	}
 	errModel, errBase, total, days := liveErrors(units, readActuals(rows), origin)
 	if total == 0 || errBase == 0 {
-		return map[string]any{"flag": false, "experimentStarted": false}, "No forecast day has passed yet, so the live error is not read.", nil
+		return map[string]any{"flag": false, "experimentStarted": false}, unreadWords(units, time.Now()), nil
 	}
 	gain := 1 - errModel/errBase
 	flag := gain < LiveGainBar
@@ -91,6 +91,21 @@ func forecastDrift(ctx context.Context, family string, version int, units []Unit
 		words += " It no longer beats last week's pattern by the bar."
 	}
 	return map[string]any{"liveGain": round4(gain), "flag": flag, "experimentStarted": false}, words, nil
+}
+
+// unreadWords say why the live error is not read: the forecast's days are still ahead, or they are past and the data
+// ends before them, as old data does.
+func unreadWords(units []Unit, now time.Time) string {
+	last := readAt(units[0].At)
+	for i := range units {
+		if at := readAt(units[i].At); at.After(last) {
+			last = at
+		}
+	}
+	if last.Before(now) {
+		return "The forecast's days are past, but your data ends before them, so the live error is read only when a version covers them."
+	}
+	return "No forecast day has passed yet, so the live error is not read."
 }
 
 // readActuals reads actualsSQL's rows by zone-hour key.

@@ -293,13 +293,13 @@ func TestTheBriefHasTheShapeOfTheAPI(t *testing.T) {
 func TestTheLiveParts(t *testing.T) {
 	_, b, r, c := loadFixture(t, "nyc_yellow")
 	now := time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC)
-	if p := builtPart(b, true, now); !strings.HasPrefix(p.Text, "Built 5 tables in S3 Tables (") || p.Fold != "Size from 19 Dec." {
+	if p := builtPart(b, true, now); !strings.HasPrefix(p.Text, "Built 5 data tables (") || p.Fold != "Size from 19 Dec." {
 		t.Fatalf("built %q fold %q", p.Text, p.Fold)
 	}
 	if p := runsPart(r, true); !strings.Contains(p.Text, "Next: 21 Dec.") {
 		t.Fatalf("runs %q", p.Text)
 	}
-	if p := costPart(c, nil); p.Text != "Costs about 0.52 USD a quiet day and 2.08 USD a day over 14 days (estimates; Glue only so far)." {
+	if p := costPart(c, nil); p.Text != "Costs about 0.52 USD a quiet day and 2.08 USD a day over 14 days (estimates; data jobs only so far)." {
 		t.Fatalf("cost %q", p.Text)
 	}
 	if p := runsPart(Runs{}, false); p.Text != "Runs nothing on its own yet." {
@@ -367,7 +367,7 @@ func TestTheLaneWritersReplaceTheTemplates(t *testing.T) {
 		RunsSentence: func(Runs) string { return "Runs R." }, RunsFold: func(Runs) string { return "RF" },
 		CostSentence: func(Cost) string { return "Costs C." }, CostFold: func(Cost, Runs) string { return "CF" }}
 	b := composeRead(t, w, "nyc_yellow")
-	if b.Built.Text != "Built B." || b.Built.Fold != "x y" || b.Runs.Text != "Runs R." || b.Runs.Fold != "RF" || b.Cost.Text != "Costs C." || b.Cost.Fold != "CF" {
+	if b.Built.Text != "Built B." || b.Built.Fold != "x; y." || b.Runs.Text != "Runs R." || b.Runs.Fold != "RF" || b.Cost.Text != "Costs C." || b.Cost.Fold != "CF" {
 		t.Fatalf("%+v %+v %+v", b.Built, b.Runs, b.Cost)
 	}
 	if got := countWords(Count{N: 1, Words: "knowledge entries"}); got != "knowledge entry" {

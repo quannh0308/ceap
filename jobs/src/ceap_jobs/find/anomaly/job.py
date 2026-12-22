@@ -155,8 +155,9 @@ def scan_spark(series: Series, days: "pd.Index[str]") -> tuple[Scan, DataFrame]:
     totals = series.points.groupBy("entity").agg(sf.sum("weight").alias("value")).toPandas()
     entities = pick_entities(totals.set_index("entity")["value"])
     chosen = series.points.where(sf.col("entity").isin(entities))
+    tail = series.grain in MEAN_GRAINS
     results = chosen.groupBy("entity", "hour").applyInPandas(
-        lambda g: scan_group(g, days), RESULT_SCHEMA
+        lambda g: scan_group(g, days, tail), RESULT_SCHEMA
     )
     return summarize(results.toPandas()), chosen
 

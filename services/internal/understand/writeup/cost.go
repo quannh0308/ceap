@@ -23,16 +23,15 @@ const (
 	ServiceModels = "bedrock"
 	ServiceEmbed  = "embeddings"
 	ServiceStore  = "storage"
-	jobRunsWords  = "Glue only, from job runs; Flex runs counted at the standard rate"
+	jobRunsWords  = "data jobs only, from their runs; runs on spare capacity counted at the full rate"
+	jobsOnly      = "data jobs only so far"
 )
 
-// NotCounted are the shared services no writer can split by family.
-var NotCounted = []string{"Lambda", "Step Functions", "DynamoDB", "CloudWatch", "data transfer"}
+// NotCounted are the shared parts no writer can split by family, in the owner's words.
+var NotCounted = []string{"the API", "the workflows", "CEAP's records", "logs", "data transfer"}
 
 var ledgerAccuracy = map[string]string{ServiceGlue: AccuracyClose, ServiceAthena: AccuracyClose, ServiceModels: AccuracyClose,
 	ServiceEmbed: AccuracyRough, ServiceStore: AccuracyRough}
-
-var serviceWords = map[string]string{ServiceGlue: "Glue", ServiceAthena: "Athena", ServiceModels: "Bedrock", ServiceEmbed: "embeddings", ServiceStore: "storage"}
 
 // LedgerDays reads a family's ledger days, oldest first.
 type LedgerDays interface {
@@ -240,7 +239,7 @@ func CostSentence(c Cost) string {
 	}
 	tail := "estimates"
 	if c.Source == SourceJobRuns {
-		tail += "; Glue only so far"
+		tail += "; " + jobsOnly
 	}
 	return quiet + " a quiet day and " + usdWords(c.Avg14USD) + " a day over 14 days (" + tail + ")."
 }
@@ -264,7 +263,11 @@ func CostFold(c Cost, r Runs) string {
 			quiet = append(quiet, fmt.Sprintf("%s %s (%.2f USD a run, %s)", strings.ToLower(it.Title), usdWords(usd), it.PerRunUSD, perDayWords(it.PerDay)))
 		}
 	}
-	quiet = append(quiet, "storage about "+usdWords(c.QuietDayUSD-flows)+" ("+AccuracyRough+")")
+	storage := "storage about " + usdWords(c.QuietDayUSD-flows)
+	if c.QuietDayUSD-flows < underACent {
+		storage = "storage " + usdWords(c.QuietDayUSD-flows)
+	}
+	quiet = append(quiet, storage+" ("+AccuracyRough+")")
 	return "Quiet day: " + strings.Join(quiet, " and ") + ". " + fourteenDays(c) + " Not counted: " + strings.Join(c.NotCounted, ", ") + "."
 }
 
@@ -280,7 +283,7 @@ func perDayWords(perDay float64) string {
 
 func fourteenDays(c Cost) string {
 	if c.Source == SourceJobRuns {
-		return fmt.Sprintf("14 days of Glue %.2f USD (%s).", c.ByService[ServiceGlue], jobRunsWords)
+		return fmt.Sprintf("14 days of data jobs: %.2f USD (%s).", c.ByService[ServiceGlue], jobRunsWords)
 	}
 	keys := make([]string, 0, len(c.ByService))
 	for k := range c.ByService {
@@ -289,7 +292,7 @@ func fourteenDays(c Cost) string {
 	sort.Slice(keys, func(i, j int) bool { return c.ByService[keys[i]] > c.ByService[keys[j]] })
 	parts := make([]string, 0, len(keys))
 	for _, k := range keys {
-		parts = append(parts, fmt.Sprintf("%s %.2f USD (%s)", serviceWords[k], c.ByService[k], c.Accuracy[k]))
+		parts = append(parts, fmt.Sprintf("%s %.2f USD (%s)", serviceName(k), c.ByService[k], c.Accuracy[k]))
 	}
 	return "14 days: " + strings.Join(parts, ", ") + "."
 }

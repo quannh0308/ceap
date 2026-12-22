@@ -1,6 +1,7 @@
 package writeup
 
 import (
+	"regexp"
 	"slices"
 	"strings"
 	"time"
@@ -126,10 +127,16 @@ func domainLine(in *Inputs, withFrom bool) string {
 		if in.Pack != "" {
 			return "CEAP reads this with the " + upperFirst(in.Pack) + " pack, " + packFrom(in.PackConfirmed) + ", and has no industry practice for it yet."
 		}
+		if m := lacksSignals.FindStringSubmatch(d.Reason); m != nil {
+			return "It looks like " + m[1] + " but lacks some of their columns, so CEAP uses no industry practice for it."
+		}
 		return "CEAP reads this as other data" + fromPhrase(d.From) + ", so it uses no industry practice."
 	}
 	return "CEAP does not recognise this kind of data yet: its columns have no meanings."
 }
+
+// lacksSignals reads the domain step's reason when the data is close to a domain but misses some of its signals.
+var lacksSignals = regexp.MustCompile(`^its data lacks the signals of (.+?) \(`)
 
 func packFrom(confirmed bool) string {
 	if confirmed {

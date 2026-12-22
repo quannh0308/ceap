@@ -18,7 +18,7 @@ const (
 
 var snapshotKinds = map[string]bool{CountTables: true, CountFinders: true, CountModels: true, CountPersonal: true, CountKnowledge: true}
 
-// Sentence is the Built sentence of the brief: "Built 11 tables in S3 Tables (37.6 GB), 4 model finders, 1 tip model
+// Sentence is the Built sentence of the brief: "Built 11 data tables (37.6 GB), 4 model finders, 1 tip model
 // and 87 knowledge entries." A snapshot older than 2 days says which day its size is from.
 func Sentence(b writeup.Built, now time.Time) string {
 	size := TotalSize(currentBytes(b))
@@ -32,22 +32,35 @@ func Sentence(b writeup.Built, now time.Time) string {
 			parts = append(parts, counted(c))
 		}
 	}
-	head := fmt.Sprintf("Built %s (%s)", counted(countOf(b, CountTables)), size)
+	tables := countOf(b, CountTables)
+	tables.Words = TablesWords
+	head := fmt.Sprintf("Built %s (%s)", counted(tables), size)
 	return joinAnd(append([]string{head}, parts...)) + "."
 }
 
+// storeWords say where CEAP keeps an item, in the owner's words; a store not named here is a flow's step, which the
+// owner's fold leaves to Runs.
+var storeWords = map[string]string{StoreTables: "", StorePersonal: "kept apart", StoreLanding: "files", StoreVectors: "search index"}
+
 // Fold lists each item with its purpose and size, the retained snapshots and the state records; the engineer view
-// adds the AWS names.
+// adds the AWS names and the flows' steps.
 func Fold(b writeup.Built, engineer bool) []string {
 	var out []string
 	var retained int64
 	for _, it := range b.Items {
+		where, data := storeWords[it.Store]
+		if !engineer && !data {
+			continue
+		}
 		line := it.Purpose
 		if it.Bytes > 0 {
 			line += " " + FoldSize(it.Bytes)
 		}
-		if it.Store != StoreTables {
+		switch {
+		case engineer && it.Store != StoreTables:
 			line += " (" + it.Store + ")"
+		case !engineer && where != "":
+			line += " (" + where + ")"
 		}
 		if engineer && it.Engineer != "" {
 			line += ", " + it.Engineer
@@ -79,7 +92,7 @@ func stateLine(counts []writeup.Count) string {
 	if len(built) == 0 && len(history) == 0 {
 		return ""
 	}
-	line := "In CEAP's state table (DynamoDB): " + joinAnd(built)
+	line := "In CEAP's records: " + joinAnd(built)
 	if len(history) > 0 {
 		line += "; and keeps " + joinAnd(history) + " (history)"
 	}
@@ -102,7 +115,7 @@ func countOf(b writeup.Built, kind string) writeup.Count {
 			return c
 		}
 	}
-	return writeup.Count{Kind: kind, Words: "tables in S3 Tables"}
+	return writeup.Count{Kind: kind, Words: TablesWords}
 }
 
 func counted(c writeup.Count) string {
