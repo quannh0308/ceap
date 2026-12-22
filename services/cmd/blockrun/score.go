@@ -86,7 +86,46 @@ func pickForecastRun(rows [][]string, origin string) (version int, run, at strin
 	return v, pick[1], pick[2], nil
 }
 
+// practiceRunID names the forecast a practice train run of a model version wrote at its past origin.
+func practiceRunID(recipeID string, model int) string { return fmt.Sprintf("%s-m%d", recipeID, model) }
+
+func practiceRunSQL(family, run string) string {
+	return fmt.Sprintf(`SELECT _dataset_version, run_id, CAST(max(origin) AS varchar) FROM %q WHERE run_id = %s GROUP BY 1, 2`,
+		cube.ReplayForecastTable(family), sqlString(run))
+}
+
+func practiceRowsSQL(family string, version int, run string) string {
+	return strings.Replace(forecastRowsSQL(family, version, run), fmt.Sprintf("%q", cube.ForecastTable(family)),
+		fmt.Sprintf("%q", cube.ReplayForecastTable(family)), 1)
+}
+
+// scorePractice reads the forecast the live model made at the practice origin, when its train run wrote one there.
+func scorePractice(ctx context.Context, b *runner.BlockInput, main string) (scored, bool) {
+	if b.Flow.Mode != mr.ModePractice || b.Flow.Origin == "" || b.Flow.ModelVersion == 0 {
+		return scored{}, false
+	}
+	run := practiceRunID(b.Recipe.RecipeID, b.Flow.ModelVersion)
+	runs, err := world.Lake.Query(ctx, practiceRunSQL(b.Recipe.Family, run))
+	if err != nil || len(runs) == 0 || len(runs[0]) < 3 || !strings.HasPrefix(runs[0][2], b.Flow.Origin[:min(len(b.Flow.Origin), 10)]) {
+		return scored{}, false
+	}
+	version, _ := strconv.Atoi(runs[0][0])
+	rows, err := world.Lake.Query(ctx, practiceRowsSQL(b.Recipe.Family, version, run))
+	units := forecastUnits(rows, main)
+	if err != nil || len(units) == 0 {
+		return scored{}, false
+	}
+	words := fmt.Sprintf("Read the forecast model %d made at the practice origin %s: %d zone-hours, %d rows.",
+		b.Flow.ModelVersion, runs[0][2][:min(len(runs[0][2]), 16)], len(units), len(rows))
+	return scored{units: units, table: cube.ReplayForecastTable(b.Recipe.Family), rows: unitRows(units),
+		ref: fmt.Sprintf("forecast %d/%s", version, run), words: words, data: version}, true
+}
+
 func scoreForecast(ctx context.Context, b *runner.BlockInput) (scored, error) {
+	t, _ := mr.Settings[mr.TargetSettings](b.Recipe.Block(mr.BlockTarget))
+	if s, ok := scorePractice(ctx, b, cmp.Or(t.MainMeasure(), "rides")); ok {
+		return s, nil
+	}
 	runs, err := world.Lake.Query(ctx, forecastRunSQL(b.Recipe.Family))
 	if err != nil {
 		return scored{}, err
@@ -99,7 +138,6 @@ func scoreForecast(ctx context.Context, b *runner.BlockInput) (scored, error) {
 	if err != nil {
 		return scored{}, err
 	}
-	t, _ := mr.Settings[mr.TargetSettings](b.Recipe.Block(mr.BlockTarget))
 	units := forecastUnits(rows, cmp.Or(t.MainMeasure(), "rides"))
 	if len(units) == 0 {
 		return scored{}, permanent("forecast run %s of version %d holds no zone-hour rows", run, version)
@@ -238,14 +276,30 @@ func scoreOutcome(ctx context.Context, b *runner.BlockInput) (scored, error) {
 		return scored{}, err
 	}
 	s, _ := mr.Settings[mr.ScoreSettings](b.Recipe.Block(mr.BlockScore))
+	latest := s.Pick == mr.PickLatestOrder && plan != nil && plan.Orders != nil && plan.Orders.Person != ""
+	if latest && b.Flow.Mode == mr.ModePractice && b.Flow.Origin != "" && b.Flow.ModelVersion > 0 {
+		own := practiceScoreTable(plan.Orders.Dataset, b.Recipe.RecipeID)
+		if rows, err := world.Lake.Query(ctx, latestOrderSQL(own, b.Flow.ModelVersion, plan.Orders, asOf(b.Flow))); err == nil && len(rows) > 0 {
+			return outcomeUnits(rows, b, own), nil
+		}
+	}
 	q := outcomeSQL(table, b.Flow.ModelVersion)
-	if s.Pick == mr.PickLatestOrder && plan != nil && plan.Orders != nil && plan.Orders.Person != "" {
+	if latest {
 		q = latestOrderSQL(table, b.Flow.ModelVersion, plan.Orders, asOf(b.Flow))
 	}
 	rows, err := world.Lake.Query(ctx, q)
 	if err != nil {
 		return scored{}, err
 	}
+	return outcomeUnits(rows, b, table), nil
+}
+
+// practiceScoreTable holds the scores a practice train run of a recipe made on every order up to its as-of day.
+func practiceScoreTable(dataset, recipeID string) string {
+	return fmt.Sprintf("score_%s_recipe_%s", dataset, strings.ReplaceAll(recipeID, "-", "_"))
+}
+
+func outcomeUnits(rows [][]string, b *runner.BlockInput, table string) scored {
 	units := make([]Unit, 0, len(rows))
 	for _, r := range rows {
 		if len(r) < 2 || r[0] == "" {
@@ -255,5 +309,5 @@ func scoreOutcome(ctx context.Context, b *runner.BlockInput) (scored, error) {
 	}
 	slices.SortFunc(units, func(a, b Unit) int { return strings.Compare(a.Key, b.Key) })
 	words := fmt.Sprintf("Read %d scores of %s from %s.", len(units), b.Recipe.Unit.Kind, table)
-	return scored{units: units, table: table, rows: len(units), ref: fmt.Sprintf("%s model %d", table, b.Flow.ModelVersion), words: words}, nil
+	return scored{units: units, table: table, rows: len(units), ref: fmt.Sprintf("%s model %d", table, b.Flow.ModelVersion), words: words}
 }

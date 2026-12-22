@@ -114,3 +114,49 @@ def run_target(ctx: Context, compiled: dict[str, Any]) -> Result:
 def train_spec(ctx: Context, compiled: dict[str, Any]) -> dict[str, Any]:
     plan = plan_of(compiled, str(ctx.flow.get("origin") or ""))
     return spec_of(plan["outcomes"][0])
+
+
+def practice_table(dataset: str, recipe_id: str) -> str:
+    return f"score_{dataset}_recipe_{recipe_id.replace('-', '_')}"
+
+
+def write_practice_scores(ctx: Context, compiled: dict[str, Any]) -> dict[str, Any] | None:
+    """A practice train run on a past as-of day scores every order up to that day with the model
+    it just trained, so the score block picks from this recipe's own model. A model that reads a
+    features app's columns writes none here: the score block then reads the outcome table."""
+    from pyspark.sql import functions as sf
+
+    from ceap_jobs.brain.examples import FEATURES, build_base, build_scoring
+    from ceap_jobs.brain.generic import NAMESPACE
+    from ceap_jobs.brain.outcome import load_xgboost, score_rows
+
+    origin = str(ctx.flow.get("origin") or "")
+    if not origin or ctx.flow.get("mode") != "practice":
+        return None
+    plan = plan_of(compiled, origin)
+    prefix = str(ctx.output_of("data")["data"]["modelPath"]).rstrip("/")
+    result = ctx.read_json(f"{prefix}/result.json")
+    raw: bytes = ctx.s3.get_object(Bucket=ctx.bucket, Key=f"{prefix}/trees.json")["Body"].read()
+    names = [str(n) for n in result["features"]]
+    base, reviews = build_base(ctx.spark, ctx.args.catalog, plan)
+    rows = build_scoring(base.where(sf.col("person").isNotNull()), reviews)
+    rows = rows.select("entity_key", *(sf.col(f).alias(f"r_{f}") for f in FEATURES))
+    if any(n not in rows.columns for n in names):
+        return None
+    scored = score_rows(
+        rows.select("entity_key", *names), names, raw, result["calibrator"], load_xgboost
+    )
+    model = int(ctx.output_of("data")["data"]["newModel"])
+    out = scored.select(
+        sf.col("entity_key").cast("string").alias("entity_key"),
+        "chance",
+        sf.lit(model).cast("int").alias("model_version"),
+    )
+    dataset = str(plan["orders"]["dataset"])
+    table = practice_table(dataset, str(ctx.flow["recipeId"]))
+    target = f"{ctx.args.catalog}.{NAMESPACE}.{table}"
+    if ctx.spark.catalog.tableExists(target):
+        out.writeTo(target).overwritePartitions()
+    else:
+        out.writeTo(target).using("iceberg").partitionedBy(sf.col("model_version")).create()
+    return {"table": table, "modelVersion": model, "rows": int(out.count()), "asOf": origin}

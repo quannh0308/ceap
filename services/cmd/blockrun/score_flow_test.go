@@ -271,3 +271,77 @@ func TestNoHoldoutRowIsEverSent(t *testing.T) {
 		}
 	})
 }
+
+func TestAPracticeScoreReadsTheForecastTheLiveModelMadeAtTheOrigin(t *testing.T) {
+	g := newRig(t)
+	rec := loadRecipe(t, "nyc-yellow-busy-zone-hours")
+	g.live(t, rec, zonePairs)
+	finder, own := forecastRows(10, 0), forecastRows(10, 5)
+	at := origin.Format("2006-01-02 15:04:05.000000") + " UTC"
+	g.lake.answer = func(q string) ([][]string, error) {
+		switch {
+		case isQuery(q, "__find_forecast_replay") && isQuery(q, "GROUP BY 1, 2"):
+			if !isQuery(q, "run_id = 'nyc-yellow-busy-zone-hours-m1'") {
+				return nil, nil
+			}
+			return [][]string{{"2", "nyc-yellow-busy-zone-hours-m1", at}}, nil
+		case isQuery(q, "__find_forecast_replay") && isQuery(q, "run_id = 'nyc-yellow-busy-zone-hours-m1'"):
+			return own, nil
+		}
+		return forecastLake(finder)(q)
+	}
+	in := scoreRun(rec, "r-own", mr.ModePractice)
+	in.Origin = "2016-12-31"
+	res := g.drive(t, in)
+	if res.state != mr.RunPassed {
+		t.Fatalf("flow %s: %v", res.state, res.err)
+	}
+	score := g.output(t, res.carry[mr.BlockScore])
+	if !strings.Contains(score.Sentence, "model 1 made at the practice origin 2016-12-31") {
+		t.Fatalf("score read %q", score.Sentence)
+	}
+	got := g.units(t, score, "scores")
+	want := forecastUnits(own, "rides")
+	if len(got) != len(want) || got[0].Values["rides"] != want[0].Values["rides"] {
+		t.Fatalf("score read %d units, first %v; want the model's own %d, first %v", len(got), got[0].Values, len(want), want[0].Values)
+	}
+
+	other := scoreRun(rec, "r-other", mr.ModePractice)
+	other.Origin = "2016-11-30"
+	res = g.drive(t, other)
+	if s := g.output(t, res.carry[mr.BlockScore]).Sentence; !strings.Contains(s, "No forecast starts at 2016-11-30") {
+		t.Fatalf("an origin the model did not forecast from read %q", s)
+	}
+}
+
+func TestAPracticeScoreOfBuyersReadsTheScoresTheLiveModelMadeAtTheAsOfDay(t *testing.T) {
+	g := newRig(t)
+	rec := personRecipe(t, "repeat-own", mr.ApproveAcceptedVersion, "list_only")
+	rec.Blocks[mr.BlockSend] = mr.Block{Source: "default", Version: 1, Settings: []byte(`{"kind":"list_only"}`)}
+	g.live(t, rec, nil)
+	shared, own := personScores(40), personScores(30)
+	g.lake.answer = func(q string) ([][]string, error) {
+		if isQuery(q, `"score_online_retail_full_recipe_repeat_own"`) {
+			if !isQuery(q, "DATE '2011-09-01'") || !isQuery(q, "s.model_version = 1") {
+				t.Errorf("the practice score read %s", q)
+			}
+			return own(q)
+		}
+		return shared(q)
+	}
+	in := scoreRun(rec, "r-own-buyers", mr.ModePractice)
+	in.Origin = "2011-09-01"
+	res := g.drive(t, in)
+	if res.state != mr.RunPassed {
+		t.Fatalf("flow %s: %v", res.state, res.err)
+	}
+	score := g.output(t, res.carry[mr.BlockScore])
+	if score.Sentence != "Read 30 scores of customer from score_online_retail_full_recipe_repeat_own." {
+		t.Fatalf("score read %q", score.Sentence)
+	}
+
+	res = g.drive(t, scoreRun(rec, "r-run-buyers", mr.ModeRun))
+	if s := g.output(t, res.carry[mr.BlockScore]).Sentence; !strings.Contains(s, "Read 40 scores") {
+		t.Fatalf("a run-mode score read %q", s)
+	}
+}

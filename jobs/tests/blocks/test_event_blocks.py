@@ -1,5 +1,6 @@
 import json
 import random
+from datetime import timedelta
 from typing import Any
 
 import pytest
@@ -83,3 +84,34 @@ def test_a_custom_label_trains_as_a_goal_with_its_own_rule(repurchase: dict[str,
     assert (
         event.spec_of(p["outcomes"][0])["rule"]["words"] == "the buyer's earlier orders, most first"
     )
+
+
+def test_a_practice_train_scores_every_order_up_to_the_as_of_day_with_its_own_model(
+    spark: SparkSession, repurchase: dict[str, Any]
+) -> None:
+    last = spark.table("local.ceap.ds_ev_orders").agg({"bought": "max"}).collect()[0][0]
+    origin = (last - timedelta(days=10)).date().isoformat()
+    s3 = FakeS3({})
+    data = {"compiled": repurchase, "modelPath": "models/ev-repeat/2/", "newModel": 2}
+    s3.files["executions/r1/data/output.json"] = json.dumps({"data": data})
+    s3.files["executions/r1/features/output.json"] = json.dumps({"data": {}})
+    ctx = context(s3, spark, "target", origin)
+    ctx.flow["mode"] = "practice"
+    target = train.run_target(ctx)
+    s3.files["executions/r1/target/output.json"] = json.dumps({"data": target.data})
+    ctx = context(s3, spark, "train", origin)
+    ctx.flow["mode"] = "practice"
+    out = train.run_train(ctx)
+    practice = out.data["practiceScores"]
+    assert practice["table"] == "score_ev_orders_recipe_ev_repeat" and practice["modelVersion"] == 2
+    assert f"orders up to {origin}" in out.sentence
+    scores = spark.table("local.ceap.score_ev_orders_recipe_ev_repeat").where("model_version = 2")
+    assert scores.count() == practice["rows"] > 0
+    assert scores.where("chance < 0 OR chance > 1").count() == 0
+    kept = spark.table("local.ceap.ds_ev_orders").where(f"bought <= DATE '{origin}' + 1")
+    assert (
+        scores.join(kept.selectExpr("order_id AS entity_key"), "entity_key", "left_anti").count()
+        == 0
+    )
+    ctx.flow["mode"] = "run"
+    assert event.write_practice_scores(ctx, repurchase) is None

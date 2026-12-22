@@ -1,4 +1,5 @@
 import json
+from datetime import timedelta
 from typing import Any
 
 import numpy as np
@@ -110,3 +111,28 @@ def test_a_measure_that_falls_back_saves_no_band_model(spark: SparkSession, cube
 
 def mean_trainer(x: Any, y: Any, w: Any, t: Any) -> model.Predictor:
     return lambda rows: np.zeros(rows.shape[0])
+
+
+def test_a_practice_train_writes_its_forecast_at_the_origin_to_the_replay_table(
+    spark: SparkSession, cube: None
+) -> None:
+    pytest.importorskip("xgboost")
+    s3 = FakeS3()
+    ctx = context(spark, "train", SETTINGS, s3)
+    panel = forecast.train_panel(ctx, SETTINGS)
+    last = panel.time(panel.steps - 1).date()
+    origin = (last - timedelta(days=14)).isoformat()
+    data = json.loads(s3.objects[DATA])
+    data["data"]["newModel"] = 4
+    s3.objects[DATA] = json.dumps(data).encode()
+    ctx.flow |= {"mode": "practice", "origin": origin}
+    out = forecast.run_train(ctx)
+    practice = out.data["practiceForecast"]
+    assert practice["runId"] == "fx-recipe-m4" and practice["origin"].startswith(origin)
+    assert practice["table"] == "ds_fxbr__find_forecast_replay" and practice["rows"] > 0
+    rows = spark.table("local.ceap.ds_fxbr__find_forecast_replay").where("run_id = 'fx-recipe-m4'")
+    assert rows.count() == practice["rows"]
+    assert {str(r[0])[:10] for r in rows.select("origin").distinct().collect()} == {origin}
+    assert rows.where("peak").count() > 0
+    ctx.flow |= {"mode": "run"}
+    assert "practiceForecast" not in forecast.run_train(ctx).data

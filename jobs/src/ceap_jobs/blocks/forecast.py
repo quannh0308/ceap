@@ -67,21 +67,26 @@ def measures_of(panel: Panel, settings: dict[str, Any]) -> list[str]:
     return wanted
 
 
-def read_panel(ctx: Context, table: str, version: int, share: float, origin: date | None) -> Panel:
+def finder_run(ctx: Context, table: str, version: int, finder: str, run_id: str) -> Any:
     from ceap_jobs.find.common import Run
-    from ceap_jobs.find.forecast.job import grains_of, read_cells
 
-    run = Run(
+    return Run(
         dataset=table,
         version=version,
-        finder="forecast_recipe",
-        run_id=ctx.flow["runId"],
+        finder=finder,
+        run_id=run_id,
         code_version=ctx.args.code_version,
         catalog=ctx.args.catalog,
         personal_catalog="personal",
         state_table=ctx.args.state_table,
         personal=False,
     )
+
+
+def read_panel(ctx: Context, table: str, version: int, share: float, origin: date | None) -> Panel:
+    from ceap_jobs.find.forecast.job import grains_of, read_cells
+
+    run = finder_run(ctx, table, version, "forecast_recipe", ctx.flow["runId"])
     if GRAIN not in grains_of(ctx.spark, run):
         raise BlockError("a forecast recipe needs the place, hour and day cube of a trip table")
     cells = read_cells(ctx.spark, run, GRAIN, origin, share)
@@ -166,6 +171,7 @@ def run_train(ctx: Context, train: Trainer = train_xgboost) -> Result:
     measured: dict[str, Any] = {}
     spread: dict[str, Any] = {}
     keys: list[str] = []
+    models: dict[str, Booster] = {}
     for name in names:
         measured[name], bands_spread = judge_measure(panel, name, bands, train)
         spread |= {f"{name}-{b}": v for b, v in bands_spread.items()}
@@ -175,8 +181,10 @@ def run_train(ctx: Context, train: Trainer = train_xgboost) -> Result:
             model = fit(panel, name, panel.values[name], band, train)
             if isinstance(model, Booster):
                 keys.append(ctx.put(f"{prefix}/{name}-{band.name}.json", model.save()))
+                models[f"{name}-{band.name}"] = model
     meta = save_meta(panel, settings, bands, names, measured) | {"spread": spread}
     keys.append(ctx.put(f"{prefix}/{META}", json.dumps(meta).encode()))
+    practice = write_practice_forecast(ctx, settings, panel, meta, models)
     folds = [{"band": b.name, "folds": FOLDS} for b in bands]
     main = names[0]
     out = {"kind": "forecast", "main": main, "folds": FOLDS, "measures": measured}
@@ -188,7 +196,45 @@ def run_train(ctx: Context, train: Trainer = train_xgboost) -> Result:
     cells = len(panel.series) * panel.steps
     params = {"lags": {b.name: list(b.lags) for b in bands}, "zoneShare": settings.get("zoneShare")}
     body = {"model": keys, "params": params, "folds": folds, "measured": out}
+    if practice:
+        body["practiceForecast"] = practice
+        words += (
+            f" It forecast {practice['rows']} rows from the practice origin {practice['origin']}."
+        )
     return Result(words, body, (cells, len(keys), 0), ctx.glue_cost())
+
+
+def practice_run_id(recipe_id: str, model_version: int) -> str:
+    return f"{recipe_id}-m{model_version}"
+
+
+def write_practice_forecast(
+    ctx: Context,
+    settings: dict[str, Any],
+    panel: Panel,
+    meta: dict[str, Any],
+    models: dict[str, Booster],
+) -> dict[str, Any] | None:
+    """A practice train run on a past origin writes the forecast its saved models make at that
+    origin to the replay table, so the score block can pick from it; the shown forecast stays."""
+    from ceap_jobs.find.common import Judge, finder_table, write_finder
+    from ceap_jobs.find.forecast.job import REPLAY
+
+    origin = origin_of(ctx.flow)
+    if origin is None or ctx.flow.get("mode") != "practice":
+        return None
+    rows = to_rows(panel, forecast_saved(panel, meta, models))
+    table, data = str(settings["table"]), ctx.output_of("data")["data"]
+    run_id = practice_run_id(ctx.flow["recipeId"], int(data["newModel"]))
+    run = finder_run(ctx, table, int(data["dataVersion"]), REPLAY, run_id)
+    judge = Judge("recipe_practice_forecast", 0.0, 0.0, True)
+    written = write_finder(ctx.spark, ctx.spark.createDataFrame(rows), run, judge)
+    return {
+        "table": finder_table(run.catalog, table, REPLAY).rsplit(".", 1)[-1],
+        "runId": run.run_id,
+        "origin": panel.time(panel.steps - 1).isoformat(),
+        "rows": written,
+    }
 
 
 def save_meta(

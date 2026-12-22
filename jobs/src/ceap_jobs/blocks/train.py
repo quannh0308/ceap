@@ -56,7 +56,12 @@ def run_train(ctx: Context) -> Result:
     if kind == "event":
         from ceap_jobs.blocks import event
 
-        return column_train(ctx, event.train_spec(ctx, compiled))
+        out = column_train(ctx, event.train_spec(ctx, compiled))
+        practice = event.write_practice_scores(ctx, compiled)
+        if practice:
+            out.data["practiceScores"] = practice
+            out.sentence += f" Scored {practice['rows']:,} orders up to {practice['asOf']}."
+        return out
     if kind == "segment":
         from ceap_jobs.blocks import segment
 
