@@ -2981,7 +2981,8 @@ details > summary {
   }
 
   .leader-number {
-    font: var(--md-sys-typescale-title-large);
+    font: var(--md-sys-typescale-title-medium);
+    font-variant-numeric: tabular-nums;
   }
 }
 
