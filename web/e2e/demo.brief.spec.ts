@@ -60,6 +60,6 @@ test('at 390 x 844 px the brief stacks, shows at most 120 words above the fold a
   expect(above).toBeLessThanOrEqual(120);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await brief.getByLabel('Costs').getByText('More').click();
-  await expect(brief.getByLabel('Costs')).toContainText('Not counted: Lambda');
+  await expect(brief.getByLabel('Costs')).toContainText('Not counted: the API');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
