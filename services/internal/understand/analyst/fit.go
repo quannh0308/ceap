@@ -5,6 +5,8 @@ import (
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 )
 
 // Refused is an idea that never reached a check: it reads a measure, table or grain the brief does not offer.
@@ -21,21 +23,26 @@ func nameLabels(ideas []Idea) {
 	for i := range ideas {
 		for j := range ideas[i].Checks {
 			if p := ideas[i].Checks[j].Plan; p != nil {
-				names, seen := map[string]string{}, map[string]bool{}
-				for k := range p.Measures {
-					old := p.Measures[k].Name
-					if !plainLabel.MatchString(old) || seen[old] {
-						names[old] = fmt.Sprintf("m%d", k+1)
-						p.Measures[k].Name = names[old]
-					}
-					seen[p.Measures[k].Name] = true
-				}
-				for k := range p.Order {
-					if n, ok := names[p.Order[k].Column]; ok {
-						p.Order[k].Column = n
-					}
-				}
+				labelPlan(p)
 			}
+		}
+	}
+}
+
+// labelPlan renames the measure labels of one plan that are not plain or repeat, and the orders that name them.
+func labelPlan(p *askceap.Plan) {
+	names, seen := map[string]string{}, map[string]bool{}
+	for k := range p.Measures {
+		old := p.Measures[k].Name
+		if !plainLabel.MatchString(old) || seen[old] {
+			names[old] = fmt.Sprintf("m%d", k+1)
+			p.Measures[k].Name = names[old]
+		}
+		seen[p.Measures[k].Name] = true
+	}
+	for k := range p.Order {
+		if n, ok := names[p.Order[k].Column]; ok {
+			p.Order[k].Column = n
 		}
 	}
 }

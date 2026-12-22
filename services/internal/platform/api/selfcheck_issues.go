@@ -18,9 +18,10 @@ func (s *Server) selfIssues(ctx context.Context, f home.Family) []gen.QualityIss
 		slog.WarnContext(ctx, "read the findings card for quality failed", "family", f.ID, "error", err)
 	}
 	if ok {
-		for _, g := range card.Regressions {
+		for i := range card.Regressions {
+			g := &card.Regressions[i]
 			sev := "medium"
-			out = append(out, gen.QualityIssue{Id: "finder-regression-" + g.Finder, Label: findings.RegressionText(g), Dataset: f.ID, Count: 1,
+			out = append(out, gen.QualityIssue{Id: "finder-regression-" + g.Finder, Label: findings.RegressionText(*g), Dataset: f.ID, Count: 1,
 				Unit: "checks", FixBy: "ceap", Severity: &sev})
 		}
 	}

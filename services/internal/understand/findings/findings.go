@@ -62,8 +62,6 @@ type Run struct {
 	State   string `json:"state"`
 	Judge   *Judge `json:"judge,omitempty"`
 	Skip    string `json:"skip,omitempty"`
-	// Code is the code version the run ran, so a change of a finder's verdict on the same data names its cause.
-	Code string `json:"codeVersion,omitempty"`
 }
 
 // Passed is whether the run wrote rows its judge passed; only those reach the Summary.
@@ -117,13 +115,15 @@ func Regressions(runs []Run) []Regression {
 	var out []Regression
 	for _, name := range Order {
 		var last, passed *Run
-		for _, r := range RunsOf(runs, name) {
+		of := RunsOf(runs, name)
+		for i := range of {
+			r := &of[i]
 			switch {
 			case r.State != stateSucceeded || r.Judge == nil:
 			case last == nil:
-				last = &r
+				last = r
 			case r.Judge.Passed && r.Version == last.Version:
-				passed = &r
+				passed = r
 			}
 			if passed != nil {
 				break
@@ -267,7 +267,8 @@ func unshown(newest []Run, passed map[string]*Judge, all, shown []Item) []Skip {
 	has := func(items []Item, finder string) bool {
 		return slices.ContainsFunc(items, func(it Item) bool { return it.Finder == finder })
 	}
-	for _, r := range newest {
+	for i := range newest {
+		r := &newest[i]
 		switch {
 		case passed[r.Finder] == nil || has(shown, r.Finder):
 		case has(all, r.Finder):

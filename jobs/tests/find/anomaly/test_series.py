@@ -183,7 +183,9 @@ def heavy_readings() -> tuple[pd.DataFrame, "pd.Index[str]"]:
     days = pd.Index([str(d.date()) for d in pd.date_range("2020-01-01", periods=1400)])
     values = 20 + 5 * np.sin(np.arange(len(days)) / 58) + rng.standard_t(2, len(days))
     keep = rng.random(len(days)) > 0.1
-    group = pd.DataFrame({"entity": "air_temp", "hour": -1, "day": days[keep], "value": values[keep]})
+    group = pd.DataFrame(
+        {"entity": "air_temp", "hour": -1, "day": days[keep], "value": values[keep]}
+    )
     return group, days
 
 
@@ -199,7 +201,9 @@ def test_the_planted_spike_check_reads_a_heavy_tailed_reading_with_gaps_by_the_s
     for _, at, size in plan[:8]:
         at = series.spike_at(group, values, at)
         day = read_days[at]
-        factor = series.month_factors(values.to_numpy(), series.month_days(read_days, len(values)))[at]
+        factor = series.month_factors(values.to_numpy(), series.month_days(read_days, len(values)))[
+            at
+        ]
         planted = group.copy()
         planted.loc[planted["day"] == day, "value"] += size * factor
         flagged = set(series.summarize(series.scan_group(planted, days, tail=True)).flags["day"])

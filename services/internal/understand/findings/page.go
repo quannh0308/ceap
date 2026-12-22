@@ -372,13 +372,19 @@ func ideaLines(rows []readout.Row, passed bool) []string {
 			}
 		}
 	}
-	total := 0
-	for key, n := range counts {
-		if key != "cannot_check" {
-			total += n
-		}
+	out := ideaCounts(counts, novel)
+	if passed {
+		out = append(out, held...)
 	}
-	if total+counts["cannot_check"] == 0 {
+	return out
+}
+
+// ideaCounts says how many ideas were tested and how each went; an idea that could not be checked was never tested,
+// so it is said apart and not counted.
+func ideaCounts(counts map[string]int, novel int) []string {
+	cannot := counts["cannot_check"]
+	total := counts["held"] + counts["did_not_hold"] + counts["repeat"]
+	if total+cannot == 0 {
 		return []string{}
 	}
 	var parts []string
@@ -392,12 +398,9 @@ func ideaLines(rows []readout.Row, passed bool) []string {
 		head += ": " + joinWords(parts)
 	}
 	out := []string{fmt.Sprintf("%s. %d held %s new.", head, novel, map[bool]string{true: "idea is", false: "ideas are"}[novel == 1])}
-	if n := counts["cannot_check"]; n > 0 {
-		out = append(out, fmt.Sprintf("%d more %s could not be checked, so %s not counted as tested.", n, map[bool]string{true: "idea", false: "ideas"}[n == 1],
-			map[bool]string{true: "it is", false: "they are"}[n == 1]))
-	}
-	if passed {
-		out = append(out, held...)
+	if cannot > 0 {
+		out = append(out, fmt.Sprintf("%d more %s could not be checked, so %s not counted as tested.", cannot, map[bool]string{true: "idea", false: "ideas"}[cannot == 1],
+			map[bool]string{true: "it is", false: "they are"}[cannot == 1]))
 	}
 	return out
 }
