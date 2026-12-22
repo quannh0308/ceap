@@ -5,7 +5,7 @@ import { buildDemoHandlers } from '../../demo/handlers';
 import { buildDemoFlows } from '../../demo/flows';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { describeChanges, describeCost, describeLast, describeSeconds, describeTypical } from './flowWords';
+import { describeChanges, describeCost, describeFailures, describeLast, describeSeconds, describeTypical, stepState } from './flowWords';
 import { VIEW_KEY } from './Flows';
 import type { Flow } from './queries';
 
@@ -69,4 +69,36 @@ test('the words for times, costs and changes', () => {
   expect(describeCost(flow({ cost: { perRunUsd: 0.03, perMonthUsd: 0.004, source: 'job_run', estimate: true } }))).toBe('0.03 USD a run, under 0.01 USD a month (estimate), measured from the job run');
   expect(describeChanges([flow({ steps: [{ name: 'Send the ask', state: 'running' }, { name: 'Record results', state: 'not_started' }] }), flow({ title: 'When new data lands', steps: [{ name: 'Check the data', state: 'failed' }] })]))
     .toBe('Weekly review: Send the ask is running. When new data lands: Check the data failed.');
+});
+
+test('a step the server calls done shows Failed when every send failed, and Measuring while it still measures', () => {
+  const steps: Flow['steps'] = [
+    { name: 'Send the list', state: 'done', text: 'Sent 0, 0 deferred by the daily limits, 30 failed, 0 dropped as opted out.' },
+    { name: 'Measure the result', state: 'done', text: 'measuring, 0 of 28 days' },
+    { name: 'Send again', state: 'done', text: 'Sent 20, 0 deferred by the daily limits, 5 failed, 0 dropped as opted out.' },
+  ];
+  expect(stepState(steps[0])).toEqual({ label: 'Failed', tone: 'failed' });
+  expect(stepState(steps[1])).toEqual({ label: 'Measuring', tone: 'running' });
+  expect(stepState(steps[2])).toEqual({ label: 'Some failed', tone: 'waiting' });
+  expect(describeFailures(steps[0])).toBe('Send the list: all 30 sends failed, so nobody got this list.');
+  expect(describeFailures(steps[2])).toBe('Send again: 5 of 25 sends failed.');
+  expect(describeFailures(steps[1])).toBeUndefined();
+});
+
+test('the Pipeline tab warns the owner when a flow sent nothing, with no Done tick on that step', async () => {
+  const flows = buildDemoFlows('olist_orders');
+  const live = flows.flows.find((f) => f.state === 'live')!;
+  const sendFlow: Flow = { ...live, id: 'recipe-score:x', title: 'Pick targets', steps: [
+    { name: 'Send the list', state: 'done', text: 'Sent 0, 0 deferred by the daily limits, 30 failed, 0 dropped as opted out.' },
+    { name: 'Measure the result', state: 'done', text: 'measuring, 0 of 28 days' },
+  ] };
+  server.use(http.get(`${API}/families/:id/flows`, () => HttpResponse.json({ ...flows, flows: [sendFlow] })));
+  renderApp('/data/olist_orders/pipeline');
+  const region = await screen.findByRole('region', { name: 'Pick targets' });
+  expect(within(region).getByRole('alert')).toHaveTextContent('Send the list: all 30 sends failed, so nobody got this list.');
+  const [send, measure] = within(region).getAllByRole('listitem');
+  expect(send).toHaveTextContent('Failed');
+  expect(send).not.toHaveTextContent('Done');
+  expect(measure).toHaveTextContent('Measuring');
+  expect(measure).toHaveTextContent('Still measuring: 0 of 28 days.');
 });

@@ -11,6 +11,40 @@ export const STEP_STATES: Record<FlowStep['state'], DiagramState> = {
   skipped: { label: 'Skipped', tone: 'skipped' },
 };
 
+const FAILED = /\b(\d[\d,]*) failed\b/;
+const SENT = /\bSent (\d[\d,]*)/;
+
+function readNumber(text: string, pattern: RegExp): number {
+  const m = pattern.exec(text);
+  return m ? Number(m[1].replace(/,/g, '')) : 0;
+}
+
+/** describeFailures says how many sends of a step failed, or nothing when none did. */
+export function describeFailures(s: FlowStep): string | undefined {
+  const text = s.text ?? '';
+  const failed = readNumber(text, FAILED);
+  if (failed === 0) return undefined;
+  const sent = readNumber(text, SENT);
+  if (sent === 0) return `${s.name}: all ${failed.toLocaleString('en-US')} sends failed, so nobody got this list.`;
+  return `${s.name}: ${failed.toLocaleString('en-US')} of ${(failed + sent).toLocaleString('en-US')} sends failed.`;
+}
+
+/** stepState is the state a step shows: a step the server calls done is not done while it still measures or when its sends failed. */
+export function stepState(s: FlowStep): DiagramState {
+  const text = s.text ?? '';
+  if (s.state === 'done' && /^measuring\b/i.test(text)) return { label: 'Measuring', tone: 'running' };
+  if (s.state === 'done' && readNumber(text, FAILED) > 0) {
+    return readNumber(text, SENT) === 0 ? { label: 'Failed', tone: 'failed' } : { label: 'Some failed', tone: 'waiting' };
+  }
+  return STEP_STATES[s.state] ?? { label: s.state.replace(/_/g, ' '), tone: 'idle' };
+}
+
+/** describeTrouble is the warning a flow shows above its steps when any step's sends failed. */
+export function describeTrouble(f: Flow): string | undefined {
+  const lines = f.steps.flatMap((s) => describeFailures(s) ?? []);
+  return lines.length > 0 ? lines.join(' ') : undefined;
+}
+
 const SOURCE_WORDS: Record<string, string> = {
   execution: 'Step Functions execution startDate and stopDate',
   job_run: 'Glue job run StartedOn and CompletedOn',
@@ -90,6 +124,7 @@ const SERVICE_ICONS: Record<string, string> = { stepfunctions: 'stepfunctions', 
 
 function stepLine(s: FlowStep): string {
   if (s.state === 'failed') return s.reason ?? 'This step failed.';
+  if (/^measuring\b/i.test(s.text ?? '')) return `Still measuring: ${(s.text ?? '').replace(/^measuring,?\s*/i, '')}.`;
   if (s.state === 'waiting_for_you') return s.needs ?? 'It waits for you.';
   const time = s.typicalSeconds ? `typical ${describeSeconds(s.typicalSeconds)}` : s.lastSeconds ? `last ${describeSeconds(s.lastSeconds)}` : '';
   return [s.text, time].filter(Boolean).join(' · ');
@@ -99,7 +134,7 @@ export function toStepCards(id: string, f: Flow, engineer: boolean): DiagramCard
   return f.steps.map((s, i) => {
     const e = engineer ? s.engineer : undefined;
     return {
-      id: `${f.id}-${i}`, title: s.name, state: STEP_STATES[s.state], dashed: f.state === 'proposed',
+      id: `${f.id}-${i}`, title: s.name, state: stepState(s), dashed: f.state === 'proposed',
       icon: e ? SERVICE_ICONS[e.service] ?? 'gear' : s.state === 'waiting_for_you' ? 'users' : 'gear',
       line: e ? [e.resource, e.states.join(', ')].filter(Boolean).join(': ') : stepLine(s),
       badge: s.state === 'waiting_for_you' ? 'PERSON' : undefined,
@@ -113,7 +148,7 @@ export function describeChanges(flows: Flow[]): string {
   for (const f of flows) {
     for (const s of f.steps) {
       if (s.state === 'running') parts.push(`${f.title}: ${s.name} is running.`);
-      if (s.state === 'failed') parts.push(`${f.title}: ${s.name} failed.`);
+      if (s.state === 'failed' || stepState(s).tone === 'failed') parts.push(`${f.title}: ${s.name} failed.`);
       if (s.state === 'waiting_for_you') parts.push(`${f.title}: ${s.name} waits for you.`);
     }
   }
