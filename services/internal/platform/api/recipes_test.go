@@ -260,3 +260,27 @@ func TestAFailedPairStepLeavesTheLivePointerWhereItWas(t *testing.T) {
 		t.Fatalf("the pointer moved before the pair step passed: %v", err)
 	}
 }
+
+func TestAcceptingAVersionWhoseTrainRunWaitsResumesThatRun(t *testing.T) {
+	g := newRecipeRig()
+	ctx := context.Background()
+	g.create(t)
+	in := mr.FlowInput{RecipeID: "shop-repeat", Flow: mr.FlowTrain, RecipeVersion: 1, RunID: "r-trained", Mode: mr.ModePractice, Origin: "2011-09-01"}
+	if _, err := g.store.StartRun(ctx, in, mr.Pointer{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.store.ParkRun(ctx, in, mr.BlockAccept); err != nil {
+		t.Fatal(err)
+	}
+	v1 := 1
+	out, err := g.s.AcceptRecipe(ctx, gen.AcceptRecipeRequestObject{Id: "shop_orders", Rid: "shop-repeat", Body: &gen.RecipeAccept{RecipeVersion: &v1}})
+	if err != nil || out.(gen.AcceptRecipe200JSONResponse).Run == nil {
+		t.Fatalf("%+v %v", out, err)
+	}
+	if len(g.flows.started) != 1 || g.flows.started[0].Resume == nil || g.flows.started[0].Resume.RunID != "r-trained" || g.flows.started[0].Resume.Block != mr.BlockAccept {
+		t.Fatalf("accept started %+v", g.flows.started)
+	}
+	if _, err := g.store.GetLive(ctx, "shop-repeat"); !errors.Is(err, mr.ErrNotFound) {
+		t.Fatalf("the API moved the pointer itself instead of the accept block: %v", err)
+	}
+}

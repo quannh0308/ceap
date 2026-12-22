@@ -463,8 +463,11 @@ func (s *Server) AcceptRecipe(ctx context.Context, req gen.AcceptRecipeRequestOb
 		return nil, errors.Join(err, &dataset.FieldError{Field: "body", Reason: "name a version or a run"})
 	}
 	if req.Body.RunId != nil {
-		run, err := s.resume(ctx, d, req.Rid, mr.FlowTrain, *req.Body.RunId)
-		return gen.AcceptRecipe200JSONResponse{Run: run}, err
+		parked, err := d.Store.GetRun(ctx, req.Rid, mr.FlowTrain, *req.Body.RunId)
+		if err != nil {
+			return nil, err
+		}
+		return s.acceptTrained(ctx, d, req.Rid, parked)
 	}
 	if req.Body.RecipeVersion == nil {
 		return nil, &dataset.FieldError{Field: "recipeVersion", Reason: "name the version to accept"}
@@ -476,6 +479,15 @@ func (s *Server) AcceptRecipe(ctx context.Context, req gen.AcceptRecipeRequestOb
 	}
 	if err := s.checkSwapJudged(ctx, d, req.Rid, *req.Body.RecipeVersion, live); err != nil {
 		return nil, err
+	}
+	if req.Body.ModelVersion == nil {
+		parked, ok, err := waitingTrain(ctx, d, req.Rid, *req.Body.RecipeVersion)
+		if err != nil {
+			return nil, err
+		}
+		if ok {
+			return s.acceptTrained(ctx, d, req.Rid, parked)
+		}
 	}
 	move, err := s.move(ctx, d, req.Rid, mr.MoveAccept, to, "accepted on the recipe page")
 	if err != nil {
@@ -496,6 +508,37 @@ func (s *Server) move(ctx context.Context, d RecipeDeps, recipeID, kind string, 
 	}
 	m := moveOf(rec)
 	return &m, nil
+}
+
+// waitingTrain is the newest train run of a version that passed its judge and waits at accept, so an Accept of that
+// version takes the model it trained instead of the live one.
+func waitingTrain(ctx context.Context, d RecipeDeps, recipeID string, version int) (mr.Run, bool, error) {
+	runs, err := d.Store.Runs(ctx, recipeID, 200)
+	if err != nil {
+		return mr.Run{}, false, err
+	}
+	newest := -1
+	for i := range runs {
+		r := &runs[i]
+		if r.Flow == mr.FlowTrain && r.State == mr.RunWaiting && r.WaitingBlock == mr.BlockAccept && r.Input.RecipeVersion == version &&
+			(newest < 0 || r.StartedAt.After(runs[newest].StartedAt)) {
+			newest = i
+		}
+	}
+	if newest < 0 {
+		return mr.Run{}, false, nil
+	}
+	return runs[newest], true, nil
+}
+
+func (s *Server) acceptTrained(ctx context.Context, d RecipeDeps, recipeID string, parked mr.Run) (gen.AcceptRecipeResponseObject, error) {
+	if d.Pairs != nil {
+		if err := pairStep(ctx, d, recipeID, parked.Input.RecipeVersion); err != nil {
+			return nil, err
+		}
+	}
+	run, err := s.resume(ctx, d, recipeID, mr.FlowTrain, parked.RunID)
+	return gen.AcceptRecipe200JSONResponse{Run: run}, err
 }
 
 func pairStep(ctx context.Context, d RecipeDeps, recipeID string, version int) error {
