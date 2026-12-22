@@ -53,6 +53,9 @@ func (c *Checked) foldDistinctIDs(m *Measure) bool {
 	if !ok && m.Column != "" {
 		id, ok = c.Table.idColumnOf(m.Column)
 	}
+	if !ok && slices.ContainsFunc(countOnly(c.Table), func(col Column) bool { return col.Name == m.Column }) {
+		id, ok = m.Column, true
+	}
 	if !ok || kind == KindPeople && c.Table.People != "" {
 		return false
 	}

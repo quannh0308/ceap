@@ -163,8 +163,8 @@ Rules:
 - A table with "series" and "reading" holds readings of several kinds in one value column: a plan on its reading
   column filters the series column to the one value whose readings answer the question.
 - Never name a column that is not listed. Personal and key columns are not listed and cannot be used.
-- A base table's "distinct" lists things it counts by a key column that is not listed. "How many distinct customers"
-  on a table whose distinct holds customers -> {"name":"customers","measure":"count"}; code counts the distinct keys.`
+- A column marked "countOnly" is a key CEAP never shows: a plan may only count its distinct values, as in
+  {"name":"<its plural noun>","measure":"count","column":"<the column>"}, and never filters, groups or orders by it.`
 
 // PlanPrompt is the user text of the plan call: the question, the stored questions, the tables and the entries.
 func PlanPrompt(text string, s *Scope, questions []StoredQuestion, entries []Entry, retry string) string {
@@ -193,21 +193,36 @@ func PlanPrompt(text string, s *Scope, questions []StoredQuestion, entries []Ent
 
 type promptTable struct {
 	Table
-	Grains []promptGrain `json:"grains,omitempty"`
-	// Distinct are the things a base table counts by a key column that is not listed, such as customers by customer_id.
-	Distinct []string `json:"distinct,omitempty"`
+	Columns []promptColumn `json:"columns"`
+	Grains  []promptGrain  `json:"grains,omitempty"`
+}
+
+type promptColumn struct {
+	Column
+	// CountOnly says the column is a hidden key, such as customer_id, whose distinct values a plan may count.
+	CountOnly bool `json:"countOnly,omitempty"`
 }
 
 // distinctNouns are the things a base table can count by an unlisted column with many values, such as customer_id or user, so a question such as "how many
 // distinct customers" gets a plan: code counts the distinct ids and never shows one.
 func distinctNouns(t *Table) []string {
 	var out []string
+	for _, col := range countOnly(t) {
+		out = append(out, idNoun(col.Name))
+	}
+	return out
+}
+
+// countOnly are a base table's hidden columns whose distinct values it can count, as its profile shows: more values
+// than a category and fewer than the table has rows, such as customer_id on order lines.
+func countOnly(t *Table) []Column {
+	var out []Column
 	for _, col := range t.Columns {
 		if !col.Hidden || col.Time || col.Name == t.People || strings.HasPrefix(col.Name, "_") || strings.HasSuffix(col.Name, "__h") {
 			continue
 		}
 		if id, ok := t.idColumnOf(idNoun(col.Name)); ok && id == col.Name {
-			out = append(out, idNoun(col.Name))
+			out = append(out, Column{Name: col.Name, Type: col.Type, Words: col.Words})
 		}
 	}
 	return out
@@ -226,13 +241,18 @@ func promptScope(s *Scope) map[string]any {
 	tables := make([]promptTable, 0, len(s.Tables))
 	for i := range s.Tables {
 		t := promptTable{Table: s.Tables[i]}
-		t.Columns = visible(t.Columns)
-		if !t.Cube {
-			t.Distinct = distinctNouns(&s.Tables[i])
-		}
+		cols := visible(t.Table.Columns)
 		if t.Cube {
-			t.Columns = usedKeys(t.Columns, &s.Tables[i])
+			cols = usedKeys(cols, &s.Tables[i])
 			t.Grains = promptGrains(s, &s.Tables[i])
+		}
+		for _, c := range cols {
+			t.Columns = append(t.Columns, promptColumn{Column: c})
+		}
+		if !t.Cube {
+			for _, c := range countOnly(&s.Tables[i]) {
+				t.Columns = append(t.Columns, promptColumn{Column: c, CountOnly: true})
+			}
 		}
 		tables = append(tables, t)
 	}

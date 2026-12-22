@@ -93,3 +93,29 @@ func TestWalk11AHiddenColumnWithManyValuesIsSomethingToCount(t *testing.T) {
 		t.Fatalf("%v", got)
 	}
 }
+
+func TestWalk11ACountOnlyColumnIsCountedByItsName(t *testing.T) {
+	c := checkWalk10(t, "How many different customers placed orders in 2010?", Plan{Table: "ds_online_retail_full", Measures: []Measure{{Name: "distinct_customers_2010", Measure: "count", Column: "customer_id"}}, Limit: 1,
+		Filters: []Filter{{Column: "year:invoice_date", Op: "=", Value: "2010"}}})
+	if sql := Render(&c).SQL; !strings.Contains(sql, `COUNT(DISTINCT c."customer_id")`) {
+		t.Fatal(sql)
+	}
+	if _, err := Check(walk10Scope(), Plan{Table: "ds_online_retail_full", Measures: []Measure{{Name: "lines", Measure: "count"}}, Groups: []string{"customer_id"}, Limit: 10}); err == nil {
+		t.Fatal("a group by a count-only column passed")
+	}
+}
+
+func TestWalk11AComparisonFollowsTheWords(t *testing.T) {
+	p := Plan{Table: "ds_weather_central_park", Measures: []Measure{{Name: "days", Measure: "count"}}, Limit: 1,
+		Filters: []Filter{{Column: "element", Op: "=", Value: "TMAX"}, {Column: "data_value", Op: ">=", Value: 300.0}}}
+	c, err := Check(walk10Scope(), p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckComparisonWords("Days over 30 degrees max", &c); err == nil {
+		t.Fatal(">= passed for over")
+	}
+	if err := CheckComparisonWords("Days with at least 30 degrees max", &c); err != nil {
+		t.Fatal(err)
+	}
+}

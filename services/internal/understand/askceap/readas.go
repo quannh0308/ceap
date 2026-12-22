@@ -248,6 +248,28 @@ func CheckNamedNumbers(text string, c *Checked) error {
 	return nil
 }
 
+var comparisonWord = regexp.MustCompile(`(?i)\b(more than|greater than|higher than|over|above|exceeding|at least|no less than|less than|fewer than|lower than|under|below|at most|no more than)\s+(-?\d[\d,]*(?:\.\d+)?)`)
+
+var comparisonOp = map[string]string{"more than": ">", "greater than": ">", "higher than": ">", "over": ">", "above": ">", "exceeding": ">",
+	"at least": ">=", "no less than": ">=", "less than": "<", "fewer than": "<", "lower than": "<", "under": "<", "below": "<",
+	"at most": "<=", "no more than": "<="}
+
+// CheckComparisonWords refuses a filter whose comparison is not the one the question's words name next to its number:
+// "over 30" is > 30, never >= 30.
+func CheckComparisonWords(text string, c *Checked) error {
+	for _, m := range comparisonWord.FindAllStringSubmatch(text, -1) {
+		want, n := comparisonOp[strings.ToLower(m[1])], strings.TrimLeft(strings.ReplaceAll(m[2], ",", ""), "0")
+		for _, f := range c.Plan.Filters {
+			literals := map[string]bool{}
+			c.addLiterals(literals, f)
+			if literals[n] && strings.ContainsAny(f.Op, "<>") && f.Op != want {
+				return refuse("the question says %q, which is %s %s, but the plan filters %s %s", m[0], want, m[2], f.Column, f.Op)
+			}
+		}
+	}
+	return nil
+}
+
 var digits = regexp.MustCompile(`\d+`)
 
 // addLiterals adds the numbers a filter names; a yyyymmdd day number also names its year.
@@ -283,6 +305,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return c.checkUnnamedIDs(text) },
 		func() error { return c.resolveMerchants(text, s) },
 		func() error { return CheckNamedNumbers(text, c) },
+		func() error { return CheckComparisonWords(text, c) },
 		func() error { return CheckShareAsked(text, c) },
 		func() error { return CheckNamedValues(text, s, c) },
 		func() error { return CheckChangeAsked(text, c) },

@@ -115,7 +115,7 @@ func TestWalk10ADropoffZoneIsReadThroughItsLink(t *testing.T) {
 
 func TestWalk10AHiddenIDIsListedAsSomethingToCount(t *testing.T) {
 	body, _ := json.Marshal(promptScope(walk10Scope()))
-	if !strings.Contains(string(body), `"distinct":["customers"]`) || strings.Contains(string(body), `"name":"customer_id"`) {
+	if !strings.Contains(string(body), `{"name":"customer_id","type":"double","countOnly":true}`) {
 		t.Fatal(string(body))
 	}
 	c := checkWalk10(t, "How many distinct customers bought in 2010?", Plan{Table: "ds_online_retail_full", Measures: []Measure{{Name: "customers", Measure: "count"}}, Limit: 1,
