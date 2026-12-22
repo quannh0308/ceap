@@ -1,5 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState, useSyncExternalStore, type ReactNode } from 'react';
+import { Link } from 'react-router-dom';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
 import { Button, LinkButton } from '../../ui/Button';
@@ -8,7 +9,7 @@ import { Icon } from '../../ui/Icon';
 import { useSnackbar } from '../../ui/Snackbar';
 import { Card, describeProblem, Skeleton } from '../../ui/Surfaces';
 import {
-  DATA_STATES, describePhone, describeStale, describeVersion, DOMAINS, dropControls, SETTERS, splitTitle,
+  DATA_STATES, describePhone, describeStale, describeVersion, DOMAINS, dropControls, plainMeasured, SETTERS, splitTitle,
   type BriefDomain, type BriefItem, type BriefSuggestion, type PracticeState, type WrittenBrief as Brief,
 } from './writtenBriefWords';
 import './writtenBrief.css';
@@ -170,7 +171,8 @@ export const LEARNT_NONE = 'No finding to show yet: none of the facts CEAP tried
 function LearntItem({ item }: { item: BriefItem }) {
   return (
     <li key={item.text}>
-      <span>{dropControls(item.text)}</span>
+      <span>{dropControls(plainMeasured(item.text))}</span>
+      {item.link?.includes('/recipes/') && <> <Link to={item.link}>See the recipe</Link></>}
       {item.practice && <> <PracticeChip state={item.practice} /></>}
       {item.source && <> <SourceLink source={item.source} /></>}
       <ReadAs text={item.readAs} />

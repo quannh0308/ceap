@@ -7,7 +7,7 @@ import nycBrief from '../../test/fixtures/written-brief/nyc_yellow.json';
 import cardBrief from '../../test/fixtures/written-brief/card_history.json';
 import { API, renderApp, server, useMockServer } from '../../test/render';
 import { describePractice, practiceTitle } from './WrittenBrief';
-import { describePhone, describeStale, dropControls, shownIn, type WrittenBrief } from './writtenBriefWords';
+import { describePhone, describeStale, dropControls, plainMeasured, shownIn, type WrittenBrief } from './writtenBriefWords';
 
 useMockServer();
 
@@ -121,4 +121,11 @@ test('Suggests says why it holds fewer than 3 actions', async () => {
   expect(within(suggests).getAllByRole('listitem')).toHaveLength(2);
   expect(suggests).toHaveTextContent('1 more action did not fit here: see Actions.');
   expect(suggests).not.toHaveTextContent('no action passed its checks');
+});
+
+test('a measured forecast reads as two errors side by side, never as a gain', () => {
+  expect(plainMeasured('Measured on your data, the rides forecast is off by 17.5% a zone-hour for days 1 to 7, a gain of 23.2% over the same hour a week earlier, and off by 18.5% for days 8 to 14, a gain of 28.6%.'))
+    .toBe('Measured on your data, the rides forecast is off by 17.5% a zone-hour for days 1 to 7; the same hour a week earlier is off by 22.8%. For days 8 to 14 it is off by 18.5%; the same hour a week earlier is off by 25.9%.');
+  const failed = 'Measured on your data, the rides forecast did not beat the same hour a week earlier, so it uses that pattern.';
+  expect(plainMeasured(failed)).toBe(failed);
 });

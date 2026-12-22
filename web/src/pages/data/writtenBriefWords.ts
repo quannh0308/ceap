@@ -93,3 +93,26 @@ export function describeVersion(brief: WrittenBrief, name: string): string {
   const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });
   return `Written for ${name} version ${brief.main.version}, ${day} ${time} UTC. Built, Runs and Cost: now.`;
 }
+
+const MEASURED = /^Measured on your data, the (.+?) forecast is (off by .+)\.$/;
+const BAND = /off by ([\d.]+)%(?: a ([\w-]+))? for days (\d+ to \d+), a gain of ([\d.]+)%(?: over the same hour a week earlier)?/g;
+
+function baseline(error: number, gain: number): string {
+  return gain >= 100 ? 'more' : `${((error / (1 - gain / 100))).toFixed(1)}%`;
+}
+
+/** plainMeasured says a measured forecast as two errors side by side, the forecast's and the same hour a week
+ * earlier's, as the Pipeline judge line does, since "a gain of 23%" reads as more rides. */
+export function plainMeasured(text: string): string {
+  const m = MEASURED.exec(text);
+  if (!m) return text;
+  const bands = [...m[2].matchAll(BAND)];
+  if (bands.length === 0) return text;
+  const lines = bands.map(([, err, unit, days, gain], i) => {
+    const base = baseline(Number(err), Number(gain));
+    return i === 0
+      ? `Measured on your data, the ${m[1]} forecast is off by ${err}%${unit ? ` a ${unit}` : ''} for days ${days}; the same hour a week earlier is off by ${base}.`
+      : `For days ${days} it is off by ${err}%; the same hour a week earlier is off by ${base}.`;
+  });
+  return lines.join(' ');
+}
