@@ -21,12 +21,37 @@ func pickLearnt(picked, facts []Fact, fits func([]Fact) bool) []Fact {
 	out := slices.Clone(picked)
 	for i := range sorted {
 		f := &sorted[i]
-		if len(out) == maxItems || slices.ContainsFunc(out, func(o Fact) bool { return overlaps(&o, f) }) || !fits(append(slices.Clone(out), *f)) {
+		if len(out) == maxItems || slices.ContainsFunc(out, func(o Fact) bool { return overlaps(&o, f) }) {
 			continue
 		}
-		out = append(out, *f)
+		if fits(append(slices.Clone(out), *f)) {
+			out = append(out, *f)
+		} else if g, ok := firstClause(*f); ok && fits(append(slices.Clone(out), g)) {
+			out = append(out, g)
+		}
 	}
 	return out
+}
+
+// firstClause is a fact cut to its first clause, so a line that does not fit the budget whole can still say its
+// main number; false when the cut would lose a keep word or there is no clause to cut.
+func firstClause(f Fact) (Fact, bool) {
+	clause, _, ok := strings.Cut(f.Text, "; ")
+	if !ok {
+		return f, false
+	}
+	clause = strings.TrimSuffix(clause, ".") + "."
+	if strings.Count(clause, "(") != strings.Count(clause, ")") {
+		return f, false
+	}
+	low := strings.ToLower(clause)
+	for _, k := range f.Keep {
+		if !strings.Contains(low, k) {
+			return f, false
+		}
+	}
+	f.Text, f.Base = clause, clause
+	return f, true
 }
 
 // skipFacts are the finder skips, which fill Learnt only when the facts leave room.

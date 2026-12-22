@@ -119,3 +119,17 @@ func TestAFilledLineWithAnOpenBracketOrARawTimeFailsItsChecks(t *testing.T) {
 		}
 	}
 }
+
+func TestALineThatDoesNotFitWholeKeepsItsFirstClause(t *testing.T) {
+	long := newFact("story:days_prcp", "story", SectionLearnt, "Rain fell on 123 of 365 days in 2023, 1506.6 mm in all; the wettest day was 29 Sep with 139.2 mm.")
+	long.Score = 1
+	fits := func(fs []Fact) bool { return len(fs) == 0 || wordCount(fs[len(fs)-1].Text) <= 13 }
+	got := pickLearnt(nil, []Fact{long}, fits)
+	if len(got) != 1 || got[0].Text != "Rain fell on 123 of 365 days in 2023, 1506.6 mm in all." || got[0].Base != got[0].Text {
+		t.Fatalf("%+v", got)
+	}
+	open := newFact("asked:x", "answer", SectionLearnt, "Fraud at 2.31% (66,983 of 2,897,650; swipe 0.18%).")
+	if _, ok := firstClause(open); ok {
+		t.Fatal("a clause with an open bracket was kept")
+	}
+}
