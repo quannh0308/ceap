@@ -172,9 +172,14 @@ export function toStepCards(id: string, f: Flow, engineer: boolean): DiagramCard
   });
 }
 
+/** isFolded is whether the Pipeline folds a flow away: a flow of test work, or of a recipe the recipe list hides. */
+export function isFolded(f: Flow): boolean {
+  return !!f.test || !!f.hidden;
+}
+
 export function describeChanges(flows: Flow[]): string {
   const parts: string[] = [];
-  for (const f of flows.filter((x) => !x.test)) {
+  for (const f of flows.filter((x) => !isFolded(x))) {
     for (const s of f.steps) {
       if (s.state === 'running') parts.push(`${f.title}: ${s.name} is running.`);
       if (s.state === 'failed' || stepState(s).tone === 'failed') parts.push(`${f.title}: ${s.name} failed.`);
@@ -185,7 +190,7 @@ export function describeChanges(flows: Flow[]): string {
 }
 
 export function listWaiting(flows: Flow[]): { name: string; link?: string }[] {
-  return flows.filter((f) => f.state === 'live' && !f.test).flatMap((f) => f.steps.filter((s) => s.state === 'waiting_for_you').map((s) => ({ name: s.name, link: s.link })));
+  return flows.filter((f) => f.state === 'live' && !isFolded(f)).flatMap((f) => f.steps.filter((s) => s.state === 'waiting_for_you').map((s) => ({ name: s.name, link: s.link })));
 }
 
 /** flowAnchor is the page id of a flow on the Pipeline tab, so other pages can link to one flow. */

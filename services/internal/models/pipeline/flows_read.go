@@ -93,9 +93,11 @@ type ProgramRun struct {
 // ProgramFlow is a program of the family with its schedule, holdout and recent runs, newest first.
 type ProgramFlow struct {
 	ID, Schedule string
-	Holdout      float64
-	Joins        []string
-	Runs         []ProgramRun
+	// Test is whether a build made the program to test CEAP, by the same rule as a test recipe.
+	Test    bool
+	Holdout float64
+	Joins   []string
+	Runs    []ProgramRun
 }
 
 // FlowInput is what CEAP knows about a family when it draws its flows.
@@ -152,7 +154,7 @@ type Flow struct {
 	Steps                  []FlowStep
 	Running                bool
 	Slower                 bool
-	Test                   bool
+	Test, Hidden           bool
 	FirstSeconds           int64
 }
 

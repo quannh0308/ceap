@@ -4,7 +4,7 @@ import { useAppConfig } from '../../api/context';
 import { buildConsoleUrl } from '../../config';
 import { CardDiagram, DiagramLegend } from '../../ui/CardDiagram';
 import { Fold } from '../../ui/Surfaces';
-import { describeChanges, describeFlow, describeSource, describeTrouble, flowAnchor, toStepCards } from './flowWords';
+import { describeChanges, describeFlow, describeSource, describeTrouble, flowAnchor, isFolded, toStepCards } from './flowWords';
 import type { Flow, Flows } from './queries';
 
 export const VIEW_KEY = 'ceap.pipelineView';
@@ -73,8 +73,8 @@ export function FlowsPanel({ id, data, plain }: { id: string; data: Flows; plain
   const [view, setView] = useState(readView);
   useScrollToFlow(data.flows.length > 0);
   const engineer = data.engineer && view === 'engineer';
-  const real = data.flows.filter((f) => !f.test);
-  const tests = data.flows.filter((f) => f.test);
+  const real = data.flows.filter((f) => !isFolded(f));
+  const tests = data.flows.filter(isFolded);
   const live = real.filter((f) => f.state === 'live');
   const proposed = real.filter((f) => f.state === 'proposed');
   return (
@@ -88,8 +88,8 @@ export function FlowsPanel({ id, data, plain }: { id: string; data: Flows; plain
       {live.map((f) => <FlowRow key={f.id} id={id} flow={f} engineer={engineer} plain={plain} />)}
       {proposed.map((f) => <FlowRow key={f.id} id={id} flow={f} engineer={engineer} plain={plain} />)}
       {tests.length > 0 && (
-        <Fold title={`Test recipes (${tests.length} ${tests.length === 1 ? 'flow' : 'flows'})`} open={tests.some((f) => window.location.hash === `#${flowAnchor(f.id)}`)}>
-          <p className="muted">Flows of recipes a build or a check made to test CEAP. They are kept for the record; you can leave them alone.</p>
+        <Fold title={`Test and hidden recipes (${tests.length} ${tests.length === 1 ? 'flow' : 'flows'})`} open={tests.some((f) => window.location.hash === `#${flowAnchor(f.id)}`)}>
+          <p className="muted">Flows of recipes and programs a build made to test CEAP, and of recipes you hid or whose data is not here. They are kept for the record.</p>
           {tests.map((f) => <FlowRow key={f.id} id={id} flow={f} engineer={engineer} plain={plain} />)}
         </Fold>
       )}

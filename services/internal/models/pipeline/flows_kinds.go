@@ -438,7 +438,7 @@ func minTime(a, b time.Time) time.Time {
 
 func (r *flowReader) campaign(p *ProgramFlow) *Flow {
 	f := r.newFlow(FlowCampaign, "campaign:"+p.ID)
-	f.Title = programTitle(p.ID)
+	f.Title, f.Test = programTitle(p.ID), p.Test
 	b := Bind{Kind: BindSchedule, Name: ProgramScheduleSuffix(r.in.Stage, p.ID)}
 	f.Triggers[0] = Trigger{Words: ScheduleWords(p.Schedule), Enabled: false, Resource: r.resourceOf(&b)}
 	if program.IsScheduled(program.Spec{Schedule: p.Schedule}) {
@@ -591,6 +591,8 @@ type RecipeFlow struct {
 	ID, Title string
 	// Test is whether a build made the recipe to test CEAP; the Pipeline folds its flows away from the real ones.
 	Test bool
+	// Hidden is whether the recipe list folds the recipe away: a person hid it, or its data is not in the family.
+	Hidden bool
 	// Refused is why CEAP refused the last learn run of the recipe's outcome, which a scheduled run meets again.
 	Refused   string
 	Schedules map[string]string
@@ -689,7 +691,7 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 	kind := recipeKinds[flow]
 	f := r.newFlow(kind, RecipeFlowID(flow, rf.ID))
 	f.Title = rf.Title + ": " + recipeFlowTitles[kind]
-	f.Test = rf.Test
+	f.Test, f.Hidden = rf.Test, rf.Hidden
 	f.Link = RecipeFlowLink(r.in.Family.ID, rf.ID, "")
 	blocks := modelrecipe.Flows[flow]
 	if flow == recipeFlowEvents {

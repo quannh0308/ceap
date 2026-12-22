@@ -4481,21 +4481,24 @@ type Flow struct {
 	Drift bool `json:"drift"`
 
 	// FirstSeconds the expected time of a proposed flow's first run, an estimate
-	FirstSeconds *int64     `json:"firstSeconds,omitempty"`
-	Id           string     `json:"id"`
-	Kind         string     `json:"kind"`
-	LastRun      *FlowRun   `json:"lastRun,omitempty"`
-	Link         *string    `json:"link,omitempty"`
-	NextRun      *time.Time `json:"nextRun,omitempty"`
-	Note         *string    `json:"note,omitempty"`
-	Running      bool       `json:"running"`
+	FirstSeconds *int64 `json:"firstSeconds,omitempty"`
+
+	// Hidden a flow of a recipe the recipe list hides; the Pipeline folds it away
+	Hidden  *bool      `json:"hidden,omitempty"`
+	Id      string     `json:"id"`
+	Kind    string     `json:"kind"`
+	LastRun *FlowRun   `json:"lastRun,omitempty"`
+	Link    *string    `json:"link,omitempty"`
+	NextRun *time.Time `json:"nextRun,omitempty"`
+	Note    *string    `json:"note,omitempty"`
+	Running bool       `json:"running"`
 
 	// Slower the running run passed twice its typical time
 	Slower bool       `json:"slower"`
 	State  FlowState  `json:"state"`
 	Steps  []FlowStep `json:"steps"`
 
-	// Test a flow of a recipe a build made to test CEAP; the Pipeline folds it under Test recipes
+	// Test a flow of a recipe or program a build made to test CEAP; the Pipeline folds it away
 	Test     *bool         `json:"test,omitempty"`
 	Title    string        `json:"title"`
 	Triggers []FlowTrigger `json:"triggers"`

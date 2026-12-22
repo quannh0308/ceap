@@ -25,7 +25,7 @@ test('test recipe flows fold under Test recipes and never reach the headline or 
   expect(listWaiting([real, test])).toEqual([]);
   server.use(http.get(`${API}/families/:id/flows`, () => HttpResponse.json({ ...flows, flows: [real, test] })));
   renderApp('/data/olist_orders/pipeline');
-  const fold = (await screen.findByText('Test recipes (1 flow)')).closest('details')!;
+  const fold = (await screen.findByText('Test and hidden recipes (1 flow)')).closest('details')!;
   expect(fold).not.toHaveAttribute('open');
   expect(within(fold).getByRole('region', { name: 'Busy zone-hours: pick targets' })).toHaveTextContent('all 30 sends failed');
   expect(screen.getAllByRole('region', { name: 'Busy zone-hours: pick targets' })).toHaveLength(2);

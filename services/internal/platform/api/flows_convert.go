@@ -16,7 +16,7 @@ func convertFlows(id string, fs pipeline.Flows, engineer bool) gen.Flows {
 }
 
 func convertFlow(f *pipeline.Flow) gen.Flow {
-	out := gen.Flow{Id: f.ID, Kind: f.Kind, State: gen.FlowState(f.State), Title: f.Title, Drift: f.Drift, Running: f.Running, Slower: f.Slower, Test: optionalBool(f.Test),
+	out := gen.Flow{Id: f.ID, Kind: f.Kind, State: gen.FlowState(f.State), Title: f.Title, Drift: f.Drift, Running: f.Running, Slower: f.Slower, Test: optionalBool(f.Test), Hidden: optionalBool(f.Hidden),
 		Note: optional(f.Note), Decision: optional(f.Decision), Link: optional(f.Link), Triggers: make([]gen.FlowTrigger, 0, len(f.Triggers)),
 		Steps: make([]gen.FlowStep, 0, len(f.Steps))}
 	for _, t := range f.Triggers {

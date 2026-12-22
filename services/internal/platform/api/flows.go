@@ -276,7 +276,7 @@ func (s *Server) readFlowPrograms(ctx context.Context, id string) ([]pipeline.Pr
 		if err != nil {
 			return nil, fmt.Errorf("list runs of %s: %w", v.ID, err)
 		}
-		out = append(out, pipeline.ProgramFlow{ID: v.ID, Schedule: b.Spec.Schedule, Holdout: b.Spec.Holdout, Runs: convertProgramRuns(runs)})
+		out = append(out, pipeline.ProgramFlow{ID: v.ID, Test: isTestRecipe(v.ID, v.ID), Schedule: b.Spec.Schedule, Holdout: b.Spec.Holdout, Runs: convertProgramRuns(runs)})
 	}
 	return out, nil
 }

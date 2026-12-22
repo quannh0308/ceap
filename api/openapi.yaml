@@ -9746,7 +9746,8 @@ components:
         link: { type: string }
         running: { type: boolean }
         slower: { type: boolean, description: "the running run passed twice its typical time" }
-        test: { type: boolean, description: "a flow of a recipe a build made to test CEAP; the Pipeline folds it under Test recipes" }
+        test: { type: boolean, description: "a flow of a recipe or program a build made to test CEAP; the Pipeline folds it away" }
+        hidden: { type: boolean, description: "a flow of a recipe the recipe list hides; the Pipeline folds it away" }
         firstSeconds: { type: integer, format: int64, description: "the expected time of a proposed flow's first run, an estimate" }
         steps:
           type: array

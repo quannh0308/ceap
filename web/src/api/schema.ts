@@ -6580,8 +6580,10 @@ export interface components {
             running: boolean;
             /** @description the running run passed twice its typical time */
             slower: boolean;
-            /** @description a flow of a recipe a build made to test CEAP; the Pipeline folds it under Test recipes */
+            /** @description a flow of a recipe or program a build made to test CEAP; the Pipeline folds it away */
             test?: boolean;
+            /** @description a flow of a recipe the recipe list hides; the Pipeline folds it away */
+            hidden?: boolean;
             /**
              * Format: int64
              * @description the expected time of a proposed flow's first run, an estimate
