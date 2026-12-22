@@ -85,7 +85,7 @@ func collectSend(ctx context.Context, in *runner.BlockInput, b app.BlockBundle) 
 	}
 	sent.Data["app"] = map[string]any{"app": b.App, "sha256": b.SHA256, "messages": len(messages), "droppedColumns": extra, "report": orMap(out.Report),
 		"note": "What the app says about itself is shown and never used."}
-	sent.Sentence = fmt.Sprintf("The app %s wrote %d messages; %s", b.App, len(messages), sent.Sentence)
+	sent.Sentence = fmt.Sprintf("The app %s wrote %d messages. %s", b.App, len(messages), sent.Sentence)
 	sent.CostUSD += appGlueUSD
 	return sent, nil
 }
