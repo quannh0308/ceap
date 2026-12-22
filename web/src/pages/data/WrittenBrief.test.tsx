@@ -129,3 +129,22 @@ test('a measured forecast reads as two errors side by side, never as a gain', ()
   const failed = 'Measured on your data, the rides forecast did not beat the same hour a week earlier, so it uses that pattern.';
   expect(plainMeasured(failed)).toBe(failed);
 });
+
+test('a learnt line links to its recipe, but not to a test recipe', async () => {
+  const learnt = (rid: string) => ({ ...nycBrief, learnt: [{ text: 'Measured on your data, the rides forecast is off by 17.5% a zone-hour for days 1 to 7, a gain of 23.2% over the same hour a week earlier.', strength: 'model_checked', link: `/data/nyc_yellow/recipes/${rid}` }] });
+  const recipes = [{ recipeId: 'live-one', title: 'Busy zone-hours', purpose: 'forecast' }, { recipeId: 'lane-t', title: 'Lane T', purpose: 'forecast', test: true }];
+  serve(learnt('live-one'));
+  server.use(http.get(`${API}/families/nyc_yellow/recipes`, () => HttpResponse.json({ recipes })));
+  const brief = await openBrief();
+  expect(await within(brief).findByRole('link', { name: 'See the recipe' })).toHaveAttribute('href', '/data/nyc_yellow/recipes/live-one');
+  expect(brief).toHaveTextContent('the same hour a week earlier is off by 22.8%');
+});
+
+test('a learnt line measured on a test recipe gets no recipe link', async () => {
+  const brief = { ...nycBrief, learnt: [{ text: 'A fact.', strength: 'model_checked', link: '/data/nyc_yellow/recipes/lane-t' }] };
+  serve(brief);
+  server.use(http.get(`${API}/families/nyc_yellow/recipes`, () => HttpResponse.json({ recipes: [{ recipeId: 'lane-t', title: 'Lane T', purpose: 'forecast', test: true }] })));
+  const region = await openBrief();
+  await within(region).findByText('A fact.');
+  expect(within(region).queryByRole('link', { name: 'See the recipe' })).not.toBeInTheDocument();
+});

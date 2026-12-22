@@ -12,6 +12,7 @@ import {
   DATA_STATES, describePhone, describeStale, describeVersion, DOMAINS, dropControls, plainMeasured, SETTERS, splitTitle,
   type BriefDomain, type BriefItem, type BriefSuggestion, type PracticeState, type WrittenBrief as Brief,
 } from './writtenBriefWords';
+import { useRecipes } from './recipeQueries';
 import './writtenBrief.css';
 
 const PHONE = '(max-width: 599px)';
@@ -168,11 +169,21 @@ function Numbered<T>({ items, phone, draw }: { items: T[]; phone: boolean; draw:
 const LEARNT_NONE_STORED = 'CEAP learnt nothing it can say yet: no fact passed its checks.';
 export const LEARNT_NONE = 'No finding to show yet: none of the facts CEAP tried on this data passed its checks.';
 
+const RECIPE_LINK = /^\/data\/([^/]+)\/recipes\/([^/?#]+)/;
+
+/** RecipeLink links a learnt line to the recipe it was measured on, unless that recipe is a test a build made. */
+function RecipeLink({ link }: { link: string }) {
+  const [, family = '', rid = ''] = RECIPE_LINK.exec(link) ?? [];
+  const recipe = useRecipes(family, family !== '').data?.recipes.find((r) => r.recipeId === rid);
+  if (!recipe || recipe.test) return null;
+  return <> <Link to={link}>See the recipe</Link></>;
+}
+
 function LearntItem({ item }: { item: BriefItem }) {
   return (
     <li key={item.text}>
       <span>{dropControls(plainMeasured(item.text))}</span>
-      {item.link?.includes('/recipes/') && <> <Link to={item.link}>See the recipe</Link></>}
+      {item.link && RECIPE_LINK.test(item.link) && <RecipeLink link={item.link} />}
       {item.practice && <> <PracticeChip state={item.practice} /></>}
       {item.source && <> <SourceLink source={item.source} /></>}
       <ReadAs text={item.readAs} />

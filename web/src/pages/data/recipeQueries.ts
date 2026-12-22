@@ -5,10 +5,11 @@ import type { BlockName } from './recipeWords';
 
 const POLL_MS = 15_000;
 
-export function useRecipes(id: string) {
+export function useRecipes(id: string, enabled = true) {
   const api = useApi();
   return useQuery({
     queryKey: ['recipes', id],
+    enabled,
     queryFn: async () => readData(await api.GET('/families/{id}/recipes', { params: { path: { id } } })),
   });
 }
