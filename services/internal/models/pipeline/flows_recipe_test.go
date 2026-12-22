@@ -113,6 +113,10 @@ func TestASendWhereEverySendFailedFailsAndAnOpenMeasureIsStillRunning(t *testing
 	if s[6].State != StepFailedState || !strings.Contains(s[6].Reason, "Every send") || s[7].State != StepRunningState {
 		t.Fatalf("%+v", s[6:])
 	}
+	s = steps(run("c", "The app pusher wrote 30 messages. Sent 0, 0 deferred by the daily limits, 30 failed, 0 dropped as opted out.", "measuring, 2 of 28 days"))
+	if s[6].State != StepFailedState {
+		t.Fatalf("%+v", s[6])
+	}
 	s = steps(run("b", "Sent 28, 0 deferred by the daily limits, 2 failed, 0 dropped as opted out.", "Rides in pushed zone-hours moved +3.0 points against their held twins (95% interval +1.0 to +5.0, 30 pairs)."))
 	if s[6].State != StepDoneState || s[7].State != StepDoneState {
 		t.Fatalf("%+v", s[6:])

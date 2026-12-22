@@ -802,7 +802,7 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run) {
 }
 
 var (
-	sendCounts    = regexp.MustCompile(`^Sent (\d+), .*?(\d+) failed`)
+	sendCounts    = regexp.MustCompile(`\bSent (\d+), .*?(\d+) failed`)
 	measureWindow = regexp.MustCompile(`^measuring, \d+ of \d+ days`)
 )
 
