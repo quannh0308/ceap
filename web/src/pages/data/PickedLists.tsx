@@ -3,6 +3,7 @@ import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Surfaces';
 import { useRecipeList, useRecipeLists } from './recipeQueries';
+import { shortDay } from './recipeWords';
 import type { components } from '../../api/schema';
 
 type ListRow = components['schemas']['RecipeListRow'];
@@ -44,7 +45,7 @@ export function PickedLists({ family, recipeId }: { family: string; recipeId: st
   if (!newest) return null;
   const noun = newest.unitNoun ?? 'units';
   return (
-    <Card label="Picked list" title={`Newest list, ${newest.listDate}`}>
+    <Card label="Picked list" title={`Newest list, ${shortDay(newest.listDate)}`}>
       <p>{listWords(newest, noun)}</p>
       {open ? <Members family={family} recipeId={recipeId} date={newest.listDate} noun={noun} /> : <Button variant="text" onClick={() => setOpen(true)}>{`See the picked ${noun}`}</Button>}
     </Card>

@@ -141,12 +141,13 @@ test('every owner write the recipe list offers works live: Hide, read back, Show
   };
   await open();
   await row().getByRole('button', { name: 'Hide' }).click();
-  await expect(row().getByRole('button', { name: 'Show it again' })).toBeVisible({ timeout: 30_000 });
+  await expect(row().getByRole('button', { name: 'Show it again' })).toBeAttached({ timeout: 30_000 });
   await expect(page.getByRole('alert')).toHaveCount(0);
   await open();
   await expect(row().getByRole('button', { name: 'Show it again' })).toBeAttached();
   if (shots) await page.screenshot({ path: `${shots}/dev-hide-${rid}.png`, fullPage: true });
-  await row().getByRole('button', { name: 'Show it again' }).click({ force: true });
+  await page.locator('summary', { hasText: /^Hidden recipes/ }).click();
+  await row().getByRole('button', { name: 'Show it again' }).click();
   await expect(row().getByRole('button', { name: 'Hide' })).toBeAttached({ timeout: 30_000 });
   await open();
   await expect(row().getByRole('button', { name: 'Hide' })).toBeVisible();
