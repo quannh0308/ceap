@@ -1,7 +1,7 @@
 import type { components } from '../../api/schema';
 import { cents, count } from '../../lib/format';
 import type { Tone } from '../../ui/Chip';
-import { flowAnchor } from '../work/flowWords';
+import { flowAnchor, plainStepText } from '../work/flowWords';
 
 export type RecipeDetail = components['schemas']['RecipeDetail'];
 export type RecipeRun = components['schemas']['RecipeRun'];
@@ -424,7 +424,7 @@ function tableWords(id: string): string {
 /** plainSentence formats a block's sentence for a reader: a table id reads as words, and a long bare count gets its
  * commas, while dates, times and years stay as written. */
 export function plainSentence(text: string, me: string[] = []): string {
-  return peopleWords(text, me).replace(TABLE_ID, tableWords).replace(BARE_NUMBER, (all, lead: string, n: string) => {
+  return plainStepText(peopleWords(text, me)).replace(TABLE_ID, tableWords).replace(BARE_NUMBER, (all, lead: string, n: string) => {
     if (n.length === 4 && /^(19|20)\d\d$/.test(n)) return all;
     return lead + count(Number(n));
   });

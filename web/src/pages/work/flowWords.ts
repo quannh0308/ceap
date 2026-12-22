@@ -60,7 +60,8 @@ export function plainStepText(text: string): string {
       const bands = [...body.matchAll(GO_LAG)].map(([, days, back]) => `for days ${days.replace('-', ' to ')} the same hour ${listWords(back.trim().split(/\s+/))} days earlier`);
       return `past values (${bands.join('; ')})`;
     })
-    .replace(/\bceap\.a CEAP table\b/g, 'your data table');
+    .replace(/\bceap\.a CEAP table\b/g, 'your data table')
+    .replace(/\(accept by [0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\)/g, '(accepted on the recipe page)');
 }
 
 const SOURCE_WORDS: Record<string, string> = {

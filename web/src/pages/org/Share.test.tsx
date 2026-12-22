@@ -19,7 +19,7 @@ test('Limits shows each budget with spend, the amount held and the limit above, 
   const { container } = renderApp('/settings/organization?tab=limits');
   await userEvent.selectOptions(await screen.findByLabelText('Unit'), 'u_retail');
   const table = await screen.findByRole('table', { name: 'Budgets of Retail' });
-  const glue = within(table).getByText('Data jobs (Glue, copies, large queries)').closest('tr')!;
+  const glue = within(table).getByText('Data jobs (copies, model training, large queries)').closest('tr')!;
   expect(glue).toHaveTextContent('20.00 USD');
   expect(glue).toHaveTextContent('Set here');
   expect(glue).toHaveTextContent('4.10 USD');

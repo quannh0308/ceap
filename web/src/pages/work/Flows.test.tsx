@@ -5,7 +5,7 @@ import { buildDemoHandlers } from '../../demo/handlers';
 import { buildDemoFlows } from '../../demo/flows';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { describeChanges, describeCost, describeFailures, describeLast, describeSeconds, describeTypical, stepState } from './flowWords';
+import { describeChanges, describeCost, describeFailures, describeLast, describeSeconds, describeTypical, plainStepText, stepState } from './flowWords';
 import { VIEW_KEY } from './Flows';
 import type { Flow } from './queries';
 
@@ -83,6 +83,13 @@ test('a step the server calls done shows Failed when every send failed, and Meas
   expect(describeFailures(steps[0])).toBe('Send the list: all 30 sends failed, so nobody got this list.');
   expect(describeFailures(steps[2])).toBe('Send again: 5 of 25 sends failed.');
   expect(describeFailures(steps[1])).toBeUndefined();
+});
+
+test('a step line reads lag maps, table names and person ids in words', () => {
+  expect(plainStepText('Forecast features are built per fold in train: lags map[1-7:[7 14 28] 8-14:[14 21 28]], calendar and holidays.'))
+    .toBe('Forecast features are built per fold in train: past values (for days 1 to 7 the same hour 7, 14 and 28 days earlier; for days 8 to 14 the same hour 14, 21 and 28 days earlier), calendar and holidays.');
+  expect(plainStepText('Read ceap.a CEAP table, version 2.')).toBe('Read your data table, version 2.');
+  expect(plainStepText('Model version 2 is the champion now (accept by e4c88468-b0b1-702d-541b-77288b1ab048).')).toBe('Model version 2 is the champion now (accepted on the recipe page).');
 });
 
 test('the Pipeline tab warns the owner when a flow sent nothing, with no Done tick on that step', async () => {

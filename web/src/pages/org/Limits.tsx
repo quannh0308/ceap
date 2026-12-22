@@ -13,7 +13,7 @@ type Budget = components['schemas']['BudgetLimit'];
 type Limits = components['schemas']['UnitLimits'];
 type Input = components['schemas']['LimitsInput'];
 
-const BUDGET_NAMES: Record<string, string> = { ai: 'AI budget (model calls)', glue: 'Data jobs (Glue, copies, large queries)' };
+const BUDGET_NAMES: Record<string, string> = { ai: 'AI budget (model calls)', glue: 'Data jobs (copies, model training, large queries)' };
 
 function fromText(b: Budget, unit: string): string {
   if (b.limit === undefined) return 'No unit on the path sets one';
