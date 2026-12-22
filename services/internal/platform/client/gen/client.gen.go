@@ -6332,6 +6332,15 @@ type PackSuggestion struct {
 	Reason string `json:"reason"`
 }
 
+// PageTiming defines model for PageTiming.
+type PageTiming struct {
+	// Ms How long the page took until its reads were done, in milliseconds
+	Ms int `json:"ms"`
+
+	// Page The page's route name from the web's own route list, such as products or models/ideas; no ids or query strings
+	Page string `json:"page"`
+}
+
 // Payment defines model for Payment.
 type Payment struct {
 	Amount         float64     `json:"amount"`
@@ -8900,6 +8909,9 @@ type SetRowNounJSONRequestBody SetRowNounJSONBody
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
 
+// PostPageTimingJSONRequestBody defines body for PostPageTiming for application/json ContentType.
+type PostPageTimingJSONRequestBody = PageTiming
+
 // StartPeakReplayJSONRequestBody defines body for StartPeakReplay for application/json ContentType.
 type StartPeakReplayJSONRequestBody = PeakReplayRequest
 
@@ -9724,6 +9736,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
 	SetFamilyPacks(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostPageTimingWithBody Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/page-timings (the `PostPageTiming` operationId).
+	PostPageTimingWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostPageTiming Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/page-timings (the `PostPageTiming` operationId).
+	PostPageTiming(ctx context.Context, id DatasetId, body PostPageTimingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetPeakReplay Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
 	//
@@ -12254,6 +12280,40 @@ func (c *Client) SetFamilyPacksWithBody(ctx context.Context, id DatasetId, conte
 // Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
 func (c *Client) SetFamilyPacks(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSetFamilyPacksRequest(c.Server, id, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostPageTimingWithBody Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/page-timings (the `PostPageTiming` operationId).
+func (c *Client) PostPageTimingWithBody(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostPageTimingRequestWithBody(c.Server, id, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostPageTiming Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/page-timings (the `PostPageTiming` operationId).
+func (c *Client) PostPageTiming(ctx context.Context, id DatasetId, body PostPageTimingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostPageTimingRequest(c.Server, id, body)
 	if err != nil {
 		return nil, err
 	}
@@ -17823,6 +17883,53 @@ func NewSetFamilyPacksRequestWithBody(server string, id DatasetId, contentType s
 	return req, nil
 }
 
+// NewPostPageTimingRequest calls the generic PostPageTiming builder with application/json body
+func NewPostPageTimingRequest(server string, id DatasetId, body PostPageTimingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostPageTimingRequestWithBody(server, id, "application/json", bodyReader)
+}
+
+// NewPostPageTimingRequestWithBody constructs an http.Request for the PostPageTiming method, with any body, and a specified content type
+func NewPostPageTimingRequestWithBody(server string, id DatasetId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/page-timings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetPeakReplayRequest constructs an http.Request for the GetPeakReplay method
 func NewGetPeakReplayRequest(server string, id DatasetId) (*http.Request, error) {
 	var err error
@@ -23137,6 +23244,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with PUT /families/{id}/packs (the `SetFamilyPacks` operationId).
 	SetFamilyPacksWithResponse(ctx context.Context, id DatasetId, body SetFamilyPacksJSONRequestBody, reqEditors ...RequestEditorFn) (*SetFamilyPacksResponse, error)
+
+	// PostPageTimingWithBodyWithResponse Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/page-timings (the `PostPageTiming` operationId).
+	PostPageTimingWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostPageTimingResponse, error)
+
+	// PostPageTimingWithResponse Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/page-timings (the `PostPageTiming` operationId).
+	PostPageTimingWithResponse(ctx context.Context, id DatasetId, body PostPageTimingJSONRequestBody, reqEditors ...RequestEditorFn) (*PostPageTimingResponse, error)
 
 	// GetPeakReplayWithResponse Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
 	//
@@ -29109,6 +29230,61 @@ func (r SetFamilyPacksResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r SetFamilyPacksResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type PostPageTimingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostPageTimingResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostPageTimingResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r PostPageTimingResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r PostPageTimingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostPageTimingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostPageTimingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostPageTimingResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -37081,6 +37257,32 @@ func (c *ClientWithResponses) SetFamilyPacksWithResponse(ctx context.Context, id
 	return ParseSetFamilyPacksResponse(rsp)
 }
 
+// PostPageTimingWithBodyWithResponse Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/page-timings (the `PostPageTiming` operationId).
+func (c *ClientWithResponses) PostPageTimingWithBodyWithResponse(ctx context.Context, id DatasetId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostPageTimingResponse, error) {
+	rsp, err := c.PostPageTimingWithBody(ctx, id, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostPageTimingResponse(rsp)
+}
+
+// PostPageTimingWithResponse Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/page-timings (the `PostPageTiming` operationId).
+func (c *ClientWithResponses) PostPageTimingWithResponse(ctx context.Context, id DatasetId, body PostPageTimingJSONRequestBody, reqEditors ...RequestEditorFn) (*PostPageTimingResponse, error) {
+	rsp, err := c.PostPageTiming(ctx, id, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostPageTimingResponse(rsp)
+}
+
 // GetPeakReplayWithResponse Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
 //
 // Returns a wrapper object for the known response body format(s).
@@ -42773,6 +42975,49 @@ func ParseSetFamilyPacksResponse(rsp *http.Response) (*SetFamilyPacksResponse, e
 			return nil, err
 		}
 		response.JSON502 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostPageTimingResponse parses an HTTP response from a PostPageTimingWithResponse call
+func ParsePostPageTimingResponse(rsp *http.Response) (*PostPageTimingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostPageTimingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

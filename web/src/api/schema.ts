@@ -912,6 +912,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/page-timings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix */
+        post: operations["postPageTiming"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{id}/written-brief": {
         parameters: {
             query?: never;
@@ -2919,6 +2938,12 @@ export interface components {
             checks?: string[];
             /** @description The recipe's state line in words, from its live pointer and its latest judge by one rule */
             state?: string;
+        };
+        PageTiming: {
+            /** @description The page's route name from the web's own route list, such as products or models/ideas; no ids or query strings */
+            page: string;
+            /** @description How long the page took until its reads were done, in milliseconds */
+            ms: number;
         };
         RecipeHide: {
             hidden: boolean;
@@ -9771,6 +9796,33 @@ export interface operations {
                     "application/json": components["schemas"]["FamilyNav"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    postPageTiming: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTiming"];
+            };
+        };
+        responses: {
+            /** @description The slow page is recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
         };

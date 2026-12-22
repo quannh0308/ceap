@@ -6335,6 +6335,15 @@ type PackSuggestion struct {
 	Reason string `json:"reason"`
 }
 
+// PageTiming defines model for PageTiming.
+type PageTiming struct {
+	// Ms How long the page took until its reads were done, in milliseconds
+	Ms int `json:"ms"`
+
+	// Page The page's route name from the web's own route list, such as products or models/ideas; no ids or query strings
+	Page string `json:"page"`
+}
+
 // Payment defines model for Payment.
 type Payment struct {
 	Amount         float64     `json:"amount"`
@@ -8903,6 +8912,9 @@ type SetRowNounJSONRequestBody SetRowNounJSONBody
 // SetFamilyPacksJSONRequestBody defines body for SetFamilyPacks for application/json ContentType.
 type SetFamilyPacksJSONRequestBody = PackConfirmation
 
+// PostPageTimingJSONRequestBody defines body for PostPageTiming for application/json ContentType.
+type PostPageTimingJSONRequestBody = PageTiming
+
 // StartPeakReplayJSONRequestBody defines body for StartPeakReplay for application/json ContentType.
 type StartPeakReplayJSONRequestBody = PeakReplayRequest
 
@@ -9250,6 +9262,9 @@ type ServerInterface interface {
 	// SetFamilyPacks Confirm the active packs of a family; the roles and questions are mined again
 	// (PUT /families/{id}/packs)
 	SetFamilyPacks(w http.ResponseWriter, r *http.Request, id DatasetId)
+	// PostPageTiming Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+	// (POST /families/{id}/page-timings)
+	PostPageTiming(w http.ResponseWriter, r *http.Request, id DatasetId)
 	// GetPeakReplay Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
 	// (GET /families/{id}/peak-replay)
 	GetPeakReplay(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -11785,6 +11800,32 @@ func (siw *ServerInterfaceWrapper) SetFamilyPacks(w http.ResponseWriter, r *http
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.SetFamilyPacks(w, r, id)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// PostPageTiming operation middleware
+func (siw *ServerInterfaceWrapper) PostPageTiming(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostPageTiming(w, r, id)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -14998,6 +15039,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/models/{finder}", wrapper.GetModelPage)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/models/{finder}/runs", wrapper.StartModelRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/nav", wrapper.GetFamilyNav)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/page-timings", wrapper.PostPageTiming)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/written-brief", wrapper.GetWrittenBrief)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/families/{id}/domain", wrapper.SetFamilyDomain)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/policies/peak-fee", wrapper.GetPeakFeePolicy)
@@ -20638,6 +20680,65 @@ func (response SetFamilyPacks502JSONResponse) VisitSetFamilyPacksResponse(w http
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(502)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPageTimingRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Body *PostPageTimingJSONRequestBody
+}
+
+type PostPageTimingResponseObject interface {
+	VisitPostPageTimingResponse(w http.ResponseWriter) error
+}
+
+type PostPageTiming204Response struct {
+}
+
+func (response PostPageTiming204Response) VisitPostPageTimingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PostPageTiming400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostPageTiming400JSONResponse) VisitPostPageTimingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPageTiming401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostPageTiming401JSONResponse) VisitPostPageTimingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostPageTiming404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response PostPageTiming404JSONResponse) VisitPostPageTimingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
 	_, err := buf.WriteTo(w)
 	return err
 }
@@ -28029,6 +28130,9 @@ type StrictServerInterface interface {
 	// SetFamilyPacks Confirm the active packs of a family; the roles and questions are mined again
 	// (PUT /families/{id}/packs)
 	SetFamilyPacks(ctx context.Context, request SetFamilyPacksRequestObject) (SetFamilyPacksResponseObject, error)
+	// PostPageTiming Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+	// (POST /families/{id}/page-timings)
+	PostPageTiming(ctx context.Context, request PostPageTimingRequestObject) (PostPageTimingResponseObject, error)
 	// GetPeakReplay Read the peak push replay of a trip family, a past window read as if the push had run; labelled "replay, not a test"
 	// (GET /families/{id}/peak-replay)
 	GetPeakReplay(ctx context.Context, request GetPeakReplayRequestObject) (GetPeakReplayResponseObject, error)
@@ -30563,6 +30667,39 @@ func (sh *strictHandler) SetFamilyPacks(w http.ResponseWriter, r *http.Request, 
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SetFamilyPacksResponseObject); ok {
 		if err := validResponse.VisitSetFamilyPacksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostPageTiming operation middleware
+func (sh *strictHandler) PostPageTiming(w http.ResponseWriter, r *http.Request, id DatasetId) {
+	var request PostPageTimingRequestObject
+
+	request.Id = id
+
+	var body PostPageTimingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostPageTiming(ctx, request.(PostPageTimingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostPageTiming")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostPageTimingResponseObject); ok {
+		if err := validResponse.VisitPostPageTimingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

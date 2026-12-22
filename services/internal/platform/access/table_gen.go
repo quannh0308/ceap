@@ -127,6 +127,7 @@ var Rows = map[string]Row{
 	"PostDatasetCube":         {Operation: "postDatasetCube", Right: "build", Object: "dataset:path.id"},
 	"PostDatasets":            {Operation: "postDatasets", Right: "build", Object: "dataset:body.id"},
 	"PostModelTraining":       {Operation: "postModelTraining", Right: "build", Object: "model:path.name"},
+	"PostPageTiming":          {Operation: "postPageTiming", Right: "read", Object: "family:path.id"},
 	"PostProgramCheck":        {Operation: "postProgramCheck", Right: "build", Object: "program:path.id"},
 	"PostProgramDraft":        {Operation: "postProgramDraft", Right: "build", Object: "dataset:body.datasetId"},
 	"PostProgramPreview":      {Operation: "postProgramPreview", Right: "analyse", Object: "program:path.id"},

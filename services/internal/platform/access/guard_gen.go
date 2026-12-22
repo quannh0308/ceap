@@ -1250,6 +1250,16 @@ func (g *Guard) PostModelTraining(ctx context.Context, req gen.PostModelTraining
 	return resp, err
 }
 
+func (g *Guard) PostPageTiming(ctx context.Context, req gen.PostPageTimingRequestObject) (gen.PostPageTimingResponseObject, error) {
+	c, err := g.check(ctx, "PostPageTiming",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.PostPageTiming(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) PostProgramCheck(ctx context.Context, req gen.PostProgramCheckRequestObject) (gen.PostProgramCheckResponseObject, error) {
 	c, err := g.check(ctx, "PostProgramCheck",
 		Ref{Kind: "program", Right: "build", ID: string(req.Id), Field: "id"})

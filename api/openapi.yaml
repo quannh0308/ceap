@@ -1387,6 +1387,29 @@ paths:
           $ref: "#/components/responses/Unauthorized"
         "404":
           $ref: "#/components/responses/NotFound"
+  /families/{id}/page-timings:
+    parameters:
+      - $ref: "#/components/parameters/DatasetId"
+    post:
+      operationId: postPageTiming
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Report that one of the family's pages took over 5 s to load, so CEAP records the slow page as a quality issue it must fix
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageTiming"
+      responses:
+        "204":
+          description: The slow page is recorded
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /families/{id}/written-brief:
     parameters:
       - $ref: "#/components/parameters/DatasetId"
@@ -4878,6 +4901,20 @@ components:
           description: What CEAP's own recipe check found that keeps this recipe from working as its title says, in words
           items: { type: string }
         state: { type: string, description: "The recipe's state line in words, from its live pointer and its latest judge by one rule" }
+    PageTiming:
+      type: object
+      additionalProperties: false
+      required: [page, ms]
+      properties:
+        page:
+          type: string
+          pattern: "^[a-z][a-z/-]{0,63}$"
+          description: The page's route name from the web's own route list, such as products or models/ideas; no ids or query strings
+        ms:
+          type: integer
+          minimum: 5000
+          maximum: 600000
+          description: How long the page took until its reads were done, in milliseconds
     RecipeHide:
       type: object
       required: [hidden]
