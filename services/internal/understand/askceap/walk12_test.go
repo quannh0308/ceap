@@ -204,3 +204,25 @@ func TestWalk12AValueWithNoWordIsNamedOnlyAsWritten(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestWalk12AShareOfOneValueReadsAsTheGroupShare(t *testing.T) {
+	s := &Scope{Family: "logs", Unit: "ops", Tables: []Table{{Name: "ds_logs__cube", Dataset: "logs", Version: 1, Cube: true, Shape: "log", Noun: "log line",
+		Columns: []Column{{Name: "kind", Words: "level", Type: "string", Values: []string{"INFO", "WARN"}}, {Name: "hour", Type: "string"}}}}}
+	c, err := checkAgainst(s, "What share of log lines are WARN?", Plan{Table: "ds_logs__cube", Grain: "hour_level", Measures: []Measure{{Name: "warn_share", Measure: "share:rows/rows"}},
+		Filters: []Filter{{Column: "kind", Op: "=", Value: "WARN"}}, Limit: 1})
+	if err != nil || len(c.Plan.Groups) != 1 || c.Plan.Groups[0] != "kind" || len(c.Plan.Filters) != 0 || c.Plan.Measures[0].Measure != "rows" {
+		t.Fatalf("%+v %v", c.Plan, err)
+	}
+}
+
+func TestWalk12AReadingThatIsAnotherReadingsTotalIsDropped(t *testing.T) {
+	grouped := Plan{Table: "t", Measures: []Measure{{Name: "subscribers", Measure: "count"}}, Groups: []string{"payment_method"}, Limit: 4}
+	total := Plan{Table: "t", Measures: []Measure{{Name: "subscribers", Measure: "count"}}, Limit: 1}
+	other := Plan{Table: "t", Measures: []Measure{{Name: "mean_tenure", Measure: "avg", Column: "tenure"}}, Limit: 1}
+	if got := dropTotals([]Reading{{Plan: grouped}, {Plan: total}}); len(got) != 1 || len(got[0].Plan.Groups) != 1 {
+		t.Fatalf("%+v", got)
+	}
+	if got := dropTotals([]Reading{{Plan: grouped}, {Plan: other}}); len(got) != 2 {
+		t.Fatalf("%+v", got)
+	}
+}

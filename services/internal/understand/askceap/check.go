@@ -62,6 +62,7 @@ func Check(s *Scope, p Plan) (Checked, error) {
 	c.foldBaseCounts()
 	c.foldFlagShare()
 	c.foldFlagSum()
+	c.foldGroupShare()
 	if err := c.checkMeasures(); err != nil {
 		return Checked{}, err
 	}

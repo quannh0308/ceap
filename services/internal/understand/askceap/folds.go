@@ -127,6 +127,38 @@ func (c *Checked) foldFlagSum() {
 	m.Measure, m.Column = "count", ""
 }
 
+// foldGroupShare reads a cube share whose numerator is no count the grain keeps, or is its own denominator, with one
+// filter that holds a key to a value, as the share of that value among all rows: "what share of log lines are WARN"
+// groups by the level and counts rows, and code computes each level's share of the total.
+func (c *Checked) foldGroupShare() {
+	if !c.Table.Cube || c.Grain.ByKind || len(c.Plan.Measures) != 1 || len(c.Plan.Groups) > 1 {
+		return
+	}
+	m := &c.Plan.Measures[0]
+	kind, args := measureKind(m.Measure)
+	if kind != "share" || len(args) != 2 || args[1] != "rows" || args[0] != "rows" && c.keptCount(args[0]) {
+		return
+	}
+	held := -1
+	for i, f := range c.Plan.Filters {
+		if f.Op != "=" || !c.isKey(f.Column) || slices.Contains([]string{"month", "day", "hour", GroupYear}, f.Column) {
+			continue
+		}
+		if held >= 0 {
+			return
+		}
+		held = i
+	}
+	if held < 0 || len(c.Plan.Groups) == 1 && c.Plan.Groups[0] != c.Plan.Filters[held].Column {
+		return
+	}
+	m.Name, m.Measure = "rows", "rows"
+	c.Plan.Groups = []string{c.Plan.Filters[held].Column}
+	c.Plan.Filters = slices.Delete(slices.Clone(c.Plan.Filters), held, held+1)
+	c.Plan.Order = []Order{{Column: m.Name, Desc: true}}
+	c.Plan.Limit = max(c.Plan.Limit, 10)
+}
+
 // foldLimit reads a limit of 0 on a plan with no groups as 1: it returns one row either way.
 func (c *Checked) foldLimit() {
 	if c.Plan.Limit == 0 && len(c.Plan.Groups) == 0 {

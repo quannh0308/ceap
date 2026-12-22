@@ -1,10 +1,13 @@
 package askceap
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"strconv"
 	"time"
 
@@ -21,6 +24,7 @@ func (a *Asker) clarifyReadings(ctx context.Context, c *Call, id string, plans [
 		}
 		readings = append(readings, Reading{ReadAs: ReadAs(&checked), Plan: checked.Plan})
 	}
+	readings = dropTotals(readings)
 	if len(readings) == 0 {
 		return cannot(id, NoData), nil
 	}
@@ -32,6 +36,23 @@ func (a *Asker) clarifyReadings(ctx context.Context, c *Call, id string, plans [
 		return Answer{}, err
 	}
 	return Answer{State: StateClarify, AskID: id, Readings: readings, Text: "This question could mean more than one thing. Pick one reading."}, nil
+}
+
+// dropTotals drops a reading that is another reading's total: the same count with no groups, which the grouped answer
+// already gives as its "In all" line, so "which is most common, and how many in all" is one answer, not two readings.
+func dropTotals(readings []Reading) []Reading {
+	return slices.DeleteFunc(slices.Clone(readings), func(r Reading) bool {
+		return slices.ContainsFunc(readings, func(g Reading) bool { return isTotalOf(&g.Plan, &r.Plan) })
+	})
+}
+
+func isTotalOf(grouped, total *Plan) bool {
+	if len(grouped.Groups) == 0 || len(total.Groups) > 0 || grouped.Table != total.Table || grouped.Join != total.Join {
+		return false
+	}
+	a, _ := json.Marshal([]any{grouped.Measures, grouped.Filters})
+	b, _ := json.Marshal([]any{total.Measures, total.Filters})
+	return bytes.Equal(a, b)
 }
 
 func (a *Asker) askReading(ctx context.Context, c *Call, id string) (Answer, error) {
@@ -210,8 +231,8 @@ func (a *Asker) start(ctx context.Context, c *Call, id string, checked *Checked,
 	return p, nil
 }
 
-func estimateUSD(bytes int64) float64 {
-	return float64(max(bytes, MinScanBytes)) / 1e12 * USDPerTB
+func estimateUSD(scanned int64) float64 {
+	return float64(max(scanned, MinScanBytes)) / 1e12 * USDPerTB
 }
 
 func (a *Asker) waitFor(ctx context.Context, c *Call, p *Pending, checked *Checked) (Answer, error) {
