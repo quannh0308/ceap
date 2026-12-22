@@ -811,7 +811,7 @@ var (
 func markOutcome(s *FlowStep, block, sentence string) {
 	switch block {
 	case modelrecipe.BlockSend:
-		if m := sendCounts.FindStringSubmatch(sentence); m != nil && m[1] == "0" && m[2] != "0" {
+		if m := sendCounts.FindStringSubmatch(sentence); len(m) == 3 && m[1] == "0" && m[2] != "0" {
 			s.State, s.Reason, s.Next = StepFailedState, "Every send of this list failed, so nobody got it.", "Open the recipe, check the send route, then run it again."
 		}
 	case modelrecipe.BlockMeasure:

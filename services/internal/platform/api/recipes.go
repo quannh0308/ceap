@@ -216,25 +216,14 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	f, _, ferr := s.loadFamily(ctx, req.Id)
-	if ferr != nil {
-		f = home.Family{ID: req.Id}
-	}
+	f := s.recipeFamily(ctx, req.Id)
 	if !inFamily(f, r.Family) {
 		return nil, fmt.Errorf("recipe %s in %s: %w", req.Rid, req.Id, mr.ErrNotFound)
 	}
 	out.Recipe, out.Version, out.Words = recipeJSON(r), shown.Version, wordsOf(r)
 	out.Recipe["title"] = plainTitle(f, r.Title)
 	for _, v := range versions {
-		info := gen.RecipeVersionInfo{Version: v.Version, MadeBy: v.MadeBy, MadeHow: v.MadeHow, At: v.At}
-		if v.From > 0 {
-			info.From = &v.From
-		}
-		if vr, err := v.Recipe(); err == nil {
-			body, words := gen.ModelRecipeJson(recipeJSON(vr)), wordsOf(vr)
-			info.Recipe, info.Words = &body, &words
-		}
-		out.Versions = append(out.Versions, info)
+		out.Versions = append(out.Versions, versionInfo(v))
 	}
 	if err := s.fillHistory(ctx, d, req.Rid, &out); err != nil {
 		return nil, err
@@ -247,6 +236,27 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 		out.Runs = append(out.Runs, finder...)
 	}
 	return gen.GetRecipe200JSONResponse(out), nil
+}
+
+// recipeFamily is the family a recipe page is read under; a family that cannot be read is the id alone.
+func (s *Server) recipeFamily(ctx context.Context, id string) home.Family {
+	f, _, err := s.loadFamily(ctx, id)
+	if err != nil {
+		return home.Family{ID: id}
+	}
+	return f
+}
+
+func versionInfo(v mr.Version) gen.RecipeVersionInfo {
+	info := gen.RecipeVersionInfo{Version: v.Version, MadeBy: v.MadeBy, MadeHow: v.MadeHow, At: v.At}
+	if v.From > 0 {
+		info.From = &v.From
+	}
+	if vr, err := v.Recipe(); err == nil {
+		body, words := gen.ModelRecipeJson(recipeJSON(vr)), wordsOf(vr)
+		info.Recipe, info.Words = &body, &words
+	}
+	return info
 }
 
 func (s *Server) fillHistory(ctx context.Context, d RecipeDeps, recipeID string, out *gen.RecipeDetail) error {

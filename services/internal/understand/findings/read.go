@@ -95,13 +95,7 @@ func outputSQL(dataset string, version int, r Run) string {
 func readRows(out *Outputs, finder string, rows []readout.Row) {
 	switch finder {
 	case Forecast:
-		if len(rows) > 0 && len(rows[0]) >= 5 {
-			r := rows[0]
-			out.Peak = &Peak{Measure: r[0], Series: r[1], At: readTime(r[2]), Value: readFloat(r[3]), Peaks: int64(readFloat(r[4]))}
-			if len(r) >= 7 {
-				out.Peak.First, out.Peak.Last = readTime(r[5]), readTime(r[6])
-			}
-		}
+		out.Peak = readPeak(rows)
 	case Segments:
 		for _, r := range rows {
 			if len(r) >= 3 {
@@ -119,6 +113,18 @@ func readRows(out *Outputs, finder string, rows []readout.Row) {
 			}
 		}
 	}
+}
+
+func readPeak(rows []readout.Row) *Peak {
+	if len(rows) == 0 || len(rows[0]) < 5 {
+		return nil
+	}
+	r := rows[0]
+	p := &Peak{Measure: r[0], Series: r[1], At: readTime(r[2]), Value: readFloat(r[3]), Peaks: int64(readFloat(r[4]))}
+	if len(r) >= 7 {
+		p.First, p.Last = readTime(r[5]), readTime(r[6])
+	}
+	return p
 }
 
 func readUnusual(rows []readout.Row) *Unusual {

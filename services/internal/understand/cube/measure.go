@@ -210,8 +210,7 @@ func knownKinds(spans Cells) []string {
 }
 
 func placeWords(p Plan, places int64) string {
-	switch {
-	case places > 1:
+	if places > 1 {
 		return fmt.Sprintf("across %s %ss", count(float64(places)), placeNoun(p.Place))
 	}
 	return ""

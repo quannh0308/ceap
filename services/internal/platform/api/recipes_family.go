@@ -56,9 +56,9 @@ func plainTitle(f home.Family, title string) string {
 		return "Card rides that tip 20% of the fare or more"
 	}
 	if m := labelTitle.FindStringSubmatch(title); m != nil {
-		for _, l := range f.Labels {
-			if l.Dataset == m[1] && l.Column == m[2] {
-				return home.LabelTitle(f, l)
+		for i := range f.Labels {
+			if f.Labels[i].Dataset == m[1] && f.Labels[i].Column == m[2] {
+				return home.LabelTitle(f, f.Labels[i])
 			}
 		}
 	}
