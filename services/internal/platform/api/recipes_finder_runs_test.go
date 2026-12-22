@@ -23,7 +23,7 @@ func TestAFinderRunReadsAsALearnRunOfItsRecipe(t *testing.T) {
 		Judge: &findings.Judge{Name: "precision", Value: 0.9, Bar: 0.5, Passed: true}}, 1)
 	got := blockStates(passed.Blocks)
 	if passed.State != mr.RunPassed || passed.Flow != mr.FlowTrain || passed.StartedAt == nil || got[mr.BlockTrain] != mr.RunPassed || got[mr.BlockJudge] != mr.RunPassed ||
-		got[mr.BlockAccept] != mr.RunPassed || got[mr.BlockTarget] != "skipped" || *passed.Blocks[3].Sentence != "Found unusual days: 1,234 rows." {
+		got[mr.BlockAccept] != mr.RunPassed || got[mr.BlockTarget] != "skipped" || *passed.Blocks[3].Sentence != "Found the unusual rows: 1,234 rows." {
 		t.Fatalf("%+v", passed)
 	}
 	failed := finderRecipeRun(f, findings.Anomalies, findings.Run{Version: 2, RunID: "r2", State: "succeeded", Judge: &findings.Judge{Name: "precision", Value: 0.1, Bar: 0.5}}, 1)

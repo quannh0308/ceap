@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
 )
 
 // BlobStore keeps the card with the home.
@@ -80,7 +81,7 @@ func outputSQL(dataset string, version int, r Run) string {
 	t := table(dataset, r.Finder)
 	switch r.Finder {
 	case Forecast:
-		return fmt.Sprintf(`SELECT measure, series, CAST(at AS varchar), value, count(*) OVER (), CAST(min(at) OVER () AS varchar), CAST(max(at) OVER () AS varchar) FROM %s %s AND (peak OR grain = 'element_day') AND method = 'xgboost' AND band = '1-7' ORDER BY peak DESC, series = 'TMAX' DESC, value DESC LIMIT 1`, t, where)
+		return fmt.Sprintf(`SELECT measure, series, CAST(at AS varchar), value, count(*) OVER (), CAST(min(at) OVER () AS varchar), CAST(max(at) OVER () AS varchar) FROM %s %s AND (peak OR grain = 'element_day') AND method = 'xgboost' AND band = '1-7' AND (measure <> '%s' OR series IN (%s)) ORDER BY peak DESC, series = 'TMAX' DESC, value DESC LIMIT 1`, t, where, readingMeasure, cube.KnownElements())
 	case Segments:
 		return fmt.Sprintf(`SELECT entity_kind, coalesce(name, ''), size FROM %s %s AND row_kind = 'group' ORDER BY size DESC LIMIT 12`, t, where)
 	case Anomalies:

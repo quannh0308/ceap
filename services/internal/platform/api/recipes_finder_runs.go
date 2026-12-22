@@ -16,6 +16,10 @@ import (
 // finderRuns is how many finder runs a finder recipe page shows, newest first.
 const finderRuns = 10
 
+// finderWrote says what each finder's run writes.
+var finderWrote = map[string]string{findings.Forecast: "Wrote the forecast", findings.Segments: "Found the groups",
+	findings.Anomalies: "Found the unusual rows", findings.Changes: "Found what changed"}
+
 // finderOf names the finder and dataset a migrated finder recipe runs, or nothing for any other recipe.
 func finderOf(r mr.Recipe) (finder, dataset string, ok bool) {
 	t, err := mr.Settings[mr.TrainSettings](r.Block(mr.BlockTrain))
@@ -62,10 +66,9 @@ func finderRecipeRun(f home.Family, finder string, run findings.Run, recipeVersi
 	if at, err := time.Parse(time.RFC3339, run.At); err == nil {
 		out.StartedAt = &at
 	}
-	noun := strings.ToLower(findings.Titles[finder])
 	rows := run.Rows
 	blocks := []gen.RecipeBlockState{
-		finderBlock(mr.BlockData, mr.RunPassed, fmt.Sprintf("Read version %d of %s.", run.Version, f.ID), nil),
+		finderBlock(mr.BlockData, mr.RunPassed, fmt.Sprintf("Read version %d of %s.", run.Version, cmp.Or(f.Name, f.ID)), nil),
 		finderBlock(mr.BlockFeatures, "skipped", "The finder builds its own inputs.", nil),
 		finderBlock(mr.BlockTarget, "skipped", "A finder learns no target.", nil),
 	}
@@ -81,7 +84,7 @@ func finderRecipeRun(f home.Family, finder string, run findings.Run, recipeVersi
 		state = mr.RunRunning
 		blocks = append(blocks[:1], finderBlock(mr.BlockTrain, "running", "The finder is running.", nil))
 	default:
-		blocks = append(blocks, finderBlock(mr.BlockTrain, mr.RunPassed, fmt.Sprintf("Found %s: %s rows.", noun, home.FormatCount(rows)), &rows))
+		blocks = append(blocks, finderBlock(mr.BlockTrain, mr.RunPassed, fmt.Sprintf("%s: %s rows.", finderWrote[finder], home.FormatCount(rows)), &rows))
 		judge, passed := judgeWords(run.Judge)
 		if passed {
 			blocks = append(blocks, finderBlock(mr.BlockJudge, mr.RunPassed, judge, nil),

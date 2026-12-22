@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"context"
 	"fmt"
+	"maps"
 	"math"
 	"regexp"
 	"slices"
@@ -473,6 +474,15 @@ func ReadingValue(code string, raw float64) string {
 		return deg(raw/e.Scale) + " °C"
 	}
 	return mm(math.Round(raw/e.Scale*10)/10) + " mm"
+}
+
+// KnownElements are the reading codes CEAP knows, sorted, as a SQL list such as 'PRCP', 'SNOW'.
+func KnownElements() string {
+	codes := slices.Sorted(maps.Keys(elements))
+	for i, c := range codes {
+		codes[i] = lit(c)
+	}
+	return strings.Join(codes, ", ")
 }
 
 // KnownElement is whether CEAP knows a reading code's words and unit.

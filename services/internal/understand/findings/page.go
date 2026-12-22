@@ -141,7 +141,7 @@ func PageSQL(dataset string, version int, finder, runID string) string {
 	t := table(dataset, finder)
 	switch finder {
 	case Forecast:
-		return fmt.Sprintf(`SELECT measure, series, grain, CAST("at" AS varchar), value, low, high, baseline FROM (SELECT *, row_number() OVER (PARTITION BY measure ORDER BY value DESC) AS n FROM (SELECT *, bool_or(peak) OVER (PARTITION BY measure) AS has_peak FROM %s %s AND judge_passed AND method = 'xgboost' AND band = '1-7') WHERE peak OR NOT has_peak) WHERE n <= 4 ORDER BY measure, value DESC`, t, where)
+		return fmt.Sprintf(`SELECT measure, series, grain, CAST("at" AS varchar), value, low, high, baseline FROM (SELECT *, row_number() OVER (PARTITION BY measure, CASE WHEN measure = '%[3]s' THEN series ELSE '' END ORDER BY value DESC) AS n FROM (SELECT *, bool_or(peak) OVER (PARTITION BY measure) AS has_peak FROM %[1]s %[2]s AND judge_passed AND method = 'xgboost' AND band = '1-7' AND (measure <> '%[3]s' OR series IN (%[4]s))) WHERE peak OR NOT has_peak) WHERE n <= CASE WHEN measure = '%[3]s' THEN 2 ELSE 4 END ORDER BY measure, series, value DESC`, t, where, readingMeasure, cube.KnownElements())
 	case Segments:
 		return fmt.Sprintf(`SELECT entity_kind, coalesce(name, ''), size FROM %s %s AND judge_passed AND row_kind = 'group' ORDER BY size DESC LIMIT %d`, t, where, maxPageLines)
 	case Anomalies:
