@@ -26,6 +26,8 @@ const (
 	CheckBudget      = "budget"
 	CheckPersonal    = "personal"
 	CheckNewWord     = "new_word"
+	CheckBrackets    = "brackets"
+	CheckPlain       = "plain_words"
 )
 
 var (
@@ -153,6 +155,12 @@ func checkFilled(text string, cited []*Fact, feePolicy bool) []string {
 	}
 	if _, found := personal.FindInText(text); found {
 		failed = append(failed, CheckPersonal)
+	}
+	if strings.Count(text, "(") != strings.Count(text, ")") {
+		failed = append(failed, CheckBrackets)
+	}
+	if UnplainWords(text, false) != "" {
+		failed = append(failed, CheckPlain)
 	}
 	return failed
 }

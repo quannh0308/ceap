@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -97,8 +98,8 @@ func TestTheSelfCheckDropsVolumeRawAndUnsourcedLinesAndRecordsWhy(t *testing.T) 
 		why[d.Key] = d.Reason
 	}
 	for key, want := range map[string]string{"story:kinds": "how much data", "story:gone": "reads no rows", "story:off": "source value 12",
-		"finding:x": "how much data", "finding:y": "raw time"} {
-		if !strings.HasPrefix(why[key], selfCheckPrefix) || !strings.Contains(why[key], want) {
+		"finding:x": "how much data", "finding:y": CheckPlain} {
+		if !strings.Contains(why[key], want) || want != CheckPlain && !strings.HasPrefix(why[key], selfCheckPrefix) {
 			t.Errorf("%s dropped with %q, want %q", key, why[key], want)
 		}
 	}
@@ -107,5 +108,14 @@ func TestTheSelfCheckDropsVolumeRawAndUnsourcedLinesAndRecordsWhy(t *testing.T) 
 	}
 	if got := PlainWords("only when you start it (Step Functions), last 2026-12-21T12:53:13Z, Glue 0.88 USD"); got != "only when you start it (workflows), last 21 Dec 12:53 UTC, data jobs 0.88 USD" {
 		t.Fatal(got)
+	}
+}
+
+func TestAFilledLineWithAnOpenBracketOrARawTimeFailsItsChecks(t *testing.T) {
+	for text, want := range map[string]string{"Fraud by chip usage: online at 2.31% (66,983 out of 2,897,650.": CheckBrackets,
+		"Rain fell on 123 days, read 2026-12-21T12:53:13Z.": CheckPlain} {
+		if got := checkFilled(text, nil, false); !slices.Contains(got, want) {
+			t.Errorf("%q failed %v, want %s", text, got, want)
+		}
 	}
 }
