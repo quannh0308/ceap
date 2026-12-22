@@ -152,3 +152,18 @@ def test_a_temperature_keeps_its_fit_when_tails_are_on() -> None:
     group = pd.DataFrame({"entity": "TMAX", "hour": -1, "day": days, "value": temp})
     out = series.scan_group(group, days, tail=True)
     assert (out["row"] == "tail").sum() == 0
+
+
+def test_a_reading_kept_on_few_days_is_sparse_and_a_sentinel_is_no_reading() -> None:
+    days = pd.Index([str(d) for d in range(10_000, 12_000)])
+    rng = np.random.default_rng(3)
+    few = pd.DataFrame({"entity": "TSUN", "hour": -1, "day": days[::5], "value": rng.random(400)})
+    assert (series.scan_group(few, days, tail=True)["row"] == "sparse").sum() == 1
+    late = days[1_000:]
+    gust = 100.0 + rng.normal(0, 5, len(late))
+    gust[10] = 32_767.0
+    group = pd.DataFrame({"entity": "WSF2", "hour": -1, "day": late, "value": gust})
+    out = series.scan_group(group, days, tail=True)
+    assert (out["row"] == "fit").sum() == 1
+    assert not (out["value"] == 32_767.0).any()
+    assert set(out.loc[out["row"] == "flag", "day"]) <= set(late)

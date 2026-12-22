@@ -24,6 +24,8 @@ TINY = 1e-9
 ZERO_SHARE = 0.5
 TAIL = 0.999
 FALLS = "falls"
+COVERAGE = 0.5
+SENTINELS = (9999.0, 99999.0, 999999.0, 32767.0, 65535.0)
 
 
 @dataclass(frozen=True)
@@ -162,18 +164,38 @@ def mostly_zero(values: "pd.Series[float]") -> bool:
     return len(values) >= MIN_POINTS and zeros >= ZERO_SHARE and bool((values > 0).any())
 
 
+def sparse_row(entity: str, hour: int) -> pd.DataFrame:
+    return plain(
+        pd.DataFrame([{"entity": entity, "hour": hour, "row": "sparse"}], columns=RESULT_COLUMNS)
+    )
+
+
+def readings(group: pd.DataFrame, days: "pd.Index[str]") -> "pd.Series[float] | None":
+    """readings are a series on the days it was read: a day with no reading is missing,
+    not zero, and a sentinel code such as 9999 is no reading. None when the series
+    covers under half of its span."""
+    read = group.groupby("day")["value"].mean()
+    read = read[~read.abs().isin(SENTINELS)]
+    at = days.get_indexer(read.index)
+    if len(read) < MIN_POINTS or (at < 0).any():
+        return None
+    span = days[int(at.min()) : int(at.max()) + 1]
+    return read.reindex(span) if len(read) >= COVERAGE * len(span) else None
+
+
 def scan_group(group: pd.DataFrame, days: "pd.Index[str]", tail: bool = False) -> pd.DataFrame:
     entity, hour = str(group["entity"].iloc[0]), int(group["hour"].iloc[0])
     values = fill_days(group, days)
-    if tail and mostly_zero(values):
-        return scan_tail(entity, hour, values)
+    if tail:
+        read = readings(group, days)
+        if read is None:
+            return sparse_row(entity, hour)
+        if mostly_zero(read.dropna()):
+            return scan_tail(entity, hour, read.dropna())
+        values, days = read.fillna(float(read.median())), pd.Index(read.index)
     fit = fit_series(values.to_numpy(), days)
     if fit is None:
-        return plain(
-            pd.DataFrame(
-                [{"entity": entity, "hour": hour, "row": "sparse"}], columns=RESULT_COLUMNS
-            )
-        )
+        return sparse_row(entity, hour)
     hit = np.abs(fit.z) > Z_FLAG
     flags = pd.DataFrame(
         {
