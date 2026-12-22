@@ -1,0 +1,31 @@
+package modelrecipe_test
+
+import (
+	"strings"
+	"testing"
+
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+)
+
+func TestThePageCheckFindsStockTextRawFormsAndAnUnflaggedLoss(t *testing.T) {
+	run := mr.Run{Blocks: map[string]mr.BlockState{
+		mr.BlockTrain:   {State: "carried"},
+		mr.BlockJudge:   {State: mr.RunPassed, Sentence: "Off by 11% on rides a zone-hour."},
+		mr.BlockFilter:  {State: mr.RunPassed, Sentence: "Kept 5 of 6; see map[a:1]."},
+		mr.BlockMeasure: {State: mr.RunPassed, Sentence: "The picks were 10.7% faster.", Verdict: "lost"},
+		mr.BlockSend:    {State: mr.RunFailed},
+	}}
+	hits := strings.Join(mr.CheckRun(run), "\n")
+	for _, want := range []string{"train block passed with no result", "filter block's line shows a raw map", "measure block lost to its baseline"} {
+		if !strings.Contains(hits, want) {
+			t.Errorf("missing %q in:\n%s", want, hits)
+		}
+	}
+	if strings.Contains(hits, "judge") || strings.Contains(hits, "send") {
+		t.Errorf("a plain line or a failed block is not a hit:\n%s", hits)
+	}
+	run.Blocks[mr.BlockMeasure] = mr.BlockState{State: mr.RunPassed, Sentence: "The picks were faster. This is worse than the baseline.", Verdict: "lost"}
+	if strings.Contains(strings.Join(mr.CheckRun(run), "\n"), "measure") {
+		t.Error("a loss that says so is not a hit")
+	}
+}

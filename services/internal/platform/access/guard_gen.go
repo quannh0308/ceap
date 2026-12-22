@@ -836,6 +836,16 @@ func (g *Guard) GetWrittenBrief(ctx context.Context, req gen.GetWrittenBriefRequ
 	return resp, err
 }
 
+func (g *Guard) HideRecipe(ctx context.Context, req gen.HideRecipeRequestObject) (gen.HideRecipeResponseObject, error) {
+	c, err := g.check(ctx, "HideRecipe",
+		Ref{Kind: "family", Right: "build", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.HideRecipe(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) InstallApp(ctx context.Context, req gen.InstallAppRequestObject) (gen.InstallAppResponseObject, error) {
 	c, err := g.check(ctx, "InstallApp",
 		Ref{Kind: "org", Right: "administer"})

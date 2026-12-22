@@ -1111,6 +1111,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/recipes/{rid}/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are */
+        post: operations["hideRecipe"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/families/{id}/recipes/{rid}/rollback": {
         parameters: {
             query?: never;
@@ -2868,6 +2888,15 @@ export interface components {
             lastListSize?: number;
             /** @description A test or fixture recipe a build made; lists fold it under Test recipes */
             test?: boolean;
+            /** @description A person hid the recipe, or its data is not in this family; lists fold it under Hidden recipes */
+            hidden?: boolean;
+            /** @description Why the recipe is hidden, in words */
+            hiddenWhy?: string;
+            /** @description The id of an earlier recipe of the same family with the same title and purpose */
+            duplicateOf?: string;
+        };
+        RecipeHide: {
+            hidden: boolean;
         };
         RecipeList: {
             recipes: components["schemas"]["RecipeSummary"][];
@@ -2899,6 +2928,16 @@ export interface components {
             /** Format: int64 */
             rejected?: number;
             sentence?: string;
+            /**
+             * @description How the block's result compares with its baseline, from the block's own output
+             * @enum {string}
+             */
+            verdict?: "beat" | "lost";
+            /**
+             * Format: int64
+             * @description How long the block ran, from its output's start and end
+             */
+            seconds?: number;
         };
         RecipeRun: {
             flow: string;
@@ -6541,6 +6580,8 @@ export interface components {
             running: boolean;
             /** @description the running run passed twice its typical time */
             slower: boolean;
+            /** @description a flow of a recipe a build made to test CEAP; the Pipeline folds it under Test recipes */
+            test?: boolean;
             /**
              * Format: int64
              * @description the expected time of a proposed flow's first run, an estimate
@@ -6602,6 +6643,11 @@ export interface components {
             typicalSeconds?: number;
             /** Format: int64 */
             lastSeconds?: number;
+            /**
+             * @description How a recipe block's result compares with its baseline, from the block's own output
+             * @enum {string}
+             */
+            verdict?: "beat" | "lost";
             engineer?: components["schemas"]["FlowStepEngineer"];
         };
         FlowStepEngineer: {
@@ -10060,6 +10106,37 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    hideRecipe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecipeHide"];
+            };
+        };
+        responses: {
+            /** @description The recipe's hidden state now */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeHide"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
         };
     };
     rollbackRecipe: {

@@ -126,3 +126,14 @@ export function useCreateRecipe(id: string) {
     onSuccess: (saved) => { if (saved.saved) void client.invalidateQueries({ queryKey: ['recipes', id] }); },
   });
 }
+
+/** useHideRecipe hides a recipe from the list, or shows it again; nothing of the recipe is deleted. */
+export function useHideRecipe(id: string) {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ rid, hidden }: { rid: string; hidden: boolean }) =>
+      readData(await api.POST('/families/{id}/recipes/{rid}/hide', { params: { path: { id, rid } }, body: { hidden } })),
+    onSuccess: () => client.invalidateQueries({ queryKey: ['recipes', id] }),
+  });
+}

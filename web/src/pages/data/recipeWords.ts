@@ -1,7 +1,7 @@
 import type { components } from '../../api/schema';
 import { cents, count } from '../../lib/format';
 import type { Tone } from '../../ui/Chip';
-import { flowAnchor, plainStepText } from '../work/flowWords';
+import { describeSeconds, flowAnchor, plainStepText } from '../work/flowWords';
 
 export type RecipeDetail = components['schemas']['RecipeDetail'];
 export type RecipeRun = components['schemas']['RecipeRun'];
@@ -152,6 +152,11 @@ export function countWords(b?: RecipeBlockState): string {
   if (b.out || b.in) parts.push(`${count(b.out ?? 0)} out`);
   if (b.rejected) parts.push(`${count(b.rejected)} left out`);
   return parts.join(' · ');
+}
+
+/** timeWords says how long a block ran, from its output's start and end. */
+export function timeWords(b?: RecipeBlockState): string {
+  return b?.seconds ? `ran ${describeSeconds(b.seconds)}` : '';
 }
 
 export function costWords(b?: RecipeBlockState): string {
@@ -373,20 +378,49 @@ function lagWords(lags: Record<string, unknown>): string {
   }).join('; ');
 }
 
+interface OrdersPlan {
+  orders?: { dataset?: string; key?: string; ordered?: string; person?: string; version?: number };
+}
+
+function planWords(p: OrdersPlan): string {
+  const o = p.orders;
+  if (!o?.dataset) return 'none';
+  const version = o.version ? `, version ${o.version}` : '';
+  const words = (s: string | undefined, or: string) => (s ?? or).replace(/_/g, ' ');
+  return `read from your ${words(o.dataset, 'data')} table${version}: one order per ${words(o.key, 'row')}, dated by ${words(o.ordered, 'its time')}, bought by ${words(o.person, 'a person')}`;
+}
+
 function objectWords(v: object, key: string): string {
   if (key === 'lags') return lagWords(v as Record<string, unknown>);
+  if (key === 'plan') return planWords(v as OrdersPlan);
+  if (key === 'rules' && 'rule' in v) {
+    const r = v as { name?: string; rule?: string };
+    return `keep only rows where ${r.rule ?? ''} (the ${(r.name ?? 'rule').replace(/_/g, ' ')} rule)`;
+  }
   const parts = Object.entries(v as Record<string, unknown>).map(([k, x]) => `${settingName(k)} ${settingWords(x, k)}`);
   return parts.length === 0 ? 'none' : parts.join('; ');
 }
 
+const VALUE_WORDS: Record<string, Record<string, string>> = {
+  kind: { list_only: 'write the list and send nothing', route: 'send the list to a route', handoff: 'hand the list to your campaign tool', app: 'run your app', pairs: 'hold back a twin zone for each pick', salted: 'hold back a random share' },
+  rule: { top_n: 'the highest scores', top_n_per_group: 'the highest scores in each group', bottom_n: 'the lowest scores', bottom_n_per_group: 'the lowest in each group', peak: 'the busiest and slowest hours', at_least: 'every score at or above the bar', at_most: 'every score at or below the bar', segment_in: 'whole groups', program: "the program's own rules" },
+  pick: { latest_order: "each buyer's newest order" },
+  label: { repurchase: 'orders again', column: 'a column condition', plan: 'an outcome of the plan' },
+  measure: { invoice: 'orders, one per invoice' },
+};
+
 function scalarWords(v: string | number | boolean, key: string): string {
   if (typeof v === 'boolean') return v ? 'yes' : 'no';
-  return key === 'bar' && typeof v === 'string' ? barWords(v) : String(v);
+  if (key === 'schedule' && typeof v === 'string') return scheduleWords(v) === 'by hand' ? 'only when you start it' : scheduleWords(v);
+  if (key === 'zoneShare' && typeof v === 'number') return `the zones with ${Math.round(v * 100)}% of the rides`;
+  if (typeof v === 'string' && VALUE_WORDS[key]?.[v]) return VALUE_WORDS[key][v];
+  if (key === 'bar' && typeof v === 'string') return barWords(v);
+  return typeof v === 'string' ? v.replace(/_/g, ' ') : String(v);
 }
 
 function settingWords(v: unknown, key = ''): string {
   if (v === undefined || v === null) return 'not set';
-  if (Array.isArray(v)) return v.length === 0 ? 'none' : listWords(v.map((x) => settingWords(x)));
+  if (Array.isArray(v)) return v.length === 0 ? 'none' : listWords(v.map((x) => settingWords(x, key)));
   return typeof v === 'object' ? objectWords(v, key) : scalarWords(v as string | number | boolean, key);
 }
 
@@ -396,8 +430,14 @@ export function settingLabel(k: string): string {
   return name.charAt(0).toUpperCase() + name.slice(1);
 }
 
+const SETTING_NAMES: Record<string, string> = {
+  kind: 'what it does', route: 'route', measure: 'it measures', measures: 'it forecasts', windowDays: 'days it measures for', schedule: 'when it runs',
+  rule: 'it picks', n: 'how many', group: 'in each', pick: 'it scores', zoneShare: 'it reads', horizonDays: 'days ahead', leadMinutes: 'minutes ahead it sends',
+  lags: 'past values', label: 'it learns who', bar: 'bar', plan: 'orders',
+};
+
 function settingName(k: string): string {
-  return k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
+  return SETTING_NAMES[k] ?? k.replace(/([a-z])([A-Z])/g, '$1 $2').replace(/_/g, ' ').toLowerCase();
 }
 
 /** settingsDiff says, in words, each setting that differs between two versions of a block. */
@@ -418,7 +458,7 @@ const BARE_NUMBER = /(^|[^\d.,:-])(\d{4,})(?![\d:-])/g;
 function tableWords(id: string): string {
   if (id.includes('find_forecast')) return 'the forecast table';
   if (id.includes('find_')) return "the finder's table";
-  return 'a CEAP table';
+  return 'your data table';
 }
 
 /** plainSentence formats a block's sentence for a reader: a table id reads as words, and a long bare count gets its

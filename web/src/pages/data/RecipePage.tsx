@@ -26,9 +26,17 @@ function useMe(): string[] {
   return [claims.email, claims.username, claims.sub].filter((v): v is string => !!v);
 }
 
+/** liveWords says the live pointer; after an auto-promotion it names who accepted the version and when the newer model
+ * passed its bar, as Changes does. */
 function liveWords(d: RecipeDetail, me: string[]): string {
   if (!d.live) return 'Not live yet: accept a version to start it.';
-  return `Live: version ${d.live.recipeVersion}, ${modelWords(d.live.modelVersion)}, accepted ${shortDay(d.live.acceptedAt)} by ${personWords(d.live.acceptedBy, me)}`;
+  const live = d.live;
+  if (!/^auto/.test(live.acceptedBy)) {
+    return `Live: version ${live.recipeVersion}, ${modelWords(live.modelVersion)}, accepted ${shortDay(live.acceptedAt)} by ${personWords(live.acceptedBy, me)}`;
+  }
+  const accept = [...d.moves].sort((a, b) => b.at.localeCompare(a.at)).find((m) => m.kind === 'accept' && m.to.recipeVersion === live.recipeVersion);
+  const who = accept ? `, accepted ${shortDay(accept.at)} by ${personWords(accept.by, me)}` : '';
+  return `Live: version ${live.recipeVersion}${who}; ${modelWords(live.modelVersion)} since ${shortDay(live.acceptedAt)}, when a new run passed its bar again`;
 }
 
 function summaryWords(r: RecipeJson, d: RecipeDetail): string {
@@ -109,7 +117,7 @@ function Chain({ family, recipeId, detail, chain, me }: PageProps & { chain: (ty
         {chain.blocks.map((b) => (
           <BlockCard key={b} family={family} recipeId={recipeId} block={b} view={viewBlock(detail.runs, chain.flow, b, chain.blocks)}
             source={recipe.blocks?.[b]?.source} sentence={detail.words.find((w) => w.block === b)?.sentence}
-            next={chain.chain === 'experiment' ? undefined : next} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} me={me} />
+            next={chain.chain === 'experiment' ? undefined : next} nextWords={schedule === 'on_new_version' && chain.chain !== 'experiment' ? 'on the next new version of the data' : undefined} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} me={me} />
         ))}
       </ol>
     </section>
@@ -152,7 +160,7 @@ function RecipeView(props: PageProps) {
         <Link to={`/data/${family}/recipes`} className="back-link">All recipes</Link>
       </PageHeader>
       <Proposal {...props} />
-      {open && open in BLOCK_TITLES && <BlockDetail family={family} recipeId={recipeId} detail={detail} block={open} />}
+      {open && open in BLOCK_TITLES && <BlockDetail family={family} recipeId={recipeId} detail={detail} block={open} me={me} />}
       {chainsOf(recipe).map((c) => <Chain key={c.chain} {...props} chain={c} />)}
       <Changes {...props} />
     </div>

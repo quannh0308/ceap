@@ -74,7 +74,7 @@ func TestABlockSentenceReadsWithoutTableIDsAndWithCommas(t *testing.T) {
 	if got := plainSentence("Stored 17472 scored units from ds_nyc_yellow__find_forecast."); got != "Stored 17,472 scored units from the forecast table." {
 		t.Fatal(got)
 	}
-	if got := plainSentence("Read version 2 from 2016-12-31 23:00: 17472 zone-hours in 2016."); got != "Read version 2 from 2016-12-31 23:00: 17,472 zone-hours in 2016." {
+	if got := plainSentence("Read version 2 from 2016-12-31 23:00: 17472 zone-hours in 2016."); got != "Read version 2 from 31 Dec 2016 23:00: 17,472 zone-hours in 2016." {
 		t.Fatal(got)
 	}
 }
@@ -120,6 +120,22 @@ func TestASendWhereEverySendFailedFailsAndAnOpenMeasureIsStillRunning(t *testing
 	s = steps(run("b", "Sent 28, 0 deferred by the daily limits, 2 failed, 0 dropped as opted out.", "Rides in pushed zone-hours moved +3.0 points against their held twins (95% interval +1.0 to +5.0, 30 pairs)."))
 	if s[6].State != StepDoneState || s[7].State != StepDoneState {
 		t.Fatalf("%+v", s[6:])
+	}
+}
+
+func TestAResumedLearnRunCountsItsWorkAndCarriedCostOnceAMonth(t *testing.T) {
+	parkedAt := flowNow.Add(-2 * time.Hour)
+	expires := parkedAt.Add(mr.WaitDays * 24 * time.Hour)
+	end := flowNow.Add(-time.Hour + time.Second)
+	train := mr.BlockState{State: "carried", CostUSD: 0.10, Sentence: "Trained."}
+	resumed := mr.Run{Flow: mr.FlowTrain, RunID: "t2", State: mr.RunPassed, StartedAt: flowNow.Add(-time.Hour), EndedAt: &end,
+		WorkedBefore: parkedAt.Sub(parkedAt.Add(-13 * time.Minute)), Blocks: map[string]mr.BlockState{mr.BlockTrain: train}}
+	first := mr.Run{Flow: mr.FlowTrain, RunID: "t1", State: mr.RunResumed, StartedAt: parkedAt.Add(-13 * time.Minute), WaitExpires: &expires,
+		Blocks: map[string]mr.BlockState{mr.BlockTrain: {State: "passed", CostUSD: 0.10, Sentence: "Trained."}}}
+	in := &FlowInput{Stage: "dev", Family: home.Family{ID: "nyc_yellow"}, Now: flowNow, Recipes: []RecipeFlow{{ID: "r", Title: "R", Test: true, Runs: []mr.Run{resumed, first}}}}
+	f := recipeFlowNamed(ReadFlows(context.Background(), &fakeLive{states: liveStates()}, in), "recipe-train:r")
+	if f.Last.Seconds != 13*60+1 || !f.Test || f.Cost.PerRunUSD != 0.10 || f.Cost.PerMonthUSD != 0.10 {
+		t.Fatalf("last %+v test %v cost %+v", f.Last, f.Test, f.Cost)
 	}
 }
 

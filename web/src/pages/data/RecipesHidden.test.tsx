@@ -1,0 +1,47 @@
+import { screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { http, HttpResponse } from 'msw';
+import { buildDemoHandlers } from '../../demo/handlers';
+import { API, renderApp, server, useMockServer } from '../../test/render';
+import { modelFact } from './Recipes';
+
+useMockServer();
+
+beforeEach(() => server.use(...buildDemoHandlers(API)));
+
+const recipes = [
+  { recipeId: 'pick-buyers', title: 'Pick buyers', purpose: 'classify', championMetric: 'AUC 0.7918' },
+  { recipeId: 'pick-buyers-2', title: 'Pick buyers', purpose: 'classify', duplicateOf: 'pick-buyers' },
+  { recipeId: 'review-writer', title: 'The buyer writes a review with text', purpose: 'classify', hidden: true, hiddenWhy: 'It needs a reviews table with a review text, which this data does not have.' },
+  { recipeId: 'anomalies', title: 'Unusual days', purpose: 'anomaly' },
+  { recipeId: 's50-fixture', title: 'Fixture buyers', purpose: 'classify', test: true },
+];
+
+test('hidden and test recipes fold away, a twin names its earlier recipe, and Hide asks the server', async () => {
+  let hid: unknown;
+  server.use(
+    http.get(`${API}/families/:id/recipes`, () => HttpResponse.json({ recipes })),
+    http.post(`${API}/families/:id/recipes/:rid/hide`, async ({ params, request }) => {
+      hid = { rid: params.rid, ...(await request.json() as object) };
+      return HttpResponse.json({ hidden: true });
+    }),
+  );
+  renderApp('/data/online_retail_full/recipes');
+  const list = await screen.findByRole('region', { name: 'Recipes' });
+  expect(within(list).queryByText('The buyer writes a review with text')).toBeNull();
+  expect(within(list).getByText(/Same title as/)).toHaveTextContent('Same title as Pick buyers, which was made earlier.');
+  expect(within(list).getByText(/ranks 79 of 100 pairs/)).toBeInTheDocument();
+  expect(within(list).getByText('unusual days')).toBeInTheDocument();
+  const hidden = screen.getByText('Hidden recipes (1)').closest('details')!;
+  expect(hidden).not.toHaveAttribute('open');
+  expect(hidden).toHaveTextContent('Hidden: It needs a reviews table with a review text');
+  expect(screen.getByText('Test recipes (1)')).toBeInTheDocument();
+  await userEvent.click(within(list).getAllByRole('button', { name: 'Hide' })[1]);
+  await vi.waitFor(() => expect(hid).toEqual({ rid: 'pick-buyers-2', hidden: true }));
+});
+
+test('a forecast error and a ranking score read with their own labels', () => {
+  expect(modelFact({ recipeId: 'a', title: 'a', purpose: 'forecast' })).toEqual({ label: 'Live model error', words: 'not measured yet' });
+  expect(modelFact({ recipeId: 'a', title: 'a', purpose: 'forecast', championMetric: 'WAPE 11.2% on rides, days 1-7' })).toEqual({ label: 'Live model error', words: 'Off by 11.2% on rides, days 1 to 7' });
+  expect(modelFact({ recipeId: 'a', title: 'a', purpose: 'classify', championMetric: 'AUC 0.792' }).words).toBe('ranks 79 of 100 pairs the right way round (AUC 0.79)');
+});

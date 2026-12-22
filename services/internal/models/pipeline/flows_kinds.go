@@ -12,6 +12,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -588,6 +589,8 @@ const (
 // RecipeFlow is one model recipe of the family with the schedules of its live version and its newest runs.
 type RecipeFlow struct {
 	ID, Title string
+	// Test is whether a build made the recipe to test CEAP; the Pipeline folds its flows away from the real ones.
+	Test bool
 	// Refused is why CEAP refused the last learn run of the recipe's outcome, which a scheduled run meets again.
 	Refused   string
 	Schedules map[string]string
@@ -686,6 +689,7 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 	kind := recipeKinds[flow]
 	f := r.newFlow(kind, RecipeFlowID(flow, rf.ID))
 	f.Title = rf.Title + ": " + recipeFlowTitles[kind]
+	f.Test = rf.Test
 	f.Link = RecipeFlowLink(r.in.Family.ID, rf.ID, "")
 	blocks := modelrecipe.Flows[flow]
 	if flow == recipeFlowEvents {
@@ -727,25 +731,28 @@ func (r *flowReader) summariseRecipe(f *Flow, runs []modelrecipe.Run) {
 	for i := range runs {
 		run := &runs[i]
 		if run.State == modelrecipe.RunPassed && run.EndedAt != nil {
-			ok = append(ok, int64(run.EndedAt.Sub(run.StartedAt).Seconds()))
+			ok = append(ok, int64(run.Worked().Seconds()))
 		}
 		if r.in.Now.Sub(run.StartedAt) <= monthWindow {
-			month += runCost(run)
+			month += runCost(run, false)
 		}
 	}
 	f.Typical = TypicalOf(ok, SourceRunRecord)
-	var end time.Time
-	if last.EndedAt != nil {
-		end = *last.EndedAt
+	r.finishLast(f, last.StartedAt, time.Time{}, last.State == modelrecipe.RunRunning)
+	if last.EndedAt != nil && !f.Running {
+		f.Last.Seconds = int64(last.Worked().Seconds())
 	}
-	r.finishLast(f, last.StartedAt, end, last.State == modelrecipe.RunRunning)
-	f.Cost = Cost{PerRunUSD: runCost(last), PerMonthUSD: month, Source: SourceGate, Known: true}
+	f.Cost = Cost{PerRunUSD: runCost(last, true), PerMonthUSD: month, Source: SourceGate, Known: true}
 }
 
-func runCost(run *modelrecipe.Run) float64 {
+// runCost sums a run's block costs; a block carried from the run it resumed counts only when carried is set, so a
+// month of runs counts each block once.
+func runCost(run *modelrecipe.Run, carried bool) float64 {
 	var usd float64
 	for _, b := range run.Blocks {
-		usd += b.CostUSD
+		if carried || b.State != "carried" {
+			usd += b.CostUSD
+		}
 	}
 	return usd
 }
@@ -774,7 +781,7 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run) {
 			}
 			continue
 		}
-		s.Text = plainSentence(st.Sentence)
+		s.Text, s.Verdict, s.LastSeconds = plainSentence(st.Sentence), st.Verdict, st.Seconds
 		switch st.State {
 		case modelrecipe.RunPassed, "carried":
 			s.State = StepDoneState
@@ -821,32 +828,9 @@ func markOutcome(s *FlowStep, block, sentence string) {
 	}
 }
 
-var (
-	tableID     = regexp.MustCompile(`\bds_[a-z0-9_]+\b`)
-	bareNumber  = regexp.MustCompile(`(^|[^\d.,:-])(\d{4,})([^\d:-]|$)`)
-	yearPattern = regexp.MustCompile(`^(19|20)\d\d$`)
-)
-
-// plainSentence formats a block's sentence for a reader: a table id reads as words, and a long bare count gets its
-// commas, while dates, times and years stay as written.
+// plainSentence words a block's sentence through the shared wording layer, as the recipe page does.
 func plainSentence(text string) string {
-	text = tableID.ReplaceAllStringFunc(text, func(id string) string {
-		switch {
-		case strings.Contains(id, "find_forecast"):
-			return "the forecast table"
-		case strings.Contains(id, "find_"):
-			return "the finder's table"
-		}
-		return "a CEAP table"
-	})
-	return bareNumber.ReplaceAllStringFunc(text, func(m string) string {
-		p := bareNumber.FindStringSubmatch(m)
-		if len(p[2]) == 4 && yearPattern.MatchString(p[2]) {
-			return m
-		}
-		n, _ := strconv.ParseInt(p[2], 10, 64)
-		return p[1] + home.FormatCount(n) + p[3]
-	})
+	return plain.Text(text)
 }
 
 func waitWords(block string) string {

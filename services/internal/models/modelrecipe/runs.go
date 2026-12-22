@@ -86,6 +86,10 @@ type BlockState struct {
 	Out       int64   `json:"out" dynamodbav:"out"`
 	Rejected  int64   `json:"rejected" dynamodbav:"rejected"`
 	Sentence  string  `json:"sentence,omitempty" dynamodbav:"sentence,omitempty"`
+	// Verdict is how a block's result compares with its baseline, from the block's own output: beat or lost.
+	Verdict string `json:"verdict,omitempty" dynamodbav:"verdict,omitempty"`
+	// Seconds is how long the block ran, from its output's start and end.
+	Seconds int64 `json:"seconds,omitempty" dynamodbav:"seconds,omitempty"`
 }
 
 type Run struct {
@@ -101,6 +105,63 @@ type Run struct {
 	Approval     *Approval             `json:"approval,omitempty" dynamodbav:"approval,omitempty"`
 	StartedAt    time.Time             `json:"startedAt" dynamodbav:"startedAt"`
 	EndedAt      *time.Time            `json:"endedAt,omitempty" dynamodbav:"endedAt,omitempty"`
+	// WorkedBefore is how long the runs this one resumed worked before they parked; Runs fills it.
+	WorkedBefore time.Duration `json:"-" dynamodbav:"-"`
+}
+
+// Worked is how long a finished run worked, with the time its resumed runs worked before they parked, and without
+// the wait for a person.
+func (r *Run) Worked() time.Duration {
+	if r.EndedAt == nil {
+		return r.WorkedBefore
+	}
+	return r.EndedAt.Sub(r.StartedAt) + r.WorkedBefore
+}
+
+// parkedWork is how long a run worked before it parked to wait for a person: ParkRun sets its wait to end WaitDays
+// after it parked.
+func parkedWork(r *Run) time.Duration {
+	if r.WaitExpires == nil {
+		return 0
+	}
+	return max(0, r.WaitExpires.Add(-WaitDays*24*time.Hour).Sub(r.StartedAt))
+}
+
+// joinResumed gives each carried block of a resumed run the record of the run it resumed, so a block carried after an
+// Accept still reads its result, counts and cost, and the run knows how long its earlier part worked. A run CEAP did
+// not read is looked up once.
+func (s *Store) joinResumed(ctx context.Context, recipeID string, runs []Run) {
+	byID := map[string]*Run{}
+	for i := range runs {
+		byID[runs[i].RunID] = &runs[i]
+	}
+	var join func(r *Run, depth int)
+	join = func(r *Run, depth int) {
+		res := r.Input.Resume
+		if res == nil || depth > 8 {
+			return
+		}
+		from, ok := byID[res.RunID]
+		if !ok {
+			got, err := s.GetRun(ctx, recipeID, r.Flow, res.RunID)
+			if err != nil {
+				return
+			}
+			from = &got
+			byID[got.RunID] = from
+		}
+		join(from, depth+1)
+		r.WorkedBefore = from.WorkedBefore + parkedWork(from)
+		for b, st := range r.Blocks {
+			if src, ok := from.Blocks[b]; ok && st.State == "carried" && st.Sentence == "" {
+				src.State, src.OutputKey = st.State, st.OutputKey
+				r.Blocks[b] = src
+			}
+		}
+	}
+	for i := range runs {
+		join(&runs[i], 0)
+	}
 }
 
 func runKey(flow, runID string) string { return RunPrefix + flow + "#" + runID }
@@ -116,14 +177,28 @@ func (s *Store) GetRun(ctx context.Context, recipeID, flow, runID string) (Run, 
 	return r, err
 }
 
+// JoinedRun is one run with its carried blocks filled from the runs it resumed, as Runs gives them.
+func (s *Store) JoinedRun(ctx context.Context, recipeID, flow, runID string) (Run, error) {
+	r, err := s.GetRun(ctx, recipeID, flow, runID)
+	if err != nil {
+		return r, err
+	}
+	runs := []Run{r}
+	s.joinResumed(ctx, recipeID, runs)
+	return runs[0], nil
+}
+
 func (s *Store) Runs(ctx context.Context, recipeID string, limit int32) ([]Run, error) {
 	items, err := s.query(ctx, RecipePrefix+recipeID, RunPrefix, false, limit)
 	if err != nil {
 		return nil, err
 	}
 	var out []Run
-	err = attributevalue.UnmarshalListOfMaps(items, &out)
-	return out, err
+	if err := attributevalue.UnmarshalListOfMaps(items, &out); err != nil {
+		return nil, err
+	}
+	s.joinResumed(ctx, recipeID, out)
+	return out, nil
 }
 
 func (s *Store) update(ctx context.Context, pk, sk, expr string, names map[string]string, values map[string]any) error {

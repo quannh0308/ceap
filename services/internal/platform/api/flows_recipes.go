@@ -39,7 +39,7 @@ func (s *Server) recipeFlows(ctx context.Context, family string) []pipeline.Reci
 }
 
 func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (pipeline.RecipeFlow, error) {
-	rf := pipeline.RecipeFlow{ID: sum.RecipeID, Title: sum.Title, Schedules: map[string]string{}, Paused: map[string]bool{}}
+	rf := pipeline.RecipeFlow{ID: sum.RecipeID, Title: sum.Title, Test: isTestRecipe(sum.RecipeID, sum.Title), Schedules: map[string]string{}, Paused: map[string]bool{}}
 	if live, err := d.Store.GetLive(ctx, sum.RecipeID); err == nil {
 		v, err := d.Store.GetVersion(ctx, sum.RecipeID, live.RecipeVersion)
 		if err != nil {

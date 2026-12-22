@@ -1737,6 +1737,36 @@ paths:
           $ref: '#/components/responses/NotFound'
         '409':
           $ref: '#/components/responses/Conflict'
+  /families/{id}/recipes/{rid}/hide:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    post:
+      operationId: hideRecipe
+      x-ceap-right: build
+      x-ceap-object: family:path.id
+      summary: Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecipeHide'
+      responses:
+        '200':
+          description: The recipe's hidden state now
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeHide'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
   /families/{id}/recipes/{rid}/rollback:
     parameters:
     - $ref: '#/components/parameters/DatasetId'
@@ -4814,6 +4844,14 @@ components:
         championMetric: { type: string }
         lastListSize: { type: integer }
         test: { type: boolean, description: "A test or fixture recipe a build made; lists fold it under Test recipes" }
+        hidden: { type: boolean, description: "A person hid the recipe, or its data is not in this family; lists fold it under Hidden recipes" }
+        hiddenWhy: { type: string, description: "Why the recipe is hidden, in words" }
+        duplicateOf: { type: string, description: "The id of an earlier recipe of the same family with the same title and purpose" }
+    RecipeHide:
+      type: object
+      required: [hidden]
+      properties:
+        hidden: { type: boolean }
     RecipeList:
       type: object
       required: [recipes]
@@ -4849,6 +4887,8 @@ components:
         out: { type: integer, format: int64 }
         rejected: { type: integer, format: int64 }
         sentence: { type: string }
+        verdict: { type: string, enum: [beat, lost], description: "How the block's result compares with its baseline, from the block's own output" }
+        seconds: { type: integer, format: int64, description: "How long the block ran, from its output's start and end" }
     RecipeRun:
       type: object
       required: [flow, runId, state, recipeVersion, mode, blocks]
@@ -9706,6 +9746,7 @@ components:
         link: { type: string }
         running: { type: boolean }
         slower: { type: boolean, description: "the running run passed twice its typical time" }
+        test: { type: boolean, description: "a flow of a recipe a build made to test CEAP; the Pipeline folds it under Test recipes" }
         firstSeconds: { type: integer, format: int64, description: "the expected time of a proposed flow's first run, an estimate" }
         steps:
           type: array
@@ -9757,6 +9798,7 @@ components:
         text: { type: string }
         typicalSeconds: { type: integer, format: int64 }
         lastSeconds: { type: integer, format: int64 }
+        verdict: { type: string, enum: [beat, lost], description: "How a recipe block's result compares with its baseline, from the block's own output" }
         engineer: { $ref: "#/components/schemas/FlowStepEngineer" }
     FlowStepEngineer:
       type: object

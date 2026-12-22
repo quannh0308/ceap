@@ -152,6 +152,7 @@ type Flow struct {
 	Steps                  []FlowStep
 	Running                bool
 	Slower                 bool
+	Test                   bool
 	FirstSeconds           int64
 }
 
@@ -187,8 +188,10 @@ type Cost struct {
 // FlowStep is one plain step of a flow with its state.
 type FlowStep struct {
 	Name, State, Needs, Link, Reason, Next, Text string
-	TypicalSeconds, LastSeconds                  int64
-	Engineer                                     *StepEngineer
+	// Verdict is how a recipe block's result compares with its baseline: beat or lost.
+	Verdict                     string
+	TypicalSeconds, LastSeconds int64
+	Engineer                    *StepEngineer
 }
 
 // StepEngineer holds the AWS names behind a step, for a caller with the administer right.

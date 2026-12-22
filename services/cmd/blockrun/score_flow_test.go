@@ -336,12 +336,12 @@ func TestAPracticeScoreOfBuyersReadsTheScoresTheLiveModelMadeAtTheAsOfDay(t *tes
 		t.Fatalf("flow %s: %v", res.state, res.err)
 	}
 	score := g.output(t, res.carry[mr.BlockScore])
-	if score.Sentence != "Read 30 scores of customer from score_online_retail_full_recipe_repeat_own." {
+	if score.Sentence != "Read 30 customer scores that model 1 wrote." {
 		t.Fatalf("score read %q", score.Sentence)
 	}
 
 	res = g.drive(t, scoreRun(rec, "r-run-buyers", mr.ModeRun))
-	if s := g.output(t, res.carry[mr.BlockScore]).Sentence; !strings.Contains(s, "Read 40 scores") {
+	if s := g.output(t, res.carry[mr.BlockScore]).Sentence; !strings.Contains(s, "Read 40 customer scores") {
 		t.Fatalf("a run-mode score read %q", s)
 	}
 }

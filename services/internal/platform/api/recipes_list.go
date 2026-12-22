@@ -80,13 +80,24 @@ func (s *Server) championMetric(ctx context.Context, d RecipeDeps, recipeID stri
 	}
 	var env struct {
 		Data struct {
-			Metrics map[string]float64 `json:"metrics"`
+			Metrics map[string]any `json:"metrics"`
 		} `json:"data"`
 	}
 	if json.Unmarshal(raw, &env) != nil {
 		return ""
 	}
-	return metricLine(env.Data.Metrics)
+	return metricLine(numbersOf(env.Data.Metrics))
+}
+
+// numbersOf keeps the numbers of a judge's metrics; a classify judge also stores its verdict and failed bars there.
+func numbersOf(metrics map[string]any) map[string]float64 {
+	out := map[string]float64{}
+	for k, v := range metrics {
+		if f, ok := v.(float64); ok {
+			out[k] = f
+		}
+	}
+	return out
 }
 
 func metricLine(metrics map[string]float64) string {

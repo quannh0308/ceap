@@ -257,6 +257,62 @@ type Summary struct {
 	RecipeID string `json:"recipeId"`
 	Title    string `json:"title"`
 	Purpose  string `json:"purpose"`
+	// Hidden is whether a person hid the recipe from the family's list; nothing of it is deleted.
+	Hidden bool `json:"hidden,omitempty"`
+}
+
+// PageCheck is what CEAP's own check found in the lines a recipe's pages show after its newest run.
+type PageCheck struct {
+	RecipeID string    `dynamodbav:"recipeId"`
+	Title    string    `dynamodbav:"title"`
+	RunID    string    `dynamodbav:"runId"`
+	Hits     []string  `dynamodbav:"hits"`
+	At       time.Time `dynamodbav:"at"`
+}
+
+const checkPrefix = "CHECK#"
+
+// PutPageCheck records the check of a recipe's newest run under its family, replacing the one before, so a recipe
+// whose lines read well again has no hits.
+func (s *Store) PutPageCheck(ctx context.Context, family string, c PageCheck) error {
+	item, err := attributevalue.MarshalMap(c)
+	if err != nil {
+		return err
+	}
+	item["pk"], item["sk"] = &types.AttributeValueMemberS{Value: familyPrefix + family}, &types.AttributeValueMemberS{Value: checkPrefix + c.RecipeID}
+	if _, err := s.db.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(s.table), Item: item}); err != nil {
+		return fmt.Errorf("put the page check of %s: %w", c.RecipeID, err)
+	}
+	return nil
+}
+
+// PageChecks are the page checks of a family's recipes.
+func (s *Store) PageChecks(ctx context.Context, family string) ([]PageCheck, error) {
+	items, err := s.query(ctx, familyPrefix+family, checkPrefix, true, 0)
+	if err != nil {
+		return nil, err
+	}
+	var out []PageCheck
+	err = attributevalue.UnmarshalListOfMaps(items, &out)
+	return out, err
+}
+
+// SetHidden hides a recipe from its family's list, or shows it again. The recipe, its runs and its live pointer stay.
+func (s *Store) SetHidden(ctx context.Context, family, recipeID string, hidden bool) error {
+	vals, err := attributevalue.MarshalMap(map[string]any{":h": hidden})
+	if err != nil {
+		return err
+	}
+	_, err = s.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{TableName: aws.String(s.table), Key: key(familyPrefix+family, RecipePrefix+recipeID),
+		UpdateExpression: aws.String("SET hidden = :h"), ConditionExpression: aws.String("attribute_exists(sk)"), ExpressionAttributeValues: vals})
+	var missing *types.ConditionalCheckFailedException
+	if errors.As(err, &missing) {
+		return fmt.Errorf("recipe %s in %s: %w", recipeID, family, ErrNotFound)
+	}
+	if err != nil {
+		return fmt.Errorf("hide %s: %w", recipeID, err)
+	}
+	return nil
 }
 
 func (s *Store) List(ctx context.Context, family string) ([]Summary, error) {
@@ -270,11 +326,12 @@ func (s *Store) List(ctx context.Context, family string) ([]Summary, error) {
 			SK      string `dynamodbav:"sk"`
 			Title   string `dynamodbav:"title"`
 			Purpose string `dynamodbav:"purpose"`
+			Hidden  bool   `dynamodbav:"hidden"`
 		}
 		if err := attributevalue.UnmarshalMap(it, &row); err != nil {
 			return nil, fmt.Errorf("decode a recipe of %s: %w", family, err)
 		}
-		out = append(out, Summary{RecipeID: strings.TrimPrefix(row.SK, RecipePrefix), Title: row.Title, Purpose: row.Purpose})
+		out = append(out, Summary{RecipeID: strings.TrimPrefix(row.SK, RecipePrefix), Title: row.Title, Purpose: row.Purpose, Hidden: row.Hidden})
 	}
 	return out, nil
 }

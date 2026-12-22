@@ -50,6 +50,45 @@ for (const width of [1280, 390]) {
   });
 }
 
+const RAW = [
+  { kind: 'person id', re: /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/ },
+  { kind: 'ISO time', re: /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?\b/ },
+  { kind: 'raw key or table', re: /\b[a-z]+(?:_[a-z0-9]+)+\b/ },
+  { kind: 'raw map', re: /\bmap\[/ },
+];
+const STOCK = ['Builds the inputs the model sees.', 'Trains a new model.', 'Checks the new model against its bar.', 'Reads the rows the model learns from.', 'It learns again only when you start it.'];
+
+async function rawWords(page: Page): Promise<string[]> {
+  const text = await page.locator('main').innerText();
+  const hits = RAW.flatMap((r) => (r.re.exec(text) ? [`${r.kind}: ${r.re.exec(text)?.[0]}`] : []));
+  const passedStock = await page.locator('.block-card.block-passed .block-sentence').allInnerTexts();
+  return [...hits, ...passedStock.filter((s) => STOCK.includes(s.trim())).map((s) => `stock text on a passed block: ${s}`)];
+}
+
+for (const width of [1280, 390]) {
+  test(`no recipe page, block page or Pipeline at ${width} px shows a raw id, key, ISO time or stock text`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    const families = new Set<string>();
+    for (const ref of recipes) {
+      const [family, rid] = ref.split('/');
+      families.add(family);
+      await page.goto(`/data/${family}/recipes/${rid}`);
+      await expect(page.getByRole('region', { name: 'Learn chain' })).toBeVisible({ timeout: 30_000 });
+      expect(await rawWords(page), `${rid}`).toEqual([]);
+      for (const block of ['data', 'features', 'target', 'train', 'judge', 'accept', 'score', 'store', 'monitor', 'filter', 'select', 'arm', 'send', 'measure']) {
+        await page.goto(`/data/${family}/recipes/${rid}?block=${block}`);
+        await expect(page.getByRole('region', { name: 'Block detail' })).toBeVisible({ timeout: 30_000 });
+        expect(await rawWords(page), `${rid} ${block}`).toEqual([]);
+      }
+    }
+    for (const family of families) {
+      await page.goto(`/data/${family}/pipeline`);
+      await expect(page.getByRole('heading', { name: 'Flows CEAP runs' })).toBeVisible({ timeout: 30_000 });
+      expect(await rawWords(page), `${family} pipeline`).toEqual([]);
+    }
+  });
+}
+
 const measured = process.env.CEAP_E2E_MEASURED ?? '';
 
 test('the Summary keeps the busy-zone practice not checked and states the measured forecast as its own fact', async ({ page }) => {

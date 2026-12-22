@@ -19,6 +19,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/act/arbiter"
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/recipetest"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 	"github.com/quannh0308/ceap/services/internal/models/recipelists"
@@ -306,7 +307,26 @@ func (g *rig) drive(t *testing.T, in mr.FlowInput) result {
 	if res.state == "broken" {
 		t.Fatal(res.err)
 	}
+	g.checkResults(t, res)
 	return res
+}
+
+// checkResults is the contract every block output keeps in every flow test: a passed block says its result, and the
+// shared wording layer leaves no raw id, key or ISO time in it.
+func (g *rig) checkResults(t *testing.T, res result) {
+	t.Helper()
+	for block, key := range res.carry {
+		var env runner.Envelope
+		if err := g.lake.GetJSON(context.Background(), key, &env); err != nil || env.State != mr.RunPassed {
+			continue
+		}
+		if strings.TrimSpace(env.Sentence) == "" {
+			t.Errorf("the %s block passed with no result sentence", block)
+		}
+		if leaks := plain.Leaks(plain.Text(env.Sentence)); len(leaks) > 0 {
+			t.Errorf("the %s block's result reads raw words %v: %q", block, leaks, plain.Text(env.Sentence))
+		}
+	}
 }
 
 func (g *rig) driveQuiet(in mr.FlowInput) result {

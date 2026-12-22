@@ -16,7 +16,7 @@ func convertFlows(id string, fs pipeline.Flows, engineer bool) gen.Flows {
 }
 
 func convertFlow(f *pipeline.Flow) gen.Flow {
-	out := gen.Flow{Id: f.ID, Kind: f.Kind, State: gen.FlowState(f.State), Title: f.Title, Drift: f.Drift, Running: f.Running, Slower: f.Slower,
+	out := gen.Flow{Id: f.ID, Kind: f.Kind, State: gen.FlowState(f.State), Title: f.Title, Drift: f.Drift, Running: f.Running, Slower: f.Slower, Test: optionalBool(f.Test),
 		Note: optional(f.Note), Decision: optional(f.Decision), Link: optional(f.Link), Triggers: make([]gen.FlowTrigger, 0, len(f.Triggers)),
 		Steps: make([]gen.FlowStep, 0, len(f.Steps))}
 	for _, t := range f.Triggers {
@@ -51,6 +51,10 @@ func convertFlowRun(r *pipeline.LastRun) *gen.FlowRun {
 func convertFlowStep(s *pipeline.FlowStep) gen.FlowStep {
 	out := gen.FlowStep{Name: s.Name, State: gen.FlowStepState(s.State), Needs: optional(s.Needs), Link: optional(s.Link), Reason: optional(s.Reason),
 		Next: optional(s.Next), Text: optional(s.Text), TypicalSeconds: someSeconds(s.TypicalSeconds), LastSeconds: someSeconds(s.LastSeconds)}
+	if s.Verdict != "" {
+		v := gen.FlowStepVerdict(s.Verdict)
+		out.Verdict = &v
+	}
 	if e := s.Engineer; e != nil {
 		out.Engineer = &gen.FlowStepEngineer{Service: e.Service, Resource: e.Resource, States: append([]string{}, e.States...), Execution: optional(e.Execution)}
 	}
@@ -62,4 +66,11 @@ func someSeconds(n int64) *int64 {
 		return nil
 	}
 	return &n
+}
+
+func optionalBool(b bool) *bool {
+	if !b {
+		return nil
+	}
+	return &b
 }

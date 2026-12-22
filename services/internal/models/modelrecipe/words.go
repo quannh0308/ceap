@@ -33,6 +33,9 @@ func blockWords(r Recipe, name string) string {
 	if _, picks := r.Blocks[BlockSelect]; name == BlockArm && picks {
 		return armWords(r)
 	}
+	if name == BlockJudge && b.Source != SourceCode {
+		return judgeWords(r, b)
+	}
 	if !ok {
 		return ""
 	}
@@ -89,6 +92,21 @@ func targetWords(r Recipe) string {
 	return "It ranks each unit by expected value."
 }
 
+// judgeWords says the bar a new model must pass when the recipe names none: a judge bar a person set reads from its
+// settings instead.
+func judgeWords(r Recipe, b Block) string {
+	if j, _ := Settings[JudgeSettings](b); j.Bar != "" {
+		return ""
+	}
+	switch r.Purpose {
+	case PurposeClassify:
+		return "A new model passes when it ranks better than the rule even at the low end of its measured range, its top 10% holds at least 10% more of the outcome than a random 10%, and its calibration error is at most 0.05."
+	case PurposeForecast:
+		return "A new forecast passes when it misses by at least 10% less than repeating the same hour a week earlier."
+	}
+	return ""
+}
+
 func filterWords(b Block) string {
 	f, _ := Settings[FilterSettings](b)
 	parts := []string{}
@@ -96,7 +114,7 @@ func filterWords(b Block) string {
 		parts = append(parts, fmt.Sprintf("anyone reached in the last %d days", f.CooldownDays))
 	}
 	for _, r := range f.Rules {
-		parts = append(parts, "rows where "+r.Rule)
+		parts = append(parts, "rows that do not meet "+r.Rule)
 	}
 	if len(parts) == 0 {
 		return "It leaves out opted-out units and units with no good score."

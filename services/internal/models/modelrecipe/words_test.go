@@ -51,8 +51,14 @@ func TestBlockWordsForEveryRule(t *testing.T) {
 		}
 	}
 	f := setBlock(r, BlockFilter, `{"cooldownDays":30,"rules":[{"name":"uk","rule":"country = 'UK'"}]}`)
-	if got := blockWords(f, BlockFilter); !strings.Contains(got, "last 30 days") || !strings.Contains(got, "country = 'UK'") {
+	if got := blockWords(f, BlockFilter); !strings.Contains(got, "last 30 days") || !strings.Contains(got, "rows that do not meet country = 'UK'") {
 		t.Errorf("filter: %q", got)
+	}
+	if got := blockWords(r, BlockJudge); !strings.Contains(got, "calibration error is at most 0.05") {
+		t.Errorf("classify judge with no bar: %q", got)
+	}
+	if got := blockWords(setBlock(r, BlockJudge, `{"bar":"auc >= 0.7"}`), BlockJudge); got != "" {
+		t.Errorf("a judge with its own bar reads it from its settings: %q", got)
 	}
 	h := setBlock(r, BlockSend, `{"kind":"handoff"}`)
 	if got := blockWords(h, BlockSend); !strings.Contains(got, "campaign tool once") {

@@ -47,7 +47,7 @@ func runMonitor(ctx context.Context, b *runner.BlockInput) (runner.Output, error
 	switch b.Recipe.Purpose {
 	case mr.PurposeForecast:
 		version, _ := data["dataVersion"].(float64)
-		out.Data, out.Sentence, err = forecastDrift(ctx, b.Recipe.Family, int(version), s.Units)
+		out.Data, out.Sentence, err = forecastDrift(ctx, b.Recipe.Family, int(version), s.Units, zoneMeasure(b.Recipe))
 	default:
 		out.Data, out.Sentence = scoreDrift(s.Units, ref)
 	}
@@ -69,24 +69,29 @@ func latestVersion(family string) string {
 }
 
 // forecastDrift reads the live error of a forecast on the days that have passed since its origin: the WAPE of the
-// rides forecast against the WAPE of the same hour a week earlier, as the judge's bar reads it.
-func forecastDrift(ctx context.Context, family string, version int, units []Unit) (data map[string]any, words string, err error) {
+// forecast of the measure the recipe picks by against the WAPE of the same hour a week earlier, as the judge's bar
+// reads it.
+func forecastDrift(ctx context.Context, family string, version int, units []Unit, measure string) (data map[string]any, words string, err error) {
 	if len(units) == 0 || version == 0 {
 		return map[string]any{"flag": false, "experimentStarted": false}, "No forecast to watch.", nil
 	}
 	origin := readAt(units[0].Origin)
 	from, to := origin.AddDate(0, 0, -7).Format(time.DateOnly), origin.AddDate(0, 0, 14).Format(time.DateOnly)
-	rows, err := world.Lake.Query(ctx, actualsSQL(family, version, from, to))
+	q := actualsSQL(family, version, from, to)
+	if measure == measureSpeed {
+		q = speedActualsSQL(family, from, to)
+	}
+	rows, err := world.Lake.Query(ctx, q)
 	if err != nil {
 		return nil, "", err
 	}
-	errModel, errBase, total, days := liveErrors(units, readActuals(rows), origin)
+	errModel, errBase, total, days := liveErrors(units, readActuals(rows), origin, measure)
 	if total == 0 || errBase == 0 {
 		return map[string]any{"flag": false, "experimentStarted": false}, unreadWords(units, time.Now()), nil
 	}
 	gain := 1 - errModel/errBase
 	flag := gain < LiveGainBar
-	words = fmt.Sprintf("On %d passed days the forecast is off by %.1f%% on rides; the same hour a week earlier is off by %.1f%%.", days, 100*errModel/total, 100*errBase/total)
+	words = fmt.Sprintf("On %d passed days the forecast is off by %.1f%% on %s; the same hour a week earlier is off by %.1f%%.", days, 100*errModel/total, measure, 100*errBase/total)
 	if flag {
 		words += " It no longer beats last week's pattern by the bar."
 	}
@@ -119,8 +124,8 @@ func readActuals(rows [][]string) map[string]float64 {
 	return actual
 }
 
-// liveErrors sum the forecast's and the baseline's absolute rides errors on the zone-hours after the origin.
-func liveErrors(units []Unit, actual map[string]float64, origin time.Time) (errModel, errBase, total float64, days int) {
+// liveErrors sum the forecast's and the baseline's absolute errors of one measure on the zone-hours after the origin.
+func liveErrors(units []Unit, actual map[string]float64, origin time.Time, measure string) (errModel, errBase, total float64, days int) {
 	seen := map[string]bool{}
 	for i := range units {
 		u := &units[i]
@@ -134,7 +139,7 @@ func liveErrors(units []Unit, actual map[string]float64, origin time.Time) (errM
 		if !okBase {
 			continue
 		}
-		errModel += math.Abs(u.Values["rides"] - got)
+		errModel += math.Abs(u.Values[measure] - got)
 		errBase += math.Abs(base - got)
 		total += got
 		seen[u.Day] = true

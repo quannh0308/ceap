@@ -42,6 +42,17 @@
           "type": "number"
         }
       },
+      "verdict": {
+        "type": [
+          "string",
+          "null"
+        ],
+        "enum": [
+          "beat",
+          "lost",
+          null
+        ]
+      },
       "pickQuality": {
         "type": [
           "number",

@@ -45,7 +45,7 @@ test('the changes list carries the auto-promotion line, and one click rolls back
 
 test('a proposed version shows its change in words and Accept makes it live', async () => {
   renderApp('/data/olist_orders/recipes/busy-zones?block=select');
-  expect(await screen.findByText('Select, n: 10 becomes 12')).toBeInTheDocument();
+  expect(await screen.findByText('Select, how many: 10 becomes 12')).toBeInTheDocument();
   const detail = screen.getByRole('region', { name: 'Block detail' });
   expect(within(detail).getByRole('region', { name: 'Live against proposed' })).toHaveTextContent('Proposed: It picks the 12 busiest zone-hours of the week.');
   screen.getByRole('button', { name: 'Accept version 2' }).click();
@@ -80,7 +80,7 @@ test('schedules, moves, reasons and diffs read in words', () => {
   expect(nextRun('daily 02:00', new Date('2026-12-21T03:00:00Z'))?.toISOString()).toBe('2026-12-22T02:00:00.000Z');
   expect(nextRun('none', new Date())).toBeUndefined();
   expect(rejectWords({ opted_out: 12, cool_down: 40, quality: 0 })).toBe('40 in cool-down, 12 opted out');
-  expect(settingsDiff({ n: 10, rule: 'peak' }, { n: 12, rule: 'peak' })).toEqual(['n: 10 becomes 12']);
+  expect(settingsDiff({ n: 10, rule: 'peak' }, { n: 12, rule: 'peak' })).toEqual(['how many: 10 becomes 12']);
   const line = moveLine({ kind: 'retire', from: { recipeVersion: 1, modelVersion: 4 }, to: { recipeVersion: 1, modelVersion: 0 }, by: 'auto', at: '2026-12-22T03:00:00Z' }, true);
   expect(line.text).toBe('Retired model 4, Tue 22 Dec, automatically.');
   expect(line.back).toEqual({ label: 'Bring back model 4', modelVersion: 4 });
@@ -102,7 +102,7 @@ test('schedules, moves, reasons and diffs read in words', () => {
 test('settings, bars, people and live versions read in plain words, never as raw JSON or ids', () => {
   const lags = { '1-7': [7, 14, 28], '8-14': [14, 21, 28] };
   expect(settingsDiff({ lags }, { lags: { ...lags, '1-7': [7, 14, 21] } }))
-    .toEqual(['lags: for days 1 to 7, the same hour 7, 14 and 28 days earlier; for days 8 to 14, the same hour 14, 21 and 28 days earlier becomes for days 1 to 7, the same hour 7, 14 and 21 days earlier; for days 8 to 14, the same hour 14, 21 and 28 days earlier']);
+    .toEqual(['past values: for days 1 to 7, the same hour 7, 14 and 28 days earlier; for days 8 to 14, the same hour 14, 21 and 28 days earlier becomes for days 1 to 7, the same hour 7, 14 and 21 days earlier; for days 8 to 14, the same hour 14, 21 and 28 days earlier']);
   expect(settingsWords({ calendar: true, rules: [] })).toEqual(['calendar: yes', 'rules: none']);
   expect(barWords('wape_gain >= 0.10 every measure and band'))
     .toBe('the new forecast must miss by at least 10% less than repeating the same hour a week earlier, on every measure and every day band');
@@ -121,8 +121,8 @@ test('settings, bars, people and live versions read in plain words, never as raw
 test('Change this block offers plain fields, with the JSON only under the engineer fold', async () => {
   renderApp('/data/olist_orders/recipes/busy-zones?block=select');
   const change = await screen.findByRole('region', { name: 'Change this block' });
-  const n = within(change).getByRole('spinbutton', { name: 'N' });
-  expect(within(change).getByRole('textbox', { name: 'Rule' })).toHaveValue('peak');
+  const n = within(change).getByRole('spinbutton', { name: 'How many' });
+  expect(within(change).getByRole('textbox', { name: 'It picks' })).toHaveValue('peak');
   expect(within(change).getByText('Engineer: change every setting as JSON').closest('details')).not.toHaveAttribute('open');
   await userEvent.clear(n);
   await userEvent.type(n, '15');

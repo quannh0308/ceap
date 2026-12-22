@@ -96,6 +96,6 @@ func (d *trainDeps) move(ctx context.Context, b *runner.BlockInput, kind string,
 	if err != nil {
 		return runner.Output{}, permanent("%v", err)
 	}
-	words := fmt.Sprintf("Model version %d is the champion now (%s by %s).", m.Version, kind, by)
+	words := fmt.Sprintf("Model version %d is the champion now: %s.", m.Version, reason)
 	return runner.Output{Data: map[string]any{"decision": decision, "by": by, "move": rec.BackupKey, "model": m.Version}, Sentence: words}, nil
 }

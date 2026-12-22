@@ -219,13 +219,27 @@ func (r *Runner) settle(ctx context.Context, req Request, env Envelope, raw []by
 	if err := r.writeObject(ctx, k, raw); err != nil {
 		return Response{}, classify(err)
 	}
-	st := mr.BlockState{State: env.State, OutputKey: k, CostUSD: env.CostUSD, In: env.Counts.In, Out: env.Counts.Out, Rejected: env.Counts.Rejected, Sentence: env.Sentence}
+	st := mr.BlockState{State: env.State, OutputKey: k, CostUSD: env.CostUSD, In: env.Counts.In, Out: env.Counts.Out, Rejected: env.Counts.Rejected, Sentence: env.Sentence,
+		Seconds: envelopeSeconds(env)}
+	if v, ok := env.Data["verdict"].(string); ok {
+		st.Verdict = v
+	}
 	if err := r.Store.SetBlock(ctx, req.Input, req.Block, st); err != nil {
 		return Response{}, err
 	}
 	resp := Response{Input: req.Input, OutputKey: k, Carry: copyCarry(req.Carry)}
 	resp.Carry[req.Block] = k
 	return resp, r.publishBlock(ctx, req.Input.RecipeID, req.Block, env, rejected, false)
+}
+
+// envelopeSeconds is how long a block ran, from its output's start and end times.
+func envelopeSeconds(env Envelope) int64 {
+	start, err1 := time.Parse(time.RFC3339, env.StartedAt)
+	end, err2 := time.Parse(time.RFC3339, env.EndedAt)
+	if err1 != nil || err2 != nil || end.Before(start) {
+		return 0
+	}
+	return int64(end.Sub(start).Seconds())
 }
 
 func waiting(state string) bool { return state == StateWaitingApproval || state == StateWaitingAccept }

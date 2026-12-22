@@ -11,6 +11,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/models/brain"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/models/recipelists"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
@@ -80,18 +81,69 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 		return nil, err
 	}
 	out := gen.RecipeList{Recipes: []gen.RecipeSummary{}}
+	first := map[string]string{}
 	for _, r := range list {
 		row := gen.RecipeSummary{RecipeId: r.RecipeID, Title: plainTitle(f, r.Title), Purpose: r.Purpose}
-		if test := isTestRecipe(r.RecipeID, r.Title); test {
+		test := isTestRecipe(r.RecipeID, r.Title)
+		if test {
 			row.Test = &test
 		}
 		if live, err := d.Store.GetLive(ctx, r.RecipeID); err == nil {
 			row.Live = liveOf(live)
 		}
 		s.fillSummary(ctx, d, &row)
+		markHidden(ctx, d, r, &row)
+		if same := strings.ToLower(row.Title) + "#" + row.Purpose; !test && row.Hidden == nil {
+			if id, ok := first[same]; ok {
+				row.DuplicateOf = &id
+			} else {
+				first[same] = r.RecipeID
+			}
+		}
 		out.Recipes = append(out.Recipes, row)
 	}
 	return gen.ListRecipes200JSONResponse(out), nil
+}
+
+// markHidden folds a recipe away when a person hid it, or when its outcome needs a table this family does not have,
+// as a migrated outcome of another family does.
+func markHidden(ctx context.Context, d RecipeDeps, r mr.Summary, row *gen.RecipeSummary) {
+	why := ""
+	if r.Hidden {
+		why = "You hid it."
+	} else if v, err := d.Store.GetVersion(ctx, r.RecipeID, 1); err == nil {
+		if rec, err := v.Recipe(); err == nil {
+			if t, _ := mr.Settings[mr.TargetSettings](rec.Block(mr.BlockTarget)); t.PlanOutcome != nil && t.PlanOutcome.Missing != "" {
+				why = "It needs " + t.PlanOutcome.Missing + ", which this data does not have."
+			}
+		}
+	}
+	if why != "" {
+		hidden := true
+		row.Hidden, row.HiddenWhy = &hidden, &why
+	}
+}
+
+func (s *Server) HideRecipe(ctx context.Context, req gen.HideRecipeRequestObject) (gen.HideRecipeResponseObject, error) {
+	d, err := s.recipes()
+	if err != nil || req.Body == nil {
+		return nil, errors.Join(err, &dataset.FieldError{Field: "hidden", Reason: "say whether to hide the recipe"})
+	}
+	v, err := d.Store.GetVersion(ctx, req.Rid, 1)
+	if err != nil {
+		return nil, err
+	}
+	r, err := v.Recipe()
+	if err != nil {
+		return nil, err
+	}
+	if !inFamily(s.recipeFamily(ctx, req.Id), r.Family) {
+		return nil, fmt.Errorf("recipe %s in %s: %w", req.Rid, req.Id, mr.ErrNotFound)
+	}
+	if err := d.Store.SetHidden(ctx, r.Family, req.Rid, req.Body.Hidden); err != nil {
+		return nil, err
+	}
+	return gen.HideRecipe200JSONResponse{Hidden: req.Body.Hidden}, nil
 }
 
 // isTestRecipe is the recipe list's test flag; the brief leaves the same test work out with the same rule.
@@ -184,6 +236,19 @@ func recipeJSON(r mr.Recipe) map[string]any {
 	return out
 }
 
+// nameTable says the data block's table by the family's name, so "It reads nyc_yellow" reads "It reads your NYC
+// yellow data".
+func nameTable(words []gen.RecipeSentence, table, name string) {
+	if name == "" || table == "" {
+		return
+	}
+	for i := range words {
+		if words[i].Block == mr.BlockData {
+			words[i].Sentence = strings.Replace(words[i].Sentence, " "+plain.Text(table), " your "+name+" data", 1)
+		}
+	}
+}
+
 func wordsOf(r mr.Recipe) []gen.RecipeSentence {
 	out := []gen.RecipeSentence{}
 	for _, w := range mr.Words(r) {
@@ -191,7 +256,7 @@ func wordsOf(r mr.Recipe) []gen.RecipeSentence {
 		if source == "" {
 			source = mr.SourceWords(mr.SourceDefault)
 		}
-		out = append(out, gen.RecipeSentence{Block: w.Block, Sentence: w.Sentence, Source: &source})
+		out = append(out, gen.RecipeSentence{Block: w.Block, Sentence: plain.Text(w.Sentence), Source: &source})
 	}
 	return out
 }
@@ -220,6 +285,7 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 		return nil, fmt.Errorf("recipe %s in %s: %w", req.Rid, req.Id, mr.ErrNotFound)
 	}
 	out.Recipe, out.Version, out.Words = recipeJSON(r), shown.Version, wordsOf(r)
+	nameTable(out.Words, r.Table, f.Name)
 	out.Recipe["title"] = plainTitle(f, r.Title)
 	for _, v := range versions {
 		out.Versions = append(out.Versions, versionInfo(v))
@@ -302,8 +368,13 @@ func recipeRunOf(r mr.Run) gen.RecipeRun {
 		if !ok {
 			continue
 		}
-		cost, sentence := float32(st.CostUSD), st.Sentence
-		out.Blocks = append(out.Blocks, gen.RecipeBlockState{Block: b, State: st.State, CostUsd: &cost, In: &st.In, Out: &st.Out, Rejected: &st.Rejected, Sentence: &sentence})
+		cost, sentence := float32(st.CostUSD), plain.Text(st.Sentence)
+		row := gen.RecipeBlockState{Block: b, State: st.State, CostUsd: &cost, In: &st.In, Out: &st.Out, Rejected: &st.Rejected, Sentence: &sentence, Seconds: someSeconds(st.Seconds)}
+		if st.Verdict != "" {
+			v := gen.RecipeBlockStateVerdict(st.Verdict)
+			row.Verdict = &v
+		}
+		out.Blocks = append(out.Blocks, row)
 	}
 	return out
 }

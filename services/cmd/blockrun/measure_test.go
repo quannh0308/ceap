@@ -52,6 +52,17 @@ func TestAPracticeZoneListWithBetterPicksShowsTheGainAndNoInterval(t *testing.T)
 	if q <= 0.2 {
 		t.Fatalf("the forecast picked its busiest zone-hours, yet the gain over last week's pattern is %.3f", q)
 	}
+	run, err := g.store.GetRun(context.Background(), rec.RecipeID, mr.FlowScore, in.RunID)
+	if m.Data["verdict"] != VerdictBeat || err != nil || run.Blocks[mr.BlockMeasure].Verdict != VerdictBeat {
+		t.Fatalf("a busy pick with more rides than last week's beats it: %v %+v %v", m.Data["verdict"], run.Blocks[mr.BlockMeasure], err)
+	}
+	if measureVerdict(measureRead{quality: &q}, true) != VerdictLost {
+		t.Fatal("a pick that wants the lowest units and got higher ones loses to its baseline")
+	}
+	e := 0.02
+	if measureVerdict(measureRead{effect: &e, ci95: []float64{-0.01, 0.05}}, false) != "" || measureVerdict(measureRead{effect: &e, ci95: []float64{0.01, 0.05}}, false) != VerdictBeat {
+		t.Fatal("an effect beats or loses only when its whole interval is on one side of zero")
+	}
 	lists, err := world.Send.Lists.Lists(context.Background(), rec.RecipeID)
 	if err != nil || len(lists) != 1 || !lists[0].Practice || lists[0].Measure != m.Sentence {
 		t.Fatalf("lists %+v %v", lists, err)

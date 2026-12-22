@@ -86,6 +86,7 @@ var Rows = map[string]Row{
 	"GetUnitLimits":           {Operation: "getUnitLimits", Right: "read", Object: "unit:path.id"},
 	"GetUpload":               {Operation: "getUpload", Right: "build", Object: "dataset:path.id"},
 	"GetWrittenBrief":         {Operation: "getWrittenBrief", Right: "read", Object: "family:path.id"},
+	"HideRecipe":              {Operation: "hideRecipe", Right: "build", Object: "family:path.id"},
 	"InstallApp":              {Operation: "installApp", Right: "administer", Object: "org"},
 	"ListAlarms":              {Operation: "listAlarms", Right: "read", Object: "org"},
 	"ListApps":                {Operation: "listApps", Right: "read", Object: "signed_in"},

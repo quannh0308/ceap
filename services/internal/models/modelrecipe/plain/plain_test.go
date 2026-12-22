@@ -1,0 +1,70 @@
+package plain_test
+
+import (
+	"testing"
+
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
+)
+
+// stored are lines the blocks wrote into run records on a stage, raw, across families and block kinds.
+var stored = []string{
+	"Read ceap.ds_nyc_yellow, version 2, with 962681221 rows; this run trains model version 3.",
+	"Forecast features are built per fold in train: lags map[1-7:[7 14 28] 8-14:[14 21 28]], calendar and holidays.",
+	"Trained 4 band models on 52 zones; rides days 1-7 gain 18.6% over last week's pattern. It forecast 34944 rows from the practice origin 2016-06-02T23:00:00.",
+	"Model version 3 is the champion now (auto_promote by auto-promotion).",
+	"Model version 2 is the champion now (accept by e4c88468-b0b1-702d-541b-77288b1ab048).",
+	"Read the forecast model 3 made at the practice origin 2016-06-02 23:00: 17,472 zone-hours, 34,944 rows.",
+	"Kept 15190 of 17472 units; set aside 2282 rule:enough_rides.",
+	"Kept 5239 of 5245 units; set aside 6 trust_hold.",
+	"Picked 140 of 15190 units by the bottom n per group rule.",
+	"Wrote the list of 2026-12-22: 140 treated and 140 held out.",
+	"Read 5245 scores of customer from score_online_retail_full_recipe_retail_repeat_buyers.",
+	"Stored 5245 scored units from score_online_retail_full_recipe_retail_repeat_buyers.",
+	"Stored 17472 scored units from ds_nyc_yellow__find_forecast.",
+	"Version 2 changes features; up to 1 trials under 0.500 USD, 0.000 USD spent so far.",
+	"0 of 1 trials beat the live setting on the same rows; the experiment has spent 0.053 of 0.500 USD.",
+	"Passed its check: spike_recall 1.00 against a bar of 0.80.",
+	"It learns which rows match tip_amount >= 0.2 * fare_amount.",
+}
+
+func TestEveryStoredLineReadsWithNoRawFormLeft(t *testing.T) {
+	for _, s := range stored {
+		got := plain.Text(s)
+		if leaks := plain.Leaks(got); len(leaks) > 0 {
+			t.Errorf("%q still reads %v: %q", s, leaks, got)
+		}
+		if again := plain.Text(got); again != got {
+			t.Errorf("wording twice changed %q to %q", got, again)
+		}
+	}
+}
+
+func TestTheWordsOfEachRawForm(t *testing.T) {
+	for raw, want := range map[string]string{
+		"Kept 15190 of 17472 units; set aside 2282 rule:enough_rides.":                            "Kept 15,190 of 17,472 units; set aside 2,282 that fail the rule enough rides.",
+		"Kept 5239 of 5245 units; set aside 6 trust_hold.":                                        "Kept 5,239 of 5,245 units; set aside 6 held back by a trust check.",
+		"Picked 140 of 15190 units by the bottom n per group rule.":                               "Picked 140 of 15,190 units: the lowest in each group.",
+		"Model version 3 is the champion now (auto_promote by auto-promotion).":                   "Model version 3 is the champion now: the accepted recipe version passed its bar again, so CEAP made it live by itself.",
+		"Read 5245 scores of customer from score_online_retail_full_recipe_retail_repeat_buyers.": "Read 5,245 customer scores from the scores its model wrote.",
+		"It forecast 34944 rows from the practice origin 2016-06-02T23:00:00.":                    "It forecast 34,944 rows from the practice origin 2 Jun 2016 23:00.",
+		"Wrote the list of 2026-12-22: 140 treated.":                                              "Wrote the list of 22 Dec 2026: 140 treated.",
+		"up to 1 trials under 0.500 USD, 0.053 of 0.500 USD":                                      "up to 1 trial under 0.50 USD, 0.05 of 0.50 USD",
+		"Passed its check: spike_recall 1.00 against a bar of 0.80.":                              "Passed its check: the share of the known spikes it found was 100%, and it needs 80%.",
+		"Read ceap.ds_nyc_yellow, version 2.":                                                     "Read your data table, version 2.",
+	} {
+		if got := plain.Text(raw); got != want {
+			t.Errorf("%q\n got %q\nwant %q", raw, got, want)
+		}
+	}
+}
+
+func TestLeaksFindsEachRawForm(t *testing.T) {
+	for _, line := range []string{"by e4c88468-b0b1-702d-541b-77288b1ab048", "at 2016-06-02", "from ds_nyc_yellow", "set aside trust_hold", "lags map[1-7:[7]]"} {
+		if len(plain.Leaks(line)) == 0 {
+			t.Errorf("no leak found in %q", line)
+		}
+	}
+	if l := plain.Leaks("Off by 11% on rides a zone-hour; the same hour a week earlier is off by 14%."); len(l) > 0 {
+		t.Errorf("a plain line leaks %v", l)
+	}
+}

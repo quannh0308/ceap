@@ -4,8 +4,8 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Surfaces';
 import { useProposeBlock, useStartRecipeRun } from './recipeQueries';
 import {
-  BLOCK_ROLES, BLOCK_TITLES, CHAINS, blockSettings, blockVersions, isFinder, isSwappable, liveVersion, newestVersion, proposedVersion, settingsDiff,
-  settingLabel, settingsWords, sourceWords,
+  BLOCK_ROLES, BLOCK_TITLES, CHAINS, blockSettings, blockVersions, costWords, countWords, timeWords, isFinder, isSwappable, liveVersion, newestVersion, plainSentence,
+  proposedVersion, settingsDiff, settingLabel, settingsWords, sourceWords, viewBlock,
   type BlockName, type RecipeDetail, type RecipeJson,
 } from './recipeWords';
 
@@ -14,6 +14,7 @@ interface DetailProps {
   recipeId: string;
   detail: RecipeDetail;
   block: BlockName;
+  me?: string[];
 }
 
 type Saved = ReturnType<typeof useProposeBlock>['data'];
@@ -154,8 +155,25 @@ function SettingsList({ settings }: { settings?: Record<string, unknown> }) {
   return words.length > 0 ? <ul className="recipe-diff" aria-label="Settings">{words.map((w) => <li key={w}>{w}</li>)}</ul> : null;
 }
 
+/** LastRun says what the block did in its newest run, with its cost and counts, as the chain's card does. */
+function LastRun({ detail, block, me = [] }: { detail: RecipeDetail; block: BlockName; me?: string[] }) {
+  const chain = CHAINS.find((c) => c.chain !== 'events' && c.blocks.includes(block));
+  if (!chain) return null;
+  const view = viewBlock(detail.runs, chain.flow, block, chain.blocks);
+  if (!view.run) return <p className="muted">This block has not run yet.</p>;
+  const said = view.reason ?? view.block?.sentence;
+  const facts = [costWords(view.block), timeWords(view.block), countWords(view.block)].filter(Boolean).join(' · ');
+  return (
+    <section aria-label="Last run">
+      <h3>{`Last run: ${view.state}${view.run.mode === 'practice' ? ', practice' : ''}`}</h3>
+      {said && <p>{plainSentence(said, me)}</p>}
+      {facts && <p className="block-facts">{facts}</p>}
+    </section>
+  );
+}
+
 /** BlockDetail opens one block: its settings in words, its versions with roll back, the diff of live against proposed. */
-export function BlockDetail({ family, recipeId, detail, block }: DetailProps) {
+export function BlockDetail({ family, recipeId, detail, block, me }: DetailProps) {
   const recipe = detail.recipe as RecipeJson;
   const b = recipe.blocks?.[block];
   return (
@@ -163,6 +181,7 @@ export function BlockDetail({ family, recipeId, detail, block }: DetailProps) {
       <p>{`${BLOCK_ROLES[block]} Filled by ${sourceWords(b?.source)}.`}</p>
       <p>{detail.words.find((w) => w.block === block)?.sentence}</p>
       <SettingsList settings={b?.settings} />
+      <LastRun detail={detail} block={block} me={me} />
       <RunBlock family={family} recipeId={recipeId} detail={detail} block={block} />
       <Diff detail={detail} block={block} />
       <Versions family={family} recipeId={recipeId} detail={detail} block={block} />

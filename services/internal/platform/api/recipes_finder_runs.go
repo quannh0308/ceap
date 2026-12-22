@@ -8,6 +8,7 @@ import (
 	"time"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/findings"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
@@ -110,5 +111,6 @@ func judgeWords(j *findings.Judge) (string, bool) {
 }
 
 func finderBlock(block, state, sentence string, out *int64) gen.RecipeBlockState {
+	sentence = plain.Text(sentence)
 	return gen.RecipeBlockState{Block: block, State: state, Sentence: &sentence, Out: out}
 }

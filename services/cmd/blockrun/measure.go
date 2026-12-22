@@ -63,18 +63,55 @@ func runMeasure(ctx context.Context, b *runner.BlockInput) (runner.Output, error
 	if err != nil {
 		return runner.Output{}, err
 	}
-	if err := noteMeasure(ctx, b, data, m.sentence); err != nil {
+	sentence, verdict := m.sentence, measureVerdict(m, lowerIsBetter(b.Recipe))
+	if verdict == VerdictLost {
+		sentence += " This is worse than the baseline."
+	}
+	if err := noteMeasure(ctx, b, data, sentence); err != nil {
 		return runner.Output{}, err
 	}
-	out := map[string]any{"listsMeasured": orEmpty(m.lists), "windowDone": m.done, "sentence": m.sentence, "effect": nil, "ci95": nil, "pickQuality": nil}
+	out := map[string]any{"listsMeasured": orEmpty(m.lists), "windowDone": m.done, "sentence": sentence, "effect": nil, "ci95": nil, "pickQuality": nil, "verdict": nil}
 	if m.effect != nil {
 		out["effect"], out["ci95"] = *m.effect, m.ci95
 	}
 	if m.quality != nil {
 		out["pickQuality"] = *m.quality
 	}
+	if verdict != "" {
+		out["verdict"] = verdict
+	}
 	n := int64(len(list))
-	return runner.Output{Data: out, Counts: runner.Counts{In: n, Out: n}, Sentence: m.sentence}, nil
+	return runner.Output{Data: out, Counts: runner.Counts{In: n, Out: n}, Sentence: sentence}, nil
+}
+
+const (
+	VerdictBeat = "beat"
+	VerdictLost = "lost"
+)
+
+// lowerIsBetter is whether the recipe wants the lowest units, as a bottom-n select does; every other recipe wants the
+// highest.
+func lowerIsBetter(r mr.Recipe) bool {
+	s, _ := mr.Settings[mr.SelectSettings](r.Block(mr.BlockSelect))
+	return strings.HasPrefix(s.Rule, "bottom")
+}
+
+// measureVerdict is the generic judge rule for a measured result against its baseline: a pick quality beats when it
+// moves the way the recipe wants, and a measured effect beats or loses only when its whole 95% interval is on one
+// side of zero. It is empty when the result does not say.
+func measureVerdict(m measureRead, lower bool) string {
+	switch {
+	case m.quality != nil && *m.quality != 0:
+		if (*m.quality < 0) == lower {
+			return VerdictBeat
+		}
+		return VerdictLost
+	case m.effect != nil && len(m.ci95) == 2 && m.ci95[0] > 0:
+		return VerdictBeat
+	case m.effect != nil && len(m.ci95) == 2 && m.ci95[1] < 0:
+		return VerdictLost
+	}
+	return ""
 }
 
 // noteMeasure puts the measure's words on this run's list, so the lists page reads them without reading the rows.
@@ -129,7 +166,11 @@ func zonePickQuality(ctx context.Context, b *runner.BlockInput, list []Unit) (me
 	}
 	words := fmt.Sprintf("%s. The picked zone-hours had %s more rides than the zone-hours the same hour last week would pick.", sentenceCase(PracticeWords), signedPct(gain))
 	if speed {
-		words = fmt.Sprintf("%s. The picked zone-hours moved at a speed %s against the slowest zone-hours of the same hour last week.", sentenceCase(PracticeWords), signedPct(gain))
+		way := "faster"
+		if gain < 0 {
+			way = "slower"
+		}
+		words = fmt.Sprintf("%s. The picked zone-hours were %.1f%% %s than the slowest zone-hours of the same hour last week.", sentenceCase(PracticeWords), math.Abs(100*gain), way)
 	}
 	return measureRead{quality: &gain, done: true, sentence: words}, nil
 }
@@ -285,7 +326,7 @@ func personPickQuality(ctx context.Context, b *runner.BlockInput, list []Unit, w
 	if !ok {
 		return measureRead{sentence: PracticeWords + "; no picked unit has rows after the as-of day."}, nil
 	}
-	return measureRead{quality: &q, done: true, sentence: fmt.Sprintf("%s. The picks reached the outcome %s points more often than a random pick of the same size.",
+	return measureRead{quality: &q, done: true, sentence: fmt.Sprintf("%s. The share of picks that reached the outcome was %s percentage points against a random pick of the same size.",
 		sentenceCase(PracticeWords), signedPts(100*q))}, nil
 }
 

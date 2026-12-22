@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useApprove, useBlockOutput } from './recipeQueries';
 import {
-  BLOCK_ROLES, BLOCK_TITLES, STATE_TONES, costWords, countWords, plainSentence, rejectWords, sourceWords, whenWords,
+  BLOCK_ROLES, BLOCK_TITLES, STATE_TONES, costWords, countWords, plainSentence, rejectWords, sourceWords, timeWords, whenWords,
   type BlockName, type BlockView,
 } from './recipeWords';
 
@@ -16,6 +16,7 @@ export interface BlockCardProps {
   source?: string;
   sentence?: string;
   next?: Date;
+  nextWords?: string;
   swappable: boolean;
   approve: boolean;
   me: string[];
@@ -44,12 +45,12 @@ function ApproveSend({ family, recipeId, view }: { family: string; recipeId: str
   );
 }
 
-function BlockTimes({ view, next }: { view: BlockView; next?: Date }) {
+function BlockTimes({ view, next, nextWords }: { view: BlockView; next?: Date; nextWords?: string }) {
   const last = view.run?.startedAt;
   return (
     <p className="block-times">
       <span>{last ? `Last run ${relative(last)}${view.run?.mode === 'practice' ? ', practice' : ''}` : 'Not run yet'}</span>
-      <span>{next ? `Next ${whenWords(next)}` : 'Next: when you start it'}</span>
+      <span>{next ? `Next ${whenWords(next)}` : `Next: ${nextWords ?? 'when you start it'}`}</span>
     </p>
   );
 }
@@ -59,21 +60,22 @@ function stateLabel(view: BlockView): string {
   return view.state[0].toUpperCase() + view.state.slice(1);
 }
 
-export function BlockCard({ family, recipeId, block, view, source, sentence, next, swappable, approve, me }: BlockCardProps) {
+export function BlockCard({ family, recipeId, block, view, source, sentence, next, nextWords, swappable, approve, me }: BlockCardProps) {
   const open = `/data/${family}/recipes/${recipeId}?block=${block}`;
-  const facts = [costWords(view.block), countWords(view.block)].filter(Boolean).join(' · ');
+  const facts = [costWords(view.block), timeWords(view.block), countWords(view.block)].filter(Boolean).join(' · ');
   const said = [view.block?.sentence, sentence, BLOCK_ROLES[block]].find(Boolean);
   return (
     <li className={`block-card block-${view.state.replace(/ /g, '-')}`} aria-label={`${BLOCK_TITLES[block]} block`}>
       <header className="block-head">
         <h4 className="block-name">{BLOCK_TITLES[block]}</h4>
         <Chip tone={STATE_TONES[view.state]}>{stateLabel(view)}</Chip>
+        {view.state === 'passed' && view.block?.verdict === 'lost' && <Chip tone="warning">Worse than the baseline</Chip>}
       </header>
       <p className="block-source"><Chip>{sourceWords(source)}</Chip></p>
       <p className="block-sentence">{plainSentence(said ?? '', me)}</p>
       {view.reason && <p className="block-error">{plainSentence(view.reason, me)}</p>}
       {block === 'filter' && <FilterReasons family={family} recipeId={recipeId} view={view} />}
-      <BlockTimes view={view} next={next} />
+      <BlockTimes view={view} next={next} nextWords={nextWords} />
       {facts && <p className="block-facts">{facts}</p>}
       {approve && <ApproveSend family={family} recipeId={recipeId} view={view} />}
       <p className="block-links">

@@ -33,6 +33,7 @@ export function describeFailures(s: FlowStep): string | undefined {
 export function stepState(s: FlowStep): DiagramState {
   const text = s.text ?? '';
   if (s.state === 'done' && /^measuring\b/i.test(text)) return { label: 'Measuring', tone: 'running' };
+  if (s.state === 'done' && s.verdict === 'lost') return { label: 'Worse than baseline', tone: 'waiting' };
   if (s.state === 'done' && readNumber(text, FAILED) > 0) {
     return readNumber(text, SENT) === 0 ? { label: 'Failed', tone: 'failed' } : { label: 'Some failed', tone: 'waiting' };
   }
@@ -52,8 +53,9 @@ function listWords(items: string[]): string {
 const GO_LAGS = /lags map\[((?:[\w-]+:\[[\d ]*\]\s*)+)\]/g;
 const GO_LAG = /([\w-]+):\[([\d ]*)\]/g;
 
-/** plainStepText reads a step line for an owner: a lag map the server printed raw reads as words, and a table name
- * that lost its id reads as your data. */
+/** plainStepText reads a step line for an owner when an older server printed it raw: a lag map reads as words, a table
+ * name that lost its id reads as your data, and a person id reads as the recipe page. The server words every line
+ * through its shared wording layer, so this only covers lines cached before it did. */
 export function plainStepText(text: string): string {
   return text
     .replace(GO_LAGS, (_all, body: string) => {
@@ -169,7 +171,7 @@ export function toStepCards(id: string, f: Flow, engineer: boolean): DiagramCard
 
 export function describeChanges(flows: Flow[]): string {
   const parts: string[] = [];
-  for (const f of flows) {
+  for (const f of flows.filter((x) => !x.test)) {
     for (const s of f.steps) {
       if (s.state === 'running') parts.push(`${f.title}: ${s.name} is running.`);
       if (s.state === 'failed' || stepState(s).tone === 'failed') parts.push(`${f.title}: ${s.name} failed.`);
@@ -180,7 +182,7 @@ export function describeChanges(flows: Flow[]): string {
 }
 
 export function listWaiting(flows: Flow[]): { name: string; link?: string }[] {
-  return flows.filter((f) => f.state === 'live').flatMap((f) => f.steps.filter((s) => s.state === 'waiting_for_you').map((s) => ({ name: s.name, link: s.link })));
+  return flows.filter((f) => f.state === 'live' && !f.test).flatMap((f) => f.steps.filter((s) => s.state === 'waiting_for_you').map((s) => ({ name: s.name, link: s.link })));
 }
 
 /** flowAnchor is the page id of a flow on the Pipeline tab, so other pages can link to one flow. */

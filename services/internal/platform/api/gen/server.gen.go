@@ -982,6 +982,24 @@ func (e FlowStepState) Valid() bool {
 	}
 }
 
+// Defines values for FlowStepVerdict.
+const (
+	FlowStepVerdictBeat FlowStepVerdict = "beat"
+	FlowStepVerdictLost FlowStepVerdict = "lost"
+)
+
+// Valid indicates whether the value is a known member of the FlowStepVerdict enum.
+func (e FlowStepVerdict) Valid() bool {
+	switch e {
+	case FlowStepVerdictBeat:
+		return true
+	case FlowStepVerdictLost:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FlowTypicalSource.
 const (
 	FlowTypicalSourceExecution   FlowTypicalSource = "execution"
@@ -1540,6 +1558,24 @@ func (e RecipeBlockProposalSource) Valid() bool {
 	case RecipeBlockProposalSourceDefault:
 		return true
 	case RecipeBlockProposalSourcePrompt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeBlockStateVerdict.
+const (
+	RecipeBlockStateVerdictBeat RecipeBlockStateVerdict = "beat"
+	RecipeBlockStateVerdictLost RecipeBlockStateVerdict = "lost"
+)
+
+// Valid indicates whether the value is a known member of the RecipeBlockStateVerdict enum.
+func (e RecipeBlockStateVerdict) Valid() bool {
+	switch e {
+	case RecipeBlockStateVerdictBeat:
+		return true
+	case RecipeBlockStateVerdictLost:
 		return true
 	default:
 		return false
@@ -4458,9 +4494,12 @@ type Flow struct {
 	Running      bool       `json:"running"`
 
 	// Slower the running run passed twice its typical time
-	Slower   bool          `json:"slower"`
-	State    FlowState     `json:"state"`
-	Steps    []FlowStep    `json:"steps"`
+	Slower bool       `json:"slower"`
+	State  FlowState  `json:"state"`
+	Steps  []FlowStep `json:"steps"`
+
+	// Test a flow of a recipe a build made to test CEAP; the Pipeline folds it under Test recipes
+	Test     *bool         `json:"test,omitempty"`
 	Title    string        `json:"title"`
 	Triggers []FlowTrigger `json:"triggers"`
 	Typical  *FlowTypical  `json:"typical,omitempty"`
@@ -4511,10 +4550,16 @@ type FlowStep struct {
 	State          FlowStepState     `json:"state"`
 	Text           *string           `json:"text,omitempty"`
 	TypicalSeconds *int64            `json:"typicalSeconds,omitempty"`
+
+	// Verdict How a recipe block's result compares with its baseline, from the block's own output
+	Verdict *FlowStepVerdict `json:"verdict,omitempty"`
 }
 
 // FlowStepState defines model for FlowStep.State.
 type FlowStepState string
+
+// FlowStepVerdict How a recipe block's result compares with its baseline, from the block's own output
+type FlowStepVerdict string
 
 // FlowStepEngineer defines model for FlowStepEngineer.
 type FlowStepEngineer struct {
@@ -7089,9 +7134,18 @@ type RecipeBlockState struct {
 	In       *int64   `json:"in,omitempty"`
 	Out      *int64   `json:"out,omitempty"`
 	Rejected *int64   `json:"rejected,omitempty"`
-	Sentence *string  `json:"sentence,omitempty"`
-	State    string   `json:"state"`
+
+	// Seconds How long the block ran, from its output's start and end
+	Seconds  *int64  `json:"seconds,omitempty"`
+	Sentence *string `json:"sentence,omitempty"`
+	State    string  `json:"state"`
+
+	// Verdict How the block's result compares with its baseline, from the block's own output
+	Verdict *RecipeBlockStateVerdict `json:"verdict,omitempty"`
 }
+
+// RecipeBlockStateVerdict How the block's result compares with its baseline, from the block's own output
+type RecipeBlockStateVerdict string
 
 // RecipeCreate defines model for RecipeCreate.
 type RecipeCreate struct {
@@ -7131,6 +7185,11 @@ type RecipeEventResult struct {
 
 // RecipeEventResultState defines model for RecipeEventResult.State.
 type RecipeEventResultState string
+
+// RecipeHide defines model for RecipeHide.
+type RecipeHide struct {
+	Hidden bool `json:"hidden"`
+}
 
 // RecipeList defines model for RecipeList.
 type RecipeList struct {
@@ -7262,11 +7321,20 @@ type RecipeSentence struct {
 
 // RecipeSummary defines model for RecipeSummary.
 type RecipeSummary struct {
-	ChampionMetric *string     `json:"championMetric,omitempty"`
-	LastListSize   *int        `json:"lastListSize,omitempty"`
-	Live           *RecipeLive `json:"live,omitempty"`
-	Purpose        string      `json:"purpose"`
-	RecipeId       string      `json:"recipeId"`
+	ChampionMetric *string `json:"championMetric,omitempty"`
+
+	// DuplicateOf The id of an earlier recipe of the same family with the same title and purpose
+	DuplicateOf *string `json:"duplicateOf,omitempty"`
+
+	// Hidden A person hid the recipe, or its data is not in this family; lists fold it under Hidden recipes
+	Hidden *bool `json:"hidden,omitempty"`
+
+	// HiddenWhy Why the recipe is hidden, in words
+	HiddenWhy    *string     `json:"hiddenWhy,omitempty"`
+	LastListSize *int        `json:"lastListSize,omitempty"`
+	Live         *RecipeLive `json:"live,omitempty"`
+	Purpose      string      `json:"purpose"`
+	RecipeId     string      `json:"recipeId"`
 
 	// Test A test or fixture recipe a build made; lists fold it under Test recipes
 	Test  *bool   `json:"test,omitempty"`
@@ -8806,6 +8874,9 @@ type PostRecipeEventJSONRequestBody = RecipeEvent
 // StartRecipeExperimentJSONRequestBody defines body for StartRecipeExperiment for application/json ContentType.
 type StartRecipeExperimentJSONRequestBody = RecipeVersionRef
 
+// HideRecipeJSONRequestBody defines body for HideRecipe for application/json ContentType.
+type HideRecipeJSONRequestBody = RecipeHide
+
 // RollbackRecipeJSONRequestBody defines body for RollbackRecipe for application/json ContentType.
 type RollbackRecipeJSONRequestBody = RecipeRollback
 
@@ -9165,6 +9236,9 @@ type ServerInterface interface {
 	// StartRecipeExperiment Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
 	// (POST /families/{id}/recipes/{rid}/experiments)
 	StartRecipeExperiment(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
+	// HideRecipe Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+	// (POST /families/{id}/recipes/{rid}/hide)
+	HideRecipe(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
 	// GetRecipeLists Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
 	// (GET /families/{id}/recipes/{rid}/lists)
 	GetRecipeLists(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
@@ -12056,6 +12130,41 @@ func (siw *ServerInterfaceWrapper) StartRecipeExperiment(w http.ResponseWriter, 
 	handler.ServeHTTP(w, r)
 }
 
+// HideRecipe operation middleware
+func (siw *ServerInterfaceWrapper) HideRecipe(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.HideRecipe(w, r, id, rid)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetRecipeLists operation middleware
 func (siw *ServerInterfaceWrapper) GetRecipeLists(w http.ResponseWriter, r *http.Request) {
 
@@ -14802,6 +14911,7 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/experiments", wrapper.StartRecipeExperiment)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/runs", wrapper.StartRecipeRun)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/accept", wrapper.AcceptRecipe)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/hide", wrapper.HideRecipe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/rollback", wrapper.RollbackRecipe)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/families/{id}/recipes/{rid}/runs/{runId}/approve", wrapper.ApproveRecipeRun)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/recipes/{rid}/runs/{runId}/blocks/{block}", wrapper.GetRecipeBlockOutput)
@@ -21447,6 +21557,86 @@ func (response StartRecipeExperiment501JSONResponse) VisitStartRecipeExperimentR
 	return err
 }
 
+type HideRecipeRequestObject struct {
+	Id   DatasetId `json:"id"`
+	Rid  RecipeId  `json:"rid"`
+	Body *HideRecipeJSONRequestBody
+}
+
+type HideRecipeResponseObject interface {
+	VisitHideRecipeResponse(w http.ResponseWriter) error
+}
+
+type HideRecipe200JSONResponse RecipeHide
+
+func (response HideRecipe200JSONResponse) VisitHideRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HideRecipe400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response HideRecipe400JSONResponse) VisitHideRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HideRecipe401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response HideRecipe401JSONResponse) VisitHideRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HideRecipe404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response HideRecipe404JSONResponse) VisitHideRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type HideRecipe501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response HideRecipe501JSONResponse) VisitHideRecipeResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetRecipeListsRequestObject struct {
 	Id  DatasetId `json:"id"`
 	Rid RecipeId  `json:"rid"`
@@ -27711,6 +27901,9 @@ type StrictServerInterface interface {
 	// StartRecipeExperiment Start the experiment flow on a proposed recipe version; nothing live changes until a person accepts
 	// (POST /families/{id}/recipes/{rid}/experiments)
 	StartRecipeExperiment(ctx context.Context, request StartRecipeExperimentRequestObject) (StartRecipeExperimentResponseObject, error)
+	// HideRecipe Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+	// (POST /families/{id}/recipes/{rid}/hide)
+	HideRecipe(ctx context.Context, request HideRecipeRequestObject) (HideRecipeResponseObject, error)
 	// GetRecipeLists Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
 	// (GET /families/{id}/recipes/{rid}/lists)
 	GetRecipeLists(ctx context.Context, request GetRecipeListsRequestObject) (GetRecipeListsResponseObject, error)
@@ -30600,6 +30793,40 @@ func (sh *strictHandler) StartRecipeExperiment(w http.ResponseWriter, r *http.Re
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(StartRecipeExperimentResponseObject); ok {
 		if err := validResponse.VisitStartRecipeExperimentResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// HideRecipe operation middleware
+func (sh *strictHandler) HideRecipe(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId) {
+	var request HideRecipeRequestObject
+
+	request.Id = id
+	request.Rid = rid
+
+	var body HideRecipeJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.HideRecipe(ctx, request.(HideRecipeRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "HideRecipe")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(HideRecipeResponseObject); ok {
+		if err := validResponse.VisitHideRecipeResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

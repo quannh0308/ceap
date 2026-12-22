@@ -979,6 +979,24 @@ func (e FlowStepState) Valid() bool {
 	}
 }
 
+// Defines values for FlowStepVerdict.
+const (
+	FlowStepVerdictBeat FlowStepVerdict = "beat"
+	FlowStepVerdictLost FlowStepVerdict = "lost"
+)
+
+// Valid indicates whether the value is a known member of the FlowStepVerdict enum.
+func (e FlowStepVerdict) Valid() bool {
+	switch e {
+	case FlowStepVerdictBeat:
+		return true
+	case FlowStepVerdictLost:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FlowTypicalSource.
 const (
 	FlowTypicalSourceExecution   FlowTypicalSource = "execution"
@@ -1537,6 +1555,24 @@ func (e RecipeBlockProposalSource) Valid() bool {
 	case RecipeBlockProposalSourceDefault:
 		return true
 	case RecipeBlockProposalSourcePrompt:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeBlockStateVerdict.
+const (
+	RecipeBlockStateVerdictBeat RecipeBlockStateVerdict = "beat"
+	RecipeBlockStateVerdictLost RecipeBlockStateVerdict = "lost"
+)
+
+// Valid indicates whether the value is a known member of the RecipeBlockStateVerdict enum.
+func (e RecipeBlockStateVerdict) Valid() bool {
+	switch e {
+	case RecipeBlockStateVerdictBeat:
+		return true
+	case RecipeBlockStateVerdictLost:
 		return true
 	default:
 		return false
@@ -4455,9 +4491,12 @@ type Flow struct {
 	Running      bool       `json:"running"`
 
 	// Slower the running run passed twice its typical time
-	Slower   bool          `json:"slower"`
-	State    FlowState     `json:"state"`
-	Steps    []FlowStep    `json:"steps"`
+	Slower bool       `json:"slower"`
+	State  FlowState  `json:"state"`
+	Steps  []FlowStep `json:"steps"`
+
+	// Test a flow of a recipe a build made to test CEAP; the Pipeline folds it under Test recipes
+	Test     *bool         `json:"test,omitempty"`
 	Title    string        `json:"title"`
 	Triggers []FlowTrigger `json:"triggers"`
 	Typical  *FlowTypical  `json:"typical,omitempty"`
@@ -4508,10 +4547,16 @@ type FlowStep struct {
 	State          FlowStepState     `json:"state"`
 	Text           *string           `json:"text,omitempty"`
 	TypicalSeconds *int64            `json:"typicalSeconds,omitempty"`
+
+	// Verdict How a recipe block's result compares with its baseline, from the block's own output
+	Verdict *FlowStepVerdict `json:"verdict,omitempty"`
 }
 
 // FlowStepState defines model for FlowStep.State.
 type FlowStepState string
+
+// FlowStepVerdict How a recipe block's result compares with its baseline, from the block's own output
+type FlowStepVerdict string
 
 // FlowStepEngineer defines model for FlowStepEngineer.
 type FlowStepEngineer struct {
@@ -7086,9 +7131,18 @@ type RecipeBlockState struct {
 	In       *int64   `json:"in,omitempty"`
 	Out      *int64   `json:"out,omitempty"`
 	Rejected *int64   `json:"rejected,omitempty"`
-	Sentence *string  `json:"sentence,omitempty"`
-	State    string   `json:"state"`
+
+	// Seconds How long the block ran, from its output's start and end
+	Seconds  *int64  `json:"seconds,omitempty"`
+	Sentence *string `json:"sentence,omitempty"`
+	State    string  `json:"state"`
+
+	// Verdict How the block's result compares with its baseline, from the block's own output
+	Verdict *RecipeBlockStateVerdict `json:"verdict,omitempty"`
 }
+
+// RecipeBlockStateVerdict How the block's result compares with its baseline, from the block's own output
+type RecipeBlockStateVerdict string
 
 // RecipeCreate defines model for RecipeCreate.
 type RecipeCreate struct {
@@ -7128,6 +7182,11 @@ type RecipeEventResult struct {
 
 // RecipeEventResultState defines model for RecipeEventResult.State.
 type RecipeEventResultState string
+
+// RecipeHide defines model for RecipeHide.
+type RecipeHide struct {
+	Hidden bool `json:"hidden"`
+}
 
 // RecipeList defines model for RecipeList.
 type RecipeList struct {
@@ -7259,11 +7318,20 @@ type RecipeSentence struct {
 
 // RecipeSummary defines model for RecipeSummary.
 type RecipeSummary struct {
-	ChampionMetric *string     `json:"championMetric,omitempty"`
-	LastListSize   *int        `json:"lastListSize,omitempty"`
-	Live           *RecipeLive `json:"live,omitempty"`
-	Purpose        string      `json:"purpose"`
-	RecipeId       string      `json:"recipeId"`
+	ChampionMetric *string `json:"championMetric,omitempty"`
+
+	// DuplicateOf The id of an earlier recipe of the same family with the same title and purpose
+	DuplicateOf *string `json:"duplicateOf,omitempty"`
+
+	// Hidden A person hid the recipe, or its data is not in this family; lists fold it under Hidden recipes
+	Hidden *bool `json:"hidden,omitempty"`
+
+	// HiddenWhy Why the recipe is hidden, in words
+	HiddenWhy    *string     `json:"hiddenWhy,omitempty"`
+	LastListSize *int        `json:"lastListSize,omitempty"`
+	Live         *RecipeLive `json:"live,omitempty"`
+	Purpose      string      `json:"purpose"`
+	RecipeId     string      `json:"recipeId"`
 
 	// Test A test or fixture recipe a build made; lists fold it under Test recipes
 	Test  *bool   `json:"test,omitempty"`
@@ -8803,6 +8871,9 @@ type PostRecipeEventJSONRequestBody = RecipeEvent
 // StartRecipeExperimentJSONRequestBody defines body for StartRecipeExperiment for application/json ContentType.
 type StartRecipeExperimentJSONRequestBody = RecipeVersionRef
 
+// HideRecipeJSONRequestBody defines body for HideRecipe for application/json ContentType.
+type HideRecipeJSONRequestBody = RecipeHide
+
 // RollbackRecipeJSONRequestBody defines body for RollbackRecipe for application/json ContentType.
 type RollbackRecipeJSONRequestBody = RecipeRollback
 
@@ -9737,6 +9808,20 @@ type ClientInterface interface {
 	//
 	// Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
 	StartRecipeExperiment(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeExperimentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HideRecipeWithBody Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/hide (the `HideRecipe` operationId).
+	HideRecipeWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// HideRecipe Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/hide (the `HideRecipe` operationId).
+	HideRecipe(ctx context.Context, id DatasetId, rid RecipeId, body HideRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetRecipeLists Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
 	//
@@ -12458,6 +12543,40 @@ func (c *Client) StartRecipeExperimentWithBody(ctx context.Context, id DatasetId
 // Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
 func (c *Client) StartRecipeExperiment(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeExperimentJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewStartRecipeExperimentRequest(c.Server, id, rid, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HideRecipeWithBody Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/hide (the `HideRecipe` operationId).
+func (c *Client) HideRecipeWithBody(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHideRecipeRequestWithBody(c.Server, id, rid, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// HideRecipe Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/hide (the `HideRecipe` operationId).
+func (c *Client) HideRecipe(ctx context.Context, id DatasetId, rid RecipeId, body HideRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewHideRecipeRequest(c.Server, id, rid, body)
 	if err != nil {
 		return nil, err
 	}
@@ -18219,6 +18338,60 @@ func NewStartRecipeExperimentRequestWithBody(server string, id DatasetId, rid Re
 	return req, nil
 }
 
+// NewHideRecipeRequest calls the generic HideRecipe builder with application/json body
+func NewHideRecipeRequest(server string, id DatasetId, rid RecipeId, body HideRecipeJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewHideRecipeRequestWithBody(server, id, rid, "application/json", bodyReader)
+}
+
+// NewHideRecipeRequestWithBody constructs an http.Request for the HideRecipe method, with any body, and a specified content type
+func NewHideRecipeRequestWithBody(server string, id DatasetId, rid RecipeId, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/hide"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetRecipeListsRequest constructs an http.Request for the GetRecipeLists method
 func NewGetRecipeListsRequest(server string, id DatasetId, rid RecipeId) (*http.Request, error) {
 	var err error
@@ -22990,6 +23163,20 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /families/{id}/recipes/{rid}/experiments (the `StartRecipeExperiment` operationId).
 	StartRecipeExperimentWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body StartRecipeExperimentJSONRequestBody, reqEditors ...RequestEditorFn) (*StartRecipeExperimentResponse, error)
+
+	// HideRecipeWithBodyWithResponse Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/hide (the `HideRecipe` operationId).
+	HideRecipeWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HideRecipeResponse, error)
+
+	// HideRecipeWithResponse Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /families/{id}/recipes/{rid}/hide (the `HideRecipe` operationId).
+	HideRecipeWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body HideRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*HideRecipeResponse, error)
 
 	// GetRecipeListsWithResponse Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
 	//
@@ -29688,6 +29875,75 @@ func (r StartRecipeExperimentResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r StartRecipeExperimentResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type HideRecipeResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeHide
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r HideRecipeResponse) GetJSON200() *RecipeHide {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r HideRecipeResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r HideRecipeResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r HideRecipeResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r HideRecipeResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r HideRecipeResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r HideRecipeResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r HideRecipeResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r HideRecipeResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36908,6 +37164,32 @@ func (c *ClientWithResponses) StartRecipeExperimentWithResponse(ctx context.Cont
 	return ParseStartRecipeExperimentResponse(rsp)
 }
 
+// HideRecipeWithBodyWithResponse Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/hide (the `HideRecipe` operationId).
+func (c *ClientWithResponses) HideRecipeWithBodyWithResponse(ctx context.Context, id DatasetId, rid RecipeId, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*HideRecipeResponse, error) {
+	rsp, err := c.HideRecipeWithBody(ctx, id, rid, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHideRecipeResponse(rsp)
+}
+
+// HideRecipeWithResponse Hide a recipe from the family's recipe list, or show it again; nothing is deleted and its runs and live pointer stay as they are
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /families/{id}/recipes/{rid}/hide (the `HideRecipe` operationId).
+func (c *ClientWithResponses) HideRecipeWithResponse(ctx context.Context, id DatasetId, rid RecipeId, body HideRecipeJSONRequestBody, reqEditors ...RequestEditorFn) (*HideRecipeResponse, error) {
+	rsp, err := c.HideRecipe(ctx, id, rid, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseHideRecipeResponse(rsp)
+}
+
 // GetRecipeListsWithResponse Read a recipe's dated target lists as counts, with send status and measure state; pages never read the ids
 //
 // Returns a wrapper object for the known response body format(s).
@@ -42953,6 +43235,60 @@ func ParseStartRecipeExperimentResponse(rsp *http.Response) (*StartRecipeExperim
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest RecipeRunStarted
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseHideRecipeResponse parses an HTTP response from a HideRecipeWithResponse call
+func ParseHideRecipeResponse(rsp *http.Response) (*HideRecipeResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &HideRecipeResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeHide
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}

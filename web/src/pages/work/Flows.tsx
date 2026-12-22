@@ -3,6 +3,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { useAppConfig } from '../../api/context';
 import { buildConsoleUrl } from '../../config';
 import { CardDiagram, DiagramLegend } from '../../ui/CardDiagram';
+import { Fold } from '../../ui/Surfaces';
 import { describeChanges, describeFlow, describeSource, describeTrouble, flowAnchor, toStepCards } from './flowWords';
 import type { Flow, Flows } from './queries';
 
@@ -72,18 +73,26 @@ export function FlowsPanel({ id, data, plain }: { id: string; data: Flows; plain
   const [view, setView] = useState(readView);
   useScrollToFlow(data.flows.length > 0);
   const engineer = data.engineer && view === 'engineer';
-  const live = data.flows.filter((f) => f.state === 'live');
-  const proposed = data.flows.filter((f) => f.state === 'proposed');
+  const real = data.flows.filter((f) => !f.test);
+  const tests = data.flows.filter((f) => f.test);
+  const live = real.filter((f) => f.state === 'live');
+  const proposed = real.filter((f) => f.state === 'proposed');
   return (
     <div className="flows">
       <div className="flows-head">
         <h2 className="loop-title">Flows CEAP runs</h2>
         {data.engineer && <ViewToggle view={view} onChange={setView} />}
       </div>
-      <p className="visually-hidden" aria-live="polite">{describeChanges(data.flows)}</p>
+      <p className="visually-hidden" aria-live="polite">{describeChanges(real)}</p>
       {live.length === 0 && <p className="muted">No flow has run for this data yet.</p>}
       {live.map((f) => <FlowRow key={f.id} id={id} flow={f} engineer={engineer} plain={plain} />)}
       {proposed.map((f) => <FlowRow key={f.id} id={id} flow={f} engineer={engineer} plain={plain} />)}
+      {tests.length > 0 && (
+        <Fold title={`Test recipes (${tests.length} ${tests.length === 1 ? 'flow' : 'flows'})`} open={tests.some((f) => window.location.hash === `#${flowAnchor(f.id)}`)}>
+          <p className="muted">Flows of recipes a build or a check made to test CEAP. They are kept for the record; you can leave them alone.</p>
+          {tests.map((f) => <FlowRow key={f.id} id={id} flow={f} engineer={engineer} plain={plain} />)}
+        </Fold>
+      )}
       {data.moreProposed > 0 && <p><Link to={`/data/${id}/proposals`}>{`${data.moreProposed} more in Proposals and Actions`}</Link></p>}
       {!plain && <DiagramLegend />}
     </div>

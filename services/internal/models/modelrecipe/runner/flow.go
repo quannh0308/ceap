@@ -52,7 +52,29 @@ func (r *Runner) finish(ctx context.Context, req Request) (Response, error) {
 	if err := r.publishFlow(ctx, req.Input.RecipeID, state == mr.RunFailed); err != nil {
 		return Response{}, err
 	}
+	if err := r.checkPages(ctx, req.Input); err != nil {
+		return Response{}, err
+	}
 	return Response{Input: req.Input, Carry: req.Carry}, r.Store.ReleaseSlot(ctx, req.Execution)
+}
+
+// checkPages runs CEAP's own page check on the run that just finished and records it under the recipe's family, where
+// the family's Quality page reads it as an issue.
+func (r *Runner) checkPages(ctx context.Context, in mr.FlowInput) error {
+	run, err := r.Store.JoinedRun(ctx, in.RecipeID, in.Flow, in.RunID)
+	if err != nil {
+		return err
+	}
+	v, err := r.Store.GetVersion(ctx, in.RecipeID, in.RecipeVersion)
+	if err != nil {
+		return nil
+	}
+	rec, err := v.Recipe()
+	if err != nil {
+		return nil
+	}
+	c := mr.PageCheck{RecipeID: in.RecipeID, Title: rec.Title, RunID: in.RunID, Hits: mr.CheckRun(run), At: r.Now().UTC()}
+	return r.Store.PutPageCheck(ctx, rec.Family, c)
 }
 
 func (r *Runner) countFailure(ctx context.Context, in mr.FlowInput) error {

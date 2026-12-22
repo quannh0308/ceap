@@ -108,6 +108,7 @@ export function buildRecipeHandlers(base: string, state: RecipesState, known: (i
     }),
     http.post(`${p}/:rid/runs`, async ({ request }) => HttpResponse.json({ runId: 'r-demo', flow: ((await request.json()) as { flow: string }).flow, recipeVersion: 1 })),
     http.post(`${p}/:rid/experiments`, () => HttpResponse.json({ runId: 'x-demo', flow: 'experiment', recipeVersion: 2 })),
+    http.post(`${p}/:rid/hide`, async ({ request }) => HttpResponse.json({ hidden: ((await request.json()) as { hidden: boolean }).hidden })),
     http.post(`${p}/:rid/blocks/:block`, async ({ params, request }) => HttpResponse.json(propose(of(String(params.id)), String(params.block), (await request.json()) as { settings?: Record<string, unknown> }))),
     http.get(`${p}/:rid/runs/:runId/blocks/:block`, () => HttpResponse.json({ data: { rejectedBy: { opted_out: 12, cool_down: 40 } } })),
   ];

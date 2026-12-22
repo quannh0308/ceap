@@ -308,6 +308,6 @@ func outcomeUnits(rows [][]string, b *runner.BlockInput, table string) scored {
 		units = append(units, Unit{Key: r[0], Score: textNumber(r[1]), Rows: 1})
 	}
 	slices.SortFunc(units, func(a, b Unit) int { return strings.Compare(a.Key, b.Key) })
-	words := fmt.Sprintf("Read %d scores of %s from %s.", len(units), b.Recipe.Unit.Kind, table)
+	words := fmt.Sprintf("Read %d %s scores that model %d wrote.", len(units), b.Recipe.Unit.Kind, b.Flow.ModelVersion)
 	return scored{units: units, table: table, rows: len(units), ref: fmt.Sprintf("%s model %d", table, b.Flow.ModelVersion), words: words}
 }

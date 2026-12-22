@@ -309,7 +309,7 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	}
 	h := home.BuildHome(x)
 	out := gen.DataHome{Id: f.ID, Sentence: h.Sentence, Family: convertFamily(f), Headline: []gen.Headline{}, Contains: []gen.ContentRow{},
-		Quality: gen.QualitySummary{Completeness: h.Completeness, Issues: convertIssues(h.Issues)}, Actions: convertActions(h.Actions)}
+		Quality: gen.QualitySummary{Completeness: h.Completeness, Issues: append(convertIssues(h.Issues), s.pageIssues(ctx, f)...)}, Actions: convertActions(h.Actions)}
 	for _, hl := range h.Headline {
 		out.Headline = append(out.Headline, gen.Headline{Label: hl.Label, Value: hl.Value, Unit: optional(hl.Unit), Note: optional(hl.Note), Dataset: optional(hl.Dataset)})
 	}
@@ -548,4 +548,35 @@ func parseBuiltAt(v string) *time.Time {
 		return nil
 	}
 	return &t
+}
+
+// pageIssues are the hits of CEAP's own page check on the family's recipes, one issue per recipe whose newest run left
+// a raw id, an ISO time, stock text or an unflagged loss on its pages.
+func (s *Server) pageIssues(ctx context.Context, f home.Family) []gen.QualityIssue {
+	d := s.deps.Recipes
+	if d.Store == nil {
+		return nil
+	}
+	tables := []string{f.ID}
+	for _, m := range f.Members {
+		if m.Dataset != f.ID {
+			tables = append(tables, m.Dataset)
+		}
+	}
+	var out []gen.QualityIssue
+	for _, t := range tables {
+		checks, err := d.Store.PageChecks(ctx, t)
+		if err != nil {
+			continue
+		}
+		for _, c := range checks {
+			if len(c.Hits) == 0 || isTestRecipe(c.RecipeID, c.Title) {
+				continue
+			}
+			sev := "low"
+			out = append(out, gen.QualityIssue{Id: "page-words-" + c.RecipeID, Label: "Recipe " + c.Title + ": " + strings.Join(c.Hits, " "),
+				Dataset: f.ID, Count: int64(len(c.Hits)), Unit: "lines", FixBy: "ceap", Severity: &sev})
+		}
+	}
+	return out
 }

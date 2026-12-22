@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card, ErrorState, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { useCreateRecipe, useRecipes } from './recipeQueries';
+import { useCreateRecipe, useHideRecipe, useRecipes } from './recipeQueries';
 import { PURPOSE_WORDS, modelWords, unitWords, type RecipeSummary } from './recipeWords';
 import '../../styles/recipes.css';
 
@@ -40,37 +40,79 @@ export function PromptBox({ family, first }: { family: string; first: boolean })
   );
 }
 
-function RecipeRow({ family, r }: { family: string; r: RecipeSummary }) {
+const FINDS: Record<string, string> = { anomaly: 'unusual days', changes: 'what changed' };
+
+/** modelFact says the live model's measured result: an error for a forecast, a ranking score for the others. */
+export function modelFact(r: RecipeSummary): { label: string; words: string } {
+  if (!r.championMetric) return { label: r.purpose === 'forecast' ? 'Live model error' : 'Live model', words: 'not measured yet' };
+  const auc = /^AUC ([\d.]+)/.exec(r.championMetric);
+  if (auc) return { label: 'Live model', words: `ranks ${Math.round(Number(auc[1]) * 100)} of 100 pairs the right way round (AUC ${Number(auc[1]).toFixed(2)})` };
+  return { label: 'Live model error', words: metricWords(r.championMetric) };
+}
+
+function HideButton({ family, r }: { family: string; r: RecipeSummary }) {
+  const hide = useHideRecipe(family);
+  const hidden = !!r.hidden;
+  return (
+    <span className="recipe-actions">
+      <Button variant="text" onClick={() => hide.mutate({ rid: r.recipeId, hidden: !hidden })} disabled={hide.isPending}>{hidden ? 'Show it again' : 'Hide'}</Button>
+      {hide.isError && <span role="alert">{hide.error.message}</span>}
+    </span>
+  );
+}
+
+function RecipeRow({ family, r, titles }: { family: string; r: RecipeSummary; titles: Record<string, string> }) {
+  const finds = FINDS[r.purpose];
+  const model = modelFact(r);
   return (
     <li className="recipe-row">
       <Link to={`/data/${family}/recipes/${r.recipeId}`} className="recipe-row-title">{r.title}</Link>
+      {r.duplicateOf && (
+        <p className="muted">Same title as <Link to={`/data/${family}/recipes/${r.duplicateOf}`}>{titles[r.duplicateOf] ?? 'an earlier recipe'}</Link>, which was made earlier. You can hide one of them.</p>
+      )}
+      {r.hidden && r.hiddenWhy && <p className="muted">{`Hidden: ${r.hiddenWhy}`}</p>}
       <dl className="recipe-row-facts">
         <div><dt>Purpose</dt><dd>{PURPOSE_WORDS[r.purpose] ?? r.purpose}</dd></div>
-        <div><dt>Picks</dt><dd>{unitWords(r.unit) || 'not known yet'}</dd></div>
-        <div><dt>Live model error</dt><dd>{r.championMetric ? metricWords(r.championMetric) : 'not measured yet'}</dd></div>
-        <div><dt>Last list</dt><dd>{r.lastListSize === undefined ? 'no list yet' : count(r.lastListSize)}</dd></div>
+        {finds ? <div><dt>Finds</dt><dd>{finds}</dd></div> : (
+          <>
+            <div><dt>Picks</dt><dd>{unitWords(r.unit) || 'not known yet'}</dd></div>
+            <div><dt>{model.label}</dt><dd>{model.words}</dd></div>
+            <div><dt>Last list</dt><dd>{r.lastListSize === undefined ? 'no list yet' : count(r.lastListSize)}</dd></div>
+          </>
+        )}
         <div><dt>State</dt><dd>{liveWords(r)}</dd></div>
       </dl>
+      {!r.test && <HideButton family={family} r={r} />}
     </li>
   );
 }
 
-/** Recipes lists the family's model recipes with their purpose, unit, live model error and last target list size. */
+/** Recipes lists the family's model recipes with their purpose, unit, live model result and last target list size;
+ * hidden and test recipes fold away, and nothing is deleted. */
 function RecipeList({ family, recipes }: { family: string; recipes: RecipeSummary[] }) {
-  const real = recipes.filter((r) => !r.test);
+  const titles = Object.fromEntries(recipes.map((r) => [r.recipeId, r.title]));
+  const real = recipes.filter((r) => !r.test && !r.hidden);
+  const hidden = recipes.filter((r) => !r.test && r.hidden);
   const tests = recipes.filter((r) => r.test);
+  const row = (r: RecipeSummary) => <RecipeRow key={r.recipeId} family={family} r={r} titles={titles} />;
   return (
     <>
       {real.length > 0 && (
         <Card label="Recipes">
-          <ul className="recipe-list">{real.map((r) => <RecipeRow key={r.recipeId} family={family} r={r} />)}</ul>
+          <ul className="recipe-list">{real.map(row)}</ul>
         </Card>
       )}
       <PromptBox family={family} first={real.length === 0} />
+      {hidden.length > 0 && (
+        <Fold title={`Hidden recipes (${hidden.length})`}>
+          <p className="muted">Recipes you hid, and recipes whose outcome needs data this family does not have. Nothing is deleted; show one again to list it above.</p>
+          <ul className="recipe-list">{hidden.map(row)}</ul>
+        </Fold>
+      )}
       {tests.length > 0 && (
         <Fold title={`Test recipes (${tests.length})`}>
           <p className="muted">Recipes a build or a check made to test CEAP. They are kept for the record; you can leave them alone.</p>
-          <ul className="recipe-list">{tests.map((r) => <RecipeRow key={r.recipeId} family={family} r={r} />)}</ul>
+          <ul className="recipe-list">{tests.map(row)}</ul>
         </Fold>
       )}
     </>
