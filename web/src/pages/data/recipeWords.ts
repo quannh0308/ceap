@@ -171,14 +171,20 @@ export function costWords(b?: RecipeBlockState): string {
 
 const REJECT_WORDS: Record<string, string> = {
   opted_out: 'opted out', cool_down: 'in cool-down', cooldown: 'in cool-down', bad_score: 'had no usable score', ineligible: 'not eligible',
-  quality: 'failed a quality check', trust: 'failed a trust check', duplicate: 'already on a list', rate_limit: 'over the send limit', no_contact: 'had no contact',
+  quality: 'failed a quality check', trust: 'failed a trust check', trust_hold: 'held back by a trust check', duplicate: 'already on a list', rate_limit: 'over the send limit', no_contact: 'had no contact',
 };
 
 /** rejectWords says why a filter left units out, largest first, such as "12 opted out, 40 in cool-down". */
 export function rejectWords(by?: Record<string, number>): string {
   if (!by) return '';
   return Object.entries(by).filter(([, n]) => n > 0).sort((a, b) => b[1] - a[1])
-    .map(([k, n]) => `${count(n)} ${REJECT_WORDS[k] ?? k.replace(/_/g, ' ')}`).join(', ');
+    .map(([k, n]) => `${count(n)} ${REJECT_WORDS[k] ?? reasonWords(k)}`).join(', ');
+}
+
+/** reasonWords says a reason key a filter wrote: a business rule by its name, any other key with spaces. */
+function reasonWords(k: string): string {
+  const words = k.replace(/_/g, ' ');
+  return words.startsWith('rule:') ? `that fail the rule ${words.slice(5)}` : words;
 }
 
 const DAY_NAMES: Record<string, number> = { SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6 };

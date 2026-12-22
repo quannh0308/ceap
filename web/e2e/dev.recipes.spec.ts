@@ -55,6 +55,7 @@ const RAW = [
   { kind: 'ISO time', re: /\b\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2})?\b/ },
   { kind: 'raw key or table', re: /\b[a-z]+(?:_[a-z0-9]+)+\b/ },
   { kind: 'raw map', re: /\bmap\[/ },
+  { kind: 'reason key', re: /\b[a-z]+:[a-z]/ },
 ];
 const STOCK = ['Builds the inputs the model sees.', 'Trains a new model.', 'Checks the new model against its bar.', 'Reads the rows the model learns from.', 'It learns again only when you start it.'];
 
@@ -67,6 +68,10 @@ async function rawWords(page: Page): Promise<string[]> {
 
 for (const width of [1280, 390]) {
   test(`no recipe page, block page or Pipeline at ${width} px shows a raw id, key, ISO time or stock text`, async ({ page }) => {
+    test.setTimeout(15 * 60_000);
+    const errors: string[] = [];
+    page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+    page.on('pageerror', (e) => errors.push(e.message));
     await page.setViewportSize({ width, height: 900 });
     const families = new Set<string>();
     for (const ref of recipes) {
@@ -85,7 +90,10 @@ for (const width of [1280, 390]) {
       await page.goto(`/data/${family}/pipeline`);
       await expect(page.getByRole('heading', { name: 'Flows CEAP runs' })).toBeVisible({ timeout: 30_000 });
       expect(await rawWords(page), `${family} pipeline`).toEqual([]);
+      await noSideScroll(page);
+      if (shots) await page.screenshot({ path: `${shots}/dev-pipeline-${family}-${width}.png`, fullPage: true });
     }
+    expect(errors).toEqual([]);
   });
 }
 

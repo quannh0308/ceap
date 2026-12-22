@@ -4,6 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers } from '../../demo/handlers';
 import { API, renderApp, server, useMockServer } from '../../test/render';
 import { modelFact } from './Recipes';
+import { rejectWords } from './recipeWords';
 
 useMockServer();
 
@@ -38,6 +39,10 @@ test('hidden and test recipes fold away, a twin names its earlier recipe, and Hi
   expect(screen.getByText('Test recipes (1)')).toBeInTheDocument();
   await userEvent.click(within(list).getAllByRole('button', { name: 'Hide' })[1]);
   await vi.waitFor(() => expect(hid).toEqual({ rid: 'pick-buyers-2', hidden: true }));
+});
+
+test('a filter reason key reads in words, a business rule by its name', () => {
+  expect(rejectWords({ 'rule:enough_rides': 2282, trust_hold: 6 })).toBe('2,282 that fail the rule enough rides, 6 held back by a trust check');
 });
 
 test('a forecast error and a ranking score read with their own labels', () => {
