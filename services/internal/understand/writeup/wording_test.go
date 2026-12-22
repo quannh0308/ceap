@@ -84,13 +84,15 @@ func TestTheSelfCheckDropsVolumeRawAndUnsourcedLinesAndRecordsWhy(t *testing.T) 
 		{ID: "rain", Text: "Rain fell on 123 of 365 days in 2023.", Value: 123, SQL: "SELECT 1 FROM ok"},
 		{ID: "gone", Text: "Rain fell on 99 days in 2022.", Value: 99, SQL: "SELECT 1 FROM gone"},
 		{ID: "off", Text: "Rain fell on 98 days in 2021.", Value: 12, SQL: "SELECT 1 FROM ok"},
+		{ID: "fell", Text: "Rides fell 25.9% from 2015 to 2016.", Value: -25.9, SQL: "SELECT 1 FROM ok;\nSELECT 2 FROM broken"},
+		{ID: "times", Text: "Payments grew 11.4 times from 1993 to 1998.", Value: 1042.6},
 	}}, writtenAt)
 	c.ctx, c.lines = context.Background(), fakeLines{empty: "gone"}
 	facts := learntFacts(c.in)
 	facts = append(facts, newFact("finding:x", "finding", SectionLearnt, "Rows fell 42.8% from the week of 30 Dec 2024."),
 		newFact("finding:y", "finding", SectionLearnt, "The model ran at 2026-12-21T12:53:13Z on 5 zones."))
 	kept := c.keep(facts, "c")
-	if len(kept) != 1 || kept[0].Key != "story:rain" {
+	if len(kept) != 3 || kept[0].Key != "story:rain" || kept[1].Key != "story:fell" || kept[2].Key != "story:times" {
 		t.Fatalf("kept %+v", kept)
 	}
 	why := map[string]string{}
@@ -103,8 +105,8 @@ func TestTheSelfCheckDropsVolumeRawAndUnsourcedLinesAndRecordsWhy(t *testing.T) 
 			t.Errorf("%s dropped with %q, want %q", key, why[key], want)
 		}
 	}
-	if len(c.rec.Checked) != 1 || c.rec.Checked[0] != "story:rain" {
-		t.Fatalf("checked %v", c.rec.Checked)
+	if len(c.rec.Checked) != 1 || c.rec.Checked[0] != "story:rain" || len(c.rec.Unchecked) != 1 || c.rec.Unchecked[0].Key != "story:fell" {
+		t.Fatalf("checked %v unchecked %v", c.rec.Checked, c.rec.Unchecked)
 	}
 	if got := PlainWords("only when you start it (Step Functions), last 2026-12-21T12:53:13Z, Glue 0.88 USD"); got != "only when you start it (workflows), last 21 Dec 12:53 UTC, data jobs 0.88 USD" {
 		t.Fatal(got)

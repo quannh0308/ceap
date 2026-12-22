@@ -16,7 +16,7 @@ type QueryRunner interface {
 
 // SelfCheckVersion is the version of the self-check's rules; a brief written under an older one reads as stale, so the
 // hourly sweep writes it again under the new rules.
-const SelfCheckVersion = 3
+const SelfCheckVersion = 4
 
 // selfCheckPrefix starts the reason of every line the self-check drops.
 const selfCheckPrefix = "self-check: "
@@ -52,12 +52,15 @@ func (c *composition) selfCheck(f *Fact) string {
 	if c.lines == nil || s.SQL == "" {
 		return ""
 	}
-	rows, err := c.lines.RunQuery(c.ctx, s.SQL)
-	switch {
-	case err != nil:
-		return selfCheckPrefix + "its source query failed on the data lake: " + err.Error()
-	case len(rows) == 0:
-		return selfCheckPrefix + "its source query reads no rows on the data lake"
+	for _, q := range strings.Split(s.SQL, ";\n") {
+		rows, err := c.lines.RunQuery(c.ctx, strings.TrimSuffix(strings.TrimSpace(q), ";"))
+		switch {
+		case err != nil:
+			c.rec.Unchecked = append(c.rec.Unchecked, Dropped{Key: f.Key, Reason: "its source query did not run: " + err.Error()})
+			return ""
+		case len(rows) == 0:
+			return selfCheckPrefix + "its source query reads no rows on the data lake"
+		}
 	}
 	c.rec.Checked = append(c.rec.Checked, f.Key)
 	return ""
@@ -91,7 +94,8 @@ func saysValue(text string, value float64) bool {
 		if err != nil {
 			continue
 		}
-		for _, v := range []float64{value, 100 * value, value / 100} {
+		value := math.Abs(value)
+		for _, v := range []float64{value, 100 * value, value / 100, 1 + value/100} {
 			if near(n, v) {
 				return true
 			}

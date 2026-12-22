@@ -47,7 +47,9 @@ type Stored struct {
 	// Checked are the learnt facts whose source query the self-check ran again on the data lake.
 	Checked []string `json:"checked,omitempty"`
 	// SelfCheck is the self-check's rules version the brief was written under; an older one is rewritten.
-	SelfCheck int                   `json:"selfCheck,omitempty"`
+	SelfCheck int `json:"selfCheck,omitempty"`
+	// Unchecked are the learnt facts the self-check could not run again on the data lake, with why; they stay.
+	Unchecked []Dropped             `json:"unchecked,omitempty"`
 	Checks    map[string][]Rendered `json:"checks,omitempty"`
 	Template  []string              `json:"template,omitempty"`
 	Usage     Usage                 `json:"usage"`
