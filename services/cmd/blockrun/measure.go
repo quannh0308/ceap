@@ -114,21 +114,46 @@ func zonePickQuality(ctx context.Context, b *runner.BlockInput, list []Unit) (me
 	}
 	first, last := slices.Min(slices.Collect(mapKeysOf(days))), slices.Max(slices.Collect(mapKeysOf(days)))
 	from := readAt(first).AddDate(0, 0, -7).Format(time.DateOnly)
-	rows, err := world.Lake.Query(ctx, actualsSQL(b.Recipe.Family, 0, from, last))
+	speed := zoneMeasure(b.Recipe) == measureSpeed
+	q := actualsSQL(b.Recipe.Family, 0, from, last)
+	if speed {
+		q = speedActualsSQL(b.Recipe.Family, from, last)
+	}
+	rows, err := world.Lake.Query(ctx, q)
 	if err != nil {
 		return measureRead{}, err
 	}
-	q, ok := ZonePickQuality(picks, zones, days, origin, readActuals(rows))
+	gain, ok := ZonePickQuality(picks, zones, days, origin, readActuals(rows), speed)
 	if !ok {
 		return measureRead{sentence: PracticeWords + "; the data holds no rows after the origin yet, so the picks are not read."}, nil
 	}
-	words := fmt.Sprintf("%s. The picked zone-hours had %s more rides than the zone-hours the same hour last week would pick.", sentenceCase(PracticeWords), signedPct(q))
-	return measureRead{quality: &q, done: true, sentence: words}, nil
+	words := fmt.Sprintf("%s. The picked zone-hours had %s more rides than the zone-hours the same hour last week would pick.", sentenceCase(PracticeWords), signedPct(gain))
+	if speed {
+		words = fmt.Sprintf("%s. The picked zone-hours moved at a speed %s against the slowest zone-hours of the same hour last week.", sentenceCase(PracticeWords), signedPct(gain))
+	}
+	return measureRead{quality: &gain, done: true, sentence: words}, nil
 }
 
-// ZonePickQuality is the mean actual rides of the picks against the mean of the baseline's picks of the same count,
-// less one; the baseline picks the zone-hours with the most rides the same hour a week earlier.
-func ZonePickQuality(picks []Unit, zones, days map[string]bool, origin time.Time, actual map[string]float64) (gain float64, ok bool) {
+const measureSpeed = "speed"
+
+func zoneMeasure(r mr.Recipe) string {
+	m, _ := mr.Settings[mr.MeasureSettings](r.Block(mr.BlockMeasure))
+	return cmp.Or(m.Measure, "rides")
+}
+
+// speedActualsSQL reads each zone-hour's trip speed, distance over time, from the cube cells the forecast read.
+func speedActualsSQL(family, from, to string) string {
+	distance := `coalesce(element_at(sums, 'distance'), element_at(sums, element_at(filter(map_keys(sums), k -> strpos(k, 'distance') > 0), 1)))`
+	seconds := `coalesce(element_at(sums, '_duration'), element_at(sums, 'duration_minutes') * 60)`
+	return fmt.Sprintf(`SELECT place, day, hour, sum(%s) * 3600 / nullif(sum(%s), 0) FROM %q WHERE _dataset_version = %s AND grain = 'place_hour_day' `+
+		`AND hour BETWEEN 0 AND 23 AND day BETWEEN %s AND %s GROUP BY 1, 2, 3 HAVING sum(%s) > 0`,
+		distance, seconds, cube.Table(family), latestVersion(family), sqlString(from), sqlString(to), seconds)
+}
+
+// ZonePickQuality is the mean actual measure of the picks against the mean of the baseline's picks of the same
+// count, less one. The baseline picks the zone-hours with the most rides the same hour a week earlier, or with the
+// lowest speed when lowest is set, so a negative gain on speed means the picks were slower.
+func ZonePickQuality(picks []Unit, zones, days map[string]bool, origin time.Time, actual map[string]float64, lowest bool) (gain float64, ok bool) {
 	var mine float64
 	n := 0
 	for j := range picks {
@@ -142,6 +167,9 @@ func ZonePickQuality(picks []Unit, zones, days map[string]bool, origin time.Time
 		return 0, false
 	}
 	slices.SortFunc(pool, func(a, b candidateHour) int {
+		if lowest {
+			return cmp.Or(cmp.Compare(a.base, b.base), strings.Compare(a.key, b.key))
+		}
 		return cmp.Or(cmp.Compare(b.base, a.base), strings.Compare(a.key, b.key))
 	})
 	pool = pool[:min(n, len(pool))]

@@ -134,5 +134,10 @@ def test_a_practice_train_writes_its_forecast_at_the_origin_to_the_replay_table(
     assert rows.count() == practice["rows"]
     assert {str(r[0])[:10] for r in rows.select("origin").distinct().collect()} == {origin}
     assert rows.where("peak").count() > 0
+    ctx.flow |= {"recipeId": "fx-other"}
+    other = forecast.run_train(ctx).data["practiceForecast"]
+    table = spark.table("local.ceap.ds_fxbr__find_forecast_replay")
+    kept = {r[0]: r[1] for r in table.groupBy("run_id").count().collect()}
+    assert kept["fx-recipe-m4"] == practice["rows"] and kept["fx-other-m4"] == other["rows"]
     ctx.flow |= {"mode": "run"}
     assert "practiceForecast" not in forecast.run_train(ctx).data

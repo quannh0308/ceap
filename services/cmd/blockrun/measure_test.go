@@ -85,12 +85,16 @@ func TestZonePickQualityAgainstTheBaselinesPicks(t *testing.T) {
 		}
 	}
 	picks := []Unit{{Key: "2#2016-06-02#8"}, {Key: "2#2016-06-02#9"}}
-	q, ok := ZonePickQuality(picks, map[string]bool{"1": true, "2": true}, map[string]bool{"2016-06-02": true}, o, actual)
+	q, ok := ZonePickQuality(picks, map[string]bool{"1": true, "2": true}, map[string]bool{"2016-06-02": true}, o, actual, false)
 	if !ok || math.Abs(q-9) > 1e-9 {
 		t.Fatalf("gain %.3f, %v: the picks had 100 rides, the baseline's 10", q, ok)
 	}
-	if _, ok := ZonePickQuality(picks, map[string]bool{"1": true}, map[string]bool{"2016-07-01": true}, o, actual); ok {
+	if _, ok := ZonePickQuality(picks, map[string]bool{"1": true}, map[string]bool{"2016-07-01": true}, o, actual, false); ok {
 		t.Fatal("a quality was read with no rows after the origin")
+	}
+	slow, ok := ZonePickQuality([]Unit{{Key: "1#2016-06-02#8"}}, map[string]bool{"1": true, "2": true}, map[string]bool{"2016-06-02": true}, o, actual, true)
+	if !ok || math.Abs(slow-(-0.9)) > 1e-9 {
+		t.Fatalf("speed gain %.3f, %v: the pick moved at 10, the baseline's slowest last-week hour at 100 now", slow, ok)
 	}
 }
 

@@ -217,7 +217,11 @@ def write_practice_forecast(
 ) -> dict[str, Any] | None:
     """A practice train run on a past origin writes the forecast its saved models make at that
     origin to the replay table, so the score block can pick from it; the shown forecast stays."""
-    from ceap_jobs.find.common import Judge, finder_table, write_finder
+    from datetime import UTC, datetime
+
+    from pyspark.sql import functions as sf
+
+    from ceap_jobs.find.common import VERSION, Judge, conform, finder_columns, finder_table, stamp
     from ceap_jobs.find.forecast.job import REPLAY
 
     origin = origin_of(ctx.flow)
@@ -228,9 +232,20 @@ def write_practice_forecast(
     run_id = practice_run_id(ctx.flow["recipeId"], int(data["newModel"]))
     run = finder_run(ctx, table, int(data["dataVersion"]), REPLAY, run_id)
     judge = Judge("recipe_practice_forecast", 0.0, 0.0, True)
-    written = write_finder(ctx.spark, ctx.spark.createDataFrame(rows), run, judge)
+    stamped = stamp(ctx.spark.createDataFrame(rows), run, judge, datetime.now(UTC))
+    out = conform(stamped, finder_columns(REPLAY)).cache()
+    target = finder_table(run.catalog, table, REPLAY)
+    if not ctx.spark.catalog.tableExists(target):
+        try:
+            out.limit(0).writeTo(target).using("iceberg").partitionedBy(sf.col(VERSION)).create()
+        except Exception:  # noqa: BLE001 another run created it first
+            if not ctx.spark.catalog.tableExists(target):
+                raise
+    ctx.spark.sql(f"DELETE FROM {target} WHERE run_id = '{run_id}'")
+    out.writeTo(target).append()
+    written = out.count()
     return {
-        "table": finder_table(run.catalog, table, REPLAY).rsplit(".", 1)[-1],
+        "table": target.rsplit(".", 1)[-1],
         "runId": run.run_id,
         "origin": panel.time(panel.steps - 1).isoformat(),
         "rows": written,
