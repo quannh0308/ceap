@@ -68,30 +68,40 @@ func listValue(op string, v any) any {
 // brief, a grain of that table and measures from that table's list.
 func (b *Brief) misfit(idea Idea) string {
 	for _, c := range idea.Checks {
-		p := c.Plan
-		if p == nil {
+		if c.Plan == nil {
 			continue
 		}
-		i := slices.IndexFunc(b.Tables, func(t BriefTable) bool { return t.Name == p.Table })
-		if i < 0 {
-			return fmt.Sprintf("table %q is not in the brief's tables", p.Table)
-		}
-		t := b.Tables[i]
-		if t.Cube && len(t.Grains) > 0 && !slices.ContainsFunc(t.Grains, func(g BriefGrain) bool { return g.Name == p.Grain }) {
-			return fmt.Sprintf("grain %q is not one of %s's grains", p.Grain, t.Name)
-		}
-		for _, m := range p.Measures {
-			if !slices.Contains(t.Measures, m.Measure) {
-				return fmt.Sprintf("measure %q is not in %s's measures list", m.Measure, t.Name)
-			}
-		}
-		for _, f := range p.Filters {
-			if t.Cube && !strings.Contains(f.Column, ".") && !slices.ContainsFunc(t.Grains, func(g BriefGrain) bool { return slices.Contains(g.Keys, f.Column) }) {
-				return fmt.Sprintf("column %q is not a key of any of %s's grains", f.Column, t.Name)
-			}
+		if why := b.planMisfit(c.Plan); why != "" {
+			return why
 		}
 	}
 	return ""
+}
+
+func (b *Brief) planMisfit(p *askceap.Plan) string {
+	i := slices.IndexFunc(b.Tables, func(t BriefTable) bool { return t.Name == p.Table })
+	if i < 0 {
+		return fmt.Sprintf("table %q is not in the brief's tables", p.Table)
+	}
+	t := &b.Tables[i]
+	if t.Cube && len(t.Grains) > 0 && !slices.ContainsFunc(t.Grains, func(g BriefGrain) bool { return g.Name == p.Grain }) {
+		return fmt.Sprintf("grain %q is not one of %s's grains", p.Grain, t.Name)
+	}
+	for _, m := range p.Measures {
+		if !slices.Contains(t.Measures, m.Measure) {
+			return fmt.Sprintf("measure %q is not in %s's measures list", m.Measure, t.Name)
+		}
+	}
+	for _, f := range p.Filters {
+		if t.Cube && !strings.Contains(f.Column, ".") && !t.keeps(f.Column) {
+			return fmt.Sprintf("column %q is not a key of any of %s's grains", f.Column, t.Name)
+		}
+	}
+	return ""
+}
+
+func (t *BriefTable) keeps(column string) bool {
+	return slices.ContainsFunc(t.Grains, func(g BriefGrain) bool { return slices.Contains(g.Keys, column) })
 }
 
 // fitIdeas keeps the ideas the brief can check and returns the others with why; the reasons are what a repair asks the
