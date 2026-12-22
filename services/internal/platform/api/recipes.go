@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
@@ -74,13 +75,13 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 	if err != nil {
 		return nil, err
 	}
-	list, err := d.Store.List(ctx, req.Id)
+	list, f, err := s.familyRecipes(ctx, d, req.Id)
 	if err != nil {
 		return nil, err
 	}
 	out := gen.RecipeList{Recipes: []gen.RecipeSummary{}}
 	for _, r := range list {
-		row := gen.RecipeSummary{RecipeId: r.RecipeID, Title: r.Title, Purpose: r.Purpose}
+		row := gen.RecipeSummary{RecipeId: r.RecipeID, Title: plainTitle(f, r.Title), Purpose: r.Purpose}
 		if test := isTestRecipe(r.RecipeID, r.Title); test {
 			row.Test = &test
 		}
@@ -215,10 +216,15 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 	if err != nil {
 		return nil, err
 	}
-	if r.Family != req.Id {
+	f, _, ferr := s.loadFamily(ctx, req.Id)
+	if ferr != nil {
+		f = home.Family{ID: req.Id}
+	}
+	if !inFamily(f, r.Family) {
 		return nil, fmt.Errorf("recipe %s in %s: %w", req.Rid, req.Id, mr.ErrNotFound)
 	}
 	out.Recipe, out.Version, out.Words = recipeJSON(r), shown.Version, wordsOf(r)
+	out.Recipe["title"] = plainTitle(f, r.Title)
 	for _, v := range versions {
 		info := gen.RecipeVersionInfo{Version: v.Version, MadeBy: v.MadeBy, MadeHow: v.MadeHow, At: v.At}
 		if v.From > 0 {
@@ -232,6 +238,13 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 	}
 	if err := s.fillHistory(ctx, d, req.Rid, &out); err != nil {
 		return nil, err
+	}
+	if !slices.ContainsFunc(out.Runs, func(run gen.RecipeRun) bool { return run.Flow == mr.FlowTrain }) {
+		finder, err := s.readFinderRuns(ctx, f, r, shown.Version)
+		if err != nil {
+			return nil, err
+		}
+		out.Runs = append(out.Runs, finder...)
 	}
 	return gen.GetRecipe200JSONResponse(out), nil
 }
