@@ -225,7 +225,7 @@ func (c *Checked) valuePhrase(m Measure, v float64) string {
 	case kind == "share" || kind == "avg" && c.flagColumn(m.Column):
 		return formatPercent(v * 100)
 	case c.countLike(m):
-		return formatNumber(v, true) + " " + c.countNoun(m.Name) + c.distinctBy(m) + c.countedLabel(m)
+		return formatNumber(v, true) + " " + oneOf(c.countNoun(m.Name), v) + c.distinctBy(m) + c.countedLabel(m)
 	}
 	if t, ok := c.tenthsPhrase(m, v); ok {
 		return t
@@ -418,6 +418,15 @@ func thousands(digits string) string {
 
 // genericCounts are count names that say nothing of what is counted; the table's own noun says it instead.
 var genericCounts = []string{"rows", "row_count", "count", "n", "cnt", "records", "total", "total_rows", "num_rows"}
+
+// oneOf is a count's noun for its number: 1 trip, 2 trips.
+func oneOf(noun string, v float64) string {
+	if v != 1 {
+		return noun
+	}
+	i := strings.LastIndex(noun, " ")
+	return noun[:i+1] + singular(noun[i+1:])
+}
 
 // countedLabel says what a cube's label or payment count counts when the count's name does not: "44,216,279 rides
 // paid in cash", "532 transactions with fraud".

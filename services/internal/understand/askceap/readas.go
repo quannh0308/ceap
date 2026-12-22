@@ -745,11 +745,7 @@ func DefaultText(c *Checked, r *Result) string {
 		if len(c.Plan.Groups) == 0 || i >= 10 {
 			break
 		}
-		var ms []string
-		for _, m := range c.Plan.Measures {
-			ms = append(ms, "{"+numberName(m.Name, g.Keys)+"}")
-		}
-		lines = append(lines, fmt.Sprintf("%s: %s.", keyText(g.Keys), strings.Join(ms, ", ")))
+		lines = append(lines, c.groupLine(g))
 	}
 	for _, m := range c.Plan.Measures {
 		if _, ok := r.Total.value(m.Name); ok && len(c.Plan.Groups) > 0 {
@@ -764,6 +760,19 @@ func DefaultText(c *Checked, r *Result) string {
 
 // oneLine is the sentence of one measure with no groups and what it counted: "There were {rides} in {month_2012_05}."
 // or "The mean fare amount in {month_2012_02} was {mean_fare}.".
+// groupLine is one group's line of the default text: its values, then its measures; a group with no value is said by
+// its measures' phrases, which name it.
+func (c *Checked) groupLine(g Group) string {
+	var ms []string
+	for _, m := range c.Plan.Measures {
+		ms = append(ms, "{"+numberName(m.Name, g.Keys)+"}")
+	}
+	if c.blank && len(g.Keys) == 1 && blankKey(g.Keys[0]) {
+		return capitalize(strings.Join(ms, ", ")) + "."
+	}
+	return fmt.Sprintf("%s: %s.", keyText(g.Keys), strings.Join(ms, ", "))
+}
+
 // keyText is a group's values in words, with an empty value read as no value.
 func keyText(keys []string) string {
 	out := make([]string, len(keys))

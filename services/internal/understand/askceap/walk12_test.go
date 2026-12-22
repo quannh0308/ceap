@@ -122,7 +122,7 @@ func TestWalk12ATopGroupThatIsBlankShowsTheNextAndNamesIt(t *testing.T) {
 	}
 	p := BuildPhrases(&c, BuildNumbers(&c, r))
 	got := FillCode(DefaultText(&c, r), p)
-	if !strings.Contains(got, "no value: 2,905,125 payments with no value for merchant state.") || !strings.Contains(got, "CA: 2,603,332 payments.") {
+	if !strings.Contains(got, "2,905,125 payments with no value for merchant state.") || !strings.Contains(got, "CA: 2,603,332 payments.") {
 		t.Fatalf("%q", got)
 	}
 }
@@ -137,6 +137,9 @@ func TestWalk12ACountsUseTheTableNounAndNoDecimals(t *testing.T) {
 	}
 	r := &Result{Groups: []Group{{Values: map[string]float64{"churned_customers": 400}, Rows: 400}}}
 	if got := BuildPhrases(&c, BuildNumbers(&c, r))["churned_customers"]; got != "400 churned customers" {
+		t.Fatalf("%q", got)
+	}
+	if got := oneOf("taxi trips", 1); got != "taxi trip" {
 		t.Fatalf("%q", got)
 	}
 	for name, want := range map[string]string{"fraud_count": "fraud", "days_over_30c": "days", "rides_in_2016": "rides", "days_with_rain": "days with rain", "count_of_trips": "trips", "people": "people"} {
