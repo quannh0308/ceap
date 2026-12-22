@@ -495,10 +495,16 @@ func (c *Checked) checkGroup(g string) error {
 		return err
 	case col.Time:
 		return refuse("group the time column %s by hour, day, month or year", g)
-	case col.Distinct > MaxValues:
-		return refuse("%s holds %d values; a group holds at most %d", g, col.Distinct, MaxValues)
+	case col.Distinct > MaxValues && !c.ranked():
+		return refuse("%s holds %d values; a group holds at most %d, or order by a measure for the top groups", g, col.Distinct, MaxValues)
 	}
 	return nil
+}
+
+// ranked says the plan orders its groups by one of its measures, so it reads only its top groups: "which city had the
+// most payments" may group a column with many values.
+func (c *Checked) ranked() bool {
+	return len(c.Plan.Order) > 0 && slices.ContainsFunc(c.Plan.Measures, func(m Measure) bool { return m.Name == c.Plan.Order[0].Column })
 }
 
 // cubeColumn is a column a cube plan may group or filter on: a key of its grain, year, or a lookup column.

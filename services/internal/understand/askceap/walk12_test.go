@@ -173,3 +173,17 @@ func TestWalk12ASelfCheckRecordsTheRefusedPlan(t *testing.T) {
 		t.Fatalf("%v", ans.Limits)
 	}
 }
+
+func TestWalk12ARankedTopGroupsMayReadAColumnWithManyValues(t *testing.T) {
+	s := walk12Scope()
+	s.Tables[2].Columns = append(s.Tables[2].Columns, Column{Name: "merchant_city", Words: "merchant city", Type: "string", Distinct: 13519})
+	ranked := Plan{Table: "ds_payments", Measures: []Measure{{Name: "payments", Measure: "count"}}, Groups: []string{"merchant_city"}, Order: []Order{{Column: "payments", Desc: true}}, Limit: 1}
+	if _, err := checkAgainst(s, "Which merchant city had the most payments?", ranked); err != nil {
+		t.Fatal(err)
+	}
+	ranked.Order = nil
+	ranked.Limit = 100
+	if _, err := Check(s, ranked); err == nil {
+		t.Fatal("a plan that reads every one of 13,519 groups passed")
+	}
+}
