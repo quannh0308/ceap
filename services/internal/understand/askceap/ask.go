@@ -199,7 +199,7 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 		return a.answerQuestion(c, id, r.QuestionID, cause), nil
 	case ReplyCannot:
 		slog.InfoContext(ctx, "model cannot", "reason", r.Reason)
-		if counted := countedNoun(c.Scope, c.Request.Text, r.Reason); counted != "" {
+		if counted := falseReason(c.Scope, c.Request.Text, r.Reason); counted != "" {
 			return a.retryPlan(ctx, c, id, counted, cause)
 		}
 		return cannot(id, cannotReason(r.Reason)), nil
@@ -222,7 +222,7 @@ func (a *Asker) retryPlan(ctx context.Context, c *Call, id, reason string, cause
 		return Answer{}, err
 	}
 	if retry.Kind != ReplyPlan {
-		if countedNoun(c.Scope, c.Request.Text, retry.Reason) != "" {
+		if falseReason(c.Scope, c.Request.Text, retry.Reason) != "" {
 			slog.InfoContext(ctx, "model cannot again", "reason", retry.Reason)
 			return cannot(id, NoSafeQuery), nil
 		}
@@ -244,28 +244,61 @@ func planJSON(p *Plan) string {
 
 var (
 	missingColumn = regexp.MustCompile(`(?i)\b(no|not|lacks?|without|missing|none)\b[^.]*\b(columns?|identifiers?|ids?|fields?|keys?)\b`)
+	reasonClause  = regexp.MustCompile(`[.,;:—]|\b(but|and|only|while)\b`)
 	countAsked    = regexp.MustCompile(`(?i)\b(how many|number of|count|distinct|different|unique)\b`)
 )
 
-// countedNoun is the refusal for a cannot to a count question whose reason says a table has no column for a thing it
-// does count, such as customers on an order line table that counts them by a key column it does not list: that
-// reason is false.
-func countedNoun(s *Scope, text, reason string) string {
-	if !countAsked.MatchString(text) || !missingColumn.MatchString(reason) {
+// falseReason is the refusal for a cannot whose reason says a column is missing that the schema holds: a listed
+// column named by its name or words, or a thing a base table counts by a key column it does not list, such as
+// customers on an order line table. That reason is false, so the model is asked again.
+func falseReason(s *Scope, text, reason string) string {
+	claim := missingClaims(reason)
+	if claim == "" {
 		return ""
 	}
 	for i := range s.Tables {
-		t := &s.Tables[i]
-		if t.Cube {
-			continue
+		if r := listedColumnNamed(&s.Tables[i], claim); r != "" {
+			return r
 		}
-		counts := countedNouns(t)
-		for _, noun := range slices.Sorted(maps.Keys(counts)) {
-			if containsWord(reason, noun) || containsWord(reason, strings.TrimSuffix(noun, "s")) {
-				return fmt.Sprintf("that reason is false: table %s counts distinct %s by a key column it does not list. "+
-					"For how many distinct, different or unique %s, plan {\"name\":%q,\"measure\":%q} on %s with no column; "+
-					"code counts the distinct keys and never shows one. A question about one of them still gets cannot", t.Name, noun, noun, strings.ReplaceAll(noun, " ", "_"), counts[noun], t.Name)
+		if r := countedNounNamed(&s.Tables[i], text, claim); r != "" {
+			return r
+		}
+	}
+	return ""
+}
+
+// missingClaims are the clauses of a reason that say a column is missing.
+func missingClaims(reason string) string {
+	var claims []string
+	for _, clause := range reasonClause.Split(reason, -1) {
+		if missingColumn.MatchString(clause) {
+			claims = append(claims, clause)
+		}
+	}
+	return strings.Join(claims, ". ")
+}
+
+func listedColumnNamed(t *Table, claim string) string {
+	for _, col := range visible(t.Columns) {
+		for _, name := range []string{col.Name, strings.ReplaceAll(col.Name, "_", " "), col.Words} {
+			if len(name) >= 4 && containsWord(claim, name) {
+				return fmt.Sprintf("that reason is false: table %s has the column %s; plan with it, or reply cannot for another reason", t.Name, col.Name)
 			}
+		}
+	}
+	return ""
+}
+
+func countedNounNamed(t *Table, text, claim string) string {
+	if t.Cube || !countAsked.MatchString(text) {
+		return ""
+	}
+	counts := countedNouns(t)
+	for _, noun := range slices.Sorted(maps.Keys(counts)) {
+		if containsWord(claim, noun) || containsWord(claim, strings.TrimSuffix(noun, "s")) {
+			return fmt.Sprintf("that reason is false: table %s counts distinct %s by a key column it does not list. "+
+				"For how many distinct, different or unique %s, plan {\"name\":%q,\"measure\":%q} on %s with no column; "+
+				"code counts the distinct keys and never shows one. A question about one of them still gets cannot", t.Name, noun, noun, strings.ReplaceAll(noun, " ", "_"), counts[noun], t.Name)
 		}
 	}
 	return ""

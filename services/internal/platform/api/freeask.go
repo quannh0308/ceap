@@ -248,6 +248,7 @@ func dataDate(t *business.Table, column string) string {
 func baseTable(f home.Family, t *business.Table) askceap.Table {
 	out := askceap.Table{Name: "ds_" + t.Dataset, Dataset: t.Dataset, Version: t.Version, Noun: f.Nouns[t.Dataset], Rows: t.Rows, Bytes: t.Rows * bytesPerRow, Units: map[string]string{},
 		PeopleFree: !holdsPeople(t), MainTime: t.Time}
+	out.Reading, out.Series, _ = cube.MeasureSeries(*t)
 	hidden := cube.HiddenColumns(*t)
 	for i := range t.Columns {
 		c := &t.Columns[i]

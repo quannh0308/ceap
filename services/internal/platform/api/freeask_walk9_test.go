@@ -33,3 +33,17 @@ func TestAChargeEachMonthIsNotInMonths(t *testing.T) {
 		}
 	}
 }
+
+func TestAMeasurementTableNamesItsSeriesFromItsProfile(t *testing.T) {
+	lo, hi := "20230101", "20231231"
+	weather := business.Table{Dataset: "weather_central_park", Version: 2, Time: "date",
+		Columns: []dataset.ColumnProfile{{Name: "id", Type: "string", DistinctCount: 1}, {Name: "date", Type: "bigint", Min: &lo, Max: &hi},
+			{Name: "element", Type: "string", DistinctCount: 4}, {Name: "data_value", Type: "bigint"}}}
+	if got := baseTable(home.Family{}, &weather); got.Series != "element" || got.Reading != "data_value" {
+		t.Fatalf("weather: %q %q", got.Series, got.Reading)
+	}
+	shop := business.Table{Dataset: "online_retail_full", Version: 2, Columns: []dataset.ColumnProfile{{Name: "invoice_date", Type: "timestamp"}, {Name: "quantity", Type: "bigint"}}}
+	if got := baseTable(home.Family{}, &shop); got.Series != "" {
+		t.Fatalf("shop: %q", got.Series)
+	}
+}

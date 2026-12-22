@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/understand/cube"
 )
 
 // ReadAs is the line code renders from the canonical plan, so a person sees what question CEAP answered.
@@ -285,6 +287,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return CheckNamedValues(text, s, c) },
 		func() error { return CheckChangeAsked(text, c) },
 		func() error { return CheckAskedFilters(text, c) },
+		c.checkOneSeries,
 		func() error { return CheckStartTime(text, c) },
 		func() error { return CheckPaymentAsked(text, s, c) },
 		func() error { return c.checkCodeHomes(text) },
@@ -295,6 +298,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		}
 	}
 	c.Notes = append(c.Notes, c.everydayNotes(text)...)
+	c.Notes = append(c.Notes, c.seriesNotes(strings.ToLower(text))...)
 	return nil
 }
 
@@ -485,11 +489,57 @@ func CheckAskedFilters(text string, c *Checked) error {
 		if f.Column == "kind" && c.Grain.ByKind || f.Column == GroupYear || f.Column == "month" || f.Column == "day" || f.Column == "hour" {
 			continue
 		}
+		if c.seriesPick(f) {
+			continue
+		}
 		if !c.filterAsked(low, f) {
 			return refuse("the plan filters %s on %v, which the question does not ask for", f.Column, f.Value)
 		}
 	}
 	return nil
+}
+
+// seriesPick says whether a filter picks the one series a measurement plan reads its readings in, such as element =
+// TMIN for the lowest reading: readings of different series cannot be mixed, so the plan must pick one, and the
+// answer says which it read.
+func (c *Checked) seriesPick(f Filter) bool {
+	if c.Table.Series == "" || f.Column != c.Table.Series || f.Op != "=" || !c.readsReading() {
+		return false
+	}
+	_, text := f.Value.(string)
+	return text
+}
+
+func (c *Checked) readsReading() bool {
+	for _, m := range c.Plan.Measures {
+		if m.Column == c.Table.Reading {
+			return true
+		}
+	}
+	return slices.ContainsFunc(c.Plan.Filters, func(f Filter) bool { return f.Column == c.Table.Reading })
+}
+
+// checkOneSeries refuses a plan that reads a measurement table's readings across its series: a count of readings
+// over 35 that mixes temperatures with humidity answers no question.
+func (c *Checked) checkOneSeries() error {
+	if c.Table.Series == "" || !c.readsReading() || slices.Contains(c.Plan.Groups, c.Table.Series) {
+		return nil
+	}
+	if slices.ContainsFunc(c.Plan.Filters, c.seriesPick) {
+		return nil
+	}
+	return refuse("column %s holds readings of different kinds; filter %s = the one kind whose readings answer the question, or group by %s", c.Table.Reading, c.Table.Series, c.Table.Series)
+}
+
+// seriesNotes say which series a measurement plan read when the question does not name it.
+func (c *Checked) seriesNotes(low string) []string {
+	var out []string
+	for _, f := range c.Plan.Filters {
+		if v := fmt.Sprint(f.Value); c.seriesPick(f) && !namesValue(low, v) && !namesEveryday(low, v) {
+			out = append(out, fmt.Sprintf("CEAP read the question as the %s readings (%s %s).", cube.ElementName(v), c.columnWords(f.Column), v))
+		}
+	}
+	return out
 }
 
 func (c *Checked) filterAsked(low string, f Filter) bool {

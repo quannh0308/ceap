@@ -93,6 +93,16 @@ func measureColumns(t business.Table) (value, variable, place string) {
 	return value, variable, place
 }
 
+// MeasureSeries are a measurement table's value column and the column that says what each row's value measures, such
+// as data_value and element; ok is false on any other table.
+func MeasureSeries(t business.Table) (value, series string, ok bool) {
+	if Shape(t) != ShapeMeasure {
+		return "", "", false
+	}
+	value, series, _ = measureColumns(t)
+	return value, series, true
+}
+
 // isMeasure is readings over time: a time, a numeric value and the variable each row measures, with no fare and no
 // log level.
 func isMeasure(t business.Table) bool {

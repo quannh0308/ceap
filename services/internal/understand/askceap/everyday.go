@@ -39,44 +39,14 @@ func everydayValue(values []string, s string) (string, bool) {
 	return "", false
 }
 
-// everydayExtremes are the side words that name a daily high or low next to a temperature word, as in "30 degrees
-// max", and the words that name one alone, as in "how cold did it get".
-var everydayExtremes = map[string]struct{ side, alone []string }{
-	"tmax": {side: []string{"max", "maximum", "highest", "high", "peak"}, alone: []string{"hottest", "warmest", "how hot", "how warm"}},
-	"tmin": {side: []string{"min", "minimum", "lowest", "low"}, alone: []string{"coldest", "coolest", "how cold", "how cool"}},
-}
-
-var temperatureWord = regexp.MustCompile(`(^|[^\pL])(temperatures?|degrees?|celsius|fahrenheit)($|[^\pL])|°`)
-
 // namesEveryday says whether a question names a value by one of its everyday words.
 func namesEveryday(low, v string) bool {
-	_, ok := everydayWordIn(low, v)
-	return ok
-}
-
-// everydayWordIn is the everyday word by which a question names a value, such as phone for call or "max" next to
-// "degrees" for TMAX.
-func everydayWordIn(low, v string) (string, bool) {
 	for _, w := range everydayWords[strings.ToLower(v)] {
 		if namesWord(low, w) {
-			return w, true
+			return true
 		}
 	}
-	e := everydayExtremes[strings.ToLower(v)]
-	for _, w := range e.alone {
-		if namesWord(low, w) {
-			return w, true
-		}
-	}
-	if !temperatureWord.MatchString(low) {
-		return "", false
-	}
-	for _, w := range e.side {
-		if regexp.MustCompile(`(^|[^\pL])` + w + `($|[^\pL])`).MatchString(low) {
-			return w, true
-		}
-	}
-	return "", false
+	return false
 }
 
 // namesWord says whether a text holds a word or one of its plain English forms: rain in "rainy days", "rains" or
@@ -91,11 +61,14 @@ func (c *Checked) everydayNotes(text string) []string {
 	var out []string
 	for _, f := range c.Plan.Filters {
 		for _, v := range filterValues(f) {
-			if namesValue(low, v) {
+			if namesValue(low, v) || !namesEveryday(low, v) {
 				continue
 			}
-			if w, ok := everydayWordIn(low, v); ok {
-				out = append(out, "CEAP read "+w+" in the question as "+c.columnWords(f.Column)+" "+v+".")
+			for _, w := range everydayWords[strings.ToLower(v)] {
+				if namesWord(low, w) {
+					out = append(out, "CEAP read "+w+" in the question as "+c.columnWords(f.Column)+" "+v+".")
+					break
+				}
 			}
 		}
 	}

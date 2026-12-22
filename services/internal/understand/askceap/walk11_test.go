@@ -6,30 +6,25 @@ import (
 	"testing"
 )
 
-func TestWalk11ADailyHighOrLowIsNamedWithoutItsElementWords(t *testing.T) {
-	for text, element := range map[string]string{
-		"Days over 30 degrees max in Central Park in 2023": "TMAX",
-		"How cold did it get in Central Park in 2023?":     "TMIN",
-		"How hot did it get in Central Park in 2023?":      "TMAX",
+func TestWalk11AMeasurementPlanPicksOneSeries(t *testing.T) {
+	for text, plan := range map[string]Plan{
+		"Days over 30 degrees max in Central Park in 2023": {Table: "ds_weather_central_park", Measures: []Measure{{Name: "days", Measure: "count"}}, Limit: 1,
+			Filters: []Filter{{Column: "element", Op: "=", Value: "TMAX"}, {Column: "data_value", Op: ">", Value: 300.0}, {Column: "year:date", Op: "=", Value: "2023"}}},
+		"How cold did it get in Central Park in 2023?": {Table: "ds_weather_central_park", Measures: []Measure{{Name: "low", Measure: "min", Column: "data_value"}}, Limit: 1,
+			Filters: []Filter{{Column: "element", Op: "=", Value: "TMIN"}, {Column: "year:date", Op: "=", Value: "2023"}}},
 	} {
-		filters := []Filter{{Column: "element", Op: "=", Value: element}, {Column: "year:date", Op: "=", Value: "2023"}}
-		if strings.Contains(text, "30") {
-			filters = append(filters, Filter{Column: "data_value", Op: ">", Value: 300.0})
-		}
-		c := checkWalk10(t, text, Plan{Table: "ds_weather_central_park", Measures: []Measure{{Name: "days", Measure: "count"}}, Limit: 1, Filters: filters})
-		if !strings.Contains(strings.Join(c.Notes, " "), "as element "+element) {
+		c := checkWalk10(t, text, plan)
+		if !strings.Contains(strings.Join(c.Notes, " "), "CEAP read the question as the daily") {
 			t.Fatalf("%s: %v", text, c.Notes)
 		}
 	}
-	for _, text := range []string{"Days over 30 degrees in Central Park in 2023", "How many days had high rain in 2023?"} {
-		c, err := Check(walk10Scope(), Plan{Table: "ds_weather_central_park", Measures: []Measure{{Name: "days", Measure: "count"}}, Limit: 1,
-			Filters: []Filter{{Column: "element", Op: "=", Value: "TMAX"}}})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := CheckAskedFilters(text, &c); err == nil {
-			t.Fatalf("%s read as TMAX", text)
-		}
+	c, err := Check(walk10Scope(), Plan{Table: "ds_weather_central_park", Measures: []Measure{{Name: "days", Measure: "count"}}, Limit: 1,
+		Filters: []Filter{{Column: "element", Op: "=", Value: "TMAX"}, {Column: "year:date", Op: "=", Value: "2023"}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckAskedFilters("How many days in 2023?", &c); err == nil {
+		t.Fatal("a series filter that reads no reading passed")
 	}
 }
 
@@ -49,13 +44,13 @@ func TestWalk11AYearHeldByTheMonthIsDropped(t *testing.T) {
 func TestWalk11AFalseMissingColumnReasonIsAskedAgain(t *testing.T) {
 	s := walk10Scope()
 	reason := "The order line table has no customer identifier column listed, so unique customers cannot be counted."
-	if got := countedNoun(s, "How many different customers placed orders in 2010?", reason); !strings.Contains(got, `"measure":"count"`) || !strings.Contains(got, "ds_online_retail_full") {
+	if got := falseReason(s, "How many different customers placed orders in 2010?", reason); !strings.Contains(got, `"measure":"count"`) || !strings.Contains(got, "ds_online_retail_full") {
 		t.Fatalf("%q", got)
 	}
-	if countedNoun(s, "Which customer spent the most?", reason) != "" {
+	if falseReason(s, "Which customer spent the most?", reason) != "" {
 		t.Fatal("a question about one customer was asked again")
 	}
-	if countedNoun(s, "How many different customers placed orders?", "CEAP never answers about one customer.") != "" {
+	if falseReason(s, "How many different customers placed orders?", "CEAP never answers about one customer.") != "" {
 		t.Fatal("a true reason was refused")
 	}
 
@@ -67,5 +62,34 @@ func TestWalk11AFalseMissingColumnReasonIsAskedAgain(t *testing.T) {
 	}
 	if ans.Text != NoSafeQuery || len(r.model.prompts) != 1 || !strings.Contains(r.model.prompts[0], "that reason is false") {
 		t.Fatalf("%q %v", ans.Text, r.model.prompts)
+	}
+}
+
+func TestWalk11AReasonIsCheckedAgainstTheSchema(t *testing.T) {
+	s := walk10Scope()
+	if got := falseReason(s, "Average invoice size", "There is no invoice column in the order line table."); !strings.Contains(got, "has the column invoice") {
+		t.Fatalf("%q", got)
+	}
+	if got := falseReason(s, "How windy was it in 2023?", "No column holds wind speed, only the date and the element."); got != "" {
+		t.Fatalf("a true reason was refused: %q", got)
+	}
+}
+
+func TestWalk11AReadingCountMixingSeriesIsRefused(t *testing.T) {
+	s := walk10Scope()
+	c, err := Check(s, Plan{Table: "ds_weather_central_park", Measures: []Measure{{Name: "readings", Measure: "count"}}, Limit: 1,
+		Filters: []Filter{{Column: "data_value", Op: ">", Value: 350.0}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := CheckAgainstQuestion("How many readings were above 350?", s, &c); err == nil || !strings.Contains(err.Error(), "filter element") {
+		t.Fatalf("%v", err)
+	}
+}
+
+func TestWalk11AHiddenColumnWithManyValuesIsSomethingToCount(t *testing.T) {
+	tbl := Table{Name: "ds_card_history", Rows: 24937300, Columns: []Column{{Name: "user", Type: "bigint", Distinct: 2000, Hidden: true}, {Name: "card", Type: "bigint", Distinct: 9}}}
+	if got := distinctNouns(&tbl); len(got) != 1 || got[0] != "users" {
+		t.Fatalf("%v", got)
 	}
 }

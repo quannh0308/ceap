@@ -88,6 +88,10 @@ type Table struct {
 	// Keys are the base columns a cube's keys hold, by key: on a log cube kind holds the level, band the template and
 	// extra the source, and text names the base column that holds a template's words when band holds its id.
 	Keys map[string]string `json:"-"`
+	// Series and Reading are a measurement table's columns, found when CEAP profiled it: Series says what each row's
+	// Reading measures, such as element TMAX for data_value 339, so a reading is read only within one series.
+	Series  string `json:"series,omitempty"`
+	Reading string `json:"reading,omitempty"`
 	// Links are the family tables a base table borrows columns from by their keys, such as the order's purchase time
 	// and the product's category on an order line; their columns are listed among the table's own.
 	Links []Lookup `json:"-"`
