@@ -100,7 +100,12 @@ type Peak struct {
 	At              time.Time
 	Value           float64
 	Peaks           int64
+	// First and Last are the first and last time the forecast covers.
+	First, Last time.Time
 }
+
+// now is the clock the card reads to tell a forecast of past days from one of the days ahead.
+var now = time.Now
 
 // Group is one group of the segments finder.
 type Group struct {
@@ -215,14 +220,30 @@ func forecastItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	if p == nil || p.At.IsZero() {
 		return Item{}, false
 	}
+	past := !p.Last.IsZero() && p.Last.Before(now())
 	if p.Measure == readingMeasure {
-		text := fmt.Sprintf("The forecast's highest day ahead for %s: %s on %s.", cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), p.At.Format("Mon 2 Jan 2006"))
+		if !cube.KnownElement(p.Series) {
+			return Item{}, false
+		}
+		text := fmt.Sprintf("The forecast's highest %s ahead: %s on %s.", cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), p.At.Format("Mon 2 Jan 2006"))
+		if past {
+			text = fmt.Sprintf("%s; its highest %s is %s on %s.", pastSpan(p), cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), p.At.Format("Mon 2 Jan"))
+		}
 		return Item{Finder: Forecast, Text: text, Chip: "Forecast, backtest", Link: link(Forecast)}, true
 	}
 	where, place := placeOf(p.Series, names)
 	text := fmt.Sprintf("The forecast's busiest hour ahead: %s on %s at %s, with %s %s expected.", where, p.At.Format("Mon 2 Jan 2006"), p.At.Format("15:04"),
 		round(p.Value), measureWord(p.Measure))
+	if past {
+		text = fmt.Sprintf("%s; its busiest hour is %s on %s at %s, with %s %s expected.", pastSpan(p), where, p.At.Format("Mon 2 Jan"), p.At.Format("15:04"),
+			round(p.Value), measureWord(p.Measure))
+	}
 	return Item{Finder: Forecast, Text: text, Chip: "Forecast, backtest", Link: link(Forecast), Place: place}, true
+}
+
+// pastSpan says that a forecast covers days that are past, the days just after the data ends, not the days ahead.
+func pastSpan(p *Peak) string {
+	return fmt.Sprintf("The forecast covers %s to %s, the days just after the data ends, not the days ahead", p.First.Format("2 Jan 2006"), p.Last.Format("2 Jan 2006"))
 }
 
 func segmentsItem(out Outputs, _ cube.ZoneNames) (Item, bool) {
@@ -241,6 +262,11 @@ func segmentsItem(out Outputs, _ cube.ZoneNames) (Item, bool) {
 	text := fmt.Sprintf("%s kinds of %s, the largest with %s.", spell(len(groups)), kind, plural2(groups[0].Size, groups[0].Kind))
 	if len(named) == len(groups) {
 		text = fmt.Sprintf("%s kinds of %s: %s.", spell(len(groups)), kind, joinNames(named))
+	}
+	if len(named) == len(groups) && strings.Contains(GroupName(named[0]), ",") {
+		largest := strings.ReplaceAll(GroupName(named[0]), ", ", " and ")
+		text = fmt.Sprintf("Of %s kinds of %s, the largest, %s, have %s.", strings.ToLower(spell(len(groups))), kind, plural2(groups[0].Size, groups[0].Kind),
+			strings.ToLower(largest[:1])+largest[1:])
 	}
 	return Item{Finder: Segments, Text: text, Link: link(Segments)}, true
 }

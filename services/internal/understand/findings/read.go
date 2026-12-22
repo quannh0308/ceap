@@ -80,7 +80,7 @@ func outputSQL(dataset string, version int, r Run) string {
 	t := table(dataset, r.Finder)
 	switch r.Finder {
 	case Forecast:
-		return fmt.Sprintf(`SELECT measure, series, CAST(at AS varchar), value, count(*) OVER () FROM %s %s AND (peak OR grain = 'element_day') AND method = 'xgboost' AND band = '1-7' ORDER BY peak DESC, series = 'TMAX' DESC, value DESC LIMIT 1`, t, where)
+		return fmt.Sprintf(`SELECT measure, series, CAST(at AS varchar), value, count(*) OVER (), CAST(min(at) OVER () AS varchar), CAST(max(at) OVER () AS varchar) FROM %s %s AND (peak OR grain = 'element_day') AND method = 'xgboost' AND band = '1-7' ORDER BY peak DESC, series = 'TMAX' DESC, value DESC LIMIT 1`, t, where)
 	case Segments:
 		return fmt.Sprintf(`SELECT entity_kind, coalesce(name, ''), size FROM %s %s AND row_kind = 'group' ORDER BY size DESC LIMIT 12`, t, where)
 	case Anomalies:
@@ -98,6 +98,9 @@ func readRows(out *Outputs, finder string, rows []readout.Row) {
 		if len(rows) > 0 && len(rows[0]) >= 5 {
 			r := rows[0]
 			out.Peak = &Peak{Measure: r[0], Series: r[1], At: readTime(r[2]), Value: readFloat(r[3]), Peaks: int64(readFloat(r[4]))}
+			if len(r) >= 7 {
+				out.Peak.First, out.Peak.Last = readTime(r[5]), readTime(r[6])
+			}
 		}
 	case Segments:
 		for _, r := range rows {

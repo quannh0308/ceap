@@ -96,6 +96,8 @@ type Plan struct {
 	Places int64 `json:"places,omitempty"`
 	// PlaceName is the one place of a measurement table that has only one, such as its station id.
 	PlaceName string `json:"placeName,omitempty"`
+	// Year is the year the family's name gives, which a measurement story tells when the readings hold all of it.
+	Year int `json:"year,omitempty"`
 }
 
 // TimeLink is a date column of another table and the key that joins it.

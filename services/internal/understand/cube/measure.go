@@ -33,6 +33,7 @@ var (
 	variableName = regexp.MustCompile(`(?i)^element$|^variable$|^parameter$|^metric$|^measure(ment)?_type$|^quantity$|^sensor_type$`)
 	stationName  = regexp.MustCompile(`(?i)station|sensor|site|device|location|^id$`)
 	dayNumName   = regexp.MustCompile(`(?i)date|day`)
+	yearInName   = regexp.MustCompile(`\b(18|19|20)\d\d\b`)
 )
 
 // Element is what a reading code holds: its words, how many raw units make one shown unit, and the shown unit.
@@ -133,10 +134,7 @@ func tellMeasure(ctx context.Context, q readout.QueryRunner, p Plan, places int6
 		return nil, err
 	}
 	out := []Statement{coverage(p, spans, first, last, places)}
-	year := last.Year()
-	if last.Month() != time.December || last.Day() != 31 {
-		year--
-	}
+	year := storyYear(p.Year, first, last)
 	if year < first.Year() {
 		return out, nil
 	}
@@ -158,6 +156,28 @@ func tellMeasure(ctx context.Context, q readout.QueryRunner, p Plan, places int6
 		out = append(out, s)
 	}
 	return out, nil
+}
+
+// storyYear is the year the family's name gives when the readings hold all of it, else the last full year.
+func storyYear(named int, first, last time.Time) int {
+	full := last.Year()
+	if last.Month() != time.December || last.Day() != 31 {
+		full--
+	}
+	if named > first.Year() && named <= full {
+		return named
+	}
+	return full
+}
+
+// NamedYear is the one year a family's name gives, such as 2023 in "NOAA 2023", or 0.
+func NamedYear(name string) int {
+	years := yearInName.FindAllString(strings.ReplaceAll(name, "_", " "), -1)
+	if len(years) != 1 {
+		return 0
+	}
+	y, _ := strconv.Atoi(years[0])
+	return y
 }
 
 // tellYear is the year's hottest stretch and coldest night, and its rain and snow days.
@@ -193,8 +213,6 @@ func placeWords(p Plan, places int64) string {
 	switch {
 	case places > 1:
 		return fmt.Sprintf("across %s %ss", count(float64(places)), placeNoun(p.Place))
-	case places == 1 && p.PlaceName != "":
-		return "at " + placeNoun(p.Place) + " " + p.PlaceName
 	}
 	return ""
 }
@@ -241,10 +259,10 @@ func coverage(p Plan, spans Cells, first, last time.Time, places int64) Statemen
 		SQL: spans.SQL, Cells: spans.Where, Chart: ChartBar, Points: bars, Size: 0.1}
 }
 
-// elementName is a code with its words when CEAP knows it: "PRCP (rain)".
+// elementName is a reading code in words when CEAP knows it: PRCP reads "rain".
 func elementName(code string) string {
 	if e, ok := elements[code]; ok {
-		return code + " (" + e.Words + ")"
+		return e.Words
 	}
 	return code
 }
@@ -437,8 +455,14 @@ func LongestMeasure(tables []business.Table) (Plan, bool) {
 	return best, most >= 0
 }
 
-// ElementName is a reading code with its words when CEAP knows it, such as "TMAX (daily max temperature)".
+// ElementName is a reading code in words when CEAP knows it, such as "daily max temperature" for TMAX.
 func ElementName(code string) string { return elementName(code) }
+
+// ElementTitle is ElementName with a capital first letter, to start a line.
+func ElementTitle(code string) string {
+	w := elementName(code)
+	return strings.ToUpper(w[:1]) + w[1:]
+}
 
 // ReadingValue writes a raw reading in its shown unit when CEAP knows the code: TMAX 350 reads "35.0 °C".
 func ReadingValue(code string, raw float64) string {

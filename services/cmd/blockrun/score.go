@@ -104,7 +104,7 @@ func scoreForecast(ctx context.Context, b *runner.BlockInput) (scored, error) {
 	if len(units) == 0 {
 		return scored{}, permanent("forecast run %s of version %d holds no zone-hour rows", run, version)
 	}
-	words := fmt.Sprintf("Read the forecast of data version %d from %s: %d zone-hours, %d rows.", version, origin[:min(len(origin), 16)], len(units), len(rows))
+	words := fmt.Sprintf("Read the forecast of data version %d %s: %d zone-hours, %d rows.", version, forecastSpanWords(units, origin, world.Now()), len(units), len(rows))
 	if b.Flow.Origin != "" && !strings.HasPrefix(origin, b.Flow.Origin[:min(len(b.Flow.Origin), 10)]) {
 		words += fmt.Sprintf(" No forecast starts at %s, so the newest one is read.", b.Flow.Origin)
 	}
@@ -113,6 +113,25 @@ func scoreForecast(ctx context.Context, b *runner.BlockInput) (scored, error) {
 
 // forecastUnits turns forecast rows into one unit per zone-hour: every measure's value, the main measure's value and
 // 80% bounds as its score, and the peak mark of the rides row, as the peak push reads it.
+// forecastSpanWords says which hours a forecast covers, and that the data ended before them when they are all past.
+func forecastSpanWords(units []Unit, origin string, now time.Time) string {
+	var first, last time.Time
+	for i := range units {
+		at := readAt(units[i].At)
+		if first.IsZero() || at.Before(first) {
+			first = at
+		}
+		if at.After(last) {
+			last = at
+		}
+	}
+	span := fmt.Sprintf("for %s to %s", first.Format("2 Jan 2006 15:04"), last.Format("2 Jan 2006 15:04"))
+	if end := readAt(origin); !end.IsZero() && last.Before(now) {
+		span += fmt.Sprintf(", the hours after the data ended on %s, not the days ahead", end.Format("2 Jan 2006 15:04"))
+	}
+	return span
+}
+
 func forecastUnits(rows [][]string, main string) []Unit {
 	byKey := map[string]*Unit{}
 	var order []string

@@ -215,10 +215,36 @@ func TestReadingsReadInTheirUnitsWithTheirElementsWords(t *testing.T) {
 	}
 	f, _ := forecastItem(out, nil)
 	u, _ := anomaliesItem(out, nil)
-	if f.Text != "The forecast's highest day ahead for TMAX (daily max temperature): 8.2 °C on Mon 14 Dec 2026." {
+	if f.Text != "The forecast's highest daily max temperature ahead: 8.2 °C on Mon 14 Dec 2026." {
 		t.Fatalf("forecast %q", f.Text)
 	}
-	if u.Text != "312 unusual days; the largest: TMAX (daily max temperature) on 26 Jul 1948, 36.1 °C against 29.0 °C expected." {
+	if u.Text != "312 unusual days; the largest: daily max temperature on 26 Jul 1948, 36.1 °C against 29.0 °C expected." {
 		t.Fatalf("unusual %q", u.Text)
+	}
+}
+
+func TestAForecastOfPastDaysSaysWhichDaysItCoversAndAnUnknownSeriesIsLeftOut(t *testing.T) {
+	now = func() time.Time { return time.Date(2026, 12, 22, 0, 0, 0, 0, time.UTC) }
+	defer func() { now = time.Now }()
+	day := func(d int) time.Time { return time.Date(2017, 1, d, 0, 0, 0, 0, time.UTC) }
+	zone := Outputs{Peak: &Peak{Measure: "rides", Series: "161", At: day(3).Add(18 * time.Hour), Value: 797, First: day(1), Last: day(7).Add(23 * time.Hour)}}
+	f, _ := forecastItem(zone, nil)
+	if !strings.HasPrefix(f.Text, "The forecast covers 1 Jan 2017 to 7 Jan 2017, the days just after the data ends, not the days ahead; its busiest hour is") {
+		t.Fatalf("%q", f.Text)
+	}
+	if _, ok := forecastItem(Outputs{Peak: &Peak{Measure: "value", Series: "WDF2", At: day(3), Value: 261}}, nil); ok {
+		t.Fatal("a wind direction series reads as a forecast line")
+	}
+	if got := forecastLines([]readout.Row{{"value", "WDF2", "element_day", "2026-12-13 00:00:00.000 UTC", "261", "200", "300", ""}}, nil, ""); len(got) != 0 {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestGroupsWhoseNamesHoldCommasNameTheLargestInOneSentence(t *testing.T) {
+	out := Outputs{Groups: []Group{{Kind: "zone", Name: "high rides weekday h00, high rides weekend h01", Size: 98},
+		{Kind: "zone", Name: "high rides weekend h18, high rides weekday h18", Size: 93}, {Kind: "zone", Name: "high rides weekday h06, high rides weekend h07", Size: 73}}}
+	item, _ := segmentsItem(out, nil)
+	if strings.Contains(item.Text, ";") || !strings.HasPrefix(item.Text, "Of three kinds of zones, the largest, 98 zones, have high") {
+		t.Fatalf("%q", item.Text)
 	}
 }

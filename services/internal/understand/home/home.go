@@ -71,7 +71,7 @@ func describeFamily(f Family, n Numbers) string {
 	kind := familyKind(f)
 	span := ""
 	if from, to, ok := n.Span(); ok {
-		span = fmt.Sprintf(", %s to %s", from, to)
+		span = ", " + spanWords(from, to)
 	}
 	out := describeKind(kind, n, span)
 	if n.Trimmed > 0 && span != "" {
@@ -91,6 +91,9 @@ func describeKind(kind string, n Numbers, span string) string {
 	case single && n.Tables[0].Noun != "" && n.Tables[0].Noun != "row":
 		if span == "" {
 			return capitalise(Plural(n.Tables[0].Noun)) + "."
+		}
+		if !strings.Contains(span, " to ") {
+			return capitalise(Plural(n.Tables[0].Noun)) + " in " + strings.TrimPrefix(span, ", ") + "."
 		}
 		return capitalise(Plural(n.Tables[0].Noun)) + " from " + strings.TrimPrefix(span, ", ") + "."
 	case single:
@@ -145,7 +148,7 @@ func buildHeadline(x Facts, n Numbers) []Headline {
 		first.Note = strings.ToLower(describeLargest(n)[:1]) + describeLargest(n)[1:]
 	}
 	if from, to, ok := n.Span(); ok {
-		first.Note = strings.TrimPrefix(first.Note+"; "+from+" to "+to, "; ")
+		first.Note = strings.TrimPrefix(first.Note+"; "+spanWords(from, to), "; ")
 	}
 	out := []Headline{first}
 	if p, ok := productsHeadline(x); ok {
@@ -232,9 +235,17 @@ func DescribeSpan(f Family) string {
 		out = CountOf(n.Rows, n.Tables[0].Noun)
 	}
 	if from, to, ok := n.Span(); ok {
-		out += ", " + from + " to " + to
+		out += ", " + spanWords(from, to)
 	}
 	return out
+}
+
+// spanWords is a month range, or the one month when the data starts and ends in it.
+func spanWords(from, to string) string {
+	if from == to {
+		return from
+	}
+	return from + " to " + to
 }
 
 func FormatCount(n int64) string { return formatCount(n) }

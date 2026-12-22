@@ -257,6 +257,7 @@ func (s *Server) tellStory(ctx context.Context, f home.Family, p cube.Plan, st c
 	if err != nil {
 		slog.WarnContext(ctx, "read the zone names failed, the story names places by id", "dataset", p.Dataset, "error", err)
 	}
+	p.Year = cube.NamedYear(cmp.Or(f.Name, f.ID))
 	story, err := cube.Tell(ctx, s.deps.Readouts.Queries, p, st, names)
 	story.Named = zones
 	if err != nil {
