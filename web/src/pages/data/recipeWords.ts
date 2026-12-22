@@ -63,7 +63,20 @@ export function isSwappable(purpose: string | undefined, block: BlockName): bool
   return (SWAPPABLE[purpose ?? ''] ?? []).includes(block);
 }
 
-export const PURPOSE_WORDS: Record<string, string> = { forecast: 'Forecast', classify: 'Predict who', rank: 'Rank', segment: 'Groups' };
+export const PURPOSE_WORDS: Record<string, string> = {
+  forecast: 'Forecast', classify: 'Predict who', rank: 'Rank', segment: 'Groups', anomaly: 'Unusual days', changes: 'What changed',
+};
+
+/** isFinder says a recipe only finds things: with no target, score or select block it learns and picks no targets. */
+export function isFinder(recipe: RecipeJson): boolean {
+  const b = recipe.blocks ?? {};
+  return !b.target && !b.score && !b.select;
+}
+
+/** chainsOf are the chains a recipe page draws: a finder draws only Learn. */
+export function chainsOf(recipe: RecipeJson): typeof CHAINS {
+  return isFinder(recipe) ? CHAINS.filter((c) => c.chain === 'train') : CHAINS;
+}
 
 const UNIT_WORDS: Record<string, string> = {
   zone_hour: 'zone-hours', 'zone-hour': 'zone-hours', customer: 'customers', subscriber: 'subscribers', card: 'cards', account: 'accounts', order: 'orders',

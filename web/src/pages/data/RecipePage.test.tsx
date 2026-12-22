@@ -167,3 +167,16 @@ test('test recipes sit under a closed Test recipes fold, after the real ones', a
   expect(fold).not.toHaveAttribute('open');
   expect(within(fold).getByRole('link', { name: 'Lane T: train check', hidden: true })).toBeInTheDocument();
 });
+
+test('a finder recipe draws only its Learn chain and offers no run button', async () => {
+  const recipe = { title: 'Unusual days', purpose: 'anomaly', blocks: { data: { source: 'default', version: 1 }, train: { source: 'default', version: 1 }, send: { source: 'default', version: 1 } } };
+  const live = { recipeVersion: 1, modelVersion: 1, acceptedBy: 'migration', acceptedAt: '2026-12-21T18:45:16Z' };
+  server.use(http.get(`${API}/families/:id/recipes/:rid`, () => HttpResponse.json({ recipe, version: 1, words: [], live, moves: [], runs: [],
+    versions: [{ version: 1, madeBy: 'migration', madeHow: 'migration', at: '2026-12-21T18:45:16Z', recipe }] })));
+  renderApp('/data/olist_orders/recipes/anomalies-olist');
+  expect(await screen.findByRole('region', { name: 'Learn chain' })).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'Pick targets chain' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Run now' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Practice run' })).not.toBeInTheDocument();
+  expect(screen.getByText(/Unusual days/, { selector: '.recipe-summary' })).toBeInTheDocument();
+});

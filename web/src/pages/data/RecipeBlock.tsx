@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Surfaces';
 import { useProposeBlock, useStartRecipeRun } from './recipeQueries';
 import {
-  BLOCK_ROLES, BLOCK_TITLES, CHAINS, blockSettings, blockVersions, isSwappable, liveVersion, newestVersion, proposedVersion, settingsDiff,
+  BLOCK_ROLES, BLOCK_TITLES, CHAINS, blockSettings, blockVersions, isFinder, isSwappable, liveVersion, newestVersion, proposedVersion, settingsDiff,
   settingLabel, settingsWords, sourceWords,
   type BlockName, type RecipeDetail, type RecipeJson,
 } from './recipeWords';
@@ -139,7 +139,7 @@ function Change({ family, recipeId, block, settings }: { family: string; recipeI
 function RunBlock({ family, recipeId, detail, block }: DetailProps) {
   const start = useStartRecipeRun(family, recipeId);
   const flow = flowOf(block);
-  if (!flow || (flow === 'score' && !detail.live)) return null;
+  if (!flow || (flow === 'score' && !detail.live) || isFinder(detail.recipe as RecipeJson)) return null;
   return (
     <p className="recipe-actions">
       <Button variant="text" onClick={() => start.mutate({ flow, mode: 'single', block, recipeVersion: newestVersion(detail) })} disabled={start.isPending}>Run this block</Button>

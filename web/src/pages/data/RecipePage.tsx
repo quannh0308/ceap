@@ -5,7 +5,7 @@ import { BlockCard } from './BlockCard';
 import { BlockDetail } from './RecipeBlock';
 import { useAccept, useRollback, useStartExperiment, useStartRecipeRun } from './recipeQueries';
 import {
-  BLOCK_TITLES, CHAINS, PURPOSE_WORDS, blockSettings, isSwappable, liveVersion, modelWords, moveLine, newestVersion, nextRun, personWords, pipelineLink, proposedVersion,
+  BLOCK_TITLES, CHAINS, PURPOSE_WORDS, chainsOf, isFinder, blockSettings, isSwappable, liveVersion, modelWords, moveLine, newestVersion, nextRun, personWords, pipelineLink, proposedVersion,
   runsOf, scheduleOf, scheduleWords, settingsDiff, shortDay, unitWords, viewBlock,
   type BlockName, type ChainName, type RecipeDetail, type RecipeJson, type RecipeVersionInfo,
 } from './recipeWords';
@@ -71,6 +71,7 @@ function Proposal(props: PageProps) {
 }
 
 function canRun(chain: ChainName, detail: RecipeDetail): chain is 'train' | 'score' {
+  if (isFinder(detail.recipe as RecipeJson)) return false;
   return chain === 'train' || (chain === 'score' && !!detail.live);
 }
 
@@ -152,7 +153,7 @@ function RecipeView(props: PageProps) {
       </PageHeader>
       <Proposal {...props} />
       {open && open in BLOCK_TITLES && <BlockDetail family={family} recipeId={recipeId} detail={detail} block={open} />}
-      {CHAINS.map((c) => <Chain key={c.chain} {...props} chain={c} />)}
+      {chainsOf(recipe).map((c) => <Chain key={c.chain} {...props} chain={c} />)}
       <Changes {...props} />
     </div>
   );
