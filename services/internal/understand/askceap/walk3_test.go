@@ -68,7 +68,7 @@ func TestTrapACountOnDataThatRepeatsOneWindowSaysWhatOneCopyHolds(t *testing.T) 
 func TestTheByValueGrainReadsItsKeysAsColumnAndValue(t *testing.T) {
 	c, err := Check(taxiScope(), Plan{Table: "ds_nyc_yellow__cube", Grain: GrainByValue, Measures: []Measure{{Name: "rides", Measure: "rows"}},
 		Filters: []Filter{{Column: "kind", Op: "=", Value: "payment_type"}, {Column: "band", Op: "=", Value: "1"}}, Limit: 1})
-	if err != nil || ReadAs(&c) != "the count of rows in rides data, where value is 1 (card) and column is payment_type" {
+	if err != nil || ReadAs(&c) != "the count of rows in rides data, where payment type is 1 (card)" {
 		t.Fatalf("%q %v", ReadAs(&c), err)
 	}
 }

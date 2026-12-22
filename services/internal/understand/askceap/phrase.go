@@ -55,7 +55,7 @@ func (c *Checked) phraseOf(name string, v float64, n Numbers) string {
 		}
 	}
 	if m, ok := c.measureOf(name); ok {
-		return c.valuePhrase(m, v) + c.countsOf(name, n) + c.afterClean(name, m, n)
+		return c.valuePhrase(m, v) + c.blankGroup(name, m) + c.countsOf(name, n) + c.afterClean(name, m, n)
 	}
 	if t, ok := c.tenthsLiteral(name); ok {
 		return t
@@ -155,6 +155,15 @@ func (c *Checked) longestMeasure(name string) (Measure, bool) {
 	return c.Plan.Measures[best], true
 }
 
+// blankGroup says that a number is of the group whose one group column holds no value, as in "113,641 trips with no
+// value for passenger count".
+func (c *Checked) blankGroup(name string, m Measure) string {
+	if !c.blank || len(c.Plan.Groups) != 1 || name != m.Name+"_blank" {
+		return ""
+	}
+	return " with " + BlankWords + " for " + c.columnWords(c.Plan.Groups[0])
+}
+
 // countsOf writes "(12,559 of 31,610 card payments)" after a share whose hit and base counts code read.
 func (c *Checked) countsOf(name string, n Numbers) string {
 	total, bare := "", name
@@ -216,7 +225,7 @@ func (c *Checked) valuePhrase(m Measure, v float64) string {
 	case kind == "share" || kind == "avg" && c.flagColumn(m.Column):
 		return formatPercent(v * 100)
 	case c.countLike(m):
-		return formatNumber(v, true) + " " + c.countNoun(m.Name) + c.distinctBy(m)
+		return formatNumber(v, true) + " " + c.countNoun(m.Name) + c.distinctBy(m) + c.countedLabel(m)
 	}
 	if t, ok := c.tenthsPhrase(m, v); ok {
 		return t
@@ -410,11 +419,75 @@ func thousands(digits string) string {
 // genericCounts are count names that say nothing of what is counted; the table's own noun says it instead.
 var genericCounts = []string{"rows", "row_count", "count", "n", "cnt", "records", "total", "total_rows", "num_rows"}
 
+// countedLabel says what a cube's label or payment count counts when the count's name does not: "44,216,279 rides
+// paid in cash", "532 transactions with fraud".
+func (c *Checked) countedLabel(m Measure) string {
+	if !c.Table.Cube {
+		return ""
+	}
+	name := words(m.Name)
+	switch m.Measure {
+	case "card", "cash":
+		if !strings.Contains(name, m.Measure) {
+			return map[string]string{"card": " paid by card", "cash": " paid in cash"}[m.Measure]
+		}
+	case "outcome":
+		if o := c.outcomeWords(); !strings.Contains(name, o) {
+			return " with " + o
+		}
+	}
+	return ""
+}
+
 func (c *Checked) countNoun(name string) string {
 	if slices.Contains(genericCounts, name) && c.Table.Noun != "" || c.offHomeWords(words(name)) {
 		return c.rowNoun()
 	}
-	return words(name)
+	noun, counted := countedThing(name)
+	switch {
+	case noun == "" && c.Table.Noun != "":
+		return c.rowNoun()
+	case noun == "":
+		return words(name)
+	case counted && !strings.HasSuffix(noun, "s") && c.Table.Noun != "":
+		return noun + " " + c.rowNoun()
+	}
+	return noun
+}
+
+// countWordsOnly are the words of a count's name that say it counts, not what it counts.
+var countWordsOnly = []string{"count", "counts", "cnt", "num", "number", "n", "total", "tally"}
+
+// nameStops start a comparison in a count's name, which the filters say: "days over 30c" is days. A name is cut there and
+// at its first number, and loses the small words left hanging at its end: rides_in_2016 is rides.
+var (
+	nameStops   = []string{"over", "under", "above", "below", "exceeding", "than"}
+	nameHanging = []string{"in", "on", "at", "by", "of", "for", "from", "with", "during", "since", "before", "after", "per", "where", "and"}
+)
+
+// countedThing is the noun of a count's name, without its count words and its qualifier: fraud_count is fraud,
+// days_over_30c is days. counted says the name ended in a count word, so its noun names a kind of row, not the rows.
+func countedThing(name string) (noun string, counted bool) {
+	tokens := strings.FieldsFunc(strings.ToLower(name), func(r rune) bool { return r == '_' || r == ' ' })
+	for len(tokens) > 0 && slices.Contains(countWordsOnly, tokens[0]) {
+		tokens = tokens[1:]
+		if len(tokens) > 0 && tokens[0] == "of" {
+			tokens = tokens[1:]
+		}
+	}
+	for i, t := range tokens {
+		if slices.Contains(nameStops, t) || strings.ContainsAny(t, "0123456789") {
+			tokens = tokens[:i]
+			break
+		}
+	}
+	for len(tokens) > 0 && slices.Contains(nameHanging, tokens[len(tokens)-1]) {
+		tokens = tokens[:len(tokens)-1]
+	}
+	for len(tokens) > 0 && slices.Contains(countWordsOnly, tokens[len(tokens)-1]) {
+		tokens, counted = tokens[:len(tokens)-1], true
+	}
+	return strings.Join(tokens, " "), counted
 }
 
 // distinctBy says which column a count of distinct things counts when its name does not say it: distinct products

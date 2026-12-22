@@ -10,7 +10,7 @@ import (
 )
 
 const (
-	PlanFormat   = 18
+	PlanFormat   = 19
 	MaxLimit     = 100
 	MaxValues    = 1000
 	MaxTextValue = 200
@@ -47,6 +47,8 @@ type Filter struct {
 	Column string `json:"column"`
 	Op     string `json:"op"`
 	Value  any    `json:"value"`
+	// Asked is the question's own word the plan quotes for a filter on the family's label, such as left for churn.
+	Asked string `json:"asked,omitempty"`
 }
 
 type Order struct {

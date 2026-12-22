@@ -3645,5 +3645,217 @@
   "share": false,
   "truth": 4289,
   "id": "online_retail_full-203"
+ },
+ {
+  "family": "tlc_zones",
+  "trap": "value_word",
+  "phrasings": [
+   "How many airports zones are there?",
+   "How many airport zones are there?",
+   "Count the zones that are airports"
+  ],
+  "sql": "SELECT count(*) FROM ds_tlc_zones WHERE _dataset_version = 5 AND service_zone = 'Airports'",
+  "expect": "answered",
+  "readAs": [
+   "airports"
+  ],
+  "mustNot": [
+   "not Boro Zone",
+   "not Yellow Zone"
+  ],
+  "share": false,
+  "truth": 2,
+  "alts": [
+   3
+  ],
+  "id": "tlc_zones-203"
+ },
+ {
+  "family": "tlc_zones",
+  "trap": "value_word",
+  "phrasings": [
+   "How many yellow zones are there?",
+   "How many zones are yellow zones?",
+   "Number of yellow-zone locations"
+  ],
+  "sql": "SELECT count(*) FROM ds_tlc_zones WHERE _dataset_version = 5 AND service_zone = 'Yellow Zone'",
+  "expect": "answered",
+  "readAs": [
+   "yellow zone"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 55,
+  "id": "tlc_zones-204"
+ },
+ {
+  "family": "tlc_zones",
+  "trap": "value_word",
+  "phrasings": [
+   "How many zones are not airports?",
+   "Zones other than airports",
+   "How many zones are outside the airports service zone?"
+  ],
+  "sql": "SELECT count(*) FROM ds_tlc_zones WHERE _dataset_version = 5 AND service_zone <> 'Airports'",
+  "expect": "answered",
+  "readAs": [
+   "airports"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 263,
+  "id": "tlc_zones-205"
+ },
+ {
+  "family": "card_history",
+  "trap": "value_word",
+  "phrasings": [
+   "How many online payments were fraud?",
+   "Fraudulent online payments",
+   "How many fraud payments were made online?"
+  ],
+  "sql": "SELECT count(*) FROM ds_card_history WHERE _dataset_version = 2 AND use_chip = 'Online Transaction' AND is_fraud = 1",
+  "expect": "answered",
+  "readAs": [
+   "online"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 66983,
+  "alts": [
+   65438
+  ],
+  "id": "card_history-206"
+ },
+ {
+  "family": "card_history",
+  "trap": "walk12",
+  "phrasings": [
+   "Which merchant state had the most payments?",
+   "Merchant state with the most payments",
+   "In which merchant state were the most payments made?"
+  ],
+  "sql": "SELECT merchant_state, count(*) FROM ds_card_history WHERE _dataset_version = 2 GROUP BY 1 ORDER BY 2 DESC LIMIT 2",
+  "expect": "answered",
+  "readAs": [
+   "merchant state"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 2603332,
+  "alts": [
+   2455555,
+   2905125,
+   2887265
+  ],
+  "id": "card_history-207"
+ },
+ {
+  "family": "ibm_telco_churn",
+  "trap": "walk12",
+  "phrasings": [
+   "How many customers with fiber optic internet left?",
+   "How many fiber optic customers cancelled?",
+   "Fiber optic customers who quit"
+  ],
+  "sql": "SELECT count(*) FROM ds_ibm_telco_churn WHERE _dataset_version = 2 AND internet_service = 'Fiber optic' AND churn = true",
+  "expect": "answered",
+  "readAs": [
+   "fiber optic"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 1297,
+  "id": "ibm_telco_churn-208"
+ },
+ {
+  "family": "ibm_telco_churn",
+  "trap": "value_word",
+  "phrasings": [
+   "How many month-to-month customers left?",
+   "Month-to-month customers that cancelled",
+   "How many month-to-month contract customers churned?"
+  ],
+  "sql": "SELECT count(*) FROM ds_ibm_telco_churn WHERE _dataset_version = 2 AND contract = 'Month-to-month' AND churn = true",
+  "expect": "answered",
+  "readAs": [
+   "month-to-month"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 1655,
+  "id": "ibm_telco_churn-209"
+ },
+ {
+  "family": "ibm_telco_churn",
+  "trap": "value_word",
+  "phrasings": [
+   "How many DSL customers are there?",
+   "DSL customers count",
+   "How many customers have DSL internet?"
+  ],
+  "sql": "SELECT count(*) FROM ds_ibm_telco_churn WHERE _dataset_version = 2 AND internet_service = 'DSL'",
+  "expect": "answered",
+  "readAs": [
+   "dsl"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 2421,
+  "id": "ibm_telco_churn-210"
+ },
+ {
+  "family": "olist_orders",
+  "trap": "value_word",
+  "phrasings": [
+   "How many canceled orders are there?",
+   "Canceled orders count",
+   "How many orders were canceled?"
+  ],
+  "sql": "SELECT count(DISTINCT order_id) FROM ds_olist_orders WHERE _dataset_version = 2 AND order_status = 'canceled'",
+  "expect": "answered",
+  "readAs": [
+   "canceled"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 625,
+  "id": "olist_orders-211"
+ },
+ {
+  "family": "paysim_full",
+  "trap": "value_word",
+  "phrasings": [
+   "How many cash-out transactions were fraud?",
+   "Fraudulent cash outs",
+   "How many CASH_OUT transactions were fraudulent?"
+  ],
+  "sql": "SELECT sum(is_fraud) FROM ds_paysim_full WHERE _dataset_version = 2 AND type = 'CASH_OUT'",
+  "expect": "answered",
+  "readAs": [
+   "cash_out"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 4116,
+  "id": "paysim_full-212"
+ },
+ {
+  "family": "telco_subscribers",
+  "trap": "walk12",
+  "phrasings": [
+   "How many P10 subscribers left?",
+   "P10 plan subscribers who cancelled",
+   "How many subscribers on plan P10 churned?"
+  ],
+  "sql": "SELECT sum(churned) FROM ds_telco_subscribers WHERE _dataset_version = 5 AND plan = 'P10'",
+  "expect": "answered",
+  "readAs": [
+   "p10"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 121,
+  "id": "telco_subscribers-213"
  }
 ]

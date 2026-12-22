@@ -9,7 +9,11 @@ import (
 )
 
 // Refusal is a plan the SQL check refuses, with the reason in words.
-type Refusal struct{ Reason string }
+type Refusal struct {
+	Reason string
+	// Record says the refused plan read other rows than the question names, which the next answer records.
+	Record bool
+}
 
 func (r *Refusal) Error() string { return "plan refused: " + r.Reason }
 
@@ -34,6 +38,8 @@ type Checked struct {
 	Notes []string
 	// changeFrom and changeTo are the key values of the first and last group a change compares, such as 2015 and 2016.
 	changeFrom, changeTo string
+	// blank says a shown group's one group column holds no value.
+	blank bool
 }
 
 // Check refuses a plan unless it keeps every rule of the SQL check, and returns it in canonical form.
@@ -55,6 +61,7 @@ func Check(s *Scope, p Plan) (Checked, error) {
 	}
 	c.foldBaseCounts()
 	c.foldFlagShare()
+	c.foldFlagSum()
 	if err := c.checkMeasures(); err != nil {
 		return Checked{}, err
 	}

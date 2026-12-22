@@ -31,13 +31,31 @@ type Result struct {
 // ReadRows reads the rows of the answer SQL by position: the groups, the measures, then the row count. A group under
 // the table's floor is dropped here too, before any model sees it.
 func ReadRows(c *Checked, rows [][]string) []Group {
-	return readRows(c, rows[:min(len(rows), c.Plan.Limit)], len(c.Plan.Groups))
+	return readRows(c, rows[:min(len(rows), c.shownRows(rows))], len(c.Plan.Groups))
 }
 
-// MoreGroups says whether the answer SQL returned a group past the plan's limit.
+// MoreGroups says whether the answer SQL returned a group past the ones it shows.
 func MoreGroups(c *Checked, rows [][]string) bool {
-	return len(c.Plan.Groups) > 0 && len(rows) > c.Plan.Limit
+	return len(c.Plan.Groups) > 0 && len(rows) > c.shownRows(rows)
 }
+
+// shownRows is how many result rows an answer shows: the plan's limit, and one more when a group with no value is
+// among them, so "which state had the most" names the blank group and the top state that holds a value.
+func (c *Checked) shownRows(rows [][]string) int {
+	n := c.Plan.Limit
+	if len(c.Plan.Groups) == 0 || len(rows) <= n {
+		return n
+	}
+	for _, r := range rows[:n] {
+		if len(r) > 0 && blankKey(r[0]) {
+			return n + 1
+		}
+	}
+	return n
+}
+
+// blankKey says whether a group value is empty, which an answer calls no value.
+func blankKey(k string) bool { return strings.TrimSpace(k) == "" }
 
 // ReadTotal reads the one row of the total SQL, which has no group columns.
 func ReadTotal(c *Checked, rows [][]string) *Group {
@@ -163,14 +181,9 @@ type Numbers map[string]float64
 // BuildNumbers names the numbers of a result.
 func BuildNumbers(c *Checked, r *Result) Numbers {
 	n := Numbers{}
+	c.blank = slices.ContainsFunc(r.Groups, func(g Group) bool { return len(g.Keys) == 1 && blankKey(g.Keys[0]) })
 	for _, g := range r.Groups {
-		for _, m := range c.Plan.Measures {
-			for _, prefix := range []string{"", HitsPrefix, BasePrefix} {
-				if v, ok := g.Values[prefix+m.Name]; ok {
-					n[prefix+numberName(m.Name, g.Keys)] = v
-				}
-			}
-		}
+		addGroupNumbers(c, g, n)
 		addKeyNumbers(c, g, n)
 	}
 	if r.Total != nil {
@@ -189,6 +202,17 @@ func BuildNumbers(c *Checked, r *Result) Numbers {
 		n["hidden_groups"] = float64(r.Hidden)
 	}
 	return n
+}
+
+// addGroupNumbers names a group's measures, with the hit and base counts behind its shares.
+func addGroupNumbers(c *Checked, g Group, n Numbers) {
+	for _, m := range c.Plan.Measures {
+		for _, prefix := range []string{"", HitsPrefix, BasePrefix} {
+			if v, ok := g.Values[prefix+m.Name]; ok {
+				n[prefix+numberName(m.Name, g.Keys)] = v
+			}
+		}
+	}
 }
 
 // addPerCopy names what one copy holds for each count or sum of an answer with no groups, on data that repeats one

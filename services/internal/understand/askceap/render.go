@@ -69,12 +69,13 @@ func (c *Checked) overCleanValues(m Measure) bool {
 	return c.Table.Rules != "" && (kind == "avg" || kind == "approx_percentile" || counted)
 }
 
-// readLimit is the plan's limit and one row more for a grouped plan, so code can say when more groups exist.
+// readLimit is the plan's limit and two rows more for a grouped plan: one more when a blank group is among the shown
+// ones, so a top-N still names N groups that hold a value, and one more so code can say when more groups exist.
 func (c *Checked) readLimit() int {
 	if len(c.Plan.Groups) == 0 {
 		return c.Plan.Limit
 	}
-	return min(c.Plan.Limit+1, MaxLimit)
+	return min(c.Plan.Limit+2, MaxLimit)
 }
 
 func (c *Checked) hasQuantile() bool {

@@ -19,7 +19,7 @@ func ReadAs(c *Checked) string {
 	}
 	var fs []string
 	for _, f := range c.Plan.Filters {
-		if share := c.shareColumn(); share == "" || f.Column != share {
+		if share := c.shareColumn(); (share == "" || f.Column != share) && !c.kindSaid(f) {
 			fs = append(fs, c.filterWords(f))
 		}
 	}
@@ -182,13 +182,44 @@ func (c *Checked) columnWords(name string) string {
 		}
 		return join + " " + words(column)
 	}
-	if c.Grain.Name == GrainByValue && (name == "kind" || name == "band") {
-		return map[string]string{"kind": "column", "band": "value"}[name]
+	if w, ok := c.byValueWords(name); ok {
+		return w
 	}
 	if col, ok := c.Table.Column(name); ok && col.Words != "" {
 		return col.Words
 	}
 	return words(name)
+}
+
+// byValueWords words the keys of the by_value grain: its band is the column its kind filter names, such as passenger
+// count, else value, and its kind is column.
+func (c *Checked) byValueWords(name string) (string, bool) {
+	if c.Grain.Name != GrainByValue || name != "kind" && name != "band" {
+		return "", false
+	}
+	if kind := c.kindValue(); name == "band" && kind != "" {
+		return c.columnWords(kind), true
+	}
+	return map[string]string{"kind": "column", "band": "value"}[name], true
+}
+
+// kindValue is the column a by_value plan's kind filter names, such as passenger_count, whose value its band holds.
+func (c *Checked) kindValue() string {
+	for _, f := range c.Plan.Filters {
+		if f.Column == "kind" && f.Op == "=" {
+			return fmt.Sprint(f.Value)
+		}
+	}
+	return ""
+}
+
+// kindSaid says a by_value plan's kind filter is said by its band: "passenger count is 1", not "value is 1 and
+// column is passenger_count".
+func (c *Checked) kindSaid(f Filter) bool {
+	if c.Grain.Name != GrainByValue || f.Column != "kind" || c.kindValue() == "" {
+		return false
+	}
+	return slices.Contains(c.Plan.Groups, "band") || slices.ContainsFunc(c.Plan.Filters, func(b Filter) bool { return b.Column == "band" })
 }
 
 func (c *Checked) filterWords(f Filter) string {
@@ -307,6 +338,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return CheckNamedNumbers(text, c) },
 		func() error { return CheckComparisonWords(text, c) },
 		func() error { return CheckShareAsked(text, c) },
+		func() error { return c.checkBroadFilters(text, s) },
 		func() error { return CheckNamedValues(text, s, c) },
 		func() error { return CheckChangeAsked(text, c) },
 		func() error { return CheckAskedFilters(text, c) },
@@ -322,6 +354,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 	}
 	c.Notes = append(c.Notes, c.everydayNotes(text)...)
 	c.Notes = append(c.Notes, c.seriesNotes(strings.ToLower(text))...)
+	c.Notes = append(c.Notes, c.labelNotes(strings.ToLower(text))...)
 	return nil
 }
 
@@ -415,11 +448,11 @@ func (c *Checked) offHomeWords(text string) bool {
 func CheckNamedValues(text string, s *Scope, c *Checked) error {
 	for _, col := range namedColumns(s, c) {
 		for _, v := range col.values {
-			if len(v) < minNamedValue || !containsWord(text, v) {
+			if !valueNamed(text, v) {
 				continue
 			}
 			if !c.usesValue(col.name, v) {
-				return refuse("the question names %s, a value of %s, but the plan neither filters on it nor groups by %s", v, col.name, col.name)
+				return record("the question names %s, a value of %s, but the plan neither filters on it nor groups by %s", v, col.name, col.name)
 			}
 		}
 	}
@@ -434,7 +467,7 @@ type namedColumn struct {
 func namedColumns(s *Scope, c *Checked) []namedColumn {
 	var out []namedColumn
 	for _, col := range c.Table.Columns {
-		values := col.Values
+		values := slices.Concat(col.Values, c.Table.Rare[col.Name])
 		if col.Name == "kind" {
 			values = slices.DeleteFunc(slices.Clone(values), func(v string) bool { return slices.Contains(c.Table.ByValue, v) })
 		}
@@ -515,8 +548,8 @@ func CheckAskedFilters(text string, c *Checked) error {
 		if c.seriesPick(f) {
 			continue
 		}
-		if !c.filterAsked(low, f) {
-			return refuse("the plan filters %s on %v, which the question does not ask for", f.Column, f.Value)
+		if !c.filterAsked(low, f) && !c.labelAsked(low, f) {
+			return record("the plan filters %s on %v, which the question does not ask for", f.Column, f.Value)
 		}
 	}
 	return nil
@@ -580,7 +613,8 @@ func (c *Checked) filterAsked(low string, f Filter) bool {
 			}
 			continue
 		}
-		if col, ok := c.Table.Column(f.Column); ok && col.Time || !namesValue(low, fmt.Sprint(v)) && !codeNamed(low, fmt.Sprint(v)) && !namesEveryday(low, fmt.Sprint(v)) {
+		col, ok := c.Table.Column(f.Column)
+		if ok && col.Time || !namesValueAmong(low, fmt.Sprint(v), slices.Concat(col.Values, c.Table.Rare[f.Column])) && !codeNamed(low, fmt.Sprint(v)) && !namesEveryday(low, fmt.Sprint(v)) {
 			return ok && col.Time
 		}
 	}
@@ -715,7 +749,7 @@ func DefaultText(c *Checked, r *Result) string {
 		for _, m := range c.Plan.Measures {
 			ms = append(ms, "{"+numberName(m.Name, g.Keys)+"}")
 		}
-		lines = append(lines, fmt.Sprintf("%s: %s.", strings.Join(g.Keys, ", "), strings.Join(ms, ", ")))
+		lines = append(lines, fmt.Sprintf("%s: %s.", keyText(g.Keys), strings.Join(ms, ", ")))
 	}
 	for _, m := range c.Plan.Measures {
 		if _, ok := r.Total.value(m.Name); ok && len(c.Plan.Groups) > 0 {
@@ -730,6 +764,21 @@ func DefaultText(c *Checked, r *Result) string {
 
 // oneLine is the sentence of one measure with no groups and what it counted: "There were {rides} in {month_2012_05}."
 // or "The mean fare amount in {month_2012_02} was {mean_fare}.".
+// keyText is a group's values in words, with an empty value read as no value.
+func keyText(keys []string) string {
+	out := make([]string, len(keys))
+	for i, k := range keys {
+		out[i] = k
+		if blankKey(k) {
+			out[i] = BlankWords
+		}
+	}
+	return strings.Join(out, ", ")
+}
+
+// BlankWords name a group whose column holds no value.
+const BlankWords = "no value"
+
 func (c *Checked) oneLine(m Measure, subject string) string {
 	if c.countLike(m) {
 		return fmt.Sprintf("There were {%s}%s.", m.Name, subject)

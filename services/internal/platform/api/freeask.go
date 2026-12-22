@@ -249,6 +249,7 @@ func baseTable(f home.Family, t *business.Table) askceap.Table {
 	out := askceap.Table{Name: "ds_" + t.Dataset, Dataset: t.Dataset, Version: t.Version, Noun: f.Nouns[t.Dataset], Rows: t.Rows, Bytes: t.Rows * bytesPerRow, Units: map[string]string{},
 		PeopleFree: !holdsPeople(t), MainTime: t.Time}
 	out.Reading, out.Series, _ = cube.MeasureSeries(*t)
+	out.Label, out.Positive = familyLabel(f, t.Dataset)
 	hidden := cube.HiddenColumns(*t)
 	for i := range t.Columns {
 		c := &t.Columns[i]
@@ -256,7 +257,7 @@ func baseTable(f home.Family, t *business.Table) askceap.Table {
 			Full:   c.RowCount > 0 && c.NullCount == 0,
 			Hidden: (slices.Contains(hidden, c.Name) || slices.Contains(t.Key, c.Name) && c.DistinctCount > cube.MaxCoarse) && !timeKey(t, c) || c.Masked || strings.HasSuffix(c.Name, "__h")}
 		if !col.Hidden && c.DistinctCount <= askceap.MaxValues {
-			col.Values = knownValues(c)
+			col.Values = addRare(&out, c)
 		}
 		if u := unitOf(t, c.Name); u != "" {
 			out.Units[c.Name] = u
@@ -264,6 +265,28 @@ func baseTable(f home.Family, t *business.Table) askceap.Table {
 		out.Columns = append(out.Columns, col)
 	}
 	return out
+}
+
+// familyLabel is the column the family's label reads as a dataset's outcome, and the value that marks it.
+func familyLabel(f home.Family, id string) (column, positive string) {
+	for i := range f.Labels {
+		if l := &f.Labels[i]; l.Dataset == id && l.Rule == "" {
+			column, positive = l.Column, l.Positive
+		}
+	}
+	return column, positive
+}
+
+// addRare keeps a column's rare values on the table, for the checks only, and returns the values a plan may name.
+func addRare(t *askceap.Table, c *dataset.ColumnProfile) []string {
+	values, rare := splitValues(c, t.PeopleFree)
+	if len(rare) > 0 {
+		if t.Rare == nil {
+			t.Rare = map[string][]string{}
+		}
+		t.Rare[c.Name] = rare
+	}
+	return values
 }
 
 var peopleColumn = regexp.MustCompile(`(?i)(customer|client|user|member|person|people|patient|driver|license|medallion|account|card|email|phone|name|address|birth|gender|age\b)`)
@@ -297,16 +320,24 @@ func dayNumber(c *dataset.ColumnProfile) bool {
 }
 
 func knownValues(c *dataset.ColumnProfile) []string {
+	values, _ := splitValues(c, false)
+	return values
+}
+
+// splitValues are a column's values when its profile holds every one: those a plan may name, and the rare ones under
+// the 20-row floor that only the checks read. A table whose rows belong to no person lists its rare values too.
+func splitValues(c *dataset.ColumnProfile, peopleFree bool) (values, rare []string) {
 	if int64(len(c.TopValues)) < c.DistinctCount {
-		return nil
+		return nil, nil
 	}
-	var out []string
 	for _, v := range c.TopValues {
-		if v.Count >= cube.MinCellRows {
-			out = append(out, v.Value)
+		if v.Count >= cube.MinCellRows || peopleFree && v.Count > 0 {
+			values = append(values, v.Value)
+		} else {
+			rare = append(rare, v.Value)
 		}
 	}
-	return out
+	return values, rare
 }
 
 var unitWords = []struct{ word, unit string }{{"dollar", "dollars"}, {"usd", "dollars"}, {"mile", "miles"}, {"second", "seconds"}, {"minute", "minutes"},

@@ -92,6 +92,13 @@ type Table struct {
 	// Reading measures, such as element TMAX for data_value 339, so a reading is read only within one series.
 	Series  string `json:"series,omitempty"`
 	Reading string `json:"reading,omitempty"`
+	// Label is the column the family's label reads as its outcome, such as churn, and Positive the value that marks
+	// it, such as true: found when CEAP mined the family.
+	Label    string `json:"label,omitempty"`
+	Positive string `json:"positive,omitempty"`
+	// Rare are the values the profile holds under the 20-row floor of a table of people, by column: never shown to the
+	// model, only checked against the question.
+	Rare map[string][]string `json:"-"`
 	// Links are the family tables a base table borrows columns from by their keys, such as the order's purchase time
 	// and the product's category on an order line; their columns are listed among the table's own.
 	Links []Lookup `json:"-"`

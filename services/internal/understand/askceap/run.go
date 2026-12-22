@@ -64,6 +64,8 @@ func (a *Asker) askPlan(ctx context.Context, c *Call, id string, p Plan, cause b
 	if err != nil {
 		return Answer{}, err
 	}
+	checked.dropAsked()
+	checked.Notes = append(checked.Notes, c.checks...)
 	if !readsAllowed(c.Scope.Datasets(), c.Allowed, &checked) {
 		return cannot(id, NoData), nil
 	}
@@ -146,6 +148,11 @@ func reused(old Answer, id string, cause bool, c *Call) Answer {
 	out.ReusedFrom = &Reused{AskID: old.AskID, AskedAt: old.AskedAt}
 	out.AskID = id
 	out.CostUSD = 0
+	for _, line := range c.checks {
+		if !containsLine(out.Limits, line) {
+			out.Limits = append(out.Limits, line)
+		}
+	}
 	if cause && !containsLine(out.Limits, NotCause) {
 		out.Limits = append(out.Limits, NotCause)
 		out.Offer = testOffer(c.Questions)

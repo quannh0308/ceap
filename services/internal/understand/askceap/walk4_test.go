@@ -29,7 +29,7 @@ func TestTrapWithdrawalsReadTheOperationNotTheType(t *testing.T) {
 		return [][]string{{"118295", "118295"}}
 	}
 	ans, err := r.asker.Ask(context.Background(), finOperationCall("How many withdrawals were there in 1997?"))
-	if err != nil || ans.State != StateAnswered || !strings.Contains(ans.ReadAs, "value is VYBER (cash withdrawal) and column is operation") || ans.Numbers["withdrawals"] != 118295 {
+	if err != nil || ans.State != StateAnswered || !strings.Contains(ans.ReadAs, "operation is VYBER (cash withdrawal)") || ans.Numbers["withdrawals"] != 118295 {
 		t.Fatalf("%+v %v", ans, err)
 	}
 	if !strings.Contains(r.model.prompts[1], "operation column") {

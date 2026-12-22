@@ -102,6 +102,8 @@ type Call struct {
 	Questions []StoredQuestion
 	Request   Request
 	modelUSD  float64
+	// checks are the lines that say CEAP's check refused a plan whose filters read other rows than the question names.
+	checks []string
 }
 
 // Ask answers one free ask, or says it is running, needs a reading, needs analyse or cannot be answered.
@@ -211,7 +213,10 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 	if !errors.As(err, &refused) {
 		return ans, err
 	}
-	slog.InfoContext(ctx, "plan refused", "reason", refused.Reason, "plan", planJSON(r.Plan))
+	slog.InfoContext(ctx, "plan refused", "reason", refused.Reason, "plan", planJSON(r.Plan), "record", refused.Record)
+	if refused.Record {
+		c.checks = append(c.checks, checkNote(refused.Reason))
+	}
 	return a.retryPlan(ctx, c, id, refused.Reason+". The refused plan was: "+planJSON(r.Plan), cause)
 }
 

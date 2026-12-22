@@ -91,6 +91,42 @@ func (c *Checked) foldFlagShare() {
 	c.Plan.Filters = slices.DeleteFunc(slices.Clone(c.Plan.Filters), func(f Filter) bool { return f.Column == col.Name })
 }
 
+// foldFlagSum reads the total of a 0/1 column as a count of the rows it marks: the total churned is the count of
+// subscribers whose churned is 1, so the answer says 400 subscribers, not 400.00. A filter that keeps the column's
+// other value is left as it is.
+func (c *Checked) foldFlagSum() {
+	if c.Table.Cube || len(c.Plan.Measures) != 1 {
+		return
+	}
+	m := &c.Plan.Measures[0]
+	if kind, _ := measureKind(m.Measure); kind != "sum" {
+		return
+	}
+	col, ok := c.Table.Column(m.Column)
+	if !ok || !col.Flag() {
+		return
+	}
+	held := false
+	for _, f := range c.Plan.Filters {
+		if f.Column != col.Name {
+			continue
+		}
+		vals := filterValues(f)
+		if f.Op != "=" && f.Op != "in" || len(vals) != 1 || !trueValue(vals[0]) {
+			return
+		}
+		held = true
+	}
+	if !held {
+		var v any = 1.0
+		if col.Bool() {
+			v = true
+		}
+		c.Plan.Filters = append(slices.Clone(c.Plan.Filters), Filter{Column: col.Name, Op: "=", Value: v})
+	}
+	m.Measure, m.Column = "count", ""
+}
+
 // foldLimit reads a limit of 0 on a plan with no groups as 1: it returns one row either way.
 func (c *Checked) foldLimit() {
 	if c.Plan.Limit == 0 && len(c.Plan.Groups) == 0 {

@@ -115,7 +115,7 @@ func (c *Checked) checkUnnamedCodes(text string, col Column, written []string) e
 	if slices.Contains(c.Plan.Groups, col.Name) {
 		return nil
 	}
-	if len(written) == 0 && sellerWords.MatchString(text) {
+	if len(written) == 0 && sellerWords.MatchString(c.withoutReadColumns(text)) {
 		return refuse("the question names sellers that no merchant name of CEAP holds; CEAP names these sellers: %s", allMerchantNames())
 	}
 	for _, f := range c.Plan.Filters {
@@ -129,6 +129,21 @@ func (c *Checked) checkUnnamedCodes(text string, col Column, written []string) e
 		}
 	}
 	return nil
+}
+
+// withoutReadColumns is the question without the words of the columns the plan groups or filters on: "merchant" in
+// "which merchant state" names the merchant state column, not a kind of seller.
+func (c *Checked) withoutReadColumns(text string) string {
+	read := slices.Concat(c.Plan.Groups, filterColumns(c.Plan.Filters))
+	for _, name := range read {
+		col, _ := c.Table.Column(name)
+		for _, phrase := range []string{col.Words, strings.ReplaceAll(name, "_", " ")} {
+			if strings.Contains(phrase, " ") {
+				text = regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(phrase)+`s?\b`).ReplaceAllString(text, " ")
+			}
+		}
+	}
+	return text
 }
 
 // setMerchantFilter puts exactly these codes in the plan's filter on the merchant code column and returns the codes
