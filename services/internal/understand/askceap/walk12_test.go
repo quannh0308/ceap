@@ -219,10 +219,18 @@ func TestWalk12AReadingThatIsAnotherReadingsTotalIsDropped(t *testing.T) {
 	grouped := Plan{Table: "t", Measures: []Measure{{Name: "subscribers", Measure: "count"}}, Groups: []string{"payment_method"}, Limit: 4}
 	total := Plan{Table: "t", Measures: []Measure{{Name: "subscribers", Measure: "count"}}, Limit: 1}
 	other := Plan{Table: "t", Measures: []Measure{{Name: "mean_tenure", Measure: "avg", Column: "tenure"}}, Limit: 1}
-	if got := dropTotals([]Reading{{Plan: grouped}, {Plan: total}}); len(got) != 1 || len(got[0].Plan.Groups) != 1 {
+	if got := dropTotals([]Reading{{ReadAs: "by method", Plan: grouped}, {ReadAs: "all", Plan: total}}); len(got) != 1 || len(got[0].Plan.Groups) != 1 {
 		t.Fatalf("%+v", got)
 	}
-	if got := dropTotals([]Reading{{Plan: grouped}, {Plan: other}}); len(got) != 2 {
+	if got := dropTotals([]Reading{{ReadAs: "by method", Plan: grouped}, {ReadAs: "mean tenure", Plan: other}}); len(got) != 2 {
+		t.Fatalf("%+v", got)
+	}
+}
+
+func TestWalk12AReadingsThatReadTheSameAreOne(t *testing.T) {
+	a := Reading{ReadAs: "the count of rows in log data, by level", Plan: Plan{Table: "c", Grain: "template", Groups: []string{"kind"}}}
+	b := Reading{ReadAs: "the count of rows in log data, by level", Plan: Plan{Table: "c", Grain: "hour_level", Groups: []string{"kind"}}}
+	if got := dropTotals([]Reading{a, b}); len(got) != 1 || got[0].Plan.Grain != "template" {
 		t.Fatalf("%+v", got)
 	}
 }

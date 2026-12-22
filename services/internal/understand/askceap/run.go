@@ -40,10 +40,18 @@ func (a *Asker) clarifyReadings(ctx context.Context, c *Call, id string, plans [
 
 // dropTotals drops a reading that is another reading's total: the same count with no groups, which the grouped answer
 // already gives as its "In all" line, so "which is most common, and how many in all" is one answer, not two readings.
+// A reading whose read-as line an earlier reading already has is dropped too: a person cannot pick between two lines
+// that say the same.
 func dropTotals(readings []Reading) []Reading {
-	return slices.DeleteFunc(slices.Clone(readings), func(r Reading) bool {
-		return slices.ContainsFunc(readings, func(g Reading) bool { return isTotalOf(&g.Plan, &r.Plan) })
-	})
+	var out []Reading
+	for i := range readings {
+		r := &readings[i]
+		if !slices.ContainsFunc(readings, func(g Reading) bool { return isTotalOf(&g.Plan, &r.Plan) }) &&
+			!slices.ContainsFunc(out, func(o Reading) bool { return o.ReadAs == r.ReadAs }) {
+			out = append(out, *r)
+		}
+	}
+	return out
 }
 
 func isTotalOf(grouped, total *Plan) bool {
