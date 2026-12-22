@@ -11,6 +11,8 @@ import { EnrichmentProposals } from './EnrichmentProposals';
 import { NotReady } from './NotReady';
 import { ASKING_POLL_MS } from './briefQueries';
 import { plainWords } from '../../lib/plainWords';
+import { readView } from '../work/Flows';
+import { useUnderstood } from './homeQueries';
 
 export type FamilyQuestions = components['schemas']['FamilyQuestions'];
 export type AskedQuestion = components['schemas']['AskedQuestion'];
@@ -130,7 +132,27 @@ function SqlDetails({ q }: { q: AskedQuestion }) {
   );
 }
 
-function QuestionCard({ q }: { q: AskedQuestion }) {
+/** rankWhy says in one sentence why a question ranks where it does: what it covers and who can act on it. The score
+ * maths behind it shows only in Engineer view. */
+export function rankWhy(q: AskedQuestion): string {
+  const cover = (q.why[0] ?? '').replace(/^value [\d.]+:\s*/, '');
+  const act = (q.why[2] ?? '').replace(/^actionability [\d.]+:\s*/, '');
+  const parts = [cover && `it ${cover}`, act].filter(Boolean);
+  return parts.length ? `Ranked ${q.rank}: ${parts.join(', and ')}.` : `Ranked ${q.rank}.`;
+}
+
+function RankWhy({ q, engineer }: { q: AskedQuestion; engineer: boolean }) {
+  if (!engineer) return <p className="muted rank-why">{plainWords(rankWhy(q))}</p>;
+  return (
+    <details className="story-sql">
+      <summary>Why rank {q.rank}: score {q.score.toFixed(4)}</summary>
+      <ul>{q.why.map((w) => <li key={w}>{w}</li>)}</ul>
+      <p className="muted">Metric: {q.metric}, {q.formula}. Columns: {q.columns.join(', ')}.</p>
+    </details>
+  );
+}
+
+function QuestionCard({ q, engineer }: { q: AskedQuestion; engineer: boolean }) {
   return (
     <li className="asked-card">
       <div className="asked-head">
@@ -145,11 +167,7 @@ function QuestionCard({ q }: { q: AskedQuestion }) {
       </div>
       <p className="asked-answer">{plainWords(q.answer)}</p>
       <AnswerDetails q={q} />
-      <details className="story-sql">
-        <summary>Why rank {q.rank}: score {q.score.toFixed(4)}</summary>
-        <ul>{q.why.map((w) => <li key={w}>{w}</li>)}</ul>
-        <p className="muted">Metric: {q.metric}, {q.formula}. Columns: {q.columns.join(', ')}.</p>
-      </details>
+      <RankWhy q={q} engineer={engineer} />
       <SqlDetails q={q} />
     </li>
   );
@@ -162,8 +180,14 @@ function notReady(data: FamilyQuestions, fallback?: ReactNode): ReactNode {
   return fallback ?? <NotReady what="The questions" reason={data.reason} />;
 }
 
+function useEngineerView(id: string): boolean {
+  const allowed = useUnderstood(id).data?.engineer ?? false;
+  return allowed && readView() === 'engineer';
+}
+
 export function AskedQuestions({ id, fallback }: { id: string; fallback?: ReactNode }) {
   const asked = useAsked(id);
+  const engineer = useEngineerView(id);
   if (asked.isPending) return <Skeleton label="Loading the questions" />;
   if (asked.isError) return <NotReady what="The questions" error={asked.error} onRetry={() => void asked.refetch()} />;
   const data = asked.data;
@@ -172,7 +196,7 @@ export function AskedQuestions({ id, fallback }: { id: string; fallback?: ReactN
     <div className="asked">
       <RolePicker id={id} data={data} />
       <ol className="asked-list" aria-label="Questions CEAP asked">
-        {data.asked.map((q) => <QuestionCard key={q.id} q={q} />)}
+        {data.asked.map((q) => <QuestionCard key={q.id} q={q} engineer={engineer} />)}
       </ol>
       <EnrichmentProposals id={id} data={data} />
       {data.cannot.length > 0 && (

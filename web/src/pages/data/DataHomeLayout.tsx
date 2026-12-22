@@ -14,6 +14,7 @@ import { CONFIRM_FIRST } from './NotReady';
 import { findFamily, groupFamilies, listPlaces } from './families';
 import { listWaiting } from '../work/flowWords';
 import { needsPerson, type Flows, type Pipeline, type StepCard } from '../work/queries';
+import { usePageTiming } from './pageTiming';
 import { useDataHome, useNav, type DataHome, type SuggestedAction } from './homeQueries';
 
 interface Section {
@@ -223,6 +224,7 @@ function DataHomeFrame({ id, family, unconfirmed }: { id: string; family?: strin
   const home = useDataHome(id).data;
   const sections = useSections(id);
   const name = nameCase(family ?? home?.family.name ?? familyName(id));
+  usePageTiming(id);
   return (
     <div className="data-home">
       <DataMenu id={id} name={name} tables={home?.family.tables.length} sections={sections} />

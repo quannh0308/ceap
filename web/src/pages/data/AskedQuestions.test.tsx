@@ -4,7 +4,7 @@ import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { buildDemoQuestions } from '../../demo/story';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { describeCost } from './AskedQuestions';
+import { describeCost, rankWhy, type AskedQuestion } from './AskedQuestions';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
@@ -19,7 +19,8 @@ test('Actions lists the questions CEAP asked with rank, method, readiness, cost,
   expect(card).toHaveTextContent('Observed');
   expect(card).toHaveTextContent('Cost under 0.0001 USD');
   expect(within(card).getByText('SQL')).toBeInTheDocument();
-  expect(within(card).getByText(/Why rank 1/)).toBeInTheDocument();
+  expect(within(card).getByText(/^Ranked 1: it covers/)).toBeInTheDocument();
+  expect(card).not.toHaveTextContent(/score 0\.|rung|actionability/);
   expect(screen.getByRole('region', { name: 'What this data cannot answer' })).toHaveTextContent('Personal and key columns');
 });
 
@@ -93,4 +94,10 @@ test('a measurement shape with null lists still shows its Actions page', async (
   expect(await screen.findByText(/0 questions from 0 cube queries/)).toBeInTheDocument();
   expect(screen.queryByRole('region', { name: 'What this data cannot answer' })).not.toBeInTheDocument();
   expect(screen.getByRole('heading', { name: 'Actions' })).toBeInTheDocument();
+});
+
+test('the customer view says why a question ranks in one sentence, with no score maths', () => {
+  const q = { rank: 2, why: ['value 0.63: covers 63% of payments', 'confidence 0.30: aggregate rung 0.3, scaled 1.00 for 1,000,000 rows',
+    'actionability 0.3: the finance team acts on this, not you, the risk lead, so it ranks lower'] } as unknown as AskedQuestion;
+  expect(rankWhy(q)).toBe('Ranked 2: it covers 63% of payments, and the finance team acts on this, not you, the risk lead, so it ranks lower.');
 });

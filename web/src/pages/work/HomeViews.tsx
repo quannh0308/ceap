@@ -89,17 +89,20 @@ function openProposalsQuery(api: ReturnType<typeof useApi>, id: string, enabled:
   return { queryKey: ['open-proposals', id], staleTime: 300_000, enabled, queryFn: async () => readData(await api.GET('/datasets/{id}/proposals', { params: { path: { id } } })) };
 }
 
-export function useOpenDataProposals(unit?: string): number {
+/** useOpenDataProposals counts the open proposals of every family; it reads them only when enabled, so a caller can
+ * keep this read over every family out of a page's own load. done is true once every family's list is read. */
+export function useOpenDataProposals(unit?: string, enabled = true): { count: number; done: boolean } {
   const api = useApi();
   const shared = useSharedWithMe();
   const homeReads = useHomeReads();
   const later = useSoon(SOON_MS * 2);
-  const soon = homeReads.active ? !homeReads.waiting : later;
+  const soon = (homeReads.active ? !homeReads.waiting : later) && enabled;
   const mains = useFamilyMains(unit).filter((id) => !shared.has(id));
   const lists = useQueries({
     queries: mains.map((id) => openProposalsQuery(api, id, soon)),
   });
-  return lists.reduce((n, q) => n + (q.data?.proposals.filter((p) => p.state === 'open').length ?? 0), 0);
+  const count = lists.reduce((n, q) => n + (q.data?.proposals.filter((p) => p.state === 'open').length ?? 0), 0);
+  return { count, done: mains.length > 0 && lists.every((q) => q.isSuccess) };
 }
 
 function MemosWaiting({ unit }: { unit?: string }) {
