@@ -25,6 +25,7 @@ ZERO_SHARE = 0.5
 TAIL = 0.999
 FALLS = "falls"
 COVERAGE = 0.5
+RAREST = 0.002
 SENTINELS = (9999.0, 99999.0, 999999.0, 32767.0, 65535.0)
 
 
@@ -183,6 +184,12 @@ def readings(group: pd.DataFrame, days: "pd.Index[str]") -> "pd.Series[float] | 
     return read.reindex(span) if len(read) >= COVERAGE * len(span) else None
 
 
+def rarest_bar(z: "np.ndarray[tuple[int], np.dtype[np.float64]]") -> float:
+    """rarest_bar is the score a reading day needs to be among the series' rarest 1 in 500
+    days, so a heavy-tailed series flags only its rarest days, not every windy one."""
+    return float(np.quantile(np.abs(z), 1 - RAREST))
+
+
 def scan_group(group: pd.DataFrame, days: "pd.Index[str]", tail: bool = False) -> pd.DataFrame:
     entity, hour = str(group["entity"].iloc[0]), int(group["hour"].iloc[0])
     values = fill_days(group, days)
@@ -197,6 +204,8 @@ def scan_group(group: pd.DataFrame, days: "pd.Index[str]", tail: bool = False) -
     if fit is None:
         return sparse_row(entity, hour)
     hit = np.abs(fit.z) > Z_FLAG
+    if tail:
+        hit &= np.abs(fit.z) >= rarest_bar(fit.z)
     flags = pd.DataFrame(
         {
             "entity": entity,

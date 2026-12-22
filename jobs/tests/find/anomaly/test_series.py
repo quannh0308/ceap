@@ -167,3 +167,12 @@ def test_a_reading_kept_on_few_days_is_sparse_and_a_sentinel_is_no_reading() -> 
     assert (out["row"] == "fit").sum() == 1
     assert not (out["value"] == 32_767.0).any()
     assert set(out.loc[out["row"] == "flag", "day"]) <= set(late)
+
+
+def test_a_heavy_tailed_reading_flags_at_most_its_rarest_days() -> None:
+    days = pd.Index([str(d) for d in range(10_000, 15_000)])
+    rng = np.random.default_rng(11)
+    wind = 30.0 + rng.standard_t(2, len(days)) * 5
+    group = pd.DataFrame({"entity": "AWND", "hour": -1, "day": days, "value": wind})
+    flags = series.scan_group(group, days, tail=True)
+    assert 0 < (flags["row"] == "flag").sum() <= series.RAREST * len(days) + 1
