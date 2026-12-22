@@ -2866,6 +2866,8 @@ export interface components {
             live?: components["schemas"]["RecipeLive"];
             championMetric?: string;
             lastListSize?: number;
+            /** @description A test or fixture recipe a build made; lists fold it under Test recipes */
+            test?: boolean;
         };
         RecipeList: {
             recipes: components["schemas"]["RecipeSummary"][];

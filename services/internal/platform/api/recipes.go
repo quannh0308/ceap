@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/models/brain"
@@ -80,6 +81,9 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 	out := gen.RecipeList{Recipes: []gen.RecipeSummary{}}
 	for _, r := range list {
 		row := gen.RecipeSummary{RecipeId: r.RecipeID, Title: r.Title, Purpose: r.Purpose}
+		if test := isTestRecipe(r.RecipeID, r.Title); test {
+			row.Test = &test
+		}
 		if live, err := d.Store.GetLive(ctx, r.RecipeID); err == nil {
 			row.Live = liveOf(live)
 		}
@@ -87,6 +91,12 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 		out.Recipes = append(out.Recipes, row)
 	}
 	return gen.ListRecipes200JSONResponse(out), nil
+}
+
+// isTestRecipe is whether a build made the recipe to test a lane or as a fixture: its id starts s50, or its title
+// names a lane or a fixture.
+func isTestRecipe(id, title string) bool {
+	return strings.HasPrefix(id, "s50") || strings.HasPrefix(title, "Lane ") || strings.HasPrefix(title, "Fixture ")
 }
 
 func liveOf(l mr.Live) *gen.RecipeLive {

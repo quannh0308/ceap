@@ -7267,8 +7267,11 @@ type RecipeSummary struct {
 	Live           *RecipeLive `json:"live,omitempty"`
 	Purpose        string      `json:"purpose"`
 	RecipeId       string      `json:"recipeId"`
-	Title          string      `json:"title"`
-	Unit           *string     `json:"unit,omitempty"`
+
+	// Test A test or fixture recipe a build made; lists fold it under Test recipes
+	Test  *bool   `json:"test,omitempty"`
+	Title string  `json:"title"`
+	Unit  *string `json:"unit,omitempty"`
 }
 
 // RecipeVersionInfo defines model for RecipeVersionInfo.

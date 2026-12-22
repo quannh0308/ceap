@@ -4813,6 +4813,7 @@ components:
         live: { $ref: "#/components/schemas/RecipeLive" }
         championMetric: { type: string }
         lastListSize: { type: integer }
+        test: { type: boolean, description: "A test or fixture recipe a build made; lists fold it under Test recipes" }
     RecipeList:
       type: object
       required: [recipes]
