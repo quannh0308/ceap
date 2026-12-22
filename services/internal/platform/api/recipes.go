@@ -108,20 +108,30 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 // markHidden folds a recipe away when a person hid it, or when its outcome needs a table this family does not have,
 // as a migrated outcome of another family does.
 func markHidden(ctx context.Context, d RecipeDeps, r mr.Summary, row *gen.RecipeSummary) {
-	why := ""
-	if r.Hidden {
-		why = "You hid it."
-	} else if v, err := d.Store.GetVersion(ctx, r.RecipeID, 1); err == nil {
-		if rec, err := v.Recipe(); err == nil {
-			if t, _ := mr.Settings[mr.TargetSettings](rec.Block(mr.BlockTarget)); t.PlanOutcome != nil && t.PlanOutcome.Missing != "" {
-				why = "It needs " + t.PlanOutcome.Missing + ", which this data does not have."
-			}
-		}
+	why := "You hid it."
+	if !r.Hidden {
+		why = missingData(ctx, d, r.RecipeID)
 	}
 	if why != "" {
 		hidden := true
 		row.Hidden, row.HiddenWhy = &hidden, &why
 	}
+}
+
+// missingData says the table a recipe's outcome needs and its family lacks, or "" when it has all it needs.
+func missingData(ctx context.Context, d RecipeDeps, recipeID string) string {
+	v, err := d.Store.GetVersion(ctx, recipeID, 1)
+	if err != nil {
+		return ""
+	}
+	rec, err := v.Recipe()
+	if err != nil {
+		return ""
+	}
+	if t, _ := mr.Settings[mr.TargetSettings](rec.Block(mr.BlockTarget)); t.PlanOutcome != nil && t.PlanOutcome.Missing != "" {
+		return "It needs " + t.PlanOutcome.Missing + ", which this data does not have."
+	}
+	return ""
 }
 
 func (s *Server) HideRecipe(ctx context.Context, req gen.HideRecipeRequestObject) (gen.HideRecipeResponseObject, error) {

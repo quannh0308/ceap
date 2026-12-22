@@ -21,7 +21,7 @@ for (const width of [1280, 390]) {
     await page.getByRole('region', { name: 'Changes' }).getByRole('button', { name: 'Roll back to model 2' }).click();
     await expect(page.getByText(/Live: version 1, model 2/)).toBeVisible();
     await score.getByRole('listitem', { name: 'Select block' }).getByRole('link', { name: 'Open or change' }).click();
-    await expect(page.getByRole('region', { name: 'Live against proposed' })).toContainText('n: 10 becomes 12');
+    await expect(page.getByRole('region', { name: 'Live against proposed' })).toContainText('how many: 10 becomes 12');
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     if (shots) await page.screenshot({ path: `${shots}/recipe-block-${width}.png`, fullPage: true });
     await expect(page.locator('body')).not.toContainText(/\/families\/|SageMaker|Step Functions/);

@@ -70,6 +70,12 @@ func runMeasure(ctx context.Context, b *runner.BlockInput) (runner.Output, error
 	if err := noteMeasure(ctx, b, data, sentence); err != nil {
 		return runner.Output{}, err
 	}
+	n := int64(len(list))
+	return runner.Output{Data: measureData(m, sentence, verdict), Counts: runner.Counts{In: n, Out: n}, Sentence: sentence}, nil
+}
+
+// measureData is the measure block's output data: what it measured, against what, and its verdict.
+func measureData(m measureRead, sentence, verdict string) map[string]any {
 	out := map[string]any{"listsMeasured": orEmpty(m.lists), "windowDone": m.done, "sentence": sentence, "effect": nil, "ci95": nil, "pickQuality": nil, "verdict": nil}
 	if m.effect != nil {
 		out["effect"], out["ci95"] = *m.effect, m.ci95
@@ -80,8 +86,7 @@ func runMeasure(ctx context.Context, b *runner.BlockInput) (runner.Output, error
 	if verdict != "" {
 		out["verdict"] = verdict
 	}
-	n := int64(len(list))
-	return runner.Output{Data: out, Counts: runner.Counts{In: n, Out: n}, Sentence: sentence}, nil
+	return out
 }
 
 const (

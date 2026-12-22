@@ -4,9 +4,9 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Surfaces';
 import { useProposeBlock, useStartRecipeRun } from './recipeQueries';
 import {
-  BLOCK_ROLES, BLOCK_TITLES, CHAINS, blockSettings, blockVersions, costWords, countWords, timeWords, isFinder, isSwappable, liveVersion, newestVersion, plainSentence,
+  BLOCK_ROLES, BLOCK_TITLES, CHAINS, blockSettings, blockFacts, blockVersions, isFinder, isSwappable, liveVersion, newestVersion, plainSentence,
   proposedVersion, settingsDiff, settingLabel, settingsWords, sourceWords, viewBlock,
-  type BlockName, type RecipeDetail, type RecipeJson,
+  type BlockName, type BlockView, type RecipeDetail, type RecipeJson,
 } from './recipeWords';
 
 interface DetailProps {
@@ -156,18 +156,28 @@ function SettingsList({ settings }: { settings?: Record<string, unknown> }) {
 }
 
 /** LastRun says what the block did in its newest run, with its cost and counts, as the chain's card does. */
-function LastRun({ detail, block, me = [] }: { detail: RecipeDetail; block: BlockName; me?: string[] }) {
+function lastView(detail: RecipeDetail, block: BlockName) {
   const chain = CHAINS.find((c) => c.chain !== 'events' && c.blocks.includes(block));
-  if (!chain) return null;
-  const view = viewBlock(detail.runs, chain.flow, block, chain.blocks);
-  if (!view.run) return <p className="muted">This block has not run yet.</p>;
-  const said = view.reason ?? view.block?.sentence;
-  const facts = [costWords(view.block), timeWords(view.block), countWords(view.block)].filter(Boolean).join(' · ');
+  return chain ? viewBlock(detail.runs, chain.flow, block, chain.blocks) : undefined;
+}
+
+function lastTitle(view: BlockView): string {
+  const lost = view.block?.verdict === 'lost' ? ', worse than the baseline' : '';
+  return `Last run: ${view.state}${lost}${view.run?.mode === 'practice' ? ', practice' : ''}`;
+}
+
+function lastSaid(view: BlockView): string {
+  return view.reason || view.block?.sentence || 'It ran but wrote no result.';
+}
+
+function LastRun({ detail, block, me = [] }: { detail: RecipeDetail; block: BlockName; me?: string[] }) {
+  const view = lastView(detail, block);
+  if (!view?.run) return <p className="muted">This block has not run yet.</p>;
   return (
     <section aria-label="Last run">
-      <h3>{`Last run: ${view.state}${view.run.mode === 'practice' ? ', practice' : ''}`}</h3>
-      {said && <p>{plainSentence(said, me)}</p>}
-      {facts && <p className="block-facts">{facts}</p>}
+      <h3>{lastTitle(view)}</h3>
+      <p>{plainSentence(lastSaid(view), me)}</p>
+      <p className="block-facts">{blockFacts(view.block)}</p>
     </section>
   );
 }

@@ -9,7 +9,27 @@ import (
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/recipetest"
 )
 
+var trainRecord = mr.BlockState{State: mr.RunPassed, CostUSD: 0.1037, In: 906048, Out: 5, Sentence: "Trained 4 band models."}
+
 func TestARunResumedAfterAcceptReadsTheResultsAndWorkOfTheRunItResumed(t *testing.T) {
+	s := resumedAfterAccept(t)
+	runs, err := s.Runs(context.Background(), "r", 1)
+	if err != nil || len(runs) != 1 || runs[0].RunID != "t2" {
+		t.Fatalf("%+v %v", runs, err)
+	}
+	got := runs[0].Blocks[mr.BlockTrain]
+	if got.State != "carried" || got.Sentence != trainRecord.Sentence || got.CostUSD != trainRecord.CostUSD || got.Out != 5 || got.OutputKey != "executions/t1/train/output.json" {
+		t.Fatalf("carried train %+v", got)
+	}
+	if w := runs[0].Worked(); w != 13*time.Minute+time.Second {
+		t.Fatalf("worked %s, want the 13 min before the wait and 1 s after it", w)
+	}
+}
+
+// resumedAfterAccept is a train run that worked 13 minutes, parked for Accept, waited 37 minutes, and was resumed as a
+// run that carried its train block and finished in a second.
+func resumedAfterAccept(t *testing.T) *mr.Store {
+	t.Helper()
 	ctx := context.Background()
 	s := mr.NewStore(recipetest.NewDB(), &recipetest.S3{}, "state", "artifacts")
 	now := time.Date(2026, 12, 22, 3, 14, 0, 0, time.UTC)
@@ -18,8 +38,7 @@ func TestARunResumedAfterAcceptReadsTheResultsAndWorkOfTheRunItResumed(t *testin
 	if _, err := s.StartRun(ctx, first, mr.Pointer{}); err != nil {
 		t.Fatal(err)
 	}
-	train := mr.BlockState{State: mr.RunPassed, CostUSD: 0.1037, In: 906048, Out: 5, Sentence: "Trained 4 band models."}
-	if err := s.SetBlock(ctx, first, mr.BlockTrain, train); err != nil {
+	if err := s.SetBlock(ctx, first, mr.BlockTrain, trainRecord); err != nil {
 		t.Fatal(err)
 	}
 	now = now.Add(13 * time.Minute)
@@ -41,15 +60,5 @@ func TestARunResumedAfterAcceptReadsTheResultsAndWorkOfTheRunItResumed(t *testin
 	if err := s.FinishRun(ctx, next, mr.RunPassed, ""); err != nil {
 		t.Fatal(err)
 	}
-	runs, err := s.Runs(ctx, "r", 1)
-	if err != nil || len(runs) != 1 || runs[0].RunID != "t2" {
-		t.Fatalf("%+v %v", runs, err)
-	}
-	got := runs[0].Blocks[mr.BlockTrain]
-	if got.State != "carried" || got.Sentence != train.Sentence || got.CostUSD != train.CostUSD || got.Out != 5 || got.OutputKey != "executions/t1/train/output.json" {
-		t.Fatalf("carried train %+v", got)
-	}
-	if w := runs[0].Worked(); w != 13*time.Minute+time.Second {
-		t.Fatalf("worked %s, want the 13 min before the wait and 1 s after it", w)
-	}
+	return s
 }

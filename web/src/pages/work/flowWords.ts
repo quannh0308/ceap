@@ -31,13 +31,16 @@ export function describeFailures(s: FlowStep): string | undefined {
 
 /** stepState is the state a step shows: a step the server calls done is not done while it still measures or when its sends failed. */
 export function stepState(s: FlowStep): DiagramState {
+  return (s.state === 'done' ? doneState(s) : undefined) ?? STEP_STATES[s.state] ?? { label: s.state.replace(/_/g, ' '), tone: 'idle' };
+}
+
+/** doneState is the state of a done step that still measures, lost to its baseline or had failed sends. */
+function doneState(s: FlowStep): DiagramState | undefined {
   const text = s.text ?? '';
-  if (s.state === 'done' && /^measuring\b/i.test(text)) return { label: 'Measuring', tone: 'running' };
-  if (s.state === 'done' && s.verdict === 'lost') return { label: 'Worse than baseline', tone: 'waiting' };
-  if (s.state === 'done' && readNumber(text, FAILED) > 0) {
-    return readNumber(text, SENT) === 0 ? { label: 'Failed', tone: 'failed' } : { label: 'Some failed', tone: 'waiting' };
-  }
-  return STEP_STATES[s.state] ?? { label: s.state.replace(/_/g, ' '), tone: 'idle' };
+  if (/^measuring\b/i.test(text)) return { label: 'Measuring', tone: 'running' };
+  if (s.verdict === 'lost') return { label: 'Worse than baseline', tone: 'waiting' };
+  if (readNumber(text, FAILED) === 0) return undefined;
+  return readNumber(text, SENT) === 0 ? { label: 'Failed', tone: 'failed' } : { label: 'Some failed', tone: 'waiting' };
 }
 
 /** describeTrouble is the warning a flow shows above its steps when any step's sends failed. */

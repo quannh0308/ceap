@@ -159,6 +159,11 @@ export function timeWords(b?: RecipeBlockState): string {
   return b?.seconds ? `ran ${describeSeconds(b.seconds)}` : '';
 }
 
+/** blockFacts says a block run's cost, time and counts on one line. */
+export function blockFacts(b?: RecipeBlockState): string {
+  return [costWords(b), timeWords(b), countWords(b)].filter(Boolean).join(' · ');
+}
+
 export function costWords(b?: RecipeBlockState): string {
   if (b?.costUsd === undefined) return '';
   return b.costUsd > 0 ? `Cost ${cents(b.costUsd)}` : 'No cost';
@@ -409,13 +414,21 @@ const VALUE_WORDS: Record<string, Record<string, string>> = {
   measure: { invoice: 'orders, one per invoice' },
 };
 
+const STRING_SETTINGS: Record<string, (v: string) => string> = {
+  schedule: (v) => (scheduleWords(v) === 'by hand' ? 'only when you start it' : scheduleWords(v)),
+  bar: barWords,
+};
+
+function stringWords(v: string, key: string): string {
+  return VALUE_WORDS[key]?.[v] ?? STRING_SETTINGS[key]?.(v) ?? v.replace(/_/g, ' ');
+}
+
+/** scalarWords says one setting value: a yes or no, a share, a known value in words, or a key with its underscores as
+ * spaces, so no raw key reaches a page. */
 function scalarWords(v: string | number | boolean, key: string): string {
   if (typeof v === 'boolean') return v ? 'yes' : 'no';
-  if (key === 'schedule' && typeof v === 'string') return scheduleWords(v) === 'by hand' ? 'only when you start it' : scheduleWords(v);
-  if (key === 'zoneShare' && typeof v === 'number') return `the zones with ${Math.round(v * 100)}% of the rides`;
-  if (typeof v === 'string' && VALUE_WORDS[key]?.[v]) return VALUE_WORDS[key][v];
-  if (key === 'bar' && typeof v === 'string') return barWords(v);
-  return typeof v === 'string' ? v.replace(/_/g, ' ') : String(v);
+  if (typeof v === 'string') return stringWords(v, key);
+  return key === 'zoneShare' ? `the zones with ${Math.round(v * 100)}% of the rides` : String(v);
 }
 
 function settingWords(v: unknown, key = ''): string {

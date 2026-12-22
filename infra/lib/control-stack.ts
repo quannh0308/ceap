@@ -162,6 +162,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/families/{id}/recipes/{rid}/runs', apigw.HttpMethod.POST],
   ['/families/{id}/recipes/{rid}/accept', apigw.HttpMethod.POST],
   ['/families/{id}/recipes/{rid}/rollback', apigw.HttpMethod.POST],
+  ['/families/{id}/recipes/{rid}/hide', apigw.HttpMethod.POST],
   ['/families/{id}/recipes/{rid}/runs/{runId}/approve', apigw.HttpMethod.POST],
   ['/families/{id}/recipes/{rid}/runs/{runId}/blocks/{block}', apigw.HttpMethod.GET],
   ['/families/{id}/recipes/{rid}/events', apigw.HttpMethod.POST],

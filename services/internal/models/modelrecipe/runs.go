@@ -137,30 +137,43 @@ func (s *Store) joinResumed(ctx context.Context, recipeID string, runs []Run) {
 	}
 	var join func(r *Run, depth int)
 	join = func(r *Run, depth int) {
-		res := r.Input.Resume
-		if res == nil || depth > 8 {
+		if r.Input.Resume == nil || depth > 8 {
 			return
 		}
-		from, ok := byID[res.RunID]
-		if !ok {
-			got, err := s.GetRun(ctx, recipeID, r.Flow, res.RunID)
-			if err != nil {
-				return
-			}
-			from = &got
-			byID[got.RunID] = from
+		from := s.resumedFrom(ctx, recipeID, r, byID)
+		if from == nil {
+			return
 		}
 		join(from, depth+1)
 		r.WorkedBefore = from.WorkedBefore + parkedWork(from)
-		for b, st := range r.Blocks {
-			if src, ok := from.Blocks[b]; ok && st.State == "carried" && st.Sentence == "" {
-				src.State, src.OutputKey = st.State, st.OutputKey
-				r.Blocks[b] = src
-			}
-		}
+		carryRecords(r, from)
 	}
 	for i := range runs {
 		join(&runs[i], 0)
+	}
+}
+
+// resumedFrom is the run r resumed, from the runs already read or read once.
+func (s *Store) resumedFrom(ctx context.Context, recipeID string, r *Run, byID map[string]*Run) *Run {
+	id := r.Input.Resume.RunID
+	if from, ok := byID[id]; ok {
+		return from
+	}
+	got, err := s.GetRun(ctx, recipeID, r.Flow, id)
+	if err != nil {
+		return nil
+	}
+	byID[id] = &got
+	return &got
+}
+
+// carryRecords gives each bare carried block of r the record of the same block in the run it resumed.
+func carryRecords(r, from *Run) {
+	for b, st := range r.Blocks {
+		if src, ok := from.Blocks[b]; ok && st.State == "carried" && st.Sentence == "" {
+			src.State, src.OutputKey = st.State, st.OutputKey
+			r.Blocks[b] = src
+		}
 	}
 }
 

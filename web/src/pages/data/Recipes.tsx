@@ -61,25 +61,38 @@ function HideButton({ family, r }: { family: string; r: RecipeSummary }) {
   );
 }
 
-function RecipeRow({ family, r, titles }: { family: string; r: RecipeSummary; titles: Record<string, string> }) {
-  const finds = FINDS[r.purpose];
-  const model = modelFact(r);
+function RowNotes({ family, r, titles }: { family: string; r: RecipeSummary; titles: Record<string, string> }) {
   return (
-    <li className="recipe-row">
-      <Link to={`/data/${family}/recipes/${r.recipeId}`} className="recipe-row-title">{r.title}</Link>
+    <>
       {r.duplicateOf && (
         <p className="muted">Same title as <Link to={`/data/${family}/recipes/${r.duplicateOf}`}>{titles[r.duplicateOf] ?? 'an earlier recipe'}</Link>, which was made earlier. You can hide one of them.</p>
       )}
-      {r.hidden && r.hiddenWhy && <p className="muted">{`Hidden: ${r.hiddenWhy}`}</p>}
+      {r.hiddenWhy && <p className="muted">{`Hidden: ${r.hiddenWhy}`}</p>}
+    </>
+  );
+}
+
+function PickFacts({ r }: { r: RecipeSummary }) {
+  const finds = FINDS[r.purpose];
+  if (finds) return <div><dt>Finds</dt><dd>{finds}</dd></div>;
+  const model = modelFact(r);
+  return (
+    <>
+      <div><dt>Picks</dt><dd>{unitWords(r.unit) || 'not known yet'}</dd></div>
+      <div><dt>{model.label}</dt><dd>{model.words}</dd></div>
+      <div><dt>Last list</dt><dd>{r.lastListSize === undefined ? 'no list yet' : count(r.lastListSize)}</dd></div>
+    </>
+  );
+}
+
+function RecipeRow({ family, r, titles }: { family: string; r: RecipeSummary; titles: Record<string, string> }) {
+  return (
+    <li className="recipe-row">
+      <Link to={`/data/${family}/recipes/${r.recipeId}`} className="recipe-row-title">{r.title}</Link>
+      <RowNotes family={family} r={r} titles={titles} />
       <dl className="recipe-row-facts">
         <div><dt>Purpose</dt><dd>{PURPOSE_WORDS[r.purpose] ?? r.purpose}</dd></div>
-        {finds ? <div><dt>Finds</dt><dd>{finds}</dd></div> : (
-          <>
-            <div><dt>Picks</dt><dd>{unitWords(r.unit) || 'not known yet'}</dd></div>
-            <div><dt>{model.label}</dt><dd>{model.words}</dd></div>
-            <div><dt>Last list</dt><dd>{r.lastListSize === undefined ? 'no list yet' : count(r.lastListSize)}</dd></div>
-          </>
-        )}
+        <PickFacts r={r} />
         <div><dt>State</dt><dd>{liveWords(r)}</dd></div>
       </dl>
       {!r.test && <HideButton family={family} r={r} />}
