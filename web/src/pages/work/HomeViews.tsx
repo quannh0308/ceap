@@ -1,5 +1,5 @@
 import { nameCase } from '../../lib/words';
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { SOON_MS, useSoon } from '../../lib/soon';
 import { isTestCopy } from '../../lib/testData';
@@ -10,7 +10,6 @@ import { count } from '../../lib/format';
 import { Card, Skeleton } from '../../ui/Surfaces';
 import type { AttentionItem } from '../Attention';
 import { groupFamilies } from '../data/families';
-import { useProposals } from '../data/briefQueries';
 import { useDataHome } from '../data/homeQueries';
 import { PinnedValue } from './SourcePanel';
 import { needsPerson, STATE_WORDS, type Pipeline } from './queries';
@@ -86,6 +85,10 @@ export function useStepItems(unit?: string): AttentionItem[] {
   return groupChores(pipelines.flatMap((q) => (q.data ? stepItems(q.data) : [])));
 }
 
+function openProposalsQuery(api: ReturnType<typeof useApi>, id: string, enabled: boolean) {
+  return { queryKey: ['open-proposals', id], staleTime: 300_000, enabled, queryFn: async () => readData(await api.GET('/datasets/{id}/proposals', { params: { path: { id } } })) };
+}
+
 export function useOpenDataProposals(unit?: string): number {
   const api = useApi();
   const shared = useSharedWithMe();
@@ -94,7 +97,7 @@ export function useOpenDataProposals(unit?: string): number {
   const soon = homeReads.active ? !homeReads.waiting : later;
   const mains = useFamilyMains(unit).filter((id) => !shared.has(id));
   const lists = useQueries({
-    queries: mains.map((id) => ({ queryKey: ['open-proposals', id], staleTime: 300_000, enabled: soon, queryFn: async () => readData(await api.GET('/datasets/{id}/proposals', { params: { path: { id } } })) })),
+    queries: mains.map((id) => openProposalsQuery(api, id, soon)),
   });
   return lists.reduce((n, q) => n + (q.data?.proposals.filter((p) => p.state === 'open').length ?? 0), 0);
 }
@@ -112,7 +115,8 @@ function MemosWaiting({ unit }: { unit?: string }) {
 }
 
 function OpenProposals({ id }: { id: string }) {
-  const proposals = useProposals(id).data?.proposals ?? [];
+  const { waiting } = useHomeReads();
+  const proposals = useQuery(openProposalsQuery(useApi(), id, !waiting)).data?.proposals ?? [];
   const open = proposals.filter((p) => p.state === 'open');
   if (open.length === 0) return <p className="muted">No proposal waits for a decision.</p>;
   return (

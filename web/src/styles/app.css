@@ -2961,12 +2961,28 @@ details > summary {
   list-style: none;
 }
 
+.leader-grid > * {
+  min-width: 0;
+}
+
 .leader-numbers li {
   display: grid;
+  min-width: 0;
 }
 
 .leader-number {
   font: var(--md-sys-typescale-headline-medium);
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 599px) {
+  .leader-numbers {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .leader-number {
+    font: var(--md-sys-typescale-title-large);
+  }
 }
 
 @media (max-width: 1099px) {
@@ -4369,8 +4385,13 @@ a.cd-link:hover .cd-title {
   gap: var(--space-3);
 }
 
-.flow-note[role='note'] {
+.flow-note[role='note'],
+.flow-trouble {
   color: var(--md-sys-color-error);
+}
+
+.flow-trouble {
+  font-weight: 600;
 }
 
 .view-toggle {
