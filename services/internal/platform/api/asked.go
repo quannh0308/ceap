@@ -232,7 +232,12 @@ func (s *Server) PutFamilyRole(ctx context.Context, req gen.PutFamilyRoleRequest
 func convertAsked(out gen.FamilyQuestions, qs cube.Questions) gen.FamilyQuestions {
 	out.Status = "ready"
 	out.Dataset, out.Version, out.Shape, out.Role, out.RolePick = &qs.Dataset, &qs.Version, &qs.Shape, &qs.Role, &qs.RolePick
-	out.Goals, out.Cannot = qs.Goals, qs.Cannot
+	if qs.Goals != nil {
+		out.Goals = qs.Goals
+	}
+	if qs.Cannot != nil {
+		out.Cannot = qs.Cannot
+	}
 	out.CostUsd, out.Queries, out.ModelUsed, out.AskedAt = &qs.CostUSD, &qs.Queries, &qs.ModelUsed, optional(qs.AskedAt)
 	out.Stopped = optional(qs.Stopped)
 	for _, r := range qs.Roles {
