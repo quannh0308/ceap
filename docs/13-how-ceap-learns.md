@@ -408,6 +408,16 @@ Each block writes one checked output, `executions/<run>/<block>/output.json`, wi
 
 **Practice mode.** A practice run reads the data up to a past origin and sends nothing ("Practice: nothing was sent."). A practice train run writes what its own model forecasts or scores at that origin: a forecast to `ds_<family>__find_forecast_replay` under run id `<recipe>-m<model>`, and buyer scores of every order up to the as-of day to `score_<dataset>_recipe_<recipe>` (`write_practice_forecast` in `blocks/forecast.py`, `write_practice_scores` in `blocks/event.py`). The practice score flow on the same origin reads these, so its list comes from the recipe's model. The shown forecast does not change. A run-mode score still reads the finder's forecast or the outcome job's score table.
 
+**First proofs (dev, 2026-12-22, practice mode).** Three recipes ran one train run, one score run and a practice measure each on a past origin, and the owner accepted each on its recipe page. Nothing was sent.
+
+| Recipe | Judge | Target list | Practice measure | Cost and run time |
+|---|---|---|---|---|
+| NYC yellow busy zone-hours (`forecast`, rides and speed, origin 2016-06-02) | rides WAPE 0.112 against 0.138 for the same hour a week earlier (gain 18.6% days 1-7, 18.9% days 8-14); speed gain 25.4% and 25.7% | 10 zone-hours by the peak rule, 7-9 June 2016 in zones 236 and 237, each with its held twin (161, 186) | +1.1% more rides than the zone-hours the same hour last week would pick | train 0.12 USD, 12.9 min; score 39 s |
+| NYC yellow slow zone-hours (`forecast`, speed first) | speed gain 25.4% and 25.7% | 10 slowest zone-hours a day with at least 50 rides, 3-16 June 2016: 140 treated, 140 held | +10.7% speed against the slowest hours of the same hour last week, so these picks were faster, not slower | train 0.12 USD, 13.3 min; score 48 s |
+| Online Retail repeat buyers (`classify`, repurchase in 90 days, as-of 2011-09-01) | AUC 0.792 against 0.722 for days since the last order (gap +0.057 to +0.083), top-10% gain 12%, calibration error 0.034 | top 500 of 5,239 kept buyers: 391 treated, 109 held out | picks ordered again 43.3 points more often than a random pick of the same size | train 0.04 USD, 7.0 min; score 19 s |
+
+The slow-hour result shows the limit of a speed forecast: the forecast's slowest hours were not the slowest hours that happened, so a practice run tells you this before any send.
+
 **Block apps.** The features, score, select and send blocks can run your own code; see [the App Store](08-app-store.md#block-apps-milestone-50).
 
 ## Known limits (milestone 38)
