@@ -30,22 +30,23 @@ func recipeModelRef(r mr.Recipe) string {
 
 // liveRecipes are the live model pointers of every recipe in the families the reach can read; test and hidden recipes
 // and finder recipes are left out, as every list folds them.
-func (s *Server) liveRecipes(ctx context.Context, reach access.Reach) map[string][]liveRecipe {
+func (s *Server) liveRecipes(ctx context.Context, reach access.Reach, rows []portfolio.Row) map[string][]liveRecipe {
 	d := s.deps.Recipes
 	out := map[string][]liveRecipe{}
 	if d.Store == nil || s.deps.Home.Blobs == nil {
 		return out
 	}
-	families, err := s.readFamilies(ctx, reach, "list_models")
-	if err != nil {
-		return out
-	}
-	for _, id := range families {
+	seen := map[string]bool{}
+	for _, id := range s.recipeFamilies(ctx, reach, rows) {
 		list, f, err := s.familyRecipes(ctx, d, id)
 		if err != nil {
 			continue
 		}
 		for _, sum := range list {
+			if seen[sum.RecipeID] {
+				continue
+			}
+			seen[sum.RecipeID] = true
 			if lr, ok := liveOf1(ctx, d, sum); ok {
 				lr.Family, lr.Title = id, plainTitle(f, sum.Title)
 				out[id] = append(out[id], lr)
@@ -53,6 +54,21 @@ func (s *Server) liveRecipes(ctx context.Context, reach access.Reach) map[string
 		}
 	}
 	return out
+}
+
+// recipeFamilies are the families that may hold recipes: the learned families the reach can read, and the families of
+// every row the list already holds, since a family with no learned outcome can still hold recipes.
+func (s *Server) recipeFamilies(ctx context.Context, reach access.Reach, rows []portfolio.Row) []string {
+	ids, err := s.readFamilies(ctx, reach, "list_models")
+	if err != nil {
+		ids = nil
+	}
+	for i := range rows {
+		if f := rows[i].Family; f != "" && !slices.Contains(ids, f) {
+			ids = append(ids, f)
+		}
+	}
+	return ids
 }
 
 // liveOf1 is the live model pointer of one listed recipe, or false for a test, hidden or finder recipe or one with no

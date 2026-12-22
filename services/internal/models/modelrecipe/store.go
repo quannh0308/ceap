@@ -288,9 +288,17 @@ func (s *Store) PutPageCheck(ctx context.Context, family string, c PageCheck) er
 	return nil
 }
 
-// DeletePageCheck removes a check whose subject reads well again.
+// DeletePageCheck clears the hits of a check whose subject reads well again; a check that was never recorded stays
+// unwritten, so a page that always read well writes nothing.
 func (s *Store) DeletePageCheck(ctx context.Context, family, id string) error {
-	_, err := s.db.DeleteItem(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.table), Key: key(familyPrefix+family, checkPrefix+id)})
+	_, err := s.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{TableName: aws.String(s.table), Key: key(familyPrefix+family, checkPrefix+id),
+		UpdateExpression: aws.String("SET #h = :none"), ConditionExpression: aws.String("attribute_exists(sk)"),
+		ExpressionAttributeNames:  map[string]string{"#h": "hits"},
+		ExpressionAttributeValues: map[string]types.AttributeValue{":none": &types.AttributeValueMemberL{Value: []types.AttributeValue{}}}})
+	var missing *types.ConditionalCheckFailedException
+	if errors.As(err, &missing) {
+		return nil
+	}
 	return err
 }
 

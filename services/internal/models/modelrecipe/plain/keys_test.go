@@ -83,10 +83,19 @@ func TestRuleWordsAnyExpressionFromItsShape(t *testing.T) {
 			t.Errorf("%q leaks %v", in, l)
 		}
 	}
-	if l := PageLeaks(Failure("permanent: the select block does not run the  rule yet")); len(l) == 0 {
+	if !BlankName("permanent: the select block does not run the  rule yet") {
 		t.Fatal("a blank rule name is not found")
 	}
+	if got := Failure("permanent: the select block does not run the  rule yet"); got != "The select block does not run a rule with no name yet" {
+		t.Fatalf("%q", got)
+	}
 	if got := Failure("permanent: the select block names no rule"); got != "The select block names no rule" {
+		t.Fatalf("%q", got)
+	}
+}
+
+func TestUnitsNamesTheRecipesNoun(t *testing.T) {
+	if got := Units("Stored 0 scored units; kept all 5,245 units.", "orders"); got != "Stored 0 scored orders; kept all 5,245 orders." {
 		t.Fatalf("%q", got)
 	}
 }

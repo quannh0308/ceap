@@ -61,7 +61,7 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	}
 	rows = append(rows, programRows...)
 	rows = append(rows, datasetRows...)
-	live := s.liveRecipes(ctx, reach)
+	live := s.liveRecipes(ctx, reach, rows)
 	rows = shownModels(append(rows, s.recipeModelRows(ctx, live, rows)...))
 	out := gen.ModelList{Items: make([]gen.ModelRow, 0, len(rows))}
 	for i := range rows {

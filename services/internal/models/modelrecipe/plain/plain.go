@@ -228,6 +228,7 @@ var ruleLine = regexp.MustCompile(`\b(keeps rows where|rows match|rows where|do 
 var (
 	errorKind = regexp.MustCompile(`^(?:permanent|transient|retryable|fatal|error)\s*:\s*`)
 	twoSpace  = regexp.MustCompile(`([a-z]) {2,}([a-z])`)
+	blankName = regexp.MustCompile(`\bthe {2,}(rule|block|column|table|step|model)\b`)
 )
 
 var (
@@ -241,13 +242,17 @@ func Units(line, noun string) string {
 	if noun == "" || noun == "units" {
 		return line
 	}
-	return unitCount.ReplaceAllString(line, "$1 $2"+noun)
+	return unitCount.ReplaceAllString(line, "${1} ${2}"+noun)
 }
+
+// BlankName says whether a line was written with a blank where a name should be, such as "the  rule".
+func BlankName(s string) bool { return blankName.MatchString(s) || twoSpace.MatchString(s) }
 
 // Failure words the reason a run or block failed with the same layer, and drops CEAP's own error kind (permanent:) from
 // its front. A blank where a name should be ("the  rule") stays, so Leaks can find it.
 func Failure(s string) string {
 	s = errorKind.ReplaceAllString(strings.TrimSpace(s), "")
+	s = blankName.ReplaceAllString(s, "a $1 with no name")
 	if s == "" {
 		return s
 	}

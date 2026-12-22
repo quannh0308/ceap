@@ -37,7 +37,7 @@ func TestThePageCheckFindsAFailureLeftRawAndAScoreThatReadNothing(t *testing.T) 
 			mr.BlockSelect: {State: mr.RunFailed, Sentence: "permanent: the select block does not run the  rule yet"},
 		}}
 	hits := strings.Join(mr.CheckRun(run), " ")
-	for _, want := range []string{"read 0 rows from model 2", "blank name", "run failure"} {
+	for _, want := range []string{"read 0 rows from model 2", "blank where a name should be", "run failure"} {
 		if !strings.Contains(hits, want) {
 			t.Errorf("missing %q in %s", want, hits)
 		}

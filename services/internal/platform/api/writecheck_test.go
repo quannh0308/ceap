@@ -33,7 +33,7 @@ func TestAnOwnerActionThatFailsIsAQualityIssueUntilAPressWorks(t *testing.T) {
 	}
 	fail = false
 	press()
-	if checks, _ := g.store.PageChecks(context.Background(), "shop_orders"); len(checks) != 0 {
+	if checks, _ := g.store.PageChecks(context.Background(), "shop_orders"); len(checks) > 0 && len(checks[0].Hits) != 0 {
 		t.Fatalf("a press that worked left %+v", checks)
 	}
 }

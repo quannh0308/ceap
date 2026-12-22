@@ -61,6 +61,9 @@ func failureHits(where, text string) []string {
 	}
 	line := plain.Failure(text)
 	var hits []string
+	if plain.BlankName(text) {
+		hits = append(hits, fmt.Sprintf("The %s failure was written with a blank where a name should be.", where))
+	}
 	for _, l := range plain.PageLeaks(line) {
 		hits = append(hits, fmt.Sprintf("The %s failure shows a %s, %q.", where, l.Kind, l.Text))
 	}
