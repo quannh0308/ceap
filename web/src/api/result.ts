@@ -15,6 +15,13 @@ export function readData<T>(result: ApiResult<T>): T {
   return result.data;
 }
 
+/** withLists turns a null list the server sent into an empty one, so a page that reads its length cannot crash. */
+export function withLists<T extends object>(data: T, keys: (keyof T)[]): T {
+  const out = { ...data } as Record<PropertyKey, unknown>;
+  for (const k of keys) out[k as PropertyKey] = out[k as PropertyKey] ?? [];
+  return out as T;
+}
+
 export function apiError(result: { error?: unknown; response: Response }): ApiError {
   const code = (result.error as { code?: string } | undefined)?.code;
   return new ApiError(describeError(result), result.response.status, code);

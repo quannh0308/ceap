@@ -83,3 +83,14 @@ test('while CEAP asks in the background the page says so, then shows the questio
   expect(await screen.findByText('CEAP is asking the questions of this data now.')).toBeInTheDocument();
   expect(await screen.findByRole('list', { name: 'Questions CEAP asked' }, { timeout: 8000 })).toBeInTheDocument();
 }, 15_000);
+
+test('a measurement shape with null lists still shows its Actions page', async () => {
+  server.use(
+    http.get(`${API}/datasets/:id/asked`, () => HttpResponse.json({ id: 'olist_orders', status: 'ready', shape: 'measurement', roles: null, goals: null, asked: null, cannot: null, queries: 0, costUsd: 0 })),
+    http.get(`${API}/datasets/:id/actions`, () => HttpResponse.json({ id: 'olist_orders', actions: null })),
+  );
+  renderApp('/data/olist_orders/actions');
+  expect(await screen.findByText(/0 questions from 0 cube queries/)).toBeInTheDocument();
+  expect(screen.queryByRole('region', { name: 'What this data cannot answer' })).not.toBeInTheDocument();
+  expect(screen.getByRole('heading', { name: 'Actions' })).toBeInTheDocument();
+});

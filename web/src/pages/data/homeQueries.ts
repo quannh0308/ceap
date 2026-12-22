@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../../api/context';
-import { readData } from '../../api/result';
+import { readData, withLists } from '../../api/result';
 import type { components } from '../../api/schema';
 import { isLearning } from './brainWords';
 
@@ -56,7 +56,7 @@ export function useNav(id: string, enabled = true) {
 
 export function useActions(id: string, enabled = true) {
   const api = useApi();
-  return useQuery({ queryKey: ['data-actions', id], enabled, queryFn: async () => readData(await api.GET('/datasets/{id}/actions', { params: { path: { id } } })) });
+  return useQuery({ queryKey: ['data-actions', id], enabled, queryFn: async () => withLists(readData(await api.GET('/datasets/{id}/actions', { params: { path: { id } } })), ['actions']) });
 }
 
 export function useStatusColumns(id: string) {

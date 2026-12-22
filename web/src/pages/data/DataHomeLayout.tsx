@@ -29,7 +29,8 @@ function plural(n: number, word: string): string {
   return `${count(n)} ${n === 1 ? word : `${word}s`}`;
 }
 
-export function countActions(actions: SuggestedAction[], business = 0): string | undefined {
+export function countActions(list: SuggestedAction[] | null | undefined, business = 0): string | undefined {
+  const actions = list ?? [];
   const running = actions.filter((a) => a.state === 'running').length;
   if (running > 0) return `${count(running)} running`;
   const all = actions.length + business;

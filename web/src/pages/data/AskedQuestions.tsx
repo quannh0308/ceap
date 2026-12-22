@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useApi } from '../../api/context';
-import { readData } from '../../api/result';
+import { readData, withLists } from '../../api/result';
 import type { components } from '../../api/schema';
 import { Button } from '../../ui/Button';
 import { Chip, type Tone } from '../../ui/Chip';
@@ -37,11 +37,15 @@ export const STRENGTH_WORDS: Record<string, string> = {
 
 const READINESS_TONE: Record<string, Tone> = { ready: 'success', needs_test: 'warning', needs_enrichment: 'warning', cannot_answer: 'error' };
 
+export function readAsked(data: FamilyQuestions): FamilyQuestions {
+  return withLists(data, ['roles', 'goals', 'asked', 'cannot', 'enrichments', 'checks']);
+}
+
 export function useAsked(id: string) {
   const api = useApi();
   return useQuery({
     queryKey: ['asked', id],
-    queryFn: async () => readData(await api.GET('/datasets/{id}/asked', { params: { path: { id } } })),
+    queryFn: async () => readAsked(readData(await api.GET('/datasets/{id}/asked', { params: { path: { id } } }))),
     staleTime: 5 * 60 * 1000,
     retry: false,
     refetchInterval: (query) => (query.state.data?.status === 'asking' ? ASKING_POLL_MS : false),
@@ -52,7 +56,7 @@ function usePickRole(id: string) {
   const api = useApi();
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async (role: string) => readData(await api.PUT('/datasets/{id}/role', { params: { path: { id } }, body: { role } })),
+    mutationFn: async (role: string) => readAsked(readData(await api.PUT('/datasets/{id}/role', { params: { path: { id } }, body: { role } }))),
     onSuccess: (data) => client.setQueryData(['asked', id], data),
   });
 }
