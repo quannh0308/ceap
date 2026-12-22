@@ -29,11 +29,10 @@ rating, a payment nobody has confirmed, a partition that never arrived.
 
 ## How it works
 
-From your data to a measured action. Dashed cards are coming in
-[spec 50](../.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md);
-each badge names its task.
+From your data to a measured action. The last three cards run as model
+recipes ([how CEAP learns](13-how-ceap-learns.md#model-recipes-milestone-50)).
 
-<picture><source media="(max-width: 700px)" srcset="figures/main-flow-narrow.svg"><img src="figures/main-flow.svg" alt="How CEAP flows: your data, understand, brief, then pick targets, send and measure, which are coming in spec 50"></picture>
+<picture><source media="(max-width: 700px)" srcset="figures/main-flow-narrow.svg"><img src="figures/main-flow.svg" alt="How CEAP flows: your data, understand, brief, then pick targets, send and measure"></picture>
 
 Every gap goes through the same seven steps.
 
@@ -271,16 +270,15 @@ checks each one with SQL; rejected ideas are kept and counted. On dev
 the NYC yellow family has 4 model finders: forecast, groups, unusual
 days and groups, and what changed
 ([spec 48](../.kiro/specs/48-understanding-with-models/requirements.md)).
-The actions still use these models very little. A daily run that picks
-target zone-hours from the forecast is coming in
-[spec 50](../.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md)
-(task 50d).
+A model recipe turns a model into targets: it trains the model, scores
+it, filters and picks the zone-hours or buyers, sends them through the
+budgets and measures them against a control group
+([spec 50](../.kiro/specs/50-model-pipelines-that-pick-targets/requirements.md)).
 
-Each model will run as three pipelines, each a chain of blocks you can
-swap: experiment, weekly training and daily scoring. All are coming in
-spec 50.
+Each model runs as three pipelines, each a chain of blocks you can
+swap: experiment, weekly training and daily scoring.
 
-<picture><source media="(max-width: 700px)" srcset="figures/pipelines-narrow.svg"><img src="figures/pipelines.svg" alt="Three pipelines per model, coming in spec 50: experiment, weekly training and daily scoring, each a chain of blocks"></picture>
+<picture><source media="(max-width: 700px)" srcset="figures/pipelines-narrow.svg"><img src="figures/pipelines.svg" alt="Three pipelines per model: experiment, weekly training and daily scoring, each a chain of blocks"></picture>
 
 **The written brief (milestone 49, built).** The Summary opens with a
 short text in six parts: what CEAP analysed, what it learnt, what it

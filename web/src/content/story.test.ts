@@ -25,7 +25,7 @@ test('the story has three steps, three proof lines and no coming-soon pack', () 
 test('every coming label names an open task of the spec it links to', () => {
   const tasks = readFileSync(resolve(root, comingTasks), 'utf8');
   const labels = [...story.steps, ...story.example.parts, story.pipelines, ...story.pipelines.items].flatMap((x) => (x.coming ? [x.coming] : []));
-  expect(labels.length).toBeGreaterThan(8);
+  expect(tasks).toContain('## Tasks');
   expect(labels.filter((t) => !tasks.includes(`- [ ] ${t}. `))).toEqual([]);
 });
 

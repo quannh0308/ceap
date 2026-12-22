@@ -43,13 +43,11 @@ test('without motion support the page shows the final frame, both actions and ev
   await expectNoSeriousIssues(container);
 });
 
-test('the step strip names the three steps and links each coming label to its task', () => {
+test('the step strip names the three steps, all built, with no coming label', () => {
   render(<Welcome onSignIn={() => undefined} />);
   const strip = within(screen.getByRole('region', { name: 'How CEAP works' }));
   expect(strip.getAllByRole('listitem').map((li) => li.querySelector('.wl-step-title')?.textContent)).toEqual(story.steps.map((s) => s.title));
-  const coming = strip.getAllByRole('link', { name: /^coming, task 50/ });
-  expect(coming.map((a) => a.textContent)).toEqual(['coming, task 50d', 'coming, task 50f']);
-  expect(coming[0]).toHaveAttribute('href', 'https://github.com/quannh0308/ceap/blob/main/.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md');
+  expect(strip.queryAllByRole('link', { name: /^coming, task 50/ })).toEqual([]);
 });
 
 test('the page stays short: at most 350 words', () => {

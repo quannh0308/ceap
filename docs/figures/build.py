@@ -251,40 +251,39 @@ def render(pkg, name, title, lanes, legend, per_line):
 
 
 BUILT = [("dashed", "Planned, not built yet. Solid cards and arrows are built.")]
-COMING = [("dashed", "Coming in spec 50; the badge names the task. Solid cards are built.")]
 
 
 def main_flow():
     return ("How CEAP flows: from your data to a measured action", [
-        lane("Built, then coming",
+        lane("Built",
              card("s3tables", "Your data", "In your own AWS account."),
              card("glue", "Understand", "Stories, checks and models."),
              card("bedrock", "Brief", "Written by CEAP, every number checked.", badge="AI"),
-             card("search", "Pick targets", "A model picks the zone-hours to act on.", coming="50d"),
-             card("app", "Send", "To your dispatch system or app.", coming="50e"),
-             card("metrics", "Measure", "Against control zone-hours.", coming="50f")),
-    ], COMING + [("AI", "An LLM phrases. Code supplies every number.")])
+             card("search", "Pick targets", "A model recipe picks zone-hours or buyers."),
+             card("app", "Send", "To your dispatch system or app."),
+             card("metrics", "Measure", "Against control zone-hours.")),
+    ], [("AI", "An LLM phrases. Code supplies every number.")])
 
 
 def pipelines():
     return ("Three pipelines per model: each a chain of blocks you can swap", [
         lane("Experiment",
-             card("search", "Sample", "A sample of the data.", coming="50g"),
-             card("gear", "Trials under a cap", "At most 8 settings, under a cost cap.", coming="50g"),
-             card("metrics", "Compare", "The trials side by side.", coming="50g"),
-             card("user", "Promote", "The best setting goes on.", coming="50g")),
+             card("search", "Sample", "A sample of the data."),
+             card("gear", "Trials under a cap", "At most 8 settings, under a cost cap."),
+             card("metrics", "Compare", "The trials side by side."),
+             card("user", "Promote", "The best setting goes on.")),
         lane("Weekly training",
-             card("doc", "Target", "What the model must predict.", coming="50c"),
-             card("glue", "Train", "In Glue, on the new data.", coming="50c"),
-             card("metrics", "Judge on a later window", "Better than the live model?", coming="50c"),
-             card("shield", "Accept", "Only a better model goes live.", coming="50c")),
+             card("doc", "Target", "What the model must predict."),
+             card("glue", "Train", "In Glue, on the new data."),
+             card("metrics", "Judge on a later window", "Better than the live model?"),
+             card("shield", "Accept", "Only a better model goes live.")),
         lane("Daily scoring",
-             card("glue", "Score", "Each target, every day.", coming="50d"),
-             card("shield", "Filter", "No repeats, no opted-out drivers.", coming="50d"),
-             card("search", "Select", "The targets to act on.", coming="50d"),
-             card("app", "Send", "Through the executors and budgets.", coming="50e"),
-             card("metrics", "Measure", "Against the control group.", coming="50f")),
-    ], COMING)
+             card("glue", "Score", "Each target, every day."),
+             card("shield", "Filter", "No repeats, no opted-out drivers."),
+             card("search", "Select", "The targets to act on."),
+             card("app", "Send", "Through the executors and budgets."),
+             card("metrics", "Measure", "Against the control group.")),
+    ], [(None, "Each block writes a checked output; a swapped block must fit the same contract.")])
 
 
 def flow():

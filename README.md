@@ -43,28 +43,26 @@ At scale: CEAP also understood NYC yellow, 962,681,221 rides from 2011 to
 
 <img src="docs/img/tlc-yellow-summary.png" width="800" alt="The TLC yellow Summary page at 1280 px: CEAP's brief with what it analysed, three things it learnt, what it built, what runs on its own, what it costs, and two suggested actions, the first marked Data agrees, Your call">
 
-How it flows. Dashed boxes are coming in
-[spec 50](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md):
+How it flows. The last three steps run as model recipes
+([how CEAP learns](docs/13-how-ceap-learns.md)):
 
 ```mermaid
 flowchart LR
   data["Your data<br/>in your AWS account"] --> understand["Understand<br/>stories, checks, models"]
   understand --> brief["Brief<br/>written by CEAP"]
-  brief --> pick["Pick targets<br/>(coming, 50d)"]
-  pick --> send["Send<br/>(coming, 50e)"]
-  send --> measure["Measure<br/>(coming, 50f)"]
-  classDef coming stroke-dasharray: 5 5
-  class pick,send,measure coming
+  brief --> pick["Pick targets<br/>a model recipe"]
+  pick --> send["Send<br/>through your budgets"]
+  send --> measure["Measure<br/>against a control group"]
 ```
 <!-- brief:end -->
 
 ### Example: a taxi company
 
-The taxi company imports its trip data into CEAP, in its own AWS account. CEAP stores the data. It then builds models that forecast demand by zone and hour, and flag zones that act unusually. Another model predicts trip time. *(coming, [task 50c](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))* A daily scoring run picks the zone-hours where demand will be high or trips will be slow. *(coming, [task 50d](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))* It filters them, so no zone gets the same alert twice in an hour and no driver who opted out gets a message. *(coming, [task 50d](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))* It sends them to the company's own dispatch system or driver app. *(coming, [task 50e](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))* Afterwards, a measure step compares them with control zone-hours. *(coming, [task 50f](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))* Each model retrains when new data arrives. A weekly training run puts a new model live only if it predicts a later time window better than the old one. *(coming, [task 50c](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
+The taxi company imports its trip data into CEAP, in its own AWS account. CEAP stores the data. It then builds models that forecast demand by zone and hour, and flag zones that act unusually. Another model predicts trip time. A daily scoring run picks the zone-hours where demand will be high or trips will be slow. It filters them, so no zone gets the same alert twice in an hour and no driver who opted out gets a message. It sends them to the company's own dispatch system or driver app. Afterwards, a measure step compares them with control zone-hours. Each model retrains when new data arrives. A weekly training run puts a new model live only if it predicts a later time window better than the old one.
 
 Trip data names no driver, so the driver opt-out needs the company's own driver list.
 
-### Three pipelines per model *(coming, [task 50b](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
+### Three pipelines per model
 
 Each model runs as three pipelines. Each pipeline is a chain of blocks, and you can swap any block for another that fits.
 
@@ -84,9 +82,9 @@ flowchart LR
   end
 ```
 
-- **Experiment:** Tries a few settings on a sample, under a cost cap, and keeps the best one. *(coming, [task 50g](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
-- **Weekly training:** Retrains the model, and keeps the new one only if it does better on a later time window. *(coming, [task 50c](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
-- **Daily scoring:** Scores, filters and picks the targets, sends them, and measures them afterwards. *(coming, [task 50d](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md))*
+- **Experiment:** Tries a few settings on a sample, under a cost cap, and keeps the best one.
+- **Weekly training:** Retrains the model, and keeps the new one only if it does better on a later time window.
+- **Daily scoring:** Scores, filters and picks the targets, sends them, and measures them afterwards.
 
 ### Who it is for
 

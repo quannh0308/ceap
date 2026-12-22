@@ -1,6 +1,6 @@
 # CEAP: App Store
 
-**Status:** built through milestone 17, 2026-12-11.
+**Status:** built through milestone 17, 2026-12-11; block apps (milestone 50) built 2026-12-21.
 
 **Summary:** An app is a versioned package that adds capabilities to CEAP
 without changing the core: program templates, new channels and methods for
@@ -36,6 +36,7 @@ arbiter, approved by a person and measured against the holdout.
 | Model | a model definition and its features SQL | a churn propensity model |
 | Panel | a declarative readout widget (JSON, no code) | "fills per day" chart |
 | Check | a data check a dataset runs after each version (milestone 27) | "`quantity` is not negative" |
+| Block | code for one block of a model recipe, uploaded per family with no deploy (milestone 50) | a select app that picks customers its own way |
 
 **Each app is one folder with a manifest:**
 
@@ -242,6 +243,79 @@ puts each customer in one tier by rules:
 The dataset page charts the tiers, the story's needs name the
 tiers a template acts on, and the new program flow offers these templates
 only on such datasets.
+
+### Block apps (milestone 50)
+
+A block app replaces one block of a model recipe
+([how CEAP learns](13-how-ceap-learns.md#model-recipes-milestone-50)) with
+your own Python. A code app can run in the **features**, **score**,
+**select** and **send** blocks. Train, judge, accept and the arm step stay
+CEAP's: the runner never asks an app to run them, and an upload that names
+them is refused. The samples are in `fixtures/block-apps/`: `price-shape`
+(features), `history-score` (score), `top-select` (select) and `zone-note`
+(send).
+
+```yaml
+app: top-select
+version: 1.0.0
+publisher: owner
+summary: Picks the units with the highest score, weighting long histories a little higher.
+contract: 2
+provides:
+  blocks:
+    - block: select
+      purposes: [classify, rank]
+      runtime: glue
+      entry: select/job.py
+      cost: {rowsPerWorkerSecond: 50000}
+```
+
+The entry defines `run(rows, ctx)` and returns `{"rows": [...], "report": {...}}`.
+A select app returns one row per unit with `unitKey`, a whole-number `rank`
+and a `reason` in words. A score app returns a score per unit from a hashed
+copy of the champion's feature rows. A features app adds columns to the
+examples in the recipe job, before the leak check and the judge, so the
+judge sees the app's columns like CEAP's own.
+
+**Upload.** `POST /families/{id}/apps` takes a zip under 4 MB, so the body
+fits the API's request limit. CEAP checks the paths, a contract 2 manifest
+that provides blocks only and names no network host, and a `run(rows, ctx)`
+in each entry. It stores the bundle under `block-apps/<app>/<sha256>/` with no
+deploy. A recipe version pins the app and its SHA-256, and the loader
+refuses bytes that do not match the pin
+(`services/internal/platform/api/apps_upload.go`,
+`jobs/src/ceap_jobs/blocks/app.py`).
+
+**Where it runs.** On the Glue job `ceap-<stage>-block-app` (2 G.1X
+workers, at most 3 runs at once, later runs queue), in the isolated slot
+network with no route out. Its role reads only `block-apps/` and
+`block-in/` and writes only `block-out/`. It cannot read arm secrets, the
+state table, the lake, the personal store or other run outputs, and it
+cannot call the executor or start a flow (`infra/lib/block-app.ts`). The
+loader stops an app at twice its estimate (60 s at least), and the block
+fails with "stopped at twice its estimate".
+
+**What it sees.** A fresh copy of the block's input with every unit key
+replaced by a salted hash for that run. The copy has no arm, send state or
+reason. Person units carry no place or time fields, and a zone-hour app
+sees only treated zones. CEAP maps the keys back.
+
+**Before Accept.** A version that swaps in a code block cannot be accepted
+directly. The experiment flow first runs the contract check on real rows,
+then a holdout test on the newest practice run: a select app and the live
+select pick from the same kept units at the same budget, and a score app's
+scores are picked by the live select. The app must beat the live block on
+the gap's lower bound. Only a version that the
+experiment's promote wrote can be accepted. What an app reports about
+itself is shown beside CEAP's numbers and never used. On dev the sample
+app reached 0.4400 against 0.5350 for the live select on 5,207 units, so
+promote kept the live select.
+
+**Send apps** write one message of at most 300 characters per treated row,
+only on lists that name no person. The message rides on the row to the
+route executor; CEAP's own send delivers it through the recipe's approve
+mode, rate limit and the arbiter, and a code send goes live only with the
+approve mode `first_run` or `every_run`.
 
 ## 3. What are the alternatives?
 
