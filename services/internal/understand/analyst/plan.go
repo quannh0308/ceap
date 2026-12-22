@@ -18,7 +18,20 @@ var timeKeys = []string{askceap.GroupYear, "month", "day"}
 // first and the last value of its first measure over its one time group. A claim about the rows after the cut reads
 // them from the cut on when its plan names no time.
 func (k *Checker) runPlan(ctx context.Context, c *Check, fromCut bool) (Outcome, error) {
-	checked, err := k.checkUnseen(k.timeSeries(*c.Plan), fromCut && !hasTime(c.Plan.Filters))
+	o, err := k.runPlanBy(ctx, c, fromCut, []string{"month", "day"})
+	var short *cannot
+	if errors.As(err, &short) && short.reason == fewerGroups {
+		return k.runPlanBy(ctx, c, fromCut, []string{"day"})
+	}
+	return o, err
+}
+
+// fewerGroups is why a series cannot be read: under two time groups. A month series of data that spans one month is
+// read again by day, so a short span still checks.
+var fewerGroups = fmt.Sprintf("the plan found fewer than 2 time groups of %d rows or more", cube.MinCellRows)
+
+func (k *Checker) runPlanBy(ctx context.Context, c *Check, fromCut bool, keys []string) (Outcome, error) {
+	checked, err := k.checkUnseen(k.timeSeriesBy(*c.Plan, keys), fromCut && !hasTime(c.Plan.Filters))
 	var refusal *askceap.Refusal
 	var clarify *askceap.Clarify
 	if errors.As(err, &refusal) || errors.As(err, &clarify) {
@@ -75,6 +88,11 @@ func (k *Checker) checkUnseen(plan askceap.Plan, fromCut bool) (askceap.Checked,
 // month, else by day: the last year is often partial, and a day series is cut at the plan limit. A cube plan grouped
 // by no time key, such as hours or day types, moves the same way.
 func (k *Checker) timeSeries(p askceap.Plan) askceap.Plan {
+	return k.timeSeriesBy(p, []string{"month", "day"})
+}
+
+// timeSeriesBy groups the plan by the first of keys that a grain keeping its filters holds.
+func (k *Checker) timeSeriesBy(p askceap.Plan, keys []string) askceap.Plan {
 	p.Limit, p.Order = askceap.MaxLimit, nil
 	t := k.cubeByName(p.Table)
 	if t == nil {
@@ -82,7 +100,7 @@ func (k *Checker) timeSeries(p askceap.Plan) askceap.Plan {
 	}
 	grains := slices.Clone(askceap.GrainsOf(t.Shape))
 	slices.SortStableFunc(grains, func(a, b askceap.Grain) int { return boolRank(b.Name == p.Grain) - boolRank(a.Name == p.Grain) })
-	for _, key := range []string{"month", "day"} {
+	for _, key := range keys {
 		for _, g := range grains {
 			if slices.Contains(g.Keys, key) && !g.ByKind && keepsAll(g, p.Filters) {
 				p.Grain, p.Groups = g.Name, []string{key}
@@ -213,7 +231,7 @@ func (k *Checker) readSeries(ctx context.Context, c *askceap.Checked) (Outcome, 
 	}
 	slices.SortFunc(rows, func(a, b []string) int { return strings.Compare(a[0], b[0]) })
 	if len(rows) < 2 {
-		return Outcome{}, cannotf("the plan found fewer than 2 time groups of %d rows or more", cube.MinCellRows)
+		return Outcome{}, cannotf("%s", fewerGroups)
 	}
 	share := c.Table.Cube && strings.HasPrefix(c.Plan.Measures[0].Measure, "share:")
 	first, last := rows[0], rows[len(rows)-1]

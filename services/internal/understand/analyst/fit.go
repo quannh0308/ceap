@@ -45,6 +45,23 @@ func labelPlan(p *askceap.Plan) {
 			p.Order[k].Column = n
 		}
 	}
+	for k := range p.Filters {
+		p.Filters[k].Value = listValue(p.Filters[k].Op, p.Filters[k].Value)
+	}
+}
+
+// listValue reads a between value written as one text, such as "0,3", as the two values it means.
+func listValue(op string, v any) any {
+	s, ok := v.(string)
+	if !ok || op != "between" || strings.Count(s, ",") != 1 {
+		return v
+	}
+	parts := strings.Split(s, ",")
+	out := make([]any, len(parts))
+	for i, p := range parts {
+		out[i] = strings.TrimSpace(p)
+	}
+	return out
 }
 
 // misfit says why an idea reads something the brief does not offer, or "" when every plan of it reads a table in the
@@ -66,6 +83,11 @@ func (b *Brief) misfit(idea Idea) string {
 		for _, m := range p.Measures {
 			if !slices.Contains(t.Measures, m.Measure) {
 				return fmt.Sprintf("measure %q is not in %s's measures list", m.Measure, t.Name)
+			}
+		}
+		for _, f := range p.Filters {
+			if t.Cube && !strings.Contains(f.Column, ".") && !slices.ContainsFunc(t.Grains, func(g BriefGrain) bool { return slices.Contains(g.Keys, f.Column) }) {
+				return fmt.Sprintf("column %q is not a key of any of %s's grains", f.Column, t.Name)
 			}
 		}
 	}

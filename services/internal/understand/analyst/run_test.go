@@ -120,4 +120,13 @@ func TestAnIdeaOverAMeasureTheBriefDoesNotOfferIsSentBackThenRefusedUncounted(t 
 	if got := ideas[0].Checks[0].Plan.Measures; got[0].Name != "m1" || got[1].Name != "rides" {
 		t.Fatalf("%+v", got)
 	}
+	b := &Brief{Tables: briefTables(taxiScope())}
+	odd := Idea{Claim: "y", Kind: "trend", Checks: []Check{{Plan: &askceap.Plan{Table: "ds_nyc_yellow__cube", Grain: "place_day",
+		Measures: []askceap.Measure{{Name: "m1", Measure: "rows"}}, Filters: []askceap.Filter{{Column: "weekday_name", Op: "=", Value: "Mon"}}}}}}
+	if why := b.misfit(odd); !strings.Contains(why, `"weekday_name" is not a key`) {
+		t.Fatalf("%q", why)
+	}
+	if got := listValue("between", "0,3"); len(got.([]any)) != 2 || listValue("=", "10,000 to 100,000") != "10,000 to 100,000" {
+		t.Fatalf("%v", got)
+	}
 }

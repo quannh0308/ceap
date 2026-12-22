@@ -312,9 +312,8 @@ def spike_recall(
     for key, at, size in plan:
         picked = series_values(groups[key], days, tail)
         if isinstance(picked, tuple):
-            found += inject_one(
-                picked[0], spike_at(groups[key], picked[0], at), size, picked[1], tail
-            )
+            spot = spike_at(groups[key], picked[0], at) if tail else at % len(picked[0])
+            found += inject_one(picked[0], spot, size, picked[1], tail)
     return found / len(plan)
 
 
