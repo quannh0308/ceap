@@ -55,9 +55,9 @@ var shapeRoles = map[string][]Role{
 		{ID: "capacity", Name: "Capacity planner", Acts: []string{ActForecast}, Goal: "know the load by hour"},
 	},
 	ShapeMeasure: {
-		{ID: "planner", Name: "Operations planner", Acts: []string{ActForecast, ActWatch}, Goal: "plan for the weather ahead"},
+		{ID: "planner", Name: "Operations planner", Acts: []string{ActForecast, ActWatch}, Goal: "plan for the readings ahead"},
 		{ID: "data_steward", Name: "Data steward", Acts: []string{ActFix}, Goal: "readings that pass their checks"},
-		{ID: "analyst", Name: "Climate analyst", Acts: []string{ActWatch}, Goal: "know how the readings move over the years"},
+		{ID: "analyst", Name: "Readings analyst", Acts: []string{ActWatch}, Goal: "know how the readings move over time"},
 	},
 }
 

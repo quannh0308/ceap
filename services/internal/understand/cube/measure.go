@@ -274,7 +274,7 @@ func elementName(code string) string {
 	if e, ok := elements[code]; ok {
 		return e.Words
 	}
-	return code
+	return strings.ReplaceAll(code, "_", " ")
 }
 
 func readYear(ctx context.Context, q readout.QueryRunner, p Plan, year int, kinds []string) (daily map[string]measureRead, sqlText, filter string, err error) {
@@ -493,6 +493,12 @@ func KnownElements() string {
 		codes[i] = lit(c)
 	}
 	return strings.Join(codes, ", ")
+}
+
+// ReadableSeries is whether a series reads in words: CEAP knows its code, or its name is words such as air_temp. A bare
+// code of capitals and digits, such as WDF2, that CEAP does not know is left out, since its name says nothing.
+func ReadableSeries(code string) bool {
+	return KnownElement(code) || strings.ToUpper(code) != code
 }
 
 // KnownElement is whether CEAP knows a reading code's words and unit.

@@ -118,6 +118,10 @@ func (s *Server) GetModelPage(ctx context.Context, req gen.GetModelPageRequestOb
 	if err != nil {
 		return nil, err
 	}
+	if why := s.unshownReason(ctx, f, finder); hidden == "" && why != "" {
+		hidden = why
+		out.Check = optionalText(strings.Replace(deref(out.Check), "It passed, so the result shows on the Summary.", "It passed.", 1))
+	}
 	out.Hidden = optionalText(hidden)
 	older := s.olderVersions(ctx, p)
 	out.Older = &older
@@ -332,4 +336,18 @@ func (s *Server) startOlder(ctx context.Context, f home.Family, p cube.Plan, v i
 	old.Version = v
 	_, _, err = s.startCube(ctx, old)
 	return fmt.Sprintf("Version %d has no cube yet. CEAP builds it first; the models start when it is built.", v), nil, err
+}
+
+// unshownReason is why a finder whose newest run passed has no line on the Summary, from the stored card, or "".
+func (s *Server) unshownReason(ctx context.Context, f home.Family, finder string) string {
+	card, ok, err := s.readModelFindings(ctx, f)
+	if err != nil || !ok {
+		return ""
+	}
+	for _, u := range card.Unshown {
+		if u.Finder == finder {
+			return u.Reason
+		}
+	}
+	return ""
 }

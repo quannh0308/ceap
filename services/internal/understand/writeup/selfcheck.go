@@ -16,7 +16,7 @@ type QueryRunner interface {
 
 // SelfCheckVersion is the version of the self-check's rules; a brief written under an older one reads as stale, so the
 // hourly sweep writes it again under the new rules.
-const SelfCheckVersion = 5
+const SelfCheckVersion = 6
 
 // selfCheckPrefix starts the reason of every line the self-check drops.
 const selfCheckPrefix = "self-check: "
@@ -35,12 +35,16 @@ var lineNumber = regexp.MustCompile(`-?\d[\d,]*(?:\.\d+)?`)
 // and a story line whose source query no longer reads rows on the data lake.
 func (c *composition) selfCheck(f *Fact) string {
 	switch {
+	case strings.HasPrefix(f.Key, skipKey):
+		return selfCheckPrefix + "it says what CEAP did not do, not what the data says"
 	case dataVolume(f):
 		return selfCheckPrefix + "it counts how much data there is, not what the data says"
 	case UnplainWords(f.Text, false) != "":
 		return selfCheckPrefix + "it " + UnplainWords(f.Text, false)
 	case strings.Count(f.Text, "(") != strings.Count(f.Text, ")"):
 		return selfCheckPrefix + "its brackets do not close"
+	case CountMismatch(f.Text) != "":
+		return selfCheckPrefix + CountMismatch(f.Text)
 	}
 	s, ok := c.statement(f)
 	if !ok {
@@ -110,4 +114,38 @@ func near(shown, value float64) bool {
 		return shown == 0
 	}
 	return math.Abs(shown-value) <= math.Max(0.051, 0.006*math.Abs(value))
+}
+
+// skipKey starts the key of a finder's skip reason: what CEAP did not run, which is never something learnt.
+const skipKey = "skip:"
+
+var spelled = map[string]int{"two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10}
+
+// countedList is a line that announces how many items it lists, as in "Three kinds of zones: a, b and c."
+var countedList = regexp.MustCompile(`(?i)^(?:the |there are |of )?(two|three|four|five|six|seven|eight|nine|ten|\d+) [a-z]+(?: of [a-z -]+)?: (.+?)\.?$`)
+
+var listAnd = regexp.MustCompile(`,? and `)
+
+// CountMismatch says why a line's count does not equal the items it lists, or is empty when it does or announces no
+// count. Items part with semicolons when any item holds a comma, else with commas and a last "and".
+func CountMismatch(text string) string {
+	m := countedList.FindStringSubmatch(strings.TrimSpace(text))
+	if m == nil {
+		return ""
+	}
+	said, ok := spelled[strings.ToLower(m[1])]
+	if !ok {
+		said, _ = strconv.Atoi(m[1])
+	}
+	list := m[2]
+	var items []string
+	if strings.Contains(list, ";") {
+		items = strings.Split(strings.Replace(list, "; and ", "; ", 1), ";")
+	} else {
+		items = strings.Split(listAnd.ReplaceAllString(list, ", "), ",")
+	}
+	if said == len(items) {
+		return ""
+	}
+	return fmt.Sprintf("it says %d but lists %d", said, len(items))
 }

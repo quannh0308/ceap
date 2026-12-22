@@ -28,6 +28,7 @@ const (
 	CheckNewWord     = "new_word"
 	CheckBrackets    = "brackets"
 	CheckPlain       = "plain_words"
+	CheckListItems   = "list_items"
 )
 
 var (
@@ -162,7 +163,38 @@ func checkFilled(text string, cited []*Fact, feePolicy bool) []string {
 	if UnplainWords(text, false) != "" {
 		failed = append(failed, CheckPlain)
 	}
+	if bareItems(text) > bareOf(cited) {
+		failed = append(failed, CheckListItems)
+	}
 	return failed
+}
+
+var itemWord = regexp.MustCompile(`[A-Za-z]{2,}`)
+
+// bareItems counts the items of a line's list, after its colon, that hold a number but no word, such as "7.6%" cut
+// from "7.6% at tenure 13-24": a value that lost the label saying what it is.
+func bareItems(text string) int {
+	_, list, ok := strings.Cut(text, ": ")
+	if !ok {
+		return 0
+	}
+	n := 0
+	for _, item := range strings.Split(strings.ReplaceAll(list, "; ", ", "), ", ") {
+		if hasDigit.MatchString(item) && !itemWord.MatchString(item) {
+			n++
+		}
+	}
+	return n
+}
+
+// bareOf is the most bare list items any cited fact's own text holds, so a rewording may keep a fact's shape but not
+// strip labels the fact gave.
+func bareOf(cited []*Fact) int {
+	most := 0
+	for _, f := range cited {
+		most = max(most, bareItems(f.Text))
+	}
+	return most
 }
 
 func factChecks(low string, f *Fact, feePolicy bool) []string {

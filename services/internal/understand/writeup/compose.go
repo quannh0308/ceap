@@ -122,8 +122,9 @@ func (c *composition) pickFacts() {
 	fits := func(sec string) func([]Fact) bool {
 		return func(fs []Fact) bool { return c.sectionWords(sec, fs, textsOf(fs)) <= Budgets[sec] }
 	}
-	learnt := pickLearnt(nil, c.keep(learntFacts(c.in), "c"), fits(SectionLearnt))
-	learnt = pickLearnt(learnt, c.keep(skipFacts(c.in.Skipped), "k"), fits(SectionLearnt))
+	drop := func(key, why string) { c.rec.Dropped = append(c.rec.Dropped, Dropped{Key: key, Reason: why}) }
+	learnt := pickLearnt(nil, c.keep(learntFacts(c.in), "c"), fits(SectionLearnt), drop)
+	learnt = pickLearnt(learnt, c.keep(skipFacts(c.in.Skipped), "k"), fits(SectionLearnt), drop)
 	c.add(SectionLearnt, "f", learnt)
 	var suggests []Fact
 	candidates := c.keep(suggestFacts(c.in), "t")

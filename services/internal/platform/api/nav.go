@@ -2,11 +2,13 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
@@ -22,6 +24,9 @@ func (s *Server) GetFamilyNav(ctx context.Context, req gen.GetFamilyNavRequestOb
 	if reads == nil {
 		reads = s
 	}
+	if out, ok := s.storedNav(ctx, req.Id); ok {
+		return gen.GetFamilyNav200JSONResponse(out), nil
+	}
 	n := &navRead{ctx: ctx, reads: reads, id: req.Id, out: gen.FamilyNav{Id: req.Id}}
 	var wg sync.WaitGroup
 	for name, read := range n.parts() {
@@ -34,7 +39,47 @@ func (s *Server) GetFamilyNav(ctx context.Context, req gen.GetFamilyNavRequestOb
 	wg.Wait()
 	n.out.Pipeline = countWaiting(n.pipe, n.flows)
 	n.out.Actions = n.actions()
+	s.storeNav(ctx, n.out)
 	return gen.GetFamilyNav200JSONResponse(n.out), nil
+}
+
+const (
+	navPrefix = "NAV#"
+	navKey    = "LATEST"
+	// navFresh is how long the side menu's counts are read from their stored copy: they are hints, and a page reads
+	// its own data in full, so a count may lag by this much and no page waits on the seven reads behind it.
+	navFresh = 5 * time.Minute
+)
+
+type storedNav struct {
+	At  time.Time     `json:"at"`
+	Nav gen.FamilyNav `json:"nav"`
+}
+
+func (s *Server) storedNav(ctx context.Context, id string) (gen.FamilyNav, bool) {
+	if s.deps.Home.Blobs == nil {
+		return gen.FamilyNav{}, false
+	}
+	body, ok, err := s.deps.Home.Blobs.GetBlob(ctx, navPrefix+id, navKey)
+	var st storedNav
+	if err != nil || !ok || json.Unmarshal(body, &st) != nil || s.deps.Now().Sub(st.At) > navFresh || st.Nav.Id != id {
+		return gen.FamilyNav{}, false
+	}
+	return st.Nav, true
+}
+
+func (s *Server) storeNav(ctx context.Context, nav gen.FamilyNav) {
+	if s.deps.Home.Blobs == nil {
+		return
+	}
+	now := s.deps.Now().UTC()
+	body, err := json.Marshal(storedNav{At: now, Nav: nav})
+	if err == nil {
+		err = s.deps.Home.Blobs.PutBlob(ctx, navPrefix+nav.Id, navKey, body, now)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "store the side menu counts failed", "family", nav.Id, "error", err)
+	}
 }
 
 type navRead struct {

@@ -141,7 +141,7 @@ func PageSQL(dataset string, version int, finder, runID string) string {
 	t := table(dataset, finder)
 	switch finder {
 	case Forecast:
-		return fmt.Sprintf(`SELECT measure, series, grain, CAST("at" AS varchar), value, low, high, baseline FROM (SELECT *, row_number() OVER (PARTITION BY measure, CASE WHEN measure = '%[3]s' THEN series ELSE '' END ORDER BY value DESC) AS n FROM (SELECT *, bool_or(peak) OVER (PARTITION BY measure) AS has_peak FROM %[1]s %[2]s AND judge_passed AND method = 'xgboost' AND band = '1-7' AND (measure <> '%[3]s' OR series IN (%[4]s))) WHERE peak OR NOT has_peak) WHERE n <= CASE WHEN measure = '%[3]s' THEN 2 ELSE 4 END ORDER BY measure, series, value DESC`, t, where, readingMeasure, cube.KnownElements())
+		return fmt.Sprintf(`SELECT measure, series, grain, CAST("at" AS varchar), value, low, high, baseline FROM (SELECT *, row_number() OVER (PARTITION BY measure, CASE WHEN measure = '%[3]s' THEN series ELSE '' END ORDER BY value DESC) AS n FROM (SELECT *, bool_or(peak) OVER (PARTITION BY measure) AS has_peak FROM %[1]s %[2]s AND judge_passed AND method = 'xgboost' AND band = '1-7') WHERE peak OR NOT has_peak) WHERE n <= CASE WHEN measure = '%[3]s' THEN 2 ELSE 4 END ORDER BY measure, (series IN (%[4]s) OR regexp_like(series, '[a-z]')) DESC, series, value DESC`, t, where, readingMeasure, cube.KnownElements())
 	case Segments:
 		return fmt.Sprintf(`SELECT entity_kind, coalesce(name, ''), size FROM %s %s AND judge_passed AND row_kind = 'group' ORDER BY size DESC LIMIT %d`, t, where, maxPageLines)
 	case Anomalies:
@@ -184,7 +184,7 @@ func forecastLines(rows []readout.Row, names cube.ZoneNames, noun string) []stri
 		if at.IsZero() {
 			continue
 		}
-		if r[0] == readingMeasure && !cube.KnownElement(r[1]) {
+		if r[0] == readingMeasure && !cube.ReadableSeries(r[1]) {
 			continue
 		}
 		if r[0] == readingMeasure {
@@ -373,20 +373,29 @@ func ideaLines(rows []readout.Row, passed bool) []string {
 		}
 	}
 	total := 0
-	for _, n := range counts {
-		total += n
+	for key, n := range counts {
+		if key != "cannot_check" {
+			total += n
+		}
 	}
-	if total == 0 {
+	if total+counts["cannot_check"] == 0 {
 		return []string{}
 	}
 	var parts []string
-	for _, v := range []struct{ key, words string }{{"held", "held"}, {"did_not_hold", "did not hold"}, {"cannot_check", "could not be checked"}, {"repeat", "repeated a number the page shows"}} {
+	for _, v := range []struct{ key, words string }{{"held", "held"}, {"did_not_hold", "did not hold"}, {"repeat", "repeated a number the page shows"}} {
 		if counts[v.key] > 0 {
 			parts = append(parts, fmt.Sprintf("%d %s", counts[v.key], v.words))
 		}
 	}
-	out := []string{fmt.Sprintf("%d %s tested: %s. %d held %s new.", total, map[bool]string{true: "idea", false: "ideas"}[total == 1], joinWords(parts), novel,
-		map[bool]string{true: "idea is", false: "ideas are"}[novel == 1])}
+	head := fmt.Sprintf("%d %s tested", total, map[bool]string{true: "idea", false: "ideas"}[total == 1])
+	if len(parts) > 0 {
+		head += ": " + joinWords(parts)
+	}
+	out := []string{fmt.Sprintf("%s. %d held %s new.", head, novel, map[bool]string{true: "idea is", false: "ideas are"}[novel == 1])}
+	if n := counts["cannot_check"]; n > 0 {
+		out = append(out, fmt.Sprintf("%d more %s could not be checked, so %s not counted as tested.", n, map[bool]string{true: "idea", false: "ideas"}[n == 1],
+			map[bool]string{true: "it is", false: "they are"}[n == 1]))
+	}
 	if passed {
 		out = append(out, held...)
 	}

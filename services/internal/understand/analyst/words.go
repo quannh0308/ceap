@@ -182,7 +182,7 @@ type Counts struct {
 
 // Count sums the verdicts.
 func Count(rs []Result) Counts {
-	c := Counts{Tested: len(rs)}
+	c := Counts{}
 	for i := range rs {
 		switch rs[i].Verdict {
 		case VerdictHeld:
@@ -191,9 +191,11 @@ func Count(rs []Result) Counts {
 			c.DidNot++
 		case VerdictCannotCheck:
 			c.Cannot++
+			continue
 		case VerdictRepeat:
 			c.Repeat++
 		}
+		c.Tested++
 		if rs[i].Novel {
 			c.NovelHeld++
 		}
@@ -204,9 +206,12 @@ func Count(rs []Result) Counts {
 // Line is the count line, for example "CEAP tested 12 ideas: 7 held, 4 did not, 1 could not be checked." A repeat
 // is said as an idea the page already shows and does not count as held.
 func (c Counts) Line() string {
-	line := fmt.Sprintf("CEAP tested %d %s: %d held, %d did not, %d could not be checked", c.Tested, plural(c.Tested, "idea"), c.NovelHeld, c.DidNot, c.Cannot)
+	line := fmt.Sprintf("CEAP tested %d %s: %d held, %d did not", c.Tested, plural(c.Tested, "idea"), c.NovelHeld, c.DidNot)
 	if c.Repeat > 0 {
 		line += fmt.Sprintf(", %d repeated what the page shows", c.Repeat)
+	}
+	if c.Cannot > 0 {
+		line += fmt.Sprintf(". %d more could not be checked, so %s not counted", c.Cannot, map[bool]string{true: "it is", false: "they are"}[c.Cannot == 1])
 	}
 	return line + "."
 }

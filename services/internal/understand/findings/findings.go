@@ -62,6 +62,8 @@ type Run struct {
 	State   string `json:"state"`
 	Judge   *Judge `json:"judge,omitempty"`
 	Skip    string `json:"skip,omitempty"`
+	// Code is the code version the run ran, so a change of a finder's verdict on the same data names its cause.
+	Code string `json:"codeVersion,omitempty"`
 }
 
 // Passed is whether the run wrote rows its judge passed; only those reach the Summary.
@@ -93,8 +95,60 @@ type Findings struct {
 	Items   []Item `json:"items"`
 	Skipped []Skip `json:"skipped"`
 	// Runs is the newest run of each finder, so the picture's finder cards say when they last ran.
-	Runs    []Run  `json:"runs"`
-	BuiltAt string `json:"builtAt"`
+	Runs []Run `json:"runs"`
+	// Unshown are the finders whose newest run passed but gave the Summary no line, each with why.
+	Unshown []Skip `json:"unshown,omitempty"`
+	// Regressions are the finders that passed on this data version before and fail now.
+	Regressions []Regression `json:"regressions,omitempty"`
+	BuiltAt     string       `json:"builtAt"`
+}
+
+// Regression is a finder whose check passed on a data version and fails on a later run of the same version: the data
+// did not change, so the code or the check did.
+type Regression struct {
+	Finder string `json:"finder"`
+	Passed Run    `json:"passed"`
+	Failed Run    `json:"failed"`
+}
+
+// Regressions are the finders whose newest succeeded run fails its check after an earlier succeeded run of the same
+// version passed it.
+func Regressions(runs []Run) []Regression {
+	var out []Regression
+	for _, name := range Order {
+		var last, passed *Run
+		for _, r := range RunsOf(runs, name) {
+			switch {
+			case r.State != stateSucceeded || r.Judge == nil:
+			case last == nil:
+				last = &r
+			case r.Judge.Passed && r.Version == last.Version:
+				passed = &r
+			}
+			if passed != nil {
+				break
+			}
+		}
+		if last != nil && passed != nil && !last.Judge.Passed {
+			out = append(out, Regression{Finder: name, Passed: *passed, Failed: *last})
+		}
+	}
+	return out
+}
+
+// RegressionText says a regression in plain words, for the Quality page.
+func RegressionText(g Regression) string {
+	return fmt.Sprintf("%s passed its check on this data (%s %s, %s) and now fails it (%s, %s): the data did not change, so a change in CEAP did.",
+		Titles[g.Finder], JudgeWords(g.Failed.Judge.Name), JudgeValue(g.Failed.Judge.Name, g.Passed.Judge.Value), runDay(g.Passed.At),
+		JudgeValue(g.Failed.Judge.Name, g.Failed.Judge.Value), runDay(g.Failed.At))
+}
+
+func runDay(at string) string {
+	t := readTime(strings.Replace(at, "T", " ", 1))
+	if t.IsZero() {
+		return at
+	}
+	return t.Format("2 Jan 15:04") + " UTC"
 }
 
 // Peak is the top forecast peak.
@@ -201,7 +255,30 @@ func Build(runs []Run, out Outputs, names cube.ZoneNames) Findings {
 		all = append(all, ideas[1:]...)
 	}
 	f.Items = all[:min(len(all), MaxItems)]
+	f.Unshown = unshown(newest, passed, all, f.Items)
+	f.Regressions = Regressions(runs)
 	return f
+}
+
+// unshown says, for each passed finder with no line on the Summary, why: it found nothing to show, or the card was
+// full.
+func unshown(newest []Run, passed map[string]*Judge, all, shown []Item) []Skip {
+	var out []Skip
+	has := func(items []Item, finder string) bool {
+		return slices.ContainsFunc(items, func(it Item) bool { return it.Finder == finder })
+	}
+	for _, r := range newest {
+		switch {
+		case passed[r.Finder] == nil || has(shown, r.Finder):
+		case has(all, r.Finder):
+			out = append(out, Skip{Finder: r.Finder, Reason: fmt.Sprintf("It passed, but the Summary shows at most %d model lines and the others ranked higher.", MaxItems)})
+		case r.Rows == 0:
+			out = append(out, Skip{Finder: r.Finder, Reason: "It passed and found nothing to show, so the Summary has no line for it."})
+		default:
+			out = append(out, Skip{Finder: r.Finder, Reason: "It passed, but what it found has no line CEAP can say in plain words yet, so it shows only on this page."})
+		}
+	}
+	return out
 }
 
 // Newest keeps the newest run of each finder, in the lane order.
@@ -230,7 +307,7 @@ func forecastItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	}
 	past := !p.Last.IsZero() && p.Last.Before(now())
 	if p.Measure == readingMeasure {
-		if !cube.KnownElement(p.Series) {
+		if !cube.ReadableSeries(p.Series) {
 			return Item{}, false
 		}
 		text := fmt.Sprintf("The forecast's highest %s ahead: %s on %s.", cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), p.At.Format("Mon 2 Jan 2006"))

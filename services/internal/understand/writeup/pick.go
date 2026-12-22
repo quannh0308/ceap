@@ -3,6 +3,8 @@ package writeup
 import (
 	"cmp"
 	"fmt"
+	"math"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -15,7 +17,7 @@ const (
 )
 
 // pickLearnt adds to picked the best facts by score that still fit, at most one per metric and one per source record.
-func pickLearnt(picked, facts []Fact, fits func([]Fact) bool) []Fact {
+func pickLearnt(picked, facts []Fact, fits func([]Fact) bool, drop func(key, why string)) []Fact {
 	sorted := slices.Clone(facts)
 	slices.SortStableFunc(sorted, func(a, b Fact) int { return cmp.Compare(b.Score, a.Score) })
 	out := slices.Clone(picked)
@@ -24,24 +26,56 @@ func pickLearnt(picked, facts []Fact, fits func([]Fact) bool) []Fact {
 		if len(out) == maxItems || slices.ContainsFunc(out, func(o Fact) bool { return overlaps(&o, f) }) {
 			continue
 		}
+		if j := slices.IndexFunc(out, func(o Fact) bool { return sameGroup(&o, f) != "" }); j >= 0 {
+			recordDrop(drop, f.Key, selfCheckPrefix+"it describes the same group as another line ("+sameGroup(&out[j], f)+")")
+			continue
+		}
 		if fits(append(slices.Clone(out), *f)) {
 			out = append(out, *f)
 		} else if g, ok := firstClause(*f); ok && fits(append(slices.Clone(out), g)) {
 			out = append(out, g)
+		} else if g, _ := cutClause(*f); g != "" && CountMismatch(g) != "" {
+			recordDrop(drop, f.Key, selfCheckPrefix+"cut to fit, "+CountMismatch(g))
 		}
 	}
 	return out
 }
 
+func recordDrop(drop func(key, why string), key, why string) {
+	if drop != nil {
+		drop(key, why)
+	}
+}
+
+// groupCount is a count of rows or units a line states for its group: a number with a thousands comma or of five
+// digits or more, not a total after "of", so a year or a share is never one.
+var groupCount = regexp.MustCompile(`(?:^|[^\w,.])(\d{1,3}(?:,\d{3})+|\d{5,})\b`)
+
+// sameGroup is the group count two lines share, or empty: two lines that count the same group describe one finding.
+func sameGroup(a, b *Fact) string {
+	counts := func(text string) []string {
+		var out []string
+		for _, m := range groupCount.FindAllStringSubmatchIndex(text, -1) {
+			if !strings.HasSuffix(text[:m[2]], "of ") {
+				out = append(out, text[m[2]:m[3]])
+			}
+		}
+		return out
+	}
+	other := counts(a.Text)
+	for _, n := range counts(b.Text) {
+		if slices.Contains(other, n) {
+			return n
+		}
+	}
+	return ""
+}
+
 // firstClause is a fact cut to its first clause, so a line that does not fit the budget whole can still say its
 // main number; false when the cut would lose a keep word or there is no clause to cut.
 func firstClause(f Fact) (Fact, bool) {
-	clause, _, ok := strings.Cut(f.Text, "; ")
+	clause, ok := cutClause(f)
 	if !ok {
-		return f, false
-	}
-	clause = strings.TrimSuffix(clause, ".") + "."
-	if strings.Count(clause, "(") != strings.Count(clause, ")") {
 		return f, false
 	}
 	low := strings.ToLower(clause)
@@ -52,6 +86,17 @@ func firstClause(f Fact) (Fact, bool) {
 	}
 	f.Text, f.Base = clause, clause
 	return f, true
+}
+
+// cutClause is a fact's first clause and whether a line may be cut to it: its brackets close and, when it announces a
+// count, it lists that many items. The clause is returned even when the cut is refused, so a refusal can say why.
+func cutClause(f Fact) (string, bool) {
+	clause, _, ok := strings.Cut(f.Text, "; ")
+	if !ok {
+		return "", false
+	}
+	clause = strings.TrimSuffix(clause, ".") + "."
+	return clause, strings.Count(clause, "(") == strings.Count(clause, ")") && CountMismatch(clause) == ""
 }
 
 // skipFacts are the finder skips, which fill Learnt only when the facts leave room.
@@ -76,6 +121,23 @@ type Measured struct {
 	Bands   []MeasuredBand `json:"bands"`
 	Passed  bool           `json:"passed"`
 	Link    string         `json:"link,omitempty"`
+	// Ranked is a live model that ranks its units, such as buyers likely to order again, with how well it ranks.
+	Ranked *Ranked `json:"ranked,omitempty"`
+}
+
+// Ranked is how well a live ranking model orders its units on held-out data, against CEAP's rule for the same target.
+type Ranked struct {
+	Title   string  `json:"title"`
+	AUC     float64 `json:"auc"`
+	RuleAUC float64 `json:"ruleAuc"`
+}
+
+// RankedText says a live ranking model's measured result: of 100 pairs of one unit that has the outcome and one that
+// has not, how many it orders right, against the rule.
+func RankedText(r *Ranked) string {
+	title := strings.TrimSuffix(strings.TrimSpace(r.Title), ".")
+	return fmt.Sprintf("Measured on your data, the live model for %q orders %.0f of 100 pairs right, against %.0f for CEAP's rule.",
+		title, math.Round(100*r.AUC), math.Round(100*r.RuleAUC))
 }
 
 // MeasuredBand is one band of days ahead, such as "1-7", with its WAPE and gain as shares.
@@ -94,10 +156,14 @@ func measuredFacts(in *Inputs) []Fact {
 	var out []Fact
 	for i := range in.Measured {
 		m := &in.Measured[i]
-		if len(m.Bands) == 0 {
+		text := MeasuredText(m)
+		switch {
+		case m.Ranked != nil:
+			text = RankedText(m.Ranked)
+		case len(m.Bands) == 0:
 			continue
 		}
-		f := newFact("measured:"+m.Recipe, "measured", SectionLearnt, MeasuredText(m))
+		f := newFact("measured:"+m.Recipe, "measured", SectionLearnt, text)
 		f.Metric, f.Strength, f.Link, f.Score = "measured:"+m.Measure, StrengthModel, linkOr(m.Link, "#models"), measuredScore
 		out = append(out, f)
 	}

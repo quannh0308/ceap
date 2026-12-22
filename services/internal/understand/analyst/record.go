@@ -15,10 +15,12 @@ const (
 
 // Record is the hypotheses document the ceap-<stage>-hypotheses Glue job loads into ds_<id>__hypotheses.
 type Record struct {
-	Judge   RecordJudge `json:"judge"`
-	Items   []Result    `json:"items"`
-	Line    string      `json:"line"`
-	CostUSD float64     `json:"costUsd"`
+	Judge RecordJudge `json:"judge"`
+	Items []Result    `json:"items"`
+	// Refused are the ideas CEAP's own fit check sent back and the model did not fix: never checked, never counted.
+	Refused []Refused `json:"refused,omitempty"`
+	Line    string    `json:"line"`
+	CostUSD float64   `json:"costUsd"`
 }
 
 // RecordJudge is the judge of one analyst run.
@@ -55,7 +57,7 @@ func (r *Run) Do(ctx context.Context, in *Inputs) (Record, error) {
 		return Record{}, err
 	}
 	r.Checker.Cut, r.Checker.Shown = brief.Cut, in.Shown
-	rec := Record{Items: make([]Result, 0, len(p.Ideas)), CostUSD: p.CostUSD}
+	rec := Record{Items: make([]Result, 0, len(p.Ideas)), Refused: p.Refused, CostUSD: p.CostUSD}
 	for i, idea := range p.Ideas {
 		res, err := r.Checker.CheckIdea(ctx, fmt.Sprintf("h%d", i+1), p.ModelID, idea)
 		if err != nil {
@@ -64,6 +66,7 @@ func (r *Run) Do(ctx context.Context, in *Inputs) (Record, error) {
 		rec.Items = append(rec.Items, res)
 	}
 	c := Count(rec.Items)
+	c.Cannot += len(rec.Refused)
 	rec.Line = c.Line()
 	rec.Judge = RecordJudge{Name: JudgeName, Value: float64(c.NovelHeld), Bar: JudgeBar, Passed: c.NovelHeld >= JudgeBar}
 	body, err := json.Marshal(rec)

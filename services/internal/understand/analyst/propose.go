@@ -3,6 +3,7 @@ package analyst
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 
 	"github.com/quannh0308/ceap/services/internal/understand/askceap"
@@ -23,9 +24,11 @@ type Analyst struct {
 	Budget   askceap.Budget
 }
 
-// Proposal is the analyst's accepted ideas, the model that wrote them and what the calls cost.
+// Proposal is the analyst's accepted ideas, the model that wrote them and what the calls cost. Refused are the ideas
+// that still read what the brief does not offer after the repairs; they are never checked or counted as tested.
 type Proposal struct {
 	Ideas   []Idea
+	Refused []Refused
 	ModelID string
 	CostUSD float64
 	Calls   int
@@ -44,15 +47,24 @@ func (a *Analyst) Propose(ctx context.Context, unit string, b *Brief) (Proposal,
 	}
 	for {
 		ideas, perr := ParseIdeas(text)
+		var refused []Refused
 		if perr == nil {
-			p.Ideas = ideas
+			nameLabels(ideas)
+			ideas, refused = b.fitIdeas(ideas)
+		}
+		if perr == nil && (len(refused) == 0 || p.Calls > MaxRepairs) {
+			p.Ideas, p.Refused = ideas, refused
 			return p, nil
 		}
 		if p.Calls > MaxRepairs {
 			return p, fmt.Errorf("the analyst's reply broke the schema after %d repairs: %w", MaxRepairs, perr)
 		}
+		why := perr
+		if why == nil {
+			why = errors.New(refusedText(refused))
+		}
 		p.ModelID = a.RepairID
-		if text, err = a.call(ctx, unit, a.Repair, repairText(string(body), text, perr), &p); err != nil {
+		if text, err = a.call(ctx, unit, a.Repair, repairText(string(body), text, why), &p); err != nil {
 			return p, err
 		}
 	}

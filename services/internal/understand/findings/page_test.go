@@ -78,10 +78,10 @@ func TestTheIdeasPageCountsEveryVerdictAndShowsHeldTextOnlyWhenItsJudgePassed(t 
 	failed := passedRun(Ideas)
 	failed.Judge.Passed = false
 	p := BuildPage(Ideas, failed, rows, nil, "", "")
-	if len(p.Found) != 1 || p.Found[0] != "4 ideas tested: 1 held, 1 did not hold and 2 could not be checked. 1 held idea is new." {
+	if len(p.Found) != 2 || p.Found[0] != "2 ideas tested: 1 held and 1 did not hold. 1 held idea is new." || !strings.HasPrefix(p.Found[1], "2 more ideas could not be checked") {
 		t.Fatalf("failed judge %q", p.Found)
 	}
-	if p := BuildPage(Ideas, passedRun(Ideas), rows, nil, "", ""); len(p.Found) != 2 || p.Found[1] != "Weekday rides rose 4%." {
+	if p := BuildPage(Ideas, passedRun(Ideas), rows, nil, "", ""); len(p.Found) != 3 || p.Found[2] != "Weekday rides rose 4%." {
 		t.Fatalf("passed judge %q", p.Found)
 	}
 	body, _ := json.Marshal(Run{Finder: "hypotheses", RunID: "r1", State: stateSucceeded})

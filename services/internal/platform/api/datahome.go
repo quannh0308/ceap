@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"slices"
 	"strings"
 	"time"
 
@@ -310,7 +311,7 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	}
 	h := home.BuildHome(x)
 	out := gen.DataHome{Id: f.ID, Sentence: h.Sentence, Family: convertFamily(f), Headline: []gen.Headline{}, Contains: []gen.ContentRow{},
-		Quality: gen.QualitySummary{Completeness: h.Completeness, Issues: append(convertIssues(h.Issues), s.pageIssues(ctx, f)...)}, Actions: convertActions(h.Actions)}
+		Quality: gen.QualitySummary{Completeness: h.Completeness, Issues: slices.Concat(convertIssues(h.Issues), s.pageIssues(ctx, f), s.selfIssues(ctx, f))}, Actions: convertActions(h.Actions)}
 	for _, hl := range h.Headline {
 		out.Headline = append(out.Headline, gen.Headline{Label: hl.Label, Value: hl.Value, Unit: optional(hl.Unit), Note: optional(hl.Note), Dataset: optional(hl.Dataset)})
 	}

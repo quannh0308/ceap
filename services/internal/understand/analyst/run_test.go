@@ -6,6 +6,8 @@ import (
 	"errors"
 	"strings"
 	"testing"
+
+	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 )
 
 const (
@@ -20,7 +22,7 @@ func analyst(main, repair *fakeModel, b *fakeBudget) *Analyst {
 func TestProposeRepairsUpToTwice(t *testing.T) {
 	b := &fakeBudget{}
 	main, repair := &fakeModel{replies: []string{"not json"}}, &fakeModel{replies: []string{`{"hypotheses": []}`, goodReply}}
-	p, err := analyst(main, repair, b).Propose(context.Background(), "ops", &Brief{Dataset: "nyc_yellow"})
+	p, err := analyst(main, repair, b).Propose(context.Background(), "ops", &Brief{Dataset: "nyc_yellow", Tables: briefTables(taxiScope())})
 	if err != nil || len(p.Ideas) != 3 || p.Calls != 3 || p.ModelID != haiku || b.spent < 0.059 {
 		t.Fatalf("want 3 ideas after 2 repairs, got %+v, %v", p, err)
 	}
@@ -28,7 +30,7 @@ func TestProposeRepairsUpToTwice(t *testing.T) {
 		t.Fatal("the repair call carries the error and the main call the brief")
 	}
 	main, repair = &fakeModel{replies: []string{goodReply}}, &fakeModel{}
-	if p, err := analyst(main, repair, b).Propose(context.Background(), "ops", &Brief{}); err != nil || p.ModelID != sonnet || p.Calls != 1 {
+	if p, err := analyst(main, repair, b).Propose(context.Background(), "ops", &Brief{Tables: briefTables(taxiScope())}); err != nil || p.ModelID != sonnet || p.Calls != 1 {
 		t.Fatalf("a good first reply needs no repair, got %+v, %v", p, err)
 	}
 }
@@ -59,7 +61,7 @@ func TestRunStoresEveryIdeaInTheLoaderShape(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Do: %v", err)
 	}
-	if rec.Line != "CEAP tested 3 ideas: 2 held, 1 did not, 0 could not be checked." || rec.Judge.Passed || rec.Judge.Value != 2 || rec.Judge.Name != JudgeName {
+	if rec.Line != "CEAP tested 3 ideas: 2 held, 1 did not." || rec.Judge.Passed || rec.Judge.Value != 2 || rec.Judge.Name != JudgeName {
 		t.Fatalf("unexpected record: %+v", rec)
 	}
 	body := store.objects["hypotheses/nyc_yellow/000002/jr_1.json"]
@@ -87,10 +89,10 @@ func TestRunStopsOnAFailedProposal(t *testing.T) {
 
 func TestCountLine(t *testing.T) {
 	c := Count([]Result{{Verdict: VerdictHeld, Novel: true}, {Verdict: VerdictRepeat}, {Verdict: VerdictCannotCheck}})
-	if got := c.Line(); got != "CEAP tested 3 ideas: 1 held, 0 did not, 1 could not be checked, 1 repeated what the page shows." {
+	if got := c.Line(); got != "CEAP tested 2 ideas: 1 held, 0 did not, 1 repeated what the page shows. 1 more could not be checked, so it is not counted." {
 		t.Fatalf("got %q", got)
 	}
-	if got := Count([]Result{{Verdict: VerdictDidNotHold}}).Line(); got != "CEAP tested 1 idea: 0 held, 1 did not, 0 could not be checked." {
+	if got := Count([]Result{{Verdict: VerdictDidNotHold}}).Line(); got != "CEAP tested 1 idea: 0 held, 1 did not." {
 		t.Fatalf("got %q", got)
 	}
 }
@@ -100,4 +102,22 @@ const zonePlanJSON = `{"table": "ds_nyc_yellow__cube", "grain": "place_day", "me
 
 func ideaJSON(plan, expect string) string {
 	return `{"claim": "Weekday rides in zone 237 moved.", "kind": "trend", "checks": [{"plan": ` + plan + `, "expect": "` + expect + `"}]}`
+}
+
+func TestAnIdeaOverAMeasureTheBriefDoesNotOfferIsSentBackThenRefusedUncounted(t *testing.T) {
+	bad := `{"hypotheses": [{"claim": "Night rides rose.", "kind": "trend", "checks": [{"plan": {"table": "ds_nyc_yellow__cube", "grain": "place_day",
+ "measures": [{"name": "night rides share", "measure": "share:night/rows"}], "groups": ["day"], "limit": 10}, "expect": "up"}]}]}`
+	repair := &fakeModel{replies: []string{bad, bad}}
+	p, err := analyst(&fakeModel{replies: []string{bad}}, repair, &fakeBudget{}).Propose(context.Background(), "ops", &Brief{Tables: briefTables(taxiScope())})
+	if err != nil || len(p.Ideas) != 0 || len(p.Refused) != 1 || !strings.Contains(p.Refused[0].Reason, `"share:night/rows" is not in`) {
+		t.Fatalf("%+v %v", p, err)
+	}
+	if len(repair.users) != MaxRepairs || !strings.Contains(repair.users[0], "copy every table, grain and measure") {
+		t.Fatalf("the misfit goes back to the model with why: %d %q", len(repair.users), repair.users)
+	}
+	ideas := []Idea{{Claim: "x", Kind: "trend", Checks: []Check{{Plan: &askceap.Plan{Measures: []askceap.Measure{{Name: "CASH_OUT rows", Measure: "rows"}, {Name: "rides", Measure: "rows"}}}}}}}
+	nameLabels(ideas)
+	if got := ideas[0].Checks[0].Plan.Measures; got[0].Name != "m1" || got[1].Name != "rides" {
+		t.Fatalf("%+v", got)
+	}
 }

@@ -71,13 +71,35 @@ func (s *Server) addMeasured(ctx context.Context, family string, in *writeup.Inp
 		return
 	}
 	for _, sum := range list {
-		if sum.Purpose != mr.PurposeForecast {
+		if sum.Hidden || writeup.TestWork(sum.RecipeID, sum.Title) {
 			continue
 		}
-		if m, ok := s.measuredOf(ctx, d, family, sum.RecipeID); ok {
+		if m, ok := s.measuredOf(ctx, d, family, sum); ok {
 			in.Measured = append(in.Measured, m)
 		}
 	}
+}
+
+type classifyJudge struct {
+	Data struct {
+		Kind    string `json:"kind"`
+		Passed  bool   `json:"passed"`
+		Metrics struct {
+			AUC     float64 `json:"auc"`
+			RuleAUC float64 `json:"rule_auc"`
+			Rare    bool    `json:"rare"`
+		} `json:"metrics"`
+	} `json:"data"`
+}
+
+// readClassifyJudge reads how well a live classify model ranks against its rule; ok is false for any other judge or a
+// rare outcome, whose judge reads by PR-AUC.
+func readClassifyJudge(raw []byte) (writeup.Ranked, bool) {
+	var j classifyJudge
+	if json.Unmarshal(raw, &j) != nil || j.Data.Kind != mr.PurposeClassify || j.Data.Metrics.AUC == 0 || j.Data.Metrics.Rare {
+		return writeup.Ranked{}, false
+	}
+	return writeup.Ranked{AUC: j.Data.Metrics.AUC, RuleAUC: j.Data.Metrics.RuleAUC}, true
 }
 
 // measuredSince is whether a live forecast recipe's pointer moved after the brief was written, so the hourly sweep
@@ -93,9 +115,6 @@ func (s *Server) measuredSince(ctx context.Context, family, writtenAt string) bo
 		return false
 	}
 	for _, sum := range list {
-		if sum.Purpose != mr.PurposeForecast {
-			continue
-		}
 		if live, err := d.Store.GetLive(ctx, sum.RecipeID); err == nil && live.Champion.Version > 0 && live.AcceptedAt.After(at) {
 			return true
 		}
@@ -103,7 +122,8 @@ func (s *Server) measuredSince(ctx context.Context, family, writtenAt string) bo
 	return false
 }
 
-func (s *Server) measuredOf(ctx context.Context, d RecipeDeps, family, recipeID string) (writeup.Measured, bool) {
+func (s *Server) measuredOf(ctx context.Context, d RecipeDeps, family string, sum mr.Summary) (writeup.Measured, bool) {
+	recipeID := sum.RecipeID
 	live, err := d.Store.GetLive(ctx, recipeID)
 	if err != nil || live.Champion.Version == 0 {
 		return writeup.Measured{}, false
@@ -115,6 +135,11 @@ func (s *Server) measuredOf(ctx context.Context, d RecipeDeps, family, recipeID 
 	raw, err := d.Outputs.ReadOutput(ctx, model.JudgeKey)
 	if err != nil {
 		return writeup.Measured{}, false
+	}
+	link := "/data/" + family + "/recipes/" + recipeID
+	if r, ok := readClassifyJudge(raw); ok {
+		r.Title = sum.Title
+		return writeup.Measured{Recipe: recipeID, Measure: "rank", Ranked: &r, Passed: true, Link: link}, true
 	}
 	main, m, ok := readForecastJudge(raw)
 	if !ok {

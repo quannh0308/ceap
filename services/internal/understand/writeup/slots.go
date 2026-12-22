@@ -154,7 +154,7 @@ func spanEnd(toks []token, i int) int {
 	last := i
 	for j := i; j < len(toks); j++ {
 		k := toks[j].kind
-		if k == tokOther || j > i && endsSentence(toks[j-1]) {
+		if k == tokOther || j > i && (endsSentence(toks[j-1]) || endsItem(toks[j-1])) {
 			break
 		}
 		if k == tokNumber || k == tokUnit {
@@ -167,6 +167,10 @@ func spanEnd(toks []token, i int) int {
 var sentenceEnd = regexp.MustCompile(`[.;:!?]["')]*$`)
 
 func endsSentence(t token) bool { return sentenceEnd.MatchString(t.raw) }
+
+// endsItem is a token that closes one item of a list, as "(245)," does: a slot never runs into the next item, so a
+// rewording cannot part a value from its label.
+func endsItem(t token) bool { return strings.HasSuffix(t.raw, "),") }
 
 func trimSpan(text string, start, end int) (from, to int) {
 	for end > start && strings.ContainsRune(".,;:!?", rune(text[end-1])) {
