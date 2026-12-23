@@ -80,7 +80,7 @@ async function refusedNotStarted(page: Page): Promise<string[]> {
   return texts.filter((t) => /Not started|✓ Done/.test(t)).map((t) => `a refused flow shows steps as not started or done: ${t.split('\n')[0]}`);
 }
 
-const ONE_PLURAL = /\b1 (?!(?:is|was|has|does|this|its|plus|as|us)\b)(?![a-z]*ss\b)[a-z]+s\b/;
+const ONE_PLURAL = /(?<![\d.,])\b1 (?!(?:is|was|has|does|this|its|plus|as|us)\b)(?![a-z]*ss\b)[a-z]+s\b/;
 
 for (const width of [1280, 390]) {
   test(`no recipe page, block page or Pipeline at ${width} px shows a raw id, key, ISO time or stock text`, async ({ page }) => {
@@ -112,7 +112,8 @@ for (const width of [1280, 390]) {
       await page.goto(`/data/${family}/quality`);
       await expect(page.locator('.issue-row').first()).toBeVisible({ timeout: 60_000 });
       const quality = await page.locator('main').innerText();
-      expect.soft(ONE_PLURAL.exec(quality)?.[0] ?? '', `${family} quality count noun`).toBe('');
+      const one = ONE_PLURAL.exec(quality);
+      expect.soft(one ? quality.slice(Math.max(0, one.index - 80), one.index + 30).replace(/\s+/g, ' ') : '', `${family} quality count noun`).toBe('');
       const labels = await page.locator('.issue-row strong').allInnerTexts();
       expect.soft(labels.filter((l, i) => labels.indexOf(l) !== i), `${family} quality labels that read the same`).toEqual([]);
       await noSideScroll(page);
