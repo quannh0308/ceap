@@ -169,11 +169,12 @@ func (c *Checked) ownNoun(low, noun string) bool {
 	return false
 }
 
-// ownWords are the singular words a row count of the table may be named for: its noun's, its columns' names and
-// words, its label's and the values its plan filters on. A number column's words are not, since a column such as a
-// passenger count counts its noun: passengers are its sum, not the rows.
+// ownWords are the singular words a row count of the table may be named for: its noun's head word, the names and words
+// of its columns that are no countable thing or hold one value per row, its label's and the values its plan filters
+// on. A number column's words are not, since a column such as a passenger count counts its noun: passengers are its
+// sum, not the rows. A column such as a borough, whose values repeat over the rows, counts its distinct values instead.
 func (c *Checked) ownWords() map[string]bool {
-	texts := []string{c.Table.Noun, c.Table.Outcome, c.Table.Label, c.Table.People}
+	texts := []string{headNoun(c.Table.Noun), c.Table.Outcome, c.Table.Label, c.Table.People}
 	keys := countOnly(c.Table)
 	for _, col := range c.Table.Columns {
 		if c.Table.countable(col, keys) && !c.Table.nearUnique(col) {

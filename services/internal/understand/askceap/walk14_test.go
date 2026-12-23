@@ -113,6 +113,11 @@ func TestWalk14AHiddenPlaceColumnIsCountedByItsNoun(t *testing.T) {
 	if err != nil || c.Plan.Measures[0].Measure != "distinct:dev" {
 		t.Fatalf("%v %+v", err, c.Plan.Measures)
 	}
+	plain, err := checkAgainst(s, "How many meters sent power readings?", Plan{Table: "ds_meter_log", Measures: []Measure{{Name: "meters", Measure: "count"}}, Limit: 1,
+		Filters: []Filter{{Column: "quantity", Op: "=", Value: "POWER"}}})
+	if err != nil || plain.Plan.Measures[0].Measure != "distinct:dev" {
+		t.Fatalf("a modifier of the table's noun read as its own: %v %+v", err, plain.Plan.Measures)
+	}
 	if ra := ReadAs(&c); !strings.Contains(ra, "distinct meters") {
 		t.Fatal(ra)
 	}

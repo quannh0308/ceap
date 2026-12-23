@@ -63,9 +63,18 @@ func (t *Table) nearUnique(col Column) bool {
 	return t.Rows > 0 && float64(col.Distinct) >= nearUniqueShare*float64(t.Rows)
 }
 
-// tableWord says whether a noun is a word of what one row of the table is, or of its label or outcome.
+// headNoun is the last word of a noun, what it names: a sensor reading is a reading, not a sensor.
+func headNoun(noun string) string {
+	f := strings.Fields(noun)
+	if len(f) == 0 {
+		return ""
+	}
+	return f[len(f)-1]
+}
+
+// tableWord says whether a noun is what one row of the table is, or a word of its label or outcome.
 func (c *Checked) tableWord(noun string) bool {
-	for _, text := range []string{c.Table.Noun, c.Table.Outcome, c.Table.Label} {
+	for _, text := range []string{headNoun(c.Table.Noun), c.Table.Outcome, c.Table.Label} {
 		for _, w := range valueWord.FindAllString(strings.ToLower(words(text)), -1) {
 			if singular(w) == noun {
 				return true
