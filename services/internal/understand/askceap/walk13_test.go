@@ -63,6 +63,12 @@ func TestWalk13ARowCountNamedForAnotherThingIsRefusedOnceThenNamedForItsRows(t *
 	if err := CheckAgainstQuestion("How many items were sold?", walk13Scope(), &c); err != nil || c.Plan.Measures[0].Name != "order_lines" {
 		t.Fatalf("%v %+v", err, c.Plan.Measures)
 	}
+	ranked, _ := Check(walk13Scope(), Plan{Table: "ds_lines", Measures: []Measure{{Name: "items", Measure: "count"}}, Groups: []string{"region"},
+		Order: []Order{{Column: "items", Desc: true}}, Limit: 1})
+	ranked.unitSeen = true
+	if err := CheckAgainstQuestion("Which region sold the most items?", walk13Scope(), &ranked); err != nil || ranked.Plan.Order[0].Column != "order_lines" {
+		t.Fatalf("the order kept the old measure name: %v %+v", err, ranked.Plan.Order)
+	}
 }
 
 func TestWalk13ARankedAnswerShowsEveryGroupTiedWithTheLastOne(t *testing.T) {

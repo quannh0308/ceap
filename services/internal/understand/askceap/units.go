@@ -86,6 +86,21 @@ func (c *Checked) hasCounter() bool {
 	})
 }
 
+// renameMeasure names a measure anew, and the orders that named it too, so the SQL orders by a column it selects.
+func (c *Checked) renameMeasure(from, to string) {
+	c.Plan.Order = slices.Clone(c.Plan.Order)
+	for i := range c.Plan.Order {
+		if c.Plan.Order[i].Column == from {
+			c.Plan.Order[i].Column = to
+		}
+	}
+	for i := range c.Plan.Measures {
+		if c.Plan.Measures[i].Name == from {
+			c.Plan.Measures[i].Name = to
+		}
+	}
+}
+
 func isTimeUnit(w string) bool { return slices.Contains(timeUnits, singular(w)) }
 
 // ownNoun says whether a counted noun is what one row of the table is, or a word the table's own columns and values
@@ -180,7 +195,7 @@ func (c *Checked) checkCountUnit(text string) error {
 		}
 		slog.Info("plan check: count unit", "asked", unit, "rows", c.rowNoun(), "table", c.Table.Name, "again", c.unitSeen)
 		if c.unitSeen {
-			m.Name = strings.ReplaceAll(c.rowNoun(), " ", "_")
+			c.renameMeasure(m.Name, strings.ReplaceAll(c.rowNoun(), " ", "_"))
 			c.unitLine = fmt.Sprintf("This counts %s, not %s: one row of this data is one %s, and CEAP found no column that counts %s.", c.rowNoun(), unit, singularNoun(c.rowNoun()), unit)
 			continue
 		}
