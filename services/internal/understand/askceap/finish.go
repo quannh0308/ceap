@@ -57,6 +57,10 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 		SQL: Render(checked).SQL, Version: checked.Table.Version, DataDate: c.Scope.DataDate, HiddenGroups: r.Hidden, Plan: &checked.Plan,
 		Read: readList(checked), Rows: r.Groups, AskedAt: a.stamp(), Key: ReuseKey(c.Scope, checked)}
 	ans.Text = a.words(ctx, c, readAs, checked, r, phrases)
+	if line := checked.unitLine; line != "" {
+		ans.Text = strings.TrimSpace(ans.Text + " " + line)
+		ans.Limits = append(ans.Limits, line)
+	}
 	if line := checked.tieText(r, phrases); line != "" {
 		slog.InfoContext(ctx, "plan check: tie", "line", line, "shown", len(r.Groups), "limit", checked.Plan.Limit)
 		ans.Text = strings.TrimSpace(ans.Text + " " + line)

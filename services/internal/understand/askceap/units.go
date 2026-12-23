@@ -180,6 +180,7 @@ func (c *Checked) checkCountUnit(text string) error {
 		slog.Info("plan check: count unit", "asked", unit, "rows", c.rowNoun(), "table", c.Table.Name, "again", c.unitSeen)
 		if c.unitSeen {
 			m.Name = strings.ReplaceAll(c.rowNoun(), " ", "_")
+			c.unitLine = fmt.Sprintf("This counts %s, not %s: one row of this data is one %s, and CEAP found no column that counts %s.", c.rowNoun(), unit, singularNoun(c.rowNoun()), unit)
 			continue
 		}
 		if slices.Contains(timeUnits, cut) {

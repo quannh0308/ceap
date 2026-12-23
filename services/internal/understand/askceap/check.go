@@ -46,6 +46,8 @@ type Checked struct {
 	blank bool
 	// unitSeen says CEAP's check already refused a plan of this ask for counting rows as another thing.
 	unitSeen bool
+	// unitLine says the answer counts the table's rows, not the thing the question counts.
+	unitLine string
 }
 
 // Check refuses a plan unless it keeps every rule of the SQL check, and returns it in canonical form.
