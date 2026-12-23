@@ -2,9 +2,12 @@ package api
 
 import (
 	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 )
@@ -56,9 +59,31 @@ func TestOnlyAWriteThatCanChangeACountEndsTheSideMenuCopy(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	server, err := os.ReadFile("gen/server.gen.go")
+	if err != nil {
+		t.Fatal(err)
+	}
 	for op := range keepsBadges {
 		if !strings.Contains(string(spec), "operationId: "+op+"\n") {
 			t.Errorf("keepsBadges names %q, which is no operation of the API", op)
+		}
+		named := strings.ToUpper(op[:1]) + op[1:]
+		if !strings.Contains(string(server), `middleware(handler, "`+named+`")`) {
+			t.Errorf("the handler middleware names %q as %q no more", op, named)
+		}
+	}
+	for _, c := range []struct {
+		op   string
+		ends bool
+	}{{"PostPageTiming", false}, {"AskCeap", false}, {"DecideDataProposal", true}} {
+		blobs := &memBlobs{items: map[string][]byte{}}
+		s := &Server{deps: Deps{Home: HomeDeps{Blobs: blobs}, Now: time.Now}}
+		h := s.markWrites(func(context.Context, http.ResponseWriter, *http.Request, any) (any, error) { return nil, nil }, c.op)
+		if _, err := h(context.Background(), nil, httptest.NewRequest(http.MethodPost, "/x", http.NoBody), nil); err != nil {
+			t.Fatal(err)
+		}
+		if _, ok, _ := blobs.GetBlob(context.Background(), badgesEpoch, badgesSK); ok != c.ends {
+			t.Errorf("%s ends the side menu copy: %v, want %v", c.op, ok, c.ends)
 		}
 	}
 	for _, op := range []string{"decideDataProposal", "decideProposal", "acceptRecipe", "rollbackModel", "postDatasets", "setFamilyPacks"} {

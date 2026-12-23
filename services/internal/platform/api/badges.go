@@ -278,7 +278,7 @@ var keepsBadges = map[string]bool{
 func (s *Server) markWrites(f gen.StrictHandlerFunc, operationID string) gen.StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		resp, err := f(ctx, w, r, request)
-		if r.Method != http.MethodGet && err == nil && !keepsBadges[operationID] {
+		if r.Method != http.MethodGet && err == nil && !keepsBadges[strings.ToLower(operationID[:1])+operationID[1:]] {
 			s.putBlob(ctx, badgesEpoch, s.deps.Now().UTC())
 		}
 		return resp, err
