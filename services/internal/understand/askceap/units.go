@@ -189,10 +189,9 @@ func (c *Checked) checkCountUnit(text string) error {
 				c.Table.Name, unit, singularNoun(c.rowNoun()), cut, cut, unit, cut)}
 		}
 		return &Refusal{Unit: true, UnitNoun: unit, Reason: fmt.Sprintf("the plan counts the rows of %s as %s, but one row is one %s, not one %s. "+
-			"If the question counts %s, name the measure %s. Else count what holds the %s: the distinct values of the column or "+
-			"time cut that holds them, or the sum of the number column that counts them when one row holds several, on the base table "+
-			"when the cube keeps no such sum", c.Table.Name, unit,
-			singularNoun(c.rowNoun()), singularNoun(unit), c.rowNoun(), strings.ReplaceAll(c.rowNoun(), " ", "_"), unit)}
+			"If one %s is one %s, keep this plan and name the measure %s. Else count what holds the %s: the distinct values of the column or "+
+			"time cut that holds them, or the sum of the number column that counts them when one row holds several", c.Table.Name, unit,
+			singularNoun(c.rowNoun()), singularNoun(unit), singularNoun(c.rowNoun()), singularNoun(unit), strings.ReplaceAll(c.rowNoun(), " ", "_"), unit)}
 	}
 	return nil
 }

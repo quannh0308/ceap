@@ -333,7 +333,6 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return c.foldDeliveryDate(text) },
 		func() error { c.foldPlainCount(text); return nil },
 		func() error { c.foldTimeCount(text); return nil },
-		func() error { return c.checkCountUnit(text) },
 		func() error { return c.checkUnnamedIDs(text) },
 		func() error { return c.resolveMerchants(text, s) },
 		func() error { return CheckNamedNumbers(text, c) },
@@ -348,6 +347,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return CheckPaymentAsked(text, s, c) },
 		func() error { return c.checkCodeHomes(text) },
 		func() error { return CheckLineTime(text, s, c) },
+		func() error { return c.checkCountUnit(text) },
 	} {
 		if err := check(); err != nil {
 			return err
