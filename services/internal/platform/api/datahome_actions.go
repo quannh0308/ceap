@@ -39,7 +39,9 @@ func (s *Server) ListDatasetActions(ctx context.Context, req gen.ListDatasetActi
 	if err != nil {
 		return nil, err
 	}
-	return gen.ListDatasetActions200JSONResponse(gen.DatasetActions{Id: x.Family.ID, Actions: convertActions(all), Tally: convertTally(t)}), nil
+	out := gen.DatasetActions{Id: x.Family.ID, Actions: convertActions(all), Tally: convertTally(t)}
+	s.recordSurfaceCheck(ctx, x.Family.ID, "actions", "Actions", actionLeaks(out.Actions))
+	return gen.ListDatasetActions200JSONResponse(out), nil
 }
 
 func (s *Server) StartDatasetAction(ctx context.Context, req gen.StartDatasetActionRequestObject) (gen.StartDatasetActionResponseObject, error) {

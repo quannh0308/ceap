@@ -3,6 +3,7 @@ import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
 import type { components } from '../../api/schema';
 import { Button } from '../../ui/Button';
+import { plainWords } from '../../lib/plainWords';
 import { Chip, type Tone } from '../../ui/Chip';
 import { READINESS_WORDS, type FamilyQuestions } from './AskedQuestions';
 
@@ -106,7 +107,7 @@ function ProposalCard({ id, p }: { id: string; p: Proposal }) {
       <Facts p={p} />
       {p.reason && <p className="muted">{p.reason}</p>}
       {canLoad && (
-        <Button variant="tonal" icon="add" disabled={load.isPending} onClick={() => load.mutate(s.id)}>Load {s.id}</Button>
+        <Button variant="tonal" icon="add" disabled={load.isPending} onClick={() => load.mutate(s.id)}>Load {plainWords(s.id)}</Button>
       )}
       {load.isError && <p role="alert">The load did not start: {String(load.error)}</p>}
       <CopyStep id={id} p={p} />

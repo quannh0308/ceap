@@ -70,7 +70,7 @@ test('a proposed source shows its license, overlap and the questions it unlocks,
   expect(section).toHaveTextContent('72 months overlap, 2011-01 to 2016-12');
   expect(section).toHaveTextContent('Question 4: Do rides and trip speed change on rain and snow days? (Needs enrichment to Ready)');
   expect(section).toHaveTextContent('point_to_zone: not needed');
-  await userEvent.click(within(section).getByRole('button', { name: 'Load weather_central_park' }));
+  await userEvent.click(within(section).getByRole('button', { name: 'Load weather central park' }));
   await vi.waitFor(() => expect(loaded).toBe('weather_central_park'));
 });
 

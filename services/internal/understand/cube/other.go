@@ -188,13 +188,21 @@ func txVolume(p Plan, time Cells, key string) Statement {
 		out.Value, out.Unit, out.Denominator, out.Size = round(100*c, 1), UnitChange, rowsNoun(p)+" in "+labels[0], abs(c)+0.3
 		return out
 	}
-	first, last := rows[0], rows[len(rows)-1]
+	counts := make([]float64, len(rows))
+	for i := range rows {
+		counts[i] = rows[i].N["rows"]
+	}
+	lo, hi, trimmed := FullPeriods(counts)
+	first, last := rows[lo], rows[hi]
 	unit := key
 	if p.TimeKind == TimeIndex {
 		unit = "day index (" + words(p.Time) + " / 24)"
 	}
 	out.Text = fmt.Sprintf("%s by %s go from %s in %s %s to %s in %s %s; the busiest is %s %s with %s.",
 		sentence(rowsNoun(p)), unit, count(first.N["rows"]), key, first.Key[0], count(last.N["rows"]), key, last.Key[0], key, busy.Key[0], count(busy.N["rows"]))
+	if trimmed {
+		out.Text = strings.TrimSuffix(out.Text, ".") + fmt.Sprintf("; the data holds only part of %s, so the line leaves %s out.", edgeWords(key, rows, lo, hi), map[bool]string{true: "it", false: "them"}[lo+len(rows)-1-hi == 1])
+	}
 	out.Value, out.Denominator = busy.N["rows"], rowsNoun(p)+" in "+key+" "+busy.Key[0]
 	return out
 }
@@ -384,4 +392,18 @@ func BandWords(band string) string {
 		return "minus " + plain(number(hi)) + " to minus " + plain(number(lo))
 	}
 	return plain(number(lo)) + " to " + plain(number(hi))
+}
+
+// edgeWords names the part periods a trend line left out at its edges, such as "month 2016-09 and month 2018-09".
+func edgeWords(key string, rows []Cell, lo, hi int) string {
+	var out []string
+	for i := range rows {
+		if i < lo || i > hi {
+			out = append(out, key+" "+rows[i].Key[0])
+		}
+	}
+	if len(out) > 2 {
+		return fmt.Sprintf("%d %ss at its edges", len(out), key)
+	}
+	return strings.Join(out, " and ")
 }

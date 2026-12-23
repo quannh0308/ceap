@@ -151,7 +151,7 @@ func TestCauseWordsAndWrongNumbersKeepTheTemplate(t *testing.T) {
 	r.series(t, k.Scope, zonePlan(), []string{"2015", "1000", "1000"}, []string{"2016", "880", "880"})
 	for _, claim := range []string{"Rides fell because for-hire cars grew.", "Rides fell by 30% in zone 237."} {
 		got := checkOne(t, k, planIdea(claim, ExpectDown, zonePlan()))
-		if got.Verdict != VerdictHeld || !strings.HasPrefix(got.Text, "Rides where day type = weekday and place = 237 went from 1,000") {
+		if got.Verdict != VerdictHeld || !strings.HasPrefix(got.Text, "Rides where day type is weekday and place is 237 went from 1,000") {
 			t.Fatalf("%q: want the template sentence only, got %q", claim, got.Text)
 		}
 	}

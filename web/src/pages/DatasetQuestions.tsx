@@ -15,6 +15,8 @@ import { buildTopValuesOption } from '../ui/chartOptions';
 import { useChartColors } from '../ui/chartTheme';
 import { Chip } from '../ui/Chip';
 import { Card, ErrorState, Skeleton } from '../ui/Surfaces';
+import { plainWords, ruleWords } from '../lib/plainWords';
+import { lowerFirst } from './data/Understood';
 
 export type DataQuestion = components['schemas']['DataQuestion'];
 
@@ -130,7 +132,7 @@ function DrillDown({ q, n, datasetId }: { q: DataQuestion; n: number; datasetId:
   if (!d) return null;
   return (
     <div className="question-drill">
-      <p>Proposed next query: count the {d.dataset} rows where <code>{d.filter}</code>, by {d.groupBy}.</p>
+      <p>Proposed next query: count the {plainWords(d.dataset)} rows {lowerFirst(ruleWords(d.filter).replace(/\.$/, ''))}, by {plainWords(d.groupBy)}.</p>
       {d.acceptedAt ? (
         <table aria-label={`Drill-down of question ${n + 1}`}>
           <thead><tr><th>{d.groupBy}</th><th>Rows</th></tr></thead>

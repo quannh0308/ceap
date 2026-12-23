@@ -16,7 +16,7 @@ type QueryRunner interface {
 
 // SelfCheckVersion is the version of the self-check's rules; a brief written under an older one reads as stale, so the
 // hourly sweep writes it again under the new rules.
-const SelfCheckVersion = 7
+const SelfCheckVersion = 8
 
 // selfCheckPrefix starts the reason of every line the self-check drops.
 const selfCheckPrefix = "self-check: "
@@ -45,6 +45,8 @@ func (c *composition) selfCheck(f *Fact) string {
 		return selfCheckPrefix + "its brackets do not close"
 	case CountMismatch(f.Text) != "":
 		return selfCheckPrefix + CountMismatch(f.Text)
+	case OnlyDates(f.Text):
+		return selfCheckPrefix + "its only numbers are dates, so it says no value"
 	}
 	s, ok := c.statement(f)
 	if !ok {
@@ -148,4 +150,15 @@ func CountMismatch(text string) string {
 		return ""
 	}
 	return fmt.Sprintf("it says %d but lists %d", said, len(items))
+}
+
+var (
+	dateForms = regexp.MustCompile(`(?i)\b(?:\d{4}-\d{2}(?:-\d{2})?|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}(?:, \d{4})?|\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:19|20)\d\d|\d{1,2}:\d{2})\b`)
+	anyDigit  = regexp.MustCompile(`\d`)
+)
+
+// OnlyDates says a line holds numbers, but every one of them is a date, a year or a time of day: it says when, never
+// how much, so it is no learnt value.
+func OnlyDates(text string) bool {
+	return anyDigit.MatchString(text) && !anyDigit.MatchString(dateForms.ReplaceAllString(text, ""))
 }

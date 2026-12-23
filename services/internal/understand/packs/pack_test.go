@@ -153,7 +153,7 @@ var cardColumns = []Evidence{
 func TestSuggestReadsTheCardFamilyAsBankFromItsFraudLabel(t *testing.T) {
 	all := loadAll(t)
 	got, ok := Suggest(all, cardColumns)
-	if !ok || got.Pack != "bank@1.1.0" || !strings.Contains(got.Reason, "is_fraud reads as its label") {
+	if !ok || got.Pack != "bank@1.1.0" || !strings.Contains(got.Reason, "the fraud flag reads as its label") {
 		t.Fatalf("card: %+v %v", got, ok)
 	}
 	for _, sc := range got.Scores {
@@ -222,5 +222,14 @@ func TestLatestKeepsTheNewestVersionAndOldVersionsStayLoadable(t *testing.T) {
 	}
 	if compareVersions("1.10.0", "1.9.0") <= 0 {
 		t.Error("versions compare by number")
+	}
+}
+
+func TestALabelColumnIsNamedByItsShapeNotItsRawName(t *testing.T) {
+	cases := map[string]string{"is_returned": "the returned flag", "has_complaint": "the complaint flag", "churned": "the churned column", "Exited": "the exited column", "isFlaggedFraud": "the flagged fraud flag"}
+	for in, want := range cases {
+		if got := LabelWords(in); got != want {
+			t.Fatalf("LabelWords(%q) = %q, want %q", in, got, want)
+		}
 	}
 }

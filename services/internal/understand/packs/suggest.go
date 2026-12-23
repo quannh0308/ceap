@@ -3,6 +3,7 @@ package packs
 import (
 	"cmp"
 	"fmt"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -109,12 +110,31 @@ func scorePack(p *Pack, columns []Evidence, weight int) Score {
 func describeScore(all map[string]Pack, sc Score) string {
 	out := fmt.Sprintf("%d of %d columns match the %s pack", sc.Matched, sc.Columns, all[sc.Pack].Name)
 	if len(sc.Labels) > 0 {
-		out += fmt.Sprintf(", and %s reads as its label", strings.Join(sc.Labels, " and "))
+		words := make([]string, len(sc.Labels))
+		for i, l := range sc.Labels {
+			words[i] = LabelWords(l)
+		}
+		out += fmt.Sprintf(", and %s reads as its label", strings.Join(words, " and "))
 		if len(sc.Labels) > 1 {
-			out = strings.TrimSuffix(out, " reads as its label") + " read as its label columns"
+			out = strings.TrimSuffix(out, " reads as its label") + " read as its labels"
 		}
 	}
 	return out
+}
+
+var (
+	flagName  = regexp.MustCompile(`^(?:is|has|was)[_ ]+(.+)$`)
+	camelHump = regexp.MustCompile(`([a-z0-9])([A-Z])`)
+)
+
+// LabelWords names a label column in words by its own shape: a yes-or-no flag such as is_fraud reads "the fraud
+// flag", any other column such as churned reads "the churned column"; isFraud reads as is_fraud does.
+func LabelWords(column string) string {
+	column = strings.ToLower(camelHump.ReplaceAllString(column, "${1}_${2}"))
+	if m := flagName.FindStringSubmatch(column); m != nil {
+		return "the " + strings.ReplaceAll(m[1], "_", " ") + " flag"
+	}
+	return "the " + strings.ReplaceAll(column, "_", " ") + " column"
 }
 
 func offerTop(all map[string]Pack, scores []Score) []Offer {

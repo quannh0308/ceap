@@ -80,7 +80,7 @@ func sentence(r *Result, outs []Outcome) string {
 	if len(parts) > 1 {
 		text += "; " + strings.Join(parts[1:], "; ")
 	}
-	text += "."
+	text = SayFilters(text) + "."
 	r.Claim = cutWords.ReplaceAllString(r.Claim, "from "+keyWords(outs[0].Key, outs[0].FirstAt))
 	a := cube.Answer{Numbers: r.Numbers, Strength: cube.StrengthObserved, Text: text}
 	if !causeWords.MatchString(r.Claim) && !claimsRate(r.Claim, outs) && cube.CheckPhrase(r.Claim, r.Claim+" "+text, a) == nil {

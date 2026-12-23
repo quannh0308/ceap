@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"maps"
 	"slices"
 	"strings"
@@ -339,6 +340,7 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	if err := s.pinHome(ctx, x, &out); err != nil {
 		return nil, err
 	}
+	s.recordSurfaceCheck(ctx, f.ID, "summary", "Summary", homeLeaks(&out))
 	return gen.GetDataHome200JSONResponse(out), nil
 }
 
@@ -411,9 +413,9 @@ func convertActions(all []home.Action) []gen.SuggestedAction {
 }
 
 func convertAction(a home.Action) gen.SuggestedAction {
-	out := gen.SuggestedAction{Id: a.ID, Kind: a.Kind, By: a.By, Title: a.Title, Why: a.Why, Count: a.Count, Unit: a.Unit, Rank: a.Rank, State: a.State,
-		Evidence: optional(a.Evidence), Blocked: optional(a.Blocked), Dataset: optional(a.Dataset), Cadence: optional(a.Cadence), Ask: optional(a.Ask),
-		ProgramId: optional(a.ProgramID), NeedId: optional(a.NeedID), Link: optional(a.Link), Note: optional(a.Note)}
+	out := gen.SuggestedAction{Id: a.ID, Kind: a.Kind, By: a.By, Title: plain.Text(a.Title), Why: plain.Text(a.Why), Count: a.Count, Unit: a.Unit, Rank: a.Rank, State: a.State,
+		Evidence: optional(a.Evidence), Blocked: optional(plain.Text(a.Blocked)), Dataset: optional(a.Dataset), Cadence: optional(a.Cadence), Ask: optional(a.Ask),
+		ProgramId: optional(a.ProgramID), NeedId: optional(a.NeedID), Link: optional(a.Link), Note: optional(plain.Text(a.Note))}
 	if a.Holdout > 0 {
 		out.Holdout = &a.Holdout
 	}

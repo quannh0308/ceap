@@ -263,12 +263,22 @@ func (s *Server) globalSlowPages(ctx context.Context) []gen.SlowPage {
 	return out
 }
 
+// keepsBadges are the writes that change no count the side menu shows, neither a data proposal nor a model's health:
+// a question asked, a page timing, a memo, a report, a pin read again, a draft or preview and a sign-in token. They
+// leave the stored copy as it is, so a busy stage of people asking questions still reads its side menu from the copy.
+var keepsBadges = map[string]bool{
+	"askCeap": true, "postPageTiming": true, "postGlobalPageTiming": true, "createMemo": true, "updateMemo": true,
+	"createReport": true, "updateReport": true, "deleteReport": true, "rerunPin": true, "postProgramPreview": true,
+	"postProgramDraft": true, "acceptQuestionDrill": true, "presignUploadParts": true, "checkSource": true,
+	"postTokens": true, "deleteToken": true,
+}
+
 // markWrites ends every stored side menu copy when a write through the API succeeds, since a write may change the
 // counts; a page timing changes none.
 func (s *Server) markWrites(f gen.StrictHandlerFunc, operationID string) gen.StrictHandlerFunc {
 	return func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
 		resp, err := f(ctx, w, r, request)
-		if r.Method != http.MethodGet && err == nil && !strings.Contains(strings.ToLower(operationID), "pagetiming") {
+		if r.Method != http.MethodGet && err == nil && !keepsBadges[operationID] {
 			s.putBlob(ctx, badgesEpoch, s.deps.Now().UTC())
 		}
 		return resp, err

@@ -212,7 +212,7 @@ func TestThePassingModelIsAskedOnTheModelRungWithItsAUCAndLimits(t *testing.T) {
 	if q.Method != MethodModel || a.Answer.Strength != StrengthObserved || q.Readiness != ReadyNow {
 		t.Fatalf("model question %+v", q)
 	}
-	for _, want := range []string{"AUC 0.58", "against 0.53 for the best one-column rule", "105,097,379 held-out taxi rides", "extra, tolls amount"} {
+	for _, want := range []string{"58 of 100 pairs the right way round", "against 53 for the best one-column rule", "105,097,379 held-out taxi rides", "extra, tolls amount"} {
 		if !strings.Contains(a.Answer.Text, want) {
 			t.Fatalf("answer %q lacks %q", a.Answer.Text, want)
 		}

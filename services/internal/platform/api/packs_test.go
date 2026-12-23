@@ -56,7 +56,7 @@ func TestPacksSuggestConfirmAndAnswer(t *testing.T) {
 	}
 	_, body = serve(t, deps, http.MethodGet, "/families/paysim/packs", "")
 	sug := body["suggestion"].(map[string]any)
-	if body["confirmed"] != false || sug["pack"] != "bank@1.1.0" || !strings.HasPrefix(sug["reason"].(string), "11 of 11 columns match the bank pack, and isFraud") ||
+	if body["confirmed"] != false || sug["pack"] != "bank@1.1.0" || !strings.HasPrefix(sug["reason"].(string), "11 of 11 columns match the bank pack, and the fraud flag") ||
 		fmt.Sprint(body["packs"]) != "[general@1.0.0 bank@1.1.0]" {
 		t.Fatalf("before confirm %v", body)
 	}

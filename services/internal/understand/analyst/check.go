@@ -64,6 +64,8 @@ type Outcome struct {
 	Words        string
 	// Key is the time key the series is grouped by, so a bare number key reads with its unit.
 	Key string
+	// ShareOf names what a share's numerator counts, so a claim on another share is known as not tested.
+	ShareOf string
 }
 
 // Change is the relative change from first to last, less the change against all places when asked.
@@ -180,6 +182,10 @@ func (k *Checker) judge(r *Result, checks []Check, outs []Outcome) {
 		if v, why := verdictOf(r.Claim, c, o, bar); v != VerdictHeld && r.Verdict == VerdictHeld {
 			r.Verdict, r.Reason = v, why
 		}
+	}
+	if why := shareUnnamed(r.Claim, outs); why != "" {
+		r.Verdict, r.Reason = VerdictCannotCheck, why
+		return
 	}
 	if claimsRate(r.Claim, outs) {
 		r.Verdict, r.Reason = VerdictCannotCheck, "its claim names a share or rate, but its check read a count, so the claim was not tested"

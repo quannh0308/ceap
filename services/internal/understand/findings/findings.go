@@ -313,7 +313,7 @@ func forecastItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 		}
 		text := fmt.Sprintf("The forecast's highest %s ahead: %s on %s.", cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), p.At.Format("Mon 2 Jan 2006"))
 		if past {
-			text = fmt.Sprintf("%s; its highest %s is %s on %s.", pastSpan(p), cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), p.At.Format("Mon 2 Jan"))
+			text = fmt.Sprintf("The forecast's highest %s is %s on %s; %s.", cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), p.At.Format("Mon 2 Jan"), pastSpan(p))
 		}
 		return Item{Finder: Forecast, Text: text, Chip: "Forecast, backtest", Link: link(Forecast)}, true
 	}
@@ -321,15 +321,16 @@ func forecastItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 	text := fmt.Sprintf("The forecast's busiest hour ahead: %s on %s at %s, with %s %s expected.", where, p.At.Format("Mon 2 Jan 2006"), p.At.Format("15:04"),
 		round(p.Value), measureWord(p.Measure))
 	if past {
-		text = fmt.Sprintf("%s; its busiest hour is %s on %s at %s, with %s %s expected.", pastSpan(p), where, p.At.Format("Mon 2 Jan"), p.At.Format("15:04"),
-			round(p.Value), measureWord(p.Measure))
+		text = fmt.Sprintf("The forecast's busiest hour is %s on %s at %s, with %s %s expected; %s.", where, p.At.Format("Mon 2 Jan"), p.At.Format("15:04"),
+			round(p.Value), measureWord(p.Measure), pastSpan(p))
 	}
 	return Item{Finder: Forecast, Text: text, Chip: "Forecast, backtest", Link: link(Forecast), Place: place}, true
 }
 
-// pastSpan says that a forecast covers days that are past, the days just after the data ends, not the days ahead.
+// pastSpan says that a forecast covers days that are past, the days just after the data ends, not the days ahead. It
+// follows the forecast's value, so a line cut at its first clause still says the value.
 func pastSpan(p *Peak) string {
-	return fmt.Sprintf("The forecast covers %s to %s, the days just after the data ends, not the days ahead", p.First.Format("2 Jan 2006"), p.Last.Format("2 Jan 2006"))
+	return fmt.Sprintf("it covers %s to %s, the days just after the data ends, not the days ahead", p.First.Format("2 Jan 2006"), p.Last.Format("2 Jan 2006"))
 }
 
 func segmentsItem(out Outputs, _ cube.ZoneNames) (Item, bool) {

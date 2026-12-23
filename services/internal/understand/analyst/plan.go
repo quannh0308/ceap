@@ -241,6 +241,7 @@ func (k *Checker) readSeries(ctx context.Context, c *askceap.Checked) (Outcome, 
 		return Outcome{}, err
 	}
 	slices.SortFunc(rows, func(a, b []string) int { return strings.Compare(a[0], b[0]) })
+	rows = fullPeriods(rows)
 	if len(rows) < 2 {
 		return Outcome{}, cannotf("%s", fewerGroups)
 	}
@@ -250,7 +251,8 @@ func (k *Checker) readSeries(ctx context.Context, c *askceap.Checked) (Outcome, 
 		first, last = f, l
 	}
 	o := Outcome{Measure: c.Plan.Measures[0].Measure, Grain: c.Grain.Name, Filter: filterKey(c.Plan.Filters), Words: c.Plan.Measures[0].Name,
-		FirstAt: first[0], LastAt: last[0], Key: c.Plan.Groups[0]}
+		FirstAt: first[0], LastAt: last[0], Key: c.Plan.Groups[0],
+		ShareOf: shareWords(c.Plan.Measures[0].Measure, c.Table.Outcome, func(col string) string { return columnWords(c.Table, col) })}
 	var errs [4]error
 	o.First, o.FirstRows, errs[0], errs[1] = readRow(first, share)
 	o.Last, o.LastRows, errs[2], errs[3] = readRow(last, share)
@@ -369,4 +371,15 @@ func (k *Checker) runSQL(ctx context.Context, sqlText string, heavy bool, bytes 
 		}
 	}
 	return rows, nil
+}
+
+// fullPeriods leaves out a first or last time group the data holds only part of, by its row count, so an idea is
+// never judged on a part month at an edge of the data.
+func fullPeriods(rows [][]string) [][]string {
+	counts := make([]float64, len(rows))
+	for i, r := range rows {
+		counts[i], _ = strconv.ParseFloat(r[len(r)-1], 64)
+	}
+	lo, hi, _ := cube.FullPeriods(counts)
+	return rows[lo : hi+1]
 }

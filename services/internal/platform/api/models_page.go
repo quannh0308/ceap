@@ -10,11 +10,8 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
-	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
-	"github.com/quannh0308/ceap/services/internal/understand/analyst"
-	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/findings"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
@@ -26,7 +23,7 @@ const (
 	pageVersions = 10
 	reasonCap    = 300
 	// pageFormat is part of a kept page's key, so a change to the page words reads the run again.
-	pageFormat = 10
+	pageFormat = 11
 )
 
 // modelRuns reads the run records of the shown version and the versions before it, newest version first.
@@ -60,10 +57,9 @@ func (s *Server) readPage(ctx context.Context, f home.Family, p cube.Plan, finde
 	if s.deps.Readouts.Queries == nil || (!r.Passed() && finder != findings.Ideas) || r.State != "succeeded" {
 		return findings.Page{Finder: finder, RunID: r.RunID, Found: []string{}}, nil
 	}
-	sqlText := findings.PageSQL(p.Dataset, p.Version, finder, r.RunID)
-	rows, err := s.deps.Readouts.Queries.RunQuery(ctx, sqlText, nil)
+	sqlText, rows, err := s.pageRows(ctx, f, p, finder, r.RunID)
 	if err != nil {
-		return findings.Page{}, fmt.Errorf("read the %s page of %s v%d: %w", finder, p.Dataset, p.Version, err)
+		return findings.Page{}, err
 	}
 	names, err := s.zoneNames(ctx, f)
 	if err != nil {
@@ -80,6 +76,21 @@ func (s *Server) readPage(ctx context.Context, f home.Family, p cube.Plan, finde
 		return findings.Page{}, err
 	}
 	return page, s.deps.Home.Blobs.PutBlob(ctx, pk, sk, body, s.deps.Now())
+}
+
+// pageRows are the rows a finder page is built from; the ideas page counts the ideas after CEAP's own check, so its
+// counts are those of the list it shows.
+func (s *Server) pageRows(ctx context.Context, f home.Family, p cube.Plan, finder, runID string) (string, []readout.Row, error) {
+	if finder == findings.Ideas {
+		items, err := s.checkedIdeas(ctx, f, p, runID)
+		return hypothesesSQL(p.Dataset, p.Version, runID), ideaRows(items), err
+	}
+	sqlText := findings.PageSQL(p.Dataset, p.Version, finder, runID)
+	rows, err := s.deps.Readouts.Queries.RunQuery(ctx, sqlText, nil)
+	if err != nil {
+		return "", nil, fmt.Errorf("read the %s page of %s v%d: %w", finder, p.Dataset, p.Version, err)
+	}
+	return sqlText, rows, nil
 }
 
 func (s *Server) zoneNames(ctx context.Context, f home.Family) (cube.ZoneNames, error) {
@@ -207,110 +218,6 @@ func convertModelRun(finder string, r findings.Run) gen.ModelRun {
 		out.Reason = &reason
 	}
 	return out
-}
-
-func (s *Server) GetHypotheses(ctx context.Context, req gen.GetHypothesesRequestObject) (gen.GetHypothesesResponseObject, error) {
-	f, _, err := s.loadFamily(ctx, req.Id)
-	if err != nil {
-		return nil, err
-	}
-	out := gen.Hypotheses{Id: f.ID, Items: []gen.Hypothesis{}}
-	p, ok, err := s.storyMember(ctx, f)
-	if err != nil || !ok || s.deps.Home.Blobs == nil || s.deps.Readouts.Queries == nil {
-		return gen.GetHypotheses200JSONResponse(out), err
-	}
-	out.Version = &p.Version
-	byVersion, err := s.modelRuns(ctx, p.Dataset, p.Version)
-	if err != nil {
-		return nil, err
-	}
-	runs := findings.RunsOf(byVersion[p.Version], findings.Ideas)
-	if len(runs) == 0 || runs[0].State != "succeeded" {
-		return gen.GetHypotheses200JSONResponse(out), nil
-	}
-	rows, err := s.deps.Readouts.Queries.RunQuery(ctx, hypothesesSQL(p.Dataset, p.Version, runs[0].RunID), nil)
-	if err != nil {
-		return nil, fmt.Errorf("read the ideas of %s v%d: %w", p.Dataset, p.Version, err)
-	}
-	out.Items, out.NovelHeld = convertHypotheses(rows)
-	s.checkIdeas(ctx, f.ID, &out)
-	return gen.GetHypotheses200JSONResponse(out), nil
-}
-
-// checkIdeas is CEAP's own consistency check of the ideas a page is about to show, from the words and numbers it
-// shows: an idea whose verdict its own numbers contradict, or that got the opposite verdict of an idea on the same
-// numbers, is shown as not checked, and the hits are recorded under the family, where the Quality page lists them. A
-// list that passes clears them.
-func (s *Server) checkIdeas(ctx context.Context, family string, out *gen.Hypotheses) {
-	items := make([]analyst.Result, len(out.Items))
-	for i := range out.Items {
-		h := &out.Items[i]
-		items[i] = analyst.Result{Claim: h.Claim, Kind: string(h.Kind), Verdict: string(h.Verdict), Text: derefText(h.Text), Reason: derefText(h.Reason)}
-		if h.Effect != nil {
-			items[i].Effect = *h.Effect
-		}
-		if h.MinEffect != nil {
-			items[i].MinEffect = *h.MinEffect
-		}
-	}
-	hits := analyst.Consistent(items)
-	var lines []string
-	for i := range out.Items {
-		why, ok := hits[i]
-		if !ok {
-			continue
-		}
-		h := &out.Items[i]
-		lines = append(lines, fmt.Sprintf("The idea %q: %s.", h.Claim, why))
-		if h.Verdict == gen.Held && out.NovelHeld > 0 {
-			out.NovelHeld--
-		}
-		h.Verdict, h.Reason = gen.CannotCheck, optionalText(analyst.SelfCheckPrefix+why)
-	}
-	store := s.deps.Recipes.Store
-	if store == nil {
-		return
-	}
-	var err error
-	if len(lines) == 0 {
-		err = store.DeletePageCheck(ctx, family, "ideas")
-	} else {
-		err = store.PutPageCheck(ctx, family, mr.PageCheck{RecipeID: "ideas", Title: "Ideas tested", Hits: lines, At: s.deps.Now().UTC(), Kind: "surface"})
-	}
-	if err != nil {
-		slog.WarnContext(ctx, "ideas check not recorded", "family", family, "error", err)
-	}
-}
-
-func hypothesesSQL(id string, version int, runID string) string {
-	return fmt.Sprintf(`SELECT hypothesis_id, coalesce(claim, ''), coalesce(kind, ''), verdict, coalesce(text, ''), effect, min_effect, coalesce(reason, ''), coalesce(novel, false) FROM "ds_%s__hypotheses" WHERE _dataset_version = %d AND run_id = '%s' ORDER BY CASE verdict WHEN 'held' THEN 0 WHEN 'did_not_hold' THEN 1 WHEN 'repeat' THEN 2 ELSE 3 END, hypothesis_id LIMIT 12`,
-		id, version, runID)
-}
-
-func convertHypotheses(rows []readout.Row) (out []gen.Hypothesis, novel int) {
-	out = []gen.Hypothesis{}
-	for _, r := range rows {
-		if len(r) < 9 {
-			continue
-		}
-		h := gen.Hypothesis{Id: r[0], Claim: askceap.PlainCodes(r[1]), Kind: gen.HypothesisKind(r[2]), Verdict: gen.HypothesisVerdict(r[3]), Text: optionalText(askceap.PlainCodes(r[4])), Reason: optionalText(r[7])}
-		if !h.Kind.Valid() {
-			h.Kind = gen.HypothesisKindCurated
-		}
-		if v, ok := readNumber(r[5]); ok {
-			h.Effect = &v
-		}
-		if v, ok := readNumber(r[6]); ok {
-			h.MinEffect = &v
-		}
-		if h.Verdict == gen.Held && r[8] == "true" {
-			novel++
-		}
-		if h.Verdict.Valid() {
-			out = append(out, h)
-		}
-	}
-	return out, novel
 }
 
 func readNumber(s string) (float64, bool) {

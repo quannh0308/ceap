@@ -64,15 +64,18 @@ func (g grammar) model(m *Model) (found, bool) {
 	q := Question{ID: "model_" + m.Name, Text: fmt.Sprintf("Which %ss does the %s model rank highest for %q?", entity, title, m.Predicts), Template: "model.rank",
 		Slots: map[string]string{"model": m.Name, "title": title, "outcome": m.Predicts}, Metric: "chance of " + m.Predicts, Formula: "the " + title + " model's score, judged by AUC on held-out rows",
 		Columns: m.Drivers, Method: MethodModel, Readiness: ReadyNow}
-	text := fmt.Sprintf("The %s model ranks %ss by the chance that %s. On %s held-out %ss it scores AUC %s, against %s for the best one-column rule.",
-		title, entity, m.Predicts, fmtN(n.put("test_rows", float64(m.TestRows), 0), 0), entity, fmtN(n.put("auc", m.AUC, 2), 2), fmtN(n.put("rule_auc", m.RuleAUC, 2), 2))
+	n.put("auc", m.AUC, 2)
+	n.put("rule_auc", m.RuleAUC, 2)
+	n.put("pairs_of", 100, 0)
+	text := fmt.Sprintf("The %s model ranks %ss by the chance that %s. On %s held-out %ss it puts %s of 100 pairs the right way round, against %s for the best one-column rule.",
+		title, entity, m.Predicts, fmtN(n.put("test_rows", float64(m.TestRows), 0), 0), entity, fmtN(n.put("auc_pairs", math.Round(100*m.AUC), 0), 0), fmtN(n.put("rule_pairs", math.Round(100*m.RuleAUC), 0), 0))
 	if len(m.Drivers) > 0 {
 		text += fmt.Sprintf(" What goes with a high score: %s.", strings.Join(m.Drivers[:min(maxDrivers, len(m.Drivers))], ", "))
 	}
 	limits := []string{"A model shows what goes with the outcome. It does not say what a change would do: that needs a test."}
 	if m.AUC < WeakAUC {
 		n.put("weak_auc", WeakAUC, 2)
-		limits = append(limits, fmt.Sprintf("Weak: AUC under %s, so use it for ranking only.", fmtN(WeakAUC, 2)))
+		limits = append(limits, fmt.Sprintf("Weak: it puts under %s of 100 pairs the right way round, so use it for ranking only.", fmtN(n.put("weak_pairs", math.Round(100*WeakAUC), 0), 0)))
 	}
 	limits = append(limits, m.Limits...)
 	a := Answer{Strength: StrengthObserved, Numbers: n, Text: text, Limits: limits}

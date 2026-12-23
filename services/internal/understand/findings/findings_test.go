@@ -229,7 +229,7 @@ func TestAForecastOfPastDaysSaysWhichDaysItCoversAndAnUnknownSeriesIsLeftOut(t *
 	day := func(d int) time.Time { return time.Date(2017, 1, d, 0, 0, 0, 0, time.UTC) }
 	zone := Outputs{Peak: &Peak{Measure: "rides", Series: "161", At: day(3).Add(18 * time.Hour), Value: 797, First: day(1), Last: day(7).Add(23 * time.Hour)}}
 	f, _ := forecastItem(zone, nil)
-	if !strings.HasPrefix(f.Text, "The forecast covers 1 Jan 2017 to 7 Jan 2017, the days just after the data ends, not the days ahead; its busiest hour is") {
+	if !strings.HasPrefix(f.Text, "The forecast's busiest hour is") || !strings.Contains(f.Text, "797") || !strings.HasSuffix(f.Text, "; it covers 1 Jan 2017 to 7 Jan 2017, the days just after the data ends, not the days ahead.") {
 		t.Fatalf("%q", f.Text)
 	}
 	if _, ok := forecastItem(Outputs{Peak: &Peak{Measure: "value", Series: "WDF2", At: day(3), Value: 261}}, nil); ok {

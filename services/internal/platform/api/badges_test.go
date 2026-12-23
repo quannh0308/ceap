@@ -2,6 +2,8 @@ package api
 
 import (
 	"context"
+	"os"
+	"strings"
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
@@ -45,6 +47,23 @@ func TestGlobalPageTimingTakesOnlyAGlobalRoute(t *testing.T) {
 	for page, ok := range map[string]bool{"models": true, "home": true, "data/olist": false, "products": false} {
 		if isGlobalPage(page) != ok {
 			t.Errorf("%s: %v", page, !ok)
+		}
+	}
+}
+
+func TestOnlyAWriteThatCanChangeACountEndsTheSideMenuCopy(t *testing.T) {
+	spec, err := os.ReadFile("../../../../api/openapi.yaml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for op := range keepsBadges {
+		if !strings.Contains(string(spec), "operationId: "+op+"\n") {
+			t.Errorf("keepsBadges names %q, which is no operation of the API", op)
+		}
+	}
+	for _, op := range []string{"decideDataProposal", "decideProposal", "acceptRecipe", "rollbackModel", "postDatasets", "setFamilyPacks"} {
+		if keepsBadges[op] {
+			t.Errorf("%s can change a count the side menu shows, so it must end the stored copy", op)
 		}
 	}
 }
