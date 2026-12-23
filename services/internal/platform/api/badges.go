@@ -272,4 +272,3 @@ func (s *Server) markWrites(f gen.StrictHandlerFunc, operationID string) gen.Str
 		return resp, err
 	}
 }
-
