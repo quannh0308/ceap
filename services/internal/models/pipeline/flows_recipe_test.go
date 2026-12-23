@@ -163,3 +163,14 @@ func TestARefusedTrainRunShowsEachStepRefusedWithTheReason(t *testing.T) {
 		}
 	}
 }
+
+func TestADraftRecipeDrawsItsFlowsAsNotLiveYet(t *testing.T) {
+	in := &FlowInput{Stage: "dev", Family: home.Family{ID: "club"}, Now: flowNow, Recipes: []RecipeFlow{{ID: "renewals", Title: "Members who renew", Draft: true}}}
+	flows := ReadFlows(context.Background(), &fakeLive{states: liveStates()}, in)
+	for _, id := range []string{"recipe-train:renewals", "recipe-score:renewals"} {
+		f := recipeFlowNamed(flows, id)
+		if f == nil || !strings.HasPrefix(f.Note, "Not live yet") || f.Steps[0].State != StepNotStarted {
+			t.Fatalf("%s: %+v", id, f)
+		}
+	}
+}

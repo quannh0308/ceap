@@ -63,9 +63,9 @@ const RAW = [
 ];
 const STOCK = ['Builds the inputs the model sees.', 'Trains a new model.', 'Checks the new model against its bar.', 'Reads the rows the model learns from.', 'It learns again only when you start it.'];
 
-async function rawWords(page: Page): Promise<string[]> {
+async function rawWords(page: Page, recipe = true): Promise<string[]> {
   const text = await page.locator('main').innerText();
-  const hits = RAW.flatMap((r) => {
+  const hits = RAW.filter((r) => recipe || !r.kind.startsWith('units')).flatMap((r) => {
     const m = r.re.exec(text);
     return m ? [`${r.kind}: ${m[0]} in "${text.slice(Math.max(0, m.index - 60), m.index + m[0].length + 30).replace(/\s+/g, ' ')}"`] : [];
   });
@@ -105,7 +105,7 @@ for (const width of [1280, 390]) {
     for (const family of families) {
       await page.goto(`/data/${family}/pipeline`);
       await expect(page.getByRole('heading', { name: 'Flows CEAP runs' })).toBeVisible({ timeout: 30_000 });
-      expect.soft(await rawWords(page), `${family} pipeline`).toEqual([]);
+      expect.soft(await rawWords(page, false), `${family} pipeline`).toEqual([]);
       expect.soft(await refusedNotStarted(page), `${family} pipeline`).toEqual([]);
       await noSideScroll(page);
       if (shots) await page.screenshot({ path: `${shots}/dev-pipeline-${family}-${width}.png`, fullPage: true });

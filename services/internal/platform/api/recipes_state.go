@@ -22,7 +22,7 @@ func stateWords(r mr.Recipe, live *gen.RecipeLive, runs []gen.RecipeRun, m model
 		return "Live, but its latest model did not pass its check: " + judgeReason(judge)
 	}
 	if m.outcome != "" && !m.learned {
-		return "Live, no model in use yet: " + m.noModelWhy() + "."
+		return "Live, no model in use yet: " + reasonWords(m.noModelWhy()) + "."
 	}
 	model := fmt.Sprintf("model %d", live.ModelVersion)
 	if train, _ := mr.Settings[mr.TrainSettings](r.Block(mr.BlockTrain)); live.ModelVersion == 0 && train.Model != "" {

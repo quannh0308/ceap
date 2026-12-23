@@ -55,7 +55,7 @@ func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (
 		rf.Refused = s.refusedOutcome(ctx, r.Family, train.Model, live.Champion.Version)
 		rf.Units = mr.UnitPlural(r.Unit.Kind)
 	} else {
-		rf.Units = draftUnits(ctx, d, sum.RecipeID)
+		rf.Units, rf.Draft = draftUnits(ctx, d, sum.RecipeID), true
 	}
 	for _, flow := range []string{mr.FlowTrain, mr.FlowScore} {
 		if f, err := d.Store.GetFails(ctx, sum.RecipeID, flow); err == nil && f.Paused {

@@ -596,7 +596,10 @@ type RecipeFlow struct {
 	// Refused is why CEAP refused the last learn run of the recipe's outcome, which a scheduled run meets again.
 	Refused string
 	// Units names the recipe's units the way a count of them reads, such as zone-hours or customers.
-	Units     string
+	Units string
+	// Draft is whether the recipe is not live yet: the Pipeline draws its learn and pick flows as not started until a
+	// person accepts it, so the recipe page's link to them always lands on a flow.
+	Draft     bool
 	Schedules map[string]string
 	Paused    map[string]bool
 	Runs      []modelrecipe.Run
@@ -672,7 +675,8 @@ var recipeFlowOrder = []string{modelrecipe.FlowTrain, modelrecipe.FlowScore, mod
 // recipeFlowOf draws one flow of a recipe when it has a run or a schedule.
 func (r *flowReader) recipeFlowOf(rf *RecipeFlow, flow string) *Flow {
 	runs := filterRecipeRuns(rf.Runs, flow)
-	if len(runs) == 0 && recipeNext(rf.Schedules[flow], r.in.Now).IsZero() {
+	draft := rf.Draft && (flow == modelrecipe.FlowTrain || flow == modelrecipe.FlowScore)
+	if len(runs) == 0 && recipeNext(rf.Schedules[flow], r.in.Now).IsZero() && !draft {
 		return nil
 	}
 	return r.recipeFlow(rf, flow, runs)
@@ -709,6 +713,9 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 	}
 	if next := recipeNext(schedule, r.in.Now); !next.IsZero() && !rf.Paused[flow] {
 		f.Next = next
+	}
+	if rf.Draft && len(runs) == 0 {
+		f.Note = "Not live yet: it runs only after you accept it on the recipe page."
 	}
 	if rf.Refused != "" && flow == modelrecipe.FlowTrain {
 		f.Note = plain.Text("CEAP refused the last run: " + rf.Refused + ". A scheduled run is refused again until the data holds enough examples.")
