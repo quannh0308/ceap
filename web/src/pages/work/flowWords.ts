@@ -9,6 +9,7 @@ export const STEP_STATES: Record<FlowStep['state'], DiagramState> = {
   waiting_for_you: { label: 'Waiting for you', tone: 'waiting' },
   not_started: { label: 'Not started', tone: 'idle' },
   skipped: { label: 'Skipped', tone: 'skipped' },
+  refused: { label: 'Refused', tone: 'failed' },
 };
 
 const FAILED = /\b(\d[\d,]*) failed\b/;

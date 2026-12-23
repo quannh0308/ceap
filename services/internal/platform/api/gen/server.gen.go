@@ -957,6 +957,7 @@ const (
 	FlowStepStateDone          FlowStepState = "done"
 	FlowStepStateFailed        FlowStepState = "failed"
 	FlowStepStateNotStarted    FlowStepState = "not_started"
+	FlowStepStateRefused       FlowStepState = "refused"
 	FlowStepStateRunning       FlowStepState = "running"
 	FlowStepStateSkipped       FlowStepState = "skipped"
 	FlowStepStateWaitingForYou FlowStepState = "waiting_for_you"
@@ -970,6 +971,8 @@ func (e FlowStepState) Valid() bool {
 	case FlowStepStateFailed:
 		return true
 	case FlowStepStateNotStarted:
+		return true
+	case FlowStepStateRefused:
 		return true
 	case FlowStepStateRunning:
 		return true

@@ -9877,7 +9877,7 @@ components:
       required: [name, state]
       properties:
         name: { type: string }
-        state: { type: string, enum: [done, running, failed, waiting_for_you, not_started, skipped] }
+        state: { type: string, enum: [done, running, failed, waiting_for_you, not_started, skipped, refused] }
         needs: { type: string }
         link: { type: string }
         reason: { type: string }

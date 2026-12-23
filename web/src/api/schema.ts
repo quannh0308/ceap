@@ -6702,7 +6702,7 @@ export interface components {
         FlowStep: {
             name: string;
             /** @enum {string} */
-            state: "done" | "running" | "failed" | "waiting_for_you" | "not_started" | "skipped";
+            state: "done" | "running" | "failed" | "waiting_for_you" | "not_started" | "skipped" | "refused";
             needs?: string;
             link?: string;
             reason?: string;
