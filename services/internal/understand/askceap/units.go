@@ -67,13 +67,23 @@ func (c *Checked) countUnit(low string, m Measure) (string, bool) {
 	}
 	noun, _ := countedThing(m.Name)
 	named := noun != "" && !slices.Contains(genericCounts, m.Name)
-	if asked := c.askedNoun(low); asked != "" && !c.ownNoun(low, asked) && (isTimeUnit(asked) || named && !c.ownNoun(low, noun)) {
+	if asked := c.askedNoun(low); asked != "" && !c.ownNoun(low, asked) && (isTimeUnit(asked) || c.hasCounter() || named && !c.ownNoun(low, noun)) {
 		return asked, true
 	}
 	if !named {
 		return "", false
 	}
 	return noun, !c.ownNoun(low, noun)
+}
+
+// hasCounter says whether a base table holds a whole-number column that may count things a row holds several of, such
+// as a quantity or a passenger count: not a key, a time, a flag or a series' readings. On such a table a row count of
+// another thing than its noun goes back to the model once, whatever the plan names it.
+func (c *Checked) hasCounter() bool {
+	return !c.Table.Cube && slices.ContainsFunc(c.Table.Columns, func(col Column) bool {
+		t := strings.ToLower(col.Type)
+		return strings.Contains(t, "int") && !col.Hidden && !col.Time && !col.Flag() && !idSuffix.MatchString(col.Name) && col.Name != c.Table.Reading
+	})
 }
 
 func isTimeUnit(w string) bool { return slices.Contains(timeUnits, singular(w)) }
