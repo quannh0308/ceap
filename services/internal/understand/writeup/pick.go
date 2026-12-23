@@ -51,7 +51,8 @@ func recordDrop(drop func(key, why string), key, why string) {
 // digits or more, not a total after "of", so a year or a share is never one.
 var groupCount = regexp.MustCompile(`(?:^|[^\w,.])(\d{1,3}(?:,\d{3})+|\d{5,})\b`)
 
-// sameGroup is the group count two lines share, or empty: two lines that count the same group describe one finding.
+// sameGroup is the group count two lines share, else a group both name with a value both state for it, list items
+// included, or empty: two lines that describe the same group describe one finding.
 func sameGroup(a, b *Fact) string {
 	counts := func(text string) []string {
 		var out []string
@@ -68,7 +69,7 @@ func sameGroup(a, b *Fact) string {
 			return n
 		}
 	}
-	return ""
+	return sameListGroup(a, b)
 }
 
 // firstClause is a fact cut to its first clause, so a line that does not fit the budget whole can still say its
