@@ -325,7 +325,7 @@
    },
    {
     "ID": "check:olist_order_reviews:unique_key",
-    "Label": "Repeated keys",
+    "Label": "Repeated keys among reviews",
     "Dataset": "olist_order_reviews",
     "Column": "",
     "Count": 814,

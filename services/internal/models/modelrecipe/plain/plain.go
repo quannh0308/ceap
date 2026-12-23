@@ -336,7 +336,7 @@ func Leaks(line string) []Leak {
 }
 
 var (
-	clause         = regexp.MustCompile(`[.;:!?()]+`)
+	clause         = regexp.MustCompile(`[.,;:!?()]+`)
 	wordToken      = regexp.MustCompile(`[\p{L}\d][\p{L}\d'%-]*`)
 	hasLetter      = regexp.MustCompile(`\p{L}`)
 	checkedNothing = regexp.MustCompile(`(?i)\b(?:is|was|were|are) not (?:read|checked|measured)\b|\bnothing to (?:check|read|measure)\b`)

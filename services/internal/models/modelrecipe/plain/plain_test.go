@@ -113,3 +113,10 @@ func TestAddedNamesTheRowsAStepAddedAndUnitsTakeTheNoun(t *testing.T) {
 		t.Errorf("Units = %q", got)
 	}
 }
+
+func TestAListOfTwoItemsWithTheSameNounIsNoRepeat(t *testing.T) {
+	line := "It leaves out opted-out zone-hours, zone-hours with no good score, and rows below the bar."
+	if r := plain.Repeats(line); len(r) > 0 || plain.Text(line) != line {
+		t.Errorf("Repeats = %v, Text = %q", r, plain.Text(line))
+	}
+}

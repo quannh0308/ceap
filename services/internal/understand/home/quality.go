@@ -62,6 +62,10 @@ func FindIssues(f Family, r *Rollup, findings map[string][]check.Finding) []Issu
 		out = append(out, findEmpty(f, m)...)
 		out = append(out, convertFindings(f, m, findings[m.Dataset])...)
 		for i := from; i < len(out); i++ {
+			if out[i].Column == "" {
+				out[i].Label = tableLabel(out[i].Label, out[i].Unit)
+				continue
+			}
 			out[i].Label = namedLabel(labelColumn(m.Role, out[i].Column), out[i].Label)
 		}
 	}
@@ -217,6 +221,19 @@ func namedLabel(column, label string) string {
 		return name
 	}
 	return name + ": " + strings.ToLower(label[:1]) + label[1:]
+}
+
+// tableLabel is the text of an issue on a whole table, with the table named by its own row noun, so issues of one
+// check on different tables never read the same: "Unusual records among transactions".
+func tableLabel(label, unit string) string {
+	if unit == "" || strings.Contains(strings.ToLower(label), strings.ToLower(unit)) {
+		return label
+	}
+	head, rest, _ := strings.Cut(label, ",")
+	if rest != "" {
+		rest = "," + rest
+	}
+	return head + " among " + unit + rest
 }
 
 func labelColumn(role, col string) string {

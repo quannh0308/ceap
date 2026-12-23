@@ -56,11 +56,26 @@ func countNoun(n int, plural string) string {
 	return plural
 }
 
-// fitCountNouns gives each issue the count noun that fits its number, whatever check wrote it: 1 problem, 2 problems.
-func fitCountNouns(issues []gen.QualityIssue) {
+// tidyIssues folds issues that say the same thing in the same unit into one with their counts added, such as one fit
+// problem of two recipes with the same title, then gives each issue the count noun that fits its number, whatever
+// check wrote it: 1 problem, 2 problems.
+func tidyIssues(issues []gen.QualityIssue) []gen.QualityIssue {
+	out := make([]gen.QualityIssue, 0, len(issues))
+	at := map[string]int{}
 	for i := range issues {
-		if issues[i].Count == 1 {
-			issues[i].Unit = singularUnit(issues[i].Unit)
+		is := &issues[i]
+		key := strings.ToLower(strings.TrimSpace(is.Label)) + "#" + is.Unit + "#" + is.Dataset
+		if j, ok := at[key]; ok && is.Of == nil && out[j].Of == nil {
+			out[j].Count += is.Count
+			continue
+		}
+		at[key] = len(out)
+		out = append(out, *is)
+	}
+	for i := range out {
+		if out[i].Count == 1 {
+			out[i].Unit = singularUnit(out[i].Unit)
 		}
 	}
+	return out
 }

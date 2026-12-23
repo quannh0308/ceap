@@ -14,3 +14,15 @@ func TestAnIssueNamesItsColumnWhateverCheckWroteIt(t *testing.T) {
 		}
 	}
 }
+
+func TestAnIssueOnAWholeTableNamesTheTableByItsRowNoun(t *testing.T) {
+	if got := tableLabel("Unusual records", "transactions"); got != "Unusual records among transactions" {
+		t.Errorf("tableLabel = %q", got)
+	}
+}
+
+func TestATableLabelKeepsItsTrailingClause(t *testing.T) {
+	if got := tableLabel("Unusual records, in a sample", "trips"); got != "Unusual records among trips, in a sample" {
+		t.Errorf("tableLabel = %q", got)
+	}
+}

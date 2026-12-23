@@ -64,9 +64,9 @@ func TestTheStateLineNamesAModelOnlyWhenTheFamilyHasOne(t *testing.T) {
 	if got != "Live, no model in use yet: CEAP refused its last run: the train window has 12 positives." || len(stateHits(got, m)) != 0 {
 		t.Errorf("stateWords = %q", got)
 	}
-	issues := []gen.QualityIssue{{Label: "Recipe A", Count: 1, Unit: "problems"}, {Label: "B", Count: 2, Unit: "pages"}}
-	fitCountNouns(issues)
-	if issues[0].Unit != "problem" || issues[1].Unit != "pages" || qualityListIssue("club", issues) != nil {
+	issues := tidyIssues([]gen.QualityIssue{{Label: "Recipe A", Count: 1, Unit: "problems"}, {Label: "B", Count: 2, Unit: "pages"},
+		{Label: "Recipe C cannot work", Count: 1, Unit: "problems"}, {Label: "Recipe C cannot work", Count: 1, Unit: "problems"}})
+	if len(issues) != 3 || issues[0].Unit != "problem" || issues[1].Unit != "pages" || issues[2].Count != 2 || qualityListIssue("club", issues) != nil {
 		t.Errorf("count nouns %+v", issues)
 	}
 }
