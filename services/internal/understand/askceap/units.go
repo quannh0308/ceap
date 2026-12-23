@@ -58,15 +58,6 @@ func (c *Checked) valueWords() map[string]bool {
 	return out
 }
 
-// hasCounter says whether the table holds a whole-number column that may count things a row holds several of, such
-// as a quantity or a passenger count: not a key, a time, a flag or a series' readings.
-func (c *Checked) hasCounter() bool {
-	return !c.Table.Cube && slices.ContainsFunc(c.Table.Columns, func(col Column) bool {
-		t := strings.ToLower(col.Type)
-		return strings.Contains(t, "int") && !col.Hidden && !col.Time && !col.Flag() && !idSuffix.MatchString(col.Name) && col.Name != c.Table.Reading
-	})
-}
-
 // countUnit is the question's word a row count is named for, when one row of the table is not one of it: "days" on a
 // table whose rows are station readings, or "items" on a table whose rows are order lines. A noun that is a word of the
 // table's noun, of one of its columns or of a value the plan filters on is the table's own.
@@ -76,7 +67,7 @@ func (c *Checked) countUnit(low string, m Measure) (string, bool) {
 	}
 	noun, _ := countedThing(m.Name)
 	named := noun != "" && !slices.Contains(genericCounts, m.Name)
-	if asked := c.askedNoun(low); asked != "" && !c.ownNoun(low, asked) && (c.hasCounter() || isTimeUnit(asked) || named && !c.ownNoun(low, noun)) {
+	if asked := c.askedNoun(low); asked != "" && !c.ownNoun(low, asked) && (isTimeUnit(asked) || named && !c.ownNoun(low, noun)) {
 		return asked, true
 	}
 	if !named {

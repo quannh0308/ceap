@@ -170,8 +170,9 @@ Rules:
   with "!=", unless the question asks to leave something out.
 - A question that asks for rows that never or did not reach a listed value, in its own words and not the value's,
   filters "!=" that one value with "asked":"<the question's own words for the value>" on that filter.
-- One row of a table is one of its "noun". A count of rows counts that noun, so name a row count for the noun. When the
-  question counts another thing, count what holds it: the distinct values of the column or time cut that holds it
+- One row of a table is one of its "noun". A count of rows counts that noun, so name a row count for the noun, also when
+  the question uses another word for the same thing. When the question counts another thing, of which
+  one row is not one, count what holds it: the distinct values of the column or time cut that holds it
   ("how many days" on a table of readings is the distinct days of its time column), or the sum of the number column
   that counts it, when one row holds several of it.
 - A share of rows that have a number column above zero, such as rows charged an amount, is a base-table share of that

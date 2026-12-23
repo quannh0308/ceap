@@ -552,6 +552,10 @@ func CheckAskedFilters(text string, c *Checked) error {
 			continue
 		}
 		if !c.filterAsked(low, f) && !c.labelAsked(low, f) && !c.negatedAsked(low, f) {
+			if f.Asked != "" && negationAsked.MatchString(low) {
+				return record("the plan filters %s on %v, which the question does not ask for; the question says %q in negated words, so filter %s != "+
+					"the one value those words name without the negation, with that asked", f.Column, f.Value, f.Asked, f.Column)
+			}
 			return record("the plan filters %s on %v, which the question does not ask for", f.Column, f.Value)
 		}
 	}

@@ -48,9 +48,13 @@ func TestWalk13ARowCountNamedForAnotherThingIsRefusedOnceThenNamedForItsRows(t *
 	if _, err := checkAgainst(walk13Scope(), "How many items were sold?", Plan{Table: "ds_lines", Measures: []Measure{{Name: "items", Measure: "sum", Column: "qty"}}, Limit: 1}); err != nil {
 		t.Fatalf("a sum of the count column was refused: %v", err)
 	}
-	if _, err := checkAgainst(walk13Scope(), "How many units were sold in North?", Plan{Table: "ds_lines", Measures: []Measure{{Name: "order_lines", Measure: "count"}}, Limit: 1,
+	if _, err := checkAgainst(walk13Scope(), "How many units were sold in North?", Plan{Table: "ds_lines", Measures: []Measure{{Name: "units", Measure: "count"}}, Limit: 1,
 		Filters: []Filter{{Column: "region", Op: "=", Value: "North"}}}); !errors.As(err, &r) || !strings.Contains(r.Reason, "as units") {
-		t.Fatalf("a row count for a question that counts units passed: %v", err)
+		t.Fatalf("a row count named for units passed: %v", err)
+	}
+	if _, err := checkAgainst(walk13Scope(), "How many sales were made in North?", Plan{Table: "ds_lines", Measures: []Measure{{Name: "order_lines", Measure: "count"}}, Limit: 1,
+		Filters: []Filter{{Column: "region", Op: "=", Value: "North"}}}); err != nil {
+		t.Fatalf("a row count the plan names for the table's own noun was refused: %v", err)
 	}
 	c, _ := Check(walk13Scope(), p)
 	c.unitSeen = true
