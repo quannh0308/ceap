@@ -5,13 +5,14 @@ import (
 	"errors"
 	"log/slog"
 	"strings"
+	"sync"
 	"time"
 )
 
 var errNoCost = errors.New("no cost reader")
 
 // ReadWrittenBrief reads the newest stored brief of a family and adds Built, Runs and Cost from the snapshots and the
-// ledger. A brief written for an older family state is stale, and its version line says which version is read now.
+// ledger, each read side by side with the version read. A brief written for an older family state is stale, and its version line says which version is read now.
 func (w *Writer) ReadWrittenBrief(ctx context.Context, family string) (Brief, bool, error) {
 	s, found, err := readStored(ctx, w.Blobs, family, LatestSK)
 	if err != nil || !found {
@@ -20,7 +21,15 @@ func (w *Writer) ReadWrittenBrief(ctx context.Context, family string) (Brief, bo
 	now := w.now()
 	b := Brief{ID: family, Main: s.Main, State: s.State, WrittenAt: s.WrittenAt.UTC().Format(time.RFC3339), Analysed: s.Analysed,
 		Learnt: s.Learnt, Suggests: s.Suggests, Note: s.Note}
-	current, err := w.currentVersion(ctx, &s)
+	var current currentState
+	var wg sync.WaitGroup
+	wg.Add(1)
+	go func() {
+		defer wg.Done()
+		b.Built, b.Runs, b.Cost = w.live(ctx, family, now)
+	}()
+	current, err = w.currentVersion(ctx, &s)
+	wg.Wait()
 	if err != nil {
 		return Brief{}, false, err
 	}
@@ -32,7 +41,6 @@ func (w *Writer) ReadWrittenBrief(ctx context.Context, family string) (Brief, bo
 		b.Stale = true
 	}
 	b.Version = storedVersion(&s, current.main)
-	b.Built, b.Runs, b.Cost = w.live(ctx, family, now)
 	plainBrief(&b)
 	return b, true, nil
 }
@@ -67,15 +75,27 @@ func (w *Writer) live(ctx context.Context, family string, now time.Time) (BuiltP
 	var cost Cost
 	var bf, rf bool
 	var berr, rerr, cerr error
-	if w.Built != nil {
-		built, bf, berr = w.Built.ReadBuilt(ctx, family)
-	}
-	if w.Runs != nil {
-		runs, rf, rerr = w.Runs.ReadRuns(ctx, family)
-	}
-	if w.Cost != nil {
-		cost, cerr = w.Cost.ReadCost(ctx, family, now)
-	}
+	var wg sync.WaitGroup
+	wg.Add(3)
+	go func() {
+		defer wg.Done()
+		if w.Built != nil {
+			built, bf, berr = w.Built.ReadBuilt(ctx, family)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		if w.Runs != nil {
+			runs, rf, rerr = w.Runs.ReadRuns(ctx, family)
+		}
+	}()
+	go func() {
+		defer wg.Done()
+		if w.Cost != nil {
+			cost, cerr = w.Cost.ReadCost(ctx, family, now)
+		}
+	}()
+	wg.Wait()
 	if err := errors.Join(berr, rerr, cerr); err != nil {
 		slog.WarnContext(ctx, "reading the brief's built, runs or cost failed", "family", family, "error", err)
 	}
