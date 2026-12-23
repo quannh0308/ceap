@@ -20,6 +20,8 @@ type Column struct {
 	DayNumber bool `json:"-"`
 	// Full says the column holds a value on every row, so a count of it is a count of rows.
 	Full bool `json:"-"`
+	// Means is the meaning CEAP stored for the column when it read the table, such as "number of items purchased".
+	Means string `json:"-"`
 }
 
 // Bool says whether the column holds true and false.
@@ -92,6 +94,10 @@ type Table struct {
 	// Reading measures, such as element TMAX for data_value 339, so a reading is read only within one series.
 	Series  string `json:"series,omitempty"`
 	Reading string `json:"reading,omitempty"`
+	// Place is the column a measurement table's readings come from, such as its station, and PlaceNoun what one of its
+	// values is, found when CEAP profiled it: a count of stations counts its distinct values.
+	Place     string `json:"-"`
+	PlaceNoun string `json:"-"`
 	// Label is the column the family's label reads as its outcome, such as churn, and Positive the value that marks
 	// it, such as true: found when CEAP mined the family.
 	Label    string `json:"label,omitempty"`
@@ -168,6 +174,36 @@ func (s *Scope) table(name string) (*Table, bool) {
 		}
 	}
 	return nil, false
+}
+
+// twinsOf are the datasets of the scope's other base tables whose one row is the same thing as one row of t.
+func (s *Scope) twinsOf(t *Table) []string {
+	var out []string
+	for i := range s.Tables {
+		o := &s.Tables[i]
+		same := t.Noun != "" && strings.EqualFold(o.Noun, t.Noun) || !t.Cube && sameColumns(t, o)
+		if !o.Cube && o.Dataset != t.Dataset && same && !slices.Contains(out, o.Dataset) {
+			out = append(out, o.Dataset)
+		}
+	}
+	return out
+}
+
+// sameColumns says whether two tables hold the same columns, at least three of them, by name: one table is another's
+// slice or superset, such as one station's readings beside every station's.
+func sameColumns(a, b *Table) bool {
+	names := func(t *Table) []string {
+		var out []string
+		for _, c := range t.Columns {
+			if !strings.HasPrefix(c.Name, "_") {
+				out = append(out, c.Name)
+			}
+		}
+		slices.Sort(out)
+		return out
+	}
+	x := names(a)
+	return len(x) >= 3 && slices.Equal(x, names(b))
 }
 
 func (s *Scope) lookup(name string) (*Lookup, bool) {

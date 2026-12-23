@@ -227,6 +227,16 @@ func placeWords(p Plan, places int64) string {
 	return ""
 }
 
+// MeasurePlace is the column a measurement table's readings come from and what one of its values is; ok is false on
+// any other table or when no column names a place.
+func MeasurePlace(t business.Table) (column, noun string, ok bool) {
+	if Shape(t) != ShapeMeasure {
+		return "", "", false
+	}
+	_, _, place := measureColumns(t)
+	return place, placeNoun(place), place != ""
+}
+
 // placeNoun is what one place of the readings is; a bare id column reads as a station.
 func placeNoun(col string) string {
 	w := strings.TrimSuffix(strings.ToLower(words(col)), " id")

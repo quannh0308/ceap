@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 )
@@ -207,6 +208,29 @@ func (c *Checked) foldYearOfMonth() {
 		y, held := months[col]
 		return ok && held && f.Op == "=" && fmt.Sprint(f.Value) == y && (col == "" || col[0] == ':')
 	})
+}
+
+// foldMonthOfDays reads a cube filter on one month, on a grain that keeps days but no month, as the days of that month:
+// "which day of January 2024" on the day grain filters day between 2024-01-01 and 2024-01-31.
+func (c *Checked) foldMonthOfDays() {
+	g, ok := c.Table.grain(c.Plan.Grain)
+	if !c.Table.Cube || !ok || !slices.Contains(g.Keys, "day") || slices.Contains(g.Keys, "month") || slices.Contains(c.Plan.Groups, "month") {
+		return
+	}
+	c.Plan.Filters = slices.Clone(c.Plan.Filters)
+	for i := range c.Plan.Filters {
+		f := &c.Plan.Filters[i]
+		vals := filterValues(*f)
+		if f.Column != "month" || len(vals) == 0 || len(vals) > 2 || f.Op != "=" && f.Op != "between" && (f.Op != "in" || len(vals) != 1) {
+			continue
+		}
+		from, errFrom := time.Parse("2006-01", vals[0])
+		to, errTo := time.Parse("2006-01", vals[len(vals)-1])
+		if errFrom != nil || errTo != nil {
+			continue
+		}
+		f.Column, f.Op, f.Value = "day", "between", []any{from.Format(time.DateOnly), to.AddDate(0, 1, -1).Format(time.DateOnly)}
+	}
 }
 
 // foldOneValueGroup drops a group whose column a filter holds to one value: "by month" over February 2012 alone is

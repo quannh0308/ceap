@@ -118,6 +118,8 @@ type Pending struct {
 	Text        string    `json:"-"`
 	Cause       bool      `json:"cause,omitempty"`
 	Notes       []string  `json:"notes,omitempty"`
+	UnitLine    string    `json:"unitLine,omitempty"`
+	GroupNoun   string    `json:"groupNoun,omitempty"`
 	ModelUSD    float64   `json:"modelUsd,omitempty"`
 	StartedAt   string    `json:"startedAt"`
 	Answer      *Answer   `json:"answer,omitempty"`

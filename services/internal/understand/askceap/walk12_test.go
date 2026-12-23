@@ -13,7 +13,8 @@ func walk12Scope() *Scope {
 		Tables: []Table{
 			{Name: "ds_tlc_zones", Dataset: "tlc_zones", Version: 5, Noun: "location", Rows: 265, PeopleFree: true,
 				Columns: []Column{{Name: "borough", Type: "string", Distinct: 7, Values: []string{"Manhattan", "Brooklyn", "Queens", "Bronx", "Staten Island", "EWR", "Unknown"}},
-					{Name: "service_zone", Words: "service zone", Type: "string", Distinct: 5, Values: []string{"Boro Zone", "Yellow Zone", "Airports", "EWR", "N/A"}}}},
+					{Name: "service_zone", Words: "service zone", Type: "string", Distinct: 5, Values: []string{"Boro Zone", "Yellow Zone", "Airports", "EWR", "N/A"}},
+					{Name: "zone", Type: "string", Distinct: 261}}},
 			{Name: "ds_churners", Dataset: "churners", Version: 1, Noun: "customer", Rows: 7043, Label: "churn", Positive: "true",
 				Columns: []Column{{Name: "internet_service", Words: "internet service", Type: "string", Distinct: 3, Values: []string{"Fiber optic", "DSL", "No"}},
 					{Name: "churn", Type: "boolean", Distinct: 2, Values: []string{"false", "true"}},

@@ -95,18 +95,47 @@ func (c *Checked) checkNounAfter(text string, phrases Phrases) error {
 		if m, ok := c.measureOf(name); !ok || !c.countLike(m) || strings.HasPrefix(name, "share_") || lastWord.FindString(trailingNote.ReplaceAllString(p, "")) == "" {
 			continue
 		}
-		for rest := text; ; {
-			i := strings.Index(rest, p)
-			if i < 0 {
-				break
-			}
-			rest = rest[i+len(p):]
-			if after.MatchString(rest) {
-				return fmt.Errorf("%w: the noun %q follows %q", ErrUngrounded, noun, p)
-			}
+		if err := c.checkAfterPhrase(text, name, p, noun, after); err != nil {
+			return err
 		}
 	}
 	return nil
+}
+
+func (c *Checked) checkAfterPhrase(text, name, p, noun string, after *regexp.Regexp) error {
+	for rest := text; ; {
+		i := strings.Index(rest, p)
+		if i < 0 {
+			return nil
+		}
+		rest = rest[i+len(p):]
+		if after.MatchString(rest) {
+			return fmt.Errorf("%w: the noun %q follows %q", ErrUngrounded, noun, p)
+		}
+		if w := c.countedAgain(name, rest); w != "" {
+			return fmt.Errorf("%w: %q follows %q, which already says what it counts", ErrUngrounded, w, p)
+		}
+	}
+}
+
+var countedAgainWords = regexp.MustCompile(`(?i)^\s+((?:distinct|unique|different)\s+[\pL]+)`)
+
+// countedAgain is the words a text puts right after a count's phrase that count it again: "distinct descriptions" after
+// "2,406 products (counted by description)", or the counted column's own noun.
+func (c *Checked) countedAgain(name, rest string) string {
+	if m := countedAgainWords.FindStringSubmatch(rest); m != nil {
+		return m[1]
+	}
+	m, _ := c.measureOf(name)
+	kind, args := measureKind(m.Measure)
+	if _, _, cut := timeCut(first(args, "")); kind != KindDistinct || cut {
+		return ""
+	}
+	by := strings.TrimSuffix(c.Table.columnNoun(args[0]), "s")
+	if loc := regexp.MustCompile(`(?i)^\s+(` + regexp.QuoteMeta(by) + `s?)\b`).FindStringSubmatch(rest); loc != nil {
+		return loc[1]
+	}
+	return ""
 }
 
 // CheckWords refuses an answer text that names a value or a proper word the plan does not hold. The model writes the

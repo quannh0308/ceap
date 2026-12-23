@@ -61,6 +61,10 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 		ans.Text = strings.TrimSpace(ans.Text + " " + line)
 		ans.Limits = append(ans.Limits, line)
 	}
+	if line := checked.scopeLine(); line != "" {
+		ans.Text = strings.TrimSpace(ans.Text + " " + line)
+		ans.Limits = append(ans.Limits, line)
+	}
 	if line := checked.tieText(r, phrases); line != "" {
 		slog.InfoContext(ctx, "plan check: tie", "line", line, "shown", len(r.Groups), "limit", checked.Plan.Limit)
 		ans.Text = strings.TrimSpace(ans.Text + " " + line)
@@ -285,4 +289,18 @@ func dropRepeatedTotal(out string, phrases Phrases) string {
 		}
 	}
 	return out
+}
+
+// scopeLine names the table an answer read when the family holds other tables whose one row is the same thing, such
+// as the readings of one station and of every station: the same question on the other table gives another number.
+func (c *Checked) scopeLine() string {
+	if len(c.twins) == 0 {
+		return ""
+	}
+	others := make([]string, len(c.twins))
+	for i, t := range c.twins {
+		others[i] = words(t)
+	}
+	return fmt.Sprintf("This reads %s; the family also holds %s, whose rows are %s too, so the same question there gives another number.",
+		words(c.Table.Dataset), strings.Join(others, " and "), c.rowNoun())
 }

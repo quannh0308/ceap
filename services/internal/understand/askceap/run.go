@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -213,7 +214,12 @@ func reused(old Answer, id string, cause bool, c *Call, checked *Checked) Answer
 	out.ReusedFrom = &Reused{AskID: old.AskID, AskedAt: old.AskedAt}
 	out.AskID = id
 	out.CostUSD = 0
-	out.Limits = slices.DeleteFunc(slices.Clone(old.Limits), quotesQuestion)
+	out.Limits = slices.DeleteFunc(slices.Clone(old.Limits), func(l string) bool { return quotesQuestion(l) || unitSentence(l) })
+	out.Text = dropUnitSentence(old.Text)
+	if line := checked.unitLine; line != "" {
+		out.Text = strings.TrimSpace(out.Text + " " + line)
+		out.Limits = append(out.Limits, line)
+	}
 	for _, line := range checked.Notes {
 		if quotesQuestion(line) && !containsLine(out.Limits, line) {
 			out.Limits = append(out.Limits, line)
@@ -229,6 +235,27 @@ func reused(old Answer, id string, cause bool, c *Call, checked *Checked) Answer
 		out.Offer = testOffer(c.Questions)
 	}
 	return out
+}
+
+// unitSentence says whether an answer line says it counts the table's rows, not the thing its question counted.
+func unitSentence(line string) bool { return unitLineStart.MatchString(line) }
+
+var unitLineStart = regexp.MustCompile(`^This counts [^.]+, not [^.:]+:`)
+
+// dropUnitSentence drops the line a stored answer's text ends with when it counted rows, not its question's thing: a
+// reused answer says it again only when this question counts another thing too.
+func dropUnitSentence(text string) string {
+	if i := strings.Index(text, " This counts "); i >= 0 && unitSentence(text[i+1:]) {
+		return strings.TrimSpace(text[:i] + " " + afterSentence(text[i+1:]))
+	}
+	return text
+}
+
+func afterSentence(s string) string {
+	if i := strings.Index(s, ". "); i >= 0 {
+		return s[i+2:]
+	}
+	return ""
 }
 
 // quotesQuestion says whether an answer line says how CEAP read a word of the question it was asked with.
@@ -267,7 +294,7 @@ func (a *Asker) start(ctx context.Context, c *Call, id string, checked *Checked,
 		}
 	}
 	q := Render(checked)
-	p := Pending{AskID: id, State: StateRunning, Plan: &checked.Plan, Heavy: heavy, Reservation: res, Unit: c.Scope.Unit, Cause: cause, Notes: checked.Notes, StartedAt: a.stamp(), ModelUSD: c.modelUSD}
+	p := Pending{AskID: id, State: StateRunning, Plan: &checked.Plan, Heavy: heavy, Reservation: res, Unit: c.Scope.Unit, Cause: cause, Notes: checked.Notes, UnitLine: checked.unitLine, GroupNoun: checked.groupNoun, StartedAt: a.stamp(), ModelUSD: c.modelUSD}
 	for _, x := range []struct {
 		sql string
 		out *string
@@ -332,7 +359,7 @@ func (a *Asker) Resume(ctx context.Context, c *Call, id string) (Answer, bool, e
 	if !readsAllowed(c.Scope.Datasets(), c.Allowed, &checked) {
 		return Answer{}, false, nil
 	}
-	checked.Notes = p.Notes
+	checked.Notes, checked.unitLine, checked.groupNoun = p.Notes, p.UnitLine, p.GroupNoun
 	ans, done, err := a.finish(ctx, c, &p, &checked)
 	if err != nil || done {
 		return ans, true, err

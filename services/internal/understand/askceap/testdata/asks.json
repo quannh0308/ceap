@@ -4055,5 +4055,189 @@
   "share": false,
   "truth": 2963,
   "id": "olist_orders-224"
+ },
+ {
+  "family": "tlc_zones",
+  "trap": "walk14",
+  "phrasings": [
+   "How many boroughs are there?",
+   "Count the boroughs in the zone list",
+   "How many different boroughs do the zones fall in?"
+  ],
+  "sql": "SELECT count(DISTINCT borough) FROM ds_tlc_zones WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_tlc_zones)",
+  "expect": "answered",
+  "readAs": [
+   "borough"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 8,
+  "id": "tlc_zones-225"
+ },
+ {
+  "family": "fhv_trips",
+  "trap": "walk14",
+  "phrasings": [
+   "How many bases dispatched trips?",
+   "Number of dispatching bases",
+   "How many dispatching bases sent out trips?"
+  ],
+  "sql": "SELECT count(DISTINCT dispatching_base_num) FROM ds_fhv_trips WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_fhv_trips)",
+  "expect": "answered",
+  "readAs": [
+   "dispatching"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 862,
+  "id": "fhv_trips-226"
+ },
+ {
+  "family": "greenhouse_sensors",
+  "trap": "walk14",
+  "phrasings": [
+   "How many sensors are there?",
+   "Count the sensors",
+   "How many different sensors sent readings?"
+  ],
+  "sql": "SELECT count(DISTINCT sensor) FROM ds_greenhouse_sensors WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_greenhouse_sensors)",
+  "expect": "answered",
+  "readAs": [
+   "sensor"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 3,
+  "id": "greenhouse_sensors-227"
+ },
+ {
+  "family": "noaa_2023",
+  "trap": "walk14",
+  "phrasings": [
+   "How many stations reported snow in 2023?",
+   "Number of stations with snowfall in 2023",
+   "How many weather stations recorded snow in 2023?"
+  ],
+  "sql": "SELECT count(DISTINCT id) FROM ds_noaa_2023 WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_noaa_2023) AND element = 'SNOW' AND data_value > 0 AND date BETWEEN 20230101 AND 20231231",
+  "expect": "answered",
+  "readAs": [
+   "SNOW"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 13599,
+  "id": "noaa_2023-228"
+ },
+ {
+  "family": "ibm_telco_churn",
+  "trap": "walk14",
+  "phrasings": [
+   "How many customers have stayed longer than 5 years?",
+   "Customers with more than 5 years of tenure",
+   "How many customers have been with the company for over 5 years?"
+  ],
+  "sql": "SELECT count(*) FROM ds_ibm_telco_churn WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_ibm_telco_churn) AND tenure > 60",
+  "expect": "answered",
+  "readAs": [
+   "60"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 1407,
+  "id": "ibm_telco_churn-229"
+ },
+ {
+  "family": "tlc_2024_01",
+  "trap": "walk14",
+  "phrasings": [
+   "Which day of January 2024 had the most trips?",
+   "Busiest day of January 2024 by trips",
+   "On which day in January 2024 were the most trips taken?"
+  ],
+  "sql": "SELECT date(tpep_pickup_datetime), count(*) FROM ds_tlc_2024_01 WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_tlc_2024_01) AND tpep_pickup_datetime >= TIMESTAMP '2024-01-01' AND tpep_pickup_datetime < TIMESTAMP '2024-02-01' GROUP BY 1 ORDER BY 2 DESC LIMIT 1",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 110515,
+  "id": "tlc_2024_01-230",
+  "must": [
+   "27"
+  ]
+ },
+ {
+  "family": "online_retail_full",
+  "trap": "walk14",
+  "phrasings": [
+   "How many items were sold in 2011?",
+   "Total items sold in 2011",
+   "How many items did the shop sell in 2011?"
+  ],
+  "sql": "SELECT sum(quantity) FROM ds_online_retail_full WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_online_retail_full) AND year(invoice_date) = 2011",
+  "expect": "answered",
+  "readAs": [
+   "quantity"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 4834223,
+  "id": "online_retail_full-231",
+  "alts": [
+   4834221
+  ]
+ },
+ {
+  "family": "paysim_full",
+  "trap": "walk14",
+  "phrasings": [
+   "How many hours does the data cover?",
+   "How many hours of transactions are there?",
+   "Number of hours the transactions span"
+  ],
+  "sql": "SELECT count(DISTINCT step) FROM ds_paysim_full WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_paysim_full)",
+  "expect": "answered",
+  "readAs": [
+   "step"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 743,
+  "id": "paysim_full-232"
+ },
+ {
+  "family": "tlc_yellow",
+  "trap": "walk14",
+  "phrasings": [
+   "How many people rode taxis in January 2015?",
+   "How many people took a taxi in January 2015?",
+   "Number of people who rode a taxi in January 2015"
+  ],
+  "sql": "SELECT sum(passenger_count) FROM ds_tlc_yellow WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_tlc_yellow) AND tpep_pickup_datetime >= TIMESTAMP '2015-01-01' AND tpep_pickup_datetime < TIMESTAMP '2015-02-01'",
+  "expect": "answered",
+  "readAs": [
+   "passenger"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 21426914,
+  "id": "tlc_yellow-233"
+ },
+ {
+  "family": "noaa_2023",
+  "trap": "walk14",
+  "phrasings": [
+   "How many days in 2023 had snow?",
+   "On how many days of 2023 did it snow?",
+   "Count the days with snow in 2023"
+  ],
+  "sql": "SELECT count(DISTINCT date) FROM ds_noaa_2023 WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_noaa_2023) AND element = 'SNOW' AND data_value > 0 AND date BETWEEN 20230101 AND 20231231",
+  "expect": "answered",
+  "readAs": [
+   "noaa 2023"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 295,
+  "id": "noaa_2023-234"
  }
 ]

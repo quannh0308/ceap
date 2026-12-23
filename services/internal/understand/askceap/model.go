@@ -223,9 +223,28 @@ type promptColumn struct {
 func distinctNouns(t *Table) []string {
 	var out []string
 	for _, col := range countOnly(t) {
-		out = append(out, idNoun(col.Name))
+		out = append(out, t.columnNoun(col.Name))
 	}
 	return out
+}
+
+// columnNoun is the plural noun of what one value of a column is: a place column's noun, such as stations for id, or
+// the words of its name without an id suffix, such as invoices for invoice_no.
+func (t *Table) columnNoun(column string) string {
+	if column == t.Place && t.PlaceNoun != "" {
+		return plural(t.PlaceNoun)
+	}
+	return idNoun(column)
+}
+
+func plural(noun string) string {
+	if strings.HasSuffix(noun, "s") {
+		return noun
+	}
+	if strings.HasSuffix(noun, "y") && !strings.ContainsAny(noun[max(0, len(noun)-2):len(noun)-1], "aeiou") {
+		return noun[:len(noun)-1] + "ies"
+	}
+	return noun + "s"
 }
 
 // countOnly are a base table's hidden columns whose distinct values it can count, as its profile shows: more values
@@ -236,7 +255,9 @@ func countOnly(t *Table) []Column {
 		if !col.Hidden || col.Time || col.Name == t.People || strings.HasPrefix(col.Name, "_") || strings.HasSuffix(col.Name, "__h") {
 			continue
 		}
-		if id, ok := t.idColumnOf(idNoun(col.Name)); ok && id == col.Name {
+		if col.Name == t.Place && t.PlaceNoun != "" && col.Distinct > 1 {
+			out = append(out, Column{Name: col.Name, Type: col.Type, Words: t.PlaceNoun})
+		} else if id, ok := t.idColumnOf(idNoun(col.Name)); ok && id == col.Name {
 			out = append(out, Column{Name: col.Name, Type: col.Type, Words: col.Words})
 		}
 	}

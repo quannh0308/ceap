@@ -48,6 +48,14 @@ type Checked struct {
 	unitSeen bool
 	// unitLine says the answer counts the table's rows, not the thing the question counts.
 	unitLine string
+	// given are the plan's measures as the model wrote them, before a fold dropped a column it named.
+	given []Measure
+	// base is the base table of a cube's dataset, which holds the columns the cube keeps no count or sum of.
+	base *Table
+	// groupNoun is the question's own noun for the groups, such as house for a sensor column.
+	groupNoun string
+	// twins are the other base tables of the family whose one row is the same thing, so an answer names its table.
+	twins []string
 }
 
 // Check refuses a plan unless it keeps every rule of the SQL check, and returns it in canonical form.
@@ -59,10 +67,11 @@ func Check(s *Scope, p Plan) (Checked, error) {
 	if !ok {
 		return Checked{}, refuse("CEAP may not read table %q for this family", p.Table)
 	}
-	c := Checked{Plan: p, Table: t}
+	c := Checked{Plan: p, Table: t, given: slices.Clone(p.Measures), base: cubeBase(s, t), twins: s.twinsOf(t)}
 	c.foldLimit()
 	c.foldSameMeasures()
 	c.foldYearOfMonth()
+	c.foldMonthOfDays()
 	c.foldOneValueGroup()
 	c.foldColumns(s)
 	if err := c.checkShape(s); err != nil {
@@ -86,6 +95,13 @@ func Check(s *Scope, p Plan) (Checked, error) {
 	}
 	c.canonicalize()
 	return c, nil
+}
+
+func cubeBase(s *Scope, t *Table) *Table {
+	if !t.Cube {
+		return nil
+	}
+	return s.baseOf(t)
 }
 
 // foldColumns moves a cube measure's column into its measure, as in mean with column fare to mean:fare, and names a

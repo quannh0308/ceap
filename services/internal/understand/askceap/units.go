@@ -67,7 +67,7 @@ func (c *Checked) countUnit(low string, m Measure) (string, bool) {
 	}
 	noun, _ := countedThing(m.Name)
 	named := noun != "" && !slices.Contains(genericCounts, m.Name)
-	if asked := c.askedNoun(low); asked != "" && !c.ownNoun(low, asked) && (isTimeUnit(asked) || c.hasCounter() || named && !c.ownNoun(low, noun)) {
+	if asked := c.askedNoun(low); asked != "" && !c.ownNoun(low, asked) && (isTimeUnit(asked) || c.countsAsked(asked) || named && !c.ownNoun(low, noun)) {
 		return asked, true
 	}
 	if !named {
@@ -80,10 +80,57 @@ func (c *Checked) countUnit(low string, m Measure) (string, bool) {
 // as a quantity or a passenger count: not a key, a time, a flag or a series' readings. On such a table a row count of
 // another thing than its noun goes back to the model once, whatever the plan names it.
 func (c *Checked) hasCounter() bool {
-	return !c.Table.Cube && slices.ContainsFunc(c.Table.Columns, func(col Column) bool {
-		t := strings.ToLower(col.Type)
-		return strings.Contains(t, "int") && !col.Hidden && !col.Time && !col.Flag() && !idSuffix.MatchString(col.Name) && col.Name != c.Table.Reading
-	})
+	return len(c.counters()) > 0
+}
+
+// counters are the whole-number columns of the plan's base table, or of a cube's base table, that may count things a
+// row holds several of.
+func (c *Checked) counters() []string {
+	t := c.Table
+	if t.Cube {
+		t = c.base
+	}
+	if t == nil {
+		return nil
+	}
+	var out []string
+	for _, col := range t.Columns {
+		if typ := strings.ToLower(col.Type); strings.Contains(typ, "int") && !col.Hidden && !col.Time && !col.Flag() && !idSuffix.MatchString(col.Name) &&
+			col.Name != t.Reading && !isTimeUnit(t.Units[col.Name]) {
+			out = append(out, col.Name)
+		}
+	}
+	return out
+}
+
+// countsAsked says whether the table may count the asked thing another way than its rows: a base table with any
+// counter column, or a cube whose base table holds a counter named or meant for the thing, or any counter for people.
+func (c *Checked) countsAsked(asked string) bool {
+	if !c.Table.Cube {
+		return c.hasCounter()
+	}
+	noun := singular(asked)
+	for _, name := range c.counters() {
+		col, _ := c.base.Column(name)
+		if slices.Contains(peopleNames, asked) || wordSet(words(col.Name) + " " + col.Words + " " + col.Means)[noun] {
+			return true
+		}
+	}
+	return false
+}
+
+// timeUnitColumn is a whole-number base-table column whose values are one time unit each, such as a step that is one
+// hour: a count of those times counts its distinct values when the table has no time column to cut.
+func (c *Checked) timeUnitColumn(cut string) string {
+	if c.Table.Cube {
+		return ""
+	}
+	for _, col := range c.Table.Columns {
+		if !col.Hidden && !col.Time && singular(c.Table.Units[col.Name]) == cut && strings.Contains(strings.ToLower(col.Type), "int") {
+			return col.Name
+		}
+	}
+	return ""
 }
 
 // renameMeasure names a measure anew, and the orders that named it too, so the SQL orders by a column it selects.
@@ -127,7 +174,11 @@ func (c *Checked) ownNoun(low, noun string) bool {
 // passenger count counts its noun: passengers are its sum, not the rows.
 func (c *Checked) ownWords() map[string]bool {
 	texts := []string{c.Table.Noun, c.Table.Outcome, c.Table.Label, c.Table.People}
+	keys := countOnly(c.Table)
 	for _, col := range c.Table.Columns {
+		if c.Table.countable(col, keys) && !c.Table.nearUnique(col) {
+			continue
+		}
 		if !col.Number() || col.Time || col.Flag() || idSuffix.MatchString(col.Name) {
 			texts = append(texts, col.Name, col.Words)
 		}
@@ -193,6 +244,12 @@ func (c *Checked) checkCountUnit(text string) error {
 			m.Measure, m.Column = KindDistinct+":"+cut+":"+col, ""
 			continue
 		}
+		if counted := c.timeUnitColumn(cut); counted != "" && col == "" && len(c.Plan.Groups) == 0 {
+			slog.Info("plan check: count unit", "asked", unit, "rows", c.rowNoun(), "fold", counted)
+			m.Measure, m.Column = KindDistinct+":"+counted, ""
+			c.Notes = append(c.Notes, fmt.Sprintf("CEAP counted the distinct values of %s, since one value of it is one %s.", words(counted), cut))
+			continue
+		}
 		slog.Info("plan check: count unit", "asked", unit, "rows", c.rowNoun(), "table", c.Table.Name, "again", c.unitSeen)
 		if c.unitSeen {
 			c.renameMeasure(m.Name, strings.ReplaceAll(c.rowNoun(), " ", "_"))
@@ -206,10 +263,19 @@ func (c *Checked) checkCountUnit(text string) error {
 		}
 		return &Refusal{Unit: true, UnitNoun: unit, Reason: fmt.Sprintf("the plan counts the rows of %s as %s, but one row is one %s, not one %s. "+
 			"If one %s is one %s, keep this plan and name the measure %s. Else count what holds the %s: the distinct values of the column or "+
-			"time cut that holds them, or the sum of the number column that counts them when one row holds several", c.Table.Name, unit,
-			singularNoun(c.rowNoun()), singularNoun(unit), singularNoun(c.rowNoun()), singularNoun(unit), strings.ReplaceAll(c.rowNoun(), " ", "_"), unit)}
+			"time cut that holds them, or the sum of the number column that counts them when one row holds several%s", c.Table.Name, unit,
+			singularNoun(c.rowNoun()), singularNoun(unit), singularNoun(c.rowNoun()), singularNoun(unit), strings.ReplaceAll(c.rowNoun(), " ", "_"), unit, c.baseHint())}
 	}
 	return nil
+}
+
+// baseHint tells the model where a cube's missing count lives: the base table and its counter columns.
+func (c *Checked) baseHint() string {
+	if !c.Table.Cube || c.base == nil {
+		return ""
+	}
+	return fmt.Sprintf(". The cube keeps sums of %s only; for another counter, such as %s, or a distinct count, plan on the base table %s",
+		strings.Join(c.Table.Measures, ", "), strings.Join(c.counters(), " or "), c.base.Name)
 }
 
 func singularNoun(noun string) string {

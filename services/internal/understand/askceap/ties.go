@@ -2,6 +2,7 @@ package askceap
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -71,12 +72,36 @@ func (c *Checked) tieText(r *Result, phrases Phrases) string {
 	}
 	phrase := phrases[numberName(name, tied[0].Keys)]
 	if len(tied) == len(r.Groups) && !r.More && r.Hidden == 0 {
-		return fmt.Sprintf("Every %s ties: %s each have %s.", c.groupWords(), andList(keys), phrase)
+		return fmt.Sprintf("Every %s ties: %s each have %s.", c.tiedNoun(), andList(keys), phrase)
 	}
 	if len(r.Groups) <= c.Plan.Limit && !slices.ContainsFunc(tied, func(g Group) bool { return slices.Equal(g.Keys, r.Groups[0].Keys) }) {
 		return ""
 	}
 	return fmt.Sprintf("%s tie, each with %s.", capitalize(andList(keys)), phrase)
+}
+
+var whichNoun = regexp.MustCompile(`(?i)\b(?:which|what)\s+([\pL]{3,})\b`)
+
+// auxWords follow "which" or "what" without naming a group: "what is", "which were".
+var auxWords = []string{"are", "was", "were", "has", "have", "had", "does", "did", "the", "kind", "type", "share", "percentage", "fraction"}
+
+// askedGroup is the noun a question names its groups by, as "house" in "which house has the fewest readings": a tie
+// line names the groups the way the question does, not by the column that holds them.
+func askedGroup(text string) string {
+	m := whichNoun.FindStringSubmatch(text)
+	if len(m) < 2 || slices.Contains(auxWords, strings.ToLower(m[1])) {
+		return ""
+	}
+	return singular(strings.ToLower(m[1]))
+}
+
+// tiedNoun names the tied groups: by the question's own noun for them when the plan has one group, else by the
+// columns' words.
+func (c *Checked) tiedNoun() string {
+	if c.groupNoun != "" && len(c.Plan.Groups) == 1 {
+		return c.groupNoun
+	}
+	return c.groupWords()
 }
 
 func (c *Checked) groupWords() string {

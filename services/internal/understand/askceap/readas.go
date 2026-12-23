@@ -17,6 +17,9 @@ func ReadAs(c *Checked) string {
 	if noun := c.Table.Noun; noun != "" && noun != "row" && noun != "rows" {
 		parts[0] += " in " + noun + " data"
 	}
+	if len(c.twins) > 0 {
+		parts[0] += " of " + words(c.Table.Dataset)
+	}
 	var fs []string
 	for _, f := range c.Plan.Filters {
 		if share := c.shareColumn(); (share == "" || f.Column != share) && !c.kindSaid(f) {
@@ -55,7 +58,7 @@ func (c *Checked) oneMeasureWords(m Measure) string {
 		if cut, column, ok := timeCut(args[0]); ok {
 			return "the count of " + cut + "s by " + c.columnWords(column)
 		}
-		return "the count of distinct " + idNoun(args[0])
+		return "the count of distinct " + c.Table.columnNoun(args[0])
 	case "clean_rows":
 		return "the count of clean rows"
 	case "outcome":
@@ -271,6 +274,7 @@ func CheckNamedNumbers(text string, c *Checked) error {
 	for _, f := range c.Plan.Filters {
 		c.addLiterals(literals, f)
 	}
+	c.timeAmountLiterals(text, literals)
 	for _, m := range askedNumber.FindAllStringSubmatch(text, -1) {
 		if n := strings.TrimLeft(m[2], "0"); n != "" && !literals[n] {
 			return refuse("the question names %s, but the plan neither filters on it nor uses it as the limit", m[2])
@@ -335,6 +339,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { c.foldTimeCount(text); return nil },
 		func() error { return c.checkUnnamedIDs(text) },
 		func() error { return c.resolveMerchants(text, s) },
+		func() error { return c.checkTimeAmounts(text) },
 		func() error { return CheckNamedNumbers(text, c) },
 		func() error { return CheckComparisonWords(text, c) },
 		func() error { return CheckShareAsked(text, c) },
@@ -347,12 +352,14 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return CheckPaymentAsked(text, s, c) },
 		func() error { return c.checkCodeHomes(text) },
 		func() error { return CheckLineTime(text, s, c) },
+		func() error { return c.foldColumnNoun(text) },
 		func() error { return c.checkCountUnit(text) },
 	} {
 		if err := check(); err != nil {
 			return err
 		}
 	}
+	c.groupNoun = askedGroup(text)
 	c.Notes = append(c.Notes, c.everydayNotes(text)...)
 	c.Notes = append(c.Notes, c.seriesNotes(strings.ToLower(text))...)
 	c.Notes = append(c.Notes, c.labelNotes(strings.ToLower(text))...)

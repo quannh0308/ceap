@@ -249,17 +249,22 @@ func baseTable(f home.Family, t *business.Table) askceap.Table {
 	out := askceap.Table{Name: "ds_" + t.Dataset, Dataset: t.Dataset, Version: t.Version, Noun: f.Nouns[t.Dataset], Rows: t.Rows, Bytes: t.Rows * bytesPerRow, Units: map[string]string{},
 		PeopleFree: !holdsPeople(t), MainTime: t.Time}
 	out.Reading, out.Series, _ = cube.MeasureSeries(*t)
+	if place, noun, ok := cube.MeasurePlace(*t); ok {
+		out.Place, out.PlaceNoun = place, meaningNoun(t, place, noun)
+	}
 	out.Label, out.Positive = familyLabel(f, t.Dataset)
 	hidden := cube.HiddenColumns(*t)
 	for i := range t.Columns {
 		c := &t.Columns[i]
 		col := askceap.Column{Name: c.Name, Type: c.Type, Distinct: c.DistinctCount, Time: business.IsTime(*c) || dayNumber(c), DayNumber: dayNumber(c),
-			Full:   c.RowCount > 0 && c.NullCount == 0,
+			Full: c.RowCount > 0 && c.NullCount == 0, Means: meaningOf(t, c.Name),
 			Hidden: (slices.Contains(hidden, c.Name) || slices.Contains(t.Key, c.Name) && c.DistinctCount > cube.MaxCoarse) && !timeKey(t, c) || c.Masked || strings.HasSuffix(c.Name, "__h")}
 		if !col.Hidden && c.DistinctCount <= askceap.MaxValues {
 			col.Values = addRare(&out, c)
 		}
 		if u := unitOf(t, c.Name); u != "" {
+			out.Units[c.Name] = u
+		} else if u := timeUnitOf(t, c); u != "" {
 			out.Units[c.Name] = u
 		}
 		out.Columns = append(out.Columns, col)
@@ -358,6 +363,54 @@ func unitOf(t *business.Table, column string) string {
 		}
 	}
 	return ""
+}
+
+var (
+	timeUnitWord = regexp.MustCompile(`\b(hour|day|week|month|year)(s?)\b`)
+	idWords      = regexp.MustCompile(`\b([\pL]{3,})\s+(?:id|ids|identifier|identifiers|code|number)\b`)
+)
+
+func meaningOf(t *business.Table, column string) string {
+	if t.Notes == nil {
+		return ""
+	}
+	return t.Notes.Meaning[column]
+}
+
+// timeUnitOf is the time unit a whole-number column counts, read from the meaning CEAP stored for it: a step that is
+// one hour, or a tenure in months. A unit named as a rate ("per day") or after "the", as a calendar part such as "the
+// day of the week", is not one.
+func timeUnitOf(t *business.Table, c *dataset.ColumnProfile) string {
+	if t.Notes == nil || !strings.Contains(strings.ToLower(c.Type), "int") || business.IsTime(*c) || dayNumber(c) {
+		return ""
+	}
+	meaning := strings.ToLower(t.Notes.Meaning[c.Name])
+	units := map[string]bool{}
+	for _, m := range timeUnitWord.FindAllStringSubmatchIndex(meaning, -1) {
+		word, before := meaning[m[2]:m[3]], strings.TrimSpace(meaning[:m[0]])
+		if perWords.MatchString(before) || strings.HasSuffix(before, "the") {
+			continue
+		}
+		units[word+"s"] = true
+	}
+	if len(units) != 1 {
+		return ""
+	}
+	for u := range units {
+		return u
+	}
+	return ""
+}
+
+// meaningNoun is what one value of a place column is: the noun its stored meaning names before id, identifier, code
+// or number, such as station in "the weather station identifier", else the noun its name gives.
+func meaningNoun(t *business.Table, column, fallback string) string {
+	if t.Notes != nil {
+		if m := idWords.FindStringSubmatch(strings.ToLower(t.Notes.Meaning[column])); len(m) > 1 && m[1] != "the" && m[1] != "unique" {
+			return m[1]
+		}
+	}
+	return fallback
 }
 
 var perWords = regexp.MustCompile(`\b(per|each|every|a|an)$`)

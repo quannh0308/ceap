@@ -538,7 +538,7 @@ func (c *Checked) distinctBy(m Measure) string {
 	if _, _, cut := timeCut(first(args, "")); kind != KindDistinct || cut {
 		return ""
 	}
-	by := strings.TrimSuffix(idNoun(args[0]), "s")
+	by := strings.TrimSuffix(c.Table.columnNoun(args[0]), "s")
 	if !strings.Contains(words(m.Name), by) {
 		return " (counted by " + words(args[0]) + ")"
 	}
