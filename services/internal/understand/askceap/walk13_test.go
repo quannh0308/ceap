@@ -2,6 +2,7 @@ package askceap
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"testing"
@@ -149,6 +150,18 @@ func TestWalk13ACountUnitRefusalNeverCostsAnAnswer(t *testing.T) {
 	r := newRig(planReply(first), `{"kind":"cannot","reason":"no column counts fares"}`, "There were {rides}.")
 	ans, err := r.asker.Ask(context.Background(), call("How many fares were there?"))
 	if err != nil || ans.State != StateAnswered || !strings.Contains(ans.Text, "not fares") {
+		t.Fatalf("%v %+v", err, ans)
+	}
+}
+
+func TestWalk13AOneReadingLeftIsNeverRefusedForItsCountUnit(t *testing.T) {
+	grouped := Plan{Table: "ds_nyc_yellow__cube", Grain: "place_band", Join: JoinZones, Measures: []Measure{{Name: "fares", Measure: "rows"}}, Groups: []string{"zones.borough"},
+		Order: []Order{{Column: "fares", Desc: true}}, Limit: 3}
+	total := Plan{Table: "ds_nyc_yellow__cube", Grain: "month", Measures: []Measure{{Name: "all_fares", Measure: "rows"}}, Limit: 1}
+	body, _ := json.Marshal(Reply{Kind: ReplyReadings, Readings: []Plan{grouped, total}})
+	r := newRig(string(body), "{rides_manhattan}.")
+	ans, err := r.asker.Ask(context.Background(), call("Top boroughs by fares plus the total"))
+	if err != nil || ans.State == StateCannot && strings.Contains(ans.Text, "counts the rows") {
 		t.Fatalf("%v %+v", err, ans)
 	}
 }

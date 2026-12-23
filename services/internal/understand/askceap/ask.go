@@ -108,7 +108,8 @@ type Call struct {
 	// unitNoun the question's noun it counted them as.
 	unitPlan *Plan
 	unitNoun string
-	// retried says the model's first reply could not stand and this is its second.
+	// retried says the model's first reply could not stand and this is its second, or the reply's one reading left
+	// after the totals were dropped is answered: the count-unit check then names its count, never refuses it.
 	retried bool
 }
 

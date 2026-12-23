@@ -30,6 +30,7 @@ func (a *Asker) clarifyReadings(ctx context.Context, c *Call, id string, plans [
 		return cannot(id, NoData), nil
 	}
 	if len(readings) == 1 {
+		c.retried = true
 		return a.askPlan(ctx, c, id, readings[0].Plan, causeWords.MatchString(c.Request.Text))
 	}
 	p := Pending{AskID: id, State: StateClarify, Readings: readings, StartedAt: a.stamp()}
