@@ -59,9 +59,19 @@ func isTotalOf(grouped, total *Plan) bool {
 	if len(grouped.Groups) == 0 || len(total.Groups) > 0 || grouped.Table != total.Table || grouped.Join != total.Join {
 		return false
 	}
-	a, _ := json.Marshal([]any{grouped.Measures, grouped.Filters})
-	b, _ := json.Marshal([]any{total.Measures, total.Filters})
+	a, _ := json.Marshal([]any{measureReads(grouped.Measures), grouped.Filters})
+	b, _ := json.Marshal([]any{measureReads(total.Measures), total.Filters})
 	return bytes.Equal(a, b)
+}
+
+// measureReads are what a plan's measures read, without their names: "rides" and "taxi_trips" both counting rows read
+// the same.
+func measureReads(ms []Measure) []Measure {
+	out := make([]Measure, len(ms))
+	for i, m := range ms {
+		out[i] = Measure{Measure: m.Measure, Column: m.Column}
+	}
+	return out
 }
 
 func (a *Asker) askReading(ctx context.Context, c *Call, id string) (Answer, error) {
