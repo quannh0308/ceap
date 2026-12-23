@@ -61,7 +61,7 @@ func (c *Checked) valueWords() map[string]bool {
 // hasCounter says whether the table holds a whole-number column that may count things a row holds several of, such
 // as a quantity or a passenger count: not a key, a time, a flag or a series' readings.
 func (c *Checked) hasCounter() bool {
-	return slices.ContainsFunc(c.Table.Columns, func(col Column) bool {
+	return !c.Table.Cube && slices.ContainsFunc(c.Table.Columns, func(col Column) bool {
 		t := strings.ToLower(col.Type)
 		return strings.Contains(t, "int") && !col.Hidden && !col.Time && !col.Flag() && !idSuffix.MatchString(col.Name) && col.Name != c.Table.Reading
 	})
@@ -189,7 +189,8 @@ func (c *Checked) checkCountUnit(text string) error {
 		}
 		return &Refusal{Unit: true, UnitNoun: unit, Reason: fmt.Sprintf("the plan counts the rows of %s as %s, but one row is one %s, not one %s. "+
 			"If the question counts %s, name the measure %s. Else count what holds the %s: the distinct values of the column or "+
-			"time cut that holds them, or the sum of the number column that counts them when one row holds several", c.Table.Name, unit,
+			"time cut that holds them, or the sum of the number column that counts them when one row holds several, on the base table "+
+			"when the cube keeps no such sum", c.Table.Name, unit,
 			singularNoun(c.rowNoun()), singularNoun(unit), c.rowNoun(), strings.ReplaceAll(c.rowNoun(), " ", "_"), unit)}
 	}
 	return nil

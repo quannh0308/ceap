@@ -122,7 +122,7 @@ func checkAsked(c *Call, p Plan) (Checked, *Clarify, error) {
 		return Checked{}, clarify, nil
 	}
 	if err == nil && text {
-		checked.unitSeen = c.unitPlan != nil
+		checked.unitSeen = c.unitPlan != nil || c.retried
 		err = CheckAgainstQuestion(c.Request.Text, c.Scope, &checked)
 	}
 	if err != nil {

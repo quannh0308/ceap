@@ -108,6 +108,8 @@ type Call struct {
 	// unitNoun the question's noun it counted them as.
 	unitPlan *Plan
 	unitNoun string
+	// retried says the model's first reply could not stand and this is its second.
+	retried bool
 }
 
 // Ask answers one free ask, or says it is running, needs a reading, needs analyse or cannot be answered.
@@ -229,6 +231,7 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 
 // retryPlan asks the model once more with the reason its first reply could not stand, and runs the new plan.
 func (a *Asker) retryPlan(ctx context.Context, c *Call, id, reason string, cause bool) (Answer, error) {
+	c.retried = true
 	retry, err := a.plan(ctx, c, reason)
 	if err != nil {
 		return Answer{}, err
