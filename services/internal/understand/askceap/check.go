@@ -46,6 +46,9 @@ type Checked struct {
 	blank bool
 	// unitSeen says CEAP's check already refused a plan of this ask for counting rows as another thing.
 	unitSeen bool
+	// modelKept says the model planned this after CEAP's check refused its first plan for its count unit, not CEAP's
+	// fallback to that first plan.
+	modelKept bool
 	// unitLine says the answer counts the table's rows, not the thing the question counts.
 	unitLine string
 	// given are the plan's measures as the model wrote them, before a fold dropped a column it named.

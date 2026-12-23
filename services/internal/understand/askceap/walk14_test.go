@@ -269,3 +269,17 @@ func TestWalk14AMonthOnADayGrainReadsAsTheDaysOfThatMonth(t *testing.T) {
 		t.Fatalf("%v", v)
 	}
 }
+
+func TestWalk14ARowCountTheModelKeptForAThingNoColumnCountsReadsAsTheRows(t *testing.T) {
+	c, _ := Check(walk14Scope(), Plan{Table: "ds_sales", Measures: []Measure{{Name: "sale_lines", Measure: "count"}}, Limit: 1})
+	c.unitSeen, c.modelKept = true, true
+	if err := CheckAgainstQuestion("How many sales were made?", walk14Scope(), &c); err != nil || c.unitLine != "" ||
+		!strings.Contains(strings.Join(c.Notes, " "), "CEAP read sales as sale lines") {
+		t.Fatalf("%v %q %q", err, c.unitLine, c.Notes)
+	}
+	s, _ := Check(walk14Scope(), Plan{Table: "ds_sales", Measures: []Measure{{Name: "sale_lines", Measure: "count"}}, Limit: 1})
+	s.unitSeen, s.modelKept = true, true
+	if err := CheckAgainstQuestion("How many items were sold?", walk14Scope(), &s); err != nil || !strings.HasPrefix(s.unitLine, "This counts sale lines, not items") {
+		t.Fatalf("a counter that names the thing lost its unit line: %v %q", err, s.unitLine)
+	}
+}

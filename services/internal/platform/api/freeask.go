@@ -196,6 +196,7 @@ func (s *Server) addFreeAskTables(ctx context.Context, f home.Family, c *askceap
 		linkShop(f, &base, c.Allowed)
 		if m.Dataset == p.Dataset {
 			base.Copies = copies
+			addIndexHours(&base, &p)
 		}
 		if hasCube && m.Dataset == p.Dataset {
 			cubed := cubeMember(f, &p, &t, &base)
@@ -207,6 +208,13 @@ func (s *Server) addFreeAskTables(ctx context.Context, f home.Family, c *askceap
 	}
 	c.Questions, err = s.storedQuestions(ctx, f, p, hasCube)
 	return err
+}
+
+// addIndexHours gives a cube's index time column, which the cube cuts as hours, the unit hours on its base table.
+func addIndexHours(base *askceap.Table, p *cube.Plan) {
+	if p.TimeKind == cube.TimeIndex && p.Time != "" && base.Units[p.Time] == "" {
+		base.Units[p.Time] = "hours"
+	}
 }
 
 // readCube reads the story member's cube state: whether a free ask may read it, and how many copies of one window

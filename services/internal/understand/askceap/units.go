@@ -119,6 +119,25 @@ func (c *Checked) countsAsked(asked string) bool {
 	return false
 }
 
+// counterNames says whether a counter column of the plan's base table names the asked thing by its name, words or
+// stored meaning, or the thing is people: such a thing is counted by that column, never by the rows.
+func (c *Checked) counterNames(asked string) bool {
+	t := c.Table
+	if t.Cube {
+		t = c.base
+	}
+	if t == nil || slices.Contains(peopleNames, asked) {
+		return true
+	}
+	for _, name := range c.counters() {
+		col, _ := t.Column(name)
+		if wordSet(words(col.Name) + " " + col.Words + " " + col.Means)[singular(asked)] {
+			return true
+		}
+	}
+	return false
+}
+
 // timeUnitColumn is a whole-number base-table column whose values are one time unit each, such as a step that is one
 // hour: a count of those times counts its distinct values when the table has no time column to cut.
 func (c *Checked) timeUnitColumn(cut string) string {
@@ -226,6 +245,27 @@ func (c *Checked) timeColumn() string {
 	return ""
 }
 
+// foldTimeUnit reads a row count named for a time cut as the distinct times of the table's time column, or of a
+// whole-number column whose values are that time unit when the table has no time column.
+func (c *Checked) foldTimeUnit(m *Measure, unit, cut string) bool {
+	col := c.timeColumn()
+	if len(c.Plan.Groups) > 0 || c.Table.Cube {
+		return false
+	}
+	if slices.Contains(timeUnits, cut) && col != "" {
+		slog.Info("plan check: count unit", "asked", unit, "rows", c.rowNoun(), "fold", cut+":"+col)
+		m.Measure, m.Column = KindDistinct+":"+cut+":"+col, ""
+		return true
+	}
+	if counted := c.timeUnitColumn(cut); counted != "" && col == "" {
+		slog.Info("plan check: count unit", "asked", unit, "rows", c.rowNoun(), "fold", counted)
+		m.Measure, m.Column = KindDistinct+":"+counted, ""
+		c.Notes = append(c.Notes, fmt.Sprintf("CEAP counted the distinct values of %s, since one value of it is one %s.", words(counted), cut))
+		return true
+	}
+	return false
+}
+
 // checkCountUnit reads a row count named for a time cut, such as days, as the count of distinct days of the table's
 // time column when one row of the table is not one day, and refuses a row count named for another thing one row is
 // not, such as items on order lines: the answer would call order lines items. A plan that comes after such a refusal
@@ -239,19 +279,14 @@ func (c *Checked) checkCountUnit(text string) error {
 			continue
 		}
 		cut := singular(strings.Fields(unit)[len(strings.Fields(unit))-1])
-		col := c.timeColumn()
-		if slices.Contains(timeUnits, cut) && !c.Table.Cube && col != "" && len(c.Plan.Groups) == 0 {
-			slog.Info("plan check: count unit", "asked", unit, "rows", c.rowNoun(), "fold", cut+":"+col)
-			m.Measure, m.Column = KindDistinct+":"+cut+":"+col, ""
-			continue
-		}
-		if counted := c.timeUnitColumn(cut); counted != "" && col == "" && len(c.Plan.Groups) == 0 {
-			slog.Info("plan check: count unit", "asked", unit, "rows", c.rowNoun(), "fold", counted)
-			m.Measure, m.Column = KindDistinct+":"+counted, ""
-			c.Notes = append(c.Notes, fmt.Sprintf("CEAP counted the distinct values of %s, since one value of it is one %s.", words(counted), cut))
+		if c.foldTimeUnit(m, unit, cut) {
 			continue
 		}
 		slog.Info("plan check: count unit", "asked", unit, "rows", c.rowNoun(), "table", c.Table.Name, "again", c.unitSeen)
+		if c.modelKept && m.Name == strings.ReplaceAll(c.rowNoun(), " ", "_") && !slices.Contains(timeUnits, cut) && !c.counterNames(unit) {
+			c.Notes = append(c.Notes, fmt.Sprintf("CEAP read %s as %s: asked again, the plan kept one row as one of them, and no column counts %s.", unit, c.rowNoun(), unit))
+			continue
+		}
 		if c.unitSeen {
 			c.renameMeasure(m.Name, strings.ReplaceAll(c.rowNoun(), " ", "_"))
 			c.unitLine = fmt.Sprintf("This counts %s, not %s: one row of this data is one %s, and CEAP found no column that counts %s.", c.rowNoun(), unit, singularNoun(c.rowNoun()), unit)
