@@ -11,7 +11,8 @@ import { EnrichmentProposals } from './EnrichmentProposals';
 import { NotReady } from './NotReady';
 import { ASKING_POLL_MS } from './briefQueries';
 import { plainWords } from '../../lib/plainWords';
-import { readView } from '../work/Flows';
+import { readView, ViewToggle } from '../work/Flows';
+import { rankLine } from '../../lib/rankWhy';
 import { useUnderstood } from './homeQueries';
 
 export type FamilyQuestions = components['schemas']['FamilyQuestions'];
@@ -137,8 +138,7 @@ function SqlDetails({ q }: { q: AskedQuestion }) {
 export function rankWhy(q: AskedQuestion): string {
   const cover = (q.why[0] ?? '').replace(/^value [\d.]+:\s*/, '');
   const act = (q.why[2] ?? '').replace(/^actionability [\d.]+:\s*/, '');
-  const parts = [cover && `it ${cover}`, act].filter(Boolean);
-  return parts.length ? `Ranked ${q.rank}: ${parts.join(', and ')}.` : `Ranked ${q.rank}.`;
+  return rankLine(q.rank, [cover && `it ${cover}`, act]);
 }
 
 function RankWhy({ q, engineer }: { q: AskedQuestion; engineer: boolean }) {
@@ -180,14 +180,17 @@ function notReady(data: FamilyQuestions, fallback?: ReactNode): ReactNode {
   return fallback ?? <NotReady what="The questions" reason={data.reason} />;
 }
 
-function useEngineerView(id: string): boolean {
+/** useEngineerView is the view the owner picked, which shows on this page too, so the score maths never shows without
+ * the control that hides it. */
+function useEngineerView(id: string): { allowed: boolean; engineer: boolean; view: 'customer' | 'engineer'; setView: (v: 'customer' | 'engineer') => void } {
   const allowed = useUnderstood(id).data?.engineer ?? false;
-  return allowed && readView() === 'engineer';
+  const [view, setView] = useState(readView());
+  return { allowed, engineer: allowed && view === 'engineer', view, setView };
 }
 
 export function AskedQuestions({ id, fallback }: { id: string; fallback?: ReactNode }) {
   const asked = useAsked(id);
-  const engineer = useEngineerView(id);
+  const { allowed, engineer, view, setView } = useEngineerView(id);
   if (asked.isPending) return <Skeleton label="Loading the questions" />;
   if (asked.isError) return <NotReady what="The questions" error={asked.error} onRetry={() => void asked.refetch()} />;
   const data = asked.data;
@@ -195,6 +198,7 @@ export function AskedQuestions({ id, fallback }: { id: string; fallback?: ReactN
   return (
     <div className="asked">
       <RolePicker id={id} data={data} />
+      {allowed && <ViewToggle view={view} onChange={setView} />}
       <ol className="asked-list" aria-label="Questions CEAP asked">
         {data.asked.map((q) => <QuestionCard key={q.id} q={q} engineer={engineer} />)}
       </ol>

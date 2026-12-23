@@ -5,6 +5,7 @@ import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { buildDemoQuestions } from '../../demo/story';
 import { API, renderApp, server, useMockServer } from '../../test/render';
 import { describeCost, rankWhy, type AskedQuestion } from './AskedQuestions';
+import { RANK_MATHS } from '../../lib/rankWhy';
 
 useMockServer();
 beforeEach(() => server.use(...buildDemoHandlers(API, createDemoState())));
@@ -101,3 +102,24 @@ test('the customer view says why a question ranks in one sentence, with no score
     'actionability 0.3: the finance team acts on this, not you, the risk lead, so it ranks lower'] } as unknown as AskedQuestion;
   expect(rankWhy(q)).toBe('Ranked 2: it covers 63% of payments, and the finance team acts on this, not you, the risk lead, so it ranks lower.');
 });
+
+test('every ranked list on Actions says why in one wording, and the maths shows only after Engineer view is picked on the page', async () => {
+  localStorage.setItem('ceap.pipelineView', 'customer');
+  renderApp('/data/olist_orders/actions');
+  await screen.findByRole('list', { name: 'Questions CEAP asked' });
+  const lines = await waitForRankLines();
+  for (const l of lines) {
+    expect(l.textContent).toMatch(/^Ranked \d+(: |\.)/);
+    expect(l.textContent).not.toMatch(RANK_MATHS);
+  }
+  const engineer = screen.queryAllByRole('button', { name: 'Engineer view' });
+  if (engineer.length > 0) {
+    await userEvent.click(engineer[0]);
+    expect(await screen.findAllByText(/^Why rank 1: score/)).not.toHaveLength(0);
+  }
+});
+
+async function waitForRankLines(): Promise<HTMLElement[]> {
+  await screen.findAllByText(/^Ranked 1: /);
+  return Array.from(document.querySelectorAll<HTMLElement>('.rank-why'));
+}

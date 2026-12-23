@@ -1,3 +1,4 @@
+import { rankLine } from '../../lib/rankWhy';
 import { count, percent, sentence } from '../../lib/format';
 import type { Tone } from '../../ui/Chip';
 import type { DataBrain, Driver, LearnedModel, SuggestedAction } from './homeQueries';
@@ -197,10 +198,10 @@ function describeWait(blocked: string): string {
 export function describeRank(action: SuggestedAction, position: number): string {
   const expected = describeExpected(action)?.replace('Expected outcomes: about ', '');
   const by = expected ? `its expected outcomes of ${expected}` : `its reach of ${count(action.count)} ${action.unit}`;
-  if (action.state === 'blocked') return `Rank ${position}: can't start until ${describeWait(action.blocked ?? '')}; once it can, it would rank by ${by}.`;
-  if (action.id === 'request-contact') return `Rank ${position}: first, because every campaign waits on it.`;
-  if (action.state === 'running' || action.state === 'done') return `Rank ${position}: already on.`;
-  return `Rank ${position}: ranked by ${by}.`;
+  if (action.state === 'blocked') return rankLine(position, [`it can't start until ${describeWait(action.blocked ?? '')}`, `once it can, it would rank by ${by}`]);
+  if (action.id === 'request-contact') return rankLine(position, ['every campaign waits on it']);
+  if (action.state === 'running' || action.state === 'done') return rankLine(position, ['it is already on']);
+  return rankLine(position, [`by ${by}`]);
 }
 
 export function describeActStep(actions: SuggestedAction[]): { state: string; note?: string } {

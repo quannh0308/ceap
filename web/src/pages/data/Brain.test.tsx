@@ -60,11 +60,11 @@ test('expected value shows its arithmetic, and the rank says why', () => {
   expect(describeArithmetic(campaign)).toBe('121 people get the ask (135 minus 14 kept as the control group) \u00d7 44.1% = about 53');
   expect(describeArithmetic(WATCH)).toBe('52 orders \u00d7 59.8% = about 31');
   expect(describeArithmetic(ACTION)).toBeUndefined();
-  expect(describeRank({ ...campaign, state: 'blocked', blocked: 'No email or phone column yet. A test run without sending still works.' }, 8)).toBe("Rank 8: can't start until there is a contact column; once it can, it would rank by its expected outcomes of 53 people who write a review.");
-  expect(describeRank({ ...ACTION, state: 'blocked', blocked: 'Nothing to watch.' }, 3)).toBe("Rank 3: can't start until nothing to watch; once it can, it would rank by its reach of 10 people.");
-  expect(describeRank({ ...ACTION, id: 'request-contact' }, 1)).toBe('Rank 1: first, because every campaign waits on it.');
-  expect(describeRank({ ...ACTION, state: 'running' }, 7)).toBe('Rank 7: already on.');
-  expect(describeRank(WATCH, 2)).toBe('Rank 2: ranked by its expected outcomes of 31 bad reviews spotted early.');
+  expect(describeRank({ ...campaign, state: 'blocked', blocked: 'No email or phone column yet. A test run without sending still works.' }, 8)).toBe("Ranked 8: it can't start until there is a contact column, and once it can, it would rank by its expected outcomes of 53 people who write a review.");
+  expect(describeRank({ ...ACTION, state: 'blocked', blocked: 'Nothing to watch.' }, 3)).toBe("Ranked 3: it can't start until nothing to watch, and once it can, it would rank by its reach of 10 people.");
+  expect(describeRank({ ...ACTION, id: 'request-contact' }, 1)).toBe('Ranked 1: every campaign waits on it.');
+  expect(describeRank({ ...ACTION, state: 'running' }, 7)).toBe('Ranked 7: it is already on.');
+  expect(describeRank(WATCH, 2)).toBe('Ranked 2: by its expected outcomes of 31 bad reviews spotted early.');
 });
 
 test('the act step and the summary line follow real state', () => {
@@ -206,7 +206,7 @@ test('the Why panel and the cards show the learned chance, or say they rank by r
   expect(within(cards).getAllByRole('listitem')[0]).toHaveTextContent('Expected outcomes: about 42 reviews');
   const why = screen.getByRole('region', { name: 'Why this action' });
   expect(why).toHaveTextContent('Expected outcomes: about 42 reviews');
-  expect(why).toHaveTextContent(/Rank 1: /);
+  expect(why).toHaveTextContent(/Ranked 1: /);
   expect(why).toHaveTextContent('31% chance per person, from what CEAP learned.');
   expect(within(why).getByRole('list', { name: 'What moves the chance' })).toHaveTextContent('More days since delivery \u2192 less likely');
   await userEvent.click(within(within(cards).getAllByRole('listitem')[1]).getByRole('button', { name: 'Why' }));
