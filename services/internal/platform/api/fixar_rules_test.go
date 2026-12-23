@@ -97,3 +97,18 @@ func TestAReasonSharedBySeveralStepsReadsOnce(t *testing.T) {
 		t.Errorf("a shared reason read once is not a hit: %v", hits)
 	}
 }
+
+func TestModelsRowsWithOneRefAreFoundAndRecipeRefsCarryTheirFamily(t *testing.T) {
+	a, b := "nyc", "tlc"
+	rows := []gen.ModelRow{{Ref: "tip", Name: "Tip", Family: &a}, {Ref: "tip", Name: "Tip", Family: &b}}
+	if hits := sameRefHits(rows, a); len(hits) != 1 || !strings.Contains(hits[0], "2 times") {
+		t.Errorf("one ref on two rows is a hit: %v", hits)
+	}
+	if familyRef("tip", a) != "tip@nyc" || familyRef("tip@tlc", a) != "tip@tlc" || familyRef("recipe:r", a) != "recipe:r" {
+		t.Error("a pack ref gets its family once, and other refs stay")
+	}
+	rows[0].Ref, rows[1].Ref = familyRef("tip", a), familyRef("tip", b)
+	if hits := sameRefHits(rows, a); len(hits) != 0 {
+		t.Errorf("refs with their family read apart: %v", hits)
+	}
+}

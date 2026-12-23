@@ -23,6 +23,15 @@ type liveRecipe struct {
 	Recipe                                mr.Recipe
 }
 
+// familyRef is a model's ref with its family, as every family model row is listed, so one pack model learned in two
+// families is two rows with two refs.
+func familyRef(ref, family string) string {
+	if strings.HasPrefix(ref, "recipe:") || strings.Contains(ref, "@") || family == "" {
+		return ref
+	}
+	return ref + "@" + family
+}
+
 // recipeModelRef is the ref a recipe's live model is listed by: the pack model it trains when it names one, or the
 // recipe itself.
 func recipeModelRef(r mr.Recipe) string {
@@ -47,6 +56,7 @@ func (s *Server) liveRecipes(ctx context.Context, reach access.Reach, rows []por
 			return nil
 		}
 		lr.Family, lr.Title = all[i].family, plainTitle(all[i].f, all[i].sum.Title)
+		lr.Ref = familyRef(lr.Ref, lr.Family)
 		return &lr
 	})
 	for _, lr := range lives {
@@ -133,6 +143,7 @@ func (s *Server) checkModelsSurface(ctx context.Context, live map[string][]liveR
 		return
 	}
 	for family, hits := range sameTitleHits(rows) {
+		hits = append(hits, sameRefHits(rows, family)...)
 		s.recordSurfaceCheck(ctx, family, "models-titles", "Models", hits)
 	}
 	for family, recipes := range live {
@@ -179,7 +190,8 @@ func (s *Server) recipeModelRows(ctx context.Context, live map[string][]liveReci
 	for _, recipes := range live {
 		for i := range recipes {
 			lr := &recipes[i]
-			if !slices.ContainsFunc(listed, func(r portfolio.Row) bool { return r.Ref == lr.Ref }) {
+			taken := func(r portfolio.Row) bool { return r.Ref == lr.Ref }
+			if !slices.ContainsFunc(listed, taken) && !slices.ContainsFunc(todo, func(t *liveRecipe) bool { return t.Ref == lr.Ref }) {
 				todo = append(todo, lr)
 			}
 		}
@@ -292,4 +304,21 @@ func rowKind(r *gen.ModelRow) string {
 		return fmt.Sprintf("%s, model %d", kind, *r.Version)
 	}
 	return kind
+}
+
+// sameRefHits are the Models rows of a family that share one ref with another row, which a page then shows as one row
+// twice.
+func sameRefHits(rows []gen.ModelRow, family string) []string {
+	count := map[string]int{}
+	for i := range rows {
+		count[rows[i].Ref]++
+	}
+	var hits []string
+	for _, ref := range slices.Sorted(maps.Keys(count)) {
+		in := slices.IndexFunc(rows, func(r gen.ModelRow) bool { return r.Ref == ref && derefText(r.Family) == family })
+		if count[ref] > 1 && in >= 0 {
+			hits = append(hits, fmt.Sprintf("The Models list gives %d rows the one id %q, so the page shows one of them %d times.", count[ref], ref, count[ref]))
+		}
+	}
+	return hits
 }
