@@ -458,10 +458,21 @@ func (c *Checked) countNoun(name string) string {
 		return c.rowNoun()
 	case noun == "":
 		return words(name)
-	case counted && !strings.HasSuffix(noun, "s") && c.Table.Noun != "":
+	case (counted || c.namesOutcome(noun)) && !strings.HasSuffix(noun, "s") && c.Table.Noun != "":
 		return noun + " " + c.rowNoun()
 	}
 	return noun
+}
+
+// namesOutcome says whether a count's noun is the outcome a label marks, such as fraud: a count of fraud is a count of
+// the rows with it, "4,116 fraud transactions".
+func (c *Checked) namesOutcome(noun string) bool {
+	for _, o := range []string{c.Table.Outcome, LabelWords(c.Table.Label)} {
+		if o != "" && strings.EqualFold(strings.TrimSpace(o), noun) {
+			return true
+		}
+	}
+	return false
 }
 
 // countWordsOnly are the words of a count's name that say it counts, not what it counts.

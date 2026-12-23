@@ -57,6 +57,10 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 		SQL: Render(checked).SQL, Version: checked.Table.Version, DataDate: c.Scope.DataDate, HiddenGroups: r.Hidden, Plan: &checked.Plan,
 		Read: readList(checked), Rows: r.Groups, AskedAt: a.stamp(), Key: ReuseKey(c.Scope, checked)}
 	ans.Text = a.words(ctx, c, readAs, checked, r, phrases)
+	if line := checked.tieText(r, phrases); line != "" {
+		ans.Text = strings.TrimSpace(ans.Text + " " + line)
+		ans.Limits = append(ans.Limits, line)
+	}
 	if line := copiesText(checked, phrases); line != "" {
 		ans.Text = strings.TrimSpace(ans.Text + " " + line)
 		ans.Limits = append(ans.Limits, line)
@@ -69,7 +73,7 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 		ans.Limits = append(ans.Limits, phrases["hidden_groups"]+".")
 	}
 	if r.More {
-		ans.Limits = append(ans.Limits, fmt.Sprintf("Shows the first %d groups; more groups exist.", checked.Plan.Limit))
+		ans.Limits = append(ans.Limits, fmt.Sprintf("Shows the first %d groups; more groups exist.", len(r.Groups)))
 	}
 	if p.Cause {
 		ans.Limits = append(ans.Limits, NotCause)
@@ -168,7 +172,7 @@ func readList(c *Checked) []string {
 // words asks the model for the words around the number phrases; code's own text is used when its words fail.
 func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Checked, r *Result, phrases Phrases) string {
 	fallback := FillCode(DefaultText(checked, r), phrases)
-	if len(r.Groups) == 0 || len(r.Groups) > 4 {
+	if len(r.Groups) == 0 || len(r.Groups) > 4 || len(checked.tied(r)) > 0 {
 		return fallback
 	}
 	words := a.Words
@@ -184,7 +188,7 @@ func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Chec
 	if cw := checked.changeWords(); cw != "" {
 		out = strings.Replace(out, cw+cw, cw, 1)
 	}
-	out = dropRepeatedCount(dropRepeatedTotal(out, phrases), phrases)
+	out = checked.dropRepeatedBlank(dropRepeatedCount(dropRepeatedTotal(out, phrases), phrases))
 	if err == nil {
 		err = checked.checkText(out, readAs, phrases, r, c.Scope)
 	}

@@ -168,6 +168,14 @@ Rules:
   for the outcome or its opposite>" on that filter. Never add that filter to a question that does not ask for either.
 - A value named in the question is filtered with "=" or "in" on that value, never by leaving the other values out
   with "!=", unless the question asks to leave something out.
+- A question that asks for rows that never or did not reach a listed value, in its own words and not the value's,
+  filters "!=" that one value with "asked":"<the question's own words for the value>" on that filter.
+- One row of a table is one of its "noun". A count of rows counts that noun, so name a row count for the noun. When the
+  question counts another thing, count what holds it: the distinct values of the column or time cut that holds it
+  ("how many days" on a table of readings is the distinct days of its time column), or the sum of the number column
+  that counts it, when one row holds several of it.
+- A share of rows that have a number column above zero, such as rows charged an amount, is a base-table share of that
+  column with the filter > 0. A question that asks for a share, a percentage or a rate gets a share, never counts alone.
 - Never name a column that is not listed. Personal and key columns are not listed and cannot be used.
 - A column marked "countOnly" is a key CEAP never shows: a plan may only count its distinct values, as in
   {"name":"<its plural noun>","measure":"count","column":"<the column>"}, and never filters, groups or orders by it.`

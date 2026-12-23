@@ -95,7 +95,7 @@ func TestWalk10ACountOnTheByValueGrainSaysWhereItIsKept(t *testing.T) {
 }
 
 func TestWalk10ADropoffZoneIsReadThroughItsLink(t *testing.T) {
-	c := checkWalk10(t, "How many rides ended at LaGuardia Airport?", Plan{Table: "ds_tlc_2024_01", Measures: []Measure{{Name: "rides", Measure: "count"}}, Limit: 1,
+	c := checkWalk10(t, "How many taxi trips ended at LaGuardia Airport?", Plan{Table: "ds_tlc_2024_01", Measures: []Measure{{Name: "rides", Measure: "count"}}, Limit: 1,
 		Filters: []Filter{{Column: "dropoff_zone", Op: "=", Value: "LaGuardia Airport"}}})
 	sql := Render(&c).SQL
 	if !strings.Contains(sql, `max("zone") AS "dropoff_zone"`) || !strings.Contains(sql, `ON c.do_location_id = z.k`) || !strings.Contains(sql, `z."dropoff_zone" = 'LaGuardia Airport'`) {

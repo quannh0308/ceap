@@ -48,10 +48,10 @@ func (c *Checked) shownRows(rows [][]string) int {
 	}
 	for _, r := range rows[:n] {
 		if len(r) > 0 && blankKey(r[0]) {
-			return n + 1
+			return c.withTies(rows, n+1)
 		}
 	}
-	return n
+	return c.withTies(rows, n)
 }
 
 // blankKey says whether a group value is empty, which an answer calls no value.

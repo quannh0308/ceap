@@ -112,9 +112,9 @@ func TestTrapAFilterSpelledDifferentlyMatchesOrClarifies(t *testing.T) {
 	if ans.State != StateAnswered || !strings.Contains(ans.SQL, "'Manhattan'") {
 		t.Fatalf("%+v", ans)
 	}
-	p.Filters[0].Value = "Manhatan"
+	p.Filters[0].Value = "Manhatn"
 	r = newRig(planReply(p))
-	if ans, _ := r.asker.Ask(context.Background(), call("Manhatan rides")); ans.State != StateClarify || ans.Limits[0] != "Manhattan" {
+	if ans, _ := r.asker.Ask(context.Background(), call("Manhatn rides")); ans.State != StateClarify || ans.Limits[0] != "Manhattan" {
 		t.Fatalf("%+v", ans)
 	}
 }

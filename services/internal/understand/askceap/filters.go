@@ -212,6 +212,9 @@ func matchText(col Column, s string) (any, error) {
 			return known, nil
 		}
 	}
+	if known, ok := spelledValue(col.Values, s); ok {
+		return known, nil
+	}
 	if known, ok := everydayValue(col.Values, s); ok {
 		return known, nil
 	}

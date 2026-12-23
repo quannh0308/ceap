@@ -70,10 +70,14 @@ func (c *Checked) overCleanValues(m Measure) bool {
 }
 
 // readLimit is the plan's limit and two rows more for a grouped plan: one more when a blank group is among the shown
-// ones, so a top-N still names N groups that hold a value, and one more so code can say when more groups exist.
+// ones, so a top-N still names N groups that hold a value, and one more so code can say when more groups exist. A plan
+// ranked by a measure reads up to MaxLimit rows, so the groups tied with the last one shown are shown too.
 func (c *Checked) readLimit() int {
 	if len(c.Plan.Groups) == 0 {
 		return c.Plan.Limit
+	}
+	if c.ranked() {
+		return MaxLimit
 	}
 	return min(c.Plan.Limit+2, MaxLimit)
 }

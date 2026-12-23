@@ -333,6 +333,7 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 		func() error { return c.foldDeliveryDate(text) },
 		func() error { c.foldPlainCount(text); return nil },
 		func() error { c.foldTimeCount(text); return nil },
+		func() error { return c.checkCountUnit(text) },
 		func() error { return c.checkUnnamedIDs(text) },
 		func() error { return c.resolveMerchants(text, s) },
 		func() error { return CheckNamedNumbers(text, c) },
@@ -355,6 +356,8 @@ func CheckAgainstQuestion(text string, s *Scope, c *Checked) error {
 	c.Notes = append(c.Notes, c.everydayNotes(text)...)
 	c.Notes = append(c.Notes, c.seriesNotes(strings.ToLower(text))...)
 	c.Notes = append(c.Notes, c.labelNotes(strings.ToLower(text))...)
+	c.Notes = append(c.Notes, c.spellingNotes(text)...)
+	c.Notes = append(c.Notes, c.negatedNotes(strings.ToLower(text))...)
 	return nil
 }
 
@@ -548,7 +551,7 @@ func CheckAskedFilters(text string, c *Checked) error {
 		if c.seriesPick(f) {
 			continue
 		}
-		if !c.filterAsked(low, f) && !c.labelAsked(low, f) {
+		if !c.filterAsked(low, f) && !c.labelAsked(low, f) && !c.negatedAsked(low, f) {
 			return record("the plan filters %s on %v, which the question does not ask for", f.Column, f.Value)
 		}
 	}

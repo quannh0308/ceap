@@ -17,7 +17,7 @@ func valueNamed(text, v string) bool {
 		return false
 	}
 	for _, form := range valueForms(v) {
-		if len(form) >= minNamedValue && containsWord(text, form) {
+		if len(form) >= minNamedValue && (containsWord(text, form) || containsWord(spelled(text), spelled(form))) {
 			return true
 		}
 	}
@@ -150,7 +150,7 @@ func namesValueAmong(low, v string, others []string) bool {
 		own = words
 	}
 	for _, w := range own {
-		if strings.Contains(low, singular(w)) {
+		if strings.Contains(low, singular(w)) || strings.Contains(spelled(low), spelled(singular(w))) {
 			return true
 		}
 	}
@@ -185,4 +185,34 @@ func (c *Checked) dropAsked() {
 	for i := range c.Plan.Filters {
 		c.Plan.Filters[i].Asked = ""
 	}
+}
+
+// negatedAsked says whether a != filter on one known text value is the question's own negated words for that value,
+// which the plan quotes in the filter's asked field: "never reached the customer" is order status not delivered. The
+// question must be negated and hold the quoted words, and the quote may name no other value of the column, so a plan
+// cannot leave out a value the question never asks to leave out.
+func (c *Checked) negatedAsked(low string, f Filter) bool {
+	asked := strings.ToLower(strings.TrimSpace(f.Asked))
+	col, ok := c.Table.Column(f.Column)
+	v, text := f.Value.(string)
+	if f.Op != "!=" || !text || asked == "" || !ok || col.Time || !slices.Contains(col.Values, v) || !negationAsked.MatchString(low) || !strings.Contains(low, asked) {
+		return false
+	}
+	for _, o := range col.Values {
+		if o != v && valueNamed(asked, o) {
+			return false
+		}
+	}
+	return true
+}
+
+// negatedNotes say how CEAP read the question's negated words for a value.
+func (c *Checked) negatedNotes(low string) []string {
+	var out []string
+	for _, f := range c.Plan.Filters {
+		if c.negatedAsked(low, f) && !valueNamed(low, fmt.Sprint(f.Value)) {
+			out = append(out, fmt.Sprintf("CEAP read %q as %s not %s.", strings.TrimSpace(f.Asked), c.columnWords(f.Column), f.Value))
+		}
+	}
+	return out
 }

@@ -74,6 +74,10 @@ func TestATextValueMatchesWithCaseFoldedOrAsksToClarify(t *testing.T) {
 	}
 	p := boroughPlan()
 	p.Filters[0].Value = "Manhatan"
+	if c, err = Check(taxiScope(), p); err != nil || c.Plan.Filters[1].Value != "Manhattan" {
+		t.Fatalf("a spelling variant did not match its value: %v", err)
+	}
+	p.Filters[0].Value = "Manhatn"
 	_, err = Check(taxiScope(), p)
 	var cl *Clarify
 	if !errors.As(err, &cl) || cl.Nearest[0] != "Manhattan" || len(cl.Nearest) != 3 {

@@ -112,7 +112,7 @@ func TestWalk12ATopGroupThatIsBlankShowsTheNextAndNamesIt(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !strings.Contains(Render(&c).SQL, "LIMIT 3") {
+	if !strings.Contains(Render(&c).SQL, "LIMIT 100") {
 		t.Fatal(Render(&c).SQL)
 	}
 	rows := [][]string{{"", "2905125", "2905125"}, {"CA", "2603332", "2603332"}, {"TX", "1800000", "1800000"}}

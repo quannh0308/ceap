@@ -13,6 +13,8 @@ type Refusal struct {
 	Reason string
 	// Record says the refused plan read other rows than the question names, which the next answer records.
 	Record bool
+	// Unit says the refused plan counted the table's rows as a thing one row is not, such as order lines as items.
+	Unit bool
 }
 
 func (r *Refusal) Error() string { return "plan refused: " + r.Reason }
@@ -40,6 +42,8 @@ type Checked struct {
 	changeFrom, changeTo string
 	// blank says a shown group's one group column holds no value.
 	blank bool
+	// unitSeen says CEAP's check already refused a plan of this ask for counting rows as another thing.
+	unitSeen bool
 }
 
 // Check refuses a plan unless it keeps every rule of the SQL check, and returns it in canonical form.
@@ -53,6 +57,7 @@ func Check(s *Scope, p Plan) (Checked, error) {
 	}
 	c := Checked{Plan: p, Table: t}
 	c.foldLimit()
+	c.foldSameMeasures()
 	c.foldYearOfMonth()
 	c.foldOneValueGroup()
 	c.foldColumns(s)

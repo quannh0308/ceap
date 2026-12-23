@@ -159,6 +159,31 @@ func (c *Checked) foldGroupShare() {
 	c.Plan.Limit = max(c.Plan.Limit, 10)
 }
 
+// foldSameMeasures drops a measure that reads what an earlier one reads under another name: "trips with an airport
+// fee" and "total trips" both counting rows are one count, so the answer does not list each group's count twice.
+func (c *Checked) foldSameMeasures() {
+	var out []Measure
+	twin := map[string]string{}
+	for _, m := range c.Plan.Measures {
+		i := slices.IndexFunc(out, func(o Measure) bool { return o.Measure == m.Measure && o.Column == m.Column })
+		if i < 0 {
+			out = append(out, m)
+			continue
+		}
+		twin[m.Name] = out[i].Name
+	}
+	if len(twin) == 0 {
+		return
+	}
+	c.Plan.Order = slices.Clone(c.Plan.Order)
+	for i := range c.Plan.Order {
+		if t, ok := twin[c.Plan.Order[i].Column]; ok {
+			c.Plan.Order[i].Column = t
+		}
+	}
+	c.Plan.Measures = out
+}
+
 // foldLimit reads a limit of 0 on a plan with no groups as 1: it returns one row either way.
 func (c *Checked) foldLimit() {
 	if c.Plan.Limit == 0 && len(c.Plan.Groups) == 0 {
@@ -227,7 +252,22 @@ func foldByValueToBase(s *Scope, p Plan) Plan {
 	if !ok {
 		return p
 	}
+	for i := range measures {
+		if measures[i].Measure == "share" {
+			measures[i].Column = kindOf(p.Filters)
+		}
+	}
 	return Plan{Table: base.Name, Measures: measures, Filters: filters, Limit: p.Limit, Order: p.Order}
+}
+
+func kindOf(fs []Filter) string {
+	for _, f := range fs {
+		if f.Column == "kind" {
+			s, _ := f.Value.(string)
+			return s
+		}
+	}
+	return ""
 }
 
 // baseMeasures are a by_value plan's measures on the base table, when at least one is a sum or a mean.
@@ -242,6 +282,9 @@ func baseMeasures(base *Table, ms []Measure) ([]Measure, bool) {
 			moved = true
 		case m.Measure == "rows":
 			out = append(out, Measure{Name: m.Name, Measure: "count"})
+		case len(ms) == 1 && kind == "share" && (args[0] == "rows" || args[0] == "clean_rows") && args[1] == "rows":
+			out = append(out, Measure{Name: m.Name, Measure: "share"})
+			moved = true
 		default:
 			return nil, false
 		}
@@ -252,12 +295,7 @@ func baseMeasures(base *Table, ms []Measure) ([]Measure, bool) {
 // baseFilters are a by_value plan's filters on the base table: kind and band as one filter on the kind's column, and
 // a time key on the column the cube cuts its time from.
 func baseFilters(cubeT, base *Table, fs []Filter) ([]Filter, bool) {
-	kind := ""
-	for _, f := range fs {
-		if f.Column == "kind" {
-			kind, _ = f.Value.(string)
-		}
-	}
+	kind := kindOf(fs)
 	if !hasColumn(base, kind) {
 		return nil, false
 	}

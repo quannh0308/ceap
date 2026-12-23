@@ -3857,5 +3857,200 @@
   "share": false,
   "truth": 121,
   "id": "telco_subscribers-213"
+ },
+ {
+  "family": "noaa_2023",
+  "trap": "walk13",
+  "phrasings": [
+   "On how many days of 2023 was snowfall recorded?",
+   "Count the 2023 days on which some snow fell",
+   "Number of days in 2023 with any snowfall"
+  ],
+  "sql": "SELECT count(DISTINCT date) FROM ds_noaa_2023 WHERE _dataset_version = 2 AND element = 'SNOW' AND data_value > 0 AND date BETWEEN 20230101 AND 20231231",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 295,
+  "id": "noaa_2023-214",
+  "alts": [
+   4
+  ]
+ },
+ {
+  "family": "online_retail_full",
+  "trap": "walk13",
+  "phrasings": [
+   "How many units were sold in 2011?",
+   "Total quantity of items bought in 2011",
+   "How many items did customers buy in 2011?"
+  ],
+  "sql": "SELECT sum(quantity) FROM ds_online_retail_full WHERE _dataset_version = 2 AND year(invoice_date) = 2011",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 4834223,
+  "id": "online_retail_full-215"
+ },
+ {
+  "family": "online_retail_full",
+  "trap": "walk13",
+  "phrasings": [
+   "How many items were shipped to Germany?",
+   "Number of items that went to Germany",
+   "Total items ordered from Germany"
+  ],
+  "sql": "SELECT sum(quantity) FROM ds_online_retail_full WHERE _dataset_version = 2 AND country = 'Germany'",
+  "expect": "answered",
+  "readAs": [
+   "germany"
+  ],
+  "mustNot": [],
+  "share": false,
+  "truth": 224581,
+  "id": "online_retail_full-216"
+ },
+ {
+  "family": "tlc_yellow",
+  "trap": "walk13",
+  "phrasings": [
+   "How many passengers rode in January 2015?",
+   "Total passengers carried in January 2015",
+   "Number of passengers who took a ride in January 2015"
+  ],
+  "sql": "SELECT sum(passenger_count) FROM ds_tlc_yellow WHERE _dataset_version = (SELECT max(_dataset_version) FROM ds_tlc_yellow) AND tpep_pickup_datetime >= TIMESTAMP '2015-01-01' AND tpep_pickup_datetime < TIMESTAMP '2015-02-01'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 21426914,
+  "id": "tlc_yellow-217"
+ },
+ {
+  "family": "greenhouse_sensors",
+  "trap": "walk13",
+  "phrasings": [
+   "Which metric has the most readings?",
+   "Which kind of reading was recorded most often?",
+   "What metric do the sensors report the most?"
+  ],
+  "sql": "SELECT metric, count(*) FROM ds_greenhouse_sensors WHERE _dataset_version = 1 GROUP BY 1",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 1098,
+  "id": "greenhouse_sensors-218",
+  "must": [
+   "air_temp",
+   "humidity",
+   "soil_moisture"
+  ]
+ },
+ {
+  "family": "greenhouse_sensors",
+  "trap": "walk13",
+  "phrasings": [
+   "Which house logged the most humidity readings?",
+   "Greenhouse with the largest number of humidity readings",
+   "Which sensor reported humidity most often?"
+  ],
+  "sql": "SELECT sensor, count(*) FROM ds_greenhouse_sensors WHERE _dataset_version = 1 AND metric = 'humidity' GROUP BY 1",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 366,
+  "id": "greenhouse_sensors-219",
+  "must": [
+   "house_a",
+   "house_b",
+   "house_c"
+  ]
+ },
+ {
+  "family": "tlc_zones",
+  "trap": "walk13",
+  "phrasings": [
+   "Which borough holds the largest number of zones?",
+   "Borough with the most taxi zones",
+   "Name the borough that has the most zones"
+  ],
+  "sql": "SELECT borough, count(*) FROM ds_tlc_zones WHERE _dataset_version = 5 GROUP BY 1 ORDER BY 2 DESC",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 69,
+  "id": "tlc_zones-220",
+  "must": [
+   "Queens",
+   "Manhattan"
+  ]
+ },
+ {
+  "family": "olist_orders",
+  "trap": "walk13",
+  "phrasings": [
+   "How many orders got cancelled?",
+   "Count the cancelled orders",
+   "Number of orders with a cancelled status"
+  ],
+  "sql": "SELECT count(*) FROM ds_olist_orders WHERE _dataset_version = 2 AND order_status = 'canceled'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 625,
+  "id": "olist_orders-221"
+ },
+ {
+  "family": "tlc_zones",
+  "trap": "walk13",
+  "phrasings": [
+   "How many zones does Manhatan have?",
+   "Count of taxi zones in Manhatan",
+   "Zones located in the borough of Manhatan"
+  ],
+  "sql": "SELECT count(*) FROM ds_tlc_zones WHERE _dataset_version = 5 AND borough = 'Manhattan'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 69,
+  "id": "tlc_zones-222"
+ },
+ {
+  "family": "tlc_2024_01",
+  "trap": "walk13",
+  "phrasings": [
+   "What share of January 2024 trips paid a congestion surcharge?",
+   "Percentage of trips charged a congestion surcharge",
+   "What fraction of trips had a congestion surcharge?"
+  ],
+  "sql": "SELECT avg(CASE WHEN congestion_surcharge > 0 THEN 1.0 ELSE 0 END) FROM ds_tlc_2024_01 WHERE _dataset_version = 2",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": true,
+  "truth": 0.8695,
+  "id": "tlc_2024_01-223"
+ },
+ {
+  "family": "olist_orders",
+  "trap": "walk13",
+  "phrasings": [
+   "How many orders never arrived?",
+   "How many orders did not make it to the customer?",
+   "Orders that never reached the buyer"
+  ],
+  "sql": "SELECT count(*) FROM ds_olist_orders WHERE _dataset_version = 2 AND order_status <> 'delivered'",
+  "expect": "answered",
+  "readAs": [],
+  "mustNot": [],
+  "share": false,
+  "truth": 2963,
+  "id": "olist_orders-224"
  }
 ]

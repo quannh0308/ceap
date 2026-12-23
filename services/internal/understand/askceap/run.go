@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
@@ -79,22 +80,10 @@ func (a *Asker) stamp() string { return a.Now().UTC().Format(time.RFC3339) }
 
 // askPlan checks a plan, reuses an answer of the same reuse key, or runs its SQL when the caller may.
 func (a *Asker) askPlan(ctx context.Context, c *Call, id string, p Plan, cause bool) (Answer, error) {
-	if c.Request.Plan == nil && c.Request.Reading == nil {
-		p = FoldLinkedCount(c.Request.Text, c.Scope, p)
+	checked, clarify, err := checkAsked(c, p)
+	if clarify != nil || err != nil {
+		return clarify.answer(id), err
 	}
-	checked, err := Check(c.Scope, p)
-	var clarify *Clarify
-	if errors.As(err, &clarify) {
-		return clarifyValue(id, clarify), nil
-	}
-	if err == nil && c.Request.Plan == nil && c.Request.Reading == nil {
-		err = CheckAgainstQuestion(c.Request.Text, c.Scope, &checked)
-	}
-	if err != nil {
-		return Answer{}, err
-	}
-	checked.dropAsked()
-	checked.Notes = append(checked.Notes, c.checks...)
 	if !readsAllowed(c.Scope.Datasets(), c.Allowed, &checked) {
 		return cannot(id, NoData), nil
 	}
@@ -105,7 +94,7 @@ func (a *Asker) askPlan(ctx context.Context, c *Call, id string, p Plan, cause b
 		if err := a.reground(ctx, c, &old, &checked); err != nil {
 			return Answer{}, err
 		}
-		return reused(old, id, cause, c), nil
+		return reused(old, id, cause, c, &checked), nil
 	}
 	if !c.Analyse {
 		return Answer{State: StateNeedsAnalyse, AskID: id, ReadAs: ReadAs(&checked), Text: NeedsAnalyse}, nil
@@ -118,6 +107,40 @@ func (a *Asker) askPlan(ctx context.Context, c *Call, id string, p Plan, cause b
 		return running(&pending, &checked), a.Store.SaveAsk(ctx, c.Scope.Family, &pending)
 	}
 	return a.waitFor(ctx, c, &pending, &checked)
+}
+
+// checkAsked checks a plan against the scope and, for a free-text ask, against its question, with the lines of how
+// CEAP's check read it.
+func checkAsked(c *Call, p Plan) (Checked, *Clarify, error) {
+	text := c.Request.Plan == nil && c.Request.Reading == nil
+	if text {
+		p = FoldLinkedCount(c.Request.Text, c.Scope, p)
+	}
+	checked, err := Check(c.Scope, p)
+	var clarify *Clarify
+	if errors.As(err, &clarify) {
+		return Checked{}, clarify, nil
+	}
+	if err == nil && text {
+		checked.unitSeen = c.unitPlan != nil
+		err = CheckAgainstQuestion(c.Request.Text, c.Scope, &checked)
+	}
+	if err != nil {
+		return Checked{}, nil, err
+	}
+	checked.dropAsked()
+	checked.Notes = append(checked.Notes, c.checks...)
+	if note := unitNote(c.unitPlan, &checked); note != "" {
+		checked.Notes = append(checked.Notes, note)
+	}
+	return checked, nil, nil
+}
+
+func (cl *Clarify) answer(id string) Answer {
+	if cl == nil {
+		return Answer{}
+	}
+	return clarifyValue(id, cl)
 }
 
 func clarifyValue(id string, c *Clarify) Answer {
@@ -172,11 +195,19 @@ func regroundStored(c *Call, p *Pending) Answer {
 	return ans
 }
 
-func reused(old Answer, id string, cause bool, c *Call) Answer {
+// reused is a stored answer of the same plan for this ask. The lines that say how CEAP read the question's own words
+// are rebuilt from this question, so an answer first asked as "left" never says it read "left" for "churned".
+func reused(old Answer, id string, cause bool, c *Call, checked *Checked) Answer {
 	out := old
 	out.ReusedFrom = &Reused{AskID: old.AskID, AskedAt: old.AskedAt}
 	out.AskID = id
 	out.CostUSD = 0
+	out.Limits = slices.DeleteFunc(slices.Clone(old.Limits), quotesQuestion)
+	for _, line := range checked.Notes {
+		if quotesQuestion(line) && !containsLine(out.Limits, line) {
+			out.Limits = append(out.Limits, line)
+		}
+	}
 	for _, line := range c.checks {
 		if !containsLine(out.Limits, line) {
 			out.Limits = append(out.Limits, line)
@@ -187,6 +218,11 @@ func reused(old Answer, id string, cause bool, c *Call) Answer {
 		out.Offer = testOffer(c.Questions)
 	}
 	return out
+}
+
+// quotesQuestion says whether an answer line says how CEAP read a word of the question it was asked with.
+func quotesQuestion(line string) bool {
+	return strings.HasPrefix(line, "CEAP read ") || strings.HasPrefix(line, "CEAP's check refused")
 }
 
 func containsLine(lines []string, s string) bool {

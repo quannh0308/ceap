@@ -77,7 +77,7 @@ func TestWalk11AReasonIsCheckedAgainstTheSchema(t *testing.T) {
 
 func TestWalk11AReadingCountMixingSeriesIsRefused(t *testing.T) {
 	s := walk10Scope()
-	c, err := Check(s, Plan{Table: "ds_weather_central_park", Measures: []Measure{{Name: "readings", Measure: "count"}}, Limit: 1,
+	c, err := Check(s, Plan{Table: "ds_weather_central_park", Measures: []Measure{{Name: "observations", Measure: "count"}}, Limit: 1,
 		Filters: []Filter{{Column: "data_value", Op: ">", Value: 350.0}}})
 	if err != nil {
 		t.Fatal(err)
