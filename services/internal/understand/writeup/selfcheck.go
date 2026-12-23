@@ -16,7 +16,7 @@ type QueryRunner interface {
 
 // SelfCheckVersion is the version of the self-check's rules; a brief written under an older one reads as stale, so the
 // hourly sweep writes it again under the new rules.
-const SelfCheckVersion = 6
+const SelfCheckVersion = 7
 
 // selfCheckPrefix starts the reason of every line the self-check drops.
 const selfCheckPrefix = "self-check: "
