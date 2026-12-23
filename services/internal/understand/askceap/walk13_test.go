@@ -1,6 +1,7 @@
 package askceap
 
 import (
+	"context"
 	"errors"
 	"strings"
 	"testing"
@@ -140,5 +141,14 @@ func TestWalk13AWordingLeftovers(t *testing.T) {
 	got := reused(old, "a2", false, &Call{}, now)
 	if strings.Contains(strings.Join(got.Limits, " "), `"left"`) || !strings.Contains(strings.Join(got.Limits, " "), `"churned"`) {
 		t.Fatalf("%q", got.Limits)
+	}
+}
+
+func TestWalk13ACountUnitRefusalNeverCostsAnAnswer(t *testing.T) {
+	first := Plan{Table: "ds_nyc_yellow__cube", Grain: "month", Measures: []Measure{{Name: "fares", Measure: "rows"}}, Limit: 1}
+	r := newRig(planReply(first), `{"kind":"cannot","reason":"no column counts fares"}`, "There were {rides}.")
+	ans, err := r.asker.Ask(context.Background(), call("How many fares were there?"))
+	if err != nil || ans.State != StateAnswered || !strings.Contains(ans.Text, "not fares") {
+		t.Fatalf("%v %+v", err, ans)
 	}
 }

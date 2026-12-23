@@ -236,6 +236,9 @@ func (a *Asker) retryPlan(ctx context.Context, c *Call, id, reason string, cause
 	if err != nil {
 		return Answer{}, err
 	}
+	if retry.Kind != ReplyPlan && c.unitPlan != nil {
+		return a.unitFallback(ctx, c, id, cause)
+	}
 	if retry.Kind != ReplyPlan {
 		if falseReason(c.Scope, c.Request.Text, retry.Reason) != "" {
 			slog.InfoContext(ctx, "model cannot again", "reason", retry.Reason)
@@ -247,6 +250,24 @@ func (a *Asker) retryPlan(ctx context.Context, c *Call, id, reason string, cause
 	var refused *Refusal
 	if errors.As(err, &refused) {
 		slog.InfoContext(ctx, "retry plan refused", "reason", refused.Reason, "plan", planJSON(retry.Plan))
+		if c.unitPlan != nil {
+			return a.unitFallback(ctx, c, id, cause)
+		}
+		return cannot(id, NoSafeQuery), nil
+	}
+	return ans, err
+}
+
+// unitFallback answers from the first plan when CEAP's check refused it only for counting the table's rows as the
+// question's noun and the next plan could not stand: the first plan passed every other check, so its answer counts the
+// rows and says so, and the count-unit check never costs an answer.
+func (a *Asker) unitFallback(ctx context.Context, c *Call, id string, cause bool) (Answer, error) {
+	first := *c.unitPlan
+	c.unitPlan = nil
+	slog.InfoContext(ctx, "count unit fallback", "plan", planJSON(&first))
+	ans, err := a.askPlan(ctx, c, id, first, cause)
+	var refused *Refusal
+	if errors.As(err, &refused) {
 		return cannot(id, NoSafeQuery), nil
 	}
 	return ans, err
