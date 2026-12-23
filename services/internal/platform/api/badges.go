@@ -34,7 +34,8 @@ type storedBadges struct {
 }
 
 // GetBadges reads the side menu's counts over every family and model in reach in one call: the open data proposals of
-// the family mains the caller holds in its own unit, and the models that need attention.
+// the family mains the caller holds in its own unit, and the models that need attention. The slow pages are read
+// fresh on every call, since one read costs little and a stored copy would hide a slow load for 5 minutes.
 func (s *Server) GetBadges(ctx context.Context, req gen.GetBadgesRequestObject) (gen.GetBadgesResponseObject, error) {
 	reach, err := readReach(ctx, req.Params.Unit)
 	if err != nil {
@@ -42,6 +43,7 @@ func (s *Server) GetBadges(ctx context.Context, req gen.GetBadgesRequestObject) 
 	}
 	key := badgesPrefix + s.badgeKey(ctx, req.Params.Unit)
 	if out, ok := s.storedBadges(ctx, key); ok {
+		out.SlowPages = s.globalSlowPages(ctx)
 		return gen.GetBadges200JSONResponse(out), nil
 	}
 	out := gen.Badges{At: s.deps.Now().UTC(), SlowPages: s.globalSlowPages(ctx)}
