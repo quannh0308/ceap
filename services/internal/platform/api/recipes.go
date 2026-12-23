@@ -83,6 +83,7 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 	}
 	out := gen.RecipeList{Recipes: []gen.RecipeSummary{}}
 	first := map[string]string{}
+	var hits []string
 	for _, r := range list {
 		row := gen.RecipeSummary{RecipeId: r.RecipeID, Title: plainTitle(f, r.Title), Purpose: r.Purpose}
 		test := isTestRecipe(r.RecipeID, r.Title)
@@ -92,7 +93,7 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 		if live, err := d.Store.GetLive(ctx, r.RecipeID); err == nil {
 			row.Live = liveOf(live)
 		}
-		s.fillSummary(ctx, d, f, &row)
+		hits = append(hits, listHits(row.Title, test, s.fillSummary(ctx, d, f, &row))...)
 		markHidden(ctx, d, r, &row)
 		fillChecks(ctx, d, f, &row)
 		if same := strings.ToLower(row.Title) + "#" + row.Purpose; !test && row.Hidden == nil {
@@ -104,7 +105,20 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 		}
 		out.Recipes = append(out.Recipes, row)
 	}
+	s.recordSurfaceCheck(ctx, req.Id, "recipe-list", "Recipes list", hits)
 	return gen.ListRecipes200JSONResponse(out), nil
+}
+
+// listHits are the recipe list check's hits on one row, by its title; test work is left out, as the list folds it.
+func listHits(title string, test bool, hits []string) []string {
+	if test {
+		return nil
+	}
+	out := make([]string, 0, len(hits))
+	for _, h := range hits {
+		out = append(out, "Recipe "+title+": "+h)
+	}
+	return out
 }
 
 // markHidden folds a recipe away when a person hid it, or when its outcome needs a table this family does not have,
@@ -349,7 +363,7 @@ func (s *Server) finishRecipe(ctx context.Context, f home.Family, r mr.Recipe, v
 	}
 	state := stateWords(r, out.Live, out.Runs)
 	out.State = &state
-	s.checkRecipePage(ctx, r.Family, plainTitle(f, r.Title), out)
+	s.checkRecipePage(ctx, r.Family, plainTitle(f, r.Title), out, runWordsOf(r), s.modelFactsOf(ctx, s.deps.Recipes, r, out.Live))
 	return nil
 }
 

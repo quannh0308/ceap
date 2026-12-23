@@ -19,12 +19,16 @@ const recipePageCheck = "page-"
 // form, a live recipe whose latest model did not pass its check says so in its state line, and a judge's line names
 // every condition of its bar. The result is recorded under the family, where its Quality page shows it, and a page
 // that reads well again clears it.
-func (s *Server) checkRecipePage(ctx context.Context, family, title string, out *gen.RecipeDetail) {
+func (s *Server) checkRecipePage(ctx context.Context, family, title string, out *gen.RecipeDetail, w runWords, m modelFacts) {
 	store := s.deps.Recipes.Store
 	if store == nil || isTestRecipe(out.Recipe["recipeId"].(string), title) {
 		return
 	}
-	hits := recipePageHits(out)
+	state := ""
+	if out.State != nil {
+		state = *out.State
+	}
+	hits := append(recipePageHits(out, w.units), stateHits(state, m)...)
 	id := recipePageCheck + fmt.Sprint(out.Recipe["recipeId"])
 	var err error
 	if len(hits) == 0 {
@@ -37,41 +41,74 @@ func (s *Server) checkRecipePage(ctx context.Context, family, title string, out 
 	}
 }
 
-func recipePageHits(out *gen.RecipeDetail) []string {
-	hits := pageLeakHits(out)
+func recipePageHits(out *gen.RecipeDetail, noun string) []string {
+	hits := pageLeakHits(out, noun)
 	if judge, failed := latestJudge(out.Runs); out.Live != nil && failed && (out.State == nil || !strings.Contains(*out.State, "did not pass")) {
 		hits = append(hits, fmt.Sprintf("The recipe is live, but its latest model did not pass its check (%s), and its state line does not say so.", judge))
 	}
 	return append(hits, judgeConditionHits(out)...)
 }
 
-// pageLeakHits are the raw forms left in the lines a recipe page shows, each named once.
-func pageLeakHits(out *gen.RecipeDetail) []string {
-	var hits []string
-	seen := map[string]bool{}
-	leak := func(where string, line *string) {
-		if line == nil {
-			return
-		}
-		for _, l := range plain.PageLeaks(*line) {
-			if h := fmt.Sprintf("The %s shows a %s, %q.", where, l.Kind, l.Text); !seen[h] {
-				seen[h] = true
-				hits = append(hits, h)
-			}
-		}
+var bareUnits = regexp.MustCompile(`\bunits?\b`)
+
+// pageHits collects the page check's hits on one recipe page, each named once.
+type pageHits struct {
+	noun string
+	seen map[string]bool
+	hits []string
+}
+
+func (p *pageHits) add(h string) {
+	if !p.seen[h] {
+		p.seen[h] = true
+		p.hits = append(p.hits, h)
 	}
+}
+
+// line checks one line: its raw forms, and "units" where the recipe counts by its own noun.
+func (p *pageHits) line(where string, line *string) {
+	if line == nil {
+		return
+	}
+	for _, l := range plain.PageLeaks(*line) {
+		p.add(fmt.Sprintf("The %s shows a %s, %q.", where, l.Kind, l.Text))
+	}
+	p.units(where, *line)
+}
+
+func (p *pageHits) units(where, line string) {
+	if p.noun != "" && p.noun != "units" && bareUnits.MatchString(line) {
+		p.add(fmt.Sprintf("The %s says units where this recipe counts %s.", where, p.noun))
+	}
+}
+
+// block checks one finished block of a run by the page check of finished lines.
+func (p *pageHits) block(b *gen.RecipeBlockState) {
+	if b.Sentence == nil {
+		return
+	}
+	for _, h := range mr.LineHits(b.Block, b.State, deref64(b.In), deref64(b.Out), *b.Sentence) {
+		p.add(h)
+	}
+	p.units(b.Block+" block's last run", *b.Sentence)
+}
+
+// pageLeakHits are the raw forms left in the lines a recipe page shows, each named once: a raw form, a phrase said
+// twice, "units" where the recipe counts by its own noun, and on each run's blocks the page check of finished lines.
+func pageLeakHits(out *gen.RecipeDetail, noun string) []string {
+	p := &pageHits{noun: noun, seen: map[string]bool{}}
 	for i := range out.Words {
-		leak(out.Words[i].Block+" block's words", &out.Words[i].Sentence)
+		p.line(out.Words[i].Block+" block's words", &out.Words[i].Sentence)
 	}
 	for i := range out.Runs {
 		r := &out.Runs[i]
-		leak("failure of a "+r.Flow+" run", r.Error)
+		p.line("failure of a "+r.Flow+" run", r.Error)
 		for j := range r.Blocks {
-			leak(r.Blocks[j].Block+" block's last run", r.Blocks[j].Sentence)
+			p.block(&r.Blocks[j])
 		}
 	}
-	leak("state line", out.State)
-	return hits
+	p.line("state line", out.State)
+	return p.hits
 }
 
 // latestJudge is the newest learn run's judge line and whether that judge failed.
@@ -129,3 +166,10 @@ func judgeConditionHits(out *gen.RecipeDetail) []string {
 // judgeWord is the word a judge line uses for each condition its bar names.
 var judgeWord = map[string][]string{"rank": {"rule"}, "calibration": {"calibration"}, "top 10%": {"top 10%"}, "recall": {"recall"},
 	"brier": {"brier"}, "wape": {"off by", "gain over"}, "miss": {"off by", "gain over"}}
+
+func deref64(p *int64) int64 {
+	if p == nil {
+		return 0
+	}
+	return *p
+}

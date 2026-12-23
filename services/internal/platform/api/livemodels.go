@@ -7,6 +7,7 @@ import (
 	"slices"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/portfolio"
@@ -96,27 +97,44 @@ func liveOf1(ctx context.Context, d RecipeDeps, sum mr.Summary) (liveRecipe, boo
 // recipe must be on it. A recipe whose live model is missing is recorded under its family, where the Quality page
 // shows it, and a list that holds it again clears it.
 func (s *Server) checkModelsSurface(ctx context.Context, live map[string][]liveRecipe, rows []gen.ModelRow) {
-	store := s.deps.Recipes.Store
-	if store == nil {
+	if s.deps.Recipes.Store == nil {
 		return
 	}
 	for family, recipes := range live {
 		for i := range recipes {
 			lr := &recipes[i]
-			id := "models-" + lr.RecipeID
-			listed := slices.ContainsFunc(rows, func(m gen.ModelRow) bool { return m.Ref == lr.Ref })
-			var err error
-			if listed {
-				err = store.DeletePageCheck(ctx, family, id)
-			} else {
-				hit := fmt.Sprintf("the Models list does not show the live model %d of the recipe %q, so its verdict and health are not on any model list.", lr.Live.Champion.Version, lr.Title)
-				err = store.PutPageCheck(ctx, family, mr.PageCheck{RecipeID: id, Title: "Models", Hits: []string{hit}, At: s.deps.Now().UTC(), Kind: "surface"})
-			}
-			if err != nil {
+			if err := s.recordModelsRow(ctx, family, lr, rows); err != nil {
 				slog.WarnContext(ctx, "models check not recorded", "recipe", lr.RecipeID, "error", err)
 			}
 		}
 	}
+}
+
+// recordModelsRow records CEAP's check of one live recipe model on the Models list: missing from it, or shown with a
+// raw form in its words; a row that reads well clears the record.
+func (s *Server) recordModelsRow(ctx context.Context, family string, lr *liveRecipe, rows []gen.ModelRow) error {
+	store, id := s.deps.Recipes.Store, "models-"+lr.RecipeID
+	at := slices.IndexFunc(rows, func(m gen.ModelRow) bool { return m.Ref == lr.Ref })
+	hits := []string{fmt.Sprintf("the Models list does not show the live model %d of the recipe %q, so its verdict and health are not on any model list.", lr.Live.Champion.Version, lr.Title)}
+	if at >= 0 {
+		hits = modelRowHits(&rows[at])
+	}
+	if len(hits) == 0 {
+		return store.DeletePageCheck(ctx, family, id)
+	}
+	return store.PutPageCheck(ctx, family, mr.PageCheck{RecipeID: id, Title: "Models", Hits: hits, At: s.deps.Now().UTC(), Kind: "surface"})
+}
+
+// modelRowHits are the raw forms and doubled phrases left in the words one Models row shows.
+func modelRowHits(row *gen.ModelRow) []string {
+	var hits []string
+	for where, line := range map[string]string{"outcome": row.Outcome, "verdict": row.Verdict} {
+		for _, l := range plain.PageLeaks(line) {
+			hits = append(hits, fmt.Sprintf("The Models row %q shows a %s in its %s, %q.", row.Name, l.Kind, where, l.Text))
+		}
+	}
+	slices.Sort(hits)
+	return hits
 }
 
 // recipeModelRows are the Models rows of live recipe models that no pack, first-model or program row lists already:

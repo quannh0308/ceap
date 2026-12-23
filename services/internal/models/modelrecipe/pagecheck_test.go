@@ -24,7 +24,7 @@ func TestThePageCheckFindsStockTextRawFormsAndAnUnflaggedLoss(t *testing.T) {
 	if strings.Contains(hits, "judge") || strings.Contains(hits, "send") {
 		t.Errorf("a plain line or a failed block is not a hit:\n%s", hits)
 	}
-	run.Blocks[mr.BlockMeasure] = mr.BlockState{State: mr.RunPassed, Sentence: "The picks were faster. This is worse than the baseline.", Verdict: "lost"}
+	run.Blocks[mr.BlockMeasure] = mr.BlockState{State: mr.RunPassed, Sentence: "The picks were 10.7% faster. This is worse than the baseline.", Verdict: "lost"}
 	if strings.Contains(strings.Join(mr.CheckRun(run), "\n"), "measure") {
 		t.Error("a loss that says so is not a hit")
 	}
@@ -41,5 +41,29 @@ func TestThePageCheckFindsAFailureLeftRawAndAScoreThatReadNothing(t *testing.T) 
 		if !strings.Contains(hits, want) {
 			t.Errorf("missing %q in %s", want, hits)
 		}
+	}
+}
+
+func TestThePageCheckFindsAStepThatCheckedNothingAddedRowsARepeatAndStockText(t *testing.T) {
+	run := mr.Run{Blocks: map[string]mr.BlockState{
+		mr.BlockMonitor:  {State: mr.RunPassed, In: 5, Out: 5, Sentence: "The champion stores no score reference yet, so drift is not read."},
+		mr.BlockArm:      {State: mr.RunPassed, In: 140, Out: 280, Sentence: "Wrote the list: 140 treated and 140 held out."},
+		mr.BlockMeasure:  {State: mr.RunPassed, Sentence: "Reached it 4 points more often than a pick of the same size of the same size."},
+		mr.BlockFeatures: {State: mr.RunPassed, Sentence: "Features come from the default step of this purpose."},
+		mr.BlockSend:     {State: mr.RunPassed, Sentence: "Practice: nothing was sent."},
+		mr.BlockSelect:   {State: mr.RunPassed, In: 9, Out: 3, Sentence: "Picked 3 of 9 club members."},
+	}}
+	hits := strings.Join(mr.CheckRun(run), "\n")
+	for _, want := range []string{"monitor block checked nothing", "arm block wrote 280 rows from the 140", "repeated phrase, \"of the same size\"", "features block's line is stock text"} {
+		if !strings.Contains(hits, want) {
+			t.Errorf("missing %q in:\n%s", want, hits)
+		}
+	}
+	if strings.Contains(hits, "send") || strings.Contains(hits, "select") {
+		t.Errorf("an empty result or a plain count is not a hit:\n%s", hits)
+	}
+	run.Blocks[mr.BlockArm] = mr.BlockState{State: mr.RunPassed, In: 140, Out: 280, Sentence: "Wrote the list: 140 treated, and added 140 held-out twins."}
+	if strings.Contains(strings.Join(mr.CheckRun(run), "\n"), "arm") {
+		t.Error("a line that names the added rows is not a hit")
 	}
 }

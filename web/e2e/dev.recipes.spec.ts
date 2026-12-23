@@ -56,6 +56,10 @@ const RAW = [
   { kind: 'raw key or table', re: /\b[a-z]+(?:_[a-z0-9]+)+\b/ },
   { kind: 'raw map', re: /\bmap\[/ },
   { kind: 'reason key', re: /\b[a-z]+:[a-z]/ },
+  { kind: 'rule expression', re: /\b[a-z][a-z_]*\s?(?:>=|<=|!=|=)\s?'?[\w.]|\bis not null\b/i },
+  { kind: 'metric code', re: /\b(?:PR-AUC|AUC|WAPE|MAE|RMSE|PSI)\b/ },
+  { kind: 'repeated phrase', re: /\b([a-z][a-z'-]*(?: [a-z][a-z'-]*){0,5}) \1\b/i },
+  { kind: 'units where the recipe has its own noun', re: /\bunits?\b/ },
 ];
 const STOCK = ['Builds the inputs the model sees.', 'Trains a new model.', 'Checks the new model against its bar.', 'Reads the rows the model learns from.', 'It learns again only when you start it.'];
 
@@ -63,8 +67,17 @@ async function rawWords(page: Page): Promise<string[]> {
   const text = await page.locator('main').innerText();
   const hits = RAW.flatMap((r) => (r.re.exec(text) ? [`${r.kind}: ${r.re.exec(text)?.[0]}`] : []));
   const passedStock = await page.locator('.block-card.block-passed .block-sentence').allInnerTexts();
-  return [...hits, ...passedStock.filter((s) => STOCK.includes(s.trim())).map((s) => `stock text on a passed block: ${s}`)];
+  const chip = /Its last measure beat the baseline/.test(text) && !/Beat the baseline/.test(text) ? ['a measure that beat the baseline shows no verdict chip'] : [];
+  return [...hits, ...chip, ...passedStock.filter((s) => STOCK.includes(s.trim())).map((s) => `stock text on a passed block: ${s}`)];
 }
+
+async function refusedNotStarted(page: Page): Promise<string[]> {
+  const refused = page.locator('[id^="flow-"]').filter({ hasText: 'CEAP refused the last run' });
+  const texts = await refused.allInnerTexts();
+  return texts.filter((t) => /Not started|✓ Done/.test(t)).map((t) => `a refused flow shows steps as not started or done: ${t.split('\n')[0]}`);
+}
+
+const ONE_PLURAL = /\b1 (?!(?:is|was|has|does|this|its|plus|as|us)\b)(?![a-z]*ss\b)[a-z]+s\b/;
 
 for (const width of [1280, 390]) {
   test(`no recipe page, block page or Pipeline at ${width} px shows a raw id, key, ISO time or stock text`, async ({ page }) => {
@@ -90,8 +103,17 @@ for (const width of [1280, 390]) {
       await page.goto(`/data/${family}/pipeline`);
       await expect(page.getByRole('heading', { name: 'Flows CEAP runs' })).toBeVisible({ timeout: 30_000 });
       expect(await rawWords(page), `${family} pipeline`).toEqual([]);
+      expect(await refusedNotStarted(page), `${family} pipeline`).toEqual([]);
       await noSideScroll(page);
       if (shots) await page.screenshot({ path: `${shots}/dev-pipeline-${family}-${width}.png`, fullPage: true });
+      await page.goto(`/data/${family}/quality`);
+      await expect(page.locator('.issue-row').first()).toBeVisible({ timeout: 60_000 });
+      const quality = await page.locator('main').innerText();
+      expect(ONE_PLURAL.exec(quality)?.[0] ?? '', `${family} quality count noun`).toBe('');
+      const labels = await page.locator('.issue-row strong').allInnerTexts();
+      expect(labels.filter((l, i) => labels.indexOf(l) !== i), `${family} quality labels that read the same`).toEqual([]);
+      await noSideScroll(page);
+      if (shots) await page.screenshot({ path: `${shots}/dev-quality-${family}-${width}.png`, fullPage: true });
     }
     expect(errors).toEqual([]);
   });

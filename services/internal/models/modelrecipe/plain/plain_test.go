@@ -1,6 +1,7 @@
 package plain_test
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
@@ -66,5 +67,17 @@ func TestLeaksFindsEachRawForm(t *testing.T) {
 	}
 	if l := plain.Leaks("Off by 11% on rides a zone-hour; the same hour a week earlier is off by 14%."); len(l) > 0 {
 		t.Errorf("a plain line leaks %v", l)
+	}
+}
+
+func TestRepeatsFindsAWordOrPhraseSaidTwiceInARow(t *testing.T) {
+	for line, want := range map[string]string{
+		"It it forecasts rides.": "it", "more often than a pick of the same size of the same size.": "of the same size",
+		"Kept 5 of 5 gadgets.": "", "Drift is not read. Read 4 rows.": "", "Picked 10, 10 held out.": "",
+	} {
+		got := strings.Join(plain.Repeats(line), ",")
+		if got != want {
+			t.Errorf("Repeats(%q) = %q, want %q", line, got, want)
+		}
 	}
 }

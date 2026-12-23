@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
+	"github.com/quannh0308/ceap/services/internal/models/pipeline"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 )
 
@@ -36,11 +38,7 @@ func finishedFlowSteps(f *gen.Flow) []string {
 
 // checkFlows is CEAP's own check of the Pipeline it is about to serve, on any family: a flow whose run finished shows
 // no Not started step. The hits are recorded under the family, where its Quality page shows them.
-func (s *Server) checkFlows(ctx context.Context, family string, fs gen.Flows) {
-	store := s.deps.Recipes.Store
-	if store == nil {
-		return
-	}
+func (s *Server) checkFlows(ctx context.Context, family string, fs gen.Flows, refused map[string]string) {
 	var hits []string
 	for i := range fs.Flows {
 		f := &fs.Flows[i]
@@ -50,15 +48,31 @@ func (s *Server) checkFlows(ctx context.Context, family string, fs gen.Flows) {
 		if steps := finishedFlowSteps(f); len(steps) > 0 {
 			hits = append(hits, fmt.Sprintf("The flow %q finished, but %s still read Not started.", f.Title, strings.Join(steps, ", ")))
 		}
+		if strings.HasPrefix(f.Kind, "recipe") {
+			hits = append(hits, stepLeakHits(f)...)
+		}
+		if why, ok := refused[f.Id]; ok && !allRefused(f) {
+			hits = append(hits, fmt.Sprintf("CEAP refused the last run of the flow %q (%s), but its steps do not read Refused.", f.Title, why))
+		}
+	}
+	s.recordSurfaceCheck(ctx, family, "pipeline", "Pipeline", hits)
+}
+
+// recordSurfaceCheck records the hits of CEAP's own check of one page under the family, where its Quality page shows
+// them, and clears an earlier record when the page reads well again.
+func (s *Server) recordSurfaceCheck(ctx context.Context, family, id, title string, hits []string) {
+	store := s.deps.Recipes.Store
+	if store == nil {
+		return
 	}
 	var err error
 	if len(hits) == 0 {
-		err = store.DeletePageCheck(ctx, family, "pipeline")
+		err = store.DeletePageCheck(ctx, family, id)
 	} else {
-		err = store.PutPageCheck(ctx, family, mr.PageCheck{RecipeID: "pipeline", Title: "Pipeline", Hits: hits, At: s.deps.Now().UTC(), Kind: "surface"})
+		err = store.PutPageCheck(ctx, family, mr.PageCheck{RecipeID: id, Title: title, Hits: hits, At: s.deps.Now().UTC(), Kind: "surface"})
 	}
 	if err != nil {
-		slog.WarnContext(ctx, "pipeline check not recorded", "family", family, "error", err)
+		slog.WarnContext(ctx, "page check not recorded", "family", family, "page", id, "error", err)
 	}
 }
 
@@ -78,4 +92,41 @@ func skipUnreached(fs *gen.Flows) {
 			}
 		}
 	}
+}
+
+// refusedFlows are the train flows of the family's recipes whose last run CEAP refused, by flow id, with the reason
+// from the run's own refusal record.
+func refusedFlows(recipes []pipeline.RecipeFlow) map[string]string {
+	out := map[string]string{}
+	for i := range recipes {
+		if r := &recipes[i]; r.Refused != "" {
+			out[pipeline.RecipeFlowID(mr.FlowTrain, r.ID)] = r.Refused
+		}
+	}
+	return out
+}
+
+func allRefused(f *gen.Flow) bool {
+	for _, st := range f.Steps {
+		if st.State != gen.FlowStepStateRefused {
+			return false
+		}
+	}
+	return len(f.Steps) > 0
+}
+
+// stepLeakHits are the raw forms and doubled phrases left in the words a recipe flow's steps show.
+func stepLeakHits(f *gen.Flow) []string {
+	var hits []string
+	for _, st := range f.Steps {
+		for _, line := range []*string{st.Text, st.Reason} {
+			if line == nil {
+				continue
+			}
+			for _, l := range plain.PageLeaks(*line) {
+				hits = append(hits, fmt.Sprintf("The flow %q step %q shows a %s, %q.", f.Title, st.Name, l.Kind, l.Text))
+			}
+		}
+	}
+	return hits
 }

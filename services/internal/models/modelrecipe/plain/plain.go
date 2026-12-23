@@ -5,6 +5,7 @@ package plain
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 )
@@ -205,6 +206,7 @@ var pageLeaks = []struct {
 	{"unit count with no noun", regexp.MustCompile(`\b\d[\d,]* (?:scored )?units\b`)},
 	{"raw judge check", regexp.MustCompile(`\b[a-z]+(?: [a-z]+)? -?\d+(?:\.\d+)? against a bar of\b`)},
 	{"rule expression", regexp.MustCompile(`[a-z_]\s?(?:>=|<=|!=|<>|=)\s?'?[\w.]`)}, {"rule expression", regexp.MustCompile(`(?i)\bis not null\b`)},
+	{"metric code", metricCode},
 }
 
 // PageLeaks lists every raw form Leaks finds, and the forms only CEAP's page checks look for.
@@ -214,6 +216,9 @@ func PageLeaks(line string) []Leak {
 		for _, m := range l.re.FindAllString(line, -1) {
 			out = append(out, Leak{Kind: l.kind, Text: m})
 		}
+	}
+	for _, r := range Repeats(line) {
+		out = append(out, Leak{Kind: "repeated phrase", Text: r})
 	}
 	return out
 }
@@ -324,4 +329,46 @@ func Leaks(line string) []Leak {
 		}
 	}
 	return out
+}
+
+var (
+	clause         = regexp.MustCompile(`[.;:!?()]+`)
+	wordToken      = regexp.MustCompile(`[\p{L}\d][\p{L}\d'%-]*`)
+	hasLetter      = regexp.MustCompile(`\p{L}`)
+	checkedNothing = regexp.MustCompile(`(?i)\b(?:is|was|were|are) not (?:read|checked|measured)\b|\bnothing to (?:check|read|measure)\b`)
+	stockDigit     = regexp.MustCompile(`\d`)
+	emptyResult    = regexp.MustCompile(`(?i)\b(?:nothing|none|no|not|never)\b`)
+	metricCode     = regexp.MustCompile(`\b(?:PR-AUC|AUC|WAPE|MAE|RMSE|PSI)\b`)
+)
+
+// Repeats lists each phrase a line says twice in a row inside one clause: a word ("It it") or a run of words ("of
+// the same size of the same size"), the way a rewording applied twice leaves it.
+func Repeats(line string) []string {
+	var out []string
+	for _, part := range clause.Split(line, -1) {
+		words := wordToken.FindAllString(strings.ToLower(part), -1)
+		for i := 0; i < len(words); i++ {
+			for n := len(words) / 2; n >= 1; n-- {
+				if i+2*n > len(words) || !slices.Equal(words[i:i+n], words[i+n:i+2*n]) {
+					continue
+				}
+				phrase := strings.Join(words[i:i+n], " ")
+				if hasLetter.MatchString(phrase) {
+					out = append(out, phrase)
+					i += 2*n - 1
+				}
+				break
+			}
+		}
+	}
+	return out
+}
+
+// CheckedNothing says a step's line reports that it could not read what it checks, so the step checked nothing.
+func CheckedNothing(line string) bool { return checkedNothing.MatchString(line) }
+
+// Stock says a line is stock text: it gives no number and reports no empty result, so it says what a step is for and
+// not what it did with this data.
+func Stock(line string) bool {
+	return strings.TrimSpace(line) != "" && !stockDigit.MatchString(line) && !emptyResult.MatchString(line)
 }

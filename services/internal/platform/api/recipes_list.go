@@ -18,7 +18,7 @@ var metricWords = []struct{ key, words string }{
 
 // fillSummary adds the recipe's unit, its champion's measured error, the size of its newest target list and its state
 // line, by the same rule as the recipe page.
-func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, row *gen.RecipeSummary) {
+func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, row *gen.RecipeSummary) []string {
 	shown := 0
 	if row.Live != nil {
 		shown = row.Live.RecipeVersion
@@ -30,11 +30,11 @@ func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, r
 	}
 	v, err := d.Store.GetVersion(ctx, row.RecipeId, shown)
 	if err != nil {
-		return
+		return nil
 	}
 	r, err := v.Recipe()
 	if err != nil {
-		return
+		return nil
 	}
 	if r.Unit.Kind != "" {
 		unit := strings.ReplaceAll(r.Unit.Kind, "_", "-")
@@ -48,6 +48,7 @@ func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, r
 	}
 	state := stateWords(r, row.Live, runs)
 	row.State = &state
+	return stateHits(state, s.modelFactsOf(ctx, d, r, row.Live))
 }
 
 // summaryRuns are the runs a recipe's list row is read from: its own runs, or a finder recipe's finder runs, whose

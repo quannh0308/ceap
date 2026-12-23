@@ -2,6 +2,7 @@ package modelrecipe
 
 import (
 	"fmt"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -44,11 +45,34 @@ func blockHits(r Run, b string) []string {
 	if strings.TrimSpace(line) == "" {
 		return append(hits, fmt.Sprintf("The %s block passed with no result, so its page shows stock text.", b))
 	}
-	for _, l := range plain.PageLeaks(line) {
-		hits = append(hits, fmt.Sprintf("The %s block's line shows a %s, %q.", b, l.Kind, l.Text))
-	}
+	hits = append(hits, LineHits(b, st.State, st.In, st.Out, line)...)
 	if st.Verdict == "lost" && !strings.Contains(strings.ToLower(line), "worse") {
 		hits = append(hits, fmt.Sprintf("The %s block lost to its baseline, but its line does not say so.", b))
+	}
+	return hits
+}
+
+var namesAdded = regexp.MustCompile(`(?i)\badd(?:s|ed)?\b`)
+
+// LineHits are the page check's hits on the line one finished block shows, after the wording layer worded it, for any
+// recipe: a raw form, a step that checked nothing and still reads as passed, a step that wrote more rows than it read
+// with no word on the added rows, and stock text where the step's own result should be.
+func LineHits(block, state string, in, out int64, line string) []string {
+	var hits []string
+	for _, l := range plain.PageLeaks(line) {
+		hits = append(hits, fmt.Sprintf("The %s block's line shows a %s, %q.", block, l.Kind, l.Text))
+	}
+	if state != RunPassed && state != "carried" {
+		return hits
+	}
+	if plain.CheckedNothing(line) {
+		hits = append(hits, fmt.Sprintf("The %s block checked nothing (%q), but it reads as passed.", block, line))
+	}
+	if in > 0 && out > in && !namesAdded.MatchString(line) {
+		hits = append(hits, fmt.Sprintf("The %s block wrote %d rows from the %d it read, and its line does not say where the %d added rows come from.", block, out, in, out-in))
+	}
+	if plain.Stock(line) {
+		hits = append(hits, fmt.Sprintf("The %s block's line is stock text, %q, not what it did with this data.", block, line))
 	}
 	return hits
 }

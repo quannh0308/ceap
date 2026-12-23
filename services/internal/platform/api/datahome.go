@@ -312,6 +312,7 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	h := home.BuildHome(x)
 	out := gen.DataHome{Id: f.ID, Sentence: h.Sentence, Family: convertFamily(f), Headline: []gen.Headline{}, Contains: []gen.ContentRow{},
 		Quality: gen.QualitySummary{Completeness: h.Completeness, Issues: append(convertIssues(h.Issues), slices.Concat(s.pageIssues(ctx, f), s.selfIssues(ctx, f))...)}, Actions: convertActions(h.Actions)}
+	out.Quality.Issues = append(out.Quality.Issues, qualityListIssue(f.ID, out.Quality.Issues)...)
 	for _, hl := range h.Headline {
 		out.Headline = append(out.Headline, gen.Headline{Label: hl.Label, Value: hl.Value, Unit: optional(hl.Unit), Note: optional(hl.Note), Dataset: optional(hl.Dataset)})
 	}
