@@ -287,6 +287,7 @@ func Learns(r Recipe) string {
 			if _, rest, ok := strings.Cut(s, "learns "); ok {
 				return rest
 			}
+			s = strings.TrimPrefix(s, "It ")
 			return strings.ToLower(s[:1]) + s[1:]
 		}
 	}

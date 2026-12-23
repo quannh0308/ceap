@@ -132,7 +132,7 @@ function Chain({ family, recipeId, detail, chain, me }: PageProps & { chain: (ty
         {chain.blocks.map((b) => (
           <BlockCard key={b} family={family} recipeId={recipeId} block={b} view={viewBlock(detail.runs, chain.flow, b, chain.blocks)}
             source={recipe.blocks?.[b]?.source} sentence={detail.words.find((w) => w.block === b)?.sentence}
-            next={next} nextWords={nextWords} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} me={me} />
+            next={next} nextWords={nextWords} swappable={isSwappable(recipe.purpose, b)} approve={b === 'send'} me={me} unit={recipe.unit?.kind} />
         ))}
       </ol>
     </section>

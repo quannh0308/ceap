@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -46,9 +47,10 @@ func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, r
 			row.ChampionMetric = &m
 		}
 	}
-	state := stateWords(r, row.Live, runs)
+	facts := s.modelFactsOf(ctx, d, r, row.Live)
+	state := stateWords(r, row.Live, runs, facts)
 	row.State = &state
-	return stateHits(state, s.modelFactsOf(ctx, d, r, row.Live))
+	return stateHits(state, facts)
 }
 
 // summaryRuns are the runs a recipe's list row is read from: its own runs, or a finder recipe's finder runs, whose
@@ -71,7 +73,7 @@ func (s *Server) summaryRuns(ctx context.Context, d RecipeDeps, f home.Family, r
 		return out
 	}
 	if line, failed := latestJudge(finderRuns); line != "" && !failed {
-		m := strings.TrimSuffix(strings.TrimPrefix(line, "Passed its check: "), ".")
+		m := plain.Text(strings.TrimSuffix(strings.TrimPrefix(line, "Passed its check: "), "."))
 		row.ChampionMetric = &m
 	}
 	return append(out, finderRuns...)
@@ -96,6 +98,11 @@ func lastListSize(runs []mr.Run) (int, bool) {
 
 // championMetric reads the judge output of the champion model and says its measured error in words.
 func (s *Server) championMetric(ctx context.Context, d RecipeDeps, recipeID string, model int) string {
+	return plain.Text(s.rawChampionMetric(ctx, d, recipeID, model))
+}
+
+// rawChampionMetric is the champion's measured error as its judge wrote it.
+func (s *Server) rawChampionMetric(ctx context.Context, d RecipeDeps, recipeID string, model int) string {
 	m, err := d.Store.GetModel(ctx, recipeID, model)
 	if err != nil || m.JudgeKey == "" || d.Outputs == nil {
 		return ""

@@ -54,16 +54,34 @@ func TestThePageCheckFindsAStepThatCheckedNothingAddedRowsARepeatAndStockText(t 
 		mr.BlockSelect:   {State: mr.RunPassed, In: 9, Out: 3, Sentence: "Picked 3 of 9 club members."},
 	}}
 	hits := strings.Join(mr.CheckRun(run), "\n")
-	for _, want := range []string{"monitor block checked nothing", "arm block wrote 280 rows from the 140", "repeated phrase, \"of the same size\"", "features block's line is stock text"} {
+	for _, want := range []string{"monitor block checked nothing", "arm block wrote 280 rows from the 140", "features block's line is stock text"} {
 		if !strings.Contains(hits, want) {
 			t.Errorf("missing %q in:\n%s", want, hits)
 		}
 	}
-	if strings.Contains(hits, "send") || strings.Contains(hits, "select") {
-		t.Errorf("an empty result or a plain count is not a hit:\n%s", hits)
+	if strings.Contains(hits, "send") || strings.Contains(hits, "select") || strings.Contains(hits, "measure") {
+		t.Errorf("an empty result, a plain count or a phrase the wording layer says once is not a hit:\n%s", hits)
+	}
+	if !strings.Contains(strings.Join(mr.LineHits("measure", mr.RunPassed, 0, 0, "Reached it 4 points of the same size of the same size."), " "), "repeated phrase") {
+		t.Error("a line said twice in a row is a hit before the wording layer reads it")
 	}
 	run.Blocks[mr.BlockArm] = mr.BlockState{State: mr.RunPassed, In: 140, Out: 280, Sentence: "Wrote the list: 140 treated, and added 140 held-out twins."}
 	if strings.Contains(strings.Join(mr.CheckRun(run), "\n"), "arm") {
 		t.Error("a line that names the added rows is not a hit")
+	}
+}
+
+func TestAPageShowsAStepThatDidNothingAsSkippedAndNamesAddedRows(t *testing.T) {
+	state, line := mr.Shown(mr.BlockState{State: mr.RunPassed, In: 5, Out: 5, Sentence: "No reference yet, so drift is not read."}, "members")
+	if state != mr.RunSkipped || line == "" {
+		t.Errorf("checked nothing: %s %q", state, line)
+	}
+	state, _ = mr.Shown(mr.BlockState{State: mr.RunPassed, Sentence: "Features come from the default step."}, "members")
+	if state != mr.RunSkipped {
+		t.Errorf("stock text with no rows: %s", state)
+	}
+	state, line = mr.Shown(mr.BlockState{State: mr.RunPassed, In: 3, Out: 6, Sentence: "Wrote 3 treated and 3 held out."}, "members")
+	if state != mr.RunPassed || len(mr.LineHits("arm", state, 3, 6, line)) != 0 {
+		t.Errorf("added rows: %s %q %v", state, line, mr.LineHits("arm", state, 3, 6, line))
 	}
 }

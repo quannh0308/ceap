@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useApprove, useBlockOutput } from './recipeQueries';
 import {
-  BLOCK_ROLES, BLOCK_TITLES, STATE_TONES, blockFacts, plainSentence, rejectWords, sourceWords, whenWords,
+  BLOCK_TITLES, blockRole, STATE_TONES, blockFacts, plainSentence, rejectWords, sourceWords, whenWords,
   type BlockName, type BlockView,
 } from './recipeWords';
 
@@ -20,6 +20,7 @@ export interface BlockCardProps {
   swappable: boolean;
   approve: boolean;
   me: string[];
+  unit?: string;
 }
 
 function FilterReasons({ family, recipeId, view }: { family: string; recipeId: string; view: BlockView }) {
@@ -62,9 +63,9 @@ function stateLabel(view: BlockView): string {
 
 /** blockSaid is what a block card says: a block that ran says its own result, and only a block that has not run says
  * what the recipe asks of it. */
-function blockSaid(view: BlockView, block: BlockName, sentence?: string): string {
+function blockSaid(view: BlockView, block: BlockName, sentence?: string, unit?: string): string {
   if (view.block && view.state !== 'failed') return view.block.sentence || 'It ran but wrote no result.';
-  return sentence || BLOCK_ROLES[block];
+  return sentence || blockRole(block, unit);
 }
 
 function StateChips({ view }: { view: BlockView }) {
@@ -72,11 +73,12 @@ function StateChips({ view }: { view: BlockView }) {
     <>
       <Chip tone={STATE_TONES[view.state]}>{stateLabel(view)}</Chip>
       {view.state === 'passed' && view.block?.verdict === 'lost' && <Chip tone="warning">Worse than the baseline</Chip>}
+      {view.state === 'passed' && view.block?.verdict === 'beat' && <Chip tone="success">Beat the baseline</Chip>}
     </>
   );
 }
 
-export function BlockCard({ family, recipeId, block, view, source, sentence, next, nextWords, swappable, approve, me }: BlockCardProps) {
+export function BlockCard({ family, recipeId, block, view, source, sentence, next, nextWords, swappable, approve, me, unit }: BlockCardProps) {
   const open = `/data/${family}/recipes/${recipeId}?block=${block}`;
   const facts = blockFacts(view.block);
   return (
@@ -86,7 +88,7 @@ export function BlockCard({ family, recipeId, block, view, source, sentence, nex
         <StateChips view={view} />
       </header>
       <p className="block-source"><Chip>{sourceWords(source)}</Chip></p>
-      <p className="block-sentence">{plainSentence(blockSaid(view, block, sentence), me)}</p>
+      <p className="block-sentence">{plainSentence(blockSaid(view, block, sentence, unit), me)}</p>
       {view.reason && <p className="block-error">{plainSentence(view.reason, me)}</p>}
       {block === 'filter' && <FilterReasons family={family} recipeId={recipeId} view={view} />}
       <BlockTimes view={view} next={next} nextWords={nextWords} />

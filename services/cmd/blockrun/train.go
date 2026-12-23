@@ -15,6 +15,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
+	"github.com/quannh0308/ceap/services/internal/models/brain"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 )
@@ -146,7 +147,11 @@ func (d *trainDeps) runFeatures(_ context.Context, b *runner.BlockInput) (runner
 		words = "Segment features are the default column profile of " + c.Segment.Table + "."
 	default:
 		out["columns"] = []string{}
-		words = "Features come from the default feature step of this purpose."
+		n, noun := planTables(c.Plan), "tables"
+		if n == 1 {
+			noun = "table"
+		}
+		words = fmt.Sprintf("Left the features to the train step, which builds them from %d %s of your data.", n, noun)
 	}
 	return runner.Output{Data: out, Sentence: words}, nil
 }
@@ -189,4 +194,18 @@ func (d *trainDeps) carried(ctx context.Context, b *runner.BlockInput, block str
 		return nil, permanent("the %s block has no output of %s", b.Block, block)
 	}
 	return d.readEnvelope(ctx, k)
+}
+
+// planTables counts the tables an outcome plan reads, which the train step builds its features from.
+func planTables(p *brain.Plan) int {
+	if p == nil {
+		return 1
+	}
+	n := 0
+	for _, t := range []*brain.Table{p.Orders, p.Reviews, p.People, p.Lines, p.Products} {
+		if t != nil {
+			n++
+		}
+	}
+	return max(n, 1)
 }

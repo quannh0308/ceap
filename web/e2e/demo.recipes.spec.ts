@@ -27,3 +27,17 @@ for (const width of [1280, 390]) {
     await expect(page.locator('body')).not.toContainText(/\/families\/|SageMaker|Step Functions/);
   });
 }
+
+for (const width of [1280, 390]) {
+  test(`the Pipeline at ${width} px shows each step of a refused run as Refused with the reason`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto('/data/olist_orders/pipeline');
+    const flow = page.locator('#flow-recipe-train-club-renewal');
+    await expect(flow).toBeVisible({ timeout: 30_000 });
+    await expect(flow.getByText('Refused').first()).toBeVisible();
+    await expect(flow).toContainText('the train window has 12 positives');
+    await expect(flow).not.toContainText(/Not started|✓ Done/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    if (shots) await flow.screenshot({ path: `${shots}/pipeline-refused-${width}.png` });
+  });
+}

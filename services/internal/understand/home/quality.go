@@ -58,8 +58,12 @@ func (f Family) hasRole(dataset, column string) bool {
 func FindIssues(f Family, r *Rollup, findings map[string][]check.Finding) []Issue {
 	var out []Issue
 	for _, m := range f.Members {
+		from := len(out)
 		out = append(out, findEmpty(f, m)...)
 		out = append(out, convertFindings(f, m, findings[m.Dataset])...)
+		for i := from; i < len(out); i++ {
+			out[i].Label = namedLabel(labelColumn(m.Role, out[i].Column), out[i].Label)
+		}
 	}
 	if r != nil && r.Status != "" && r.Rows > 0 {
 		out = append(out, rollupIssues(*r)...)
@@ -200,6 +204,20 @@ func Completeness(f Family) float64 {
 }
 
 func words(col string) string { return strings.ReplaceAll(col, "_", " ") }
+
+// namedLabel is an issue's text with its column named, for any check that wrote it, so issues on different columns
+// never read the same: a label that does not name its column reads after it, "Ratecode id: empty when passenger
+// count is not set".
+func namedLabel(column, label string) string {
+	if column == "" || strings.Contains(strings.ToLower(label), strings.ToLower(column)) {
+		return label
+	}
+	name := strings.ToUpper(column[:1]) + column[1:]
+	if label == "" {
+		return name
+	}
+	return name + ": " + strings.ToLower(label[:1]) + label[1:]
+}
 
 func labelColumn(role, col string) string {
 	name := strings.ToLower(col)

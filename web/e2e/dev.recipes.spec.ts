@@ -92,26 +92,26 @@ for (const width of [1280, 390]) {
       families.add(family);
       await page.goto(`/data/${family}/recipes/${rid}`);
       await expect(page.getByRole('region', { name: 'Learn chain' })).toBeVisible({ timeout: 30_000 });
-      expect(await rawWords(page), `${rid}`).toEqual([]);
+      expect.soft(await rawWords(page), `${rid}`).toEqual([]);
       for (const block of ['data', 'features', 'target', 'train', 'judge', 'accept', 'score', 'store', 'monitor', 'filter', 'select', 'arm', 'send', 'measure']) {
         await page.goto(`/data/${family}/recipes/${rid}?block=${block}`);
         await expect(page.getByRole('region', { name: 'Block detail' })).toBeVisible({ timeout: 30_000 });
-        expect(await rawWords(page), `${rid} ${block}`).toEqual([]);
+        expect.soft(await rawWords(page), `${rid} ${block}`).toEqual([]);
       }
     }
     for (const family of families) {
       await page.goto(`/data/${family}/pipeline`);
       await expect(page.getByRole('heading', { name: 'Flows CEAP runs' })).toBeVisible({ timeout: 30_000 });
-      expect(await rawWords(page), `${family} pipeline`).toEqual([]);
-      expect(await refusedNotStarted(page), `${family} pipeline`).toEqual([]);
+      expect.soft(await rawWords(page), `${family} pipeline`).toEqual([]);
+      expect.soft(await refusedNotStarted(page), `${family} pipeline`).toEqual([]);
       await noSideScroll(page);
       if (shots) await page.screenshot({ path: `${shots}/dev-pipeline-${family}-${width}.png`, fullPage: true });
       await page.goto(`/data/${family}/quality`);
       await expect(page.locator('.issue-row').first()).toBeVisible({ timeout: 60_000 });
       const quality = await page.locator('main').innerText();
-      expect(ONE_PLURAL.exec(quality)?.[0] ?? '', `${family} quality count noun`).toBe('');
+      expect.soft(ONE_PLURAL.exec(quality)?.[0] ?? '', `${family} quality count noun`).toBe('');
       const labels = await page.locator('.issue-row strong').allInnerTexts();
-      expect(labels.filter((l, i) => labels.indexOf(l) !== i), `${family} quality labels that read the same`).toEqual([]);
+      expect.soft(labels.filter((l, i) => labels.indexOf(l) !== i), `${family} quality labels that read the same`).toEqual([]);
       await noSideScroll(page);
       if (shots) await page.screenshot({ path: `${shots}/dev-quality-${family}-${width}.png`, fullPage: true });
     }

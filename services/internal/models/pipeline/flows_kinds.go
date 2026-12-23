@@ -710,17 +710,28 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 		f.Next = next
 	}
 	if rf.Refused != "" && flow == modelrecipe.FlowTrain {
-		f.Note = "CEAP refused the last run: " + rf.Refused + ". A scheduled run is refused again until the data holds enough examples."
+		f.Note = plain.Text("CEAP refused the last run: " + rf.Refused + ". A scheduled run is refused again until the data holds enough examples.")
 	}
 	if rf.Paused[flow] {
 		f.Note = "Paused after " + strconv.Itoa(modelrecipe.FailsToPause) + " failed runs in a row. A run you start yourself clears the pause."
 	}
-	if len(runs) == 0 {
-		return f
+	if len(runs) > 0 {
+		r.summariseRecipe(f, runs)
+		markRecipeRun(f, blocks, &runs[0], rf.Units)
 	}
-	r.summariseRecipe(f, runs)
-	markRecipeRun(f, blocks, &runs[0], rf.Units)
+	if rf.Refused != "" && flow == modelrecipe.FlowTrain {
+		markRefused(f, rf.Refused)
+	}
 	return f
+}
+
+// markRefused marks each step of a flow whose last run CEAP refused as refused, with the reason from the run's own
+// refusal record in words, so no step reads Not started or Done.
+func markRefused(f *Flow, reason string) {
+	why := plain.Text("CEAP refused the last run: " + reason + ".")
+	for i := range f.Steps {
+		f.Steps[i].State, f.Steps[i].Reason, f.Steps[i].Text = StepRefused, why, why
+	}
 }
 
 // summariseRecipe reads the last run, typical time and cost of a recipe flow from its run records.
@@ -785,13 +796,14 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run, units string)
 			}
 			continue
 		}
-		s.Text, s.Verdict, s.LastSeconds = plain.Units(plainSentence(st.Sentence), units), st.Verdict, st.Seconds
-		switch st.State {
+		state, text := modelrecipe.Shown(st, units)
+		s.Text, s.Verdict, s.LastSeconds = text, st.Verdict, st.Seconds
+		switch state {
 		case modelrecipe.RunPassed, "carried":
 			s.State = StepDoneState
 			markOutcome(s, b, st.Sentence)
-		case "skipped":
-			s.State = StepSkippedInDry
+		case modelrecipe.RunSkipped:
+			s.State, s.Reason = StepSkippedInDry, text
 		case modelrecipe.RunFailed:
 			s.State, s.Reason, s.Next = StepFailedState, plain.Units(plain.Failure(cmp.Or(st.Sentence, run.Error, genericFailure.Words)), units), "Open the recipe and run this block again."
 			s.Text = s.Reason

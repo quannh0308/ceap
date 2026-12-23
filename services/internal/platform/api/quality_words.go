@@ -55,3 +55,12 @@ func countNoun(n int, plural string) string {
 	}
 	return plural
 }
+
+// fitCountNouns gives each issue the count noun that fits its number, whatever check wrote it: 1 problem, 2 problems.
+func fitCountNouns(issues []gen.QualityIssue) {
+	for i := range issues {
+		if issues[i].Count == 1 {
+			issues[i].Unit = singularUnit(issues[i].Unit)
+		}
+	}
+}

@@ -62,7 +62,7 @@ test('a block rolls back to an earlier accepted version in one click', async () 
 
 const run = (over: Partial<RecipeRun>): RecipeRun => ({ flow: 'score', runId: 'r', state: 'passed', recipeVersion: 1, mode: 'run', blocks: [], startedAt: '2026-12-21T02:00:00Z', ...over });
 
-test('block states come from the run records: running, failed with its words, paused and off', () => {
+test('block states come from the run records: running, failed with its words, paused and skipped', () => {
   const blocks = ['score', 'store', 'monitor'] as const;
   const running = run({ state: 'running', blocks: [{ block: 'score', state: 'passed' }] });
   expect(viewBlock([running], 'score', 'store', [...blocks]).state).toBe('running');
@@ -70,7 +70,7 @@ test('block states come from the run records: running, failed with its words, pa
   const failed = run({ state: 'failed', error: 'undeclared read: zoneMap', blocks: [{ block: 'score', state: 'failed' }] });
   expect(viewBlock([failed], 'score', 'score', [...blocks])).toMatchObject({ state: 'failed', reason: 'Undeclared read: zoneMap' });
   expect(viewBlock([run({ state: 'failed', error: 'paused after 3 failed runs' })], 'score', 'score', [...blocks]).state).toBe('paused');
-  expect(viewBlock([run({ blocks: [{ block: 'score', state: 'skipped' }] })], 'score', 'score', [...blocks]).state).toBe('off');
+  expect(viewBlock([run({ blocks: [{ block: 'score', state: 'skipped' }] })], 'score', 'score', [...blocks]).state).toBe('skipped');
   expect(viewBlock([], 'score', 'score', [...blocks]).state).toBe('ready');
 });
 

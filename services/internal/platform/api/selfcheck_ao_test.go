@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 )
 
@@ -53,5 +54,19 @@ func TestThePipelineCheckFlagsARefusedRunNotShownRefused(t *testing.T) {
 	flow.Steps[0].State = gen.FlowStepStateRefused
 	if !allRefused(&flow) || refused[flow.Id] == "" {
 		t.Error("a step marked refused reads refused")
+	}
+}
+
+func TestTheStateLineNamesAModelOnlyWhenTheFamilyHasOne(t *testing.T) {
+	live := &gen.RecipeLive{RecipeVersion: 1}
+	m := modelFacts{outcome: "club_renewal", refused: "the train window has 12 positives"}
+	got := stateWords(mr.Recipe{}, live, nil, m)
+	if got != "Live, no model in use yet: CEAP refused its last run: the train window has 12 positives." || len(stateHits(got, m)) != 0 {
+		t.Errorf("stateWords = %q", got)
+	}
+	issues := []gen.QualityIssue{{Label: "Recipe A", Count: 1, Unit: "problems"}, {Label: "B", Count: 2, Unit: "pages"}}
+	fitCountNouns(issues)
+	if issues[0].Unit != "problem" || issues[1].Unit != "pages" || qualityListIssue("club", issues) != nil {
+		t.Errorf("count nouns %+v", issues)
 	}
 }

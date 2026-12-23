@@ -26,6 +26,7 @@ const (
 	StepFailedState   = "failed"
 	StepWaiting       = "waiting_for_you"
 	StepSkippedInDry  = "skipped"
+	StepRefused       = "refused"
 	maxProposed       = 3
 	typicalRuns       = 10
 	minTypicalRuns    = 3

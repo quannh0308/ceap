@@ -4,6 +4,7 @@ package plain
 
 import (
 	"fmt"
+	"math"
 	"regexp"
 	"slices"
 	"strconv"
@@ -94,11 +95,12 @@ func Text(s string) string {
 	s = isoTime.ReplaceAllStringFunc(s, isoWords)
 	s = oneMany.ReplaceAllString(s, "1 $1")
 	s = plainPoints.ReplaceAllString(s, "$1 percentage points more often than a random pick of the same size")
+	s = metricWords(s)
 	s = usdMills.ReplaceAllStringFunc(s, func(m string) string {
 		p := usdMills.FindStringSubmatch(m)
 		return cents(p[1]) + mills.ReplaceAllStringFunc(p[2], cents)
 	})
-	return counts(s)
+	return dropRepeats(counts(s))
 }
 
 var mills = regexp.MustCompile(`\d+\.\d{3,}`)
@@ -238,17 +240,19 @@ var (
 
 var (
 	unitCount   = regexp.MustCompile(`\b(\d[\d,]*) (scored )?units\b`)
-	plainPoints = regexp.MustCompile(`([+-]?\d+(?:\.\d+)?) points more often than a random pick`)
+	plainPoints = regexp.MustCompile(`([+-]?\d+(?:\.\d+)?) points more often than a random pick(?: of the same size)?`)
 )
 
-// Units names the units a line counts by the recipe's own noun, so a line a block wrote before it knew the noun
-// ("Picked 140 of 15,190 units") reads "Picked 140 of 15,190 zone-hours".
+// Units names the units a line counts or speaks of by the recipe's own noun, so a line a block wrote before it knew
+// the noun ("Picked 140 of 15,190 units", "leaves out opted-out units") reads by it.
 func Units(line, noun string) string {
 	if noun == "" || noun == "units" {
 		return line
 	}
-	return unitCount.ReplaceAllString(line, "${1} ${2}"+noun)
+	return bareUnit.ReplaceAllString(unitCount.ReplaceAllString(line, "${1} ${2}"+noun), noun)
 }
+
+var bareUnit = regexp.MustCompile(`\bunits\b`)
 
 // BlankName says whether a line was written with a blank where a name should be, such as "the  rule".
 func BlankName(s string) bool { return blankName.MatchString(s) || twoSpace.MatchString(s) }
@@ -372,3 +376,74 @@ func CheckedNothing(line string) bool { return checkedNothing.MatchString(line) 
 func Stock(line string) bool {
 	return strings.TrimSpace(line) != "" && !stockDigit.MatchString(line) && !emptyResult.MatchString(line)
 }
+
+var (
+	aucVsRule = regexp.MustCompile(`\bAUC (\d(?:\.\d+)?) vs rule (\d(?:\.\d+)?)(?: \(gap ([+-]?\d(?:\.\d+)?) to ([+-]?\d(?:\.\d+)?)\))?`)
+	aucAlone  = regexp.MustCompile(`\bAUC (\d(?:\.\d+)?)`)
+	prAUC     = regexp.MustCompile(`\bPR-AUC (?:gap )?`)
+	codeWords = []struct {
+		re    *regexp.Regexp
+		words string
+	}{
+		{regexp.MustCompile(`\bWAPE\b`), "off by"}, {regexp.MustCompile(`\bPSI\b`), "score drift"},
+		{regexp.MustCompile(`\bMAE\b`), "average miss"}, {regexp.MustCompile(`\bRMSE\b`), "typical miss"},
+	}
+)
+
+// metricWords says a model metric by what it measures, from the metric's own definition, so no metric code reaches an
+// owner: an AUC is the share of pairs ranked the right way round, a WAPE is how far off the total is.
+func metricWords(s string) string {
+	s = aucVsRule.ReplaceAllStringFunc(s, func(m string) string {
+		p := aucVsRule.FindStringSubmatch(m)
+		out := fmt.Sprintf("it ranks %s of 100 pairs the right way round against the rule's %s", pairs(p[1]), pairs(p[2]))
+		if p[3] != "" {
+			out += fmt.Sprintf(" (%s to %s pairs ahead)", pairs(p[3]), pairs(p[4]))
+		}
+		return out
+	})
+	s = aucAlone.ReplaceAllStringFunc(s, func(m string) string {
+		return "it ranks " + pairs(aucAlone.FindStringSubmatch(m)[1]) + " of 100 pairs the right way round"
+	})
+	s = prAUC.ReplaceAllStringFunc(s, func(m string) string {
+		if strings.HasSuffix(m, "gap ") {
+			return "lead in finding the rare outcome over the rule, "
+		}
+		return "score for finding the rare outcome "
+	})
+	for _, c := range codeWords {
+		s = c.re.ReplaceAllString(s, c.words)
+	}
+	return s
+}
+
+// pairs is an AUC or an AUC gap as pairs in 100, rounded to a whole pair.
+func pairs(v string) string {
+	f, _ := strconv.ParseFloat(v, 64)
+	return strconv.FormatFloat(math.Round(100*f), 'f', 0, 64)
+}
+
+// dropRepeats says once a phrase a line says twice in a row, so a rewording applied to its own output reads the same.
+func dropRepeats(s string) string {
+	for _, r := range Repeats(s) {
+		re := regexp.MustCompile(`(?i)\b(` + regexp.QuoteMeta(r) + `) ` + regexp.QuoteMeta(r) + `\b`)
+		s = re.ReplaceAllString(s, "$1")
+	}
+	return s
+}
+
+// Added says where a step's added rows come from when it wrote more rows than it read and its line does not say: the
+// rows it adds are held out of the picks so the effect can be measured, by the recipe's own noun.
+func Added(line string, in, out int64, noun string) string {
+	if in <= 0 || out <= in || addsWord.MatchString(line) {
+		return line
+	}
+	if noun == "" {
+		noun = "units"
+	}
+	return strings.TrimSpace(line) + fmt.Sprintf(" It added %d held-out %s that were not picked, so the effect can be measured.", out-in, noun)
+}
+
+var addsWord = regexp.MustCompile(`(?i)\badd(?:s|ed)?\b`)
+
+// NothingDone is the line of a step that read and wrote no rows and left only stock text: it did nothing on this data.
+const NothingDone = "This step read and wrote no rows for this recipe; the step after it does this work."

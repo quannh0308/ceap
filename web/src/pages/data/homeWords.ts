@@ -18,8 +18,11 @@ export const SEVERITY: Record<string, { label: string; tone: Tone; hint: string 
 
 type Issue = DataHome['quality']['issues'][number];
 
-/** describeIssueShare names the table and the denominator of an issue: "782,812 of 1,056,320 transactions in fin_trans (74.1%)". */
+/** describeIssueShare says an issue's count and, when it counts a table's rows, its denominator and share: "782,812 of
+ * 1,056,320 transactions (74.1%)". An issue with no rows and no share, such as one on
+ * CEAP's own work, shows its count alone. */
 export function describeIssueShare(i: Issue): string {
+  if (!i.of && !i.share) return `${count(i.count)} ${i.unit}`;
   const of = i.of ? ` of ${count(i.of)}` : '';
   return `${count(i.count)}${of} ${i.unit} (${percent(i.share)})`;
 }

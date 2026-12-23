@@ -77,8 +77,9 @@ func judge(p *Pack, o *Outcome, tables []TableFacts) Answer {
 	t, missing := findTable(p, o, tables)
 	if missing != "" {
 		a.State, a.Missing = StateMissing, missing
-		a.Reason = "needs " + missing
-		a.Next = "Load " + missing + " and confirm it"
+		named := strings.ReplaceAll(missing, "_", " ")
+		a.Reason = "needs " + named
+		a.Next = "Load " + named + " and confirm it"
 		return a
 	}
 	a.Dataset = t.Dataset

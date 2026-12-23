@@ -589,7 +589,7 @@ func countRefused(f home.Family, m gen.LearnedModel) gen.LearnedModel {
 			continue
 		}
 		m.Examples = t.Rows
-		text := fmt.Sprintf(" Counts: %s in %s", home.CountOf(t.Rows, f.Noun(t.Dataset)), t.Dataset)
+		text := fmt.Sprintf(" Counts: %s in the %s table", home.CountOf(t.Rows, f.Noun(t.Dataset)), strings.ReplaceAll(t.Dataset, "_", " "))
 		if c, ok := t.Column("status"); ok && len(c.TopValues) > 0 && len(c.TopValues) <= 10 {
 			values := slices.Clone(c.TopValues)
 			slices.SortFunc(values, func(x, y dataset.TopValue) int { return strings.Compare(x.Value, y.Value) })

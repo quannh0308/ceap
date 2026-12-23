@@ -12,13 +12,17 @@ import (
 )
 
 // stateWords is a recipe's state line, by one rule the recipe list, the recipe page and the page check share: from its
-// live pointer, its newest learn run's judge and its newest measure's verdict.
-func stateWords(r mr.Recipe, live *gen.RecipeLive, runs []gen.RecipeRun) string {
+// live pointer, its newest learn run's judge, the model facts the hidden reason and the Pipeline read, and its newest
+// measure's verdict. A recipe that scores with its family's outcome model names that model only when one was learned.
+func stateWords(r mr.Recipe, live *gen.RecipeLive, runs []gen.RecipeRun, m modelFacts) string {
 	if live == nil {
 		return "Not live yet: it runs only after you accept it."
 	}
 	if judge, failed := latestJudge(runs); failed {
 		return "Live, but its latest model did not pass its check: " + judgeReason(judge)
+	}
+	if m.outcome != "" && !m.learned {
+		return "Live, no model in use yet: " + m.noModelWhy() + "."
 	}
 	model := fmt.Sprintf("model %d", live.ModelVersion)
 	if train, _ := mr.Settings[mr.TrainSettings](r.Block(mr.BlockTrain)); live.ModelVersion == 0 && train.Model != "" {

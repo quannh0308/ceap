@@ -148,3 +148,18 @@ func TestARefusedOutcomeSaysItsScheduledRunIsRefusedAgain(t *testing.T) {
 		t.Fatalf("%+v", f)
 	}
 }
+
+func TestARefusedTrainRunShowsEachStepRefusedWithTheReason(t *testing.T) {
+	in := &FlowInput{Stage: "dev", Family: home.Family{ID: "club"}, Now: flowNow, Recipes: []RecipeFlow{{
+		ID: "renewals", Title: "Members who renew", Schedules: map[string]string{mr.FlowTrain: "weekly MON 02:00"}, Refused: "the train window has 12 positives and 40 negatives",
+	}}}
+	f := recipeFlowNamed(ReadFlows(context.Background(), &fakeLive{states: liveStates()}, in), "recipe-train:renewals")
+	if f == nil || len(f.Steps) == 0 {
+		t.Fatalf("no train flow %+v", f)
+	}
+	for _, s := range f.Steps {
+		if s.State != StepRefused || !strings.Contains(s.Reason, "CEAP refused the last run: the train window has 12 positives") {
+			t.Fatalf("step %+v", s)
+		}
+	}
+}

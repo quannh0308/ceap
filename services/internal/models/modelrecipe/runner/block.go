@@ -12,6 +12,7 @@ import (
 	"github.com/aws/smithy-go"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 )
 
 type Counts struct {
@@ -202,7 +203,10 @@ func (r *Runner) blockInput(ctx context.Context, req Request) (*BlockInput, erro
 
 func (r *Runner) envelope(bi *BlockInput, out Output, started time.Time) Envelope {
 	c, _ := mr.ContractOf(bi.Block)
-	if out.State == "" {
+	switch {
+	case out.State == "" && plain.CheckedNothing(out.Sentence):
+		out.State = mr.RunSkipped
+	case out.State == "":
 		out.State = mr.RunPassed
 	}
 	if out.Data == nil {

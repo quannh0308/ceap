@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button';
 import { Card } from '../../ui/Surfaces';
 import { useProposeBlock, useStartRecipeRun } from './recipeQueries';
 import {
-  BLOCK_ROLES, BLOCK_TITLES, CHAINS, blockSettings, blockFacts, blockVersions, isFinder, isSwappable, liveVersion, newestVersion, plainSentence,
+  BLOCK_TITLES, blockRole, CHAINS, blockSettings, blockFacts, blockVersions, isFinder, isSwappable, liveVersion, newestVersion, plainSentence,
   proposedVersion, settingsDiff, settingLabel, settingsWords, sourceWords, viewBlock,
   type BlockName, type BlockView, type RecipeDetail, type RecipeJson,
 } from './recipeWords';
@@ -162,7 +162,8 @@ function lastView(detail: RecipeDetail, block: BlockName) {
 }
 
 function lastTitle(view: BlockView): string {
-  const lost = view.block?.verdict === 'lost' ? ', worse than the baseline' : '';
+  const verdicts: Record<string, string> = { lost: ', worse than the baseline', beat: ', beat the baseline' };
+  const lost = verdicts[view.block?.verdict ?? ''] ?? '';
   return `Last run: ${view.state}${lost}${view.run?.mode === 'practice' ? ', practice' : ''}`;
 }
 
@@ -188,7 +189,7 @@ export function BlockDetail({ family, recipeId, detail, block, me }: DetailProps
   const b = recipe.blocks?.[block];
   return (
     <Card title={`${BLOCK_TITLES[block]} block`} label="Block detail" actions={<Link to={`/data/${family}/recipes/${recipeId}`}>Close</Link>}>
-      <p>{`${BLOCK_ROLES[block]} Filled by ${sourceWords(b?.source)}.`}</p>
+      <p>{`${blockRole(block, recipe.unit?.kind)} Filled by ${sourceWords(b?.source)}.`}</p>
       <p>{detail.words.find((w) => w.block === block)?.sentence}</p>
       <SettingsList settings={b?.settings} />
       <LastRun detail={detail} block={block} me={me} />

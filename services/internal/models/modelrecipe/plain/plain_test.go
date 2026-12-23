@@ -81,3 +81,35 @@ func TestRepeatsFindsAWordOrPhraseSaidTwiceInARow(t *testing.T) {
 		}
 	}
 }
+
+func TestMetricCodesReadAsWhatTheyMeasureAndRewordingIsIdempotent(t *testing.T) {
+	for raw, want := range map[string]string{
+		"Trained on 900 rows; AUC 0.792 vs rule 0.722 (gap +0.057 to +0.083); top-10% gain 12%.": "Trained on 900 rows; it ranks 79 of 100 pairs the right way round against the rule's 72 (6 to 8 pairs ahead); top-10% gain 12%.",
+		"WAPE 11.2% on visits, days 1-7": "off by 11.2% on visits, days 1-7",
+		"The picks reached it +4.3 points more often than a random pick of the same size.": "The picks reached it +4.3 percentage points more often than a random pick of the same size.",
+		"It it forecasts visits.": "It forecasts visits.",
+	} {
+		got := plain.Text(raw)
+		if got != want {
+			t.Errorf("Text(%q) =\n %q, want\n %q", raw, got, want)
+		}
+		if again := plain.Text(got); again != got {
+			t.Errorf("Text is not idempotent: %q then %q", got, again)
+		}
+		if leaks := plain.PageLeaks(got); len(leaks) > 0 {
+			t.Errorf("Text(%q) leaves %+v", raw, leaks)
+		}
+	}
+}
+
+func TestAddedNamesTheRowsAStepAddedAndUnitsTakeTheNoun(t *testing.T) {
+	if got := plain.Added("Wrote 140 treated and 140 held out.", 140, 280, "club visits"); !strings.Contains(got, "It added 140 held-out club visits") {
+		t.Errorf("Added = %q", got)
+	}
+	if got := plain.Added("Kept 5 of 6.", 6, 5, "visits"); got != "Kept 5 of 6." {
+		t.Errorf("a step that wrote fewer rows is left as it is: %q", got)
+	}
+	if got := plain.Units("It leaves out opted-out units and 4 units with no score.", "members"); got != "It leaves out opted-out members and 4 members with no score." {
+		t.Errorf("Units = %q", got)
+	}
+}

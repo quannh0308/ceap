@@ -303,7 +303,7 @@ func wordsOf(r mr.Recipe) []gen.RecipeSentence {
 		if source == "" {
 			source = mr.SourceWords(mr.SourceDefault)
 		}
-		out = append(out, gen.RecipeSentence{Block: w.Block, Sentence: plain.Text(w.Sentence), Source: &source})
+		out = append(out, gen.RecipeSentence{Block: w.Block, Sentence: plain.Units(plain.Text(w.Sentence), mr.UnitPlural(r.Unit.Kind)), Source: &source})
 	}
 	return out
 }
@@ -361,9 +361,10 @@ func (s *Server) finishRecipe(ctx context.Context, f home.Family, r mr.Recipe, v
 		}
 		out.Runs = append(out.Runs, finder...)
 	}
-	state := stateWords(r, out.Live, out.Runs)
+	facts := s.modelFactsOf(ctx, s.deps.Recipes, r, out.Live)
+	state := stateWords(r, out.Live, out.Runs, facts)
 	out.State = &state
-	s.checkRecipePage(ctx, r.Family, plainTitle(f, r.Title), out, runWordsOf(r), s.modelFactsOf(ctx, s.deps.Recipes, r, out.Live))
+	s.checkRecipePage(ctx, r.Family, plainTitle(f, r.Title), out, runWordsOf(r), facts)
 	return nil
 }
 
@@ -440,11 +441,9 @@ func recipeRunOf(r mr.Run, w runWords) gen.RecipeRun {
 		if !ok {
 			continue
 		}
-		cost, sentence := float32(st.CostUSD), plain.Units(plain.Text(st.Sentence), units)
-		if st.State == mr.RunFailed {
-			sentence = plain.Units(plain.Failure(st.Sentence), units)
-		}
-		row := gen.RecipeBlockState{Block: b, State: st.State, CostUsd: &cost, In: &st.In, Out: &st.Out, Rejected: &st.Rejected, Sentence: &sentence, Seconds: someSeconds(st.Seconds)}
+		cost := float32(st.CostUSD)
+		state, sentence := mr.Shown(st, units)
+		row := gen.RecipeBlockState{Block: b, State: state, CostUsd: &cost, In: &st.In, Out: &st.Out, Rejected: &st.Rejected, Sentence: &sentence, Seconds: someSeconds(st.Seconds)}
 		if v := cmpVerdict(st.Verdict, b, sentence, w.wantHigh); v != "" {
 			verdict := gen.RecipeBlockStateVerdict(v)
 			row.Verdict = &verdict

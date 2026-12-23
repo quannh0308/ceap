@@ -53,7 +53,7 @@ func TestTheBriefReadsTheLiveForecastsMeasuredErrorFromItsJudgeOutput(t *testing
 	}
 	list, _ := g.s.ListRecipes(ctx, gen.ListRecipesRequestObject{Id: "shop_orders"})
 	row := list.(gen.ListRecipes200JSONResponse).Recipes[0]
-	if row.ChampionMetric == nil || *row.ChampionMetric != "WAPE 18.3% on rides, days 1-7" {
+	if row.ChampionMetric == nil || *row.ChampionMetric != "off by 18.3% on rides, days 1-7" {
 		t.Fatalf("%+v", row.ChampionMetric)
 	}
 }

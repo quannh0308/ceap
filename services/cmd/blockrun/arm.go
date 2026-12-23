@@ -5,6 +5,7 @@ import (
 	"fmt"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 )
 
@@ -39,7 +40,8 @@ func runArm(ctx context.Context, b *runner.BlockInput) (runner.Output, error) {
 	treated, holdout := armCounts(list)
 	out := map[string]any{"targetList": tableRef(lakeTable(b.Recipe.Family, "targets", b.Recipe.RecipeID), key), "listDate": listDate(b.Flow),
 		"treated": treated, "holdout": holdout}
-	words := fmt.Sprintf("Wrote the list of %s: %d treated and %d held out.", listDate(b.Flow), treated, holdout)
+	words := plain.Added(fmt.Sprintf("Wrote the list of %s: %d treated and %d held out.", listDate(b.Flow), treated, holdout),
+		int64(len(picked)), int64(len(list)), mr.UnitPlural(b.Recipe.Unit.Kind))
 	return runner.Output{Data: out, Counts: runner.Counts{In: int64(len(picked)), Out: int64(len(list))}, Sentence: words}, nil
 }
 

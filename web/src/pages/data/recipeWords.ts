@@ -45,11 +45,20 @@ export const BLOCK_ROLES: Record<BlockName, string> = {
   data: 'Reads the rows the model learns from.', features: 'Builds the inputs the model sees.', target: 'Says what the model learns to predict.',
   train: 'Trains a new model.', judge: 'Checks the new model against its bar.', accept: 'Makes the new model live once it passes.',
   score: 'Scores each unit with the live model.', store: 'Keeps the scores.', monitor: 'Watches the scores for drift.',
-  filter: 'Drops units that may not be asked.', select: 'Picks the targets.', arm: 'Holds some back so the result can be measured.',
+  filter: 'Drops the units that may not be asked.', select: 'Picks the targets.', arm: 'Holds some back so the result can be measured.',
   send: 'Sends the list to its destination.', measure: 'Measures what the list changed.',
   setup: 'Sets up a fair test of a change.', trial: 'Runs the change on the same data.', compare: 'Compares the change with the live recipe.',
   promote: 'Offers the change for Accept when it wins.',
 };
+
+/** blockRole says what a block is for, by the plural of the recipe's own unit kind when it has one, so a recipe of
+ * customers reads "Drops the customers that may not be asked". */
+export function blockRole(block: BlockName, kind?: string): string {
+  const role = BLOCK_ROLES[block];
+  const units = kind ? (UNIT_WORDS[kind] ?? `${kind.replace(/_/g, ' ')}s`) : '';
+  if (!units || units === 'units') return role;
+  return role.replace(/\bunits\b/g, units).replace(/\beach unit\b/g, `each of the ${units}`);
+}
 
 const SWAPPABLE: Record<string, BlockName[]> = {
   forecast: ['data', 'features', 'target', 'filter', 'select', 'send', 'measure'],
@@ -92,10 +101,10 @@ export function sourceWords(source?: string): string {
   return SOURCE_WORDS[source ?? 'default'] ?? 'CEAP default';
 }
 
-export type BlockStateName = 'ready' | 'running' | 'passed' | 'failed' | 'waiting for accept' | 'waiting for approval' | 'paused' | 'off';
+export type BlockStateName = 'ready' | 'running' | 'passed' | 'skipped' | 'failed' | 'waiting for accept' | 'waiting for approval' | 'paused' | 'off';
 
 export const STATE_TONES: Record<BlockStateName, Tone> = {
-  ready: 'neutral', running: 'primary', passed: 'success', failed: 'error', 'waiting for accept': 'warning', 'waiting for approval': 'warning', paused: 'warning', off: 'neutral',
+  ready: 'neutral', running: 'primary', passed: 'success', skipped: 'neutral', failed: 'error', 'waiting for accept': 'warning', 'waiting for approval': 'warning', paused: 'warning', off: 'neutral',
 };
 
 export interface BlockView {
@@ -120,7 +129,7 @@ function waitState(block: BlockName): BlockStateName {
   return block === 'send' ? 'waiting for approval' : 'waiting for accept';
 }
 
-const RECORD_STATES: Record<string, BlockStateName> = { passed: 'passed', carried: 'passed', failed: 'failed', skipped: 'off' };
+const RECORD_STATES: Record<string, BlockStateName> = { passed: 'passed', carried: 'passed', failed: 'failed', skipped: 'skipped' };
 
 function viewRecord(run: RecipeRun, rec: RecipeBlockState, block: BlockName): BlockView {
   const state = rec.state === 'waiting' ? waitState(block) : (RECORD_STATES[rec.state] ?? 'running');
@@ -406,7 +415,7 @@ function objectWords(v: object, key: string): string {
   if (key === 'plan') return planWords(v as OrdersPlan);
   if (key === 'rules' && 'rule' in v) {
     const r = v as { name?: string; rule?: string };
-    return `keep only rows where ${r.rule ?? ''} (the ${(r.name ?? 'rule').replace(/_/g, ' ')} rule)`;
+    return `keep only ${ruleWords(r.rule ?? '')} (the ${(r.name ?? 'rule').replace(/_/g, ' ')} rule)`;
   }
   const parts = Object.entries(v as Record<string, unknown>).map(([k, x]) => `${settingName(k)} ${settingWords(x, k)}`);
   return parts.length === 0 ? 'none' : parts.join('; ');
@@ -426,7 +435,29 @@ const STRING_SETTINGS: Record<string, (v: string) => string> = {
 };
 
 function stringWords(v: string, key: string): string {
-  return VALUE_WORDS[key]?.[v] ?? STRING_SETTINGS[key]?.(v) ?? v.replace(/_/g, ' ');
+  return VALUE_WORDS[key]?.[v] ?? STRING_SETTINGS[key]?.(v) ?? (RULE_SHAPE.test(v) ? ruleWords(v) : v.replace(/_/g, ' '));
+}
+
+const RULE_SHAPE = /(?:>=|<=|!=|<>|=|>|<)|\bis (?:not )?null\b|\bin \(/i;
+const RULE_NULL = /\b([a-z_][a-z0-9_]*) is (not )?null\b/gi;
+const RULE_IN = /\b([a-z_][a-z0-9_]*) (not )?in \(([^)]*)\)/gi;
+const RULE_CMP = /([A-Za-z_][A-Za-z0-9_]*)\s*(>=|<=|!=|<>|=|>|<)\s*('[^']*'|[^\s()]+)/g;
+const CMP_WORDS: Record<string, string> = { '>=': 'is at least', '<=': 'is at most', '!=': 'is not', '<>': 'is not', '=': 'is', '>': 'is more than', '<': 'is less than' };
+
+/** ruleWords says a rule expression over any table's columns from the expression's own shape, as the server's wording
+ * layer does: "invoice is not null" reads "rows with an invoice", "churn = 'true'" reads "rows where churn is true". */
+export function ruleWords(expr: string): string {
+  const e = expr.trim();
+  const only = /^([a-z_][a-z0-9_]*) is (not )?null$/i.exec(e);
+  if (only) {
+    const col = only[1].replace(/_/g, ' ');
+    return only[2] ? `rows with ${/^[aeiou]/i.test(col) ? 'an' : 'a'} ${col}` : `rows with no ${col}`;
+  }
+  const said = e.replace(RULE_NULL, (_m, c: string, not?: string) => `${c} is ${not ? 'set' : 'blank'}`)
+    .replace(RULE_IN, (_m, c: string, not: string | undefined, vals: string) => `${c} is ${not ? 'not ' : ''}${vals.split(',').map((v) => v.trim().replace(/^'|'$/g, '')).join(' or ')}`)
+    .replace(RULE_CMP, (_m, c: string, op: string, v: string) => `${c} ${CMP_WORDS[op]} ${v.replace(/^'|'$/g, '')}`)
+    .replace(/ \* /g, ' times ').replace(/ AND /g, ' and ').replace(/ OR /g, ' or ');
+  return `rows where ${said.replace(/_/g, ' ')}`;
 }
 
 /** scalarWords says one setting value: a yes or no, a share, a known value in words, or a key with its underscores as
