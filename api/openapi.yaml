@@ -5030,7 +5030,7 @@ components:
         out: { type: integer, format: int64 }
         rejected: { type: integer, format: int64 }
         sentence: { type: string }
-        verdict: { type: string, enum: [beat, lost], description: "How the block's result compares with its baseline, from the block's own output" }
+        verdict: { type: string, enum: [beat, lost, passed, failed], description: "How the block's result compares with its baseline, or whether its own check passed, from the block's own output; a missing verdict reads as ran" }
         seconds: { type: integer, format: int64, description: "How long the block ran, from its output's start and end" }
     RecipeRun:
       type: object

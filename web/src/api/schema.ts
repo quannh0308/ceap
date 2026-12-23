@@ -3037,10 +3037,10 @@ export interface components {
             rejected?: number;
             sentence?: string;
             /**
-             * @description How the block's result compares with its baseline, from the block's own output
+             * @description How the block's result compares with its baseline, or whether its own check passed, from the block's own output; a missing verdict reads as ran
              * @enum {string}
              */
-            verdict?: "beat" | "lost";
+            verdict?: "beat" | "lost" | "passed" | "failed";
             /**
              * Format: int64
              * @description How long the block ran, from its output's start and end

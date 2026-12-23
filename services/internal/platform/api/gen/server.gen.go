@@ -1569,8 +1569,10 @@ func (e RecipeBlockProposalSource) Valid() bool {
 
 // Defines values for RecipeBlockStateVerdict.
 const (
-	RecipeBlockStateVerdictBeat RecipeBlockStateVerdict = "beat"
-	RecipeBlockStateVerdictLost RecipeBlockStateVerdict = "lost"
+	RecipeBlockStateVerdictBeat   RecipeBlockStateVerdict = "beat"
+	RecipeBlockStateVerdictFailed RecipeBlockStateVerdict = "failed"
+	RecipeBlockStateVerdictLost   RecipeBlockStateVerdict = "lost"
+	RecipeBlockStateVerdictPassed RecipeBlockStateVerdict = "passed"
 )
 
 // Valid indicates whether the value is a known member of the RecipeBlockStateVerdict enum.
@@ -1578,7 +1580,11 @@ func (e RecipeBlockStateVerdict) Valid() bool {
 	switch e {
 	case RecipeBlockStateVerdictBeat:
 		return true
+	case RecipeBlockStateVerdictFailed:
+		return true
 	case RecipeBlockStateVerdictLost:
+		return true
+	case RecipeBlockStateVerdictPassed:
 		return true
 	default:
 		return false
@@ -7188,11 +7194,11 @@ type RecipeBlockState struct {
 	Sentence *string `json:"sentence,omitempty"`
 	State    string  `json:"state"`
 
-	// Verdict How the block's result compares with its baseline, from the block's own output
+	// Verdict How the block's result compares with its baseline, or whether its own check passed, from the block's own output; a missing verdict reads as ran
 	Verdict *RecipeBlockStateVerdict `json:"verdict,omitempty"`
 }
 
-// RecipeBlockStateVerdict How the block's result compares with its baseline, from the block's own output
+// RecipeBlockStateVerdict How the block's result compares with its baseline, or whether its own check passed, from the block's own output; a missing verdict reads as ran
 type RecipeBlockStateVerdict string
 
 // RecipeCreate defines model for RecipeCreate.
