@@ -170,7 +170,7 @@ func (s *Server) recipeModelRow(ctx context.Context, lr *liveRecipe) portfolio.R
 		health = portfolio.Health{State: "healthy", Reason: line}
 	}
 	return portfolio.Row{Ref: lr.Ref, Name: lr.Title, Path: "learned", Family: lr.Family, Version: lr.Live.Champion.Version,
-		Outcome: plain.Text("It " + mr.Learns(lr.Recipe) + "."), Verdict: verdict, Decider: "model", Health: health,
+		Outcome: plain.Units(plain.Text(mr.TargetWords(lr.Recipe)), mr.UnitPlural(lr.Recipe.Unit.Kind)), Verdict: verdict, Decider: "model", Health: health,
 		AtStake: portfolio.AtStake{Unit: mr.UnitPlural(lr.Recipe.Unit.Kind), Text: "not counted for a recipe yet"},
 		Link:    "/data/" + lr.Family + "/recipes/" + lr.RecipeID}
 }

@@ -6,6 +6,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 )
 
 // Fit is CEAP's own check that a recipe can work as its title says, on any family: its score flow has a select rule
@@ -87,8 +89,8 @@ func targetFit(r Recipe) []Problem {
 	rules := slices.Concat([]NamedRule{{Name: "population", Rule: data.Population}}, data.Filters, filter.Rules)
 	for _, rule := range rules {
 		if part := removesTarget(rule.Rule, want); part != "" {
-			return []Problem{{Field: "blocks.target.settings.condition", Reason: fmt.Sprintf("the data rule %q keeps no row where %s, so the recipe has no example of its outcome to learn from",
-				part, strings.TrimSpace(t.Condition))}}
+			return []Problem{{Field: "blocks.target.settings.condition", Reason: fmt.Sprintf("the data rule that keeps only rows %s leaves no row %s, so the recipe has no example of its outcome to learn from",
+				plain.Rule(part), plain.Rule(strings.TrimSpace(t.Condition)))}}
 		}
 	}
 	return nil
@@ -280,6 +282,17 @@ func listOf(items []string) string {
 }
 
 // Learns says in a few words what a recipe learns, from its target block, for a line that names it.
+// TargetWords is the sentence a recipe's target block says, "It learns which buyers order again within 90 days.", as
+// a Models row states what the model does.
+func TargetWords(r Recipe) string {
+	for _, w := range Words(r) {
+		if w.Block == BlockTarget {
+			return w.Sentence
+		}
+	}
+	return "It learns what its target block names."
+}
+
 func Learns(r Recipe) string {
 	for _, w := range Words(r) {
 		if w.Block == BlockTarget {

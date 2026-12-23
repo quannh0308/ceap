@@ -701,6 +701,7 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 	}
 	for i, b := range blocks {
 		f.Steps[i].Link = RecipeFlowLink(r.in.Family.ID, rf.ID, b)
+		f.Steps[i].Name = plain.Units(f.Steps[i].Name, rf.Units)
 	}
 	schedule := rf.Schedules[flow]
 	if flow == modelrecipe.FlowTrain || flow == modelrecipe.FlowScore {

@@ -51,12 +51,17 @@ export const BLOCK_ROLES: Record<BlockName, string> = {
   promote: 'Offers the change for Accept when it wins.',
 };
 
+/** unitPlural is the plural of a recipe's unit kind, "units" when it has none. */
+export function unitPlural(kind?: string): string {
+  return kind ? (UNIT_WORDS[kind] ?? `${kind.replace(/_/g, ' ')}s`) : 'units';
+}
+
 /** blockRole says what a block is for, by the plural of the recipe's own unit kind when it has one, so a recipe of
  * customers reads "Drops the customers that may not be asked". */
 export function blockRole(block: BlockName, kind?: string): string {
   const role = BLOCK_ROLES[block];
-  const units = kind ? (UNIT_WORDS[kind] ?? `${kind.replace(/_/g, ' ')}s`) : '';
-  if (!units || units === 'units') return role;
+  const units = unitPlural(kind);
+  if (units === 'units') return role;
   return role.replace(/\bunits\b/g, units).replace(/\beach unit\b/g, `each of the ${units}`);
 }
 

@@ -249,8 +249,11 @@ func Units(line, noun string) string {
 	if noun == "" || noun == "units" {
 		return line
 	}
-	return bareUnit.ReplaceAllString(unitCount.ReplaceAllString(line, "${1} ${2}"+noun), noun)
+	line = eachUnit.ReplaceAllString(unitCount.ReplaceAllString(line, "${1} ${2}"+noun), "${1}ach of the "+noun)
+	return bareUnit.ReplaceAllString(line, noun)
 }
+
+var eachUnit = regexp.MustCompile(`\b([Ee])ach unit\b`)
 
 var bareUnit = regexp.MustCompile(`\bunits\b`)
 

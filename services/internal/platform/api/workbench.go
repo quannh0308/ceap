@@ -10,6 +10,7 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
 	"github.com/quannh0308/ceap/services/internal/models/brain"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
@@ -167,11 +168,11 @@ func convertModelRow(r *portfolio.Row) gen.ModelRow {
 	for _, d := range r.Drives {
 		drives = append(drives, gen.ModelDrive{Id: d.ID, Title: d.Title, State: d.State, Blocked: optional(d.Blocked)})
 	}
-	out := gen.ModelRow{Ref: r.Ref, Name: r.Name, Path: r.Path, Family: optional(r.Family), Program: optional(r.Program), Outcome: cmpText(r.Outcome == "", r.Name, r.Outcome),
-		Verdict: r.Verdict, Decider: r.Decider, Drives: &drives, Link: r.Link,
+	out := gen.ModelRow{Ref: r.Ref, Name: r.Name, Path: r.Path, Family: optional(r.Family), Program: optional(r.Program), Outcome: plain.Text(cmpText(r.Outcome == "", r.Name, r.Outcome)),
+		Verdict: plain.Text(r.Verdict), Decider: r.Decider, Drives: &drives, Link: r.Link,
 		AtStake: gen.AtStake{Value: r.AtStake.Value, Unit: r.AtStake.Unit, Pin: optional(r.AtStake.Pin), Text: r.AtStake.Text},
 		Trust:   gen.ModelTrustLine{Trusted: r.Trust.Trusted, Flags: append([]string{}, r.Trust.Flags...)},
-		Health:  gen.ModelHealthLine{State: r.Health.State, Reason: r.Health.Reason}}
+		Health:  gen.ModelHealthLine{State: r.Health.State, Reason: plain.Text(r.Health.Reason)}}
 	if r.Version > 0 {
 		out.Version = &r.Version
 	}

@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useApprove, useBlockOutput } from './recipeQueries';
 import {
-  BLOCK_TITLES, blockRole, STATE_TONES, blockFacts, plainSentence, rejectWords, sourceWords, whenWords,
+  BLOCK_TITLES, blockRole, unitPlural, STATE_TONES, blockFacts, plainSentence, rejectWords, sourceWords, whenWords,
   type BlockName, type BlockView,
 } from './recipeWords';
 
@@ -23,13 +23,13 @@ export interface BlockCardProps {
   unit?: string;
 }
 
-function FilterReasons({ family, recipeId, view }: { family: string; recipeId: string; view: BlockView }) {
+function FilterReasons({ family, recipeId, view, unit }: { family: string; recipeId: string; view: BlockView; unit?: string }) {
   const rejected = view.block?.rejected ?? 0;
   const output = useBlockOutput(family, recipeId, view.run?.runId, 'filter', rejected > 0);
   const data = (output.data as { data?: { rejectedBy?: Record<string, number> } } | undefined)?.data;
   const words = rejectWords(data?.rejectedBy);
   if (rejected === 0) return null;
-  return <p className="block-reasons">{words ? `Left out: ${words}.` : 'Reading why units were left out.'}</p>;
+  return <p className="block-reasons">{words ? `Left out: ${words}.` : `Reading why ${unitPlural(unit)} were left out.`}</p>;
 }
 
 function ApproveSend({ family, recipeId, view }: { family: string; recipeId: string; view: BlockView }) {
@@ -90,7 +90,7 @@ export function BlockCard({ family, recipeId, block, view, source, sentence, nex
       <p className="block-source"><Chip>{sourceWords(source)}</Chip></p>
       <p className="block-sentence">{plainSentence(blockSaid(view, block, sentence, unit), me)}</p>
       {view.reason && <p className="block-error">{plainSentence(view.reason, me)}</p>}
-      {block === 'filter' && <FilterReasons family={family} recipeId={recipeId} view={view} />}
+      {block === 'filter' && <FilterReasons family={family} recipeId={recipeId} view={view} unit={unit} />}
       <BlockTimes view={view} next={next} nextWords={nextWords} />
       {facts && <p className="block-facts">{facts}</p>}
       {approve && <ApproveSend family={family} recipeId={recipeId} view={view} />}

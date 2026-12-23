@@ -37,7 +37,7 @@ var Steps = []Step{
 	{LoopColdStart, 3, "Clean and resolve", "quality issues, status columns, personal data masked", "quality", Partial, "entity resolution across systems", "39b"},
 	{LoopColdStart, 4, "Insights", "mined facts and the questions your data can answer", "", Built, "", ""},
 	{LoopColdStart, 5, "Label and features", "labels, point-in-time features, label checks", "brain", Built, "", ""},
-	{LoopColdStart, 6, "Baseline vs model", "time-based split, AUC, calibration, the champion bar", "brain", Built, "", ""},
+	{LoopColdStart, 6, "Baseline vs model", "time-based split, ranking quality, calibration, the champion bar", "brain", Built, "", ""},
 	{LoopColdStart, 7, "Decision policy", "actions ranked by expected outcomes, holdout test", "actions", Partial, "uplift model: planned, no milestone yet", ""},
 	{LoopProduction, 1, "Monitor", "data drift and label delay per model", "/models", Built, "", ""},
 	{LoopProduction, 2, "Shadow inference", "score new data with the champion and a challenger", "/models", Built, "", ""},

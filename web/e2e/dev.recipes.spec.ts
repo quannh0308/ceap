@@ -65,7 +65,10 @@ const STOCK = ['Builds the inputs the model sees.', 'Trains a new model.', 'Chec
 
 async function rawWords(page: Page): Promise<string[]> {
   const text = await page.locator('main').innerText();
-  const hits = RAW.flatMap((r) => (r.re.exec(text) ? [`${r.kind}: ${r.re.exec(text)?.[0]}`] : []));
+  const hits = RAW.flatMap((r) => {
+    const m = r.re.exec(text);
+    return m ? [`${r.kind}: ${m[0]} in "${text.slice(Math.max(0, m.index - 60), m.index + m[0].length + 30).replace(/\s+/g, ' ')}"`] : [];
+  });
   const passedStock = await page.locator('.block-card.block-passed .block-sentence').allInnerTexts();
   const chip = /Its last measure beat the baseline/.test(text) && !/Beat the baseline/.test(text) ? ['a measure that beat the baseline shows no verdict chip'] : [];
   return [...hits, ...chip, ...passedStock.filter((s) => STOCK.includes(s.trim())).map((s) => `stock text on a passed block: ${s}`)];

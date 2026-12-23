@@ -120,3 +120,9 @@ func TestAListOfTwoItemsWithTheSameNounIsNoRepeat(t *testing.T) {
 		t.Errorf("Repeats = %v, Text = %q", r, plain.Text(line))
 	}
 }
+
+func TestEachUnitTakesTheRecipeNoun(t *testing.T) {
+	if got := plain.Units("Score each unit", "members"); got != "Score each of the members" {
+		t.Errorf("Units = %q", got)
+	}
+}

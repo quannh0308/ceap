@@ -24,10 +24,22 @@ type modelFacts struct {
 // block names an outcome: the outcome's champion, its last refusal and the table its target needs.
 func (s *Server) modelFactsOf(ctx context.Context, d RecipeDeps, r mr.Recipe, live *gen.RecipeLive) modelFacts {
 	train, _ := mr.Settings[mr.TrainSettings](r.Block(mr.BlockTrain))
-	if live == nil || live.ModelVersion != 0 || train.Model == "" || strings.Contains(train.Model, "@") {
+	if _, _, finder := finderOf(r); live == nil || live.ModelVersion != 0 || train.Model == "" || finder {
 		return modelFacts{}
 	}
 	m := modelFacts{outcome: train.Model, missing: missingData(ctx, d, r.RecipeID)}
+	if strings.Contains(train.Model, "@") {
+		if s.deps.Models.Registry == nil {
+			return modelFacts{}
+		}
+		_, found, err := s.deps.Models.Registry.GetChampion(ctx, train.Model)
+		if err != nil {
+			slog.WarnContext(ctx, "read the champion of a recipe's model failed", "recipe", r.RecipeID, "error", err)
+			return modelFacts{}
+		}
+		m.learned = found
+		return m
+	}
 	if s.deps.Home.Blobs == nil {
 		return m
 	}
