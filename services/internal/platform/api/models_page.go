@@ -261,7 +261,7 @@ func (s *Server) checkIdeas(ctx context.Context, family string, out *gen.Hypothe
 			continue
 		}
 		h := &out.Items[i]
-		lines = append(lines, fmt.Sprintf("The idea %q read %s, but %s.", h.Claim, verdictWords(h.Verdict), why))
+		lines = append(lines, fmt.Sprintf("The idea %q: %s.", h.Claim, why))
 		if h.Verdict == gen.Held && out.NovelHeld > 0 {
 			out.NovelHeld--
 		}
@@ -280,16 +280,6 @@ func (s *Server) checkIdeas(ctx context.Context, family string, out *gen.Hypothe
 	if err != nil {
 		slog.WarnContext(ctx, "ideas check not recorded", "family", family, "error", err)
 	}
-}
-
-func verdictWords(v gen.HypothesisVerdict) string {
-	switch v {
-	case gen.Held:
-		return "held"
-	case gen.DidNotHold:
-		return "did not hold"
-	}
-	return string(v)
 }
 
 func hypothesesSQL(id string, version int, runID string) string {
