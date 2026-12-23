@@ -6,8 +6,9 @@ import (
 )
 
 var (
-	whereClause = regexp.MustCompile(`([^;,.]*?) where ((?:[a-z][a-z_]*(?: [a-z][a-z_]*){0,2} (?:=|!=|<>|>=|<=|>|<) [\w.:-]+(?: and )?)+)`)
+	whereClause = regexp.MustCompile(`([^;,.]*?) where ((?:[a-z][a-z_]*(?: [a-z][a-z_]*){0,2} (?:(?:=|!=|<>|>=|<=|>|<) [\w.:-]+|between \[[\d.]+ [\d.]+\])(?: and )?)+)`)
 	filterPart  = regexp.MustCompile(`^([a-z][a-z_]*(?: [a-z][a-z_]*){0,2}) (=|!=|<>|>=|<=|>|<) ([\w.:-]+)$`)
+	betweenPart = regexp.MustCompile(`^([a-z][a-z_]*(?: [a-z][a-z_]*){0,2}) between \[([\d.]+) ([\d.]+)\]$`)
 	opWords     = map[string]string{"=": "is", "!=": "is not", "<>": "is not", ">=": "is at least", "<=": "is at most", ">": "is above", "<": "is below"}
 )
 
@@ -20,6 +21,10 @@ func SayFilters(text string) string {
 		head := strings.ToLower(p[1])
 		var kept []string
 		for _, f := range strings.Split(strings.TrimSuffix(p[2], " and "), " and ") {
+			if b := betweenPart.FindStringSubmatch(strings.TrimSpace(f)); b != nil {
+				kept = append(kept, strings.ReplaceAll(b[1], "_", " ")+" is "+b[2]+" to "+b[3])
+				continue
+			}
 			q := filterPart.FindStringSubmatch(strings.TrimSpace(f))
 			if q == nil {
 				kept = append(kept, f)

@@ -90,11 +90,12 @@ func TestAStoredFailureReadsOnceInPlainWords(t *testing.T) {
 
 func TestAFilterReadsAsAClauseAndOneTheSubjectSaysIsDropped(t *testing.T) {
 	cases := map[string]string{
-		"Night rides where extra = night went from 1 for 2024-01 to 2 for 2024-02":                       "Night rides went from 1 for 2024-01 to 2 for 2024-02",
-		"Weekend night visits where day type = weekend and shift = night went from 1":                    "Weekend night visits went from 1",
-		"Rows where band = t1 went from 5 for day 1 to 9 for day 2, against 4% for rows where band = t2": "Rows where band is t1 went from 5 for day 1 to 9 for day 2, against 4% for rows where band is t2",
-		"Orders where basket_size >= 3 went from 10":                                                     "Orders where basket size is at least 3 went from 10",
-		"Kind where the type is transfer went from 0.3%":                                                 "Kind where the type is transfer went from 0.3%",
+		"Night rides where extra = night went from 1 for 2024-01 to 2 for 2024-02":                                                          "Night rides went from 1 for 2024-01 to 2 for 2024-02",
+		"Weekend night visits where day type = weekend and shift = night went from 1":                                                       "Weekend night visits went from 1",
+		"Rows where band = t1 went from 5 for day 1 to 9 for day 2, against 4% for rows where band = t2":                                    "Rows where band is t1 went from 5 for day 1 to 9 for day 2, against 4% for rows where band is t2",
+		"Orders where basket_size >= 3 went from 10":                                                                                        "Orders where basket size is at least 3 went from 10",
+		"Rows where hour between [0 5] and kind = WARN went from 30,509, against -98.9% for rows where hour between [8 17] and kind = WARN": "Rows where hour is 0 to 5 and kind is WARN went from 30,509, against -98.9% for rows where hour is 8 to 17 and kind is WARN",
+		"Kind where the type is transfer went from 0.3%":                                                                                    "Kind where the type is transfer went from 0.3%",
 	}
 	for in, want := range cases {
 		if got := SayFilters(in); got != want {

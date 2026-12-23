@@ -94,7 +94,7 @@ func readIdeas(rows []readout.Row) []analyst.Result {
 		if len(r) < 10 || !gen.HypothesisVerdict(r[3]).Valid() {
 			continue
 		}
-		h := analyst.Result{ID: r[0], Claim: sayIdea(r[1]), Kind: r[2], Verdict: r[3], Text: sayIdea(r[4]), Reason: r[7], Novel: r[8] == "true"}
+		h := analyst.Result{ID: r[0], Claim: sayIdea(r[1]), Kind: r[2], Verdict: r[3], Text: sayIdea(r[4]), Reason: analyst.SayFilters(r[7]), Novel: r[8] == "true"}
 		h.Effect, _ = readNumber(r[5])
 		h.MinEffect, _ = readNumber(r[6])
 		if json.Unmarshal([]byte(r[9]), &h.Checks) != nil {
