@@ -19,7 +19,7 @@ func (c *Checked) plainRowCount(m Measure) bool {
 	return m.Measure == "count" && m.Column == ""
 }
 
-var countAsk = regexp.MustCompile(`\b(?:how many|number of|count of|count the|total of|total number of)\s+([^?.,;:]+)`)
+var countAsk = regexp.MustCompile(`\b(?:how many|number of|count of|count the|total number of|total of|total)\s+([^?.,;:]+)`)
 
 // askedStops end the phrase a question counts: "how many orders were cancelled" counts orders.
 var askedStops = []string{"in", "on", "at", "of", "for", "from", "by", "with", "that", "who", "which", "where", "were", "was", "are", "is",
@@ -67,7 +67,7 @@ func (c *Checked) countUnit(low string, m Measure) (string, bool) {
 	}
 	noun, _ := countedThing(m.Name)
 	named := noun != "" && !slices.Contains(genericCounts, m.Name)
-	if asked := c.askedNoun(low); asked != "" && !c.ownNoun(low, asked) && (isTimeUnit(asked) || c.countsAsked(asked) || named && !c.ownNoun(low, noun)) {
+	if asked := c.askedNoun(low); asked != "" && !c.ownNoun(low, asked) && (isTimeUnit(asked) || c.countsAsked() || named && !c.ownNoun(low, noun)) {
 		return asked, true
 	}
 	if !named {
@@ -103,20 +103,13 @@ func (c *Checked) counters() []string {
 	return out
 }
 
-// countsAsked says whether the table may count the asked thing another way than its rows: a base table with any
-// counter column, or a cube whose base table holds a counter named or meant for the thing, or any counter for people.
-func (c *Checked) countsAsked(asked string) bool {
+// countsAsked says whether the table may count the asked thing another way than its rows: a table, or a cube's base
+// table, with a counter column. A cube plan goes back to the model once; if it stays, its answer says what it counts.
+func (c *Checked) countsAsked() bool {
 	if !c.Table.Cube {
 		return c.hasCounter()
 	}
-	noun := singular(asked)
-	for _, name := range c.counters() {
-		col, _ := c.base.Column(name)
-		if slices.Contains(peopleNames, asked) || wordSet(words(col.Name) + " " + col.Words + " " + countedInMeaning(col.Means))[noun] {
-			return true
-		}
-	}
-	return false
+	return c.base != nil && len(c.counters()) > 0
 }
 
 // counterNames says whether a counter column of the plan's base table names the asked thing by its name, words or

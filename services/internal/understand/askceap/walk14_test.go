@@ -288,8 +288,13 @@ func TestWalk14AMeaningNamesTheThingACounterCountsNotItsContext(t *testing.T) {
 	if got := countedInMeaning("The number of passengers in the ride."); got != "passengers" {
 		t.Fatalf("%q", got)
 	}
-	_, err := checkAgainst(walk14Scope(), "How many sales were made?", Plan{Table: "ds_sales__cube", Grain: "total", Measures: []Measure{{Name: "sale_lines", Measure: "rows"}}, Limit: 1})
-	if err != nil {
-		t.Fatalf("a word of the counter's context sent a cube plan back: %v", err)
+	c, _ := Check(walk14Scope(), Plan{Table: "ds_sales", Measures: []Measure{{Name: "sale_lines", Measure: "count"}}, Limit: 1})
+	if c.counterNames("sales") || !c.counterNames("items") {
+		t.Fatal("counter names")
+	}
+	_, err := checkAgainst(walk14Scope(), "Total items sold?", Plan{Table: "ds_sales__cube", Grain: "total", Measures: []Measure{{Name: "sale_lines", Measure: "rows"}}, Limit: 1})
+	var r *Refusal
+	if !errors.As(err, &r) || !r.Unit {
+		t.Fatalf("a total of a thing named only by 'total' passed: %v", err)
 	}
 }
