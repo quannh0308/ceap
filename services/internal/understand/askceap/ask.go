@@ -104,8 +104,10 @@ type Call struct {
 	modelUSD  float64
 	// checks are the lines that say CEAP's check refused a plan whose filters read other rows than the question names.
 	checks []string
-	// unitPlan is the first plan, when CEAP's check refused it for counting the table's rows as another thing.
+	// unitPlan is the first plan, when CEAP's check refused it for counting the table's rows as another thing, and
+	// unitNoun the question's noun it counted them as.
 	unitPlan *Plan
+	unitNoun string
 }
 
 // Ask answers one free ask, or says it is running, needs a reading, needs analyse or cannot be answered.
@@ -220,7 +222,7 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 		c.checks = append(c.checks, checkNote(refused.Reason))
 	}
 	if refused.Unit {
-		c.unitPlan = r.Plan
+		c.unitPlan, c.unitNoun = r.Plan, refused.UnitNoun
 	}
 	return a.retryPlan(ctx, c, id, refused.Reason+". The refused plan was: "+planJSON(r.Plan), cause)
 }

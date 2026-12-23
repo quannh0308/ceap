@@ -58,6 +58,7 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 		Read: readList(checked), Rows: r.Groups, AskedAt: a.stamp(), Key: ReuseKey(c.Scope, checked)}
 	ans.Text = a.words(ctx, c, readAs, checked, r, phrases)
 	if line := checked.tieText(r, phrases); line != "" {
+		slog.InfoContext(ctx, "plan check: tie", "line", line, "shown", len(r.Groups), "limit", checked.Plan.Limit)
 		ans.Text = strings.TrimSpace(ans.Text + " " + line)
 		ans.Limits = append(ans.Limits, line)
 	}
@@ -172,7 +173,7 @@ func readList(c *Checked) []string {
 // words asks the model for the words around the number phrases; code's own text is used when its words fail.
 func (a *Asker) words(ctx context.Context, c *Call, readAs string, checked *Checked, r *Result, phrases Phrases) string {
 	fallback := FillCode(DefaultText(checked, r), phrases)
-	if len(r.Groups) == 0 || len(r.Groups) > 4 || len(checked.tied(r)) > 0 {
+	if len(r.Groups) == 0 || len(r.Groups) > 4 || checked.tieText(r, phrases) != "" {
 		return fallback
 	}
 	words := a.Words

@@ -2,7 +2,6 @@ package askceap
 
 import (
 	"fmt"
-	"log/slog"
 	"slices"
 	"strings"
 )
@@ -71,9 +70,11 @@ func (c *Checked) tieText(r *Result, phrases Phrases) string {
 		keys = append(keys, keyText(g.Keys))
 	}
 	phrase := phrases[numberName(name, tied[0].Keys)]
-	slog.Info("plan check: tie", "groups", len(tied), "shown", len(r.Groups), "more", r.More, "measure", name)
 	if len(tied) == len(r.Groups) && !r.More && r.Hidden == 0 {
 		return fmt.Sprintf("Every %s ties: %s each have %s.", c.groupWords(), andList(keys), phrase)
+	}
+	if len(r.Groups) <= c.Plan.Limit && !slices.ContainsFunc(tied, func(g Group) bool { return slices.Equal(g.Keys, r.Groups[0].Keys) }) {
+		return ""
 	}
 	return fmt.Sprintf("%s tie, each with %s.", capitalize(andList(keys)), phrase)
 }

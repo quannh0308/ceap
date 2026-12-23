@@ -15,6 +15,8 @@ type Refusal struct {
 	Record bool
 	// Unit says the refused plan counted the table's rows as a thing one row is not, such as order lines as items.
 	Unit bool
+	// UnitNoun is the question's noun the refused plan counted the rows as.
+	UnitNoun string
 }
 
 func (r *Refusal) Error() string { return "plan refused: " + r.Reason }

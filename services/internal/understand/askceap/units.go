@@ -183,11 +183,11 @@ func (c *Checked) checkCountUnit(text string) error {
 			continue
 		}
 		if slices.Contains(timeUnits, cut) {
-			return &Refusal{Unit: true, Reason: fmt.Sprintf("the plan counts the rows of %s as %s, but one row is one %s, not one %s; "+
+			return &Refusal{Unit: true, UnitNoun: unit, Reason: fmt.Sprintf("the plan counts the rows of %s as %s, but one row is one %s, not one %s; "+
 				"count the distinct %ss of the time column on the base table: {\"name\":%q,\"measure\":\"distinct:%s:<time column>\"}, with no groups",
 				c.Table.Name, unit, singularNoun(c.rowNoun()), cut, cut, unit, cut)}
 		}
-		return &Refusal{Unit: true, Reason: fmt.Sprintf("the plan counts the rows of %s as %s, but one row is one %s, not one %s. "+
+		return &Refusal{Unit: true, UnitNoun: unit, Reason: fmt.Sprintf("the plan counts the rows of %s as %s, but one row is one %s, not one %s. "+
 			"If the question counts %s, name the measure %s. Else count what holds the %s: the distinct values of the column or "+
 			"time cut that holds them, or the sum of the number column that counts them when one row holds several", c.Table.Name, unit,
 			singularNoun(c.rowNoun()), singularNoun(unit), c.rowNoun(), strings.ReplaceAll(c.rowNoun(), " ", "_"), unit)}
@@ -202,9 +202,9 @@ func singularNoun(noun string) string {
 
 // unitNote is the line an answer shows when CEAP's check refused a first plan that counted the table's rows as the
 // question's unit and the next plan counts the unit another way.
-func unitNote(first *Plan, c *Checked) string {
+func unitNote(first *Plan, noun string, c *Checked) string {
 	if first == nil || len(first.Measures) == 0 || len(c.Plan.Measures) == 0 || first.Measures[0].Measure == c.Plan.Measures[0].Measure {
 		return ""
 	}
-	return fmt.Sprintf("CEAP's check refused a first plan that counted %s as %s; this answer counts %s.", c.rowNoun(), words(first.Measures[0].Name), c.oneMeasureWords(c.Plan.Measures[0]))
+	return fmt.Sprintf("CEAP's check refused a first plan that counted %s as %s; this answer is %s.", c.rowNoun(), noun, c.oneMeasureWords(c.Plan.Measures[0]))
 }

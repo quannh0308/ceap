@@ -233,7 +233,28 @@ func (c *Checked) valuePhrase(m Measure, v float64) string {
 	if u := c.unitOf(m); u != "" {
 		return formatNumber(v, false) + " " + u
 	}
+	if n := c.summedNoun(m); n != "" {
+		return formatNumber(v, true) + " " + oneOf(n, v)
+	}
 	return formatNumber(v, false)
+}
+
+// summedNoun is the plural noun a total of a whole-number column is named for, such as items for the total quantity:
+// a total of things says the things, "3,965,728 items".
+func (c *Checked) summedNoun(m Measure) string {
+	kind, args := measureKind(m.Measure)
+	if kind != "sum" {
+		return ""
+	}
+	column := first(args, m.Column)
+	if col, ok := c.Table.Column(column); c.Table.Cube || !ok || !strings.Contains(strings.ToLower(col.Type), "int") {
+		return ""
+	}
+	noun, _ := countedThing(m.Name)
+	if w := strings.Fields(noun); len(w) != 1 || singular(w[0]) == w[0] || strings.Contains(words(column), singular(w[0])) {
+		return ""
+	}
+	return noun
 }
 
 // ghcnUnits are the GHCN-Daily elements and the unit their data value is kept in: TMAX 339 is 33.9 °C, kept in tenths,

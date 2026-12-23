@@ -130,7 +130,7 @@ func checkAsked(c *Call, p Plan) (Checked, *Clarify, error) {
 	}
 	checked.dropAsked()
 	checked.Notes = append(checked.Notes, c.checks...)
-	if note := unitNote(c.unitPlan, &checked); note != "" {
+	if note := unitNote(c.unitPlan, c.unitNoun, &checked); note != "" {
 		checked.Notes = append(checked.Notes, note)
 	}
 	return checked, nil, nil
