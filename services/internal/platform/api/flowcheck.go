@@ -109,11 +109,62 @@ func skipUnreached(fs *gen.Flows) {
 	}
 }
 
+// shareReasons says once a reason several steps of a flow share, for any flow: the first of them gives it with the
+// steps it covers, and each other step points to that one, so a refusal or a skip shared by every step reads once.
+func shareReasons(fs *gen.Flows) {
+	for i := range fs.Flows {
+		steps := fs.Flows[i].Steps
+		by, order := stepsByReason(steps)
+		for _, reason := range order {
+			if idx := by[reason]; len(idx) > 1 {
+				shareReason(steps, reason, idx)
+			}
+		}
+	}
+}
+
+// stepsByReason groups a flow's steps by the reason each gives, with the reasons in step order.
+func stepsByReason(steps []gen.FlowStep) (by map[string][]int, order []string) {
+	by = map[string][]int{}
+	for j := range steps {
+		r := steps[j].Reason
+		if r == nil || *r == "" {
+			continue
+		}
+		if by[*r] == nil {
+			order = append(order, *r)
+		}
+		by[*r] = append(by[*r], j)
+	}
+	return by, order
+}
+
+func shareReason(steps []gen.FlowStep, reason string, idx []int) {
+	names := make([]string, len(idx))
+	for k, j := range idx {
+		names[k] = steps[j].Name
+	}
+	first := &steps[idx[0]]
+	said := fmt.Sprintf("%s This holds for %d steps: %s.", reason, len(idx), andList(names))
+	pointer := sameReason + first.Name + "."
+	first.Reason = &said
+	if first.Text != nil && *first.Text == reason {
+		first.Text = &said
+	}
+	for _, j := range idx[1:] {
+		st := &steps[j]
+		if st.Text != nil && *st.Text == reason {
+			st.Text = &pointer
+		}
+		st.Reason = &pointer
+	}
+}
+
 // repeatedReasonHits finds a reason a flow's steps say again and again, which a reader then reads once per step.
 func repeatedReasonHits(f *gen.Flow) []string {
 	count := map[string]int{}
 	for _, st := range f.Steps {
-		if st.Reason != nil && *st.Reason != "" {
+		if st.Reason != nil && *st.Reason != "" && !strings.HasPrefix(*st.Reason, sameReason) {
 			count[*st.Reason]++
 		}
 	}
@@ -124,6 +175,16 @@ func repeatedReasonHits(f *gen.Flow) []string {
 		}
 	}
 	return hits
+}
+
+// sameReason starts the line of a step whose reason another step of its flow already gives.
+const sameReason = "The same reason as "
+
+func andList(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
 // refusedFlows are the train flows of the family's recipes whose last run CEAP refused, by flow id, with the reason

@@ -714,7 +714,8 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 	if next := recipeNext(schedule, r.in.Now); !next.IsZero() && !rf.Paused[flow] {
 		f.Next = next
 	}
-	if rf.Draft && len(runs) == 0 {
+	if rf.Draft {
+		f.State, f.Decision = FlowProposed, "Accept it on the recipe page"
 		f.Note = "Not live yet: it runs only after you accept it on the recipe page."
 	}
 	if rf.Refused != "" && flow == modelrecipe.FlowTrain {

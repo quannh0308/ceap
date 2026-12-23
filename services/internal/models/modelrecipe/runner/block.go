@@ -225,9 +225,7 @@ func (r *Runner) settle(ctx context.Context, req Request, env Envelope, raw []by
 	}
 	st := mr.BlockState{State: env.State, OutputKey: k, CostUSD: env.CostUSD, In: env.Counts.In, Out: env.Counts.Out, Rejected: env.Counts.Rejected, Sentence: env.Sentence,
 		Seconds: envelopeSeconds(env)}
-	if v, ok := env.Data["verdict"].(string); ok {
-		st.Verdict = v
-	}
+	st.Verdict = mr.VerdictOf(env.Data)
 	if err := r.Store.SetBlock(ctx, req.Input, req.Block, st); err != nil {
 		return Response{}, err
 	}

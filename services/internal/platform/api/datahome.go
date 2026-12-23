@@ -615,7 +615,7 @@ func (s *Server) fitIssues(ctx context.Context, f home.Family) []gen.QualityIssu
 		if r.Hidden || isTestRecipe(r.RecipeID, r.Title) || missingData(ctx, d, r.RecipeID) != "" {
 			continue
 		}
-		if checks := recipeChecks(ctx, d, f, r.RecipeID); len(checks) > 0 {
+		if checks := s.recipeChecks(ctx, d, f, r.RecipeID); len(checks) > 0 {
 			out = append(out, checkIssue(f.ID, mr.PageCheck{RecipeID: r.RecipeID, Title: plainTitle(f, r.Title), Hits: checks, Kind: "fit"}))
 		}
 	}

@@ -1,0 +1,9 @@
+[
+  {"state": "passed", "verdict": "beat", "chip": "Beat the baseline"},
+  {"state": "passed", "verdict": "lost", "chip": "Lost to the baseline"},
+  {"state": "passed", "verdict": "passed", "chip": "Passed"},
+  {"state": "passed", "verdict": "failed", "chip": "Did not pass"},
+  {"state": "passed", "verdict": "", "chip": "Ran"},
+  {"state": "passed", "verdict": "something new", "chip": "Ran"},
+  {"state": "carried", "verdict": "failed", "chip": "Did not pass"}
+]

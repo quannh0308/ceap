@@ -170,6 +170,13 @@ var (
 
 func words(s string) []string { return strings.Fields(s) }
 
+var (
+	// belowZero is a target that keeps the rows whose count or amount is below zero, as a return or refund line reads.
+	belowZero = regexp.MustCompile(`(?i)\b\w+\s*<\s*0(\.0+)?\b`)
+	// belowZeroWords are the everyday words of a row with a count or amount below zero.
+	belowZeroWords = words(`return returns returned refund refunds refunded negative credit credited reversed reversal`)
+)
+
 // titleGap splits the title's words that no part of the recipe accounts for: thing words the recipe does not learn and
 // the data does not have, and place and time words no rule of the recipe keeps to.
 func titleGap(r Recipe, f Facts) (gap, dropped []string) {
@@ -207,6 +214,9 @@ func fitVocabulary(r Recipe, f Facts) vocabulary {
 	t, _ := Settings[TargetSettings](r.Block(BlockTarget))
 	add(t.Condition, t.Column, t.Label, t.Match)
 	add(labelWords[t.Label]...)
+	if belowZero.MatchString(t.Condition) {
+		add(belowZeroWords...)
+	}
 	if t.PlanOutcome != nil {
 		add(t.PlanOutcome.Label, t.PlanOutcome.Noun, t.PlanOutcome.Name, t.PlanOutcome.Rule)
 	}

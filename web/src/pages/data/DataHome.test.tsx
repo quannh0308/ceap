@@ -56,7 +56,7 @@ test('the menu gives each page its own address with counts, and a picker on smal
   const nav = await screen.findByRole('navigation', { name: 'Data sections' });
   expect(await within(nav).findByRole('link', { name: 'Products 32,951' })).toHaveAttribute('href', '/data/olist_orders/products');
   expect(await within(nav).findByRole('link', { name: 'Customers 96,096' })).toHaveAttribute('href', '/data/olist_orders/customers');
-  expect(within(nav).getByRole('link', { name: 'Quality 4 issues' })).toHaveAttribute('href', '/data/olist_orders/quality');
+  expect(within(nav).getByRole('link', { name: 'Quality 4 data issues' })).toHaveAttribute('href', '/data/olist_orders/quality');
   expect(within(nav).getByRole('link', { name: 'Columns CEAP adds' })).toHaveAttribute('href', '/data/olist_orders/details/adds');
   expect(within(nav).getByText('Olist store (5 tables)')).toBeInTheDocument();
   expect(within(nav).getByText('Other data')).toBeInTheDocument();
@@ -128,7 +128,7 @@ test('customers show counts and segments with a start action', async () => {
 
 test('quality lists issues with who fixes each, then the checks', async () => {
   renderApp('/data/olist_orders/quality');
-  const issues = await screen.findByRole('region', { name: 'Issues' });
+  const issues = await screen.findByRole('region', { name: 'Data issues (4)' });
   const email = within(issues).getByText('No customer email').closest('li') as HTMLElement;
   expect(email).toHaveTextContent('99,441 customers (100%)');
   expect(email).not.toHaveTextContent('olist_customers');

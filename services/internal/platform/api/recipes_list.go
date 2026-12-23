@@ -38,7 +38,7 @@ func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, r
 		return nil
 	}
 	if r.Unit.Kind != "" {
-		unit := strings.ReplaceAll(r.Unit.Kind, "_", "-")
+		unit := cmpText(r.Unit.Kind == mr.UnitDataset, mr.UnitDataset, s.unitNoun(ctx, f, r))
 		row.Unit = &unit
 	}
 	runs := s.summaryRuns(ctx, d, f, r, shown, row)
@@ -57,12 +57,13 @@ func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, r
 // latest check also gives the row its live model result.
 func (s *Server) summaryRuns(ctx context.Context, d RecipeDeps, f home.Family, r mr.Recipe, version int, row *gen.RecipeSummary) []gen.RecipeRun {
 	var out []gen.RecipeRun
+	words := runWordsOf(r, s.unitNoun(ctx, f, r))
 	if runs, err := d.Store.Runs(ctx, row.RecipeId, 20); err == nil {
 		if n, ok := lastListSize(runs); ok {
 			row.LastListSize = &n
 		}
 		for i := range runs {
-			out = append(out, recipeRunOf(runs[i], runWordsOf(r)))
+			out = append(out, recipeRunOf(runs[i], words))
 		}
 	}
 	if _, _, finder := finderOf(r); !finder {

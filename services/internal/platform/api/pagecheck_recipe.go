@@ -139,7 +139,7 @@ func latestJudge(runs []gen.RecipeRun) (string, bool) {
 	}
 	for _, b := range newest.Blocks {
 		if b.Block == mr.BlockJudge && b.Sentence != nil {
-			return *b.Sentence, b.State == mr.RunFailed
+			return *b.Sentence, b.State == mr.RunFailed || verdictOf(&b) == mr.VerdictFailed
 		}
 	}
 	return "", false

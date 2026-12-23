@@ -17,7 +17,7 @@ for (const width of [1280, 390]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
     if (shots) await page.screenshot({ path: `${shots}/recipe-${width}.png`, fullPage: true });
     await score.getByRole('listitem', { name: 'Send block' }).getByRole('button', { name: 'Approve and send' }).click();
-    await expect(score.getByRole('listitem', { name: 'Send block' })).toContainText('Passed');
+    await expect(score.getByRole('listitem', { name: 'Send block' })).toContainText('Ran');
     await page.getByRole('region', { name: 'Changes' }).getByRole('button', { name: 'Roll back to model 2' }).click();
     await expect(page.getByText(/Live: version 1, model 2/)).toBeVisible();
     await score.getByRole('listitem', { name: 'Select block' }).getByRole('link', { name: 'Open or change' }).click();

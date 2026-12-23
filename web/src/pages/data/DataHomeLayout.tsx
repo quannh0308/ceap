@@ -49,9 +49,14 @@ export function countTally(t: Tally): string | undefined {
 
 export const MAX_OTHERS = 5;
 
+/** countDataIssues is the number of open data issues, by the one count the side menu and the Quality page both show. */
+export function countDataIssues(home?: Pick<DataHome, 'quality'>): number {
+  return home?.quality.total ?? home?.quality.issues.length ?? 0;
+}
+
 function countIssues(home?: DataHome): string | undefined {
-  const issues = home?.quality.total ?? home?.quality.issues.length ?? 0;
-  return issues > 0 ? plural(issues, 'issue') : undefined;
+  const issues = countDataIssues(home);
+  return issues > 0 ? plural(issues, 'data issue') : undefined;
 }
 
 /** waitsForPerson is a start step a person must act on: one that ran and only has open quality issues does not wait, as Quality counts those. */

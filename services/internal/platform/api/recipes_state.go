@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -20,6 +21,9 @@ func stateWords(r mr.Recipe, live *gen.RecipeLive, runs []gen.RecipeRun, m model
 	}
 	if judge, failed := latestJudge(runs); failed {
 		return "Live, but its latest model did not pass its check: " + judgeReason(judge)
+	}
+	if m.failed != "" {
+		return "Live, no model in use yet: CEAP learned a model once, and it did not pass its checks: " + reasonWords(strings.TrimSuffix(m.failed, ".")) + "."
 	}
 	if m.outcome != "" && !m.learned {
 		return "Live, no model in use yet: " + reasonWords(m.noModelWhy()) + "."
@@ -76,10 +80,10 @@ type runWords struct {
 	classify bool
 }
 
-func runWordsOf(r mr.Recipe) runWords {
+func runWordsOf(r mr.Recipe, noun string) runWords {
 	s, _ := mr.Settings[mr.SelectSettings](r.Block(mr.BlockSelect))
 	low := s.Rule == mr.SelectBottomN || s.Rule == mr.SelectBottomNGroup || s.Rule == mr.SelectAtMost
-	return runWords{units: mr.UnitPlural(r.Unit.Kind), wantHigh: !low, classify: r.Purpose == mr.PurposeClassify}
+	return runWords{units: cmp.Or(noun, mr.UnitPlural(r.Unit.Kind)), wantHigh: !low, classify: r.Purpose == mr.PurposeClassify}
 }
 
 var measureMove = regexp.MustCompile(`([+-]?\d+(?:\.\d+)?)(?:%| percentage points| points)? (more|fewer|faster|slower|less|higher|lower)\b`)
@@ -108,11 +112,11 @@ func cmpVerdict(stored, block, line string, wantHigh bool) string {
 	return "lost"
 }
 
-// rewordJudge words a classify judge's stored result again from its own output, so a run recorded before the judge
-// named every condition of its bar reads by the same rule as a new run.
-func (s *Server) rewordJudge(ctx context.Context, d RecipeDeps, run *mr.Run, out *gen.RecipeRun) {
+// readJudge reads a learn run's judge output again: its verdict by the one verdict rule, for a run recorded before
+// verdicts were kept, and for a classify judge its words, so an older run reads by the same rules as a new one.
+func (s *Server) readJudge(ctx context.Context, d RecipeDeps, run *mr.Run, out *gen.RecipeRun, classify bool) {
 	st, ok := run.Blocks[mr.BlockJudge]
-	if !ok || st.OutputKey == "" || d.Outputs == nil {
+	if !ok || st.OutputKey == "" || d.Outputs == nil || st.Verdict != "" && !classify {
 		return
 	}
 	raw, err := d.Outputs.ReadOutput(ctx, st.OutputKey)
@@ -120,17 +124,28 @@ func (s *Server) rewordJudge(ctx context.Context, d RecipeDeps, run *mr.Run, out
 		return
 	}
 	var env struct {
-		Data struct {
-			Metrics map[string]any `json:"metrics"`
-		} `json:"data"`
+		Data map[string]any `json:"data"`
 	}
 	if json.Unmarshal(raw, &env) != nil {
 		return
 	}
-	words := mr.ClassifyJudgeWords(env.Data.Metrics)
+	metrics, _ := env.Data["metrics"].(map[string]any)
+	words := ""
+	if classify {
+		words = mr.ClassifyJudgeWords(metrics)
+	}
+	verdict := cmp.Or(st.Verdict, mr.VerdictOf(env.Data))
 	for i := range out.Blocks {
-		if out.Blocks[i].Block == mr.BlockJudge && words != "" {
-			out.Blocks[i].Sentence = &words
+		b := &out.Blocks[i]
+		if b.Block != mr.BlockJudge {
+			continue
+		}
+		if words != "" {
+			b.Sentence = &words
+		}
+		if verdict != "" {
+			v := gen.RecipeBlockStateVerdict(verdict)
+			b.Verdict = &v
 		}
 	}
 }

@@ -70,6 +70,7 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 		row.Unit = optional(s.modelUnit(ctx, rows[i].Family, rows[i].Program, rows[i].Ref))
 		return row
 	})}
+	out.Items = nameApart(out.Items)
 	if req.Params.Unit == nil {
 		s.checkModelsSurface(ctx, live, out.Items)
 	}

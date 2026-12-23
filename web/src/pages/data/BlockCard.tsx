@@ -4,7 +4,7 @@ import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { useApprove, useBlockOutput } from './recipeQueries';
 import {
-  BLOCK_TITLES, blockRole, unitPlural, STATE_TONES, blockFacts, plainSentence, rejectWords, sourceWords, whenWords,
+  BLOCK_TITLES, blockRole, chipOf, unitPlural, STATE_TONES, blockFacts, plainSentence, rejectWords, sourceWords, whenWords,
   type BlockName, type BlockView,
 } from './recipeWords';
 
@@ -69,13 +69,9 @@ function blockSaid(view: BlockView, block: BlockName, sentence?: string, unit?: 
 }
 
 function StateChips({ view }: { view: BlockView }) {
-  return (
-    <>
-      <Chip tone={STATE_TONES[view.state]}>{stateLabel(view)}</Chip>
-      {view.state === 'passed' && view.block?.verdict === 'lost' && <Chip tone="warning">Worse than the baseline</Chip>}
-      {view.state === 'passed' && view.block?.verdict === 'beat' && <Chip tone="success">Beat the baseline</Chip>}
-    </>
-  );
+  if (view.state !== 'passed' || !view.block) return <Chip tone={STATE_TONES[view.state]}>{stateLabel(view)}</Chip>;
+  const chip = chipOf(view.block.state, view.block.verdict);
+  return <Chip tone={chip.tone}>{chip.label}</Chip>;
 }
 
 export function BlockCard({ family, recipeId, block, view, source, sentence, next, nextWords, swappable, approve, me, unit }: BlockCardProps) {

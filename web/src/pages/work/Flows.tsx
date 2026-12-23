@@ -4,7 +4,7 @@ import { useAppConfig } from '../../api/context';
 import { buildConsoleUrl } from '../../config';
 import { CardDiagram, DiagramLegend } from '../../ui/CardDiagram';
 import { Fold } from '../../ui/Surfaces';
-import { describeChanges, describeFlow, describeSource, describeTrouble, flowAnchor, isFolded, toStepCards } from './flowWords';
+import { describeChanges, describeFlow, describeSource, describeTrouble, flowAnchor, isFolded, resolveLink, toStepCards } from './flowWords';
 import type { Flow, Flows } from './queries';
 
 export const VIEW_KEY = 'ceap.pipelineView';
@@ -39,7 +39,7 @@ function FlowFoot({ id, flow, engineer }: { id: string; flow: Flow; engineer: bo
   const times = flow.kind === 'new_data' ? flow.link : undefined;
   return (
     <p className="flow-foot">
-      {decision && <Link to={`/data/${id}/${flow.link ?? 'actions'}`}>{`Waits for you: ${decision}`}</Link>}
+      {decision && <Link to={resolveLink(id, flow.link) ?? `/data/${id}/actions`}>{`Waits for you: ${decision}`}</Link>}
       {times && <Link to={times}>See times per step</Link>}
       {engineer && <><span className="muted">{describeSource(flow)}</span> <ConsoleLink flow={flow} /></>}
     </p>
@@ -68,7 +68,16 @@ function useScrollToFlow(ready: boolean) {
   }, [ready, hash]);
 }
 
-/** FlowsPanel draws the live flows, then at most 3 proposed ones, and announces state changes once per poll. */
+function flowsWord(n: number): string {
+  return `${n} ${n === 1 ? 'flow' : 'flows'}`;
+}
+
+function opened(flows: Flow[]): boolean {
+  return flows.some((f) => window.location.hash === `#${flowAnchor(f.id)}`);
+}
+
+/** FlowsPanel draws the flows CEAP runs under a heading that counts them, then the flows that do not run yet and the
+ * test and hidden ones, each in its own fold with its count, and announces state changes once per poll. */
 export function FlowsPanel({ id, data, plain }: { id: string; data: Flows; plain: boolean }) {
   const [view, setView] = useState(readView);
   useScrollToFlow(data.flows.length > 0);
@@ -80,15 +89,20 @@ export function FlowsPanel({ id, data, plain }: { id: string; data: Flows; plain
   return (
     <div className="flows">
       <div className="flows-head">
-        <h2 className="loop-title">Flows CEAP runs</h2>
+        <h2 className="loop-title">{`Flows CEAP runs (${live.length})`}</h2>
         {data.engineer && <ViewToggle view={view} onChange={setView} />}
       </div>
       <p className="visually-hidden" aria-live="polite">{describeChanges(real)}</p>
       {live.length === 0 && <p className="muted">No flow has run for this data yet.</p>}
       {live.map((f) => <FlowRow key={f.id} id={id} flow={f} engineer={engineer} plain={plain} />)}
-      {proposed.map((f) => <FlowRow key={f.id} id={id} flow={f} engineer={engineer} plain={plain} />)}
+      {proposed.length > 0 && (
+        <Fold title={`Not running yet (${flowsWord(proposed.length)})`} open={opened(proposed)}>
+          <p className="muted">Flows that wait for you: a recipe you have not accepted, or a proposal you have not turned on. None of them runs until you do.</p>
+          {proposed.map((f) => <FlowRow key={f.id} id={id} flow={f} engineer={engineer} plain={plain} />)}
+        </Fold>
+      )}
       {tests.length > 0 && (
-        <Fold title={`Test and hidden recipes (${tests.length} ${tests.length === 1 ? 'flow' : 'flows'})`} open={tests.some((f) => window.location.hash === `#${flowAnchor(f.id)}`)}>
+        <Fold title={`Test and hidden recipes (${flowsWord(tests.length)})`} open={opened(tests)}>
           <p className="muted">Flows of recipes and programs a build made to test CEAP, and of recipes you hid or whose data is not here. They are kept for the record.</p>
           {tests.map((f) => <FlowRow key={f.id} id={id} flow={f} engineer={engineer} plain={plain} />)}
         </Fold>

@@ -192,7 +192,7 @@ func (s *Server) recipeModelRow(ctx context.Context, lr *liveRecipe) portfolio.R
 	var runs []gen.RecipeRun
 	if stored, err := d.Store.Runs(ctx, lr.RecipeID, 10); err == nil {
 		for i := range stored {
-			runs = append(runs, recipeRunOf(stored[i], runWordsOf(lr.Recipe)))
+			runs = append(runs, recipeRunOf(stored[i], runWordsOf(lr.Recipe, s.unitNoun(ctx, home.Family{ID: lr.Family}, lr.Recipe))))
 		}
 	}
 	verdict := stateWords(lr.Recipe, liveOf(lr.Live), runs, s.modelFactsOf(ctx, d, home.Family{ID: lr.Family}, lr.Recipe, liveOf(lr.Live)))
@@ -243,4 +243,53 @@ func sameTitleHits(rows []gen.ModelRow) map[string][]string {
 		}
 	}
 	return out
+}
+
+// nameApart makes the Models rows of one family that share a title read apart, for any family: each says what kind of
+// model it is and which version, and rows still alike say which of the rows with that title they are, as the recipe
+// list marks recipes with the same title.
+func nameApart(rows []gen.ModelRow) []gen.ModelRow {
+	groups := map[[2]string][]int{}
+	for i := range rows {
+		k := [2]string{derefText(rows[i].Family), rows[i].Name}
+		groups[k] = append(groups[k], i)
+	}
+	for k, idx := range groups {
+		if len(idx) > 1 && k[0] != "" {
+			nameGroup(rows, k[1], idx)
+		}
+	}
+	return rows
+}
+
+// nameGroup names apart the rows of one family that share a title.
+func nameGroup(rows []gen.ModelRow, title string, idx []int) {
+	labels := map[string][]int{}
+	for _, i := range idx {
+		l := rowKind(&rows[i])
+		labels[l] = append(labels[l], i)
+	}
+	for l, same := range labels {
+		for n, i := range same {
+			rows[i].Name = title + " (" + l + ")"
+			if len(same) > 1 {
+				rows[i].Name = fmt.Sprintf("%s (%s; %d of %d with this title)", title, l, n+1, len(same))
+			}
+		}
+	}
+}
+
+// rowKind says what kind of model a Models row is, with its version when it has one.
+func rowKind(r *gen.ModelRow) string {
+	kind := "recipe"
+	switch {
+	case r.Path == portfolio.PathProgram:
+		kind = "program"
+	case !strings.HasPrefix(r.Ref, "recipe:") && strings.Contains(r.Ref, "@"):
+		kind = "first model"
+	}
+	if r.Version != nil && *r.Version > 0 {
+		return fmt.Sprintf("%s, model %d", kind, *r.Version)
+	}
+	return kind
 }

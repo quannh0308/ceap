@@ -24,7 +24,7 @@ test('the recipe page shows the live pointer, the chains of blocks with state, c
   expect(await screen.findByText(/Live: version 1, model 3/)).toBeInTheDocument();
   const score = screen.getByRole('region', { name: 'Pick targets chain' });
   const filter = within(score).getByRole('listitem', { name: 'Filter block' });
-  expect(filter).toHaveTextContent('Passed');
+  expect(filter).toHaveTextContent('Ran');
   expect(await within(filter).findByText('Left out: 40 in cool-down, 12 opted out.')).toBeInTheDocument();
   const send = within(score).getByRole('listitem', { name: 'Send block' });
   expect(send).toHaveTextContent('Waiting for approval');

@@ -8,10 +8,12 @@ import (
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/findings"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
+	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
 
 var unitColumns = []struct {
@@ -31,6 +33,7 @@ func factsOf(f home.Family) mr.Facts {
 		t := f.Members[i].Table
 		facts.Columns[t.Dataset] = tableUnits(facts.Units, t)
 		facts.Words, facts.Values = append(facts.Words, tableWords(f, t)...), append(facts.Values, tableValues(t)...)
+		facts.Words = append(facts.Words, codeLabels(f, t)...)
 		if p, ok := cube.BuildPlan(t); ok && p.Shape == cube.ShapeTrip {
 			facts.Units[mr.UnitZoneHour] = []string{"place", "day", "hour"}
 		}
@@ -68,6 +71,26 @@ func addUnit(units map[string][]string, column string) {
 			units[u.unit] = []string{column}
 		}
 	}
+}
+
+// codeLabels are the words of the codes a table's columns hold: the code words CEAP knows for its columns and values,
+// and the labels its packs give their code values.
+func codeLabels(f home.Family, t business.Table) []string {
+	var out []string
+	for i := range t.Columns {
+		c := &t.Columns[i]
+		values := make([]string, 0, len(c.TopValues))
+		for _, v := range c.TopValues {
+			values = append(values, v.Value)
+		}
+		out = append(out, askceap.CodeLabels(c.Name, values)...)
+		for k := range f.Group.Packs {
+			for _, label := range f.Group.Packs[k].Words[packs.Plain(c.Name)] {
+				out = append(out, label)
+			}
+		}
+	}
+	return out
 }
 
 // tableWords are a table's own words: its row noun, what it is about and what its columns mean.

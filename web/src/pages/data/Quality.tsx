@@ -6,6 +6,7 @@ import { percent } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { isLoadFailure } from './NotReady';
+import { countDataIssues } from './DataHomeLayout';
 import { DatasetChecks } from '../DatasetChecks';
 import { FitChips, FixButton, type Finding } from '../DatasetStory';
 import { ActionStart } from './ActionStart';
@@ -59,7 +60,7 @@ function Issues({ id }: { id: string }) {
   if (home.isError) return <IssuesMissing error={home.error} onRetry={() => void home.refetch()} />;
   const { completeness, issues } = home.data.quality;
   return (
-    <Card title="Issues" variant="elevated">
+    <Card title={`Data issues (${countDataIssues(home.data)})`} variant="elevated">
       <p className="muted">{percent(completeness)} of values filled. {describeOpen(home.data.quality.total, issues.length)}Ranked by how much each gap matters, then by size.</p>
       <TableCompleteness tables={home.data.numbers?.tables ?? []} />
       {issues.length === 0 ? <p>No issues found.</p> : (
@@ -123,7 +124,7 @@ export function Quality() {
   const { id = '' } = useParams();
   return (
     <div className="data-page">
-      <PageHeader title="Quality" subtitle="What is missing or wrong, and who can fix it." />
+      <PageHeader title="Quality" subtitle="What is missing or wrong, and who can fix it. The side menu counts the data issues; the cleaning rules, unusual values and CEAP's own checks below are listed by kind." />
       <Issues id={id} />
       <CleanRules id={id} />
       <Outliers id={id} />

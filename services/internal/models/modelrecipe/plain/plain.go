@@ -394,8 +394,15 @@ var (
 )
 
 // metricWords says a model metric by what it measures, from the metric's own definition, so no metric code reaches an
-// owner: an AUC is the share of pairs ranked the right way round, a WAPE is how far off the total is.
+// owner: an AUC is the share of pairs ranked the right way round, a WAPE is how far off the total is. A PR-AUC is worded
+// first, as how well the model finds the rare outcome, so the AUC rule never reads inside it.
 func metricWords(s string) string {
+	s = prAUC.ReplaceAllStringFunc(s, func(m string) string {
+		if strings.HasSuffix(m, "gap ") {
+			return "lead in finding the rare outcome over the rule, "
+		}
+		return "score for finding the rare outcome "
+	})
 	s = aucVsRule.ReplaceAllStringFunc(s, func(m string) string {
 		p := aucVsRule.FindStringSubmatch(m)
 		out := fmt.Sprintf("it ranks %s of 100 pairs the right way round against the rule's %s", pairs(p[1]), pairs(p[2]))
@@ -406,12 +413,6 @@ func metricWords(s string) string {
 	})
 	s = aucAlone.ReplaceAllStringFunc(s, func(m string) string {
 		return "it ranks " + pairs(aucAlone.FindStringSubmatch(m)[1]) + " of 100 pairs the right way round"
-	})
-	s = prAUC.ReplaceAllStringFunc(s, func(m string) string {
-		if strings.HasSuffix(m, "gap ") {
-			return "lead in finding the rare outcome over the rule, "
-		}
-		return "score for finding the rare outcome "
 	})
 	for _, c := range codeWords {
 		s = c.re.ReplaceAllString(s, c.words)

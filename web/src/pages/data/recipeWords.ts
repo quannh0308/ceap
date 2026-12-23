@@ -112,6 +112,20 @@ export const STATE_TONES: Record<BlockStateName, Tone> = {
   ready: 'neutral', running: 'primary', passed: 'success', skipped: 'neutral', failed: 'error', 'waiting for accept': 'warning', 'waiting for approval': 'warning', paused: 'warning', off: 'neutral',
 };
 
+/** chipOf is the chip a finished block shows, by the one rule CEAP's own page check reads: the block's own verdict,
+ * and a block with no verdict, or one this page does not know, says only that it ran. */
+export function chipOf(state: string, verdict?: string): { label: string; tone: Tone } {
+  if (state !== 'passed' && state !== 'carried') return { label: state ? state[0].toUpperCase() + state.slice(1) : 'Ran', tone: STATE_TONES[state as BlockStateName] ?? 'neutral' };
+  return CHIPS[verdict ?? ''] ?? { label: 'Ran', tone: 'success' };
+}
+
+const CHIPS: Record<string, { label: string; tone: Tone }> = {
+  beat: { label: 'Beat the baseline', tone: 'success' },
+  lost: { label: 'Lost to the baseline', tone: 'warning' },
+  passed: { label: 'Passed', tone: 'success' },
+  failed: { label: 'Did not pass', tone: 'warning' },
+};
+
 export interface BlockView {
   state: BlockStateName;
   run?: RecipeRun;

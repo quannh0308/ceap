@@ -81,7 +81,7 @@ function PickFacts({ r }: { r: RecipeSummary }) {
   const model = modelFact(r);
   return (
     <>
-      <div><dt>Picks</dt><dd>{unitWords(r.unit) || 'not known yet'}</dd></div>
+      {r.unit === 'dataset' ? <div><dt>Reads</dt><dd>every row</dd></div> : <div><dt>Picks</dt><dd>{unitWords(r.unit) || 'not known yet'}</dd></div>}
       <div><dt>{model.label}</dt><dd>{model.words}</dd></div>
       <div><dt>Last list</dt><dd>{r.lastListSize === undefined ? 'no list yet' : count(r.lastListSize)}</dd></div>
     </>

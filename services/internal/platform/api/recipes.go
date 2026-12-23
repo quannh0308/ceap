@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -95,7 +96,7 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 		}
 		hits = append(hits, listHits(row.Title, test, s.fillSummary(ctx, d, f, &row))...)
 		markHidden(ctx, d, r, &row)
-		fillChecks(ctx, d, f, &row)
+		s.fillChecks(ctx, d, f, &row)
 		if same := strings.ToLower(row.Title) + "#" + row.Purpose; !test && row.Hidden == nil {
 			if id, ok := first[same]; ok {
 				row.DuplicateOf = &id
@@ -134,15 +135,15 @@ func markHidden(ctx context.Context, d RecipeDeps, r mr.Summary, row *gen.Recipe
 	}
 }
 
-func fillChecks(ctx context.Context, d RecipeDeps, f home.Family, row *gen.RecipeSummary) {
-	if checks := recipeChecks(ctx, d, f, row.RecipeId); len(checks) > 0 {
+func (s *Server) fillChecks(ctx context.Context, d RecipeDeps, f home.Family, row *gen.RecipeSummary) {
+	if checks := s.recipeChecks(ctx, d, f, row.RecipeId); len(checks) > 0 {
 		row.Checks = &checks
 	}
 }
 
 // recipeChecks is CEAP's own fit check of a recipe's newest version, in words: what keeps it from working as its title
 // says, and the places and times its title names that no rule keeps to.
-func recipeChecks(ctx context.Context, d RecipeDeps, f home.Family, recipeID string) []string {
+func (s *Server) recipeChecks(ctx context.Context, d RecipeDeps, f home.Family, recipeID string) []string {
 	versions, err := d.Store.Versions(ctx, recipeID)
 	if err != nil || len(versions) == 0 {
 		return nil
@@ -152,7 +153,7 @@ func recipeChecks(ctx context.Context, d RecipeDeps, f home.Family, recipeID str
 		return nil
 	}
 	r.Title = plainTitle(f, r.Title)
-	return mr.FitWords(mr.Fit(r, factsOf(f)))
+	return nounWords(mr.FitWords(mr.Fit(r, factsOf(f))), s.unitNoun(ctx, f, r))
 }
 
 // missingData says the table a recipe's outcome needs and its family lacks, or "" when it has all it needs.
@@ -271,7 +272,7 @@ func savedOf(r mr.Recipe, version int, problems []mr.Problem) gen.RecipeSaved {
 		return out
 	}
 	recipe := gen.ModelRecipeJson(recipeJSON(r))
-	words := wordsOf(r)
+	words := wordsOf(r, "")
 	out.RecipeId, out.Version, out.Recipe, out.Words = &r.RecipeID, &version, &recipe, &words
 	return out
 }
@@ -296,14 +297,22 @@ func nameTable(words []gen.RecipeSentence, table, name string) {
 	}
 }
 
-func wordsOf(r mr.Recipe) []gen.RecipeSentence {
+// nounWords says each line by the recipe's own noun for what it picks.
+func nounWords(lines []string, noun string) []string {
+	for i := range lines {
+		lines[i] = plain.Units(lines[i], noun)
+	}
+	return lines
+}
+
+func wordsOf(r mr.Recipe, noun string) []gen.RecipeSentence {
 	out := []gen.RecipeSentence{}
 	for _, w := range mr.Words(r) {
 		source := mr.SourceWords(r.Block(w.Block).Source)
 		if source == "" {
 			source = mr.SourceWords(mr.SourceDefault)
 		}
-		out = append(out, gen.RecipeSentence{Block: w.Block, Sentence: plain.Units(plain.Text(w.Sentence), mr.UnitPlural(r.Unit.Kind)), Source: &source})
+		out = append(out, gen.RecipeSentence{Block: w.Block, Sentence: plain.Units(plain.Text(w.Sentence), cmp.Or(noun, mr.UnitPlural(r.Unit.Kind))), Source: &source})
 	}
 	return out
 }
@@ -331,13 +340,14 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 	if !inFamily(f, r.Family) {
 		return nil, fmt.Errorf("recipe %s in %s: %w", req.Rid, req.Id, mr.ErrNotFound)
 	}
-	out.Recipe, out.Version, out.Words = recipeJSON(r), shown.Version, wordsOf(r)
+	noun := s.unitNoun(ctx, f, r)
+	out.Recipe, out.Version, out.Words = recipeJSON(r), shown.Version, wordsOf(r, noun)
 	nameTable(out.Words, r.Table, f.Name)
 	out.Recipe["title"] = plainTitle(f, r.Title)
 	for _, v := range versions {
 		out.Versions = append(out.Versions, versionInfo(v))
 	}
-	if err := s.fillHistory(ctx, d, req.Rid, &out, runWordsOf(r)); err != nil {
+	if err := s.fillHistory(ctx, d, req.Rid, &out, runWordsOf(r, noun)); err != nil {
 		return nil, err
 	}
 	if err := s.finishRecipe(ctx, f, r, shown.Version, &out); err != nil {
@@ -351,7 +361,8 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 func (s *Server) finishRecipe(ctx context.Context, f home.Family, r mr.Recipe, version int, out *gen.RecipeDetail) error {
 	shown := r
 	shown.Title = plainTitle(f, r.Title)
-	if checks := mr.FitWords(mr.Fit(shown, factsOf(f))); len(checks) > 0 {
+	noun := s.unitNoun(ctx, f, r)
+	if checks := nounWords(mr.FitWords(mr.Fit(shown, factsOf(f))), noun); len(checks) > 0 {
 		out.Checks = &checks
 	}
 	if !slices.ContainsFunc(out.Runs, func(run gen.RecipeRun) bool { return run.Flow == mr.FlowTrain }) {
@@ -364,7 +375,7 @@ func (s *Server) finishRecipe(ctx context.Context, f home.Family, r mr.Recipe, v
 	facts := s.modelFactsOf(ctx, s.deps.Recipes, f, r, out.Live)
 	state := stateWords(r, out.Live, out.Runs, facts)
 	out.State = &state
-	s.checkRecipePage(ctx, r.Family, plainTitle(f, r.Title), out, runWordsOf(r), facts, s.unitNoun(ctx, f, r))
+	s.checkRecipePage(ctx, r.Family, plainTitle(f, r.Title), out, runWordsOf(r, noun), facts, noun)
 	return nil
 }
 
@@ -383,7 +394,7 @@ func versionInfo(v mr.Version) gen.RecipeVersionInfo {
 		info.From = &v.From
 	}
 	if vr, err := v.Recipe(); err == nil {
-		body, words := gen.ModelRecipeJson(recipeJSON(vr)), wordsOf(vr)
+		body, words := gen.ModelRecipeJson(recipeJSON(vr)), wordsOf(vr, "")
 		info.Recipe, info.Words = &body, &words
 	}
 	return info
@@ -403,8 +414,8 @@ func (s *Server) fillHistory(ctx context.Context, d RecipeDeps, recipeID string,
 	}
 	for i := range runs {
 		row := recipeRunOf(runs[i], words)
-		if words.classify && runs[i].Flow == mr.FlowTrain {
-			s.rewordJudge(ctx, d, &runs[i], &row)
+		if runs[i].Flow == mr.FlowTrain {
+			s.readJudge(ctx, d, &runs[i], &row, words.classify)
 		}
 		out.Runs = append(out.Runs, row)
 	}

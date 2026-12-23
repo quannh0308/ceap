@@ -21,6 +21,7 @@ func (s *Server) familyFlows(ctx context.Context, id string, engineer bool) (gen
 	}
 	out := convertFlows(in.Family.ID, pipeline.ReadFlows(ctx, s.flowLive(), &in), engineer)
 	skipUnreached(&out)
+	shareReasons(&out)
 	s.checkFlows(ctx, in.Family.ID, out, in.Recipes)
 	s.flows.keep(key, s.deps.Now(), out)
 	return out, nil

@@ -64,3 +64,22 @@ func TestFitNotesASelectThatPicksTheOtherWayThanTheTitle(t *testing.T) {
 		t.Errorf("%q", got)
 	}
 }
+
+func TestFitReadsATitleWordTheDataHoldsAsACodeOrASign(t *testing.T) {
+	sel := `{"rule":"top_n","n":5}`
+	lines := setBlock(setBlock(Recipe{Title: "Sales lines that are refunded", Purpose: PurposeClassify, Unit: Unit{Kind: UnitOrder}, Blocks: map[string]Block{}},
+		BlockSelect, sel), BlockTarget, `{"label":"column","condition":"amount < 0"}`)
+	if got := fitWords(lines, Facts{Columns: map[string][]string{"sales": {"amount", "item"}}}); strings.Contains(got, "refunded") {
+		t.Errorf("a below-zero target reads as a refund: %q", got)
+	}
+	cash := setBlock(setBlock(Recipe{Title: "Cash trips that tip well", Purpose: PurposeClassify, Unit: Unit{Kind: UnitTrip}, Blocks: map[string]Block{}},
+		BlockSelect, sel), BlockTarget, `{"label":"column","condition":"tip > 2"}`)
+	facts := Facts{Columns: map[string][]string{"trips": {"pay_code", "tip"}}}
+	if got := fitWords(cash, facts); !strings.Contains(got, "cash") {
+		t.Errorf("a word the data does not hold is still a gap: %q", got)
+	}
+	facts.Words = []string{"cash"}
+	if got := fitWords(cash, facts); strings.Contains(got, "cash") {
+		t.Errorf("a code label the data holds is not a gap: %q", got)
+	}
+}

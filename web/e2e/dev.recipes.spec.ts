@@ -104,7 +104,7 @@ for (const width of [1280, 390]) {
     }
     for (const family of families) {
       await page.goto(`/data/${family}/pipeline`);
-      await expect(page.getByRole('heading', { name: 'Flows CEAP runs' })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('heading', { name: /^Flows CEAP runs/ })).toBeVisible({ timeout: 30_000 });
       expect.soft(await rawWords(page, false), `${family} pipeline`).toEqual([]);
       expect.soft(await refusedNotStarted(page), `${family} pipeline`).toEqual([]);
       await noSideScroll(page);

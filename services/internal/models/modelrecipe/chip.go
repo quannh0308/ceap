@@ -12,11 +12,36 @@ const (
 
 // Chip is the state chip a page shows for one finished block, by one rule for every page and for CEAP's own check of
 // them: the chip says the block's own verdict, and a block with no verdict of its own says only that it ran.
-func Chip(state, _ string) string {
+func Chip(state, verdict string) string {
 	if state != RunPassed && state != "carried" {
 		return state
 	}
-	return "Passed"
+	switch verdict {
+	case VerdictBeat:
+		return "Beat the baseline"
+	case VerdictLost:
+		return "Lost to the baseline"
+	case VerdictPassed:
+		return "Passed"
+	case VerdictFailed:
+		return "Did not pass"
+	}
+	return "Ran"
+}
+
+// VerdictOf is a block's verdict from its own output, by one rule for every block: the verdict it wrote against its
+// baseline, else whether its own check passed, else none.
+func VerdictOf(data map[string]any) string {
+	if v, ok := data["verdict"].(string); ok && (v == VerdictBeat || v == VerdictLost) {
+		return v
+	}
+	if passed, ok := data["passed"].(bool); ok {
+		if passed {
+			return VerdictPassed
+		}
+		return VerdictFailed
+	}
+	return ""
 }
 
 var (

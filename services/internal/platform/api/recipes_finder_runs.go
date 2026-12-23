@@ -88,7 +88,10 @@ func finderRecipeRun(f home.Family, finder string, run findings.Run, recipeVersi
 		blocks = append(blocks, finderBlock(mr.BlockTrain, mr.RunPassed, fmt.Sprintf("%s: %s rows.", finderWrote[finder], home.FormatCount(rows)), &rows))
 		judge, passed := judgeWords(run.Judge)
 		if passed {
-			blocks = append(blocks, finderBlock(mr.BlockJudge, mr.RunPassed, judge, nil),
+			judged := finderBlock(mr.BlockJudge, mr.RunPassed, judge, nil)
+			v := gen.RecipeBlockStateVerdict(mr.VerdictPassed)
+			judged.Verdict = &v
+			blocks = append(blocks, judged,
 				finderBlock(mr.BlockAccept, mr.RunPassed, "Went live on its own: a finder needs no accept.", nil))
 		} else {
 			state = mr.RunFailed
