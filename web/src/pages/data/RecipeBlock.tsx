@@ -183,14 +183,24 @@ function LastRun({ detail, block, me = [] }: { detail: RecipeDetail; block: Bloc
   );
 }
 
+/** BlockIntro says what the block does, what filled it and its last sentence. */
+function BlockIntro({ recipe, detail, block }: { recipe: RecipeJson; detail: DetailProps['detail']; block: DetailProps['block'] }) {
+  const b = recipe.blocks?.[block];
+  return (
+    <>
+      <p>{`${blockRole(block, recipe.unit?.kind)} Filled by ${sourceWords(b?.source)}.`}</p>
+      <p>{detail.words.find((w) => w.block === block)?.sentence}</p>
+    </>
+  );
+}
+
 /** BlockDetail opens one block: its settings in words, its versions with roll back, the diff of live against proposed. */
 export function BlockDetail({ family, recipeId, detail, block, me }: DetailProps) {
   const recipe = detail.recipe as RecipeJson;
   const b = recipe.blocks?.[block];
   return (
     <Card title={`${BLOCK_TITLES[block]} block`} label="Block detail" actions={<Link to={`/data/${family}/recipes/${recipeId}`}>Close</Link>}>
-      <p>{`${blockRole(block, recipe.unit?.kind)} Filled by ${sourceWords(b?.source)}.`}</p>
-      <p>{detail.words.find((w) => w.block === block)?.sentence}</p>
+      <BlockIntro recipe={recipe} detail={detail} block={block} />
       <SettingsList settings={b?.settings} />
       <LastRun detail={detail} block={block} me={me} />
       <RunBlock family={family} recipeId={recipeId} detail={detail} block={block} />

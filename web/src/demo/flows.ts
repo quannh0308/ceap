@@ -6,6 +6,18 @@ type Understood = components['schemas']['Understood'];
 
 const ARN = 'arn:aws:states:REGION:ACCOUNT:execution:ceap-demo-ingest:EXAMPLE';
 
+/** refusedRecipeFlow is a recipe flow whose last run CEAP refused. */
+function refusedRecipeFlow(id: string): Flows['flows'][number] {
+  return {
+    id: 'recipe-train:club-renewal', kind: 'recipe-train', state: 'live', title: 'Learn which members renew: learn', drift: false, running: false, slower: false,
+    link: `/data/${id}/recipes/club-renewal`, triggers: [{ words: 'Every Monday 02:00 UTC', enabled: true }],
+    note: 'CEAP refused the last run: the train window has 12 positives and 40 negatives; it needs 500 of each. A scheduled run is refused again until the data holds enough examples.',
+    steps: ['Read the data', 'Build the inputs', 'Say what it learns', 'Train a model', 'Check the model', 'Make it live'].map((name) => ({
+      name, state: 'refused' as const, reason: 'CEAP refused the last run: the train window has 12 positives and 40 negatives; it needs 500 of each.',
+    })),
+  } as Flows['flows'][number];
+}
+
 export function buildDemoFlows(id: string): Flows {
   const at = '2026-12-16T14:02:00Z';
   return {
@@ -38,14 +50,7 @@ export function buildDemoFlows(id: string): Flows {
         cost: { perRunUsd: 0.02, perMonthUsd: 0.08, source: 'estimate', estimate: true },
         steps: [{ name: 'Write quality flag, segment, next step', state: 'not_started' }, { name: 'Update the summary', state: 'not_started' }],
       },
-      {
-        id: 'recipe-train:club-renewal', kind: 'recipe-train', state: 'live', title: 'Learn which members renew: learn', drift: false, running: false, slower: false,
-        link: `/data/${id}/recipes/club-renewal`, triggers: [{ words: 'Every Monday 02:00 UTC', enabled: true }],
-        note: 'CEAP refused the last run: the train window has 12 positives and 40 negatives; it needs 500 of each. A scheduled run is refused again until the data holds enough examples.',
-        steps: ['Read the data', 'Build the inputs', 'Say what it learns', 'Train a model', 'Check the model', 'Make it live'].map((name) => ({
-          name, state: 'refused' as const, reason: 'CEAP refused the last run: the train window has 12 positives and 40 negatives; it needs 500 of each.',
-        })),
-      },
+      refusedRecipeFlow(id),
     ] as Flows['flows'],
   };
 }
