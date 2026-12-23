@@ -2079,6 +2079,44 @@ paths:
                 $ref: "#/components/schemas/Capabilities"
         "401":
           $ref: "#/components/responses/Unauthorized"
+  /badges:
+    get:
+      operationId: getBadges
+      x-ceap-right: read
+      x-ceap-object: list
+      summary: Read the side menu's counts over every family and model the caller may read in one call, from a stored copy at most 5 minutes old that a write refreshes; counts only, never who
+      parameters:
+        - $ref: "#/components/parameters/UnitFilter"
+      responses:
+        "200":
+          description: The open data proposals, the models that need attention, and the global pages that loaded slowly this week
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Badges"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+  /page-timings:
+    post:
+      operationId: postGlobalPageTiming
+      x-ceap-right: read
+      x-ceap-object: signed_in
+      summary: Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PageTiming"
+      responses:
+        "204":
+          description: The slow page is recorded
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
   /models:
     get:
       operationId: listModels
@@ -4901,6 +4939,43 @@ components:
           description: What CEAP's own recipe check found that keeps this recipe from working as its title says, in words
           items: { type: string }
         state: { type: string, description: "The recipe's state line in words, from its live pointer and its latest judge by one rule" }
+    Badges:
+      type: object
+      additionalProperties: false
+      required: [data, models, slowPages, at]
+      properties:
+        data:
+          type: integer
+          minimum: 0
+          description: Open proposals over every family the caller may read
+        models:
+          type: integer
+          minimum: 0
+          description: Models whose health needs attention
+        slowPages:
+          type: array
+          description: Pages outside any family that took over 5 s to load in the last 7 days, by route name and time only
+          items:
+            $ref: "#/components/schemas/SlowPage"
+        at:
+          type: string
+          format: date-time
+          description: When the counts were read
+    SlowPage:
+      type: object
+      additionalProperties: false
+      required: [page, ms, at]
+      properties:
+        page:
+          type: string
+          description: The page's route name, such as models
+        ms:
+          type: integer
+          description: How long its slowest recent load took, in milliseconds
+        at:
+          type: string
+          format: date-time
+          description: When that load happened
     PageTiming:
       type: object
       additionalProperties: false

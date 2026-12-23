@@ -2746,6 +2746,21 @@ type AutofillSummary struct {
 	MinConfidence  float64        `json:"minConfidence"`
 }
 
+// Badges defines model for Badges.
+type Badges struct {
+	// At When the counts were read
+	At time.Time `json:"at"`
+
+	// Data Open proposals over every family the caller may read
+	Data int `json:"data"`
+
+	// Models Models whose health needs attention
+	Models int `json:"models"`
+
+	// SlowPages Pages outside any family that took over 5 s to load in the last 7 days, by route name and time only
+	SlowPages []SlowPage `json:"slowPages"`
+}
+
 // BriefAnalysed defines model for BriefAnalysed.
 type BriefAnalysed struct {
 	Domain BriefDomain `json:"domain"`
@@ -7937,6 +7952,18 @@ type SlotRunInput struct {
 // SlotRunInputStage defines model for SlotRunInput.Stage.
 type SlotRunInputStage string
 
+// SlowPage defines model for SlowPage.
+type SlowPage struct {
+	// At When that load happened
+	At time.Time `json:"at"`
+
+	// Ms How long its slowest recent load took, in milliseconds
+	Ms int `json:"ms"`
+
+	// Page The page's route name, such as models
+	Page string `json:"page"`
+}
+
 // Source defines model for Source.
 type Source struct {
 	Access       *SourceAccess `json:"access,omitempty"`
@@ -8649,6 +8676,12 @@ type ListAuditParams struct {
 	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
 }
 
+// GetBadgesParams defines parameters for GetBadges.
+type GetBadgesParams struct {
+	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
+}
+
 // ListDatasetsParams defines parameters for ListDatasets.
 type ListDatasetsParams struct {
 	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
@@ -8987,6 +9020,9 @@ type PutUnitMemberJSONRequestBody = MemberInput
 // MoveUnitJSONRequestBody defines body for MoveUnit for application/json ContentType.
 type MoveUnitJSONRequestBody = UnitMove
 
+// PostGlobalPageTimingJSONRequestBody defines body for PostGlobalPageTiming for application/json ContentType.
+type PostGlobalPageTimingJSONRequestBody = PageTiming
+
 // PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
 type PostProgramsJSONRequestBody = ProgramSubmission
 
@@ -9202,6 +9238,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /audit (the `ListAudit` operationId).
 	ListAudit(ctx context.Context, params *ListAuditParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetBadges Read the side menu's counts over every family and model the caller may read in one call, from a stored copy at most 5 minutes old that a write refreshes; counts only, never who
+	//
+	// Corresponds with GET /badges (the `GetBadges` operationId).
+	GetBadges(ctx context.Context, params *GetBadgesParams, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// GetConnectorRun Read one connector run and its status
 	//
@@ -10300,6 +10341,20 @@ type ClientInterface interface {
 	// Corresponds with GET /packs (the `ListPacks` operationId).
 	ListPacks(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// PostGlobalPageTimingWithBody Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+	//
+	// Takes any type of body and a specified content type.
+	//
+	// Corresponds with POST /page-timings (the `PostGlobalPageTiming` operationId).
+	PostGlobalPageTimingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// PostGlobalPageTiming Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+	//
+	// Takes a body of the `application/json` content type.
+	//
+	// Corresponds with POST /page-timings (the `PostGlobalPageTiming` operationId).
+	PostGlobalPageTiming(ctx context.Context, body PostGlobalPageTimingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// GetPin Read where one number comes from
 	//
 	// Corresponds with GET /pins/{id} (the `GetPin` operationId).
@@ -10876,6 +10931,21 @@ func (c *Client) InstallApp(ctx context.Context, id string, reqEditors ...Reques
 // Corresponds with GET /audit (the `ListAudit` operationId).
 func (c *Client) ListAudit(ctx context.Context, params *ListAuditParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewListAuditRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetBadges Read the side menu's counts over every family and model the caller may read in one call, from a stored copy at most 5 minutes old that a write refreshes; counts only, never who
+//
+// Corresponds with GET /badges (the `GetBadges` operationId).
+func (c *Client) GetBadges(ctx context.Context, params *GetBadgesParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetBadgesRequest(c.Server, params)
 	if err != nil {
 		return nil, err
 	}
@@ -13773,6 +13843,40 @@ func (c *Client) ListPacks(ctx context.Context, reqEditors ...RequestEditorFn) (
 	return c.Client.Do(req)
 }
 
+// PostGlobalPageTimingWithBody Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+//
+// Takes any type of body and a specified content type.
+//
+// Corresponds with POST /page-timings (the `PostGlobalPageTiming` operationId).
+func (c *Client) PostGlobalPageTimingWithBody(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostGlobalPageTimingRequestWithBody(c.Server, contentType, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// PostGlobalPageTiming Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+//
+// Takes a body of the `application/json` content type.
+//
+// Corresponds with POST /page-timings (the `PostGlobalPageTiming` operationId).
+func (c *Client) PostGlobalPageTiming(ctx context.Context, body PostGlobalPageTimingJSONRequestBody, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewPostGlobalPageTimingRequest(c.Server, body)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // GetPin Read where one number comes from
 //
 // Corresponds with GET /pins/{id} (the `GetPin` operationId).
@@ -15145,6 +15249,60 @@ func NewListAuditRequest(server string, params *ListAuditParams) (*http.Request,
 			}
 
 		}
+
+		if params.Unit != nil {
+
+			if queryFrag, err := runtime.StyleParamWithOptions("form", true, "unit", *params.Unit, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+				return nil, err
+			} else {
+				for _, qp := range strings.Split(queryFrag, "&") {
+					rawQueryFragments = append(rawQueryFragments, qp)
+				}
+			}
+
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetBadgesRequest constructs an http.Request for the GetBadges method
+func NewGetBadgesRequest(server string, params *GetBadgesParams) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/badges"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
 
 		if params.Unit != nil {
 
@@ -20798,6 +20956,46 @@ func NewListPacksRequest(server string) (*http.Request, error) {
 	return req, nil
 }
 
+// NewPostGlobalPageTimingRequest calls the generic PostGlobalPageTiming builder with application/json body
+func NewPostGlobalPageTimingRequest(server string, body PostGlobalPageTimingJSONRequestBody) (*http.Request, error) {
+	var bodyReader io.Reader
+	buf, err := runtime.JSONMarshal(body)
+	if err != nil {
+		return nil, err
+	}
+	bodyReader = bytes.NewReader(buf)
+	return NewPostGlobalPageTimingRequestWithBody(server, "application/json", bodyReader)
+}
+
+// NewPostGlobalPageTimingRequestWithBody constructs an http.Request for the PostGlobalPageTiming method, with any body, and a specified content type
+func NewPostGlobalPageTimingRequestWithBody(server string, contentType string, body io.Reader) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/page-timings"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodPost, queryURL.String(), body)
+	if err != nil {
+		return nil, err
+	}
+
+	req.Header.Add("Content-Type", contentType)
+
+	return req, nil
+}
+
 // NewGetPinRequest constructs an http.Request for the GetPin method
 func NewGetPinRequest(server string, id PinId) (*http.Request, error) {
 	var err error
@@ -22639,6 +22837,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /audit (the `ListAudit` operationId).
 	ListAuditWithResponse(ctx context.Context, params *ListAuditParams, reqEditors ...RequestEditorFn) (*ListAuditResponse, error)
 
+	// GetBadgesWithResponse Read the side menu's counts over every family and model the caller may read in one call, from a stored copy at most 5 minutes old that a write refreshes; counts only, never who
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /badges (the `GetBadges` operationId).
+	GetBadgesWithResponse(ctx context.Context, params *GetBadgesParams, reqEditors ...RequestEditorFn) (*GetBadgesResponse, error)
+
 	// GetConnectorRunWithResponse Read one connector run and its status
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -23892,6 +24097,20 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /packs (the `ListPacks` operationId).
 	ListPacksWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*ListPacksResponse, error)
 
+	// PostGlobalPageTimingWithBodyWithResponse Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+	//
+	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /page-timings (the `PostGlobalPageTiming` operationId).
+	PostGlobalPageTimingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostGlobalPageTimingResponse, error)
+
+	// PostGlobalPageTimingWithResponse Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+	//
+	// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with POST /page-timings (the `PostGlobalPageTiming` operationId).
+	PostGlobalPageTimingWithResponse(ctx context.Context, body PostGlobalPageTimingJSONRequestBody, reqEditors ...RequestEditorFn) (*PostGlobalPageTimingResponse, error)
+
 	// GetPinWithResponse Read where one number comes from
 	//
 	// Returns a wrapper object for the known response body format(s).
@@ -25035,6 +25254,61 @@ func (r ListAuditResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r ListAuditResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetBadgesResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *Badges
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetBadgesResponse) GetJSON200() *Badges {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetBadgesResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetBadgesResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r GetBadgesResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetBadgesResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetBadgesResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetBadgesResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -33593,6 +33867,54 @@ func (r ListPacksResponse) ContentType() string {
 	return ""
 }
 
+type PostGlobalPageTimingResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r PostGlobalPageTimingResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r PostGlobalPageTimingResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r PostGlobalPageTimingResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r PostGlobalPageTimingResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r PostGlobalPageTimingResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r PostGlobalPageTimingResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type GetPinResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -36129,6 +36451,19 @@ func (c *ClientWithResponses) ListAuditWithResponse(ctx context.Context, params 
 	return ParseListAuditResponse(rsp)
 }
 
+// GetBadgesWithResponse Read the side menu's counts over every family and model the caller may read in one call, from a stored copy at most 5 minutes old that a write refreshes; counts only, never who
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /badges (the `GetBadges` operationId).
+func (c *ClientWithResponses) GetBadgesWithResponse(ctx context.Context, params *GetBadgesParams, reqEditors ...RequestEditorFn) (*GetBadgesResponse, error) {
+	rsp, err := c.GetBadges(ctx, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetBadgesResponse(rsp)
+}
+
 // GetConnectorRunWithResponse Read one connector run and its status
 //
 // Returns a wrapper object for the known response body format(s).
@@ -38456,6 +38791,32 @@ func (c *ClientWithResponses) ListPacksWithResponse(ctx context.Context, reqEdit
 	return ParseListPacksResponse(rsp)
 }
 
+// PostGlobalPageTimingWithBodyWithResponse Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+//
+// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /page-timings (the `PostGlobalPageTiming` operationId).
+func (c *ClientWithResponses) PostGlobalPageTimingWithBodyWithResponse(ctx context.Context, contentType string, body io.Reader, reqEditors ...RequestEditorFn) (*PostGlobalPageTimingResponse, error) {
+	rsp, err := c.PostGlobalPageTimingWithBody(ctx, contentType, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostGlobalPageTimingResponse(rsp)
+}
+
+// PostGlobalPageTimingWithResponse Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+//
+// Takes a body of the `application/json` content type, and returns a wrapper object for the known response body format(s).
+//
+// Corresponds with POST /page-timings (the `PostGlobalPageTiming` operationId).
+func (c *ClientWithResponses) PostGlobalPageTimingWithResponse(ctx context.Context, body PostGlobalPageTimingJSONRequestBody, reqEditors ...RequestEditorFn) (*PostGlobalPageTimingResponse, error) {
+	rsp, err := c.PostGlobalPageTiming(ctx, body, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParsePostGlobalPageTimingResponse(rsp)
+}
+
 // GetPinWithResponse Read where one number comes from
 //
 // Returns a wrapper object for the known response body format(s).
@@ -39691,6 +40052,46 @@ func ParseListAuditResponse(rsp *http.Response) (*ListAuditResponse, error) {
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest AuditList
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetBadgesResponse parses an HTTP response from a GetBadgesWithResponse call
+func ParseGetBadgesResponse(rsp *http.Response) (*GetBadgesResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetBadgesResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest Badges
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -46330,6 +46731,42 @@ func ParseListPacksResponse(rsp *http.Response) (*ListPacksResponse, error) {
 			return nil, err
 		}
 		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParsePostGlobalPageTimingResponse parses an HTTP response from a PostGlobalPageTimingWithResponse call
+func ParsePostGlobalPageTimingResponse(rsp *http.Response) (*PostGlobalPageTimingResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &PostGlobalPageTimingResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case rsp.StatusCode == 204:
+		break // No content-type
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

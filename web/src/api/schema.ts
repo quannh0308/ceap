@@ -1382,6 +1382,40 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/badges": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the side menu's counts over every family and model the caller may read in one call, from a stored copy at most 5 minutes old that a write refreshes; counts only, never who */
+        get: operations["getBadges"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/page-timings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix */
+        post: operations["postGlobalPageTiming"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/models": {
         parameters: {
             query?: never;
@@ -2938,6 +2972,30 @@ export interface components {
             checks?: string[];
             /** @description The recipe's state line in words, from its live pointer and its latest judge by one rule */
             state?: string;
+        };
+        Badges: {
+            /** @description Open proposals over every family the caller may read */
+            data: number;
+            /** @description Models whose health needs attention */
+            models: number;
+            /** @description Pages outside any family that took over 5 s to load in the last 7 days, by route name and time only */
+            slowPages: components["schemas"]["SlowPage"][];
+            /**
+             * Format: date-time
+             * @description When the counts were read
+             */
+            at: string;
+        };
+        SlowPage: {
+            /** @description The page's route name, such as models */
+            page: string;
+            /** @description How long its slowest recent load took, in milliseconds */
+            ms: number;
+            /**
+             * Format: date-time
+             * @description When that load happened
+             */
+            at: string;
         };
         PageTiming: {
             /** @description The page's route name from the web's own route list, such as products or models/ideas; no ids or query strings */
@@ -10553,6 +10611,55 @@ export interface operations {
                     "application/json": components["schemas"]["Capabilities"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getBadges: {
+        parameters: {
+            query?: {
+                /** @description Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach */
+                unit?: components["parameters"]["UnitFilter"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open data proposals, the models that need attention, and the global pages that loaded slowly this week */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Badges"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    postGlobalPageTiming: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PageTiming"];
+            };
+        };
+        responses: {
+            /** @description The slow page is recorded */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
         };
     };

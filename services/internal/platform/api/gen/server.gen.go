@@ -2749,6 +2749,21 @@ type AutofillSummary struct {
 	MinConfidence  float64        `json:"minConfidence"`
 }
 
+// Badges defines model for Badges.
+type Badges struct {
+	// At When the counts were read
+	At time.Time `json:"at"`
+
+	// Data Open proposals over every family the caller may read
+	Data int `json:"data"`
+
+	// Models Models whose health needs attention
+	Models int `json:"models"`
+
+	// SlowPages Pages outside any family that took over 5 s to load in the last 7 days, by route name and time only
+	SlowPages []SlowPage `json:"slowPages"`
+}
+
 // BriefAnalysed defines model for BriefAnalysed.
 type BriefAnalysed struct {
 	Domain BriefDomain `json:"domain"`
@@ -7940,6 +7955,18 @@ type SlotRunInput struct {
 // SlotRunInputStage defines model for SlotRunInput.Stage.
 type SlotRunInputStage string
 
+// SlowPage defines model for SlowPage.
+type SlowPage struct {
+	// At When that load happened
+	At time.Time `json:"at"`
+
+	// Ms How long its slowest recent load took, in milliseconds
+	Ms int `json:"ms"`
+
+	// Page The page's route name, such as models
+	Page string `json:"page"`
+}
+
 // Source defines model for Source.
 type Source struct {
 	Access       *SourceAccess `json:"access,omitempty"`
@@ -8652,6 +8679,12 @@ type ListAuditParams struct {
 	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
 }
 
+// GetBadgesParams defines parameters for GetBadges.
+type GetBadgesParams struct {
+	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
+	Unit *UnitFilter `form:"unit,omitempty" json:"unit,omitempty"`
+}
+
 // ListDatasetsParams defines parameters for ListDatasets.
 type ListDatasetsParams struct {
 	// Unit Keep only the objects owned in this unit's subtree; the unit must be in the caller's reach
@@ -8990,6 +9023,9 @@ type PutUnitMemberJSONRequestBody = MemberInput
 // MoveUnitJSONRequestBody defines body for MoveUnit for application/json ContentType.
 type MoveUnitJSONRequestBody = UnitMove
 
+// PostGlobalPageTimingJSONRequestBody defines body for PostGlobalPageTiming for application/json ContentType.
+type PostGlobalPageTimingJSONRequestBody = PageTiming
+
 // PostProgramsJSONRequestBody defines body for PostPrograms for application/json ContentType.
 type PostProgramsJSONRequestBody = ProgramSubmission
 
@@ -9079,6 +9115,9 @@ type ServerInterface interface {
 	// ListAudit List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted
 	// (GET /audit)
 	ListAudit(w http.ResponseWriter, r *http.Request, params ListAuditParams)
+	// GetBadges Read the side menu's counts over every family and model the caller may read in one call, from a stored copy at most 5 minutes old that a write refreshes; counts only, never who
+	// (GET /badges)
+	GetBadges(w http.ResponseWriter, r *http.Request, params GetBadgesParams)
 	// GetConnectorRun Read one connector run and its status
 	// (GET /connector-runs/{id})
 	GetConnectorRun(w http.ResponseWriter, r *http.Request, id string)
@@ -9466,6 +9505,9 @@ type ServerInterface interface {
 	// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
 	// (GET /packs)
 	ListPacks(w http.ResponseWriter, r *http.Request)
+	// PostGlobalPageTiming Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+	// (POST /page-timings)
+	PostGlobalPageTiming(w http.ResponseWriter, r *http.Request)
 	// GetPin Read where one number comes from
 	// (GET /pins/{id})
 	GetPin(w http.ResponseWriter, r *http.Request, id PinId)
@@ -9950,6 +9992,39 @@ func (siw *ServerInterfaceWrapper) ListAudit(w http.ResponseWriter, r *http.Requ
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.ListAudit(w, r, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetBadges operation middleware
+func (siw *ServerInterfaceWrapper) GetBadges(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetBadgesParams
+
+	// ------------- Optional query parameter "unit" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, false, "unit", r.URL.Query(), &params.Unit, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "unit"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "unit", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetBadges(w, r, params)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -13802,6 +13877,20 @@ func (siw *ServerInterfaceWrapper) ListPacks(w http.ResponseWriter, r *http.Requ
 	handler.ServeHTTP(w, r)
 }
 
+// PostGlobalPageTiming operation middleware
+func (siw *ServerInterfaceWrapper) PostGlobalPageTiming(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.PostGlobalPageTiming(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // GetPin operation middleware
 func (siw *ServerInterfaceWrapper) GetPin(w http.ResponseWriter, r *http.Request) {
 
@@ -15069,6 +15158,8 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/lineage", wrapper.GetLineage)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/search", wrapper.Search)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/about/capabilities", wrapper.ListCapabilities)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/badges", wrapper.GetBadges)
+	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/page-timings", wrapper.PostGlobalPageTiming)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/models", wrapper.ListModels)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/memos", wrapper.ListMemos)
 	m.HandleFunc(http.MethodPost+" "+options.BaseURL+"/memos", wrapper.CreateMemo)
@@ -15955,6 +16046,56 @@ func (response ListAudit400JSONResponse) VisitListAuditResponse(w http.ResponseW
 type ListAudit401JSONResponse struct{ UnauthorizedJSONResponse }
 
 func (response ListAudit401JSONResponse) VisitListAuditResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBadgesRequestObject struct {
+	Params GetBadgesParams
+}
+
+type GetBadgesResponseObject interface {
+	VisitGetBadgesResponse(w http.ResponseWriter) error
+}
+
+type GetBadges200JSONResponse Badges
+
+func (response GetBadges200JSONResponse) VisitGetBadgesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBadges400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response GetBadges400JSONResponse) VisitGetBadgesResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetBadges401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetBadges401JSONResponse) VisitGetBadgesResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
@@ -25445,6 +25586,50 @@ func (response ListPacks401JSONResponse) VisitListPacksResponse(w http.ResponseW
 	return err
 }
 
+type PostGlobalPageTimingRequestObject struct {
+	Body *PostGlobalPageTimingJSONRequestBody
+}
+
+type PostGlobalPageTimingResponseObject interface {
+	VisitPostGlobalPageTimingResponse(w http.ResponseWriter) error
+}
+
+type PostGlobalPageTiming204Response struct {
+}
+
+func (response PostGlobalPageTiming204Response) VisitPostGlobalPageTimingResponse(w http.ResponseWriter) error {
+	w.WriteHeader(204)
+	return nil
+}
+
+type PostGlobalPageTiming400JSONResponse struct{ BadRequestJSONResponse }
+
+func (response PostGlobalPageTiming400JSONResponse) VisitPostGlobalPageTimingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.BadRequestJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(400)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type PostGlobalPageTiming401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response PostGlobalPageTiming401JSONResponse) VisitPostGlobalPageTimingResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type GetPinRequestObject struct {
 	Id PinId `json:"id"`
 }
@@ -27947,6 +28132,9 @@ type StrictServerInterface interface {
 	// ListAudit List the audit trail, newest first, with what happened after each decision; nothing in it can be edited or deleted
 	// (GET /audit)
 	ListAudit(ctx context.Context, request ListAuditRequestObject) (ListAuditResponseObject, error)
+	// GetBadges Read the side menu's counts over every family and model the caller may read in one call, from a stored copy at most 5 minutes old that a write refreshes; counts only, never who
+	// (GET /badges)
+	GetBadges(ctx context.Context, request GetBadgesRequestObject) (GetBadgesResponseObject, error)
 	// GetConnectorRun Read one connector run and its status
 	// (GET /connector-runs/{id})
 	GetConnectorRun(ctx context.Context, request GetConnectorRunRequestObject) (GetConnectorRunResponseObject, error)
@@ -28334,6 +28522,9 @@ type StrictServerInterface interface {
 	// ListPacks List the role packs CEAP ships, with their pack roles and outcome templates
 	// (GET /packs)
 	ListPacks(ctx context.Context, request ListPacksRequestObject) (ListPacksResponseObject, error)
+	// PostGlobalPageTiming Report that a page outside any family, such as Home or Models, took over 5 s to load, so CEAP records the slow page as its own to fix
+	// (POST /page-timings)
+	PostGlobalPageTiming(ctx context.Context, request PostGlobalPageTimingRequestObject) (PostGlobalPageTimingResponseObject, error)
 	// GetPin Read where one number comes from
 	// (GET /pins/{id})
 	GetPin(ctx context.Context, request GetPinRequestObject) (GetPinResponseObject, error)
@@ -28860,6 +29051,32 @@ func (sh *strictHandler) ListAudit(w http.ResponseWriter, r *http.Request, param
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListAuditResponseObject); ok {
 		if err := validResponse.VisitListAuditResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetBadges operation middleware
+func (sh *strictHandler) GetBadges(w http.ResponseWriter, r *http.Request, params GetBadgesParams) {
+	var request GetBadgesRequestObject
+
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetBadges(ctx, request.(GetBadgesRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetBadges")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetBadgesResponseObject); ok {
+		if err := validResponse.VisitGetBadgesResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -32596,6 +32813,37 @@ func (sh *strictHandler) ListPacks(w http.ResponseWriter, r *http.Request) {
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(ListPacksResponseObject); ok {
 		if err := validResponse.VisitListPacksResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// PostGlobalPageTiming operation middleware
+func (sh *strictHandler) PostGlobalPageTiming(w http.ResponseWriter, r *http.Request) {
+	var request PostGlobalPageTimingRequestObject
+
+	var body PostGlobalPageTimingJSONRequestBody
+	if err := runtime.BindJSONBody(r, &body); err != nil {
+		sh.options.RequestErrorHandlerFunc(w, r, fmt.Errorf("can't decode JSON body: %w", err))
+		return
+	}
+	request.Body = &body
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.PostGlobalPageTiming(ctx, request.(PostGlobalPageTimingRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "PostGlobalPageTiming")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(PostGlobalPageTimingResponseObject); ok {
+		if err := validResponse.VisitPostGlobalPageTimingResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

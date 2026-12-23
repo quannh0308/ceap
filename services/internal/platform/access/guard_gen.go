@@ -316,6 +316,16 @@ func (g *Guard) GetApp(ctx context.Context, req gen.GetAppRequestObject) (gen.Ge
 	return resp, err
 }
 
+func (g *Guard) GetBadges(ctx context.Context, req gen.GetBadgesRequestObject) (gen.GetBadgesResponseObject, error) {
+	c, err := g.check(ctx, "GetBadges",
+		Ref{Kind: "list", Right: "read"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetBadges(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetConnectorRun(ctx context.Context, req gen.GetConnectorRunRequestObject) (gen.GetConnectorRunResponseObject, error) {
 	c, err := g.check(ctx, "GetConnectorRun",
 		Ref{Kind: "connector-run", Right: "read", ID: string(req.Id), Field: "id"})
@@ -1237,6 +1247,16 @@ func (g *Guard) PostDatasets(ctx context.Context, req gen.PostDatasetsRequestObj
 	if err == nil {
 		g.own(c, "")
 	}
+	return resp, err
+}
+
+func (g *Guard) PostGlobalPageTiming(ctx context.Context, req gen.PostGlobalPageTimingRequestObject) (gen.PostGlobalPageTimingResponseObject, error) {
+	c, err := g.check(ctx, "PostGlobalPageTiming",
+		Ref{Kind: "signed_in", Right: "read"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.PostGlobalPageTiming(c.ctx, req)
 	return resp, err
 }
 
