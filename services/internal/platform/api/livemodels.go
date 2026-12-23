@@ -38,25 +38,44 @@ func (s *Server) liveRecipes(ctx context.Context, reach access.Reach, rows []por
 	if d.Store == nil || s.deps.Home.Blobs == nil {
 		return out
 	}
-	type listed struct {
-		family string
-		f      home.Family
-		sum    mr.Summary
+	all := s.listRecipes(ctx, d, s.recipeFamilies(ctx, reach, rows))
+	lives := inOrder(len(all), func(i int) *liveRecipe {
+		lr, ok := liveOf1(ctx, d, all[i].sum)
+		if !ok {
+			return nil
+		}
+		lr.Family, lr.Title = all[i].family, plainTitle(all[i].f, all[i].sum.Title)
+		return &lr
+	})
+	for _, lr := range lives {
+		if lr != nil {
+			out[lr.Family] = append(out[lr.Family], *lr)
+		}
 	}
-	ids := s.recipeFamilies(ctx, reach, rows)
-	lists := inOrder(len(ids), func(i int) []listed {
+	return out
+}
+
+type listedRecipe struct {
+	family string
+	f      home.Family
+	sum    mr.Summary
+}
+
+// listRecipes are the recipes of the families, read side by side, each recipe once, in family order.
+func (s *Server) listRecipes(ctx context.Context, d RecipeDeps, ids []string) []*listedRecipe {
+	lists := inOrder(len(ids), func(i int) []*listedRecipe {
 		list, f, err := s.familyRecipes(ctx, d, ids[i])
 		if err != nil {
 			return nil
 		}
-		out := make([]listed, 0, len(list))
-		for _, sum := range list {
-			out = append(out, listed{ids[i], f, sum})
+		out := make([]*listedRecipe, 0, len(list))
+		for k := range list {
+			out = append(out, &listedRecipe{ids[i], f, list[k]})
 		}
 		return out
 	})
 	seen := map[string]bool{}
-	var all []listed
+	var all []*listedRecipe
 	for _, l := range lists {
 		for _, x := range l {
 			if !seen[x.sum.RecipeID] {
@@ -65,21 +84,7 @@ func (s *Server) liveRecipes(ctx context.Context, reach access.Reach, rows []por
 			}
 		}
 	}
-	type found struct {
-		lr liveRecipe
-		ok bool
-	}
-	lives := inOrder(len(all), func(i int) found {
-		lr, ok := liveOf1(ctx, d, all[i].sum)
-		return found{lr, ok}
-	})
-	for i, l := range lives {
-		if l.ok {
-			l.lr.Family, l.lr.Title = all[i].family, plainTitle(all[i].f, all[i].sum.Title)
-			out[all[i].family] = append(out[all[i].family], l.lr)
-		}
-	}
-	return out
+	return all
 }
 
 // recipeFamilies are the families that may hold recipes: the learned families the reach can read, and the families of

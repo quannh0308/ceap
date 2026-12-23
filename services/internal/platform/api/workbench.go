@@ -50,20 +50,8 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	if err != nil {
 		return nil, err
 	}
-	var rows, programRows []portfolio.Row
-	var learnedErr, programErr error
-	var wg sync.WaitGroup
-	wg.Add(2)
-	go func() {
-		defer wg.Done()
-		rows, learnedErr = s.listLearnedRows(ctx, reach)
-	}()
-	go func() {
-		defer wg.Done()
-		programRows, programErr = s.listProgramRows(ctx, reach)
-	}()
-	wg.Wait()
-	if err := errors.Join(learnedErr, programErr); err != nil {
+	rows, programRows, err := s.readPortfolioRows(ctx, reach)
+	if err != nil {
 		return nil, err
 	}
 	datasetRows, err := s.listDatasetModelRows(ctx, reach, listedFamilies(rows))
@@ -93,6 +81,23 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 		out.Groups = &groups
 	}
 	return gen.ListModels200JSONResponse(out), nil
+}
+
+// readPortfolioRows reads the learned and the program rows side by side.
+func (s *Server) readPortfolioRows(ctx context.Context, reach access.Reach) (learned, programs []portfolio.Row, err error) {
+	var learnedErr, programErr error
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		learned, learnedErr = s.listLearnedRows(ctx, reach)
+	}()
+	go func() {
+		defer wg.Done()
+		programs, programErr = s.listProgramRows(ctx, reach)
+	}()
+	wg.Wait()
+	return learned, programs, errors.Join(learnedErr, programErr)
 }
 
 // shownModels are the portfolio rows every list shows, sorted: test work is left out by the one test predicate.
@@ -169,25 +174,8 @@ func (s *Server) listProgramRows(ctx context.Context, reach access.Reach) ([]por
 	if err != nil {
 		return nil, fmt.Errorf("list program models: %w", err)
 	}
-	models := inOrder(len(programs), func(i int) string {
-		v, err := s.deps.Programs.GetLatestProgram(ctx, programs[i].ID)
-		if err != nil {
-			return ""
-		}
-		b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
-		if len(problems) > 0 || b.Spec.Rank == nil {
-			return ""
-		}
-		return b.Spec.Rank.Model
-	})
-	seen := map[string]bool{}
-	var picked []int
-	for i, m := range models {
-		if m != "" && !seen[m] {
-			seen[m] = true
-			picked = append(picked, i)
-		}
-	}
+	models := s.programModels(ctx, programs)
+	picked := firstOfEach(models)
 	views := inOrder(len(picked), func(j int) *portfolio.Row {
 		view, err := registry.DescribeModel(ctx, s.deps.Models.Registry, models[picked[j]])
 		if err != nil {
@@ -203,6 +191,34 @@ func (s *Server) listProgramRows(ctx context.Context, reach access.Reach) ([]por
 		}
 	}
 	return out, nil
+}
+
+// programModels is the rank model each program names, read side by side; "" for a program that names none.
+func (s *Server) programModels(ctx context.Context, programs []program.Version) []string {
+	return inOrder(len(programs), func(i int) string {
+		v, err := s.deps.Programs.GetLatestProgram(ctx, programs[i].ID)
+		if err != nil {
+			return ""
+		}
+		b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
+		if len(problems) > 0 || b.Spec.Rank == nil {
+			return ""
+		}
+		return b.Spec.Rank.Model
+	})
+}
+
+// firstOfEach is the index of the first program naming each model.
+func firstOfEach(models []string) []int {
+	seen := map[string]bool{}
+	var picked []int
+	for i, m := range models {
+		if m != "" && !seen[m] {
+			seen[m] = true
+			picked = append(picked, i)
+		}
+	}
+	return picked
 }
 
 func convertModelRow(r *portfolio.Row) gen.ModelRow {

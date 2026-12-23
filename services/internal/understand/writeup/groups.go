@@ -9,7 +9,7 @@ import (
 
 var (
 	rangeLabel = regexp.MustCompile(`\b\d[\d,]*(?:\.\d+)?(?: to |-)\d[\d,]*(?:\.\d+)?\b`)
-	wordToken  = regexp.MustCompile(`[A-Za-z][A-Za-z]*(?:-[A-Za-z]+)*`)
+	wordToken  = regexp.MustCompile(`[A-Za-z]+(?:-[A-Za-z]+)*`)
 	percentVal = regexp.MustCompile(`(\d+(?:\.\d+)?)%`)
 	countVal   = regexp.MustCompile(`\b\d{1,3}(?:,\d{3})+\b|\b\d{2,}\b`)
 	dateLike   = regexp.MustCompile(`^\d{4}-\d{2}$`)

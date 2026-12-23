@@ -76,27 +76,39 @@ func contradiction(r *Result) string {
 	if err != nil {
 		return ""
 	}
-	own /= 100
 	switch r.Verdict {
 	case VerdictHeld:
-		if r.MinEffect > 0 && math.Abs(r.Effect) < r.MinEffect {
-			return fmt.Sprintf("it held, but its change of %s is under its %s bar", signedPct(r.Effect), pct(r.MinEffect))
-		}
-		if dir := claimDirection(r.Claim); dir != "" && !goes(own, dir) {
-			return fmt.Sprintf("it held, but its claim says it should %s and %s", wanted(dir), moved(own))
-		}
-		if rateWords.MatchString(r.Claim) && !strings.Contains(m[1], "%") {
-			return "it held, but its claim names a share or rate and its numbers are a count"
-		}
+		return heldContradiction(r, own/100, m[1])
 	case VerdictDidNotHold:
-		said := saysMoved.FindStringSubmatch(r.Reason)
-		if said == nil {
-			return ""
-		}
-		up := said[2] == "up" || said[3] == "rose"
-		if math.Abs(own) < still || (own > 0) != up {
-			return fmt.Sprintf("its reason says %q, but its numbers moved %s", said[0], signedPct(own))
-		}
+		return reasonContradiction(r.Reason, own/100)
+	}
+	return ""
+}
+
+// heldContradiction is why a held idea's own numbers do not bear it out: under its bar, moving against its claim's
+// words, or a share claim shown as a count.
+func heldContradiction(r *Result, own float64, first string) string {
+	if r.MinEffect > 0 && math.Abs(r.Effect) < r.MinEffect {
+		return fmt.Sprintf("it held, but its change of %s is under its %s bar", signedPct(r.Effect), pct(r.MinEffect))
+	}
+	if dir := claimDirection(r.Claim); dir != "" && !goes(own, dir) {
+		return fmt.Sprintf("it held, but its claim says it should %s and %s", wanted(dir), moved(own))
+	}
+	if rateWords.MatchString(r.Claim) && !strings.Contains(first, "%") {
+		return "it held, but its claim names a share or rate and its numbers are a count"
+	}
+	return ""
+}
+
+// reasonContradiction is why a reason's own direction words disagree with the numbers it explains.
+func reasonContradiction(reason string, own float64) string {
+	said := saysMoved.FindStringSubmatch(reason)
+	if said == nil {
+		return ""
+	}
+	up := said[2] == "up" || said[3] == "rose"
+	if math.Abs(own) < still || (own > 0) != up {
+		return fmt.Sprintf("its reason says %q, but its numbers moved %s", said[0], signedPct(own))
 	}
 	return ""
 }

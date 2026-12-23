@@ -22,9 +22,9 @@ var (
 func claimDirection(claim string) string {
 	up, down := upWords.FindStringIndex(claim), downWords.FindStringIndex(claim)
 	switch {
-	case up != nil && (down == nil || up[0] < down[0]):
+	case len(up) == 2 && (len(down) != 2 || up[0] < down[0]):
 		return ExpectUp
-	case down != nil:
+	case len(down) == 2:
 		return ExpectDown
 	}
 	return ""
