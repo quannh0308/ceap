@@ -389,6 +389,7 @@
         "RefreshKnowledge",
         "Refused",
         "ReserveFinder",
+        "ReviewHypotheses",
         "RunAnomalies",
         "RunChanges",
         "RunCheck",
