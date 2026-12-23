@@ -17,7 +17,8 @@ import { buildRunHandlers } from './runs';
 import { buildAgentHandlers, createAgentState, type AgentState } from './agent';
 import { buildHomeHandlers, createHomeState, type HomeState } from './home';
 import { buildBrainHandlers, createBrainState, type BrainState } from './brain';
-import { buildBriefHandlers, createBriefState, type BriefState } from './briefs';
+import { buildBriefHandlers, buildDemoProposals, createBriefState, type BriefState } from './briefs';
+import { DEMO_MODELS } from './memos';
 import { buildWorkbenchHandlers } from './workbench';
 import { buildFlowHandlers } from './flows';
 import { buildAskHandlers } from './asks';
@@ -155,10 +156,22 @@ export function buildProgramHandlers(base: string, state: DemoState): HttpHandle
 }
 
 export function buildDemoHandlers(base: string, state: DemoState = createDemoState()): HttpHandler[] {
-  return [...buildNavHandlers(base), ...buildDatasetHandlers(base, state), ...buildQuestionHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildHealthHandlers(base), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState())), ...buildHomeHandlers(base, (state.home ??= createHomeState()), (id) => state.datasets[id]?.rowCount), ...buildStoryHandlers(base, (id) => state.datasets[id]?.rowCount), ...buildBrainHandlers(base, (state.brain ??= createBrainState()), (id) => id in state.datasets), ...buildBriefHandlers(base, (state.briefs ??= createBriefState()), (id) => id in state.datasets), ...buildWorkbenchHandlers(base, (id) => state.datasets[id]?.rowCount, () => ({ datasets: Object.keys(state.datasets), programs: Object.keys(state.programs) })), ...buildDocHandlers(base, (state.docs ??= createDocState())), ...buildFlowHandlers(base, (id) => state.datasets[id]?.rowCount), ...buildTimelineHandlers(base, (id) => state.datasets[id]?.version), ...buildAskHandlers(base), ...buildDemoOrgHandlers(base, state)];
+  return [...buildBadgeHandlers(base, state), ...buildNavHandlers(base), ...buildDatasetHandlers(base, state), ...buildQuestionHandlers(base, state), ...buildCheckHandlers(base, state.checks, (id) => buildDemoInsights(id, 1).findings), ...buildNeedHandlers(base, (state.needs ??= createNeedState())), ...buildProgramHandlers(base, state), ...buildRunHandlers(base, state), ...buildHealthHandlers(base), ...buildModelHandlers(base), ...buildAppHandlers(base, state.apps), ...buildAgentHandlers(base, (state.agent ??= createAgentState())), ...buildHomeHandlers(base, (state.home ??= createHomeState()), (id) => state.datasets[id]?.rowCount), ...buildStoryHandlers(base, (id) => state.datasets[id]?.rowCount), ...buildBrainHandlers(base, (state.brain ??= createBrainState()), (id) => id in state.datasets), ...buildBriefHandlers(base, (state.briefs ??= createBriefState()), (id) => id in state.datasets), ...buildWorkbenchHandlers(base, (id) => state.datasets[id]?.rowCount, () => ({ datasets: Object.keys(state.datasets), programs: Object.keys(state.programs) })), ...buildDocHandlers(base, (state.docs ??= createDocState())), ...buildFlowHandlers(base, (id) => state.datasets[id]?.rowCount), ...buildTimelineHandlers(base, (id) => state.datasets[id]?.version), ...buildAskHandlers(base), ...buildDemoOrgHandlers(base, state)];
 }
 
 function buildDemoOrgHandlers(base: string, state: DemoState): HttpHandler[] {
   const ready = (id: string) => { state.datasets[id] = { ...state.datasets.online_retail, id, version: 1, status: 'READY' }; };
   return [...buildOrgHandlers(base, (state.org ??= createOrgState())), ...buildImportHandlers(base, (state.imports ??= createImportState()), ready), ...buildRecipeHandlers(base, (state.recipes ??= createRecipesState()), (id) => id in state.datasets)];
+}
+
+/** buildBadgeHandlers answers the side menu's one wide read from the demo's own lists, so its counts equal the pages. */
+function buildBadgeHandlers(base: string, state: DemoState): HttpHandler[] {
+  return [
+    http.get(`${base}/badges`, () => {
+      const briefs = (state.briefs ??= createBriefState());
+      const data = Object.keys(state.datasets).reduce((n, id) => n + buildDemoProposals(briefs, id).proposals.filter((p) => p.state === 'open').length, 0);
+      const models = DEMO_MODELS.filter((m) => m.health.state === 'attention').length;
+      return HttpResponse.json({ data, models, slowPages: [], at: new Date().toISOString() });
+    }),
+  ];
 }

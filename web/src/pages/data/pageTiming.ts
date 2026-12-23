@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useCallback, useEffect, useRef } from 'react';
 import { useIsFetching } from '@tanstack/react-query';
 import { useLocation } from 'react-router-dom';
 import { useApi, useAppConfig } from '../../api/context';
@@ -24,10 +24,19 @@ export function pageTimingBody(page: string, ms: number): { page: string; ms: nu
   return { page, ms: Math.min(Math.round(ms), 600000) };
 }
 
-/** usePageTiming times each family page from its navigation until no read is running, and reports it once when it took
- * longer than SLOW_PAGE_MS, so a slow page shows on the family's Quality page. */
-export function usePageTiming(id: string) {
-  const api = useApi();
+/** GLOBAL_PAGES are the pages outside any family that time themselves, by their route name. */
+const GLOBAL_PAGES: Record<string, string> = { '': 'home', data: 'data', programs: 'programs', reports: 'reports', models: 'models', apps: 'apps', settings: 'settings', audit: 'audit' };
+
+/** globalRoute names a page outside any family by its first path part; a family page or a deeper page has none. */
+export function globalRoute(pathname: string): string | undefined {
+  const parts = pathname.split('?')[0].split('/').filter(Boolean);
+  if (parts.length > 1) return undefined;
+  return GLOBAL_PAGES[parts[0] ?? ''];
+}
+
+/** usePageClock times each page from its navigation until no read is running, side menu reads included, and calls
+ * report once when it took longer than SLOW_PAGE_MS. */
+function usePageClock(report: (pathname: string, ms: number) => void) {
   const demo = useAppConfig().demo;
   const { pathname } = useLocation();
   const fetching = useIsFetching();
@@ -44,9 +53,24 @@ export function usePageTiming(id: string) {
     if (!l.busy || l.sent || demo) return;
     l.sent = true;
     const ms = performance.now() - l.start;
+    if (ms > SLOW_PAGE_MS) report(pathname, ms);
+  }, [fetching, pathname, demo, report]);
+}
+
+/** usePageTiming reports a slow family page, so it shows on the family's Quality page. */
+export function usePageTiming(id: string) {
+  const api = useApi();
+  usePageClock(useCallback((pathname: string, ms: number) => {
     const page = pageRoute(pathname.slice(`/data/${id}`.length));
-    if (page && ms > SLOW_PAGE_MS) {
-      void api.POST('/families/{id}/page-timings', { params: { path: { id } }, body: pageTimingBody(page, ms) }).catch(() => undefined);
-    }
-  }, [fetching, pathname, id, api, demo]);
+    if (page) void api.POST('/families/{id}/page-timings', { params: { path: { id } }, body: pageTimingBody(page, ms) }).catch(() => undefined);
+  }, [api, id]));
+}
+
+/** useGlobalPageTiming reports a slow page outside any family, such as Home or Models, so it shows on Home. */
+export function useGlobalPageTiming() {
+  const api = useApi();
+  usePageClock(useCallback((pathname: string, ms: number) => {
+    const page = globalRoute(pathname);
+    if (page) void api.POST('/page-timings', { body: pageTimingBody(page, ms) }).catch(() => undefined);
+  }, [api]));
 }

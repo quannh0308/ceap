@@ -1,4 +1,4 @@
-import { useQueries } from '@tanstack/react-query';
+import { useQueries, useQuery } from '@tanstack/react-query';
 import { Link } from 'react-router-dom';
 import { useApi } from '../api/context';
 import { runsQuery, sortRuns, useApps, useDatasets, type ExecutorConfig, type RunSummary } from '../api/queries';
@@ -52,6 +52,27 @@ export function findGrowthItems(insights: Insights[]): AttentionItem[] {
   })));
 }
 
+type SlowPage = components['schemas']['SlowPage'];
+
+const PAGE_WORDS: Record<string, string> = { home: 'Home', data: 'Data', programs: 'Programs', reports: 'Reports', models: 'Models', apps: 'Apps', settings: 'Settings', audit: 'Audit' };
+
+/** findSlowPageItems are the pages outside any family that loaded slowly this week: CEAP's own to fix. */
+export function findSlowPageItems(pages: SlowPage[]): AttentionItem[] {
+  return pages.map((p) => {
+    const at = new Date(p.at);
+    const when = `${at.getUTCDate()} ${at.toLocaleString('en-GB', { month: 'short', timeZone: 'UTC' })} ${String(at.getUTCHours()).padStart(2, '0')}:${String(at.getUTCMinutes()).padStart(2, '0')} UTC`;
+    const name = PAGE_WORDS[p.page] ?? p.page;
+    return { key: `slow-${p.page}`, text: `The ${name} page took ${(p.ms / 1000).toFixed(1)} s to load on ${when}, over the 5 s a page may take: CEAP's to fix.`, to: p.page === 'home' ? '/' : `/${p.page}` };
+  });
+}
+
+/** useSlowPageItems reads the slow pages from the side menu's one wide read, which the layout already made. */
+function useSlowPageItems(): AttentionItem[] {
+  const api = useApi();
+  const badges = useQuery({ queryKey: ['badges', useUnit() ?? ''], enabled: false, queryFn: async () => readData(await api.GET('/badges')) });
+  return findSlowPageItems(badges.data?.slowPages ?? []);
+}
+
 type DataNeeds = components['schemas']['DataNeeds'];
 
 const STALE_DAYS = 30;
@@ -96,6 +117,7 @@ function useAttention(ids: string[]): { items: AttentionItem[]; checking: boolea
   const needs = useQueries({ queries: ready.map((id) => ({ queryKey: ['needs', id], enabled: soon, staleTime: HOME_READ_MS, queryFn: async () => readData(await api.GET('/datasets/{id}/needs', { params: { path: { id } } })) })) });
   const runs = useQueries({ queries: ids.map((id) => runsQuery(api, id)) });
   const configs = useQueries({ queries: ids.map((id) => ({ queryKey: ['program-actions', id], queryFn: async () => readData(await api.GET('/programs/{id}/actions', { params: { path: { id } } })) })) });
+  const slow = useSlowPageItems();
   const checking = !soon || [datasets, apps, ...insights, ...needs, ...runs, ...configs].some((q) => q.isLoading);
   const items = [
     ...ids.flatMap((id, i) => findRunItems(id, runs[i].data?.items ?? [])),
@@ -104,6 +126,7 @@ function useAttention(ids: string[]): { items: AttentionItem[]; checking: boolea
     ...findStaleRequestItems(needs.flatMap((d) => (d.data ? [d.data] : [])), Date.now()),
     ...ids.flatMap((id, i) => (configs[i].data ? findConnectionItems(id, configs[i].data) : [])),
     ...findAppItems(apps.data?.items ?? []),
+    ...slow,
   ];
   return { items, checking };
 }

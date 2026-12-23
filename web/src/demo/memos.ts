@@ -55,7 +55,7 @@ export function buildDemoMemo(family: string, goal: string, now: string): Memo {
   };
 }
 
-const DEMO_MODELS: ModelRow[] = [
+export const DEMO_MODELS: ModelRow[] = [
   { ref: 'low-score-risk@olist_orders', name: 'low-score-risk', path: 'learned', family: 'olist_orders', outcome: 'The order gets a 1 or 2 star review', verdict: 'The rule decides: the model finds 2.8% more than the rule (a relative gain), and the bar is 10%.', decider: 'rule',
     drives: [{ id: 'watch-late-orders', title: 'Watch open orders at risk of a bad review', state: 'suggested' }], atStake: { value: 3.6, unit: 'bad reviews spotted early', text: 'about 31 bad reviews spotted early in the 52 orders open now, one 60-day window (about 3.6 a week)' },
     trust: { trusted: true, flags: [] }, health: { state: 'watch', reason: 'Watch on data version 7 (planted): one feature moved beyond noise.', link: '/models/low-score-risk@olist_orders/health', dataVersion: 7 }, link: '/data/olist_orders/brain' },
