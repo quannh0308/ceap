@@ -34,7 +34,10 @@ func (k *Checker) runPlanBy(ctx context.Context, c *Check, fromCut bool, keys []
 	checked, err := k.checkUnseen(k.timeSeriesBy(*c.Plan, keys), fromCut && !hasTime(c.Plan.Filters))
 	var refusal *askceap.Refusal
 	var clarify *askceap.Clarify
-	if errors.As(err, &refusal) || errors.As(err, &clarify) {
+	if errors.As(err, &refusal) {
+		return Outcome{}, cannotf("the plan is refused: %s", refusal.Reason)
+	}
+	if errors.As(err, &clarify) {
 		return Outcome{}, cannotf("the plan is refused: %s", err)
 	}
 	if err != nil {
@@ -45,7 +48,7 @@ func (k *Checker) runPlanBy(ctx context.Context, c *Check, fromCut bool, keys []
 		return Outcome{}, cannotf("the plan must group by one time key and read a count, sum, mean or share first")
 	}
 	if !k.novelScope(p) {
-		return Outcome{}, cannotf("the plan reads only what the analyst already saw: filter after %s or on a place, hour or day type", k.Cut)
+		return Outcome{}, cannotf("the plan reads only what the analyst already saw: %s", unseenHint(k.Cut))
 	}
 	o, err := k.readSeries(ctx, &checked)
 	if err != nil || c.Against != AgainstCity {
@@ -207,6 +210,14 @@ func keyAfter(key, cut string) bool {
 	return key >= cut
 }
 
+// unseenHint says what a plan must add to read data the analyst did not see; with no cut only a finer key does.
+func unseenHint(cut string) string {
+	if cut == "" {
+		return "filter on a place, hour or day type"
+	}
+	return fmt.Sprintf("filter after %s or on a place, hour or day type", cut)
+}
+
 // cityPlan is the plan without its place and zone filters, the same change for all places.
 func (k *Checker) cityPlan(p *askceap.Plan) (askceap.Checked, error) {
 	city := *p
@@ -239,12 +250,13 @@ func (k *Checker) readSeries(ctx context.Context, c *askceap.Checked) (Outcome, 
 		first, last = f, l
 	}
 	o := Outcome{Measure: c.Plan.Measures[0].Measure, Grain: c.Grain.Name, Filter: filterKey(c.Plan.Filters), Words: c.Plan.Measures[0].Name,
-		FirstAt: first[0], LastAt: last[0]}
+		FirstAt: first[0], LastAt: last[0], Key: c.Plan.Groups[0]}
 	var errs [4]error
 	o.First, o.FirstRows, errs[0], errs[1] = readRow(first, share)
 	o.Last, o.LastRows, errs[2], errs[3] = readRow(last, share)
-	if err := errors.Join(errs[:]...); err != nil {
-		return Outcome{}, cannotf("the plan's result is not a number: %s", err)
+	if errors.Join(errs[:]...) != nil {
+		at := map[bool]string{true: o.FirstAt, false: o.LastAt}[errs[0] != nil || errs[1] != nil]
+		return Outcome{}, cannotf("the plan read no number for %s", keyWords(o.Key, at))
 	}
 	return o, nil
 }

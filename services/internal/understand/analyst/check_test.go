@@ -86,7 +86,8 @@ func TestVerdictsFromDirectionEffectAndRows(t *testing.T) {
 			k := checker(taxiScope(), r)
 			k.Bands = c.bands
 			r.series(t, k.Scope, zonePlan(), c.rows...)
-			if got := checkOne(t, k, planIdea("Rides fell.", c.expect, zonePlan())); got.Verdict != c.verdict || got.Novel {
+			claim := map[string]string{ExpectUp: "Rides rose.", ExpectDown: "Rides fell."}[c.expect]
+			if got := checkOne(t, k, planIdea(claim, c.expect, zonePlan())); got.Verdict != c.verdict || got.Novel {
 				t.Fatalf("want %s, got %+v", c.verdict, got)
 			}
 		})

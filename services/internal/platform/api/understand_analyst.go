@@ -72,6 +72,41 @@ type CheckRequest struct {
 	Item    CheckItem `json:"item"`
 }
 
+// ReviewRequest is every verdict of one run's checks, as the Map returned them.
+type ReviewRequest struct {
+	Family   string           `json:"family"`
+	Verdicts []map[string]any `json:"verdicts"`
+}
+
+// ReviewHypotheses runs CEAP's own review of one run's verdicts before the record is written: an idea that read
+// another's numbers is a repeat, and one whose verdict contradicts its own numbers is taken back. Every other field of
+// each verdict is kept as the check wrote it.
+func ReviewHypotheses(verdicts []map[string]any) []map[string]any {
+	items := make([]analyst.Result, len(verdicts))
+	for i, v := range verdicts {
+		items[i] = resultOf(v)
+	}
+	analyst.Review(items)
+	for i, v := range verdicts {
+		v["verdict"], v["reason"], v["novel"] = items[i].Verdict, items[i].Reason, items[i].Novel
+	}
+	return verdicts
+}
+
+func resultOf(v map[string]any) analyst.Result {
+	text := func(k string) string {
+		s, _ := v[k].(string)
+		return s
+	}
+	num := func(k string) float64 {
+		f, _ := v[k].(float64)
+		return f
+	}
+	novel, _ := v["novel"].(bool)
+	return analyst.Result{Claim: text("claim"), Kind: text("kind"), Verdict: text("verdict"), Text: text("text"), Reason: text("reason"),
+		Effect: num("effect"), MinEffect: num("min_effect"), Novel: novel}
+}
+
 // Proposals are the model-driven actions one run proposed; every one waits for a person's Accept.
 type Proposals struct {
 	Peak    *cube.PeakPush      `json:"peak,omitempty"`
@@ -80,9 +115,10 @@ type Proposals struct {
 }
 
 type analystEvent struct {
-	Analyst         *ModelBrief   `json:"analyst"`
-	CheckHypothesis *CheckRequest `json:"checkHypothesis"`
-	ProposeActions  *ModelBrief   `json:"proposeActions"`
+	Analyst          *ModelBrief    `json:"analyst"`
+	ReviewHypotheses *ReviewRequest `json:"reviewHypotheses"`
+	CheckHypothesis  *CheckRequest  `json:"checkHypothesis"`
+	ProposeActions   *ModelBrief    `json:"proposeActions"`
 }
 
 func routeAnalyst(ctx context.Context, raw json.RawMessage, runs ScheduledRunner) (result any, handled bool, err error) {
@@ -92,6 +128,8 @@ func routeAnalyst(ctx context.Context, raw json.RawMessage, runs ScheduledRunner
 		return nil, false, nil
 	}
 	switch {
+	case e.ReviewHypotheses != nil:
+		return ReviewHypotheses(e.ReviewHypotheses.Verdicts), true, nil
 	case e.Analyst != nil:
 		out, err := a.RunAnalyst(ctx, *e.Analyst)
 		return out, true, err

@@ -5,14 +5,16 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 	"log/slog"
 	"strings"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/readout"
+	"github.com/quannh0308/ceap/services/internal/understand/analyst"
+	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/findings"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
@@ -231,7 +233,63 @@ func (s *Server) GetHypotheses(ctx context.Context, req gen.GetHypothesesRequest
 		return nil, fmt.Errorf("read the ideas of %s v%d: %w", p.Dataset, p.Version, err)
 	}
 	out.Items, out.NovelHeld = convertHypotheses(rows)
+	s.checkIdeas(ctx, f.ID, &out)
 	return gen.GetHypotheses200JSONResponse(out), nil
+}
+
+// checkIdeas is CEAP's own consistency check of the ideas a page is about to show, from the words and numbers it
+// shows: an idea whose verdict its own numbers contradict, or that got the opposite verdict of an idea on the same
+// numbers, is shown as not checked, and the hits are recorded under the family, where the Quality page lists them. A
+// list that passes clears them.
+func (s *Server) checkIdeas(ctx context.Context, family string, out *gen.Hypotheses) {
+	items := make([]analyst.Result, len(out.Items))
+	for i := range out.Items {
+		h := &out.Items[i]
+		items[i] = analyst.Result{Claim: h.Claim, Kind: string(h.Kind), Verdict: string(h.Verdict), Text: derefText(h.Text), Reason: derefText(h.Reason)}
+		if h.Effect != nil {
+			items[i].Effect = *h.Effect
+		}
+		if h.MinEffect != nil {
+			items[i].MinEffect = *h.MinEffect
+		}
+	}
+	hits := analyst.Consistent(items)
+	var lines []string
+	for i := range out.Items {
+		why, ok := hits[i]
+		if !ok {
+			continue
+		}
+		h := &out.Items[i]
+		lines = append(lines, fmt.Sprintf("The idea %q read %s, but %s.", h.Claim, verdictWords(h.Verdict), why))
+		if h.Verdict == gen.Held && out.NovelHeld > 0 {
+			out.NovelHeld--
+		}
+		h.Verdict, h.Reason = gen.CannotCheck, optionalText(analyst.SelfCheckPrefix+why)
+	}
+	store := s.deps.Recipes.Store
+	if store == nil {
+		return
+	}
+	var err error
+	if len(lines) == 0 {
+		err = store.DeletePageCheck(ctx, family, "ideas")
+	} else {
+		err = store.PutPageCheck(ctx, family, mr.PageCheck{RecipeID: "ideas", Title: "Ideas tested", Hits: lines, At: s.deps.Now().UTC(), Kind: "surface"})
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "ideas check not recorded", "family", family, "error", err)
+	}
+}
+
+func verdictWords(v gen.HypothesisVerdict) string {
+	switch v {
+	case gen.Held:
+		return "held"
+	case gen.DidNotHold:
+		return "did not hold"
+	}
+	return string(v)
 }
 
 func hypothesesSQL(id string, version int, runID string) string {

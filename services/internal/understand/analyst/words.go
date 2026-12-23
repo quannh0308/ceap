@@ -70,7 +70,7 @@ func sentence(r *Result, outs []Outcome) string {
 	parts := make([]string, 0, len(outs))
 	for i := range outs {
 		o := &outs[i]
-		s := fmt.Sprintf("%s went from %s for %s to %s for %s (%s)", subject(o), shown(o, o.First), o.FirstAt, shown(o, o.Last), o.LastAt, signed(o.Last, o.First))
+		s := fmt.Sprintf("%s went from %s for %s to %s for %s (%s)", subject(o), shown(o, o.First), keyWords(o.Key, o.FirstAt), shown(o, o.Last), keyWords(o.Key, o.LastAt), signed(o.Last, o.First))
 		if o.Against != nil {
 			s += fmt.Sprintf(", against %s for %s", pct(*o.Against), cmp.Or(o.AgainstWords, "all places"))
 		}
@@ -81,7 +81,7 @@ func sentence(r *Result, outs []Outcome) string {
 		text += "; " + strings.Join(parts[1:], "; ")
 	}
 	text += "."
-	r.Claim = cutWords.ReplaceAllString(r.Claim, "from "+outs[0].FirstAt)
+	r.Claim = cutWords.ReplaceAllString(r.Claim, "from "+keyWords(outs[0].Key, outs[0].FirstAt))
 	a := cube.Answer{Numbers: r.Numbers, Strength: cube.StrengthObserved, Text: text}
 	if !causeWords.MatchString(r.Claim) && !claimsRate(r.Claim, outs) && cube.CheckPhrase(r.Claim, r.Claim+" "+text, a) == nil {
 		return strings.TrimRight(r.Claim, ". ") + ". " + text
@@ -208,7 +208,7 @@ func Count(rs []Result) Counts {
 func (c Counts) Line() string {
 	line := fmt.Sprintf("CEAP tested %d %s: %d held, %d did not", c.Tested, plural(c.Tested, "idea"), c.NovelHeld, c.DidNot)
 	if c.Repeat > 0 {
-		line += fmt.Sprintf(", %d repeated what the page shows", c.Repeat)
+		line += fmt.Sprintf(", %d repeated a number already shown", c.Repeat)
 	}
 	if c.Cannot > 0 {
 		line += fmt.Sprintf(". %d more could not be checked, so %s not counted", c.Cannot, map[bool]string{true: "it is", false: "they are"}[c.Cannot == 1])

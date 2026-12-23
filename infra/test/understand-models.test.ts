@@ -151,7 +151,10 @@ test('a run the catch-up started starts the next version as it ends', () => {
 test('ideas are checked four at a time and their verdicts loaded through the hypotheses job', () => {
   expect(states.CheckHypotheses.MaxConcurrency).toBe(4);
   expect(states.CheckHypotheses.ItemProcessor.States.RunCheck.Arguments.FunctionName).toBe('heavy');
-  expect(states.CheckHypotheses.Next).toBe('WriteHypotheses');
+  expect(states.CheckHypotheses.Next).toBe('ReviewHypotheses');
+  expect(states.ReviewHypotheses.Next).toBe('WriteHypotheses');
+  expect(states.ReviewHypotheses.Catch[0].Next).toBe('WriteHypotheses');
+  expect(states.ReviewHypotheses.Arguments.Payload).toContain('reviewHypotheses');
   expect(states.WriteHypotheses.Next).toBe('GateHypotheses');
   expect(states.GateHypotheses.Next).toBe('LoadHypotheses');
   expect(states.WriteHypotheses.Arguments.Key).toContain("'hypotheses/' & $dataset");

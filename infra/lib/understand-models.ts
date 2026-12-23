@@ -323,6 +323,9 @@ function finderStates(config: StageConfig, table: dynamodb.ITableV2, fns: Unders
     }),
     HasIdeas: { Type: 'Choice', Choices: [{ Condition: '{% $exists($analyst.checks) and $count($analyst.checks) > 0 %}', Next: 'CheckHypotheses' }], Default: 'ProposeActions' },
     CheckHypotheses: checkMap(fns),
+    ReviewHypotheses: invoke(fns.checker, "{% {'reviewHypotheses': {'family': $family, 'verdicts': $verdicts}} %}", 'WriteHypotheses', {
+      Assign: { verdicts: '{% $states.result.Payload %}' }, Output: '{% $states.input %}', Catch: to('WriteHypotheses'),
+    }),
     GateHypotheses: {
       ...gateJson(fns.gate, { step: 'hypotheses', job: finderJobName(config, 'hypotheses'), workers: 2, timeoutMinutes: HYPOTHESES_MINUTES, record: RECORD }, 'LoadHypotheses', 'ProposeActions'),
       Assign: { reservations: "{% [{'name': 'hypotheses', 'reservation': $states.result.Payload.reservation}] %}" },
@@ -353,7 +356,7 @@ function checkMap(fns: UnderstandFns): State {
         CheckFailed: { Type: 'Pass', Output: "{% $merge([$states.input, {'verdict': 'cannot_check', 'reason': 'the check did not run'}]) %}", End: true },
       },
     },
-    Assign: { verdicts: '{% $states.result %}' }, Output: '{% $states.input %}', Catch: to('ProposeActions'), Next: 'WriteHypotheses',
+    Assign: { verdicts: '{% $states.result %}' }, Output: '{% $states.input %}', Catch: to('ProposeActions'), Next: 'ReviewHypotheses',
   };
 }
 

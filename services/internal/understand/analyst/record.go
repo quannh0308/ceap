@@ -20,7 +20,9 @@ type Record struct {
 	// Refused are the ideas CEAP's own fit check sent back and the model did not fix: never checked, never counted.
 	Refused []Refused `json:"refused,omitempty"`
 	Line    string    `json:"line"`
-	CostUSD float64   `json:"costUsd"`
+	// TakenBack counts the ideas CEAP's own consistency check took back before the record was written.
+	TakenBack int     `json:"takenBack,omitempty"`
+	CostUSD   float64 `json:"costUsd"`
 }
 
 // RecordJudge is the judge of one analyst run.
@@ -65,6 +67,7 @@ func (r *Run) Do(ctx context.Context, in *Inputs) (Record, error) {
 		}
 		rec.Items = append(rec.Items, res)
 	}
+	rec.TakenBack = Review(rec.Items)
 	c := Count(rec.Items)
 	c.Cannot += len(rec.Refused)
 	rec.Line = c.Line()

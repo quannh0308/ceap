@@ -61,7 +61,7 @@ func TestRunStoresEveryIdeaInTheLoaderShape(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Do: %v", err)
 	}
-	if rec.Line != "CEAP tested 3 ideas: 2 held, 1 did not." || rec.Judge.Passed || rec.Judge.Value != 2 || rec.Judge.Name != JudgeName {
+	if rec.Line != "CEAP tested 3 ideas: 2 held, 0 did not, 1 repeated a number already shown." || rec.Judge.Passed || rec.Judge.Value != 2 || rec.Judge.Name != JudgeName {
 		t.Fatalf("unexpected record: %+v", rec)
 	}
 	body := store.objects["hypotheses/nyc_yellow/000002/jr_1.json"]
@@ -89,7 +89,7 @@ func TestRunStopsOnAFailedProposal(t *testing.T) {
 
 func TestCountLine(t *testing.T) {
 	c := Count([]Result{{Verdict: VerdictHeld, Novel: true}, {Verdict: VerdictRepeat}, {Verdict: VerdictCannotCheck}})
-	if got := c.Line(); got != "CEAP tested 2 ideas: 1 held, 0 did not, 1 repeated what the page shows. 1 more could not be checked, so it is not counted." {
+	if got := c.Line(); got != "CEAP tested 2 ideas: 1 held, 0 did not, 1 repeated a number already shown. 1 more could not be checked, so it is not counted." {
 		t.Fatalf("got %q", got)
 	}
 	if got := Count([]Result{{Verdict: VerdictDidNotHold}}).Line(); got != "CEAP tested 1 idea: 0 held, 1 did not." {

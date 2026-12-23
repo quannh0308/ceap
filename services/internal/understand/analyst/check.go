@@ -62,6 +62,8 @@ type Outcome struct {
 	Against      *float64
 	AgainstWords string
 	Words        string
+	// Key is the time key the series is grouped by, so a bare number key reads with its unit.
+	Key string
 }
 
 // Change is the relative change from first to last, less the change against all places when asked.
@@ -157,28 +159,31 @@ func (k *Checker) run(ctx context.Context, c *Check, fromCut bool) (Outcome, err
 	return o, nil
 }
 
-// judge sets held, did not hold or repeat from the outcomes: every check in its direction by at least the minimum
-// effect, with at least cube.MinCellRows rows on each side.
+// judge sets held, did not hold or repeat from the outcomes with verdictOf, the one rule that writes the verdict and
+// its reason from the numbers the sentence shows: every check in its direction by at least the bar for its span, with
+// at least cube.MinCellRows rows on each side. A claim of a share or rate that its check read as a count was not
+// tested, so it cannot be checked.
 func (k *Checker) judge(r *Result, checks []Check, outs []Outcome) {
 	r.Numbers = map[string]float64{}
 	r.Verdict = VerdictHeld
 	for i := range outs {
 		o, c := &outs[i], &checks[i]
-		minEffect := k.minEffect(o.Measure)
-		effect := o.Change()
+		bar := k.bar(o)
 		if i == 0 {
-			r.Effect, r.MinEffect = effect, minEffect
+			r.Effect, r.MinEffect = o.Change(), bar.value
 		}
 		addNumbers(r.Numbers, o, c)
-		switch {
-		case o.FirstRows < cube.MinCellRows || o.LastRows < cube.MinCellRows || o.First == 0:
+		if o.FirstRows < cube.MinCellRows || o.LastRows < cube.MinCellRows || o.First == 0 {
 			r.Verdict, r.Reason = VerdictCannotCheck, fmt.Sprintf("fewer than %d rows on one side", cube.MinCellRows)
 			return
-		case (c.Expect == ExpectUp) != (effect > 0):
-			r.Verdict, r.Reason = VerdictDidNotHold, fmt.Sprintf("it went %s, not %s", direction(effect), c.Expect)
-		case math.Abs(effect) < minEffect && r.Verdict == VerdictHeld:
-			r.Verdict, r.Reason = VerdictDidNotHold, fmt.Sprintf("the change of %s is under the %s bar", pct(effect), pct(minEffect))
 		}
+		if v, why := verdictOf(r.Claim, c, o, bar); v != VerdictHeld && r.Verdict == VerdictHeld {
+			r.Verdict, r.Reason = v, why
+		}
+	}
+	if claimsRate(r.Claim, outs) {
+		r.Verdict, r.Reason = VerdictCannotCheck, "its claim names a share or rate, but its check read a count, so the claim was not tested"
+		return
 	}
 	r.Text = sentence(r, outs)
 	switch {
@@ -190,11 +195,10 @@ func (k *Checker) judge(r *Result, checks []Check, outs []Outcome) {
 	r.Novel = r.Verdict == VerdictHeld
 }
 
-func (k *Checker) minEffect(measure string) float64 {
-	if b, ok := k.Bands[measure]; ok {
-		return math.Max(math.Abs(b.LowPct), math.Abs(b.HighPct)) / 100
-	}
-	return DefaultMinEffect
+// bar is the outcome's minimum effect: its measure's noise band scaled to the span it read, else the default.
+func (k *Checker) bar(o *Outcome) barRead {
+	b, ok := k.Bands[o.Measure]
+	return scaleBar(math.Max(math.Abs(b.LowPct), math.Abs(b.HighPct))/100, ok, o)
 }
 
 // repeats says whether an outcome's value matches a number the page already shows, by measure and filter: the same
@@ -213,13 +217,6 @@ func (k *Checker) repeats(outs []Outcome) bool {
 
 func near(a, b float64) bool {
 	return math.Abs(a-b) <= 0.005*math.Max(math.Abs(a), math.Abs(b)) || math.Abs(a-b) < 1e-9
-}
-
-func direction(effect float64) string {
-	if effect > 0 {
-		return ExpectUp
-	}
-	return ExpectDown
 }
 
 func (k *Checker) poll(ctx context.Context, id string) (rows [][]string, scanned int64, err error) {
