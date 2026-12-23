@@ -126,13 +126,6 @@ func repeatedReasonHits(f *gen.Flow) []string {
 	return hits
 }
 
-func andList(items []string) string {
-	if len(items) < 2 {
-		return strings.Join(items, "")
-	}
-	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
-}
-
 // refusedFlows are the train flows of the family's recipes whose last run CEAP refused, by flow id, with the reason
 // from the run's own refusal record.
 func refusedFlows(recipes []pipeline.RecipeFlow) map[string]string {
