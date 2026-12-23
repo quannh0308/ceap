@@ -4,6 +4,8 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
+	"slices"
 	"strings"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
@@ -64,6 +66,7 @@ func flowHits(f *gen.Flow, refused map[string]string, drafts map[string]bool) []
 	if strings.HasPrefix(f.Kind, "recipe") {
 		hits = append(hits, stepLeakHits(f)...)
 	}
+	hits = append(hits, repeatedReasonHits(f)...)
 	if why, ok := refused[f.Id]; ok && !allRefused(f) {
 		hits = append(hits, fmt.Sprintf("CEAP refused the last run of the flow %q (%s), but its steps do not read Refused.", f.Title, why))
 	}
@@ -104,6 +107,30 @@ func skipUnreached(fs *gen.Flows) {
 			}
 		}
 	}
+}
+
+// repeatedReasonHits finds a reason a flow's steps say again and again, which a reader then reads once per step.
+func repeatedReasonHits(f *gen.Flow) []string {
+	count := map[string]int{}
+	for _, st := range f.Steps {
+		if st.Reason != nil && *st.Reason != "" {
+			count[*st.Reason]++
+		}
+	}
+	var hits []string
+	for _, reason := range slices.Sorted(maps.Keys(count)) {
+		if n := count[reason]; n > 1 {
+			hits = append(hits, fmt.Sprintf("The flow %q says one reason %d times, once per step: %q.", f.Title, n, reason))
+		}
+	}
+	return hits
+}
+
+func andList(items []string) string {
+	if len(items) < 2 {
+		return strings.Join(items, "")
+	}
+	return strings.Join(items[:len(items)-1], ", ") + " and " + items[len(items)-1]
 }
 
 // refusedFlows are the train flows of the family's recipes whose last run CEAP refused, by flow id, with the reason
