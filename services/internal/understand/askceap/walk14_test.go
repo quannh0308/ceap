@@ -15,7 +15,7 @@ func walk14Scope() *Scope {
 		Family: "walk14", Unit: "ops", CubeAt: "2026-12-23T00:00:00Z", RuleHash: "r1", Fingerprint: "f1",
 		Tables: []Table{
 			{Name: "ds_parcels", Dataset: "parcels", Version: 1, Noun: "parcel", Rows: 50000, PeopleFree: true,
-				Columns: []Column{{Name: "courier", Type: "string", Distinct: 6, Values: []string{"Ace", "Bolt", "Comet", "Dash", "Echo", "Flash"}},
+				Columns: []Column{{Name: "courier", Type: "string", Distinct: 6, Values: []string{"Ace", "Bolt", "Comet", "Dash", "Echo", "Flash Courier"}},
 					{Name: "origin_depot_id", Type: "string", Distinct: 40}, {Name: "dest_depot_id", Type: "string", Distinct: 41},
 					{Name: "tracking_code", Type: "string", Distinct: 49990}, {Name: "weight_kg", Type: "double", Distinct: 900}}},
 			{Name: "ds_meter_log", Dataset: "meter_log", Version: 1, Noun: "meter reading", Rows: 800000, PeopleFree: true, MainTime: "read_day",

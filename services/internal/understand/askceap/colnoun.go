@@ -134,6 +134,9 @@ func (c *Checked) dropNounGroups(cols []Column) {
 // whose values repeat over the rows; no columns when one row is one of it or no column names it.
 func (c *Checked) nounAsked(low string) (string, *Table, []Column) {
 	asked := c.askedNoun(low)
+	if first := firstCounted(low); first != "" && first != asked && c.namesColumn(first) {
+		asked = first
+	}
 	if asked == "" || isTimeUnit(asked) {
 		return "", nil, nil
 	}
@@ -149,6 +152,33 @@ func (c *Checked) nounAsked(low string) (string, *Table, []Column) {
 		return "", nil, nil
 	}
 	return asked, table, cols
+}
+
+// firstCounted is the first plural word a question counts, also when it is a word of a value, as couriers is of the
+// value Flash Courier: whether a column is named for it decides.
+func firstCounted(low string) string {
+	m := countAsk.FindStringSubmatch(low)
+	if m == nil {
+		return ""
+	}
+	for _, w := range valueWord.FindAllString(m[1], -1) {
+		if slices.Contains(askedStops, w) {
+			return ""
+		}
+		if singular(w) != w {
+			return w
+		}
+	}
+	return ""
+}
+
+// namesColumn says whether a counted noun names a column of the plan's table or of a cube's base table.
+func (c *Checked) namesColumn(noun string) bool {
+	t := c.Table
+	if t.Cube {
+		t = c.base
+	}
+	return t != nil && len(t.nounColumns(singular(noun))) > 0
 }
 
 // refuseCubeNoun sends a first cube plan to its base table, since a cube keeps no distinct values of a column; a later
