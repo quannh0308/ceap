@@ -11,6 +11,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/access"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/portfolio"
+	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
 // liveRecipe is one live model pointer a recipe holds: the recipe, its live versions and the model ref a list names it by.
@@ -37,21 +38,45 @@ func (s *Server) liveRecipes(ctx context.Context, reach access.Reach, rows []por
 	if d.Store == nil || s.deps.Home.Blobs == nil {
 		return out
 	}
-	seen := map[string]bool{}
-	for _, id := range s.recipeFamilies(ctx, reach, rows) {
-		list, f, err := s.familyRecipes(ctx, d, id)
+	type listed struct {
+		family string
+		f      home.Family
+		sum    mr.Summary
+	}
+	ids := s.recipeFamilies(ctx, reach, rows)
+	lists := inOrder(len(ids), func(i int) []listed {
+		list, f, err := s.familyRecipes(ctx, d, ids[i])
 		if err != nil {
-			continue
+			return nil
 		}
+		out := make([]listed, 0, len(list))
 		for _, sum := range list {
-			if seen[sum.RecipeID] {
-				continue
+			out = append(out, listed{ids[i], f, sum})
+		}
+		return out
+	})
+	seen := map[string]bool{}
+	var all []listed
+	for _, l := range lists {
+		for _, x := range l {
+			if !seen[x.sum.RecipeID] {
+				seen[x.sum.RecipeID] = true
+				all = append(all, x)
 			}
-			seen[sum.RecipeID] = true
-			if lr, ok := liveOf1(ctx, d, sum); ok {
-				lr.Family, lr.Title = id, plainTitle(f, sum.Title)
-				out[id] = append(out[id], lr)
-			}
+		}
+	}
+	type found struct {
+		lr liveRecipe
+		ok bool
+	}
+	lives := inOrder(len(all), func(i int) found {
+		lr, ok := liveOf1(ctx, d, all[i].sum)
+		return found{lr, ok}
+	})
+	for i, l := range lives {
+		if l.ok {
+			l.lr.Family, l.lr.Title = all[i].family, plainTitle(all[i].f, all[i].sum.Title)
+			out[all[i].family] = append(out[all[i].family], l.lr)
 		}
 	}
 	return out
@@ -140,17 +165,16 @@ func modelRowHits(row *gen.ModelRow) []string {
 // recipeModelRows are the Models rows of live recipe models that no pack, first-model or program row lists already:
 // one source of live models for every list, so a recipe's live model is never left off the portfolio.
 func (s *Server) recipeModelRows(ctx context.Context, live map[string][]liveRecipe, listed []portfolio.Row) []portfolio.Row {
-	var out []portfolio.Row
+	var todo []*liveRecipe
 	for _, recipes := range live {
 		for i := range recipes {
 			lr := &recipes[i]
-			if slices.ContainsFunc(listed, func(r portfolio.Row) bool { return r.Ref == lr.Ref }) {
-				continue
+			if !slices.ContainsFunc(listed, func(r portfolio.Row) bool { return r.Ref == lr.Ref }) {
+				todo = append(todo, lr)
 			}
-			out = append(out, s.recipeModelRow(ctx, lr))
 		}
 	}
-	return out
+	return inOrder(len(todo), func(i int) portfolio.Row { return s.recipeModelRow(ctx, todo[i]) })
 }
 
 func (s *Server) recipeModelRow(ctx context.Context, lr *liveRecipe) portfolio.Row {

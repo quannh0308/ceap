@@ -3,9 +3,11 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
@@ -48,12 +50,20 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	if err != nil {
 		return nil, err
 	}
-	rows, err := s.listLearnedRows(ctx, reach)
-	if err != nil {
-		return nil, err
-	}
-	programRows, err := s.listProgramRows(ctx, reach)
-	if err != nil {
+	var rows, programRows []portfolio.Row
+	var learnedErr, programErr error
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		rows, learnedErr = s.listLearnedRows(ctx, reach)
+	}()
+	go func() {
+		defer wg.Done()
+		programRows, programErr = s.listProgramRows(ctx, reach)
+	}()
+	wg.Wait()
+	if err := errors.Join(learnedErr, programErr); err != nil {
 		return nil, err
 	}
 	datasetRows, err := s.listDatasetModelRows(ctx, reach, listedFamilies(rows))
@@ -64,15 +74,14 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	rows = append(rows, datasetRows...)
 	live := s.liveRecipes(ctx, reach, rows)
 	rows = shownModels(append(rows, s.recipeModelRows(ctx, live, rows)...))
-	out := gen.ModelList{Items: make([]gen.ModelRow, 0, len(rows))}
-	for i := range rows {
+	out := gen.ModelList{Items: inOrder(len(rows), func(i int) gen.ModelRow {
 		row := convertModelRow(&rows[i])
 		if !strings.HasPrefix(rows[i].Ref, "recipe:") {
 			row.Health = s.healthLine(ctx, rows[i].Ref, row.Health)
 		}
 		row.Unit = optional(s.modelUnit(ctx, rows[i].Family, rows[i].Program, rows[i].Ref))
-		out.Items = append(out.Items, row)
-	}
+		return row
+	})}
 	if req.Params.Unit == nil {
 		s.checkModelsSurface(ctx, live, out.Items)
 	}
@@ -109,27 +118,45 @@ func (s *Server) listLearnedRows(ctx context.Context, reach access.Reach) ([]por
 	if err != nil {
 		return nil, err
 	}
+	type part struct {
+		rows []portfolio.Row
+		err  error
+	}
+	parts := inOrder(len(families), func(i int) part {
+		rows, err := s.familyLearnedRows(ctx, families[i])
+		return part{rows, err}
+	})
 	out := []portfolio.Row{}
-	for _, id := range families {
-		x, actions, err := s.suggestActions(ctx, id)
-		if err != nil {
+	for _, p := range parts {
+		if p.err != nil {
+			return nil, p.err
+		}
+		out = append(out, p.rows...)
+	}
+	return out, nil
+}
+
+// familyLearnedRows are one family's learned models as portfolio rows; a family whose facts cannot be read adds none.
+func (s *Server) familyLearnedRows(ctx context.Context, id string) ([]portfolio.Row, error) {
+	x, actions, err := s.suggestActions(ctx, id)
+	if err != nil {
+		return nil, nil
+	}
+	st, _, err := brain.ReadState(ctx, s.deps.Home.Blobs, id)
+	if err != nil {
+		return nil, err
+	}
+	w := s.pinWriter(x.Family)
+	var out []portfolio.Row
+	for i := range st.Models {
+		if st.Models[i].State == "no_labels" {
 			continue
 		}
-		st, _, err := brain.ReadState(ctx, s.deps.Home.Blobs, id)
+		r, err := s.learnedRow(ctx, w, x.Family, &st.Models[i], actions)
 		if err != nil {
 			return nil, err
 		}
-		w := s.pinWriter(x.Family)
-		for i := range st.Models {
-			if st.Models[i].State == "no_labels" {
-				continue
-			}
-			r, err := s.learnedRow(ctx, w, x.Family, &st.Models[i], actions)
-			if err != nil {
-				return nil, err
-			}
-			out = append(out, r)
-		}
+		out = append(out, r)
 	}
 	return out, nil
 }
@@ -142,23 +169,38 @@ func (s *Server) listProgramRows(ctx context.Context, reach access.Reach) ([]por
 	if err != nil {
 		return nil, fmt.Errorf("list program models: %w", err)
 	}
-	out := []portfolio.Row{}
-	seen := map[string]bool{}
-	for i := range programs {
+	models := inOrder(len(programs), func(i int) string {
 		v, err := s.deps.Programs.GetLatestProgram(ctx, programs[i].ID)
 		if err != nil {
-			continue
+			return ""
 		}
 		b, problems := program.ParseBundle([]byte(v.SpecYAML), []byte(v.GapsSQL))
-		if len(problems) > 0 || b.Spec.Rank == nil || seen[b.Spec.Rank.Model] {
-			continue
+		if len(problems) > 0 || b.Spec.Rank == nil {
+			return ""
 		}
-		seen[b.Spec.Rank.Model] = true
-		view, err := registry.DescribeModel(ctx, s.deps.Models.Registry, b.Spec.Rank.Model)
+		return b.Spec.Rank.Model
+	})
+	seen := map[string]bool{}
+	var picked []int
+	for i, m := range models {
+		if m != "" && !seen[m] {
+			seen[m] = true
+			picked = append(picked, i)
+		}
+	}
+	views := inOrder(len(picked), func(j int) *portfolio.Row {
+		view, err := registry.DescribeModel(ctx, s.deps.Models.Registry, models[picked[j]])
 		if err != nil {
-			continue
+			return nil
 		}
-		out = append(out, portfolio.Program(programs[i].ID, view))
+		r := portfolio.Program(programs[picked[j]].ID, view)
+		return &r
+	})
+	out := []portfolio.Row{}
+	for _, r := range views {
+		if r != nil {
+			out = append(out, *r)
+		}
 	}
 	return out, nil
 }
