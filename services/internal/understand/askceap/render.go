@@ -65,7 +65,7 @@ func (c *Checked) overCleanValues(m Measure) bool {
 	if c.Table.Cube {
 		return kind == "mean" || kind == "quantile" || kind == "sum"
 	}
-	counted := kind == "count" || kind == "sum" || kind == KindPeople || kind == KindDistinct
+	counted := kind == "count" || kind == "sum" || kind == KindPeople || kind == KindDistinct || kind == "share"
 	return c.Table.Rules != "" && (kind == "avg" || kind == "approx_percentile" || counted)
 }
 

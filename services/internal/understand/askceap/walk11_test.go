@@ -82,7 +82,7 @@ func TestWalk11AReadingCountMixingSeriesIsRefused(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := CheckAgainstQuestion("How many readings were above 350?", s, &c); err == nil || !strings.Contains(err.Error(), "filter element") {
+	if err := CheckAgainstQuestion("How many observations were above 350?", s, &c); err == nil || !strings.Contains(err.Error(), "filter element") {
 		t.Fatalf("%v", err)
 	}
 }

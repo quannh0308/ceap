@@ -3,6 +3,7 @@ package askceap
 import (
 	"fmt"
 	"log/slog"
+	"regexp"
 	"slices"
 	"strings"
 )
@@ -18,28 +19,91 @@ func (c *Checked) plainRowCount(m Measure) bool {
 	return m.Measure == "count" && m.Column == ""
 }
 
+var countAsk = regexp.MustCompile(`\b(?:how many|number of|count of|count the|total of|total number of)\s+([^?.,;:]+)`)
+
+// askedStops end the phrase a question counts: "how many orders were cancelled" counts orders.
+var askedStops = []string{"in", "on", "at", "of", "for", "from", "by", "with", "that", "who", "which", "where", "were", "was", "are", "is",
+	"did", "do", "does", "had", "have", "has", "per", "each", "during", "since", "before", "after", "there"}
+
+// askedNoun is the thing a question counts: the first plural word of the phrase after "how many" and the like, before
+// a word that ends it, that names no value of the table. "How many people rode taxis" counts people, and "how many
+// airport zones" counts zones.
+func (c *Checked) askedNoun(low string) string {
+	m := countAsk.FindStringSubmatch(low)
+	if m == nil {
+		return ""
+	}
+	values := c.valueWords()
+	for _, w := range valueWord.FindAllString(m[1], -1) {
+		if slices.Contains(askedStops, w) {
+			return ""
+		}
+		if (singular(w) != w || slices.Contains(peopleNames, w)) && !values[singular(w)] {
+			return w
+		}
+	}
+	return ""
+}
+
+// valueWords are the singular words of every value the table's columns hold, rare ones included.
+func (c *Checked) valueWords() map[string]bool {
+	out := map[string]bool{}
+	for _, col := range c.Table.Columns {
+		for _, v := range slices.Concat(col.Values, c.Table.Rare[col.Name]) {
+			for _, w := range valueWord.FindAllString(strings.ToLower(v), -1) {
+				out[singular(w)] = true
+			}
+		}
+	}
+	return out
+}
+
+// hasCounter says whether the table holds a whole-number column that may count things a row holds several of, such
+// as a quantity or a passenger count: not a key, a time, a flag or a series' readings.
+func (c *Checked) hasCounter() bool {
+	return slices.ContainsFunc(c.Table.Columns, func(col Column) bool {
+		t := strings.ToLower(col.Type)
+		return strings.Contains(t, "int") && !col.Hidden && !col.Time && !col.Flag() && !idSuffix.MatchString(col.Name) && col.Name != c.Table.Reading
+	})
+}
+
 // countUnit is the question's word a row count is named for, when one row of the table is not one of it: "days" on a
 // table whose rows are station readings, or "items" on a table whose rows are order lines. A noun that is a word of the
 // table's noun, of one of its columns or of a value the plan filters on is the table's own.
 func (c *Checked) countUnit(low string, m Measure) (string, bool) {
-	noun, _ := countedThing(m.Name)
-	if noun == "" || slices.Contains(genericCounts, m.Name) || !c.plainRowCount(m) {
+	if !c.plainRowCount(m) {
 		return "", false
 	}
+	noun, _ := countedThing(m.Name)
+	named := noun != "" && !slices.Contains(genericCounts, m.Name)
+	if asked := c.askedNoun(low); asked != "" && !c.ownNoun(low, asked) && (c.hasCounter() || isTimeUnit(asked) || named && !c.ownNoun(low, noun)) {
+		return asked, true
+	}
+	if !named {
+		return "", false
+	}
+	return noun, !c.ownNoun(low, noun)
+}
+
+func isTimeUnit(w string) bool { return slices.Contains(timeUnits, singular(w)) }
+
+// ownNoun says whether a counted noun is what one row of the table is, or a word the table's own columns and values
+// hold: a row count may be named for it. A time cut counts rows only on a table whose noun is that time.
+func (c *Checked) ownNoun(low, noun string) bool {
 	if w := strings.Fields(noun); len(w) == 1 && slices.Contains(timeUnits, singular(w[0])) {
 		day := singular(w[0])
-		return noun, namesWord(low, day) && !slices.Contains(strings.Fields(strings.ToLower(c.rowNoun())), w[0]) &&
-			!slices.Contains(strings.Fields(strings.ToLower(c.Table.Noun)), day)
+		return !namesWord(low, day) || slices.Contains(strings.Fields(strings.ToLower(c.rowNoun())), w[0]) ||
+			slices.Contains(strings.Fields(strings.ToLower(c.Table.Noun)), day)
 	}
 	own := c.ownWords()
-	people := slices.Contains(peopleNames, strings.ToLower(c.rowNoun())) || c.Table.People != ""
+	people := slices.ContainsFunc(strings.Fields(strings.ToLower(c.rowNoun())), func(w string) bool { return slices.Contains(peopleNames, w) }) || c.Table.People != ""
 	for _, w := range strings.Fields(noun) {
 		s := singular(w)
 		if own[s] || !namesWord(low, s) || people && slices.Contains(peopleNames, w) {
-			return "", false
+			return true
 		}
 	}
-	return noun, true
+	return false
 }
 
 // ownWords are the singular words a row count of the table may be named for: its noun's, its columns' names and
