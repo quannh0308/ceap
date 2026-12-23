@@ -112,7 +112,7 @@ func (c *Checked) countsAsked(asked string) bool {
 	noun := singular(asked)
 	for _, name := range c.counters() {
 		col, _ := c.base.Column(name)
-		if slices.Contains(peopleNames, asked) || wordSet(words(col.Name) + " " + col.Words + " " + col.Means)[noun] {
+		if slices.Contains(peopleNames, asked) || wordSet(words(col.Name) + " " + col.Words + " " + countedInMeaning(col.Means))[noun] {
 			return true
 		}
 	}
@@ -131,11 +131,23 @@ func (c *Checked) counterNames(asked string) bool {
 	}
 	for _, name := range c.counters() {
 		col, _ := t.Column(name)
-		if wordSet(words(col.Name) + " " + col.Words + " " + col.Means)[singular(asked)] {
+		if wordSet(words(col.Name) + " " + col.Words + " " + countedInMeaning(col.Means))[singular(asked)] {
 			return true
 		}
 	}
 	return false
+}
+
+var meaningCounts = regexp.MustCompile(`(?i)\b(?:number|count|amount|quantity|total) of (?:the )?([\pL]+)|\bhow many ([\pL]+)`)
+
+// countedInMeaning are the things a column's stored meaning says it counts: passengers in "the number of passengers in
+// the ride", not the ride.
+func countedInMeaning(meaning string) string {
+	var out []string
+	for _, m := range meaningCounts.FindAllStringSubmatch(meaning, -1) {
+		out = append(out, m[1]+m[2])
+	}
+	return strings.Join(out, " ")
 }
 
 // timeUnitColumn is a whole-number base-table column whose values are one time unit each, such as a step that is one

@@ -33,7 +33,7 @@ func walk14Scope() *Scope {
 			{Name: "ds_sales__cube", Dataset: "sales", Version: 1, Cube: true, Shape: "transaction", Noun: "sale line", Rows: 300000, Measures: []string{"price"},
 				Columns: []Column{{Name: "month", Type: "string"}}},
 			{Name: "ds_sales", Dataset: "sales", Version: 1, Noun: "sale line", Rows: 300000,
-				Columns: []Column{{Name: "sold_at", Type: "timestamp", Time: true}, {Name: "qty", Type: "bigint", Distinct: 300, Means: "how many items the line sold"},
+				Columns: []Column{{Name: "sold_at", Type: "timestamp", Time: true}, {Name: "qty", Type: "bigint", Distinct: 300, Means: "how many items the line sold, in the sale"},
 					{Name: "price", Type: "double", Distinct: 3000}}},
 		},
 	}
@@ -281,5 +281,15 @@ func TestWalk14ARowCountTheModelKeptForAThingNoColumnCountsReadsAsTheRows(t *tes
 	s.unitSeen, s.modelKept = true, true
 	if err := CheckAgainstQuestion("How many items were sold?", walk14Scope(), &s); err != nil || !strings.HasPrefix(s.unitLine, "This counts sale lines, not items") {
 		t.Fatalf("a counter that names the thing lost its unit line: %v %q", err, s.unitLine)
+	}
+}
+
+func TestWalk14AMeaningNamesTheThingACounterCountsNotItsContext(t *testing.T) {
+	if got := countedInMeaning("The number of passengers in the ride."); got != "passengers" {
+		t.Fatalf("%q", got)
+	}
+	_, err := checkAgainst(walk14Scope(), "How many sales were made?", Plan{Table: "ds_sales__cube", Grain: "total", Measures: []Measure{{Name: "sale_lines", Measure: "rows"}}, Limit: 1})
+	if err != nil {
+		t.Fatalf("a word of the counter's context sent a cube plan back: %v", err)
 	}
 }
