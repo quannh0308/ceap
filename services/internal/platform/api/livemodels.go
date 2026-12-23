@@ -4,7 +4,9 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"slices"
+	"strings"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
@@ -130,6 +132,9 @@ func (s *Server) checkModelsSurface(ctx context.Context, live map[string][]liveR
 	if s.deps.Recipes.Store == nil {
 		return
 	}
+	for family, hits := range sameTitleHits(rows) {
+		s.recordSurfaceCheck(ctx, family, "models-titles", "Models", hits)
+	}
 	for family, recipes := range live {
 		for i := range recipes {
 			lr := &recipes[i]
@@ -190,7 +195,7 @@ func (s *Server) recipeModelRow(ctx context.Context, lr *liveRecipe) portfolio.R
 			runs = append(runs, recipeRunOf(stored[i], runWordsOf(lr.Recipe)))
 		}
 	}
-	verdict := stateWords(lr.Recipe, liveOf(lr.Live), runs, s.modelFactsOf(ctx, d, lr.Recipe, liveOf(lr.Live)))
+	verdict := stateWords(lr.Recipe, liveOf(lr.Live), runs, s.modelFactsOf(ctx, d, home.Family{ID: lr.Family}, lr.Recipe, liveOf(lr.Live)))
 	if m := s.championMetric(ctx, d, lr.RecipeID, lr.Live.Champion.Version); m != "" {
 		verdict = "Live model: " + m + ". " + verdict
 	}
@@ -215,4 +220,27 @@ func monitorLine(runs []gen.RecipeRun) (string, bool) {
 		}
 	}
 	return "", false
+}
+
+// sameTitleHits are the Models rows of one family that share a title with nothing that tells them apart, by family:
+// a reader cannot tell which row is which model. A family whose rows all read apart gets an empty list, so its
+// earlier record clears.
+func sameTitleHits(rows []gen.ModelRow) map[string][]string {
+	count := map[[2]string]int{}
+	out := map[string][]string{}
+	for i := range rows {
+		f := derefText(rows[i].Family)
+		if f == "" {
+			continue
+		}
+		count[[2]string{f, rows[i].Name}]++
+		out[f] = nil
+	}
+	keys := slices.SortedFunc(maps.Keys(count), func(a, b [2]string) int { return strings.Compare(a[0]+a[1], b[0]+b[1]) })
+	for _, k := range keys {
+		if n := count[k]; n > 1 {
+			out[k[0]] = append(out[k[0]], fmt.Sprintf("The Models list shows %d rows titled %q with nothing that tells them apart.", n, k[1]))
+		}
+	}
+	return out
 }

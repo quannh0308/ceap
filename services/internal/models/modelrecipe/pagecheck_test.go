@@ -25,8 +25,26 @@ func TestThePageCheckFindsStockTextRawFormsAndAnUnflaggedLoss(t *testing.T) {
 		t.Errorf("a plain line or a failed block is not a hit:\n%s", hits)
 	}
 	run.Blocks[mr.BlockMeasure] = mr.BlockState{State: mr.RunPassed, Sentence: "The picks were 10.7% faster. This is worse than the baseline.", Verdict: "lost"}
-	if strings.Contains(strings.Join(mr.CheckRun(run), "\n"), "measure") {
-		t.Error("a loss that says so is not a hit")
+	if strings.Contains(strings.Join(mr.CheckRun(run), "\n"), "measure block lost to its baseline") {
+		t.Error("a loss that says so is not an unflagged loss")
+	}
+}
+
+func TestThePageCheckFindsAChipThatSaysTheOppositeOfItsLine(t *testing.T) {
+	run := mr.Run{Blocks: map[string]mr.BlockState{
+		mr.BlockMeasure: {State: mr.RunPassed, Sentence: "The picks were 10.7% faster. This is worse than the baseline.", Verdict: mr.VerdictLost},
+		mr.BlockJudge:   {State: mr.RunPassed, Sentence: "Its calibration error is 0.200 and must be at most 0.05: failed."},
+		mr.BlockFilter:  {State: mr.RunPassed, Sentence: "Kept 5 of 9; 4 failed a trust check."},
+	}}
+	hits := strings.Join(mr.CheckRun(run), "\n")
+	for b, line := range map[string]string{mr.BlockMeasure: run.Blocks[mr.BlockMeasure].Sentence, mr.BlockJudge: run.Blocks[mr.BlockJudge].Sentence} {
+		chip := mr.Chip(mr.RunPassed, run.Blocks[b].Verdict)
+		if (mr.ChipDisagrees(chip, line) != "") != strings.Contains(hits, "The "+b+" block's chip reads") {
+			t.Errorf("the %s chip %q and CheckRun do not read the same fact:\n%s", b, chip, hits)
+		}
+	}
+	if strings.Contains(hits, "filter block's chip") {
+		t.Errorf("a filter that left rows out for a failed check did not fail:\n%s", hits)
 	}
 }
 

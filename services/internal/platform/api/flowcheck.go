@@ -37,25 +37,37 @@ func finishedFlowSteps(f *gen.Flow) []string {
 }
 
 // checkFlows is CEAP's own check of the Pipeline it is about to serve, on any family: a flow whose run finished shows
-// no Not started step. The hits are recorded under the family, where its Quality page shows them.
-func (s *Server) checkFlows(ctx context.Context, family string, fs gen.Flows, refused map[string]string) {
+// no Not started step, and a flow listed as one CEAP runs is one that runs. The hits are recorded under the family,
+// where its Quality page shows them.
+func (s *Server) checkFlows(ctx context.Context, family string, fs gen.Flows, recipes []pipeline.RecipeFlow) {
+	refused, drafts := refusedFlows(recipes), draftFlows(recipes)
 	var hits []string
 	for i := range fs.Flows {
 		f := &fs.Flows[i]
 		if f.Test != nil && *f.Test || f.Hidden != nil && *f.Hidden {
 			continue
 		}
-		if steps := finishedFlowSteps(f); len(steps) > 0 {
-			hits = append(hits, fmt.Sprintf("The flow %q finished, but %s still read Not started.", f.Title, strings.Join(steps, ", ")))
-		}
-		if strings.HasPrefix(f.Kind, "recipe") {
-			hits = append(hits, stepLeakHits(f)...)
-		}
-		if why, ok := refused[f.Id]; ok && !allRefused(f) {
-			hits = append(hits, fmt.Sprintf("CEAP refused the last run of the flow %q (%s), but its steps do not read Refused.", f.Title, why))
-		}
+		hits = append(hits, flowHits(f, refused, drafts)...)
 	}
 	s.recordSurfaceCheck(ctx, family, "pipeline", "Pipeline", hits)
+}
+
+// flowHits are the check's hits on one flow the Pipeline lists with the real ones.
+func flowHits(f *gen.Flow, refused map[string]string, drafts map[string]bool) []string {
+	var hits []string
+	if f.State == gen.FlowStateLive && drafts[f.Id] {
+		hits = append(hits, fmt.Sprintf("The flow %q is listed with the flows CEAP runs, but its recipe is not live, so it does not run.", f.Title))
+	}
+	if steps := finishedFlowSteps(f); len(steps) > 0 {
+		hits = append(hits, fmt.Sprintf("The flow %q finished, but %s still read Not started.", f.Title, strings.Join(steps, ", ")))
+	}
+	if strings.HasPrefix(f.Kind, "recipe") {
+		hits = append(hits, stepLeakHits(f)...)
+	}
+	if why, ok := refused[f.Id]; ok && !allRefused(f) {
+		hits = append(hits, fmt.Sprintf("CEAP refused the last run of the flow %q (%s), but its steps do not read Refused.", f.Title, why))
+	}
+	return hits
 }
 
 // recordSurfaceCheck records the hits of CEAP's own check of one page under the family, where its Quality page shows
@@ -101,6 +113,20 @@ func refusedFlows(recipes []pipeline.RecipeFlow) map[string]string {
 	for i := range recipes {
 		if r := &recipes[i]; r.Refused != "" {
 			out[pipeline.RecipeFlowID(mr.FlowTrain, r.ID)] = r.Refused
+		}
+	}
+	return out
+}
+
+// draftFlows are the flows of the family's recipes that are not live yet, by flow id: none of them runs until a person
+// accepts its recipe.
+func draftFlows(recipes []pipeline.RecipeFlow) map[string]bool {
+	out := map[string]bool{}
+	for i := range recipes {
+		if r := &recipes[i]; r.Draft {
+			for _, flow := range []string{mr.FlowTrain, mr.FlowScore, mr.FlowExperiment, "events"} {
+				out[pipeline.RecipeFlowID(flow, r.ID)] = true
+			}
 		}
 	}
 	return out

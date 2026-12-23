@@ -47,7 +47,7 @@ func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, r
 			row.ChampionMetric = &m
 		}
 	}
-	facts := s.modelFactsOf(ctx, d, r, row.Live)
+	facts := s.modelFactsOf(ctx, d, f, r, row.Live)
 	state := stateWords(r, row.Live, runs, facts)
 	row.State = &state
 	return stateHits(state, facts)

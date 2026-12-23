@@ -19,7 +19,7 @@ const recipePageCheck = "page-"
 // form, a live recipe whose latest model did not pass its check says so in its state line, and a judge's line names
 // every condition of its bar. The result is recorded under the family, where its Quality page shows it, and a page
 // that reads well again clears it.
-func (s *Server) checkRecipePage(ctx context.Context, family, title string, out *gen.RecipeDetail, w runWords, m modelFacts) {
+func (s *Server) checkRecipePage(ctx context.Context, family, title string, out *gen.RecipeDetail, w runWords, m modelFacts, noun string) {
 	store := s.deps.Recipes.Store
 	if store == nil || isTestRecipe(out.Recipe["recipeId"].(string), title) {
 		return
@@ -29,6 +29,9 @@ func (s *Server) checkRecipePage(ctx context.Context, family, title string, out 
 		state = *out.State
 	}
 	hits := append(recipePageHits(out, w.units), stateHits(state, m)...)
+	if noun != "" && w.units != noun {
+		hits = append(hits, fmt.Sprintf("The recipe counts what it picks as %s, but the outcome it learns is about %s.", w.units, noun))
+	}
 	id := recipePageCheck + fmt.Sprint(out.Recipe["recipeId"])
 	var err error
 	if len(hits) == 0 {
@@ -90,6 +93,9 @@ func (p *pageHits) block(b *gen.RecipeBlockState) {
 	for _, h := range mr.LineHits(b.Block, b.State, deref64(b.In), deref64(b.Out), *b.Sentence) {
 		p.add(h)
 	}
+	if h := mr.ChipHit(b.Block, mr.Chip(b.State, verdictOf(b)), *b.Sentence); h != "" {
+		p.add(h)
+	}
 	p.units(b.Block+" block's last run", *b.Sentence)
 }
 
@@ -108,6 +114,11 @@ func pageLeakHits(out *gen.RecipeDetail, noun string) []string {
 		}
 	}
 	p.line("state line", out.State)
+	if out.Checks != nil {
+		for _, c := range *out.Checks {
+			p.units("check line", c)
+		}
+	}
 	return p.hits
 }
 
@@ -172,4 +183,12 @@ func deref64(p *int64) int64 {
 		return 0
 	}
 	return *p
+}
+
+// verdictOf is the verdict a page shows for a block, or "" when the block has none.
+func verdictOf(b *gen.RecipeBlockState) string {
+	if b.Verdict == nil {
+		return ""
+	}
+	return string(*b.Verdict)
 }

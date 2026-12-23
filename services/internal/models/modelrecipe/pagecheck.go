@@ -46,6 +46,9 @@ func blockHits(r Run, b string) []string {
 		return append(hits, fmt.Sprintf("The %s block passed with no result, so its page shows stock text.", b))
 	}
 	hits = append(hits, LineHits(b, st.State, st.In, st.Out, line)...)
+	if h := ChipHit(b, Chip(st.State, st.Verdict), line); h != "" {
+		hits = append(hits, h)
+	}
 	if st.Verdict == "lost" && !strings.Contains(strings.ToLower(line), "worse") {
 		hits = append(hits, fmt.Sprintf("The %s block lost to its baseline, but its line does not say so.", b))
 	}
@@ -92,4 +95,13 @@ func failureHits(where, text string) []string {
 		hits = append(hits, fmt.Sprintf("The %s failure shows a %s, %q.", where, l.Kind, l.Text))
 	}
 	return hits
+}
+
+// ChipHit is the page check's hit on a block whose chip says the opposite of its own line, or "" when they agree.
+func ChipHit(block, chip, line string) string {
+	why := ChipDisagrees(chip, line)
+	if why == "" {
+		return ""
+	}
+	return fmt.Sprintf("The %s block's chip reads %s, but %s.", block, chip, why)
 }

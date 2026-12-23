@@ -361,10 +361,10 @@ func (s *Server) finishRecipe(ctx context.Context, f home.Family, r mr.Recipe, v
 		}
 		out.Runs = append(out.Runs, finder...)
 	}
-	facts := s.modelFactsOf(ctx, s.deps.Recipes, r, out.Live)
+	facts := s.modelFactsOf(ctx, s.deps.Recipes, f, r, out.Live)
 	state := stateWords(r, out.Live, out.Runs, facts)
 	out.State = &state
-	s.checkRecipePage(ctx, r.Family, plainTitle(f, r.Title), out, runWordsOf(r), facts)
+	s.checkRecipePage(ctx, r.Family, plainTitle(f, r.Title), out, runWordsOf(r), facts, s.unitNoun(ctx, f, r))
 	return nil
 }
 
