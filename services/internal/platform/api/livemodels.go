@@ -21,6 +21,8 @@ type liveRecipe struct {
 	Family, RecipeID, Title, Purpose, Ref string
 	Live                                  mr.Live
 	Recipe                                mr.Recipe
+	// Trained is a recipe with no live model whose flows trained one: Live then names its newest trained model.
+	Trained bool
 }
 
 // familyRef is a model's ref with its family, as every family model row is listed, so one pack model learned in two
@@ -121,8 +123,12 @@ func liveOf1(ctx context.Context, d RecipeDeps, sum mr.Summary) (liveRecipe, boo
 		return liveRecipe{}, false
 	}
 	live, err := d.Store.GetLive(ctx, sum.RecipeID)
-	if err != nil || live.Champion.Version == 0 {
-		return liveRecipe{}, false
+	trained := err != nil || live.Champion.Version == 0
+	if trained {
+		live, trained = newestTrained(ctx, d, sum.RecipeID)
+		if !trained {
+			return liveRecipe{}, false
+		}
 	}
 	v, err := d.Store.GetVersion(ctx, sum.RecipeID, live.RecipeVersion)
 	if err != nil {
@@ -132,7 +138,17 @@ func liveOf1(ctx context.Context, d RecipeDeps, sum mr.Summary) (liveRecipe, boo
 	if _, _, finder := finderOf(r); err != nil || finder {
 		return liveRecipe{}, false
 	}
-	return liveRecipe{RecipeID: sum.RecipeID, Purpose: sum.Purpose, Ref: recipeModelRef(r), Live: live, Recipe: r}, true
+	return liveRecipe{RecipeID: sum.RecipeID, Purpose: sum.Purpose, Ref: recipeModelRef(r), Live: live, Recipe: r, Trained: trained}, true
+}
+
+// newestTrained is a pointer to the newest model a recipe's flows trained, for a recipe with no live model.
+func newestTrained(ctx context.Context, d RecipeDeps, recipeID string) (mr.Live, bool) {
+	models, err := d.Store.Models(ctx, recipeID)
+	if err != nil || len(models) == 0 {
+		return mr.Live{}, false
+	}
+	m := slices.MaxFunc(models, func(a, b mr.Model) int { return a.Version - b.Version })
+	return mr.Live{RecipeVersion: m.RecipeVersion, Champion: mr.ModelRef{Version: m.Version, Ref: m.Ref, Path: m.Path}}, true
 }
 
 // checkModelsSurface is CEAP's own check of the Models list it is about to serve: every live model pointer of a
@@ -162,6 +178,9 @@ func (s *Server) recordModelsRow(ctx context.Context, family string, lr *liveRec
 	store, id := s.deps.Recipes.Store, "models-"+lr.RecipeID
 	at := slices.IndexFunc(rows, func(m gen.ModelRow) bool { return m.Ref == lr.Ref })
 	hits := []string{fmt.Sprintf("the Models list does not show the live model %d of the recipe %q, so its verdict and health are not on any model list.", lr.Live.Champion.Version, lr.Title)}
+	if lr.Trained {
+		hits = []string{fmt.Sprintf("the Models list does not show model %d, which the flows of the recipe %q trained, so a model its Pipeline names is on no model list.", lr.Live.Champion.Version, lr.Title)}
+	}
 	if at >= 0 {
 		hits = modelRowHits(&rows[at])
 	}
@@ -190,6 +209,9 @@ func (s *Server) recipeModelRows(ctx context.Context, live map[string][]liveReci
 	for _, recipes := range live {
 		for i := range recipes {
 			lr := &recipes[i]
+			if lr.Trained {
+				continue
+			}
 			taken := func(r portfolio.Row) bool { return r.Ref == lr.Ref }
 			if !slices.ContainsFunc(listed, taken) && !slices.ContainsFunc(todo, func(t *liveRecipe) bool { return t.Ref == lr.Ref }) {
 				todo = append(todo, lr)

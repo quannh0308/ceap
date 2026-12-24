@@ -143,10 +143,34 @@ def value_stats(values: np.ndarray[Any, Any]) -> dict[str, float]:
     return {"mean": float(finite.mean()), "max": float(finite.max()), "cells": int(finite.size)}
 
 
-def band_score(folds: Folds) -> dict[str, float]:
+PATH_POINTS = 240
+
+
+def total_of(values: np.ndarray[Any, Any]) -> list[float]:
+    return [round(float(v), 3) for v in np.nansum(values, axis=0)]
+
+
+def backtest_path(folds: Folds) -> dict[str, list[float]]:
+    """The backtest's actual, forecast and baseline totals over every series per step, the newest
+    PATH_POINTS steps, with the forecast's range from each series' 10th to 90th error added up."""
+    a, m, b = (np.hstack(x) for x in (folds.actual, folds.model, folds.base))
+    low, high = interval(folds, "xgboost")
+    keep = slice(-PATH_POINTS, None)
+    model = np.nansum(m, axis=0)
+    return {
+        "actual": total_of(a)[keep],
+        "forecast": total_of(m)[keep],
+        "baseline": total_of(b)[keep],
+        "low": [round(float(v + low.sum()), 3) for v in model][keep],
+        "high": [round(float(v + high.sum()), 3) for v in model][keep],
+    }
+
+
+def band_score(folds: Folds) -> dict[str, Any]:
     a, m, b = (np.hstack(x) for x in (folds.actual, folds.model, folds.base))
     mask = np.isfinite(a) & np.isfinite(m) & np.isfinite(b)
-    return {"gain": gain(folds), "wape": wape(a, m, mask), "baselineWape": wape(a, b, mask)}
+    score: dict[str, Any] = {"gain": gain(folds), "wape": wape(a, m, mask)}
+    return score | {"baselineWape": wape(a, b, mask), "path": backtest_path(folds)}
 
 
 def judge_measure(

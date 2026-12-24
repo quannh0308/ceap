@@ -25,6 +25,8 @@ type bandScore struct {
 	Gain         float64 `json:"gain"`
 	Wape         float64 `json:"wape"`
 	BaselineWape float64 `json:"baselineWape"`
+	// Path is the backtest's actual, forecast and baseline totals per step, when the train step recorded them.
+	Path map[string][]float64 `json:"path,omitempty"`
 }
 
 type measureScore struct {
@@ -43,6 +45,7 @@ type measured struct {
 	Words    string                  `json:"words,omitempty"`
 	ARI      float64                 `json:"ari,omitempty"`
 	Segments int                     `json:"segments,omitempty"`
+	Groups   []map[string]any        `json:"groups,omitempty"`
 	Rank     map[string]float64      `json:"rank,omitempty"`
 }
 
@@ -74,12 +77,21 @@ func judgeMeasured(m measured, minGain float64) verdict {
 	case mr.PurposeForecast:
 		return judgeForecast(m)
 	case mr.PurposeSegment:
-		return verdict{metrics: map[string]any{"ari": m.ARI, "segments": m.Segments}, bar: "ARI >= 0.8 between halves", passed: m.ARI >= segmentBar, gapLow: m.ARI - segmentBar,
+		return verdict{metrics: segmentMetrics(m), bar: "ARI >= 0.8 between halves", passed: m.ARI >= segmentBar, gapLow: m.ARI - segmentBar,
 			sentence: fmt.Sprintf("Groups stay the same in %.0f%% of rows.", 100*m.ARI)}
 	case mr.PurposeRank:
 		return judgeRank(m, minGain)
 	}
 	return judgeClassify(m)
+}
+
+// segmentMetrics are a segment judge's numbers, with each group's size and profile when the train step recorded them.
+func segmentMetrics(m measured) map[string]any {
+	out := map[string]any{"ari": m.ARI, "segments": m.Segments}
+	if len(m.Groups) > 0 {
+		out["groups"] = m.Groups
+	}
+	return out
 }
 
 func judgeForecast(m measured) verdict {

@@ -82,7 +82,7 @@ def test_train_keeps_every_gain_and_score_reloads_the_band_models(
         bands = measured["measures"][name]["bands"]
         assert set(bands) == {"1-7", "8-14"}
         for b in bands.values():
-            assert set(b) == {"gain", "wape", "baselineWape"}
+            assert set(b) == {"gain", "wape", "baselineWape", "path"}
             assert b["gain"] == pytest.approx(1 - b["wape"] / b["baselineWape"])
     keys = set(out.data["model"])
     assert "models/fx-recipe/4/meta.json" in keys
@@ -141,3 +141,22 @@ def test_a_practice_train_writes_its_forecast_at_the_origin_to_the_replay_table(
     assert kept["fx-recipe-m4"] == practice["rows"] and kept["fx-other-m4"] == other["rows"]
     ctx.flow |= {"mode": "run"}
     assert "practiceForecast" not in forecast.run_train(ctx).data
+
+
+def test_a_band_score_keeps_the_backtest_totals_and_their_range() -> None:
+    import numpy as np
+
+    from ceap_jobs.blocks.forecast import band_score
+    from ceap_jobs.find.forecast.model import Folds
+
+    actual = np.array([[1.0, 2.0, 3.0], [1.0, 1.0, 1.0]])
+    model = np.array([[1.0, 2.0, 2.0], [1.0, 2.0, 1.0]])
+    base = np.array([[2.0, 2.0, 2.0], [2.0, 2.0, 2.0]])
+    score = band_score(Folds([actual], [model], [base]))
+    path = score["path"]
+    assert path["actual"] == [2.0, 3.0, 4.0]
+    assert path["forecast"] == [2.0, 4.0, 3.0]
+    assert path["baseline"] == [4.0, 4.0, 4.0]
+    assert all(
+        lo <= f <= hi for lo, f, hi in zip(path["low"], path["forecast"], path["high"], strict=True)
+    )

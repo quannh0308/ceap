@@ -129,7 +129,7 @@ def column_train(ctx: Context, spec: dict[str, Any]) -> Result:
     result.pop("_scored", None)
     keys = [ctx.put(f"{prefix}/trees.json", raw)]
     keys.append(ctx.put(f"{prefix}/result.json", json.dumps(result, default=float).encode()))
-    judged = result["judge"]
+    judged = result["judge"] | {"drivers": result.get("drivers", [])}
     measured = {"kind": "classify", "judge": judged, "rule": result["rule"]}
     measured["words"] = describe_result(judged)
     train_rows = int(result["sample"]["train"])

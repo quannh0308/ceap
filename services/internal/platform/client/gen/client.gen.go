@@ -1381,6 +1381,33 @@ func (e LiveCheckDecision) Valid() bool {
 	}
 }
 
+// Defines values for ModelRowVerdictState.
+const (
+	ModelRowVerdictStateBeats      ModelRowVerdictState = "beats"
+	ModelRowVerdictStateEven       ModelRowVerdictState = "even"
+	ModelRowVerdictStateLoses      ModelRowVerdictState = "loses"
+	ModelRowVerdictStateNoBaseline ModelRowVerdictState = "no_baseline"
+	ModelRowVerdictStateNotTrained ModelRowVerdictState = "not_trained"
+)
+
+// Valid indicates whether the value is a known member of the ModelRowVerdictState enum.
+func (e ModelRowVerdictState) Valid() bool {
+	switch e {
+	case ModelRowVerdictStateBeats:
+		return true
+	case ModelRowVerdictStateEven:
+		return true
+	case ModelRowVerdictStateLoses:
+		return true
+	case ModelRowVerdictStateNoBaseline:
+		return true
+	case ModelRowVerdictStateNotTrained:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ModelRunState.
 const (
 	ModelRunStateFailed    ModelRunState = "failed"
@@ -1432,6 +1459,81 @@ func (e ModelVersionStatus) Valid() bool {
 	case ModelVersionStatusRejected:
 		return true
 	case ModelVersionStatusRetired:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelViewUseKind.
+const (
+	ModelViewUseKindAction ModelViewUseKind = "action"
+	ModelViewUseKindFlow   ModelViewUseKind = "flow"
+	ModelViewUseKindRecipe ModelViewUseKind = "recipe"
+)
+
+// Valid indicates whether the value is a known member of the ModelViewUseKind enum.
+func (e ModelViewUseKind) Valid() bool {
+	switch e {
+	case ModelViewUseKindAction:
+		return true
+	case ModelViewUseKindFlow:
+		return true
+	case ModelViewUseKindRecipe:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelViewVerdictState.
+const (
+	ModelViewVerdictStateBeats      ModelViewVerdictState = "beats"
+	ModelViewVerdictStateEven       ModelViewVerdictState = "even"
+	ModelViewVerdictStateLoses      ModelViewVerdictState = "loses"
+	ModelViewVerdictStateNoBaseline ModelViewVerdictState = "no_baseline"
+	ModelViewVerdictStateNotTrained ModelViewVerdictState = "not_trained"
+)
+
+// Valid indicates whether the value is a known member of the ModelViewVerdictState enum.
+func (e ModelViewVerdictState) Valid() bool {
+	switch e {
+	case ModelViewVerdictStateBeats:
+		return true
+	case ModelViewVerdictStateEven:
+		return true
+	case ModelViewVerdictStateLoses:
+		return true
+	case ModelViewVerdictStateNoBaseline:
+		return true
+	case ModelViewVerdictStateNotTrained:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for ModelViewVersionState.
+const (
+	ModelViewVersionStateCandidate ModelViewVersionState = "candidate"
+	ModelViewVersionStateFailed    ModelViewVersionState = "failed"
+	ModelViewVersionStatePromoted  ModelViewVersionState = "promoted"
+	ModelViewVersionStateRefused   ModelViewVersionState = "refused"
+	ModelViewVersionStateRetired   ModelViewVersionState = "retired"
+)
+
+// Valid indicates whether the value is a known member of the ModelViewVersionState enum.
+func (e ModelViewVersionState) Valid() bool {
+	switch e {
+	case ModelViewVersionStateCandidate:
+		return true
+	case ModelViewVersionStateFailed:
+		return true
+	case ModelViewVersionStatePromoted:
+		return true
+	case ModelViewVersionStateRefused:
+		return true
+	case ModelViewVersionStateRetired:
 		return true
 	default:
 		return false
@@ -6010,6 +6112,17 @@ type ModelAction struct {
 	Weak *string `json:"weak,omitempty"`
 }
 
+// ModelCurvePoint defines model for ModelCurvePoint.
+type ModelCurvePoint struct {
+	Fpr           *float64 `json:"fpr,omitempty"`
+	Precision     *float64 `json:"precision,omitempty"`
+	Recall        *float64 `json:"recall,omitempty"`
+	RuleFpr       *float64 `json:"ruleFpr,omitempty"`
+	RulePrecision *float64 `json:"rulePrecision,omitempty"`
+	RuleRecall    *float64 `json:"ruleRecall,omitempty"`
+	Share         *float64 `json:"share,omitempty"`
+}
+
 // ModelDrift defines model for ModelDrift.
 type ModelDrift struct {
 	DataVersion *int            `json:"dataVersion,omitempty"`
@@ -6023,6 +6136,14 @@ type ModelDrive struct {
 	Id      string  `json:"id"`
 	State   string  `json:"state"`
 	Title   string  `json:"title"`
+}
+
+// ModelExampleGroup defines model for ModelExampleGroup.
+type ModelExampleGroup struct {
+	Chance   *float64 `json:"chance,omitempty"`
+	Label    *string  `json:"label,omitempty"`
+	Observed *float64 `json:"observed,omitempty"`
+	Rows     *int64   `json:"rows,omitempty"`
 }
 
 // ModelFinding defines model for ModelFinding.
@@ -6046,6 +6167,16 @@ type ModelFindings struct {
 	Items   []ModelFinding `json:"items"`
 	Skipped []FinderSkip   `json:"skipped"`
 	Version *int           `json:"version,omitempty"`
+}
+
+// ModelForecastPoint defines model for ModelForecastPoint.
+type ModelForecastPoint struct {
+	Actual   *float64 `json:"actual,omitempty"`
+	Baseline *float64 `json:"baseline,omitempty"`
+	Forecast *float64 `json:"forecast,omitempty"`
+	High     *float64 `json:"high,omitempty"`
+	Low      *float64 `json:"low,omitempty"`
+	Step     *int     `json:"step,omitempty"`
 }
 
 // ModelGaps defines model for ModelGaps.
@@ -6260,18 +6391,28 @@ type ModelRemedy struct {
 
 // ModelRow defines model for ModelRow.
 type ModelRow struct {
-	AtStake AtStake         `json:"atStake"`
-	Decider string          `json:"decider"`
-	Drives  *[]ModelDrive   `json:"drives,omitempty"`
-	Family  *string         `json:"family,omitempty"`
-	Health  ModelHealthLine `json:"health"`
-	Link    string          `json:"link"`
-	Name    string          `json:"name"`
-	Outcome string          `json:"outcome"`
+	AtStake    AtStake       `json:"atStake"`
+	Decider    string        `json:"decider"`
+	Drives     *[]ModelDrive `json:"drives,omitempty"`
+	Family     *string       `json:"family,omitempty"`
+	FoldReason *string       `json:"foldReason,omitempty"`
+
+	// Folded A test or hidden model the list folds away
+	Folded *bool           `json:"folded,omitempty"`
+	Health ModelHealthLine `json:"health"`
+
+	// Kind What kind of model it is: classifier, forecast, segments, ranker or another kind a training path records
+	Kind    *string `json:"kind,omitempty"`
+	Link    string  `json:"link"`
+	Name    string  `json:"name"`
+	Outcome string  `json:"outcome"`
 
 	// Path learned when CEAP learned it from the family's own outcomes, program when it ranks a program's records
 	Path    string  `json:"path"`
 	Program *string `json:"program,omitempty"`
+
+	// Purpose What it predicts and for whom
+	Purpose *string `json:"purpose,omitempty"`
 
 	// Ref Example: low-score-risk@olist_orders_full
 	Ref   string         `json:"ref"`
@@ -6280,10 +6421,19 @@ type ModelRow struct {
 	// Unit The owning unit
 	Unit *string `json:"unit,omitempty"`
 
+	// Used How many actions
+	Used *int `json:"used,omitempty"`
+
 	// Verdict Example: The rule decides: the model is 2.8% better, under the 10% bar.
 	Verdict string `json:"verdict"`
-	Version *int   `json:"version,omitempty"`
+
+	// VerdictState Its verdict against its baseline
+	VerdictState *ModelRowVerdictState `json:"verdictState,omitempty"`
+	Version      *int                  `json:"version,omitempty"`
 }
+
+// ModelRowVerdictState Its verdict against its baseline
+type ModelRowVerdictState string
 
 // ModelRun defines model for ModelRun.
 type ModelRun struct {
@@ -6304,6 +6454,14 @@ type ModelRunState string
 // ModelRunRequest defines model for ModelRunRequest.
 type ModelRunRequest struct {
 	Version int `json:"version"`
+}
+
+// ModelSegment defines model for ModelSegment.
+type ModelSegment struct {
+	Name    *string  `json:"name,omitempty"`
+	Profile *string  `json:"profile,omitempty"`
+	Rows    *int64   `json:"rows,omitempty"`
+	Share   *float64 `json:"share,omitempty"`
 }
 
 // ModelTrust Label checks, calibration and uncertainty of one model version
@@ -6365,6 +6523,149 @@ type ModelVersion struct {
 
 // ModelVersionStatus defines model for ModelVersion.Status.
 type ModelVersionStatus string
+
+// ModelView One model of any kind, from its recorded training, gate and run outputs; a block it has no record for is left out and named in absent
+type ModelView struct {
+	Absent *[]ModelViewAbsent `json:"absent,omitempty"`
+	Chart  *ModelViewChart    `json:"chart,omitempty"`
+
+	// Checks CEAP's own check of this page
+	Checks *[]string `json:"checks,omitempty"`
+
+	// Decision The decision its scores drive
+	Decision *string            `json:"decision,omitempty"`
+	Drivers  *[]Driver          `json:"drivers,omitempty"`
+	Examples *ModelViewExamples `json:"examples,omitempty"`
+	Family   *string            `json:"family,omitempty"`
+
+	// ForWhom The rows it scores
+	ForWhom *string          `json:"forWhom,omitempty"`
+	Health  *ModelViewHealth `json:"health,omitempty"`
+
+	// Kind classifier, forecast, segments, ranker, or another kind a training path records
+	Kind    *string           `json:"kind,omitempty"`
+	Lineage *ModelViewLineage `json:"lineage,omitempty"`
+
+	// People Its rows are people
+	People *bool `json:"people,omitempty"`
+
+	// Predicts What it predicts
+	Predicts *string             `json:"predicts,omitempty"`
+	Ref      string              `json:"ref"`
+	Title    *string             `json:"title,omitempty"`
+	UsedBy   *[]ModelViewUse     `json:"usedBy,omitempty"`
+	Verdict  *ModelViewVerdict   `json:"verdict,omitempty"`
+	Version  *int                `json:"version,omitempty"`
+	Versions *[]ModelViewVersion `json:"versions,omitempty"`
+}
+
+// ModelViewAbsent defines model for ModelViewAbsent.
+type ModelViewAbsent struct {
+	Block  *string `json:"block,omitempty"`
+	Reason *string `json:"reason,omitempty"`
+}
+
+// ModelViewChart defines model for ModelViewChart.
+type ModelViewChart struct {
+	Curve    *[]ModelCurvePoint    `json:"curve,omitempty"`
+	Forecast *[]ModelForecastPoint `json:"forecast,omitempty"`
+
+	// Kind gains (gains, ROC and precision from one curve), forecast, segments, or another kind
+	Kind        *string              `json:"kind,omitempty"`
+	Measure     *string              `json:"measure,omitempty"`
+	Reliability *[]ModelExampleGroup `json:"reliability,omitempty"`
+	Segments    *[]ModelSegment      `json:"segments,omitempty"`
+
+	// Source The recorded output the chart is drawn from
+	Source *string `json:"source,omitempty"`
+}
+
+// ModelViewExamples defines model for ModelViewExamples.
+type ModelViewExamples struct {
+	Bottom *[]ModelExampleGroup `json:"bottom,omitempty"`
+	Note   *string              `json:"note,omitempty"`
+	Top    *[]ModelExampleGroup `json:"top,omitempty"`
+	Unit   *string              `json:"unit,omitempty"`
+}
+
+// ModelViewHealth defines model for ModelViewHealth.
+type ModelViewHealth struct {
+	LastScore *ModelViewRun `json:"lastScore,omitempty"`
+	LastTrain *ModelViewRun `json:"lastTrain,omitempty"`
+	Link      *string       `json:"link,omitempty"`
+	Reason    *string       `json:"reason,omitempty"`
+	State     *string       `json:"state,omitempty"`
+}
+
+// ModelViewLineage defines model for ModelViewLineage.
+type ModelViewLineage struct {
+	Code   *string           `json:"code,omitempty"`
+	Job    *string           `json:"job,omitempty"`
+	Split  *string           `json:"split,omitempty"`
+	Tables *[]ModelViewTable `json:"tables,omitempty"`
+}
+
+// ModelViewRun defines model for ModelViewRun.
+type ModelViewRun struct {
+	At      *string  `json:"at,omitempty"`
+	CostUsd *float64 `json:"costUsd,omitempty"`
+	Link    *string  `json:"link,omitempty"`
+	Seconds *float64 `json:"seconds,omitempty"`
+	State   *string  `json:"state,omitempty"`
+}
+
+// ModelViewTable defines model for ModelViewTable.
+type ModelViewTable struct {
+	Dataset  *string `json:"dataset,omitempty"`
+	Snapshot *string `json:"snapshot,omitempty"`
+	Version  *int    `json:"version,omitempty"`
+}
+
+// ModelViewUse defines model for ModelViewUse.
+type ModelViewUse struct {
+	Kind  *ModelViewUseKind `json:"kind,omitempty"`
+	Link  *string           `json:"link,omitempty"`
+	State *string           `json:"state,omitempty"`
+	Title *string           `json:"title,omitempty"`
+}
+
+// ModelViewUseKind defines model for ModelViewUse.Kind.
+type ModelViewUseKind string
+
+// ModelViewVerdict defines model for ModelViewVerdict.
+type ModelViewVerdict struct {
+	Baseline       *float64 `json:"baseline,omitempty"`
+	BaselineName   *string  `json:"baselineName,omitempty"`
+	High           *float64 `json:"high,omitempty"`
+	HigherIsBetter *bool    `json:"higherIsBetter,omitempty"`
+
+	// Low Lower 95% bound of the gap over the baseline
+	Low *float64 `json:"low,omitempty"`
+
+	// Measure The measure in words, such as pairs ranked the right way round of 100
+	Measure *string                `json:"measure,omitempty"`
+	Model   *float64               `json:"model,omitempty"`
+	State   *ModelViewVerdictState `json:"state,omitempty"`
+	Text    *string                `json:"text,omitempty"`
+}
+
+// ModelViewVerdictState defines model for ModelViewVerdict.State.
+type ModelViewVerdictState string
+
+// ModelViewVersion defines model for ModelViewVersion.
+type ModelViewVersion struct {
+	Baseline  *float64               `json:"baseline,omitempty"`
+	Drivers   *[]Driver              `json:"drivers,omitempty"`
+	Live      *bool                  `json:"live,omitempty"`
+	Model     *float64               `json:"model,omitempty"`
+	Reason    *string                `json:"reason,omitempty"`
+	State     *ModelViewVersionState `json:"state,omitempty"`
+	TrainedAt *string                `json:"trainedAt,omitempty"`
+	Version   *int                   `json:"version,omitempty"`
+}
+
+// ModelViewVersionState defines model for ModelViewVersion.State.
+type ModelViewVersionState string
 
 // MultipartUpload An upload in parts of a file over 1 GiB; ask for part URLs, put each part, then complete
 type MultipartUpload struct {
@@ -10444,6 +10745,11 @@ type ClientInterface interface {
 	// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 	PostModelTraining(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetModelView Read one model of any kind as a page - what it predicts and for whom, its verdict against its baseline, the chart of its kind, its drivers, examples, versions, health, lineage and where it is used, from recorded outputs only; it reads only models on the caller's Models list
+	//
+	// Corresponds with GET /models/{name}/view (the `GetModelView` operationId).
+	GetModelView(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// ListObjectGrants List the grants of one object
 	//
 	// Corresponds with GET /objects/{kind}/{id}/grants (the `ListObjectGrants` operationId).
@@ -13586,6 +13892,21 @@ func (c *Client) RollbackModel(ctx context.Context, name string, reqEditors ...R
 // Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 func (c *Client) PostModelTraining(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewPostModelTrainingRequest(c.Server, name)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetModelView Read one model of any kind as a page - what it predicts and for whom, its verdict against its baseline, the chart of its kind, its drivers, examples, versions, health, lineage and where it is used, from recorded outputs only; it reads only models on the caller's Models list
+//
+// Corresponds with GET /models/{name}/view (the `GetModelView` operationId).
+func (c *Client) GetModelView(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetModelViewRequest(c.Server, name)
 	if err != nil {
 		return nil, err
 	}
@@ -20273,6 +20594,40 @@ func NewPostModelTrainingRequest(server string, name string) (*http.Request, err
 	return req, nil
 }
 
+// NewGetModelViewRequest constructs an http.Request for the GetModelView method
+func NewGetModelViewRequest(server string, name string) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "name", name, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/models/" + pathParam0 + "/view"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewListObjectGrantsRequest constructs an http.Request for the ListObjectGrants method
 func NewListObjectGrantsRequest(server string, kind ObjectKind, id ObjectId) (*http.Request, error) {
 	var err error
@@ -24169,6 +24524,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with POST /models/{name}/train (the `PostModelTraining` operationId).
 	PostModelTrainingWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*PostModelTrainingResponse, error)
+
+	// GetModelViewWithResponse Read one model of any kind as a page - what it predicts and for whom, its verdict against its baseline, the chart of its kind, its drivers, examples, versions, health, lineage and where it is used, from recorded outputs only; it reads only models on the caller's Models list
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /models/{name}/view (the `GetModelView` operationId).
+	GetModelViewWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelViewResponse, error)
 
 	// ListObjectGrantsWithResponse List the grants of one object
 	//
@@ -32502,6 +32864,68 @@ func (r PostModelTrainingResponse) ContentType() string {
 	return ""
 }
 
+type GetModelViewResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ModelView
+	// JSON400 the response for an HTTP 400 `application/json` response
+	JSON400 *BadRequest
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetModelViewResponse) GetJSON200() *ModelView {
+	return r.JSON200
+}
+
+// GetJSON400 returns the response for an HTTP 400 `application/json` response
+func (r GetModelViewResponse) GetJSON400() *BadRequest {
+	return r.JSON400
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetModelViewResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetModelViewResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetBody returns the raw response body bytes
+func (r GetModelViewResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetModelViewResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetModelViewResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetModelViewResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type ListObjectGrantsResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -38652,6 +39076,19 @@ func (c *ClientWithResponses) PostModelTrainingWithResponse(ctx context.Context,
 		return nil, err
 	}
 	return ParsePostModelTrainingResponse(rsp)
+}
+
+// GetModelViewWithResponse Read one model of any kind as a page - what it predicts and for whom, its verdict against its baseline, the chart of its kind, its drivers, examples, versions, health, lineage and where it is used, from recorded outputs only; it reads only models on the caller's Models list
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /models/{name}/view (the `GetModelView` operationId).
+func (c *ClientWithResponses) GetModelViewWithResponse(ctx context.Context, name string, reqEditors ...RequestEditorFn) (*GetModelViewResponse, error) {
+	rsp, err := c.GetModelView(ctx, name, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetModelViewResponse(rsp)
 }
 
 // ListObjectGrantsWithResponse List the grants of one object
@@ -45739,6 +46176,53 @@ func ParsePostModelTrainingResponse(rsp *http.Response) (*PostModelTrainingRespo
 			return nil, err
 		}
 		response.JSON409 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetModelViewResponse parses an HTTP response from a GetModelViewWithResponse call
+func ParseGetModelViewResponse(rsp *http.Response) (*GetModelViewResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetModelViewResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ModelView
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 400:
+		var dest BadRequest
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
 
 	}
 

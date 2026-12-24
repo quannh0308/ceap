@@ -2579,6 +2579,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/models/{name}/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        /** Read one model of any kind as a page - what it predicts and for whom, its verdict against its baseline, the chart of its kind, its drivers, examples, versions, health, lineage and where it is used, from recorded outputs only; it reads only models on the caller's Models list */
+        get: operations["getModelView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/org/units": {
         parameters: {
             query?: never;
@@ -7612,6 +7631,20 @@ export interface components {
             link: string;
             /** @description The owning unit */
             unit?: string;
+            /** @description What kind of model it is: classifier, forecast, segments, ranker or another kind a training path records */
+            kind?: string;
+            /** @description What it predicts and for whom */
+            purpose?: string;
+            /**
+             * @description Its verdict against its baseline
+             * @enum {string}
+             */
+            verdictState?: "beats" | "even" | "loses" | "no_baseline" | "not_trained";
+            /** @description How many actions */
+            used?: number;
+            /** @description A test or hidden model the list folds away */
+            folded?: boolean;
+            foldReason?: string;
         };
         ModelHealth: {
             /** @description What the challenger is */
@@ -8361,6 +8394,168 @@ export interface components {
             /** @enum {string} */
             verb: "runs" | "reads" | "writes" | "next";
             label?: string;
+        };
+        /** @description One model of any kind, from its recorded training, gate and run outputs; a block it has no record for is left out and named in absent */
+        ModelView: {
+            ref: string;
+            title?: string;
+            /** @description classifier, forecast, segments, ranker, or another kind a training path records */
+            kind?: string;
+            family?: string;
+            version?: number;
+            /** @description What it predicts */
+            predicts?: string;
+            /** @description The rows it scores */
+            forWhom?: string;
+            /** @description The decision its scores drive */
+            decision?: string;
+            /** @description Its rows are people */
+            people?: boolean;
+            usedBy?: components["schemas"]["ModelViewUse"][];
+            verdict?: components["schemas"]["ModelViewVerdict"];
+            chart?: components["schemas"]["ModelViewChart"];
+            drivers?: components["schemas"]["Driver"][];
+            examples?: components["schemas"]["ModelViewExamples"];
+            versions?: components["schemas"]["ModelViewVersion"][];
+            health?: components["schemas"]["ModelViewHealth"];
+            lineage?: components["schemas"]["ModelViewLineage"];
+            /** @description CEAP's own check of this page */
+            checks?: string[];
+            absent?: components["schemas"]["ModelViewAbsent"][];
+        };
+        ModelViewAbsent: {
+            block?: string;
+            reason?: string;
+        };
+        ModelViewUse: {
+            title?: string;
+            link?: string;
+            /** @enum {string} */
+            kind?: "action" | "recipe" | "flow";
+            state?: string;
+        };
+        ModelViewVerdict: {
+            /** @enum {string} */
+            state?: "beats" | "even" | "loses" | "no_baseline" | "not_trained";
+            text?: string;
+            /** @description The measure in words, such as pairs ranked the right way round of 100 */
+            measure?: string;
+            /** Format: double */
+            model?: number;
+            /** Format: double */
+            baseline?: number;
+            baselineName?: string;
+            /**
+             * Format: double
+             * @description Lower 95% bound of the gap over the baseline
+             */
+            low?: number;
+            /** Format: double */
+            high?: number;
+            higherIsBetter?: boolean;
+        };
+        ModelViewChart: {
+            /** @description gains (gains, ROC and precision from one curve), forecast, segments, or another kind */
+            kind?: string;
+            curve?: components["schemas"]["ModelCurvePoint"][];
+            forecast?: components["schemas"]["ModelForecastPoint"][];
+            segments?: components["schemas"]["ModelSegment"][];
+            reliability?: components["schemas"]["ModelExampleGroup"][];
+            measure?: string;
+            /** @description The recorded output the chart is drawn from */
+            source?: string;
+        };
+        ModelCurvePoint: {
+            /** Format: double */
+            share?: number;
+            /** Format: double */
+            recall?: number;
+            /** Format: double */
+            fpr?: number;
+            /** Format: double */
+            precision?: number;
+            /** Format: double */
+            ruleRecall?: number;
+            /** Format: double */
+            ruleFpr?: number;
+            /** Format: double */
+            rulePrecision?: number;
+        };
+        ModelForecastPoint: {
+            step?: number;
+            /** Format: double */
+            actual?: number;
+            /** Format: double */
+            forecast?: number;
+            /** Format: double */
+            baseline?: number;
+            /** Format: double */
+            low?: number;
+            /** Format: double */
+            high?: number;
+        };
+        ModelSegment: {
+            name?: string;
+            /** Format: int64 */
+            rows?: number;
+            /** Format: double */
+            share?: number;
+            profile?: string;
+        };
+        ModelViewExamples: {
+            unit?: string;
+            top?: components["schemas"]["ModelExampleGroup"][];
+            bottom?: components["schemas"]["ModelExampleGroup"][];
+            note?: string;
+        };
+        ModelExampleGroup: {
+            label?: string;
+            /** Format: int64 */
+            rows?: number;
+            /** Format: double */
+            chance?: number;
+            /** Format: double */
+            observed?: number;
+        };
+        ModelViewVersion: {
+            version?: number;
+            trainedAt?: string;
+            /** @enum {string} */
+            state?: "promoted" | "refused" | "failed" | "retired" | "candidate";
+            live?: boolean;
+            reason?: string;
+            /** Format: double */
+            model?: number;
+            /** Format: double */
+            baseline?: number;
+            drivers?: components["schemas"]["Driver"][];
+        };
+        ModelViewHealth: {
+            state?: string;
+            reason?: string;
+            link?: string;
+            lastTrain?: components["schemas"]["ModelViewRun"];
+            lastScore?: components["schemas"]["ModelViewRun"];
+        };
+        ModelViewRun: {
+            at?: string;
+            state?: string;
+            /** Format: double */
+            seconds?: number;
+            /** Format: double */
+            costUsd?: number;
+            link?: string;
+        };
+        ModelViewLineage: {
+            tables?: components["schemas"]["ModelViewTable"][];
+            split?: string;
+            job?: string;
+            code?: string;
+        };
+        ModelViewTable: {
+            dataset?: string;
+            version?: number;
+            snapshot?: string;
         };
     };
     responses: {
@@ -12807,6 +13002,31 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getModelView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                name: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The model page */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ModelView"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
         };
     };
     listUnits: {

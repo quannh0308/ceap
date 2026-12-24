@@ -32,6 +32,7 @@ import { SettingsPage } from './pages/SettingsPage';
 import { SnackbarProvider } from './ui/Snackbar';
 import { UploadPage } from './pages/UploadPage';
 import { ModelHealthPage } from './pages/work/ModelHealth';
+import { ModelViewPage } from './pages/work/ModelViewPage';
 import { GapsPage, RemediesPage } from './pages/work/Remedy';
 import { ModelsPage } from './pages/work/ModelsPage';
 import { PipelinePage } from './pages/work/Pipeline';
@@ -102,6 +103,7 @@ export function AppRoutes() {
         <Route path="/datasets/new" element={<Navigate to="/data/new" replace />} />
         <Route path="/datasets/:id" element={<Redirect to={(id) => `/data/${id}`} />} />
         <Route path="/models" element={<ModelsPage />} />
+        <Route path="/models/:name" element={<ModelViewPage />} />
         <Route path="/models/:name/health" element={<ModelHealthPage />} />
         <Route path="/models/:name/gaps" element={<GapsPage />} />
         <Route path="/models/:name/remedy" element={<RemediesPage />} />

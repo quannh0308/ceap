@@ -66,6 +66,7 @@ var Rows = map[string]Row{
 	"GetModelHealth":          {Operation: "getModelHealth", Right: "read", Object: "model:path.name"},
 	"GetModelPage":            {Operation: "getModelPage", Right: "read", Object: "family:path.id"},
 	"GetModelRemedy":          {Operation: "getModelRemedy", Right: "read", Object: "model:path.name"},
+	"GetModelView":            {Operation: "getModelView", Right: "read", Object: "list"},
 	"GetObjectOwner":          {Operation: "getObjectOwner", Right: "read", Object: "any:path.id"},
 	"GetOrgTree":              {Operation: "getOrgTree", Right: "read", Object: "list"},
 	"GetPeakFeePolicy":        {Operation: "getPeakFeePolicy", Right: "read", Object: "family:path.id"},

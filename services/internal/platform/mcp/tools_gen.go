@@ -264,6 +264,25 @@ var Tools = []Tool{
 		},
 	},
 	{
+		Name:        "get_model_view",
+		Operation:   "GetModelView",
+		Description: "Read one model of any kind as a page - what it predicts and for whom, its verdict against its baseline, the chart of its kind, its drivers, examples, versions, health, lineage and where it is used, from recorded outputs only; it reads only models on the caller's Models list",
+		InputSchema: json.RawMessage(`{"additionalProperties":false,"properties":{"name":{"maxLength":200,"pattern":"^[A-Za-z0-9_@.:-]{1,200}$","type":"string"}},"required":["name"],"type":"object"}`),
+		Call: func(ctx context.Context, h gen.StrictServerInterface, args json.RawMessage) (Result, error) {
+			var in struct {
+				Name string `json:"name"`
+			}
+			if err := decodeArgs(args, &in, "name"); err != nil {
+				return Result{}, err
+			}
+			resp, err := h.GetModelView(ctx, gen.GetModelViewRequestObject{Name: in.Name})
+			if err != nil {
+				return describeError(err), nil
+			}
+			return recordResponse(resp.VisitGetModelViewResponse)
+		},
+	},
+	{
 		Name:        "get_pipeline",
 		Operation:   "GetPipeline",
 		Description: "Read loop 1 and loop 2 of a family as one card per step, with run states and pinned counts",

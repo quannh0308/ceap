@@ -4126,6 +4126,32 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /models/{name}/view:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string, maxLength: 200, pattern: "^[A-Za-z0-9_@.:-]{1,200}$" }
+    get:
+      operationId: getModelView
+      x-ceap-right: read
+      x-ceap-object: list
+      x-mcp-tool: get_model_view
+      x-mcp-access: read
+      summary: Read one model of any kind as a page - what it predicts and for whom, its verdict against its baseline, the chart of its kind, its drivers, examples, versions, health, lineage and where it is used, from recorded outputs only; it reads only models on the caller's Models list
+      responses:
+        "200":
+          description: The model page
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ModelView"
+        "400":
+          $ref: "#/components/responses/BadRequest"
+        "401":
+          $ref: "#/components/responses/Unauthorized"
+        "404":
+          $ref: "#/components/responses/NotFound"
   /org/units:
     get:
       operationId: listUnits
@@ -10822,6 +10848,12 @@ components:
         health: { $ref: "#/components/schemas/ModelHealthLine" }
         link: { type: string }
         unit: { type: string, description: The owning unit }
+        kind: { type: string, description: "What kind of model it is: classifier, forecast, segments, ranker or another kind a training path records" }
+        purpose: { type: string, description: What it predicts and for whom, in one line }
+        verdictState: { type: string, enum: [beats, even, loses, no_baseline, not_trained], description: Its verdict against its baseline, from its recorded measure }
+        used: { type: integer, description: How many actions, recipes and flows use it }
+        folded: { type: boolean, description: A test or hidden model the list folds away }
+        foldReason: { type: string }
     ModelHealth:
       type: object
       required: [ref, name, state, reason, verdict, steps, features, skew, series, points]
@@ -11701,3 +11733,141 @@ components:
         to: { type: string }
         verb: { type: string, enum: [runs, reads, writes, next] }
         label: { type: string }
+    ModelView:
+      type: object
+      description: One model of any kind, from its recorded training, gate and run outputs; a block it has no record for is left out and named in absent
+      required: [ref]
+      properties:
+        ref: { type: string }
+        title: { type: string }
+        kind: { type: string, description: "classifier, forecast, segments, ranker, or another kind a training path records" }
+        family: { type: string }
+        version: { type: integer }
+        predicts: { type: string, description: What it predicts, in one line }
+        forWhom: { type: string, description: The rows it scores, as a plural noun }
+        decision: { type: string, description: The decision its scores drive }
+        people: { type: boolean, description: Its rows are people, so examples show counts only }
+        usedBy: { type: array, items: { $ref: "#/components/schemas/ModelViewUse" } }
+        verdict: { $ref: "#/components/schemas/ModelViewVerdict" }
+        chart: { $ref: "#/components/schemas/ModelViewChart" }
+        drivers: { type: array, items: { $ref: "#/components/schemas/Driver" } }
+        examples: { $ref: "#/components/schemas/ModelViewExamples" }
+        versions: { type: array, items: { $ref: "#/components/schemas/ModelViewVersion" } }
+        health: { $ref: "#/components/schemas/ModelViewHealth" }
+        lineage: { $ref: "#/components/schemas/ModelViewLineage" }
+        checks: { type: array, description: CEAP's own check of this page, empty when it reads right, items: { type: string } }
+        absent: { type: array, items: { $ref: "#/components/schemas/ModelViewAbsent" } }
+    ModelViewAbsent:
+      type: object
+      properties:
+        block: { type: string }
+        reason: { type: string }
+    ModelViewUse:
+      type: object
+      properties:
+        title: { type: string }
+        link: { type: string }
+        kind: { type: string, enum: [action, recipe, flow] }
+        state: { type: string }
+    ModelViewVerdict:
+      type: object
+      properties:
+        state: { type: string, enum: [beats, even, loses, no_baseline, not_trained] }
+        text: { type: string }
+        measure: { type: string, description: "The measure in words, such as pairs ranked the right way round of 100" }
+        model: { type: number, format: double }
+        baseline: { type: number, format: double }
+        baselineName: { type: string }
+        low: { type: number, format: double, description: Lower 95% bound of the gap over the baseline }
+        high: { type: number, format: double }
+        higherIsBetter: { type: boolean }
+    ModelViewChart:
+      type: object
+      properties:
+        kind: { type: string, description: "gains (gains, ROC and precision from one curve), forecast, segments, or another kind" }
+        curve: { type: array, items: { $ref: "#/components/schemas/ModelCurvePoint" } }
+        forecast: { type: array, items: { $ref: "#/components/schemas/ModelForecastPoint" } }
+        segments: { type: array, items: { $ref: "#/components/schemas/ModelSegment" } }
+        reliability: { type: array, items: { $ref: "#/components/schemas/ModelExampleGroup" } }
+        measure: { type: string }
+        source: { type: string, description: The recorded output the chart is drawn from }
+    ModelCurvePoint:
+      type: object
+      properties:
+        share: { type: number, format: double }
+        recall: { type: number, format: double }
+        fpr: { type: number, format: double }
+        precision: { type: number, format: double }
+        ruleRecall: { type: number, format: double }
+        ruleFpr: { type: number, format: double }
+        rulePrecision: { type: number, format: double }
+    ModelForecastPoint:
+      type: object
+      properties:
+        step: { type: integer }
+        actual: { type: number, format: double }
+        forecast: { type: number, format: double }
+        baseline: { type: number, format: double }
+        low: { type: number, format: double }
+        high: { type: number, format: double }
+    ModelSegment:
+      type: object
+      properties:
+        name: { type: string }
+        rows: { type: integer, format: int64 }
+        share: { type: number, format: double }
+        profile: { type: string }
+    ModelViewExamples:
+      type: object
+      properties:
+        unit: { type: string }
+        top: { type: array, items: { $ref: "#/components/schemas/ModelExampleGroup" } }
+        bottom: { type: array, items: { $ref: "#/components/schemas/ModelExampleGroup" } }
+        note: { type: string }
+    ModelExampleGroup:
+      type: object
+      properties:
+        label: { type: string }
+        rows: { type: integer, format: int64 }
+        chance: { type: number, format: double }
+        observed: { type: number, format: double }
+    ModelViewVersion:
+      type: object
+      properties:
+        version: { type: integer }
+        trainedAt: { type: string }
+        state: { type: string, enum: [promoted, refused, failed, retired, candidate] }
+        live: { type: boolean }
+        reason: { type: string }
+        model: { type: number, format: double }
+        baseline: { type: number, format: double }
+        drivers: { type: array, items: { $ref: "#/components/schemas/Driver" } }
+    ModelViewHealth:
+      type: object
+      properties:
+        state: { type: string }
+        reason: { type: string }
+        link: { type: string }
+        lastTrain: { $ref: "#/components/schemas/ModelViewRun" }
+        lastScore: { $ref: "#/components/schemas/ModelViewRun" }
+    ModelViewRun:
+      type: object
+      properties:
+        at: { type: string }
+        state: { type: string }
+        seconds: { type: number, format: double }
+        costUsd: { type: number, format: double }
+        link: { type: string }
+    ModelViewLineage:
+      type: object
+      properties:
+        tables: { type: array, items: { $ref: "#/components/schemas/ModelViewTable" } }
+        split: { type: string }
+        job: { type: string }
+        code: { type: string }
+    ModelViewTable:
+      type: object
+      properties:
+        dataset: { type: string }
+        version: { type: integer }
+        snapshot: { type: string }

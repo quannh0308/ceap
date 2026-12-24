@@ -25,13 +25,15 @@ const (
 var ErrModelNotFound = errors.New("model_not_found")
 
 type Metrics struct {
-	K             int      `json:"k" dynamodbav:"k"`
-	ValueAtBudget float64  `json:"valueAtBudget" dynamodbav:"valueAtBudget"`
-	ChampionValue float64  `json:"championValue" dynamodbav:"championValue"`
-	GainAtBudget  float64  `json:"gainAtBudget" dynamodbav:"gainAtBudget"`
-	PrecisionAtK  float64  `json:"precisionAtK" dynamodbav:"precisionAtK"`
-	AUC           float64  `json:"auc" dynamodbav:"auc"`
-	ReplayAUC     *float64 `json:"replayAuc,omitempty" dynamodbav:"replayAuc,omitempty"`
+	K             int     `json:"k" dynamodbav:"k"`
+	ValueAtBudget float64 `json:"valueAtBudget" dynamodbav:"valueAtBudget"`
+	ChampionValue float64 `json:"championValue" dynamodbav:"championValue"`
+	GainAtBudget  float64 `json:"gainAtBudget" dynamodbav:"gainAtBudget"`
+	PrecisionAtK  float64 `json:"precisionAtK" dynamodbav:"precisionAtK"`
+	AUC           float64 `json:"auc" dynamodbav:"auc"`
+	// RuleAUC is the rule baseline's AUC on the same test rows, recorded by brain models.
+	RuleAUC   *float64 `json:"ruleAuc,omitempty" dynamodbav:"ruleAuc,omitempty"`
+	ReplayAUC *float64 `json:"replayAuc,omitempty" dynamodbav:"replayAuc,omitempty"`
 }
 
 type metricsFields Metrics

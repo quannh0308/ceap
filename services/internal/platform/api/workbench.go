@@ -73,6 +73,9 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	out.Items = nameApart(out.Items)
 	if req.Params.Unit == nil {
 		s.checkModelsSurface(ctx, live, out.Items)
+		if skip, _ := ctx.Value(skipViewChecks{}).(bool); !skip {
+			s.checkModelViews(ctx, out.Items)
+		}
 	}
 	if req.Params.GroupBy != nil {
 		groups, err := s.groupModels(ctx, out.Items)

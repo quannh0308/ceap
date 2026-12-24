@@ -57,3 +57,16 @@ def test_a_classify_recipe_with_neither_label_shape_is_refused() -> None:
     ctx = run.Context(flow, "train", {"data": DATA}, "b", s3, None, run.parse_args(argv))
     with pytest.raises(run.BlockError, match="neither a column label nor an event label"):
         train.run_train(ctx)
+
+
+def test_each_group_names_the_measures_it_sits_furthest_from_the_average_on() -> None:
+    from ceap_jobs.blocks.segment import describe_groups
+
+    model = {
+        "measures": ["rides", "tips", "km"],
+        "sizes": [30, 70],
+        "centres": [[2.0, -0.1, -1.5], [-0.5, 0.2, 0.9]],
+    }
+    groups = describe_groups(model)
+    assert groups[0] == {"rows": 30, "high": ["rides"], "low": ["km"]}
+    assert groups[1] == {"rows": 70, "high": ["km"], "low": ["rides"]}

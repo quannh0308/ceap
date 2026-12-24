@@ -55,6 +55,7 @@ from ceap_jobs.trust.calibrate import (
     measure_brier,
 )
 from ceap_jobs.trust.checks import FAILED, Maturity, Split, check_labels
+from ceap_jobs.trust.curves import curves_of_scores
 from ceap_jobs.trust.recipe import (
     Recipe,
     compact,
@@ -224,6 +225,7 @@ def learn_outcome(
         "brierBefore": round(measure_brier(raw, labels), 4),
         "brierAfter": round(measure_brier(chances, labels), 4),
         "reliability": build_reliability(chances, labels),
+        "curves": curves_of_scores(raw, rules, labels),
         "intervals": j.intervals,
         "calibrator": calibrator,
     }

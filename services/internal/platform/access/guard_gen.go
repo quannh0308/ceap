@@ -636,6 +636,16 @@ func (g *Guard) GetModelRemedy(ctx context.Context, req gen.GetModelRemedyReques
 	return resp, err
 }
 
+func (g *Guard) GetModelView(ctx context.Context, req gen.GetModelViewRequestObject) (gen.GetModelViewResponseObject, error) {
+	c, err := g.check(ctx, "GetModelView",
+		Ref{Kind: "list", Right: "read"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetModelView(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetObjectOwner(ctx context.Context, req gen.GetObjectOwnerRequestObject) (gen.GetObjectOwnerResponseObject, error) {
 	c, err := g.check(ctx, "GetObjectOwner",
 		Ref{Kind: string(req.Kind), Right: "read", ID: string(req.Id), Field: "id"})

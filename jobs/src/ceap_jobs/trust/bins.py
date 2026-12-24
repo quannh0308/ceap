@@ -4,6 +4,8 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from ceap_jobs.trust.curves import build_curves
+
 BINS = 10_000
 BUDGET = 0.005
 DRAWS = 1000
@@ -110,14 +112,39 @@ def calibration_error(c: Cells, pos: NDArray[Any], neg: NDArray[Any]) -> float:
     return float(np.abs(sums - hits).sum() / rows) if rows else 0.0
 
 
+def chance_groups(c: Cells) -> list[dict[str, float]]:
+    """The test rows by chance bin, lowest chance first: how many rows, the chance the model gave
+    them and the share that had the outcome. Counts only, never which rows."""
+    n = c.positives + c.negatives
+    rows = np.bincount(c.chance_bin, weights=n, minlength=CALIBRATION_BINS)
+    hits = np.bincount(c.chance_bin, weights=c.positives, minlength=CALIBRATION_BINS)
+    sums = np.bincount(c.chance_bin, weights=c.chance * n, minlength=CALIBRATION_BINS)
+    return [
+        {
+            "rows": int(rows[i]),
+            "chance": round(float(sums[i] / rows[i]), 4),
+            "observed": round(float(hits[i] / rows[i]), 4),
+        }
+        for i in range(CALIBRATION_BINS)
+        if rows[i] > 0
+    ]
+
+
 def judge_cells(
     c: Cells, size: int = BINS, budget: float = BUDGET, draws: int = DRAWS, seed: int = 7
 ) -> dict[str, Any]:
     """Gate numbers on the full test window and their 95% bounds from multinomial resamples of the
     cells.
     """
-    out = measure(c, c.positives, c.negatives, size, budget)
+    out: dict[str, Any] = dict(measure(c, c.positives, c.negatives, size, budget))
+    out["curves"] = build_curves(
+        by_bin(c.model, c.positives, size),
+        by_bin(c.model, c.negatives, size),
+        by_bin(c.rule, c.positives, size),
+        by_bin(c.rule, c.negatives, size),
+    )
     out["calibration"] = calibration_error(c, c.positives, c.negatives)
+    out["groups"] = chance_groups(c)
     rng = np.random.default_rng(seed)
     p_total, n_total = int(c.positives.sum()), int(c.negatives.sum())
     p_share = c.positives / max(p_total, 1)

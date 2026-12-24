@@ -37,6 +37,25 @@ def read_long(ctx: Context, settings: dict[str, Any]) -> tuple[str, pd.DataFrame
     return kind, frame[frame["entity_kind"] == kind]
 
 
+PROFILE_MEASURES = 2
+
+
+def describe_groups(model: dict[str, Any]) -> list[dict[str, Any]]:
+    """Each group's size and the measures its centre sits furthest above and below the average on,
+    in standard deviations."""
+    out = []
+    for size, centre in zip(model["sizes"], model["centres"], strict=True):
+        ranked = sorted(range(len(centre)), key=lambda i: -abs(centre[i]))[:PROFILE_MEASURES]
+        out.append(
+            {
+                "rows": int(size),
+                "high": [model["measures"][i] for i in ranked if centre[i] > 0],
+                "low": [model["measures"][i] for i in ranked if centre[i] < 0],
+            }
+        )
+    return out
+
+
 def run_target(ctx: Context, settings: dict[str, Any]) -> Result:
     from ceap_jobs.find.segments.model import MIN_ENTITIES, pivot_profiles
 
@@ -83,6 +102,7 @@ def run_train(ctx: Context, settings: dict[str, Any]) -> Result:
     prefix = str(ctx.output_of("data")["data"]["modelPath"]).rstrip("/")
     keys = [ctx.put(f"{prefix}/{MODEL}", json.dumps(model).encode())]
     measured = {"kind": "segment", "ari": round(ari, 4), "segments": split.k}
+    measured["groups"] = describe_groups(model)
     words = f"Made {split.k} groups of {len(p.keys):,} {kind}s; halves agree on {ari:.0%}."
     body = {"model": keys, "params": {"k": split.k}, "measured": measured}
     return Result(words, body, (len(p.keys), split.k, 0), ctx.glue_cost())
