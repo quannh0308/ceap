@@ -166,3 +166,11 @@ func TestACheckedNumberInTheQuoteStandsAloneUnlessTheQuestionNamesAFilterTheQuot
 		t.Fatalf("a total from the brief answered a filtered count: %+v", ans)
 	}
 }
+
+func TestAQuoteWidensToTheSentencesThatHoldTheAnswersNumbers(t *testing.T) {
+	text := "CEAP analysed PaySim full: 6,362,620 transactions. No other tables. It reads this as mobile money transfers (from the type and the amount)."
+	got := widenQuote("mobile money transfers", text, "It is 6,362,620 mobile money transfers.")
+	if got != text || !QuoteIn(got, text) || widenQuote("mobile money transfers", text, "Mobile money transfers.") != "mobile money transfers" {
+		t.Fatalf("got %q", got)
+	}
+}

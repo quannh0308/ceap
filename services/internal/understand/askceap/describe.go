@@ -204,6 +204,7 @@ var (
 	numberToken = regexp.MustCompile(`\d[\d,]*(?:\.\d+)?`)
 	nameToken   = regexp.MustCompile(`\b\p{Lu}[\p{L}'-]*`)
 	spaces      = regexp.MustCompile(`\s+`)
+	sentenceEnd = regexp.MustCompile(`[.!?]\s+`)
 )
 
 // checkDescribe is why a descriptive reply cannot stand: its source is unknown, its quote is not in that source, or its
@@ -296,6 +297,40 @@ func answerNames(answer string) []string {
 	return out
 }
 
+// widenQuote is the quote, widened to the passage's sentences that also hold each number of the answer, so the person
+// sees every number the answer repeats in the line it came from.
+func widenQuote(quote, text, answer string) string {
+	numbers := numberToken.FindAllString(answer, -1)
+	if !slices.ContainsFunc(numbers, func(n string) bool { return !containsNumberToken(quote, n) }) {
+		return quote
+	}
+	starts, ends := sentenceSpans(text)
+	first, last := -1, -1
+	for i := range ends {
+		sentence := text[starts[i]:ends[i]]
+		if !QuoteIn(quote, sentence) && !slices.ContainsFunc(numbers, func(n string) bool { return containsNumberToken(sentence, n) }) {
+			continue
+		}
+		if first < 0 {
+			first = i
+		}
+		last = i
+	}
+	if first < 0 {
+		return quote
+	}
+	return strings.TrimSpace(text[starts[first]:ends[last]])
+}
+
+// sentenceSpans are the start and end offsets of a text's sentences.
+func sentenceSpans(text string) (starts, ends []int) {
+	starts = []int{0}
+	for _, c := range sentenceEnd.FindAllStringIndex(text, -1) {
+		ends, starts = append(ends, c[0]+1), append(starts, c[1])
+	}
+	return starts, append(ends, len(text))
+}
+
 // standsAlone says whether a descriptive answer stands before any query: it holds no number, or each number it holds
 // is in its checked quote and the quote names every number and value the question names. Any other descriptive answer
 // waits for the checked query and stands only when no query answers.
@@ -314,7 +349,7 @@ func standsAlone(c *Call, ans *Answer) bool {
 
 func describedAnswer(c *Call, id string, r *describeReply, p *Passage) Answer {
 	ans := Answer{State: StateAnswered, AskID: id, ReadAs: DescribeRead, Text: strings.TrimSpace(r.Answer), Read: c.Scope.Datasets(), DataDate: c.Scope.DataDate,
-		Limits: []string{DescribeLimit}, Sources: []Quoted{{Kind: p.Kind, Quote: strings.TrimSpace(r.Quote), Link: p.Link}}, CostUSD: c.modelUSD}
+		Limits: []string{DescribeLimit}, Sources: []Quoted{{Kind: p.Kind, Quote: widenQuote(strings.TrimSpace(r.Quote), p.Text, r.Answer), Link: p.Link}}, CostUSD: c.modelUSD}
 	if len(c.Scope.Tables) > 0 {
 		ans.Version = c.Scope.Tables[0].Version
 	}
