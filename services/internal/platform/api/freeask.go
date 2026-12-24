@@ -147,6 +147,7 @@ func (s *Server) freeAskCall(ctx context.Context, id string, r askceap.Request) 
 	if c.Allowed, err = s.freeAskAllowed(ctx, f, enriched); err != nil {
 		return nil, err
 	}
+	c.Brief = s.briefReader(f, c.Allowed)
 	d, err := access.ReachOf(ctx).Decide(ctx, access.Object{Kind: "dataset", ID: f.ID}, org.Analyse)
 	if err != nil {
 		return nil, err

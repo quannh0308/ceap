@@ -1,11 +1,13 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { useState, type FormEvent } from 'react';
+import { Link } from 'react-router-dom';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
 import type { components } from '../../api/schema';
 import { Button } from '../../ui/Button';
 import { Chip } from '../../ui/Chip';
 import { Fold } from '../../ui/Surfaces';
+import './askBox.css';
 
 export type FreeAskAnswer = components['schemas']['FreeAskAnswer'];
 type AskBody = components['schemas']['FreeAskRequest'];
@@ -59,6 +61,27 @@ export function describeNotes(answer: FreeAskAnswer): string[] {
   return [...notes, ...(answer.limits ?? []).filter((l) => !l.endsWith('small groups hidden.'))];
 }
 
+type Source = NonNullable<FreeAskAnswer['sources']>[number];
+
+/** pageLink says whether a source's link is a CEAP data page, the only place a quote may point. */
+export function pageLink(link: string): boolean {
+  return link.startsWith('/data/') && !link.includes('://');
+}
+
+/** Sources show the lines a descriptive answer quotes, each with a link to the CEAP page that holds it. */
+function Sources({ sources }: { sources: Source[] }) {
+  return (
+    <ul className="plain-list ask-sources" aria-label="What this answer quotes">
+      {sources.map((s) => (
+        <li key={`${s.link}|${s.quote}`}>
+          <blockquote className="ask-quote">{s.quote}</blockquote>
+          {pageLink(s.link) && <Link to={s.link}>{s.kind === 'brief' ? "Open CEAP's brief" : 'Open the page that shows this'}</Link>}
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function Evidence({ answer, onAgain }: { answer: FreeAskAnswer; onAgain: () => void }) {
   return (
     <>
@@ -67,6 +90,7 @@ function Evidence({ answer, onAgain }: { answer: FreeAskAnswer; onAgain: () => v
         <span className="muted"> {describeData(answer)}. {describeCost(answer.costUsd)}.</span>
       </p>
       {describeNotes(answer).map((l) => <p key={l} className="muted">{l}</p>)}
+      {answer.sources && answer.sources.length > 0 && <Sources sources={answer.sources} />}
       {answer.offer && <p>{answer.offer}</p>}
       {answer.sql && <Fold title="The SQL CEAP ran"><pre className="ask-sql">{answer.sql}</pre></Fold>}
       {answer.plan && <Button variant="outlined" onClick={onAgain}>Run again</Button>}

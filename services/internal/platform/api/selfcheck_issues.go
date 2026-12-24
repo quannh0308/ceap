@@ -25,5 +25,6 @@ func (s *Server) selfIssues(ctx context.Context, f home.Family) []gen.QualityIss
 				Unit: "checks", FixBy: "ceap", Severity: &sev})
 		}
 	}
+	out = append(out, s.askQuoteIssues(ctx, f)...)
 	return append(out, s.slowPageIssues(ctx, f)...)
 }

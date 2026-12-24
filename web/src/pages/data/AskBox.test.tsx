@@ -1,9 +1,10 @@
-import { screen, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router-dom';
 import userEvent from '@testing-library/user-event';
 import { buildDemoHandlers, createDemoState } from '../../demo/handlers';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { describeCost, describeData } from './AskBox';
+import { AnswerCard, describeCost, describeData } from './AskBox';
 import { buildDemoAnswer } from '../../demo/asks';
 
 useMockServer();
@@ -52,4 +53,22 @@ test('the words helpers', () => {
   expect(describeCost(0.004)).toBe('Cost under 0.01 USD');
   expect(describeCost(0.25)).toBe('Cost 0.25 USD');
   expect(describeData({ ...buildDemoAnswer('x', 'a'), dataDate: undefined })).toBe('Data version 3');
+});
+
+test('an answer without sources renders exactly as before sources existed', () => {
+  const answer = { ...buildDemoAnswer('x', 'a'), limits: ['A limit.'] };
+  const { container } = render(<AnswerCard answer={answer} onAgain={() => {}} onPick={() => {}} />);
+  expect(container.innerHTML).toMatchInlineSnapshot(`"<section class="ask-answer" aria-label="CEAP's answer" aria-live="polite"><p class="ask-readas"><strong>CEAP read this as:</strong> the count of rows in x data, where year is 2015 or 2016, by year</p><p class="ask-text">The data had 4,120 fewer rows (-6.1%) in 2016 than in 2015.</p><p class="ask-meta"><span class="chip chip-primary">Observed</span><span class="muted"> Data version 3, data to 2016-12-31. Cost under 0.01 USD.</span></p><p class="muted">2 small groups hidden.</p><p class="muted">A limit.</p><details class="fold"><summary class="fold-summary">The SQL CEAP ran</summary><div class="fold-body"><pre class="ask-sql">SELECT substr(c.month, 1, 4) AS "year", sum(c."rows") AS "rows" FROM "ds_x__cube" c WHERE c._dataset_version = 3 AND c.grain = 'month' GROUP BY 1 HAVING sum(c."rows") &gt;= 20 ORDER BY 1 LIMIT 10</pre></div></details><button type="button" class="btn btn-outlined"><span>Run again</span></button></section>"`);
+});
+
+test('a descriptive answer shows its quote and a link to the CEAP page, and never a link outside CEAP', () => {
+  const answer = {
+    ...buildDemoAnswer('x', 'a'), sql: undefined, plan: undefined, strength: undefined, text: 'The data is from New York.',
+    sources: [{ kind: 'brief' as const, quote: 'city taxi trips in New York', link: '/data/x/brief' }, { kind: 'knowledge' as const, quote: 'a line from elsewhere', link: 'https://example.com/x' }],
+  };
+  render(<MemoryRouter><AnswerCard answer={answer} onAgain={() => {}} onPick={() => {}} /></MemoryRouter>);
+  const list = screen.getByRole('list', { name: 'What this answer quotes' });
+  expect(within(list).getByText('city taxi trips in New York')).toBeInTheDocument();
+  expect(within(list).getByRole('link', { name: "Open CEAP's brief" })).toHaveAttribute('href', '/data/x/brief');
+  expect(within(list).getAllByRole('link')).toHaveLength(1);
 });

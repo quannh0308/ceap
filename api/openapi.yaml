@@ -10034,6 +10034,17 @@ components:
         questionId: { type: string }
         offer: { type: string }
         askedAt: { type: string }
+        sources:
+          type: array
+          description: The lines a descriptive answer quotes, each with the CEAP page that shows it
+          items: { $ref: "#/components/schemas/FreeAskSource" }
+    FreeAskSource:
+      type: object
+      required: [kind, quote, link]
+      properties:
+        kind: { type: string, enum: [brief, knowledge], description: "brief for a line of CEAP's brief, knowledge for an entry CEAP wrote about the data" }
+        quote: { type: string, description: The words of the source the answer stands on, copied letter for letter }
+        link: { type: string, description: "The CEAP page route that shows the source, as /data/nyc_yellow/brief" }
     Understood:
       type: object
       required: [id, name, lanes, arrows, engineer]

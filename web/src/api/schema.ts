@@ -6851,6 +6851,19 @@ export interface components {
             questionId?: string;
             offer?: string;
             askedAt?: string;
+            /** @description The lines a descriptive answer quotes, each with the CEAP page that shows it */
+            sources?: components["schemas"]["FreeAskSource"][];
+        };
+        FreeAskSource: {
+            /**
+             * @description brief for a line of CEAP's brief, knowledge for an entry CEAP wrote about the data
+             * @enum {string}
+             */
+            kind: "brief" | "knowledge";
+            /** @description The words of the source the answer stands on */
+            quote: string;
+            /** @description The CEAP page route that shows the source, as /data/nyc_yellow/brief */
+            link: string;
         };
         Understood: {
             id: string;

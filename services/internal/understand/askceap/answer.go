@@ -49,6 +49,7 @@ type Answer struct {
 	AskedAt      string             `json:"askedAt,omitempty"`
 	Key          string             `json:"key,omitempty"`
 	Scanned      int64              `json:"scanned,omitempty"`
+	Sources      []Quoted           `json:"sources,omitempty"`
 	Extra        map[string]float64 `json:"-"`
 }
 

@@ -101,7 +101,12 @@ type Call struct {
 	Analyse   bool
 	Questions []StoredQuestion
 	Request   Request
-	modelUSD  float64
+	// Brief reads the lines of CEAP's brief of the family a descriptive answer may quote; nil reads none.
+	Brief    func(ctx context.Context) ([]Passage, error)
+	modelUSD float64
+	// entries are the knowledge entries retrieve kept for this ask, read once.
+	entries   []Entry
+	retrieved bool
 	// checks are the lines that say CEAP's check refused a plan whose filters read other rows than the question names.
 	checks []string
 	// unitPlan is the first plan, when CEAP's check refused it for counting the table's rows as another thing, and
@@ -133,6 +138,12 @@ func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
 		return Answer{}, err
 	}
 	ans, err := a.answerReply(ctx, c, id, reply)
+	var refused *Refusal
+	if (err == nil && ans.State == StateCannot) || errors.As(err, &refused) {
+		if described, ok := a.describe(ctx, c, id); ok {
+			ans, err = described, nil
+		}
+	}
 	if ans.CostUSD == 0 {
 		ans.CostUSD = c.modelUSD
 	}
@@ -408,6 +419,9 @@ func (a *Asker) retrieve(ctx context.Context, c *Call) ([]Entry, error) {
 	if a.Knowledge == nil || len(c.Allowed) == 0 {
 		return nil, nil
 	}
+	if c.retrieved {
+		return c.entries, nil
+	}
 	found, err := a.Knowledge.Retrieve(ctx, c.Request.Text, c.Allowed, RetrieveTop)
 	if err != nil {
 		return nil, fmt.Errorf("retrieve entries: %w", err)
@@ -423,6 +437,7 @@ func (a *Asker) retrieve(ctx context.Context, c *Call) ([]Entry, error) {
 			out = append(out, *e)
 		}
 	}
+	c.entries, c.retrieved = out, true
 	return out, nil
 }
 

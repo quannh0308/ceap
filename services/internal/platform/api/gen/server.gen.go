@@ -1054,6 +1054,24 @@ func (e FreeAskAnswerState) Valid() bool {
 	}
 }
 
+// Defines values for FreeAskSourceKind.
+const (
+	Brief     FreeAskSourceKind = "brief"
+	Knowledge FreeAskSourceKind = "knowledge"
+)
+
+// Valid indicates whether the value is a known member of the FreeAskSourceKind enum.
+func (e FreeAskSourceKind) Valid() bool {
+	switch e {
+	case Brief:
+		return true
+	case Knowledge:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for GrantLevel.
 const (
 	GrantLevelRead GrantLevel = "read"
@@ -4673,7 +4691,10 @@ type FreeAskAnswer struct {
 		AskId   string `json:"askId"`
 		AskedAt string `json:"askedAt"`
 	} `json:"reusedFrom,omitempty"`
-	Rows     *[]FreeAskRow      `json:"rows,omitempty"`
+	Rows *[]FreeAskRow `json:"rows,omitempty"`
+
+	// Sources The lines a descriptive answer quotes, each with the CEAP page that shows it
+	Sources  *[]FreeAskSource   `json:"sources,omitempty"`
 	Sql      *string            `json:"sql,omitempty"`
 	State    FreeAskAnswerState `json:"state"`
 	Strength *string            `json:"strength,omitempty"`
@@ -4717,6 +4738,21 @@ type FreeAskRow struct {
 	Rows   float64            `json:"rows"`
 	Values map[string]float64 `json:"values"`
 }
+
+// FreeAskSource defines model for FreeAskSource.
+type FreeAskSource struct {
+	// Kind brief for a line of CEAP's brief, knowledge for an entry CEAP wrote about the data
+	Kind FreeAskSourceKind `json:"kind"`
+
+	// Link The CEAP page route that shows the source, as /data/nyc_yellow/brief
+	Link string `json:"link"`
+
+	// Quote The words of the source the answer stands on
+	Quote string `json:"quote"`
+}
+
+// FreeAskSourceKind brief for a line of CEAP's brief, knowledge for an entry CEAP wrote about the data
+type FreeAskSourceKind string
 
 // GapRow defines model for GapRow.
 type GapRow struct {
