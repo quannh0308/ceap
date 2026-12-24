@@ -55,6 +55,7 @@ export function stagesOf(f: Flow): Stage[] {
       if (s.state === 'done' && outcome === 'Done' && g.steps.length > 1) continue;
       lines.push({ name: s.name, outcome });
     }
+    if (lines.length === 0) lines.push({ name: g.title, outcome: stepState(g.steps[g.steps.length - 1]).label });
     return { group: g, tone: groupTone(g), lines };
   });
 }
