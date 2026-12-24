@@ -5,7 +5,7 @@ import type { components } from '../../api/schema';
 import { useApi } from '../../api/context';
 import { readData } from '../../api/result';
 import { count, dateTime, duration, money, percent } from '../../lib/format';
-import { familyName } from '../../lib/words';
+import { familyName, readableName } from '../../lib/words';
 import { Chip, type Tone } from '../../ui/Chip';
 import { useChartColors } from '../../ui/chartTheme';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
@@ -334,7 +334,7 @@ function PageChecks({ checks }: { checks?: string[] }) {
 function ModelViewBody({ v }: { v: ModelView }) {
   return (
     <div className="page model-view">
-      <PageHeader title={v.title ?? v.ref} subtitle={subtitleOf(v)} />
+      <PageHeader title={readableName(v.title ?? v.ref)} subtitle={subtitleOf(v)} />
       <p><Link to="/models">All models</Link>{v.family && <> · <Link to={`/data/${v.family}/brain`}>What CEAP learned on {familyName(v.family)}</Link></>}</p>
       <PageChecks checks={v.checks} />
       <div className="model-view-grid"><VerdictCard v={v} /><UsedBy v={v} /></div>

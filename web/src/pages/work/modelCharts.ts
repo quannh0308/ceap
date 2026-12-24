@@ -27,8 +27,8 @@ export function buildGainsOption(curve: CurvePoint[], colors: ChartColors, basel
     animation: false,
     grid: GRID,
     tooltip: { trigger: 'axis', valueFormatter: (v: number) => percent(v) },
-    xAxis: { ...SHARE_AXIS, name: 'rows picked', nameLocation: 'middle', nameGap: 24 },
-    yAxis: { ...SHARE_AXIS, name: 'outcomes found' },
+    xAxis: { ...SHARE_AXIS },
+    yAxis: { ...SHARE_AXIS },
     series: [line('The model', model, colors.accent), line(baseline, rule, colors.muted), line('Picking at random', [[0, 0], [1, 1]], colors.line, true)],
   };
 }
@@ -41,8 +41,8 @@ export function buildRocOption(curve: CurvePoint[], colors: ChartColors, baselin
     animation: false,
     grid: GRID,
     tooltip: { trigger: 'axis', valueFormatter: (v: number) => percent(v) },
-    xAxis: { ...SHARE_AXIS, name: 'false alarms', nameLocation: 'middle', nameGap: 24 },
-    yAxis: { ...SHARE_AXIS, name: 'outcomes found' },
+    xAxis: { ...SHARE_AXIS },
+    yAxis: { ...SHARE_AXIS },
     series: [line('The model', model, colors.accent), line(baseline, rule, colors.muted), line('Picking at random', [[0, 0], [1, 1]], colors.line, true)],
   };
 }
@@ -53,8 +53,8 @@ export function buildPrecisionOption(curve: CurvePoint[], colors: ChartColors, b
     animation: false,
     grid: GRID,
     tooltip: { trigger: 'axis', valueFormatter: (v: number) => percent(v) },
-    xAxis: { ...SHARE_AXIS, name: 'outcomes found', nameLocation: 'middle', nameGap: 24 },
-    yAxis: { ...SHARE_AXIS, name: 'picked rows right' },
+    xAxis: { ...SHARE_AXIS },
+    yAxis: { ...SHARE_AXIS },
     series: [line('The model', curve.map((p) => [p.recall ?? 0, p.precision ?? 0]), colors.accent), line(baseline, curve.map((p) => [p.ruleRecall ?? 0, p.rulePrecision ?? 0]), colors.muted)],
   };
 }
@@ -68,7 +68,7 @@ export function buildForecastOption(points: ForecastPoint[], colors: ChartColors
     animation: false,
     grid: GRID,
     tooltip: { trigger: 'axis', valueFormatter: (v: number) => compact(v) },
-    xAxis: { type: 'category', data: steps, boundaryGap: false, name: 'step of the backtest', nameLocation: 'middle', nameGap: 24, axisLabel: { interval: 'auto', hideOverlap: true } },
+    xAxis: { type: 'category', data: steps, boundaryGap: false, axisLabel: { interval: 'auto', hideOverlap: true } },
     yAxis: { type: 'value', splitNumber: 3, axisLabel: { formatter: (v: number) => compact(v) }, splitLine: { lineStyle: { color: colors.line, type: [2, 4] } } },
     series: [
       { name: 'range low', type: 'line', data: low, stack: 'range', showSymbol: false, lineStyle: { opacity: 0 }, tooltip: { show: false } },

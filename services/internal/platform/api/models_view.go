@@ -774,7 +774,7 @@ func recipeMeasure(j *judged) (measure, bool) {
 		_ = json.Unmarshal(j.Data.Metrics[main], &score)
 		bw := score.Bands[b.Days].BaselineWape
 		words := fmt.Sprintf("On %s, days %s ahead, it is off by %.1f%%; %s is off by %.1f%%.", plain.ColumnName(main, ""), b.Days, 100*b.WAPE, base, 100*bw)
-		return measure{name: "error on " + plain.ColumnName(main, "") + " (WAPE, lower is better)", baselineName: base, words: words, model: b.WAPE, baseline: bw, passed: j.Data.Passed}, true
+		return measure{name: "error on " + plain.ColumnName(main, "") + " (WAPE)", baselineName: base, words: words, model: b.WAPE, baseline: bw, passed: j.Data.Passed}, true
 	case mr.PurposeSegment:
 		return measure{}, false
 	}
@@ -989,8 +989,8 @@ func runLineage(r *mr.Run) *gen.ModelViewLineage {
 	if len(tables) > 0 {
 		out.Tables = &tables
 	}
-	if r.Input.RecipeVersion > 0 {
-		out.Split = optionalText(fmt.Sprintf("recipe version %d, run %s", r.Input.RecipeVersion, r.RunID))
+	if out.Job != nil && r.Input.RecipeVersion > 0 {
+		out.Job = optionalText(fmt.Sprintf("%s, run %s of recipe version %d", *out.Job, r.RunID, r.Input.RecipeVersion))
 	}
 	if out.Tables == nil && out.Job == nil {
 		return nil
