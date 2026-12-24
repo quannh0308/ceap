@@ -5,158 +5,144 @@
 Milestone 51, **Learn from any kind of data**, lets CEAP learn from
 tables, text, images and video with one training and serving layer. The
 layer runs on Glue or on SageMaker. A general rule picks the backend
-from the data and the model kind, never from a family name.
+from the data and the purpose, never from a family name. Every purpose
+(`classify`, `event`, `rank`, `segment`) learns from every input kind;
+`forecast` takes text as embedding features only.
 
 The owner's intent (2026-12-24): CEAP is a platform, so it must not
-limit itself to small XGBoost trees on Glue. It must learn from text at
-least, and also from images and video. Cost is not a deciding factor.
-The design must be generic and ready for production, not a temporary or
-narrow fix. CEAP notes cost on every page and in every option table,
-and never lets cost pick the winner.
+limit itself to small XGBoost trees on Glue. It must learn from text,
+images and video. Models are the heart of CEAP. The design is generic
+and ready for production. Cost is noted on every page and in every
+option table and never picks the winner; the stage budget still holds
+as a safety limit that the owner sets.
 
 This overrides one reason of milestone 42, Requirement 3 ("one training
-path ... no SageMaker to pay for"). Milestone 42 removed SageMaker to
-save cost and keep one codebase. Milestone 51 keeps one codebase in a
+path ... no SageMaker to pay for"). Milestone 51 keeps one codebase in a
 different way: one recipe, one block chain, one gate, one registry and
-one page, with two backends under them.
+one Models page, with two backends under them.
+
+**The Glue path stays exactly as it is** (owner, 2026-12-24 20:25Z).
+Milestone 51 SHALL NOT change Glue training (`brain/outcome.py`,
+`brain/generic.py`, `learn.py`, the Glue train and score jobs), the Glue
+judge (`trust/bins.py`, `blockrun/judge.go` for today's outputs),
+`trees.json` or the behaviour of the Lambda scorers (the Go scorer and
+the recipe events lane for tree models). The SageMaker path is added
+beside it in new files, and shared files get only append-only hooks. A
+recipe whose features are all tabular and fit one Glue driver runs the
+same flow as today, with the same numbers.
+
+**Phase 0 comes first** (Requirement 17): SageMaker is proven on dev on
+today's quotas before any build lane starts.
 
 Spec only. Milestone 51 depends on milestones 38 to 50 as built on
-`develop` at f844e21f (2026-12-24). A reviewer item grills this spec
-before any build lane starts.
+`develop` at c6cfa1d2 (2026-12-24) and on fix round AX's Models page
+(`ModelView`). Revision 2 (2026-12-24) folds the review of revision 1;
+the design lists each fold.
 
 ### What CEAP has today, checked in code on 2026-12-24
 
-- **One learner, XGBoost on Glue.**
-  - The recipe train block (`jobs/src/ceap_jobs/blocks/train.py`)
-    routes by purpose: `forecast`, `column` and `event` classify,
-    `segment` and `rank` (`run_train`, lines 50-73). A classify train
-    calls `brain.outcome.learn` with `train_xgboost`
-    (`blocks/train.py:116-146`).
-  - `learn` (`brain/outcome.py:453-523`) reads an Iceberg feature table,
-    cuts train, calibration and test windows by time, draws a weighted
-    sample of at most 5,000,000 rows (`MAX_SAMPLE`, line 31), pulls it
-    to the driver with `toPandas`, searches up to 8 XGBoost settings
-    (lines 43-50), fits isotonic calibration and judges on the full
-    test window.
-  - `learn.train_xgboost` (`learn.py:47-60`) is the only trainer.
-  - The forecast finder trains XGBoost band models
-    (`find/forecast/model.py`). The segment finder uses scikit-learn
-    (`SKLEARN = 'scikit-learn==1.5.2'`, `infra/lib/ingest-jobs.ts:43`).
+- **One learner, XGBoost on Glue, with judging fused in.**
+  - The train block routes by purpose: `forecast`, `column`, `event`,
+    `segment`, `rank` (`jobs/src/ceap_jobs/blocks/train.py` `run_train`).
+    A classify or event train calls `brain.outcome.learn`.
+  - `learn` (`brain/outcome.py:453-523`) does everything in one call:
+    windows, counts, frequency codes, sampling (`draw_sample`, capped
+    at `MAX_SAMPLE` 5,000,000, lines 109-128), leak search, feature cap,
+    XGBoost search, isotonic calibration, rule, test scoring and
+    `judge_cells` (line 497). No step judges scores that another
+    backend wrote.
+  - Windows are cut only on `label_time` quantiles 0.6 and 0.8
+    (`find_cuts`, lines 82-83). `check_counts` (lines 98-106) refuses
+    a train window with under 500 positives or 500 negatives
+    (`MIN_TRAIN`) and a test window with under 100 positives
+    (`MIN_TEST_POSITIVES`).
+  - The gate is binary: `trust/bins.py` `judge_cells` and `decide`
+    (lines 113-158). A test AUC of 0.99 or more fails as a leak
+    (`flag_too_good`, `outcome.py:526-530`).
+  - Rank trains through `blocks/rank.py` `run_train` and is judged by
+    `rankBar` 0.02; segment trains with scikit-learn and is judged by
+    ARI between halves, `segmentBar` 0.8 (`services/cmd/blockrun/judge.go:17-21`,
+    74-79). The judge block only reads the `measured` numbers that the
+    train job wrote (`judge.go:58-69`).
 - **Features are numbers, categories, clock and history only.**
-  `build_features` (`brain/generic.py:121-137`) keeps `r_` numbers,
-  `c_` frequency codes of categories (at most 1,000 values each,
-  `MAX_CATEGORY_VALUES`), `t_` hour and weekday, and `h_` history.
-  `list_features` (line 140) drops every other column. A text column
-  is never a feature. CEAP has no image or video input at all.
-- **CEAP already knows a text column when it sees one.** The business
-  roles have a `text` role, "free text comment, description or message
-  written by people" (`understand/business/roles.go:31`). Pack kinds
-  include `text` (`understand/packs/pack.go:15`). Nothing learns from it.
-- **One Glue job size.** Recipe jobs are `glueetl`, Glue 5.0, `G.1X`
-  workers (`infra/lib/ingest-jobs.ts:218-233`), with an 8 GB driver
-  result limit for the sample (`RECIPE_RESULT_SIZE`, line 58). The
-  train block reserves 0.50 USD and 30 minutes at the gate
-  (`services/cmd/blockrun/train.go:27-28`).
-- **The gate.** `trust/bins.py` `judge_cells` (lines 113-137) measures
-  the model against the rule baseline on the full test window with
-  1,000 multinomial resamples. `decide` (lines 140-158) passes a rare
-  outcome (base rate under `RARE_RATE`) when the PR-AUC gap, the recall
-  gap and the Brier skill lower bounds are above 0 and calibration is
-  within a fifth of the base rate; a common outcome when the AUC gap
-  lower bound is above 0, top-10% gain is at least 10% and calibration
-  error is at most 0.05. A test AUC of 0.99 or more fails as a leak
-  (`flag_too_good`, `brain/outcome.py:526-530`). Program models also
-  must beat the champion at budget (`train/job.py` `decide_promotion`,
-  lines 121-137).
-- **Model storage.** A recipe's models are `MODEL#` items in the state
-  table (`modelrecipe/store.go:87-95`: `version`, `recipeVersion`,
-  `ref`, `path`, `judgeKey`, `passed`, `trainedAt`). Files live under
-  `models/<recipeId>/<version>/` (`modelrecipe/models.go:17-19`):
-  `trees.json` and `result.json` (`blocks/train.py:130-131`). The
-  `LIVE` item holds the champion pointer (`store.go:68-74`). Versions
-  are put-if-absent (`store.go:122`). The data version the model
-  learned from is in the data block output (`train.go:111-113`,
-  `dataVersion`), not on the `MODEL#` item.
-- **The version record.** Spec 38 `trust/recipe.py` records how a
-  version was made: data snapshot id (`read_snapshot`, line 40), code
-  versions (`list_code_versions`, line 29), settings, seed and judge.
-- **Serving.** The Go scorer Lambda reads
-  `models/<name>/<version>/trees.json` (`services/cmd/scorer/champion.go:43-44`),
-  parses the XGBoost JSON (`models/registry/trees.go`) and walks the
-  trees. It has 512 MB and a 10 second timeout (`infra/lib/scorer.ts:50-51`).
-  The score block reads scores that the train or score Glue run wrote
-  (`services/cmd/blockrun/score.go:277-315`). Only tree models can be
-  served.
-- **Block runner.** Handlers have kind `lambda`, `glue`, `carried` or
-  `arm` (`modelrecipe/runner/runner.go:27-30`). The recipe state
-  machine runs Glue blocks with `glue:startJobRun.sync` behind the
-  budget gate (`infra/lib/recipe-states.ts:208-250`).
-- **Code apps.** An app may fill a block (`provides.blocks`) with
-  runtime `glue` only (`platform/app/manifest.go:392`). It runs in the
-  block app job `ceap-<stage>-block-app`, `G.1X`, 2 workers
-  (`infra/lib/block-app.ts:55-74`), with no internet.
-- **Embeddings exist for knowledge only.** The rag-enrich app embeds
-  text with Bedrock (`platform/appkit/ragenrich/aws.go:35-61`), and
-  `amazon.titan-embed-text-v2` has a price
-  (`platform/prices/prices.go:45`). No model uses embeddings.
-- **Self-checks.** CEAP records its own issues as quality issues with
-  `FixBy: "ceap"` (`platform/api/selfcheck_issues.go:14-24`).
-- **SageMaker is gone from CEAP.** Since milestone 42 no training,
-  endpoint or role exists for it (`docs/13-how-ceap-learns.md:7`).
+  `list_features` keeps `r_`, `c_`, `t_`, `h_` (`brain/generic.py:140-141`);
+  `rank_features` keeps the top 200 by variance (`MAX_FEATURES`,
+  lines 13, 166-172). A text column is never a feature, though the
+  business roles know a `text` role (`understand/business/roles.go:31`).
+- **Baseline words name a domain.** `card_rule` writes "the card's
+  90-day mean" and "fraud rate" (`outcome.py:302-315`).
+- **Budget gate.** The gate's stage limit is `StageGlueUSD`
+  (`platform/org/limits.go:364-371`), read from `CEAP_DATA_JOBS_USD`,
+  which comes from the stage config `limits.dataJobsUsd` and falls back
+  to `monthlyBudgetUsd` (`infra/lib/stage-config.ts:151`). The train
+  block reserves 0.50 USD (`services/cmd/blockrun/train.go:27`).
+- **Event serving.** The reactive lane scores in
+  `services/internal/models/recipeevents/lane.go:169-190`. It keeps only
+  numeric record fields (`numbers`, lines 203-215), passes no lookup to
+  `registry.MergeFeatures`, builds no `c_` or `h_` features and applies
+  no calibrator. Batch scoring applies the calibrator
+  (`outcome.py:367-385`). Batch and event scores of one row can differ
+  today.
+- **Health.** `HEALTH#<ref>` / `T#<dataVersion>` holds one `Record` per
+  model and data version with `Drift`, `Labels`, `Ladder` and more
+  (`models/health/health.go:22-45`), written by `monitor/health.py:59-64`
+  and `score/online.py:173`, read by `platform/store/health.go:45`.
+  `Drift.Features` items carry a `Kind` (lines 95-107).
+- **Model storage.** `MODEL#` items (`modelrecipe/store.go`) with
+  `version`, `ref`, `path`, `judgeKey`, `passed`; files under
+  `models/<recipeId>/<version>/`; the `LIVE` pointer; moves in
+  `modelrecipe/move.go`.
+- **The Models page.** Fix round AX (worktree `fixAX`, not merged on
+  2026-12-24) adds `GET /models/{name}/view` returning `ModelView`:
+  `kind` (classifier, forecast, segments, ranker, other), `verdict`
+  (`beats`, `loses`, `no_baseline`, `not_trained`), `chart`
+  (`roc_gains`, `forecast`, `segments`, `none`), `drivers`, `examples`
+  (group counts for people), `versions`, `health`, `lineage` (with a
+  `split` text) and `absent` blocks. It adds `trust/curves.py`
+  `build_curves`.
+- **Personal data.** Go finds personal values in text
+  (`ingest/personal/text.go`, used by `platform/llm/guard.go`); Python
+  tags personal columns (`ceap_jobs/personal/detect.py`). They hold
+  separate pattern lists.
+- **SageMaker is gone from CEAP** since milestone 42.
 
 ### What the dev account allows, read on 2026-12-24
 
-Read with `service-quotas list-service-quotas` and
-`bedrock list-foundation-models` on the dev account, us-east-1:
-
-- SageMaker training: `ml.g5.xlarge` 1, `ml.g4dn.xlarge` 1,
-  `ml.g4dn.2xlarge` 1, `ml.m5.xlarge` 15.
-- SageMaker batch transform: `ml.g5.xlarge` 0, `ml.g4dn.xlarge` 0,
-  `ml.m5.xlarge` 4, `ml.c5.xlarge` 8.
-- SageMaker endpoints: `ml.g5.xlarge` 2, `ml.g4dn.xlarge` 2,
-  `ml.m5.xlarge` 30; serverless total concurrency 10.
-- SageMaker processing on GPU: 0.
-- Bedrock embedding models: `amazon.titan-embed-text-v2:0` (text),
-  `amazon.titan-embed-image-v1` (text, image), `cohere.embed-v4:0`
-  (text, image), `amazon.nova-2-multimodal-embeddings-v1:0` (text,
-  image, audio, video), `twelvelabs.marengo-embed-3-0-v1:0` (text,
-  image, speech, video).
-
-So GPU batch scoring needs a quota raise, and the owner must ask for it
-(Requirement 14.4).
+Read live by the owner on 2026-12-24 about 20:25Z (dev, us-east-1):
+SageMaker training on GPU 1 per type (`ml.g4dn` and `ml.g5`, `xlarge` to
+`16xlarge`); training `ml.m5.xlarge` 15 (revision 1); endpoints 1-2 per
+GPU type, `ml.m5.xlarge` 30 (revision 1); batch transform and
+processing 0 for every GPU type; batch transform `ml.m5.xlarge` 4. The
+owner asked for 1 `ml.g4dn.xlarge` and 1 `ml.g5.xlarge` for transform
+and for processing (pending). Not read: spot training quotas (phase 0
+reads them). Budget: dev spent 43.62 USD this month against the 20 USD
+`ceap-dev-monthly` alert budget; the account `BurnerBudget` is 1000 USD.
+Bedrock embedding models:
+`amazon.titan-embed-text-v2:0`, `amazon.titan-embed-image-v1`,
+`cohere.embed-v4:0`, `amazon.nova-2-multimodal-embeddings-v1:0`.
 
 ### Glossary
 
-- **Input kind:** what one model input holds: `tabular` (numbers,
-  categories, times), `text`, `image` or `video`. A recipe's inputs may
-  mix kinds.
-- **Model kind:** the input kinds a model reads, as one value:
-  `tabular`, `text`, `image`, `video` or `mixed`. The Models page reads
-  it to pick the chart.
-- **Learner:** one way to train a model: `xgboost`, `embed_xgboost`
-  (frozen embeddings as features, then XGBoost), `finetune` (a
-  pre-trained network trained further on the labels) or `app` (a
-  customer's own code or endpoint).
-- **Backend:** where a learner runs: `glue` or `sagemaker`.
-- **Backend rule:** the general rule that picks learners and backends
-  from the input kinds, the row count, the sample size and the bytes of
-  objects.
+- **Input kind** (`inputKind`): what one model input holds: `tabular`,
+  `text`, `image` or `video`. A recipe may mix kinds. The model's
+  `inputKind` is one value: one of these or `mixed`.
+- **Model kind** (`kind`): AX's `ModelView.kind`, from the purpose:
+  `classifier`, `forecast`, `segments`, `ranker`.
+- **Learner:** `xgboost`, `embed_xgboost` (frozen embeddings as
+  features, then XGBoost), `finetune` (a pre-trained network trained
+  further), `embed_kmeans` (segments on embeddings) or `app`.
+- **Backend:** `glue` or `sagemaker`.
 - **Candidate:** one learner on one backend that a train run tries.
-  Every candidate is judged by the same gate on the same test rows.
-- **Object set:** a set of image or video files in S3, listed by a
-  manifest, that CEAP loads as a table with one row per object.
-- **Manifest:** a CSV or JSON Lines file that lists objects with their
-  S3 key and any columns the owner has for them (label, time, key to
-  another table).
-- **Embedding:** a fixed-length list of numbers that a pre-trained
-  model writes for one text, image or clip.
-- **Model artifact:** the files of one model version: `trees.json`,
-  a SageMaker `model.tar.gz`, an embedding spec, or an app reference.
-- **Serving mode:** how a live model scores: `batch` (on a schedule
-  over many rows) or `event` (one row when it arrives).
-- **Model package:** a SageMaker Model Registry entry for one version.
-- **Lineage:** the chain from a model version back to its data version,
-  Iceberg snapshot, object manifest, code version and training job.
+- **Split:** how rows fall into train, calibration and test windows:
+  `time` or `hash`.
+- **Object set:** image or video files in S3, listed by a manifest,
+  loaded as a table with one row per object or per object segment.
+- **Segment row:** a manifest row that names a time span of one video
+  object (`start_seconds`, `end_seconds`).
+- **Card:** `card.json`, the stored form of the `ModelView` parts of
+  one model version.
+- **Family role:** the one IAM role that SageMaker jobs of one family
+  run with.
 
 ## Requirements
 
@@ -168,22 +154,25 @@ without my help.
 
 #### Acceptance Criteria
 
-1. THE profile SHALL tag each column with one input kind. A string
-   column SHALL be `text` WHEN its business role is `text`
-   (`roles.go:31`) OR all of these hold on the profiled rows: median
-   length at least 40 characters, at least 50% distinct values, and at
-   least 3 words per value on average. The numbers are chosen
-   defaults, stored as settings, and tested on families they were not
-   tuned on (Requirement 13).
+1. THE profile SHALL tag each column with one `inputKind`. A string
+   column SHALL be `text` WHEN its business role is `text` OR all of
+   these hold on the profiled rows: median length at least 40
+   characters, at least 50% distinct values, and at least 3 words per
+   value on average. The numbers are chosen defaults in one settings
+   file, frozen before any proof (Requirement 13.4).
 2. A column that holds S3 URIs or keys of objects SHALL be tagged
-   `image` or `video` from the content type and magic bytes of a
-   sample of at most 200 objects, never from the column name.
-3. AN object set (Requirement 2) SHALL load as a table whose object
-   column has kind `image` or `video` the same way.
-4. THE input kind SHALL be shown on the Columns tab and stored in the
-   profile, and every later rule SHALL read it from there.
-5. A column whose kind check reads too few values (under 100 non-empty
-   values) SHALL stay `tabular` and the profile SHALL say why.
+   `image` or `video` from the magic bytes of a sample of at most 200
+   objects, with the content type as a tie-break, never from the name.
+3. AN object set SHALL load as a table whose object column is tagged
+   the same way.
+4. THE profile SHALL store `inputKind`, the Columns tab SHALL show it,
+   and every later rule SHALL read it from the profile.
+5. A column with under 100 non-empty values SHALL stay `tabular` and
+   the profile SHALL say why.
+6. THE profile SHALL record whether the table has an event-time column:
+   a time column, not derived from the label, with at least 20
+   distinct days among labelled rows. The split (Requirement 6.2)
+   reads it.
 
 ### Requirement 2: Load images and video as an object set
 
@@ -193,29 +182,28 @@ like my tables.
 
 #### Acceptance Criteria
 
-1. THE import (spec 43) SHALL take an S3 prefix plus a manifest. The
-   manifest SHALL be CSV or JSON Lines with one row per object and a
-   required `key` (S3 key relative to the prefix or a full S3 URI). Any
-   other manifest column SHALL load as a normal column.
-2. WHEN no manifest is given, CEAP SHALL list the prefix and write a
-   manifest with `key`, `bytes`, `modified` and one `folder_1` ..
-   `folder_n` column per folder level below the prefix. CEAP SHALL
-   NOT treat a folder as a label; the profile and the owner decide what
-   a column means, as for any table.
-3. THE load SHALL write one Iceberg table per object set with one row
-   per object: the manifest columns, `object_uri`, `content_type`,
-   `bytes`, and for images `width` and `height`, for video
-   `duration_seconds`, `frames_per_second`, `width` and `height`.
-4. CEAP SHALL NOT copy the objects. It SHALL read them in place with
-   the import role, and refuse a prefix it cannot read with the S3
-   error in words.
-5. THE load SHALL skip an object it cannot open, count it, and list up
+1. THE import (spec 43) SHALL take an S3 prefix plus an optional
+   manifest, CSV or JSON Lines, with a required `key` (relative to the
+   prefix, or a full S3 URI) and any other columns, which load as normal
+   columns.
+2. A manifest row MAY name `start_seconds` and `end_seconds` of a video
+   object. Such a row is a segment row: CEAP reads only that span, and
+   the object `key` is its group for the split (Requirement 6.2).
+3. WITHOUT a manifest, CEAP SHALL list the prefix and write `key`,
+   `bytes`, `modified` and one `folder_1` .. `folder_n` column per
+   folder level. A folder is never a label by itself.
+4. THE load SHALL write one Iceberg table per object set: the manifest
+   columns, `object_uri`, `content_type`, `bytes`, image `width` and
+   `height`, video `duration_seconds`, `frames_per_second`, `width`,
+   `height`.
+5. CEAP SHALL NOT copy objects. It SHALL read them in place with the
+   import role and refuse a prefix it cannot read with the S3 error in
+   words.
+6. THE load SHALL skip an object it cannot open, count it, and list up
    to 20 skipped keys with the reason on the load card.
-6. AN object set SHALL get a data version like a table. A new manifest
-   or new objects make a new version. The version SHALL store the
-   manifest's SHA-256 and the object count.
-7. A manifest key that appears twice SHALL refuse the load with the
-   first duplicate key named.
+7. AN object set SHALL get a data version with the manifest's SHA-256
+   and the object count. A row key (the `key`, plus the span for segment
+   rows) that appears twice SHALL refuse the load and name it.
 
 ### Requirement 3: Understand text, images and video without tuning
 
@@ -224,50 +212,45 @@ what my text and media hold, so that I know what it can learn from.
 
 #### Acceptance Criteria
 
-1. FOR a `text` column, the profile SHALL record language share (top 3
-   languages), length percentiles (p10, p50, p90), empty share, and
-   the share of rows with a near-duplicate value (same embedding within
-   cosine 0.02).
+1. FOR a `text` column, the profile SHALL record the top 3 languages
+   and their shares (from a pinned offline detector, Requirement 14.6),
+   length percentiles (p10, p50, p90), empty share, and near-duplicate
+   share (cosine distance at most 0.02).
 2. FOR an `image` or `video` column, the profile SHALL record count,
-   format share, size and duration percentiles, and the share of
-   objects that failed to open.
+   format share, size and duration percentiles, and the failed-open
+   share.
 3. FOR each non-tabular column, CEAP SHALL embed a sample of at most
-   5,000 values (a chosen cap), cluster the embeddings into at most 8
-   groups, and ask Bedrock to name each group from at most 5 example
-   values of that group. Code SHALL write every number; Bedrock SHALL
-   only name groups, as in spec 49.
-4. THE brief SHALL name the largest groups of a column only when the
-   groups pass a stability check (spec 48c) on two samples. Otherwise
-   it SHALL say the column has no clear groups.
-5. THE profile SHALL flag a column whose embeddings predict a label
-   with AUC 0.99 or more on the sample as a likely leak, using the same
-   too-good rule as the gate (`TOO_GOOD_AUC = 0.99`, `brain/outcome.py:34`).
+   5,000 values, cluster them into at most 8 groups, and ask Bedrock to
+   name each group from at most 5 examples. Code writes every number;
+   Bedrock only names groups.
+4. THE brief SHALL name groups only when they pass the stability check
+   of spec 48c on two samples.
+5. THE profile SHALL flag an embedding column that alone predicts a
+   label with AUC 0.98 or more (`LEAK_AUC`) as a likely leak.
 6. NO rule SHALL name a dataset, family, recipe, column or question.
 
-### Requirement 4: One recipe for every input kind
+### Requirement 4: One recipe for every input kind and purpose
 
 **User Story:** As a data owner, I want a text or image model to be a
 recipe like any other, so that I read, change and run it the same way.
 
 #### Acceptance Criteria
 
-1. THE model recipe (spec 50) SHALL accept features of any input kind.
-   A feature SHALL name its column and its kind; the kind SHALL come
-   from the profile.
-2. THE recipe SHALL NOT name a learner or a backend unless the owner
-   pins one (Requirement 5.6). The train flow SHALL choose them.
-3. THE block chain SHALL stay `data`, `features`, `target`, `train`,
-   `judge`, `accept` for train and `score`, `store`, `monitor`,
-   `filter`, `select`, `arm`, `send`, `measure` for score. No new block
-   SHALL be inserted in the order a person sees; the backend is a
-   setting of the train and score blocks.
-4. THE recipe page SHALL show in plain words which learners ran, on
-   which backend, how each did against the baseline, and which one won.
-5. THE purposes SHALL stay `forecast`, `rank`, `classify`, `segment`.
-   Milestone 51 SHALL support non-tabular inputs for `classify`,
-   `rank` and `segment`. A `forecast` recipe SHALL accept a text input
-   only as embedding features; image and video inputs SHALL be refused
-   for `forecast` with that reason.
+1. A recipe feature SHALL name its column and `inputKind`, read from the
+   profile.
+2. THE recipe SHALL NOT name a learner or backend unless the owner pins
+   one (Requirement 5.6).
+3. THE block chain SHALL stay as in spec 50. The backend is a setting of
+   the train and score blocks, and the judge step after the candidates
+   is part of the train block as a person sees it.
+4. THE recipe page SHALL say in words which learners ran, on which
+   backend and split, how each did against the baseline, and which won.
+5. EVERY purpose SHALL accept every input kind: `classify` (binary or
+   multi-class, Requirement 7.7), `event`, `rank` and `segment`.
+   `forecast` SHALL accept text as embedding features and refuse image
+   and video inputs with that reason. Non-tabular inputs and multi-class
+   labels train on the SageMaker path only; the Glue path keeps today's
+   purposes and inputs.
 
 ### Requirement 5: The backend rule
 
@@ -277,38 +260,39 @@ choice.
 
 #### Acceptance Criteria
 
-1. THE backend rule SHALL be one function over: the input kinds of the
-   features, the labelled row count, the bytes of the weighted sample,
-   and the total bytes of objects. It SHALL NOT read a family, dataset,
-   recipe or column name.
-2. WHEN every feature is `tabular` AND the sample fits one Glue driver
-   (at most 5,000,000 rows and at most 2 GB as Arrow, a chosen cap
-   below the 8 GB result limit), the rule SHALL pick `xgboost` on
-   `glue`, the path of today.
-3. WHEN every feature is `tabular` AND the sample does not fit, the
-   rule SHALL pick `xgboost` on `sagemaker` with distributed training
-   over Parquet in S3, and the run SHALL export the booster to the same
-   `trees.json` format, so the scorer does not change.
-4. WHEN any feature is `text`, `image` or `video`, the rule SHALL pick
-   two candidates: `embed_xgboost` (embeddings from a Bedrock model,
-   then XGBoost on Glue or SageMaker by clauses 2 and 3) and `finetune`
-   on `sagemaker` with a GPU instance. Both SHALL be judged; the gate
-   SHALL pick the winner (Requirement 7). WHEN the recipe also has
-   `tabular` features, a third candidate SHALL be `xgboost` on those
-   features alone, so a text or media model must beat the same data
-   without its text or media.
-5. THE rule SHALL write its inputs, its choice and one sentence of why
-   into the train block output, and the recipe page SHALL show it.
-6. AN owner SHALL be able to pin a learner or a backend in the recipe.
-   A pin that the data cannot support (for example `xgboost` alone on
-   an `image` feature, or `glue` for `finetune`) SHALL be refused on
-   save with the reason.
-7. THE rule SHALL refuse a run before any spend WHEN a needed resource
-   is missing: a quota of 0 for the instance type, no access to the
-   embedding model, or no container image. The reason SHALL name the
-   resource and the fix (Requirement 12).
-8. COST SHALL be estimated for each candidate and shown, and SHALL NOT
-   change which candidates run or which one wins.
+1. THE backend rule SHALL be one pure function over: the purpose, the
+   input kinds, the labelled rows in train and calibration before any
+   sampling, the estimated bytes of those rows including embedding
+   columns, and the bytes of objects. It SHALL NOT read any name.
+2. WHEN every feature is `tabular` AND the labelled rows are at most
+   5,000,000 AND their bytes are at most 2 GB AND the label is binary,
+   the rule SHALL pick `xgboost` on `glue`, and the recipe SHALL run
+   today's flow unchanged (no candidate Map, no judge step).
+3. WHEN every feature is `tabular` AND clause 2 fails, the rule SHALL
+   pick `xgboost` on `sagemaker`, which trains on the full train window
+   with no sampling, and exports the booster to `trees.json`.
+4. WHEN any feature is not `tabular`, the candidates SHALL be, by
+   purpose:
+   - `classify`, `event`, `rank`: `embed_xgboost` on SageMaker and
+     `finetune` on SageMaker GPU; plus `xgboost` on the tabular features
+     alone WHEN the recipe has any (today's Glue run, unchanged, WHEN
+     clause 2 holds for those features, else SageMaker);
+   - `segment`: `embed_kmeans` on SageMaker, plus today's k-means on the
+     tabular features alone WHEN the recipe has any;
+   - `forecast`: `embed_xgboost` on SageMaker only.
+   A multi-class label on tabular features SHALL train `xgboost` on
+   SageMaker.
+5. THE rule SHALL write its inputs, candidates and one sentence of why
+   into the train output; the recipe page SHALL show it.
+6. AN owner MAY pin a learner or backend. A pin the data cannot support
+   SHALL be refused on save with the reason.
+7. PREFLIGHT SHALL refuse a run before any spend WHEN a needed resource
+   is missing (quota 0, no embedding model access, no image digest, no
+   family role) OR WHEN the run's estimate would pass the remaining
+   stage compute budget (Requirement 14.4). The reason names the
+   resource or the budget and the fix.
+8. COST SHALL be estimated per candidate and shown, and SHALL NOT change
+   which candidates run or which wins.
 
 ### Requirement 6: Training on SageMaker
 
@@ -318,32 +302,35 @@ runs.
 
 #### Acceptance Criteria
 
-1. THE recipe state machine SHALL run a SageMaker block with
+1. THE recipe state machine SHALL run a SageMaker candidate with
    `sagemaker:createTrainingJob.sync` behind the same budget gate
-   reserve and settle as Glue blocks.
-2. THE train data SHALL be the same train, calibration and test windows
-   as today (`find_cuts`), written by the target block to S3 as Parquet
-   (tabular and text) or as a manifest of object URIs per window
-   (image and video). The test window SHALL never be sampled.
-3. A SageMaker job SHALL run in CEAP's VPC with no internet, read only
-   its run's input prefix and the object set's prefix, and write only
-   `models/<recipeId>/<version>/`. Its role SHALL be one per stage.
-4. CONTAINERS SHALL be AWS Deep Learning Containers or the SageMaker
-   built-in XGBoost image, pinned by digest in code. CEAP SHALL NOT
-   build or host its own training image in milestone 51.
-5. THE training code SHALL be CEAP's own Python, in `jobs/`, packaged as
-   a source bundle at deploy and passed to the container as the entry
-   point. The same code SHALL run in a local test with a tiny model.
-6. A fine-tune run SHALL use a pre-trained model from a pinned source
-   (model id plus revision), cached in CEAP's artifacts bucket at
-   deploy, so the job needs no internet.
-7. EVERY SageMaker job SHALL have a stopping condition from the block
-   estimate (at most twice the estimate) and use managed spot training
-   with checkpoints when the instance type allows it.
-8. THE train block SHALL score the calibration and test windows with
-   the trained model inside the same job, and write raw scores per row
-   to `executions/<runId>/train/scores/`. The judge SHALL read those,
-   so every learner is judged by the same Python code.
+   reserve and settle as Glue blocks, and SHALL take an account-wide
+   SageMaker slot (Requirement 14.5) first.
+2. ON the SageMaker path, the split SHALL be one general rule: `time`
+   (the same `label_time` quantiles 0.6 and 0.8 as Glue) WHEN the profile
+   found an event-time column (Requirement 1.6), ELSE `hash`: a seeded
+   SHA-256 of the group key (the object `key` for segment rows, else the
+   entity key) cut at 0.6 and 0.8. The card SHALL record the split in
+   words. The test window is never sampled. The Glue path keeps
+   `find_cuts`, so a tabular table with no time is still refused there.
+3. A SageMaker job SHALL run in CEAP's VPC with no internet, with the
+   role of its family (Requirement 14.7). The role SHALL read only that
+   family's object prefixes and run inputs and write only that family's
+   model prefixes.
+4. IMAGES SHALL be AWS Deep Learning Containers or the built-in XGBoost
+   image, pinned by digest in code. CEAP builds no image in milestone 51.
+5. THE training and inference code SHALL be CEAP's own Python in
+   `jobs/src/ceap_jobs/deep/`, shipped as a source bundle; the same
+   `deep/infer.py`, including the calibrator, SHALL score in the
+   training job, in `model.tar.gz` for Batch Transform, and on the
+   endpoint.
+6. A fine-tune SHALL start from a pre-trained base pinned by id and
+   revision, with a licence that allows commercial use, cached in CEAP's
+   artifacts bucket at deploy.
+7. EVERY SageMaker job SHALL stop at twice its estimate and use managed
+   spot training with checkpoints when the quota allows it.
+8. A SageMaker candidate SHALL write raw scores per row for the
+   calibration and test windows to `sagemaker/<familyId>/<runId>/scores/`.
 
 ### Requirement 7: The same gate for every learner
 
@@ -353,56 +340,91 @@ better.
 
 #### Acceptance Criteria
 
-1. EVERY candidate SHALL be judged by `trust/bins.py` `judge_cells` and
-   `decide` against the rule baseline on the same test rows, with the
-   same calibration fit on the calibration window.
-2. A candidate SHALL pass only when `decide` passes and the too-good
-   rule does not fire.
-3. AMONG passed candidates, the winner SHALL be the one with the
-   highest main measure. A candidate wins over a cheaper or simpler
-   one only when its gap over that one has a 95% lower bound above 0
-   on the same resamples. Otherwise the simpler candidate wins, in the
-   order `xgboost`, `embed_xgboost`, `finetune`. Simpler means fewer
-   moving parts to serve, not lower cost.
-4. THE judge output SHALL keep the numbers of every candidate, passed
-   or not, and the reason each one lost.
-5. WHEN no candidate passes, the champion SHALL stay, and the recipe
-   page SHALL say each candidate's failed checks in words.
-6. A challenger SHALL beat the champion as today (spec 50 judge bars)
-   whatever its learner. A champion of one learner MAY be replaced by
-   a challenger of another learner.
+1. WHEN a run has a SageMaker candidate, training SHALL be fit (each
+   SageMaker candidate writes raw calibration and test scores) plus one
+   judge step, a new Glue job entry after the candidate Map. The judge
+   step SHALL import today's `fit_isotonic`, `build_rule`, `apply_rule`,
+   `build_cells`, `judge_cells` and `decide` read-only and judge every
+   candidate with them: binary classify and event by `judge_cells` and
+   `decide`, multi-class by the multi-class gate, rank by today's rank
+   measures and bar, segment by ARI. A Glue candidate in the same run
+   SHALL be today's `learn`, unchanged; the judge step re-scores its test
+   window from its stored `trees.json` and calibrator with today's
+   `score_rows` to compare it. `brain/outcome.py` SHALL NOT change.
+2. A candidate SHALL pass only when its purpose's gate passes and the
+   too-good rule does not fire.
+3. AMONG passed candidates, a more complex one SHALL win only when its
+   gap over the simpler one has a 95% lower bound above 0 on the same
+   resamples; the order is `xgboost`, `embed_xgboost`, `finetune` (and
+   tabular k-means, `embed_kmeans`). For classify, the pairwise gap SHALL
+   reuse `judge_cells` with candidate A in the model slot and candidate
+   B in the rule slot over the same test rows.
+4. THE judge output SHALL keep every candidate's numbers and why each
+   lost.
+5. WHEN no candidate passes, the champion SHALL stay and the recipe page
+   SHALL name each failed check.
+6. A challenger SHALL beat the champion as in spec 50, whatever its
+   learner.
+7. A MULTI-CLASS gate SHALL judge a label with 3 to 50 values. Each
+   class SHALL meet the binary minimums (500 rows in train, 100 in
+   test); classes below them fold into one `other` class, which is kept
+   only if it meets them too; at least 2 classes SHALL remain, else the
+   run is refused with the counts. The baseline is the rule's class (or
+   the train class shares when no rule exists). It passes WHEN, over
+   1,000 resamples of test rows, the lower bounds of the macro one-vs-rest
+   AUC gap and of the log-loss skill are above 0, AND the top-label
+   calibration error is at most 0.05.
+8. THE too-good rule SHALL stay. For a model that reads a non-tabular
+   input, a test AUC of 0.99 or more SHALL pass only WHEN a metadata-only
+   model (the object's own columns: bytes, format, size, duration, key
+   text, folders) stays below `LEAK_AUC`; else it fails as a leak.
+9. THE card SHALL show baseline words built from column roles, with no
+   domain words, for every version. `card_rule` stays as it is; its
+   stored words are kept in the run output and are not shown on the card.
 
-### Requirement 8: Serving every model kind
+### Requirement 8: Serving every model
 
 **User Story:** As an operator, I want any live model to score my data
-on a schedule and, when I need it, per event.
+on a schedule and, when I need it, per event, with the same score.
 
 #### Acceptance Criteria
 
-1. A model whose artifact is `trees.json` SHALL be served as today by
-   the batch score job and the Go scorer, including an `embed_xgboost`
-   model, whose score step SHALL first embed the new rows with the
-   same embedding model and settings stored with the version.
-2. A `finetune` model SHALL score in batch with SageMaker Batch
-   Transform over the score flow's input, writing per-row scores to the
-   same score table shape as today.
-3. A recipe with a reactive lane (spec 50 Requirement 17) and a model
-   that the Go scorer cannot serve SHALL get a SageMaker real-time
-   endpoint, named `ceap-<stage>-<recipeId>`, with the champion's model
-   package. The online scorer SHALL call the endpoint for that recipe
-   and keep its own dedup, opt-out and arbiter steps.
-4. A real-time endpoint SHALL exist only while its recipe has a live
-   champion and a reactive lane. Retire, pause or a lane removal SHALL
-   delete it. A move of the live pointer SHALL update it with a
-   blue/green deployment and roll back when its alarm fires.
-5. VIDEO inputs SHALL score per event with SageMaker asynchronous
-   inference, because one clip can take longer than a real-time call.
-6. THE endpoint SHALL scale between 1 and a chosen maximum of 4
-   instances on invocations per instance, and SHALL have alarms on
-   errors, latency p99 and model latency.
-7. THE batch and event paths SHALL give the same score for the same row
-   and version within 1e-5 (tree models) or 1e-3 (networks on GPU),
-   proved by a test in each proof.
+1. A Glue-trained `trees.json` model SHALL be served as today. A
+   SageMaker-trained tabular `xgboost` version SHALL write the same
+   `trees.json` format, so today's score job and Go scorer serve it with
+   no change.
+2. AN `embed_xgboost`, `finetune` or multi-class version SHALL score in
+   batch with SageMaker Batch Transform running `deep/infer.py` (embedding
+   first when the version uses it), writing today's score table shape.
+   Batch Transform SHALL run on CPU `ml.m5.xlarge` until a GPU transform
+   quota exists.
+3. A SageMaker-trained version served per event SHALL build its
+   features through one new shared step: the version's frequency codes,
+   clock features, the unit's history from the online feature items,
+   embeddings when used, and the version's calibrator, writing `score`
+   and `chance` as batch does. The recipe events lane SHALL call it only
+   for versions whose `backend` is `sagemaker`, through an append-only
+   branch; tree versions trained on Glue keep today's event scoring.
+4. TODAY's tree event path is not changed. Its gap to batch (no codes,
+   history or calibrator) SHALL be measured on sampled rows by a
+   read-only self-check (Requirement 12.3) and shown; fixing it is left
+   to the owner. For a SageMaker-trained tree version, batch and event
+   SHALL agree within 1e-5, proven before any network is served per
+   event.
+5. A recipe with a reactive lane and a network champion SHALL get a
+   SageMaker real-time endpoint `ceap-<stage>-<recipeId>` (async
+   inference for video). It exists only while the recipe has a live
+   champion and a reactive lane.
+6. A move SHALL write `LIVE` first. The endpoint and the model package
+   SHALL then sync from the move, asynchronously. The event lane SHALL
+   compare the endpoint's version with `LIVE` and refuse on a mismatch
+   with both versions in words.
+7. AUTOSCALING SHALL run from 1 to the smaller of 4 and the quota left
+   for an update; WHEN the quota cannot hold a blue/green copy, the
+   update SHALL be rolling. Alarms on errors, latency p99 and model
+   latency SHALL roll an update back.
+8. NETWORK parity SHALL hold within 1e-3 between batch and event, proved
+   in each proof that serves per event.
 
 ### Requirement 9: One model registry for both backends
 
@@ -411,89 +433,71 @@ with how it was made, whichever backend made it.
 
 #### Acceptance Criteria
 
-1. CEAP's `MODEL#` items and the `LIVE` pointer SHALL stay the source of
-   truth for versions, champions, moves and rollback.
-2. EVERY `MODEL#` item SHALL add: `kind` (model kind), `learner`,
-   `backend`, `artifacts` (keys and types), `dataVersion`,
-   `snapshotId`, `manifestSha256` for object sets, `codeVersion`,
-   `jobArn`, `embedding` (model id and settings, when used),
-   `servingModes`, and `packageArn` for SageMaker-served versions.
-   Older items SHALL still read, with absent fields shown as "not
-   recorded".
-3. EVERY version served by SageMaker SHALL also be a SageMaker model
-   package in the group `ceap-<stage>-<recipeId>`. Its approval status
-   SHALL follow CEAP's moves: `Approved` for the champion, `Rejected`
-   for a failed version, `PendingManualApproval` for a passed
-   non-champion. Only CEAP's move code SHALL change it.
-4. A SageMaker console change to an approval status SHALL be detected
-   on the next run and reverted, and the revert SHALL be recorded as a
-   self-check issue (Requirement 12).
-5. LINEAGE SHALL be readable both ways: from a version to its data
-   version, snapshot, manifest, code and job; and from a data version
-   to every model version that learned from it.
+1. `MODEL#` and `LIVE` SHALL stay the source of truth.
+2. EVERY `MODEL#` item SHALL add `inputKind`, `learner`, `backend`,
+   `split`, `artifacts`, `dataVersion`, `snapshotId`, `manifestSha256`,
+   `codeVersion`, `jobArn`, `embedding`, `servingModes`, `packageArn`.
+   Older items read with absent fields as "not recorded".
+3. EVERY SageMaker-served version SHALL also be a model package in
+   `ceap-<stage>-<recipeId>`, with approval following CEAP's moves. Only
+   the registry sync changes it.
+4. A console change to an approval SHALL be reverted on the next check
+   and recorded as a self-check issue.
+5. LINEAGE SHALL read both ways: version to data version, snapshot,
+   manifest, code and job; data version to every model version.
 
-### Requirement 10: What the Models page reads
+### Requirement 10: The Models page contract
 
-**User Story:** As the builder of the Models page (fix round AX), I want
-every model kind to record the same fields, so that one page shows any
-model without special cases.
+**User Story:** As a reader of the Models page, I want every model of
+any input kind to show on the same page, so that models are the centre
+of CEAP.
 
 #### Acceptance Criteria
 
-1. THE judge and accept blocks SHALL write a `card` for every model
-   version, for every kind and learner, with these fields:
-   - `purpose` and `kind`;
-   - `baseline`: the rule in words, its main measure and the verdict
-     (`beats`, `ties`, `loses`) with the gap and its 95% bounds;
-   - `evaluation`: a typed object whose `chart` field names its shape:
-     `roc_pr` (classify and rank: ROC and PR points, calibration bins),
-     `confusion` (classify with more than two classes),
-     `backtest` (forecast: actual and forecast per fold),
-     `stability` (segment);
-   - `explanations`: for tree models the top drivers
-     (`rank_drivers`); for text models the top tokens or phrases by
-     attribution; for image and video models at most 6 examples with
-     a saliency map stored as an image; each with a sentence in words;
-   - `examples`: at most 10 test rows or objects, from the highest,
-     lowest and wrongest scores, with their label and score, with
-     personal values masked as on every page;
-   - `gate`: each check, its number, its bar and passed or not;
-   - `candidates`: every learner tried, with its gate result;
-   - `lineage` (Requirement 9.5);
-   - `cost`: Glue, SageMaker and Bedrock USD of the run, as numbers.
-2. THE monitor block SHALL append one health point per score run to
-   `HEALTH#<recipeId>#<version>`: drift share, score mean, row count
-   and, when labels arrive, the live main measure. For text and media
-   inputs, drift SHALL be measured on embedding cluster shares
-   (Requirement 3.3).
-3. THE card SHALL have a JSON schema in
-   `services/internal/models/modelrecipe/contracts/` and Python SHALL
-   validate it as other block outputs.
-4. THE Models page SHALL be named as the consumer of these fields.
-   Milestone 51 SHALL NOT redesign that page.
+1. AX's `ModelView` SHALL be the Models page contract of record.
+   `card.json` SHALL be the stored form of its parts for one version:
+   `verdict` (AX's states), `chart`, `drivers`, `examples`, `lineage`
+   (with `split`), plus `purpose`, `inputKind`, `learner`, `backend`,
+   `candidates` (each with its gate result), `gate` (each check, number,
+   bar) and `cost` (Glue, SageMaker, Bedrock USD).
+2. `ModelViewChart.kind` SHALL gain `confusion` (multi-class),
+   `saliency` (images: up to 6 images with a heat map) and
+   `clip_frames` (video: up to 6 clips with the frames that drove the
+   score). `roc_gains` SHALL reuse AX's `build_curves`; multi-class adds
+   one-vs-rest curves from the same function.
+3. `ModelViewExamples` SHALL keep group counts for people rows and gain
+   optional `objects` (key, label, score, signed thumbnail) for object
+   rows; text is cut to 280 characters and guarded.
+4. THE `ModelView` builder SHALL read `card.json` when present and fall
+   back to AX's recorded outputs; the card's JSON schema SHALL live in
+   `modelrecipe/contracts/` and Python SHALL validate it.
+5. HEALTH SHALL extend the existing `HEALTH#<ref>` / `T#<dataVersion>`
+   record: the recipe model's `ref`, its `modelVersion`, and for
+   non-tabular inputs a `Drift.Features` item of kind `embedding_share`
+   (group shares against the train window). No second key family.
 
 ### Requirement 11: A customer's own model as a code app
 
-**User Story:** As a data owner with my own SageMaker model, I want
-CEAP to use it in a recipe, so that I keep my model and get CEAP's
-gate, arms and measure.
+**User Story:** As a data owner with my own SageMaker model or training
+code, I want CEAP to use it in a recipe, so that I keep my model and
+get CEAP's gate, arms and measure.
 
 #### Acceptance Criteria
 
-1. AN app MAY fill the `train` block with runtime `sagemaker` (a
-   training image and entry the app names) or fill the `score` block
-   with runtime `sagemaker-endpoint` (an endpoint name in the same
-   account).
-2. AN endpoint app SHALL declare its input columns and output field. On
-   install CEAP SHALL call the endpoint once with a contract-test row
-   and refuse the app when the reply does not match.
-3. AN endpoint app SHALL be judged by the experiment flow's holdout
-   test on the same later window as CEAP's own model (spec 50,
-   "Code apps for blocks"), and SHALL be used only when it passes.
-4. CEAP SHALL call an app endpoint only with the block's declared input
-   columns, with the `__h` hashed key for person units, never a raw
-   personal value.
+1. AN app MAY fill the train block with runtime `sagemaker` (an image
+   and entry the app names) or the score block with
+   `sagemaker-endpoint` (an endpoint in the same account).
+2. EACH app install SHALL get its own role. A `sagemaker` app job SHALL
+   run with `EnableNetworkIsolation`, receive data only through its input
+   channels, and the owner bucket's KMS key SHALL grant that role only on
+   the run's prefixes.
+3. A `sagemaker` app SHALL be a candidate judged by the same gate.
+4. AN endpoint app SHALL pass an install-time contract call and the
+   holdout test of spec 50, and SHALL get only declared columns with the
+   `__h` hashed key for people.
 5. CEAP SHALL NOT create, update or delete an app's endpoint.
+6. CDK assertion tests SHALL prove the role scope, network isolation and
+   KMS grant.
 
 ### Requirement 12: CEAP checks itself
 
@@ -503,52 +507,56 @@ picked the wrong backend, kept a model that lost, or misses a resource.
 #### Acceptance Criteria
 
 1. AFTER each train run, CEAP SHALL recompute the backend rule from the
-   run's measured inputs and record a quality issue (`FixBy: "ceap"`)
-   WHEN the recorded choice differs, WHEN a text, image or video
-   feature was dropped by any step, or WHEN a Glue sample hit the
-   driver cap.
-2. CEAP SHALL record a quality issue WHEN a live champion's last gate
-   result is not `beats` against the baseline, WHEN a `finetune` model
-   is champion while an `embed_xgboost` candidate on the same run had
-   a gap not separated from it (Requirement 7.3), or WHEN the live
+   measured inputs and record a quality issue (`FixBy: "ceap"`) WHEN the
+   choice differs, WHEN a non-tabular feature was dropped by any step,
+   or WHEN the labelled rows passed the Glue limit but the run trained
+   on Glue.
+2. CEAP SHALL record an issue WHEN a live champion's verdict is not
+   `beats`, WHEN a complex winner was not separated, or WHEN the live
    measure from labels falls below the baseline for 2 score runs.
-3. A daily check SHALL list every resource a live recipe needs (quota,
-   embedding model access, container digest, role, endpoint, model
-   package) and record a quality issue for each missing or drifted one,
-   with the resource and the fix in words.
-4. EACH self-check SHALL have a test that plants the fault on a fixture
-   and sees the issue, and a dev check that plants it live.
+3. CEAP SHALL record an issue WHEN the endpoint's version differs from
+   `LIVE` for over 30 minutes, WHEN batch and event scores of sampled
+   rows break the parity tolerance (for today's tree event path too,
+   as a read-only measure), or WHEN more than 20% of a text
+   column's values had a personal value masked.
+4. A daily check SHALL list every resource a live recipe needs (quota,
+   model access, image digest, family role, endpoint, package) and
+   record each missing or drifted one with the fix in words.
+5. EACH check SHALL have a fixture test that plants the fault and a dev
+   check that plants it live.
 
 ### Requirement 13: Proofs on data the work is not tuned on
 
-**User Story:** As the owner, I want each new kind proven on public
-data nobody tuned for, so that I trust it on my customers' data.
+**User Story:** As the owner, I want each kind and purpose proven on
+public data nobody tuned for, so that I trust it on my customers' data.
 
 #### Acceptance Criteria
 
-1. THREE proof families SHALL be loaded on dev through the normal
-   import, with no code or rule written for them:
-   - text: the public consumer complaint database of the US Consumer
-     Financial Protection Bureau (public domain), with its narrative
-     text column;
-   - image: EuroSAT RGB (MIT licence, 27,000 labelled 64x64 images, 10
-     land-use classes);
-   - video: HMDB51 (6,766 clips, 51 actions; licence to confirm before
-     load, see design "Proof datasets").
-2. FOR each family, one recipe SHALL be made from the owner's words
-   (spec 50 prompt to recipe), SHALL train both candidates, pass its
-   gate against the baseline, score in batch, and show its card on the
-   recipe page and the Models page.
-3. AT least one proof SHALL also run per event through an endpoint and
-   show the same score as batch (Requirement 8.7).
-4. THE thresholds of Requirement 1 and the backend rule SHALL be fixed
-   before any proof family is loaded, and SHALL NOT change during the
-   proofs. A change after that SHALL be proven again on a fourth family.
-5. THE proof report SHALL give the measured numbers per family, the
-   cost of each run, and the wall time.
-6. ONE tabular family that runs today SHALL be trained again after the
-   change and SHALL keep its backend (`glue`) and its numbers within
-   0.01 of the last run.
+1. THREE families SHALL be loaded on dev through the normal import, with
+   no code or rule written for them:
+   - text: the US CFPB Consumer Complaint Database (public domain), with
+     its narrative column;
+   - image: EuroSAT RGB (MIT; Copernicus Sentinel data terms apply);
+   - video: MEVA activity segments (CC BY 4.0, Kitware and IARPA), from
+     the public annotations and videos.
+2. THE recipes, made from the owner's words: text `classify` (binary),
+   `rank` and `event`; image `classify` (multi-class) and `segment`;
+   video `classify` (multi-class). Each SHALL train all its candidates,
+   pass its gate, score in batch and show on the Models page.
+3. IN the text and image classify proofs, the `finetune` candidate SHALL
+   pass the gate on its own; every proof reports each candidate's result
+   even when it does not win.
+4. THE thresholds of Requirement 1, the split, the gates and the backend
+   rule SHALL be frozen in one commit before any proof load. A change
+   after that SHALL be proven again on a fourth family.
+5. THE text `event` proof SHALL show batch and event parity
+   (Requirement 8.8). The split proof SHALL show `time` on the video
+   family and `hash` on the image family.
+6. ONE tabular family that runs today SHALL be trained again on the same
+   data version and Iceberg snapshot, keep `glue`, and keep its numbers
+   within 0.01.
+7. THE proof report SHALL give numbers, cost and wall time per run, and
+   the attribution each licence asks for.
 
 ### Requirement 14: Limits and safety
 
@@ -557,44 +565,72 @@ in a customer's own account.
 
 #### Acceptance Criteria
 
-1. EVERY Bedrock and SageMaker call SHALL be recorded in the cost
-   ledger with its family, as Bedrock calls are today
-   (`platform/llm/metered.go`).
-2. A text value SHALL pass the personal-data guard before it is sent to
-   Bedrock or a training job; a column the guard tags as personal SHALL
-   not be embedded or trained on. The guard is Go today
-   (`platform/llm/guard.go`, `personal.FindInText`); the jobs SHALL use
-   the same patterns, read from one shared file, not a second copy.
-3. NO new path SHALL send data out of the account.
-4. A needed quota that is 0 SHALL be named on the Settings page with
-   the exact quota name and value to ask for. CEAP SHALL NOT ask for a
-   quota raise by itself.
-5. AT most 2 SageMaker training jobs and 1 transform job per account
-   SHALL run at once by default (a setting).
+1. EVERY Bedrock and SageMaker call SHALL be recorded in the cost ledger
+   with its family.
+2. A text value SHALL pass the personal-data guard before it is embedded
+   or trained on; a matched personal value SHALL be masked and the rest
+   used; a column tagged personal SHALL not be used. Go and Python SHALL
+   read the patterns from one shared file.
+3. NO path SHALL send data out of the account.
+4. THE gate SHALL add an all-compute limit beside today's Glue limit:
+   Glue, SageMaker training, transform and processing, Bedrock, and
+   endpoint hours (reserved per day while an endpoint exists) all count
+   against it. Today's Glue limit and its checks stay as they are. The
+   stage compute budget is an owner setting in the stage config
+   (`limits.computeUsd`); CEAP chooses no figure, and a stage with no
+   figure starts no SageMaker or Bedrock-batch task.
+5. SAGEMAKER jobs SHALL take a slot from one account-wide count per
+   instance type and capacity type, with its maximum from the quota that
+   preflight read; a `ResourceLimitExceeded` SHALL retry with backoff.
+6. EVERY library that runs offline SHALL be pinned with its licence
+   (language detector, fine-tune bases, video decoder).
+7. SAGEMAKER jobs of one family SHALL run with that family's role,
+   created by CEAP under a permissions boundary and a fixed path, scoped
+   to the family's prefixes.
+8. A needed quota that is 0 SHALL be named on the Settings page with the
+   quota name and value to ask for. CEAP SHALL NOT ask by itself.
 
 ### Requirement 15: Docs in every push
 
-**User Story:** As a reader of the repo, I want the docs to say what is
-built, so that the README and docs never lag the code.
-
-#### Acceptance Criteria
-
 1. EACH lane SHALL update, in the same push as its code, the README
-   where it states what CEAP does, `docs/13-how-ceap-learns.md` (the
-   lifecycle and terms), `docs/02-hld.md` (architecture),
-   `docs/04-implementation-plan.md` (the milestone row's state) and
-   this spec's `tasks.md` check box.
-2. EACH lane's done check SHALL include that the docs it names are
-   changed and that the doc link check passes. `make check` has no doc
-   link check today (`Makefile:39`, `scripts/check-files.sh`); the
-   integrator SHALL add one that fails on a relative link to a missing
-   file in `README.md`, `docs/` or `.kiro/specs/`.
+   where it states what CEAP does, `docs/13-how-ceap-learns.md`,
+   `docs/02-hld.md`, the milestone 51 row of
+   `docs/04-implementation-plan.md` and its `tasks.md` check box.
+2. EACH lane's done check SHALL say that the docs it names changed and
+   that the doc link check passes; the integrator adds the doc link
+   check to `make check` (it has none today, `Makefile:39`).
 3. THE spec push SHALL list milestone 51 as planned in the README docs
    map and in `docs/04-implementation-plan.md`.
 
 ### Requirement 16: Public repo rules
 
 1. CODE, docs and commits SHALL carry no personal information, no
-   company or work terms, and no credentials, and SHALL use the
-   personal git identity.
+   company or work terms, no credentials, and use the personal git
+   identity.
 2. NO code or rule SHALL name a proof dataset or family.
+
+### Requirement 17: Phase 0, prove SageMaker works on dev
+
+**User Story:** As the owner, I want SageMaker proven on dev with small
+runs before any build lane starts, so that the build rests on measured
+facts.
+
+#### Acceptance Criteria
+
+1. PHASE 0 SHALL run before 51i and SHALL fit today's dev quotas: GPU
+   training 1 per type, GPU endpoints 1-2, CPU batch transform
+   `ml.m5.xlarge` 4, GPU transform and processing 0.
+2. IT SHALL run, on families no phase 0 code was tuned on: one tabular
+   XGBoost training job, one text fine-tune, one batch scoring path and
+   one real-time endpoint (design "Phase 0").
+3. EACH step SHALL have a pass bar and SHALL record wall time, billable
+   seconds and cost from the list price. The tabular job SHALL reach a
+   test AUC within 0.01 of the Glue model on the same table, windows and
+   test rows.
+4. PHASE 0 SHALL change no Glue code and no Lambda scorer behaviour. It
+   SHALL delete every endpoint, model and role it made, and prove it.
+5. ITS estimated cost SHALL be in the spec, and its measured cost in its
+   report, `docs/proof/51-phase0.md`. It runs only after the owner sets
+   `limits.computeUsd` (or its stand-in for phase 0) for dev.
+6. BUILD lanes SHALL start only after every phase 0 bar passes. A failed
+   bar SHALL stop the milestone with a `question` and the numbers.

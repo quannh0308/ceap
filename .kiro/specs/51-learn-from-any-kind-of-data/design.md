@@ -2,494 +2,428 @@
 
 ## Overview
 
-CEAP gets one training and serving layer with two backends, Glue and
-SageMaker. The model recipe of spec 50 stays the one object a person
-reads. Its train block gains a backend setting, and a general rule fills
-it from the data.
+CEAP gets a SageMaker path beside today's Glue path, for every purpose
+and every input kind. The model recipe of spec 50 stays the one object a
+person reads. A general rule picks the candidates from the data.
+
+**The Glue path stays exactly as it is** (owner, 2026-12-24 20:25Z).
+`brain/outcome.py`, `brain/generic.py`, `learn.py`, `trust/bins.py`, the
+Glue train and score jobs, `trees.json`, the Go scorer and today's tree
+scoring in the recipe events lane do not change. A recipe whose features
+are all tabular, whose label is binary and whose rows fit one Glue driver
+runs today's flow, block for block. Everything else is new files, plus
+append-only hooks in shared files that leave today's flow as it is.
 
 ```mermaid
 flowchart LR
-  P[Profile<br/>input kind per column] --> R[Backend rule<br/>kinds, rows, bytes]
-  R -->|all tabular, fits| G[xgboost on Glue<br/>today's path]
-  R -->|all tabular, too big| SX[xgboost on SageMaker<br/>distributed, exports trees.json]
-  R -->|text, image or video| C[Candidates<br/>xgboost on tabular only<br/>embed_xgboost<br/>finetune on GPU]
-  G --> J[Judge<br/>same gate, same test rows]
-  SX --> J
-  C --> J
-  J --> A[Accept<br/>MODEL# plus model package]
-  A --> S[Serve<br/>trees: Go scorer, batch job<br/>networks: Batch Transform,<br/>endpoint, async]
+  P[Profile<br/>inputKind, event time] --> R[Backend rule]
+  R -->|tabular, binary, fits| G[Today's Glue flow<br/>unchanged]
+  R -->|anything else| PF[Preflight<br/>quota, role, budget]
+  PF --> X[Window export<br/>Glue, new entry]
+  X --> M[Candidate Map<br/>SageMaker jobs,<br/>today's Glue learn<br/>for a tabular-only candidate]
+  M --> J[Judge step<br/>Glue, new entry,<br/>today's gate code read-only]
+  J --> A[Accept<br/>MODEL#, card.json]
+  A --> L[LIVE]
+  L -.async.-> PK[Package and<br/>endpoint sync]
 ```
 
-Today: one learner (XGBoost), one backend (Glue), one artifact
-(`trees.json`), one server (Go scorer). Proposed: three learners, two
-backends, three artifact types and three servers, all under the same
-blocks, gate, registry and card.
+Phase 0 (below) proves the SageMaker path on dev on today's quotas
+before any build lane starts.
 
-The four choices that shape the design are compared in "Designs
-compared". Cost is noted in every table and never decides; the owner
-said so on 2026-12-24.
+Cost is noted in every table and never decides (owner, 2026-12-24).
 
-## What CEAP has today, and what each part reuses
+## What revision 2 changed
 
-| Part | Today (file) | Milestone 51 |
+Revision 2 folds the review of revision 1 (22 findings), the conductor's
+10 decisions and the owner's scope change of 20:25Z: the Glue path is
+untouched; every purpose is covered; a general split and a multi-class
+gate live on the SageMaker path; the video proof moved to MEVA; a new
+judge step reads SageMaker scores with today's gate code; a shared
+feature step serves SageMaker versions per event; AX's `ModelView` is
+the page contract; one role per family and per app install; an
+all-compute limit beside today's Glue limit; `HEALTH#` extended; one
+owner per file; and phase 0 first.
+
+## What CEAP has today, and what milestone 51 adds beside it
+
+| Part | Today (file), unchanged | Milestone 51 adds (new files) |
 |---|---|---|
-| Windows and sample | `brain/outcome.py` `find_cuts`, `draw_sample`, `add_weights` | reused for every learner; the target block writes the windows to S3 for SageMaker |
-| Learner | `learn.py` `train_xgboost` | kept; `embed_xgboost` calls it on embedding columns; `finetune` is new |
-| Gate | `trust/bins.py` `judge_cells`, `decide`; `flag_too_good` | reused unchanged for every candidate |
-| Rule baseline | `brain/outcome.py` `build_rule` (flag, card, given, category; "no rule" scores 0) | reused; the label's source columns stay leakage, so a folder column that defines the label is never the rule |
-| Versions | `modelrecipe/store.go` `MODEL#`, `LIVE`, moves | kept as the source of truth; `MODEL#` gains fields |
-| Files | `models/<recipeId>/<version>/` | kept; adds `model.tar.gz`, `embedding.json`, `card.json` |
-| Runner | `runner.go` kinds `lambda`, `glue`, `carried`, `arm`; `recipe-states.ts` `BlockKind` choice | adds kind `sagemaker` and one branch |
-| Serving | `services/cmd/scorer`, batch score job | kept for trees; adds Batch Transform, endpoints |
-| Apps | `manifest.go` runtime `glue` for blocks | adds `sagemaker` (train) and `sagemaker-endpoint` (score) |
-| Self-checks | `platform/api/selfcheck_issues.go` | adds model issues from one new file |
+| Windows | `outcome.find_cuts` (time) | `deep/split.py`: `time` or `hash`, SageMaker path only |
+| Fit and judge | `outcome.learn` | SageMaker jobs fit; `blocks/judge_step.py` judges with today's functions imported read-only |
+| Gate | `bins.judge_cells`, `decide`; rank and segment bars | `trust/multiclass.py`; pairwise cells through `judge_cells` |
+| Curves | AX's `trust/curves.py` | reused read-only |
+| Baseline words | `card_rule` | role-based words shown on the card only |
+| Features | `generic.py` `r_ c_ t_ h_`, cap 200 | `e_` features exist only in SageMaker inputs |
+| Versions | `MODEL#`, `LIVE`, `move.go` | fields appended; post-move hook for sync |
+| Event lane | `recipeevents/lane.go` for tree versions | a branch for `backend = sagemaker` versions to `recipefeatures` |
+| Health | `HEALTH#<ref>` / `T#<dataVersion>` | same key; `embedding_share` drift item |
+| Budget | `StageGlueUSD` from `limits.dataJobsUsd` | `StageComputeUSD` from `limits.computeUsd` beside it |
+| Models page | AX's `ModelView` | the contract; `card.json` stores its parts |
 
 ## Designs compared
 
-Rows are the same for every option: what it can learn, quality,
-effort in agent days (estimates), ops burden, and cost (noted only).
+Rows are the same for every option: what it can learn, quality, effort in
+agent days (estimates), ops burden, cost (noted only).
 
 ### Choice 1: the layer
 
-| | A. Two backends under one recipe, picked by a rule (preferred) | B. SageMaker for every model | C. Glue only, Bedrock embeddings + XGBoost | D. Bedrock only (prompt a model to classify) |
+| | A. SageMaker path beside an untouched Glue path, picked by a rule (preferred) | B. Move every model to SageMaker | C. Glue only with Bedrock embeddings | D. Bedrock prompts only |
 |---|---|---|---|---|
-| What it can learn | tabular, text, image, video; small and huge tables | same as A | tabular; text, image and video only through frozen embeddings | text and images by zero-shot prompts; no learned weights |
-| Quality | best of both: each candidate judged, the better wins | same as A on media; risks the parity of today's Glue models | good on text when the label is close to general meaning; weak on fine visual or motion labels | no calibration; varies with prompt; often loses to a trained model |
-| Effort (agent days) | 64-96 (tasks.md) | 85-125: moves every proven Glue path and its parity | 20-30 | 12-18 |
-| Ops burden | two backends; one rule, one gate, one page | one backend, but rewrites 44c, 48b and 50 train paths | lowest | low, but prompts drift with model versions |
-| Cost (noted) | Glue as today plus GPU hours when media runs | higher for small tabular models (instance minimums) | lowest | per-row token cost at every score |
-| Verdict | **Preferred** | Not now: breaks proven paths for no gain on tables | Kept inside A as the `embed_xgboost` candidate | Not a learner; may become an app |
+| Learns | every kind and purpose, any size | same as A | media only through frozen embeddings; needs Glue changes | zero-shot labels, no weights |
+| Quality | proven Glue numbers kept; new path judged by the same gate code | risks today's Glue parity | weak on fine visual or motion labels | uncalibrated |
+| Effort | 89-128 (tasks.md) | 105-150 | 25-35 | 12-18 |
+| Ops | two backends, one rule, gate code, page | rewrites proven paths | lowest | prompt drift |
+| Cost (noted) | SageMaker hours only when used | instance minimums on small tables | lowest | tokens per score |
+| Verdict | **Preferred** | Not now | Breaks the owner's Glue rule | Not a learner |
 
-### Choice 2: the text learner
+### Choice 2: learners for text, images and video
 
-| | A. Judge three candidates: tabular-only xgboost, embed_xgboost, finetune (preferred) | B. Bedrock embeddings + XGBoost on Glue only | C. Fine-tune on SageMaker only | D. A customer's own SageMaker endpoint as a code app |
+| | A. Judge embed_xgboost and finetune, plus tabular-only (preferred) | B. Embeddings + XGBoost only | C. Fine-tune only | D. Customer app only |
 |---|---|---|---|---|
-| What it can learn | any label, from text with or without other columns | labels close to general meaning | any label from text; other columns need a joint head | whatever the customer's model does |
-| Quality | the gate keeps the better one; text must beat the same data without text | good baseline; misses domain words | best on large labelled text; may overfit small sets | unknown until judged by the holdout test |
-| Effort (agent days) | 14-21 (in lanes E, S, J) | 6-9 | 10-15 | 4-6 (lane A) |
-| Ops burden | Bedrock plus SageMaker | Bedrock only | SageMaker GPU only | none for CEAP's model; the customer runs it |
-| Cost (noted) | sum of B and C per run | about 0.02 USD per 1M input tokens with Titan v2 (`prices.go:45`) | GPU hours (estimate per proof in "Cost") | customer's endpoint |
-| Verdict | **Preferred** | Kept as candidate 2 | Kept as candidate 3 | Always allowed beside A; never the default |
+| Learns | any label, with other columns | labels near general meaning | any label | the customer's model |
+| Quality | the gate keeps the better; media must beat the table alone | misses domain detail | overfits small sets | judged by holdout |
+| Effort | inside lanes E, S, J | 8-11 | 14-20 | 6-9 |
+| Ops | Bedrock plus SageMaker GPU | Bedrock plus CPU training | GPU | customer's |
+| Cost (noted) | both | per token or image | GPU hours | customer's |
+| Verdict | **Preferred** | Candidate | Candidate | Allowed beside A |
 
-### Choice 3: the image and video learner
+### Choice 3: the multi-class gate
 
-| | A. Judge embed_xgboost and finetune (preferred) | B. Multimodal embeddings + XGBoost only | C. Fine-tune only | D. A customer's own endpoint as a code app |
-|---|---|---|---|---|
-| What it can learn | any label on images or clips, with other columns | labels near general visual meaning | any label; motion with a video network | the customer's model |
-| Quality | the gate picks | strong for scene and object labels; weak for fine detail and motion | best with enough labels; slow to train | judged by the holdout test |
-| Effort (agent days) | 16-24 (lanes E, S, J, V) | 7-10 | 12-18 | as Choice 2 D |
-| Ops burden | GPU quota for train and batch | Bedrock only | GPU quota | none for CEAP |
-| Cost (noted) | GPU hours plus embedding calls | per-image and per-second video embedding price (read from the price list at build) | GPU hours | customer's |
-| Verdict | **Preferred** | Candidate 2 | Candidate 3 | Allowed beside A |
-
-Embedding models (from `bedrock list-foundation-models`, 2026-12-24):
-text uses `amazon.titan-embed-text-v2:0`; images use
-`amazon.titan-embed-image-v1`; video uses
-`amazon.nova-2-multimodal-embeddings-v1:0`. The model id is a stage
-setting, stored on each version, so a later model is a new version, not
-a code change.
-
-Fine-tune bases (pinned id and revision, cached at deploy): a small
-multilingual text encoder (about 100M parameters), an image encoder of
-the ViT-B or ConvNeXt-T size, and a video encoder of the VideoMAE-B size.
-The exact ids are fixed in lane S's first commit with their licences;
-each must allow commercial use.
-
-### Choice 4: the model registry
-
-| | A. CEAP's `MODEL#` is the truth; SageMaker-served versions are mirrored as model packages (preferred) | B. SageMaker Model Registry for every version | C. CEAP's `MODEL#` only | D. MLflow on SageMaker |
-|---|---|---|---|---|
-| What it records | every version, any backend; packages give SageMaker deploy and lineage | every version, but Glue tree models need a fake container entry | every version | runs, params, metrics, artifacts |
-| Quality of the record | one writer (CEAP's move code), rollback proven in spec 50 | two writers (console and CEAP) | one writer, but endpoints need a second record anyway | good for experiments, not a live pointer |
-| Effort (agent days) | 4-6 | 10-14: rewires moves, rollback and the card | 1-2, plus ad hoc endpoint state | 8-12 plus a tracking server |
-| Ops burden | sync job and drift check | console edits change live models | none | a server to keep up |
-| Cost (noted) | none extra | none extra | none | tracking server hours |
-| Verdict | **Preferred** | Not now: spec 50's pointer would lose its single writer | Too thin for endpoints | Not now |
-
-### Choice 5: per-event serving of networks
-
-| | A. Real-time endpoint for text and image, async for video (preferred) | B. Serverless inference | C. Lambda container with ONNX | D. Batch only |
-|---|---|---|---|---|
-| What it serves | any network, GPU when needed | CPU only, 6 GB memory cap | small CPU networks only | nothing per event |
-| Quality | same model as batch, parity test | cold starts | export drift risk | no event lane |
-| Effort | 5-7 | 3-4 | 6-9 | 0 |
-| Ops burden | scaling, alarms, blue/green | low | image builds | none |
-| Cost (noted) | instance hours while the lane is on | per request | per request | none |
-| Verdict | **Preferred** | Allowed later as a setting for small CPU text models | Not now | Does not meet Requirement 8.3 |
-
-### Choice 6: tabular data too big for one Glue driver
-
-| | A. SageMaker built-in XGBoost, distributed, export to trees.json (preferred) | B. A bigger Glue driver (G.8X) | C. Distributed XGBoost on Spark in Glue (`xgboost.spark`) |
+| | A. One-vs-rest macro AUC gap and log-loss skill bounds, top-label calibration (preferred) | B. Binary gate per class, all must pass | C. Accuracy gap only |
 |---|---|---|---|
-| What it can learn | full train window, no 5M cap | about 4x more rows | full window |
-| Quality | same trees format, served by today's scorer | same | same, but untested in Glue 5.0 with CEAP's weights |
-| Effort | 3-5 | 1-2 | 5-8 |
-| Ops burden | SageMaker job like other candidates | none new, still a cap | Spark tuning per size |
-| Cost (noted) | instance hours | Glue DPU hours | Glue DPU hours |
-| Verdict | **Preferred** | Stopgap, rejected: still a cap | Not now |
+| Quality | judges ranking and probabilities, like the binary gate | one weak class fails the model | ignores calibration |
+| Effort | 3-4 | 2-3 | 1 |
+| Verdict | **Preferred** | Too strict on rare classes | Too weak |
 
-## Input kinds
+### Choice 4: the split for data with no event time (SageMaker path)
 
-Lane K owns `jobs/src/ceap_jobs/profile/kinds.py` (new) and the profile
-fields.
+| | A. Time when an event-time column exists, else seeded hash on the group key (preferred) | B. Always hash | C. Refuse data with no time |
+|---|---|---|---|
+| Quality | same time split as Glue when time exists; segments of one object stay together | loses time leak safety | images cannot train |
+| Effort | 2-3 | 1 | 0 |
+| Verdict | **Preferred** | Leak risk | Fails the platform rule |
 
-- The kind check runs in the profile job on the profiled sample. Its
-  thresholds (Requirement 1.1) live in one settings file,
-  `jobs/src/ceap_jobs/profile/kinds.json`, read by the Go side too.
-- Object columns: a sample of at most 200 keys is read with ranged GETs
-  of the first 64 KB. The kind comes from magic bytes (JPEG, PNG,
-  WebP, GIF, TIFF; MP4, MOV, WebM, MKV, AVI) with the content type as a
-  tie-break.
-- The profile stores `inputKind` per column. The Columns tab and the
-  backend rule read it. No other step guesses a kind.
+### Choice 5: SageMaker roles
 
-## Object sets
+| | A. One role per family, made by CEAP under a permissions boundary (preferred) | B. One role per stage | C. One role per run |
+|---|---|---|---|
+| Quality | a job reads only its family's data | any job reads every family | tightest, IAM delay per run |
+| Effort | 3-4 | 1 | 4-5 |
+| Verdict | **Preferred** | Fails isolation | Not now |
 
-Lane K owns the import change.
+Registry, event serving and big tables keep revision 1's verdicts: CEAP
+`MODEL#` is the truth with model packages mirrored; real-time endpoints
+with async for video; SageMaker XGBoost on the full train window,
+exported to `trees.json`.
+
+## The SageMaker path in full
+
+### Jobs
+
+Images are AWS-published. Each one is pinned by digest in
+`deep/images.json`; phase 0 picks each tag and records its digest.
+Registries in us-east-1: `683313688378` (SageMaker XGBoost and
+scikit-learn) and `763104351884` (Deep Learning Containers).
+
+| Step | API | Image | Instance (default, then fallback) | Quota it needs | Reads | Writes |
+|---|---|---|---|---|---|---|
+| Window export | `glue:startJobRun.sync` | recipe job, new entry `deep/export.py` | `G.1X`, 2 workers | Glue | the target block's Iceberg feature table (written by today's code), joined on the entity key to the text and object columns of the source table, which today's feature code drops | `sagemaker/<familyId>/<runId>/target/{train,calibration,test}/*.parquet`, `manifest.json` |
+| Embeddings | Bedrock `InvokeModel`, batch, async | none | none | Bedrock model access | export output | `e_` columns beside the export |
+| xgboost (tabular, multi-class, `embed_xgboost`) | `createTrainingJob.sync`; 8 settings as a tuning job | `sagemaker-xgboost` 1.7-1 in script mode, entry `deep/xgb.py` | `ml.m5.xlarge`, `ml.m5.4xlarge` past 20 GB | training `ml.m5.*` (15 for xlarge) | export | `models/<recipeId>/<version>/trees.json`, scores |
+| finetune | `createTrainingJob.sync` | `pytorch-training` GPU DLC, entry `deep/train.py` | text, image `ml.g5.xlarge` then `ml.g4dn.xlarge`; video `ml.g5.2xlarge` | GPU training, 1 per type | export plus objects in place | `model.tar.gz`, scores, checkpoints |
+| embed_kmeans | `createTrainingJob.sync` | `sagemaker-scikit-learn` 1.2-1 CPU, entry `deep/segments.py` | `ml.m5.xlarge` | training `ml.m5.xlarge` | export | groups, ARI numbers |
+| Judge step | `glue:startJobRun.sync` | recipe job, new entry `blocks/judge_step.py` | `G.1X`, 2 workers | Glue | scores, export test window, Glue candidate's `trees.json` | train output with every candidate |
+| Batch scoring of networks | `createTransformJob` | `pytorch-inference` CPU DLC (GPU after the raise), `deep/infer.py` | `ml.m5.xlarge`; `ml.g4dn.xlarge` after the raise | transform `ml.m5.xlarge` 4; GPU transform 0 today | score input JSONL | today's score table shape |
+| Batch scoring of SageMaker trees | today's score job | unchanged | unchanged | Glue | `trees.json` | unchanged |
+| Endpoint | `CreateModel`, `CreateEndpointConfig`, `CreateEndpoint` | `pytorch-inference` GPU DLC, `deep/infer.py` | `ml.g5.xlarge`, then `ml.m5.xlarge` | endpoints `ml.g5.xlarge` 1-2, `ml.m5.xlarge` 30 | `model.tar.gz` | scores per call |
+| Async (video) | endpoint with `AsyncInferenceConfig` | as endpoint | as endpoint | as endpoint | request in S3 | `sagemaker/<familyId>/async/`, SNS |
+| Video probe | `createProcessingJob` | `pytorch-training` CPU DLC with FFmpeg (checked in phase 0; else a pinned static `ffprobe` in the bundle) | `ml.m5.xlarge` | CPU processing | objects | probe columns |
+
+Every training job: `VpcConfig` with private subnets, `EnableNetworkIsolation`
+false for CEAP's own code (it writes scores to S3 through the gateway) and
+true for apps, `StoppingCondition.MaxRuntimeInSeconds` at twice the
+estimate, managed spot with `CheckpointS3Uri` when the spot quota is above
+0, and tags `ceap:stage`, `ceap:family`, `ceap:recipe`, `ceap:run`.
+
+### Data flow and how scores come back
 
 ```mermaid
 flowchart LR
-  O[S3 prefix<br/>owner's bucket] --> L[ceap-stage-objects-list<br/>Glue: list and probe]
-  M[Manifest CSV or JSONL<br/>optional] --> L
-  L --> T[Iceberg table<br/>one row per object]
-  T --> PR[Profile job<br/>kinds, sizes, groups]
-  L -.video probe.-> SP[SageMaker Processing<br/>ffprobe, CPU]
+  F[Iceberg feature<br/>or object table] --> X[Export, Glue]
+  X --> T[target/ train,<br/>calibration, test]
+  T --> J1[Training job]
+  O[Objects in place] --> J1
+  J1 --> SC[scores/ calibration,<br/>test, row_id, raw]
+  J1 --> MD[models/recipe/version/]
+  SC --> JS[Judge step, Glue]
+  T --> JS
+  JS --> TO[train output<br/>measured per candidate]
 ```
 
-- A new import source kind, `objects`, takes `prefix` and an optional
-  `manifest` key. The import role gets read on the prefix only, as for
-  a URL import (spec 43).
-- Image probing (size, format) runs in Glue with Pillow. Video probing
-  (duration, frame rate) needs `ffprobe`, which Glue does not ship; it
-  runs as a SageMaker Processing job on a CPU instance with a pinned
-  public DLC image that has FFmpeg. The Glue job writes the list; the
-  processing job writes the probe columns; the import joins them.
-- The data version stores `manifestSha256` and `objectCount`.
+- Every exported row has a `row_id` (SHA-256 of the entity key, label time
+  and span). A job writes `scores/{calibration,test}.parquet` with
+  `row_id` and one raw score per class. An app job with network isolation
+  writes the same files to `/opt/ml/output/data`; the judge reads them from
+  `output.tar.gz`.
+- The judge step joins scores to the exported test window on `row_id`. A
+  missing or extra row, or a score that is not a finite number, fails the
+  candidate with the counts ("scored 39,812 of 40,000 test rows").
 
-## Understanding non-tabular columns
+### How the gate judges them
 
-Lane E owns `jobs/src/ceap_jobs/embed/` (new) and the brief inputs.
+- Per candidate: `fit_isotonic` on the calibration scores (per class for
+  multi-class), the rule from `build_rule` on the exported train window,
+  `apply_rule` on the test window, `build_cells`, then `judge_cells` and
+  `decide` (binary), `trust/multiclass.py` (multi-class), today's rank
+  measures and bar (`gainAtBudget` at least 0.02, calibration error at most
+  0.05), or ARI at least 0.8 (segment). All imported from today's modules,
+  which do not change.
+- A tabular-only candidate that fits Glue is today's `learn` run as is;
+  the judge re-scores its test window with today's `score_rows` from its
+  `trees.json` and calibrator, so every candidate is compared on the same
+  rows.
+- Pairwise winner: `build_cells` with candidate A as the model and B as the
+  rule, then `judge_cells`; the complex one wins only with the main gap's
+  lower bound above 0. Order: `xgboost`, `embed_xgboost`, `finetune`;
+  tabular k-means, `embed_kmeans` (20 split seeds for the ARI gap).
+- Too-good for media: a metadata-only XGBoost on the object's own columns;
+  at or above `LEAK_AUC` the candidate fails as a leak.
+- The judge writes `measured` with `kind: "candidates"`; `judge.go` gains a
+  branch for that kind and keeps its other branches as they are.
 
-- **Embedding step.** One shared job, `embed/job.py`, writes an
-  embedding table per column, model and data version:
-  `__emb_<columnHash>_<modelHash>_v<dataVersion>`. Rows are keyed by
-  the SHA-256 of the value (text) or of the object's ETag (media), so a
-  value is embedded once across versions and recipes.
-- Under 50,000 values it calls `InvokeModel` with at most 8 calls in
-  flight. At or above it, it submits a Bedrock batch inference job
-  (`CreateModelInvocationJob`) with JSONL in S3 and waits.
-- Each text value passes the personal guard first. A value that holds
-  a personal value is not sent and counts as skipped.
-- **Groups.** k-means on a 5,000-value sample, k from 2 to 8 by
-  silhouette, two seeds; stable when the two runs agree on at least 80%
-  of pairs (spec 48c's check). Bedrock (temperature 0) names each group
-  from at most 5 values, through the guarded client. Images and clips
-  are named from their image or a middle frame.
-- **Brief lines.** The brief reads the groups as facts. Code writes the
-  counts and shares; Bedrock writes only the group names.
-- **Drift.** The monitor reads the share of new rows per group against
-  the train window's shares, by the same population stability index as
-  tabular drift.
+### IAM roles
+
+| Role | Who uses it | Can do | Cannot do |
+|---|---|---|---|
+| `ceap-<stage>-sm-boundary` (permissions boundary) | every family and app role | the most any SageMaker role may do: read lake and owner object prefixes, write `sagemaker/` and `models/`, pull ECR, write logs and metrics, KMS decrypt through grants | IAM, other buckets, internet |
+| `ceap-<stage>-sm-broker` (Lambda) | creates and updates family roles | `iam:CreateRole`, `PutRolePolicy`, `DeleteRole` only on `role/ceap/<stage>/sm/*` with `iam:PermissionsBoundary` set to the boundary; KMS `CreateGrant` for those roles | any other IAM path; pass a role |
+| `/ceap/<stage>/sm/<familyId>` | jobs of one family | read `sagemaker/<familyId>/*` and the family's object prefixes; write `sagemaker/<familyId>/*` and `models/<recipeId>/*` of the family's recipes | another family's data |
+| `/ceap/<stage>/app/<installId>` | one app install's jobs | read and write that install's run prefixes only, through channels | everything else; network (isolation) |
+| Recipe state machine role (changed) | starts jobs | `sagemaker:CreateTrainingJob`, `Describe*`, `Stop*` on `ceap-<stage>-*`; `iam:PassRole` on `role/ceap/<stage>/sm/*` and `app/*` with `iam:PassedToService` `sagemaker.amazonaws.com` | other jobs, other roles |
+| `ceap-<stage>-endpoints` (Lambda) | endpoint lifecycle | create, update, delete `endpoint/ceap-<stage>-*`; PassRole as above; Application Auto Scaling | other endpoints |
+| Recipe events lane (changed) | per-event calls | `sagemaker:InvokeEndpoint` on `endpoint/ceap-<stage>-*` | anything else |
+| `ceap-<stage>-bedrock-batch` | Bedrock batch jobs | read and write `embed/` | other prefixes |
+
+Family roles trust `sagemaker.amazonaws.com` with `aws:SourceAccount`. The
+broker reconciles each family's role when a recipe or object prefix is
+added and once a day. CDK assertion tests check the boundary, the broker's
+path and boundary conditions, and PassRole's service condition.
+
+### Serving and registry
+
+- SageMaker tree versions: `trees.json`, served by today's jobs and Go
+  scorer, unchanged.
+- Networks and `embed_xgboost`: Batch Transform on CPU `ml.m5.xlarge`
+  until a GPU transform quota exists; one `deep/infer.py` (with the
+  calibrator) runs in the training job, in `model.tar.gz` and on the
+  endpoint, so the three paths share code.
+- Per event: `recipeevents/lane.go` gains one branch. For a `sagemaker`
+  version it calls `services/internal/models/recipefeatures/` (codes,
+  clock, history from online feature items, embedding, calibrator), then
+  Go trees for a SageMaker tree version or the endpoint for a network.
+  Glue tree versions keep today's code path.
+- Endpoints sync from `MOVE#` after the move, tagged with the version. With
+  endpoint quota 1-2 the update is rolling, blue/green only when the quota
+  holds a copy; alarms on errors, latency p99 and model latency roll back.
+  The lane refuses when the tag differs from `LIVE`.
+- Model packages in `ceap-<stage>-<recipeId>` sync from `MOVE#`
+  asynchronously; a daily check reverts drift.
+
+### Failure modes
+
+| Failure | What CEAP does | What the person sees |
+|---|---|---|
+| Quota 0 or too low | preflight refuses before spend | "GPU training quota for ml.g5.xlarge is 0; ask for 1" on the recipe and Settings |
+| `ResourceLimitExceeded` at start | the Map retries at 30 s, 2 min, 8 min, then fails the candidate | the candidate failed to start, others judged |
+| Slot taken | waits on `SMSLOT#` up to 30 min, then fails the candidate | "waited for a SageMaker slot" |
+| Spot interruption | SageMaker resumes from the checkpoint | the run's spot interruptions on the card |
+| Over `MaxRuntimeInSeconds` | the job stops; the candidate fails | "stopped at twice its estimate" |
+| Image pull or digest missing | preflight checks the digest; a pull error fails the candidate | the image named |
+| `AccessDenied` on S3 or KMS | the candidate fails; a self-check records it | the role and prefix named |
+| Missing rows or non-finite scores | the judge fails the candidate | the counts |
+| No candidate passes | the champion stays | each failed check in words |
+| Endpoint update fails | rollback; `LIVE` keeps the new version, the lane refuses until the tag matches; self-check after 30 min | "the endpoint still serves version N" |
+| Budget would pass | preflight refuses | the limit and what is left |
+| Bedrock throttling | backoff, then batch inference | wall time only |
+
+### Cost lines (noted, not deciding)
+
+Recorded per run from billable seconds and the price list read at build:
+training instance hours (spot savings shown), tuning jobs, Batch Transform
+hours, endpoint hours per day while it exists, processing hours, Bedrock
+tokens, images and video seconds, Glue export and judge DPU hours, S3
+storage of exports and checkpoints, CloudWatch logs, and the interface VPC
+endpoints, which bill per hour per zone whether or not a job runs (eight
+endpoints in two zones; about 0.01 USD an hour each, an estimate).
+
+## Phase 0: prove SageMaker works on dev
+
+Phase 0 runs before 51i. It changes no Glue code and no Lambda scorer
+behaviour. Its code is new files under `jobs/src/ceap_jobs/deep/`, which
+lane S keeps; its stack is a separate CDK stack `ceap-<stage>-sm-phase0`
+with one temporary family role under the boundary, removed at the end. It
+fits today's quotas.
+
+Data no phase 0 code is tuned on: one existing dev tabular family with a
+passed Glue classify model, chosen by the phase 0 worker and named only in
+the report; and for text, the NHTSA vehicle complaints file (a US
+government work; field names, row count and licence checked at load), with
+its narrative column and its crash flag as the label. Neither is a 51p
+proof family.
+
+| Step | What runs | Quota | Fallback | Pass bar |
+|---|---|---|---|---|
+| P0.1 tabular XGBoost | export of the Glue model's own windows (same cuts and feature names from its run output), then `sagemaker-xgboost` on `ml.m5.xlarge`, full train window, scoring calibration and test in the job | training `ml.m5.xlarge` (15) | none needed | test AUC within 0.01 of the Glue model's on the same test rows; `trees.json` read by today's Go registry code in a test gives the booster's scores within 1e-5 on 1,000 rows; every test row scored |
+| P0.2 text fine-tune | `pytorch-training` GPU DLC, a pinned base of about 100M parameters with a commercial licence, cached in the artifacts bucket; time split on the complaint date; scoring in the job; judged by today's `judge_cells` in the new judge entry | GPU training `ml.g5.xlarge` (1) | `ml.g4dn.xlarge` (1) | completes under 3 hours; every test row scored; the judge runs and its AUC gap lower bound over the category rule is above 0 |
+| P0.3 batch scoring | CPU Batch Transform of 20,000 new rows with `deep/infer.py` | transform `ml.m5.xlarge` (4) | scoring inside a training job in `score` mode (GPU or CPU training quota) | scores of 1,000 rows shared with the job within 1e-3 of the in-job scores; today's score table shape |
+| P0.4 endpoint | real-time endpoint with the P0.2 model; 200 calls | endpoints `ml.g5.xlarge` (1-2) | `ml.m5.xlarge` (30) | scores within 1e-3 of in-job scores; latency p50 and p99 recorded, p99 under 1 s on GPU; endpoint, config and model deleted and `DescribeEndpoint` returns not found |
+| P0.5 isolation | `iam simulate-principal-policy` for the temporary family role on another family's prefix, and a live read from a 1-minute job | none | none | denied in both |
+
+Phase 0 measures and reports: wall time and billable seconds per job,
+cost per job from the price list, AUC parity with Glue, score parity of
+trees, transform and endpoint, endpoint latency and cold start, spot
+quota and interruptions, the exact quota names used, the image digests,
+and the cleanup proof. Report: `docs/proof/51-phase0.md`.
+
+Estimated cost (list prices to read at run time; estimates): P0.1 under
+0.5 USD (about 0.5 hour of `ml.m5.xlarge` plus a Glue export); P0.2 2-5 USD
+(2-3 hours of `ml.g5.xlarge` on demand, less on spot); P0.3 about 0.3 USD;
+P0.4 1-2 USD (about 1 hour of `ml.g5.xlarge`); judge, logs and S3 under
+1 USD. **About 5-9 USD, up to 15 USD with one rerun of each step.** Dev has
+spent 43.62 USD this month against its 20 USD alert budget, so phase 0 runs
+only after the owner sets the dev compute limit.
+
+## Input kinds, object sets and embeddings
+
+As revision 1, with these folds:
+
+- Lane K: `profile/kinds.py`, `kinds.json`, the event-time column
+  (Requirement 1.6) and segment rows (Requirement 2.2). `profile/job.py`
+  gets an append-only call; it is the profile job, not Glue training.
+- Lane E: video spans of at most 30 seconds go to `InvokeModel` on the
+  multimodal model, longer ones to `StartAsyncInvoke` with segmentation,
+  averaged (Nova embeddings user guide, read 2026-12-24). One patterns file
+  `ingest/personal/patterns.json` is read by `ingest/personal/text.go` and
+  `personal/detect.py`; a matched value is masked and the rest embedded.
+  Language detection: `lingua-language-detector` (Apache-2.0), pinned.
 
 ## The backend rule
 
-Lane J owns `services/internal/models/modelrecipe/backend.go` (new). Go
-computes it in the data block; Python reads the result.
+Lane J owns `modelrecipe/backend.go`.
 
 ```text
-kinds   = input kinds of the recipe's features (from the profile)
-rows    = labelled rows in train + calibration (from the target block)
-sample  = estimated Arrow bytes of the weighted sample
-objects = total bytes of objects in the train window
+rows   = labelled rows in train + calibration, before any sampling
+bytes  = rows x (tabular columns + embedding dims) x 8
+glueFit = rows <= 5,000,000 and bytes <= 2 GB
 
-if pinned: check the pin against the table below, refuse with reason
-if kinds == {tabular}:
-    if rows_sampled <= 5,000,000 and sample <= 2 GB: [xgboost/glue]
-    else:                                             [xgboost/sagemaker]
-else:
-    cands = []
-    if tabular in kinds: cands += [xgboost/<by size>]  on tabular features only
-    cands += [embed_xgboost/<by size of tabular + embedding columns>]
-    cands += [finetune/sagemaker, instance by kind and objects]
+if pinned: check the pin, refuse with reason
+if kinds == {tabular} and label binary and glueFit: today's Glue flow
+if kinds == {tabular}: [xgboost/sagemaker]
+else by purpose:
+  classify, event, rank: [xgboost on tabular only: glue if glueFit else sagemaker]
+                         + [embed_xgboost/sagemaker] + [finetune/sagemaker GPU]
+  segment:   [today's k-means on tabular only] + [embed_kmeans/sagemaker]
+  forecast:  [embed_xgboost/sagemaker]   (image, video refused)
 ```
 
-Instances for `finetune` (a table in code, by kind):
+## Registry, health and the card
 
-| Kind | Default | When objects or rows are large |
-|---|---|---|
-| text | `ml.g5.xlarge` | over 2,000,000 rows: `ml.g5.2xlarge` |
-| image | `ml.g5.xlarge` | over 50 GB: `ml.g5.2xlarge` |
-| video | `ml.g5.2xlarge` | over 200 GB: `ml.g5.4xlarge` |
+Lane R. `MODEL#` fields as Requirement 9.2. `card.json` = AX's `ModelView`
+parts plus the 51 fields (Requirement 10.1); chart kinds `confusion`,
+`saliency`, `clip_frames` join AX's list. The `ModelView` builder reads the
+card first and AX's recorded outputs second. Glue versions get a card too,
+built by reading their existing outputs; nothing in the Glue jobs writes
+it. Health: the existing `HEALTH#<ref>` record, with `embedding_share`
+items in `Drift.Features`.
 
-These sizes are chosen defaults, not measured; the proofs record the
-wall time of each run so the table can be checked. The dev account has
-quota 1 for `ml.g5.xlarge` training (read 2026-12-24); the quotas for
-`ml.g5.2xlarge` and `ml.g5.4xlarge` training were not read, and lane S
-reads them first. The preflight (Requirement 5.7) refuses a run when
-the quota is 0.
+## Budget gate
 
-The output, in the data block, is:
-
-```json
-{
-  "backend": {
-    "inputs": {"kinds": ["tabular", "text"], "rows": 812345, "sampleBytes": 412000000, "objectBytes": 0},
-    "candidates": [
-      {"learner": "xgboost", "backend": "glue", "features": "tabular"},
-      {"learner": "embed_xgboost", "backend": "glue", "embedding": "amazon.titan-embed-text-v2:0"},
-      {"learner": "finetune", "backend": "sagemaker", "instance": "ml.g5.xlarge"}
-    ],
-    "why": "The features hold text, so CEAP tries the table alone, text embeddings with trees, and a fine-tuned text model."
-  }
-}
-```
-
-The numbers in this example are invented.
-
-## Training
-
-### Runner and state machine
-
-- `runner.go` gains `KindSageMaker = "sagemaker"`. A handler of that
-  kind returns a `CreateTrainingJob` request, its USD and minutes for
-  the gate.
-- `recipe-states.ts` `BlockKind` gains one branch: `$prep.kind =
-  'sagemaker'` goes to a gate, then `arn:aws:states:::sagemaker:createTrainingJob.sync`,
-  then `Collect`, the same shape as `RunGlue` (`recipe-states.ts:233-250`).
-- A train block with several candidates runs them as a Map state over
-  `$prep.candidates`, each its own Glue or SageMaker task with its own
-  gate reserve. At most 2 SageMaker jobs run at once (a setting).
-- `Collect` reads each candidate's output and writes one train block
-  output with every candidate.
-
-### Inputs written by the target block
-
-- Tabular and text: `executions/<runId>/target/{train,calibration,test}/*.parquet`
-  with `entity_key`, `label_time`, `label`, `weight`, `rule`, the
-  feature columns and the text columns.
-- Image and video: the same files with `object_uri` instead of the
-  object. The job reads objects from the owner's prefix.
-- The test window is never sampled (today's rule).
-
-### Learners
-
-- **xgboost on Glue:** today's `column_train`, unchanged.
-- **xgboost on SageMaker:** the built-in XGBoost image, pinned by digest,
-  with `tree_method` `hist`, the same 8-setting search run as a
-  hyperparameter tuning job picked on the weighted calibration log
-  loss, then a small CEAP step in the same job loads the booster and
-  writes `trees.json` with `save_model` JSON, read by
-  `learn.load_predictor` as today.
-- **embed_xgboost:** the embedding step fills the columns; the feature
-  table gains `e_<column>_<i>` columns (Titan v2 at 256 dimensions, a
-  setting); `list_features` adds the `e_` prefix; then xgboost on the
-  backend the size picks. The version stores `embedding.json` (model
-  id, dimensions, normalise, input rules).
-- **finetune:** CEAP code in `jobs/src/ceap_jobs/deep/` on the PyTorch
-  DLC: a pre-trained encoder plus a small head that also takes the
-  numeric features. It trains on the train window, stops early on the
-  calibration window's loss, then scores calibration and test and
-  writes raw scores per row. Video samples 16 frames per clip evenly.
-  Mixed precision on GPU; checkpoints to S3 for spot.
-- **app:** an app's own training image and entry (Requirement 11).
-
-### Judge
-
-Every candidate's scores go through the same `judge_cells` path:
-calibration by `fit_isotonic` on calibration scores, cells from test
-scores, rule from `build_rule`. The winner rule (Requirement 7.3) runs a
-paired bootstrap on the same 1,000 resamples of the test cells for each
-pair of passed candidates, in the order `xgboost`, `embed_xgboost`,
-`finetune`, and keeps the simpler one unless the more complex one's gap
-lower bound is above 0.
-
-## Serving
-
-```mermaid
-flowchart LR
-  L[LIVE pointer] --> K{artifact}
-  K -->|trees.json| BS[Batch score job<br/>Glue] & GO[Go scorer Lambda]
-  K -->|trees.json + embedding.json| EM[Embed new rows] --> BS
-  K -->|model.tar.gz| BT[Batch Transform] 
-  K -->|model.tar.gz, event lane| EP[Real-time endpoint<br/>or async for video]
-  GO --> OS[Online scorer<br/>dedup, opt-out, arbiter]
-  EP --> OS
-```
-
-- The score block reads the champion's `artifacts` and picks the path.
-  A `finetune` model's batch path is `CreateTransformJob` with the
-  score input written as JSONL, one record per row.
-- **Endpoint lifecycle** is owned by `services/cmd/endpoints` (new):
-  it reacts to `MOVE#` writes and recipe changes, and creates, updates
-  (blue/green with `AutoRollbackConfiguration` on the endpoint's alarm)
-  or deletes `ceap-<stage>-<recipeId>`. The online scorer gets the
-  endpoint name from the `LIVE` item.
-- **Async** for video writes the result to
-  `executions/<runId>/score/async/` and notifies an SNS topic that the
-  recipe events Lambda reads.
-- **Parity:** each proof scores 200 rows by both paths and compares
-  (Requirement 8.7).
-
-## Registry, lineage and the card
-
-### `MODEL#` fields
-
-```go
-type Model struct {
-    // today's fields stay
-    Kind         string            // tabular, text, image, video, mixed
-    Learner      string            // xgboost, embed_xgboost, finetune, app
-    Backend      string            // glue, sagemaker
-    Artifacts    []Artifact        // {Key, Type: trees|tar|embedding|card|app}
-    DataVersion  int
-    SnapshotID   string
-    ManifestSHA  string
-    CodeVersion  string
-    JobARN       string
-    Embedding    *EmbeddingSpec
-    ServingModes []string          // batch, event
-    PackageARN   string
-}
-```
-
-Every read of an older item fills absent fields with zero values, and
-the card shows "not recorded". Writes stay put-if-absent.
-
-### Model packages
-
-- One model package group per recipe, `ceap-<stage>-<recipeId>`, made
-  on the first SageMaker-served version.
-- The accept block registers the package with the container digest,
-  `model.tar.gz`, and the metrics file (`card.json`) as model metrics.
-- `move.go` sets the approval status after each move. A daily check
-  compares each package's status with CEAP's state and reverts a
-  difference.
-- SageMaker lineage is used through the package: training job to
-  package. CEAP's own `LINEAGE#data#<dataset>#<version>` items index
-  the other direction (data version to model versions).
-
-### The card (read by the Models page)
-
-The judge block writes `models/<recipeId>/<version>/card.json` and its
-schema `contracts/card.json`. Fields are as Requirement 10.1. The
-`evaluation.chart` value tells the Models page (owned by fix round AX)
-which chart to draw; milestone 51 adds no page code beyond the recipe
-page sentence. Kind-specific parts:
-
-| Kind | `explanations` | `examples` |
-|---|---|---|
-| tabular | top 8 drivers by gain (`rank_drivers`) | rows with masked personal values |
-| text | top 20 tokens or phrases by integrated gradients (finetune) or by gain on embedding groups (embed_xgboost) | text cut to 280 characters, guarded |
-| image | 6 saliency maps (Grad-CAM) stored as PNG | object keys with a thumbnail URL signed for 15 minutes |
-| video | 6 clips with the frames that drove the score | object keys with frame thumbnails |
-
-`HEALTH#<recipeId>#<version>` gets one point per score run from the
-monitor block.
-
-## Code apps
-
-- `manifest.go` adds runtimes `sagemaker` (train block: `image`, `entry`,
-  `instance`) and `sagemaker-endpoint` (score block: `endpoint`,
-  `inputs`, `output`).
-- A `sagemaker` app trains in CEAP's SageMaker role and VPC with no
-  internet, as a CEAP candidate, and is judged by the same gate.
-- An endpoint app is called by the score block through the
-  `ceap-<stage>-block-endpoint-<region>` role, which may only
-  `sagemaker:InvokeEndpoint` on the endpoint named in the installed
-  manifest. The install calls it once with a contract-test row.
+Integrator. `org.Limiter` gains `StageComputeUSD`, read from
+`CEAP_COMPUTE_USD`, from the stage config `limits.computeUsd`. Every task
+reserves its estimate against it; Glue tasks also keep today's
+`StageGlueUSD` check, unchanged. The endpoints Lambda reserves each
+endpoint's next-day hours at 00:00 UTC and settles. Preflight refuses a
+run that would pass what is left. With no `computeUsd` set, no SageMaker or
+Bedrock batch task starts. The owner sets the figure; the spec chooses none.
 
 ## Self-checks
 
-`services/internal/platform/api/selfcheck_models.go` (new) adds issues
-to `selfIssues` through one line in `selfcheck_issues.go`
-(integrator).
-
-| Check | When | Issue label (example) |
-|---|---|---|
-| backend drift | after a train run | "CEAP trained on Glue but the rule now picks SageMaker: the sample hit the driver cap" |
-| dropped input | after a train run | "A text column was in the recipe but no candidate read it" |
-| champion not ahead | after accept and each score run | "The live model no longer beats the baseline" |
-| complex winner not separated | after accept | "A fine-tuned model is live though trees on embeddings were as good" |
-| resource missing | daily | "GPU quota for ml.g5.xlarge training is 0; ask for 1" |
-| package drift | daily | "A model package's approval was changed outside CEAP and was set back" |
-
-## AWS resources each new path adds (for the Pipeline diagram)
-
-| Path | Resources (standard AWS icon) |
-|---|---|
-| Object sets | AWS Glue job `ceap-<stage>-objects-list`; Amazon SageMaker Processing job (video probe); Amazon S3 (owner's prefix, read only); S3 Tables (object table) |
-| Embeddings | AWS Glue job `ceap-<stage>-embed`; Amazon Bedrock (`InvokeModel`, batch inference job); IAM role `ceap-<stage>-bedrock-batch`; Amazon S3 prefix `embed/` |
-| SageMaker training | Amazon SageMaker training job and hyperparameter tuning job; IAM role `ceap-<stage>-sagemaker-<region>`; VPC private subnets, security group, VPC endpoints `sagemaker.api`, `sagemaker.runtime`, `ecr.api`, `ecr.dkr`, `sts`, `logs`, `bedrock-runtime` (S3 gateway exists); Amazon ECR images (AWS DLC, pulled, not hosted); AWS Step Functions branch in `ceap-<stage>-recipe` |
-| Registry | SageMaker Model Registry model package groups; Amazon DynamoDB items `MODEL#`, `LINEAGE#`, `HEALTH#` |
-| Batch serving | SageMaker Batch Transform job; SageMaker model |
-| Event serving | SageMaker real-time endpoint and endpoint config; Application Auto Scaling target and policy; SageMaker async inference with Amazon SNS topic `ceap-<stage>-async-scores`; AWS Lambda `ceap-<stage>-endpoints`; Amazon CloudWatch alarms per endpoint |
-| Apps | IAM role `ceap-<stage>-block-endpoint-<region>` |
-| Self-checks | Amazon EventBridge Scheduler daily rule for the resource check |
+Lane Q, as Requirement 12, including a read-only measure of today's tree
+event path against batch on sampled rows, shown as a quality issue when
+the gap passes 1e-5, with no change to that path.
 
 ## Proof datasets
 
-| Kind | Dataset | Licence | Size | Recipe from the owner's words (example) |
+Checked 2026-12-24.
+
+| Kind | Dataset | Licence (checked) | Size | Recipes from the owner's words (examples) |
 |---|---|---|---|---|
-| Text | Consumer Complaint Database, US Consumer Financial Protection Bureau | US government work, public domain | several million rows; the exact count is measured at load and written in the proof report | "Which complaints end with relief for the consumer?" |
-| Image | EuroSAT RGB (Helber et al., 2019) | MIT (stated in the dataset's repository README) | 27,000 JPEG images, 64x64, 10 classes | "Which images show a residential area?" |
-| Video | HMDB51 (Kuehne et al., 2011) | to confirm before load; the proof stops with `question` if it does not allow this use | 6,766 clips, 51 actions, about 2 GB (estimate) | "Which clips show a person riding a bike?" |
+| Text | CFPB Consumer Complaint Database | US government work, public domain | measured at load | binary "Which complaints end with relief?"; rank "Which to review first?"; event on new complaints |
+| Image | EuroSAT RGB (Helber et al., 2019) | MIT, from the repository README; Copernicus Sentinel data terms apply | 27,000 images, 10 classes of 2,000-3,000 | multi-class "Which land use does each image show?"; segment "Which groups of images look alike?" |
+| Video | MEVA, Known Facility 1 (Kitware, IARPA) | CC BY 4.0, from `mevadata.org/resources/MEVA-data-license.txt`; actors signed consent forms (MEVA paper, arXiv 2012.00914) | 1,443 annotated 5-minute videos, 201 GB, in `s3://mevadata-public-01/drops-123-r13/`; 35,174 activity spans in the `kitware-meva-training` annotations; 16 activity types with at least 834 spans | multi-class "Which activity does each segment show?" |
 
-Nobody tunes for them: the rule settings are frozen before the first
-load (Requirement 13.4). The proofs keep `classify` binary, because the
-gate is binary today; a multi-class gate is an open question.
-
-## Cost (noted, not deciding)
-
-Estimates for one proof run each, from list prices to read again at
-build: text fine-tune about 1-3 GPU hours on `ml.g5.xlarge`; image about
-1-2; video about 3-6. Embeddings: text at Titan v2's 0.02 USD per 1M
-tokens (`prices.go:45`); images and video at the price list's rate,
-read at build. An endpoint costs while the event lane is on. The proof
-report records the measured cost per run.
+- HMDB51 is out: its clips come from films and web video, so the lab's
+  CC BY 4.0 notice cannot cover them, and at about 133 clips per class no
+  class passes the minimums.
+- With the split at 0.6 and 0.8, a class needs about 834 spans for 500 in
+  train and 100 in test (estimate; the run measures it). The other types
+  fold into `other`.
+- The MEVA manifest (key, span, activity) is made from the public
+  annotation YAML by the data owner's one-off step, written in the proof
+  report; it is input data, not CEAP code. MEVA uses the `time` split;
+  EuroSAT, with no time, uses `hash`.
 
 ## Correctness properties
 
-1. The backend rule is a pure function of kinds, rows and bytes; the
-   same inputs give the same candidates (property test).
-2. The rule never reads a name: a test renames every family, table and
-   column of a fixture and gets the same output.
-3. Every candidate's judge numbers come from `judge_cells` on the same
-   test cells (one code path, a test that fails on a second judge).
-4. A passed complex candidate wins only with a separated gap (property
-   test on synthetic scores).
-5. The `LIVE` pointer stays the only writer of package approval
-   (test: a console change is reverted and recorded).
-6. Batch and event scores agree within the tolerance (each proof).
-7. No new job role can write outside its prefixes (CDK assertion tests).
+1. The backend rule and the split are pure functions (property tests).
+2. No rule reads a name: a renamed fixture gives the same output.
+3. Every SageMaker candidate's numbers come from the judge step, which
+   calls today's gate functions (a test fails on a second judge path).
+4. A complex candidate wins only with a separated gap.
+5. The registry sync is the only writer of package approval.
+6. SageMaker versions agree batch and event within the tolerance.
+7. No role can read or write outside its prefixes (CDK assertion tests).
+8. **The Glue path is unchanged:** a golden test trains, judges and scores
+   a fixed tabular fixture before and after each lane's push and compares
+   the outputs byte for byte (except timestamps); `git diff` of the frozen
+   Glue files (listed in tasks.md) is empty at every lane's done check.
 
 ## Risks
 
-- GPU batch transform quota is 0 on dev today; the image and video
-  proofs need a raise before 51.P (owner action, Requirement 14.4).
-- Fine-tuning on 27,000 small images or 6,766 clips may not beat the
-  embedding candidate; that is a valid result, and the proof still
-  passes when one candidate passes the gate.
-- Bedrock batch inference has a minimum record count per job; small
-  sets use `InvokeModel`, so both paths need tests.
-- The existing `card_rule` (`brain/outcome.py:302-315`) names domain
-  columns in its words; it predates this milestone and is out of scope,
-  but lane J must not copy it.
+- GPU transform and processing quota is 0 on dev; networks score in batch
+  on CPU until the raise (pending since 2026-12-24).
+- A DLC may lack a video span decoder (51s, 5-8 more days for a custom
+  image).
+- EuroSAT may trip the media too-good check if file size alone predicts
+  the class; the proof reports it rather than changing the rule.
+- MEVA spans near a time cut may share frames with spans across it; the
+  report measures how many.
+- Interface VPC endpoints bill all month (cost line above).
 
 ## Files and owners
 
-| Area | Files (new unless marked) | Lane |
-|---|---|---|
-| Shared contracts and schema | `api/openapi.yaml` (changed), `modelrecipe/recipe.go`, `check.go` (changed: feature kind, pins), `modelrecipe/contracts/{card,train,backend}.json`, `jobs/src/ceap_jobs/blocks/contract.py` (changed) | Integrator |
-| Runner and state machine | `modelrecipe/runner/runner.go` (changed: `KindSageMaker`), `infra/lib/recipe-states.ts` (changed), `services/cmd/blockrun/dispatch.go` (changed) | Integrator |
-| Model record | `modelrecipe/store.go` (changed: fields), `modelrecipe/lineage.go` | Integrator |
-| App runtimes | `platform/app/manifest.go` (changed) | Integrator |
-| Self-check hook, doc link check | `platform/api/selfcheck_issues.go` (one line), `scripts/check-docs.sh`, `Makefile` (changed) | Integrator |
-| Input kinds, object sets | `jobs/src/ceap_jobs/profile/kinds.py`, `kinds.json`, `jobs/src/ceap_jobs/ingest/objects.py`, `infra/lib/objects-import.ts` | K |
-| Embeddings, groups, brief facts | `jobs/src/ceap_jobs/embed/`, `infra/lib/embed-job.ts`, `understand/writeup/media.go` | E |
-| SageMaker training | `jobs/src/ceap_jobs/deep/`, `jobs/src/ceap_jobs/blocks/sagemaker.py`, `services/cmd/blockrun/sagemaker.go`, `infra/lib/sagemaker-train.ts` | S |
-| Backend rule, candidates, judge, card | `modelrecipe/backend.go`, `jobs/src/ceap_jobs/blocks/candidates.py`, `jobs/src/ceap_jobs/blocks/card.py`, `jobs/src/ceap_jobs/blocks/train.py` (changed) | J |
-| Serving | `services/cmd/endpoints/`, `services/cmd/blockrun/transform.go`, `services/cmd/scorer/online.go` (changed), `infra/lib/endpoints.ts` | V |
-| Registry sync, health | `modelrecipe/packages.go`, `services/cmd/blockrun/monitor.go` (changed) | R |
-| Apps | `services/cmd/blockrun/apps_endpoint.go`, `apps_sagemaker.go`, `infra/lib/block-endpoint-role.ts` | A |
-| Self-checks | `platform/api/selfcheck_models.go`, `services/cmd/resourcecheck/` | C |
-| Docs | `README.md`, `docs/02-hld.md`, `docs/13-how-ceap-learns.md`, `docs/04-implementation-plan.md` (each lane changes its own sections) | every lane |
+Each file has one lane. Shared files belong to the integrator, who adds
+append-only stubs. **Frozen (no lane edits them):** `brain/outcome.py`,
+`brain/generic.py`, `learn.py`, `trust/bins.py`, `trust/curves.py`,
+`blocks/train.py`, `blocks/rank.py`, `blocks/segment.py`,
+`blocks/forecast.py`, the score jobs under `score/`, `models/registry/`,
+`services/cmd/scorer/`.
+
+| Lane | Files (new unless marked) |
+|---|---|
+| 0, phase 0 | `deep/xgb.py`, `deep/train.py`, `deep/infer.py`, `deep/export.py`, `deep/images.json`, `infra/lib/sm-phase0.ts` (removed after), `docs/proof/51-phase0.md`; lane S takes the `deep/` files after |
+| I, integrator | `api/openapi.yaml` (append), `modelrecipe/{recipe,check,store,move}.go` (append), `modelrecipe/contracts/{card,train,backend}.json`, `blocks/contract.py` (append), `runner/runner.go` (append), `infra/lib/recipe-states.ts` (new branch; today's path as is), `services/cmd/blockrun/{dispatch,train,judge,accept,score}.go` (append), `platform/app/manifest.go` (append), `platform/org/limits.go` (append), `services/cmd/gate/main.go`, `infra/lib/stage-config.ts` (append), `platform/api/selfcheck_issues.go` (one line), `infra/lib/lake-tables.ts` (append), `scripts/check-docs.sh`, `scripts/check-glue-frozen.sh`, `Makefile` |
+| K, kinds and objects | `profile/kinds.py`, `profile/kinds.json`, `profile/job.py` (append), `ingest/objects.py`, `infra/lib/objects-import.ts` |
+| E, embeddings | `embed/`, `infra/lib/embed-job.ts`, `understand/writeup/media.go`, `ingest/personal/patterns.json`, `ingest/personal/text.go` (reads the file), `personal/detect.py` (reads the file) |
+| S, SageMaker training | `deep/` (from phase 0, plus `segments.py`, `split.py`), `blocks/sagemaker.py`, `services/cmd/blockrun/sagemaker.go`, `services/cmd/smroles/`, `services/internal/models/smslot/`, `infra/lib/sagemaker-train.ts`, `infra/lib/sagemaker-roles.ts` |
+| J, rule, judge, card | `modelrecipe/backend.go`, `blocks/judge_step.py`, `blocks/candidates.py`, `blocks/card.py`, `trust/multiclass.py` |
+| V, serving | `services/internal/models/recipefeatures/`, `recipeevents/lane.go` (one branch), `services/cmd/endpoints/`, `services/cmd/blockrun/transform.go`, `infra/lib/endpoints.ts` |
+| R, registry and health | `modelrecipe/packages.go`, `modelrecipe/lineage.go`, `services/cmd/registrysync/`, `services/cmd/blockrun/monitor.go` (append), `monitor/health.py` (append), `models/health/health.go` (append), AX's `ModelView` builder (append) |
+| A, apps | `services/cmd/blockrun/apps_sagemaker.go`, `apps_endpoint.go`, `infra/lib/app-roles.ts` |
+| Q, self-checks | `platform/api/selfcheck_models.go`, `services/cmd/resourcecheck/` |
+| W, web | `web/src/pages/data/RecipePage.tsx`, `DatasetColumns.tsx`, `SettingsPage.tsx` (changed), `web/src/components/charts/{Confusion,Saliency,ClipFrames}.tsx`, AX's Models page chart switch (append) |
+| P, proofs | `docs/proof/51-*.md` |
+
+Docs: each lane edits only its own sections of `README.md`,
+`docs/02-hld.md`, `docs/13-how-ceap-learns.md` and the 51 row of
+`docs/04-implementation-plan.md`, and rebases before each push.
