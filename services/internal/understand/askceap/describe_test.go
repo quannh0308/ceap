@@ -154,3 +154,15 @@ func TestAColumnsStoredMeaningIsAPassageAndAHiddenColumnNeverIs(t *testing.T) {
 		t.Fatalf("%+v prompt %s", ans, r.model.prompts[0])
 	}
 }
+
+func TestACheckedNumberInTheQuoteStandsAloneUnlessTheQuestionNamesAFilterTheQuoteDoesNot(t *testing.T) {
+	total := describeReplyText("b-analysed", "962,681,221 taxi trips, Jan 2011 to Dec 2016", "It holds 962,681,221 taxi trips, Jan 2011 to Dec 2016.")
+	r, _ := describeRig(total)
+	if ans, _ := r.asker.Ask(context.Background(), briefCall("what does this data hold?", analysedLine)); ans.State != StateAnswered || len(ans.Sources) != 1 || r.model.calls != 1 {
+		t.Fatalf("%+v calls %d", ans, r.model.calls)
+	}
+	r, _ = describeRig(total, planReply(boroughPlan()), "{diff_rides}.")
+	if ans, _ := r.asker.Ask(context.Background(), briefCall("How many Manhattan rides in 2015 and 2016?", analysedLine)); len(ans.Sources) != 0 || ans.SQL == "" {
+		t.Fatalf("a total from the brief answered a filtered count: %+v", ans)
+	}
+}

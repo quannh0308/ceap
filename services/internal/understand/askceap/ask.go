@@ -131,7 +131,7 @@ func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
 		return cannot(id, "The question holds a "+kind+"; CEAP does not search by a personal value."), nil
 	}
 	described, ok := a.describe(ctx, c, id)
-	if ok && !anyDigit.MatchString(described.Text) {
+	if ok && standsAlone(c, &described) {
 		return described, nil
 	}
 	if who := aboutOne(c.Request.Text, c.Scope); who != "" {
@@ -179,16 +179,23 @@ func storedMismatch(c *Call, qid string) string {
 	if i < 0 {
 		return ""
 	}
-	stored := c.Questions[i].Text
+	if named := namedBeyond(c, c.Questions[i].Text); named != "" {
+		return fmt.Sprintf("the stored question %s does not name %s, which this question names; reply with a plan, or cannot when no plan answers it", qid, named)
+	}
+	return ""
+}
+
+// namedBeyond is a number or a known value the free ask names that a text does not, or "" when the text names them all.
+func namedBeyond(c *Call, text string) string {
 	for _, m := range askedNumber.FindAllStringSubmatch(c.Request.Text, -1) {
-		if !containsNumber(stored, m[2]) {
-			return fmt.Sprintf("the stored question %s does not name %s, which this question names; reply with a plan, or cannot when no plan answers it", qid, m[2])
+		if !containsNumber(text, m[2]) {
+			return m[2]
 		}
 	}
 	for _, values := range scopeValueColumns(c.Scope) {
 		for _, v := range values {
-			if len(v) >= minNamedValue && containsWord(c.Request.Text, v) && !containsWord(stored, v) {
-				return fmt.Sprintf("the stored question %s does not name %s, which this question names; reply with a plan, or cannot when no plan answers it", qid, v)
+			if len(v) >= minNamedValue && containsWord(c.Request.Text, v) && !containsWord(text, v) {
+				return v
 			}
 		}
 	}
