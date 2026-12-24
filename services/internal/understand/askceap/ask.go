@@ -130,12 +130,12 @@ func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
 	if kind, found := personal.FindInText(c.Request.Text); found {
 		return cannot(id, "The question holds a "+kind+"; CEAP does not search by a personal value."), nil
 	}
+	if who := aboutOne(c.Request.Text, c.Scope); who != "" {
+		return cannot(id, "The question is about one "+who+"; CEAP has no "+who+" column it may read, and never answers about one row."), nil
+	}
 	described, ok := a.describe(ctx, c, id)
 	if ok && standsAlone(c, &described) {
 		return described, nil
-	}
-	if who := aboutOne(c.Request.Text, c.Scope); who != "" {
-		return cannot(id, "The question is about one "+who+"; CEAP has no "+who+" column it may read, and never answers about one row."), nil
 	}
 	reply, err := a.plan(ctx, c, "")
 	if err != nil {

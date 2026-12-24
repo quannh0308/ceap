@@ -182,3 +182,11 @@ func TestADescriptiveAnswerNeverSpellsANumberInWords(t *testing.T) {
 		t.Fatalf("%+v", ans)
 	}
 }
+
+func TestAQuestionAboutOneRiderGetsCannotBeforeAnyDescriptiveAnswer(t *testing.T) {
+	r, _ := describeRig(describeReplyText("b-analysed", "city taxi trips in New York", "These are taxi trips in New York."))
+	ans, _ := r.asker.Ask(context.Background(), briefCall("How many rides did rider 4412 take?", analysedLine))
+	if ans.State != StateCannot || r.model.calls != 0 {
+		t.Fatalf("%+v calls %d", ans, r.model.calls)
+	}
+}
