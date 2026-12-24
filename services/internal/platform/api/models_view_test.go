@@ -1,10 +1,13 @@
 package api
 
 import (
+	"encoding/json"
 	"strings"
 	"testing"
 
+	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/prove/portfolio"
 )
 
 func TestAModelThatPassedItsGateBeatsItsBaseline(t *testing.T) {
@@ -91,5 +94,68 @@ func TestPluralAndRecipeLinks(t *testing.T) {
 	}
 	if recipeOfLink("/data/f/recipes/r1") != "r1" || recipeOfLink("/data/f/brain") != "" {
 		t.Fatal("recipe link")
+	}
+}
+
+func TestApplyViewPutsTheVerdictOnTheRowOnce(t *testing.T) {
+	v := &gen.ModelView{Ref: "m@f", Kind: optionalText("classifier"), Predicts: optionalText("The order gets a bad review"), ForWhom: optionalText("orders"), UsedBy: &[]gen.ModelViewUse{{}}}
+	v.Verdict = verdictOfMeasure(measure{words: aucWords(0.6, 0.65, "the simple rule"), model: 0.6, baseline: 0.65, higherBetter: true})
+	row := &gen.ModelRow{Ref: "m@f", Verdict: "The rule decides."}
+	applyView(row, v)
+	applyView(row, v)
+	if row.Verdict != "It ranks 60 of 100 pairs the right way round; the simple rule ranks 65. The rule decides." {
+		t.Fatalf("verdict %q", row.Verdict)
+	}
+	if *row.VerdictState != gen.ModelRowVerdictStateLoses || *row.Kind != "classifier" || *row.Used != 1 || *row.Purpose != "The order gets a bad review, for each of the orders" {
+		t.Fatalf("%+v", row)
+	}
+	if hits := modelViewHits(row, v); len(hits) != 0 {
+		t.Fatalf("%q", hits)
+	}
+}
+
+func TestTestWorkAndHiddenRecipeModelsFoldAway(t *testing.T) {
+	live := map[string][]liveRecipe{"f": {{Ref: "recipe:h", Fold: "its recipe is hidden"}, {Ref: "recipe:l"}}}
+	rows := []portfolio.Row{{Ref: "recipe:h", Family: "f", Name: "H"}, {Ref: "recipe:l", Family: "f", Name: "L"}, {Ref: "p", Program: "s50-prog", Name: "Lane model"}}
+	shown, folded := splitFolded(rows, live)
+	if len(shown) != 1 || shown[0].Ref != "recipe:l" || len(folded) != 2 {
+		t.Fatalf("shown %v folded %v", shown, folded)
+	}
+	if foldReason(&folded[0], live) == "" || foldReason(&folded[1], live) == "" {
+		t.Fatal("a folded row says why")
+	}
+}
+
+func TestARuleNamesItsColumnsInWords(t *testing.T) {
+	if got := ruleName("The label rate by pu_location_id in the train window"); got != "the simple rule (the label rate by pu location id in the train window)" {
+		t.Fatalf("%q", got)
+	}
+	if ruleName("") != "the simple rule" {
+		t.Fatal("empty rule")
+	}
+}
+
+func TestANewerRefusedVersionFillsWhatTheLiveJudgeDidNotRecordAndSaysSo(t *testing.T) {
+	var j judged
+	j.Data.Kind = "classify"
+	j.Data.Metrics = map[string]json.RawMessage{
+		"auc": json.RawMessage(`0.79`), "rule_auc": json.RawMessage(`0.72`),
+		"curves": json.RawMessage(`[{"share":0.1,"recall":0.3,"ruleRecall":0.2}]`),
+		"groups": json.RawMessage(`[{"rows":10,"chance":0.1,"observed":0.1},{"rows":10,"chance":0.9,"observed":0.8}]`),
+	}
+	v := &gen.ModelView{Ref: "recipe:r", ForWhom: optionalText("buyers"), Verdict: &gen.ModelViewVerdict{Measure: optionalText("pairs")}}
+	absent := map[string]string{"chart": "none", "examples": "none"}
+	(&Server{}).fillFromNewer(v, []versionJudged{{version: 5, j: j}}, 2, absent)
+	if v.Chart == nil || !strings.Contains(*v.Chart.Source, "version 5, the newest trained (refused); the live version 2 recorded none") {
+		t.Fatalf("%+v", v.Chart)
+	}
+	if v.Examples == nil || len(absent) != 0 {
+		t.Fatalf("examples %+v absent %v", v.Examples, absent)
+	}
+}
+
+func TestWithNoChampionPointerOnlyTheNewestChampionIsLive(t *testing.T) {
+	if n := newestChampion([]registry.Version{{Version: 2, Status: "champion"}, {Version: 1, Status: "champion"}, {Version: 3, Status: "rejected"}}); n != 2 {
+		t.Fatalf("%d", n)
 	}
 }

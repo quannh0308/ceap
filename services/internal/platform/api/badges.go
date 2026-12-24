@@ -198,7 +198,7 @@ func (s *Server) countOpenProposalsOf(ctx context.Context, ids []string) int {
 }
 
 func (s *Server) countModelsAttention(ctx context.Context, unit *string) (int, error) {
-	resp, err := s.ListModels(ctx, gen.ListModelsRequestObject{Params: gen.ListModelsParams{Unit: unit}})
+	resp, err := s.ListModels(context.WithValue(ctx, internalModels{}, true), gen.ListModelsRequestObject{Params: gen.ListModelsParams{Unit: unit}})
 	if err != nil {
 		return 0, err
 	}

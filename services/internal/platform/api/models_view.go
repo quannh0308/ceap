@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"sync"
@@ -92,6 +93,7 @@ func (s *Server) GetModelView(ctx context.Context, req gen.GetModelViewRequestOb
 	}
 	row := &items[at]
 	v := s.buildModelView(ctx, row)
+	applyView(row, &v)
 	s.recordModelViewCheck(ctx, row, &v)
 	return gen.GetModelView200JSONResponse(v), nil
 }
@@ -220,8 +222,11 @@ func ruleName(label string) string {
 	if label == "" {
 		return "the simple rule"
 	}
+	label = snakeName.ReplaceAllStringFunc(label, func(w string) string { return plain.ColumnName(w, "") })
 	return fmt.Sprintf("the simple rule (%s)", strings.ToLower(label[:1])+label[1:])
 }
+
+var snakeName = regexp.MustCompile(`\b[a-z][a-z0-9]*(?:_[a-z0-9]+)+\b`)
 
 // curveOf reads the recorded gains, ROC and precision points of a judge or trust record.
 func curveOf(raw any) []gen.ModelCurvePoint {
@@ -464,6 +469,9 @@ func (s *Server) registryVersions(ctx context.Context, ref string) (out []gen.Mo
 	if view.Champion != nil {
 		champion = view.Champion.Version
 	}
+	if champion == 0 {
+		champion = newestChampion(view.Versions)
+	}
 	out = []gen.ModelViewVersion{}
 	for i := range view.Versions {
 		if i == viewVersions {
@@ -478,13 +486,25 @@ func (s *Server) registryVersions(ctx context.Context, ref string) (out []gen.Mo
 	return out, curves
 }
 
+// newestChampion is the newest version whose status says champion, for a model whose registry holds no champion
+// pointer, or 0.
+func newestChampion(versions []registry.Version) int {
+	best := 0
+	for i := range versions {
+		if versions[i].Status == "champion" && versions[i].Version > best {
+			best = versions[i].Version
+		}
+	}
+	return best
+}
+
 // registryVersion is one registry version on a page: its gate result in words and its measure against the rule.
 func registryVersion(r *registry.Version, champion int) gen.ModelViewVersion {
 	state := stateOfLearned(r.Status)
 	if r.Status == "failed_checks" || r.Status == "no_labels" {
 		state = gen.ModelViewVersionStateFailed
 	}
-	out := gen.ModelViewVersion{Version: ptrOf(r.Version), TrainedAt: optionalText(r.TrainedAt), State: &state, Live: ptrOf(r.Version == champion || (champion == 0 && r.Status == "champion")),
+	out := gen.ModelViewVersion{Version: ptrOf(r.Version), TrainedAt: optionalText(r.TrainedAt), State: &state, Live: ptrOf(r.Version == champion),
 		Reason: optionalText(versionWords(r))}
 	if r.Metrics.AUC > 0 {
 		out.Model = ptrOf(r.Metrics.AUC)
@@ -625,9 +645,12 @@ func (s *Server) addRecipeFacts(ctx context.Context, v *gen.ModelView, row *gen.
 		return
 	}
 	live, err := d.Store.GetLive(ctx, rid)
-	if err != nil {
-		absent["versions"] = "CEAP could not read the recipe's live model."
-		return
+	if err != nil || live.Champion.Version == 0 {
+		var ok bool
+		if live, ok = newestTrained(ctx, d, rid); !ok {
+			absent["versions"] = "This recipe has trained no model yet."
+			return
+		}
 	}
 	ver, err := d.Store.GetVersion(ctx, rid, live.RecipeVersion)
 	if err != nil {
@@ -641,8 +664,12 @@ func (s *Server) addRecipeFacts(ctx context.Context, v *gen.ModelView, row *gen.
 	v.Kind = optionalText(kindOfPurpose(r.Purpose))
 	v.ForWhom = optionalText(mr.UnitPlural(r.Unit.Kind))
 	v.Decision = optionalText(fmt.Sprintf("The recipe %q acts on its scores.", row.Name))
+	state := "live"
+	if row.Decider == "none" {
+		state = "not live"
+	}
 	uses := append(derefUses(v.UsedBy),
-		gen.ModelViewUse{Title: optionalText(row.Name), Link: optionalText("/data/" + family + "/recipes/" + rid), Kind: ptrOf(gen.ModelViewUseKindRecipe), State: optionalText("live")},
+		gen.ModelViewUse{Title: optionalText(row.Name), Link: optionalText("/data/" + family + "/recipes/" + rid), Kind: ptrOf(gen.ModelViewUseKindRecipe), State: optionalText(state)},
 		gen.ModelViewUse{Title: optionalText("Its flows on the Pipeline"), Link: optionalText("/data/" + family + "/pipeline"), Kind: ptrOf(gen.ModelViewUseKindFlow)})
 	v.UsedBy = &uses
 	s.addRecipeVersions(ctx, d, v, rid, live, absent)
@@ -658,9 +685,13 @@ func (s *Server) addRecipeVersions(ctx context.Context, d RecipeDeps, v *gen.Mod
 	}
 	slices.Reverse(models)
 	versions := []gen.ModelViewVersion{}
+	var newer []versionJudged
 	for i := range models[:min(len(models), viewVersions)] {
 		m := &models[i]
 		j, ok := s.readJudged(ctx, d, m.JudgeKey)
+		if ok && m.Version > live.Champion.Version {
+			newer = append(newer, versionJudged{m.Version, m.Passed, j})
+		}
 		state := gen.ModelViewVersionStateRefused
 		if m.Passed {
 			state = gen.ModelViewVersionStatePromoted
@@ -680,6 +711,42 @@ func (s *Server) addRecipeVersions(ctx context.Context, d RecipeDeps, v *gen.Mod
 		}
 	}
 	v.Versions = &versions
+	s.fillFromNewer(v, newer, live.Champion.Version, absent)
+}
+
+type versionJudged struct {
+	version int
+	passed  bool
+	j       judged
+}
+
+// fillFromNewer draws the chart, drivers and examples the live model's judge did not record from the newest version
+// trained after it that did, and says which version they come from, so a refused retrain still shows what it found.
+func (s *Server) fillFromNewer(v *gen.ModelView, newer []versionJudged, live int, absent map[string]string) {
+	for i := range newer {
+		n := &newer[i]
+		tmp := gen.ModelView{ForWhom: v.ForWhom}
+		s.addJudgedFacts(&tmp, &n.j, map[string]string{})
+		state := "refused"
+		if n.passed {
+			state = "passed its check but is not live"
+		}
+		from := fmt.Sprintf("version %d, the newest trained (%s); the live version %d recorded none", n.version, state, live)
+		if v.Chart == nil && tmp.Chart != nil {
+			tmp.Chart.Source = optionalText(from)
+			v.Chart = tmp.Chart
+			delete(absent, "chart")
+		}
+		if (v.Drivers == nil || len(*v.Drivers) == 0) && tmp.Drivers != nil {
+			v.Drivers = tmp.Drivers
+			delete(absent, "drivers")
+		}
+		if v.Examples == nil && tmp.Examples != nil {
+			tmp.Examples.Note = optionalText(derefText(tmp.Examples.Note) + " From " + from + ".")
+			v.Examples = tmp.Examples
+			delete(absent, "examples")
+		}
+	}
 }
 
 func derefUses(p *[]gen.ModelViewUse) []gen.ModelViewUse {

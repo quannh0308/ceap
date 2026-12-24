@@ -962,6 +962,11 @@ per state change (`HEALTHSTATE#<model>`). The program model path writes
 the same record from `score/online.py`. No action role, lake grant or
 program SQL may read a `shadow_` table. Routes: `GET /models/{name}/health`,
 `GET /models/{name}/drift`. MCP read tool: `get_model_health`.
+`GET /models/{name}/view` (MCP `get_model_view`) is one model of any kind
+as a page from its recorded training, gate and run outputs: verdict
+against its baseline, the chart of its kind, drivers, score groups,
+versions, health, lineage and uses; it reads only models on the caller's
+Models list.
 
 **Slice error analysis and the remedy ladder (milestone 40c).** When a
 health record has a flag, the monitor job also runs slice error analysis

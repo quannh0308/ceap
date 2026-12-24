@@ -191,7 +191,7 @@ func (s *Server) readDatasetRows(ctx context.Context) (map[string]int, error) {
 // readAttentionAndWaiting reads the models whose health needs attention and the memos shared and not yet decided.
 func (s *Server) readAttentionAndWaiting(ctx context.Context) (attention, waiting map[string]bool, err error) {
 	attention, waiting = map[string]bool{}, map[string]bool{}
-	models, err := s.ListModels(ctx, gen.ListModelsRequestObject{})
+	models, err := s.ListModels(context.WithValue(ctx, internalModels{}, true), gen.ListModelsRequestObject{})
 	if err != nil {
 		return nil, nil, err
 	}

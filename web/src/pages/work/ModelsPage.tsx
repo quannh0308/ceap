@@ -10,6 +10,7 @@ import { useOpenSource } from './SourcePanel';
 import { HEALTH_WORDS, useCreateMemo, useModels, type ModelRow, type UnitGroup } from './docQueries';
 import { useUnit } from '../../lib/unit';
 import { familyName, readableName } from '../../lib/words';
+import { kindWords, VERDICT_TONES, VERDICT_WORDS } from './ModelViewPage';
 
 function Stake({ row }: { row: ModelRow }) {
   const open = useOpenSource();
@@ -71,17 +72,71 @@ function Health({ row }: { row: ModelRow }) {
   );
 }
 
+/** modelLink is where a Models row opens: the model's own page. */
+export function modelLink(row: ModelRow): string {
+  return `/models/${encodeURIComponent(row.ref)}`;
+}
+
+function VerdictChip({ row }: { row: ModelRow }) {
+  if (!row.verdictState) return null;
+  return <><Chip tone={VERDICT_TONES[row.verdictState]}>{VERDICT_WORDS[row.verdictState]}</Chip><br /></>;
+}
+
 function Row({ row }: { row: ModelRow }) {
   return (
     <tr>
-      <td data-l="Verdict" className="verdict"><Verdict row={row} /></td>
-      <td data-l="Model"><Link to={row.link}><strong>{readableName(row.name)}</strong></Link><br /><span className="muted">{describeWhere(row)}</span></td>
+      <td data-l="Model">
+        <Link to={modelLink(row)}><strong>{readableName(row.name)}</strong></Link> <span className="muted">· {kindWords(row.kind)}</span>
+        <br /><span className="muted">{row.purpose ?? describeWhere(row)}</span>
+      </td>
+      <td data-l="Against its baseline" className="verdict"><VerdictChip row={row} /><Verdict row={row} /></td>
       <td data-l="What decides">{DECIDER_WORDS[row.decider]}</td>
       <td data-l="At stake"><Stake row={row} /></td>
       <td data-l="Health"><Health row={row} /></td>
+      <td data-l="Used by">{usedWords(row)}<br /><Link to={row.link} className="muted">{row.family ? familyName(row.family) : 'Program'}</Link></td>
       <td data-l="Memo"><MakeMemo row={row} /></td>
     </tr>
   );
+}
+
+function usedWords(row: ModelRow): string {
+  const drives = (row.drives ?? []).map((d) => d.title);
+  if (row.used === 0) return 'Nothing uses it yet';
+  if (drives.length > 0) return drives.join(', ');
+  return row.used ? `${row.used} ${row.used === 1 ? 'use' : 'uses'}` : '';
+}
+
+const VERDICT_ORDER = ['loses', 'even', 'not_trained', 'no_baseline', 'beats'];
+const HEALTH_ORDER = ['attention', 'watch', 'not_monitored', 'healthy'];
+
+export type ModelSort = 'stake' | 'verdict' | 'health' | 'name' | 'data';
+
+const rank = (order: string[], v?: string) => (v && order.includes(v) ? order.indexOf(v) : order.length);
+
+/** sortModels orders the rows by the chosen column; stake keeps the server's order, the most at stake first. */
+export function sortModels(rows: ModelRow[], by: ModelSort): ModelRow[] {
+  const out = [...rows];
+  const name = (r: ModelRow) => readableName(r.name).toLowerCase();
+  if (by === 'verdict') out.sort((a, b) => rank(VERDICT_ORDER, a.verdictState) - rank(VERDICT_ORDER, b.verdictState) || name(a).localeCompare(name(b)));
+  if (by === 'health') out.sort((a, b) => rank(HEALTH_ORDER, a.health.state) - rank(HEALTH_ORDER, b.health.state) || name(a).localeCompare(name(b)));
+  if (by === 'name') out.sort((a, b) => name(a).localeCompare(name(b)));
+  if (by === 'data') out.sort((a, b) => (a.family ?? '').localeCompare(b.family ?? '') || name(a).localeCompare(name(b)));
+  return out;
+}
+
+function ModelTable({ rows, groups }: { rows: ModelRow[]; groups?: UnitGroup[] }) {
+  return (
+    <table className="stack">
+      <thead><tr><th>Model</th><th>Against its baseline</th><th>What decides</th><th>At stake</th><th>Health</th><th>Used by</th><th><span className="visually-hidden">Memo</span></th></tr></thead>
+      <tbody><GroupedRows items={rows} groups={groups} /></tbody>
+    </table>
+  );
+}
+
+function Overview({ rows }: { rows: ModelRow[] }) {
+  const n = (state: string) => rows.filter((r) => r.verdictState === state).length;
+  const parts = [`${rows.length} ${rows.length === 1 ? 'model' : 'models'}`, `${n('beats')} beat their baseline`, `${n('even')} not clearly better`, `${n('loses')} lose to it`, `${n('not_trained')} not trained yet`];
+  return <p className="models-overview">{parts.join(' · ')}.</p>;
 }
 
 function ProgramModels() {
@@ -112,7 +167,7 @@ function GroupHead({ group, only }: { group: UnitGroup; only: boolean }) {
   const where = only ? 'All models' : group.unitPath.join(' › ');
   return (
     <tr className="group-head">
-      <th colSpan={6} scope="colgroup">
+      <th colSpan={7} scope="colgroup">
         {where} · {group.pin
           ? <button type="button" className="pin-value" onClick={() => open(group.pin!)} aria-label={`At stake per week of ${where}, ${group.text}: show the source`}>{group.text}</button>
           : <span className="muted">{groupStake(group.text)}</span>}
@@ -134,30 +189,72 @@ function GroupedRows({ items, groups }: { items: ModelRow[]; groups?: UnitGroup[
   );
 }
 
-export function ModelsPage() {
-  const models = useModels(useUnit(), true);
+function SortPicker({ sort, onSort }: { sort: ModelSort; onSort: (s: ModelSort) => void }) {
+  return (
+    <p className="models-tools">
+      <label>Sort by <select value={sort} onChange={(e) => onSort(e.target.value as ModelSort)}>
+        <option value="stake">most at stake</option>
+        <option value="verdict">against its baseline, losses first</option>
+        <option value="health">health, attention first</option>
+        <option value="name">name</option>
+        <option value="data">data</option>
+      </select></label>
+    </p>
+  );
+}
+
+function ShownModels({ rows, groups }: { rows: ModelRow[]; groups?: UnitGroup[] }) {
+  const [sort, setSort] = useState<ModelSort>('stake');
+  if (rows.length === 0) return null;
+  return (
+    <Card label="Models">
+      <Overview rows={rows} />
+      <SortPicker sort={sort} onSort={setSort} />
+      <ModelTable rows={sortModels(rows, sort)} groups={sort === 'stake' ? groups : undefined} />
+      <p className="muted">Health comes from the monitor, which checks each new data version against the data the model learned on.</p>
+    </Card>
+  );
+}
+
+function FoldedModels({ rows }: { rows: ModelRow[] }) {
+  if (rows.length === 0) return null;
+  return (
+    <details className="fold">
+      <summary className="fold-summary">Test and hidden models ({rows.length})</summary>
+      <div className="fold-body">
+        <ModelTable rows={rows} />
+        <ul className="plain-list">{rows.map((r) => <li key={r.ref}>{readableName(r.name)}: folded because {r.foldReason}.</li>)}</ul>
+      </div>
+    </details>
+  );
+}
+
+function ProgramFold() {
   const [showPrograms, setShowPrograms] = useState(false);
   return (
+    <details className="fold" onToggle={(e) => setShowPrograms(e.currentTarget.open)}>
+      <summary className="fold-summary">Program models: details and Train now</summary>
+      <div className="fold-body">{showPrograms && <ProgramModels />}</div>
+    </details>
+  );
+}
+
+const SUBTITLE = 'Every model CEAP learned: the models that predict an outcome first, each with what it predicts and for whom, how it does against the simple baseline it must beat, its health and what uses it, then the models that find things in each dataset (forecast, groups, unusual days, what changed). Open a model for its chart, what drives it, its versions and where it came from. At stake is how many outcomes the action the model ranks expects; only a test with a control group shows that the action works.';
+
+export function ModelsPage() {
+  const models = useModels(useUnit(), true);
+  const items = models.data?.items ?? [];
+  return (
     <div className="page">
-      <PageHeader title="Model portfolio" subtitle="Every model CEAP learned: the models that predict an outcome first, then the models that find things in each dataset (forecast, groups, unusual days, what changed). At stake is how many outcomes the action the model ranks expects: the people it reaches times each one's chance. It is not proof that the action works; only a test with a control group shows that." />
+      <PageHeader title="Model portfolio" subtitle={SUBTITLE} />
       {models.isPending && <Skeleton label="Listing every model" />}
       {models.isError && <ErrorState error={models.error} onRetry={() => void models.refetch()} />}
-      {models.data && models.data.items.length === 0 && <EmptyState title="No outcome model yet" text="Open a dataset and press Learn on What CEAP learned." />}
+      {models.data && items.length === 0 && <EmptyState title="No outcome model yet" text="Open a dataset and press Learn on What CEAP learned." />}
       <ReplayNote data={models.data} />
-      {models.data && models.data.items.length > 0 && (
-        <Card label="Models">
-          <table className="stack">
-            <thead><tr><th>Verdict</th><th>Model</th><th>What decides</th><th>At stake</th><th>Health</th><th><span className="visually-hidden">Memo</span></th></tr></thead>
-            <tbody><GroupedRows items={models.data.items} groups={models.data.groups} /></tbody>
-          </table>
-          <p className="muted">Rows with the most at stake come first. Health comes from the monitor, which checks each new data version against the data the model learned on; open it for the drift per feature.</p>
-        </Card>
-      )}
+      <ShownModels rows={items.filter((r) => !r.folded)} groups={models.data?.groups} />
+      <FoldedModels rows={items.filter((r) => r.folded)} />
       <FinderRuns />
-      <details className="fold" onToggle={(e) => setShowPrograms(e.currentTarget.open)}>
-        <summary className="fold-summary">Program models: details and Train now</summary>
-        <div className="fold-body">{showPrograms && <ProgramModels />}</div>
-      </details>
+      <ProgramFold />
     </div>
   );
 }

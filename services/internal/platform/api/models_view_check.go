@@ -68,9 +68,29 @@ func (s *Server) checkModelViews(ctx context.Context, rows []gen.ModelRow) []gen
 	ctx = withBrainCache(ctx)
 	views := inOrder(len(rows), func(i int) gen.ModelView { return s.buildModelView(ctx, &rows[i]) })
 	for i := range rows {
+		applyView(&rows[i], &views[i])
 		s.recordModelViewCheck(ctx, &rows[i], &views[i])
 	}
 	return views
+}
+
+// applyView puts what a model's page found on its Models row: its kind, what it predicts for whom, its verdict
+// against its baseline as a state and as the row's first words, and how many things use it.
+func applyView(row *gen.ModelRow, v *gen.ModelView) {
+	row.Kind = v.Kind
+	if p := derefText(v.Predicts); p != "" && derefText(v.ForWhom) != "" {
+		row.Purpose = optionalText(fmt.Sprintf("%s, for each of the %s", p, derefText(v.ForWhom)))
+	}
+	if v.Verdict != nil && v.Verdict.State != nil {
+		state := gen.ModelRowVerdictState(*v.Verdict.State)
+		row.VerdictState = &state
+	}
+	if words := verdictWords(v); words != "" && !strings.Contains(row.Verdict, words) {
+		row.Verdict = words + ". " + row.Verdict
+	}
+	if v.UsedBy != nil {
+		row.Used = ptrOf(len(*v.UsedBy))
+	}
 }
 
 // recordModelViewCheck records the check of one model page under its family, where the Quality page shows it; a page

@@ -23,6 +23,8 @@ type liveRecipe struct {
 	Recipe                                mr.Recipe
 	// Trained is a recipe with no live model whose flows trained one: Live then names its newest trained model.
 	Trained bool
+	// Fold says why the list folds the model away: its recipe is hidden or test work; "" for a listed model.
+	Fold string
 }
 
 // familyRef is a model's ref with its family, as every family model row is listed, so one pack model learned in two
@@ -119,9 +121,6 @@ func (s *Server) recipeFamilies(ctx context.Context, reach access.Reach, rows []
 // liveOf1 is the live model pointer of one listed recipe, or false for a test, hidden or finder recipe or one with no
 // live model.
 func liveOf1(ctx context.Context, d RecipeDeps, sum mr.Summary) (liveRecipe, bool) {
-	if sum.Hidden || isTestRecipe(sum.RecipeID, sum.Title) {
-		return liveRecipe{}, false
-	}
 	live, err := d.Store.GetLive(ctx, sum.RecipeID)
 	trained := err != nil || live.Champion.Version == 0
 	if trained {
@@ -138,7 +137,14 @@ func liveOf1(ctx context.Context, d RecipeDeps, sum mr.Summary) (liveRecipe, boo
 	if _, _, finder := finderOf(r); err != nil || finder {
 		return liveRecipe{}, false
 	}
-	return liveRecipe{RecipeID: sum.RecipeID, Purpose: sum.Purpose, Ref: recipeModelRef(r), Live: live, Recipe: r, Trained: trained}, true
+	fold := ""
+	switch {
+	case sum.Hidden:
+		fold = "its recipe is hidden"
+	case isTestRecipe(sum.RecipeID, sum.Title):
+		fold = "its recipe is test work"
+	}
+	return liveRecipe{RecipeID: sum.RecipeID, Purpose: sum.Purpose, Ref: recipeModelRef(r), Live: live, Recipe: r, Trained: trained, Fold: fold}, true
 }
 
 // newestTrained is a pointer to the newest model a recipe's flows trained, for a recipe with no live model.
@@ -209,9 +215,6 @@ func (s *Server) recipeModelRows(ctx context.Context, live map[string][]liveReci
 	for _, recipes := range live {
 		for i := range recipes {
 			lr := &recipes[i]
-			if lr.Trained {
-				continue
-			}
 			taken := func(r portfolio.Row) bool { return r.Ref == lr.Ref }
 			if !slices.ContainsFunc(listed, taken) && !slices.ContainsFunc(todo, func(t *liveRecipe) bool { return t.Ref == lr.Ref }) {
 				todo = append(todo, lr)
@@ -233,12 +236,20 @@ func (s *Server) recipeModelRow(ctx context.Context, lr *liveRecipe) portfolio.R
 	if m := s.championMetric(ctx, d, lr.RecipeID, lr.Live.Champion.Version); m != "" {
 		verdict = "Live model: " + m + ". " + verdict
 	}
+	decider := "model"
+	if lr.Trained {
+		decider = "none"
+		verdict = fmt.Sprintf("Not live: its flows trained model version %d and no one has accepted a model of this recipe yet.", lr.Live.Champion.Version)
+		if m := s.championMetric(ctx, d, lr.RecipeID, lr.Live.Champion.Version); m != "" {
+			verdict += " Its newest model: " + m + "."
+		}
+	}
 	health := portfolio.Health{State: "not_monitored", Reason: "No score run has checked this model on new data yet."}
 	if line, ok := monitorLine(runs); ok {
 		health = portfolio.Health{State: "healthy", Reason: line}
 	}
 	return portfolio.Row{Ref: lr.Ref, Name: lr.Title, Path: "learned", Family: lr.Family, Version: lr.Live.Champion.Version,
-		Outcome: plain.Units(plain.Text(mr.TargetWords(lr.Recipe)), mr.UnitPlural(lr.Recipe.Unit.Kind)), Verdict: verdict, Decider: "model", Health: health,
+		Outcome: plain.Units(plain.Text(mr.TargetWords(lr.Recipe)), mr.UnitPlural(lr.Recipe.Unit.Kind)), Verdict: verdict, Decider: decider, Health: health,
 		AtStake: portfolio.AtStake{Unit: mr.UnitPlural(lr.Recipe.Unit.Kind), Text: "not counted for a recipe yet"},
 		Link:    "/data/" + lr.Family + "/recipes/" + lr.RecipeID}
 }

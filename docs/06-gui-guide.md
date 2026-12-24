@@ -251,16 +251,35 @@ page. Each page has its own address, so you can share a link to it.
   remove; a number you type is marked "typed, not pinned", also in
   print. Export PDF prints each block with a footer: the pin, the data
   versions and the run time. Delete takes a report off the list.
-- **Models** is the model portfolio: one row per model, the verdict first
-  (for example "The rule decides: the model finds 2.8% more than the rule
-  (a relative gain), and the bar is 10%"), then what decides, the actions
-  it drives, what is at stake over the action's window and per week, and
-  its health. The health chip opens **Models > model**, the model
-  health page. Since milestone 41e the rows group by owning unit: each
-  group starts with the unit path and the at stake per week of its
-  models, for example "Example Group › Retail › Orders and delivery ·
-  about 3.6 bad reviews spotted early a week", and the total opens its
-  source.
+- **Models** is the model portfolio: one row per model of every kind. Each
+  row says what the model predicts and for whom, its kind, a chip for how it
+  does against the simple baseline it must beat (Beats its baseline, Not
+  clearly better, Loses to its baseline, No baseline, Not trained yet) and
+  the measure sentence that backs it, for example "It ranks 58 of 100 pairs
+  the right way round; the simple rule ranks 51", then what decides, what is
+  at stake, its health and what uses it. A summary line counts the models by
+  verdict. Sort by most at stake (the default, grouped by owning unit with
+  the at stake per week of each unit), by verdict with losses first, by
+  health with attention first, by name or by data. Models of hidden or test
+  recipes fold away under "Test and hidden models", each with why. A model
+  that a recipe's flows trained but no one accepted yet is listed as "Not
+  live". The model name opens **Models > model page**; the health chip opens
+  the model health page.
+- **Model page** (`/models/<ref>`, since fix round AX) answers for any model
+  kind, from recorded training, gate and run outputs only: what it predicts
+  and for whom; how good it is against its baseline in plain words, with
+  bars for the model and the baseline; the chart for its kind (gains, ROC
+  and precision from one recorded curve for a yes or no model, the backtest
+  of what happened against the forecast, its range and the baseline for a
+  forecast, group sizes and what sets each group apart for a group model);
+  what drives it; examples as counts per score group, never who; its
+  versions as a timeline with why each was promoted or refused, and a
+  compare view of any two; its health with the last training and scoring
+  runs, their time and cost; where it came from (data versions, split, job,
+  code); and where it is used. A block with no record is not drawn and is
+  named under "Not recorded for this model" with why. The model kind field
+  drives which chart shows, so a new kind fills the same page. CEAP checks
+  every model page and row itself (see the Quality page).
 - **Model health** (Models > model, or Model health on a model card in What
   CEAP learned) leads with a verdict, then the five loop 2 steps as cards,
   then Data drift per feature (a bar per feature, sorted, with a thin line

@@ -61,19 +61,19 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	rows = append(rows, programRows...)
 	rows = append(rows, datasetRows...)
 	live := s.liveRecipes(ctx, reach, rows)
-	rows = shownModels(append(rows, s.recipeModelRows(ctx, live, rows)...))
-	out := gen.ModelList{Items: inOrder(len(rows), func(i int) gen.ModelRow {
-		row := convertModelRow(&rows[i])
-		if !strings.HasPrefix(rows[i].Ref, "recipe:") {
-			row.Health = s.healthLine(ctx, rows[i].Ref, row.Health)
-		}
-		row.Unit = optional(s.modelUnit(ctx, rows[i].Family, rows[i].Program, rows[i].Ref))
-		return row
-	})}
-	out.Items = nameApart(out.Items)
+	shown, folded := splitFolded(append(rows, s.recipeModelRows(ctx, live, rows)...), live)
+	internal, _ := ctx.Value(internalModels{}).(bool)
+	if internal {
+		folded = nil
+	}
+	out := gen.ModelList{Items: nameApart(s.convertModelRows(ctx, shown))}
+	foldedItems := s.convertModelRows(ctx, folded)
+	for i := range foldedItems {
+		foldedItems[i].Folded, foldedItems[i].FoldReason = ptrOf(true), optional(foldReason(&folded[i], live))
+	}
 	if req.Params.Unit == nil {
-		s.checkModelsSurface(ctx, live, out.Items)
-		if skip, _ := ctx.Value(skipViewChecks{}).(bool); !skip {
+		s.checkModelsSurface(ctx, live, append(slices.Clone(out.Items), foldedItems...))
+		if skip, _ := ctx.Value(skipViewChecks{}).(bool); !skip && !internal {
 			s.checkModelViews(ctx, out.Items)
 		}
 	}
@@ -84,7 +84,50 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 		}
 		out.Groups = &groups
 	}
+	out.Items = append(out.Items, foldedItems...)
 	return gen.ListModels200JSONResponse(out), nil
+}
+
+// internalModels marks a list read inside CEAP, such as a badge count, which leaves out folded models and page checks.
+type internalModels struct{}
+
+func (s *Server) convertModelRows(ctx context.Context, rows []portfolio.Row) []gen.ModelRow {
+	return inOrder(len(rows), func(i int) gen.ModelRow {
+		row := convertModelRow(&rows[i])
+		if !strings.HasPrefix(rows[i].Ref, "recipe:") {
+			row.Health = s.healthLine(ctx, rows[i].Ref, row.Health)
+		}
+		row.Unit = optional(s.modelUnit(ctx, rows[i].Family, rows[i].Program, rows[i].Ref))
+		return row
+	})
+}
+
+// splitFolded sorts the rows a list shows and folds away test work and the models of hidden or test recipes, which a
+// list shows apart.
+func splitFolded(rows []portfolio.Row, live map[string][]liveRecipe) (shown, folded []portfolio.Row) {
+	for i := range rows {
+		if isTestRecipe(rows[i].Program, rows[i].Name) || foldReason(&rows[i], live) != "" {
+			folded = append(folded, rows[i])
+			continue
+		}
+		shown = append(shown, rows[i])
+	}
+	portfolio.Sort(shown)
+	portfolio.Sort(folded)
+	return shown, folded
+}
+
+// foldReason says why a row is folded away, "" for a row the list shows.
+func foldReason(r *portfolio.Row, live map[string][]liveRecipe) string {
+	for i := range live[r.Family] {
+		if lr := &live[r.Family][i]; lr.Ref == r.Ref && lr.Fold != "" {
+			return lr.Fold
+		}
+	}
+	if isTestRecipe(r.Program, r.Name) {
+		return "it is test work"
+	}
+	return ""
 }
 
 // readPortfolioRows reads the learned and the program rows side by side.
@@ -102,13 +145,6 @@ func (s *Server) readPortfolioRows(ctx context.Context, reach access.Reach) (lea
 	}()
 	wg.Wait()
 	return learned, programs, errors.Join(learnedErr, programErr)
-}
-
-// shownModels are the portfolio rows every list shows, sorted: test work is left out by the one test predicate.
-func shownModels(rows []portfolio.Row) []portfolio.Row {
-	rows = slices.DeleteFunc(rows, func(r portfolio.Row) bool { return isTestRecipe(r.Program, r.Name) })
-	portfolio.Sort(rows)
-	return rows
 }
 
 func listedFamilies(rows []portfolio.Row) map[string]bool {
