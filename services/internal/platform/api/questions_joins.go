@@ -58,11 +58,11 @@ func (s *Server) storyJoins(ctx context.Context) ([]joinLink, error) {
 	}
 	var out []joinLink
 	for _, main := range mains {
-		enriched, err := cube.ReadEnriched(ctx, s.deps.Home.Blobs, main)
-		if err != nil || len(enriched) == 0 {
+		f, _, err := s.loadFamily(ctx, main)
+		if err != nil {
 			continue
 		}
-		if f, _, err := s.loadFamily(ctx, main); err == nil {
+		if enriched, err := s.familyEnriched(ctx, f); err == nil && len(enriched) > 0 {
 			out = append(out, s.familyJoins(ctx, f, enriched)...)
 		}
 	}
