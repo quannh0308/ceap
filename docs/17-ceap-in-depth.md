@@ -308,7 +308,13 @@ Pipeline tab's **Flows CEAP runs** shows each flow with its trigger,
 last and next run, typical time, cost per run and per month, and the
 steps that wait for you, then at most 3 proposed flows, dashed. An
 admin can switch to the engineer view for AWS icons, resource names
-and console links. Each flow is bound to the CDK stacks, and a test
+and console links. A recipe flow opens with a diagram drawn from its
+newest run record: business stages with their outcomes for an owner,
+and for an engineer an AWS architecture diagram of the state machine,
+the Lambda function or Glue job that ran each step, and each S3
+bucket, S3 Tables table, DynamoDB table or other resource the steps'
+own calls read or wrote (see the high-level design, "Flow diagrams
+from the run record"). Each flow is bound to the CDK stacks, and a test
 fails when the two drift
 ([spec 45](../.kiro/specs/45-see-your-pipelines/requirements.md)).
 

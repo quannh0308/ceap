@@ -189,7 +189,40 @@ page. Each page has its own address, so you can share a link to it.
   An admin sees a **Customer view / Engineer view** switch: the engineer
   view shows AWS icons, resource and state names and an **Open in AWS
   console** link. The menu count names each step that waits for you
-  once. Below, **How CEAP read your data** folds the loop 1 cards
+  once.
+- **A recipe flow** (learn, pick targets, try a change, answer each
+  event) opens with its verdict and next step, for example "Practice
+  run of 24 Dec 2026: worse than the baseline. Don't send yet", then
+  the model it runs on with a link. A **diagram** follows, drawn from
+  the newest run record. In the Customer view it shows the business
+  stages in order with what each did: "Score: 17,472 scored", "Choose:
+  15,190 kept, 140 picked", "Send and measure: 280 on the list,
+  Practice: nothing sent, Worse than baseline: 10.7%". It names no AWS
+  service, and a stage opens the card that explains it. In the Engineer
+  view the diagram is an AWS architecture diagram with the official AWS
+  Architecture Icons. The AWS Step Functions state machine is a group
+  box with its real name and the steps in order. On the left is what
+  ran each step: one AWS Lambda function that runs several steps is
+  drawn once, with an arrow to each step, and an AWS Glue job by its
+  job name. On the right is every AWS resource the steps' own calls
+  read or wrote, such as Amazon S3 buckets, Amazon Athena tables and
+  Amazon DynamoDB tables. A step or resource that no run record names
+  is dashed and marked "proposed". A step opens its row in the table
+  under the diagram. "The diagram in words" gives the same content as
+  text. On a phone the stage diagram stacks, and the architecture
+  diagram scrolls sideways inside its own box. Under the diagram stay
+  the count funnel, the stage cards with honest ticks (Send reads done
+  only when a list left CEAP, Accept only when a model went live), the
+  past runs and, in the Engineer view, the table of what ran each step
+  with its rows, time, cost, outputs, run record and console link.
+
+  ![A recipe flow in the Customer view](images/gui/pipeline-customer.png)
+
+  ![The same flow in the Engineer view](images/gui/pipeline-engineer.png)
+
+  ![The Engineer view on a phone](images/gui/pipeline-engineer-phone.png)
+
+  Below, **How CEAP read your data** folds the loop 1 cards
   (problem framing, ingest and parse, EDA, clean and resolve, insights,
   label and features, baseline vs model, decision policy). The old
   Model health loop is now the steps of the two model flows. Each

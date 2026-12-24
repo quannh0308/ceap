@@ -1226,6 +1226,68 @@ CEAP keeps one tree of **org units** per deployment. The root is the
   from Glue `DPUSeconds` at 0.44 USD a DPU-hour, labelled "measured
   from the job run".
 
+### Flow diagrams from the run record (built 2026-12-24)
+
+Each recipe flow on the Pipeline tab draws a diagram on top of its
+cards. The diagram is built on the server from the recipe's blocks and
+the newest run record, and nothing is drawn by hand for a family.
+
+- **What a run records.** The block runner records, for each block,
+  what ran it: the Lambda function by its own name, or the Glue job by
+  its job name. It also records every AWS resource the block's own SDK
+  calls read or wrote. `services/internal/platform/touch` is an AWS SDK
+  middleware on the block runner's clients. For each call it reads the
+  service and the resource the call names (an S3 bucket and its top
+  folder, a DynamoDB table, the tables after FROM and JOIN in an Athena
+  query, a Lambda function, a Glue job, an SNS topic, an SQS queue, a
+  Bedrock model, an EventBridge bus, and so on). It keeps each resource
+  and direction once, at most 40 a block, on `BlockState.Ran.Touches`
+  in the run record. A call writes unless its operation reads (Get,
+  Describe, List, Query, Scan, Head, Select, Retrieve, Search, Lookup).
+  A Glue job's own reads happen in Python and are not recorded, so the
+  diagram shows only the job and the output the runner collects.
+- **The diagram object.** `GET /families/{id}/flows` gives an engineer
+  `Flow.diagram`: the Step Functions state machine and its state
+  (in use or proposed), one node per step, one per function or job
+  that ran steps, one per resource, and edges for runs, reads and
+  writes. A node is in use when a run record names it, else proposed.
+  The customer response has no diagram. Its stage diagram comes from
+  the steps' stages, counts and honest ticks, with no AWS names.
+- **Self-check.** CEAP's Pipeline check reads the same diagram object
+  the page draws. It records as a quality issue a step that ran but
+  whose record names nothing that ran it, a function, job or resource
+  that no step's record names, and a recipe flow that ran but has no
+  diagram.
+- **Icons.** The page uses the official AWS Architecture Icons. The
+  build copies them from the checksum-pinned AWS icon package
+  (`docs/figures/build.py`, `PACKAGE_URL` and `PACKAGE_SHA256`) into
+  `web/dist/aws-icons` (`web/scripts/aws-icons.mjs`), so the app serves
+  them itself and loads none from another site. The repository holds no
+  icon file. AWS's terms on the icon page
+  (https://aws.amazon.com/architecture/icons/) say: "We allow customers
+  and partners to use these toolkits and assets to create architecture
+  diagrams." CEAP uses them only that way, unchanged. When the package
+  is missing, the page shows a plain glyph instead.
+
+Which AWS service runs what in a recipe flow, as the dev run records
+named it on 2026-12-24:
+
+| Flow | State machine | Step | Runs on | Reads | Writes |
+|---|---|---|---|---|---|
+| Learn | `ceap-<stage>-recipe-train` | Read the data, Build the features, Judge, Accept | Lambda `ceap-<stage>-blockrun` | DynamoDB `ceap-<stage>-state`, the S3 artifacts bucket | the S3 artifacts bucket |
+| Learn | `ceap-<stage>-recipe-train` | Mark the target, Train the model | Glue job `ceap-<stage>-recipe` | the S3 artifacts bucket | the S3 artifacts bucket |
+| Pick targets | `ceap-<stage>-recipe-score` | Score each unit | Lambda `ceap-<stage>-blockrun` | DynamoDB state, S3 Tables tables in `ceap-<stage>-tables` through Athena (the score or forecast table, and the family's data table) | the S3 artifacts bucket |
+| Pick targets | `ceap-<stage>-recipe-score` | Store, Watch, Drop who may not be asked, Pick | Lambda `ceap-<stage>-blockrun` | DynamoDB state, the S3 artifacts bucket, S3 Tables tables (the cube, the anomaly table, some in the personal table bucket) | the S3 artifacts bucket |
+| Pick targets | `ceap-<stage>-recipe-score` | Hold some back to measure | Lambda `ceap-<stage>-recipe-arm` | DynamoDB state, the S3 artifacts bucket, the recipe's arm secret in Secrets Manager | the S3 artifacts bucket, the arm secret |
+| Pick targets | `ceap-<stage>-recipe-score` | Send the list | Lambda `ceap-<stage>-blockrun` | DynamoDB state, the S3 artifacts bucket | the S3 artifacts bucket, DynamoDB state, and it starts the Glue job `ceap-<stage>-recipe-lists` |
+| Pick targets | `ceap-<stage>-recipe-score` | Measure the result | Lambda `ceap-<stage>-blockrun` | DynamoDB state, the S3 artifacts bucket, S3 Tables tables | DynamoDB state, the S3 artifacts bucket |
+
+Most steps run on one Lambda function, `ceap-<stage>-blockrun`. The
+diagram draws it once, with an arrow to each step it runs, and the
+data nodes show how the steps differ. The table is what the records
+named; a new block or service shows up in the diagram from its own
+calls, with no change to the page.
+
 ## 5. Model training
 
 <picture><source media="(max-width: 700px)" srcset="figures/models-narrow.svg"><img src="figures/models.svg" alt="How CEAP learns, repairs and scores: one training path in Glue"></picture>
