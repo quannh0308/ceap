@@ -145,7 +145,10 @@ More, with the drawn pictures: [CEAP in depth](docs/17-ceap-in-depth.md#architec
   the first programs, measured results, use case packs, the code map,
   architecture and tech stack.
 - [Specs](.kiro/specs): one folder per milestone; spec 50 is
-  [model pipelines that pick targets](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md).
+  [model pipelines that pick targets](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md),
+  and spec 51, planned, is
+  [learn from any kind of data](.kiro/specs/51-learn-from-any-kind-of-data/requirements.md)
+  (text, images and video on Glue and SageMaker).
 - [Implementation plan](docs/04-implementation-plan.md): every milestone,
   its effort and its state.
 - [Why CEAP](docs/11-why-ceap.md) and [CEAP for a retail bank](docs/14-for-banks.md).
