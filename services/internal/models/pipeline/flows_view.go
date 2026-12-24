@@ -237,10 +237,25 @@ func resultVerdict(f *Flow, lead string) *Verdict {
 		return &Verdict{Words: lead + ": " + lowerFirst(strings.TrimSuffix(accept.Reason, ".")) + ".", Next: "The live model stays as it was.", Tone: ToneNeutral}
 	case accept != nil:
 		return &Verdict{Words: lead + ": the new model is live.", Tone: ToneGood}
+	case measured(f) != "":
+		return &Verdict{Words: lead + ": " + measured(f), Next: "Its check names no baseline, so CEAP does not call it better or worse.", Tone: ToneNeutral}
 	case unsent:
 		return &Verdict{Words: lead + ": done, nothing sent.", Next: "No result to compare yet.", Tone: ToneNeutral}
 	}
 	return &Verdict{Words: lead + ": done.", Tone: ToneNeutral}
+}
+
+// measured is the result a finished measure step states, without its lead sentence on how it measured, or "".
+func measured(f *Flow) string {
+	m := stepOf(f, modelrecipe.BlockMeasure)
+	if m == nil || m.State != StepDoneState || m.Text == "" {
+		return ""
+	}
+	text := m.Text
+	if i := strings.Index(text, ". "); i > 0 && strings.HasPrefix(strings.ToLower(text), "practice") {
+		text = text[i+2:]
+	}
+	return lowerFirst(text)
 }
 
 func stepOf(f *Flow, block string) *FlowStep {

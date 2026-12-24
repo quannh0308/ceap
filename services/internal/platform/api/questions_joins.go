@@ -1,12 +1,15 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"log/slog"
 	"maps"
 	"slices"
 	"strings"
+	"sync"
+	"time"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/access"
@@ -28,9 +31,14 @@ func (s *Server) addJoinLinks(ctx context.Context, id string, out *gen.DatasetQu
 	if s.deps.Home.Blobs == nil {
 		return
 	}
-	links, err := s.storyJoins(ctx)
+	all, err := s.storyJoins(ctx)
 	if err != nil {
 		slog.WarnContext(ctx, "reading the story joins for the links failed", "dataset", id, "error", err)
+		return
+	}
+	links, err := s.visibleJoins(ctx, all.joins)
+	if err != nil {
+		slog.WarnContext(ctx, "reading the tables the caller sees failed", "dataset", id, "error", err)
 		return
 	}
 	if out.Links == nil {
@@ -44,33 +52,80 @@ func (s *Server) addJoinLinks(ctx context.Context, id string, out *gen.DatasetQu
 			mergeJoin(out.Links, j.from, swapPairs(j.pairs), "A story joins this table as an outside table.")
 		}
 	}
-	main, err := s.familyMain(ctx, id)
-	if err == nil {
-		s.recordSurfaceCheck(ctx, main, "links-"+id, "Tables and links", joinLinkHits(id, links, *out.Links))
-	}
+	s.recordSurfaceCheck(ctx, cmp.Or(all.mains[id], id), "links-"+id, "Tables and links", joinLinkHits(id, links, *out.Links))
 }
 
-// storyJoins reads, for each family the caller may see, the loaded outside tables its story joins.
-func (s *Server) storyJoins(ctx context.Context) ([]joinLink, error) {
-	mains, err := s.familyMains(ctx)
-	if err != nil {
-		return nil, err
+// joinsFor is how long a read of every family's story joins is kept: a join changes only when a story's outside
+// table loads, so a page shows a new join within this time.
+const joinsFor = 10 * time.Minute
+
+// storyJoinsRead is every family's story joins, read once as the system, with each table's family main table.
+type storyJoinsRead struct {
+	at    time.Time
+	joins []joinLink
+	mains map[string]string
+}
+
+var joinsCache struct {
+	mu   sync.Mutex
+	read storyJoinsRead
+}
+
+// storyJoins is every family's story joins, read as the system and kept for joinsFor; visibleJoins then keeps the
+// ones the caller may see.
+func (s *Server) storyJoins(ctx context.Context) (storyJoinsRead, error) {
+	now := s.deps.Now()
+	joinsCache.mu.Lock()
+	hit := joinsCache.read
+	joinsCache.mu.Unlock()
+	if !hit.at.IsZero() && now.Sub(hit.at) < joinsFor {
+		return hit, nil
 	}
-	var out []joinLink
-	for _, main := range mains {
-		f, _, err := s.loadFamily(ctx, main)
+	sys := access.WithReach(ctx, access.SystemReach)
+	mains, err := s.familyMains(sys)
+	if err != nil {
+		return storyJoinsRead{}, err
+	}
+	read := storyJoinsRead{at: now, mains: mains}
+	for _, main := range slices.Compact(slices.Sorted(maps.Values(mains))) {
+		f, _, err := s.loadFamily(sys, main)
 		if err != nil {
 			continue
 		}
-		if enriched, err := s.familyEnriched(ctx, f); err == nil && len(enriched) > 0 {
-			out = append(out, s.familyJoins(ctx, f, enriched)...)
+		if enriched, err := s.familyEnriched(sys, f); err == nil && len(enriched) > 0 {
+			read.joins = append(read.joins, s.familyJoins(sys, f, enriched)...)
+		}
+	}
+	joinsCache.mu.Lock()
+	joinsCache.read = read
+	joinsCache.mu.Unlock()
+	return read, nil
+}
+
+// visibleJoins are the joins whose two tables the caller may both see.
+func (s *Server) visibleJoins(ctx context.Context, joins []joinLink) ([]joinLink, error) {
+	if s.deps.Catalog == nil || len(joins) == 0 {
+		return joins, nil
+	}
+	datasets, err := s.deps.Catalog.ListDatasets(ctx, access.ReachOf(ctx))
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]bool{}
+	for i := range datasets {
+		seen[datasets[i].ID] = true
+	}
+	var out []joinLink
+	for _, j := range joins {
+		if seen[j.from] && seen[j.to] {
+			out = append(out, j)
 		}
 	}
 	return out, nil
 }
 
-// familyMains are the main tables of the families the caller may see, sorted.
-func (s *Server) familyMains(ctx context.Context) ([]string, error) {
+// familyMains is the family main table of every table, as the dataset list places it.
+func (s *Server) familyMains(ctx context.Context) (map[string]string, error) {
 	if s.deps.Catalog == nil {
 		return nil, nil
 	}
@@ -83,15 +138,15 @@ func (s *Server) familyMains(ctx context.Context) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	mains := map[string]bool{}
+	mains := map[string]string{}
 	for i := range datasets {
-		main := datasets[i].ID
-		if p, ok := places[main]; ok {
-			main = p.Main
+		id := datasets[i].ID
+		mains[id] = id
+		if p, ok := places[id]; ok {
+			mains[id] = p.Main
 		}
-		mains[main] = true
 	}
-	return slices.Sorted(maps.Keys(mains)), nil
+	return mains, nil
 }
 
 // familyJoins are the loaded outside tables one family's story joins, each with the story table's columns that join

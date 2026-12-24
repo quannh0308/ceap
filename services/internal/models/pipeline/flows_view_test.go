@@ -66,6 +66,17 @@ func checkStepRecords(t *testing.T, f *Flow) {
 	}
 }
 
+func TestAMeasureWithNoBaselineVerdictOpensTheFlowWithItsOwnResult(t *testing.T) {
+	f := &Flow{Steps: []FlowStep{
+		{Block: mr.BlockSend, State: StepSkippedInDry},
+		{Block: mr.BlockMeasure, State: StepDoneState, Text: "Practice: how well it picks, nothing was sent. The picks reached the outcome 4 points more often."},
+	}}
+	v := resultVerdict(f, "Practice run of 1 Jan 2026")
+	if v.Words != "Practice run of 1 Jan 2026: the picks reached the outcome 4 points more often." || v.Tone != ToneNeutral {
+		t.Fatalf("%+v", v)
+	}
+}
+
 func TestAnAcceptIsDoneOnlyWhenAModelWentLive(t *testing.T) {
 	cases := map[string]struct {
 		facts    map[string]string
