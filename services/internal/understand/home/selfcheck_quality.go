@@ -23,7 +23,10 @@ func UnlistedEmpty(f Family, issues []Issue) []string {
 	for _, m := range f.Members {
 		for i := range m.Columns {
 			c := &m.Columns[i]
-			if m.Rows == 0 || float64(c.Blanks()) <= WideEmptyShare*float64(m.Rows) || notCollected(*c) || f.meansNone(&m, c) || listed[m.Dataset+":"+c.Name] {
+			empty := c.Blanks() - min(f.rowsBefore(m.Dataset, c.Name), c.Blanks())
+			_, read := f.readingOf(&m, c)
+			_, expected := f.expectedEmpty(m.Dataset, *c, m.Rows)
+			if m.Rows == 0 || float64(empty) <= WideEmptyShare*float64(m.Rows) || notCollected(*c) || read || expected || listed[m.Dataset+":"+c.Name] {
 				continue
 			}
 			out = append(out, fmt.Sprintf("%s is empty on %s of %s, and the quality list does not say so.", memberColumn(m, c.Name), Percent(float64(c.Blanks())/float64(m.Rows)), CountOf(m.Rows, f.Noun(m.Dataset))))

@@ -137,9 +137,9 @@ func agreeingValue(m *Member, c *dataset.ColumnProfile, empty int64) string {
 			switch {
 			case value == "":
 			case agrees(v.Count, filled):
-				return fmt.Sprintf("%s is filled only where %s is %q (%s)", words(c.Name), words(o.Name), value, CountOf(v.Count, "row"))
+				return fmt.Sprintf("%s is filled only where %s is %q (%s)", memberColumn(*m, c.Name), memberColumn(*m, o.Name), value, CountOf(v.Count, "row"))
 			case agrees(v.Count, empty):
-				return fmt.Sprintf("%s is empty where %s is %q (%s)", words(c.Name), words(o.Name), value, CountOf(v.Count, "row"))
+				return fmt.Sprintf("%s is empty where %s is %q (%s)", memberColumn(*m, c.Name), memberColumn(*m, o.Name), value, CountOf(v.Count, "row"))
 			}
 		}
 	}

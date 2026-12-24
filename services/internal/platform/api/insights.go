@@ -189,10 +189,10 @@ func (s *Server) buildStory(ctx context.Context, d dataset.Dataset, failing []ch
 	uses := check.ChooseUses(failing, c, story.ListColumnNames(cols, d.Schema))
 	about := story.DescribeDataset(d, cols)
 	estimates := estimatedCounts(cols)
-	s.recordSurfaceCheck(ctx, d.ID, "about", "What the data is", bareEstimateHits(about, estimates))
 	for i := range about {
 		about[i] = plain.Estimated(about[i], estimates)
 	}
+	s.recordSurfaceCheck(ctx, d.ID, "about", "What the data is", bareEstimateHits(about, estimates))
 	return gen.DataStory{
 		About: about, GoodFor: story.DescribeUses(d, uses),
 		Needs: append([]string{}, check.BuildNeeds(failing, c)...), Source: source,

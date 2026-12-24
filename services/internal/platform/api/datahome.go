@@ -340,7 +340,7 @@ func (s *Server) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObje
 	if err := s.pinHome(ctx, x, &out); err != nil {
 		return nil, err
 	}
-	s.recordHomeChecks(ctx, f, h.Issues, &out)
+	s.recordHomeChecks(ctx, f, x.Issues, &out)
 	return gen.GetDataHome200JSONResponse(out), nil
 }
 
