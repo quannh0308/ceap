@@ -26,6 +26,7 @@ var wantTools = map[string]string{
 	"get_memo":          "GetMemo",
 	"get_model_gaps":    "GetModelGaps",
 	"get_model_health":  "GetModelHealth",
+	"get_model_view":    "GetModelView",
 	"list_audit":        "ListAudit",
 	"list_models":       "ListModels",
 	"explain_dataset":   "GetDataset",
