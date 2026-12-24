@@ -78,6 +78,11 @@ func TestAnAcceptIsDoneOnlyWhenAModelWentLive(t *testing.T) {
 		"old, person": {nil, &mr.Approval{}, StepDoneState},
 		"old, nobody": {nil, nil, StepSkippedInDry},
 	}
+	old := FlowStep{State: StepDoneState}
+	honestTick(&old, mr.BlockAccept, mr.BlockState{State: "passed", Sentence: "Model version 3 is the champion now: it passed again."}, &mr.Run{})
+	if old.State != StepDoneState {
+		t.Fatalf("an older record whose model went live reads %s", old.State)
+	}
 	for name, c := range cases {
 		s := FlowStep{State: StepDoneState}
 		honestTick(&s, mr.BlockAccept, mr.BlockState{State: "passed", Ran: &mr.Ran{Facts: c.facts}}, &mr.Run{Approval: c.approval})

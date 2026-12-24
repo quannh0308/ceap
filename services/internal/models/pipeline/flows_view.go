@@ -169,8 +169,12 @@ func sendTick(st modelrecipe.BlockState, run *modelrecipe.Run) string {
 // acceptTick is why a finished accept made no model live, or "" when one went live.
 func acceptTick(st modelrecipe.BlockState, run *modelrecipe.Run) string {
 	decision := st.RanOf().Facts["decision"]
-	if decision == "" && run.Approval != nil {
+	switch {
+	case decision != "":
+	case run.Approval != nil || strings.Contains(st.Sentence, "is the champion now"):
 		decision = "accepted"
+	case strings.Contains(st.Sentence, "The check failed"):
+		decision = "kept"
 	}
 	switch decision {
 	case "accepted", "auto_promote":
