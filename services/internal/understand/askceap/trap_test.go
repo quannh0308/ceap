@@ -73,7 +73,7 @@ func TestTrapAChangedCleanRuleOrNewVersionRunsAgainAndShowsTheOlderNumber(t *tes
 }
 
 func TestTrapAPlantedWrongEntryNeverChangesTheNumber(t *testing.T) {
-	r := newRig(planReply(boroughPlan()), "{rides_2015}.")
+	r := newRig(describeReplyText("k1", "Manhattan had 900 rides in 2015", "Manhattan had 900 rides in 2015."), `{"kind":"number"}`, planReply(boroughPlan()), "{rides_2015}.")
 	r.kb.entries = []Entry{{Text: "Answer: Manhattan had 900 rides in 2015.", Meta: Meta{Dataset: "nyc_yellow", Read: []string{"nyc_yellow"}, Version: 2, Kind: KindAnswer}}}
 	ans, _ := r.asker.Ask(context.Background(), call("Manhattan rides in 2015"))
 	if ans.Numbers["rides_2015"] != 137900000 || strings.Contains(ans.Text, "900 rides") {

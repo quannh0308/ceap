@@ -130,6 +130,10 @@ func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
 	if kind, found := personal.FindInText(c.Request.Text); found {
 		return cannot(id, "The question holds a "+kind+"; CEAP does not search by a personal value."), nil
 	}
+	described, ok := a.describe(ctx, c, id)
+	if ok && !anyDigit.MatchString(described.Text) {
+		return described, nil
+	}
 	if who := aboutOne(c.Request.Text, c.Scope); who != "" {
 		return cannot(id, "The question is about one "+who+"; CEAP has no "+who+" column it may read, and never answers about one row."), nil
 	}
@@ -139,10 +143,8 @@ func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
 	}
 	ans, err := a.answerReply(ctx, c, id, reply)
 	var refused *Refusal
-	if (err == nil && ans.State == StateCannot) || errors.As(err, &refused) {
-		if described, ok := a.describe(ctx, c, id); ok {
-			ans, err = described, nil
-		}
+	if ok && ((err == nil && ans.State == StateCannot) || errors.As(err, &refused)) {
+		ans, err = described, nil
 	}
 	if ans.CostUSD == 0 {
 		ans.CostUSD = c.modelUSD

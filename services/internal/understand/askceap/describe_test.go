@@ -41,7 +41,7 @@ func describeRig(replies ...string) (*rig, *quoteStore) {
 }
 
 func TestAQuestionAboutWhatTheDataIsAnswersFromTheBriefWithItsQuoteAndLink(t *testing.T) {
-	r, qs := describeRig(cannotReply, describeReplyText("b-analysed", "city taxi trips in New York", "The data is about taxi trips in New York."))
+	r, qs := describeRig(describeReplyText("b-analysed", "city taxi trips in New York", "The data is about taxi trips in New York."))
 	ans, err := r.asker.Ask(context.Background(), briefCall("which city is this?", analysedLine))
 	if err != nil || ans.State != StateAnswered || !strings.Contains(ans.Text, "New York") || ans.SQL != "" || len(ans.Numbers) != 0 {
 		t.Fatalf("%+v %v", ans, err)
@@ -56,14 +56,14 @@ func TestAQuestionAboutWhatTheDataIsAnswersFromTheBriefWithItsQuoteAndLink(t *te
 }
 
 func TestAQuoteThatIsNotInItsSourceIsRefusedOnceAskedAgainAndKeptForTheSelfCheck(t *testing.T) {
-	r, qs := describeRig(cannotReply, describeReplyText("b-analysed", "yellow cabs of New York City", "The data is New York City cabs."),
-		describeReplyText("b-analysed", "taxi rides in New York", "Taxi rides in New York."))
+	r, qs := describeRig(describeReplyText("b-analysed", "yellow cabs of New York City", "The data is New York City cabs."),
+		describeReplyText("b-analysed", "taxi rides in New York", "Taxi rides in New York."), cannotReply)
 	ans, err := r.asker.Ask(context.Background(), briefCall("which city is this?", analysedLine))
 	if err != nil || ans.State != StateCannot || ans.Text != "the data does not say" {
 		t.Fatalf("%+v %v", ans, err)
 	}
-	if !strings.Contains(r.model.prompts[2], "is not in passage b-analysed") {
-		t.Fatalf("the second try does not say why: %s", r.model.prompts[2])
+	if !strings.Contains(r.model.prompts[1], "is not in passage b-analysed") {
+		t.Fatalf("the second try does not say why: %s", r.model.prompts[1])
 	}
 	issues := QuoteIssues(qs.kept, nil)
 	if len(qs.kept) != 2 || len(issues) != 2 || issues[0].Refused == "" {
@@ -73,14 +73,14 @@ func TestAQuoteThatIsNotInItsSourceIsRefusedOnceAskedAgainAndKeptForTheSelfCheck
 
 func TestADescriptiveAnswerHoldsNoNumberItsCheckedQuoteDoesNotHold(t *testing.T) {
 	checkedQuote := describeReplyText("b-analysed", "962,681,221 taxi trips, Jan 2011 to Dec 2016", "It holds 962,681,221 taxi trips from 2011 to 2016.")
-	r, _ := describeRig(cannotReply, describeReplyText("b-analysed", "city taxi trips in New York", "It holds 900 million taxi trips in New York."), checkedQuote)
+	r, _ := describeRig(describeReplyText("b-analysed", "city taxi trips in New York", "It holds 900 million taxi trips in New York."), checkedQuote, cannotReply)
 	ans, _ := r.asker.Ask(context.Background(), briefCall("what does this data cover?", analysedLine))
-	if ans.State != StateAnswered || !strings.Contains(ans.Text, "962,681,221") || !strings.Contains(r.model.prompts[2], "the answer holds 900") {
+	if ans.State != StateAnswered || !strings.Contains(ans.Text, "962,681,221") || !strings.Contains(r.model.prompts[1], "the answer holds 900") {
 		t.Fatalf("%+v prompt %s", ans, r.model.prompts[len(r.model.prompts)-1])
 	}
 	unchecked := analysedLine
 	unchecked.Checked = false
-	r, _ = describeRig(cannotReply, checkedQuote, checkedQuote)
+	r, _ = describeRig(checkedQuote, checkedQuote, cannotReply)
 	ans, _ = r.asker.Ask(context.Background(), briefCall("what does this data cover?", unchecked))
 	if ans.State != StateCannot {
 		t.Fatalf("a number from an unchecked passage stood: %+v", ans)
@@ -88,15 +88,15 @@ func TestADescriptiveAnswerHoldsNoNumberItsCheckedQuoteDoesNotHold(t *testing.T)
 }
 
 func TestADescriptiveAnswerNamesNothingItsQuoteAndQuestionDoNot(t *testing.T) {
-	invented := describeReplyText("b-analysed", "city taxi trips in New York", "These are taxi trips in New York, mostly in Manhattan.")
-	r, _ := describeRig(cannotReply, invented, invented)
+	invented := describeReplyText("b-analysed", "city taxi trips in New York", "These are taxi trips in New York, mostly in Manhattan, since September.")
+	r, _ := describeRig(invented, invented, cannotReply)
 	if ans, _ := r.asker.Ask(context.Background(), briefCall("which city is this?", analysedLine)); ans.State != StateCannot {
 		t.Fatalf("an invented name stood: %+v", ans)
 	}
 }
 
 func TestANumberQuestionNeverTakesTheDescriptivePath(t *testing.T) {
-	r, _ := describeRig(cannotReply, `{"kind":"number"}`)
+	r, _ := describeRig(`{"kind":"number"}`, cannotReply)
 	ans, _ := r.asker.Ask(context.Background(), briefCall("how many trips went to the moon?", analysedLine))
 	if ans.State != StateCannot || ans.Text != "the data does not say" || len(ans.Sources) != 0 {
 		t.Fatalf("%+v", ans)
@@ -104,13 +104,13 @@ func TestANumberQuestionNeverTakesTheDescriptivePath(t *testing.T) {
 }
 
 func TestADescriptivePassageComesOnlyFromEntriesTheCallerMayReadAndLinksToACEAPPage(t *testing.T) {
-	r, _ := describeRig(cannotReply, `{"kind":"none"}`)
+	r, _ := describeRig(`{"kind":"none"}`, cannotReply)
 	r.kb.entries = []Entry{
 		{ID: "a", Text: "Column fare_amount of nyc_yellow: the metered fare in dollars.", Meta: Meta{Dataset: "nyc_yellow", Read: []string{"nyc_yellow"}, Version: 2, Kind: KindColumn}},
 		{ID: "b", Text: "Table nyc_yellow links to fhv_trips by column place.", Meta: Meta{Dataset: "nyc_yellow", Read: []string{"nyc_yellow", "fhv_trips"}, Version: 2, Kind: KindKey}},
 	}
 	_, _ = r.asker.Ask(context.Background(), call("what does fare amount mean?"))
-	prompt := r.model.prompts[1]
+	prompt := r.model.prompts[0]
 	if !strings.Contains(prompt, "[k1] (knowledge) Column fare_amount") || strings.Contains(prompt, "fhv_trips") || len(r.kb.filters) != 1 {
 		t.Fatalf("prompt %s filters %v", prompt, r.kb.filters)
 	}
@@ -127,5 +127,30 @@ func TestTheQuoteSelfCheckFiresWhenTheBriefNoLongerHoldsAGivenAnswersQuote(t *te
 	}
 	if got := QuoteIssues(kept, map[string]string{"b-analysed": "It reads this as city taxi trips in Chicago."}); len(got) != 1 {
 		t.Fatalf("a rewritten brief line was not reported: %+v", got)
+	}
+}
+
+func TestADescriptiveAnswerWithACheckedNumberWaitsForTheCheckedQueryAndAMonthMayBeShort(t *testing.T) {
+	dated := describeReplyText("b-analysed", "taxi trips, Jan 2011 to Dec 2016", "It holds taxi trips from January 2011 to December 2016.")
+	r, _ := describeRig(dated, planReply(boroughPlan()), "{diff_rides}.")
+	ans, err := r.asker.Ask(context.Background(), briefCall("Manhattan rides in 2015 and 2016", analysedLine))
+	if err != nil || ans.State != StateAnswered || len(ans.Sources) != 0 || ans.SQL == "" {
+		t.Fatalf("the checked query did not answer first: %+v %v", ans, err)
+	}
+	r, _ = describeRig(dated, cannotReply)
+	ans, _ = r.asker.Ask(context.Background(), briefCall("what period does this cover?", analysedLine))
+	if ans.State != StateAnswered || len(ans.Sources) != 1 || !strings.Contains(ans.Text, "January 2011") {
+		t.Fatalf("%+v", ans)
+	}
+}
+
+func TestAColumnsStoredMeaningIsAPassageAndAHiddenColumnNeverIs(t *testing.T) {
+	r, _ := describeRig(describeReplyText("c1", "the metered fare in dollars", "It is the metered fare in dollars."))
+	c := call("what does fare amount mean?")
+	c.Scope.Tables[1].Columns[0].Means = "the metered fare in dollars"
+	c.Scope.Tables[1].Columns[4].Means = "the rider's email"
+	ans, _ := r.asker.Ask(context.Background(), c)
+	if ans.State != StateAnswered || ans.Sources[0].Link != "/data/nyc_yellow/details/columns" || strings.Contains(r.model.prompts[0], "email") {
+		t.Fatalf("%+v prompt %s", ans, r.model.prompts[0])
 	}
 }

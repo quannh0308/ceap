@@ -144,14 +144,14 @@ func TestABaseTablePlanRunsInTheBackgroundAndFinishesOnRead(t *testing.T) {
 }
 
 func TestRetrievalFiltersOnTheCallersDatasetsAndDropsEntriesThatReadOthers(t *testing.T) {
-	r := newRig(planReply(boroughPlan()), "{diff_rides}.")
+	r := newRig(`{"kind":"number"}`, planReply(boroughPlan()), "{diff_rides}.")
 	r.kb.entries = []Entry{
 		{ID: "a", Text: "fine entry", Meta: Meta{Dataset: "nyc_yellow", Read: []string{"nyc_yellow"}, Version: 2, Kind: KindStory}},
 		{ID: "b", Text: "joined other unit", Meta: Meta{Dataset: "nyc_yellow", Read: []string{"nyc_yellow", "fhv_trips"}, Version: 2, Kind: KindAnswer}},
 		{ID: "c", Text: "old version", Meta: Meta{Dataset: "nyc_yellow", Read: []string{"nyc_yellow"}, Version: 1, Kind: KindStory}},
 	}
 	_, _ = r.asker.Ask(context.Background(), call("rides"))
-	prompt := r.model.prompts[0]
+	prompt := r.model.prompts[1]
 	if !strings.Contains(prompt, "fine entry") || strings.Contains(prompt, "joined other unit") || strings.Contains(prompt, "old version") {
 		t.Fatalf("prompt %s", prompt)
 	}
