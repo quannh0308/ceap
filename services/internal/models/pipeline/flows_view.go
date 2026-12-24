@@ -314,8 +314,15 @@ func runWords(run *modelrecipe.Run) string {
 
 // modelOf is the model a recipe flow's newest run used, by its version, linked to the recipe's train step that holds it.
 func modelOf(family, recipeID string, run *modelrecipe.Run) *ModelRef {
-	if run == nil || run.Input.ModelVersion <= 0 {
+	if run == nil {
 		return nil
 	}
-	return &ModelRef{Name: fmt.Sprintf("model version %d", run.Input.ModelVersion), Link: RecipeFlowLink(family, recipeID, modelrecipe.BlockTrain)}
+	version := run.Input.ModelVersion
+	if v, err := strconv.Atoi(run.Blocks[modelrecipe.BlockAccept].RanOf().Facts["model"]); err == nil && run.Flow == modelrecipe.FlowTrain {
+		version = v
+	}
+	if version <= 0 {
+		return nil
+	}
+	return &ModelRef{Name: fmt.Sprintf("model version %d", version), Link: RecipeFlowLink(family, recipeID, modelrecipe.BlockTrain)}
 }

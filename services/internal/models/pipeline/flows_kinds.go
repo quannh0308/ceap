@@ -747,7 +747,7 @@ func (r *flowReader) recipeTriggers(f *Flow, rf *RecipeFlow, flow string) {
 	schedule := rf.Schedules[flow]
 	if flow == modelrecipe.FlowTrain || flow == modelrecipe.FlowScore {
 		f.Triggers[0].Words, f.Triggers[0].Enabled = recipeScheduleWords(schedule), !recipeNext(schedule, r.in.Now).IsZero() && !rf.Paused[flow]
-		if strings.TrimSpace(schedule) == "" {
+		if schedule != "on_new_version" && recipeNext(schedule, r.in.Now).IsZero() && !rf.Paused[flow] {
 			f.Triggers = f.Triggers[1:]
 		}
 	}

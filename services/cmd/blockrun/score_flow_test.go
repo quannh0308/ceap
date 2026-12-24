@@ -336,7 +336,7 @@ func TestAPracticeScoreOfBuyersReadsTheScoresTheLiveModelMadeAtTheAsOfDay(t *tes
 		t.Fatalf("flow %s: %v", res.state, res.err)
 	}
 	score := g.output(t, res.carry[mr.BlockScore])
-	if score.Sentence != "Read the scores of 30 customers that model 1 wrote." {
+	if score.Sentence != "Read the scores of 30 customers that model version 1 wrote." {
 		t.Fatalf("score read %q", score.Sentence)
 	}
 
