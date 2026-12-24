@@ -1,0 +1,12 @@
+{
+  "table": "photos",
+  "dataVersion": 1,
+  "eventTime": null,
+  "objects": {"prefix": "objects/photos/", "count": 60, "manifestSha256": "0000000000000000000000000000000000000000000000000000000000000000"},
+  "columns": [
+    {"column": "key", "inputKind": "tabular", "why": "an object key", "distinct": 60, "probed": 0},
+    {"column": "object", "inputKind": "image", "why": "magic bytes of 50 probed objects read as images", "distinct": 60, "probed": 50},
+    {"column": "caption", "inputKind": "text", "why": "long free text with many distinct values", "distinct": 58, "probed": 0},
+    {"column": "label", "inputKind": "tabular", "why": "under 100 distinct values", "distinct": 10, "probed": 0}
+  ]
+}

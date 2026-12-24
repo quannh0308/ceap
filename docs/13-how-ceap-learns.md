@@ -424,6 +424,69 @@ The slow-hour result shows the limit of a speed forecast: the forecast's slowest
 
 **Block apps.** The features, score, select and send blocks can run your own code; see [the App Store](08-app-store.md#block-apps-milestone-50).
 
+## Learn from any kind of data (milestone 51, being built)
+
+Milestone 51 lets a recipe learn from text, images and video as well as tables, on SageMaker beside today's Glue path,
+which does not change ([spec](../.kiro/specs/51-learn-from-any-kind-of-data/requirements.md)). Each lane writes only
+its own subsection below.
+
+### Inputs, learners and backends (lane I, built 2026-12-24)
+
+- **Input kind.** A recipe's features block may list its inputs, each a column with its `inputKind`: `tabular`,
+  `text`, `image` or `video`. A recipe that lists none is tabular, as every recipe was before.
+- **Learner and backend.** A recipe names no learner or backend. An owner may pin one on the train block
+  (`learner`: `xgboost`, `embed_xgboost`, `finetune`, `kmeans`, `embed_kmeans` or `app`; `backend`: `glue` or
+  `sagemaker`), and a pin the data cannot support is refused on save with the reason. For example, an `xgboost` pin on
+  a recipe with an image input reads "the xgboost learner reads tabular columns only, and this recipe reads image,
+  tabular inputs".
+- **Candidates.** When the rule picks more than today's Glue flow, every candidate is fit, kept with its numbers and
+  its reason, and judged by one judge step on the same test rows. The winner is the model of that version. When no
+  candidate passes, the champion stays.
+- **Budget.** Every SageMaker, Bedrock batch and endpoint task reserves against the stage compute budget an owner
+  sets (`limits.computeUsd`); a run whose estimate would pass what is left is refused before anything starts.
+- **How a version was made.** Each model version records its input kind, learner, backend, split, data version and
+  job; a version trained before milestone 51 reads "not recorded" for each of them.
+
+### Input kinds and object sets (lane K)
+
+Lane K fills this.
+
+### Embeddings (lane E)
+
+Lane E fills this.
+
+### SageMaker training (lane S)
+
+Lane S fills this.
+
+### The backend rule, split and judge step (lane J)
+
+Lane J fills this.
+
+### Serving SageMaker versions (lane V)
+
+Lane V fills this.
+
+### Registry and health (lane R)
+
+Lane R fills this.
+
+### Customer SageMaker apps (lane A)
+
+Lane A fills this.
+
+### Self-checks (lane Q)
+
+Lane Q fills this.
+
+### Web pages (lane W)
+
+Lane W fills this.
+
+### Proofs (lane P)
+
+Lane P fills this.
+
 ## Known limits (milestone 38)
 
 - **Training-serving skew in the bad-review rule.** The band "not delivered when reviewed" (59.8% on Olist, `docs/12-real-data.md`) uses the delivery state at the review time. At prediction time an open order has no review, so its review time is unknown. Open orders get this band rate, which comes from reviewed orders that may differ from them. The bad-review features have the same gap (`gate_delivery`).

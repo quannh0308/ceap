@@ -34,8 +34,8 @@ func (s *Store) NextModel(ctx context.Context, recipeID string) (int, error) {
 		return 0, err
 	}
 	next := 1
-	for _, m := range models {
-		next = max(next, m.Version+1)
+	for i := range models {
+		next = max(next, models[i].Version+1)
 	}
 	return next, nil
 }

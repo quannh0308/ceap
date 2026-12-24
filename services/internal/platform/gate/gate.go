@@ -16,6 +16,8 @@ const (
 	OpReserve = "reserve"
 	OpSettle  = "settle"
 	OpRelease = "release"
+	// OpPreflight checks a whole run's estimate against the compute budget before any of it starts; it reserves nothing.
+	OpPreflight = "preflight"
 )
 
 var ErrBadRequest = errors.New("bad gate request")
@@ -98,6 +100,8 @@ func (g Gate) Handle(ctx context.Context, r Request) (Response, error) {
 		return Response{Reservation: r.Reservation, USD: r.Cost}, g.recordActual(ctx, r)
 	case OpRelease:
 		return Response{Reservation: r.Reservation}, g.Limits.Release(ctx, r.Reservation)
+	case OpPreflight:
+		return g.preflight(ctx, r)
 	}
 	return Response{}, fmt.Errorf("%w: op %q", ErrBadRequest, r.Op)
 }
@@ -120,8 +124,8 @@ func (g Gate) reserve(ctx context.Context, r Request) (Response, error) {
 		return Response{}, g.refuseCap(ctx, r, usd)
 	}
 	kind := org.KindGlue
-	if r.Kind == org.KindAthena {
-		kind = org.KindAthena
+	if r.Kind == org.KindAthena || org.IsComputeKind(r.Kind) {
+		kind = r.Kind
 	}
 	id, err := g.Limits.CheckStart(ctx, r.Unit, kind, usd, g.Now().Add(time.Duration(r.TimeoutMinutes)*time.Minute))
 	var limit *org.LimitError
@@ -168,4 +172,19 @@ func (g Gate) recordActual(ctx context.Context, r Request) error {
 		return nil
 	}
 	return g.Costs.RecordActual(ctx, r.Record.PK, r.Record.SK, r.Step, Actual{USD: r.Cost, EndedAt: g.Now().UTC()})
+}
+
+func (g Gate) preflight(ctx context.Context, r Request) (Response, error) {
+	if r.USD <= 0 {
+		return Response{}, fmt.Errorf("%w: the preflight of %s needs an estimate", ErrBadRequest, r.Step)
+	}
+	err := g.Limits.CheckCompute(ctx, r.USD)
+	var limit *org.LimitError
+	if errors.As(err, &limit) {
+		return Response{}, g.refuse(ctx, r, limit)
+	}
+	if err != nil {
+		return Response{}, fmt.Errorf("check the compute budget of %s: %w", r.Step, err)
+	}
+	return Response{USD: r.USD}, nil
 }

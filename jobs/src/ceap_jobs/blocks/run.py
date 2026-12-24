@@ -84,6 +84,17 @@ def handlers() -> dict[str, Handler]:
     return {"target": train.run_target, "train": train.run_train, "trial": experiment.run_trial}
 
 
+ENTRIES = ("judge",)
+
+
+def entry_handlers(entry: str) -> dict[str, Handler]:
+    if entry not in ENTRIES:
+        raise BlockError(f"the recipe job has no entry {entry!r}; known: {', '.join(ENTRIES)}")
+    from ceap_jobs.blocks import judge_step
+
+    return {"train": judge_step.run_judge}
+
+
 def open_spark(args: argparse.Namespace) -> Any:
     from ceap_jobs.session import Catalog, build_session
 
@@ -136,6 +147,9 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         "--warehouse",
         "--code_version",
         "--block_app_job",
+        "--entry",
+        "--backend",
+        "--candidates",
     ):
         parser.add_argument(name, default="")
     parser.add_argument("--catalog", default="s3tablescatalog")
@@ -163,7 +177,7 @@ def main(argv: list[str], s3: Objects, db: Any) -> dict[str, Any]:
     flow = json.loads(args.flow_input)
     ctx = Context(flow, args.block, json.loads(args.carry), args.artifacts_bucket, s3, db, args)
     ctx.flex = args.block == "trial"
-    found = handlers()
+    found = entry_handlers(args.entry) if args.entry else handlers()
     if args.block in found:
         ctx.spark = open_spark(args)
     return run_block(ctx, found)

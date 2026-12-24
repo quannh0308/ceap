@@ -1804,6 +1804,27 @@ func (e ReadoutStatus) Valid() bool {
 	}
 }
 
+// Defines values for RecipeBackendRule.
+const (
+	RecipeBackendRuleCandidates RecipeBackendRule = "candidates"
+	RecipeBackendRuleGlue       RecipeBackendRule = "glue"
+	RecipeBackendRuleRefused    RecipeBackendRule = "refused"
+)
+
+// Valid indicates whether the value is a known member of the RecipeBackendRule enum.
+func (e RecipeBackendRule) Valid() bool {
+	switch e {
+	case RecipeBackendRuleCandidates:
+		return true
+	case RecipeBackendRuleGlue:
+		return true
+	case RecipeBackendRuleRefused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RecipeBlockProposalSource.
 const (
 	RecipeBlockProposalSourceCode    RecipeBlockProposalSource = "code"
@@ -1843,6 +1864,48 @@ func (e RecipeBlockStateVerdict) Valid() bool {
 	case RecipeBlockStateVerdictLost:
 		return true
 	case RecipeBlockStateVerdictPassed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeCandidateBackend.
+const (
+	RecipeCandidateBackendGlue      RecipeCandidateBackend = "glue"
+	RecipeCandidateBackendSagemaker RecipeCandidateBackend = "sagemaker"
+)
+
+// Valid indicates whether the value is a known member of the RecipeCandidateBackend enum.
+func (e RecipeCandidateBackend) Valid() bool {
+	switch e {
+	case RecipeCandidateBackendGlue:
+		return true
+	case RecipeCandidateBackendSagemaker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeDetailInputKinds.
+const (
+	Image   RecipeDetailInputKinds = "image"
+	Tabular RecipeDetailInputKinds = "tabular"
+	Text    RecipeDetailInputKinds = "text"
+	Video   RecipeDetailInputKinds = "video"
+)
+
+// Valid indicates whether the value is a known member of the RecipeDetailInputKinds enum.
+func (e RecipeDetailInputKinds) Valid() bool {
+	switch e {
+	case Image:
+		return true
+	case Tabular:
+		return true
+	case Text:
+		return true
+	case Video:
 		return true
 	default:
 		return false
@@ -3474,6 +3537,13 @@ type ColumnRole struct {
 // ColumnRoleSource defines model for ColumnRole.Source.
 type ColumnRoleSource string
 
+// ComputeSettings defines model for ComputeSettings.
+type ComputeSettings struct {
+	// ComputeUsd The owner's limits.computeUsd; absent means no SageMaker, Bedrock batch or endpoint task starts
+	ComputeUsd *float64    `json:"computeUsd,omitempty"`
+	Quotas     []QuotaLine `json:"quotas"`
+}
+
 // ConceptDrift defines model for ConceptDrift.
 type ConceptDrift struct {
 	GapHigh   *float64 `json:"gapHigh,omitempty"`
@@ -3714,6 +3784,21 @@ type DataHome struct {
 
 	// Timing How long the main table's first and latest load took, per step, and every table's load times
 	Timing *LoadTiming `json:"timing,omitempty"`
+}
+
+// DataLineage defines model for DataLineage.
+type DataLineage struct {
+	DataVersion int                `json:"dataVersion"`
+	Models      []DataLineageModel `json:"models"`
+	Table       string             `json:"table"`
+}
+
+// DataLineageModel defines model for DataLineageModel.
+type DataLineageModel struct {
+	At           *time.Time `json:"at,omitempty"`
+	ModelVersion int        `json:"modelVersion"`
+	RecipeId     string     `json:"recipeId"`
+	Ref          string     `json:"ref"`
 }
 
 // DataNeed defines model for DataNeed.
@@ -5439,9 +5524,11 @@ type HealthStatus string
 
 // HealthFeature defines model for HealthFeature.
 type HealthFeature struct {
-	Bins       []string  `json:"bins"`
-	Feature    string    `json:"feature"`
-	Importance *float64  `json:"importance,omitempty"`
+	Bins       []string `json:"bins"`
+	Feature    string   `json:"feature"`
+	Importance *float64 `json:"importance,omitempty"`
+
+	// Kind The feature's kind; embedding_share for a text, image or video input, whose bins are embedding groups
 	Kind       string    `json:"kind"`
 	Ks         *float64  `json:"ks,omitempty"`
 	Label      string    `json:"label"`
@@ -7582,6 +7669,16 @@ type QuietHours struct {
 	To int `json:"to"`
 }
 
+// QuotaLine defines model for QuotaLine.
+type QuotaLine struct {
+	// Ask What to ask for, in words, when the value is under what is needed
+	Ask    *string `json:"ask,omitempty"`
+	Code   string  `json:"code"`
+	Name   string  `json:"name"`
+	Needed float64 `json:"needed"`
+	Value  float64 `json:"value"`
+}
+
 // ReadingChoice defines model for ReadingChoice.
 type ReadingChoice struct {
 	Column  string `json:"column"`
@@ -7777,6 +7874,20 @@ type RecipeAppRef struct {
 	Sha256 string `json:"sha256"`
 }
 
+// RecipeBackend The backend rule's answer for the last train run, with each candidate and the winner, in words
+type RecipeBackend struct {
+	Candidates []RecipeCandidate `json:"candidates"`
+	Rule       RecipeBackendRule `json:"rule"`
+
+	// Split The split in words, time or hash
+	Split  *string `json:"split,omitempty"`
+	Why    string  `json:"why"`
+	Winner *string `json:"winner,omitempty"`
+}
+
+// RecipeBackendRule defines model for RecipeBackend.Rule.
+type RecipeBackendRule string
+
 // RecipeBlockOutput The block output envelope, as the block wrote it
 type RecipeBlockOutput map[string]any
 
@@ -7811,6 +7922,19 @@ type RecipeBlockState struct {
 // RecipeBlockStateVerdict How the block's result compares with its baseline, or whether its own check passed, from the block's own output; a missing verdict reads as ran
 type RecipeBlockStateVerdict string
 
+// RecipeCandidate defines model for RecipeCandidate.
+type RecipeCandidate struct {
+	Backend RecipeCandidateBackend `json:"backend"`
+	CostUsd *float64               `json:"costUsd,omitempty"`
+	Id      string                 `json:"id"`
+	Learner string                 `json:"learner"`
+	Reason  *string                `json:"reason,omitempty"`
+	Status  string                 `json:"status"`
+}
+
+// RecipeCandidateBackend defines model for RecipeCandidate.Backend.
+type RecipeCandidateBackend string
+
 // RecipeCreate defines model for RecipeCreate.
 type RecipeCreate struct {
 	Prompt *string `json:"prompt,omitempty"`
@@ -7821,10 +7945,16 @@ type RecipeCreate struct {
 
 // RecipeDetail defines model for RecipeDetail.
 type RecipeDetail struct {
+	// Backend The backend rule's answer for the last train run, with each candidate and the winner, in words
+	Backend *RecipeBackend `json:"backend,omitempty"`
+
 	// Checks What CEAP's own recipe check found that keeps this recipe from working as its title says, in words
-	Checks *[]string    `json:"checks,omitempty"`
-	Live   *RecipeLive  `json:"live,omitempty"`
-	Moves  []RecipeMove `json:"moves"`
+	Checks *[]string `json:"checks,omitempty"`
+
+	// InputKinds The input kinds of the recipe's features, tabular when it declares none
+	InputKinds *[]RecipeDetailInputKinds `json:"inputKinds,omitempty"`
+	Live       *RecipeLive               `json:"live,omitempty"`
+	Moves      []RecipeMove              `json:"moves"`
 
 	// Recipe A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
 	Recipe ModelRecipeJson `json:"recipe"`
@@ -7838,6 +7968,9 @@ type RecipeDetail struct {
 	Versions []RecipeVersionInfo `json:"versions"`
 	Words    []RecipeSentence    `json:"words"`
 }
+
+// RecipeDetailInputKinds defines model for RecipeDetail.InputKinds.
+type RecipeDetailInputKinds string
 
 // RecipeEvent defines model for RecipeEvent.
 type RecipeEvent struct {
@@ -7908,6 +8041,17 @@ type RecipeLive struct {
 	AcceptedBy    string    `json:"acceptedBy"`
 	ModelVersion  int       `json:"modelVersion"`
 	RecipeVersion int       `json:"recipeVersion"`
+}
+
+// RecipeModel defines model for RecipeModel.
+type RecipeModel struct {
+	// Made How the version was made: inputKind, learner, backend, split, artifacts, dataVersion, snapshotId, manifestSha256, codeVersion, jobArn, imageDigest, embedding, servingModes, endpointName, endpointTag, packageArn and cardKey, each 'not recorded' when absent
+	Made          map[string]string `json:"made"`
+	Passed        bool              `json:"passed"`
+	RecipeVersion int               `json:"recipeVersion"`
+	Ref           string            `json:"ref"`
+	TrainedAt     time.Time         `json:"trainedAt"`
+	Version       int               `json:"version"`
 }
 
 // RecipeMove defines model for RecipeMove.
@@ -9359,6 +9503,12 @@ type RemineFamiliesJSONBody struct {
 	DryRun bool `json:"dryRun"`
 }
 
+// GetDataLineageParams defines parameters for GetDataLineage.
+type GetDataLineageParams struct {
+	Table   string `form:"table" json:"table"`
+	Version int    `form:"version" json:"version"`
+}
+
 // SetRowNounJSONBody defines body for SetRowNoun for application/json ContentType.
 type SetRowNounJSONBody struct {
 	// Dataset Example: card_history
@@ -10314,6 +10464,11 @@ type ClientInterface interface {
 	// Corresponds with GET /families/{id}/asks/{askId} (the `GetFreeAsk` operationId).
 	GetFreeAsk(ctx context.Context, id DatasetId, askId string, reqEditors ...RequestEditorFn) (*http.Response, error)
 
+	// GetDataLineage List every model version that learned from one data version of a table
+	//
+	// Corresponds with GET /families/{id}/data-lineage (the `GetDataLineage` operationId).
+	GetDataLineage(ctx context.Context, id DatasetId, params *GetDataLineageParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
 	// SetFamilyDomainWithBody Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
 	//
 	// Takes any type of body and a specified content type.
@@ -10574,6 +10729,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /families/{id}/recipes/{rid}/lists/{date} (the `GetRecipeList` operationId).
 	GetRecipeList(ctx context.Context, id DatasetId, rid RecipeId, date openapi_types.Date, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetRecipeModel Read one model version of a recipe with how it was made; a field an older version never recorded reads "not recorded"
+	//
+	// Corresponds with GET /families/{id}/recipes/{rid}/models/{version} (the `GetRecipeModel` operationId).
+	GetRecipeModel(ctx context.Context, id DatasetId, rid RecipeId, version int, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RollbackRecipeWithBody Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
 	//
@@ -11248,6 +11408,11 @@ type ClientInterface interface {
 	//
 	// Corresponds with GET /search (the `Search` operationId).
 	Search(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*http.Response, error)
+
+	// GetComputeSettings Read the stage compute budget the owner set and the SageMaker and Bedrock quota lines CEAP needs
+	//
+	// Corresponds with GET /settings/compute (the `GetComputeSettings` operationId).
+	GetComputeSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error)
 
 	// RegisterSourceWithBody Register an S3 prefix or an https URL that imports copy from
 	//
@@ -12761,6 +12926,21 @@ func (c *Client) GetFreeAsk(ctx context.Context, id DatasetId, askId string, req
 	return c.Client.Do(req)
 }
 
+// GetDataLineage List every model version that learned from one data version of a table
+//
+// Corresponds with GET /families/{id}/data-lineage (the `GetDataLineage` operationId).
+func (c *Client) GetDataLineage(ctx context.Context, id DatasetId, params *GetDataLineageParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetDataLineageRequest(c.Server, id, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
 // SetFamilyDomainWithBody Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
 //
 // Takes any type of body and a specified content type.
@@ -13422,6 +13602,21 @@ func (c *Client) GetRecipeLists(ctx context.Context, id DatasetId, rid RecipeId,
 // Corresponds with GET /families/{id}/recipes/{rid}/lists/{date} (the `GetRecipeList` operationId).
 func (c *Client) GetRecipeList(ctx context.Context, id DatasetId, rid RecipeId, date openapi_types.Date, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewGetRecipeListRequest(c.Server, id, rid, date)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetRecipeModel Read one model version of a recipe with how it was made; a field an older version never recorded reads "not recorded"
+//
+// Corresponds with GET /families/{id}/recipes/{rid}/models/{version} (the `GetRecipeModel` operationId).
+func (c *Client) GetRecipeModel(ctx context.Context, id DatasetId, rid RecipeId, version int, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetRecipeModelRequest(c.Server, id, rid, version)
 	if err != nil {
 		return nil, err
 	}
@@ -15216,6 +15411,21 @@ func (c *Client) GetRunAction(ctx context.Context, runId string, actionId string
 // Corresponds with GET /search (the `Search` operationId).
 func (c *Client) Search(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*http.Response, error) {
 	req, err := NewSearchRequest(c.Server, params)
+	if err != nil {
+		return nil, err
+	}
+	req = req.WithContext(ctx)
+	if err := c.applyEditors(ctx, req, reqEditors); err != nil {
+		return nil, err
+	}
+	return c.Client.Do(req)
+}
+
+// GetComputeSettings Read the stage compute budget the owner set and the SageMaker and Bedrock quota lines CEAP needs
+//
+// Corresponds with GET /settings/compute (the `GetComputeSettings` operationId).
+func (c *Client) GetComputeSettings(ctx context.Context, reqEditors ...RequestEditorFn) (*http.Response, error) {
+	req, err := NewGetComputeSettingsRequest(c.Server)
 	if err != nil {
 		return nil, err
 	}
@@ -18277,6 +18487,71 @@ func NewGetFreeAskRequest(server string, id DatasetId, askId string) (*http.Requ
 	return req, nil
 }
 
+// NewGetDataLineageRequest constructs an http.Request for the GetDataLineage method
+func NewGetDataLineageRequest(server string, id DatasetId, params *GetDataLineageParams) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/data-lineage"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	if params != nil {
+		// queryValues collects non-styled parameters (passthrough, JSON)
+		// that are safe to round-trip through url.Values.Encode().
+		queryValues := queryURL.Query()
+		// rawQueryFragments collects pre-encoded query fragments from
+		// styled parameters, preserving literal commas as delimiters
+		// per the OpenAPI spec (e.g. "color=blue,black,brown").
+		var rawQueryFragments []string
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "table", params.Table, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "string", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if queryFrag, err := runtime.StyleParamWithOptions("form", true, "version", params.Version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationQuery, Type: "integer", Format: ""}); err != nil {
+			return nil, err
+		} else {
+			for _, qp := range strings.Split(queryFrag, "&") {
+				rawQueryFragments = append(rawQueryFragments, qp)
+			}
+		}
+
+		if encoded := queryValues.Encode(); encoded != "" {
+			rawQueryFragments = append(rawQueryFragments, encoded)
+		}
+		queryURL.RawQuery = strings.Join(rawQueryFragments, "&")
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewSetFamilyDomainRequest calls the generic SetFamilyDomain builder with application/json body
 func NewSetFamilyDomainRequest(server string, id DatasetId, body SetFamilyDomainJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -19444,6 +19719,54 @@ func NewGetRecipeListRequest(server string, id DatasetId, rid RecipeId, date ope
 	}
 
 	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/lists/" + pathParam2
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
+// NewGetRecipeModelRequest constructs an http.Request for the GetRecipeModel method
+func NewGetRecipeModelRequest(server string, id DatasetId, rid RecipeId, version int) (*http.Request, error) {
+	var err error
+
+	var pathParam0 string
+
+	pathParam0, err = runtime.StyleParamWithOptions("simple", false, "id", id, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam1 string
+
+	pathParam1, err = runtime.StyleParamWithOptions("simple", false, "rid", rid, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "string", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	var pathParam2 string
+
+	pathParam2, err = runtime.StyleParamWithOptions("simple", false, "version", version, runtime.StyleParamOptions{ParamLocation: runtime.ParamLocationPath, Type: "integer", Format: ""})
+	if err != nil {
+		return nil, err
+	}
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/families/" + pathParam0 + "/recipes/" + pathParam1 + "/models/" + pathParam2
 	if operationPath[0] == '/' {
 		operationPath = "." + operationPath
 	}
@@ -23138,6 +23461,33 @@ func NewSearchRequest(server string, params *SearchParams) (*http.Request, error
 	return req, nil
 }
 
+// NewGetComputeSettingsRequest constructs an http.Request for the GetComputeSettings method
+func NewGetComputeSettingsRequest(server string) (*http.Request, error) {
+	var err error
+
+	serverURL, err := url.Parse(server)
+	if err != nil {
+		return nil, err
+	}
+
+	operationPath := "/settings/compute"
+	if operationPath[0] == '/' {
+		operationPath = "." + operationPath
+	}
+
+	queryURL, err := serverURL.Parse(operationPath)
+	if err != nil {
+		return nil, err
+	}
+
+	req, err := http.NewRequest(http.MethodGet, queryURL.String(), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	return req, nil
+}
+
 // NewRegisterSourceRequest calls the generic RegisterSource builder with application/json body
 func NewRegisterSourceRequest(server string, body RegisterSourceJSONRequestBody) (*http.Request, error) {
 	var bodyReader io.Reader
@@ -24028,6 +24378,13 @@ type ClientWithResponsesInterface interface {
 	// Corresponds with GET /families/{id}/asks/{askId} (the `GetFreeAsk` operationId).
 	GetFreeAskWithResponse(ctx context.Context, id DatasetId, askId string, reqEditors ...RequestEditorFn) (*GetFreeAskResponse, error)
 
+	// GetDataLineageWithResponse List every model version that learned from one data version of a table
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/data-lineage (the `GetDataLineage` operationId).
+	GetDataLineageWithResponse(ctx context.Context, id DatasetId, params *GetDataLineageParams, reqEditors ...RequestEditorFn) (*GetDataLineageResponse, error)
+
 	// SetFamilyDomainWithBodyWithResponse Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
 	//
 	// Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -24314,6 +24671,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /families/{id}/recipes/{rid}/lists/{date} (the `GetRecipeList` operationId).
 	GetRecipeListWithResponse(ctx context.Context, id DatasetId, rid RecipeId, date openapi_types.Date, reqEditors ...RequestEditorFn) (*GetRecipeListResponse, error)
+
+	// GetRecipeModelWithResponse Read one model version of a recipe with how it was made; a field an older version never recorded reads "not recorded"
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /families/{id}/recipes/{rid}/models/{version} (the `GetRecipeModel` operationId).
+	GetRecipeModelWithResponse(ctx context.Context, id DatasetId, rid RecipeId, version int, reqEditors ...RequestEditorFn) (*GetRecipeModelResponse, error)
 
 	// RollbackRecipeWithBodyWithResponse Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
 	//
@@ -25098,6 +25462,13 @@ type ClientWithResponsesInterface interface {
 	//
 	// Corresponds with GET /search (the `Search` operationId).
 	SearchWithResponse(ctx context.Context, params *SearchParams, reqEditors ...RequestEditorFn) (*SearchResponse, error)
+
+	// GetComputeSettingsWithResponse Read the stage compute budget the owner set and the SageMaker and Bedrock quota lines CEAP needs
+	//
+	// Returns a wrapper object for the known response body format(s).
+	//
+	// Corresponds with GET /settings/compute (the `GetComputeSettings` operationId).
+	GetComputeSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetComputeSettingsResponse, error)
 
 	// RegisterSourceWithBodyWithResponse Register an S3 prefix or an https URL that imports copy from
 	//
@@ -29506,6 +29877,68 @@ func (r GetFreeAskResponse) ContentType() string {
 	return ""
 }
 
+type GetDataLineageResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *DataLineage
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetDataLineageResponse) GetJSON200() *DataLineage {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetDataLineageResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetDataLineageResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetDataLineageResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetDataLineageResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetDataLineageResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetDataLineageResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetDataLineageResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type SetFamilyDomainResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -31329,6 +31762,68 @@ func (r GetRecipeListResponse) StatusCode() int {
 
 // ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
 func (r GetRecipeListResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
+type GetRecipeModelResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *RecipeModel
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+	// JSON404 the response for an HTTP 404 `application/json` response
+	JSON404 *NotFound
+	// JSON501 the response for an HTTP 501 `application/json` response
+	JSON501 *NotImplemented
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetRecipeModelResponse) GetJSON200() *RecipeModel {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetRecipeModelResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetJSON404 returns the response for an HTTP 404 `application/json` response
+func (r GetRecipeModelResponse) GetJSON404() *NotFound {
+	return r.JSON404
+}
+
+// GetJSON501 returns the response for an HTTP 501 `application/json` response
+func (r GetRecipeModelResponse) GetJSON501() *NotImplemented {
+	return r.JSON501
+}
+
+// GetBody returns the raw response body bytes
+func (r GetRecipeModelResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetRecipeModelResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetRecipeModelResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetRecipeModelResponse) ContentType() string {
 	if r.HTTPResponse != nil {
 		return r.HTTPResponse.Header.Get("Content-Type")
 	}
@@ -36628,6 +37123,54 @@ func (r SearchResponse) ContentType() string {
 	return ""
 }
 
+type GetComputeSettingsResponse struct {
+	Body         []byte
+	HTTPResponse *http.Response
+	// JSON200 the response for an HTTP 200 `application/json` response
+	JSON200 *ComputeSettings
+	// JSON401 the response for an HTTP 401 `application/json` response
+	JSON401 *Unauthorized
+}
+
+// GetJSON200 returns the response for an HTTP 200 `application/json` response
+func (r GetComputeSettingsResponse) GetJSON200() *ComputeSettings {
+	return r.JSON200
+}
+
+// GetJSON401 returns the response for an HTTP 401 `application/json` response
+func (r GetComputeSettingsResponse) GetJSON401() *Unauthorized {
+	return r.JSON401
+}
+
+// GetBody returns the raw response body bytes
+func (r GetComputeSettingsResponse) GetBody() []byte {
+	return r.Body
+}
+
+// Status returns HTTPResponse.Status
+func (r GetComputeSettingsResponse) Status() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Status
+	}
+	return http.StatusText(0)
+}
+
+// StatusCode returns HTTPResponse.StatusCode
+func (r GetComputeSettingsResponse) StatusCode() int {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.StatusCode
+	}
+	return 0
+}
+
+// ContentType is a convenience method to retrieve the Content-Type value from the HTTP response headers
+func (r GetComputeSettingsResponse) ContentType() string {
+	if r.HTTPResponse != nil {
+		return r.HTTPResponse.Header.Get("Content-Type")
+	}
+	return ""
+}
+
 type RegisterSourceResponse struct {
 	Body         []byte
 	HTTPResponse *http.Response
@@ -38155,6 +38698,19 @@ func (c *ClientWithResponses) GetFreeAskWithResponse(ctx context.Context, id Dat
 	return ParseGetFreeAskResponse(rsp)
 }
 
+// GetDataLineageWithResponse List every model version that learned from one data version of a table
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/data-lineage (the `GetDataLineage` operationId).
+func (c *ClientWithResponses) GetDataLineageWithResponse(ctx context.Context, id DatasetId, params *GetDataLineageParams, reqEditors ...RequestEditorFn) (*GetDataLineageResponse, error) {
+	rsp, err := c.GetDataLineage(ctx, id, params, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetDataLineageResponse(rsp)
+}
+
 // SetFamilyDomainWithBodyWithResponse Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
 //
 // Takes any type of body and a specified content type, and returns a wrapper object for the known response body format(s).
@@ -38686,6 +39242,19 @@ func (c *ClientWithResponses) GetRecipeListWithResponse(ctx context.Context, id 
 		return nil, err
 	}
 	return ParseGetRecipeListResponse(rsp)
+}
+
+// GetRecipeModelWithResponse Read one model version of a recipe with how it was made; a field an older version never recorded reads "not recorded"
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /families/{id}/recipes/{rid}/models/{version} (the `GetRecipeModel` operationId).
+func (c *ClientWithResponses) GetRecipeModelWithResponse(ctx context.Context, id DatasetId, rid RecipeId, version int, reqEditors ...RequestEditorFn) (*GetRecipeModelResponse, error) {
+	rsp, err := c.GetRecipeModel(ctx, id, rid, version, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetRecipeModelResponse(rsp)
 }
 
 // RollbackRecipeWithBodyWithResponse Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
@@ -40142,6 +40711,19 @@ func (c *ClientWithResponses) SearchWithResponse(ctx context.Context, params *Se
 		return nil, err
 	}
 	return ParseSearchResponse(rsp)
+}
+
+// GetComputeSettingsWithResponse Read the stage compute budget the owner set and the SageMaker and Bedrock quota lines CEAP needs
+//
+// Returns a wrapper object for the known response body format(s).
+//
+// Corresponds with GET /settings/compute (the `GetComputeSettings` operationId).
+func (c *ClientWithResponses) GetComputeSettingsWithResponse(ctx context.Context, reqEditors ...RequestEditorFn) (*GetComputeSettingsResponse, error) {
+	rsp, err := c.GetComputeSettings(ctx, reqEditors...)
+	if err != nil {
+		return nil, err
+	}
+	return ParseGetComputeSettingsResponse(rsp)
 }
 
 // RegisterSourceWithBodyWithResponse Register an S3 prefix or an https URL that imports copy from
@@ -43605,6 +44187,53 @@ func ParseGetFreeAskResponse(rsp *http.Response) (*GetFreeAskResponse, error) {
 	return response, nil
 }
 
+// ParseGetDataLineageResponse parses an HTTP response from a GetDataLineageWithResponse call
+func ParseGetDataLineageResponse(rsp *http.Response) (*GetDataLineageResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetDataLineageResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest DataLineage
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
 // ParseSetFamilyDomainResponse parses an HTTP response from a SetFamilyDomainWithResponse call
 func ParseSetFamilyDomainResponse(rsp *http.Response) (*SetFamilyDomainResponse, error) {
 	bodyBytes, err := io.ReadAll(rsp.Body)
@@ -44997,6 +45626,53 @@ func ParseGetRecipeListResponse(rsp *http.Response) (*GetRecipeListResponse, err
 	switch {
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
 		var dest RecipeListRow
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 404:
+		var dest NotFound
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON404 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 501:
+		var dest NotImplemented
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON501 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetRecipeModelResponse parses an HTTP response from a GetRecipeModelWithResponse call
+func ParseGetRecipeModelResponse(rsp *http.Response) (*GetRecipeModelResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetRecipeModelResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest RecipeModel
 		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
 			return nil, err
 		}
@@ -49090,6 +49766,39 @@ func ParseSearchResponse(rsp *http.Response) (*SearchResponse, error) {
 			return nil, err
 		}
 		response.JSON400 = &dest
+
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
+		var dest Unauthorized
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON401 = &dest
+
+	}
+
+	return response, nil
+}
+
+// ParseGetComputeSettingsResponse parses an HTTP response from a GetComputeSettingsWithResponse call
+func ParseGetComputeSettingsResponse(rsp *http.Response) (*GetComputeSettingsResponse, error) {
+	bodyBytes, err := io.ReadAll(rsp.Body)
+	defer func() { _ = rsp.Body.Close() }()
+	if err != nil {
+		return nil, err
+	}
+
+	response := &GetComputeSettingsResponse{
+		Body:         bodyBytes,
+		HTTPResponse: rsp,
+	}
+
+	switch {
+	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 200:
+		var dest ComputeSettings
+		if err := runtime.JSONUnmarshal(bodyBytes, &dest); err != nil {
+			return nil, err
+		}
+		response.JSON200 = &dest
 
 	case strings.Contains(rsp.Header.Get("Content-Type"), "json") && rsp.StatusCode == 401:
 		var dest Unauthorized

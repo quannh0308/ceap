@@ -2948,6 +2948,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/families/{id}/recipes/{rid}/models/{version}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        /** Read one model version of a recipe with how it was made; a field an older version never recorded reads "not recorded" */
+        get: operations["getRecipeModel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/families/{id}/data-lineage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        /** List every model version that learned from one data version of a table */
+        get: operations["getDataLineage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read the stage compute budget the owner set and the SageMaker and Bedrock quota lines CEAP needs */
+        get: operations["getComputeSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -3106,6 +3163,9 @@ export interface components {
             checks?: string[];
             /** @description The recipe's state line in words, from its live pointer and its latest judge by one rule */
             state?: string;
+            /** @description The input kinds of the recipe's features, tabular when it declares none */
+            inputKinds?: ("tabular" | "text" | "image" | "video")[];
+            backend?: components["schemas"]["RecipeBackend"];
         };
         RecipeCreate: {
             recipe?: components["schemas"]["ModelRecipeJson"];
@@ -7859,6 +7919,7 @@ export interface components {
         HealthFeature: {
             feature: string;
             label: string;
+            /** @description The feature's kind; embedding_share for a text, image or video input, whose bins are embedding groups */
             kind: string;
             /** Format: double */
             psi: number;
@@ -8556,6 +8617,68 @@ export interface components {
             dataset?: string;
             version?: number;
             snapshot?: string;
+        };
+        RecipeModel: {
+            version: number;
+            recipeVersion: number;
+            ref: string;
+            passed: boolean;
+            /** Format: date-time */
+            trainedAt: string;
+            /** @description How the version was made: inputKind, learner, backend, split, artifacts, dataVersion, snapshotId, manifestSha256, codeVersion, jobArn, imageDigest, embedding, servingModes, endpointName, endpointTag, packageArn and cardKey, each 'not recorded' when absent */
+            made: {
+                [key: string]: string;
+            };
+        };
+        DataLineage: {
+            table: string;
+            dataVersion: number;
+            models: components["schemas"]["DataLineageModel"][];
+        };
+        DataLineageModel: {
+            ref: string;
+            recipeId: string;
+            modelVersion: number;
+            /** Format: date-time */
+            at?: string;
+        };
+        /** @description The backend rule's answer for the last train run, with each candidate and the winner, in words */
+        RecipeBackend: {
+            /** @enum {string} */
+            rule: "glue" | "candidates" | "refused";
+            why: string;
+            /** @description The split in words, time or hash */
+            split?: string;
+            candidates: components["schemas"]["RecipeCandidate"][];
+            winner?: string;
+        };
+        RecipeCandidate: {
+            id: string;
+            learner: string;
+            /** @enum {string} */
+            backend: "glue" | "sagemaker";
+            status: string;
+            reason?: string;
+            /** Format: double */
+            costUsd?: number;
+        };
+        ComputeSettings: {
+            /**
+             * Format: double
+             * @description The owner's limits.computeUsd; absent means no SageMaker, Bedrock batch or endpoint task starts
+             */
+            computeUsd?: number;
+            quotas: components["schemas"]["QuotaLine"][];
+        };
+        QuotaLine: {
+            code: string;
+            name: string;
+            /** Format: double */
+            value: number;
+            /** Format: double */
+            needed: number;
+            /** @description What to ask for, in words, when the value is under what is needed */
+            ask?: string;
         };
     };
     responses: {
@@ -13709,6 +13832,82 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+        };
+    };
+    getRecipeModel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+                rid: components["parameters"]["RecipeId"];
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The model version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecipeModel"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getDataLineage: {
+        parameters: {
+            query: {
+                table: string;
+                version: number;
+            };
+            header?: never;
+            path: {
+                id: components["parameters"]["DatasetId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The model versions of the data version */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataLineage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            501: components["responses"]["NotImplemented"];
+        };
+    };
+    getComputeSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The compute settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ComputeSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
 }

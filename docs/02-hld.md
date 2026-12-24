@@ -1354,6 +1354,81 @@ and arm GB-second prices for a 512 MB, 20 ms score plus one DynamoDB read
 and one write, about $1.08 per million records. The online scorer serves
 tree models only.
 
+### Learn from any kind of data (milestone 51, being built)
+
+Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as it is
+([spec](../.kiro/specs/51-learn-from-any-kind-of-data/design.md)). Each lane writes only its own subsection below.
+
+#### Shared files and the candidate path (lane I, built 2026-12-24)
+
+- **Where a train run goes.** The train block asks the backend rule (`modelrecipe/backend.go`) for a plan. When the
+  rule keeps today's Glue flow, the block runs as before, state for state. When it picks candidates, the block's
+  prepare step returns them, and the recipe train machine takes a new branch (`infra/lib/candidate-states.ts`): a
+  preflight of the whole run's estimate, a Map over the candidates, then the Glue judge step (the recipe job with
+  `--entry judge`) and today's collect and settle.
+- **One candidate.** The Map reserves the candidate's estimate at the gate under its kind (`sagemaker`), fits it, and
+  settles it with the measured cost. A SageMaker fit is `sagemaker:createTrainingJob.sync`; a start that hits
+  `ResourceLimitExceeded` retries at 30 s, 2 min and 8 min. Any other fit is a `blockrun` task (`op: task`). A
+  candidate that fails or is refused is kept in the list with its reason, and the others are still judged.
+- **Compute budget.** The gate has an all-compute budget beside today's Glue budget: `StageComputeUSD`, from
+  `limits.computeUsd` in the stage config (`CEAP_COMPUTE_USD`). SageMaker, Bedrock batch and endpoint tasks reserve
+  under it, and Glue spend counts against it. Glue starts keep today's check alone. With no figure set, no SageMaker,
+  Bedrock batch or endpoint task starts. Dev holds 150 USD a month.
+- **Model records.** `MODEL#` items gain how a version was made (input kind, learner, backend, split, data version,
+  snapshot, manifest, code, job, image digest, embedding, serving, endpoint, package and card). An older item reads
+  "not recorded" in `GET /families/{id}/recipes/{rid}/models/{version}`. `LINEAGE#<table>#<dataVersion>` lists the
+  models of a data version (`GET /families/{id}/data-lineage`), and `SMSLOTS#<pool>` holds the SageMaker slot leases.
+  A move runs its `PostMoveHooks` after `LIVE` is written; a failed hook never undoes the move.
+- **Contracts.** `modelrecipe/contracts/files/` holds `backend`, `candidates`, `card`, `kinds` and `scores`, read and
+  written in Python by `contract.write_file` and `contract.read_file`; `contract.row_id` is the row id of every
+  exported row.
+- **Checks.** `scripts/check-glue-frozen.sh` fails when a frozen Glue file changed since the milestone base
+  (3b3e00a9). `jobs/tests/golden` trains a committed fixture through today's train block and compares every output
+  with the committed one. `scripts/check-docs.sh`, part of `make check`, fails on a relative doc link to a file that
+  does not exist.
+- **Test stage setting.** `sagemaker.fixtureTasks` makes every candidate a fixture fit that starts no job and spends
+  nothing, so the candidate path can be proven on dev before SageMaker training is built.
+
+#### Input kinds and object sets (lane K)
+
+Lane K fills this.
+
+#### Embeddings (lane E)
+
+Lane E fills this.
+
+#### SageMaker training and the private network (lane S)
+
+Lane S fills this.
+
+#### The backend rule, split and judge step (lane J)
+
+Lane J fills this.
+
+#### Serving SageMaker versions (lane V)
+
+Lane V fills this.
+
+#### Registry and health (lane R)
+
+Lane R fills this.
+
+#### Customer SageMaker apps (lane A)
+
+Lane A fills this.
+
+#### Self-checks (lane Q)
+
+Lane Q fills this.
+
+#### Web pages (lane W)
+
+Lane W fills this.
+
+#### Proofs (lane P)
+
+Lane P fills this.
+
 ## 6. API and MCP
 
 <picture><source media="(max-width: 700px)" srcset="figures/api-mcp-narrow.svg"><img src="figures/api-mcp.svg" alt="API and MCP: two doors to the same service"></picture>

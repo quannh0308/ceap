@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"time"
 
@@ -23,11 +24,14 @@ const (
 	OpCollect = "collect"
 	OpPark    = "park"
 	OpFinish  = "finish"
+	OpTask    = "task"
 
 	KindLambda  = "lambda"
 	KindGlue    = "glue"
 	KindCarried = "carried"
 	KindArm     = "arm"
+	// KindCandidates is a train block that fits candidates in the state machine's Map, then runs its Glue judge step.
+	KindCandidates = "candidates"
 
 	StateWaitingApproval = "waiting for approval"
 	StateWaitingAccept   = "waiting for accept"
@@ -51,6 +55,44 @@ type Handler struct {
 	Args    map[string]string
 	Run     func(ctx context.Context, in *BlockInput) (Output, error)
 	Collect func(ctx context.Context, in *BlockInput) (Output, error)
+	// Candidates are the jobs a train block fits before its judge step; none means today's flow.
+	Candidates func(ctx context.Context, in *BlockInput) (Plan, error)
+}
+
+// Plan is a train block's candidates, the total the preflight checks, and the extra judge step arguments.
+type Plan struct {
+	Candidates []CandidateTask
+	JudgeArgs  map[string]string
+}
+
+// CandidateTask is one item of the candidate Map: the task that fits it, its gate kind and estimate, and its job.
+type CandidateTask struct {
+	ID       string         `json:"id"`
+	Learner  string         `json:"learner"`
+	Backend  string         `json:"backend"`
+	Task     string         `json:"task"`
+	GateKind string         `json:"gateKind"`
+	USD      float64        `json:"usd"`
+	Minutes  int            `json:"minutes"`
+	Pool     string         `json:"pool,omitempty"`
+	Step     string         `json:"step"`
+	Job      map[string]any `json:"job,omitempty"`
+}
+
+// TaskFunc runs one Map task that is not a SageMaker integration: a fixture fit, a slot, a transform or an app call.
+type TaskFunc func(ctx context.Context, t *TaskInput) (map[string]any, error)
+
+// TaskInput is one Map task's request, with the runner's store and its writer for run outputs.
+type TaskInput struct {
+	Request
+	runner *Runner
+}
+
+func (t *TaskInput) Store() *mr.Store { return t.runner.Store }
+
+// Write puts one run output under the artifacts bucket.
+func (t *TaskInput) Write(ctx context.Context, key string, body []byte) error {
+	return t.runner.writeObject(ctx, key, body)
 }
 
 // Protected are the blocks Swap is never asked about: they run CEAP's own handler whatever the recipe says.
@@ -65,6 +107,7 @@ type Deps struct {
 	Metrics  Metrics
 	Stage    string
 	Handlers map[string]Handler
+	Tasks    map[string]TaskFunc
 	Swap     func(ctx context.Context, in *BlockInput) (Handler, bool, error)
 	Now      func() time.Time
 }
@@ -87,6 +130,8 @@ type Request struct {
 	Execution  string            `json:"execution,omitempty"`
 	State      string            `json:"state,omitempty"`
 	Error      json.RawMessage   `json:"error,omitempty"`
+	Task       string            `json:"task,omitempty"`
+	Candidate  *CandidateTask    `json:"candidate,omitempty"`
 }
 
 type Gate struct {
@@ -107,6 +152,10 @@ type Response struct {
 	Carry     map[string]string `json:"carry"`
 	Waiting   string            `json:"waiting,omitempty"`
 	Unit      string            `json:"unit,omitempty"`
+	// Candidates and Preflight are set on a candidates train block: the Map items and the whole run's estimate.
+	Candidates []CandidateTask `json:"candidates,omitempty"`
+	Preflight  *Gate           `json:"preflight,omitempty"`
+	Result     map[string]any  `json:"result,omitempty"`
 }
 
 type BlockTransient struct{ Words string }
@@ -139,6 +188,8 @@ func (r *Runner) Handle(ctx context.Context, req Request) (Response, error) {
 		return r.park(ctx, req)
 	case OpFinish:
 		return r.finish(ctx, req)
+	case OpTask:
+		return r.task(ctx, req)
 	}
 	return Response{}, &BlockPermanent{Words: fmt.Sprintf("op %q is not a runner op", req.Op)}
 }
@@ -224,4 +275,40 @@ func AsLambdaError(err error) error {
 		return busy
 	}
 	return &BlockTransient{Words: err.Error()}
+}
+
+func (r *Runner) task(ctx context.Context, req Request) (Response, error) {
+	fn, ok := r.Tasks[req.Task]
+	if !ok {
+		return Response{}, &BlockPermanent{Words: fmt.Sprintf("no code runs the %q task", req.Task)}
+	}
+	out, err := fn(ctx, &TaskInput{Request: req, runner: r})
+	return Response{Input: req.Input, Carry: copyCarry(req.Carry), Result: out}, err
+}
+
+// prepareCandidates turns a train block with candidates into the Map items, the preflight total and the judge step.
+func (r *Runner) prepareCandidates(ctx context.Context, req Request, h Handler, resp Response) (Response, bool, error) {
+	if h.Candidates == nil {
+		return resp, false, nil
+	}
+	bi, err := r.blockInput(ctx, req)
+	if err != nil {
+		return resp, false, err
+	}
+	plan, err := h.Candidates(ctx, bi)
+	if err != nil || len(plan.Candidates) == 0 {
+		return resp, false, err
+	}
+	total, minutes := 0.0, 1
+	for i := range plan.Candidates {
+		total += plan.Candidates[i].USD
+		minutes = max(minutes, plan.Candidates[i].Minutes)
+	}
+	resp.Kind, resp.Candidates = KindCandidates, plan.Candidates
+	resp.Preflight = &Gate{USD: total, Minutes: minutes, Step: "recipe " + req.Block + " candidates"}
+	resp.Gate = &Gate{USD: h.USD, Minutes: max(h.Minutes, 1), Step: "recipe " + req.Block + " judge"}
+	resp.Job, resp.Args = h.Job, r.glueArgs(req)
+	maps.Copy(resp.Args, h.Args)
+	maps.Copy(resp.Args, plan.JudgeArgs)
+	return resp, true, nil
 }

@@ -3,6 +3,7 @@ package main
 import (
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"slices"
@@ -39,6 +40,39 @@ func runScore(ctx context.Context, b *runner.BlockInput) (runner.Output, error) 
 		return runner.Output{}, err
 	}
 	var s scored
+	m, sm, err := sageMakerChampion(ctx, b)
+	if err != nil {
+		return runner.Output{}, err
+	}
+	switch {
+	case sm:
+		s, err = scoreSageMaker(ctx, b, m)
+	default:
+		s, err = scoreToday(ctx, b)
+	}
+	if err != nil {
+		return runner.Output{}, err
+	}
+	return scoredOutput(ctx, b, s)
+}
+
+// sageMakerChampion is the champion model when SageMaker trained it; every other version keeps today's scoring.
+func sageMakerChampion(ctx context.Context, b *runner.BlockInput) (mr.Model, bool, error) {
+	if b.Flow.ModelVersion <= 0 || b.Store() == nil {
+		return mr.Model{}, false, nil
+	}
+	m, err := b.Store().GetModel(ctx, b.Flow.RecipeID, b.Flow.ModelVersion)
+	if errors.Is(err, mr.ErrNotFound) {
+		return mr.Model{}, false, nil
+	}
+	if err != nil {
+		return mr.Model{}, false, err
+	}
+	return m, m.Backend == mr.BackendSageMaker, nil
+}
+
+func scoreToday(ctx context.Context, b *runner.BlockInput) (scored, error) {
+	var s scored
 	var err error
 	switch b.Recipe.Purpose {
 	case mr.PurposeForecast:
@@ -46,11 +80,12 @@ func runScore(ctx context.Context, b *runner.BlockInput) (runner.Output, error) 
 	case mr.PurposeClassify, mr.PurposeRank:
 		s, err = scoreOutcome(ctx, b)
 	default:
-		return runner.Output{}, permanent("a %s recipe is scored by its finder; the score block reads forecast, classify and rank", b.Recipe.Purpose)
+		return s, permanent("a %s recipe is scored by its finder; the score block reads forecast, classify and rank", b.Recipe.Purpose)
 	}
-	if err != nil {
-		return runner.Output{}, err
-	}
+	return s, err
+}
+
+func scoredOutput(ctx context.Context, b *runner.BlockInput, s scored) (runner.Output, error) {
 	if len(s.units) == 0 {
 		return runner.Output{}, permanent("model version %d wrote no scores for %s of this data, so there is nothing to pick from; train the recipe again on this data",
 			b.Flow.ModelVersion, mr.UnitPlural(b.Recipe.Unit.Kind))

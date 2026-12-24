@@ -1,3 +1,4 @@
+import hashlib
 import json
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
@@ -127,3 +128,37 @@ def envelope(
     }
     validate(block, out, root)
     return out
+
+
+FILES = CONTRACTS / "files"
+FILE_CONTRACTS = ("backend", "candidates", "card", "kinds", "scores")
+
+
+def load_file(name: str, root: Path = FILES) -> dict[str, Any]:
+    if name not in FILE_CONTRACTS:
+        raise ContractError(f"{name} is not a file contract; known: {', '.join(FILE_CONTRACTS)}")
+    doc: dict[str, Any] = json.loads((root / f"{name}.json").read_text())
+    return doc
+
+
+def validate_file(name: str, value: object, root: Path = FILES) -> None:
+    problems: list[str] = []
+    check(load_file(name, root)["schema"], value, "$", problems)
+    if problems:
+        raise ContractError(f"{name}: " + "; ".join(sorted(problems)))
+
+
+def write_file(name: str, value: object, root: Path = FILES) -> bytes:
+    validate_file(name, value, root)
+    return json.dumps(value, sort_keys=True, default=float).encode()
+
+
+def read_file(name: str, body: bytes, root: Path = FILES) -> Any:
+    value = json.loads(body)
+    validate_file(name, value, root)
+    return value
+
+
+def row_id(entity: object, label_time: object, span: object = "") -> str:
+    joined = "\x1f".join("" if v is None else str(v) for v in (entity, label_time, span))
+    return hashlib.sha256(joined.encode()).hexdigest()

@@ -12,19 +12,24 @@ import (
 )
 
 const (
-	KindAI          = "ai"
-	KindGlue        = "glue"
-	KindAthena      = "athena"
-	KindWriteup     = "writeup"
-	WriteupModelUSD = 0.05
-	WriteupQueryUSD = 0.05
-	USDPerDPUHour   = prices.GlueDPUHour
-	USDPerFlexHour  = prices.GlueFlexDPUHour
-	ClassFlex       = "FLEX"
-	MonthLayout     = "2006-01"
-	ReasonQuiet     = "quiet_hours"
-	ReasonPerson30d = "asks_per_person_30d"
-	StageUnitName   = "this stage"
+	KindAI      = "ai"
+	KindGlue    = "glue"
+	KindAthena  = "athena"
+	KindWriteup = "writeup"
+	// KindSageMaker, KindBedrockBatch and KindEndpoint reserve against the stage compute budget, item kind KindCompute.
+	KindSageMaker    = "sagemaker"
+	KindBedrockBatch = "bedrock_batch"
+	KindEndpoint     = "endpoint"
+	KindCompute      = "compute"
+	WriteupModelUSD  = 0.05
+	WriteupQueryUSD  = 0.05
+	USDPerDPUHour    = prices.GlueDPUHour
+	USDPerFlexHour   = prices.GlueFlexDPUHour
+	ClassFlex        = "FLEX"
+	MonthLayout      = "2006-01"
+	ReasonQuiet      = "quiet_hours"
+	ReasonPerson30d  = "asks_per_person_30d"
+	StageUnitName    = "this stage"
 )
 
 var dpuPerWorker = map[string]float64{"G.025X": 0.25, "G.1X": 1, "G.2X": 2, "G.4X": 4, "G.8X": 8, "Standard": 1}
@@ -131,6 +136,9 @@ func usd(v float64) string {
 }
 
 func (e *LimitError) Error() string {
+	if e.Kind == KindCompute && e.Limit <= 0 {
+		return "this stage has no compute budget, so no SageMaker, Bedrock batch or endpoint task starts; an owner sets limits.computeUsd in the stage config"
+	}
 	if e.Kind != KindAI && e.Estimate > 0 {
 		return fmt.Sprintf("the %s budget of %s has %s of %s used this month and this job may cost %s; an admin of %s can raise it",
 			budgetName(e.Kind), e.UnitName, usd(e.Used), usd(e.Limit), usd(e.Estimate), e.UnitName)
@@ -149,6 +157,8 @@ func budgetName(kind string) string {
 		return "Athena"
 	case KindWriteup:
 		return "CEAP's brief"
+	case KindCompute:
+		return "Compute"
 	}
 	return "Data jobs"
 }
@@ -369,6 +379,84 @@ type Limiter struct {
 	Now          func() time.Time
 	NewID        func() string
 	StageGlueUSD float64
+	// StageComputeUSD is the stage's all-compute budget: Glue spend counts against it and SageMaker, Bedrock batch and
+	// endpoint tasks reserve under it. Zero means none of those tasks starts; Glue keeps StageGlueUSD alone.
+	StageComputeUSD float64
+}
+
+// IsComputeKind says whether a task kind reserves against the stage compute budget alone.
+func IsComputeKind(kind string) bool {
+	return kind == KindSageMaker || kind == KindBedrockBatch || kind == KindEndpoint
+}
+
+// computeLeft is what the stage compute budget holds this month after Glue's and compute's spend and reservations.
+func (l *Limiter) computeLeft(ctx context.Context, month string) (left, used float64, err error) {
+	ids := []string{RootUnit}
+	glue, err := l.Budgets.ReadBudgets(ctx, ids, KindGlue, month)
+	if err != nil {
+		return 0, 0, err
+	}
+	compute, err := l.Budgets.ReadBudgets(ctx, ids, KindCompute, month)
+	if err != nil {
+		return 0, 0, err
+	}
+	used = glue[RootUnit].Spent + glue[RootUnit].Reserved + compute[RootUnit].Spent + compute[RootUnit].Reserved
+	return l.StageComputeUSD - used, used, nil
+}
+
+func (l *Limiter) computeError(used, cost float64) *LimitError {
+	return &LimitError{Kind: KindCompute, Unit: RootUnit, UnitName: StageUnitName, Limit: l.StageComputeUSD, Used: used, Estimate: cost}
+}
+
+// CheckCompute is the preflight: it refuses work whose estimate would pass what the compute budget has left, and
+// reserves nothing.
+func (l *Limiter) CheckCompute(ctx context.Context, cost float64) error {
+	if l == nil || l.Budgets == nil {
+		return nil
+	}
+	if l.StageComputeUSD <= 0 {
+		return l.computeError(0, cost)
+	}
+	left, used, err := l.computeLeft(ctx, l.Now().UTC().Format(MonthLayout))
+	if err != nil {
+		return err
+	}
+	if cost > left {
+		return l.computeError(used, cost)
+	}
+	return nil
+}
+
+// reserveCompute holds a compute task's largest cost on the stage. shortcut: Glue spend is read, then the compute item
+// is written under the limit left, so a Glue start between the two can pass the budget by its own reservation; upgrade
+// to one transaction over both items when a stage runs many at once.
+func (l *Limiter) reserveCompute(ctx context.Context, cost float64, until time.Time) (string, error) {
+	if l.StageComputeUSD <= 0 {
+		return "", l.computeError(0, cost)
+	}
+	month := l.Now().UTC().Format(MonthLayout)
+	left, used, err := l.computeLeft(ctx, month)
+	if err != nil {
+		return "", err
+	}
+	if cost > left {
+		return "", l.computeError(used, cost)
+	}
+	compute, err := l.Budgets.ReadBudgets(ctx, []string{RootUnit}, KindCompute, month)
+	if err != nil {
+		return "", err
+	}
+	own := compute[RootUnit].Spent + compute[RootUnit].Reserved
+	r := Reservation{ID: l.NewID(), Kind: KindCompute, Month: month, Amount: cost, Until: until, Units: []string{RootUnit},
+		Limits: map[string]float64{RootUnit: own + left}}
+	over, err := l.Budgets.Reserve(ctx, r)
+	if err != nil {
+		return "", err
+	}
+	if over != "" {
+		return "", l.computeError(used, cost)
+	}
+	return r.ID, nil
 }
 
 func pathOf(t Tree, unit string) []Unit {
@@ -385,6 +473,9 @@ func pathOf(t Tree, unit string) []Unit {
 func (l *Limiter) CheckStart(ctx context.Context, unit, kind string, cost float64, until time.Time) (string, error) {
 	if l == nil || l.Budgets == nil {
 		return "", nil
+	}
+	if IsComputeKind(kind) {
+		return l.reserveCompute(ctx, cost, until)
 	}
 	t, err := l.Resolver.Tree(ctx)
 	noTree := errors.Is(err, ErrNotSetUp)
@@ -520,6 +611,15 @@ func (l *Limiter) ReleaseLost(ctx context.Context) (int, error) {
 // ReadStageGlueUSD is the stage's data jobs limit from CEAP_DATA_JOBS_USD; 0 when it is not a positive number.
 func ReadStageGlueUSD(getenv func(string) string) float64 {
 	v, err := strconv.ParseFloat(getenv("CEAP_DATA_JOBS_USD"), 64)
+	if err != nil || v <= 0 {
+		return 0
+	}
+	return v
+}
+
+// ReadStageComputeUSD is the stage's compute budget from CEAP_COMPUTE_USD; 0 when it is not a positive number.
+func ReadStageComputeUSD(getenv func(string) string) float64 {
+	v, err := strconv.ParseFloat(getenv("CEAP_COMPUTE_USD"), 64)
 	if err != nil || v <= 0 {
 		return 0
 	}

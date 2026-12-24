@@ -326,6 +326,16 @@ func (g *Guard) GetBadges(ctx context.Context, req gen.GetBadgesRequestObject) (
 	return resp, err
 }
 
+func (g *Guard) GetComputeSettings(ctx context.Context, req gen.GetComputeSettingsRequestObject) (gen.GetComputeSettingsResponseObject, error) {
+	c, err := g.check(ctx, "GetComputeSettings",
+		Ref{Kind: "list", Right: "read"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetComputeSettings(c.ctx, req)
+	return resp, err
+}
+
 func (g *Guard) GetConnectorRun(ctx context.Context, req gen.GetConnectorRunRequestObject) (gen.GetConnectorRunResponseObject, error) {
 	c, err := g.check(ctx, "GetConnectorRun",
 		Ref{Kind: "connector-run", Right: "read", ID: string(req.Id), Field: "id"})
@@ -363,6 +373,16 @@ func (g *Guard) GetDataHome(ctx context.Context, req gen.GetDataHomeRequestObjec
 		return nil, err
 	}
 	resp, err := g.inner.GetDataHome(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetDataLineage(ctx context.Context, req gen.GetDataLineageRequestObject) (gen.GetDataLineageResponseObject, error) {
+	c, err := g.check(ctx, "GetDataLineage",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetDataLineage(c.ctx, req)
 	return resp, err
 }
 
@@ -773,6 +793,16 @@ func (g *Guard) GetRecipeLists(ctx context.Context, req gen.GetRecipeListsReques
 		return nil, err
 	}
 	resp, err := g.inner.GetRecipeLists(c.ctx, req)
+	return resp, err
+}
+
+func (g *Guard) GetRecipeModel(ctx context.Context, req gen.GetRecipeModelRequestObject) (gen.GetRecipeModelResponseObject, error) {
+	c, err := g.check(ctx, "GetRecipeModel",
+		Ref{Kind: "family", Right: "read", ID: string(req.Id), Field: "id"})
+	if err != nil {
+		return nil, err
+	}
+	resp, err := g.inner.GetRecipeModel(c.ctx, req)
 	return resp, err
 }
 

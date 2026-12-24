@@ -53,7 +53,7 @@ import { SloAlarms, buildAlarmReadStatement } from './slo-alarms';
 import { addShadowRefusalFilter, buildShadowReadStatement } from './shadow-refusals';
 import { OpsAgent } from './ops-agent';
 import { PersonalReadRole, buildAssumePersonalReadStatement, personalBucketName, personalCatalog, personalReadRoleArn, personalWorkgroupName } from './personal-grants';
-import { StageConfig } from './stage-config';
+import { StageConfig, computeEnv } from './stage-config';
 import { buildCors, publishWebConfig } from './web-config';
 
 export const API_TIMEOUT_SECONDS = 90;
@@ -158,6 +158,9 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/families/{id}/recipes', apigw.HttpMethod.GET],
   ['/families/{id}/recipes', apigw.HttpMethod.POST],
   ['/families/{id}/recipes/{rid}', apigw.HttpMethod.GET],
+  ['/families/{id}/recipes/{rid}/models/{version}', apigw.HttpMethod.GET],
+  ['/families/{id}/data-lineage', apigw.HttpMethod.GET],
+  ['/settings/compute', apigw.HttpMethod.GET],
   ['/families/{id}/recipes/{rid}/blocks/{block}', apigw.HttpMethod.POST],
   ['/families/{id}/recipes/{rid}/experiments', apigw.HttpMethod.POST],
   ['/families/{id}/recipes/{rid}/runs', apigw.HttpMethod.POST],
@@ -523,7 +526,7 @@ export class ControlStack extends Stack {
       CEAP_CHECKS_JOB: checksJobName(config), CEAP_CHECKS_STATE_MACHINE: checksMachineArn(config),
       CEAP_IMPORT_STATE_MACHINE: importMachineArn(config), CEAP_LOGRUN_STATE_MACHINE: logrunMachineArn(config),
       CEAP_COPIER_FUNCTION: copierName(config), CEAP_COPIER_ROLE_ARN: copierRoleArn(config),
-      CEAP_DATA_JOBS_USD: String(config.limits.dataJobsUsd), CEAP_UPLOAD_MAX_BYTES: String(config.upload.maxBytes),
+      CEAP_DATA_JOBS_USD: String(config.limits.dataJobsUsd), CEAP_UPLOAD_MAX_BYTES: String(config.upload.maxBytes), ...computeEnv(config),
       CEAP_OPEN_BUCKETS: JSON.stringify(config.openBuckets),
       CEAP_SOURCE_ACCOUNTS: config.sourceAccounts.join(','),
       CEAP_ANOMALY_JOB: anomalyJobName(config), CEAP_ROLLUP_JOB: rollupJobName(config), CEAP_CUBE_JOB: cubeJobName(config),

@@ -16,6 +16,12 @@ import { RecipeStates } from './recipe-states';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import { recipeListsJobName } from './ingest-jobs';
 import { RecipeEvents } from './recipe-events';
+import { SageMakerNetwork } from './sm-network';
+import { SageMakerRoles } from './sagemaker-roles';
+import { SageMakerTrain } from './sagemaker-train';
+import { Endpoints } from './endpoints';
+import { AppRoles } from './app-roles';
+import { EmbedJob } from './embed-job';
 
 export const TRAIN_TIMEOUT_SECONDS = 3 * 3600;
 
@@ -51,6 +57,7 @@ export class MlStack extends Stack {
   readonly stateMachine: sfn.StateMachine;
   readonly recipes: RecipeStates;
   readonly recipeEvents: RecipeEvents;
+  readonly network: SageMakerNetwork;
 
   constructor(scope: Construct, id: string, props: MlStackProps) {
     super(scope, id, props);
@@ -76,6 +83,12 @@ export class MlStack extends Stack {
     this.recipeEvents = new RecipeEvents(this, 'RecipeEvents', { config, key: props.key, artifacts: props.artifacts, code: props.recipeEventsCode, removalPolicy: pickRemovalPolicy(config) });
     buildBlockRunAppStatements(props.artifacts).forEach((st) => this.recipes.blockRun.addToRolePolicy(st));
     new MlSchedules(this, 'Schedules', { config, stateMachine: this.stateMachine, scoreJobName: props.scoreJobName, programs: props.programs });
+    this.network = new SageMakerNetwork(this, 'SageMakerNetwork', { config });
+    new SageMakerRoles(this, 'SageMakerRoles', { config });
+    new SageMakerTrain(this, 'SageMakerTrain', { config });
+    new Endpoints(this, 'Endpoints', { config });
+    new AppRoles(this, 'AppRoles', { config });
+    new EmbedJob(this, 'EmbedJob', { config });
   }
 
   private grantWorkflow(props: MlStackProps): void {

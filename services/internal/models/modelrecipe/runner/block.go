@@ -102,6 +102,9 @@ func (r *Runner) prepare(ctx context.Context, req Request) (Response, error) {
 	if h.USD > 0 {
 		resp.Gate = &Gate{USD: h.USD, Minutes: max(h.Minutes, 1), Step: "recipe " + req.Block}
 	}
+	if c, ok, err := r.prepareCandidates(ctx, req, h, resp); ok || err != nil {
+		return c, err
+	}
 	if h.Kind == KindGlue {
 		resp.Job, resp.Args = h.Job, r.glueArgs(req)
 		maps.Copy(resp.Args, h.Args)
@@ -333,4 +336,12 @@ func classify(err error) error {
 		}
 	}
 	return &BlockPermanent{Words: err.Error()}
+}
+
+// Store is the recipe store of the runner that runs this block.
+func (b *BlockInput) Store() *mr.Store {
+	if b.runner == nil {
+		return nil
+	}
+	return b.runner.Store
 }

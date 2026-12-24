@@ -28,7 +28,8 @@ test('the train state machine trains XGBoost in the Glue train job, with no Sage
     expect(definition).toContain(part);
   }
   expect(definition.toLowerCase()).not.toContain('sagemaker');
-  expect(JSON.stringify(template.toJSON()).toLowerCase()).not.toContain('sagemaker');
+  const types = Object.values(template.toJSON().Resources as Record<string, { Type: string }>).map((r) => r.Type);
+  expect(types.filter((t) => t.startsWith('AWS::SageMaker::'))).toEqual([]);
 });
 
 test('the workflow reads the champion, runs the features and train jobs and writes the decision', () => {

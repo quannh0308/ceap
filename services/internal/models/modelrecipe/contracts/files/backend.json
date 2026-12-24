@@ -1,0 +1,19 @@
+{
+  "contract": "backend/1",
+  "description": "The backend rule's inputs, candidates and one sentence of why, as the train output keeps it.",
+  "schema": {
+    "type": "object",
+    "required": ["rule", "glueFit", "rows", "bytes", "candidates", "why"],
+    "properties": {
+      "rule": {"type": "string", "enum": ["glue", "candidates", "refused"]},
+      "glueFit": {"type": "boolean"},
+      "rows": {"type": "integer", "minimum": 0},
+      "bytes": {"type": "integer", "minimum": 0},
+      "candidates": {"type": "array", "items": {"type": "object", "required": ["id", "learner", "backend"],
+        "properties": {"id": {"type": "string"}, "learner": {"type": "string", "enum": ["xgboost", "embed_xgboost", "finetune", "kmeans", "embed_kmeans", "app"]},
+          "backend": {"type": "string", "enum": ["glue", "sagemaker"]}}}},
+      "refused": {"type": "string"},
+      "why": {"type": "string"}
+    }
+  }
+}

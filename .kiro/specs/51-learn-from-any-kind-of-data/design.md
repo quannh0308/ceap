@@ -48,7 +48,7 @@ owner per file; and phase 0 first.
 
 | Part | Today (file), unchanged | Milestone 51 adds (new files) |
 |---|---|---|
-| Windows | `outcome.find_cuts` (time) | `deep/split.py`: `time` or `hash`, SageMaker path only |
+| Windows | `outcome.find_cuts` (time) | `deep/split.py` (lane J): `time` or `hash`, SageMaker path only |
 | Fit and judge | `outcome.learn` | SageMaker jobs fit; `blocks/judge_step.py` judges with today's functions imported read-only |
 | Gate | `bins.judge_cells`, `decide`; rank and segment bars | `trust/multiclass.py`; pairwise cells through `judge_cells` |
 | Curves | AX's `trust/curves.py` | reused read-only |
@@ -129,8 +129,8 @@ scikit-learn) and `763104351884` (Deep Learning Containers).
 |---|---|---|---|---|---|---|
 | Window export | `glue:startJobRun.sync` | recipe job, new entry `deep/export.py` | `G.1X`, 2 workers | Glue | the target block's Iceberg feature table (written by today's code), joined on the entity key to the text and object columns of the source table, which today's feature code drops | `sagemaker/<familyId>/<runId>/target/{train,calibration,test}/*.parquet`, `manifest.json` |
 | Embeddings | Bedrock `InvokeModel`, batch, async | none | none | Bedrock model access | export output | `e_` columns beside the export |
-| xgboost (tabular, multi-class, `embed_xgboost`) | `createTrainingJob.sync`; 8 settings as a tuning job | `sagemaker-xgboost` 1.7-1 in script mode, entry `deep/xgb.py` | `ml.m5.xlarge`, `ml.m5.4xlarge` past 20 GB | training `ml.m5.*` (15 for xlarge) | export | `models/<recipeId>/<version>/trees.json`, scores |
-| finetune | `createTrainingJob.sync` | `pytorch-training` GPU DLC, entry `deep/train.py` | text, image `ml.g5.xlarge` then `ml.g4dn.xlarge`; video `ml.g5.2xlarge` | GPU training, 1 per type | export plus objects in place | `model.tar.gz`, scores, checkpoints |
+| xgboost (tabular, multi-class, `embed_xgboost`) | `createTrainingJob.sync`; 8 settings as a tuning job | `sagemaker-xgboost` 1.7-1, code as a CDK asset zip in a `code` channel started by `ContainerEntrypoint` (no script mode, as phase 0 ran it), entry `deep/xgb.py` | `ml.m5.xlarge`, `ml.m5.4xlarge` past 20 GB | training `ml.m5.*` (15 for xlarge) | export | `models/<recipeId>/<version>/trees.json`, scores |
+| finetune | `createTrainingJob.sync` | `pytorch-training` GPU DLC, same code channel, entry `deep/text.py` (phase 0) and its image and video heads | text, image `ml.g5.xlarge` then `ml.g4dn.xlarge`; video `ml.g5.2xlarge` | GPU training, 1 per type | export plus objects in place | `model.tar.gz`, scores, checkpoints |
 | embed_kmeans | `createTrainingJob.sync` | `sagemaker-scikit-learn` 1.2-1 CPU, entry `deep/segments.py` | `ml.m5.xlarge` | training `ml.m5.xlarge` | export | groups, ARI numbers |
 | Judge step | `glue:startJobRun.sync` | recipe job, new entry `blocks/judge_step.py` | `G.1X`, 2 workers | Glue | scores, export test window, Glue candidate's `trees.json` | train output with every candidate |
 | Batch scoring of networks | `createTransformJob` | `pytorch-inference` CPU DLC (GPU after the raise), `deep/infer.py` | `ml.m5.xlarge`; `ml.g4dn.xlarge` after the raise | transform `ml.m5.xlarge` 4; GPU transform 0 today | score input JSONL | today's score table shape |
@@ -417,16 +417,16 @@ append-only stubs. **Frozen (no lane edits them):** `brain/outcome.py`,
 
 | Lane | Files (new unless marked) |
 |---|---|
-| 0, phase 0 | `deep/xgb.py`, `deep/train.py`, `deep/infer.py`, `deep/export.py`, `deep/images.json`, `infra/lib/sm-phase0.ts` (removed after), `docs/proof/51-phase0.md`; lane S takes the `deep/` files after |
-| I, integrator | `api/openapi.yaml` (append), `modelrecipe/{recipe,check,store,move}.go` (append), `modelrecipe/contracts/{card,train,backend}.json`, `blocks/contract.py` (append), `runner/runner.go` (append), `infra/lib/recipe-states.ts` (new branch; today's path as is), `services/cmd/blockrun/{dispatch,train,judge,accept,score}.go` (append), `platform/app/manifest.go` (append), `platform/org/limits.go` (append), `services/cmd/gate/main.go`, `infra/lib/stage-config.ts` (append), `platform/api/selfcheck_issues.go` (one line), `infra/lib/lake-tables.ts` (append), `scripts/check-docs.sh`, `scripts/check-glue-frozen.sh`, `Makefile` |
+| 0, phase 0 | `deep/common.py`, `deep/images.json`, `deep/infer.py`, `deep/probe.py`, `deep/text.py`, `deep/xgb.py`, `infra/lib/sm-phase0-stack.ts`, `proofs/phase0/`, `docs/proof/51-phase0.md`; lane S takes the `deep/` files after (phase 0 exported through Athena, so no `deep/export.py` exists) |
+| I, integrator | `api/openapi.yaml` (append) and every file generated from it, `modelrecipe/{recipe,check,store,move,settings}.go` (append), `modelrecipe/store_lineage.go`, `modelrecipe/contracts/train.json` (append), `modelrecipe/contracts/files/{backend,candidates,card,kinds,scores}.json`, `modelrecipe/testdata/kinds/`, `blocks/contract.py` and `blocks/run.py` (append), `runner/{runner,block}.go` (append), `infra/lib/recipe-states.ts` (new branch; today's path as is), `infra/lib/candidate-states.ts`, `services/cmd/blockrun/{dispatch,main,train,judge,accept,score,candidates,fixture}.go` (append), `platform/app/manifest.go` (append), `platform/org/limits.go` and `platform/gate/gate.go` (append), `platform/prices/prices.go` (append), `services/cmd/gate/main.go`, `infra/lib/stage-config.ts`, `infra/lib/gate-state.ts` (append), `platform/api/selfcheck_issues.go` (one line), `platform/api/recipe_model.go`, `infra/lib/lake-tables.ts` (append), the stack wiring in `infra/lib/{ml-stack,data-stack,control-stack,app}.ts` and `infra/lib/recipe-events.ts` for this milestone, `infra/lib/sm-network.ts` (stub that S fills), the empty lane constructs and `cmd` stubs, `scripts/check-docs.sh`, `scripts/check-glue-frozen.sh`, `jobs/tests/golden/`, `Makefile` |
 | K, kinds and objects | `profile/kinds.py`, `profile/kinds.json`, `profile/job.py` (append), `ingest/objects.py`, `infra/lib/objects-import.ts` |
-| E, embeddings | `embed/`, `infra/lib/embed-job.ts`, `understand/writeup/media.go`, `ingest/personal/patterns.json`, `ingest/personal/text.go` (reads the file), `personal/detect.py` (reads the file) |
-| S, SageMaker training | `deep/` (from phase 0, plus `segments.py`, `split.py`), `blocks/sagemaker.py`, `services/cmd/blockrun/sagemaker.go`, `services/cmd/smroles/`, `services/internal/models/smslot/`, `infra/lib/sagemaker-train.ts`, `infra/lib/sagemaker-roles.ts` |
-| J, rule, judge, card | `modelrecipe/backend.go`, `blocks/judge_step.py`, `blocks/candidates.py`, `blocks/card.py`, `trust/multiclass.py` |
+| E, embeddings | `embed/`, `infra/lib/embed-job.ts`, `services/cmd/blockrun/embed.go`, `understand/writeup/media.go`, `ingest/personal/patterns.json`, `ingest/personal/text.go` (reads the file), `personal/detect.py` (reads the file) |
+| S, SageMaker training | `deep/` (from phase 0, plus `segments.py` and `export.py`, the window export), `infra/lib/sm-network.ts` (fills the stub), the image and model cache build (off the host), `blocks/sagemaker.py`, `services/cmd/blockrun/sagemaker.go`, `services/cmd/smroles/`, `services/internal/models/smslot/`, `infra/lib/sagemaker-train.ts`, `infra/lib/sagemaker-roles.ts` |
+| J, rule, judge, card | `modelrecipe/backend.go`, `deep/split.py` (S imports it), `blocks/judge_step.py`, `blocks/candidates.py`, `blocks/card.py`, `trust/multiclass.py` |
 | V, serving | `services/internal/models/recipefeatures/`, `recipeevents/lane.go` (one branch), `services/cmd/endpoints/`, `services/cmd/blockrun/transform.go`, `infra/lib/endpoints.ts` |
 | R, registry and health | `modelrecipe/packages.go`, `modelrecipe/lineage.go`, `services/cmd/registrysync/`, `services/cmd/blockrun/monitor.go` (append), `monitor/health.py` (append), `models/health/health.go` (append), AX's `ModelView` builder (append) |
 | A, apps | `services/cmd/blockrun/apps_sagemaker.go`, `apps_endpoint.go`, `infra/lib/app-roles.ts` |
-| Q, self-checks | `platform/api/selfcheck_models.go`, `services/cmd/resourcecheck/` |
+| Q, self-checks | `platform/api/selfcheck_models.go` (stub `modelIssues`), `services/cmd/resourcecheck/` |
 | W, web | `web/src/pages/data/RecipePage.tsx`, `DatasetColumns.tsx`, `SettingsPage.tsx` (changed), `web/src/components/charts/{Confusion,Saliency,ClipFrames}.tsx`, AX's Models page chart switch (append) |
 | P, proofs | `docs/proof/51-*.md` |
 

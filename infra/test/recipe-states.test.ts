@@ -1,6 +1,7 @@
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { RECIPE_RUNS_DAYS } from '../lib/foundation-stack';
 import { REJECTS_COLUMNS, TARGET_LIST_COLUMNS, rejectsTable, targetListTable } from '../lib/lake-tables';
+import { CANDIDATE_CONCURRENCY, CAPACITY_RETRY } from '../lib/candidate-states';
 import { RECIPE_FLOWS, RECIPE_RETRY } from '../lib/recipe-states';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
 
@@ -25,7 +26,9 @@ test('each flow is one state machine built from the same block template', () => 
     expect(d).toContain('BlockTransient');
     expect(d).toContain('SlotsBusy');
     expect(d).toContain(`\\"IntervalSeconds\\":${RECIPE_RETRY.interval}`);
-    expect(d.toLowerCase()).not.toContain('sagemaker');
+    if (flow !== 'train') {
+      expect(d.toLowerCase()).not.toContain('sagemaker');
+    }
   }
 });
 
@@ -103,4 +106,33 @@ test('the block runner starts the lists job only, to write the lists of a run in
   const glue = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('glue:Start')));
   expect(glue).toHaveLength(1);
   expect(glue[0]).toMatchObject({ Sid: 'WriteListsToTheLake', Action: 'glue:StartJobRun', Resource: 'arn:aws:glue:eu-west-1:123456789012:job/ceap-test-recipe-lists' });
+});
+
+test('only the train flow has the candidate branch: a preflight, a Map that reserves, fits and settles, then the judge step', () => {
+  const d = definition('train');
+  for (const state of ['Preflight', 'EachCandidate', 'ReadCandidate', 'ReserveCandidate', 'CandidateKind', 'TrainJob', 'CandidateTask', 'SettleCandidate', 'CandidateFailed', 'SettleFailedCandidate', 'CandidateRefused', 'JudgeArgs']) {
+    expect(d).toContain(`\\"${state}\\"`);
+  }
+  expect(d).toContain('arn:aws:states:::sagemaker:createTrainingJob.sync');
+  expect(d).toContain(`\\"MaxConcurrency\\":${CANDIDATE_CONCURRENCY}`);
+  expect(d).toContain('SageMaker.ResourceLimitExceededException');
+  expect(d).toContain(`\\"IntervalSeconds\\":${CAPACITY_RETRY.interval},\\"BackoffRate\\":${CAPACITY_RETRY.backoff},\\"MaxAttempts\\":${CAPACITY_RETRY.attempts}`);
+  expect(d).toContain("$prep.kind = 'candidates'");
+  expect(d).toContain("'--candidates': $string($candidates)");
+  for (const flow of ['score', 'experiment']) {
+    expect(definition(flow)).not.toContain('EachCandidate');
+  }
+});
+
+test('the train machine starts only stage training jobs and passes only family and app roles to SageMaker', () => {
+  ml.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyDocument: { Statement: Match.arrayWith([
+      Match.objectLike({ Action: Match.arrayWith(['sagemaker:CreateTrainingJob']), Resource: 'arn:aws:sagemaker:eu-west-1:123456789012:training-job/ceap-test-*' }),
+      Match.objectLike({ Action: 'iam:PassRole', Resource: ['arn:aws:iam::123456789012:role/ceap/test/sm/*', 'arn:aws:iam::123456789012:role/ceap/test/app/*'],
+        Condition: { StringEquals: { 'iam:PassedToService': 'sagemaker.amazonaws.com' } } }),
+    ]) },
+    Roles: [Match.objectLike({ Ref: Match.stringLikeRegexp('trainMachineRole') })],
+  });
+  const passes = JSON.stringify(ml.findResources('AWS::IAM::Policy'));
+  expect(passes).not.toMatch(/"iam:PassRole","Resource":"\*"/);
 });

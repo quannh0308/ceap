@@ -27,6 +27,9 @@ const (
 	FailsPrefix   = "FAILS#"
 	PairsPrefix   = "PAIRS#"
 	ChampionKey   = "CHAMPION"
+	LineagePrefix = "LINEAGE#"
+	SlotPrefix    = "SMSLOT#"
+	SlotsKey      = "SMSLOTS"
 )
 
 var (
@@ -53,6 +56,8 @@ type Store struct {
 	table   string
 	bucket  string
 	Now     func() time.Time
+	// PostMoveHooks run after each stored move, in order.
+	PostMoveHooks []PostMoveHook
 }
 
 func NewStore(db DynamoAPI, objects ObjectAPI, table, bucket string) *Store {
@@ -92,6 +97,49 @@ type Model struct {
 	JudgeKey      string    `json:"judgeKey,omitempty" dynamodbav:"judgeKey,omitempty"`
 	Passed        bool      `json:"passed" dynamodbav:"passed"`
 	TrainedAt     time.Time `json:"trainedAt" dynamodbav:"trainedAt"`
+	Made
+}
+
+// Made says how a model version was made; an item written before milestone 51 has none of it and reads "not recorded".
+type Made struct {
+	InputKind      string   `json:"inputKind,omitempty" dynamodbav:"inputKind,omitempty"`
+	InputKinds     []string `json:"inputKinds,omitempty" dynamodbav:"inputKinds,omitempty"`
+	Learner        string   `json:"learner,omitempty" dynamodbav:"learner,omitempty"`
+	Backend        string   `json:"backend,omitempty" dynamodbav:"backend,omitempty"`
+	Split          string   `json:"split,omitempty" dynamodbav:"split,omitempty"`
+	Artifacts      []string `json:"artifacts,omitempty" dynamodbav:"artifacts,omitempty"`
+	DataVersion    int      `json:"dataVersion,omitempty" dynamodbav:"dataVersion,omitempty"`
+	SnapshotID     string   `json:"snapshotId,omitempty" dynamodbav:"snapshotId,omitempty"`
+	ManifestSHA256 string   `json:"manifestSha256,omitempty" dynamodbav:"manifestSha256,omitempty"`
+	CodeVersion    string   `json:"codeVersion,omitempty" dynamodbav:"codeVersion,omitempty"`
+	JobArn         string   `json:"jobArn,omitempty" dynamodbav:"jobArn,omitempty"`
+	ImageDigest    string   `json:"imageDigest,omitempty" dynamodbav:"imageDigest,omitempty"`
+	Embedding      string   `json:"embedding,omitempty" dynamodbav:"embedding,omitempty"`
+	ServingModes   []string `json:"servingModes,omitempty" dynamodbav:"servingModes,omitempty"`
+	EndpointName   string   `json:"endpointName,omitempty" dynamodbav:"endpointName,omitempty"`
+	EndpointTag    string   `json:"endpointTag,omitempty" dynamodbav:"endpointTag,omitempty"`
+	PackageArn     string   `json:"packageArn,omitempty" dynamodbav:"packageArn,omitempty"`
+	CardKey        string   `json:"cardKey,omitempty" dynamodbav:"cardKey,omitempty"`
+}
+
+// Words is each field of Made as a person reads it, "not recorded" for an absent one.
+func (m Made) Words() map[string]string {
+	or := func(v string) string {
+		if v == "" {
+			return NotRecorded
+		}
+		return v
+	}
+	list := func(v []string) string { return or(strings.Join(v, ", ")) }
+	data := NotRecorded
+	if m.DataVersion > 0 {
+		data = strconv.Itoa(m.DataVersion)
+	}
+	return map[string]string{"inputKind": or(m.InputKind), "learner": or(m.Learner), "backend": or(m.Backend), "split": or(m.Split),
+		"artifacts": list(m.Artifacts), "dataVersion": data, "snapshotId": or(m.SnapshotID), "manifestSha256": or(m.ManifestSHA256),
+		"codeVersion": or(m.CodeVersion), "jobArn": or(m.JobArn), "imageDigest": or(m.ImageDigest), "embedding": or(m.Embedding),
+		"servingModes": list(m.ServingModes), "endpointName": or(m.EndpointName), "endpointTag": or(m.EndpointTag),
+		"packageArn": or(m.PackageArn), "cardKey": or(m.CardKey)}
 }
 
 type BlockVersion struct {

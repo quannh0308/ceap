@@ -365,6 +365,7 @@ func (s *Server) GetRecipe(ctx context.Context, req gen.GetRecipeRequestObject) 
 	}
 	noun := s.unitNoun(ctx, f, r)
 	out.Recipe, out.Version, out.Words = recipeJSON(r), shown.Version, wordsOf(r, noun)
+	out.InputKinds = inputKindsOf(r)
 	nameTable(out.Words, r.Table, f.Name)
 	out.Recipe["title"] = plainTitle(f, r.Title)
 	for _, v := range versions {

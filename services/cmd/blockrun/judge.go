@@ -47,6 +47,23 @@ type measured struct {
 	Segments int                     `json:"segments,omitempty"`
 	Groups   []map[string]any        `json:"groups,omitempty"`
 	Rank     map[string]float64      `json:"rank,omitempty"`
+	// Candidates and Winner are the judge step's numbers when a run fit candidates (kind "candidates").
+	Candidates []judgedCandidate `json:"candidates,omitempty"`
+	Winner     string            `json:"winner,omitempty"`
+}
+
+const measuredCandidates = "candidates"
+
+// judgedCandidate is one candidate as the judge step judged it.
+type judgedCandidate struct {
+	ID       string         `json:"id"`
+	Learner  string         `json:"learner"`
+	Backend  string         `json:"backend"`
+	Status   string         `json:"status"`
+	Reason   string         `json:"reason,omitempty"`
+	Measured map[string]any `json:"measured,omitempty"`
+	GapLow   float64        `json:"gapLow,omitempty"`
+	CostUSD  float64        `json:"costUsd,omitempty"`
 }
 
 type verdict struct {
@@ -74,6 +91,8 @@ func judgeMeasured(m measured, minGain float64) verdict {
 		return verdict{metrics: map[string]any{}, bar: "the train step refused", sentence: "Not judged: " + m.Refused}
 	}
 	switch m.Kind {
+	case measuredCandidates:
+		return judgeCandidates(m)
 	case mr.PurposeForecast:
 		return judgeForecast(m)
 	case mr.PurposeSegment:
@@ -214,4 +233,30 @@ func (d *trainDeps) championMetrics(ctx context.Context, b *runner.BlockInput) (
 	}
 	metrics, _ := env.Data["metrics"].(map[string]any)
 	return map[string]any{"version": model.Version, "metrics": metrics}, nil
+}
+
+// judgeCandidates reads the judge step's verdict: the winner's numbers when one passed, else why each candidate lost.
+func judgeCandidates(m measured) verdict {
+	metrics := map[string]any{"candidates": m.Candidates}
+	why := make([]string, 0, len(m.Candidates))
+	for _, c := range m.Candidates {
+		if c.ID == m.Winner && m.Winner != "" {
+			metrics["winner"] = c.ID
+			for k, v := range c.Measured {
+				metrics[k] = v
+			}
+			return verdict{metrics: metrics, bar: "the gate of its purpose, then a separated gap over each simpler candidate", passed: true, gapLow: c.GapLow,
+				sentence: fmt.Sprintf("%s on %s won among %d candidates.", c.Learner, c.Backend, len(m.Candidates))}
+		}
+		why = append(why, fmt.Sprintf("%s on %s: %s", c.Learner, c.Backend, cmp.Or(c.Reason, c.Status)))
+	}
+	if len(why) == 0 {
+		why = append(why, "no candidate ran")
+	}
+	return verdict{metrics: metrics, bar: "the gate of its purpose", sentence: "No candidate passed. " + strings.Join(why, "; ") + "."}
+}
+
+// runJudgeCandidates reads the judge step's candidates on Lambda, for a check that needs no Glue. Lane J builds it.
+func runJudgeCandidates(_ context.Context, _ *runner.TaskInput) (map[string]any, error) {
+	return nil, notBuilt("the judge step read on Lambda")
 }

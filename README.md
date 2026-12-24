@@ -110,6 +110,25 @@ Not for:
 - Every program keeps a control group that CEAP leaves alone on purpose. ([source](services/internal/act/chooser/holdout.go))
 <!-- story:end -->
 
+### Learn from any kind of data (milestone 51, being built)
+
+CEAP is adding text, images and video to what a model can learn from, on SageMaker beside today's Glue path, which
+does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.md)). One line per lane:
+
+- Shared parts (built 2026-12-24): a recipe input names its kind; a learner or backend pin the data cannot support is
+  refused; candidates are fit, reserved and settled one by one under a stage compute budget the owner sets, then judged
+  in one step; a model version records how it was made.
+- Input kinds and object sets: planned.
+- Embeddings: planned.
+- SageMaker training: planned.
+- Backend rule, split and judge step: planned.
+- Serving SageMaker versions: planned.
+- Registry and health: planned.
+- Customer SageMaker apps: planned.
+- Self-checks: planned.
+- Web pages: planned.
+- Proofs: planned.
+
 ### Try it
 
 - Explore the GUI with demo data on your laptop, no AWS needed: `make web-demo`.
@@ -146,7 +165,7 @@ More, with the drawn pictures: [CEAP in depth](docs/17-ceap-in-depth.md#architec
   architecture and tech stack.
 - [Specs](.kiro/specs): one folder per milestone; spec 50 is
   [model pipelines that pick targets](.kiro/specs/50-model-pipelines-that-pick-targets/tasks.md),
-  and spec 51, planned, is
+  and spec 51, being built, is
   [learn from any kind of data](.kiro/specs/51-learn-from-any-kind-of-data/requirements.md)
   (text, images and video on Glue and SageMaker).
 - [Implementation plan](docs/04-implementation-plan.md): every milestone,

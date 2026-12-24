@@ -17,9 +17,10 @@ import (
 	"github.com/quannh0308/ceap/services/internal/platform/store"
 )
 
-func newGate(db *dynamodb.Client, table string, stageUSD float64) gate.Gate {
+func newGate(db *dynamodb.Client, table string, stageUSD, computeUSD float64) gate.Gate {
 	orgs := store.NewOrgs(db, table)
-	limits := &org.Limiter{Resolver: org.NewResolver(orgs, time.Now), Budgets: orgs, Now: time.Now, NewID: func() string { return ulid.Make().String() }, StageGlueUSD: stageUSD}
+	limits := &org.Limiter{Resolver: org.NewResolver(orgs, time.Now), Budgets: orgs, Now: time.Now, NewID: func() string { return ulid.Make().String() },
+		StageGlueUSD: stageUSD, StageComputeUSD: computeUSD}
 	return gate.Gate{Limits: limits, Costs: store.NewCosts(db, table), Now: time.Now}
 }
 
@@ -34,5 +35,6 @@ func main() {
 	if stageUSD == 0 {
 		log.Fatal("start gate: CEAP_DATA_JOBS_USD must be a positive number, so no heavy job starts with no limit")
 	}
-	lambda.Start(newGate(dynamodb.NewFromConfig(awsCfg), os.Getenv("CEAP_TABLE_NAME"), stageUSD).Handle)
+	computeUSD := org.ReadStageComputeUSD(os.Getenv)
+	lambda.Start(newGate(dynamodb.NewFromConfig(awsCfg), os.Getenv("CEAP_TABLE_NAME"), stageUSD, computeUSD).Handle)
 }

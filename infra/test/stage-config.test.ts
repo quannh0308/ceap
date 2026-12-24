@@ -2,7 +2,7 @@ import * as fs from 'fs';
 import * as os from 'os';
 import * as path from 'path';
 import { App } from 'aws-cdk-lib';
-import { DEFAULT_BEDROCK_MODEL_ID, DEFAULT_BUDGET_USD, DEFAULT_GLUE, loadStageConfig, parseStageConfig, validateStage } from '../lib/stage-config';
+import { DEFAULT_BEDROCK_MODEL_ID, DEFAULT_BUDGET_USD, DEFAULT_GLUE, computeEnv, loadStageConfig, parseStageConfig, validateStage } from '../lib/stage-config';
 
 const base = { account: '123456789012', region: 'eu-west-1', alarmEmail: 'ops@example.com' };
 
@@ -110,4 +110,24 @@ test.each([
 
 test('parseStageConfig rejects a bad logs setting', () => {
   expect(() => parseStageConfig('dev', { ...base, logs: { overlapMinutes: 0 } })).toThrow('logs.overlapMinutes');
+});
+
+describe('the stage compute budget', () => {
+  test('is the owner figure when set and absent when not, so no SageMaker task starts', () => {
+    expect(parseStageConfig('dev', { ...base, limits: { dataJobsUsd: 30, computeUsd: 150 } }).limits).toEqual({ dataJobsUsd: 30, computeUsd: 150 });
+    const none = parseStageConfig('dev', base);
+    expect(none.limits.computeUsd).toBeUndefined();
+    expect(computeEnv(none)).toEqual({});
+    expect(computeEnv(parseStageConfig('dev', { ...base, limits: { computeUsd: 7.5 } }))).toEqual({ CEAP_COMPUTE_USD: '7.5' });
+  });
+
+  test.each([0, -1, 'ten'])('refuses %p', (value) => {
+    expect(() => parseStageConfig('dev', { ...base, limits: { computeUsd: value } })).toThrow('limits.computeUsd');
+  });
+
+  test('turns fixture tasks on only when the stage says so', () => {
+    expect(parseStageConfig('dev', base).sagemaker).toBeUndefined();
+    expect(parseStageConfig('dev', { ...base, sagemaker: { fixtureTasks: true } }).sagemaker).toEqual({ fixtureTasks: true });
+    expect(() => parseStageConfig('dev', { ...base, sagemaker: { fixtureTasks: 'yes' } })).toThrow('sagemaker.fixtureTasks');
+  });
 });

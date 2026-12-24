@@ -10,6 +10,7 @@ import { pickRemovalPolicy } from './foundation-stack';
 import { IngestJobs, PersonalAccess, TABLE_CATALOG, brainJobName } from './ingest-jobs';
 import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, READER_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
 import { LakeTables } from './lake-tables';
+import { ObjectsImport } from './objects-import';
 import { OutcomeSchedules } from './outcome-schedules';
 import { PersonalStore, buildPersonalProbeStatements, buildPersonalStatements, personalBucketName, personalCatalogId, personalKeyName, personalReadRoleArn, personalRunSecretPrefix, personalWorkgroupName } from './personal-grants';
 import { SLOT_NAMESPACE, SlotRole, buildSlotJobStatements, slotBucketArn, slotBucketName } from './slot-role';
@@ -90,10 +91,8 @@ export class DataStack extends Stack {
     this.grantJobs(config, tableBucketName, namespace);
     this.createSlots(props, tableBucketName);
     this.lake = new LakeTables(this, 'Lake', { config, key, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName, namespace });
-    new OutcomeSchedules(this, 'OutcomeSchedules', {
-      config,
-      jobNames: [this.jobs.replayJobName, this.jobs.outcomesJobName],
-    });
+    new OutcomeSchedules(this, 'OutcomeSchedules', { config, jobNames: [this.jobs.replayJobName, this.jobs.outcomesJobName] });
+    new ObjectsImport(this, 'ObjectsImport', { config });
     new CfnOutput(this, 'TableBucketArn', { key: 'TableBucketArn', value: this.tableBucketArn });
     new CfnOutput(this, 'AthenaWorkgroup', { key: 'AthenaWorkgroup', value: this.workgroup });
   }

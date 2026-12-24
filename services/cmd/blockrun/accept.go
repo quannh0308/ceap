@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 
@@ -41,7 +42,7 @@ func (d *trainDeps) trainedModel(ctx context.Context, b *runner.BlockInput, pass
 	files, _ := train.Data["model"].([]any)
 	path, _ := data.Data["modelPath"].(string)
 	m := mr.Model{Version: intOf(data.Data["newModel"]), RecipeVersion: b.Flow.RecipeVersion, Ref: modelRef(b.Recipe), Path: path,
-		JudgeKey: b.Carry[mr.BlockJudge], Passed: passed, TrainedAt: d.now().UTC()}
+		JudgeKey: b.Carry[mr.BlockJudge], Passed: passed, TrainedAt: d.now().UTC(), Made: madeOf(train)}
 	if m.Version == 0 || len(files) == 0 {
 		return m, false, nil
 	}
@@ -98,4 +99,17 @@ func (d *trainDeps) move(ctx context.Context, b *runner.BlockInput, kind string,
 	}
 	words := fmt.Sprintf("Model version %d is the champion now: %s.", m.Version, reason)
 	return runner.Output{Data: map[string]any{"decision": decision, "by": by, "move": rec.BackupKey, "model": m.Version}, Sentence: words}, nil
+}
+
+// madeOf is how the train output says the version was made, with its card; a train output with none records none.
+func madeOf(train *runner.Envelope) mr.Made {
+	var m mr.Made
+	raw, err := json.Marshal(train.Data["made"])
+	if err != nil || string(raw) == "null" {
+		return m
+	}
+	if json.Unmarshal(raw, &m) != nil {
+		return mr.Made{}
+	}
+	return m
 }

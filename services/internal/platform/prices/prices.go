@@ -77,3 +77,22 @@ func GlueUSD(dpuSeconds float64, flex bool) float64 {
 func AthenaUSD(scanned int64) float64 {
 	return float64(max(scanned, AthenaMinScanBytes)) / bytesPerTB * AthenaTB
 }
+
+// SageMakerHour is the on-demand price of one SageMaker instance hour in us-east-1, read from the AWS Price List API on
+// 2026-12-24 at 20:56Z; training, hosting and transform list the same prices for these types. Lane S reads the rest at build.
+var SageMakerHour = map[string]float64{
+	"ml.m5.large":  0.115,
+	"ml.m5.xlarge": 0.23,
+	"ml.g5.xlarge": 1.408,
+}
+
+// SageMakerUSD is the largest cost of instances of one type for some hours; an unknown type reads as the dearest known.
+func SageMakerUSD(instance string, count int, hours float64) float64 {
+	price, ok := SageMakerHour[instance]
+	if !ok {
+		for _, p := range SageMakerHour {
+			price = max(price, p)
+		}
+	}
+	return price * float64(max(count, 1)) * hours
+}

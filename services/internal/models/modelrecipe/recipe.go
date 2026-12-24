@@ -191,3 +191,72 @@ func rawSettings(v any) json.RawMessage {
 func defaultBlock(settings any) Block {
 	return Block{Source: SourceDefault, Version: 1, Settings: rawSettings(settings)}
 }
+
+const (
+	InputTabular = "tabular"
+	InputText    = "text"
+	InputImage   = "image"
+	InputVideo   = "video"
+	InputMixed   = "mixed"
+)
+
+const (
+	LearnerXGBoost      = "xgboost"
+	LearnerEmbedXGBoost = "embed_xgboost"
+	LearnerFinetune     = "finetune"
+	LearnerKMeans       = "kmeans"
+	LearnerEmbedKMeans  = "embed_kmeans"
+	LearnerApp          = "app"
+)
+
+const (
+	BackendGlue      = "glue"
+	BackendSageMaker = "sagemaker"
+)
+
+const NotRecorded = "not recorded"
+
+var (
+	InputKinds = []string{InputTabular, InputText, InputImage, InputVideo}
+	Learners   = []string{LearnerXGBoost, LearnerEmbedXGBoost, LearnerFinetune, LearnerKMeans, LearnerEmbedKMeans, LearnerApp}
+	Backends   = []string{BackendGlue, BackendSageMaker}
+)
+
+// Feature is one model input of a recipe: its column and the kind of value it holds, read from the profile.
+type Feature struct {
+	Column    string `json:"column"`
+	InputKind string `json:"inputKind"`
+}
+
+// Features are the recipe's declared inputs; a recipe that declares none has tabular inputs only.
+func (r Recipe) Features() []Feature {
+	s, _ := Settings[FeatureSettings](r.Block(BlockFeatures))
+	return s.Inputs
+}
+
+// InputKindsOf are the distinct input kinds of a recipe, tabular when it declares none.
+func (r Recipe) InputKindsOf() []string {
+	out := []string{}
+	for _, f := range r.Features() {
+		if !slices.Contains(out, f.InputKind) {
+			out = append(out, f.InputKind)
+		}
+	}
+	if len(out) == 0 {
+		return []string{InputTabular}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// Pins are the learner and backend an owner pinned on the train block; empty means the backend rule picks.
+func (r Recipe) Pins() (learner, backend string) {
+	s, _ := Settings[TrainSettings](r.Block(BlockTrain))
+	return s.Learner, s.Backend
+}
+
+// RefusePin says why the recipe's pinned learner or backend cannot learn from its data, nil when it can.
+func RefusePin(r Recipe) error {
+	learner, backend := r.Pins()
+	return pinRefusal(r.Purpose, r.InputKindsOf(), learner, backend)
+}

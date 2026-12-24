@@ -1807,6 +1807,27 @@ func (e ReadoutStatus) Valid() bool {
 	}
 }
 
+// Defines values for RecipeBackendRule.
+const (
+	RecipeBackendRuleCandidates RecipeBackendRule = "candidates"
+	RecipeBackendRuleGlue       RecipeBackendRule = "glue"
+	RecipeBackendRuleRefused    RecipeBackendRule = "refused"
+)
+
+// Valid indicates whether the value is a known member of the RecipeBackendRule enum.
+func (e RecipeBackendRule) Valid() bool {
+	switch e {
+	case RecipeBackendRuleCandidates:
+		return true
+	case RecipeBackendRuleGlue:
+		return true
+	case RecipeBackendRuleRefused:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for RecipeBlockProposalSource.
 const (
 	RecipeBlockProposalSourceCode    RecipeBlockProposalSource = "code"
@@ -1846,6 +1867,48 @@ func (e RecipeBlockStateVerdict) Valid() bool {
 	case RecipeBlockStateVerdictLost:
 		return true
 	case RecipeBlockStateVerdictPassed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeCandidateBackend.
+const (
+	RecipeCandidateBackendGlue      RecipeCandidateBackend = "glue"
+	RecipeCandidateBackendSagemaker RecipeCandidateBackend = "sagemaker"
+)
+
+// Valid indicates whether the value is a known member of the RecipeCandidateBackend enum.
+func (e RecipeCandidateBackend) Valid() bool {
+	switch e {
+	case RecipeCandidateBackendGlue:
+		return true
+	case RecipeCandidateBackendSagemaker:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for RecipeDetailInputKinds.
+const (
+	Image   RecipeDetailInputKinds = "image"
+	Tabular RecipeDetailInputKinds = "tabular"
+	Text    RecipeDetailInputKinds = "text"
+	Video   RecipeDetailInputKinds = "video"
+)
+
+// Valid indicates whether the value is a known member of the RecipeDetailInputKinds enum.
+func (e RecipeDetailInputKinds) Valid() bool {
+	switch e {
+	case Image:
+		return true
+	case Tabular:
+		return true
+	case Text:
+		return true
+	case Video:
 		return true
 	default:
 		return false
@@ -3477,6 +3540,13 @@ type ColumnRole struct {
 // ColumnRoleSource defines model for ColumnRole.Source.
 type ColumnRoleSource string
 
+// ComputeSettings defines model for ComputeSettings.
+type ComputeSettings struct {
+	// ComputeUsd The owner's limits.computeUsd; absent means no SageMaker, Bedrock batch or endpoint task starts
+	ComputeUsd *float64    `json:"computeUsd,omitempty"`
+	Quotas     []QuotaLine `json:"quotas"`
+}
+
 // ConceptDrift defines model for ConceptDrift.
 type ConceptDrift struct {
 	GapHigh   *float64 `json:"gapHigh,omitempty"`
@@ -3717,6 +3787,21 @@ type DataHome struct {
 
 	// Timing How long the main table's first and latest load took, per step, and every table's load times
 	Timing *LoadTiming `json:"timing,omitempty"`
+}
+
+// DataLineage defines model for DataLineage.
+type DataLineage struct {
+	DataVersion int                `json:"dataVersion"`
+	Models      []DataLineageModel `json:"models"`
+	Table       string             `json:"table"`
+}
+
+// DataLineageModel defines model for DataLineageModel.
+type DataLineageModel struct {
+	At           *time.Time `json:"at,omitempty"`
+	ModelVersion int        `json:"modelVersion"`
+	RecipeId     string     `json:"recipeId"`
+	Ref          string     `json:"ref"`
 }
 
 // DataNeed defines model for DataNeed.
@@ -5442,9 +5527,11 @@ type HealthStatus string
 
 // HealthFeature defines model for HealthFeature.
 type HealthFeature struct {
-	Bins       []string  `json:"bins"`
-	Feature    string    `json:"feature"`
-	Importance *float64  `json:"importance,omitempty"`
+	Bins       []string `json:"bins"`
+	Feature    string   `json:"feature"`
+	Importance *float64 `json:"importance,omitempty"`
+
+	// Kind The feature's kind; embedding_share for a text, image or video input, whose bins are embedding groups
 	Kind       string    `json:"kind"`
 	Ks         *float64  `json:"ks,omitempty"`
 	Label      string    `json:"label"`
@@ -7585,6 +7672,16 @@ type QuietHours struct {
 	To int `json:"to"`
 }
 
+// QuotaLine defines model for QuotaLine.
+type QuotaLine struct {
+	// Ask What to ask for, in words, when the value is under what is needed
+	Ask    *string `json:"ask,omitempty"`
+	Code   string  `json:"code"`
+	Name   string  `json:"name"`
+	Needed float64 `json:"needed"`
+	Value  float64 `json:"value"`
+}
+
 // ReadingChoice defines model for ReadingChoice.
 type ReadingChoice struct {
 	Column  string `json:"column"`
@@ -7780,6 +7877,20 @@ type RecipeAppRef struct {
 	Sha256 string `json:"sha256"`
 }
 
+// RecipeBackend The backend rule's answer for the last train run, with each candidate and the winner, in words
+type RecipeBackend struct {
+	Candidates []RecipeCandidate `json:"candidates"`
+	Rule       RecipeBackendRule `json:"rule"`
+
+	// Split The split in words, time or hash
+	Split  *string `json:"split,omitempty"`
+	Why    string  `json:"why"`
+	Winner *string `json:"winner,omitempty"`
+}
+
+// RecipeBackendRule defines model for RecipeBackend.Rule.
+type RecipeBackendRule string
+
 // RecipeBlockOutput The block output envelope, as the block wrote it
 type RecipeBlockOutput map[string]any
 
@@ -7814,6 +7925,19 @@ type RecipeBlockState struct {
 // RecipeBlockStateVerdict How the block's result compares with its baseline, or whether its own check passed, from the block's own output; a missing verdict reads as ran
 type RecipeBlockStateVerdict string
 
+// RecipeCandidate defines model for RecipeCandidate.
+type RecipeCandidate struct {
+	Backend RecipeCandidateBackend `json:"backend"`
+	CostUsd *float64               `json:"costUsd,omitempty"`
+	Id      string                 `json:"id"`
+	Learner string                 `json:"learner"`
+	Reason  *string                `json:"reason,omitempty"`
+	Status  string                 `json:"status"`
+}
+
+// RecipeCandidateBackend defines model for RecipeCandidate.Backend.
+type RecipeCandidateBackend string
+
 // RecipeCreate defines model for RecipeCreate.
 type RecipeCreate struct {
 	Prompt *string `json:"prompt,omitempty"`
@@ -7824,10 +7948,16 @@ type RecipeCreate struct {
 
 // RecipeDetail defines model for RecipeDetail.
 type RecipeDetail struct {
+	// Backend The backend rule's answer for the last train run, with each candidate and the winner, in words
+	Backend *RecipeBackend `json:"backend,omitempty"`
+
 	// Checks What CEAP's own recipe check found that keeps this recipe from working as its title says, in words
-	Checks *[]string    `json:"checks,omitempty"`
-	Live   *RecipeLive  `json:"live,omitempty"`
-	Moves  []RecipeMove `json:"moves"`
+	Checks *[]string `json:"checks,omitempty"`
+
+	// InputKinds The input kinds of the recipe's features, tabular when it declares none
+	InputKinds *[]RecipeDetailInputKinds `json:"inputKinds,omitempty"`
+	Live       *RecipeLive               `json:"live,omitempty"`
+	Moves      []RecipeMove              `json:"moves"`
 
 	// Recipe A model recipe, schema version 1; CEAP checks every field on save and refuses unknown ones
 	Recipe ModelRecipeJson `json:"recipe"`
@@ -7841,6 +7971,9 @@ type RecipeDetail struct {
 	Versions []RecipeVersionInfo `json:"versions"`
 	Words    []RecipeSentence    `json:"words"`
 }
+
+// RecipeDetailInputKinds defines model for RecipeDetail.InputKinds.
+type RecipeDetailInputKinds string
 
 // RecipeEvent defines model for RecipeEvent.
 type RecipeEvent struct {
@@ -7911,6 +8044,17 @@ type RecipeLive struct {
 	AcceptedBy    string    `json:"acceptedBy"`
 	ModelVersion  int       `json:"modelVersion"`
 	RecipeVersion int       `json:"recipeVersion"`
+}
+
+// RecipeModel defines model for RecipeModel.
+type RecipeModel struct {
+	// Made How the version was made: inputKind, learner, backend, split, artifacts, dataVersion, snapshotId, manifestSha256, codeVersion, jobArn, imageDigest, embedding, servingModes, endpointName, endpointTag, packageArn and cardKey, each 'not recorded' when absent
+	Made          map[string]string `json:"made"`
+	Passed        bool              `json:"passed"`
+	RecipeVersion int               `json:"recipeVersion"`
+	Ref           string            `json:"ref"`
+	TrainedAt     time.Time         `json:"trainedAt"`
+	Version       int               `json:"version"`
 }
 
 // RecipeMove defines model for RecipeMove.
@@ -9362,6 +9506,12 @@ type RemineFamiliesJSONBody struct {
 	DryRun bool `json:"dryRun"`
 }
 
+// GetDataLineageParams defines parameters for GetDataLineage.
+type GetDataLineageParams struct {
+	Table   string `form:"table" json:"table"`
+	Version int    `form:"version" json:"version"`
+}
+
 // SetRowNounJSONBody defines body for SetRowNoun for application/json ContentType.
 type SetRowNounJSONBody struct {
 	// Dataset Example: card_history
@@ -9893,6 +10043,9 @@ type ServerInterface interface {
 	// GetFreeAsk Read a running or finished free ask; a finished query is turned into its answer on this read
 	// (GET /families/{id}/asks/{askId})
 	GetFreeAsk(w http.ResponseWriter, r *http.Request, id DatasetId, askId string)
+	// GetDataLineage List every model version that learned from one data version of a table
+	// (GET /families/{id}/data-lineage)
+	GetDataLineage(w http.ResponseWriter, r *http.Request, id DatasetId, params GetDataLineageParams)
 	// SetFamilyDomain Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
 	// (PUT /families/{id}/domain)
 	SetFamilyDomain(w http.ResponseWriter, r *http.Request, id DatasetId)
@@ -9974,6 +10127,9 @@ type ServerInterface interface {
 	// GetRecipeList Read one dated target list with its units in words; a list whose unit names people returns counts only
 	// (GET /families/{id}/recipes/{rid}/lists/{date})
 	GetRecipeList(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, date openapi_types.Date)
+	// GetRecipeModel Read one model version of a recipe with how it was made; a field an older version never recorded reads "not recorded"
+	// (GET /families/{id}/recipes/{rid}/models/{version})
+	GetRecipeModel(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, version int)
 	// RollbackRecipe Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
 	// (POST /families/{id}/recipes/{rid}/rollback)
 	RollbackRecipe(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId)
@@ -10223,6 +10379,9 @@ type ServerInterface interface {
 	// Search Find datasets, models and programs by name
 	// (GET /search)
 	Search(w http.ResponseWriter, r *http.Request, params SearchParams)
+	// GetComputeSettings Read the stage compute budget the owner set and the SageMaker and Bedrock quota lines CEAP needs
+	// (GET /settings/compute)
+	GetComputeSettings(w http.ResponseWriter, r *http.Request)
 	// RegisterSource Register an S3 prefix or an https URL that imports copy from
 	// (POST /sources)
 	RegisterSource(w http.ResponseWriter, r *http.Request)
@@ -12231,6 +12390,61 @@ func (siw *ServerInterfaceWrapper) GetFreeAsk(w http.ResponseWriter, r *http.Req
 	handler.ServeHTTP(w, r)
 }
 
+// GetDataLineage operation middleware
+func (siw *ServerInterfaceWrapper) GetDataLineage(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// Parameter object where we will unmarshal all parameters from the context
+	var params GetDataLineageParams
+
+	// ------------- Required query parameter "table" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "table", r.URL.Query(), &params.Table, runtime.BindQueryParameterOptions{Type: "string", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "table"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "table", Err: err})
+		}
+		return
+	}
+
+	// ------------- Required query parameter "version" -------------
+
+	err = runtime.BindQueryParameterWithOptions("form", true, true, "version", r.URL.Query(), &params.Version, runtime.BindQueryParameterOptions{Type: "integer", Format: ""})
+	if err != nil {
+		var requiredError *runtime.RequiredParameterError
+		if errors.As(err, &requiredError) {
+			siw.ErrorHandlerFunc(w, r, &RequiredParamError{ParamName: "version"})
+		} else {
+			siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		}
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetDataLineage(w, r, id, params)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // SetFamilyDomain operation middleware
 func (siw *ServerInterfaceWrapper) SetFamilyDomain(w http.ResponseWriter, r *http.Request) {
 
@@ -13032,6 +13246,50 @@ func (siw *ServerInterfaceWrapper) GetRecipeList(w http.ResponseWriter, r *http.
 
 	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		siw.Handler.GetRecipeList(w, r, id, rid, date)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
+// GetRecipeModel operation middleware
+func (siw *ServerInterfaceWrapper) GetRecipeModel(w http.ResponseWriter, r *http.Request) {
+
+	var err error
+	_ = err
+
+	// ------------- Path parameter "id" -------------
+	var id DatasetId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "id", r.PathValue("id"), &id, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "id", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "rid" -------------
+	var rid RecipeId
+
+	err = runtime.BindStyledParameterWithOptions("simple", "rid", r.PathValue("rid"), &rid, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "string", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "rid", Err: err})
+		return
+	}
+
+	// ------------- Path parameter "version" -------------
+	var version int
+
+	err = runtime.BindStyledParameterWithOptions("simple", "version", r.PathValue("version"), &version, runtime.BindStyledParameterOptions{ParamLocation: runtime.ParamLocationPath, Explode: false, Required: true, Type: "integer", Format: "", ValueIsUnescaped: true})
+	if err != nil {
+		siw.ErrorHandlerFunc(w, r, &InvalidParamFormatError{ParamName: "version", Err: err})
+		return
+	}
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetRecipeModel(w, r, id, rid, version)
 	}))
 
 	for _, middleware := range siw.HandlerMiddlewares {
@@ -15484,6 +15742,20 @@ func (siw *ServerInterfaceWrapper) Search(w http.ResponseWriter, r *http.Request
 	handler.ServeHTTP(w, r)
 }
 
+// GetComputeSettings operation middleware
+func (siw *ServerInterfaceWrapper) GetComputeSettings(w http.ResponseWriter, r *http.Request) {
+
+	handler := http.Handler(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		siw.Handler.GetComputeSettings(w, r)
+	}))
+
+	for _, middleware := range siw.HandlerMiddlewares {
+		handler = middleware(handler)
+	}
+
+	handler.ServeHTTP(w, r)
+}
+
 // RegisterSource operation middleware
 func (siw *ServerInterfaceWrapper) RegisterSource(w http.ResponseWriter, r *http.Request) {
 
@@ -15907,6 +16179,9 @@ func HandlerWithOptions(si ServerInterface, options StdHTTPServerOptions) http.H
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/org/units/{id}/received", wrapper.ListReceivedGrants)
 	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/org/enforce", wrapper.GetEnforce)
 	m.HandleFunc(http.MethodPut+" "+options.BaseURL+"/org/enforce", wrapper.PutEnforce)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/recipes/{rid}/models/{version}", wrapper.GetRecipeModel)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/families/{id}/data-lineage", wrapper.GetDataLineage)
+	m.HandleFunc(http.MethodGet+" "+options.BaseURL+"/settings/compute", wrapper.GetComputeSettings)
 
 	return m
 }
@@ -20703,6 +20978,71 @@ func (response GetFreeAsk502JSONResponse) VisitGetFreeAskResponse(w http.Respons
 	return err
 }
 
+type GetDataLineageRequestObject struct {
+	Id     DatasetId `json:"id"`
+	Params GetDataLineageParams
+}
+
+type GetDataLineageResponseObject interface {
+	VisitGetDataLineageResponse(w http.ResponseWriter) error
+}
+
+type GetDataLineage200JSONResponse DataLineage
+
+func (response GetDataLineage200JSONResponse) VisitGetDataLineageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataLineage401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetDataLineage401JSONResponse) VisitGetDataLineageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataLineage404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetDataLineage404JSONResponse) VisitGetDataLineageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetDataLineage501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetDataLineage501JSONResponse) VisitGetDataLineageResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type SetFamilyDomainRequestObject struct {
 	Id   DatasetId `json:"id"`
 	Body *SetFamilyDomainJSONRequestBody
@@ -22752,6 +23092,72 @@ func (response GetRecipeList404JSONResponse) VisitGetRecipeListResponse(w http.R
 type GetRecipeList501JSONResponse struct{ NotImplementedJSONResponse }
 
 func (response GetRecipeList501JSONResponse) VisitGetRecipeListResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(501)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeModelRequestObject struct {
+	Id      DatasetId `json:"id"`
+	Rid     RecipeId  `json:"rid"`
+	Version int       `json:"version"`
+}
+
+type GetRecipeModelResponseObject interface {
+	VisitGetRecipeModelResponse(w http.ResponseWriter) error
+}
+
+type GetRecipeModel200JSONResponse RecipeModel
+
+func (response GetRecipeModel200JSONResponse) VisitGetRecipeModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeModel401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetRecipeModel401JSONResponse) VisitGetRecipeModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeModel404JSONResponse struct{ NotFoundJSONResponse }
+
+func (response GetRecipeModel404JSONResponse) VisitGetRecipeModelResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.NotFoundJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(404)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetRecipeModel501JSONResponse struct{ NotImplementedJSONResponse }
+
+func (response GetRecipeModel501JSONResponse) VisitGetRecipeModelResponse(w http.ResponseWriter) error {
 
 	var buf bytes.Buffer
 	if err := runtime.JSONMarshalWrite(&buf, response.NotImplementedJSONResponse); err != nil {
@@ -28466,6 +28872,41 @@ func (response Search401JSONResponse) VisitSearchResponse(w http.ResponseWriter)
 	return err
 }
 
+type GetComputeSettingsRequestObject struct {
+}
+
+type GetComputeSettingsResponseObject interface {
+	VisitGetComputeSettingsResponse(w http.ResponseWriter) error
+}
+
+type GetComputeSettings200JSONResponse ComputeSettings
+
+func (response GetComputeSettings200JSONResponse) VisitGetComputeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(200)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
+type GetComputeSettings401JSONResponse struct{ UnauthorizedJSONResponse }
+
+func (response GetComputeSettings401JSONResponse) VisitGetComputeSettingsResponse(w http.ResponseWriter) error {
+
+	var buf bytes.Buffer
+	if err := runtime.JSONMarshalWrite(&buf, response.UnauthorizedJSONResponse); err != nil {
+		return err
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(401)
+	_, err := buf.WriteTo(w)
+	return err
+}
+
 type RegisterSourceRequestObject struct {
 	Body *RegisterSourceJSONRequestBody
 }
@@ -29004,6 +29445,9 @@ type StrictServerInterface interface {
 	// GetFreeAsk Read a running or finished free ask; a finished query is turned into its answer on this read
 	// (GET /families/{id}/asks/{askId})
 	GetFreeAsk(ctx context.Context, request GetFreeAskRequestObject) (GetFreeAskResponseObject, error)
+	// GetDataLineage List every model version that learned from one data version of a table
+	// (GET /families/{id}/data-lineage)
+	GetDataLineage(ctx context.Context, request GetDataLineageRequestObject) (GetDataLineageResponseObject, error)
 	// SetFamilyDomain Set what the family's data is in the world, one domain of the playbook or other; the owner's choice wins over the model and starts a rebuild of the brief
 	// (PUT /families/{id}/domain)
 	SetFamilyDomain(ctx context.Context, request SetFamilyDomainRequestObject) (SetFamilyDomainResponseObject, error)
@@ -29085,6 +29529,9 @@ type StrictServerInterface interface {
 	// GetRecipeList Read one dated target list with its units in words; a list whose unit names people returns counts only
 	// (GET /families/{id}/recipes/{rid}/lists/{date})
 	GetRecipeList(ctx context.Context, request GetRecipeListRequestObject) (GetRecipeListResponseObject, error)
+	// GetRecipeModel Read one model version of a recipe with how it was made; a field an older version never recorded reads "not recorded"
+	// (GET /families/{id}/recipes/{rid}/models/{version})
+	GetRecipeModel(ctx context.Context, request GetRecipeModelRequestObject) (GetRecipeModelResponseObject, error)
 	// RollbackRecipe Move the live pointer back to an earlier recipe version or model version, in one click, with a backup
 	// (POST /families/{id}/recipes/{rid}/rollback)
 	RollbackRecipe(ctx context.Context, request RollbackRecipeRequestObject) (RollbackRecipeResponseObject, error)
@@ -29334,6 +29781,9 @@ type StrictServerInterface interface {
 	// Search Find datasets, models and programs by name
 	// (GET /search)
 	Search(ctx context.Context, request SearchRequestObject) (SearchResponseObject, error)
+	// GetComputeSettings Read the stage compute budget the owner set and the SageMaker and Bedrock quota lines CEAP needs
+	// (GET /settings/compute)
+	GetComputeSettings(ctx context.Context, request GetComputeSettingsRequestObject) (GetComputeSettingsResponseObject, error)
 	// RegisterSource Register an S3 prefix or an https URL that imports copy from
 	// (POST /sources)
 	RegisterSource(ctx context.Context, request RegisterSourceRequestObject) (RegisterSourceResponseObject, error)
@@ -31320,6 +31770,33 @@ func (sh *strictHandler) GetFreeAsk(w http.ResponseWriter, r *http.Request, id D
 	}
 }
 
+// GetDataLineage operation middleware
+func (sh *strictHandler) GetDataLineage(w http.ResponseWriter, r *http.Request, id DatasetId, params GetDataLineageParams) {
+	var request GetDataLineageRequestObject
+
+	request.Id = id
+	request.Params = params
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetDataLineage(ctx, request.(GetDataLineageRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetDataLineage")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetDataLineageResponseObject); ok {
+		if err := validResponse.VisitGetDataLineageResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
 // SetFamilyDomain operation middleware
 func (sh *strictHandler) SetFamilyDomain(w http.ResponseWriter, r *http.Request, id DatasetId) {
 	var request SetFamilyDomainRequestObject
@@ -32125,6 +32602,34 @@ func (sh *strictHandler) GetRecipeList(w http.ResponseWriter, r *http.Request, i
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(GetRecipeListResponseObject); ok {
 		if err := validResponse.VisitGetRecipeListResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetRecipeModel operation middleware
+func (sh *strictHandler) GetRecipeModel(w http.ResponseWriter, r *http.Request, id DatasetId, rid RecipeId, version int) {
+	var request GetRecipeModelRequestObject
+
+	request.Id = id
+	request.Rid = rid
+	request.Version = version
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetRecipeModel(ctx, request.(GetRecipeModelRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetRecipeModel")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetRecipeModelResponseObject); ok {
+		if err := validResponse.VisitGetRecipeModelResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {
@@ -34501,6 +35006,30 @@ func (sh *strictHandler) Search(w http.ResponseWriter, r *http.Request, params S
 		sh.options.ResponseErrorHandlerFunc(w, r, err)
 	} else if validResponse, ok := response.(SearchResponseObject); ok {
 		if err := validResponse.VisitSearchResponse(w); err != nil {
+			sh.options.ResponseErrorHandlerFunc(w, r, err)
+		}
+	} else if response != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, fmt.Errorf("unexpected response type: %T", response))
+	}
+}
+
+// GetComputeSettings operation middleware
+func (sh *strictHandler) GetComputeSettings(w http.ResponseWriter, r *http.Request) {
+	var request GetComputeSettingsRequestObject
+
+	handler := func(ctx context.Context, w http.ResponseWriter, r *http.Request, request any) (any, error) {
+		return sh.ssi.GetComputeSettings(ctx, request.(GetComputeSettingsRequestObject))
+	}
+	for _, middleware := range sh.middlewares {
+		handler = middleware(handler, "GetComputeSettings")
+	}
+
+	response, err := handler(r.Context(), w, r, request)
+
+	if err != nil {
+		sh.options.ResponseErrorHandlerFunc(w, r, err)
+	} else if validResponse, ok := response.(GetComputeSettingsResponseObject); ok {
+		if err := validResponse.VisitGetComputeSettingsResponse(w); err != nil {
 			sh.options.ResponseErrorHandlerFunc(w, r, err)
 		}
 	} else if response != nil {

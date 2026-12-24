@@ -1,0 +1,24 @@
+{
+  "contract": "candidates/1",
+  "description": "Every candidate of one train run as the judge step judged it: train.json data.candidates and data.measured.candidates.",
+  "schema": {
+    "type": "array",
+    "items": {
+      "type": "object",
+      "required": ["id", "learner", "backend", "status"],
+      "properties": {
+        "id": {"type": "string"},
+        "learner": {"type": "string"},
+        "backend": {"type": "string", "enum": ["glue", "sagemaker"]},
+        "status": {"type": "string", "enum": ["fit", "passed", "failed", "won", "lost", "not_judged"]},
+        "reason": {"type": "string"},
+        "scoresKey": {"type": "string"},
+        "modelKey": {"type": "string"},
+        "measured": {"type": "object"},
+        "gapLow": {"type": "number"},
+        "costUsd": {"type": "number", "minimum": 0},
+        "billableS": {"type": "integer", "minimum": 0}
+      }
+    }
+  }
+}

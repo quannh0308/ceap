@@ -1,0 +1,39 @@
+{
+  "contract": "card/1",
+  "description": "The stored form of one version's Models page parts: AX's ModelView parts plus the milestone 51 fields.",
+  "schema": {
+    "type": "object",
+    "required": ["purpose", "inputKind", "learner", "backend", "verdict"],
+    "properties": {
+      "purpose": {"type": "string", "enum": ["classify", "event", "rank", "segment", "forecast"]},
+      "inputKind": {"type": "string", "enum": ["tabular", "text", "image", "video", "mixed"]},
+      "inputKinds": {"type": "array", "items": {"type": "string", "enum": ["tabular", "text", "image", "video"]}},
+      "learner": {"type": "string"},
+      "backend": {"type": "string", "enum": ["glue", "sagemaker"]},
+      "verdict": {"type": "object", "required": ["state"], "properties": {
+        "state": {"type": "string", "enum": ["beats", "even", "loses", "no_baseline", "not_trained"]},
+        "text": {"type": "string"}, "measure": {"type": "string"}, "model": {"type": "number"}, "baseline": {"type": "number"},
+        "baselineName": {"type": "string"}, "low": {"type": "number"}, "high": {"type": "number"}, "higherIsBetter": {"type": "boolean"}}},
+      "chart": {"type": "object", "properties": {
+        "kind": {"type": "string", "enum": ["gains", "roc_gains", "forecast", "segments", "confusion", "saliency", "clip_frames", "none"]},
+        "measure": {"type": "string"}, "source": {"type": "string"}}},
+      "charts": {"type": "array", "items": {"type": "object", "required": ["kind"], "properties": {
+        "kind": {"type": "string", "enum": ["confusion", "saliency", "clip_frames"]}}}},
+      "drivers": {"type": "array", "items": {"type": "object"}},
+      "examples": {"type": "object", "properties": {
+        "unit": {"type": "string"}, "top": {"type": "array"}, "bottom": {"type": "array"}, "note": {"type": "string"},
+        "objects": {"type": "array", "items": {"type": "object", "required": ["key"], "properties": {
+          "key": {"type": "string"}, "label": {"type": "string"}, "score": {"type": "number"}, "thumbnail": {"type": "string"}}}}}},
+      "lineage": {"type": "object", "properties": {
+        "tables": {"type": "array"}, "split": {"type": "string"}, "job": {"type": "string"}, "code": {"type": "string"}}},
+      "split": {"type": "object", "required": ["kind"], "properties": {"kind": {"type": "string", "enum": ["time", "hash"]}, "seed": {"type": "integer"}}},
+      "candidates": {"type": "array", "items": {"type": "object", "required": ["id", "learner", "backend", "status"]}},
+      "winner": {"type": "string"},
+      "baselineWords": {"type": "string"},
+      "gate": {"type": "array", "items": {"type": "object", "required": ["check", "passed"], "properties": {
+        "check": {"type": "string"}, "number": {"type": "number"}, "bar": {"type": "string"}, "passed": {"type": "boolean"}}}},
+      "cost": {"type": "object", "properties": {"glueUsd": {"type": "number", "minimum": 0}, "sagemakerUsd": {"type": "number", "minimum": 0},
+        "bedrockUsd": {"type": "number", "minimum": 0}}}
+    }
+  }
+}

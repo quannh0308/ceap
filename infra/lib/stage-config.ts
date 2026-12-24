@@ -23,7 +23,10 @@ export interface StageConfig {
   ingest: { maxHours: number };
   imports: { maxObjects: number; copyConcurrency: number; maxObjectsLogs: number };
   logs: LogsConfig;
-  limits: { dataJobsUsd: number };
+  /** computeUsd is the owner's all-compute budget a month; with none set no SageMaker, Bedrock batch or endpoint task starts. */
+  limits: { dataJobsUsd: number; computeUsd?: number };
+  /** sagemaker.fixtureTasks fits SageMaker candidates with the fixture task, which starts no job: a test stage setting. */
+  sagemaker?: { fixtureTasks: boolean };
   athena: { heavyCutoffBytes: number };
   upload: { maxBytes: number };
   openBuckets: OpenBucket[];
@@ -155,6 +158,29 @@ function readDataJobsUsd(raw: Record<string, unknown>, budget: number): number {
   return value;
 }
 
+function readComputeUsd(raw: Record<string, unknown>): number | undefined {
+  const value = ((raw.limits ?? {}) as Record<string, unknown>).computeUsd;
+  if (value === undefined) {
+    return undefined;
+  }
+  if (typeof value !== 'number' || !(value > 0)) {
+    throw new Error('stage config limits.computeUsd must be a positive number, or left out so no SageMaker task starts');
+  }
+  return value;
+}
+
+function readSageMaker(raw: Record<string, unknown>): { fixtureTasks: boolean } | undefined {
+  if (raw.sagemaker === undefined) {
+    return undefined;
+  }
+  return { fixtureTasks: readFlag((raw.sagemaker as Record<string, unknown>).fixtureTasks, 'sagemaker.fixtureTasks') };
+}
+
+/** computeEnv is the stage compute budget as the gate reads it; empty when the owner set none. */
+export function computeEnv(config: StageConfig): Record<string, string> {
+  return config.limits.computeUsd === undefined ? {} : { CEAP_COMPUTE_USD: String(config.limits.computeUsd) };
+}
+
 function readHeavyCutoff(raw: Record<string, unknown>): number {
   const value = ((raw.athena ?? {}) as Record<string, unknown>).heavyCutoffBytes ?? DEFAULT_HEAVY_CUTOFF_BYTES;
   if (typeof value !== 'number' || !Number.isInteger(value) || value < MIN_ATHENA_CUTOFF_BYTES) {
@@ -235,7 +261,8 @@ export function parseStageConfig(stage: string, raw: Record<string, unknown>): S
       maxObjectsLogs: readCount(raw, 'imports', 'maxObjectsLogs', DEFAULT_IMPORTS.maxObjectsLogs),
     },
     logs: readLogs(raw),
-    limits: { dataJobsUsd: readDataJobsUsd(raw, readBudget(raw)) },
+    limits: { dataJobsUsd: readDataJobsUsd(raw, readBudget(raw)), computeUsd: readComputeUsd(raw) },
+    sagemaker: readSageMaker(raw),
     athena: { heavyCutoffBytes: readHeavyCutoff(raw) },
     upload: { maxBytes: readUploadMax(raw) },
     openBuckets: [...readOpenBuckets(raw), ...readProofBucket(stage, raw)],

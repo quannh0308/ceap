@@ -62,5 +62,20 @@ if [ $? -ne 0 ] || ! grep -q 'route guard ok' <<<"$driver"; then
   status=1
 fi
 
+planted=$(mktemp -d)
+printf '# Planted\n\nSee [the guide](no-such-guide.md) and [the readme](%s).\n\n```text\n[in code](not-a-link.md)\n```\n' "$PWD/README.md" > "$planted/planted.md"
+docs=$(./scripts/check-docs.sh "$planted/planted.md" 2>&1)
+if [ $? -eq 0 ] || ! grep -q 'no-such-guide.md' <<<"$docs" || grep -q 'not-a-link.md' <<<"$docs"; then
+  echo "the doc link check did not fail on exactly the planted broken link: $docs"
+  status=1
+fi
+rm -rf "$planted"
+
+frozen=$(./scripts/check-glue-frozen.sh 2>&1)
+if [ $? -ne 0 ]; then
+  echo "a frozen Glue path file changed since the milestone 51 base: $frozen"
+  status=1
+fi
+
 [ "$status" -eq 0 ] && echo "make self-test: stage checks pass"
 exit "$status"

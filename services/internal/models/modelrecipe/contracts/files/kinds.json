@@ -1,0 +1,21 @@
+{
+  "contract": "kinds/1",
+  "description": "The profile's input kind per column of one table, and its event-time column. Lane K writes profile/kinds.json in this shape.",
+  "schema": {
+    "type": "object",
+    "required": ["table", "columns"],
+    "properties": {
+      "table": {"type": "string"},
+      "dataVersion": {"type": "integer", "minimum": 0},
+      "eventTime": {"type": ["string", "null"]},
+      "objects": {"type": ["object", "null"], "properties": {"prefix": {"type": "string"}, "count": {"type": "integer", "minimum": 0},
+        "manifestSha256": {"type": "string"}}},
+      "columns": {"type": "array", "items": {"type": "object", "required": ["column", "inputKind"], "properties": {
+        "column": {"type": "string"},
+        "inputKind": {"type": "string", "enum": ["tabular", "text", "image", "video"]},
+        "why": {"type": "string"},
+        "distinct": {"type": "integer", "minimum": 0},
+        "probed": {"type": "integer", "minimum": 0}}}}
+    }
+  }
+}

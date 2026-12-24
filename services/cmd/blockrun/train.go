@@ -77,7 +77,7 @@ func targetHandler() runner.Handler {
 }
 
 func trainHandler() runner.Handler {
-	return runner.Handler{Kind: runner.KindGlue, Job: recipeJobName(), USD: trainUSD, Minutes: trainMinutes}
+	return runner.Handler{Kind: runner.KindGlue, Job: recipeJobName(), USD: trainUSD, Minutes: trainMinutes, Candidates: trainCandidates}
 }
 
 func permanent(format string, a ...any) error {

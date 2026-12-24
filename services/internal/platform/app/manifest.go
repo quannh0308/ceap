@@ -27,16 +27,20 @@ const (
 	RuntimeLambda      = "lambda"
 	RuntimeExternal    = "external"
 	RuntimeGlue        = "glue"
-	StageFeatures      = "features"
-	StageModel         = "model"
-	OutputTrees        = "trees"
-	OutputScores       = "scores"
-	maxRowsPerSecond   = 1_000_000
-	ConnectorIndex     = "index"
-	ConnectorLogs      = "logs"
-	VectorsOwn         = "own"
-	maxSummary         = 200
-	maxCostPerCallUSD  = 1
+	// RuntimeSageMaker fills the train block with the app's own training image; RuntimeSageMakerEndpoint fills the
+	// score block with an endpoint in the same account.
+	RuntimeSageMaker         = "sagemaker"
+	RuntimeSageMakerEndpoint = "sagemaker-endpoint"
+	StageFeatures            = "features"
+	StageModel               = "model"
+	OutputTrees              = "trees"
+	OutputScores             = "scores"
+	maxRowsPerSecond         = 1_000_000
+	ConnectorIndex           = "index"
+	ConnectorLogs            = "logs"
+	VectorsOwn               = "own"
+	maxSummary               = 200
+	maxCostPerCallUSD        = 1
 )
 
 var (
@@ -84,11 +88,20 @@ type Provides struct {
 }
 
 type BlockApp struct {
-	Block    string    `yaml:"block"`
-	Purposes []string  `yaml:"purposes"`
-	Runtime  string    `yaml:"runtime"`
-	Entry    string    `yaml:"entry"`
-	Cost     StageCost `yaml:"cost"`
+	Block     string          `yaml:"block"`
+	Purposes  []string        `yaml:"purposes"`
+	Runtime   string          `yaml:"runtime"`
+	Entry     string          `yaml:"entry"`
+	Cost      StageCost       `yaml:"cost"`
+	SageMaker *SageMakerBlock `yaml:"sagemaker,omitempty"`
+}
+
+// SageMakerBlock is a SageMaker block app's own parts: its training image by digest, the instance type its jobs run
+// on, and the endpoint a score app calls.
+type SageMakerBlock struct {
+	Image        string `yaml:"image,omitempty"`
+	InstanceType string `yaml:"instanceType,omitempty"`
+	Endpoint     string `yaml:"endpoint,omitempty"`
 }
 
 // Stage is a model stage an app may replace for one outcome: its features, or its model with its scorer.
@@ -389,6 +402,10 @@ func checkBlocks(c *checker, m *Manifest, files fs.FS) {
 		c.require(!seen[b.Block], at+".block", "must be listed once")
 		seen[b.Block] = true
 		c.require(len(b.Purposes) > 0 && !slices.ContainsFunc(b.Purposes, func(p string) bool { return !slices.Contains(blockPurposes, p) }), at+".purposes", "must list "+strings.Join(blockPurposes, ", "))
+		if b.Runtime == RuntimeSageMaker || b.Runtime == RuntimeSageMakerEndpoint {
+			c.require(false, at+".runtime", b.Runtime+" block apps are not built yet in milestone 51")
+			continue
+		}
 		c.require(b.Runtime == RuntimeGlue, at+".runtime", "must be glue")
 		_, err := fs.Stat(files, b.Entry)
 		c.require(blockEntry.MatchString(b.Entry) && strings.HasPrefix(b.Entry, b.Block+"/") && err == nil, at+".entry", "must be a Python file in the app's "+b.Block+" folder")

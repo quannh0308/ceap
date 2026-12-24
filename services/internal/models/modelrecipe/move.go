@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"slices"
 	"strings"
 	"time"
@@ -84,7 +85,23 @@ func (s *Store) Move(ctx context.Context, req MoveRequest) (MoveRecord, error) {
 	if err := s.putNew(ctx, RecipePrefix+req.RecipeID, rec.SK, rec); err != nil {
 		return MoveRecord{}, err
 	}
-	return rec, s.writeReadCopy(ctx, old.Champion, next.Champion)
+	if err := s.writeReadCopy(ctx, old.Champion, next.Champion); err != nil {
+		return rec, err
+	}
+	s.runPostMove(ctx, req.RecipeID, rec)
+	return rec, nil
+}
+
+// PostMoveHook follows a move that is already stored: a registry or endpoint sync. LIVE is the truth, so a failed
+// hook never undoes the move; it is logged and the next check repairs it.
+type PostMoveHook func(ctx context.Context, recipeID string, rec MoveRecord) error
+
+func (s *Store) runPostMove(ctx context.Context, recipeID string, rec MoveRecord) {
+	for _, h := range s.PostMoveHooks {
+		if err := h(ctx, recipeID, rec); err != nil {
+			slog.WarnContext(ctx, "a hook after the move failed; the next check repairs it", "recipe", recipeID, "move", rec.SK, "error", err.Error())
+		}
+	}
 }
 
 func (s *Store) readLive(ctx context.Context, recipeID string) (Live, bool, error) {

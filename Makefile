@@ -73,6 +73,14 @@ build-lambdas:
 		-o build/blockrun/bootstrap ./cmd/blockrun
 	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 		-o build/recipe-events/bootstrap ./cmd/recipeevents
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/smroles/bootstrap ./cmd/smroles
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/endpoints/bootstrap ./cmd/endpoints
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/registrysync/bootstrap ./cmd/registrysync
+	cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
+		-o build/resourcecheck/bootstrap ./cmd/resourcecheck
 	for id in slack-ask github-route csv-url-connector rag-enrich log-connector; do \
 		(cd services && GOOS=linux GOARCH=arm64 CGO_ENABLED=0 $(RUN) go build -tags lambda.norpc -trimpath \
 			-o build/app-bin/$$id/bootstrap ./cmd/app-$$id) && \
@@ -165,6 +173,7 @@ test-make:
 
 test-files:
 	./scripts/check-files.sh
+	./scripts/check-docs.sh
 
 stage-check:
 	@if ! [[ "$(STAGE)" =~ $(STAGE_RULE) ]]; then \

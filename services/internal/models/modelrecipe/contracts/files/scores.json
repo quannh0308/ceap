@@ -1,0 +1,10 @@
+{
+  "contract": "scores/1",
+  "description": "One row of a SageMaker candidate's scores/{calibration,test} file: the row id and one raw score per class (raw for binary).",
+  "schema": {
+    "type": "object",
+    "required": ["row_id"],
+    "properties": {"row_id": {"type": "string"}},
+    "additionalProperties": {"type": "number"}
+  }
+}

@@ -7,6 +7,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
+import { CandidateStates, grantTrainingJobs } from './candidate-states';
 import { gateArn, gateState } from './gate-state';
 import { TABLE_CATALOG, stateTableName } from './ingest-jobs';
 import { JOB_DATABASE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
@@ -143,7 +144,8 @@ export class RecipeStates extends Construct {
       timeout: Duration.seconds(role === 'general' ? BLOCKRUN_TIMEOUT_SECONDS : 60),
       logGroup,
       tracing: lambda.Tracing.ACTIVE,
-      environment: { CEAP_STAGE: config.stage, CEAP_TABLE_NAME: stateTableName(config), CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName, CEAP_BLOCKRUN_ROLE: role },
+      environment: { CEAP_STAGE: config.stage, CEAP_TABLE_NAME: stateTableName(config), CEAP_ARTIFACTS_BUCKET: props.artifacts.bucketName, CEAP_BLOCKRUN_ROLE: role,
+        ...(config.sagemaker?.fixtureTasks ? { CEAP_FIXTURE_TASKS: 'on' } : {}) },
     });
   }
 
@@ -153,12 +155,15 @@ export class RecipeStates extends Construct {
     const machine = new sfn.StateMachine(this, `${flow}Machine`, {
       stateMachineName: name,
       queryLanguage: sfn.QueryLanguage.JSONATA,
-      definitionBody: sfn.DefinitionBody.fromChainable(new FlowStates(this, `${flow}Flow`, props, this.blockRun, this.armRun).chain),
+      definitionBody: sfn.DefinitionBody.fromChainable(new FlowStates(this, `${flow}Flow`, props, this.blockRun, this.armRun, flow).chain),
       timeout: Duration.hours(RECIPE_TIMEOUT_HOURS),
       tracingEnabled: true,
       logs: { destination: logGroup, level: sfn.LogLevel.ALL, includeExecutionData: true },
     });
     machine.addToRolePolicy(new iam.PolicyStatement({ actions: ['glue:StartJobRun', 'glue:GetJobRun', 'glue:GetJobRuns', 'glue:BatchStopJobRun'], resources: [`arn:aws:glue:${props.config.region}:${props.config.account}:job/ceap-${props.config.stage}-*`] }));
+    if (flow === 'train') {
+      grantTrainingJobs(machine, props.config);
+    }
     props.key.grantEncryptDecrypt(machine);
     Validations.of(machine.role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'Block jobs are named per stage, Lambda versions need :*, and X-Ray and log delivery need *.' });
     return machine;
@@ -168,7 +173,8 @@ export class RecipeStates extends Construct {
 class FlowStates extends Construct {
   readonly chain: sfn.IChainable;
 
-  constructor(scope: Construct, id: string, private readonly props: RecipeStatesProps, private readonly blockRun: lambda.IFunction, private readonly armRun: lambda.IFunction) {
+  constructor(scope: Construct, id: string, private readonly props: RecipeStatesProps, private readonly blockRun: lambda.IFunction, private readonly armRun: lambda.IFunction,
+    private readonly flow: RecipeFlow) {
     super(scope, id);
     this.chain = this.build();
   }
@@ -218,8 +224,11 @@ class FlowStates extends Construct {
     gate.next(run);
     glueGate.next(glue);
     const kind = new sfn.Choice(this, 'BlockKind', { queryLanguage: sfn.QueryLanguage.JSONATA });
-    kind.when(sfn.Condition.jsonata("{% $prep.kind = 'carried' %}"), advance)
-      .when(sfn.Condition.jsonata("{% $prep.kind = 'glue' %}"), glueGate)
+    kind.when(sfn.Condition.jsonata("{% $prep.kind = 'carried' %}"), advance);
+    if (this.flow === 'train') {
+      kind.when(sfn.Condition.jsonata("{% $prep.kind = 'candidates' %}"), new CandidateStates(this, 'Candidates', this.blockRun, gateFn, glueGate, failed).chain);
+    }
+    kind.when(sfn.Condition.jsonata("{% $prep.kind = 'glue' %}"), glueGate)
       .when(sfn.Condition.jsonata('{% $exists($prep.gate) %}'), gate)
       .otherwise(run);
     return prepare.next(kind);

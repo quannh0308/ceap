@@ -7,7 +7,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
-import { StageConfig } from './stage-config';
+import { StageConfig, computeEnv } from './stage-config';
 
 export const BUDGET_REFUSED = 'BudgetRefused';
 export const GATE_PREFIX = 'Gate';
@@ -58,7 +58,7 @@ export class GateFunction extends Construct {
       timeout: Duration.seconds(30),
       logGroup,
       tracing: lambda.Tracing.ACTIVE,
-      environment: { CEAP_TABLE_NAME: props.table.tableName, CEAP_DATA_JOBS_USD: String(props.config.limits.dataJobsUsd) },
+      environment: { CEAP_TABLE_NAME: props.table.tableName, CEAP_DATA_JOBS_USD: String(props.config.limits.dataJobsUsd), ...computeEnv(props.config) },
     });
   }
 }

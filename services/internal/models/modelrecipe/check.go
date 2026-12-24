@@ -59,6 +59,7 @@ func Check(r Recipe, f Facts) []Problem {
 	c.checkRules()
 	c.checkLeakage()
 	c.checkTarget()
+	c.checkInputs()
 	fit, _ := Fit(r, f)
 	return append(c.problems, fit...)
 }
@@ -370,5 +371,29 @@ func (c *checker) checkTarget() {
 		if err := check.ValidateRule(t.Condition, c.f.Columns[t.Table]); err != nil {
 			c.add("blocks.target.settings.condition", "%s", err.Error())
 		}
+	}
+}
+
+func (c *checker) checkInputs() {
+	for i, f := range c.r.Features() {
+		field := fmt.Sprintf("blocks.features.settings.inputs[%d]", i)
+		if f.Column == "" {
+			c.add(field+".column", "names no column")
+		}
+		if !slices.Contains(InputKinds, f.InputKind) {
+			c.add(field+".inputKind", "must be one of %s", strings.Join(InputKinds, ", "))
+		}
+	}
+	learner, backend := c.r.Pins()
+	if learner != "" && !slices.Contains(Learners, learner) {
+		c.add("blocks.train.settings.learner", "must be one of %s", strings.Join(Learners, ", "))
+		return
+	}
+	if backend != "" && !slices.Contains(Backends, backend) {
+		c.add("blocks.train.settings.backend", "must be one of %s", strings.Join(Backends, ", "))
+		return
+	}
+	if err := RefusePin(c.r); err != nil {
+		c.add("blocks.train.settings", "%s", err.Error())
 	}
 }

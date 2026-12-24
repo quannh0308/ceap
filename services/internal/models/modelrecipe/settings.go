@@ -37,6 +37,7 @@ type FeatureSettings struct {
 	Holidays   *bool            `json:"holidays,omitempty"`
 	SQL        string           `json:"sql,omitempty"`
 	Hashed     bool             `json:"hashed,omitempty"`
+	Inputs     []Feature        `json:"inputs,omitempty"`
 }
 
 type TargetSettings struct {
@@ -73,6 +74,10 @@ func (t TargetSettings) MainMeasure() string {
 type TrainSettings struct {
 	Schedule string `json:"schedule,omitempty"`
 	Model    string `json:"model,omitempty"`
+	Learner  string `json:"learner,omitempty"`
+	Backend  string `json:"backend,omitempty"`
+	// MaxHours caps each SageMaker job of the run; its estimate is this many instance hours. Zero means 1.
+	MaxHours float64 `json:"maxHours,omitempty"`
 }
 
 type JudgeSettings struct {

@@ -128,6 +128,70 @@ export const OUTCOMES_COLUMNS: Column[] = [
   ['fraud_confirmed', 'boolean', false],
 ];
 
+/** OBJECTS_COLUMNS is one row per object of an object set: key, size, type and probe columns, with the data version. */
+export const OBJECTS_COLUMNS: Column[] = [
+  ['data_version', 'int', true],
+  ['key', 'string', true],
+  ['bytes', 'long', true],
+  ['format', 'string', false],
+  ['content_sha256', 'string', true],
+  ['width', 'int', false],
+  ['height', 'int', false],
+  ['duration_s', 'double', false],
+  ['folders', 'string', false],
+  ['skipped', 'string', false],
+  ['loaded_at', 'timestamp', true],
+];
+
+/** SEGMENTS_COLUMNS is one row per span of a video object; a split keeps every span of one key on one side. */
+export const SEGMENTS_COLUMNS: Column[] = [
+  ['data_version', 'int', true],
+  ['key', 'string', true],
+  ['segment_id', 'string', true],
+  ['start_s', 'double', true],
+  ['end_s', 'double', true],
+  ['event_time', 'timestamp', false],
+];
+
+/** EMBED_CACHE_COLUMNS holds one embedding per content hash and model, so a second run embeds only new values. */
+export const EMBED_CACHE_COLUMNS: Column[] = [
+  ['content_sha256', 'string', true],
+  ['model_id', 'string', true],
+  ['kind', 'string', true],
+  ['dims', 'int', true],
+  ['vector', 'string', true],
+  ['masked', 'boolean', true],
+  ['cost', 'double', false],
+  ['embedded_at', 'timestamp', true],
+];
+
+/** KINDS_COLUMNS is the profile's input kind per column and data version, the table form of kinds.json. */
+export const KINDS_COLUMNS: Column[] = [
+  ['table_name', 'string', true],
+  ['data_version', 'int', true],
+  ['column_name', 'string', true],
+  ['input_kind', 'string', true],
+  ['why', 'string', false],
+  ['event_time', 'boolean', true],
+  ['profiled_at', 'timestamp', true],
+];
+
+export function objectsTable(family: string, table: string): string {
+  return `ds_${family}__objects_${table.replace(/-/g, '_')}`;
+}
+
+export function segmentsTable(family: string, table: string): string {
+  return `ds_${family}__segments_${table.replace(/-/g, '_')}`;
+}
+
+export function embedCacheTable(family: string): string {
+  return `ds_${family}__embed_cache`;
+}
+
+export function kindsTable(family: string): string {
+  return `ds_${family}__kinds`;
+}
+
 interface StreamSpec {
   id: string;
   table: string;

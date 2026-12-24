@@ -33,6 +33,21 @@
         "items": {
           "type": "object"
         }
+      },
+      "backend": {
+        "type": "object"
+      },
+      "candidates": {
+        "type": "array",
+        "items": {
+          "type": "object"
+        }
+      },
+      "measured": {
+        "type": "object"
+      },
+      "made": {
+        "type": "object"
       }
     }
   }

@@ -24,5 +24,9 @@
       "region": "us-east-1"
     }
   ],
-  "sourceAccounts": []
+  "sourceAccounts": [],
+  "limits": {
+    "dataJobsUsd": 20,
+    "computeUsd": 20
+  }
 }

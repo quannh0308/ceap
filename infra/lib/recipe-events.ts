@@ -49,6 +49,8 @@ export class RecipeEvents extends Construct {
     });
     this.fn = this.createFunction(props, name);
     this.fn.addEventSource(new SqsEventSource(this.queue, { batchSize: 10, reportBatchItemFailures: true, maxConcurrency: RECIPE_EVENTS_CONCURRENCY }));
+    this.fn.addToRolePolicy(new iam.PolicyStatement({ sid: 'InvokeRecipeEndpoints', actions: ['sagemaker:InvokeEndpoint'],
+      resources: [`arn:aws:sagemaker:${props.config.region}:${props.config.account}:endpoint/ceap-${props.config.stage}-*`] }));
   }
 
   private createFunction(props: RecipeEventsProps, name: string): lambda.Function {

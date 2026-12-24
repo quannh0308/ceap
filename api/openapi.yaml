@@ -4759,6 +4759,77 @@ paths:
           $ref: "#/components/responses/NotFound"
         "409":
           $ref: "#/components/responses/Conflict"
+  /families/{id}/recipes/{rid}/models/{version}:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    - $ref: '#/components/parameters/RecipeId'
+    - name: version
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    get:
+      operationId: getRecipeModel
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: Read one model version of a recipe with how it was made; a field an older version never recorded reads "not recorded"
+      responses:
+        '200':
+          description: The model version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecipeModel'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /families/{id}/data-lineage:
+    parameters:
+    - $ref: '#/components/parameters/DatasetId'
+    get:
+      operationId: getDataLineage
+      x-ceap-right: read
+      x-ceap-object: family:path.id
+      summary: List every model version that learned from one data version of a table
+      parameters:
+        - name: table
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 200 }
+        - name: version
+          in: query
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: The model versions of the data version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DataLineage'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '501':
+          $ref: '#/components/responses/NotImplemented'
+  /settings/compute:
+    get:
+      operationId: getComputeSettings
+      x-ceap-right: read
+      x-ceap-object: list
+      summary: Read the stage compute budget the owner set and the SageMaker and Bedrock quota lines CEAP needs
+      responses:
+        '200':
+          description: The compute settings
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ComputeSettings'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 components:
   parameters:
     GroupBy:
@@ -5113,6 +5184,11 @@ components:
           description: What CEAP's own recipe check found that keeps this recipe from working as its title says, in words
           items: { type: string }
         state: { type: string, description: "The recipe's state line in words, from its live pointer and its latest judge by one rule" }
+        inputKinds:
+          type: array
+          description: The input kinds of the recipe's features, tabular when it declares none
+          items: { type: string, enum: [tabular, text, image, video] }
+        backend: { $ref: "#/components/schemas/RecipeBackend" }
     RecipeCreate:
       type: object
       properties:
@@ -11070,7 +11146,7 @@ components:
       properties:
         feature: { type: string }
         label: { type: string }
-        kind: { type: string }
+        kind: { type: string, description: "The feature's kind; embedding_share for a text, image or video input, whose bins are embedding groups" }
         psi: { type: number, format: double }
         nullPsi: { type: number, format: double, description: The 95th percentile of PSI that noise alone gives for this many records }
         ks: { type: number, format: double }
@@ -11871,3 +11947,72 @@ components:
         dataset: { type: string }
         version: { type: integer }
         snapshot: { type: string }
+    RecipeModel:
+      type: object
+      required: [version, recipeVersion, ref, passed, trainedAt, made]
+      properties:
+        version: { type: integer }
+        recipeVersion: { type: integer }
+        ref: { type: string }
+        passed: { type: boolean }
+        trainedAt: { type: string, format: date-time }
+        made:
+          type: object
+          description: "How the version was made: inputKind, learner, backend, split, artifacts, dataVersion, snapshotId, manifestSha256, codeVersion, jobArn, imageDigest, embedding, servingModes, endpointName, endpointTag, packageArn and cardKey, each 'not recorded' when absent"
+          additionalProperties: { type: string }
+    DataLineage:
+      type: object
+      required: [table, dataVersion, models]
+      properties:
+        table: { type: string }
+        dataVersion: { type: integer }
+        models:
+          type: array
+          items: { $ref: "#/components/schemas/DataLineageModel" }
+    DataLineageModel:
+      type: object
+      required: [ref, recipeId, modelVersion]
+      properties:
+        ref: { type: string }
+        recipeId: { type: string }
+        modelVersion: { type: integer }
+        at: { type: string, format: date-time }
+    RecipeBackend:
+      type: object
+      description: The backend rule's answer for the last train run, with each candidate and the winner, in words
+      required: [rule, why, candidates]
+      properties:
+        rule: { type: string, enum: [glue, candidates, refused] }
+        why: { type: string }
+        split: { type: string, description: "The split in words, time or hash" }
+        candidates:
+          type: array
+          items: { $ref: "#/components/schemas/RecipeCandidate" }
+        winner: { type: string }
+    RecipeCandidate:
+      type: object
+      required: [id, learner, backend, status]
+      properties:
+        id: { type: string }
+        learner: { type: string }
+        backend: { type: string, enum: [glue, sagemaker] }
+        status: { type: string }
+        reason: { type: string }
+        costUsd: { type: number, format: double }
+    ComputeSettings:
+      type: object
+      required: [quotas]
+      properties:
+        computeUsd: { type: number, format: double, description: "The owner's limits.computeUsd; absent means no SageMaker, Bedrock batch or endpoint task starts" }
+        quotas:
+          type: array
+          items: { $ref: "#/components/schemas/QuotaLine" }
+    QuotaLine:
+      type: object
+      required: [code, name, value, needed]
+      properties:
+        code: { type: string }
+        name: { type: string }
+        value: { type: number, format: double }
+        needed: { type: number, format: double }
+        ask: { type: string, description: "What to ask for, in words, when the value is under what is needed" }
