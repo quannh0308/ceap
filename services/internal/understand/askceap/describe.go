@@ -204,7 +204,10 @@ var (
 	numberToken = regexp.MustCompile(`\d[\d,]*(?:\.\d+)?`)
 	nameToken   = regexp.MustCompile(`\b\p{Lu}[\p{L}'-]*`)
 	spaces      = regexp.MustCompile(`\s+`)
-	sentenceEnd = regexp.MustCompile(`[.!?]\s+`)
+	// spelledNumber is a number written in words at a scale no ordinary phrase uses, as fifteen thousand: such a
+	// number would pass every digit check, so an answer never holds one.
+	spelledNumber = regexp.MustCompile(`(?i)\b(hundreds?|thousands?|millions?|billions?|trillions?)\b`)
+	sentenceEnd   = regexp.MustCompile(`[.!?]\s+`)
 )
 
 // checkDescribe is why a descriptive reply cannot stand: its source is unknown, its quote is not in that source, or its
@@ -223,6 +226,9 @@ func checkDescribe(question string, r *describeReply, passages []Passage) (p *Pa
 		return p, fmt.Sprintf("the quote %q is not in passage %s; copy its words letter for letter", quote, p.ID)
 	case strings.TrimSpace(r.Answer) == "" || len(r.Answer) > maxDescribeLen:
 		return p, "the answer is empty or longer than two short sentences"
+	}
+	if w := spelledNumber.FindString(r.Answer); w != "" {
+		return p, fmt.Sprintf("the answer spells a number with %q; write a number only as the digits the quote holds", w)
 	}
 	for _, n := range numberToken.FindAllString(r.Answer, -1) {
 		if !p.Checked {

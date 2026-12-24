@@ -110,7 +110,9 @@ func TestWalk8ALogWordThatIsNoSourceReadsTheTemplate(t *testing.T) {
 		Filters: []Filter{{Column: "extra", Op: OpContains, Value: "DataNode"}, {Column: "level", Op: "=", Value: "WARN"}}, Limit: 1}
 	byID := Plan{Table: "ds_hdfs", Measures: []Measure{{Name: "warn_lines", Measure: "count"}},
 		Filters: []Filter{{Column: "level", Op: "=", Value: "WARN"}, {Column: "template_id", Op: OpContains, Value: "DataNode"}}, Limit: 1}
-	for _, p := range []Plan{cube, base, empty, byID} {
+	byTemplate := Plan{Table: "ds_hdfs__cube", Grain: "template", Measures: []Measure{{Name: "logs", Measure: "rows"}},
+		Filters: []Filter{{Column: "band", Op: OpContains, Value: "DataNode"}, {Column: "kind", Op: "=", Value: "WARN"}}, Order: []Order{{Column: "logs", Desc: true}}, Limit: 100}
+	for _, p := range []Plan{cube, base, empty, byID, byTemplate} {
 		c, sql := checkWalk8(t, "How many WARN lines came from the DataNode source?", p)
 		if c.Table.Name != "ds_hdfs" || !strings.Contains(sql, `strpos(CAST(c."event_type" AS varchar), 'DataNode') > 0`) || !strings.Contains(sql, `c."level" = 'WARN'`) {
 			t.Fatal(sql)

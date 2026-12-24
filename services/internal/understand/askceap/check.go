@@ -278,17 +278,44 @@ func (c *Checked) checkShape(s *Scope) error {
 }
 
 // checkByValueKind refuses a by_value plan whose kind filter names a value, such as VYBER, not one of the columns the
-// grain counts by value: no cell holds it, so the answer would be empty.
+// grain counts by value: no cell holds it, so the answer would be empty. A value that one counted column alone holds
+// reads as that column and that value, as kind = type and band = VYDAJ for kind = VYDAJ, when no band filter is set.
 func (c *Checked) checkByValueKind() error {
 	if c.Grain.Name != GrainByValue || len(c.Table.ByValue) == 0 {
 		return nil
 	}
-	for _, f := range c.Plan.Filters {
-		if v := fmt.Sprint(f.Value); f.Column == "kind" && !slices.Contains(c.Table.ByValue, v) {
-			return refuse("on the %s grain kind names a column, one of %s; %s is a value, so filter kind on a grain whose kind holds it", GrainByValue, strings.Join(c.Table.ByValue, ", "), v)
+	banded := slices.ContainsFunc(c.Plan.Filters, func(f Filter) bool { return f.Column == "band" })
+	for i, f := range c.Plan.Filters {
+		v := fmt.Sprint(f.Value)
+		if f.Column != "kind" || slices.Contains(c.Table.ByValue, v) {
+			continue
 		}
+		if home := c.byValueHome(v); home != "" && !banded && f.Op == "=" {
+			c.Plan.Filters = slices.Clone(c.Plan.Filters)
+			c.Plan.Filters[i] = Filter{Column: "kind", Op: "=", Value: home}
+			c.Plan.Filters = append(c.Plan.Filters, Filter{Column: "band", Op: "=", Value: v})
+			return nil
+		}
+		return refuse("on the %s grain kind names a column, one of %s; %s is a value, so filter kind on a grain whose kind holds it", GrainByValue, strings.Join(c.Table.ByValue, ", "), v)
 	}
 	return nil
+}
+
+// byValueHome is the one column the by_value grain counts whose known values hold a value, or "" when none or several do.
+func (c *Checked) byValueHome(v string) string {
+	if c.base == nil {
+		return ""
+	}
+	var homes []string
+	for _, name := range c.Table.ByValue {
+		if col, ok := c.base.Column(name); ok && slices.ContainsFunc(col.Values, func(x string) bool { return strings.EqualFold(x, v) }) {
+			homes = append(homes, name)
+		}
+	}
+	if len(homes) != 1 {
+		return ""
+	}
+	return homes[0]
 }
 
 func (c *Checked) checkJoin(s *Scope) error {

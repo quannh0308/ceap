@@ -73,7 +73,7 @@ func TestAQuoteThatIsNotInItsSourceIsRefusedOnceAskedAgainAndKeptForTheSelfCheck
 
 func TestADescriptiveAnswerHoldsNoNumberItsCheckedQuoteDoesNotHold(t *testing.T) {
 	checkedQuote := describeReplyText("b-analysed", "962,681,221 taxi trips, Jan 2011 to Dec 2016", "It holds 962,681,221 taxi trips from 2011 to 2016.")
-	r, _ := describeRig(describeReplyText("b-analysed", "city taxi trips in New York", "It holds 900 million taxi trips in New York."), checkedQuote, cannotReply)
+	r, _ := describeRig(describeReplyText("b-analysed", "city taxi trips in New York", "It holds 900 taxi trips in New York."), checkedQuote, cannotReply)
 	ans, _ := r.asker.Ask(context.Background(), briefCall("what does this data cover?", analysedLine))
 	if ans.State != StateAnswered || !strings.Contains(ans.Text, "962,681,221") || !strings.Contains(r.model.prompts[1], "the answer holds 900") {
 		t.Fatalf("%+v prompt %s", ans, r.model.prompts[len(r.model.prompts)-1])
@@ -172,5 +172,13 @@ func TestAQuoteWidensToTheSentencesThatHoldTheAnswersNumbers(t *testing.T) {
 	got := widenQuote("mobile money transfers", text, "It is 6,362,620 mobile money transfers.")
 	if got != text || !QuoteIn(got, text) || widenQuote("mobile money transfers", text, "Mobile money transfers.") != "mobile money transfers" {
 		t.Fatalf("got %q", got)
+	}
+}
+
+func TestADescriptiveAnswerNeverSpellsANumberInWords(t *testing.T) {
+	spelled := describeReplyText("b-analysed", "city taxi trips in New York", "It holds nine hundred million taxi trips in New York.")
+	r, _ := describeRig(spelled, spelled, cannotReply)
+	if ans, _ := r.asker.Ask(context.Background(), briefCall("what is this data?", analysedLine)); ans.State != StateCannot || !strings.Contains(r.model.prompts[1], "spells a number") {
+		t.Fatalf("%+v", ans)
 	}
 }

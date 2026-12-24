@@ -507,8 +507,8 @@ func templateFilters(t, cubeT, base *Table, fs []Filter) ([]Filter, bool) {
 	var out []Filter
 	for _, f := range fs {
 		col, known := base.Column(f.Column)
-		if t.Cube && f.Column == "extra" {
-			col, known = base.Column(cubeT.Keys["extra"])
+		if t.Cube && (f.Column == "extra" || f.Column == "band") {
+			col, known = base.Column(cubeT.Keys[f.Column])
 		}
 		switch {
 		case known && col.Name != template && (notHeldWord(col, f) || col.Name == cubeT.Keys["band"] && f.Op == OpContains):
