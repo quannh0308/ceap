@@ -6,7 +6,7 @@ import { buildDemoFlows, pickRecipeFlow } from '../../demo/flows';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
 import { VIEW_KEY } from './Flows';
-import { columnsOf, describeDiagram, stagesOf } from './flowDiagram';
+import { columnsOf, describeDiagram, stagesOf, touchedBy } from './flowDiagram';
 
 useMockServer();
 
@@ -79,4 +79,8 @@ test('the columns read compute, steps in order and data, and a proposed node say
   expect(words).toContain('state machine ceap-demo-recipe-score, proposed: it has not run.');
   expect(words).toContain('Send the list (proposed: no run record names what ran it).');
   expect(stagesOf(pickRecipeFlow('x'))[0].lines.map((l) => l.outcome)).toEqual(['17,472 scored']);
+  const byId = (id: string) => d.nodes.find((n) => n.id === id)!;
+  expect(touchedBy(d, byId('compute:lambda:ceap-demo-blockrun'))).toBe('runs steps 1, 2, 3, 4, 5, 6');
+  expect(touchedBy(d, byId('data:s3:ceap-demo-artifacts'))).toBe('written by step 1');
+  expect(touchedBy(d, byId('data:ddb:ceap-demo'))).toBe('read by step 3');
 });

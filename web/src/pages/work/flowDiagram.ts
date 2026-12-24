@@ -72,6 +72,17 @@ export function columnsOf(d: Diagram): ArchColumns {
   return { compute: d.nodes.filter((n) => n.role === 'compute').sort(byFirst), steps, data: d.nodes.filter((n) => n.role === 'data').sort(byFirst) };
 }
 
+/** touchedBy says which steps read and which wrote a resource node, or which steps a function runs, by step number in
+ * flow order, so a stacked diagram with no arrows still reads. */
+export function touchedBy(d: Diagram, n: DiagramNode): string | undefined {
+  const order = new Map(d.nodes.filter((x) => x.role === 'step').map((x) => [x.id, (x.step ?? 0) + 1]));
+  const steps = (verb: string, from: boolean) => d.edges.filter((e) => e.verb === verb && (from ? e.from === n.id : e.to === n.id))
+    .map((e) => order.get(from ? e.to : e.from)).filter((x): x is number => x !== undefined).sort((a, b) => a - b);
+  const words = (label: string, list: number[]) => (list.length ? `${label} ${list.length === 1 ? 'step' : 'steps'} ${list.join(', ')}` : '');
+  const parts = n.role === 'compute' ? [words('runs', steps('runs', true))] : [words('read by', steps('reads', true)), words('written by', steps('writes', false))];
+  return parts.filter(Boolean).join('; ') || undefined;
+}
+
 /** describeDiagram is the text alternative of a flow's architecture: what runs which steps, and what each step reads
  * and writes, by the names the run record gives. */
 export function describeDiagram(d: Diagram): string[] {

@@ -105,11 +105,13 @@ test('screenshots of every page for the GUI guide', async ({ page }) => {
 
 test('screenshots of a recipe flow diagram in both views for the GUI guide', async ({ page }) => {
   test.skip(!process.env.CEAP_SCREENSHOTS, 'run with make web-screenshots');
+  await page.addInitScript(() => localStorage.setItem('ceap.bankTour.step', '-1'));
   for (const [width, suffix] of [[1280, ''], [390, '-phone']] as const) {
     for (const view of ['customer', 'engineer']) {
       await page.setViewportSize({ width, height: 844 });
       await page.addInitScript((v) => localStorage.setItem('ceap.pipelineView', v), view);
       await openStop(page, STOPS.find((s) => s.name === 'data-pipeline')!);
+      await page.addStyleTag({ content: '.top-bar { position: static !important; } .nav-rail { display: none !important; }' });
       const flow = page.getByRole('region', { name: 'Slowest orders a day: pick targets' });
       await flow.scrollIntoViewIfNeeded();
       await flow.screenshot({ path: `../docs/images/gui/pipeline-${view}${suffix}.png` });

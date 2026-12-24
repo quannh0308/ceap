@@ -21,7 +21,7 @@ data/raw/
 /services/*.bck.yml
 web/node_modules/
 web/dist/
-web/public/aws-icons/
+web/demo-public/aws-icons/
 web/coverage/
 web/test-results/
 web/playwright-report/

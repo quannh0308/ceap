@@ -4712,6 +4712,7 @@ a.cd-link:hover .cd-title {
 
 .stage-node a {
   display: grid;
+  align-content: start;
   gap: 2px;
   height: 100%;
   padding: var(--space-2) var(--space-3);
@@ -4755,6 +4756,10 @@ a.cd-link:hover .cd-title {
   .stage-diagram {
     flex-direction: column;
     gap: var(--space-3);
+  }
+
+  .stage-node {
+    flex: 0 0 auto;
   }
 
   .stage-node + .stage-node::before {
@@ -4889,6 +4894,23 @@ a.arch-node:focus-visible {
   overflow-wrap: anywhere;
   font-size: 0.8125rem;
   font-weight: 600;
+}
+
+.arch-node-who {
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+@media (max-width: 700px) {
+  .arch-canvas {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-3);
+    min-width: 0;
+  }
+
+  .arch-edges {
+    display: none;
+  }
 }
 
 .arch-node-kind {

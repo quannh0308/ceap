@@ -1,6 +1,6 @@
 import { useId, useLayoutEffect, useRef, useState, type RefObject } from 'react';
 import { AwsIcon } from '../../ui/AwsIcon';
-import { columnsOf, describeDiagram, serviceName, stageAnchor, stagesOf, type Diagram, type DiagramNode } from './flowDiagram';
+import { columnsOf, describeDiagram, serviceName, stageAnchor, stagesOf, touchedBy, type Diagram, type DiagramNode } from './flowDiagram';
 import type { Flow } from './queries';
 
 function jumpTo(id: string) {
@@ -61,13 +61,14 @@ function useEdges(box: RefObject<HTMLDivElement | null>, d: Diagram): Line[] {
   return lines;
 }
 
-function Node({ n, label, target }: { n: DiagramNode; label?: string; target?: string }) {
+function Node({ n, label, target, who }: { n: DiagramNode; label?: string; target?: string; who?: string }) {
   const body = (
     <>
       <AwsIcon name={n.service || 'gear'} size={28} />
       <span className="arch-node-text">
         <span className="arch-node-name">{n.name}</span>
         <span className="arch-node-kind">{label ?? serviceName(n.service)}{n.state === 'proposed' ? ' · proposed' : ''}</span>
+        {who && <span className="arch-node-who">{who}</span>}
       </span>
     </>
   );
@@ -87,12 +88,12 @@ export function ArchDiagram({ flow, rowAnchor }: { flow: Flow; rowAnchor: (step:
   const cols = columnsOf(d);
   return (
     <figure className="arch-diagram">
-      <div className="arch-scroll" tabIndex={0} role="group" aria-label={`Architecture of ${flow.title}; scrolls sideways on a small screen`}>
+      <div className="arch-scroll" tabIndex={0} role="group" aria-label={`Architecture of ${flow.title}`}>
         <div className="arch-canvas" ref={box}>
           <EdgeLayer lines={lines} />
-          <Column title="Runs the steps" nodes={cols.compute} empty="No run record names what ran a step." kind="compute" />
+          <Column d={d} title="Runs the steps" nodes={cols.compute} empty="No run record names what ran a step." kind="compute" />
           <Machine d={d} steps={cols.steps} rowAnchor={rowAnchor} />
-          <Column title="Reads and writes" nodes={cols.data} empty="No run record names a resource the steps touched." kind="data" />
+          <Column d={d} title="Reads and writes" nodes={cols.data} empty="No run record names a resource the steps touched." kind="data" />
         </div>
       </div>
       <Legend />
@@ -120,11 +121,11 @@ function EdgeLayer({ lines }: { lines: Line[] }) {
   );
 }
 
-function Column({ title, nodes, empty, kind }: { title: string; nodes: DiagramNode[]; empty: string; kind: string }) {
+function Column({ d, title, nodes, empty, kind }: { d: Diagram; title: string; nodes: DiagramNode[]; empty: string; kind: string }) {
   return (
     <div className={`arch-col arch-col-${kind}`}>
       <p className="arch-col-title">{title}</p>
-      {nodes.map((n) => <Node key={n.id} n={n} />)}
+      {nodes.map((n) => <Node key={n.id} n={n} who={touchedBy(d, n)} />)}
       {nodes.length === 0 && <p className="muted">{empty}</p>}
     </div>
   );
@@ -135,7 +136,7 @@ function Machine({ d, steps, rowAnchor }: { d: Diagram; steps: DiagramNode[]; ro
     <div className={`arch-machine${d.machineState === 'proposed' ? ' arch-proposed' : ''}`}>
       <p className="arch-machine-title"><AwsIcon name="sfn" size={20} /> {d.machine ? <>{serviceName('sfn')} <code>{d.machine}</code></> : 'Steps'}</p>
       <ol className="arch-steps">
-        {steps.map((n) => <li key={n.id}><Node n={n} label={n.service ? `on ${serviceName(n.service)}` : 'not recorded'} target={rowAnchor(n.step ?? 0)} /></li>)}
+        {steps.map((n) => <li key={n.id}><Node n={n} label={`${(n.step ?? 0) + 1}. ${n.service ? `on ${serviceName(n.service)}` : 'not recorded'}`} target={rowAnchor(n.step ?? 0)} /></li>)}
       </ol>
     </div>
   );
