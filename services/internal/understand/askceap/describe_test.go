@@ -3,6 +3,7 @@ package askceap
 import (
 	"context"
 	"encoding/json"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -33,8 +34,10 @@ func briefCall(text string, passages ...Passage) *Call {
 var analysedLine = Passage{ID: "b-analysed", Kind: SourceBrief, Link: "/data/nyc_yellow/brief", Checked: true,
 	Text: "CEAP analysed NYC yellow: 962,681,221 taxi trips, Jan 2011 to Dec 2016. It reads this as city taxi trips in New York, and you as the operator."}
 
+const describeKind = `{"kind":"describe"}`
+
 func describeRig(replies ...string) (*rig, *quoteStore) {
-	r := newRig(replies...)
+	r := newRig(append([]string{describeKind}, replies...)...)
 	qs := &quoteStore{fakeStore: r.store}
 	r.asker.Store = qs
 	return r, qs
@@ -62,8 +65,8 @@ func TestAQuoteThatIsNotInItsSourceIsRefusedOnceAskedAgainAndKeptForTheSelfCheck
 	if err != nil || ans.State != StateCannot || ans.Text != "the data does not say" {
 		t.Fatalf("%+v %v", ans, err)
 	}
-	if !strings.Contains(r.model.prompts[1], "is not in passage b-analysed") {
-		t.Fatalf("the second try does not say why: %s", r.model.prompts[1])
+	if !strings.Contains(r.model.prompts[2], "is not in passage b-analysed") {
+		t.Fatalf("the second try does not say why: %s", r.model.prompts[2])
 	}
 	issues := QuoteIssues(qs.kept, nil)
 	if len(qs.kept) != 2 || len(issues) != 2 || issues[0].Refused == "" {
@@ -75,7 +78,7 @@ func TestADescriptiveAnswerHoldsNoNumberItsCheckedQuoteDoesNotHold(t *testing.T)
 	checkedQuote := describeReplyText("b-analysed", "962,681,221 taxi trips, Jan 2011 to Dec 2016", "It holds 962,681,221 taxi trips from 2011 to 2016.")
 	r, _ := describeRig(describeReplyText("b-analysed", "city taxi trips in New York", "It holds 900 taxi trips in New York."), checkedQuote, cannotReply)
 	ans, _ := r.asker.Ask(context.Background(), briefCall("what does this data cover?", analysedLine))
-	if ans.State != StateAnswered || !strings.Contains(ans.Text, "962,681,221") || !strings.Contains(r.model.prompts[1], "the answer holds 900") {
+	if ans.State != StateAnswered || !strings.Contains(ans.Text, "962,681,221") || !strings.Contains(r.model.prompts[2], "the answer holds 900") {
 		t.Fatalf("%+v prompt %s", ans, r.model.prompts[len(r.model.prompts)-1])
 	}
 	unchecked := analysedLine
@@ -110,7 +113,7 @@ func TestADescriptivePassageComesOnlyFromEntriesTheCallerMayReadAndLinksToACEAPP
 		{ID: "b", Text: "Table nyc_yellow links to fhv_trips by column place.", Meta: Meta{Dataset: "nyc_yellow", Read: []string{"nyc_yellow", "fhv_trips"}, Version: 2, Kind: KindKey}},
 	}
 	_, _ = r.asker.Ask(context.Background(), call("what does fare amount mean?"))
-	prompt := r.model.prompts[0]
+	prompt := r.model.prompts[1]
 	if !strings.Contains(prompt, "[k1] (knowledge) Column fare_amount") || strings.Contains(prompt, "fhv_trips") || len(r.kb.filters) != 1 {
 		t.Fatalf("prompt %s filters %v", prompt, r.kb.filters)
 	}
@@ -150,15 +153,15 @@ func TestAColumnsStoredMeaningIsAPassageAndAHiddenColumnNeverIs(t *testing.T) {
 	c.Scope.Tables[1].Columns[0].Means = "the metered fare in dollars"
 	c.Scope.Tables[1].Columns[4].Means = "the rider's email"
 	ans, _ := r.asker.Ask(context.Background(), c)
-	if ans.State != StateAnswered || ans.Sources[0].Link != "/data/nyc_yellow/details/columns" || strings.Contains(r.model.prompts[0], "email") {
-		t.Fatalf("%+v prompt %s", ans, r.model.prompts[0])
+	if ans.State != StateAnswered || ans.Sources[0].Link != "/data/nyc_yellow/details/columns" || strings.Contains(r.model.prompts[1], "email") {
+		t.Fatalf("%+v prompt %s", ans, r.model.prompts[1])
 	}
 }
 
 func TestACheckedNumberInTheQuoteStandsAloneUnlessTheQuestionNamesAFilterTheQuoteDoesNot(t *testing.T) {
 	total := describeReplyText("b-analysed", "962,681,221 taxi trips, Jan 2011 to Dec 2016", "It holds 962,681,221 taxi trips, Jan 2011 to Dec 2016.")
 	r, _ := describeRig(total)
-	if ans, _ := r.asker.Ask(context.Background(), briefCall("what does this data hold?", analysedLine)); ans.State != StateAnswered || len(ans.Sources) != 1 || r.model.calls != 1 {
+	if ans, _ := r.asker.Ask(context.Background(), briefCall("what does this data hold?", analysedLine)); ans.State != StateAnswered || len(ans.Sources) != 1 || r.model.calls != 2 {
 		t.Fatalf("%+v calls %d", ans, r.model.calls)
 	}
 	r, _ = describeRig(total, planReply(boroughPlan()), "{diff_rides}.")
@@ -178,7 +181,7 @@ func TestAQuoteWidensToTheSentencesThatHoldTheAnswersNumbers(t *testing.T) {
 func TestADescriptiveAnswerNeverSpellsANumberInWords(t *testing.T) {
 	spelled := describeReplyText("b-analysed", "city taxi trips in New York", "It holds nine hundred million taxi trips in New York.")
 	r, _ := describeRig(spelled, spelled, cannotReply)
-	if ans, _ := r.asker.Ask(context.Background(), briefCall("what is this data?", analysedLine)); ans.State != StateCannot || !strings.Contains(r.model.prompts[1], "spells a number") {
+	if ans, _ := r.asker.Ask(context.Background(), briefCall("what is this data?", analysedLine)); ans.State != StateCannot || !strings.Contains(r.model.prompts[2], "spells a number") {
 		t.Fatalf("%+v", ans)
 	}
 }
@@ -188,5 +191,17 @@ func TestAQuestionAboutOneRiderGetsCannotBeforeAnyDescriptiveAnswer(t *testing.T
 	ans, _ := r.asker.Ask(context.Background(), briefCall("How many rides did rider 4412 take?", analysedLine))
 	if ans.State != StateCannot || r.model.calls != 0 {
 		t.Fatalf("%+v calls %d", ans, r.model.calls)
+	}
+}
+
+func TestOnlyAPlanReplyOfDescribeAsksForADescriptiveAnswerAndACauseQuestionKeepsItsLimit(t *testing.T) {
+	r := newRig(cannotReply)
+	if ans, _ := r.asker.Ask(context.Background(), briefCall("which account holder is richest?", analysedLine)); ans.State != StateCannot || r.model.calls != 1 {
+		t.Fatalf("a cannot asked for a descriptive answer: %+v calls %d", ans, r.model.calls)
+	}
+	r, _ = describeRig(describeReplyText("b-analysed", "city taxi trips in New York", "These are taxi trips in New York; the data does not say why."))
+	ans, _ := r.asker.Ask(context.Background(), briefCall("why is this data about New York?", analysedLine))
+	if ans.State != StateAnswered || !slices.Contains(ans.Limits, NotCause) {
+		t.Fatalf("%+v", ans)
 	}
 }

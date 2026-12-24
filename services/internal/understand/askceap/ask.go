@@ -133,19 +133,11 @@ func (a *Asker) Ask(ctx context.Context, c *Call) (Answer, error) {
 	if who := aboutOne(c.Request.Text, c.Scope); who != "" {
 		return cannot(id, "The question is about one "+who+"; CEAP has no "+who+" column it may read, and never answers about one row."), nil
 	}
-	described, ok := a.describe(ctx, c, id)
-	if ok && standsAlone(c, &described) {
-		return described, nil
-	}
 	reply, err := a.plan(ctx, c, "")
 	if err != nil {
 		return Answer{}, err
 	}
 	ans, err := a.answerReply(ctx, c, id, reply)
-	var refused *Refusal
-	if ok && ((err == nil && ans.State == StateCannot) || errors.As(err, &refused)) {
-		ans, err = described, nil
-	}
 	if ans.CostUSD == 0 {
 		ans.CostUSD = c.modelUSD
 	}
@@ -234,6 +226,11 @@ func (a *Asker) answerReply(ctx context.Context, c *Call, id string, r Reply) (A
 		return cannot(id, cannotReason(r.Reason)), nil
 	case ReplyReadings:
 		return a.clarifyReadings(ctx, c, id, r.Readings)
+	case ReplyDescribe:
+		if described, ok := a.describe(ctx, c, id); ok && standsAlone(c, &described) {
+			return described, nil
+		}
+		return a.retryPlan(ctx, c, id, "CEAP found no line it wrote that answers this without a number, so the question asks for a number a query computes; reply with a plan, or cannot when no plan answers it", cause)
 	}
 	ans, err := a.askPlan(ctx, c, id, *r.Plan, cause)
 	var refused *Refusal
@@ -256,6 +253,9 @@ func (a *Asker) retryPlan(ctx context.Context, c *Call, id, reason string, cause
 	retry, err := a.plan(ctx, c, reason)
 	if err != nil {
 		return Answer{}, err
+	}
+	if retry.Kind == ReplyDescribe {
+		return cannot(id, NoSafeQuery), nil
 	}
 	if retry.Kind != ReplyPlan && c.unitPlan != nil {
 		return a.unitFallback(ctx, c, id, cause)

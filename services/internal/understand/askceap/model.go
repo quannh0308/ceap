@@ -83,7 +83,7 @@ func readReply(raw string) (Reply, error) {
 	case r.Kind == ReplyPlan && r.Plan == nil, r.Kind == ReplyQuestion && r.QuestionID == "",
 		r.Kind == ReplyReadings && (len(r.Readings) < 2 || len(r.Readings) > 3):
 		return Reply{}, fmt.Errorf("the reply of kind %q misses its fields", r.Kind)
-	case r.Kind != ReplyPlan && r.Kind != ReplyQuestion && r.Kind != ReplyReadings && r.Kind != ReplyCannot:
+	case r.Kind != ReplyPlan && r.Kind != ReplyQuestion && r.Kind != ReplyReadings && r.Kind != ReplyCannot && r.Kind != ReplyDescribe:
 		return Reply{}, fmt.Errorf("the reply kind %q is not known", r.Kind)
 	}
 	return r, nil
@@ -97,6 +97,8 @@ Reply kinds:
 {"kind":"plan","plan":{...}}             when a plan over the tables below answers it.
 {"kind":"readings","readings":[{plan},{plan}]}  when the question could mean 2 or 3 different things; one plan each.
 {"kind":"cannot","reason":"<one sentence, no digits>"}  when the data cannot answer it, for example no column for it.
+{"kind":"describe"}  when the question asks what the data is, what it covers, what a part of it means or what it can
+  be used for, and asks for no count, amount, share, rank or other number; CEAP answers it from what it wrote.
 
 Plan fields:
 - table: a table name from the tables list.
