@@ -292,6 +292,11 @@ func (c *Checked) checkCountUnit(text string) error {
 			c.Notes = append(c.Notes, fmt.Sprintf("CEAP read %s as %s: asked again, the plan kept one row as one of them, and no column counts %s.", unit, c.rowNoun(), unit))
 			continue
 		}
+		if c.unitSeen && c.countsAsked() && c.counterNames(unit) {
+			// A counter column may count the asked thing, so a row count with "no column counts it" would be false.
+			return &Refusal{Unit: true, UnitNoun: unit, Reason: fmt.Sprintf("the plan counts the rows of %s as %s, but a counter column may count %s: %s",
+				c.Table.Name, unit, unit, strings.Join(c.counters(), ", "))}
+		}
 		if c.unitSeen {
 			c.renameMeasure(m.Name, strings.ReplaceAll(c.rowNoun(), " ", "_"))
 			c.unitLine = fmt.Sprintf("This counts %s, not %s: one row of this data is one %s, and CEAP found no column that counts %s.", c.rowNoun(), unit, singularNoun(c.rowNoun()), unit)

@@ -156,8 +156,8 @@ func TestWalk14ACubeRowCountOfAThingItsBaseCountsGoesToTheBase(t *testing.T) {
 	}
 	c, _ := Check(walk14Scope(), Plan{Table: "ds_sales__cube", Grain: "total", Measures: []Measure{{Name: "sale_lines", Measure: "rows"}}, Limit: 1})
 	c.unitSeen = true
-	if err := CheckAgainstQuestion("How many items were sold?", walk14Scope(), &c); err != nil || !strings.HasPrefix(c.unitLine, "This counts sale lines, not items") {
-		t.Fatalf("%v %q", err, c.unitLine)
+	if err := CheckAgainstQuestion("How many items were sold?", walk14Scope(), &c); !errors.As(err, &r) || !strings.Contains(r.Reason, "a counter column may count items: qty") || c.unitLine != "" {
+		t.Fatalf("a row count got a false no-counter line: %v %q", err, c.unitLine)
 	}
 	if _, err := checkAgainst(walk14Scope(), "How many sale lines were there?", Plan{Table: "ds_sales__cube", Grain: "total", Measures: []Measure{{Name: "sale_lines", Measure: "rows"}}, Limit: 1}); err != nil {
 		t.Fatalf("a count of the cube's own rows was refused: %v", err)
@@ -270,7 +270,7 @@ func TestWalk14AMonthOnADayGrainReadsAsTheDaysOfThatMonth(t *testing.T) {
 	}
 }
 
-func TestWalk14ARowCountTheModelKeptForAThingNoColumnCountsReadsAsTheRows(t *testing.T) {
+func TestWalk14ARowCountTheModelKeptForAThingNoColumnCountsReadsAsTheRowsAndACountedThingIsRefused(t *testing.T) {
 	c, _ := Check(walk14Scope(), Plan{Table: "ds_sales", Measures: []Measure{{Name: "sale_lines", Measure: "count"}}, Limit: 1})
 	c.unitSeen, c.modelKept = true, true
 	if err := CheckAgainstQuestion("How many sales were made?", walk14Scope(), &c); err != nil || c.unitLine != "" ||
@@ -279,8 +279,9 @@ func TestWalk14ARowCountTheModelKeptForAThingNoColumnCountsReadsAsTheRows(t *tes
 	}
 	s, _ := Check(walk14Scope(), Plan{Table: "ds_sales", Measures: []Measure{{Name: "sale_lines", Measure: "count"}}, Limit: 1})
 	s.unitSeen, s.modelKept = true, true
-	if err := CheckAgainstQuestion("How many items were sold?", walk14Scope(), &s); err != nil || !strings.HasPrefix(s.unitLine, "This counts sale lines, not items") {
-		t.Fatalf("a counter that names the thing lost its unit line: %v %q", err, s.unitLine)
+	var r *Refusal
+	if err := CheckAgainstQuestion("How many items were sold?", walk14Scope(), &s); !errors.As(err, &r) || s.unitLine != "" {
+		t.Fatalf("a row count got a false no-counter line while qty counts items: %v %q", err, s.unitLine)
 	}
 }
 
