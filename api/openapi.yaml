@@ -6198,7 +6198,12 @@ components:
           description: Similarity of the two table names, 0 to 1
         source:
           type: string
-          enum: [program, confirmed, found]
+          enum: [program, confirmed, found, join]
+        joins:
+          type: array
+          description: "the column pairs a story, action or model joins on: this table's column, then the other table's"
+          items: { $ref: "#/components/schemas/GroupLinkJoin" }
+        reason: { type: string, description: "what joins the two tables, when the link is a join" }
     DataQuestion:
       type: object
       required: [kind, dataset, columns, question, finding, score, support, sql, action, chart, next]
@@ -9913,6 +9918,12 @@ components:
         steps:
           type: array
           items: { $ref: "#/components/schemas/FlowStep" }
+        verdict: { $ref: "#/components/schemas/FlowVerdict" }
+        model: { $ref: "#/components/schemas/FlowModel" }
+        history:
+          type: array
+          description: "the result of each recent run, newest first, from the run records"
+          items: { $ref: "#/components/schemas/FlowHistoryRun" }
     FlowTrigger:
       type: object
       required: [words, enabled]
@@ -9962,6 +9973,15 @@ components:
         lastSeconds: { type: integer, format: int64 }
         verdict: { type: string, enum: [beat, lost], description: "How a recipe block's result compares with its baseline, from the block's own output" }
         engineer: { $ref: "#/components/schemas/FlowStepEngineer" }
+        block: { type: string, description: "the recipe block the step runs" }
+        group: { type: string, enum: [prepare, learn, accept, score, choose, send, try], description: "the stage an owner reads the step under" }
+        rowsIn: { type: integer, format: int64, description: "units the step read, from its run record" }
+        rowsOut: { type: integer, format: int64, description: "units the step wrote, from its run record" }
+        rejected: { type: integer, format: int64, description: "units the step set aside, from its run record" }
+        costUsd: { type: number, format: double, description: "the step's recorded cost" }
+        reasons:
+          type: array
+          items: { $ref: "#/components/schemas/FlowReason" }
     FlowStepEngineer:
       type: object
       required: [service, resource, states]
@@ -9970,6 +9990,10 @@ components:
         resource: { type: string }
         states: { type: array, items: { type: string } }
         execution: { type: string }
+        output: { type: string, description: "the S3 key of the step's output, from its run record" }
+        tables: { type: array, items: { type: string }, description: "the Athena tables the step wrote" }
+        record: { type: string, description: "the page of the run's own record of this step" }
+        runId: { type: string }
     FreeAskRequest:
       type: object
       properties:
@@ -11608,3 +11632,37 @@ components:
         details:
           type: array
           items: {}
+    FlowVerdict:
+      type: object
+      required: [words, tone]
+      properties:
+        words: { type: string }
+        next: { type: string }
+        tone: { type: string, enum: [good, bad, waiting, neutral] }
+    FlowModel:
+      type: object
+      required: [name, link]
+      properties:
+        name: { type: string }
+        link: { type: string }
+    FlowHistoryRun:
+      type: object
+      required: [runId, at, result, words]
+      properties:
+        runId: { type: string }
+        at: { type: string, format: date-time }
+        result: { type: string }
+        words: { type: string }
+    FlowReason:
+      type: object
+      required: [key, words, count]
+      properties:
+        key: { type: string }
+        words: { type: string }
+        count: { type: integer, format: int64 }
+    GroupLinkJoin:
+      type: object
+      required: [column, other]
+      properties:
+        column: { type: string }
+        other: { type: string }

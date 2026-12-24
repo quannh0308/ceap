@@ -32,6 +32,7 @@ export function describeFailures(s: FlowStep): string | undefined {
 
 /** stepState is the state a step shows: a step the server calls done is not done while it still measures or when its sends failed. */
 export function stepState(s: FlowStep): DiagramState {
+  if (s.state === 'skipped' && s.reason && s.reason.length <= 40) return { label: s.reason.replace(/\.$/, ''), tone: 'skipped' };
   return (s.state === 'done' ? doneState(s) : undefined) ?? STEP_STATES[s.state] ?? { label: s.state.replace(/_/g, ' '), tone: 'idle' };
 }
 
@@ -128,8 +129,18 @@ export function describeNext(f: Flow): string | undefined {
   return f.nextRun ? `next ${describeAt(f.nextRun)}` : undefined;
 }
 
+/** describeTriggers says how a flow starts as one sentence: the triggers that are on, then the ones that are off. */
+export function describeTriggers(f: Flow): string {
+  const lower = (w: string, i: number) => (i === 0 ? w : w.charAt(0).toLowerCase() + w.slice(1));
+  const on = f.triggers.filter((t) => t.enabled).map((t, i) => lower(t.words, i));
+  const off = f.triggers.filter((t) => !t.enabled).map((t) => t.words.charAt(0).toLowerCase() + t.words.slice(1));
+  const parts = [on.join(' or ')];
+  if (off.length > 0) parts.push(`off: ${off.join(', ')}`);
+  return parts.filter(Boolean).join('; ');
+}
+
 export function describeFlow(f: Flow): string {
-  const triggers = f.triggers.map((t) => (t.enabled ? t.words : `${t.words} (off)`)).join(', or ');
+  const triggers = describeTriggers(f);
   return [triggers, describeLast(f), describeTypical(f), describeNext(f), describeCost(f)].filter(Boolean).join(' · ');
 }
 

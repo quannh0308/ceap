@@ -148,11 +148,11 @@ func (r *Runner) run(ctx context.Context, req Request) (Response, error) {
 	if err != nil {
 		return Response{}, r.fail(ctx, req, bi, started, err)
 	}
-	return r.write(ctx, req, bi, out, started)
+	return r.write(ctx, req, bi, out, started, ranBy(h))
 }
 
 // write turns a block's output into its envelope, checks it against the block's contract and settles it.
-func (r *Runner) write(ctx context.Context, req Request, bi *BlockInput, out Output, started time.Time) (Response, error) {
+func (r *Runner) write(ctx context.Context, req Request, bi *BlockInput, out Output, started time.Time, by ranOn) (Response, error) {
 	word := ""
 	if waiting(out.State) {
 		word, out.State = out.State, "waiting"
@@ -165,7 +165,7 @@ func (r *Runner) write(ctx context.Context, req Request, bi *BlockInput, out Out
 	if err := mr.ValidateOutput(req.Block, raw); err != nil {
 		return Response{}, r.fail(ctx, req, bi, started, &BlockPermanent{Words: err.Error()})
 	}
-	resp, err := r.settle(ctx, req, env, raw, out.RejectedBy)
+	resp, err := r.settle(ctx, req, env, raw, out.RejectedBy, by)
 	resp.Waiting = word
 	return resp, err
 }
@@ -218,7 +218,7 @@ func (r *Runner) envelope(bi *BlockInput, out Output, started time.Time) Envelop
 		Counts: out.Counts, Carry: copyCarry(bi.Carry), Sentence: out.Sentence, Data: out.Data}
 }
 
-func (r *Runner) settle(ctx context.Context, req Request, env Envelope, raw []byte, rejected map[string]int64) (Response, error) {
+func (r *Runner) settle(ctx context.Context, req Request, env Envelope, raw []byte, rejected map[string]int64, by ranOn) (Response, error) {
 	k := OutputKey(req.Input.RunID, req.Block)
 	if err := r.writeObject(ctx, k, raw); err != nil {
 		return Response{}, classify(err)
@@ -226,6 +226,9 @@ func (r *Runner) settle(ctx context.Context, req Request, env Envelope, raw []by
 	st := mr.BlockState{State: env.State, OutputKey: k, CostUSD: env.CostUSD, In: env.Counts.In, Out: env.Counts.Out, Rejected: env.Counts.Rejected, Sentence: env.Sentence,
 		Seconds: envelopeSeconds(env)}
 	st.Verdict = mr.VerdictOf(env.Data)
+	ran := mr.Ran{Kind: by.kind, Resource: by.resource, Reasons: reasonsOf(rejected, env.Data)}
+	ran.Tables, ran.Facts = outputRecord(env.Data)
+	st.Ran = &ran
 	if err := r.Store.SetBlock(ctx, req.Input, req.Block, st); err != nil {
 		return Response{}, err
 	}
@@ -264,7 +267,8 @@ func (r *Runner) collect(ctx context.Context, req Request) (Response, error) {
 	if err := json.Unmarshal(raw, &env); err != nil {
 		return Response{}, &BlockPermanent{Words: err.Error()}
 	}
-	return r.settle(ctx, req, env, raw, nil)
+	h, _ := r.handler(req.Block)
+	return r.settle(ctx, req, env, raw, nil, ranBy(h))
 }
 
 // collectSwapped runs the Collect of a swapped Glue block: its own check of what the job wrote, then the block's envelope.
@@ -285,7 +289,7 @@ func (r *Runner) collectSwapped(ctx context.Context, req Request) (Response, boo
 	if err != nil {
 		return Response{}, true, r.fail(ctx, req, bi, started, err)
 	}
-	resp, err := r.write(ctx, req, bi, out, started)
+	resp, err := r.write(ctx, req, bi, out, started, ranBy(h))
 	return resp, true, err
 }
 

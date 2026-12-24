@@ -3815,7 +3815,11 @@ export interface components {
              */
             nameMatch: number;
             /** @enum {string} */
-            source: "program" | "confirmed" | "found";
+            source: "program" | "confirmed" | "found" | "join";
+            /** @description the column pairs a story, action or model joins on: this table's column, then the other table's */
+            joins?: components["schemas"]["GroupLinkJoin"][];
+            /** @description what joins the two tables, when the link is a join */
+            reason?: string;
         };
         DataQuestion: {
             /** @description The job pin of the mining run that found this fact */
@@ -6715,6 +6719,10 @@ export interface components {
              */
             firstSeconds?: number;
             steps: components["schemas"]["FlowStep"][];
+            verdict?: components["schemas"]["FlowVerdict"];
+            model?: components["schemas"]["FlowModel"];
+            /** @description the result of each recent run, newest first, from the run records */
+            history?: components["schemas"]["FlowHistoryRun"][];
         };
         FlowTrigger: {
             words: string;
@@ -6776,12 +6784,47 @@ export interface components {
              */
             verdict?: "beat" | "lost";
             engineer?: components["schemas"]["FlowStepEngineer"];
+            /** @description the recipe block the step runs */
+            block?: string;
+            /**
+             * @description the stage an owner reads the step under
+             * @enum {string}
+             */
+            group?: "prepare" | "learn" | "accept" | "score" | "choose" | "send" | "try";
+            /**
+             * Format: int64
+             * @description units the step read, from its run record
+             */
+            rowsIn?: number;
+            /**
+             * Format: int64
+             * @description units the step wrote, from its run record
+             */
+            rowsOut?: number;
+            /**
+             * Format: int64
+             * @description units the step set aside, from its run record
+             */
+            rejected?: number;
+            /**
+             * Format: double
+             * @description the step's recorded cost
+             */
+            costUsd?: number;
+            reasons?: components["schemas"]["FlowReason"][];
         };
         FlowStepEngineer: {
             service: string;
             resource: string;
             states: string[];
             execution?: string;
+            /** @description the S3 key of the step's output, from its run record */
+            output?: string;
+            /** @description the Athena tables the step wrote */
+            tables?: string[];
+            /** @description the page of the run's own record of this step */
+            record?: string;
+            runId?: string;
         };
         FreeAskRequest: {
             /** @description The question in the asker's own words */
@@ -8251,6 +8294,33 @@ export interface components {
             code: string;
             message: string;
             details: unknown[];
+        };
+        FlowVerdict: {
+            words: string;
+            next?: string;
+            /** @enum {string} */
+            tone: "good" | "bad" | "waiting" | "neutral";
+        };
+        FlowModel: {
+            name: string;
+            link: string;
+        };
+        FlowHistoryRun: {
+            runId: string;
+            /** Format: date-time */
+            at: string;
+            result: string;
+            words: string;
+        };
+        FlowReason: {
+            key: string;
+            words: string;
+            /** Format: int64 */
+            count: number;
+        };
+        GroupLinkJoin: {
+            column: string;
+            other: string;
         };
     };
     responses: {

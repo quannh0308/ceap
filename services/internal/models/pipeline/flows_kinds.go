@@ -603,6 +603,8 @@ type RecipeFlow struct {
 	Schedules map[string]string
 	Paused    map[string]bool
 	Runs      []modelrecipe.Run
+	// Rules are the recipe's filter rules by name, so a step reads a set-aside reason by what the rule checks.
+	Rules map[string]string
 }
 
 var recipeKinds = map[string]string{
@@ -704,16 +706,29 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 		blocks = eventBlocks
 	}
 	for i, b := range blocks {
+		f.Steps[i].Block = b
 		f.Steps[i].Link = RecipeFlowLink(r.in.Family.ID, rf.ID, b)
 		f.Steps[i].Name = plain.Units(f.Steps[i].Name, rf.Units)
 	}
-	schedule := rf.Schedules[flow]
-	if flow == modelrecipe.FlowTrain || flow == modelrecipe.FlowScore {
-		f.Triggers[0].Words, f.Triggers[0].Enabled = recipeScheduleWords(schedule), !recipeNext(schedule, r.in.Now).IsZero() && !rf.Paused[flow]
+	r.recipeTriggers(f, rf, flow)
+	recipeNotes(f, rf, flow)
+	if len(runs) == 0 {
+		if rf.Refused != "" && flow == modelrecipe.FlowTrain {
+			markRefused(f, rf.Refused)
+		}
+		return f
 	}
-	if next := recipeNext(schedule, r.in.Now); !next.IsZero() && !rf.Paused[flow] {
-		f.Next = next
+	r.summariseRecipe(f, runs)
+	markRecipeRun(f, blocks, &runs[0], rf, stepLinks{r.in.Family.ID, rf.ID})
+	if rf.Refused != "" && flow == modelrecipe.FlowTrain {
+		markRefused(f, rf.Refused)
 	}
+	f.Verdict, f.History, f.Model = verdictOf(f, &runs[0]), historyOf(runs), modelOf(r.in.Family.ID, rf.ID, &runs[0])
+	return f
+}
+
+// recipeNotes says why a recipe flow does not run as drawn: not live yet, refused or paused.
+func recipeNotes(f *Flow, rf *RecipeFlow, flow string) {
 	if rf.Draft {
 		f.State, f.Decision = FlowProposed, "Accept it on the recipe page"
 		f.Note = "Not live yet: it runs only after you accept it on the recipe page."
@@ -724,14 +739,21 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 	if rf.Paused[flow] {
 		f.Note = "Paused after " + strconv.Itoa(modelrecipe.FailsToPause) + " failed runs in a row. A run you start yourself clears the pause."
 	}
-	if len(runs) > 0 {
-		r.summariseRecipe(f, runs)
-		markRecipeRun(f, blocks, &runs[0], rf.Units)
+}
+
+// recipeTriggers sets a recipe flow's schedule trigger and next run from the recipe's live schedule; a recipe with no
+// schedule lists only the manual start, since a schedule that is not there is no trigger.
+func (r *flowReader) recipeTriggers(f *Flow, rf *RecipeFlow, flow string) {
+	schedule := rf.Schedules[flow]
+	if flow == modelrecipe.FlowTrain || flow == modelrecipe.FlowScore {
+		f.Triggers[0].Words, f.Triggers[0].Enabled = recipeScheduleWords(schedule), !recipeNext(schedule, r.in.Now).IsZero() && !rf.Paused[flow]
+		if strings.TrimSpace(schedule) == "" {
+			f.Triggers = f.Triggers[1:]
+		}
 	}
-	if rf.Refused != "" && flow == modelrecipe.FlowTrain {
-		markRefused(f, rf.Refused)
+	if next := recipeNext(schedule, r.in.Now); !next.IsZero() && !rf.Paused[flow] {
+		f.Next = next
 	}
-	return f
 }
 
 // markRefused marks each step of a flow whose last run CEAP refused as refused, with the reason from the run's own
@@ -773,8 +795,8 @@ func (r *flowReader) summariseRecipe(f *Flow, runs []modelrecipe.Run) {
 // month of runs counts each block once.
 func runCost(run *modelrecipe.Run, carried bool) float64 {
 	var usd float64
-	for _, b := range run.Blocks {
-		if carried || b.State != "carried" {
+	for k := range run.Blocks {
+		if b := run.Blocks[k]; carried || b.State != "carried" {
 			usd += b.CostUSD
 		}
 	}
@@ -794,7 +816,8 @@ func recipeResult(state string) string {
 }
 
 // markRecipeRun sets each block step from the newest run record: its state, counts and sentence.
-func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run, units string) {
+func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run, rf *RecipeFlow, links stepLinks) {
+	units := rf.Units
 	reached := false
 	for i, b := range blocks {
 		s := &f.Steps[i]
@@ -807,10 +830,12 @@ func markRecipeRun(f *Flow, blocks []string, run *modelrecipe.Run, units string)
 		}
 		state, text := modelrecipe.Shown(st, units)
 		s.Text, s.Verdict, s.LastSeconds = text, st.Verdict, st.Seconds
+		recordStep(s, b, st, run, rf.Rules, links)
 		switch state {
 		case modelrecipe.RunPassed, "carried":
 			s.State = StepDoneState
 			markOutcome(s, b, st.Sentence)
+			honestTick(s, b, st, run)
 		case modelrecipe.RunSkipped:
 			s.State, s.Reason = StepSkippedInDry, text
 		case modelrecipe.RunFailed:

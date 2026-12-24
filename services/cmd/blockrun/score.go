@@ -119,8 +119,8 @@ func scorePractice(ctx context.Context, b *runner.BlockInput, main string) (scor
 	if err != nil || len(units) == 0 {
 		return scored{}, false
 	}
-	words := fmt.Sprintf("Read the forecast model %d made at the practice origin %s: %d zone-hours, %d rows.",
-		b.Flow.ModelVersion, runs[0][2][:min(len(runs[0][2]), 16)], len(units), len(rows))
+	words := fmt.Sprintf("Read the forecast that model version %d made on the practice day %s: %d %s over %d rows.",
+		b.Flow.ModelVersion, runs[0][2][:min(len(runs[0][2]), 16)], len(units), mr.UnitPlural(b.Recipe.Unit.Kind), len(rows))
 	return scored{units: units, table: cube.ReplayForecastTable(b.Recipe.Family), rows: unitRows(units),
 		ref: fmt.Sprintf("forecast %d/%s", version, run), words: words, data: version}, true
 }
@@ -146,7 +146,7 @@ func scoreForecast(ctx context.Context, b *runner.BlockInput) (scored, error) {
 	if len(units) == 0 {
 		return scored{}, permanent("forecast run %s of version %d holds no zone-hour rows", run, version)
 	}
-	words := fmt.Sprintf("Read the forecast of data version %d %s: %d zone-hours, %d rows.", version, forecastSpanWords(units, origin, world.Now()), len(units), len(rows))
+	words := fmt.Sprintf("Read the forecast of data version %d %s: %d %s over %d rows.", version, forecastSpanWords(units, origin, world.Now()), len(units), mr.UnitPlural(b.Recipe.Unit.Kind), len(rows))
 	if b.Flow.Origin != "" && !strings.HasPrefix(origin, b.Flow.Origin[:min(len(b.Flow.Origin), 10)]) {
 		words += fmt.Sprintf(" No forecast starts at %s, so the newest one is read.", b.Flow.Origin)
 	}

@@ -1,6 +1,8 @@
 package api
 
 import (
+	"slices"
+
 	"github.com/quannh0308/ceap/services/internal/models/pipeline"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 )
@@ -40,7 +42,49 @@ func convertFlow(f *pipeline.Flow) gen.Flow {
 	if f.FirstSeconds > 0 {
 		out.FirstSeconds = &f.FirstSeconds
 	}
+	convertFlowView(f, &out)
 	return out
+}
+
+// convertFlowView adds a recipe flow's opening line, model and recent runs; each is absent when no run record gives it.
+func convertFlowView(f *pipeline.Flow, out *gen.Flow) {
+	if v := f.Verdict; v != nil {
+		out.Verdict = &gen.FlowVerdict{Words: v.Words, Next: optional(v.Next), Tone: gen.FlowVerdictTone(v.Tone)}
+	}
+	if m := f.Model; m != nil {
+		out.Model = &gen.FlowModel{Name: m.Name, Link: m.Link}
+	}
+	if len(f.History) > 0 {
+		h := make([]gen.FlowHistoryRun, 0, len(f.History))
+		for _, r := range f.History {
+			h = append(h, gen.FlowHistoryRun{RunId: r.ID, At: r.At, Result: r.Result, Words: r.Words})
+		}
+		out.History = &h
+	}
+}
+
+// convertStepRecord adds what a step's run record says: its block, stage, counts, cost and set-aside reasons.
+func convertStepRecord(s *pipeline.FlowStep, out *gen.FlowStep) {
+	out.Block = optional(s.Block)
+	if s.Group != "" {
+		g := gen.FlowStepGroup(s.Group)
+		out.Group = &g
+	}
+	if s.Counted {
+		in, o, rej := s.In, s.Out, s.Rejected
+		out.RowsIn, out.RowsOut, out.Rejected = &in, &o, &rej
+	}
+	if s.CostKnown {
+		c := s.CostUSD
+		out.CostUsd = &c
+	}
+	if len(s.Reasons) > 0 {
+		rs := make([]gen.FlowReason, 0, len(s.Reasons))
+		for _, r := range s.Reasons {
+			rs = append(rs, gen.FlowReason{Key: r.Key, Words: r.Words, Count: r.Count})
+		}
+		out.Reasons = &rs
+	}
 }
 
 func convertFlowRun(r *pipeline.LastRun) *gen.FlowRun {
@@ -56,8 +100,14 @@ func convertFlowStep(s *pipeline.FlowStep) gen.FlowStep {
 		out.Verdict = &v
 	}
 	if e := s.Engineer; e != nil {
-		out.Engineer = &gen.FlowStepEngineer{Service: e.Service, Resource: e.Resource, States: append([]string{}, e.States...), Execution: optional(e.Execution)}
+		out.Engineer = &gen.FlowStepEngineer{Service: e.Service, Resource: e.Resource, States: append([]string{}, e.States...), Execution: optional(e.Execution),
+			Output: optional(e.Output), Record: optional(e.Record), RunId: optional(e.RunID)}
+		if len(e.Tables) > 0 {
+			t := slices.Clone(e.Tables)
+			out.Engineer.Tables = &t
+		}
 	}
+	convertStepRecord(s, &out)
 	return out
 }
 

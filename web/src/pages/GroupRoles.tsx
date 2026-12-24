@@ -12,7 +12,14 @@ type ColumnRole = components['schemas']['ColumnRole'];
 type GroupLink = components['schemas']['GroupLink'];
 
 const SOURCE_NAMES: Record<string, string> = { rules: 'Rules', embedding: 'Similar columns', llm: 'Language model' };
-const LINK_NAMES: Record<string, string> = { program: 'Joined by a program', confirmed: 'Confirmed by a person', found: 'Found by CEAP' };
+const LINK_NAMES: Record<string, string> = { program: 'Joined by a program', confirmed: 'Confirmed by a person', found: 'Found by CEAP', join: 'Joined by the story' };
+
+/** describeJoins says the columns a story joins two tables on, this table's column first, or nothing when it is no join. */
+export function describeJoins(l: GroupLink): string | undefined {
+  const joins = l.joins ?? [];
+  if (joins.length === 0) return undefined;
+  return joins.map((j) => `${j.column} = ${j.other}`).join(', ');
+}
 
 export function percentOf(x: number): string {
   return `${Math.round(x * 100)}%`;
@@ -53,9 +60,9 @@ function useConfirmLink(id: string) {
 function linkColumns(onUse: (d: string) => void, busy: boolean): Column<GroupLink>[] {
   return [
     { key: 'dataset', header: 'Table', render: (l) => l.dataset },
-    { key: 'column', header: 'Shared column', render: (l) => l.column || 'none' },
+    { key: 'column', header: 'Joined on', render: (l) => describeJoins(l) ?? (l.column || 'none') },
     { key: 'overlap', header: 'Values that match', render: (l) => (l.source === 'found' ? percentOf(l.overlap) : 'not measured') },
-    { key: 'name', header: 'Name match', render: (l) => percentOf(l.nameMatch) },
+    { key: 'name', header: 'Name match', render: (l) => (l.source === 'join' ? 'not measured' : percentOf(l.nameMatch)) },
     { key: 'source', header: 'Status', render: (l) => (l.source === 'found'
       ? <Button variant="text" disabled={busy} onClick={() => onUse(l.dataset)}>Use this link</Button>
       : LINK_NAMES[l.source]) },
@@ -70,8 +77,9 @@ export function GroupLinks({ id }: { id: string }) {
   return (
     <Card title="Tables linked to this data">
       <p className="muted">
-        CEAP links a table when at least half of its key values match a column here. Use a found link to join that table
-        for good: questions and new programs then read it.
+        CEAP lists every table a story, action or model joins, with the columns it joins on, and links a table when at least
+        half of its key values match a column here. Use a found link to join that table for good: questions and new
+        programs then read it.
       </p>
       <DataTable caption="Linked tables" columns={linkColumns((d) => confirm.mutate(d), confirm.isPending)} rows={links} rowKey={(l) => l.dataset} />
       {confirm.error && <ErrorState error={confirm.error} />}

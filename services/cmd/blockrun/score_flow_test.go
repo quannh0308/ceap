@@ -297,7 +297,7 @@ func TestAPracticeScoreReadsTheForecastTheLiveModelMadeAtTheOrigin(t *testing.T)
 		t.Fatalf("flow %s: %v", res.state, res.err)
 	}
 	score := g.output(t, res.carry[mr.BlockScore])
-	if !strings.Contains(score.Sentence, "model 1 made at the practice origin 2016-12-31") {
+	if !strings.Contains(score.Sentence, "model version 1 made on the practice day 2016-12-31") {
 		t.Fatalf("score read %q", score.Sentence)
 	}
 	got := g.units(t, score, "scores")

@@ -26,9 +26,12 @@ func (s *Server) recipeFlows(ctx context.Context, family string) []pipeline.Reci
 		return nil
 	}
 	out := make([]pipeline.RecipeFlow, 0, len(list))
+	kept := sameTitleKept(ctx, d, f, list)
 	for _, sum := range list {
+		_, same := kept[sum.RecipeID]
 		sum.Title = plainTitle(f, sum.Title)
 		rf, err := s.recipeFlow(ctx, d, sum)
+		rf.Hidden = rf.Hidden || same
 		if err != nil {
 			slog.WarnContext(ctx, "read a recipe for the pipeline failed", "recipe", sum.RecipeID, "error", err)
 			continue
@@ -53,7 +56,7 @@ func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (
 		score, _ := mr.Settings[mr.ScoreSettings](r.Block(mr.BlockScore))
 		rf.Schedules[mr.FlowTrain], rf.Schedules[mr.FlowScore] = train.Schedule, score.Schedule
 		rf.Refused = s.refusedOutcome(ctx, r.Family, train.Model, live.Champion.Version)
-		rf.Units = mr.UnitPlural(r.Unit.Kind)
+		rf.Units, rf.Rules = mr.UnitPlural(r.Unit.Kind), filterRules(r)
 	} else {
 		rf.Units, rf.Draft = draftUnits(ctx, d, sum.RecipeID), true
 	}
@@ -65,6 +68,16 @@ func (s *Server) recipeFlow(ctx context.Context, d RecipeDeps, sum mr.Summary) (
 	runs, err := d.Store.Runs(ctx, sum.RecipeID, recipeFlowRuns)
 	rf.Runs = runs
 	return rf, err
+}
+
+// filterRules are a recipe's filter rules by name, so a set-aside reason reads by what its rule checks.
+func filterRules(r mr.Recipe) map[string]string {
+	filter, _ := mr.Settings[mr.FilterSettings](r.Block(mr.BlockFilter))
+	out := map[string]string{}
+	for _, rule := range filter.Rules {
+		out[rule.Name] = rule.Rule
+	}
+	return out
 }
 
 // draftUnits names the units of a recipe that is not live yet, from its first version.

@@ -2,10 +2,10 @@ import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers } from '../../demo/handlers';
-import { buildDemoFlows } from '../../demo/flows';
+import { buildDemoFlows, pickRecipeFlow } from '../../demo/flows';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
-import { describeChanges, describeCost, describeFailures, describeLast, describeSeconds, describeTypical, plainStepText, stepState } from './flowWords';
+import { describeChanges, describeTriggers, describeCost, describeFailures, describeLast, describeSeconds, describeTypical, plainStepText, stepState } from './flowWords';
 import { VIEW_KEY } from './Flows';
 import type { Flow } from './queries';
 
@@ -108,4 +108,58 @@ test('the Pipeline tab warns the owner when a flow sent nothing, with no Done ti
   expect(send).not.toHaveTextContent('Done');
   expect(measure).toHaveTextContent('Measuring');
   expect(measure).toHaveTextContent('Still measuring: 0 of 28 days.');
+});
+
+test('a recipe flow opens with its verdict, names its model, draws its funnel and stages, and ticks a practice send honestly', async () => {
+  const { container } = renderApp('/data/olist_orders/pipeline');
+  const flow = await screen.findByRole('region', { name: 'Slowest orders a day: pick targets' });
+  expect(within(flow).getByRole('status')).toHaveTextContent("Practice run of 22 Dec 2026: worse than the baseline. Don't send yet");
+  expect(within(flow).getByRole('link', { name: 'model version 2' })).toHaveAttribute('href', '/data/olist_orders/recipes/slow-orders?block=train');
+  const funnel = within(flow).getByRole('list', { name: /Counts of/ });
+  expect(funnel).toHaveTextContent('17,472 scored');
+  expect(funnel).toHaveTextContent('15,190 kept');
+  expect(funnel).toHaveTextContent('2,282 set aside: break the rule "items is at least 2"');
+  expect(funnel).toHaveTextContent('140 picked');
+  expect(funnel).toHaveTextContent('280 on the list');
+  expect(funnel).toHaveTextContent('140 picked + 140 held back to measure');
+  const stages = within(flow).getByRole('list', { name: /Steps of/ });
+  expect(within(stages).getAllByRole('heading').map((h) => h.textContent)).toEqual(['Score', 'Choose', 'Send and measure']);
+  expect(stages).toHaveTextContent('Practice: nothing sent');
+  expect(flow).toHaveTextContent('Past runs: 22 Dec: practice, picked 140, worse than the baseline · 21 Dec: practice, failed');
+  expect(within(flow).queryByRole('link', { name: 'Console' })).toBeNull();
+  expect(flow).not.toHaveTextContent('ceap-demo-blockrun');
+  await expectNoSeriousIssues(container);
+});
+
+test('the engineer view of a recipe flow shows what ran each step, its rows, time, cost and record', async () => {
+  localStorage.setItem(VIEW_KEY, 'engineer');
+  renderApp('/data/olist_orders/pipeline');
+  const flow = await screen.findByRole('region', { name: 'Slowest orders a day: pick targets' });
+  const table = within(flow).getByRole('table');
+  const filter = within(table).getByRole('row', { name: /Drop who may not be asked/ });
+  expect(filter).toHaveTextContent('ceap-demo-blockrun');
+  expect(filter).toHaveTextContent('17,472 in, 15,190 out, 2,282 set aside');
+  expect(within(filter).getByRole('link', { name: 'Run record' })).toHaveAttribute('href', '/data/olist_orders/recipes/slow-orders?block=filter&run=r-demo-2');
+  const measure = within(table).getByRole('row', { name: /Measure the result/ });
+  expect(measure).toHaveTextContent('ceap-demo-recipe');
+  expect(within(table).getByRole('row', { name: /Score each order/ })).toHaveTextContent('ds_demo__scores_slow_orders');
+});
+
+test('a recipe flow whose record lacks the new fields draws without them', async () => {
+  const base = buildDemoFlows('olist_orders');
+  const bare = { ...pickRecipeFlow('olist_orders'), verdict: undefined, model: undefined, history: undefined };
+  bare.steps = bare.steps.map((s) => ({ name: s.name, state: s.state, group: s.group }));
+  server.use(http.get(`${API}/families/:id/flows`, () => HttpResponse.json({ ...base, flows: [bare] })));
+  localStorage.setItem(VIEW_KEY, 'engineer');
+  renderApp('/data/olist_orders/pipeline');
+  const flow = await screen.findByRole('region', { name: 'Slowest orders a day: pick targets' });
+  expect(within(flow).queryByRole('status')).toBeNull();
+  expect(within(flow).queryByRole('list', { name: /Counts of/ })).toBeNull();
+  expect(flow).not.toHaveTextContent('Past runs');
+  expect(within(flow).getByRole('table')).toHaveTextContent('—');
+});
+
+test('triggers read as one sentence: the ones that are on, then the ones that are off', () => {
+  const f = { triggers: [{ words: 'Every day 02:00 UTC', enabled: false }, { words: 'When you press Run', enabled: true }] } as Flow;
+  expect(describeTriggers(f)).toBe('When you press Run; off: every day 02:00 UTC');
 });

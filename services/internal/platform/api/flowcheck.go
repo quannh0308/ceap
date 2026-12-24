@@ -18,7 +18,8 @@ import (
 // are each done, skipped with a reason or failed.
 func finishedFlowSteps(f *gen.Flow) []string {
 	ran, running := false, false
-	for _, st := range f.Steps {
+	for i := range f.Steps {
+		st := &f.Steps[i]
 		switch st.State {
 		case gen.FlowStepStateDone, gen.FlowStepStateFailed, gen.FlowStepStateSkipped:
 			ran = true
@@ -30,7 +31,8 @@ func finishedFlowSteps(f *gen.Flow) []string {
 		return nil
 	}
 	var out []string
-	for _, st := range f.Steps {
+	for i := range f.Steps {
+		st := &f.Steps[i]
 		if st.State == gen.FlowStepStateNotStarted {
 			out = append(out, st.Name)
 		}
@@ -43,15 +45,20 @@ func finishedFlowSteps(f *gen.Flow) []string {
 // where its Quality page shows them.
 func (s *Server) checkFlows(ctx context.Context, family string, fs gen.Flows, recipes []pipeline.RecipeFlow) {
 	refused, drafts := refusedFlows(recipes), draftFlows(recipes)
-	var hits []string
+	var hits, engineer []string
 	for i := range fs.Flows {
 		f := &fs.Flows[i]
 		if f.Test != nil && *f.Test || f.Hidden != nil && *f.Hidden {
 			continue
 		}
 		hits = append(hits, flowHits(f, refused, drafts)...)
+		hits = append(hits, flowViewHits(f)...)
+		engineer = append(engineer, engineerViewHits(f)...)
 	}
 	s.recordSurfaceCheck(ctx, family, "pipeline", "Pipeline", hits)
+	if fs.Engineer {
+		s.recordSurfaceCheck(ctx, family, "pipeline-engineer", "Pipeline, engineer view", engineer)
+	}
 }
 
 // flowHits are the check's hits on one flow the Pipeline lists with the real ones.
@@ -163,7 +170,8 @@ func shareReason(steps []gen.FlowStep, reason string, idx []int) {
 // repeatedReasonHits finds a reason a flow's steps say again and again, which a reader then reads once per step.
 func repeatedReasonHits(f *gen.Flow) []string {
 	count := map[string]int{}
-	for _, st := range f.Steps {
+	for i := range f.Steps {
+		st := &f.Steps[i]
 		if st.Reason != nil && *st.Reason != "" && !strings.HasPrefix(*st.Reason, sameReason) {
 			count[*st.Reason]++
 		}
@@ -214,7 +222,8 @@ func draftFlows(recipes []pipeline.RecipeFlow) map[string]bool {
 }
 
 func allRefused(f *gen.Flow) bool {
-	for _, st := range f.Steps {
+	for i := range f.Steps {
+		st := &f.Steps[i]
 		if st.State != gen.FlowStepStateRefused {
 			return false
 		}
@@ -225,7 +234,8 @@ func allRefused(f *gen.Flow) bool {
 // stepLeakHits are the raw forms and doubled phrases left in the words a recipe flow's steps show.
 func stepLeakHits(f *gen.Flow) []string {
 	var hits []string
-	for _, st := range f.Steps {
+	for i := range f.Steps {
+		st := &f.Steps[i]
 		for _, line := range []*string{st.Text, st.Reason} {
 			if line == nil {
 				continue

@@ -18,6 +18,36 @@ function refusedRecipeFlow(id: string): Flows['flows'][number] {
   } as Flows['flows'][number];
 }
 
+/** pickRecipeFlow is a recipe flow whose newest run was a practice run that lost to its baseline. */
+export function pickRecipeFlow(id: string): Flows['flows'][number] {
+  const at = '2026-12-22T13:49:38Z';
+  const rec = (block: string) => `/data/${id}/recipes/slow-orders?block=${block}&run=r-demo-2`;
+  const lambda = (block: string, extra: Partial<NonNullable<Flows['flows'][number]['steps'][number]['engineer']>> = {}) => ({
+    service: 'lambda', resource: 'ceap-demo-blockrun', states: [], record: rec(block), runId: 'r-demo-2', ...extra,
+  });
+  return {
+    id: 'recipe-score:slow-orders', kind: 'recipe-score', state: 'live', title: 'Slowest orders a day: pick targets', drift: false, running: false, slower: false,
+    link: `/data/${id}/recipes/slow-orders`, triggers: [{ words: 'When you press Run', enabled: true }],
+    lastRun: { runId: 'r-demo-2', at, result: 'succeeded', seconds: 48, source: 'run_record' },
+    verdict: { words: 'Practice run of 22 Dec 2026: worse than the baseline.', next: "Don't send yet: change the recipe and run the practice again.", tone: 'bad' },
+    model: { name: 'model version 2', link: `/data/${id}/recipes/slow-orders?block=train` },
+    history: [
+      { runId: 'r-demo-2', at, result: 'succeeded', words: 'practice, picked 140, worse than the baseline' },
+      { runId: 'r-demo-1', at: '2026-12-21T13:40:00Z', result: 'failed', words: 'practice, failed' },
+    ],
+    steps: [
+      { name: 'Score each order', block: 'score', group: 'score', state: 'done', rowsIn: 34944, rowsOut: 17472, costUsd: 0, lastSeconds: 12, text: 'Read 17,472 orders.', engineer: lambda('score', { tables: ['ds_demo__scores_slow_orders'] }) },
+      { name: 'Store the scores', block: 'store', group: 'score', state: 'done', rowsIn: 17472, rowsOut: 17472, costUsd: 0, text: 'Stored 17,472 scored orders.', engineer: lambda('store') },
+      { name: 'Drop who may not be asked', block: 'filter', group: 'choose', state: 'done', rowsIn: 17472, rowsOut: 15190, rejected: 2282, costUsd: 0,
+        reasons: [{ key: 'rule:enough_items', words: 'break the rule "items is at least 2"', count: 2282 }], text: 'Kept 15,190 of 17,472 orders.', engineer: lambda('filter') },
+      { name: 'Pick the targets', block: 'select', group: 'choose', state: 'done', rowsIn: 15190, rowsOut: 140, costUsd: 0, text: 'Picked 140 of 15,190 orders.', engineer: lambda('select') },
+      { name: 'Hold some back to measure', block: 'arm', group: 'send', state: 'done', rowsIn: 140, rowsOut: 280, costUsd: 0, text: 'Wrote the list: 140 treated and 140 held out.', engineer: lambda('arm', { output: 'recipe-runs/r-demo-2/arm.json' }) },
+      { name: 'Send the list', block: 'send', group: 'send', state: 'skipped', reason: 'Practice: nothing sent.', text: 'Practice: nothing sent.', rowsIn: 280, rowsOut: 0, costUsd: 0, engineer: lambda('send') },
+      { name: 'Measure the result', block: 'measure', group: 'send', state: 'done', verdict: 'lost', costUsd: 0, text: 'The picked orders were 10.7% faster than the baseline. This is worse than the baseline.', engineer: { service: 'glue', resource: 'ceap-demo-recipe', states: [], record: rec('measure'), runId: 'r-demo-2' } },
+    ],
+  } as Flows['flows'][number];
+}
+
 export function buildDemoFlows(id: string): Flows {
   const at = '2026-12-16T14:02:00Z';
   return {
@@ -51,6 +81,7 @@ export function buildDemoFlows(id: string): Flows {
         steps: [{ name: 'Write quality flag, segment, next step', state: 'not_started' }, { name: 'Update the summary', state: 'not_started' }],
       },
       refusedRecipeFlow(id),
+      pickRecipeFlow(id),
     ] as Flows['flows'],
   };
 }

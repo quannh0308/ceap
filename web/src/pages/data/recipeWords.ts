@@ -212,7 +212,7 @@ export function rejectWords(by?: Record<string, number>): string {
 /** reasonWords says a reason key a filter wrote: a business rule by its name, any other key with spaces. */
 function reasonWords(k: string): string {
   const words = k.replace(/_/g, ' ');
-  return words.startsWith('rule:') ? `that fail the rule ${words.slice(5)}` : words;
+  return words.startsWith('rule:') ? `that break the rule "${words.slice(5)}"` : words;
 }
 
 const DAY_NAMES: Record<string, number> = { SUN: 0, MON: 1, TUE: 2, WED: 3, THU: 4, FRI: 5, SAT: 6 };

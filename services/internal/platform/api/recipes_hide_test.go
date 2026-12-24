@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
@@ -32,8 +33,11 @@ func TestARecipeIsHiddenAndShownAgainAndATwinIsMarked(t *testing.T) {
 		t.Fatal(err)
 	}
 	rows := listRows(t, g)
-	if d := rows["shop-repeat-2"].DuplicateOf; d == nil || *d != "shop-repeat" || rows["shop-repeat"].DuplicateOf != nil {
+	if d := rows["shop-repeat-2"].DuplicateOf; d == nil || *d != "shop-repeat" || rows["shop-repeat"].DuplicateOf != nil || rows["shop-repeat"].Hidden != nil {
 		t.Fatalf("twin %+v", rows)
+	}
+	if h := rows["shop-repeat-2"]; h.Hidden == nil || !*h.Hidden || h.HiddenWhy == nil || !strings.HasPrefix(*h.HiddenWhy, "Same title and purpose") {
+		t.Fatalf("a twin is not folded away by default %+v", h)
 	}
 	out, err := g.s.HideRecipe(ctx, gen.HideRecipeRequestObject{Id: "shop_orders", Rid: "shop-repeat-2", Body: &gen.RecipeHide{Hidden: true}})
 	if err != nil || !out.(gen.HideRecipe200JSONResponse).Hidden {
@@ -46,8 +50,8 @@ func TestARecipeIsHiddenAndShownAgainAndATwinIsMarked(t *testing.T) {
 	if _, err := g.s.HideRecipe(ctx, gen.HideRecipeRequestObject{Id: "shop_orders", Rid: "shop-repeat-2", Body: &gen.RecipeHide{Hidden: false}}); err != nil {
 		t.Fatal(err)
 	}
-	if h := listRows(t, g)["shop-repeat-2"]; h.Hidden != nil {
-		t.Fatalf("shown again %+v", h)
+	if h := listRows(t, g)["shop-repeat-2"]; h.HiddenWhy == nil || !strings.HasPrefix(*h.HiddenWhy, "Same title and purpose") {
+		t.Fatalf("shown again, a twin folds away as a twin %+v", h)
 	}
 	if _, err := g.s.HideRecipe(ctx, gen.HideRecipeRequestObject{Id: "shop_orders", Rid: "no-such", Body: &gen.RecipeHide{Hidden: true}}); err == nil {
 		t.Fatal("hid a recipe that does not exist")

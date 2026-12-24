@@ -67,9 +67,9 @@ function RowNotes({ family, r, titles }: { family: string; r: RecipeSummary; tit
   return (
     <>
       {r.duplicateOf && (
-        <p className="muted">Same title as <Link to={`/data/${family}/recipes/${r.duplicateOf}`}>{titles[r.duplicateOf] ?? 'an earlier recipe'}</Link>, which was made earlier. You can hide one of them.</p>
+        <p className="muted">Same title and purpose as <Link to={`/data/${family}/recipes/${r.duplicateOf}`}>{titles[r.duplicateOf] ?? 'another recipe'}</Link>, which CEAP keeps listed. Hide that one to list this one instead.</p>
       )}
-      {r.hiddenWhy && <p className="muted">{`Hidden: ${r.hiddenWhy}`}</p>}
+      {r.hiddenWhy && !r.duplicateOf && <p className="muted">{`Hidden: ${r.hiddenWhy}`}</p>}
       {(r.checks ?? []).map((c) => <p key={c} className="recipe-check">{`CEAP's check: ${c}`}</p>)}
     </>
   );
@@ -98,7 +98,7 @@ function RecipeRow({ family, r, titles }: { family: string; r: RecipeSummary; ti
         <PickFacts r={r} />
         <div><dt>State</dt><dd>{liveWords(r)}</dd></div>
       </dl>
-      {!r.test && <HideButton family={family} r={r} />}
+      {!r.test && !r.duplicateOf && <HideButton family={family} r={r} />}
     </li>
   );
 }
@@ -121,7 +121,7 @@ function RecipeList({ family, recipes }: { family: string; recipes: RecipeSummar
       <PromptBox family={family} first={real.length === 0} />
       {hidden.length > 0 && (
         <Fold title={`Hidden recipes (${hidden.length})`}>
-          <p className="muted">Recipes you hid, and recipes whose outcome needs data this family does not have. Nothing is deleted; show one again to list it above.</p>
+          <p className="muted">Recipes you hid, recipes that repeat the title and purpose of a listed one, and recipes whose outcome needs data this family does not have. Nothing is deleted; show one again to list it above.</p>
           <ul className="recipe-list">{hidden.map(row)}</ul>
         </Fold>
       )}

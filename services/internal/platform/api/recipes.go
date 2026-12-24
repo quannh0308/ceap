@@ -83,7 +83,7 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 		return nil, err
 	}
 	out := gen.RecipeList{Recipes: []gen.RecipeSummary{}}
-	first := map[string]string{}
+	kept := sameTitleKept(ctx, d, f, list)
 	var hits []string
 	for _, r := range list {
 		row := gen.RecipeSummary{RecipeId: r.RecipeID, Title: plainTitle(f, r.Title), Purpose: r.Purpose}
@@ -97,17 +97,40 @@ func (s *Server) ListRecipes(ctx context.Context, req gen.ListRecipesRequestObje
 		hits = append(hits, listHits(row.Title, test, s.fillSummary(ctx, d, f, &row))...)
 		markHidden(ctx, d, r, &row)
 		s.fillChecks(ctx, d, f, &row)
-		if same := strings.ToLower(row.Title) + "#" + row.Purpose; !test && row.Hidden == nil {
-			if id, ok := first[same]; ok {
-				row.DuplicateOf = &id
-			} else {
-				first[same] = r.RecipeID
-			}
+		if id, ok := kept[r.RecipeID]; ok && row.Hidden == nil {
+			hidden, why := true, "Same title and purpose as a recipe CEAP keeps listed. Hide that one to list this one instead."
+			row.DuplicateOf, row.Hidden, row.HiddenWhy = &id, &hidden, &why
 		}
 		out.Recipes = append(out.Recipes, row)
 	}
+	hits = append(hits, listedTwinHits(out.Recipes)...)
 	s.recordSurfaceCheck(ctx, req.Id, "recipe-list", "Recipes list", hits)
 	return gen.ListRecipes200JSONResponse(out), nil
+}
+
+// listedTwinHits are CEAP's own check that one purpose reads once on the list: two listed recipes that share a title
+// and a purpose are a hit, whatever the family.
+func listedTwinHits(rows []gen.RecipeSummary) []string {
+	seen := map[string]int{}
+	var order []string
+	for i := range rows {
+		r := &rows[i]
+		if r.Hidden != nil && *r.Hidden || r.Test != nil && *r.Test {
+			continue
+		}
+		k := strings.ToLower(strings.TrimSpace(r.Title)) + "#" + r.Purpose
+		if seen[k] == 0 {
+			order = append(order, k)
+		}
+		seen[k]++
+	}
+	var hits []string
+	for _, k := range order {
+		if n := seen[k]; n > 1 {
+			hits = append(hits, fmt.Sprintf("The recipe list shows %d recipes titled %q with one purpose; one should be listed and the others folded away.", n, strings.SplitN(k, "#", 2)[0]))
+		}
+	}
+	return hits
 }
 
 // listHits are the recipe list check's hits on one row, by its title; test work is left out, as the list folds it.

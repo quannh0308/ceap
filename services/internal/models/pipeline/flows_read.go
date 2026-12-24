@@ -157,6 +157,10 @@ type Flow struct {
 	Slower                 bool
 	Test, Hidden           bool
 	FirstSeconds           int64
+	// Verdict, Model and History are a recipe flow's opening line, the model it runs on and its recent runs.
+	Verdict *Verdict
+	Model   *ModelRef
+	History []HistoryRun
 }
 
 // Trigger is one way a flow starts, in words, with the resource behind it in the engineer view.
@@ -195,6 +199,13 @@ type FlowStep struct {
 	Verdict                     string
 	TypicalSeconds, LastSeconds int64
 	Engineer                    *StepEngineer
+	// Block and Group are the recipe block a step runs and the stage an owner reads it under.
+	Block, Group string
+	// In, Out and Rejected are the step's own counts when Counted; CostUSD is its recorded cost when CostKnown.
+	In, Out, Rejected  int64
+	Counted, CostKnown bool
+	CostUSD            float64
+	Reasons            []Reason
 }
 
 // StepEngineer holds the AWS names behind a step, for a caller with the administer right.
@@ -202,6 +213,9 @@ type StepEngineer struct {
 	Service, Resource string
 	States            []string
 	Execution         string
+	// Output, Tables, Record and RunID are what the step's run record says it wrote, and where that record is.
+	Output, Record, RunID string
+	Tables                []string
 }
 
 // Flows is every live flow of a family, newest activity first, then at most 3 proposed flows.

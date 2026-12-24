@@ -952,6 +952,39 @@ func (e FlowRunSource) Valid() bool {
 	}
 }
 
+// Defines values for FlowStepGroup.
+const (
+	FlowStepGroupAccept  FlowStepGroup = "accept"
+	FlowStepGroupChoose  FlowStepGroup = "choose"
+	FlowStepGroupLearn   FlowStepGroup = "learn"
+	FlowStepGroupPrepare FlowStepGroup = "prepare"
+	FlowStepGroupScore   FlowStepGroup = "score"
+	FlowStepGroupSend    FlowStepGroup = "send"
+	FlowStepGroupTry     FlowStepGroup = "try"
+)
+
+// Valid indicates whether the value is a known member of the FlowStepGroup enum.
+func (e FlowStepGroup) Valid() bool {
+	switch e {
+	case FlowStepGroupAccept:
+		return true
+	case FlowStepGroupChoose:
+		return true
+	case FlowStepGroupLearn:
+		return true
+	case FlowStepGroupPrepare:
+		return true
+	case FlowStepGroupScore:
+		return true
+	case FlowStepGroupSend:
+		return true
+	case FlowStepGroupTry:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FlowStepState.
 const (
 	FlowStepStateDone          FlowStepState = "done"
@@ -1021,6 +1054,30 @@ func (e FlowTypicalSource) Valid() bool {
 	case FlowTypicalSourceRunRecord:
 		return true
 	case FlowTypicalSourceVersionItem:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowVerdictTone.
+const (
+	FlowVerdictToneBad     FlowVerdictTone = "bad"
+	FlowVerdictToneGood    FlowVerdictTone = "good"
+	FlowVerdictToneNeutral FlowVerdictTone = "neutral"
+	FlowVerdictToneWaiting FlowVerdictTone = "waiting"
+)
+
+// Valid indicates whether the value is a known member of the FlowVerdictTone enum.
+func (e FlowVerdictTone) Valid() bool {
+	switch e {
+	case FlowVerdictToneBad:
+		return true
+	case FlowVerdictToneGood:
+		return true
+	case FlowVerdictToneNeutral:
+		return true
+	case FlowVerdictToneWaiting:
 		return true
 	default:
 		return false
@@ -1112,6 +1169,7 @@ func (e GrantInputLevel) Valid() bool {
 const (
 	GroupLinkSourceConfirmed GroupLinkSource = "confirmed"
 	GroupLinkSourceFound     GroupLinkSource = "found"
+	GroupLinkSourceJoin      GroupLinkSource = "join"
 	GroupLinkSourceProgram   GroupLinkSource = "program"
 )
 
@@ -1121,6 +1179,8 @@ func (e GroupLinkSource) Valid() bool {
 	case GroupLinkSourceConfirmed:
 		return true
 	case GroupLinkSourceFound:
+		return true
+	case GroupLinkSourceJoin:
 		return true
 	case GroupLinkSourceProgram:
 		return true
@@ -4547,14 +4607,18 @@ type Flow struct {
 	FirstSeconds *int64 `json:"firstSeconds,omitempty"`
 
 	// Hidden a flow of a recipe the recipe list hides; the Pipeline folds it away
-	Hidden  *bool      `json:"hidden,omitempty"`
-	Id      string     `json:"id"`
-	Kind    string     `json:"kind"`
-	LastRun *FlowRun   `json:"lastRun,omitempty"`
-	Link    *string    `json:"link,omitempty"`
-	NextRun *time.Time `json:"nextRun,omitempty"`
-	Note    *string    `json:"note,omitempty"`
-	Running bool       `json:"running"`
+	Hidden *bool `json:"hidden,omitempty"`
+
+	// History the result of each recent run, newest first, from the run records
+	History *[]FlowHistoryRun `json:"history,omitempty"`
+	Id      string            `json:"id"`
+	Kind    string            `json:"kind"`
+	LastRun *FlowRun          `json:"lastRun,omitempty"`
+	Link    *string           `json:"link,omitempty"`
+	Model   *FlowModel        `json:"model,omitempty"`
+	NextRun *time.Time        `json:"nextRun,omitempty"`
+	Note    *string           `json:"note,omitempty"`
+	Running bool              `json:"running"`
 
 	// Slower the running run passed twice its typical time
 	Slower bool       `json:"slower"`
@@ -4566,6 +4630,7 @@ type Flow struct {
 	Title    string        `json:"title"`
 	Triggers []FlowTrigger `json:"triggers"`
 	Typical  *FlowTypical  `json:"typical,omitempty"`
+	Verdict  *FlowVerdict  `json:"verdict,omitempty"`
 }
 
 // FlowState defines model for Flow.State.
@@ -4581,6 +4646,27 @@ type FlowCost struct {
 
 // FlowCostSource defines model for FlowCost.Source.
 type FlowCostSource string
+
+// FlowHistoryRun defines model for FlowHistoryRun.
+type FlowHistoryRun struct {
+	At     time.Time `json:"at"`
+	Result string    `json:"result"`
+	RunId  string    `json:"runId"`
+	Words  string    `json:"words"`
+}
+
+// FlowModel defines model for FlowModel.
+type FlowModel struct {
+	Link string `json:"link"`
+	Name string `json:"name"`
+}
+
+// FlowReason defines model for FlowReason.
+type FlowReason struct {
+	Count int64  `json:"count"`
+	Key   string `json:"key"`
+	Words string `json:"words"`
+}
 
 // FlowRun defines model for FlowRun.
 type FlowRun struct {
@@ -4603,20 +4689,41 @@ type FlowRunSource string
 
 // FlowStep defines model for FlowStep.
 type FlowStep struct {
-	Engineer       *FlowStepEngineer `json:"engineer,omitempty"`
-	LastSeconds    *int64            `json:"lastSeconds,omitempty"`
-	Link           *string           `json:"link,omitempty"`
-	Name           string            `json:"name"`
-	Needs          *string           `json:"needs,omitempty"`
-	Next           *string           `json:"next,omitempty"`
-	Reason         *string           `json:"reason,omitempty"`
-	State          FlowStepState     `json:"state"`
-	Text           *string           `json:"text,omitempty"`
-	TypicalSeconds *int64            `json:"typicalSeconds,omitempty"`
+	// Block the recipe block the step runs
+	Block *string `json:"block,omitempty"`
+
+	// CostUsd the step's recorded cost
+	CostUsd  *float64          `json:"costUsd,omitempty"`
+	Engineer *FlowStepEngineer `json:"engineer,omitempty"`
+
+	// Group the stage an owner reads the step under
+	Group       *FlowStepGroup `json:"group,omitempty"`
+	LastSeconds *int64         `json:"lastSeconds,omitempty"`
+	Link        *string        `json:"link,omitempty"`
+	Name        string         `json:"name"`
+	Needs       *string        `json:"needs,omitempty"`
+	Next        *string        `json:"next,omitempty"`
+	Reason      *string        `json:"reason,omitempty"`
+	Reasons     *[]FlowReason  `json:"reasons,omitempty"`
+
+	// Rejected units the step set aside, from its run record
+	Rejected *int64 `json:"rejected,omitempty"`
+
+	// RowsIn units the step read, from its run record
+	RowsIn *int64 `json:"rowsIn,omitempty"`
+
+	// RowsOut units the step wrote, from its run record
+	RowsOut        *int64        `json:"rowsOut,omitempty"`
+	State          FlowStepState `json:"state"`
+	Text           *string       `json:"text,omitempty"`
+	TypicalSeconds *int64        `json:"typicalSeconds,omitempty"`
 
 	// Verdict How a recipe block's result compares with its baseline, from the block's own output
 	Verdict *FlowStepVerdict `json:"verdict,omitempty"`
 }
+
+// FlowStepGroup the stage an owner reads the step under
+type FlowStepGroup string
 
 // FlowStepState defines model for FlowStep.State.
 type FlowStepState string
@@ -4626,10 +4733,20 @@ type FlowStepVerdict string
 
 // FlowStepEngineer defines model for FlowStepEngineer.
 type FlowStepEngineer struct {
-	Execution *string  `json:"execution,omitempty"`
-	Resource  string   `json:"resource"`
-	Service   string   `json:"service"`
-	States    []string `json:"states"`
+	Execution *string `json:"execution,omitempty"`
+
+	// Output the S3 key of the step's output, from its run record
+	Output *string `json:"output,omitempty"`
+
+	// Record the page of the run's own record of this step
+	Record   *string  `json:"record,omitempty"`
+	Resource string   `json:"resource"`
+	RunId    *string  `json:"runId,omitempty"`
+	Service  string   `json:"service"`
+	States   []string `json:"states"`
+
+	// Tables the Athena tables the step wrote
+	Tables *[]string `json:"tables,omitempty"`
 }
 
 // FlowTrigger defines model for FlowTrigger.
@@ -4650,6 +4767,16 @@ type FlowTypical struct {
 
 // FlowTypicalSource defines model for FlowTypical.Source.
 type FlowTypicalSource string
+
+// FlowVerdict defines model for FlowVerdict.
+type FlowVerdict struct {
+	Next  *string         `json:"next,omitempty"`
+	Tone  FlowVerdictTone `json:"tone"`
+	Words string          `json:"words"`
+}
+
+// FlowVerdictTone defines model for FlowVerdict.Tone.
+type FlowVerdictTone string
 
 // Flows defines model for Flows.
 type Flows struct {
@@ -4894,16 +5021,28 @@ type GroupLink struct {
 	Column  string `json:"column"`
 	Dataset string `json:"dataset"`
 
+	// Joins the column pairs a story, action or model joins on: this table's column, then the other table's
+	Joins *[]GroupLinkJoin `json:"joins,omitempty"`
+
 	// NameMatch Similarity of the two table names, 0 to 1
 	NameMatch float64 `json:"nameMatch"`
 
 	// Overlap Share of distinct key values that match
-	Overlap float64         `json:"overlap"`
-	Source  GroupLinkSource `json:"source"`
+	Overlap float64 `json:"overlap"`
+
+	// Reason what joins the two tables, when the link is a join
+	Reason *string         `json:"reason,omitempty"`
+	Source GroupLinkSource `json:"source"`
 }
 
 // GroupLinkSource defines model for GroupLink.Source.
 type GroupLinkSource string
+
+// GroupLinkJoin defines model for GroupLinkJoin.
+type GroupLinkJoin struct {
+	Column string `json:"column"`
+	Other  string `json:"other"`
+}
 
 // GuidancePair defines model for GuidancePair.
 type GuidancePair struct {

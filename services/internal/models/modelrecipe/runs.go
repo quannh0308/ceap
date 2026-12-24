@@ -90,6 +90,29 @@ type BlockState struct {
 	Verdict string `json:"verdict,omitempty" dynamodbav:"verdict,omitempty"`
 	// Seconds is how long the block ran, from its output's start and end.
 	Seconds int64 `json:"seconds,omitempty" dynamodbav:"seconds,omitempty"`
+	// Ran is what ran the block and what its own output says, as the runner recorded it; older records have none.
+	Ran *Ran `json:"ran,omitempty" dynamodbav:"ran,omitempty"`
+}
+
+// Ran is what ran one block and what its output said, kept in the run record so a page reads it without the output.
+type Ran struct {
+	// Kind and Resource name what ran the block: a Lambda function or a Glue job.
+	Kind     string `json:"kind,omitempty" dynamodbav:"kind,omitempty"`
+	Resource string `json:"resource,omitempty" dynamodbav:"resource,omitempty"`
+	// Tables are the Athena tables the block wrote, by the output field that names them.
+	Tables map[string]string `json:"tables,omitempty" dynamodbav:"tables,omitempty"`
+	// Facts are the short scalar values of the block's own output data, such as sent, practice or decision.
+	Facts map[string]string `json:"facts,omitempty" dynamodbav:"facts,omitempty"`
+	// Reasons are the units the block set aside, by the reason key its output gives.
+	Reasons map[string]int64 `json:"reasons,omitempty" dynamodbav:"reasons,omitempty"`
+}
+
+// RanOf is what ran a block, empty for a record that does not say.
+func (st BlockState) RanOf() Ran {
+	if st.Ran == nil {
+		return Ran{}
+	}
+	return *st.Ran
 }
 
 type Run struct {

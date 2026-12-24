@@ -198,9 +198,7 @@ def run_train(ctx: Context, train: Trainer = train_xgboost) -> Result:
     body = {"model": keys, "params": params, "folds": folds, "measured": out}
     if practice:
         body["practiceForecast"] = practice
-        words += (
-            f" It forecast {practice['rows']} rows from the practice origin {practice['origin']}."
-        )
+        words += f" It forecast {practice['rows']} rows for the practice day {practice['origin']}."
     return Result(words, body, (cells, len(keys), 0), ctx.glue_cost())
 
 

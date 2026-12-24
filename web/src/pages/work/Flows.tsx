@@ -4,6 +4,8 @@ import { useAppConfig } from '../../api/context';
 import { buildConsoleUrl } from '../../config';
 import { CardDiagram, DiagramLegend } from '../../ui/CardDiagram';
 import { Fold } from '../../ui/Surfaces';
+import { RecipeFlowBody } from './FlowView';
+import { isGrouped } from './flowView';
 import { describeChanges, describeFlow, describeSource, describeTrouble, flowAnchor, isFolded, resolveLink, toStepCards } from './flowWords';
 import type { Flow, Flows } from './queries';
 
@@ -46,16 +48,22 @@ function FlowFoot({ id, flow, engineer }: { id: string; flow: Flow; engineer: bo
   );
 }
 
+/** FlowBody draws a flow's steps: a recipe flow by its stages and counts, any other flow as its step diagram. */
+function FlowBody({ id, flow, engineer, plain }: { id: string; flow: Flow; engineer: boolean; plain: boolean }) {
+  if (isGrouped(flow)) return <RecipeFlowBody id={id} flow={flow} engineer={engineer} />;
+  const lane = { name: `Steps of ${flow.title}`, cards: toStepCards(id, flow, engineer) };
+  return lane.cards.length > 0 ? <CardDiagram label={lane.name} lanes={[lane]} plain={plain} hideLaneNames /> : null;
+}
+
 function FlowRow({ id, flow, engineer, plain }: { id: string; flow: Flow; engineer: boolean; plain: boolean }) {
   const proposed = flow.state === 'proposed';
-  const lane = { name: `Steps of ${flow.title}`, cards: toStepCards(id, flow, engineer) };
   return (
     <section className={proposed ? 'flow-row flow-proposed' : 'flow-row'} aria-label={flow.title} id={flowAnchor(flow.id)}>
       <h2 className="flow-title">{proposed && <span className="flow-tag">Proposed</span>} {flow.title}</h2>
       <p className="flow-meta">{describeFlow(flow)}</p>
       {describeTrouble(flow) && <p className="flow-note flow-trouble" role="alert">{describeTrouble(flow)}</p>}
       {flow.note && <p className={flow.drift ? 'flow-note' : 'flow-note muted'} role={flow.drift ? 'note' : undefined}>{flow.note}</p>}
-      {lane.cards.length > 0 && <CardDiagram label={lane.name} lanes={[lane]} plain={plain} hideLaneNames />}
+      <FlowBody id={id} flow={flow} engineer={engineer} plain={plain} />
       <FlowFoot id={id} flow={flow} engineer={engineer} />
     </section>
   );

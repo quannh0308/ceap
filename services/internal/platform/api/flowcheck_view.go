@@ -1,0 +1,133 @@
+package api
+
+import (
+	"fmt"
+	"regexp"
+	"strings"
+
+	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+)
+
+var (
+	bareModel     = regexp.MustCompile(`\bmodel \d+\b`)
+	innerTerm     = regexp.MustCompile(`\bpractice origin\b`)
+	ruleKeyAsText = regexp.MustCompile(`\bfail the rule [a-z][a-z ]*[a-z]\b`)
+	nothingSent   = regexp.MustCompile(`(?i)\bnothing (was )?sent\b|\bpractice\b`)
+	notAccepted   = regexp.MustCompile(`(?i)\bcheck failed\b|\bwaiting for your accept\b|\bstays model version\b`)
+)
+
+// flowViewHits are CEAP's own check that a recipe flow reads at a glance, for any family: a finished run opens with
+// its verdict, names its model and its recent runs, shows its counts with a reason for every unit it set aside, ticks
+// a send or an accept only when one happened, and words its triggers and lines without inner terms.
+func flowViewHits(f *gen.Flow) []string {
+	if !strings.HasPrefix(f.Kind, "recipe") || f.LastRun == nil || f.LastRun.Result == "running" {
+		return nil
+	}
+	var hits []string
+	add := func(format string, args ...any) {
+		hits = append(hits, fmt.Sprintf(format, append([]any{f.Title}, args...)...))
+	}
+	if f.Verdict == nil {
+		add("The flow %q finished a run but opens with no verdict, so its result is buried in a step.")
+	}
+	if f.Model == nil && usesModel(f) {
+		add("The flow %q runs on a model but does not name it or link to it.")
+	}
+	if f.History == nil || len(*f.History) == 0 {
+		add("The flow %q shows no run history, so a reader cannot see how its past runs went.")
+	}
+	counted := false
+	for i := range f.Steps {
+		st := &f.Steps[i]
+		counted = counted || st.RowsIn != nil || st.RowsOut != nil
+		hits = append(hits, stepViewHits(f.Title, st)...)
+	}
+	if !counted && ranAny(f) {
+		add("The flow %q finished, but no step shows how many units it read and kept, so the funnel is not drawn.")
+	}
+	for _, t := range f.Triggers {
+		if !t.Enabled && strings.HasPrefix(t.Words, "Only when") {
+			add("The flow %q lists %q as a trigger that is off, which is no trigger at all.", t.Words)
+		}
+	}
+	return hits
+}
+
+// stepViewHits are the check's hits on one step of a recipe flow.
+func stepViewHits(title string, st *gen.FlowStep) []string {
+	var hits []string
+	line := derefText(st.Text)
+	for _, re := range []*regexp.Regexp{bareModel, innerTerm, ruleKeyAsText} {
+		if m := re.FindString(line); m != "" {
+			hits = append(hits, fmt.Sprintf("The flow %q step %q reads %q, an inner term or a key, not words.", title, st.Name, m))
+		}
+	}
+	if st.State != gen.FlowStepStateDone {
+		return hits
+	}
+	switch {
+	case isSendStep(st) && (nothingSent.MatchString(line) || st.RowsOut != nil && *st.RowsOut == 0):
+		hits = append(hits, fmt.Sprintf("The flow %q ticks %q as done, but no list left CEAP.", title, st.Name))
+	case isAcceptStep(st) && notAccepted.MatchString(line):
+		hits = append(hits, fmt.Sprintf("The flow %q ticks %q as done, but no one accepted a model.", title, st.Name))
+	}
+	if st.Rejected != nil && *st.Rejected > 0 && (st.Reasons == nil || len(*st.Reasons) == 0) {
+		hits = append(hits, fmt.Sprintf("The flow %q step %q set aside %d units with no reason.", title, st.Name, *st.Rejected))
+	}
+	return hits
+}
+
+// engineerViewHits are the check's hits on the engineer view of a recipe flow: each step that ran names what ran it,
+// and the steps do not all show one machine name.
+func engineerViewHits(f *gen.Flow) []string {
+	if !strings.HasPrefix(f.Kind, "recipe") || f.LastRun == nil {
+		return nil
+	}
+	resources := map[string]bool{}
+	ran, recorded := 0, 0
+	for i := range f.Steps {
+		st := &f.Steps[i]
+		if st.Engineer == nil || st.State == gen.FlowStepStateNotStarted {
+			continue
+		}
+		ran++
+		resources[st.Engineer.Resource] = true
+		if st.Engineer.Record != nil {
+			recorded++
+		}
+	}
+	if ran > 2 && len(resources) == 1 && recorded == 0 {
+		for r := range resources {
+			return []string{fmt.Sprintf("The engineer view of the flow %q shows %q on every step, not what ran each step, its rows, time and record.", f.Title, r)}
+		}
+	}
+	return nil
+}
+
+func usesModel(f *gen.Flow) bool {
+	for i := range f.Steps {
+		st := &f.Steps[i]
+		if b := derefText(st.Block); b == "score" || b == "train" || st.Name == "Train the model" || strings.HasPrefix(st.Name, "Score each") {
+			return true
+		}
+	}
+	return false
+}
+
+func ranAny(f *gen.Flow) bool {
+	for i := range f.Steps {
+		st := &f.Steps[i]
+		if st.State == gen.FlowStepStateDone {
+			return true
+		}
+	}
+	return false
+}
+
+func isSendStep(st *gen.FlowStep) bool {
+	return derefText(st.Block) == "send" || st.Block == nil && st.Name == "Send the list"
+}
+
+func isAcceptStep(st *gen.FlowStep) bool {
+	return derefText(st.Block) == "accept" || st.Block == nil && st.Name == "Accept it"
+}

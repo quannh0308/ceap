@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 )
 
@@ -63,7 +64,7 @@ func runFilter(ctx context.Context, b *runner.BlockInput) (runner.Output, error)
 	data := map[string]any{"kept": tableRef(lakeTable(b.Recipe.Family, "kept", b.Recipe.RecipeID), keptKey),
 		"rejects": tableRef(lakeTable(b.Recipe.Family, "rejects", b.Recipe.RecipeID), rejectKey), "rejectedBy": by}
 	counts := runner.Counts{In: int64(len(units)), Out: int64(len(kept)), Rejected: int64(len(rejected))}
-	return runner.Output{Data: data, Counts: counts, RejectedBy: by, Sentence: filterWords(len(units), len(kept), by, mr.UnitPlural(b.Recipe.Unit.Kind))}, nil
+	return runner.Output{Data: data, Counts: counts, RejectedBy: by, Sentence: filterWords(len(units), len(kept), by, mr.UnitPlural(b.Recipe.Unit.Kind), ruleTexts(b))}, nil
 }
 
 func scoredUnits(ctx context.Context, b *runner.BlockInput) ([]Unit, error) {
@@ -220,12 +221,26 @@ func ruleValues(u Unit) map[string]float64 {
 	return out
 }
 
-func filterWords(in, kept int, by map[string]int64, units string) string {
+// ruleTexts are the recipe's filter rules by name, so a set-aside reason reads by what its rule checks.
+func ruleTexts(b *runner.BlockInput) map[string]string {
+	f, _ := mr.Settings[mr.FilterSettings](b.Recipe.Block(mr.BlockFilter))
+	out := map[string]string{}
+	for _, r := range f.Rules {
+		out[r.Name] = r.Rule
+	}
+	return out
+}
+
+func filterWords(in, kept int, by map[string]int64, units string, rules map[string]string) string {
 	if len(by) == 0 {
 		return fmt.Sprintf("Kept all %d %s.", in, units)
 	}
 	reasons := make([]string, 0, len(by))
 	for _, k := range slices.Sorted(maps.Keys(by)) {
+		if expr, ok := rules[strings.TrimPrefix(k, rulePrefix)]; ok && strings.HasPrefix(k, rulePrefix) {
+			reasons = append(reasons, fmt.Sprintf("%d that break the rule %q", by[k], strings.TrimPrefix(plain.Rule(expr), "where ")))
+			continue
+		}
 		reasons = append(reasons, fmt.Sprintf("%d %s", by[k], k))
 	}
 	return fmt.Sprintf("Kept %d of %d %s; set aside %s.", kept, in, units, strings.Join(reasons, ", "))
