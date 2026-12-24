@@ -152,15 +152,7 @@ func athenaTouches(v reflect.Value) []Touch {
 	if q == "" {
 		return nil
 	}
-	service, detail := "Athena", ""
-	if ctxv := v.FieldByName("QueryExecutionContext"); ctxv.IsValid() {
-		for ctxv.Kind() == reflect.Pointer && !ctxv.IsNil() {
-			ctxv = ctxv.Elem()
-		}
-		if bucket, ok := strings.CutPrefix(field(ctxv, "Catalog"), "s3tablescatalog/"); ok {
-			service, detail = "S3Tables", "table bucket "+bucket+", read with Athena"
-		}
-	}
+	service, detail := queryCatalog(v)
 	ctes := map[string]bool{}
 	for _, m := range cteName.FindAllStringSubmatch(q, -1) {
 		ctes[strings.ToLower(strings.Trim(m[1], `"`))] = true
@@ -179,6 +171,19 @@ func athenaTouches(v reflect.Value) []Touch {
 		}
 	}
 	return out
+}
+
+// queryCatalog is the service a query's tables live in: S3 Tables, with its table bucket, when the query runs on an
+// S3 Tables catalog, else Athena's own catalog.
+func queryCatalog(v reflect.Value) (service, detail string) {
+	ctxv := v.FieldByName("QueryExecutionContext")
+	for ctxv.IsValid() && ctxv.Kind() == reflect.Pointer && !ctxv.IsNil() {
+		ctxv = ctxv.Elem()
+	}
+	if bucket, ok := strings.CutPrefix(field(ctxv, "Catalog"), "s3tablescatalog/"); ok {
+		return "S3Tables", "table bucket " + bucket + ", read with Athena"
+	}
+	return "Athena", ""
 }
 
 // eventTouches are the event buses a PutEvents call writes.

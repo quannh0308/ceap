@@ -7,10 +7,11 @@ import { CARD_GAP, CARD_WIDTH, CardDiagram, DiagramLegend, LINE_WRAP, THREE_A_LI
 
 const root = join(__dirname, '../../..');
 
-test('the layout constants match lines 61 and 62 of docs/figures/build.py', () => {
+test('the layout constants match the W and SUB_WRAP lines of docs/figures/build.py', () => {
   const lines = readFileSync(join(root, 'docs/figures/build.py'), 'utf8').split('\n');
-  const [names61, values61] = lines[60].split('=').map((s) => s.split(',').map((x) => x.trim()));
-  const [names62, values62] = lines[61].split('=').map((s) => s.split(',').map((x) => x.trim()));
+  const line = (start: string) => lines.find((l) => l.startsWith(start)) ?? '';
+  const [names61, values61] = line('W, ').split('=').map((s) => s.split(',').map((x) => x.trim()));
+  const [names62, values62] = line('SUB_WRAP, ').split('=').map((s) => s.split(',').map((x) => x.trim()));
   const read = (names: string[], values: string[], name: string) => Number(values[names.indexOf(name)]);
   expect(read(names61, values61, 'W')).toBe(CARD_WIDTH);
   expect(read(names61, values61, 'GAP')).toBe(CARD_GAP);

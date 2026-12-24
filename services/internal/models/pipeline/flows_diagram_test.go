@@ -36,7 +36,11 @@ func TestADiagramDrawsOnlyWhatTheRunRecordNames(t *testing.T) {
 	if f.Steps[6].Group != GroupSend || f.Steps[6].Block != mr.BlockSend {
 		t.Fatalf("a step the run never reached keeps its stage: %+v", f.Steps[6])
 	}
-	d := f.Diagram
+	checkDrawnDiagram(t, f.Diagram)
+}
+
+func checkDrawnDiagram(t *testing.T, d *Diagram) {
+	t.Helper()
 	if d == nil || d.Machine != "ceap-dev-recipe-score" || d.MachineState != NodeInUse {
 		t.Fatalf("%+v", d)
 	}
