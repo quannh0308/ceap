@@ -9,6 +9,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/athena"
+	athenatypes "github.com/aws/aws-sdk-go-v2/service/athena/types"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
@@ -31,6 +32,9 @@ func TestEachCallNamesTheResourceItWorksOn(t *testing.T) {
 		{"SNS", "Publish", &sns.PublishInput{TopicArn: aws.String("arn:aws:sns:r:1:alerts")}, []Touch{{Service: "SNS", Resource: "alerts", Write: true}}},
 		{"Athena", "StartQueryExecution", &athena.StartQueryExecutionInput{QueryString: aws.String(`SELECT a FROM "ceap"."ds_orders" o JOIN zones z ON o.z = z.id`)},
 			[]Touch{{Service: "Athena", Resource: "ds_orders"}, {Service: "Athena", Resource: "zones"}}},
+		{"Athena", "StartQueryExecution", &athena.StartQueryExecutionInput{QueryString: aws.String(`WITH o AS (SELECT 1 FROM "t1"), l AS (SELECT 1 FROM o) SELECT * FROM l JOIN "t2" s ON true`),
+			QueryExecutionContext: &athenatypes.QueryExecutionContext{Catalog: aws.String("s3tablescatalog/tb")}},
+			[]Touch{{Service: "S3Tables", Resource: "t1", Detail: "table bucket tb, read with Athena"}, {Service: "S3Tables", Resource: "t2", Detail: "table bucket tb, read with Athena"}}},
 		{"Athena", "GetQueryExecution", &athena.GetQueryExecutionInput{QueryExecutionId: aws.String("q")}, nil},
 	}
 	for _, c := range cases {

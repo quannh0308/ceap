@@ -61,17 +61,19 @@ function useEdges(box: RefObject<HTMLDivElement | null>, d: Diagram): Line[] {
   return lines;
 }
 
-function Node({ n, label, target, who }: { n: DiagramNode; label?: string; target?: string; who?: string }) {
-  const body = (
-    <>
-      <AwsIcon name={n.service || 'gear'} size={28} />
-      <span className="arch-node-text">
-        <span className="arch-node-name">{n.name}</span>
-        <span className="arch-node-kind">{label ?? serviceName(n.service)}{n.state === 'proposed' ? ' · proposed' : ''}</span>
-        {who && <span className="arch-node-who">{who}</span>}
-      </span>
-    </>
+function NodeText({ n, label, who }: { n: DiagramNode; label?: string; who?: string }) {
+  const notes = [n.role === 'step' ? undefined : n.detail, who].filter(Boolean);
+  return (
+    <span className="arch-node-text">
+      <span className="arch-node-name">{n.name}</span>
+      <span className="arch-node-kind">{label ?? serviceName(n.service)}{n.state === 'proposed' ? ' · proposed' : ''}</span>
+      {notes.map((t) => <span key={t} className="arch-node-who">{t}</span>)}
+    </span>
   );
+}
+
+function Node({ n, label, target, who }: { n: DiagramNode; label?: string; target?: string; who?: string }) {
+  const body = <><AwsIcon name={n.service || 'gear'} size={28} /><NodeText n={n} label={label} who={who} /></>;
   const cls = `arch-node arch-${n.role}${n.state === 'proposed' ? ' arch-proposed' : ''}`;
   if (target) return <a className={cls} data-node={n.id} href={`#${target}`} onClick={(e) => { e.preventDefault(); jumpTo(target); }}>{body}</a>;
   return <div className={cls} data-node={n.id}>{body}</div>;

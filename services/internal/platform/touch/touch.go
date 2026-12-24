@@ -102,6 +102,8 @@ var (
 	readOps = regexp.MustCompile(`^(Get|Describe|List|Query|Scan|BatchGet|Head|Select|Retrieve|Search|Lookup)`)
 	// sqlTable reads the tables a query names after FROM or JOIN, quoted or not, with any catalog and database parts.
 	sqlTable = regexp.MustCompile(`(?i)\b(?:from|join)\s+((?:"[^"]+"|[A-Za-z_][\w$]*)(?:\.(?:"[^"]+"|[A-Za-z_][\w$]*))*)`)
+	// cteName reads the names a query's WITH clause defines, which a FROM then names but which are no table.
+	cteName = regexp.MustCompile(`(?i)(?:\bwith|,)\s*("[^"]+"|[A-Za-z_][\w$]*)\s+as\s*\(`)
 	// nameFields are the input fields that name the resource a call works on, in the order a call is read.
 	nameFields = []string{"TableName", "Bucket", "FunctionName", "JobName", "StateMachineArn", "TopicArn", "QueueUrl", "ModelId",
 		"SecretId", "VectorBucketName", "IndexName", "EventBusName", "Name", "TableBucketARN"}
@@ -150,12 +152,25 @@ func athenaTouches(v reflect.Value) []Touch {
 	if q == "" {
 		return nil
 	}
+	service, detail := "Athena", ""
+	if ctxv := v.FieldByName("QueryExecutionContext"); ctxv.IsValid() {
+		for ctxv.Kind() == reflect.Pointer && !ctxv.IsNil() {
+			ctxv = ctxv.Elem()
+		}
+		if bucket, ok := strings.CutPrefix(field(ctxv, "Catalog"), "s3tablescatalog/"); ok {
+			service, detail = "S3Tables", "table bucket "+bucket+", read with Athena"
+		}
+	}
+	ctes := map[string]bool{}
+	for _, m := range cteName.FindAllStringSubmatch(q, -1) {
+		ctes[strings.ToLower(strings.Trim(m[1], `"`))] = true
+	}
 	var out []Touch
 	for _, m := range sqlTable.FindAllStringSubmatch(q, -1) {
 		parts := strings.Split(m[1], ".")
 		name := strings.Trim(parts[len(parts)-1], `"`)
-		if !strings.EqualFold(name, "unnest") && name != "" {
-			out = append(out, Touch{Service: "Athena", Resource: name})
+		if name != "" && !strings.EqualFold(name, "unnest") && !ctes[strings.ToLower(name)] {
+			out = append(out, Touch{Service: service, Resource: name, Detail: detail})
 		}
 	}
 	if strings.HasPrefix(strings.ToUpper(strings.TrimSpace(q)), "INSERT") || strings.Contains(strings.ToUpper(q), "CREATE TABLE") {

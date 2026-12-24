@@ -98,10 +98,16 @@ func (d *Diagram) add(n DiagramNode) string {
 func (d *Diagram) addTouches(step string, touches []touch.Touch) {
 	for _, t := range touches {
 		service := serviceKind(t.Service)
-		id := d.add(DiagramNode{ID: "data:" + service + ":" + t.Resource, Role: NodeData, Service: service, Name: t.Resource, State: NodeInUse})
-		e := DiagramEdge{From: id, To: step, Verb: EdgeReads, Label: t.Detail}
+		node, label := DiagramNode{ID: "data:" + service + ":" + t.Resource, Role: NodeData, Service: service, Name: t.Resource, State: NodeInUse}, ""
+		if service == "s3" {
+			label = t.Detail
+		} else {
+			node.Detail = t.Detail
+		}
+		id := d.add(node)
+		e := DiagramEdge{From: id, To: step, Verb: EdgeReads, Label: label}
 		if t.Write {
-			e = DiagramEdge{From: step, To: id, Verb: EdgeWrites, Label: t.Detail}
+			e = DiagramEdge{From: step, To: id, Verb: EdgeWrites, Label: label}
 		}
 		if !slices.Contains(d.Edges, e) {
 			d.Edges = append(d.Edges, e)
