@@ -50,6 +50,7 @@ func (s *Server) GetWrittenBrief(ctx context.Context, req gen.GetWrittenBriefReq
 	if !found {
 		return gen.GetWrittenBrief404JSONResponse{NotFoundJSONResponse: gen.NotFoundJSONResponse{Code: "not_found", Message: "CEAP has not written the brief of this family yet"}}, nil
 	}
+	s.recordSurfaceCheck(ctx, f.ID, "brief", "CEAP's brief", briefHits(f, &b))
 	return gen.GetWrittenBrief200JSONResponse(b), nil
 }
 

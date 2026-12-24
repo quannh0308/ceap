@@ -80,6 +80,16 @@ func describeFamily(f Family, n Numbers) string {
 	return out
 }
 
+// IsLookup is a family of one table with no time column and a key unique on its rows: each row names one thing other
+// data joins, so it has no span and no kind of business.
+func IsLookup(f Family) bool {
+	if len(f.Members) != 1 || f.Members[0].Time != "" || len(f.Members[0].Key) != 1 || f.Members[0].Rows == 0 {
+		return false
+	}
+	c, ok := f.Members[0].Column(f.Members[0].Key[0])
+	return ok && float64(c.DistinctCount) >= 0.98*float64(f.Members[0].Rows)
+}
+
 // describeKind says what the data is in one short line: the kind and its count, or with no kind its rows by name.
 func describeKind(kind string, n Numbers, span string) string {
 	single := len(n.Tables) == 1

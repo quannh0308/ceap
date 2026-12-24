@@ -38,6 +38,7 @@ func (s *Server) GetFamilyNav(ctx context.Context, req gen.GetFamilyNavRequestOb
 	}
 	wg.Wait()
 	n.out.Pipeline = countWaiting(n.pipe, n.flows)
+	s.recordSurfaceCheck(ctx, req.Id, "side-menu", "The side menu", badgeHits(n.pipe, n.out.Pipeline))
 	n.out.Actions = n.actions()
 	s.storeNav(ctx, n.out)
 	return gen.GetFamilyNav200JSONResponse(n.out), nil

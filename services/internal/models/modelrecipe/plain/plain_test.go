@@ -126,3 +126,37 @@ func TestEachUnitTakesTheRecipeNoun(t *testing.T) {
 		t.Errorf("Units = %q", got)
 	}
 }
+
+func TestColumnNameUsesTheMeaningOnlyForASplitName(t *testing.T) {
+	cases := []struct{ raw, meaning, want string }{
+		{"d_olocation_id", "The drop-off location ID.", "drop-off location id"},
+		{"amount_due", "The amount owed.", "amount due"},
+		{"x_rate", "", "x rate"},
+	}
+	for _, c := range cases {
+		if got := plain.ColumnName(c.raw, c.meaning); got != c.want {
+			t.Errorf("ColumnName(%q) = %q, want %q", c.raw, got, c.want)
+		}
+	}
+	got := plain.NameColumns("120 parcels have no k ilometre. Ask for the k ilometre id.", map[string]string{"k_ilometre_id": "The distance key."})
+	if got != "120 parcels have no distance key. Ask for the distance key." {
+		t.Errorf("NameColumns = %q", got)
+	}
+	if len(plain.PageLeaks(got)) != 0 || len(plain.PageLeaks("No d olocation")) == 0 || len(plain.PageLeaks("orders (1 rows)")) == 0 {
+		t.Error("PageLeaks must find split names and a count of 1 with a plural noun, and pass worded lines")
+	}
+}
+
+func TestAnEstimatedDistinctCountReadsAbout(t *testing.T) {
+	line := "Orders by 2,013 buyers across 99,488 shops and 12 regions; about 99,488 shops."
+	got := plain.Estimated(line, []int64{2013, 99488, 12})
+	if got != "Orders by about 2,013 buyers across about 99,488 shops and 12 regions; about 99,488 shops." {
+		t.Errorf("Estimated = %q", got)
+	}
+	if b := plain.BareEstimates(line, []int64{2013, 12}); len(b) != 1 || b[0] != "2,013" {
+		t.Errorf("BareEstimates = %q", b)
+	}
+	if b := plain.BareEstimates(got, []int64{2013, 99488}); len(b) != 0 {
+		t.Errorf("worded line still bare: %q", b)
+	}
+}

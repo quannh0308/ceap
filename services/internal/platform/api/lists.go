@@ -36,6 +36,7 @@ func (s *Server) ListDatasets(ctx context.Context, req gen.ListDatasetsRequestOb
 		return nil, fmt.Errorf("list datasets: %w", err)
 	}
 	notes := s.listNotes(ctx, datasets, places)
+	s.recordListHits(ctx, dataListHits(datasets, places, notes), places)
 	items := make([]gen.DatasetSummary, 0, len(datasets))
 	for i := range datasets {
 		d := &datasets[i]

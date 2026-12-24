@@ -71,6 +71,9 @@ func (n Numbers) Span() (from, to string, ok bool) {
 	return a.Format("Jan 2006"), b.Format("Jan 2006"), true
 }
 
+// ShortSpanDays is the span under which the Summary dates the data by its days: a few days never read as a month.
+const ShortSpanDays = 62
+
 // EdgeShare is the share of rows cut at each end of a time column, the 0.1% and 99.9% points 43c uses.
 const EdgeShare = 0.001
 

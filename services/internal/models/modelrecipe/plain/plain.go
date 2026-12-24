@@ -209,6 +209,7 @@ var pageLeaks = []struct {
 	{"raw judge check", regexp.MustCompile(`\b[a-z]+(?: [a-z]+)? -?\d+(?:\.\d+)? against a bar of\b`)},
 	{"rule expression", regexp.MustCompile(`[a-z_]\s?(?:>=|<=|!=|<>|=)\s?'?[\w.]`)}, {"rule expression", regexp.MustCompile(`(?i)\bis not null\b`)},
 	{"metric code", metricCode},
+	{"split column name", splitName}, {"count noun that does not agree", oneMany2},
 }
 
 // PageLeaks lists every raw form Leaks finds, and the forms only CEAP's page checks look for.
@@ -451,3 +452,86 @@ var addsWord = regexp.MustCompile(`(?i)\badd(?:s|ed)?\b`)
 
 // NothingDone is the line of a step that read and wrote no rows and left only stock text: it did nothing on this data.
 const NothingDone = "This step read and wrote no rows for this recipe; the step after it does this work."
+
+var (
+	splitName = regexp.MustCompile(`\b[b-hj-z] [a-z]{4,}\b`)
+	oneMany2  = regexp.MustCompile(`\(1 (?:rows|records|values|lines|columns|tables)\)`)
+	articleRe = regexp.MustCompile(`(?i)^(?:the|a|an) `)
+)
+
+// ColumnName is the name an owner reads for a column: its words when they read as words, else its meaning label when
+// the raw name split into fragments, as d_olocation_id with the meaning "The drop-off location ID." reads "drop-off
+// location id". A column with no meaning keeps its words.
+func ColumnName(raw, meaning string) string {
+	name := strings.ReplaceAll(strings.TrimSpace(raw), "_", " ")
+	if !splitName.MatchString(name) || strings.TrimSpace(meaning) == "" {
+		return name
+	}
+	label := strings.TrimSpace(strings.TrimSuffix(strings.TrimSpace(meaning), "."))
+	if i := strings.IndexAny(label, ",;("); i > 0 {
+		label = strings.TrimSpace(label[:i])
+	}
+	return strings.ToLower(articleRe.ReplaceAllString(label, ""))
+}
+
+// NameColumns words every column a line names by its raw words through ColumnName, longest name first, so "no d
+// olocation id" and "no d olocation" both read by the meaning label. meanings holds each raw column name's meaning.
+func NameColumns(line string, meanings map[string]string) string {
+	type swap struct{ from, to string }
+	var swaps []swap
+	for raw, meaning := range meanings {
+		to := ColumnName(raw, meaning)
+		from := strings.ReplaceAll(raw, "_", " ")
+		if to == from {
+			continue
+		}
+		swaps = append(swaps, swap{from, to})
+		if short, ok := strings.CutSuffix(from, " id"); ok {
+			swaps = append(swaps, swap{short, strings.TrimSuffix(to, " id")})
+		}
+		swaps = append(swaps, swap{raw, to})
+	}
+	slices.SortFunc(swaps, func(a, b swap) int { return len(b.from) - len(a.from) })
+	for _, w := range swaps {
+		line = regexp.MustCompile(`(?i)\b`+regexp.QuoteMeta(w.from)+`\b`).ReplaceAllString(line, w.to)
+	}
+	return line
+}
+
+// ExactDistinct is the largest distinct count a profile counts exactly; above it the count is a sketch estimate.
+const ExactDistinct = 1000
+
+// Estimated says "about" before each estimated distinct count a line gives as a bare number, so prose and the Columns
+// page give an estimate the same way. counts are the estimated distinct counts of the table's columns.
+func Estimated(line string, counts []int64) string {
+	for _, n := range counts {
+		if n <= ExactDistinct {
+			continue
+		}
+		num := comma(strconv.FormatInt(n, 10))
+		re := regexp.MustCompile(`(?:^|[^\d,.])(` + regexp.QuoteMeta(num) + `)\b`)
+		var b strings.Builder
+		last := 0
+		for _, m := range re.FindAllStringSubmatchIndex(line, -1) {
+			at := m[2]
+			b.WriteString(line[last:at])
+			if !strings.HasSuffix(strings.ToLower(line[:at]), "about ") {
+				b.WriteString("about ")
+			}
+			last = at
+		}
+		line = b.String() + line[last:]
+	}
+	return line
+}
+
+// BareEstimates lists the estimated distinct counts a line gives with no "about" before them.
+func BareEstimates(line string, counts []int64) []string {
+	var out []string
+	for _, n := range counts {
+		if num := comma(strconv.FormatInt(n, 10)); n > ExactDistinct && Estimated(line, []int64{n}) != line {
+			out = append(out, num)
+		}
+	}
+	return out
+}
