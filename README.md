@@ -38,6 +38,9 @@ Quoted word for word from its Summary page, as it read on 21 Dec 2026 at
 >
 > Written for TLC yellow version 2, 21 Dec 10:47 UTC. Built, Runs and Cost: now.
 
+This quote is the Engineer view. The owner's view of the same brief leaves out
+**Built** and **Costs**, which are about CEAP itself.
+
 At scale: CEAP also understood NYC yellow, 962,681,221 rides from 2011 to
 2016, unaided in 48 minutes from upload to brief.
 

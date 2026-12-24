@@ -37,6 +37,7 @@ func (s *Server) ListDatasets(ctx context.Context, req gen.ListDatasetsRequestOb
 	}
 	notes := s.listNotes(ctx, datasets, places)
 	s.recordListHits(ctx, dataListHits(datasets, places, notes), places)
+	sizes := s.listSizes(ctx, datasets, places)
 	items := make([]gen.DatasetSummary, 0, len(datasets))
 	for i := range datasets {
 		d := &datasets[i]
@@ -45,6 +46,7 @@ func (s *Server) ListDatasets(ctx context.Context, req gen.ListDatasetsRequestOb
 		if p, ok := places[d.ID]; ok {
 			item.Family = &gen.FamilyRef{Id: p.Main, Name: p.Name}
 		}
+		s.describeSize(ctx, &item, d, sizes)
 		items = append(items, item)
 	}
 	return gen.ListDatasets200JSONResponse{Items: items}, nil

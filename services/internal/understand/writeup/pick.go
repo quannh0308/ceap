@@ -166,27 +166,39 @@ func measuredFacts(in *Inputs) []Fact {
 		}
 		f := newFact("measured:"+m.Recipe, "measured", SectionLearnt, text)
 		f.Metric, f.Strength, f.Link, f.Score = "measured:"+m.Measure, StrengthModel, linkOr(m.Link, "#models"), measuredScore
+		if m.Ranked == nil {
+			f.ReadAs = MeasuredMore(m)
+		}
 		out = append(out, f)
 	}
 	return out
 }
 
-// MeasuredText says a measured forecast in words, such as "Measured on your data, the rides forecast is off by 18.3% a
-// zone-hour for days 1 to 7, a gain of 24.1% over the same hour a week earlier."
+// MeasuredText says a measured forecast in words an owner reads at a glance, one result: its first horizon, such as
+// "Measured on your data, the rides forecast for days 1 to 7 is off by 18.3% a zone-hour, 24.1% better than the same
+// hour a week earlier." The other horizons go to MeasuredMore, the line's fold.
 func MeasuredText(m *Measured) string {
 	if !m.Passed {
 		return fmt.Sprintf("Measured on your data, the %s forecast did not beat the same hour a week earlier, so it uses that pattern.", m.Measure)
 	}
-	parts := make([]string, 0, len(m.Bands))
-	for i, b := range m.Bands {
-		days := strings.Replace(b.Days, "-", " to ", 1)
-		if i == 0 {
-			parts = append(parts, fmt.Sprintf("off by %.1f%% a %s for days %s, a gain of %.1f%% over the same hour a week earlier", 100*b.WAPE, m.Unit, days, 100*b.Gain))
-			continue
-		}
-		parts = append(parts, fmt.Sprintf("off by %.1f%% for days %s, a gain of %.1f%%", 100*b.WAPE, days, 100*b.Gain))
+	if len(m.Bands) == 0 {
+		return ""
 	}
-	return fmt.Sprintf("Measured on your data, the %s forecast is %s.", m.Measure, strings.Join(parts, ", and "))
+	b := m.Bands[0]
+	return fmt.Sprintf("Measured on your data, the %s forecast for days %s is off by %.1f%% a %s, %.1f%% better than the same hour a week earlier.",
+		m.Measure, strings.Replace(b.Days, "-", " to ", 1), 100*b.WAPE, m.Unit, 100*b.Gain)
+}
+
+// MeasuredMore says the forecast's other horizons, for the learnt line's fold.
+func MeasuredMore(m *Measured) string {
+	if !m.Passed || len(m.Bands) < 2 {
+		return ""
+	}
+	var parts []string
+	for _, b := range m.Bands[1:] {
+		parts = append(parts, fmt.Sprintf("for days %s it is off by %.1f%%, %.1f%% better", strings.Replace(b.Days, "-", " to ", 1), 100*b.WAPE, 100*b.Gain))
+	}
+	return upperFirst(strings.Join(parts, "; ")) + "."
 }
 
 // suggestFacts turns the business actions into suggestions, each with the practice that pulls the same lever.

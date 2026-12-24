@@ -116,8 +116,13 @@ From a URL (one https file). For S3 and URL, you register the source, press
 copy" moves the data inside AWS and loads it. You see:
 the datasets grouped by family. A family is a main table and the tables
 linked to it, for example "Olist orders full (5 tables)". Datasets with no
-link sit under "Other data". Each row shows its rows, columns, status and
-when it changed. When a finding grows by more than half since the
+link sit under "Other data". Each row shows its rows, its stored size once
+CEAP has measured it, its status and when it changed, largest first within
+its group. **What CEAP found** gives every table its own line: its top story
+line, or what one row is and the table it links to ("One row is one
+district; it links to Fin client by district id"). A table CEAP's copy rule
+found to be a copy of another says so first ("A copy of NYC yellow"). Test
+programs a build made are never named. When a finding grows by more than half since the
 previous version, Home lists it under "Needs you".
 
 ![Data](images/gui/data.png)
@@ -129,7 +134,10 @@ A dataset opens as the home of its family. A menu on the left leads to
 **What CEAP learned**, then
 a **Details** group with **Tables and links**, **Columns and checks** and
 **Columns CEAP adds**. Products, Customers, Quality and Actions show a
-count; What CEAP learned shows how many models are in use. Under 900 px wide, the menu becomes a picker at the top of the
+count; What CEAP learned shows how many models are in use. The Pipeline
+badge names only steps a person must move ("Needs you: Confirm meaning");
+a step CEAP starts itself and has not run yet is CEAP's own work and shows
+no badge. Under 900 px wide, the menu becomes a picker at the top of the
 page. Each page has its own address, so you can share a link to it.
 
 - **Ask CEAP in your own words** sits in the Summary's "What your data
@@ -141,9 +149,19 @@ page. Each page has its own address, so you can share a link to it.
   again**. A question that could mean two things shows up to 3
   readings to pick from. A slow question says it is running and fills
   in by itself. A caller with read rights only gets earlier answers.
-- **CEAP's brief** (milestone 49, planned) will open the Summary: what
-  CEAP analysed, 3 things it learnt, what it built, what runs on its
-  own, what it costs a day and 3 suggested actions, each with a **More**
+- **CEAP's brief** opens the Summary: what CEAP analysed, 3 things it
+  learnt, what runs on its own and 3 suggested actions. **Customer view**
+  is the owner's view; **Engineer view** adds what CEAP built and what it
+  costs a day. The opening counts first the table that holds most of the
+  rows, and says when the findings come from another table ("Findings are
+  from its 466,034 observations only"). When an outcome is partly added to
+  the data, such as fraud rows marked added in an origin column, the
+  opening says so and each learnt line drawn from it says so in its fold. A
+  lookup table reads as a lookup, with no kind of business and no dates.
+  Data of a few days reads by its days ("over 3 days, 9 to 11 Nov 2008"),
+  and an hour-of-day pattern needs 14 days of data, a weekday one 8 weeks.
+  A learnt line gives at most 5 quantities; a longer one keeps what fits
+  and leaves the rest to its fold. Each item has a **More**
   fold that shows "CEAP read this as: ...". A practice from the
   industry shows its state (for example "In force · Not yours", with
   the full words in its tooltip) and source. When CEAP does not recognise the kind of data,
@@ -339,7 +357,19 @@ page. Each page has its own address, so you can share a link to it.
   most orders by one person, the top region and how many people can be
   contacted. **Value segments** splits people into the RFM segments
   Champions, Loyal, New, At risk and Dormant, each with a start button.
-- **Quality** lists the issues with who can fix them, then the checks.
+- **Quality** lists the data issues with who can fix them, then the checks.
+  The share of values filled counts every column the source collects, and
+  any column empty on more than 5% of its rows is an issue. Empty means null
+  or a blank string on every page. Repeats count as an issue only on a
+  column that names one row, such as a transaction id; a person, account or
+  time column repeats by design. A column whose raw name split into
+  fragments reads by its meaning ("drop-off location id"), and a distinct
+  count that is an estimate reads "about". The date range leaves out only
+  stray dates set apart from the data by a month or more; thin real edge
+  days stay in it. **CEAP's own problems**, such as a recipe that cannot
+  work, an idea CEAP got wrong or a page that was slow 3 times in a week,
+  sit apart at the end, listed in Engineer view, and never count as data
+  issues.
   **Clean rules** lists each rule CEAP stores as data, such as "negative
   fare amount with no reversal code" or "ride over 24 hours", with its
   kind (impossible value, reversal, or left out of the story), its rows

@@ -14,6 +14,7 @@ import {
   type BriefDomain, type BriefItem, type BriefSuggestion, type PracticeState, type WrittenBrief as Brief,
 } from './writtenBriefWords';
 import { useRecipes } from './recipeQueries';
+import { readView, ViewToggle } from '../work/Flows';
 import './writtenBrief.css';
 
 const PHONE = '(max-width: 599px)';
@@ -122,8 +123,8 @@ function AnalysedFold({ analysed: a }: { analysed: Brief['analysed'] }) {
 function Analysed({ familyId, brief }: { familyId: string; brief: Brief }) {
   return (
     <div className="brief-section" aria-label="Analysed">
-      <span>{dropControls(brief.analysed.text)}</span> <DomainControl familyId={familyId} domain={brief.analysed.domain} />{' '}
-      <AnalysedFold analysed={brief.analysed} />
+      <span>{dropControls(brief.analysed.text)}</span>{' '}
+      <span className="brief-controls"><DomainControl familyId={familyId} domain={brief.analysed.domain} /><AnalysedFold analysed={brief.analysed} /></span>
     </div>
   );
 }
@@ -271,15 +272,16 @@ function CostFold({ cost, extra }: { cost: Brief['cost']; extra?: ReactNode }) {
   );
 }
 
-function Sections({ datasetId, familyId, brief, costFold }: { datasetId: string; familyId: string; brief: Brief; costFold?: ReactNode }) {
+/** Sections draws the brief; what CEAP built and what it costs are about CEAP itself, so only Engineer view shows them. */
+function Sections({ datasetId, familyId, brief, costFold, engineer }: { datasetId: string; familyId: string; brief: Brief; costFold?: ReactNode; engineer: boolean }) {
   const phone = usePhone();
   return (
     <>
       <Analysed familyId={familyId} brief={brief} />
       <Learnt items={brief.learnt} phone={phone} />
-      <Line section="built" title="Built" text={brief.built.text} phone={phone}><BuiltFold built={brief.built} /></Line>
+      {engineer && <Line section="built" title="Built" text={brief.built.text} phone={phone}><BuiltFold built={brief.built} /></Line>}
       <Line section="runs" title="Runs on its own" text={localClock(brief.runs.text)} phone={phone}><RunsFold runs={brief.runs} /></Line>
-      <Line section="cost" title="Costs" text={brief.cost.text} phone={phone}><CostFold cost={brief.cost} extra={costFold} /></Line>
+      {engineer && <Line section="cost" title="Costs" text={brief.cost.text} phone={phone}><CostFold cost={brief.cost} extra={costFold} /></Line>}
       <Suggests datasetId={datasetId} items={brief.suggests} note={brief.suggestsNote} phone={phone} />
     </>
   );
@@ -296,6 +298,7 @@ interface WrittenBriefProps {
 /** WrittenBrief is CEAP's brief at the top of the Summary: Analysed, Learnt, Built, Runs on its own, Costs and Suggests, then the version line. */
 export function WrittenBrief({ datasetId, familyId, name, current, costFold }: WrittenBriefProps) {
   const query = useWrittenBrief(familyId);
+  const [view, setView] = useState(readView);
   if (query.isPending) return <Skeleton label="Loading CEAP's brief" />;
   const brief = query.data;
   if (!brief) {
@@ -305,13 +308,15 @@ export function WrittenBrief({ datasetId, familyId, name, current, costFold }: W
       </Card>
     );
   }
-  const stale = describeStale(brief, current);
+  const engineer = view === 'engineer';
+  const stale = describeStale(brief, current, engineer);
   return (
     <Card title="CEAP's brief" label="CEAP's brief" variant="elevated">
       <div className="written-brief">
+        <ViewToggle view={view} onChange={setView} />
         {stale && <p className="muted brief-stale">{stale}</p>}
-        <Sections datasetId={datasetId} familyId={familyId} brief={brief} costFold={costFold} />
-        <p className="muted brief-version">{describeVersion(brief, name)}</p>
+        <Sections datasetId={datasetId} familyId={familyId} brief={brief} costFold={costFold} engineer={engineer} />
+        <p className="muted brief-version">{describeVersion(brief, name, engineer)}</p>
       </div>
     </Card>
   );

@@ -209,7 +209,7 @@ var pageLeaks = []struct {
 	{"raw judge check", regexp.MustCompile(`\b[a-z]+(?: [a-z]+)? -?\d+(?:\.\d+)? against a bar of\b`)},
 	{"rule expression", regexp.MustCompile(`[a-z_]\s?(?:>=|<=|!=|<>|=)\s?'?[\w.]`)}, {"rule expression", regexp.MustCompile(`(?i)\bis not null\b`)},
 	{"metric code", metricCode},
-	{"split column name", splitName}, {"count noun that does not agree", oneMany2},
+	{"count noun that does not agree", oneMany2},
 }
 
 // PageLeaks lists every raw form Leaks finds, and the forms only CEAP's page checks look for.
@@ -454,7 +454,7 @@ var addsWord = regexp.MustCompile(`(?i)\badd(?:s|ed)?\b`)
 const NothingDone = "This step read and wrote no rows for this recipe; the step after it does this work."
 
 var (
-	splitName = regexp.MustCompile(`\b[b-hj-z] [a-z]{4,}\b`)
+	splitName = regexp.MustCompile(`\b[bcdfghj-np-tv-z] [aeiou][a-z]{4,}\b`)
 	oneMany2  = regexp.MustCompile(`\(1 (?:rows|records|values|lines|columns|tables)\)`)
 	articleRe = regexp.MustCompile(`(?i)^(?:the|a|an) `)
 )
@@ -531,6 +531,68 @@ func BareEstimates(line string, counts []int64) []string {
 	for _, n := range counts {
 		if num := comma(strconv.FormatInt(n, 10)); n > ExactDistinct && Estimated(line, []int64{n}) != line {
 			out = append(out, num)
+		}
+	}
+	return out
+}
+
+// OwnerQuantities is the most quantities a learnt line may give an owner at a glance.
+const OwnerQuantities = 5
+
+var (
+	supportForm  = regexp.MustCompile(`\([^)]*\)|\b(?:out )?of \d[\d,]*(?:[^\d.,%]|$)`)
+	whenForm     = regexp.MustCompile(`(?i)\b\d{1,2}:\d{2}\b|\b(?:1[5-9]|20)\d0s\b|\b(?:1[5-9]|20)\d\d(?:-\d\d(?:-\d\d)?)?\b|\b\d{1,2} (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\b`)
+	rangeForm    = regexp.MustCompile(`\b\d[\d,]*(?:\.\d+)?(?: to |-)\d[\d,]*(?:\.\d+)?\b`)
+	quantityForm = regexp.MustCompile(`\b\d[\d,]*(?:\.\d+)?`)
+)
+
+// Quantities counts the quantities a line gives an owner: numbers outside brackets and "of N" bases, with dates,
+// years, decades and clock times left out and a range counted once.
+func Quantities(line string) int {
+	s := whenForm.ReplaceAllString(supportForm.ReplaceAllString(line, " "), " ")
+	n := len(rangeForm.FindAllString(s, -1))
+	return n + len(quantityForm.FindAllString(rangeForm.ReplaceAllString(s, " "), -1))
+}
+
+// OwnerShort cuts a line that gives more quantities than an owner reads at a glance: it keeps its first sentence, and
+// of a list after its first colon the items that fit, and says how many it left for the line's fold. A line that fits
+// stays whole; cut is false then.
+func OwnerShort(line string) (short string, cut bool) {
+	if Quantities(line) <= OwnerQuantities {
+		return line, false
+	}
+	first, _, _ := strings.Cut(line, ". ")
+	first = strings.TrimSuffix(first, ".")
+	head, list, ok := strings.Cut(first, ": ")
+	if !ok {
+		return first + ".", Quantities(first) < Quantities(line)
+	}
+	items := strings.Split(list, ", ")
+	kept := 0
+	for kept < len(items) && Quantities(head+": "+strings.Join(items[:kept+1], ", ")) <= OwnerQuantities {
+		kept++
+	}
+	kept = max(kept, 1)
+	short = head + ": " + strings.Join(items[:kept], ", ")
+	if left := len(items) - kept; left > 0 {
+		short += fmt.Sprintf(", and %d more in the fold", left)
+	}
+	return short + ".", true
+}
+
+// SplitNames lists the raw words of the given columns that a line shows when those words split into fragments, as "d
+// olocation id" for d_olocation_id. Only a real column's words count, so ordinary text such as "week's pattern" never does.
+func SplitNames(line string, columns []string) []string {
+	var out []string
+	lower := strings.ToLower(line)
+	for _, c := range columns {
+		name := strings.ReplaceAll(strings.ToLower(c), "_", " ")
+		if !splitName.MatchString(name) {
+			continue
+		}
+		short := strings.TrimSuffix(name, " id")
+		if regexp.MustCompile(`\b` + regexp.QuoteMeta(short) + `\b`).MatchString(lower) {
+			out = append(out, short)
 		}
 	}
 	return out

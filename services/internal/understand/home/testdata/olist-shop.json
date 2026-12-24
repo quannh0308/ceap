@@ -241,7 +241,7 @@
    },
    {
     "Label": "of values filled",
-    "Value": 0.9972278607427364,
+    "Value": 0.9728446110412885,
     "Unit": "share",
     "Note": "",
     "Dataset": ""
@@ -282,7 +282,7 @@
   "Notes": [
    "Only 3.1% of people bought more than once, so most sales come from first-time buyers."
   ],
-  "Completeness": 0.9972278607427364,
+  "Completeness": 0.9728446110412885,
   "Issues": [
    {
     "ID": "empty:olist_orders_full:order_delivered_customer_date",
@@ -548,8 +548,8 @@
      "Noun": "order line",
      "Role": "event",
      "Rows": 112650,
-     "Filled": 563250,
-     "Cells": 563250,
+     "Filled": 675900,
+     "Cells": 675900,
      "From": "2016-09-04",
      "To": "2018-10-17"
     },
@@ -568,8 +568,8 @@
      "Noun": "review",
      "Role": "event",
      "Rows": 99224,
-     "Filled": 396896,
-     "Cells": 396896,
+     "Filled": 437873,
+     "Cells": 496120,
      "From": "2016-09-04",
      "To": "2018-10-17"
     },

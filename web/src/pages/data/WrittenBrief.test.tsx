@@ -61,6 +61,7 @@ test('a practice chip says both parts in short words, and its tooltip says them 
 });
 
 test('the brief draws its six sections in order, the chip, the source and the plan links, and the version line', async () => {
+  localStorage.setItem('ceap.pipelineView', 'engineer');
   serve(nycBrief);
   const brief = await openBrief();
   const names = Array.from(brief.querySelectorAll('.brief-section')).map((s) => s.getAttribute('aria-label'));
@@ -75,6 +76,17 @@ test('the brief draws its six sections in order, the chip, the source and the pl
   expect(within(brief).getByText('Built').closest('strong')).not.toBeNull();
   expect(brief).toHaveTextContent('Written for NYC Yellow version 2, 19 Dec 21:05 UTC. Built, Runs and Cost: now.');
   expect(within(brief).getAllByText('More')).toHaveLength(3);
+  localStorage.removeItem('ceap.pipelineView');
+});
+
+test('the owner view leaves out what CEAP built and what it costs, and the version line says no engineer words', async () => {
+  localStorage.removeItem('ceap.pipelineView');
+  serve(nycBrief);
+  const brief = await openBrief();
+  const names = Array.from(brief.querySelectorAll('.brief-section')).map((s) => s.getAttribute('aria-label'));
+  expect(names).toEqual(['Analysed', 'Learnt', 'Runs on its own', 'Suggests']);
+  expect(brief).not.toHaveTextContent('Built, Runs and Cost');
+  expect(brief.querySelector('.brief-controls')).not.toBeNull();
 });
 
 test('a family with no meanings picks its kind from the playbook list, and the choice is saved', async () => {
@@ -95,7 +107,7 @@ test('a brief of an older state says which sections are old and which are read n
   expect(describeStale(stale, 2)).toBe('Analysed, Learnt and Suggests: written for version 1; version 2 is being read. Built, Runs and Cost: now.');
   expect(describeStale({ ...stale, stale: false })).toBeUndefined();
   serve(stale);
-  expect(await openBrief()).toHaveTextContent('written for version 1; version 2 is being read');
+  expect(await openBrief()).toHaveTextContent('Written for version 1; CEAP is reading version 2.');
 });
 
 test('with no brief the Summary says CEAP is still reading', async () => {
@@ -104,6 +116,7 @@ test('with no brief the Summary says CEAP is still reading', async () => {
 });
 
 test('on a phone Learnt and Suggests show their first item with 2 more, and the lines one key value', async () => {
+  localStorage.setItem('ceap.pipelineView', 'engineer');
   stubPhone(true);
   serve(nycBrief);
   const brief = await openBrief();
@@ -113,6 +126,7 @@ test('on a phone Learnt and Suggests show their first item with 2 more, and the 
   expect(within(brief).getByLabelText('Built')).toHaveTextContent('Built 11 tables, 37.6 GB. More');
   expect(within(brief).getByLabelText('Runs on its own')).toHaveTextContent('Runs on its own: next 21 Dec. More');
   expect(within(brief).getByLabelText('Costs')).toHaveTextContent('Costs about 0.52 USD a quiet day. More');
+  localStorage.removeItem('ceap.pipelineView');
 });
 
 test('Suggests says why it holds fewer than 3 actions', async () => {

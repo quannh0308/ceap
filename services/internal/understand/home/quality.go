@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	ingest "github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
 	"github.com/quannh0308/ceap/services/internal/understand/need"
 )
@@ -66,7 +67,7 @@ func FindIssues(f Family, r *Rollup, findings map[string][]check.Finding) []Issu
 				out[i].Label = tableLabel(out[i].Label, out[i].Unit)
 				continue
 			}
-			out[i].Label = namedLabel(labelColumn(m.Role, out[i].Column), out[i].Label)
+			out[i].Label = namedLabel(memberColumn(m, out[i].Column), out[i].Label)
 		}
 	}
 	if r != nil && r.Status != "" && r.Rows > 0 {
@@ -130,24 +131,25 @@ func findEmpty(f Family, m Member) []Issue {
 	var out []Issue
 	for i := range m.Columns {
 		c := &m.Columns[i]
-		if c.NullCount == 0 || m.Rows == 0 || !f.hasRole(m.Dataset, c.Name) || notCollected(*c) || f.meansNone(&m, c) {
+		if c.Blanks() == 0 || m.Rows == 0 || !f.countsEmpty(m, c) || notCollected(*c) || f.meansNone(&m, c) {
 			continue
 		}
+		blanks := c.Blanks()
 		if e, ok := f.expectedEmpty(m.Dataset, *c, m.Rows); ok {
-			out = append(out, Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: e.Why, Dataset: m.Dataset, Column: c.Name, Count: c.NullCount, Of: m.Rows,
-				Unit: unitOf(f, m), Share: float64(c.NullCount) / float64(m.Rows), FixBy: FixSource, Severity: SeverityLow, Expected: e.Why})
+			out = append(out, Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: e.Why, Dataset: m.Dataset, Column: c.Name, Count: blanks, Of: m.Rows,
+				Unit: unitOf(f, m), Share: float64(blanks) / float64(m.Rows), FixBy: FixSource, Severity: SeverityLow, Expected: e.Why})
 			continue
 		}
-		empty := c.NullCount - min(f.rowsBefore(m.Dataset, c.Name), c.NullCount)
+		empty := blanks - min(f.rowsBefore(m.Dataset, c.Name), blanks)
 		if float64(empty) <= MinRequestShare*float64(m.Rows) {
-			if why, ok := f.emptyReason(m, c); ok && empty == c.NullCount {
-				out = append(out, Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + labelColumn(m.Role, c.Name), Dataset: m.Dataset, Column: c.Name,
+			if why, ok := f.emptyReason(m, c); ok && empty == blanks {
+				out = append(out, Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + memberColumn(m, c.Name), Dataset: m.Dataset, Column: c.Name,
 					Count: empty, Of: m.Rows, Unit: unitOf(f, m), Share: float64(empty) / float64(m.Rows), FixBy: FixSource, Severity: SeverityLow, Expected: why})
 			}
 			continue
 		}
 		share := float64(empty) / float64(m.Rows)
-		issue := Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + labelColumn(m.Role, c.Name), Dataset: m.Dataset, Column: c.Name,
+		issue := Issue{ID: "empty:" + m.Dataset + ":" + c.Name, Label: "No " + memberColumn(m, c.Name), Dataset: m.Dataset, Column: c.Name,
 			Count: empty, Of: m.Rows, Unit: unitOf(f, m), Share: share, FixBy: FixSource, Severity: scaleSeverity(rateSeverity(f, m, c.Name), share)}
 		switch {
 		case customerFilled.MatchString(plain(c.Name)):
@@ -160,12 +162,18 @@ func findEmpty(f Family, m Member) []Issue {
 	return out
 }
 
+// countsEmpty is whether a column's blanks are an issue: a column with a role, or any column empty on more than
+// WideEmptyShare of its rows.
+func (f Family) countsEmpty(m Member, c *ingest.ColumnProfile) bool {
+	return f.hasRole(m.Dataset, c.Name) || float64(c.Blanks()) > WideEmptyShare*float64(m.Rows)
+}
+
 func convertFindings(f Family, m Member, findings []check.Finding) []Issue {
 	var out []Issue
 	for i := range findings {
 		fd := &findings[i]
 		label, ok := ceapChecks[fd.Kind]
-		if !ok || fd.Failing == 0 {
+		if !ok || fd.Failing == 0 || (fd.Kind == "unique_key" && fd.Column != "" && !check.NamesItsRow(fd.Column, m.Dataset, f.Noun(m.Dataset))) {
 			continue
 		}
 		of := m.Rows

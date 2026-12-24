@@ -22,11 +22,34 @@ func analysedFact(in *Inputs, main Table, listed int, withFrom bool) Fact {
 	} else {
 		tmpl += ". No other tables"
 	}
-	slots = append(slots, Slot{Name: "a1.domain", Phrase: domainLine(in, withFrom)})
+	domain := domainLine(in, withFrom)
+	if in.Lookup {
+		domain = "It is a lookup: each row names one " + main.Noun + " for other data to join, so CEAP reads no kind of business into it."
+	}
+	slots = append(slots, Slot{Name: "a1.domain", Phrase: domain})
 	tmpl += ". {a1.domain}"
+	if in.Injected != "" {
+		slots = append(slots, Slot{Name: "a1.injected", Phrase: in.Injected})
+		tmpl += " {a1.injected}"
+	}
+	if from := storyFrom(in, main); from != "" {
+		slots = append(slots, Slot{Name: "a1.from", Phrase: from})
+		tmpl += " {a1.from}"
+	}
 	f := Fact{ID: "a1", Key: "family:" + in.Family, Kind: "family", Section: SectionAnalysed, Strength: StrengthObserved, Slots: slots, Template: tmpl}
 	f.Text = fillCode(tmpl, slots)
 	return f
+}
+
+// storyFrom says, when the summary was built from another table than the one the brief leads with, which table its
+// findings come from and that the lead table has none of its own, so no reader takes them for the larger table's.
+func storyFrom(in *Inputs, main Table) string {
+	i := slices.IndexFunc(in.Tables, func(t Table) bool { return t.Name == in.StoryTable })
+	if in.StoryTable == "" || in.StoryTable == main.Name || i < 0 {
+		return ""
+	}
+	st := in.Tables[i]
+	return "Findings are from its " + count(st.Rows) + " " + plural(st.Noun, st.Rows) + " only."
 }
 
 func fillCode(tmpl string, slots []Slot) string {

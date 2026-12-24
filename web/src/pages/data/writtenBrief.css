@@ -100,3 +100,19 @@
     font: var(--md-sys-typescale-body-medium);
   }
 }
+
+/* Two controls after a line never run together: each sits apart with a rule between. */
+.written-brief .brief-controls {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.6rem;
+}
+
+.written-brief .brief-controls > * + * {
+  border-left: 1px solid var(--md-sys-color-outline-variant, #c4c7c5);
+  padding-left: 0.6rem;
+}
+
+.written-brief .brief-controls:has(details[open]) {
+  display: block;
+}

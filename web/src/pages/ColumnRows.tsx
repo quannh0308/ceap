@@ -27,8 +27,14 @@ export function isAllUnique(c: ColumnProfile): boolean {
   return top.length > 0 ? top.every((v) => v.count === 1) : c.distinctCount >= c.nonNullCount;
 }
 
+/** blanks are a column's empty rows, by the one meaning every page uses: null or a blank string. */
+export function blanks(c: ColumnProfile): number {
+  const blank = (c.topValues ?? []).find((v) => v.value.trim() === '');
+  return c.nullCount + (blank?.count ?? 0);
+}
+
 export function emptyShare(c?: ColumnProfile): number {
-  return c && c.rowCount > 0 ? c.nullCount / c.rowCount : 0;
+  return c && c.rowCount > 0 ? blanks(c) / c.rowCount : 0;
 }
 
 function roleNames(schema: Dataset['schema'], column: string, tagged: TaggedRole[]): string[] {
@@ -39,7 +45,7 @@ function roleNames(schema: Dataset['schema'], column: string, tagged: TaggedRole
 
 export function describeColumnFacts(c: ColumnProfile): string[] {
   const values = isAllUnique(c) ? `All values unique: no value repeats, so no value chart (${describeDistinct(c)}).` : `${describeDistinct(c)}.`;
-  return [values, `${count(c.nullCount)} of ${count(c.rowCount)} rows empty.`];
+  return [values, `${count(blanks(c))} of ${count(c.rowCount)} rows empty.`];
 }
 
 function PrivacyLine({ column, dataset, hidden }: { column: string; dataset: Dataset; hidden: boolean }) {

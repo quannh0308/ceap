@@ -1,3 +1,4 @@
+import { countDataIssues, dataIssues } from './DataHomeLayout';
 import { useState } from 'react';
 import { useParams } from 'react-router-dom';
 import { useDatasets } from '../../api/queries';
@@ -84,8 +85,8 @@ function Chore({ home, top }: { home: DataHome; top?: QualityIssue }) {
 }
 
 function Quality({ home, hide = [] }: { home: DataHome; hide?: string[] }) {
-  const issues = home.quality.issues.filter((i) => !hide.includes(i.id) && !i.expected).slice(0, 2);
-  const total = home.quality.total ?? home.quality.issues.length;
+  const issues = dataIssues(home.quality.issues).filter((i) => !hide.includes(i.id) && !i.expected).slice(0, 2);
+  const total = countDataIssues(home);
   const noContact = lacksContact(home.actions);
   const title = <>Data quality {total > 0 && <Chip tone="warning">{total} {total === 1 ? 'issue' : 'issues'}</Chip>}</>;
   return (
@@ -100,7 +101,7 @@ function Quality({ home, hide = [] }: { home: DataHome; hide?: string[] }) {
           </li>
         ))}
       </ul>
-      <Chore home={home} top={home.quality.issues.find((i) => !i.expected)} />
+      <Chore home={home} top={dataIssues(home.quality.issues).find((i) => !i.expected)} />
       <LinkButton to={`/data/${home.id}/quality`} variant="outlined">See quality</LinkButton>
     </Card>
   );

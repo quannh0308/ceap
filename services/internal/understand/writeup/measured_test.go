@@ -29,16 +29,24 @@ func TestTheBusyZoneActionStaysNotCheckedAndTheMeasuredForecastIsItsOwnFact(t *t
 	if i < 0 {
 		t.Fatalf("no measured fact in %+v", brief.Learnt)
 	}
-	for _, n := range []string{"18.3%", "24.1%", "21.0%", "15.2%"} {
+	for _, n := range []string{"18.3%", "24.1%"} {
 		if !strings.Contains(brief.Learnt[i].Text, n) {
 			t.Fatalf("%q lacks %s", brief.Learnt[i].Text, n)
+		}
+	}
+	for _, n := range []string{"21.0%", "15.2%"} {
+		if !strings.Contains(brief.Learnt[i].ReadAs, n) || strings.Contains(brief.Learnt[i].Text, n) {
+			t.Fatalf("the later horizon %s is not in the fold only: %+v", n, brief.Learnt[i])
 		}
 	}
 }
 
 func TestAMeasuredForecastThatDidNotBeatLastWeekSaysSo(t *testing.T) {
 	m := busyForecast()
-	if got := MeasuredText(&m); got != "Measured on your data, the rides forecast is off by 18.3% a zone-hour for days 1 to 7, a gain of 24.1% over the same hour a week earlier, and off by 21.0% for days 8 to 14, a gain of 15.2%." {
+	if got := MeasuredText(&m); got != "Measured on your data, the rides forecast for days 1 to 7 is off by 18.3% a zone-hour, 24.1% better than the same hour a week earlier." {
+		t.Fatal(got)
+	}
+	if got := MeasuredMore(&m); got != "For days 8 to 14 it is off by 21.0%, 15.2% better." {
 		t.Fatal(got)
 	}
 	m.Passed = false

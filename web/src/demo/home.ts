@@ -56,7 +56,7 @@ function buildOlistHome(actions: SuggestedAction[]): DataHome {
       completeness: 0.97,
       issues: [
         { id: 'no-delivery-date', label: 'No delivery date', dataset: 'olist_orders', column: 'order_delivered_customer_date', count: 2965, unit: 'orders', share: 0.03, fixBy: 'source', actionId: 'request-order_delivered_customer_date' },
-        { id: 'review-before-delivery', label: 'Review before delivery', dataset: 'olist_order_reviews', count: 5127, unit: 'reviews', share: 0.052, fixBy: 'ceap', actionId: 'check-review-before-delivery' },
+        { id: 'review-before-delivery', label: 'Review before delivery', dataset: 'olist_order_reviews', count: 5127, of: 99224, unit: 'reviews', share: 0.052, fixBy: 'ceap', actionId: 'check-review-before-delivery' },
         { id: 'no-email', label: 'No customer email', dataset: 'olist_customers', column: 'customer_email', count: 99441, unit: 'customers', share: 1, fixBy: 'source', actionId: 'request-customer_email' },
         { id: 'no-review', label: 'Products with no review', dataset: 'olist_order_items', count: 162, unit: 'products', share: 0.005, fixBy: 'customers', actionId: 'campaign-reviews' },
       ],

@@ -33,6 +33,8 @@ type Context struct {
 	Expected     map[string]string
 	// Empty says, per column, why its blanks are no gap: not collected, empty by design, or starting later.
 	Empty map[string]string
+	// Meanings holds each column's meaning label, so a page can name a column whose raw name split into fragments.
+	Meanings map[string]string
 }
 
 var cancelCode = regexp.MustCompile(`^[Cc]\d+$`)

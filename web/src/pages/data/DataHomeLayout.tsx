@@ -49,9 +49,22 @@ export function countTally(t: Tally): string | undefined {
 
 export const MAX_OTHERS = 5;
 
+type Issue = DataHome['quality']['issues'][number];
+
+/** isOwnProblem is a problem in CEAP itself (a recipe, an idea, a page or a check), not in the data: CEAP fixes it and
+ * it counts no rows of a table. Owners never see these; Engineer view lists them apart. */
+export function isOwnProblem(issue: Issue): boolean {
+  return issue.fixBy === 'ceap' && issue.of === undefined;
+}
+
+/** dataIssues are the issues in the data itself, the ones an owner acts on. */
+export function dataIssues(issues: Issue[]): Issue[] {
+  return issues.filter((i) => !isOwnProblem(i));
+}
+
 /** countDataIssues is the number of open data issues, by the one count the side menu and the Quality page both show. */
 export function countDataIssues(home?: Pick<DataHome, 'quality'>): number {
-  return home?.quality.total ?? home?.quality.issues.length ?? 0;
+  return home?.quality.total ?? dataIssues(home?.quality.issues ?? []).filter((i) => !i.expected).length;
 }
 
 function countIssues(home?: DataHome): string | undefined {
@@ -59,9 +72,11 @@ function countIssues(home?: DataHome): string | undefined {
   return issues > 0 ? plural(issues, 'data issue') : undefined;
 }
 
-/** waitsForPerson is a start step a person must act on: one that ran and only has open quality issues does not wait, as Quality counts those. */
+/** waitsForPerson is a start step a person must act on: one that ran and only has open quality issues does not wait, as Quality counts those, and one CEAP starts itself waits on CEAP. */
 function waitsForPerson(card: StepCard): boolean {
-  return needsPerson(card) && !(card.state === 'attention' && card.runs?.last);
+  if (card.state === 'failed') return true;
+  const startsItself = card.runs !== undefined && card.runs.starts !== 'person' && card.runs.starts !== 'not_run';
+  return needsPerson(card) && !card.runs?.last && !startsItself;
 }
 
 export function countSteps(p?: Pipeline, flows?: Flows): string | undefined {
@@ -75,7 +90,7 @@ export function countSteps(p?: Pipeline, flows?: Flows): string | undefined {
   });
   if (waiting.length === 0) return undefined;
   const names = waiting.map((s) => s.name).join(', ');
-  return waiting.length === 1 ? `Waits: ${names}` : `${count(waiting.length)} wait: ${names}`;
+  return waiting.length === 1 ? `Needs you: ${names}` : `${count(waiting.length)} need you: ${names}`;
 }
 
 export function hidePages(sections: Section[], pages?: DataHome['pages']): Section[] {

@@ -21,6 +21,8 @@ const (
 	slowPageMs = 5000
 	// slowPageDays is how long a slow page stays a quality issue after its last slow load.
 	slowPageDays = 7
+	// slowPageRepeats is how many slow loads of one page in the window make it an issue: one slow load is noise.
+	slowPageRepeats = 3
 )
 
 var pageRoute = regexp.MustCompile(`^[a-z][a-z/-]{0,63}$`)
@@ -30,6 +32,8 @@ type slowPage struct {
 	Page string    `json:"page"`
 	Ms   int       `json:"ms"`
 	At   time.Time `json:"at"`
+	// Loads counts the page's slow loads in the window; a record written before it was kept counts one.
+	Loads int `json:"loads,omitempty"`
 }
 
 // PostPageTiming records that a page of the family took longer than the bar to load. Only the route name and the time
@@ -67,6 +71,12 @@ func (s *Server) PostPageTiming(ctx context.Context, req gen.PostPageTimingReque
 // keepSlowPage puts one slow load in the list, one entry per page holding its newest load, and drops pages whose last
 // slow load is older than the window.
 func keepSlowPage(pages []slowPage, p slowPage, now time.Time) []slowPage {
+	p.Loads = 1
+	for _, o := range pages {
+		if o.Page == p.Page && now.Sub(o.At) <= slowPageDays*24*time.Hour {
+			p.Loads += max(o.Loads, 1)
+		}
+	}
 	pages = slices.DeleteFunc(pages, func(o slowPage) bool { return o.Page == p.Page || now.Sub(o.At) > slowPageDays*24*time.Hour })
 	return append(pages, p)
 }
@@ -96,12 +106,12 @@ func (s *Server) slowPageIssues(ctx context.Context, f home.Family) []gen.Qualit
 	now := s.deps.Now().UTC()
 	var out []gen.QualityIssue
 	for _, p := range pages {
-		if now.Sub(p.At) > slowPageDays*24*time.Hour {
+		if now.Sub(p.At) > slowPageDays*24*time.Hour || p.Loads < slowPageRepeats {
 			continue
 		}
 		sev := "low"
-		label := fmt.Sprintf("The %s page took %.1f s to load on %s, over the %d s a page may take.", pageWords(p.Page), float64(p.Ms)/1000,
-			p.At.Format("2 Jan 15:04")+" UTC", slowPageMs/1000)
+		label := fmt.Sprintf("The %s page was slow %d times in %d days, the last taking %.1f s on %s, over the %d s a page may take.", pageWords(p.Page), p.Loads,
+			slowPageDays, float64(p.Ms)/1000, p.At.Format("2 Jan 15:04")+" UTC", slowPageMs/1000)
 		out = append(out, gen.QualityIssue{Id: "slow-page-" + strings.ReplaceAll(p.Page, "/", "-"), Label: label, Dataset: f.ID, Count: 1, Unit: "pages",
 			FixBy: "ceap", Severity: &sev})
 	}

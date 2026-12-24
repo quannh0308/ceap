@@ -17,9 +17,13 @@ func TestVersionNameDoesNotRepeatTheFamilyWords(t *testing.T) {
 	}
 }
 
+// A span of a few days reads by its days, never as a whole month; a longer one in one month names it once.
 func TestMonthRangeNamesOneMonthOnce(t *testing.T) {
-	if got := monthRange("2008-11-09", "2008-11-11"); got != "in Nov 2008" {
-		t.Errorf("one month = %q", got)
+	if got := monthRange("2008-11-09", "2008-11-11"); got != "over 3 days, 9 to 11 Nov 2008" {
+		t.Errorf("short span = %q", got)
+	}
+	if got := monthRange("2008-01-01", "2008-03-30"); got != "Jan 2008 to Mar 2008" {
+		t.Errorf("months = %q", got)
 	}
 	if got := monthRange("2016-09-04", "2018-10-17"); got != "Sep 2016 to Oct 2018" {
 		t.Errorf("two months = %q", got)

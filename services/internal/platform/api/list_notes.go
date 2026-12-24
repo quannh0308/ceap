@@ -7,6 +7,7 @@ import (
 	"sync"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
@@ -16,6 +17,8 @@ const (
 	listNoteReaders = 8
 	// storyNote marks a note that is a story line while the notes are built, so the family's main row can share it.
 	storyNote = "\x00story:"
+	// familyNote marks a family table with no story line of its own, which then gets its own line from its family.
+	familyNote = "\x00family"
 )
 
 // listNotes says per dataset what CEAP found in it, or the next step: its top story line once told, else why not.
@@ -39,30 +42,58 @@ func (s *Server) listNotes(ctx context.Context, datasets []dataset.Dataset, plac
 		}(i)
 	}
 	wg.Wait()
-	shareFamilyStory(datasets, places, out)
+	s.tableLines(ctx, datasets, places, out)
 	return out
 }
 
-// shareFamilyStory points a family's main row that has no story line of its own at the member that tells the family's
-// story, so each row keeps only facts about its own table.
-func shareFamilyStory(datasets []dataset.Dataset, places map[string]home.Placement, notes []string) {
-	told := map[string]string{}
+// tableLines gives each family table that tells no story of its own its own line: what one row is and the table it
+// links to, by the column, so no row of the Data list reads as filler about another table.
+func (s *Server) tableLines(ctx context.Context, datasets []dataset.Dataset, places map[string]home.Placement, notes []string) {
+	families := map[string]*home.Family{}
 	for i := range datasets {
-		if main := places[datasets[i].ID].Main; main != "" && main != datasets[i].ID && strings.HasPrefix(notes[i], storyNote) {
-			if _, seen := told[main]; !seen {
-				told[main] = datasets[i].ID
+		main := places[datasets[i].ID].Main
+		if main == "" || !strings.HasPrefix(notes[i], familyNote) {
+			continue
+		}
+		f, ok := families[main]
+		if !ok {
+			if loaded, _, err := s.loadFamily(ctx, main); err == nil {
+				f = &loaded
 			}
+			families[main] = f
 		}
-	}
-	for i := range datasets {
-		d := &datasets[i]
-		if member, ok := told[d.ID]; ok && places[d.ID].Main == d.ID && !strings.HasPrefix(notes[i], storyNote) {
-			notes[i] = "What CEAP found is on the " + tableName(member) + " table."
-		}
+		notes[i] = describeTable(f, datasets[i].ID)
 	}
 	for i := range notes {
 		notes[i] = strings.TrimPrefix(notes[i], storyNote)
 	}
+}
+
+// describeTable is one family table's own line: "One row is one district; it links to Fin client by district id." A
+// family that cannot be read gives the line from the table's own id.
+func describeTable(f *home.Family, id string) string {
+	noun := business.OwnStem(id)
+	if f == nil {
+		return "One row is one " + noun + "."
+	}
+	if n := f.Noun(id); n != "row" {
+		noun = n
+	}
+	line := "One row is one " + noun
+	for _, l := range f.Group.Links {
+		other := l.To
+		if l.To == id {
+			other = l.From
+		} else if l.From != id {
+			continue
+		}
+		meaning := ""
+		if notes := f.Table(id).Notes; notes != nil {
+			meaning = notes.Meaning[l.Column]
+		}
+		return line + "; it links to " + tableName(other) + " by " + plain.ColumnName(l.Column, meaning) + "."
+	}
+	return line + "."
 }
 
 // noSummary is the note of a table CEAP plans no summary for, so the list never promises one.
@@ -82,8 +113,8 @@ func (s *Server) listNote(ctx context.Context, d *dataset.Dataset, place home.Pl
 	if line, ok := s.storyLine(ctx, d.ID, d.Version); ok {
 		return storyNote + line
 	}
-	if place.Main != "" && place.Main != d.ID {
-		return "Read with the rest of " + place.Name + "."
+	if place.Main != "" && (place.Main != d.ID || len(members) > 1) {
+		return familyNote
 	}
 	if s.deps.Home.Blobs != nil {
 		if st, found, err := cube.ReadState(ctx, s.deps.Home.Blobs, d.ID, d.Version); err == nil && found && st.Status == cube.StatusBuilding {

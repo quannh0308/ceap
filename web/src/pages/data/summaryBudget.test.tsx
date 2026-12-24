@@ -64,7 +64,7 @@ export const REST_WORDS = 215;
 export const SECTION_WORDS: Record<string, number> = { Analysed: 46, Learnt: 63, Built: 20, 'Runs on its own': 28, Costs: 22, Suggests: 64 };
 
 /** MEASURED is the split this test measured on the nyc_yellow fixture with the NYC Yellow brief, 22 Dec: brief 244, rest 172, total 416. */
-export const MEASURED = { brief: 244, rest: 172, total: 416 };
+export const MEASURED = { brief: 203, rest: 172, total: 375 };
 
 const BRIEFS: Record<string, unknown> = { nyc_yellow: nycBrief, card_history: cardBrief, paysim_full: paysimBrief, telco_subscribers: telcoBrief, fin_account: finBrief, hdfs_1b: hdfsBrief };
 
@@ -84,7 +84,7 @@ async function measure(routes: Routes): Promise<Split> {
   const summary = container.querySelector('.summary');
   const card = screen.getByRole('region', { name: "CEAP's brief" });
   if (!summary) throw new Error('no summary');
-  const sections = Object.fromEntries(Object.keys(SECTION_WORDS).map((name) => [name, visibleWords(card.querySelector(`[aria-label="${name}"]`) as Element)]));
+  const sections = Object.fromEntries(Object.keys(SECTION_WORDS).map((name) => [name, ((el) => (el ? visibleWords(el) : 0))(card.querySelector(`[aria-label="${name}"]`))]));
   const total = visibleWords(summary);
   const brief = visibleWords(card);
   return { total, brief, rest: total - brief, sections, version: visibleWords(card.querySelector('.brief-version') as Element) };
@@ -131,8 +131,7 @@ test('the Summary opens with the brief: no subtitle, no headline tiles, no Sugge
   const story = screen.getByRole('region', { name: 'Data story' });
   expect(story).not.toHaveTextContent('Rides fell 25.9%');
   expect(story).not.toHaveTextContent('10.5 mph');
-  const load = screen.getByRole('region', { name: 'How long the load took' });
-  expect(load.closest('details')?.querySelector('summary')?.textContent).toBe('More');
+  expect(screen.queryByRole('region', { name: 'How long the load took' })).toBeNull();
 });
 
 test('without findings the card is not drawn and the Summary stays within the bar', async () => {

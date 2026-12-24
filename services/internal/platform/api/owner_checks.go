@@ -35,7 +35,47 @@ func qualityHits(f home.Family, issues []home.Issue, out *gen.DataHome) []string
 	}
 	hits = append(hits, home.SpanHits(f)...)
 	hits = append(hits, home.KeyHits(f, issues)...)
+	hits = append(hits, splitHits(f, issueLines(out)...)...)
 	return append(hits, home.UnlistedEmpty(f, issues)...)
+}
+
+// issueLines are the data issue labels and reading reasons the Quality page shows.
+func issueLines(out *gen.DataHome) []string {
+	var lines []string
+	for i := range out.Quality.Issues {
+		if out.Quality.Issues[i].FixBy != home.FixCEAP {
+			lines = append(lines, out.Quality.Issues[i].Label)
+		}
+	}
+	if out.Readings != nil {
+		for _, r := range *out.Readings {
+			lines = append(lines, r.Reason)
+		}
+	}
+	return lines
+}
+
+// familyColumns are the column names of every table of the family.
+func familyColumns(f home.Family) []string {
+	var cols []string
+	for _, m := range f.Members {
+		for i := range m.Columns {
+			cols = append(cols, m.Columns[i].Name)
+		}
+	}
+	return cols
+}
+
+// splitHits are the lines that show a real column's name split into fragments.
+func splitHits(f home.Family, lines ...string) []string {
+	cols := familyColumns(f)
+	var out []string
+	for _, l := range lines {
+		for _, n := range plain.SplitNames(l, cols) {
+			out = append(out, fmt.Sprintf("A line shows the column name %q split into fragments: %q.", n, l))
+		}
+	}
+	return out
 }
 
 // dataListHits are CEAP's own checks on the Data list: per family, a table whose line is about another table or the
@@ -112,12 +152,7 @@ func badgeHits(p *gen.Pipeline, badge *string) []string {
 	return out
 }
 
-// ownerNumbers is the most numbers a learnt line may give outside its brackets: more is too dense to read at a glance.
-const ownerNumbers = 4
-
 var (
-	bracketed  = regexp.MustCompile(`\([^)]*\)`)
-	aNumber    = regexp.MustCompile(`\d[\d,]*(?:\.\d+)?`)
 	monthOnly  = regexp.MustCompile(`\bin (?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec) \d{4}\b`)
 	hourLine   = regexp.MustCompile(`(?i)\bhours? of the day\b|\bout of 24 hours\b|\bat \d{1,2}:00\b`)
 	domainWord = regexp.MustCompile(`\b(?:It looks like|It reads this as)\b`)
@@ -131,8 +166,8 @@ func briefHits(f home.Family, b *gen.WrittenBrief) []string {
 	lines := []string{b.Analysed.Text}
 	for _, l := range b.Learnt {
 		lines = append(lines, l.Text)
-		if n := len(aNumber.FindAllString(bracketed.ReplaceAllString(l.Text, ""), -1)); n > ownerNumbers {
-			out = append(out, fmt.Sprintf("The learnt line %q gives %d numbers, over the %d an owner reads at a glance.", l.Text, n, ownerNumbers))
+		if n := plain.Quantities(l.Text); n > plain.OwnerQuantities {
+			out = append(out, fmt.Sprintf("The learnt line %q gives %d quantities, over the %d an owner reads at a glance.", l.Text, n, plain.OwnerQuantities))
 		}
 	}
 	for _, sg := range b.Suggests {
@@ -146,6 +181,7 @@ func briefHits(f home.Family, b *gen.WrittenBrief) []string {
 			out = append(out, fmt.Sprintf("The line %q tells an hour-of-day pattern from %d days of data.", line, days))
 		}
 	}
+	out = append(out, splitHits(f, lines...)...)
 	return append(out, surfaceLeaks("The brief", lines...)...)
 }
 
@@ -206,7 +242,7 @@ func bareEstimateHits(lines []string, estimates []int64) []string {
 
 // findingHits are CEAP's own checks on the fixes the Quality page lists from a table's checks: raw forms, such as a
 // column name split into fragments, left in their sentences and reasons.
-func findingHits(findings []gen.Finding) []string {
+func findingHits(findings []gen.Finding, columns []string) []string {
 	var out []string
 	for i := range findings {
 		f := &findings[i]
@@ -215,6 +251,11 @@ func findingHits(findings []gen.Finding) []string {
 			lines = append(lines, f.Fit.Reason)
 		}
 		out = append(out, surfaceLeaks("The fix for "+f.CheckId, lines...)...)
+		for _, l := range lines {
+			for _, n := range plain.SplitNames(l, columns) {
+				out = append(out, fmt.Sprintf("The fix for %s shows the column name %q split into fragments.", f.CheckId, n))
+			}
+		}
 	}
 	return out
 }

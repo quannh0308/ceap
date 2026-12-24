@@ -201,7 +201,7 @@ func chargeStart(s series) (Start, bool) {
 			return Start{}, false
 		}
 	}
-	return Start{Kind: StartCharge, Month: s.months[first], Text: fmt.Sprintf("A charge that starts %s: it holds zero before.", monthName(s.months[first]))}, true
+	return Start{Kind: StartCharge, Month: s.months[first], Text: fmt.Sprintf("Holds only zero before %s and values from then on.", monthName(s.months[first]))}, true
 }
 
 // valueStarts finds, per value of a small column, a column not recorded for that value before a month.

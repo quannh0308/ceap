@@ -406,7 +406,7 @@ func requestActions(x Facts) []Action {
 		for i := range r.Columns {
 			c := &r.Columns[i]
 			a.Columns = append(a.Columns, c.Column)
-			names = append(names, labelColumn(r.Role, c.Column))
+			names = append(names, memberColumn(x.Family.member(r.Dataset), c.Column))
 			evidence = append(evidence, fmt.Sprintf("%#q %s empty", c.Column, formatCount(c.Count)))
 		}
 		a.Title, a.Why = describeRequest(r, names, a.Count, exact)

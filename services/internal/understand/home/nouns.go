@@ -72,7 +72,7 @@ func findNoun(t business.Table, role string, shop bool, ids []string) string {
 	}
 	if t.Notes != nil {
 		if n := cleanNoun(t.Notes.RowNoun); n != "" {
-			return n
+			return ownQualifier(t.Dataset, n)
 		}
 	}
 	if len(t.Key) == 1 && strings.HasSuffix(t.Key[0], "_id") {
@@ -101,6 +101,32 @@ func nameWord(id string, ids []string) string {
 		return ""
 	}
 	return singular(rest)
+}
+
+// ownQualifier keeps the table's own name in a row noun read from elsewhere: when the noun's last word is the name's
+// own last word, as "taxi trip" for fhv_trips, the name's other words qualify it instead ("FHV trip"). A word with no
+// vowel reads as the letters it is.
+func ownQualifier(id, noun string) string {
+	words := strings.Split(strings.ToLower(id), "_")
+	head := singular(words[len(words)-1])
+	nounWords := strings.Fields(noun)
+	if len(words) < 2 || nounWords[len(nounWords)-1] != head {
+		return noun
+	}
+	var qual []string
+	for _, w := range words[:len(words)-1] {
+		switch {
+		case slices.Contains(vagueWords, w) || strings.ContainsFunc(w, unicode.IsDigit):
+		case !strings.ContainsAny(w, "aeiouy"):
+			qual = append(qual, strings.ToUpper(w))
+		default:
+			qual = append(qual, w)
+		}
+	}
+	if len(qual) == 0 {
+		return noun
+	}
+	return strings.Join(append(qual, head), " ")
 }
 
 func cleanNoun(s string) string {

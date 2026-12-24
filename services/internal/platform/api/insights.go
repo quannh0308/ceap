@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/understand/check"
 	"github.com/quannh0308/ceap/services/internal/understand/clean"
@@ -32,6 +33,7 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 	failing := splitReversals(s.dropNoneMeaning(ctx, d.ID, check.SelectFailing(all)), reversed)
 	c := s.buildFitContext(ctx, d, failing)
 	c.Empty = empty
+	failing = dropDesignRepeats(failing, d.ID, c.RowNoun)
 	told, err := s.buildStory(ctx, d, failing, c)
 	if err != nil {
 		return nil, err
@@ -41,7 +43,7 @@ func (s *Server) GetDatasetInsights(ctx context.Context, req gen.GetDatasetInsig
 		Id: d.ID, Version: d.Version, Summary: summarizeDataset(d), Roles: convertRoles(d.Schema), Story: told,
 		ChecksRun: check.CountChecks(all), Findings: convertFindings(failing, c),
 	}
-	s.recordSurfaceCheck(ctx, d.ID, "findings", "The fixes CEAP can run", findingHits(out.Findings))
+	s.recordSurfaceCheck(ctx, d.ID, "findings", "The fixes CEAP can run", findingHits(out.Findings, columnNames(d.Schema.Meanings)))
 	if d.ChecksSkipped != "" {
 		out.ChecksSkipped = &d.ChecksSkipped
 	}
@@ -141,7 +143,7 @@ func convertRoles(s dataset.Schema) gen.DatasetRoles {
 
 func (s *Server) buildFitContext(ctx context.Context, d dataset.Dataset, failing []check.Finding) check.Context {
 	c := check.Context{
-		RowNoun: s.tableNoun(ctx, d), PIIColumns: d.Schema.PIIColumns, KeyColumns: d.Schema.EntityKey,
+		RowNoun: s.tableNoun(ctx, d), PIIColumns: d.Schema.PIIColumns, KeyColumns: d.Schema.EntityKey, Meanings: d.Schema.Meanings,
 		Templates: s.listInstalledTemplates(ctx), Cancellation: check.FindCancellations(failing),
 	}
 	if checks, err := s.listChecks(ctx, d.ID); err == nil {
@@ -186,7 +188,11 @@ func (s *Server) buildStory(ctx context.Context, d dataset.Dataset, failing []ch
 	}
 	uses := check.ChooseUses(failing, c, story.ListColumnNames(cols, d.Schema))
 	about := story.DescribeDataset(d, cols)
-	s.recordSurfaceCheck(ctx, d.ID, "about", "What the data is", bareEstimateHits(about, estimatedCounts(cols)))
+	estimates := estimatedCounts(cols)
+	s.recordSurfaceCheck(ctx, d.ID, "about", "What the data is", bareEstimateHits(about, estimates))
+	for i := range about {
+		about[i] = plain.Estimated(about[i], estimates)
+	}
 	return gen.DataStory{
 		About: about, GoodFor: story.DescribeUses(d, uses),
 		Needs: append([]string{}, check.BuildNeeds(failing, c)...), Source: source,
@@ -218,15 +224,15 @@ func convertFindings(list []check.Finding, c check.Context) []gen.Finding {
 		f := &list[i]
 		examples := make([]map[string]string, 0, len(f.Examples))
 		examples = append(examples, f.Examples...)
-		sentence := check.DescribeFinding(*f, c)
+		sentence := plain.NameColumns(check.DescribeFinding(*f, c), c.Meanings)
 		source := f.Source
 		if source == "" {
 			source = check.SourceBuiltIn
 		}
 		out = append(out, gen.Finding{
-			CheckId: f.CheckID, Kind: gen.FindingKind(f.Kind), Column: f.Column, Explain: check.ExplainFinding(*f),
+			CheckId: f.CheckID, Kind: gen.FindingKind(f.Kind), Column: f.Column, Explain: plain.NameColumns(check.ExplainFinding(*f), c.Meanings),
 			Source: gen.FindingSource(source), Failing: f.Failing, Share: float32(f.Share), Examples: examples, Previous: f.Previous,
-			Sentence: &sentence, Fit: convertFit(check.FitFinding(*f, c)), Fillable: convertFillable(f.Fillable),
+			Sentence: &sentence, Fit: convertFit(nameFit(check.FitFinding(*f, c), c.Meanings)), Fillable: convertFillable(f.Fillable),
 			Joined: optionalText(f.Joined), PinSql: optionalText(f.PinSQL), Reversed: optionalCount(f.Reversed),
 		})
 	}
@@ -312,6 +318,29 @@ func splitReversals(failing []check.Finding, reversed map[string][2]int64) []che
 			f.Failing, f.Reversed = n[1], n[0]
 		}
 		out = append(out, f)
+	}
+	return out
+}
+
+// nameFit words the columns a fit's goal and reason name, as the finding's sentence does.
+func nameFit(f check.Fit, meanings map[string]string) check.Fit {
+	f.Goal, f.Reason = plain.NameColumns(f.Goal, meanings), plain.NameColumns(f.Reason, meanings)
+	return f
+}
+
+// dropDesignRepeats leaves out repeated-key findings on a column that does not name one row of its table: a person,
+// account or time column repeats by design.
+func dropDesignRepeats(failing []check.Finding, table, noun string) []check.Finding {
+	return slices.DeleteFunc(failing, func(f check.Finding) bool {
+		return f.Kind == "unique_key" && f.Column != "" && !check.NamesItsRow(f.Column, table, noun)
+	})
+}
+
+// columnNames are the columns a schema names a meaning for.
+func columnNames(meanings map[string]string) []string {
+	out := make([]string, 0, len(meanings))
+	for c := range meanings {
+		out = append(out, c)
 	}
 	return out
 }

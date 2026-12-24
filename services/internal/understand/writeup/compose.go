@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
 	"github.com/quannh0308/ceap/services/internal/platform/prices"
@@ -123,8 +124,9 @@ func (c *composition) pickFacts() {
 		return func(fs []Fact) bool { return c.sectionWords(sec, fs, textsOf(fs)) <= Budgets[sec] }
 	}
 	drop := func(key, why string) { c.rec.Dropped = append(c.rec.Dropped, Dropped{Key: key, Reason: why}) }
-	learnt := pickLearnt(nil, c.keep(learntFacts(c.in), "c"), fits(SectionLearnt), drop)
+	learnt := pickLearnt(nil, c.keep(ownerShort(learntFacts(c.in)), "c"), fits(SectionLearnt), drop)
 	learnt = pickLearnt(learnt, c.keep(skipFacts(c.in.Skipped), "k"), fits(SectionLearnt), drop)
+	markInjected(c.in, learnt)
 	c.add(SectionLearnt, "f", learnt)
 	var suggests []Fact
 	candidates := c.keep(suggestFacts(c.in), "t")
@@ -140,6 +142,30 @@ func (c *composition) pickFacts() {
 	c.add(SectionSuggests, "s", suggests)
 	a := analysedTemplate(c.in, c.main)
 	c.facts[a.ID], c.order[SectionAnalysed] = &a, []string{a.ID}
+}
+
+// ownerShort cuts each learnt line that gives more quantities than an owner reads at a glance, and keeps the whole
+// line in its fold.
+func ownerShort(facts []Fact) []Fact {
+	for i := range facts {
+		if short, cut := plain.OwnerShort(facts[i].Text); cut {
+			facts[i].ReadAs = strings.TrimSpace(facts[i].ReadAs + " " + facts[i].Text)
+			facts[i].Text = short
+		}
+	}
+	return facts
+}
+
+// markInjected says on each learnt line drawn from a partly injected label, in its fold, that it describes test data.
+func markInjected(in *Inputs, learnt []Fact) {
+	if in.InjectedWord == "" {
+		return
+	}
+	for i := range learnt {
+		if strings.Contains(strings.ToLower(learnt[i].Text), strings.ToLower(in.InjectedWord)) {
+			learnt[i].ReadAs = strings.TrimSpace(learnt[i].ReadAs + " " + in.Injected + " This finding describes that data.")
+		}
+	}
 }
 
 func textsOf(fs []Fact) []string {
@@ -171,6 +197,11 @@ func (c *composition) keep(facts []Fact, prefix string) []Fact {
 
 // learntCheck runs the self-check on the Learnt candidates, the facts and the finder skips.
 func (c *composition) learntCheck(prefix string, f *Fact) string {
+	if prefix == "t" {
+		if why := c.tooFewCycles(f.Text); why != "" {
+			return selfCheckPrefix + why
+		}
+	}
 	if prefix != "c" && prefix != "k" {
 		return ""
 	}

@@ -79,15 +79,23 @@ export function briefTexts(brief?: WrittenBrief): string[] {
 }
 
 /** describeStale is the label of the stored sections when they were written for an older family state. */
-export function describeStale(brief: WrittenBrief, current?: number): string | undefined {
+export function describeStale(brief: WrittenBrief, current?: number, engineer = true): string | undefined {
   if (!brief.stale && !brief.reading) return undefined;
   const now = current !== undefined && current !== brief.main.version ? `version ${current}` : 'the newest version';
+  if (!engineer) return `Written for version ${brief.main.version}; CEAP is reading ${now}.`;
   return `Analysed, Learnt and Suggests: written for version ${brief.main.version}; ${now} is being read. Built, Runs and Cost: now.`;
 }
 
+/** ENGINEER_TAIL is the version line's note on the live parts, which only Engineer view shows. */
+const ENGINEER_TAIL = / ?Built, Runs and Cost: now\.$/;
+
 /** describeVersion is the muted last line: the version the stored sections were written for and when. */
-export function describeVersion(brief: WrittenBrief, name: string): string {
-  if (brief.version) return plainWords(brief.version);
+export function describeVersion(brief: WrittenBrief, name: string, engineer = true): string {
+  const line = brief.version ? plainWords(brief.version) : stampVersion(brief, name);
+  return engineer ? line : line.replace(ENGINEER_TAIL, '');
+}
+
+function stampVersion(brief: WrittenBrief, name: string): string {
   const at = new Date(brief.writtenAt);
   const day = at.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' });
   const time = at.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', timeZone: 'UTC' });

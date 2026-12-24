@@ -3937,8 +3937,14 @@ type DatasetStatus string
 
 // DatasetSummary defines model for DatasetSummary.
 type DatasetSummary struct {
+	// Bytes Stored size of the newest version, when CEAP has measured it
+	Bytes *int64 `json:"bytes,omitempty"`
+
 	// Confirmed Whether a person confirmed what the columns mean; a data home exists only then
 	Confirmed *bool `json:"confirmed,omitempty"`
+
+	// CopyOf The dataset this table is a copy of, by CEAP's copy rule; absent when the rule has not run or found none
+	CopyOf *string `json:"copyOf,omitempty"`
 
 	// Family The family a table belongs to - its main dataset and the name every page shows
 	Family *FamilyRef `json:"family,omitempty"`

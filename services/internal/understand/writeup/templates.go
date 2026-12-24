@@ -147,8 +147,29 @@ func monthRange(from, to string) string {
 	if errF != nil || errT != nil {
 		return ""
 	}
+	if days := int(t.Sub(f).Hours()/24) + 1; days <= shortSpanDays {
+		return dayRange(f, t, days)
+	}
 	if f.Format(monthYear) == t.Format(monthYear) {
 		return "in " + f.Format(monthYear)
 	}
 	return f.Format(monthYear) + " to " + t.Format(monthYear)
+}
+
+// shortSpanDays is the longest span the brief names by its days, not its months: data of a few days must never read
+// as a whole month.
+const shortSpanDays = 62
+
+// dayRange names a short span by its days, as "over 3 days, 9 to 11 Nov 2008".
+func dayRange(f, t time.Time, days int) string {
+	head := "over " + count(int64(days)) + " " + plural("day", int64(days)) + ", "
+	switch {
+	case days == 1:
+		return "on " + f.Format("2 Jan 2006")
+	case f.Format(monthYear) == t.Format(monthYear):
+		return head + f.Format("2") + " to " + t.Format("2 Jan 2006")
+	case f.Year() == t.Year():
+		return head + f.Format("2 Jan") + " to " + t.Format("2 Jan 2006")
+	}
+	return head + f.Format("2 Jan 2006") + " to " + t.Format("2 Jan 2006")
 }

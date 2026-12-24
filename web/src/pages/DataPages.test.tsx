@@ -7,7 +7,7 @@ import { expectNoSeriousIssues } from '../test/a11y';
 import { charts } from '../test/echarts';
 import { API, renderApp, server, useMockServer } from '../test/render';
 import { describePersonal, describeSource, exampleValue, HIDDEN, listColumns, sourceName } from './DatasetColumns';
-import { groupUsers } from './DataPage';
+import { describeBytes, describeFound, groupUsers, sortBySize } from './DataPage';
 import { pickRefresh } from './DatasetPage';
 import { nameFromFile } from './UploadPage';
 
@@ -288,4 +288,15 @@ test('a table read through a grant says its personal columns are not shown', asy
   renderApp('/data/olist_orders/details/columns');
   expect(await screen.findByText('Your unit reads this table through a grant, so which columns hold personal data is not shown.')).toBeInTheDocument();
   expect(screen.queryByText(/Personal data, /)).not.toBeInTheDocument();
+});
+
+test('the Data list shows size and copies when CEAP knows them, sorts by size and never names a program', () => {
+  const row = (id: string, rowCount: number, extra = {}) => ({ id, version: 1, status: 'READY' as const, rowCount, updatedAt: '2026-12-01T00:00:00Z', ...extra });
+  expect(describeBytes(undefined)).toBe('–');
+  expect(describeBytes(12_390_000_000)).toBe('12.4 GB');
+  expect(describeFound(row('slice', 9, { note: 'Rides fell.' }))).toBe('Rides fell.');
+  expect(describeFound(row('slice', 9, { note: 'Rides fell.', copyOf: 'nyc_yellow' }))).toBe('A copy of NYC yellow. Rides fell.');
+  expect(describeFound(row('slice', 9), ['s50m-plain-people-route'])).not.toMatch(/Used by/);
+  expect(describeFound(row('slice', 9, { note: 'Rides fell.' }), ['catalog-fill'])).toBe('Rides fell. Used by Catalog fill.');
+  expect(sortBySize([row('a', 5), row('b', 9, { bytes: 10 }), row('c', 50)]).map((r) => r.id)).toEqual(['b', 'c', 'a']);
 });

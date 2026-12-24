@@ -52,7 +52,7 @@ func TestFamilyNavCountsEachPartAndLeavesOutTheStepThatRan(t *testing.T) {
 		t.Fatal(err)
 	}
 	n := gen.FamilyNav(resp.(gen.GetFamilyNav200JSONResponse))
-	want := map[string]*string{"pipeline": optionalText("2 wait: Accept it in What CEAP learned, Problem framing"), "proposals": optionalText("1 open"),
+	want := map[string]*string{"pipeline": optionalText("2 need you: Accept it in What CEAP learned, Problem framing"), "proposals": optionalText("1 open"),
 		"brief": optionalText("v2"), "customers": optionalText("4,338"), "actions": optionalText("4"), "brain": optionalText("1 in use")}
 	got := map[string]*string{"pipeline": n.Pipeline, "proposals": n.Proposals, "brief": n.Brief, "customers": n.Customers, "actions": n.Actions, "brain": n.Brain}
 	for k, w := range want {

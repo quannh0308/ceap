@@ -288,9 +288,9 @@ func countWaiting(p *gen.Pipeline, flows *gen.Flows) *string {
 	case 0:
 		return nil
 	case 1:
-		return optionalText("Waits: " + w.names[0])
+		return optionalText("Needs you: " + w.names[0])
 	}
-	return optionalText(formatCount(len(w.names)) + " wait: " + strings.Join(w.names, ", "))
+	return optionalText(formatCount(len(w.names)) + " need you: " + strings.Join(w.names, ", "))
 }
 
 type waitList struct {
@@ -320,14 +320,21 @@ func (w *waitList) addFlow(f *gen.Flow) {
 	}
 }
 
+// waitsForPerson is a start step only a person can move: one that failed, or one blocked or needing attention before it
+// ever ran that a person starts. A step CEAP starts itself and has not run yet waits on CEAP's own work, so the side
+// menu does not read it as stuck.
 func waitsForPerson(c *gen.StepCard) bool {
 	switch c.State {
-	case "failed", "blocked":
+	case "failed":
 		return true
-	case "attention":
-		return c.Runs == nil || c.Runs.Last == nil
+	case "blocked", "attention":
+		return (c.Runs == nil || c.Runs.Last == nil) && !startsItself(c)
 	}
 	return false
+}
+
+func startsItself(c *gen.StepCard) bool {
+	return c.Runs != nil && c.Runs.Starts != gen.StepRunsStartsPerson && c.Runs.Starts != gen.StepRunsStartsNotRun
 }
 
 // ListFinderStates reads the last state of the four finders on each listed family the caller may read, in one call.

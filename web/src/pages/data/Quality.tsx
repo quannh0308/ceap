@@ -6,7 +6,9 @@ import { percent } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { isLoadFailure } from './NotReady';
-import { countDataIssues } from './DataHomeLayout';
+import { countDataIssues, dataIssues, isOwnProblem } from './DataHomeLayout';
+import { useState } from 'react';
+import { readView, ViewToggle } from '../work/Flows';
 import { DatasetChecks } from '../DatasetChecks';
 import { FitChips, FixButton, type Finding } from '../DatasetStory';
 import { ActionStart } from './ActionStart';
@@ -58,7 +60,8 @@ function Issues({ id }: { id: string }) {
   const actions = useActions(id).data?.actions ?? [];
   if (home.isPending) return <Skeleton label="Loading issues" />;
   if (home.isError) return <IssuesMissing error={home.error} onRetry={() => void home.refetch()} />;
-  const { completeness, issues } = home.data.quality;
+  const { completeness } = home.data.quality;
+  const issues = dataIssues(home.data.quality.issues);
   return (
     <Card title={`Data issues (${countDataIssues(home.data)})`} variant="elevated">
       <p className="muted">{percent(completeness)} of values filled. {describeOpen(home.data.quality.total, issues.length)}Ranked by how much each gap matters, then by size.</p>
@@ -108,6 +111,21 @@ function OtherFixes({ issues, tables, none }: { issues: QualityIssue[]; tables: 
   );
 }
 
+/** OwnProblems are the problems CEAP found in itself, listed apart from the data issues and only in Engineer view. */
+function OwnProblems({ id }: { id: string }) {
+  const [view, setView] = useState(readView);
+  const own = (useDataHome(id).data?.quality.issues ?? []).filter(isOwnProblem);
+  if (own.length === 0) return null;
+  return (
+    <Card title={`CEAP's own problems (${own.length})`}>
+      <ViewToggle view={view} onChange={setView} />
+      {view === 'engineer'
+        ? <ul className="plain-list" aria-label="CEAP's own problems">{own.map((i) => <li key={i.id}>{plainWords(i.label)}</li>)}</ul>
+        : <p className="muted">Problems in CEAP's own recipes, ideas and pages, not in your data. CEAP fixes them; Engineer view lists them.</p>}
+    </Card>
+  );
+}
+
 function FamilyFixes({ id }: { id: string }) {
   const home = useDataHome(id);
   if (!home.data) return null;
@@ -124,13 +142,14 @@ export function Quality() {
   const { id = '' } = useParams();
   return (
     <div className="data-page">
-      <PageHeader title="Quality" subtitle="What is missing or wrong, and who can fix it. The side menu counts the data issues; the cleaning rules, unusual values and CEAP's own checks below are listed by kind." />
+      <PageHeader title="Quality" subtitle="What is missing or wrong, and who can fix it. The side menu counts the data issues; the cleaning rules and unusual values below are listed by kind. Problems in CEAP itself are listed apart, last." />
       <Issues id={id} />
       <CleanRules id={id} />
       <Outliers id={id} />
       <FieldStarts id={id} />
       <FamilyFixes id={id} />
       <DatasetChecks id={id} />
+      <OwnProblems id={id} />
     </div>
   );
 }

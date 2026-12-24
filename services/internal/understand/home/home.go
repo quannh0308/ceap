@@ -68,6 +68,9 @@ func describeFamily(f Family, n Numbers) string {
 	if line, ok := describePackFamily(f); ok && len(f.Members) == 1 {
 		return line
 	}
+	if IsLookup(f) {
+		return "A lookup of " + CountOf(n.Rows, f.Noun(f.ID)) + "."
+	}
 	kind := familyKind(f)
 	span := ""
 	if from, to, ok := n.Span(); ok {
@@ -80,10 +83,10 @@ func describeFamily(f Family, n Numbers) string {
 	return out
 }
 
-// IsLookup is a family of one table with no time column and a key unique on its rows: each row names one thing other
+// IsLookup is a family of one table with no time column, no outcome to learn and a key unique on its rows: each row names one thing other
 // data joins, so it has no span and no kind of business.
 func IsLookup(f Family) bool {
-	if len(f.Members) != 1 || f.Members[0].Time != "" || len(f.Members[0].Key) != 1 || f.Members[0].Rows == 0 {
+	if len(f.Members) != 1 || len(f.Labels) > 0 || f.Members[0].Time != "" || len(f.Members[0].Key) != 1 || f.Members[0].Rows == 0 {
 		return false
 	}
 	c, ok := f.Members[0].Column(f.Members[0].Key[0])

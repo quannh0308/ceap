@@ -10,8 +10,8 @@ import (
 const uniqueShare = 0.98
 
 // MainTable picks the table the brief counts first. Among the tables with a unique key, it takes the one whose key
-// the other tables reference most; the key is the pk column when the table has one, else its entity key. A tie, or no
-// unique key, goes to the story's table, then to the table with the most rows.
+// the other tables reference most; the key is the pk column when the table has one, else its entity key. With no such
+// table, a table that holds more than half the family's rows leads; else the story's table, then the most rows.
 func MainTable(tables []Table, storyTable string) Table {
 	if len(tables) == 0 {
 		return Table{}
@@ -28,6 +28,9 @@ func MainTable(tables []Table, storyTable string) Table {
 	}
 	if best >= 0 {
 		return tables[best]
+	}
+	if most := slices.MaxFunc(tables, compareRows); 2*most.Rows > totalRows(tables) {
+		return most
 	}
 	if i := slices.IndexFunc(tables, func(t Table) bool { return t.Name == storyTable }); i >= 0 {
 		return tables[i]
@@ -90,4 +93,12 @@ func refNames(t Table) []string {
 	}
 	id := entity + "_id"
 	return []string{id, "fk_" + entity + "_" + id}
+}
+
+func totalRows(tables []Table) int64 {
+	var n int64
+	for _, t := range tables {
+		n += t.Rows
+	}
+	return n
 }

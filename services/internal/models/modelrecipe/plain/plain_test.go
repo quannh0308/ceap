@@ -142,8 +142,12 @@ func TestColumnNameUsesTheMeaningOnlyForASplitName(t *testing.T) {
 	if got != "120 parcels have no distance key. Ask for the distance key." {
 		t.Errorf("NameColumns = %q", got)
 	}
-	if len(plain.PageLeaks(got)) != 0 || len(plain.PageLeaks("No d olocation")) == 0 || len(plain.PageLeaks("orders (1 rows)")) == 0 {
-		t.Error("PageLeaks must find split names and a count of 1 with a plural noun, and pass worded lines")
+	cols := []string{"d_olocation_id", "k_symbol"}
+	if len(plain.SplitNames("No d olocation.", cols)) != 1 || len(plain.SplitNames(got, cols)) != 0 || len(plain.SplitNames("same as last week's pattern", cols)) != 0 {
+		t.Error("SplitNames must find a real split column name and nothing else")
+	}
+	if len(plain.PageLeaks("same as last week's pattern")) != 0 || len(plain.PageLeaks("orders (1 rows)")) == 0 {
+		t.Error("PageLeaks must pass ordinary text and find a count of 1 with a plural noun")
 	}
 }
 
@@ -158,5 +162,22 @@ func TestAnEstimatedDistinctCountReadsAbout(t *testing.T) {
 	}
 	if b := plain.BareEstimates(got, []int64{2013, 99488}); len(b) != 0 {
 		t.Errorf("worded line still bare: %q", b)
+	}
+}
+
+func TestALineTooDenseForAnOwnerIsCutToWhatFits(t *testing.T) {
+	if n := plain.Quantities("Daily max averaged 15.0 °C in the 1870s and 17.4 °C in the 2010s, 2.4 °C higher (466,034 rows)."); n != 3 {
+		t.Errorf("decades and brackets counted: %d", n)
+	}
+	if n := plain.Quantities("off by 11.2% for days 1 to 7, a gain of 18.6%, and off by 12.1% for days 8 to 14, a gain of 18.9%."); n != 6 {
+		t.Errorf("ranges: %d", n)
+	}
+	line := "By band: low 36.7% of 245, mid 7.6% of 2,030, high 5.7% of 2,725, top 3.1% of 90, peak 2.0% of 50, edge 1.0% of 9."
+	short, cut := plain.OwnerShort(line)
+	if !cut || short != "By band: low 36.7% of 245, mid 7.6% of 2,030, high 5.7% of 2,725, top 3.1% of 90, peak 2.0% of 50, and 1 more in the fold." {
+		t.Errorf("short %q", short)
+	}
+	if s, cut := plain.OwnerShort("Rides fell 25.9% from 2011 to 2016."); cut || s != "Rides fell 25.9% from 2011 to 2016." {
+		t.Errorf("a short line was cut: %q", s)
 	}
 }

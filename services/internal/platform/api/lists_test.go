@@ -17,6 +17,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	"github.com/quannh0308/ceap/services/internal/platform/config"
 	"github.com/quannh0308/ceap/services/internal/platform/store"
+	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
@@ -172,7 +173,7 @@ func TestAListNoteSaysWhatCEAPFoundOrTheNextStep(t *testing.T) {
 	}{
 		{dataset.Dataset{ID: "trips", Version: 2, Status: dataset.StatusReady, RowCount: 9, Schema: ready}, home.Placement{}, "Rides fell 25.9% from 2011 to 2016."},
 		{dataset.Dataset{ID: "abort", Status: dataset.StatusFailed}, home.Placement{}, "The load failed: add the file again."},
-		{dataset.Dataset{ID: "fin_card", Version: 1, Status: dataset.StatusReady, RowCount: 9, Schema: ready}, home.Placement{Main: "fin_account", Name: "Fin"}, "Read with the rest of Fin."},
+		{dataset.Dataset{ID: "fin_card", Version: 1, Status: dataset.StatusReady, RowCount: 9, Schema: ready}, home.Placement{Main: "fin_account", Name: "Fin"}, familyNote},
 		{dataset.Dataset{ID: "new", Version: 1, Status: dataset.StatusReady, RowCount: 9, Schema: ready}, home.Placement{}, "CEAP builds its summary within the hour."},
 	}
 	for _, c := range cases {
@@ -199,13 +200,29 @@ func TestAListNoteNeverPromisesASummaryNoneIsPlannedFor(t *testing.T) {
 	}
 }
 
-func TestAFamilyMainRowPointsAtTheMemberThatTellsItsStory(t *testing.T) {
-	sets := []dataset.Dataset{{ID: "fin_account"}, {ID: "fin_trans"}, {ID: "other"}}
-	places := map[string]home.Placement{"fin_account": {Main: "fin_account", Name: "Fin"}, "fin_trans": {Main: "fin_account", Name: "Fin"}}
-	notes := []string{"CEAP builds its summary within the hour.", storyNote + "Transactions grew 11.4 times.", "CEAP builds its summary within the hour."}
-	shareFamilyStory(sets, places, notes)
-	if notes[0] != "What CEAP found is on the Fin trans table." || notes[1] != "Transactions grew 11.4 times." || notes[2] != "CEAP builds its summary within the hour." {
-		t.Fatalf("notes %q", notes)
+// Every family table with no story of its own gets its own line, what one row is and the table it links to, and the
+// Data list check finds lines that are filler about another table or the same on several tables.
+func TestEachFamilyTableGetsItsOwnLine(t *testing.T) {
+	f := &home.Family{Nouns: map[string]string{"shop_lines": "order line"}, Members: []home.Member{{Table: business.Table{Dataset: "shop_lines",
+		Notes: &business.Notes{Meaning: map[string]string{"p_ucode_id": "The product code."}}}}},
+		Group: business.Group{Links: []business.Link{{From: "shop_lines", To: "shop_goods", Column: "p_ucode_id"}}}}
+	if got := describeTable(f, "shop_lines"); got != "One row is one order line; it links to Shop goods by product code." {
+		t.Errorf("line %q", got)
+	}
+	if got := describeTable(f, "shop_goods"); got != "One row is one good; it links to Shop lines by p ucode id." {
+		t.Errorf("line %q", got)
+	}
+	if got := describeTable(nil, "shop_places"); got != "One row is one place." {
+		t.Errorf("line %q", got)
+	}
+	sets := []dataset.Dataset{{ID: "shop_lines"}, {ID: "shop_goods"}, {ID: "shop_places"}}
+	places := map[string]home.Placement{"shop_lines": {Main: "shop_lines"}, "shop_goods": {Main: "shop_lines"}, "shop_places": {Main: "shop_lines"}}
+	hits := dataListHits(sets, places, []string{"What CEAP found is on the Shop goods table.", "Read with the rest.", "Read with the rest."})
+	if len(hits["shop_lines"]) != 3 {
+		t.Errorf("hits %q", hits)
+	}
+	if hits := dataListHits(sets, places, []string{"One row is one order line.", "One row is one good.", "One row is one place."}); len(hits["shop_lines"]) != 0 {
+		t.Errorf("own lines hit %q", hits)
 	}
 }
 
@@ -213,7 +230,7 @@ func TestAFamilyMainRowWithItsOwnStoryKeepsIt(t *testing.T) {
 	sets := []dataset.Dataset{{ID: "telco_subscribers"}, {ID: "telco_network"}}
 	places := map[string]home.Placement{"telco_subscribers": {Main: "telco_subscribers", Name: "Telco"}, "telco_network": {Main: "telco_subscribers", Name: "Telco"}}
 	notes := []string{storyNote + "Subscribers churned 26.5%.", storyNote + "By level, 3 values."}
-	shareFamilyStory(sets, places, notes)
+	NewServer(config.Config{}, Deps{}).tableLines(context.Background(), sets, places, notes)
 	if notes[0] != "Subscribers churned 26.5%." || notes[1] != "By level, 3 values." {
 		t.Fatalf("notes %q", notes)
 	}

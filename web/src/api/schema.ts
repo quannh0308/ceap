@@ -3383,6 +3383,13 @@ export interface components {
             /** Format: date-time */
             updatedAt: string;
             family?: components["schemas"]["FamilyRef"];
+            /**
+             * Format: int64
+             * @description Stored size of the newest version, when CEAP has measured it
+             */
+            bytes?: number;
+            /** @description The dataset this table is a copy of, by CEAP's copy rule; absent when the rule has not run or found none */
+            copyOf?: string;
         };
         /** @description The family a table belongs to - its main dataset and the name every page shows */
         FamilyRef: {

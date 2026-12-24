@@ -52,6 +52,12 @@ type Inputs struct {
 	Terms map[string]string `json:"terms,omitempty"`
 	// Measured are the live forecast recipes' measured errors from their judge output, one fact each.
 	Measured []Measured `json:"measured,omitempty"`
+	// Injected says the family's outcome labels were partly added to the data, so its findings describe test data.
+	Injected string `json:"injected,omitempty"`
+	// InjectedWord is the injected label's word, such as fraud: each learnt line that names it says so in its fold.
+	InjectedWord string `json:"injectedWord,omitempty"`
+	// Lookup says the family is one table read as a lookup, so its brief reads as one.
+	Lookup bool `json:"lookup,omitempty"`
 }
 
 // Table is one table of the family with its 44b noun, its rows and the profile of its columns.

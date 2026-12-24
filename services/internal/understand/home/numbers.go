@@ -61,12 +61,15 @@ func (n Numbers) Table(id string) TableNumbers {
 	return n.Tables[i]
 }
 
-// Span is the family date range as months, such as "Jan 1993" to "Dec 1998".
+// Span is the family date range as months, such as "Jan 1993" to "Dec 1998", or as days when it is short.
 func (n Numbers) Span() (from, to string, ok bool) {
 	a, errA := time.Parse(time.DateOnly, n.From)
 	b, errB := time.Parse(time.DateOnly, n.To)
 	if errA != nil || errB != nil {
 		return "", "", false
+	}
+	if b.Sub(a) < ShortSpanDays*24*time.Hour {
+		return a.Format("2 Jan 2006"), b.Format("2 Jan 2006"), true
 	}
 	return a.Format("Jan 2006"), b.Format("Jan 2006"), true
 }
@@ -118,17 +121,8 @@ func DataSpan(m Member) (from, to string, ok bool) {
 }
 
 func strayEdges(days []dataset.DayCount) (from, to string) {
-	var total int64
-	counts := make([]int64, len(days))
-	for i, d := range days {
-		total += d.Count
-		counts[i] = d.Count
-	}
-	slices.Sort(counts)
-	c := strayCut{days: days, small: StrayDayShare * float64(counts[len(counts)/2]), cut: int64(EdgeShare * float64(total))}
-	lo := c.skip(0, len(days)-1, 1)
-	hi := c.skip(len(days)-1, lo, -1)
-	return days[lo].Day, days[hi].Day
+	from, to, _ = trimDays(days, 0)
+	return from, to
 }
 
 // strayCut trims stray days from the edges of a table's rows per day, at most cut rows in all.
@@ -175,23 +169,23 @@ func farApart(a, b string) bool {
 	return errA == nil && errB == nil && (d >= StrayGapDays*24*time.Hour || d <= -StrayGapDays*24*time.Hour)
 }
 
+// trimDays is the date range of a table from its rows per day by the stray-day rule DataSpan uses, with the rows it
+// leaves out: "outside the range" always means stray dates set apart from the data, never its own thin edge days.
 func trimDays(days []dataset.DayCount, rows int64) (from, to string, outside int64) {
 	var total int64
-	for _, d := range days {
+	counts := make([]int64, len(days))
+	for i, d := range days {
 		total += d.Count
+		counts[i] = d.Count
 	}
-	cut := int64(EdgeShare * float64(total))
-	lo, hi, below, above := 0, len(days)-1, int64(0), int64(0)
-	for lo < hi && below+days[lo].Count <= cut {
-		below += days[lo].Count
-		lo++
-	}
-	for hi > lo && above+days[hi].Count <= cut {
-		above += days[hi].Count
-		hi--
-	}
+	slices.Sort(counts)
+	c := strayCut{days: days, small: StrayDayShare * float64(counts[len(counts)/2]), cut: int64(EdgeShare * float64(total))}
+	lo := c.skip(0, len(days)-1, 1)
+	first := c.trimmed
+	c.trimmed = 0
+	hi := c.skip(len(days)-1, lo, -1)
 	if total > 0 {
-		outside = (below + above) * rows / total
+		outside = (first + c.trimmed) * rows / total
 	}
 	return days[lo].Day, days[hi].Day, outside
 }
@@ -199,9 +193,10 @@ func trimDays(days []dataset.DayCount, rows int64) (from, to string, outside int
 func countFilled(f Family, m Member) (filled, cells int64) {
 	for i := range m.Columns {
 		c := &m.Columns[i]
-		if f.hasRole(m.Dataset, c.Name) && m.Rows > 0 && !notCollected(*c) && !f.meansNone(&m, c) {
-			before := min(f.rowsBefore(m.Dataset, c.Name), c.NullCount)
-			filled, cells = filled+m.Rows-c.NullCount, cells+m.Rows-before
+		if m.Rows > 0 && !notCollected(*c) && !f.meansNone(&m, c) {
+			blanks := c.Blanks()
+			before := min(f.rowsBefore(m.Dataset, c.Name), blanks)
+			filled, cells = filled+m.Rows-blanks, cells+m.Rows-before
 		}
 	}
 	return filled, cells
@@ -211,7 +206,7 @@ func countFilled(f Family, m Member) (filled, cells int64) {
 const MaxCollectedShare = 1e-5
 
 func notCollected(c dataset.ColumnProfile) bool {
-	return c.RowCount > 0 && float64(c.RowCount-c.NullCount) <= MaxCollectedShare*float64(c.RowCount)
+	return c.RowCount > 0 && float64(c.RowCount-c.Blanks()) <= MaxCollectedShare*float64(c.RowCount)
 }
 
 // Percent writes a share with one decimal: a share under 0.1% reads "under 0.1%" and a share under 1 never reads 100.0%.

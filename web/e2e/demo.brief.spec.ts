@@ -51,7 +51,7 @@ test('at 390 x 844 px the brief stacks, shows at most 120 words above the fold a
   await page.goto('/data/olist_orders');
   const brief = page.getByRole('region', { name: "CEAP's brief" });
   await expect(brief).toContainText('CEAP analysed NYC Yellow');
-  await expect(brief.getByLabel('Built')).toContainText('Built 11 tables, 37.6 GB. More');
+  await expect(brief.getByLabel('Built')).toHaveCount(0);
   await expect(brief.getByLabel('Learnt').getByText('2 more')).toBeVisible();
   await page.waitForLoadState('networkidle');
   const above = await briefWordsAbove(page);
@@ -59,6 +59,9 @@ test('at 390 x 844 px the brief stacks, shows at most 120 words above the fold a
   expect(above).toBeGreaterThan(0);
   expect(above).toBeLessThanOrEqual(120);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  await page.evaluate(() => localStorage.setItem('ceap.pipelineView', 'engineer'));
+  await page.reload();
+  await expect(brief.getByLabel('Built')).toContainText('Built 11 tables, 37.6 GB. More');
   await brief.getByLabel('Costs').getByText('More').click();
   await expect(brief.getByLabel('Costs')).toContainText('Not counted: the API');
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);

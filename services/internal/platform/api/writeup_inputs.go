@@ -82,6 +82,8 @@ func (r writeupInputs) ReadInputs(ctx context.Context, family string) (writeup.I
 		return in, fmt.Errorf("the home numbers of %s: %w", f.ID, err)
 	}
 	in.Tables = briefTables(f, home.BuildHome(x).Numbers)
+	in.Injected, in.InjectedWord, _ = home.Injected(f)
+	in.Lookup = home.IsLookup(f)
 	homeActions := home.SuggestActions(x)
 	if err := r.addStory(ctx, f, &in); err != nil {
 		return in, err
