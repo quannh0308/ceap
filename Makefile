@@ -134,6 +134,7 @@ e2e-dev: stage-check
 	cd web && CEAP_E2E_URL="$(WEB_URL)" CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" $(RUN) npx playwright test -c playwright.dev.config.ts --reporter=line
 
 web-screenshots:
+	$(RUN) node web/scripts/aws-icons.mjs web/public/aws-icons
 	cd web && CEAP_CHROMIUM_PATH="$(CEAP_CHROMIUM_PATH)" CEAP_SCREENSHOTS=1 $(RUN) npx playwright test --reporter=line -g "screenshots|retail bank tour"
 
 demo-record: stage-check

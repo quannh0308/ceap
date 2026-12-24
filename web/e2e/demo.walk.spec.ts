@@ -103,6 +103,35 @@ test('screenshots of every page for the GUI guide', async ({ page }) => {
   }
 });
 
+test('screenshots of a recipe flow diagram in both views for the GUI guide', async ({ page }) => {
+  test.skip(!process.env.CEAP_SCREENSHOTS, 'run with make web-screenshots');
+  for (const [width, suffix] of [[1280, ''], [390, '-phone']] as const) {
+    for (const view of ['customer', 'engineer']) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.addInitScript((v) => localStorage.setItem('ceap.pipelineView', v), view);
+      await openStop(page, STOPS.find((s) => s.name === 'data-pipeline')!);
+      const flow = page.getByRole('region', { name: 'Slowest orders a day: pick targets' });
+      await flow.scrollIntoViewIfNeeded();
+      await flow.screenshot({ path: `../docs/images/gui/pipeline-${view}${suffix}.png` });
+    }
+  }
+});
+
+test('a recipe flow diagram is clean, keyboard reachable and never scrolls the page sideways', async ({ page }) => {
+  for (const width of [1280, 390]) {
+    for (const view of ['customer', 'engineer']) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.addInitScript((v) => localStorage.setItem('ceap.pipelineView', v), view);
+      await openStop(page, STOPS.find((s) => s.name === 'data-pipeline')!);
+      const flow = page.getByRole('region', { name: 'Slowest orders a day: pick targets' });
+      const diagram = view === 'engineer' ? flow.getByRole('group', { name: /Architecture of/ }) : flow.getByRole('list', { name: /Stages of/ });
+      await expect(diagram).toBeVisible();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
+      expect(await readSeriousIssues(page)).toEqual([]);
+    }
+  }
+});
+
 test('the checks tab accepts the cancellation check and the finding turns proposed', async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 844 });
   await openStop(page, STOPS[3]);
