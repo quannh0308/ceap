@@ -4933,3 +4933,12 @@ a.arch-node:focus-visible {
   margin-top: var(--space-1);
   font-size: 0.8125rem;
 }
+
+.flow-row {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.arch-diagram {
+  min-width: 0;
+  max-width: 100%;
+}
