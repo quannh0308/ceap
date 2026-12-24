@@ -146,7 +146,9 @@ page. Each page has its own address, so you can share a link to it.
   read this as: ...", the answer, a strength chip, the data version and
   date, the cost, "N small groups hidden", "Asked before on <date>"
   when the answer is reused, any limits, the SQL in a fold, and **Run
-  again**. A question that could mean two things shows up to 3
+  again**. A question about the data itself, such as "which city is
+  this?", gets a plain answer with the line it quotes under it and a
+  link to the CEAP page that shows that line, such as the brief. A question that could mean two things shows up to 3
   readings to pick from. A slow question says it is running and fills
   in by itself. A caller with read rights only gets earlier answers.
 - **CEAP's brief** opens the Summary: what CEAP analysed, 3 things it

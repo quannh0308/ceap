@@ -1341,6 +1341,22 @@ tree models only.
   The answer shows "CEAP read this as: ...", the number, the strength
   label, the SQL and the data date. An earlier answer with the same
   plan, version, cube build, clean rules and sources is reused.
+- **Questions about the data itself.** A question about what the data
+  is, covers, means or can be used for, such as "which city is this?",
+  has no number to compute. The plan model reads it as `describe`, and
+  only then CEAP answers from a line it wrote: a line of the family's
+  brief, a stored column meaning, or a knowledge base entry that
+  retrieve kept for the caller's datasets. The answer quotes that line
+  in `sources` (kind, quote, link), and the link is a CEAP page such as
+  `/data/<family>/brief`. Code checks the reply: the quote must stand in
+  its source letter for letter, a name in the answer must be in the
+  source or the question, a number must come from a source whose numbers
+  code computed on the current version and must show in the quote, and
+  a number spelled in words is refused. A question the plan model plans
+  or declines never gets a descriptive answer, so number questions keep
+  the checked Athena path. CEAP keeps each descriptive answer, given or
+  refused, with its source text, and its Quality page lists one whose
+  quote is not in its source as CEAP's own issue to fix.
 - **Why not Bedrock's own text-to-SQL.** It runs on Amazon Redshift
   only, not Athena, and it writes SQL over raw tables.
 - **Proof.** On dev, 130 test asks over six datasets, 3 phrasings by 3 runs (1,170 runs), gave 0 confident wrong answers; 57 of the 918 runs that have a true answer were declined or asked to clarify (6.2%). A free ask took 2.0 s at the median and 3.7 s at p95, and cost about 0.008 USD. The frozen set of 60 asks waits for the owner's

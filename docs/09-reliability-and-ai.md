@@ -203,6 +203,15 @@ against that in five ways:
 - Every number the question names, such as a year, must be a filter
   value or the limit of the plan, else the plan goes back to the model.
   "CEAP read this as: ..." shows the question CEAP answered.
+- A descriptive answer, to a question about what the data is, covers,
+  means or can be used for, quotes the brief line, column meaning or
+  knowledge entry it stands on. Code refuses a quote that is not in its
+  source, a name the source and question do not hold, a number spelled
+  in words, and a number that is not in a checked source and its quote.
+  The plan model sends only questions it reads as `describe` there, so
+  a question it plans or declines keeps the checked Athena path. CEAP's
+  Quality page lists a kept descriptive answer whose quote is not in its
+  source as CEAP's own issue.
 - A test set of 130 asks over six datasets covers ten traps, among
   them a sign slip, a changed denominator, a unit mix-up, an injected
   instruction, a near-duplicate answer and a cause asked of a

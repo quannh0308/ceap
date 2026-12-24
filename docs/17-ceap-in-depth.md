@@ -255,7 +255,11 @@ question into the Ask box of the Summary, or an agent calls the MCP tool
 understood, never the rows. The model picks a typed query plan, code
 checks it and runs the SQL in Athena under the cost check, and code
 writes every number. The answer shows "CEAP read this as: ...", the
-numbers, the strength label, the SQL and the data date. On dev, 130 test asks over six datasets, 3 phrasings by 3 runs (1,170 runs), gave 0 confident wrong answers; 57 of the 918 runs that have a true answer were declined or asked to clarify (6.2%). A free ask took 2.0 s at the median and 3.7 s at p95, and cost about 0.008 USD
+numbers, the strength label, the SQL and the data date. A question about
+the data itself, such as "which city is this?", has no number to
+compute: CEAP answers it from a line of its brief, a column meaning or a
+knowledge base entry, and shows that line as a quote with a link to the
+CEAP page that holds it. Number questions still run checked SQL. On dev, 130 test asks over six datasets, 3 phrasings by 3 runs (1,170 runs), gave 0 confident wrong answers; 57 of the 918 runs that have a true answer were declined or asked to clarify (6.2%). A free ask took 2.0 s at the median and 3.7 s at p95, and cost about 0.008 USD
 ([spec 47](../.kiro/specs/47-ask-ceap-in-your-own-words/requirements.md)).
 
 <picture><source media="(max-width: 700px)" srcset="figures/ask-47-narrow.svg"><img src="figures/ask-47.svg" alt="Built in milestone 47: ask CEAP in your own words"></picture>
