@@ -54,6 +54,9 @@ func convertFlowView(f *pipeline.Flow, out *gen.Flow) {
 	if m := f.Model; m != nil {
 		out.Model = &gen.FlowModel{Name: m.Name, Link: m.Link}
 	}
+	if d := f.Diagram; d != nil {
+		out.Diagram = convertDiagram(d)
+	}
 	if len(f.History) > 0 {
 		h := make([]gen.FlowHistoryRun, 0, len(f.History))
 		for _, r := range f.History {
@@ -61,6 +64,25 @@ func convertFlowView(f *pipeline.Flow, out *gen.Flow) {
 		}
 		out.History = &h
 	}
+}
+
+func convertDiagram(d *pipeline.Diagram) *gen.FlowDiagram {
+	out := &gen.FlowDiagram{Machine: optional(d.Machine), MachineState: gen.FlowDiagramMachineState(d.MachineState),
+		Nodes: make([]gen.FlowDiagramNode, 0, len(d.Nodes)), Edges: make([]gen.FlowDiagramEdge, 0, len(d.Edges))}
+	for i := range d.Nodes {
+		n := &d.Nodes[i]
+		node := gen.FlowDiagramNode{Id: n.ID, Role: gen.FlowDiagramNodeRole(n.Role), Name: n.Name, State: gen.FlowDiagramNodeState(n.State),
+			Service: optional(n.Service), Detail: optional(n.Detail)}
+		if n.Role == pipeline.NodeStep {
+			step := n.Step
+			node.Step = &step
+		}
+		out.Nodes = append(out.Nodes, node)
+	}
+	for _, e := range d.Edges {
+		out.Edges = append(out.Edges, gen.FlowDiagramEdge{From: e.From, To: e.To, Verb: gen.FlowDiagramEdgeVerb(e.Verb), Label: optional(e.Label)})
+	}
+	return out
 }
 
 // convertStepRecord adds what a step's run record says: its block, stage, counts, cost and set-aside reasons.

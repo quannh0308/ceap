@@ -21,6 +21,7 @@ CACHE = os.environ.get("AWS_ICONS_DIR", os.path.expanduser("~/.cache/ceap-aws-ic
 SVC = "Architecture-Service-Icons_07312026/"
 RES = "Resource-Icons_07312026/"
 GEN = RES + "Res_General-Icons/Res_48_Light/Res_"
+GRP = "Architecture-Group-Icons_07312026/"
 ICONS = {
     "apigw": SVC + "Arch_Networking-Content-Delivery/48/Arch_Amazon-API-Gateway_48.svg",
     "athena": SVC + "Arch_Analytics/48/Arch_Amazon-Athena_48.svg",
@@ -56,6 +57,9 @@ ICONS = {
     "chat": GEN + "Chat_48_Light.svg",
     "code": GEN + "Source-Code_48_Light.svg",
     "git": GEN + "Git-Repository_48_Light.svg",
+    "secrets": SVC + "Arch_Security-Identity/48/Arch_AWS-Secrets-Manager_48.svg",
+    "cloudwatch": SVC + "Arch_Management-Tools/48/Arch_Amazon-CloudWatch_48.svg",
+    "cloud": GRP + "AWS-Cloud-logo_32.svg",
 }
 
 W, ICON, GAP, PAD, LANE_GAP = 226, 40, 56, 28, 30

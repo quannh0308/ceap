@@ -4,12 +4,14 @@ import { useState } from 'react';
 export const ICON_FILES: Record<string, string> = {
   users: 'users', document: 'doc', chart: 'metrics', gear: 'gear', search: 'search', chat: 'chat',
   s3tables: 's3tables', athena: 'athena', glue: 'glue', stepfunctions: 'sfn', lambda: 'lambda', eventbridge: 'rule', scheduler: 'scheduler',
-  run_status: 'user',
+  run_status: 'user', sfn: 'sfn', s3: 's3', ddb: 'ddb', sns: 'sns', sqs: 'sqs', bedrock: 'bedrock', s3vectors: 's3vectors', apigw: 'apigw',
+  secrets: 'secrets', cloudwatch: 'cloudwatch', firehose: 'firehose', ses: 'ses', cloud: 'cloud', app: 'app', internet: 'internet',
 };
 
 const GLYPHS: Record<string, string> = {
   users: '👥', document: '▤', chart: '▦', gear: '⚙', search: '⌕', chat: '✉', s3tables: '▤', athena: '▦', glue: '⚙', stepfunctions: '⇶',
-  lambda: 'λ', eventbridge: '⚡', scheduler: '⏲', run_status: '☺',
+  lambda: 'λ', eventbridge: '⚡', scheduler: '⏲', run_status: '☺', sfn: '⇶', s3: '▤', ddb: '▥', sns: '✉', sqs: '☰', bedrock: '✦',
+  s3vectors: '⋮', apigw: '⇄', secrets: '🔒', cloudwatch: '◔', firehose: '⇢', ses: '✉', cloud: '☁', app: '▣', internet: '◎',
 };
 
 export function iconUrl(name: string): string | undefined {
@@ -17,9 +19,9 @@ export function iconUrl(name: string): string | undefined {
   return file ? `/aws-icons/${file}.svg` : undefined;
 }
 
-export function AwsIcon({ name }: { name: string }) {
+export function AwsIcon({ name, size = 32 }: { name: string; size?: number }) {
   const [failed, setFailed] = useState(false);
   const url = iconUrl(name);
   if (!url || failed) return <span className="cd-glyph">{GLYPHS[name] ?? '•'}</span>;
-  return <img src={url} alt="" width={32} height={32} onError={() => setFailed(true)} />;
+  return <img src={url} alt="" width={size} height={size} onError={() => setFailed(true)} />;
 }

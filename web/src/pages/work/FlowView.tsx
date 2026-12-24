@@ -1,6 +1,8 @@
 import { Link } from 'react-router-dom';
 import { useAppConfig } from '../../api/context';
-import { plainStepText, resolveLink, stepState } from './flowWords';
+import { flowAnchor, plainStepText, resolveLink, stepState } from './flowWords';
+import { ArchDiagram, StageDiagram } from './FlowDiagrams';
+import { stageAnchor } from './flowDiagram';
 import {
   consoleLink, describeRows, describeStage, describeStepCost, describeStepTime, funnelOf, groupTone, groupsOf, historyWords, type StepGroup,
 } from './flowView';
@@ -44,9 +46,9 @@ function stepLine(s: FlowStep): string | undefined {
   return s.text ? plainStepText(s.text) : s.reason;
 }
 
-function GroupCard({ id, group }: { id: string; group: StepGroup }) {
+function GroupCard({ id, group, anchor }: { id: string; group: StepGroup; anchor: string }) {
   return (
-    <li className={`flow-group flow-group-${groupTone(group)}`}>
+    <li className={`flow-group flow-group-${groupTone(group)}`} id={anchor} tabIndex={-1}>
       <h3 className="flow-group-title">{group.title}</h3>
       <ul className="flow-group-steps">
         {group.steps.map((s) => {
@@ -102,9 +104,9 @@ function RecordLinks({ id, s, region }: { id: string; s: FlowStep; region?: stri
   );
 }
 
-function EngineerRow({ id, s, region }: { id: string; s: FlowStep; region?: string }) {
+function EngineerRow({ id, s, region, anchor }: { id: string; s: FlowStep; region?: string; anchor: string }) {
   return (
-    <tr>
+    <tr id={anchor} tabIndex={-1}>
       <th scope="row">{s.name}<span className="muted"> · {stepState(s).label}</span></th>
       <td><RanOn s={s} /></td>
       <td>{describeRows(s) ?? '—'}</td>
@@ -123,10 +125,14 @@ function EngineerTable({ id, flow }: { id: string; flow: Flow }) {
       <table className="flow-engineer">
         <caption className="visually-hidden">{`What ran each step of ${flow.title}`}</caption>
         <thead><tr><th scope="col">Step</th><th scope="col">Ran on</th><th scope="col">Rows</th><th scope="col">Time</th><th scope="col">Cost</th><th scope="col">Wrote</th><th scope="col">Record</th></tr></thead>
-        <tbody>{flow.steps.map((s) => <EngineerRow key={s.name} id={id} s={s} region={region} />)}</tbody>
+        <tbody>{flow.steps.map((s, i) => <EngineerRow key={s.name} id={id} s={s} region={region} anchor={rowAnchor(flow.id, i)} />)}</tbody>
       </table>
     </div>
   );
+}
+
+function rowAnchor(flowId: string, step: number): string {
+  return `${flowAnchor(flowId)}-row-${step}`;
 }
 
 /** RecipeFlowBody draws a recipe flow for its reader: the verdict and next step first, the model it runs on, the count
@@ -136,9 +142,10 @@ export function RecipeFlowBody({ id, flow, engineer }: { id: string; flow: Flow;
     <>
       <Verdict flow={flow} />
       <ModelLine id={id} flow={flow} />
+      {engineer && flow.diagram ? <ArchDiagram flow={flow} rowAnchor={(i) => rowAnchor(flow.id, i)} /> : <StageDiagram flow={flow} />}
       <Funnel flow={flow} />
       <ol className="flow-groups" aria-label={`Steps of ${flow.title}`}>
-        {groupsOf(flow).map((g, i) => <GroupCard key={`${g.group}-${i}`} id={id} group={g} />)}
+        {groupsOf(flow).map((g, i) => <GroupCard key={`${g.group}-${i}`} id={id} group={g} anchor={stageAnchor(flow.id, i)} />)}
       </ol>
       <History flow={flow} />
       {engineer && <EngineerTable id={id} flow={flow} />}

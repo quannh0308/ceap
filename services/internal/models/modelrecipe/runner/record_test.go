@@ -19,7 +19,7 @@ func TestTheRunRecordKeepsTheOutputsTablesFactsAndReasons(t *testing.T) {
 	if r := reasonsOf(map[string]int64{"opted_out": 2}, nil); r["opted_out"] != 2 {
 		t.Fatalf("reasons %v", r)
 	}
-	if by := ranBy(Handler{Kind: KindGlue, Job: "ceap-dev-recipe"}); by.kind != KindGlue || by.resource != "ceap-dev-recipe" {
+	if by := ranBy(Handler{Kind: KindGlue, Job: "ceap-dev-recipe"}, nil); by.kind != KindGlue || by.resource != "ceap-dev-recipe" {
 		t.Fatalf("glue %+v", by)
 	}
 }

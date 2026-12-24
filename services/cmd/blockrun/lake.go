@@ -19,10 +19,12 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/glue"
 	awslambda "github.com/aws/aws-sdk-go-v2/service/lambda"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/smithy-go/middleware"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 	"github.com/quannh0308/ceap/services/internal/platform/athenarun"
+	"github.com/quannh0308/ceap/services/internal/platform/touch"
 )
 
 // Lake is what the score flow blocks read and write: Athena queries on the lake, and the row snapshots of a run
@@ -109,7 +111,7 @@ func (w *World) ready(ctx context.Context) error {
 		if w.Lake != nil {
 			return
 		}
-		cfg, err := awsconfig.LoadDefaultConfig(ctx)
+		cfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithAPIOptions([]func(*middleware.Stack) error{touch.Middleware}))
 		if err != nil {
 			w.setupErr = err
 			return

@@ -11,10 +11,12 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	"github.com/aws/smithy-go/middleware"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 	"github.com/quannh0308/ceap/services/internal/platform/obs"
+	"github.com/quannh0308/ceap/services/internal/platform/touch"
 )
 
 const RoleArm = "arm"
@@ -22,7 +24,7 @@ const RoleArm = "arm"
 func main() {
 	obs.Install(os.Stdout)
 	ctx := context.Background()
-	cfg, err := awsconfig.LoadDefaultConfig(ctx)
+	cfg, err := awsconfig.LoadDefaultConfig(ctx, awsconfig.WithAPIOptions([]func(*middleware.Stack) error{touch.Middleware}))
 	if err != nil {
 		log.Fatalf("start blockrun: %v", err)
 	}

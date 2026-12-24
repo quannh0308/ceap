@@ -928,6 +928,87 @@ func (e FlowCostSource) Valid() bool {
 	}
 }
 
+// Defines values for FlowDiagramMachineState.
+const (
+	FlowDiagramMachineStateInUse    FlowDiagramMachineState = "in_use"
+	FlowDiagramMachineStateProposed FlowDiagramMachineState = "proposed"
+)
+
+// Valid indicates whether the value is a known member of the FlowDiagramMachineState enum.
+func (e FlowDiagramMachineState) Valid() bool {
+	switch e {
+	case FlowDiagramMachineStateInUse:
+		return true
+	case FlowDiagramMachineStateProposed:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowDiagramEdgeVerb.
+const (
+	Next   FlowDiagramEdgeVerb = "next"
+	Reads  FlowDiagramEdgeVerb = "reads"
+	Runs   FlowDiagramEdgeVerb = "runs"
+	Writes FlowDiagramEdgeVerb = "writes"
+)
+
+// Valid indicates whether the value is a known member of the FlowDiagramEdgeVerb enum.
+func (e FlowDiagramEdgeVerb) Valid() bool {
+	switch e {
+	case Next:
+		return true
+	case Reads:
+		return true
+	case Runs:
+		return true
+	case Writes:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowDiagramNodeRole.
+const (
+	FlowDiagramNodeRoleCompute FlowDiagramNodeRole = "compute"
+	FlowDiagramNodeRoleData    FlowDiagramNodeRole = "data"
+	FlowDiagramNodeRoleStep    FlowDiagramNodeRole = "step"
+)
+
+// Valid indicates whether the value is a known member of the FlowDiagramNodeRole enum.
+func (e FlowDiagramNodeRole) Valid() bool {
+	switch e {
+	case FlowDiagramNodeRoleCompute:
+		return true
+	case FlowDiagramNodeRoleData:
+		return true
+	case FlowDiagramNodeRoleStep:
+		return true
+	default:
+		return false
+	}
+}
+
+// Defines values for FlowDiagramNodeState.
+const (
+	FlowDiagramNodeStateInUse    FlowDiagramNodeState = "in_use"
+	FlowDiagramNodeStateProposed FlowDiagramNodeState = "proposed"
+)
+
+// Valid indicates whether the value is a known member of the FlowDiagramNodeState enum.
+func (e FlowDiagramNodeState) Valid() bool {
+	switch e {
+	case FlowDiagramNodeStateInUse:
+		return true
+	case FlowDiagramNodeStateProposed:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for FlowRunSource.
 const (
 	FlowRunSourceExecution   FlowRunSource = "execution"
@@ -4606,6 +4687,9 @@ type Flow struct {
 	// Decision what a proposed flow waits for, such as Accept in Proposals
 	Decision *string `json:"decision,omitempty"`
 
+	// Diagram engineer view only: a recipe flow's architecture, drawn from its recipe and its newest run record
+	Diagram *FlowDiagram `json:"diagram,omitempty"`
+
 	// Drift a bound state is missing from the live definition
 	Drift bool `json:"drift"`
 
@@ -4652,6 +4736,53 @@ type FlowCost struct {
 
 // FlowCostSource defines model for FlowCost.Source.
 type FlowCostSource string
+
+// FlowDiagram engineer view only: a recipe flow's architecture, drawn from its recipe and its newest run record
+type FlowDiagram struct {
+	Edges []FlowDiagramEdge `json:"edges"`
+
+	// Machine the state machine that runs the flow
+	Machine      *string                 `json:"machine,omitempty"`
+	MachineState FlowDiagramMachineState `json:"machineState"`
+	Nodes        []FlowDiagramNode       `json:"nodes"`
+}
+
+// FlowDiagramMachineState defines model for FlowDiagram.MachineState.
+type FlowDiagramMachineState string
+
+// FlowDiagramEdge defines model for FlowDiagramEdge.
+type FlowDiagramEdge struct {
+	From  string              `json:"from"`
+	Label *string             `json:"label,omitempty"`
+	To    string              `json:"to"`
+	Verb  FlowDiagramEdgeVerb `json:"verb"`
+}
+
+// FlowDiagramEdgeVerb defines model for FlowDiagramEdge.Verb.
+type FlowDiagramEdgeVerb string
+
+// FlowDiagramNode defines model for FlowDiagramNode.
+type FlowDiagramNode struct {
+	Detail *string             `json:"detail,omitempty"`
+	Id     string              `json:"id"`
+	Name   string              `json:"name"`
+	Role   FlowDiagramNodeRole `json:"role"`
+
+	// Service the icon kind: lambda, glue, s3, ddb, athena and so on
+	Service *string `json:"service,omitempty"`
+
+	// State in_use when a run record names it, else proposed
+	State FlowDiagramNodeState `json:"state"`
+
+	// Step for a step node, the index of the flow step it stands for
+	Step *int `json:"step,omitempty"`
+}
+
+// FlowDiagramNodeRole defines model for FlowDiagramNode.Role.
+type FlowDiagramNodeRole string
+
+// FlowDiagramNodeState in_use when a run record names it, else proposed
+type FlowDiagramNodeState string
 
 // FlowHistoryRun defines model for FlowHistoryRun.
 type FlowHistoryRun struct {

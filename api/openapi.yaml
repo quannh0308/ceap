@@ -9926,6 +9926,7 @@ components:
           type: array
           description: "the result of each recent run, newest first, from the run records"
           items: { $ref: "#/components/schemas/FlowHistoryRun" }
+        diagram: { $ref: "#/components/schemas/FlowDiagram" }
     FlowTrigger:
       type: object
       required: [words, enabled]
@@ -11668,3 +11669,35 @@ components:
       properties:
         column: { type: string }
         other: { type: string }
+    FlowDiagram:
+      type: object
+      description: "engineer view only: a recipe flow's architecture, drawn from its recipe and its newest run record"
+      required: [machineState, nodes, edges]
+      properties:
+        machine: { type: string, description: "the state machine that runs the flow" }
+        machineState: { type: string, enum: [in_use, proposed] }
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/FlowDiagramNode" }
+        edges:
+          type: array
+          items: { $ref: "#/components/schemas/FlowDiagramEdge" }
+    FlowDiagramNode:
+      type: object
+      required: [id, role, name, state]
+      properties:
+        id: { type: string }
+        role: { type: string, enum: [step, compute, data] }
+        service: { type: string, description: "the icon kind: lambda, glue, s3, ddb, athena and so on" }
+        name: { type: string }
+        state: { type: string, enum: [in_use, proposed], description: "in_use when a run record names it, else proposed" }
+        detail: { type: string }
+        step: { type: integer, description: "for a step node, the index of the flow step it stands for" }
+    FlowDiagramEdge:
+      type: object
+      required: [from, to, verb]
+      properties:
+        from: { type: string }
+        to: { type: string }
+        verb: { type: string, enum: [runs, reads, writes, next] }
+        label: { type: string }

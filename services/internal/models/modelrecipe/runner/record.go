@@ -3,22 +3,28 @@ package runner
 import (
 	"os"
 	"strconv"
+
+	"github.com/quannh0308/ceap/services/internal/platform/touch"
 )
 
 // maxFact is the longest output value the run record keeps as a fact; a longer one stays in the block's output only.
 const maxFact = 80
 
 // ranOn is what ran a block: a Glue job by its job name, else this Lambda function by its own name.
-type ranOn struct{ kind, resource string }
+type ranOn struct {
+	kind, resource string
+	rec            *touch.Recorder
+}
 
-func ranBy(h Handler) ranOn {
-	if h.Kind == KindGlue {
-		return ranOn{KindGlue, h.Job}
+// ranBy is what ran a block, with the recorder of the AWS calls it made.
+func ranBy(h Handler, rec *touch.Recorder) ranOn {
+	switch h.Kind {
+	case KindGlue:
+		return ranOn{KindGlue, h.Job, rec}
+	case "":
+		return ranOn{rec: rec}
 	}
-	if h.Kind == "" {
-		return ranOn{}
-	}
-	return ranOn{KindLambda, os.Getenv("AWS_LAMBDA_FUNCTION_NAME")}
+	return ranOn{KindLambda, os.Getenv("AWS_LAMBDA_FUNCTION_NAME"), rec}
 }
 
 // outputRecord keeps what a block's own output data says in the run record: the tables it wrote, by field, and its

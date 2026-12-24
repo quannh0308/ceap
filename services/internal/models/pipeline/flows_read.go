@@ -161,6 +161,8 @@ type Flow struct {
 	Verdict *Verdict
 	Model   *ModelRef
 	History []HistoryRun
+	// Diagram is a recipe flow's architecture from its record, for the engineer view only.
+	Diagram *Diagram
 }
 
 // Trigger is one way a flow starts, in words, with the resource behind it in the engineer view.

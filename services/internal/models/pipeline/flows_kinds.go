@@ -716,6 +716,9 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 		if rf.Refused != "" && flow == modelrecipe.FlowTrain {
 			markRefused(f, rf.Refused)
 		}
+		if r.in.Engineer {
+			f.Diagram = diagramOf(f, r.recipeMachine(flow), blocks, nil)
+		}
 		return f
 	}
 	r.summariseRecipe(f, runs)
@@ -724,7 +727,18 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 		markRefused(f, rf.Refused)
 	}
 	f.Verdict, f.History, f.Model = verdictOf(f, &runs[0]), historyOf(runs), modelOf(r.in.Family.ID, rf.ID, &runs[0])
+	if r.in.Engineer {
+		f.Diagram = diagramOf(f, r.recipeMachine(flow), blocks, &runs[0])
+	}
 	return f
+}
+
+// recipeMachine is the state machine that runs a recipe flow, or "" for the events flow, which a Lambda runs.
+func (r *flowReader) recipeMachine(flow string) string {
+	if flow == recipeFlowEvents {
+		return ""
+	}
+	return r.fullName(Bind{Kind: BindSFN, Name: "recipe-" + flow})
 }
 
 // recipeNotes says why a recipe flow does not run as drawn: not live yet, refused or paused.

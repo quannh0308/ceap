@@ -40,6 +40,31 @@ func viewFlow(fixed bool) gen.Flow {
 	return f
 }
 
+func TestTheDiagramCheckFlagsAnUnrecordedStepAndANodeNoRecordNames(t *testing.T) {
+	zero, one := 0, 1
+	lambda := "lambda"
+	f := gen.Flow{Kind: "recipe-score", Title: "T", LastRun: &gen.FlowRun{Result: "succeeded"},
+		Steps: []gen.FlowStep{{Name: "Score", State: gen.FlowStepStateDone, Engineer: &gen.FlowStepEngineer{Resource: "fn"}}, {Name: "Store", State: gen.FlowStepStateDone}},
+		Diagram: &gen.FlowDiagram{MachineState: gen.FlowDiagramMachineStateInUse, Nodes: []gen.FlowDiagramNode{
+			{Id: "step:score", Role: gen.FlowDiagramNodeRoleStep, Name: "Score", State: gen.FlowDiagramNodeStateInUse, Step: &zero},
+			{Id: "step:store", Role: gen.FlowDiagramNodeRoleStep, Name: "Store", State: gen.FlowDiagramNodeStateProposed, Step: &one},
+			{Id: "compute:lambda:fn", Role: gen.FlowDiagramNodeRoleCompute, Service: &lambda, Name: "fn", State: gen.FlowDiagramNodeStateInUse},
+			{Id: "data:s3:stray", Role: gen.FlowDiagramNodeRoleData, Name: "stray", State: gen.FlowDiagramNodeStateInUse},
+		}, Edges: []gen.FlowDiagramEdge{{From: "compute:lambda:fn", To: "step:score", Verb: gen.Runs}}}}
+	hits := strings.Join(diagramHits(&f), "\\n")
+	if !strings.Contains(hits, `step "Store"`) || !strings.Contains(hits, `"stray", which no step's record names`) || strings.Contains(hits, `"fn"`) {
+		t.Fatalf("%s", hits)
+	}
+	f.Diagram.Nodes[1].State, f.Diagram.Nodes = gen.FlowDiagramNodeStateInUse, f.Diagram.Nodes[:3]
+	if h := diagramHits(&f); len(h) != 0 {
+		t.Fatalf("a diagram drawn from its record still hits: %v", h)
+	}
+	f.Diagram = nil
+	if h := diagramHits(&f); len(h) != 1 {
+		t.Fatalf("a flow that ran with no diagram: %v", h)
+	}
+}
+
 func TestTheFlowViewCheckFindsEachClassAndClearsOnceFixed(t *testing.T) {
 	broken := viewFlow(false)
 	hits := strings.Join(append(flowViewHits(&broken), engineerViewHits(&broken)...), "\n")

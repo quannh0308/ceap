@@ -4683,3 +4683,253 @@ a.cd-link:hover .cd-title {
   display: block;
   overflow-wrap: anywhere;
 }
+
+.stage-diagram {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.stage-node {
+  position: relative;
+  flex: 1 1 9rem;
+  min-width: 9rem;
+}
+
+.stage-node + .stage-node::before {
+  position: absolute;
+  top: 50%;
+  left: calc(-1 * var(--space-4));
+  width: var(--space-4);
+  color: var(--md-sys-color-outline);
+  text-align: center;
+  content: '→';
+  transform: translateY(-50%);
+}
+
+.stage-node a {
+  display: grid;
+  gap: 2px;
+  height: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 2px solid #1b6e3a;
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  background: var(--md-sys-color-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+.stage-node a:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.stage-failed a {
+  border-color: var(--md-sys-color-error);
+}
+
+.stage-waiting a,
+.stage-running a {
+  border-color: #b45309;
+}
+
+.stage-skipped a,
+.stage-idle a {
+  border-style: dashed;
+  border-color: var(--md-sys-color-outline);
+}
+
+.stage-title {
+  font-weight: 700;
+}
+
+.stage-line {
+  font-size: 0.8125rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+@media (max-width: 600px) {
+  .stage-diagram {
+    flex-direction: column;
+    gap: var(--space-3);
+  }
+
+  .stage-node + .stage-node::before {
+    top: calc(-1 * var(--space-3));
+    left: 50%;
+    content: '↓';
+    transform: translate(-50%, -10%);
+  }
+}
+
+.arch-diagram {
+  margin: 0;
+}
+
+.arch-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: var(--md-sys-shape-corner-medium, 12px);
+  background: var(--md-sys-color-surface);
+}
+
+.arch-scroll:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.arch-canvas {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(16rem, 1.3fr) minmax(14rem, 1.2fr);
+  gap: 4rem;
+  align-items: start;
+  min-width: 760px;
+  padding: var(--space-4);
+}
+
+.arch-edges {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+  color: #475569;
+}
+
+.arch-edge {
+  stroke: currentColor;
+  stroke-width: 1.4;
+  fill: none;
+}
+
+.arch-edge-runs {
+  stroke: #d45b07;
+}
+
+.arch-edge-reads {
+  stroke-dasharray: 5 3;
+}
+
+.arch-edge-writes {
+  stroke: #1b6e3a;
+}
+
+.arch-edge-proposed {
+  opacity: 0.5;
+}
+
+.arch-col,
+.arch-steps {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.arch-col-title,
+.arch-machine-title {
+  margin: 0 0 var(--space-1);
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.arch-machine-title {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.arch-machine {
+  padding: var(--space-2) var(--space-3) var(--space-3);
+  border: 1.5px solid #e7157b;
+  border-radius: 4px;
+}
+
+.arch-machine.arch-proposed {
+  border-style: dashed;
+}
+
+.arch-node {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  gap: var(--space-2);
+  align-items: center;
+  padding: 6px var(--space-2);
+  border: 1px solid var(--md-sys-color-outline-variant);
+  border-radius: 6px;
+  background: var(--md-sys-color-surface);
+  color: inherit;
+  text-decoration: none;
+}
+
+a.arch-node:focus-visible {
+  outline: 3px solid var(--md-sys-color-primary);
+  outline-offset: 2px;
+}
+
+.arch-node.arch-proposed {
+  border: 1.5px dashed #b45309;
+}
+
+.arch-node-text {
+  display: grid;
+  min-width: 0;
+}
+
+.arch-node-name {
+  overflow-wrap: anywhere;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.arch-node-kind {
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.arch-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3);
+  margin-top: var(--space-1);
+  font-size: 0.75rem;
+  color: var(--md-sys-color-on-surface-variant);
+}
+
+.arch-key {
+  display: inline-block;
+  width: 1.5rem;
+  margin-right: 4px;
+  vertical-align: middle;
+  border-top: 2px solid #475569;
+}
+
+.arch-key-runs {
+  border-top-color: #d45b07;
+}
+
+.arch-key-reads {
+  border-top-style: dashed;
+}
+
+.arch-key-writes {
+  border-top-color: #1b6e3a;
+}
+
+.arch-key-proposed {
+  border-top: 2px dashed #b45309;
+}
+
+.arch-text {
+  margin-top: var(--space-1);
+  font-size: 0.8125rem;
+}

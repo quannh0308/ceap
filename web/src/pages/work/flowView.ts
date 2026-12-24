@@ -38,7 +38,7 @@ export function setAsideNote(s: FlowStep): string | undefined {
 export function funnelOf(f: Flow): FunnelStage[] {
   const out: FunnelStage[] = [];
   for (const s of f.steps) {
-    const stage = funnelStage(s);
+    const stage = funnelStageOf(s);
     const last = out[out.length - 1];
     if (stage && !(last && last.count === stage.count && !stage.note)) out.push(stage);
   }
@@ -46,7 +46,7 @@ export function funnelOf(f: Flow): FunnelStage[] {
 }
 
 /** funnelStage is the stage one finished step gives the funnel, or nothing when it wrote no count the funnel reads. */
-function funnelStage(s: FlowStep): FunnelStage | undefined {
+export function funnelStageOf(s: FlowStep): FunnelStage | undefined {
   const label = s.block ? FUNNEL_WORDS[s.block] : undefined;
   if (!label || s.rowsOut === undefined || s.state !== 'done') return undefined;
   return { label, count: s.rowsOut, note: setAsideNote(s) ?? heldNote(s) };

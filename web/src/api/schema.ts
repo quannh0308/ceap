@@ -6730,6 +6730,7 @@ export interface components {
             model?: components["schemas"]["FlowModel"];
             /** @description the result of each recent run, newest first, from the run records */
             history?: components["schemas"]["FlowHistoryRun"][];
+            diagram?: components["schemas"]["FlowDiagram"];
         };
         FlowTrigger: {
             words: string;
@@ -8328,6 +8329,38 @@ export interface components {
         GroupLinkJoin: {
             column: string;
             other: string;
+        };
+        /** @description engineer view only: a recipe flow's architecture, drawn from its recipe and its newest run record */
+        FlowDiagram: {
+            /** @description the state machine that runs the flow */
+            machine?: string;
+            /** @enum {string} */
+            machineState: "in_use" | "proposed";
+            nodes: components["schemas"]["FlowDiagramNode"][];
+            edges: components["schemas"]["FlowDiagramEdge"][];
+        };
+        FlowDiagramNode: {
+            id: string;
+            /** @enum {string} */
+            role: "step" | "compute" | "data";
+            /** @description the icon kind: lambda, glue, s3, ddb, athena and so on */
+            service?: string;
+            name: string;
+            /**
+             * @description in_use when a run record names it, else proposed
+             * @enum {string}
+             */
+            state: "in_use" | "proposed";
+            detail?: string;
+            /** @description for a step node, the index of the flow step it stands for */
+            step?: number;
+        };
+        FlowDiagramEdge: {
+            from: string;
+            to: string;
+            /** @enum {string} */
+            verb: "runs" | "reads" | "writes" | "next";
+            label?: string;
         };
     };
     responses: {

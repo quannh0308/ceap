@@ -13,6 +13,7 @@ import (
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
+	"github.com/quannh0308/ceap/services/internal/platform/touch"
 )
 
 type Counts struct {
@@ -135,6 +136,7 @@ func copyCarry(c map[string]string) map[string]string {
 }
 
 func (r *Runner) run(ctx context.Context, req Request) (Response, error) {
+	ctx, rec := touch.Start(ctx)
 	started := r.Now().UTC()
 	bi, err := r.blockInput(ctx, req)
 	if err != nil {
@@ -148,7 +150,7 @@ func (r *Runner) run(ctx context.Context, req Request) (Response, error) {
 	if err != nil {
 		return Response{}, r.fail(ctx, req, bi, started, err)
 	}
-	return r.write(ctx, req, bi, out, started, ranBy(h))
+	return r.write(ctx, req, bi, out, started, ranBy(h, rec))
 }
 
 // write turns a block's output into its envelope, checks it against the block's contract and settles it.
@@ -226,7 +228,7 @@ func (r *Runner) settle(ctx context.Context, req Request, env Envelope, raw []by
 	st := mr.BlockState{State: env.State, OutputKey: k, CostUSD: env.CostUSD, In: env.Counts.In, Out: env.Counts.Out, Rejected: env.Counts.Rejected, Sentence: env.Sentence,
 		Seconds: envelopeSeconds(env)}
 	st.Verdict = mr.VerdictOf(env.Data)
-	ran := mr.Ran{Kind: by.kind, Resource: by.resource, Reasons: reasonsOf(rejected, env.Data)}
+	ran := mr.Ran{Kind: by.kind, Resource: by.resource, Reasons: reasonsOf(rejected, env.Data), Touches: by.rec.List()}
 	ran.Tables, ran.Facts = outputRecord(env.Data)
 	st.Ran = &ran
 	if err := r.Store.SetBlock(ctx, req.Input, req.Block, st); err != nil {
@@ -250,8 +252,9 @@ func envelopeSeconds(env Envelope) int64 {
 func waiting(state string) bool { return state == StateWaitingApproval || state == StateWaitingAccept }
 
 func (r *Runner) collect(ctx context.Context, req Request) (Response, error) {
+	ctx, rec := touch.Start(ctx)
 	if r.Swap != nil && !slices.Contains(Protected, req.Block) {
-		if resp, ok, err := r.collectSwapped(ctx, req); ok || err != nil {
+		if resp, ok, err := r.collectSwapped(ctx, req, rec); ok || err != nil {
 			return resp, err
 		}
 	}
@@ -268,11 +271,11 @@ func (r *Runner) collect(ctx context.Context, req Request) (Response, error) {
 		return Response{}, &BlockPermanent{Words: err.Error()}
 	}
 	h, _ := r.handler(req.Block)
-	return r.settle(ctx, req, env, raw, nil, ranBy(h))
+	return r.settle(ctx, req, env, raw, nil, ranBy(h, rec))
 }
 
 // collectSwapped runs the Collect of a swapped Glue block: its own check of what the job wrote, then the block's envelope.
-func (r *Runner) collectSwapped(ctx context.Context, req Request) (Response, bool, error) {
+func (r *Runner) collectSwapped(ctx context.Context, req Request, rec *touch.Recorder) (Response, bool, error) {
 	started := r.Now().UTC()
 	bi, err := r.blockInput(ctx, req)
 	if err != nil {
@@ -289,7 +292,7 @@ func (r *Runner) collectSwapped(ctx context.Context, req Request) (Response, boo
 	if err != nil {
 		return Response{}, true, r.fail(ctx, req, bi, started, err)
 	}
-	resp, err := r.write(ctx, req, bi, out, started, ranBy(h))
+	resp, err := r.write(ctx, req, bi, out, started, ranBy(h, rec))
 	return resp, true, err
 }
 

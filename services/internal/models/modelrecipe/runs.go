@@ -11,6 +11,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+
+	"github.com/quannh0308/ceap/services/internal/platform/touch"
 )
 
 const (
@@ -105,6 +107,8 @@ type Ran struct {
 	Facts map[string]string `json:"facts,omitempty" dynamodbav:"facts,omitempty"`
 	// Reasons are the units the block set aside, by the reason key its output gives.
 	Reasons map[string]int64 `json:"reasons,omitempty" dynamodbav:"reasons,omitempty"`
+	// Touches are the AWS resources the block's own calls read and wrote, as the SDK recorded them.
+	Touches []touch.Touch `json:"touches,omitempty" dynamodbav:"touches,omitempty"`
 }
 
 // RanOf is what ran a block, empty for a record that does not say.

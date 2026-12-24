@@ -3,6 +3,7 @@ package api
 import (
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
@@ -102,6 +103,64 @@ func engineerViewHits(f *gen.Flow) []string {
 		}
 	}
 	return nil
+}
+
+// diagramHits are CEAP's own check of the diagram object the engineer view draws, for any flow: a step that ran names
+// what ran it, and every function, job or resource on the diagram comes from a step's own record.
+func diagramHits(f *gen.Flow) []string {
+	if !strings.HasPrefix(f.Kind, "recipe") {
+		return nil
+	}
+	d := f.Diagram
+	if d == nil {
+		if f.LastRun != nil {
+			return []string{fmt.Sprintf("The flow %q ran, but the engineer view has no diagram of it.", f.Title)}
+		}
+		return nil
+	}
+	var hits []string
+	for i := range d.Nodes {
+		n := &d.Nodes[i]
+		switch {
+		case n.Role == gen.FlowDiagramNodeRoleStep:
+			if h := stepNodeHit(f, n); h != "" {
+				hits = append(hits, h)
+			}
+		case !recordedNode(f, d, n):
+			hits = append(hits, fmt.Sprintf("The diagram of the flow %q draws %s %q, which no step's record names.", f.Title, derefText(n.Service), n.Name))
+		}
+	}
+	return hits
+}
+
+// stepNodeHit is the hit on a step node that is drawn proposed though its step ran, so its record names no resource.
+func stepNodeHit(f *gen.Flow, n *gen.FlowDiagramNode) string {
+	if n.State != gen.FlowDiagramNodeStateProposed || n.Step == nil || *n.Step >= len(f.Steps) {
+		return ""
+	}
+	switch st := &f.Steps[*n.Step]; st.State {
+	case gen.FlowStepStateDone, gen.FlowStepStateFailed, gen.FlowStepStateSkipped:
+		return fmt.Sprintf("The step %q of the flow %q ran, but its run record names no resource that ran it.", st.Name, f.Title)
+	}
+	return ""
+}
+
+// recordedNode is whether a function, job or resource node comes from a record: an edge joins it to a step drawn in
+// use, and a function or job is what a step's engineer line says ran it.
+func recordedNode(f *gen.Flow, d *gen.FlowDiagram, n *gen.FlowDiagramNode) bool {
+	inUse := map[string]bool{}
+	for i := range d.Nodes {
+		if d.Nodes[i].Role == gen.FlowDiagramNodeRoleStep && d.Nodes[i].State == gen.FlowDiagramNodeStateInUse {
+			inUse[d.Nodes[i].Id] = true
+		}
+	}
+	joined := slices.ContainsFunc(d.Edges, func(e gen.FlowDiagramEdge) bool {
+		return e.From == n.Id && inUse[e.To] || e.To == n.Id && inUse[e.From]
+	})
+	if !joined || n.Role != gen.FlowDiagramNodeRoleCompute {
+		return joined
+	}
+	return slices.ContainsFunc(f.Steps, func(st gen.FlowStep) bool { return st.Engineer != nil && st.Engineer.Resource == n.Name })
 }
 
 func usesModel(f *gen.Flow) bool {

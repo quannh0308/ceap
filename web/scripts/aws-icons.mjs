@@ -18,11 +18,11 @@ function readConstant(name) {
 }
 
 function readIcons() {
-  const prefixes = { SVC: readConstant('SVC'), RES: readConstant('RES') };
+  const prefixes = { SVC: readConstant('SVC'), RES: readConstant('RES'), GRP: readConstant('GRP') };
   prefixes.GEN = `${prefixes.RES}Res_General-Icons/Res_48_Light/Res_`;
   const block = build.slice(build.indexOf('ICONS = {'), build.indexOf('}', build.indexOf('ICONS = {')));
   const icons = {};
-  for (const m of block.matchAll(/"([a-z0-9]+)":\s*(SVC|RES|GEN)\s*\+\s*"([^"]+)"/g)) icons[m[1]] = prefixes[m[2]] + m[3];
+  for (const m of block.matchAll(/"([a-z0-9]+)":\s*(SVC|RES|GEN|GRP)\s*\+\s*"([^"]+)"/g)) icons[m[1]] = prefixes[m[2]] + m[3];
   return icons;
 }
 

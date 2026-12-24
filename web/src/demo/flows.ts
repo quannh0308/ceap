@@ -18,6 +18,29 @@ function refusedRecipeFlow(id: string): Flows['flows'][number] {
   } as Flows['flows'][number];
 }
 
+type Diagram = NonNullable<Flows['flows'][number]['diagram']>;
+
+/** demoDiagram is the recorded architecture of the demo pick flow: one function runs six steps, a job the measure, and
+ * the send never ran a list. */
+function demoDiagram(): Diagram {
+  const blocks = ['score', 'store', 'filter', 'select', 'arm', 'send', 'measure'];
+  const names = ['Score each order', 'Store the scores', 'Drop who may not be asked', 'Pick the targets', 'Hold some back to measure', 'Send the list', 'Measure the result'];
+  const nodes: Diagram['nodes'] = blocks.map((b, i) => ({ id: `step:${b}`, role: 'step', name: names[i], state: 'in_use', step: i, service: b === 'measure' ? 'glue' : 'lambda' }));
+  nodes.push(
+    { id: 'compute:lambda:ceap-demo-blockrun', role: 'compute', service: 'lambda', name: 'ceap-demo-blockrun', state: 'in_use' },
+    { id: 'compute:glue:ceap-demo-recipe', role: 'compute', service: 'glue', name: 'ceap-demo-recipe', state: 'in_use' },
+    { id: 'data:athena:ds_demo_scores', role: 'data', service: 'athena', name: 'ds_demo_scores', state: 'in_use' },
+    { id: 'data:s3:ceap-demo-artifacts', role: 'data', service: 's3', name: 'ceap-demo-artifacts', state: 'in_use' },
+    { id: 'data:ddb:ceap-demo', role: 'data', service: 'ddb', name: 'ceap-demo', state: 'in_use' },
+  );
+  const edges: Diagram['edges'] = blocks.slice(0, 6).map((b) => ({ from: 'compute:lambda:ceap-demo-blockrun', to: `step:${b}`, verb: 'runs' }));
+  edges.push({ from: 'compute:glue:ceap-demo-recipe', to: 'step:measure', verb: 'runs' },
+    { from: 'data:athena:ds_demo_scores', to: 'step:score', verb: 'reads' },
+    { from: 'step:score', to: 'data:s3:ceap-demo-artifacts', verb: 'writes', label: 'executions/' },
+    { from: 'data:ddb:ceap-demo', to: 'step:filter', verb: 'reads' });
+  return { machine: 'ceap-demo-recipe-score', machineState: 'in_use', nodes, edges };
+}
+
 /** pickRecipeFlow is a recipe flow whose newest run was a practice run that lost to its baseline. */
 export function pickRecipeFlow(id: string): Flows['flows'][number] {
   const at = '2026-12-22T13:49:38Z';
@@ -35,6 +58,7 @@ export function pickRecipeFlow(id: string): Flows['flows'][number] {
       { runId: 'r-demo-2', at, result: 'succeeded', words: 'practice, picked 140, worse than the baseline' },
       { runId: 'r-demo-1', at: '2026-12-21T13:40:00Z', result: 'failed', words: 'practice, failed' },
     ],
+    diagram: demoDiagram(),
     steps: [
       { name: 'Score each order', block: 'score', group: 'score', state: 'done', rowsIn: 34944, rowsOut: 17472, costUsd: 0, lastSeconds: 12, text: 'Read 17,472 orders.', engineer: lambda('score', { tables: ['ds_demo__scores_slow_orders'] }) },
       { name: 'Store the scores', block: 'store', group: 'score', state: 'done', rowsIn: 17472, rowsOut: 17472, costUsd: 0, text: 'Stored 17,472 scored orders.', engineer: lambda('store') },
