@@ -1,5 +1,6 @@
 import { http, HttpResponse, type HttpHandler } from 'msw';
 import type { components } from '../api/schema';
+import { DEMO_MODELS } from './memos';
 
 type ModelView = components['schemas']['ModelView'];
 
@@ -28,9 +29,22 @@ export const DEMO_MODEL_VIEW: ModelView = {
   checks: [], absent: [],
 };
 
+/** viewOfRow is the page of a demo model with no fixture of its own: only what its Models row says, every other block
+ * named as not recorded, as the API does for a model with no records. */
+function viewOfRow(ref: string): ModelView | undefined {
+  const row = DEMO_MODELS.find((m) => m.ref === ref);
+  if (!row) return undefined;
+  const absent = ['verdict', 'chart', 'drivers', 'examples', 'versions', 'lineage'].map((block) => ({ block, reason: 'The demo holds no record of it for this model.' }));
+  return { ref, title: row.name, family: row.family, version: row.version, predicts: row.outcome, health: { state: row.health.state, reason: row.health.reason, link: row.health.link ?? undefined },
+    usedBy: (row.drives ?? []).map((d) => ({ title: d.title, kind: 'action' as const, state: d.state })), checks: [], absent };
+}
+
 export function buildModelViewHandlers(base: string): HttpHandler[] {
   return [
-    http.get(`${base}/models/:name/view`, ({ params }) =>
-      params.name === DEMO_MODEL_VIEW.ref ? HttpResponse.json(DEMO_MODEL_VIEW) : HttpResponse.json({ code: 'not_found', message: 'no such model on your Models list', details: [] }, { status: 404 })),
+    http.get(`${base}/models/:name/view`, ({ params }) => {
+      const ref = String(params.name);
+      const view = ref === DEMO_MODEL_VIEW.ref ? DEMO_MODEL_VIEW : viewOfRow(ref);
+      return view ? HttpResponse.json(view) : HttpResponse.json({ code: 'not_found', message: 'no such model on your Models list', details: [] }, { status: 404 });
+    }),
   ];
 }
