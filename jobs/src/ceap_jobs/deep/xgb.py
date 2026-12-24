@@ -105,7 +105,8 @@ def main() -> None:
     raw = predict(booster, test, names)
     test = test.assign(score=raw, chance=calibrate(calibrator, raw), rule=test[hp["rule"]])
     test["row_id"] = [
-        make_row_id(k, t) for k, t in zip(test["entity_key"], test["label_time"], strict=True)
+        make_row_id(str(k), float(t))
+        for k, t in test[["entity_key", "label_time"]].itertuples(index=False)
     ]
     judged = judge(test)
     metrics = {

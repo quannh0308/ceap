@@ -1,7 +1,7 @@
 """Phase 0 of spec 51: drives P0.1-P0.5 on a dev account with boto3 and writes measured JSON.
 
 Usage: python proofs/phase0/run.py <step> [--run <id>]
-Steps: export, p01, p02, p03, p04, p05.
+Steps: export, p01, p02, p03, p04, p05, cleanup.
 Settings are frozen in this file before any proof data is loaded.
 """
 
@@ -14,8 +14,7 @@ from typing import Any
 
 import boto3
 
-STAGE, REGION, ACCOUNT = "dev", "us-east-1", "592791080864"
-BUCKET = f"ceap-{STAGE}-artifacts-{ACCOUNT}"
+STAGE, REGION = "dev", "us-east-1"
 STACK = f"ceap-{STAGE}-sm-phase0"
 CATALOG, WORKGROUP = "s3tablescatalog/ceap-dev-tables", "ceap-dev"
 OUT = Path(__file__).resolve().parent / "out"
@@ -41,10 +40,21 @@ TEXT = {
     "seed": "7",
 }
 UNPACK = "cd /tmp && python3 -m zipfile -e /opt/ml/input/data/code/*.zip c && cd c && "
+CPU_SERVING = {"SAGEMAKER_TS_RESPONSE_TIMEOUT": "1800", "SAGEMAKER_MODEL_SERVER_WORKERS": "1"}
 PIP = "pip install -q transformers==4.46.3 huggingface_hub==0.26.5 && "
 
-sm = boto3.client("sagemaker", region_name=REGION)
-s3 = boto3.client("s3", region_name=REGION)
+SESSION = boto3.Session(region_name=REGION)
+sm: Any = None
+s3: Any = None
+BUCKET = ""
+
+
+def connect(profile: str | None) -> None:
+    global SESSION, sm, s3, BUCKET
+    SESSION = boto3.Session(profile_name=profile, region_name=REGION)
+    account = SESSION.client("sts").get_caller_identity()["Account"]
+    sm, s3 = SESSION.client("sagemaker"), SESSION.client("s3")
+    BUCKET = f"ceap-{STAGE}-artifacts-{account}"
 
 
 def save(name: str, body: Any) -> None:
@@ -57,7 +67,7 @@ def load(name: str) -> Any:
 
 
 def stack_outputs() -> dict[str, str]:
-    cfn = boto3.client("cloudformation", region_name=REGION)
+    cfn = SESSION.client("cloudformation")
     got = cfn.describe_stacks(StackName=STACK)["Stacks"][0]["Outputs"]
     return {o["OutputKey"]: o["OutputValue"] for o in got}
 
@@ -78,7 +88,7 @@ def channel(name: str, uri: str) -> dict[str, Any]:
 
 
 def athena(sql: str) -> str:
-    client = boto3.client("athena", region_name=REGION)
+    client = SESSION.client("athena")
     qid = client.start_query_execution(
         QueryString=sql,
         WorkGroup=WORKGROUP,
@@ -220,7 +230,7 @@ def p02(run: str) -> None:
     save(f"{run}-p02", {"job": job, "metrics": metrics})
 
 
-def create_model(name: str, image: str, text_run: str) -> None:
+def create_model(name: str, image: str, text_run: str, env: dict[str, str] | None = None) -> None:
     job = load(f"{text_run}-p02")["job"]
     sm.create_model(
         ModelName=name,
@@ -232,7 +242,8 @@ def create_model(name: str, image: str, text_run: str) -> None:
                 "SAGEMAKER_PROGRAM": "inference.py",
                 "SAGEMAKER_SUBMIT_DIRECTORY": "/opt/ml/model/code",
                 "SAGEMAKER_MODEL_SERVER_TIMEOUT": "600",
-            },
+            }
+            | (env or {}),
         },
         Tags=[{"Key": "ceap:phase0", "Value": "true"}],
     )
@@ -258,7 +269,7 @@ def compare(got: list[dict[str, Any]], expected: list[dict[str, Any]]) -> dict[s
 def p03(run: str, text_run: str) -> None:
     family, name = TEXT["family"], f"ceap-dev-p0-cpu-{run}"
     prefix = f"sagemaker/{family}/{text_run}"
-    create_model(name, IMAGES["pytorch-inference-cpu"], text_run)
+    create_model(name, IMAGES["pytorch-inference-cpu"], text_run, CPU_SERVING)
     started = time.time()
     sm.create_transform_job(
         TransformJobName=name,
@@ -282,7 +293,7 @@ def p03(run: str, text_run: str) -> None:
             "Accept": "application/jsonlines",
             "AssembleWith": "Line",
         },
-        TransformResources={"InstanceType": "ml.m5.xlarge", "InstanceCount": 2},
+        TransformResources={"InstanceType": "ml.m5.xlarge", "InstanceCount": 1},
         Tags=[{"Key": "ceap:phase0", "Value": "true"}],
     )
     while True:
@@ -353,7 +364,7 @@ def p04(run: str, text_run: str) -> None:
 
 
 def call_endpoint(name: str, rows: list[dict[str, Any]]) -> dict[str, Any]:
-    runtime = boto3.client("sagemaker-runtime", region_name=REGION)
+    runtime = SESSION.client("sagemaker-runtime")
     times, got = [], []
     for r in rows:
         body = json.dumps({"row_id": r["row_id"], "text": r["text"]})
@@ -393,15 +404,19 @@ def prove_gone(name: str) -> dict[str, str]:
 
 
 def p05(run: str, text_run: str, tab_run: str) -> None:
-    iam = boto3.client("iam")
+    iam = SESSION.client("iam")
     role = role_of(TEXT["family"])
     other = f"sagemaker/{TAB['family']}/{tab_run}/metrics.json"
-    own = f"sagemaker/{TEXT['family']}/{text_run}/metrics.json"
-    sim = iam.simulate_principal_policy(
-        PolicySourceArn=role,
-        ActionNames=["s3:GetObject", "s3:PutObject"],
-        ResourceArns=[f"arn:aws:s3:::{BUCKET}/{other}", f"arn:aws:s3:::{BUCKET}/{own}"],
-    )["EvaluationResults"]
+    own = f"sagemaker/{TEXT['family']}/cache/complaints.zip"
+    sim = [
+        r
+        for key in (other, own)
+        for r in iam.simulate_principal_policy(
+            PolicySourceArn=role,
+            ActionNames=["s3:GetObject", "s3:PutObject"],
+            ResourceArns=[f"arn:aws:s3:::{BUCKET}/{key}"],
+        )["EvaluationResults"]
+    ]
     spec = {
         "family": TEXT["family"],
         "run": run,
@@ -438,13 +453,64 @@ def p05(run: str, text_run: str, tab_run: str) -> None:
     )
 
 
+def delete_prefix(bucket: str, prefix: str) -> int:
+    count = 0
+    for page in s3.get_paginator("list_objects_v2").paginate(Bucket=bucket, Prefix=prefix):
+        keys = [{"Key": o["Key"]} for o in page.get("Contents", [])]
+        if keys:
+            s3.delete_objects(Bucket=bucket, Delete={"Objects": keys, "Quiet": True})
+            count += len(keys)
+    return count
+
+
+def delete_streams() -> int:
+    logs, count = SESSION.client("logs"), 0
+    for group in ("TrainingJobs", "TransformJobs"):
+        name = f"/aws/sagemaker/{group}"
+        pages = logs.get_paginator("describe_log_streams").paginate(
+            logGroupName=name, logStreamNamePrefix="ceap-dev-p0"
+        )
+        for page in pages:
+            for stream in page["logStreams"]:
+                logs.delete_log_stream(logGroupName=name, logStreamName=stream["logStreamName"])
+                count += 1
+    endpoints = logs.describe_log_groups(logGroupNamePrefix="/aws/sagemaker/Endpoints/ceap-dev-p0")
+    for g in endpoints["logGroups"]:
+        logs.delete_log_group(logGroupName=g["logGroupName"])
+        count += 1
+    return count
+
+
+def cleanup() -> None:
+    removed = {f: delete_prefix(BUCKET, f"sagemaker/{f}/") for f in (TAB["family"], TEXT["family"])}
+    streams = delete_streams()
+    after = {
+        "endpoints": sm.list_endpoints(NameContains="ceap-dev-p0")["Endpoints"],
+        "endpointConfigs": sm.list_endpoint_configs(NameContains="ceap-dev-p0")["EndpointConfigs"],
+        "models": sm.list_models(NameContains="ceap-dev-p0")["Models"],
+        "runningTraining": sm.list_training_jobs(
+            NameContains="ceap-dev-p0", StatusEquals="InProgress"
+        )["TrainingJobSummaries"],
+        "runningTransform": sm.list_transform_jobs(
+            NameContains="ceap-dev-p0", StatusEquals="InProgress"
+        )["TransformJobSummaries"],
+        "objectsLeft": {
+            f: s3.list_objects_v2(Bucket=BUCKET, Prefix=f"sagemaker/{f}/").get("KeyCount", 0)
+            for f in (TAB["family"], TEXT["family"])
+        },
+    }
+    save("cleanup", {"objectsDeleted": removed, "logStreamsDeleted": streams, "after": after})
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("step")
     parser.add_argument("--run", default="p0")
     parser.add_argument("--text-run", default="p0-2")
     parser.add_argument("--tab-run", default="p0-1")
+    parser.add_argument("--profile")
     a = parser.parse_args()
+    connect(a.profile)
     steps = {
         "export": lambda: export(a.run),
         "p01": lambda: p01(a.run),
@@ -452,6 +518,7 @@ def main() -> None:
         "p03": lambda: p03(a.run, a.text_run),
         "p04": lambda: p04(a.run, a.text_run),
         "p05": lambda: p05(a.run, a.text_run, a.tab_run),
+        "cleanup": cleanup,
     }
     steps[a.step]()
 

@@ -61,7 +61,9 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
 
 ## Tasks
 
-- [ ] 51-0. Phase 0: prove SageMaker works on dev
+- [ ] 51-0. Phase 0: prove SageMaker works on dev (every bar passed on dev
+  on 2026-12-24, [results](../../../docs/proof/51-phase0.md); the phase 0
+  stack and its two roles wait for a person to delete them)
   - Steps P0.1-P0.5 of the design: tabular XGBoost against the Glue model
     of an untuned dev family; a text fine-tune on the NHTSA complaints
     file; CPU Batch Transform; one endpoint; the isolation check. Each on

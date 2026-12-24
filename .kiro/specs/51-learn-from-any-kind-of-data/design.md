@@ -258,6 +258,12 @@ endpoints in two zones; about 0.01 USD an hour each, an estimate).
 
 ## Phase 0: prove SageMaker works on dev
 
+**Status: passed on dev on 2026-12-24**, every bar below, results in
+[docs/proof/51-phase0.md](../../../docs/proof/51-phase0.md). Two findings
+change the lanes: CPU Batch Transform of the text model ran at about 8
+rows a second per `ml.m5.xlarge`, and phase 0 jobs ran without
+`VpcConfig`, reaching Hugging Face, NHTSA and PyPI over the internet.
+
 Phase 0 runs before 51i. It changes no Glue code and no Lambda scorer
 behaviour. Its code is new files under `jobs/src/ceap_jobs/deep/`, which
 lane S keeps; its stack is a separate CDK stack `ceap-<stage>-sm-phase0`

@@ -1,0 +1,14 @@
+{
+  "job": {
+    "TransformJobStatus": "Failed",
+    "FailureReason": "AlgorithmError: See job logs for more information",
+    "TransformStartTime": "2026-12-24 21:39:32.719000+00:00",
+    "TransformEndTime": "2026-12-24 21:45:27.710000+00:00",
+    "CreationTime": "2026-12-24 21:37:02.874000+00:00",
+    "TransformResources": {
+      "InstanceType": "ml.m5.xlarge",
+      "InstanceCount": 2
+    }
+  },
+  "wallSeconds": 512.1503052711487
+}

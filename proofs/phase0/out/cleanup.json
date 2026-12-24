@@ -1,0 +1,18 @@
+{
+  "objectsDeleted": {
+    "olist_orders": 0,
+    "nhtsa_complaints": 0
+  },
+  "logStreamsDeleted": 1,
+  "after": {
+    "endpoints": [],
+    "endpointConfigs": [],
+    "models": [],
+    "runningTraining": [],
+    "runningTransform": [],
+    "objectsLeft": {
+      "olist_orders": 0,
+      "nhtsa_complaints": 0
+    }
+  }
+}

@@ -72,5 +72,5 @@ testpaths = ["tests"]
 addopts = "--cov=ceap_jobs --cov-report=term --cov-fail-under=80"
 
 [[tool.mypy.overrides]]
-module = ["drain3.*", "jsonpickle.*", "pyarrow.*", "ruptures.*", "statsmodels.*"]
+module = ["drain3.*", "huggingface_hub.*", "jsonpickle.*", "pyarrow.*", "ruptures.*", "statsmodels.*", "torch.*", "transformers.*"]
 ignore_missing_imports = true

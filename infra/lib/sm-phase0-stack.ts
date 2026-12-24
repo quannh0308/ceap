@@ -67,6 +67,11 @@ export class SmPhase0Stack extends Stack {
   private listShared(code: Asset, keyArn: string): iam.PolicyStatement[] {
     return [
       new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [code.bucket.arnForObjects(code.s3ObjectKey)] }),
+      new iam.PolicyStatement({
+        actions: ['s3:ListBucket'],
+        resources: [code.bucket.bucketArn],
+        conditions: { StringEquals: { 's3:prefix': code.s3ObjectKey } },
+      }),
       new iam.PolicyStatement({ actions: ['kms:Decrypt', 'kms:GenerateDataKey'], resources: [keyArn] }),
       new iam.PolicyStatement({ actions: ['ecr:GetAuthorizationToken', 'cloudwatch:PutMetricData'], resources: ['*'] }),
       new iam.PolicyStatement({

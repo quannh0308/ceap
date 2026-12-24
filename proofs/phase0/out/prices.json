@@ -1,0 +1,1 @@
+{"readAt": "2026-12-24T20:56Z", "source": "aws pricing get-products AmazonSageMaker us-east-1 OnDemand", "usdPerHour": {"Train:ml.m5.xlarge": 0.23, "Train:ml.m5.large": 0.115, "Train:ml.g5.xlarge": 1.408, "Host:ml.g5.xlarge": 1.408, "Tsform:ml.m5.xlarge": 0.23}}

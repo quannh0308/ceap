@@ -1,0 +1,339 @@
+{
+  "job": {
+    "TrainingJobStatus": "Completed",
+    "FailureReason": null,
+    "TrainingTimeInSeconds": 119,
+    "BillableTimeInSeconds": 33,
+    "SecondaryStatusTransitions": [
+      {
+        "Status": "Starting",
+        "StartTime": "2026-12-24 21:19:17.768000+00:00",
+        "EndTime": "2026-12-24 21:19:54.629000+00:00",
+        "StatusMessage": "Preparing the instances for training"
+      },
+      {
+        "Status": "Downloading",
+        "StartTime": "2026-12-24 21:19:54.629000+00:00",
+        "EndTime": "2026-12-24 21:21:10.748000+00:00",
+        "StatusMessage": "Downloading the training image"
+      },
+      {
+        "Status": "Training",
+        "StartTime": "2026-12-24 21:21:10.748000+00:00",
+        "EndTime": "2026-12-24 21:21:41.269000+00:00",
+        "StatusMessage": "Training image download completed. Training in progress."
+      },
+      {
+        "Status": "Uploading",
+        "StartTime": "2026-12-24 21:21:41.269000+00:00",
+        "EndTime": "2026-12-24 21:21:53.991000+00:00",
+        "StatusMessage": "Uploading generated training model"
+      },
+      {
+        "Status": "Completed",
+        "StartTime": "2026-12-24 21:21:53.991000+00:00",
+        "EndTime": "2026-12-24 21:21:53.991000+00:00",
+        "StatusMessage": "Training job completed"
+      }
+    ],
+    "ModelArtifacts": {
+      "S3ModelArtifacts": "s3://ceap-dev-artifacts-ACCOUNT/sagemaker/olist_orders/p0-1b/output/ceap-dev-p0-xgb-p0-1b/output/model.tar.gz"
+    },
+    "AlgorithmSpecification": {
+      "TrainingImage": "683313688378.dkr.ecr.us-east-1.amazonaws.com/sagemaker-xgboost@sha256:b4f13edb198529c460692015797fa1ca6a8ff1ed64a149297174d922121b8fc4",
+      "TrainingInputMode": "File",
+      "MetricDefinitions": [
+        {
+          "Name": "train:mae",
+          "Regex": ".*\\[[0-9]+\\].*#011train-mae:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:aucpr",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-aucpr:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:f1_binary",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-f1_binary:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:merror",
+          "Regex": ".*\\[[0-9]+\\].*#011train-merror:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:gamma-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011train-gamma-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:mae",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-mae:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:logloss",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-logloss:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:mlogloss",
+          "Regex": ".*\\[[0-9]+\\].*#011train-mlogloss:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:cox-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011train-cox-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:f1",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-f1:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:cox-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-cox-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:accuracy",
+          "Regex": ".*\\[[0-9]+\\].*#011train-accuracy:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:mse",
+          "Regex": ".*\\[[0-9]+\\].*#011train-mse:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:poisson-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-poisson-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:tweedie-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011train-tweedie-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:error",
+          "Regex": ".*\\[[0-9]+\\].*#011train-error:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:ndcg",
+          "Regex": ".*\\[[0-9]+\\].*#011train-ndcg:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:map",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-map:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:f1_binary",
+          "Regex": ".*\\[[0-9]+\\].*#011train-f1_binary:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:auc",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-auc:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:gamma-deviance",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-gamma-deviance:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:auc",
+          "Regex": ".*\\[[0-9]+\\].*#011train-auc:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:error",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-error:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:merror",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-merror:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:poisson-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011train-poisson-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:rmse",
+          "Regex": ".*\\[[0-9]+\\].*#011train-rmse:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:logloss",
+          "Regex": ".*\\[[0-9]+\\].*#011train-logloss:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:accuracy",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-accuracy:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:aucpr",
+          "Regex": ".*\\[[0-9]+\\].*#011train-aucpr:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:tweedie-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-tweedie-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:rmse",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-rmse:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:gamma-deviance",
+          "Regex": ".*\\[[0-9]+\\].*#011train-gamma-deviance:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:mse",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-mse:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:ndcg",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-ndcg:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:f1",
+          "Regex": ".*\\[[0-9]+\\].*#011train-f1:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:r2",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-r2:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:mlogloss",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-mlogloss:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:map",
+          "Regex": ".*\\[[0-9]+\\].*#011train-map:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:gamma-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-gamma-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        }
+      ],
+      "EnableSageMakerMetricsTimeSeries": false,
+      "ContainerEntrypoint": [
+        "bash",
+        "-c"
+      ],
+      "ContainerArguments": [
+        "cd /tmp && python3 -m zipfile -e /opt/ml/input/data/code/*.zip c && cd c && python3 -m ceap_jobs.deep.xgb"
+      ]
+    },
+    "ResourceConfig": {
+      "InstanceType": "ml.m5.xlarge",
+      "InstanceCount": 1,
+      "VolumeSizeInGB": 50
+    },
+    "EnableManagedSpotTraining": true,
+    "wallSeconds": 181.13657140731812,
+    "name": "ceap-dev-p0-xgb-p0-1b",
+    "interruptions": 0
+  },
+  "metrics": {
+    "auc": 0.5695142926468685,
+    "judge": {
+      "auc": 0.5695344719029123,
+      "auc_high": 0.06676334559406634,
+      "auc_low": 0.05117201640338434,
+      "base_rate": 0.3908207941220875,
+      "brier_skill": 0.014522448764968665,
+      "brier_skill_high": 0.01926092449210945,
+      "brier_skill_low": 0.00987566014023988,
+      "calibration": 0.02435582581414804,
+      "failed": [],
+      "gain_at_top": 0.1875618898844713,
+      "passed": true,
+      "pr_auc": 0.46512056357219683,
+      "pr_auc_high": 0.07237811847456047,
+      "pr_auc_low": 0.0564253908177487,
+      "rare": false,
+      "recall_at_budget": 0.011289917589492661,
+      "recall_high": 0.0017078805985291181,
+      "recall_low": 1.2983676342823988e-05,
+      "rule_auc": 0.5103127859149006,
+      "rule_pr_auc": 0.40113349072738325,
+      "rule_recall_at_budget": 0.010203021718602455
+    },
+    "params": {
+      "eta": 0.05,
+      "eval_metric": "aucpr",
+      "max_depth": 4,
+      "num_round": 600,
+      "objective": "binary:logistic",
+      "seed": 7,
+      "tree_method": "hist"
+    },
+    "rows": {
+      "calibration": 19633,
+      "test": 19871,
+      "train": 59169
+    },
+    "scored": 19871,
+    "search": [
+      {
+        "calibrationPrAuc": 0.49882,
+        "params": {
+          "eta": 0.1,
+          "max_depth": 6,
+          "num_round": 400
+        },
+        "seconds": 1.9111731052398682
+      },
+      {
+        "calibrationPrAuc": 0.51349,
+        "params": {
+          "eta": 0.1,
+          "max_depth": 4,
+          "num_round": 400
+        },
+        "seconds": 0.960515022277832
+      },
+      {
+        "calibrationPrAuc": 0.49017,
+        "params": {
+          "eta": 0.1,
+          "max_depth": 8,
+          "num_round": 400
+        },
+        "seconds": 2.31331729888916
+      },
+      {
+        "calibrationPrAuc": 0.50963,
+        "params": {
+          "eta": 0.05,
+          "max_depth": 6,
+          "num_round": 600
+        },
+        "seconds": 2.1565937995910645
+      },
+      {
+        "calibrationPrAuc": 0.49968,
+        "params": {
+          "eta": 0.2,
+          "max_depth": 6,
+          "num_round": 200
+        },
+        "seconds": 0.7628204822540283
+      },
+      {
+        "calibrationPrAuc": 0.51741,
+        "params": {
+          "eta": 0.05,
+          "max_depth": 4,
+          "num_round": 600
+        },
+        "seconds": 1.4379551410675049
+      },
+      {
+        "calibrationPrAuc": 0.49452,
+        "params": {
+          "eta": 0.05,
+          "max_depth": 8,
+          "num_round": 600
+        },
+        "seconds": 3.2940311431884766
+      },
+      {
+        "calibrationPrAuc": 0.50358,
+        "params": {
+          "eta": 0.15,
+          "max_depth": 5,
+          "num_round": 300
+        },
+        "seconds": 0.906179666519165
+      }
+    ],
+    "seconds": 17.219501495361328,
+    "xgboost": "1.7.4"
+  }
+}

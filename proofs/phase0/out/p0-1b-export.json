@@ -1,0 +1,5 @@
+{
+  "queryId": "6b9bbcef-ba63-4076-9e86-669fde6fc5e6",
+  "target": "s3://ceap-dev-artifacts-ACCOUNT/sagemaker/olist_orders/p0-1b/target/",
+  "seconds": 3.5656909942626953
+}

@@ -1,0 +1,109 @@
+{
+  "job": {
+    "TrainingJobStatus": "Completed",
+    "FailureReason": null,
+    "TrainingTimeInSeconds": 942,
+    "BillableTimeInSeconds": 725,
+    "SecondaryStatusTransitions": [
+      {
+        "Status": "Starting",
+        "StartTime": "2026-12-24 21:19:24.070000+00:00",
+        "EndTime": "2026-12-24 21:20:13.110000+00:00",
+        "StatusMessage": "Preparing the instances for training"
+      },
+      {
+        "Status": "Downloading",
+        "StartTime": "2026-12-24 21:20:13.110000+00:00",
+        "EndTime": "2026-12-24 21:23:39.953000+00:00",
+        "StatusMessage": "Downloading the training image"
+      },
+      {
+        "Status": "Training",
+        "StartTime": "2026-12-24 21:23:39.953000+00:00",
+        "EndTime": "2026-12-24 21:35:43.418000+00:00",
+        "StatusMessage": "Training image download completed. Training in progress."
+      },
+      {
+        "Status": "Uploading",
+        "StartTime": "2026-12-24 21:35:43.418000+00:00",
+        "EndTime": "2026-12-24 21:35:55.831000+00:00",
+        "StatusMessage": "Uploading generated training model"
+      },
+      {
+        "Status": "Completed",
+        "StartTime": "2026-12-24 21:35:55.831000+00:00",
+        "EndTime": "2026-12-24 21:35:55.831000+00:00",
+        "StatusMessage": "Training job completed"
+      }
+    ],
+    "ModelArtifacts": {
+      "S3ModelArtifacts": "s3://ceap-dev-artifacts-ACCOUNT/sagemaker/nhtsa_complaints/p0-2/output/ceap-dev-p0-text-p0-2/output/model.tar.gz"
+    },
+    "AlgorithmSpecification": {
+      "TrainingImage": "763104351884.dkr.ecr.us-east-1.amazonaws.com/pytorch-training@sha256:263daec9f68067640794b4e82c24752c96f869dc5aa67eb6878c03893325eb54",
+      "TrainingInputMode": "File",
+      "EnableSageMakerMetricsTimeSeries": false,
+      "ContainerEntrypoint": [
+        "bash",
+        "-c"
+      ],
+      "ContainerArguments": [
+        "cd /tmp && python3 -m zipfile -e /opt/ml/input/data/code/*.zip c && cd c && pip install -q transformers==4.46.3 huggingface_hub==0.26.5 && python3 -m ceap_jobs.deep.text"
+      ]
+    },
+    "ResourceConfig": {
+      "InstanceType": "ml.g5.xlarge",
+      "InstanceCount": 1,
+      "VolumeSizeInGB": 50
+    },
+    "EnableManagedSpotTraining": true,
+    "wallSeconds": 994.3305411338806,
+    "name": "ceap-dev-p0-text-p0-2",
+    "interruptions": 0
+  },
+  "metrics": {
+    "auc": 0.9705679313709104,
+    "judge": {
+      "auc": 0.970576905090724,
+      "auc_high": 0.21139680891644155,
+      "auc_low": 0.1889588396346841,
+      "base_rate": 0.03130544561211956,
+      "brier_skill": 0.694559067659839,
+      "brier_skill_high": 0.7142390479789381,
+      "brier_skill_low": 0.6742473471726019,
+      "calibration": 0.002247482945720832,
+      "failed": [],
+      "gain_at_top": 1.2001765435700535,
+      "passed": true,
+      "pr_auc": 0.8471903958903672,
+      "pr_auc_high": 0.7510419793066185,
+      "pr_auc_low": 0.7220755502791665,
+      "rare": true,
+      "recall_at_budget": 0.1580817438692098,
+      "recall_high": 0.13055598604161225,
+      "recall_low": 0.12078885643669743,
+      "rule_auc": 0.7708715070335488,
+      "rule_pr_auc": 0.11012498717408944,
+      "rule_recall_at_budget": 0.03235280087759652
+    },
+    "positives": {
+      "calibration": 2256,
+      "test": 1835,
+      "train": 7346
+    },
+    "resumed": false,
+    "rows": {
+      "calibration": 58350,
+      "test": 58616,
+      "train": 175019
+    },
+    "rule": "the label rate by component in the train window",
+    "scored": 58616,
+    "seconds": {
+      "load": 5.609933614730835,
+      "score": 205.72248935699463,
+      "total": 703.97461104393,
+      "train": 487.6303246021271
+    }
+  }
+}

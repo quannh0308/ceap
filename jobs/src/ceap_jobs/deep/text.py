@@ -86,7 +86,7 @@ def read_complaints(raw: bytes) -> pd.DataFrame:
     return df[at.notna()].reset_index(drop=True)
 
 
-def pick_rule(train: pd.DataFrame, categories: list[str]) -> tuple[str, pd.Series]:
+def pick_rule(train: pd.DataFrame, categories: list[str]) -> tuple[str, "pd.Series[float]"]:
     best, best_auc, rates = "", 0.0, pd.Series(dtype=float)
     for c in categories:
         rate = train.groupby(train[c].fillna(""))["label"].mean()

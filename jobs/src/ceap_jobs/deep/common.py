@@ -46,16 +46,14 @@ def fit_isotonic(score: NDArray[Any], y: NDArray[Any], w: NDArray[Any]) -> dict[
     edges = np.unique(np.quantile(score, np.linspace(0, 1, CALIBRATION_BLOCKS + 1)[1:-1]))
     block = np.searchsorted(edges, score, side="right")
     size = len(edges) + 1
-    blocks = [
-        [float(a), float(b), float(c)]
-        for a, b, c in zip(
+    sums = np.column_stack(
+        [
             np.bincount(block, weights=w * score, minlength=size),
             np.bincount(block, weights=w * y, minlength=size),
             np.bincount(block, weights=w, minlength=size),
-            strict=True,
-        )
-        if c > 0
-    ]
+        ]
+    )
+    blocks = [[float(a), float(b), float(c)] for a, b, c in sums.tolist() if c > 0]
     merged: list[list[float]] = []
     for b in blocks:
         merged.append(b)

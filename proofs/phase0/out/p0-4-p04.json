@@ -1,0 +1,21 @@
+{
+  "inServiceSeconds": 332.2464826107025,
+  "calls": 200,
+  "firstCallSeconds": 0.6154141670558602,
+  "p50": 0.07398405799176544,
+  "p99": 0.21028634801041335,
+  "max": 0.6154141670558602,
+  "parity": {
+    "expected": 200,
+    "returned": 200,
+    "matched": 200,
+    "worstScoreGap": 3.2782554626464844e-07,
+    "within1e3": 200
+  },
+  "endpointSeconds": 349.7728486061096,
+  "deleted": {
+    "endpoint": "Could not find endpoint \"ceap-dev-p0-gpu-p0-4\".",
+    "endpointConfig": "Could not find endpoint configuration \"ceap-dev-p0-gpu-p0-4\".",
+    "model": "Could not find model \"ceap-dev-p0-gpu-p0-4\"."
+  }
+}

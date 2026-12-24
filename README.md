@@ -164,4 +164,5 @@ More, with the drawn pictures: [CEAP in depth](docs/17-ceap-in-depth.md#architec
   [scale and availability](docs/10-scale-and-availability.md).
 - [GUI guide](docs/06-gui-guide.md), [customer journey](docs/03-customer-journey.md),
   [App Store](docs/08-app-store.md), [real data](docs/12-real-data.md) and
-  [measured results](docs/proof/2026-12-13.md).
+  [measured results](docs/proof/2026-12-13.md) and
+  [SageMaker phase 0](docs/proof/51-phase0.md).

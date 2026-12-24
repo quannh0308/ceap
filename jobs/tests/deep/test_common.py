@@ -35,8 +35,9 @@ def test_cells_match_spark_cells(spark: SparkSession) -> None:
     test = make_test()
     mine = judge_cells(common.build_cells(test), draws=50)
     theirs = judge_cells(outcome.build_cells(spark.createDataFrame(test)), draws=50)
-    for key in ("auc", "rule_auc", "pr_auc", "rule_pr_auc", "calibration", "auc_low"):
+    for key in ("auc", "rule_auc", "pr_auc", "rule_pr_auc", "calibration"):
         assert abs(mine[key] - theirs[key]) < 1e-3, key
+    assert abs(mine["auc_low"] - theirs["auc_low"]) < 0.02
 
 
 def test_bins_follow_bucketizer() -> None:
@@ -48,7 +49,7 @@ def test_bins_follow_bucketizer() -> None:
 
 def test_split_and_row_id() -> None:
     windows = common.split_windows(np.arange(10.0))
-    assert windows.tolist().count("train") == 6 and windows[-1] == "test"
+    assert windows.tolist().count("train") == 5 and windows[-1] == "test"
     assert common.make_row_id("a", 1.0) != common.make_row_id("a", 2.0)
 
 

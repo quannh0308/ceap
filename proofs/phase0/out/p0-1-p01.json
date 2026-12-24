@@ -1,0 +1,223 @@
+{
+  "job": {
+    "TrainingJobStatus": "Failed",
+    "FailureReason": "AlgorithmError: , exit code: 1",
+    "TrainingTimeInSeconds": 110,
+    "BillableTimeInSeconds": 31,
+    "SecondaryStatusTransitions": [
+      {
+        "Status": "Starting",
+        "StartTime": "2026-12-24 21:11:29.715000+00:00",
+        "EndTime": "2026-12-24 21:12:09.542000+00:00",
+        "StatusMessage": "Preparing the instances for training"
+      },
+      {
+        "Status": "Downloading",
+        "StartTime": "2026-12-24 21:12:09.542000+00:00",
+        "EndTime": "2026-12-24 21:13:20.585000+00:00",
+        "StatusMessage": "Downloading the training image"
+      },
+      {
+        "Status": "Training",
+        "StartTime": "2026-12-24 21:13:20.585000+00:00",
+        "EndTime": "2026-12-24 21:13:51.428000+00:00",
+        "StatusMessage": "Training image download completed. Training in progress."
+      },
+      {
+        "Status": "Uploading",
+        "StartTime": "2026-12-24 21:13:51.428000+00:00",
+        "EndTime": "2026-12-24 21:13:59.248000+00:00",
+        "StatusMessage": "Uploading generated training model"
+      },
+      {
+        "Status": "Failed",
+        "StartTime": "2026-12-24 21:13:59.248000+00:00",
+        "EndTime": "2026-12-24 21:13:59.248000+00:00",
+        "StatusMessage": "Training job failed"
+      }
+    ],
+    "ModelArtifacts": {
+      "S3ModelArtifacts": "s3://ceap-dev-artifacts-ACCOUNT/sagemaker/olist_orders/p0-1/output/ceap-dev-p0-xgb-p0-1/output/model.tar.gz"
+    },
+    "AlgorithmSpecification": {
+      "TrainingImage": "683313688378.dkr.ecr.us-east-1.amazonaws.com/sagemaker-xgboost@sha256:b4f13edb198529c460692015797fa1ca6a8ff1ed64a149297174d922121b8fc4",
+      "TrainingInputMode": "File",
+      "MetricDefinitions": [
+        {
+          "Name": "train:mae",
+          "Regex": ".*\\[[0-9]+\\].*#011train-mae:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:aucpr",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-aucpr:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:f1_binary",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-f1_binary:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:merror",
+          "Regex": ".*\\[[0-9]+\\].*#011train-merror:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:gamma-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011train-gamma-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:mae",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-mae:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:logloss",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-logloss:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:mlogloss",
+          "Regex": ".*\\[[0-9]+\\].*#011train-mlogloss:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:cox-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011train-cox-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:f1",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-f1:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:cox-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-cox-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:accuracy",
+          "Regex": ".*\\[[0-9]+\\].*#011train-accuracy:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:mse",
+          "Regex": ".*\\[[0-9]+\\].*#011train-mse:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:poisson-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-poisson-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:tweedie-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011train-tweedie-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:error",
+          "Regex": ".*\\[[0-9]+\\].*#011train-error:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:ndcg",
+          "Regex": ".*\\[[0-9]+\\].*#011train-ndcg:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:map",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-map:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:f1_binary",
+          "Regex": ".*\\[[0-9]+\\].*#011train-f1_binary:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:auc",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-auc:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:gamma-deviance",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-gamma-deviance:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:auc",
+          "Regex": ".*\\[[0-9]+\\].*#011train-auc:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:error",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-error:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:merror",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-merror:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:poisson-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011train-poisson-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:rmse",
+          "Regex": ".*\\[[0-9]+\\].*#011train-rmse:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:logloss",
+          "Regex": ".*\\[[0-9]+\\].*#011train-logloss:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:accuracy",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-accuracy:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:aucpr",
+          "Regex": ".*\\[[0-9]+\\].*#011train-aucpr:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:tweedie-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-tweedie-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:rmse",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-rmse:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:gamma-deviance",
+          "Regex": ".*\\[[0-9]+\\].*#011train-gamma-deviance:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:mse",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-mse:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:ndcg",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-ndcg:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:f1",
+          "Regex": ".*\\[[0-9]+\\].*#011train-f1:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:r2",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-r2:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:mlogloss",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-mlogloss:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "train:map",
+          "Regex": ".*\\[[0-9]+\\].*#011train-map:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        },
+        {
+          "Name": "validation:gamma-nloglik",
+          "Regex": ".*\\[[0-9]+\\].*#011validation-gamma-nloglik:([-+]?[0-9]*\\.?[0-9]+(?:[eE][-+]?[0-9]+)?).*"
+        }
+      ],
+      "EnableSageMakerMetricsTimeSeries": false,
+      "ContainerEntrypoint": [
+        "bash",
+        "-c"
+      ],
+      "ContainerArguments": [
+        "cd /tmp && python3 -m zipfile -e /opt/ml/input/data/code/*.zip c && cd c && python3 -m ceap_jobs.deep.xgb"
+      ]
+    },
+    "ResourceConfig": {
+      "InstanceType": "ml.m5.xlarge",
+      "InstanceCount": 1,
+      "VolumeSizeInGB": 50
+    },
+    "EnableManagedSpotTraining": true,
+    "wallSeconds": 151.00406861305237,
+    "name": "ceap-dev-p0-xgb-p0-1",
+    "interruptions": 0
+  },
+  "metrics": {}
+}
