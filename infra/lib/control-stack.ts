@@ -182,6 +182,7 @@ export const ROUTES: [string, apigw.HttpMethod][] = [
   ['/page-timings', apigw.HttpMethod.POST],
   ['/models/finders', apigw.HttpMethod.GET],
   ['/models/{name}/health', apigw.HttpMethod.GET],
+  ['/models/{name}/view', apigw.HttpMethod.GET],
   ['/models/{name}/drift', apigw.HttpMethod.GET],
   ['/models/{name}/gaps', apigw.HttpMethod.GET],
   ['/models/{name}/remedy', apigw.HttpMethod.GET],
