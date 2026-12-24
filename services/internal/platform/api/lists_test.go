@@ -212,6 +212,11 @@ func TestEachFamilyTableGetsItsOwnLine(t *testing.T) {
 	if got := describeTable(f, "shop_goods"); got != "One row is one good; it links to Shop lines by p ucode id." {
 		t.Errorf("line %q", got)
 	}
+	named := &home.Family{Members: []home.Member{{Table: business.Table{Dataset: "bank_cards", Columns: []dataset.ColumnProfile{{Name: "fk_owner_owner_id"}}}},
+		{Table: business.Table{Dataset: "bank_owners"}}}}
+	if got := describeTable(named, "bank_cards"); got != "One row is one card; it links to Bank owners by its owner id." {
+		t.Errorf("named link %q", got)
+	}
 	if got := describeTable(nil, "shop_places"); got != "One row is one place." {
 		t.Errorf("line %q", got)
 	}

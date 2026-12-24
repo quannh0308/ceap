@@ -93,7 +93,26 @@ func describeTable(f *home.Family, id string) string {
 		}
 		return line + "; it links to " + tableName(other) + " by " + plain.ColumnName(l.Column, meaning) + "."
 	}
+	if other, col, ok := namedLink(f, id); ok {
+		return line + "; it links to " + tableName(other) + " by its " + col + "."
+	}
 	return line + "."
+}
+
+// namedLink is the other family table a table points at through a column named for that table's own row, as
+// fk_account_account_id or account_id points at an accounts table, for a family whose tables share no key.
+func namedLink(f *home.Family, id string) (other, column string, ok bool) {
+	cols := f.Table(id).Columns
+	for i := range cols {
+		name := strings.ReplaceAll(strings.ToLower(cols[i].Name), "_", "")
+		for j := range f.Members {
+			m := f.Members[j].Dataset
+			if stem := business.OwnStem(m); m != id && stem != "" && strings.HasSuffix(name, stem+"id") {
+				return m, stem + " id", true
+			}
+		}
+	}
+	return "", "", false
 }
 
 // noSummary is the note of a table CEAP plans no summary for, so the list never promises one.
