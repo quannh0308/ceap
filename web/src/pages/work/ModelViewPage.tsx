@@ -146,18 +146,23 @@ function Segments({ v }: { v: ModelView }) {
   );
 }
 
+const CHARTS: Record<string, (v: ModelView, baseline: string) => JSX.Element | null> = {
+  gains: (v, baseline) => (v.chart?.curve?.length ? <GainsCharts curve={v.chart.curve} baseline={baseline} /> : null),
+  forecast: (v, baseline) => (v.chart?.forecast?.length ? <><p className="muted">{v.chart.measure}</p><ForecastChart points={v.chart.forecast} baseline={baseline} /></> : null),
+  segments: (v) => <Segments v={v} />,
+};
+
+function ChartBody({ v }: { v: ModelView }) {
+  const draw = CHARTS[v.chart?.kind ?? ''];
+  return draw ? draw(v, v.verdict?.baselineName ?? 'the baseline') : null;
+}
+
 function ChartCard({ v }: { v: ModelView }) {
-  const c = v.chart;
-  if (!c) return null;
-  const baseline = v.verdict?.baselineName ?? 'the baseline';
+  if (!v.chart) return null;
   return (
     <Card title="The chart for this kind of model">
-      <Suspense fallback={<Skeleton label="Drawing the chart" />}>
-        {c.kind === 'gains' && c.curve && c.curve.length > 0 && <GainsCharts curve={c.curve} baseline={baseline} />}
-        {c.kind === 'forecast' && c.forecast && c.forecast.length > 0 && <><p className="muted">{c.measure}</p><ForecastChart points={c.forecast} baseline={baseline} /></>}
-        {c.kind === 'segments' && <Segments v={v} />}
-      </Suspense>
-      {c.source && <p className="muted">Drawn from {c.source}.</p>}
+      <Suspense fallback={<Skeleton label="Drawing the chart" />}><ChartBody v={v} /></Suspense>
+      {v.chart.source && <p className="muted">Drawn from {v.chart.source}.</p>}
     </Card>
   );
 }
@@ -209,12 +214,28 @@ function versionScore(v: Version, verdict?: Verdict): string {
   return `${scoreOf(fake, v.model)}${v.baseline != null ? ` (baseline ${scoreOf(fake, v.baseline)})` : ''}`;
 }
 
+const orDash = (v?: string) => v ?? '—';
+
+function CompareTable({ left, right, verdict }: { left: Version; right: Version; verdict?: Verdict }) {
+  const rows: [string, (x: Version) => string][] = [
+    ['Result', (x) => orDash(STATE_WORDS[x.state ?? ''])],
+    ['Score', (x) => versionScore(x, verdict)],
+    ['Trained', (x) => (x.trainedAt ? dateTime(x.trainedAt) : '—')],
+    ['Why', (x) => orDash(x.reason)],
+  ];
+  return (
+    <table className="stack">
+      <thead><tr><th scope="col"><span className="visually-hidden">What</span></th><th scope="col">Version {left.version}</th><th scope="col">Version {right.version}</th></tr></thead>
+      <tbody>{rows.map(([label, read]) => <tr key={label}><th scope="row">{label}</th><td>{read(left)}</td><td>{read(right)}</td></tr>)}</tbody>
+    </table>
+  );
+}
+
 function Compare({ versions, verdict }: { versions: Version[]; verdict?: Verdict }) {
   const [a, setA] = useState(versions[1]?.version ?? 0);
   const [b, setB] = useState(versions[0]?.version ?? 0);
-  const pick = (n: number) => versions.find((v) => v.version === n);
-  const left = pick(a);
-  const right = pick(b);
+  const left = versions.find((v) => v.version === a);
+  const right = versions.find((v) => v.version === b);
   const options = versions.map((v) => <option key={v.version} value={v.version}>Version {v.version}</option>);
   return (
     <div className="compare">
@@ -222,17 +243,7 @@ function Compare({ versions, verdict }: { versions: Version[]; verdict?: Verdict
         <label>Compare <select value={a} onChange={(e) => setA(Number(e.target.value))}>{options}</select></label>{' '}
         <label>with <select value={b} onChange={(e) => setB(Number(e.target.value))}>{options}</select></label>
       </p>
-      {left && right && (
-        <table className="stack">
-          <thead><tr><th scope="col"><span className="visually-hidden">What</span></th><th scope="col">Version {left.version}</th><th scope="col">Version {right.version}</th></tr></thead>
-          <tbody>
-            <tr><th scope="row">Result</th><td>{STATE_WORDS[left.state ?? ''] ?? '—'}</td><td>{STATE_WORDS[right.state ?? ''] ?? '—'}</td></tr>
-            <tr><th scope="row">Score</th><td>{versionScore(left, verdict)}</td><td>{versionScore(right, verdict)}</td></tr>
-            <tr><th scope="row">Trained</th><td>{left.trainedAt ? dateTime(left.trainedAt) : '—'}</td><td>{right.trainedAt ? dateTime(right.trainedAt) : '—'}</td></tr>
-            <tr><th scope="row">Why</th><td>{left.reason ?? '—'}</td><td>{right.reason ?? '—'}</td></tr>
-          </tbody>
-        </table>
-      )}
+      {left && right && <CompareTable left={left} right={right} verdict={verdict} />}
     </div>
   );
 }
@@ -310,33 +321,36 @@ function Absent({ v }: { v: ModelView }) {
   );
 }
 
+function subtitleOf(v: ModelView): string {
+  const where = [kindWords(v.kind), v.forWhom && `for each of the ${v.forWhom}`, v.family && familyName(v.family)].filter(Boolean).join(' · ');
+  return [v.predicts, where].filter(Boolean).join(' · ');
+}
+
+function PageChecks({ checks }: { checks?: string[] }) {
+  if (!checks || checks.length === 0) return null;
+  return <Banner tone="warning" icon="error">CEAP's own check of this page: {checks.join(' ')}</Banner>;
+}
+
+function ModelViewBody({ v }: { v: ModelView }) {
+  return (
+    <div className="page model-view">
+      <PageHeader title={v.title ?? v.ref} subtitle={subtitleOf(v)} />
+      <p><Link to="/models">All models</Link>{v.family && <> · <Link to={`/data/${v.family}/brain`}>What CEAP learned on {familyName(v.family)}</Link></>}</p>
+      <PageChecks checks={v.checks} />
+      <div className="model-view-grid"><VerdictCard v={v} /><UsedBy v={v} /></div>
+      <ChartCard v={v} />
+      <div className="model-view-grid"><Drivers v={v} /><Examples v={v} /></div>
+      <Versions v={v} />
+      <div className="model-view-grid"><Health v={v} /><Lineage v={v} /></div>
+      <Absent v={v} />
+    </div>
+  );
+}
+
 export function ModelViewPage() {
   const { name = '' } = useParams();
   const view = useModelView(name);
   if (view.isPending) return <div className="page"><Skeleton label="Reading the model" /></div>;
   if (view.isError) return <div className="page"><ErrorState error={view.error} onRetry={() => void view.refetch()} /></div>;
-  const v = view.data;
-  const where = [kindWords(v.kind), v.forWhom && `for each of the ${v.forWhom}`, v.family && familyName(v.family)].filter(Boolean).join(' · ');
-  return (
-    <div className="page model-view">
-      <PageHeader title={v.title ?? v.ref} subtitle={`${v.predicts ?? ''}${where ? ` · ${where}` : ''}`} />
-      <p><Link to="/models">All models</Link>{v.family && <> · <Link to={`/data/${v.family}/brain`}>What CEAP learned on {familyName(v.family)}</Link></>}</p>
-      {v.checks && v.checks.length > 0 && <Banner tone="warning" icon="error">CEAP's own check of this page: {v.checks.join(' ')}</Banner>}
-      <div className="model-view-grid">
-        <VerdictCard v={v} />
-        <UsedBy v={v} />
-      </div>
-      <ChartCard v={v} />
-      <div className="model-view-grid">
-        <Drivers v={v} />
-        <Examples v={v} />
-      </div>
-      <Versions v={v} />
-      <div className="model-view-grid">
-        <Health v={v} />
-        <Lineage v={v} />
-      </div>
-      <Absent v={v} />
-    </div>
-  );
+  return <ModelViewBody v={view.data} />;
 }
