@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/quannh0308/ceap/services/internal/models/pipeline"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 )
 
@@ -135,14 +136,10 @@ func diagramHits(f *gen.Flow) []string {
 
 // stepNodeHit is the hit on a step node that is drawn proposed though its step ran, so its record names no resource.
 func stepNodeHit(f *gen.Flow, n *gen.FlowDiagramNode) string {
-	if n.State != gen.FlowDiagramNodeStateProposed || n.Step == nil || *n.Step >= len(f.Steps) {
+	if n.State != gen.FlowDiagramNodeStateProposed || derefText(n.Detail) != pipeline.DetailUnrecorded {
 		return ""
 	}
-	switch st := &f.Steps[*n.Step]; st.State {
-	case gen.FlowStepStateDone, gen.FlowStepStateFailed, gen.FlowStepStateSkipped:
-		return fmt.Sprintf("The step %q of the flow %q ran, but its run record names no resource that ran it.", st.Name, f.Title)
-	}
-	return ""
+	return fmt.Sprintf("The step %q of the flow %q ran, but its run record names no resource that ran it.", n.Name, f.Title)
 }
 
 // recordedNode is whether a function, job or resource node comes from a record: an edge joins it to a step drawn in

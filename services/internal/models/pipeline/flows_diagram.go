@@ -20,6 +20,11 @@ const (
 	EdgeReads  = "reads"
 	EdgeWrites = "writes"
 	EdgeNext   = "next"
+
+	// DetailUnrecorded marks a step that ran in the newest run but whose record names nothing that ran it;
+	// DetailNotRun a step the newest run never reached.
+	DetailUnrecorded = "ran, not recorded"
+	DetailNotRun     = "not run"
 )
 
 // Diagram is the architecture of one recipe flow, drawn only from its recipe's blocks and its newest run's record:
@@ -54,14 +59,20 @@ func diagramOf(f *Flow, machine string, blocks []string, run *modelrecipe.Run) *
 	for i, b := range blocks {
 		id := "step:" + b
 		var ran modelrecipe.Ran
+		recorded := false
 		if run != nil {
-			ran = run.Blocks[b].RanOf()
+			st, ok := run.Blocks[b]
+			ran, recorded = st.RanOf(), ok
 		}
-		state := NodeProposed
-		if ran.Resource != "" {
-			state = NodeInUse
+		state, detail := NodeInUse, ""
+		switch {
+		case ran.Resource != "":
+		case recorded:
+			state, detail = NodeProposed, DetailUnrecorded
+		default:
+			state, detail = NodeProposed, DetailNotRun
 		}
-		d.Nodes = append(d.Nodes, DiagramNode{ID: id, Role: NodeStep, Name: f.Steps[i].Name, State: state, Step: i, Service: ran.Kind})
+		d.Nodes = append(d.Nodes, DiagramNode{ID: id, Role: NodeStep, Name: f.Steps[i].Name, State: state, Detail: detail, Step: i, Service: ran.Kind})
 		if i > 0 {
 			d.Edges = append(d.Edges, DiagramEdge{From: "step:" + blocks[i-1], To: id, Verb: EdgeNext})
 		}

@@ -42,12 +42,12 @@ func viewFlow(fixed bool) gen.Flow {
 
 func TestTheDiagramCheckFlagsAnUnrecordedStepAndANodeNoRecordNames(t *testing.T) {
 	zero, one := 0, 1
-	lambda := "lambda"
+	lambda, unrec := "lambda", "ran, not recorded"
 	f := gen.Flow{Kind: "recipe-score", Title: "T", LastRun: &gen.FlowRun{Result: "succeeded"},
 		Steps: []gen.FlowStep{{Name: "Score", State: gen.FlowStepStateDone, Engineer: &gen.FlowStepEngineer{Resource: "fn"}}, {Name: "Store", State: gen.FlowStepStateDone}},
 		Diagram: &gen.FlowDiagram{MachineState: gen.FlowDiagramMachineStateInUse, Nodes: []gen.FlowDiagramNode{
 			{Id: "step:score", Role: gen.FlowDiagramNodeRoleStep, Name: "Score", State: gen.FlowDiagramNodeStateInUse, Step: &zero},
-			{Id: "step:store", Role: gen.FlowDiagramNodeRoleStep, Name: "Store", State: gen.FlowDiagramNodeStateProposed, Step: &one},
+			{Id: "step:store", Role: gen.FlowDiagramNodeRoleStep, Name: "Store", State: gen.FlowDiagramNodeStateProposed, Step: &one, Detail: &unrec},
 			{Id: "compute:lambda:fn", Role: gen.FlowDiagramNodeRoleCompute, Service: &lambda, Name: "fn", State: gen.FlowDiagramNodeStateInUse},
 			{Id: "data:s3:stray", Role: gen.FlowDiagramNodeRoleData, Name: "stray", State: gen.FlowDiagramNodeStateInUse},
 		}, Edges: []gen.FlowDiagramEdge{{From: "compute:lambda:fn", To: "step:score", Verb: gen.Runs}}}}

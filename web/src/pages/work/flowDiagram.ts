@@ -14,6 +14,12 @@ export const SERVICE_NAMES: Record<string, string> = {
   cloudwatch: 'Amazon CloudWatch', firehose: 'Amazon Data Firehose', ses: 'Amazon SES',
 };
 
+/** PROPOSED_WORDS say why a step is drawn proposed, by the detail the server gives it. */
+const PROPOSED_WORDS: Record<string, string> = {
+  'not run': 'proposed: the newest run did not reach it',
+  'ran, not recorded': 'it ran, but its run record names nothing that ran it',
+};
+
 export function serviceName(kind?: string): string {
   return (kind && SERVICE_NAMES[kind]) || kind || 'not recorded';
 }
@@ -89,6 +95,6 @@ function stepWords(d: Diagram, byId: Map<string, DiagramNode>, s: DiagramNode): 
   const reads = namesOf(d.edges.filter((e) => e.to === s.id && e.verb === 'reads').map((e) => byId.get(e.from)));
   const writes = namesOf(d.edges.filter((e) => e.from === s.id && e.verb === 'writes').map((e) => byId.get(e.to)));
   const parts = [reads && `reads ${reads}`, writes && `writes ${writes}`].filter(Boolean);
-  const state = s.state === 'proposed' ? ' (proposed: no run record names what ran it)' : '';
+  const state = s.state === 'proposed' ? ` (${PROPOSED_WORDS[s.detail ?? ''] ?? 'proposed: no run record names what ran it'})` : '';
   return `${s.name}${state}${parts.length ? `: ${parts.join('; ')}` : ''}.`;
 }

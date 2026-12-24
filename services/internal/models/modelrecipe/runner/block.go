@@ -140,15 +140,15 @@ func (r *Runner) run(ctx context.Context, req Request) (Response, error) {
 	started := r.Now().UTC()
 	bi, err := r.blockInput(ctx, req)
 	if err != nil {
-		return Response{}, r.fail(ctx, req, bi, started, err)
+		return Response{}, r.fail(ctx, req, bi, started, err, ranBy(Handler{Kind: KindLambda}, rec))
 	}
 	h, err := r.pick(ctx, bi)
 	if err != nil {
-		return Response{}, r.fail(ctx, req, bi, started, err)
+		return Response{}, r.fail(ctx, req, bi, started, err, ranBy(Handler{Kind: KindLambda}, rec))
 	}
 	out, err := h.Run(ctx, bi)
 	if err != nil {
-		return Response{}, r.fail(ctx, req, bi, started, err)
+		return Response{}, r.fail(ctx, req, bi, started, err, ranBy(h, rec))
 	}
 	return r.write(ctx, req, bi, out, started, ranBy(h, rec))
 }
@@ -165,7 +165,7 @@ func (r *Runner) write(ctx context.Context, req Request, bi *BlockInput, out Out
 		return Response{}, err
 	}
 	if err := mr.ValidateOutput(req.Block, raw); err != nil {
-		return Response{}, r.fail(ctx, req, bi, started, &BlockPermanent{Words: err.Error()})
+		return Response{}, r.fail(ctx, req, bi, started, &BlockPermanent{Words: err.Error()}, by)
 	}
 	resp, err := r.settle(ctx, req, env, raw, out.RejectedBy, by)
 	resp.Waiting = word
@@ -279,24 +279,24 @@ func (r *Runner) collectSwapped(ctx context.Context, req Request, rec *touch.Rec
 	started := r.Now().UTC()
 	bi, err := r.blockInput(ctx, req)
 	if err != nil {
-		return Response{}, true, r.fail(ctx, req, bi, started, err)
+		return Response{}, true, r.fail(ctx, req, bi, started, err, ranBy(Handler{Kind: KindLambda}, rec))
 	}
 	h, err := r.pick(ctx, bi)
 	if err != nil {
-		return Response{}, true, r.fail(ctx, req, bi, started, err)
+		return Response{}, true, r.fail(ctx, req, bi, started, err, ranBy(Handler{Kind: KindLambda}, rec))
 	}
 	if h.Collect == nil {
 		return Response{}, false, nil
 	}
 	out, err := h.Collect(ctx, bi)
 	if err != nil {
-		return Response{}, true, r.fail(ctx, req, bi, started, err)
+		return Response{}, true, r.fail(ctx, req, bi, started, err, ranBy(h, rec))
 	}
 	resp, err := r.write(ctx, req, bi, out, started, ranBy(h, rec))
 	return resp, true, err
 }
 
-func (r *Runner) fail(ctx context.Context, req Request, bi *BlockInput, started time.Time, cause error) error {
+func (r *Runner) fail(ctx context.Context, req Request, bi *BlockInput, started time.Time, cause error, by ranOn) error {
 	err := classify(cause)
 	var t *BlockTransient
 	if errors.As(err, &t) {
@@ -310,7 +310,11 @@ func (r *Runner) fail(ctx context.Context, req Request, bi *BlockInput, started 
 			_ = r.writeObject(ctx, OutputKey(req.Input.RunID, req.Block), raw)
 		}
 	}
-	_ = r.Store.SetBlock(ctx, req.Input, req.Block, mr.BlockState{State: mr.RunFailed, Sentence: words})
+	st := mr.BlockState{State: mr.RunFailed, Sentence: words}
+	if touches := by.rec.List(); by.kind != "" || len(touches) > 0 {
+		st.Ran = &mr.Ran{Kind: by.kind, Resource: by.resource, Touches: touches}
+	}
+	_ = r.Store.SetBlock(ctx, req.Input, req.Block, st)
 	_ = r.publishBlock(ctx, req.Input.RecipeID, req.Block, Envelope{}, nil, true)
 	return err
 }

@@ -154,6 +154,7 @@ func TestAFixtureFlowRunsEndToEndWithStubBlocks(t *testing.T) {
 }
 
 func TestAnUndeclaredReadFailsTheBlock(t *testing.T) {
+	t.Setenv("AWS_LAMBDA_FUNCTION_NAME", "ceap-test-blockrun")
 	g := newRig(t)
 	rec := loadFixture(t, "retail-repeat-buyers")
 	g.live(t, rec)
@@ -166,6 +167,10 @@ func TestAnUndeclaredReadFailsTheBlock(t *testing.T) {
 	}
 	if !strings.Contains(g.objects.Objects[OutputKey("r-undeclared", mr.BlockSelect)], `"kind":"permanent"`) {
 		t.Fatal("the failed block wrote no error output")
+	}
+	run, err := g.store.GetRun(context.Background(), rec.RecipeID, mr.FlowScore, "r-undeclared")
+	if err != nil || run.Blocks[mr.BlockSelect].Ran == nil || run.Blocks[mr.BlockSelect].Ran.Resource != "ceap-test-blockrun" {
+		t.Fatalf("a failed block's record names what ran it: %v %+v", err, run.Blocks[mr.BlockSelect])
 	}
 	if g.metrics.Sum("Failures") != 1 || g.metrics.Sum(MetricFlowBad) != 1 {
 		t.Fatalf("failures %v flow %v", g.metrics.Sum("Failures"), g.metrics.Sum(MetricFlowBad))
