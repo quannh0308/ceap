@@ -32,7 +32,11 @@ func TestADiagramDrawsOnlyWhatTheRunRecordNames(t *testing.T) {
 			mr.BlockFilter:  {State: "passed", In: 10, Out: 9, Sentence: "Kept 9.", Ran: withTouches(touch.Touch{Service: "DynamoDB", Resource: "ceap-dev"})},
 		}}
 	in := &FlowInput{Stage: "dev", Family: home.Family{ID: "f"}, Now: flowNow, Engineer: true, Recipes: []RecipeFlow{{ID: "r", Title: "R", Units: "orders", Runs: []mr.Run{run}}}}
-	d := recipeFlowNamed(ReadFlows(context.Background(), &fakeLive{states: liveStates()}, in), "recipe-score:r").Diagram
+	f := recipeFlowNamed(ReadFlows(context.Background(), &fakeLive{states: liveStates()}, in), "recipe-score:r")
+	if f.Steps[6].Group != GroupSend || f.Steps[6].Block != mr.BlockSend {
+		t.Fatalf("a step the run never reached keeps its stage: %+v", f.Steps[6])
+	}
+	d := f.Diagram
 	if d == nil || d.Machine != "ceap-dev-recipe-score" || d.MachineState != NodeInUse {
 		t.Fatalf("%+v", d)
 	}

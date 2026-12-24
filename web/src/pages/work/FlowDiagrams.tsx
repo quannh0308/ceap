@@ -138,10 +138,16 @@ function Machine({ d, steps, rowAnchor }: { d: Diagram; steps: DiagramNode[]; ro
     <div className={`arch-machine${d.machineState === 'proposed' ? ' arch-proposed' : ''}`}>
       <p className="arch-machine-title"><AwsIcon name="sfn" size={20} /> {d.machine ? <>{serviceName('sfn')} <code>{d.machine}</code></> : 'Steps'}</p>
       <ol className="arch-steps">
-        {steps.map((n) => <li key={n.id}><Node n={n} label={`${(n.step ?? 0) + 1}. ${n.service ? `on ${serviceName(n.service)}` : 'not recorded'}`} target={rowAnchor(n.step ?? 0)} /></li>)}
+        {steps.map((n) => <li key={n.id}><Node n={n} label={`${(n.step ?? 0) + 1}. ${ranWords(n)}`} target={rowAnchor(n.step ?? 0)} /></li>)}
       </ol>
     </div>
   );
+}
+
+/** ranWords says what ran a step node, or why nothing is named: the run never reached it, or its record names nothing. */
+function ranWords(n: DiagramNode): string {
+  if (n.service) return `on ${serviceName(n.service)}`;
+  return n.detail === 'not run' ? 'did not run' : 'not recorded';
 }
 
 function Legend() {

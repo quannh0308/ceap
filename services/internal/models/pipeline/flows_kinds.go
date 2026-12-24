@@ -706,7 +706,7 @@ func (r *flowReader) recipeFlow(rf *RecipeFlow, flow string, runs []modelrecipe.
 		blocks = eventBlocks
 	}
 	for i, b := range blocks {
-		f.Steps[i].Block = b
+		f.Steps[i].Block, f.Steps[i].Group = b, blockGroups[b]
 		f.Steps[i].Link = RecipeFlowLink(r.in.Family.ID, rf.ID, b)
 		f.Steps[i].Name = plain.Units(f.Steps[i].Name, rf.Units)
 	}
