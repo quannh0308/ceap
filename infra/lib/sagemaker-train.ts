@@ -75,7 +75,7 @@ export class SageMakerTrain extends Construct {
   private buildCache(config: StageConfig, bucket: string): codebuild.Project {
     const bases = cachedBases();
     const commands = Object.entries(bases).flatMap(([name, b]) => [
-      `python3 -c "from huggingface_hub import snapshot_download as s; s('${b.repo}', revision='${b.revision}', local_dir='/tmp/${name}', allow_patterns=${JSON.stringify(b.files)})"`,
+      `python3 -c "from huggingface_hub import snapshot_download as s; s('${b.repo}', revision='${b.revision}', local_dir='/tmp/${name}', allow_patterns=[${b.files.map((f) => `'${f}'`).join(', ')}])"`,
       `echo '${JSON.stringify({ repo: b.repo, revision: b.revision, licence: b.licence })}' > /tmp/${name}/ceap-base.json`,
       `rm -rf /tmp/${name}/.cache`,
       `aws s3 sync /tmp/${name} s3://${bucket}/${MODEL_CACHE_PREFIX}/${name}/ --delete --only-show-errors`,
