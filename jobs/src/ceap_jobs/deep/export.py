@@ -143,6 +143,17 @@ def pick_features(
     return kept, dropped
 
 
+def blocked_baseline(columns: list[str], spec: dict[str, Any], condition: str) -> list[str]:
+    """The category columns a baseline may not rate: a leakage column or a column of the label
+    condition would give the baseline the label, unless the recipe's own rule names it."""
+    from ceap_jobs.brain.generic import safe_name
+
+    named = {str(c) for c in (spec.get("rule") or {}).get("columns") or []}
+    banned = ({str(c) for c in spec.get("leakage") or []} | condition_columns(condition)) - named
+    keys = {f"k_{safe_name(c)}" for c in banned}
+    return [c for c in columns if c in keys]
+
+
 RULE_WORDS = {
     "leakage": "it is a leakage column",
     "label": "the label condition reads it",
@@ -265,6 +276,7 @@ def feature_rows(
     why = "" if media else refusal(spec, time, names, dropped)
     if why:
         raise BlockError(why)
+    rows = rows.drop(*blocked_baseline(rows.columns, spec, source["condition"]))
     rows = apply_rule(build_rule(spec, rows.where(sf.col("window") == "train")), rows)
     rows = join_media(ctx.spark, rows, source, media)
     key = sf.concat_ws(

@@ -191,3 +191,10 @@ def test_rows_that_repeat_a_row_id_collapse_to_one_and_the_same_one(spark: Spark
     assert sorted(r["row_id"] for r in once.collect()) == ["a", "b"]
     flipped = spark.createDataFrame(list(reversed(rows.collect())), rows.schema)
     assert sorted(once.collect()) == sorted(export.one_row_per_id(flipped).collect())
+
+
+def test_a_baseline_may_not_rate_a_label_or_leakage_column_unless_the_rule_names_it() -> None:
+    columns = ["k_k_symbol", "k_type", "k_arrived_at", "k_flag", "r_amount"]
+    spec = {"leakage": ["arrived_at"], "rule": {"kind": "flag", "columns": ["flag"]}}
+    got = export.blocked_baseline(columns, spec, "k_symbol = 'SIPO' OR flag = 1")
+    assert got == ["k_k_symbol", "k_arrived_at"]

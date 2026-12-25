@@ -1524,6 +1524,8 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
     `t_hour` and `t_weekday`, does not count) and the recipe has no text, image or video input, the export fails
     before any training job starts. The reason names the feature columns the recipe lists, each feature left out and
     its rule, the leakage columns and what is left.
+  - The baseline rule never rates a leakage column or a column of the label condition (unless the recipe's own rule
+    names it), so the gate does not compare the model with the label itself.
   - Each `row_id` is written once. Rows that share an entity key and label time (so the same `row_id`) collapse to
     the one whose values hash lowest, so the same data always keeps the same row; the count removed is in the
     manifest (`repeats`) and the block sentence. If a repeated `row_id` is still found in a window, the export fails
