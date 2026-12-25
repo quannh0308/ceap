@@ -126,7 +126,8 @@ export class SageMakerRoles extends Construct {
       actions: ['iam:CreateRole'], resources: [rolePath],
       conditions: { StringEquals: { 'iam:PermissionsBoundary': this.boundary.managedPolicyArn } },
     }));
-    fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['iam:GetRole', 'iam:GetRolePolicy', 'iam:PutRolePolicy', 'iam:TagRole'], resources: [rolePath] }));
+    fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['iam:PutRolePolicy', 'iam:TagRole'], resources: [rolePath] }));
+    fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['iam:GetRole', 'iam:GetRolePolicy'], resources: [rolePath, `arn:aws:iam::${config.account}:role/ceap-${config.stage}-sm-*`] }));
     fn.addToRolePolicy(new iam.PolicyStatement({ actions: ['iam:ListRoles'], resources: ['*'] }));
     new events.Rule(this, 'Daily', { ruleName: `ceap-${config.stage}-sm-broker-daily`, schedule: events.Schedule.cron({ minute: '20', hour: '3' }), targets: [new targets.LambdaFunction(fn)] });
     Validations.of(fnRole).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'The broker reaches only roles on the stage SageMaker path; ListRoles takes *.' });
