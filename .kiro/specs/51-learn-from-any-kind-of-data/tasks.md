@@ -79,7 +79,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     `question` and the numbers.
   - _Requirements: 17, 15_
 
-- [ ] 51i. Integrator: shared files and stubs
+- [x] 51i. Integrator: shared files and stubs (done 2026-12-25 on dev at dc375ae9: a pinned SageMaker candidate ran Preflight, the Map, reserve, the fixture task, settle and the judge step; the Glue train on another family gave the same numbers as its earlier runs)
   - Recipe feature `inputKind`, learner and backend pins with refusal;
     contracts `card.json` (AX's `ModelView` parts plus the 51 fields),
     `train.json` with `candidates[]`, `backend.json`; `contract.py`.
