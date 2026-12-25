@@ -69,3 +69,31 @@ func TestEveryScrubbedBlockErrorIsLoggedRawFirst(t *testing.T) {
 		t.Errorf("CEAP's own clean words were logged as raw: %s", buf.String())
 	}
 }
+
+// TestARunFailureTheOwnerReadsInWordsIsLoggedRawWithItsBlock covers the finish path: a Step Functions cause the owner
+// reads reworded is written raw to the log with the run and the block that stopped.
+func TestARunFailureTheOwnerReadsInWordsIsLoggedRawWithItsBlock(t *testing.T) {
+	g := newRig(t)
+	ctx := context.Background()
+	rec := mr.Recipe{Schema: mr.Schema, RecipeID: "subs-fin", Family: "telco", Table: "subs", Purpose: mr.PurposeClassify}
+	if err := g.store.PutVersion(ctx, rec, mr.Version{Version: 1, MadeBy: "owner", MadeHow: "person"}); err != nil {
+		t.Fatal(err)
+	}
+	in := mr.FlowInput{RecipeID: rec.RecipeID, RecipeVersion: 1, Flow: mr.FlowTrain, Mode: mr.ModeRun, RunID: "r-fin", Trigger: mr.TriggerManual}
+	if _, err := g.store.StartRun(ctx, in, mr.Pointer{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.store.SetBlock(ctx, in, mr.BlockData, mr.BlockState{State: mr.RunPassed}); err != nil {
+		t.Fatal(err)
+	}
+	buf := captureLog(t)
+	raw := `{"Error":"States.TaskFailed","Cause":"IndexError: list index out of range at /tmp/glue-1/job.py"}`
+	if _, err := g.r.Handle(ctx, Request{Op: OpFinish, Input: in, Execution: "x", State: mr.RunFailed, Error: []byte(raw)}); err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"IndexError: list index out of range at /tmp/glue-1/job.py", `"run":"r-fin"`, `"block":"features"`} {
+		if !strings.Contains(buf.String(), want) {
+			t.Errorf("the log lacks %q: %s", want, buf.String())
+		}
+	}
+}
