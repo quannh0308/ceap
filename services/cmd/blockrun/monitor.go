@@ -249,7 +249,7 @@ func recipeHealth(b *runner.BlockInput, data, found map[string]any, words string
 	}
 	r.State, r.Reason = health.Judge(units, r.Flags, before, features)
 	if _, gain := found["liveGain"]; r.Drift.Prediction == nil && len(features) == 0 && !gain && r.State == health.Healthy {
-		r.State, r.Reason = health.NotMonitored, "nothing was read on this data version: "+unreadReason(words)
+		r.State, r.Reason = health.NotMonitored, unreadReason(words)
 	}
 	return r
 }

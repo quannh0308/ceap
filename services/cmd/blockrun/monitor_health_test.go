@@ -54,7 +54,7 @@ func TestRecipeHealthCarriesTheEmbedJobsShares(t *testing.T) {
 		t.Fatalf("tabular %+v", tabular)
 	}
 	unread := recipeHealth(b, map[string]any{"dataVersion": float64(7)}, map[string]any{"flag": false}, "The champion stores no score reference yet, so drift is not read.", 1000, none, nil)
-	if unread.State != health.NotMonitored || unread.Reason != "nothing was read on this data version: the champion stores no score reference yet, so drift is not read" {
+	if unread.State != health.NotMonitored || unread.Reason != "the champion stores no score reference yet, so drift is not read" {
 		t.Fatalf("a monitor that read nothing reads %s: %s", unread.State, unread.Reason)
 	}
 }
