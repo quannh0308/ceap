@@ -28,7 +28,7 @@ export class SageMakerNetwork extends Construct {
   constructor(scope: Construct, id: string, readonly props: SageMakerNetworkProps) {
     super(scope, id);
     const flowLogs = new logs.LogGroup(this, 'FlowLogs', {
-      logGroupName: `/ceap/${props.config.stage}/sagemaker-network`, retention: logs.RetentionDays.ONE_MONTH,
+      logGroupName: `ceap-${props.config.stage}-sagemaker-network`, retention: logs.RetentionDays.ONE_MONTH,
       removalPolicy: props.config.removal === 'retain' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
     this.vpc = new ec2.Vpc(this, 'Vpc', {

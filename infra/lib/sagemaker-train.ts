@@ -1,17 +1,21 @@
 import * as fs from 'fs';
 import * as path from 'path';
-import { Duration, RemovalPolicy, Validations } from 'aws-cdk-lib';
+import { Duration, Fn, RemovalPolicy, Validations } from 'aws-cdk-lib';
 import * as codebuild from 'aws-cdk-lib/aws-codebuild';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
-import { Asset } from 'aws-cdk-lib/aws-s3-assets';
+import * as s3 from 'aws-cdk-lib/aws-s3';
+import * as s3deploy from 'aws-cdk-lib/aws-s3-deployment';
+import { acknowledgeDeploymentLambda } from './web-config';
 import { Construct } from 'constructs';
 import { StageConfig } from './stage-config';
 
 const DEEP = path.join(__dirname, '..', '..', 'jobs', 'src', 'ceap_jobs', 'deep');
 export const MODEL_CACHE_PREFIX = 'model-cache';
+/** Every code bundle a deploy publishes stays under this prefix, so a job planned before a deploy still reads its own. */
+export const CODE_PREFIX = 'sagemaker-code';
 
 /** The pinned AWS images of SageMaker jobs, by role, each with its digest; deep/images.json is their one source. */
 export function pinnedImages(): Record<string, string> {
@@ -48,7 +52,8 @@ export interface SageMakerTrainProps {
  * jobs in the private network never reach the internet.
  */
 export class SageMakerTrain extends Construct {
-  readonly code: Asset;
+  readonly codeUri: string;
+  readonly codeKeys: string;
   readonly cacheBuild: codebuild.Project;
   readonly cacheUri: string;
 
@@ -56,14 +61,23 @@ export class SageMakerTrain extends Construct {
     super(scope, id);
     const { config } = props;
     const bucket = artifactsBucketName(config);
-    this.code = new Asset(this, 'Code', {
-      path: path.join(__dirname, '..', '..', 'jobs', 'src'),
-      exclude: ['**/__pycache__', '**/*.pyc', '**/*.egg-info'],
+    const copy = new s3deploy.BucketDeployment(this, 'Code', {
+      sources: [s3deploy.Source.asset(path.join(__dirname, '..', '..', 'jobs', 'src'), { exclude: ['**/__pycache__', '**/*.pyc', '**/*.egg-info'] })],
+      destinationBucket: s3.Bucket.fromBucketName(this, 'Artifacts', bucket),
+      destinationKeyPrefix: `${CODE_PREFIX}/`,
+      extract: false,
+      prune: false,
+      retainOnDelete: true,
+      memoryLimit: 512,
     });
+    copy.handlerRole.addToPrincipalPolicy(artifactsKeyUse(config, ['kms:Decrypt', 'kms:GenerateDataKey', 'kms:Encrypt']));
+    acknowledgeDeploymentLambda(copy);
+    this.codeUri = `s3://${bucket}/${CODE_PREFIX}/${Fn.select(0, copy.objectKeys)}`;
+    this.codeKeys = `arn:aws:s3:::${bucket}/${CODE_PREFIX}/*`;
     this.cacheUri = `s3://${bucket}/${MODEL_CACHE_PREFIX}`;
     this.cacheBuild = this.buildCache(config, bucket);
     if (props.blockRun) {
-      props.blockRun.addEnvironment('CEAP_SM_CODE_URI', this.code.s3ObjectUrl);
+      props.blockRun.addEnvironment('CEAP_SM_CODE_URI', this.codeUri);
       props.blockRun.addEnvironment('CEAP_SM_CACHE', this.cacheUri);
       props.blockRun.addEnvironment('CEAP_SM_IMAGES', JSON.stringify(pinnedImages()));
       props.blockRun.addToRolePolicy(new iam.PolicyStatement({ actions: ['servicequotas:GetServiceQuota', 'servicequotas:ListServiceQuotas'], resources: ['*'] }));
@@ -81,7 +95,7 @@ export class SageMakerTrain extends Construct {
       `aws s3 sync /tmp/${name} s3://${bucket}/${MODEL_CACHE_PREFIX}/${name}/ --delete --only-show-errors`,
     ]);
     const logGroup = new logs.LogGroup(this, 'CacheLogs', {
-      logGroupName: `/ceap/${config.stage}/sagemaker-cache`, retention: logs.RetentionDays.ONE_MONTH,
+      logGroupName: `ceap-${config.stage}-sm-cache`, retention: logs.RetentionDays.ONE_MONTH,
       removalPolicy: config.removal === 'retain' ? RemovalPolicy.RETAIN : RemovalPolicy.DESTROY,
     });
     const project = new codebuild.Project(this, 'Cache', {

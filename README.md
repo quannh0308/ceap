@@ -122,7 +122,9 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
 - Embeddings (built 2026-12-25): text, images and video become 1024-number embeddings, each value once by its
   content hash; a personal value in a text is masked first and the rest embedded; each column gets groups, languages
   and an `embedding_share` drift item.
-- SageMaker training: planned.
+- SageMaker training (built 2026-12-25 on dev): XGBoost on a whole train window of any size, binary or multi-class,
+  and a fine-tune of a cached text base, in a private network with no internet, one role per family, the quota
+  checked before any spend and one slot per job.
 - Backend rule, split and judge step (built 2026-12-25): one rule reads only the purpose, the input kinds, the label's
   number of values and the sizes, and picks today's Glue flow or the candidates; data with no event time splits by a
   seeded hash of each object; one judge step judges every candidate with today's gate code on the same test rows,

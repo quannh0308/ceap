@@ -7,7 +7,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as logs from 'aws-cdk-lib/aws-logs';
 import { Construct } from 'constructs';
 import { StageConfig } from './stage-config';
-import { artifactsBucketName, artifactsKeyUse, MODEL_CACHE_PREFIX, SageMakerTrain } from './sagemaker-train';
+import { artifactsBucketName, artifactsKeyUse, CODE_PREFIX, MODEL_CACHE_PREFIX, SageMakerTrain } from './sagemaker-train';
 import { SageMakerNetwork } from './sm-network';
 
 export const IMAGE_REGISTRIES = ['683313688378', '763104351884'];
@@ -73,8 +73,7 @@ export class SageMakerRoles extends Construct {
     const reads = [`${bucket}/sagemaker/*`, `${bucket}/${MODEL_CACHE_PREFIX}/*`, `${landing}/*`];
     const listed = [bucket, landing];
     if (train) {
-      reads.push(train.code.bucket.arnForObjects(train.code.s3ObjectKey));
-      listed.push(train.code.bucket.bucketArn);
+      reads.push(train.codeKeys);
     }
     return [
       new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: reads }),
@@ -99,7 +98,7 @@ export class SageMakerRoles extends Construct {
   }
 
   private makeBroker(bucket: string): lambda.Function {
-    const { config, train } = this.props;
+    const { config } = this.props;
     const rolePath = `arn:aws:iam::${config.account}:role${familyRolePath(config)}*`;
     const logGroup = new logs.LogGroup(this, 'BrokerLogs', { logGroupName: `/aws/lambda/${brokerName(config)}`, retention: logs.RetentionDays.ONE_MONTH });
     const fnRole = new iam.Role(this, 'BrokerRole', { roleName: brokerName(config), assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
@@ -118,7 +117,7 @@ export class SageMakerRoles extends Construct {
       environment: {
         CEAP_STAGE: config.stage, CEAP_ACCOUNT: config.account, CEAP_ARTIFACTS_BUCKET: artifactsBucketName(config),
         CEAP_SM_BOUNDARY: this.boundary.managedPolicyArn, CEAP_ARTIFACTS_KEY: `alias/ceap-${config.stage}`,
-        CEAP_SM_CODE_ARN: train ? train.code.bucket.arnForObjects(train.code.s3ObjectKey) : `${bucket}/sagemaker-code/*`,
+        CEAP_SM_CODE_ARN: `${bucket}/${CODE_PREFIX}/*`,
         CEAP_SM_CACHE_PREFIX: MODEL_CACHE_PREFIX,
       },
     });

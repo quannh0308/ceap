@@ -1447,8 +1447,9 @@ Lane K fills this.
   columns, classes, rows per window, split, codes). Every row carries `row_id`, SHA-256 of the entity key and label
   time.
 - **Jobs (`services/cmd/blockrun/sagemaker.go`).** One `CreateTrainingJob` request per candidate, run by the
-  state machine's `createTrainingJob.sync`. The code is the `jobs/src` zip as a CDK asset in a `code` channel,
-  unpacked by `ContainerEntrypoint`; the export windows, the manifest and, for a fine-tune, the cached base are
+  state machine's `createTrainingJob.sync`. The code is the `jobs/src` zip, which every deploy adds under
+  `sagemaker-code/` in the artifacts bucket and never removes, in a `code` channel, unpacked by `ContainerEntrypoint`;
+  a job planned before another deploy still reads its own bundle; the export windows, the manifest and, for a fine-tune, the cached base are
   channels too. Learners: `xgboost` and `embed_xgboost` run `deep/xgb.py` on `sagemaker-xgboost` 3.0-5,
   `embed_kmeans` runs `deep/segments.py` on the same image, `finetune` runs `deep/text.py` on the Hugging Face
   PyTorch training image on `ml.g5.xlarge`, then `ml.g4dn.xlarge`. Images are pinned by digest in

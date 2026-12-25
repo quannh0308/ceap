@@ -112,10 +112,10 @@ func FamilyPolicy(e Env, family string, recipes, objects []string) map[string]an
 	for _, o := range objects {
 		reads = append(reads, "arn:aws:s3:::"+strings.Trim(o, "/")+"/*")
 	}
-	codeBucket, codeKey, _ := strings.Cut(strings.TrimPrefix(e.CodeArn, "arn:aws:s3:::"), "/")
+	codeBucket, codeKeys, _ := strings.Cut(strings.TrimPrefix(e.CodeArn, "arn:aws:s3:::"), "/")
 	statements := []any{
 		statement([]string{"s3:GetObject"}, reads, nil),
-		statement([]string{"s3:ListBucket"}, []string{"arn:aws:s3:::" + codeBucket}, map[string]any{"StringEquals": map[string]any{"s3:prefix": codeKey}}),
+		statement([]string{"s3:ListBucket"}, []string{"arn:aws:s3:::" + codeBucket}, map[string]any{"StringLike": map[string]any{"s3:prefix": codeKeys}}),
 		statement([]string{"s3:PutObject", "s3:AbortMultipartUpload"}, writes, nil),
 		statement([]string{"s3:ListBucket"}, []string{bucket}, map[string]any{"StringLike": map[string]any{"s3:prefix": listed}}),
 		statement([]string{"kms:Decrypt", "kms:GenerateDataKey"}, []string{fmt.Sprintf("arn:aws:kms:*:%s:key/*", e.Account)},
