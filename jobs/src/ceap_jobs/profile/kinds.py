@@ -241,10 +241,13 @@ def labelled_days(df: DataFrame, names: list[str], label: str) -> dict[str, int]
 
 
 def find_event_time(
-    profiles: list[Profiled], file_columns: set[str], labelled: dict[str, int] | None = None
+    profiles: list[Profiled],
+    file_columns: set[str],
+    labelled: dict[str, int] | None = None,
+    unlabelled: str = "no label is set yet",
 ) -> tuple[str | None, str]:
     least = int(load_settings()["eventTimeDays"])
-    rows = "labelled rows" if labelled is not None else "all rows, as no label is set yet"
+    rows = "labelled rows" if labelled is not None else f"all rows, as {unlabelled}"
     times = [
         (
             labelled.get(p.column_name, 0) if labelled is not None else count_days(p.rows_per_day),
@@ -384,7 +387,8 @@ def record(
             if p.data_type.startswith(TIME_TYPES) and p.column_name != label
         ]
         labelled = labelled_days(df, [t for t in times if t not in files], label)
-    event_time, why_time = find_event_time(found, files, labelled)
+    unlabelled = f"the label column {label} is not in the table" if label else "no label is set yet"
+    event_time, why_time = find_event_time(found, files, labelled, unlabelled)
     table = source.rsplit(".", 1)[-1]
     doc = kinds_doc(table, version, kinds, event_time, props)
     write_table(spark, f"{source}__kinds", doc, why_time)

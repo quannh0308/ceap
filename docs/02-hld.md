@@ -1401,7 +1401,8 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
     (lane K asks the integrator for that read right; until then the column stays `tabular` with the S3 error).
   - The event-time column is the time column with the most distinct days, at least 20. With a label column
     (`--label_column` or the table property `ceap.label_column`) only labelled rows count and the label itself
-    is never event time; with no label set yet, every non-empty row counts and the reason says so. Columns that
+    is never event time; with no label set yet, or a label column that is not in the table, every non-empty row
+    counts and the reason says which. Columns that
     describe the files of an object load (for example `modified`) are never event time. The split counts the
     days again on labelled rows.
   - Out: `ds_<id>__kinds` (one row per column and data version, plus one table row with the event-time reason) and
@@ -1414,10 +1415,15 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   - each object is probed with ranged reads in the executors: `content_type` from magic bytes, `bytes`, image
     `width` and `height` (PNG, JPEG, GIF, BMP, WebP, TIFF, HEIF, AVIF), video `duration_seconds`,
     `frames_per_second`, `width`, `height` (MP4 and QuickTime from the `moov` box, AVI from its main header);
-  - an object is kept only when its kind's probe reads everything that kind needs (an image's width and height;
-    a clip's length, frame rate, width and height). A cut file with valid first bytes, or a container the probe
-    cannot measure (WebM, MPEG, FLV today), is skipped with the reason in words, for example "cannot read the
-    width and height of this jpeg image";
+  - an object is kept only when the whole file is present and readable, not just its header: its kind's facts
+    are read (an image's width and height; a clip's length, frame rate, width and height) and its body checks
+    out. PNG chunks pass their checksums up to IEND and the image data inflates to the size the header gives;
+    JPEG segments reach the scan and the end marker; GIF blocks reach the trailer with at least one image;
+    BMP, WebP and AVI sizes equal the object size; TIFF strips and HEIF/AVIF boxes fit in the file; MP4 and
+    QuickTime boxes cover the file and a bounded sample of 64 chunk offsets lies inside the media data. Images
+    are read whole up to 256 MB (`wholeImageBytes`); clips are checked with bounded header reads. A cut file, a
+    header with no body, a larger image, or a container CEAP cannot measure (WebM, MPEG, FLV today) is skipped
+    with the reason in words, for example "the file is not whole: its IDAT chunk runs past the end of the file";
   - an object it cannot open, a span on a non-video and a span past the clip are skipped and counted, up to 20 named
     in `objects.json`; a row key (`key` plus the span) that appears twice refuses the load; a prefix it cannot list
     refuses it with the S3 error;

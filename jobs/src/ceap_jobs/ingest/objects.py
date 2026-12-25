@@ -12,6 +12,7 @@ from pyspark.sql import DataFrame, Row, SparkSession
 from pyspark.sql import functions as sf
 from pyspark.sql import types as st
 
+from ceap_jobs.ingest import whole
 from ceap_jobs.ingest.job import (
     add_ingest_columns,
     apply_column_types,
@@ -298,7 +299,30 @@ def probe(s3: ObjectStore, uri: str) -> dict[str, Any]:
             **out,
             "reason": f"cannot open the {found.format} header: {type(e).__name__}: {e}"[:300],
         }
-    return {**out, "reason": missing(found, out)}
+    reason = missing(found, out)
+    if reason is None:
+        try:
+            reason = check_whole(r, found)
+        except Exception as e:  # noqa: BLE001 - a body that cannot be read is a skip, with the reason
+            reason = f"cannot read the whole file: {type(e).__name__}: {e}"[:300]
+    return {**out, "reason": reason}
+
+
+def box_list(data: bytes, start: int, end: int) -> list[tuple[str, int, int]]:
+    return list(boxes(data, start, end))
+
+
+def check_whole(r: Ranged, found: kinds.Sniff) -> str | None:
+    if found.kind == kinds.IMAGE:
+        cap = int(kinds.load_settings()["wholeImageBytes"])
+        if r.size > cap:
+            return f"it is {r.size} bytes, over the {cap} byte limit for reading an image whole"
+        why = whole.IMAGES[found.format](r.read(0, r.size))
+    elif found.format in ("mp4", "mov"):
+        why = whole.iso_video(r, find_moov(r) or b"", box_list)
+    else:
+        why = whole.avi(r)
+    return None if why is None else f"the file is not whole: {why}"
 
 
 def boto3_client() -> ObjectStore:

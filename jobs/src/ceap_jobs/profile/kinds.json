@@ -3,6 +3,7 @@
   "minValues": 100,
   "probeObjects": 200,
   "headBytes": 65536,
+  "wholeImageBytes": 268435456,
   "eventTimeDays": 20,
   "uriShare": 0.95,
   "kindShare": 0.5,

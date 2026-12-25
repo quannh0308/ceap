@@ -307,9 +307,11 @@ As revision 1, with these folds:
   (Requirement 1.6: the profile counts days over labelled rows when it is
   given the label column, and over all non-empty rows, said in words, when no
   label is set yet; lane J's split counts them again on labelled rows) and segment rows (Requirement 2.2). An object is kept only when the
-  probe of its kind reads all it needs (width and height of an image; length,
-  frame rate, width and height of a clip); otherwise it is skipped with the
-  reason. `profile/job.py`
+  whole file is present and readable: its kind's facts are read (width and
+  height of an image; length, frame rate, width and height of a clip) and its
+  body checks out against what its header declares (end markers, checksums,
+  sizes, chunk offsets inside the media data); otherwise it is skipped with
+  the reason. `profile/job.py`
   gets an append-only call; it is the profile job, not Glue training.
 - Lane E: video spans of at most 30 seconds go to `InvokeModel` on the
   multimodal model, longer ones to `StartAsyncInvoke` with segmentation,
