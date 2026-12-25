@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"github.com/quannh0308/ceap/services/internal/models/candidate"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"log/slog"
 	"net/http"
 
@@ -137,8 +138,11 @@ func MapError(err error) (int, gen.Error) {
 
 func writeError(w http.ResponseWriter, r *http.Request, err error) {
 	status, body := MapError(err)
-	if status >= http.StatusInternalServerError {
+	switch {
+	case status >= http.StatusInternalServerError:
 		slog.ErrorContext(r.Context(), "request failed", "path", r.URL.Path, "status", status, "error", err)
+	case plain.Scrub(body.Message) != body.Message:
+		slog.WarnContext(r.Context(), "request refused; the reply reads it in words", "path", r.URL.Path, "status", status, "error", err)
 	}
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(status)

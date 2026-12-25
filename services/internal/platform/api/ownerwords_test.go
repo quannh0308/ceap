@@ -1,10 +1,13 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
@@ -85,5 +88,25 @@ func TestTheHandlerAppliesTheReadRuleToAReplyNoHandlerScrubbed(t *testing.T) {
 	raw, _ := json.Marshal(body)
 	if code != http.StatusNotFound || rawInReply.Match(raw) || strings.Contains(string(raw), "executions/") || strings.Contains(string(raw), "NoSuchKey") {
 		t.Fatalf("%d %s", code, raw)
+	}
+}
+
+// TestARefusalTheReplyScrubsIsLoggedRawFirst: a 4xx whose message the read rule changes is written raw to the log
+// with its path, so the details the owner is pointed to exist; a refusal already in clean words is not logged.
+func TestARefusalTheReplyScrubsIsLoggedRawFirst(t *testing.T) {
+	var buf bytes.Buffer
+	old := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	t.Cleanup(func() { slog.SetDefault(old) })
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "/families/shop_orders/recipes/no-such", nil)
+	writeError(rec, req, fmt.Errorf("recipe no-such: RECIPE#no-such/VERSION#000001: %w", mr.ErrNotFound))
+	if rec.Code != http.StatusNotFound || !strings.Contains(buf.String(), "RECIPE#no-such/VERSION#000001") || !strings.Contains(buf.String(), "/recipes/no-such") {
+		t.Fatalf("the raw refusal was not logged: %d %s", rec.Code, buf.String())
+	}
+	buf.Reset()
+	writeError(rec, req, fmt.Errorf("block train of run r-9: %w", mr.ErrNotFound))
+	if buf.Len() != 0 {
+		t.Fatalf("a clean refusal was logged: %s", buf.String())
 	}
 }
