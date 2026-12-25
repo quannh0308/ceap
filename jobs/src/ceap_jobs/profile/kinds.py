@@ -1,17 +1,16 @@
 import argparse
 import json
+import pkgutil
 from collections import Counter
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from functools import cache
-from pathlib import Path
 from typing import Any, Protocol
 
 from pyspark.sql import DataFrame, SparkSession
 from pyspark.sql import functions as sf
 from pyspark.sql import types as st
 
-SETTINGS = Path(__file__).with_name("kinds.json")
 URI = r"^s3://[a-z0-9][a-z0-9.\-]{1,61}[a-z0-9]/.+"
 TIME_TYPES = ("date", "timestamp")
 TABULAR, TEXT, IMAGE, VIDEO = "tabular", "text", "image", "video"
@@ -63,7 +62,10 @@ class Profiled:
 
 @cache
 def load_settings() -> dict[str, Any]:
-    doc: dict[str, Any] = json.loads(SETTINGS.read_text())
+    body = pkgutil.get_data(__package__ or "ceap_jobs.profile", "kinds.json")
+    if body is None:
+        raise FileNotFoundError("ceap_jobs/profile/kinds.json is missing from the jobs library")
+    doc: dict[str, Any] = json.loads(body)
     return doc
 
 

@@ -1,6 +1,7 @@
 import json
 from collections.abc import Sequence
 from datetime import datetime, timedelta
+from pathlib import Path
 
 from pyspark.sql import SparkSession
 
@@ -116,3 +117,25 @@ def test_record_writes_the_table_with_event_time(spark: SparkSession) -> None:
     assert doc["eventTime"] == "at"
     table = spark.table("local.ceap.ds_kindsrec__kinds").where("data_version = 3")
     assert table.where("event_time AND column_name = 'at'").count() == 1
+
+
+def test_settings_load_from_a_zipped_library(tmp_path: Path) -> None:
+    import subprocess
+    import sys
+    import zipfile
+
+    src = Path(__file__).resolve().parents[2] / "src"
+    lib = tmp_path / "lib.zip"
+    with zipfile.ZipFile(lib, "w") as z:
+        for f in (src / "ceap_jobs").rglob("*"):
+            if f.suffix in (".py", ".json"):
+                z.write(f, f.relative_to(src))
+    code = "from ceap_jobs.profile import kinds; print(kinds.load_settings()['minValues'])"
+    out = subprocess.run(
+        [sys.executable, "-c", code],
+        env={"PYTHONPATH": str(lib)},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert out.stdout.strip() == "100"
