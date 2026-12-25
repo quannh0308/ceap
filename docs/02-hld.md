@@ -1429,15 +1429,19 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
       GIF blocks reach the trailer; BMP, WebP and AVI sizes equal the object size; every TIFF image directory,
       next-directory offset, tag value array and strip or tile lies inside the file; HEIF/AVIF and MP4/QuickTime
       boxes cover the file, and a sample of up to 64 MP4 chunk offsets lies inside the media data;
-    - decoding: an image is fully decoded with Pillow (every frame of a GIF), and any decoder error or warning,
-      such as a truncated file, means broken. A clip's first 8 frames, then one frame at 25%, 50% and 75% of
-      its length, are decoded with PyAV (FFmpeg) with error detection set to stop at the first error; reads are
-      1 MB ranges, so a long clip costs a few reads.
+    - decoding: an image is fully decoded with Pillow (every frame of a GIF); a decoder error, or a decoder
+      warning about a truncated or corrupt image or a decompression bomb, means broken. libjpeg only warns on
+      short or corrupt scan data and Pillow does not raise those warnings, so a JPEG is also decoded with
+      FFmpeg's mjpeg decoder set to stop at the first error, and a JPEG with no scan data before its end marker
+      is broken. A clip's first 8 frames, then one frame at 25%, 50% and 75% of its length, are decoded with
+      PyAV (FFmpeg) set to stop at the first error; reads are 1 MB ranges, so a long clip costs a few reads.
     Images are read whole up to 256 MB (`wholeImageBytes`). A cut file, a header with no body, a body that does
-    not decode, a larger image, a HEIF image (no decoder yet) or a container CEAP cannot measure (WebM, MPEG, FLV
-    today) is skipped with the reason in words, for example "the file is not whole: its image data does not
-    decode (broken data stream when reading image file)". Bytes that a decoder reads as a valid picture are kept:
-    raw pixels in BMP or uncompressed TIFF, and random VP8 data in a WebP, which libwebp and FFmpeg both decode;
+    not decode, a larger image, a HEIF image or a container CEAP cannot measure is skipped with the reason in
+    words, for example "the file is not whole: its image data does not decode (mjpeg: overread 8)".
+  - limits: a valid HEIF image is skipped, as CEAP has no HEIF decoder yet; WebM, MPEG and FLV clips are skipped,
+    as CEAP cannot measure them yet; bytes that every decoder reads as a valid picture can be kept: raw pixels in
+    a BMP or an uncompressed TIFF, random VP8 data in a WebP, and a change inside JPEG scan data that still forms
+    valid codes.
   - an object it cannot open, a span on a non-video and a span past the clip are skipped and counted, up to 20 named
     in `objects.json`; a row key (`key` plus the span) that appears twice refuses the load; a prefix it cannot list
     refuses it with the S3 error;

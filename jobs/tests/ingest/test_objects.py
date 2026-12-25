@@ -357,3 +357,37 @@ def test_a_truncation_warning_from_the_decoder_breaks_the_image() -> None:
     data = media.image("tif", 60, 40)
     s3 = FakeS3({f"s3://{BUCKET}/a.tif": data[:-1]})
     assert probe(s3, f"s3://{BUCKET}/a.tif")["reason"].startswith("the file is not whole:")
+
+
+def jpeg_cases() -> dict[str, bytes]:
+    good = media.image("jpg", 200, 150)
+    start = media.header_end("jpg", good)
+    scan = media.noise(len(good) - start - 2, 11).replace(b"\xff", b"\x12")
+    flip = bytearray(good)
+    mid = start + (len(good) - start) // 2
+    for q in range(mid, mid + 400):
+        if flip[q] != 0xFF and flip[q - 1] != 0xFF:
+            flip[q] = (flip[q] * 37 + 11) % 255
+    return {
+        "good": good,
+        "header_only": good[:start] + b"\xff\xd9",
+        "random_scan": good[:start] + scan + b"\xff\xd9",
+        "midflip": bytes(flip),
+    }
+
+
+@pytest.mark.parametrize(
+    ("case", "reason"),
+    [
+        (
+            "header_only",
+            "the file is not whole: it has no image data between its header and its end marker",
+        ),
+        ("random_scan", "the file is not whole: its image data does not decode"),
+        ("midflip", "the file is not whole: its image data does not decode"),
+    ],
+)
+def test_a_jpeg_whose_scan_is_missing_or_corrupt_is_skipped(case: str, reason: str) -> None:
+    s3 = FakeS3({f"s3://{BUCKET}/a.jpg": jpeg_cases()[case]})
+    got = probe(s3, f"s3://{BUCKET}/a.jpg")["reason"]
+    assert got.startswith(reason), got

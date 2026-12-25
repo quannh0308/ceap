@@ -459,8 +459,12 @@ its own subsection below.
 - **Images and video as data.** Point CEAP at a folder. With a manifest, its columns (labels, captions, segments of
   a clip) become normal columns; without one, CEAP lists the folder. Objects stay where they are. Each row carries the
   object's type, size, image size or clip length and frame rate. CEAP keeps a file only when the whole file is there
-  and decodes: every image is decoded in full, and a clip's first frames and three frames spread through it are
-  decoded. A cut file, a header with no body or a body that does not decode is skipped and named with the reason.
+  and decodes: every image is decoded in full (a JPEG by two decoders, one of them strict), and a clip's first
+  frames and three frames spread through it are decoded. A cut file, a header with no body or a body that does not
+  decode is skipped and named with the reason. Limits: a valid HEIF image is skipped, as CEAP has no HEIF decoder
+  yet; WebM, MPEG and FLV clips are skipped; bytes that every decoder reads as a valid picture can be kept (raw
+  pixels in a BMP or an uncompressed TIFF, random VP8 data in a WebP, a change inside JPEG scan data that still
+  forms valid codes).
 
 ### Embeddings (lane E)
 

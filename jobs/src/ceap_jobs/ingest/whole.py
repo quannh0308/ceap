@@ -11,6 +11,7 @@ FIRST_FRAMES = 8
 SPREAD = (0.25, 0.5, 0.75)
 BLOCK = 1 << 20
 MAX_IFDS = 64
+STRICT_SECOND = ("jpeg",)
 
 
 class Reader(Protocol):
@@ -71,6 +72,8 @@ def jpeg(data: bytes) -> str | None:
         return "it has no image data"
     if data[-2:] != b"\xff\xd9" or len(data) - at < 2:
         return "its image data does not reach the end marker"
+    if len(data) - at == 2:
+        return "it has no image data between its header and its end marker"
     return None
 
 
@@ -290,6 +293,13 @@ def decode_image(data: bytes, fmt: str) -> str | None:
         if fmt == "heif":
             return "CEAP has no decoder for HEIF images yet"
         return f"its image data does not decode ({plain(e)})"
+    if fmt in STRICT_SECOND:
+        why = decode_video(Whole(data))
+        return (
+            None
+            if why is None
+            else why.replace("a frame does not decode", "its image data does not decode")
+        )
     return None
 
 
