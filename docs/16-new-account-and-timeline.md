@@ -1,9 +1,8 @@
-# CEAP: stand up a new account and time CEAP on its own
-
-**Status:** 2026-12-20. A new dev account was stood up with section 1 on
-2026-12-20 (deploy, `admin` / `admin` sign-in, org move, no data). The
-timeline recorder and the driver have unit tests only; no run on a live stage
-has measured them yet.
+**Status:** 2026-12-25. The current dev stage is on account 693521547571
+(us-east-1), stood up with section 1 on 2026-12-25 and loaded through the
+upload path; the account before it (592791080864) is no longer the dev
+target. The timeline recorder and the driver have unit tests only; no run on a
+live stage has measured them yet.
 
 **Summary:** this page is the short path to a working `dev` stage on a
 brand-new account, with the `admin` / `admin` dev sign-in, and then the test
@@ -65,6 +64,15 @@ Run these from the repository root, signed in to the new account
    the same without `DRY=1`.
 8. **Check.** Open the `WebUrl` output of `ceap-dev-web`. The welcome page
    shows a user and password form on dev: `admin` / `admin` signs in.
+
+**New-account limits.** A brand-new account can start with a Lambda limit of
+10 concurrent runs for the whole account (`aws lambda get-account-settings`).
+Such an account cannot reserve concurrency for any function, so no CEAP
+function reserves any, and every stage deploys on it. The limit still
+throttles work: many uploads at once get `429` answers and slower jobs, so
+space them out, or ask AWS for the usual 1,000 before heavy loads. GPU
+training also needs SageMaker GPU quotas (`ml.g5.xlarge for training job
+usage`), which can be 1 or 0 on a new account.
 
 ## 2. Time CEAP on its own
 

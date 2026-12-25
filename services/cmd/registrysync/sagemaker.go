@@ -85,12 +85,26 @@ func (c *sageMaker) call(ctx context.Context, op string, in, out any) error {
 	return json.Unmarshal(raw, out)
 }
 
+// EnsureGroup makes the group unless it exists; a group another run made at the same moment counts as made.
 func (c *sageMaker) EnsureGroup(ctx context.Context, name, recipeID string) error {
 	if _, err := c.GroupRecipe(ctx, name); err == nil {
 		return nil
 	}
-	return c.call(ctx, "CreateModelPackageGroup", map[string]any{"ModelPackageGroupName": name, "ModelPackageGroupDescription": groupWords + recipeID,
+	err := c.call(ctx, "CreateModelPackageGroup", map[string]any{"ModelPackageGroupName": name, "ModelPackageGroupDescription": groupWords + recipeID,
 		"Tags": []map[string]string{{"Key": "ceap:recipe", "Value": recipeID}}}, nil)
+	if err != nil {
+		if _, again := c.GroupRecipe(ctx, name); again == nil {
+			return nil
+		}
+	}
+	return err
+}
+
+// packageToken is the client token of one package create: the same group, version and state give the same token, so
+// two runs that create the same package at once make it once.
+func packageToken(p mr.PackageSpec) string {
+	sum := sha256.Sum256([]byte(fmt.Sprintf("%s#%d#%s", p.Group, p.Version, p.Status)))
+	return hex.EncodeToString(sum[:])[:36]
 }
 
 func (c *sageMaker) GroupRecipe(ctx context.Context, name string) (string, error) {
@@ -193,7 +207,7 @@ func (c *sageMaker) describe(ctx context.Context, arn string) (mr.Package, error
 func (c *sageMaker) Create(ctx context.Context, p mr.PackageSpec) (string, error) {
 	types := []string{"text/csv", "application/json"}
 	var out struct{ ModelPackageArn string }
-	err := c.call(ctx, "CreateModelPackage", map[string]any{"ModelPackageGroupName": p.Group, "ModelApprovalStatus": p.Status,
+	err := c.call(ctx, "CreateModelPackage", map[string]any{"ModelPackageGroupName": p.Group, "ModelApprovalStatus": p.Status, "ClientToken": packageToken(p),
 		"ModelPackageDescription":    fmt.Sprintf("Model version %d of CEAP recipe %s", p.Version, p.RecipeID),
 		"CustomerMetadataProperties": mr.PackageMetadata(p.RecipeID, p.Version),
 		"InferenceSpecification": map[string]any{"Containers": []map[string]string{{"Image": p.Image, "ModelDataUrl": p.ModelDataURL}},

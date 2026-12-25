@@ -18,7 +18,7 @@ const template = Template.fromStack(stack);
 const statement = (s: object) => template.hasResourceProperties('AWS::IAM::Policy', { PolicyDocument: { Statement: Match.arrayWith([Match.objectLike(s)]) } });
 
 test('the sync is one function run after each move and once a day', () => {
-  template.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-registry-sync', ReservedConcurrentExecutions: 1 });
+  template.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-registry-sync', ReservedConcurrentExecutions: Match.absent() });
   template.hasResourceProperties('AWS::Events::Rule', { ScheduleExpression: 'cron(30 3 * * ? *)', Targets: [Match.objectLike({ Input: '{"check":"daily"}' })] });
   expect(registrySyncArn(testConfig)).toBe('arn:aws:lambda:eu-west-1:123456789012:function:ceap-test-registry-sync');
 });

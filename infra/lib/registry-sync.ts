@@ -29,7 +29,8 @@ export interface RegistrySyncProps {
 }
 
 // RegistrySync mirrors CEAP's model versions into SageMaker model packages, after each move and once a day, when it
-// sets back approvals changed outside CEAP. It is the only writer of package approval.
+// sets back approvals changed outside CEAP. It is the only writer of package approval. It reserves no concurrency, which
+// a new account cannot grant; two runs at once are safe because a package create is idempotent per group and version.
 export class RegistrySync extends Construct {
   readonly fn: lambda.Function;
 
@@ -47,7 +48,6 @@ export class RegistrySync extends Construct {
       role: this.createRole(props, name, logGroup),
       memorySize: 512,
       timeout: Duration.seconds(REGISTRY_SYNC_TIMEOUT_SECONDS),
-      reservedConcurrentExecutions: 1,
       logGroup,
       tracing: lambda.Tracing.ACTIVE,
       environment: { CEAP_STAGE: config.stage, CEAP_TABLE_NAME: stateTableName(config) },

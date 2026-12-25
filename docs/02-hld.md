@@ -1613,7 +1613,10 @@ them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md
   approval differs from that state was changed elsewhere: the next check sets it back and records it on the family's
   Quality tab as a "Model registry" page check, kept a week past the last check that found one.
 - **When it runs.** After each stored move, the post-move hook invokes the function without waiting; a failed hook
-  never undoes the move. A daily rule (03:30 UTC) runs every recipe with a package group.
+  never undoes the move. A daily rule (03:30 UTC) runs every recipe with a package group. The function reserves no
+  concurrency, which a new account with a Lambda limit of 10 cannot grant, so two runs can overlap: each package
+  create carries a client token from its group, version and state, so it is made once, and a group another run just
+  made counts as made.
   `infra/lib/registry-sync.ts` holds the function, its role (packages of the stage prefix only, no delete) and the
   rule.
 - **Lineage both ways.** `RecordLineage` (`modelrecipe/lineage.go`) files each trained version under

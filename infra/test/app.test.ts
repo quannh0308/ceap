@@ -29,3 +29,13 @@ test('every stack tags its resources with the stage, for the monthly cost check'
     expect(b.Properties.Tags).toEqual(expect.arrayContaining([{ Key: 'ceap:stage', Value: 'example' }]));
   }
 });
+
+test('no function reserves concurrency, so the stages deploy on a new account whose Lambda limit is 10', () => {
+  const app = new App({ context: { stage: 'example', apiAsset: fakeApiAsset(), mcpAsset: fakeApiAsset(), proposerAsset: fakeApiAsset(), arbiterAsset: fakeApiAsset(), executorAsset: fakeApiAsset(), scorerAsset: fakeApiAsset(), appsAsset: fakeApiAsset(), webDist: fakeApiAsset(), version: 'abc1234' } });
+  const assembly = buildApp(app).synth();
+  const fns = assembly.stacks.flatMap((s) => Object.values(Template.fromJSON(s.template).findResources('AWS::Lambda::Function')));
+  expect(fns.length).toBeGreaterThan(0);
+  for (const f of fns) {
+    expect(f.Properties.ReservedConcurrentExecutions).toBeUndefined();
+  }
+});

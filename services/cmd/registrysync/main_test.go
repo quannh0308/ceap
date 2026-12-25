@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -22,7 +23,10 @@ var groupNamePattern = regexp.MustCompile(`^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$`)
 type fakeAPI struct {
 	groups map[string]string
 	pkgs   map[string]map[string]any
+	tokens map[string]string
 	calls  []string
+	// raced makes the next group describe miss, as when another run creates the group in between.
+	raced bool
 }
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -44,7 +48,7 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 }
 
 func TestSageMakerClientRoundTrip(t *testing.T) {
-	api := &fakeAPI{groups: map[string]string{}, pkgs: map[string]map[string]any{}}
+	api := &fakeAPI{groups: map[string]string{}, pkgs: map[string]map[string]any{}, tokens: map[string]string{}}
 	srv := httptest.NewServer(api)
 	defer srv.Close()
 	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
@@ -85,13 +89,42 @@ func TestSageMakerClientRoundTrip(t *testing.T) {
 }
 
 func TestTheTrainingJobGivesItsArchiveAndImage(t *testing.T) {
-	srv := httptest.NewServer(&fakeAPI{groups: map[string]string{}, pkgs: map[string]map[string]any{}})
+	srv := httptest.NewServer(&fakeAPI{groups: map[string]string{}, pkgs: map[string]map[string]any{}, tokens: map[string]string{}})
 	defer srv.Close()
 	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
 	c.url = srv.URL
 	url, image, err := c.TrainingJob(context.Background(), "arn:aws:sagemaker:us-east-1:1:training-job/ceap-dev-j1")
 	if err != nil || url != "s3://b/ceap-dev-j1/output/model.tar.gz" || image != "img@sha256:7" {
 		t.Fatal(url, image, err)
+	}
+}
+
+func TestTwoRunsAtOnceMakeOneGroupAndOnePackage(t *testing.T) {
+	api := &fakeAPI{groups: map[string]string{}, pkgs: map[string]map[string]any{}, tokens: map[string]string{}}
+	srv := httptest.NewServer(api)
+	defer srv.Close()
+	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
+	c.url = srv.URL
+	ctx := context.Background()
+	if err := c.EnsureGroup(ctx, "ceap-dev-any", "any"); err != nil {
+		t.Fatal(err)
+	}
+	api.raced = true
+	if err := c.EnsureGroup(ctx, "ceap-dev-any", "any"); err != nil {
+		t.Fatalf("a group the other run made must count as made: %v", err)
+	}
+	spec := mr.PackageSpec{Group: "ceap-dev-any", RecipeID: "any", Version: 3, Image: "img@sha256:1", ModelDataURL: "s3://b/model.tar.gz", Status: mr.Approved, Description: "ceap set Approved: x"}
+	first, err := c.Create(ctx, spec)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := c.Create(ctx, spec)
+	if err != nil || second != first || len(api.pkgs) != 1 {
+		t.Fatalf("%s %s %d %v", first, second, len(api.pkgs), err)
+	}
+	spec.Version = 4
+	if third, err := c.Create(ctx, spec); err != nil || third == first || len(api.pkgs) != 2 {
+		t.Fatalf("another version is another package: %s %d %v", third, len(api.pkgs), err)
 	}
 }
 
@@ -122,11 +155,15 @@ func (f *fakeAPI) answer(op string, in map[string]any) (map[string]any, bool) {
 	switch op {
 	case "DescribeModelPackageGroup":
 		d, ok := f.groups[in["ModelPackageGroupName"].(string)]
-		if !ok {
+		if !ok || f.raced {
+			f.raced = false
 			return nil, false
 		}
 		out["ModelPackageGroupDescription"] = d
 	case "CreateModelPackageGroup":
+		if _, ok := f.groups[in["ModelPackageGroupName"].(string)]; ok {
+			return nil, false
+		}
 		f.groups[in["ModelPackageGroupName"].(string)] = in["ModelPackageGroupDescription"].(string)
 	case "ListModelPackageGroups":
 		if !groupNamePattern.MatchString(in["NameContains"].(string)) {
@@ -154,10 +191,7 @@ func (f *fakeAPI) answerPackages(op string, in map[string]any) map[string]any {
 		}
 		out["ModelPackageSummaryList"] = list
 	case "CreateModelPackage":
-		arn := "arn:aws:sagemaker:us-east-1:1:model-package/" + in["ModelPackageGroupName"].(string) + "/1"
-		in["ModelPackageArn"], in["LastModifiedTime"] = arn, 1.7669e9
-		f.pkgs[arn] = in
-		out["ModelPackageArn"] = arn
+		out["ModelPackageArn"] = f.createPackage(in)
 	case "DescribeModelPackage":
 		out = f.pkgs[in["ModelPackageName"].(string)]
 	case "DescribeTrainingJob":
@@ -168,4 +202,16 @@ func (f *fakeAPI) answerPackages(op string, in map[string]any) map[string]any {
 		p["ModelApprovalStatus"], p["ApprovalDescription"] = in["ModelApprovalStatus"], in["ApprovalDescription"]
 	}
 	return out
+}
+
+// createPackage keeps one package per client token, as SageMaker does for a repeated create.
+func (f *fakeAPI) createPackage(in map[string]any) string {
+	if arn, ok := f.tokens[in["ClientToken"].(string)]; ok {
+		return arn
+	}
+	arn := fmt.Sprintf("arn:aws:sagemaker:us-east-1:1:model-package/%s/%d", in["ModelPackageGroupName"], len(f.pkgs)+1)
+	f.tokens[in["ClientToken"].(string)] = arn
+	in["ModelPackageArn"], in["LastModifiedTime"] = arn, 1.7669e9
+	f.pkgs[arn] = in
+	return arn
 }

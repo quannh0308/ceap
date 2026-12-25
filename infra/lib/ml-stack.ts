@@ -61,6 +61,11 @@ export class MlStack extends Stack {
   readonly recipeEvents: RecipeEvents;
   readonly network: SageMakerNetwork;
 
+  /** The SageMaker network names its own two zones, so synth needs no zone lookup in the stage account. */
+  override get availabilityZones(): string[] {
+    return [`${this.region}a`, `${this.region}b`];
+  }
+
   constructor(scope: Construct, id: string, props: MlStackProps) {
     super(scope, id, props);
     const { config } = props;
