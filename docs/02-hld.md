@@ -1639,8 +1639,10 @@ A block app may name SageMaker instead of Glue (Requirement 11). Two runtimes:
 - `sagemaker-endpoint` fills the score block with an endpoint the owner runs in the same account and tags
   `ceap-app`. `endpointHandler` (`apps_endpoint.go`) sends the block's hashed copy, makes a contract call on the
   first 5 rows, and writes the reply where a Glue app writes its output, so the score check, the holdout trial and
-  promote apply unchanged. `runAppEndpoint` is the same contract call at install, on probe rows of the declared
-  columns. CEAP never creates, updates or deletes an app's endpoint.
+  promote apply unchanged. The contract call lives in `services/internal/platform/app/endpointcall`; the
+  upload and every recipe save (create or propose) run it on 5 probe rows before they store the app
+  (`platform/api/apps_endpoint_check.go`), and refuse with the reason. `runAppEndpoint` runs it by hand. Endpoint
+  names compare without case, and IAM denies `InvokeEndpoint` on `endpoint/ceap-*`. CEAP never creates, updates or deletes an app's endpoint.
 
 One role per install (`role/ceap/<stage>/app/<app>-<hash12>`, the hash of the family and the bundle SHA-256), made at run time by blockrun under the boundary
 `ceap-<stage>-app-boundary` (`infra/lib/app-roles.ts`). The role reads and writes only its own install's prefix,

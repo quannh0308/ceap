@@ -88,9 +88,7 @@ export class AppRoles extends Construct {
     blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'KeepAppBoundary', effect: iam.Effect.DENY,
       actions: ['iam:DeleteRolePermissionsBoundary', 'iam:PutRolePermissionsBoundary', 'iam:AttachRolePolicy', 'iam:UpdateAssumeRolePolicy'],
       resources: [appRolePathArn(config)] }));
-    blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'CallOwnerEndpoints', actions: ['sagemaker:InvokeEndpoint'],
-      resources: [`arn:aws:sagemaker:${config.region}:${config.account}:endpoint/*`],
-      conditions: { Null: { [`aws:ResourceTag/${APP_ENDPOINT_TAG}`]: 'false' } } }));
+    buildEndpointCallStatements(config).forEach((st) => blockRun.addToRolePolicy(st));
     blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'WriteEndpointReplies', actions: ['s3:PutObject'],
       resources: [artifacts.arnForObjects('block-out/*')] }));
     blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'ReadWindowExports', actions: ['s3:GetObject'],
@@ -101,6 +99,16 @@ export class AppRoles extends Construct {
       resources: [artifacts.arnForObjects(`${APP_RUNS_PREFIX}/*`)] }));
     Validations.of(blockRun.role ?? blockRun).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'Install roles are made at run time under role/ceap/<stage>/app/ with the app boundary; owner endpoints are matched by their ceap-app tag.' });
   }
+}
+
+/** buildEndpointCallStatements let a function call an owner's endpoint tagged ceap-app, never CEAP's own: the API runs the contract call at upload and recipe save, blockrun scores through it. */
+export function buildEndpointCallStatements(config: StageConfig): iam.PolicyStatement[] {
+  const endpoints = `arn:aws:sagemaker:${config.region}:${config.account}:endpoint`;
+  return [
+    new iam.PolicyStatement({ sid: 'CallOwnerEndpoints', actions: ['sagemaker:InvokeEndpoint'], resources: [`${endpoints}/*`],
+      conditions: { Null: { [`aws:ResourceTag/${APP_ENDPOINT_TAG}`]: 'false' } } }),
+    new iam.PolicyStatement({ sid: 'NeverCallCeapEndpoints', effect: iam.Effect.DENY, actions: ['sagemaker:InvokeEndpoint'], resources: [`${endpoints}/ceap-*`] }),
+  ];
 }
 
 /** denyOpenAppJobs refuses an app training job that is not network isolated, whatever role or request starts it. */

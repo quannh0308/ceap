@@ -319,9 +319,9 @@ approve mode `first_run` or `every_run`.
 
 ### SageMaker apps (milestone 51)
 
-**Status:** built and checked on dev 2026-12-25. An endpoint app is refused at upload when it names a `ceap-`
-endpoint, refused at install and in its trial when it replies in another shape, and judged by the holdout trial when
-it replies right. A training app gets its own role per install. Adding a training app to the train block's
+**Status:** built and checked on dev 2026-12-25. An endpoint app is refused at upload when it names a CEAP
+endpoint in any case, refused at upload and at recipe save when its endpoint does not answer or replies in another
+shape, and judged by the holdout trial when it replies right. A training app gets its own role per install. Adding a training app to the train block's
 candidate list waits for the candidate wiring of lanes S and J.
 
 A block app can name SageMaker instead of Glue. It ships no Python entry:
@@ -372,7 +372,8 @@ call sends JSON:
 ```
 
 `__h` is a salted hash of the unit key, fresh for each run; the other fields are the recipe's declared feature
-columns, and nothing else (no CEAP score, place or time). The endpoint replies with one finite score per row, a
+columns, and nothing else: never CEAP's score or the unit's own place and time fields (a declared feature such as
+days since the last order is sent). The endpoint replies with one finite score per row, a
 chance between 0 and 1 for a classify recipe:
 
 ```json
@@ -383,9 +384,16 @@ chance between 0 and 1 for a classify recipe:
 }
 ```
 
-At install CEAP makes a contract call on probe rows of the declared columns, and the first 5 rows of every run are
-a contract call too: a reply in another shape refuses the app before more rows are sent. The endpoint then faces the
-same holdout trial as a Glue score app, and it is used only when promote keeps it.
+**The contract call.** Every path that installs or attaches an endpoint app calls the endpoint first with 5 probe
+rows that carry only `__h` (a column the endpoint expects is missing, so it must score missing values): the upload
+(`POST /families/{id}/apps` answers 400) and every recipe save that names the app in any block, by create or
+propose (the save answers `saved: false` with the problem). No reply, a reply in another shape, or a classify score
+outside 0 to 1 refuses the app with the endpoint's name and the reason. The first 5 rows of every run are a contract
+call too, so an endpoint changed after install is refused before more rows are sent. The endpoint then faces the same
+holdout trial as a Glue score app, and it is used only when promote keeps it. CEAP compares endpoint names as
+SageMaker does, without case: `ceap-`, `CEAP-` or an ARN of a CEAP endpoint is refused at upload, the call code never
+sends to one, and IAM denies `InvokeEndpoint` on `endpoint/ceap-*`
+(`services/internal/platform/app/endpointcall/`).
 
 ## 3. What are the alternatives?
 

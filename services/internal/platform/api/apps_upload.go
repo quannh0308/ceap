@@ -42,6 +42,9 @@ func (s *Server) uploadBlockApp(ctx context.Context, req gen.UploadFamilyAppRequ
 	if err != nil {
 		return nil, err
 	}
+	if err := probeEndpointBundle(ctx, b); err != nil {
+		return nil, err
+	}
 	if err := s.deps.PinObjects.PutObject(ctx, app.BundleKey(b.App, b.SHA256), raw); err != nil {
 		return nil, err
 	}

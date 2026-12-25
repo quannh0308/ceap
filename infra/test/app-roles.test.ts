@@ -4,7 +4,7 @@ import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
-import { APP_ENDPOINT_TAG, AppRoles, appBoundaryName } from '../lib/app-roles';
+import { APP_ENDPOINT_TAG, AppRoles, appBoundaryName, buildEndpointCallStatements } from '../lib/app-roles';
 import { env, testConfig } from './helpers';
 
 type Statement = { Sid?: string; Effect: string; Action: string | string[]; Resource: unknown; Condition?: Record<string, Record<string, unknown>> };
@@ -71,6 +71,9 @@ test('blockrun calls an owner endpoint only when it is tagged and never creates,
   expect(call.Condition).toEqual({ Null: { [`aws:ResourceTag/${APP_ENDPOINT_TAG}`]: 'false' } });
   expect(text(bySid('ReadWindowExports').Resource)).toContain('/sagemaker/*');
   expect(text(bySid('ListWindowExports').Condition)).toContain('sagemaker/*');
+  const never = bySid('NeverCallCeapEndpoints');
+  expect(never.Effect).toBe('Deny');
+  expect(never.Resource).toBe(`arn:aws:sagemaker:${testConfig.region}:${testConfig.account}:endpoint/ceap-*`);
   const replies = bySid('WriteEndpointReplies');
   expect(actions(replies)).toEqual(['s3:PutObject']);
   expect(text(replies.Resource)).toContain('/block-out/*');
@@ -88,4 +91,10 @@ test('without the stack wiring it adds no resource', () => {
   const stack = new Stack(new App(), 'ceap-test-app-roles-bare', { env });
   new AppRoles(stack, 'AppRoles', { config: testConfig });
   expect(Object.keys(Template.fromStack(stack).toJSON().Resources ?? {})).toEqual([]);
+});
+
+test('the API runs the contract call with the same owner-endpoint grant and the ceap- deny', () => {
+  const sids = buildEndpointCallStatements(testConfig).map((st) => st.toStatementJson());
+  expect(sids.map((s) => s.Sid)).toEqual(['CallOwnerEndpoints', 'NeverCallCeapEndpoints']);
+  expect(sids.flatMap((s) => [s.Action].flat())).toEqual(['sagemaker:InvokeEndpoint', 'sagemaker:InvokeEndpoint']);
 });

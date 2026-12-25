@@ -271,7 +271,11 @@ func (s *Server) checkRecipe(ctx context.Context, family string, raw map[string]
 	if len(problems) == 0 && r.Purpose == mr.PurposeClassify {
 		problems = compileProblems(r, f)
 	}
-	return r, problems, nil
+	if len(problems) > 0 {
+		return r, problems, nil
+	}
+	problems, err = s.endpointProblems(ctx, r)
+	return r, problems, err
 }
 
 func compileProblems(r mr.Recipe, f home.Family) []mr.Problem {

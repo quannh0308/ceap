@@ -11,6 +11,7 @@ import (
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/platform/app/endpointcall"
 )
 
 // fakeEndpoint answers like an owner's endpoint: reply turns the rows it got into a reply body.
@@ -34,7 +35,7 @@ func (f *fakeEndpoint) InvokeEndpoint(_ context.Context, in *sagemakerruntime.In
 func goodReply(rows []map[string]any) any {
 	scores := make([]map[string]any, 0, len(rows))
 	for _, r := range rows {
-		scores = append(scores, map[string]any{HashedKey: r[HashedKey], "score": 0.25})
+		scores = append(scores, map[string]any{endpointcall.HashedKey: r[endpointcall.HashedKey], "score": 0.25})
 	}
 	return map[string]any{"scores": scores}
 }
@@ -42,41 +43,21 @@ func goodReply(rows []map[string]any) any {
 func TestEndpointRowsSendOnlyDeclaredColumnsAndTheHash(t *testing.T) {
 	rows := EndpointRows([]map[string]any{{"unitKey": "h1", "score": 0.9, "rows": 3, "zone": "z", "day": "d", "values": []any{1},
 		"features": map[string]any{"amount": 12.0, "age": 3.0}}})
-	if len(rows) != 1 || len(rows[0]) != 3 || rows[0][HashedKey] != "h1" || rows[0]["amount"] != 12.0 || rows[0]["age"] != 3.0 {
+	if len(rows) != 1 || len(rows[0]) != 3 || rows[0][endpointcall.HashedKey] != "h1" || rows[0]["amount"] != 12.0 || rows[0]["age"] != 3.0 {
 		t.Fatalf("rows = %v", rows)
 	}
 }
 
-func TestCheckEndpointReplyRefusesWrongShapes(t *testing.T) {
-	sent := []string{"a", "b"}
-	cases := map[string]string{
-		"not JSON":            `scores`,
-		"no scores list":      `{"predictions": [0.1, 0.2]}`,
-		"scored 1 of 2":       `{"scores": [{"__h": "a", "score": 0.1}]}`,
-		"was not sent once":   `{"scores": [{"__h": "a", "score": 0.1}, {"__h": "a", "score": 0.2}]}`,
-		"score that is a num": `{"scores": [{"__h": "a", "score": "high"}, {"__h": "b", "score": 0.2}]}`,
-	}
-	for want, body := range cases {
-		if _, err := CheckEndpointReply([]byte(body), sent); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%s: err = %v", want, err)
-		}
-	}
-	got, err := CheckEndpointReply([]byte(`{"scores": [{"__h": "b", "score": 0.2}, {"__h": "a", "score": 0.1}]}`), sent)
-	if err != nil || len(got) != 2 || got[0]["unitKey"] != "b" {
-		t.Fatalf("got %v, %v", got, err)
-	}
-}
-
 func TestScoreThroughEndpointStopsAtTheContractCall(t *testing.T) {
-	rows := make([]endpointRow, 250)
+	rows := make([]endpointcall.Row, 250)
 	for i := range rows {
-		rows[i] = endpointRow{HashedKey: hashKey([]byte("s"), string(rune('a'+i%26))+strings.Repeat("x", i))}
+		rows[i] = endpointcall.Row{endpointcall.HashedKey: hashKey([]byte("s"), string(rune('a'+i%26))+strings.Repeat("x", i))}
 	}
 	bad := &fakeEndpoint{reply: func([]map[string]any) any { return []float64{0.1} }}
 	if _, err := ScoreThroughEndpoint(context.Background(), bad, "owner-model", rows); err == nil || !strings.Contains(err.Error(), "wrong shape") {
 		t.Fatalf("err = %v", err)
 	}
-	if len(bad.sent) != 1 || len(bad.sent[0]) != contractRows {
+	if len(bad.sent) != 1 || len(bad.sent[0]) != endpointcall.ProbeRows {
 		t.Fatalf("a wrong endpoint got %d calls", len(bad.sent))
 	}
 	good := &fakeEndpoint{reply: goodReply}
@@ -136,7 +117,7 @@ func TestRunAppEndpointIsTheInstallContractCall(t *testing.T) {
 		},
 		"was not sent once": func(rows []map[string]any) any {
 			r := goodReply(rows).(map[string]any)
-			r["scores"].([]map[string]any)[0][HashedKey] = "zz"
+			r["scores"].([]map[string]any)[0][endpointcall.HashedKey] = "zz"
 			return r
 		},
 	}

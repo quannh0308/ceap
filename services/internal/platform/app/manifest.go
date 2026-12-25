@@ -523,6 +523,6 @@ func checkSageMakerBlock(c *checker, at string, b BlockApp) {
 		return
 	}
 	c.require(b.Block == "score", at+".block", "a sagemaker-endpoint app fills the score block")
-	c.require(endpointName.MatchString(sm.Endpoint) && !strings.HasPrefix(sm.Endpoint, "ceap-"), at+".sagemaker.endpoint", "must name your own endpoint in this account, not a ceap- one")
+	c.require(endpointName.MatchString(sm.Endpoint) && !strings.HasPrefix(strings.ToLower(sm.Endpoint), "ceap-"), at+".sagemaker.endpoint", "must name your own endpoint in this account, not a ceap- one in any case")
 	c.require(sm.Image == "" && sm.InstanceType == "", at+".sagemaker", "an endpoint app names only its endpoint")
 }
