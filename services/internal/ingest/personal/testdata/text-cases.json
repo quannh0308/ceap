@@ -336,6 +336,62 @@
       "text": "short date 06.12.34 and 9.5.24 stay",
       "found": [],
       "masked": "short date 06.12.34 and 9.5.24 stay"
+    },
+    {
+      "text": "To claim, call09061234567 now or text 0912345678over18",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "09061234567"
+        },
+        {
+          "Kind": "phone",
+          "Value": "0912345678"
+        }
+      ],
+      "masked": "To claim, call[phone] now or text [phone]over18"
+    },
+    {
+      "text": "info: 0912345678/07700900123 or (13) 33-42-21-99",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0912345678"
+        },
+        {
+          "Kind": "phone",
+          "Value": "07700900123"
+        },
+        {
+          "Kind": "phone",
+          "Value": "(13) 33-42-21-99"
+        }
+      ],
+      "masked": "info: [phone]/[phone] or [phone]"
+    },
+    {
+      "text": "first 0912 345 678\n98 98845 1618 second",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0912 345 678"
+        },
+        {
+          "Kind": "phone",
+          "Value": "98 98845 1618"
+        }
+      ],
+      "masked": "first [phone]\n[phone] second"
+    },
+    {
+      "text": "site www.07700900123.com and code AB0012345 and ref A004352",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "07700900123"
+        }
+      ],
+      "masked": "site www.[phone].com and code AB0012345 and ref A004352"
     }
   ]
 }

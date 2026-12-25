@@ -1416,7 +1416,8 @@ Lane K fills this.
 - **Phones in any country's form, with no country list.** A run of digits with spaces, dots, dashes or one bracket
   pair is a phone when its written shape says so: a leading `+` with 8 to 15 digits, a leading `00` with 10 to 17, a
   leading trunk `0` with 9 to 12 digits (10 to 11 when written without separators), or 10 to 11 digits written in 2
-  to 4 groups of 2 to 5 digits. A date with a 4-digit year and doubled separators are never phones. When a run holds
+  to 5 groups of 2 to 5 digits. A number may touch letters (`call07700900123`), and the search resumes right after
+  each found value, so two values side by side are both found. A date with a 4-digit year and doubled separators are never phones. When a run holds
   more than the phone ("room 12 0912 345 678"), up to 3 space-separated groups are dropped from its front or back.
   The fixture holds UK, DE, FR, US, IN, JP, BR and VN national forms and near misses (amounts, years, dates with a
   time, IDs, versions). Plain numbers without a trunk `0` or `+` stay unmasked, so order numbers and amounts stay

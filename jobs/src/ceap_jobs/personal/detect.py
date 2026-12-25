@@ -270,7 +270,7 @@ def balanced_brackets(value: str) -> bool:
 
 def is_phone_shape(value: str) -> bool:
     """A phone written in any country's form: + or 00 with an international length, a trunk 0
-    with a national length, or 10 to 11 digits in 2 to 4 groups. Date shapes are never phones.
+    with a national length, or 10 to 11 digits in 2 to 5 groups. Date shapes are never phones.
     """
     ph = phone_rules()
     if looks_like_date(value) or not balanced_brackets(value):
@@ -344,29 +344,39 @@ def keep_found(rule: dict[str, object], value: str) -> str:
     return kind
 
 
+def rule_matches(rule: dict[str, Any], text: str) -> list[tuple[str, int, int]]:
+    """Each kept value of one rule. The search resumes right after a found value, on the rest of the
+    text, so a value next to another is still found, as Go does."""
+    group, out, pos = int(rule["group"]), [], 0
+    while pos < len(text):
+        m = rule["re"].search(text[pos:])
+        if m is None:
+            break
+        s0, e0 = m.span(group)
+        nxt = pos + m.end()
+        if s0 >= 0:
+            kind, ks, ke = keep_part(rule, text[pos + s0 : pos + e0])
+            if kind:
+                out.append((kind, pos + s0 + ks, pos + s0 + ke))
+            nxt = max(pos + e0, pos + m.start() + 1)
+        pos = nxt
+    return out
+
+
 def find_all_in_text(text: str) -> list[TextMatch]:
     found: list[TextMatch] = []
     for rule in read_patterns()["text"]:  # type: ignore[attr-defined]
-        group = int(rule["group"])
-        for m in rule["re"].finditer(text):
-            s0, e0 = m.span(group)
-            if s0 < 0:
-                continue
-            kind, ks, ke = keep_part(rule, text[s0:e0])
-            start, end = s0 + ks, s0 + ke
-            if kind and not any(start < f.end and f.start < end for f in found):
+        for kind, start, end in rule_matches(rule, text):
+            if not any(start < f.end and f.start < end for f in found):
                 found.append(TextMatch(kind, start, end, text[start:end]))
     return sorted(found, key=lambda f: f.start)
 
 
 def find_in_text(text: str) -> str:
     for rule in read_patterns()["text"]:  # type: ignore[attr-defined]
-        group = int(rule["group"])
-        for m in rule["re"].finditer(text):
-            start, end = m.span(group)
-            kind = keep_part(rule, text[start:end])[0] if start >= 0 else ""
-            if kind:
-                return kind
+        found = rule_matches(rule, text)
+        if found:
+            return found[0][0]
     return ""
 
 

@@ -125,14 +125,21 @@ func MaskText(text string) (string, []Match) {
 
 func (r textRule) findAll(text string) []Match {
 	var out []Match
-	for _, idx := range r.re.FindAllStringSubmatchIndex(text, -1) {
-		s, e := idx[2*r.Group], idx[2*r.Group+1]
-		if s < 0 {
-			continue
+	for pos := 0; pos < len(text); {
+		idx := r.re.FindStringSubmatchIndex(text[pos:])
+		if idx == nil {
+			break
 		}
-		if kind, ks, ke, ok := r.keepPart(text[s:e]); ok {
-			out = append(out, Match{Kind: kind, Start: s + ks, End: s + ke})
+		s, e := pos+idx[2*r.Group], pos+idx[2*r.Group+1]
+		next := max(e, pos+idx[0]+1)
+		if idx[2*r.Group] >= 0 {
+			if kind, ks, ke, ok := r.keepPart(text[s:e]); ok {
+				out = append(out, Match{Kind: kind, Start: s + ks, End: s + ke})
+			}
+		} else {
+			next = pos + idx[1]
 		}
+		pos = next
 	}
 	return out
 }
@@ -204,7 +211,7 @@ func matchNumber(v string) (string, bool) {
 }
 
 // IsPhoneShape says whether a number is written as a phone in any country's form: + or 00 with an international
-// length, a trunk 0 with a national length, or 10 to 11 digits in 2 to 4 groups. Date shapes are never phones.
+// length, a trunk 0 with a national length, or 10 to 11 digits in 2 to 5 groups. Date shapes are never phones.
 func IsPhoneShape(v string) bool {
 	ph := rules.Phone
 	if looksLikeDate(v) || !balancedBrackets(v) {
