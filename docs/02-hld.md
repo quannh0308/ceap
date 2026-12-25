@@ -1415,15 +1415,22 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   - each object is probed with ranged reads in the executors: `content_type` from magic bytes, `bytes`, image
     `width` and `height` (PNG, JPEG, GIF, BMP, WebP, TIFF, HEIF, AVIF), video `duration_seconds`,
     `frames_per_second`, `width`, `height` (MP4 and QuickTime from the `moov` box, AVI from its main header);
-  - an object is kept only when the whole file is present and readable, not just its header: its kind's facts
-    are read (an image's width and height; a clip's length, frame rate, width and height) and its body checks
-    out. PNG chunks pass their checksums up to IEND and the image data inflates to the size the header gives;
-    JPEG segments reach the scan and the end marker; GIF blocks reach the trailer with at least one image;
-    BMP, WebP and AVI sizes equal the object size; TIFF strips and HEIF/AVIF boxes fit in the file; MP4 and
-    QuickTime boxes cover the file and a bounded sample of 64 chunk offsets lies inside the media data. Images
-    are read whole up to 256 MB (`wholeImageBytes`); clips are checked with bounded header reads. A cut file, a
-    header with no body, a larger image, or a container CEAP cannot measure (WebM, MPEG, FLV today) is skipped
-    with the reason in words, for example "the file is not whole: its IDAT chunk runs past the end of the file";
+  - an object is kept only when the whole file is present and decodes, not just its header. First its kind's
+    facts are read (an image's width and height; a clip's length, frame rate, width and height). Then two
+    checks run in order:
+    - structure: PNG chunks pass their checksums up to IEND; JPEG segments reach the scan and the end marker;
+      GIF blocks reach the trailer; BMP, WebP and AVI sizes equal the object size; every TIFF image directory,
+      next-directory offset, tag value array and strip or tile lies inside the file; HEIF/AVIF and MP4/QuickTime
+      boxes cover the file, and a sample of up to 64 MP4 chunk offsets lies inside the media data;
+    - decoding: an image is fully decoded with Pillow (every frame of a GIF), and any decoder error or warning,
+      such as a truncated file, means broken. A clip's first 8 frames, then one frame at 25%, 50% and 75% of
+      its length, are decoded with PyAV (FFmpeg) with error detection set to stop at the first error; reads are
+      1 MB ranges, so a long clip costs a few reads.
+    Images are read whole up to 256 MB (`wholeImageBytes`). A cut file, a header with no body, a body that does
+    not decode, a larger image, a HEIF image (no decoder yet) or a container CEAP cannot measure (WebM, MPEG, FLV
+    today) is skipped with the reason in words, for example "the file is not whole: its image data does not
+    decode (broken data stream when reading image file)". Bytes that a decoder reads as a valid picture are kept:
+    raw pixels in BMP or uncompressed TIFF, and random VP8 data in a WebP, which libwebp and FFmpeg both decode;
   - an object it cannot open, a span on a non-video and a span past the clip are skipped and counted, up to 20 named
     in `objects.json`; a row key (`key` plus the span) that appears twice refuses the load; a prefix it cannot list
     refuses it with the S3 error;

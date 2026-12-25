@@ -13,6 +13,7 @@ from ceap_jobs.ingest import objects
 from ceap_jobs.ingest.objects import LoadError, image_size, parse_args, probe
 from ceap_jobs.profile import kinds
 from ceap_jobs.profile.job import main as profile_main
+from tests.ingest import media
 
 BUCKET = "owner-media"
 
@@ -26,41 +27,15 @@ def chunk(kind: bytes, body: bytes) -> bytes:
 
 
 def png(w: int, h: int) -> bytes:
-    ihdr = struct.pack(">IIBBBBB", w, h, 8, 2, 0, 0, 0)
-    pixels = zlib.compress(b"".join(b"\x00" + bytes(3 * w) for _ in range(h)))
-    return (
-        b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", ihdr) + chunk(b"IDAT", pixels) + chunk(b"IEND", b"")
-    )
+    return media.image("png", w, h)
 
 
 def jpeg(w: int, h: int) -> bytes:
-    app = b"\xff\xe1" + struct.pack(">H", 18) + b"Exif\x00\x00" + b"\x00" * 10
-    sof = b"\xff\xc0" + struct.pack(">HBHH", 17, 8, h, w) + b"\x03" + b"\x00" * 9
-    sos = b"\xff\xda" + struct.pack(">H", 12) + b"\x03" + b"\x00" * 9
-    return b"\xff\xd8" + app + sof + sos + b"\x12\x34" * 200 + b"\xff\xd9"
+    return media.image("jpg", w, h)
 
 
 def mp4(seconds: int, fps: int, w: int, h: int, moov_last: bool = True) -> bytes:
-    scale = 1000
-    ftyp = box(b"ftyp", b"isom\x00\x00\x02\x00isomiso2mp41")
-
-    def moov_at(first: int) -> bytes:
-        mvhd = box(
-            b"mvhd", b"\x00" * 12 + struct.pack(">II", scale, seconds * scale) + b"\x00" * 80
-        )
-        tkhd = box(b"tkhd", b"\x00" * 76 + struct.pack(">II", w << 16, h << 16))
-        hdlr = box(b"hdlr", b"\x00" * 8 + b"vide" + b"\x00" * 12)
-        mdhd = box(b"mdhd", b"\x00" * 12 + struct.pack(">II", scale, seconds * scale) + b"\x00" * 4)
-        stts = box(b"stts", b"\x00" * 4 + struct.pack(">III", 1, seconds * fps, scale // fps))
-        stco = box(b"stco", b"\x00" * 4 + struct.pack(">III", 2, first, first + 30_000))
-        mdia = box(b"mdia", mdhd + hdlr + box(b"minf", box(b"stbl", stts + stco)))
-        return box(b"moov", mvhd + box(b"trak", tkhd + mdia))
-
-    mdat = box(b"mdat", b"\x00" * 70_000)
-    if moov_last:
-        return ftyp + mdat + moov_at(len(ftyp) + 8)
-    size = len(moov_at(0))
-    return ftyp + moov_at(len(ftyp) + size + 8) + mdat
+    return media.clip("mp4", seconds, fps, w, h, faststart=not moov_last)
 
 
 class Body:
@@ -247,45 +222,19 @@ def test_profile_tags_the_object_column_and_no_event_time(spark: SparkSession) -
 
 
 def gif(w: int, h: int) -> bytes:
-    image = (
-        b"\x2c"
-        + struct.pack("<HHHH", 0, 0, w, h)
-        + b"\x00"
-        + b"\x02"
-        + b"\x04"
-        + b"\x01" * 4
-        + b"\x00"
-    )
-    return b"GIF89a" + struct.pack("<HH", w, h) + b"\x00\x00\x00" + image + b"\x3b"
+    return media.image("gif", w, h)
 
 
 def bmp(w: int, h: int) -> bytes:
-    pixels = ((w * 24 + 31) // 32) * 4 * h
-    size = 54 + pixels
-    head = b"BM" + struct.pack("<I4xI", size, 54) + struct.pack("<IiiHHI", 40, w, -h, 1, 24, 0)
-    return head + b"\x00" * (54 - len(head)) + b"\x00" * pixels
+    return media.image("bmp", w, h)
 
 
 def webp(w: int, h: int) -> bytes:
-    vp8x = b"\x00" * 4 + (w - 1).to_bytes(3, "little") + (h - 1).to_bytes(3, "little")
-    body = (
-        b"WEBP"
-        + b"VP8X"
-        + struct.pack("<I", 10)
-        + vp8x
-        + b"ALPH"
-        + struct.pack("<I", 4)
-        + b"\x00" * 4
-    )
-    return b"RIFF" + struct.pack("<I", len(body)) + body
+    return media.image("webp", w, h)
 
 
 def tiff(w: int, h: int) -> bytes:
-    entries = struct.pack("<HHI4s", 256, 3, 1, struct.pack("<H", w) + b"\x00\x00")
-    entries += struct.pack("<HHI4s", 257, 4, 1, struct.pack("<I", h))
-    entries += struct.pack("<HHII", 273, 4, 1, 50) + struct.pack("<HHII", 279, 4, 1, w * h)
-    head = b"II*\x00" + struct.pack("<I", 8) + struct.pack("<H", 4) + entries + b"\x00\x00\x00\x00"
-    return head + b"\x00" * (50 - len(head)) + b"\x00" * (w * h)
+    return media.image("tif", w, h)
 
 
 def heif(w: int, h: int, brand: bytes = b"heic") -> bytes:
@@ -295,59 +244,57 @@ def heif(w: int, h: int, brand: bytes = b"heic") -> bytes:
 
 
 def avi(seconds: int, fps: int, w: int, h: int) -> bytes:
-    avih = struct.pack("<IIIIIIIIII", 1_000_000 // fps, 0, 0, 0, seconds * fps, 0, 1, 0, w, h)
-    avih += b"\x00" * 16
-    hdrl = b"LIST" + struct.pack("<I", 4 + 8 + len(avih)) + b"hdrl"
-    hdrl += b"avih" + struct.pack("<I", len(avih)) + avih
-    movi = b"LIST" + struct.pack("<I", 4 + 8 + 2000) + b"movi" + b"00dc" + struct.pack("<I", 2000)
-    movi += b"\x00" * 2000
-    body = b"AVI " + hdrl + movi
-    return b"RIFF" + struct.pack("<I", len(body)) + body
+    return media.clip("avi", seconds, fps, w, h)
 
 
-WHOLE_IMAGES = [
-    ("png", png(30, 20)),
-    ("jpg", jpeg(30, 20)),
-    ("gif", gif(30, 20)),
-    ("bmp", bmp(30, 20)),
-    ("webp", webp(30, 20)),
-    ("tif", tiff(30, 20)),
-    ("heic", heif(30, 20)),
-    ("avif", heif(30, 20, b"avif")),
-]
-HEADERS = {
-    "png": 33,
-    "jpg": 45,
-    "gif": 13,
-    "bmp": 54,
-    "webp": 30,
-    "tif": 50,
-    "heic": 76,
-    "avif": 76,
-}
-IMAGES = [(e, d, len(d) // 2) for e, d in WHOLE_IMAGES] + [
-    (e, d, HEADERS[e]) for e, d in WHOLE_IMAGES
-]
-IMAGES += [(e, d, n) for e, d, n in [("png", png(30, 20), 20), ("jpg", jpeg(30, 20), 25)]]
+IMAGE_EXTS = ["png", "jpg", "gif", "bmp", "webp", "tif", "avif"]
+WHOLE_IMAGES = [(e, media.image(e, 30, 20)) for e in IMAGE_EXTS]
+IMAGES = [(e, d, len(d) // 2) for e, d in WHOLE_IMAGES]
+IMAGES += [(e, d, len(d) - 1) for e, d in WHOLE_IMAGES]
+IMAGES += [(e, d, media.header_end(e, d)) for e, d in WHOLE_IMAGES]
+
+
+def test_a_heif_image_is_skipped_as_having_no_decoder() -> None:
+    s3 = FakeS3({f"s3://{BUCKET}/a.heic": heif(30, 20)})
+    got = probe(s3, f"s3://{BUCKET}/a.heic")
+    assert got["reason"] == "the file is not whole: CEAP has no decoder for HEIF images yet"
+
+
+@pytest.mark.parametrize("ext", ["png", "jpg", "gif", "tif", "avif", "mp4", "mov", "avi"])
+def test_a_random_body_under_a_valid_structure_is_skipped(ext: str) -> None:
+    good = (
+        media.clip(ext, 2, 10, 64, 48)
+        if ext in ("mp4", "mov", "avi")
+        else media.image(ext, 150, 102)
+    )
+    bad = media.random_body(ext, good)
+    assert len(bad) == len(good)
+    s3 = FakeS3({f"s3://{BUCKET}/g.{ext}": good, f"s3://{BUCKET}/b.{ext}": bad})
+    assert probe(s3, f"s3://{BUCKET}/g.{ext}")["reason"] is None
+    reason = probe(s3, f"s3://{BUCKET}/b.{ext}")["reason"]
+    assert reason.startswith("the file is not whole:"), reason
+    assert "struct" not in reason and "Error -3" not in reason
 
 
 @pytest.mark.parametrize(("ext", "data", "cut"), IMAGES)
 def test_every_image_kind_is_kept_whole_and_skipped_cut(ext: str, data: bytes, cut: int) -> None:
     s3 = FakeS3({f"s3://{BUCKET}/a.{ext}": data, f"s3://{BUCKET}/b.{ext}": data[:cut]})
     whole = probe(s3, f"s3://{BUCKET}/a.{ext}")
-    assert (whole["reason"], whole["width"], whole["height"]) == (None, 30, 20)
+    assert (whole["reason"], whole["width"], whole["height"]) == (None, 30, 20), whole
     part = probe(s3, f"s3://{BUCKET}/b.{ext}")
     assert part["kind"] == "image"
     assert part["reason"], part
 
 
 WHOLE_VIDEOS = [
-    ("mp4", mp4(10, 25, 320, 240)),
-    ("mp4", mp4(10, 25, 320, 240, moov_last=False)),
-    ("avi", avi(8, 25, 320, 240)),
+    ("mp4", mp4(4, 10, 96, 64)),
+    ("mp4", mp4(4, 10, 96, 64, moov_last=False)),
+    ("mov", media.clip("mov", 4, 10, 96, 64)),
+    ("avi", avi(4, 10, 96, 64)),
 ]
 VIDEOS = [(e, d, len(d) // 2) for e, d in WHOLE_VIDEOS]
-VIDEOS += [("mp4", mp4(10, 25, 320, 240), 400), ("avi", avi(8, 25, 320, 240), 50)]
+VIDEOS += [(e, d, len(d) - 1) for e, d in WHOLE_VIDEOS]
+VIDEOS += [(e, d, media.header_end(e, d)) for e, d in WHOLE_VIDEOS]
 
 
 def test_an_mp4_header_with_no_media_data_is_skipped() -> None:
@@ -362,8 +309,8 @@ def test_every_clip_kind_is_kept_whole_and_skipped_cut(ext: str, data: bytes, cu
     s3 = FakeS3({f"s3://{BUCKET}/a.{ext}": data, f"s3://{BUCKET}/b.{ext}": data[:cut]})
     whole = probe(s3, f"s3://{BUCKET}/a.{ext}")
     assert whole["reason"] is None
-    assert (whole["width"], whole["height"], whole["frames_per_second"]) == (320, 240, 25.0)
-    assert whole["duration_seconds"] in (8.0, 10.0)
+    assert (whole["width"], whole["height"], whole["frames_per_second"]) == (96, 64, 10.0)
+    assert whole["duration_seconds"] == pytest.approx(4.0, abs=0.2)
     part = probe(s3, f"s3://{BUCKET}/b.{ext}")
     assert part["kind"] == "video"
     assert part["reason"], part

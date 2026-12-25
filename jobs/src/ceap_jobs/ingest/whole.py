@@ -1,9 +1,16 @@
+import io
+import re
 import struct
+import warnings
 import zlib
-from collections.abc import Callable
-from typing import Protocol
+from collections.abc import Callable, Iterator
+from typing import Any, Protocol
 
 FRAMES_SAMPLED = 64
+FIRST_FRAMES = 8
+SPREAD = (0.25, 0.5, 0.75)
+BLOCK = 1 << 20
+MAX_IFDS = 64
 
 
 class Reader(Protocol):
@@ -38,8 +45,8 @@ def png_pixels(data: bytes, packed: bytes) -> str | None:
     channels = {0: 1, 2: 3, 3: 1, 4: 2, 6: 4}.get(colour, 0)
     try:
         raw = zlib.decompress(packed)
-    except zlib.error as e:
-        return f"its image data does not decompress: {e}"
+    except zlib.error:
+        return "its image data does not decompress"
     want = h * (1 + (w * channels * depth + 7) // 8)
     if not interlace and len(raw) != want:
         return f"its image data holds {len(raw)} bytes, not the {want} its size needs"
@@ -120,23 +127,47 @@ def riff(data: bytes) -> str | None:
 
 def tiff(data: bytes) -> str | None:
     order = "<" if data[:2] == b"II" else ">"
-    ifd = struct.unpack(order + "I", data[4:8])[0]
-    count = struct.unpack(order + "H", data[ifd : ifd + 2])[0]
+    at, seen, strips = struct.unpack(order + "I", data[4:8])[0], 0, False
+    while at:
+        seen += 1
+        if seen > MAX_IFDS or at + 2 > len(data):
+            return "an image directory lies outside the file"
+        count = struct.unpack(order + "H", data[at : at + 2])[0]
+        end = at + 2 + 12 * count + 4
+        if end > len(data):
+            return "an image directory runs past the end of the file"
+        tags = tiff_tags(data, order, at, count)
+        if isinstance(tags, str):
+            return tags
+        offsets = tags.get(273, tags.get(324, []))
+        counts = tags.get(279, tags.get(325, []))
+        if offsets and len(offsets) == len(counts):
+            strips = True
+            if any(o + c > len(data) for o, c in zip(offsets, counts, strict=True)):
+                return "an image strip runs past the end of the file"
+        at = struct.unpack(order + "I", data[end - 4 : end])[0]
+    return None if strips else "it names no image strips"
+
+
+TIFF_WIDTH = {1: 1, 2: 1, 3: 2, 4: 4, 5: 8, 6: 1, 7: 1, 8: 2, 9: 4, 10: 8, 11: 4, 12: 8, 16: 8}
+
+
+def tiff_tags(data: bytes, order: str, at: int, count: int) -> dict[int, list[int]] | str:
     tags: dict[int, list[int]] = {}
     for k in range(count):
-        tag, kind, n, value = struct.unpack(
-            order + "HHI4s", data[ifd + 2 + 12 * k : ifd + 14 + 12 * k]
-        )
-        width = 2 if kind == 3 else 4
-        raw = value if n * width <= 4 else data[struct.unpack(order + "I", value)[0] :][: n * width]
-        fmt = order + ("H" if width == 2 else "I") * n
-        tags[tag] = list(struct.unpack(fmt, raw[: n * width]))
-    offsets, counts = tags.get(273, []), tags.get(279, [])
-    if not offsets or len(offsets) != len(counts):
-        return "it names no image strips"
-    if any(o + c > len(data) for o, c in zip(offsets, counts, strict=True)):
-        return "an image strip runs past the end of the file"
-    return None
+        entry = data[at + 2 + 12 * k : at + 14 + 12 * k]
+        tag, kind, n, value = struct.unpack(order + "HHI4s", entry)
+        size = TIFF_WIDTH.get(kind, 1) * n
+        raw = value
+        if size > 4:
+            where = struct.unpack(order + "I", value)[0]
+            if where + size > len(data):
+                return "a tag's values lie past the end of the file"
+            raw = data[where : where + size]
+        if tag in (273, 279, 324, 325) and kind in (3, 4):
+            fmt = order + ("H" if kind == 3 else "I") * n
+            tags[tag] = list(struct.unpack(fmt, raw[:size]))
+    return tags
 
 
 class Whole:
@@ -235,3 +266,90 @@ def avi(r: Reader) -> str | None:
     if at != r.size:
         return "a chunk runs past the end of the file"
     return None if movi else "it holds no frames"
+
+
+def plain(e: BaseException) -> str:
+    text = str(e).split("; last error log: ")[-1].strip()
+    text = re.sub(r"^\[Errno -?\d+\] ", "", text).replace(": '<none>'", "")
+    return text.replace("[", "").replace("] ", ": ").rstrip("]") or type(e).__name__
+
+
+def decode_image(data: bytes, fmt: str) -> str | None:
+    from PIL import Image, ImageSequence  # noqa: PLC0415 - the decoder loads where objects are probed
+
+    try:
+        with warnings.catch_warnings():
+            warnings.simplefilter("error")
+            with Image.open(io.BytesIO(data)) as im:
+                for frame in ImageSequence.Iterator(im):
+                    frame.load()
+    except Exception as e:  # noqa: BLE001 - every decoder error or warning means a broken image
+        if fmt == "heif":
+            return "CEAP has no decoder for HEIF images yet"
+        return f"its image data does not decode ({plain(e)})"
+    return None
+
+
+class Stream(io.RawIOBase):
+    def __init__(self, r: Reader) -> None:
+        self.r, self.at, self.blocks = r, 0, dict[int, bytes]()
+
+    def readable(self) -> bool:
+        return True
+
+    def seekable(self) -> bool:
+        return True
+
+    def tell(self) -> int:
+        return self.at
+
+    def seek(self, offset: int, whence: int = io.SEEK_SET) -> int:
+        base = {io.SEEK_SET: 0, io.SEEK_CUR: self.at, io.SEEK_END: self.r.size}[whence]
+        self.at = max(0, base + offset)
+        return self.at
+
+    def block(self, n: int) -> bytes:
+        if n not in self.blocks:
+            if len(self.blocks) >= 8:
+                self.blocks.pop(next(iter(self.blocks)))
+            self.blocks[n] = self.r.read(n * BLOCK, BLOCK)
+        return self.blocks[n]
+
+    def readinto(self, buffer: Any) -> int:
+        if self.at >= self.r.size:
+            return 0
+        n, off = divmod(self.at, BLOCK)
+        got = self.block(n)[off : off + len(buffer)]
+        buffer[: len(got)] = got
+        self.at += len(got)
+        return len(got)
+
+
+def first_frames(c: Any, s: Any, n: int) -> Iterator[Any]:
+    got = 0
+    for packet in c.demux(s):
+        for frame in packet.decode():
+            yield frame
+            got += 1
+            if got >= n:
+                return
+
+
+def decode_video(r: Reader) -> str | None:
+    import av  # noqa: PLC0415 - the decoder loads where objects are probed
+
+    av.logging.set_level(av.logging.PANIC)
+    try:
+        with av.container.open(Stream(r), mode="r") as c:
+            s = c.streams.video[0]
+            s.codec_context.options = {"err_detect": "explode"}
+            if not list(first_frames(c, s, FIRST_FRAMES)):
+                return "no frame of it decodes"
+            length = c.duration or 0
+            for share in SPREAD if length else ():
+                c.seek(int(length * share))
+                if not list(first_frames(c, s, 1)):
+                    return f"no frame decodes {share:.0%} of the way in"
+    except Exception as e:  # noqa: BLE001 - every decoder error means a broken clip
+        return f"a frame does not decode ({plain(e)})"
+    return None

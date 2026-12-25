@@ -14,6 +14,9 @@ import {
 import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
 import { StageConfig } from './stage-config';
 
+/** The decoders the object load runs: Pillow for images, PyAV (FFmpeg) for clips. */
+export const OBJECT_DECODERS = 'pillow==11.3.0,av==12.3.0';
+
 export interface ObjectsImportProps {
   config: StageConfig;
   key: kms.IKey;
@@ -82,6 +85,7 @@ export class ObjectsImport extends Construct {
         '--catalog': TABLE_CATALOG,
         '--catalog_id': `${props.config.account}:${TABLE_CATALOG}/${props.tableBucketName}`,
         '--warehouse': props.artifacts.s3UrlForObject('warehouse/'),
+        '--additional-python-modules': OBJECT_DECODERS,
         '--enable-metrics': 'true',
         '--enable-continuous-cloudwatch-log': 'true',
       },

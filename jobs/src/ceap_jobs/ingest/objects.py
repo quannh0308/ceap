@@ -4,6 +4,7 @@ import hashlib
 import io
 import json
 import struct
+import zlib
 from collections.abc import Callable, Iterable, Iterator
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -292,20 +293,25 @@ def probe(s3: ObjectStore, uri: str) -> dict[str, Any]:
     if found is None:
         return {**out, "bytes": r.size, "reason": "not an image or video by its first bytes"}
     out.update(kind=found.kind, content_type=found.content_type, bytes=r.size)
+    name = found.format.upper()
     try:
         out.update(measure(r, head, found))
+    except (struct.error, IndexError, KeyError, ValueError):
+        return {**out, "reason": f"the {name} header is cut short"}
     except Exception as e:  # noqa: BLE001 - a header that cannot be read is a skip, with the reason
-        return {
-            **out,
-            "reason": f"cannot open the {found.format} header: {type(e).__name__}: {e}"[:300],
-        }
-    reason = missing(found, out)
-    if reason is None:
-        try:
-            reason = check_whole(r, found)
-        except Exception as e:  # noqa: BLE001 - a body that cannot be read is a skip, with the reason
-            reason = f"cannot read the whole file: {type(e).__name__}: {e}"[:300]
-    return {**out, "reason": reason}
+        return {**out, "reason": f"cannot read the {name} header: {type(e).__name__}: {e}"[:300]}
+    return {**out, "reason": missing(found, out) or read_whole(r, found)}
+
+
+def read_whole(r: Ranged, found: kinds.Sniff) -> str | None:
+    try:
+        return check_whole(r, found)
+    except (struct.error, IndexError, KeyError, ValueError):
+        return f"the file is not whole: its {found.format.upper()} structure is cut short"
+    except zlib.error:
+        return "the file is not whole: its image data does not decompress"
+    except Exception as e:  # noqa: BLE001 - a body that cannot be read is a skip, with the reason
+        return f"cannot read the whole file: {type(e).__name__}: {e}"[:300]
 
 
 def box_list(data: bytes, start: int, end: int) -> list[tuple[str, int, int]]:
@@ -317,11 +323,12 @@ def check_whole(r: Ranged, found: kinds.Sniff) -> str | None:
         cap = int(kinds.load_settings()["wholeImageBytes"])
         if r.size > cap:
             return f"it is {r.size} bytes, over the {cap} byte limit for reading an image whole"
-        why = whole.IMAGES[found.format](r.read(0, r.size))
+        data = r.read(0, r.size)
+        why = whole.IMAGES[found.format](data) or whole.decode_image(data, found.format)
     elif found.format in ("mp4", "mov"):
-        why = whole.iso_video(r, find_moov(r) or b"", box_list)
+        why = whole.iso_video(r, find_moov(r) or b"", box_list) or whole.decode_video(r)
     else:
-        why = whole.avi(r)
+        why = whole.avi(r) or whole.decode_video(r)
     return None if why is None else f"the file is not whole: {why}"
 
 
