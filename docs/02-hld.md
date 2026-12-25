@@ -1391,7 +1391,33 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
 
 #### Input kinds and object sets (lane K)
 
-Lane K fills this.
+- **Kinds in the profile.** The profile job (`profile/job.py`) calls `profile/kinds.py` after it writes the column
+  profiles. Each column gets one `inputKind` with a `why` in words. Settings live in one file, `profile/kinds.json`
+  (text: median length 40, 50% distinct, 3 words; 100 values at least; 200 objects probed; 20 days for event time).
+  - A string column is `text` when its business role is text, or when all three text numbers hold. Under 100
+    non-empty values it stays `tabular` and says so.
+  - A string column whose values are S3 URIs is `image` or `video` from the magic bytes of at most 200 objects, the
+    content type only breaking a tie. An object table reuses the bytes its load read; another table reads the heads
+    (lane K asks the integrator for that read right; until then the column stays `tabular` with the S3 error).
+  - The event-time column is the time column with the most distinct days, at least 20; columns that describe the
+    files of an object load (for example `modified`) are never event time. The split checks it again on labelled rows.
+  - Out: `ds_<id>__kinds` (one row per column and data version, plus one table row with the event-time reason) and
+    `kinds.json` (contract `kinds/1`) beside the profile summary.
+- **Object sets.** The Glue job `ceap-<stage>-objects` (`ingest/objects.py`, construct `objects-import.ts`) loads a
+  prefix in place, with no copy, as `ds_<id>`:
+  - from a manifest (CSV or JSON Lines, a required `key`, other columns typed as at ingest), from segment rows
+    (`start_seconds`, `end_seconds` on a video), or, with no manifest, from a listing (`key`, `modified`,
+    `folder_1` .. `folder_n`; a folder is never a label by itself);
+  - each object is probed with ranged reads in the executors: `content_type` from magic bytes, `bytes`, image
+    `width` and `height` (PNG, JPEG, GIF, BMP, WebP), video `duration_seconds`, `frames_per_second`, `width`,
+    `height` (MP4 and QuickTime from the `moov` box; other video containers keep the kind and leave these empty);
+  - an object it cannot open, a span on a non-video and a span past the clip are skipped and counted, up to 20 named
+    in `objects.json`; a row key (`key` plus the span) that appears twice refuses the load; a prefix it cannot list
+    refuses it with the S3 error;
+  - the data version records the manifest's SHA-256 (or the listing's) and the object count as table properties,
+    which the profile copies into `kinds.json`.
+- **Role.** `ceap-<stage>-glue-objects-<region>` reads the sources the copier may read (`sourceAccounts`,
+  `openBuckets`), manifests under `uploads/` and `imports/`, writes `ingest/` summaries, the warehouse and the lake.
 
 #### Embeddings (lane E)
 

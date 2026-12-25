@@ -118,7 +118,10 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
 - Shared parts (built 2026-12-24): a recipe input names its kind; a learner or backend pin the data cannot support is
   refused; candidates are fit, reserved and settled one by one under a stage compute budget the owner sets, then judged
   in one step; a model version records how it was made.
-- Input kinds and object sets: planned.
+- Input kinds and object sets (built 2026-12-25): the profile tags each column `tabular`, `text`, `image` or `video`
+  from its values and, for S3 objects, from their first bytes, and names the event-time column when one has 20 days;
+  a folder of images or clips loads in place as a table, from a listing, a manifest or video segment rows, with sizes,
+  durations, skipped objects and a data version.
 - Embeddings (built 2026-12-25): text, images and video become 1024-number embeddings, each value once by its
   content hash; a personal value in a text is masked first and the rest embedded; each column gets groups, languages
   and an `embedding_share` drift item.
