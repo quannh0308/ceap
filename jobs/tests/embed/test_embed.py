@@ -151,6 +151,7 @@ def test_large_sets_go_to_a_batch_file_read_back_by_record_id() -> None:
     result = job.collect(run, job.Clients(s3, rt, db), cache, lambda ts: ["en"] * len(ts), None)
     assert result["batchEmbedded"] == 150 and result["notEmbedded"] == 0
     assert b["records"] == 150
+    assert b["jobName"] == "ceap-f-r-amazon-titan-embed-text-v2-0"
     facts = result["facts"][0]
     assert facts["values"] == 150 and facts["languages"][0]["language"] == "en"
 

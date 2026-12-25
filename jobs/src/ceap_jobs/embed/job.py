@@ -8,6 +8,7 @@ import argparse
 import io
 import json
 import os
+import re
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -145,8 +146,9 @@ def plan_paths(
     return long_video, invoke, batch
 
 
-def slug(model: str) -> str:
-    return model.replace(":", "-").replace(".", "-")
+def slug(text: str) -> str:
+    """Letters, digits and dashes only, as Bedrock job names and S3 folders take them."""
+    return re.sub(r"[^A-Za-z0-9-]+", "-", text).strip("-")
 
 
 def prepare(run: Run, c: Clients, cache: Any) -> dict[str, Any]:
@@ -178,7 +180,7 @@ def prepare(run: Run, c: Clients, cache: Any) -> dict[str, Any]:
                 "records": len(vs),
                 "input": run.uri(base + "input.jsonl"),
                 "output": run.uri(base + "out/"),
-                "jobName": f"ceap-{run.family}-{run.run_id}-{slug(model)}"[:63],
+                "jobName": slug(f"ceap-{run.family}-{run.run_id}-{model}")[:63],
                 "estimateUsd": round(
                     max(BATCH_FLOOR_USD, 2 * sum(models.price(v, 0, batch=True) for v in vs)), 4
                 ),
