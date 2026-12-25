@@ -162,6 +162,18 @@ func setByCEAP(description string) string {
 	return state
 }
 
+// ApprovalMark is the state an approval description says the sync set, for a store that keeps only a short value
+// (SageMaker metadata takes letters, digits and a few signs).
+func ApprovalMark(description string) string { return setByCEAP(description) }
+
+// MarkedDescription reads such a stored state back as the sync's own description, "" when none was stored.
+func MarkedDescription(state string) string {
+	if state == "" {
+		return ""
+	}
+	return approvalMark + state + ":"
+}
+
 // packaged is whether a version is served by SageMaker, so it has a package: a SageMaker version with a model archive
 // and the image that serves it. The reason says why a version has none.
 func packaged(m *Model) (dataURL, reason string) {

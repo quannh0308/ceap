@@ -217,7 +217,7 @@ func (c *sageMaker) describe(ctx context.Context, arn string) (mr.Package, error
 		return mr.Package{}, err
 	}
 	p := mr.Package{Arn: out.ModelPackageArn, Version: mr.PackageVersion(out.CustomerMetadataProperties), Status: out.ModelApprovalStatus,
-		Description: out.CustomerMetadataProperties[markProperty]}
+		Description: mr.MarkedDescription(out.CustomerMetadataProperties[markProperty])}
 	if out.LastModifiedTime > 0 {
 		p.ModifiedAt = time.UnixMilli(int64(out.LastModifiedTime * 1000)).UTC()
 	}
@@ -260,5 +260,5 @@ func (c *sageMaker) TrainingJob(ctx context.Context, arn string) (modelDataURL, 
 
 func (c *sageMaker) SetApproval(ctx context.Context, arn, status, description string) error {
 	return c.call(ctx, "UpdateModelPackage", map[string]any{"ModelPackageArn": arn, "ModelApprovalStatus": status, "ApprovalDescription": description,
-		"CustomerMetadataProperties": map[string]string{markProperty: description}}, nil)
+		"CustomerMetadataProperties": map[string]string{markProperty: mr.ApprovalMark(description)}}, nil)
 }

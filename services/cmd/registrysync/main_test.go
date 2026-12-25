@@ -16,6 +16,19 @@ import (
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 )
 
+// metadataValuePattern is SageMaker's rule for a customer metadata value, which refuses a semicolon among others.
+var metadataValuePattern = regexp.MustCompile(`^[\p{L}\p{Z}\p{N}_.:/=+\-@]{1,256}$`)
+
+func metadataValid(in map[string]any) bool {
+	meta, _ := in["CustomerMetadataProperties"].(map[string]any)
+	for _, v := range meta {
+		if s, _ := v.(string); !metadataValuePattern.MatchString(s) {
+			return false
+		}
+	}
+	return true
+}
+
 // groupNamePattern is SageMaker's rule for NameContains, which refuses a trailing dash.
 var groupNamePattern = regexp.MustCompile(`^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$`)
 
@@ -46,7 +59,11 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var in map[string]any
 	_ = json.NewDecoder(r.Body).Decode(&in)
-	out, ok := f.answer(op, in)
+	ok := metadataValid(in)
+	var out map[string]any
+	if ok {
+		out, ok = f.answer(op, in)
+	}
 	if !ok {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = w.Write([]byte(`{"__type":"com.amazonaws.sagemaker#ValidationException","message":"does not exist"}`))
@@ -80,7 +97,7 @@ func TestSageMakerClientRoundTrip(t *testing.T) {
 		t.Fatal(pkgs, err)
 	}
 	p := pkgs[0]
-	if p.Version != 7 || p.Status != mr.Approved || p.Description != "ceap set Approved: x" || p.ModelDataURL != "s3://b/model.tar.gz" || p.ModifiedAt.Year() != 2025 {
+	if p.Version != 7 || p.Status != mr.Approved || p.Description != "ceap set Approved:" || p.ModelDataURL != "s3://b/model.tar.gz" || p.ModifiedAt.Year() != 2025 {
 		t.Fatalf("package %+v", p)
 	}
 	if got := strings.Join(api.calls, ","); strings.Count(got, "CreateModelPackageGroup") != 1 {
@@ -118,7 +135,7 @@ func TestTheMarkSurvivesAnUpdateThatKeepsTheStatus(t *testing.T) {
 		t.Fatal(err)
 	}
 	pkgs, err := c.List(ctx, "ceap-dev-any")
-	if err != nil || len(pkgs) != 1 || pkgs[0].Description != "ceap set Approved: version 2 is live." || pkgs[0].Version != 2 {
+	if err != nil || len(pkgs) != 1 || pkgs[0].Description != "ceap set Approved:" || pkgs[0].Version != 2 {
 		t.Fatalf("packages %+v (%v)", pkgs, err)
 	}
 }
