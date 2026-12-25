@@ -1150,6 +1150,9 @@ func addMadeLineage(v *gen.ModelView, r mr.Recipe, m *mr.Model) {
 	setIf(&v.Lineage.Split, l.Split)
 	setIf(&v.Lineage.Code, l.CodeVersion)
 	setIf(&v.Lineage.Job, l.JobArn)
+	if m.PackageArn != "" {
+		v.Lineage.Job = optionalText(strings.TrimPrefix(derefText(v.Lineage.Job)+"; its model package "+m.PackageArn, "; "))
+	}
 }
 
 // withMadeTable puts the table a version learned from first, with its data version and snapshot, in place of the run's

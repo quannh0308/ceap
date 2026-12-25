@@ -215,6 +215,25 @@ func TestARevertIsRecordedEvenWhenALaterUpdateFails(t *testing.T) {
 	}
 }
 
+func TestAVersionNamesItsPackageOnceItIsMade(t *testing.T) {
+	g, p, r := registryFixture(t, "any-recipe")
+	ctx := context.Background()
+	rep, _ := moveAndSync(t, g, p, MoveRequest{RecipeID: r.RecipeID, Kind: MoveAccept, To: Pointer{1, 2}, By: "owner"})
+	if !slices.Equal(rep.Linked, []int{2, 3}) {
+		t.Fatalf("linked %v", rep.Linked)
+	}
+	m, err := g.Store.GetModel(ctx, r.RecipeID, 2)
+	if err != nil || m.PackageArn != "arn:pkg/"+PackageGroupName("dev", r.RecipeID)+"/2" || m.Words()["packageArn"] != m.PackageArn {
+		t.Fatalf("version 2 names %q (%v)", m.PackageArn, err)
+	}
+	if again, err := g.Sync(ctx, r.RecipeID); err != nil || len(again.Linked) != 0 {
+		t.Fatalf("a second sync linked %v (%v)", again.Linked, err)
+	}
+	if l := LineageOfVersion(r, m); l.PackageArn != m.PackageArn {
+		t.Fatalf("lineage names %q", l.PackageArn)
+	}
+}
+
 func TestPackageAdoptedFromElsewhereIsNotADrift(t *testing.T) {
 	g, p, r := registryFixture(t, "any-recipe")
 	ctx := context.Background()

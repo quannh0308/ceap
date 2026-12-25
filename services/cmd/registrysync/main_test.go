@@ -3,12 +3,14 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -78,6 +80,7 @@ func TestSageMakerClientRoundTrip(t *testing.T) {
 	defer srv.Close()
 	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
 	c.url = srv.URL
+	c.sleep = func(time.Duration) {}
 	ctx := context.Background()
 	if err := c.EnsureGroup(ctx, "ceap-dev-any", "any"); err != nil {
 		t.Fatal(err)
@@ -119,6 +122,7 @@ func TestAThrottledCallIsTriedAgain(t *testing.T) {
 	defer srv.Close()
 	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
 	c.url = srv.URL
+	c.sleep = func(time.Duration) {}
 	if rid, err := c.GroupRecipe(context.Background(), "ceap-dev-any"); err != nil || rid != "any" || len(api.calls) != 3 {
 		t.Fatalf("recipe %q after %d calls: %v", rid, len(api.calls), err)
 	}
@@ -130,6 +134,7 @@ func TestTheMarkSurvivesAnUpdateThatKeepsTheStatus(t *testing.T) {
 	defer srv.Close()
 	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
 	c.url = srv.URL
+	c.sleep = func(time.Duration) {}
 	ctx := context.Background()
 	if _, err := c.Create(ctx, mr.PackageSpec{Group: "ceap-dev-any", RecipeID: "any", Version: 2, Image: "img", ModelDataURL: "s3://b/model.tar.gz", Status: mr.Approved, Description: "ceap set Approved: version 2 is live."}); err != nil {
 		t.Fatal(err)
@@ -145,6 +150,7 @@ func TestTheTrainingJobGivesItsArchiveAndImage(t *testing.T) {
 	defer srv.Close()
 	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
 	c.url = srv.URL
+	c.sleep = func(time.Duration) {}
 	url, image, err := c.TrainingJob(context.Background(), "arn:aws:sagemaker:us-east-1:1:training-job/ceap-dev-j1")
 	if err != nil || url != "s3://b/ceap-dev-j1/output/model.tar.gz" || image != "img@sha256:7" {
 		t.Fatal(url, image, err)
@@ -157,6 +163,7 @@ func TestTwoRunsAtOnceMakeOneGroupAndOnePackage(t *testing.T) {
 	defer srv.Close()
 	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
 	c.url = srv.URL
+	c.sleep = func(time.Duration) {}
 	ctx := context.Background()
 	if err := c.EnsureGroup(ctx, "ceap-dev-any", "any"); err != nil {
 		t.Fatal(err)
@@ -278,4 +285,52 @@ func (f *fakeAPI) createPackage(in map[string]any) string {
 	in["ModelPackageArn"], in["LastModifiedTime"] = arn, 1.7669e9
 	f.pkgs[arn] = in
 	return arn
+}
+
+// flaky drops the connection or answers 500 for its first tries, then passes on to the fake API.
+type flaky struct {
+	api   *fakeAPI
+	drops int
+	fails int
+	tries int
+}
+
+func (f *flaky) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	f.tries++
+	if f.drops > 0 {
+		f.drops--
+		conn, _, err := w.(http.Hijacker).Hijack()
+		if err == nil {
+			_ = conn.Close()
+		}
+		return
+	}
+	if f.fails > 0 {
+		f.fails--
+		http.Error(w, `{"__type":"InternalFailure","message":"try again"}`, http.StatusInternalServerError)
+		return
+	}
+	f.api.ServeHTTP(w, r)
+}
+
+func TestADroppedConnectionAndAServerErrorAreTriedAgain(t *testing.T) {
+	f := &flaky{api: &fakeAPI{groups: map[string]string{"ceap-dev-any": groupWords + "any"}, pkgs: map[string]map[string]any{}, tokens: map[string]string{}}, drops: 1, fails: 1}
+	srv := httptest.NewServer(f)
+	defer srv.Close()
+	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
+	c.url = srv.URL
+	var waits []time.Duration
+	c.sleep = func(d time.Duration) { waits = append(waits, d) }
+	groups, err := c.ListGroups(context.Background(), "ceap-dev-")
+	if err != nil || len(groups) != 1 || f.tries != 3 || len(waits) != 2 || waits[0] < 500*time.Millisecond || waits[1] > 3*time.Second {
+		t.Fatalf("groups %v after %d tries, waits %v: %v", groups, f.tries, waits, err)
+	}
+	f.tries = 0
+	if _, err := c.GroupRecipe(context.Background(), "missing"); err == nil || f.tries != 1 {
+		t.Fatalf("a refused call was tried %d times: %v", f.tries, err)
+	}
+	f.drops = callAttempts
+	if _, err := c.ListGroups(context.Background(), "ceap-dev-"); !errors.Is(err, errTransport) {
+		t.Fatalf("a call that never got an answer reads %v", err)
+	}
 }

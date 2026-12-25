@@ -72,6 +72,10 @@ export class RegistrySync extends Construct {
       conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPES#*'] } },
     }));
     role.addToPolicy(new iam.PolicyStatement({
+      sid: 'LinkVersionPackage', actions: ['dynamodb:UpdateItem'], resources: [table],
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPE#*'] }, 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['packageArn'] } },
+    }));
+    role.addToPolicy(new iam.PolicyStatement({
       sid: 'ModelPackages',
       actions: ['sagemaker:CreateModelPackageGroup', 'sagemaker:DescribeModelPackageGroup', 'sagemaker:CreateModelPackage',
         'sagemaker:DescribeModelPackage', 'sagemaker:UpdateModelPackage', 'sagemaker:ListModelPackages', 'sagemaker:AddTags'],

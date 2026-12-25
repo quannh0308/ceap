@@ -13,6 +13,8 @@ import (
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	lambdatypes "github.com/aws/aws-sdk-go-v2/service/lambda/types"
 )
@@ -85,6 +87,7 @@ type SyncReport struct {
 	Created  []int    `json:"created"`
 	Moved    []int    `json:"moved"`
 	Reverted []int    `json:"reverted"`
+	Linked   []int    `json:"linked"`
 	Skipped  []string `json:"skipped"`
 }
 
@@ -194,7 +197,7 @@ func packaged(m *Model) (dataURL, reason string) {
 // approved and every other one not. A package whose approval differs from the one the sync last set was changed
 // elsewhere: it is set back, and the revert is recorded on the family's Quality tab.
 func (g *Registry) Sync(ctx context.Context, recipeID string) (SyncReport, error) {
-	rep := SyncReport{RecipeID: recipeID, Group: PackageGroupName(g.Stage, recipeID), Created: []int{}, Moved: []int{}, Reverted: []int{}, Skipped: []string{}}
+	rep := SyncReport{RecipeID: recipeID, Group: PackageGroupName(g.Stage, recipeID), Created: []int{}, Moved: []int{}, Reverted: []int{}, Linked: []int{}, Skipped: []string{}}
 	models, err := g.Store.Models(ctx, recipeID)
 	if err != nil {
 		return rep, err
@@ -254,13 +257,17 @@ func (g *Registry) syncVersion(ctx context.Context, rep *SyncReport, m *Model, f
 	i := slices.IndexFunc(found, func(p Package) bool { return p.Version == m.Version })
 	if i < 0 {
 		url, _ := packaged(m)
-		_, err := g.Packages.Create(ctx, PackageSpec{Group: rep.Group, RecipeID: rep.RecipeID, Version: m.Version, Image: m.ImageDigest, ModelDataURL: url, Status: want, Description: words})
-		if err == nil {
-			rep.Created = append(rep.Created, m.Version)
+		arn, err := g.Packages.Create(ctx, PackageSpec{Group: rep.Group, RecipeID: rep.RecipeID, Version: m.Version, Image: m.ImageDigest, ModelDataURL: url, Status: want, Description: words})
+		if err != nil {
+			return "", err
 		}
-		return "", err
+		rep.Created = append(rep.Created, m.Version)
+		return "", g.link(ctx, rep, m, arn)
 	}
 	p := &found[i]
+	if err := g.link(ctx, rep, m, p.Arn); err != nil {
+		return "", err
+	}
 	if p.Status == want && setByCEAP(p.Description) == want {
 		return "", nil
 	}
@@ -280,6 +287,29 @@ func (g *Registry) syncVersion(ctx context.Context, rep *SyncReport, m *Model, f
 	_, why, _ := strings.Cut(words, ": ")
 	return fmt.Sprintf("The SageMaker package of model version %d was set to %s outside CEAP%s. CEAP set it back to %s: %s",
 		m.Version, p.Status, when, want, why), nil
+}
+
+// link records a version's package on its MODEL# record once, so the version names its package.
+func (g *Registry) link(ctx context.Context, rep *SyncReport, m *Model, arn string) error {
+	if arn == "" || m.PackageArn == arn {
+		return nil
+	}
+	if err := g.Store.SetPackageArn(ctx, rep.RecipeID, m.Version, arn); err != nil {
+		return fmt.Errorf("link version %d to its package: %w", m.Version, err)
+	}
+	m.PackageArn = arn
+	rep.Linked = append(rep.Linked, m.Version)
+	return nil
+}
+
+// SetPackageArn records the model package of one stored version. It is the one field a stored version gains after it
+// is written, and only the registry sync sets it; a version that names another package keeps it.
+func (s *Store) SetPackageArn(ctx context.Context, recipeID string, version int, arn string) error {
+	_, err := s.db.UpdateItem(ctx, &dynamodb.UpdateItemInput{TableName: aws.String(s.table), Key: key(RecipePrefix+recipeID, modelKey(version)),
+		UpdateExpression:          aws.String("SET packageArn = :a"),
+		ConditionExpression:       aws.String("attribute_exists(sk) AND (attribute_not_exists(packageArn) OR packageArn = :a)"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":a": &types.AttributeValueMemberS{Value: arn}}})
+	return err
 }
 
 // recordDrift keeps the reverts of one recipe on its family's Quality tab, and clears the record a week after the last

@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"math/rand/v2"
 	"net/http"
 	"strings"
 	"time"
@@ -33,36 +34,50 @@ type sageMaker struct {
 	http   *http.Client
 	signer *v4.Signer
 	url    string
+	sleep  func(time.Duration)
 }
 
 func newSageMaker(cfg aws.Config) *sageMaker {
-	return &sageMaker{cfg: cfg, http: &http.Client{Timeout: 30 * time.Second}, signer: v4.NewSigner(),
+	return &sageMaker{cfg: cfg, http: &http.Client{Timeout: 30 * time.Second}, signer: v4.NewSigner(), sleep: time.Sleep,
 		url: fmt.Sprintf("https://api.sagemaker.%s.amazonaws.com/", cfg.Region)}
 }
 
 type apiError struct {
 	Type    string `json:"__type"`
 	Message string `json:"message"`
+	Status  int    `json:"-"`
 }
+
+// errTransport marks a call that got no answer from SageMaker, such as a dropped connection.
+var errTransport = errors.New("no answer from SageMaker")
 
 func (e *apiError) Error() string { return e.Type + ": " + e.Message }
 
-// callAttempts is how many times a throttled call is tried, waiting 1, 2 and 4 seconds between tries.
+// callAttempts is how many times a call is tried when it may pass on a later try.
 const callAttempts = 4
 
-// call makes one SageMaker call, and tries it again when SageMaker throttles it.
+// call makes one SageMaker call, and tries it again, after about 1, 2 and 4 seconds with jitter, when SageMaker
+// throttles it, answers with a server error, or does not answer.
 func (c *sageMaker) call(ctx context.Context, op string, in, out any) error {
 	var err error
 	for attempt := range callAttempts {
-		var e *apiError
-		if err = c.callOnce(ctx, op, in, out); !errors.As(err, &e) || e.Type != "ThrottlingException" {
+		if err = c.callOnce(ctx, op, in, out); !retryable(err) {
 			return err
 		}
 		if attempt < callAttempts-1 {
-			time.Sleep(time.Duration(1<<attempt) * time.Second)
+			c.sleep(time.Duration(float64(time.Second<<attempt) * (0.5 + rand.Float64())))
 		}
 	}
 	return err
+}
+
+// retryable is whether a failed call may pass on a later try.
+func retryable(err error) bool {
+	var e *apiError
+	if errors.As(err, &e) {
+		return e.Type == "ThrottlingException" || e.Status >= http.StatusInternalServerError
+	}
+	return errors.Is(err, errTransport)
 }
 
 func (c *sageMaker) callOnce(ctx context.Context, op string, in, out any) error {
@@ -86,15 +101,15 @@ func (c *sageMaker) callOnce(ctx context.Context, op string, in, out any) error 
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return fmt.Errorf("%s: %w", op, err)
+		return fmt.Errorf("%s: %w: %w", op, errTransport, err)
 	}
 	defer resp.Body.Close()
 	raw, err := io.ReadAll(resp.Body)
 	if err != nil {
-		return err
+		return fmt.Errorf("%s: %w: %w", op, errTransport, err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		e := &apiError{}
+		e := &apiError{Status: resp.StatusCode}
 		_ = json.Unmarshal(raw, e)
 		if e.Message == "" {
 			e.Message = strings.TrimSpace(string(raw))

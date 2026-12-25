@@ -1633,8 +1633,9 @@ Lane V fills this.
 
 #### Registry and health (lane R)
 
-Built on develop; the move hook, the daily schedule and the lineage write at accept go live when the integrator wires
-them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md)).
+Built and live on dev (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md)): the move hook,
+the daily schedule and the lineage write at accept are wired. Only a version that wins its judge step gets a package;
+a version that fails its gate names no winner, so it gets none.
 
 - **Model packages.** `services/cmd/registrysync` mirrors CEAP's model versions into SageMaker model packages, one
   group per recipe (`ceap-<stage>-<recipeId>`, cut with a hash of the id past SageMaker's 63 characters).
@@ -1649,7 +1650,11 @@ them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md
   metadata (`ceapApproval`), since SageMaker keeps an approval description only when the status changes. A package
   whose approval differs from that mark was changed elsewhere: the next check sets it back and records it on the
   family's Quality tab as a "Model registry" page check, kept a week past the last check that found one. A revert is
-  recorded even when a later update of the same check fails, and a throttled SageMaker call is tried up to 4 times.
+  recorded even when a later update of the same check fails. A SageMaker call that is throttled, gets a server error
+  or gets no answer is tried up to 4 times, about 1, 2 and 4 seconds apart with jitter.
+- **Version to package.** When the sync makes or finds a version's package it writes the package ARN once on the
+  version's `MODEL#` record (`packageArn`, the one field a stored version gains later), so the version's lineage and
+  its model page name the package.
 - **When it runs.** After each stored move, the post-move hook invokes the function without waiting; a failed hook
   never undoes the move. A daily rule (03:30 UTC) runs every recipe with a package group. The function reserves no
   concurrency, which a new account with a Lambda limit of 10 cannot grant, so two runs can overlap: each package
@@ -1672,7 +1677,10 @@ them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md
   recorded data (curves, forecasts, segments, a confusion table, saliency images, video clips), drivers, examples,
   lineage, how the version was made, its candidates, gate and cost. A chart of any kind reaches the page only with
   recorded data behind it; one without is named in `absent` with why, and AX's page check counts the points of every
-  kind. A recipe model's health line comes from its `HEALTH#` records.
+  kind. A recipe model's health line comes from its `HEALTH#` records; with none, it says why: the last score run
+  failed and its reason, or no score run has run yet. The Models list reads the recipes of every family the caller
+  can read (the learned index and every dataset), so a live recipe model is listed whether or not its family has a
+  learned outcome.
 
 #### Customer SageMaker apps (lane A)
 

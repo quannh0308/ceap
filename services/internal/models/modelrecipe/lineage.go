@@ -27,6 +27,7 @@ type VersionLineage struct {
 	CodeVersion    string `json:"codeVersion"`
 	JobArn         string `json:"jobArn"`
 	Split          string `json:"split"`
+	PackageArn     string `json:"packageArn"`
 }
 
 // LineageOfVersion reads a model version's lineage from its MODEL# record and its recipe.
@@ -37,5 +38,5 @@ func LineageOfVersion(r Recipe, m Model) VersionLineage {
 		table = NotRecorded
 	}
 	return VersionLineage{Table: table, DataVersion: w["dataVersion"], SnapshotID: w["snapshotId"], ManifestSHA256: w["manifestSha256"],
-		CodeVersion: w["codeVersion"], JobArn: w["jobArn"], Split: w["split"]}
+		CodeVersion: w["codeVersion"], JobArn: w["jobArn"], Split: w["split"], PackageArn: w["packageArn"]}
 }

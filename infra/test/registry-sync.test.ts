@@ -29,6 +29,8 @@ test('it may change only the stage packages and write only the family check reco
     Resource: [Match.stringLikeRegexp('model-package-group/ceap-test-\\*$'), Match.stringLikeRegexp('model-package/ceap-test-\\*/\\*$')],
   });
   statement({ Sid: 'RegistryCheckRecord', Action: ['dynamodb:PutItem', 'dynamodb:UpdateItem'], Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPES#*'] } } });
+  statement({ Sid: 'LinkVersionPackage', Action: 'dynamodb:UpdateItem',
+    Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPE#*'] }, 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['packageArn'] } } });
   statement({ Sid: 'ReadTrainingJobs', Action: 'sagemaker:DescribeTrainingJob', Resource: Match.stringLikeRegexp('training-job/ceap-test-\\*$') });
   const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
   expect(policies).not.toContain('sagemaker:*');

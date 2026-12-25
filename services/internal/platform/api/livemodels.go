@@ -103,12 +103,24 @@ func (s *Server) listRecipes(ctx context.Context, d RecipeDeps, ids []string) []
 	return all
 }
 
-// recipeFamilies are the families that may hold recipes: the learned families the reach can read, and the families of
-// every row the list already holds, since a family with no learned outcome can still hold recipes.
+// recipeFamilies are the families that may hold recipes: the learned families the reach can read, every dataset the
+// reach can read, and the families of every row the list already holds, so a live recipe model is listed whichever
+// family it learns from, whether or not that family has a learned outcome.
 func (s *Server) recipeFamilies(ctx context.Context, reach access.Reach, rows []portfolio.Row) []string {
 	ids, err := s.readFamilies(ctx, reach, "list_models")
 	if err != nil {
 		ids = nil
+	}
+	if s.deps.Catalog != nil {
+		datasets, err := s.deps.Catalog.ListDatasets(ctx, reach)
+		if err != nil {
+			slog.WarnContext(ctx, "the datasets for the Models list could not be read; recipes of families outside the learned index are left out", "error", err)
+		}
+		for i := range datasets {
+			if !slices.Contains(ids, datasets[i].ID) {
+				ids = append(ids, datasets[i].ID)
+			}
+		}
 	}
 	for i := range rows {
 		if f := rows[i].Family; f != "" && !slices.Contains(ids, f) {
@@ -244,14 +256,34 @@ func (s *Server) recipeModelRow(ctx context.Context, lr *liveRecipe) portfolio.R
 			verdict += " Its newest model: " + m + "."
 		}
 	}
-	health := portfolio.Health{State: "not_monitored", Reason: "No score run has checked this model on new data yet."}
-	if line, ok := monitorLine(runs); ok {
-		health = portfolio.Health{State: "healthy", Reason: line}
-	}
+	health := scoreHealth(runs)
 	return portfolio.Row{Ref: lr.Ref, Name: lr.Title, Path: "learned", Family: lr.Family, Version: lr.Live.Champion.Version,
 		Outcome: plain.Units(plain.Text(mr.TargetWords(lr.Recipe)), mr.UnitPlural(lr.Recipe.Unit.Kind)), Verdict: verdict, Decider: decider, Health: health,
 		AtStake: portfolio.AtStake{Unit: mr.UnitPlural(lr.Recipe.Unit.Kind), Text: "not counted for a recipe yet"},
 		Link:    "/data/" + lr.Family + "/recipes/" + lr.RecipeID}
+}
+
+// scoreHealth is a recipe model's health line from its runs, newest first: the newest passed monitor line, else why the
+// newest score run failed, else that no score run has checked it yet.
+func scoreHealth(runs []gen.RecipeRun) portfolio.Health {
+	if line, ok := monitorLine(runs); ok {
+		return portfolio.Health{State: "healthy", Reason: line}
+	}
+	for i := range runs {
+		r := &runs[i]
+		if r.Flow != mr.FlowScore {
+			continue
+		}
+		if r.State == mr.RunFailed {
+			why := strings.TrimSuffix(plain.Text(derefText(r.Error)), ".")
+			if why == "" {
+				why = "it recorded no reason"
+			}
+			return portfolio.Health{State: "not_monitored", Reason: "Not checked on new data: the last score run failed, " + lowerFirst(why) + "."}
+		}
+		break
+	}
+	return portfolio.Health{State: "not_monitored", Reason: "No score run has checked this model on new data yet."}
 }
 
 // monitorLine is the newest passed monitor line of a recipe's score runs.
