@@ -122,7 +122,9 @@ CEAP has measured it, its status and when it changed, largest first within
 its group. **What CEAP found** gives every table its own line: its top story
 line, or what one row is and the table it links to ("One row is one
 district; it links to Fin client by district id"). A table CEAP's copy rule
-found to be a copy of another says so first ("A copy of NYC yellow"). Test
+found to be a copy of another says so first ("A copy of NYC yellow"); since
+fix round AY the rule also marks an exact copy of an older table, with the same
+rows and the same values in every column, whether or not it has a time column. Test
 programs a build made are never named. When a finding grows by more than half since the
 previous version, Home lists it under "Needs you".
 

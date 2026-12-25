@@ -42,6 +42,30 @@ func FindCopyOf(t, other business.Table) (CopyOf, bool) {
 		other.Dataset, shared, monthOf(from), monthOf(to), monthOf(oFrom), monthOf(oTo), formatCount(t.Rows), formatCount(other.Rows))}, true
 }
 
+// FindExactCopy says whether t is an exact copy of other, an older table: the same rows and the same columns, each with
+// the same count of values, smallest and largest value, whether or not the tables have a time column.
+func FindExactCopy(t, other business.Table) (CopyOf, bool) {
+	if other.Dataset == t.Dataset || other.Rows != t.Rows || len(t.Columns) == 0 || len(other.Columns) != len(t.Columns) {
+		return CopyOf{}, false
+	}
+	for i := range t.Columns {
+		c := t.Columns[i]
+		o, ok := other.Column(c.Name)
+		if !ok || o.DistinctCount != c.DistinctCount || deref(o.Min) != deref(c.Min) || deref(o.Max) != deref(c.Max) {
+			return CopyOf{}, false
+		}
+	}
+	return CopyOf{Dataset: other.Dataset, Text: fmt.Sprintf("A test copy of %s: the same %d columns and %s rows, loaded after it.",
+		other.Dataset, len(t.Columns), formatCount(t.Rows))}, true
+}
+
+func deref(s *string) string {
+	if s == nil {
+		return ""
+	}
+	return *s
+}
+
 func daySpan(c dataset.ColumnProfile) (from, to string, ok bool) {
 	if c.Min == nil || c.Max == nil || len(*c.Min) < 10 || len(*c.Max) < 10 {
 		return "", "", false
