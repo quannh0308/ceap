@@ -288,6 +288,7 @@ func (c *checker) require(ok bool, at, message string) {
 func ValidateManifest(m *Manifest, files fs.FS) []program.Problem {
 	c := &checker{}
 	c.require(idPattern.MatchString(m.App), "app", "must match "+idPattern.String())
+	c.require(!strings.HasPrefix(strings.ToLower(m.App), "ceap-"), "app", "must not start with ceap-, in any case; that prefix is CEAP's own")
 	c.require(versionPattern.MatchString(m.Version), "version", "must be a semantic version such as 1.2.0")
 	c.require(m.Publisher != "", "publisher", "is required")
 	n := utf8.RuneCountInString(m.Summary)

@@ -30,14 +30,27 @@ func probeEndpointBundle(ctx context.Context, b app.BlockBundle) error {
 
 func isEndpointBlock(b app.BlockApp) bool { return b.Runtime == app.RuntimeSageMakerEndpoint }
 
-// endpointProblems is the same contract call when a recipe is saved with an endpoint app in any block, by create or
-// by propose: an app uploaded before this check, or an endpoint changed since its upload, is refused with the reason.
+// endpointProblems checks every app a recipe save names, by create or by propose, with the rule the run applies: the
+// pinned bundle must have been uploaded to the recipe's family, and an endpoint app must pass its contract call now.
+// An app uploaded before this check, or an endpoint changed since its upload, is refused with the reason.
 func (s *Server) endpointProblems(ctx context.Context, r mr.Recipe) ([]mr.Problem, error) {
+	if s.deps.PinObjects == nil {
+		return nil, nil
+	}
 	var problems []mr.Problem
 	for _, name := range slices.Sorted(maps.Keys(r.Blocks)) {
 		b := r.Blocks[name]
-		ba, ok := s.endpointBlockOf(ctx, r.Family, name, b, r.Purpose)
-		if !ok {
+		if b.App == nil {
+			continue
+		}
+		field := fmt.Sprintf("blocks.%s.app", name)
+		bundle, err := app.ReadBundleRecord(ctx, s.deps.PinObjects.GetObject, b.App.App, b.App.SHA256, r.Family)
+		if err != nil {
+			problems = append(problems, mr.Problem{Field: field, Reason: fmt.Sprintf("the app %s was not uploaded to %s; upload its bundle to this family first", b.App.App, r.Family)})
+			continue
+		}
+		ba, ok := bundle.FindBlock(name, r.Purpose)
+		if !ok || !isEndpointBlock(ba) || ba.SageMaker == nil {
 			continue
 		}
 		api, err := endpointcall.Default(ctx)
@@ -46,23 +59,10 @@ func (s *Server) endpointProblems(ctx context.Context, r mr.Recipe) ([]mr.Proble
 		}
 		err = endpointcall.Probe(ctx, api, ba.SageMaker.Endpoint, []string{r.Purpose}, nil)
 		if endpointcall.IsRefusal(err) {
-			problems = append(problems, mr.Problem{Field: fmt.Sprintf("blocks.%s.app", name), Reason: fmt.Sprintf("the app %s failed its contract call: %v", b.App.App, err)})
+			problems = append(problems, mr.Problem{Field: field, Reason: fmt.Sprintf("the app %s failed its contract call: %v", b.App.App, err)})
 		} else if err != nil {
 			return nil, err
 		}
 	}
 	return problems, nil
-}
-
-// endpointBlockOf is the endpoint block a code block's pinned bundle provides for that block and purpose, if any.
-func (s *Server) endpointBlockOf(ctx context.Context, family, name string, b mr.Block, purpose string) (app.BlockApp, bool) {
-	if b.Source != mr.SourceCode || b.App == nil || s.deps.PinObjects == nil {
-		return app.BlockApp{}, false
-	}
-	bundle, err := app.ReadBundleRecord(ctx, s.deps.PinObjects.GetObject, b.App.App, b.App.SHA256, family)
-	if err != nil {
-		return app.BlockApp{}, false
-	}
-	ba, ok := bundle.FindBlock(name, purpose)
-	return ba, ok && isEndpointBlock(ba) && ba.SageMaker != nil
 }

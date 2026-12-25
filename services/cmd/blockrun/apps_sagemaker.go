@@ -200,7 +200,7 @@ func asMaps(v any) []map[string]any {
 
 // roleAPI creates or updates an install role; IAM is called through signed requests.
 type roleAPI interface {
-	EnsureRole(ctx context.Context, path, name, trust, boundary, policy string) error
+	EnsureRole(ctx context.Context, path, name, trust, boundary, policy string) (created bool, err error)
 }
 
 // objectCopier copies the exported windows into the install's prefix.
@@ -298,18 +298,50 @@ func (e *iamCallError) Error() string {
 	return fmt.Sprintf("iam %s: %d %s: %s", e.Action, e.Status, e.Code, e.Message)
 }
 
-// EnsureRole creates the role under its path with the boundary, then always puts its policy, so each run reconciles it.
-func (s *signedIAM) EnsureRole(ctx context.Context, rolePath, name, trust, boundary, policy string) error {
+// EnsureRole creates the role under its path with the boundary, then always puts its policy, so each run reconciles
+// it; it says whether the role is new, since IAM takes seconds before SageMaker can assume a new role.
+func (s *signedIAM) EnsureRole(ctx context.Context, rolePath, name, trust, boundary, policy string) (bool, error) {
 	err := s.call(ctx, url.Values{"Action": {"CreateRole"}, "Path": {rolePath}, "RoleName": {name}, "AssumeRolePolicyDocument": {trust},
 		"PermissionsBoundary": {boundary}, "Tags.member.1.Key": {"ceap-install"}, "Tags.member.1.Value": {name}})
+	created := err == nil
 	var e *iamCallError
 	if errors.As(err, &e) && e.Code == "EntityAlreadyExists" {
 		err = nil
 	}
 	if err != nil {
-		return err
+		return false, err
 	}
-	return s.call(ctx, url.Values{"Action": {"PutRolePolicy"}, "RoleName": {name}, "PolicyName": {appPolicyName}, "PolicyDocument": {policy}})
+	return created, s.call(ctx, url.Values{"Action": {"PutRolePolicy"}, "RoleName": {name}, "PolicyName": {appPolicyName}, "PolicyDocument": {policy}})
+}
+
+// appRoleSettle is how long a new install role is given before its first job: IAM is eventually consistent, and a
+// training job started seconds after CreateRole fails "Could not assume role". settle waits; tests replace it.
+var (
+	appRoleSettle = 20 * time.Second
+	settle        = waitFor
+)
+
+// ensureInstallRole reconciles the install's role and, when it is new, waits until SageMaker can assume it.
+func ensureInstallRole(ctx context.Context, stage, boundary string, inst AppInstall, policy string) error {
+	created, err := appClients.roles.EnsureRole(ctx, "/ceap/"+stage+"/app/", inst.ID(), appTrustPolicy(appClients.account), boundary, policy)
+	if err != nil {
+		return transient(err)
+	}
+	if created {
+		return transient(settle(ctx, appRoleSettle))
+	}
+	return nil
+}
+
+func waitFor(ctx context.Context, d time.Duration) error {
+	t := time.NewTimer(d)
+	defer t.Stop()
+	select {
+	case <-ctx.Done():
+		return ctx.Err()
+	case <-t.C:
+		return nil
+	}
 }
 
 // appTaskArgs is what the candidate plan puts in an app candidate's job: the install, the recipe family and the
@@ -385,8 +417,8 @@ func runAppSageMaker(ctx context.Context, t *runner.TaskInput) (map[string]any, 
 	if err != nil {
 		return nil, permanent("%v", err)
 	}
-	if err := appClients.roles.EnsureRole(ctx, "/ceap/"+stage+"/app/", inst.ID(), appTrustPolicy(appClients.account), boundary, policy); err != nil {
-		return nil, transient(err)
+	if err := ensureInstallRole(ctx, stage, boundary, inst, policy); err != nil {
+		return nil, err
 	}
 	spec := AppJobSpec{Stage: stage, Account: appClients.account, Bucket: bucket, KeyARN: keyARN, Install: inst, RunID: t.Input.RunID,
 		Candidate: t.Candidate.ID, Image: ba.SageMaker.Image, InstanceType: ba.SageMaker.InstanceType, Hours: a.Hours}

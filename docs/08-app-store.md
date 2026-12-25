@@ -324,7 +324,11 @@ approve mode `first_run` or `every_run`.
 **Status:** built and checked on dev 2026-12-25. An endpoint app is refused at upload when it names a CEAP
 endpoint in any case, refused at upload and at recipe save when its endpoint does not answer or replies in another
 shape, and judged by the holdout trial when it replies right. A training app gets its own role per install. Adding a training app to the train block's
-candidate list is built: on dev on 2026-12-25 the sample training app trained beside CEAP's XGBoost candidate on the same export and the judge picked it, because it cleared the top-10% gain bar (0.102 against 0.10) and CEAP's candidate did not (0.099).
+candidate list is built. In one dev run on online_retail_full (2026-12-25) the sample training app trained beside
+CEAP's XGBoost candidate on the same export and the judge picked it, because it cleared the top-10% gain bar (0.102
+against 0.10) and CEAP's candidate did not (0.099); on other families CEAP's candidate can win. A new install's role
+gets 20 s before its first job, since SageMaker cannot assume a role IAM has only just made. App ids starting
+`ceap-`, in any case, are refused at upload: that prefix is CEAP's own.
 
 A block app can name SageMaker instead of Glue. It ships no Python entry:
 
@@ -412,7 +416,9 @@ chance between 0 and 1 for a classify recipe:
 **The contract call.** Every path that installs or attaches an endpoint app calls the endpoint first with 5 probe
 rows that carry only `__h` (a column the endpoint expects is missing, so it must score missing values): the upload
 (`POST /families/{id}/apps` answers 400) and every recipe save that names the app in any block, by create or
-propose (the save answers `saved: false` with the problem). No reply, a reply in another shape, or a classify score
+propose (the save answers `saved: false` with the problem). A save that names any app whose bundle was not uploaded
+to the recipe's family is refused the same way ("the app X was not uploaded to <family>"), the rule the run applies.
+No reply, a reply in another shape, or a classify score
 outside 0 to 1 refuses the app with the endpoint's name and the reason. The first 5 rows of every run are a contract
 call too, so an endpoint changed after install is refused before more rows are sent. The endpoint then faces the same
 holdout trial as a Glue score app, and it is used only when promote keeps it. CEAP compares endpoint names as

@@ -147,3 +147,31 @@ func TestSavingARecipeWithAnEndpointAppRunsTheContractCall(t *testing.T) {
 		t.Fatalf("a right endpoint app was not attached: %+v", saved)
 	}
 }
+
+func TestASaveNamingAnAppNotUploadedToTheFamilyIsRefused(t *testing.T) {
+	g := newRecipeRig()
+	g.create(t)
+	objects := &bundleObjects{puts: map[string][]byte{}}
+	g.s.deps.PinObjects = objects
+	sha := strings.Repeat("ef", 32)
+	record, _ := json.Marshal(app.BlockBundle{App: "owner-score", Version: "1.0.0", SHA256: sha, Family: "other_family", Blocks: []app.BlockApp{{
+		Block: "score", Purposes: []string{"classify", "rank"}, Runtime: app.RuntimeSageMakerEndpoint, SageMaker: &app.SageMakerBlock{Endpoint: "owner-model"}}}})
+	objects.puts[app.BundleFamilyKey("owner-score", sha, "other_family")] = record
+	ep := &ownerEndpoint{shape: rightShape}
+	defer endpointcall.SetDefault(ep)()
+	source := gen.RecipeBlockProposalSource("code")
+	ref := gen.RecipeAppRef{App: "owner-score", Sha256: sha}
+	out, err := g.s.ProposeRecipeBlock(context.Background(), gen.ProposeRecipeBlockRequestObject{Id: "shop_orders", Rid: "shop-repeat", Block: "score",
+		Body: &gen.RecipeBlockProposal{Source: &source, App: &ref}})
+	saved, _ := out.(gen.ProposeRecipeBlock200JSONResponse)
+	if err != nil || saved.Saved || len(saved.Problems) != 1 || !strings.Contains(saved.Problems[0].Reason, "was not uploaded to shop_orders") || ep.calls != 0 {
+		t.Fatalf("a cross-family app was attached: %+v %v, calls %d", saved, err, ep.calls)
+	}
+}
+
+func TestAnAppIDMayNotStartWithCEAP(t *testing.T) {
+	for _, id := range []string{"ceap-x", "ceap-scores"} {
+		manifest := strings.Replace(strings.ReplaceAll(selectManifest, "%s", "select"), "app: top-select", "app: "+id, 1)
+		refusedBundle(t, zipOf(t, map[string]string{"app.yaml": manifest, "select/job.py": "def run(rows, ctx):\n    return rows\n"}), "must not start with ceap-")
+	}
+}

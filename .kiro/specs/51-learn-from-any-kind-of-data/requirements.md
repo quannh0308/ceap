@@ -493,8 +493,10 @@ get CEAP's gate, arms and measure.
    `sagemaker-endpoint` (an endpoint in the same account).
 2. EACH app install SHALL get its own role. A `sagemaker` app job SHALL
    run with `EnableNetworkIsolation`, receive data only through its input
-   channels, and the owner bucket's KMS key SHALL grant that role only on
-   the run's prefixes.
+   channels. The role SHALL read and write only its install's run prefixes
+   in S3, and SHALL use the owner bucket's KMS key only through S3 on that
+   bucket (`kms:ViaService`); with S3 Bucket Keys the key sees the bucket,
+   so the S3 rights are what keep the role to its prefixes.
 3. A `sagemaker` app SHALL be a candidate judged by the same gate.
 4. AN endpoint app SHALL pass an install-time contract call and the
    holdout test of spec 50, and SHALL get only declared columns with the
