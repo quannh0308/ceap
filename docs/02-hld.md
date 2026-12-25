@@ -1554,7 +1554,7 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   first. A pin narrows the list and is refused with its reason when nothing is left. The choice and one sentence of
   why go into the train output as `backend.json`.
 - **Judge step (`jobs/src/ceap_jobs/blocks/judge_step.py`, recipe job entry `judge`).** Reads the window export
-  (`<exportKey>/manifest.json` and `{train,calibration,test}/` parquet, every row with `row_id` and `label`) and each
+  (`<exportKey>/manifest.json` and `window=<w>/` parquet for w in train, calibration and test, every row with `row_id` and `label`) and each
   candidate's `scoresKey/{calibration,test}.parquet` (`row_id` and `raw`, or one column per class). A missing,
   extra, repeated or not finite score fails the candidate with the counts (`blocks/candidates.py`). The manifest
   fields it reads are `purpose`, `kinds`, `classes` (three or more values), `split`, `rule`, `metadata` (the
