@@ -27,6 +27,8 @@ type fakeAPI struct {
 	calls  []string
 	// raced makes the next group describe miss, as when another run creates the group in between.
 	raced bool
+	// throttle is how many next calls SageMaker throttles.
+	throttle int
 }
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -36,6 +38,12 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	f.calls = append(f.calls, op)
+	if f.throttle > 0 {
+		f.throttle--
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"__type":"ThrottlingException","message":"Rate exceeded"}`))
+		return
+	}
 	var in map[string]any
 	_ = json.NewDecoder(r.Body).Decode(&in)
 	out, ok := f.answer(op, in)
@@ -85,6 +93,33 @@ func TestSageMakerClientRoundTrip(t *testing.T) {
 	err = c.call(ctx, "DescribeModelPackageGroup", map[string]any{"ModelPackageGroupName": "nope"}, nil)
 	if err == nil || !strings.Contains(err.Error(), "ValidationException: does not exist") {
 		t.Fatal(err)
+	}
+}
+
+func TestAThrottledCallIsTriedAgain(t *testing.T) {
+	api := &fakeAPI{groups: map[string]string{"ceap-dev-any": groupWords + "any"}, pkgs: map[string]map[string]any{}, tokens: map[string]string{}, throttle: 2}
+	srv := httptest.NewServer(api)
+	defer srv.Close()
+	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
+	c.url = srv.URL
+	if rid, err := c.GroupRecipe(context.Background(), "ceap-dev-any"); err != nil || rid != "any" || len(api.calls) != 3 {
+		t.Fatalf("recipe %q after %d calls: %v", rid, len(api.calls), err)
+	}
+}
+
+func TestTheMarkSurvivesAnUpdateThatKeepsTheStatus(t *testing.T) {
+	api := &fakeAPI{groups: map[string]string{}, pkgs: map[string]map[string]any{}, tokens: map[string]string{}}
+	srv := httptest.NewServer(api)
+	defer srv.Close()
+	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
+	c.url = srv.URL
+	ctx := context.Background()
+	if _, err := c.Create(ctx, mr.PackageSpec{Group: "ceap-dev-any", RecipeID: "any", Version: 2, Image: "img", ModelDataURL: "s3://b/model.tar.gz", Status: mr.Approved, Description: "ceap set Approved: version 2 is live."}); err != nil {
+		t.Fatal(err)
+	}
+	pkgs, err := c.List(ctx, "ceap-dev-any")
+	if err != nil || len(pkgs) != 1 || pkgs[0].Description != "ceap set Approved: version 2 is live." || pkgs[0].Version != 2 {
+		t.Fatalf("packages %+v (%v)", pkgs, err)
 	}
 }
 
@@ -199,7 +234,19 @@ func (f *fakeAPI) answerPackages(op string, in map[string]any) map[string]any {
 		out["AlgorithmSpecification"] = map[string]any{"TrainingImage": "img@sha256:7"}
 	case "UpdateModelPackage":
 		p := f.pkgs[in["ModelPackageArn"].(string)]
-		p["ModelApprovalStatus"], p["ApprovalDescription"] = in["ModelApprovalStatus"], in["ApprovalDescription"]
+		if p["ModelApprovalStatus"] != in["ModelApprovalStatus"] {
+			p["ApprovalDescription"] = in["ApprovalDescription"]
+		}
+		p["ModelApprovalStatus"] = in["ModelApprovalStatus"]
+		meta, _ := p["CustomerMetadataProperties"].(map[string]any)
+		if meta == nil {
+			meta = map[string]any{}
+		}
+		add, _ := in["CustomerMetadataProperties"].(map[string]any)
+		for k, v := range add {
+			meta[k] = v
+		}
+		p["CustomerMetadataProperties"] = meta
 	}
 	return out
 }

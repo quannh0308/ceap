@@ -1634,9 +1634,11 @@ them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md
   how it was made from that step's output (the winner's learner, backend and job, the card, the split), read in one
   place (`modelrecipe/trainout.go`); a train output with its own made record keeps it.
   The logic is `modelrecipe/packages.go`; the function talks to SageMaker's JSON API, signed with its role.
-- **Only writer of approval.** Each approval description the sync writes starts with the state it set. A package whose
-  approval differs from that state was changed elsewhere: the next check sets it back and records it on the family's
-  Quality tab as a "Model registry" page check, kept a week past the last check that found one.
+- **Only writer of approval.** Each approval the sync writes leaves a mark with the state it set, in the package's
+  metadata (`ceapApproval`), since SageMaker keeps an approval description only when the status changes. A package
+  whose approval differs from that mark was changed elsewhere: the next check sets it back and records it on the
+  family's Quality tab as a "Model registry" page check, kept a week past the last check that found one. A revert is
+  recorded even when a later update of the same check fails, and a throttled SageMaker call is tried up to 4 times.
 - **When it runs.** After each stored move, the post-move hook invokes the function without waiting; a failed hook
   never undoes the move. A daily rule (03:30 UTC) runs every recipe with a package group. The function reserves no
   concurrency, which a new account with a Lambda limit of 10 cannot grant, so two runs can overlap: each package

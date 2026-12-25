@@ -209,16 +209,18 @@ func (g *Registry) Sync(ctx context.Context, recipeID string) (SyncReport, error
 		return rep, err
 	}
 	var reverts []string
+	var failed error
 	for _, m := range serving {
 		line, err := g.syncVersion(ctx, &rep, m, found)
 		if err != nil {
-			return rep, err
+			failed = err
+			break
 		}
 		if line != "" {
 			reverts = append(reverts, line)
 		}
 	}
-	return rep, g.recordDrift(ctx, models, recipeID, reverts)
+	return rep, errors.Join(failed, g.recordDrift(ctx, models, recipeID, reverts))
 }
 
 // servingModels are the versions SageMaker serves; every other SageMaker version is listed as skipped with why.

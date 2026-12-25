@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -17,6 +18,10 @@ import (
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 )
+
+// markProperty holds the state the sync last set, beside the approval: SageMaker keeps an approval description only
+// when the status changes, while metadata is written on every update.
+const markProperty = "ceapApproval"
 
 // groupWords starts the description of every package group the sync makes; the rest is the recipe id.
 const groupWords = "CEAP model versions of recipe "
@@ -42,7 +47,25 @@ type apiError struct {
 
 func (e *apiError) Error() string { return e.Type + ": " + e.Message }
 
+// callAttempts is how many times a throttled call is tried, waiting 1, 2 and 4 seconds between tries.
+const callAttempts = 4
+
+// call makes one SageMaker call, and tries it again when SageMaker throttles it.
 func (c *sageMaker) call(ctx context.Context, op string, in, out any) error {
+	var err error
+	for attempt := range callAttempts {
+		var e *apiError
+		if err = c.callOnce(ctx, op, in, out); !errors.As(err, &e) || e.Type != "ThrottlingException" {
+			return err
+		}
+		if attempt < callAttempts-1 {
+			time.Sleep(time.Duration(1<<attempt) * time.Second)
+		}
+	}
+	return err
+}
+
+func (c *sageMaker) callOnce(ctx context.Context, op string, in, out any) error {
 	body, err := json.Marshal(in)
 	if err != nil {
 		return err
@@ -194,7 +217,7 @@ func (c *sageMaker) describe(ctx context.Context, arn string) (mr.Package, error
 		return mr.Package{}, err
 	}
 	p := mr.Package{Arn: out.ModelPackageArn, Version: mr.PackageVersion(out.CustomerMetadataProperties), Status: out.ModelApprovalStatus,
-		Description: out.ApprovalDescription}
+		Description: out.CustomerMetadataProperties[markProperty]}
 	if out.LastModifiedTime > 0 {
 		p.ModifiedAt = time.UnixMilli(int64(out.LastModifiedTime * 1000)).UTC()
 	}
@@ -236,5 +259,6 @@ func (c *sageMaker) TrainingJob(ctx context.Context, arn string) (modelDataURL, 
 }
 
 func (c *sageMaker) SetApproval(ctx context.Context, arn, status, description string) error {
-	return c.call(ctx, "UpdateModelPackage", map[string]any{"ModelPackageArn": arn, "ModelApprovalStatus": status, "ApprovalDescription": description}, nil)
+	return c.call(ctx, "UpdateModelPackage", map[string]any{"ModelPackageArn": arn, "ModelApprovalStatus": status, "ApprovalDescription": description,
+		"CustomerMetadataProperties": map[string]string{markProperty: description}}, nil)
 }

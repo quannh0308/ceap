@@ -17,6 +17,8 @@ type fakePackages struct {
 	groups map[string]string
 	pkgs   map[string][]Package
 	sets   int
+	// failVersion is the version whose approval update fails, as when SageMaker throttles every try.
+	failVersion int
 }
 
 func newFakePackages() *fakePackages {
@@ -55,6 +57,9 @@ func (f *fakePackages) Create(_ context.Context, p PackageSpec) (string, error) 
 
 func (f *fakePackages) SetApproval(_ context.Context, arn, status, description string) error {
 	f.sets++
+	if f.failVersion > 0 && strings.HasSuffix(arn, fmt.Sprintf("/%d", f.failVersion)) {
+		return fmt.Errorf("ThrottlingException: Rate exceeded")
+	}
 	for g, ps := range f.pkgs {
 		for i := range ps {
 			if ps[i].Arn == arn {
@@ -184,6 +189,29 @@ func TestConsoleChangeIsRevertedAndRecorded(t *testing.T) {
 	}
 	if checks, _ = g.Store.PageChecks(ctx, r.Family); slices.ContainsFunc(checks, func(c PageCheck) bool { return c.RecipeID == "registry-"+r.RecipeID && len(c.Hits) > 0 }) {
 		t.Fatal("the revert record outlived a clean week")
+	}
+}
+
+func TestARevertIsRecordedEvenWhenALaterUpdateFails(t *testing.T) {
+	g, p, r := registryFixture(t, "any-recipe")
+	ctx := context.Background()
+	if _, err := g.Store.Move(ctx, MoveRequest{RecipeID: r.RecipeID, Kind: MoveAccept, To: Pointer{1, 2}, By: "owner"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := g.Sync(ctx, r.RecipeID); err != nil {
+		t.Fatal(err)
+	}
+	group := PackageGroupName("dev", r.RecipeID)
+	p.consoleSet(group, 2, Rejected)
+	p.consoleSet(group, 3, Approved)
+	p.failVersion = 3
+	if _, err := g.Sync(ctx, r.RecipeID); err == nil {
+		t.Fatal("the failed update was not reported")
+	}
+	checks, _ := g.Store.PageChecks(ctx, r.Family)
+	i := slices.IndexFunc(checks, func(c PageCheck) bool { return c.RecipeID == "registry-"+r.RecipeID })
+	if i < 0 || len(checks[i].Hits) != 1 || !strings.Contains(checks[i].Hits[0], "version 2 was set to Rejected outside CEAP") {
+		t.Fatalf("page checks %+v", checks)
 	}
 }
 
