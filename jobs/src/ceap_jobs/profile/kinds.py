@@ -326,10 +326,9 @@ def write_table(spark: SparkSession, table: str, doc: dict[str, Any], why_time: 
     rows.append((doc["table"], version, "", "", why_time, doc["eventTime"] is not None, now))
     df = spark.createDataFrame(rows, KINDS_SCHEMA)
     columns = ", ".join(f"{f.name} {f.dataType.simpleString()}" for f in KINDS_SCHEMA.fields)
-    spark.sql(f"CREATE TABLE IF NOT EXISTS {table} ({columns}) USING iceberg")
-    spark.sql(
-        f"DELETE FROM {table} WHERE table_name = '{doc['table']}' AND data_version = {version}"
-    )
+    by_version = "USING iceberg PARTITIONED BY (data_version)"
+    spark.sql(f"CREATE TABLE IF NOT EXISTS {table} ({columns}) {by_version}")
+    spark.sql(f"DELETE FROM {table} WHERE data_version = {version}")
     df.writeTo(table).append()
 
 
