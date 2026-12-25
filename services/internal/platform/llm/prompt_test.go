@@ -45,6 +45,24 @@ func TestAMaskedShapeNeverReadsAsAPersonalValue(t *testing.T) {
 	}
 }
 
+func TestLargeCountsAndOddTimesNeverReadAsAPhone(t *testing.T) {
+	first, last := "1973-05-09 09:17:59", "2253-08-23 07:56:38"
+	in := PromptInput{Columns: []Column{
+		{Name: "pickup", Type: "timestamp", RowCount: 962681221, NullCount: 0, DistinctCount: 167450406, Min: &first, Max: &last},
+		{Name: "fare", Type: "double", RowCount: 962681221, DistinctCount: 14619879},
+	}}
+	p, err := BuildSchemaPrompt(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind, found := personal.FindInText(p.User); found {
+		t.Fatalf("the prompt reads as %s: %s", kind, p.User)
+	}
+	if !strings.Contains(p.User, `"rowCount":"962,681,221"`) || !strings.Contains(p.User, `"nullCount":"0"`) {
+		t.Fatalf("counts are written with separators: %s", p.User)
+	}
+}
+
 func policyInput() PromptInput {
 	return PromptInput{
 		Columns: []Column{

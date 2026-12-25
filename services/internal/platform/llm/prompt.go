@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
+	"strings"
 	"unicode"
 	"unicode/utf8"
 )
@@ -130,12 +132,32 @@ func maskPointer(v *string) *string {
 	return &masked
 }
 
+// Count is a count CEAP computed. It goes into a prompt with thousands separators, as the facts block writes it, so
+// a large count never reads as a phone number to the prompt guard.
+type Count int64
+
+func (c Count) MarshalJSON() ([]byte, error) {
+	digits := strconv.FormatInt(int64(c), 10)
+	sign := ""
+	if c < 0 {
+		sign, digits = "-", digits[1:]
+	}
+	var b strings.Builder
+	for i, r := range digits {
+		if i > 0 && (len(digits)-i)%3 == 0 {
+			b.WriteByte(',')
+		}
+		b.WriteRune(r)
+	}
+	return json.Marshal(sign + b.String())
+}
+
 type PromptColumn struct {
 	Name          string   `json:"name"`
 	Type          string   `json:"type"`
-	RowCount      int64    `json:"rowCount"`
-	NullCount     int64    `json:"nullCount"`
-	DistinctCount int64    `json:"distinctCount"`
+	RowCount      Count    `json:"rowCount"`
+	NullCount     Count    `json:"nullCount"`
+	DistinctCount Count    `json:"distinctCount"`
 	Min           *string  `json:"min,omitempty"`
 	Max           *string  `json:"max,omitempty"`
 	Mean          *string  `json:"mean,omitempty"`
@@ -147,7 +169,7 @@ func DescribeColumns(masked []Column) []PromptColumn {
 	out := make([]PromptColumn, len(masked))
 	for i, c := range masked {
 		out[i] = PromptColumn{
-			Name: c.Name, Type: c.Type, RowCount: c.RowCount, NullCount: c.NullCount, DistinctCount: c.DistinctCount,
+			Name: c.Name, Type: c.Type, RowCount: Count(c.RowCount), NullCount: Count(c.NullCount), DistinctCount: Count(c.DistinctCount),
 			Min: c.Min, Max: c.Max, Mean: c.Mean, TopValues: c.TopValues, Masked: !IsSafe(c),
 		}
 	}

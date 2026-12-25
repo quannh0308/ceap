@@ -898,6 +898,8 @@ the pack its own data suggests, never shop by default. Full rules:
   Every Bedrock call passes the prompt guard. A sample value sent to the
   model is masked to its shape first: each letter becomes `a` or `A` and
   each digit `#`, so `2017-10-02 10:56` is sent as `####-##-## ##:##`.
+  Counts CEAP computed (rows, empty and distinct values) are written with
+  thousands separators, `962,681,221`, so a large count never reads as a phone.
   A shape holds no digit, so the guard never reads one as a phone, card or
   date and never refuses a reading because of it.
 
@@ -1489,7 +1491,8 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   - A date needs a real day, month and year (1800-2099), so `49/30/2847` is not a date. A plain card number needs
     15 to 19 digits, so a 13 or 14 digit EAN or GTIN code is not a card.
 
-  These are never phones: dates (also a compact `yyyymmdd` start), decimals, IP addresses, thousand-grouped counts
+  These are never phones: dates (also a compact `yyyymmdd` start), a date with its hour (`2253-08-23 07:56`, any
+  year, since a time column can hold an odd year), decimals, IP addresses, thousand-grouped counts
   (`8 336 817`), year lists, and digit runs inside an ID token (a hex hash or UUID, or a token that switches between
   letters and digits 3 or more times, such as `1Z999AA1...`). A plain number touching letters counts only with a
   trunk `0`; with letters on both sides it is an ID. A run holding more than the phone is tried less up to 3 groups
