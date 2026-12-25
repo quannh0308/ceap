@@ -249,7 +249,7 @@ func cubeMember(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Ta
 }
 
 // addDataDate keeps a table's latest date by its own time column, so an answer names the date of what it read.
-func addDataDate(sc *askceap.Scope, dataset string, t *business.Table) {
+func addDataDate(sc *askceap.Scope, id string, t *business.Table) {
 	d := dataDate(t, t.Time)
 	if d == "" {
 		return
@@ -257,7 +257,7 @@ func addDataDate(sc *askceap.Scope, dataset string, t *business.Table) {
 	if sc.DataDates == nil {
 		sc.DataDates = map[string]string{}
 	}
-	sc.DataDates[dataset] = d
+	sc.DataDates[id] = d
 }
 
 func dataDate(t *business.Table, column string) string {
