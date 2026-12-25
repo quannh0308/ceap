@@ -174,13 +174,73 @@ func TestTheCardComesFirstAndALossStillShows(t *testing.T) {
 		t.Fatalf("lineage %+v absent %v", v.Lineage, absent)
 	}
 	empty := &gen.ModelView{}
-	applyCard(empty, &modelCard{Chart: &gen.ModelViewChart{Kind: optionalText("confusion")}}, 3, map[string]string{})
-	if empty.Chart != nil {
-		t.Fatal("a card chart with no points behind it reached the page")
+	why := map[string]string{}
+	applyCard(empty, &modelCard{ModelView: gen.ModelView{Chart: &gen.ModelViewChart{Kind: optionalText("confusion")}}}, 3, why)
+	if empty.Chart != nil || why["chart"] != "The confusion chart on the card of version 3 records no points behind it." {
+		t.Fatalf("a card chart with no points behind it reached the page, absent %q", why["chart"])
 	}
 	row := &gen.ModelRow{Ref: "recipe:any", Name: "Any", Verdict: "Live model.", Health: gen.ModelHealthLine{State: "healthy"}}
 	if hits := modelViewHits(row, v); len(hits) == 0 {
 		t.Fatal("a card that loses read as fine on a row that does not say so")
+	}
+}
+
+func TestEveryCardChartKindCarriesItsRecordedData(t *testing.T) {
+	raw := `{"purpose":"classify","inputKind":"video","learner":"finetune","backend":"sagemaker","verdict":{"state":"beats"},
+		"chart":{"kind":"confusion","confusion":{"labels":["walk","run"],"counts":[[40,2],[3,55]]}},
+		"charts":[{"kind":"saliency","images":[{"key":"a.jpg","score":0.9,"thumbnail":"data:image/jpeg;base64,AA"}]},
+			{"kind":"clip_frames","clips":[{"key":"c1","frames":[{"atSeconds":1.5,"weight":0.6}]}]},
+			{"kind":"saliency"}],
+		"candidates":[{"id":"c1","learner":"finetune","backend":"sagemaker","status":"won","passed":true}],
+		"gate":[{"check":"gain over the rule","number":0.12,"bar":"at least 0.05","passed":true}],"cost":{"sagemakerUsd":1.25}}`
+	var c modelCard
+	if err := json.Unmarshal([]byte(raw), &c); err != nil {
+		t.Fatal(err)
+	}
+	v := &gen.ModelView{Ref: "recipe:any"}
+	absent := map[string]string{}
+	applyCard(v, &c, 2, absent)
+	applyCardMade(v, &c)
+	if v.Chart == nil || (*v.Chart.Confusion.Counts)[1][1] != 55 || *v.Chart.Source != "the card of version 2" {
+		t.Fatalf("chart %+v", v.Chart)
+	}
+	charts := *v.Charts
+	if len(charts) != 2 || (*charts[0].Images)[0].Key != "a.jpg" || (*charts[1].Clips)[0].Frames[0].AtSeconds != 1.5 {
+		t.Fatalf("charts %+v", charts)
+	}
+	if *v.Made.Learner != "finetune" || *v.Made.InputKind != "video" || len(*v.Candidates) != 1 || !*(*v.Gate)[0].Passed || *v.Cost.SagemakerUsd != 1.25 {
+		t.Fatalf("made %+v", v.Made)
+	}
+	fillAbsent(v, absent)
+	got := map[string]string{}
+	for _, a := range *v.Absent {
+		got[*a.Block] = *a.Reason
+	}
+	if got["charts"] != "The saliency chart on the card of version 2 records no points behind it." {
+		t.Fatalf("absent %v", got)
+	}
+}
+
+func TestAChartIsCheckedForItsRecordedPointsWhateverItsKind(t *testing.T) {
+	row := &gen.ModelRow{Ref: "m@f", Name: "M", Verdict: "x"}
+	counts := [][]int64{{4, 1}, {0, 5}}
+	full := &gen.ModelView{Ref: "m@f", Title: optionalText("M"), Verdict: &gen.ModelViewVerdict{State: ptrOf(gen.ModelViewVerdictStateNoBaseline), Text: optionalText("No baseline: why.")},
+		Chart: &gen.ModelViewChart{Kind: optionalText("confusion")}}
+	full.Chart.Confusion = &struct {
+		Counts *[][]int64 `json:"counts,omitempty"`
+		Labels *[]string  `json:"labels,omitempty"`
+	}{Counts: &counts}
+	if hits := modelViewHits(row, full); len(hits) != 0 {
+		t.Fatalf("a confusion chart with counts was flagged: %q", hits)
+	}
+	full.Chart.Confusion = nil
+	if hits := modelViewHits(row, full); len(hits) != 1 || !strings.Contains(hits[0], "draws a confusion chart with no recorded points") {
+		t.Fatalf("a confusion chart with no counts: %q", hits)
+	}
+	for _, ch := range []gen.ModelViewChart{{Images: &[]gen.ModelViewShot{{Key: "a"}}}, {Clips: &[]gen.ModelViewClip{{Key: "c"}}}} {
+		if chartPoints(&ch) != 1 {
+			t.Fatalf("chart %+v counts no points", ch)
+		}
 	}
 }
 

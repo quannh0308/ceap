@@ -1572,8 +1572,11 @@ them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md
   monitored, a flag held two data versions in a row needs attention, a new flag is watched. The data version is the one the scores
   name, or the newest stored version of the recipe's table when they name none.
 - **Models page.** The `ModelView` builder reads the live version's `card.json` first, then its `MODEL#` lineage,
-  then the judge and run outputs; a card chart reaches the page only with points behind it. A recipe model's health
-  line comes from its `HEALTH#` records.
+  then the judge and run outputs. From the card it copies the verdict, the chart and any further charts with their
+  recorded data (curves, forecasts, segments, a confusion table, saliency images, video clips), drivers, examples,
+  lineage, how the version was made, its candidates, gate and cost. A chart of any kind reaches the page only with
+  recorded data behind it; one without is named in `absent` with why, and AX's page check counts the points of every
+  kind. A recipe model's health line comes from its `HEALTH#` records.
 
 #### Customer SageMaker apps (lane A)
 

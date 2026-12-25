@@ -54,6 +54,15 @@ func chartPoints(c *gen.ModelViewChart) int {
 	if c.Segments != nil {
 		n += len(*c.Segments)
 	}
+	if c.Confusion != nil && c.Confusion.Counts != nil {
+		n += len(*c.Confusion.Counts)
+	}
+	if c.Images != nil {
+		n += len(*c.Images)
+	}
+	if c.Clips != nil {
+		n += len(*c.Clips)
+	}
 	return n
 }
 

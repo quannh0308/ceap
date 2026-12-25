@@ -1,6 +1,7 @@
 package api
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"fmt"
@@ -168,6 +169,9 @@ func fillAbsent(v *gen.ModelView, why map[string]string) {
 			reason = "CEAP has no record of it for this model."
 		}
 		out = append(out, gen.ModelViewAbsent{Block: optionalText(block), Reason: optionalText(reason)})
+	}
+	if reason := why["charts"]; reason != "" {
+		out = append(out, gen.ModelViewAbsent{Block: optionalText("charts"), Reason: optionalText(reason)})
 	}
 	v.Absent = &out
 }
@@ -1011,14 +1015,15 @@ func (s *Server) addProgramFacts(ctx context.Context, v *gen.ModelView, row *gen
 	absent["verdict"] = "A program model is judged by its value at the action budget on its program page."
 }
 
-// modelCard is the card.json a version's training stored: the page parts it recorded, in the ModelView's own shape.
+// modelCard is the card.json a version's training stored: the page parts in the ModelView's own shape, and how the
+// version was made.
 type modelCard struct {
-	Verdict  *gen.ModelViewVerdict  `json:"verdict"`
-	Chart    *gen.ModelViewChart    `json:"chart"`
-	Drivers  *[]gen.Driver          `json:"drivers"`
-	Examples *gen.ModelViewExamples `json:"examples"`
-	Lineage  *gen.ModelViewLineage  `json:"lineage"`
-	Split    *struct {
+	gen.ModelView
+	Purpose   string `json:"purpose"`
+	InputKind string `json:"inputKind"`
+	Learner   string `json:"learner"`
+	Backend   string `json:"backend"`
+	Split     *struct {
 		Kind string `json:"kind"`
 	} `json:"split"`
 }
@@ -1045,21 +1050,28 @@ func (s *Server) addChampionMade(ctx context.Context, d RecipeDeps, v *gen.Model
 		return
 	}
 	applyCard(v, &card, version, absent)
+	applyCardMade(v, &card)
 }
 
-// applyCard puts each part the card holds on the page in place of the one read from older records.
+// applyCard puts each page part the card holds on the page in place of the one read from older records. A chart of
+// any kind reaches the page only with its recorded data; one without is named in absent with why.
 func applyCard(v *gen.ModelView, c *modelCard, version int, absent map[string]string) {
 	from := fmt.Sprintf("the card of version %d", version)
 	if c.Verdict != nil {
 		v.Verdict = c.Verdict
 		delete(absent, "verdict")
 	}
-	if c.Chart != nil && chartPoints(c.Chart) > 0 {
-		if c.Chart.Source == nil {
-			c.Chart.Source = optionalText(from)
+	if ch := c.Chart; ch != nil && chartPoints(ch) > 0 {
+		if ch.Source == nil {
+			ch.Source = optionalText(from)
 		}
-		v.Chart = c.Chart
+		v.Chart = ch
 		delete(absent, "chart")
+	} else if ch != nil && derefText(ch.Kind) != "none" {
+		absent["chart"] = fmt.Sprintf("The %s chart on %s records no points behind it.", chartName(ch), from)
+	}
+	if charts := chartsWithPoints(c.Charts, from, absent); len(charts) > 0 {
+		v.Charts = &charts
 	}
 	if c.Drivers != nil && len(*c.Drivers) > 0 {
 		v.Drivers = wordDrivers(c.Drivers)
@@ -1076,6 +1088,45 @@ func applyCard(v *gen.ModelView, c *modelCard, version int, absent map[string]st
 		v.Lineage = c.Lineage
 		delete(absent, "lineage")
 	}
+}
+
+// chartsWithPoints are the card's further charts that carry recorded data; the rest are named in absent.
+func chartsWithPoints(in *[]gen.ModelViewChart, from string, absent map[string]string) []gen.ModelViewChart {
+	if in == nil {
+		return nil
+	}
+	var out, empty []gen.ModelViewChart
+	for _, ch := range *in {
+		if chartPoints(&ch) == 0 {
+			empty = append(empty, ch)
+			continue
+		}
+		if ch.Source == nil {
+			ch.Source = optionalText(from)
+		}
+		out = append(out, ch)
+	}
+	if len(empty) > 0 {
+		absent["charts"] = fmt.Sprintf("The %s chart on %s records no points behind it.", chartName(&empty[0]), from)
+	}
+	return out
+}
+
+func chartName(ch *gen.ModelViewChart) string {
+	return strings.ReplaceAll(cmp.Or(derefText(ch.Kind), "unnamed"), "_", " ")
+}
+
+// applyCardMade is how the live version was made, its candidates, its gate and its cost, as its card records them.
+func applyCardMade(v *gen.ModelView, c *modelCard) {
+	if c.Purpose != "" || c.Learner != "" || c.Backend != "" || c.InputKind != "" {
+		v.Made = &struct {
+			Backend   *string `json:"backend,omitempty"`
+			InputKind *string `json:"inputKind,omitempty"`
+			Learner   *string `json:"learner,omitempty"`
+			Purpose   *string `json:"purpose,omitempty"`
+		}{Backend: optional(c.Backend), InputKind: optional(c.InputKind), Learner: optional(c.Learner), Purpose: optional(c.Purpose)}
+	}
+	v.Candidates, v.Gate, v.Cost = c.Candidates, c.Gate, c.Cost
 }
 
 // addMadeLineage adds what the live version's MODEL# record says it learned from: the data version and snapshot of the
