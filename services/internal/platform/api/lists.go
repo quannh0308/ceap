@@ -63,13 +63,9 @@ func (s *Server) placeTables(ctx context.Context, reach access.Reach, datasets [
 	}
 	linked, explicit, roles := map[string][]string{}, map[string]int{}, map[string]home.TableRole{}
 	labelled := map[string]bool{}
-	found := inOrder(len(datasets), func(i int) linkedRead {
-		ids, named, labels, err := s.findLinked(ctx, datasets[i].ID, programs)
-		return linkedRead{ids, named, labels, err}
-	})
 	for i := range datasets {
 		d := &datasets[i]
-		ids, named, labels, err := found[i].ids, found[i].named, found[i].labels, found[i].err
+		ids, named, labels, err := s.findLinked(ctx, d.ID, programs)
 		if err != nil {
 			return nil, err
 		}
@@ -85,14 +81,6 @@ func (s *Server) placeTables(ctx context.Context, reach access.Reach, datasets [
 		roles[id] = r
 	}
 	return home.PlaceTables(linked, explicit, roles), nil
-}
-
-// linkedRead is one dataset's links, read side by side with the others'.
-type linkedRead struct {
-	ids    []string
-	named  int
-	labels []business.Label
-	err    error
 }
 
 func (s *Server) findLinked(ctx context.Context, id string, programs []program.Version) (ids []string, named int, labels []business.Label, err error) {
