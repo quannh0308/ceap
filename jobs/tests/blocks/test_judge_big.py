@@ -232,3 +232,51 @@ def test_the_big_path_pulls_no_more_rows_to_the_driver_as_the_rows_grow(
     cells = 11 * 11 * (bins.CALIBRATION_BINS + 1)
     bound = max(cells, outcome.CALIBRATION_BLOCKS)
     assert rows[1] > 3 * bound and largest[1] <= bound, (rows, largest)
+
+
+def shuffled(store: Store, seed: int) -> Store:
+    out = Store()
+    out.files = {k: v.sample(frac=1.0, random_state=seed) for k, v in store.files.items()}
+    return out
+
+
+def cards_of(
+    store: Store, spark: SparkSession, found: list[dict[str, Any]], big: bool, parts: int, **m: Any
+) -> Any:
+    inputs = inputs_of(store, spark, **m)
+    inputs.read_frame = lambda k: spark.createDataFrame(store.read(k)).repartition(parts)
+    if big:
+        inputs.cell_cap = 0
+    out = judge_step.judge_all(inputs, [dict(c) for c in found], DRAWS)
+    return out, card.build(inputs.manifest, {}, out)
+
+
+@pytest.mark.parametrize("big", [False, True])
+def test_shuffled_rows_give_the_same_card_numbers(spark: SparkSession, big: bool) -> None:
+    df = binary_table()
+    store = Store()
+    store.add_export(df)
+    y = df["label"].to_numpy()
+    found = [
+        cand("ex", "embed_xgboost", store.add_scores("ex", df, binary_scores(y, 1.5, 1).round(1))),
+        cand("ft", "finetune", store.add_scores("ft", df, binary_scores(y, 1.6, 2).round(1))),
+    ]
+    mdf, classes = multi_table({"a": 1300, "b": 1300, "c": 1300, "d": 520, "e": 520})
+    multi = Store()
+    multi.add_export(mdf)
+    mkey = multi.add_scores("ft", mdf, multi_scores(mdf, classes, 2.5).round(2))
+    fc = df.assign(label=df["bytes"], baseline=df["bytes"] * 1.3)
+    fstore = Store()
+    fstore.add_export(fc)
+    fkey = fstore.add_scores("f", fc, pd.DataFrame({"raw": fc["bytes"].to_numpy() * 1.02}))
+    cases: list[tuple[Store, list[dict[str, Any]], dict[str, Any]]] = [
+        (store, found, {}),
+        (store, found, {"purpose": "rank", "k": 50}),
+        (multi, [cand("finetune-sagemaker", "finetune", mkey)], {"classes": classes}),
+        (fstore, [cand("f", "embed_xgboost", fkey)], {"purpose": "forecast", "kinds": ["text"]}),
+    ]
+    for s, f, m in cases:
+        first = cards_of(s, spark, f, big, 2, **m)
+        again = cards_of(shuffled(s, 3), spark, f, big, 5, **m)
+        assert first[0] == again[0], m
+        assert first[1] == again[1], m

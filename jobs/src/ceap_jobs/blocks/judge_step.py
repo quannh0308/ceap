@@ -59,7 +59,10 @@ class Inputs:
 
     def window(self, name: str) -> pd.DataFrame:
         if name not in self.windows:
-            self.windows[name] = self.read(f"{self.prefix}/window={name}/")
+            read = self.read(f"{self.prefix}/window={name}/")
+            if ROW_ID in read.columns:
+                read = read.sort_values(ROW_ID, kind="stable").reset_index(drop=True)
+            self.windows[name] = read
         return self.windows[name]
 
     def frame(self, name: str) -> Any:
@@ -133,8 +136,8 @@ def rule_scores(inputs: Inputs) -> pd.DataFrame:
     from ceap_jobs.brain.outcome import apply_rule, build_rule
 
     spark = inputs.spark
-    train = spark.createDataFrame(rule_columns(inputs.window("train"), inputs.manifest))
-    test = spark.createDataFrame(rule_columns(inputs.window("test"), inputs.manifest))
+    train = spark.createDataFrame(rule_columns(inputs.window("train"), inputs.manifest)).coalesce(1)
+    test = spark.createDataFrame(rule_columns(inputs.window("test"), inputs.manifest)).coalesce(1)
     rule = build_rule({"rule": inputs.manifest.get("rule") or {}}, train)
     pdf = apply_rule(rule, test).select(ROW_ID, "rule").toPandas()
     joined = inputs.window("test")[[ROW_ID]].merge(pdf, on=ROW_ID, how="left")
@@ -192,7 +195,8 @@ def cells_judge(inputs: Inputs, frame: pd.DataFrame, draws: int) -> dict[str, An
     from ceap_jobs.brain.outcome import build_cells
     from ceap_jobs.trust.bins import judge_cells
 
-    sdf = inputs.spark.createDataFrame(frame[[LABEL, "score", "chance", "rule"]].astype(float))
+    rows = frame[[LABEL, "score", "chance", "rule"]].astype(float)
+    sdf = inputs.spark.createDataFrame(rows).coalesce(1)
     return judge_cells(build_cells(sdf), draws=draws)
 
 

@@ -14,7 +14,7 @@ from pyspark.sql import functions as sf
 from ceap_jobs.blocks import candidates as cands
 
 LABEL, ROW_ID, RAW = "label", cands.ROW_ID, cands.RAW
-ORD = "_ord"
+EXACT = "decimal(38,18)"
 EDGE_ERROR = 1e-4
 BUCKETS = 500
 BINS = 200
@@ -81,9 +81,21 @@ def bucketed(df: DataFrame, column: str, edges: list[float], out: str) -> DataFr
     return bucket(df, column, edges, out)
 
 
+def pinned(df: DataFrame, *keys: str) -> DataFrame:
+    """One partition in a fixed row order, so Spark's quantile sketch and partial sums meet the rows
+    the same way every run, whatever order the files were read in."""
+    return df.orderBy(*keys).coalesce(1)
+
+
+def exact_sum(column: Any) -> Any:
+    """A sum that does not depend on the order the rows arrive in."""
+    return sf.sum(column.cast(EXACT)).cast("double")
+
+
 def quantile_edges(df: DataFrame, column: str, blocks: int) -> list[float]:
     probs = [i / blocks for i in range(1, blocks)]
-    return [float(v) for v in np.unique(df.approxQuantile(column, probs, EDGE_ERROR))]
+    ordered = pinned(df.select(column), column)
+    return [float(v) for v in np.unique(ordered.approxQuantile(column, probs, EDGE_ERROR))]
 
 
 def fit_isotonic(df: DataFrame, score: str, label: str) -> dict[str, Any]:
@@ -96,8 +108,8 @@ def fit_isotonic(df: DataFrame, score: str, label: str) -> dict[str, Any]:
         bucketed(df.select(score, label), score, edges, "_b")
         .groupBy("_b")
         .agg(
-            sf.sum(score).alias("x"),
-            sf.sum(sf.col(label).cast("double")).alias("y"),
+            exact_sum(sf.col(score)).alias("x"),
+            exact_sum(sf.col(label)).alias("y"),
             sf.count(sf.lit(1)).alias("n"),
         )
         .orderBy("_b")
@@ -224,14 +236,14 @@ def curves(df: DataFrame, model: str, rule: str, positive: Any) -> list[dict[str
 
 
 def top_mean(df: DataFrame, score: str, k: int) -> float:
-    """train.job.value_at_budget: the label mean of the k highest scores; ties at the cut keep the
-    test window's file order (ORD), as the per-row path does."""
-    got = df.orderBy(sf.desc(score), ORD).limit(k).agg(sf.avg(LABEL)).collect()[0][0]
+    """train.job.value_at_budget: the label mean of the k highest scores; ties at the cut break by
+    row id, as on the per-row path, whose windows are sorted by row id."""
+    got = df.orderBy(sf.desc(score), ROW_ID).limit(k).agg(sf.avg(LABEL)).collect()[0][0]
     return float(got or 0.0)
 
 
 def ece(df: DataFrame, chance: str, bins: int = 10) -> float:
-    """train.job.measure_ece: equal-count bins of rows ordered by chance (ties in file order), each
+    """train.job.measure_ece: equal-count bins of rows ordered by chance (ties by row id), each
     bin's mean chance and label rounded to 4 places, then the mean gap."""
     n = df.count()
     count = min(bins, n)
@@ -243,13 +255,19 @@ def ece(df: DataFrame, chance: str, bins: int = 10) -> float:
         k = int(np.searchsorted(starts, i, side="right")) - 1
         return min(k, count - 1)
 
-    ordered = df.select(chance, LABEL, ORD).orderBy(chance, ORD).rdd.zipWithIndex()
+    ordered = df.select(chance, LABEL, ROW_ID).orderBy(chance, ROW_ID).rdd.zipWithIndex()
+    binned = ordered.map(lambda t: (bin_of(t[1]), float(t[0][0]), int(t[0][1])))
     sums = (
-        ordered.map(lambda t: (bin_of(t[1]), (float(t[0][0]), float(t[0][1]), 1)))
-        .reduceByKey(lambda a, b: (a[0] + b[0], a[1] + b[1], a[2] + b[2]))
+        df.sparkSession.createDataFrame(binned, "b int, c double, y int")
+        .groupBy("b")
+        .agg(
+            exact_sum(sf.col("c")).alias("c"),
+            sf.sum("y").alias("y"),
+            sf.count(sf.lit(1)).alias("m"),
+        )
         .collect()
     )
-    gaps = [abs(round(c / m, 4) - round(y / m, 4)) for _, (c, y, m) in sums]
+    gaps = [abs(round(r["c"] / r["m"], 4) - round(r["y"] / r["m"], 4)) for r in sums]
     return float(sum(gaps) / len(gaps))
 
 
@@ -313,7 +331,7 @@ def bucket_sums(df: DataFrame, columns: list[Any]) -> NDArray[Any]:
     """Sums of each column expression per bootstrap bucket: shape (buckets, columns)."""
     rows = (
         df.groupBy("_b")
-        .agg(*[sf.sum(c.cast("double")).alias(f"_c{i}") for i, c in enumerate(columns)])
+        .agg(*[exact_sum(c).alias(f"_c{i}") for i, c in enumerate(columns)])
         .collect()
     )
     out = np.zeros((BUCKETS, len(columns)))
@@ -323,10 +341,13 @@ def bucket_sums(df: DataFrame, columns: list[Any]) -> NDArray[Any]:
 
 
 def sample_train(df: DataFrame, rows: int = TRAIN_ROWS) -> pd.DataFrame:
+    """At most rows train rows, picked by a seeded hash of the row id, sorted by row id."""
     total = df.count()
-    if total <= rows:
-        return df.toPandas()
-    return df.sample(rows / total, seed=SEED).limit(rows).toPandas()
+    if total > rows:
+        share = sf.pmod(sf.xxhash64(sf.col(ROW_ID).cast("string"), sf.lit(SEED)), sf.lit(total))
+        df = df.where(share < rows)
+    picked: pd.DataFrame = df.toPandas()
+    return picked.sort_values(ROW_ID, kind="stable").reset_index(drop=True)
 
 
 def key_columns(df: DataFrame, column: str) -> DataFrame:
@@ -360,7 +381,7 @@ def metadata_auc(
 ) -> float:
     """judge_step.metadata_auc with the model trained on at most TRAIN_ROWS train rows (a seeded
     sample, as training samples) and its AUC measured exactly on every test row."""
-    picked = sample_train(train.select(*columns, "_y"))
+    picked = sample_train(train.select(ROW_ID, *columns, "_y"))
     aucs = []
     for k in classes:
         model, _ = fit(picked, (picked["_y"].to_numpy(int) == k).astype(float))
@@ -391,15 +412,10 @@ def rule_columns(df: DataFrame, manifest: Mapping[str, Any]) -> DataFrame:
 def rule_frame(inputs: Any) -> tuple[DataFrame, str]:
     from ceap_jobs.brain.outcome import apply_rule, build_rule
 
-    train = rule_columns(inputs.frame("train"), inputs.manifest)
-    test = rule_columns(inputs.frame("test"), inputs.manifest)
+    train = pinned(rule_columns(inputs.frame("train"), inputs.manifest), ROW_ID)
+    test = pinned(rule_columns(inputs.frame("test"), inputs.manifest), ROW_ID)
     rule = build_rule({"rule": inputs.manifest.get("rule") or {}}, train)
     return apply_rule(rule, test).select(ROW_ID, sf.col("rule").cast("double")), rule.words
-
-
-def file_order(df: DataFrame) -> DataFrame:
-    """Each row's place in the window as Spark reads its files, the order the per-row path sees."""
-    return df.select(ROW_ID, sf.monotonically_increasing_id().alias(ORD))
 
 
 def labels_of(df: DataFrame) -> DataFrame:
@@ -443,7 +459,8 @@ def cells_judge(frame: DataFrame, draws: int) -> dict[str, Any]:
     from ceap_jobs.trust.bins import judge_cells
 
     cols = [sf.col(c).cast("double").alias(c) for c in (LABEL, "score", "chance", "rule")]
-    return judge_cells(build_cells(frame.select(*cols)), draws=draws)
+    rows = pinned(frame.select(ROW_ID, *cols), ROW_ID).select(LABEL, "score", "chance", "rule")
+    return judge_cells(build_cells(rows), draws=draws)
 
 
 def rank_measures(frame: DataFrame, inputs: Any) -> dict[str, Any]:
@@ -511,8 +528,7 @@ def binary_y(inputs: Any, name: str) -> DataFrame:
 def judge_binary(inputs: Any, c: dict[str, Any], rule: DataFrame, draws: int) -> None:
     from ceap_jobs.blocks import judge_step
 
-    scored = binary_frame(inputs, c).join(file_order(inputs.frame("test")), ROW_ID)
-    frame = scored.join(rule, ROW_ID, "left").fillna(0.0, ["rule"]).persist()
+    frame = binary_frame(inputs, c).join(rule, ROW_ID, "left").fillna(0.0, ["rule"]).persist()
     j = cells_judge(frame, draws)
     if inputs.purpose == "rank":
         j |= rank_measures(frame, inputs)
@@ -662,7 +678,7 @@ def judge_multiclass(inputs: Any, c: dict[str, Any], fold: Mapping[str, str], dr
     gaps = (
         bucketed(t.select("_top", "_pick", "_y"), "_top", edges, "_g")
         .groupBy("_g")
-        .agg(sf.sum("_top").alias("a"), sf.sum(right).alias("r"))
+        .agg(exact_sum(sf.col("_top")).alias("a"), sf.sum(right).alias("r"))
         .collect()
     )
     out: dict[str, Any] = {

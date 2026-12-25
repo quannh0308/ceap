@@ -519,12 +519,11 @@ shares) and above 0.2 reads as drifted.
 - **A test set of any size.** When the export holds more than 20,000,000 cells (rows times columns, over the three
   windows; `CELL_CAP` in `jobs/src/ceap_jobs/blocks/judge_step.py`), the judge keeps every window and score file in
   Spark (`blocks/judge_big.py`) and the driver gets only summaries whose size does not grow with the rows. Below the
-  cap it reads the windows whole, as before, so a small run's verdict and card do not change. Above the cap, per
-  measure:
+  cap it reads the windows whole, as before. Above the cap, per measure:
   - Exact on every row: the score checks (missing, extra, repeated, not finite), the split check, the class counts
     and folding, the rule, the WAPE gain, the log loss, the confusion counts, the value at budget, the AUCs (from one
     sorted pass over the distinct scores) and the ROC, gains and precision curves. Rows tied at the budget cut or at
-    an equal-count calibration bin edge keep the test window's file order, as on the per-row path.
+    an equal-count calibration bin edge break by row id, as on the per-row path.
   - The gate's cells: the same `build_cells` and `judge_cells` that judge a Glue model on its full test window.
   - Isotonic calibration: the 1,000 block edges are Spark quantiles, each within 0.01% of the rows of its exact
     rank; the block sums and the merge are exact. The top-label calibration error uses the same quantile edges.
@@ -536,6 +535,14 @@ shares) and above 0.2 reads as drifted.
   - The run log prints the driver's peak memory (`judgeMemory`) and the cell count.
   - On both paths an export in which a row id repeats is refused with the count, because every candidate's scores
     are matched to the rows by that id.
+- **The same inputs give the same card.** Spark reads files, splits rows into partitions and merges partial results
+  in an order that can change from run to run. So on both paths the judge first puts the rows in a fixed order: the
+  per-row path sorts each window by row id after the read, and ties at any cut, rank or equal-count bin break by row
+  id. Every Spark quantile sketch (the gate's bins, the rule's ranks, the calibration blocks) and every cell build
+  reads one partition in that fixed order, and the Spark-path sums are exact decimals. Two judge runs on the same
+  export and scores therefore write the same numbers to the card, digit for digit
+  (`test_shuffled_rows_give_the_same_card_numbers` shuffles the rows and their partitions and checks this for
+  every purpose).
 - **The card.** Every version, Glue or SageMaker, gets a card with the verdict, each gate check with its number
   and bar, every candidate and why it lost, the split, and the cost. The baseline is described by what the columns
   are, never by their names.
