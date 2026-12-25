@@ -167,6 +167,14 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     and `tests/blocks/test_candidate_reason.py` pass and, on dev, the tlc_slice run completes or is refused before
     start, a second large family it was not tuned on trains on its own sized machine, and a small family keeps
     `ml.m5.xlarge`.
+  - Fix 2 (2026-12-25, from the independent check): the window export ran on a fixed 2 G.1X workers and 30 minutes
+    and timed out on 77,072,751 rows; the memory rule had no class count (50 classes used 2.7x); a failed train step
+    read as a generic error with no log link and as "Not run yet" on the web. The export is now sized from the rows
+    and columns (`exportsize.go`), refused before start past 8 hours on 40 workers; the rule adds 32 bytes per row per
+    class in both copies, kept equal by a Go test; a step a job stopped reads failed with its cause and its job's log
+    link in the API and on the block card. Done when the tests pass and, on dev, a large family that fits completes
+    after a sized export, a larger one is refused before start, and a real CEAP SageMaker job failure shows its cause
+    and log link through the API and the web at 1280 and 390 px.
   - Takes over phase 0's `deep/` files.
   - _Requirements: 5.3, 6, 14.5, 14.7, 15_
 

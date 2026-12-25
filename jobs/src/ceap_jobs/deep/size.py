@@ -18,6 +18,8 @@ import pandas as pd
 
 VALUE_BYTES = 32
 ROW_BYTES = 160
+CLASS_BYTES = 32
+BINARY = 2
 FIXED_BYTES = 2 << 30
 USABLE_SHARE = 0.8
 GIB = 1 << 30
@@ -32,8 +34,10 @@ class TooBigError(Exception):
     """The export does not fit the machine even with no train row."""
 
 
-def need(rows: int, values: int) -> int:
-    return rows * ROW_BYTES + values * VALUE_BYTES + FIXED_BYTES
+def need(rows: int, values: int, classes: int = BINARY) -> int:
+    return (
+        rows * (ROW_BYTES + max(classes, BINARY) * CLASS_BYTES) + values * VALUE_BYTES + FIXED_BYTES
+    )
 
 
 def gb(n: float) -> float:
@@ -66,16 +70,19 @@ def rows_of(files: list[Path]) -> int:
     return sum(pq.ParquetFile(f).metadata.num_rows for f in files)
 
 
-def train_share(train_rows: int, held_rows: int, columns: int, total: int) -> float:
+def train_share(
+    train_rows: int, held_rows: int, columns: int, total: int, classes: int = BINARY
+) -> float:
     """The share of train rows that fit beside the whole calibration window: 1.0 when all fit."""
-    room = int(total * USABLE_SHARE) - need(held_rows, held_rows * columns)
-    per_row = ROW_BYTES + columns * VALUE_BYTES
+    room = int(total * USABLE_SHARE) - need(held_rows, held_rows * columns, classes)
+    per_row = ROW_BYTES + max(classes, BINARY) * CLASS_BYTES + columns * VALUE_BYTES
     if room >= train_rows * per_row:
         return 1.0
     if room < per_row * min(train_rows, 1000):
         rows = train_rows + held_rows
+        needed = gb(need(rows, rows * columns, classes))
         raise TooBigError(
-            f"the training data needs about {gb(need(rows, rows * columns)):.0f} GB of memory"
+            f"the training data needs about {needed:.0f} GB of memory"
             f" ({rows:,} rows of {columns} columns), and this machine has {gb(total):.0f} GB,"
             f" of which a job counts on {gb(total * USABLE_SHARE):.0f} GB"
         )

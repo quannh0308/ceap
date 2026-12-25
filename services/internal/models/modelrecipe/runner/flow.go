@@ -46,6 +46,10 @@ func (r *Runner) finish(ctx context.Context, req Request) (Response, error) {
 		var wasRaw bool
 		block := r.failedBlock(ctx, req.Input)
 		words, wasRaw = plain.Worded(raw, block, data)
+		if cause, link, ok := jobCause(req.Error); ok {
+			words = fmt.Sprintf("%sThe %s step stopped: %s.", ownedMark, block, cause)
+			r.recordFailedStep(ctx, req.Input, block, words, link)
+		}
 		if wasRaw || plain.Scrub(raw) != raw {
 			slog.ErrorContext(ctx, "recipe run failed on a raw error", "recipe", req.Input.RecipeID, "run", req.Input.RunID, "flow", req.Input.Flow, "block", block, "error", raw)
 		}

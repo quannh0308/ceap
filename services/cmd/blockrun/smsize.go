@@ -10,11 +10,14 @@ import (
 )
 
 // The memory rule of a CPU SageMaker training job: the job holds each window in memory as a frame, a float32 matrix
-// and the learner's own matrix, so its peak grows with the values it reads. jobs/src/ceap_jobs/deep/size.py holds
-// the same numbers and checks the export it actually reads.
+// and the learner's own matrix, so its peak grows with the values it reads, and a multi-class learner keeps a gradient,
+// a prediction and a score per class per row. jobs/src/ceap_jobs/deep/size.py holds the same numbers (a test keeps
+// them equal) and checks the export it actually reads.
 const (
 	trainValueBytes  = 32
 	trainRowBytes    = 160
+	trainClassBytes  = 32
+	binaryClasses    = 2
 	trainFixedBytes  = 2 << 30
 	trainUsableShare = 0.6
 	unknownColumns   = 32
@@ -33,9 +36,9 @@ var CPUMachines = []MachineSize{
 	{"ml.r6i.8xlarge", 256}, {"ml.r6i.16xlarge", 512}, {"ml.r6i.24xlarge", 768}, {"ml.r6i.32xlarge", 1024},
 }
 
-// TrainMemory is the memory a CPU training job needs for rows and values (rows times columns) read from the data.
-func TrainMemory(rows, values int64) int64 {
-	return rows*trainRowBytes + values*trainValueBytes + trainFixedBytes
+// TrainMemory is the memory a CPU training job needs for rows, values (rows times columns) and the label's classes.
+func TrainMemory(rows, values, classes int64) int64 {
+	return rows*(trainRowBytes+max(classes, binaryClasses)*trainClassBytes) + values*trainValueBytes + trainFixedBytes
 }
 
 // Usable is how much of a machine's listed memory a training job may count on: the job sees about 77% of it (12.37 GB
@@ -44,8 +47,8 @@ func (m MachineSize) Usable() int64 { return int64(float64(m.GiB) * gib * trainU
 
 // fittingMachines are the CPU machines whose usable memory holds the need, smallest first, or a refusal that names
 // the size and the largest machine when none does.
-func fittingMachines(rows, values int64) (instances []string, need int64, err error) {
-	need = TrainMemory(rows, values)
+func fittingMachines(rows, values, classes int64) (instances []string, need int64, err error) {
+	need = TrainMemory(rows, values, classes)
 	for _, m := range CPUMachines {
 		if m.Usable() >= need {
 			instances = append(instances, m.Instance)
@@ -53,8 +56,8 @@ func fittingMachines(rows, values int64) (instances []string, need int64, err er
 	}
 	if len(instances) == 0 {
 		top := CPUMachines[len(CPUMachines)-1]
-		return nil, need, permanent("the training data needs about %s of memory (%s rows, %s values), more than the %s CEAP may count on of %s, the largest machine it may use; narrow the recipe's rows or columns",
-			gbWords(need), thousands(float64(rows)), thousands(float64(values)), gbWords(top.Usable()), top.Instance)
+		return nil, need, permanent("the training data needs about %s of memory (%s rows, %s values, %d classes), more than the %s CEAP may count on of %s, the largest machine it may use; narrow the recipe's rows or columns",
+			gbWords(need), thousands(float64(rows)), thousands(float64(values)), max(classes, binaryClasses), gbWords(top.Usable()), top.Instance)
 	}
 	return instances, need, nil
 }
@@ -74,12 +77,17 @@ var featureColumnsOf = func(ctx context.Context, b *runner.BlockInput) int {
 	return len(cols)
 }
 
-// trainSize is the rows and values a training job reads: the target's rows times the larger of the columns the target
-// and the features block measured, each embedded input counted at its width. A train step that builds its own
-// features names none, so it counts as unknownColumns until the job checks the export itself.
-func trainSize(ctx context.Context, b *runner.BlockInput) (rows, values int64) {
+// trainSize is the rows, values and classes a training job reads: the target's rows times the larger of the columns
+// the target and the features block measured, each embedded input counted at its width, and the label's classes the
+// target counted. A train step that builds its own features names none, so it counts as unknownColumns until the job
+// checks the export itself.
+func trainSize(ctx context.Context, b *runner.BlockInput) (rows, values, classes int64) {
 	if b.Main == nil {
-		return 0, 0
+		return 0, 0, binaryClasses
+	}
+	classes = binaryClasses
+	if n, ok := b.Main.Data["classes"].(float64); ok && n > binaryClasses {
+		classes = int64(n)
 	}
 	cols, _ := b.Main.Data["columns"].([]any)
 	n := max(len(cols), featureColumnsOf(ctx, b))
@@ -91,7 +99,7 @@ func trainSize(ctx context.Context, b *runner.BlockInput) (rows, values int64) {
 			n += mr.EmbeddingDims
 		}
 	}
-	return b.Main.Counts.Out, b.Main.Counts.Out * int64(n)
+	return b.Main.Counts.Out, b.Main.Counts.Out * int64(n), classes
 }
 
 func machineGiB(instance string) int {

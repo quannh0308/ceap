@@ -69,12 +69,22 @@ type Plan struct {
 	// Export is the Glue run that writes the training windows a SageMaker candidate reads, with its own arguments.
 	Export     *Gate
 	ExportArgs map[string]string
+	// ExportSize is the Glue size of the export run, sized from the data it writes; nil keeps the job's defaults.
+	ExportSize *ExportSize
 }
 
-// Export is the export Glue run of a candidates train block: its gate and its job arguments.
+// Export is the export Glue run of a candidates train block: its gate, its job arguments and its size.
 type Export struct {
 	Gate Gate              `json:"gate"`
 	Args map[string]string `json:"args"`
+	Size *ExportSize       `json:"size,omitempty"`
+}
+
+// ExportSize is the worker type, worker count and time limit of an export Glue run.
+type ExportSize struct {
+	WorkerType     string `json:"workerType"`
+	Workers        int    `json:"workers"`
+	TimeoutMinutes int    `json:"timeoutMinutes"`
 }
 
 // CandidateTask is one item of the candidate Map: the task that fits it, its gate kind and estimate, and its job.
@@ -369,7 +379,7 @@ func (r *Runner) prepareCandidates(ctx context.Context, req Request, h Handler, 
 		maps.Copy(args, h.Args)
 		maps.Copy(args, plan.ExportArgs)
 		args["--output_key"] = ExportKey(req.Input.RunID, req.Block)
-		resp.Export = &Export{Gate: *plan.Export, Args: args}
+		resp.Export = &Export{Gate: *plan.Export, Args: args, Size: plan.ExportSize}
 		total += plan.Export.USD
 	}
 	resp.Kind, resp.Candidates = KindCandidates, plan.Candidates

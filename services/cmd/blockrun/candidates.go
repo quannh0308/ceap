@@ -104,6 +104,11 @@ func trainCandidates(ctx context.Context, b *runner.BlockInput) (runner.Plan, er
 	}
 	if !fixtureTasks() && slices.ContainsFunc(plan.Candidates, func(c runner.CandidateTask) bool { return c.Backend == mr.BackendSageMaker }) {
 		plan.Export, plan.ExportArgs = exportPlan(b)
+		size, err := sizedExport(ctx, b, plan.Export)
+		if err != nil {
+			return runner.Plan{}, err
+		}
+		plan.ExportSize = size
 	}
 	raw, err := json.Marshal(choice)
 	if err != nil {

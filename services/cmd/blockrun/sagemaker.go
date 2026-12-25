@@ -238,8 +238,8 @@ func preflight(ctx context.Context, b *runner.BlockInput, c mr.Candidate) (l Lea
 	}
 	instances, sized := l.Instances, ""
 	if !l.GPU {
-		rows, values := trainSize(ctx, b)
-		if instances, need, err = fittingMachines(rows, values); err != nil {
+		rows, values, classes := trainSize(ctx, b)
+		if instances, need, err = fittingMachines(rows, values, classes); err != nil {
 			return l, "", capacity, need, err
 		}
 		sized = fmt.Sprintf("the training data needs about %s of memory, so it needs %s or larger; ", gbWords(need), instances[0])

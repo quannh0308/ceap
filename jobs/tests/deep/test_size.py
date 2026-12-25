@@ -31,13 +31,15 @@ def export(root: Path, rows: dict[str, int]) -> None:
 
 
 def test_the_rule_matches_the_block_runner() -> None:
-    assert (size.VALUE_BYTES, size.ROW_BYTES, size.FIXED_BYTES, size.USABLE_SHARE) == (
-        32,
-        160,
-        2 << 30,
-        0.8,
+    assert size.need(47_305_026, 47_305_026 * 12) == 47_305_026 * (160 + 2 * 32 + 12 * 32) + (
+        2 << 30
     )
-    assert size.need(47_305_026, 47_305_026 * 12) == 47_305_026 * (160 + 12 * 32) + (2 << 30)
+
+
+def test_a_label_with_more_classes_needs_more_memory_per_row() -> None:
+    two, fifty = size.need(2_000_000, 12_000_000, 2), size.need(2_000_000, 12_000_000, 50)
+    assert fifty - two == 2_000_000 * 48 * size.CLASS_BYTES
+    assert size.need(10, 10, 1) == size.need(10, 10, 2)
 
 
 def test_all_train_rows_are_kept_when_they_fit() -> None:
@@ -47,7 +49,7 @@ def test_all_train_rows_are_kept_when_they_fit() -> None:
 def test_train_rows_beyond_the_machine_are_cut_to_a_share_that_fits() -> None:
     total = 16 * GIB
     share = size.train_share(40_000_000, 4_000_000, 12, total)
-    per_row = size.ROW_BYTES + 12 * size.VALUE_BYTES
+    per_row = size.ROW_BYTES + 2 * size.CLASS_BYTES + 12 * size.VALUE_BYTES
     held = size.need(4_000_000, 4_000_000 * 12)
     assert 0 < share < 1
     assert held + share * 40_000_000 * per_row <= total * size.USABLE_SHARE + 1
@@ -80,7 +82,7 @@ def test_the_job_reads_only_the_columns_it_learns_from_and_records_its_share(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     export(tmp_path, {"train": 4000, "calibration": 1000, "test": 1000})
-    per_row = size.ROW_BYTES + 2 * size.VALUE_BYTES
+    per_row = size.ROW_BYTES + 2 * size.CLASS_BYTES + 2 * size.VALUE_BYTES
     room = size.need(1000, 2000) + 1000 * per_row
     monkeypatch.setattr(size, "machine_bytes", lambda: int(room / size.USABLE_SHARE) + 1)
     cols = ["row_id", "label", "a", "b"]

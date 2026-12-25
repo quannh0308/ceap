@@ -168,7 +168,7 @@ def score_test(
 
 
 def sized_windows(
-    root: Path, cols: list[str], names: list[str]
+    root: Path, cols: list[str], names: list[str], classes: int = size.BINARY
 ) -> tuple[pd.DataFrame, pd.DataFrame, list[Path], dict[str, Any]]:
     """The train and calibration windows as the machine holds them, the test files, and the memory
     record: the export's rows, the machine, the train share kept and the job's need."""
@@ -176,7 +176,7 @@ def sized_windows(
     rows = {w: size.rows_of(f) for w, f in files.items()}
     total = size.machine_bytes()
     try:
-        share = size.train_share(rows[TRAIN], rows[CALIBRATION], len(names), total)
+        share = size.train_share(rows[TRAIN], rows[CALIBRATION], len(names), total, classes)
     except size.TooBigError as e:
         size.fail(f"{e}; CEAP stopped the job before it read the data")
     fit = size.read(files[TRAIN], cols, share)
@@ -184,7 +184,7 @@ def sized_windows(
     held = rows[TRAIN] + rows[CALIBRATION]
     memory = {
         "machineGb": size.gb(total),
-        "needGb": size.gb(size.need(held, held * len(names))),
+        "needGb": size.gb(size.need(held, held * len(names), classes)),
         "trainShare": round(share, 6),
         "trainRows": len(fit),
         "trainRowsOf": rows[TRAIN],
@@ -213,7 +213,7 @@ def train_and_write() -> None:
     names, classes = list(manifest["features"]), list(manifest["classes"])
     cols = [ROW_ID, "label", *names]
     started = time.time()
-    fit, check, test_files, memory = sized_windows(INPUT / "data", cols, names)
+    fit, check, test_files, memory = sized_windows(INPUT / "data", cols, names, len(classes))
     memory["planGb"] = float(hp.get("memoryGb") or 0)
     loaded = time.time()
     booster, params, tried, best = search_best(fit, check, names, classes)

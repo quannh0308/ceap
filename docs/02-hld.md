@@ -1584,28 +1584,48 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   the tags `ceap:stage`, `ceap:family`, `ceap:recipe`, `ceap:run`. A fine-tune of image or video inputs is refused
   as not built yet.
 - **Machine sized to the data (`services/cmd/blockrun/smsize.go`, `jobs/src/ceap_jobs/deep/size.py`).** The rule: a
-  CPU training job needs `rows x 160 + values x 32 bytes + 2 GB`, where values are rows times columns (an embedded
-  text, image or video value counts 1024 columns), and may count on 60% of its machine's listed memory (a job sees about 77% of it: 12.37 GB on `ml.m5.xlarge`,
-  measured on dev, and its own check counts on 80% of that). The planner takes
-  the target step's rows and the larger of the columns the target and the features block named (32 when a train
-  step builds its own features and names none) and asks for the smallest machine that holds the need, from
-  `ml.m5.xlarge` (16 GB), `ml.m5.2xlarge`, `ml.m5.4xlarge`, `ml.r6i.4xlarge` (128 GB) up to `ml.r6i.32xlarge`
-  (1 TB), each in its quota order; data that no machine holds is refused before any spend with the size and the
-  limit ("the training data needs about 2029 GB of memory (4,000,000,000 rows, 48,000,000,000 values), more than the
-  615 GB CEAP may count on of ml.r6i.32xlarge ..."), and a fitting machine whose quotas are all 0 is refused with
-  the size and the quota to ask for. The job checks again on the export it reads: it counts each window's rows from
-  the parquet footers, reads only `row_id`, `label` and the features, keeps the calibration window whole, scores the
-  test window one file at a time, and when the train window still does not fit, learns from the share of train rows
-  that does, picked by the first 8 hex digits of `row_id`, so a rerun keeps the same rows. `metrics.json` records
-  `memory` (`machineGb`, `planGb`, `needGb`, `peakGb`, `trainShare`, `trainRows`, `trainRowsOf`, `exportRows`). If
-  not even the calibration window fits, the job writes its reason to `/opt/ml/output/failure` and stops before it
-  reads a row, so SageMaker shows that reason. A job that still runs out of memory reads on the candidate and the run
-  as "the machine was too small: the SageMaker training job <name> ran on <instance>, which has <n> GB, and CEAP
-  had estimated it needs about <m> GB ...", from the job's `machineGb` and `memoryGb` hyperparameters, and any other
+  CPU training job needs `rows x (160 + 32 x classes) + values x 32 bytes + 2 GB`, where values are rows times
+  columns (an embedded text, image or video value counts 1024 columns) and classes are the label's values, at least
+  2: a `multi:softprob` learner keeps a gradient, a prediction and a score per class per row (measured on 2,000,000
+  rows: 50 classes used 2.7x the memory of 2). A Go test reads `size.py` and fails when the two copies differ. The
+  job may count on 60% of its machine's listed memory (a job sees about 77% of it: 12.37 GB on `ml.m5.xlarge`,
+  measured on dev, and its own check counts on 80% of that). The planner takes the target step's rows and class
+  count and the larger of the columns the target and the features block named (32 when a train step builds its own
+  features and names none) and asks for the smallest machine that holds the need, from `ml.m5.xlarge` (16 GB),
+  `ml.m5.2xlarge`, `ml.m5.4xlarge`, `ml.r6i.4xlarge` (128 GB) up to `ml.r6i.32xlarge` (1 TB), each in its quota
+  order; data that no machine holds is refused before any spend with the size and the limit ("the training data
+  needs about 2267 GB of memory (4,000,000,000 rows, 48,000,000,000 values, 2 classes), more than the 615 GB CEAP may
+  count on of ml.r6i.32xlarge ..."), and a fitting machine whose quotas are all 0 is refused with the size and the
+  quota to ask for. The job checks again on the export it reads: it counts each window's rows from the parquet
+  footers, reads only `row_id`, `label` and the features, keeps the calibration window whole, scores the test window
+  one file at a time, and when the train window still does not fit, learns from the share of train rows that does,
+  picked by the first 8 hex digits of `row_id`, so a rerun keeps the same rows. `metrics.json` records `memory`
+  (`machineGb`, `planGb`, `needGb`, `peakGb`, `trainShare`, `trainRows`, `trainRowsOf`, `exportRows`). If not even
+  the calibration window fits, the job writes its reason to `/opt/ml/output/failure` and stops before it reads a
+  row, so SageMaker shows that reason. A job that still runs out of memory reads on the candidate and the run as
+  "the machine was too small: the SageMaker training job <name> ran on <instance>, which has <n> GB, and CEAP had
+  estimated it needs about <m> GB ...", from the job's `machineGb` and `memoryGb` hyperparameters, and any other
   failed job as "the SageMaker training job <name> failed: <reason>", never as the job's raw description
   (`job_failure` in `blocks/candidates.py`). The candidate also gets `logUrl`, the CloudWatch console page of the
   job's own stream in the job's region (`/aws/sagemaker/TrainingJobs`, stream `<job>/algo-1-<start epoch>`, or the
-  job's stream list when it never started), on the judge output, the card, the API and the run view. The fine-tune keeps its GPU machines.
+  job's stream list when it never started), on the judge output, the card, the API and the run view. The fine-tune
+  keeps its GPU machines.
+- **Export sized to the data (`services/cmd/blockrun/exportsize.go`).** The window export is a Glue run of the
+  recipe job, sized from the same rows and columns: one G.1X executor writes about `20 + 2 x columns` microseconds a
+  row after a 2-minute start (measured on dev: 47,305,026 rows of 13 columns in about 1,050 s, 24,937,300 of 6 in
+  about 780 s). The planner asks for enough executors that the export should end in about 18 minutes, at most 39
+  (40 workers), and a time limit of three times its estimate, at least 30 minutes; the run's `Export.Size`
+  (`workerType`, `workers`, `timeoutMinutes`) goes to the `RunExport` state's `StartJobRun`, and the export's gate
+  reserves that size. An export that would not end within 8 hours on 40 workers is refused before it starts, with its
+  rows, columns and the limit. Before this, every export ran on 2 workers for at most 30 minutes, and a
+  77,072,751-row table timed out.
+- **A step a job stopped (`runner/jobcause.go`).** When a train step fails on its Glue or SageMaker job's own
+  description, the run reads "The <step> step stopped: <cause>." with the cause in words, such as "the Glue job
+  ceap-dev-recipe ran past its 30-minute time limit" or "the SageMaker training job <name> ran past its time limit
+  of 2 minutes", and the step gets a failed record with that sentence and a link to the job's own CloudWatch log
+  stream: the Glue run's stream in `CEAP_GLUE_LOG_GROUP`, or the training job's stream. The API's run block carries
+  the link in `logs`, and the recipe page's block card shows the step as failed with the cause and the link, where
+  it showed "Not run yet" before.
 - **What a job writes.** `candidates/<id>/scores/{calibration,test}.parquet` with `row_id` and one raw score per class
   (`score`, or `score_<i>` for multi-class), `metrics.json`, and the model: trees as `trees.json` plus the isotonic
   calibrator under `models/<recipeId>/<version>/<candidate>/`, a network as `model.tar.gz` with `deep/infer.py` as
