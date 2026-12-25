@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from numpy.typing import NDArray
 
+from ceap_jobs.deep import size
 from ceap_jobs.deep.common import (
     BASE,
     CALIBRATION,
@@ -26,13 +27,7 @@ INPUT = Path("/opt/ml/input")
 MODEL = Path("/opt/ml/model")
 CHECKPOINTS = Path("/opt/ml/checkpoints")
 PARITY_ROWS = 1000
-
-
-def read_window(name: str, root: Path = INPUT / "data") -> pd.DataFrame:
-    files = sorted(
-        f for f in (root / name).rglob("*") if f.is_file() and not f.name.startswith("_")
-    )
-    return pd.concat([pd.read_parquet(f) for f in files], ignore_index=True)
+ROW_ID = "row_id"
 
 
 def to_matrix(frame: pd.DataFrame, names: list[str]) -> NDArray[Any]:
@@ -149,7 +144,66 @@ def write_model(
     return trees
 
 
+def score_test(
+    booster: Any, files: list[Path], cols: list[str], names: list[str], classes: list[Any]
+) -> tuple[pd.DataFrame, NDArray[Any], pd.DataFrame]:
+    """Scores the test window one file at a time, so only its scores stay in memory; also gives the
+    first rows with their features for the parity check."""
+    scored: list[pd.DataFrame] = []
+    raws: list[NDArray[Any]] = []
+    first: list[pd.DataFrame] = []
+    for f in files:
+        part = pd.read_parquet(f, columns=cols)
+        raw = predict(booster, part, names)
+        scored.append(score_frame(part, raw, classes))
+        raws.append(raw)
+        if sum(int(len(x)) for x in first) < PARITY_ROWS:
+            first.append(part.head(PARITY_ROWS))
+    head = (
+        pd.concat(first, ignore_index=True).head(PARITY_ROWS)
+        if first
+        else pd.DataFrame(columns=cols)
+    )
+    return pd.concat(scored, ignore_index=True), np.concatenate(raws), head
+
+
+def sized_windows(
+    root: Path, cols: list[str], names: list[str]
+) -> tuple[pd.DataFrame, pd.DataFrame, list[Path], dict[str, Any]]:
+    """The train and calibration windows as the machine holds them, the test files, and the memory
+    record: the export's rows, the machine, the train share kept and the job's need."""
+    files = {w: size.files_of(root, w) for w in (TRAIN, CALIBRATION, TEST)}
+    rows = {w: size.rows_of(f) for w, f in files.items()}
+    total = size.machine_bytes()
+    try:
+        share = size.train_share(rows[TRAIN], rows[CALIBRATION], len(names), total)
+    except size.TooBigError as e:
+        size.fail(f"{e}; CEAP stopped the job before it read the data")
+    fit = size.read(files[TRAIN], cols, share)
+    check = size.read(files[CALIBRATION], cols)
+    held = rows[TRAIN] + rows[CALIBRATION]
+    memory = {
+        "machineGb": size.gb(total),
+        "needGb": size.gb(size.need(held, held * len(names))),
+        "trainShare": round(share, 6),
+        "trainRows": len(fit),
+        "trainRowsOf": rows[TRAIN],
+        "exportRows": rows,
+    }
+    return fit, check, files[TEST], memory
+
+
 def main() -> None:
+    try:
+        train_and_write()
+    except MemoryError:
+        size.fail(
+            "the training machine ran out of memory while it held the data; CEAP sizes the machine"
+            " from the export, so the export is larger than its rows and columns said"
+        )
+
+
+def train_and_write() -> None:
     import boto3
     import xgboost
 
@@ -157,18 +211,21 @@ def main() -> None:
     bucket, out = hp["bucket"], hp["out"].rstrip("/")
     manifest = json.loads((INPUT / "data" / "manifest" / "manifest.json").read_text())
     names, classes = list(manifest["features"]), list(manifest["classes"])
+    cols = [ROW_ID, "label", *names]
     started = time.time()
-    frames = {w: read_window(w) for w in (TRAIN, CALIBRATION, TEST)}
-    fit, check, test = frames[TRAIN], frames[CALIBRATION], frames[TEST]
+    fit, check, test_files, memory = sized_windows(INPUT / "data", cols, names)
+    memory["planGb"] = float(hp.get("memoryGb") or 0)
     loaded = time.time()
     booster, params, tried, best = search_best(fit, check, names, classes)
-    cal_raw, raw = predict(booster, check, names), predict(booster, test, names)
+    cal_raw = predict(booster, check, names)
+    test_scores, raw, head = score_test(booster, test_files, cols, names, classes)
     calibrator = None
     if raw.ndim == 1:
         calibrator = fit_isotonic(cal_raw, label_codes(check, classes), np.ones(len(check)))
     trees = write_model(booster, calibrator, manifest)
+    memory["peakGb"] = size.gb(size.peak_bytes())
     metrics = {
-        "rows": {w: len(f) for w, f in frames.items()},
+        "rows": {TRAIN: len(fit), CALIBRATION: len(check), TEST: len(test_scores)},
         "scored": int(np.isfinite(raw).all(axis=-1).sum())
         if raw.ndim > 1
         else int(np.isfinite(raw).sum()),
@@ -177,20 +234,22 @@ def main() -> None:
         "best": best,
         "search": tried,
         "xgboost": xgboost.__version__,
+        "memory": memory,
         "seconds": {"load": loaded - started, "total": time.time() - started},
     }
+    print(json.dumps({"memory": memory}), flush=True)
     s3 = boto3.client("s3")
     puts = {
         "model/trees.json": trees,
         "model/calibrator.json": to_json(calibrator or {}).encode(),
         "scores/calibration.parquet": to_parquet(score_frame(check, cal_raw, classes)),
-        "scores/test.parquet": to_parquet(score_frame(test, raw, classes)),
+        "scores/test.parquet": to_parquet(test_scores),
         "metrics.json": to_json(metrics).encode(),
     }
     if raw.ndim == 1:
-        puts["parity/rows.jsonl"] = parity_lines(test, names, raw)
+        puts["parity/rows.jsonl"] = parity_lines(head, names, raw)
         puts["scores/chance.parquet"] = to_parquet(
-            test[["row_id"]].assign(chance=calibrate(calibrator or {}, raw))
+            test_scores[[ROW_ID]].assign(chance=calibrate(calibrator or {}, raw))
         )
     for key, body in puts.items():
         s3.put_object(Bucket=bucket, Key=f"{out}/{key}", Body=body)

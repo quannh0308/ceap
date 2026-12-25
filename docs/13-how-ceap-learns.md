@@ -500,6 +500,11 @@ shares) and above 0.2 reads as drifted.
 - **Fine-tunes.** A text base is fine-tuned with a binary, multi-class or rank head on the text columns of the
   recipe. Images and video are not fine-tuned yet.
 - **Isolation.** Each family has its own SageMaker role. A job of one family cannot read another family's data.
+- **A machine that fits the data.** CEAP picks the training machine from the size of the data it measured: its rows
+  and columns. A small table trains on a 16 GB machine, a table of tens of millions of rows on a larger one, up to
+  1 TB. Data no allowed machine holds is refused before anything starts, with its size and the limit. The job checks
+  again on the rows it reads; if they still do not fit, it learns from a share of the train rows that does, and the
+  share is recorded with the run. A job that still runs out of memory says so in plain words on the run.
 - **Before any spend.** CEAP reads the quota of each instance type; a type whose quota is 0 is refused with the quota
   to ask for, and a run waits for a free slot rather than starting past the quota.
 - **Interrupted jobs.** Jobs save their progress; a spot interruption or a stop resumes from the last save.

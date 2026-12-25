@@ -81,10 +81,18 @@ func AthenaUSD(scanned int64) float64 {
 
 // SageMakerHour is the on-demand price of one SageMaker instance hour in us-east-1, read from the AWS Price List API on
 // 2026-12-24 at 20:56Z; training, hosting and transform list the same prices for these types. Lane S reads the rest at build.
+// The CPU training machines a train run may size up to were read the same way on 2026-12-25 at 17:30Z.
 var SageMakerHour = map[string]float64{
-	"ml.m5.large":  0.115,
-	"ml.m5.xlarge": 0.23,
-	"ml.g5.xlarge": 1.408,
+	"ml.m5.large":     0.115,
+	"ml.m5.xlarge":    0.23,
+	"ml.m5.2xlarge":   0.461,
+	"ml.m5.4xlarge":   0.922,
+	"ml.r6i.4xlarge":  1.2096,
+	"ml.r6i.8xlarge":  2.4192,
+	"ml.r6i.16xlarge": 4.8384,
+	"ml.r6i.24xlarge": 7.2576,
+	"ml.r6i.32xlarge": 9.6768,
+	"ml.g5.xlarge":    1.408,
 }
 
 // SageMakerUSD is the largest cost of instances of one type for some hours; an unknown type reads as the dearest known.

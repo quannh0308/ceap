@@ -1556,10 +1556,28 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   channels too. Learners: `xgboost` and `embed_xgboost` run `deep/xgb.py` on `sagemaker-xgboost` 3.0-5,
   `embed_kmeans` runs `deep/segments.py` on the same image, `finetune` runs `deep/text.py` on the Hugging Face
   PyTorch training image on `ml.g5.xlarge`, then `ml.g4dn.xlarge`. Images are pinned by digest in
-  `deep/images.json`. A table over 20 GB moves trees to `ml.m5.4xlarge`. Every job has `VpcConfig`,
+  `deep/images.json`. Every job has `VpcConfig`,
   `MaxRuntimeInSeconds` at twice the estimate, a `CheckpointS3Uri`, managed spot when the spot quota is above 0, and
   the tags `ceap:stage`, `ceap:family`, `ceap:recipe`, `ceap:run`. A fine-tune of image or video inputs is refused
   as not built yet.
+- **Machine sized to the data (`services/cmd/blockrun/smsize.go`, `jobs/src/ceap_jobs/deep/size.py`).** The rule: a
+  CPU training job needs `rows x 160 + values x 32 bytes + 2 GB`, where values are rows times columns (an embedded
+  text, image or video value counts 1024 columns), and may count on 80% of its machine's memory. The planner takes
+  the rows and columns the target step measured and asks for the smallest machine that holds the need, from
+  `ml.m5.xlarge` (16 GB), `ml.m5.2xlarge`, `ml.m5.4xlarge`, `ml.r6i.4xlarge` (128 GB) up to `ml.r6i.32xlarge`
+  (1 TB), each in its quota order; data that no machine holds is refused before any spend with the size and the
+  limit ("the training data needs about 2029 GB of memory (4,000,000,000 rows, 48,000,000,000 values), more than the
+  820 GB CEAP may count on of ml.r6i.32xlarge ..."), and a fitting machine whose quotas are all 0 is refused with
+  the size and the quota to ask for. The job checks again on the export it reads: it counts each window's rows from
+  the parquet footers, reads only `row_id`, `label` and the features, keeps the calibration window whole, scores the
+  test window one file at a time, and when the train window still does not fit, learns from the share of train rows
+  that does, picked by the first 8 hex digits of `row_id`, so a rerun keeps the same rows. `metrics.json` records
+  `memory` (`machineGb`, `planGb`, `needGb`, `peakGb`, `trainShare`, `trainRows`, `trainRowsOf`, `exportRows`). If
+  not even the calibration window fits, the job writes its reason to `/opt/ml/output/failure` and stops before it
+  reads a row, so SageMaker shows that reason. A job that still runs out of memory reads on the candidate and the run
+  as "the SageMaker training job <name> ran out of memory on <instance> ...", and any other failed job as "the
+  SageMaker training job <name> failed: <reason>", never as the job's raw description (`plain_reason` in
+  `blocks/candidates.py`). The fine-tune keeps its GPU machines.
 - **What a job writes.** `candidates/<id>/scores/{calibration,test}.parquet` with `row_id` and one raw score per class
   (`score`, or `score_<i>` for multi-class), `metrics.json`, and the model: trees as `trees.json` plus the isotonic
   calibrator under `models/<recipeId>/<version>/<candidate>/`, a network as `model.tar.gz` with `deep/infer.py` as

@@ -25,12 +25,24 @@ const (
 
 // QuotaCodes are the Service Quotas codes of the training instance types CEAP picks; any other type is found by name.
 var QuotaCodes = map[string]string{
-	"ml.m5.xlarge:" + OnDemand:  "L-CCE2AFA6",
-	"ml.m5.xlarge:" + Spot:      "L-4CEE6BA6",
-	"ml.m5.4xlarge:" + OnDemand: "L-AFB011B4",
-	"ml.m5.4xlarge:" + Spot:     "L-2A6ACFF7",
-	"ml.g5.xlarge:" + OnDemand:  "L-B6D80D9C",
-	"ml.g5.xlarge:" + Spot:      "L-DE07CBDF",
+	"ml.m5.xlarge:" + OnDemand:    "L-CCE2AFA6",
+	"ml.m5.xlarge:" + Spot:        "L-4CEE6BA6",
+	"ml.m5.4xlarge:" + OnDemand:   "L-AFB011B4",
+	"ml.m5.4xlarge:" + Spot:       "L-2A6ACFF7",
+	"ml.m5.2xlarge:" + OnDemand:   "L-AD0A282D",
+	"ml.m5.2xlarge:" + Spot:       "L-4A823FAB",
+	"ml.r6i.4xlarge:" + OnDemand:  "L-C6475AE6",
+	"ml.r6i.4xlarge:" + Spot:      "L-D9DCC153",
+	"ml.r6i.8xlarge:" + OnDemand:  "L-E2C06CE2",
+	"ml.r6i.8xlarge:" + Spot:      "L-740B1EB1",
+	"ml.r6i.16xlarge:" + OnDemand: "L-240BED68",
+	"ml.r6i.16xlarge:" + Spot:     "L-4A354C53",
+	"ml.r6i.24xlarge:" + OnDemand: "L-0190812E",
+	"ml.r6i.24xlarge:" + Spot:     "L-19321539",
+	"ml.r6i.32xlarge:" + OnDemand: "L-ED353621",
+	"ml.r6i.32xlarge:" + Spot:     "L-C2F29972",
+	"ml.g5.xlarge:" + OnDemand:    "L-B6D80D9C",
+	"ml.g5.xlarge:" + Spot:        "L-DE07CBDF",
 }
 
 var (
