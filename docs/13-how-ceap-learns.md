@@ -458,7 +458,9 @@ with Titan Text Embeddings V2 and an image or a video span with Nova Multimodal 
 the cache key is the model plus the masked text, or the object, its version and the span.
 
 **Masking.** Before a text is embedded, every personal value found by the shared patterns (`patterns.json`) is
-replaced by its kind in brackets, such as `[email]`. The rest of the text is still used.
+replaced by its kind in brackets, such as `[email]`. The rest of the text is still used. A phone is found by how
+it is written, in any country: `+` or `00` and an international length, a trunk `0` and a national length, or 10 to
+11 digits in groups. No list of countries is used.
 
 **Groups.** CEAP clusters up to 5,000 embeddings of a column into 2 to 8 groups. It names them (Bedrock, from 5
 examples) only when two halves of the sample agree on the groups with an adjusted Rand index of 0.8 or more; code

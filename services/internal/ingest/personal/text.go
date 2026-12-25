@@ -20,9 +20,43 @@ type textRule struct {
 }
 
 type patterns struct {
-	Text       []textRule `json:"text"`
-	CardGroups string     `json:"cardGroups"`
-	Mask       string     `json:"mask"`
+	Text       []textRule  `json:"text"`
+	CardGroups string      `json:"cardGroups"`
+	Mask       string      `json:"mask"`
+	Phone      phoneShapes `json:"phone"`
+}
+
+// phoneShapes is the general rule for a phone written in any country's form, read from patterns.json.
+type phoneShapes struct {
+	International lengthRule `json:"international"`
+	DialOut       lengthRule `json:"dialOut"`
+	Trunk         trunkRule  `json:"trunk"`
+	Grouped       groupRule  `json:"grouped"`
+	NotPhone      []string   `json:"notPhone"`
+	DropGroups    int        `json:"dropGroups"`
+	notPhone      []*regexp.Regexp
+}
+
+type lengthRule struct {
+	Prefix    string `json:"prefix"`
+	MinDigits int    `json:"minDigits"`
+	MaxDigits int    `json:"maxDigits"`
+}
+
+type trunkRule struct {
+	lengthRule
+	PlainMinDigits int `json:"plainMinDigits"`
+	PlainMaxDigits int `json:"plainMaxDigits"`
+}
+
+type groupRule struct {
+	MinDigits      int    `json:"minDigits"`
+	MaxDigits      int    `json:"maxDigits"`
+	MinGroups      int    `json:"minGroups"`
+	MaxGroups      int    `json:"maxGroups"`
+	MinGroupDigits int    `json:"minGroupDigits"`
+	MaxGroupDigits int    `json:"maxGroupDigits"`
+	FirstDigits    string `json:"firstDigits"`
 }
 
 // Match is one personal value found in a text: its kind and its byte span.
@@ -44,6 +78,9 @@ func readPatterns() patterns {
 	}
 	for i := range p.Text {
 		p.Text[i].re = regexp.MustCompile(p.Text[i].Find)
+	}
+	for _, n := range p.Phone.NotPhone {
+		p.Phone.notPhone = append(p.Phone.notPhone, regexp.MustCompile(n))
 	}
 	return p
 }
@@ -93,11 +130,40 @@ func (r textRule) findAll(text string) []Match {
 		if s < 0 {
 			continue
 		}
-		if kind, ok := r.keep(text[s:e]); ok {
-			out = append(out, Match{Kind: kind, Start: s, End: e})
+		if kind, ks, ke, ok := r.keepPart(text[s:e]); ok {
+			out = append(out, Match{Kind: kind, Start: s + ks, End: s + ke})
 		}
 	}
 	return out
+}
+
+// keepPart tries the whole candidate, then the candidate without up to dropGroups space-separated groups at its front
+// or its back, so a phone next to another number is still found. It returns the kept part's span in the candidate.
+func (r textRule) keepPart(v string) (kind string, start, end int, ok bool) {
+	for _, p := range candidateParts(v, rules.Phone.DropGroups) {
+		if r.Check != "number" && (p[0] != 0 || p[1] != len(v)) {
+			continue
+		}
+		if kind, ok := r.keep(v[p[0]:p[1]]); ok {
+			return kind, p[0], p[1], true
+		}
+	}
+	return "", 0, 0, false
+}
+
+// candidateParts are the whole value, then the value less 1..n groups at the front, then at the back, in that order.
+func candidateParts(v string, n int) [][2]int {
+	spaces := []int{}
+	for i := 0; i < len(v); i++ {
+		if v[i] == ' ' {
+			spaces = append(spaces, i)
+		}
+	}
+	parts := [][2]int{{0, len(v)}}
+	for k := 1; k <= n && k <= len(spaces); k++ {
+		parts = append(parts, [2]int{spaces[k-1] + 1, len(v)}, [2]int{0, spaces[len(spaces)-k]})
+	}
+	return parts
 }
 
 func (r textRule) keep(v string) (string, bool) {
@@ -125,10 +191,78 @@ func matchNumber(v string) (string, bool) {
 	switch {
 	case (plain || cardGroups.MatchString(v)) && IsCard(v):
 		return "card_number", true
+	case looksLikeDate(v):
+		return "", false
 	case IsPhone(v):
 		return "phone", true
 	case plain && IsCitizenID(v):
 		return "citizen_id", true
+	case IsPhoneShape(v):
+		return "phone", true
 	}
 	return "", false
+}
+
+// IsPhoneShape says whether a number is written as a phone in any country's form: + or 00 with an international
+// length, a trunk 0 with a national length, or 10 to 11 digits in 2 to 4 groups. Date shapes are never phones.
+func IsPhoneShape(v string) bool {
+	ph := rules.Phone
+	if looksLikeDate(v) || !balancedBrackets(v) {
+		return false
+	}
+	d := len(keepDigits(v))
+	lead := strings.TrimLeft(v, "(")
+	switch {
+	case strings.HasPrefix(lead, ph.International.Prefix):
+		return within(d, ph.International.lengthOf())
+	case strings.HasPrefix(lead, ph.DialOut.Prefix):
+		return within(d, ph.DialOut.lengthOf())
+	case strings.HasPrefix(lead, ph.Trunk.Prefix):
+		if keepDigits(v) == v {
+			return d >= ph.Trunk.PlainMinDigits && d <= ph.Trunk.PlainMaxDigits
+		}
+		return within(d, ph.Trunk.lengthOf())
+	}
+	return groupedPhone(v, d)
+}
+
+// looksLikeDate says whether a number holds a date shape or doubled separators, which no phone has.
+func looksLikeDate(v string) bool {
+	for _, re := range rules.Phone.notPhone {
+		if re.MatchString(v) {
+			return true
+		}
+	}
+	return false
+}
+
+func (l lengthRule) lengthOf() [2]int { return [2]int{l.MinDigits, l.MaxDigits} }
+
+func within(d int, r [2]int) bool { return d >= r[0] && d <= r[1] }
+
+func groupedPhone(v string, d int) bool {
+	g := rules.Phone.Grouped
+	groups := strings.FieldsFunc(v, func(r rune) bool { return r == ' ' || r == '.' || r == '-' || r == '(' || r == ')' })
+	if d < g.MinDigits || d > g.MaxDigits || len(groups) < g.MinGroups || len(groups) > g.MaxGroups || !strings.ContainsRune(g.FirstDigits, rune(groups[0][0])) {
+		return false
+	}
+	for _, x := range groups {
+		if len(x) < g.MinGroupDigits || len(x) > g.MaxGroupDigits {
+			return false
+		}
+	}
+	return true
+}
+
+func balancedBrackets(v string) bool {
+	open := strings.Count(v, "(")
+	if open != strings.Count(v, ")") || open > 1 {
+		return false
+	}
+	if open == 0 {
+		return true
+	}
+	i, j := strings.Index(v, "("), strings.Index(v, ")")
+	inner := v[i+1 : j]
+	return i < j && inner != "" && keepDigits(inner) == inner
 }

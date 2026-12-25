@@ -6,6 +6,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
+from typing import Any
 
 from ceap_jobs.personal.normalise import keep_digits, name_normaliser
 
@@ -241,7 +242,71 @@ def read_patterns() -> dict[str, object]:
     for rule in raw["text"]:  # type: ignore[attr-defined]
         rule["re"] = re.compile(rule["find"], re.ASCII)
     raw["card_groups"] = re.compile(str(raw["cardGroups"]), re.ASCII)
+    phone = raw["phone"]
+    phone["not_phone"] = [re.compile(n, re.ASCII) for n in phone["notPhone"]]  # type: ignore[index]
     return raw
+
+
+def phone_rules() -> dict[str, Any]:
+    rules: dict[str, Any] = read_patterns()["phone"]  # type: ignore[assignment]
+    return rules
+
+
+def looks_like_date(value: str) -> bool:
+    """A date shape or doubled separators, which no phone has."""
+    return any(r.search(value) for r in phone_rules()["not_phone"])
+
+
+def balanced_brackets(value: str) -> bool:
+    opened = value.count("(")
+    if opened != value.count(")") or opened > 1:
+        return False
+    if opened == 0:
+        return True
+    i, j = value.index("("), value.index(")")
+    inner = value[i + 1 : j]
+    return i < j and inner != "" and keep_digits(inner) == inner
+
+
+def is_phone_shape(value: str) -> bool:
+    """A phone written in any country's form: + or 00 with an international length, a trunk 0
+    with a national length, or 10 to 11 digits in 2 to 4 groups. Date shapes are never phones.
+    """
+    ph = phone_rules()
+    if looks_like_date(value) or not balanced_brackets(value):
+        return False
+    d = len(keep_digits(value))
+    lead = value.lstrip("(")
+    for name in ("international", "dialOut"):
+        if lead.startswith(ph[name]["prefix"]):
+            return bool(ph[name]["minDigits"] <= d <= ph[name]["maxDigits"])
+    trunk = ph["trunk"]
+    if lead.startswith(trunk["prefix"]):
+        if keep_digits(value) == value:
+            return bool(trunk["plainMinDigits"] <= d <= trunk["plainMaxDigits"])
+        return bool(trunk["minDigits"] <= d <= trunk["maxDigits"])
+    return grouped_phone(value, d)
+
+
+def grouped_phone(value: str, digits: int) -> bool:
+    g = phone_rules()["grouped"]
+    groups = [x for x in re.split(r"[ .()\-]", value) if x]
+    if not g["minDigits"] <= digits <= g["maxDigits"]:
+        return False
+    if not g["minGroups"] <= len(groups) <= g["maxGroups"]:
+        return False
+    if groups[0][0] not in g["firstDigits"]:
+        return False
+    return all(g["minGroupDigits"] <= len(x) <= g["maxGroupDigits"] for x in groups)
+
+
+def candidate_parts(value: str, n: int) -> list[tuple[int, int]]:
+    """The whole value, then less 1..n space-separated groups at the front, then the back."""
+    spaces = [i for i, c in enumerate(value) if c == " "]
+    parts = [(0, len(value))]
+    for k in range(1, min(n, len(spaces)) + 1):
+        parts += [(spaces[k - 1] + 1, len(value)), (0, spaces[len(spaces) - k])]
+    return parts
 
 
 def keep_number(value: str) -> str:
@@ -249,11 +314,25 @@ def keep_number(value: str) -> str:
     card_groups = read_patterns()["card_groups"]
     if (plain or card_groups.match(value)) and is_card(value):  # type: ignore[attr-defined]
         return "card_number"
+    if looks_like_date(value):
+        return ""
     if is_phone(value):
         return "phone"
     if plain and is_citizen_id(value):
         return "citizen_id"
+    if is_phone_shape(value):
+        return "phone"
     return ""
+
+
+def keep_part(rule: dict[str, object], value: str) -> tuple[str, int, int]:
+    """The kind and span of the first kept part: the value, or a number less edge groups."""
+    parts = candidate_parts(value, int(phone_rules()["dropGroups"]))
+    for start, end in parts if rule["check"] == "number" else parts[:1]:
+        kind = keep_found(rule, value[start:end])
+        if kind:
+            return kind, start, end
+    return "", 0, 0
 
 
 def keep_found(rule: dict[str, object], value: str) -> str:
@@ -270,10 +349,11 @@ def find_all_in_text(text: str) -> list[TextMatch]:
     for rule in read_patterns()["text"]:  # type: ignore[attr-defined]
         group = int(rule["group"])
         for m in rule["re"].finditer(text):
-            start, end = m.span(group)
-            if start < 0:
+            s0, e0 = m.span(group)
+            if s0 < 0:
                 continue
-            kind = keep_found(rule, text[start:end])
+            kind, ks, ke = keep_part(rule, text[s0:e0])
+            start, end = s0 + ks, s0 + ke
             if kind and not any(start < f.end and f.start < end for f in found):
                 found.append(TextMatch(kind, start, end, text[start:end]))
     return sorted(found, key=lambda f: f.start)
@@ -284,7 +364,7 @@ def find_in_text(text: str) -> str:
         group = int(rule["group"])
         for m in rule["re"].finditer(text):
             start, end = m.span(group)
-            kind = keep_found(rule, text[start:end]) if start >= 0 else ""
+            kind = keep_part(rule, text[start:end])[0] if start >= 0 else ""
             if kind:
                 return kind
     return ""

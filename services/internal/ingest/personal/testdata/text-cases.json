@@ -123,13 +123,219 @@
     },
     {
       "text": "+1 415 555 2671 is a US phone",
-      "found": [],
-      "masked": "+1 415 555 2671 is a US phone"
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "+1 415 555 2671"
+        }
+      ],
+      "masked": "[phone] is a US phone"
     },
     {
       "text": "luhn-fail 4111 1111 1111 1112 stays",
       "found": [],
       "masked": "luhn-fail 4111 1111 1111 1112 stays"
+    },
+    {
+      "text": "UK mobile: text me on 07700 900123 after six",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "07700 900123"
+        }
+      ],
+      "masked": "UK mobile: text me on [phone] after six"
+    },
+    {
+      "text": "UK plain mobile 07700900123 and landline 020 7946 0958",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "07700900123"
+        },
+        {
+          "Kind": "phone",
+          "Value": "020 7946 0958"
+        }
+      ],
+      "masked": "UK plain mobile [phone] and landline [phone]"
+    },
+    {
+      "text": "Ruf an: 030 12345678 oder mobil 0151 23456789",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "030 12345678"
+        },
+        {
+          "Kind": "phone",
+          "Value": "0151 23456789"
+        }
+      ],
+      "masked": "Ruf an: [phone] oder mobil [phone]"
+    },
+    {
+      "text": "DE with brackets (0151) 2345 6789 please",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(0151) 2345 6789"
+        }
+      ],
+      "masked": "DE with brackets [phone] please"
+    },
+    {
+      "text": "FR: appelez le 01 23 45 67 89 ou 06.12.34.56.78",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "01 23 45 67 89"
+        },
+        {
+          "Kind": "phone",
+          "Value": "06.12.34.56.78"
+        }
+      ],
+      "masked": "FR: appelez le [phone] ou [phone]"
+    },
+    {
+      "text": "US office (415) 555-2671, cell 415.555.2671, or 415 555 2671",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(415) 555-2671"
+        },
+        {
+          "Kind": "phone",
+          "Value": "415.555.2671"
+        },
+        {
+          "Kind": "phone",
+          "Value": "415 555 2671"
+        }
+      ],
+      "masked": "US office [phone], cell [phone], or [phone]"
+    },
+    {
+      "text": "IN mobile 98765 43210 or 098765 43210 or +91 98765 43210",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "98765 43210"
+        },
+        {
+          "Kind": "phone",
+          "Value": "098765 43210"
+        },
+        {
+          "Kind": "phone",
+          "Value": "+91 98765 43210"
+        }
+      ],
+      "masked": "IN mobile [phone] or [phone] or [phone]"
+    },
+    {
+      "text": "JP 03-1234-5678 or 090-1234-5678",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "03-1234-5678"
+        },
+        {
+          "Kind": "phone",
+          "Value": "090-1234-5678"
+        }
+      ],
+      "masked": "JP [phone] or [phone]"
+    },
+    {
+      "text": "dial out 0044 20 7946 0958 from the office",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0044 20 7946 0958"
+        }
+      ],
+      "masked": "dial out [phone] from the office"
+    },
+    {
+      "text": "room 12 0912 345 678 is the desk",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0912 345 678"
+        }
+      ],
+      "masked": "room 12 [phone] is the desk"
+    },
+    {
+      "text": "Invoice 2024-0042 for 1,250.00 EUR paid on 05.12.2024 10:30",
+      "found": [],
+      "masked": "Invoice 2024-0042 for 1,250.00 EUR paid on 05.12.2024 10:30"
+    },
+    {
+      "text": "Order no. 1234567 shipped 2019, total 149.99, item 0042",
+      "found": [],
+      "masked": "Order no. 1234567 shipped 2019, total 149.99, item 0042"
+    },
+    {
+      "text": "Account 12345678 and ZIP 01234 and year range 1990-2020",
+      "found": [],
+      "masked": "Account 12345678 and ZIP 01234 and year range 1990-2020"
+    },
+    {
+      "text": "Serial 1 234 567 890 and ref 2019 2020 2021",
+      "found": [],
+      "masked": "Serial 1 234 567 890 and ref 2019 2020 2021"
+    },
+    {
+      "text": "Score 0.9531 and ratio 10.5 and version 2.10.3",
+      "found": [],
+      "masked": "Score 0.9531 and ratio 10.5 and version 2.10.3"
+    },
+    {
+      "text": "parcel 0123456789012345 tracking id",
+      "found": [],
+      "masked": "parcel 0123456789012345 tracking id"
+    },
+    {
+      "text": "date 01.02.2024 and 2024.01.02 are dates",
+      "found": [],
+      "masked": "date 01.02.2024 and 2024.01.02 are dates"
+    },
+    {
+      "text": "call 0800-123-4567 free",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0800-123-4567"
+        }
+      ],
+      "masked": "call [phone] free"
+    },
+    {
+      "text": "BR: liga (11) 98765-4321 ou 11 98765 4321",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(11) 98765-4321"
+        },
+        {
+          "Kind": "phone",
+          "Value": "11 98765 4321"
+        }
+      ],
+      "masked": "BR: liga [phone] ou [phone]"
+    },
+    {
+      "text": "stock 123456789 and price 12 345 and 1990 2020",
+      "found": [],
+      "masked": "stock 123456789 and price 12 345 and 1990 2020"
+    },
+    {
+      "text": "short date 06.12.34 and 9.5.24 stay",
+      "found": [],
+      "masked": "short date 06.12.34 and 9.5.24 stay"
     }
   ]
 }

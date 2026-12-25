@@ -1,11 +1,60 @@
 {
-  "about": "Personal values CEAP finds inside free text. Go (text.go) and Python (ceap_jobs/personal/detect.py) read this one file. Each rule finds candidates with a regular expression (ASCII classes), takes the named group, and keeps it when its check passes.",
-  "version": 1,
+  "about": "Personal values CEAP finds inside free text. Go (text.go) and Python (ceap_jobs/personal/detect.py) read this one file. Each rule finds candidates with a regular expression (ASCII classes), takes the named group, and keeps it when its check passes. A number run is a phone when its written shape says so, in any country: a leading + or 00 with an international length, a leading trunk 0 with a national length, or 10 to 11 digits written in 2 to 4 groups; a date with a 4-digit year is never a phone.",
+  "version": 2,
   "text": [
-    {"kind": "email", "find": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}", "group": 0, "check": "none"},
-    {"kind": "account_number", "find": "\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]){11,30}\\b", "group": 0, "check": "iban"},
-    {"kind": "number", "find": "(?:^|[^\\w.])(\\+?\\d{2,4}(?:[ .-]?\\d{2,4}){1,5})(?:$|[^\\w.]|\\.(?:\\D|$))", "group": 1, "check": "number"}
+    {
+      "kind": "email",
+      "find": "[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}",
+      "group": 0,
+      "check": "none"
+    },
+    {
+      "kind": "account_number",
+      "find": "\\b[A-Z]{2}\\d{2}(?: ?[A-Z0-9]){11,30}\\b",
+      "group": 0,
+      "check": "iban"
+    },
+    {
+      "kind": "number",
+      "find": "(?:^|[^\\w.+])(\\+?\\(?\\d[\\d ().\\-]{5,28}\\d)(?:$|[^\\w.]|\\.(?:\\D|$))",
+      "group": 1,
+      "check": "number"
+    }
   ],
   "cardGroups": "^\\d{4}([ -]\\d{4}){2,3}(\\d{1,3})?$",
-  "mask": "[{kind}]"
+  "mask": "[{kind}]",
+  "phone": {
+    "international": {
+      "prefix": "+",
+      "minDigits": 8,
+      "maxDigits": 15
+    },
+    "dialOut": {
+      "prefix": "00",
+      "minDigits": 10,
+      "maxDigits": 17
+    },
+    "trunk": {
+      "prefix": "0",
+      "minDigits": 9,
+      "maxDigits": 12,
+      "plainMinDigits": 10,
+      "plainMaxDigits": 11
+    },
+    "grouped": {
+      "minDigits": 10,
+      "maxDigits": 11,
+      "minGroups": 2,
+      "maxGroups": 4,
+      "minGroupDigits": 2,
+      "maxGroupDigits": 5,
+      "firstDigits": "123456789"
+    },
+    "notPhone": [
+      "\\d{1,2}[./-]\\d{1,2}[./-]\\d{4}",
+      "\\d{4}[./-]\\d{1,2}[./-]\\d{1,2}",
+      "\\.\\.|--|\\(\\(|\\)\\)"
+    ],
+    "dropGroups": 3
+  }
 }
