@@ -1,6 +1,7 @@
 package main
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -240,6 +241,7 @@ func accountOf(arn string) string {
 type signedIAM struct {
 	cfg  aws.Config
 	http *http.Client
+	url  string
 }
 
 type iamError struct {
@@ -250,7 +252,7 @@ type iamError struct {
 func (s *signedIAM) call(ctx context.Context, form url.Values) error {
 	form.Set("Version", iamVersion)
 	body := form.Encode()
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, iamEndpoint, strings.NewReader(body))
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cmp.Or(s.url, iamEndpoint), strings.NewReader(body))
 	if err != nil {
 		return err
 	}

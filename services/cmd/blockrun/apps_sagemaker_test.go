@@ -4,11 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
@@ -182,5 +186,60 @@ func TestRunAppSageMakerRefusals(t *testing.T) {
 		if _, err := runAppSageMaker(context.Background(), task); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%s: err = %v", want, err)
 		}
+	}
+}
+
+func TestEnsureRoleReconcilesAnExistingRole(t *testing.T) {
+	var actions []string
+	exists := true
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_ = r.ParseForm()
+		actions = append(actions, r.Form.Get("Action"))
+		if r.Header.Get("Authorization") == "" || r.Form.Get("Version") != iamVersion {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if r.Form.Get("Action") == "CreateRole" && exists {
+			w.WriteHeader(http.StatusConflict)
+			_, _ = w.Write([]byte(`<ErrorResponse><Error><Code>EntityAlreadyExists</Code><Message>exists</Message></Error></ErrorResponse>`))
+			return
+		}
+		if r.Form.Get("Action") == "CreateRole" && r.Form.Get("PermissionsBoundary") == "" {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+	}))
+	defer srv.Close()
+	cfg := aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AKID", "SECRET", "")}
+	s := &signedIAM{cfg: cfg, http: srv.Client(), url: srv.URL}
+	if err := s.EnsureRole(context.Background(), "/ceap/test/app/", "own-fit-aaaaaaaaaaaa", "{}", "arn:b", "{}"); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Join(actions, ",") != "CreateRole,PutRolePolicy" {
+		t.Fatalf("actions = %v", actions)
+	}
+	exists = false
+	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`<ErrorResponse><Error><Code>AccessDenied</Code><Message>no boundary</Message></Error></ErrorResponse>`))
+	})
+	err := s.EnsureRole(context.Background(), "/ceap/test/app/", "x", "{}", "arn:b", "{}")
+	var e *iamCallError
+	if !errors.As(err, &e) || e.Code != "AccessDenied" {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAppJobNamesDifferPerInstallRunAndCandidate(t *testing.T) {
+	names := map[string]bool{}
+	for _, i := range []AppInstall{installA, installB} {
+		for _, run := range []string{"r1", "r2"} {
+			for _, c := range []string{"app", "app-2"} {
+				names[appJobName("test", i, run, c)] = true
+			}
+		}
+	}
+	if len(names) != 8 {
+		t.Fatalf("names collide: %v", names)
 	}
 }
