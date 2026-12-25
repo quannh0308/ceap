@@ -1403,7 +1403,12 @@ Lane S fills this.
 
 #### The backend rule, split and judge step (lane J)
 
-Lane J fills this.
+- **Split (`jobs/src/ceap_jobs/deep/split.py`).** On the SageMaker path only. `time` when the profile found an
+  event-time column: the label-time quantiles 0.6 and 0.8, as Glue's `find_cuts`. Else `hash`: the first 13 hex
+  digits of SHA-256 of `<seed>\x1f<group key>` as a share in [0, 1), cut at 0.6 and 0.8 (seed 51). The group key
+  is the object `key` for segment rows, else the entity key, so every segment of one object lands in one window.
+  `split_frame` (pandas, Python 3.9-safe for the SageMaker images) and `spark_windows` (Glue export) give the same
+  windows. The caller names the columns by role, so a renamed table splits the same way.
 
 #### Serving SageMaker versions (lane V)
 

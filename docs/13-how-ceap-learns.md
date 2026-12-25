@@ -461,7 +461,9 @@ Lane S fills this.
 
 ### The backend rule, split and judge step (lane J)
 
-Lane J fills this.
+- **How rows are split.** A table with an event time splits by time, oldest 60% to train, as today. A table with
+  no time, such as a folder of images, splits by a seeded hash of each object, so all segments of one image or
+  clip stay in one window and no test object was seen in training. The card says which split ran.
 
 ### Serving SageMaker versions (lane V)
 
