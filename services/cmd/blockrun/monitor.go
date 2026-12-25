@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"maps"
 	"math"
 	"os"
 	"slices"
@@ -297,11 +298,19 @@ func monitorFlags(found map[string]any, d *health.Drift) []string {
 	return flags
 }
 
-// recordRecipeHealth writes the record. The run's own result is the truth, so a failed write is logged and the next
-// monitor run writes again.
+// recordRecipeHealth writes the record under the data version the scores name, or the newest stored version of the
+// recipe's table when they name none, as a classify score read from its model's table does. The run's own result is
+// the truth, so a failed write is logged and the next monitor run writes again.
 func recordRecipeHealth(ctx context.Context, b *runner.BlockInput, data, found map[string]any, units int) {
 	db, table := healthTable()
 	version, _ := data["dataVersion"].(float64)
+	if version <= 0 && b.Recipe.Table != "" {
+		if latest, err := blockDeps().store.LatestData(ctx, b.Recipe.Table); err == nil {
+			version = float64(latest.Version)
+			data = maps.Clone(data)
+			data["dataVersion"] = version
+		}
+	}
 	if db == nil || table == "" || version <= 0 {
 		return
 	}

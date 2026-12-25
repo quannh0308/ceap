@@ -1438,7 +1438,8 @@ them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md
 - **Health.** The recipe monitor block writes `HEALTH#<ref>` / `T#<dataVersion>`, the key the monitor job writes,
   with the score drift and the embed job's `embedding_share` items (lane E's `drift.json`, named by the score output's
   `embeddingDrift` key) for each non-tabular input. The state follows the monitor job's rules: too few rows is not
-  monitored, a flag held two data versions in a row needs attention, a new flag is watched.
+  monitored, a flag held two data versions in a row needs attention, a new flag is watched. The data version is the one the scores
+  name, or the newest stored version of the recipe's table when they name none.
 - **Models page.** The `ModelView` builder reads the live version's `card.json` first, then its `MODEL#` lineage,
   then the judge and run outputs; a card chart reaches the page only with points behind it. A recipe model's health
   line comes from its `HEALTH#` records.
