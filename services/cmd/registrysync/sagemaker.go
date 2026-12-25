@@ -250,6 +250,10 @@ func (c *sageMaker) Create(ctx context.Context, p mr.PackageSpec) (string, error
 		"CustomerMetadataProperties": mr.PackageMetadata(p.RecipeID, p.Version),
 		"InferenceSpecification": map[string]any{"Containers": []map[string]string{{"Image": p.Image, "ModelDataUrl": p.ModelDataURL}},
 			"SupportedContentTypes": types, "SupportedResponseMIMETypes": types}}, &out)
+	var e *apiError
+	if errors.As(err, &e) && e.Type == "ValidationException" && strings.Contains(e.Message, "check if your S3 object exists") {
+		return "", fmt.Errorf("%w: %s", mr.ErrArchiveUnreadable, p.ModelDataURL)
+	}
 	if err != nil {
 		return "", err
 	}

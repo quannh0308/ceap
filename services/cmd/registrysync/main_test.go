@@ -61,6 +61,11 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 	var in map[string]any
 	_ = json.NewDecoder(r.Body).Decode(&in)
+	if op == "CreateModelPackage" && strings.Contains(fmt.Sprint(in["InferenceSpecification"]), "/gone/") {
+		w.WriteHeader(http.StatusBadRequest)
+		_, _ = w.Write([]byte(`{"__type":"ValidationException","message":"Access denied for bucket: b, object key: gone/model.tar.gz. Please check if your S3 object exists and has proper permissions for SageMaker."}`))
+		return
+	}
 	ok := metadataValid(in)
 	var out map[string]any
 	if ok {
@@ -142,6 +147,18 @@ func TestTheMarkSurvivesAnUpdateThatKeepsTheStatus(t *testing.T) {
 	pkgs, err := c.List(ctx, "ceap-dev-any")
 	if err != nil || len(pkgs) != 1 || pkgs[0].Description != "ceap set Approved:" || pkgs[0].Version != 2 {
 		t.Fatalf("packages %+v (%v)", pkgs, err)
+	}
+}
+
+func TestAnUnreadableArchiveReadsAsSuch(t *testing.T) {
+	srv := httptest.NewServer(&fakeAPI{groups: map[string]string{}, pkgs: map[string]map[string]any{}, tokens: map[string]string{}})
+	defer srv.Close()
+	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
+	c.url = srv.URL
+	c.sleep = func(time.Duration) {}
+	_, err := c.Create(context.Background(), mr.PackageSpec{Group: "ceap-dev-any", RecipeID: "any", Version: 1, Image: "img", ModelDataURL: "s3://b/gone/model.tar.gz", Status: mr.Approved})
+	if !errors.Is(err, mr.ErrArchiveUnreadable) {
+		t.Fatalf("got %v", err)
 	}
 }
 

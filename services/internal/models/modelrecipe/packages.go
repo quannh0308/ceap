@@ -48,6 +48,10 @@ func PackageGroupName(stage, recipeID string) string {
 	return strings.TrimRight(name[:maxGroupName-len(tail)], "-") + tail
 }
 
+// ErrArchiveUnreadable is a package SageMaker would not make because it cannot read the version's model archive, as
+// when the archive was deleted after its job.
+var ErrArchiveUnreadable = errors.New("the model archive cannot be read")
+
 // Package is one model package as the registry sync reads it.
 type Package struct {
 	Arn          string
@@ -267,6 +271,10 @@ func (g *Registry) syncVersion(ctx context.Context, rep *SyncReport, m *Model, f
 	if i < 0 {
 		url, _ := packaged(m)
 		arn, err = g.Packages.Create(ctx, PackageSpec{Group: rep.Group, RecipeID: rep.RecipeID, Version: m.Version, Image: m.ImageDigest, ModelDataURL: url, Status: want, Description: words})
+		if errors.Is(err, ErrArchiveUnreadable) {
+			rep.Skipped = append(rep.Skipped, fmt.Sprintf("version %d's model archive cannot be read (%s), so it has no package", m.Version, url))
+			return "", "", nil
+		}
 		if err != nil {
 			return "", "", err
 		}

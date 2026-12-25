@@ -1641,7 +1641,7 @@ Lane V fills this.
 #### Registry and health (lane R)
 
 Built and live on dev (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md)): the move hook,
-the daily schedule and the lineage write at accept are wired. A customer app's SageMaker winner gets a package too: the sync may read model archives under `app-runs/`. Only a version that wins its judge step gets a package;
+the daily schedule and the lineage write at accept are wired. A customer app's SageMaker winner gets a package too: the sync may read model archives under `app-runs/`. A version whose model archive SageMaker cannot read (deleted after its job, for one) is listed as skipped with why, and the check goes on. Only a version that wins its judge step gets a package;
 a version that fails its gate names no winner, so it gets none.
 
 - **Model packages.** `services/cmd/registrysync` mirrors CEAP's model versions into SageMaker model packages, one

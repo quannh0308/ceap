@@ -50,6 +50,9 @@ func (f *fakePackages) List(_ context.Context, group string) ([]Package, error) 
 }
 
 func (f *fakePackages) Create(_ context.Context, p PackageSpec) (string, error) {
+	if strings.Contains(p.ModelDataURL, "/gone/") {
+		return "", fmt.Errorf("%w: %s", ErrArchiveUnreadable, p.ModelDataURL)
+	}
 	arn := fmt.Sprintf("arn:pkg/%s/%d", p.Group, p.Version)
 	f.pkgs[p.Group] = append(f.pkgs[p.Group], Package{Arn: arn, Version: p.Version, Status: p.Status, Description: p.Description, ModelDataURL: p.ModelDataURL})
 	return arn, nil
@@ -231,6 +234,23 @@ func TestAVersionNamesItsPackageOnceItIsMade(t *testing.T) {
 	}
 	if l := LineageOfVersion(r, m); l.PackageArn != m.PackageArn {
 		t.Fatalf("lineage names %q", l.PackageArn)
+	}
+}
+
+func TestAVersionWhoseArchiveIsGoneIsSkippedAndTheCheckGoesOn(t *testing.T) {
+	g, p, r := registryFixture(t, "any-recipe")
+	ctx := context.Background()
+	gone := smModel(5, true)
+	gone.Artifacts = []string{"s3://b/gone/5/model.tar.gz"}
+	if err := g.Store.PutModel(ctx, r.RecipeID, gone); err != nil {
+		t.Fatal(err)
+	}
+	rep, got := moveAndSync(t, g, p, MoveRequest{RecipeID: r.RecipeID, Kind: MoveAccept, To: Pointer{1, 2}, By: "owner"})
+	if got[2] != Approved || got[3] != Rejected || got[5] != "" {
+		t.Fatalf("approvals %v", got)
+	}
+	if !slices.ContainsFunc(rep.Skipped, func(s string) bool { return strings.Contains(s, "version 5's model archive cannot be read") }) {
+		t.Fatalf("skipped %v", rep.Skipped)
 	}
 }
 
