@@ -667,8 +667,9 @@ Lane Q fills this.
   save checks refused every proposal (each named).
 - **One train gate for Go and Python (fix round AY).** The counts a classify train step needs live in one file,
   `services/internal/models/modelrecipe/contracts/gates/train.json`: the window cuts (0.6 and 0.8), 500 positives and
-  500 negatives in the train window, and 100 positives in the test window. The Python train step reads it through
-  `ceap_jobs.blocks.contract.TRAIN_GATES` (`brain/outcome.py`, `trust/multiclass.py`). The Go side reads it through the
+  500 negatives in the train window, and 100 positives in the test window. `trust/multiclass.py` reads it through
+  `ceap_jobs.blocks.contract.TRAIN_GATES`. The Glue train step (`brain/outcome.py`) is frozen for milestone 51, so it
+  keeps its own constants, and `jobs/tests/blocks/test_train_gates.py` fails the build when they differ from the file. The Go side reads it through the
   package `modelrecipe/contracts/gates`: `business.Label.Learnable` and `Unlearnable` ask whether each window is expected
   to reach the gate when the rows spread over time as the windows cut them. So the filer never proposes a label that
   the train step must refuse, and every surface that says a label can or cannot be learned gives the same reason, for
