@@ -82,9 +82,9 @@ export class AppRoles extends Construct {
   /** grantBroker lets blockrun create and update install roles only on the app path and only with the boundary set. */
   private grantBroker(blockRun: lambda.Function, config: StageConfig, boundary: iam.ManagedPolicy, artifacts: s3.IBucket): void {
     const withBoundary = { StringEquals: { 'iam:PermissionsBoundary': boundary.managedPolicyArn } };
-    blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'CreateAppRoles', actions: ['iam:CreateRole', 'iam:PutRolePolicy', 'iam:TagRole'],
+    blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'CreateAppRoles', actions: ['iam:CreateRole', 'iam:PutRolePolicy'],
       resources: [appRolePathArn(config)], conditions: withBoundary }));
-    blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'ReadAppRoles', actions: ['iam:GetRole'], resources: [appRolePathArn(config)] }));
+    blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'ReadAndTagAppRoles', actions: ['iam:GetRole', 'iam:TagRole'], resources: [appRolePathArn(config)] }));
     blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'KeepAppBoundary', effect: iam.Effect.DENY,
       actions: ['iam:DeleteRolePermissionsBoundary', 'iam:PutRolePermissionsBoundary', 'iam:AttachRolePolicy', 'iam:UpdateAssumeRolePolicy'],
       resources: [appRolePathArn(config)] }));

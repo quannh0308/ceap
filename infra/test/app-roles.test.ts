@@ -41,7 +41,8 @@ test('the boundary caps every install role at app-runs/, with the data key only 
 
 test('blockrun makes install roles only on the app path and only with the boundary', () => {
   const create = bySid('CreateAppRoles');
-  expect(actions(create)).toEqual(['iam:CreateRole', 'iam:PutRolePolicy', 'iam:TagRole']);
+  expect(actions(create)).toEqual(['iam:CreateRole', 'iam:PutRolePolicy']);
+  expect(actions(bySid('ReadAndTagAppRoles'))).toEqual(['iam:GetRole', 'iam:TagRole']);
   expect(create.Resource).toBe(`arn:aws:iam::${testConfig.account}:role/ceap/${testConfig.stage}/app/*`);
   expect(text(create.Condition?.StringEquals['iam:PermissionsBoundary'])).toContain('Boundary');
   const keep = bySid('KeepAppBoundary');
