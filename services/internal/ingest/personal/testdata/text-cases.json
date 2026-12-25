@@ -392,6 +392,35 @@
         }
       ],
       "masked": "site www.[phone].com and code AB0012345 and ref A004352"
+    },
+    {
+      "text": "UK intl without plus 447700900123 and premium 08712778108 10p and 087187262701.50gbp",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "08712778108"
+        },
+        {
+          "Kind": "phone",
+          "Value": "087187262701"
+        }
+      ],
+      "masked": "UK intl without plus 447700900123 and premium [phone] 10p and [phone].50gbp"
+    },
+    {
+      "text": "total 1250.50 and 0.75 and 12.5",
+      "found": [],
+      "masked": "total 1250.50 and 0.75 and 12.5"
+    },
+    {
+      "text": "order 3a44f15d76a907339094242304e121eb,9597169c258f987812c93c9f5ff46ce8,delivered,2018-01-12 11:04:33",
+      "found": [],
+      "masked": "order 3a44f15d76a907339094242304e121eb,9597169c258f987812c93c9f5ff46ce8,delivered,2018-01-12 11:04:33"
+    },
+    {
+      "text": "ids 382d0b3a0d3490b1349b485211c5b709,835786750510799ec17269b74547e6d8 and card4111111111111111",
+      "found": [],
+      "masked": "ids 382d0b3a0d3490b1349b485211c5b709,835786750510799ec17269b74547e6d8 and card4111111111111111"
     }
   ]
 }

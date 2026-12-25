@@ -32,8 +32,10 @@ type phoneShapes struct {
 	DialOut       lengthRule `json:"dialOut"`
 	Trunk         trunkRule  `json:"trunk"`
 	Grouped       groupRule  `json:"grouped"`
-	NotPhone      []string   `json:"notPhone"`
-	DropGroups    int        `json:"dropGroups"`
+	Fraction      string     `json:"fraction"`
+	fraction      *regexp.Regexp
+	NotPhone      []string `json:"notPhone"`
+	DropGroups    int      `json:"dropGroups"`
 	notPhone      []*regexp.Regexp
 }
 
@@ -79,6 +81,7 @@ func readPatterns() patterns {
 	for i := range p.Text {
 		p.Text[i].re = regexp.MustCompile(p.Text[i].Find)
 	}
+	p.Phone.fraction = regexp.MustCompile(p.Phone.Fraction)
 	for _, n := range p.Phone.NotPhone {
 		p.Phone.notPhone = append(p.Phone.notPhone, regexp.MustCompile(n))
 	}
@@ -133,7 +136,7 @@ func (r textRule) findAll(text string) []Match {
 		s, e := pos+idx[2*r.Group], pos+idx[2*r.Group+1]
 		next := max(e, pos+idx[0]+1)
 		if idx[2*r.Group] >= 0 {
-			if kind, ks, ke, ok := r.keepPart(text[s:e]); ok {
+			if kind, ks, ke, ok := r.keepPart(text[s:e]); ok && r.standsAlone(text, kind, s+ks, s+ke) {
 				out = append(out, Match{Kind: kind, Start: s + ks, End: s + ke})
 			}
 		} else {
@@ -145,13 +148,21 @@ func (r textRule) findAll(text string) []Match {
 }
 
 // keepPart tries the whole candidate, then the candidate without up to dropGroups space-separated groups at its front
-// or its back, so a phone next to another number is still found. It returns the kept part's span in the candidate.
+// or its back, or without a trailing 1-2 digit fraction, so a phone next to another number is still found; such a
+// part counts only as a phone. It returns the kept part's span in the candidate.
 func (r textRule) keepPart(v string) (kind string, start, end int, ok bool) {
-	for _, p := range candidateParts(v, rules.Phone.DropGroups) {
-		if r.Check != "number" && (p[0] != 0 || p[1] != len(v)) {
+	for i, p := range candidateParts(v, rules.Phone.DropGroups) {
+		if r.Check != "number" && i > 0 {
+			break
+		}
+		part := v[p[0]:p[1]]
+		if i > 0 {
+			if !looksLikeDate(part) && (IsPhone(part) || IsPhoneShape(part)) {
+				return "phone", p[0], p[1], true
+			}
 			continue
 		}
-		if kind, ok := r.keep(v[p[0]:p[1]]); ok {
+		if kind, ok := r.keep(part); ok {
 			return kind, p[0], p[1], true
 		}
 	}
@@ -170,6 +181,9 @@ func candidateParts(v string, n int) [][2]int {
 	for k := 1; k <= n && k <= len(spaces); k++ {
 		parts = append(parts, [2]int{spaces[k-1] + 1, len(v)}, [2]int{0, spaces[len(spaces)-k]})
 	}
+	if loc := rules.Phone.fraction.FindStringIndex(v); loc != nil {
+		parts = append(parts, [2]int{0, loc[0]})
+	}
 	return parts
 }
 
@@ -183,6 +197,19 @@ func (r textRule) keep(v string) (string, bool) {
 		return r.Kind, true
 	}
 }
+
+// standsAlone says whether a found number may count where it touches letters. With a letter on both sides it is part of
+// an ID such as a hash; with a letter on one side ("call07700900123") only a phone with a trunk 0 or a + counts.
+func (r textRule) standsAlone(text, kind string, start, end int) bool {
+	before := start > 0 && isLetter(text[start-1])
+	after := end < len(text) && isLetter(text[end])
+	if r.Check != "number" || (!before && !after) {
+		return true
+	}
+	return !(before && after) && kind == "phone" && strings.ContainsRune("0+(", rune(text[start]))
+}
+
+func isLetter(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
 
 func overlapsAny(all []Match, m Match) bool {
 	for _, a := range all {

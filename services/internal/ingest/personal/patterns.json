@@ -1,5 +1,5 @@
 {
-  "about": "Personal values CEAP finds inside free text. Go (text.go) and Python (ceap_jobs/personal/detect.py) read this one file. Each rule finds candidates with a regular expression (ASCII classes), takes the named group, and keeps it when its check passes. A number run is a phone when its written shape says so, in any country: a leading + or 00 with an international length, a leading trunk 0 with a national length, or 10 to 11 digits written in 2 to 5 groups; a date with a 4-digit year is never a phone. A number may touch letters (call07700900123); the search resumes right after each found value, so two values side by side are both found.",
+  "about": "Personal values CEAP finds inside free text. Go (text.go) and Python (ceap_jobs/personal/detect.py) read this one file. Each rule finds candidates with a regular expression (ASCII classes), takes the named group, and keeps it when its check passes. A number run is a phone when its written shape says so, in any country: a leading + or 00 with an international length, a leading trunk 0 with a national length, or 10 to 11 digits written in 2 to 5 groups; a date with a 4-digit year is never a phone. A number may touch letters (call07700900123); the search resumes right after each found value, so two values side by side are both found. A number touching letters on both sides is part of an ID, not a phone. A plain run with no lead 0 or + is never a phone, since a country code without + cannot be told from an ID without a country list; a run that ends in a 1-2 digit fraction is also tried without it (a price glued to a number).",
   "version": 2,
   "text": [
     {
@@ -38,8 +38,8 @@
       "prefix": "0",
       "minDigits": 9,
       "maxDigits": 12,
-      "plainMinDigits": 10,
-      "plainMaxDigits": 11
+      "plainMinDigits": 9,
+      "plainMaxDigits": 14
     },
     "grouped": {
       "minDigits": 10,
@@ -55,6 +55,7 @@
       "\\d{4}[./-]\\d{1,2}[./-]\\d{1,2}",
       "\\.\\.|--|\\(\\(|\\)\\)"
     ],
-    "dropGroups": 3
+    "dropGroups": 3,
+    "fraction": "\\.\\d{1,2}$"
   }
 }

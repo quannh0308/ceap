@@ -244,6 +244,7 @@ def read_patterns() -> dict[str, object]:
     raw["card_groups"] = re.compile(str(raw["cardGroups"]), re.ASCII)
     phone = raw["phone"]
     phone["not_phone"] = [re.compile(n, re.ASCII) for n in phone["notPhone"]]  # type: ignore[index]
+    phone["fraction_re"] = re.compile(phone["fraction"], re.ASCII)  # type: ignore[index]
     return raw
 
 
@@ -306,6 +307,9 @@ def candidate_parts(value: str, n: int) -> list[tuple[int, int]]:
     parts = [(0, len(value))]
     for k in range(1, min(n, len(spaces)) + 1):
         parts += [(spaces[k - 1] + 1, len(value)), (0, spaces[len(spaces) - k])]
+    fraction = phone_rules()["fraction_re"].search(value)
+    if fraction:
+        parts.append((0, fraction.start()))
     return parts
 
 
@@ -328,8 +332,13 @@ def keep_number(value: str) -> str:
 def keep_part(rule: dict[str, object], value: str) -> tuple[str, int, int]:
     """The kind and span of the first kept part: the value, or a number less edge groups."""
     parts = candidate_parts(value, int(phone_rules()["dropGroups"]))
-    for start, end in parts if rule["check"] == "number" else parts[:1]:
-        kind = keep_found(rule, value[start:end])
+    for i, (start, end) in enumerate(parts if rule["check"] == "number" else parts[:1]):
+        part = value[start:end]
+        if i > 0:
+            if not looks_like_date(part) and (is_phone(part) or is_phone_shape(part)):
+                return "phone", start, end
+            continue
+        kind = keep_found(rule, part)
         if kind:
             return kind, start, end
     return "", 0, 0
@@ -344,6 +353,20 @@ def keep_found(rule: dict[str, object], value: str) -> str:
     return kind
 
 
+def is_letter(c: str) -> bool:
+    return ("a" <= c <= "z") or ("A" <= c <= "Z")
+
+
+def stands_alone(rule: dict[str, Any], text: str, kind: str, start: int, end: int) -> bool:
+    """With a letter on both sides a number is part of an ID such as a hash; with a letter on one
+    side ("call07700900123") only a phone with a trunk 0 or a + counts."""
+    before = start > 0 and is_letter(text[start - 1])
+    after = end < len(text) and is_letter(text[end])
+    if rule["check"] != "number" or not (before or after):
+        return True
+    return not (before and after) and kind == "phone" and text[start] in "0+("
+
+
 def rule_matches(rule: dict[str, Any], text: str) -> list[tuple[str, int, int]]:
     """Each kept value of one rule. The search resumes right after a found value, on the rest of the
     text, so a value next to another is still found, as Go does."""
@@ -356,8 +379,9 @@ def rule_matches(rule: dict[str, Any], text: str) -> list[tuple[str, int, int]]:
         nxt = pos + m.end()
         if s0 >= 0:
             kind, ks, ke = keep_part(rule, text[pos + s0 : pos + e0])
-            if kind:
-                out.append((kind, pos + s0 + ks, pos + s0 + ke))
+            start, end = pos + s0 + ks, pos + s0 + ke
+            if kind and stands_alone(rule, text, kind, start, end):
+                out.append((kind, start, end))
             nxt = max(pos + e0, pos + m.start() + 1)
         pos = nxt
     return out
