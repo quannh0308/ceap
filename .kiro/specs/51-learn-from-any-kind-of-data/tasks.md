@@ -135,7 +135,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     docs updated.
   - _Requirements: 3, 14.1, 14.2, 14.6, 15_
 
-- [ ] 51s. SageMaker training
+- [x] 51s. SageMaker training (done 2026-12-25 on dev: 6,010,145 rows and a 24.9M-row flow on sagemaker-xgboost 3.0-5 with Go trees parity 3.8e-9 and 1.2e-7, a text fine-tune on ml.g5.xlarge, a live cross-family denial, a quota-0 refusal, a slot wait and a stop-and-resume; image and video fine-tunes refused as not built)
   - Family role broker under a boundary; VPC endpoints; KMS grants; CDK
     assertion tests.
   - Pinned images; source bundle; cached bases with licences.
