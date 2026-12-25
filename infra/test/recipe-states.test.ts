@@ -210,6 +210,10 @@ test('every SageMaker training call retries throttles and service faults with ca
   expect(await decide(throttle, 0)).toBe(true);
   expect(await decide(throttle, SAGEMAKER_RETRY.attempts)).toBe(false);
   expect(await decide('Error Code: ValidationException; the role cannot be assumed', 0)).toBe(false);
+  const propagating = 'Could not assume role arn:aws:iam::1:role/ceap/dev/app/own-fit-1. Please ensure that the role exists (Error Code: ValidationException)';
+  expect(await decide(propagating, 0)).toBe(true);
+  expect(await decide(propagating, SAGEMAKER_RETRY.attempts)).toBe(false);
+  expect(await decide('Error Code: ValidationException; 1 validation error detected: Value at instanceType failed', 0)).toBe(false);
   expect(SAGEMAKER_RETRYABLE_CODES).toContain('ThrottlingException');
   const wait = jsonata((states.SageMakerWait.Seconds ?? '').slice(2, -2));
   for (const tries of [0, 3, 10]) {

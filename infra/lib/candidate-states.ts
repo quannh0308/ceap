@@ -20,7 +20,8 @@ export const CAPACITY_ERRORS = ['SageMaker.ResourceLimitExceededException', 'Sag
  */
 export const SAGEMAKER_RETRY = { base: 5, cap: 120, attempts: 6 };
 export const SAGEMAKER_RETRYABLE_ERRORS = ['SageMaker.ThrottlingException', 'SageMaker.InternalFailure', 'SageMaker.ServiceUnavailable', 'SageMaker.InternalServerError'];
-export const SAGEMAKER_RETRYABLE_CODES = ['ThrottlingException', 'ResourceLimitExceeded', 'ThrottlingError', 'RequestLimitExceeded', 'TooManyRequestsException', 'InternalFailure', 'InternalServerError', 'ServiceUnavailable'];
+export const SAGEMAKER_RETRYABLE_CODES = ['ThrottlingException', 'ResourceLimitExceeded', 'ThrottlingError', 'RequestLimitExceeded', 'TooManyRequestsException', 'InternalFailure', 'InternalServerError', 'ServiceUnavailable',
+  'Could not assume role'];
 export const SAGEMAKER_GENERIC_ERROR = 'SageMaker.AmazonSageMakerException';
 export const TRAIN_JOB_TASK = 'sagemaker_train';
 export const EMBED_TASK = 'embed';

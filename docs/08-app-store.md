@@ -378,6 +378,9 @@ When the app's job ends, CEAP reads `scores/calibration.parquet` and `scores/tes
 archive and copies them to the candidate's scores folder, `sagemaker/<family>/<run>/candidates/app/scores/`, where
 the judge step reads every candidate's scores. An app that wrote either file nowhere is a failed candidate whose
 reason names the missing file.
+A new install role can take minutes to spread through IAM, so a training start refused with "Could not assume role"
+is tried again up to 6 times with jittered waits (about 5 minutes at most); after that the candidate fails with that
+reason, and any other validation error fails it at once.
 
 **A sample training app** is in `fixtures/sagemaker-apps/own-fit/`: a `Dockerfile` that adds `train.py` to
 SageMaker's XGBoost image (pass its digest as `BASE`), and an `app.yaml` that names your pushed image by digest.
