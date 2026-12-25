@@ -291,7 +291,11 @@ func sageMakerCandidate(b *runner.BlockInput, c mr.Candidate, t runner.Candidate
 
 // exportPlan is the window export every SageMaker candidate of a run reads: its estimate and its recipe job arguments.
 func exportPlan(b *runner.BlockInput) (gate *runner.Gate, args map[string]string) {
-	inputs, _ := json.Marshal(b.Recipe.Features())
+	features := b.Recipe.Features()
+	if features == nil {
+		features = []mr.Feature{}
+	}
+	inputs, _ := json.Marshal(features)
 	args = map[string]string{"--entry": "export", "--family": b.Recipe.Family, "--inputs": string(inputs),
 		"--output_key": fmt.Sprintf("executions/%s/train/export.json", b.Flow.RunID)}
 	return &runner.Gate{USD: exportHours * exportDPU * glueDPUHour, Minutes: exportMinute, Step: "recipe train export"}, args

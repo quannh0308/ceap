@@ -26,7 +26,6 @@ INPUT = Path("/opt/ml/input")
 MODEL = Path("/opt/ml/model")
 CHECKPOINTS = Path("/opt/ml/checkpoints")
 PARITY_ROWS = 1000
-EARLY_STOP = 30
 
 
 def read_window(name: str, root: Path = INPUT / "data") -> pd.DataFrame:
@@ -85,22 +84,19 @@ def search_best(
     base = objective_of(classes)
     fit_y, check_y = label_codes(fit, classes), label_codes(check, classes)
     train_m = xgboost.DMatrix(to_matrix(fit, names), label=fit_y, feature_names=names)
-    check_m = xgboost.DMatrix(to_matrix(check, names), label=check_y, feature_names=names)
     tried = done_settings(folder)
+    for i in range(len(tried)):
+        try:
+            xgboost.Booster(model_file=str(folder / f"setting-{i}.json"))
+        except Exception:
+            tried = tried[:i]
+            break
     for i, setting in enumerate(SEARCH):
         if i < len(tried):
             continue
         started = time.time()
         params = {k: v for k, v in {**base, **setting}.items() if k != "num_round"}
-        booster = xgboost.train(
-            params,
-            train_m,
-            int(setting["num_round"]),
-            evals=[(check_m, "check")],
-            early_stopping_rounds=EARLY_STOP,
-            verbose_eval=False,
-        )
-        booster = booster[: booster.best_iteration + 1]
+        booster = xgboost.train(params, train_m, int(setting["num_round"]))
         score = check_score(predict(booster, check, names), check_y, classes)
         booster.save_model(str(folder / f"setting-{i}.json"))
         tried.append(

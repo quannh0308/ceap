@@ -1471,8 +1471,9 @@ Lane K fills this.
   calibrator under `models/<recipeId>/<version>/<candidate>/`, a network as `model.tar.gz` with `deep/infer.py` as
   its `code/inference.py`, so the job, Batch Transform and an endpoint score with one file.
 - **Checkpoints and spot.** `xgb.py` saves each finished search setting and its result; `text.py` saves the model,
-  optimizer, schedule and step ten times per epoch. A job started again with the same `CheckpointS3Uri` (after a spot
-  interruption, or after it was stopped) goes on from the last save.
+  optimizer, schedule and step ten times per epoch into `step-<n>/`, keeping the newest two. A job started again with
+  the same `CheckpointS3Uri` (after a spot interruption, or after it was stopped) goes on from the newest save that
+  loads whole; a save cut off by the stop is skipped, and a cut-off tree setting is trained again.
 - **Quotas and slots (`services/internal/models/smslot/`).** Before any spend the planner reads the Service Quotas
   of each instance type in order, spot first; a type whose quotas are all 0 is refused with the quota to ask for
   ("ml.g5.xlarge for training job usage is 0; ask for 1"). The pool is `<instance>:<spot|ondemand>`; its slot count is

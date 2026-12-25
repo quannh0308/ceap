@@ -26,7 +26,7 @@ def run_prefix(family: str, run_id: str) -> str:
 
 
 def media_inputs(raw: str) -> list[dict[str, str]]:
-    found = json.loads(raw or "[]")
+    found = json.loads(raw or "[]") or []
     return [
         {"column": str(f["column"]), "inputKind": str(f["inputKind"])}
         for f in found

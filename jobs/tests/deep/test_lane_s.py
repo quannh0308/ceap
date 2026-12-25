@@ -29,7 +29,7 @@ def test_a_stopped_search_resumes_from_its_checkpoint(tmp_path: Path, short_sear
     tried = json.loads((tmp_path / "tried.json").read_text())
     assert len(tried) == 3
     (tmp_path / "tried.json").write_text(json.dumps(tried[:1]))
-    (tmp_path / "setting-1.json").unlink()
+    (tmp_path / "setting-1.json").write_text("{cut off")
     again = xgb.search_best(fit, check, ["a", "b"], [0, 1], tmp_path)
     assert again[3] == first[3]
     assert np.allclose(
@@ -55,6 +55,7 @@ def test_the_export_takes_only_media_inputs_and_bounds_the_classes() -> None:
         [{"column": "notes", "inputKind": "text"}, {"column": "amount", "inputKind": "tabular"}]
     )
     assert export.media_inputs(raw) == [{"column": "notes", "inputKind": "text"}]
+    assert export.media_inputs("null") == []
     assert export.class_list([2, 0, 1]) == [0, 1, 2]
     with pytest.raises(BlockError):
         export.class_list(list(range(export.MAX_CLASSES + 1)))
@@ -71,4 +72,14 @@ def test_text_joins_every_text_column_and_refuses_none() -> None:
     assert infer.text_of({"title": "t", "body": None}, cols) == "t\n"
     with pytest.raises(ValueError):
         text.text_columns({"media": [{"column": "pic", "inputKind": "image"}]})
-    assert text.read_state(Path("/nonexistent")) == {"step": 0, "done": False}
+    assert text.step_dirs(Path("/nonexistent")) == []
+
+
+def test_resume_reads_the_newest_whole_checkpoint(tmp_path: Path) -> None:
+    for step in (76, 152, 228):
+        d = tmp_path / f"step-{step:07d}"
+        d.mkdir()
+        (d / "state.json").write_text(json.dumps({"step": step, "done": False}))
+    (tmp_path / "step-0000300").mkdir()
+    names = [d.name for d in text.step_dirs(tmp_path)]
+    assert names == ["step-0000228", "step-0000152", "step-0000076"]

@@ -44,9 +44,14 @@ def label_index(frame: pd.DataFrame, classes: list[Any]) -> NDArray[Any]:
     return frame["label"].map(index).to_numpy(dtype=int)
 
 
-def read_state(folder: Path) -> dict[str, Any]:
-    path = folder / "state.json"
-    return json.loads(path.read_text()) if path.exists() else {"step": 0, "done": False}
+KEEP = 2
+
+
+def step_dirs(folder: Path) -> list[Path]:
+    if not folder.exists():
+        return []
+    found = [d for d in folder.glob("step-*") if (d / "state.json").exists()]
+    return sorted(found, reverse=True)
 
 
 def save_state(
@@ -54,12 +59,33 @@ def save_state(
 ) -> None:
     import torch
 
-    model.save_pretrained(folder / "model")
+    target = folder / f"step-{int(state['step']):07d}"
+    model.save_pretrained(target / "model")
     torch.save(
         {"opt": opt.state_dict(), "sched": sched.state_dict(), "scaler": scaler.state_dict()},
-        folder / "train.pt",
+        target / "train.pt",
     )
-    (folder / "state.json").write_text(json.dumps(state))
+    (target / "state.json").write_text(json.dumps(state))
+    for old in step_dirs(folder)[KEEP:]:
+        shutil.rmtree(old, ignore_errors=True)
+
+
+def load_latest(folder: Path, classes: int) -> dict[str, Any] | None:
+    import torch
+    from transformers import AutoModelForSequenceClassification
+
+    for target in step_dirs(folder):
+        try:
+            state = json.loads((target / "state.json").read_text())
+            model = AutoModelForSequenceClassification.from_pretrained(
+                target / "model", num_labels=classes
+            )
+            saved = None if state["done"] else torch.load(target / "train.pt", weights_only=False)
+        except Exception as e:
+            print(json.dumps({"skippedCheckpoint": target.name, "why": str(e)[:200]}), flush=True)
+            continue
+        return {"state": state, "model": model, "train": saved}
+    return None
 
 
 def fine_tune(
@@ -69,9 +95,13 @@ def fine_tune(
     from transformers import AutoModelForSequenceClassification, AutoTokenizer
 
     tokenizer = AutoTokenizer.from_pretrained(base)
-    state = read_state(CHECKPOINTS)
-    source = CHECKPOINTS / "model" if state["step"] else base
-    model = AutoModelForSequenceClassification.from_pretrained(source, num_labels=classes).cuda()
+    latest = load_latest(CHECKPOINTS, classes)
+    if latest is None:
+        model = AutoModelForSequenceClassification.from_pretrained(base, num_labels=classes)
+        state: dict[str, Any] = {"step": 0, "done": False}
+    else:
+        model, state = latest["model"], latest["state"]
+    model = model.cuda()
     if state["done"]:
         return {"model": model.eval(), "tokenizer": tokenizer, "resumedAt": state["step"]}
     torch.manual_seed(int(hp["seed"]))
@@ -82,11 +112,11 @@ def fine_tune(
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: max(0.0, 1 - s / max(steps, 1)))
     scaler = torch.amp.GradScaler()
     resumed = int(state["step"])
-    if resumed:
-        saved = torch.load(CHECKPOINTS / "train.pt", weights_only=False)
-        opt.load_state_dict(saved["opt"])
-        sched.load_state_dict(saved["sched"])
-        scaler.load_state_dict(saved["scaler"])
+    if latest is not None:
+        opt.load_state_dict(latest["train"]["opt"])
+        sched.load_state_dict(latest["train"]["sched"])
+        scaler.load_state_dict(latest["train"]["scaler"])
+        print(json.dumps({"resumedAt": resumed, "of": steps}), flush=True)
     every = max(steps // SAVES, 1)
     y = torch.tensor(labels, dtype=torch.long)
     model.train()

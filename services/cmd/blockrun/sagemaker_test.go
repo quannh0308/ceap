@@ -122,4 +122,7 @@ func TestJobNamesFitSageMaker(t *testing.T) {
 	if gate.USD <= 0 || args["--entry"] != "export" || !strings.Contains(args["--inputs"], `"inputKind":"text"`) || args["--family"] != "fam_a" {
 		t.Fatalf("bad export plan %+v %+v", gate, args)
 	}
+	if _, args := exportPlan(&runner.BlockInput{Recipe: mr.Recipe{Family: "f"}, Flow: mr.FlowInput{RunID: "r"}}); args["--inputs"] != "[]" {
+		t.Fatalf("a recipe with no declared inputs exports none, got %s", args["--inputs"])
+	}
 }
