@@ -38,6 +38,30 @@ export class RegistrySync extends Construct {
     const { config } = props;
     const name = registrySyncName(config);
     const logGroup = new logs.LogGroup(this, 'Logs', { logGroupName: `/aws/lambda/${name}`, retention: logs.RetentionDays.ONE_MONTH, removalPolicy: props.removalPolicy });
+    this.fn = new lambda.Function(this, 'Function', {
+      functionName: name,
+      runtime: lambda.Runtime.PROVIDED_AL2023,
+      architecture: lambda.Architecture.ARM_64,
+      handler: 'bootstrap',
+      code: props.code,
+      role: this.createRole(props, name, logGroup),
+      memorySize: 512,
+      timeout: Duration.seconds(REGISTRY_SYNC_TIMEOUT_SECONDS),
+      reservedConcurrentExecutions: 1,
+      logGroup,
+      tracing: lambda.Tracing.ACTIVE,
+      environment: { CEAP_STAGE: config.stage, CEAP_TABLE_NAME: stateTableName(config) },
+    });
+    new events.Rule(this, 'Daily', {
+      ruleName: `${name}-daily`,
+      schedule: events.Schedule.cron({ minute: '30', hour: '3' }),
+      targets: [new targets.LambdaFunction(this.fn, { event: events.RuleTargetInput.fromObject({ check: 'daily' }), retryAttempts: 2 })],
+    });
+  }
+
+  // createRole may read recipes, write only the family check record, and change only the stage's model packages.
+  private createRole(props: RegistrySyncProps, name: string, logGroup: logs.LogGroup): iam.Role {
+    const { config } = props;
     const role = new iam.Role(this, 'Role', { roleName: name, assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
     const table = `arn:aws:dynamodb:${config.region}:${config.account}:table/${stateTableName(config)}`;
     const sm = `arn:aws:sagemaker:${config.region}:${config.account}`;
@@ -57,24 +81,6 @@ export class RegistrySync extends Construct {
     role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.artifacts.arnForObjects('models/*'), props.artifacts.arnForObjects('sagemaker/*')] }));
     props.key.grantDecrypt(role);
     Validations.of(role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'Packages are scoped to the stage prefix, model archives to two artifact prefixes, ListModelPackageGroups takes no resource, and X-Ray needs *.' });
-    this.fn = new lambda.Function(this, 'Function', {
-      functionName: name,
-      runtime: lambda.Runtime.PROVIDED_AL2023,
-      architecture: lambda.Architecture.ARM_64,
-      handler: 'bootstrap',
-      code: props.code,
-      role,
-      memorySize: 512,
-      timeout: Duration.seconds(REGISTRY_SYNC_TIMEOUT_SECONDS),
-      reservedConcurrentExecutions: 1,
-      logGroup,
-      tracing: lambda.Tracing.ACTIVE,
-      environment: { CEAP_STAGE: config.stage, CEAP_TABLE_NAME: stateTableName(config) },
-    });
-    new events.Rule(this, 'Daily', {
-      ruleName: `${name}-daily`,
-      schedule: events.Schedule.cron({ minute: '30', hour: '3' }),
-      targets: [new targets.LambdaFunction(this.fn, { event: events.RuleTargetInput.fromObject({ check: 'daily' }), retryAttempts: 2 })],
-    });
+    return role;
   }
 }
