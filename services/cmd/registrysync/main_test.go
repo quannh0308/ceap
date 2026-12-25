@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -13,6 +14,9 @@ import (
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 )
+
+// groupNamePattern is SageMaker's rule for NameContains, which refuses a trailing dash.
+var groupNamePattern = regexp.MustCompile(`^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$`)
 
 // fakeAPI answers the SageMaker JSON calls the sync makes, keeping packages in memory.
 type fakeAPI struct {
@@ -114,6 +118,9 @@ func (f *fakeAPI) answer(op string, in map[string]any) (map[string]any, bool) {
 	case "CreateModelPackageGroup":
 		f.groups[in["ModelPackageGroupName"].(string)] = in["ModelPackageGroupDescription"].(string)
 	case "ListModelPackageGroups":
+		if !groupNamePattern.MatchString(in["NameContains"].(string)) {
+			return nil, false
+		}
 		var list []map[string]string
 		for g := range f.groups {
 			list = append(list, map[string]string{"ModelPackageGroupName": g})

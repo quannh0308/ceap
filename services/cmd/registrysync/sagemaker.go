@@ -108,7 +108,7 @@ func (c *sageMaker) ListGroups(ctx context.Context, prefix string) ([]string, er
 	var names []string
 	token := ""
 	for {
-		in := map[string]any{"NameContains": prefix, "MaxResults": 100}
+		in := map[string]any{"NameContains": strings.TrimRight(prefix, "-"), "MaxResults": 100}
 		if token != "" {
 			in["NextToken"] = token
 		}
