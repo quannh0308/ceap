@@ -30,9 +30,11 @@ this; it is covered by the setup file.
 
 The object set import decodes HEIF and AVIF images with `pillow-heif`, pinned in two places on purpose:
 
-- The Glue job (`OBJECT_MODULES` in `infra/lib/ingest-jobs.ts`) installs `pillow-heif==1.9.0`. It decodes untrusted
+- The Glue job (`OBJECT_MODULES` in `infra/lib/ingest-jobs.ts`) installs `pillow-heif==1.8.0`. It decodes untrusted
   customer images, and releases before 1.3.0 have PYSEC-2026-2258, a heap read past bounds on large image
-  dimensions. An infra test fails if any Glue job's module list names a release below 1.3.0.
+  dimensions. An infra test fails if any Glue job's module list names a release below 1.3.0. It is 1.8.0, not the
+  newest, because 1.9.0 needs Pillow 13 and the list pins `pillow==11.3.0`; Glue refuses a list pip cannot resolve, and
+  the job then fails to launch, so after changing the list run one probe of the job and read its installer log.
 - The jobs dev group (`jobs/pyproject.toml`) keeps `pillow-heif==1.0.0` for local tests only. Releases from 1.3.0 ship
   only `manylinux_2_28` wheels, which this build host (glibc 2.26) cannot install; 1.0.0 is the last with
   `manylinux2014` wheels. Never copy the dev pin into the Glue list.
