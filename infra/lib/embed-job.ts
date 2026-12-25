@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { Duration, Validations } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, Validations } from 'aws-cdk-lib';
 import * as glue from 'aws-cdk-lib/aws-glue';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as logs from 'aws-cdk-lib/aws-logs';
@@ -157,7 +157,7 @@ export class EmbedJob extends Construct {
 
   private createMachine(config: StageConfig): sfn.StateMachine {
     const name = embedMachineName(config);
-    const logGroup = new logs.LogGroup(this, 'Logs', { logGroupName: `/aws/vendedlogs/states/${name}`, retention: logs.RetentionDays.ONE_MONTH });
+    const logGroup = new logs.LogGroup(this, 'Logs', { logGroupName: `/aws/vendedlogs/states/${name}`, retention: logs.RetentionDays.ONE_MONTH, removalPolicy: RemovalPolicy.DESTROY });
     const machine = new sfn.StateMachine(this, 'Machine', {
       stateMachineName: name,
       definitionBody: sfn.DefinitionBody.fromString(JSON.stringify(buildEmbedDefinition(config, this.jobName, this.batchRole.roleArn))),
@@ -228,37 +228,56 @@ function readObject(bucket: string, key: string, assign: Record<string, string>,
   };
 }
 
+type LambdaState = Record<string, unknown> & { Arguments: { Payload: Record<string, unknown> } };
+
 /** settleBatch settles one batch job with its estimate; a Map item has its own reservation variable. */
 function settleBatch(gate: string, next: string): Record<string, unknown> {
-  const state = settleJson(gate, 'embed batch', '{% $job.estimateUsd %}', next) as Record<string, any>;
+  const state = settleJson(gate, 'embed batch', '{% $job.estimateUsd %}', next) as LambdaState;
   state.Arguments.Payload.reservation = '{% $batchReservation %}';
   return state;
+}
+
+function reserveBatch(gate: string): Record<string, unknown> {
+  const state = gateJson(gate, { step: 'embed batch', timeoutMinutes: BATCH_TIMEOUT_HOURS * 60, usd: '{% $states.input.estimateUsd %}' }, 'Start', 'BatchFailed') as LambdaState;
+  state.Arguments.Payload.kind = 'bedrock_batch';
+  return { ...state, Assign: { batchReservation: '{% $states.result.Payload.reservation %}', job: '{% $states.input %}' } };
+}
+
+function startBatch(batchRole: string): Record<string, unknown> {
+  return {
+    Type: 'Task',
+    Resource: 'arn:aws:states:::aws-sdk:bedrock:createModelInvocationJob',
+    Arguments: {
+      JobName: '{% $job.jobName %}',
+      RoleArn: batchRole,
+      ModelId: '{% $job.model %}',
+      InputDataConfig: { S3InputDataConfig: { S3Uri: '{% $job.input %}', S3InputFormat: 'JSONL' } },
+      OutputDataConfig: { S3OutputDataConfig: { S3Uri: '{% $job.output %}' } },
+      TimeoutDurationInHours: BATCH_TIMEOUT_HOURS,
+    },
+    Assign: { jobArn: '{% $states.result.JobArn %}' },
+    Catch: [{ ErrorEquals: ['States.ALL'], Next: 'Release', Output: '{% $states.errorOutput %}' }],
+    Next: 'Wait',
+  };
+}
+
+function releaseBatch(gate: string): Record<string, unknown> {
+  return {
+    Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke',
+    Arguments: { FunctionName: gate, Payload: { op: 'release', reservation: '{% $batchReservation %}' } },
+    Catch: [{ ErrorEquals: ['States.ALL'], Next: 'BatchFailed' }],
+    Next: 'BatchFailed',
+  };
 }
 
 /** buildBatchStates runs one batch file: reserve its estimate as bedrock_batch, start the job, poll, settle. */
 function buildBatchStates(config: StageConfig, batchRole: string): Record<string, unknown> {
   const gate = gateArn(config);
-  const reserve = gateJson(gate, { step: 'embed batch', timeoutMinutes: BATCH_TIMEOUT_HOURS * 60, usd: '{% $states.input.estimateUsd %}' }, 'Start', 'BatchFailed') as Record<string, any>;
-  reserve.Arguments.Payload.kind = 'bedrock_batch';
   return {
     StartAt: 'Reserve',
     States: {
-      Reserve: { ...reserve, Assign: { batchReservation: '{% $states.result.Payload.reservation %}', job: '{% $states.input %}' } },
-      Start: {
-        Type: 'Task',
-        Resource: 'arn:aws:states:::aws-sdk:bedrock:createModelInvocationJob',
-        Arguments: {
-          JobName: '{% $job.jobName %}',
-          RoleArn: batchRole,
-          ModelId: '{% $job.model %}',
-          InputDataConfig: { S3InputDataConfig: { S3Uri: '{% $job.input %}', S3InputFormat: 'JSONL' } },
-          OutputDataConfig: { S3OutputDataConfig: { S3Uri: '{% $job.output %}' } },
-          TimeoutDurationInHours: BATCH_TIMEOUT_HOURS,
-        },
-        Assign: { jobArn: '{% $states.result.JobArn %}' },
-        Catch: [{ ErrorEquals: ['States.ALL'], Next: 'Release', Output: '{% $states.errorOutput %}' }],
-        Next: 'Wait',
-      },
+      Reserve: reserveBatch(gate),
+      Start: startBatch(batchRole),
       Wait: { Type: 'Wait', Seconds: BATCH_POLL_SECONDS, Next: 'Poll' },
       Poll: {
         Type: 'Task',
@@ -277,12 +296,7 @@ function buildBatchStates(config: StageConfig, batchRole: string): Record<string
       },
       Settle: settleBatch(gate, 'Passed'),
       BatchFailedSettle: settleBatch(gate, 'BatchFailed'),
-      Release: {
-        Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke',
-        Arguments: { FunctionName: gate, Payload: { op: 'release', reservation: '{% $batchReservation %}' } },
-        Catch: [{ ErrorEquals: ['States.ALL'], Next: 'BatchFailed' }],
-        Next: 'BatchFailed',
-      },
+      Release: releaseBatch(gate),
       Passed: { Type: 'Pass', Output: "{% {'model': $job.model, 'records': $job.records, 'jobArn': $jobArn} %}", End: true },
       BatchFailed: { Type: 'Fail', Error: 'EmbedBatchFailed', Cause: 'a Bedrock batch embedding job did not complete' },
     },
