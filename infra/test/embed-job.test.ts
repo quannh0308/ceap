@@ -46,3 +46,11 @@ test('the Glue job may add only COST# ledger items', () => {
     }),
   });
 });
+
+test('a batch Map item assigns no variable its parent machine already assigns', () => {
+  const def = buildEmbedDefinition(testConfig, 'ceap-test-embed', 'arn:batch') as { States: Record<string, any> };
+  const names = (states: Record<string, any>) => Object.values(states).flatMap((st) => Object.keys(st.Assign ?? {}));
+  const outer = names(def.States);
+  const inner = names(def.States.Batches.ItemProcessor.States);
+  expect(inner.filter((n) => outer.includes(n))).toEqual([]);
+});

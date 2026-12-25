@@ -228,6 +228,13 @@ function readObject(bucket: string, key: string, assign: Record<string, string>,
   };
 }
 
+/** settleBatch settles one batch job with its estimate; a Map item has its own reservation variable. */
+function settleBatch(gate: string, next: string): Record<string, unknown> {
+  const state = settleJson(gate, 'embed batch', '{% $job.estimateUsd %}', next) as Record<string, any>;
+  state.Arguments.Payload.reservation = '{% $batchReservation %}';
+  return state;
+}
+
 /** buildBatchStates runs one batch file: reserve its estimate as bedrock_batch, start the job, poll, settle. */
 function buildBatchStates(config: StageConfig, batchRole: string): Record<string, unknown> {
   const gate = gateArn(config);
@@ -236,7 +243,7 @@ function buildBatchStates(config: StageConfig, batchRole: string): Record<string
   return {
     StartAt: 'Reserve',
     States: {
-      Reserve: { ...reserve, Assign: { reservation: '{% $states.result.Payload.reservation %}', job: '{% $states.input %}' } },
+      Reserve: { ...reserve, Assign: { batchReservation: '{% $states.result.Payload.reservation %}', job: '{% $states.input %}' } },
       Start: {
         Type: 'Task',
         Resource: 'arn:aws:states:::aws-sdk:bedrock:createModelInvocationJob',
@@ -268,11 +275,11 @@ function buildBatchStates(config: StageConfig, batchRole: string): Record<string
         ],
         Default: 'Wait',
       },
-      Settle: settleJson(gate, 'embed batch', '{% $job.estimateUsd %}', 'Passed'),
-      BatchFailedSettle: settleJson(gate, 'embed batch', '{% $job.estimateUsd %}', 'BatchFailed'),
+      Settle: settleBatch(gate, 'Passed'),
+      BatchFailedSettle: settleBatch(gate, 'BatchFailed'),
       Release: {
         Type: 'Task', Resource: 'arn:aws:states:::lambda:invoke',
-        Arguments: { FunctionName: gate, Payload: { op: 'release', reservation: '{% $reservation %}' } },
+        Arguments: { FunctionName: gate, Payload: { op: 'release', reservation: '{% $batchReservation %}' } },
         Catch: [{ ErrorEquals: ['States.ALL'], Next: 'BatchFailed' }],
         Next: 'BatchFailed',
       },
