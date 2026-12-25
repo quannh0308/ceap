@@ -64,7 +64,10 @@ func (s *Server) trainedSince(ctx context.Context, d RecipeDeps, recipeID, title
 	state := map[bool]string{true: "passed its check", false: "did not pass its check"}[m.Passed]
 	note := fmt.Sprintf("Its recipe %q trained model %d on %s, which %s: %s; the recipe page shows that model.",
 		title, m.Version, m.TrainedAt.UTC().Format("2 January 2006"), state, metric)
-	return strings.TrimSpace(note + " " + failure)
+	if strings.HasPrefix(failure, "Its newest learn run failed") {
+		note += " " + failure
+	}
+	return note
 }
 
 // recipeLearnFailure says why a recipe's newest learn run failed, on any engine, as its recipe page says it, or "".
@@ -79,6 +82,9 @@ func (s *Server) recipeLearnFailure(ctx context.Context, d RecipeDeps, recipeID 
 	}
 	if why, failed := newestLearnFailure(runs); failed {
 		return "Its newest learn run failed: " + why
+	}
+	if judge, failed := latestJudge(runs); failed {
+		return "Its newest learn run kept no model: " + lowerFirst(judgeReason(judge))
 	}
 	return ""
 }

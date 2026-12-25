@@ -50,33 +50,33 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	if err != nil {
 		return nil, err
 	}
-	rows, programRows, err := s.readPortfolioRows(ctx, reach)
+	t := newStageTimer()
+	shown, folded, live, err := s.modelListRows(ctx, reach, t)
 	if err != nil {
 		return nil, err
 	}
-	datasetRows, err := s.listDatasetModelRows(ctx, reach, listedFamilies(rows))
-	if err != nil {
-		return nil, err
-	}
-	rows = append(rows, programRows...)
-	rows = append(rows, datasetRows...)
-	live := s.liveRecipes(ctx, reach, rows)
-	shown, folded := splitFolded(append(rows, s.recipeModelRows(ctx, live, rows)...), live)
 	internal, _ := ctx.Value(internalModels{}).(bool)
 	if internal {
 		folded = nil
 	}
-	out := gen.ModelList{Items: s.sourceModelRows(ctx, nameApart(s.convertModelRows(ctx, shown)))}
+	skip, _ := ctx.Value(skipViewChecks{}).(bool)
+	out := gen.ModelList{Items: nameApart(s.convertModelRows(ctx, shown))}
+	if !skip {
+		out.Items = s.sourceModelRows(ctx, out.Items)
+		t.mark("convert and sources")
+	}
 	foldedItems := s.convertModelRows(ctx, folded)
 	for i := range foldedItems {
 		foldedItems[i].Folded, foldedItems[i].FoldReason = ptrOf(true), optional(foldReason(&folded[i], live))
 	}
 	if req.Params.Unit == nil {
 		s.checkModelsSurface(ctx, live, append(slices.Clone(out.Items), foldedItems...))
-		if skip, _ := ctx.Value(skipViewChecks{}).(bool); !skip && !internal {
+		if !skip && !internal {
 			s.checkModelViews(ctx, out.Items)
+			t.mark("model views")
 		}
 	}
+	t.log(ctx, "the Models list")
 	if req.Params.GroupBy != nil {
 		groups, err := s.groupModels(ctx, out.Items)
 		if err != nil {
@@ -86,6 +86,27 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	}
 	out.Items = append(out.Items, foldedItems...)
 	return gen.ListModels200JSONResponse(out), nil
+}
+
+// modelListRows are every row the Models list holds, shown and folded, and the live recipe pointers behind them.
+func (s *Server) modelListRows(ctx context.Context, reach access.Reach, t *stageTimer) (shown, folded []portfolio.Row, live map[string][]liveRecipe, err error) {
+	rows, programRows, err := s.readPortfolioRows(ctx, reach)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	t.mark("portfolio")
+	datasetRows, err := s.listDatasetModelRows(ctx, reach, listedFamilies(rows))
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	t.mark("datasets")
+	rows = append(rows, programRows...)
+	rows = append(rows, datasetRows...)
+	live = s.liveRecipes(ctx, reach, rows)
+	t.mark("live recipes")
+	shown, folded = splitFolded(append(rows, s.recipeModelRows(ctx, live, rows)...), live)
+	t.mark("recipe rows")
+	return shown, folded, live, nil
 }
 
 // internalModels marks a list read inside CEAP, such as a badge count, which leaves out folded models and page checks.
