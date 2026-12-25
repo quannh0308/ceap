@@ -36,6 +36,9 @@ func swapServing(ctx context.Context, in *runner.BlockInput) (runner.Handler, bo
 	if !sm {
 		return swapBlock(ctx, in)
 	}
+	if err := ensureReady(ctx); err != nil {
+		return runner.Handler{}, false, err
+	}
 	h, err := serveHandler(ctx, in, m)
 	return h, err == nil, err
 }
