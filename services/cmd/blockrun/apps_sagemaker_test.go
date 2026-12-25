@@ -45,7 +45,7 @@ func TestAppTrainingJobKeepsTheAppToItsInstall(t *testing.T) {
 	if err := CheckAppJob(job, testAccount, "test", testBucket, installA); err != nil {
 		t.Fatalf("CEAP's own app job is refused: %v", err)
 	}
-	if job["EnableNetworkIsolation"] != true || job["RoleArn"] != "arn:aws:iam::111122223333:role/ceap/test/app/own-fit-aaaaaaaaaaaa" {
+	if job["EnableNetworkIsolation"] != true || job["RoleArn"] != "arn:aws:iam::111122223333:role/ceap/test/app/"+installA.ID() {
 		t.Fatalf("job = %v", job)
 	}
 	if name := job["TrainingJobName"].(string); !jobName.MatchString(name) || !strings.HasPrefix(name, "ceap-test-app-") {
@@ -94,12 +94,12 @@ func TestAppRolePolicyScopesToOneInstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"app-runs/own-fit-aaaaaaaaaaaa/*", "kms:EncryptionContext:aws:s3:arn", "repository/owner/fit"} {
+	for _, want := range []string{"app-runs/" + installA.ID() + "/*", "kms:EncryptionContext:aws:s3:arn", "repository/owner/fit"} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("policy lacks %q: %s", want, doc)
 		}
 	}
-	if strings.Contains(doc, "bbbbbbbbbbbb") || strings.Contains(doc, `"s3:*"`) || strings.Contains(doc, testBucket+"/*") {
+	if strings.Contains(doc, installB.ID()) || strings.Contains(doc, `"s3:*"`) || strings.Contains(doc, testBucket+"/*") {
 		t.Errorf("policy reaches past the install: %s", doc)
 	}
 	if _, err := AppRolePolicy(testAccount, "us-east-1", testBucket, testKey, "public.ecr.aws/x:latest", installA); err == nil {
@@ -175,11 +175,11 @@ func TestRunAppSageMakerPreparesTheJob(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(roles.calls) != 1 || roles.calls[0] != "/ceap/test/app/own-fit-aaaaaaaaaaaa|arn:aws:iam::111122223333:policy/ceap-test-app-boundary" {
+	if len(roles.calls) != 1 || roles.calls[0] != "/ceap/test/app/"+installA.ID()+"|arn:aws:iam::111122223333:policy/ceap-test-app-boundary" {
 		t.Fatalf("roles = %v", roles.calls)
 	}
-	want := "app-runs/own-fit-aaaaaaaaaaaa/run-1/app/input/manifest/manifest.json,app-runs/own-fit-aaaaaaaaaaaa/run-1/app/input/train/part-0.parquet," +
-		"app-runs/own-fit-aaaaaaaaaaaa/run-1/app/input/train/part-1.parquet"
+	in := "app-runs/" + installA.ID() + "/run-1/app/input/"
+	want := in + "manifest/manifest.json," + in + "train/part-0.parquet," + in + "train/part-1.parquet"
 	if strings.Join(copier.keys, ",") != want {
 		t.Fatalf("copies = %v", copier.keys)
 	}
@@ -283,5 +283,13 @@ func TestAppCandidateReadsTheRunsWindowExport(t *testing.T) {
 	a, err := readAppTaskArgs(task)
 	if err != nil || a.Family != "fam-one" || a.Channels["test"] != "sagemaker/fam-one/run-9/target/window=test/" || len(a.Channels) != 4 {
 		t.Fatalf("args = %+v, %v", a, err)
+	}
+}
+
+func TestTheSameBundleInTwoFamiliesIsTwoInstalls(t *testing.T) {
+	one, two := installA, installA
+	two.Family = "fam-two"
+	if one.ID() == two.ID() || !strings.HasPrefix(one.ID(), "own-fit-") || len(one.ID()) != len("own-fit-")+12 {
+		t.Fatalf("ids %q and %q", one.ID(), two.ID())
 	}
 }

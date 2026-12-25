@@ -348,7 +348,7 @@ provides:
 
 **A training app** (`runtime: sagemaker`) is one more candidate in the train block, judged by the same gate as
 CEAP's own candidates. The image is pinned by digest and runs on a CPU instance. Each install (one bundle uploaded
-to one family) gets its own role, `role/ceap/<stage>/app/<app>-<first 12 of the SHA-256>`, under the boundary
+to one family) gets its own role, `role/ceap/<stage>/app/<app>-<12 hex of a hash of the family and the bundle SHA-256>`, so the same bundle uploaded to two families is two installs, under the boundary
 `ceap-<stage>-app-boundary`. The role reads and writes only `app-runs/<install>/`, uses the data key only for
 objects there, and pulls only its own image. The job runs with `EnableNetworkIsolation`, so the container has no
 network; it gets the exported windows through input channels and writes

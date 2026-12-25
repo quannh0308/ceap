@@ -57,8 +57,12 @@ type AppInstall struct {
 	Family string
 }
 
-// ID is the install's name in role and prefix paths: the app and the first 12 hex of its bundle's SHA-256.
-func (i AppInstall) ID() string { return i.App + "-" + i.SHA256[:min(12, len(i.SHA256))] }
+// ID is the install's name in role and prefix paths: the app and 12 hex of a hash of its family and bundle, so the same
+// bundle uploaded to two families is two installs with two roles.
+func (i AppInstall) ID() string {
+	sum := sha256.Sum256([]byte(i.Family + "/" + i.SHA256))
+	return i.App + "-" + hex.EncodeToString(sum[:])[:12]
+}
 
 func (i AppInstall) Prefix() string { return AppRunsPrefix + "/" + i.ID() + "/" }
 
@@ -358,6 +362,9 @@ func readTrainApp(ctx context.Context, a appTaskArgs) (app.BlockApp, error) {
 func runAppSageMaker(ctx context.Context, t *runner.TaskInput) (map[string]any, error) {
 	a, err := readAppTaskArgs(t)
 	if err != nil {
+		return nil, err
+	}
+	if err := ensureReady(ctx); err != nil {
 		return nil, err
 	}
 	if err := appClients.ready(ctx); err != nil {

@@ -191,16 +191,27 @@ func ProbeRows(columns []string) ([]endpointRow, error) {
 	return rows, nil
 }
 
+func readEndpointProbe(t *runner.TaskInput) (endpointProbe, error) {
+	var p endpointProbe
+	if t.Candidate == nil {
+		return p, permanent("an endpoint check names no app")
+	}
+	raw, _ := json.Marshal(t.Candidate.Job)
+	if err := json.Unmarshal(raw, &p); err != nil || p.App == "" || len(p.SHA256) < 12 || p.Family == "" {
+		return p, permanent("an endpoint check names its app, bundle and family")
+	}
+	return p, nil
+}
+
 // runAppEndpoint is the install-time contract call of an endpoint app: it sends probe rows with the declared columns
 // and refuses the app when the reply is not one finite score per hashed key, or not a chance for a classify recipe.
 func runAppEndpoint(ctx context.Context, t *runner.TaskInput) (map[string]any, error) {
-	if t.Candidate == nil {
-		return nil, permanent("an endpoint check names no app")
+	p, err := readEndpointProbe(t)
+	if err != nil {
+		return nil, err
 	}
-	var p endpointProbe
-	raw, _ := json.Marshal(t.Candidate.Job)
-	if err := json.Unmarshal(raw, &p); err != nil || p.App == "" || len(p.SHA256) < 12 || p.Family == "" {
-		return nil, permanent("an endpoint check names its app, bundle and family")
+	if err := ensureReady(ctx); err != nil {
+		return nil, err
 	}
 	if err := appClients.ready(ctx); err != nil {
 		return nil, err
