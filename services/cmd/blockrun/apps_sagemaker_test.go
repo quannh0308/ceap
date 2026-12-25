@@ -231,29 +231,26 @@ func TestRunAppSageMakerRefusals(t *testing.T) {
 	}
 }
 
-func TestEnsureRoleReconcilesAnExistingRole(t *testing.T) {
-	var actions []string
-	exists := true
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+// fakeIAM answers like IAM for an install role that already exists, made at 12:00:03Z, and records the actions.
+func fakeIAM(actions *[]string) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
-		actions = append(actions, r.Form.Get("Action"))
-		if r.Header.Get("Authorization") == "" || r.Form.Get("Version") != iamVersion {
+		*actions = append(*actions, r.Form.Get("Action"))
+		switch {
+		case r.Header.Get("Authorization") == "" || r.Form.Get("Version") != iamVersion:
 			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		if r.Form.Get("Action") == "CreateRole" && exists {
+		case r.Form.Get("Action") == "CreateRole":
 			w.WriteHeader(http.StatusConflict)
 			_, _ = w.Write([]byte(`<ErrorResponse><Error><Code>EntityAlreadyExists</Code><Message>exists</Message></Error></ErrorResponse>`))
-			return
-		}
-		if r.Form.Get("Action") == "CreateRole" && r.Form.Get("PermissionsBoundary") == "" {
-			w.WriteHeader(http.StatusBadRequest)
-			return
-		}
-		if r.Form.Get("Action") == "GetRole" {
+		case r.Form.Get("Action") == "GetRole":
 			_, _ = w.Write([]byte(`<GetRoleResponse><GetRoleResult><Role><CreateDate>2026-12-25T12:00:03Z</CreateDate></Role></GetRoleResult></GetRoleResponse>`))
 		}
-	}))
+	}
+}
+
+func TestEnsureRoleReconcilesAnExistingRole(t *testing.T) {
+	var actions []string
+	srv := httptest.NewServer(fakeIAM(&actions))
 	defer srv.Close()
 	cfg := aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AKID", "SECRET", "")}
 	s := &signedIAM{cfg: cfg, http: srv.Client(), url: srv.URL}
@@ -264,7 +261,6 @@ func TestEnsureRoleReconcilesAnExistingRole(t *testing.T) {
 	if strings.Join(actions, ",") != "CreateRole,GetRole,PutRolePolicy" {
 		t.Fatalf("actions = %v", actions)
 	}
-	exists = false
 	srv.Config.Handler = http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`<ErrorResponse><Error><Code>AccessDenied</Code><Message>no boundary</Message></Error></ErrorResponse>`))

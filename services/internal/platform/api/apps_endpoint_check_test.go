@@ -189,12 +189,12 @@ func TestASaveListsTheAppProblemBesideTheOtherProblems(t *testing.T) {
 	if err != nil || saved.Saved || len(saved.Problems) < 2 {
 		t.Fatalf("one answer should list both problems: %+v %v", saved, err)
 	}
-	var app, other bool
+	var appHit, other bool
 	for _, p := range saved.Problems {
-		app = app || strings.Contains(p.Reason, "was not uploaded to shop_orders")
+		appHit = appHit || strings.Contains(p.Reason, "was not uploaded to shop_orders")
 		other = other || !strings.Contains(p.Reason, "was not uploaded")
 	}
-	if !app || !other {
+	if !appHit || !other {
 		t.Fatalf("problems = %+v", saved.Problems)
 	}
 }
