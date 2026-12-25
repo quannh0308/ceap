@@ -108,7 +108,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     the doc link check fails on a planted broken link; docs updated.
   - _Requirements: 4, 5.6, 5.7, 6.1, 7.1, 9.2, 10.4, 14.4, 15_
 
-- [x] 51k. Input kinds, event time and object sets (done 2026-12-25 on dev at 4e729841: a planted prefix of 50 images and 10 clips loaded from a listing, a manifest and segment rows; an untuned review table's message column is text, its short title and id columns tabular, its answer time the event time; the image tables have none)
+- [x] 51k. Input kinds, event time and object sets (done 2026-12-25 on dev at 4e729841: a planted prefix of 50 images and 10 clips loaded from a listing, a manifest and segment rows; an untuned review table's message column is text, its short title and id columns tabular, its answer time the event time; the image tables have none; HEIF/HEIC decode and the image pixel cap added at 517e8c99, proven on dev at 090e8ee2 on all three load paths: 4 HEIF, 3 AVIF and 3 JPEG kept with their sizes, 11 broken skipped with reasons)
   - Kind check and `kinds.json`; magic bytes on at most 200 objects;
     under 100 values stays `tabular`; the event-time column.
   - `objects` import with manifest, segment rows or a listing; probes;
