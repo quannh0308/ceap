@@ -59,6 +59,12 @@ Ordered by which limit a growing customer hits first.
   call has one key (milestones 16 and 19), so a retry storm repeats
   nothing.
 
+- **One read of a family per request (fix round AY).** Every GET request carries
+  its own family cache (`withFamilyCache`, `platform/api/familycache.go`), so a page
+  that names one family many times, such as Models with a model page per row, loads
+  it once, and the Data and Models lists read each dataset's links side by side. The
+  Models list logs each stage's time as "read timing" in the API log.
+
 ## 4. Availability and failure modes
 
 Every managed service CEAP uses (Lambda, API Gateway, Step Functions,

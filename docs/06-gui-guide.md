@@ -124,7 +124,14 @@ line, or what one row is and the table it links to ("One row is one
 district; it links to Fin client by district id"). A table CEAP's copy rule
 found to be a copy of another says so first ("A copy of NYC yellow"); since
 fix round AY the rule also marks an exact copy of an older table, with the same
-rows and the same values in every column, whether or not it has a time column. Test
+rows and the same values in every column, whether or not it has a time column. A
+line quotes a stored story only when it was told under the current story
+rules, so a count an older rule got wrong is never shown. Story counts
+say what they cover: places are counted exactly from the rows, and a
+measure that only some places report names them ("across the 13,891
+stations that report the daily max temperature"); a story from a table
+with one place names it ("at station USW00094728"), and the brief names
+the table its findings come from. Test
 programs a build made are never named. When a finding grows by more than half since the
 previous version, Home lists it under "Needs you".
 
