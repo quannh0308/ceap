@@ -19,6 +19,8 @@ export const RECIPE_FLOWS = ['train', 'score', 'experiment'] as const;
 export type RecipeFlow = (typeof RECIPE_FLOWS)[number];
 export const RECIPE_TIMEOUT_HOURS = 12;
 export const RECIPE_RETRY = { interval: 30, backoff: 4, attempts: 3 };
+/** GLUE_RUN_SIZE is what a finished Glue run reports about its size; the gate settles the run's measured cost from it. */
+export const GLUE_RUN_SIZE = "{% $states.result.{'DPUSeconds': DPUSeconds, 'ExecutionTime': ExecutionTime, 'MaxCapacity': MaxCapacity, 'ExecutionClass': ExecutionClass, 'Attempt': Attempt} %}";
 export const TRANSIENT_ERRORS = ['BlockTransient', 'Glue.ConcurrentRunsExceededException', 'Glue.ThrottlingException', 'Lambda.TooManyRequestsException', 'Lambda.ServiceException'];
 export const SLOT_WAIT = { interval: 60, attempts: 60 };
 export const RECIPE_METRICS = 'CEAP/Recipes';
@@ -189,7 +191,7 @@ class FlowStates extends Construct {
 
   private build(): sfn.IChainable {
     const { config } = this.props;
-    const init = sfn.Pass.jsonata(this, 'ReadInput', { assign: { input: '{% $states.input %}', exec: '{% $states.context.Execution.Name %}', carry: '{% {} %}' } });
+    const init = sfn.Pass.jsonata(this, 'ReadInput', { assign: { input: '{% $states.input %}', exec: '{% $states.context.Execution.Name %}', carry: '{% {} %}', glueRun: '{% {} %}' } });
     const start = this.invoke('Start', this.blockRun, { op: 'start', input: '{% $input %}', execution: '{% $exec %}' },
       { input: '{% $states.result.Payload.input %}', blocks: '{% $states.result.Payload.blocks %}', i: '{% $states.result.Payload.start %}', family: '{% $states.result.Payload.unit %}', carry: '{% $states.result.Payload.carry %}' });
     start.addRetry({ errors: ['SlotsBusy'], interval: Duration.seconds(SLOT_WAIT.interval), maxAttempts: SLOT_WAIT.attempts, backoffRate: 1 });
@@ -199,7 +201,7 @@ class FlowStates extends Construct {
     const failed = this.failPath();
     const finish = this.invoke('Finish', this.blockRun, { op: 'finish', input: '{% $input %}', execution: '{% $exec %}', state: 'passed', carry: '{% $carry %}' }, {});
     const loop = new sfn.Choice(this, 'NextBlock', { queryLanguage: sfn.QueryLanguage.JSONATA });
-    const advance = sfn.Pass.jsonata(this, 'Advance', { assign: { i: '{% $i + 1 %}' } });
+    const advance = sfn.Pass.jsonata(this, 'Advance', { assign: { i: '{% $i + 1 %}', glueRun: '{% {} %}' } });
     advance.next(loop);
     const block = this.blockStates(advance, failed);
     loop.when(sfn.Condition.jsonata('{% $i < $count($blocks) %}'), block).otherwise(finish.next(new sfn.Succeed(this, 'Done')));
@@ -245,6 +247,7 @@ class FlowStates extends Construct {
         Type: 'Task', Resource: 'arn:aws:states:::glue:startJobRun.sync',
         Arguments: { JobName: '{% $prep.job %}', Arguments: '{% $prep.args %}' },
         Retry: [{ ErrorEquals: TRANSIENT_ERRORS, IntervalSeconds: RECIPE_RETRY.interval, BackoffRate: RECIPE_RETRY.backoff, MaxAttempts: RECIPE_RETRY.attempts }],
+        Assign: { glueRun: GLUE_RUN_SIZE },
       },
     });
     const collect = this.invoke('Collect', this.blockRun, { op: 'collect', input: '{% $input %}', block: '{% $blocks[$i] %}', carry: '{% $carry %}', execution: '{% $exec %}' }, assign);
@@ -264,7 +267,8 @@ class FlowStates extends Construct {
   private afterRun(advance: sfn.IChainable): sfn.IChainable {
     const settle = tasks.LambdaInvoke.jsonata(this, 'Settle', {
       lambdaFunction: lambda.Function.fromFunctionArn(this, 'SettleGate', gateArn(this.props.config)),
-      payload: sfn.TaskInput.fromObject({ op: 'settle', reservation: '{% $reservation %}', cost: '{% $prep.gate.usd %}', step: '{% $prep.gate.step %}', record: { pk: `{% ${RECORD.pk} %}`, sk: `{% ${RECORD.sk} %}` } }),
+      payload: sfn.TaskInput.fromObject({ op: 'settle', reservation: '{% $reservation %}', cost: '{% $prep.gate.usd %}', step: '{% $prep.gate.step %}',
+        glueRun: "{% $exists($glueRun.ExecutionTime) ? $glueRun : null %}", record: { pk: `{% ${RECORD.pk} %}`, sk: `{% ${RECORD.sk} %}` } }),
       outputs: '{% $states.input %}',
     });
     settle.addRetry({ errors: [sfn.Errors.ALL], interval: Duration.seconds(2), maxAttempts: 3 });

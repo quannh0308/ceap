@@ -5,7 +5,11 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-CONTRACTS = Path(__file__).resolve().parents[4] / "services/internal/models/modelrecipe/contracts"
+CONTRACT_PATHS = (
+    Path(__file__).resolve().parents[1] / "contracts",
+    Path(__file__).resolve().parents[4] / "services/internal/models/modelrecipe/contracts",
+)
+CONTRACTS = next((p for p in CONTRACT_PATHS if p.is_dir()), CONTRACT_PATHS[-1])
 TYPES: dict[str, tuple[type, ...]] = {
     "string": (str,),
     "integer": (int,),

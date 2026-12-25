@@ -46,6 +46,30 @@ type Request struct {
 	Cost           float64 `json:"cost"`
 	// Kind is the budget kind the step reserves under: glue unless the step names athena.
 	Kind string `json:"kind,omitempty"`
+	// GlueRun is the finished Glue job run a settle measures its cost from; without it the settle takes Cost.
+	GlueRun *GlueRun `json:"glueRun,omitempty"`
+}
+
+// GlueRun is what a Glue job run reports about its size, as startJobRun.sync returns it.
+type GlueRun struct {
+	DPUSeconds     float64 `json:"DPUSeconds"`
+	ExecutionTime  int     `json:"ExecutionTime"`
+	MaxCapacity    float64 `json:"MaxCapacity"`
+	ExecutionClass string  `json:"ExecutionClass"`
+	Attempt        int     `json:"Attempt"`
+}
+
+// glueMinSeconds is the shortest run Glue bills.
+const glueMinSeconds = 60
+
+// Measured is the run's own DPU seconds, else its run time (at least the minute Glue bills) times its capacity, and
+// their price at the run's class rate.
+func (g GlueRun) Measured() (dpuSeconds, usd float64) {
+	dpuSeconds = g.DPUSeconds
+	if dpuSeconds == 0 {
+		dpuSeconds = float64(max(g.ExecutionTime, glueMinSeconds)) * g.MaxCapacity
+	}
+	return dpuSeconds, dpuSeconds / 3600 * org.DPUHourUSD(g.ExecutionClass)
 }
 
 // Response carries the reservation id the next state passes to its job.
@@ -94,10 +118,15 @@ func (g Gate) Handle(ctx context.Context, r Request) (Response, error) {
 	case "", OpReserve:
 		return g.reserve(ctx, r)
 	case OpSettle:
-		if err := g.Limits.Settle(ctx, r.Reservation, r.Cost); err != nil {
+		a := Actual{USD: r.Cost, EndedAt: g.Now().UTC()}
+		if r.GlueRun != nil {
+			a.DPUSeconds, a.USD = r.GlueRun.Measured()
+			a.RunSeconds, a.Attempt = r.GlueRun.ExecutionTime, r.GlueRun.Attempt
+		}
+		if err := g.Limits.Settle(ctx, r.Reservation, a.USD); err != nil {
 			return Response{}, err
 		}
-		return Response{Reservation: r.Reservation, USD: r.Cost}, g.recordActual(ctx, r)
+		return Response{Reservation: r.Reservation, USD: a.USD}, g.recordActual(ctx, r, a)
 	case OpRelease:
 		return Response{Reservation: r.Reservation}, g.Limits.Release(ctx, r.Reservation)
 	case OpPreflight:
@@ -167,11 +196,11 @@ func (g Gate) refuseCap(ctx context.Context, r Request, usd float64) error {
 	return refused
 }
 
-func (g Gate) recordActual(ctx context.Context, r Request) error {
+func (g Gate) recordActual(ctx context.Context, r Request, a Actual) error {
 	if r.Record == nil || r.Step == "" {
 		return nil
 	}
-	return g.Costs.RecordActual(ctx, r.Record.PK, r.Record.SK, r.Step, Actual{USD: r.Cost, EndedAt: g.Now().UTC()})
+	return g.Costs.RecordActual(ctx, r.Record.PK, r.Record.SK, r.Step, a)
 }
 
 func (g Gate) preflight(ctx context.Context, r Request) (Response, error) {

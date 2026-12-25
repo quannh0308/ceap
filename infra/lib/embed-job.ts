@@ -8,7 +8,7 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import { Construct } from 'constructs';
 import { gateArn, gateJson, gatedArgs, settleJson } from './gate-state';
 import { grantGlueRuns } from './glue-run';
-import { GLUE_VERSION, JOBS_DIR, SKLEARN, TABLE_CATALOG, stateTableName } from './ingest-jobs';
+import { GLUE_VERSION, JOBS_DIR, JOBS_LIBRARY, SKLEARN, TABLE_CATALOG, stateTableName } from './ingest-jobs';
 import { ROOT_UNIT } from './owner-unit';
 import { StageConfig } from './stage-config';
 import { WORDS_PROFILE, WORDS_MODEL, ASK_PROFILE_REGIONS } from './understanding';
@@ -93,7 +93,7 @@ export class EmbedJob extends Construct {
 
   private createJob(config: StageConfig, role: iam.IRole): string {
     const script = new assets.Asset(this, 'Script', { path: path.join(JOBS_DIR, 'glue', 'embed.py') });
-    const library = new assets.Asset(this, 'Library', { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'] });
+    const library = new assets.Asset(this, 'Library', JOBS_LIBRARY);
     const patterns = new assets.Asset(this, 'Patterns', { path: PATTERNS_FILE });
     [script, library, patterns].forEach((a) => a.grantRead(role));
     Validations.of(role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'The Glue role reads the job code from the CDK asset objects CDK grants.' });

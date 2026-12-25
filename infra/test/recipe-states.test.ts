@@ -146,3 +146,9 @@ test('a pooled candidate waits up to 30 minutes for a SageMaker slot and an expo
   expect(d).toContain('$exists($prep.export)');
   expect(d).toContain('$exists($item.pool)');
 });
+
+test('a gated Glue block settles from the finished run it records, not from its estimate', () => {
+  const d = definition('train');
+  expect(d).toContain('$exists($glueRun.ExecutionTime) ? $glueRun : null');
+  expect(d).toContain("'DPUSeconds': DPUSeconds, 'ExecutionTime': ExecutionTime, 'MaxCapacity': MaxCapacity");
+});

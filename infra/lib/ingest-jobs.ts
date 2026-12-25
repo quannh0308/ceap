@@ -1,5 +1,5 @@
 import * as path from 'path';
-import { Duration, RemovalPolicy, Validations } from 'aws-cdk-lib';
+import { Duration, RemovalPolicy, SymlinkFollowMode, Validations } from 'aws-cdk-lib';
 import * as glue from 'aws-cdk-lib/aws-glue';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
@@ -13,6 +13,8 @@ import { RECIPE_RUNS_PREFIX } from './foundation-stack';
 export const SAGEMAKER_PREFIX = 'sagemaker/';
 
 export const JOBS_DIR = path.join(__dirname, '..', '..', 'jobs');
+/** JOBS_LIBRARY is the jobs package every Glue job imports; it follows the contracts link so the file contracts ship inside it. */
+export const JOBS_LIBRARY: assets.AssetProps = { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'], followSymlinks: SymlinkFollowMode.ALWAYS };
 export const GLUE_VERSION = '5.0';
 export const PROGRAM_MODULES = 'pyyaml==6.0.4';
 export const GLUE_WORKERS = 2;
@@ -109,7 +111,7 @@ export class IngestJobs extends Construct {
     this.role = this.createRole(props, 'Role', `ceap-${config.stage}-glue-${config.region}`, []);
     this.ingestRole = this.createIngestRole(props);
     const security = (this.securityConfiguration = this.createSecurityConfiguration(props));
-    const library = (this.library = new assets.Asset(this, 'Library', { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'] }));
+    const library = (this.library = new assets.Asset(this, 'Library', JOBS_LIBRARY));
     [this.role, this.ingestRole].forEach((role) => library.grantRead(role));
     const args = {
       '--datalake-formats': 'iceberg',

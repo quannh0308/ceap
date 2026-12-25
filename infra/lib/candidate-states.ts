@@ -5,7 +5,7 @@ import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
 import { embedMachineName } from './embed-job';
-import { RECIPE_RETRY, TRANSIENT_ERRORS } from './recipe-states';
+import { GLUE_RUN_SIZE, RECIPE_RETRY, TRANSIENT_ERRORS } from './recipe-states';
 import { StageConfig } from './stage-config';
 
 /** The candidate Map runs at most this many fits at once; the SageMaker slots hold each instance type to its quota. */
@@ -115,7 +115,7 @@ export class CandidateStates extends Construct {
       usd: '{% $prep.export.gate.usd %}', timeoutMinutes: '{% $prep.export.gate.minutes %}' }, { exportReservation: '{% $states.result.Payload.reservation %}' });
     reserve.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     const settleBody = { op: 'settle', reservation: '{% $exportReservation %}', cost: '{% $prep.export.gate.usd %}', step: '{% $prep.export.gate.step %}' };
-    const settle = this.gateCall('SettleExport', settleBody);
+    const settle = this.gateCall('SettleExport', { ...settleBody, glueRun: '{% $exportRun %}' });
     const settleFailed = this.gateCall('SettleFailedExport', settleBody);
     for (const t of [settle, settleFailed]) {
       t.addRetry({ errors: [sfn.Errors.ALL], interval: Duration.seconds(2), maxAttempts: 3 });
@@ -127,7 +127,7 @@ export class CandidateStates extends Construct {
         Type: 'Task', Resource: 'arn:aws:states:::glue:startJobRun.sync',
         Arguments: { JobName: '{% $prep.job %}', Arguments: '{% $prep.export.args %}' },
         Retry: [{ ErrorEquals: TRANSIENT_ERRORS, IntervalSeconds: RECIPE_RETRY.interval, BackoffRate: RECIPE_RETRY.backoff, MaxAttempts: RECIPE_RETRY.attempts }],
-        Assign: { exportRun: '{% $states.result %}' },
+        Assign: { exportRun: GLUE_RUN_SIZE },
         Output: '{% $states.input %}',
       },
     });

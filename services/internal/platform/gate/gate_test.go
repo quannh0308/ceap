@@ -3,6 +3,7 @@ package gate_test
 import (
 	"context"
 	"errors"
+	"math"
 	"reflect"
 	"strings"
 	"testing"
@@ -20,6 +21,7 @@ type costs struct {
 	actuals   map[string]float64
 	refusals  []gate.BudgetRefused
 	fail      error
+	last      gate.Actual
 }
 
 func (c *costs) RecordEstimate(_ context.Context, pk, sk, step, _ string, usd float64, _ time.Time) error {
@@ -32,6 +34,7 @@ func (c *costs) RecordEstimate(_ context.Context, pk, sk, step, _ string, usd fl
 
 func (c *costs) RecordActual(_ context.Context, pk, sk, step string, a gate.Actual) error {
 	c.actuals[pk+sk+step] = a.USD
+	c.last = a
 	return nil
 }
 
@@ -153,5 +156,31 @@ func TestARunOverItsOwnCapIsRefusedAndRecordedUnderItReserves(t *testing.T) {
 	first.TimeoutMinutes = 15
 	if got, err := g.Handle(context.Background(), first); err != nil || got.Reservation == "" || got.USD > 0.5 {
 		t.Fatalf("a run under the cap was not reserved: %+v %v", got, err)
+	}
+}
+
+func TestAGlueSettleTakesTheRunsMeasuredCostNotItsEstimate(t *testing.T) {
+	g, r, c := setUp(t, 20)
+	req := ingest
+	req.Unit, req.Workers, req.TimeoutMinutes = "u_care", 4, 60
+	if _, err := g.Handle(context.Background(), req); err != nil {
+		t.Fatal(err)
+	}
+	run := &gate.GlueRun{ExecutionTime: 180, MaxCapacity: 2, ExecutionClass: "STANDARD", Attempt: 1}
+	got, err := g.Handle(context.Background(), gate.Request{Op: gate.OpSettle, Reservation: "res1", Cost: 1.76, Step: "the ingest", Record: req.Record, GlueRun: run})
+	want := 360.0 / 3600 * org.USDPerDPUHour
+	near := func(a float64) bool { return math.Abs(a-want) < 1e-9 }
+	if err != nil || !near(got.USD) || c.last.DPUSeconds != 360 || !near(c.last.USD) || c.last.RunSeconds != 180 {
+		t.Fatalf("3 minutes on 2 DPU settle at 360 DPU seconds and %v USD, got %+v %+v %v", want, got, c.last, err)
+	}
+	b, _ := r.ReadBudgets(context.Background(), []string{"u_care"}, org.KindGlue, "2026-12")
+	if !near(b["u_care"].Spent) || b["u_care"].Reserved != 0 {
+		t.Fatalf("spent %+v", b)
+	}
+	if s, _ := (gate.GlueRun{ExecutionTime: 5, MaxCapacity: 2}).Measured(); s != 120 {
+		t.Fatalf("a run under a minute bills the minute: %v DPU seconds", s)
+	}
+	if s, usd := (gate.GlueRun{DPUSeconds: 900, ExecutionTime: 600, MaxCapacity: 10, ExecutionClass: "FLEX"}).Measured(); s != 900 || math.Abs(usd-900.0/3600*org.USDPerFlexHour) > 1e-9 {
+		t.Fatalf("a run that reports DPU seconds is priced from them at its class rate: %v %v", s, usd)
 	}
 }

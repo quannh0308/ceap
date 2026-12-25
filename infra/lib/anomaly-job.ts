@@ -5,7 +5,7 @@ import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import { Construct } from 'constructs';
-import { FINDING_PREFIX, GLUE_TIMEOUT_MINUTES, GLUE_VERSION, GLUE_WORKERS, JOBS_DIR, TABLE_CATALOG, stateTableName } from './ingest-jobs';
+import { FINDING_PREFIX, GLUE_TIMEOUT_MINUTES, GLUE_VERSION, GLUE_WORKERS, JOBS_DIR, JOBS_LIBRARY, TABLE_CATALOG, stateTableName } from './ingest-jobs';
 import { StageConfig } from './stage-config';
 
 export const ANOMALY_MODULES = 'scikit-learn==1.5.2';
@@ -45,7 +45,7 @@ export class AnomalyJob extends Construct {
 
   private createJob(props: AnomalyJobProps): glue.CfnJob {
     const { config } = props;
-    const library = new assets.Asset(this, 'Library', { path: path.join(JOBS_DIR, 'src'), exclude: ['**/__pycache__', '**/*.pyc'] });
+    const library = new assets.Asset(this, 'Library', JOBS_LIBRARY);
     const script = new assets.Asset(this, 'Script', { path: path.join(JOBS_DIR, 'glue', 'anomaly.py') });
     library.grantRead(this.role);
     script.grantRead(this.role);

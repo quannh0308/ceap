@@ -1,4 +1,7 @@
 import json
+import shutil
+import subprocess
+import sys
 from pathlib import Path
 
 import pytest
@@ -6,7 +9,7 @@ import pytest
 from ceap_jobs.blocks import contract, run
 from tests.blocks.test_run import FLOW, FakeS3, argv
 
-KINDS_FIXTURE = contract.CONTRACTS.parent / "testdata/kinds/objects.json"
+KINDS_FIXTURE = contract.CONTRACT_PATHS[-1].parent / "testdata/kinds/objects.json"
 
 CARD = {
     "purpose": "classify",
@@ -94,3 +97,20 @@ def test_the_export_entry_runs_the_train_block_through_the_window_export() -> No
     from ceap_jobs.deep.export import run_export
 
     assert run.entry_handlers("export") == {"train": run_export}
+
+
+def test_the_jobs_library_alone_carries_the_file_contracts(tmp_path: Path) -> None:
+    src = Path(__file__).resolve().parents[2] / "src"
+    shutil.copytree(
+        src, tmp_path / "src", symlinks=False, ignore=shutil.ignore_patterns("__pycache__")
+    )
+    code = "from ceap_jobs.blocks import contract as c; c.load_file('card'); print(c.CONTRACTS)"
+    out = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=tmp_path,
+        env={"PYTHONPATH": str(tmp_path / "src")},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert out.stdout.strip() == str(tmp_path / "src" / "ceap_jobs" / "contracts")

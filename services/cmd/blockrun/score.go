@@ -40,7 +40,10 @@ func runScore(ctx context.Context, b *runner.BlockInput) (runner.Output, error) 
 		return runner.Output{}, err
 	}
 	var s scored
-	m, sm, err := sageMakerChampion(ctx, b)
+	m, sm, err := mr.Model{}, false, error(nil)
+	if b.Flow.ModelVersion > 0 && b.Store() != nil {
+		m, sm, err = sageMakerChampion(ctx, b.Store(), b.Flow.RecipeID, b.Flow.ModelVersion)
+	}
 	if err != nil {
 		return runner.Output{}, err
 	}
@@ -56,17 +59,19 @@ func runScore(ctx context.Context, b *runner.BlockInput) (runner.Output, error) 
 	return scoredOutput(ctx, b, s)
 }
 
-// sageMakerChampion is the champion model when SageMaker trained it; every other version keeps today's scoring.
-func sageMakerChampion(ctx context.Context, b *runner.BlockInput) (mr.Model, bool, error) {
-	if b.Flow.ModelVersion <= 0 || b.Store() == nil {
-		return mr.Model{}, false, nil
-	}
-	m, err := b.Store().GetModel(ctx, b.Flow.RecipeID, b.Flow.ModelVersion)
+type modelReader interface {
+	GetModel(ctx context.Context, recipeID string, n int) (mr.Model, error)
+}
+
+// sageMakerChampion is the champion model when SageMaker trained it; a version with no model item keeps today's
+// scoring, and any other read error stops the run, since the scorer cannot be picked without the item.
+func sageMakerChampion(ctx context.Context, models modelReader, recipeID string, version int) (mr.Model, bool, error) {
+	m, err := models.GetModel(ctx, recipeID, version)
 	if errors.Is(err, mr.ErrNotFound) {
 		return mr.Model{}, false, nil
 	}
 	if err != nil {
-		return mr.Model{}, false, err
+		return mr.Model{}, false, fmt.Errorf("read model version %d of recipe %s to pick its scorer: %w", version, recipeID, err)
 	}
 	return m, m.Backend == mr.BackendSageMaker, nil
 }
