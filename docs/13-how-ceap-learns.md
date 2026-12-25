@@ -511,6 +511,24 @@ shares) and above 0.2 reads as drifted.
   `other`; with fewer than two classes left the run is refused and says the counts. A media model that looks
   perfect fails when a small model of the file's own size, format and name finds the label too, because the label
   then leaks through the file. A more complex model wins only when it is clearly better than a simpler one.
+- **A test set of any size.** When the export holds more than 20,000,000 cells (rows times columns, over the three
+  windows; `CELL_CAP` in `jobs/src/ceap_jobs/blocks/judge_step.py`), the judge keeps every window and score file in
+  Spark (`blocks/judge_big.py`) and the driver gets only summaries whose size does not grow with the rows. Below the
+  cap it reads the windows whole, as before, so a small run's verdict and card do not change. Above the cap, per
+  measure:
+  - Exact on every row: the score checks (missing, extra, repeated, not finite), the split check, the class counts
+    and folding, the rule, the WAPE gain, the log loss, the confusion counts, the value at budget, the AUCs (from one
+    sorted pass over the distinct scores) and the ROC, gains and precision curves. Rows tied at the budget cut or at
+    a calibration-bin edge are ordered by row id instead of by file order.
+  - The gate's cells: the same `build_cells` and `judge_cells` that judge a Glue model on its full test window.
+  - Isotonic calibration: the 1,000 block edges are Spark quantiles, each within 0.01% of the rows of its exact
+    rank; the block sums and the merge are exact. The top-label calibration error uses the same quantile edges.
+  - Resampled bounds of a multi-class gap, a log-loss skill and a WAPE gain: 1,000 Poisson resamples of 500 buckets
+    of rows (a seeded hash of the row id) instead of single rows. A class's AUC inside a resample uses 200 score
+    bins, and the draws are shifted so the full-data value is the exact AUC gap.
+  - The metadata-only leak model trains on a seeded sample of at most 1,000,000 train rows and is measured on every
+    test row.
+  - The run log prints the driver's peak memory (`judgeMemory`) and the cell count.
 - **The card.** Every version, Glue or SageMaker, gets a card with the verdict, each gate check with its number
   and bar, every candidate and why it lost, the split, and the cost. The baseline is described by what the columns
   are, never by their names.

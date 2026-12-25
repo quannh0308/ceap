@@ -18,6 +18,7 @@ FORECAST_BAR = 0.10
 RANK_GAIN = 0.02
 RANK_CALIBRATION = 0.05
 LABEL, ROW_ID = "label", cands.ROW_ID
+CELL_CAP = 20_000_000
 META_PARAMS = {
     "objective": "binary:logistic",
     "tree_method": "hist",
@@ -29,6 +30,7 @@ META_PARAMS = {
 
 Reader = Callable[[str], pd.DataFrame]
 BytesReader = Callable[[str], bytes]
+FrameReader = Callable[[str], Any]
 
 
 class Inputs:
@@ -41,18 +43,43 @@ class Inputs:
         prefix: str,
         spark: Any,
         read_bytes: BytesReader | None = None,
+        read_frame: FrameReader | None = None,
+        cell_cap: int = CELL_CAP,
     ) -> None:
         self.manifest = dict(manifest)
         self.read = read
         self.read_bytes = read_bytes or (lambda key: b"")
+        self.read_frame = read_frame or (lambda key: spark.createDataFrame(read(key)))
         self.prefix = prefix.rstrip("/")
         self.spark = spark
+        self.cell_cap = cell_cap
         self.windows: dict[str, pd.DataFrame] = {}
+        self.frames: dict[str, Any] = {}
+        self.cells: int | None = None
 
     def window(self, name: str) -> pd.DataFrame:
         if name not in self.windows:
             self.windows[name] = self.read(f"{self.prefix}/window={name}/")
         return self.windows[name]
+
+    def frame(self, name: str) -> Any:
+        """The window as a Spark frame, never collected to the driver."""
+        if name not in self.frames:
+            self.frames[name] = self.read_frame(f"{self.prefix}/window={name}/")
+        return self.frames[name]
+
+    def scores_frame(self, c: Mapping[str, Any], window: str) -> Any:
+        return self.read_frame(scores_key(self, c, window))
+
+    @property
+    def big(self) -> bool:
+        """Whether the export's windows hold more cells (rows times columns) than cell_cap, so the
+        judge keeps every window in Spark instead of reading it whole to the driver."""
+        if self.cells is None:
+            self.cells = sum(
+                self.frame(w).count() * len(self.frame(w).columns) for w in cands.WINDOWS
+            )
+        return self.cells > self.cell_cap
 
     @property
     def purpose(self) -> str:
@@ -76,10 +103,14 @@ class Inputs:
         return str(self.manifest.get("key") or "entity_key")
 
 
-def scores_of(inputs: Inputs, c: Mapping[str, Any], window: str) -> pd.DataFrame:
+def scores_key(inputs: Inputs, c: Mapping[str, Any], window: str) -> str:
     run = inputs.prefix.rsplit("/target", 1)[0]
     key = str(c.get("scoresKey") or f"{run}/candidates/{c.get('id', '')}/scores").rstrip("/")
-    return inputs.read(f"{key}/{window}.parquet")
+    return f"{key}/{window}.parquet"
+
+
+def scores_of(inputs: Inputs, c: Mapping[str, Any], window: str) -> pd.DataFrame:
+    return inputs.read(scores_key(inputs, c, window))
 
 
 def rule_columns(df: pd.DataFrame, manifest: Mapping[str, Any]) -> pd.DataFrame:
@@ -236,16 +267,16 @@ def metadata_auc(inputs: Inputs, labels: tuple[NDArray[Any], NDArray[Any]]) -> f
     return float(np.mean(aucs))
 
 
-def too_good(inputs: Inputs, auc: float, labels: tuple[NDArray[Any], NDArray[Any]]) -> str:
+def too_good(inputs: Inputs, auc: float, measure: Callable[[], float | None]) -> str:
     """Today's too-good rule; a model that reads a non-tabular input clears it only when a
-    metadata-only model stays below LEAK_AUC."""
+    metadata-only model, measured only then, stays below LEAK_AUC."""
     from ceap_jobs.brain.outcome import LEAK_AUC, TOO_GOOD, TOO_GOOD_AUC
 
     if auc < TOO_GOOD_AUC:
         return ""
     if not inputs.media:
         return TOO_GOOD
-    meta = metadata_auc(inputs, labels)
+    meta = measure()
     if meta is None:
         return TOO_GOOD + "; no metadata columns to rule out a leak"
     if meta >= LEAK_AUC:
@@ -264,7 +295,7 @@ def judge_binary(inputs: Inputs, c: dict[str, Any], rule: pd.DataFrame, draws: i
         j |= rank_measures(frame, inputs)
         j["passed"], j["failed"] = rank_decision(j)
     labels = (inputs.window("train")[LABEL].to_numpy(int), frame[LABEL].to_numpy(int))
-    leak = too_good(inputs, float(j["auc"]), labels)
+    leak = too_good(inputs, float(j["auc"]), lambda: metadata_auc(inputs, labels))
     if leak:
         j |= {"passed": False, "failed": [*j.get("failed", []), leak], "tooGood": True}
     c["_frame"] = frame
@@ -391,7 +422,7 @@ def judge_multiclass(
     }
     train_y = folded(inputs.window("train"), fold)[LABEL].astype(str).map(fold)
     labels = (train_y.map({k: i for i, k in enumerate(kept)}).to_numpy(int), y)
-    leak = too_good(inputs, float(j["macro_auc"]), labels)
+    leak = too_good(inputs, float(j["macro_auc"]), lambda: metadata_auc(inputs, labels))
     if leak:
         j |= {"passed": False, "failed": [*j["failed"], leak], "tooGood": True}
     c["_probs"], c["_y"] = probs, y
@@ -441,9 +472,7 @@ def gap_fn(inputs: Inputs, draws: int) -> cands.GapFn:
 
     def gap(a: dict[str, Any], b: dict[str, Any]) -> dict[str, float]:
         if "_ari" in a:
-            diffs = np.asarray(a["_ari"]) - np.asarray(b["_ari"])
-            low, high = np.percentile(diffs, [2.5, 97.5])
-            return {"gap": float(diffs.mean()), "low": float(low), "high": float(high)}
+            return ari_gap(a, b)
         if "_probs" in a:
             return multiclass.paired_gap(a["_probs"], b["_probs"], a["_y"], draws)
         frame = a["_frame"].copy()
@@ -452,6 +481,12 @@ def gap_fn(inputs: Inputs, draws: int) -> cands.GapFn:
         return {"gap": g, "low": low, "high": high}
 
     return gap
+
+
+def ari_gap(a: Mapping[str, Any], b: Mapping[str, Any]) -> dict[str, float]:
+    diffs = np.asarray(a["_ari"]) - np.asarray(b["_ari"])
+    low, high = np.percentile(diffs, [2.5, 97.5])
+    return {"gap": float(diffs.mean()), "low": float(low), "high": float(high)}
 
 
 def fold_of(inputs: Inputs) -> tuple[dict[str, str], str]:
@@ -521,6 +556,12 @@ def check_split(inputs: Inputs) -> str:
 
 
 def judge_all(inputs: Inputs, found: list[dict[str, Any]], draws: int = DRAWS) -> dict[str, Any]:
+    """Judges every candidate; an export over the cell cap is judged by judge_big, which keeps the
+    windows in Spark so the driver's memory does not grow with the rows."""
+    if inputs.big:
+        from ceap_jobs.blocks import judge_big
+
+        return judge_big.judge_all(inputs, found, draws)
     judged = cands.ordered(found)
     fold, refused = fold_of(inputs)
     refused = check_split(inputs) or refused
@@ -558,6 +599,7 @@ def export_prefix(ctx: Context, found: list[dict[str, Any]]) -> str:
 def judge_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="ceap-judge")
     parser.add_argument("--family", default="")
+    parser.add_argument("--cell-cap", type=int, default=CELL_CAP)
     args, _ = parser.parse_known_args(sys.argv)
     return args
 
@@ -571,7 +613,12 @@ def s3_inputs(ctx: Context, prefix: str) -> Inputs:
         body: bytes = ctx.s3.get_object(Bucket=ctx.bucket, Key=key)["Body"].read()
         return body
 
-    return Inputs(read_manifest(ctx, prefix), parquet, prefix, ctx.spark, raw)
+    def frame(key: str) -> Any:
+        return ctx.spark.read.parquet(f"s3://{ctx.bucket}/{key}")
+
+    manifest = read_manifest(ctx, prefix)
+    cap = judge_args().cell_cap
+    return Inputs(manifest, parquet, prefix, ctx.spark, raw, frame, cap)
 
 
 def candidates_of(ctx: Context) -> list[dict[str, Any]]:
@@ -594,6 +641,7 @@ def run_judge(ctx: Context) -> Result:
         return unjudged(backend, found, prefix, ctx.glue_cost())
     inputs.manifest.setdefault("purpose", purpose_of_run(ctx))
     out = judge_all(inputs, found)
+    print(json.dumps({"judgeMemory": peak_memory(ctx.spark), "cells": inputs.cells}), flush=True)
     measured = {"kind": "candidates", "candidates": out["candidates"], "winner": out["winner"]}
     if out["refused"]:
         measured["refused"] = out["refused"]
@@ -613,6 +661,28 @@ def run_judge(ctx: Context) -> Result:
     return Result(
         card.sentence(out), data, (len(judged), passed, len(judged) - passed), ctx.glue_cost()
     )
+
+
+def peak_memory(spark: Any) -> dict[str, float]:
+    """Peak resident memory in MiB of this Python driver and of the driver JVM, from /proc."""
+
+    def peak(pid: str) -> float:
+        try:
+            with open(f"/proc/{pid}/status") as f:
+                for line in f:
+                    if line.startswith("VmHWM:"):
+                        return round(int(line.split()[1]) / 1024, 1)
+        except OSError:
+            pass
+        return -1.0
+
+    out = {"pythonMiB": peak("self")}
+    try:
+        name = spark._jvm.java.lang.management.ManagementFactory.getRuntimeMXBean().getName()
+        out["jvmMiB"] = peak(str(name).split("@")[0])
+    except Exception:
+        out["jvmMiB"] = -1.0
+    return out
 
 
 def missing(e: Exception) -> bool:

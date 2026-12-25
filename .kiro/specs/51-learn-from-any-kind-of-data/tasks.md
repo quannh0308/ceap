@@ -169,6 +169,10 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     an unseparated complex winner loses; a metadata leak fails; each
     purpose's card validates; docs updated.
   - _Requirements: 4.4, 5, 6.2, 7, 10.1-10.3, 15_
+  - Fix (2026-12-25): the judge step ran out of memory (exit 137) on a 4,988,384-row test window. Over 20,000,000
+    cells the judge now keeps every window in Spark (`blocks/judge_big.py`); below it, small runs judge as before.
+    Done when the card_history run and an untuned family with at least 2M test rows judge on dev with the driver's
+    peak memory recorded, and `tests/blocks/test_judge_big.py` passes.
 
 - [ ] 51v. Serving SageMaker versions
   - `recipefeatures`: codes, clock, history from online feature items,
