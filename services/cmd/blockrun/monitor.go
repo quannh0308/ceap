@@ -60,7 +60,7 @@ func runMonitor(ctx context.Context, b *runner.BlockInput) (runner.Output, error
 		out.Data, out.Sentence = scoreDrift(s.Units, ref)
 	}
 	if err == nil {
-		recordRecipeHealth(ctx, b, data, out.Data, len(s.Units))
+		recordRecipeHealth(ctx, b, data, out.Data, out.Sentence, len(s.Units))
 	}
 	return out, err
 }
@@ -237,7 +237,7 @@ func healthRef(r mr.Recipe) string {
 
 // recipeHealth is a recipe model's health on one data version: the score drift the monitor read and the embed job's
 // embedding_share items for the non-tabular inputs, judged against the previous version's flags.
-func recipeHealth(b *runner.BlockInput, data, found map[string]any, units int, features []health.Feature, previous *health.Record) health.Record {
+func recipeHealth(b *runner.BlockInput, data, found map[string]any, words string, units int, features []health.Feature, previous *health.Record) health.Record {
 	version, _ := data["dataVersion"].(float64)
 	r := health.Record{Ref: healthRef(b.Recipe), DataVersion: int(version), At: world.Now().UTC().Format(time.RFC3339), RunID: b.Flow.RunID,
 		Decider: "recipe", ModelVersion: b.Flow.ModelVersion, Flags: []string{}}
@@ -248,6 +248,9 @@ func recipeHealth(b *runner.BlockInput, data, found map[string]any, units int, f
 		before = previous.Flags
 	}
 	r.State, r.Reason = health.Judge(units, r.Flags, before, features)
+	if _, gain := found["liveGain"]; r.Drift.Prediction == nil && len(features) == 0 && !gain && r.State == health.Healthy {
+		r.State, r.Reason = health.NotMonitored, "nothing was read on this data version: "+unreadReason(words)
+	}
 	return r
 }
 
@@ -298,10 +301,19 @@ func monitorFlags(found map[string]any, d *health.Drift) []string {
 	return flags
 }
 
+// unreadReason is the monitor's own sentence for why it read nothing, as a clause.
+func unreadReason(words string) string {
+	words = strings.TrimSuffix(strings.TrimSpace(words), ".")
+	if words == "" {
+		return "the monitor recorded no measure"
+	}
+	return strings.ToLower(words[:1]) + words[1:]
+}
+
 // recordRecipeHealth writes the record under the data version the scores name, or the newest stored version of the
 // recipe's table when they name none, as a classify score read from its model's table does. The run's own result is
 // the truth, so a failed write is logged and the next monitor run writes again.
-func recordRecipeHealth(ctx context.Context, b *runner.BlockInput, data, found map[string]any, units int) {
+func recordRecipeHealth(ctx context.Context, b *runner.BlockInput, data, found map[string]any, words string, units int) {
 	db, table := healthTable()
 	version, _ := data["dataVersion"].(float64)
 	if version <= 0 && b.Recipe.Table != "" {
@@ -320,7 +332,7 @@ func recordRecipeHealth(ctx context.Context, b *runner.BlockInput, data, found m
 		prev, err = health.Previous(ctx, db, table, healthRef(b.Recipe), int(version))
 	}
 	if err == nil {
-		r := recipeHealth(b, data, found, units, features, prev)
+		r := recipeHealth(b, data, found, words, units, features, prev)
 		err = health.Put(ctx, db, table, &r)
 	}
 	if err != nil {
