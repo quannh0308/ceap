@@ -78,7 +78,11 @@ func (s *Server) recipeLearnFailure(ctx context.Context, d RecipeDeps, recipeID 
 	}
 	runs := make([]gen.RecipeRun, 0, len(stored))
 	for i := range stored {
-		runs = append(runs, recipeRunOf(stored[i], runWords{}))
+		out := recipeRunOf(stored[i], runWords{})
+		if stored[i].Flow == mr.FlowTrain {
+			s.readJudge(ctx, d, &stored[i], &out, true)
+		}
+		runs = append(runs, out)
 	}
 	if why, failed := newestLearnFailure(runs); failed {
 		return "Its newest learn run failed: " + why
