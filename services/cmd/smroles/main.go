@@ -123,7 +123,7 @@ func FamilyPolicy(e Env, family string, recipes, objects []string) map[string]an
 		statement([]string{"ec2:CreateNetworkInterface", "ec2:CreateNetworkInterfacePermission", "ec2:DeleteNetworkInterface",
 			"ec2:DeleteNetworkInterfacePermission", "ec2:DescribeNetworkInterfaces", "ec2:DescribeVpcs", "ec2:DescribeDhcpOptions",
 			"ec2:DescribeSubnets", "ec2:DescribeSecurityGroups"}, []string{"*"}, nil),
-		statement([]string{"ecr:GetAuthorizationToken", "cloudwatch:PutMetricData"}, []string{"*"}, nil),
+		statement([]string{"ecr:GetAuthorizationToken", "cloudwatch:PutMetricData", "cloudwatch:DescribeAlarms"}, []string{"*"}, nil),
 		statement([]string{"ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer", "ecr:BatchCheckLayerAvailability"},
 			[]string{"arn:aws:ecr:*:683313688378:repository/*", "arn:aws:ecr:*:763104351884:repository/*"}, nil),
 		statement([]string{"logs:CreateLogGroup", "logs:CreateLogStream", "logs:PutLogEvents", "logs:DescribeLogStreams"},

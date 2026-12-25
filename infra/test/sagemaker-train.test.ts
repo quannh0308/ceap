@@ -50,6 +50,7 @@ test('the boundary caps a family role at stage prefixes and grants no IAM, no ST
   expect(text).not.toMatch(/"iam:|"sts:|arn:aws:s3:::\*/);
   expect(text).toContain(`${ARTIFACTS}/sagemaker/*`);
   expect(text).toContain(`${ARTIFACTS}/models/*`);
+  expect(text).toContain('cloudwatch:DescribeAlarms');
 });
 
 test('the block Lambda gets the network, the broker, the code, the cache and only pinned images', () => {

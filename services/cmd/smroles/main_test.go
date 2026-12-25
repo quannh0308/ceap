@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/url"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -114,5 +115,28 @@ func TestANameThatIsNotAFamilyIdIsRefused(t *testing.T) {
 	b, _ := broker()
 	if _, err := b.Ensure(context.Background(), Request{Family: "../x"}); err == nil {
 		t.Fatal("want a refusal")
+	}
+}
+
+func TestEveryAccountWideActionOfAFamilyPolicyIsAlsoInTheBoundary(t *testing.T) {
+	boundary, err := os.ReadFile("../../../infra/lib/sagemaker-roles.ts")
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc := FamilyPolicy(Env{Account: "111", Bucket: "b", CodeArn: "arn:aws:s3:::c/code/*", Cache: "cache"}, "fam", nil, nil)
+	var wide []string
+	for _, s := range doc["Statement"].([]any) {
+		m := s.(map[string]any)
+		if res, _ := m["Resource"].([]string); len(res) == 1 && res[0] == "*" {
+			wide = append(wide, m["Action"].([]string)...)
+		}
+	}
+	if !strings.Contains(strings.Join(wide, " "), "cloudwatch:DescribeAlarms") {
+		t.Fatalf("a blue/green endpoint update with rollback alarms needs cloudwatch:DescribeAlarms: %v", wide)
+	}
+	for _, a := range wide {
+		if !strings.Contains(string(boundary), "'"+a+"'") {
+			t.Errorf("%s is granted to the family role but the boundary in sagemaker-roles.ts does not allow it", a)
+		}
 	}
 }

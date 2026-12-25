@@ -1605,7 +1605,9 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   answers `SlotsBusy` when all are held, which the Map retries every 60 s for 30 minutes; `slot_release` ends it.
 - **Roles (`infra/lib/sagemaker-roles.ts`, `services/cmd/smroles/`).** The boundary `ceap-<stage>-sm-boundary` caps
   every SageMaker role at the artifacts `sagemaker/` and `models/` prefixes, the landing bucket and the model cache,
-  the job network, logs and image pulls; it grants no IAM, no STS and no other bucket. The broker Lambda
+  the job network, logs and image pulls, job metrics and alarm reads (`cloudwatch:DescribeAlarms`, which a
+  blue/green endpoint update with rollback alarms needs); it grants no IAM, no STS and no other bucket. A test in
+  `services/cmd/smroles` fails when the family policy grants an account-wide action the boundary does not allow. The broker Lambda
   `ceap-<stage>-sm-broker` may create roles only on `/ceap/<stage>/sm/` and only with that boundary. It makes
   `ceap-<stage>-sm-<familyId>`, trusted by SageMaker with `aws:SourceAccount`, whose policy reads and writes only
   `sagemaker/<familyId>/*` and the `models/<recipeId>/*` of the family's recipes; an update keeps every recipe and
