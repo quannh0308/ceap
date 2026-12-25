@@ -1,0 +1,135 @@
+{
+  "cases": [
+    {
+      "text": "Write to anna.berg@example.org about the refund.",
+      "found": [
+        {
+          "Kind": "email",
+          "Value": "anna.berg@example.org"
+        }
+      ],
+      "masked": "Write to [email] about the refund."
+    },
+    {
+      "text": "Card 4111 1111 1111 1111 was charged twice.",
+      "found": [
+        {
+          "Kind": "card_number",
+          "Value": "4111 1111 1111 1111"
+        }
+      ],
+      "masked": "Card [card_number] was charged twice."
+    },
+    {
+      "text": "Plain card 4111111111111111 and phone +84912345678 here",
+      "found": [
+        {
+          "Kind": "card_number",
+          "Value": "4111111111111111"
+        },
+        {
+          "Kind": "phone",
+          "Value": "+84912345678"
+        }
+      ],
+      "masked": "Plain card [card_number] and phone [phone] here"
+    },
+    {
+      "text": "My IBAN is DE89370400440532013000, please pay.",
+      "found": [
+        {
+          "Kind": "account_number",
+          "Value": "DE89370400440532013000"
+        }
+      ],
+      "masked": "My IBAN is [account_number], please pay."
+    },
+    {
+      "text": "IBAN with spaces DE89 3704 0044 0532 0130 00 ok",
+      "found": [
+        {
+          "Kind": "account_number",
+          "Value": "DE89 3704 0044 0532 0130 00"
+        }
+      ],
+      "masked": "IBAN with spaces [account_number] ok"
+    },
+    {
+      "text": "citizen id 001099012345 on the form",
+      "found": [
+        {
+          "Kind": "citizen_id",
+          "Value": "001099012345"
+        }
+      ],
+      "masked": "citizen id [citizen_id] on the form"
+    },
+    {
+      "text": "call 0912345678 or 0912 345 678 tomorrow",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0912345678"
+        },
+        {
+          "Kind": "phone",
+          "Value": "0912 345 678"
+        }
+      ],
+      "masked": "call [phone] or [phone] tomorrow"
+    },
+    {
+      "text": "order 12345 shipped on 2024-01-02 for 19.99",
+      "found": [],
+      "masked": "order 12345 shipped on 2024-01-02 for 19.99"
+    },
+    {
+      "text": "version 1.2.3 and ip 10.0.0.1 and code AB12",
+      "found": [],
+      "masked": "version 1.2.3 and ip 10.0.0.1 and code AB12"
+    },
+    {
+      "text": "no personal value in this sentence at all",
+      "found": [],
+      "masked": "no personal value in this sentence at all"
+    },
+    {
+      "text": "two mails: a@b.co and c.d@e-f.io, card 5500-0000-0000-0004.",
+      "found": [
+        {
+          "Kind": "email",
+          "Value": "a@b.co"
+        },
+        {
+          "Kind": "email",
+          "Value": "c.d@e-f.io"
+        },
+        {
+          "Kind": "card_number",
+          "Value": "5500-0000-0000-0004"
+        }
+      ],
+      "masked": "two mails: [email] and [email], card [card_number]."
+    },
+    {
+      "text": "Fake IBAN GB00ABCD12345612345678 should not match",
+      "found": [],
+      "masked": "Fake IBAN GB00ABCD12345612345678 should not match"
+    },
+    {
+      "text": "brake failed at 45 mph on 2019-03-04, vin 1HGCM82633A004352",
+      "found": [],
+      "masked": "brake failed at 45 mph on 2019-03-04, vin 1HGCM82633A004352"
+    },
+    {
+      "text": "+1 415 555 2671 is a US phone",
+      "found": [],
+      "masked": "+1 415 555 2671 is a US phone"
+    },
+    {
+      "text": "luhn-fail 4111 1111 1111 1112 stays",
+      "found": [],
+      "masked": "luhn-fail 4111 1111 1111 1112 stays"
+    }
+  ]
+}

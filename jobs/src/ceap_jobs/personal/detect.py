@@ -1,7 +1,11 @@
 import ipaddress
+import json
+import os
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
+from functools import cache
+from pathlib import Path
 
 from ceap_jobs.personal.normalise import keep_digits, name_normaliser
 
@@ -205,3 +209,93 @@ def match_name(tokens: set[str], hint: str | None) -> tuple[str, str]:
         if tokens & words:
             return kind, f"the column name says {kind.replace('_', ' ')}"
     return "", ""
+
+
+PATTERNS_FILE = "patterns.json"
+PATTERNS_ENV = "CEAP_PERSONAL_PATTERNS"
+REPO_PATTERNS = (
+    Path(__file__).resolve().parents[4] / "services/internal/ingest/personal" / PATTERNS_FILE
+)
+
+
+@dataclass(frozen=True)
+class TextMatch:
+    kind: str
+    start: int
+    end: int
+    value: str
+
+
+def find_patterns_file() -> Path:
+    for place in (os.environ.get(PATTERNS_ENV, ""), PATTERNS_FILE, str(REPO_PATTERNS)):
+        if place and Path(place).is_file():
+            return Path(place)
+    raise FileNotFoundError(
+        f"no personal {PATTERNS_FILE}: set {PATTERNS_ENV} or ship it beside the job"
+    )
+
+
+@cache
+def read_patterns() -> dict[str, object]:
+    raw: dict[str, object] = json.loads(find_patterns_file().read_text())
+    for rule in raw["text"]:  # type: ignore[attr-defined]
+        rule["re"] = re.compile(rule["find"], re.ASCII)
+    raw["card_groups"] = re.compile(str(raw["cardGroups"]), re.ASCII)
+    return raw
+
+
+def keep_number(value: str) -> str:
+    plain = keep_digits(value) == value
+    card_groups = read_patterns()["card_groups"]
+    if (plain or card_groups.match(value)) and is_card(value):  # type: ignore[attr-defined]
+        return "card_number"
+    if is_phone(value):
+        return "phone"
+    if plain and is_citizen_id(value):
+        return "citizen_id"
+    return ""
+
+
+def keep_found(rule: dict[str, object], value: str) -> str:
+    check, kind = str(rule["check"]), str(rule["kind"])
+    if check == "iban":
+        return kind if is_iban(value) else ""
+    if check == "number":
+        return keep_number(value)
+    return kind
+
+
+def find_all_in_text(text: str) -> list[TextMatch]:
+    found: list[TextMatch] = []
+    for rule in read_patterns()["text"]:  # type: ignore[attr-defined]
+        group = int(rule["group"])
+        for m in rule["re"].finditer(text):
+            start, end = m.span(group)
+            if start < 0:
+                continue
+            kind = keep_found(rule, text[start:end])
+            if kind and not any(start < f.end and f.start < end for f in found):
+                found.append(TextMatch(kind, start, end, text[start:end]))
+    return sorted(found, key=lambda f: f.start)
+
+
+def find_in_text(text: str) -> str:
+    for rule in read_patterns()["text"]:  # type: ignore[attr-defined]
+        group = int(rule["group"])
+        for m in rule["re"].finditer(text):
+            start, end = m.span(group)
+            kind = keep_found(rule, text[start:end]) if start >= 0 else ""
+            if kind:
+                return kind
+    return ""
+
+
+def mask_text(text: str) -> tuple[str, list[TextMatch]]:
+    found = find_all_in_text(text)
+    mask = str(read_patterns()["mask"])
+    out, last = [], 0
+    for f in found:
+        out += [text[last : f.start], mask.replace("{kind}", f.kind)]
+        last = f.end
+    out.append(text[last:])
+    return "".join(out), found
