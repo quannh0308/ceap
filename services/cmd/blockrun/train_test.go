@@ -270,7 +270,7 @@ func TestJudgeBarsForEachPurpose(t *testing.T) {
 		{"rank", measured{Kind: mr.PurposeRank, Rank: map[string]float64{"k": 100, "gainAtBudget": 0.05, "valueAtBudget": 0.3, "championValue": 0.25, "calibration": 0.01}}, true, "At 100 a day it picks 30 right; the rule picks 25."},
 		{"rank badly calibrated", measured{Kind: mr.PurposeRank, Rank: map[string]float64{"gainAtBudget": 0.05, "calibration": 0.09}}, false, ""},
 		{"classify", measured{Kind: mr.PurposeClassify, Judge: map[string]any{"passed": true, "rare": false, "auc_low": 0.046, "auc": 0.792, "rule_auc": 0.722, "gain_at_top": 0.12, "calibration": 0.03}, Words: "AUC 0.792 vs rule 0.722"}, true,
-			"It ranks 79 of 100 pairs the right way round against the rule's 72, and still beats the rule at the low end of its range (+0.046): passed; its top 10% holds 12% more of the outcome than a random 10%, and needs 10%: passed; its calibration error is 0.030 and must be at most 0.05: passed."},
+			"It ranks 79 of 100 pairs the right way round against the rule's 72, and still beats the rule at the cautious end of its range (+0.046): passed; its top 10% holds 12% more of the outcome than a random 10%, and needs 10%: passed; the chances it gives match how often the outcome happened (calibration error 0.030, at most 0.05 allowed): passed."},
 		{"classify rare", measured{Kind: mr.PurposeClassify, Judge: map[string]any{"passed": false, "rare": true, "pr_auc_low": -0.059}}, false, ""},
 		{"refused", measured{Kind: mr.PurposeClassify, Refused: "the train window has 248 positives"}, false, "Not judged: the train window has 248 positives"},
 	}
