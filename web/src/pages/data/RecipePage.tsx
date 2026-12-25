@@ -1,4 +1,8 @@
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import type { components } from '../../api/schema';
+import { money } from '../../lib/format';
+import { lower } from '../../lib/words';
+import { VERDICT_WORDS } from '../work/ModelViewPage';
 import { Button } from '../../ui/Button';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { BlockCard } from './BlockCard';
@@ -163,6 +167,50 @@ function Changes({ family, recipeId, detail, me }: PageProps) {
   );
 }
 
+type Backend = components['schemas']['RecipeBackend'];
+type Candidate = components['schemas']['RecipeCandidate'] & { verdict?: components['schemas']['ModelViewVerdict'] };
+
+const LEARNER_WORDS: Record<string, string> = {
+  xgboost: 'boosted trees', embed_xgboost: 'boosted trees fed a reading of the text, images or video', finetune: 'a fine-tuned network',
+  kmeans: 'groups of like rows', embed_kmeans: 'groups from a reading of the text, images or video', app: 'your own model app',
+};
+const BACKEND_WORDS: Record<string, string> = { glue: "CEAP's built-in trainer", sagemaker: 'a managed training job' };
+const CANDIDATE_WORDS: Record<string, string> = {
+  fit: 'trained, not judged yet', passed: 'passed its checks', failed: 'failed', won: 'won', lost: 'passed but lost to the winner', not_judged: 'not judged',
+};
+
+const wordOf = (words: Record<string, string>, term: string) => words[term] ?? lower(term);
+const learnerOn = (c: Candidate) => `${wordOf(LEARNER_WORDS, c.learner)} on ${wordOf(BACKEND_WORDS, c.backend)}`;
+
+function verdictOf(c: Candidate): string | undefined {
+  if (c.verdict?.text) return c.verdict.text;
+  return c.verdict?.state ? VERDICT_WORDS[c.verdict.state]?.toLowerCase() : undefined;
+}
+
+export function candidateLine(c: Candidate): string {
+  const cost = c.costUsd != null ? `cost ${money(c.costUsd)}` : undefined;
+  return [`${learnerOn(c)}: ${wordOf(CANDIDATE_WORDS, c.status)}`, c.reason, verdictOf(c), cost].filter((p): p is string => !!p).map((p) => p.replace(/\.$/, '')).join('; ');
+}
+
+function winnerWords(b: Backend): string {
+  const won = b.candidates.find((c) => c.id === b.winner || c.status === 'won');
+  if (won) return `The winner is ${learnerOn(won)}.`;
+  return b.candidates.length > 0 ? 'No candidate won, so the live model stays.' : '';
+}
+
+/** TrainingChoice says which learners the last train run tried, on which trainer and split, how each did against the baseline, and which won. */
+export function TrainingChoice({ backend }: { backend?: Backend }) {
+  if (!backend) return null;
+  const lead = backend.rule === 'refused' ? `CEAP refused to train it: ${backend.why}` : backend.why;
+  return (
+    <Card title="How it learns" label="How it learns">
+      <p>{lead}{backend.split ? ` It splits the rows by ${backend.split}.` : ''}</p>
+      {backend.candidates.length > 0 && <ul className="plain-list">{backend.candidates.map((c) => <li key={c.id}>{candidateLine(c)}</li>)}</ul>}
+      {backend.rule !== 'refused' && <p>{winnerWords(backend)}</p>}
+    </Card>
+  );
+}
+
 function RecipeView(props: PageProps) {
   const { family, recipeId, detail, me } = props;
   const [params] = useSearchParams();
@@ -180,6 +228,7 @@ function RecipeView(props: PageProps) {
         </Card>
       )}
       <Proposal {...props} />
+      <TrainingChoice backend={detail.backend} />
       {open && open in BLOCK_TITLES && <BlockDetail family={family} recipeId={recipeId} detail={detail} block={open} me={me} />}
       {chainsOf(recipe).map((c) => <Chain key={c.chain} {...props} chain={c} />)}
       <PickedLists family={family} recipeId={recipeId} />

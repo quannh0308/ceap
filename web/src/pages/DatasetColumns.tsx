@@ -114,6 +114,7 @@ function buildColumns(draft: SchemaDraft, profile: Map<string, ColumnProfile>, o
     { key: 'meaning', header: 'Meaning', render: meaning },
     { key: 'role', header: 'Role', render: (c) => <RoleChips column={c} draft={draft} onChange={onChange} /> },
     { key: 'example', header: 'Example value', render: (c) => exampleValue(profile.get(c), draft.piiColumns.includes(c)) },
+    ...kindColumn(profile),
   ];
 }
 
@@ -171,6 +172,40 @@ function ColumnList({ edit, dataset, columns, names, draft, onChange, meanings }
   return <DataTable caption="Columns" columns={buildColumns(draft, profile, onChange, { personal: dataset.schema.personal ?? [], packMeanings: meanings })} rows={names} rowKey={(c) => c} />;
 }
 
+type InputKind = 'tabular' | 'text' | 'image' | 'video';
+type KindedColumn = ColumnProfile & { inputKind?: InputKind; inputKindWhy?: string };
+
+const INPUT_KIND_WORDS: Record<InputKind, string> = { text: 'Free text', image: 'Images', video: 'Video', tabular: 'Table values' };
+
+export function inputKindWords(c?: ColumnProfile): string {
+  const kind = (c as KindedColumn | undefined)?.inputKind;
+  return kind ? INPUT_KIND_WORDS[kind] : 'Not read yet';
+}
+
+function kindColumn(profile: Map<string, ColumnProfile>): Column<string>[] {
+  if (![...profile.values()].some((c) => (c as KindedColumn).inputKind)) return [];
+  return [{ key: 'kind', header: 'Kind of input', render: (c) => inputKindWords(profile.get(c)) }];
+}
+
+function kindLine(all: number, media: number): string {
+  if (media === 0) return `CEAP reads ${all === 1 ? 'the one column' : `all ${all} columns`} as table values; none holds free text, images or video.`;
+  const found = media === 1 ? '1 column that holds' : `${media} columns that hold`;
+  return `CEAP found ${found} more than table values, and reads the other ${all - media} as table values.`;
+}
+
+/** InputKinds says which columns CEAP reads as text, images or video, as the profile found them from the data. */
+export function InputKinds({ columns }: { columns: ColumnProfile[] }) {
+  const kinded = (columns as KindedColumn[]).filter((c) => c.inputKind);
+  if (kinded.length === 0) return null;
+  const media = kinded.filter((c) => c.inputKind !== 'tabular');
+  return (
+    <div className="input-kinds">
+      <p>{kindLine(kinded.length, media.length)}</p>
+      {media.length > 0 && <ul className="plain-list">{media.map((c) => <li key={c.name}><strong>{sourceName(c.name)}</strong>: {INPUT_KIND_WORDS[c.inputKind!]}{c.inputKindWhy ? `, ${c.inputKindWhy}` : ''}</li>)}</ul>}
+    </div>
+  );
+}
+
 export function SampleNote({ columns }: { columns: ColumnProfile[] }) {
   const note = columns.find((c) => c.estimateNote)?.estimateNote;
   return note ? <p className="muted">{note}</p> : null;
@@ -190,6 +225,7 @@ export function DatasetColumns({ dataset, columns }: { dataset: Dataset; columns
       {showEdit && <Banner tone="warning" icon="info">{describeSource(dataset.schema.source)} Check the roles, fix anything wrong, then confirm.</Banner>}
       <GrantNote hidden={dataset.personalHidden} />
       <SampleNote columns={columns} />
+      <InputKinds columns={columns} />
       <ColumnList edit={showEdit} dataset={dataset} columns={columns} names={names} draft={draft} onChange={setDraft} meanings={packMeanings} />
       {showEdit && <ConfirmBar busy={confirm.isPending} error={confirm.error} onConfirm={() => confirm.mutate(draft)} />}
       <FieldStarts id={dataset.id} dataset={dataset.id} />

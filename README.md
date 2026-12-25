@@ -126,7 +126,10 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
 - Registry and health: planned.
 - Customer SageMaker apps: planned.
 - Self-checks: planned.
-- Web pages: planned.
+- Web pages (built 2026-12-25): Columns and checks names the columns read as text, images or video; the recipe page says
+  which learners ran, on which trainer and split, how each did against the baseline and which won; Settings > Compute
+  shows the owner's compute budget and the quotas CEAP needs; the model page draws a confusion table, images with heat
+  maps and video clips with the frames that drove each score.
 - Proofs: planned.
 
 ### Try it

@@ -481,9 +481,29 @@ Lane A fills this.
 
 Lane Q fills this.
 
-### Web pages (lane W)
+### Web pages (lane W, built 2026-12-25)
 
-Lane W fills this.
+- **Kind of input on Columns and checks.** Once the profile has read each column's `inputKind`, the tab names the
+  columns read as free text, images or video, with the profile's reason, and counts the rest as table values. The
+  meanings form gains a Kind of input column. A profile from before milestone 51 shows neither
+  (`web/src/pages/DatasetColumns.tsx`, `InputKinds`).
+- **How it learns, on the recipe page.** From the recipe's `backend` (the backend rule's answer for the last train
+  run), a card says why the rule chose what it did, the split, each candidate in words (its learner, the trainer it
+  ran on, its result, its reason, how it did against the baseline and its cost) and which won, or that the live model
+  stays when none won. A refused run says why. Learners and trainers read in words, for example "a fine-tuned network
+  on a managed training job", so no service name shows on the page (`TrainingChoice` in
+  `web/src/pages/data/RecipePage.tsx`).
+- **Compute in Settings.** Settings > Compute shows the stage compute budget the owner set (`limits.computeUsd`, from
+  `GET /settings/compute`), or that with none set no SageMaker, Bedrock batch or endpoint task starts, and each quota
+  line with what the account has, what CEAP needs and what to ask for. It is an owner setting: the page shows it and
+  never changes it.
+- **Charts for any kind on the model page.** The chart switch in `web/src/pages/work/ModelViewPage.tsx` draws, from
+  the recorded `chart.kind`: `gains` and `roc_gains` (the same recorded curve), `forecast`, `segments`, and since
+  milestone 51 `confusion` (actual class against named class, the share of each row shaded, with the share named right
+  and the most common mistake in words), `saliency` (up to six images, each with its heat map, which a switch hides)
+  and `clip_frames` (up to six clips, each frame with its time and its share of the score, the top frame marked). The
+  components live in `web/src/components/charts/`. A model may record more charts in `charts`, drawn in the same card.
+  A chart with no data for its kind draws nothing, and the page lists what is absent as before.
 
 ### Proofs (lane P)
 

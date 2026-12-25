@@ -115,7 +115,7 @@ days, tests included.
 | 51r | Registry, health and the ModelView builder (planned) | model packages that follow CEAP's moves, lineage both ways, embedding drift | 5-7 (estimate) | 51i |
 | 51a | Customer SageMaker apps (planned) | your own SageMaker training job or endpoint as a candidate | 6-9 (estimate) | 51i |
 | 51q | Self-checks (planned) | CEAP finds a wrong backend, an unseparated winner or a missing resource | 4-6 (estimate) | 51j, 51r |
-| 51w | Web pages (planned) | the recipe page names the rule, split, candidates and winner; Settings shows quotas and the compute budget | 4-6 (estimate) | 51i |
+| 51w | Web pages (built 2026-12-25 on dev; the pages read the API fields as the integrator adds them, and draw real cards once lanes J and R record them) | the recipe page names the rule, split, candidates and winner; Settings shows quotas and the compute budget; Columns shows each column's kind of input; the model page draws confusion, saliency and clip frames charts | 4-6 (estimate) | 51i |
 | 51p | Proofs (planned) | text, image and video proofs on public data nobody tuned for | 7-10 (estimate) | 51k, 51e, 51s, 51j, 51v, 51r, 51w |
 
 Milestone 27 is built next, before 19; the specs keep their numbers.

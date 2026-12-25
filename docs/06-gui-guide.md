@@ -271,7 +271,13 @@ page. Each page has its own address, so you can share a link to it.
   bars for the model and the baseline; the chart for its kind (gains, ROC
   and precision from one recorded curve for a yes or no model, the backtest
   of what happened against the forecast, its range and the baseline for a
-  forecast, group sizes and what sets each group apart for a group model);
+  forecast, group sizes and what sets each group apart for a group model;
+  since milestone 51, a confusion table of actual class against the class
+  it named for a model with more than two classes, up to six scored images
+  with a heat map of the parts that drove each score (a switch hides the
+  heat map), and up to six scored video clips with the frames that drove
+  each score and their share of it; a model that records a second chart
+  shows it in the same card);
   what drives it; examples as counts per score group, never who; its
   versions as a timeline with why each was promoted or refused, and a
   compare view of any two; its health with the last training and scoring
@@ -569,7 +575,10 @@ with the share of key values that match and how alike the names are.
 **Columns and checks** shows **Roles CEAP tagged** under the meanings form: the
 role of each column, how sure CEAP is and whether rules, a Titan
 embedding or the language model tagged it. Fix a wrong role in the
-meanings form.
+meanings form. Since milestone 51, once the profile has read each
+column's kind of input, Columns and checks names the columns CEAP reads
+as free text, images or video, with why, counts the rest as table values,
+and the meanings form gains a **Kind of input** column.
 
 ![Questions CEAP asked about this data](images/gui/dataset-questions.png)
 
@@ -794,7 +803,12 @@ turns the agent on or off (off by default; the approvers group only) and
 shows today's spend against the $0.25 daily budget and the share of
 proposals accepted in the last 30 days. When the agent is on, each failed
 run on Home gets a proposal under it: what happened, why, one suggested
-change, Accept (opens the page to make the change) and Dismiss. **About** shows the stage,
+change, Accept (opens the page to make the change) and Dismiss. **Compute**
+(milestone 51) shows the stage compute budget the owner set in the stage
+settings (`limits.computeUsd`), or says that with none set no SageMaker
+training, Bedrock batch or endpoint task starts, and lists each service
+quota CEAP needs with what this account has, what CEAP needs and what to
+ask for when it is short. CEAP never asks for a quota by itself. **About** shows the stage,
 the version, the API status and **What CEAP can do**: each step of both
 loops with Built, Partly built or Not built yet, and what is planned.
 
@@ -849,7 +863,7 @@ may not read shows its value with "(source in another unit)" and no
 source button.
 
 The gear in the top bar opens Settings with **Agent access**,
-**Operations agent**, **Organization** and **About**.
+**Operations agent**, **Organization**, **Compute** and **About**.
 
 ![Models](images/gui/models.png)
 

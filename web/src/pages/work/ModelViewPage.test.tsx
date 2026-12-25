@@ -4,6 +4,7 @@ import { buildDemoHandlers } from '../../demo/handlers';
 import { DEMO_MODEL_VIEW } from '../../demo/modelView';
 import { expectNoSeriousIssues } from '../../test/a11y';
 import { API, renderApp, server, useMockServer } from '../../test/render';
+import { CHART_CARDS, CONFUSION_CARD, SALIENCY_CARD } from '../../components/charts/fixtures';
 import type { ModelRow } from './docQueries';
 import { modelLink, sortModels } from './ModelsPage';
 
@@ -70,4 +71,22 @@ test('the Models page shows the verdict chip and folds test and hidden models aw
   expect(screen.getByText('Test and hidden models (1)')).toBeInTheDocument();
   expect(screen.getByText('Trial: folded because its recipe is test work.')).toBeInTheDocument();
   expect(DEMO_MODEL_VIEW.checks).toEqual([]);
+});
+
+test.each(CHART_CARDS.map((c) => [c.chart.kind, c] as const))('a %s card draws its chart on the same model page', async (_kind, card) => {
+  server.use(http.get(`${API}/models/:name/view`, () => HttpResponse.json(card)));
+  const { container } = renderApp(`/models/${encodeURIComponent(card.ref)}`);
+  expect(await screen.findByRole('heading', { level: 1, name: card.title })).toBeInTheDocument();
+  const chart = screen.getByRole('heading', { name: 'The chart for this kind of model' }).closest('.card') as HTMLElement;
+  expect(within(chart).getByText('Drawn from the judge step test rows.')).toBeInTheDocument();
+  expect(chart.querySelector('.confusion, .saliency, .clips')).not.toBeNull();
+  await expectNoSeriousIssues(container);
+});
+
+test('a second recorded chart draws under the first in the same card', async () => {
+  server.use(http.get(`${API}/models/:name/view`, () => HttpResponse.json({ ...CONFUSION_CARD, charts: [SALIENCY_CARD.chart] })));
+  const { container } = renderApp('/models/x%40f');
+  expect(await screen.findByText(/The most common mistake reads beta as alpha/)).toBeInTheDocument();
+  expect(container.querySelectorAll('.model-chart')).toHaveLength(2);
+  expect(container.querySelector('.saliency')).not.toBeNull();
 });

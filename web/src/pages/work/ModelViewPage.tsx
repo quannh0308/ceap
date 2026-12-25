@@ -11,12 +11,16 @@ import { useChartColors } from '../../ui/chartTheme';
 import { Banner, Card, ErrorState, PageHeader, Skeleton } from '../../ui/Surfaces';
 import { HEALTH_WORDS } from './docQueries';
 import { buildForecastOption, buildGainsOption, buildPrecisionOption, buildRocOption, type CurvePoint, type ForecastPoint } from './modelCharts';
+import { ClipFrames, type Clip } from '../../components/charts/ClipFrames';
+import { Confusion, type ConfusionData } from '../../components/charts/Confusion';
+import { Saliency, type Shot } from '../../components/charts/Saliency';
 
 import './modelView.css';
 
 const Chart = lazy(() => import('../../ui/Chart'));
 
-export type ModelView = components['schemas']['ModelView'];
+type ViewChart = NonNullable<components['schemas']['ModelView']['chart']> & { confusion?: ConfusionData; images?: Shot[]; clips?: Clip[] };
+export type ModelView = components['schemas']['ModelView'] & { chart?: ViewChart; charts?: ViewChart[] };
 type Verdict = NonNullable<ModelView['verdict']>;
 type Version = components['schemas']['ModelViewVersion'];
 type Group = components['schemas']['ModelExampleGroup'];
@@ -130,8 +134,8 @@ function ForecastChart({ points, baseline }: { points: ForecastPoint[]; baseline
   );
 }
 
-function Segments({ v }: { v: ModelView }) {
-  const segs = v.chart?.segments ?? [];
+function Segments({ c, v }: { c: ViewChart; v: ModelView }) {
+  const segs = c.segments ?? [];
   return (
     <ul className="model-segments">
       {segs.map((s) => (
@@ -146,23 +150,34 @@ function Segments({ v }: { v: ModelView }) {
   );
 }
 
-const CHARTS: Record<string, (v: ModelView, baseline: string) => JSX.Element | null> = {
-  gains: (v, baseline) => (v.chart?.curve?.length ? <GainsCharts curve={v.chart.curve} baseline={baseline} /> : null),
-  forecast: (v, baseline) => (v.chart?.forecast?.length ? <><p className="muted">{v.chart.measure}</p><ForecastChart points={v.chart.forecast} baseline={baseline} /></> : null),
-  segments: (v) => <Segments v={v} />,
+const gains = (c: ViewChart, baseline: string) => (c.curve?.length ? <GainsCharts curve={c.curve} baseline={baseline} /> : null);
+
+const CHARTS: Record<string, (c: ViewChart, v: ModelView, baseline: string) => JSX.Element | null> = {
+  gains: (c, _v, baseline) => gains(c, baseline),
+  roc_gains: (c, _v, baseline) => gains(c, baseline),
+  forecast: (c, _v, baseline) => (c.forecast?.length ? <><p className="muted">{c.measure}</p><ForecastChart points={c.forecast} baseline={baseline} /></> : null),
+  segments: (c, v) => <Segments c={c} v={v} />,
+  confusion: (c) => (c.confusion ? <Confusion data={c.confusion} /> : null),
+  saliency: (c) => (c.images?.length ? <Saliency shots={c.images} /> : null),
+  clip_frames: (c) => (c.clips?.length ? <ClipFrames clips={c.clips} /> : null),
 };
 
-function ChartBody({ v }: { v: ModelView }) {
-  const draw = CHARTS[v.chart?.kind ?? ''];
-  return draw ? draw(v, v.verdict?.baselineName ?? 'the baseline') : null;
+function ChartBody({ c, v }: { c: ViewChart; v: ModelView }) {
+  const draw = CHARTS[c.kind ?? ''];
+  return draw ? draw(c, v, v.verdict?.baselineName ?? 'the baseline') : null;
 }
 
 function ChartCard({ v }: { v: ModelView }) {
-  if (!v.chart) return null;
+  const charts = [v.chart, ...(v.charts ?? [])].filter((c): c is ViewChart => !!c);
+  if (charts.length === 0) return null;
   return (
     <Card title="The chart for this kind of model">
-      <Suspense fallback={<Skeleton label="Drawing the chart" />}><ChartBody v={v} /></Suspense>
-      {v.chart.source && <p className="muted">Drawn from {v.chart.source}.</p>}
+      {charts.map((c, i) => (
+        <div key={`${c.kind ?? 'chart'}-${i}`} className="model-chart">
+          <Suspense fallback={<Skeleton label="Drawing the chart" />}><ChartBody c={c} v={v} /></Suspense>
+          {c.source && <p className="muted">Drawn from {c.source}.</p>}
+        </div>
+      ))}
     </Card>
   );
 }

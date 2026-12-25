@@ -1426,9 +1426,21 @@ Lane A fills this.
 
 Lane Q fills this.
 
-#### Web pages (lane W)
+#### Web pages (lane W, built 2026-12-25)
 
-Lane W fills this.
+- **Pages.** Columns and checks reads `inputKind` from the column profile (`DatasetColumns.tsx`); the recipe page reads
+  `RecipeDetail.backend` for the rule, split, candidates and winner (`RecipePage.tsx`); Settings > Compute reads
+  `GET /settings/compute` (`SettingsPage.tsx`). None adds a route, so the MCP tool tables do not change.
+- **Model page charts.** `ModelViewPage.tsx` keys its chart switch on `ModelViewChart.kind` and draws `confusion`,
+  `saliency` and `clip_frames` with `web/src/components/charts/{Confusion,Saliency,ClipFrames}.tsx` beside AX's
+  gains, forecast and segments charts, plus any extra charts in `ModelView.charts`. The charts are plain HTML and CSS
+  (no chart library), so they read with a screen reader as tables, images with alt text and lists.
+- **Images.** The web stack's content security policy allows images from the site itself and `data:` URIs only, so a
+  card's thumbnails and heat maps must arrive as `data:` URIs or through the site's own origin; a signed S3 URL is
+  blocked by the browser.
+- **Fixture cards.** `web/src/components/charts/fixtures.ts` holds one card per new chart kind. The unit tests and
+  `web/e2e/dev.kinds.spec.ts` (on a live stage, with the model view answer replaced by each fixture) draw them, so the
+  pages are checked before lanes J and R record real cards.
 
 #### Proofs (lane P)
 
