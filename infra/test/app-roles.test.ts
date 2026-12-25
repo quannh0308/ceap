@@ -72,6 +72,7 @@ test('blockrun calls an owner endpoint only when it is tagged and never creates,
   expect(call.Condition).toEqual({ Null: { [`aws:ResourceTag/${APP_ENDPOINT_TAG}`]: 'false' } });
   expect(text(bySid('ReadWindowExports').Resource)).toContain('/sagemaker/*');
   expect(text(bySid('ListWindowExports').Condition)).toContain('sagemaker/*');
+  expect(text(bySid('ReadAppOutputs').Resource)).toContain('/app-runs/*');
   const never = bySid('NeverCallCeapEndpoints');
   expect(never.Effect).toBe('Deny');
   expect(never.Resource).toBe(`arn:aws:sagemaker:${testConfig.region}:${testConfig.account}:endpoint/ceap-*`);
