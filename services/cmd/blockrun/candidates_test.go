@@ -13,7 +13,7 @@ import (
 func pinned(t *testing.T, train string) *runner.BlockInput {
 	t.Helper()
 	settings := json.RawMessage(train)
-	r := mr.Recipe{RecipeID: "pinned", Purpose: mr.PurposeClassify, Blocks: map[string]mr.Block{mr.BlockTrain: {Source: mr.SourceDefault, Version: 1, Settings: settings}}}
+	r := mr.Recipe{RecipeID: "pinned", Family: "fam-1", Purpose: mr.PurposeClassify, Blocks: map[string]mr.Block{mr.BlockTrain: {Source: mr.SourceDefault, Version: 1, Settings: settings}}}
 	return &runner.BlockInput{Recipe: r, Main: &runner.Envelope{Counts: runner.Counts{Out: 20_000}, Data: map[string]any{"columns": []any{"a", "b"}}}}
 }
 
@@ -28,7 +28,8 @@ func TestAPinnedSageMakerRunOnAFixtureStageFitsOneFixtureCandidate(t *testing.T)
 		t.Fatalf("want a 2-hour ml.m5.xlarge estimate on the fixture task, got %+v", c)
 	}
 	var choice mr.Choice
-	if err := json.Unmarshal([]byte(plan.JudgeArgs["--backend"]), &choice); err != nil || choice.Rows != 20_000 || choice.Bytes != 320_000 || plan.JudgeArgs["--entry"] != judgeEntry {
+	if err := json.Unmarshal([]byte(plan.JudgeArgs["--backend"]), &choice); err != nil || choice.Rows != 20_000 || choice.Bytes != 320_000 || plan.JudgeArgs["--entry"] != judgeEntry ||
+		plan.JudgeArgs["--family"] != "fam-1" {
 		t.Fatalf("the judge step gets the rule's answer: %+v %v", plan.JudgeArgs, err)
 	}
 }

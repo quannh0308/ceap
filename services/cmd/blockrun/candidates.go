@@ -100,7 +100,7 @@ func trainCandidates(_ context.Context, b *runner.BlockInput) (runner.Plan, erro
 	if err != nil {
 		return runner.Plan{}, err
 	}
-	plan.JudgeArgs = map[string]string{"--entry": judgeEntry, "--backend": string(raw)}
+	plan.JudgeArgs = map[string]string{"--entry": judgeEntry, "--backend": string(raw), "--family": b.Recipe.Family}
 	return plan, nil
 }
 
