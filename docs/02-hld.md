@@ -1654,7 +1654,7 @@ a version that fails its gate names no winner, so it gets none.
   or gets no answer is tried up to 4 times, about 1, 2 and 4 seconds apart with jitter.
 - **Version to package.** When the sync makes or finds a version's package it writes the package ARN once on the
   version's `MODEL#` record (`packageArn`, the one field a stored version gains later), so the version's lineage and
-  its model page name the package.
+  its model page name the package. A link that fails is reported and does not stop the approvals of that check.
 - **When it runs.** After each stored move, the post-move hook invokes the function without waiting; a failed hook
   never undoes the move. A daily rule (03:30 UTC) runs every recipe with a package group. The function reserves no
   concurrency, which a new account with a Lambda limit of 10 cannot grant, so two runs can overlap: each package

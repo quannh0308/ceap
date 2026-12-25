@@ -73,7 +73,7 @@ export class RegistrySync extends Construct {
     }));
     role.addToPolicy(new iam.PolicyStatement({
       sid: 'LinkVersionPackage', actions: ['dynamodb:UpdateItem'], resources: [table],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPE#*'] }, 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['packageArn'] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPE#*'] }, 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'packageArn'] } },
     }));
     role.addToPolicy(new iam.PolicyStatement({
       sid: 'ModelPackages',

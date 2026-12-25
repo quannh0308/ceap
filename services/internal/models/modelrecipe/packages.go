@@ -223,19 +223,27 @@ func (g *Registry) Sync(ctx context.Context, recipeID string) (SyncReport, error
 	if err != nil {
 		return rep, err
 	}
-	var reverts []string
-	var failed error
+	reverts, err := g.syncVersions(ctx, &rep, serving, found)
+	return rep, errors.Join(err, g.recordDrift(ctx, models, recipeID, reverts))
+}
+
+// syncVersions syncs each serving version and links it to its package. The first failed sync stops the rest; a failed
+// link is reported and the next version still syncs.
+func (g *Registry) syncVersions(ctx context.Context, rep *SyncReport, serving []*Model, found []Package) (reverts []string, err error) {
+	var unlinked []error
 	for _, m := range serving {
-		line, err := g.syncVersion(ctx, &rep, m, found)
+		line, arn, err := g.syncVersion(ctx, rep, m, found)
 		if err != nil {
-			failed = err
-			break
+			return reverts, errors.Join(append(unlinked, err)...)
 		}
 		if line != "" {
 			reverts = append(reverts, line)
 		}
+		if err := g.link(ctx, rep, m, arn); err != nil {
+			unlinked = append(unlinked, err)
+		}
 	}
-	return rep, errors.Join(failed, g.recordDrift(ctx, models, recipeID, reverts))
+	return reverts, errors.Join(unlinked...)
 }
 
 // servingModels are the versions SageMaker serves; every other SageMaker version is listed as skipped with why.
@@ -251,33 +259,31 @@ func servingModels(models []Model, rep *SyncReport) []*Model {
 	return serving
 }
 
-func (g *Registry) syncVersion(ctx context.Context, rep *SyncReport, m *Model, found []Package) (string, error) {
+// syncVersion makes one version's package follow CEAP and returns the revert line, if any, and the package's ARN.
+func (g *Registry) syncVersion(ctx context.Context, rep *SyncReport, m *Model, found []Package) (line, arn string, err error) {
 	want := desiredApproval(m, rep.Champion)
 	words := approvalWords(want, m, rep.Champion)
 	i := slices.IndexFunc(found, func(p Package) bool { return p.Version == m.Version })
 	if i < 0 {
 		url, _ := packaged(m)
-		arn, err := g.Packages.Create(ctx, PackageSpec{Group: rep.Group, RecipeID: rep.RecipeID, Version: m.Version, Image: m.ImageDigest, ModelDataURL: url, Status: want, Description: words})
+		arn, err = g.Packages.Create(ctx, PackageSpec{Group: rep.Group, RecipeID: rep.RecipeID, Version: m.Version, Image: m.ImageDigest, ModelDataURL: url, Status: want, Description: words})
 		if err != nil {
-			return "", err
+			return "", "", err
 		}
 		rep.Created = append(rep.Created, m.Version)
-		return "", g.link(ctx, rep, m, arn)
+		return "", arn, nil
 	}
 	p := &found[i]
-	if err := g.link(ctx, rep, m, p.Arn); err != nil {
-		return "", err
-	}
 	if p.Status == want && setByCEAP(p.Description) == want {
-		return "", nil
+		return "", p.Arn, nil
 	}
 	ours := setByCEAP(p.Description)
 	if err := g.Packages.SetApproval(ctx, p.Arn, want, words); err != nil {
-		return "", err
+		return "", "", err
 	}
 	if ours == "" || ours == p.Status {
 		rep.Moved = append(rep.Moved, m.Version)
-		return "", nil
+		return "", p.Arn, nil
 	}
 	rep.Reverted = append(rep.Reverted, m.Version)
 	when := ""
@@ -286,7 +292,7 @@ func (g *Registry) syncVersion(ctx context.Context, rep *SyncReport, m *Model, f
 	}
 	_, why, _ := strings.Cut(words, ": ")
 	return fmt.Sprintf("The SageMaker package of model version %d was set to %s outside CEAP%s. CEAP set it back to %s: %s",
-		m.Version, p.Status, when, want, why), nil
+		m.Version, p.Status, when, want, why), p.Arn, nil
 }
 
 // link records a version's package on its MODEL# record once, so the version names its package.
