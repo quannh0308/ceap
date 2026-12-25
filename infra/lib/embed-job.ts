@@ -110,7 +110,7 @@ export class EmbedJob extends Construct {
       defaultArguments: {
         '--datalake-formats': 'iceberg',
         '--extra-py-files': library.s3ObjectUrl,
-        '--extra-files': patterns.s3ObjectUrl,
+        '--personal_patterns': patterns.s3ObjectUrl,
         '--additional-python-modules': `${SKLEARN},${LANGUAGE_DETECTOR}`,
         '--catalog': TABLE_CATALOG,
         '--catalog_id': `${config.account}:${TABLE_CATALOG}/ceap-${config.stage}-tables`,

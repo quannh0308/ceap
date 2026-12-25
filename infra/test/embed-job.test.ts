@@ -14,7 +14,7 @@ test('the Glue job ships the one personal patterns file beside the code and pins
   template.hasResourceProperties('AWS::Glue::Job', {
     Name: 'ceap-test-embed',
     SecurityConfiguration: 'ceap-test-glue',
-    DefaultArguments: Match.objectLike({ '--extra-files': Match.anyValue(), '--additional-python-modules': Match.stringLikeRegexp(LANGUAGE_DETECTOR.replace(/\./g, '\\.')) }),
+    DefaultArguments: Match.objectLike({ '--personal_patterns': Match.anyValue(), '--additional-python-modules': Match.stringLikeRegexp(LANGUAGE_DETECTOR.replace(/\./g, '\\.')) }),
   });
 });
 

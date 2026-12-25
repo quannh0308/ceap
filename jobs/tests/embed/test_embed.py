@@ -260,3 +260,40 @@ def test_pack_round_trips() -> None:
     a = np.arange(5, dtype=np.float32)
     assert np.array_equal(models.unpack(models.pack(a)), a)
     assert io
+
+
+def test_glue_drops_empty_values_and_the_args_still_parse() -> None:
+    a = job.parse_args(
+        [
+            "--step",
+            "prepare",
+            "--family",
+            "f",
+            "--run_id",
+            "r",
+            "--input",
+            "s3://b/x.jsonl",
+            "--columns",
+            "t:text",
+            "--artifacts_bucket",
+            "b",
+            "--state_table",
+            "s",
+            "--invoke_max",
+            "--ref_groups",
+            "--JOB_ID",
+            "j",
+        ]
+    )
+    run = job.build_run(a)
+    assert (run.invoke_max, run.ref_groups, run.key_column) == (job.INVOKE_MAX, "", "key")
+
+
+def test_the_patterns_file_is_fetched_and_used(tmp_path: Any, monkeypatch: Any) -> None:
+    from ceap_jobs.personal import detect
+
+    s3 = FakeS3()
+    s3.put_object("b", "a/p.json", detect.REPO_PATTERNS.read_bytes())
+    monkeypatch.setenv(detect.PATTERNS_ENV, "unset")
+    job.fetch_patterns(s3, "s3://b/a/p.json", str(tmp_path / "p.json"))
+    assert detect.find_patterns_file() == tmp_path / "p.json"

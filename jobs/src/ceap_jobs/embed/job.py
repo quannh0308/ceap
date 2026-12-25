@@ -7,6 +7,7 @@ embedding_share drift items.
 import argparse
 import io
 import json
+import os
 import time
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass, field
@@ -17,9 +18,10 @@ import numpy as np
 
 from ceap_jobs.embed import calls, ledger, models, understand
 from ceap_jobs.embed.models import Value, Vec
-from ceap_jobs.personal.detect import mask_text
+from ceap_jobs.personal.detect import PATTERNS_ENV, mask_text
 
 INVOKE_MAX = 5000
+PATTERNS_LOCAL = "/tmp/ceap-personal-patterns.json"
 BATCH_MIN = 100
 BATCH_FLOOR_USD = 0.01
 NAME_USD_PER_1K = (0.001, 0.005)
@@ -343,6 +345,14 @@ def read_ref(c: Clients, uri: str) -> dict[str, Any]:
     return {f["column"]: f for f in body["columns"] if f.get("groups")}
 
 
+def fetch_patterns(s3: Any, uri: str, into: str = PATTERNS_LOCAL) -> None:
+    """The shared personal patterns file, copied from S3: the same file Go embeds."""
+    u = urlparse(uri)
+    with open(into, "wb") as f:
+        f.write(s3.get_object(Bucket=u.netloc, Key=u.path.lstrip("/"))["Body"].read())
+    os.environ[PATTERNS_ENV] = into
+
+
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
     p = argparse.ArgumentParser(prog="ceap-embed")
     for n in (
@@ -362,8 +372,9 @@ def parse_args(argv: Sequence[str]) -> argparse.Namespace:
         "--catalog",
         "--catalog_id",
         "--warehouse",
+        "--personal_patterns",
     ):
-        p.add_argument(n, default="")
+        p.add_argument(n, default="", nargs="?", const="")
     args, _ = p.parse_known_args(argv)
     return args
 
@@ -390,6 +401,8 @@ def main(argv: Sequence[str]) -> dict[str, Any]:
 
     a = parse_args(argv)
     run = build_run(a)
+    if a.personal_patterns:
+        fetch_patterns(boto3.client("s3"), a.personal_patterns)
     spark = build_session(
         "ceap-embed",
         Catalog(a.catalog or "s3tablescatalog", a.catalog_id or None, a.warehouse or None),
