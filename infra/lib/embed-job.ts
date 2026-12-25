@@ -16,6 +16,8 @@ import { WORDS_PROFILE, WORDS_MODEL, ASK_PROFILE_REGIONS } from './understanding
 export const TEXT_EMBED_MODEL = 'amazon.titan-embed-text-v2:0';
 export const MEDIA_EMBED_MODEL = 'amazon.nova-2-multimodal-embeddings-v1:0';
 export const LANGUAGE_DETECTOR = 'lingua-language-detector==2.1.1';
+/** BOTO3 is pinned because the Glue image's boto3 has no async invoke. */
+export const BOTO3 = 'boto3==1.44.22';
 export const EMBED_PREFIX = 'embed/';
 export const EMBED_RUN_MINUTES = 120;
 export const BATCH_TIMEOUT_HOURS = 24;
@@ -111,7 +113,7 @@ export class EmbedJob extends Construct {
         '--datalake-formats': 'iceberg',
         '--extra-py-files': library.s3ObjectUrl,
         '--personal_patterns': patterns.s3ObjectUrl,
-        '--additional-python-modules': `${SKLEARN},${LANGUAGE_DETECTOR}`,
+        '--additional-python-modules': `${SKLEARN},${LANGUAGE_DETECTOR},${BOTO3}`,
         '--catalog': TABLE_CATALOG,
         '--catalog_id': `${config.account}:${TABLE_CATALOG}/ceap-${config.stage}-tables`,
         '--warehouse': `s3://${artifactsBucketName(config)}/warehouse/`,
@@ -143,7 +145,7 @@ export class EmbedJob extends Construct {
             ...ASK_PROFILE_REGIONS.map((r) => `arn:aws:bedrock:${r}::foundation-model/${WORDS_MODEL}`),
           ],
         }),
-        new iam.PolicyStatement({ actions: ['bedrock:GetAsyncInvoke'], resources: [arn('bedrock', 'async-invoke/*')] }),
+        new iam.PolicyStatement({ sid: 'AsyncInvoke', actions: ['bedrock:InvokeModel', 'bedrock:GetAsyncInvoke'], resources: [arn('bedrock', 'async-invoke/*')] }),
         new iam.PolicyStatement({
           actions: ['dynamodb:UpdateItem'], resources: [arn('dynamodb', `table/${stateTableName(config)}`)],
           conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['COST#*'] } },

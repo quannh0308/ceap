@@ -19,6 +19,9 @@ class Body:
     def read(self) -> bytes:
         return self.raw
 
+    def iter_lines(self) -> Any:
+        return iter(self.raw.splitlines())
+
 
 class FakeS3:
     def __init__(self) -> None:
@@ -250,7 +253,7 @@ def test_batch_output_errors_are_counted() -> None:
     v = Value("k", "c", models.TEXT, text="x")
     v.hash = models.content_hash(v)
     done, bad = calls.read_batch_output(
-        json.dumps({"recordId": "r0000000000", "error": {"errorMessage": "bad"}}),
+        [json.dumps({"recordId": "r0000000000", "error": {"errorMessage": "bad"}})],
         {"r0000000000": v.hash},
         {v.hash: v},
     )

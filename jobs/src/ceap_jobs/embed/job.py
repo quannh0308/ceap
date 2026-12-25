@@ -6,6 +6,7 @@ embedding_share drift items.
 
 import argparse
 import io
+import itertools
 import json
 import os
 import re
@@ -22,6 +23,7 @@ from ceap_jobs.embed.models import Value, Vec
 from ceap_jobs.personal.detect import PATTERNS_ENV, mask_text
 
 INVOKE_MAX = 5000
+OUTPUT_CHUNK = 5000
 PATTERNS_LOCAL = "/tmp/ceap-personal-patterns.json"
 BATCH_MIN = 100
 BATCH_FLOOR_USD = 0.01
@@ -219,12 +221,13 @@ def collect_batch(
         if not outs:
             raise RuntimeError(f"the batch job for {job['model']} wrote no output under {base}out/")
         for key in outs:
-            body = c.s3.get_object(Bucket=run.bucket, Key=key)["Body"].read().decode()
-            done, bad = calls.read_batch_output(body, ids, by_hash)
-            added += cache.append(done)
-            usd += sum(e.usd for e in done)
-            tokens += sum(len(e.value.text) // models.CHARS_PER_TOKEN for e in done)
-            failed += bad
+            lines = c.s3.get_object(Bucket=run.bucket, Key=key)["Body"].iter_lines()
+            while chunk := list(itertools.islice(lines, OUTPUT_CHUNK)):
+                done, bad = calls.read_batch_output(chunk, ids, by_hash)
+                added += cache.append(done)
+                usd += sum(e.usd for e in done)
+                tokens += sum(len(e.value.text) // models.CHARS_PER_TOKEN for e in done)
+                failed += bad
     ledger.add_embed_spend(c.db, run.state_table, run.family, tokens, usd, added)
     return {
         "batchEmbedded": added,

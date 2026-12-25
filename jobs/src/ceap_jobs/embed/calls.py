@@ -4,7 +4,7 @@ large sets.
 
 import json
 import time
-from collections.abc import Callable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
 from typing import Any
@@ -146,11 +146,11 @@ def batch_lines(values: Sequence[Value]) -> tuple[bytes, dict[str, str]]:
 
 
 def read_batch_output(
-    body: str, ids: dict[str, str], by_hash: dict[str, Value]
+    lines: Iterable[str | bytes], ids: dict[str, str], by_hash: dict[str, Value]
 ) -> tuple[list[Embedded], list[str]]:
     done: list[Embedded] = []
     failed: list[str] = []
-    for line in body.splitlines():
+    for line in lines:
         if not line.strip():
             continue
         rec = json.loads(line)
