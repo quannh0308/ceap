@@ -22,7 +22,7 @@ tool `explain_dataset` (milestone 9) and the GUI form (milestone 13).
 - **Categorical-safe column**: a `string` or `boolean` column with at most
   50 distinct values, no PII detector hit and not marked PII.
 - **Masked value**: a value with each letter replaced by `a` or `A` and
-  each digit by `9`, cut to 24 characters.
+  each digit by `#`, cut to 24 characters.
 - **Schema proposal**: the entity key, time column, PII columns and
   meanings that CEAP suggests, with its source `llm`, `rules` or
   `previous`.

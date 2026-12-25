@@ -50,7 +50,7 @@ func TestGetRunIncludesAPageOfGaps(t *testing.T) {
 	tests := []struct {
 		name, subject string
 		pii           bool
-	}{{"plain subject", "85123A", false}, {"pii subject", "99999A", true}}
+	}{{"plain subject", "85123A", false}, {"pii subject", "#####A", true}}
 	for _, tt := range tests {
 		code, body := serve(t, gapDeps(tt.pii, gapQueries{rows: rows}), http.MethodGet, "/runs/"+testRunID+"?include=gaps&limit=1", "")
 		first := readFirstGap(t, body)

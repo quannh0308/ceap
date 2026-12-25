@@ -895,7 +895,11 @@ the pack its own data suggests, never shop by default. Full rules:
   raw values (the executor, the match job) reads one dataset's table only,
   through the role `ceap-<stage>-personal-read` and a session tagged with
   that dataset.
-  Every Bedrock call passes the prompt guard.
+  Every Bedrock call passes the prompt guard. A sample value sent to the
+  model is masked to its shape first: each letter becomes `a` or `A` and
+  each digit `#`, so `2017-10-02 10:56` is sent as `####-##-## ##:##`.
+  A shape holds no digit, so the guard never reads one as a phone, card or
+  date and never refuses a reading because of it.
 
 Routes: `GET /packs`, `GET` and `PUT /families/{id}/packs`. MCP read tool:
 `list_packs`.

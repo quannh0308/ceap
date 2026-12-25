@@ -16,7 +16,7 @@ const (
 	MaxSafeDistinct  = 50
 	SchemaToolName   = "propose_schema"
 	schemaSystemText = "You label the columns of one tabular dataset. You see a column profile, at most 20 sample rows and a facts block that CEAP computed. " +
-		"Masked values replace each letter with a or A and each digit with 9. " +
+		"Masked values replace each letter with a or A and each digit with #. " +
 		"Pick the entity key (one or two columns that name the subject a row is about), the time column that orders events, " +
 		"the columns that hold personal data, and a meaning of at most 60 characters for each column. " +
 		"Give 2 to 4 reasons: why you chose the key, the time column and the personal data, each naming the columns and the evidence. " +
@@ -70,7 +70,7 @@ func MaskValue(v string) string {
 		}
 		switch {
 		case unicode.IsDigit(r):
-			out = append(out, '9')
+			out = append(out, '#')
 		case unicode.IsUpper(r):
 			out = append(out, 'A')
 		case unicode.IsLetter(r):

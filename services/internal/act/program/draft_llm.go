@@ -19,7 +19,7 @@ const fence = "```"
 func buildDraftSystemText() string {
 	return "You write one CEAP program for one dataset: a YAML spec and one gap SQL query. " +
 		"You see the dataset id, the goal, the confirmed schema, a column profile and at most 20 sample rows. " +
-		"Masked values replace each letter with a or A and each digit with 9.\n" +
+		"Masked values replace each letter with a or A and each digit with #.\n" +
 		"The spec has these keys: program (a name that matches " + ProgramRule + "), dataset (the dataset id), " +
 		"gaps (gaps.sql), subject (one column that names what a gap is about), eligibility (exclude: names of boolean " +
 		"columns the SQL returns, true means the gap is not eligible; cooldown_days), actions (a list; kind is one of " +

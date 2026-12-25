@@ -223,7 +223,7 @@ Versions without `schemaStatus` read as `NONE`.
 | numeric, `timestamp` or `date`, not PII | masked | raw |
 | PII (detector, LLM or confirmed) | masked | dropped |
 
-`MaskValue("85123A")` returns `"99999A"`; `MaskValue("a.b@x.org")` returns
+`MaskValue("85123A")` returns `"#####A"`; `MaskValue("a.b@x.org")` returns
 `"a.a@a.aaa"`.
 
 ## Correctness Properties

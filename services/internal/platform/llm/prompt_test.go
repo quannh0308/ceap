@@ -6,15 +6,17 @@ import (
 	"testing"
 
 	"github.com/google/go-cmp/cmp"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/personal"
 )
 
 func text(v string) *string { return &v }
 
 func TestMaskValue(t *testing.T) {
 	tests := []struct{ in, want string }{
-		{"85123A", "99999A"},
+		{"85123A", "#####A"},
 		{"a.b@x.org", "a.a@a.aaa"},
-		{"+44 20 7946", "+99 99 9999"},
+		{"+44 20 7946", "+## ## ####"},
 		{"Über", "Aaaa"},
 		{"", ""},
 		{strings.Repeat("x", 30), strings.Repeat("a", 24)},
@@ -25,6 +27,21 @@ func TestMaskValue(t *testing.T) {
 				t.Fatalf("MaskValue(%q) = %q, want %q", tt.in, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestAMaskedShapeNeverReadsAsAPersonalValue(t *testing.T) {
+	stamps := []string{"2017-10-02 10:56:33", "2018-07-24 20:41:37", "1995-03-24", "+44 20 7946 0958", "0049 30 1234567", "e481f51cbdc54678b7cc49136f2d6af7"}
+	in := PromptInput{Columns: []Column{{Name: "at", Type: "string", RowCount: 99, DistinctCount: 99}}}
+	for _, v := range stamps {
+		in.Rows = append(in.Rows, []string{v})
+	}
+	p, err := BuildSchemaPrompt(in)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if kind, found := personal.FindInText(p.User); found {
+		t.Fatalf("the masked prompt reads as %s: %s", kind, p.User)
 	}
 }
 
@@ -47,10 +64,10 @@ func TestMaskColumnsFollowsThePolicy(t *testing.T) {
 		Columns: []Column{
 			in.Columns[0],
 			{Name: "description", Type: "string", DistinctCount: 401, Min: text("Aaa"), Max: text("Aaaa"), TopValues: []string{"Aaaa"}, Safe: true},
-			{Name: "price", Type: "double", DistinctCount: 344, Min: text("0.5"), Max: text("12.5"), Mean: text("3.4"), TopValues: []string{"9.99"}},
-			{Name: "customer_id", Type: "string", DistinctCount: 3, TopValues: []string{"A9"}, Safe: true, PII: true},
+			{Name: "price", Type: "double", DistinctCount: 344, Min: text("0.5"), Max: text("12.5"), Mean: text("3.4"), TopValues: []string{"#.##"}},
+			{Name: "customer_id", Type: "string", DistinctCount: 3, TopValues: []string{"A#"}, Safe: true, PII: true},
 		},
-		Rows: [][]string{{"Spain", "Aaaa", "9.99", "A9"}, {"France"}},
+		Rows: [][]string{{"Spain", "Aaaa", "#.##", "A#"}, {"France"}},
 	}
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("masked (-want +got):\n%s", diff)

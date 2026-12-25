@@ -48,7 +48,7 @@ func TestReadPageMasksSubjectsAndPages(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(page.Gaps) != 2 || page.Gaps[0].Subject != "99999A" || page.NextCursor != EncodeCursor("0b") || !page.Gaps[0].Eligible {
+	if len(page.Gaps) != 2 || page.Gaps[0].Subject != "#####A" || page.NextCursor != EncodeCursor("0b") || !page.Gaps[0].Eligible {
 		t.Fatalf("page = %+v", page)
 	}
 	last, err := ReadPage(context.Background(), q, PageRequest{RunID: "r", Cursor: page.NextCursor})
