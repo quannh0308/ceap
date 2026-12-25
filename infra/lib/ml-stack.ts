@@ -84,8 +84,8 @@ export class MlStack extends Stack {
     buildBlockRunAppStatements(props.artifacts).forEach((st) => this.recipes.blockRun.addToRolePolicy(st));
     new MlSchedules(this, 'Schedules', { config, stateMachine: this.stateMachine, scoreJobName: props.scoreJobName, programs: props.programs });
     this.network = new SageMakerNetwork(this, 'SageMakerNetwork', { config });
-    new SageMakerRoles(this, 'SageMakerRoles', { config });
-    new SageMakerTrain(this, 'SageMakerTrain', { config });
+    const smTrain = new SageMakerTrain(this, 'SageMakerTrain', { config, blockRun: this.recipes.blockRun });
+    new SageMakerRoles(this, 'SageMakerRoles', { config, train: smTrain, network: this.network, blockRun: this.recipes.blockRun });
     new Endpoints(this, 'Endpoints', { config });
     new AppRoles(this, 'AppRoles', { config });
     new EmbedJob(this, 'EmbedJob', { config });

@@ -87,4 +87,10 @@ def test_the_judge_entry_writes_every_candidate_as_not_judged_with_why() -> None
 
 def test_an_unknown_entry_is_refused() -> None:
     with pytest.raises(run.BlockError, match="no entry"):
-        run.entry_handlers("export")
+        run.entry_handlers("nothing")
+
+
+def test_the_export_entry_runs_the_train_block_through_the_window_export() -> None:
+    from ceap_jobs.deep.export import run_export
+
+    assert run.entry_handlers("export") == {"train": run_export}

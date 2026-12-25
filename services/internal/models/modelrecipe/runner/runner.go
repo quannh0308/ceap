@@ -63,6 +63,15 @@ type Handler struct {
 type Plan struct {
 	Candidates []CandidateTask
 	JudgeArgs  map[string]string
+	// Export is the Glue run that writes the training windows a SageMaker candidate reads, with its own arguments.
+	Export     *Gate
+	ExportArgs map[string]string
+}
+
+// Export is the export Glue run of a candidates train block: its gate and its job arguments.
+type Export struct {
+	Gate Gate              `json:"gate"`
+	Args map[string]string `json:"args"`
 }
 
 // CandidateTask is one item of the candidate Map: the task that fits it, its gate kind and estimate, and its job.
@@ -155,6 +164,7 @@ type Response struct {
 	// Candidates and Preflight are set on a candidates train block: the Map items and the whole run's estimate.
 	Candidates []CandidateTask `json:"candidates,omitempty"`
 	Preflight  *Gate           `json:"preflight,omitempty"`
+	Export     *Export         `json:"export,omitempty"`
 	Result     map[string]any  `json:"result,omitempty"`
 }
 
@@ -196,6 +206,11 @@ func (r *Runner) Handle(ctx context.Context, req Request) (Response, error) {
 
 func OutputKey(runID, block string) string {
 	return fmt.Sprintf("executions/%s/%s/output.json", runID, block)
+}
+
+// ExportKey is where a block's export Glue run writes its output, beside the block's own output.
+func ExportKey(runID, block string) string {
+	return fmt.Sprintf("executions/%s/%s/export.json", runID, block)
 }
 
 func (r *Runner) recipe(ctx context.Context, in mr.FlowInput) (mr.Recipe, error) {
@@ -303,6 +318,14 @@ func (r *Runner) prepareCandidates(ctx context.Context, req Request, h Handler, 
 	for i := range plan.Candidates {
 		total += plan.Candidates[i].USD
 		minutes = max(minutes, plan.Candidates[i].Minutes)
+	}
+	if plan.Export != nil {
+		args := r.glueArgs(req)
+		maps.Copy(args, h.Args)
+		maps.Copy(args, plan.ExportArgs)
+		args["--output_key"] = ExportKey(req.Input.RunID, req.Block)
+		resp.Export = &Export{Gate: *plan.Export, Args: args}
+		total += plan.Export.USD
 	}
 	resp.Kind, resp.Candidates = KindCandidates, plan.Candidates
 	resp.Preflight = &Gate{USD: total, Minutes: minutes, Step: "recipe " + req.Block + " candidates"}

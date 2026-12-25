@@ -110,7 +110,9 @@ test('the block runner starts the lists job only, to write the lists of a run in
 
 test('only the train flow has the candidate branch: a preflight, a Map that reserves, fits and settles, then the judge step', () => {
   const d = definition('train');
-  for (const state of ['Preflight', 'EachCandidate', 'ReadCandidate', 'ReserveCandidate', 'CandidateKind', 'TrainJob', 'CandidateTask', 'SettleCandidate', 'CandidateFailed', 'SettleFailedCandidate', 'CandidateRefused', 'JudgeArgs']) {
+  for (const state of ['Preflight', 'EachCandidate', 'ReadCandidate', 'ReserveCandidate', 'CandidateKind', 'TrainJob', 'CandidateTask', 'SettleCandidate', 'CandidateFailed', 'SettleFailedCandidate', 'CandidateRefused', 'JudgeArgs',
+    'ExportKind', 'GateExport', 'RunExport', 'SettleExport', 'SettleFailedExport', 'SlotPooled', 'TakeSlot', 'SlotWaitFailed', 'SlotHeld', 'ReleaseSlot',
+    'FailedSlotHeld', 'ReleaseFailedSlot']) {
     expect(d).toContain(`\\"${state}\\"`);
   }
   expect(d).toContain('arn:aws:states:::sagemaker:createTrainingJob.sync');
@@ -135,4 +137,12 @@ test('the train machine starts only stage training jobs and passes only family a
   });
   const passes = JSON.stringify(ml.findResources('AWS::IAM::Policy'));
   expect(passes).not.toMatch(/"iam:PassRole","Resource":"\*"/);
+});
+
+test('a pooled candidate waits up to 30 minutes for a SageMaker slot and an export runs the recipe job before the Map', () => {
+  const d = definition('train');
+  expect(d).toMatch(/\\"ErrorEquals\\":\[\\"SlotsBusy\\"\],\\"IntervalSeconds\\":60,\\"MaxAttempts\\":30,\\"BackoffRate\\":1/);
+  expect(d).toMatch(/RunExport[^{}]{1,12}\{[^{}]*glue:startJobRun\.sync/);
+  expect(d).toContain('$exists($prep.export)');
+  expect(d).toContain('$exists($item.pool)');
 });

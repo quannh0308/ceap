@@ -21,3 +21,8 @@ func takeSageMakerSlot(_ context.Context, _ *runner.TaskInput) (map[string]any, 
 func releaseSageMakerSlot(_ context.Context, _ *runner.TaskInput) (map[string]any, error) {
 	return nil, notBuilt("the SageMaker slot count")
 }
+
+// exportPlan is the gate and arguments of the Glue run that exports a SageMaker candidate's windows. Lane S builds it.
+func exportPlan(_ *runner.BlockInput) (gate *runner.Gate, args map[string]string) {
+	return nil, nil
+}

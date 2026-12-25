@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
+	"slices"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
@@ -83,6 +84,9 @@ func trainCandidates(_ context.Context, b *runner.BlockInput) (runner.Plan, erro
 			return runner.Plan{}, err
 		}
 		plan.Candidates = append(plan.Candidates, t)
+	}
+	if !fixtureTasks() && slices.ContainsFunc(choice.Candidates, func(c mr.Candidate) bool { return c.Backend == mr.BackendSageMaker }) {
+		plan.Export, plan.ExportArgs = exportPlan(b)
 	}
 	raw, err := json.Marshal(choice)
 	if err != nil {

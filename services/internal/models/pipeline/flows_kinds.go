@@ -635,8 +635,9 @@ var blockPersons = map[string]string{modelrecipe.BlockAccept: PersonAccept, mode
 // the run record, so the first step binds the start and every other state is hidden.
 var recipeMachineStates = []string{"Advance", "BlockKind", "Collect", "Done", "Failed", "Finish", "FinishFailed", "GateBlock", "GateGlueBlock", "Gated", "NextBlock", "OwnerUnit", "Park", "Parked", "Prepare", "Refused", "RunArm", "RunBlock", "RunGlue", "RunKind", "Settle", "Waiting"}
 
-// trainCandidateStates are the train machine's candidate branch: the preflight, the Map over candidates and the judge step.
-var trainCandidateStates = []string{"CandidateFailed", "CandidateKind", "CandidateRefused", "CandidateTask", "EachCandidate", "JudgeArgs", "Preflight", "ReadCandidate", "ReserveCandidate", "SettleCandidate", "SettleFailedCandidate", "TrainJob"}
+// trainCandidateStates are the train machine's candidate branch: the preflight, the export, the Map over candidates with
+// its slot lease, and the judge step.
+var trainCandidateStates = []string{"CandidateFailed", "CandidateKind", "CandidateRefused", "CandidateTask", "EachCandidate", "ExportKind", "FailedSlotHeld", "JudgeArgs", "Preflight", "ReadCandidate", "ReleaseFailedSlot", "ReleaseSlot", "ReserveCandidate", "GateExport", "RunExport", "SettleCandidate", "SettleExport", "SettleFailedCandidate", "SettleFailedExport", "SlotHeld", "SlotPooled", "SlotWaitFailed", "TakeSlot", "TrainJob"}
 
 func recipeTemplate(kind, flow string, blocks []string, triggers []TriggerTemplate) Template {
 	t := Template{Kind: kind, Title: "Recipe: " + recipeFlowTitles[kind], Triggers: triggers}

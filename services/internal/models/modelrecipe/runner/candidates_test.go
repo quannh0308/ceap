@@ -2,6 +2,7 @@ package runner
 
 import (
 	"context"
+	"math"
 	"strings"
 	"testing"
 
@@ -68,5 +69,30 @@ func TestATaskOpRunsItsTaskAndRefusesAnUnknownOne(t *testing.T) {
 	}
 	if _, err := g.r.Handle(context.Background(), Request{Op: OpTask, Task: "nothing"}); err == nil || !strings.Contains(err.Error(), "no code runs") {
 		t.Fatalf("an unknown task is refused, got %v", err)
+	}
+}
+
+func TestAnExportInThePlanIsAGatedGlueRunOfTheSameJobCountedInThePreflight(t *testing.T) {
+	g := newRig(t)
+	rec := loadFixture(t, "retail-repeat-buyers")
+	g.live(t, rec)
+	h := g.r.Handlers[mr.BlockTrain]
+	h.Kind, h.Job, h.USD, h.Minutes = KindGlue, "ceap-dev-recipe", 0.5, 30
+	h.Candidates = func(context.Context, *BlockInput) (Plan, error) {
+		return Plan{Candidates: []CandidateTask{{ID: "b", Task: "sagemaker_train", GateKind: "sagemaker", USD: 1.41, Minutes: 90}},
+			JudgeArgs: map[string]string{"--entry": "judge"},
+			Export:    &Gate{USD: 0.2, Minutes: 60, Step: "recipe train export"}, ExportArgs: map[string]string{"--entry": "export"}}, nil
+	}
+	g.r.Handlers[mr.BlockTrain] = h
+	key := OutputKey("r-e", mr.BlockTarget)
+	g.objects.Objects[key] = `{"contract":"target/1","block":"target","state":"passed","data":{}}`
+	in := mr.FlowInput{RecipeID: rec.RecipeID, Flow: mr.FlowTrain, RunID: "r-e", Trigger: mr.TriggerManual, RecipeVersion: 1}
+	prep, err := g.r.Handle(context.Background(), Request{Op: OpPrepare, Input: in, Block: mr.BlockTrain, Carry: map[string]string{mr.BlockTarget: key}})
+	if err != nil || prep.Export == nil || prep.Export.Gate.Step != "recipe train export" || prep.Export.Args["--entry"] != "export" || prep.Export.Args["--block"] != mr.BlockTrain ||
+		prep.Export.Args["--output_key"] != "executions/r-e/train/export.json" {
+		t.Fatalf("want the export as a gated run of the train block with its own entry, got %+v %v", prep.Export, err)
+	}
+	if prep.Args["--entry"] != "judge" || math.Abs(prep.Preflight.USD-1.61) > 1e-9 {
+		t.Fatalf("the judge keeps its entry and the preflight counts the export, got %v %+v", prep.Args, prep.Preflight)
 	}
 }

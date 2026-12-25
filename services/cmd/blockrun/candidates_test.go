@@ -33,14 +33,10 @@ func TestAPinnedSageMakerRunOnAFixtureStageFitsOneFixtureCandidate(t *testing.T)
 	}
 }
 
-func TestARunWithNoPinKeepsGlueAndASageMakerFitIsNotBuiltYet(t *testing.T) {
+func TestARunWithNoPinKeepsGlue(t *testing.T) {
 	plan, err := trainCandidates(context.Background(), pinned(t, `{}`))
 	if err != nil || len(plan.Candidates) != 0 {
 		t.Fatalf("no pin keeps today's Glue flow: %+v %v", plan, err)
-	}
-	_, err = trainCandidates(context.Background(), pinned(t, `{"backend":"sagemaker"}`))
-	if err == nil || !strings.Contains(err.Error(), "not built yet") {
-		t.Fatalf("a SageMaker fit says it is not built yet, got %v", err)
 	}
 }
 

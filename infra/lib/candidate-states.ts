@@ -4,6 +4,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
+import { RECIPE_RETRY, TRANSIENT_ERRORS } from './recipe-states';
 import { StageConfig } from './stage-config';
 
 /** The candidate Map runs at most this many fits at once; the SageMaker slots hold each instance type to its quota. */
@@ -12,6 +13,8 @@ export const CANDIDATE_CONCURRENCY = 4;
 export const CAPACITY_RETRY = { interval: 30, backoff: 4, attempts: 3 };
 export const CAPACITY_ERRORS = ['SageMaker.ResourceLimitExceededException', 'SageMaker.ResourceLimitExceeded'];
 export const TRAIN_JOB_TASK = 'sagemaker_train';
+/** A pooled candidate waits for a SageMaker slot once a minute for up to 30 minutes. */
+export const SLOT_WAIT = { interval: 60, attempts: 30 };
 const RECORD = { pk: "'RECIPE#' & $input.recipeId", sk: "'RUN#' & $input.flow & '#' & $input.runId" };
 
 export function sageMakerJobArn(config: StageConfig): string {
@@ -72,7 +75,48 @@ export class CandidateStates extends Construct {
     const withCandidates = sfn.Pass.jsonata(this, 'JudgeArgs', {
       assign: { prep: "{% $merge([$prep, {'args': $merge([$prep.args, {'--candidates': $string($candidates)}])}]) %}" },
     });
-    this.chain = preflight.next(map).next(withCandidates).next(judge);
+    preflight.next(this.exportRun(map, failed));
+    map.next(withCandidates).next(judge);
+    this.chain = preflight;
+  }
+
+  private gateCall(id: string, payload: Record<string, unknown>, assign?: Record<string, string>): tasks.LambdaInvoke {
+    return tasks.LambdaInvoke.jsonata(this, id, {
+      assign,
+      lambdaFunction: this.gate,
+      payload: sfn.TaskInput.fromObject({ ...payload, record: { pk: `{% ${RECORD.pk} %}`, sk: `{% ${RECORD.sk} %}` } }),
+      taskTimeout: sfn.Timeout.duration(Duration.seconds(60)),
+      outputs: '{% $states.input %}',
+    });
+  }
+
+  /** exportRun is the Glue run that writes a SageMaker candidate's training windows, reserved and settled at the gate. */
+  private exportRun(map: sfn.IChainable, failed: sfn.IChainable): sfn.IChainable {
+    const reserve = this.gateCall('GateExport', { op: 'reserve', unit: '{% $unit %}', kind: 'glue', step: '{% $prep.export.gate.step %}',
+      usd: '{% $prep.export.gate.usd %}', timeoutMinutes: '{% $prep.export.gate.minutes %}' }, { exportReservation: '{% $states.result.Payload.reservation %}' });
+    reserve.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    const settleBody = { op: 'settle', reservation: '{% $exportReservation %}', cost: '{% $prep.export.gate.usd %}', step: '{% $prep.export.gate.step %}' };
+    const settle = this.gateCall('SettleExport', settleBody);
+    const settleFailed = this.gateCall('SettleFailedExport', settleBody);
+    for (const t of [settle, settleFailed]) {
+      t.addRetry({ errors: [sfn.Errors.ALL], interval: Duration.seconds(2), maxAttempts: 3 });
+    }
+    settleFailed.addCatch(failed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    settleFailed.next(failed);
+    const run = new sfn.CustomState(this, 'RunExport', {
+      stateJson: {
+        Type: 'Task', Resource: 'arn:aws:states:::glue:startJobRun.sync',
+        Arguments: { JobName: '{% $prep.job %}', Arguments: '{% $prep.export.args %}' },
+        Retry: [{ ErrorEquals: TRANSIENT_ERRORS, IntervalSeconds: RECIPE_RETRY.interval, BackoffRate: RECIPE_RETRY.backoff, MaxAttempts: RECIPE_RETRY.attempts }],
+        Assign: { exportRun: '{% $states.result %}' },
+        Output: '{% $states.input %}',
+      },
+    });
+    run.addCatch(settleFailed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    reserve.next(run).next(settle).next(map);
+    return new sfn.Choice(this, 'ExportKind', { queryLanguage: sfn.QueryLanguage.JSONATA })
+      .when(sfn.Condition.jsonata('{% $exists($prep.export) %}'), reserve)
+      .otherwise(map);
   }
 
   private settle(id: string): tasks.LambdaInvoke {
@@ -110,7 +154,7 @@ export class CandidateStates extends Construct {
     const failedFit = sfn.Pass.jsonata(this, 'CandidateFailed', {
       assign: { fit: "{% {'id': $item.id, 'learner': $item.learner, 'backend': $item.backend, 'status': 'failed', 'reason': $states.input.Cause, 'costUsd': 0} %}" },
     });
-    failedFit.next(settleFail);
+    failedFit.next(this.releaseSlot('ReleaseFailedSlot', 'FailedSlotHeld', settleFail));
     const trainJob = new sfn.CustomState(this, 'TrainJob', {
       stateJson: {
         Type: 'Task', Resource: 'arn:aws:states:::sagemaker:createTrainingJob.sync',
@@ -120,7 +164,7 @@ export class CandidateStates extends Construct {
       },
     });
     trainJob.addCatch(failedFit, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
-    trainJob.next(settleFit);
+    trainJob.next(this.releaseSlot('ReleaseSlot', 'SlotHeld', settleFit));
     const task = tasks.LambdaInvoke.jsonata(this, 'CandidateTask', {
       lambdaFunction: this.blockRun,
       payload: sfn.TaskInput.fromObject({ op: 'task', task: '{% $item.task %}', candidate: '{% $item %}', input: '{% $input %}', execution: '{% $exec %}' }),
@@ -129,8 +173,40 @@ export class CandidateStates extends Construct {
     });
     task.addCatch(failedFit, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
     task.next(settleFit);
+    const takeSlot = this.slotTask('TakeSlot', 'slot_take', { slot: '{% $states.result.Payload.result %}' });
+    takeSlot.addRetry({ errors: ['SlotsBusy'], interval: Duration.seconds(SLOT_WAIT.interval), maxAttempts: SLOT_WAIT.attempts, backoffRate: 1 });
+    const waitFailed = sfn.Pass.jsonata(this, 'SlotWaitFailed', {
+      assign: { fit: "{% {'id': $item.id, 'learner': $item.learner, 'backend': $item.backend, 'status': 'failed', 'reason': 'waited for a SageMaker slot for 30 minutes', 'costUsd': 0} %}" },
+    });
+    waitFailed.next(settleFail);
+    takeSlot.addCatch(waitFailed, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    takeSlot.next(trainJob);
+    const pooled = new sfn.Choice(this, 'SlotPooled', { queryLanguage: sfn.QueryLanguage.JSONATA })
+      .when(sfn.Condition.jsonata('{% $exists($item.pool) %}'), takeSlot)
+      .otherwise(trainJob);
     return new sfn.Choice(this, 'CandidateKind', { queryLanguage: sfn.QueryLanguage.JSONATA })
-      .when(sfn.Condition.jsonata(`{% $item.task = '${TRAIN_JOB_TASK}' %}`), trainJob)
+      .when(sfn.Condition.jsonata(`{% $item.task = '${TRAIN_JOB_TASK}' %}`), pooled)
       .otherwise(task);
+  }
+
+  private slotTask(id: string, task: string, assign?: Record<string, string>): tasks.LambdaInvoke {
+    return tasks.LambdaInvoke.jsonata(this, id, {
+      assign,
+      lambdaFunction: this.blockRun,
+      payload: sfn.TaskInput.fromObject({ op: 'task', task, candidate: '{% $item %}', input: '{% $input %}', execution: '{% $exec %}' }),
+      retryOnServiceExceptions: true,
+      outputs: '{% $states.input %}',
+    });
+  }
+
+  /** releaseSlot ends a pooled candidate's slot lease before its settle; a lost release only waits out the lease. */
+  private releaseSlot(id: string, choiceId: string, next: sfn.IChainable): sfn.IChainable {
+    const release = this.slotTask(id, 'slot_release');
+    release.addRetry({ errors: [sfn.Errors.ALL], interval: Duration.seconds(2), maxAttempts: 3 });
+    release.addCatch(next, { errors: [sfn.Errors.ALL], outputs: '{% $states.input %}' });
+    release.next(next);
+    return new sfn.Choice(this, choiceId, { queryLanguage: sfn.QueryLanguage.JSONATA })
+      .when(sfn.Condition.jsonata('{% $exists($item.pool) %}'), release)
+      .otherwise(next);
   }
 }

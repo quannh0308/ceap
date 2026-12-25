@@ -84,12 +84,16 @@ def handlers() -> dict[str, Handler]:
     return {"target": train.run_target, "train": train.run_train, "trial": experiment.run_trial}
 
 
-ENTRIES = ("judge",)
+ENTRIES = ("judge", "export")
 
 
 def entry_handlers(entry: str) -> dict[str, Handler]:
     if entry not in ENTRIES:
         raise BlockError(f"the recipe job has no entry {entry!r}; known: {', '.join(ENTRIES)}")
+    if entry == "export":
+        from ceap_jobs.deep.export import run_export
+
+        return {"train": run_export}
     from ceap_jobs.blocks import judge_step
 
     return {"train": judge_step.run_judge}
