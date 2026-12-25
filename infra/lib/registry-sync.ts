@@ -8,6 +8,7 @@ import * as logs from 'aws-cdk-lib/aws-logs';
 import * as s3 from 'aws-cdk-lib/aws-s3';
 import { Construct } from 'constructs';
 import { stateTableName } from './ingest-jobs';
+import { APP_RUNS_PREFIX } from './app-roles';
 import { StageConfig } from './stage-config';
 
 export const REGISTRY_SYNC_TIMEOUT_SECONDS = 300;
@@ -83,7 +84,8 @@ export class RegistrySync extends Construct {
     }));
     role.addToPolicy(new iam.PolicyStatement({ actions: ['sagemaker:ListModelPackageGroups'], resources: ['*'] }));
     role.addToPolicy(new iam.PolicyStatement({ sid: 'ReadTrainingJobs', actions: ['sagemaker:DescribeTrainingJob'], resources: [`${sm}:training-job/ceap-${config.stage}-*`] }));
-    role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.artifacts.arnForObjects('models/*'), props.artifacts.arnForObjects('sagemaker/*')] }));
+    role.addToPolicy(new iam.PolicyStatement({ sid: 'ReadModelArchives', actions: ['s3:GetObject'],
+      resources: [props.artifacts.arnForObjects('models/*'), props.artifacts.arnForObjects('sagemaker/*'), props.artifacts.arnForObjects(`${APP_RUNS_PREFIX}/*`)] }));
     props.key.grantDecrypt(role);
     Validations.of(role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'Packages are scoped to the stage prefix, model archives to two artifact prefixes, ListModelPackageGroups takes no resource, and X-Ray needs *.' });
     return role;

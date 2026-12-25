@@ -32,6 +32,8 @@ test('it may change only the stage packages and write only the family check reco
   statement({ Sid: 'LinkVersionPackage', Action: 'dynamodb:UpdateItem',
     Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPE#*'] }, 'ForAllValues:StringEquals': { 'dynamodb:Attributes': ['pk', 'sk', 'packageArn'] } } });
   statement({ Sid: 'ReadTrainingJobs', Action: 'sagemaker:DescribeTrainingJob', Resource: Match.stringLikeRegexp('training-job/ceap-test-\\*$') });
+  statement({ Sid: 'ReadModelArchives', Action: 's3:GetObject' });
+  expect(JSON.stringify(template.findResources('AWS::IAM::Policy'))).toContain('/app-runs/*');
   const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
   expect(policies).not.toContain('sagemaker:*');
   expect(policies).not.toContain('DeleteModelPackage');
