@@ -1,5 +1,6 @@
 import argparse
 import json
+import re
 import sys
 from collections.abc import Callable, Mapping
 from typing import Any
@@ -566,9 +567,43 @@ def check_split(inputs: Inputs) -> str:
     return "the export does not follow the split rule: " + "; ".join(problems) if problems else ""
 
 
+def failure_words(reason: Any) -> str:
+    """A failed candidate's reason as the owner reads it. CEAP's own words pass; the Step
+    Functions cause of a failed job (a JSON dump of the SageMaker or Lambda error, with ARNs
+    and ids) becomes words, and its raw text stays in the job's log."""
+    text = str(reason or "").strip()
+    try:
+        cause = json.loads(text)
+    except ValueError:
+        return text
+    if not isinstance(cause, dict):
+        return text
+    message = str(cause.get("errorMessage") or "")
+    if message.startswith("permanent: "):
+        return message.removeprefix("permanent: ")
+    print(f"candidate failed on a raw error: {text[:4000]}")
+    failure = str(cause.get("FailureReason") or "")
+    code = re.search(r"exit code:?\s*(\d+)", failure)
+    if code:
+        return (
+            f"its training job stopped with exit code {code.group(1)}; "
+            "the job's own log on this stage has its reason"
+        )
+    if cause.get("TrainingJobStatus") or failure:
+        return "its training job failed; the job's own log on this stage has the reason"
+    return "its job stopped on an error CEAP did not expect; the stage's logs have the reason"
+
+
+def word_failures(found: list[dict[str, Any]]) -> None:
+    for c in found:
+        if c.get("status") == cands.FAILED:
+            c["reason"] = failure_words(c.get("reason"))
+
+
 def judge_all(inputs: Inputs, found: list[dict[str, Any]], draws: int = DRAWS) -> dict[str, Any]:
     """Judges every candidate; an export over the cell cap is judged by judge_big, which keeps the
     windows in Spark so the driver's memory does not grow with the rows."""
+    word_failures(found)
     if inputs.big:
         from ceap_jobs.blocks import judge_big
 

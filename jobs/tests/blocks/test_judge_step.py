@@ -420,3 +420,35 @@ def test_a_media_key_gives_the_metadata_model_its_columns(spark: SparkSession) -
     inputs = judge_step.Inputs(manifest, store.read, "exp", spark)
     out = judge_step.judge_all(inputs, [cand("e", "embed_xgboost", key)], DRAWS)
     assert "leak" in out["candidates"][0]["reason"]
+
+
+def test_a_failed_candidates_raw_cause_reads_in_words_and_ceap_words_pass() -> None:
+    from ceap_jobs.blocks.judge_step import failure_words
+
+    dump = json.dumps(
+        {
+            "SdkResponseMetadata": None,
+            "TrainingJobArn": "arn:aws:sagemaker:us-east-1:592791080864:training-job/x",
+            "TrainingJobStatus": "Failed",
+            "FailureReason": "AlgorithmError: , exit code: 1",
+        }
+    )
+    words = failure_words(dump)
+    assert words.startswith("its training job stopped with exit code 1")
+    for raw in ("arn:", "592791080864", "Sdk", "AlgorithmError"):
+        assert raw not in words
+    lam = json.dumps(
+        {
+            "errorType": "Runtime.ExitError",
+            "errorMessage": "RequestId: 9f2 Error: Runtime exited with error: signal: killed",
+        }
+    )
+    assert failure_words(lam).startswith("its job stopped on an error CEAP did not expect")
+    assert (
+        failure_words(json.dumps({"errorMessage": "permanent: the budget is used up"}))
+        == "the budget is used up"
+    )
+    assert (
+        failure_words("the gap's lower bound is not above 0")
+        == "the gap's lower bound is not above 0"
+    )

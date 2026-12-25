@@ -243,7 +243,8 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
   check share `modelrecipe.RunProblems`; every save stores its block versions; a column label with no time column or a
   block on a data version that is not current is refused on save in words; stored recipes that cannot run show why;
   an S3 access denial reads as an access problem; every column a block names is checked against the profile for
-  its table and type, every required setting at any depth, and a raw job error reads in words)
+  its table and type, every required setting at any depth, and only words CEAP wrote reach the owner: any other job error reads as an unexpected error of its step, on runs,
+  candidate rows, cards, judge sentences and save problems)
   - _Requirements: 15_
 
 - [x] 51 recipe filer. CEAP proposes recipe version 1 for every understood family with no recipe, from its own

@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"math"
 	"slices"
 	"strings"
@@ -43,6 +44,21 @@ type API interface {
 type Refusal struct{ Words string }
 
 func (r *Refusal) Error() string { return r.Words }
+
+// callWords is why an endpoint call failed, in words: CEAP may not call it, it does not exist, or the call failed. The
+// AWS text, with its role, account and request id, goes to the log only.
+func callWords(err error) string {
+	text := strings.ToLower(err.Error())
+	switch {
+	case strings.Contains(text, "not authorized") || strings.Contains(text, "accessdenied") || strings.Contains(text, "access denied"):
+		return "this stage is not allowed to call it, so the app's endpoint needs to grant CEAP access"
+	case strings.Contains(text, "not found") || strings.Contains(text, "could not find"):
+		return "no endpoint of that name runs on this stage"
+	case strings.Contains(text, "throttl") || strings.Contains(text, "timeout") || strings.Contains(text, "deadline"):
+		return "it did not answer in time"
+	}
+	return "the call failed; the reason is in the stage's logs"
+}
 
 func refuse(format string, a ...any) error { return &Refusal{Words: fmt.Sprintf(format, a...)} }
 
@@ -117,7 +133,8 @@ func Call(ctx context.Context, api API, endpoint string, rows []Row) ([]map[stri
 	resp, err := api.InvokeEndpoint(ctx, &sagemakerruntime.InvokeEndpointInput{EndpointName: aws.String(endpoint), Body: body,
 		ContentType: aws.String(jsonType), Accept: aws.String(jsonType)})
 	if err != nil {
-		return nil, refuse("the endpoint %s did not answer: %v", endpoint, err)
+		slog.ErrorContext(ctx, "an endpoint call failed", "endpoint", endpoint, "error", err.Error())
+		return nil, refuse("the endpoint %s did not answer: %s", endpoint, callWords(err))
 	}
 	sent := make([]string, 0, len(rows))
 	for _, r := range rows {

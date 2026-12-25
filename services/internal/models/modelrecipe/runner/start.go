@@ -120,7 +120,7 @@ func (r *Runner) refusal(ctx context.Context, in mr.FlowInput, rec mr.Recipe, li
 		words[i] = p.String()
 	}
 	refused := &RunRefused{Words: "the chain check refused the run before any spend: " + strings.Join(words, "; ")}
-	return errors.Join(refused, r.recordRefusal(ctx, in, refused.Words))
+	return errors.Join(refused, r.recordRefusal(ctx, in, "refused: "+refused.Words))
 }
 
 func (r *Runner) recordRefusal(ctx context.Context, in mr.FlowInput, words string) error {

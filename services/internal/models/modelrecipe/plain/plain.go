@@ -62,6 +62,7 @@ var moveWords = map[string]string{
 // Text words one block line for an owner: lag maps, table ids, person ids, reason and setting keys, rule names, ISO
 // times, money and long counts. Text is idempotent, so a line worded twice reads the same.
 func Text(s string) string {
+	s = Scrub(s)
 	s = ruleLine.ReplaceAllStringFunc(s, func(m string) string {
 		p := ruleLine.FindStringSubmatch(m)
 		lead := map[string]string{"rows match": "rows", "rows where": "rows", "do not meet": "fail the rule", "keeps rows where": "keeps rows"}[p[1]]
@@ -234,7 +235,6 @@ type Leak struct {
 var ruleLine = regexp.MustCompile(`\b(keeps rows where|rows match|rows where|do not meet) ([^.;:]*?(?:>=|<=|!=|<>|=|>|<| is not null| is null| in \()[^.;:]*)`)
 
 var (
-	errorKind = regexp.MustCompile(`^(?:(?:permanent|transient|retryable|fatal|error)\s*:\s*|(?:[a-z_][a-z0-9_]*\.)*[A-Z][A-Za-z0-9]*(?:Error|Exception)\s*:\s*)+`)
 	twoSpace  = regexp.MustCompile(`([a-z]) {2,}([a-z])`)
 	blankName = regexp.MustCompile(`\bthe {2,}(rule|block|column|table|step|model)\b`)
 )
@@ -260,71 +260,6 @@ var bareUnit = regexp.MustCompile(`\bunits\b`)
 
 // BlankName says whether a line was written with a blank where a name should be, such as "the  rule".
 func BlankName(s string) bool { return blankName.MatchString(s) || twoSpace.MatchString(s) }
-
-// Failure words the reason a run or block failed with the same layer, and drops CEAP's own error kind (permanent:) from
-// its front. A blank where a name should be ("the  rule") stays, so Leaks can find it.
-func Failure(s string) string {
-	if S3Denied(s) {
-		return DeniedWords("")
-	}
-	if RawError(s) {
-		return UnexpectedWords("", RawField(s))
-	}
-	s = errorKind.ReplaceAllString(strings.TrimSpace(s), "")
-	s = blankName.ReplaceAllString(s, "a $1 with no name")
-	if s == "" {
-		return s
-	}
-	return Text(strings.ToUpper(s[:1]) + s[1:])
-}
-
-// s3Denied is an S3 access denial as Spark, the AWS SDKs and the Glue job report it.
-var s3Denied = regexp.MustCompile(`(?i)(access ?denied.*(service: ?(amazon )?s3|s3a?://|status code: 403)|(service: ?(amazon )?s3|s3a?://).*access ?denied|s3:\s*accessdenied)`)
-
-// rawError is an error a job raised that no CEAP code worded: a Python built-in error, a traceback, a Java or Spark
-// exception by its qualified name, or a ValueError the Python runtime itself words. A ValueError CEAP's own jobs raise
-// carries words written for the owner, so it is not one.
-// shortcut: the ValueError texts are the runtime's common ones; add a text here when another reaches a run.
-var rawError = regexp.MustCompile(`(?:\b(?:IndexError|TypeError|KeyError|AttributeError|ZeroDivisionError|NameError|AssertionError|UnboundLocalError|RecursionError|OverflowError|ImportError|ModuleNotFoundError|StopIteration|NotImplementedError|MemoryError)\b|Traceback \(most recent call last\)|(?:[a-z_][a-z0-9_]*\.)+[A-Z][A-Za-z0-9]*(?:Exception|Error)\b|py4j\.|An error occurred while calling o[0-9]+\.|ValueError:\s*(?:invalid literal|could not convert|too many values|not enough values|math domain))`)
-
-var rawKey = regexp.MustCompile(`KeyError:\s*'([^']+)'`)
-
-// RawError says whether a job's failure is raw error text rather than words CEAP wrote.
-func RawError(s string) bool { return rawError.MatchString(strings.TrimSpace(s)) }
-
-// RawField is the setting or column a raw error names, when it names one (a KeyError's key), or "".
-func RawField(s string) string {
-	if m := rawKey.FindStringSubmatch(strings.TrimSpace(s)); m != nil {
-		return m[1]
-	}
-	return ""
-}
-
-// UnexpectedWords is a raw job error in words: the step that stopped, the setting or column it was reading when known,
-// and where the raw text is kept. The raw text itself is never shown.
-func UnexpectedWords(step, field string) string {
-	who := "A step"
-	if step != "" {
-		who = "The " + step + " step"
-	}
-	what := ""
-	if field != "" {
-		what = " while it read " + field
-	}
-	return who + " stopped on an error CEAP did not expect" + what + ", so the run failed. This is CEAP's problem, not a mistake in the recipe; the error text is kept in the run's logs for the stage owner."
-}
-
-// S3Denied says whether a job's failure is an S3 access denial, whatever layer reported it.
-func S3Denied(s string) bool { return s3Denied.MatchString(s) }
-
-// DeniedWords is an S3 access denial in words: which data could not be read, when known, and that it is an access
-// problem of the stage, not a problem with the recipe.
-func DeniedWords(what string) string {
-	if what == "" {
-		what = "the data this step reads"
-	}
-	return "CEAP could not read " + what + ": access to it in S3 was denied. This is an access problem on this stage, not a problem with the recipe; the stage owner can check the job's S3 access, then run it again."
-}
 
 var (
 	ruleNull = regexp.MustCompile(`(?i)\b([a-z_][a-z0-9_]*) is (not )?null\b`)

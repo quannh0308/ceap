@@ -1871,21 +1871,20 @@ Lane Q fills this.
   saved but its train run was refused ("version 1 is not stored"); the next save of such a recipe stores its blocks.
 - **Event labels keep their plan.** An event label (repurchase, custom) compiles with the family's plan on save, and
   the save now keeps that plan in the data block, since the run compiles the recipe with no family at hand.
-- **S3 access denials.** When a step fails with an S3 access denial in any layer's words (Spark `Access Denied (Service:
-  S3 ...)`, `AccessDeniedException: s3a://...`, boto `AccessDenied`), the run's failure reads "CEAP could not read
-  <table> version <n>, which the <block> step reads: access to it in S3 was denied. This is an access problem on this
-  stage, not a problem with the recipe ...". The runner names the failed step and its pinned tables (`runner/flow.go`,
-  `deniedData`); `plain.Failure` words an older stored run the same way, without the table.
-- **Raw job errors.** A failure whose text is raw error text, not words CEAP wrote (a Python built-in error such as
-  `IndexError` or `TypeError`, a traceback, a Java or Spark exception by its qualified name, a ValueError the Python
-  runtime words), reads "The <step> step stopped on an error CEAP did not expect[ while it read <field>], so the run
-  failed. This is CEAP's problem, not a mistake in the recipe; the error text is kept in the run's logs for the stage
-  owner." The runner writes the raw text to its log (`recipe run failed on a raw error`) and stores the words;
-  `plain.Failure` words an older stored run the same way. A ValueError a CEAP job raises with words for the owner keeps
-  those words.
-- **Words.** A job error's exception class (`ValueError:`, `pyspark...AnalysisException:`) is dropped by
-  `plain.Failure`. The Glue job itself is not changed (the Glue path is frozen); a recipe run never reaches its spec
-  check with a bad shape, since the start check refuses it first.
+- **Only CEAP's words reach the owner.** A failure reaches a run, its blocks, the API and the web app only when it
+  carries a mark only CEAP's code writes: `permanent:` (a Go block's worded error), `BlockError:` (a Python job's
+  worded error) or `refused:` (the run's own refusals; older stored refusals are matched by their opening words).
+  Anything else, whatever its shape (a Python, Java, py4j or Go SDK error, a shell exit code, any other text), reads
+  "A step stopped on an error CEAP did not expect while it <step>, so the run failed ..." (`plain.UnexpectedWords`),
+  and an access denial in any layer's words reads "CEAP could not read <table> version <n>, which the <block> step
+  reads: access to it was denied ..." (`plain.DeniedWords`). The runner writes the raw text to its log ("recipe run
+  failed on a raw error"; `classify` logs a raw Go error the same way). `plain.Failure` applies the same rule when a
+  stored run is read, so rows written before the rule read in words with no stored row edited. `plain.Scrub`, run by
+  `plain.Text` on every shown line and on save problems, takes out SDK response dumps, ARNs, account ids, request
+  ids, file paths, store keys and decoder errors even from CEAP's own words. A failed candidate's Step Functions
+  cause (a SageMaker or Lambda error dump) is worded by `failure_words` in `blocks/judge_step.py` before the candidate
+  row, the card and the judge sentence are written, and an endpoint call that fails at save or upload says why in
+  words (`endpointcall.callWords`), with the AWS text in the log.
 
 #### Proofs (lane P)
 

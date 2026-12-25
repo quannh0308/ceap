@@ -394,7 +394,7 @@ func storeBlocks(ctx context.Context, d RecipeDeps, r mr.Recipe) error {
 func savedOf(r mr.Recipe, version int, problems []mr.Problem) gen.RecipeSaved {
 	out := gen.RecipeSaved{Saved: version > 0, Problems: []gen.RecipeProblem{}}
 	for _, p := range problems {
-		out.Problems = append(out.Problems, gen.RecipeProblem{Field: p.Field, Reason: p.Reason})
+		out.Problems = append(out.Problems, gen.RecipeProblem{Field: p.Field, Reason: plain.Scrub(p.Reason)})
 	}
 	if version == 0 {
 		return out

@@ -37,13 +37,16 @@ func (r *Runner) park(ctx context.Context, req Request) (Response, error) {
 func (r *Runner) finish(ctx context.Context, req Request) (Response, error) {
 	state, words := mr.RunPassed, ""
 	if req.State == mr.RunFailed {
-		state, words = mr.RunFailed, errorWords(req.Error)
-		switch {
-		case plain.S3Denied(words):
-			words = plain.DeniedWords(r.deniedData(ctx, req.Input))
-		case plain.RawError(words):
-			slog.ErrorContext(ctx, "recipe run failed on a raw error", "recipe", req.Input.RecipeID, "run", req.Input.RunID, "flow", req.Input.Flow, "error", words)
-			words = plain.UnexpectedWords(r.failedBlock(ctx, req.Input), plain.RawField(words))
+		state = mr.RunFailed
+		raw := errorWords(req.Error)
+		data := ""
+		if plain.Denied(raw) {
+			data = r.deniedData(ctx, req.Input)
+		}
+		var wasRaw bool
+		words, wasRaw = plain.Worded(raw, r.failedBlock(ctx, req.Input), data)
+		if wasRaw {
+			slog.ErrorContext(ctx, "recipe run failed on a raw error", "recipe", req.Input.RecipeID, "run", req.Input.RunID, "flow", req.Input.Flow, "error", raw)
 		}
 	}
 	if err := r.Store.FinishRun(ctx, req.Input, state, words); err != nil {

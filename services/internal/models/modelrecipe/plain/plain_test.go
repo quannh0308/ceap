@@ -1,6 +1,7 @@
 package plain_test
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -182,57 +183,64 @@ func TestALineTooDenseForAnOwnerIsCutToWhatFits(t *testing.T) {
 	}
 }
 
-func TestFailureDropsTheExceptionClassOfAJobError(t *testing.T) {
-	for raw, want := range map[string]string{
-		"ValueError: the outcome churn names no time column, so its examples cannot be built": "The outcome churn names no time column, so its examples cannot be built",
-		"permanent: the table has no rows": "The table has no rows",
-	} {
-		if got := plain.Failure(raw); got != want {
-			t.Errorf("%q read %q", raw, got)
+// unseen are raw failure texts of every layer, none of them on any list in the code: the rule is that only CEAP's
+// marked words pass, so each must read as an unexpected error or the access sentence, with no identifier.
+var unseen = []string{
+	"FileNotFoundError: [Errno 2] No such file or directory: '/tmp/glue-job-1443705745/contracts/files/card.json'",
+	"OSError: [Errno 28] No space left on device",
+	"PermissionError: [Errno 13] Permission denied: '/opt/amazon/x'",
+	"ClientError: An error occurred (AccessDenied) when calling the GetObject operation: User: arn:aws:sts::592791080864:assumed-role/ceap-dev-glue/GlueJobRunnerSession is not authorized to perform: s3:ListBucket",
+	"transient: operation error S3: PutObject, https response error StatusCode: 403, RequestID: TT5RSF9G6EV0E33H, HostID: 2J2CLZ, api error AccessDenied",
+	"Command failed with exit code 10",
+	"An error occurred while calling o386.getResult. Exception thrown in awaitResult:",
+	"py4j.protocol.Py4JJavaError: An error occurred while calling o99.save",
+	"java.lang.OutOfMemoryError: Java heap space",
+	"org.apache.spark.SparkException: Job aborted due to stage failure",
+	"panic: runtime error: invalid memory address or nil pointer dereference",
+	"operation error SageMaker: CreateTrainingJob, https response error StatusCode: 400, ValidationException: Endpoint x of account 592791080864 not found",
+	"exit status 137",
+	"Killed",
+	"segmentation fault (core dumped)",
+	"zq8 frobnicated the wombat at 0x7ffd",
+	"ValueError: '' in outcome 'chk-churn-col2-sm' is not a column name",
+	"KeyError: 'brain'",
+	"TypeError: 'NoneType' object is not iterable",
+	`{"SdkResponseMetadata":null,"TrainingJobStatus":"Failed","FailureReason":"AlgorithmError: , exit code: 1"}`,
+}
+
+func TestNoRawFailureTextEverReachesTheOwner(t *testing.T) {
+	ids := regexp.MustCompile(`arn:aws|\d{12}|/tmp/|/opt/|RequestID|HostID|[A-Z][a-z]+Error|Exception|exit code|0x|NoneType|wombat|brain`)
+	for _, raw := range unseen {
+		got := plain.Failure(raw)
+		ok := strings.HasPrefix(got, "A step stopped on an error CEAP did not expect") || strings.HasPrefix(got, "CEAP could not read the data this step reads: access to it was denied")
+		if !ok || ids.MatchString(got) {
+			t.Errorf("%q reached the owner as %q", raw, got)
+		}
+		if w, raw2 := plain.Worded(raw, "target", "fin_loan version 1"); !raw2 || ids.MatchString(w) || !strings.Contains(w, "marked the target") && !strings.Contains(w, "fin_loan version 1") {
+			t.Errorf("the runner kept %q of %q (raw %v)", w, raw, raw2)
 		}
 	}
 }
 
-func TestAnS3AccessDenialReadsAsAnAccessProblemNeverAsSparkText(t *testing.T) {
-	for _, raw := range []string{
-		"An error occurred while calling o323.createOrReplace. Access Denied (Service: S3, Status Code: 403, Request ID: R19H8QS4JEJXDQHV, Extended Request ID: x)",
-		"permanent: java.nio.file.AccessDeniedException: s3a://ceap-dev-tables/ds_x/data: getFileStatus on s3a://ceap-dev-tables/ds_x/data",
-		"botocore.exceptions.ClientError: An error occurred (AccessDenied) when calling the GetObject operation: Access Denied; s3://bucket/key",
+func TestCEAPsOwnWordedFailuresPassThroughUnchanged(t *testing.T) {
+	for marked, want := range map[string]string{
+		"BlockError: the train window has 27 positives and 381 negatives; it needs 500 of each": "The train window has 27 positives and 381 negatives; it needs 500 of each",
+		"permanent: the send block has no output of arm to read":                                "The send block has no output of arm to read",
+		"refused: the chain check refused the run before any spend: blocks.target: the target block reads fin_loan version 1, and the current data version of fin_loan is 2; set version 2": "The chain check refused the run before any spend: blocks.target: the target block reads fin loan version 1, and the current data version of fin loan is 2; set version 2",
+		"recipe train candidates did not start: the Compute budget of this stage is used up":                                                                                                "Recipe train candidates did not start: the Compute budget of this stage is used up",
 	} {
-		got := plain.Failure(raw)
-		if !strings.Contains(got, "access to it in S3 was denied") || strings.Contains(got, "o323") || strings.Contains(got, "s3a://") || strings.Contains(got, "Exception") {
-			t.Errorf("%q read %q", raw, got)
+		if got := plain.Failure(marked); got != want {
+			t.Errorf("%q read %q, want %q", marked, got, want)
 		}
-		if plain.S3Denied(got) {
-			t.Errorf("the reworded line still reads as a raw denial: %q", got)
-		}
-	}
-	if plain.S3Denied("The train window has 27 positives and 381 negatives; it needs 500 of each") {
-		t.Fatal("a data refusal read as an access denial")
-	}
-	if got := plain.DeniedWords("fin_loan version 1, which the target step reads"); !strings.HasPrefix(got, "CEAP could not read fin_loan version 1, which the target step reads: access") {
-		t.Fatal(got)
-	}
-}
-
-func TestARawJobErrorNeverReachesTheOwner(t *testing.T) {
-	for raw, field := range map[string]string{
-		"IndexError: list index out of range":          "",
-		"TypeError: 'NoneType' object is not iterable": "",
-		"KeyError: 'plan_tier'":                        "plan_tier",
-		"permanent: pyspark.errors.exceptions.captured.AnalysisException: [UNRESOLVED_COLUMN] x": "",
-		"Traceback (most recent call last):\n  File \"job.py\", line 3":                          "",
-		"ValueError: invalid literal for int() with base 10: 'abc'":                              "",
-	} {
-		got := plain.Failure(raw)
-		if !strings.HasPrefix(got, "A step stopped on an error CEAP did not expect") || strings.Contains(got, "Error") || strings.Contains(got, "NoneType") {
-			t.Errorf("%q read %q", raw, got)
-		}
-		if field != "" && !strings.Contains(got, "while it read "+field) {
-			t.Errorf("%q does not name %s: %q", raw, field, got)
+		if w, raw := plain.Worded(marked, "train", ""); raw || w != strings.TrimSpace(marked) {
+			t.Errorf("the runner changed CEAP's words %q to %q (raw %v)", marked, w, raw)
 		}
 	}
-	if got := plain.Failure("ValueError: the train window has 27 positives and 381 negatives; it needs 500 of each"); got != "The train window has 27 positives and 381 negatives; it needs 500 of each" {
-		t.Fatalf("a ValueError CEAP worded lost its words: %q", got)
+	legacy := "the chain check refused the run before any spend: blocks.send: version 1 is not stored: RECIPE#s50p3-zone-note/BLOCK#send#000001: not found"
+	if got := plain.Failure(legacy); strings.Contains(got, "RECIPE#") || !strings.HasPrefix(got, "The chain check refused") {
+		t.Errorf("a stored refusal kept its store key or lost its words: %q", got)
+	}
+	if got := plain.Failure("permanent: the endpoint x replied in the wrong shape: the reply is not JSON with a scores list: json: cannot unmarshal array into Go value of type main.endpointReply"); strings.Contains(got, "json:") || strings.Contains(got, "main.") {
+		t.Errorf("a worded failure kept a decoder error: %q", got)
 	}
 }

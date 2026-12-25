@@ -78,7 +78,7 @@ func finderRecipeRun(f home.Family, finder string, run findings.Run, recipeVersi
 		blocks = append(blocks, finderBlock(mr.BlockTrain, "skipped", cmp.Or(strings.TrimSpace(run.Skip), "The finder did not run on this version."), nil))
 	case run.State == "failed":
 		state = mr.RunFailed
-		reason := plain.Failure(cmp.Or(strings.TrimSpace(run.Skip), "The finder failed on this version."))
+		reason := plain.Text(cmp.Or(strings.TrimSpace(run.Skip), "The finder failed on this version."))
 		out.Error = &reason
 		blocks = append(blocks, finderBlock(mr.BlockTrain, mr.RunFailed, reason, nil))
 	case run.State != "succeeded":
