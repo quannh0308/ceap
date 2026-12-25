@@ -475,7 +475,12 @@ Lane R fills this.
 
 ### Customer SageMaker apps (lane A)
 
-Lane A fills this.
+You can bring your own model. A training image you name runs as one more candidate: it gets the same exported
+train, calibration and test windows as CEAP's own candidates, through input channels only, with no network. It writes
+`scores/{calibration,test}.parquet` to `/opt/ml/output/data`, and the judge compares it with every other candidate on
+the same rows. It wins only if it beats them by the gate's rule. An endpoint you run can score a recipe instead of
+CEAP's champion: CEAP sends it hashed keys and the declared feature columns, checks its reply, and uses it only after
+it beats the live score block in the holdout trial. Details: [App Store](08-app-store.md#sagemaker-apps-milestone-51).
 
 ### Self-checks (lane Q)
 

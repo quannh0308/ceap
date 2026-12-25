@@ -1420,7 +1420,24 @@ Lane R fills this.
 
 #### Customer SageMaker apps (lane A)
 
-Lane A fills this.
+A block app may name SageMaker instead of Glue (Requirement 11). Two runtimes:
+
+- `sagemaker` fills the train block with the owner's image, pinned by digest, on a CPU instance. It is one more
+  candidate judged by the same gate. `runAppSageMaker` (`services/cmd/blockrun/apps_sagemaker.go`) reconciles the
+  install's role, copies each exported window into `app-runs/<install>/<run>/<candidate>/input/<channel>/` and
+  returns the CreateTrainingJob request. `CheckAppJob` refuses a request with no network isolation, a VPC, another
+  role, a channel or output outside the install's prefix, no data key, or a GPU instance.
+- `sagemaker-endpoint` fills the score block with an endpoint the owner runs in the same account and tags
+  `ceap-app`. `endpointHandler` (`apps_endpoint.go`) sends the block's hashed copy, makes a contract call on the
+  first 5 rows, and writes the reply where a Glue app writes its output, so the score check, the holdout trial and
+  promote apply unchanged. `runAppEndpoint` is the same contract call at install, on probe rows of the declared
+  columns. CEAP never creates, updates or deletes an app's endpoint.
+
+One role per install (`role/ceap/<stage>/app/<app>-<sha12>`), made at run time by blockrun under the boundary
+`ceap-<stage>-app-boundary` (`infra/lib/app-roles.ts`). The role reads and writes only its own install's prefix,
+uses the data key only for objects there (`kms:EncryptionContext:aws:s3:arn`), and pulls only its own image's
+repository. The recipe machines deny `sagemaker:CreateTrainingJob` on `ceap-<stage>-app-*` when
+`sagemaker:NetworkIsolation` is false or absent.
 
 #### Self-checks (lane Q)
 

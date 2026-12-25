@@ -124,7 +124,9 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
 - Backend rule, split and judge step: planned.
 - Serving SageMaker versions: planned.
 - Registry and health: planned.
-- Customer SageMaker apps: planned.
+- Customer SageMaker apps (code built 2026-12-25, waiting for the stack wiring): your own SageMaker training image runs
+  as a candidate with network isolation and a role of its own per install, and your own endpoint can fill the score
+  block after a contract call and the holdout test ([App Store](docs/08-app-store.md#sagemaker-apps-milestone-51)).
 - Self-checks: planned.
 - Web pages (built 2026-12-25): Columns and checks names the columns read as text, images or video; the recipe page says
   which learners ran, on which trainer and split, how each did against the baseline and which won; Settings > Compute

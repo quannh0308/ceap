@@ -1,0 +1,186 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"regexp"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/recipetest"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
+)
+
+const (
+	testAccount = "111122223333"
+	testBucket  = "ceap-test-artifacts"
+	testKey     = "arn:aws:kms:us-east-1:111122223333:key/abc"
+	testImage   = "111122223333.dkr.ecr.us-east-1.amazonaws.com/owner/fit@sha256:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+)
+
+var (
+	installA = AppInstall{App: "own-fit", SHA256: strings.Repeat("a", 64), Family: "fam-one"}
+	installB = AppInstall{App: "own-fit", SHA256: strings.Repeat("b", 64), Family: "fam-two"}
+	jobName  = regexp.MustCompile(`^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$`)
+)
+
+func testJob(i AppInstall) map[string]any {
+	return AppTrainingJob(AppJobSpec{Stage: "test", Account: testAccount, Bucket: testBucket, KeyARN: testKey, Install: i, RunID: "run-1",
+		Candidate: "app", Image: testImage, InstanceType: "ml.m5.xlarge", Channels: []string{"train", "test"}, Hours: 1})
+}
+
+func TestAppTrainingJobKeepsTheAppToItsInstall(t *testing.T) {
+	job := testJob(installA)
+	if err := CheckAppJob(job, testAccount, "test", testBucket, installA); err != nil {
+		t.Fatalf("CEAP's own app job is refused: %v", err)
+	}
+	if job["EnableNetworkIsolation"] != true || job["RoleArn"] != "arn:aws:iam::111122223333:role/ceap/test/app/own-fit-aaaaaaaaaaaa" {
+		t.Fatalf("job = %v", job)
+	}
+	if name := job["TrainingJobName"].(string); !jobName.MatchString(name) || !strings.HasPrefix(name, "ceap-test-app-") {
+		t.Fatalf("job name %q", name)
+	}
+}
+
+func TestCheckAppJobRefusals(t *testing.T) {
+	cases := map[string]func(map[string]any){
+		"network isolation":  func(j map[string]any) { j["EnableNetworkIsolation"] = false },
+		"isolation; this":    func(j map[string]any) { delete(j, "EnableNetworkIsolation") },
+		"VPC":                func(j map[string]any) { j["VpcConfig"] = map[string]any{"Subnets": []string{"s"}} },
+		"own install's role": func(j map[string]any) { j["RoleArn"] = appRoleARN(testAccount, "test", installB) },
+		"install's prefix": func(j map[string]any) {
+			j["InputDataConfig"] = testJob(installB)["InputDataConfig"]
+		},
+		"writes only": func(j map[string]any) { j["OutputDataConfig"] = testJob(installB)["OutputDataConfig"] },
+		"data key": func(j map[string]any) {
+			j["OutputDataConfig"].(map[string]any)["KmsKeyId"] = ""
+		},
+		"CPU instance": func(j map[string]any) { j["ResourceConfig"].(map[string]any)["InstanceType"] = "ml.g5.2xlarge" },
+	}
+	for want, change := range cases {
+		job := testJob(installA)
+		change(job)
+		err := CheckAppJob(job, testAccount, "test", testBucket, installA)
+		var p *runner.BlockPermanent
+		if !errors.As(err, &p) || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v", want, err)
+		}
+	}
+}
+
+func TestCheckAppJobReadsStateMachineJSON(t *testing.T) {
+	raw, _ := json.Marshal(testJob(installA))
+	var job map[string]any
+	_ = json.Unmarshal(raw, &job)
+	job["InputDataConfig"].([]any)[0].(map[string]any)["DataSource"].(map[string]any)["S3DataSource"].(map[string]any)["S3Uri"] = "s3://" + testBucket + "/lake/"
+	if err := CheckAppJob(job, testAccount, "test", testBucket, installA); err == nil || !strings.Contains(err.Error(), "outside") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAppRolePolicyScopesToOneInstall(t *testing.T) {
+	doc, err := AppRolePolicy(testAccount, "us-east-1", testBucket, testKey, testImage, installA)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{"app-runs/own-fit-aaaaaaaaaaaa/*", "kms:EncryptionContext:aws:s3:arn", "repository/owner/fit"} {
+		if !strings.Contains(doc, want) {
+			t.Errorf("policy lacks %q: %s", want, doc)
+		}
+	}
+	if strings.Contains(doc, "bbbbbbbbbbbb") || strings.Contains(doc, `"s3:*"`) || strings.Contains(doc, testBucket+"/*") {
+		t.Errorf("policy reaches past the install: %s", doc)
+	}
+	if _, err := AppRolePolicy(testAccount, "us-east-1", testBucket, testKey, "public.ecr.aws/x:latest", installA); err == nil {
+		t.Error("an image not pinned by digest is accepted")
+	}
+}
+
+type fakeRoles struct{ calls []string }
+
+func (f *fakeRoles) EnsureRole(_ context.Context, path, name, trust, boundary, policy string) error {
+	f.calls = append(f.calls, path+name+"|"+boundary)
+	if !strings.Contains(trust, "sagemaker.amazonaws.com") || !strings.Contains(policy, name) {
+		return errors.New("bad role documents")
+	}
+	return nil
+}
+
+type fakeCopier struct{ keys []string }
+
+func (f *fakeCopier) CopyObject(_ context.Context, in *s3.CopyObjectInput, _ ...func(*s3.Options)) (*s3.CopyObjectOutput, error) {
+	f.keys = append(f.keys, *in.Key)
+	return &s3.CopyObjectOutput{}, nil
+}
+
+func useAppFakes(t *testing.T, roles roleAPI, objects objectCopier, invoke endpointAPI) *fakeLake {
+	t.Helper()
+	oldWorld, oldClients := world, appClients
+	lake := &fakeLake{s3: &recipetest.S3{}}
+	world = &World{Lake: lake, Now: func() time.Time { return testNow }}
+	appClients = &appAWS{roles: roles, objects: objects, invoke: invoke, account: testAccount, region: "us-east-1"}
+	t.Setenv("CEAP_STAGE", "test")
+	t.Setenv("CEAP_ARTIFACTS_BUCKET", testBucket)
+	t.Setenv("CEAP_DATA_KEY_ARN", testKey)
+	t.Setenv("CEAP_APP_BOUNDARY_ARN", "arn:aws:iam::111122223333:policy/ceap-test-app-boundary")
+	t.Cleanup(func() { world, appClients = oldWorld, oldClients })
+	return lake
+}
+
+func putBundle(t *testing.T, lake *fakeLake, i AppInstall, blocks ...app.BlockApp) {
+	t.Helper()
+	b := app.BlockBundle{App: i.App, Version: "1.0.0", SHA256: i.SHA256, Family: i.Family, Blocks: blocks}
+	if err := lake.PutJSON(context.Background(), app.BundleRecordKey(i.App, i.SHA256), b); err != nil {
+		t.Fatal(err)
+	}
+}
+
+func trainTask(i AppInstall, channels map[string]string) *runner.TaskInput {
+	return &runner.TaskInput{Request: runner.Request{Op: runner.OpTask, Task: TaskAppSageMaker, Input: mr.FlowInput{RunID: "run-1"},
+		Candidate: &runner.CandidateTask{ID: "app", Job: map[string]any{"app": i.App, "sha256": i.SHA256, "family": i.Family, "hours": 1.0, "channels": channels}}}}
+}
+
+func TestRunAppSageMakerPreparesTheJob(t *testing.T) {
+	roles, copier := &fakeRoles{}, &fakeCopier{}
+	lake := useAppFakes(t, roles, copier, nil)
+	putBundle(t, lake, installA, app.BlockApp{Block: "train", Purposes: []string{"classify"}, Runtime: app.RuntimeSageMaker,
+		SageMaker: &app.SageMakerBlock{Image: testImage, InstanceType: "ml.m5.xlarge"}})
+	out, err := runAppSageMaker(context.Background(), trainTask(installA, map[string]string{"train": "sagemaker/fam-one/run-1/train.parquet"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(roles.calls) != 1 || roles.calls[0] != "/ceap/test/app/own-fit-aaaaaaaaaaaa|arn:aws:iam::111122223333:policy/ceap-test-app-boundary" {
+		t.Fatalf("roles = %v", roles.calls)
+	}
+	if len(copier.keys) != 1 || copier.keys[0] != "app-runs/own-fit-aaaaaaaaaaaa/run-1/app/input/train/train.parquet" {
+		t.Fatalf("copies = %v", copier.keys)
+	}
+	if job := out["job"].(map[string]any); job["EnableNetworkIsolation"] != true {
+		t.Fatalf("job = %v", job)
+	}
+}
+
+func TestRunAppSageMakerRefusals(t *testing.T) {
+	lake := useAppFakes(t, &fakeRoles{}, &fakeCopier{}, nil)
+	putBundle(t, lake, installA, app.BlockApp{Block: "score", Purposes: []string{"classify"}, Runtime: app.RuntimeSageMakerEndpoint,
+		SageMaker: &app.SageMakerBlock{Endpoint: "owner-model"}})
+	other := installA
+	other.Family = "fam-two"
+	cases := map[string]*runner.TaskInput{
+		"does not fill the train block": trainTask(installA, map[string]string{"train": "sagemaker/fam-one/x.parquet"}),
+		"not to fam-two":                trainTask(other, map[string]string{"train": "sagemaker/fam-one/x.parquet"}),
+		"at least one channel":          trainTask(installA, nil),
+		"outside app-runs/":             trainTask(installA, map[string]string{"train": "app-runs/other-install/x"}),
+	}
+	for want, task := range cases {
+		if _, err := runAppSageMaker(context.Background(), task); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%s: err = %v", want, err)
+		}
+	}
+}

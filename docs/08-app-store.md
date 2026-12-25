@@ -317,6 +317,74 @@ route executor; CEAP's own send delivers it through the recipe's approve
 mode, rate limit and the arbiter, and a code send goes live only with the
 approve mode `first_run` or `every_run`.
 
+### SageMaker apps (milestone 51)
+
+**Status:** code and CDK built 2026-12-25; the manifest, upload, score-block and stack hooks are the integrator's
+and are not in yet, so no SageMaker app runs on a stage today.
+
+A block app can name SageMaker instead of Glue. It ships no Python entry:
+
+```yaml
+app: own-churn
+version: 1.0.0
+publisher: owner
+summary: Our own churn model.
+contract: 2
+provides:
+  blocks:
+    - block: train
+      purposes: [classify]
+      runtime: sagemaker
+      sagemaker:
+        image: <account>.dkr.ecr.<region>.amazonaws.com/own/churn@sha256:<64 hex>
+        instanceType: ml.m5.xlarge
+      cost: {rowsPerWorkerSecond: 20000}
+    - block: score
+      purposes: [classify]
+      runtime: sagemaker-endpoint
+      sagemaker: {endpoint: own-churn-live}
+      cost: {rowsPerWorkerSecond: 2000}
+```
+
+**A training app** (`runtime: sagemaker`) is one more candidate in the train block, judged by the same gate as
+CEAP's own candidates. The image is pinned by digest and runs on a CPU instance. Each install (one bundle uploaded
+to one family) gets its own role, `role/ceap/<stage>/app/<app>-<first 12 of the SHA-256>`, under the boundary
+`ceap-<stage>-app-boundary`. The role reads and writes only `app-runs/<install>/`, uses the data key only for
+objects there, and pulls only its own image. The job runs with `EnableNetworkIsolation`, so the container has no
+network; it gets the exported windows through input channels and writes
+`scores/{calibration,test}.parquet` (a `row_id` and one raw score per class) to `/opt/ml/output/data`. CEAP refuses
+an app job with no network isolation twice: in blockrun before the request leaves (`CheckAppJob`) and in IAM, where
+the recipe machines are denied `sagemaker:CreateTrainingJob` on `ceap-<stage>-app-*` without it
+(`infra/lib/app-roles.ts`).
+
+**An endpoint app** (`runtime: sagemaker-endpoint`) fills the score block with an endpoint you run in the same
+account. Tag it `ceap-app` so CEAP may call it; CEAP only invokes it and never creates, updates or deletes it. Each
+call sends JSON:
+
+```json
+{
+  "rows": [
+    {"__h": "<salted hash>", "amount": 12.5, "tenure_days": 410}
+  ]
+}
+```
+
+`__h` is a salted hash of the unit key, fresh for each run; the other fields are the recipe's declared feature
+columns, and nothing else (no CEAP score, place or time). The endpoint replies with one finite score per row, a
+chance between 0 and 1 for a classify recipe:
+
+```json
+{
+  "scores": [
+    {"__h": "<salted hash>", "score": 0.31}
+  ]
+}
+```
+
+At install CEAP makes a contract call on probe rows of the declared columns, and the first 5 rows of every run are
+a contract call too: a reply in another shape refuses the app before more rows are sent. The endpoint then faces the
+same holdout trial as a Glue score app, and it is used only when promote keeps it.
+
 ## 3. What are the alternatives?
 
 | | A. Manifest, code out of process (preferred) | B. In-process plugins | C. Templates only | D. CDK constructs users deploy |
