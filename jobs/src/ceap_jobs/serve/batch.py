@@ -251,7 +251,7 @@ def serve_trees(ctx: Context, req: dict[str, Any], manifest: dict[str, Any]) -> 
     serving["trees"] = f"{prefix}/trees.json"
     ctx.put(f"{prefix}/trees.json", raw)
     ctx.put(f"{prefix}/calibrator.json", json.dumps(calibrator).encode())
-    units = write_units(ctx, scored, serving, kind)
+    units = write_units(ctx, scored, serving, kind) if serving.get("stored") else 0
     histories = (
         write_history(ctx, source, serving) if kind == "column" and serving.get("history") else 0
     )
@@ -550,6 +550,24 @@ def network_rows(
     return join_media(ctx.spark, rows.select("entity_key", "label_time"), source, media), cols
 
 
+TEXT_SEP = "\n"
+
+
+def join_text(row: Any, cols: list[str]) -> str:
+    """The one text the network reads, as deep/infer.py joins a record's columns: a null as "". The
+    serving copy keeps the archive's manifest out of the model server's way, so the model reads
+    one "text" field."""
+    return TEXT_SEP.join("" if row[c] is None else str(row[c]) for c in cols)
+
+
+def model_data(uri: str) -> dict[str, Any]:
+    """A serving copy laid out under a prefix is read uncompressed; an archive is read as it is."""
+    if uri.endswith("/"):
+        source = {"S3Uri": uri, "S3DataType": "S3Prefix", "CompressionType": "None"}
+        return {"ModelDataSource": {"S3DataSource": source}}
+    return {"ModelDataUrl": uri}
+
+
 def transform_name(stage: str, recipe_id: str, version: int, run_id: str) -> str:
     import hashlib
 
@@ -568,7 +586,7 @@ def serve_network(ctx: Context, req: dict[str, Any], manifest: dict[str, Any]) -
     if not picked:
         raise BlockError("the version has no population row to score")
     lines = [
-        json.dumps({"row_id": str(r["entity_key"]), **{c: r[c] for c in cols}}) for r in picked
+        json.dumps({"row_id": str(r["entity_key"]), "text": join_text(r, cols)}) for r in picked
     ]
     ctx.put(f"{base}/in/rows.jsonl", ("\n".join(lines) + "\n").encode())
     sm = boto3.client("sagemaker")
@@ -597,7 +615,7 @@ def create_network_model(sm: Any, name: str, req: dict[str, Any]) -> None:
         ExecutionRoleArn=req["role"],
         PrimaryContainer={
             "Image": req["cpuImage"],
-            "ModelDataUrl": req["modelData"],
+            **model_data(str(req["modelData"])),
             "Environment": {
                 "SAGEMAKER_PROGRAM": "inference.py",
                 "SAGEMAKER_SUBMIT_DIRECTORY": "/opt/ml/model/code",

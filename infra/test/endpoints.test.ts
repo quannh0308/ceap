@@ -42,8 +42,9 @@ test('it changes only the stage endpoints, passes only family roles to SageMaker
   statement({ Sid: 'Endpoints', Resource: [Match.stringLikeRegexp(':model/ceap-test-\\*$'), Match.stringLikeRegexp('endpoint-config/ceap-test-\\*$'), Match.stringLikeRegexp(':endpoint/ceap-test-\\*$')] });
   statement({ Sid: 'PassFamilyRole', Action: 'iam:PassRole', Resource: Match.stringLikeRegexp('role/ceap/test/sm/\\*$'),
     Condition: { StringEquals: { 'iam:PassedToService': 'sagemaker.amazonaws.com' } } });
-  statement({ Sid: 'RollbackAlarms', Resource: Match.stringLikeRegexp('alarm:ceap-test-\\*$') });
+  statement({ Sid: 'RollbackAlarms', Resource: Match.arrayWith([Match.stringLikeRegexp('alarm:ceap-test-\\*$'), Match.stringLikeRegexp('alarm:TargetTracking-endpoint/ceap-test-\\*$')]) });
   statement({ Sid: 'ReserveHours', Action: 'lambda:InvokeFunction' });
+  statement({ Sid: 'WriteServingCopies', Action: ['s3:PutObject', 's3:AbortMultipartUpload'] });
   statement({ Sid: 'EndpointRecords', Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPE#*'] } } });
   const policies = JSON.stringify(template.findResources('AWS::IAM::Policy'));
   expect(policies).not.toContain('sagemaker:*');

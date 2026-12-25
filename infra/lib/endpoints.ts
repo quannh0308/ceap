@@ -15,6 +15,8 @@ import { StageConfig } from './stage-config';
 
 export const ENDPOINTS_TIMEOUT_SECONDS = 300;
 export const ENDPOINTS_CHECK_MINUTES = 15;
+/** The endpoints Lambda streams a model archive into its serving copy in 32 MB parts. */
+export const ENDPOINTS_MEMORY_MB = 512;
 /** The Bedrock model a recipe's text embedding uses per event; the batch embeds with the same one. */
 export const EVENT_EMBEDDING_MODEL = 'amazon.titan-embed-text-v2:0';
 
@@ -73,8 +75,9 @@ export class Endpoints extends Construct {
     const logGroup = new logs.LogGroup(this, 'Logs', { logGroupName: `/aws/lambda/${name}`, retention: logs.RetentionDays.ONE_MONTH, removalPolicy: props.removalPolicy });
     const role = new iam.Role(this, 'Role', { roleName: name, assumedBy: new iam.ServicePrincipal('lambda.amazonaws.com') });
     for (const st of endpointsStatements(config)) role.addToPolicy(st);
+    for (const st of servingCopyStatements(artifacts)) role.addToPolicy(st);
     role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:CreateLogStream', 'logs:PutLogEvents'], resources: [`${logGroup.logGroupArn}:*`] }));
-    key.grantDecrypt(role);
+    key.grantEncryptDecrypt(role);
     Validations.of(role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'SageMaker resources are named ceap-<stage>-*, family roles live under role/ceap/<stage>/sm/, and the list, quota, scaling and alarm-describe calls take no resource.' });
     const env: Record<string, string> = {
       CEAP_STAGE: config.stage, CEAP_TABLE_NAME: stateTableName(config), CEAP_ARTIFACTS_BUCKET: artifacts.bucketName,
@@ -86,7 +89,7 @@ export class Endpoints extends Construct {
     }
     return new lambda.Function(this, 'Function', {
       functionName: name, runtime: lambda.Runtime.PROVIDED_AL2023, architecture: lambda.Architecture.ARM_64, handler: 'bootstrap', code, role,
-      memorySize: 256, timeout: Duration.seconds(ENDPOINTS_TIMEOUT_SECONDS), logGroup, tracing: lambda.Tracing.ACTIVE, environment: env,
+      memorySize: ENDPOINTS_MEMORY_MB, timeout: Duration.seconds(ENDPOINTS_TIMEOUT_SECONDS), logGroup, tracing: lambda.Tracing.ACTIVE, environment: env,
     });
   }
 
@@ -107,6 +110,7 @@ export class Endpoints extends Construct {
   private grantBlockRun(blockRun: lambda.IFunction): void {
     const { config } = this.props;
     blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'InvokeEndpoints', actions: ['lambda:InvokeFunction'], resources: [endpointsArn(config)] }));
+    for (const st of servingCopyStatements(this.props.artifacts!)) blockRun.addToRolePolicy(st);
     blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'ReadServedTrainingJobs', actions: ['sagemaker:DescribeTrainingJob'],
       resources: [`arn:aws:sagemaker:${config.region}:${config.account}:training-job/ceap-${config.stage}-*`] }));
     if (blockRun instanceof lambda.Function) {
@@ -144,6 +148,14 @@ export class Endpoints extends Construct {
   }
 }
 
+/** servingCopyStatements read a training job's model archive and write its uncompressed serving copy. */
+function servingCopyStatements(artifacts: s3.IBucket): iam.PolicyStatement[] {
+  return [
+    new iam.PolicyStatement({ sid: 'ReadModelArchives', actions: ['s3:GetObject'], resources: [artifacts.arnForObjects('sagemaker/*')] }),
+    new iam.PolicyStatement({ sid: 'WriteServingCopies', actions: ['s3:PutObject', 's3:AbortMultipartUpload'], resources: [artifacts.arnForObjects('sagemaker/*/serving/*')] }),
+  ];
+}
+
 function passFamilyRole(config: StageConfig): iam.PolicyStatement {
   return new iam.PolicyStatement({ sid: 'PassFamilyRole', actions: ['iam:PassRole'], resources: [`arn:aws:iam::${config.account}:role/ceap/${config.stage}/sm/*`],
     conditions: { StringEquals: { 'iam:PassedToService': 'sagemaker.amazonaws.com' } } });
@@ -160,7 +172,8 @@ export function endpointsStatements(config: StageConfig): iam.PolicyStatement[] 
       conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['RECIPE#*'] } } }),
     new iam.PolicyStatement({ sid: 'Endpoints', actions: ['sagemaker:CreateModel', 'sagemaker:DeleteModel', 'sagemaker:DescribeModel',
       'sagemaker:CreateEndpointConfig', 'sagemaker:DeleteEndpointConfig', 'sagemaker:DescribeEndpointConfig', 'sagemaker:CreateEndpoint',
-      'sagemaker:UpdateEndpoint', 'sagemaker:DeleteEndpoint', 'sagemaker:DescribeEndpoint', 'sagemaker:AddTags', 'sagemaker:ListTags'],
+      'sagemaker:UpdateEndpoint', 'sagemaker:DeleteEndpoint', 'sagemaker:DescribeEndpoint', 'sagemaker:AddTags', 'sagemaker:ListTags',
+      'sagemaker:UpdateEndpointWeightsAndCapacities'],
     resources: [own('model'), own('endpoint-config'), own('endpoint')] }),
     new iam.PolicyStatement({ sid: 'ReadTrainingJobs', actions: ['sagemaker:DescribeTrainingJob'], resources: [own('training-job')] }),
     new iam.PolicyStatement({ sid: 'ListSageMaker', actions: ['sagemaker:ListEndpoints', 'sagemaker:ListEndpointConfigs', 'sagemaker:ListModels'], resources: ['*'] }),
@@ -169,7 +182,8 @@ export function endpointsStatements(config: StageConfig): iam.PolicyStatement[] 
       'application-autoscaling:PutScalingPolicy', 'application-autoscaling:DescribeScalableTargets', 'application-autoscaling:DescribeScalingPolicies',
       'cloudwatch:DescribeAlarms'], resources: ['*'] }),
     new iam.PolicyStatement({ sid: 'RollbackAlarms', actions: ['cloudwatch:PutMetricAlarm', 'cloudwatch:DeleteAlarms'],
-      resources: [`arn:aws:cloudwatch:${config.region}:${config.account}:alarm:ceap-${config.stage}-*`] }),
+      resources: [`arn:aws:cloudwatch:${config.region}:${config.account}:alarm:ceap-${config.stage}-*`,
+        `arn:aws:cloudwatch:${config.region}:${config.account}:alarm:TargetTracking-endpoint/ceap-${config.stage}-*`] }),
     new iam.PolicyStatement({ sid: 'ScalingRole', actions: ['iam:CreateServiceLinkedRole'], resources: ['*'],
       conditions: { StringEquals: { 'iam:AWSServiceName': 'sagemaker.application-autoscaling.amazonaws.com' } } }),
     new iam.PolicyStatement({ sid: 'Quotas', actions: ['servicequotas:ListServiceQuotas'], resources: ['*'] }),

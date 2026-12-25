@@ -21,15 +21,18 @@ const serveRecipe = `{"schema":1,"recipeId":"txn","title":"t","family":"fin","ta
 "target":{"source":"default","version":1,"settings":{"condition":"k = 'S'","label":"column","table":"fin","version":2}},
 "select":{"source":"default","version":1,"settings":{"n":10,"rule":"top_n"}},"send":{"source":"default","version":1,"settings":{"kind":"list_only"}}}}`
 
-func TestAServeRequestReadsTheFilesOfTheVersionsOwnTrainingJob(t *testing.T) {
+func serveFixture(t *testing.T) (*runner.BlockInput, mr.Model) {
+	t.Helper()
 	r, err := mr.Parse([]byte(serveRecipe))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Setenv(envStage, "dev")
-	t.Setenv(envImages, `{"pytorch-inference-cpu":"img@sha256:abc"}`)
-	old := describeTraining
-	t.Cleanup(func() { describeTraining = old })
+	t.Setenv(envImages, `{"huggingface-inference-cpu":"img@sha256:abc"}`)
+	t.Setenv(envBucket, "bkt")
+	old, oldCopy := describeTraining, servingCopy
+	t.Cleanup(func() { describeTraining, servingCopy = old, oldCopy })
+	servingCopy = func(context.Context, string, string) error { return nil }
 	describeTraining = func(_ context.Context, name string) (trainingJobOf, error) {
 		if name != "ceap-dev-r-1-xgboost-sagemaker" {
 			t.Fatalf("read job %s", name)
@@ -40,6 +43,11 @@ func TestAServeRequestReadsTheFilesOfTheVersionsOwnTrainingJob(t *testing.T) {
 	}
 	in := &runner.BlockInput{Flow: mr.FlowInput{RecipeID: "txn", RunID: "r-9", ModelVersion: 1}, Recipe: r}
 	m := mr.Model{Version: 1, Made: mr.Made{Backend: mr.BackendSageMaker, Learner: mr.LearnerXGBoost, JobArn: "arn:aws:sagemaker:r:a:training-job/ceap-dev-r-1-xgboost-sagemaker"}}
+	return in, m
+}
+
+func TestAServeRequestReadsTheFilesOfTheVersionsOwnTrainingJob(t *testing.T) {
+	in, m := serveFixture(t)
 	req, err := buildServeRequest(context.Background(), in, m)
 	if err != nil {
 		t.Fatal(err)
@@ -48,16 +56,20 @@ func TestAServeRequestReadsTheFilesOfTheVersionsOwnTrainingJob(t *testing.T) {
 		req.CalibratorKey != "sagemaker/fin/r-1/candidates/xgboost-sagemaker/model/calibrator.json" || req.ModelVersion != 1 || req.Compiled == nil {
 		t.Fatalf("the trees come from the candidate's own folder, never models/<recipe>/<champion>/: %+v", req)
 	}
+	if serveUSD(mr.LearnerFinetune) <= serveUSD(mr.LearnerXGBoost) {
+		t.Fatal("a network's transform hours are part of the serve job's largest cost")
+	}
+}
+
+func TestANetworkServesFromItsServingCopyAndOtherLearnersAreRefused(t *testing.T) {
+	in, m := serveFixture(t)
 	m.Learner = mr.LearnerFinetune
-	req, err = buildServeRequest(context.Background(), in, m)
-	if err != nil || req.ModelData != "s3://b/model.tar.gz" || req.CPUImage != "img@sha256:abc" || req.Endpoint != "ceap-dev-txn" || req.Role != "arn:role" {
+	req, err := buildServeRequest(context.Background(), in, m)
+	if err != nil || req.ModelData != "s3://bkt/sagemaker/fin/serving/txn/v1/" || req.CPUImage != "img@sha256:abc" || req.Endpoint != "ceap-dev-txn" || req.Role != "arn:role" {
 		t.Fatalf("%+v %v", req, err)
 	}
 	m.Learner = mr.LearnerEmbedKMeans
 	if _, err := buildServeRequest(context.Background(), in, m); err == nil || !strings.Contains(err.Error(), "not served in batch yet") {
 		t.Fatalf("got %v", err)
-	}
-	if serveUSD(mr.LearnerFinetune) <= serveUSD(mr.LearnerXGBoost) {
-		t.Fatal("a network's transform hours are part of the serve job's largest cost")
 	}
 }

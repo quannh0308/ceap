@@ -110,11 +110,7 @@ func (s *Server) serveEndpoint(ctx context.Context, v Version, spec Spec, record
 	if s.Endpoint == nil {
 		return Scored{}, fmt.Errorf("%w: model version %d is a network, and this lane has no endpoint caller", ErrNotServable, v.Number)
 	}
-	text := map[string]any{}
-	for _, c := range spec.Text {
-		text[c] = record[c]
-	}
-	score, chance, served, err := s.Endpoint.Score(ctx, spec.Endpoint, text)
+	score, chance, served, err := s.Endpoint.Score(ctx, spec.Endpoint, map[string]any{"text": JoinText(record, spec.Text)})
 	if err != nil {
 		return Scored{}, err
 	}
@@ -256,6 +252,24 @@ func sameSet(a, b []string) bool {
 	slices.Sort(x)
 	slices.Sort(y)
 	return slices.Equal(x, y)
+}
+
+// TextSep joins a network's text columns, as deep/infer.py and the serve job join them.
+const TextSep = "\n"
+
+// JoinText is the one text a network reads from a record: each column in order, a missing or null one as "".
+func JoinText(record map[string]any, columns []string) string {
+	parts := make([]string, len(columns))
+	for i, c := range columns {
+		switch v := record[c].(type) {
+		case nil:
+		case string:
+			parts[i] = v
+		default:
+			parts[i] = fmt.Sprint(v)
+		}
+	}
+	return strings.Join(parts, TextSep)
 }
 
 // ReadHistory reads a stored history item.

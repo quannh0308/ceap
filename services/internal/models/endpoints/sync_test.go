@@ -8,6 +8,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/smapi"
 )
@@ -231,7 +233,7 @@ func newRig(quota int) *rig {
 		now: time.Date(2026, 12, 25, 18, 0, 0, 0, time.UTC)}
 	g.recipes = &fakeRecipes{body: reactiveBody, live: mr.Live{RecipeVersion: 1, Champion: mr.ModelRef{Version: 1}},
 		models: map[int]mr.Model{1: network(1), 2: network(2), 3: {Version: 3, Made: mr.Made{Backend: mr.BackendSageMaker, Learner: mr.LearnerXGBoost}}}}
-	g.s = &Syncer{SM: g.aws, Scaling: g.aws, Alarms: g.aws, Recipes: g.recipes, State: g.state, Gate: g.gate, Quotas: quotas(quota), Stage: "dev",
+	g.s = &Syncer{SM: g.aws, Scaling: g.aws, Alarms: g.aws, Recipes: g.recipes, State: g.state, Gate: g.gate, Quotas: quotas(quota), Stage: "dev", Objects: servedObjects(), Bucket: "bkt",
 		Image: "img@sha256:x", Network: Network{Subnets: []string{"s1"}, Groups: []string{"g1"}}, Now: func() time.Time { return g.now }}
 	return g
 }
@@ -397,4 +399,13 @@ func TestNamesFitSageMakerAndOnlyOwnNamesAreCleaned(t *testing.T) {
 	if c := VersionName(long, 7, "x"); len(c) > maxName || !Owns(long, c) {
 		t.Fatalf("%s (%d)", c, len(c))
 	}
+}
+
+// servedObjects already holds every serving copy, so a deploy in these tests never unpacks an archive.
+func servedObjects() *servedAll { return &servedAll{memObjects: newObjects()} }
+
+type servedAll struct{ *memObjects }
+
+func (servedAll) HeadObject(context.Context, *s3.HeadObjectInput, ...func(*s3.Options)) (*s3.HeadObjectOutput, error) {
+	return &s3.HeadObjectOutput{}, nil
 }

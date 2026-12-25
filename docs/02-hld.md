@@ -1673,14 +1673,20 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   the manifest's codes (`apply_codes`); an event label with `build_scoring`, as practice scores. Trees are scored by
   `serve/trees.py`, a numpy copy of the Go scorer's walk (float32 compares, the default side for a missing value,
   float32 leaf sums), and calibrated by `np.interp`. A multi-class trees file is refused. A `finetune` network writes
-  its text columns as JSON lines under `sagemaker/<family>/serve/<run>/in/`, runs one CPU Batch Transform
-  (`pytorch-inference-cpu`, TorchServe, which reads the archive's own `manifest.json` as data; the Hugging Face image's model server takes that file for its own manifest and stops; `ml.m5.xlarge`, network isolation, private subnets, the family role) and reads the
+  its text columns, joined with a newline as `deep/infer.py` joins them, as one `text` field per JSON line under `sagemaker/<family>/serve/<run>/in/`, runs one CPU Batch Transform
+  (`huggingface-inference-cpu`, which holds the `transformers` that `inference.py` imports, as no job reaches the internet; `ml.m5.xlarge`, network isolation, private subnets, the family role) and reads the
   calibrated scores back. Scores go to `ds_<family>__serve_<recipe>` partitioned by `model_version`.
+- **Serving copy (`endpoints.EnsureServingCopy`).** The image's model server reads a `manifest.json` at the model root
+  as its own and stops, and the training archive holds one. So a network is served from an uncompressed copy of its
+  archive under `sagemaker/<family>/serving/<recipe>/v<N>/` (the family role's own prefix), with that file kept as
+  `ceap-manifest.json`; `inference.py` then reads its one `text` field. The copy streams the archive in 32 MB parts,
+  refuses a path outside the archive, and writes `.ceap-complete` last, so a cut-off copy is made again. The serve
+  swap and the endpoints Lambda both make it, once; models read it with `ModelDataSource` (`CompressionType: None`).
 - **What the event lane reads.** `models/<recipe>/<version>/serving.json` (shape 1: features, the source column of
   each `r_`, each `c_` column with its type and codes, the time column, the history key, amounts, distinct columns
   and windows, the calibrator, the trees key or the endpoint, and the online partition key), the trees under
   `models/<recipe>/<version>/sagemaker/`, and online items `FEATURES#recipe:<recipe>@<version>`: `UNIT#<key>` with
-  the unit's last batch row and `HIST#<key>` with the history key's rows within 90 days of its newest row (at most
+  the unit's last batch row (written only when a feature is stored, as an event label's are) and `HIST#<key>` with the history key's rows within 90 days of its newest row (at most
   1,000, newest kept) and the newest time before them. Items expire after 35 days. `parity.jsonl` holds 200 scored
   rows with their source record for the batch against event check.
 - **Event step (`services/internal/models/recipefeatures`).** `Spec.Build` makes the row from the event record as

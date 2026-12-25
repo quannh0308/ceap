@@ -17,6 +17,7 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	lambdasvc "github.com/aws/aws-sdk-go-v2/service/lambda"
+	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/servicequotas"
 
 	"github.com/quannh0308/ceap/services/internal/models/endpoints"
@@ -155,7 +156,7 @@ func recipeTag(ctx context.Context, sm *smapi.Client, arn string) (string, error
 func cpuImage() string {
 	images := map[string]any{}
 	_ = json.Unmarshal([]byte(os.Getenv("CEAP_SM_IMAGES")), &images)
-	uri, _ := images["pytorch-inference-cpu"].(string)
+	uri, _ := images["huggingface-inference-cpu"].(string)
 	return uri
 }
 
@@ -185,6 +186,7 @@ func main() {
 		Recipes: mr.NewStore(db, nil, table, ""), State: state,
 		Gate:   endpoints.LambdaGate{Client: lambdasvc.NewFromConfig(cfg), Function: os.Getenv("CEAP_GATE_FUNCTION")},
 		Quotas: &endpoints.ServiceQuotas{Client: servicequotas.NewFromConfig(cfg)}, Stage: stage, Image: cpuImage(),
+		Objects: s3.NewFromConfig(cfg), Bucket: os.Getenv("CEAP_ARTIFACTS_BUCKET"),
 		Network: endpoints.Network{Subnets: split(os.Getenv("CEAP_SM_SUBNETS")), Groups: split(os.Getenv("CEAP_SM_SECURITY_GROUPS"))},
 		Now:     time.Now}
 	lambda.Start(func(ctx context.Context, req Request) ([]endpoints.Report, error) {

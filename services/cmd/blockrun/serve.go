@@ -6,6 +6,8 @@ import (
 	"os"
 	"strings"
 
+	"github.com/aws/aws-sdk-go-v2/service/s3"
+
 	"github.com/quannh0308/ceap/services/internal/models/endpoints"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
@@ -20,7 +22,7 @@ const (
 	// serveTransformHours bounds a network's CPU Batch Transform inside the serve job.
 	serveTransformHours = 6
 	transformInstance   = "ml.m5.xlarge"
-	cpuInferenceImage   = "pytorch-inference-cpu"
+	cpuInferenceImage   = "huggingface-inference-cpu"
 )
 
 // swapServing is the block runner's Swap: the score block of a champion SageMaker trained runs the batch serve job;
@@ -65,6 +67,15 @@ var describeTraining = func(ctx context.Context, name string) (trainingJobOf, er
 	}
 	err = smapi.SageMaker(cfg).Call(ctx, "DescribeTrainingJob", map[string]string{"TrainingJobName": name}, &out)
 	return out, err
+}
+
+// servingCopy lays a network's archive out for the model server once; a test sets it.
+var servingCopy = func(ctx context.Context, archive, prefix string) error {
+	cfg, err := loadAWS(ctx)
+	if err != nil {
+		return err
+	}
+	return endpoints.EnsureServingCopy(ctx, s3.NewFromConfig(cfg), os.Getenv(envBucket), archive, prefix)
 }
 
 // ServeRequest is what the serve job reads: the version, the files its training job wrote, and the compiled recipe.
@@ -122,7 +133,11 @@ func buildServeRequest(ctx context.Context, in *runner.BlockInput, m mr.Model) (
 		if err != nil {
 			return ServeRequest{}, err
 		}
-		req.ModelData, req.Role, req.CPUImage = job.ModelArtifacts.S3ModelArtifacts, job.RoleArn, image
+		prefix := endpoints.ServingPrefix(in.Recipe.Family, in.Flow.RecipeID, m.Version)
+		if err := servingCopy(ctx, job.ModelArtifacts.S3ModelArtifacts, prefix); err != nil {
+			return ServeRequest{}, fmt.Errorf("lay out the model of version %d for serving: %w", m.Version, err)
+		}
+		req.ModelData, req.Role, req.CPUImage = "s3://"+os.Getenv(envBucket)+"/"+prefix, job.RoleArn, image
 		req.Subnets, req.Groups = job.VpcConfig.Subnets, job.VpcConfig.SecurityGroupIDs
 		req.Endpoint = endpoints.Name(stage, in.Flow.RecipeID)
 		req.TransformUSD = prices.SageMakerUSD(transformInstance, 1, 1)

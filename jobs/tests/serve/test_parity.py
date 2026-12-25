@@ -246,3 +246,9 @@ def test_a_transform_runs_on_cpu_and_waits_for_its_end(monkeypatch: pytest.Monke
     job = sm.created[0]
     assert job["TransformResources"] == {"InstanceType": "ml.m5.xlarge", "InstanceCount": 1}
     assert job["TransformInput"]["DataSource"]["S3DataSource"]["S3Uri"].endswith("/serve/r1/in/")
+
+
+def test_a_network_reads_one_joined_text_from_its_serving_copy() -> None:
+    assert batch.join_text({"a": "x", "b": None, "c": 3}, ["a", "b", "c"]) == "x\n\n3"
+    assert "ModelDataSource" in batch.model_data("s3://b/sagemaker/f/serving/r/v1/")
+    assert batch.model_data("s3://b/model.tar.gz") == {"ModelDataUrl": "s3://b/model.tar.gz"}
