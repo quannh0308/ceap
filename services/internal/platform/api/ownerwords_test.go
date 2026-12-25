@@ -99,7 +99,7 @@ func TestARefusalTheReplyScrubsIsLoggedRawFirst(t *testing.T) {
 	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
 	t.Cleanup(func() { slog.SetDefault(old) })
 	rec := httptest.NewRecorder()
-	req := httptest.NewRequest(http.MethodGet, "/families/shop_orders/recipes/no-such", nil)
+	req := httptest.NewRequest(http.MethodGet, "/families/shop_orders/recipes/no-such", http.NoBody)
 	writeError(rec, req, fmt.Errorf("recipe no-such: RECIPE#no-such/VERSION#000001: %w", mr.ErrNotFound))
 	if rec.Code != http.StatusNotFound || !strings.Contains(buf.String(), "RECIPE#no-such/VERSION#000001") || !strings.Contains(buf.String(), "/recipes/no-such") {
 		t.Fatalf("the raw refusal was not logged: %d %s", rec.Code, buf.String())

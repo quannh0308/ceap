@@ -58,6 +58,12 @@ func TestEveryScrubbedBlockErrorIsLoggedRawFirst(t *testing.T) {
 			t.Errorf("%s: the raw text was logged %d times", c.name, n)
 		}
 	}
+	checkClassifyAndCleanWords(t, in)
+}
+
+func checkClassifyAndCleanWords(t *testing.T, in mr.FlowInput) {
+	t.Helper()
+	ctx := context.Background()
 	buf := captureLog(t)
 	logRaw(ctx, Request{Op: OpRun, Input: in, Block: mr.BlockTrain}, classify(errors.New("panic: nil map write in zq8")))
 	if !strings.Contains(buf.String(), "panic: nil map write in zq8") {
