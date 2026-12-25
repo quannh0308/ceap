@@ -13,6 +13,15 @@ export const CANDIDATE_CONCURRENCY = 4;
 /** A SageMaker start that hits ResourceLimitExceeded retries at 30 s, 2 min and 8 min, then fails the candidate. */
 export const CAPACITY_RETRY = { interval: 30, backoff: 4, attempts: 3 };
 export const CAPACITY_ERRORS = ['SageMaker.ResourceLimitExceededException', 'SageMaker.ResourceLimitExceeded'];
+/**
+ * A SageMaker call that throttles or fails inside the service is tried again after base x 2^n seconds, capped, with full
+ * jitter, up to attempts times. Step Functions reports most of them as the generic SageMaker.AmazonSageMakerException,
+ * so the error code in the cause decides; any other error fails the candidate at once.
+ */
+export const SAGEMAKER_RETRY = { base: 5, cap: 120, attempts: 6 };
+export const SAGEMAKER_RETRYABLE_ERRORS = ['SageMaker.ThrottlingException', 'SageMaker.InternalFailure', 'SageMaker.ServiceUnavailable', 'SageMaker.InternalServerError'];
+export const SAGEMAKER_RETRYABLE_CODES = ['ThrottlingException', 'ResourceLimitExceeded', 'ThrottlingError', 'RequestLimitExceeded', 'TooManyRequestsException', 'InternalFailure', 'InternalServerError', 'ServiceUnavailable'];
+export const SAGEMAKER_GENERIC_ERROR = 'SageMaker.AmazonSageMakerException';
 export const TRAIN_JOB_TASK = 'sagemaker_train';
 export const EMBED_TASK = 'embed';
 export const APP_TRAIN_TASK = 'app_sagemaker';
@@ -163,7 +172,7 @@ export class CandidateStates extends Construct {
   }
 
   private candidate(): sfn.IChainable {
-    const begin = sfn.Pass.jsonata(this, 'ReadCandidate', { assign: { item: '{% $states.input %}', candidateReservation: '' } });
+    const begin = sfn.Pass.jsonata(this, 'ReadCandidate', { assign: { item: '{% $states.input %}', candidateReservation: '', smTries: 0 } });
     const reserve = tasks.LambdaInvoke.jsonata(this, 'ReserveCandidate', {
       lambdaFunction: this.gate,
       payload: sfn.TaskInput.fromObject({ op: 'reserve', unit: '{% $unit %}', kind: '{% $item.gateKind %}', step: '{% $item.step %}', usd: '{% $item.usd %}',
@@ -187,15 +196,7 @@ export class CandidateStates extends Construct {
       assign: { fit: "{% {'id': $item.id, 'learner': $item.learner, 'backend': $item.backend, 'status': 'failed', 'reason': $states.input.Cause, 'costUsd': 0} %}" },
     });
     failedFit.next(this.releaseSlot('ReleaseFailedSlot', 'FailedSlotHeld', settleFail));
-    const trainJob = new sfn.CustomState(this, 'TrainJob', {
-      stateJson: {
-        Type: 'Task', Resource: 'arn:aws:states:::sagemaker:createTrainingJob.sync',
-        Arguments: '{% $item.job %}',
-        Retry: [{ ErrorEquals: CAPACITY_ERRORS, IntervalSeconds: CAPACITY_RETRY.interval, BackoffRate: CAPACITY_RETRY.backoff, MaxAttempts: CAPACITY_RETRY.attempts }],
-        Assign: { fit: TRAIN_FIT },
-      },
-    });
-    trainJob.addCatch(failedFit, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    const trainJob = this.trainJob(failedFit);
     trainJob.next(this.appScores(this.releaseSlot('ReleaseSlot', 'SlotHeld', settleFit), failedFit));
     const task = tasks.LambdaInvoke.jsonata(this, 'CandidateTask', {
       lambdaFunction: this.blockRun,
@@ -219,6 +220,38 @@ export class CandidateStates extends Construct {
     return new sfn.Choice(this, 'CandidateKind', { queryLanguage: sfn.QueryLanguage.JSONATA })
       .when(sfn.Condition.jsonata(`{% $item.task = '${TRAIN_JOB_TASK}' %}`), pooled)
       .otherwise(task);
+  }
+
+  /** trainJob is the SageMaker training job of a candidate: capacity and throttle retries, then its fit or its failure. */
+  private trainJob(failedFit: sfn.IChainable): sfn.CustomState {
+    const trainJob = new sfn.CustomState(this, 'TrainJob', {
+      stateJson: {
+        Type: 'Task', Resource: 'arn:aws:states:::sagemaker:createTrainingJob.sync',
+        Arguments: '{% $item.job %}',
+        Retry: [
+          { ErrorEquals: CAPACITY_ERRORS, IntervalSeconds: CAPACITY_RETRY.interval, BackoffRate: CAPACITY_RETRY.backoff, MaxAttempts: CAPACITY_RETRY.attempts },
+          { ErrorEquals: SAGEMAKER_RETRYABLE_ERRORS, IntervalSeconds: SAGEMAKER_RETRY.base, BackoffRate: 2, MaxAttempts: SAGEMAKER_RETRY.attempts,
+            MaxDelaySeconds: SAGEMAKER_RETRY.cap, JitterStrategy: 'FULL' },
+        ],
+        Assign: { fit: TRAIN_FIT },
+      },
+    });
+    trainJob.addCatch(this.sageMakerRetry(trainJob, failedFit), { errors: [SAGEMAKER_GENERIC_ERROR], outputs: '{% $states.errorOutput %}' });
+    trainJob.addCatch(failedFit, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    return trainJob;
+  }
+
+  /** sageMakerRetry tries a SageMaker call again when its error code is a throttle or a service fault, else fails the fit. */
+  private sageMakerRetry(call: sfn.IChainable, failedFit: sfn.IChainable): sfn.IChainable {
+    const codes = SAGEMAKER_RETRYABLE_CODES.map((c) => `$contains($states.input.Cause, '${c}')`).join(' or ');
+    const wait = new sfn.CustomState(this, 'SageMakerWait', {
+      stateJson: { Type: 'Wait', Seconds: `{% $round($random() * $min([${SAGEMAKER_RETRY.cap}, ${SAGEMAKER_RETRY.base} * $power(2, $smTries)])) + 1 %}` },
+    });
+    wait.next(call);
+    const again = sfn.Pass.jsonata(this, 'SageMakerAgain', { assign: { smTries: '{% $smTries + 1 %}' } }).next(wait);
+    return new sfn.Choice(this, 'SageMakerRetryable', { queryLanguage: sfn.QueryLanguage.JSONATA })
+      .when(sfn.Condition.jsonata(`{% $smTries < ${SAGEMAKER_RETRY.attempts} and $exists($states.input.Cause) and (${codes}) %}`), again)
+      .otherwise(failedFit);
   }
 
   /** embedRun runs the embed machine an embed task planned and waits for it, since a Bedrock batch can take hours. */

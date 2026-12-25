@@ -2,7 +2,7 @@ import { Match, Template } from 'aws-cdk-lib/assertions';
 import { RECIPE_RUNS_DAYS } from '../lib/foundation-stack';
 import { REJECTS_COLUMNS, TARGET_LIST_COLUMNS, rejectsTable, targetListTable } from '../lib/lake-tables';
 import jsonata from 'jsonata';
-import { CANDIDATE_CONCURRENCY, CAPACITY_RETRY, TRAIN_FIT } from '../lib/candidate-states';
+import { CANDIDATE_CONCURRENCY, CAPACITY_RETRY, SAGEMAKER_RETRY, SAGEMAKER_RETRYABLE_CODES, TRAIN_FIT } from '../lib/candidate-states';
 import { RECIPE_FLOWS, RECIPE_RETRY } from '../lib/recipe-states';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
 
@@ -178,4 +178,43 @@ test('an app candidate copies its scores where the judge reads them before it se
   expect(d).toContain("$item.task = 'app_sagemaker'");
   expect(d).toMatch(/AppScores[^{}]{1,12}\{[^]*app_scores/);
   expect(d).toContain('$merge([$fit, $states.result.Payload.result])');
+});
+
+function trainStates(): Record<string, { Type: string; Retry?: unknown[]; Catch?: { ErrorEquals: string[]; Next: string }[]; Condition?: string; Choices?: { Condition: string; Next: string }[]; Default?: string; Seconds?: string; Next?: string }> {
+  const machines = ml.findResources('AWS::StepFunctions::StateMachine', { Properties: { StateMachineName: 'ceap-test-recipe-train' } });
+  const raw = Object.values(machines)[0].Properties.DefinitionString;
+  const text = typeof raw === 'string' ? raw : (raw['Fn::Join'][1] as unknown[]).map((p) => (typeof p === 'string' ? p : 'REF')).join('');
+  const out: Record<string, never> = {};
+  const walk = (states: Record<string, { ItemProcessor?: { States: Record<string, never> } }>) => {
+    for (const [name, st] of Object.entries(states)) {
+      (out as Record<string, unknown>)[name] = st;
+      if (st.ItemProcessor) walk(st.ItemProcessor.States);
+    }
+  };
+  walk(JSON.parse(text).States);
+  return out;
+}
+
+test('every SageMaker training call retries throttles and service faults with capped jittered backoff, a bounded number of times', async () => {
+  const states = trainStates();
+  const job = states.TrainJob;
+  expect(job.Retry).toContainEqual(expect.objectContaining({ ErrorEquals: expect.arrayContaining(['SageMaker.ThrottlingException']), JitterStrategy: 'FULL', MaxDelaySeconds: SAGEMAKER_RETRY.cap, MaxAttempts: SAGEMAKER_RETRY.attempts }));
+  expect(job.Catch?.[0]).toEqual(expect.objectContaining({ ErrorEquals: ['SageMaker.AmazonSageMakerException'], Next: 'SageMakerRetryable' }));
+  expect(states.SageMakerWait.Next).toBe('TrainJob');
+  const retryable = states.SageMakerRetryable.Choices?.[0];
+  expect(retryable?.Next).toBe('SageMakerAgain');
+  expect(states.SageMakerRetryable.Default).toBe('CandidateFailed');
+  const condition = jsonata((retryable?.Condition ?? '').slice(2, -2));
+  const decide = async (cause: string, tries: number) => condition.evaluate({}, { states: { input: { Error: 'SageMaker.AmazonSageMakerException', Cause: cause } }, smTries: tries });
+  const throttle = 'Rate exceeded (Service: AmazonSageMaker; Status Code: 400; Error Code: ThrottlingException; Request ID: x)';
+  expect(await decide(throttle, 0)).toBe(true);
+  expect(await decide(throttle, SAGEMAKER_RETRY.attempts)).toBe(false);
+  expect(await decide('Error Code: ValidationException; the role cannot be assumed', 0)).toBe(false);
+  expect(SAGEMAKER_RETRYABLE_CODES).toContain('ThrottlingException');
+  const wait = jsonata((states.SageMakerWait.Seconds ?? '').slice(2, -2));
+  for (const tries of [0, 3, 10]) {
+    const seconds = await wait.evaluate({}, { smTries: tries });
+    expect(seconds).toBeGreaterThanOrEqual(1);
+    expect(seconds).toBeLessThanOrEqual(SAGEMAKER_RETRY.cap + 1);
+  }
 });

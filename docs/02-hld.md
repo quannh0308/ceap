@@ -1372,7 +1372,10 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   `--entry judge`) and today's collect and settle.
 - **One candidate.** The Map reserves the candidate's estimate at the gate under its kind (`sagemaker`), fits it, and
   settles it with the measured cost. A SageMaker fit is `sagemaker:createTrainingJob.sync`; a start that hits
-  `ResourceLimitExceeded` retries at 30 s, 2 min and 8 min. Any other fit is a `blockrun` task (`op: task`). A
+  `ResourceLimitExceeded` retries at 30 s, 2 min and 8 min. A throttle or a SageMaker service fault (for example `ThrottlingException`, which Step Functions reports as the
+  generic `SageMaker.AmazonSageMakerException`) is tried again up to 6 times after a random wait of up to 5 x 2^n s, at
+  most 120 s; the error code in the cause decides, so any other error fails the candidate at once. This holds for
+  CEAP's own candidates and customer apps alike, since both train in the same `TrainJob` state. Any other fit is a `blockrun` task (`op: task`). A
   candidate that fails or is refused is kept in the list with its reason, and the others are still judged.
 - **Compute budget.** The gate has an all-compute budget beside today's Glue budget: `StageComputeUSD`, from
   `limits.computeUsd` in the stage config (`CEAP_COMPUTE_USD`). SageMaker, Bedrock batch and endpoint tasks reserve
