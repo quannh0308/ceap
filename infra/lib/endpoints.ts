@@ -78,7 +78,7 @@ export class Endpoints extends Construct {
     for (const st of servingCopyStatements(artifacts)) role.addToPolicy(st);
     role.addToPolicy(new iam.PolicyStatement({ actions: ['logs:CreateLogStream', 'logs:PutLogEvents'], resources: [`${logGroup.logGroupArn}:*`] }));
     key.grantEncryptDecrypt(role);
-    Validations.of(role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'SageMaker resources are named ceap-<stage>-*, family roles live under role/ceap/<stage>/sm/, and the list, quota, scaling and alarm-describe calls take no resource.' });
+    Validations.of(role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'SageMaker resources are named ceap-<stage>-*, family roles live under role/ceap/<stage>/sm/, and the list, quota, scaling and alarm-describe calls take no resource; Application Auto Scaling checks the caller may put and delete alarms on any resource before it makes its target-tracking alarms.' });
     const env: Record<string, string> = {
       CEAP_STAGE: config.stage, CEAP_TABLE_NAME: stateTableName(config), CEAP_ARTIFACTS_BUCKET: artifacts.bucketName,
       CEAP_GATE_FUNCTION: gateName(config), CEAP_SM_IMAGES: JSON.stringify(pinnedImages()),
@@ -182,8 +182,8 @@ export function endpointsStatements(config: StageConfig): iam.PolicyStatement[] 
       'application-autoscaling:PutScalingPolicy', 'application-autoscaling:DescribeScalableTargets', 'application-autoscaling:DescribeScalingPolicies',
       'cloudwatch:DescribeAlarms'], resources: ['*'] }),
     new iam.PolicyStatement({ sid: 'RollbackAlarms', actions: ['cloudwatch:PutMetricAlarm', 'cloudwatch:DeleteAlarms'],
-      resources: [`arn:aws:cloudwatch:${config.region}:${config.account}:alarm:ceap-${config.stage}-*`,
-        `arn:aws:cloudwatch:${config.region}:${config.account}:alarm:TargetTracking-endpoint/ceap-${config.stage}-*`] }),
+      resources: [`arn:aws:cloudwatch:${config.region}:${config.account}:alarm:ceap-${config.stage}-*`] }),
+    new iam.PolicyStatement({ sid: 'ScalingAlarms', actions: ['cloudwatch:PutMetricAlarm', 'cloudwatch:DeleteAlarms'], resources: ['*'] }),
     new iam.PolicyStatement({ sid: 'ScalingRole', actions: ['iam:CreateServiceLinkedRole'], resources: ['*'],
       conditions: { StringEquals: { 'iam:AWSServiceName': 'sagemaker.application-autoscaling.amazonaws.com' } } }),
     new iam.PolicyStatement({ sid: 'Quotas', actions: ['servicequotas:ListServiceQuotas'], resources: ['*'] }),

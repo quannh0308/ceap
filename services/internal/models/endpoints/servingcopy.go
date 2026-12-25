@@ -38,15 +38,18 @@ type ObjectAPI interface {
 	AbortMultipartUpload(ctx context.Context, in *s3.AbortMultipartUploadInput, opts ...func(*s3.Options)) (*s3.AbortMultipartUploadOutput, error)
 }
 
-// ServingPrefix is where a network version's model archive is laid out, uncompressed, for the model server. It sits
-// under the family's own SageMaker prefix, which the family role reads.
+// ServingPrefix is where a network version's serving archive is written. It sits under the family's own SageMaker
+// prefix, which the family role reads.
 func ServingPrefix(family, recipeID string, version int) string {
 	return fmt.Sprintf("sagemaker/%s/serving/%s/v%d/", family, recipeID, version)
 }
 
-// EnsureServingCopy lays a model archive out under prefix once: every file as it is, but the archive's manifest.json
-// as ceap-manifest.json, since the inference image's model server takes a manifest.json for its own and stops. A
-// copy that is already whole is left as it is.
+// ServingArchive is the serving archive's key under its prefix.
+const ServingArchive = "model.tar.gz"
+
+// EnsureServingCopy writes the version's serving archive once: the training archive's files as they are, but its
+// manifest.json as ceap-manifest.json, since the inference image's model server takes a manifest.json for its own
+// and stops. Batch Transform reads only a compressed archive, so the copy is one too. A whole copy is left as it is.
 func EnsureServingCopy(ctx context.Context, objects ObjectAPI, bucket, archiveURI, prefix string) error {
 	if _, err := objects.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(bucket), Key: aws.String(prefix + doneMarker)}); err == nil {
 		return nil
@@ -60,20 +63,29 @@ func EnsureServingCopy(ctx context.Context, objects ObjectAPI, bucket, archiveUR
 		return fmt.Errorf("read the model archive %s: %w", archiveURI, err)
 	}
 	defer out.Body.Close()
-	files, err := copyFiles(ctx, objects, bucket, prefix, out.Body)
-	if err != nil {
+	pr, pw := io.Pipe()
+	files := make(chan int, 1)
+	go func() {
+		n, err := rewrite(out.Body, pw)
+		files <- n
+		pw.CloseWithError(err)
+	}()
+	if err := uploadStream(ctx, objects, bucket, prefix+ServingArchive, pr); err != nil {
+		_ = pr.CloseWithError(err)
 		return fmt.Errorf("lay out the model archive %s: %w", archiveURI, err)
 	}
-	_, err = objects.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String(prefix + doneMarker), Body: strings.NewReader(fmt.Sprint(files))})
+	_, err = objects.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String(prefix + doneMarker), Body: strings.NewReader(fmt.Sprint(<-files))})
 	return err
 }
 
-// copyFiles writes each regular file of a gzip tar archive under prefix and says how many it wrote.
-func copyFiles(ctx context.Context, objects ObjectAPI, bucket, prefix string, body io.Reader) (int, error) {
-	zr, err := gzip.NewReader(body)
+// rewrite copies each regular file of a gzip tar archive into a new gzip tar archive under its served name.
+func rewrite(src io.Reader, dst io.Writer) (int, error) {
+	zr, err := gzip.NewReader(src)
 	if err != nil {
 		return 0, fmt.Errorf("not gzip: %w", err)
 	}
+	zw := gzip.NewWriter(dst)
+	tw := tar.NewWriter(zw)
 	tr := tar.NewReader(zr)
 	files := 0
 	for {
@@ -84,25 +96,43 @@ func copyFiles(ctx context.Context, objects ObjectAPI, bucket, prefix string, bo
 		if err != nil {
 			return files, err
 		}
-		if h.Typeflag != tar.TypeReg {
-			continue
-		}
-		name, err := servedName(h.Name)
+		n, err := copyEntry(tw, tr, h)
 		if err != nil {
 			return files, err
 		}
-		if err := upload(ctx, objects, bucket, prefix+name, tr, h.Size); err != nil {
-			return files, err
-		}
-		files++
+		files += n
 	}
 	if files == 0 {
 		return 0, errors.New("the archive holds no file")
 	}
-	return files, nil
+	if err := tw.Close(); err != nil {
+		return files, err
+	}
+	return files, zw.Close()
 }
 
-// servedName is where one archive file goes in the copy; a path outside the archive is refused.
+// copyEntry copies one file or folder entry under its served name and says whether it was a file; others are skipped.
+func copyEntry(tw *tar.Writer, tr io.Reader, h *tar.Header) (int, error) {
+	if h.Typeflag != tar.TypeReg && h.Typeflag != tar.TypeDir {
+		return 0, nil
+	}
+	name, err := servedName(h.Name)
+	if err != nil {
+		return 0, err
+	}
+	if err := tw.WriteHeader(&tar.Header{Name: name, Mode: h.Mode, Size: h.Size, Typeflag: h.Typeflag, ModTime: h.ModTime}); err != nil {
+		return 0, err
+	}
+	if _, err := io.Copy(tw, tr); err != nil {
+		return 0, err
+	}
+	if h.Typeflag == tar.TypeReg {
+		return 1, nil
+	}
+	return 0, nil
+}
+
+// servedName is where one archive entry goes in the copy; a path outside the archive is refused.
 func servedName(raw string) (string, error) {
 	name := path.Clean(strings.TrimPrefix(raw, "./"))
 	if strings.HasPrefix(name, "..") || path.IsAbs(name) {
@@ -114,21 +144,13 @@ func servedName(raw string) (string, error) {
 	return name, nil
 }
 
-// upload writes one file of known size: in one put when small, else in parts.
-func upload(ctx context.Context, objects ObjectAPI, bucket, key string, r io.Reader, size int64) error {
-	if size <= partBytes {
-		body, err := io.ReadAll(io.LimitReader(r, size))
-		if err != nil {
-			return err
-		}
-		_, err = objects.PutObject(ctx, &s3.PutObjectInput{Bucket: aws.String(bucket), Key: aws.String(key), Body: bytes.NewReader(body)})
-		return err
-	}
+// uploadStream writes a stream of unknown size in parts.
+func uploadStream(ctx context.Context, objects ObjectAPI, bucket, key string, r io.Reader) error {
 	up, err := objects.CreateMultipartUpload(ctx, &s3.CreateMultipartUploadInput{Bucket: aws.String(bucket), Key: aws.String(key)})
 	if err != nil {
 		return err
 	}
-	parts, err := uploadParts(ctx, objects, bucket, key, aws.ToString(up.UploadId), io.LimitReader(r, size))
+	parts, err := uploadParts(ctx, objects, bucket, key, aws.ToString(up.UploadId), r)
 	if err != nil {
 		_, _ = objects.AbortMultipartUpload(ctx, &s3.AbortMultipartUploadInput{Bucket: aws.String(bucket), Key: aws.String(key), UploadId: up.UploadId})
 		return err

@@ -86,6 +86,27 @@ func archive(t *testing.T, files map[string][]byte) []byte {
 	return buf.Bytes()
 }
 
+func readArchive(t *testing.T, raw []byte) map[string][]byte {
+	t.Helper()
+	zr, err := gzip.NewReader(bytes.NewReader(raw))
+	if err != nil {
+		t.Fatal(err)
+	}
+	out := map[string][]byte{}
+	tr := tar.NewReader(zr)
+	for {
+		h, err := tr.Next()
+		if errors.Is(err, io.EOF) {
+			return out
+		}
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(tr)
+		out[h.Name] = b
+	}
+}
+
 func TestAServingCopyMovesTheManifestOutOfTheModelServersWayOnce(t *testing.T) {
 	big := bytes.Repeat([]byte("w"), partBytes+10)
 	objs := newObjects()
@@ -95,12 +116,12 @@ func TestAServingCopyMovesTheManifestOutOfTheModelServersWayOnce(t *testing.T) {
 	if err := EnsureServingCopy(context.Background(), objs, "bkt", "s3://src/m/model.tar.gz", prefix); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok := objs.files["bkt/"+prefix+"manifest.json"]; ok {
+	got := readArchive(t, objs.files["bkt/"+prefix+ServingArchive])
+	if _, ok := got["manifest.json"]; ok {
 		t.Fatal("the archive's manifest.json must not reach the model server")
 	}
-	if string(objs.files["bkt/"+prefix+"ceap-manifest.json"]) != `{"textColumns":["a"]}` || !bytes.Equal(objs.files["bkt/"+prefix+"model.safetensors"], big) ||
-		string(objs.files["bkt/"+prefix+"code/inference.py"]) != "x" {
-		t.Fatalf("files: %v", keys(objs.files))
+	if string(got["ceap-manifest.json"]) != `{"textColumns":["a"]}` || !bytes.Equal(got["model.safetensors"], big) || string(got["code/inference.py"]) != "x" {
+		t.Fatalf("files: %v", keys(got))
 	}
 	delete(objs.files, "src/m/model.tar.gz")
 	if err := EnsureServingCopy(context.Background(), objs, "bkt", "s3://src/m/model.tar.gz", prefix); err != nil {

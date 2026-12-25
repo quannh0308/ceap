@@ -65,7 +65,7 @@ func TestANetworkServesFromItsServingCopyAndOtherLearnersAreRefused(t *testing.T
 	in, m := serveFixture(t)
 	m.Learner = mr.LearnerFinetune
 	req, err := buildServeRequest(context.Background(), in, m)
-	if err != nil || req.ModelData != "s3://bkt/sagemaker/fin/serving/txn/v1/" || req.CPUImage != "img@sha256:abc" || req.Endpoint != "ceap-dev-txn" || req.Role != "arn:role" {
+	if err != nil || req.ModelData != "s3://bkt/sagemaker/fin/serving/txn/v1/model.tar.gz" || req.CPUImage != "img@sha256:abc" || req.Endpoint != "ceap-dev-txn" || req.Role != "arn:role" {
 		t.Fatalf("%+v %v", req, err)
 	}
 	m.Learner = mr.LearnerEmbedKMeans

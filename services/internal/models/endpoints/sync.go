@@ -449,7 +449,7 @@ func (s *Syncer) deploy(ctx context.Context, rec *Record, m mr.Model, instances 
 	tags := tagsOf(rec.RecipeID, m.Version)
 	err = s.SM.Call(ctx, "CreateModel", map[string]any{
 		"ModelName": model, "ExecutionRoleArn": job.RoleArn, "EnableNetworkIsolation": true,
-		"PrimaryContainer": map[string]any{"Image": s.Image, "ModelDataSource": UncompressedModel("s3://" + s.Bucket + "/" + prefix), "Environment": map[string]string{
+		"PrimaryContainer": map[string]any{"Image": s.Image, "ModelDataUrl": "s3://" + s.Bucket + "/" + prefix + ServingArchive, "Environment": map[string]string{
 			"SAGEMAKER_PROGRAM": "inference.py", "SAGEMAKER_SUBMIT_DIRECTORY": "/opt/ml/model/code", "SAGEMAKER_MODEL_SERVER_TIMEOUT": "600",
 			"SAGEMAKER_TS_RESPONSE_TIMEOUT": "60", "SAGEMAKER_MODEL_SERVER_WORKERS": "1"}},
 		"VpcConfig": map[string]any{"Subnets": s.Network.Subnets, "SecurityGroupIds": s.Network.Groups}, "Tags": tags}, nil)
@@ -488,11 +488,6 @@ func (s *Syncer) trainingJob(ctx context.Context, m mr.Model) (trainingJob, erro
 		return job, fmt.Errorf("the training job of version %d wrote no model archive", m.Version)
 	}
 	return job, nil
-}
-
-// UncompressedModel is the model data of a serving copy: every file under one prefix, read as it is.
-func UncompressedModel(uri string) map[string]any {
-	return map[string]any{"S3DataSource": map[string]string{"S3Uri": uri, "S3DataType": "S3Prefix", "CompressionType": "None"}}
 }
 
 // VariantName is the production variant of one version, so a reply names the version that answered it.

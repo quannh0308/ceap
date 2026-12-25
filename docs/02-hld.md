@@ -1682,11 +1682,12 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   (`huggingface-inference-cpu`, which holds the `transformers` that `inference.py` imports, as no job reaches the internet; `ml.m5.xlarge`, network isolation, private subnets, the family role) and reads the
   calibrated scores back. Scores go to `ds_<family>__serve_<recipe>` partitioned by `model_version`.
 - **Serving copy (`endpoints.EnsureServingCopy`).** The image's model server reads a `manifest.json` at the model root
-  as its own and stops, and the training archive holds one. So a network is served from an uncompressed copy of its
-  archive under `sagemaker/<family>/serving/<recipe>/v<N>/` (the family role's own prefix), with that file kept as
-  `ceap-manifest.json`; `inference.py` then reads its one `text` field. The copy streams the archive in 32 MB parts,
-  refuses a path outside the archive, and writes `.ceap-complete` last, so a cut-off copy is made again. The serve
-  swap and the endpoints Lambda both make it, once; models read it with `ModelDataSource` (`CompressionType: None`).
+  as its own and stops, and the training archive holds one. So a network is served from a copy of its archive,
+  `sagemaker/<family>/serving/<recipe>/v<N>/model.tar.gz` (the family role's own prefix), with that file kept as
+  `ceap-manifest.json`; `inference.py` then reads its one `text` field. The copy is compressed because Batch Transform
+  refuses an uncompressed `ModelDataSource`. It streams the archive through in 32 MB parts, refuses a path outside the
+  archive, and writes `.ceap-complete` last, so a cut-off copy is made again. The serve swap and the endpoints Lambda
+  both make it, once.
 - **What the event lane reads.** `models/<recipe>/<version>/serving.json` (shape 1: features, the source column of
   each `r_`, each `c_` column with its type and codes, the time column, the history key, amounts, distinct columns
   and windows, the calibrator, the trees key or the endpoint, and the online partition key), the trees under

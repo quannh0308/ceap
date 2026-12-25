@@ -137,7 +137,7 @@ func buildServeRequest(ctx context.Context, in *runner.BlockInput, m mr.Model) (
 		if err := servingCopy(ctx, job.ModelArtifacts.S3ModelArtifacts, prefix); err != nil {
 			return ServeRequest{}, fmt.Errorf("lay out the model of version %d for serving: %w", m.Version, err)
 		}
-		req.ModelData, req.Role, req.CPUImage = "s3://"+os.Getenv(envBucket)+"/"+prefix, job.RoleArn, image
+		req.ModelData, req.Role, req.CPUImage = "s3://"+os.Getenv(envBucket)+"/"+prefix+endpoints.ServingArchive, job.RoleArn, image
 		req.Subnets, req.Groups = job.VpcConfig.Subnets, job.VpcConfig.SecurityGroupIDs
 		req.Endpoint = endpoints.Name(stage, in.Flow.RecipeID)
 		req.TransformUSD = prices.SageMakerUSD(transformInstance, 1, 1)
