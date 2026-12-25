@@ -211,7 +211,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     Quality tab; docs (`docs/09-reliability-and-ai.md`) updated.
   - _Requirements: 12, 15_
 
-- [ ] 51w. Web pages
+- [x] 51w. Web pages (done 2026-12-25 on dev at 19800e9d: Settings, Columns, recipe and model pages load at 1280 and 390 px with no console error, and the confusion, saliency and clip frames charts draw from fixture cards; the API fields they read wait on the integrator)
   - Columns tab `inputKind`; recipe page sentence for rule, split,
     candidates and winner; Settings quota lines and the compute budget
     as an owner setting; chart components `confusion`, `saliency`,
