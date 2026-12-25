@@ -31,23 +31,23 @@ type patterns struct {
 
 // phoneShapes is the general rule for a phone written in any country's form, read from patterns.json.
 type phoneShapes struct {
-	International lengthRule `json:"international"`
-	DialOut       lengthRule `json:"dialOut"`
-	Trunk         trunkRule  `json:"trunk"`
-	Grouped       groupRule  `json:"grouped"`
-	Plain         plainRule  `json:"plain"`
-	Cued          lengthRule `json:"cued"`
-	NotPhone      []string   `json:"notPhone"`
-	Decimal       string     `json:"decimal"`
-	IP            string     `json:"ip"`
-	Thousands     string     `json:"thousands"`
-	Years         string     `json:"years"`
-	IDToken       tokenRule  `json:"idToken"`
-	CueWindow     int        `json:"cueWindow"`
-	PhoneWords    []string   `json:"phoneWords"`
-	IDWords       []string   `json:"idWords"`
-	DropGroups    int        `json:"dropGroups"`
-	Fraction      string     `json:"fraction"`
+	International lengthRule  `json:"international"`
+	DialOut       dialOutRule `json:"dialOut"`
+	Trunk         trunkRule   `json:"trunk"`
+	Grouped       groupRule   `json:"grouped"`
+	Plain         plainRule   `json:"plain"`
+	Cued          lengthRule  `json:"cued"`
+	NotPhone      []string    `json:"notPhone"`
+	Decimal       string      `json:"decimal"`
+	IP            string      `json:"ip"`
+	Thousands     string      `json:"thousands"`
+	Years         string      `json:"years"`
+	IDToken       tokenRule   `json:"idToken"`
+	CueWindow     int         `json:"cueWindow"`
+	PhoneWords    []string    `json:"phoneWords"`
+	IDWords       []string    `json:"idWords"`
+	DropGroups    int         `json:"dropGroups"`
+	Fraction      string      `json:"fraction"`
 	notPhone      []*regexp.Regexp
 	decimal, ip   *regexp.Regexp
 	thousands     *regexp.Regexp
@@ -59,6 +59,18 @@ type lengthRule struct {
 	Prefix    string `json:"prefix"`
 	MinDigits int    `json:"minDigits"`
 	MaxDigits int    `json:"maxDigits"`
+}
+
+type dialOutRule struct {
+	Prefixes  []string `json:"prefixes"`
+	MinDigits int      `json:"minDigits"`
+	MaxDigits int      `json:"maxDigits"`
+}
+
+// dialOutPrefix says whether a number starts with an international prefix: + or a dial-out code.
+func dialOutPrefix(lead string) bool {
+	return strings.HasPrefix(lead, rules.Phone.International.Prefix) ||
+		slices.ContainsFunc(rules.Phone.DialOut.Prefixes, func(p string) bool { return strings.HasPrefix(lead, p) })
 }
 
 type trunkRule struct {
@@ -200,9 +212,13 @@ func (r textRule) keepPart(text string, s, e int) (kind string, start, end int, 
 	}
 	ts, te := trimBrackets(v)
 	v, s = v[ts:te], s+ts
+	international := dialOutPrefix(strings.TrimLeft(v, "("))
 	for i, p := range candidateParts(v, rules.Phone.DropGroups) {
 		if i > 0 && cardGroups.MatchString(v) {
 			break
+		}
+		if p[0] > 0 && international {
+			continue
 		}
 		ctx := readContext(text, s+p[0], s+p[1], s)
 		part := v[p[0]:p[1]]
@@ -285,6 +301,9 @@ func readContext(text string, start, end, cueAt int) context {
 	ctx := context{phoneWord: slices.ContainsFunc(ph.PhoneWords, func(w string) bool { return hasWord(before, w) })}
 	if m := lastWord.FindStringSubmatch(before); m != nil && !ctx.phoneWord {
 		ctx.idWord = slices.Contains(ph.IDWords, m[1])
+	}
+	if !ctx.phoneWord && strings.HasSuffix(strings.TrimRight(before, " "), "#") {
+		ctx.idWord = true
 	}
 	ctx.idToken = isIDToken(tokenAround(text, start, end))
 	if r, _ := utf8.DecodeLastRuneInString(text[:start]); start > 0 && unicode.IsLetter(r) {
@@ -384,9 +403,11 @@ func keepNumber(v string, ctx context) (string, bool) {
 	plain := keepDigits(v) == v
 	touching := ctx.letterBefore || ctx.letterAfter
 	switch {
-	case ctx.idWord || ctx.idToken:
+	case ctx.idToken:
 		return "", false
-	case !touching && (plain || cardGroups.MatchString(v)) && IsCard(v):
+	case !touching && cardGroups.MatchString(v) && IsCard(v):
+		return "card_number", true
+	case !touching && plain && IsCard(v) && len(v) >= minPlainCardDigits:
 		return "card_number", true
 	case neverPhone(v):
 		return "", false
@@ -398,12 +419,23 @@ func keepNumber(v string, ctx context) (string, bool) {
 	return "", false
 }
 
+// plusLed says whether a number starts with + or a dial-out code followed by a separator, which no ID does, so an ID
+// word before it does not rule it out.
+func plusLed(v string) bool {
+	lead := strings.TrimLeft(v, "(")
+	return strings.HasPrefix(lead, "+") || (dialOutPrefix(lead) && keepDigits(v) != v)
+}
+
+// minPlainCardDigits is the shortest plain number that counts as a card, so a 13 or 14 digit EAN or GTIN code with a
+// passing check digit is not a card; a card written in groups may be shorter.
+const minPlainCardDigits = 15
+
 // IsPhoneShape says whether a number standing alone is written as a phone in any country's form; see patterns.json.
 func IsPhoneShape(v string) bool { return isPhoneShape(v, context{}) }
 
 func isPhoneShape(v string, ctx context) bool {
 	ph := rules.Phone
-	if ctx.idWord || ctx.idToken || neverPhone(v) || !balancedBrackets(v) {
+	if (ctx.idWord && !plusLed(v)) || ctx.idToken || neverPhone(v) || !balancedBrackets(v) {
 		return false
 	}
 	if ctx.letterBefore && ctx.letterAfter && !ctx.phoneWord {
@@ -422,8 +454,8 @@ func isPhoneShape(v string, ctx context) bool {
 		return within(d, ph.Cued)
 	case ph.thousands.MatchString(v):
 		return false
-	case strings.HasPrefix(lead, ph.DialOut.Prefix):
-		return !plain && within(d, ph.DialOut)
+	case dialOutPrefix(lead):
+		return !plain && d >= ph.DialOut.MinDigits && d <= ph.DialOut.MaxDigits
 	case strings.HasPrefix(lead, ph.Trunk.Prefix):
 		if plain {
 			return d >= ph.Trunk.PlainMinDigits && d <= ph.Trunk.PlainMaxDigits

@@ -884,6 +884,161 @@
       "text": "See (order 114-5678901-2345678) and (ISBN 0-14-243724-7).",
       "found": [],
       "masked": "See (order 114-5678901-2345678) and (ISBN 0-14-243724-7)."
+    },
+    {
+      "text": "Contact: 0049/89/1234 5678 today",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0049/89/1234 5678"
+        }
+      ],
+      "masked": "Contact: [phone] today"
+    },
+    {
+      "text": "Tel: +49/89/1234 5679",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "+49/89/1234 5679"
+        }
+      ],
+      "masked": "Tel: [phone]"
+    },
+    {
+      "text": "Tel: +33.1.47.28.39.17 or 0033-1-47-28-39-18",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "+33.1.47.28.39.17"
+        },
+        {
+          "Kind": "phone",
+          "Value": "0033-1-47-28-39-18"
+        }
+      ],
+      "masked": "Tel: [phone] or [phone]"
+    },
+    {
+      "text": "Tel: 0039 / 06 / 1234 5679",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0039 / 06 / 1234 5679"
+        }
+      ],
+      "masked": "Tel: [phone]"
+    },
+    {
+      "text": "Tel: +39-(06)-1234-5680",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "+39-(06)-1234-5680"
+        }
+      ],
+      "masked": "Tel: [phone]"
+    },
+    {
+      "text": "From the US dial 011 44 20 7946 0124 or 011-49-89-1234-5681.",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "011 44 20 7946 0124"
+        },
+        {
+          "Kind": "phone",
+          "Value": "011-49-89-1234-5681"
+        }
+      ],
+      "masked": "From the US dial [phone] or [phone]."
+    },
+    {
+      "text": "Fax: 00 44 (0)20 7946 0125",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "00 44 (0)20 7946 0125"
+        }
+      ],
+      "masked": "Fax: [phone]"
+    },
+    {
+      "text": "+1/212/555/0126 and +1.212.555.0127",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "+1/212/555/0126"
+        },
+        {
+          "Kind": "phone",
+          "Value": "+1.212.555.0127"
+        }
+      ],
+      "masked": "[phone] and [phone]"
+    },
+    {
+      "text": "Note AWB 125-87654321 and booking 6612345789 and case 2024-301-7788.",
+      "found": [],
+      "masked": "Note AWB 125-87654321 and booking 6612345789 and case 2024-301-7788."
+    },
+    {
+      "text": "Reservation 4455667788, claim 9988776655 and policy 0099887766 stay.",
+      "found": [],
+      "masked": "Reservation 4455667788, claim 9988776655 and policy 0099887766 stay."
+    },
+    {
+      "text": "Dates 31/12/2025, 2025-12-31 and 1.2.2026 stay; 49/30/2847 is no date.",
+      "found": [],
+      "masked": "Dates 31/12/2025, 2025-12-31 and 1.2.2026 stay; 49/30/2847 is no date."
+    },
+    {
+      "text": "product 4111-1111-1111-1111 and SKU 4006381333931",
+      "found": [
+        {
+          "Kind": "card_number",
+          "Value": "4111-1111-1111-1111"
+        }
+      ],
+      "masked": "product [card_number] and SKU 4006381333931"
+    },
+    {
+      "text": "customer +44 20 7946 0126 and customer 0044 20 7946 0127",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "+44 20 7946 0126"
+        },
+        {
+          "Kind": "phone",
+          "Value": "0044 20 7946 0127"
+        }
+      ],
+      "masked": "customer [phone] and customer [phone]"
+    },
+    {
+      "text": "Invoice No. 4455667789 is masked (no ID word right before it), #5566778899 stays, customer 0901234567 is a phone.",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "4455667789"
+        },
+        {
+          "Kind": "phone",
+          "Value": "0901234567"
+        }
+      ],
+      "masked": "Invoice No. [phone] is masked (no ID word right before it), #5566778899 stays, customer [phone] is a phone."
+    },
+    {
+      "text": "EAN 4006381333931 and barcode 5901234123457 stay; card 4111111111111111 does not.",
+      "found": [
+        {
+          "Kind": "card_number",
+          "Value": "4111111111111111"
+        }
+      ],
+      "masked": "EAN 4006381333931 and barcode 5901234123457 stay; card [card_number] does not."
     }
   ]
 }

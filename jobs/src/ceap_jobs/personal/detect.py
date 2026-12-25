@@ -315,7 +315,7 @@ def read_context(text: str, start: int, end: int, cue_at: int) -> Context:
     word = last_word(before)
     return Context(
         phone_word=phone_word,
-        id_word=not phone_word and word in ph["idWords"],
+        id_word=not phone_word and (word in ph["idWords"] or before.rstrip(" ").endswith("#")),
         id_token=is_id_token(token_around(text, start, end)),
         letter_before=start > 0 and is_letter(text[start - 1]),
         letter_after=end < len(text) and is_letter(text[end]),
@@ -349,9 +349,20 @@ def within(digits: int, rule: dict[str, Any]) -> bool:
     return bool(rule["minDigits"] <= digits <= rule["maxDigits"])
 
 
+MIN_PLAIN_CARD_DIGITS = 15
+
+
+def plus_led(value: str) -> bool:
+    """A number that starts with + or a dial-out code and a separator, which no ID does, so an ID
+    word before it does not rule it out."""
+    lead = value.lstrip("(")
+    return lead.startswith("+") or (dial_out_prefix(lead) and keep_digits(value) != value)
+
+
 def refused_by_context(value: str, ctx: Context) -> bool:
     """An ID word or token, a never-phone shape, or letters around a number that is not a phone."""
-    if ctx.id_word or ctx.id_token or never_phone(value) or not balanced_brackets(value):
+    id_word = ctx.id_word and not plus_led(value)
+    if id_word or ctx.id_token or never_phone(value) or not balanced_brackets(value):
         return True
     if ctx.letter_before and ctx.letter_after and not ctx.phone_word:
         return True
@@ -377,10 +388,17 @@ def is_phone_shape(value: str, ctx: Context = Context()) -> bool:
     return national_phone(value, lead, plain, d)
 
 
-def national_phone(value: str, lead: str, plain: bool, d: int) -> bool:
-    """00 or a trunk 0 with a national length, else a plain or grouped number."""
+def dial_out_prefix(lead: str) -> bool:
+    """Whether a number starts with an international prefix: + or a dial-out code."""
     ph = phone_rules()
-    if lead.startswith(ph["dialOut"]["prefix"]):
+    prefixes = [ph["international"]["prefix"], *ph["dialOut"]["prefixes"]]
+    return any(lead.startswith(p) for p in prefixes)
+
+
+def national_phone(value: str, lead: str, plain: bool, d: int) -> bool:
+    """A dial-out code or a trunk 0 with its length, else a plain or grouped number."""
+    ph = phone_rules()
+    if dial_out_prefix(lead):
         return not plain and within(d, ph["dialOut"])
     trunk = ph["trunk"]
     if lead.startswith(trunk["prefix"]):
@@ -428,9 +446,11 @@ def keep_number(value: str, ctx: Context) -> str:
     plain = keep_digits(value) == value
     card_groups = read_patterns()["card_groups"]
     touching = ctx.letter_before or ctx.letter_after
-    if ctx.id_word or ctx.id_token:
+    if ctx.id_token:
         return ""
-    if not touching and (plain or card_groups.match(value)) and is_card(value):
+    if not touching and card_groups.match(value) and is_card(value):
+        return "card_number"
+    if not touching and plain and is_card(value) and len(value) >= MIN_PLAIN_CARD_DIGITS:
         return "card_number"
     if never_phone(value):
         return ""
@@ -480,9 +500,12 @@ def keep_part(rule: dict[str, Any], text: str, s0: int, e0: int) -> tuple[str, i
     ts, te = trim_brackets(value)
     value, s0 = value[ts:te], s0 + ts
     card_shape = read_patterns()["card_groups"].match(value) is not None
+    international = dial_out_prefix(value.lstrip("("))
     for i, (ps, pe) in enumerate(candidate_parts(value, int(phone_rules()["dropGroups"]))):
         if i > 0 and card_shape:
             break
+        if ps > 0 and international:
+            continue
         part = value[ps:pe]
         ctx = read_context(text, s0 + ps, s0 + pe, s0)
         if i > 0 and is_phone_shape(part, ctx):
