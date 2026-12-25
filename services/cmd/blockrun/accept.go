@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
@@ -43,6 +44,7 @@ func (d *trainDeps) trainedModel(ctx context.Context, b *runner.BlockInput, pass
 	path, _ := data.Data["modelPath"].(string)
 	m := mr.Model{Version: intOf(data.Data["newModel"]), RecipeVersion: b.Flow.RecipeVersion, Ref: modelRef(b.Recipe), Path: path,
 		JudgeKey: b.Carry[mr.BlockJudge], Passed: passed, TrainedAt: d.now().UTC(), Made: madeOf(train)}
+	m.DataVersion = runDataVersion(ctx, m.Made, data, b.Flow.RecipeID)
 	if m.Version == 0 || len(files) == 0 {
 		return m, false, nil
 	}
@@ -102,6 +104,19 @@ func (d *trainDeps) move(ctx context.Context, b *runner.BlockInput, kind string,
 	}
 	words := fmt.Sprintf("Model version %d is the champion now: %s.", m.Version, reason)
 	return runner.Output{Data: map[string]any{"decision": decision, "by": by, "move": rec.BackupKey, "model": m.Version}, Sentence: words}, nil
+}
+
+// runDataVersion is the data version a model learned from: the one its made record names, else the one its run's data
+// block read, whichever path trained it. With neither it stays not recorded, and the log says why.
+func runDataVersion(ctx context.Context, made mr.Made, data *runner.Envelope, recipeID string) int {
+	if made.DataVersion > 0 {
+		return made.DataVersion
+	}
+	if v := intOf(data.Data["dataVersion"]); v > 0 {
+		return v
+	}
+	slog.WarnContext(ctx, "the model's data version is not recorded: neither its made record nor its run's data block names one", "recipe", recipeID)
+	return 0
 }
 
 // madeOf is how the train output says the version was made, with its card; a train output with none records none.

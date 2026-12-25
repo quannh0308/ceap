@@ -1609,7 +1609,9 @@ them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md
   rule.
 - **Lineage both ways.** `RecordLineage` (`modelrecipe/lineage.go`) files each trained version under
   `LINEAGE#<table>#<dataVersion>` / `<ref>#<modelVersion>`, so `GET /families/{id}/data-lineage` lists a data version's models (the read takes the whole partition: the store's query sends no `begins_with` when the prefix is empty, which DynamoDB refuses, and the test fake refuses it too); the version's own
-  `MODEL#` fields give its data version, snapshot, manifest, code and job.
+  `MODEL#` fields give its data version, snapshot, manifest, code and job. A version whose training recorded no
+  data version (today's Glue train records none) takes the one its run's data block read, so every backend's models
+  are listed; with neither, it reads "not recorded" and the log says why.
 - **Health.** The recipe monitor block writes `HEALTH#<ref>` / `T#<dataVersion>`, the key the monitor job writes,
   with the score drift and the embed job's `embedding_share` items (lane E's `drift.json`, named by the score output's
   `embeddingDrift` key) for each non-tabular input. The state follows the monitor job's rules: too few rows is not
