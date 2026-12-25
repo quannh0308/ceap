@@ -346,6 +346,30 @@ func (e CheckReviewKind) Valid() bool {
 	}
 }
 
+// Defines values for ColumnProfileInputKind.
+const (
+	ColumnProfileInputKindImage   ColumnProfileInputKind = "image"
+	ColumnProfileInputKindTabular ColumnProfileInputKind = "tabular"
+	ColumnProfileInputKindText    ColumnProfileInputKind = "text"
+	ColumnProfileInputKindVideo   ColumnProfileInputKind = "video"
+)
+
+// Valid indicates whether the value is a known member of the ColumnProfileInputKind enum.
+func (e ColumnProfileInputKind) Valid() bool {
+	switch e {
+	case ColumnProfileInputKindImage:
+		return true
+	case ColumnProfileInputKindTabular:
+		return true
+	case ColumnProfileInputKindText:
+		return true
+	case ColumnProfileInputKindVideo:
+		return true
+	default:
+		return false
+	}
+}
+
 // Defines values for ColumnRoleSource.
 const (
 	Embedding ColumnRoleSource = "embedding"
@@ -1893,22 +1917,22 @@ func (e RecipeCandidateBackend) Valid() bool {
 
 // Defines values for RecipeDetailInputKinds.
 const (
-	Image   RecipeDetailInputKinds = "image"
-	Tabular RecipeDetailInputKinds = "tabular"
-	Text    RecipeDetailInputKinds = "text"
-	Video   RecipeDetailInputKinds = "video"
+	RecipeDetailInputKindsImage   RecipeDetailInputKinds = "image"
+	RecipeDetailInputKindsTabular RecipeDetailInputKinds = "tabular"
+	RecipeDetailInputKindsText    RecipeDetailInputKinds = "text"
+	RecipeDetailInputKindsVideo   RecipeDetailInputKinds = "video"
 )
 
 // Valid indicates whether the value is a known member of the RecipeDetailInputKinds enum.
 func (e RecipeDetailInputKinds) Valid() bool {
 	switch e {
-	case Image:
+	case RecipeDetailInputKindsImage:
 		return true
-	case Tabular:
+	case RecipeDetailInputKindsTabular:
 		return true
-	case Text:
+	case RecipeDetailInputKindsText:
 		return true
-	case Video:
+	case RecipeDetailInputKindsVideo:
 		return true
 	default:
 		return false
@@ -3505,6 +3529,12 @@ type ColumnProfile struct {
 	// Histogram For number columns, 20 buckets between the 1st and 99th percentile
 	Histogram *Histogram `json:"histogram"`
 
+	// InputKind The profile's input kind for the column (kinds.json)
+	InputKind *ColumnProfileInputKind `json:"inputKind,omitempty"`
+
+	// InputKindWhy Why the profile gave that kind, in words (kinds.json why)
+	InputKindWhy *string `json:"inputKindWhy,omitempty"`
+
 	// Masked True for a PII column; min, max, mean, topValues and histogram are then null
 	Masked       bool     `json:"masked"`
 	Max          *string  `json:"max"`
@@ -3520,6 +3550,9 @@ type ColumnProfile struct {
 	TopValues  *[]TopValue `json:"topValues"`
 	Type       string      `json:"type"`
 }
+
+// ColumnProfileInputKind The profile's input kind for the column (kinds.json)
+type ColumnProfileInputKind string
 
 // ColumnRole defines model for ColumnRole.
 type ColumnRole struct {
@@ -6617,10 +6650,30 @@ type ModelVersionStatus string
 // ModelView One model of any kind, from its recorded training, gate and run outputs; a block it has no record for is left out and named in absent
 type ModelView struct {
 	Absent *[]ModelViewAbsent `json:"absent,omitempty"`
-	Chart  *ModelViewChart    `json:"chart,omitempty"`
+
+	// Candidates Every candidate the train run judged, from its card
+	Candidates *[]struct {
+		Backend *string `json:"backend,omitempty"`
+		Id      *string `json:"id,omitempty"`
+		Learner *string `json:"learner,omitempty"`
+		Passed  *bool   `json:"passed,omitempty"`
+		Reason  *string `json:"reason,omitempty"`
+		Status  *string `json:"status,omitempty"`
+	} `json:"candidates,omitempty"`
+	Chart *ModelViewChart `json:"chart,omitempty"`
+
+	// Charts More charts beside chart, such as a confusion table beside one-vs-rest curves
+	Charts *[]ModelViewChart `json:"charts,omitempty"`
 
 	// Checks CEAP's own check of this page
 	Checks *[]string `json:"checks,omitempty"`
+
+	// Cost What the training run cost, by service
+	Cost *struct {
+		BedrockUsd   *float64 `json:"bedrockUsd,omitempty"`
+		GlueUsd      *float64 `json:"glueUsd,omitempty"`
+		SagemakerUsd *float64 `json:"sagemakerUsd,omitempty"`
+	} `json:"cost,omitempty"`
 
 	// Decision The decision its scores drive
 	Decision *string            `json:"decision,omitempty"`
@@ -6629,12 +6682,28 @@ type ModelView struct {
 	Family   *string            `json:"family,omitempty"`
 
 	// ForWhom The rows it scores
-	ForWhom *string          `json:"forWhom,omitempty"`
-	Health  *ModelViewHealth `json:"health,omitempty"`
+	ForWhom *string `json:"forWhom,omitempty"`
+
+	// Gate Each gate check of the version, its number and its bar
+	Gate *[]struct {
+		Bar    *string  `json:"bar,omitempty"`
+		Check  *string  `json:"check,omitempty"`
+		Number *float64 `json:"number,omitempty"`
+		Passed *bool    `json:"passed,omitempty"`
+	} `json:"gate,omitempty"`
+	Health *ModelViewHealth `json:"health,omitempty"`
 
 	// Kind classifier, forecast, segments, ranker, or another kind a training path records
 	Kind    *string           `json:"kind,omitempty"`
 	Lineage *ModelViewLineage `json:"lineage,omitempty"`
+
+	// Made How the version was made, from its card
+	Made *struct {
+		Backend   *string `json:"backend,omitempty"`
+		InputKind *string `json:"inputKind,omitempty"`
+		Learner   *string `json:"learner,omitempty"`
+		Purpose   *string `json:"purpose,omitempty"`
+	} `json:"made,omitempty"`
 
 	// People Its rows are people
 	People *bool `json:"people,omitempty"`
@@ -6657,10 +6726,20 @@ type ModelViewAbsent struct {
 
 // ModelViewChart defines model for ModelViewChart.
 type ModelViewChart struct {
+	// Clips clip_frames: up to 6 clips with the frames that drove the score
+	Clips     *[]ModelViewClip `json:"clips,omitempty"`
+	Confusion *struct {
+		// Counts One row per actual class, one column per predicted class, same order as labels
+		Counts *[][]int64 `json:"counts,omitempty"`
+		Labels *[]string  `json:"labels,omitempty"`
+	} `json:"confusion,omitempty"`
 	Curve    *[]ModelCurvePoint    `json:"curve,omitempty"`
 	Forecast *[]ModelForecastPoint `json:"forecast,omitempty"`
 
-	// Kind gains (gains, ROC and precision from one curve), forecast, segments, or another kind
+	// Images saliency: up to 6 images with a heat map
+	Images *[]ModelViewShot `json:"images,omitempty"`
+
+	// Kind gains (gains, ROC and precision from one curve), forecast, segments, roc_gains, confusion, saliency, clip_frames, or another kind
 	Kind        *string              `json:"kind,omitempty"`
 	Measure     *string              `json:"measure,omitempty"`
 	Reliability *[]ModelExampleGroup `json:"reliability,omitempty"`
@@ -6668,6 +6747,22 @@ type ModelViewChart struct {
 
 	// Source The recorded output the chart is drawn from
 	Source *string `json:"source,omitempty"`
+}
+
+// ModelViewClip defines model for ModelViewClip.
+type ModelViewClip struct {
+	Frames []struct {
+		AtSeconds float64 `json:"atSeconds"`
+
+		// Thumbnail Signed URL
+		Thumbnail *string `json:"thumbnail,omitempty"`
+
+		// Weight Share of the clip's score from this frame, 0-1
+		Weight *float64 `json:"weight,omitempty"`
+	} `json:"frames"`
+	Key   string   `json:"key"`
+	Label *string  `json:"label,omitempty"`
+	Score *float64 `json:"score,omitempty"`
 }
 
 // ModelViewExamples defines model for ModelViewExamples.
@@ -6702,6 +6797,18 @@ type ModelViewRun struct {
 	Link    *string  `json:"link,omitempty"`
 	Seconds *float64 `json:"seconds,omitempty"`
 	State   *string  `json:"state,omitempty"`
+}
+
+// ModelViewShot defines model for ModelViewShot.
+type ModelViewShot struct {
+	// Heatmap Signed URL of the heat map
+	Heatmap *string  `json:"heatmap,omitempty"`
+	Key     string   `json:"key"`
+	Label   *string  `json:"label,omitempty"`
+	Score   *float64 `json:"score,omitempty"`
+
+	// Thumbnail Signed URL
+	Thumbnail *string `json:"thumbnail,omitempty"`
 }
 
 // ModelViewTable defines model for ModelViewTable.
@@ -7933,6 +8040,7 @@ type RecipeCandidate struct {
 	Learner string                 `json:"learner"`
 	Reason  *string                `json:"reason,omitempty"`
 	Status  string                 `json:"status"`
+	Verdict *ModelViewVerdict      `json:"verdict,omitempty"`
 }
 
 // RecipeCandidateBackend defines model for RecipeCandidate.Backend.

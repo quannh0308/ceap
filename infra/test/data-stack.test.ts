@@ -100,3 +100,14 @@ test('each Firehose role can read its table bucket, which Glue checks on every f
     });
   }
 });
+
+test('the recipe Glue role lists, writes and deletes under sagemaker/ only, for the window export and the judge step', () => {
+  const statements = Object.values(template.findResources('AWS::IAM::Policy'))
+    .flatMap((p) => p.Properties.PolicyDocument.Statement as { Sid?: string; Action: string | string[]; Resource: unknown; Condition?: unknown }[]);
+  const list = statements.find((st) => st.Sid === 'ListSageMakerWindows');
+  const write = statements.find((st) => st.Sid === 'SageMakerWindows');
+  expect(list?.Action).toBe('s3:ListBucket');
+  expect(list?.Condition).toEqual({ StringLike: { 's3:prefix': ['sagemaker/*'] } });
+  expect(write?.Action).toEqual(['s3:PutObject', 's3:DeleteObject']);
+  expect(JSON.stringify(write?.Resource)).toContain('/sagemaker/*');
+});

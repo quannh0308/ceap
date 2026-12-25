@@ -6964,6 +6964,8 @@ components:
       type: object
       required: [name, type, rowCount, nullCount, nonNullCount, distinctCount, min, max, mean, topValues, masked]
       properties:
+        inputKind: { type: string, enum: [tabular, text, image, video], description: "The profile's input kind for the column (kinds.json)" }
+        inputKindWhy: { type: string, description: "Why the profile gave that kind, in words (kinds.json why)" }
         name:
           type: string
         type:
@@ -11826,6 +11828,7 @@ components:
         usedBy: { type: array, items: { $ref: "#/components/schemas/ModelViewUse" } }
         verdict: { $ref: "#/components/schemas/ModelViewVerdict" }
         chart: { $ref: "#/components/schemas/ModelViewChart" }
+        charts: { type: array, description: "More charts beside chart, such as a confusion table beside one-vs-rest curves", items: { $ref: "#/components/schemas/ModelViewChart" } }
         drivers: { type: array, items: { $ref: "#/components/schemas/Driver" } }
         examples: { $ref: "#/components/schemas/ModelViewExamples" }
         versions: { type: array, items: { $ref: "#/components/schemas/ModelViewVersion" } }
@@ -11833,6 +11836,43 @@ components:
         lineage: { $ref: "#/components/schemas/ModelViewLineage" }
         checks: { type: array, description: CEAP's own check of this page, empty when it reads right, items: { type: string } }
         absent: { type: array, items: { $ref: "#/components/schemas/ModelViewAbsent" } }
+        made:
+          type: object
+          description: How the version was made, from its card
+          properties:
+            purpose: { type: string }
+            inputKind: { type: string }
+            learner: { type: string }
+            backend: { type: string }
+        candidates:
+          type: array
+          description: Every candidate the train run judged, from its card
+          items:
+            type: object
+            properties:
+              id: { type: string }
+              learner: { type: string }
+              backend: { type: string }
+              status: { type: string }
+              passed: { type: boolean }
+              reason: { type: string }
+        gate:
+          type: array
+          description: Each gate check of the version, its number and its bar
+          items:
+            type: object
+            properties:
+              check: { type: string }
+              number: { type: number, format: double }
+              bar: { type: string }
+              passed: { type: boolean }
+        cost:
+          type: object
+          description: What the training run cost, by service
+          properties:
+            glueUsd: { type: number, format: double }
+            sagemakerUsd: { type: number, format: double }
+            bedrockUsd: { type: number, format: double }
     ModelViewAbsent:
       type: object
       properties:
@@ -11860,13 +11900,51 @@ components:
     ModelViewChart:
       type: object
       properties:
-        kind: { type: string, description: "gains (gains, ROC and precision from one curve), forecast, segments, or another kind" }
+        kind: { type: string, description: "gains (gains, ROC and precision from one curve), forecast, segments, roc_gains, confusion, saliency, clip_frames, or another kind" }
         curve: { type: array, items: { $ref: "#/components/schemas/ModelCurvePoint" } }
         forecast: { type: array, items: { $ref: "#/components/schemas/ModelForecastPoint" } }
         segments: { type: array, items: { $ref: "#/components/schemas/ModelSegment" } }
         reliability: { type: array, items: { $ref: "#/components/schemas/ModelExampleGroup" } }
         measure: { type: string }
         source: { type: string, description: The recorded output the chart is drawn from }
+        confusion:
+          type: object
+          properties:
+            labels: { type: array, maxItems: 100, items: { type: string } }
+            counts: { type: array, maxItems: 100, description: "One row per actual class, one column per predicted class, same order as labels", items: { type: array, maxItems: 100, items: { type: integer, format: int64 } } }
+        images:
+          type: array
+          description: "saliency: up to 6 images with a heat map"
+          items: { $ref: "#/components/schemas/ModelViewShot" }
+        clips:
+          type: array
+          description: "clip_frames: up to 6 clips with the frames that drove the score"
+          items: { $ref: "#/components/schemas/ModelViewClip" }
+    ModelViewShot:
+      type: object
+      required: [key]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        score: { type: number, format: double }
+        thumbnail: { type: string, description: Signed URL }
+        heatmap: { type: string, description: Signed URL of the heat map, same size as the thumbnail }
+    ModelViewClip:
+      type: object
+      required: [key, frames]
+      properties:
+        key: { type: string }
+        label: { type: string }
+        score: { type: number, format: double }
+        frames:
+          type: array
+          items:
+            type: object
+            required: [atSeconds]
+            properties:
+              atSeconds: { type: number, format: double }
+              thumbnail: { type: string, description: Signed URL }
+              weight: { type: number, format: double, description: "Share of the clip's score from this frame, 0-1" }
     ModelCurvePoint:
       type: object
       properties:
@@ -11999,6 +12077,7 @@ components:
         status: { type: string }
         reason: { type: string }
         costUsd: { type: number, format: double }
+        verdict: { $ref: "#/components/schemas/ModelViewVerdict" }
     ComputeSettings:
       type: object
       required: [quotas]

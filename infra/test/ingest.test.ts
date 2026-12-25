@@ -76,7 +76,7 @@ test('the Glue role reads only uploads/ from the landing bucket and writes only 
   const landingReads = statements.filter((s) => [s.Action].flat().includes('s3:GetObject') && JSON.stringify(s.Resource).includes('landing'));
   expect(s3Writes.map((s) => JSON.stringify(s.Resource))).toEqual([
     expect.stringContaining('/ingest/*'), expect.stringContaining('/replay/*'), expect.stringMatching(/features\/\*.*models\/\*/),
-    expect.stringContaining('/executions/*'), expect.stringContaining('/block-in/*'),
+    expect.stringContaining('/executions/*'), expect.stringContaining('/sagemaker/*'), expect.stringContaining('/block-in/*'),
   ]);
   expect(landingReads.map((s) => JSON.stringify(s.Resource))).toEqual([expect.stringContaining('/uploads/*')]);
   const tables = statements.find((s) => s.Action === 's3tables:*');

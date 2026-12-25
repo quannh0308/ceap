@@ -8,6 +8,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
+	"github.com/aws/aws-sdk-go-v2/service/lambda"
 	"math"
 	"os"
 	"slices"
@@ -59,6 +60,7 @@ func (a *appState) ready(ctx context.Context) error {
 			return
 		}
 		a.store = mr.NewStore(dynamodb.NewFromConfig(cfg), s3.NewFromConfig(cfg), os.Getenv("CEAP_TABLE_NAME"), os.Getenv("CEAP_ARTIFACTS_BUCKET"))
+		a.store.PostMoveHooks = append(a.store.PostMoveHooks, mr.SyncAfterMove(lambda.NewFromConfig(cfg), os.Getenv("CEAP_REGISTRY_SYNC_FUNCTION")))
 	})
 	return transient(a.err)
 }
@@ -200,6 +202,9 @@ func appSeconds(rows int, perWorkerSecond int64) int {
 }
 
 func appGlue(in *runner.BlockInput, b app.BlockBundle, ba app.BlockApp, rows int, collect func(context.Context, *runner.BlockInput) (runner.Output, error)) runner.Handler {
+	if ba.Runtime == app.RuntimeSageMakerEndpoint {
+		return endpointHandler(in, b, ba, collect)
+	}
 	return runner.Handler{Kind: runner.KindGlue, Job: fmt.Sprintf("ceap-%s-block-app", os.Getenv("CEAP_STAGE")), USD: appGlueUSD, Minutes: appGlueMinutes,
 		Args: map[string]string{"--app": b.App, "--sha256": b.SHA256, "--entry": ba.Entry, "--in_key": appInKey(in.Flow.RunID, in.Block),
 			"--out_key": appOutKey(in.Flow.RunID, in.Block), "--seconds": strconv.Itoa(2 * appSeconds(rows, ba.Cost.RowsPerWorkerSecond))},

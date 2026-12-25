@@ -7,7 +7,7 @@ import * as s3 from 'aws-cdk-lib/aws-s3';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
-import { CandidateStates, grantTrainingJobs } from './candidate-states';
+import { CandidateStates, embedMachineArn, grantEmbedRuns, grantTrainingJobs } from './candidate-states';
 import { gateArn, gateState } from './gate-state';
 import { TABLE_CATALOG, stateTableName } from './ingest-jobs';
 import { JOB_DATABASE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
@@ -163,6 +163,7 @@ export class RecipeStates extends Construct {
     machine.addToRolePolicy(new iam.PolicyStatement({ actions: ['glue:StartJobRun', 'glue:GetJobRun', 'glue:GetJobRuns', 'glue:BatchStopJobRun'], resources: [`arn:aws:glue:${props.config.region}:${props.config.account}:job/ceap-${props.config.stage}-*`] }));
     if (flow === 'train') {
       grantTrainingJobs(machine, props.config);
+      grantEmbedRuns(machine, props.config);
     }
     props.key.grantEncryptDecrypt(machine);
     Validations.of(machine.role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'Block jobs are named per stage, Lambda versions need :*, and X-Ray and log delivery need *.' });
@@ -226,7 +227,7 @@ class FlowStates extends Construct {
     const kind = new sfn.Choice(this, 'BlockKind', { queryLanguage: sfn.QueryLanguage.JSONATA });
     kind.when(sfn.Condition.jsonata("{% $prep.kind = 'carried' %}"), advance);
     if (this.flow === 'train') {
-      kind.when(sfn.Condition.jsonata("{% $prep.kind = 'candidates' %}"), new CandidateStates(this, 'Candidates', this.blockRun, gateFn, glueGate, failed).chain);
+      kind.when(sfn.Condition.jsonata("{% $prep.kind = 'candidates' %}"), new CandidateStates(this, 'Candidates', this.blockRun, gateFn, glueGate, failed, embedMachineArn(this.props.config)).chain);
     }
     kind.when(sfn.Condition.jsonata("{% $prep.kind = 'glue' %}"), glueGate)
       .when(sfn.Condition.jsonata('{% $exists($prep.gate) %}'), gate)

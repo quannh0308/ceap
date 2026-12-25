@@ -637,7 +637,7 @@ var recipeMachineStates = []string{"Advance", "BlockKind", "Collect", "Done", "F
 
 // trainCandidateStates are the train machine's candidate branch: the preflight, the export, the Map over candidates with
 // its slot lease, and the judge step.
-var trainCandidateStates = []string{"CandidateFailed", "CandidateKind", "CandidateRefused", "CandidateTask", "EachCandidate", "ExportKind", "FailedSlotHeld", "JudgeArgs", "Preflight", "ReadCandidate", "ReleaseFailedSlot", "ReleaseSlot", "ReserveCandidate", "GateExport", "RunExport", "SettleCandidate", "SettleExport", "SettleFailedCandidate", "SettleFailedExport", "SlotHeld", "SlotPooled", "SlotWaitFailed", "TakeSlot", "TrainJob"}
+var trainCandidateStates = []string{"CandidateFailed", "CandidateKind", "CandidateRefused", "CandidateTask", "EachCandidate", "EmbedKind", "EmbedRun", "ExportKind", "FailedSlotHeld", "JudgeArgs", "Preflight", "ReadCandidate", "ReleaseFailedSlot", "ReleaseSlot", "ReserveCandidate", "GateExport", "RunExport", "SettleCandidate", "SettleExport", "SettleFailedCandidate", "SettleFailedExport", "SlotHeld", "SlotPooled", "SlotWaitFailed", "TakeSlot", "TrainJob"}
 
 func recipeTemplate(kind, flow string, blocks []string, triggers []TriggerTemplate) Template {
 	t := Template{Kind: kind, Title: "Recipe: " + recipeFlowTitles[kind], Triggers: triggers}

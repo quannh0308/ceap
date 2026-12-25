@@ -49,6 +49,9 @@ func (d *trainDeps) trainedModel(ctx context.Context, b *runner.BlockInput, pass
 	if err := d.store.PutModel(ctx, b.Flow.RecipeID, m); err != nil && !errors.Is(err, mr.ErrExists) {
 		return mr.Model{}, false, err
 	}
+	if err := d.store.RecordLineage(ctx, b.Recipe, m); err != nil {
+		return mr.Model{}, false, err
+	}
 	return m, true, nil
 }
 

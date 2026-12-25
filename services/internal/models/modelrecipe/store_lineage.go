@@ -30,7 +30,7 @@ func (s *Store) PutLineage(ctx context.Context, l Lineage) error {
 	if l.At.IsZero() {
 		l.At = s.Now().UTC()
 	}
-	return s.putNew(ctx, LineageKey(l.Table, l.DataVersion), l.Ref, l)
+	return s.putNew(ctx, LineageKey(l.Table, l.DataVersion), fmt.Sprintf("%s#%06d", l.Ref, l.ModelVersion), l)
 }
 
 func (s *Store) LineageOf(ctx context.Context, table string, dataVersion int) ([]Lineage, error) {

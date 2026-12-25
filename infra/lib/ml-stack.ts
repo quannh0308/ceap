@@ -21,7 +21,8 @@ import { SageMakerRoles } from './sagemaker-roles';
 import { SageMakerTrain } from './sagemaker-train';
 import { Endpoints } from './endpoints';
 import { AppRoles } from './app-roles';
-import { EmbedJob } from './embed-job';
+import { EmbedJob, embedMachineName } from './embed-job';
+import { RegistrySync, registrySyncArn, registrySyncName } from './registry-sync';
 
 export const TRAIN_TIMEOUT_SECONDS = 3 * 3600;
 
@@ -47,6 +48,7 @@ export interface MlStackProps extends StackProps {
   programs: RankedProgram[];
   blockRunCode: lambda.Code;
   recipeEventsCode: lambda.Code;
+  registrySyncCode: lambda.Code;
 }
 
 export function trainMachineName(config: StageConfig): string {
@@ -87,7 +89,9 @@ export class MlStack extends Stack {
     const smTrain = new SageMakerTrain(this, 'SageMakerTrain', { config, blockRun: this.recipes.blockRun });
     new SageMakerRoles(this, 'SageMakerRoles', { config, train: smTrain, network: this.network, blockRun: this.recipes.blockRun });
     new Endpoints(this, 'Endpoints', { config });
-    new AppRoles(this, 'AppRoles', { config });
+    this.wireRegistrySync(props);
+    new AppRoles(this, 'AppRoles', { config, blockRun: this.recipes.blockRun, machines: Object.values(this.recipes.machines), artifacts: props.artifacts, key: props.key });
+    this.recipes.blockRun.addEnvironment('CEAP_EMBED_MACHINE', embedMachineName(config));
     new EmbedJob(this, 'EmbedJob', { config });
   }
 
@@ -97,5 +101,13 @@ export class MlStack extends Stack {
       id: 'AwsSolutions-IAM5',
       reason: 'Glue job runs and the model items need wildcards, and X-Ray and log delivery need *.',
     });
+  }
+
+  /** wireRegistrySync makes the registry sync Lambda and lets the block runner call it after a move. */
+  private wireRegistrySync(props: MlStackProps): void {
+    const { config } = props;
+    new RegistrySync(this, 'RegistrySync', { config, key: props.key, artifacts: props.artifacts, code: props.registrySyncCode, removalPolicy: pickRemovalPolicy(config) });
+    this.recipes.blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'InvokeRegistrySync', actions: ['lambda:InvokeFunction'], resources: [registrySyncArn(config)] }));
+    this.recipes.blockRun.addEnvironment('CEAP_REGISTRY_SYNC_FUNCTION', registrySyncName(config));
   }
 }

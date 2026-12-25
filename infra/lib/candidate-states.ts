@@ -4,6 +4,7 @@ import * as lambda from 'aws-cdk-lib/aws-lambda';
 import * as sfn from 'aws-cdk-lib/aws-stepfunctions';
 import * as tasks from 'aws-cdk-lib/aws-stepfunctions-tasks';
 import { Construct } from 'constructs';
+import { embedMachineName } from './embed-job';
 import { RECIPE_RETRY, TRANSIENT_ERRORS } from './recipe-states';
 import { StageConfig } from './stage-config';
 
@@ -13,12 +14,30 @@ export const CANDIDATE_CONCURRENCY = 4;
 export const CAPACITY_RETRY = { interval: 30, backoff: 4, attempts: 3 };
 export const CAPACITY_ERRORS = ['SageMaker.ResourceLimitExceededException', 'SageMaker.ResourceLimitExceeded'];
 export const TRAIN_JOB_TASK = 'sagemaker_train';
+export const EMBED_TASK = 'embed';
 /** A pooled candidate waits for a SageMaker slot once a minute for up to 30 minutes. */
 export const SLOT_WAIT = { interval: 60, attempts: 30 };
 const RECORD = { pk: "'RECIPE#' & $input.recipeId", sk: "'RUN#' & $input.flow & '#' & $input.runId" };
 
 export function sageMakerJobArn(config: StageConfig): string {
   return `arn:aws:sagemaker:${config.region}:${config.account}:training-job/ceap-${config.stage}-*`;
+}
+
+export function embedMachineArn(config: StageConfig): string {
+  return `arn:aws:states:${config.region}:${config.account}:stateMachine:${embedMachineName(config)}`;
+}
+
+/** grantEmbedRuns lets a recipe machine run the embed machine and wait for it. */
+export function grantEmbedRuns(machine: sfn.StateMachine, config: StageConfig): void {
+  machine.addToRolePolicy(new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [embedMachineArn(config)] }));
+  machine.addToRolePolicy(new iam.PolicyStatement({
+    actions: ['states:DescribeExecution', 'states:StopExecution'],
+    resources: [`arn:aws:states:${config.region}:${config.account}:execution:${embedMachineName(config)}:*`],
+  }));
+  machine.addToRolePolicy(new iam.PolicyStatement({
+    actions: ['events:PutTargets', 'events:PutRule', 'events:DescribeRule'],
+    resources: [`arn:aws:events:${config.region}:${config.account}:rule/StepFunctionsGetEventsForStepFunctionsExecutionRule`],
+  }));
 }
 
 export function familyRoleArn(config: StageConfig): string {
@@ -54,7 +73,7 @@ export class CandidateStates extends Construct {
   readonly chain: sfn.IChainable;
 
   constructor(scope: Construct, id: string, private readonly blockRun: lambda.IFunction,
-    private readonly gate: lambda.IFunction, judge: sfn.IChainable, failed: sfn.IChainable) {
+    private readonly gate: lambda.IFunction, judge: sfn.IChainable, failed: sfn.IChainable, private readonly embedMachine: string) {
     super(scope, id);
     const preflight = tasks.LambdaInvoke.jsonata(this, 'Preflight', {
       lambdaFunction: gate,
@@ -172,7 +191,7 @@ export class CandidateStates extends Construct {
       retryOnServiceExceptions: true,
     });
     task.addCatch(failedFit, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
-    task.next(settleFit);
+    task.next(this.embedRun(settleFit, failedFit));
     const takeSlot = this.slotTask('TakeSlot', 'slot_take', { slot: '{% $states.result.Payload.result %}' });
     takeSlot.addRetry({ errors: ['SlotsBusy'], interval: Duration.seconds(SLOT_WAIT.interval), maxAttempts: SLOT_WAIT.attempts, backoffRate: 1 });
     const waitFailed = sfn.Pass.jsonata(this, 'SlotWaitFailed', {
@@ -187,6 +206,22 @@ export class CandidateStates extends Construct {
     return new sfn.Choice(this, 'CandidateKind', { queryLanguage: sfn.QueryLanguage.JSONATA })
       .when(sfn.Condition.jsonata(`{% $item.task = '${TRAIN_JOB_TASK}' %}`), pooled)
       .otherwise(task);
+  }
+
+  /** embedRun runs the embed machine an embed task planned and waits for it, since a Bedrock batch can take hours. */
+  private embedRun(settleFit: sfn.IChainable, failedFit: sfn.IChainable): sfn.IChainable {
+    const run = new sfn.CustomState(this, 'EmbedRun', {
+      stateJson: {
+        Type: 'Task', Resource: 'arn:aws:states:::states:startExecution.sync:2',
+        Arguments: { StateMachineArn: this.embedMachine, Input: '{% $fit.input %}' },
+        Assign: { fit: "{% $merge([$fit, {'status': 'fit', 'embedded': $states.result.Output}]) %}" },
+      },
+    });
+    run.addCatch(failedFit, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    run.next(settleFit);
+    return new sfn.Choice(this, 'EmbedKind', { queryLanguage: sfn.QueryLanguage.JSONATA })
+      .when(sfn.Condition.jsonata(`{% $item.task = '${EMBED_TASK}' %}`), run)
+      .otherwise(settleFit);
   }
 
   private slotTask(id: string, task: string, assign?: Record<string, string>): tasks.LambdaInvoke {

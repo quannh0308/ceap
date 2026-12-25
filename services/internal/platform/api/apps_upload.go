@@ -107,6 +107,9 @@ func checkPaths(z *zip.Reader) error {
 // checkEntries keeps each block's entry under 256 KB and requires it to define run(rows, ctx).
 func checkEntries(z *zip.Reader, blocks []app.BlockApp) error {
 	for _, b := range blocks {
+		if b.Runtime == app.RuntimeSageMaker || b.Runtime == app.RuntimeSageMakerEndpoint {
+			continue
+		}
 		entry, err := z.Open(path.Clean(b.Entry))
 		if err != nil {
 			return bundleRefusal("the bundle has no entry %s", b.Entry)

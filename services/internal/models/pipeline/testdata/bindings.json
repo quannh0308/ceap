@@ -262,6 +262,8 @@
         "Collect",
         "Done",
         "EachCandidate",
+        "EmbedKind",
+        "EmbedRun",
         "ExportKind",
         "Failed",
         "FailedSlotHeld",

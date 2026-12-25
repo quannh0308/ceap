@@ -262,3 +262,18 @@ func TestLineageReadsBothWays(t *testing.T) {
 		t.Fatalf("version 2 reads %+v", back)
 	}
 }
+
+func TestARetrainOnTheSameDataVersionAddsItsOwnLineageRow(t *testing.T) {
+	s, _, _ := newTestStore()
+	ctx := context.Background()
+	r := Recipe{RecipeID: "any-recipe", Table: "t1"}
+	for _, v := range []int{2, 3} {
+		if err := s.RecordLineage(ctx, r, smModel(v, true)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got, err := s.LineageOf(ctx, "t1", 3)
+	if err != nil || len(got) != 2 || got[0].ModelVersion+got[1].ModelVersion != 5 {
+		t.Fatalf("two versions on data version 3 give two rows, got %+v (%v)", got, err)
+	}
+}

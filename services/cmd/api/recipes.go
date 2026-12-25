@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
+	"os"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
@@ -100,7 +101,9 @@ func buildRecipeDeps(awsCfg aws.Config, db *dynamodb.Client, table, bucket, mach
 		return api.RecipeDeps{}
 	}
 	objects := s3.NewFromConfig(awsCfg)
-	return api.RecipeDeps{Store: mr.NewStore(db, objects, table, bucket), Flows: recipeFlows{client: sfn.NewFromConfig(awsCfg), machines: arns},
+	st := mr.NewStore(db, objects, table, bucket)
+	st.PostMoveHooks = append(st.PostMoveHooks, mr.SyncAfterMove(awslambda.NewFromConfig(awsCfg), os.Getenv("CEAP_REGISTRY_SYNC_FUNCTION")))
+	return api.RecipeDeps{Store: st, Flows: recipeFlows{client: sfn.NewFromConfig(awsCfg), machines: arns},
 		Outputs: recipeOutputs{client: objects, bucket: bucket}, Lists: recipelists.New(db, table), Events: buildRecipeEvents(awsCfg, eventsFunction)}
 }
 

@@ -4400,6 +4400,13 @@ export interface components {
             count: number;
         };
         ColumnProfile: {
+            /**
+             * @description The profile's input kind for the column (kinds.json)
+             * @enum {string}
+             */
+            inputKind?: "tabular" | "text" | "image" | "video";
+            /** @description Why the profile gave that kind, in words (kinds.json why) */
+            inputKindWhy?: string;
             name: string;
             type: string;
             /** Format: int64 */
@@ -8475,6 +8482,8 @@ export interface components {
             usedBy?: components["schemas"]["ModelViewUse"][];
             verdict?: components["schemas"]["ModelViewVerdict"];
             chart?: components["schemas"]["ModelViewChart"];
+            /** @description More charts beside chart, such as a confusion table beside one-vs-rest curves */
+            charts?: components["schemas"]["ModelViewChart"][];
             drivers?: components["schemas"]["Driver"][];
             examples?: components["schemas"]["ModelViewExamples"];
             versions?: components["schemas"]["ModelViewVersion"][];
@@ -8483,6 +8492,39 @@ export interface components {
             /** @description CEAP's own check of this page */
             checks?: string[];
             absent?: components["schemas"]["ModelViewAbsent"][];
+            /** @description How the version was made, from its card */
+            made?: {
+                purpose?: string;
+                inputKind?: string;
+                learner?: string;
+                backend?: string;
+            };
+            /** @description Every candidate the train run judged, from its card */
+            candidates?: {
+                id?: string;
+                learner?: string;
+                backend?: string;
+                status?: string;
+                passed?: boolean;
+                reason?: string;
+            }[];
+            /** @description Each gate check of the version, its number and its bar */
+            gate?: {
+                check?: string;
+                /** Format: double */
+                number?: number;
+                bar?: string;
+                passed?: boolean;
+            }[];
+            /** @description What the training run cost, by service */
+            cost?: {
+                /** Format: double */
+                glueUsd?: number;
+                /** Format: double */
+                sagemakerUsd?: number;
+                /** Format: double */
+                bedrockUsd?: number;
+            };
         };
         ModelViewAbsent: {
             block?: string;
@@ -8516,7 +8558,7 @@ export interface components {
             higherIsBetter?: boolean;
         };
         ModelViewChart: {
-            /** @description gains (gains, ROC and precision from one curve), forecast, segments, or another kind */
+            /** @description gains (gains, ROC and precision from one curve), forecast, segments, roc_gains, confusion, saliency, clip_frames, or another kind */
             kind?: string;
             curve?: components["schemas"]["ModelCurvePoint"][];
             forecast?: components["schemas"]["ModelForecastPoint"][];
@@ -8525,6 +8567,42 @@ export interface components {
             measure?: string;
             /** @description The recorded output the chart is drawn from */
             source?: string;
+            confusion?: {
+                labels?: string[];
+                /** @description One row per actual class, one column per predicted class, same order as labels */
+                counts?: number[][];
+            };
+            /** @description saliency: up to 6 images with a heat map */
+            images?: components["schemas"]["ModelViewShot"][];
+            /** @description clip_frames: up to 6 clips with the frames that drove the score */
+            clips?: components["schemas"]["ModelViewClip"][];
+        };
+        ModelViewShot: {
+            key: string;
+            label?: string;
+            /** Format: double */
+            score?: number;
+            /** @description Signed URL */
+            thumbnail?: string;
+            /** @description Signed URL of the heat map */
+            heatmap?: string;
+        };
+        ModelViewClip: {
+            key: string;
+            label?: string;
+            /** Format: double */
+            score?: number;
+            frames: {
+                /** Format: double */
+                atSeconds: number;
+                /** @description Signed URL */
+                thumbnail?: string;
+                /**
+                 * Format: double
+                 * @description Share of the clip's score from this frame, 0-1
+                 */
+                weight?: number;
+            }[];
         };
         ModelCurvePoint: {
             /** Format: double */
@@ -8661,6 +8739,7 @@ export interface components {
             reason?: string;
             /** Format: double */
             costUsd?: number;
+            verdict?: components["schemas"]["ModelViewVerdict"];
         };
         ComputeSettings: {
             /**

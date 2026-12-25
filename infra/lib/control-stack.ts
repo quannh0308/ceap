@@ -44,6 +44,7 @@ import { READER_TABLE_PERMISSIONS, grantTables } from './lake-grants';
 import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECONDS, RunWorkflow } from './run-workflow';
 import { Scorer } from './scorer';
 import { ProgramSchedules, apiFunctionArn } from './program-schedules';
+import { registrySyncArn, registrySyncName } from './registry-sync';
 import { addReceiptsRule } from './receipts-rule';
 import { FixResources } from './fix-resources';
 import { InstallSaga } from './install-saga';
@@ -451,6 +452,12 @@ export class ControlStack extends Stack {
     new CostCheck(this, 'CostCheck', { config, table: this.table, key: props.key, code: props.costCheckCode, removalPolicy });
   }
 
+  /** wireRegistrySync lets the API call the registry sync after a move. */
+  private static wireRegistrySync(config: StageConfig, handler: lambda.Function): void {
+    handler.addToRolePolicy(new iam.PolicyStatement({ sid: 'InvokeRegistrySync', actions: ['lambda:InvokeFunction'], resources: [registrySyncArn(config)] }));
+    handler.addEnvironment('CEAP_REGISTRY_SYNC_FUNCTION', registrySyncName(config));
+  }
+
   private createApiFunction(props: ControlStackProps): lambda.Function {
     const { config } = props;
     const name = `ceap-${config.stage}-api`;
@@ -483,6 +490,7 @@ export class ControlStack extends Stack {
   }
 
   private wireApiEvents(props: ControlStackProps, handler: lambda.Function): void {
+    ControlStack.wireRegistrySync(props.config, handler);
     new AuditArchive(this, 'Audit', { config: props.config, key: props.key, table: this.table, handler });
     const pushTest = new PushTestTopic(this, 'PushTest', { config: props.config, key: props.key, removalPolicy: pickRemovalPolicy(props.config) });
     handler.addToRolePolicy(pushTest.publishStatement());

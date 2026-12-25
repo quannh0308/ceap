@@ -398,12 +398,12 @@ func checkBlocks(c *checker, m *Manifest, files fs.FS) {
 	seen := map[string]bool{}
 	for i, b := range m.Provides.Blocks {
 		at := fmt.Sprintf("provides.blocks[%d]", i)
-		c.require(slices.Contains(appBlocks, b.Block), at+".block", "must be "+strings.Join(appBlocks, ", "))
+		c.require(slices.Contains(appBlocks, b.Block) || (b.Block == "train" && b.Runtime == RuntimeSageMaker), at+".block", "must be "+strings.Join(appBlocks, ", ")+", or train for a sagemaker app")
 		c.require(!seen[b.Block], at+".block", "must be listed once")
 		seen[b.Block] = true
 		c.require(len(b.Purposes) > 0 && !slices.ContainsFunc(b.Purposes, func(p string) bool { return !slices.Contains(blockPurposes, p) }), at+".purposes", "must list "+strings.Join(blockPurposes, ", "))
 		if b.Runtime == RuntimeSageMaker || b.Runtime == RuntimeSageMakerEndpoint {
-			c.require(false, at+".runtime", b.Runtime+" block apps are not built yet in milestone 51")
+			checkSageMakerBlock(c, at, b)
 			continue
 		}
 		c.require(b.Runtime == RuntimeGlue, at+".runtime", "must be glue")
@@ -497,4 +497,32 @@ func checkPermissions(c *checker, perms []Permission) {
 		}
 		c.require(p.Vectors == "" || p.Vectors == VectorsOwn, at+".vectors", "must be own")
 	}
+}
+
+var (
+	ecrDigest    = regexp.MustCompile(`^\d{12}\.dkr\.ecr\.[a-z0-9-]+\.amazonaws\.com/[a-z0-9][a-z0-9._/-]{0,254}@sha256:[0-9a-f]{64}$`)
+	cpuInstance  = regexp.MustCompile(`^ml\.(t3|m5|m6i|m7i|c5|c6i|c7i|r5|r6i)\.(medium|large|\d*xlarge)$`)
+	endpointName = regexp.MustCompile(`^[a-zA-Z0-9](-*[a-zA-Z0-9]){0,62}$`)
+)
+
+// checkSageMakerBlock keeps a sagemaker app to the train block with an image pinned by digest on a CPU instance,
+// and a sagemaker-endpoint app to the score block with an endpoint the owner runs, never one of CEAP's.
+func checkSageMakerBlock(c *checker, at string, b BlockApp) {
+	sm := b.SageMaker
+	if sm == nil {
+		c.require(false, at+".sagemaker", "is required for a "+b.Runtime+" app")
+		return
+	}
+	c.require(b.Entry == "", at+".entry", "is only for glue apps")
+	c.require(b.Cost.RowsPerWorkerSecond > 0 && b.Cost.RowsPerWorkerSecond <= maxRowsPerSecond, at+".cost.rowsPerWorkerSecond", fmt.Sprintf("must be from 1 to %d", maxRowsPerSecond))
+	if b.Runtime == RuntimeSageMaker {
+		c.require(b.Block == "train", at+".block", "a sagemaker app fills the train block")
+		c.require(ecrDigest.MatchString(sm.Image), at+".sagemaker.image", "must be an ECR image pinned by @sha256 digest")
+		c.require(cpuInstance.MatchString(sm.InstanceType), at+".sagemaker.instanceType", "must be a CPU instance type such as ml.m5.xlarge")
+		c.require(sm.Endpoint == "", at+".sagemaker.endpoint", "is only for sagemaker-endpoint apps")
+		return
+	}
+	c.require(b.Block == "score", at+".block", "a sagemaker-endpoint app fills the score block")
+	c.require(endpointName.MatchString(sm.Endpoint) && !strings.HasPrefix(sm.Endpoint, "ceap-"), at+".sagemaker.endpoint", "must name your own endpoint in this account, not a ceap- one")
+	c.require(sm.Image == "" && sm.InstanceType == "", at+".sagemaker", "an endpoint app names only its endpoint")
 }
