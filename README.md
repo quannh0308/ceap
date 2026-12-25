@@ -123,7 +123,7 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
 - SageMaker training: planned.
 - Backend rule, split and judge step: planned.
 - Serving SageMaker versions: planned.
-- Registry and health: planned.
+- Registry and health (built on develop, waiting on its wiring): SageMaker model packages follow CEAP's live model and a console change is set back; a data version lists its models; recipe models get health records, with embedding drift for text, images and video; the model page reads a version's card first.
 - Customer SageMaker apps (code built 2026-12-25, waiting for the stack wiring): your own SageMaker training image runs
   as a candidate with network isolation and a role of its own per install, and your own endpoint can fill the score
   block after a contract call and the holdout test ([App Store](docs/08-app-store.md#sagemaker-apps-milestone-51)).

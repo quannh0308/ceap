@@ -471,7 +471,14 @@ Lane V fills this.
 
 ### Registry and health (lane R)
 
-Lane R fills this.
+- **One registry.** CEAP's own model versions stay the truth. A version SageMaker serves is also a SageMaker model
+  package; the live one is approved and the others are not. If someone changes an approval in the SageMaker
+  console, CEAP sets it back on its next check and says so on the Quality tab.
+- **Where a model came from.** A model version names the data version, snapshot, code and job it learned from, and
+  a data version lists every model that learned from it.
+- **Health for every kind.** A recipe model's health is checked on each new data version, like every other model's.
+  For text, images and video it also watches how the rows spread over embedding groups compared with the train
+  window, and flags a move bigger than sampling noise.
 
 ### Customer SageMaker apps (lane A)
 

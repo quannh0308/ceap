@@ -3,11 +3,18 @@ package main
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"math"
+	"os"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
+	awsconfig "github.com/aws/aws-sdk-go-v2/config"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+
+	"github.com/quannh0308/ceap/services/internal/models/health"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
@@ -50,6 +57,9 @@ func runMonitor(ctx context.Context, b *runner.BlockInput) (runner.Output, error
 		out.Data, out.Sentence, err = forecastDrift(ctx, b.Recipe.Family, int(version), s.Units, zoneMeasure(b.Recipe))
 	default:
 		out.Data, out.Sentence = scoreDrift(s.Units, ref)
+	}
+	if err == nil {
+		recordRecipeHealth(ctx, b, data, out.Data, len(s.Units))
 	}
 	return out, err
 }
@@ -196,3 +206,115 @@ func PSI(scores, edges []float64) float64 {
 }
 
 func round4(v float64) float64 { return math.Round(v*1e4) / 1e4 }
+
+// healthDB is the table the monitor writes a recipe model's health to; built on first use, replaced in tests.
+var (
+	healthDB   health.DB
+	healthOnce sync.Once
+)
+
+func healthTable() (db health.DB, table string) {
+	healthOnce.Do(func() {
+		if healthDB != nil {
+			return
+		}
+		if cfg, err := awsconfig.LoadDefaultConfig(context.Background()); err == nil {
+			healthDB = dynamodb.NewFromConfig(cfg)
+		}
+	})
+	return healthDB, os.Getenv("CEAP_TABLE_NAME")
+}
+
+// healthRef is the model's ref on the Models page, so its health record opens from the model's row: the model the
+// recipe's train block names, or the recipe's own ref.
+func healthRef(r mr.Recipe) string {
+	if t, _ := mr.Settings[mr.TrainSettings](r.Block(mr.BlockTrain)); t.Model != "" {
+		return t.Model
+	}
+	return "recipe:" + r.RecipeID
+}
+
+// recipeHealth is a recipe model's health on one data version: the score drift the monitor read and the embed job's
+// embedding_share items for the non-tabular inputs, judged against the previous version's flags.
+func recipeHealth(b *runner.BlockInput, data, found map[string]any, units int, features []health.Feature, previous *health.Record) health.Record {
+	version, _ := data["dataVersion"].(float64)
+	r := health.Record{Ref: healthRef(b.Recipe), DataVersion: int(version), At: world.Now().UTC().Format(time.RFC3339), RunID: b.Flow.RunID,
+		Decider: "recipe", ModelVersion: b.Flow.ModelVersion, Flags: []string{}}
+	r.Drift = health.Drift{Records: &units, TooFew: units < health.MinRecords, Features: features, Prediction: scorePrediction(found)}
+	r.Flags = monitorFlags(found, &r.Drift)
+	var before []string
+	if previous != nil {
+		before = previous.Flags
+	}
+	r.State, r.Reason = health.Judge(units, r.Flags, before, features)
+	return r
+}
+
+// embeddingFeatures are the embedding_share items of the embed run the scores came from: its drift.json, whose key the
+// score output names as embeddingDrift. A tabular model has none.
+func embeddingFeatures(ctx context.Context, data map[string]any) ([]health.Feature, error) {
+	out := []health.Feature{}
+	key, _ := data["embeddingDrift"].(string)
+	if key == "" {
+		return out, nil
+	}
+	var drift struct {
+		Features []health.Feature `json:"features"`
+	}
+	if err := world.Lake.GetJSON(ctx, key, &drift); err != nil {
+		return out, err
+	}
+	for i := range drift.Features {
+		if drift.Features[i].Kind == health.KindEmbeddingShare {
+			out = append(out, drift.Features[i])
+		}
+	}
+	return out, nil
+}
+
+// scorePrediction is the score drift the monitor read, as the drift item of the model's chances.
+func scorePrediction(found map[string]any) *health.Feature {
+	psi, ok := found["psiScore"].(float64)
+	if !ok {
+		return nil
+	}
+	state := health.Stable
+	if flag, _ := found["flag"].(bool); flag {
+		state = health.Drifted
+	}
+	return &health.Feature{Feature: "chance", Kind: "score", PSI: psi, State: state}
+}
+
+// monitorFlags are the drifted inputs, drifted chances, and a forecast's live error past its bar.
+func monitorFlags(found map[string]any, d *health.Drift) []string {
+	flags := append([]string{}, health.DriftFlags(d.Features)...)
+	if d.Prediction != nil && d.Prediction.State == health.Drifted {
+		flags = append(flags, "drift:chance")
+	}
+	if flag, _ := found["flag"].(bool); flag && d.Prediction == nil {
+		flags = append(flags, "live_error")
+	}
+	return flags
+}
+
+// recordRecipeHealth writes the record. The run's own result is the truth, so a failed write is logged and the next
+// monitor run writes again.
+func recordRecipeHealth(ctx context.Context, b *runner.BlockInput, data, found map[string]any, units int) {
+	db, table := healthTable()
+	version, _ := data["dataVersion"].(float64)
+	if db == nil || table == "" || version <= 0 {
+		return
+	}
+	features, err := embeddingFeatures(ctx, data)
+	var prev *health.Record
+	if err == nil {
+		prev, err = health.Previous(ctx, db, table, healthRef(b.Recipe), int(version))
+	}
+	if err == nil {
+		r := recipeHealth(b, data, found, units, features, prev)
+		err = health.Put(ctx, db, table, &r)
+	}
+	if err != nil {
+		slog.WarnContext(ctx, "recipe model health not recorded", "recipe", b.Flow.RecipeID, "error", err.Error())
+	}
+}

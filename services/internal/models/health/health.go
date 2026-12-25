@@ -3,10 +3,15 @@ package health
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"regexp"
 	"slices"
 	"strings"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
 )
 
 const (
@@ -293,4 +298,107 @@ func ReplayWords(label string) string {
 	}
 	days, feature := label[m[2]:m[3]], label[m[4]:m[5]]
 	return "planted: a test copy where CEAP added " + days + " days to the " + strings.ToLower(LabelOf(feature)) + " on purpose" + label[m[1]:]
+}
+
+// Milestone 51: the health of a recipe model, written by its monitor block under the same HEALTH#<ref> / T#<data
+// version> key the monitor job writes, with an embedding_share drift item for each non-tabular input.
+
+const (
+	// KindEmbeddingShare is the drift item of a text, image or video input: the share of rows in each embedding group
+	// against the train window, as the embed job writes it.
+	KindEmbeddingShare = "embedding_share"
+	Stable             = "stable"
+)
+
+// Judge is a recipe model's state from this data version's flags and the previous version's, as the monitor job
+// judges a model: too few rows is not monitored, a flag held two versions running needs attention, a new flag or a
+// feature in watch is watched.
+func Judge(records int, flags, previous []string, features []Feature) (state, reason string) {
+	var held []string
+	for _, f := range flags {
+		if slices.Contains(previous, f) {
+			held = append(held, f)
+		}
+	}
+	slices.Sort(held)
+	switch {
+	case records < MinRecords:
+		return NotMonitored, fmt.Sprintf("too few records to judge (%d, need %d)", records, MinRecords)
+	case len(held) > 0:
+		return Attention, "the same flag on 2 data versions in a row: " + strings.Join(held, ", ")
+	case len(flags) > 0:
+		return Watch, "flagged on this data version only: " + strings.Join(flags, ", ")
+	case inWatch(features):
+		return Watch, "a feature is in watch"
+	}
+	return Healthy, "no feature moved beyond noise"
+}
+
+func inWatch(features []Feature) bool {
+	for i := range features {
+		if features[i].State == Watch {
+			return true
+		}
+	}
+	return false
+}
+
+// DriftFlags are the flags of a record's drifted features, as the monitor job names them.
+func DriftFlags(features []Feature) []string {
+	var out []string
+	for i := range features {
+		if features[i].State == Drifted {
+			out = append(out, "drift:"+features[i].Feature)
+		}
+	}
+	return out
+}
+
+// DB is the DynamoDB part a recipe monitor uses to read the previous record and write the new one.
+type DB interface {
+	PutItem(ctx context.Context, in *dynamodb.PutItemInput, opts ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error)
+	Query(ctx context.Context, in *dynamodb.QueryInput, opts ...func(*dynamodb.Options)) (*dynamodb.QueryOutput, error)
+}
+
+// Key is the HEALTH# key of one model on one data version.
+func Key(ref string, dataVersion int) (pk, sk string) {
+	return "HEALTH#" + ref, fmt.Sprintf("T#%06d", dataVersion)
+}
+
+// Put writes one health record in the monitor job's form: the record as a JSON body beside its state.
+func Put(ctx context.Context, db DB, table string, r *Record) error {
+	body, err := json.Marshal(r)
+	if err != nil {
+		return err
+	}
+	pk, sk := Key(r.Ref, r.DataVersion)
+	_, err = db.PutItem(ctx, &dynamodb.PutItemInput{TableName: aws.String(table), Item: map[string]types.AttributeValue{
+		"pk": &types.AttributeValueMemberS{Value: pk}, "sk": &types.AttributeValueMemberS{Value: sk},
+		"body": &types.AttributeValueMemberS{Value: string(body)}, "state": &types.AttributeValueMemberS{Value: r.State}}})
+	return err
+}
+
+// Previous is the newest record of a model before a data version, or nil.
+func Previous(ctx context.Context, db DB, table, ref string, dataVersion int) (*Record, error) {
+	pk, sk := Key(ref, dataVersion)
+	out, err := db.Query(ctx, &dynamodb.QueryInput{TableName: aws.String(table), KeyConditionExpression: aws.String("pk = :p AND sk BETWEEN :a AND :b"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":p": &types.AttributeValueMemberS{Value: pk},
+			":a": &types.AttributeValueMemberS{Value: "T#"}, ":b": &types.AttributeValueMemberS{Value: sk}},
+		ScanIndexForward: aws.Bool(false), Limit: aws.Int32(2)})
+	if err != nil {
+		return nil, err
+	}
+	for _, it := range out.Items {
+		s, _ := it["sk"].(*types.AttributeValueMemberS)
+		b, _ := it["body"].(*types.AttributeValueMemberS)
+		if s == nil || b == nil || s.Value == sk {
+			continue
+		}
+		var r Record
+		if err := json.Unmarshal([]byte(b.Value), &r); err != nil {
+			return nil, err
+		}
+		return &r, nil
+	}
+	return nil, nil
 }

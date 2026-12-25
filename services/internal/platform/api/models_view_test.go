@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/registry"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 	"github.com/quannh0308/ceap/services/internal/prove/portfolio"
@@ -151,6 +152,53 @@ func TestANewerRefusedVersionFillsWhatTheLiveJudgeDidNotRecordAndSaysSo(t *testi
 	}
 	if v.Examples == nil || len(absent) != 0 {
 		t.Fatalf("examples %+v absent %v", v.Examples, absent)
+	}
+}
+
+func TestTheCardComesFirstAndALossStillShows(t *testing.T) {
+	raw := `{"purpose":"classify","inputKind":"image","learner":"finetune","backend":"sagemaker",
+		"verdict":{"state":"loses","text":"It does no better than the baseline.","model":0.61,"baseline":0.64,"higherIsBetter":true},
+		"chart":{"kind":"gains","curve":[{"share":0.1,"recall":0.3}]},"drivers":[{"feature":"e_photo"}],"split":{"kind":"hash"},
+		"lineage":{"tables":[{"dataset":"photos","version":4}]}}`
+	var c modelCard
+	if err := json.Unmarshal([]byte(raw), &c); err != nil {
+		t.Fatal(err)
+	}
+	v := &gen.ModelView{Ref: "recipe:any", Title: optionalText("Any"), Verdict: &gen.ModelViewVerdict{State: ptrOf(gen.ModelViewVerdictStateBeats)}}
+	absent := map[string]string{"chart": "none recorded", "drivers": "none recorded"}
+	applyCard(v, &c, 3, absent)
+	if *v.Verdict.State != gen.ModelViewVerdictStateLoses || *v.Chart.Kind != "gains" || *v.Chart.Source != "the card of version 3" {
+		t.Fatalf("view %+v", v)
+	}
+	if *v.Lineage.Split != "hash" || len(absent) != 0 || len(*v.Drivers) != 1 {
+		t.Fatalf("lineage %+v absent %v", v.Lineage, absent)
+	}
+	empty := &gen.ModelView{}
+	applyCard(empty, &modelCard{Chart: &gen.ModelViewChart{Kind: optionalText("confusion")}}, 3, map[string]string{})
+	if empty.Chart != nil {
+		t.Fatal("a card chart with no points behind it reached the page")
+	}
+	row := &gen.ModelRow{Ref: "recipe:any", Name: "Any", Verdict: "Live model.", Health: gen.ModelHealthLine{State: "healthy"}}
+	if hits := modelViewHits(row, v); len(hits) == 0 {
+		t.Fatal("a card that loses read as fine on a row that does not say so")
+	}
+}
+
+func TestTheChampionsRecordFillsItsLineage(t *testing.T) {
+	v := &gen.ModelView{Lineage: &gen.ModelViewLineage{Tables: &[]gen.ModelViewTable{{Dataset: optionalText("t1")}, {Dataset: optionalText("other")}}}}
+	m := mr.Model{Version: 2, Made: mr.Made{DataVersion: 5, SnapshotID: "snap-1", CodeVersion: "abc", Split: "time"}}
+	addMadeLineage(v, mr.Recipe{Table: "t1"}, &m)
+	tables := *v.Lineage.Tables
+	if len(tables) != 2 || *tables[0].Version != 5 || *tables[0].Snapshot != "snap-1" || *tables[1].Dataset != "other" {
+		t.Fatalf("tables %+v", tables)
+	}
+	if *v.Lineage.Code != "abc" || *v.Lineage.Split != "time" || v.Lineage.Job != nil {
+		t.Fatalf("lineage %+v", v.Lineage)
+	}
+	old := &gen.ModelView{}
+	addMadeLineage(old, mr.Recipe{Table: "t1"}, &mr.Model{Version: 1})
+	if old.Lineage != nil {
+		t.Fatal("a version made before milestone 51 drew a lineage from nothing")
 	}
 }
 

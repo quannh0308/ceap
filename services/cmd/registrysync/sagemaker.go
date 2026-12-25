@@ -1,0 +1,209 @@
+package main
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"io"
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/aws/aws-sdk-go-v2/aws"
+	v4 "github.com/aws/aws-sdk-go-v2/aws/signer/v4"
+
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+)
+
+// groupWords starts the description of every package group the sync makes; the rest is the recipe id.
+const groupWords = "CEAP model versions of recipe "
+
+// sageMaker calls the SageMaker API's JSON protocol, signed with the function's role. The module has no SageMaker
+// client, and the registry needs only these calls.
+type sageMaker struct {
+	cfg    aws.Config
+	http   *http.Client
+	signer *v4.Signer
+	url    string
+}
+
+func newSageMaker(cfg aws.Config) *sageMaker {
+	return &sageMaker{cfg: cfg, http: &http.Client{Timeout: 30 * time.Second}, signer: v4.NewSigner(),
+		url: fmt.Sprintf("https://api.sagemaker.%s.amazonaws.com/", cfg.Region)}
+}
+
+type apiError struct {
+	Type    string `json:"__type"`
+	Message string `json:"message"`
+}
+
+func (e *apiError) Error() string { return e.Type + ": " + e.Message }
+
+func (c *sageMaker) call(ctx context.Context, op string, in, out any) error {
+	body, err := json.Marshal(in)
+	if err != nil {
+		return err
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, c.url, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	req.Header.Set("Content-Type", "application/x-amz-json-1.1")
+	req.Header.Set("X-Amz-Target", "SageMaker."+op)
+	creds, err := c.cfg.Credentials.Retrieve(ctx)
+	if err != nil {
+		return err
+	}
+	sum := sha256.Sum256(body)
+	if err := c.signer.SignHTTP(ctx, creds, req, hex.EncodeToString(sum[:]), "sagemaker", c.cfg.Region, time.Now()); err != nil {
+		return err
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		return fmt.Errorf("%s: %w", op, err)
+	}
+	defer resp.Body.Close()
+	raw, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return err
+	}
+	if resp.StatusCode != http.StatusOK {
+		e := &apiError{}
+		_ = json.Unmarshal(raw, e)
+		if e.Message == "" {
+			e.Message = strings.TrimSpace(string(raw))
+		}
+		e.Type = e.Type[strings.LastIndex(e.Type, "#")+1:]
+		return fmt.Errorf("%s: %w", op, e)
+	}
+	if out == nil {
+		return nil
+	}
+	return json.Unmarshal(raw, out)
+}
+
+func (c *sageMaker) EnsureGroup(ctx context.Context, name, recipeID string) error {
+	if _, err := c.GroupRecipe(ctx, name); err == nil {
+		return nil
+	}
+	return c.call(ctx, "CreateModelPackageGroup", map[string]any{"ModelPackageGroupName": name, "ModelPackageGroupDescription": groupWords + recipeID,
+		"Tags": []map[string]string{{"Key": "ceap:recipe", "Value": recipeID}}}, nil)
+}
+
+func (c *sageMaker) GroupRecipe(ctx context.Context, name string) (string, error) {
+	var out struct {
+		ModelPackageGroupDescription string
+	}
+	if err := c.call(ctx, "DescribeModelPackageGroup", map[string]any{"ModelPackageGroupName": name}, &out); err != nil {
+		return "", err
+	}
+	rid, _ := strings.CutPrefix(out.ModelPackageGroupDescription, groupWords)
+	return rid, nil
+}
+
+func (c *sageMaker) ListGroups(ctx context.Context, prefix string) ([]string, error) {
+	var names []string
+	token := ""
+	for {
+		in := map[string]any{"NameContains": prefix, "MaxResults": 100}
+		if token != "" {
+			in["NextToken"] = token
+		}
+		var out struct {
+			ModelPackageGroupSummaryList []struct{ ModelPackageGroupName string }
+			NextToken                    string
+		}
+		if err := c.call(ctx, "ListModelPackageGroups", in, &out); err != nil {
+			return nil, err
+		}
+		for _, g := range out.ModelPackageGroupSummaryList {
+			if strings.HasPrefix(g.ModelPackageGroupName, prefix) {
+				names = append(names, g.ModelPackageGroupName)
+			}
+		}
+		if token = out.NextToken; token == "" {
+			return names, nil
+		}
+	}
+}
+
+func (c *sageMaker) List(ctx context.Context, group string) ([]mr.Package, error) {
+	var arns []string
+	token := ""
+	for {
+		in := map[string]any{"ModelPackageGroupName": group, "ModelPackageType": "Versioned", "MaxResults": 100}
+		if token != "" {
+			in["NextToken"] = token
+		}
+		var out struct {
+			ModelPackageSummaryList []struct{ ModelPackageArn string }
+			NextToken               string
+		}
+		if err := c.call(ctx, "ListModelPackages", in, &out); err != nil {
+			return nil, err
+		}
+		for _, p := range out.ModelPackageSummaryList {
+			arns = append(arns, p.ModelPackageArn)
+		}
+		if token = out.NextToken; token == "" {
+			break
+		}
+	}
+	pkgs := make([]mr.Package, 0, len(arns))
+	for _, arn := range arns {
+		p, err := c.describe(ctx, arn)
+		if err != nil {
+			return nil, err
+		}
+		pkgs = append(pkgs, p)
+	}
+	return pkgs, nil
+}
+
+func (c *sageMaker) describe(ctx context.Context, arn string) (mr.Package, error) {
+	var out struct {
+		ModelPackageArn            string
+		ModelApprovalStatus        string
+		ApprovalDescription        string
+		LastModifiedTime           float64
+		CustomerMetadataProperties map[string]string
+		InferenceSpecification     struct {
+			Containers []struct {
+				ModelDataURL string `json:"ModelDataUrl"`
+			}
+		}
+	}
+	if err := c.call(ctx, "DescribeModelPackage", map[string]any{"ModelPackageName": arn}, &out); err != nil {
+		return mr.Package{}, err
+	}
+	p := mr.Package{Arn: out.ModelPackageArn, Version: mr.PackageVersion(out.CustomerMetadataProperties), Status: out.ModelApprovalStatus,
+		Description: out.ApprovalDescription}
+	if out.LastModifiedTime > 0 {
+		p.ModifiedAt = time.UnixMilli(int64(out.LastModifiedTime * 1000)).UTC()
+	}
+	if len(out.InferenceSpecification.Containers) > 0 {
+		p.ModelDataURL = out.InferenceSpecification.Containers[0].ModelDataURL
+	}
+	return p, nil
+}
+
+func (c *sageMaker) Create(ctx context.Context, p mr.PackageSpec) (string, error) {
+	types := []string{"text/csv", "application/json"}
+	var out struct{ ModelPackageArn string }
+	err := c.call(ctx, "CreateModelPackage", map[string]any{"ModelPackageGroupName": p.Group, "ModelApprovalStatus": p.Status,
+		"ModelPackageDescription":    fmt.Sprintf("Model version %d of CEAP recipe %s", p.Version, p.RecipeID),
+		"CustomerMetadataProperties": mr.PackageMetadata(p.RecipeID, p.Version),
+		"InferenceSpecification": map[string]any{"Containers": []map[string]string{{"Image": p.Image, "ModelDataUrl": p.ModelDataURL}},
+			"SupportedContentTypes": types, "SupportedResponseMIMETypes": types}}, &out)
+	if err != nil {
+		return "", err
+	}
+	return out.ModelPackageArn, c.SetApproval(ctx, out.ModelPackageArn, p.Status, p.Description)
+}
+
+func (c *sageMaker) SetApproval(ctx context.Context, arn, status, description string) error {
+	return c.call(ctx, "UpdateModelPackage", map[string]any{"ModelPackageArn": arn, "ModelApprovalStatus": status, "ApprovalDescription": description}, nil)
+}

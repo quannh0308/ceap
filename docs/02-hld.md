@@ -1416,7 +1416,32 @@ Lane V fills this.
 
 #### Registry and health (lane R)
 
-Lane R fills this.
+Built on develop; the move hook, the daily schedule and the lineage write at accept go live when the integrator wires
+them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md)).
+
+- **Model packages.** `services/cmd/registrysync` mirrors CEAP's model versions into SageMaker model packages, one
+  group per recipe (`ceap-<stage>-<recipeId>`, cut with a hash of the id past SageMaker's 63 characters).
+  `MODEL#` and `LIVE` stay the truth: the live champion's package is `Approved`, a version that failed its gate
+  `Rejected`, every other version `PendingManualApproval`. A package exists for every SageMaker-served version, one
+  that records a `model.tar.gz` and its serving image; any other version is listed as skipped with why.
+  The logic is `modelrecipe/packages.go`; the function talks to SageMaker's JSON API, signed with its role.
+- **Only writer of approval.** Each approval description the sync writes starts with the state it set. A package whose
+  approval differs from that state was changed elsewhere: the next check sets it back and records it on the family's
+  Quality tab as a "Model registry" page check, kept a week past the last check that found one.
+- **When it runs.** After each stored move, the post-move hook invokes the function without waiting; a failed hook
+  never undoes the move. A daily rule (03:30 UTC) runs every recipe with a package group.
+  `infra/lib/registry-sync.ts` holds the function, its role (packages of the stage prefix only, no delete) and the
+  rule.
+- **Lineage both ways.** `RecordLineage` (`modelrecipe/lineage.go`) files each trained version under
+  `LINEAGE#<table>#<dataVersion>`, so `GET /families/{id}/data-lineage` lists a data version's models; the version's own
+  `MODEL#` fields give its data version, snapshot, manifest, code and job.
+- **Health.** The recipe monitor block writes `HEALTH#<ref>` / `T#<dataVersion>`, the key the monitor job writes,
+  with the score drift and the embed job's `embedding_share` items (lane E's `drift.json`, named by the score output's
+  `embeddingDrift` key) for each non-tabular input. The state follows the monitor job's rules: too few rows is not
+  monitored, a flag held two data versions in a row needs attention, a new flag is watched.
+- **Models page.** The `ModelView` builder reads the live version's `card.json` first, then its `MODEL#` lineage,
+  then the judge and run outputs; a card chart reaches the page only with points behind it. A recipe model's health
+  line comes from its `HEALTH#` records.
 
 #### Customer SageMaker apps (lane A)
 

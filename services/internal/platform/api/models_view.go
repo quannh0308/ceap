@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/quannh0308/ceap/services/internal/models/brain"
+	"github.com/quannh0308/ceap/services/internal/models/health"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/models/registry"
@@ -674,6 +675,8 @@ func (s *Server) addRecipeFacts(ctx context.Context, v *gen.ModelView, row *gen.
 	v.UsedBy = &uses
 	s.addRecipeVersions(ctx, d, v, rid, live, absent)
 	s.addRecipeRuns(ctx, d, v, rid, family)
+	s.addChampionMade(ctx, d, v, rid, live.Champion.Version, r, absent)
+	s.addRecipeHealth(ctx, v, row.Ref)
 }
 
 // addRecipeVersions are a recipe's trained models, newest first, each with its judge's words, and the live model's
@@ -1006,4 +1009,124 @@ func (s *Server) addProgramFacts(ctx context.Context, v *gen.ModelView, row *gen
 		v.Versions = &versions
 	}
 	absent["verdict"] = "A program model is judged by its value at the action budget on its program page."
+}
+
+// modelCard is the card.json a version's training stored: the page parts it recorded, in the ModelView's own shape.
+type modelCard struct {
+	Verdict  *gen.ModelViewVerdict  `json:"verdict"`
+	Chart    *gen.ModelViewChart    `json:"chart"`
+	Drivers  *[]gen.Driver          `json:"drivers"`
+	Examples *gen.ModelViewExamples `json:"examples"`
+	Lineage  *gen.ModelViewLineage  `json:"lineage"`
+	Split    *struct {
+		Kind string `json:"kind"`
+	} `json:"split"`
+}
+
+// addChampionMade fills the page from how the live version was made: its card.json first, where its training stored
+// one, then the lineage its MODEL# record holds. A version made before milestone 51 has neither and keeps the parts
+// read from its judge and runs.
+func (s *Server) addChampionMade(ctx context.Context, d RecipeDeps, v *gen.ModelView, rid string, version int, r mr.Recipe, absent map[string]string) {
+	if version == 0 {
+		return
+	}
+	m, err := d.Store.GetModel(ctx, rid, version)
+	if err != nil {
+		return
+	}
+	addMadeLineage(v, r, &m)
+	if m.CardKey == "" || d.Outputs == nil {
+		return
+	}
+	raw, err := d.Outputs.ReadOutput(ctx, m.CardKey)
+	var card modelCard
+	if err != nil || json.Unmarshal(raw, &card) != nil {
+		absent["chart"] = fmt.Sprintf("The card of version %d could not be read, so the page shows what its judge recorded.", version)
+		return
+	}
+	applyCard(v, &card, version, absent)
+}
+
+// applyCard puts each part the card holds on the page in place of the one read from older records.
+func applyCard(v *gen.ModelView, c *modelCard, version int, absent map[string]string) {
+	from := fmt.Sprintf("the card of version %d", version)
+	if c.Verdict != nil {
+		v.Verdict = c.Verdict
+		delete(absent, "verdict")
+	}
+	if c.Chart != nil && chartPoints(c.Chart) > 0 {
+		if c.Chart.Source == nil {
+			c.Chart.Source = optionalText(from)
+		}
+		v.Chart = c.Chart
+		delete(absent, "chart")
+	}
+	if c.Drivers != nil && len(*c.Drivers) > 0 {
+		v.Drivers = wordDrivers(c.Drivers)
+		delete(absent, "drivers")
+	}
+	if c.Examples != nil {
+		v.Examples = c.Examples
+		delete(absent, "examples")
+	}
+	if c.Lineage != nil {
+		if c.Lineage.Split == nil && c.Split != nil {
+			c.Lineage.Split = optionalText(c.Split.Kind)
+		}
+		v.Lineage = c.Lineage
+		delete(absent, "lineage")
+	}
+}
+
+// addMadeLineage adds what the live version's MODEL# record says it learned from: the data version and snapshot of the
+// recipe's table, the split, the code and the job. A part it does not record is left as the runs recorded it.
+func addMadeLineage(v *gen.ModelView, r mr.Recipe, m *mr.Model) {
+	l := mr.LineageOfVersion(r, *m)
+	if m.DataVersion == 0 && m.CodeVersion == "" && m.JobArn == "" {
+		return
+	}
+	if v.Lineage == nil {
+		v.Lineage = &gen.ModelViewLineage{}
+	}
+	if m.DataVersion > 0 {
+		v.Lineage.Tables = withMadeTable(v.Lineage.Tables, l.Table, m)
+	}
+	setIf := func(dst **string, val string) {
+		if val != mr.NotRecorded {
+			*dst = optionalText(val)
+		}
+	}
+	setIf(&v.Lineage.Split, l.Split)
+	setIf(&v.Lineage.Code, l.CodeVersion)
+	setIf(&v.Lineage.Job, l.JobArn)
+}
+
+// withMadeTable puts the table a version learned from first, with its data version and snapshot, in place of the run's
+// line for the same table.
+func withMadeTable(old *[]gen.ModelViewTable, table string, m *mr.Model) *[]gen.ModelViewTable {
+	t := gen.ModelViewTable{Dataset: optionalText(table), Version: ptrOf(m.DataVersion)}
+	if m.SnapshotID != "" {
+		t.Snapshot = optionalText(m.SnapshotID)
+	}
+	tables := []gen.ModelViewTable{t}
+	if old != nil {
+		for _, o := range *old {
+			if derefText(o.Dataset) != table {
+				tables = append(tables, o)
+			}
+		}
+	}
+	return &tables
+}
+
+// addRecipeHealth is the recipe model's health from the HEALTH# records its monitor block writes, the same records and
+// line every other model's health reads.
+func (s *Server) addRecipeHealth(ctx context.Context, v *gen.ModelView, ref string) {
+	records, err := s.readHealth(ctx, ref)
+	if err != nil || len(records) == 0 {
+		return
+	}
+	l := health.LineOf(records)
+	v.Health.State, v.Health.Reason = optionalText(l.State), optionalText(plain.Text(health.Words(l.Reason)))
+	v.Health.Link = optionalText("/models/" + ref + "/health")
 }
