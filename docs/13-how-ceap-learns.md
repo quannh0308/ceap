@@ -453,7 +453,20 @@ Lane K fills this.
 
 ### Embeddings (lane E)
 
-Lane E fills this.
+**Embedding.** A list of 1024 numbers that places values with similar meaning close together. CEAP embeds a text
+with Titan Text Embeddings V2 and an image or a video span with Nova Multimodal Embeddings, once per distinct value:
+the cache key is the model plus the masked text, or the object, its version and the span.
+
+**Masking.** Before a text is embedded, every personal value found by the shared patterns (`patterns.json`) is
+replaced by its kind in brackets, such as `[email]`. The rest of the text is still used.
+
+**Groups.** CEAP clusters up to 5,000 embeddings of a column into 2 to 8 groups. It names them (Bedrock, from 5
+examples) only when two halves of the sample agree on the groups with an adjusted Rand index of 0.8 or more; code
+writes every number.
+
+**`embedding_share` drift.** The share of today's values that fall nearest each training group, compared with the
+training shares by PSI. A move larger than chance (the 95th percentile of PSI on random draws from the training
+shares) and above 0.2 reads as drifted.
 
 ### SageMaker training (lane S)
 

@@ -121,7 +121,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     updated.
   - _Requirements: 1, 2, 15_
 
-- [ ] 51e. Embeddings and understanding
+- [x] 51e. Embeddings and understanding (done 2026-12-25 on dev: 2,000 values through InvokeModel, 60,000 through Bedrock batch, reruns embed 0 new, a 40-second clip through async, a planted personal value masked; the Map step and brief wiring wait on the integrator)
   - Embed job: `InvokeModel`, batch inference, async invoke for video
     spans over 30 s; cache by content hash; cost in the ledger.
   - One personal patterns file read by Go and Python; mask and embed the

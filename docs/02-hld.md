@@ -1395,7 +1395,35 @@ Lane K fills this.
 
 #### Embeddings (lane E)
 
-Lane E fills this.
+- **One embed job, two steps.** `ceap-<stage>-embed` (`infra/lib/embed-job.ts`) is a Glue job and a state machine.
+  `prepare` (`jobs/src/ceap_jobs/embed/job.py`) reads the values (a Parquet prefix, a JSON Lines object or a lake
+  table, with `--columns name:kind`), masks personal values in text, hashes each value and reads the family's cache
+  `ds_<family>__embed_cache`. New values take one of three paths:
+  - at most 5,000 new values of one model: `InvokeModel`, 16 at a time, with backoff on throttling;
+  - more than that (and at least Bedrock's 100): a JSON Lines batch file under `embed/<family>/<runId>/batch/`;
+  - video longer than 30 seconds, or a span cut from one: `StartAsyncInvoke` with 10-second segments; a span is the
+    mean of the segments that overlap it.
+- **Batch jobs wait in the machine, not in a job.** Each batch file reserves its estimate as `bedrock_batch` at the
+  gate, runs as a Bedrock batch job with the role `ceap-<stage>-bedrock-batch` (embed/ only), and is polled every
+  2 minutes until it completes. `collect` then reads the output by record id, fills the cache and writes
+  `vectors/<column>.parquet` (`key`, `e_0`..`e_1023`), `facts.json`, `drift.json` and `result.json`.
+- **Models.** Text: `amazon.titan-embed-text-v2:0`. Images and video: `amazon.nova-2-multimodal-embeddings-v1:0`,
+  read in place from S3. Both give 1024 numbers.
+- **Personal values.** `services/internal/ingest/personal/patterns.json` is the one list of personal values in text.
+  Go (`text.go`, used by the Bedrock guard) and Python (`ceap_jobs/personal/detect.py`, used before embedding) read
+  it; a shared fixture (`testdata/text-cases.json`) proves both find the same values. A match is replaced by
+  `[<kind>]` and the rest of the text is embedded; the masked share is in the column's facts.
+- **What a column holds.** On a sample of at most 5,000 values: k-means groups (2 to 8, by silhouette), named by
+  Bedrock from at most 5 examples only when two half-samples agree (ARI at least 0.8, the segment bar); near-duplicate
+  share (cosine distance at most 0.02); and for text the top 3 languages (`lingua-language-detector==2.1.1`,
+  Apache-2.0, pinned on the job), length percentiles and empty share. `understand/writeup/media.go` turns these into
+  brief facts.
+- **Drift.** Given the training run's `facts.json`, `collect` assigns each value to the nearest training group and
+  writes a `Drift.Features` item of kind `embedding_share` (bins are the groups; PSI against a null drawn from the
+  training shares), which lane R puts on `HEALTH#`.
+- **Cost.** Every call goes to the cost ledger (`COST#<family>`, `embedTokens`, `embedNanoUsd`; group naming under
+  its model).
+- **Proof.** On dev 2026-12-25 with public NHTSA complaints (a family the lane was not tuned on): 2,000 values through InvokeModel, 60,000 through one Bedrock batch job (10 m 45 s, 0 failed), a second run of each embedded 0 new values, a 40-second clip and a 20-second span of it through async segmentation, and a planted phone and email reached Bedrock as `[phone]` and `[email]` with the rest of the text
 
 #### SageMaker training and the private network (lane S)
 

@@ -119,7 +119,9 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
   refused; candidates are fit, reserved and settled one by one under a stage compute budget the owner sets, then judged
   in one step; a model version records how it was made.
 - Input kinds and object sets: planned.
-- Embeddings: planned.
+- Embeddings (built 2026-12-25): text, images and video become 1024-number embeddings, each value once by its
+  content hash; a personal value in a text is masked first and the rest embedded; each column gets groups, languages
+  and an `embedding_share` drift item.
 - SageMaker training: planned.
 - Backend rule, split and judge step: planned.
 - Serving SageMaker versions: planned.
