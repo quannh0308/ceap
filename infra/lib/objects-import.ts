@@ -8,7 +8,7 @@ import * as s3tables from 'aws-cdk-lib/aws-s3tables';
 import * as assets from 'aws-cdk-lib/aws-s3-assets';
 import { Construct } from 'constructs';
 import {
-  GLUE_TIMEOUT_MINUTES, GLUE_VERSION, GLUE_WORKERS, IMPORTS_PREFIX, JOBS_DIR, SUMMARY_PREFIX, TABLE_CATALOG, UPLOADS_PREFIX,
+  GLUE_TIMEOUT_MINUTES, GLUE_VERSION, GLUE_WORKERS, IMPORTS_PREFIX, JOBS_DIR, OBJECT_MODULES, SUMMARY_PREFIX, TABLE_CATALOG, UPLOADS_PREFIX,
   buildCatalogStatements,
 } from './ingest-jobs';
 import { JOB_DATABASE_PERMISSIONS, JOB_TABLE_PERMISSIONS, grantDatabase, grantTables } from './lake-grants';
@@ -78,6 +78,7 @@ export class ObjectsImport extends Construct {
       defaultArguments: {
         '--datalake-formats': 'iceberg',
         '--extra-py-files': props.library.s3ObjectUrl,
+        '--additional-python-modules': OBJECT_MODULES,
         '--catalog': TABLE_CATALOG,
         '--catalog_id': `${props.config.account}:${TABLE_CATALOG}/${props.tableBucketName}`,
         '--warehouse': props.artifacts.s3UrlForObject('warehouse/'),

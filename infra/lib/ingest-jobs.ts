@@ -22,6 +22,8 @@ export const GLUE_TIMEOUT_MINUTES = 30;
 export const GAPS_TIMEOUT_MINUTES = 25;
 export const BRAIN_MODULES = 'xgboost==2.1.3';
 export const LOG_MODULES = 'drain3==0.9.11';
+/** OBJECT_MODULES decode images (Pillow) and video frames (PyAV) in the object set import; the same pins as jobs/pyproject.toml. */
+export const OBJECT_MODULES = 'av==12.3.0,pillow==11.3.0';
 export const LOGWORK_PREFIX = 'logwork/';
 export const LOGSTATE_PREFIX = 'logstate/';
 export const LOGS_TIMEOUT_MINUTES = 120;
