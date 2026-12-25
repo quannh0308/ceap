@@ -192,10 +192,16 @@ func (s *Store) get(ctx context.Context, pk, sk string, v any) error {
 	return nil
 }
 
+// query reads the items of one partition whose sort key starts with prefix; an empty prefix reads the whole partition,
+// since DynamoDB refuses an empty begins_with value.
 func (s *Store) query(ctx context.Context, pk, prefix string, forward bool, limit int32) ([]map[string]types.AttributeValue, error) {
-	in := &dynamodb.QueryInput{TableName: aws.String(s.table), KeyConditionExpression: aws.String("pk = :p AND begins_with(sk, :s)"),
-		ExpressionAttributeValues: map[string]types.AttributeValue{":p": &types.AttributeValueMemberS{Value: pk}, ":s": &types.AttributeValueMemberS{Value: prefix}},
+	in := &dynamodb.QueryInput{TableName: aws.String(s.table), KeyConditionExpression: aws.String("pk = :p"),
+		ExpressionAttributeValues: map[string]types.AttributeValue{":p": &types.AttributeValueMemberS{Value: pk}},
 		ScanIndexForward:          aws.Bool(forward), ConsistentRead: aws.Bool(true)}
+	if prefix != "" {
+		in.KeyConditionExpression = aws.String("pk = :p AND begins_with(sk, :s)")
+		in.ExpressionAttributeValues[":s"] = &types.AttributeValueMemberS{Value: prefix}
+	}
 	if limit > 0 {
 		in.Limit = aws.Int32(limit)
 	}

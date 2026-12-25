@@ -1598,7 +1598,7 @@ them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md
   `infra/lib/registry-sync.ts` holds the function, its role (packages of the stage prefix only, no delete) and the
   rule.
 - **Lineage both ways.** `RecordLineage` (`modelrecipe/lineage.go`) files each trained version under
-  `LINEAGE#<table>#<dataVersion>`, so `GET /families/{id}/data-lineage` lists a data version's models; the version's own
+  `LINEAGE#<table>#<dataVersion>` / `<ref>#<modelVersion>`, so `GET /families/{id}/data-lineage` lists a data version's models (the read takes the whole partition: the store's query sends no `begins_with` when the prefix is empty, which DynamoDB refuses, and the test fake refuses it too); the version's own
   `MODEL#` fields give its data version, snapshot, manifest, code and job.
 - **Health.** The recipe monitor block writes `HEALTH#<ref>` / `T#<dataVersion>`, the key the monitor job writes,
   with the score drift and the embed job's `embedding_share` items (lane E's `drift.json`, named by the score output's

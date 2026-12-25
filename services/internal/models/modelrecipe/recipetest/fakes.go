@@ -2,6 +2,7 @@ package recipetest
 
 import (
 	"context"
+	"errors"
 	"io"
 	"sort"
 	"strings"
@@ -21,6 +22,9 @@ import (
 )
 
 type Item = map[string]types.AttributeValue
+
+// errEmptyKeyValue is DynamoDB's refusal of an empty begins_with value on a key attribute.
+var errEmptyKeyValue = errors.New("ValidationException: The AttributeValue for a key attribute cannot contain an empty string value. Key: sk")
 
 type DB struct {
 	mu    sync.Mutex
@@ -74,6 +78,9 @@ func (f *DB) Query(_ context.Context, in *dynamodb.QueryInput, _ ...func(*dynamo
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	pk, prefix := Str(in.ExpressionAttributeValues[":p"]), Str(in.ExpressionAttributeValues[":s"])
+	if strings.Contains(aws.ToString(in.KeyConditionExpression), "begins_with") && prefix == "" {
+		return nil, errEmptyKeyValue
+	}
 	var keys []string
 	for k := range f.Items {
 		if strings.HasPrefix(k, pk+"|"+prefix) {
