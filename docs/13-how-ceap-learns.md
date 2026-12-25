@@ -659,7 +659,8 @@ Lane Q fills this.
 - **Approve.** The recipe list shows proposals under "Proposed by CEAP" with when and why, and an Approve button. Approve
   is `POST .../accept {"recipeVersion":1}` and then, for any purpose that trains, `POST .../runs {"flow":"train"}`; a
   finder that only finds (anomaly, changes) runs on its next data version. Accept makes zone-hour pairs only for a
-  recipe that selects and sends; one that only finds holds nothing back, so it needs no guidance window. Through the API a customer makes the same
+  recipe that selects and sends; one that only finds holds nothing back, so it needs no guidance window. The filer does not propose a zone-hour
+  recipe that selects while its family has no guidance window, since Accept would refuse it (`acceptRefusal`). Through the API a customer makes the same
   two calls.
 - **Self-check.** The Quality page of a family understood more than two hours ago (`FilerWindow`) with no listed recipe
   shows the issue `recipes-unfiled`, fixed by CEAP, with the filer's own reason: it never ran, it did not finish, or the

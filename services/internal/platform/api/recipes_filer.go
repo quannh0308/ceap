@@ -157,7 +157,7 @@ func (s *Server) fileProposals(ctx context.Context, d RecipeDeps, f home.Family,
 	props := s.proposals(ctx, f)
 	for i := range props {
 		r := &props[i]
-		reason, err := s.fileOne(ctx, d, f.ID, *r)
+		reason, err := s.fileOne(ctx, d, f, *r)
 		if err != nil {
 			return err
 		}
@@ -395,12 +395,15 @@ func filedID(name, family string) string {
 
 // fileOne stores one proposal as recipe version 1 through the save checks a person's recipe passes, or returns why the
 // checks refused it. A version 1 that is already stored is left as it is.
-func (s *Server) fileOne(ctx context.Context, d RecipeDeps, family string, r mr.Recipe) (refused string, err error) {
+func (s *Server) fileOne(ctx context.Context, d RecipeDeps, f home.Family, r mr.Recipe) (refused string, err error) {
+	if why, err := s.acceptRefusal(ctx, f, r); why != "" || err != nil {
+		return why, err
+	}
 	raw, err := toMap(r)
 	if err != nil {
 		return "", err
 	}
-	checked, problems, err := s.checkRecipe(ctx, family, raw)
+	checked, problems, err := s.checkRecipe(ctx, f.ID, raw)
 	if err != nil {
 		return "", err
 	}
@@ -419,6 +422,23 @@ func (s *Server) fileOne(ctx context.Context, d RecipeDeps, family string, r mr.
 		return "", err
 	}
 	return "", storeBlocks(ctx, d, checked)
+}
+
+// acceptRefusal is why Accept would refuse the proposal today, read before filing it so the filer never proposes what a
+// person cannot approve: a zone-hour recipe that picks and sends holds back matched pairs, which need the family's
+// guidance window.
+func (s *Server) acceptRefusal(ctx context.Context, f home.Family, r mr.Recipe) (string, error) {
+	if r.Unit.Kind != mr.UnitZoneHour || slices.Contains(mr.Finders, r.Purpose) {
+		return "", nil
+	}
+	qs, _, reason, err := s.familyAsked(ctx, f)
+	if err != nil {
+		return "", err
+	}
+	if qs.Guidance == nil || qs.Guidance.DataEnd == "" {
+		return strings.TrimSpace("approving it holds back matched zone-hour pairs, and the family has no guidance window yet " + reason), nil
+	}
+	return "", nil
 }
 
 func toMap(r mr.Recipe) (map[string]any, error) {

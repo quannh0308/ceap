@@ -208,3 +208,20 @@ func TestAFinderThatOnlyFindsOnZoneHoursIsApprovedWithNoPairStep(t *testing.T) {
 		t.Fatalf("%+v %v", live, err)
 	}
 }
+
+func TestTheFilerDoesNotProposeAZoneHourPickThatAcceptWouldRefuse(t *testing.T) {
+	g := newRecipeRig()
+	ctx := context.Background()
+	f, _, err := g.s.loadFamily(ctx, "shop_orders")
+	if err != nil {
+		t.Fatal(err)
+	}
+	pick := mr.FinderRecipe("shop_orders", "segments", mr.FinderUnit(true))
+	why, err := g.s.acceptRefusal(ctx, f, pick)
+	if err != nil || !strings.Contains(why, "no guidance window") {
+		t.Fatalf("%q %v", why, err)
+	}
+	if why, err := g.s.acceptRefusal(ctx, f, mr.FinderRecipe("shop_orders", "anomalies", mr.FinderUnit(true))); why != "" || err != nil {
+		t.Fatalf("a finder that only finds was refused: %q %v", why, err)
+	}
+}
