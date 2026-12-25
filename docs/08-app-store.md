@@ -322,7 +322,7 @@ approve mode `first_run` or `every_run`.
 **Status:** built and checked on dev 2026-12-25. An endpoint app is refused at upload when it names a CEAP
 endpoint in any case, refused at upload and at recipe save when its endpoint does not answer or replies in another
 shape, and judged by the holdout trial when it replies right. A training app gets its own role per install. Adding a training app to the train block's
-candidate list waits for the candidate wiring of lanes S and J.
+candidate list is built: on dev on 2026-12-25 the sample training app trained beside CEAP's XGBoost candidate on the same export and the judge picked it, because it cleared the top-10% gain bar (0.102 against 0.10) and CEAP's candidate did not (0.099).
 
 A block app can name SageMaker instead of Glue. It ships no Python entry:
 
