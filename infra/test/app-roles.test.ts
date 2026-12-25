@@ -68,6 +68,9 @@ test('blockrun calls an owner endpoint only when it is tagged and never creates,
   const call = bySid('CallOwnerEndpoints');
   expect(actions(call)).toEqual(['sagemaker:InvokeEndpoint']);
   expect(call.Condition).toEqual({ Null: { [`aws:ResourceTag/${APP_ENDPOINT_TAG}`]: 'false' } });
+  const replies = bySid('WriteEndpointReplies');
+  expect(actions(replies)).toEqual(['s3:PutObject']);
+  expect(text(replies.Resource)).toContain('/block-out/*');
   const lifecycle = statements().filter((s) => s.Effect === 'Allow').flatMap(actions).filter((a) => /^sagemaker:(Create|Update|Delete)(Endpoint|Model)/.test(a));
   expect(lifecycle).toEqual([]);
 });
