@@ -1856,10 +1856,15 @@ Lane Q fills this.
   the recipe compiles (the data block), and a column outcome names a time column and real column names, with no
   leakage column as a feature (`brain.Spec.CheckShape`, the same checks the frozen Glue target step makes in
   `check_spec`). The save adds that a column outcome's columns are in its table (`brain.Spec.Check`).
+- **One answer.** A save runs every check kind in one pass and returns every problem at once, each once: the save
+  rules, number ranges, columns and their types, required settings, data versions, the run's own checks and app
+  problems. `TestOneSaveAnswerListsEveryKindOfProblem` fails when any kind waits for another.
 - **Columns and required settings, from the settings types.** Every field of every block's settings type carries a
   `col` tag that says how the save checks it: `key`, `time`, `number` or `any` for a field that names columns, `rule`
   or `group` for columns checked by their rule checks, `nested` for a struct or list whose own fields are tagged, `-`
-  for a field that names no column, and `need` for a required field. `modelrecipe.ColumnProblems` walks the decoded
+  for a field that names no column, and `need` for a required field. A number field carries `min` (and `max` where it has one), so a setting out of
+  its range, such as `horizonDays: -7`, is refused ("must be at least 1; it is -7"); the meta-test fails on a number
+  field with no `min` tag. `modelrecipe.ColumnProblems` walks the decoded
   settings at any depth and checks each named column against the family's profile: it is in its table (the block's
   `table` setting, else the recipe's) and has the type its role needs (a `time` is a date or time column, a `number`
   is a number column), and each `need` field is set, naming the field (`blocks.filter.settings.rules[0].rule: is
@@ -1894,21 +1899,25 @@ Lane Q fills this.
   failed on a raw error"; `classify` logs a raw Go error the same way). `plain.Failure` applies the same rule when a
   stored run is read, so rows written before the rule read in words with no stored row edited. `plain.Scrub`, run by
   `plain.Text` on every shown line and on save problems, takes out SDK response dumps, ARNs, account ids, request
-  ids, file paths, store keys and decoder errors even from CEAP's own words. A failed candidate's Step Functions
+  ids, file paths, S3 object keys and stored file names, store keys and Go decoder errors (`invalid character ...`,
+  `unexpected end of JSON input`, read as "it is not valid JSON") even from CEAP's own words. A failed candidate's Step Functions
   cause (a SageMaker or Lambda error dump) is worded by `failure_words` in `blocks/judge_step.py` before the candidate
   row, the card and the judge sentence are written, and an endpoint call that fails at save or upload says why in
   words (`endpointcall.callWords`), with the AWS text in the log.
 - **One read rule for every reply.** `withOwnerWords` wraps the whole API handler, so every JSON reply of every route,
-  including routes added later, passes through it: the fields that carry the owner's words (`reason`, `sentence`,
+  including routes added later, passes through it (`TestTheHandlerAppliesTheReadRuleToAReplyNoHandlerScrubbed` fails
+  when `NewHandler` stops wrapping): the fields that carry the owner's words (`reason`, `sentence`,
   `words`, `error`, `why`, `message`, `note`, `failure`, `cause`, `detail`, at any depth) go through `plain.Scrub`.
   That covers `GET .../runs/{runId}/blocks/{block}`, which returns a stored block output (candidate reasons, judge
   sentences, `data.sentence`), and error replies such as a 404 that names a store key. `plain.Scrub` rewords, in a
   line of CEAP's words, the clause that holds SDK or runtime text (an exception or error class name, the SDKs'
-  `(Service: ...)`, `Error Code:`, `operation error`, `api error`, botocore's `An error occurred (`, a traceback,
-  py4j, `[Errno n]`) by its kind: "AWS asked CEAP to slow down", "access was denied", "something it needs was not
+  `(Service: ...)`, `Error Code:`, `operation error`, `api error`, an AWS error code such as `NoSuchKey`,
+  `AccessDenied` or `ResourceLimitExceeded`, botocore's `An error occurred (`, a traceback, py4j, `[Errno n]`) by its
+  kind, with SageMaker's "Could not assume role" naming the app whose install role it is: "AWS asked CEAP to slow down", "access was denied", "something it needs was not
   found", or "an error CEAP did not expect". CEAP's words before the clause stay, so "own-fit on sagemaker: Rate
   exceeded (Service: AmazonSageMaker ...)" reads "own-fit on sagemaker: AWS asked CEAP to slow down, so it can run
-  again later". A Go block's worded error is scrubbed before it is stored, so a marked message that wraps an AWS
+  again later". A Go block's worded error is scrubbed where it is worded (`BlockPermanent.Error`), on every path that returns it,
+  `collect` and the main-input read included, so a marked message that wraps an AWS
   call's error (`the block job wrote no output: <S3 error>`) is stored in words too.
 
 #### Proofs (lane P)

@@ -307,10 +307,6 @@ func (r *Runner) fail(ctx context.Context, req Request, bi *BlockInput, started 
 	if errors.As(err, &t) {
 		return t
 	}
-	var p *BlockPermanent
-	if errors.As(err, &p) {
-		p.Words = plain.Scrub(p.Words)
-	}
 	words := err.Error()
 	if bi != nil {
 		env := r.envelope(bi, Output{State: mr.RunFailed}, started)

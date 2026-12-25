@@ -60,6 +60,7 @@ func Check(r Recipe, f Facts) []Problem {
 	c.checkLeakage()
 	c.checkTarget()
 	c.checkInputs()
+	c.problems = append(c.problems, ColumnProblems(r, nil)...)
 	fit, _ := Fit(r, f)
 	return append(c.problems, fit...)
 }
@@ -231,9 +232,6 @@ func (c *checker) checkSelect() {
 		c.add("blocks.select.settings.rule", "the program chooser is kept only by a migrated program")
 	}
 	c.checkGroup(s)
-	if s.N < 0 || s.N > MaxSelectN {
-		c.add("blocks.select.settings.n", "must be at most %d", MaxSelectN)
-	}
 }
 
 func (c *checker) checkGroup(s SelectSettings) {

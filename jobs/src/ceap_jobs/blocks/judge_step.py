@@ -567,6 +567,44 @@ def check_split(inputs: Inputs) -> str:
     return "the export does not follow the split rule: " + "; ".join(problems) if problems else ""
 
 
+SDK_TEXT = re.compile(
+    r"\(Service: |\b(?:Error|Status) Code:|operation error \w|An error occurred \(|"
+    r"arn:aws|Request ?ID|"
+    r"\b[A-Za-z]+Exception\b|\b[A-Z][A-Za-z0-9]*Error\b|"
+    r"\b[A-Z][a-z]+(?:[A-Z][a-z]+)+(?:Exceeded|Fault|Denied)\b"
+)
+APP_ROLE = re.compile(
+    r"role/(?:[\w+=,.@-]+/)*app/([a-z0-9][a-z0-9-]*?)(?:-[0-9a-f]{8,})?(?:[^\w-]|$)"
+)
+ASSUME_TRIES = "after 7 tries over about 5 minutes"
+
+
+def sdk_words(text: str) -> str:
+    """A reason that holds SageMaker, IAM or other SDK text, in words by its kind; CEAP's own
+    words pass. The same kinds as services' plain.Scrub, so a stored row and the reply agree."""
+    if not SDK_TEXT.search(text):
+        return text
+    print(f"candidate failed on a raw error: {text[:4000]}")
+    low = text.lower()
+    if "could not assume role" in low:
+        app = APP_ROLE.search(text)
+        role = f"the app's install role {app.group(1)}" if app else "the job's role"
+        return (
+            f"SageMaker could not use {role} {ASSUME_TRIES}; "
+            "the stage owner can check that the role exists and trusts SageMaker"
+        )
+    if "resourcelimitexceeded" in low or "service limit" in low:
+        return (
+            "SageMaker has no room for this job in the account's quota; "
+            "the stage owner can ask AWS for more"
+        )
+    if "throttl" in low or "rate exceeded" in low:
+        return "AWS asked CEAP to slow down, so it can run again later"
+    if "accessdenied" in low or "not authorized" in low or "access denied" in low:
+        return "access was denied; the stage owner can check the job's access"
+    return "its job stopped on an error CEAP did not expect; the stage's logs have the reason"
+
+
 def failure_words(reason: Any) -> str:
     """A failed candidate's reason as the owner reads it. CEAP's own words pass; the Step
     Functions cause of a failed job (a JSON dump of the SageMaker or Lambda error, with ARNs
@@ -575,9 +613,9 @@ def failure_words(reason: Any) -> str:
     try:
         cause = json.loads(text)
     except ValueError:
-        return text
+        return sdk_words(text)
     if not isinstance(cause, dict):
-        return text
+        return sdk_words(text)
     message = str(cause.get("errorMessage") or "")
     if message.startswith("permanent: "):
         return message.removeprefix("permanent: ")

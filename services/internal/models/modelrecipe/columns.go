@@ -6,6 +6,7 @@ import (
 	"reflect"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 )
 
@@ -42,10 +43,11 @@ var BlockSettings = map[string]any{BlockData: DataSettings{}, BlockFeatures: Fea
 // ColumnProblems checks every setting a block reads against the family's profile, from the settings types' own `col`
 // tags: each column it names is in its table and has the type its role needs (a time is a date or time, a number
 // feature is a number), and each required setting is set, at any depth. A block of an app (source code) is the
-// app's to read, and a table the profile does not know (a derived table) is left to the run.
+// app's to read, and a table the profile does not know (a derived table) is left to the run. With no profile (types
+// nil) it makes the checks that need none: required settings and number ranges.
 func ColumnProblems(r Recipe, types ColumnTypes) []Problem {
 	if types == nil {
-		return nil
+		types = func(string, string) (string, bool) { return "", false }
 	}
 	var problems []Problem
 	names := make([]string, 0, len(r.Blocks))
@@ -103,6 +105,7 @@ func (w *walker) walk(path string, v reflect.Value) {
 			w.add(field, "is required: name it in the settings")
 			continue
 		}
+		w.inRange(field, f, fv)
 		switch {
 		case slices.Contains(roles, roleNested):
 			w.nested(field, fv)
@@ -115,6 +118,29 @@ func (w *walker) walk(path string, v reflect.Value) {
 				}
 			}
 		}
+	}
+}
+
+// inRange refuses a number setting outside the bounds its `min` and `max` tags give. A setting left out (zero) takes
+// its default, so it is not checked.
+func (w *walker) inRange(field string, f reflect.StructField, fv reflect.Value) {
+	var n float64
+	switch fv.Kind() {
+	case reflect.Int, reflect.Int64, reflect.Int32:
+		n = float64(fv.Int())
+	case reflect.Float64, reflect.Float32:
+		n = fv.Float()
+	default:
+		return
+	}
+	if n == 0 {
+		return
+	}
+	if lo, err := strconv.ParseFloat(f.Tag.Get("min"), 64); err == nil && n < lo {
+		w.add(field, "must be at least %s; it is %s", f.Tag.Get("min"), strconv.FormatFloat(n, 'f', -1, 64))
+	}
+	if hi, err := strconv.ParseFloat(f.Tag.Get("max"), 64); err == nil && n > hi {
+		w.add(field, "must be at most %s; it is %s", f.Tag.Get("max"), strconv.FormatFloat(n, 'f', -1, 64))
 	}
 }
 

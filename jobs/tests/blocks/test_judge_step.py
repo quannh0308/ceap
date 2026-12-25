@@ -452,3 +452,24 @@ def test_a_failed_candidates_raw_cause_reads_in_words_and_ceap_words_pass() -> N
         failure_words("the gap's lower bound is not above 0")
         == "the gap's lower bound is not above 0"
     )
+
+
+def test_a_candidates_sagemaker_text_reads_by_its_kind_with_no_arn() -> None:
+    from ceap_jobs.blocks.judge_step import failure_words
+
+    raw = (
+        "Could not assume role "
+        "arn:aws:iam::592791080864:role/ceap/dev/app/a2c-own-fit-f8a33b2e4d93. "
+        "Please ensure that the role exists. (Service: AmazonSageMaker; Status Code: 400; "
+        "Error Code: ValidationException; Request ID: 4980cd47-11; Proxy: null)"
+    )
+    words = failure_words(raw)
+    assert words.startswith(
+        "SageMaker could not use the app's install role a2c-own-fit after 7 tries"
+    )
+    for leak in ("arn:", "592791080864", "Request ID", "ValidationException"):
+        assert leak not in words
+    assert (
+        failure_words("the export does not follow the split rule")
+        == "the export does not follow the split rule"
+    )

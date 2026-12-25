@@ -115,3 +115,24 @@ func TestASaveWritesAnEventLabelsPlanAtItsTablesCurrentVersions(t *testing.T) {
 		t.Fatal("the saved event label keeps no plan")
 	}
 }
+
+// TestOneSaveAnswerListsEveryKindOfProblem fails when any check kind waits for another to pass: a rule problem, a
+// range problem, a column problem, a stale data version and a required nested setting come back in one answer.
+func TestOneSaveAnswerListsEveryKindOfProblem(t *testing.T) {
+	g := newRecipeRig()
+	raw := columnRecipe("orders-many", "shop_orders", map[string]any{"key": []any{"customer_id"}, "time": "order_purchase_timestamp"})
+	blocks := raw["blocks"].(map[string]any)
+	blocks["select"] = map[string]any{"source": "default", "version": 1, "settings": map[string]any{"rule": "no_such_rule", "n": -5}}
+	blocks["features"] = map[string]any{"source": "default", "version": 1, "settings": map[string]any{"numbers": []any{"no_such_column"}, "inputs": []any{map[string]any{"inputKind": "text"}}}}
+	target := blocks["target"].(map[string]any)["settings"].(map[string]any)
+	target["version"], target["horizonDays"] = 2, -7
+	got := reasons(g.save(t, raw))
+	for _, want := range []string{"blocks.select.settings.rule: must be one of", "blocks.select.settings.n: must be at least 1; it is -5",
+		"blocks.target.settings.horizonDays: must be at least 1; it is -7", "column no_such_column is not in shop_orders",
+		"the target block reads shop_orders version 2, and the current data version of shop_orders is 1",
+		"blocks.features.settings.inputs[0].column"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("one answer is missing %q: %s", want, got)
+		}
+	}
+}

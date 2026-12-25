@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"regexp"
 	"strings"
@@ -56,5 +57,33 @@ func TestEveryReplyGoesThroughTheOwnerWordsRule(t *testing.T) {
 	out, _ := json.Marshal(doc)
 	if strings.Contains(string(out), "iam::") || !strings.Contains(string(out), "arn:aws:keep") {
 		t.Fatalf("the rule missed an owner field or changed a data field: %s", out)
+	}
+}
+
+type rawOutputs struct{}
+
+func (rawOutputs) ReadOutput(_ context.Context, key string) ([]byte, error) {
+	return nil, fmt.Errorf("read %s: operation error S3: GetObject, https response error StatusCode: 404, RequestID: TT5R, api error NoSuchKey: %w", key, mr.ErrNotFound)
+}
+
+// TestTheHandlerAppliesTheReadRuleToAReplyNoHandlerScrubbed fails when NewHandler stops wrapping replies in
+// withOwnerWords: the 404 below is worded by the error mapper from a raw read error, and no handler scrubs it.
+func TestTheHandlerAppliesTheReadRuleToAReplyNoHandlerScrubbed(t *testing.T) {
+	g := newRecipeRig()
+	ctx := context.Background()
+	g.create(t)
+	in := mr.FlowInput{RecipeID: "shop-repeat", Flow: mr.FlowTrain, RunID: "r-2", RecipeVersion: 1}
+	if _, err := g.store.StartRun(ctx, in, mr.Pointer{}); err != nil {
+		t.Fatal(err)
+	}
+	if err := g.store.SetBlock(ctx, in, mr.BlockTrain, mr.BlockState{State: "failed", OutputKey: "executions/r-2/train/output.json"}); err != nil {
+		t.Fatal(err)
+	}
+	deps := g.s.deps
+	deps.Recipes.Outputs = rawOutputs{}
+	code, body := serve(t, deps, http.MethodGet, "/families/shop_orders/recipes/shop-repeat/runs/r-2/blocks/train", "")
+	raw, _ := json.Marshal(body)
+	if code != http.StatusNotFound || rawInReply.Match(raw) || strings.Contains(string(raw), "executions/") || strings.Contains(string(raw), "NoSuchKey") {
+		t.Fatalf("%d %s", code, raw)
 	}
 }

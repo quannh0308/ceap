@@ -3,6 +3,7 @@ package runner
 import (
 	"context"
 	"encoding/json"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -60,5 +61,30 @@ func TestARawErrorOfAStepReadsInWordsAndNamesTheStep(t *testing.T) {
 	run, err := g.store.GetRun(ctx, rec.RecipeID, mr.FlowTrain, "r-2")
 	if err != nil || !strings.HasPrefix(run.Error, "A step stopped on an error CEAP did not expect while it marked the target") || strings.Contains(run.Error, "index") {
 		t.Fatalf("%q %v", run.Error, err)
+	}
+}
+
+// TestEveryWordedBlockErrorIsScrubbedWhereItIsWorded: a worded error that wraps a read, a decoder or an SDK error, from
+// collect or any other path, reads with no S3 key, decoder text, ARN or request id, because BlockPermanent words it.
+func TestEveryWordedBlockErrorIsScrubbedWhereItIsWorded(t *testing.T) {
+	g := newRig(t)
+	ctx := context.Background()
+	in := mr.FlowInput{RecipeID: "subs-leave", RecipeVersion: 1, Flow: mr.FlowTrain, Mode: mr.ModeRun, RunID: "r-3", Trigger: mr.TriggerManual}
+	_, err := g.r.Handle(ctx, Request{Op: OpCollect, Input: in, Block: mr.BlockTarget})
+	raw := regexp.MustCompile(`executions/|output\.json|arn:aws|\d{12}|RequestID|invalid character|unexpected end of JSON|NoSuchKey|[A-Z][A-Za-z0-9]*Error\b`)
+	if err == nil || raw.MatchString(err.Error()) || !strings.HasPrefix(err.Error(), "permanent: the block job wrote no output") {
+		t.Fatalf("collect of a missing output reads %v", err)
+	}
+	var bad any
+	decode := json.Unmarshal([]byte(`{"a":1},`), &bad)
+	for _, words := range []string{
+		"the main input is not JSON: " + decode.Error(),
+		"the main input is not JSON: unexpected end of JSON input",
+		"the lake query failed: operation error Athena: StartQueryExecution, https response error StatusCode: 400, RequestID: 1f, InvalidRequestException: line 1:8: mismatched input",
+		"read athena/0003a26a-4c7a.csv: AccessDenied: User: arn:aws:sts::592791080864:assumed-role/x",
+	} {
+		if got := (&BlockPermanent{Words: words}).Error(); raw.MatchString(got) {
+			t.Errorf("%q reads %q", words, got)
+		}
 	}
 }

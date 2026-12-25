@@ -15,6 +15,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 )
 
 const (
@@ -176,7 +177,9 @@ func (e *BlockTransient) Error() string { return "transient: " + e.Words }
 
 type BlockPermanent struct{ Words string }
 
-func (e *BlockPermanent) Error() string { return "permanent: " + e.Words }
+// Error is the block's worded error as it is stored and passed on, scrubbed of what only a log should hold, so a
+// worded message that wraps an AWS call's error never carries its SDK text, keys or ids.
+func (e *BlockPermanent) Error() string { return "permanent: " + plain.Scrub(e.Words) }
 
 type RunRefused struct{ Words string }
 

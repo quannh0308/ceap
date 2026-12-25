@@ -281,11 +281,9 @@ func (s *Server) checkRecipe(ctx context.Context, family string, raw map[string]
 		return r, nil, err
 	}
 	problems := mr.Check(r, factsOf(f))
-	if len(problems) == 0 {
-		r, problems = s.saveReady(ctx, r, f)
-	}
+	r, ready := s.saveReady(ctx, r, f)
 	apps, err := s.endpointProblems(ctx, r)
-	return r, append(problems, apps...), err
+	return r, mergeProblems(problems, ready, apps), err
 }
 
 // saveReady is what a save adds to the save rules, on every path that saves a recipe: an event label keeps the family's
@@ -295,10 +293,28 @@ func (s *Server) saveReady(ctx context.Context, r mr.Recipe, f home.Family) (mr.
 	if r.Purpose == mr.PurposeClassify {
 		r, problems = compileProblems(r, f)
 	}
-	if len(problems) == 0 {
-		problems = s.runProblems(ctx, r, f, true)
+	return r, mergeProblems(problems, s.runProblems(ctx, r, f, true))
+}
+
+// namesAColumn says whether the column checks already named a column problem, which the spec check's own column
+// check would repeat in other words; the spec check's other checks still run.
+func namesAColumn(problems []mr.Problem) bool {
+	return slices.ContainsFunc(problems, func(p mr.Problem) bool { return strings.HasPrefix(p.Reason, "column ") })
+}
+
+// mergeProblems is every problem of every check kind in one answer, each once: no kind waits for another to pass.
+func mergeProblems(lists ...[]mr.Problem) []mr.Problem {
+	var out []mr.Problem
+	seen := map[mr.Problem]bool{}
+	for _, list := range lists {
+		for _, p := range list {
+			if !seen[p] {
+				seen[p] = true
+				out = append(out, p)
+			}
+		}
 	}
-	return r, problems
+	return out
 }
 
 // compileProblems compiles an event label with the family's own plan, and keeps that plan, at its tables' current
@@ -336,19 +352,26 @@ func (s *Server) runProblems(ctx context.Context, r mr.Recipe, f home.Family, sa
 		stored = mr.SavedContracts(r, stored)
 	}
 	problems := slices.Concat(mr.ColumnProblems(r, columnTypes(f)), mr.RunProblems(r, stored), mr.PinProblems(r, s.currentVersions(ctx)))
-	if len(problems) > 0 || r.Purpose != mr.PurposeClassify {
-		return problems
-	}
-	if c, err := mr.Compile(r); err == nil && c.Brain != nil {
-		table := c.Brain.Label.Table
-		if table == "" {
-			table = r.Table
-		}
-		if reason := c.Brain.Check(f.Table(table), 0); reason != "" {
-			problems = append(problems, mr.Problem{Field: "blocks.target", Reason: reason})
-		}
+	if reason := specProblem(r, f); reason != "" && (!strings.HasPrefix(reason, "column ") || !namesAColumn(problems)) {
+		problems = append(problems, mr.Problem{Field: "blocks.target", Reason: reason})
 	}
 	return problems
+}
+
+// specProblem is the column outcome's spec check against its table: columns, conditions and the time column, or "".
+func specProblem(r mr.Recipe, f home.Family) string {
+	if r.Purpose != mr.PurposeClassify {
+		return ""
+	}
+	c, err := mr.Compile(r)
+	if err != nil || c.Brain == nil {
+		return ""
+	}
+	table := c.Brain.Label.Table
+	if table == "" {
+		table = r.Table
+	}
+	return c.Brain.Check(f.Table(table), 0)
 }
 
 // columnTypes answers a column's type from the family's profile, for the save's column checks.

@@ -106,7 +106,9 @@ var scrubs = []struct {
 	{regexp.MustCompile(`\b\d{12}\b`), "this account"},
 	{regexp.MustCompile(`(?:/tmp|/var|/home|/opt|/usr|/local|/mnt)/[^\s'",;)]+`), "a file"},
 	{regexp.MustCompile(`\b[A-Z]{3,}#[^\s:;,]*`), ""},
-	{regexp.MustCompile(`json: cannot unmarshal [^;]*`), "its reply could not be read"},
+	{regexp.MustCompile(`json: cannot unmarshal [^;]*|invalid character '[^']*' [a-z ]+(?:literal|value|key|string|object key|array element|object|number|escape)?[a-z ]*|unexpected end of JSON input|json: [a-z][^;]*`), "it is not valid JSON"},
+	{regexp.MustCompile(`(?:[\w.=-]+/)*(?:executions|athena|sagemaker|models|app-runs|tmp)/[^\s'",;)]+`), "a stored file"},
+	{regexp.MustCompile(`\b[\w.=-]+(?:/[\w.=-]+)+\.(?:json|jsonl|parquet|csv|gz|zip|tar|py|txt|metadata)\b`), "a stored file"},
 }
 
 var (
@@ -117,7 +119,7 @@ var (
 // sdkText is where an SDK or runtime error starts inside a line: an exception or error class name, the Java and Go
 // SDKs' service, status and error-code fields, a botocore "An error occurred (...)", a traceback or py4j.
 var sdkText = regexp.MustCompile(`\(Service: |\b(?:Error|Status) Code:|\boperation error \w|\bhttps response error\b|\bapi error \w|` +
-	`\b[A-Za-z]+Exception\b|\b[A-Z][A-Za-z0-9]*Error\b|\bAn error occurred \(|Traceback \(most recent|\bpy4j\.|\[Errno \d+\]`)
+	`\bNoSuch[A-Z]\w*\b|\bAccessDenied\b|\b[A-Z][a-z]+(?:[A-Z][a-z]+)+(?:Exceeded|Fault|Denied|NotFound)\b|\b[A-Za-z]+Exception\b|\b[A-Z][A-Za-z0-9]*Error\b|\bAn error occurred \(|Traceback \(most recent|\bpy4j\.|\[Errno \d+\]`)
 
 var clauseEnd = regexp.MustCompile(`(?:^|: |; )`)
 
@@ -125,6 +127,12 @@ var clauseEnd = regexp.MustCompile(`(?:^|: |; )`)
 func sdkWords(clause string) string {
 	c := strings.ToLower(clause)
 	switch {
+	case strings.Contains(c, "could not assume role"):
+		return assumeWords(clause)
+	case strings.Contains(c, "resourcelimitexceeded") || strings.Contains(c, "account-level service limit"):
+		return "SageMaker has no room for this job in the account's quota; the stage owner can ask AWS for more"
+	case strings.Contains(c, "insufficientcapacity") || strings.Contains(c, "capacityerror") || strings.Contains(c, "insufficient capacity"):
+		return "SageMaker had no free instance of that type, so it can run again later"
 	case strings.Contains(c, "throttl") || strings.Contains(c, "rate exceeded") || strings.Contains(c, "slow down"):
 		return "AWS asked CEAP to slow down, so it can run again later"
 	case Denied(clause):
@@ -133,6 +141,22 @@ func sdkWords(clause string) string {
 		return "something it needs was not found; the stage's logs have the details"
 	}
 	return "an error CEAP did not expect; the stage's logs have it"
+}
+
+var appRole = regexp.MustCompile(`role/(?:[\w+=,.@-]+/)*app/([a-z0-9][a-z0-9-]*?)(?:-[0-9a-f]{8,})?(?:[^\w-]|$)`)
+
+// assumeTries is how a "Could not assume role" failure ran out: the first try and the six retries of the recipe train
+// machine's SageMaker retry (SAGEMAKER_RETRY in infra/lib/recipe-states.ts), about five minutes in all.
+const assumeTries = "after 7 tries over about 5 minutes"
+
+// assumeWords is SageMaker's "Could not assume role" in words, naming the app whose install role it is when the
+// role is an app's.
+func assumeWords(clause string) string {
+	role := "the job's role"
+	if m := appRole.FindStringSubmatch(clause); m != nil {
+		role = "the app's install role " + m[1]
+	}
+	return "SageMaker could not use " + role + " " + assumeTries + "; the stage owner can check that the role exists and trusts SageMaker"
 }
 
 // reword replaces, in a line of CEAP's own words, the clause that holds SDK or runtime text with that clause's kind

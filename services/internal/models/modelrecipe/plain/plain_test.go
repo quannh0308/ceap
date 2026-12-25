@@ -266,3 +266,15 @@ func TestAMarkedMessageNeverCarriesSDKText(t *testing.T) {
 		}
 	}
 }
+
+func TestKnownSageMakerAndIAMErrorsReadByKind(t *testing.T) {
+	for raw, want := range map[string]string{
+		"a2c-own-fit on sagemaker: Could not assume role arn:aws:iam::592791080864:role/ceap/dev/app/a2c-own-fit-f8a33b2e4d93. Please ensure that the role exists and allows principal 'sagemaker.amazonaws.com' to assume the role. (Service: AmazonSageMaker; Status Code: 400; Error Code: ValidationException; Request ID: 4980cd47-11; Proxy: null)": "a2c-own-fit on sagemaker: SageMaker could not use the app's install role a2c-own-fit after 7 tries over about 5 minutes",
+		"xgboost on sagemaker: ResourceLimitExceeded: The account-level service limit 'ml.m5.xlarge for training job usage' is 0 Instances": "xgboost on sagemaker: SageMaker has no room for this job in the account's quota",
+	} {
+		got := plain.Text(raw)
+		if !strings.HasPrefix(got, want) || strings.Contains(got, "arn:") || strings.Contains(got, "592791080864") || strings.Contains(got, "Request ID") {
+			t.Errorf("%q read %q", raw, got)
+		}
+	}
+}

@@ -27,6 +27,7 @@ func checkRoles(t *testing.T, path string, typ reflect.Type) {
 			t.Errorf("%s.%s has no col tag, so the save would not check it", path, f.Name)
 			continue
 		}
+		checkRange(t, path, f)
 		roles := strings.Split(tag, ",")
 		for _, role := range roles {
 			if !slices.Contains(columnRoles, role) {
@@ -36,6 +37,17 @@ func checkRoles(t *testing.T, path string, typ reflect.Type) {
 		if slices.Contains(roles, roleNested) {
 			checkRoles(t, path+"."+f.Name, structOf(f.Type))
 		}
+	}
+}
+
+func checkRange(t *testing.T, path string, f reflect.StructField) {
+	t.Helper()
+	k := structOf(f.Type).Kind()
+	if k < reflect.Int || k > reflect.Float64 || f.Type.Kind() == reflect.Map {
+		return
+	}
+	if _, ok := f.Tag.Lookup("min"); !ok {
+		t.Errorf("%s.%s is a number with no min tag, so the save would not check its range", path, f.Name)
 	}
 }
 

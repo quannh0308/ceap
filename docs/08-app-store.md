@@ -328,8 +328,11 @@ candidate list is built. In one dev run on online_retail_full (2026-12-25) the s
 CEAP's XGBoost candidate on the same export and the judge picked it, because it cleared the top-10% gain bar (0.102
 against 0.10) and CEAP's candidate did not (0.099); on other families CEAP's candidate can win. An install role must be 20 s old before its first job, since SageMaker cannot assume a role IAM has only just made;
 a retried run that finds the role its first attempt made waits only the rest of the 20 s. If SageMaker still
-answers "Could not assume role", the training call retries it with backoff (6 tries), and when those run out the app
-candidate reads failed with that reason; no other candidate wins by its silence. App ids starting
+answers "Could not assume role", the training call retries it with backoff (6 retries), and when those run out the app
+candidate fails, and its row, the card and the judge sentence read "SageMaker could not use the app's install role
+<app> after 7 tries over about 5 minutes; the stage owner can check that the role exists and trusts SageMaker", with
+no ARN, account id or request id (`failure_words` in `blocks/judge_step.py` and `plain.Scrub`); no other candidate
+wins by its silence. App ids starting
 `ceap-`, in any case, are refused at upload: that prefix is CEAP's own.
 
 A block app can name SageMaker instead of Glue. It ships no Python entry:
@@ -382,8 +385,9 @@ scores file may be up to 2 GiB), into the candidate's scores folder, `sagemaker/
 the judge step reads every candidate's scores. An app that wrote either file nowhere is a failed candidate whose
 reason names the missing file.
 A new install role can take minutes to spread through IAM, so a training start refused with "Could not assume role"
-is tried again up to 6 times with jittered waits (about 5 minutes at most); after that the candidate fails with that
-reason, and any other validation error fails it at once.
+is tried again up to 6 times with jittered waits (about 5 minutes at most); after that the candidate fails and reads
+"SageMaker could not use the app's install role <app> after 7 tries over about 5 minutes ...", and any other
+validation error fails it at once, worded by its kind.
 
 **A sample training app** is in `fixtures/sagemaker-apps/own-fit/`: a `Dockerfile` that adds `train.py` to
 SageMaker's XGBoost image (pass its digest as `BASE`), and an `app.yaml` that names your pushed image by digest.
@@ -423,7 +427,8 @@ chance between 0 and 1 for a classify recipe:
 rows that carry only `__h` (a column the endpoint expects is missing, so it must score missing values): the upload
 (`POST /families/{id}/apps` answers 400) and every recipe save that names the app in any block, by create or
 propose (the save answers `saved: false` with the problem). A save that names any app whose bundle was not uploaded
-to the recipe's family is refused the same way ("the app X was not uploaded to <family>"), the rule the run applies. A save lists every problem in one answer: an app problem is shown beside column or
+to the recipe's family is refused the same way ("the app X was not uploaded to <family>"), the rule the run applies. A save lists every problem of every check kind in one answer (save rules, number ranges, columns and their types,
+required settings, data versions, the run's own checks and app problems; none waits for another to pass): an app problem is shown beside column or
 setting problems, since the app checks need only the app, the family and the purpose.
 No reply, a reply in another shape, or a classify score
 outside 0 to 1 refuses the app with the endpoint's name and the reason. The first 5 rows of every run are a contract
