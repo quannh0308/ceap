@@ -28,6 +28,15 @@ path, including a failing or interrupted jest run. The script keeps jest's and t
 when a `cdk.out*` is left in the jest folder or a new `infra/cdk.out` appears. A new infra test needs nothing for
 this; it is covered by the setup file.
 
+The object set import decodes HEIF and AVIF images with `pillow-heif`, pinned in two places on purpose:
+
+- The Glue job (`OBJECT_MODULES` in `infra/lib/ingest-jobs.ts`) installs `pillow-heif==1.9.0`. It decodes untrusted
+  customer images, and releases before 1.3.0 have PYSEC-2026-2258, a heap read past bounds on large image
+  dimensions. An infra test fails if any Glue job's module list names a release below 1.3.0.
+- The jobs dev group (`jobs/pyproject.toml`) keeps `pillow-heif==1.0.0` for local tests only. Releases from 1.3.0 ship
+  only `manylinux_2_28` wheels, which this build host (glibc 2.26) cannot install; 1.0.0 is the last with
+  `manylinux2014` wheels. Never copy the dev pin into the Glue list.
+
 Before the first deploy, turn on the S3 Tables integration with AWS analytics
 services for the account and region (S3 console, Table buckets). The Glue jobs
 and Athena reach the table bucket through it. The schema proposal calls the

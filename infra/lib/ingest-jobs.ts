@@ -22,8 +22,15 @@ export const GLUE_TIMEOUT_MINUTES = 30;
 export const GAPS_TIMEOUT_MINUTES = 25;
 export const BRAIN_MODULES = 'xgboost==2.1.3';
 export const LOG_MODULES = 'drain3==0.9.11';
-/** OBJECT_MODULES decode images (Pillow) and video frames (PyAV) in the object set import; the same pins as jobs/pyproject.toml. */
-export const OBJECT_MODULES = 'av==12.3.0,pillow==11.3.0';
+/**
+ * OBJECT_MODULES decode images (Pillow, pillow-heif for HEIF and AVIF) and video frames (PyAV) in the object set import.
+ * pillow-heif is 1.9.0 here, not the jobs dev group's 1.0.0: this job decodes untrusted customer images, and 1.0.0 has
+ * PYSEC-2026-2258 (a heap read past bounds on large dimensions, fixed in 1.3.0). Releases from 1.3.0 ship manylinux_2_28
+ * wheels, which Glue 5.0 installs and the glibc 2.26 build host cannot, so the dev group keeps 1.0.0 for local tests only.
+ */
+export const OBJECT_MODULES = 'av==12.3.0,pillow==11.3.0,pillow-heif==1.9.0';
+/** MIN_PILLOW_HEIF is the first pillow-heif release without PYSEC-2026-2258; the Glue module list never names one below it. */
+export const MIN_PILLOW_HEIF = '1.3.0';
 export const LOGWORK_PREFIX = 'logwork/';
 export const LOGSTATE_PREFIX = 'logstate/';
 export const LOGS_TIMEOUT_MINUTES = 120;
