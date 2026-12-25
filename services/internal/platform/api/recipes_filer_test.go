@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -166,5 +167,44 @@ func TestFinderRecipesTakeTheirUnitFromTheReadingNotTheName(t *testing.T) {
 	plain := mr.FinderRecipe("nyc_yellow", "anomalies", mr.FinderUnit(false))
 	if trip.Unit.Kind != mr.UnitZoneHour || trip.Arms.Kind != mr.ArmsPairs || plain.Unit.Kind != mr.UnitDataset || plain.Purpose != mr.PurposeAnomaly {
 		t.Fatalf("%+v %+v", trip.Unit, plain.Unit)
+	}
+}
+
+func TestAGroupFinderGroupsAnEntityOfItsOwnTableAndATripForecastCountsRides(t *testing.T) {
+	g := newRecipeRig()
+	f, _, err := g.s.loadFamily(context.Background(), "shop_orders")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u := entityUnit(f, "shop_orders")
+	columns := factsOf(f).Columns["shop_orders"]
+	if u.Kind == mr.UnitDataset || len(u.Key) == 0 || !slices.Contains(columns, u.Key[0]) {
+		t.Fatalf("unit %+v, columns %v", u, columns)
+	}
+	if got := entityUnit(f, "no_such_table"); got.Kind != mr.UnitDataset {
+		t.Fatalf("%+v", got)
+	}
+	r := withTripMeasures(mr.FinderRecipe("trips", "forecast", mr.FinderUnit(true)))
+	target, err := mr.Settings[mr.TargetSettings](r.Block(mr.BlockTarget))
+	if err != nil || !slices.Equal(target.Measures, []string{"rides"}) {
+		t.Fatalf("%+v %v", target, err)
+	}
+}
+
+func TestAFinderThatOnlyFindsOnZoneHoursIsApprovedWithNoPairStep(t *testing.T) {
+	g := newRecipeRig()
+	ctx := context.Background()
+	r := mr.FinderRecipe("trips", "anomalies", mr.FinderUnit(true))
+	if err := g.store.PutVersion(ctx, r, mr.Version{Version: 1, MadeBy: mr.MadeByCEAP, MadeHow: mr.MadeHowFiler}); err != nil {
+		t.Fatal(err)
+	}
+	pairs := &failingPairs{}
+	g.s.deps.Recipes.Pairs = pairs
+	v1 := 1
+	if _, err := g.s.AcceptRecipe(ctx, gen.AcceptRecipeRequestObject{Id: "trips", Rid: r.RecipeID, Body: &gen.RecipeAccept{RecipeVersion: &v1}}); err != nil || pairs.calls != 0 {
+		t.Fatalf("calls %d %v", pairs.calls, err)
+	}
+	if live, err := g.store.GetLive(ctx, r.RecipeID); err != nil || live.RecipeVersion != 1 {
+		t.Fatalf("%+v %v", live, err)
 	}
 }

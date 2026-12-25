@@ -1786,8 +1786,11 @@ Lane Q fills this.
   never from a dataset name: each outcome `brain.PlanOutcomes` says the family can learn (`FromPlanOutcome`), each label
   column with enough positives (`brain.LabelSpec`, `FromBrainSpec`), and each finder whose newest run on the family's
   story table succeeded and passed its judge (`modelrecipe.FinderRecipe`). A finder recipe's unit is the zone-hour when
-  `cube.BuildPlan` reads that table as trips between places, else the whole dataset (`modelrecipe.FinderUnit`); the
-  migration's `zoneTables` list stays the migration's own record of the old account. Each candidate goes through the
+  `cube.BuildPlan` reads that table as trips between places, else the whole dataset (`modelrecipe.FinderUnit`); a group
+  finder on other data groups the first person, order or trip unit CEAP's reading names whose key is in the table
+  (`entityUnit`), a trip forecast counts rides per zone-hour, and a proposal that scores units gets a `top_n` select of a
+  tenth of its table's rows, at most 10,000. The migration's `zoneTables` list stays the migration's own record of the
+  old account. Each candidate goes through the
   same save checks as a person's recipe (`checkRecipe`, `RunProblems`), is stored with `madeBy: CEAP`,
   `madeHow: filer`, and its block versions are stored. A refused candidate is kept with its reason.
 - **When.** The `ceap-<stage>-recipe-filer` schedule sends `{"fileRecipes":"hourly"}` to the API function every hour,
@@ -1797,10 +1800,12 @@ Lane Q fills this.
 - **Once only.** A run claims a family with one conditional write (`RECIPES#<family>/FILER`, `ClaimFiling`): it wins only
   when no filing exists, the last finished filing read other data versions, or an unfinished one's 15-minute lease ran
   out. It reads the recipe list again after the claim. Recipe ids are fixed per outcome and family, and version 1 is a
-  conditional put, so two runs never store a second version 1.
+  conditional put, so two runs never store a second version 1. The filing names the filer's rules (`filerRules`) beside
+  the data versions, so a family that got nothing is tried again when the rules or its data change.
 - **Approve.** The recipe list shows proposals under "Proposed by CEAP" with when and why, and an Approve button. Approve
   is `POST .../accept {"recipeVersion":1}` and then, for any purpose that trains, `POST .../runs {"flow":"train"}`; a
-  finder that only finds (anomaly, changes) runs on its next data version. Through the API a customer makes the same
+  finder that only finds (anomaly, changes) runs on its next data version. Accept makes zone-hour pairs only for a
+  recipe that selects and sends; one that only finds holds nothing back, so it needs no guidance window. Through the API a customer makes the same
   two calls.
 - **Self-check.** The Quality page of a family understood more than two hours ago (`FilerWindow`) with no listed recipe
   shows the issue `recipes-unfiled`, fixed by CEAP, with the filer's own reason: it never ran, it did not finish, or the

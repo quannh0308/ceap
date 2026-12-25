@@ -839,7 +839,7 @@ func pairStep(ctx context.Context, d RecipeDeps, recipeID string, version int) e
 		return err
 	}
 	r, err := v.Recipe()
-	if err != nil || r.Unit.Kind != mr.UnitZoneHour {
+	if err != nil || r.Unit.Kind != mr.UnitZoneHour || slices.Contains(mr.Finders, r.Purpose) {
 		return err
 	}
 	if err := d.Pairs.MakePairs(ctx, r, version); err != nil && !errors.Is(err, mr.ErrExists) {

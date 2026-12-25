@@ -199,9 +199,13 @@ func hasRecipes(ctx context.Context, d RecipeDeps, family string) (bool, error) 
 	return len(rows) > 0, err
 }
 
-// versionsKey names the member data versions a filing read, so new data lets the filer try again.
+// filerRules names the filer's own rules: a new rule set tries again a family it filed nothing for before.
+const filerRules = "rules:2"
+
+// versionsKey names the member data versions a filing read and the filer's rules, so new data or new rules let the
+// filer try again on a family that still has no recipe.
 func versionsKey(f home.Family) string {
-	parts := make([]string, 0, len(f.Members))
+	parts := []string{filerRules}
 	for _, m := range familyVersions(f) {
 		parts = append(parts, fmt.Sprintf("%s:%d", m.dataset, m.version))
 	}
@@ -304,20 +308,56 @@ func (s *Server) finderProposals(ctx context.Context, f home.Family) []mr.Recipe
 	if err != nil {
 		return nil
 	}
-	unit := mr.FinderUnit(p.Shape == cube.ShapeTrip)
+	trips := p.Shape == cube.ShapeTrip
 	var out []mr.Recipe
 	for _, finder := range slices.Sorted(slices.Values(mapKeysOf(mr.FinderPurposes))) {
 		runs := findings.RunsOf(byVersion[p.Version], finder)
 		if len(runs) == 0 || !finderPassed(runs[0]) {
 			continue
 		}
-		r := mr.FinderRecipe(p.Dataset, finder, unit)
-		r.Family = f.ID
-		r.RecipeID = filedID(finder, f.ID)
-		r.Title = filedFinderTitle(f, finder, p.Dataset)
-		out = append(out, r)
+		out = append(out, finderProposal(f, p.Dataset, finder, trips))
 	}
 	return out
+}
+
+// finderProposal is one finder recipe on the family's story table, with the unit and blocks CEAP's reading gives it.
+func finderProposal(f home.Family, table, finder string, trips bool) mr.Recipe {
+	unit := mr.FinderUnit(trips)
+	if finder == findings.Segments && !trips {
+		unit = entityUnit(f, table)
+	}
+	r := mr.FinderRecipe(table, finder, unit)
+	r.Family, r.RecipeID, r.Title = f.ID, filedID(finder, f.ID), filedFinderTitle(f, finder, table)
+	if finder == findings.Forecast && trips {
+		r = withTripMeasures(r)
+	}
+	if r.Purpose == mr.PurposeForecast || r.Purpose == mr.PurposeSegment {
+		r = withProposedSelect(r, f)
+	}
+	return r
+}
+
+// entityUnit is the unit a group finder groups on a table that is not trips: the first person, order or trip unit
+// CEAP's reading names whose key columns are all columns of the table, or the whole dataset when none is.
+func entityUnit(f home.Family, table string) mr.Unit {
+	facts := factsOf(f)
+	columns := facts.Columns[table]
+	for _, kind := range slices.Concat(mr.Persons, []string{mr.UnitOrder, mr.UnitTrip}) {
+		key, ok := facts.Units[kind]
+		if ok && len(key) > 0 && !slices.ContainsFunc(key, func(c string) bool { return !slices.Contains(columns, c) }) {
+			return mr.Unit{Kind: kind, Key: key}
+		}
+	}
+	return mr.FinderUnit(false)
+}
+
+// withTripMeasures gives a zone-hour forecast the measure every trip cube counts: rides per zone-hour.
+func withTripMeasures(r mr.Recipe) mr.Recipe {
+	raw, err := json.Marshal(mr.TargetSettings{Measures: []string{"rides"}})
+	if err == nil {
+		r.Blocks[mr.BlockTarget] = mr.Block{Source: mr.SourceDefault, Version: 1, Settings: raw}
+	}
+	return r
 }
 
 func finderPassed(r findings.Run) bool {
