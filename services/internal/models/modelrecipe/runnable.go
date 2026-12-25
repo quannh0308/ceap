@@ -1,7 +1,9 @@
 package modelrecipe
 
 import (
+	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -11,7 +13,8 @@ import (
 
 // RunProblems is every check a run makes on the recipe's own shape before it spends: each block CEAP does not own is a
 // stored version that writes its block's contract (the chain check), the recipe compiles (the data block), and a column
-// outcome names a time column and real column names (the train job's spec check). Save, the recipe check and the run
+// outcome names a time column and real column names (the train job's spec check). PinProblems is its pair for the
+// data versions a block names, and every caller with the store runs both. Save, the recipe check and the run
 // all call it, so a recipe that saves cleanly is never refused later for its shape.
 func RunProblems(r Recipe, stored BlockContracts) []Problem {
 	var problems []Problem
@@ -74,11 +77,12 @@ func SavedContracts(r Recipe, stored BlockContracts) BlockContracts {
 	}
 }
 
-// WithPlan keeps the family's table plan in the data block of an event-label recipe that names none, as CEAP's own
-// recipes do, since the run compiles the recipe with no family at hand.
+// WithPlan keeps the family's table plan, at its tables' current versions, in the data block of an event-label recipe,
+// as CEAP's own recipes do: the run compiles the recipe with no family at hand, and a save never keeps a plan on data
+// versions that are no longer current. The plan is CEAP's, so no prompt or person sets it.
 func WithPlan(r Recipe, fresh brain.Plan) (Recipe, error) {
 	d, err := Settings[DataSettings](r.Block(BlockData))
-	if err != nil || d.Plan != nil {
+	if err != nil {
 		return r, err
 	}
 	tables := fresh
@@ -100,4 +104,68 @@ func WithPlan(r Recipe, fresh brain.Plan) (Recipe, error) {
 	b.Settings = raw
 	out.Blocks[BlockData] = b
 	return out, nil
+}
+
+// CurrentVersion is a table's current data version, as the store records it.
+type CurrentVersion func(table string) (int, error)
+
+// Pin is one data version a block of the recipe reads by number.
+type Pin struct {
+	Block   string
+	Table   string
+	Version int
+}
+
+// Pins are the data versions a recipe's blocks name by number: the data block's table and its plan's tables, the
+// target's label table and a custom outcome's table. The run reads exactly these versions.
+func Pins(r Recipe) []Pin {
+	var out []Pin
+	add := func(block, table string, version int) {
+		if version > 0 {
+			out = append(out, Pin{Block: block, Table: cmp.Or(table, r.Table), Version: version})
+		}
+	}
+	d, _ := Settings[DataSettings](r.Block(BlockData))
+	add(BlockData, d.Table, d.Version)
+	if d.Plan != nil {
+		for _, t := range []*brain.Table{d.Plan.Orders, d.Plan.Lines, d.Plan.People, d.Plan.Reviews, d.Plan.Products} {
+			if t != nil {
+				add(BlockData, t.Dataset, t.Version)
+			}
+		}
+	}
+	t, _ := Settings[TargetSettings](r.Block(BlockTarget))
+	add(BlockTarget, t.Table, t.Version)
+	if t.PlanOutcome != nil && t.PlanOutcome.Custom != nil {
+		add(BlockTarget, t.PlanOutcome.Custom.Table, t.PlanOutcome.Custom.Version)
+	}
+	return out
+}
+
+// PinProblems refuses a block that reads a data version other than its table's current one: the run would read rows
+// that are not the table's data now, or that are no longer kept. A table the store has no version of is the data
+// block's own refusal, so it is not repeated here.
+func PinProblems(r Recipe, current CurrentVersion) []Problem {
+	if current == nil {
+		return nil
+	}
+	var problems []Problem
+	seen := map[Pin]bool{}
+	for _, p := range Pins(r) {
+		if seen[p] {
+			continue
+		}
+		seen[p] = true
+		now, err := current(p.Table)
+		field := "blocks." + p.Block
+		switch {
+		case errors.Is(err, ErrNotFound):
+			continue
+		case err != nil:
+			problems = append(problems, Problem{Field: field, Reason: fmt.Sprintf("the current data version of %s cannot be read: %v", p.Table, err)})
+		case now != p.Version:
+			problems = append(problems, Problem{Field: field, Reason: fmt.Sprintf("the %s block reads %s version %d, and the current data version of %s is %d; set version %d", p.Block, p.Table, p.Version, p.Table, now, now)})
+		}
+	}
+	return problems
 }

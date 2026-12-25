@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -11,6 +12,7 @@ import (
 	cwtypes "github.com/aws/aws-sdk-go-v2/service/cloudwatch/types"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 )
 
 const (
@@ -35,6 +37,9 @@ func (r *Runner) finish(ctx context.Context, req Request) (Response, error) {
 	state, words := mr.RunPassed, ""
 	if req.State == mr.RunFailed {
 		state, words = mr.RunFailed, errorWords(req.Error)
+		if plain.S3Denied(words) {
+			words = plain.DeniedWords(r.deniedData(ctx, req.Input))
+		}
 	}
 	if err := r.Store.FinishRun(ctx, req.Input, state, words); err != nil {
 		return Response{}, err
@@ -83,6 +88,43 @@ func (r *Runner) countFailure(ctx context.Context, in mr.FlowInput) error {
 	}
 	_, err := r.Store.CountFailure(ctx, in.RecipeID, in.Flow)
 	return err
+}
+
+// deniedData names the data the failed step reads: its tables and their versions, from the recipe version the run ran.
+func (r *Runner) deniedData(ctx context.Context, in mr.FlowInput) string {
+	run, err := r.Store.JoinedRun(ctx, in.RecipeID, in.Flow, in.RunID)
+	if err != nil {
+		return ""
+	}
+	block := ""
+	for _, b := range blocksOf(in) {
+		if st := run.Blocks[b].State; st != mr.RunPassed && st != KindCarried {
+			block = b
+			break
+		}
+	}
+	v, err := r.Store.GetVersion(ctx, in.RecipeID, in.RecipeVersion)
+	if err != nil {
+		return ""
+	}
+	rec, err := v.Recipe()
+	if err != nil {
+		return ""
+	}
+	var tables []string
+	for _, p := range mr.Pins(rec) {
+		if p.Block == block {
+			tables = append(tables, fmt.Sprintf("%s version %d", p.Table, p.Version))
+		}
+	}
+	if len(tables) == 0 {
+		tables = []string{rec.Table}
+	}
+	what := strings.Join(slices.Compact(tables), " and ")
+	if block != "" {
+		what += ", which the " + block + " step reads"
+	}
+	return what
 }
 
 func errorWords(raw json.RawMessage) string {

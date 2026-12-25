@@ -304,15 +304,16 @@ func (s *Server) saveReady(ctx context.Context, r mr.Recipe, f home.Family) (mr.
 	return r, problems
 }
 
-// compileProblems compiles an event label with the family's own plan, and keeps that plan in the recipe's data block
+// compileProblems compiles an event label with the family's own plan, and keeps that plan, at its tables' current
+// versions, in the recipe's data block
 // so the run, which has no family at hand, compiles it the same way.
 func compileProblems(r mr.Recipe, f home.Family) (mr.Recipe, []mr.Problem) {
 	t, err := mr.Settings[mr.TargetSettings](r.Block(mr.BlockTarget))
-	if err != nil || t.Label == mr.LabelColumn || t.PlanOutcome != nil {
+	if err != nil || t.Label == mr.LabelColumn {
 		return r, nil
 	}
 	plan := brain.PlanOutcomes(f)
-	if _, err := mr.CompilePlan(r, &plan); err != nil {
+	if _, err := mr.CompilePlan(r, &plan); err != nil && t.PlanOutcome == nil {
 		return r, []mr.Problem{{Field: "blocks.target", Reason: err.Error()}}
 	}
 	kept, err := mr.WithPlan(r, plan)
@@ -337,7 +338,7 @@ func (s *Server) runProblems(ctx context.Context, r mr.Recipe, f home.Family, sa
 	if saving {
 		stored = mr.SavedContracts(r, stored)
 	}
-	problems := mr.RunProblems(r, stored)
+	problems := append(mr.RunProblems(r, stored), mr.PinProblems(r, s.currentVersions(ctx))...)
 	if len(problems) > 0 || r.Purpose != mr.PurposeClassify {
 		return problems
 	}
@@ -351,6 +352,21 @@ func (s *Server) runProblems(ctx context.Context, r mr.Recipe, f home.Family, sa
 		}
 	}
 	return problems
+}
+
+// currentVersions answers each table's current data version from the dataset store, the record the run's data block
+// reads too.
+func (s *Server) currentVersions(ctx context.Context) mr.CurrentVersion {
+	if s.deps.Datasets == nil {
+		return nil
+	}
+	return func(table string) (int, error) {
+		v, err := s.deps.Datasets.GetLatestDataset(ctx, table)
+		if errors.Is(err, dataset.ErrNotFound) {
+			return 0, fmt.Errorf("%s: %w", table, mr.ErrNotFound)
+		}
+		return v.Version, err
+	}
 }
 
 // storeBlocks stores each block version a saved recipe names that CEAP does not own, so its runs' chain check finds them.

@@ -193,3 +193,25 @@ func TestFailureDropsTheExceptionClassOfAJobError(t *testing.T) {
 		}
 	}
 }
+
+func TestAnS3AccessDenialReadsAsAnAccessProblemNeverAsSparkText(t *testing.T) {
+	for _, raw := range []string{
+		"An error occurred while calling o323.createOrReplace. Access Denied (Service: S3, Status Code: 403, Request ID: R19H8QS4JEJXDQHV, Extended Request ID: x)",
+		"permanent: java.nio.file.AccessDeniedException: s3a://ceap-dev-tables/ds_x/data: getFileStatus on s3a://ceap-dev-tables/ds_x/data",
+		"botocore.exceptions.ClientError: An error occurred (AccessDenied) when calling the GetObject operation: Access Denied; s3://bucket/key",
+	} {
+		got := plain.Failure(raw)
+		if !strings.Contains(got, "access to it in S3 was denied") || strings.Contains(got, "o323") || strings.Contains(got, "s3a://") || strings.Contains(got, "Exception") {
+			t.Errorf("%q read %q", raw, got)
+		}
+		if plain.S3Denied(got) {
+			t.Errorf("the reworded line still reads as a raw denial: %q", got)
+		}
+	}
+	if plain.S3Denied("The train window has 27 positives and 381 negatives; it needs 500 of each") {
+		t.Fatal("a data refusal read as an access denial")
+	}
+	if got := plain.DeniedWords("fin_loan version 1, which the target step reads"); !strings.HasPrefix(got, "CEAP could not read fin_loan version 1, which the target step reads: access") {
+		t.Fatal(got)
+	}
+}

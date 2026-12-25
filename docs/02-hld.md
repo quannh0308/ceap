@@ -1742,6 +1742,14 @@ Lane Q fills this.
   the recipe compiles (the data block), and a column outcome names a time column and real column names, with no
   leakage column as a feature (`brain.Spec.CheckShape`, the same checks the frozen Glue target step makes in
   `check_spec`). The save adds that a column outcome's columns are in its table (`brain.Spec.Check`).
+- **Pinned data versions.** `modelrecipe.Pins` lists each data version a block reads by number: the data block's table
+  and its plan's tables, the target's label table and a custom outcome's table. `PinProblems` refuses a pin that is not
+  the table's current data version, as the dataset store records it (`DATASET#<table>` `VERSION#`, the record the data
+  block reads), in words such as "the target block reads fin_loan version 1, and the current data version of fin_loan
+  is 2; set version 2". The Glue jobs read exactly the pinned version, and an older one may no longer be readable. Save
+  and the recipe check run it on every recipe; the run's start check runs it on train runs only, since a score run of a
+  live model reads the version that model was trained on. An event label's plan is CEAP's, not the owner's, so a save
+  writes the family's plan at its tables' current versions instead of refusing it.
 - **Who runs it.** Every save path (`POST /families/{id}/recipes` from JSON or a prompt, and a block proposal from
   settings or a prompt) runs it and refuses with the reason in words. The recipe check (`checks` on the recipe list and
   page) runs it on the newest stored version and says "Its next run would be refused: ...". A run's own start check
@@ -1751,6 +1759,11 @@ Lane Q fills this.
   saved but its train run was refused ("version 1 is not stored"); the next save of such a recipe stores its blocks.
 - **Event labels keep their plan.** An event label (repurchase, custom) compiles with the family's plan on save, and
   the save now keeps that plan in the data block, since the run compiles the recipe with no family at hand.
+- **S3 access denials.** When a step fails with an S3 access denial in any layer's words (Spark `Access Denied (Service:
+  S3 ...)`, `AccessDeniedException: s3a://...`, boto `AccessDenied`), the run's failure reads "CEAP could not read
+  <table> version <n>, which the <block> step reads: access to it in S3 was denied. This is an access problem on this
+  stage, not a problem with the recipe ...". The runner names the failed step and its pinned tables (`runner/flow.go`,
+  `deniedData`); `plain.Failure` words an older stored run the same way, without the table.
 - **Words.** A job error's exception class (`ValueError:`, `pyspark...AnalysisException:`) is dropped by
   `plain.Failure`. The Glue job itself is not changed (the Glue path is frozen); a recipe run never reaches its spec
   check with a bad shape, since the start check refuses it first.

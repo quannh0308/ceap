@@ -264,12 +264,30 @@ func BlankName(s string) bool { return blankName.MatchString(s) || twoSpace.Matc
 // Failure words the reason a run or block failed with the same layer, and drops CEAP's own error kind (permanent:) from
 // its front. A blank where a name should be ("the  rule") stays, so Leaks can find it.
 func Failure(s string) string {
+	if S3Denied(s) {
+		return DeniedWords("")
+	}
 	s = errorKind.ReplaceAllString(strings.TrimSpace(s), "")
 	s = blankName.ReplaceAllString(s, "a $1 with no name")
 	if s == "" {
 		return s
 	}
 	return Text(strings.ToUpper(s[:1]) + s[1:])
+}
+
+// s3Denied is an S3 access denial as Spark, the AWS SDKs and the Glue job report it.
+var s3Denied = regexp.MustCompile(`(?i)(access ?denied.*(service: ?(amazon )?s3|s3a?://|status code: 403)|(service: ?(amazon )?s3|s3a?://).*access ?denied|s3:\s*accessdenied)`)
+
+// S3Denied says whether a job's failure is an S3 access denial, whatever layer reported it.
+func S3Denied(s string) bool { return s3Denied.MatchString(s) }
+
+// DeniedWords is an S3 access denial in words: which data could not be read, when known, and that it is an access
+// problem of the stage, not a problem with the recipe.
+func DeniedWords(what string) string {
+	if what == "" {
+		what = "the data this step reads"
+	}
+	return "CEAP could not read " + what + ": access to it in S3 was denied. This is an access problem on this stage, not a problem with the recipe; the stage owner can check the job's S3 access, then run it again."
 }
 
 var (

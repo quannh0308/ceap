@@ -46,6 +46,14 @@ type DataVersion struct {
 	Table    string
 }
 
+// Currents answers each table's current data version from the store, as the data block reads it.
+func (s *Store) Currents(ctx context.Context) CurrentVersion {
+	return func(table string) (int, error) {
+		d, err := s.LatestData(ctx, table)
+		return d.Version, err
+	}
+}
+
 func (s *Store) LatestData(ctx context.Context, dataset string) (DataVersion, error) {
 	out, err := s.db.Query(ctx, &dynamodb.QueryInput{TableName: aws.String(s.table), KeyConditionExpression: aws.String("pk = :p AND begins_with(sk, :s)"),
 		ExpressionAttributeValues: map[string]types.AttributeValue{":p": &types.AttributeValueMemberS{Value: datasetPrefix + dataset}, ":s": &types.AttributeValueMemberS{Value: VersionPrefix}},

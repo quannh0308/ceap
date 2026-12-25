@@ -10,6 +10,34 @@ import (
 
 func noneStored(string, int) (string, error) { return "", ErrNotFound }
 
+func TestABlockThatReadsAnOlderDataVersionIsRefusedWithBothVersions(t *testing.T) {
+	r := Recipe{RecipeID: "late", Family: "shop", Table: "orders", Blocks: map[string]Block{
+		BlockData:   defaultBlock(DataSettings{Key: []string{"id"}, Time: "at", Plan: &brain.Plan{Orders: &brain.Table{Dataset: "orders", Version: 2}, Lines: &brain.Table{Dataset: "lines", Version: 1}}}),
+		BlockTarget: defaultBlock(TargetSettings{Label: LabelColumn, Table: "loans", Version: 1, Condition: "late = 1"}),
+	}}
+	current := func(table string) (int, error) {
+		switch table {
+		case "loans", "orders":
+			return 2, nil
+		case "lines":
+			return 0, ErrNotFound
+		}
+		return 0, errors.New("throttled")
+	}
+	words := problemWords(PinProblems(r, current))
+	for _, want := range []string{"the target block reads loans version 1, and the current data version of loans is 2; set version 2"} {
+		if !strings.Contains(words, want) {
+			t.Errorf("missing %q in %s", want, words)
+		}
+	}
+	if strings.Contains(words, "orders") || strings.Contains(words, "lines") {
+		t.Errorf("a pin on the current version, or on a table the store has no version of, was refused: %s", words)
+	}
+	if got := PinProblems(Recipe{Table: "orders", Blocks: map[string]Block{BlockTarget: defaultBlock(TargetSettings{Label: LabelColumn})}}, current); len(got) != 0 {
+		t.Errorf("a block with no version pin was refused: %v", got)
+	}
+}
+
 func TestRunProblemsAreTheRunsOwnChecksInWords(t *testing.T) {
 	r := Recipe{RecipeID: "churn", Family: "telco", Table: "telco", Purpose: PurposeClassify, Blocks: map[string]Block{
 		BlockData:     defaultBlock(DataSettings{Key: []string{"customer_id"}}),

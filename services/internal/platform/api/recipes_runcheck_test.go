@@ -54,6 +54,11 @@ func TestASaveRefusesWhatTheRunWouldRefuseAndStoresTheBlocksItsRunsCheck(t *test
 	if wrongTime.Saved || !strings.Contains(reasons(wrongTime), "column order_purchase_timestamp is not in shop_customers") {
 		t.Fatalf("a time column of another table saved: %+v", wrongTime)
 	}
+	stale := columnRecipe("orders-stale", "shop_orders", map[string]any{"key": []any{"customer_id"}, "time": "order_purchase_timestamp"})
+	stale["blocks"].(map[string]any)["target"].(map[string]any)["settings"].(map[string]any)["version"] = 2
+	if got := g.save(t, stale); got.Saved || !strings.Contains(reasons(got), "the target block reads shop_orders version 2, and the current data version of shop_orders is 1; set version 1") {
+		t.Fatalf("a target on a data version that is not current saved: %+v", got)
+	}
 	good := g.save(t, columnRecipe("orders-delivered", "shop_orders", map[string]any{"key": []any{"customer_id"}, "time": "order_purchase_timestamp"}))
 	if !good.Saved {
 		t.Fatalf("%s", reasons(good))
@@ -69,7 +74,7 @@ func TestASaveRefusesWhatTheRunWouldRefuseAndStoresTheBlocksItsRunsCheck(t *test
 	v, _ := g.store.GetVersion(ctx, "orders-delivered", 1)
 	rec, _ := v.Recipe()
 	stored, _ := g.store.StoredContracts(ctx, "orders-delivered")
-	if p := mr.RunProblems(rec, stored); len(p) != 0 {
+	if p := append(mr.RunProblems(rec, stored), mr.PinProblems(rec, g.s.currentVersions(ctx))...); len(p) != 0 {
 		t.Fatalf("a saved recipe fails the run's own checks: %v", p)
 	}
 }
@@ -88,5 +93,25 @@ func TestTheRecipeCheckNamesAStoredRecipeItsRunWouldRefuse(t *testing.T) {
 	}
 	if strings.Contains(strings.Join(*detail.Checks, " "), "blocks.") {
 		t.Fatalf("a check line reads a field path: %v", *detail.Checks)
+	}
+}
+
+func TestASaveWritesAnEventLabelsPlanAtItsTablesCurrentVersions(t *testing.T) {
+	g := newRecipeRig()
+	raw := repeatRecipe()
+	raw["blocks"].(map[string]any)["data"] = map[string]any{"source": "default", "version": 1, "settings": map[string]any{
+		"plan": map[string]any{"dataset": "shop_orders", "orders": map[string]any{"dataset": "shop_orders", "version": 7, "key": "order_id"}}}}
+	if saved := g.save(t, raw); !saved.Saved {
+		t.Fatalf("%s", reasons(saved))
+	}
+	v, _ := g.store.GetVersion(context.Background(), "shop-repeat", 1)
+	rec, _ := v.Recipe()
+	for _, p := range mr.Pins(rec) {
+		if p.Version != 1 {
+			t.Fatalf("a saved plan kept %s version %d; the current one is 1", p.Table, p.Version)
+		}
+	}
+	if len(mr.Pins(rec)) == 0 {
+		t.Fatal("the saved event label keeps no plan")
 	}
 }
