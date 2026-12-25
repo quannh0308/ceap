@@ -115,7 +115,10 @@ def test_run_profiles_the_retail_fixture(spark: SparkSession) -> None:
     assert ingest_main([*base, *source]) == 3000
     s3 = FakeS3()
     run([*base, "--summary_uri", "s3://b/k.json"], s3)
-    assert json.loads(s3.calls[0]["Body"]) == {"rowCount": 3000, "columnCount": 8}
+    summary = next(c for c in s3.calls if c["Key"] == "k.json")
+    assert json.loads(summary["Body"]) == {"rowCount": 3000, "columnCount": 8}
+    kinds = next(c for c in s3.calls if c["Key"] == "kinds.json")
+    assert json.loads(kinds["Body"])["table"] == "ds_retail_profile"
     profiles = spark.table("local.ceap.profiles").where("dataset_id = 'retail_profile'")
     description = profiles.where("column_name = 'description'").first()
     assert description is not None

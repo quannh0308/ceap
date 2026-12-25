@@ -10,6 +10,7 @@ from pyspark.sql import types as st
 
 from ceap_jobs.ingest.runs import SKETCH_SUFFIX, distinct_from_sketches
 from ceap_jobs.names import check_dataset_id
+from ceap_jobs.profile import kinds
 from ceap_jobs.session import Catalog, build_session
 
 NAMESPACE = "ceap"
@@ -378,19 +379,20 @@ def read_sketches(spark: SparkSession, source: str) -> dict[str, int] | None:
     return distinct_from_sketches(spark, source)
 
 
-def main(argv: list[str]) -> tuple[int, int]:
+def main(argv: list[str], s3: Any = None) -> tuple[int, int]:
     args = parse_args(argv)
     spark = build_session("ceap-profile", Catalog(args.catalog, args.catalog_id, args.warehouse))
     source = f"{args.catalog}.{NAMESPACE}.ds_{args.dataset_id}"
     profiles, df = profile_version(spark, source, args.dataset_version)
     table = f"{args.catalog}.{NAMESPACE}.profiles"
     write_profiles(spark, profiles, args.dataset_id, args.dataset_version, table)
+    kinds.record(spark, df, source, profiles, args.dataset_version, argv, s3)
     rows = profiles[0].row_count if profiles else df.count()
     return rows, len(profiles)
 
 
 def run(argv: list[str], s3: ObjectWriter) -> None:
-    rows, columns = main(argv)
+    rows, columns = main(argv, s3)
     uri = parse_args(argv).summary_uri
     if uri:
         write_summary(s3, uri, rows, columns)

@@ -1,0 +1,29 @@
+{
+  "text": {"medianLength": 40, "distinctShare": 0.5, "wordsPerValue": 3},
+  "minValues": 100,
+  "probeObjects": 200,
+  "headBytes": 65536,
+  "eventTimeDays": 20,
+  "uriShare": 0.95,
+  "kindShare": 0.5,
+  "signatures": [
+    {"kind": "image", "format": "jpeg", "contentType": "image/jpeg", "at": 0, "hex": "ffd8ff"},
+    {"kind": "image", "format": "png", "contentType": "image/png", "at": 0, "hex": "89504e470d0a1a0a"},
+    {"kind": "image", "format": "gif", "contentType": "image/gif", "at": 0, "hex": "474946383761"},
+    {"kind": "image", "format": "gif", "contentType": "image/gif", "at": 0, "hex": "474946383961"},
+    {"kind": "image", "format": "webp", "contentType": "image/webp", "at": 0, "hex": "52494646", "also": {"at": 8, "hex": "57454250"}},
+    {"kind": "image", "format": "bmp", "contentType": "image/bmp", "at": 0, "hex": "424d"},
+    {"kind": "image", "format": "tiff", "contentType": "image/tiff", "at": 0, "hex": "49492a00"},
+    {"kind": "image", "format": "tiff", "contentType": "image/tiff", "at": 0, "hex": "4d4d002a"},
+    {"kind": "image", "format": "heif", "contentType": "image/heif", "at": 4, "hex": "66747970", "brands": ["heic", "heix", "hevc", "mif1", "msf1"]},
+    {"kind": "image", "format": "avif", "contentType": "image/avif", "at": 4, "hex": "66747970", "brands": ["avif", "avis"]},
+    {"kind": "video", "format": "mp4", "contentType": "video/mp4", "at": 4, "hex": "66747970"},
+    {"kind": "video", "format": "mov", "contentType": "video/quicktime", "at": 4, "hex": "6d6f6f76"},
+    {"kind": "video", "format": "mov", "contentType": "video/quicktime", "at": 4, "hex": "6d646174"},
+    {"kind": "video", "format": "mov", "contentType": "video/quicktime", "at": 4, "hex": "77696465"},
+    {"kind": "video", "format": "webm", "contentType": "video/webm", "at": 0, "hex": "1a45dfa3"},
+    {"kind": "video", "format": "avi", "contentType": "video/x-msvideo", "at": 0, "hex": "52494646", "also": {"at": 8, "hex": "41564920"}},
+    {"kind": "video", "format": "mpeg", "contentType": "video/mpeg", "at": 0, "hex": "000001ba"},
+    {"kind": "video", "format": "flv", "contentType": "video/x-flv", "at": 0, "hex": "464c56"}
+  ]
+}
