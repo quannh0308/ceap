@@ -108,6 +108,7 @@ func (r *Runner) refusal(ctx context.Context, in mr.FlowInput, rec mr.Recipe, li
 		return b.Contract, err
 	}
 	problems := mr.ChainCheck(rec, in.Flow, blocksOf(in), contractOf, func(s mr.SideInput) bool { return r.resolvable(ctx, rec, in, s) })
+	problems = append(problems, mr.ShapeProblems(rec)...)
 	if len(problems) == 0 {
 		return nil
 	}

@@ -181,3 +181,15 @@ func TestALineTooDenseForAnOwnerIsCutToWhatFits(t *testing.T) {
 		t.Errorf("a short line was cut: %q", s)
 	}
 }
+
+func TestFailureDropsTheExceptionClassOfAJobError(t *testing.T) {
+	for raw, want := range map[string]string{
+		"ValueError: the outcome churn names no time column, so its examples cannot be built": "The outcome churn names no time column, so its examples cannot be built",
+		"permanent: pyspark.errors.AnalysisException: table not found":                        "Table not found",
+		"permanent: the table has no rows":                                                    "The table has no rows",
+	} {
+		if got := plain.Failure(raw); got != want {
+			t.Errorf("%q read %q", raw, got)
+		}
+	}
+}

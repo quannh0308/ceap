@@ -40,10 +40,8 @@ func (s *Server) promptScope(ctx context.Context, d RecipeDeps, family string) (
 	}
 	sc := mr.PromptScope{Family: family, Main: f.ID, Tables: promptTables(f), Facts: facts,
 		Extra: func(r mr.Recipe) []mr.Problem {
-			if r.Purpose == mr.PurposeClassify {
-				return compileProblems(r, f)
-			}
-			return nil
+			_, problems := s.saveReady(ctx, r, f)
+			return problems
 		}}
 	for i := range f.Labels {
 		l := f.Labels[i]
@@ -99,7 +97,11 @@ func (s *Server) createFromPrompt(ctx context.Context, d RecipeDeps, family, pro
 	if err != nil {
 		return nil, err
 	}
-	r, base := filled.Recipe, filled.Recipe.RecipeID
+	r, err := s.readyFilled(ctx, family, filled.Recipe)
+	if err != nil {
+		return nil, err
+	}
+	base := r.RecipeID
 	for n := 2; ; n++ {
 		err = d.Store.PutVersion(ctx, r, mr.Version{Version: 1, MadeBy: s.deps.Actor(ctx), MadeHow: promptMadeHow})
 		if !errors.Is(err, mr.ErrExists) || n > idTries {
@@ -110,7 +112,20 @@ func (s *Server) createFromPrompt(ctx context.Context, d RecipeDeps, family, pro
 	if err != nil {
 		return nil, err
 	}
+	if err := storeBlocks(ctx, d, r); err != nil {
+		return nil, err
+	}
 	return gen.CreateRecipe200JSONResponse(promptSaved(r, 1, filled)), nil
+}
+
+// readyFilled is a filled recipe as it is saved: with the family's plan kept for an event label, as a JSON save keeps it.
+func (s *Server) readyFilled(ctx context.Context, family string, r mr.Recipe) (mr.Recipe, error) {
+	f, _, err := s.loadFamily(ctx, family)
+	if err != nil {
+		return r, err
+	}
+	kept, _ := s.saveReady(ctx, r, f)
+	return kept, nil
 }
 
 func (s *Server) proposeFromPrompt(ctx context.Context, d RecipeDeps, req gen.ProposeRecipeBlockRequestObject) (gen.ProposeRecipeBlockResponseObject, error) {
@@ -136,10 +151,16 @@ func (s *Server) proposeFromPrompt(ctx context.Context, d RecipeDeps, req gen.Pr
 	if err != nil {
 		return nil, err
 	}
-	r := filled.Recipe
+	r, err := s.readyFilled(ctx, req.Id, filled.Recipe)
+	if err != nil {
+		return nil, err
+	}
 	block := r.Block(string(req.Block))
 	c, _ := mr.ContractOf(string(req.Block))
 	if err := d.Store.PutBlock(ctx, r.RecipeID, mr.BlockVersion{Block: string(req.Block), Version: block.Version, Body: mustBody(block), Contract: c.Contract}); err != nil && !errors.Is(err, mr.ErrExists) {
+		return nil, err
+	}
+	if err := storeBlocks(ctx, d, r); err != nil {
 		return nil, err
 	}
 	if err := d.Store.PutVersion(ctx, r, mr.Version{Version: n + 1, MadeBy: s.deps.Actor(ctx), MadeHow: promptMadeHow, From: n}); err != nil {

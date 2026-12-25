@@ -1720,6 +1720,26 @@ Lane Q fills this.
   `web/e2e/dev.kinds.spec.ts` (on a live stage, with the model view answer replaced by each fixture) draw them, so the
   pages are checked before lanes J and R record real cards.
 
+#### A recipe that saves runs (recipe check, built 2026-12-25)
+
+- **One list of run checks.** `modelrecipe.RunProblems` (`runnable.go`) is every check a run makes on the recipe's own
+  shape: each block CEAP does not own is a stored block version that writes its block's contract (the chain check),
+  the recipe compiles (the data block), and a column outcome names a time column and real column names, with no
+  leakage column as a feature (`brain.Spec.CheckShape`, the same checks the frozen Glue target step makes in
+  `check_spec`). The save adds that a column outcome's columns are in its table (`brain.Spec.Check`).
+- **Who runs it.** Every save path (`POST /families/{id}/recipes` from JSON or a prompt, and a block proposal from
+  settings or a prompt) runs it and refuses with the reason in words. The recipe check (`checks` on the recipe list and
+  page) runs it on the newest stored version and says "Its next run would be refused: ...". A run's own start check
+  runs the chain check and `ShapeProblems`, so a stored recipe in that state is refused before any spend, in words.
+- **Blocks are stored on save.** A save stores every non-default block version it names (`BLOCK#<block>#<n>`), so its
+  run's chain check finds them. Before this, a recipe made from a prompt or from JSON with a `prompt` or `code` block
+  saved but its train run was refused ("version 1 is not stored"); the next save of such a recipe stores its blocks.
+- **Event labels keep their plan.** An event label (repurchase, custom) compiles with the family's plan on save, and
+  the save now keeps that plan in the data block, since the run compiles the recipe with no family at hand.
+- **Words.** A job error's exception class (`ValueError:`, `pyspark...AnalysisException:`) is dropped by
+  `plain.Failure`. The Glue job itself is not changed (the Glue path is frozen); a recipe run never reaches its spec
+  check with a bad shape, since the start check refuses it first.
+
 #### Proofs (lane P)
 
 Lane P fills this.

@@ -175,8 +175,18 @@ func (s *Server) recipeChecks(ctx context.Context, d RecipeDeps, f home.Family, 
 	if err != nil {
 		return nil
 	}
+	runs := runRefusals(s.runProblems(ctx, r, f, false))
 	r.Title = plainTitle(f, r.Title)
-	return nounWords(mr.FitWords(mr.Fit(r, factsOf(f))), s.unitNoun(ctx, f, r))
+	return append(runs, nounWords(mr.FitWords(mr.Fit(r, factsOf(f))), s.unitNoun(ctx, f, r))...)
+}
+
+// runRefusals words the run checks a stored recipe fails: its next run is refused before any spend, for this reason.
+func runRefusals(problems []mr.Problem) []string {
+	out := make([]string, 0, len(problems))
+	for _, p := range problems {
+		out = append(out, "Its next run would be refused: "+p.Reason+".")
+	}
+	return out
 }
 
 // missingData says the table a recipe's outcome needs and its family lacks, or "" when it has all it needs.
@@ -244,6 +254,9 @@ func (s *Server) CreateRecipe(ctx context.Context, req gen.CreateRecipeRequestOb
 	if err := d.Store.PutVersion(ctx, r, mr.Version{Version: 1, MadeBy: s.deps.Actor(ctx), MadeHow: "person"}); err != nil {
 		return nil, err
 	}
+	if err := storeBlocks(ctx, d, r); err != nil {
+		return nil, err
+	}
 	return gen.CreateRecipe200JSONResponse(savedOf(r, 1, nil)), nil
 }
 
@@ -268,8 +281,8 @@ func (s *Server) checkRecipe(ctx context.Context, family string, raw map[string]
 		return r, nil, err
 	}
 	problems := mr.Check(r, factsOf(f))
-	if len(problems) == 0 && r.Purpose == mr.PurposeClassify {
-		problems = compileProblems(r, f)
+	if len(problems) == 0 {
+		r, problems = s.saveReady(ctx, r, f)
 	}
 	if len(problems) > 0 {
 		return r, problems, nil
@@ -278,14 +291,74 @@ func (s *Server) checkRecipe(ctx context.Context, family string, raw map[string]
 	return r, problems, err
 }
 
-func compileProblems(r mr.Recipe, f home.Family) []mr.Problem {
+// saveReady is what a save adds to the save rules, on every path that saves a recipe: an event label keeps the family's
+// plan, and the recipe passes every check its runs make.
+func (s *Server) saveReady(ctx context.Context, r mr.Recipe, f home.Family) (mr.Recipe, []mr.Problem) {
+	var problems []mr.Problem
+	if r.Purpose == mr.PurposeClassify {
+		r, problems = compileProblems(r, f)
+	}
+	if len(problems) == 0 {
+		problems = s.runProblems(ctx, r, f, true)
+	}
+	return r, problems
+}
+
+// compileProblems compiles an event label with the family's own plan, and keeps that plan in the recipe's data block
+// so the run, which has no family at hand, compiles it the same way.
+func compileProblems(r mr.Recipe, f home.Family) (mr.Recipe, []mr.Problem) {
 	t, err := mr.Settings[mr.TargetSettings](r.Block(mr.BlockTarget))
 	if err != nil || t.Label == mr.LabelColumn || t.PlanOutcome != nil {
-		return nil
+		return r, nil
 	}
 	plan := brain.PlanOutcomes(f)
 	if _, err := mr.CompilePlan(r, &plan); err != nil {
-		return []mr.Problem{{Field: "blocks.target", Reason: err.Error()}}
+		return r, []mr.Problem{{Field: "blocks.target", Reason: err.Error()}}
+	}
+	kept, err := mr.WithPlan(r, plan)
+	if err != nil {
+		return r, []mr.Problem{{Field: "blocks.data", Reason: err.Error()}}
+	}
+	return kept, nil
+}
+
+// runProblems is every check a run makes on the recipe's shape and on its data's columns, read before the run: the
+// chain check of each block version (saving says whether the blocks this save stores count as stored), the compile, and
+// a column outcome's columns in its table.
+func (s *Server) runProblems(ctx context.Context, r mr.Recipe, f home.Family, saving bool) []mr.Problem {
+	d, err := s.recipes()
+	if err != nil {
+		return []mr.Problem{{Field: "recipe", Reason: err.Error()}}
+	}
+	stored, err := d.Store.StoredContracts(ctx, r.RecipeID)
+	if err != nil {
+		return []mr.Problem{{Field: "recipe", Reason: "its stored block versions cannot be read: " + err.Error()}}
+	}
+	if saving {
+		stored = mr.SavedContracts(r, stored)
+	}
+	problems := mr.RunProblems(r, stored)
+	if len(problems) > 0 || r.Purpose != mr.PurposeClassify {
+		return problems
+	}
+	if c, err := mr.Compile(r); err == nil && c.Brain != nil {
+		table := c.Brain.Label.Table
+		if table == "" {
+			table = r.Table
+		}
+		if reason := c.Brain.Check(f.Table(table), 0); reason != "" {
+			problems = append(problems, mr.Problem{Field: "blocks.target", Reason: reason})
+		}
+	}
+	return problems
+}
+
+// storeBlocks stores each block version a saved recipe names that CEAP does not own, so its runs' chain check finds them.
+func storeBlocks(ctx context.Context, d RecipeDeps, r mr.Recipe) error {
+	for _, b := range mr.StoredBlocks(r) {
+		if err := d.Store.PutBlock(ctx, r.RecipeID, b); err != nil && !errors.Is(err, mr.ErrExists) {
+			return err
+		}
 	}
 	return nil
 }
@@ -390,7 +463,9 @@ func (s *Server) finishRecipe(ctx context.Context, f home.Family, r mr.Recipe, v
 	shown := r
 	shown.Title = plainTitle(f, r.Title)
 	noun := s.unitNoun(ctx, f, r)
-	if checks := nounWords(mr.FitWords(mr.Fit(shown, factsOf(f))), noun); len(checks) > 0 {
+	checks := runRefusals(s.runProblems(ctx, r, f, false))
+	checks = append(checks, nounWords(mr.FitWords(mr.Fit(shown, factsOf(f))), noun)...)
+	if len(checks) > 0 {
 		out.Checks = &checks
 	}
 	if !slices.ContainsFunc(out.Runs, func(run gen.RecipeRun) bool { return run.Flow == mr.FlowTrain }) {
@@ -519,6 +594,9 @@ func (s *Server) ProposeRecipeBlock(ctx context.Context, req gen.ProposeRecipeBl
 	c, _ := mr.ContractOf(string(req.Block))
 	body, _ := json.Marshal(block)
 	if err := d.Store.PutBlock(ctx, r.RecipeID, mr.BlockVersion{Block: string(req.Block), Version: block.Version, Body: string(body), Contract: c.Contract}); err != nil && !errors.Is(err, mr.ErrExists) {
+		return nil, err
+	}
+	if err := storeBlocks(ctx, d, checked); err != nil {
 		return nil, err
 	}
 	how := "person"

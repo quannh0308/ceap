@@ -32,6 +32,7 @@ var (
 	amountName   = regexp.MustCompile(`(amount|amt|price|value|fare|total|sum)`)
 	distinctName = regexp.MustCompile(`(^merchant(_?id|_?key|_?name)?$|^mcc$|category|^(shop|store|dest)(_?id)?$|name_?dest)`)
 	numberType   = regexp.MustCompile(`^(int|bigint|smallint|tinyint|double|float|decimal)`)
+	columnName   = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_ ]{0,127}$`)
 )
 
 // SpecLabel is what makes a row positive: a condition on the entity row, or a matching event within the horizon.
@@ -278,19 +279,30 @@ func (s Spec) Check(t business.Table, spanDays int) string {
 	if s.Label.Kind != KindColumn {
 		return s.checkEvent(spanDays)
 	}
-	if s.Entity.Time == "" {
-		return "the table has no time column, so CEAP cannot split by time"
+	if reason := s.CheckShape(); reason != "" {
+		return reason
 	}
 	for _, c := range s.columns() {
 		if _, ok := t.Column(c); !ok {
 			return fmt.Sprintf("column %s is not in %s version %d", c, t.Dataset, t.Version)
 		}
 	}
-	if reason := s.checkConditions(t); reason != "" {
-		return reason
+	return s.checkConditions(t)
+}
+
+// CheckShape is the part of Check that needs no table: the checks the train job's own spec check makes on a column
+// outcome, so a recipe that would stop there is refused first, in words. The data block runs it before any spend.
+func (s Spec) CheckShape() string {
+	if s.Entity.Time == "" {
+		return "the table has no time column, so CEAP cannot split the rows by time; a column label needs one"
+	}
+	for _, c := range s.columns() {
+		if !columnName.MatchString(c) {
+			return fmt.Sprintf("%q is not a column name: a column name starts with a letter or _ and holds letters, digits, _ or spaces", c)
+		}
 	}
 	for _, c := range s.Leakage {
-		if slices.Contains(s.Numbers, c) || slices.Contains(s.Categories, c) || slices.Contains(s.Amounts, c) {
+		if slices.Contains(s.Numbers, c) || slices.Contains(s.Categories, c) || slices.Contains(s.Amounts, c) || slices.Contains(s.Distinct, c) {
 			return fmt.Sprintf("leakage column %s is listed as a feature", c)
 		}
 	}

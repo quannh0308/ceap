@@ -230,6 +230,11 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     error; each chart kind renders from a fixture card; docs updated.
   - _Requirements: 1.4, 4.4, 10.2, 14.8, 15_
 
+- [x] 51 recipe check. A recipe that saves runs (done 2026-12-25 on dev: save, the recipe check and the run's start
+  check share `modelrecipe.RunProblems`; every save stores its block versions; a column label with no time column is
+  refused on save in words; stored recipes that cannot run show why)
+  - _Requirements: 15_
+
 - [ ] 51p. Proofs
   - Freeze thresholds, split, gates and rule in one commit first.
   - Load CFPB, EuroSAT and MEVA through the normal import; make the six

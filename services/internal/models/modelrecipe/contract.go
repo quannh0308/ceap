@@ -251,8 +251,10 @@ func swappedFits(r Recipe, name string, c Contract, contractOf BlockContracts) [
 	}
 	got, err := contractOf(name, b.Version)
 	switch {
+	case err != nil && !errors.Is(err, ErrNotFound):
+		return []Problem{{Field: "blocks." + name, Reason: fmt.Sprintf("version %d of the %s block cannot be read: %v", b.Version, name, err)}}
 	case err != nil:
-		return []Problem{{Field: "blocks." + name, Reason: fmt.Sprintf("version %d is not stored: %v", b.Version, err)}}
+		return []Problem{{Field: "blocks." + name, Reason: fmt.Sprintf("version %d of the %s block was never saved as its own block version, so a run cannot check it fits; save the block again to store it", b.Version, name)}}
 	case got != c.Contract:
 		return []Problem{{Field: "blocks." + name, Reason: fmt.Sprintf("version %d writes %s, and the chain needs %s", b.Version, got, c.Contract)}}
 	}

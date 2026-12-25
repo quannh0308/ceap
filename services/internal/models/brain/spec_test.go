@@ -256,3 +256,18 @@ func TestAddLeakageTakesTheColumnOutOfEveryFeatureRole(t *testing.T) {
 		t.Fatalf("spec = %+v", s)
 	}
 }
+
+func TestCheckShapeIsTheTrainJobsSpecCheckInWords(t *testing.T) {
+	base := Spec{Label: SpecLabel{Kind: KindColumn}, Entity: SpecEntity{Key: []string{"id"}, Time: "at"}, Numbers: []string{"amount"}}
+	if got := base.CheckShape(); got != "" {
+		t.Fatal(got)
+	}
+	cases := map[string]Spec{"no time column": {Label: base.Label, Entity: SpecEntity{Key: []string{"id"}}},
+		"is not a column name": {Label: base.Label, Entity: base.Entity, Numbers: []string{"a;b"}},
+		"leakage column x":     {Label: base.Label, Entity: base.Entity, Distinct: []string{"x"}, Leakage: []string{"x"}}}
+	for want, s := range cases {
+		if got := s.CheckShape(); !strings.Contains(got, want) {
+			t.Errorf("%q: %q", want, got)
+		}
+	}
+}

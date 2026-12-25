@@ -234,7 +234,7 @@ type Leak struct {
 var ruleLine = regexp.MustCompile(`\b(keeps rows where|rows match|rows where|do not meet) ([^.;:]*?(?:>=|<=|!=|<>|=|>|<| is not null| is null| in \()[^.;:]*)`)
 
 var (
-	errorKind = regexp.MustCompile(`^(?:permanent|transient|retryable|fatal|error)\s*:\s*`)
+	errorKind = regexp.MustCompile(`^(?:(?:permanent|transient|retryable|fatal|error)\s*:\s*|(?:[a-z_][a-z0-9_]*\.)*[A-Z][A-Za-z0-9]*(?:Error|Exception)\s*:\s*)+`)
 	twoSpace  = regexp.MustCompile(`([a-z]) {2,}([a-z])`)
 	blankName = regexp.MustCompile(`\bthe {2,}(rule|block|column|table|step|model)\b`)
 )

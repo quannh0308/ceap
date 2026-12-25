@@ -412,6 +412,29 @@ func parseSuffix(sk, prefix string) int {
 	return n
 }
 
+// StoredContracts reads every stored block version of a recipe in one query and answers the chain check from them.
+func (s *Store) StoredContracts(ctx context.Context, recipeID string) (BlockContracts, error) {
+	items, err := s.query(ctx, RecipePrefix+recipeID, BlockPrefix, true, 0)
+	if err != nil {
+		return nil, err
+	}
+	var blocks []BlockVersion
+	if err := attributevalue.UnmarshalListOfMaps(items, &blocks); err != nil {
+		return nil, err
+	}
+	stored := map[string]string{}
+	for _, b := range blocks {
+		stored[blockKey(b.Block, b.Version)] = b.Contract
+	}
+	return func(block string, n int) (string, error) {
+		c, ok := stored[blockKey(block, n)]
+		if !ok {
+			return "", fmt.Errorf("%s/%s: %w", RecipePrefix+recipeID, blockKey(block, n), ErrNotFound)
+		}
+		return c, nil
+	}, nil
+}
+
 func (s *Store) GetBlock(ctx context.Context, recipeID, block string, n int) (BlockVersion, error) {
 	var b BlockVersion
 	err := s.get(ctx, RecipePrefix+recipeID, blockKey(block, n), &b)
