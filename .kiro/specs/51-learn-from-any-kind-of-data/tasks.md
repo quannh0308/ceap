@@ -152,6 +152,12 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     family B's prefix (live denial); a quota of 0 is refused before
     spend; two runs at once wait on one slot; a spot interruption
     resumes; docs updated.
+  - Fix (2026-12-25): the window export read the compiled `brain` spec only, so an event label (repurchase, a plan
+    outcome or a custom goal) failed with `KeyError: 'brain'`; a column label with no feature columns trained on the
+    calendar of its time alone; and repeated entity keys wrote one `row_id` many times. The export now builds its spec
+    per label kind, leaves out leakage, label-condition and one-valued features with their rule, refuses a run with no
+    feature from the data before training, and writes each `row_id` once. Done when `tests/deep/test_export.py`
+    passes and, on dev, a custom-goal run and a column-label run with real features reach the judge.
   - Takes over phase 0's `deep/` files.
   - _Requirements: 5.3, 6, 14.5, 14.7, 15_
 

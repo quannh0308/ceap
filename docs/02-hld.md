@@ -1502,9 +1502,25 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   Iceberg feature table, splits it with Glue's cuts when the target has them, else with lane J's
   `split.spark_windows`, applies today's frequency codes (`generic.fit_codes` on the train window, read only), adds
   today's rule column, joins each text, image or video input of the recipe from the source table on the entity key,
-  and writes `sagemaker/<familyId>/<runId>/target/window=<w>/*.parquet` plus `manifest.json` (features, media
-  columns, classes, rows per window, split, codes). Every row carries `row_id`, SHA-256 of the entity key and label
-  time.
+  and writes `sagemaker/<familyId>/<runId>/target/window=<w>/*.parquet` plus `manifest.json` (label kind, features,
+  features left out with their rule, media columns, classes, rows per window, split, codes, baseline rule). Every
+  row carries `row_id`, SHA-256 of the entity key and label time, plus the `k_` and `rule_given` columns the judge's
+  baseline reads.
+  - It builds the label spec for each label kind a classify recipe compiles to: a column label from the compiled
+    `brain` spec and its own table; an event label (repurchase, a plan outcome or a custom goal) from the compiled
+    plan, its orders table and key, and the given rule of that outcome. A forecast, segment or rank recipe is refused
+    with its purpose named, because the export does not take those purposes yet.
+  - Three general rules leave a feature out, each named in the manifest and the block sentence: it reads a leakage
+    column; it reads a column of the label condition (quoted values do not count); or it has no value or one value in
+    the train window.
+  - A model must learn from the data. When no feature from a data column is left (the calendar of the label time,
+    `t_hour` and `t_weekday`, does not count) and the recipe has no text, image or video input, the export fails
+    before any training job starts. The reason names the feature columns the recipe lists, each feature left out and
+    its rule, the leakage columns and what is left.
+  - Each `row_id` is written once. Rows that share an entity key and label time (so the same `row_id`) collapse to
+    the one whose values hash lowest, so the same data always keeps the same row; the count removed is in the
+    manifest (`repeats`) and the block sentence. If a repeated `row_id` is still found in a window, the export fails
+    before training.
 - **Jobs (`services/cmd/blockrun/sagemaker.go`).** One `CreateTrainingJob` request per candidate, run by the
   state machine's `createTrainingJob.sync`. The code is the `jobs/src` zip, which every deploy adds under
   `sagemaker-code/` in the artifacts bucket and never removes, in a `code` channel, unpacked by `ContainerEntrypoint`;

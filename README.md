@@ -128,6 +128,9 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
 - SageMaker training (built 2026-12-25 on dev): XGBoost on a whole train window of any size, binary or multi-class,
   and a fine-tune of a cached text base, in a private network with no internet, one role per family, the quota
   checked before any spend and one slot per job.
+  The export a SageMaker run trains on takes every classify label, a column or an event label; it leaves out a
+  feature that reads a leakage column or a column of the label condition, or that has one value; it writes each row
+  once; and a run with no feature from the data (only the calendar of its time) fails before training, with the reason.
 - Backend rule, split and judge step (built 2026-12-25): one rule reads only the purpose, the input kinds, the label's
   number of values and the sizes, and picks today's Glue flow or the candidates; data with no event time splits by a
   seeded hash of each object; one judge step judges every candidate with today's gate code on the same test rows,
