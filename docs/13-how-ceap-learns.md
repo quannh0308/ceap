@@ -550,7 +550,28 @@ shares) and above 0.2 reads as drifted.
 
 ### Serving SageMaker versions (lane V)
 
-Lane V fills this.
+- **Batch scores.** When the live model was trained on SageMaker, the score block runs the serve job, an entry of the
+  recipe Glue job. It builds every population row with today's feature code and the version's own frequency codes,
+  then scores it. Trees are scored in the job by the same rules as the Go event scorer. A fine-tuned network scores
+  on SageMaker Batch Transform on CPU (`ml.m5.xlarge`), until a GPU transform quota exists. The scores go to
+  `ds_<family>__serve_<recipe>`, and the score block reads them as it reads a Glue version's.
+- **The same score per event.** The serve job also writes what the event lane needs: the version's serving file
+  (its features, codes, clock column, history rules and calibrator), each unit's last row and each history key's
+  earlier rows. For a SageMaker version, the event lane builds the row from the event with that one shared step
+  (`recipefeatures`) and returns the same `score` and calibrated `chance` that batch wrote for the same row. A
+  version trained on Glue keeps today's event path, unchanged.
+- **Endpoints.** A network that is the live model of a recipe whose score block serves online gets one endpoint,
+  `ceap-<stage>-<recipe>`, with one production variant per version (`v<N>`), so every reply names the version
+  that answered. A move writes LIVE first; the endpoint follows within 15 minutes, or at once after a move. An update
+  is blue/green when the quota holds a second fleet, else rolling. Alarms on server errors, model latency and overall
+  latency roll it back. The endpoint scales from 1 to the smaller of 4 and the quota left. It is deleted when the
+  recipe has no live network or stops serving online.
+- **A version mismatch is refused.** When the endpoint, or the serving file, still holds another version than LIVE,
+  the event is refused with both versions in words and nothing is scored, stored or sent. The event can be sent
+  again.
+- **Budget.** The serve job reserves its Glue hours and a network's transform hours at the gate. An endpoint
+  reserves its hours for the rest of each UTC day before it starts and again each day, under the endpoint kind of the
+  stage compute budget, and settles at the hours it ran.
 
 ### Registry and health (lane R)
 

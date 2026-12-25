@@ -1637,7 +1637,48 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
 
 #### Serving SageMaker versions (lane V)
 
-Lane V fills this.
+- **Which path scores.** The score block reads the champion's `MODEL#` item. `backend` other than `sagemaker` keeps
+  today's path. For a SageMaker version the block runner's swap (`swapServing`, `services/cmd/blockrun/serve.go`)
+  turns the score block into a Glue run of the recipe job's `serve` entry, and its Collect reads the scores back.
+- **Where a version's files are.** From the training job that `MODEL#.jobArn` names (`DescribeTrainingJob`): the
+  candidate's own `out` folder (`<out>/model/trees.json`, `<out>/model/calibrator.json`), which no later run writes,
+  the run's export manifest (`sagemaker/<family>/<run>/target/manifest.json`: features and frequency codes), the
+  model archive and the family role. The request goes to `executions/<run>/score/serve-request.json`.
+- **Serve job (`jobs/src/ceap_jobs/serve/batch.py`).** A column label rebuilds the rows with `build_features` and
+  the manifest's codes (`apply_codes`); an event label with `build_scoring`, as practice scores. Trees are scored by
+  `serve/trees.py`, a numpy copy of the Go scorer's walk (float32 compares, the default side for a missing value,
+  float32 leaf sums), and calibrated by `np.interp`. A multi-class trees file is refused. A `finetune` network writes
+  its text columns as JSON lines under `sagemaker/<family>/serve/<run>/in/`, runs one CPU Batch Transform
+  (`huggingface-inference-cpu`, which holds the `transformers` the archive's `inference.py` imports, since the job has no internet; `ml.m5.xlarge`, network isolation, private subnets, the family role) and reads the
+  calibrated scores back. Scores go to `ds_<family>__serve_<recipe>` partitioned by `model_version`.
+- **What the event lane reads.** `models/<recipe>/<version>/serving.json` (shape 1: features, the source column of
+  each `r_`, each `c_` column with its type and codes, the time column, the history key, amounts, distinct columns
+  and windows, the calibrator, the trees key or the endpoint, and the online partition key), the trees under
+  `models/<recipe>/<version>/sagemaker/`, and online items `FEATURES#recipe:<recipe>@<version>`: `UNIT#<key>` with
+  the unit's last batch row and `HIST#<key>` with the history key's rows within 90 days of its newest row (at most
+  1,000, newest kept) and the newest time before them. Items expire after 35 days. `parity.jsonl` holds 200 scored
+  rows with their source record for the batch against event check.
+- **Event step (`services/internal/models/recipefeatures`).** `Spec.Build` makes the row from the event record as
+  Spark does: `r_` casts to double, `c_` is the code of the value as Spark's cast to string writes it for the
+  column's type (0 when unknown or null), `t_hour` and `t_weekday` in UTC, `h_` windows from `t - d days` to one
+  second before `t`, `h_days_since_prev` from the newest earlier row, `e_` from Titan Text Embeddings V2 on the
+  masked text, and stored features from the unit's row. `Server.Serve` scores trees with the registry's Go scorer and
+  the calibrator, or calls the endpoint. `recipeevents/lane.go` calls it only for `backend = sagemaker`; an event
+  with `check: true` (self-checks only, never the API) scores and stores nothing.
+- **Version guard.** The serving file must name the live recipe and version, and a tree file's features must equal
+  the serving file's. An endpoint's reply names its production variant `v<N>`. Any difference refuses the event with
+  both versions in words (`ErrMismatch`), counts it as `not_served` and forgets its dedup mark.
+- **Endpoints (`services/internal/models/endpoints`, `services/cmd/endpoints`, `infra/lib/endpoints.ts`).** The
+  Lambda `ceap-<stage>-endpoints` runs after a move (`mr.EndpointsAfterMove`), every 15 minutes and at 00:01 UTC.
+  An endpoint exists while the live champion is a SageMaker network and the score block's `serving` is `online`.
+  Create: reserve the day's hours at the gate (kind `endpoint`, record `RECIPE#<id>` / `ENDPOINT#COST`), then a
+  model, three alarms and a config of `ml.m5.large`, tagged `ceap:recipe` and `ceap:model-version`. Update:
+  blue/green (`ALL_AT_ONCE`, 300 s bake) when the quota left holds the fleet again, else rolling one instance at a
+  time; `AutoRollbackConfiguration` names the new version's alarms (`Invocation5XXErrors` sum 5 in a minute,
+  `ModelLatency` p99 2 s and `OverheadLatency` p99 1 s over three minutes). A rolled-back version is recorded and
+  tried again after 30 minutes. In service: scaling 1 to the smaller of 4 and the quota left, by invocations per
+  instance; older configs, models and alarms deleted. No live model or no online serving: the endpoint is deleted
+  and its reservation settled at the hours used. The record is `RECIPE#<id>` / `ENDPOINT`.
 
 #### Registry and health (lane R)
 

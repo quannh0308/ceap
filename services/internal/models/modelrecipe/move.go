@@ -15,6 +15,8 @@ import (
 	"github.com/aws/aws-sdk-go-v2/feature/dynamodb/attributevalue"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb/types"
+	"github.com/aws/aws-sdk-go-v2/service/lambda"
+	lambdatypes "github.com/aws/aws-sdk-go-v2/service/lambda/types"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/oklog/ulid/v2"
 )
@@ -266,4 +268,20 @@ func (s *Store) ApplyRemedy(ctx context.Context, r Recipe, mode, by, reason stri
 	}
 	rec, err := s.Move(ctx, MoveRequest{RecipeID: r.RecipeID, Kind: MoveAccept, To: Pointer{RecipeVersion: n, ModelVersion: live.Champion.Version}, By: by, Reason: reason})
 	return RemedyResult{Version: n, Move: &rec}, err
+}
+
+// EndpointsAfterMove is the post-move hook that asks the endpoints function to follow a move, without waiting for it:
+// LIVE is written first, and the endpoint catches up. No function name gives a hook that does nothing.
+func EndpointsAfterMove(inv Invoker, function string) PostMoveHook {
+	return func(ctx context.Context, recipeID string, rec MoveRecord) error {
+		if function == "" || inv == nil {
+			return nil
+		}
+		body, err := json.Marshal(map[string]string{"recipeId": recipeID, "move": rec.SK})
+		if err != nil {
+			return err
+		}
+		_, err = inv.Invoke(ctx, &lambda.InvokeInput{FunctionName: aws.String(function), InvocationType: lambdatypes.InvocationTypeEvent, Payload: body})
+		return err
+	}
 }

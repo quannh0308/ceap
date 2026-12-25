@@ -1,6 +1,7 @@
 package recipeevents
 
 import (
+	"cmp"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -24,11 +25,15 @@ const (
 	StateScored    = "scored"
 	StateDuplicate = "duplicate"
 	StateRefused   = "refused"
+	// StateChecked is a check event's answer: scored, with nothing stored, sent or started.
+	StateChecked = "checked"
 
 	ReasonOptedOut = "opted_out"
-	Window         = 24 * time.Hour
-	maxIDLength    = 200
-	maxCached      = 16
+	// ReasonNotServed is a SageMaker version that could not score the event as the live version.
+	ReasonNotServed = "not_served"
+	Window          = 24 * time.Hour
+	maxIDLength     = 200
+	maxCached       = 16
 )
 
 var (
@@ -40,6 +45,9 @@ type Event struct {
 	EventID string         `json:"eventId"`
 	UnitKey string         `json:"unitKey"`
 	Record  map[string]any `json:"record,omitempty"`
+	// Check scores the event and stops: no dedup mark, no stored score, no flow. Self-checks send it to compare the
+	// event score with the batch score of the same row; the API never sets it.
+	Check bool `json:"check,omitempty"`
 }
 
 type Result struct {
@@ -48,6 +56,10 @@ type Result struct {
 	RunID        string  `json:"runId,omitempty"`
 	ModelVersion int     `json:"modelVersion,omitempty"`
 	Score        float64 `json:"score,omitempty"`
+	// Chance is the calibrated score of a SageMaker version, the value its batch scores hold.
+	Chance float64 `json:"chance,omitempty"`
+
+	why string
 }
 
 type Recipes interface {
@@ -87,9 +99,13 @@ type Lane struct {
 	Flows   Flows
 	Counter Counter
 	Now     func() time.Time
+	// SageMaker serves versions trained on SageMaker; nil makes one from the function's AWS config on first use.
+	SageMaker SageMakerServer
 
 	mu     sync.Mutex
 	models map[string]*registry.Ensemble
+	smOnce sync.Once
+	smErr  error
 }
 
 func (l *Lane) Handle(ctx context.Context, family, recipeID string, e Event) (Result, error) {
@@ -104,6 +120,13 @@ func (l *Lane) Handle(ctx context.Context, family, recipeID string, e Event) (Re
 		return l.finish(ctx, recipeID, Result{State: StateRefused, Reason: reason}, "not_reactive"), nil
 	}
 	now := l.Now().UTC()
+	if e.Check {
+		res, err := l.check(ctx, r, live, e, now)
+		if err != nil {
+			return Result{}, err
+		}
+		return l.finish(ctx, recipeID, res, ""), nil
+	}
 	fresh, err := l.Seen.MarkSeen(ctx, recipeID, e.EventID, now)
 	if err != nil {
 		return Result{}, err
@@ -117,7 +140,12 @@ func (l *Lane) Handle(ctx context.Context, family, recipeID string, e Event) (Re
 	}
 	reason := ""
 	if res.State == StateRefused {
-		reason = ReasonOptedOut
+		reason = cmp.Or(res.why, ReasonOptedOut)
+	}
+	if res.why == ReasonNotServed {
+		if err := l.Seen.Forget(ctx, recipeID, e.EventID); err != nil {
+			return Result{}, err
+		}
 	}
 	return l.finish(ctx, recipeID, res, reason), nil
 }
@@ -174,24 +202,70 @@ func (l *Lane) score(ctx context.Context, r mr.Recipe, live mr.Live, e Event, no
 	if out[e.UnitKey] {
 		return Result{State: StateRefused, Reason: "the person opted out; nothing was scored"}, nil
 	}
-	model, err := l.model(ctx, live.Champion)
-	if err != nil {
-		return Result{}, err
-	}
 	values := numbers(e.Record)
-	row, _ := registry.MergeFeatures(model.Features, nil, values)
-	score := model.Predict(row)
+	got, err := l.scoreLive(ctx, r, live, e, now)
+	if err != nil || got.refused != "" {
+		return Result{State: StateRefused, Reason: got.refused, why: ReasonNotServed}, err
+	}
 	in := mr.FlowInput{RecipeID: r.RecipeID, Flow: mr.FlowScore, RecipeVersion: live.RecipeVersion, ModelVersion: live.Champion.Version,
 		RunID: RunID(r.RecipeID, e.EventID, now), RunDay: now.Format("2006-01-02"), Mode: mr.ModeRun, Trigger: mr.TriggerEvent}
 	in.Resume = &mr.Resume{RunID: in.RunID, Block: mr.BlockFilter}
-	if err := l.writeScores(ctx, r, in, e.UnitKey, score, values, now); err != nil {
+	if err := l.writeScores(ctx, r, in, e.UnitKey, got.picked(), values, now); err != nil {
 		return Result{}, err
 	}
 	if err := l.Flows.StartFlow(ctx, in); err != nil {
 		return Result{}, err
 	}
-	return Result{State: StateScored, Reason: fmt.Sprintf("scored %.4f with model %d; run %s filters and sends it", score, live.Champion.Version, in.RunID),
-		RunID: in.RunID, ModelVersion: live.Champion.Version, Score: score}, nil
+	return Result{State: StateScored, Reason: fmt.Sprintf("scored %.4f with model %d; run %s filters and sends it", got.picked(), live.Champion.Version, in.RunID),
+		RunID: in.RunID, ModelVersion: live.Champion.Version, Score: got.score, Chance: got.chance}, nil
+}
+
+// liveScore is the live champion's answer to one event: its score, the calibrated chance of a SageMaker version, or
+// why it refused.
+type liveScore struct {
+	score, chance float64
+	sageMaker     bool
+	words         string
+	refused       string
+}
+
+// picked is the value the event's run picks from, as the batch run of the same version would: the chance of a
+// SageMaker version, today's score of a Glue tree version.
+func (s liveScore) picked() float64 {
+	if s.sageMaker {
+		return s.chance
+	}
+	return s.score
+}
+
+// scoreLive is the live champion's score of one event. A version SageMaker trained goes through recipefeatures, with
+// its codes, clock, history and calibrator; a refusal comes back in words. A Glue tree version keeps today's path:
+// the record's numbers into its trees.
+func (l *Lane) scoreLive(ctx context.Context, r mr.Recipe, live mr.Live, e Event, now time.Time) (liveScore, error) {
+	m, sm, err := l.sageMakerModel(ctx, r.RecipeID, live.Champion.Version)
+	if err != nil {
+		return liveScore{}, err
+	}
+	if sm {
+		return l.serveSageMaker(ctx, r, m, e, now)
+	}
+	model, err := l.model(ctx, live.Champion)
+	if err != nil {
+		return liveScore{}, err
+	}
+	row, _ := registry.MergeFeatures(model.Features, nil, numbers(e.Record))
+	return liveScore{score: model.Predict(row)}, nil
+}
+
+// check answers a check event: the live score, and nothing stored, sent or started.
+func (l *Lane) check(ctx context.Context, r mr.Recipe, live mr.Live, e Event, now time.Time) (Result, error) {
+	got, err := l.scoreLive(ctx, r, live, e, now)
+	if err != nil || got.refused != "" {
+		return Result{State: StateRefused, Reason: got.refused, why: ReasonNotServed}, err
+	}
+	words := cmp.Or(got.words, fmt.Sprintf("model %d scored the event", live.Champion.Version))
+	return Result{State: StateChecked, Reason: "checked: " + words + "; nothing was stored or sent", ModelVersion: live.Champion.Version,
+		Score: got.score, Chance: got.chance}, nil
 }
 
 // RunID names the run of one event; the day keeps a repeat after the dedup window apart from the first.

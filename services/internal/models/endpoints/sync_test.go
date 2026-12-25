@@ -1,0 +1,400 @@
+package endpoints
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/smapi"
+)
+
+type fakeEndpoint struct {
+	status, config, pending string
+	instances               int
+}
+
+// fakeAWS is SageMaker, Application Auto Scaling and CloudWatch alarms in memory.
+type fakeAWS struct {
+	endpoints map[string]*fakeEndpoint
+	configs   map[string]string
+	models    map[string]bool
+	alarms    map[string]bool
+	scaled    map[string]int
+	updates   []map[string]any
+	calls     []string
+}
+
+func newFake() *fakeAWS {
+	return &fakeAWS{endpoints: map[string]*fakeEndpoint{}, configs: map[string]string{}, models: map[string]bool{}, alarms: map[string]bool{}, scaled: map[string]int{}}
+}
+
+func asMap(in any) map[string]any {
+	raw, _ := json.Marshal(in)
+	out := map[string]any{}
+	_ = json.Unmarshal(raw, &out)
+	return out
+}
+
+func fill(out, v any) error {
+	if out == nil {
+		return nil
+	}
+	raw, _ := json.Marshal(v)
+	return json.Unmarshal(raw, out)
+}
+
+func notFound(what string) error {
+	return &smapi.Error{Type: "ValidationException", Message: "Could not find " + what}
+}
+
+func (f *fakeAWS) Call(_ context.Context, op string, in, out any) error {
+	f.calls = append(f.calls, op)
+	m := asMap(in)
+	if done, err := f.endpointCall(op, m, out); done {
+		return err
+	}
+	return f.otherCall(op, m, out)
+}
+
+func named[V any](m map[string]V, field string) []map[string]string {
+	var list []map[string]string
+	for n := range m {
+		list = append(list, map[string]string{field: n})
+	}
+	return list
+}
+
+func text(m map[string]any, k string) string {
+	s, _ := m[k].(string)
+	return s
+}
+
+func (f *fakeAWS) endpointCall(op string, m map[string]any, out any) (bool, error) {
+	str := func(k string) string { return text(m, k) }
+	switch op {
+	case "DescribeEndpoint":
+		e := f.endpoints[str("EndpointName")]
+		if e == nil {
+			return true, notFound("endpoint")
+		}
+		return true, fill(out, map[string]any{"EndpointArn": "arn:aws:sagemaker:r:a:endpoint/" + str("EndpointName"), "EndpointStatus": e.status,
+			"EndpointConfigName": e.config, "ProductionVariants": []map[string]any{{"VariantName": f.configs[e.config], "CurrentInstanceCount": e.instances}}})
+	case "DescribeEndpointConfig":
+		return true, fill(out, map[string]any{"ProductionVariants": []map[string]any{{"InstanceType": Instance}}})
+	case "DescribeTrainingJob":
+		return true, fill(out, map[string]any{"RoleArn": "arn:role/fam", "ModelArtifacts": map[string]string{"S3ModelArtifacts": "s3://b/model.tar.gz"}})
+	case "CreateModel":
+		f.models[str("ModelName")] = true
+	case "CreateEndpointConfig":
+		v := m["ProductionVariants"].([]any)[0].(map[string]any)
+		f.configs[str("EndpointConfigName")] = v["VariantName"].(string)
+	case "CreateEndpoint":
+		f.endpoints[str("EndpointName")] = &fakeEndpoint{status: "Creating", pending: str("EndpointConfigName"), instances: 1}
+	case "UpdateEndpoint":
+		e := f.endpoints[str("EndpointName")]
+		e.status, e.pending = "Updating", str("EndpointConfigName")
+		f.updates = append(f.updates, m)
+	case "DeleteEndpoint":
+		if f.endpoints[str("EndpointName")] == nil {
+			return true, notFound("endpoint")
+		}
+		delete(f.endpoints, str("EndpointName"))
+	default:
+		return false, nil
+	}
+	return true, nil
+}
+
+func (f *fakeAWS) otherCall(op string, m map[string]any, out any) error {
+	str := func(k string) string { return text(m, k) }
+	switch op {
+	case "ListEndpoints":
+		var list []map[string]string
+		for n := range f.endpoints {
+			list = append(list, map[string]string{"EndpointName": n})
+		}
+		return fill(out, map[string]any{"Endpoints": list})
+	case "ListEndpointConfigs":
+		return fill(out, map[string]any{"EndpointConfigs": named(f.configs, "EndpointConfigName")})
+	case "ListModels":
+		return fill(out, map[string]any{"Models": named(f.models, "ModelName")})
+	case "DeleteEndpointConfig":
+		delete(f.configs, str("EndpointConfigName"))
+	case "DeleteModel":
+		delete(f.models, str("ModelName"))
+	case "PutMetricAlarm":
+		f.alarms[str("AlarmName")] = true
+	case "DescribeAlarms":
+		return fill(out, map[string]any{"MetricAlarms": named(f.alarms, "AlarmName")})
+	case "DeleteAlarms":
+		for _, n := range m["AlarmNames"].([]any) {
+			delete(f.alarms, n.(string))
+		}
+	case "RegisterScalableTarget":
+		f.scaled[str("ResourceId")] = int(m["MaxCapacity"].(float64))
+	case "DeregisterScalableTarget":
+		delete(f.scaled, str("ResourceId"))
+	case "AddTags", "PutScalingPolicy":
+	default:
+		return fmt.Errorf("the fake has no %s", op)
+	}
+	return nil
+}
+
+// settle finishes the endpoint's pending change; rollback ends an update on the old config.
+func (f *fakeAWS) settle(name string, rollback bool) {
+	e := f.endpoints[name]
+	if !rollback {
+		e.config = e.pending
+	}
+	e.status, e.pending = "InService", ""
+}
+
+type fakeRecipes struct {
+	live   mr.Live
+	body   string
+	models map[int]mr.Model
+}
+
+func (r *fakeRecipes) GetLive(context.Context, string) (mr.Live, error) { return r.live, nil }
+func (r *fakeRecipes) GetVersion(context.Context, string, int) (mr.Version, error) {
+	return mr.Version{Body: r.body}, nil
+}
+func (r *fakeRecipes) GetModel(_ context.Context, _ string, n int) (mr.Model, error) {
+	m, ok := r.models[n]
+	if !ok {
+		return m, mr.ErrNotFound
+	}
+	return m, nil
+}
+
+type memState struct{ recs map[string]Record }
+
+func (m *memState) Get(_ context.Context, id string) (Record, error) { return m.recs[id], nil }
+func (m *memState) Put(_ context.Context, r Record) error            { m.recs[r.RecipeID] = r; return nil }
+func (m *memState) LiveRecipes(context.Context) ([]string, error)    { return []string{"rev"}, nil }
+func (m *memState) OwnerUnit(context.Context, string) (string, error) {
+	return "u_team", nil
+}
+
+type memGate struct {
+	reserved map[string]float64
+	settled  map[string]float64
+	refuse   bool
+	n        int
+}
+
+func (g *memGate) Reserve(_ context.Context, unit, _ string, usd float64, minutes int, _ string) (string, error) {
+	if g.refuse {
+		return "", &Refused{Message: "the stage compute budget has 0.10 USD left"}
+	}
+	if unit != "u_team" || minutes <= 0 {
+		return "", fmt.Errorf("bad reservation %s %d", unit, minutes)
+	}
+	g.n++
+	id := fmt.Sprintf("res-%d", g.n)
+	g.reserved[id] = usd
+	return id, nil
+}
+
+func (g *memGate) Settle(_ context.Context, id string, usd float64, _, _ string) error {
+	g.settled[id] = usd
+	return nil
+}
+
+type quotas int
+
+func (q quotas) EndpointQuota(context.Context, string) (int, error) { return int(q), nil }
+
+const reactiveBody = `{"schema":1,"recipeId":"rev","title":"t","family":"reviews","table":"reviews","purpose":"classify",
+"unit":{"kind":"customer","key":["customer_id"]},"blocks":{"score":{"source":"default","version":1,"settings":{"serving":"online"}}}}`
+
+type rig struct {
+	aws     *fakeAWS
+	recipes *fakeRecipes
+	state   *memState
+	gate    *memGate
+	s       *Syncer
+	now     time.Time
+}
+
+func network(v int) mr.Model {
+	return mr.Model{Version: v, Made: mr.Made{Backend: mr.BackendSageMaker, Learner: mr.LearnerFinetune, JobArn: "arn:job/ceap-dev-r-ft"}}
+}
+
+func newRig(quota int) *rig {
+	g := &rig{aws: newFake(), state: &memState{recs: map[string]Record{}}, gate: &memGate{reserved: map[string]float64{}, settled: map[string]float64{}},
+		now: time.Date(2026, 12, 25, 18, 0, 0, 0, time.UTC)}
+	g.recipes = &fakeRecipes{body: reactiveBody, live: mr.Live{RecipeVersion: 1, Champion: mr.ModelRef{Version: 1}},
+		models: map[int]mr.Model{1: network(1), 2: network(2), 3: {Version: 3, Made: mr.Made{Backend: mr.BackendSageMaker, Learner: mr.LearnerXGBoost}}}}
+	g.s = &Syncer{SM: g.aws, Scaling: g.aws, Alarms: g.aws, Recipes: g.recipes, State: g.state, Gate: g.gate, Quotas: quotas(quota), Stage: "dev",
+		Image: "img@sha256:x", Network: Network{Subnets: []string{"s1"}, Groups: []string{"g1"}}, Now: func() time.Time { return g.now }}
+	return g
+}
+
+func (g *rig) sync(t *testing.T) Report {
+	t.Helper()
+	rep, err := g.s.Sync(context.Background(), "rev")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rep
+}
+
+func TestAMoveCreatesTheEndpointThenAnUpdateFollowsItBlueGreen(t *testing.T) {
+	g := newRig(30)
+	if rep := g.sync(t); rep.Action != ActionCreated || rep.Endpoint != "ceap-dev-rev" {
+		t.Fatalf("%+v", rep)
+	}
+	if len(g.gate.reserved) != 1 || g.gate.reserved["res-1"] <= 0 {
+		t.Fatalf("the endpoint's hours must be reserved before it starts: %v", g.gate.reserved)
+	}
+	if rep := g.sync(t); rep.Action != ActionWaiting {
+		t.Fatalf("while creating: %+v", rep)
+	}
+	g.aws.settle("ceap-dev-rev", false)
+	if rep := g.sync(t); rep.Action != ActionServing || !strings.Contains(rep.Words, "serves model version 1") {
+		t.Fatalf("%+v", rep)
+	}
+	if g.aws.scaled["endpoint/ceap-dev-rev/variant/v1"] != MaxInstances {
+		t.Fatalf("autoscaling runs 1 to 4 when the quota allows: %v", g.aws.scaled)
+	}
+	g.checkBlueGreenUpdate(t)
+}
+
+func (g *rig) checkBlueGreenUpdate(t *testing.T) {
+	t.Helper()
+	g.recipes.live.Champion = mr.ModelRef{Version: 2}
+	rep := g.sync(t)
+	if rep.Action != ActionUpdating || !strings.Contains(rep.Words, "blue/green") {
+		t.Fatalf("%+v", rep)
+	}
+	upd := g.aws.updates[0]["DeploymentConfig"].(map[string]any)
+	alarms := upd["AutoRollbackConfiguration"].(map[string]any)["Alarms"].([]any)
+	if upd["BlueGreenUpdatePolicy"] == nil || len(alarms) != 3 || !g.aws.alarms[AlarmName("ceap-dev-rev", 2, "errors")] {
+		t.Fatalf("the update is blue/green and rolled back by the three alarms of version 2: %v %v", upd, g.aws.alarms)
+	}
+	if _, ok := g.aws.scaled["endpoint/ceap-dev-rev/variant/v1"]; ok {
+		t.Fatal("autoscaling must be taken off before the update")
+	}
+	g.aws.settle("ceap-dev-rev", false)
+	if rep := g.sync(t); rep.Action != ActionServing || g.state.recs["rev"].Serving != 2 {
+		t.Fatalf("%+v %+v", rep, g.state.recs["rev"])
+	}
+	for name := range g.aws.alarms {
+		if versionOf(name) != 2 {
+			t.Fatalf("the old version's alarm %s was not deleted", name)
+		}
+	}
+	for name := range g.aws.configs {
+		if versionOf(name) != 2 {
+			t.Fatalf("the old version's config %s was not deleted", name)
+		}
+	}
+}
+
+func TestAnUpdateThatRolledBackIsSaidAndWaitsBeforeTheNextTry(t *testing.T) {
+	g := newRig(30)
+	g.sync(t)
+	g.aws.settle("ceap-dev-rev", false)
+	g.sync(t)
+	g.recipes.live.Champion = mr.ModelRef{Version: 2}
+	g.sync(t)
+	g.aws.settle("ceap-dev-rev", true)
+	rep := g.sync(t)
+	if rep.Action != ActionRolled || !strings.Contains(rep.Words, "still serves model version 1") || !strings.Contains(rep.Words, "update to version 2 rolled back") {
+		t.Fatalf("%+v", rep)
+	}
+	if rep := g.sync(t); rep.Action != ActionWaiting || len(g.aws.updates) != 1 {
+		t.Fatalf("a rolled-back version waits: %+v, %d updates", rep, len(g.aws.updates))
+	}
+	g.now = g.now.Add(RetryAfterRollbackMinutes*time.Minute + time.Minute)
+	if rep := g.sync(t); rep.Action != ActionUpdating || len(g.aws.updates) != 2 {
+		t.Fatalf("after the wait it tries again: %+v", rep)
+	}
+}
+
+func TestWithNoQuotaForACopyTheUpdateIsRolling(t *testing.T) {
+	g := newRig(1)
+	g.sync(t)
+	g.aws.settle("ceap-dev-rev", false)
+	g.sync(t)
+	g.recipes.live.Champion = mr.ModelRef{Version: 2}
+	if rep := g.sync(t); !strings.Contains(rep.Words, "rolling") || g.aws.updates[0]["DeploymentConfig"].(map[string]any)["RollingUpdatePolicy"] == nil {
+		t.Fatalf("%+v", rep)
+	}
+}
+
+func TestARetireDeletesTheEndpointAndSettlesItsHours(t *testing.T) {
+	g := newRig(30)
+	g.sync(t)
+	g.aws.settle("ceap-dev-rev", false)
+	g.sync(t)
+	g.now = g.now.Add(2 * time.Hour)
+	g.recipes.live.Champion = mr.ModelRef{}
+	rep := g.sync(t)
+	if rep.Action != ActionDeleted || g.aws.endpoints["ceap-dev-rev"] != nil {
+		t.Fatalf("%+v", rep)
+	}
+	if got := g.gate.settled["res-1"]; got <= 0 || got >= g.gate.reserved["res-1"] {
+		t.Fatalf("the reservation is settled at the hours used: settled %v of %v", got, g.gate.reserved["res-1"])
+	}
+	g.sync(t)
+	if len(g.aws.configs) != 0 || len(g.aws.models) != 0 || len(g.aws.alarms) != 0 {
+		t.Fatalf("leftovers: %v %v %v", g.aws.configs, g.aws.models, g.aws.alarms)
+	}
+}
+
+func TestATreeChampionOrABatchRecipeHasNoEndpoint(t *testing.T) {
+	g := newRig(30)
+	g.recipes.live.Champion = mr.ModelRef{Version: 3}
+	if rep := g.sync(t); rep.Action != ActionNone || len(g.aws.endpoints) != 0 {
+		t.Fatalf("%+v", rep)
+	}
+	g = newRig(30)
+	g.recipes.body = strings.Replace(reactiveBody, `"serving":"online"`, `"serving":"batch"`, 1)
+	if rep := g.sync(t); rep.Action != ActionNone || len(g.aws.endpoints) != 0 {
+		t.Fatalf("%+v", rep)
+	}
+}
+
+func TestABudgetRefusalStartsNoEndpoint(t *testing.T) {
+	g := newRig(30)
+	g.gate.refuse = true
+	rep := g.sync(t)
+	if rep.Action != ActionRefused || !strings.Contains(rep.Words, "0.10 USD left") || len(g.aws.endpoints) != 0 {
+		t.Fatalf("%+v", rep)
+	}
+}
+
+func TestADayRolloverSettlesAndReservesAgain(t *testing.T) {
+	g := newRig(30)
+	g.sync(t)
+	g.aws.settle("ceap-dev-rev", false)
+	g.sync(t)
+	g.now = g.now.Add(8 * time.Hour)
+	g.sync(t)
+	if len(g.gate.reserved) != 2 || g.gate.settled["res-1"] <= 0 || g.state.recs["rev"].Reservation != "res-2" {
+		t.Fatalf("reserved %v settled %v rec %+v", g.gate.reserved, g.gate.settled, g.state.recs["rev"])
+	}
+}
+
+func TestNamesFitSageMakerAndOnlyOwnNamesAreCleaned(t *testing.T) {
+	long := strings.Repeat("a", 70)
+	if n := Name("dev", long); len(n) > maxName {
+		t.Fatalf("%s is %d characters", n, len(n))
+	}
+	e := Name("dev", "rev")
+	c := VersionName(e, 12, "x")
+	if !Owns(e, c) || versionOf(c) != 12 || Owns(e, VersionName(Name("dev", "rev-v2"), 3, "x")) {
+		t.Fatalf("ownership of %s", c)
+	}
+	long = Name("dev", strings.Repeat("b", 56))
+	if c := VersionName(long, 7, "x"); len(c) > maxName || !Owns(long, c) {
+		t.Fatalf("%s (%d)", c, len(c))
+	}
+}
