@@ -40,6 +40,7 @@ func Tasks() map[string]runner.TaskFunc {
 		TaskEmbed:        runEmbed,
 		TaskJudge:        runJudgeCandidates,
 		TaskAppSageMaker: runAppSageMaker,
+		TaskAppScores:    copyAppScores,
 		TaskAppEndpoint:  runAppEndpoint,
 	}
 }
@@ -147,7 +148,9 @@ func trainAppCandidate(ctx context.Context, b *runner.BlockInput, ref *mr.AppRef
 	if ba.Runtime != app.RuntimeSageMaker || ba.SageMaker == nil {
 		return runner.CandidateTask{}, permanent("the train block's app %s is a %s app; only a sagemaker app trains beside CEAP's own candidate", ref.App, ba.Runtime)
 	}
-	return appCandidate(b, ba, ref, hours), nil
+	t := appCandidate(b, ba, ref, hours)
+	t.Family = b.Recipe.Family
+	return t, nil
 }
 
 func candidateTask(b *runner.BlockInput, c mr.Candidate, hours float64) (runner.CandidateTask, error) {

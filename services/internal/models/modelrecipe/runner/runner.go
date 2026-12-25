@@ -86,6 +86,8 @@ type CandidateTask struct {
 	Pool     string         `json:"pool,omitempty"`
 	Step     string         `json:"step"`
 	Job      map[string]any `json:"job,omitempty"`
+	// Family is the recipe's family, kept on the item when a task replaces Job with the request it checked.
+	Family string `json:"family,omitempty"`
 }
 
 // TaskFunc runs one Map task that is not a SageMaker integration: a fixture fit, a slot, a transform or an app call.

@@ -16,6 +16,7 @@ export const CAPACITY_ERRORS = ['SageMaker.ResourceLimitExceededException', 'Sag
 export const TRAIN_JOB_TASK = 'sagemaker_train';
 export const EMBED_TASK = 'embed';
 export const APP_TRAIN_TASK = 'app_sagemaker';
+export const APP_SCORES_TASK = 'app_scores';
 /**
  * TRAIN_FIT is a finished training job's fit: its billable seconds when the job reports them as a number, else its
  * end time less its start time (epoch seconds or ISO text), else 0; billableSource says which one, and the cost is
@@ -195,7 +196,7 @@ export class CandidateStates extends Construct {
       },
     });
     trainJob.addCatch(failedFit, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
-    trainJob.next(this.releaseSlot('ReleaseSlot', 'SlotHeld', settleFit));
+    trainJob.next(this.appScores(this.releaseSlot('ReleaseSlot', 'SlotHeld', settleFit), failedFit));
     const task = tasks.LambdaInvoke.jsonata(this, 'CandidateTask', {
       lambdaFunction: this.blockRun,
       payload: sfn.TaskInput.fromObject({ op: 'task', task: '{% $item.task %}', candidate: '{% $item %}', input: '{% $input %}', execution: '{% $exec %}' }),
@@ -238,6 +239,21 @@ export class CandidateStates extends Construct {
   }
 
   /** appJob trains an app candidate with the job its blockrun task checked (isolated, its install's role) in the same training job state. */
+  /** appScores copies a trained app's scores to its candidate's scoresKey, or marks it failed when it wrote none. */
+  private appScores(next: sfn.IChainable, failedFit: sfn.IChainable): sfn.IChainable {
+    const copy = tasks.LambdaInvoke.jsonata(this, 'AppScores', {
+      lambdaFunction: this.blockRun,
+      payload: sfn.TaskInput.fromObject({ op: 'task', task: APP_SCORES_TASK, candidate: '{% $item %}', input: '{% $input %}', execution: '{% $exec %}' }),
+      assign: { fit: '{% $merge([$fit, $states.result.Payload.result]) %}' },
+      retryOnServiceExceptions: true,
+    });
+    copy.addCatch(failedFit, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
+    copy.next(next);
+    return new sfn.Choice(this, 'AppTrained', { queryLanguage: sfn.QueryLanguage.JSONATA })
+      .when(sfn.Condition.jsonata(`{% $item.task = '${APP_TRAIN_TASK}' %}`), copy)
+      .otherwise(next);
+  }
+
   private appJob(trainJob: sfn.IChainable): sfn.IChainable {
     return sfn.Pass.jsonata(this, 'AppJob', { assign: { item: "{% $merge([$item, {'job': $fit.job}]) %}" } }).next(trainJob);
   }

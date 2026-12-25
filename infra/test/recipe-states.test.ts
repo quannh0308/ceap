@@ -172,3 +172,10 @@ test('a finished training job whose billable time is null or absent is still a f
   const bare = await run({});
   expect([bare.status, bare.billableS, bare.billableSource, bare.costUsd]).toEqual(['fit', 0, 'none', 0]);
 });
+
+test('an app candidate copies its scores where the judge reads them before it settles', () => {
+  const d = definition('train');
+  expect(d).toContain("$item.task = 'app_sagemaker'");
+  expect(d).toMatch(/AppScores[^{}]{1,12}\{[^]*app_scores/);
+  expect(d).toContain('$merge([$fit, $states.result.Payload.result])');
+});

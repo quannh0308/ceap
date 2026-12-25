@@ -367,6 +367,10 @@ is no other way for the app to win. A train block that names an app may not pin 
 protected block (judge, accept, arm, store, monitor, promote and the rest) still refuses an app. A train run is
 refused before anything starts when the bundle does not fill the train block with `runtime: sagemaker`, or when
 the stage has no app boundary or data key, since then the job could not run isolated in its own install's role.
+When the app's job ends, CEAP reads `scores/calibration.parquet` and `scores/test.parquet` out of the job's output
+archive and copies them to the candidate's scores folder, `sagemaker/<family>/<run>/candidates/app/scores/`, where
+the judge step reads every candidate's scores. An app that wrote either file nowhere is a failed candidate whose
+reason names the missing file.
 
 **An endpoint app** (`runtime: sagemaker-endpoint`) fills the score block with an endpoint you run in the same
 account. Tag it `ceap-app` so CEAP may call it; CEAP only invokes it and never creates, updates or deletes it. Each
