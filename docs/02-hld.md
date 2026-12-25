@@ -1906,6 +1906,17 @@ Lane Q fills this.
   cause (a SageMaker or Lambda error dump) is worded by `failure_words` in `blocks/judge_step.py` before the candidate
   row, the card and the judge sentence are written, and an endpoint call that fails at save or upload says why in
   words (`endpointcall.callWords`), with the AWS text in the log.
+- **The raw text is in the stage's log first.** Wherever CEAP words or scrubs an error for the owner, it writes the
+  full raw error to the stage's log once before, so "the stage's logs have the details" is true. `runner.Handle`
+  logs every block error whose owner words were scrubbed or chosen by CEAP ("recipe block failed; the owner reads it
+  in words", with recipe, run, flow, block, op and the raw text; `BlockPermanent.RawText` is its `Cause` or its
+  words before the scrub), which covers `collect`, the main-input read, `classify`'s unexpected errors and every
+  other runner op. The finish step logs a Step Functions cause it rewords ("recipe run failed on a raw error", with
+  the block that stopped). `writeError` logs a 4xx whose message the read rule rewords ("request refused; the reply
+  reads it in words"), and 5xx as before. The endpoint call and the judge job log their raw text the same way.
+  `TestEveryScrubbedBlockErrorIsLoggedRawFirst`, `TestARunFailureTheOwnerReadsInWordsIsLoggedRawWithItsBlock` and
+  `TestARefusalTheReplyScrubsIsLoggedRawFirst` fail when any of these log lines is removed. Text stored before this
+  rule keeps its raw form in its own record (the run row or the S3 output), which the read rule scrubs on the way out.
 - **One read rule for every reply.** `withOwnerWords` wraps the whole API handler, so every JSON reply of every route,
   including routes added later, passes through it (`TestTheHandlerAppliesTheReadRuleToAReplyNoHandlerScrubbed` fails
   when `NewHandler` stops wrapping): the fields that carry the owner's words (`reason`, `sentence`,
