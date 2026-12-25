@@ -123,7 +123,11 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
   content hash; a personal value in a text is masked first and the rest embedded; each column gets groups, languages
   and an `embedding_share` drift item.
 - SageMaker training: planned.
-- Backend rule, split and judge step: planned.
+- Backend rule, split and judge step (built 2026-12-25): one rule reads only the purpose, the input kinds, the label's
+  number of values and the sizes, and picks today's Glue flow or the candidates; data with no event time splits by a
+  seeded hash of each object; one judge step judges every candidate with today's gate code on the same test rows,
+  folds small classes of a multi-class label into `other`, fails a media model whose label sits in the file's own
+  columns, and keeps a more complex candidate only when it is clearly better; every version gets a card.
 - Serving SageMaker versions: planned.
 - Registry and health (built on develop, waiting on its wiring): SageMaker model packages follow CEAP's live model and a console change is set back; a data version lists its models; recipe models get health records, with embedding drift for text, images and video; the model page reads a version's card first.
 - Customer SageMaker apps (code built 2026-12-25, waiting for the stack wiring): your own SageMaker training image runs

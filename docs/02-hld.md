@@ -1477,6 +1477,46 @@ Lane K fills this.
   is the object `key` for segment rows, else the entity key, so every segment of one object lands in one window.
   `split_frame` (pandas, Python 3.9-safe for the SageMaker images) and `spark_windows` (Glue export) give the same
   windows. The caller names the columns by role, so a renamed table splits the same way.
+- **Backend rule (`services/internal/models/modelrecipe/backend.go`, `PickBackend`).** A pure function of
+  `RuleInput` (purpose, input kinds, label rows before sampling, their bytes with embedding columns, a two-value
+  label or not, and the pins); it reads no name. Tabular, two-value and within 5,000,000 rows and 2 GB: today's Glue
+  flow, no Map. Tabular otherwise: `xgboost` (`kmeans` for segment) on SageMaker. Any other kind, by purpose:
+  classify and rank get `xgboost` on the tabular inputs alone when the recipe has any (Glue when that part fits,
+  else SageMaker), then `embed_xgboost` and `finetune` on SageMaker; segment gets `kmeans` on the tabular inputs,
+  then `embed_kmeans`; forecast gets `embed_xgboost` only and refuses image and video. Candidates come simplest
+  first. A pin narrows the list and is refused with its reason when nothing is left. The choice and one sentence of
+  why go into the train output as `backend.json`.
+- **Judge step (`jobs/src/ceap_jobs/blocks/judge_step.py`, recipe job entry `judge`).** Reads the window export
+  (`<exportKey>/manifest.json` and `{train,calibration,test}/` parquet, every row with `row_id` and `label`) and each
+  candidate's `scoresKey/{calibration,test}.parquet` (`row_id` and `raw`, or one column per class). A missing,
+  extra, repeated or not finite score fails the candidate with the counts (`blocks/candidates.py`). The manifest
+  fields it reads are `purpose`, `kinds`, `classes` (three or more values), `split`, `rule`, `metadata` (the
+  objects' own columns), `baseline` (forecast) and `k` (rank). Per purpose, all with today's code imported
+  read-only: a two-value label by `fit_isotonic` on calibration, `build_rule` and `apply_rule`, `build_cells`,
+  `judge_cells` and `decide`; rank by `train.job.evaluate_candidate` and `measure_ece` against the rule's order at the
+  budget (gain at least 0.02, calibration error at most 0.05); segment by the mean ARI over the candidate's split
+  seeds (at least 0.8); forecast by WAPE gain over the export's baseline (at least 0.10). A Glue candidate is
+  re-scored on the export's test window from its `trees.json` and calibrator with today's `score_rows`.
+- **Multi-class gate (`jobs/src/ceap_jobs/trust/multiclass.py`).** 3 to 50 values. A class with fewer than 500 train
+  or 100 test rows folds into `other`, kept only if it meets the same minimums; fewer than 2 classes left refuses
+  the run with the counts. Per-class isotonic calibration, renormalised. It passes when, over 1,000 paired Poisson
+  resamples of test rows, the lower bounds of the macro one-vs-rest AUC gap and of the log-loss skill over the
+  baseline are above 0 and the top-label calibration error is at most 0.05. The baseline is the train class shares
+  within the category column that fits train best, else the train class shares.
+- **Too good.** Today's rule (AUC 0.99 or more fails) holds for tabular candidates. A candidate that reads a
+  non-tabular input clears it only when a small XGBoost of the manifest's `metadata` columns stays below
+  `LEAK_AUC` (0.98); else it fails as a leak.
+- **Winner.** Among passed candidates, simplest first, a more complex one takes over only when its gap over the
+  current one has a 95% lower bound above 0 on the same resamples: `judge_cells` with it in the model slot and the
+  other in the rule slot (two values), `paired_gap` (multi-class), or the paired ARI over the same seeds (segment).
+  Every candidate keeps its numbers, `gapLow` and why it lost. The output is `measured` with `kind: "candidates"`.
+- **Card (`jobs/src/ceap_jobs/blocks/card.py`).** `build` writes `<modelPath>/card.json` (contract `card/1`,
+  validated before the write) with AX's `ModelView` parts (`verdict`, `chart`, `drivers`, `examples`, `lineage`
+  with the split in words) and the 51 fields (`purpose`, `inputKind`, `learner`, `backend`, `candidates`, `winner`,
+  `gate` with each check, number and bar, `split`, `cost`). Chart kinds: `roc_gains` for a label, plus `confusion`
+  for multi-class, `gains` for rank, `segments`, `forecast`. `baselineWords` come from column roles only;
+  `card_rule`'s stored words stay in the run output. `from_glue` builds the card of a Glue version from the train
+  output it already has; the Glue jobs write nothing new.
 
 #### Serving SageMaker versions (lane V)
 

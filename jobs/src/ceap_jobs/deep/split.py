@@ -9,6 +9,7 @@ import pandas as pd
 from numpy.typing import NDArray
 
 TRAIN, CALIBRATION, TEST = "train", "calibration", "test"
+WINDOWS = (TRAIN, CALIBRATION, TEST)
 CUTS = (0.6, 0.8)
 TIME, HASH = "time", "hash"
 SEED = 51

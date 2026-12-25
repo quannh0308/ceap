@@ -489,6 +489,17 @@ shares) and above 0.2 reads as drifted.
 - **How rows are split.** A table with an event time splits by time, oldest 60% to train, as today. A table with
   no time, such as a folder of images, splits by a seeded hash of each object, so all segments of one image or
   clip stay in one window and no test object was seen in training. The card says which split ran.
+- **Where a model trains.** One rule picks it from the data alone: tabular data with a yes or no label that fits
+  one Glue job trains as today. Bigger tabular data, a label with three or more values, or a text, image or video
+  input trains on SageMaker, where several learners compete, simplest first.
+- **How the candidates are judged.** One judge step compares every candidate on the same test rows with the same
+  gate code Glue models pass. A label with many values keeps the classes with enough rows and folds the rest into
+  `other`; with fewer than two classes left the run is refused and says the counts. A media model that looks
+  perfect fails when a small model of the file's own size, format and name finds the label too, because the label
+  then leaks through the file. A more complex model wins only when it is clearly better than a simpler one.
+- **The card.** Every version, Glue or SageMaker, gets a card with the verdict, each gate check with its number
+  and bar, every candidate and why it lost, the split, and the cost. The baseline is described by what the columns
+  are, never by their names.
 
 ### Serving SageMaker versions (lane V)
 

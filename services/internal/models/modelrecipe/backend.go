@@ -46,26 +46,107 @@ const (
 	GlueMaxBytes = 2 << 30
 )
 
-// PickBackend is the backend rule. Lane J fills the rule by purpose; until then a pin on SageMaker is the only way to
-// a candidate and everything else runs today's Glue flow.
+// PickBackend is the backend rule: one pure function of the purpose, the input kinds, the label's shape and the sizes.
+// It reads no name, so a renamed table gets the same choice.
 func PickBackend(in RuleInput) Choice {
 	c := Choice{Rows: in.Rows, Bytes: in.Bytes, GlueFit: in.Rows <= GlueMaxRows && in.Bytes <= GlueMaxBytes, Candidates: []Candidate{}}
 	if err := pinRefusal(in.Purpose, in.Kinds, in.Learner, in.Backend); err != nil {
-		c.Rule, c.Refused, c.Why = RuleRefused, err.Error(), err.Error()
+		return refuse(c, err.Error())
+	}
+	if tabularOnly(in.Kinds) && in.Binary && c.GlueFit && in.Backend != BackendSageMaker && (in.Learner == "" || in.Learner == learnerOfGlue(in.Purpose)) {
+		c.Rule, c.Why = RuleGlue, "Every input is tabular, the label has two values and the rows fit one Glue driver, so today's Glue flow trains it."
 		return c
 	}
-	if in.Backend == BackendSageMaker {
-		learner := in.Learner
-		if learner == "" {
-			learner = LearnerXGBoost
+	all := candidatesOf(in, c.GlueFit)
+	picked := []Candidate{}
+	for _, k := range all {
+		if (in.Learner == "" || k.Learner == in.Learner) && (in.Backend == "" || k.Backend == in.Backend) {
+			picked = append(picked, k)
 		}
-		c.Rule = RuleCandidates
-		c.Candidates = []Candidate{{ID: learner + "-" + BackendSageMaker, Learner: learner, Backend: BackendSageMaker}}
-		c.Why = "The owner pinned " + learner + " on SageMaker."
-		return c
 	}
-	c.Rule, c.Why = RuleGlue, "Every input is tabular, so today's Glue flow trains it; the rule by purpose is not built yet."
+	if len(picked) == 0 && in.Learner != "" && in.Backend == BackendSageMaker {
+		picked = []Candidate{candidate(in.Learner, BackendSageMaker)}
+	}
+	if len(picked) == 0 {
+		return refuse(c, pinMiss(in, c.GlueFit))
+	}
+	c.Rule, c.Candidates, c.Why = RuleCandidates, picked, whyOf(in, c.GlueFit, picked)
 	return c
+}
+
+func refuse(c Choice, why string) Choice {
+	c.Rule, c.Refused, c.Why = RuleRefused, why, why
+	return c
+}
+
+func candidate(learner, backend string) Candidate {
+	return Candidate{ID: learner + "-" + backend, Learner: learner, Backend: backend}
+}
+
+// learnerOfGlue is the learner today's Glue flow runs for a purpose.
+func learnerOfGlue(purpose string) string {
+	if purpose == PurposeSegment {
+		return LearnerKMeans
+	}
+	return LearnerXGBoost
+}
+
+// candidatesOf are the learners the data supports, simplest first: the order the judge step compares them in.
+func candidatesOf(in RuleInput, glueFit bool) []Candidate {
+	tabularBackend := BackendSageMaker
+	if glueFit && in.Binary {
+		tabularBackend = BackendGlue
+	}
+	if tabularOnly(in.Kinds) {
+		return []Candidate{candidate(learnerOfGlue(in.Purpose), BackendSageMaker)}
+	}
+	hasTabular := slices.Contains(in.Kinds, InputTabular)
+	out := []Candidate{}
+	switch in.Purpose {
+	case PurposeSegment:
+		if hasTabular {
+			out = append(out, candidate(LearnerKMeans, tabularBackend))
+		}
+		return append(out, candidate(LearnerEmbedKMeans, BackendSageMaker))
+	case PurposeForecast:
+		return []Candidate{candidate(LearnerEmbedXGBoost, BackendSageMaker)}
+	}
+	if hasTabular {
+		out = append(out, candidate(LearnerXGBoost, tabularBackend))
+	}
+	return append(out, candidate(LearnerEmbedXGBoost, BackendSageMaker), candidate(LearnerFinetune, BackendSageMaker))
+}
+
+func pinMiss(in RuleInput, glueFit bool) string {
+	switch {
+	case in.Backend == BackendGlue && !glueFit:
+		return fmt.Sprintf("the Glue backend trains at most %d labelled rows and 2 GB, and this run has %d rows and %d bytes; pin sagemaker or remove the pin", GlueMaxRows, in.Rows, in.Bytes)
+	case in.Backend == BackendGlue && !in.Binary:
+		return "the Glue backend trains a label with two values only, and this label has more; pin sagemaker or remove the pin"
+	}
+	return fmt.Sprintf("no learner the data supports matches the pin (learner %q, backend %q); remove the pin", in.Learner, in.Backend)
+}
+
+func whyOf(in RuleInput, glueFit bool, picked []Candidate) string {
+	names := make([]string, len(picked))
+	for i, k := range picked {
+		names[i] = k.Learner + " on " + k.Backend
+	}
+	list := strings.Join(names, ", ")
+	switch {
+	case in.Learner != "" || in.Backend != "":
+		return "The owner's pin leaves " + list + "."
+	case tabularOnly(in.Kinds) && !in.Binary:
+		return "Every input is tabular and the label has more than two values, so " + list + " trains it on the full train window."
+	case tabularOnly(in.Kinds):
+		return fmt.Sprintf("Every input is tabular but %d labelled rows and %d bytes do not fit one Glue driver, so %s trains it on the full train window.", in.Rows, in.Bytes, list)
+	}
+	kinds := strings.Join(in.Kinds, ", ")
+	note := ""
+	if slices.Contains(in.Kinds, InputTabular) && (!glueFit || !in.Binary) && in.Purpose != PurposeForecast {
+		note = " The tabular inputs alone train on SageMaker, because they do not fit today's Glue flow."
+	}
+	return fmt.Sprintf("The recipe reads %s inputs for a %s purpose, so %s are judged on the same test rows, simplest first.%s", kinds, in.Purpose, list, note)
 }
 
 func tabularOnly(kinds []string) bool {
