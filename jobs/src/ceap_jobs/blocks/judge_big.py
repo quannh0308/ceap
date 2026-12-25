@@ -14,6 +14,7 @@ from pyspark.sql import functions as sf
 from ceap_jobs.blocks import candidates as cands
 
 LABEL, ROW_ID, RAW = "label", cands.ROW_ID, cands.RAW
+ORD = "_ord"
 EDGE_ERROR = 1e-4
 BUCKETS = 500
 BINS = 200
@@ -223,14 +224,14 @@ def curves(df: DataFrame, model: str, rule: str, positive: Any) -> list[dict[str
 
 
 def top_mean(df: DataFrame, score: str, k: int) -> float:
-    """train.job.value_at_budget: the label mean of the k highest scores; ties at the cut are
-    broken by row id (the per-row path breaks them by row order)."""
-    got = df.orderBy(sf.desc(score), ROW_ID).limit(k).agg(sf.avg(LABEL)).collect()[0][0]
+    """train.job.value_at_budget: the label mean of the k highest scores; ties at the cut keep the
+    test window's file order (ORD), as the per-row path does."""
+    got = df.orderBy(sf.desc(score), ORD).limit(k).agg(sf.avg(LABEL)).collect()[0][0]
     return float(got or 0.0)
 
 
 def ece(df: DataFrame, chance: str, bins: int = 10) -> float:
-    """train.job.measure_ece: equal-count bins of rows ordered by chance (ties by row id), each
+    """train.job.measure_ece: equal-count bins of rows ordered by chance (ties in file order), each
     bin's mean chance and label rounded to 4 places, then the mean gap."""
     n = df.count()
     count = min(bins, n)
@@ -242,7 +243,7 @@ def ece(df: DataFrame, chance: str, bins: int = 10) -> float:
         k = int(np.searchsorted(starts, i, side="right")) - 1
         return min(k, count - 1)
 
-    ordered = df.select(chance, LABEL, ROW_ID).orderBy(chance, ROW_ID).rdd.zipWithIndex()
+    ordered = df.select(chance, LABEL, ORD).orderBy(chance, ORD).rdd.zipWithIndex()
     sums = (
         ordered.map(lambda t: (bin_of(t[1]), (float(t[0][0]), float(t[0][1]), 1)))
         .reduceByKey(lambda a, b: (a[0] + b[0], a[1] + b[1], a[2] + b[2]))
@@ -396,6 +397,11 @@ def rule_frame(inputs: Any) -> tuple[DataFrame, str]:
     return apply_rule(rule, test).select(ROW_ID, sf.col("rule").cast("double")), rule.words
 
 
+def file_order(df: DataFrame) -> DataFrame:
+    """Each row's place in the window as Spark reads its files, the order the per-row path sees."""
+    return df.select(ROW_ID, sf.monotonically_increasing_id().alias(ORD))
+
+
 def labels_of(df: DataFrame) -> DataFrame:
     return df.select(ROW_ID, sf.col(LABEL).cast("int").alias(LABEL))
 
@@ -505,7 +511,8 @@ def binary_y(inputs: Any, name: str) -> DataFrame:
 def judge_binary(inputs: Any, c: dict[str, Any], rule: DataFrame, draws: int) -> None:
     from ceap_jobs.blocks import judge_step
 
-    frame = binary_frame(inputs, c).join(rule, ROW_ID, "left").fillna(0.0, ["rule"]).persist()
+    scored = binary_frame(inputs, c).join(file_order(inputs.frame("test")), ROW_ID)
+    frame = scored.join(rule, ROW_ID, "left").fillna(0.0, ["rule"]).persist()
     j = cells_judge(frame, draws)
     if inputs.purpose == "rank":
         j |= rank_measures(frame, inputs)

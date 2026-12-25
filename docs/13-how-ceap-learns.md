@@ -520,7 +520,7 @@ shares) and above 0.2 reads as drifted.
   - Exact on every row: the score checks (missing, extra, repeated, not finite), the split check, the class counts
     and folding, the rule, the WAPE gain, the log loss, the confusion counts, the value at budget, the AUCs (from one
     sorted pass over the distinct scores) and the ROC, gains and precision curves. Rows tied at the budget cut or at
-    a calibration-bin edge are ordered by row id instead of by file order.
+    an equal-count calibration bin edge keep the test window's file order, as on the per-row path.
   - The gate's cells: the same `build_cells` and `judge_cells` that judge a Glue model on its full test window.
   - Isotonic calibration: the 1,000 block edges are Spark quantiles, each within 0.01% of the rows of its exact
     rank; the block sums and the merge are exact. The top-label calibration error uses the same quantile edges.

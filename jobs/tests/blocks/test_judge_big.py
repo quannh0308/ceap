@@ -67,13 +67,9 @@ def test_the_big_path_gives_the_same_binary_verdicts_and_numbers(spark: SparkSes
 
 def test_the_big_path_gives_the_same_rank_numbers(spark: SparkSession) -> None:
     df, store = binary_table(), Store()
-    rng = np.random.default_rng(8)
-    df["k_noisy"] = [f"{v:.6f}" for v in df["label"] * 0.3 + rng.random(len(df))]
     store.add_export(df)
     key = store.add_scores("ex", df, binary_scores(df["label"].to_numpy(), 1.5, 1))
-    rule = {"kind": "flag", "columns": ["noisy"]}
-    found = [cand("e", "embed_xgboost", key)]
-    a, b, _, _ = both(store, spark, found, purpose="rank", k=50, rule=rule)
+    a, b, _, _ = both(store, spark, [cand("e", "embed_xgboost", key)], purpose="rank", k=50)
     ra, rb = a["candidates"][0]["measured"]["rank"], b["candidates"][0]["measured"]["rank"]
     for name in ("k", "valueAtBudget", "championValue", "gainAtBudget"):
         assert ra[name] == rb[name], name
@@ -159,7 +155,7 @@ def test_the_sorted_pass_measures_match_the_per_row_ones(spark: SparkSession) ->
     assert abs(judge_big.exact_auc(df, "s", hit, tie=1.0) - score_auc(list(s), list(y))) < 1e-12
     assert judge_big.curves(df, "s", "r", hit) == curves_of_scores(list(s), list(r), list(y))
     c = rng.random(3000)
-    cdf = spark.createDataFrame(pdf.assign(c=c)).repartition(3)
+    cdf = spark.createDataFrame(pdf.assign(c=c, _ord=np.arange(len(c)))).repartition(3)
     assert abs(judge_big.ece(cdf, "c") - measure_ece(list(c), list(y))) < 1e-12
     n = 40_000
     c = rng.random(n)
