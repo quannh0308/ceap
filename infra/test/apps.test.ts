@@ -11,13 +11,13 @@ test.each([
   template.hasResourceProperties('AWS::ApiGatewayV2::Route', { RouteKey: key, AuthorizationType: 'JWT' });
 });
 
-test('the api Lambda may delete only install, connector and program-app items', () => {
+test('the api Lambda may delete only install, connector, program-app and model items (a retire drops MODEL#<ref>/CHAMPION)', () => {
   template.hasResourceProperties('AWS::IAM::Policy', {
     PolicyDocument: {
       Statement: Match.arrayWith([
         Match.objectLike({
           Action: 'dynamodb:DeleteItem',
-          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['INSTALL#test', 'CONNECTOR#*', 'PROGRAM#*'] } },
+          Condition: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': ['INSTALL#test', 'CONNECTOR#*', 'PROGRAM#*', 'MODEL#*'] } },
         }),
       ]),
     },

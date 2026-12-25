@@ -121,6 +121,9 @@ export function buildSmokeStatements(props: RunAccessProps): iam.PolicyStatement
 
 export const ORG_DELETE_KEYS = ['UNIT#*', 'MEMBER#*', 'GRANT#*'];
 
+/** API_DELETE_KEYS are the other leading keys the API deletes under; MODEL#* lets a retire (accept model 0) drop a model's CHAMPION item. */
+export const API_DELETE_KEYS = ['CONNECTOR#*', 'PROGRAM#*', 'MODEL#*'];
+
 export function buildOrgStatements(props: ApiAccessProps): iam.PolicyStatement[] {
   return [
     new iam.PolicyStatement({ actions: ['dynamodb:Query'], resources: [`${props.table.tableArn}/index/gsi2`] }),
@@ -144,7 +147,7 @@ export function buildApiStatements(props: RunAccessProps): iam.PolicyStatement[]
     new iam.PolicyStatement({
       actions: ['dynamodb:DeleteItem'],
       resources: [props.table.tableArn],
-      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`INSTALL#${props.config.stage}`, 'CONNECTOR#*', 'PROGRAM#*'] } },
+      conditions: { 'ForAllValues:StringLike': { 'dynamodb:LeadingKeys': [`INSTALL#${props.config.stage}`, ...API_DELETE_KEYS] } },
     }),
     new iam.PolicyStatement({ actions: ['states:StartExecution'], resources: [props.runMachineArn] }),
     new iam.PolicyStatement({ actions: ['states:StartExecution', 'states:ListExecutions'], resources: [buildTrainArn(props.config)] }),
