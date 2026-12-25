@@ -204,6 +204,23 @@ func (c *sageMaker) Create(ctx context.Context, p mr.PackageSpec) (string, error
 	return out.ModelPackageArn, c.SetApproval(ctx, out.ModelPackageArn, p.Status, p.Description)
 }
 
+// TrainingJob is a finished training job's model archive and the image it trained with.
+func (c *sageMaker) TrainingJob(ctx context.Context, arn string) (modelDataURL, image string, err error) {
+	var out struct {
+		ModelArtifacts struct {
+			S3ModelArtifacts string
+		}
+		AlgorithmSpecification struct {
+			TrainingImage string
+		}
+	}
+	name := arn[strings.LastIndex(arn, "/")+1:]
+	if err := c.call(ctx, "DescribeTrainingJob", map[string]any{"TrainingJobName": name}, &out); err != nil {
+		return "", "", err
+	}
+	return out.ModelArtifacts.S3ModelArtifacts, out.AlgorithmSpecification.TrainingImage, nil
+}
+
 func (c *sageMaker) SetApproval(ctx context.Context, arn, status, description string) error {
 	return c.call(ctx, "UpdateModelPackage", map[string]any{"ModelPackageArn": arn, "ModelApprovalStatus": status, "ApprovalDescription": description}, nil)
 }

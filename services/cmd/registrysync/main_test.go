@@ -84,6 +84,17 @@ func TestSageMakerClientRoundTrip(t *testing.T) {
 	}
 }
 
+func TestTheTrainingJobGivesItsArchiveAndImage(t *testing.T) {
+	srv := httptest.NewServer(&fakeAPI{groups: map[string]string{}, pkgs: map[string]map[string]any{}})
+	defer srv.Close()
+	c := newSageMaker(aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AK", "SK", "")})
+	c.url = srv.URL
+	url, image, err := c.TrainingJob(context.Background(), "arn:aws:sagemaker:us-east-1:1:training-job/ceap-dev-j1")
+	if err != nil || url != "s3://b/ceap-dev-j1/output/model.tar.gz" || image != "img@sha256:7" {
+		t.Fatal(url, image, err)
+	}
+}
+
 type countSync struct{ one, all int }
 
 func (c *countSync) Sync(context.Context, string) (mr.SyncReport, error) {
@@ -126,6 +137,16 @@ func (f *fakeAPI) answer(op string, in map[string]any) (map[string]any, bool) {
 			list = append(list, map[string]string{"ModelPackageGroupName": g})
 		}
 		out["ModelPackageGroupSummaryList"] = list
+	default:
+		return f.answerPackages(op, in), true
+	}
+	return out, true
+}
+
+// answerPackages answers the calls on packages and training jobs.
+func (f *fakeAPI) answerPackages(op string, in map[string]any) map[string]any {
+	out := map[string]any{}
+	switch op {
 	case "ListModelPackages":
 		var list []map[string]string
 		for arn := range f.pkgs {
@@ -139,9 +160,12 @@ func (f *fakeAPI) answer(op string, in map[string]any) (map[string]any, bool) {
 		out["ModelPackageArn"] = arn
 	case "DescribeModelPackage":
 		out = f.pkgs[in["ModelPackageName"].(string)]
+	case "DescribeTrainingJob":
+		out["ModelArtifacts"] = map[string]any{"S3ModelArtifacts": "s3://b/" + in["TrainingJobName"].(string) + "/output/model.tar.gz"}
+		out["AlgorithmSpecification"] = map[string]any{"TrainingImage": "img@sha256:7"}
 	case "UpdateModelPackage":
 		p := f.pkgs[in["ModelPackageArn"].(string)]
 		p["ModelApprovalStatus"], p["ApprovalDescription"] = in["ModelApprovalStatus"], in["ApprovalDescription"]
 	}
-	return out, true
+	return out
 }

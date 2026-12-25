@@ -93,8 +93,37 @@ type SyncReport struct {
 type Registry struct {
 	Store    *Store
 	Packages Packages
-	Stage    string
-	Now      func() time.Time
+	// Jobs reads a training job's model archive and image, for a version that records only its job.
+	Jobs  TrainingJobs
+	Stage string
+	Now   func() time.Time
+}
+
+// TrainingJobs reads what a finished SageMaker training job made.
+type TrainingJobs interface {
+	TrainingJob(ctx context.Context, arn string) (modelDataURL, image string, err error)
+}
+
+// withJobOutputs fills a SageMaker version's model archive and image from its training job when its record names
+// only the job, as a version a judge step picked does.
+func (g *Registry) withJobOutputs(ctx context.Context, m *Model) error {
+	if m.Backend != "sagemaker" || m.JobArn == "" || g.Jobs == nil {
+		return nil
+	}
+	if _, reason := packaged(m); reason == "" {
+		return nil
+	}
+	url, image, err := g.Jobs.TrainingJob(ctx, m.JobArn)
+	if err != nil {
+		return fmt.Errorf("read the training job of version %d: %w", m.Version, err)
+	}
+	if url != "" && !slices.ContainsFunc(m.Artifacts, func(a string) bool { return strings.HasSuffix(a, "model.tar.gz") }) {
+		m.Artifacts = append(slices.Clone(m.Artifacts), url)
+	}
+	if m.ImageDigest == "" {
+		m.ImageDigest = image
+	}
+	return nil
 }
 
 // desiredApproval is the approval a version's package must hold: the live champion is approved, a version that failed
@@ -163,6 +192,11 @@ func (g *Registry) Sync(ctx context.Context, recipeID string) (SyncReport, error
 		return rep, err
 	}
 	rep.Champion = live.Champion.Version
+	for i := range models {
+		if err := g.withJobOutputs(ctx, &models[i]); err != nil {
+			return rep, err
+		}
+	}
 	serving := servingModels(models, &rep)
 	if len(serving) == 0 {
 		return rep, nil

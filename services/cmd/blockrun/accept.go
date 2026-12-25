@@ -119,12 +119,14 @@ func runDataVersion(ctx context.Context, made mr.Made, data *runner.Envelope, re
 	return 0
 }
 
-// madeOf is how the train output says the version was made, with its card; a train output with none records none.
+// madeOf is how the train output says the version was made, with its card: its made record, else what the judge step
+// recorded of its winner; a train output with neither records none.
 func madeOf(train *runner.Envelope) mr.Made {
 	var m mr.Made
 	raw, err := json.Marshal(train.Data["made"])
 	if err != nil || string(raw) == "null" {
-		return m
+		judged, _ := mr.MadeFromJudged(train.Data)
+		return judged
 	}
 	if json.Unmarshal(raw, &m) != nil {
 		return mr.Made{}

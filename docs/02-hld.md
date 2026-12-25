@@ -1598,7 +1598,10 @@ them (task 51r in [tasks](../.kiro/specs/51-learn-from-any-kind-of-data/tasks.md
   group per recipe (`ceap-<stage>-<recipeId>`, cut with a hash of the id past SageMaker's 63 characters).
   `MODEL#` and `LIVE` stay the truth: the live champion's package is `Approved`, a version that failed its gate
   `Rejected`, every other version `PendingManualApproval`. A package exists for every SageMaker-served version, one
-  that records a `model.tar.gz` and its serving image; any other version is listed as skipped with why.
+  that records a `model.tar.gz` and its serving image, read from its training job (`DescribeTrainingJob`) when the
+  version records only the job; any other version is listed as skipped with why. A version a judge step picked records
+  how it was made from that step's output (the winner's learner, backend and job, the card, the split), read in one
+  place (`modelrecipe/trainout.go`); a train output with its own made record keeps it.
   The logic is `modelrecipe/packages.go`; the function talks to SageMaker's JSON API, signed with its role.
 - **Only writer of approval.** Each approval description the sync writes starts with the state it set. A package whose
   approval differs from that state was changed elsewhere: the next check sets it back and records it on the family's

@@ -78,6 +78,7 @@ export class RegistrySync extends Construct {
       resources: [`${sm}:model-package-group/ceap-${config.stage}-*`, `${sm}:model-package/ceap-${config.stage}-*/*`],
     }));
     role.addToPolicy(new iam.PolicyStatement({ actions: ['sagemaker:ListModelPackageGroups'], resources: ['*'] }));
+    role.addToPolicy(new iam.PolicyStatement({ sid: 'ReadTrainingJobs', actions: ['sagemaker:DescribeTrainingJob'], resources: [`${sm}:training-job/ceap-${config.stage}-*`] }));
     role.addToPolicy(new iam.PolicyStatement({ actions: ['s3:GetObject'], resources: [props.artifacts.arnForObjects('models/*'), props.artifacts.arnForObjects('sagemaker/*')] }));
     props.key.grantDecrypt(role);
     Validations.of(role).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'Packages are scoped to the stage prefix, model archives to two artifact prefixes, ListModelPackageGroups takes no resource, and X-Ray needs *.' });

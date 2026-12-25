@@ -47,6 +47,7 @@ func main() {
 		os.Exit(1)
 	}
 	store := mr.NewStore(dynamodb.NewFromConfig(cfg), nil, os.Getenv("CEAP_TABLE_NAME"), "")
-	g := &mr.Registry{Store: store, Packages: newSageMaker(cfg), Stage: os.Getenv("CEAP_STAGE"), Now: time.Now}
+	sm := newSageMaker(cfg)
+	g := &mr.Registry{Store: store, Packages: sm, Jobs: sm, Stage: os.Getenv("CEAP_STAGE"), Now: time.Now}
 	lambda.Start(func(ctx context.Context, req mr.SyncRequest) ([]mr.SyncReport, error) { return handle(ctx, g, req) })
 }
