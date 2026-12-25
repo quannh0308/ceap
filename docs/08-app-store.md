@@ -1,6 +1,6 @@
 # CEAP: App Store
 
-**Status:** built through milestone 17, 2026-12-11; block apps (milestone 50) built 2026-12-21.
+**Status:** built through milestone 17, 2026-12-11; block apps (milestone 50) built 2026-12-21; SageMaker apps (milestone 51) built 2026-12-25.
 
 **Summary:** An app is a versioned package that adds capabilities to CEAP
 without changing the core: program templates, new channels and methods for
@@ -319,8 +319,10 @@ approve mode `first_run` or `every_run`.
 
 ### SageMaker apps (milestone 51)
 
-**Status:** code and CDK built 2026-12-25; the manifest, upload, score-block and stack hooks are the integrator's
-and are not in yet, so no SageMaker app runs on a stage today.
+**Status:** built and checked on dev 2026-12-25. An endpoint app is refused at upload when it names a `ceap-`
+endpoint, refused at install and in its trial when it replies in another shape, and judged by the holdout trial when
+it replies right. A training app gets its own role per install. Adding a training app to the train block's
+candidate list waits for the candidate wiring of lanes S and J.
 
 A block app can name SageMaker instead of Glue. It ships no Python entry:
 

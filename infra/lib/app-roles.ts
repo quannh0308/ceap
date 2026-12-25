@@ -93,6 +93,10 @@ export class AppRoles extends Construct {
       conditions: { Null: { [`aws:ResourceTag/${APP_ENDPOINT_TAG}`]: 'false' } } }));
     blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'WriteEndpointReplies', actions: ['s3:PutObject'],
       resources: [artifacts.arnForObjects('block-out/*')] }));
+    blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'ReadWindowExports', actions: ['s3:GetObject'],
+      resources: [artifacts.arnForObjects('sagemaker/*')] }));
+    blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'ListWindowExports', actions: ['s3:ListBucket'], resources: [artifacts.bucketArn],
+      conditions: { StringLike: { 's3:prefix': 'sagemaker/*' } } }));
     blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'CopyIntoAppRuns', actions: ['s3:PutObject'],
       resources: [artifacts.arnForObjects(`${APP_RUNS_PREFIX}/*`)] }));
     Validations.of(blockRun.role ?? blockRun).acknowledge({ id: 'AwsSolutions-IAM5', reason: 'Install roles are made at run time under role/ceap/<stage>/app/ with the app boundary; owner endpoints are matched by their ceap-app tag.' });

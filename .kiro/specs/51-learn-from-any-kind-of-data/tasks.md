@@ -194,7 +194,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     Models page; docs updated.
   - _Requirements: 9, 10.4, 10.5, 15_
 
-- [ ] 51a. Customer SageMaker apps
+- [x] 51a. Customer SageMaker apps (done on dev 2026-12-25; a training app as a train candidate waits for the candidate wiring)
   - `sagemaker` train runtime with a per-install role, network isolation
     and a KMS grant; `sagemaker-endpoint` score runtime with the
     contract call, hashed keys and the holdout test; CDK assertion tests.
