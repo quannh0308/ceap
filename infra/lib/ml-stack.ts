@@ -49,6 +49,7 @@ export interface MlStackProps extends StackProps {
   blockRunCode: lambda.Code;
   recipeEventsCode: lambda.Code;
   registrySyncCode: lambda.Code;
+  endpointsCode: lambda.Code;
 }
 
 export function trainMachineName(config: StageConfig): string {
@@ -93,7 +94,10 @@ export class MlStack extends Stack {
     this.network = new SageMakerNetwork(this, 'SageMakerNetwork', { config });
     const smTrain = new SageMakerTrain(this, 'SageMakerTrain', { config, blockRun: this.recipes.blockRun });
     new SageMakerRoles(this, 'SageMakerRoles', { config, train: smTrain, network: this.network, blockRun: this.recipes.blockRun });
-    new Endpoints(this, 'Endpoints', { config });
+    new Endpoints(this, 'Endpoints', {
+      config, key: props.key, artifacts: props.artifacts, code: props.endpointsCode, network: this.network,
+      blockRun: this.recipes.blockRun, recipeEvents: this.recipeEvents.fn, removalPolicy: pickRemovalPolicy(config),
+    });
     this.wireRegistrySync(props);
     new AppRoles(this, 'AppRoles', { config, blockRun: this.recipes.blockRun, machines: Object.values(this.recipes.machines), artifacts: props.artifacts, key: props.key });
     this.recipes.blockRun.addEnvironment('CEAP_EMBED_MACHINE', embedMachineName(config));

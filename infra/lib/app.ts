@@ -29,6 +29,7 @@ export const DEFAULT_CATCH_UP_ASSET = path.join(__dirname, '..', '..', 'services
 export const DEFAULT_COST_CHECK_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'costcheck');
 export const DEFAULT_BLOCKRUN_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'blockrun');
 export const DEFAULT_REGISTRY_SYNC_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'registrysync');
+export const DEFAULT_ENDPOINTS_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'endpoints');
 export const DEFAULT_RECIPE_EVENTS_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'recipe-events');
 export const DEFAULT_INSTALLER_ASSET = path.join(__dirname, '..', '..', 'services', 'build', 'installer');
 
@@ -79,6 +80,7 @@ export function buildMlStack(app: App, id: string, foundation: FoundationStack, 
     blockRunCode: loadCode(app, 'blockRunAsset', DEFAULT_BLOCKRUN_ASSET),
     recipeEventsCode: loadCode(app, 'recipeEventsAsset', DEFAULT_RECIPE_EVENTS_ASSET),
     registrySyncCode: loadCode(app, 'registrySyncAsset', DEFAULT_REGISTRY_SYNC_ASSET),
+    endpointsCode: loadCode(app, 'endpointsAsset', DEFAULT_ENDPOINTS_ASSET),
   });
 }
 

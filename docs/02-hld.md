@@ -1563,7 +1563,14 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
 - **What a job writes.** `candidates/<id>/scores/{calibration,test}.parquet` with `row_id` and one raw score per class
   (`score`, or `score_<i>` for multi-class), `metrics.json`, and the model: trees as `trees.json` plus the isotonic
   calibrator under `models/<recipeId>/<version>/<candidate>/`, a network as `model.tar.gz` with `deep/infer.py` as
-  its `code/inference.py`, so the job, Batch Transform and an endpoint score with one file.
+  its `code/inference.py`, so the job, Batch Transform and an endpoint score with one file. `<version>` is the model
+  version the run makes (the data block's `newModel`), so two versions trained under one champion never share a
+  folder; files stored earlier under the champion's number stay as they are, and serving finds a version through its
+  training job's `out` folder.
+- **Wiring.** A SageMaker champion's score block swaps to the recipe job's `serve` entry (`swapServing` in blockrun),
+  and the Endpoints Lambda gets its code asset, network and stage parts from the ML stack. Every store that can move
+  runs `mr.EndpointsAfterMove` after `mr.SyncAfterMove`, and the API holds `CEAP_ENDPOINTS_FUNCTION` and
+  `lambda:InvokeFunction` on `ceap-<stage>-endpoints`.
 - **Checkpoints and spot.** `xgb.py` saves each finished search setting and its result; `text.py` saves the model,
   optimizer, schedule and step ten times per epoch into `step-<n>/`, keeping the newest two. A job started again with
   the same `CheckpointS3Uri` (after a spot interruption, or after it was stopped) goes on from the newest save that

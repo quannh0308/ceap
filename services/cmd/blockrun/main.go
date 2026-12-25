@@ -32,9 +32,10 @@ func main() {
 	objects := s3.NewFromConfig(cfg)
 	stage, bucket := os.Getenv("CEAP_STAGE"), os.Getenv("CEAP_ARTIFACTS_BUCKET")
 	st := mr.NewStore(dynamodb.NewFromConfig(cfg), objects, os.Getenv("CEAP_TABLE_NAME"), bucket)
-	st.PostMoveHooks = append(st.PostMoveHooks, mr.SyncAfterMove(lambdasvc.NewFromConfig(cfg), os.Getenv("CEAP_REGISTRY_SYNC_FUNCTION")))
+	st.PostMoveHooks = append(st.PostMoveHooks, mr.SyncAfterMove(lambdasvc.NewFromConfig(cfg), os.Getenv("CEAP_REGISTRY_SYNC_FUNCTION")),
+		mr.EndpointsAfterMove(lambdasvc.NewFromConfig(cfg), os.Getenv("CEAP_ENDPOINTS_FUNCTION")))
 	deps := runner.Deps{Store: st, Objects: objects,
-		Bucket: bucket, Metrics: cloudwatch.NewFromConfig(cfg), Stage: stage, Handlers: Handlers(), Tasks: Tasks(), Swap: swapBlock}
+		Bucket: bucket, Metrics: cloudwatch.NewFromConfig(cfg), Stage: stage, Handlers: Handlers(), Tasks: Tasks(), Swap: swapServing}
 	if os.Getenv("CEAP_BLOCKRUN_ROLE") == RoleArm {
 		deps.Secrets = mr.NewArmSecrets(secretsmanager.NewFromConfig(cfg), stage)
 	}

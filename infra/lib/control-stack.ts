@@ -46,6 +46,7 @@ import { ARBITRATE_TIMEOUT_SECONDS, CHOOSE_TIMEOUT_SECONDS, EXECUTE_TIMEOUT_SECO
 import { Scorer } from './scorer';
 import { ProgramSchedules, apiFunctionArn } from './program-schedules';
 import { registrySyncArn, registrySyncName } from './registry-sync';
+import { endpointsArn, endpointsName } from './endpoints';
 import { addReceiptsRule } from './receipts-rule';
 import { FixResources } from './fix-resources';
 import { InstallSaga } from './install-saga';
@@ -453,10 +454,12 @@ export class ControlStack extends Stack {
     new CostCheck(this, 'CostCheck', { config, table: this.table, key: props.key, code: props.costCheckCode, removalPolicy });
   }
 
-  /** wireRegistrySync lets the API call the registry sync after a move. */
+  /** wireRegistrySync lets the API call the registry sync and the endpoints Lambda after a move. */
   private static wireRegistrySync(config: StageConfig, handler: lambda.Function): void {
     handler.addToRolePolicy(new iam.PolicyStatement({ sid: 'InvokeRegistrySync', actions: ['lambda:InvokeFunction'], resources: [registrySyncArn(config)] }));
     handler.addEnvironment('CEAP_REGISTRY_SYNC_FUNCTION', registrySyncName(config));
+    handler.addToRolePolicy(new iam.PolicyStatement({ sid: 'InvokeEndpoints', actions: ['lambda:InvokeFunction'], resources: [endpointsArn(config)] }));
+    handler.addEnvironment('CEAP_ENDPOINTS_FUNCTION', endpointsName(config));
   }
 
   private createApiFunction(props: ControlStackProps): lambda.Function {

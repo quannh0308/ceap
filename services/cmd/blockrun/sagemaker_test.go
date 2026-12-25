@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 
@@ -28,6 +29,9 @@ func (q quotaTable) ListServiceQuotas(context.Context, *servicequotas.ListServic
 
 func smStage(t *testing.T, q quotaTable) *[]string {
 	t.Helper()
+	old := newModelOf
+	newModelOf = func(context.Context, *runner.BlockInput) (int, error) { return 4, nil }
+	t.Cleanup(func() { newModelOf = old })
 	t.Setenv(envSubnets, "subnet-a,subnet-b")
 	t.Setenv(envGroups, "sg-1")
 	t.Setenv(envCode, "s3://assets/code.zip")
@@ -71,7 +75,7 @@ func TestATreeCandidateRunsInThePrivateNetworkOnSpotWithItsFamilyRoleAndPinnedIm
 	raw, _ := json.Marshal(got.Job)
 	for _, want := range []string{`"Subnets":["subnet-a","subnet-b"]`, `"EnableManagedSpotTraining":true`, `x/xgb@sha256:aa`,
 		`s3://bucket/sagemaker/fam_a/run-1/target/window=train/`, `"MaxRuntimeInSeconds":7200`, `ceap_jobs.deep.xgb`,
-		`sagemaker/fam_a/run-1/candidates/xgboost-sagemaker/checkpoints/`, `"model":"models/rec/3/xgboost-sagemaker"`} {
+		`sagemaker/fam_a/run-1/candidates/xgboost-sagemaker/checkpoints/`, `"model":"models/rec/4/xgboost-sagemaker"`} {
 		if !strings.Contains(string(raw), want) {
 			t.Fatalf("the job misses %s: %s", want, raw)
 		}
@@ -124,5 +128,29 @@ func TestJobNamesFitSageMaker(t *testing.T) {
 	}
 	if _, args := exportPlan(&runner.BlockInput{Recipe: mr.Recipe{Family: "f"}, Flow: mr.FlowInput{RunID: "r"}}); args["--inputs"] != "[]" {
 		t.Fatalf("a recipe with no declared inputs exports none, got %s", args["--inputs"])
+	}
+}
+
+func TestTwoVersionsTrainedUnderOneChampionKeepTheirOwnModelFiles(t *testing.T) {
+	smStage(t, quotaTable{"L-CCE2AFA6": 15, "L-4CEE6BA6": 10})
+	c := mr.Candidate{ID: "xgboost-sagemaker", Learner: mr.LearnerXGBoost, Backend: mr.BackendSageMaker}
+	keys := map[string]bool{}
+	for _, version := range []int{4, 5} {
+		newModelOf = func(context.Context, *runner.BlockInput) (int, error) { return version, nil }
+		in := smInput()
+		in.Flow.RunID = fmt.Sprintf("run-%d", version)
+		got, err := sageMakerCandidate(in, c, runner.CandidateTask{ID: c.ID}, 1)
+		if err != nil {
+			t.Fatal(err)
+		}
+		raw, _ := json.Marshal(got.Job)
+		want := fmt.Sprintf(`"model":"models/rec/%d/xgboost-sagemaker"`, version)
+		if in.Flow.ModelVersion != 3 || !strings.Contains(string(raw), want) {
+			t.Fatalf("a version trained under champion 3 writes under its own number %d: %s", version, raw)
+		}
+		keys[want] = true
+	}
+	if len(keys) != 2 {
+		t.Fatalf("two versions share one model folder: %v", keys)
 	}
 }

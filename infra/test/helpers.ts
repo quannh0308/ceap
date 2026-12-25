@@ -82,6 +82,7 @@ function buildTestMl(app: App, foundation: FoundationStack, data: DataStack): Ml
     programs: listRankedPrograms(),
     blockRunCode: lambda.Code.fromAsset(fakeApiAsset()),
     registrySyncCode: lambda.Code.fromAsset(fakeApiAsset()),
+    endpointsCode: lambda.Code.fromAsset(fakeApiAsset()),
     recipeEventsCode: lambda.Code.fromAsset(fakeApiAsset()),
   });
 }

@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"strconv"
@@ -31,6 +32,8 @@ func TestWriteLiveTrainingJob(t *testing.T) {
 		Blocks: map[string]mr.Block{mr.BlockFeatures: {Settings: features}}}
 	b := &runner.BlockInput{Recipe: r, Flow: mr.FlowInput{RecipeID: recipe, RunID: os.Getenv("CEAP_SM_LIVE_RUN"), ModelVersion: 1},
 		Main: &runner.Envelope{Data: map[string]any{}}}
+	version, _ := strconv.Atoi(os.Getenv("CEAP_SM_LIVE_MODEL"))
+	newModelOf = func(context.Context, *runner.BlockInput) (int, error) { return max(version, 1), nil }
 	learner := os.Getenv("CEAP_SM_LIVE_LEARNER")
 	if instance := os.Getenv("CEAP_SM_LIVE_INSTANCE"); instance != "" {
 		l := Learners[learner]

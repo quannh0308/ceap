@@ -102,7 +102,8 @@ func buildRecipeDeps(awsCfg aws.Config, db *dynamodb.Client, table, bucket, mach
 	}
 	objects := s3.NewFromConfig(awsCfg)
 	st := mr.NewStore(db, objects, table, bucket)
-	st.PostMoveHooks = append(st.PostMoveHooks, mr.SyncAfterMove(awslambda.NewFromConfig(awsCfg), os.Getenv("CEAP_REGISTRY_SYNC_FUNCTION")))
+	st.PostMoveHooks = append(st.PostMoveHooks, mr.SyncAfterMove(awslambda.NewFromConfig(awsCfg), os.Getenv("CEAP_REGISTRY_SYNC_FUNCTION")),
+		mr.EndpointsAfterMove(awslambda.NewFromConfig(awsCfg), os.Getenv("CEAP_ENDPOINTS_FUNCTION")))
 	return api.RecipeDeps{Store: st, Flows: recipeFlows{client: sfn.NewFromConfig(awsCfg), machines: arns},
 		Outputs: recipeOutputs{client: objects, bucket: bucket}, Lists: recipelists.New(db, table), Events: buildRecipeEvents(awsCfg, eventsFunction)}
 }

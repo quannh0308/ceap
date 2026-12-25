@@ -84,7 +84,7 @@ def handlers() -> dict[str, Handler]:
     return {"target": train.run_target, "train": train.run_train, "trial": experiment.run_trial}
 
 
-ENTRIES = ("judge", "export")
+ENTRIES = ("judge", "export", "serve")
 
 
 def entry_handlers(entry: str) -> dict[str, Handler]:
@@ -94,6 +94,10 @@ def entry_handlers(entry: str) -> dict[str, Handler]:
         from ceap_jobs.deep.export import run_export
 
         return {"train": run_export}
+    if entry == "serve":
+        from ceap_jobs.serve.batch import run_serve
+
+        return {"score": run_serve}
     from ceap_jobs.blocks import judge_step
 
     return {"train": judge_step.run_judge}

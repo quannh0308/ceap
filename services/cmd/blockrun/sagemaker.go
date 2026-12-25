@@ -258,6 +258,21 @@ func preflight(ctx context.Context, b *runner.BlockInput, c mr.Candidate) (l Lea
 	return l, image, capacity, nil
 }
 
+// newModelOf is the model version this train run makes, as its data block numbered it; a candidate's files go under
+// that number, never the live champion's, so two versions trained under one champion keep their own files. Files
+// already stored under a champion's number stay where they are; serving reads a version through its job's out folder.
+var newModelOf = func(ctx context.Context, b *runner.BlockInput) (int, error) {
+	data, err := blockDeps().carried(ctx, b, mr.BlockData)
+	if err != nil {
+		return 0, err
+	}
+	n := intOf(data.Data["newModel"])
+	if n <= 0 {
+		return 0, permanent("the data block of run %s names no new model version", b.Flow.RunID)
+	}
+	return n, nil
+}
+
 // sageMakerCandidate checks one candidate before any spend, asks the broker for its family role and builds its job.
 func sageMakerCandidate(b *runner.BlockInput, c mr.Candidate, t runner.CandidateTask, hours float64) (runner.CandidateTask, error) {
 	ctx := context.Background()
@@ -274,9 +289,13 @@ func sageMakerCandidate(b *runner.BlockInput, c mr.Candidate, t runner.Candidate
 	if err != nil {
 		return t, transient(err)
 	}
+	version, err := newModelOf(ctx, b)
+	if err != nil {
+		return t, err
+	}
 	prefix, bucket, stage := RunPrefix(family, b.Flow.RunID), os.Getenv(envBucket), os.Getenv(envStage)
 	hyper := map[string]string{"bucket": bucket, "out": fmt.Sprintf("%s/candidates/%s", prefix, c.ID),
-		"model": fmt.Sprintf("models/%s/%d/%s", b.Flow.RecipeID, b.Flow.ModelVersion, c.ID)}
+		"model": fmt.Sprintf("models/%s/%d/%s", b.Flow.RecipeID, version, c.ID)}
 	if l.GPU {
 		maps.Copy(hyper, TextSettings)
 	}

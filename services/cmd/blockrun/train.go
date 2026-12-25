@@ -55,7 +55,8 @@ func blockDeps() *trainDeps {
 		}
 		objects, bucket := s3.NewFromConfig(cfg), os.Getenv("CEAP_ARTIFACTS_BUCKET")
 		store := mr.NewStore(dynamodb.NewFromConfig(cfg), objects, os.Getenv("CEAP_TABLE_NAME"), bucket)
-		store.PostMoveHooks = append(store.PostMoveHooks, mr.SyncAfterMove(lambda.NewFromConfig(cfg), os.Getenv("CEAP_REGISTRY_SYNC_FUNCTION")))
+		store.PostMoveHooks = append(store.PostMoveHooks, mr.SyncAfterMove(lambda.NewFromConfig(cfg), os.Getenv("CEAP_REGISTRY_SYNC_FUNCTION")),
+			mr.EndpointsAfterMove(lambda.NewFromConfig(cfg), os.Getenv("CEAP_ENDPOINTS_FUNCTION")))
 		deps = &trainDeps{store: store, objects: objects, bucket: bucket, now: time.Now, starter: sfnStarter{}}
 	})
 	return deps

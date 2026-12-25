@@ -60,7 +60,8 @@ func (a *appState) ready(ctx context.Context) error {
 			return
 		}
 		a.store = mr.NewStore(dynamodb.NewFromConfig(cfg), s3.NewFromConfig(cfg), os.Getenv("CEAP_TABLE_NAME"), os.Getenv("CEAP_ARTIFACTS_BUCKET"))
-		a.store.PostMoveHooks = append(a.store.PostMoveHooks, mr.SyncAfterMove(lambda.NewFromConfig(cfg), os.Getenv("CEAP_REGISTRY_SYNC_FUNCTION")))
+		a.store.PostMoveHooks = append(a.store.PostMoveHooks, mr.SyncAfterMove(lambda.NewFromConfig(cfg), os.Getenv("CEAP_REGISTRY_SYNC_FUNCTION")),
+			mr.EndpointsAfterMove(lambda.NewFromConfig(cfg), os.Getenv("CEAP_ENDPOINTS_FUNCTION")))
 	})
 	return transient(a.err)
 }
