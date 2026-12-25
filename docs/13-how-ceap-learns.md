@@ -454,7 +454,8 @@ its own subsection below.
   videos. Every column says why, for example "free text: median length 53 characters, 89% distinct, 11.7 words per
   value". Recipe inputs and the backend rule read these kinds from the profile.
 - **When things happened.** A table has an event time when one of its time columns spans at least 20 distinct days.
-  An image folder has none, so its split is by hash; a dated table keeps today's time split.
+  Once a label is known, only labelled rows count. An image folder has none, so its split is by hash; a dated table
+  keeps today's time split.
 - **Images and video as data.** Point CEAP at a folder. With a manifest, its columns (labels, captions, segments of
   a clip) become normal columns; without one, CEAP lists the folder. Objects stay where they are. Each row carries the
   object's type, size, image size or clip length and frame rate. An object whose size or length CEAP cannot read, such

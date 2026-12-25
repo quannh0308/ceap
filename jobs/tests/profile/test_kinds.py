@@ -98,10 +98,15 @@ def test_event_time_needs_20_days_and_skips_file_columns() -> None:
     assert find_event_time(dated, set())[0] == "at"
     assert find_event_time(dated, {"at"}) == (
         None,
-        "the best time column x has 5 distinct days, under 20",
+        "the best time column x has 5 distinct days among all rows, "
+        "as no label is set yet, under 20",
     )
     assert find_event_time([Profiled("m", "timestamp", 1, 1, days(40))], {"m"})[0] is None
     assert find_event_time([], set()) == (None, "no time column")
+    assert find_event_time(dated, set(), {"at": 12, "x": 25})[0] == "x"
+    assert find_event_time(dated, set(), {"at": 12})[1] == (
+        "the best time column at has 12 distinct days among labelled rows, under 20"
+    )
 
 
 def test_record_writes_the_table_with_event_time(spark: SparkSession) -> None:
@@ -139,3 +144,29 @@ def test_settings_load_from_a_zipped_library(tmp_path: Path) -> None:
         check=True,
     )
     assert out.stdout.strip() == "100"
+
+
+def test_with_a_label_only_labelled_rows_count(spark: SparkSession) -> None:
+    start = datetime(2026, 1, 1)
+    rows = [(start + timedelta(days=i), "yes" if i < 10 else None) for i in range(40)]
+    df = spark.createDataFrame(rows, "at timestamp, outcome string")
+    df.writeTo("local.ceap.ds_kindslab").using("iceberg").create()
+    found = [
+        Profiled("at", "timestamp", 40, 40, days(40)),
+        Profiled("outcome", "string", 10, 1, None),
+    ]
+    plain = record(spark, df, "local.ceap.ds_kindslab", found, 1, [], None)
+    assert plain["eventTime"] == "at"
+    labelled = record(
+        spark, df, "local.ceap.ds_kindslab", found, 2, ["--label_column", "outcome"], None
+    )
+    assert labelled["eventTime"] is None
+    why = (
+        spark.table("local.ceap.ds_kindslab__kinds")
+        .where("data_version = 2 AND column_name = ''")
+        .first()
+    )
+    assert why is not None
+    assert (
+        why["why"] == "the best time column at has 10 distinct days among labelled rows, under 20"
+    )

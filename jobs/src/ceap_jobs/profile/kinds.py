@@ -16,6 +16,7 @@ TIME_TYPES = ("date", "timestamp")
 TABULAR, TEXT, IMAGE, VIDEO = "tabular", "text", "image", "video"
 PROP = "ceap.objects."
 URI_PROP, TYPE_PROP, FILE_PROP = PROP + "uri_column", PROP + "type_column", PROP + "file_columns"
+LABEL_PROP = "ceap.label_column"
 
 KINDS_SCHEMA = st.StructType(
     [
@@ -229,24 +230,45 @@ def count_days(rows_per_day: str | None) -> int:
     return len(json.loads(rows_per_day)) if rows_per_day else 0
 
 
-def find_event_time(profiles: list[Profiled], file_columns: set[str]) -> tuple[str | None, str]:
+def labelled_days(df: DataFrame, names: list[str], label: str) -> dict[str, int]:
+    if not names:
+        return {}
+    days = [
+        sf.countDistinct(sf.to_date(sf.col(f"`{n}`"))).alias(f"d{i}") for i, n in enumerate(names)
+    ]
+    row = df.where(sf.col(f"`{label}`").isNotNull()).agg(*days).first()
+    return {n: int(row[f"d{i}"]) if row else 0 for i, n in enumerate(names)}
+
+
+def find_event_time(
+    profiles: list[Profiled], file_columns: set[str], labelled: dict[str, int] | None = None
+) -> tuple[str | None, str]:
     least = int(load_settings()["eventTimeDays"])
+    rows = "labelled rows" if labelled is not None else "all rows, as no label is set yet"
     times = [
-        (count_days(p.rows_per_day), -i, p.column_name)
+        (
+            labelled.get(p.column_name, 0) if labelled is not None else count_days(p.rows_per_day),
+            -i,
+            p.column_name,
+        )
         for i, p in enumerate(profiles)
-        if p.data_type.startswith(TIME_TYPES) and p.column_name not in file_columns
+        if p.data_type.startswith(TIME_TYPES)
+        and p.column_name not in file_columns
+        and (labelled is None or p.column_name in labelled)
     ]
     if not times:
         skipped = f"; {len(file_columns)} file columns of the object load are not events"
         return None, "no time column" + (skipped if file_columns else "")
     days, _, name = max(times)
     if days < least:
-        return None, f"the best time column {name} has {days} distinct days, under {least}"
-    why = (
-        f"{name} has {days} distinct days, at least {least}; "
-        "the split checks it again on labelled rows and refuses one derived from the label"
-    )
-    return name, why
+        return (
+            None,
+            f"the best time column {name} has {days} distinct days among {rows}, under {least}",
+        )
+    why = f"{name} has {days} distinct days among {rows}, at least {least}"
+    if labelled is None:
+        why += "; the split counts them again on labelled rows"
+    return name, why + " and refuses a column derived from the label"
 
 
 def kinds_doc(
@@ -330,6 +352,7 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
     parser.add_argument("--summary_uri")
     parser.add_argument("--kinds_uri")
     parser.add_argument("--roles_uri")
+    parser.add_argument("--label_column")
     args, _ = parser.parse_known_args(argv)
     if not args.kinds_uri and args.summary_uri:
         args.kinds_uri = args.summary_uri.rsplit("/", 1)[0] + "/kinds.json"
@@ -353,7 +376,16 @@ def record(
     ]
     kinds = find_kinds(df, found, s3, props, read_roles(s3, args.roles_uri))
     files = {c for c in props.get(FILE_PROP, "").split(",") if c}
-    event_time, why_time = find_event_time(found, files)
+    label = args.label_column or props.get(LABEL_PROP)
+    labelled = None
+    if label and label in df.columns:
+        times = [
+            p.column_name
+            for p in found
+            if p.data_type.startswith(TIME_TYPES) and p.column_name != label
+        ]
+        labelled = labelled_days(df, [t for t in times if t not in files], label)
+    event_time, why_time = find_event_time(found, files, labelled)
     table = source.rsplit(".", 1)[-1]
     doc = kinds_doc(table, version, kinds, event_time, props)
     write_table(spark, f"{source}__kinds", doc, why_time)

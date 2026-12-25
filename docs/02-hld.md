@@ -1399,9 +1399,11 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   - A string column whose values are S3 URIs is `image` or `video` from the magic bytes of at most 200 objects, the
     content type only breaking a tie. An object table reuses the bytes its load read; another table reads the heads
     (lane K asks the integrator for that read right; until then the column stays `tabular` with the S3 error).
-  - The event-time column is the time column with the most distinct days, at least 20, counted over all non-empty
-    rows, because the profile runs before any recipe names a label. Columns that describe the files of an object
-    load (for example `modified`) are never event time. The split counts the days again on labelled rows.
+  - The event-time column is the time column with the most distinct days, at least 20. With a label column
+    (`--label_column` or the table property `ceap.label_column`) only labelled rows count and the label itself
+    is never event time; with no label set yet, every non-empty row counts and the reason says so. Columns that
+    describe the files of an object load (for example `modified`) are never event time. The split counts the
+    days again on labelled rows.
   - Out: `ds_<id>__kinds` (one row per column and data version, plus one table row with the event-time reason) and
     `kinds.json` (contract `kinds/1`) beside the profile summary.
 - **Object sets.** The Glue job `ceap-<stage>-objects` (`ingest/objects.py`, construct `objects-import.ts`) loads a
