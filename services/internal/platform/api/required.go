@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"reflect"
@@ -44,6 +45,9 @@ func checkRequired(f gen.StrictHandlerFunc, _ string) gen.StrictHandlerFunc {
 		if missing := missingRequired(request, raw); missing != "" {
 			return nil, &dataset.FieldError{Field: missing, Reason: "is required: send it in the request body"}
 		}
+		if field, value := badEnum(request); field != "" {
+			return nil, &dataset.FieldError{Field: field, Reason: fmt.Sprintf("%q is not one of the values this field takes", value)}
+		}
 		return f(ctx, w, r, request)
 	}
 }
@@ -74,4 +78,35 @@ func missingRequired(request any, raw []byte) string {
 		}
 	}
 	return ""
+}
+
+type enumValue interface{ Valid() bool }
+
+// badEnum is the first top-level field of the request's body whose generated enum type says its value is not one of
+// the API's values, and that value; "" when every enum field holds an allowed value or is left out. The generated
+// decoder accepts any string into an enum type, so without this a wrong value reaches the handler.
+func badEnum(request any) (field string, value any) {
+	v := reflect.ValueOf(request)
+	if v.Kind() != reflect.Struct {
+		return "", nil
+	}
+	body := v.FieldByName("Body")
+	if !body.IsValid() || body.Kind() != reflect.Pointer || body.IsNil() || body.Elem().Kind() != reflect.Struct {
+		return "", nil
+	}
+	b := body.Elem()
+	for i := range b.NumField() {
+		f := b.Field(i)
+		if f.Kind() == reflect.Pointer {
+			if f.IsNil() {
+				continue
+			}
+			f = f.Elem()
+		}
+		if e, ok := f.Interface().(enumValue); ok && !e.Valid() {
+			name, _, _ := strings.Cut(b.Type().Field(i).Tag.Get("json"), ",")
+			return name, f.Interface()
+		}
+	}
+	return "", nil
 }

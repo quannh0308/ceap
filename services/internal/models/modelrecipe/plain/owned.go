@@ -122,7 +122,11 @@ var scrubs = []struct {
 	{regexp.MustCompile(`(?i)\b(?:extended )?(?:request ?id|host ?id)\s*[:=]\s*[^,;)\s]+`), ""},
 	{regexp.MustCompile(`\b\d{12}\b`), "this account"},
 	{regexp.MustCompile(`(?:/tmp|/var|/home|/opt|/usr|/local|/mnt)/[^\s'",;)]+`), "a file"},
-	{regexp.MustCompile(`\b[A-Z]{3,}#[^\s:;,]*`), ""},
+	{regexp.MustCompile(`\bRECIPE#([a-z0-9-]+)/VERSION#0*(\d+)`), "recipe $1 version $2"},
+	{regexp.MustCompile(`\bRECIPE#([a-z0-9-]+)/(?:BLOCK#([a-z]+)#0*(\d+))`), "version $3 of the $2 block of recipe $1"},
+	{regexp.MustCompile(`\bRECIPE#([a-z0-9-]+)/RUN#\w+#(r-[\w-]+)`), "run $2 of recipe $1"},
+	{regexp.MustCompile(`\bRECIPE#([a-z0-9-]+)\b[^\s:;,]*`), "recipe $1"},
+	{regexp.MustCompile(`\b[A-Z]{3,}#[^\s:;,]*`), "a stored record"},
 	{regexp.MustCompile(`\bjson: (?:cannot unmarshal|unknown field|invalid)[^;]*|invalid character '[^']*' [^;:]*|unexpected end of JSON input`), "it is not valid JSON"},
 	{regexp.MustCompile(`(?:[\w.=-]+/)*(?:executions|athena|sagemaker|models|app-runs|tmp)/[^\s'",;):]+`), "a stored file"},
 	{regexp.MustCompile(`\b[\w.=-]+(?:/[\w.=-]+)+\.(?:json|jsonl|parquet|csv|gz|zip|tar|py|txt|metadata)\b`), "a stored file"},
@@ -195,6 +199,9 @@ func reword(s string) string {
 // SDK response dumps, ARNs, account ids, request ids, file paths, store keys and decoder errors, and the marks CEAP's
 // code writes. The rest of the line stays as written.
 func Scrub(s string) string {
+	if strings.TrimSpace(s) == "" {
+		return s
+	}
 	for again := true; again; {
 		again = false
 		for _, m := range ownedMarks {
@@ -212,5 +219,17 @@ func Scrub(s string) string {
 	}
 	s = tidyColons.ReplaceAllString(s, ": ")
 	s = tidyEnd.ReplaceAllString(s, "$1")
-	return strings.TrimSpace(s)
+	return withSubject(strings.TrimSpace(s))
+}
+
+var leadingPunct = regexp.MustCompile(`^[\s:;,.\-]+`)
+
+// withSubject keeps a plain subject on a scrubbed line: what the scrub left is never empty and never opens on
+// punctuation, so a line whose subject was all raw text still says something whole.
+func withSubject(s string) string {
+	s = strings.TrimSpace(leadingPunct.ReplaceAllString(s, ""))
+	if s == "" {
+		return "the step could not finish; the stage's logs have the details"
+	}
+	return s
 }

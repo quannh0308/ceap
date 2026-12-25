@@ -297,3 +297,29 @@ func TestAKnownRawKindReadsByItsKindAndADecoderOrKeyNeverEatsWords(t *testing.T)
 		}
 	}
 }
+
+// TestNoOwnerMessageIsLeftWithoutASubject fails when the scrub leaves an owner message empty or opening on punctuation,
+// for every raw and worded text the tests know and for messages whose subject is all raw text.
+func TestNoOwnerMessageIsLeftWithoutASubject(t *testing.T) {
+	texts := append([]string{
+		"RECIPE#chk6rc-hdfs/VERSION#000099: not found",
+		": not found",
+		"arn:aws:iam::592791080864:role/x: AccessDenied",
+		"executions/r-1/data/output.json",
+		"refused: recipe version 99 cannot be read: RECIPE#chk6rc-hdfs/VERSION#000099: not found",
+		"permanent: RECIPE#x/BLOCK#features#000001: not found",
+	}, unseen...)
+	for _, raw := range texts {
+		for _, got := range []string{plain.Failure(raw), plain.Scrub(raw), plain.Text(raw)} {
+			if strings.TrimSpace(got) == "" || strings.ContainsAny(got[:1], ":;,.-") {
+				t.Errorf("%q left the owner %q", raw, got)
+			}
+		}
+	}
+	if got := plain.Scrub("RECIPE#chk6rc-hdfs/VERSION#000099: not found"); got != "recipe chk6rc-hdfs version 99: not found" {
+		t.Errorf("a store key did not become its subject: %q", got)
+	}
+	if plain.Scrub("") != "" {
+		t.Error("an empty field gained words")
+	}
+}

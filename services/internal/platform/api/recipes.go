@@ -705,6 +705,19 @@ func proposed(base mr.Recipe, name string, p gen.RecipeBlockProposal) (mr.Recipe
 	return r, b, nil
 }
 
+// versionExists refuses, before anything starts or moves, a request that names a recipe version the recipe does not
+// have, with a 400 that names it.
+func versionExists(ctx context.Context, d RecipeDeps, recipeID string, version int) error {
+	_, err := d.Store.GetVersion(ctx, recipeID, version)
+	if errors.Is(err, mr.ErrNotFound) {
+		if _, first := d.Store.GetVersion(ctx, recipeID, 1); errors.Is(first, mr.ErrNotFound) {
+			return fmt.Errorf("recipe %s: %w", recipeID, mr.ErrNotFound)
+		}
+		return &dataset.FieldError{Field: "recipeVersion", Reason: fmt.Sprintf("recipe %s has no version %d", recipeID, version)}
+	}
+	return err
+}
+
 func (s *Server) startRun(ctx context.Context, d RecipeDeps, in mr.FlowInput) (gen.RecipeRunStarted, error) {
 	if in.RunID == "" {
 		in.RunID = "r-" + s.deps.NewID()
@@ -730,7 +743,7 @@ func (s *Server) StartRecipeExperiment(ctx context.Context, req gen.StartRecipeE
 	if req.Body == nil {
 		return nil, &dataset.FieldError{Field: "recipeVersion", Reason: "name the proposed version"}
 	}
-	if _, err := d.Store.GetVersion(ctx, req.Rid, req.Body.RecipeVersion); err != nil {
+	if err := versionExists(ctx, d, req.Rid, req.Body.RecipeVersion); err != nil {
 		return nil, err
 	}
 	out, err := s.startRun(ctx, d, mr.FlowInput{RecipeID: req.Rid, Flow: mr.FlowExperiment, RecipeVersion: req.Body.RecipeVersion, Mode: mr.ModeRun})
@@ -769,6 +782,9 @@ func (s *Server) StartRecipeRun(ctx context.Context, req gen.StartRecipeRunReque
 	if in.RecipeVersion == 0 {
 		return nil, &dataset.FieldError{Field: "recipeVersion", Reason: "the recipe has no live version; name the version to train"}
 	}
+	if err := versionExists(ctx, d, req.Rid, in.RecipeVersion); err != nil {
+		return nil, err
+	}
 	out, err := s.startRun(ctx, d, in)
 	if err != nil {
 		return nil, err
@@ -790,6 +806,9 @@ func (s *Server) AcceptRecipe(ctx context.Context, req gen.AcceptRecipeRequestOb
 	}
 	if req.Body.RecipeVersion == nil {
 		return nil, &dataset.FieldError{Field: "recipeVersion", Reason: "name the version to accept"}
+	}
+	if err := versionExists(ctx, d, req.Rid, *req.Body.RecipeVersion); err != nil {
+		return nil, err
 	}
 	live, _ := d.Store.GetLive(ctx, req.Rid)
 	to := mr.Pointer{RecipeVersion: *req.Body.RecipeVersion, ModelVersion: live.Champion.Version}
@@ -879,6 +898,11 @@ func (s *Server) RollbackRecipe(ctx context.Context, req gen.RollbackRecipeReque
 	d, err := s.recipes()
 	if err != nil || req.Body == nil {
 		return nil, errors.Join(err, &dataset.FieldError{Field: "body", Reason: "name the version or model to go back to"})
+	}
+	if req.Body.RecipeVersion != nil {
+		if err := versionExists(ctx, d, req.Rid, *req.Body.RecipeVersion); err != nil {
+			return nil, err
+		}
 	}
 	live, err := d.Store.GetLive(ctx, req.Rid)
 	if err != nil {

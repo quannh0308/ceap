@@ -103,3 +103,26 @@ func TestARunFailureTheOwnerReadsInWordsIsLoggedRawWithItsBlock(t *testing.T) {
 		}
 	}
 }
+
+// TestCleanWordsAtFinishAreNotLoggedAsRaw: a failure already in CEAP's clean words (the block op logged its raw text)
+// gives no "raw error" line at finish, so each failure has one raw line and no line is mislabelled.
+func TestCleanWordsAtFinishAreNotLoggedAsRaw(t *testing.T) {
+	g := newRig(t)
+	ctx := context.Background()
+	rec := mr.Recipe{Schema: mr.Schema, RecipeID: "subs-clean", Family: "telco", Table: "subs", Purpose: mr.PurposeClassify}
+	if err := g.store.PutVersion(ctx, rec, mr.Version{Version: 1, MadeBy: "owner", MadeHow: "person"}); err != nil {
+		t.Fatal(err)
+	}
+	in := mr.FlowInput{RecipeID: rec.RecipeID, RecipeVersion: 1, Flow: mr.FlowTrain, Mode: mr.ModeRun, RunID: "r-clean", Trigger: mr.TriggerManual}
+	if _, err := g.store.StartRun(ctx, in, mr.Pointer{}); err != nil {
+		t.Fatal(err)
+	}
+	buf := captureLog(t)
+	cause := `{"Error":"BlockPermanent","Cause":"{\"errorMessage\":\"permanent: the main input is not JSON: it is not valid JSON\",\"errorType\":\"BlockPermanent\"}"}`
+	if _, err := g.r.Handle(ctx, Request{Op: OpFinish, Input: in, Execution: "x", State: mr.RunFailed, Error: []byte(cause)}); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), "raw error") {
+		t.Fatalf("clean words were logged as a raw error: %s", buf.String())
+	}
+}

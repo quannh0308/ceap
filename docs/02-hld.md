@@ -1940,8 +1940,8 @@ Lane Q fills this.
   Anything else, whatever its shape (a Python, Java, py4j or Go SDK error, a shell exit code, any other text), reads
   "A step stopped on an error CEAP did not expect while it <step>, so the run failed ..." (`plain.UnexpectedWords`),
   and an access denial in any layer's words reads "CEAP could not read <table> version <n>, which the <block> step
-  reads: access to it was denied ..." (`plain.DeniedWords`; the table's version is named when the block pins one). The runner writes the raw text to its log ("recipe run
-  failed on a raw error"; `classify` logs a raw Go error the same way). `plain.Failure` applies the same rule when a
+  reads: access to it was denied ..." (`plain.DeniedWords`; the table's version is named when the block pins one). The raw text goes to the stage's log first, as the bullet "The raw text is in the
+  stage's log first" below says (`runner.Handle` and `logRaw`, "recipe block failed; the owner reads it in words"). `plain.Failure` applies the same rule when a
   stored run is read, so rows written before the rule read in words with no stored row edited. `plain.Scrub`, run by
   `plain.Text` on every shown line and on save problems, takes out SDK response dumps, ARNs, account ids, request
   ids, file paths, S3 object keys and stored file names, store keys and Go decoder errors (`invalid character ...`,
@@ -1954,12 +1954,23 @@ Lane Q fills this.
   logs every block error whose owner words were scrubbed or chosen by CEAP ("recipe block failed; the owner reads it
   in words", with recipe, run, flow, block, op and the raw text; `BlockPermanent.RawText` is its `Cause` or its
   words before the scrub), which covers `collect`, the main-input read, `classify`'s unexpected errors and every
-  other runner op. The finish step logs a Step Functions cause it rewords ("recipe run failed on a raw error", with
-  the block that stopped). `writeError` logs a 4xx whose message the read rule rewords ("request refused; the reply
+  other runner op. The finish step logs a Step Functions cause only when it is really raw ("recipe run failed on a raw
+  error", with the block that stopped); a cause already in CEAP's clean words, which `Handle` logged when the block
+  op failed, gives no second line (`TestCleanWordsAtFinishAreNotLoggedAsRaw`). `writeError` logs a 4xx whose message the read rule rewords ("request refused; the reply
   reads it in words"), and 5xx as before. The endpoint call and the judge job log their raw text the same way.
   `TestEveryScrubbedBlockErrorIsLoggedRawFirst`, `TestARunFailureTheOwnerReadsInWordsIsLoggedRawWithItsBlock` and
   `TestARefusalTheReplyScrubsIsLoggedRawFirst` fail when any of these log lines is removed. Text stored before this
   rule keeps its raw form in its own record (the run row or the S3 output), which the read rule scrubs on the way out.
+- **A plain subject always.** `plain.Scrub` turns store keys into their subject (`RECIPE#x/VERSION#000099` reads
+  "recipe x version 99", a block key "version n of the b block of recipe x", any other key "a stored record"), drops
+  punctuation left at the start, and never leaves an owner line empty ("the step could not finish; the stage's logs
+  have the details"). An empty field stays empty. `TestNoOwnerMessageIsLeftWithoutASubject` fails on any owner
+  message that is empty or opens on punctuation after the scrub.
+- **Checked before a run starts.** A request body field whose generated enum type does not hold the value (a `flow`
+  of `nosuchflow`) is a 400 that names the field, on every route (`badEnum` beside the required-field check in
+  `api/required.go`). A run, experiment, accept or rollback that names a recipe version the recipe does not have is a
+  400 ("recipe x has no version 99", `versionExists`) before anything starts or moves.
+  `TestARunThatCannotStartIsRefusedBeforeItStarts` covers both.
 - **One read rule for every reply.** `withOwnerWords` wraps the whole API handler, so every JSON reply of every route,
   including routes added later, passes through it (`TestTheHandlerAppliesTheReadRuleToAReplyNoHandlerScrubbed` fails
   when `NewHandler` stops wrapping): the fields that carry the owner's words (`reason`, `sentence`,

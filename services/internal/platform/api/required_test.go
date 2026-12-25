@@ -1,7 +1,9 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
@@ -45,5 +47,32 @@ func TestHideWithNoHiddenFieldIsA400(t *testing.T) {
 	code, body = serve(t, g.s.deps, http.MethodPost, "/families/shop_orders/recipes/shop-repeat/hide", `{"hidden":false}`)
 	if code != http.StatusOK || body["hidden"] != false {
 		t.Fatalf("%d %v", code, body)
+	}
+}
+
+// TestARunThatCannotStartIsRefusedBeforeItStarts: a missing recipe version or an unknown flow is a 400 with a plain
+// reason, and nothing starts.
+func TestARunThatCannotStartIsRefusedBeforeItStarts(t *testing.T) {
+	g := newRecipeRig()
+	g.create(t)
+	for body, want := range map[string]string{
+		`{"flow":"train","recipeVersion":99}`:     "recipe shop-repeat has no version 99",
+		`{"flow":"nosuchflow","recipeVersion":1}`: `is not one of the values this field takes`,
+	} {
+		code, out := serve(t, g.s.deps, http.MethodPost, "/families/shop_orders/recipes/shop-repeat/runs", body)
+		raw, _ := json.Marshal(out)
+		if code != http.StatusBadRequest || !strings.Contains(string(raw), want) {
+			t.Errorf("%s: %d %s", body, code, raw)
+		}
+	}
+	for _, path := range []string{"accept", "rollback", "experiments"} {
+		code, out := serve(t, g.s.deps, http.MethodPost, "/families/shop_orders/recipes/shop-repeat/"+path, `{"recipeVersion":99}`)
+		raw, _ := json.Marshal(out)
+		if code != http.StatusBadRequest || !strings.Contains(string(raw), "has no version 99") {
+			t.Errorf("%s: %d %s", path, code, raw)
+		}
+	}
+	if len(g.flows.started) != 0 {
+		t.Fatalf("a refused run started: %+v", g.flows.started)
 	}
 }
