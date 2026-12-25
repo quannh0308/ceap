@@ -230,3 +230,96 @@ def test_profile_tags_the_object_column_and_no_event_time(spark: SparkSession) -
     assert doc["objects"]["count"] == 5
     kept = spark.table("local.ceap.ds_objprof__kinds").where("column_name = 'object_uri'").first()
     assert kept is not None and kept["input_kind"] == "image"
+
+
+def gif(w: int, h: int) -> bytes:
+    return b"GIF89a" + struct.pack("<HH", w, h) + b"\x00" * 32
+
+
+def bmp(w: int, h: int) -> bytes:
+    return b"BM" + b"\x00" * 16 + struct.pack("<ii", w, -h) + b"\x00" * 32
+
+
+def webp(w: int, h: int) -> bytes:
+    size = (w - 1).to_bytes(3, "little") + (h - 1).to_bytes(3, "little")
+    return b"RIFF\x00\x00\x00\x00WEBPVP8X" + b"\x00" * 8 + size + b"\x00" * 16
+
+
+def tiff(w: int, h: int) -> bytes:
+    entries = struct.pack("<HHI4s", 256, 3, 1, struct.pack("<H", w) + b"\x00\x00")
+    entries += struct.pack("<HHI4s", 257, 4, 1, struct.pack("<I", h))
+    return b"II*\x00" + struct.pack("<I", 8) + struct.pack("<H", 2) + entries + b"\x00" * 8
+
+
+def heif(w: int, h: int, brand: bytes = b"heic") -> bytes:
+    ispe = box(b"ispe", b"\x00" * 4 + struct.pack(">II", w, h))
+    meta = box(b"meta", b"\x00" * 4 + box(b"iprp", box(b"ipco", ispe)))
+    return box(b"ftyp", brand + b"\x00" * 4 + b"mif1") + meta
+
+
+def avi(seconds: int, fps: int, w: int, h: int) -> bytes:
+    avih = (
+        struct.pack("<IIIIIIIIII", 1_000_000 // fps, 0, 0, 0, seconds * fps, 0, 1, 0, w, h)
+        + b"\x00" * 16
+    )
+    hdrl = (
+        b"LIST"
+        + struct.pack("<I", 4 + 8 + len(avih))
+        + b"hdrl"
+        + b"avih"
+        + struct.pack("<I", len(avih))
+        + avih
+    )
+    return b"RIFF" + struct.pack("<I", 4 + len(hdrl)) + b"AVI " + hdrl
+
+
+IMAGES = [
+    ("png", png(30, 20), 20),
+    ("jpg", jpeg(30, 20), 25),
+    ("gif", gif(30, 20), 7),
+    ("bmp", bmp(30, 20), 20),
+]
+IMAGES += [("webp", webp(30, 20), 26), ("tif", tiff(30, 20), 12), ("heic", heif(30, 20), 40)]
+IMAGES += [("avif", heif(30, 20, b"avif"), 40)]
+
+
+@pytest.mark.parametrize(("ext", "data", "cut"), IMAGES)
+def test_every_image_kind_is_kept_whole_and_skipped_cut(ext: str, data: bytes, cut: int) -> None:
+    s3 = FakeS3({f"s3://{BUCKET}/a.{ext}": data, f"s3://{BUCKET}/b.{ext}": data[:cut]})
+    whole = probe(s3, f"s3://{BUCKET}/a.{ext}")
+    assert (whole["reason"], whole["width"], whole["height"]) == (None, 30, 20)
+    part = probe(s3, f"s3://{BUCKET}/b.{ext}")
+    assert part["kind"] == "image"
+    assert part["reason"].startswith("cannot "), part
+
+
+VIDEOS = [("mp4", mp4(10, 25, 320, 240), 400), ("mp4", mp4(10, 25, 320, 240, moov_last=False), 60)]
+VIDEOS += [("avi", avi(8, 25, 320, 240), 50)]
+
+
+@pytest.mark.parametrize(("ext", "data", "cut"), VIDEOS)
+def test_every_clip_kind_is_kept_whole_and_skipped_cut(ext: str, data: bytes, cut: int) -> None:
+    s3 = FakeS3({f"s3://{BUCKET}/a.{ext}": data, f"s3://{BUCKET}/b.{ext}": data[:cut]})
+    whole = probe(s3, f"s3://{BUCKET}/a.{ext}")
+    assert whole["reason"] is None
+    assert (whole["width"], whole["height"], whole["frames_per_second"]) == (320, 240, 25.0)
+    assert whole["duration_seconds"] in (8.0, 10.0)
+    part = probe(s3, f"s3://{BUCKET}/b.{ext}")
+    assert part["kind"] == "video"
+    assert part["reason"].startswith("cannot "), part
+
+
+@pytest.mark.parametrize(
+    "head",
+    [
+        b"\x1a\x45\xdf\xa3" + b"\x00" * 60,
+        b"\x00\x00\x01\xba" + b"\x00" * 60,
+        b"FLV\x01" + b"\x00" * 60,
+    ],
+)
+def test_a_clip_whose_length_cannot_be_read_is_skipped(head: bytes) -> None:
+    got = probe(FakeS3({f"s3://{BUCKET}/c": head}), f"s3://{BUCKET}/c")
+    assert got["kind"] == "video"
+    fmt = got["content_type"]
+    assert got["reason"].startswith("cannot read the length and frame rate and width and height of")
+    assert fmt.startswith("video/")

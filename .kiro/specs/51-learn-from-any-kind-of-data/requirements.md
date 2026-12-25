@@ -170,9 +170,11 @@ without my help.
 5. A column with under 100 non-empty values SHALL stay `tabular` and
    the profile SHALL say why.
 6. THE profile SHALL record whether the table has an event-time column:
-   a time column, not derived from the label, with at least 20
-   distinct days among labelled rows. The split (Requirement 6.2)
-   reads it.
+   a time column with at least 20 distinct days among its non-empty
+   rows. The profile runs before any recipe names a label, so it
+   counts every row. The split (Requirement 6.2) reads it, SHALL count
+   the days again among labelled rows, and SHALL refuse a column derived
+   from the label.
 
 ### Requirement 2: Load images and video as an object set
 

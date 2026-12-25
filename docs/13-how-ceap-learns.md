@@ -457,7 +457,8 @@ its own subsection below.
   An image folder has none, so its split is by hash; a dated table keeps today's time split.
 - **Images and video as data.** Point CEAP at a folder. With a manifest, its columns (labels, captions, segments of
   a clip) become normal columns; without one, CEAP lists the folder. Objects stay where they are. Each row carries the
-  object's type, size, image size or clip length and frame rate; objects CEAP cannot open are skipped and named.
+  object's type, size, image size or clip length and frame rate. An object whose size or length CEAP cannot read, such
+  as a cut file, is skipped and named with the reason.
 
 ### Embeddings (lane E)
 

@@ -304,7 +304,12 @@ only after the owner sets the dev compute limit.
 As revision 1, with these folds:
 
 - Lane K: `profile/kinds.py`, `kinds.json`, the event-time column
-  (Requirement 1.6) and segment rows (Requirement 2.2). `profile/job.py`
+  (Requirement 1.6: the profile counts days over all non-empty rows, as it
+  runs before a label exists; lane J's split counts them again on labelled
+  rows) and segment rows (Requirement 2.2). An object is kept only when the
+  probe of its kind reads all it needs (width and height of an image; length,
+  frame rate, width and height of a clip); otherwise it is skipped with the
+  reason. `profile/job.py`
   gets an append-only call; it is the profile job, not Glue training.
 - Lane E: video spans of at most 30 seconds go to `InvokeModel` on the
   multimodal model, longer ones to `StartAsyncInvoke` with segmentation,

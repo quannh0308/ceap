@@ -203,6 +203,81 @@ def video_probe(r: Ranged) -> dict[str, Any]:
     return out
 
 
+NEEDS = {
+    kinds.IMAGE: ("width", "height"),
+    kinds.VIDEO: ("duration_seconds", "frames_per_second", "width", "height"),
+}
+WORDS = {
+    "width": "width",
+    "height": "height",
+    "duration_seconds": "length",
+    "frames_per_second": "frame rate",
+}
+
+
+def tiff_size(r: Ranged, head: bytes) -> tuple[int, int] | None:
+    order = "<" if head[:2] == b"II" else ">"
+    at = struct.unpack(order + "I", head[4:8])[0]
+    ifd = head[at:] if at + 2 <= len(head) else r.read(at, 4096)
+    count = struct.unpack(order + "H", ifd[:2])[0]
+    found = {}
+    for k in range(count):
+        tag, kind, _, value = struct.unpack(order + "HHI4s", ifd[2 + 12 * k : 14 + 12 * k])
+        if tag in (256, 257):
+            short = struct.unpack(order + "H", value[:2])[0]
+            found[tag] = short if kind == 3 else struct.unpack(order + "I", value)[0]
+    return (found[256], found[257]) if len(found) == 2 else None
+
+
+def heif_size(head: bytes) -> tuple[int, int] | None:
+    meta = child(head, 0, len(head), "meta")
+    ispe = find_path(head, (meta[0] + 4, meta[1]), ["iprp", "ipco", "ispe"]) if meta else None
+    if not ispe:
+        return None
+    return struct.unpack(">II", head[ispe[0] + 4 : ispe[0] + 12])
+
+
+def avi_probe(head: bytes) -> dict[str, Any]:
+    if head[12:16] != b"LIST" or head[20:28] != b"hdrlavih":
+        return {}
+    micro, frames = struct.unpack("<I12xI", head[32:52])
+    w, h = struct.unpack("<II", head[64:72])
+    if not micro:
+        return {}
+    fps = 1e6 / micro
+    return {
+        "duration_seconds": round(frames / fps, 3),
+        "frames_per_second": round(fps, 3),
+        "width": w,
+        "height": h,
+    }
+
+
+def measure(r: Ranged, head: bytes, found: kinds.Sniff) -> dict[str, Any]:
+    if found.kind == kinds.IMAGE:
+        if found.format == "tiff":
+            size = tiff_size(r, head)
+        elif found.format in ("heif", "avif"):
+            size = heif_size(head)
+        else:
+            size = image_size(head, found.format)
+        if size is None and found.format == "jpeg" and r.size > len(head):
+            size = jpeg_size(r.read(0, JPEG_HEAD))
+        return dict(zip(("width", "height"), size, strict=True)) if size else {}
+    if found.format in ("mp4", "mov"):
+        return video_probe(r)
+    if found.format == "avi":
+        return avi_probe(head)
+    return {}
+
+
+def missing(found: kinds.Sniff, got: dict[str, Any]) -> str | None:
+    lost = [WORDS[k] for k in NEEDS[found.kind] if not got.get(k) or got[k] <= 0]
+    if not lost:
+        return None
+    return f"cannot read the {' and '.join(lost)} of this {found.format} {found.kind}"
+
+
 def probe(s3: ObjectStore, uri: str) -> dict[str, Any]:
     r = Ranged(s3, uri)
     out: dict[str, Any] = {URI: uri, "reason": None}
@@ -215,16 +290,10 @@ def probe(s3: ObjectStore, uri: str) -> dict[str, Any]:
         return {**out, "bytes": r.size, "reason": "not an image or video by its first bytes"}
     out.update(kind=found.kind, content_type=found.content_type, bytes=r.size)
     try:
-        if found.kind == kinds.IMAGE:
-            size = image_size(head, found.format)
-            if size is None and found.format == "jpeg":
-                size = jpeg_size(r.read(0, JPEG_HEAD))
-            out.update(dict(zip(("width", "height"), size or (None, None), strict=True)))
-        elif found.format in ("mp4", "mov"):
-            out.update(video_probe(r))
-    except (struct.error, IndexError, ValueError) as e:
+        out.update(measure(r, head, found))
+    except (struct.error, IndexError, ValueError, KeyError) as e:
         return {**out, "reason": f"cannot open the {found.format} header: {e}"}
-    return out
+    return {**out, "reason": missing(found, out)}
 
 
 def boto3_client() -> ObjectStore:

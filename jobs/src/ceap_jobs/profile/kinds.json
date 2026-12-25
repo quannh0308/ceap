@@ -17,6 +17,7 @@
     {"kind": "image", "format": "tiff", "contentType": "image/tiff", "at": 0, "hex": "4d4d002a"},
     {"kind": "image", "format": "heif", "contentType": "image/heif", "at": 4, "hex": "66747970", "brands": ["heic", "heix", "hevc", "mif1", "msf1"]},
     {"kind": "image", "format": "avif", "contentType": "image/avif", "at": 4, "hex": "66747970", "brands": ["avif", "avis"]},
+    {"kind": "video", "format": "mov", "contentType": "video/quicktime", "at": 4, "hex": "66747970", "brands": ["qt  "]},
     {"kind": "video", "format": "mp4", "contentType": "video/mp4", "at": 4, "hex": "66747970"},
     {"kind": "video", "format": "mov", "contentType": "video/quicktime", "at": 4, "hex": "6d6f6f76"},
     {"kind": "video", "format": "mov", "contentType": "video/quicktime", "at": 4, "hex": "6d646174"},
