@@ -155,7 +155,7 @@ func recipeTag(ctx context.Context, sm *smapi.Client, arn string) (string, error
 func cpuImage() string {
 	images := map[string]any{}
 	_ = json.Unmarshal([]byte(os.Getenv("CEAP_SM_IMAGES")), &images)
-	uri, _ := images["huggingface-inference-cpu"].(string)
+	uri, _ := images["pytorch-inference-cpu"].(string)
 	return uri
 }
 

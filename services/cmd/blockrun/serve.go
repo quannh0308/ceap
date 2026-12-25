@@ -20,7 +20,7 @@ const (
 	// serveTransformHours bounds a network's CPU Batch Transform inside the serve job.
 	serveTransformHours = 6
 	transformInstance   = "ml.m5.xlarge"
-	cpuInferenceImage   = "huggingface-inference-cpu"
+	cpuInferenceImage   = "pytorch-inference-cpu"
 )
 
 // swapServing is the block runner's Swap: the score block of a champion SageMaker trained runs the batch serve job;

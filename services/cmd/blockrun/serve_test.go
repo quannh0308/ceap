@@ -27,7 +27,7 @@ func TestAServeRequestReadsTheFilesOfTheVersionsOwnTrainingJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv(envStage, "dev")
-	t.Setenv(envImages, `{"huggingface-inference-cpu":"img@sha256:abc"}`)
+	t.Setenv(envImages, `{"pytorch-inference-cpu":"img@sha256:abc"}`)
 	old := describeTraining
 	t.Cleanup(func() { describeTraining = old })
 	describeTraining = func(_ context.Context, name string) (trainingJobOf, error) {

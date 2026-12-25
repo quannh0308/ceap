@@ -1674,7 +1674,7 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   `serve/trees.py`, a numpy copy of the Go scorer's walk (float32 compares, the default side for a missing value,
   float32 leaf sums), and calibrated by `np.interp`. A multi-class trees file is refused. A `finetune` network writes
   its text columns as JSON lines under `sagemaker/<family>/serve/<run>/in/`, runs one CPU Batch Transform
-  (`huggingface-inference-cpu`, which holds the `transformers` the archive's `inference.py` imports, since the job has no internet; `ml.m5.xlarge`, network isolation, private subnets, the family role) and reads the
+  (`pytorch-inference-cpu`, TorchServe, which reads the archive's own `manifest.json` as data; the Hugging Face image's model server takes that file for its own manifest and stops; `ml.m5.xlarge`, network isolation, private subnets, the family role) and reads the
   calibrated scores back. Scores go to `ds_<family>__serve_<recipe>` partitioned by `model_version`.
 - **What the event lane reads.** `models/<recipe>/<version>/serving.json` (shape 1: features, the source column of
   each `r_`, each `c_` column with its type and codes, the time column, the history key, amounts, distinct columns
