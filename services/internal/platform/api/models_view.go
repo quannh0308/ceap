@@ -84,20 +84,63 @@ func (s *Server) cachedBrain(ctx context.Context, family string) (gen.DataBrain,
 // GetModelView is one model as a page, for any model on the caller's Models list: the list is read with the caller's
 // own reach, so a model outside it reads as not found.
 func (s *Server) GetModelView(ctx context.Context, req gen.GetModelViewRequestObject) (gen.GetModelViewResponseObject, error) {
+	items, err := s.listedModels(ctx)
+	if err != nil {
+		return nil, err
+	}
+	at := slices.IndexFunc(items, func(r gen.ModelRow) bool { return r.Ref == req.Name })
+	if at < 0 {
+		return gen.GetModelView404JSONResponse{NotFoundJSONResponse: gen.NotFoundJSONResponse{Code: "not_found", Message: "no such model on your Models list", Details: []any{}}}, nil
+	}
+	r := items[at]
+	row := &r
+	v := s.buildModelView(ctx, row)
+	applyView(row, &v)
+	s.recordModelViewCheck(ctx, row, &v)
+	return gen.GetModelView200JSONResponse(v), nil
+}
+
+// listedRows keeps the Models rows one person just read for a short while, so a model page opened from the list does
+// not read the whole list again; a page opened later reads it fresh.
+type listedRows struct {
+	mu  sync.Mutex
+	got map[string]listedAt
+}
+
+type listedAt struct {
+	at    time.Time
+	items []gen.ModelRow
+}
+
+const listedRowsFor = 60 * time.Second
+
+var modelRowsOf = listedRows{got: map[string]listedAt{}}
+
+// listedModels is the caller's Models rows, as the model page finds its row by: kept for a minute per person.
+func (s *Server) listedModels(ctx context.Context) ([]gen.ModelRow, error) {
+	who := fmt.Sprintf("%p|%s|%s", s, s.deps.Person(ctx), s.deps.Actor(ctx))
+	now := time.Now()
+	modelRowsOf.mu.Lock()
+	kept, ok := modelRowsOf.got[who]
+	modelRowsOf.mu.Unlock()
+	if ok && now.Sub(kept.at) < listedRowsFor {
+		return kept.items, nil
+	}
 	listed, err := s.ListModels(context.WithValue(ctx, skipViewChecks{}, true), gen.ListModelsRequestObject{})
 	if err != nil {
 		return nil, err
 	}
 	items := listed.(gen.ListModels200JSONResponse).Items
-	at := slices.IndexFunc(items, func(r gen.ModelRow) bool { return r.Ref == req.Name })
-	if at < 0 {
-		return gen.GetModelView404JSONResponse{NotFoundJSONResponse: gen.NotFoundJSONResponse{Code: "not_found", Message: "no such model on your Models list", Details: []any{}}}, nil
-	}
-	row := &items[at]
-	v := s.buildModelView(ctx, row)
-	applyView(row, &v)
-	s.recordModelViewCheck(ctx, row, &v)
-	return gen.GetModelView200JSONResponse(v), nil
+	s.keepListed(ctx, items)
+	return items, nil
+}
+
+// keepListed keeps the rows a person's Models list just served, for the model page they may open next.
+func (s *Server) keepListed(ctx context.Context, items []gen.ModelRow) {
+	who := fmt.Sprintf("%p|%s|%s", s, s.deps.Person(ctx), s.deps.Actor(ctx))
+	modelRowsOf.mu.Lock()
+	modelRowsOf.got[who] = listedAt{at: time.Now(), items: slices.Clone(items)}
+	modelRowsOf.mu.Unlock()
 }
 
 // buildModelView fills a model page from the records of the path that made the model.

@@ -63,7 +63,11 @@ Ordered by which limit a growing customer hits first.
   its own family cache (`withFamilyCache`, `platform/api/familycache.go`), so a page
   that names one family many times, such as Models with a model page per row, loads
   it once, and the Data and Models lists read each dataset's links side by side. The
-  Models list logs each stage's time as "read timing" in the API log.
+  Models list logs each stage's time as "read timing" in the API log. A model page
+  finds its row in the rows that person's Models list served in the last minute,
+  so opening a model from the list does not read the whole list again. Reading the
+  dataset links side by side was tried and made the list slower on the
+  one-CPU API function (5.5 s to 8.5 s), so they are read in turn.
 
 ## 4. Availability and failure modes
 

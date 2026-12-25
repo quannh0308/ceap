@@ -65,10 +65,7 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 		out.Items = s.sourceModelRows(ctx, out.Items)
 		t.mark("convert and sources")
 	}
-	foldedItems := s.convertModelRows(ctx, folded)
-	for i := range foldedItems {
-		foldedItems[i].Folded, foldedItems[i].FoldReason = ptrOf(true), optional(foldReason(&folded[i], live))
-	}
+	foldedItems := s.foldedRows(ctx, folded, live)
 	if req.Params.Unit == nil {
 		s.checkModelsSurface(ctx, live, append(slices.Clone(out.Items), foldedItems...))
 		if !skip && !internal {
@@ -85,7 +82,19 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 		out.Groups = &groups
 	}
 	out.Items = append(out.Items, foldedItems...)
+	if req.Params.Unit == nil && !skip && !internal {
+		s.keepListed(ctx, out.Items)
+	}
 	return gen.ListModels200JSONResponse(out), nil
+}
+
+// foldedRows are the Models rows a list folds away, each with why.
+func (s *Server) foldedRows(ctx context.Context, folded []portfolio.Row, live map[string][]liveRecipe) []gen.ModelRow {
+	out := s.convertModelRows(ctx, folded)
+	for i := range out {
+		out[i].Folded, out[i].FoldReason = ptrOf(true), optional(foldReason(&folded[i], live))
+	}
+	return out
 }
 
 // modelListRows are every row the Models list holds, shown and folded, and the live recipe pointers behind them.
