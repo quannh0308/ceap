@@ -4,8 +4,11 @@ import (
 	_ "embed"
 	"encoding/json"
 	"regexp"
+	"slices"
 	"sort"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 //go:embed patterns.json
@@ -32,11 +35,24 @@ type phoneShapes struct {
 	DialOut       lengthRule `json:"dialOut"`
 	Trunk         trunkRule  `json:"trunk"`
 	Grouped       groupRule  `json:"grouped"`
+	Plain         plainRule  `json:"plain"`
+	Cued          lengthRule `json:"cued"`
+	NotPhone      []string   `json:"notPhone"`
+	Decimal       string     `json:"decimal"`
+	IP            string     `json:"ip"`
+	Thousands     string     `json:"thousands"`
+	Years         string     `json:"years"`
+	IDToken       tokenRule  `json:"idToken"`
+	CueWindow     int        `json:"cueWindow"`
+	PhoneWords    []string   `json:"phoneWords"`
+	IDWords       []string   `json:"idWords"`
+	DropGroups    int        `json:"dropGroups"`
 	Fraction      string     `json:"fraction"`
-	fraction      *regexp.Regexp
-	NotPhone      []string `json:"notPhone"`
-	DropGroups    int      `json:"dropGroups"`
 	notPhone      []*regexp.Regexp
+	decimal, ip   *regexp.Regexp
+	thousands     *regexp.Regexp
+	years         *regexp.Regexp
+	fraction      *regexp.Regexp
 }
 
 type lengthRule struct {
@@ -52,13 +68,26 @@ type trunkRule struct {
 }
 
 type groupRule struct {
-	MinDigits      int    `json:"minDigits"`
-	MaxDigits      int    `json:"maxDigits"`
-	MinGroups      int    `json:"minGroups"`
-	MaxGroups      int    `json:"maxGroups"`
-	MinGroupDigits int    `json:"minGroupDigits"`
-	MaxGroupDigits int    `json:"maxGroupDigits"`
-	FirstDigits    string `json:"firstDigits"`
+	MinDigits          int `json:"minDigits"`
+	MaxDigits          int `json:"maxDigits"`
+	MinGroups          int `json:"minGroups"`
+	MaxGroups          int `json:"maxGroups"`
+	MinGroupDigits     int `json:"minGroupDigits"`
+	MaxGroupDigits     int `json:"maxGroupDigits"`
+	OneDigitLeadDigits int `json:"oneDigitLeadDigits"`
+}
+
+type plainRule struct {
+	MinDigits        int    `json:"minDigits"`
+	MaxDigits        int    `json:"maxDigits"`
+	ShortMaxDigits   int    `json:"shortMaxDigits"`
+	ShortFirstDigits string `json:"shortFirstDigits"`
+}
+
+type tokenRule struct {
+	MinLength     int `json:"minLength"`
+	MinHexLetters int `json:"minHexLetters"`
+	MinSwitches   int `json:"minSwitches"`
 }
 
 // Match is one personal value found in a text: its kind and its byte span.
@@ -68,9 +97,17 @@ type Match struct {
 	End   int    `json:"end"`
 }
 
+// context is what the text around a number says: a phone or ID word just before the number run, whether the number
+// sits inside an ID token, and whether it touches letters.
+type context struct {
+	phoneWord, idWord, idToken, letterBefore, letterAfter bool
+}
+
 var (
 	rules      = readPatterns()
 	cardGroups = regexp.MustCompile(rules.CardGroups)
+	lastWord   = regexp.MustCompile(`(\pL+)[^\pL\p{Nd}_]{0,3}$`)
+	groupSplit = regexp.MustCompile(`[ ./()\-]`)
 )
 
 func readPatterns() patterns {
@@ -81,10 +118,13 @@ func readPatterns() patterns {
 	for i := range p.Text {
 		p.Text[i].re = regexp.MustCompile(p.Text[i].Find)
 	}
-	p.Phone.fraction = regexp.MustCompile(p.Phone.Fraction)
-	for _, n := range p.Phone.NotPhone {
-		p.Phone.notPhone = append(p.Phone.notPhone, regexp.MustCompile(n))
+	ph := &p.Phone
+	for _, n := range ph.NotPhone {
+		ph.notPhone = append(ph.notPhone, regexp.MustCompile(n))
 	}
+	ph.decimal, ph.ip = regexp.MustCompile(ph.Decimal), regexp.MustCompile(ph.IP)
+	ph.thousands, ph.years = regexp.MustCompile(ph.Thousands), regexp.MustCompile(ph.Years)
+	ph.fraction = regexp.MustCompile(ph.Fraction)
 	return p
 }
 
@@ -126,6 +166,8 @@ func MaskText(text string) (string, []Match) {
 	return b.String(), found
 }
 
+// findAll lists the kept values of one rule. The search resumes right after a found value, on the rest of the text,
+// so a value next to another is still found.
 func (r textRule) findAll(text string) []Match {
 	var out []Match
 	for pos := 0; pos < len(text); {
@@ -133,53 +175,55 @@ func (r textRule) findAll(text string) []Match {
 		if idx == nil {
 			break
 		}
-		s, e := pos+idx[2*r.Group], pos+idx[2*r.Group+1]
-		next := max(e, pos+idx[0]+1)
+		next := pos + idx[1]
 		if idx[2*r.Group] >= 0 {
-			if kind, ks, ke, ok := r.keepPart(text[s:e]); ok && r.standsAlone(text, kind, s+ks, s+ke) {
-				out = append(out, Match{Kind: kind, Start: s + ks, End: s + ke})
+			s, e := pos+idx[2*r.Group], pos+idx[2*r.Group+1]
+			next = max(e, pos+idx[0]+1)
+			if kind, ks, ke, ok := r.keepPart(text, s, e); ok {
+				out = append(out, Match{Kind: kind, Start: ks, End: ke})
+				next = ke
 			}
-		} else {
-			next = pos + idx[1]
 		}
 		pos = next
 	}
 	return out
 }
 
-// keepPart tries the whole candidate, then the candidate without up to dropGroups space-separated groups at its front
-// or its back, or without a trailing 1-2 digit fraction, so a phone next to another number is still found; such a
-// part counts only as a phone. It returns the kept part's span in the candidate.
-func (r textRule) keepPart(v string) (kind string, start, end int, ok bool) {
+// keepPart tries the whole candidate, then for numbers the candidate less up to dropGroups groups (split at spaces and
+// slashes) at its back or front, or less a trailing 1-2 digit fraction; such a part counts only as a phone. A run in
+// card shape is never cut into parts.
+func (r textRule) keepPart(text string, s, e int) (kind string, start, end int, ok bool) {
+	v := text[s:e]
+	if r.Check != "number" {
+		kind, ok := r.keep(v)
+		return kind, s, e, ok
+	}
 	for i, p := range candidateParts(v, rules.Phone.DropGroups) {
-		if r.Check != "number" && i > 0 {
+		if i > 0 && cardGroups.MatchString(v) {
 			break
 		}
+		ctx := readContext(text, s+p[0], s+p[1], s)
 		part := v[p[0]:p[1]]
-		if i > 0 {
-			if !looksLikeDate(part) && (IsPhone(part) || IsPhoneShape(part)) {
-				return "phone", p[0], p[1], true
-			}
-			continue
+		if i > 0 && isPhoneShape(part, ctx) {
+			return "phone", s + p[0], s + p[1], true
 		}
-		if kind, ok := r.keep(part); ok {
-			return kind, p[0], p[1], true
+		if kind, ok := keepNumber(part, ctx); ok && i == 0 {
+			return kind, s + p[0], s + p[1], true
 		}
 	}
 	return "", 0, 0, false
 }
 
-// candidateParts are the whole value, then the value less 1..n groups at the front, then at the back, in that order.
 func candidateParts(v string, n int) [][2]int {
 	spaces := []int{}
 	for i := 0; i < len(v); i++ {
-		if v[i] == ' ' {
+		if v[i] == ' ' || v[i] == '/' {
 			spaces = append(spaces, i)
 		}
 	}
 	parts := [][2]int{{0, len(v)}}
 	for k := 1; k <= n && k <= len(spaces); k++ {
-		parts = append(parts, [2]int{spaces[k-1] + 1, len(v)}, [2]int{0, spaces[len(spaces)-k]})
+		parts = append(parts, [2]int{0, spaces[len(spaces)-k]}, [2]int{spaces[k-1] + 1, len(v)})
 	}
 	if loc := rules.Phone.fraction.FindStringIndex(v); loc != nil {
 		parts = append(parts, [2]int{0, loc[0]})
@@ -188,28 +232,104 @@ func candidateParts(v string, n int) [][2]int {
 }
 
 func (r textRule) keep(v string) (string, bool) {
-	switch r.Check {
-	case "iban":
+	if r.Check == "iban" {
 		return r.Kind, IsIBAN(v)
-	case "number":
-		return matchNumber(v)
-	default:
-		return r.Kind, true
 	}
+	return r.Kind, true
 }
 
-// standsAlone says whether a found number may count where it touches letters. With a letter on both sides it is part of
-// an ID such as a hash; with a letter on one side ("call07700900123") only a phone with a trunk 0 or a + counts.
-func (r textRule) standsAlone(text, kind string, start, end int) bool {
-	before := start > 0 && isLetter(text[start-1])
-	after := end < len(text) && isLetter(text[end])
-	if r.Check != "number" || (!before && !after) {
+// readContext reads the cue words before the whole number run (cueAt), so a part of the run keeps the run's cue.
+func readContext(text string, start, end, cueAt int) context {
+	ph := rules.Phone
+	before := strings.ToLower(lastRunes(text[:cueAt], ph.CueWindow))
+	ctx := context{phoneWord: slices.ContainsFunc(ph.PhoneWords, func(w string) bool { return hasWord(before, w) })}
+	if m := lastWord.FindStringSubmatch(before); m != nil && !ctx.phoneWord {
+		ctx.idWord = slices.Contains(ph.IDWords, m[1])
+	}
+	ctx.idToken = isIDToken(tokenAround(text, start, end))
+	if r, _ := utf8.DecodeLastRuneInString(text[:start]); start > 0 && unicode.IsLetter(r) {
+		ctx.letterBefore = true
+	}
+	if r, _ := utf8.DecodeRuneInString(text[end:]); end < len(text) && unicode.IsLetter(r) {
+		ctx.letterAfter = true
+	}
+	return ctx
+}
+
+func lastRunes(s string, n int) string {
+	i := len(s)
+	for k := 0; k < n && i > 0; k++ {
+		_, size := utf8.DecodeLastRuneInString(s[:i])
+		i -= size
+	}
+	return s[i:]
+}
+
+func hasWord(text, word string) bool {
+	for i := strings.Index(text, word); i >= 0; {
+		j := i + len(word)
+		if (i == 0 || !isASCIILower(text[i-1])) && (j == len(text) || !isASCIILower(text[j])) {
+			return true
+		}
+		k := strings.Index(text[i+1:], word)
+		if k < 0 {
+			break
+		}
+		i += 1 + k
+	}
+	return false
+}
+
+func isASCIILower(c byte) bool { return c >= 'a' && c <= 'z' }
+
+func tokenAround(text string, start, end int) string {
+	i, j := start, end
+	for i > 0 {
+		r, size := utf8.DecodeLastRuneInString(text[:i])
+		if !isAlnum(r) && r != '-' {
+			break
+		}
+		i -= size
+	}
+	for j < len(text) {
+		r, size := utf8.DecodeRuneInString(text[j:])
+		if !isAlnum(r) && r != '-' {
+			break
+		}
+		j += size
+	}
+	return text[i:j]
+}
+
+func isAlnum(r rune) bool { return unicode.IsLetter(r) || unicode.IsDigit(r) }
+
+// isIDToken says whether a token is a hex hash or UUID, or switches between letters and digits 3 or more times.
+func isIDToken(token string) bool {
+	t := rules.Phone.IDToken
+	hexLetters, allHex := 0, true
+	var kinds []bool
+	for _, r := range token {
+		if strings.ContainsRune("abcdefABCDEF", r) {
+			hexLetters++
+		}
+		if !strings.ContainsRune("0123456789abcdefABCDEF-", r) {
+			allHex = false
+		}
+		if isAlnum(r) {
+			kinds = append(kinds, unicode.IsDigit(r))
+		}
+	}
+	if utf8.RuneCountInString(token) >= t.MinLength && hexLetters >= t.MinHexLetters && allHex {
 		return true
 	}
-	return (!before || !after) && kind == "phone" && strings.ContainsRune("0+(", rune(text[start]))
+	switches := 0
+	for i := 1; i < len(kinds); i++ {
+		if kinds[i] != kinds[i-1] {
+			switches++
+		}
+	}
+	return switches >= t.MinSwitches
 }
-
-func isLetter(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }
 
 func overlapsAny(all []Match, m Match) bool {
 	for _, a := range all {
@@ -220,47 +340,97 @@ func overlapsAny(all []Match, m Match) bool {
 	return false
 }
 
-func matchNumber(v string) (string, bool) {
+func keepNumber(v string, ctx context) (string, bool) {
 	plain := keepDigits(v) == v
+	touching := ctx.letterBefore || ctx.letterAfter
 	switch {
-	case (plain || cardGroups.MatchString(v)) && IsCard(v):
-		return "card_number", true
-	case looksLikeDate(v):
+	case ctx.idWord || ctx.idToken:
 		return "", false
-	case IsPhone(v):
-		return "phone", true
-	case plain && IsCitizenID(v):
+	case !touching && (plain || cardGroups.MatchString(v)) && IsCard(v):
+		return "card_number", true
+	case neverPhone(v):
+		return "", false
+	case !touching && plain && IsCitizenID(v):
 		return "citizen_id", true
-	case IsPhoneShape(v):
+	case isPhoneShape(v, ctx):
 		return "phone", true
 	}
 	return "", false
 }
 
-// IsPhoneShape says whether a number is written as a phone in any country's form: + or 00 with an international
-// length, a trunk 0 with a national length, or 10 to 11 digits in 2 to 5 groups. Date shapes are never phones.
-func IsPhoneShape(v string) bool {
+// IsPhoneShape says whether a number standing alone is written as a phone in any country's form; see patterns.json.
+func IsPhoneShape(v string) bool { return isPhoneShape(v, context{}) }
+
+func isPhoneShape(v string, ctx context) bool {
 	ph := rules.Phone
-	if looksLikeDate(v) || !balancedBrackets(v) {
+	if strings.HasPrefix(v, "(") && strings.HasSuffix(v, ")") && strings.Count(v, "(") == 1 {
+		v = v[1 : len(v)-1]
+	}
+	if ctx.idWord || ctx.idToken || neverPhone(v) || !balancedBrackets(v) {
+		return false
+	}
+	if ctx.letterBefore && ctx.letterAfter && !ctx.phoneWord {
 		return false
 	}
 	d := len(keepDigits(v))
 	lead := strings.TrimLeft(v, "(")
+	plain := keepDigits(v) == v
+	if plain && (ctx.letterBefore || ctx.letterAfter) && !ctx.phoneWord && !strings.HasPrefix(lead, "0") {
+		return false
+	}
 	switch {
 	case strings.HasPrefix(lead, ph.International.Prefix):
-		return within(d, ph.International.lengthOf())
+		return within(d, ph.International)
+	case ctx.phoneWord:
+		return within(d, ph.Cued)
+	case ph.thousands.MatchString(v):
+		return false
 	case strings.HasPrefix(lead, ph.DialOut.Prefix):
-		return within(d, ph.DialOut.lengthOf())
+		return !plain && within(d, ph.DialOut)
 	case strings.HasPrefix(lead, ph.Trunk.Prefix):
-		if keepDigits(v) == v {
+		if plain {
 			return d >= ph.Trunk.PlainMinDigits && d <= ph.Trunk.PlainMaxDigits
 		}
-		return within(d, ph.Trunk.lengthOf())
+		return within(d, ph.Trunk.lengthRule)
+	case plain:
+		return plainPhone(v, d)
 	}
 	return groupedPhone(v, d)
 }
 
-// looksLikeDate says whether a number holds a date shape or doubled separators, which no phone has.
+func within(d int, l lengthRule) bool { return d >= l.MinDigits && d <= l.MaxDigits }
+
+func plainPhone(v string, d int) bool {
+	p := rules.Phone.Plain
+	if d < p.MinDigits || d > p.MaxDigits {
+		return false
+	}
+	return d > p.ShortMaxDigits || strings.ContainsRune(p.ShortFirstDigits, rune(v[0]))
+}
+
+func groupedPhone(v string, d int) bool {
+	g := rules.Phone.Grouped
+	var groups []string
+	for _, x := range groupSplit.Split(v, -1) {
+		if x != "" {
+			groups = append(groups, x)
+		}
+	}
+	if d < g.MinDigits || d > g.MaxDigits || len(groups) < g.MinGroups || len(groups) > g.MaxGroups {
+		return false
+	}
+	if len(groups[0]) == 1 && d != g.OneDigitLeadDigits {
+		return false
+	}
+	for _, x := range groups {
+		if len(x) < g.MinGroupDigits || len(x) > g.MaxGroupDigits {
+			return false
+		}
+	}
+	return true
+}
+
+// looksLikeDate says whether a number holds a date with a 4-digit year or doubled separators, which no phone has.
 func looksLikeDate(v string) bool {
 	for _, re := range rules.Phone.notPhone {
 		if re.MatchString(v) {
@@ -270,22 +440,10 @@ func looksLikeDate(v string) bool {
 	return false
 }
 
-func (l lengthRule) lengthOf() [2]int { return [2]int{l.MinDigits, l.MaxDigits} }
-
-func within(d int, r [2]int) bool { return d >= r[0] && d <= r[1] }
-
-func groupedPhone(v string, d int) bool {
-	g := rules.Phone.Grouped
-	groups := strings.FieldsFunc(v, func(r rune) bool { return r == ' ' || r == '.' || r == '-' || r == '(' || r == ')' })
-	if d < g.MinDigits || d > g.MaxDigits || len(groups) < g.MinGroups || len(groups) > g.MaxGroups || !strings.ContainsRune(g.FirstDigits, rune(groups[0][0])) {
-		return false
-	}
-	for _, x := range groups {
-		if len(x) < g.MinGroupDigits || len(x) > g.MaxGroupDigits {
-			return false
-		}
-	}
-	return true
+// neverPhone says whether a number is a date, a decimal, an IP address or a year list.
+func neverPhone(v string) bool {
+	ph := rules.Phone
+	return looksLikeDate(v) || ph.decimal.MatchString(v) || ph.ip.MatchString(v) || ph.years.MatchString(v)
 }
 
 func balancedBrackets(v string) bool {
@@ -297,6 +455,9 @@ func balancedBrackets(v string) bool {
 		return true
 	}
 	i, j := strings.Index(v, "("), strings.Index(v, ")")
-	inner := v[i+1 : j]
-	return i < j && inner != "" && keepDigits(inner) == inner
+	if i > j {
+		return false
+	}
+	inner := strings.TrimLeft(v[i+1:j], "+")
+	return inner != "" && keepDigits(inner) == inner
 }

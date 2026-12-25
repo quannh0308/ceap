@@ -1413,18 +1413,27 @@ Lane K fills this.
   Go (`text.go`, used by the Bedrock guard) and Python (`ceap_jobs/personal/detect.py`, used before embedding) read
   it; a shared fixture (`testdata/text-cases.json`) proves both find the same values. A match is replaced by
   `[<kind>]` and the rest of the text is embedded; the masked share is in the column's facts.
-- **Phones in any country's form, with no country list.** A run of digits with spaces, dots, dashes or one bracket
-  pair is a phone when its written shape says so: a leading `+` with 8 to 15 digits, a leading `00` with 10 to 17, a
-  leading trunk `0` with 9 to 12 digits (10 to 11 when written without separators), or 10 to 11 digits written in 2
-  to 5 groups of 2 to 5 digits. A number may touch letters on one side (`call07700900123`) only as a phone with a
-  trunk `0` or `+`; with letters on both sides it is part of an ID such as a hash (so `TsCs0871...Win` stays). The search resumes right after each
-  found value, so two values side by side are both found, and a trailing 1-2 digit fraction (a price glued on) is
-  tried off. Known limit: a number with a country code but no `+` (`447700900123`) stays unmasked, because without a
-  country list it cannot be told from an ID. A date with a 4-digit year and doubled separators are never phones. When a run holds
-  more than the phone ("room 12 0912 345 678"), up to 3 space-separated groups are dropped from its front or back.
-  The fixture holds UK, DE, FR, US, IN, JP, BR and VN national forms and near misses (amounts, years, dates with a
-  time, IDs, versions). Plain numbers without a trunk `0` or `+` stay unmasked, so order numbers and amounts stay
-  readable.
+- **Phones in any country's form, with no country list.** A run of digits with spaces, dots, dashes, slashes or
+  brackets is a phone when its written shape says so:
+  - `+` with 8 to 15 digits;
+  - `00` with 10 to 17 digits and separators, or a trunk `0` with 9 to 12 digits (10 to 12 written plain);
+  - 9 to 12 digits in 2 to 5 groups of 1 to 8 digits (a 1-digit lead group only in an 11-digit number);
+  - 9 to 12 plain digits: 9 or 10 when they do not start with `0` or `1`, and 11 or 12 as a country code written
+    without `+`.
+
+  The words just before the number decide the rest, in many languages, as a general rule:
+  - a phone word (`tel`, `call`, `phone`, `whatsapp`, `telefon`, `appelez`, `llama`, `电话` and the like) lets any
+    7 to 15 digit run count;
+  - an ID word (`isbn`, `order`, `sku`, `po`, `build`, `lat`, `epoch` and the like) means it is not a phone.
+
+  These are never phones: dates (also a compact `yyyymmdd` start), decimals, IP addresses, thousand-grouped counts
+  (`8 336 817`), year lists, and digit runs inside an ID token (a hex hash or UUID, or a token that switches between
+  letters and digits 3 or more times, such as `1Z999AA1...`). A plain number touching letters counts only with a
+  trunk `0`; with letters on both sides it is an ID. A run holding more than the phone is tried less up to 3 groups
+  (split at spaces and slashes) at its back or front, or less a glued 1-2 digit price fraction. Known limit:
+  `TsCs0871...Win`, a phone with letters on both sides, stays unmasked, because the same shape is a digit run inside a
+  hash. The fixture (`testdata/text-cases.json`, 95 cases) holds national forms from 15 countries and near misses
+  (dates, money, years, order IDs, hashes, UUIDs, ISBNs, IPs, versions, coordinates, epochs, counts).
 - **What a column holds.** On a sample of at most 5,000 values: k-means groups (2 to 8, by silhouette), named by
   Bedrock from at most 5 examples only when two half-samples agree (ARI at least 0.8, the segment bar); near-duplicate
   share (cosine distance at most 0.02); and for text the top 3 languages (`lingua-language-detector==2.1.1`,

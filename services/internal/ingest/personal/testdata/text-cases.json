@@ -263,10 +263,10 @@
       "found": [
         {
           "Kind": "phone",
-          "Value": "0912 345 678"
+          "Value": "12 0912 345 678"
         }
       ],
-      "masked": "room 12 [phone] is the desk"
+      "masked": "room [phone] is the desk"
     },
     {
       "text": "Invoice 2024-0042 for 1,250.00 EUR paid on 05.12.2024 10:30",
@@ -398,6 +398,10 @@
       "found": [
         {
           "Kind": "phone",
+          "Value": "447700900123"
+        },
+        {
+          "Kind": "phone",
           "Value": "08712778108"
         },
         {
@@ -405,7 +409,7 @@
           "Value": "087187262701"
         }
       ],
-      "masked": "UK intl without plus 447700900123 and premium [phone] 10p and [phone].50gbp"
+      "masked": "UK intl without plus [phone] and premium [phone] 10p and [phone].50gbp"
     },
     {
       "text": "total 1250.50 and 0.75 and 12.5",
@@ -426,6 +430,356 @@
       "text": "TsCs09061234567Winawk and hash c0631170155facb21d6e288bda8d1767",
       "found": [],
       "masked": "TsCs09061234567Winawk and hash c0631170155facb21d6e288bda8d1767"
+    },
+    {
+      "text": "Tel.:0711/9876543 any time",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0711/9876543"
+        }
+      ],
+      "masked": "Tel.:[phone] any time"
+    },
+    {
+      "text": "call 1-888-555-0123 now",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "1-888-555-0123"
+        }
+      ],
+      "masked": "call [phone] now"
+    },
+    {
+      "text": "Write to us: 3105550199 please",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "3105550199"
+        }
+      ],
+      "masked": "Write to us: [phone] please"
+    },
+    {
+      "text": "WhatsApp 9123456780",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "9123456780"
+        }
+      ],
+      "masked": "WhatsApp [phone]"
+    },
+    {
+      "text": "old form 0xx11 3456-7890",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "11 3456-7890"
+        }
+      ],
+      "masked": "old form 0xx[phone]"
+    },
+    {
+      "text": "Madrid 913 456 789 office",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "913 456 789"
+        }
+      ],
+      "masked": "Madrid [phone] office"
+    },
+    {
+      "text": "mobile 623456789",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "623456789"
+        }
+      ],
+      "masked": "mobile [phone]"
+    },
+    {
+      "text": "Write to us: 623456789",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "623456789"
+        }
+      ],
+      "masked": "Write to us: [phone]"
+    },
+    {
+      "text": "Roma 348 7654321",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "348 7654321"
+        }
+      ],
+      "masked": "Roma [phone]"
+    },
+    {
+      "text": "Write to us: 348 7654321",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "348 7654321"
+        }
+      ],
+      "masked": "Write to us: [phone]"
+    },
+    {
+      "text": "München 4930 1234 5678",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "4930 1234 5678"
+        }
+      ],
+      "masked": "München [phone]"
+    },
+    {
+      "text": "Write to us: 33698765432",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "33698765432"
+        }
+      ],
+      "masked": "Write to us: [phone]"
+    },
+    {
+      "text": "Write to us: 13125550123",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "13125550123"
+        }
+      ],
+      "masked": "Write to us: [phone]"
+    },
+    {
+      "text": "(+33 7 11 22 33 44)",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(+33 7 11 22 33 44)"
+        }
+      ],
+      "masked": "[phone]"
+    },
+    {
+      "text": "phone=313-555-0177;",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "313-555-0177"
+        }
+      ],
+      "masked": "phone=[phone];"
+    },
+    {
+      "text": "telefono 345 678 9012",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "345 678 9012"
+        }
+      ],
+      "masked": "telefono [phone]"
+    },
+    {
+      "text": "電話 03-9876-5432",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "03-9876-5432"
+        }
+      ],
+      "masked": "電話 [phone]"
+    },
+    {
+      "text": "Write to us: 1-888-555-0123",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "1-888-555-0123"
+        }
+      ],
+      "masked": "Write to us: [phone]"
+    },
+    {
+      "text": "order 0098765432",
+      "found": [],
+      "masked": "order 0098765432"
+    },
+    {
+      "text": "build 0fedcba987654321",
+      "found": [],
+      "masked": "build 0fedcba987654321"
+    },
+    {
+      "text": "ISBN 0306406152",
+      "found": [],
+      "masked": "ISBN 0306406152"
+    },
+    {
+      "text": "ISBN 0 306 40615 2",
+      "found": [],
+      "masked": "ISBN 0 306 40615 2"
+    },
+    {
+      "text": "lat 0.987654321",
+      "found": [],
+      "masked": "lat 0.987654321"
+    },
+    {
+      "text": "Order #113-1234567-7654321",
+      "found": [],
+      "masked": "Order #113-1234567-7654321"
+    },
+    {
+      "text": "INV-2025-000456",
+      "found": [],
+      "masked": "INV-2025-000456"
+    },
+    {
+      "text": "PO 4500067890",
+      "found": [],
+      "masked": "PO 4500067890"
+    },
+    {
+      "text": "tracking 1Z888BB20234567891",
+      "found": [],
+      "masked": "tracking 1Z888BB20234567891"
+    },
+    {
+      "text": "SKU 5012345678900",
+      "found": [],
+      "masked": "SKU 5012345678900"
+    },
+    {
+      "text": "ticket 20250101-0007",
+      "found": [],
+      "masked": "ticket 20250101-0007"
+    },
+    {
+      "text": "sha 9f86d081884c7d659a2feaa0c55ad015",
+      "found": [],
+      "masked": "sha 9f86d081884c7d659a2feaa0c55ad015"
+    },
+    {
+      "text": "uuid 123e4567-e89b-12d3-a456-426614174000",
+      "found": [],
+      "masked": "uuid 123e4567-e89b-12d3-a456-426614174000"
+    },
+    {
+      "text": "md5 d41d8cd98f00b204e9800998ecf8427e",
+      "found": [],
+      "masked": "md5 d41d8cd98f00b204e9800998ecf8427e"
+    },
+    {
+      "text": "ISBN 978-3-16-148410-0",
+      "found": [],
+      "masked": "ISBN 978-3-16-148410-0"
+    },
+    {
+      "text": "$2,345,678.90",
+      "found": [],
+      "masked": "$2,345,678.90"
+    },
+    {
+      "text": "EUR 23.456,78",
+      "found": [],
+      "masked": "EUR 23.456,78"
+    },
+    {
+      "text": "R$ 2.345,67",
+      "found": [],
+      "masked": "R$ 2.345,67"
+    },
+    {
+      "text": "INR 2,34,567",
+      "found": [],
+      "masked": "INR 2,34,567"
+    },
+    {
+      "text": "2 345 678,00 EUR",
+      "found": [],
+      "masked": "2 345 678,00 EUR"
+    },
+    {
+      "text": "USD 3500000",
+      "found": [],
+      "masked": "USD 3500000"
+    },
+    {
+      "text": "v3.11.2",
+      "found": [],
+      "masked": "v3.11.2"
+    },
+    {
+      "text": "48.8566, 2.3522",
+      "found": [],
+      "masked": "48.8566, 2.3522"
+    },
+    {
+      "text": "IP 10.20.30.40",
+      "found": [],
+      "masked": "IP 10.20.30.40"
+    },
+    {
+      "text": "postcode 10115",
+      "found": [],
+      "masked": "postcode 10115"
+    },
+    {
+      "text": "9 123 456 people",
+      "found": [],
+      "masked": "9 123 456 people"
+    },
+    {
+      "text": "epoch 1735689600",
+      "found": [],
+      "masked": "epoch 1735689600"
+    },
+    {
+      "text": "12/31/2024",
+      "found": [],
+      "masked": "12/31/2024"
+    },
+    {
+      "text": "31.12.2024 23:59:59",
+      "found": [],
+      "masked": "31.12.2024 23:59:59"
+    },
+    {
+      "text": "1999-2005 and 2019 2020 2021",
+      "found": [],
+      "masked": "1999-2005 and 2019 2020 2021"
+    },
+    {
+      "text": "phone number 0912 345 678 and order no 0012345678",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0912 345 678"
+        }
+      ],
+      "masked": "phone number [phone] and order no 0012345678"
+    },
+    {
+      "text": "write: (+44 20 7946 0000) today",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(+44 20 7946 0000)"
+        }
+      ],
+      "masked": "write: [phone] today"
     }
   ]
 }
