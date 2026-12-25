@@ -71,6 +71,8 @@ class FakeS3:
         if "Range" not in kw:
             return {"Body": Body(data)}
         start, end = (int(x) for x in kw["Range"].removeprefix("bytes=").split("-"))
+        if start >= len(data):
+            raise ValueError("InvalidRange: The requested range is not satisfiable")
         part = data[start : end + 1]
         return {"Body": Body(part), "ContentRange": f"bytes {start}-{end}/{len(data)}"}
 

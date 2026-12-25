@@ -59,6 +59,8 @@ class Ranged:
         self.s3, (self.bucket, self.key), self.size = s3, kinds.split_uri(uri), 0
 
     def read(self, start: int, length: int) -> bytes:
+        if self.size and start >= self.size:
+            return b""
         rng = f"bytes={start}-{start + length - 1}"
         got = self.s3.get_object(Bucket=self.bucket, Key=self.key, Range=rng)
         total = str(got.get("ContentRange") or "").rpartition("/")[2]
@@ -291,8 +293,11 @@ def probe(s3: ObjectStore, uri: str) -> dict[str, Any]:
     out.update(kind=found.kind, content_type=found.content_type, bytes=r.size)
     try:
         out.update(measure(r, head, found))
-    except (struct.error, IndexError, ValueError, KeyError) as e:
-        return {**out, "reason": f"cannot open the {found.format} header: {e}"}
+    except Exception as e:  # noqa: BLE001 - a header that cannot be read is a skip, with the reason
+        return {
+            **out,
+            "reason": f"cannot open the {found.format} header: {type(e).__name__}: {e}"[:300],
+        }
     return {**out, "reason": missing(found, out)}
 
 
