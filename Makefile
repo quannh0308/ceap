@@ -155,9 +155,7 @@ web-demo:
 test-infra: build-lambdas build-web
 	cd infra && $(RUN) npx eslint .
 	cd infra && $(RUN) npx tsc --noEmit
-	cd infra && tmp=$$(mktemp -d) && TMPDIR=$$tmp $(RUN) npx jest --maxWorkers=2 && left=$$(find $$tmp -mindepth 1 -maxdepth 2 -name 'cdk.out*' -print -quit) && rm -rf $$tmp && \
-		{ [ -z "$$left" ] || { echo "infra tests left synth folders behind: $$left" >&2; exit 1; }; }
-	cd infra && $(RUN) npx cdk synth -q -c stage=example > /dev/null
+	RUN="$(RUN)" ./scripts/test-infra.sh
 
 test-web:
 	cd web && $(RUN) npx openapi-typescript ../api/openapi.yaml -o node_modules/.ceap-schema.ts --silent
