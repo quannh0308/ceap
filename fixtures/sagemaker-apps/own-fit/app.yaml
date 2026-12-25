@@ -1,0 +1,14 @@
+app: own-fit
+version: 1.0.0
+publisher: owner
+summary: The owner's own XGBoost training image, judged beside CEAP's candidate.
+contract: 2
+provides:
+  blocks:
+    - block: train
+      purposes: [classify]
+      runtime: sagemaker
+      sagemaker:
+        image: <account>.dkr.ecr.<region>.amazonaws.com/<repository>@sha256:<digest of your pushed image>
+        instanceType: ml.m5.xlarge
+      cost: {rowsPerWorkerSecond: 20000}

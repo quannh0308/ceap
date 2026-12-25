@@ -372,6 +372,15 @@ archive and copies them to the candidate's scores folder, `sagemaker/<family>/<r
 the judge step reads every candidate's scores. An app that wrote either file nowhere is a failed candidate whose
 reason names the missing file.
 
+**A sample training app** is in `fixtures/sagemaker-apps/own-fit/`: a `Dockerfile` that adds `train.py` to
+SageMaker's XGBoost image (pass its digest as `BASE`), and an `app.yaml` that names your pushed image by digest.
+Push the image to an ECR repository in the same account: the app boundary pulls only from this account's
+repositories. Inside the job, each exported window is its own channel (`/opt/ml/input/data/train`,
+`calibration`, `test`) and the export manifest is in `manifest`; there is no network. The app writes
+`scores/calibration.parquet` and `scores/test.parquet` under `/opt/ml/output/data`: `row_id` and one raw score
+column `raw` for a two-value label, or one column per class. CEAP's judge reads them from the job's output and
+judges the app on the same rows as its own candidate.
+
 **An endpoint app** (`runtime: sagemaker-endpoint`) fills the score block with an endpoint you run in the same
 account. Tag it `ceap-app` so CEAP may call it; CEAP only invokes it and never creates, updates or deletes it. Each
 call sends JSON:
