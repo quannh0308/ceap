@@ -529,6 +529,13 @@ def check_split(inputs: Inputs) -> str:
     frames = {w: inputs.window(w) for w in splits.WINDOWS}
     report: dict[str, Any] = {"kind": used.get("kind", "")}
     problems = []
+    report["repeatedRowIds"] = int(
+        pd.concat([f[ROW_ID] for f in frames.values()]).duplicated().sum()
+    )
+    if report["repeatedRowIds"]:
+        problems.append(
+            f"{report['repeatedRowIds']:,} rows repeat a row id another row already has"
+        )
     if key:
         seen = pd.concat([f[[key]].assign(_w=w) for w, f in frames.items()])
         spread = seen.groupby(key)["_w"].nunique()

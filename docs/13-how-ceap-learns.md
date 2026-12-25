@@ -530,6 +530,8 @@ shares) and above 0.2 reads as drifted.
   - The metadata-only leak model trains on a seeded sample of at most 1,000,000 train rows and is measured on every
     test row.
   - The run log prints the driver's peak memory (`judgeMemory`) and the cell count.
+  - On both paths an export in which a row id repeats is refused with the count, because every candidate's scores
+    are matched to the rows by that id.
 - **The card.** Every version, Glue or SageMaker, gets a card with the verdict, each gate check with its number
   and bar, every candidate and why it lost, the split, and the cost. The baseline is described by what the columns
   are, never by their names.

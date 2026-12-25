@@ -829,9 +829,20 @@ def check_split(inputs: Any) -> str:
     key = inputs.key if inputs.key in frames["train"].columns else ""
     report: dict[str, Any] = {"kind": used.get("kind", "")}
     problems: list[str] = []
+    ids = [f.select(ROW_ID) for f in frames.values()]
+    every = ids[0].unionByName(ids[1]).unionByName(ids[2])
+    counted = every.agg(sf.count(ROW_ID).alias("n"), sf.countDistinct(ROW_ID).alias("d")).collect()[
+        0
+    ]
+    report["repeatedRowIds"] = int(counted["n"] - counted["d"])
+    if report["repeatedRowIds"]:
+        problems.append(
+            f"{report['repeatedRowIds']:,} rows repeat a row id another row already has"
+        )
     if key:
-        found, problems = split_groups(inputs, frames, key, used)
+        found, more = split_groups(inputs, frames, key, used)
         report |= found
+        problems += more
     if used.get("kind") == splits.TIME and time:
         ends = []
         for w in splits.WINDOWS:

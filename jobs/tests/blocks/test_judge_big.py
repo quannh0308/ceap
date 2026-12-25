@@ -141,6 +141,13 @@ def test_the_big_path_fails_bad_scores_and_leaks_with_the_same_words(spark: Spar
     key = store.add_scores("ex", moved, binary_scores(moved["label"].to_numpy(), 1.5, 1))
     a, b, _, _ = both(store, spark, [cand("e", "embed_xgboost", key)])
     assert a["refused"] == b["refused"] and b["refused"].startswith("the export does not follow")
+    twice = pd.concat([df, df[df["window"] == split.TEST].head(7)])
+    store = Store()
+    store.add_export(twice)
+    key = store.add_scores("ex", twice, binary_scores(twice["label"].to_numpy(), 1.5, 1))
+    a, b, _, big = both(store, spark, [cand("e", "embed_xgboost", key)])
+    assert a["refused"] == b["refused"] and "7 rows repeat a row id" in b["refused"]
+    assert big.manifest["splitCheck"]["repeatedRowIds"] == 7
 
 
 def test_the_sorted_pass_measures_match_the_per_row_ones(spark: SparkSession) -> None:
