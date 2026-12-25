@@ -11,6 +11,7 @@ import (
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/act/program"
+	"github.com/quannh0308/ceap/services/internal/platform/llm"
 )
 
 // Filler is one model call at temperature 0: a system text and a user text in, the reply text and its cost out.
@@ -40,7 +41,7 @@ type PromptLabel struct {
 
 type PromptTable struct {
 	Name    string         `json:"name"`
-	Rows    int64          `json:"rows,omitempty"`
+	Rows    llm.Count      `json:"rows,omitempty"`
 	RowNoun string         `json:"rowNoun,omitempty"`
 	Key     []string       `json:"key,omitempty"`
 	Time    string         `json:"time,omitempty"`

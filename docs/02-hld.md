@@ -900,6 +900,7 @@ the pack its own data suggests, never shop by default. Full rules:
   each digit `#`, so `2017-10-02 10:56` is sent as `####-##-## ##:##`.
   Counts CEAP computed (rows, empty and distinct values) are written with
   thousands separators, `962,681,221`, so a large count never reads as a phone.
+  The same holds for the table row counts in the prompt that drafts a recipe.
   A shape holds no digit, so the guard never reads one as a phone, card or
   date and never refuses a reading because of it.
 

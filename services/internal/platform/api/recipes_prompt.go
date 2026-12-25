@@ -12,6 +12,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
+	"github.com/quannh0308/ceap/services/internal/platform/llm"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 )
 
@@ -60,7 +61,7 @@ func promptTables(f home.Family) []mr.PromptTable {
 	out := []mr.PromptTable{}
 	for i := range f.Members {
 		t := f.Members[i].Table
-		pt := mr.PromptTable{Name: t.Dataset, Rows: t.Rows, RowNoun: f.Nouns[t.Dataset], Key: t.Key, Time: t.Time, Columns: []mr.PromptColumn{}}
+		pt := mr.PromptTable{Name: t.Dataset, Rows: llm.Count(t.Rows), RowNoun: f.Nouns[t.Dataset], Key: t.Key, Time: t.Time, Columns: []mr.PromptColumn{}}
 		var meaning map[string]string
 		var personal []string
 		if t.Notes != nil {

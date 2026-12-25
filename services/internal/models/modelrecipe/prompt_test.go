@@ -10,6 +10,8 @@ import (
 	"testing"
 
 	"pgregory.net/rapid"
+
+	"github.com/quannh0308/ceap/services/internal/ingest/personal"
 )
 
 type scripted struct {
@@ -231,5 +233,17 @@ func TestTheTrapSetHasEveryKindAndTheWordRefusalsHold(t *testing.T) {
 		if kinds[k] < 4 {
 			t.Errorf("kind %s has %d traps", k, kinds[k])
 		}
+	}
+}
+
+func TestTheTableRowCountReachesThePromptWithSeparators(t *testing.T) {
+	s := nycScope()
+	s.Tables[0].Rows = 962681221
+	view := mustJSON(promptView{Family: s.Family, Main: s.Main, Tables: s.Tables})
+	if !strings.Contains(view, `"rows":"962,681,221"`) {
+		t.Fatalf("the row count is written with separators: %s", view)
+	}
+	if kind, found := personal.FindInText(view); found {
+		t.Fatalf("the prompt reads as %s: %s", kind, view)
 	}
 }
