@@ -1,7 +1,8 @@
 import json
-import shutil
+import os
 import subprocess
 import sys
+import zipfile
 from pathlib import Path
 
 import pytest
@@ -9,7 +10,7 @@ import pytest
 from ceap_jobs.blocks import contract, run
 from tests.blocks.test_run import FLOW, FakeS3, argv
 
-KINDS_FIXTURE = contract.CONTRACT_PATHS[-1].parent / "testdata/kinds/objects.json"
+KINDS_FIXTURE = contract.REPO_CONTRACTS.parent / "testdata/kinds/objects.json"
 
 CARD = {
     "purpose": "classify",
@@ -99,18 +100,22 @@ def test_the_export_entry_runs_the_train_block_through_the_window_export() -> No
     assert run.entry_handlers("export") == {"train": run_export}
 
 
-def test_the_jobs_library_alone_carries_the_file_contracts(tmp_path: Path) -> None:
+def test_the_jobs_library_zip_alone_carries_the_file_contracts(tmp_path: Path) -> None:
     src = Path(__file__).resolve().parents[2] / "src"
-    shutil.copytree(
-        src, tmp_path / "src", symlinks=False, ignore=shutil.ignore_patterns("__pycache__")
-    )
+    lib = tmp_path / "library.zip"
+    with zipfile.ZipFile(lib, "w") as z:
+        for top, _, names in os.walk(src, followlinks=True):
+            for n in names:
+                f = Path(top) / n
+                if "__pycache__" not in f.parts:
+                    z.write(f, f.relative_to(src).as_posix())
     code = "from ceap_jobs.blocks import contract as c; c.load_file('card'); print(c.CONTRACTS)"
     out = subprocess.run(
         [sys.executable, "-c", code],
         cwd=tmp_path,
-        env={"PYTHONPATH": str(tmp_path / "src")},
+        env={"PYTHONPATH": str(lib)},
         capture_output=True,
         text=True,
         check=True,
     )
-    assert out.stdout.strip() == str(tmp_path / "src" / "ceap_jobs" / "contracts")
+    assert "library.zip" in out.stdout

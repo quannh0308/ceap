@@ -15,6 +15,17 @@ export const CAPACITY_RETRY = { interval: 30, backoff: 4, attempts: 3 };
 export const CAPACITY_ERRORS = ['SageMaker.ResourceLimitExceededException', 'SageMaker.ResourceLimitExceeded'];
 export const TRAIN_JOB_TASK = 'sagemaker_train';
 export const EMBED_TASK = 'embed';
+/**
+ * TRAIN_FIT is a finished training job's fit: its billable seconds when the job reports them as a number, else its
+ * end time less its start time (epoch seconds or ISO text), else 0; billableSource says which one, and the cost is
+ * the estimate's share of the reserved time.
+ */
+export const TRAIN_FIT = "{% ($r := $states.result; $ms := function($t) { $type($t) = 'number' ? ($t < 100000000000 ? $t * 1000 : $t) : ($type($t) = 'string' ? $toMillis($t) : null) }; "
+  + "$b := $type($r.BillableTimeInSeconds) = 'number' ? $r.BillableTimeInSeconds : null; $end := $ms($r.TrainingEndTime); $begin := $ms($r.TrainingStartTime); "
+  + "$w := ($type($end) = 'number' and $type($begin) = 'number') ? ($end - $begin) / 1000 : null; "
+  + "$src := $type($b) = 'number' ? 'billable' : ($type($w) = 'number' ? 'start_end' : 'none'); $sec := $src = 'billable' ? $b : ($src = 'start_end' ? $w : 0); "
+  + "{'id': $item.id, 'learner': $item.learner, 'backend': $item.backend, 'status': 'fit', 'billableS': $sec, "
+  + "'billableSource': $src, 'costUsd': $item.usd * $sec / ($item.minutes * 60), 'jobArn': $r.TrainingJobArn}) %}";
 /** A pooled candidate waits for a SageMaker slot once a minute for up to 30 minutes. */
 export const SLOT_WAIT = { interval: 60, attempts: 30 };
 const RECORD = { pk: "'RECIPE#' & $input.recipeId", sk: "'RUN#' & $input.flow & '#' & $input.runId" };
@@ -179,7 +190,7 @@ export class CandidateStates extends Construct {
         Type: 'Task', Resource: 'arn:aws:states:::sagemaker:createTrainingJob.sync',
         Arguments: '{% $item.job %}',
         Retry: [{ ErrorEquals: CAPACITY_ERRORS, IntervalSeconds: CAPACITY_RETRY.interval, BackoffRate: CAPACITY_RETRY.backoff, MaxAttempts: CAPACITY_RETRY.attempts }],
-        Assign: { fit: "{% {'id': $item.id, 'learner': $item.learner, 'backend': $item.backend, 'status': 'fit', 'billableS': $states.result.BillableTimeInSeconds, 'costUsd': $item.usd * $states.result.BillableTimeInSeconds / ($item.minutes * 60), 'jobArn': $states.result.TrainingJobArn} %}" },
+        Assign: { fit: TRAIN_FIT },
       },
     });
     trainJob.addCatch(failedFit, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });

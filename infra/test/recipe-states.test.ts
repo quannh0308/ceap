@@ -1,7 +1,8 @@
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { RECIPE_RUNS_DAYS } from '../lib/foundation-stack';
 import { REJECTS_COLUMNS, TARGET_LIST_COLUMNS, rejectsTable, targetListTable } from '../lib/lake-tables';
-import { CANDIDATE_CONCURRENCY, CAPACITY_RETRY } from '../lib/candidate-states';
+import jsonata from 'jsonata';
+import { CANDIDATE_CONCURRENCY, CAPACITY_RETRY, TRAIN_FIT } from '../lib/candidate-states';
 import { RECIPE_FLOWS, RECIPE_RETRY } from '../lib/recipe-states';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
 
@@ -151,4 +152,23 @@ test('a gated Glue block settles from the finished run it records, not from its 
   const d = definition('train');
   expect(d).toContain('$exists($glueRun.ExecutionTime) ? $glueRun : null');
   expect(d).toContain("'DPUSeconds': DPUSeconds, 'ExecutionTime': ExecutionTime, 'MaxCapacity': MaxCapacity");
+});
+
+test('a finished training job whose billable time is null or absent is still a fit, timed from its start and end', async () => {
+  const expr = jsonata(TRAIN_FIT.slice(2, -2));
+  const item = { id: 'xgboost-sagemaker', learner: 'xgboost', backend: 'sagemaker', usd: 0.46, minutes: 120 };
+  const run = async (result: Record<string, unknown>) => expr.evaluate({}, { states: { result }, item });
+  const billed = await run({ BillableTimeInSeconds: 600, TrainingStartTime: 1766640000, TrainingEndTime: 1766640523, TrainingJobArn: 'arn' });
+  expect([billed.billableS, billed.billableSource]).toEqual([600, 'billable']);
+  const timed = [
+    { BillableTimeInSeconds: null, TrainingStartTime: 1766640000, TrainingEndTime: 1766640523 },
+    { TrainingStartTime: '2026-12-25T07:00:00Z', TrainingEndTime: '2026-12-25T07:08:43Z' },
+  ];
+  for (const result of timed) {
+    const fit = await run(result);
+    expect([fit.status, fit.billableS, fit.billableSource]).toEqual(['fit', 523, 'start_end']);
+    expect(fit.costUsd).toBeCloseTo((0.46 * 523) / 7200, 9);
+  }
+  const bare = await run({});
+  expect([bare.status, bare.billableS, bare.billableSource, bare.costUsd]).toEqual(['fit', 0, 'none', 0]);
 });
