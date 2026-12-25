@@ -154,3 +154,22 @@ export function useHideRecipe(id: string) {
     onSuccess: () => client.invalidateQueries({ queryKey: ['recipes', id] }),
   });
 }
+
+/** FIND_ONLY are the purposes whose recipe runs a finder on each new data version and trains nothing. */
+export const FIND_ONLY = ['anomaly', 'changes'];
+
+/** useApproveProposal approves a recipe CEAP proposed: it makes the proposed version live and starts its first train
+ * run, except for a recipe that only finds, which runs on the next data version. */
+export function useApproveProposal(id: string) {
+  const api = useApi();
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: async ({ rid, purpose }: { rid: string; purpose: string }) => {
+      readData(await api.POST('/families/{id}/recipes/{rid}/accept', { params: { path: { id, rid } }, body: { recipeVersion: 1 } }));
+      if (FIND_ONLY.includes(purpose)) return { trained: false };
+      readData(await api.POST('/families/{id}/recipes/{rid}/runs', { params: { path: { id, rid } }, body: { flow: 'train' } }));
+      return { trained: true };
+    },
+    onSuccess: () => client.invalidateQueries({ queryKey: ['recipes', id] }),
+  });
+}

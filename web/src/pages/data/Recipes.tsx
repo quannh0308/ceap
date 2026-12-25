@@ -3,7 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { count } from '../../lib/format';
 import { Button } from '../../ui/Button';
 import { Card, ErrorState, Fold, PageHeader, Skeleton } from '../../ui/Surfaces';
-import { useCreateRecipe, useHideRecipe, useRecipes } from './recipeQueries';
+import { useApproveProposal, useCreateRecipe, useHideRecipe, useRecipes } from './recipeQueries';
 import { PURPOSE_WORDS, modelWords, unitWords, type RecipeSummary } from './recipeWords';
 import '../../styles/recipes.css';
 
@@ -103,22 +103,58 @@ function RecipeRow({ family, r, titles }: { family: string; r: RecipeSummary; ti
   );
 }
 
+function ApproveButton({ family, r }: { family: string; r: RecipeSummary }) {
+  const approve = useApproveProposal(family);
+  return (
+    <span className="recipe-actions">
+      <Button variant="tonal" onClick={() => approve.mutate({ rid: r.recipeId, purpose: r.purpose })} disabled={approve.isPending}>{approve.isPending ? 'Approving…' : 'Approve'}</Button>
+      {approve.isError && <span role="alert">{approve.error.message}</span>}
+    </span>
+  );
+}
+
+/** ProposedList lists the recipes CEAP proposed from its own reading of the data, each with its approve action. */
+function ProposedList({ family, recipes, titles }: { family: string; recipes: RecipeSummary[]; titles: Record<string, string> }) {
+  return (
+    <Card title={`Proposed by CEAP (${recipes.length})`} label="Proposed recipes">
+      <p className="muted">CEAP read your data and proposed these recipes. None of them runs or sends anything until you approve it. Approving one makes it live and starts its first run; you can hide the ones you do not want.</p>
+      <ul className="recipe-list">
+        {recipes.map((r) => (
+          <li key={r.recipeId} className="recipe-row">
+            <Link to={`/data/${family}/recipes/${r.recipeId}`} className="recipe-row-title">{r.title}</Link>
+            {r.proposedWhy && <p className="muted">{r.proposedWhy}</p>}
+            <RowNotes family={family} r={r} titles={titles} />
+            <dl className="recipe-row-facts">
+              <div><dt>Purpose</dt><dd>{PURPOSE_WORDS[r.purpose] ?? r.purpose}</dd></div>
+              <PickFacts r={r} />
+            </dl>
+            <ApproveButton family={family} r={r} />
+            <HideButton family={family} r={r} />
+          </li>
+        ))}
+      </ul>
+    </Card>
+  );
+}
+
 /** Recipes lists the family's model recipes with their purpose, unit, live model result and last target list size;
  * hidden and test recipes fold away, and nothing is deleted. */
 function RecipeList({ family, recipes }: { family: string; recipes: RecipeSummary[] }) {
   const titles = Object.fromEntries(recipes.map((r) => [r.recipeId, r.title]));
-  const real = recipes.filter((r) => !r.test && !r.hidden);
+  const proposed = recipes.filter((r) => !r.test && !r.hidden && r.proposed);
+  const real = recipes.filter((r) => !r.test && !r.hidden && !r.proposed);
   const hidden = recipes.filter((r) => !r.test && r.hidden);
   const tests = recipes.filter((r) => r.test);
   const row = (r: RecipeSummary) => <RecipeRow key={r.recipeId} family={family} r={r} titles={titles} />;
   return (
     <>
+      {proposed.length > 0 && <ProposedList family={family} recipes={proposed} titles={titles} />}
       {real.length > 0 && (
         <Card label="Recipes">
           <ul className="recipe-list">{real.map(row)}</ul>
         </Card>
       )}
-      <PromptBox family={family} first={real.length === 0} />
+      <PromptBox family={family} first={real.length === 0 && proposed.length === 0} />
       {hidden.length > 0 && (
         <Fold title={`Hidden recipes (${hidden.length})`}>
           <p className="muted">Recipes you hid, recipes that repeat the title and purpose of a listed one, and recipes whose outcome needs data this family does not have. Nothing is deleted; show one again to list it above.</p>

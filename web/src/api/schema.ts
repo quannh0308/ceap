@@ -3048,6 +3048,10 @@ export interface components {
             checks?: string[];
             /** @description The recipe's state line in words, from its live pointer and its latest judge by one rule */
             state?: string;
+            /** @description CEAP filed this recipe by itself from its reading of the data; it is not live and waits for a person to approve it */
+            proposed?: boolean;
+            /** @description When and why CEAP proposed the recipe, and what approving it does, in words */
+            proposedWhy?: string;
         };
         Badges: {
             /** @description Open proposals over every family the caller may read */

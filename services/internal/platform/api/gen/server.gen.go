@@ -8281,8 +8281,14 @@ type RecipeSummary struct {
 	HiddenWhy    *string     `json:"hiddenWhy,omitempty"`
 	LastListSize *int        `json:"lastListSize,omitempty"`
 	Live         *RecipeLive `json:"live,omitempty"`
-	Purpose      string      `json:"purpose"`
-	RecipeId     string      `json:"recipeId"`
+
+	// Proposed CEAP filed this recipe by itself from its reading of the data; it is not live and waits for a person to approve it
+	Proposed *bool `json:"proposed,omitempty"`
+
+	// ProposedWhy When and why CEAP proposed the recipe, and what approving it does, in words
+	ProposedWhy *string `json:"proposedWhy,omitempty"`
+	Purpose     string  `json:"purpose"`
+	RecipeId    string  `json:"recipeId"`
 
 	// State The recipe's state line in words, from its live pointer and its latest judge by one rule
 	State *string `json:"state,omitempty"`

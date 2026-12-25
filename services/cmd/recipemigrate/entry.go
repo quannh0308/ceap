@@ -30,8 +30,9 @@ const (
 )
 
 var (
-	finderPurposes = map[string]string{"forecast": mr.PurposeForecast, "segments": mr.PurposeSegment, "anomalies": PurposeAnomaly, "changes": PurposeChanges}
-	zoneTables     = []string{"nyc_yellow", "tlc_yellow", "tlc_slice", "tlc_2024_01", "fhv_trips"}
+	finderPurposes = mr.FinderPurposes
+	// zoneTables is the old account's own record of its trip tables; the recipe filer reads trips from the data instead.
+	zoneTables = []string{"nyc_yellow", "tlc_yellow", "tlc_slice", "tlc_2024_01", "fhv_trips"}
 )
 
 // Entry is one existing model and the recipe, model version and live pointer the migration writes for it.
@@ -140,24 +141,11 @@ type FinderSpec struct {
 
 // FinderEntry migrates a finder that ran on a family: it runs on each new data version, has no score schedule and no select.
 func FinderEntry(f FinderRun) Entry {
-	unit := mr.Unit{Kind: UnitDataset, Key: []string{}}
-	if slices.Contains(zoneTables, f.Dataset) {
-		unit = mr.Unit{Kind: mr.UnitZoneHour, Key: []string{"place", "day", "hour"}}
-	}
-	id := mr.Slug(f.Finder + "-" + f.Dataset)
-	r := mr.Recipe{Schema: mr.Schema, RecipeID: id, Title: fmt.Sprintf("The %s finder on %s", f.Finder, f.Dataset), Family: f.Dataset, Table: f.Dataset,
-		Purpose: finderPurposes[f.Finder], Unit: unit, Approve: mr.ApproveAcceptedVersion, RateLimit: mr.RateLimit{PerSecond: 5, Burst: 10},
-		Arms: mr.Arms{Kind: mr.ArmsSalted, Holdout: 0.1}, Blocks: map[string]mr.Block{}}
-	if unit.Kind == mr.UnitZoneHour {
-		r.Arms = mr.Arms{Kind: mr.ArmsPairs, Holdout: 0.5}
-	}
-	r.Blocks[mr.BlockData] = block(mr.DataSettings{Table: f.Dataset})
-	r.Blocks[mr.BlockTrain] = block(mr.TrainSettings{Schedule: mr.ScheduleOnNewVersion, Model: f.Finder + "@" + f.Dataset})
-	r.Blocks[mr.BlockSend] = block(mr.SendSettings{Kind: mr.SendListOnly})
+	r := mr.FinderRecipe(f.Dataset, f.Finder, mr.FinderUnit(slices.Contains(zoneTables, f.Dataset)))
 	passed := f.Passed == nil || *f.Passed
 	m := &mr.Model{Version: 1, RecipeVersion: 1, Path: "MODELRUN#" + f.Dataset + "/" + f.SK, Passed: passed, TrainedAt: f.At}
 	spec := FinderSpec{Finder: f.Finder, Dataset: f.Dataset, Schedule: mr.ScheduleOnNewVersion}
-	return Entry{Shape: ShapeFinder, RecipeID: id, Family: f.Dataset, From: m.Path, Recipe: r, Model: m, Champion: true, source: spec}
+	return Entry{Shape: ShapeFinder, RecipeID: r.RecipeID, Family: f.Dataset, From: m.Path, Recipe: r, Model: m, Champion: true, source: spec}
 }
 
 // FinderOf compiles a finder recipe back to its finder spec.

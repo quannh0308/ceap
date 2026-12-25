@@ -3,7 +3,7 @@ import * as os from 'os';
 import * as path from 'path';
 import { Match, Template } from 'aws-cdk-lib/assertions';
 import { listRankedPrograms, readBlock } from '../lib/ml-programs';
-import { RECIPE_TICK, SCORE_CRON, TRAIN_CRON } from '../lib/ml-schedules';
+import { RECIPE_FILER, RECIPE_TICK, SCORE_CRON, TRAIN_CRON } from '../lib/ml-schedules';
 import { HYPERPARAMETERS } from '../lib/train-states';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
 
@@ -68,6 +68,10 @@ test('training runs weekly per ranked program and scoring runs daily', () => {
   template.hasResourceProperties('AWS::Scheduler::Schedule', { Name: 'ceap-test-score-daily', ScheduleExpression: SCORE_CRON });
   template.hasResourceProperties('AWS::Scheduler::Schedule', {
     Name: 'ceap-test-recipe-tick', ScheduleExpression: RECIPE_TICK, Target: Match.objectLike({ Input: JSON.stringify({ recipeTick: 'tick' }) }),
+  });
+  template.hasResourceProperties('AWS::Scheduler::Schedule', {
+    Name: 'ceap-test-recipe-filer', ScheduleExpression: RECIPE_FILER,
+    Target: Match.objectLike({ Input: JSON.stringify({ fileRecipes: 'hourly' }), RetryPolicy: { MaximumRetryAttempts: 3 } }),
   });
   expect(TRAIN_CRON).toBe('cron(0 3 ? * MON *)');
   const score = Object.values(template.findResources('AWS::Scheduler::Schedule')).find((r) => r.Properties.Name === 'ceap-test-score-daily');

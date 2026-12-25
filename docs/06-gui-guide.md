@@ -428,7 +428,8 @@ page. Each page has its own address, so you can share a link to it.
   count that is an estimate reads "about". The date range leaves out only
   stray dates set apart from the data by a month or more; thin real edge
   days stay in it. **CEAP's own problems**, such as a recipe that cannot
-  work, an idea CEAP got wrong or a page that was slow 3 times in a week,
+  work, a family CEAP understood but proposed no recipe for, an idea CEAP
+  got wrong or a page that was slow 3 times in a week,
   sit apart at the end, listed in Engineer view, and never count as data
   issues.
   **Clean rules** lists each rule CEAP stores as data, such as "negative

@@ -108,6 +108,7 @@ func (s *Server) closeUnderstood(ctx context.Context, versions []memberVersion) 
 		return
 	}
 	now := s.deps.Now().UTC()
+	closed := ""
 	s.mark(ctx, versions, func(r timeline.Recorder, id string, v int) error {
 		marks, err := r.ReadMarks(ctx, id, v)
 		if err != nil || slices.ContainsFunc(marks, func(m timeline.Mark) bool { return !m.UnderstoodAt.IsZero() }) {
@@ -118,10 +119,14 @@ func (s *Server) closeUnderstood(ctx context.Context, versions []memberVersion) 
 			return err
 		}
 		if t := timeline.Build(d, marks, now); t.State == timeline.Understood {
+			closed = id
 			return c.Close(ctx, id, v, t.UnderstoodAt)
 		}
 		return nil
 	})
+	if closed != "" {
+		s.fileUnderstood(ctx, closed)
+	}
 }
 
 // timeStep marks a family step's start, with the trigger the context names, and returns the call that marks its end.

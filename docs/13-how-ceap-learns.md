@@ -626,6 +626,35 @@ Lane Q fills this.
   recorded: this chart has no recorded points behind it", and the page lists other absent blocks as before. The
   builder fills `confusion`, `images` and `clips` from the version's card once the schema has them (lane R).
 
+### CEAP proposes its own recipes (recipe filer, built 2026-12-25)
+
+- **Rule.** Every family CEAP understood gets recipe version 1 for each model its own reading supports, filed as a
+  proposal: no live pointer, no run, nothing sent. Only a person makes one live. A family that already has a recipe,
+  from a person, a prompt, an app, the migration or an earlier filing, is never touched.
+- **What it files.** `(*Server).proposals` (`platform/api/recipes_filer.go`) builds each candidate from what CEAP read,
+  never from a dataset name: each outcome `brain.PlanOutcomes` says the family can learn (`FromPlanOutcome`), each label
+  column with enough positives (`brain.LabelSpec`, `FromBrainSpec`), and each finder whose newest run on the family's
+  story table succeeded and passed its judge (`modelrecipe.FinderRecipe`). A finder recipe's unit is the zone-hour when
+  `cube.BuildPlan` reads that table as trips between places, else the whole dataset (`modelrecipe.FinderUnit`); the
+  migration's `zoneTables` list stays the migration's own record of the old account. Each candidate goes through the
+  same save checks as a person's recipe (`checkRecipe`, `RunProblems`), is stored with `madeBy: CEAP`,
+  `madeHow: filer`, and its block versions are stored. A refused candidate is kept with its reason.
+- **When.** The `ceap-<stage>-recipe-filer` schedule sends `{"fileRecipes":"hourly"}` to the API function every hour,
+  with 3 retries that Scheduler spaces out, so a throttled invoke (the account allows 10 concurrent Lambda runs) is
+  tried again; nothing reserves concurrency. The moment a version is first understood (`closeUnderstood`), the same
+  filer runs on that family in the same call.
+- **Once only.** A run claims a family with one conditional write (`RECIPES#<family>/FILER`, `ClaimFiling`): it wins only
+  when no filing exists, the last finished filing read other data versions, or an unfinished one's 15-minute lease ran
+  out. It reads the recipe list again after the claim. Recipe ids are fixed per outcome and family, and version 1 is a
+  conditional put, so two runs never store a second version 1.
+- **Approve.** The recipe list shows proposals under "Proposed by CEAP" with when and why, and an Approve button. Approve
+  is `POST .../accept {"recipeVersion":1}` and then, for any purpose that trains, `POST .../runs {"flow":"train"}`; a
+  finder that only finds (anomaly, changes) runs on its next data version. Through the API a customer makes the same
+  two calls.
+- **Self-check.** The Quality page of a family understood more than two hours ago (`FilerWindow`) with no listed recipe
+  shows the issue `recipes-unfiled`, fixed by CEAP, with the filer's own reason: it never ran, it did not finish, or the
+  save checks refused every proposal (each named).
+
 ### Proofs (lane P)
 
 Lane P fills this.

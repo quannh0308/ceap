@@ -150,6 +150,9 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
 - Customer SageMaker apps (built 2026-12-25, checked on dev): your own SageMaker training image runs
   as a candidate with network isolation and a role of its own per install, and your own endpoint can fill the score
   block after a contract call and the holdout test ([App Store](docs/08-app-store.md#sagemaker-apps-milestone-51)).
+- Recipes CEAP proposes (built 2026-12-25): every understood family gets recipe version 1 for each model its reading
+  supports, filed hourly and the moment it is understood, never live until a person approves it; a family left with no
+  recipe shows on its Quality page.
 - Self-checks: planned.
 - Web pages (built 2026-12-25): Columns and checks names the columns read as text, images or video; the recipe page says
   which learners ran, on which trainer and split, how each did against the baseline and which won; Settings > Compute

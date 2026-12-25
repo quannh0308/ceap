@@ -5,6 +5,7 @@ import (
 	"errors"
 	"io"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 
@@ -43,6 +44,16 @@ func Str(av types.AttributeValue) string {
 	return ""
 }
 
+// filingFree is the recipe filer's claim condition: the last filing is finished and read other data versions, or it
+// is unfinished and its lease ran out.
+func filingFree(old, vals Item) bool {
+	done, _ := old["done"].(*types.AttributeValueMemberBOOL)
+	finished := done != nil && done.Value
+	lease, _ := strconv.ParseInt(Str(old["leaseUntil"]), 10, 64)
+	now, _ := strconv.ParseInt(Str(vals[":now"]), 10, 64)
+	return (finished && Str(old["versions"]) != Str(vals[":v"])) || (!finished && lease < now)
+}
+
 func ID(k Item) string { return Str(k["pk"]) + "|" + Str(k["sk"]) }
 
 func (f *DB) PutItem(_ context.Context, in *dynamodb.PutItemInput, _ ...func(*dynamodb.Options)) (*dynamodb.PutItemOutput, error) {
@@ -51,6 +62,11 @@ func (f *DB) PutItem(_ context.Context, in *dynamodb.PutItemInput, _ ...func(*dy
 	old, exists := f.Items[ID(in.Item)]
 	cond := aws.ToString(in.ConditionExpression)
 	switch {
+	case strings.Contains(cond, "leaseUntil < :now") && exists && !filingFree(old, in.ExpressionAttributeValues):
+		return nil, &types.ConditionalCheckFailedException{}
+	case cond == "#o = :o" && (!exists || Str(old["owner"]) != Str(in.ExpressionAttributeValues[":o"])):
+		return nil, &types.ConditionalCheckFailedException{}
+	case strings.Contains(cond, "leaseUntil < :now") || cond == "#o = :o":
 	case strings.Contains(cond, "holder = :me") && exists:
 		if Str(old["holder"]) != Str(in.ExpressionAttributeValues[":me"]) && Str(old["expiresAt"]) >= Str(in.ExpressionAttributeValues[":now"]) {
 			return nil, &types.ConditionalCheckFailedException{}

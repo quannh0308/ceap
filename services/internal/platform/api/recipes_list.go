@@ -37,6 +37,7 @@ func (s *Server) fillSummary(ctx context.Context, d RecipeDeps, f home.Family, r
 	if err != nil {
 		return nil
 	}
+	markProposed(v, row)
 	if r.Unit.Kind != "" {
 		unit := cmpText(r.Unit.Kind == mr.UnitDataset, mr.UnitDataset, s.unitNoun(ctx, f, r))
 		row.Unit = &unit
@@ -151,4 +152,15 @@ func metricLine(metrics map[string]float64) string {
 		}
 	}
 	return ""
+}
+
+// markProposed marks a recipe the filer proposed that no person has approved yet.
+func markProposed(v mr.Version, row *gen.RecipeSummary) {
+	if row.Live != nil || v.MadeHow != mr.MadeHowFiler {
+		return
+	}
+	yes := true
+	why := fmt.Sprintf("CEAP proposed this recipe on %s from its own reading of your data. Nothing runs or is sent until you approve it; "+
+		"approving makes version %d live and starts its first run.", v.At.UTC().Format("2 January 2006"), v.Version)
+	row.Proposed, row.ProposedWhy = &yes, &why
 }

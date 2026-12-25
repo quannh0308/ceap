@@ -569,7 +569,7 @@ func (s *Server) pageIssues(ctx context.Context, f home.Family) []gen.QualityIss
 			tables = append(tables, m.Dataset)
 		}
 	}
-	out := s.fitIssues(ctx, f)
+	out := append(s.fitIssues(ctx, f), s.unfiledIssues(ctx, f)...)
 	for _, t := range tables {
 		checks, err := d.Store.PageChecks(ctx, t)
 		if err != nil {

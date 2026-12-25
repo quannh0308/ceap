@@ -97,7 +97,7 @@ func RouteEvents(proxy HTTPProxy, runs ScheduledRunner) func(ctx context.Context
 		if out, handled, err := routeFinders(ctx, raw, runs); handled {
 			return out, err
 		}
-		if out, handled, err := routeRecipeTick(ctx, raw, runs); handled {
+		if out, handled, err := routeRecipeEvents(ctx, raw, runs); handled {
 			return out, err
 		}
 		if out, handled, err := routeAnalyst(ctx, raw, runs); handled {

@@ -9,6 +9,7 @@ import { StageConfig } from './stage-config';
 export const TRAIN_CRON = 'cron(0 3 ? * MON *)';
 export const SCORE_CRON = 'cron(0 2 * * ? *)';
 export const RECIPE_TICK = 'rate(15 minutes)';
+export const RECIPE_FILER = 'rate(1 hour)';
 
 export interface MlSchedulesProps {
   config: StageConfig;
@@ -35,18 +36,21 @@ export class MlSchedules extends Construct {
     this.addSchedule('RecipeTick', `ceap-${config.stage}-recipe-tick`, RECIPE_TICK, {
       arn: apiFunctionArn(config), roleArn: role.roleArn, input: JSON.stringify({ recipeTick: 'tick' }),
     });
+    this.addSchedule('RecipeFiler', `ceap-${config.stage}-recipe-filer`, RECIPE_FILER, {
+      arn: apiFunctionArn(config), roleArn: role.roleArn, input: JSON.stringify({ fileRecipes: 'hourly' }),
+    }, 3);
     this.addSchedule('Score', `ceap-${config.stage}-score-daily`, SCORE_CRON, {
       arn: apiFunctionArn(config), roleArn: role.roleArn, input: JSON.stringify({ scoreDaily: { job: props.scoreJobName, programs: props.programs } }),
     });
   }
 
-  private addSchedule(id: string, name: string, cron: string, target: { arn: string; roleArn: string; input: string }): void {
+  private addSchedule(id: string, name: string, cron: string, target: { arn: string; roleArn: string; input: string }, retries = 0): void {
     new scheduler.CfnSchedule(this, id, {
       name,
       scheduleExpression: cron,
       scheduleExpressionTimezone: 'UTC',
       flexibleTimeWindow: { mode: 'OFF' },
-      target: { ...target, retryPolicy: { maximumRetryAttempts: 0 } },
+      target: { ...target, retryPolicy: { maximumRetryAttempts: retries } },
     });
   }
 }

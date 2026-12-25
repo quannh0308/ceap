@@ -5036,6 +5036,8 @@ components:
           description: What CEAP's own recipe check found that keeps this recipe from working as its title says, in words
           items: { type: string }
         state: { type: string, description: "The recipe's state line in words, from its live pointer and its latest judge by one rule" }
+        proposed: { type: boolean, description: "CEAP filed this recipe by itself from its reading of the data; it is not live and waits for a person to approve it" }
+        proposedWhy: { type: string, description: "When and why CEAP proposed the recipe, and what approving it does, in words" }
     Badges:
       type: object
       additionalProperties: false

@@ -236,6 +236,11 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
   an S3 access denial reads as an access problem)
   - _Requirements: 15_
 
+- [x] 51 recipe filer. CEAP proposes recipe version 1 for every understood family with no recipe, from its own
+  reading, through the save checks, never live; hourly and on understood; one claim per family; Approve on the list;
+  the Quality page reports a family left without (done 2026-12-25; live proof in the filer report)
+  - _Requirements: 15_
+
 - [ ] 51p. Proofs
   - Freeze thresholds, split, gates and rule in one commit first.
   - Load CFPB, EuroSAT and MEVA through the normal import; make the six
