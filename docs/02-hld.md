@@ -1689,7 +1689,7 @@ A block app may name SageMaker instead of Glue (Requirement 11). Two runtimes:
 
 One role per install (`role/ceap/<stage>/app/<app>-<hash12>`, the hash of the family and the bundle SHA-256), made at run time by blockrun under the boundary
 `ceap-<stage>-app-boundary` (`infra/lib/app-roles.ts`). The role reads and writes only its own install's prefix,
-uses the data key only for objects there (`kms:EncryptionContext:aws:s3:arn`), and pulls only its own image's
+uses the data key only through S3 on this bucket (`kms:ViaService`, and `kms:EncryptionContext:aws:s3:arn` naming the bucket, since S3 Bucket Keys hide the object), and pulls only its own image's
 repository. The recipe machines deny `sagemaker:CreateTrainingJob` on `ceap-<stage>-app-*` when
 `sagemaker:NetworkIsolation` is false or absent.
 

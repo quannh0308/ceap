@@ -76,7 +76,8 @@ func appJobName(stage string, i AppInstall, runID, candidate string) string {
 	return fmt.Sprintf("ceap-%s-app-%s", stage, hex.EncodeToString(sum[:])[:20])
 }
 
-// AppRolePolicy is an install role's own policy: its run prefixes only, the data key only for objects under them, and
+// AppRolePolicy is an install role's own policy: its run prefixes only, the data key only through S3 for this bucket
+// (with S3 Bucket Keys the key sees the bucket, not the object, so the S3 statements keep the role to its prefix), and
 // pulls of its own image's repository. The boundary caps it again.
 func AppRolePolicy(account, region, bucket, keyARN, image string, i AppInstall) (string, error) {
 	m := ecrImage.FindStringSubmatch(image)
@@ -90,7 +91,8 @@ func AppRolePolicy(account, region, bucket, keyARN, image string, i AppInstall) 
 		{"Sid": "ListInstallRuns", "Effect": "Allow", "Action": "s3:ListBucket", "Resource": bucketARN,
 			"Condition": map[string]any{"StringLike": map[string]any{"s3:prefix": i.Prefix() + "*"}}},
 		{"Sid": "DataKeyOnInstallRuns", "Effect": "Allow", "Action": []string{"kms:Decrypt", "kms:GenerateDataKey"}, "Resource": keyARN,
-			"Condition": map[string]any{"StringLike": map[string]any{"kms:EncryptionContext:aws:s3:arn": runs}}},
+			"Condition": map[string]any{"StringEquals": map[string]any{"kms:ViaService": "s3." + region + ".amazonaws.com"},
+				"StringLike": map[string]any{"kms:EncryptionContext:aws:s3:arn": []string{bucketARN, runs}}}},
 		{"Sid": "PullOwnImage", "Effect": "Allow", "Action": []string{"ecr:BatchGetImage", "ecr:GetDownloadUrlForLayer"},
 			"Resource": fmt.Sprintf("arn:aws:ecr:%s:%s:repository/%s", m[2], m[1], m[3])},
 		{"Sid": "EcrToken", "Effect": "Allow", "Action": "ecr:GetAuthorizationToken", "Resource": "*"},
@@ -123,7 +125,7 @@ type AppJobSpec struct {
 }
 
 // AppTrainingJob is the CreateTrainingJob request of an app candidate: network isolation on, the install's own role,
-// its channels and output under the install's run prefix, and both volume and output encrypted with the data key.
+// its channels and output under the install's run prefix, and its output encrypted with the data key.
 func AppTrainingJob(s AppJobSpec) map[string]any {
 	run := fmt.Sprintf("s3://%s/%s%s/%s/", s.Bucket, s.Install.Prefix(), s.RunID, s.Candidate)
 	channels := make([]map[string]any, 0, len(s.Channels))
@@ -137,7 +139,7 @@ func AppTrainingJob(s AppJobSpec) map[string]any {
 		"RoleArn":                appRoleARN(s.Account, s.Stage, s.Install),
 		"EnableNetworkIsolation": true,
 		"AlgorithmSpecification": map[string]any{"TrainingImage": s.Image, "TrainingInputMode": "File"},
-		"ResourceConfig":         map[string]any{"InstanceType": s.InstanceType, "InstanceCount": 1, "VolumeSizeInGB": 30, "VolumeKmsKeyId": s.KeyARN},
+		"ResourceConfig":         map[string]any{"InstanceType": s.InstanceType, "InstanceCount": 1, "VolumeSizeInGB": 30},
 		"InputDataConfig":        channels,
 		"OutputDataConfig":       map[string]any{"S3OutputPath": run + appOutputSubdir + "/", "KmsKeyId": s.KeyARN},
 		"StoppingCondition":      map[string]any{"MaxRuntimeInSeconds": seconds},
@@ -171,8 +173,8 @@ func CheckAppJob(job map[string]any, account, stage, bucket string, i AppInstall
 		return permanent("an app's job writes only under its install's prefix, not %q", p)
 	}
 	rc, _ := job["ResourceConfig"].(map[string]any)
-	if k, _ := out["KmsKeyId"].(string); k == "" || rc["VolumeKmsKeyId"] != k {
-		return permanent("an app's job encrypts its volume and output with the data key")
+	if k, _ := out["KmsKeyId"].(string); k == "" {
+		return permanent("an app's job encrypts its output with the data key")
 	}
 	if t, _ := rc["InstanceType"].(string); !cpuInstance.MatchString(t) {
 		return permanent("an app's job runs on a CPU instance, not %q", t)

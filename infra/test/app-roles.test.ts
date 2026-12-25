@@ -34,6 +34,7 @@ test('the boundary caps every install role at app-runs/, with the data key only 
   const kmsUse = doc.find((s) => s.Sid === 'DataKeyOnAppRuns') as Statement;
   expect(text(kmsUse.Condition)).toContain('kms:EncryptionContext:aws:s3:arn');
   expect(text(kmsUse.Condition)).toContain('app-runs/*');
+  expect(text(kmsUse.Condition)).toContain(`s3.${testConfig.region}.amazonaws.com`);
   const all = doc.flatMap(actions);
   expect(all.some((a) => /^(iam|sts|secretsmanager|dynamodb|lambda|states|sagemaker|glue|athena):/.test(a))).toBe(false);
   expect(all).not.toContain('s3:*');

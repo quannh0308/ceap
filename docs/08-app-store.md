@@ -351,8 +351,9 @@ provides:
 **A training app** (`runtime: sagemaker`) is one more candidate in the train block, judged by the same gate as
 CEAP's own candidates. The image is pinned by digest and runs on a CPU instance. Each install (one bundle uploaded
 to one family) gets its own role, `role/ceap/<stage>/app/<app>-<12 hex of a hash of the family and the bundle SHA-256>`, so the same bundle uploaded to two families is two installs, under the boundary
-`ceap-<stage>-app-boundary`. The role reads and writes only `app-runs/<install>/`, uses the data key only for
-objects there, and pulls only its own image. The job runs with `EnableNetworkIsolation`, so the container has no
+`ceap-<stage>-app-boundary`. The role reads and writes only `app-runs/<install>/`, uses the data key only through
+S3 on this bucket (the bucket uses S3 Bucket Keys, so the key sees the bucket, and the S3 rights keep the role to its
+prefix), and pulls only its own image. The job runs with `EnableNetworkIsolation`, so the container has no
 network; it gets the exported windows through input channels and writes
 `scores/{calibration,test}.parquet` (a `row_id` and one raw score per class) to `/opt/ml/output/data`. CEAP refuses
 an app job with no network isolation twice: in blockrun before the request leaves (`CheckAppJob`) and in IAM, where

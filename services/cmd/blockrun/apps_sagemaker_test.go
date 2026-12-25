@@ -94,7 +94,7 @@ func TestAppRolePolicyScopesToOneInstall(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"app-runs/" + installA.ID() + "/*", "kms:EncryptionContext:aws:s3:arn", "repository/owner/fit"} {
+	for _, want := range []string{"app-runs/" + installA.ID() + "/*", "kms:EncryptionContext:aws:s3:arn", "repository/owner/fit", `"kms:ViaService":"s3.us-east-1.amazonaws.com"`, `"arn:aws:s3:::` + testBucket + `"`} {
 		if !strings.Contains(doc, want) {
 			t.Errorf("policy lacks %q: %s", want, doc)
 		}
