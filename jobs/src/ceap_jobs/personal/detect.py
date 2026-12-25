@@ -381,6 +381,8 @@ def is_phone_shape(value: str, ctx: Context = Context()) -> bool:
     plain = keep_digits(value) == value
     if lead.startswith(ph["international"]["prefix"]):
         return within(d, ph["international"])
+    if dial_out_prefix(lead) and not plain:
+        return within(d, ph["dialOut"])
     if ctx.phone_word:
         return within(d, ph["cued"])
     if ph["thousands_re"].match(value):
@@ -504,7 +506,7 @@ def keep_part(rule: dict[str, Any], text: str, s0: int, e0: int) -> tuple[str, i
     for i, (ps, pe) in enumerate(candidate_parts(value, int(phone_rules()["dropGroups"]))):
         if i > 0 and card_shape:
             break
-        if ps > 0 and international:
+        if i > 0 and international:
             continue
         part = value[ps:pe]
         ctx = read_context(text, s0 + ps, s0 + pe, s0)

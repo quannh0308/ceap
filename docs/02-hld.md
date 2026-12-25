@@ -1450,7 +1450,7 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   brackets is a phone when its written shape says so:
   - `+` with 8 to 15 digits, or a dial-out prefix (`00`, `011`) with separators and 10 to 18 digits. The prefix is
     part of the number whatever separator follows it (`0049/30/...`, `+49.30...`, `011 44 ...`, `+39-(06)-...`): a
-    run that starts with one is never cut at its front, and the mask covers the prefix too;
+    run that starts with one is judged whole and never cut, so the mask covers the prefix and every digit;
   - a trunk `0` with 9 to 12 digits (10 to 12 written plain);
   - 9 to 12 digits in 2 to 5 groups of 1 to 8 digits (a 1-digit lead group only in an 11-digit number);
   - 9 to 12 plain digits: 9 or 10 when they do not start with `0` or `1`, and 11 or 12 as a country code written
@@ -1476,7 +1476,7 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   `TsCs0871...Win`, a phone with letters on both sides, stays unmasked, because the same shape is a digit run inside a
   hash. Known limit: an ID behind a label that is not in `idWords` (`member 4455667788`), or behind `No.` alone, is
   masked as a phone when its shape is a phone's; masking an ID is the safer error. The fixture
-  (`testdata/text-cases.json`, 121 cases) holds national forms from 15 countries and near misses
+  (`testdata/text-cases.json`, 122 cases) holds national forms from 15 countries and near misses
   (dates, money, years, order IDs, hashes, UUIDs, ISBNs, IPs, versions, coordinates, epochs, counts).
 - **What a column holds.** On a sample of at most 5,000 values: k-means groups (2 to 8, by silhouette), named by
   Bedrock from at most 5 examples only when two half-samples agree (ARI at least 0.8, the segment bar); near-duplicate

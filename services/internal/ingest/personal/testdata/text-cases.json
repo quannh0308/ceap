@@ -1039,6 +1039,16 @@
         }
       ],
       "masked": "EAN 4006381333931 and barcode 5901234123457 stay; card [card_number] does not."
+    },
+    {
+      "text": "call 011 358-(9)/1234 5678 now",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "011 358-(9)/1234 5678"
+        }
+      ],
+      "masked": "call [phone] now"
     }
   ]
 }

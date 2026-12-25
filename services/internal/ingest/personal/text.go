@@ -217,7 +217,7 @@ func (r textRule) keepPart(text string, s, e int) (kind string, start, end int, 
 		if i > 0 && cardGroups.MatchString(v) {
 			break
 		}
-		if p[0] > 0 && international {
+		if i > 0 && international {
 			continue
 		}
 		ctx := readContext(text, s+p[0], s+p[1], s)
@@ -435,21 +435,17 @@ func IsPhoneShape(v string) bool { return isPhoneShape(v, context{}) }
 
 func isPhoneShape(v string, ctx context) bool {
 	ph := rules.Phone
-	if (ctx.idWord && !plusLed(v)) || ctx.idToken || neverPhone(v) || !balancedBrackets(v) {
-		return false
-	}
-	if ctx.letterBefore && ctx.letterAfter && !ctx.phoneWord {
+	if refusedByContext(v, ctx) {
 		return false
 	}
 	d := len(keepDigits(v))
 	lead := strings.TrimLeft(v, "(")
 	plain := keepDigits(v) == v
-	if plain && (ctx.letterBefore || ctx.letterAfter) && !ctx.phoneWord && !strings.HasPrefix(lead, "0") {
-		return false
-	}
 	switch {
 	case strings.HasPrefix(lead, ph.International.Prefix):
 		return within(d, ph.International)
+	case dialOutPrefix(lead) && !plain:
+		return d >= ph.DialOut.MinDigits && d <= ph.DialOut.MaxDigits
 	case ctx.phoneWord:
 		return within(d, ph.Cued)
 	case ph.thousands.MatchString(v):
@@ -465,6 +461,19 @@ func isPhoneShape(v string, ctx context) bool {
 		return plainPhone(v, d)
 	}
 	return groupedPhone(v, d)
+}
+
+// refusedByContext says whether an ID word or token, a never-phone shape, or letters around a number rule it out.
+func refusedByContext(v string, ctx context) bool {
+	if (ctx.idWord && !plusLed(v)) || ctx.idToken || neverPhone(v) || !balancedBrackets(v) {
+		return true
+	}
+	if ctx.letterBefore && ctx.letterAfter && !ctx.phoneWord {
+		return true
+	}
+	plain := keepDigits(v) == v
+	touching := ctx.letterBefore || ctx.letterAfter
+	return plain && touching && !ctx.phoneWord && !strings.HasPrefix(strings.TrimLeft(v, "("), "0")
 }
 
 func within(d int, l lengthRule) bool { return d >= l.MinDigits && d <= l.MaxDigits }
