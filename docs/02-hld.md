@@ -1478,6 +1478,9 @@ Lane Q fills this.
   `saliency` and `clip_frames` with `web/src/components/charts/{Confusion,Saliency,ClipFrames}.tsx` beside AX's
   gains, forecast and segments charts, plus any extra charts in `ModelView.charts`. The charts are plain HTML and CSS
   (no chart library), so they read with a screen reader as tables, images with alt text and lists.
+- **Absent parts.** Each page part names what is not recorded and why, from a missing field and never from a
+  dataset name: a profile with no `inputKind`, a trained recipe with no `backend`, and a chart with no points.
+  The Go check `chartPoints` and the card copy in `applyCard` are lane R's, after the schema adds the chart fields.
 - **Images.** The web stack's content security policy allows images from the site itself and `data:` URIs only, so a
   card's thumbnails and heat maps must arrive as `data:` URIs or through the site's own origin; a signed S3 URL is
   blocked by the browser.

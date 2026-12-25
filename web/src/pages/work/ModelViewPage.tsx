@@ -156,15 +156,19 @@ const CHARTS: Record<string, (c: ViewChart, v: ModelView, baseline: string) => J
   gains: (c, _v, baseline) => gains(c, baseline),
   roc_gains: (c, _v, baseline) => gains(c, baseline),
   forecast: (c, _v, baseline) => (c.forecast?.length ? <><p className="muted">{c.measure}</p><ForecastChart points={c.forecast} baseline={baseline} /></> : null),
-  segments: (c, v) => <Segments c={c} v={v} />,
+  segments: (c, v) => (c.segments?.length ? <Segments c={c} v={v} /> : null),
   confusion: (c) => (c.confusion ? <Confusion data={c.confusion} /> : null),
   saliency: (c) => (c.images?.length ? <Saliency shots={c.images} /> : null),
   clip_frames: (c) => (c.clips?.length ? <ClipFrames clips={c.clips} /> : null),
 };
 
+export const CHART_NOT_RECORDED = 'Not recorded: this chart has no recorded points behind it, so CEAP draws none.';
+
 function ChartBody({ c, v }: { c: ViewChart; v: ModelView }) {
   const draw = CHARTS[c.kind ?? ''];
-  return draw ? draw(c, v, v.verdict?.baselineName ?? 'the baseline') : null;
+  const body = draw ? draw(c, v, v.verdict?.baselineName ?? 'the baseline') : null;
+  if (!body) return <p className="muted">{CHART_NOT_RECORDED}</p>;
+  return <>{body}{c.source && <p className="muted">Drawn from {c.source}.</p>}</>;
 }
 
 function ChartCard({ v }: { v: ModelView }) {
@@ -175,7 +179,6 @@ function ChartCard({ v }: { v: ModelView }) {
       {charts.map((c, i) => (
         <div key={`${c.kind ?? 'chart'}-${i}`} className="model-chart">
           <Suspense fallback={<Skeleton label="Drawing the chart" />}><ChartBody c={c} v={v} /></Suspense>
-          {c.source && <p className="muted">Drawn from {c.source}.</p>}
         </div>
       ))}
     </Card>

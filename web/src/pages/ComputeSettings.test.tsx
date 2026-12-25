@@ -3,7 +3,7 @@ import { http, HttpResponse } from 'msw';
 import { buildDemoHandlers } from '../demo/handlers';
 import { expectNoSeriousIssues } from '../test/a11y';
 import { API, renderApp, server, useMockServer } from '../test/render';
-import { InputKinds, inputKindWords } from './DatasetColumns';
+import { InputKinds, inputKindWords, KINDS_NOT_RECORDED } from './DatasetColumns';
 import type { ColumnProfile } from './schemaForm';
 
 useMockServer();
@@ -40,8 +40,10 @@ test('the Columns tab names the columns read as text, images or video and counts
   expect(screen.getByText(/Images/)).toBeInTheDocument();
 });
 
-test('a profile with no input kinds shows no kind line, and an all-tabular one says so', () => {
-  expect(render(<InputKinds columns={[col('a')]} />).container).toBeEmptyDOMElement();
+test('a profile with no input kinds says not recorded and why, no profile shows nothing, and an all-tabular one says so', () => {
+  expect(render(<InputKinds columns={[]} />).container).toBeEmptyDOMElement();
+  render(<InputKinds columns={[col('a'), col('b')]} />);
+  expect(screen.getByText(KINDS_NOT_RECORDED)).toBeInTheDocument();
   render(<InputKinds columns={[col('a', 'tabular')]} />);
   expect(screen.getByText('CEAP reads the one column as table values; none holds free text, images or video.')).toBeInTheDocument();
   expect(inputKindWords(col('v', 'video'))).toBe('Video');

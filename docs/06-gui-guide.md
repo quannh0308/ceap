@@ -277,7 +277,8 @@ page. Each page has its own address, so you can share a link to it.
   with a heat map of the parts that drove each score (a switch hides the
   heat map), and up to six scored video clips with the frames that drove
   each score and their share of it; a model that records a second chart
-  shows it in the same card);
+  shows it in the same card, and a chart with no recorded points says
+  "Not recorded" instead of drawing an empty chart);
   what drives it; examples as counts per score group, never who; its
   versions as a timeline with why each was promoted or refused, and a
   compare view of any two; its health with the last training and scoring
@@ -578,7 +579,11 @@ embedding or the language model tagged it. Fix a wrong role in the
 meanings form. Since milestone 51, once the profile has read each
 column's kind of input, Columns and checks names the columns CEAP reads
 as free text, images or video, with why, counts the rest as table values,
-and the meanings form gains a **Kind of input** column.
+and the meanings form gains a **Kind of input** column. A profile that
+records no kind says "Kind of input: not recorded" and why. The recipe
+page's **How it learns** card names the learners, trainer, split,
+result against the baseline and winner of the last train run, or says
+the choice is not recorded yet and why.
 
 ![Questions CEAP asked about this data](images/gui/dataset-questions.png)
 

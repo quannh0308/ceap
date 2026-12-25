@@ -46,11 +46,13 @@ for (const width of [1280, 390]) {
     for (const family of families) {
       await settle(page, `/data/${family}/details/columns`, width, `columns-${family}`);
       await expect(page.locator('main')).toContainText(/Columns|What each column means/, { timeout: 30_000 });
+      await expect(page.locator('.input-kinds')).toContainText(/Kind of input: not recorded|CEAP (found|reads)/);
     }
     for (const ref of recipes) {
       const [family, rid] = ref.split('/');
       await settle(page, `/data/${family}/recipes/${rid}`, width, `recipe-${rid}`);
       await expect(page.getByRole('region', { name: 'Changes' })).toBeVisible({ timeout: 30_000 });
+      await expect(page.getByRole('region', { name: 'How it learns' })).toContainText(/Not recorded|winner|won|refused/);
     }
     for (const ref of models) {
       await settle(page, `/models/${encodeURIComponent(ref)}`, width, `model-${ref.replace(/\W+/g, '_')}`);

@@ -7,6 +7,7 @@ import { API, renderApp, server, useMockServer } from '../../test/render';
 import { CHART_CARDS, CONFUSION_CARD, SALIENCY_CARD } from '../../components/charts/fixtures';
 import type { ModelRow } from './docQueries';
 import { modelLink, sortModels } from './ModelsPage';
+import { CHART_NOT_RECORDED } from './ModelViewPage';
 
 useMockServer();
 
@@ -89,4 +90,11 @@ test('a second recorded chart draws under the first in the same card', async () 
   expect(await screen.findByText(/The most common mistake reads beta as alpha/)).toBeInTheDocument();
   expect(container.querySelectorAll('.model-chart')).toHaveLength(2);
   expect(container.querySelector('.saliency')).not.toBeNull();
+});
+
+test.each(['confusion', 'saliency', 'clip_frames', 'segments'])('a %s chart with no recorded data says not recorded and names no source', async (kind) => {
+  server.use(http.get(`${API}/models/:name/view`, () => HttpResponse.json({ ...CONFUSION_CARD, chart: { kind, source: 'the judge step test rows' } })));
+  renderApp('/models/x%40f');
+  expect(await screen.findByText(CHART_NOT_RECORDED)).toBeInTheDocument();
+  expect(screen.queryByText('Drawn from the judge step test rows.')).not.toBeInTheDocument();
 });

@@ -193,10 +193,13 @@ function kindLine(all: number, media: number): string {
   return `CEAP found ${found} more than table values, and reads the other ${all - media} as table values.`;
 }
 
+export const KINDS_NOT_RECORDED = 'Kind of input: not recorded. The profile of this version records no kind for any column, so CEAP cannot say yet which columns hold free text, images or video.';
+
 /** InputKinds says which columns CEAP reads as text, images or video, as the profile found them from the data. */
 export function InputKinds({ columns }: { columns: ColumnProfile[] }) {
   const kinded = (columns as KindedColumn[]).filter((c) => c.inputKind);
-  if (kinded.length === 0) return null;
+  if (columns.length === 0) return null;
+  if (kinded.length === 0) return <p className="input-kinds muted">{KINDS_NOT_RECORDED}</p>;
   const media = kinded.filter((c) => c.inputKind !== 'tabular');
   return (
     <div className="input-kinds">

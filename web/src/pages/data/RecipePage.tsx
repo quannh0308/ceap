@@ -198,9 +198,18 @@ function winnerWords(b: Backend): string {
   return b.candidates.length > 0 ? 'No candidate won, so the live model stays.' : '';
 }
 
+export const CHOICE_NOT_YET = 'Not recorded yet: this recipe has not trained, so no learner, trainer, split or winner exists.';
+export const CHOICE_NOT_KEPT = 'Not recorded: its last train run kept no training choice (which learners ran, on which trainer and split, how each did against the baseline and which won).';
+
 /** TrainingChoice says which learners the last train run tried, on which trainer and split, how each did against the baseline, and which won. */
-export function TrainingChoice({ backend }: { backend?: Backend }) {
-  if (!backend) return null;
+export function TrainingChoice({ backend, trained }: { backend?: Backend; trained: boolean }) {
+  if (!backend) {
+    return (
+      <Card title="How it learns" label="How it learns">
+        <p className="muted">{trained ? CHOICE_NOT_KEPT : CHOICE_NOT_YET}</p>
+      </Card>
+    );
+  }
   const lead = backend.rule === 'refused' ? `CEAP refused to train it: ${backend.why}` : backend.why;
   return (
     <Card title="How it learns" label="How it learns">
@@ -209,6 +218,11 @@ export function TrainingChoice({ backend }: { backend?: Backend }) {
       {backend.rule !== 'refused' && <p>{winnerWords(backend)}</p>}
     </Card>
   );
+}
+
+function RecipeTraining({ detail }: { detail: RecipeDetail }) {
+  if (isFinder(detail.recipe as RecipeJson)) return null;
+  return <TrainingChoice backend={detail.backend} trained={!!detail.live || runsOf(detail.runs, 'train').length > 0} />;
 }
 
 function RecipeView(props: PageProps) {
@@ -228,7 +242,7 @@ function RecipeView(props: PageProps) {
         </Card>
       )}
       <Proposal {...props} />
-      <TrainingChoice backend={detail.backend} />
+      <RecipeTraining detail={detail} />
       {open && open in BLOCK_TITLES && <BlockDetail family={family} recipeId={recipeId} detail={detail} block={open} me={me} />}
       {chainsOf(recipe).map((c) => <Chain key={c.chain} {...props} chain={c} />)}
       <PickedLists family={family} recipeId={recipeId} />
