@@ -138,7 +138,7 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
   columns, and keeps a more complex candidate only when it is clearly better; every version gets a card. A test set
   of any size is judged in Spark, so the judge's driver memory does not grow with the rows.
 - Serving SageMaker versions: planned.
-- Registry and health (built on develop, waiting on its wiring): SageMaker model packages follow CEAP's live model and a console change is set back; a data version lists its models; recipe models get health records, with embedding drift for text, images and video; the model page reads a version's card first.
+- Registry and health (built 2026-12-25): SageMaker model packages follow CEAP's live model and a console change is set back; a data version lists its models; recipe models get health records, with embedding drift for text, images and video; the model page reads a version's card first.
 - Customer SageMaker apps (built 2026-12-25, checked on dev): your own SageMaker training image runs
   as a candidate with network isolation and a role of its own per install, and your own endpoint can fill the score
   block after a contract call and the holdout test ([App Store](docs/08-app-store.md#sagemaker-apps-milestone-51)).

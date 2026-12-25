@@ -194,7 +194,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     endpoint; endpoint hours are reserved at the gate; docs updated.
   - _Requirements: 8, 14.4, 15_
 
-- [ ] 51r. Registry, health and the `ModelView` builder
+- [x] 51r. Registry, health and the `ModelView` builder (done 2026-12-25 on dev at 6163e26a: SageMaker champion `s51r-olist-sm` model 2's package Approved and model 1's not; a console change set back by the daily check and shown on the Quality tab; a data version lists its models; a recipe model's health shows on its model page)
   - Package groups; async sync from `MOVE#`; daily revert; `LINEAGE#`
     both ways; `HEALTH#<ref>` for recipe models with `embedding_share`;
     the builder reads `card.json` first.
