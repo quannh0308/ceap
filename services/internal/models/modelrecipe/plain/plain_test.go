@@ -278,3 +278,22 @@ func TestKnownSageMakerAndIAMErrorsReadByKind(t *testing.T) {
 		}
 	}
 }
+
+func TestAKnownRawKindReadsByItsKindAndADecoderOrKeyNeverEatsWords(t *testing.T) {
+	assume := "SageMaker.ValidationException: Could not assume role arn:aws:iam::592791080864:role/ceap/dev/app/rc6-fit. Please ensure the role exists. (Service: AmazonSageMaker; Request ID: x)"
+	if got := plain.Failure(assume); !strings.HasPrefix(got, "SageMaker could not use the app's install role rc6-fit after 7 tries") || strings.Contains(got, "arn:") {
+		t.Errorf("read %q", got)
+	}
+	if w, raw := plain.Worded(assume, "train", ""); !raw || plain.Failure(w) != plain.Failure(assume) {
+		t.Errorf("the runner kept %q, which reads %q", w, plain.Failure(w))
+	}
+	for line, want := range map[string]string{
+		"permanent: the block job wrote no output: read executions/r-chk-json/data/output.json: operation error S3: GetObject, https response error StatusCode: 404, RequestID: X, api error NoSuchKey": "The block job wrote no output: read a stored file: something it needs was not found",
+		"permanent: the main input is not JSON: invalid character ',' after top-level value":                                                                                                            "The main input is not JSON: it is not valid JSON",
+		"refused: block features of run r-chk-rc6-main-not-json: not found":                                                                                                                             "Block features of run r-chk-rc6-main-not-json: not found",
+	} {
+		if got := plain.Failure(line); !strings.HasPrefix(got, want) {
+			t.Errorf("%q read %q, want %q", line, got, want)
+		}
+	}
+}

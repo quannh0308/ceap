@@ -32,10 +32,25 @@ func Failure(s string) string {
 	case ok:
 		words = blankName.ReplaceAllString(Scrub(words), "a $1 with no name")
 		return Text(strings.ToUpper(words[:1]) + words[1:])
-	case Denied(s):
+	case Denied(s) && knownKind(s) == "":
 		return DeniedWords("")
+	case knownKind(s) != "":
+		k := knownKind(s)
+		return strings.ToUpper(k[:1]) + k[1:] + "."
 	}
 	return UnexpectedWords("")
+}
+
+// knownKind is a raw failure CEAP knows by its kind (SageMaker could not assume a role, a quota, no capacity, a
+// throttle), in words, or "" for any other.
+func knownKind(s string) string {
+	c := strings.ToLower(s)
+	for _, k := range []string{"could not assume role", "resourcelimitexceeded", "account-level service limit", "insufficientcapacity", "capacityerror", "insufficient capacity", "throttl", "rate exceeded"} {
+		if strings.Contains(c, k) {
+			return sdkWords(s)
+		}
+	}
+	return ""
 }
 
 // Owned is the words of a failure CEAP itself wrote, its marks removed, and whether it is one.
@@ -64,6 +79,8 @@ func Worded(s, step, data string) (words string, raw bool) {
 	case ok:
 		s = strings.TrimSpace(s)
 		return s[:len(s)-len(w)] + Scrub(w), false
+	case knownKind(s) != "":
+		return "permanent: " + knownKind(s) + ".", true
 	case Denied(s):
 		return DeniedWords(data), true
 	}
@@ -106,8 +123,8 @@ var scrubs = []struct {
 	{regexp.MustCompile(`\b\d{12}\b`), "this account"},
 	{regexp.MustCompile(`(?:/tmp|/var|/home|/opt|/usr|/local|/mnt)/[^\s'",;)]+`), "a file"},
 	{regexp.MustCompile(`\b[A-Z]{3,}#[^\s:;,]*`), ""},
-	{regexp.MustCompile(`json: cannot unmarshal [^;]*|invalid character '[^']*' [a-z ]+(?:literal|value|key|string|object key|array element|object|number|escape)?[a-z ]*|unexpected end of JSON input|json: [a-z][^;]*`), "it is not valid JSON"},
-	{regexp.MustCompile(`(?:[\w.=-]+/)*(?:executions|athena|sagemaker|models|app-runs|tmp)/[^\s'",;)]+`), "a stored file"},
+	{regexp.MustCompile(`\bjson: (?:cannot unmarshal|unknown field|invalid)[^;]*|invalid character '[^']*' [^;:]*|unexpected end of JSON input`), "it is not valid JSON"},
+	{regexp.MustCompile(`(?:[\w.=-]+/)*(?:executions|athena|sagemaker|models|app-runs|tmp)/[^\s'",;):]+`), "a stored file"},
 	{regexp.MustCompile(`\b[\w.=-]+(?:/[\w.=-]+)+\.(?:json|jsonl|parquet|csv|gz|zip|tar|py|txt|metadata)\b`), "a stored file"},
 }
 
