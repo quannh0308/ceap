@@ -281,7 +281,9 @@ judge sees the app's columns like CEAP's own.
 fits the API's request limit. CEAP checks the paths, a contract 2 manifest
 that provides blocks only and names no network host, and a `run(rows, ctx)`
 in each entry. It stores the bundle under `block-apps/<app>/<sha256>/` with no
-deploy. A recipe version pins the app and its SHA-256, and the loader
+deploy, and one install record per family at `block-apps/<app>/<sha256>/families/<family>.json`, so the
+same bundle uploaded to two families keeps both records (a record from before this change, `manifest.json`, is
+still read for the family it names). A recipe version pins the app and its SHA-256, and the loader
 refuses bytes that do not match the pin
 (`services/internal/platform/api/apps_upload.go`,
 `jobs/src/ceap_jobs/blocks/app.py`).

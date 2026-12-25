@@ -345,9 +345,9 @@ func readAppTaskArgs(t *runner.TaskInput) (appTaskArgs, error) {
 // readTrainApp is the bundle an app candidate pins, refused when it was uploaded to another family or does not fill
 // the train block with the sagemaker runtime.
 func readTrainApp(ctx context.Context, a appTaskArgs) (app.BlockApp, error) {
-	var b app.BlockBundle
-	if err := world.Lake.GetJSON(ctx, app.BundleRecordKey(a.App, a.SHA256), &b); err != nil {
-		return app.BlockApp{}, permanent("no bundle %s %s was uploaded: %v", a.App, a.SHA256[:12], err)
+	b, err := app.ReadBundleRecord(ctx, lakeObject, a.App, a.SHA256, a.Family)
+	if err != nil {
+		return app.BlockApp{}, permanent("%v", err)
 	}
 	if b.Family != a.Family || b.SHA256 != a.SHA256 {
 		return app.BlockApp{}, permanent("the bundle %s was uploaded to %s, not to %s", a.App, b.Family, a.Family)

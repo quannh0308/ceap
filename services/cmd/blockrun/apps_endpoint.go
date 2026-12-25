@@ -127,9 +127,9 @@ func runAppEndpoint(ctx context.Context, t *runner.TaskInput) (map[string]any, e
 	if err := appClients.ready(ctx); err != nil {
 		return nil, err
 	}
-	var b app.BlockBundle
-	if err := world.Lake.GetJSON(ctx, app.BundleRecordKey(p.App, p.SHA256), &b); err != nil {
-		return nil, permanent("no bundle %s %s was uploaded: %v", p.App, p.SHA256[:12], err)
+	b, err := app.ReadBundleRecord(ctx, lakeObject, p.App, p.SHA256, p.Family)
+	if err != nil {
+		return nil, permanent("%v", err)
 	}
 	if b.Family != p.Family {
 		return nil, permanent("the bundle %s was uploaded to %s, not to %s", p.App, b.Family, p.Family)

@@ -219,7 +219,7 @@ func TestABundleUploadedToAnotherFamilyNeverRuns(t *testing.T) {
 	in := scoreRun(rec, "r-other", mr.ModeRun)
 	g.putUnits(t, "executions/r-other/filter/kept.json", customers(5))
 	carry := map[string]string{mr.BlockFilter: g.putEnvelope(t, "r-other", mr.BlockFilter, map[string]any{"kept": map[string]any{"snapshot": "executions/r-other/filter/kept.json"}})}
-	if _, err := g.r.Handle(context.Background(), runner.Request{Op: runner.OpPrepare, Input: in, Block: mr.BlockSelect, Carry: carry}); err == nil || !strings.Contains(err.Error(), "was uploaded to other_family") {
+	if _, err := g.r.Handle(context.Background(), runner.Request{Op: runner.OpPrepare, Input: in, Block: mr.BlockSelect, Carry: carry}); err == nil || !strings.Contains(err.Error(), "was uploaded to online_retail_full") {
 		t.Fatalf("%v", err)
 	}
 }

@@ -2,7 +2,6 @@ package api
 
 import (
 	"context"
-	"encoding/json"
 	"fmt"
 	"maps"
 	"slices"
@@ -37,7 +36,7 @@ func (s *Server) endpointProblems(ctx context.Context, r mr.Recipe) ([]mr.Proble
 	var problems []mr.Problem
 	for _, name := range slices.Sorted(maps.Keys(r.Blocks)) {
 		b := r.Blocks[name]
-		ba, ok := s.endpointBlockOf(ctx, name, b, r.Purpose)
+		ba, ok := s.endpointBlockOf(ctx, r.Family, name, b, r.Purpose)
 		if !ok {
 			continue
 		}
@@ -56,16 +55,12 @@ func (s *Server) endpointProblems(ctx context.Context, r mr.Recipe) ([]mr.Proble
 }
 
 // endpointBlockOf is the endpoint block a code block's pinned bundle provides for that block and purpose, if any.
-func (s *Server) endpointBlockOf(ctx context.Context, name string, b mr.Block, purpose string) (app.BlockApp, bool) {
+func (s *Server) endpointBlockOf(ctx context.Context, family, name string, b mr.Block, purpose string) (app.BlockApp, bool) {
 	if b.Source != mr.SourceCode || b.App == nil || s.deps.PinObjects == nil {
 		return app.BlockApp{}, false
 	}
-	raw, err := s.deps.PinObjects.GetObject(ctx, app.BundleRecordKey(b.App.App, b.App.SHA256))
+	bundle, err := app.ReadBundleRecord(ctx, s.deps.PinObjects.GetObject, b.App.App, b.App.SHA256, family)
 	if err != nil {
-		return app.BlockApp{}, false
-	}
-	var bundle app.BlockBundle
-	if json.Unmarshal(raw, &bundle) != nil {
 		return app.BlockApp{}, false
 	}
 	ba, ok := bundle.FindBlock(name, purpose)

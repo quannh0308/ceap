@@ -49,7 +49,7 @@ func (s *Server) uploadBlockApp(ctx context.Context, req gen.UploadFamilyAppRequ
 		return nil, err
 	}
 	record, _ := json.Marshal(b)
-	if err := s.deps.PinObjects.PutObject(ctx, app.BundleRecordKey(b.App, b.SHA256), record); err != nil {
+	if err := s.deps.PinObjects.PutObject(ctx, app.BundleFamilyKey(b.App, b.SHA256, b.Family), record); err != nil {
 		return nil, err
 	}
 	blocks := make([]string, 0, len(b.Blocks))

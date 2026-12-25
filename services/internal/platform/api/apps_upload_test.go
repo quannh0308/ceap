@@ -91,7 +91,7 @@ func TestAnUploadedBundleIsStoredByItsHashUnderBlockApps(t *testing.T) {
 			t.Errorf("the upload wrote outside its bundle folder: %s", key)
 		}
 	}
-	if !bytes.Equal(objects.puts[app.BundleKey("top-select", up.Sha256)], raw) || !strings.Contains(string(objects.puts[app.BundleRecordKey("top-select", up.Sha256)]), `"family":"shop_orders"`) {
+	if !bytes.Equal(objects.puts[app.BundleKey("top-select", up.Sha256)], raw) || !strings.Contains(string(objects.puts[app.BundleFamilyKey("top-select", up.Sha256, "shop_orders")]), `"family":"shop_orders"`) {
 		t.Fatal("the bundle or its record is not stored")
 	}
 }
@@ -122,4 +122,27 @@ func TestTheUploadCheckRefusesBadBundles(t *testing.T) {
 	refusedBundle(t, zipOf(t, map[string]string{"app.yaml": strings.ReplaceAll(selectManifest, "%s", "select"), "select/job.py": "def score(x):\n    pass\n"}), "defines no run(rows, ctx)")
 	hosts := strings.ReplaceAll(selectManifest, "%s", "select") + "permissions:\n  - network: [example.com]\n"
 	refusedBundle(t, zipOf(t, map[string]string{"app.yaml": hosts, "select/job.py": "def run(rows: list, ctx: dict) -> list:\n    return rows\n"}), "no internet")
+}
+
+func TestTheSameBundleUploadedToTwoFamiliesKeepsTwoRecords(t *testing.T) {
+	g := newRecipeRig()
+	objects := &bundleObjects{puts: map[string][]byte{}}
+	g.s.deps.PinObjects = objects
+	raw := selectBundle(t, "select")
+	for _, family := range []string{"shop_orders", "shop_returns"} {
+		if _, err := g.s.UploadFamilyApp(context.Background(), gen.UploadFamilyAppRequestObject{Id: family, Body: bytes.NewReader(raw)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	sum := sha256.Sum256(raw)
+	sha := hex.EncodeToString(sum[:])
+	for _, family := range []string{"shop_orders", "shop_returns"} {
+		b, err := app.ReadBundleRecord(context.Background(), objects.GetObject, "top-select", sha, family)
+		if err != nil || b.Family != family {
+			t.Fatalf("%s: %+v %v", family, b, err)
+		}
+	}
+	if _, ok := objects.puts[app.BundleRecordKey("top-select", sha)]; ok {
+		t.Fatal("the upload still writes the shared record")
+	}
 }

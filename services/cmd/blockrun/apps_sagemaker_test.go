@@ -196,7 +196,7 @@ func TestRunAppSageMakerRefusals(t *testing.T) {
 	other.Family = "fam-two"
 	cases := map[string]*runner.TaskInput{
 		"does not fill the train block": trainTask(installA, map[string]string{"train": "sagemaker/fam-one/x.parquet"}),
-		"not to fam-two":                trainTask(other, map[string]string{"train": "sagemaker/fam-one/x.parquet"}),
+		"uploaded to fam-two":           trainTask(other, map[string]string{"train": "sagemaker/fam-one/x.parquet"}),
 		"at least one channel":          trainTask(installA, nil),
 		"outside app-runs/":             trainTask(installA, map[string]string{"train": "app-runs/other-install/x"}),
 	}

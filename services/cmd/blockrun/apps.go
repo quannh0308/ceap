@@ -124,9 +124,9 @@ func readBundle(ctx context.Context, r mr.Recipe, block string, ref *mr.AppRef) 
 	if ref == nil {
 		return app.BlockBundle{}, app.BlockApp{}, permanent("the code %s block names no app", block)
 	}
-	var b app.BlockBundle
-	if err := world.Lake.GetJSON(ctx, app.BundleRecordKey(ref.App, ref.SHA256), &b); err != nil {
-		return b, app.BlockApp{}, permanent("no bundle %s %s was uploaded: %v", ref.App, ref.SHA256[:min(12, len(ref.SHA256))], err)
+	b, err := app.ReadBundleRecord(ctx, lakeObject, ref.App, ref.SHA256, r.Family)
+	if err != nil {
+		return b, app.BlockApp{}, permanent("%v", err)
 	}
 	if b.Family != r.Family || b.SHA256 != ref.SHA256 {
 		return b, app.BlockApp{}, permanent("the bundle %s was uploaded to %s, not to %s", ref.App, b.Family, r.Family)
@@ -136,6 +136,13 @@ func readBundle(ctx context.Context, r mr.Recipe, block string, ref *mr.AppRef) 
 		return b, ba, permanent("the app %s does not fill the %s block for a %s recipe", ref.App, block, r.Purpose)
 	}
 	return b, ba, nil
+}
+
+// lakeObject reads one object of the artifacts bucket through the lake, for the bundle records.
+func lakeObject(ctx context.Context, key string) ([]byte, error) {
+	var raw json.RawMessage
+	err := world.Lake.GetJSON(ctx, key, &raw)
+	return raw, err
 }
 
 func hashKey(salt []byte, key string) string {
