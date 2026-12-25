@@ -189,7 +189,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     Done when the card_history run and an untuned family with at least 2M test rows judge on dev with the driver's
     peak memory recorded, and `tests/blocks/test_judge_big.py` passes.
 
-- [ ] 51v. Serving SageMaker versions
+- [x] 51v. Serving SageMaker versions (done 2026-12-25 on dev at 7a1a83a3: tree version chkr-fin-sipo-sm model 2 agreed batch and event on 200 rows within 5.6e-17, the fine-tuned s51v-review-text fixture within 6.9e-07 after a CPU Batch Transform; Glue tree s50r-reactive scored 0.6983158626040614 before and after; a move v1 to v2 went blue/green and a forced v1-errors alarm rolled the next move back to v2; planted serving-file and endpoint mismatches were refused; a retire deleted the endpoint; reservation 01MAQDJVMGRV2NK14Y23TMCTHK held 0.43 USD and settled at 0.22 USD. Not checked live: async endpoints for video)
   - `recipefeatures`: codes, clock, history from online feature items,
     embedding, calibrator; one branch in `lane.go` for `backend =
     sagemaker` versions; Glue tree versions keep today's path.
