@@ -175,3 +175,26 @@ func TestAnAppIDMayNotStartWithCEAP(t *testing.T) {
 		refusedBundle(t, zipOf(t, map[string]string{"app.yaml": manifest, "select/job.py": "def run(rows, ctx):\n    return rows\n"}), "must not start with ceap-")
 	}
 }
+
+func TestASaveListsTheAppProblemBesideTheOtherProblems(t *testing.T) {
+	g := newRecipeRig()
+	g.create(t)
+	g.s.deps.PinObjects = &bundleObjects{puts: map[string][]byte{}}
+	source := gen.RecipeBlockProposalSource("code")
+	ref := gen.RecipeAppRef{App: "top-select", Sha256: strings.Repeat("12", 32)}
+	settings := map[string]any{"rule": "no-such-rule"}
+	out, err := g.s.ProposeRecipeBlock(context.Background(), gen.ProposeRecipeBlockRequestObject{Id: "shop_orders", Rid: "shop-repeat", Block: "select",
+		Body: &gen.RecipeBlockProposal{Source: &source, App: &ref, Settings: &settings}})
+	saved, _ := out.(gen.ProposeRecipeBlock200JSONResponse)
+	if err != nil || saved.Saved || len(saved.Problems) < 2 {
+		t.Fatalf("one answer should list both problems: %+v %v", saved, err)
+	}
+	var app, other bool
+	for _, p := range saved.Problems {
+		app = app || strings.Contains(p.Reason, "was not uploaded to shop_orders")
+		other = other || !strings.Contains(p.Reason, "was not uploaded")
+	}
+	if !app || !other {
+		t.Fatalf("problems = %+v", saved.Problems)
+	}
+}

@@ -108,32 +108,35 @@ func TestAppRolePolicyScopesToOneInstall(t *testing.T) {
 }
 
 type fakeRoles struct {
-	calls   []string
-	created bool
+	calls []string
+	made  time.Time
 }
 
-func (f *fakeRoles) EnsureRole(_ context.Context, path, name, trust, boundary, policy string) (bool, error) {
+func (f *fakeRoles) EnsureRole(_ context.Context, path, name, trust, boundary, policy string) (time.Time, error) {
 	f.calls = append(f.calls, path+name+"|"+boundary)
 	if !strings.Contains(trust, "sagemaker.amazonaws.com") || !strings.Contains(policy, name) {
-		return false, errors.New("bad role documents")
+		return time.Time{}, errors.New("bad role documents")
 	}
-	return f.created, nil
+	return f.made, nil
 }
 
-func TestANewInstallRoleSettlesBeforeItsFirstJob(t *testing.T) {
+func TestAnInstallRoleWaitsUntilItIsOldEnoughForItsFirstJob(t *testing.T) {
 	var waited []time.Duration
-	old := settle
+	oldSettle, oldClock := settle, clock
+	now := time.Date(2026, 12, 25, 12, 0, 0, 0, time.UTC)
 	settle = func(_ context.Context, d time.Duration) error { waited = append(waited, d); return nil }
-	defer func() { settle = old }()
-	for _, created := range []bool{true, false} {
-		lake := useAppFakes(t, &fakeRoles{created: created}, &fakeCopier{objects: []string{"sagemaker/fam-one/run-1/target/window=train/part-0.parquet"}}, nil)
+	clock = func() time.Time { return now }
+	defer func() { settle, clock = oldSettle, oldClock }()
+	// A role made now, one a retried run finds made 5 s ago, and one made an hour ago.
+	for _, made := range []time.Time{now, now.Add(-5 * time.Second), now.Add(-time.Hour)} {
+		lake := useAppFakes(t, &fakeRoles{made: made}, &fakeCopier{objects: []string{"sagemaker/fam-one/run-1/target/window=train/part-0.parquet"}}, nil)
 		putBundle(t, lake, installA, app.BlockApp{Block: "train", Purposes: []string{"classify"}, Runtime: app.RuntimeSageMaker,
 			SageMaker: &app.SageMakerBlock{Image: testImage, InstanceType: "ml.m5.xlarge"}})
 		if _, err := runAppSageMaker(context.Background(), trainTask(installA, map[string]string{"train": "sagemaker/fam-one/run-1/target/window=train/"})); err != nil {
 			t.Fatal(err)
 		}
 	}
-	if len(waited) != 1 || waited[0] != appRoleSettle || appRoleSettle < 10*time.Second {
+	if len(waited) != 2 || waited[0] != appRoleSettle || waited[1] != appRoleSettle-5*time.Second {
 		t.Fatalf("waits = %v", waited)
 	}
 }
@@ -247,14 +250,18 @@ func TestEnsureRoleReconcilesAnExistingRole(t *testing.T) {
 			w.WriteHeader(http.StatusBadRequest)
 			return
 		}
+		if r.Form.Get("Action") == "GetRole" {
+			_, _ = w.Write([]byte(`<GetRoleResponse><GetRoleResult><Role><CreateDate>2026-12-25T12:00:03Z</CreateDate></Role></GetRoleResult></GetRoleResponse>`))
+		}
 	}))
 	defer srv.Close()
 	cfg := aws.Config{Region: "us-east-1", Credentials: credentials.NewStaticCredentialsProvider("AKID", "SECRET", "")}
 	s := &signedIAM{cfg: cfg, http: srv.Client(), url: srv.URL}
-	if created, err := s.EnsureRole(context.Background(), "/ceap/test/app/", "own-fit-aaaaaaaaaaaa", "{}", "arn:b", "{}"); err != nil || created {
-		t.Fatal(err)
+	made, err := s.EnsureRole(context.Background(), "/ceap/test/app/", "own-fit-aaaaaaaaaaaa", "{}", "arn:b", "{}")
+	if err != nil || !made.Equal(time.Date(2026, 12, 25, 12, 0, 3, 0, time.UTC)) {
+		t.Fatalf("an existing role: made %v, %v", made, err)
 	}
-	if strings.Join(actions, ",") != "CreateRole,PutRolePolicy" {
+	if strings.Join(actions, ",") != "CreateRole,GetRole,PutRolePolicy" {
 		t.Fatalf("actions = %v", actions)
 	}
 	exists = false
@@ -262,7 +269,7 @@ func TestEnsureRoleReconcilesAnExistingRole(t *testing.T) {
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`<ErrorResponse><Error><Code>AccessDenied</Code><Message>no boundary</Message></Error></ErrorResponse>`))
 	})
-	_, err := s.EnsureRole(context.Background(), "/ceap/test/app/", "x", "{}", "arn:b", "{}")
+	_, err = s.EnsureRole(context.Background(), "/ceap/test/app/", "x", "{}", "arn:b", "{}")
 	var e *iamCallError
 	if !errors.As(err, &e) || e.Code != "AccessDenied" {
 		t.Fatalf("err = %v", err)

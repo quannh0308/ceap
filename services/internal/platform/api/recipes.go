@@ -284,11 +284,8 @@ func (s *Server) checkRecipe(ctx context.Context, family string, raw map[string]
 	if len(problems) == 0 {
 		r, problems = s.saveReady(ctx, r, f)
 	}
-	if len(problems) > 0 {
-		return r, problems, nil
-	}
-	problems, err = s.endpointProblems(ctx, r)
-	return r, problems, err
+	apps, err := s.endpointProblems(ctx, r)
+	return r, append(problems, apps...), err
 }
 
 // saveReady is what a save adds to the save rules, on every path that saves a recipe: an event label keeps the family's

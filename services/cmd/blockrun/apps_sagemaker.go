@@ -200,7 +200,7 @@ func asMaps(v any) []map[string]any {
 
 // roleAPI creates or updates an install role; IAM is called through signed requests.
 type roleAPI interface {
-	EnsureRole(ctx context.Context, path, name, trust, boundary, policy string) (created bool, err error)
+	EnsureRole(ctx context.Context, path, name, trust, boundary, policy string) (made time.Time, err error)
 }
 
 // objectCopier copies the exported windows into the install's prefix.
@@ -260,33 +260,54 @@ type iamError struct {
 }
 
 func (s *signedIAM) call(ctx context.Context, form url.Values) error {
+	_, err := s.fetch(ctx, form)
+	return err
+}
+
+// fetch is one signed IAM query call and its XML answer.
+func (s *signedIAM) fetch(ctx context.Context, form url.Values) ([]byte, error) {
 	form.Set("Version", iamVersion)
 	body := form.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, cmp.Or(s.url, iamEndpoint), strings.NewReader(body))
 	if err != nil {
-		return err
+		return nil, err
 	}
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded; charset=utf-8")
 	creds, err := s.cfg.Credentials.Retrieve(ctx)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	sum := sha256.Sum256([]byte(body))
 	if err := v4.NewSigner().SignHTTP(ctx, creds, req, hex.EncodeToString(sum[:]), "iam", iamSigningZone, time.Now()); err != nil {
-		return err
+		return nil, err
 	}
 	resp, err := s.http.Do(req)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer resp.Body.Close()
 	raw, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 	if resp.StatusCode/100 == 2 {
-		return nil
+		return raw, nil
 	}
 	var e iamError
 	_ = xml.Unmarshal(raw, &e)
-	return &iamCallError{Action: form.Get("Action"), Code: e.Code, Message: e.Message, Status: resp.StatusCode}
+	return nil, &iamCallError{Action: form.Get("Action"), Code: e.Code, Message: e.Message, Status: resp.StatusCode}
+}
+
+// roleCreated is when an existing role was made, read from GetRole, so a retried run waits out a role made seconds ago.
+func (s *signedIAM) roleCreated(ctx context.Context, name string) (time.Time, error) {
+	raw, err := s.fetch(ctx, url.Values{"Action": {"GetRole"}, "RoleName": {name}})
+	if err != nil {
+		return time.Time{}, err
+	}
+	var r struct {
+		Created time.Time `xml:"GetRoleResult>Role>CreateDate"`
+	}
+	if err := xml.Unmarshal(raw, &r); err != nil {
+		return time.Time{}, fmt.Errorf("read the GetRole answer of %s: %w", name, err)
+	}
+	return r.Created, nil
 }
 
 type iamCallError struct {
@@ -299,36 +320,40 @@ func (e *iamCallError) Error() string {
 }
 
 // EnsureRole creates the role under its path with the boundary, then always puts its policy, so each run reconciles
-// it; it says whether the role is new, since IAM takes seconds before SageMaker can assume a new role.
-func (s *signedIAM) EnsureRole(ctx context.Context, rolePath, name, trust, boundary, policy string) (bool, error) {
+// it; it says when the role was made (now for a new one, GetRole's CreateDate for one that exists, as when a retried
+// run finds the role its first attempt made), since IAM takes seconds before SageMaker can assume a new role.
+func (s *signedIAM) EnsureRole(ctx context.Context, rolePath, name, trust, boundary, policy string) (time.Time, error) {
 	err := s.call(ctx, url.Values{"Action": {"CreateRole"}, "Path": {rolePath}, "RoleName": {name}, "AssumeRolePolicyDocument": {trust},
 		"PermissionsBoundary": {boundary}, "Tags.member.1.Key": {"ceap-install"}, "Tags.member.1.Value": {name}})
-	created := err == nil
+	made := time.Now()
 	var e *iamCallError
 	if errors.As(err, &e) && e.Code == "EntityAlreadyExists" {
-		err = nil
+		made, err = s.roleCreated(ctx, name)
 	}
 	if err != nil {
-		return false, err
+		return time.Time{}, err
 	}
-	return created, s.call(ctx, url.Values{"Action": {"PutRolePolicy"}, "RoleName": {name}, "PolicyName": {appPolicyName}, "PolicyDocument": {policy}})
+	return made, s.call(ctx, url.Values{"Action": {"PutRolePolicy"}, "RoleName": {name}, "PolicyName": {appPolicyName}, "PolicyDocument": {policy}})
 }
 
-// appRoleSettle is how long a new install role is given before its first job: IAM is eventually consistent, and a
-// training job started seconds after CreateRole fails "Could not assume role". settle waits; tests replace it.
+// appRoleSettle is the age an install role must reach before its first job: IAM is eventually consistent, and a job
+// started seconds after CreateRole fails "Could not assume role". The training call also retries that error with
+// backoff, so a slower propagation still ends in a fit or in a failed candidate with the reason. settle waits; tests
+// replace it and the clock.
 var (
 	appRoleSettle = 20 * time.Second
 	settle        = waitFor
+	clock         = time.Now
 )
 
-// ensureInstallRole reconciles the install's role and, when it is new, waits until SageMaker can assume it.
+// ensureInstallRole reconciles the install's role and waits until it is old enough for SageMaker to assume it.
 func ensureInstallRole(ctx context.Context, stage, boundary string, inst AppInstall, policy string) error {
-	created, err := appClients.roles.EnsureRole(ctx, "/ceap/"+stage+"/app/", inst.ID(), appTrustPolicy(appClients.account), boundary, policy)
+	made, err := appClients.roles.EnsureRole(ctx, "/ceap/"+stage+"/app/", inst.ID(), appTrustPolicy(appClients.account), boundary, policy)
 	if err != nil {
 		return transient(err)
 	}
-	if created {
-		return transient(settle(ctx, appRoleSettle))
+	if left := appRoleSettle - clock().Sub(made); left > 0 {
+		return transient(settle(ctx, left))
 	}
 	return nil
 }
