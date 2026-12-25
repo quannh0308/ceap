@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/servicequotas"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
 )
 
 // RecordSK is the sort key of a recipe's endpoint record, beside its LIVE pointer.
@@ -141,7 +142,7 @@ func (g LambdaGate) call(ctx context.Context, body map[string]any) (map[string]a
 }
 
 func (g LambdaGate) Reserve(ctx context.Context, unit, step string, usd float64, minutes int, recipeID string) (string, error) {
-	got, err := g.call(ctx, map[string]any{"op": "reserve", "unit": unit, "step": step, "usd": usd, "timeoutMinutes": minutes, "kind": "endpoint",
+	got, err := g.call(ctx, map[string]any{"op": "reserve", "unit": unit, "step": step, "usd": usd, "timeoutMinutes": minutes, "kind": org.KindEndpoint,
 		"record": gateRecord{PK: mr.RecipePrefix + recipeID, SK: RecordSK + "#COST"}})
 	if err != nil {
 		return "", err

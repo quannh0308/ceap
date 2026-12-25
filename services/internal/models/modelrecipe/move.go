@@ -56,6 +56,10 @@ type MoveRecord struct {
 
 var ErrBadMove = errors.New("the move is not allowed")
 
+// ErrFollowUp is a move whose LIVE pointer is stored while a write after it failed: the move happened, and the
+// error says what was not written.
+var ErrFollowUp = errors.New("the move is live, but a write after it failed")
+
 type backup struct {
 	RecipeID string   `json:"recipeId"`
 	Live     *Live    `json:"live"`
@@ -84,13 +88,17 @@ func (s *Store) Move(ctx context.Context, req MoveRequest) (MoveRecord, error) {
 	if err := s.swapLive(ctx, req.RecipeID, next, old, hasOld); err != nil {
 		return MoveRecord{}, err
 	}
+	var after []error
 	if err := s.putNew(ctx, RecipePrefix+req.RecipeID, rec.SK, rec); err != nil {
-		return MoveRecord{}, err
+		after = append(after, fmt.Errorf("record the move: %w", err))
 	}
 	if err := s.writeReadCopy(ctx, old.Champion, next.Champion); err != nil {
-		return rec, err
+		after = append(after, err)
 	}
 	s.runPostMove(ctx, req.RecipeID, rec)
+	if len(after) > 0 {
+		return rec, fmt.Errorf("%w: %w", ErrFollowUp, errors.Join(after...))
+	}
 	return rec, nil
 }
 

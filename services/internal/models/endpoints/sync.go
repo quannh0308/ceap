@@ -109,6 +109,7 @@ const (
 	ActionDeleted  = "deleted"
 	ActionRefused  = "refused"
 	ActionRolled   = "rolled_back"
+	ActionCleaned  = "cleaned"
 )
 
 // want is what LIVE asks of one recipe's endpoint.
@@ -195,7 +196,13 @@ func (s *Syncer) describe(ctx context.Context, name string) (out endpointOf, ok 
 }
 
 // Sync brings one recipe's endpoint in line with LIVE and records what it did.
-func (s *Syncer) Sync(ctx context.Context, recipeID string) (Report, error) {
+func (s *Syncer) Sync(ctx context.Context, recipeID string) (Report, error) { return s.sync(ctx, recipeID, false) }
+
+// Clear is Sync for a recipe the check found CEAP-made configs, models or alarms of: with no live model to serve,
+// it deletes them even when no endpoint record says one was made.
+func (s *Syncer) Clear(ctx context.Context, recipeID string) (Report, error) { return s.sync(ctx, recipeID, true) }
+
+func (s *Syncer) sync(ctx context.Context, recipeID string, leftovers bool) (Report, error) {
 	name := Name(s.Stage, recipeID)
 	rep := Report{RecipeID: recipeID, Endpoint: name, Action: ActionNone}
 	w, err := s.want(ctx, recipeID)
@@ -216,10 +223,13 @@ func (s *Syncer) Sync(ctx context.Context, recipeID string) (Report, error) {
 	}
 	switch {
 	case !w.needed && !exists:
-		if rec.State == "" {
+		if rec.State == "" && !leftovers {
 			return rep, nil
 		}
 		rep.Action, rep.Words = ActionNone, "no endpoint: "+w.why
+		if leftovers {
+			rep.Action, rep.Words = ActionCleaned, "deleted the configs, models and alarms left of endpoint "+name+": "+w.why
+		}
 		err = s.clean(ctx, name, 0)
 	case !w.needed:
 		rep.Action, rep.Words, err = s.remove(ctx, &rec, ep, w.why)
@@ -248,7 +258,11 @@ func (s *Syncer) remove(ctx context.Context, rec *Record, ep endpointOf, why str
 		return "", "", err
 	}
 	rec.Serving, rec.UpdatingTo, rec.Want = 0, 0, 0
-	return ActionDeleted, "deleted endpoint " + rec.Endpoint + ": " + why, nil
+	words = "deleted endpoint " + rec.Endpoint + " and its configs, models and alarms: " + why
+	if err := s.sweep(ctx, rec.Endpoint, func(string) bool { return false }, 0, 0); err != nil {
+		words = "deleted endpoint " + rec.Endpoint + "; its configs, models and alarms go at the next check (" + err.Error() + "): " + why
+	}
+	return ActionDeleted, words, nil
 }
 
 func (s *Syncer) create(ctx context.Context, rec *Record, w want) (action, words string, err error) {
@@ -456,7 +470,7 @@ func (s *Syncer) deploy(ctx context.Context, rec *Record, m mr.Model, instances 
 	if err != nil {
 		return "", fmt.Errorf("create the model of version %d: %w", m.Version, err)
 	}
-	if err := s.putAlarms(ctx, rec.Endpoint, m.Version); err != nil {
+	if err := s.putAlarms(ctx, rec.RecipeID, rec.Endpoint, m.Version); err != nil {
 		return "", err
 	}
 	err = s.SM.Call(ctx, "CreateEndpointConfig", map[string]any{"EndpointConfigName": cfg, "Tags": tags,
@@ -519,12 +533,12 @@ var alarmKinds = []alarmKind{
 	{"latency", "OverheadLatency", "p99", 1e6, 3},
 }
 
-func (s *Syncer) putAlarms(ctx context.Context, endpoint string, version int) error {
+func (s *Syncer) putAlarms(ctx context.Context, recipeID, endpoint string, version int) error {
 	for _, k := range alarmKinds {
 		in := map[string]any{"AlarmName": AlarmName(endpoint, version, k.kind), "Namespace": "AWS/SageMaker", "MetricName": k.metric,
 			"Dimensions": []map[string]string{{"Name": "EndpointName", "Value": endpoint}, {"Name": "VariantName", "Value": VariantName(version)}},
 			"Period":     60, "EvaluationPeriods": k.periods, "Threshold": k.threshold, "ComparisonOperator": "GreaterThanOrEqualToThreshold",
-			"TreatMissingData": "notBreaching", "ActionsEnabled": false,
+			"TreatMissingData": "notBreaching", "ActionsEnabled": false, "Tags": tagsOf(recipeID, version),
 			"AlarmDescription": fmt.Sprintf("Rolls back an update of %s to model version %d (%s)", endpoint, version, k.kind)}
 		if k.stat == "Sum" {
 			in["Statistic"] = "Sum"
@@ -580,13 +594,19 @@ func (s *Syncer) clean(ctx context.Context, endpoint string, keep int) error {
 		v := versionOf(name)
 		return name == inUse || (keep > 0 && v == keep) || (inUse != "" && v == versionOf(inUse))
 	}
+	return s.sweep(ctx, endpoint, spare, keep, versionOf(inUse))
+}
+
+// sweep deletes the endpoint's configs and models that spare does not keep, and its alarms but those of keep and
+// inUse.
+func (s *Syncer) sweep(ctx context.Context, endpoint string, spare func(string) bool, keep, inUse int) error {
 	if err := s.cleanList(ctx, endpoint, "ListEndpointConfigs", "EndpointConfigs", "EndpointConfigName", "DeleteEndpointConfig", spare); err != nil {
 		return err
 	}
 	if err := s.cleanList(ctx, endpoint, "ListModels", "Models", "ModelName", "DeleteModel", spare); err != nil {
 		return err
 	}
-	return s.cleanAlarms(ctx, endpoint, keep, versionOf(inUse))
+	return s.cleanAlarms(ctx, endpoint, keep, inUse)
 }
 
 // cleanList deletes each listed resource of the endpoint that spare does not keep.

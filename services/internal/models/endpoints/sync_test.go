@@ -26,12 +26,13 @@ type fakeAWS struct {
 	models    map[string]bool
 	alarms    map[string]bool
 	scaled    map[string]int
+	tags      map[string]string
 	updates   []map[string]any
 	calls     []string
 }
 
 func newFake() *fakeAWS {
-	return &fakeAWS{endpoints: map[string]*fakeEndpoint{}, configs: map[string]string{}, models: map[string]bool{}, alarms: map[string]bool{}, scaled: map[string]int{}}
+	return &fakeAWS{endpoints: map[string]*fakeEndpoint{}, configs: map[string]string{}, models: map[string]bool{}, alarms: map[string]bool{}, scaled: map[string]int{}, tags: map[string]string{}}
 }
 
 func asMap(in any) map[string]any {
@@ -62,12 +63,22 @@ func (f *fakeAWS) Call(_ context.Context, op string, in, out any) error {
 	return f.otherCall(op, m, out)
 }
 
-func named[V any](m map[string]V, field string) []map[string]string {
+func named[V any](m map[string]V, field, arnField string) []map[string]string {
 	var list []map[string]string
 	for n := range m {
-		list = append(list, map[string]string{field: n})
+		list = append(list, map[string]string{field: n, arnField: "arn:" + n})
 	}
 	return list
+}
+
+// tag keeps the recipe tag a create call carried.
+func (f *fakeAWS) tag(name string, m map[string]any) {
+	tags, _ := m["Tags"].([]any)
+	for _, t := range tags {
+		if kv, _ := t.(map[string]any); kv["Key"] == TagRecipe {
+			f.tags[name], _ = kv["Value"].(string)
+		}
+	}
 }
 
 func text(m map[string]any, k string) string {
@@ -91,9 +102,11 @@ func (f *fakeAWS) endpointCall(op string, m map[string]any, out any) (bool, erro
 		return true, fill(out, map[string]any{"RoleArn": "arn:role/fam", "ModelArtifacts": map[string]string{"S3ModelArtifacts": "s3://b/model.tar.gz"}})
 	case "CreateModel":
 		f.models[str("ModelName")] = true
+		f.tag(str("ModelName"), m)
 	case "CreateEndpointConfig":
 		v := m["ProductionVariants"].([]any)[0].(map[string]any)
 		f.configs[str("EndpointConfigName")] = v["VariantName"].(string)
+		f.tag(str("EndpointConfigName"), m)
 	case "CreateEndpoint":
 		f.endpoints[str("EndpointName")] = &fakeEndpoint{status: "Creating", pending: str("EndpointConfigName"), instances: 1}
 	case "UpdateEndpoint":
@@ -121,17 +134,31 @@ func (f *fakeAWS) otherCall(op string, m map[string]any, out any) error {
 		}
 		return fill(out, map[string]any{"Endpoints": list})
 	case "ListEndpointConfigs":
-		return fill(out, map[string]any{"EndpointConfigs": named(f.configs, "EndpointConfigName")})
+		return fill(out, map[string]any{"EndpointConfigs": named(f.configs, "EndpointConfigName", "EndpointConfigArn")})
 	case "ListModels":
-		return fill(out, map[string]any{"Models": named(f.models, "ModelName")})
+		return fill(out, map[string]any{"Models": named(f.models, "ModelName", "ModelArn")})
+	case "ListTags", "ListTagsForResource":
+		name := strings.TrimPrefix(text(m, "ResourceArn")+text(m, "ResourceARN"), "arn:")
+		var tags []map[string]string
+		if id, ok := f.tags[name]; ok {
+			tags = append(tags, map[string]string{"Key": TagRecipe, "Value": id})
+		}
+		return fill(out, map[string]any{"Tags": tags})
+	case "DescribeScalableTargets":
+		var list []map[string]string
+		for id := range f.scaled {
+			list = append(list, map[string]string{"ResourceId": id, "ScalableDimension": "sagemaker:variant:DesiredInstanceCount"})
+		}
+		return fill(out, map[string]any{"ScalableTargets": list})
 	case "DeleteEndpointConfig":
 		delete(f.configs, str("EndpointConfigName"))
 	case "DeleteModel":
 		delete(f.models, str("ModelName"))
 	case "PutMetricAlarm":
 		f.alarms[str("AlarmName")] = true
+		f.tag(str("AlarmName"), m)
 	case "DescribeAlarms":
-		return fill(out, map[string]any{"MetricAlarms": named(f.alarms, "AlarmName")})
+		return fill(out, map[string]any{"MetricAlarms": named(f.alarms, "AlarmName", "AlarmArn")})
 	case "DeleteAlarms":
 		for _, n := range m["AlarmNames"].([]any) {
 			delete(f.alarms, n.(string))
@@ -345,9 +372,44 @@ func TestARetireDeletesTheEndpointAndSettlesItsHours(t *testing.T) {
 	if got := g.gate.settled["res-1"]; got <= 0 || got >= g.gate.reserved["res-1"] {
 		t.Fatalf("the reservation is settled at the hours used: settled %v of %v", got, g.gate.reserved["res-1"])
 	}
+	if len(g.aws.configs) != 0 || len(g.aws.models) != 0 || len(g.aws.alarms) != 0 || len(g.aws.scaled) != 0 {
+		t.Fatalf("the retire's own sync must leave nothing: %v %v %v %v", g.aws.configs, g.aws.models, g.aws.alarms, g.aws.scaled)
+	}
+	if !strings.Contains(rep.Words, "and its configs, models and alarms") {
+		t.Fatalf("words %q", rep.Words)
+	}
+}
+
+func TestTheCheckFindsAndClearsWhatARetiredRecipeLeft(t *testing.T) {
+	g := newRig(30)
 	g.sync(t)
-	if len(g.aws.configs) != 0 || len(g.aws.models) != 0 || len(g.aws.alarms) != 0 {
-		t.Fatalf("leftovers: %v %v %v", g.aws.configs, g.aws.models, g.aws.alarms)
+	g.aws.settle("ceap-dev-rev", false)
+	g.sync(t)
+	delete(g.aws.endpoints, "ceap-dev-rev")
+	g.state.recs = map[string]Record{}
+	g.recipes.live.Champion = mr.ModelRef{}
+	g.aws.configs["other-team-config"] = "v1"
+	ctx := context.Background()
+	ids, err := g.s.Leftovers(ctx)
+	if err != nil || len(ids) != 1 || ids[0] != "rev" {
+		t.Fatalf("leftovers %v err %v: the recipe tag of CEAP's own configs, models and alarms", ids, err)
+	}
+	if rep := g.sync(t); rep.Action != ActionNone || len(g.aws.models) == 0 {
+		t.Fatalf("a plain sync of a recipe with no record does nothing: %+v", rep)
+	}
+	rep, err := g.s.Clear(ctx, "rev")
+	if err != nil || rep.Action != ActionCleaned {
+		t.Fatalf("%+v %v", rep, err)
+	}
+	if len(g.aws.configs) != 1 || len(g.aws.models) != 0 || len(g.aws.alarms) != 0 {
+		t.Fatalf("left: %v %v %v", g.aws.configs, g.aws.models, g.aws.alarms)
+	}
+	n, err := g.s.SweepScaling(ctx)
+	if err != nil || n != 1 || len(g.aws.scaled) != 0 {
+		t.Fatalf("the gone endpoint's scaling target: removed %d err %v left %v", n, err, g.aws.scaled)
+	}
+	if ids, _ := g.s.Leftovers(ctx); len(ids) != 0 {
+		t.Fatalf("still listed: %v", ids)
 	}
 }
 

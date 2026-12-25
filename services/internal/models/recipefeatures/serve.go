@@ -29,8 +29,8 @@ type Objects interface {
 
 // Online reads a version's online feature items.
 type Online interface {
-	// Unit is the unit's last batch feature row, or nil.
-	Unit(ctx context.Context, pk, unitKey string) (map[string]float64, error)
+	// Row is the stored features of the batch row with this entity key, or nil when batch scored no such row.
+	Row(ctx context.Context, pk, entityKey string) (map[string]float64, error)
 	// History is a history key's earlier rows, or nil.
 	History(ctx context.Context, pk, key string) (*HistoryItem, error)
 }
@@ -103,7 +103,7 @@ func (s *Server) Serve(ctx context.Context, v Version, unitKey string, record ma
 	b := spec.Build(in)
 	score := e.Predict(b.Row)
 	return Scored{Score: score, Chance: spec.Calibrator.Chance(score), Row: b.Row, From: b.From, Missing: b.Missing, Served: v.Number,
-		Words: fmt.Sprintf("model version %d scored the event from %s", v.Number, describeFrom(b))}, nil
+		Words: fmt.Sprintf("model version %d scored the event from %s", v.Number, describeFrom(b, entityKey(record)))}, nil
 }
 
 func (s *Server) serveEndpoint(ctx context.Context, v Version, spec Spec, record map[string]any) (Scored, error) {
@@ -123,12 +123,8 @@ func (s *Server) serveEndpoint(ctx context.Context, v Version, spec Spec, record
 
 func (s *Server) inputs(ctx context.Context, spec Spec, unitKey string, record map[string]any, now time.Time) (Inputs, error) {
 	in := Inputs{Record: record, Now: now}
-	key := unitKey
-	if k, ok := record["entityKey"].(string); ok && k != "" {
-		key = k
-	}
 	var err error
-	if in.Stored, err = s.Online.Unit(ctx, spec.Online, key); err != nil {
+	if in.Stored, err = s.storedRow(ctx, spec, record); err != nil {
 		return in, err
 	}
 	if spec.History != nil && spec.History.Key != "" && needs(spec.Features, "h_") {
@@ -138,6 +134,38 @@ func (s *Server) inputs(ctx context.Context, spec Spec, unitKey string, record m
 	}
 	in.Embedding, err = s.embedding(ctx, spec, record)
 	return in, err
+}
+
+// storedRow is the batch row the event names, for a version with stored features. Those features describe one scored
+// row (an order, say), not its unit, so the row must be named and found; otherwise the event is refused rather than
+// scored from another row's values.
+func (s *Server) storedRow(ctx context.Context, spec Spec, record map[string]any) (map[string]float64, error) {
+	if len(spec.Stored) == 0 {
+		return nil, nil
+	}
+	if spec.StoredBy != StoredByEntity {
+		return nil, fmt.Errorf("%w: model version %d keeps %s per unit from its last batch row, so an event cannot get the score batch gave "+
+			"each row; the next batch score of this version keeps them per scored row; nothing was scored", ErrNotServable, spec.ModelVersion, plural(len(spec.Stored), "stored feature"))
+	}
+	key := entityKey(record)
+	if key == "" {
+		return nil, fmt.Errorf("%w: model version %d reads %s from the batch row the event names, and the event's record has no entityKey; "+
+			"nothing was scored", ErrNotServable, spec.ModelVersion, plural(len(spec.Stored), "feature"))
+	}
+	row, err := s.Online.Row(ctx, spec.Online, key)
+	if err != nil {
+		return nil, err
+	}
+	if row == nil {
+		return nil, fmt.Errorf("%w: model version %d has no batch row for entity %s; it reads %s from the row batch scored, and a new "+
+			"row gets them from the next batch score; nothing was scored", ErrNotServable, spec.ModelVersion, key, plural(len(spec.Stored), "feature"))
+	}
+	return row, nil
+}
+
+func entityKey(record map[string]any) string {
+	k, _ := record["entityKey"].(string)
+	return k
 }
 
 // historyKey is the event's history key value, as the batch keyed its items; with none, the unit's key.
@@ -164,21 +192,47 @@ func needs(features []string, prefix string) bool {
 	return slices.ContainsFunc(features, func(f string) bool { return strings.HasPrefix(f, prefix) })
 }
 
-func describeFrom(b Built) string {
+// describeFrom says where the row's values came from, in words: "3 features from the event's record and 1 feature
+// with no value (r_days_since_prev)".
+func describeFrom(b Built, entity string) string {
 	count := map[string]int{}
 	for _, f := range b.From {
-		count[cmpOr(f, "nothing")]++
+		if f != "" {
+			count[f]++
+		}
+	}
+	where := map[string]string{
+		"record":    "from the event's record",
+		"stored":    "from the batch row of entity " + entity,
+		"history":   "from the history item",
+		"embedding": "from the embedding",
 	}
 	keys := make([]string, 0, len(count))
 	for k := range count {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
-	parts := make([]string, 0, len(keys))
+	parts := make([]string, 0, len(keys)+1)
 	for _, k := range keys {
-		parts = append(parts, fmt.Sprintf("%d features from the %s", count[k], k))
+		parts = append(parts, plural(count[k], "feature")+" "+cmpOr(where[k], "from the "+k))
 	}
-	return strings.Join(parts, ", ")
+	if len(b.Missing) > 0 {
+		parts = append(parts, fmt.Sprintf("%s with no value (%s)", plural(len(b.Missing), "feature"), strings.Join(b.Missing, ", ")))
+	}
+	if len(parts) == 0 {
+		return "no features"
+	}
+	if len(parts) == 1 {
+		return parts[0]
+	}
+	return strings.Join(parts[:len(parts)-1], ", ") + " and " + parts[len(parts)-1]
+}
+
+func plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+	return fmt.Sprintf("%d %ss", n, noun)
 }
 
 func cmpOr(a, b string) string {

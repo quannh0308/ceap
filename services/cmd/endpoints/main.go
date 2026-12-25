@@ -1,6 +1,6 @@
 // Command endpoints keeps each recipe's SageMaker endpoint in line with its LIVE pointer: after a move for one
-// recipe, and every 15 minutes for every recipe with a live model or an endpoint, which also reserves each day's
-// endpoint hours at the gate.
+// recipe, and every 15 minutes for every recipe with a live model, an endpoint or a CEAP-made config, model or alarm
+// left behind, which also reserves each day's endpoint hours at the gate and deletes what no live model needs.
 package main
 
 import (
@@ -35,6 +35,9 @@ type Request struct {
 
 type syncer interface {
 	Sync(ctx context.Context, recipeID string) (endpoints.Report, error)
+	Clear(ctx context.Context, recipeID string) (endpoints.Report, error)
+	Leftovers(ctx context.Context) ([]string, error)
+	SweepScaling(ctx context.Context) (int, error)
 }
 
 type lister interface {
@@ -51,32 +54,57 @@ func handle(ctx context.Context, s syncer, live lister, tagged endpointRecipes, 
 		slog.InfoContext(ctx, "endpoint synced after a move", "recipe", req.RecipeID, "move", req.Move, "action", rep.Action, "words", rep.Words)
 		return []endpoints.Report{rep}, err
 	case req.Check != "":
-		ids, err := live.LiveRecipes(ctx)
-		if err != nil {
-			return nil, err
-		}
-		more, err := tagged(ctx)
-		if err != nil {
-			return nil, err
-		}
-		ids = append(ids, more...)
-		slices.Sort(ids)
-		var reps []endpoints.Report
-		var errs []error
-		for _, id := range slices.Compact(ids) {
-			rep, err := s.Sync(ctx, id)
-			if err != nil {
-				errs = append(errs, err)
-				slog.ErrorContext(ctx, "an endpoint sync failed; the next check tries again", "recipe", id, "error", err.Error())
-				continue
-			}
-			if rep.Action != endpoints.ActionNone {
-				reps = append(reps, rep)
-			}
-		}
-		return reps, errors.Join(errs...)
+		return check(ctx, s, live, tagged)
 	}
 	return nil, errors.New("the endpoints function needs a recipe id or a check")
+}
+
+// check syncs every recipe with a live model or an endpoint, then clears every other recipe that left CEAP-made
+// configs, models or alarms, then deregisters scaling targets of endpoints that are gone. One failure is logged and
+// joined; the rest still run.
+func check(ctx context.Context, s syncer, live lister, tagged endpointRecipes) ([]endpoints.Report, error) {
+	ids, err := live.LiveRecipes(ctx)
+	if err != nil {
+		return nil, err
+	}
+	more, err := tagged(ctx)
+	if err != nil {
+		return nil, err
+	}
+	ids = append(ids, more...)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+	left, err := s.Leftovers(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var reps []endpoints.Report
+	var errs []error
+	run := func(id string, sync func(context.Context, string) (endpoints.Report, error)) {
+		rep, err := sync(ctx, id)
+		if err != nil {
+			errs = append(errs, err)
+			slog.ErrorContext(ctx, "an endpoint sync failed; the next check tries again", "recipe", id, "error", err.Error())
+			return
+		}
+		if rep.Action != endpoints.ActionNone {
+			reps = append(reps, rep)
+		}
+	}
+	for _, id := range ids {
+		run(id, s.Sync)
+	}
+	for _, id := range left {
+		if !slices.Contains(ids, id) {
+			run(id, s.Clear)
+		}
+	}
+	if n, err := s.SweepScaling(ctx); err != nil {
+		errs = append(errs, err)
+	} else if n > 0 {
+		slog.InfoContext(ctx, "deregistered scaling targets of deleted endpoints", "targets", n)
+	}
+	return reps, errors.Join(errs...)
 }
 
 func taggedRecipes(sm *smapi.Client, stage string) endpointRecipes {

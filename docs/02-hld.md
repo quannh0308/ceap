@@ -1749,15 +1749,18 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
 - **What the event lane reads.** `models/<recipe>/<version>/serving.json` (shape 1: features, the source column of
   each `r_`, each `c_` column with its type and codes, the time column, the history key, amounts, distinct columns
   and windows, the calibrator, the trees key or the endpoint, and the online partition key), the trees under
-  `models/<recipe>/<version>/sagemaker/`, and online items `FEATURES#recipe:<recipe>@<version>`: `UNIT#<key>` with
-  the unit's last batch row (written only when a feature is stored, as an event label's are) and `HIST#<key>` with the history key's rows within 90 days of its newest row (at most
+  `models/<recipe>/<version>/sagemaker/`, and online items `FEATURES#recipe:<recipe>@<version>`: `ROW#<entity key>` with
+  one scored row's stored features (written only when a feature is stored, as an event label's are; `storedBy`
+  is `entity` in the serving file) and `HIST#<key>` with the history key's rows within 90 days of its newest row (at most
   1,000, newest kept) and the newest time before them. Items expire after 35 days. `parity.jsonl` holds 200 scored
   rows with their source record for the batch against event check.
 - **Event step (`services/internal/models/recipefeatures`).** `Spec.Build` makes the row from the event record as
   Spark does: `r_` casts to double, `c_` is the code of the value as Spark's cast to string writes it for the
   column's type (0 when unknown or null), `t_hour` and `t_weekday` in UTC, `h_` windows from `t - d days` to one
   second before `t`, `h_days_since_prev` from the newest earlier row, `e_` from Titan Text Embeddings V2 on the
-  masked text, and stored features from the unit's row. `Server.Serve` scores trees with the registry's Go scorer and
+  masked text, and stored features from the `ROW#` item of the record's `entityKey`. A version with stored features
+  refuses (`ErrNotServable`) an event with no `entityKey`, an entity batch did not score, and a serving file without
+  `storedBy: entity`. `Server.Serve` scores trees with the registry's Go scorer and
   the calibrator, or calls the endpoint. `recipeevents/lane.go` calls it only for `backend = sagemaker`; an event
   with `check: true` (self-checks only, never the API) scores and stores nothing.
 - **Version guard.** The serving file must name the live recipe and version, and a tree file's features must equal
@@ -1766,14 +1769,19 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
 - **Endpoints (`services/internal/models/endpoints`, `services/cmd/endpoints`, `infra/lib/endpoints.ts`).** The
   Lambda `ceap-<stage>-endpoints` runs after a move (`mr.EndpointsAfterMove`), every 15 minutes and at 00:01 UTC.
   An endpoint exists while the live champion is a SageMaker network and the score block's `serving` is `online`.
-  Create: reserve the day's hours at the gate (kind `endpoint`, record `RECIPE#<id>` / `ENDPOINT#COST`), then a
-  model, three alarms and a config of `ml.m5.large`, tagged `ceap:recipe` and `ceap:model-version`. Update:
+  Create: reserve the day's hours at the gate (kind `endpoint`, held against the stage compute budget, so the
+  `RESERVE#` item reads kind `compute`; record `RECIPE#<id>` / `ENDPOINT#COST`), then a model, three alarms and a
+  config of `ml.m5.large`, all tagged `ceap:recipe` and `ceap:model-version`. Update:
   blue/green (`ALL_AT_ONCE`, 300 s bake) when the quota left holds the fleet again, else rolling one instance at a
   time; `AutoRollbackConfiguration` names the new version's alarms (`Invocation5XXErrors` sum 5 in a minute,
   `ModelLatency` p99 2 s and `OverheadLatency` p99 1 s over three minutes). A rolled-back version is recorded and
   tried again after 30 minutes. In service: scaling 1 to the smaller of 4 and the quota left, by invocations per
-  instance; older configs, models and alarms deleted. No live model or no online serving: the endpoint is deleted
-  and its reservation settled at the hours used. The record is `RECIPE#<id>` / `ENDPOINT`.
+  instance; older configs, models and alarms deleted. No live model or no online serving: the endpoint, its scaling
+  target, configs, models and alarms are deleted and its reservation settled at the hours used. Each check also
+  lists the stage's tagged configs, models and alarms and clears every recipe among them that has no live model,
+  then deregisters scaling targets of endpoints that are gone. The move hook runs even when the move record or the
+  champion read copy fails to write; the API then answers with the stored move and logs the failed write. The
+  record is `RECIPE#<id>` / `ENDPOINT`.
 
 #### Registry and health (lane R)
 

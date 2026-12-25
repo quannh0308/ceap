@@ -17,9 +17,9 @@ import (
 	"github.com/quannh0308/ceap/services/internal/models/smapi"
 )
 
-// Online item sort keys: the unit's last batch row, and a history key's earlier rows.
+// Online item sort keys: one scored batch row's stored features, and a history key's earlier rows.
 const (
-	UnitPrefix    = "UNIT#"
+	RowPrefix     = "ROW#"
 	HistoryPrefix = "HIST#"
 )
 
@@ -43,8 +43,8 @@ func (o DynamoOnline) get(ctx context.Context, pk, sk string) (map[string]types.
 	return out.Item, nil
 }
 
-func (o DynamoOnline) Unit(ctx context.Context, pk, unitKey string) (map[string]float64, error) {
-	item, err := o.get(ctx, pk, UnitPrefix+unitKey)
+func (o DynamoOnline) Row(ctx context.Context, pk, entityKey string) (map[string]float64, error) {
+	item, err := o.get(ctx, pk, RowPrefix+entityKey)
 	if err != nil || item == nil {
 		return nil, err
 	}

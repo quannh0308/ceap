@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"math"
 	"os"
@@ -95,7 +96,7 @@ func (o objectsFake) Open(_ context.Context, key string) (io.ReadCloser, error) 
 
 type onlineFake struct{ history map[string]*HistoryItem }
 
-func (onlineFake) Unit(context.Context, string, string) (map[string]float64, error) { return nil, nil }
+func (onlineFake) Row(context.Context, string, string) (map[string]float64, error) { return nil, nil }
 func (o onlineFake) History(_ context.Context, _, key string) (*HistoryItem, error) {
 	return o.history[key], nil
 }
@@ -220,5 +221,88 @@ func TestASpecThatCannotBuildAFeatureIsRefused(t *testing.T) {
 	}
 	if got := VariantVersion("v12-blue"); got != 12 {
 		t.Fatalf("variant v12-blue serves 12, got %d", got)
+	}
+}
+
+type rowsFake map[string]map[string]float64
+
+func (r rowsFake) Row(_ context.Context, _, key string) (map[string]float64, error) { return r[key], nil }
+func (rowsFake) History(context.Context, string, string) (*HistoryItem, error) { return nil, nil }
+
+// storedSpec is the golden version as an event label serves it: every feature from the scored row's stored features.
+func storedSpec(t *testing.T, g golden, spec Spec, by string) (*Server, rowsFake) {
+	t.Helper()
+	var m map[string]any
+	if err := json.Unmarshal(g.Serving, &m); err != nil {
+		t.Fatal(err)
+	}
+	m["stored"], m["storedBy"] = spec.Features, by
+	for _, k := range []string{"numbers", "categories", "codes", "time", "history"} {
+		delete(m, k)
+	}
+	raw, _ := json.Marshal(m)
+	rows := rowsFake{}
+	for i, r := range g.Rows {
+		row := map[string]float64{}
+		for name, v := range r.Features {
+			if v != nil {
+				row[name] = *v
+			}
+		}
+		rows[fmt.Sprintf("order-%d", i)] = row
+	}
+	return &Server{Objects: objectsFake{Key(spec.RecipeID, spec.ModelVersion): raw, spec.Trees: g.Trees}, Online: rows}, rows
+}
+
+func TestEachScoredRowOfOneUnitGetsItsOwnBatchScore(t *testing.T) {
+	g, spec, _ := readGolden(t)
+	s, _ := storedSpec(t, g, spec, StoredByEntity)
+	v := Version{RecipeID: spec.RecipeID, Number: spec.ModelVersion}
+	distinct := map[float64]bool{}
+	for i, r := range g.Rows {
+		got, err := s.Serve(context.Background(), v, "the-same-customer", map[string]any{"entityKey": fmt.Sprintf("order-%d", i)}, time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		if math.Abs(got.Score-r.Score) > 1e-9 || math.Abs(got.Chance-r.Chance) > 1e-9 {
+			t.Fatalf("order-%d scored %v in the event and %v in batch", i, got.Score, r.Score)
+		}
+		if !strings.Contains(got.Words, "from the batch row of entity order-") || strings.Contains(got.Words, "nothing") {
+			t.Fatalf("words %q", got.Words)
+		}
+		distinct[got.Score] = true
+	}
+	if len(distinct) < 2 {
+		t.Fatalf("rows of one unit must keep their own scores, got %d distinct", len(distinct))
+	}
+}
+
+func TestAnEventThatCannotNameItsScoredRowIsRefused(t *testing.T) {
+	g, spec, _ := readGolden(t)
+	v := Version{RecipeID: spec.RecipeID, Number: spec.ModelVersion}
+	s, _ := storedSpec(t, g, spec, StoredByEntity)
+	for record, want := range map[string]string{"": "has no entityKey", "order-x": "no batch row for entity order-x"} {
+		rec := map[string]any{}
+		if record != "" {
+			rec["entityKey"] = record
+		}
+		_, err := s.Serve(context.Background(), v, "u", rec, time.Now())
+		if !errors.Is(err, ErrNotServable) || !strings.Contains(err.Error(), want) || !strings.Contains(err.Error(), "nothing was scored") {
+			t.Fatalf("record %q: got %v", record, err)
+		}
+	}
+	s, _ = storedSpec(t, g, spec, "")
+	_, err := s.Serve(context.Background(), v, "u", map[string]any{"entityKey": "order-0"}, time.Now())
+	if !errors.Is(err, ErrNotServable) || !strings.Contains(err.Error(), "per unit from its last batch row") {
+		t.Fatalf("a serving file with per-unit stored features must be refused, got %v", err)
+	}
+}
+
+func TestTheWordsNameEachSourceAndTheEmptyFeatures(t *testing.T) {
+	b := Built{From: map[string]string{"r_a": "record", "r_b": "record", "r_c": "stored", "r_d": ""}, Missing: []string{"r_d"}}
+	got := describeFrom(b, "507248")
+	want := "2 features from the event's record, 1 feature from the batch row of entity 507248 and 1 feature with no value (r_d)"
+	if got != want {
+		t.Fatalf("got %q", got)
 	}
 }

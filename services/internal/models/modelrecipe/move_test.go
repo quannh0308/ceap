@@ -5,12 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/recipetest"
+	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"pgregory.net/rapid"
+
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/recipetest"
 )
 
 func newTestStore() (*Store, *recipetest.DB, *recipetest.S3) {
@@ -261,5 +264,38 @@ func TestPairsAndBlocksAreStoredOnce(t *testing.T) {
 	}
 	if _, err := s.GetPairs(ctx, "nyc", 2); !errors.Is(err, ErrNotFound) {
 		t.Fatalf("missing pairs: %v", err)
+	}
+}
+
+type deleteDenied struct{ *recipetest.DB }
+
+func (deleteDenied) DeleteItem(context.Context, *dynamodb.DeleteItemInput, ...func(*dynamodb.Options)) (*dynamodb.DeleteItemOutput, error) {
+	return nil, errors.New("AccessDeniedException: not authorized to perform: dynamodb:DeleteItem")
+}
+
+func TestAMoveWhoseReadCopyFailsStillRunsItsHooksAndSaysItIsLive(t *testing.T) {
+	s, db, objects := newTestStore()
+	ctx := context.Background()
+	seed(t, s, Recipe{Schema: 1, RecipeID: "any-recipe", Family: "f"}, 1, 1)
+	if _, err := s.Move(ctx, MoveRequest{RecipeID: "any-recipe", Kind: MoveAccept, To: Pointer{1, 1}, By: "owner"}); err != nil {
+		t.Fatal(err)
+	}
+	denied := NewStore(deleteDenied{db}, objects, "state", "artifacts")
+	denied.Now = s.Now
+	var hooked []string
+	denied.PostMoveHooks = []PostMoveHook{func(_ context.Context, id string, rec MoveRecord) error {
+		hooked = append(hooked, id+"@"+rec.SK)
+		return nil
+	}}
+	rec, err := denied.Move(ctx, MoveRequest{RecipeID: "any-recipe", Kind: MoveRetire, To: Pointer{1, 0}, By: "owner"})
+	if !errors.Is(err, ErrFollowUp) || !strings.Contains(err.Error(), "dynamodb:DeleteItem") {
+		t.Fatalf("want the follow-up error with its cause, got %v", err)
+	}
+	if rec.SK == "" || len(hooked) != 1 || hooked[0] != "any-recipe@"+rec.SK {
+		t.Fatalf("the hooks must run for the stored move: rec %+v hooked %v", rec, hooked)
+	}
+	live, err := s.GetLive(ctx, "any-recipe")
+	if err != nil || live.Champion.Version != 0 {
+		t.Fatalf("LIVE %+v %v", live, err)
 	}
 }

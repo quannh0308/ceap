@@ -15,6 +15,10 @@ import (
 // SpecVersion is the shape of serving.json this package reads.
 const SpecVersion = 1
 
+// StoredByEntity means the stored features are kept per scored batch row, keyed by the row's entity key. A serving file
+// that keeps them any other way, such as per unit from its last row, cannot give the score batch gave each row.
+const StoredByEntity = "entity"
+
 // DAY is one day in seconds, as the history windows count it.
 const DAY = 86400.0
 
@@ -37,9 +41,10 @@ type Spec struct {
 	Time *Clock `json:"time,omitempty"`
 	// History is how the h_ features count the unit's earlier rows.
 	History *History `json:"history,omitempty"`
-	// Stored are features no event column gives, such as an event label's order history: they come from the unit's
-	// last batch row.
-	Stored []string `json:"stored,omitempty"`
+	// Stored are features no event column gives, such as an event label's order history. They come from the batch
+	// row the event names by its entityKey, as StoredBy says.
+	Stored   []string `json:"stored,omitempty"`
+	StoredBy string   `json:"storedBy,omitempty"`
 	// Embedding names the input a version embeds, when it reads e_ features.
 	Embedding *Embedding `json:"embedding,omitempty"`
 	// Text are the columns a network reads, in order.

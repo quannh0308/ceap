@@ -15,7 +15,7 @@ import (
 type Inputs struct {
 	// Record is the event's own values, by source column.
 	Record map[string]any
-	// Stored is the unit's last batch feature row, for features no record column gives.
+	// Stored is the stored features of the batch row the event names, for features no record column gives.
 	Stored map[string]float64
 	// History is the history key's earlier rows; nil reads as a key with no earlier rows.
 	History *HistoryItem
@@ -49,6 +49,9 @@ func (s Spec) Build(in Inputs) Built {
 		v, from := math.NaN(), ""
 		switch {
 		case slices.Contains(s.Stored, f):
+			if stored, ok := in.Stored[f]; ok {
+				v, from = stored, "stored"
+			}
 		case strings.HasPrefix(f, "r_"):
 			v, from = s.number(f, in)
 		case strings.HasPrefix(f, "c_"):
@@ -62,11 +65,6 @@ func (s Spec) Build(in Inputs) Built {
 			v, from = hist[f], "history"
 		case strings.HasPrefix(f, "e_"):
 			v, from = embedded(f, s.Embedding, in.Embedding)
-		}
-		if from == "" {
-			if stored, ok := in.Stored[f]; ok {
-				v, from = stored, "stored"
-			}
 		}
 		if from == "" {
 			b.Missing = append(b.Missing, f)

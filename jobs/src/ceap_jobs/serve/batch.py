@@ -17,6 +17,7 @@ from typing import Any
 from ceap_jobs.blocks.run import BlockError, Context, Result
 
 SPEC_VERSION = 1
+STORED_BY_ENTITY = "entity"
 WINDOWS = (1, 7, 30, 90)
 DAY = 86400.0
 HISTORY_ROWS = 1000
@@ -145,6 +146,7 @@ def build_spec(
     }
     if kind == "event":
         out["stored"] = names
+        out["storedBy"] = STORED_BY_ENTITY
         return out
     numbers = {f"r_{safe(c)}": str(c) for c in spec.get("numbers") or []}
     cats = {
@@ -251,7 +253,7 @@ def serve_trees(ctx: Context, req: dict[str, Any], manifest: dict[str, Any]) -> 
     serving["trees"] = f"{prefix}/trees.json"
     ctx.put(f"{prefix}/trees.json", raw)
     ctx.put(f"{prefix}/calibrator.json", json.dumps(calibrator).encode())
-    units = write_units(ctx, scored, serving, kind) if serving.get("stored") else 0
+    stored = write_rows(ctx, scored, serving) if serving.get("stored") else 0
     histories = (
         write_history(ctx, source, serving) if kind == "column" and serving.get("history") else 0
     )
@@ -262,10 +264,14 @@ def serve_trees(ctx: Context, req: dict[str, Any], manifest: dict[str, Any]) -> 
     )
     words = (
         f"Scored {n:,} rows with SageMaker model version {version} and wrote what the event "
-        f"lane reads: {units:,} unit rows, {histories:,} history keys and {parity} rows to "
-        "check batch against event."
+        f"lane reads: {stored:,} stored feature rows, {histories:,} history keys and {parity} rows "
+        "to check batch against event."
     )
-    data = {"scores": {"table": table.split(".")[-1], "snapshot": None}, "rows": n, "units": units}
+    data = {
+        "scores": {"table": table.split(".")[-1], "snapshot": None},
+        "rows": n,
+        "storedRows": stored,
+    }
     return Result(words, data, (n, n, 0), ctx.glue_cost())
 
 
@@ -297,10 +303,10 @@ def number_text(v: float) -> str:
     return repr(float(v))
 
 
-def unit_item(pk: str, unit: str, features: dict[str, Any], ttl: int) -> dict[str, Any]:
+def row_item(pk: str, entity: str, features: dict[str, Any], ttl: int) -> dict[str, Any]:
     return {
         "pk": {"S": pk},
-        "sk": {"S": f"UNIT#{unit}"},
+        "sk": {"S": f"ROW#{entity}"},
         "features": {"M": {k: {"N": number_text(v)} for k, v in features.items() if finite(v)}},
         "ttl": {"N": str(ttl)},
     }
@@ -349,26 +355,20 @@ def ttl_now() -> int:
     return int(time.time()) + ONLINE_TTL_DAYS * 86400
 
 
-def write_units(ctx: Context, scored: Any, serving: dict[str, Any], kind: str) -> int:
-    """The last batch row of each unit: per entity key for a column label, per person for an event
-    label."""
-    from pyspark.sql import Window
-    from pyspark.sql import functions as sf
-
+def write_rows(ctx: Context, scored: Any, serving: dict[str, Any]) -> int:
+    """The stored features of every scored row, keyed by its entity key. A unit (a customer) can own
+    many scored rows (orders) with different features, so only the row itself gives an event the
+    score batch gave it."""
     names, pk, table, ttl = serving["features"], serving["online"], ctx.args.state_table, ttl_now()
-    unit = "person" if kind == "event" else "entity_key"
-    order = sf.col("_ordered") if kind == "event" else sf.col("label_time")
-    latest = Window.partitionBy(unit).orderBy(order.desc(), sf.col("entity_key").desc())
-    last = (
-        scored.withColumn("_n", sf.row_number().over(latest)).where("_n = 1").select(unit, *names)
-    )
+    rows = scored.select("entity_key", *names).dropDuplicates(["entity_key"])
 
-    def write(rows: Iterable[Any]) -> Iterator[int]:
+    def write(part: Iterable[Any]) -> Iterator[int]:
         yield put_all(
-            table, (unit_item(pk, str(r[unit]), {n: r[n] for n in names}, ttl) for r in rows)
+            table,
+            (row_item(pk, str(r["entity_key"]), {n: r[n] for n in names}, ttl) for r in part),
         )
 
-    return int(sum(last.rdd.mapPartitions(write).collect()))
+    return int(sum(rows.rdd.mapPartitions(write).collect()))
 
 
 def history_rows(spark_rows: Any, serving: dict[str, Any]) -> Any:
@@ -508,7 +508,7 @@ def write_parity(
                 {
                     "entityKey": r["entity_key"],
                     "unitKey": str(r[unit]),
-                    "record": {},
+                    "record": {"entityKey": str(r["entity_key"])},
                     "score": r["score"],
                     "chance": r["chance"],
                 }

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log/slog"
 	"net/http"
 	"slices"
 	"strings"
@@ -841,7 +842,9 @@ func (s *Server) move(ctx context.Context, d RecipeDeps, recipeID, kind string, 
 		}
 	}
 	rec, err := d.Store.Move(ctx, mr.MoveRequest{RecipeID: recipeID, Kind: kind, To: to, By: s.deps.Actor(ctx), Reason: reason})
-	if err != nil {
+	if errors.Is(err, mr.ErrFollowUp) {
+		slog.ErrorContext(ctx, "the move is live; a write after it failed", "recipe", recipeID, "move", rec.SK, "error", err.Error())
+	} else if err != nil {
 		return nil, err
 	}
 	m := moveOf(rec)

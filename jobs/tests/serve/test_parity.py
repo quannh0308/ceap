@@ -190,14 +190,15 @@ def test_an_event_label_serves_every_feature_from_the_stored_row() -> None:
     req = {"recipeId": "r", "modelVersion": 2, "learner": "xgboost"}
     spec = batch.build_spec(req, {"features": ["r_price", "r_past_orders"]}, "event", {}, None)
     assert spec["stored"] == ["r_price", "r_past_orders"]
+    assert spec["storedBy"] == "entity"
     assert spec["online"] == "FEATURES#recipe:r@2"
     assert "numbers" not in spec
 
 
 def test_online_items_keep_only_finite_numbers_and_expire() -> None:
-    item = batch.unit_item("pk", "u1", {"a": 1.5, "b": float("nan"), "c": None}, 99)
+    item = batch.row_item("pk", "order-1", {"a": 1.5, "b": float("nan"), "c": None}, 99)
     assert item["features"]["M"] == {"a": {"N": "1.5"}}
-    assert item["sk"]["S"] == "UNIT#u1"
+    assert item["sk"]["S"] == "ROW#order-1"
     assert item["ttl"]["N"] == "99"
     hist = batch.history_item("pk", "k", {"rows": [{"t": 1.0}]}, 99)
     assert json.loads(hist["rows"]["S"]) == {"rows": [{"t": 1.0}]}

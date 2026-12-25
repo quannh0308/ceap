@@ -143,11 +143,15 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
   folds small classes of a multi-class label into `other`, fails a media model whose label sits in the file's own
   columns, and keeps a more complex candidate only when it is clearly better; every version gets a card. A test set
   of any size is judged in Spark, so the judge's driver memory does not grow with the rows.
-- Serving SageMaker versions (built on develop 2026-12-25): a version trained on SageMaker scores in batch in the
-  score block (trees in the job, a network on CPU Batch Transform) and, per event, gets the same score and chance
-  from the same features, codes, clock, history and calibrator; a network gets an endpoint that follows the live
-  version blue/green or rolling, rolls back on its alarms, reserves its hours at the gate and is deleted when no
-  longer needed; an event is refused when the endpoint or serving file holds another version than the live one.
+- Serving SageMaker versions (built 2026-12-25, checked on dev): a version trained on SageMaker scores in batch in
+  the score block (trees in the job, a network on CPU Batch Transform). Per event it builds the row from the same
+  features, codes, clock, history and calibrator. A feature only batch can build, such as an order's place in its
+  customer's history, is read from that scored row's own stored features, so an event that names a scored row by
+  its `entityKey` gets the row's batch score; an event that names no scored row is refused in words. A network gets
+  an endpoint that follows the live version blue/green or rolling, rolls back on its alarms and reserves its hours
+  at the gate. When no live model needs it, the endpoint, its configs, models, alarms and scaling are deleted, and
+  the 15-minute check deletes any CEAP-tagged leftover. An event is refused when the endpoint or serving file holds
+  another version than the live one.
 - Registry and health (built 2026-12-25): SageMaker model packages follow CEAP's live model and a console change is set back; a data version lists its models; recipe models get health records, with embedding drift for text, images and video; the model page reads a version's card first.
 - Customer SageMaker apps (built 2026-12-25, checked on dev): your own SageMaker training image runs
   as a candidate with network isolation and a role of its own per install, and your own endpoint can fill the score
