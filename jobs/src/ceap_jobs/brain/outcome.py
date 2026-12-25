@@ -11,6 +11,7 @@ from pyspark.ml.feature import Bucketizer
 from pyspark.sql import Column, DataFrame, SparkSession
 from pyspark.sql import functions as sf
 
+from ceap_jobs.blocks.contract import TRAIN_GATES
 from ceap_jobs.brain.generic import (
     Spec,
     apply_codes,
@@ -24,9 +25,10 @@ from ceap_jobs.trust.bins import BINS, CALIBRATION_BINS, Cells, judge_cells
 from ceap_jobs.trust.stats import score_auc_fast
 
 TRAIN, CALIBRATION, TEST = "train", "calibration", "test"
-CUTS = (0.6, 0.8)
-MIN_TRAIN = 500
-MIN_TEST_POSITIVES = 100
+CUTS = tuple(float(c) for c in TRAIN_GATES["windowCuts"])
+MIN_TRAIN = int(TRAIN_GATES["minTrainPositives"])
+MIN_TRAIN_NEGATIVES = int(TRAIN_GATES["minTrainNegatives"])
+MIN_TEST_POSITIVES = int(TRAIN_GATES["minTestPositives"])
 MAX_POSITIVES = 1_000_000
 MAX_SAMPLE = 5_000_000
 NEGATIVE_RATIO = {"full": 20, "first": 5}
@@ -97,7 +99,7 @@ def count_windows(df: DataFrame) -> dict[str, dict[str, int]]:
 
 def check_counts(counts: dict[str, dict[str, int]]) -> str:
     train, test = counts[TRAIN], counts[TEST]
-    if train["positives"] < MIN_TRAIN or train["negatives"] < MIN_TRAIN:
+    if train["positives"] < MIN_TRAIN or train["negatives"] < MIN_TRAIN_NEGATIVES:
         pos, neg = f"{train['positives']:,}", f"{train['negatives']:,}"
         need = f"it needs {MIN_TRAIN} of each"
         return f"the train window has {pos} positives and {neg} negatives; {need}"

@@ -102,7 +102,7 @@ func judgeWords(r Recipe, b Block) string {
 	}
 	switch r.Purpose {
 	case PurposeClassify:
-		return "A new model passes when it ranks better than the rule even at the low end of its measured range, its top 10% holds at least 10% more of the outcome than a random 10%, and its calibration error is at most 0.05."
+		return "A new model passes when it ranks better than the rule even at the cautious end of its measured range, its top 10% holds at least 10% more of the outcome than a random 10%, and the chances it gives match how often the outcome happened (calibration error at most 0.05)."
 	case PurposeForecast:
 		return "A new forecast passes when it misses by at least 10% less than repeating " + BaselineWords(r) + "."
 	}

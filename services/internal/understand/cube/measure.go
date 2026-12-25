@@ -144,6 +144,15 @@ func tellMeasure(ctx context.Context, q readout.QueryRunner, p Plan, places int6
 	if err != nil || last.IsZero() {
 		return nil, err
 	}
+	byKind := map[string]int64{}
+	if places > 1 {
+		exact, kinds, perr := readPlaces(ctx, q, p)
+		if perr != nil {
+			p.PlacesEstimated = true
+		} else {
+			places, byKind = exact, kinds
+		}
+	}
 	out := []Statement{coverage(p, spans, first, last, places)}
 	year := storyYear(p.Year, first, last)
 	if year < first.Year() {
@@ -153,7 +162,7 @@ func tellMeasure(ctx context.Context, q readout.QueryRunner, p Plan, places int6
 	if len(known) == 0 {
 		return out, nil
 	}
-	who := placeWords(p, places)
+	who := func(kind string) string { return kindPlaceWords(p, places, byKind, kind) }
 	told, err := tellYear(ctx, q, p, year, known, who)
 	if err != nil {
 		return nil, err
@@ -163,7 +172,7 @@ func tellMeasure(ctx context.Context, q readout.QueryRunner, p Plan, places int6
 	if err != nil {
 		return nil, err
 	}
-	if s, ok := warming(decades, who); ok {
+	if s, ok := warming(decades, who("TMAX")); ok {
 		out = append(out, s)
 	}
 	return out, nil
@@ -192,17 +201,17 @@ func NamedYear(name string) int {
 }
 
 // tellYear is the year's hottest stretch and coldest night, and its rain and snow days.
-func tellYear(ctx context.Context, q readout.QueryRunner, p Plan, year int, known []string, who string) ([]Statement, error) {
+func tellYear(ctx context.Context, q readout.QueryRunner, p Plan, year int, known []string, who func(string) string) ([]Statement, error) {
 	daily, sqlText, filter, err := readYear(ctx, q, p, year, known)
 	if err != nil {
 		return nil, err
 	}
 	var out []Statement
-	if s, ok := extremes(daily, year, who, sqlText, filter); ok {
+	if s, ok := extremes(daily, year, who("TMAX"), sqlText, filter); ok {
 		out = append(out, s)
 	}
 	for _, k := range []string{"PRCP", "SNOW"} {
-		if s, ok := wetDays(daily[k], k, year, who, sqlText, filter); ok {
+		if s, ok := wetDays(daily[k], k, year, who(k), sqlText, filter); ok {
 			out = append(out, s)
 		}
 	}
@@ -221,10 +230,57 @@ func knownKinds(spans Cells) []string {
 }
 
 func placeWords(p Plan, places int64) string {
-	if places > 1 {
+	switch {
+	case places > 1 && p.PlacesEstimated:
+		return fmt.Sprintf("across about %s %ss", count(float64(places)), placeNoun(p.Place))
+	case places > 1:
 		return fmt.Sprintf("across %s %ss", count(float64(places)), placeNoun(p.Place))
+	case p.PlaceName != "":
+		return fmt.Sprintf("at %s %s", placeNoun(p.Place), p.PlaceName)
 	}
 	return ""
+}
+
+// kindPlaceWords says which places a statement about one kind of reading covers, for any measurement table: every
+// place when each reports that kind, else only the places that report it, so a mean over some stations never reads
+// as a mean over all of them.
+func kindPlaceWords(p Plan, places int64, byKind map[string]int64, kind string) string {
+	n, ok := byKind[kind]
+	if !ok || n >= places || n < 1 {
+		return placeWords(p, places)
+	}
+	return fmt.Sprintf("across the %s %ss that report the %s", count(float64(n)), placeNoun(p.Place), elementName(kind))
+}
+
+// readPlaces counts the places exactly, in all and per kind of reading, from the table's own rows: a profile's
+// distinct count is an estimate, and a count a sentence states must be the one a query of the data gives.
+func readPlaces(ctx context.Context, q readout.QueryRunner, p Plan) (total int64, byKind map[string]int64, err error) {
+	byKind = map[string]int64{}
+	if p.Place == "" || p.Type == "" {
+		return p.Places, byKind, nil
+	}
+	sqlText := fmt.Sprintf(`SELECT CAST(%q AS varchar), count(DISTINCT %q), grouping(%q) FROM %q WHERE _dataset_version = %d GROUP BY GROUPING SETS ((%q), ())`,
+		p.Type, p.Place, p.Type, "ds_"+p.Dataset, p.Version, p.Type)
+	rows, err := q.RunQuery(ctx, sqlText, nil)
+	if err != nil {
+		return 0, nil, fmt.Errorf("count the places of %s: %w", p.Dataset, err)
+	}
+	total = p.Places
+	for _, r := range rows {
+		if len(r) < 3 {
+			continue
+		}
+		n, perr := strconv.ParseInt(r[1], 10, 64)
+		if perr != nil {
+			continue
+		}
+		if r[2] == "1" {
+			total = n
+			continue
+		}
+		byKind[r[0]] = n
+	}
+	return total, byKind, nil
 }
 
 // MeasurePlace is the column a measurement table's readings come from and what one of its values is; ok is false on
@@ -489,11 +545,30 @@ func ReadingValue(code string, raw float64) string {
 	e, ok := elements[code]
 	switch {
 	case !ok:
-		return strconv.FormatFloat(raw, 'f', 1, 64)
+		return strings.TrimSpace(strconv.FormatFloat(raw, 'f', 1, 64) + nameUnit(code))
 	case e.Unit == UnitCelsius:
 		return deg(raw/e.Scale) + " °C"
 	}
 	return mm(math.Round(raw/e.Scale*10)/10) + " mm"
+}
+
+// nameUnit is the unit a series name carries in its last word, such as humidity_pct or temp_c, as a value suffix.
+func nameUnit(code string) string {
+	words := strings.FieldsFunc(strings.ToLower(code), func(r rune) bool { return r == '_' || r == ' ' || r == '-' })
+	if len(words) < 2 {
+		return ""
+	}
+	return map[string]string{"pct": "%", "percent": "%", "c": " °C", "celsius": " °C", "f": " °F", "mm": " mm", "cm": " cm", "kg": " kg",
+		"kwh": " kWh", "kw": " kW", "ppm": " ppm", "lux": " lux", "hpa": " hPa", "ms": " ms", "s": " s"}[words[len(words)-1]]
+}
+
+// UnitNote says, for a series whose unit neither CEAP nor its name knows, that the data names none, so a bare number
+// never reads as if its unit were known; "" for any other series.
+func UnitNote(code string) string {
+	if KnownElement(code) || nameUnit(code) != "" {
+		return ""
+	}
+	return " (the data names no unit for it)"
 }
 
 // KnownElements are the reading codes CEAP knows, sorted, as a SQL list such as 'PRCP', 'SNOW'.

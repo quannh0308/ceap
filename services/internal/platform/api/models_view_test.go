@@ -65,11 +65,12 @@ func TestALossTheRowDoesNotCarryIsFlaggedAndClearsOnceItDoes(t *testing.T) {
 	v := &gen.ModelView{Ref: "m@f", Title: optionalText("M")}
 	v.Verdict = verdictOfMeasure(measure{words: "It is off by 12.0%; last week is off by 10.0%.", model: 0.12, baseline: 0.10})
 	row := &gen.ModelRow{Ref: "m@f", Name: "M", Verdict: "Live model.", Health: gen.ModelHealthLine{State: "healthy"}}
+	source := " These numbers are from model 2."
 	if hits := modelViewHits(row, v); len(hits) != 2 {
 		t.Fatalf("%q", hits)
 	}
 	row.VerdictState = ptrOf(gen.ModelRowVerdictStateLoses)
-	row.Verdict = *v.Verdict.Text
+	row.Verdict = *v.Verdict.Text + source
 	if hits := modelViewHits(row, v); len(hits) != 0 {
 		t.Fatalf("%q", hits)
 	}
@@ -101,10 +102,10 @@ func TestPluralAndRecipeLinks(t *testing.T) {
 func TestApplyViewPutsTheVerdictOnTheRowOnce(t *testing.T) {
 	v := &gen.ModelView{Ref: "m@f", Kind: optionalText("classifier"), Predicts: optionalText("The order gets a bad review"), ForWhom: optionalText("orders"), UsedBy: &[]gen.ModelViewUse{{}}}
 	v.Verdict = verdictOfMeasure(measure{words: aucWords(0.6, 0.65, "the simple rule"), model: 0.6, baseline: 0.65, higherBetter: true})
-	row := &gen.ModelRow{Ref: "m@f", Verdict: "The rule decides."}
+	row := &gen.ModelRow{Ref: "m@f", Verdict: "The rule decides. These numbers are from model 1."}
 	applyView(row, v)
 	applyView(row, v)
-	if row.Verdict != "It ranks 60 of 100 pairs the right way round; the simple rule ranks 65. The rule decides." {
+	if row.Verdict != "It ranks 60 of 100 pairs the right way round; the simple rule ranks 65. The rule decides. These numbers are from model 1." {
 		t.Fatalf("verdict %q", row.Verdict)
 	}
 	if *row.VerdictState != gen.ModelRowVerdictStateLoses || *row.Kind != "classifier" || *row.Used != 1 || *row.Purpose != "The order gets a bad review, for each of the orders" {

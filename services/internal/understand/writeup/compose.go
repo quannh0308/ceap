@@ -248,7 +248,8 @@ var checkHelp = map[string]string{CheckPlaceholder: "use every placeholder of ea
 	CheckID: "name no table or column id", CheckCause: "write no cause word", CheckFee: "name no fee, price or surcharge",
 	CheckOneFact: "one fact per item", CheckPlaybook: "say nothing about what other businesses do",
 	CheckGroup: "say nothing about the members of a small group", CheckBudget: "the section is too long: use fewer words",
-	CheckPersonal: "write no personal value", CheckReply: "answer with the JSON asked for", CheckNewWord: "add no word of your own"}
+	CheckPersonal: "write no personal value", CheckReply: "answer with the JSON asked for", CheckNewWord: "add no word of your own",
+	CheckStutter: "put no word next to a placeholder that its own words already hold there"}
 
 // repairNotes says in words what each failed section did wrong, with the words Bedrock added on its own.
 func (c *composition) repairNotes(failed map[string][]string) map[string][]string {

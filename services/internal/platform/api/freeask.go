@@ -194,6 +194,7 @@ func (s *Server) addFreeAskTables(ctx context.Context, f home.Family, c *askceap
 		}
 		t := f.Table(m.Dataset)
 		base := baseTable(f, &t)
+		addDataDate(c.Scope, m.Dataset, &t)
 		linkShop(f, &base, c.Allowed)
 		if m.Dataset == p.Dataset {
 			base.Copies = copies
@@ -245,6 +246,18 @@ func cubeMember(f home.Family, p *cube.Plan, t *business.Table, base *askceap.Ta
 		}
 	}
 	return cubed
+}
+
+// addDataDate keeps a table's latest date by its own time column, so an answer names the date of what it read.
+func addDataDate(sc *askceap.Scope, dataset string, t *business.Table) {
+	d := dataDate(t, t.Time)
+	if d == "" {
+		return
+	}
+	if sc.DataDates == nil {
+		sc.DataDates = map[string]string{}
+	}
+	sc.DataDates[dataset] = d
 }
 
 func dataDate(t *business.Table, column string) string {

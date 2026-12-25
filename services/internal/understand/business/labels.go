@@ -2,12 +2,14 @@ package business
 
 import (
 	"cmp"
+	"fmt"
 	"math"
 	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/quannh0308/ceap/services/internal/ingest/dataset"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/contracts/gates"
 	"github.com/quannh0308/ceap/services/internal/understand/packs"
 )
 
@@ -15,8 +17,6 @@ const (
 	// MinLabelShare and MaxLabelShare bound the positive rate of the label a table picks when no pack names one.
 	MinLabelShare = 0.0001
 	MaxLabelShare = 0.5
-	// MinLabelPositives is the fewest positives a label needs before it can be learned.
-	MinLabelPositives = 50
 )
 
 var (
@@ -51,8 +51,18 @@ func (l Label) Share() float64 {
 	return float64(l.Positives) / float64(l.Rows)
 }
 
-// Learnable says whether the label has enough positives to learn.
-func (l Label) Learnable() bool { return l.Positives >= MinLabelPositives }
+// Learnable says whether the train step would accept the label's counts, by the train gates the Python train step reads.
+func (l Label) Learnable() bool { return l.Unlearnable() == "" }
+
+// Unlearnable is why the train step would refuse the label, in words, or "" when its windows are expected to reach the
+// train gates.
+func (l Label) Unlearnable() string {
+	why := gates.Train.Refusal(l.Positives, l.Rows-l.Positives)
+	if why == "" {
+		return ""
+	}
+	return fmt.Sprintf("%s positives of %s rows: %s", gates.Count(l.Positives), gates.Count(l.Rows), why)
+}
 
 // FindLabels picks at most one label per table from the profiles: two-value columns whose name reads as an outcome or a pack label role.
 func FindLabels(g Group) []Label {

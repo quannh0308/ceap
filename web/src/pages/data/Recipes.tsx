@@ -49,8 +49,11 @@ export function modelFact(r: RecipeSummary): { label: string; words: string } {
   if (!r.championMetric) return { label: r.purpose === 'forecast' ? 'Live model error' : 'Live model', words: 'not measured yet' };
   const auc = /^AUC ([\d.]+)/.exec(r.championMetric);
   if (auc) return { label: 'Live model', words: `ranks ${Math.round(Number(auc[1]) * 100)} of 100 pairs the right way round (AUC ${Number(auc[1]).toFixed(2)})` };
-  return { label: 'Live model error', words: metricWords(r.championMetric) };
+  return { label: ERROR_MEASURE.test(r.championMetric) ? 'Live model error' : 'Live model', words: metricWords(r.championMetric) };
 }
+
+/** ERROR_MEASURE is a measure where lower is better, the only kind a page may label an error. */
+const ERROR_MEASURE = /^(WAPE|MAE|RMSE|uses last week)/i;
 
 function HideButton({ family, r }: { family: string; r: RecipeSummary }) {
   const hide = useHideRecipe(family);

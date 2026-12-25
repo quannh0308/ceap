@@ -30,17 +30,17 @@ func passWords(ok bool) string { return map[bool]string{true: "passed", false: "
 func rareParts(j map[string]any) []string {
 	var parts []string
 	if v, ok := judgeNumber(j, "pr_auc_low"); ok {
-		parts = append(parts, fmt.Sprintf("it finds the rare outcome better than the rule even at the low end of its range (PR-AUC gap %+.3f, needs above 0): %s", v, passWords(v > 0)))
+		parts = append(parts, fmt.Sprintf("it finds the rare outcome better than the rule, even at the cautious end of its range (PR-AUC gap %+.3f, needs above 0): %s", v, passWords(v > 0)))
 	}
 	if v, ok := judgeNumber(j, "recall_low"); ok {
-		parts = append(parts, fmt.Sprintf("its recall at the budget beats the rule's at the low end (%+.3f, needs above 0): %s", v, passWords(v > 0)))
+		parts = append(parts, fmt.Sprintf("among the picks it can afford, it catches more of the outcome than the rule, even at the cautious end (recall gap %+.3f, needs above 0): %s", v, passWords(v > 0)))
 	}
 	if v, ok := judgeNumber(j, "calibration"); ok {
 		base, _ := judgeNumber(j, "base_rate")
-		parts = append(parts, fmt.Sprintf("its calibration error is %.3f and must be at most %.3f: %s", v, base/5, passWords(v <= base/5)))
+		parts = append(parts, fmt.Sprintf("the chances it gives match how often the outcome happened (calibration error %.3f, at most %.3f allowed): %s", v, base/5, passWords(v <= base/5)))
 	}
 	if v, ok := judgeNumber(j, "brier_skill_low"); ok {
-		parts = append(parts, fmt.Sprintf("its Brier skill at the low end is %+.3f and must be above 0: %s", v, passWords(v > 0)))
+		parts = append(parts, fmt.Sprintf("its chances are closer to what happened than the outcome's plain rate, even at the cautious end (Brier skill %+.3f, needs above 0): %s", v, passWords(v > 0)))
 	}
 	return parts
 }
@@ -50,16 +50,16 @@ func commonParts(j map[string]any) []string {
 	auc, hasAUC := judgeNumber(j, "auc")
 	rule, _ := judgeNumber(j, "rule_auc")
 	if v, ok := judgeNumber(j, "auc_low"); ok && !hasAUC {
-		parts = append(parts, fmt.Sprintf("it beats the rule at the low end of its range (%+.3f): %s", v, passWords(v > 0)))
+		parts = append(parts, fmt.Sprintf("it beats the rule even at the cautious end of its range (%+.3f): %s", v, passWords(v > 0)))
 	} else if ok {
-		parts = append(parts, fmt.Sprintf("it ranks %.0f of 100 pairs the right way round against the rule's %.0f, and still beats the rule at the low end of its range (%+.3f): %s",
+		parts = append(parts, fmt.Sprintf("it ranks %.0f of 100 pairs the right way round against the rule's %.0f, and still beats the rule at the cautious end of its range (%+.3f): %s",
 			100*auc, 100*rule, v, passWords(v > 0)))
 	}
 	if v, ok := judgeNumber(j, "gain_at_top"); ok {
 		parts = append(parts, fmt.Sprintf("its top 10%% holds %.0f%% more of the outcome than a random 10%%, and needs 10%%: %s", 100*v, passWords(v >= 0.10)))
 	}
 	if v, ok := judgeNumber(j, "calibration"); ok {
-		parts = append(parts, fmt.Sprintf("its calibration error is %.3f and must be at most 0.05: %s", v, passWords(v <= 0.05)))
+		parts = append(parts, fmt.Sprintf("the chances it gives match how often the outcome happened (calibration error %.3f, at most 0.05 allowed): %s", v, passWords(v <= 0.05)))
 	}
 	return parts
 }

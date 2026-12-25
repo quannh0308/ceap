@@ -23,6 +23,8 @@ type liveRecipe struct {
 	Recipe                                mr.Recipe
 	// Trained is a recipe with no live model whose flows trained one: Live then names its newest trained model.
 	Trained bool
+	// Untrained is a live recipe whose flows have trained no model yet, listed so Models counts it as not trained.
+	Untrained bool
 	// Fold says why the list folds the model away: its recipe is hidden or test work; "" for a listed model.
 	Fold string
 }
@@ -134,10 +136,16 @@ func (s *Server) recipeFamilies(ctx context.Context, reach access.Reach, rows []
 // live model.
 func liveOf1(ctx context.Context, d RecipeDeps, sum mr.Summary) (liveRecipe, bool) {
 	live, err := d.Store.GetLive(ctx, sum.RecipeID)
-	trained := err != nil || live.Champion.Version == 0
+	trained, untrained := err != nil || live.Champion.Version == 0, false
 	if trained {
-		live, trained = newestTrained(ctx, d, sum.RecipeID)
-		if !trained {
+		accepted := err == nil
+		newest, ok := newestTrained(ctx, d, sum.RecipeID)
+		switch {
+		case ok:
+			live = newest
+		case accepted:
+			trained, untrained = false, true
+		default:
 			return liveRecipe{}, false
 		}
 	}
@@ -156,7 +164,7 @@ func liveOf1(ctx context.Context, d RecipeDeps, sum mr.Summary) (liveRecipe, boo
 	case isTestRecipe(sum.RecipeID, sum.Title):
 		fold = "its recipe is test work"
 	}
-	return liveRecipe{RecipeID: sum.RecipeID, Purpose: sum.Purpose, Ref: recipeModelRef(r), Live: live, Recipe: r, Trained: trained, Fold: fold}, true
+	return liveRecipe{RecipeID: sum.RecipeID, Purpose: sum.Purpose, Ref: recipeModelRef(r), Live: live, Recipe: r, Trained: trained, Untrained: untrained, Fold: fold}, true
 }
 
 // newestTrained is a pointer to the newest model a recipe's flows trained, for a recipe with no live model.
@@ -196,6 +204,9 @@ func (s *Server) recordModelsRow(ctx context.Context, family string, lr *liveRec
 	store, id := s.deps.Recipes.Store, "models-"+lr.RecipeID
 	at := slices.IndexFunc(rows, func(m gen.ModelRow) bool { return m.Ref == lr.Ref })
 	hits := []string{fmt.Sprintf("the Models list does not show the live model %d of the recipe %q, so its verdict and health are not on any model list.", lr.Live.Champion.Version, lr.Title)}
+	if lr.Untrained {
+		hits = []string{fmt.Sprintf("the Models list does not show the recipe %q, which is live and has trained no model yet, so Models does not count it as not trained.", lr.Title)}
+	}
 	if lr.Trained {
 		hits = []string{fmt.Sprintf("the Models list does not show model %d, which the flows of the recipe %q trained, so a model its Pipeline names is on no model list.", lr.Live.Champion.Version, lr.Title)}
 	}
@@ -256,11 +267,26 @@ func (s *Server) recipeModelRow(ctx context.Context, lr *liveRecipe) portfolio.R
 			verdict += " Its newest model: " + m + "."
 		}
 	}
+	if lr.Untrained {
+		decider, verdict = "none", "Not trained yet: "+s.untrainedWhy(ctx, lr, runs)
+	}
 	health := scoreHealth(runs)
 	return portfolio.Row{Ref: lr.Ref, Name: lr.Title, Path: "learned", Family: lr.Family, Version: lr.Live.Champion.Version,
 		Outcome: plain.Units(plain.Text(mr.TargetWords(lr.Recipe)), mr.UnitPlural(lr.Recipe.Unit.Kind)), Verdict: verdict, Decider: decider, Health: health,
 		AtStake: portfolio.AtStake{Unit: mr.UnitPlural(lr.Recipe.Unit.Kind), Text: "not counted for a recipe yet"},
 		Link:    "/data/" + lr.Family + "/recipes/" + lr.RecipeID}
+}
+
+// untrainedWhy says why a live recipe has no model: its newest learn run's own reason, else what its model facts say.
+func (s *Server) untrainedWhy(ctx context.Context, lr *liveRecipe, runs []gen.RecipeRun) string {
+	if why, failed := newestLearnFailure(runs); failed {
+		return "its newest learn run failed: " + why
+	}
+	f, _, err := s.loadFamily(ctx, lr.Family)
+	if err != nil {
+		f = home.Family{ID: lr.Family}
+	}
+	return reasonWords(s.modelFactsOf(ctx, s.deps.Recipes, f, lr.Recipe, liveOf(lr.Live)).noModelWhy()) + "."
 }
 
 // scoreHealth is a recipe model's health line from its runs, newest first: the newest passed monitor line, else why the

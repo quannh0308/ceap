@@ -109,7 +109,7 @@ func claimsRate(claim string, outs []Outcome) bool {
 
 // subject names what an outcome counts, with the plan's filters, so two plans on one measure read apart.
 func subject(o *Outcome) string {
-	w := measureWords(o.Words)
+	w := measureWords(readableName(o.Words, o.Measure))
 	var kept []string
 	for _, f := range strings.Split(o.Filter, "; ") {
 		if col, _, _ := strings.Cut(strings.TrimSpace(f), " "); col != "" && !slices.Contains([]string{"day", "month", "year"}, col) {
@@ -120,6 +120,33 @@ func subject(o *Outcome) string {
 		w += " where " + strings.Join(kept, " and ")
 	}
 	return w
+}
+
+// wordName is a measure name that reads as words: letters only, with one word of three letters or more.
+var wordName = regexp.MustCompile(`^[A-Za-z][A-Za-z _-]*$`)
+var longWord = regexp.MustCompile(`[A-Za-z]{3,}`)
+
+// readableName is the name a sentence gives a measure, for any plan: its own name when that reads as words, else its
+// definition in words, so a code such as "M1" or a definition such as "share:outcome/rows" never reaches a page.
+func readableName(name, measure string) string {
+	if wordName.MatchString(name) && longWord.MatchString(name) {
+		return name
+	}
+	kind, rest, _ := strings.Cut(measure, ":")
+	num, den, _ := strings.Cut(rest, "/")
+	switch {
+	case measure == "rows" || measure == "count" || measure == "":
+		return "rows"
+	case kind == "share" && num == "outcome":
+		return "share of " + cmp.Or(strings.ReplaceAll(den, "_", " "), "rows") + " with the outcome"
+	case kind == "share":
+		return "share of " + cmp.Or(strings.ReplaceAll(den, "_", " "), "rows") + " that are " + strings.ReplaceAll(num, "_", " ")
+	case kind == "mean":
+		return "mean " + strings.ReplaceAll(rest, "_", " ")
+	case kind == "sum":
+		return "total " + strings.ReplaceAll(rest, "_", " ")
+	}
+	return strings.NewReplacer(":", " ", "/", " per ", "_", " ").Replace(measure)
 }
 
 var shortWords = strings.NewReplacer("fpm", "fare per mile", "avg", "mean", "cnt", "count", "pct", "share")

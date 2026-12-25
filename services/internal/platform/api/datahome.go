@@ -47,6 +47,11 @@ func (s *Server) loadFamily(ctx context.Context, id string) (home.Family, busine
 	if err := dataset.ValidateDatasetID(id); err != nil {
 		return home.Family{}, business.Stored{}, err
 	}
+	return cachedFamily(ctx, id, func() (home.Family, business.Stored, error) { return s.readFamily(ctx, id) })
+}
+
+// readFamily loads a family from its stores.
+func (s *Server) readFamily(ctx context.Context, id string) (home.Family, business.Stored, error) {
 	id, err := s.familyMain(ctx, id)
 	if err != nil {
 		return home.Family{}, business.Stored{}, err
@@ -442,7 +447,7 @@ func convertLabel(l business.Label, entity string) *gen.LabelColumn {
 	out := gen.LabelColumn{Dataset: l.Dataset, Column: l.Column, Positive: optional(l.Positive), Positives: l.Positives, Rows: l.Rows, Share: l.Share(),
 		Entity: entity, Rule: optional(l.Rule), Learnable: &learnable, Others: append([]string{}, l.Others...)}
 	if !learnable {
-		out.Reason = optional(fmt.Sprintf("%d positives, under %d", l.Positives, business.MinLabelPositives))
+		out.Reason = optional(l.Unlearnable())
 	}
 	out.Leakage = make([]struct {
 		Column  string `json:"column"`

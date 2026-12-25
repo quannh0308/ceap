@@ -29,6 +29,7 @@ const (
 	CheckBrackets    = "brackets"
 	CheckPlain       = "plain_words"
 	CheckListItems   = "list_items"
+	CheckStutter     = "stutter"
 )
 
 var (
@@ -79,9 +80,40 @@ func render(text string, facts map[string]*Fact, feePolicy bool) Rendered {
 	if len(cited) != 1 {
 		failed = append(failed, CheckOneFact)
 	}
+	if stutters(text, facts) {
+		failed = append(failed, CheckStutter)
+	}
 	failed = append(failed, checkFilled(filled, factsOf(cited, facts), feePolicy)...)
 	r.Failed = unique(failed)
 	return r
+}
+
+var (
+	wordBefore = regexp.MustCompile(`([A-Za-z]+)\s+(\{[^{}]*\})`)
+	wordAfter  = regexp.MustCompile(`(\{[^{}]*\})\s+([A-Za-z]+)`)
+)
+
+// stutters says whether a word the writer put next to a placeholder repeats one of the slot's own words at that edge,
+// for any fact: "Rain on {fell on 121}" reads "Rain on fell on 121", a slot read out of its own order.
+func stutters(text string, facts map[string]*Fact) bool {
+	edge := func(phrase string, first bool) []string {
+		w := strings.Fields(strings.ToLower(phrase))
+		if first {
+			return w[:min(2, len(w))]
+		}
+		return w[max(0, len(w)-2):]
+	}
+	for _, m := range wordBefore.FindAllStringSubmatch(text, -1) {
+		if phrase, _, ok := lookup(m[2], facts); ok && slices.Contains(edge(phrase, true), strings.ToLower(m[1])) {
+			return true
+		}
+	}
+	for _, m := range wordAfter.FindAllStringSubmatch(text, -1) {
+		if phrase, _, ok := lookup(m[1], facts); ok && slices.Contains(edge(phrase, false), strings.ToLower(m[2])) {
+			return true
+		}
+	}
+	return false
 }
 
 var danglingArticle = regexp.MustCompile(`(?i)\b(the|a|an)\s*[.,;:!?]`)

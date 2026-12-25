@@ -250,6 +250,12 @@ func (c *Checked) filterWords(f Filter) string {
 	if IsMerchantColumn(f.Column) && f.Op == "=" {
 		return fmt.Sprintf("merchant code is %s", namesOf(filterCodes(f)))
 	}
+	if yes, ok := c.flagValue(f); ok && (f.Op == "=" || f.Op == "!=") {
+		if yes == (f.Op == "=") {
+			return col + " is yes"
+		}
+		return col + " is no"
+	}
 	if inUnit, unit, ok := c.tenthsValue(f.Column, f.Value); ok {
 		return fmt.Sprintf("%s %s %s %s", col, op, strconv.FormatFloat(inUnit, 'f', 1, 64), unit)
 	}
@@ -825,4 +831,20 @@ func capitalize(s string) string {
 		return s
 	}
 	return strings.ToUpper(s[:1]) + s[1:]
+}
+
+// flagValue reads a filter on a yes-or-no column, a column of at most two values, as yes or no: "churned is 1" is a
+// code, "churned is yes" is words. ok is false for any other column or value.
+func (c *Checked) flagValue(f Filter) (yes, ok bool) {
+	col, found := c.Table.Column(c.realColumn(f))
+	if !found || col.Distinct > 2 || col.Distinct < 1 {
+		return false, false
+	}
+	switch strings.ToLower(valueText(f.Value)) {
+	case "1", "true", "y", "yes":
+		return true, true
+	case "0", "false", "n", "no":
+		return false, true
+	}
+	return false, false
 }

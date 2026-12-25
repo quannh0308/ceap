@@ -54,7 +54,7 @@ func (a *Asker) buildAnswer(ctx context.Context, c *Call, p *Pending, checked *C
 	phrases := BuildPhrases(checked, n)
 	readAs := ReadAs(checked)
 	ans := Answer{State: StateAnswered, AskID: p.AskID, ReadAs: readAs, Numbers: n, Phrases: phrases, Strength: StrengthObserved,
-		SQL: Render(checked).SQL, Version: checked.Table.Version, DataDate: c.Scope.DataDate, HiddenGroups: r.Hidden, Plan: &checked.Plan,
+		SQL: Render(checked).SQL, Version: checked.Table.Version, DataDate: c.Scope.DateOf(checked.Table.Dataset), HiddenGroups: r.Hidden, Plan: &checked.Plan,
 		Read: readList(checked), Rows: r.Groups, AskedAt: a.stamp(), Key: ReuseKey(c.Scope, checked)}
 	ans.Text = a.words(ctx, c, readAs, checked, r, phrases)
 	if line := checked.unitLine; line != "" {

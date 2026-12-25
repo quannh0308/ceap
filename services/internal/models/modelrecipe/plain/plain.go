@@ -211,6 +211,8 @@ var pageLeaks = []struct {
 	{"rule expression", regexp.MustCompile(`[a-z_]\s?(?:>=|<=|!=|<>|=)\s?'?[\w.]`)}, {"rule expression", regexp.MustCompile(`(?i)\bis not null\b`)},
 	{"metric code", metricCode},
 	{"count noun that does not agree", oneMany2},
+	{"measure definition", regexp.MustCompile(`\b(?:share|mean|sum|centre|part|forecast):[a-z_]+(?:/[a-z_]+)?\b`)},
+	{"measure code", regexp.MustCompile(`(?:^|[.;] )[A-Z]\d{1,3} (?:went|rose|fell|is|was|grew|dropped)\b`)},
 }
 
 // PageLeaks lists every raw form Leaks finds, and the forms only CEAP's page checks look for.

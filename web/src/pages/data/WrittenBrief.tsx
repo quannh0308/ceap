@@ -168,8 +168,8 @@ function Numbered<T>({ items, phone, draw }: { items: T[]; phone: boolean; draw:
   );
 }
 
-const LEARNT_NONE_STORED = 'CEAP learnt nothing it can say yet: no fact passed its checks.';
-export const LEARNT_NONE = 'No finding to show yet: none of the facts CEAP tried on this data passed its checks.';
+const LEARNT_NONE_STORED = ['CEAP learnt nothing it can say yet: no fact passed its checks.', 'No finding to show yet: none of the facts CEAP tried on this data passed its checks.'];
+export const LEARNT_NONE = "No finding to show here yet: CEAP's checks held back every sentence it wrote about this data. Counts shown elsewhere on this page are read straight from the data.";
 
 const RECIPE_LINK = /^\/data\/([^/]+)\/recipes\/([^/?#]+)/;
 
@@ -197,7 +197,7 @@ function Learnt({ items, phone }: { items: BriefItem[]; phone: boolean }) {
   return (
     <div className="brief-section" aria-label="Learnt">
       <h3 className="brief-heading">CEAP learnt</h3>
-      {items.length === 0 || items.every((i) => i.text === LEARNT_NONE_STORED)
+      {items.length === 0 || items.every((i) => LEARNT_NONE_STORED.includes(i.text))
         ? <p>{LEARNT_NONE}</p>
         : <Numbered items={items.slice(0, 3)} phone={phone} draw={(i) => <LearntItem key={i.text} item={i} />} />}
     </div>

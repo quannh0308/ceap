@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
+	"regexp"
 	"strings"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
@@ -31,8 +32,16 @@ func modelViewHits(row *gen.ModelRow, v *gen.ModelView) []string {
 	if words := verdictWords(v); words != "" && !strings.Contains(row.Verdict, words) {
 		hits = append(hits, fmt.Sprintf("The Models row of %q does not say how it does against its baseline (%s).", name, words))
 	}
+	if words := verdictWords(v); words != "" && !namesSource(row.Verdict) {
+		hits = append(hits, fmt.Sprintf("The Models row of %q shows numbers (%s) without the model they come from.", name, words))
+	}
 	return hits
 }
+
+var modelSource = regexp.MustCompile(`(?i)\b(these numbers are from|live model|its newest model|model (version )?\d+)\b`)
+
+// namesSource says whether a row's words name the model its numbers come from.
+func namesSource(verdict string) bool { return modelSource.MatchString(verdict) }
 
 // verdictWords is the measure sentence of a page's verdict against a baseline, "" when it has none.
 func verdictWords(v *gen.ModelView) string {

@@ -66,7 +66,7 @@ func (s *Server) ListModels(ctx context.Context, req gen.ListModelsRequestObject
 	if internal {
 		folded = nil
 	}
-	out := gen.ModelList{Items: nameApart(s.convertModelRows(ctx, shown))}
+	out := gen.ModelList{Items: s.sourceModelRows(ctx, nameApart(s.convertModelRows(ctx, shown)))}
 	foldedItems := s.convertModelRows(ctx, folded)
 	for i := range foldedItems {
 		foldedItems[i].Folded, foldedItems[i].FoldReason = ptrOf(true), optional(foldReason(&folded[i], live))

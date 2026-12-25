@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/plain"
 	"github.com/quannh0308/ceap/services/internal/platform/api/gen"
 )
 
@@ -19,8 +20,11 @@ func stateWords(r mr.Recipe, live *gen.RecipeLive, runs []gen.RecipeRun, m model
 	if live == nil {
 		return "Not live yet: it runs only after you accept it."
 	}
+	if why, failed := newestLearnFailure(runs); failed {
+		return "Live, but its newest learn run failed: " + why
+	}
 	if judge, failed := latestJudge(runs); failed {
-		return "Live, but its latest model did not pass its check: " + judgeReason(judge)
+		return "Live, but its latest model" + runSource(newestLearnRun(runs)) + " did not pass its check: " + judgeReason(judge)
 	}
 	if m.failed != "" {
 		return "Live, no model in use yet: CEAP learned a model once, and it did not pass its checks: " + reasonWords(strings.TrimSuffix(m.failed, ".")) + "."
@@ -35,6 +39,60 @@ func stateWords(r mr.Recipe, live *gen.RecipeLive, runs []gen.RecipeRun, m model
 		model = "no trained model yet"
 	}
 	return fmt.Sprintf("Live: version %d, %s.", live.RecipeVersion, model) + measureVerdictWords(runs)
+}
+
+// newestLearnFailure is why the newest finished learn run failed, in words, for any engine: the run's own error, else
+// the sentence of the block that failed, else that it recorded no reason.
+func newestLearnFailure(runs []gen.RecipeRun) (string, bool) {
+	newest := newestLearnRun(runs)
+	if newest == nil || newest.State != mr.RunFailed {
+		return "", false
+	}
+	why := derefText(newest.Error)
+	for _, b := range newest.Blocks {
+		if why == "" && b.State == mr.RunFailed && b.Sentence != nil {
+			why = *b.Sentence
+		}
+	}
+	why = strings.TrimSuffix(plain.Text(strings.TrimSpace(why)), ".")
+	if why == "" {
+		return "it recorded no reason.", true
+	}
+	return lowerFirst(why) + ".", true
+}
+
+// runSource names the model a learn run trained and the day it ran, as every number a page quotes from that run
+// says where it comes from: " (model 5, learned on 25 December 2026)", or "" for a run that records neither.
+func runSource(r *gen.RecipeRun) string {
+	if r == nil {
+		return ""
+	}
+	var parts []string
+	if r.ModelVersion != nil && *r.ModelVersion > 0 {
+		parts = append(parts, fmt.Sprintf("model %d", *r.ModelVersion))
+	}
+	if r.StartedAt != nil {
+		parts = append(parts, "learned on "+r.StartedAt.UTC().Format("2 January 2006"))
+	}
+	if len(parts) == 0 {
+		return ""
+	}
+	return " (" + strings.Join(parts, ", ") + ")"
+}
+
+// newestLearnRun is the newest learn run that has finished.
+func newestLearnRun(runs []gen.RecipeRun) *gen.RecipeRun {
+	var newest *gen.RecipeRun
+	for i := range runs {
+		r := &runs[i]
+		if r.Flow != mr.FlowTrain || r.State == "running" || r.State == "waiting" || r.Mode == "single" {
+			continue
+		}
+		if newest == nil || r.StartedAt != nil && newest.StartedAt != nil && r.StartedAt.After(*newest.StartedAt) {
+			newest = r
+		}
+	}
+	return newest
 }
 
 // judgeReason is a judge line without its pass or fail lead and its tail, as a state line quotes it.

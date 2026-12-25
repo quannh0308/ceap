@@ -86,6 +86,8 @@ type Picked struct {
 	// FamilyProfile is the family's customer table to profile besides the story table, when the story is another table.
 	FamilyProfile *FamilyProfile `json:"familyProfile,omitempty"`
 	entities      int64
+	// noTime says why the finders read no time on this table, by the columns it has.
+	noTime string
 }
 
 // PlanOf is the cube plan the finders read for one table: its own shape, else the customer snapshot its label makes,
@@ -111,6 +113,7 @@ func Pick(in Input) Picked {
 		p.NotRun = notRun(p)
 		return p
 	}
+	p.noTime = noTimeWords(in.Table)
 	hours, timed := history(in.Table, in.Plan)
 	p.Weeks = int(hours / hoursPerWeek)
 	if in.Plan.Shape == cube.ShapeMeasure {
@@ -155,7 +158,7 @@ func (p *Picked) skip(finder, reason string) {
 func (p *Picked) pickForecast(timed bool) {
 	switch {
 	case !timed:
-		p.skip(Forecast, "No forecast: this data has no time column.")
+		p.skip(Forecast, "No forecast: "+p.noTime+".")
 	case p.Weeks < BaselineWeeks:
 		p.skip(Forecast, fmt.Sprintf("No forecast: %s of data, a forecast needs %d.", weeks(p.Weeks), BaselineWeeks))
 	default:
@@ -185,7 +188,7 @@ func (p *Picked) pickAnomalies(timed bool, hours float64) {
 	perDay := int64(float64(p.Rows) / days)
 	switch {
 	case !timed:
-		p.skip(Anomalies, "No unusual days: this data has no time column.")
+		p.skip(Anomalies, "No unusual days: "+p.noTime+".")
 	case perDay < SeriesRows:
 		p.skip(Anomalies, fmt.Sprintf("No unusual days: about %d rows a day, a series needs %d.", perDay, SeriesRows))
 	default:
@@ -207,7 +210,7 @@ func (p *Picked) pickAnomalies(timed bool, hours float64) {
 func (p *Picked) pickChanges(timed bool) {
 	switch {
 	case !timed:
-		p.skip(Changes, "No change finder: this data has no time column.")
+		p.skip(Changes, "No change finder: "+p.noTime+".")
 	case p.Weeks < ChangePoints:
 		p.skip(Changes, fmt.Sprintf("No change finder: %s of data, it needs %d.", weeks(p.Weeks), ChangePoints))
 	default:
@@ -229,9 +232,25 @@ func (p *Picked) pickMeasure(timed bool, plan cube.Plan) {
 		p.TimeAnomaly = true
 		p.Run = append(p.Run, Anomalies)
 	} else {
-		p.skip(Anomalies, "No unusual days: this data has no time column.")
+		p.skip(Anomalies, "No unusual days: "+p.noTime+".")
 	}
 	p.pickChanges(timed)
+}
+
+// noTimeWords says why a table gives the finders no time to read, true to its columns: no time column at all, or
+// date columns that each mark one moment of a row (when a subscriber joined or left), not readings over time.
+func noTimeWords(t business.Table) string {
+	var dates []string
+	for i := range t.Columns {
+		ty := strings.ToLower(t.Columns[i].Type)
+		if strings.Contains(ty, "date") || strings.Contains(ty, "timestamp") {
+			dates = append(dates, strings.ReplaceAll(t.Columns[i].Name, "_", " "))
+		}
+	}
+	if len(dates) == 0 {
+		return "this data has no time column"
+	}
+	return fmt.Sprintf("its date columns (%s) each mark one moment of a row, not a series of events over time", strings.Join(dates, ", "))
 }
 
 func placeWord(n int64) string {
@@ -250,7 +269,14 @@ func (p *Picked) pickEntity(t business.Table, plan cube.Plan) {
 		return
 	}
 	p.Entity, p.EntityKind, p.entities = col, kind, max(c.DistinctCount, 1)
-	p.Personal = kind != "zone" && kind != "template"
+	p.Personal = PersonalProfiles(plan.Shape)
+}
+
+// PersonalProfiles says whether a table of this shape keeps its entity profiles in the personal store: every entity
+// but a trip table's zone and a log table's template points at a person. A recipe job reads the shared lake only, so a
+// recipe that reads such profiles cannot run.
+func PersonalProfiles(shape string) bool {
+	return shape != cube.ShapeTrip && shape != cube.ShapeLog
 }
 
 func entityColumn(t business.Table, plan cube.Plan) (col, kind string) {

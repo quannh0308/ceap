@@ -32,7 +32,7 @@ func newLabelFixture(t *testing.T) (Deps, *memBlobs, *recordingBrain) {
 	cat.sets["paysim"] = d
 	q := deps.Questions.(*memQuestions)
 	st := q.items["paysim"]
-	st.Result.Labels = []business.Label{{Dataset: "paysim", Column: "isFraud", Positive: "1", Positives: 57, Rows: 5000, Rule: "isFlaggedFraud"}}
+	st.Result.Labels = []business.Label{{Dataset: "paysim", Column: "isFraud", Positive: "1", Positives: 1000, Rows: 5000, Rule: "isFlaggedFraud"}}
 	q.items["paysim"] = st
 	blobs, jobs := &memBlobs{items: map[string][]byte{}}, &recordingBrain{}
 	deps.DatasetVersions, deps.Profiles, deps.Datasets = cat, cat, cat

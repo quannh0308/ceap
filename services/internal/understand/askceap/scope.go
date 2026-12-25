@@ -165,6 +165,16 @@ type Scope struct {
 	RuleHash    string   `json:"-"`
 	Fingerprint string   `json:"-"`
 	DataDate    string   `json:"-"`
+	// DataDates are each table's latest date by its own time column, so an answer names the date of the table it read.
+	DataDates map[string]string `json:"-"`
+}
+
+// DateOf is the latest date of the data a table holds, by the table's own time column, else the scope's.
+func (s *Scope) DateOf(dataset string) string {
+	if d, ok := s.DataDates[dataset]; ok {
+		return d
+	}
+	return s.DataDate
 }
 
 func (s *Scope) table(name string) (*Table, bool) {

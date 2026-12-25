@@ -311,9 +311,9 @@ func forecastItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 		if !cube.ReadableSeries(p.Series) {
 			return Item{}, false
 		}
-		text := fmt.Sprintf("The forecast's highest %s ahead: %s on %s.", cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), p.At.Format("Mon 2 Jan 2006"))
+		text := fmt.Sprintf("The forecast's highest %s ahead: %s%s on %s.", cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), cube.UnitNote(p.Series), p.At.Format("Mon 2 Jan 2006"))
 		if past {
-			text = fmt.Sprintf("The forecast's highest %s is %s on %s; %s.", cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), p.At.Format("Mon 2 Jan"), pastSpan(p))
+			text = fmt.Sprintf("The forecast's highest %s is %s%s on %s; %s.", cube.ElementName(p.Series), cube.ReadingValue(p.Series, p.Value), cube.UnitNote(p.Series), p.At.Format("Mon 2 Jan"), pastSpan(p))
 		}
 		return Item{Finder: Forecast, Text: text, Chip: "Forecast, backtest", Link: link(Forecast)}, true
 	}
@@ -395,8 +395,8 @@ func anomaliesItem(out Outputs, names cube.ZoneNames) (Item, bool) {
 // readingFlags says the unusual days of a reading series; a reading that is zero on most days reads against its usual
 // value on a day it is not.
 func readingFlags(u *Unusual) string {
-	head := fmt.Sprintf("%s unusual %s; the largest: %s on %s, %s", number(float64(u.TimeFlags)), flagUnit("day", u.TimeFlags),
-		cube.ElementName(u.Series), u.At.Format("2 Jan 2006"), cube.ReadingValue(u.Series, u.Value))
+	head := fmt.Sprintf("%s unusual %s; the largest: %s on %s, %s%s", number(float64(u.TimeFlags)), flagUnit("day", u.TimeFlags),
+		cube.ElementName(u.Series), u.At.Format("2 Jan 2006"), cube.ReadingValue(u.Series, u.Value), cube.UnitNote(u.Series))
 	if u.Falls {
 		return fmt.Sprintf("%s, where a day with %s usually has %s.", head, cube.ElementName(u.Series), cube.ReadingValue(u.Series, u.Expected))
 	}

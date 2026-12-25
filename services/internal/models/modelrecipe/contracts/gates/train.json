@@ -1,0 +1,7 @@
+{
+  "description": "The counts a classify train step needs, read by the Go recipe filer and every check that says a label can be learned, and by the Python train step that refuses a window below them. Rows split by event time into train, calibration and test windows at the cut shares.",
+  "windowCuts": [0.6, 0.8],
+  "minTrainPositives": 500,
+  "minTrainNegatives": 500,
+  "minTestPositives": 100
+}

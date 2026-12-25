@@ -102,8 +102,10 @@ func markLabelState(x Facts, l *business.Label, a *Action, last string) string {
 		a.State, a.Blocked = StateBlocked, "Stopped: the model failed its checks, so nothing reads its scores"
 		last = "Stopped: the last model failed its checks (" + failed + "). No score is used until a model passes."
 	}
-	if !l.Learnable() {
-		a.State, a.Blocked = StateBlocked, fmt.Sprintf("%s positives, under %d, so CEAP cannot learn it yet", formatCount(l.Positives), business.MinLabelPositives)
+	_, refused := x.Refused[key]
+	_, failed := x.Failed[key]
+	if !l.Learnable() && !x.Accepted[key] && !refused && !failed {
+		a.State, a.Blocked = StateBlocked, l.Unlearnable()+", so CEAP cannot learn it yet"
 	}
 	return last
 }

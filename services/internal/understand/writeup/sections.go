@@ -49,7 +49,7 @@ func storyFrom(in *Inputs, main Table) string {
 		return ""
 	}
 	st := in.Tables[i]
-	return "Findings are from its " + count(st.Rows) + " " + plural(st.Noun, st.Rows) + " only."
+	return "Findings are from the " + count(st.Rows) + " " + plural(st.Noun, st.Rows) + " of " + tableWords(st.Name) + " only."
 }
 
 func fillCode(tmpl string, slots []Slot) string {
@@ -221,3 +221,6 @@ func versionName(in *Inputs, main Table) string {
 	}
 	return in.Name + " " + words
 }
+
+// tableWords is a table's id in words, as a brief names a table: weather_central_park reads "weather central park".
+func tableWords(name string) string { return strings.ReplaceAll(name, "_", " ") }

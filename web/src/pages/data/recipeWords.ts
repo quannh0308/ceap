@@ -158,7 +158,11 @@ function viewRecord(run: RecipeRun, rec: RecipeBlockState, block: BlockName): Bl
 
 function viewMissing(run: RecipeRun, block: BlockName, blocks: BlockName[]): BlockView {
   const firstMissing = blocks.find((b) => !run.blocks.some((x) => x.block === b));
-  return run.state === 'running' && firstMissing === block ? { state: 'running', run } : { state: 'ready' };
+  if (firstMissing !== block) return { state: 'ready' };
+  if (run.state === 'running') return { state: 'running', run };
+  const failedBlock = run.blocks.some((x) => x.state === 'failed');
+  if (run.state === 'failed' && !failedBlock) return { state: 'failed', run, reason: errorWords(run.error ?? 'This run failed and recorded no reason.') };
+  return { state: 'ready' };
 }
 
 /** viewBlock is a block's state, its newest run and that run's record of it, from the run records. */

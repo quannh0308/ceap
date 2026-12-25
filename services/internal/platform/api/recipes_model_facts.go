@@ -23,6 +23,8 @@ type modelFacts struct {
 	learned                   bool
 	// failed is why the outcome's model did not pass its checks, from the same card the Models page reads, or "".
 	failed string
+	// unlearnable is why the train gates refuse the recipe's label column today, or "".
+	unlearnable string
 }
 
 // modelFactsOf reads the facts for any recipe whose live pointer names no trained model of its own and whose train
@@ -32,7 +34,7 @@ func (s *Server) modelFactsOf(ctx context.Context, d RecipeDeps, f home.Family, 
 	if _, _, finder := finderOf(r); live == nil || live.ModelVersion != 0 || train.Model == "" || finder {
 		return modelFacts{}
 	}
-	m := modelFacts{outcome: train.Model, missing: missingData(ctx, d, r.RecipeID)}
+	m := modelFacts{outcome: train.Model, missing: missingData(ctx, d, r.RecipeID), unlearnable: labelRefusal(f, train.Model)}
 	if strings.Contains(train.Model, "@") {
 		if s.deps.Models.Registry == nil {
 			return modelFacts{}
@@ -94,9 +96,21 @@ func outcomeTable(f home.Family, name string, st brain.OutcomeState) string {
 	return ""
 }
 
+// labelRefusal is why the train gates refuse the label column a model learns, for a model named after a label, or "".
+func labelRefusal(f home.Family, model string) string {
+	for i := range f.Labels {
+		if l := f.Labels[i]; "label-"+l.Dataset+"-"+l.Column == model {
+			return l.Unlearnable()
+		}
+	}
+	return ""
+}
+
 // noModelWhy says in words why no model is in use for a recipe whose facts say none was learned for this data.
 func (m modelFacts) noModelWhy() string {
 	switch {
+	case m.unlearnable != "":
+		return "its train step refuses this label, " + m.unlearnable
 	case m.missing != "":
 		return strings.TrimSuffix(m.missing, ".")
 	case m.refused != "":
@@ -111,6 +125,9 @@ func stateHits(state string, m modelFacts) []string {
 	var hits []string
 	if m.outcome != "" && !m.learned && strings.Contains(state, "model CEAP learned") {
 		hits = append(hits, fmt.Sprintf("The state line says it uses the model CEAP learned for this data, but %s.", reasonWords(m.noModelWhy())))
+	}
+	if m.unlearnable != "" {
+		hits = append(hits, fmt.Sprintf("This recipe is live, but the train gates refuse its label (%s), so every run of it fails; the recipe filer no longer proposes such a recipe.", m.unlearnable))
 	}
 	if m.failed != "" && !strings.Contains(state, "did not pass") {
 		hits = append(hits, fmt.Sprintf("The Models page says this recipe's model did not pass its checks (%s), but its state line reads %q.", strings.TrimSuffix(m.failed, "."), state))

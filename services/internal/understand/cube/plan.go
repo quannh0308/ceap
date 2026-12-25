@@ -96,6 +96,8 @@ type Plan struct {
 	Places int64 `json:"places,omitempty"`
 	// PlaceName is the one place of a measurement table that has only one, such as its station id.
 	PlaceName string `json:"placeName,omitempty"`
+	// PlacesEstimated marks Places as the profile's estimate, said "about", when no exact count could be read.
+	PlacesEstimated bool `json:"-"`
 	// Year is the year the family's name gives, which a measurement story tells when the readings hold all of it.
 	Year int `json:"year,omitempty"`
 }

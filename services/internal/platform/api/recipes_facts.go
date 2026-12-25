@@ -11,6 +11,7 @@ import (
 	"github.com/quannh0308/ceap/services/internal/understand/askceap"
 	"github.com/quannh0308/ceap/services/internal/understand/business"
 	"github.com/quannh0308/ceap/services/internal/understand/cube"
+	"github.com/quannh0308/ceap/services/internal/understand/finders"
 	"github.com/quannh0308/ceap/services/internal/understand/findings"
 	"github.com/quannh0308/ceap/services/internal/understand/home"
 	"github.com/quannh0308/ceap/services/internal/understand/packs"
@@ -49,6 +50,18 @@ func factsOf(f home.Family) mr.Facts {
 		}
 	}
 	return facts
+}
+
+// personalProfiles are the family's tables whose entity profiles live in the personal store, by the finders' own rule.
+func personalProfiles(f home.Family) map[string]bool {
+	out := map[string]bool{}
+	for i := range f.Members {
+		t := f.Members[i].Table
+		if plan := finders.PlanOf(t); plan.Shape != "" && finders.PersonalProfiles(plan.Shape) {
+			out[t.Dataset] = true
+		}
+	}
+	return out
 }
 
 func tableUnits(units map[string][]string, t business.Table) []string {

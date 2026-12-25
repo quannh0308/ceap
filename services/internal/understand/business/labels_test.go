@@ -35,7 +35,7 @@ func TestFindLabelsPicksOneLabelPerTableAndMarksTheRuleFlag(t *testing.T) {
 }
 
 func TestFindLabelsPrefersARateBetweenTheBoundsWithoutAPack(t *testing.T) {
-	t1 := Table{Dataset: "subs", Rows: 1000, Columns: []dataset.ColumnProfile{twoValues("cancelled", "1", 900, 1000), twoValues("churned", "true", 120, 1000)}}
+	t1 := Table{Dataset: "subs", Rows: 10000, Columns: []dataset.ColumnProfile{twoValues("cancelled", "1", 9000, 10000), twoValues("churned", "true", 1200, 10000)}}
 	got := FindLabels(Group{Tables: []Table{t1}})
 	if len(got) != 1 || got[0].Column != "churned" || got[0].Positive != "true" || !got[0].Learnable() {
 		t.Fatalf("labels = %+v", got)

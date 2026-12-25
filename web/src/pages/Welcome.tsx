@@ -31,7 +31,7 @@ function DevSignIn({ onPasswordSignIn }: { onPasswordSignIn: PasswordSignIn }) {
     <form className="wl-dev-signin" aria-label="Dev sign-in" onSubmit={submit}>
       <label className="field">User<input name="username" autoComplete="username" value={username} onChange={(e) => setUsername(e.target.value)} required /></label>
       <label className="field">Password<input name="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required /></label>
-      <Button type="submit" variant="tonal" disabled={busy}>Sign in with password</Button>
+      <Button type="submit" disabled={busy}>Sign in with password</Button>
     </form>
   );
 }
@@ -47,7 +47,9 @@ export function Welcome({ onSignIn, onPasswordSignIn, error }: WelcomeProps) {
           <p className="wl-sub">{w.sub}</p>
           {error && <p role="alert">{error}</p>}
           <div className="wl-actions">
-            <Button onClick={onSignIn}>Sign in</Button>
+            {onPasswordSignIn
+              ? <Button variant="outlined" onClick={onSignIn}>Sign in with email</Button>
+              : <Button onClick={onSignIn}>Sign in</Button>}
             <a className="btn btn-outlined" href={demoUrl}>Try the demo</a>
           </div>
           <p className="wl-muted wl-note">{w.demoNote}</p>

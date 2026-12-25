@@ -68,7 +68,8 @@ three measured results are drawn as bars, dots and a timeline with their
 sources, the use case packs are tabs, and the safe-by-design facts link
 to their code. "Sign in" opens
 the sign-in page; on the dev stage a user and password form below it takes
-the short admin login (see [Install on AWS](07-install-on-aws.md)); "Try the demo" opens the README's instructions for the
+the short admin login, its "Sign in with password" button is the main one,
+and the hosted page's button reads "Sign in with email" (since fix round AY) (see [Install on AWS](07-install-on-aws.md)); "Try the demo" opens the README's instructions for the
 laptop demo, because the deployed site carries no demo data. The words
 come from `web/src/content/story.yaml`, the same file as the README's
 first section. This picture is from the dev stage.
@@ -263,7 +264,14 @@ page. Each page has its own address, so you can share a link to it.
   health with attention first, by name or by data. Models of hidden or test
   recipes fold away under "Test and hidden models", each with why. A model
   that a recipe's flows trained but no one accepted yet is listed as "Not
-  live". The model name opens **Models > model page**; the health chip opens
+  live". A live recipe that has trained no model yet is listed as "Not
+  trained yet" with why, for example its newest learn run's own error, so the
+  summary line counts it (since fix round AY). Every row says which model its
+  numbers come from ("These numbers are from model 1, the model CEAP learned
+  on its own for this data"); when a recipe trains the same model, the row
+  adds what that recipe trained since and its numbers, which are the numbers
+  the recipe page shows, and a recipe whose newest learn run failed says why.
+  The model name opens **Models > model page**; the health chip opens
   the model health page.
 - **Model page** (`/models/<ref>`, since fix round AX) answers for any model
   kind, from recorded training, gate and run outputs only: what it predicts
@@ -584,7 +592,16 @@ and the meanings form gains a **Kind of input** column. A profile that
 records no kind says "Kind of input: not recorded" and why. The recipe
 page's **How it learns** card names the learners, trainer, split,
 result against the baseline and winner of the last train run, or says
-the choice is not recorded yet and why.
+the choice is not recorded yet and why. Since fix round AY, a recipe's
+state line says "Live, but its newest learn run failed: ..." with the
+run's own reason when its newest learn run failed, on any engine, and a
+block a failed run never recorded shows that reason on the first block it
+did not reach, so no failed run reads as "Ready, Not run yet". A state
+line that quotes a model names it and its day ("its latest model (model 5,
+learned on 25 December 2026) did not pass its check"), and the judge's
+line says each condition in plain words with its number in brackets. The
+recipe list labels a live model's number "Live model error" only for a
+measure where lower is better.
 
 ![Questions CEAP asked about this data](images/gui/dataset-questions.png)
 

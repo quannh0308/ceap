@@ -40,6 +40,15 @@ def load(block: str, root: Traversable = CONTRACTS) -> dict[str, Any]:
     return doc
 
 
+def load_gates(name: str = "train", root: Traversable = CONTRACTS) -> dict[str, Any]:
+    """The counts a train step needs, from the one file the Go recipe filer and checks read too."""
+    doc: dict[str, Any] = json.loads((root / "gates" / f"{name}.json").read_text())
+    return doc
+
+
+TRAIN_GATES = load_gates()
+
+
 def load_envelope(root: Traversable = CONTRACTS) -> dict[str, Any]:
     doc: dict[str, Any] = json.loads((root / "envelope.json").read_text())
     return doc

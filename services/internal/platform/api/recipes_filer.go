@@ -200,7 +200,7 @@ func hasRecipes(ctx context.Context, d RecipeDeps, family string) (bool, error) 
 }
 
 // filerRules names the filer's own rules: a new rule set tries again a family it filed nothing for before.
-const filerRules = "rules:2"
+const filerRules = "rules:3"
 
 // versionsKey names the member data versions a filing read and the filer's rules, so new data or new rules let the
 // filer try again on a family that still has no recipe.
@@ -398,6 +398,9 @@ func filedID(name, family string) string {
 func (s *Server) fileOne(ctx context.Context, d RecipeDeps, f home.Family, r mr.Recipe) (refused string, err error) {
 	if why, err := s.acceptRefusal(ctx, f, r); why != "" || err != nil {
 		return why, err
+	}
+	if problems := mr.ProfileProblems(r, personalProfiles(f)); len(problems) > 0 {
+		return problems[0].Reason, nil
 	}
 	raw, err := toMap(r)
 	if err != nil {

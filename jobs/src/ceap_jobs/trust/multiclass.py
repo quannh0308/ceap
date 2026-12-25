@@ -5,10 +5,11 @@ from typing import Any
 import numpy as np
 from numpy.typing import NDArray
 
+from ceap_jobs.blocks.contract import TRAIN_GATES
 from ceap_jobs.trust.bins import CALIBRATION_BINS, DRAWS
 
-MIN_TRAIN = 500
-MIN_TEST = 100
+MIN_TRAIN = int(TRAIN_GATES["minTrainPositives"])
+MIN_TEST = int(TRAIN_GATES["minTestPositives"])
 MIN_VALUES = 3
 MAX_VALUES = 50
 OTHER = "other"

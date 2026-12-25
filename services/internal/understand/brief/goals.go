@@ -155,7 +155,7 @@ func labelGoals(f home.Family) []Goal {
 		o := Outcome{Name: "label-" + l.Dataset + "-" + l.Column, Label: home.LabelTitle(f, l), State: OutcomeCannotLearn,
 			Reason: "a label outcome is learned after a person accepts it", Examples: l.Rows, Positives: l.Positives, Basis: "profile"}
 		if !l.Learnable() {
-			o.Reason = fmt.Sprintf("%d positives, under %d, so it cannot be learned yet", l.Positives, business.MinLabelPositives)
+			o.Reason = l.Unlearnable() + ", so it cannot be learned yet"
 		}
 		g := Goal{ID: "learn-" + Slug(l.Column), Title: home.LabelTitle(f, l), Source: SourceData, Act: ActWatch, Outcome: o,
 			Facts: []string{home.DescribeLabel(f, l) + "."}, Columns: []string{l.Column},

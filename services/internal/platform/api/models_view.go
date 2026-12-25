@@ -113,6 +113,9 @@ func (s *Server) buildModelView(ctx context.Context, row *gen.ModelRow) gen.Mode
 		s.addProgramFacts(ctx, &v, row, absent)
 	default:
 		s.addLearnedFacts(ctx, &v, row, absent)
+		if v.Verdict != nil {
+			v.Verdict.Text = optionalText(strings.TrimSpace(derefText(v.Verdict.Text) + " " + learnedSource(row) + " " + s.recipeTrainedNote(ctx, row)))
+		}
 	}
 	if v.Kind == nil {
 		v.Kind = optionalText(kindClassifier)
@@ -654,6 +657,9 @@ func (s *Server) addRecipeFacts(ctx context.Context, v *gen.ModelView, row *gen.
 		var ok bool
 		if live, ok = newestTrained(ctx, d, rid); !ok {
 			absent["versions"] = "This recipe has trained no model yet."
+			why := strings.TrimPrefix(row.Verdict, "Not trained yet: ")
+			absent["verdict"] = "This model has not been trained yet: " + why
+			v.Verdict = &gen.ModelViewVerdict{State: ptrOf(gen.ModelViewVerdictStateNotTrained), Text: optionalText("Not trained yet: " + why)}
 			return
 		}
 	}

@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"log/slog"
 	"regexp"
@@ -29,6 +30,7 @@ func (s *Server) checkRecipePage(ctx context.Context, family, title string, out 
 		state = *out.State
 	}
 	hits := append(recipePageHits(out, w.units), stateHits(state, m)...)
+	hits = append(hits, s.refusedLiveHits(ctx, family, out)...)
 	if noun != "" && w.units != noun {
 		hits = append(hits, fmt.Sprintf("The recipe counts what it picks as %s, but the outcome it learns is about %s.", w.units, noun))
 	}
@@ -44,10 +46,40 @@ func (s *Server) checkRecipePage(ctx context.Context, family, title string, out 
 	}
 }
 
+// refusedLiveHits is CEAP's check that a live recipe still passes the save checks a new recipe must pass, so a rule
+// learned since its filing, such as what data its blocks can read, reaches the recipes CEAP filed before it.
+func (s *Server) refusedLiveHits(ctx context.Context, family string, out *gen.RecipeDetail) []string {
+	if out.Live == nil {
+		return nil
+	}
+	raw, err := json.Marshal(out.Recipe)
+	if err != nil {
+		return nil
+	}
+	r, err := mr.Parse(raw)
+	if err != nil {
+		return nil
+	}
+	f, _, err := s.loadFamily(ctx, family)
+	if err != nil {
+		return nil
+	}
+	var hits []string
+	for _, p := range slices.Concat(mr.Check(r, factsOf(f)), mr.ProfileProblems(r, personalProfiles(f))) {
+		if p.Field == "table" {
+			hits = append(hits, "The recipe is live, but the save checks now refuse it: "+p.Reason+".")
+		}
+	}
+	return hits
+}
+
 func recipePageHits(out *gen.RecipeDetail, noun string) []string {
 	hits := pageLeakHits(out, noun)
 	if judge, failed := latestJudge(out.Runs); out.Live != nil && failed && (out.State == nil || !strings.Contains(*out.State, "did not pass")) {
 		hits = append(hits, fmt.Sprintf("The recipe is live, but its latest model did not pass its check (%s), and its state line does not say so.", judge))
+	}
+	if why, failed := newestLearnFailure(out.Runs); out.Live != nil && failed && (out.State == nil || !strings.Contains(*out.State, "failed")) {
+		hits = append(hits, fmt.Sprintf("The recipe is live, but its newest learn run failed (%s), and its state line does not say so.", strings.TrimSuffix(why, ".")))
 	}
 	return append(hits, judgeConditionHits(out)...)
 }
@@ -59,7 +91,12 @@ type pageHits struct {
 	noun string
 	seen map[string]bool
 	hits []string
+	// logLinks says the page links the log of a job it ran, so a line may point there for its reason.
+	logLinks bool
 }
+
+// logsOnly is a line that gives its reason only as a pointer to the logs.
+var logsOnly = regexp.MustCompile(`(?i)\b(details|reason|more) (is |are )?in the logs\b|\bsee the logs\b`)
 
 func (p *pageHits) add(h string) {
 	if !p.seen[h] {
@@ -75,6 +112,9 @@ func (p *pageHits) line(where string, line *string) {
 	}
 	for _, l := range plain.PageLeaks(*line) {
 		p.add(fmt.Sprintf("The %s shows a %s, %q.", where, l.Kind, l.Text))
+	}
+	if logsOnly.MatchString(*line) && !p.logLinks {
+		p.add(fmt.Sprintf("The %s sends the reader to the logs for its reason, and the page links no log.", where))
 	}
 	p.units(where, *line)
 }

@@ -177,7 +177,7 @@ func labelOutcomes(f home.Family) []Outcome {
 		l := f.Labels[i]
 		reason := home.DescribeLabel(f, l) + "; accept the suggested action to learn it"
 		if !l.Learnable() {
-			reason = home.DescribeLabel(f, l) + fmt.Sprintf("; under %d positives, so it cannot be learned yet", business.MinLabelPositives)
+			reason = home.DescribeLabel(f, l) + "; " + l.Unlearnable() + ", so it cannot be learned yet"
 		}
 		out = append(out, Outcome{Name: "label-" + l.Dataset + "-" + l.Column, Label: home.LabelTitle(f, l), Entity: f.Noun(l.Dataset), Rule: l.Rule,
 			Pack: &PackOutcome{Via: ViaLabel, Reason: reason}})

@@ -41,7 +41,7 @@ func sentences(b []BlockSentence) []string {
 
 func TestAJudgeWithNoBarOfItsOwnSaysThePurposeBar(t *testing.T) {
 	r := loadRecipe(t, "retail-repeat-buyers")
-	if got := blockWords(r, BlockJudge); !strings.Contains(got, "calibration error is at most 0.05") {
+	if got := blockWords(r, BlockJudge); !strings.Contains(got, "calibration error at most 0.05") {
 		t.Errorf("classify judge with no bar: %q", got)
 	}
 	if got := blockWords(setBlock(r, BlockJudge, `{"bar":"auc >= 0.7"}`), BlockJudge); got != "" {

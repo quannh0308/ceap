@@ -665,6 +665,23 @@ Lane Q fills this.
 - **Self-check.** The Quality page of a family understood more than two hours ago (`FilerWindow`) with no listed recipe
   shows the issue `recipes-unfiled`, fixed by CEAP, with the filer's own reason: it never ran, it did not finish, or the
   save checks refused every proposal (each named).
+- **One train gate for Go and Python (fix round AY).** The counts a classify train step needs live in one file,
+  `services/internal/models/modelrecipe/contracts/gates/train.json`: the window cuts (0.6 and 0.8), 500 positives and
+  500 negatives in the train window, and 100 positives in the test window. The Python train step reads it through
+  `ceap_jobs.blocks.contract.TRAIN_GATES` (`brain/outcome.py`, `trust/multiclass.py`). The Go side reads it through the
+  package `modelrecipe/contracts/gates`: `business.Label.Learnable` and `Unlearnable` ask whether each window is expected
+  to reach the gate when the rows spread over time as the windows cut them. So the filer never proposes a label that
+  the train step must refuse, and every surface that says a label can or cannot be learned gives the same reason, for
+  example "400 positives of 5,000 rows: its train window would hold about 240 positives and 2,760 negatives, and
+  training needs 500 of each". Before this round the Go gate was 50 positives in all.
+- **A recipe reads only data its job can reach (fix round AY).** A group recipe on table columns reads its table's
+  entity profiles (`modelrecipe.ReadsProfiles`). A table whose entities are people keeps its profiles in the personal
+  store (`finders.PersonalProfiles`, the same rule the finders' pick uses), and the recipe job reads the shared lake
+  only, by design. `modelrecipe.ProfileProblems` refuses such a recipe with that reason, on the filer's path
+  (`fileOne`), on a person's save (`runProblems`) and in the recipe page check, so the filer files it as refused. The groups finder still shows the groups.
+- **A live recipe that the save checks now refuse (fix round AY).** The recipe page check (`refusedLiveHits`) runs the
+  save checks again on a live recipe and records a Quality issue when they refuse it, so a rule learned after a recipe
+  was filed reaches that recipe too. The same page check records a live recipe whose label the train gate refuses.
 
 ### Proofs (lane P)
 

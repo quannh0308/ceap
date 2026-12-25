@@ -80,11 +80,11 @@ func TestTheReadingsStoryNamesTheYearsExtremesRainSnowAndTheDecades(t *testing.T
 		texts[s.ID] = s.Text
 	}
 	want := map[string]string{
-		"kinds":     "Readings of 5 kinds from 1 Jan 1869 to 11 Dec 2026; the most kept: rain 25.9%",
-		"extremes":  "In 2025 the hottest 3 days in a row, 22 Jun to 24 Jun, averaged 35.4 °C max; the hottest day was 23 Jun at 36.1 °C and the coldest night 22 Jan at -13.9 °C.",
-		"days_prcp": "Rain fell on 2 of 3 days in 2025, 15.5 mm in all; the wettest day was 2 Mar with 12.5 mm.",
-		"days_snow": "Snow fell on 1 of 2 days in 2025, 59 mm in all; the most on one day was 59 mm on 2 Feb.",
-		"decades":   "The daily max temperature averaged 15.0 °C in the 1870s and 17.5 °C in the 2010s, 2.5 °C higher.",
+		"kinds":     "Readings of 5 kinds from 1 Jan 1869 to 11 Dec 2026 at station USW00094728; the most kept: rain 25.9%",
+		"extremes":  "In 2025 at station USW00094728 the hottest 3 days in a row, 22 Jun to 24 Jun, averaged 35.4 °C max; the hottest day was 23 Jun at 36.1 °C and the coldest night 22 Jan at -13.9 °C.",
+		"days_prcp": "Rain fell on 2 of 3 days in 2025 at station USW00094728, 15.5 mm in all; the wettest day was 2 Mar with 12.5 mm.",
+		"days_snow": "Snow fell on 1 of 2 days in 2025 at station USW00094728, 59 mm in all; the most on one day was 59 mm on 2 Feb.",
+		"decades":   "The daily max temperature at station USW00094728 averaged 15.0 °C in the 1870s and 17.5 °C in the 2010s, 2.5 °C higher.",
 	}
 	for id, w := range want {
 		if !strings.HasPrefix(texts[id], w) {
