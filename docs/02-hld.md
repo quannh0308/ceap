@@ -1878,7 +1878,7 @@ Lane Q fills this.
   Anything else, whatever its shape (a Python, Java, py4j or Go SDK error, a shell exit code, any other text), reads
   "A step stopped on an error CEAP did not expect while it <step>, so the run failed ..." (`plain.UnexpectedWords`),
   and an access denial in any layer's words reads "CEAP could not read <table> version <n>, which the <block> step
-  reads: access to it was denied ..." (`plain.DeniedWords`). The runner writes the raw text to its log ("recipe run
+  reads: access to it was denied ..." (`plain.DeniedWords`; the table's version is named when the block pins one). The runner writes the raw text to its log ("recipe run
   failed on a raw error"; `classify` logs a raw Go error the same way). `plain.Failure` applies the same rule when a
   stored run is read, so rows written before the rule read in words with no stored row edited. `plain.Scrub`, run by
   `plain.Text` on every shown line and on save problems, takes out SDK response dumps, ARNs, account ids, request
@@ -1886,6 +1886,18 @@ Lane Q fills this.
   cause (a SageMaker or Lambda error dump) is worded by `failure_words` in `blocks/judge_step.py` before the candidate
   row, the card and the judge sentence are written, and an endpoint call that fails at save or upload says why in
   words (`endpointcall.callWords`), with the AWS text in the log.
+- **One read rule for every reply.** `withOwnerWords` wraps the whole API handler, so every JSON reply of every route,
+  including routes added later, passes through it: the fields that carry the owner's words (`reason`, `sentence`,
+  `words`, `error`, `why`, `message`, `note`, `failure`, `cause`, `detail`, at any depth) go through `plain.Scrub`.
+  That covers `GET .../runs/{runId}/blocks/{block}`, which returns a stored block output (candidate reasons, judge
+  sentences, `data.sentence`), and error replies such as a 404 that names a store key. `plain.Scrub` rewords, in a
+  line of CEAP's words, the clause that holds SDK or runtime text (an exception or error class name, the SDKs'
+  `(Service: ...)`, `Error Code:`, `operation error`, `api error`, botocore's `An error occurred (`, a traceback,
+  py4j, `[Errno n]`) by its kind: "AWS asked CEAP to slow down", "access was denied", "something it needs was not
+  found", or "an error CEAP did not expect". CEAP's words before the clause stay, so "own-fit on sagemaker: Rate
+  exceeded (Service: AmazonSageMaker ...)" reads "own-fit on sagemaker: AWS asked CEAP to slow down, so it can run
+  again later". A Go block's worded error is scrubbed before it is stored, so a marked message that wraps an AWS
+  call's error (`the block job wrote no output: <S3 error>`) is stored in words too.
 
 #### Proofs (lane P)
 

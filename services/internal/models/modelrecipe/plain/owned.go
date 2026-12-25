@@ -29,7 +29,7 @@ func Failure(s string) string {
 	}
 	words, ok := Owned(s)
 	switch {
-	case ok && !Denied(words):
+	case ok:
 		words = blankName.ReplaceAllString(Scrub(words), "a $1 with no name")
 		return Text(strings.ToUpper(words[:1]) + words[1:])
 	case Denied(s):
@@ -61,8 +61,9 @@ func Owned(s string) (string, bool) {
 func Worded(s, step, data string) (words string, raw bool) {
 	w, ok := Owned(s)
 	switch {
-	case ok && !Denied(w):
-		return Scrub(strings.TrimSpace(s)), false
+	case ok:
+		s = strings.TrimSpace(s)
+		return s[:len(s)-len(w)] + Scrub(w), false
 	case Denied(s):
 		return DeniedWords(data), true
 	}
@@ -100,6 +101,7 @@ var scrubs = []struct {
 }{
 	{regexp.MustCompile(`\{[^{}]*"(?:SdkResponseMetadata|ResultMetadata|TrainingJobStatus|FailureReason|errorMessage)"[\s\S]*\}`), "(details in the logs)"},
 	{regexp.MustCompile(`arn:aws[a-z-]*:[^\s"',;)]+`), "an AWS resource"},
+	{regexp.MustCompile(`s3a?://[^\s"',;)]+`), "a file in the stage's bucket"},
 	{regexp.MustCompile(`(?i)\b(?:extended )?(?:request ?id|host ?id)\s*[:=]\s*[^,;)\s]+`), ""},
 	{regexp.MustCompile(`\b\d{12}\b`), "this account"},
 	{regexp.MustCompile(`(?:/tmp|/var|/home|/opt|/usr|/local|/mnt)/[^\s'",;)]+`), "a file"},
@@ -112,10 +114,59 @@ var (
 	tidyEnd    = regexp.MustCompile(`[,:]\s*(;|$)`)
 )
 
-// Scrub takes out of a line what only a log should hold: SDK response dumps, ARNs, account ids, request ids, file
-// paths, store keys and decoder errors. The rest of the line stays as written.
+// sdkText is where an SDK or runtime error starts inside a line: an exception or error class name, the Java and Go
+// SDKs' service, status and error-code fields, a botocore "An error occurred (...)", a traceback or py4j.
+var sdkText = regexp.MustCompile(`\(Service: |\b(?:Error|Status) Code:|\boperation error \w|\bhttps response error\b|\bapi error \w|` +
+	`\b[A-Za-z]+Exception\b|\b[A-Z][a-z]+(?:[A-Z][a-z]+)*Error\b|\bAn error occurred \(|Traceback \(most recent|\bpy4j\.|\[Errno \d+\]`)
+
+var clauseEnd = regexp.MustCompile(`(?:^|: |; )`)
+
+// sdkWords is a raw SDK or runtime clause in words, by its kind.
+func sdkWords(clause string) string {
+	c := strings.ToLower(clause)
+	switch {
+	case strings.Contains(c, "throttl") || strings.Contains(c, "rate exceeded") || strings.Contains(c, "slow down"):
+		return "AWS asked CEAP to slow down, so it can run again later"
+	case Denied(clause):
+		return "access was denied; the stage owner can check the job's access"
+	case strings.Contains(c, "not found") || strings.Contains(c, "nosuch") || strings.Contains(c, "does not exist") || strings.Contains(c, "no such file"):
+		return "something it needs was not found; the stage's logs have the details"
+	}
+	return "an error CEAP did not expect; the stage's logs have it"
+}
+
+// reword replaces, in a line of CEAP's own words, the clause that holds SDK or runtime text with that clause's kind
+// in words: "own-fit on sagemaker: Rate exceeded (Service: ...)" reads "own-fit on sagemaker: AWS asked CEAP to slow
+// down, so it can run again later". CEAP's words before the clause stay.
+func reword(s string) string {
+	loc := sdkText.FindStringIndex(s)
+	if loc == nil {
+		return s
+	}
+	start := 0
+	for _, m := range clauseEnd.FindAllStringIndex(s[:loc[0]], -1) {
+		start = m[1]
+	}
+	return s[:start] + sdkWords(s[start:])
+}
+
+// Scrub takes out of a line what only a log should hold: a clause of SDK or runtime error text (reworded by its kind),
+// SDK response dumps, ARNs, account ids, request ids, file paths, store keys and decoder errors, and the marks CEAP's
+// code writes. The rest of the line stays as written.
 func Scrub(s string) string {
-	for _, r := range scrubs {
+	for again := true; again; {
+		again = false
+		for _, m := range ownedMarks {
+			if rest, ok := strings.CutPrefix(strings.TrimSpace(s), m); ok {
+				s, again = rest, true
+			}
+		}
+	}
+	for _, r := range scrubs[:1] {
+		s = r.re.ReplaceAllString(s, r.with)
+	}
+	s = reword(s)
+	for _, r := range scrubs[1:] {
 		s = r.re.ReplaceAllString(s, r.with)
 	}
 	s = tidyColons.ReplaceAllString(s, ": ")

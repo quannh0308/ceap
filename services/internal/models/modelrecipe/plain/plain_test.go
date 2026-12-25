@@ -244,3 +244,24 @@ func TestCEAPsOwnWordedFailuresPassThroughUnchanged(t *testing.T) {
 		t.Errorf("a worded failure kept a decoder error: %q", got)
 	}
 }
+
+// TestAMarkedMessageNeverCarriesSDKText: CEAP's words that wrap an AWS call's error keep CEAP's words and read the
+// wrapped error by its kind, whatever SDK or runtime wrote it.
+func TestAMarkedMessageNeverCarriesSDKText(t *testing.T) {
+	raw := regexp.MustCompile(`arn:aws|\d{12}|/tmp/|s3://|RequestID|Request ID|Exception|[A-Z][a-z]+Error\b|\(Service: |Error Code:|operation error|api error`)
+	for marked, keep := range map[string]string{
+		"permanent: the block job wrote no output: operation error S3: GetObject, https response error StatusCode: 404, RequestID: X, api error NoSuchKey":        "the block job wrote no output: something it needs was not found",
+		"permanent: the lake query failed: InvalidRequestException: line 1:8: Column 'x' cannot be resolved":                                                      "the lake query failed: an error CEAP did not expect",
+		"BlockError: own-fit on sagemaker: Rate exceeded (Service: AmazonSageMaker; Status Code: 400; Error Code: ThrottlingException; Request ID: 9f)":           "own-fit on sagemaker: AWS asked CEAP to slow down",
+		"permanent: side input pairs: operation error DynamoDB: GetItem, AccessDeniedException: User: arn:aws:sts::592791080864:assumed-role/r is not authorized": "side input pairs: access was denied",
+		"refused: recipe version 1 cannot be read: RECIPE#x/VERSION#000001: not found":                                                                            "recipe version 1 cannot be read",
+	} {
+		got := plain.Failure(marked)
+		if raw.MatchString(got) || !strings.Contains(strings.ToLower(got), strings.ToLower(keep)) {
+			t.Errorf("%q read %q, want it to keep %q", marked, got, keep)
+		}
+		if line := plain.Text(marked); raw.MatchString(line) {
+			t.Errorf("a shown line kept SDK text: %q", line)
+		}
+	}
+}

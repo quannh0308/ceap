@@ -122,7 +122,8 @@ does not change ([spec](.kiro/specs/51-learn-from-any-kind-of-data/requirements.
   refused later for a block version that was never stored, a data version that is not its table's current one, a
   missing time column, a column its table lacks or holds the wrong type for, or a missing required setting; a stored recipe that cannot run says why in its checks, and an S3
   access denial reads as an access problem with the data named; only words CEAP wrote reach the owner, and any
-  other job error, of any shape, reads as an unexpected error of its step with the raw text kept in the logs.
+  other job error, of any shape, reads as an unexpected error of its step with the raw text kept in the logs; every
+  API reply, block outputs included, passes through the same read rule.
 - Input kinds and object sets (built 2026-12-25): the profile tags each column `tabular`, `text`, `image` or `video`
   from its values and, for S3 objects, from their first bytes, and names the event-time column when one has 20 days;
   a folder of images or clips loads in place as a table, from a listing, a manifest or video segment rows, with sizes,

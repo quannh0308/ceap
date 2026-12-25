@@ -917,6 +917,7 @@ func (s *Server) GetRecipeBlockOutput(ctx context.Context, req gen.GetRecipeBloc
 		if err := json.Unmarshal(raw, &out); err != nil {
 			return nil, err
 		}
+		OwnerWords(out)
 		return gen.GetRecipeBlockOutput200JSONResponse(out), nil
 	}
 	return nil, fmt.Errorf("block %s of run %s: %w", req.Block, req.RunId, mr.ErrNotFound)

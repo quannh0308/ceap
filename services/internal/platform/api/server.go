@@ -220,7 +220,7 @@ func NewHandler(g access.Guarded) http.Handler {
 		}
 	}
 	strict := gen.NewStrictHandlerWithOptions(g, middlewares, options)
-	return withCostFamily(withRawBody(gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{ErrorHandlerFunc: writeRequestError})))
+	return withCostFamily(withOwnerWords(withRawBody(gen.HandlerWithOptions(strict, gen.StdHTTPServerOptions{ErrorHandlerFunc: writeRequestError}))))
 }
 
 func (s *Server) GetHealth(_ context.Context, _ gen.GetHealthRequestObject) (gen.GetHealthResponseObject, error) {
