@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"log/slog"
 	"maps"
 	"slices"
 	"time"
@@ -337,8 +336,7 @@ func classify(err error) error {
 			return &BlockTransient{Words: err.Error()}
 		}
 	}
-	slog.Error("a recipe block failed on a raw error", "error", err.Error())
-	return &BlockPermanent{Words: plain.UnexpectedWords("")}
+	return &BlockPermanent{Words: plain.UnexpectedWords(""), Cause: err.Error()}
 }
 
 // Store is the recipe store of the runner that runs this block.

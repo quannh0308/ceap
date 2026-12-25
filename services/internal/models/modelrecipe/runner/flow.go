@@ -44,9 +44,10 @@ func (r *Runner) finish(ctx context.Context, req Request) (Response, error) {
 			data = r.deniedData(ctx, req.Input)
 		}
 		var wasRaw bool
-		words, wasRaw = plain.Worded(raw, r.failedBlock(ctx, req.Input), data)
-		if wasRaw {
-			slog.ErrorContext(ctx, "recipe run failed on a raw error", "recipe", req.Input.RecipeID, "run", req.Input.RunID, "flow", req.Input.Flow, "error", raw)
+		block := r.failedBlock(ctx, req.Input)
+		words, wasRaw = plain.Worded(raw, block, data)
+		if wasRaw || plain.Scrub(raw) != raw {
+			slog.ErrorContext(ctx, "recipe run failed on a raw error", "recipe", req.Input.RecipeID, "run", req.Input.RunID, "flow", req.Input.Flow, "block", block, "error", raw)
 		}
 	}
 	if err := r.Store.FinishRun(ctx, req.Input, state, words); err != nil {

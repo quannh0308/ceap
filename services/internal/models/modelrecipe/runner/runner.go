@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"maps"
 	"slices"
 	"time"
@@ -175,7 +176,21 @@ type BlockTransient struct{ Words string }
 
 func (e *BlockTransient) Error() string { return "transient: " + e.Words }
 
-type BlockPermanent struct{ Words string }
+// BlockPermanent is a block's worded error. Words may wrap raw text (an AWS call's error, a decoder's); Error scrubs
+// it for the owner, and Handle writes the raw text to the stage's log first. Cause is the raw error behind words CEAP
+// chose itself (classify's unexpected-error sentence), logged the same way.
+type BlockPermanent struct {
+	Words string
+	Cause string
+}
+
+// RawText is the full text of the error as no owner sees it: its cause, or its words before the scrub.
+func (e *BlockPermanent) RawText() string {
+	if e.Cause != "" {
+		return e.Cause
+	}
+	return e.Words
+}
 
 // Error is the block's worded error as it is stored and passed on, scrubbed of what only a log should hold, so a
 // worded message that wraps an AWS call's error never carries its SDK text, keys or ids.
@@ -190,6 +205,27 @@ type SlotsBusy struct{}
 func (*SlotsBusy) Error() string { return mr.ErrNoSlot.Error() }
 
 func (r *Runner) Handle(ctx context.Context, req Request) (Response, error) {
+	resp, err := r.handle(ctx, req)
+	logRaw(ctx, req, err)
+	return resp, err
+}
+
+// logRaw writes, once per failed op, the full raw text of a block error whose owner words were scrubbed or chosen by
+// CEAP, with the run and block, so "the stage's logs have the details" is always true.
+func logRaw(ctx context.Context, req Request, err error) {
+	var p *BlockPermanent
+	if !errors.As(err, &p) {
+		return
+	}
+	raw := p.RawText()
+	if p.Cause == "" && plain.Scrub(raw) == raw {
+		return
+	}
+	slog.ErrorContext(ctx, "recipe block failed; the owner reads it in words", "recipe", req.Input.RecipeID, "run", req.Input.RunID,
+		"flow", req.Input.Flow, "block", req.Block, "op", req.Op, "error", raw)
+}
+
+func (r *Runner) handle(ctx context.Context, req Request) (Response, error) {
 	switch req.Op {
 	case OpStart:
 		return r.start(ctx, req)
