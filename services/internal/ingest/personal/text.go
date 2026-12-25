@@ -206,7 +206,7 @@ func (r textRule) standsAlone(text, kind string, start, end int) bool {
 	if r.Check != "number" || (!before && !after) {
 		return true
 	}
-	return !(before && after) && kind == "phone" && strings.ContainsRune("0+(", rune(text[start]))
+	return (!before || !after) && kind == "phone" && strings.ContainsRune("0+(", rune(text[start]))
 }
 
 func isLetter(c byte) bool { return (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z') }

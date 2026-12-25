@@ -1417,7 +1417,7 @@ Lane K fills this.
   pair is a phone when its written shape says so: a leading `+` with 8 to 15 digits, a leading `00` with 10 to 17, a
   leading trunk `0` with 9 to 12 digits (10 to 11 when written without separators), or 10 to 11 digits written in 2
   to 5 groups of 2 to 5 digits. A number may touch letters on one side (`call07700900123`) only as a phone with a
-  trunk `0` or `+`; with letters on both sides it is part of an ID such as a hash. The search resumes right after each
+  trunk `0` or `+`; with letters on both sides it is part of an ID such as a hash (so `TsCs0871...Win` stays). The search resumes right after each
   found value, so two values side by side are both found, and a trailing 1-2 digit fraction (a price glued on) is
   tried off. Known limit: a number with a country code but no `+` (`447700900123`) stays unmasked, because without a
   country list it cannot be told from an ID. A date with a 4-digit year and doubled separators are never phones. When a run holds
