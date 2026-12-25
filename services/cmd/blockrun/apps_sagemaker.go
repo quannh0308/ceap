@@ -26,8 +26,11 @@ import (
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 	"github.com/quannh0308/ceap/services/internal/platform/app"
+	"github.com/quannh0308/ceap/services/internal/platform/org"
+	"github.com/quannh0308/ceap/services/internal/platform/prices"
 )
 
 const (
@@ -194,9 +197,10 @@ type roleAPI interface {
 	EnsureRole(ctx context.Context, path, name, trust, boundary, policy string) error
 }
 
-// objectCopier copies one exported window into the install's prefix.
+// objectCopier copies the exported windows into the install's prefix.
 type objectCopier interface {
 	CopyObject(ctx context.Context, in *s3.CopyObjectInput, opts ...func(*s3.Options)) (*s3.CopyObjectOutput, error)
+	ListObjectsV2(ctx context.Context, in *s3.ListObjectsV2Input, opts ...func(*s3.Options)) (*s3.ListObjectsV2Output, error)
 }
 
 type appAWS struct {
@@ -388,14 +392,66 @@ func runAppSageMaker(ctx context.Context, t *runner.TaskInput) (map[string]any, 
 	return map[string]any{"job": job, "install": inst.ID(), "roleArn": job["RoleArn"]}, nil
 }
 
-// copyChannels copies each exported window into the candidate's input folder under the install's prefix.
+// copyChannels copies each channel's export into the candidate's input folder under the install's prefix: every object
+// under a folder source, keeping its path below the folder, or the one object a key names.
 func copyChannels(ctx context.Context, bucket string, inst AppInstall, t *runner.TaskInput, channels map[string]string) error {
 	for _, name := range slices.Sorted(maps.Keys(channels)) {
-		dst := path.Join(inst.Prefix(), t.Input.RunID, t.Candidate.ID, appInputSubdir, name, path.Base(channels[name]))
-		if _, err := appClients.objects.CopyObject(ctx, &s3.CopyObjectInput{Bucket: aws.String(bucket), Key: aws.String(dst),
-			CopySource: aws.String(bucket + "/" + channels[name])}); err != nil {
-			return transient(err)
+		dst := path.Join(inst.Prefix(), t.Input.RunID, t.Candidate.ID, appInputSubdir, name)
+		keys, err := channelObjects(ctx, bucket, channels[name])
+		if err != nil {
+			return err
+		}
+		for _, k := range keys {
+			to := path.Join(dst, strings.TrimPrefix(k, channels[name]))
+			if !strings.HasSuffix(channels[name], "/") {
+				to = path.Join(dst, path.Base(k))
+			}
+			if _, err := appClients.objects.CopyObject(ctx, &s3.CopyObjectInput{Bucket: aws.String(bucket), Key: aws.String(to),
+				CopySource: aws.String(bucket + "/" + k)}); err != nil {
+				return transient(err)
+			}
 		}
 	}
 	return nil
+}
+
+// channelObjects are the objects of one channel source; an empty folder fails the candidate, as no data reached it.
+func channelObjects(ctx context.Context, bucket, src string) ([]string, error) {
+	if !strings.HasSuffix(src, "/") {
+		return []string{src}, nil
+	}
+	var keys []string
+	var token *string
+	for {
+		out, err := appClients.objects.ListObjectsV2(ctx, &s3.ListObjectsV2Input{Bucket: aws.String(bucket), Prefix: aws.String(src), ContinuationToken: token})
+		if err != nil {
+			return nil, transient(err)
+		}
+		for _, o := range out.Contents {
+			if !strings.HasSuffix(aws.ToString(o.Key), "/") {
+				keys = append(keys, aws.ToString(o.Key))
+			}
+		}
+		if !aws.ToBool(out.IsTruncated) {
+			break
+		}
+		token = out.NextContinuationToken
+	}
+	if len(keys) == 0 {
+		return nil, permanent("the channel source %s holds no file", src)
+	}
+	return keys, nil
+}
+
+// appCandidate is the Map item of a train block that pins a sagemaker app: the blockrun task prepares the job over the
+// run's window export, under the same gate kind and estimate as CEAP's own SageMaker candidates.
+func appCandidate(b *runner.BlockInput, ba app.BlockApp, ref *mr.AppRef, hours float64) runner.CandidateTask {
+	target := RunPrefix(b.Recipe.Family, b.Flow.RunID) + "/target/"
+	channels := map[string]string{"manifest": target + "manifest.json"}
+	for _, w := range []string{"train", "calibration", "test"} {
+		channels[w] = target + "window=" + w + "/"
+	}
+	return runner.CandidateTask{ID: "app", Learner: ref.App, Backend: mr.BackendSageMaker, Task: TaskAppSageMaker, GateKind: org.KindSageMaker,
+		USD: prices.SageMakerUSD(ba.SageMaker.InstanceType, 1, hours), Minutes: int(hours * 60), Step: "recipe train candidate app " + ref.App,
+		Job: map[string]any{"app": ref.App, "sha256": ref.SHA256, "family": b.Recipe.Family, "hours": hours, "channels": channels}}
 }

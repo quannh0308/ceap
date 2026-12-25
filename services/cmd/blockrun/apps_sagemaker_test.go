@@ -14,6 +14,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	"github.com/aws/aws-sdk-go-v2/credentials"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
+	"github.com/aws/aws-sdk-go-v2/service/s3/types"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/recipetest"
@@ -116,7 +117,20 @@ func (f *fakeRoles) EnsureRole(_ context.Context, path, name, trust, boundary, p
 	return nil
 }
 
-type fakeCopier struct{ keys []string }
+type fakeCopier struct {
+	keys    []string
+	objects []string
+}
+
+func (f *fakeCopier) ListObjectsV2(_ context.Context, in *s3.ListObjectsV2Input, _ ...func(*s3.Options)) (*s3.ListObjectsV2Output, error) {
+	out := &s3.ListObjectsV2Output{}
+	for _, k := range f.objects {
+		if strings.HasPrefix(k, *in.Prefix) {
+			out.Contents = append(out.Contents, types.Object{Key: aws.String(k)})
+		}
+	}
+	return out, nil
+}
 
 func (f *fakeCopier) CopyObject(_ context.Context, in *s3.CopyObjectInput, _ ...func(*s3.Options)) (*s3.CopyObjectOutput, error) {
 	f.keys = append(f.keys, *in.Key)
@@ -151,18 +165,22 @@ func trainTask(i AppInstall, channels map[string]string) *runner.TaskInput {
 }
 
 func TestRunAppSageMakerPreparesTheJob(t *testing.T) {
-	roles, copier := &fakeRoles{}, &fakeCopier{}
+	roles, copier := &fakeRoles{}, &fakeCopier{objects: []string{"sagemaker/fam-one/run-1/target/window=train/part-0.parquet",
+		"sagemaker/fam-one/run-1/target/window=train/part-1.parquet", "sagemaker/fam-one/run-1/target/window=test/part-0.parquet"}}
 	lake := useAppFakes(t, roles, copier, nil)
 	putBundle(t, lake, installA, app.BlockApp{Block: "train", Purposes: []string{"classify"}, Runtime: app.RuntimeSageMaker,
 		SageMaker: &app.SageMakerBlock{Image: testImage, InstanceType: "ml.m5.xlarge"}})
-	out, err := runAppSageMaker(context.Background(), trainTask(installA, map[string]string{"train": "sagemaker/fam-one/run-1/train.parquet"}))
+	out, err := runAppSageMaker(context.Background(), trainTask(installA, map[string]string{"train": "sagemaker/fam-one/run-1/target/window=train/",
+		"manifest": "sagemaker/fam-one/run-1/target/manifest.json"}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if len(roles.calls) != 1 || roles.calls[0] != "/ceap/test/app/own-fit-aaaaaaaaaaaa|arn:aws:iam::111122223333:policy/ceap-test-app-boundary" {
 		t.Fatalf("roles = %v", roles.calls)
 	}
-	if len(copier.keys) != 1 || copier.keys[0] != "app-runs/own-fit-aaaaaaaaaaaa/run-1/app/input/train/train.parquet" {
+	want := "app-runs/own-fit-aaaaaaaaaaaa/run-1/app/input/manifest/manifest.json,app-runs/own-fit-aaaaaaaaaaaa/run-1/app/input/train/part-0.parquet," +
+		"app-runs/own-fit-aaaaaaaaaaaa/run-1/app/input/train/part-1.parquet"
+	if strings.Join(copier.keys, ",") != want {
 		t.Fatalf("copies = %v", copier.keys)
 	}
 	if job := out["job"].(map[string]any); job["EnableNetworkIsolation"] != true {
@@ -241,5 +259,29 @@ func TestAppJobNamesDifferPerInstallRunAndCandidate(t *testing.T) {
 	}
 	if len(names) != 8 {
 		t.Fatalf("names collide: %v", names)
+	}
+}
+
+func TestRunAppSageMakerRefusesAnEmptyWindow(t *testing.T) {
+	lake := useAppFakes(t, &fakeRoles{}, &fakeCopier{}, nil)
+	putBundle(t, lake, installA, app.BlockApp{Block: "train", Purposes: []string{"classify"}, Runtime: app.RuntimeSageMaker,
+		SageMaker: &app.SageMakerBlock{Image: testImage, InstanceType: "ml.m5.xlarge"}})
+	_, err := runAppSageMaker(context.Background(), trainTask(installA, map[string]string{"train": "sagemaker/fam-one/run-1/target/window=train/"}))
+	if err == nil || !strings.Contains(err.Error(), "holds no file") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+func TestAppCandidateReadsTheRunsWindowExport(t *testing.T) {
+	b := &runner.BlockInput{Recipe: mr.Recipe{Family: "fam-one"}, Flow: mr.FlowInput{RunID: "run-9"}}
+	ba := app.BlockApp{SageMaker: &app.SageMakerBlock{Image: testImage, InstanceType: "ml.m5.xlarge"}}
+	c := appCandidate(b, ba, &mr.AppRef{App: "own-fit", SHA256: installA.SHA256}, 2)
+	if c.Task != TaskAppSageMaker || c.Minutes != 120 || c.USD <= 0 {
+		t.Fatalf("candidate = %+v", c)
+	}
+	task := &runner.TaskInput{Request: runner.Request{Candidate: &c}}
+	a, err := readAppTaskArgs(task)
+	if err != nil || a.Family != "fam-one" || a.Channels["test"] != "sagemaker/fam-one/run-9/target/window=test/" || len(a.Channels) != 4 {
+		t.Fatalf("args = %+v, %v", a, err)
 	}
 }
