@@ -147,3 +147,26 @@ func TestASageMakerSlotHasOneHolderUntilItsLeaseEnds(t *testing.T) {
 		t.Fatalf("a lease that ran out frees the slot: %v", err)
 	}
 }
+
+func TestAnAppRefIsAllowedOnlyOnCEAPsOwnTrainBlockAndOnNoOtherProtectedBlock(t *testing.T) {
+	ref := &AppRef{App: "own-fit", SHA256: strings.Repeat("a", 64)}
+	r := Recipe{Purpose: PurposeClassify}
+	c := &checker{r: r}
+	c.checkSource("blocks.train", BlockTrain, Block{Source: SourceDefault, Version: 1, App: ref})
+	if len(c.problems) != 0 {
+		t.Fatalf("CEAP's own train block may name an app candidate, got %+v", c.problems)
+	}
+	for _, name := range []string{BlockJudge, BlockAccept, BlockArm, BlockStore, BlockMonitor, BlockPromote} {
+		c := &checker{r: r}
+		c.checkSource("blocks."+name, name, Block{Source: SourceDefault, Version: 1, App: ref})
+		if len(c.problems) != 1 || !strings.Contains(c.problems[0].Reason, "only a code block names an app") {
+			t.Fatalf("the %s block takes no app, got %+v", name, c.problems)
+		}
+	}
+	glue := Recipe{Purpose: PurposeClassify, Blocks: map[string]Block{BlockTrain: {Source: SourceDefault, Version: 1, Settings: json.RawMessage(`{"backend":"glue"}`)}}}
+	c = &checker{r: glue}
+	c.checkSource("blocks.train", BlockTrain, Block{Source: SourceDefault, Version: 1, App: ref})
+	if len(c.problems) != 1 || !strings.Contains(c.problems[0].Reason, "may not pin the Glue backend") {
+		t.Fatalf("a Glue pin and a train app cannot both hold, got %+v", c.problems)
+	}
+}

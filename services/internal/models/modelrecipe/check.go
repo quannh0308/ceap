@@ -147,8 +147,20 @@ func (c *checker) checkSource(field, name string, b Block) {
 		c.add(field+".source", "a forecast takes CEAP's settings only for data and features")
 	case b.Source == SourceCode:
 		c.checkCode(field, name, b)
+	case b.App != nil && name == BlockTrain:
+		c.checkTrainApp(field, b)
 	case b.App != nil:
 		c.add(field+".app", "only a code block names an app")
+	}
+}
+
+// checkTrainApp keeps an app on CEAP's own train block to one more SageMaker candidate beside CEAP's default one.
+func (c *checker) checkTrainApp(field string, b Block) {
+	if b.App.App == "" || !shaPattern.MatchString(b.App.SHA256) {
+		c.add(field+".app", "a train block names its app and the SHA-256 of its bundle")
+	}
+	if _, backend := c.r.Pins(); backend == BackendGlue {
+		c.add(field+".app", "an app on the train block trains on SageMaker, so the train block may not pin the Glue backend")
 	}
 }
 

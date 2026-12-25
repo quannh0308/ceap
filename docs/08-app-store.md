@@ -359,6 +359,15 @@ an app job with no network isolation twice: in blockrun before the request leave
 the recipe machines are denied `sagemaker:CreateTrainingJob` on `ceap-<stage>-app-*` without it
 (`infra/lib/app-roles.ts`).
 
+To use a training app, name it on the recipe's train block, which keeps CEAP's own code (`source: default`):
+`"train": {"source": "default", "version": 1, "app": {"app": "own-fit", "sha256": "<bundle SHA-256>"}}`. The
+app is never the only candidate: CEAP's own candidate trains on SageMaker beside it, even when the backend rule
+alone would keep today's Glue flow, and both go through the same export, judge step, gate and promote path; there
+is no other way for the app to win. A train block that names an app may not pin the Glue backend, and every other
+protected block (judge, accept, arm, store, monitor, promote and the rest) still refuses an app. A train run is
+refused before anything starts when the bundle does not fill the train block with `runtime: sagemaker`, or when
+the stage has no app boundary or data key, since then the job could not run isolated in its own install's role.
+
 **An endpoint app** (`runtime: sagemaker-endpoint`) fills the score block with an endpoint you run in the same
 account. Tag it `ceap-app` so CEAP may call it; CEAP only invokes it and never creates, updates or deletes it. Each
 call sends JSON:

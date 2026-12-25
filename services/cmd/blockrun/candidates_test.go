@@ -8,6 +8,7 @@ import (
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
 )
 
 func pinned(t *testing.T, train string) *runner.BlockInput {
@@ -74,5 +75,50 @@ func TestTheRuleReadsAMultiClassLabelAndCountsEmbeddingDimsAsColumns(t *testing.
 	b.Main.Data["classes"] = float64(2)
 	if in := ruleInputOf(b); !in.Binary {
 		t.Fatalf("two classes stay binary, got %+v", in)
+	}
+}
+
+func appPinned(t *testing.T, ref *mr.AppRef) *runner.BlockInput {
+	t.Helper()
+	b := pinned(t, `{}`)
+	b.Recipe.Family = installA.Family
+	tb := b.Recipe.Blocks[mr.BlockTrain]
+	tb.App = ref
+	b.Recipe.Blocks[mr.BlockTrain] = tb
+	return b
+}
+
+func TestATrainAppRunsBesideCEAPsOwnCandidateAndNeverAlone(t *testing.T) {
+	t.Setenv("CEAP_FIXTURE_TASKS", "on")
+	lake := useAppFakes(t, &fakeRoles{}, &fakeCopier{}, nil)
+	putBundle(t, lake, installA, app.BlockApp{Block: "train", Purposes: []string{mr.PurposeClassify}, Runtime: app.RuntimeSageMaker,
+		SageMaker: &app.SageMakerBlock{Image: testImage, InstanceType: "ml.m5.xlarge"}})
+	plan, err := trainCandidates(context.Background(), appPinned(t, &mr.AppRef{App: installA.App, SHA256: installA.SHA256}))
+	if err != nil || len(plan.Candidates) != 2 {
+		t.Fatalf("want CEAP's own candidate and the app, got %+v %v", plan.Candidates, err)
+	}
+	if plan.Candidates[0].Task != TaskFixtureTrain || plan.Candidates[1].Task != TaskAppSageMaker || plan.Candidates[1].Backend != mr.BackendSageMaker {
+		t.Fatalf("CEAP's candidate comes first and the app trains on SageMaker, got %+v", plan.Candidates)
+	}
+	var choice mr.Choice
+	if err := json.Unmarshal([]byte(plan.JudgeArgs["--backend"]), &choice); err != nil || len(choice.Candidates) != 2 || choice.Candidates[1].ID != "app" {
+		t.Fatalf("the judge step judges both through the same gate, got %+v %v", choice, err)
+	}
+}
+
+func TestATrainAppIsRefusedWithoutIsolationOrASageMakerRuntime(t *testing.T) {
+	t.Setenv("CEAP_FIXTURE_TASKS", "on")
+	lake := useAppFakes(t, &fakeRoles{}, &fakeCopier{}, nil)
+	ref := &mr.AppRef{App: installA.App, SHA256: installA.SHA256}
+	putBundle(t, lake, installA, app.BlockApp{Block: "train", Purposes: []string{mr.PurposeClassify}, Runtime: app.RuntimeSageMaker,
+		SageMaker: &app.SageMakerBlock{Image: testImage, InstanceType: "ml.m5.xlarge"}})
+	t.Setenv("CEAP_APP_BOUNDARY_ARN", "")
+	if _, err := trainCandidates(context.Background(), appPinned(t, ref)); err == nil || !strings.Contains(err.Error(), "cannot run isolated in its own role") {
+		t.Fatalf("a stage with no app boundary runs no app job, got %v", err)
+	}
+	t.Setenv("CEAP_APP_BOUNDARY_ARN", "arn:aws:iam::111122223333:policy/ceap-test-app-boundary")
+	putBundle(t, lake, installA, app.BlockApp{Block: "train", Purposes: []string{mr.PurposeClassify}, Runtime: app.RuntimeGlue})
+	if _, err := trainCandidates(context.Background(), appPinned(t, ref)); err == nil || !strings.Contains(err.Error(), "only a sagemaker app trains") {
+		t.Fatalf("a glue app does not fill the train block, got %v", err)
 	}
 }

@@ -254,6 +254,7 @@
       ],
       "hidden": [
         "Advance",
+        "AppJob",
         "BlockKind",
         "CandidateFailed",
         "CandidateKind",

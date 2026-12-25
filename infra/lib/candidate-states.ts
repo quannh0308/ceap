@@ -15,6 +15,7 @@ export const CAPACITY_RETRY = { interval: 30, backoff: 4, attempts: 3 };
 export const CAPACITY_ERRORS = ['SageMaker.ResourceLimitExceededException', 'SageMaker.ResourceLimitExceeded'];
 export const TRAIN_JOB_TASK = 'sagemaker_train';
 export const EMBED_TASK = 'embed';
+export const APP_TRAIN_TASK = 'app_sagemaker';
 /**
  * TRAIN_FIT is a finished training job's fit: its billable seconds when the job reports them as a number, else its
  * end time less its start time (epoch seconds or ISO text), else 0; billableSource says which one, and the cost is
@@ -202,7 +203,7 @@ export class CandidateStates extends Construct {
       retryOnServiceExceptions: true,
     });
     task.addCatch(failedFit, { errors: [sfn.Errors.ALL], outputs: '{% $states.errorOutput %}' });
-    task.next(this.embedRun(settleFit, failedFit));
+    task.next(this.embedRun(settleFit, failedFit, trainJob));
     const takeSlot = this.slotTask('TakeSlot', 'slot_take', { slot: '{% $states.result.Payload.result %}' });
     takeSlot.addRetry({ errors: ['SlotsBusy'], interval: Duration.seconds(SLOT_WAIT.interval), maxAttempts: SLOT_WAIT.attempts, backoffRate: 1 });
     const waitFailed = sfn.Pass.jsonata(this, 'SlotWaitFailed', {
@@ -220,7 +221,7 @@ export class CandidateStates extends Construct {
   }
 
   /** embedRun runs the embed machine an embed task planned and waits for it, since a Bedrock batch can take hours. */
-  private embedRun(settleFit: sfn.IChainable, failedFit: sfn.IChainable): sfn.IChainable {
+  private embedRun(settleFit: sfn.IChainable, failedFit: sfn.IChainable, trainJob: sfn.IChainable): sfn.IChainable {
     const run = new sfn.CustomState(this, 'EmbedRun', {
       stateJson: {
         Type: 'Task', Resource: 'arn:aws:states:::states:startExecution.sync:2',
@@ -232,7 +233,13 @@ export class CandidateStates extends Construct {
     run.next(settleFit);
     return new sfn.Choice(this, 'EmbedKind', { queryLanguage: sfn.QueryLanguage.JSONATA })
       .when(sfn.Condition.jsonata(`{% $item.task = '${EMBED_TASK}' %}`), run)
+      .when(sfn.Condition.jsonata(`{% $item.task = '${APP_TRAIN_TASK}' %}`), this.appJob(trainJob))
       .otherwise(settleFit);
+  }
+
+  /** appJob trains an app candidate with the job its blockrun task checked (isolated, its install's role) in the same training job state. */
+  private appJob(trainJob: sfn.IChainable): sfn.IChainable {
+    return sfn.Pass.jsonata(this, 'AppJob', { assign: { item: "{% $merge([$item, {'job': $fit.job}]) %}" } }).next(trainJob);
   }
 
   private slotTask(id: string, task: string, assign?: Record<string, string>): tasks.LambdaInvoke {

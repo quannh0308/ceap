@@ -9,6 +9,7 @@ import (
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
 	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
+	"github.com/quannh0308/ceap/services/internal/platform/app"
 	"github.com/quannh0308/ceap/services/internal/platform/org"
 )
 
@@ -23,6 +24,8 @@ const (
 	TaskAppSageMaker   = "app_sagemaker"
 	TaskAppEndpoint    = "app_endpoint"
 	judgeEntry         = "judge"
+	appBoundaryEnv     = "CEAP_APP_BOUNDARY_ARN"
+	appDataKeyEnv      = "CEAP_DATA_KEY_ARN"
 	defaultMaxHours    = 1.0
 	bytesPerValue      = 8
 )
@@ -72,19 +75,16 @@ func ruleInputOf(b *runner.BlockInput) mr.RuleInput {
 }
 
 // trainCandidates is the train block's plan: none for today's Glue flow, else one Map item per candidate.
-func trainCandidates(_ context.Context, b *runner.BlockInput) (runner.Plan, error) {
-	choice := mr.PickBackend(ruleInputOf(b))
+func trainCandidates(ctx context.Context, b *runner.BlockInput) (runner.Plan, error) {
+	ref := b.Recipe.Block(mr.BlockTrain).App
+	choice := pickTrainBackend(b, ref)
 	switch choice.Rule {
 	case mr.RuleRefused:
 		return runner.Plan{}, permanent("%s", choice.Refused)
 	case mr.RuleGlue:
 		return runner.Plan{}, nil
 	}
-	settings, _ := mr.Settings[mr.TrainSettings](b.Recipe.Block(mr.BlockTrain))
-	hours := settings.MaxHours
-	if hours <= 0 {
-		hours = defaultMaxHours
-	}
+	hours := trainHours(b)
 	plan := runner.Plan{}
 	for _, c := range choice.Candidates {
 		t, err := candidateTask(b, c, hours)
@@ -93,7 +93,15 @@ func trainCandidates(_ context.Context, b *runner.BlockInput) (runner.Plan, erro
 		}
 		plan.Candidates = append(plan.Candidates, t)
 	}
-	if !fixtureTasks() && slices.ContainsFunc(choice.Candidates, func(c mr.Candidate) bool { return c.Backend == mr.BackendSageMaker }) {
+	if ref != nil {
+		t, err := trainAppCandidate(ctx, b, ref, hours)
+		if err != nil {
+			return runner.Plan{}, err
+		}
+		plan.Candidates = append(plan.Candidates, t)
+		choice.Candidates = append(choice.Candidates, mr.Candidate{ID: t.ID, Learner: t.Learner, Backend: t.Backend})
+	}
+	if !fixtureTasks() && slices.ContainsFunc(plan.Candidates, func(c runner.CandidateTask) bool { return c.Backend == mr.BackendSageMaker }) {
 		plan.Export, plan.ExportArgs = exportPlan(b)
 	}
 	raw, err := json.Marshal(choice)
@@ -102,6 +110,44 @@ func trainCandidates(_ context.Context, b *runner.BlockInput) (runner.Plan, erro
 	}
 	plan.JudgeArgs = map[string]string{"--entry": judgeEntry, "--backend": string(raw), "--family": b.Recipe.Family}
 	return plan, nil
+}
+
+// pickTrainBackend is the backend rule's answer; a train block that names an app always gets CEAP's own SageMaker
+// candidate beside the app, even where the rule alone would keep today's Glue flow.
+func pickTrainBackend(b *runner.BlockInput, ref *mr.AppRef) mr.Choice {
+	in := ruleInputOf(b)
+	choice := mr.PickBackend(in)
+	if ref != nil && choice.Rule == mr.RuleGlue {
+		in.Backend = mr.BackendSageMaker
+		choice = mr.PickBackend(in)
+		choice.Why = "The train block names an app, so CEAP's own candidate trains on SageMaker beside it. " + choice.Why
+	}
+	return choice
+}
+
+func trainHours(b *runner.BlockInput) float64 {
+	settings, _ := mr.Settings[mr.TrainSettings](b.Recipe.Block(mr.BlockTrain))
+	if settings.MaxHours <= 0 {
+		return defaultMaxHours
+	}
+	return settings.MaxHours
+}
+
+// trainAppCandidate is the train block's app as one more SageMaker candidate: its bundle must fill the train block with
+// a sagemaker runtime, and the stage must hold the app boundary and data key that keep its job network-isolated in its
+// own install's role.
+func trainAppCandidate(ctx context.Context, b *runner.BlockInput, ref *mr.AppRef, hours float64) (runner.CandidateTask, error) {
+	if os.Getenv(appBoundaryEnv) == "" || os.Getenv(appDataKeyEnv) == "" {
+		return runner.CandidateTask{}, permanent("the train block names app %s, but this stage has no app boundary or data key, so its job cannot run isolated in its own role", ref.App)
+	}
+	_, ba, err := readBundle(ctx, b.Recipe, mr.BlockTrain, ref)
+	if err != nil {
+		return runner.CandidateTask{}, err
+	}
+	if ba.Runtime != app.RuntimeSageMaker || ba.SageMaker == nil {
+		return runner.CandidateTask{}, permanent("the train block's app %s is a %s app; only a sagemaker app trains beside CEAP's own candidate", ref.App, ba.Runtime)
+	}
+	return appCandidate(b, ba, ref, hours), nil
 }
 
 func candidateTask(b *runner.BlockInput, c mr.Candidate, hours float64) (runner.CandidateTask, error) {
