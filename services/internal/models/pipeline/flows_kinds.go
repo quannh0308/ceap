@@ -269,7 +269,7 @@ func (r *flowReader) firstModel() *Flow {
 	case r.anyAccepted():
 		accept.State = StepDoneState
 	default:
-		accept.State, accept.Needs = StepWaiting, "Accept the first model in What CEAP learned."
+		accept.State, accept.Needs = StepWaiting, "Decide in What CEAP learned: use the first model if it passed its checks, or learn it in full."
 	}
 	return f
 }
