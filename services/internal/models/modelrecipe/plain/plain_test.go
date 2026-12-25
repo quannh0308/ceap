@@ -248,9 +248,10 @@ func TestCEAPsOwnWordedFailuresPassThroughUnchanged(t *testing.T) {
 // TestAMarkedMessageNeverCarriesSDKText: CEAP's words that wrap an AWS call's error keep CEAP's words and read the
 // wrapped error by its kind, whatever SDK or runtime wrote it.
 func TestAMarkedMessageNeverCarriesSDKText(t *testing.T) {
-	raw := regexp.MustCompile(`arn:aws|\d{12}|/tmp/|s3://|RequestID|Request ID|Exception|[A-Z][a-z]+Error\b|\(Service: |Error Code:|operation error|api error`)
+	raw := regexp.MustCompile(`arn:aws|\d{12}|/tmp/|s3://|RequestID|Request ID|Exception|[A-Z][A-Za-z]*Error\b|\(Service: |Error Code:|operation error|api error`)
 	for marked, keep := range map[string]string{
 		"permanent: the block job wrote no output: operation error S3: GetObject, https response error StatusCode: 404, RequestID: X, api error NoSuchKey":        "the block job wrote no output: something it needs was not found",
+		"permanent: trial: HTTPClientError: An HTTP Client raised an unhandled exception: stopped at twice its estimate (122 s)":                                  "trial: an error CEAP did not expect",
 		"permanent: the lake query failed: InvalidRequestException: line 1:8: Column 'x' cannot be resolved":                                                      "the lake query failed: an error CEAP did not expect",
 		"BlockError: own-fit on sagemaker: Rate exceeded (Service: AmazonSageMaker; Status Code: 400; Error Code: ThrottlingException; Request ID: 9f)":           "own-fit on sagemaker: AWS asked CEAP to slow down",
 		"permanent: side input pairs: operation error DynamoDB: GetItem, AccessDeniedException: User: arn:aws:sts::592791080864:assumed-role/r is not authorized": "side input pairs: access was denied",

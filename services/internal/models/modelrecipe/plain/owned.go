@@ -117,7 +117,7 @@ var (
 // sdkText is where an SDK or runtime error starts inside a line: an exception or error class name, the Java and Go
 // SDKs' service, status and error-code fields, a botocore "An error occurred (...)", a traceback or py4j.
 var sdkText = regexp.MustCompile(`\(Service: |\b(?:Error|Status) Code:|\boperation error \w|\bhttps response error\b|\bapi error \w|` +
-	`\b[A-Za-z]+Exception\b|\b[A-Z][a-z]+(?:[A-Z][a-z]+)*Error\b|\bAn error occurred \(|Traceback \(most recent|\bpy4j\.|\[Errno \d+\]`)
+	`\b[A-Za-z]+Exception\b|\b[A-Z][A-Za-z0-9]*Error\b|\bAn error occurred \(|Traceback \(most recent|\bpy4j\.|\[Errno \d+\]`)
 
 var clauseEnd = regexp.MustCompile(`(?:^|: |; )`)
 
