@@ -155,7 +155,7 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
   - Takes over phase 0's `deep/` files.
   - _Requirements: 5.3, 6, 14.5, 14.7, 15_
 
-- [ ] 51j. Backend rule, split, judge step, gates and card
+- [x] 51j. Backend rule, split, judge step, gates and card (done 2026-12-25 on dev at 3259b020: 8 Glue judge runs on planted image, text and multi-class exports; the renamed copy judged the same, segments of one object stayed in one window, an unseparated fine-tune lost, a metadata leak failed, small classes folded and one class left was refused, and every purpose wrote a valid card)
   - `backend.go` by purpose; `judge_step.py` for every purpose, importing
     today's gate functions read-only and re-scoring a Glue candidate with
     `score_rows`; pairwise winner rule through `judge_cells`;
