@@ -363,8 +363,6 @@ def refused_by_context(value: str, ctx: Context) -> bool:
 def is_phone_shape(value: str, ctx: Context = Context()) -> bool:
     """A phone by how it is written, in any country; see patterns.json about."""
     ph = phone_rules()
-    if value.startswith("(") and value.endswith(")") and value.count("(") == 1:
-        value = value[1:-1]
     if refused_by_context(value, ctx):
         return False
     d = len(keep_digits(value))
@@ -443,11 +441,44 @@ def keep_number(value: str, ctx: Context) -> str:
     return ""
 
 
+def matching_close(w: str) -> int:
+    """The index of the bracket that closes the one at w[0], or -1."""
+    depth = 0
+    for k, c in enumerate(w):
+        if c == "(":
+            depth += 1
+        elif c == ")":
+            depth -= 1
+            if depth == 0:
+                return k
+    return -1
+
+
+def trim_brackets(value: str) -> tuple[int, int]:
+    """Trims a bracket pair around the whole run and an unmatched bracket at either end, so
+    "((21) 3456-7890)" and "(tel. (030) 1234 5678)" are judged on the number alone."""
+    i, j = 0, len(value)
+    while i < j:
+        w = value[i:j]
+        opens, closes = w.count("("), w.count(")")
+        if w[0] == "(" and w[-1] == ")" and matching_close(w) == len(w) - 1:
+            i, j = i + 1, j - 1
+        elif w[0] == "(" and opens > closes:
+            i += 1
+        elif w[-1] == ")" and closes > opens:
+            j -= 1
+        else:
+            break
+    return i, j
+
+
 def keep_part(rule: dict[str, Any], text: str, s0: int, e0: int) -> tuple[str, int, int]:
     """The kind and span of the first kept part: the value, or a phone less its edge groups."""
     value = text[s0:e0]
     if rule["check"] != "number":
         return keep_found(rule, value), s0, e0
+    ts, te = trim_brackets(value)
+    value, s0 = value[ts:te], s0 + ts
     card_shape = read_patterns()["card_groups"].match(value) is not None
     for i, (ps, pe) in enumerate(candidate_parts(value, int(phone_rules()["dropGroups"]))):
         if i > 0 and card_shape:

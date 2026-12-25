@@ -198,6 +198,8 @@ func (r textRule) keepPart(text string, s, e int) (kind string, start, end int, 
 		kind, ok := r.keep(v)
 		return kind, s, e, ok
 	}
+	ts, te := trimBrackets(v)
+	v, s = v[ts:te], s+ts
 	for i, p := range candidateParts(v, rules.Phone.DropGroups) {
 		if i > 0 && cardGroups.MatchString(v) {
 			break
@@ -212,6 +214,44 @@ func (r textRule) keepPart(text string, s, e int) (kind string, start, end int, 
 		}
 	}
 	return "", 0, 0, false
+}
+
+// trimBrackets trims what belongs to the text around a number run: a bracket pair around the whole run, and an
+// unmatched bracket at either end, so "((21) 3456-7890)" and "(tel. (030) 1234 5678)" are judged on the number alone.
+func trimBrackets(v string) (start, end int) {
+	i, j := 0, len(v)
+	for i < j {
+		w := v[i:j]
+		opens, closes := strings.Count(w, "("), strings.Count(w, ")")
+		switch {
+		case w[0] == '(' && w[len(w)-1] == ')' && matchingClose(w) == len(w)-1:
+			i, j = i+1, j-1
+		case w[0] == '(' && opens > closes:
+			i++
+		case w[len(w)-1] == ')' && closes > opens:
+			j--
+		default:
+			return i, j
+		}
+	}
+	return i, j
+}
+
+// matchingClose is the index of the bracket that closes the one at w[0], or -1.
+func matchingClose(w string) int {
+	depth := 0
+	for k := 0; k < len(w); k++ {
+		switch w[k] {
+		case '(':
+			depth++
+		case ')':
+			depth--
+			if depth == 0 {
+				return k
+			}
+		}
+	}
+	return -1
 }
 
 func candidateParts(v string, n int) [][2]int {
@@ -363,9 +403,6 @@ func IsPhoneShape(v string) bool { return isPhoneShape(v, context{}) }
 
 func isPhoneShape(v string, ctx context) bool {
 	ph := rules.Phone
-	if strings.HasPrefix(v, "(") && strings.HasSuffix(v, ")") && strings.Count(v, "(") == 1 {
-		v = v[1 : len(v)-1]
-	}
 	if ctx.idWord || ctx.idToken || neverPhone(v) || !balancedBrackets(v) {
 		return false
 	}

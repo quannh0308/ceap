@@ -470,7 +470,7 @@ replaced by its kind in brackets, such as `[email]`. The rest of the text is sti
 it is written, in any country: `+` or `00` and an international length, a trunk `0` and a national length, 9 to 12
 digits in groups, or 9 to 12 plain digits. A phone word just before it (tel, call and their forms in many languages)
 widens this; an ID word (isbn, order, sku) or an ID token (a hash) rules it out. Dates, decimals, IP addresses and
-counts are never phones. No list of countries is used.
+counts are never phones. Brackets around a phone, or around the sentence that holds it, never hide or split it. No list of countries is used.
 
 **Groups.** CEAP clusters up to 5,000 embeddings of a column into 2 to 8 groups. It names them (Bedrock, from 5
 examples) only when two halves of the sample agree on the groups with an adjusted Rand index of 0.8 or more; code

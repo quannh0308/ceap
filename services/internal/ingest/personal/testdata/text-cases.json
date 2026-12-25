@@ -566,10 +566,10 @@
       "found": [
         {
           "Kind": "phone",
-          "Value": "(+33 7 11 22 33 44)"
+          "Value": "+33 7 11 22 33 44"
         }
       ],
-      "masked": "[phone]"
+      "masked": "([phone])"
     },
     {
       "text": "phone=313-555-0177;",
@@ -776,10 +776,114 @@
       "found": [
         {
           "Kind": "phone",
-          "Value": "(+44 20 7946 0000)"
+          "Value": "+44 20 7946 0000"
         }
       ],
-      "masked": "write: [phone] today"
+      "masked": "write: ([phone]) today"
+    },
+    {
+      "text": "Call ((11) 4567-8901) after six.",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(11) 4567-8901"
+        }
+      ],
+      "masked": "Call ([phone]) after six."
+    },
+    {
+      "text": "(8 (812) 234-56-78)",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "8 (812) 234-56-78"
+        }
+      ],
+      "masked": "([phone])"
+    },
+    {
+      "text": "The desk (tel. (040) 2345 6789) opens at nine.",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(040) 2345 6789"
+        }
+      ],
+      "masked": "The desk (tel. [phone]) opens at nine."
+    },
+    {
+      "text": "Ask the clerk (phone: (415) 555-0123) for a key.",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(415) 555-0123"
+        }
+      ],
+      "masked": "Ask the clerk (phone: [phone]) for a key."
+    },
+    {
+      "text": "Ask the clerk ((415) 555-0124) for a key.",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(415) 555-0124"
+        }
+      ],
+      "masked": "Ask the clerk ([phone]) for a key."
+    },
+    {
+      "text": "Ask the clerk [(415) 555-0125] for a key.",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(415) 555-0125"
+        }
+      ],
+      "masked": "Ask the clerk [[phone]] for a key."
+    },
+    {
+      "text": "Our line ((0)20 7946 0123) is open.",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "(0)20 7946 0123"
+        }
+      ],
+      "masked": "Our line ([phone]) is open."
+    },
+    {
+      "text": "+49 (0)30 4005678 or (+49 30 4005679).",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "+49 (0)30 4005678"
+        },
+        {
+          "Kind": "phone",
+          "Value": "+49 30 4005679"
+        }
+      ],
+      "masked": "[phone] or ([phone])."
+    },
+    {
+      "text": "The clerk (call 0161-496-0999), then the inn.",
+      "found": [
+        {
+          "Kind": "phone",
+          "Value": "0161-496-0999"
+        }
+      ],
+      "masked": "The clerk (call [phone]), then the inn."
+    },
+    {
+      "text": "Note (3.14159) and (1999-2003) and (room 1204) stay.",
+      "found": [],
+      "masked": "Note (3.14159) and (1999-2003) and (room 1204) stay."
+    },
+    {
+      "text": "See (order 114-5678901-2345678) and (ISBN 0-14-243724-7).",
+      "found": [],
+      "masked": "See (order 114-5678901-2345678) and (ISBN 0-14-243724-7)."
     }
   ]
 }

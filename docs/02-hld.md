@@ -1456,9 +1456,12 @@ Milestone 51 adds a SageMaker path beside the Glue path, which stays exactly as 
   (`8 336 817`), year lists, and digit runs inside an ID token (a hex hash or UUID, or a token that switches between
   letters and digits 3 or more times, such as `1Z999AA1...`). A plain number touching letters counts only with a
   trunk `0`; with letters on both sides it is an ID. A run holding more than the phone is tried less up to 3 groups
-  (split at spaces and slashes) at its back or front, or less a glued 1-2 digit price fraction. Known limit:
+  (split at spaces and slashes) at its back or front, or less a glued 1-2 digit price fraction. Brackets never hide or
+  split a phone: a bracket pair around the whole run (`((21) 3456-7890)`, `(8 (495) 123-45-67)`) and an unmatched
+  bracket at either end (`(tel. (030) 1234 5678)`) belong to the text around it and are trimmed off before the number
+  is judged, so the mask covers the whole number and only the number. Known limit:
   `TsCs0871...Win`, a phone with letters on both sides, stays unmasked, because the same shape is a digit run inside a
-  hash. The fixture (`testdata/text-cases.json`, 95 cases) holds national forms from 15 countries and near misses
+  hash. The fixture (`testdata/text-cases.json`, 106 cases) holds national forms from 15 countries and near misses
   (dates, money, years, order IDs, hashes, UUIDs, ISBNs, IPs, versions, coordinates, epochs, counts).
 - **What a column holds.** On a sample of at most 5,000 values: k-means groups (2 to 8, by silhouette), named by
   Bedrock from at most 5 examples only when two half-samples agree (ARI at least 0.8, the segment bar); near-duplicate
