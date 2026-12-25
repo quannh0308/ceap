@@ -95,6 +95,18 @@ type pageHits struct {
 	logLinks bool
 }
 
+// linksLogs says whether any block of the runs links the log of a job it started.
+func linksLogs(runs []gen.RecipeRun) bool {
+	for i := range runs {
+		for j := range runs[i].Blocks {
+			if l := runs[i].Blocks[j].Logs; l != nil && len(*l) > 0 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
 // logsOnly is a line that gives its reason only as a pointer to the logs.
 var logsOnly = regexp.MustCompile(`(?i)\b(details|reason|more) (is |are )?in the logs\b|\bsee the logs\b`)
 
@@ -142,7 +154,7 @@ func (p *pageHits) block(b *gen.RecipeBlockState) {
 // pageLeakHits are the raw forms left in the lines a recipe page shows, each named once: a raw form, a phrase said
 // twice, "units" where the recipe counts by its own noun, and on each run's blocks the page check of finished lines.
 func pageLeakHits(out *gen.RecipeDetail, noun string) []string {
-	p := &pageHits{noun: noun, seen: map[string]bool{}}
+	p := &pageHits{noun: noun, seen: map[string]bool{}, logLinks: linksLogs(out.Runs)}
 	for i := range out.Words {
 		p.line(out.Words[i].Block+" block's words", &out.Words[i].Sentence)
 	}

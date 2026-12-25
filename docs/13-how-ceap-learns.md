@@ -678,7 +678,8 @@ Lane Q fills this.
   entity profiles (`modelrecipe.ReadsProfiles`). A table whose entities are people keeps its profiles in the personal
   store (`finders.PersonalProfiles`, the same rule the finders' pick uses), and the recipe job reads the shared lake
   only, by design. `modelrecipe.ProfileProblems` refuses such a recipe with that reason, on the filer's path
-  (`fileOne`), on a person's save (`runProblems`) and in the recipe page check, so the filer files it as refused. The groups finder still shows the groups.
+  (`fileOne`) and in the recipe page check, so the filer files it as refused and a live one shows on Quality. A
+  person's save does not call it yet: `runProblems` sits in `recipes.go`, which the spec 51 recipe-check lane is editing. The groups finder still shows the groups.
 - **A live recipe that the save checks now refuse (fix round AY).** The recipe page check (`refusedLiveHits`) runs the
   save checks again on a live recipe and records a Quality issue when they refuse it, so a rule learned after a recipe
   was filed reaches that recipe too. The same page check records a live recipe whose label the train gate refuses.
