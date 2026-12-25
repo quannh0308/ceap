@@ -11,7 +11,7 @@ test('the object set load is its own Glue job with its own role', () => {
     Name: 'ceap-test-objects',
     Role: Match.anyValue(),
     Command: Match.objectLike({ Name: 'glueetl' }),
-    DefaultArguments: Match.objectLike({ '--datalake-formats': 'iceberg', '--catalog': 's3tablescatalog', '--additional-python-modules': 'pillow==11.3.0,av==12.3.0' }),
+    DefaultArguments: Match.objectLike({ '--datalake-formats': 'iceberg', '--catalog': 's3tablescatalog', '--additional-python-modules': 'av==12.3.0,pillow==11.3.0' }),
   });
   template.hasResourceProperties('AWS::IAM::Role', { RoleName: Match.stringLikeRegexp('^ceap-test-glue-objects-') });
 });
