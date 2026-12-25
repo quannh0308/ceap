@@ -363,13 +363,21 @@ func (s *Store) ClearFailures(ctx context.Context, recipeID, flow string) error 
 type slotItem struct {
 	Holder    string `dynamodbav:"holder"`
 	RecipeID  string `dynamodbav:"recipeId"`
+	Flow      string `dynamodbav:"flow,omitempty"`
 	ExpiresAt int64  `dynamodbav:"expiresAt"`
 }
 
-func (s *Store) ClaimSlot(ctx context.Context, execution, recipeID string) (int, error) {
+// HeldSlot is one flow slot inside its hold: its number, the execution that holds it and that execution's flow.
+type HeldSlot struct {
+	N      int
+	Holder string
+	Flow   string
+}
+
+func (s *Store) ClaimSlot(ctx context.Context, execution, recipeID, flow string) (int, error) {
 	now := s.Now().Unix()
 	for n := 1; n <= FlowSlots; n++ {
-		item, err := attributevalue.MarshalMap(slotItem{Holder: execution, RecipeID: recipeID, ExpiresAt: now + SlotHoldHours*3600})
+		item, err := attributevalue.MarshalMap(slotItem{Holder: execution, RecipeID: recipeID, Flow: flow, ExpiresAt: now + SlotHoldHours*3600})
 		if err != nil {
 			return 0, fmt.Errorf("encode a flow slot: %w", err)
 		}
@@ -402,22 +410,45 @@ func (s *Store) ReleaseSlot(ctx context.Context, execution string) error {
 }
 
 func (s *Store) Slots(ctx context.Context) (map[int]string, error) {
+	held, err := s.HeldSlots(ctx)
+	out := map[int]string{}
+	for _, h := range held {
+		out[h.N] = h.Holder
+	}
+	return out, err
+}
+
+func (s *Store) HeldSlots(ctx context.Context) ([]HeldSlot, error) {
 	items, err := s.query(ctx, flowsKey, slotPrefix, true, 0)
 	if err != nil {
 		return nil, err
 	}
 	now := s.Now().Unix()
-	out := map[int]string{}
+	var out []HeldSlot
 	for _, it := range items {
 		var sl slotItem
 		if err := attributevalue.UnmarshalMap(it, &sl); err != nil {
 			return nil, fmt.Errorf("decode a flow slot: %w", err)
 		}
 		if sl.ExpiresAt >= now {
-			out[parseSuffix(str(it["sk"]), slotPrefix)] = sl.Holder
+			out = append(out, HeldSlot{N: parseSuffix(str(it["sk"]), slotPrefix), Holder: sl.Holder, Flow: sl.Flow})
 		}
 	}
 	return out, nil
+}
+
+// ReclaimSlot frees slot n only while the given holder still has it, so a slot another flow took meanwhile stays taken.
+func (s *Store) ReclaimSlot(ctx context.Context, n int, holder string) error {
+	_, err := s.db.DeleteItem(ctx, &dynamodb.DeleteItemInput{TableName: aws.String(s.table), Key: key(flowsKey, slotPrefix+strconv.Itoa(n)),
+		ConditionExpression: aws.String("holder = :h"), ExpressionAttributeValues: map[string]types.AttributeValue{":h": &types.AttributeValueMemberS{Value: holder}}})
+	var other *types.ConditionalCheckFailedException
+	if errors.As(err, &other) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("reclaim flow slot %d: %w", n, err)
+	}
+	return nil
 }
 
 func str(av types.AttributeValue) string {

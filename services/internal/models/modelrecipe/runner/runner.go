@@ -27,6 +27,7 @@ const (
 	OpPark    = "park"
 	OpFinish  = "finish"
 	OpTask    = "task"
+	OpRelease = "release"
 
 	KindLambda  = "lambda"
 	KindGlue    = "glue"
@@ -122,6 +123,7 @@ type Deps struct {
 	Handlers map[string]Handler
 	Tasks    map[string]TaskFunc
 	Swap     func(ctx context.Context, in *BlockInput) (Handler, bool, error)
+	Running  Executions
 	Now      func() time.Time
 }
 
@@ -241,6 +243,8 @@ func (r *Runner) handle(ctx context.Context, req Request) (Response, error) {
 		return r.finish(ctx, req)
 	case OpTask:
 		return r.task(ctx, req)
+	case OpRelease:
+		return Response{}, r.Store.ReleaseSlot(ctx, req.Execution)
 	}
 	return Response{}, &BlockPermanent{Words: fmt.Sprintf("op %q is not a runner op", req.Op)}
 }

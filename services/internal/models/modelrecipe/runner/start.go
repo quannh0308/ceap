@@ -26,9 +26,7 @@ func (r *Runner) start(ctx context.Context, req Request) (Response, error) {
 	if err := r.refusal(ctx, in, rec, live); err != nil {
 		return Response{}, err
 	}
-	if _, err := r.Store.ClaimSlot(ctx, req.Execution, in.RecipeID); errors.Is(err, mr.ErrNoSlot) {
-		return Response{}, &SlotsBusy{}
-	} else if err != nil {
+	if err := r.claimSlot(ctx, req.Execution, in); err != nil {
 		return Response{}, err
 	}
 	if _, err := r.Store.StartRun(ctx, in, mr.Pointer{RecipeVersion: live.RecipeVersion, ModelVersion: live.Champion.Version}); err != nil && !errors.Is(err, mr.ErrExists) {
@@ -146,4 +144,42 @@ func (r *Runner) resolvable(ctx context.Context, rec mr.Recipe, in mr.FlowInput,
 		return err == nil || in.Flow != mr.FlowScore
 	}
 	return rec.RecipeID != ""
+}
+
+// Executions tells whether a recipe flow's execution is still running.
+type Executions interface {
+	Running(ctx context.Context, flow, execution string) (bool, error)
+}
+
+// claimSlot takes a flow slot; when all are held, it first frees every slot whose holder execution is no longer
+// running (one that timed out, was aborted or ended without releasing), then tries once more.
+func (r *Runner) claimSlot(ctx context.Context, execution string, in mr.FlowInput) error {
+	_, err := r.Store.ClaimSlot(ctx, execution, in.RecipeID, in.Flow)
+	if !errors.Is(err, mr.ErrNoSlot) {
+		return err
+	}
+	if r.Running == nil {
+		return &SlotsBusy{}
+	}
+	held, err := r.Store.HeldSlots(ctx)
+	if err != nil {
+		return err
+	}
+	for _, h := range held {
+		live, err := r.Running.Running(ctx, h.Flow, h.Holder)
+		if err != nil {
+			return fmt.Errorf("read the slot %d holder %s: %w", h.N, h.Holder, err)
+		}
+		if !live {
+			if err := r.Store.ReclaimSlot(ctx, h.N, h.Holder); err != nil {
+				return err
+			}
+		}
+	}
+	if _, err := r.Store.ClaimSlot(ctx, execution, in.RecipeID, in.Flow); errors.Is(err, mr.ErrNoSlot) {
+		return &SlotsBusy{}
+	} else if err != nil {
+		return err
+	}
+	return nil
 }

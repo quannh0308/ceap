@@ -1,4 +1,6 @@
 import { Duration, RemovalPolicy, Validations } from 'aws-cdk-lib';
+import * as events from 'aws-cdk-lib/aws-events';
+import * as targets from 'aws-cdk-lib/aws-events-targets';
 import * as iam from 'aws-cdk-lib/aws-iam';
 import * as kms from 'aws-cdk-lib/aws-kms';
 import * as lambda from 'aws-cdk-lib/aws-lambda';
@@ -27,6 +29,18 @@ export const RECIPE_METRICS = 'CEAP/Recipes';
 
 export function recipeMachineName(config: StageConfig, flow: RecipeFlow): string {
   return `ceap-${config.stage}-recipe-${flow}`;
+}
+
+/** FLOW_ENDS are the Step Functions statuses a recipe flow can end in; each one frees the flow's slot. */
+export const FLOW_ENDS = ['SUCCEEDED', 'FAILED', 'TIMED_OUT', 'ABORTED'];
+
+/** glueErrorLogGroup is where the recipe Glue job (role ceap-<stage>-glue-<region>, security configuration ceap-<stage>-glue) writes its error log; the stream is the job run id. */
+export function glueErrorLogGroup(config: StageConfig): string {
+  return `/aws-glue/jobs/ceap-${config.stage}-glue-role/ceap-${config.stage}-glue-${config.region}/error`;
+}
+
+export function recipeExecutionPrefix(config: StageConfig): string {
+  return `arn:aws:states:${config.region}:${config.account}:execution:ceap-${config.stage}-recipe-`;
 }
 
 export function recipeMachineArn(config: StageConfig, flow: RecipeFlow): string {
@@ -86,8 +100,23 @@ export class RecipeStates extends Construct {
     this.grantLake(props.config, this.blockRun);
     this.blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'StartTrainFlow', actions: ['states:StartExecution'], resources: [recipeMachineArn(props.config, 'train')] }));
     this.blockRun.addEnvironment('CEAP_RECIPE_TRAIN_MACHINE', recipeMachineArn(props.config, 'train'));
+    this.blockRun.addEnvironment('CEAP_GLUE_LOG_GROUP', glueErrorLogGroup(props.config));
     const entries = RECIPE_FLOWS.map((flow) => [flow, this.createMachine(props, flow)] as const);
     this.machines = Object.fromEntries(entries) as Record<RecipeFlow, sfn.StateMachine>;
+    this.releaseSlotsOnEnd(props.config);
+  }
+
+  private releaseSlotsOnEnd(config: StageConfig): void {
+    const prefix = recipeExecutionPrefix(config);
+    this.blockRun.addEnvironment('CEAP_RECIPE_EXECUTION_PREFIX', prefix);
+    this.blockRun.addToRolePolicy(new iam.PolicyStatement({ sid: 'ReadFlowExecutions', actions: ['states:DescribeExecution'], resources: RECIPE_FLOWS.map((f) => `${prefix}${f}:*`) }));
+    new events.Rule(this, 'FlowEnded', {
+      ruleName: `ceap-${config.stage}-recipe-flow-ended`,
+      eventPattern: { source: ['aws.states'], detailType: ['Step Functions Execution Status Change'],
+        detail: { status: FLOW_ENDS, stateMachineArn: RECIPE_FLOWS.map((f) => recipeMachineArn(config, f)) } },
+      targets: [new targets.LambdaFunction(this.blockRun, {
+        event: events.RuleTargetInput.fromObject({ op: 'release', execution: events.EventField.fromPath('$.detail.name') }), retryAttempts: 8 })],
+    });
   }
 
   private grantLake(config: StageConfig, fn: lambda.Function): void {

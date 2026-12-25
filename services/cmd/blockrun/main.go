@@ -12,6 +12,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/dynamodb"
 	"github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/aws/aws-sdk-go-v2/service/secretsmanager"
+	"github.com/aws/aws-sdk-go-v2/service/sfn"
 	"github.com/aws/smithy-go/middleware"
 
 	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
@@ -36,6 +37,9 @@ func main() {
 		mr.EndpointsAfterMove(lambdasvc.NewFromConfig(cfg), os.Getenv("CEAP_ENDPOINTS_FUNCTION")))
 	deps := runner.Deps{Store: st, Objects: objects,
 		Bucket: bucket, Metrics: cloudwatch.NewFromConfig(cfg), Stage: stage, Handlers: Handlers(), Tasks: Tasks(), Swap: swapServing}
+	if prefix := os.Getenv("CEAP_RECIPE_EXECUTION_PREFIX"); prefix != "" {
+		deps.Running = recipeExecutions{api: sfn.NewFromConfig(cfg), prefix: prefix}
+	}
 	if os.Getenv("CEAP_BLOCKRUN_ROLE") == RoleArm {
 		deps.Secrets = mr.NewArmSecrets(secretsmanager.NewFromConfig(cfg), stage)
 	}

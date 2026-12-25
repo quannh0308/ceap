@@ -148,7 +148,7 @@ export class CandidateStates extends Construct {
     const run = new sfn.CustomState(this, 'RunExport', {
       stateJson: {
         Type: 'Task', Resource: 'arn:aws:states:::glue:startJobRun.sync',
-        Arguments: { JobName: '{% $prep.job %}', Arguments: '{% $prep.export.args %}' },
+        Arguments: '{% $merge([{"JobName": $prep.job, "Arguments": $prep.export.args}, $exists($prep.export.size) ? {"WorkerType": $prep.export.size.workerType, "NumberOfWorkers": $prep.export.size.workers, "Timeout": $prep.export.size.timeoutMinutes} : {}]) %}',
         Retry: [{ ErrorEquals: TRANSIENT_ERRORS, IntervalSeconds: RECIPE_RETRY.interval, BackoffRate: RECIPE_RETRY.backoff, MaxAttempts: RECIPE_RETRY.attempts }],
         Assign: { exportRun: GLUE_RUN_SIZE },
         Output: '{% $states.input %}',

@@ -12,21 +12,21 @@ func TestFourSlotsAndAFifthWaits(t *testing.T) {
 	st, _, _ := newTestStore()
 	ctx := context.Background()
 	for i := 1; i <= FlowSlots; i++ {
-		n, err := st.ClaimSlot(ctx, fmt.Sprintf("exec-%d", i), "r")
+		n, err := st.ClaimSlot(ctx, fmt.Sprintf("exec-%d", i), "r", FlowTrain)
 		if err != nil || n != i {
 			t.Fatalf("slot %d: %d %v", i, n, err)
 		}
 	}
-	if _, err := st.ClaimSlot(ctx, "exec-5", "r"); !errors.Is(err, ErrNoSlot) {
+	if _, err := st.ClaimSlot(ctx, "exec-5", "r", FlowTrain); !errors.Is(err, ErrNoSlot) {
 		t.Fatalf("a fifth flow got a slot: %v", err)
 	}
-	if n, err := st.ClaimSlot(ctx, "exec-2", "r"); err != nil || n != 2 {
+	if n, err := st.ClaimSlot(ctx, "exec-2", "r", FlowTrain); err != nil || n != 2 {
 		t.Fatalf("a holder claims its own slot again: %d %v", n, err)
 	}
 	if err := st.ReleaseSlot(ctx, "exec-2"); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := st.ClaimSlot(ctx, "exec-5", "r"); err != nil || n != 2 {
+	if n, err := st.ClaimSlot(ctx, "exec-5", "r", FlowTrain); err != nil || n != 2 {
 		t.Fatalf("the freed slot: %d %v", n, err)
 	}
 	held, err := st.Slots(ctx)

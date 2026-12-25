@@ -1300,6 +1300,29 @@ data nodes show how the steps differ. The table is what the records
 named; a new block or service shows up in the diagram from its own
 calls, with no change to the page.
 
+- **Flow slots (`services/internal/models/modelrecipe/runs.go`,
+  `runner/start.go`).** At most four recipe flows run at once. The
+  Start step claims a `FLOWS/SLOT#<n>` item in `ceap-<stage>-state`
+  (holder: the execution name; its flow; a 12 h hold) and answers
+  `SlotsBusy`, which the machine retries every 60 s, when all four are
+  held. Every way a flow ends frees its slot. Finish and FinishFailed
+  release it in the flow. The EventBridge rule
+  `ceap-<stage>-recipe-flow-ended` (statuses SUCCEEDED, FAILED,
+  TIMED_OUT and ABORTED on the three recipe machines) sends the block
+  runner `{"op": "release"}` for the execution, so a timed out or
+  aborted flow, which runs no state of its own, frees it too. And when
+  all four are held, Start reads each holder with
+  `states:DescribeExecution` and frees, at once, every slot whose holder
+  is no longer RUNNING. A holder it cannot read keeps its slot.
+- **Glue step sizes and logs.** The export Glue run takes the worker
+  type, worker count and timeout the runner computed
+  (`$prep.export.size`), and the job's defaults when there is none. The
+  block runner gets `CEAP_GLUE_LOG_GROUP`, the recipe job's error log
+  group `/aws-glue/jobs/ceap-<stage>-glue-role/ceap-<stage>-glue-<region>/error`
+  (role `ceap-<stage>-glue-<region>`, security configuration
+  `ceap-<stage>-glue`), whose stream is the job run id, so a failed
+  export or train step can link its log.
+
 ## 5. Model training
 
 <picture><source media="(max-width: 700px)" srcset="figures/models-narrow.svg"><img src="figures/models.svg" alt="How CEAP learns, repairs and scores: one training path in Glue"></picture>

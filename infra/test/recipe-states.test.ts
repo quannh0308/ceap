@@ -3,7 +3,7 @@ import { RECIPE_RUNS_DAYS } from '../lib/foundation-stack';
 import { REJECTS_COLUMNS, TARGET_LIST_COLUMNS, rejectsTable, targetListTable } from '../lib/lake-tables';
 import jsonata from 'jsonata';
 import { CANDIDATE_CONCURRENCY, CAPACITY_RETRY, SAGEMAKER_RETRY, SAGEMAKER_RETRYABLE_CODES, TRAIN_FIT } from '../lib/candidate-states';
-import { RECIPE_FLOWS, RECIPE_RETRY } from '../lib/recipe-states';
+import { FLOW_ENDS, RECIPE_FLOWS, RECIPE_RETRY } from '../lib/recipe-states';
 import { buildStacks, expectNagClean, newCheckedApp } from './helpers';
 
 const app = newCheckedApp();
@@ -31,6 +31,23 @@ test('each flow is one state machine built from the same block template', () => 
       expect(d.toLowerCase()).not.toContain('sagemaker');
     }
   }
+});
+
+test('every way a recipe flow ends sends the block runner a release, and the runner may read a holder execution', () => {
+  expect(FLOW_ENDS).toEqual(['SUCCEEDED', 'FAILED', 'TIMED_OUT', 'ABORTED']);
+  const rules = Object.values(ml.findResources('AWS::Events::Rule', { Properties: { Name: 'ceap-test-recipe-flow-ended' } }));
+  expect(rules).toHaveLength(1);
+  const rule = rules[0].Properties;
+  expect(rule.EventPattern.detail.status).toEqual(FLOW_ENDS);
+  expect(JSON.stringify(rule.EventPattern.detail.stateMachineArn)).toEqual(expect.stringContaining('ceap-test-recipe-train'));
+  for (const flow of RECIPE_FLOWS) expect(JSON.stringify(rule.EventPattern.detail.stateMachineArn)).toContain(`ceap-test-recipe-${flow}`);
+  expect(JSON.parse(rule.Targets[0].InputTransformer.InputTemplate.replace('<detail-name>', '"x"'))).toEqual({ op: 'release', execution: 'x' });
+  expect(JSON.stringify(rule.Targets[0].Arn)).toContain('BlockRun');
+  ml.hasResourceProperties('AWS::IAM::Policy', {
+    PolicyDocument: { Statement: Match.arrayWith([Match.objectLike({ Sid: 'ReadFlowExecutions', Action: 'states:DescribeExecution' })]) },
+    Roles: [Match.objectLike({ Ref: Match.stringLikeRegexp('BlockRunRole') })],
+  });
+  ml.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-blockrun', Environment: { Variables: Match.objectLike({ CEAP_RECIPE_EXECUTION_PREFIX: Match.stringLikeRegexp(':execution:ceap-test-recipe-$') }) } });
 });
 
 test('only the arm block role reads the arm secrets, and the block runner is denied them', () => {
@@ -95,7 +112,7 @@ test('the block runner starts the train flow only, for the experiment promote', 
   const statements = Object.values(ml.findResources('AWS::IAM::Policy'))
     .filter((p) => JSON.stringify(p.Properties.Roles).includes('BlockRunRole'))
     .flatMap((p) => p.Properties.PolicyDocument.Statement as { Sid?: string; Action: string | string[]; Resource: unknown }[]);
-  const starts = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('states:')));
+  const starts = statements.filter((s) => [s.Action].flat().some((a) => a.startsWith('states:Start')));
   expect(starts).toHaveLength(1);
   expect(starts[0]).toMatchObject({ Sid: 'StartTrainFlow', Action: 'states:StartExecution', Resource: 'arn:aws:states:eu-west-1:123456789012:stateMachine:ceap-test-recipe-train' });
 });
@@ -221,4 +238,18 @@ test('every SageMaker training call retries throttles and service faults with ca
     expect(seconds).toBeGreaterThanOrEqual(1);
     expect(seconds).toBeLessThanOrEqual(SAGEMAKER_RETRY.cap + 1);
   }
+});
+
+test('the export Glue run takes the size the runner computed, and runs as today when there is none', async () => {
+  const args = (trainStates().RunExport as unknown as { Arguments: string }).Arguments;
+  const expr = jsonata(args.slice(2, -2));
+  const prep = { job: 'ceap-test-recipe', export: { args: { '--block': 'export' } } };
+  expect(await expr.evaluate({}, { prep })).toEqual({ JobName: 'ceap-test-recipe', Arguments: { '--block': 'export' } });
+  const sized = { ...prep, export: { ...prep.export, size: { workerType: 'G.2X', workers: 12, timeoutMinutes: 90 } } };
+  expect(await expr.evaluate({}, { prep: sized })).toEqual({ JobName: 'ceap-test-recipe', Arguments: { '--block': 'export' }, WorkerType: 'G.2X', NumberOfWorkers: 12, Timeout: 90 });
+});
+
+test('the block runner knows the recipe Glue job error log group, so a failed Glue step can link its run stream', () => {
+  ml.hasResourceProperties('AWS::Lambda::Function', { FunctionName: 'ceap-test-blockrun',
+    Environment: { Variables: Match.objectLike({ CEAP_GLUE_LOG_GROUP: '/aws-glue/jobs/ceap-test-glue-role/ceap-test-glue-eu-west-1/error' }) } });
 });

@@ -249,7 +249,7 @@ func TestParkedRunsHoldNoSlotAndResumeAtSend(t *testing.T) {
 		t.Fatalf("parked runs hold %v", slots)
 	}
 	for i := 5; i <= 8; i++ {
-		if _, err := g.store.ClaimSlot(ctx, fmt.Sprintf("busy-%d", i), "x"); err != nil {
+		if _, err := g.store.ClaimSlot(ctx, fmt.Sprintf("busy-%d", i), "x", mr.FlowScore); err != nil {
 			t.Fatal(err)
 		}
 	}
