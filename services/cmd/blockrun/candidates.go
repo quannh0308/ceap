@@ -54,9 +54,17 @@ func ruleInputOf(b *runner.BlockInput) mr.RuleInput {
 	in := mr.RuleInput{Purpose: b.Recipe.Purpose, Kinds: b.Recipe.InputKindsOf(), Learner: learner, Backend: backend, Binary: true}
 	if b.Main != nil {
 		in.Rows = b.Main.Counts.Out
+		if n, ok := b.Main.Data["classes"].(float64); ok && n > 2 {
+			in.Binary = false
+		}
 		cols := 1
 		if f, ok := b.Main.Data["columns"].([]any); ok {
 			cols = max(len(f), 1)
+		}
+		for _, f := range b.Recipe.Features() {
+			if f.InputKind != mr.InputTabular {
+				cols += mr.EmbeddingDims
+			}
 		}
 		in.Bytes = in.Rows * int64(cols) * bytesPerValue
 	}

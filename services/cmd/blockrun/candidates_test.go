@@ -57,3 +57,21 @@ func TestTheJudgeBlockReadsTheCandidatesVerdict(t *testing.T) {
 		t.Fatalf("want the winner's numbers, got %+v", v)
 	}
 }
+
+func TestTheRuleReadsAMultiClassLabelAndCountsEmbeddingDimsAsColumns(t *testing.T) {
+	b := pinned(t, `{}`)
+	if in := ruleInputOf(b); !in.Binary || in.Bytes != 20_000*2*bytesPerValue {
+		t.Fatalf("a target with no classes is a two-value label on its tabular columns, got %+v", in)
+	}
+	b.Main.Data["classes"] = float64(5)
+	b.Recipe.Blocks[mr.BlockFeatures] = mr.Block{Source: mr.SourceDefault, Version: 1,
+		Settings: json.RawMessage(`{"inputs":[{"column":"photo","inputKind":"image"},{"column":"amount","inputKind":"tabular"}]}`)}
+	in := ruleInputOf(b)
+	if in.Binary || in.Bytes != int64(20_000*(2+mr.EmbeddingDims)*bytesPerValue) || strings.Join(in.Kinds, ",") != "image,tabular" {
+		t.Fatalf("five classes and one image input reach the rule as multi-class with its embedding width, got %+v", in)
+	}
+	b.Main.Data["classes"] = float64(2)
+	if in := ruleInputOf(b); !in.Binary {
+		t.Fatalf("two classes stay binary, got %+v", in)
+	}
+}

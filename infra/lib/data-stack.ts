@@ -92,7 +92,8 @@ export class DataStack extends Stack {
     this.createSlots(props, tableBucketName);
     this.lake = new LakeTables(this, 'Lake', { config, key, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName, namespace });
     new OutcomeSchedules(this, 'OutcomeSchedules', { config, jobNames: [this.jobs.replayJobName, this.jobs.outcomesJobName] });
-    new ObjectsImport(this, 'ObjectsImport', { config });
+    new ObjectsImport(this, 'ObjectsImport', { config, key, landing: props.landing, artifacts, tableBucketArn: this.tableBucketArn, tableBucketName,
+      library: this.jobs.library, securityConfiguration: this.jobs.securityConfiguration, namespace });
     new CfnOutput(this, 'TableBucketArn', { key: 'TableBucketArn', value: this.tableBucketArn });
     new CfnOutput(this, 'AthenaWorkgroup', { key: 'AthenaWorkgroup', value: this.workgroup });
   }

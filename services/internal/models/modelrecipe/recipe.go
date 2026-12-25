@@ -216,6 +216,9 @@ const (
 
 const NotRecorded = "not recorded"
 
+// EmbeddingDims is the width of one embedded text, image or video value, which the backend rule counts as columns.
+const EmbeddingDims = 1024
+
 var (
 	InputKinds = []string{InputTabular, InputText, InputImage, InputVideo}
 	Learners   = []string{LearnerXGBoost, LearnerEmbedXGBoost, LearnerFinetune, LearnerKMeans, LearnerEmbedKMeans, LearnerApp}

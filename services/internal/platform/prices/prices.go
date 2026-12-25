@@ -37,12 +37,13 @@ func (m Model) USD(in, out int) float64 {
 }
 
 var models = map[string]Model{
-	"anthropic.claude-haiku-4-5":  {InPer1K: 0.001, OutPer1K: 0.005},
-	"anthropic.claude-sonnet-4-6": {InPer1K: 0.003, OutPer1K: 0.015},
-	"anthropic.claude-3-haiku":    {InPer1K: 0.00025, OutPer1K: 0.00125},
-	"amazon.nova-lite":            {InPer1K: 0.00006, OutPer1K: 0.00024},
-	"amazon.nova-pro":             {InPer1K: 0.0008, OutPer1K: 0.0032},
-	"amazon.titan-embed-text-v2":  {InPer1K: 0.00002},
+	"anthropic.claude-haiku-4-5":          {InPer1K: 0.001, OutPer1K: 0.005},
+	"anthropic.claude-sonnet-4-6":         {InPer1K: 0.003, OutPer1K: 0.015},
+	"anthropic.claude-3-haiku":            {InPer1K: 0.00025, OutPer1K: 0.00125},
+	"amazon.nova-lite":                    {InPer1K: 0.00006, OutPer1K: 0.00024},
+	"amazon.nova-pro":                     {InPer1K: 0.0008, OutPer1K: 0.0032},
+	"amazon.titan-embed-text-v2":          {InPer1K: 0.00002},
+	"amazon.nova-2-multimodal-embeddings": {InPer1K: 0.000135},
 }
 
 // Price is the model's price; a model id with a region prefix (us.) or a version suffix (-v1:0) maps to its base id,

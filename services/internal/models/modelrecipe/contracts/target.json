@@ -43,6 +43,11 @@
       "horizonDays": {
         "type": "integer",
         "minimum": 0
+      },
+      "classes": {
+        "type": "integer",
+        "minimum": 0,
+        "description": "The number of distinct label values in train and calibration, before any sampling; absent means a two-value label."
       }
     }
   }

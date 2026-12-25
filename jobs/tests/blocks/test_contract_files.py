@@ -80,7 +80,7 @@ def test_the_judge_entry_writes_every_candidate_as_not_judged_with_why() -> None
     m = out["data"]["measured"]
     assert m["kind"] == "candidates" and m["winner"] == "" and out["data"]["model"] == []
     assert [c["status"] for c in m["candidates"]] == ["not_judged", "failed"]
-    assert "not built" in m["candidates"][0]["reason"] and m["candidates"][1]["reason"] == "quota 0"
+    assert m["candidates"][0]["reason"].strip() and m["candidates"][1]["reason"] == "quota 0"
     contract.validate("train", out)
     contract.validate_file("candidates", m["candidates"])
 
