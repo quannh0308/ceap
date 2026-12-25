@@ -170,3 +170,18 @@ def test_with_a_label_only_labelled_rows_count(spark: SparkSession) -> None:
     assert (
         why["why"] == "the best time column at has 10 distinct days among labelled rows, under 20"
     )
+
+
+def test_a_label_column_not_in_the_table_is_named(spark: SparkSession) -> None:
+    start = datetime(2026, 1, 1)
+    rows = [(start + timedelta(days=i),) for i in range(30)]
+    df = spark.createDataFrame(rows, "at timestamp")
+    df.writeTo("local.ceap.ds_kindsgone").using("iceberg").create()
+    found = [Profiled("at", "timestamp", 30, 30, days(30))]
+    doc = record(
+        spark, df, "local.ceap.ds_kindsgone", found, 1, ["--label_column", "nothere"], None
+    )
+    assert doc["eventTime"] == "at"
+    row = spark.table("local.ceap.ds_kindsgone__kinds").where("column_name = ''").first()
+    assert row is not None
+    assert "all rows, as the label column nothere is not in the table" in row["why"]
