@@ -74,7 +74,7 @@ func TestAFamilyRoleIsMadeUnderTheBoundaryAndReachesOnlyItsOwnPrefixes(t *testin
 		t.Fatalf("the role needs the boundary, the path and the source account: %+v", in)
 	}
 	doc := f.policies["ceap-dev-sm-orders_a"]
-	for _, want := range []string{"/sagemaker/orders_a/*", "/models/r1/*", "model-cache/*", "arn:aws:s3:::assets/code.zip"} {
+	for _, want := range []string{"/sagemaker/orders_a/*", "/models/r1/*", "model-cache/*", "arn:aws:s3:::assets/code.zip", `"s3:prefix":"code.zip"`} {
 		if !strings.Contains(doc, want) {
 			t.Fatalf("the policy misses %s: %s", want, doc)
 		}
