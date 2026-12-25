@@ -41,6 +41,8 @@ github.com/aws/aws-sdk-go-v2/service/firehose v1.53.0 h1:7t+6ke3GvGAQjdbRUTGMAwT
 github.com/aws/aws-sdk-go-v2/service/firehose v1.53.0/go.mod h1:X3gAv8Yhhdz/YeG6CnklpU95wr3Mj0JDpZwVtDNxGa4=
 github.com/aws/aws-sdk-go-v2/service/glue v1.179.0 h1:dIAIsxUxHbjfM4u/Hnc4SBG9BB7VnpLmhr+JdfzFrFc=
 github.com/aws/aws-sdk-go-v2/service/glue v1.179.0/go.mod h1:t2baOGMiKV54QTIv1H8b/477BzaovvSXrWAhLwnREMo=
+github.com/aws/aws-sdk-go-v2/service/iam v1.53.0 h1:+08C17wbAM3dGW0WnNummHHuHbfwVMAPk9zC+4DjiG4=
+github.com/aws/aws-sdk-go-v2/service/iam v1.53.0/go.mod h1:9BlDzJDOLnYbPlbowGir6MqtQtb4GosbiAikWHqR4A0=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.28 h1:Bqcy3mjd+odq9I2eupgD+ICrIPVY3v4q+n6pulp4Ds0=
 github.com/aws/aws-sdk-go-v2/service/internal/accept-encoding v1.13.28/go.mod h1:buocnz+pLwGovtCwIB8EMt8Rw1InFc7eyl9XlcYN+po=
 github.com/aws/aws-sdk-go-v2/service/internal/checksum v1.11.17 h1:UC3RTm5SoUh4V9zTglVKTP5dJw2MMUuF3t1Bfb0YTGQ=
@@ -63,6 +65,8 @@ github.com/aws/aws-sdk-go-v2/service/scheduler v1.28.0 h1:j1Pt1L/g14I36X+XFyWram
 github.com/aws/aws-sdk-go-v2/service/scheduler v1.28.0/go.mod h1:tJPPL/1Wtd3KYJkANgrB/p2+k2KUfHKbk0wCJBYHiJk=
 github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.52.0 h1:Errb9OzAu4hXPqAV1RqYNaPWOnOtC0PSsyPViTJdECs=
 github.com/aws/aws-sdk-go-v2/service/secretsmanager v1.52.0/go.mod h1:h85/Bk3/kjRYSb3jW5hWqgwX8UMveAEyMA+cXf1CREQ=
+github.com/aws/aws-sdk-go-v2/service/servicequotas v1.33.0 h1:l+Sd8288cwIW6MMq/qANtWNQzwR8qG8fru4KQl0edjY=
+github.com/aws/aws-sdk-go-v2/service/servicequotas v1.33.0/go.mod h1:OzKW+2JATYOrFN/hai+5/4SezjqbEeLeZrQqNPLPe+s=
 github.com/aws/aws-sdk-go-v2/service/sesv2 v1.81.0 h1:uwdyxk9p0SZs4QL6JSLUUeS/LiKHdnF1bsdkOAal7Ow=
 github.com/aws/aws-sdk-go-v2/service/sesv2 v1.81.0/go.mod h1:je28T6KLziWUQz6IX4Sirxxaw1o8fTD48oyoLCwyDOs=
 github.com/aws/aws-sdk-go-v2/service/sfn v1.54.0 h1:Jccbw0PbxFoYADnauy54nQ0mVEFF/QbWUYuS8P0EZtI=

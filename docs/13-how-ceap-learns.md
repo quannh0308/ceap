@@ -457,7 +457,19 @@ Lane E fills this.
 
 ### SageMaker training (lane S)
 
-Lane S fills this.
+- **Where it learns.** A SageMaker candidate trains in CEAP's own private network, which has no route to the
+  internet. Its code, its pinned image and its fine-tune base all come from inside the account.
+- **What it learns from.** One export of the run's train, calibration and test windows, made once per run and read by
+  every candidate, so each candidate learns and is judged on the same rows.
+- **Trees.** XGBoost on SageMaker trains on the whole train window, binary or multi-class, tries today's eight search
+  settings and keeps the best on the calibration window. Its trees are saved as `trees.json`, the file today's Go
+  scorer reads.
+- **Fine-tunes.** A text base is fine-tuned with a binary, multi-class or rank head on the text columns of the
+  recipe. Images and video are not fine-tuned yet.
+- **Isolation.** Each family has its own SageMaker role. A job of one family cannot read another family's data.
+- **Before any spend.** CEAP reads the quota of each instance type; a type whose quota is 0 is refused with the quota
+  to ask for, and a run waits for a free slot rather than starting past the quota.
+- **Interrupted jobs.** Jobs save their progress; a spot interruption or a stop resumes from the last save.
 
 ### The backend rule, split and judge step (lane J)
 

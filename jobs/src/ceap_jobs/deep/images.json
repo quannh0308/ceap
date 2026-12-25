@@ -3,10 +3,18 @@
   "pytorch-training-gpu": "763104351884.dkr.ecr.us-east-1.amazonaws.com/pytorch-training@sha256:263daec9f68067640794b4e82c24752c96f869dc5aa67eb6878c03893325eb54",
   "pytorch-inference-gpu": "763104351884.dkr.ecr.us-east-1.amazonaws.com/pytorch-inference@sha256:aaf6233a339e556f7ddbe4f103054986d21e7317d13da636934112828dbc1576",
   "pytorch-inference-cpu": "763104351884.dkr.ecr.us-east-1.amazonaws.com/pytorch-inference@sha256:7930397cd556040ea9a145a24ae5f5b70adf7440705a12144019ca14b1479371",
+  "sagemaker-xgboost-3": "683313688378.dkr.ecr.us-east-1.amazonaws.com/sagemaker-xgboost@sha256:5a82a2d0f00fa1baa41aba8a95f8145b8214bc65c4c16ce12d723a30e8cc34dd",
+  "huggingface-training-gpu": "763104351884.dkr.ecr.us-east-1.amazonaws.com/huggingface-pytorch-training@sha256:e6ad17f88da21a7dc1347e68a2009a23827ca24fffdc03226095f46d0e9e53c9",
+  "huggingface-inference-cpu": "763104351884.dkr.ecr.us-east-1.amazonaws.com/huggingface-pytorch-inference@sha256:603042f9c6d319824500988b0d7309cc094b75201da96911df7c3ddccd444ec5",
+  "huggingface-inference-gpu": "763104351884.dkr.ecr.us-east-1.amazonaws.com/huggingface-pytorch-inference@sha256:8f024d1d9a18e5cbf742f3ec1c6eb89f5bfbdbc4aae672f04d85c4be8f714295",
   "tags": {
     "sagemaker-xgboost": "1.7-1",
     "pytorch-training-gpu": "2.5.1-gpu-py311-cu124-ubuntu22.04-sagemaker",
     "pytorch-inference-gpu": "2.5.1-gpu-py311-cu124-ubuntu22.04-sagemaker",
-    "pytorch-inference-cpu": "2.5.1-cpu-py311-ubuntu22.04-sagemaker"
+    "pytorch-inference-cpu": "2.5.1-cpu-py311-ubuntu22.04-sagemaker",
+    "sagemaker-xgboost-3": "3.0-5",
+    "huggingface-training-gpu": "2.5.1-transformers4.49.0-gpu-py311-cu124-ubuntu22.04",
+    "huggingface-inference-cpu": "2.6.0-transformers4.51.3-cpu-py312-ubuntu22.04",
+    "huggingface-inference-gpu": "2.6.0-transformers4.51.3-gpu-py312-cu124-ubuntu22.04"
   }
 }

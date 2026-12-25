@@ -1399,7 +1399,47 @@ Lane E fills this.
 
 #### SageMaker training and the private network (lane S)
 
-Lane S fills this.
+- **Window export (`jobs/src/ceap_jobs/deep/export.py`, recipe job entry `export`).** Reads the target block's
+  Iceberg feature table, splits it with Glue's cuts when the target has them, else with lane J's
+  `split.spark_windows`, applies today's frequency codes (`generic.fit_codes` on the train window, read only), adds
+  today's rule column, joins each text, image or video input of the recipe from the source table on the entity key,
+  and writes `sagemaker/<familyId>/<runId>/target/window=<w>/*.parquet` plus `manifest.json` (features, media
+  columns, classes, rows per window, split, codes). Every row carries `row_id`, SHA-256 of the entity key and label
+  time.
+- **Jobs (`services/cmd/blockrun/sagemaker.go`).** One `CreateTrainingJob` request per candidate, run by the
+  state machine's `createTrainingJob.sync`. The code is the `jobs/src` zip as a CDK asset in a `code` channel,
+  unpacked by `ContainerEntrypoint`; the export windows, the manifest and, for a fine-tune, the cached base are
+  channels too. Learners: `xgboost` and `embed_xgboost` run `deep/xgb.py` on `sagemaker-xgboost` 3.0-5,
+  `embed_kmeans` runs `deep/segments.py` on the same image, `finetune` runs `deep/text.py` on the Hugging Face
+  PyTorch training image on `ml.g5.xlarge`, then `ml.g4dn.xlarge`. Images are pinned by digest in
+  `deep/images.json`. A table over 20 GB moves trees to `ml.m5.4xlarge`. Every job has `VpcConfig`,
+  `MaxRuntimeInSeconds` at twice the estimate, a `CheckpointS3Uri`, managed spot when the spot quota is above 0, and
+  the tags `ceap:stage`, `ceap:family`, `ceap:recipe`, `ceap:run`. A fine-tune of image or video inputs is refused
+  as not built yet.
+- **What a job writes.** `candidates/<id>/scores/{calibration,test}.parquet` with `row_id` and one raw score per class
+  (`score`, or `score_<i>` for multi-class), `metrics.json`, and the model: trees as `trees.json` plus the isotonic
+  calibrator under `models/<recipeId>/<version>/<candidate>/`, a network as `model.tar.gz` with `deep/infer.py` as
+  its `code/inference.py`, so the job, Batch Transform and an endpoint score with one file.
+- **Checkpoints and spot.** `xgb.py` saves each finished search setting and its result; `text.py` saves the model,
+  optimizer, schedule and step ten times per epoch. A job started again with the same `CheckpointS3Uri` (after a spot
+  interruption, or after it was stopped) goes on from the last save.
+- **Quotas and slots (`services/internal/models/smslot/`).** Before any spend the planner reads the Service Quotas
+  of each instance type in order, spot first; a type whose quotas are all 0 is refused with the quota to ask for
+  ("ml.g5.xlarge for training job usage is 0; ask for 1"). The pool is `<instance>:<spot|ondemand>`; its slot count is
+  the quota. `slot_take` leases the first free `SMSLOTS#<pool>` item until twice the estimate plus 30 minutes and
+  answers `SlotsBusy` when all are held, which the Map retries every 60 s for 30 minutes; `slot_release` ends it.
+- **Roles (`infra/lib/sagemaker-roles.ts`, `services/cmd/smroles/`).** The boundary `ceap-<stage>-sm-boundary` caps
+  every SageMaker role at the artifacts `sagemaker/` and `models/` prefixes, the landing bucket and the model cache,
+  the job network, logs and image pulls; it grants no IAM, no STS and no other bucket. The broker Lambda
+  `ceap-<stage>-sm-broker` may create roles only on `/ceap/<stage>/sm/` and only with that boundary. It makes
+  `ceap-<stage>-sm-<familyId>`, trusted by SageMaker with `aws:SourceAccount`, whose policy reads and writes only
+  `sagemaker/<familyId>/*` and the `models/<recipeId>/*` of the family's recipes; an update keeps every recipe and
+  object prefix the role had, and a daily run rewrites every family role to today's policy.
+- **Network (`infra/lib/sm-network.ts`).** Isolated subnets in two zones with no internet gateway and no NAT,
+  interface endpoints for `sagemaker.api`, `sagemaker.runtime`, `ecr.api`, `ecr.dkr`, `logs`, `sts`, `kms`,
+  `bedrock-runtime`, an S3 gateway endpoint, and one job security group. No job reaches the internet.
+- **Model cache (`infra/lib/sagemaker-train.ts`).** The CodeBuild project `ceap-<stage>-sm-cache` downloads each
+  base in `deep/bases.json` at its pinned revision into `model-cache/<name>/` with its licence, off the host.
 
 #### The backend rule, split and judge step (lane J)
 
