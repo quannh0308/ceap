@@ -277,9 +277,12 @@ def plain(e: BaseException) -> str:
 def decode_image(data: bytes, fmt: str) -> str | None:
     from PIL import Image, ImageSequence  # noqa: PLC0415 - the decoder loads where objects are probed
 
+    Image.init()
     try:
         with warnings.catch_warnings():
-            warnings.simplefilter("error")
+            warnings.simplefilter("ignore", ImportWarning)
+            warnings.filterwarnings("error", category=UserWarning)
+            warnings.filterwarnings("error", category=Image.DecompressionBombWarning)
             with Image.open(io.BytesIO(data)) as im:
                 for frame in ImageSequence.Iterator(im):
                     frame.load()

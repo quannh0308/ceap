@@ -330,3 +330,30 @@ def test_a_clip_whose_length_cannot_be_read_is_skipped(head: bytes) -> None:
     fmt = got["content_type"]
     assert got["reason"].startswith("cannot read the length and frame rate and width and height of")
     assert fmt.startswith("video/")
+
+
+def test_an_import_warning_inside_the_decoder_does_not_break_a_good_image(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import warnings
+
+    from PIL import Image
+
+    real = Image.open
+
+    def noisy(*args: Any, **kwargs: Any) -> Any:
+        warnings.warn(
+            "find_spec() not found; falling back to find_module()", ImportWarning, stacklevel=1
+        )
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(Image, "open", noisy)
+    for ext in ("tif", "webp", "png"):
+        s3 = FakeS3({f"s3://{BUCKET}/a.{ext}": media.image(ext, 60, 40)})
+        assert probe(s3, f"s3://{BUCKET}/a.{ext}")["reason"] is None
+
+
+def test_a_truncation_warning_from_the_decoder_breaks_the_image() -> None:
+    data = media.image("tif", 60, 40)
+    s3 = FakeS3({f"s3://{BUCKET}/a.tif": data[:-1]})
+    assert probe(s3, f"s3://{BUCKET}/a.tif")["reason"].startswith("the file is not whole:")
