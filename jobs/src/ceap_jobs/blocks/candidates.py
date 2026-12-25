@@ -30,43 +30,94 @@ def parse(raw: str) -> list[dict[str, Any]]:
     out = [c for c in found if isinstance(c, dict)]
     for c in out:
         if c.get("reason"):
-            c["reason"] = plain_reason(str(c["reason"]))
+            words, logs = job_failure(str(c["reason"]))
+            c["reason"] = words
+            if logs and not c.get("logUrl"):
+                c["logUrl"] = logs
     return out
 
 
 OUT_OF_MEMORY = ("more memory", "out of memory", "OutOfMemory", "MemoryError")
 JOB_PREFIXES = ("ClientError: ", "AlgorithmError: ", "InternalServerError: ")
+LOG_GROUP = "/aws/sagemaker/TrainingJobs"
 
 
 def plain_reason(reason: str) -> str:
-    """A failed fit's reason in words: a SageMaker job's description becomes its failure
-    reason, and a machine that ran out of memory says so with the machine, never the raw
-    service text."""
+    return job_failure(reason)[0]
+
+
+def job_failure(reason: str) -> tuple[str, str]:
+    """A failed fit's reason in words and the link to its job's log stream: a SageMaker job's
+    description becomes its failure reason, and a machine that ran out of memory says it was too
+    small, with the size used and the size CEAP estimated, never the raw service text."""
     try:
         job = json.loads(reason)
     except ValueError:
         job = None
     if not isinstance(job, dict) or not ("TrainingJobName" in job or "FailureReason" in job):
-        return memory_words(reason, "", "") or reason
+        return memory_words(reason, {}) or reason, ""
     name = str(job.get("TrainingJobName") or "")
-    instance = str((job.get("ResourceConfig") or {}).get("InstanceType") or "")
     why = str(job.get("FailureReason") or job.get("TrainingJobStatus") or "it gave no reason")
     for p in JOB_PREFIXES:
         if why.startswith(p):
             why = why[len(p) :]
     why = why.removesuffix(", exit code: 1").strip()
-    return memory_words(why, name, instance) or f"the SageMaker training job {name} failed: {why}"
+    words = memory_words(why, job) or f"the SageMaker training job {name} failed: {why}"
+    return words, log_url(job)
 
 
-def memory_words(why: str, name: str, instance: str) -> str:
+def memory_words(why: str, job: Mapping[str, Any]) -> str:
     if not any(k.lower() in why.lower() for k in OUT_OF_MEMORY):
         return ""
-    on = f" on {instance}" if instance else ""
-    job = f"the SageMaker training job {name}" if name else "the training job"
+    name = str(job.get("TrainingJobName") or "")
+    instance = str((job.get("ResourceConfig") or {}).get("InstanceType") or "")
+    hyper = job.get("HyperParameters") or {}
+    has, needs = hyper.get("machineGb"), hyper.get("memoryGb")
+    used = f"{instance}, which has {has} GB" if instance and has else instance or "its machine"
+    estimate = f", and CEAP had estimated it needs about {float(needs):.1f} GB" if needs else ""
+    who = f"the SageMaker training job {name}" if name else "the training job"
     return (
-        f"{job} ran out of memory{on}: the data it read is larger than that machine holds,"
-        " so CEAP's size estimate from the rows and columns was too low"
+        f"the machine was too small: {who} ran on {used}{estimate}, but the data it read needed"
+        " more memory than that machine has"
     )
+
+
+def log_url(job: Mapping[str, Any]) -> str:
+    """The console page of the job's own log stream, <job>/algo-1-<start epoch>, in the job's
+    region; the job's stream list when it never started."""
+    from urllib.parse import quote
+
+    name = str(job.get("TrainingJobName") or "")
+    arn = str(job.get("TrainingJobArn") or "")
+    parts = arn.split(":")
+    if not name or len(parts) < 4 or not parts[3]:
+        return ""
+    region = parts[3]
+
+    def esc(s: str) -> str:
+        return quote(s, safe="").replace("%", "$25")
+
+    base = (
+        f"https://{region}.console.aws.amazon.com/cloudwatch/home?region={region}"
+        f"#logsV2:log-groups/log-group/{esc(LOG_GROUP)}"
+    )
+    start = started_at(job.get("TrainingStartTime"))
+    if start:
+        return f"{base}/log-events/{esc(f'{name}/algo-1-{start}')}"
+    return f"{base}$3FlogStreamNameFilter$3D{esc(name)}"
+
+
+def started_at(raw: Any) -> int:
+    from datetime import datetime
+
+    if isinstance(raw, (int, float)) and raw > 0:
+        return int(raw / 1000) if raw > 1e11 else int(raw)
+    if isinstance(raw, str) and raw:
+        try:
+            return int(datetime.fromisoformat(raw.replace("Z", "+00:00")).timestamp())
+        except ValueError:
+            return 0
+    return 0
 
 
 def score_columns(scores: pd.DataFrame, classes: Sequence[str]) -> list[str]:

@@ -586,6 +586,13 @@ func recipeRunOf(r mr.Run, w runWords) gen.RecipeRun {
 		cost := float32(st.CostUSD)
 		state, sentence := mr.Shown(st, units)
 		row := gen.RecipeBlockState{Block: b, State: state, CostUsd: &cost, In: &st.In, Out: &st.Out, Rejected: &st.Rejected, Sentence: &sentence, Seconds: someSeconds(st.Seconds)}
+		if logs := st.RanOf().Logs; len(logs) > 0 {
+			links := make([]gen.RecipeLogLink, 0, len(logs))
+			for _, l := range logs {
+				links = append(links, gen.RecipeLogLink{Label: l.Label, Url: l.URL})
+			}
+			row.Logs = &links
+		}
 		if v := cmpVerdict(st.Verdict, b, sentence, w.wantHigh); v != "" {
 			verdict := gen.RecipeBlockStateVerdict(v)
 			row.Verdict = &verdict

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -109,6 +110,31 @@ type Ran struct {
 	Reasons map[string]int64 `json:"reasons,omitempty" dynamodbav:"reasons,omitempty"`
 	// Touches are the AWS resources the block's own calls read and wrote, as the SDK recorded them.
 	Touches []touch.Touch `json:"touches,omitempty" dynamodbav:"touches,omitempty"`
+	// Logs are the console pages of the logs of jobs the block started, such as a failed training job's own stream.
+	Logs []LogLink `json:"logs,omitempty" dynamodbav:"logs,omitempty"`
+}
+
+// LogLink is one job's log page: what the job was, in words, and the console link to its own log stream.
+type LogLink struct {
+	Label string `json:"label" dynamodbav:"label"`
+	URL   string `json:"url" dynamodbav:"url"`
+}
+
+// LogsOf are the log pages a block's output names: each candidate that carries a logUrl.
+func LogsOf(data map[string]any) []LogLink {
+	found, _ := data["candidates"].([]any)
+	var out []LogLink
+	for _, c := range found {
+		m, _ := c.(map[string]any)
+		url, _ := m["logUrl"].(string)
+		if !strings.HasPrefix(url, "https://") {
+			continue
+		}
+		learner, _ := m["learner"].(string)
+		backend, _ := m["backend"].(string)
+		out = append(out, LogLink{Label: fmt.Sprintf("Logs of the %s job on %s", learner, backend), URL: url})
+	}
+	return out
 }
 
 // RanOf is what ran a block, empty for a record that does not say.

@@ -159,11 +159,11 @@ Heavy steps run one at a time on the host (`ceap-heavy.lock`).
     feature from the data before training, and writes each `row_id` once. Done when `tests/deep/test_export.py`
     passes and, on dev, a custom-goal run and a column-label run with real features reach the judge.
   - Fix (2026-12-25): an xgboost run on tlc_slice (47,305,026 examples) ran out of memory on `ml.m5.xlarge`, and the
-    run showed the job's raw description. Every CPU training job is now sized from the rows and columns the target
-    step measured (`rows x 160 + values x 32 bytes + 2 GB`, 80% of the machine usable, `ml.m5.xlarge` up to
+    run showed the job's raw description. Every CPU training job is now sized from the target's rows and the columns
+    the features block named (`rows x 160 + values x 32 bytes + 2 GB`, 60% of the machine's listed memory usable, `ml.m5.xlarge` up to
     `ml.r6i.32xlarge`); data no machine holds is refused before spend with its size and the limit; the job checks
     the export it reads, keeps a recorded share of train rows by `row_id` when it still does not fit, and a failed
-    job reads in plain words on the candidate and the run. Done when `smsize_test.go`, `tests/deep/test_size.py`
+    job reads in plain words on the candidate and the run, with a link to its own CloudWatch log stream. Done when `smsize_test.go`, `tests/deep/test_size.py`
     and `tests/blocks/test_candidate_reason.py` pass and, on dev, the tlc_slice run completes or is refused before
     start, a second large family it was not tuned on trains on its own sized machine, and a small family keeps
     `ml.m5.xlarge`.

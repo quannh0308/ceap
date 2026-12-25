@@ -92,6 +92,7 @@ export function BlockCard({ family, recipeId, block, view, source, sentence, nex
       {approve && <ApproveSend family={family} recipeId={recipeId} view={view} />}
       <p className="block-links">
         <Link to={open}>{swappable ? 'Open or change' : 'Open'}</Link>
+        {(view.block?.logs ?? []).map((l) => <a key={l.url} href={l.url} target="_blank" rel="noreferrer">{l.label}</a>)}
       </p>
     </li>
   );

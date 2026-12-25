@@ -5131,6 +5131,16 @@ components:
         sentence: { type: string }
         verdict: { type: string, enum: [beat, lost, passed, failed], description: "How the block's result compares with its baseline, or whether its own check passed, from the block's own output; a missing verdict reads as ran" }
         seconds: { type: integer, format: int64, description: "How long the block ran, from its output's start and end" }
+        logs:
+          type: array
+          description: Console pages of the logs of jobs the block started, such as a failed training job's own log stream
+          items: { $ref: "#/components/schemas/RecipeLogLink" }
+    RecipeLogLink:
+      type: object
+      required: [label, url]
+      properties:
+        label: { type: string }
+        url: { type: string }
     RecipeRun:
       type: object
       required: [flow, runId, state, recipeVersion, mode, blocks]
@@ -12078,6 +12088,7 @@ components:
         backend: { type: string, enum: [glue, sagemaker] }
         status: { type: string }
         reason: { type: string }
+        logUrl: { type: string, description: "The console page of a failed job's own log stream" }
         costUsd: { type: number, format: double }
         verdict: { $ref: "#/components/schemas/ModelViewVerdict" }
     ComputeSettings:

@@ -238,8 +238,8 @@ func preflight(ctx context.Context, b *runner.BlockInput, c mr.Candidate) (l Lea
 	}
 	instances, sized := l.Instances, ""
 	if !l.GPU {
-		in := ruleInputOf(b)
-		if instances, need, err = fittingMachines(in.Rows, in.Bytes/bytesPerValue); err != nil {
+		rows, values := trainSize(ctx, b)
+		if instances, need, err = fittingMachines(rows, values); err != nil {
 			return l, "", capacity, need, err
 		}
 		sized = fmt.Sprintf("the training data needs about %s of memory, so it needs %s or larger; ", gbWords(need), instances[0])
@@ -298,6 +298,7 @@ func sageMakerCandidate(b *runner.BlockInput, c mr.Candidate, t runner.Candidate
 		"model": fmt.Sprintf("models/%s/%d/%s", b.Flow.RecipeID, version, c.ID)}
 	if need > 0 {
 		hyper["memoryGb"] = fmt.Sprintf("%.2f", float64(need)/gib)
+		hyper["machineGb"] = fmt.Sprint(machineGiB(capacity.Instance))
 	}
 	if l.GPU {
 		maps.Copy(hyper, TextSettings)

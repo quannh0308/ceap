@@ -8011,11 +8011,14 @@ type RecipeBlockProposalSource string
 
 // RecipeBlockState defines model for RecipeBlockState.
 type RecipeBlockState struct {
-	Block    string   `json:"block"`
-	CostUsd  *float32 `json:"costUsd,omitempty"`
-	In       *int64   `json:"in,omitempty"`
-	Out      *int64   `json:"out,omitempty"`
-	Rejected *int64   `json:"rejected,omitempty"`
+	Block   string   `json:"block"`
+	CostUsd *float32 `json:"costUsd,omitempty"`
+	In      *int64   `json:"in,omitempty"`
+
+	// Logs Console pages of the logs of jobs the block started, such as a failed training job's own log stream
+	Logs     *[]RecipeLogLink `json:"logs,omitempty"`
+	Out      *int64           `json:"out,omitempty"`
+	Rejected *int64           `json:"rejected,omitempty"`
 
 	// Seconds How long the block ran, from its output's start and end
 	Seconds  *int64  `json:"seconds,omitempty"`
@@ -8035,9 +8038,12 @@ type RecipeCandidate struct {
 	CostUsd *float64               `json:"costUsd,omitempty"`
 	Id      string                 `json:"id"`
 	Learner string                 `json:"learner"`
-	Reason  *string                `json:"reason,omitempty"`
-	Status  string                 `json:"status"`
-	Verdict *ModelViewVerdict      `json:"verdict,omitempty"`
+
+	// LogUrl The console page of a failed job's own log stream
+	LogUrl  *string           `json:"logUrl,omitempty"`
+	Reason  *string           `json:"reason,omitempty"`
+	Status  string            `json:"status"`
+	Verdict *ModelViewVerdict `json:"verdict,omitempty"`
 }
 
 // RecipeCandidateBackend defines model for RecipeCandidate.Backend.
@@ -8149,6 +8155,12 @@ type RecipeLive struct {
 	AcceptedBy    string    `json:"acceptedBy"`
 	ModelVersion  int       `json:"modelVersion"`
 	RecipeVersion int       `json:"recipeVersion"`
+}
+
+// RecipeLogLink defines model for RecipeLogLink.
+type RecipeLogLink struct {
+	Label string `json:"label"`
+	Url   string `json:"url"`
 }
 
 // RecipeModel defines model for RecipeModel.

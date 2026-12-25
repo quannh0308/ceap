@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
@@ -36,7 +37,7 @@ func TestTheMachineFitsTheRowsAndColumnsOfTheData(t *testing.T) {
 func TestDataNoMachineHoldsIsRefusedWithItsSizeAndTheLimit(t *testing.T) {
 	_, _, err := fittingMachines(4_000_000_000, 4_000_000_000*12)
 	words := err.Error()
-	for _, want := range []string{"needs about 2029 GB of memory", "4,000,000,000 rows", "48,000,000,000 values", "820 GB", "ml.r6i.32xlarge"} {
+	for _, want := range []string{"needs about 2029 GB of memory", "4,000,000,000 rows", "48,000,000,000 values", "615 GB", "ml.r6i.32xlarge"} {
 		if !strings.Contains(words, want) {
 			t.Fatalf("the refusal misses %q: %s", want, words)
 		}
@@ -53,12 +54,30 @@ func TestMachinesGrowInMemory(t *testing.T) {
 
 func tlcInput() *runner.BlockInput {
 	b := smInput()
-	cols := make([]any, 12)
-	b.Main = &runner.Envelope{Counts: runner.Counts{Out: 47_305_026}, Data: map[string]any{"columns": cols}}
+	b.Main = &runner.Envelope{Counts: runner.Counts{Out: 47_305_026}, Data: map[string]any{}}
 	return b
 }
 
+func withFeatureColumns(t *testing.T, n int) {
+	t.Helper()
+	old := featureColumnsOf
+	featureColumnsOf = func(context.Context, *runner.BlockInput) int { return n }
+	t.Cleanup(func() { featureColumnsOf = old })
+}
+
+func TestTheSizeCountsTheColumnsTheFeaturesBlockNamedWhenTheTargetNamesNone(t *testing.T) {
+	withFeatureColumns(t, 13)
+	if rows, values := trainSize(context.Background(), tlcInput()); rows != 47_305_026 || values != 47_305_026*13 {
+		t.Fatalf("want 13 columns a row, got %d rows %d values", rows, values)
+	}
+	withFeatureColumns(t, 0)
+	if _, values := trainSize(context.Background(), tlcInput()); values != 47_305_026*unknownColumns {
+		t.Fatalf("a run whose columns are not known yet counts %d, got %d values", unknownColumns, values)
+	}
+}
+
 func TestALargeTableTrainsOnTheMachineItsSizeNeedsAndTellsTheJob(t *testing.T) {
+	withFeatureColumns(t, 12)
 	smStage(t, quotaTable{"L-CCE2AFA6": 15, "L-4CEE6BA6": 10, "L-AFB011B4": 4})
 	c := mr.Candidate{ID: "xgboost-sagemaker", Learner: mr.LearnerXGBoost, Backend: mr.BackendSageMaker}
 	got, err := sageMakerCandidate(tlcInput(), c, runner.CandidateTask{ID: c.ID}, 1)
@@ -66,12 +85,13 @@ func TestALargeTableTrainsOnTheMachineItsSizeNeedsAndTellsTheJob(t *testing.T) {
 		t.Fatal(err)
 	}
 	raw, _ := json.Marshal(got.Job)
-	if got.Pool != "ml.m5.4xlarge:ondemand" || got.USD != 0.922 || !strings.Contains(string(raw), `"memoryGb":"25.97"`) {
+	if got.Pool != "ml.m5.4xlarge:ondemand" || got.USD != 0.922 || !strings.Contains(string(raw), `"memoryGb":"25.97"`) || !strings.Contains(string(raw), `"machineGb":"64"`) {
 		t.Fatalf("want ml.m5.4xlarge on demand with the need passed on, got %s %v %s", got.Pool, got.USD, raw)
 	}
 }
 
 func TestAFittingMachineWithNoQuotaIsRefusedWithTheSize(t *testing.T) {
+	withFeatureColumns(t, 12)
 	smStage(t, quotaTable{"L-CCE2AFA6": 15, "L-4CEE6BA6": 10})
 	c := mr.Candidate{ID: "xgboost-sagemaker", Learner: mr.LearnerXGBoost, Backend: mr.BackendSageMaker}
 	_, err := sageMakerCandidate(tlcInput(), c, runner.CandidateTask{ID: c.ID}, 1)

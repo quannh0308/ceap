@@ -1,8 +1,12 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"math"
+
+	mr "github.com/quannh0308/ceap/services/internal/models/modelrecipe"
+	"github.com/quannh0308/ceap/services/internal/models/modelrecipe/runner"
 )
 
 // The memory rule of a CPU SageMaker training job: the job holds each window in memory as a frame, a float32 matrix
@@ -12,7 +16,8 @@ const (
 	trainValueBytes  = 32
 	trainRowBytes    = 160
 	trainFixedBytes  = 2 << 30
-	trainUsableShare = 0.8
+	trainUsableShare = 0.6
+	unknownColumns   = 32
 	gib              = 1 << 30
 )
 
@@ -33,7 +38,8 @@ func TrainMemory(rows, values int64) int64 {
 	return rows*trainRowBytes + values*trainValueBytes + trainFixedBytes
 }
 
-// Usable is how much of a machine's memory a training job may count on.
+// Usable is how much of a machine's listed memory a training job may count on: the job sees about 77% of it (12.37 GB
+// of ml.m5.xlarge's 16, measured on dev on 2026-12-25), and the job's own check counts on 80% of what it sees.
 func (m MachineSize) Usable() int64 { return int64(float64(m.GiB) * gib * trainUsableShare) }
 
 // fittingMachines are the CPU machines whose usable memory holds the need, smallest first, or a refusal that names
@@ -54,3 +60,45 @@ func fittingMachines(rows, values int64) (instances []string, need int64, err er
 }
 
 func gbWords(b int64) string { return fmt.Sprintf("%d GB", int64(math.Ceil(float64(b)/gib))) }
+
+// featureColumnsOf is how many columns the run's features block named, 0 when it named none.
+var featureColumnsOf = func(ctx context.Context, b *runner.BlockInput) int {
+	if _, ok := b.Carry[mr.BlockFeatures]; !ok {
+		return 0
+	}
+	env, err := blockDeps().carried(ctx, b, mr.BlockFeatures)
+	if err != nil {
+		return 0
+	}
+	cols, _ := env.Data["columns"].([]any)
+	return len(cols)
+}
+
+// trainSize is the rows and values a training job reads: the target's rows times the larger of the columns the target
+// and the features block measured, each embedded input counted at its width. A train step that builds its own
+// features names none, so it counts as unknownColumns until the job checks the export itself.
+func trainSize(ctx context.Context, b *runner.BlockInput) (rows, values int64) {
+	if b.Main == nil {
+		return 0, 0
+	}
+	cols, _ := b.Main.Data["columns"].([]any)
+	n := max(len(cols), featureColumnsOf(ctx, b))
+	if n == 0 {
+		n = unknownColumns
+	}
+	for _, f := range b.Recipe.Features() {
+		if f.InputKind != mr.InputTabular {
+			n += mr.EmbeddingDims
+		}
+	}
+	return b.Main.Counts.Out, b.Main.Counts.Out * int64(n)
+}
+
+func machineGiB(instance string) int {
+	for _, m := range CPUMachines {
+		if m.Instance == instance {
+			return m.GiB
+		}
+	}
+	return 0
+}

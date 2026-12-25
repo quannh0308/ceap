@@ -3126,6 +3126,12 @@ export interface components {
              * @description How long the block ran, from its output's start and end
              */
             seconds?: number;
+            /** @description Console pages of the logs of jobs the block started, such as a failed training job's own log stream */
+            logs?: components["schemas"]["RecipeLogLink"][];
+        };
+        RecipeLogLink: {
+            label: string;
+            url: string;
         };
         RecipeRun: {
             flow: string;
@@ -8741,6 +8747,8 @@ export interface components {
             backend: "glue" | "sagemaker";
             status: string;
             reason?: string;
+            /** @description The console page of a failed job's own log stream */
+            logUrl?: string;
             /** Format: double */
             costUsd?: number;
             verdict?: components["schemas"]["ModelViewVerdict"];

@@ -234,6 +234,7 @@ func (r *Runner) settle(ctx context.Context, req Request, env Envelope, raw []by
 	st.Verdict = mr.VerdictOf(env.Data)
 	ran := mr.Ran{Kind: by.kind, Resource: by.resource, Reasons: reasonsOf(rejected, env.Data), Touches: by.rec.List()}
 	ran.Tables, ran.Facts = outputRecord(env.Data)
+	ran.Logs = mr.LogsOf(env.Data)
 	st.Ran = &ran
 	if err := r.Store.SetBlock(ctx, req.Input, req.Block, st); err != nil {
 		return Response{}, err

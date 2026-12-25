@@ -274,7 +274,16 @@ def build(
         "candidates": [
             {
                 k: c[k]
-                for k in ("id", "learner", "backend", "status", "reason", "gapLow", "costUsd")
+                for k in (
+                    "id",
+                    "learner",
+                    "backend",
+                    "status",
+                    "reason",
+                    "logUrl",
+                    "gapLow",
+                    "costUsd",
+                )
                 if k in c
             }
             for c in found
